@@ -174,8 +174,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   zweiten Mal lädt er. Lädt er, sagen es Name und Blatt; „?“ steht erst bei `unbekannt`, mit
   „Unwetterwarnungen nicht abrufbar“ (`warnstandUnbekannt`). Was der Browser sich gemerkt hat, gilt in
   beiden Fällen als „nicht aktuell“ weiter, bis zu seinem Ende. Ohne Einsatzort oder ohne das Modul
-  gibt es keine Warnungen, das ist kein Ausfall. Ist der Einsatzort verlegt (`ort_marke` der Antwort),
-  vergisst der Browser die des alten, auch wenn die Quelle für den neuen ausfällt.
+  gibt es keine Warnungen, das ist kein Ausfall. Scheitert der Abruf danach, ist der Stand
+  trotzdem unbekannt: Inzwischen kann ein Ort gesetzt sein.
+- **Wird der Einsatzort gesetzt oder verlegt, gilt die alte Wetterantwort nicht mehr**
+  (`wetter/useOrtsstand.ts`): `ort_seit` der Antwort ist älter als der Vermerk am Einsatzkopf. Der
+  Rahmen fragt sofort nach, bis dahin lädt der Warnstand. Mit der Antwort, spätestens nach dem zweiten
+  Fehlversuch, vergisst der Browser die Warnungen des alten Orts; ein ungesehener Ruf zählt nur weiter,
+  wenn dieselbe Warnung auch am neuen gilt (`leaveAltenOrt`).
 - **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
   solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem etwas, auch nur eine Zeile
   wie „nicht aktuell“, nehmen die Tasten 400 ms nichts an

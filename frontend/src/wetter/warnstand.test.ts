@@ -20,7 +20,7 @@ const [L, U, B] = ['laedt', 'unbekannt', 'bekannt'] as const;
  */
 const TABELLE = {
   //           nie     frisch  alt     ausfall kein_ort
-  frei: /*  */ [L, U, /**/ B, U, /**/ U, U, /**/ U, U, /**/ B, B],
+  frei: /*  */ [L, U, /**/ B, U, /**/ U, U, /**/ U, U, /**/ B, U],
   laedt: /* */ [L, L, /**/ L, L, /**/ L, L, /**/ L, L, /**/ L, L],
   gescheitert: [U, U, /**/ U, U, /**/ U, U, /**/ U, U, /**/ U, U],
   gesperrt: /**/ [B, B, /**/ B, B, /**/ B, B, /**/ B, B, /**/ B, B],

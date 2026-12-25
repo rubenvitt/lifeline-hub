@@ -273,7 +273,8 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   einer der Mengen `PLATTE` (IndexedDB, `localStorage`) oder `TAB` (`sessionStorage`), sonst
   bliebe er bei einer unterbrochenen Sitzung liegen (LLH-2012, derselbe Guard).
 - **Grundsatz:** Was der Server wieder liefern kann, geht bei jedem Ausgang (Quittungen,
-  Ortscache, Erfassungswerte). Was nur auf dem Gerät liegt (ETB-Entwürfe), überlebt ein
+  Ortscache, Erfassungswerte). Was nur auf dem Gerät liegt (ETB-Entwürfe) oder
+  bei einem Ausfall fehlte (gemerkte Unwetterwarnungen, `clearWarnungen`), überlebt ein
   Sitzungsende, gebunden an `benutzer_id` und ohne angemeldeten Besitzer höchstens 24 h. Die
   Offline-Queue bleibt bei jedem Ausgang. Geräte-Einstellungen ohne Personenbezug bleiben.
 - **Zeilen eines früheren Gerätekontos** übernimmt nur eine neue Gerätesitzung derselben Stelle

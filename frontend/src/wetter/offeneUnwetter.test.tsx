@@ -27,28 +27,43 @@ const PAAR = 'schwer|SCHWERES GEWITTER';
 
 let warnungen: object;
 let status: number;
-let ortMarke: string;
+let ortSeit: string;
+let abrufe: number;
+/** Die Route antwortet nicht. */
+let isHaengend: boolean;
+const [FRUEHER, SPAETER] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+/** Der Einsatzkopf, wie ihn der Rahmen im Cache hält. */
+const kopf = (verlegtAt?: string) => ({
+  angelegt_at: FRUEHER,
+  vermerke: verlegtAt ? { einsatzort_koordinate: { at: verlegtAt } } : {},
+});
 const lage = (...daten: object[]) => ({ zustand: 'ok', abgerufen_at: um(-60_000), daten });
 
 beforeEach(() => {
   localStorage.clear();
   status = 200;
-  ortMarke = 'a1b2';
+  ortSeit = FRUEHER;
+  abrufe = 0;
+  isHaengend = false;
   server.use(
     meHandler(benutzerFixture({ id: 31 })),
     http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
-    http.get('/api/incidents/7/weather', () =>
-      status === 200
+    http.get('/api/incidents/7/weather', () => {
+      abrufe += 1;
+      if (isHaengend) return new Promise<never>(() => {});
+      return status === 200
         ? HttpResponse.json({
             ort: { name: 'Hann. Münden' },
-            ort_marke: ortMarke,
+            ort_seit: ortSeit,
             warnungen,
             vorhersage: { zustand: 'ausfall' },
           })
-        : HttpResponse.json({ error: 'x' }, { status }),
-    ),
+        : HttpResponse.json({ error: 'x' }, { status });
+    }),
   );
 });
+
+const ruhe = () => act(() => new Promise((r) => setTimeout(r, 60)));
 
 async function render(freigaben = freigabenFixture()) {
   const client = neuerQueryClient();
@@ -69,7 +84,9 @@ async function render(freigaben = freigabenFixture()) {
   );
   await waitFor(() => expect(result.current.benutzer).not.toBeNull());
   const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
-  return { result, rerender, unmount, laden };
+  const verlege = (at: string) =>
+    act(() => void client.setQueryData(einsatzKeys.einsatz(7), kopf(at)));
+  return { result, rerender, unmount, laden, verlege };
 }
 
 describe('Das offene Unwetter', () => {
@@ -145,7 +162,7 @@ describe('Das offene Unwetter', () => {
     await waitFor(() => expect(vorher.result.current.warnstand).toBe('unbekannt'));
     // Am selben Ort gilt das Gemerkte weiter.
     expect(vorher.result.current.unwetter).not.toBeNull();
-    ortMarke = 'c3d4';
+    ortSeit = SPAETER;
     await vorher.laden();
     await waitFor(() => expect(vorher.result.current.unwetter).toBeNull());
     expect(vorher.result.current.warnstand).toBe('unbekannt');
@@ -156,6 +173,99 @@ describe('Das offene Unwetter', () => {
     await laden();
     await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
     expect(result.current.unwetter).toBeNull();
+  });
+
+  it('Einsatzort gesetzt: Die Antwort „kein Ort“ gilt nicht mehr, sofort wird neu gefragt', async () => {
+    warnungen = { zustand: 'kein_ort' };
+    const { result, laden, verlege } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    await ruhe();
+    abrufe = 0;
+    isHaengend = true;
+    await verlege(SPAETER);
+    await waitFor(() => expect(result.current.warnstand).toBe('laedt'));
+    await waitFor(() => expect(abrufe).toBe(1));
+    // Die Route scheitert: Für den neuen Ort hat nie jemand geantwortet.
+    isHaengend = false;
+    status = 502;
+    await laden();
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    status = 200;
+    ortSeit = SPAETER;
+    warnungen = lage(gewitter());
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    expect(result.current.unwetter).not.toBeNull();
+  });
+
+  it('Einsatzort verlegt: Bis zur Antwort lädt der Stand, das Gemerkte steht noch da', async () => {
+    warnungen = lage(gewitter());
+    const { result, verlege } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    isHaengend = true;
+    await verlege(SPAETER);
+    await waitFor(() => expect(result.current.warnstand).toBe('laedt'));
+    expect(result.current.unwetter).not.toBeNull();
+  });
+
+  it('Einsatzort verlegt, die Route scheitert: Die Warnungen des alten Orts zählen nicht mehr', async () => {
+    warnungen = lage(gewitter());
+    const { result, laden, verlege } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    status = 502;
+    await verlege(SPAETER);
+    await laden();
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toBeNull();
+  });
+
+  it('eine Antwort von vor der Verlegung fragt einmal nach, nicht ohne Ende', async () => {
+    warnungen = lage();
+    const { result, verlege } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    await ruhe();
+    abrufe = 0;
+    // Der Server hinkt hinter dem Einsatzkopf her.
+    await verlege(SPAETER);
+    await ruhe();
+    expect(abrufe).toBe(1);
+    expect(result.current.warnstand).toBe('laedt');
+  });
+
+  it('ein Einsatzkopf von vor der Verlegung macht die jüngere Antwort nicht alt', async () => {
+    warnungen = lage(gewitter());
+    ortSeit = SPAETER;
+    const { result, verlege } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    await ruhe();
+    abrufe = 0;
+    await verlege(FRUEHER);
+    await ruhe();
+    expect(result.current.warnstand).toBe('bekannt');
+    expect(result.current.unwetter).not.toBeNull();
+    expect(abrufe).toBe(0);
+  });
+
+  it('eine Ortsmarke von früher im Browser stört nicht und ist nach dem Laden weg', async () => {
+    warnungen = lage(gewitter());
+    localStorage.setItem(
+      'lifeline-unwetter-gemeldet:31:7',
+      JSON.stringify({
+        [PAAR]: {
+          stufe: 'schwer',
+          gesehenAt: Date.now(),
+          gerufenUm: 1000,
+          quittiertUm: 2000,
+          warnungen: [{ ereignis: 'SCHWERES GEWITTER', ende: um(STUNDE), ort: '7986' }],
+        },
+      }),
+    );
+    const { result } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    expect(result.current.unwetter).toMatchObject({ isGesehen: true, gesehenUm: 2000 });
+    expect(JSON.stringify({ ...localStorage })).not.toContain('7986');
   });
 
   it('nie geladen: Der erste Fehlversuch heißt „lädt“, erst der zweite „unbekannt“', async () => {
@@ -221,6 +331,21 @@ describe('Das offene Unwetter', () => {
     const { result } = await render();
     await waitFor(() => expect(result.current.unwetter?.isGesehen).toBe(true));
     expect(result.current.unwetter?.gesehenUm).toBeUndefined();
+  });
+
+  it('wird das Modul entzogen, geht das Gemerkte, „gesehen“ bleibt', async () => {
+    const gemerkt = {
+      stufe: 'schwer' as const,
+      gesehenAt: Date.now(),
+      gerufenUm: 1,
+      quittiertUm: 2,
+    };
+    const warnung = { ereignis: 'SCHWERES GEWITTER', ende: um(STUNDE) };
+    speichereGedaechtnis(31, 7, {
+      [PAAR]: { ...gemerkt, ortSeit: FRUEHER, warnungen: [warnung] },
+    });
+    await render(freigabenFixture({ 'wetter-pegel': { sichtbar: false, zugriff: false } }));
+    await waitFor(() => expect(ladeGedaechtnis(31, 7)).toEqual({ [PAAR]: gemerkt }));
   });
 
   it('ohne Freigabe des Moduls fragt und zeigt es nichts', async () => {

@@ -10,10 +10,12 @@ import { einsatzKeys } from '../../api/queryKeys';
 import type { ModulFreigaben, OpenAlarm, OpenAlarms, UebernahmeAnzeige } from '../../api/types';
 import { drawNummer } from '../../alarm/reihenfolge';
 import {
+  useAlarmZone,
   zoneSetzen,
   zoneZuruecksetzenFuerTests,
   type ZonenEintrag,
 } from '../../alarm/alarmZoneSpeicher';
+import { useAlarmBetrieb } from '../../alarm/useAlarmBetrieb';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { AuthProvider, useAuth } from '../../auth/AuthContext';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
@@ -655,6 +657,7 @@ describe('Warnstand mal Alarme', () => {
 
   type Schritt = { wetter?: Antwort; module?: Antwort };
   const FRISCH = bekannt();
+  const KEIN_ORT = { zustand: 'kein_ort' };
   const LAGEN: [lage: string, zustand: string, schritte: Schritt[]][] = [
     ['nie geladen, lädt', 'laedt', [{ wetter: 'haengt' }]],
     ['nie geladen, einmal gescheitert', 'laedt', [{ wetter: 502 }]],
@@ -684,7 +687,13 @@ describe('Warnstand mal Alarme', () => {
       'warnstandUnbekannt',
       [{ module: 500 }, { module: 'haengt' }],
     ],
-    ['kein Einsatzort', 'aktuell', [{ wetter: { zustand: 'kein_ort' } }]],
+    ['kein Einsatzort', 'aktuell', [{ wetter: KEIN_ORT }]],
+    // Inzwischen kann einer gesetzt sein, nach dessen Wetter nie jemand gefragt hat.
+    [
+      'kein Einsatzort, dann zwei Fehlversuche',
+      'warnstandUnbekannt',
+      [{ wetter: KEIN_ORT }, { wetter: 502 }, {}],
+    ],
     ['Modul gesperrt', 'aktuell', [{ module: ohneWetter }]],
   ];
   const ALARME = ['kein Alarm', 'Alarm offen', 'gemerktes Unwetter'];
@@ -720,7 +729,8 @@ describe('Warnstand mal Alarme', () => {
       }
       expect(result.current.zustand).toBe(zustand);
       // Eine Antwort ohne Warnung beendet das Gemerkte, ein unbekannter Stand nicht.
-      const isBeendet = zustand === 'aktuell' || erster.wetter === FRISCH;
+      const isBeendet =
+        zustand === 'aktuell' || erster.wetter === FRISCH || erster.wetter === KEIN_ORT;
       const isOffen =
         alarmlage === 'Alarm offen' || (alarmlage === 'gemerktes Unwetter' && !isBeendet);
       expect(result.current.zahl).toBe(isOffen ? 1 : 0);
@@ -755,6 +765,102 @@ describe('Warnstand mal Alarme', () => {
     wetter = bekannt();
     await laden();
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+  });
+});
+
+/** Mit dem echten Betrieb der Alarme: Der Ruf steht in der Zone, wie im Rahmen. */
+describe('Der Einsatzort wird verlegt, der Ruf ist noch ungesehen', () => {
+  const [FRUEHER, SPAETER] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+  let ortSeit: string;
+  let warnungen: object;
+  beforeEach(() => {
+    ortSeit = FRUEHER;
+    warnungen = bekannt(orkan());
+    server.use(
+      http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({ ort_seit: ortSeit, warnungen, vorhersage: AUSFALL }),
+      ),
+    );
+  });
+
+  async function renderBetrieb() {
+    const client = neuerQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>{children}</MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    const freigaben = freigabenFixture();
+    const { result } = renderHook(
+      () => {
+        useAlarmBetrieb(7, { darfSichten: false });
+        useUnwetterHinweis({ einsatzId: 7, benutzer: useAuth().benutzer, freigaben });
+        return { ...useAlarme(7, freigaben), zone: useAlarmZone().eintraege };
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.zone).toHaveLength(1));
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    expect(result.current.ungesehen).toHaveLength(1);
+    return {
+      result,
+      laden: () => act(() => client.refetchQueries({ queryKey: ['einsatz-wetter'] })),
+    };
+  }
+
+  it('fällt die Quelle für den neuen aus, zählt er nicht weiter', async () => {
+    const { result, laden } = await renderBetrieb();
+    warnungen = AUSFALL;
+    await laden();
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    // Am selben Ort gilt er weiter.
+    expect(result.current.zahl).toBe(1);
+    ortSeit = SPAETER;
+    await laden();
+    await waitFor(() => expect(result.current.zahl).toBe(0));
+    expect(result.current.zone).toEqual([]);
+    expect(result.current.zustand).toBe('warnstandUnbekannt');
+    // Gilt die Warnung doch auch am neuen Ort, hat sie dort noch niemand gesehen: Sie ruft.
+    warnungen = bekannt(orkan());
+    await laden();
+    await waitFor(() => expect(result.current.zone).toHaveLength(1));
+    expect(result.current.ungesehen).toHaveLength(1);
+  });
+
+  it('gilt am neuen keine Warnung, endet er', async () => {
+    const { result, laden } = await renderBetrieb();
+    ortSeit = SPAETER;
+    warnungen = bekannt();
+    await laden();
+    await waitFor(() => expect(result.current.zone).toEqual([]));
+    expect(result.current.zahl).toBe(0);
+    expect(result.current.zustand).toBe('aktuell');
+  });
+
+  it('gilt dieselbe auch am neuen, bleibt er stehen und ruft nicht noch einmal', async () => {
+    const { result, laden } = await renderBetrieb();
+    const [ruf] = result.current.zone;
+    ortSeit = SPAETER;
+    await laden();
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(result.current.zone).toEqual([ruf]);
+    expect(result.current.ungesehen).toHaveLength(1);
+  });
+
+  it('ohne Verlegung bleibt ein Ruf, dessen Warnung aufgehoben ist, bis ihn jemand sieht', async () => {
+    const { result, laden } = await renderBetrieb();
+    warnungen = bekannt();
+    await laden();
+    await waitFor(() => expect(result.current.offen[0]?.ende).toBe('endet mit „Gesehen“'));
+    expect(result.current.zone).toHaveLength(1);
+    // Erst die Verlegung danach beendet ihn.
+    ortSeit = SPAETER;
+    await laden();
+    await waitFor(() => expect(result.current.zone).toEqual([]));
+    expect(result.current.zahl).toBe(0);
   });
 });
 

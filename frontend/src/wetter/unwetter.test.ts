@@ -4,6 +4,7 @@ import {
   isUngesehen,
   UNWETTER_FENSTER_MS,
   erkenneNeue,
+  leaveAltenOrt,
   naechsterUnwetterWechsel,
   paarSchluessel,
   unwetterHinweisText,
@@ -255,5 +256,58 @@ describe('naechsterUnwetterWechsel', () => {
     expect(naechsterUnwetterWechsel(teil([]), JETZT)).toBeNull();
     expect(naechsterUnwetterWechsel({ zustand: 'kein_ort' }, JETZT)).toBeNull();
     expect(naechsterUnwetterWechsel(undefined, JETZT)).toBeNull();
+  });
+});
+
+describe('leaveAltenOrt', () => {
+  const [ALT, NEU] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+  const eintrag = (rest: object) => ({
+    stufe: 'schwer' as const,
+    gesehenAt: JETZT,
+    gerufenUm: JETZT,
+    ortSeit: ALT,
+    warnungen: [{ ereignis: 'X' }],
+    ...rest,
+  });
+  const gesehen = eintrag({ quittiertUm: JETZT });
+  const ungesehen = eintrag({});
+  const ohne = (e: object) => ({ ...e, warnungen: undefined });
+  const alle = { 'schwer|A': gesehen, 'schwer|B': ungesehen, 'schwer|C': ungesehen };
+  const am = (ortSeit: string | undefined, ...paare: string[]) => ({
+    ortSeit,
+    isOhneOrt: false,
+    paare,
+  });
+
+  it('am selben Ort und ohne bekannten Ortsstand bleibt alles', () => {
+    const ohneStand = { 'schwer|B': eintrag({ ortSeit: undefined }) };
+    expect(leaveAltenOrt(ohneStand, am(NEU))).toBe(ohneStand);
+    expect(leaveAltenOrt(alle, am(ALT))).toBe(alle);
+    expect(leaveAltenOrt(alle, am(undefined))).toBe(alle);
+  });
+
+  it('Gesehenes bleibt gemeldet; ein Ruf nur, wenn alles daran weiter gilt', () => {
+    const nurGesehen = { 'schwer|A': ohne(gesehen) };
+    expect(leaveAltenOrt(alle, am(NEU))).toEqual(nurGesehen);
+    expect(leaveAltenOrt(alle, am(NEU, 'schwer|B'))).toEqual(nurGesehen);
+    expect(leaveAltenOrt(alle, am(NEU, 'schwer|C', 'schwer|B'))).toEqual({
+      'schwer|A': ohne(gesehen),
+      'schwer|B': ohne(ungesehen),
+      'schwer|C': ohne(ungesehen),
+    });
+  });
+
+  it('ohne Einsatzort gilt nichts mehr, auch wenn sein Zeitpunkt gleich ist', () => {
+    expect(leaveAltenOrt(alle, { ...am(ALT), isOhneOrt: true })).toEqual({
+      'schwer|A': ohne(gesehen),
+    });
+  });
+
+  it('was schon für den neuen Ort gemerkt ist, bleibt', () => {
+    const neu = { 'schwer|B': eintrag({ ortSeit: NEU }) };
+    expect(leaveAltenOrt({ ...neu, 'schwer|A': gesehen }, am(NEU))).toEqual({
+      ...neu,
+      'schwer|A': ohne(gesehen),
+    });
   });
 });

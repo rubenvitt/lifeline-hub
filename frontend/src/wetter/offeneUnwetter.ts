@@ -18,6 +18,7 @@ import {
 } from './unwetter';
 import { markUnwetterGesehen, useUnwetterGedaechtnis } from './unwetterGedaechtnis';
 import { readWarnstand, type Warnstand } from './warnstand';
+import { useOrtsstand } from './useOrtsstand';
 import { teileWarnungen } from './wetterStand';
 
 /** „Gesehen“ am Unwetter dieses Einsatzes, für das angemeldete Konto. */
@@ -74,7 +75,8 @@ export function useOffenesUnwetter(
     if (!freigaben)
       void qc.refetchQueries({ queryKey: einsatzKeys.modulFreigaben(einsatzId), exact: true });
   };
-  const teil = wetter.data?.warnungen;
+  // Eine Antwort von vor der letzten Verlegung ist keine.
+  const { teil } = useOrtsstand(einsatzId, wetter.data);
   const modul = freigaben
     ? isFrei
       ? 'frei'

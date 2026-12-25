@@ -677,7 +677,8 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  *   nicht im Lagebild offline (der Suchtext kann eine Personenadresse sein).
  * - `pegel`: kein Live-Ereignis; die Abfrage fragt alle 5 min nach (`PEGEL_ABRUF_MS`), die
  *   Mutationen setzen die Antwort per `setQueryData`.
- * - `wetter`: externe Quelle (Bright Sky), 5-min-Nachfrage.
+ * - `wetter`: externe Quelle (Bright Sky), 5-min-Nachfrage; nach einer Verlegung des Einsatzorts
+ *   sofort (`wetter/useUnwetterHinweis.ts`).
  * - `etbDruck`: ein Druckbeleg ist ein Schnappschuss; ein neuer Eintrag darf ihn nicht still
  *   ergänzen („Neu laden“ ist eine ausdrückliche Handlung). Deshalb der eigene Prefix: unter
  *   `etb` zöge ihn das `etb`-Ereignis per Präfix mit.

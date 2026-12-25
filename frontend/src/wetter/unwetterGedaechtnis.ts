@@ -10,9 +10,19 @@
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import type { WetterWarnstufe } from '../api/types';
-import type { GemerktesUnwetter, GemerkteWarnung, UnwetterGedaechtnis } from './unwetter';
+import {
+  UNWETTER_FENSTER_MS,
+  type GemerktesUnwetter,
+  type GemerkteWarnung,
+  type UnwetterGedaechtnis,
+} from './unwetter';
 import { serverJetztMs } from '../offline/serveruhr';
-import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
+import {
+  sicherEntfernen,
+  sicherLesen,
+  sicherSchluessel,
+  sicherSchreiben,
+} from '../lib/sichererSpeicher';
 
 export const GEDAECHTNIS_PRAEFIX = 'lifeline-unwetter-gemeldet';
 
@@ -24,9 +34,16 @@ const hoerer = new Set<() => void>();
 const schluessel = (benutzerId: number, einsatzId: number) =>
   `${GEDAECHTNIS_PRAEFIX}:${benutzerId}:${einsatzId}`;
 
-const isWarnung = (w: { [K in keyof GemerkteWarnung]?: unknown } | null): w is GemerkteWarnung =>
-  typeof w?.ereignis === 'string' &&
-  [w.beginn, w.ende, w.ort].every((z) => z === undefined || typeof z === 'string');
+const isZeit = (z: unknown): z is string | undefined => z === undefined || typeof z === 'string';
+
+/** Nur die bekannten Felder: Eine Ortsmarke aus einem früheren Stand (`ort`) fällt weg. */
+function readWarnungen(roh: readonly unknown[]): GemerkteWarnung[] {
+  return roh.flatMap((w) => {
+    const { ereignis, beginn, ende } = (w ?? {}) as { [K in keyof GemerkteWarnung]?: unknown };
+    if (typeof ereignis !== 'string' || !isZeit(beginn) || !isZeit(ende)) return [];
+    return { ereignis, ...(beginn && { beginn }), ...(ende && { ende }) };
+  });
+}
 
 /** Nur gültige Einträge; alles andere gilt als nie gemeldet. */
 function bereinige(roh: unknown): UnwetterGedaechtnis {
@@ -45,7 +62,8 @@ function bereinige(roh: unknown): UnwetterGedaechtnis {
         gesehenAt: eintrag.gesehenAt,
         ...(Number.isFinite(eintrag.gerufenUm) && { gerufenUm: eintrag.gerufenUm as number }),
         ...(Number.isFinite(eintrag.quittiertUm) && { quittiertUm: eintrag.quittiertUm as number }),
-        ...(Array.isArray(eintrag.warnungen) && { warnungen: eintrag.warnungen.filter(isWarnung) }),
+        ...(typeof eintrag.ortSeit === 'string' && { ortSeit: eintrag.ortSeit }),
+        ...(Array.isArray(eintrag.warnungen) && { warnungen: readWarnungen(eintrag.warnungen) }),
       };
     }
   }
@@ -89,6 +107,46 @@ export function markUnwetterGesehen(benutzerId: number, einsatzId: number): void
     einsatzId,
     Object.fromEntries(alt.map(([paar, e]) => [paar, { ...e, quittiertUm }])),
   );
+}
+
+/**
+ * Vergisst die gemerkten Warnungen, denn Ereignis und Zeitraum grenzen den Einsatzort ein: beim
+ * Abmelden und Benutzerwechsel (`offline/geraetRaeumung.ts`) und beim Entzug des Einsatzes oder des
+ * Moduls. Was gerufen hat und gesehen ist, bleibt für sein Fenster, sonst riefe dieselbe Warnung nach
+ * der nächsten Anmeldung noch einmal. Fällt die Quelle bis dahin aus, heißt der Warnstand „unbekannt“, nie Ruhe.
+ */
+export function clearWarnungen(
+  betrifft: (stand: {
+    benutzerId: number;
+    einsatzId: number;
+    gedaechtnis: UnwetterGedaechtnis;
+  }) => boolean,
+): void {
+  const jetzt = serverJetztMs();
+  const alle = new Set([...sicherSchluessel(), ...rueckfall.keys()]);
+  for (const s of alle) {
+    const [praefix, benutzerId, einsatzId] = s.split(':');
+    if (praefix !== GEDAECHTNIS_PRAEFIX) continue;
+    const stand = { benutzerId: Number(benutzerId), einsatzId: Number(einsatzId) };
+    const gedaechtnis = ladeGedaechtnis(stand.benutzerId, stand.einsatzId);
+    if (!betrifft({ ...stand, gedaechtnis })) continue;
+    const rest = Object.entries(gedaechtnis).filter(
+      ([, e]) => jetzt - e.gesehenAt <= UNWETTER_FENSTER_MS,
+    );
+    if (rest.length === 0) {
+      rueckfall.delete(s);
+      sicherEntfernen(s);
+      hoerer.forEach((h) => h());
+    } else if (rest.some(([, e]) => e.warnungen ?? e.ortSeit)) {
+      speichereGedaechtnis(
+        stand.benutzerId,
+        stand.einsatzId,
+        Object.fromEntries(
+          rest.map(([paar, e]) => [paar, { ...e, warnungen: undefined, ortSeit: undefined }]),
+        ),
+      );
+    }
+  }
 }
 
 function abonnieren(h: () => void): () => void {

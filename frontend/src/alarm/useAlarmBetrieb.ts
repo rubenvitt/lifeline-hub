@@ -20,6 +20,7 @@ import {
 import { useAlarmToasts, type AlarmToasts } from './useAlarmToasts';
 import { useBenachrichtigungen, useQuittiereNachNutzer } from './useBenachrichtigungen';
 import { useEingangshinweis } from './useEingangshinweis';
+import { isAmAltenOrt, type Ortslage } from '../wetter/unwetter';
 
 /**
  * Payload von `lfh:unwetter-alarm` (`wetter/useUnwetterHinweis.ts`, LFH-663). Die Texte baut der
@@ -30,6 +31,8 @@ type UnwetterDetail = {
   schluessel?: string;
   titel?: string;
   beschreibung?: string;
+  /** Der Ortsstand, für den sie gilt. */
+  ortSeit?: string;
 };
 
 /**
@@ -181,7 +184,13 @@ function useUnwetterAlarm(einsatzId: number, toasts: AlarmToasts): void {
   // Jede Unwetter-Auslösung bekommt einen eigenen Schlüssel.
   const zaehlerRef = useRef(0);
   /** Letzter Unwetterhinweis dieses Einsatzes: ein neuer ersetzt ihn (ein Platz im Budget). */
-  const unwetterRef = useRef<{ einsatzId: number; schluessel: string; tag: string } | null>(null);
+  const unwetterRef = useRef<{
+    einsatzId: number;
+    schluessel: string;
+    tag: string;
+    paar: string;
+    ortSeit?: string;
+  } | null>(null);
 
   // Neue Unwetterwarnung am Einsatzort (LFH-663,
   // `openspec/changes/archive/2026-10-01-lfh-663-unwetterwarnung-alarmbudget/design.md` D1/D6). Kein Live-Ereignis:
@@ -200,7 +209,7 @@ function useUnwetterAlarm(einsatzId: number, toasts: AlarmToasts): void {
       // wenn das Paar ein anderes ist. Dasselbe Paar ersetzt sie schon über den `tag`.
       const tag = `${einsatzId}-unwetter-${paar}`;
       if (vorher && vorher.tag !== tag) schliesseDesktopAlarm(vorher.tag);
-      unwetterRef.current = { einsatzId, schluessel, tag };
+      unwetterRef.current = { einsatzId, schluessel, tag, paar, ortSeit: detail.ortSeit };
       toasts.melde({
         schluessel,
         art: 'warning',
@@ -212,8 +221,25 @@ function useUnwetterAlarm(einsatzId: number, toasts: AlarmToasts): void {
         desktop: { tag },
       });
     };
+    // Nach einer Verlegung zählt ein Ruf für den alten Ort nur weiter, wenn dieselbe Warnung auch am
+    // neuen gilt. Je Tab: Das Gedächtnis teilen sich alle, seinen Ruf hat jeder selbst.
+    const onOrt = (ev: Event) => {
+      const ortslage = (ev as CustomEvent<Ortslage>).detail;
+      const ruf = unwetterRef.current;
+      if (ruf?.einsatzId !== einsatzId || !isAmAltenOrt(ruf.ortSeit, ortslage)) return;
+      if (ortslage.paare.includes(ruf.paar)) {
+        ruf.ortSeit = ortslage.ortSeit;
+        return;
+      }
+      unwetterRef.current = null;
+      toasts.entferne(ruf.schluessel);
+    };
     window.addEventListener('lfh:unwetter-alarm', onUnwetter);
-    return () => window.removeEventListener('lfh:unwetter-alarm', onUnwetter);
+    window.addEventListener('lfh:unwetter-ort', onOrt);
+    return () => {
+      window.removeEventListener('lfh:unwetter-alarm', onUnwetter);
+      window.removeEventListener('lfh:unwetter-ort', onOrt);
+    };
   }, [einsatzId, toasts]);
 }
 

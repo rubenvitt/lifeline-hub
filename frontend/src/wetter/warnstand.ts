@@ -7,7 +7,7 @@ export type Warnstand = 'laedt' | 'unbekannt' | 'bekannt';
 export interface WarnstandLage {
   /** Ohne Freigaben fragt niemand nach dem Wetter; `gescheitert` heißt: Sie sind nicht abrufbar. */
   modul: 'laedt' | 'gescheitert' | 'gesperrt' | 'frei';
-  /** Die Warnungen der letzten Antwort; fehlt, solange keine kam. */
+  /** Die Warnungen der letzten Antwort für den heutigen Einsatzort; fehlt, solange keine kam. */
   teil: WetterAnzeige['warnungen'] | undefined;
   /** Seit der letzten Antwort kam der Abruf wiederholt nicht durch. */
   isGescheitert: boolean;
@@ -26,9 +26,10 @@ export function readWarnstand(
   if (modul === 'gesperrt') return 'bekannt';
   if (modul === 'gescheitert') return 'unbekannt';
   if (modul === 'laedt') return 'laedt';
-  // Ohne Einsatzort gibt es auch keine.
-  if (teil?.zustand === 'kein_ort') return 'bekannt';
+  // Vor „kein Ort“: Inzwischen kann einer gesetzt sein, nach dessen Wetter nie jemand gefragt hat.
   if (isGescheitert) return 'unbekannt';
   if (!teil) return 'laedt';
+  // Ohne Einsatzort gibt es auch keine.
+  if (teil.zustand === 'kein_ort') return 'bekannt';
   return unwetterLage(teil, jetzt) ? 'bekannt' : 'unbekannt';
 }

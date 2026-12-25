@@ -187,26 +187,52 @@ async fn ort_setzen(app: &axum::Router, cookie: &str, einsatz: i64) {
     assert_eq!(status, StatusCode::OK, "{json:?}");
 }
 
-/// Die Marke steht auch bei Ausfall: Nur an ihr sieht das Gerät dann, dass seine gemerkten
-/// Warnungen für einen anderen Ort galten.
+/// `ort_seit` steht auch bei Ausfall und ohne Ort: Nur daran sieht das Gerät dann, dass sein Stand
+/// für einen anderen Ort galt. Es ist der Zeitpunkt der letzten Verlegung, der Ort steckt nicht darin.
 #[tokio::test]
-async fn ort_marke_wechselt_mit_dem_einsatzort_auch_bei_ausfall() {
+async fn ort_seit_wechselt_mit_dem_einsatzort_und_nur_mit_ihm() {
     let u = setup_mit_basis("http://127.0.0.1:1").await;
     let admin = login_cookie(&u.app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&u.app, &admin).await;
-    let mut marken = Vec::new();
-    // Bremen, wenige Meter daneben, Hannover.
-    for (lat, lon) in [(53.0793, 8.8017), (53.0794, 8.8018), (52.3759, 9.732)] {
-        let ort = json!({ "einsatzort_lat": lat, "einsatzort_lon": lon }).to_string();
-        let ziel = format!("/api/incidents/{einsatz}");
-        let (status, v) = anfrage(&u.app, "PATCH", &ziel, &admin, Some(&ort)).await;
-        assert_eq!(status, StatusCode::OK, "{v}");
+    let kopf = format!("/api/incidents/{einsatz}");
+    sqlx::query("UPDATE einsatz SET angelegt_at = '2026-01-01 00:00:00' WHERE id = ?")
+        .bind(einsatz)
+        .execute(&u.pool)
+        .await
+        .unwrap();
+    let ort = |lat: Value, lon: Value| json!({ "einsatzort_lat": lat, "einsatzort_lon": lon });
+    let bremen = ort(json!(53.0793), json!(8.8017));
+    let hannover = ort(json!(52.3759), json!(9.732));
+    for (patch, zustand, is_verlegt) in [
+        (json!({ "stichwort": "Sturm" }), "kein_ort", false),
+        (bremen.clone(), "ausfall", true),
+        (bremen, "ausfall", false),
+        (json!({ "stichwort": "Orkan" }), "ausfall", false),
+        (hannover, "ausfall", true),
+        (ort(Value::Null, Value::Null), "kein_ort", true),
+    ] {
+        let vorher =
+            anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await.1["ort_seit"].clone();
+        assert!(
+            vorher.as_str().unwrap().starts_with("2026-01-01"),
+            "{vorher}"
+        );
+        let (status, k) = anfrage(&u.app, "PATCH", &kopf, &admin, Some(&patch.to_string())).await;
+        assert_eq!(status, StatusCode::OK, "{k}");
         let (_, v) = anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await;
-        assert_eq!(v["warnungen"]["zustand"], "ausfall", "{v}");
-        marken.push(v["ort_marke"].as_str().expect("Marke").to_owned());
+        assert_eq!(v["warnungen"]["zustand"], zustand, "{v}");
+        if is_verlegt {
+            assert_ne!(v["ort_seit"], vorher, "{patch}");
+            assert_eq!(v["ort_seit"], k["vermerke"]["einsatzort_koordinate"]["at"]);
+        } else {
+            assert_eq!(v["ort_seit"], vorher, "{patch}");
+        }
+        // Der Vermerk zählt Sekunden: Die nächste Verlegung soll nicht in dieselbe fallen.
+        sqlx::query("UPDATE einsatz_feld_vermerk SET geaendert_at = '2026-01-01 12:00:00'")
+            .execute(&u.pool)
+            .await
+            .unwrap();
     }
-    assert_eq!(marken[0], marken[1]);
-    assert_ne!(marken[1], marken[2]);
 }
 
 #[tokio::test]
@@ -221,6 +247,7 @@ async fn ohne_ort_kein_ort_und_keine_anfrage() {
     assert_eq!(
         json,
         json!({
+            "ort_seit": json["ort_seit"],
             "warnungen": { "zustand": "kein_ort" },
             "vorhersage": { "zustand": "kein_ort" },
             "aktuell": { "zustand": "kein_ort" }
@@ -335,7 +362,7 @@ async fn tote_quelle_ist_ausfall_fuer_alle_teile_und_trotzdem_200() {
     assert_eq!(
         json,
         json!({
-            "ort_marke": json["ort_marke"],
+            "ort_seit": json["ort_seit"],
             "warnungen": { "zustand": "ausfall" },
             "vorhersage": { "zustand": "ausfall" },
             "aktuell": { "zustand": "ausfall" }

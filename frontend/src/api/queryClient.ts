@@ -20,6 +20,7 @@ import { fetchErfolgeVerfolgen } from '../offline/lagebildBestaetigung';
 import { lagebildEntsperren, lagebildSperren } from '../offline/lagebildFilter';
 import { istVerbindungsfehler, meldeServerErreichbar } from '../offline/verbindung';
 import { schwaerzungsWaechterStarten } from '../offline/schwaerzungsWaechter';
+import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 
 /** Produktionsdefaults an einem importierbaren Seam statt versteckt in `main.tsx`.
  *  Nur reine Query-Pfade dürfen einen Leitungsfehler zweimal wiederholen; fachliche
@@ -99,6 +100,8 @@ function raeumeNachRechteentzug(
   const imBereich = (k: readonly unknown[]) =>
     ganzerEinsatz ? istKeyDesEinsatzes(k, einsatzId) : k[0] === key[0] && k[1] === einsatzId;
   lagebildSperren(client, key, ganzerEinsatz ? 'einsatz' : 'prefix');
+  if (ganzerEinsatz || key[0] === EINSATZ_KEYS.wetter)
+    clearWarnungen((s) => s.einsatzId === einsatzId);
   for (const q of client.getQueryCache().findAll({ predicate: (q) => imBereich(q.queryKey) })) {
     if (q.getObserversCount() > 0) {
       q.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error: fehler });

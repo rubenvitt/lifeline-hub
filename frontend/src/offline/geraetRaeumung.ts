@@ -20,6 +20,7 @@ import { entwuerfeAufraeumen, entwuerfeRaeumen } from '../etb/entwuerfe/entwurfS
 import { clearStartlisteAusgeblendet } from '../pages/fuehrung/startlisteSpeicher';
 import { zuletztRaeumen } from '../stammdaten/zuletztVerwendet';
 import { gemerkteStellenRaeumen } from '../verpflegung/stellenGedaechtnis';
+import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 import { personErfassungsQuittungenAufraeumen, personErfassungsQuittungenRaeumen } from './queue';
 import { queueZaehlerMerkerRaeumen } from './queueZaehlerMerker';
 
@@ -219,11 +220,11 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund: 'Uhrversatz zum Server; eine Eigenschaft des Geräts, nicht der Person.',
   },
   {
-    ort: 'localStorage lifeline-unwetter-gemeldet*',
+    ort: 'localStorage lifeline-unwetter-gemeldet:<benutzer>:<einsatz>',
     datei: 'wetter/unwetterGedaechtnis.ts',
-    entscheidung: 'bleibt',
+    entscheidung: 'gebunden-befristet',
     grund:
-      'Öffentliche DWD-Warnungen, damit ein Neuladen nicht erneut alarmiert und ein Ausfall keine Ruhe vortäuscht. Vom Einsatzort steht dort nur eine Marke zum Vergleichen, kein Ort.',
+      'Gemerkte Warnungen am Einsatzort, damit ein Ausfall der Quelle keine Ruhe vortäuscht. Ereignis und Zeitraum grenzen den Ort ein, darum gehen sie beim Abmelden und beim Entzug von Einsatz oder Modul. Stufe, Ereignis und „gesehen“ bleiben sechs Stunden, sonst riefe dieselbe Warnung nach der Anmeldung erneut.',
   },
   {
     ort: 'localStorage <praefix>:letzteAuswahl:<einsatz>',
@@ -421,14 +422,16 @@ export const RAEUMSCHRITTE: {
 
 /**
  * Der Weg hinaus (LFH-767, design.md D2): läuft nach `lagebildLoeschen` in `abmeldenLokal`.
- * Was der Server wieder liefern kann, geht bei jedem Anlass; die ETB-Entwürfe nur beim
- * Abmelden. Wirft nie.
+ * Was der Server wieder liefern kann, geht bei jedem Anlass; die ETB-Entwürfe und die gemerkten
+ * Unwetterwarnungen nur beim Abmelden. Wirft nie.
  */
 export async function geraetRaeumen(anlass: AusgangsAnlass): Promise<void> {
   await einzeln({
     ...PLATTE,
     ...TAB,
-    ...(anlass === 'abmelden' ? { etbEntwuerfe: entwuerfeRaeumen } : {}),
+    ...(anlass === 'abmelden'
+      ? { etbEntwuerfe: entwuerfeRaeumen, unwetterwarnungen: () => clearWarnungen(() => true) }
+      : {}),
   });
 }
 
@@ -457,6 +460,8 @@ export function geraetTabRaeumen(): void {
   }
 }
 
+const TAG_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Nach Start und Anmeldung (LFH-767, design.md D4/D5): Mit bestätigter Person gehen fremde
  * Entwürfe und Quittungen; ohne Person nur, was länger als 24 h liegt. `instanz` ist die
@@ -473,5 +478,11 @@ export async function geraetFuerBenutzerRaeumen(
   await einzeln({
     etbEntwuerfe: () => entwuerfeAufraeumen(benutzerId, jetzt, instanz, kontoErstelltAt),
     personErfassungsQuittungen: () => personErfassungsQuittungenAufraeumen(benutzerId, jetzt),
+    unwetterwarnungen: () =>
+      clearWarnungen((s) =>
+        benutzerId === null
+          ? Object.values(s.gedaechtnis).every((e) => e.gesehenAt < jetzt - TAG_MS)
+          : s.benutzerId !== benutzerId,
+      ),
   });
 }

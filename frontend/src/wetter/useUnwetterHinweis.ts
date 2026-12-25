@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { FRAME_QUERY } from '../api/frameQuery';
+import { FRAME_FAILURES, FRAME_QUERY, useFailures } from '../api/frameQuery';
 import { ladeEinstellungen } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
@@ -10,13 +10,14 @@ import { wetterAbfrage } from '../api/wetter';
 import { darfZaehlerZeigen } from '../einsatz/useModulZaehler';
 import {
   erkenneNeue,
-  forgetWarnungen,
-  hasWarnungenAndererOrt,
+  leaveAltenOrt,
   paarSchluessel,
   unwetterHinweisText,
   unwetterLage,
+  type Ortslage,
 } from './unwetter';
-import { ladeGedaechtnis, speichereGedaechtnis } from './unwetterGedaechtnis';
+import { useOrtsstand } from './useOrtsstand';
+import { clearWarnungen, ladeGedaechtnis, speichereGedaechtnis } from './unwetterGedaechtnis';
 import { serverJetztMs } from '../offline/serveruhr';
 
 interface Args {
@@ -38,6 +39,10 @@ interface Args {
  * aus der Zeit, als sie ein Hinweis war, wirkt nicht mehr. „Neu" entscheidet `erkenneNeue` gegen
  * das Gedächtnis je Person und Einsatz; es wird im selben synchronen Zug gelesen und geschrieben,
  * damit Tabs desselben Browsers nicht doppelt melden.
+ *
+ * Wird der Einsatzort gesetzt oder verlegt, fragt er sofort nach. Was für den alten Ort gemerkt ist
+ * oder rief, endet mit der Antwort für den neuen, spätestens wenn der Abruf als gescheitert gilt
+ * (`leaveAltenOrt`; der Ruf über `lfh:unwetter-ort`).
  */
 export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): void {
   // Nur bei bekannter Freigabe des Servers (LFH-669): unbekannte Freigaben geben nichts frei, ein
@@ -60,28 +65,46 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
   const konventionenBereit = einstellungen.isSuccess || einstellungen.isError;
   const { konventionen } = useAnzeigeKonventionen();
   const benutzerId = benutzer?.id;
+  const { teil, ortSeit, isVeraltet } = useOrtsstand(einsatzId, data);
+  const isGescheitert = useFailures(einsatzKeys.wetter(einsatzId)) >= FRAME_FAILURES;
+  const qc = useQueryClient();
+
+  // Je Verlegung einmal: Hinkt die Antwort weiter hinterher, bleibt es beim Takt.
+  useEffect(() => {
+    if (aktiv && isVeraltet) void qc.invalidateQueries({ queryKey: einsatzKeys.wetter(einsatzId) });
+  }, [aktiv, isVeraltet, ortSeit, qc, einsatzId]);
+
+  const isEntzogen = benutzerId != null && !!freigaben && !aktiv;
+  useEffect(() => {
+    if (isEntzogen) clearWarnungen((s) => s.benutzerId === benutzerId && s.einsatzId === einsatzId);
+  }, [isEntzogen, benutzerId, einsatzId]);
 
   useEffect(() => {
-    if (!aktiv || benutzerId == null || !data || !konventionenBereit) return;
+    if (!aktiv || benutzerId == null || (!teil && !isGescheitert)) return;
+    const lage = unwetterLage(teil, serverJetztMs());
+    const ortslage: Ortslage = {
+      ortSeit,
+      isOhneOrt: teil?.zustand === 'kein_ort',
+      paare: lage ? [...lage.giltJetzt, ...lage.angekuendigt].map(paarSchluessel) : [],
+    };
+    const alt = ladeGedaechtnis(benutzerId, einsatzId);
+    const neu = leaveAltenOrt(alt, ortslage);
+    if (neu !== alt) speichereGedaechtnis(benutzerId, einsatzId, neu);
+    window.dispatchEvent(new CustomEvent('lfh:unwetter-ort', { detail: ortslage }));
+  }, [aktiv, benutzerId, einsatzId, teil, ortSeit, isGescheitert]);
+
+  useEffect(() => {
+    if (!aktiv || benutzerId == null || !teil || !konventionenBereit) return;
     // Serveruhr (LLH-2417): Beginn und Ende der Warnungen kommen von der Quelle.
     const jetzt = serverJetztMs();
-    const gemerkt = ladeGedaechtnis(benutzerId, einsatzId);
-    const lage = unwetterLage(data.warnungen, jetzt);
-    if (!lage) {
-      // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg". Nur
-      // wo der Einsatzort fehlt oder verlegt ist, gelten die Warnungen des alten nicht mehr.
-      const isOrtWeg =
-        data.warnungen.zustand === 'kein_ort'
-          ? Object.values(gemerkt).some((e) => e.warnungen)
-          : !!data.ort_marke && hasWarnungenAndererOrt(gemerkt, data.ort_marke);
-      if (isOrtWeg) speichereGedaechtnis(benutzerId, einsatzId, forgetWarnungen(gemerkt));
-      return;
-    }
+    const lage = unwetterLage(teil, jetzt);
+    // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg".
+    if (!lage) return;
     const ergebnis = erkenneNeue(
-      gemerkt,
+      ladeGedaechtnis(benutzerId, einsatzId),
       [...lage.giltJetzt, ...lage.angekuendigt],
       jetzt,
-      data.ort_marke,
+      ortSeit,
     );
     speichereGedaechtnis(benutzerId, einsatzId, ergebnis.gedaechtnis);
     if (!ergebnis.neu) return;
@@ -90,11 +113,12 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
       new CustomEvent('lfh:unwetter-alarm', {
         detail: {
           schluessel: paarSchluessel(ergebnis.neu),
+          ortSeit,
           ...unwetterHinweisText(ergebnis.neu, ergebnis.weitere, jetzt, konventionen),
         },
       }),
     );
     // Die Konventionen formen nur den Text; ein Wechsel ist kein neuer Stand.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktiv, benutzerId, einsatzId, data, konventionenBereit]);
+  }, [aktiv, benutzerId, einsatzId, data, teil, konventionenBereit]);
 }

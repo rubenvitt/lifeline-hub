@@ -90,13 +90,6 @@ impl GerundeterOrt {
             lon: runde(lon),
         }
     }
-
-    /// Marke für [`WetterAnzeige::ort_marke`]. Sie bleibt auf dem Gerät über das Abmelden hinaus
-    /// liegen, deshalb so kurz, dass viele Orte dieselbe tragen.
-    fn marke(&self) -> String {
-        let ort = format!("{}:{},{}", self.org_id, self.lat, self.lon);
-        crate::anhang::repo::sha256_hex(ort.as_bytes())[..4].to_owned()
-    }
 }
 
 /// Warnzelle und Warnungen, wie sie im Cache liegen (ohne Zeitfilter).
@@ -413,7 +406,7 @@ pub async fn anzeige(
     let Some((lat, lon)) = ort.filter(|(lat, lon)| lat.is_finite() && lon.is_finite()) else {
         let anzeige = WetterAnzeige {
             ort: None,
-            ort_marke: None,
+            ort_seit: None,
             warnungen: WetterWarnungen {
                 zustand: WetterTeilZustand::KeinOrt,
                 abgerufen_at: None,
@@ -498,7 +491,7 @@ pub async fn anzeige(
     (
         WetterAnzeige {
             ort: wetter_ort,
-            ort_marke: Some(ort.marke()),
+            ort_seit: None,
             warnungen,
             vorhersage,
             aktuell,

@@ -90,16 +90,15 @@ export interface GemerktesUnwetter {
   gerufenUm?: number;
   /** Wann jemand danach „Gesehen“ gedrückt hat (neuer Rahmen). */
   quittiertUm?: number;
+  /** Der Ortsstand, für den die Quelle sie zuletzt nannte (`useOrtsstand`). Ein Zeitpunkt, kein Ort. */
+  ortSeit?: string;
   /**
    * Die Warnungen dazu, solange sie im letzten bekannten Stand der Quelle standen: Fällt sie aus,
    * gelten sie bis zu ihrem Ende, auch nach einem Neuladen.
    */
   warnungen?: readonly GemerkteWarnung[];
 }
-export type GemerkteWarnung = Omit<Warnung, 'stufe'> & {
-  /** Der Einsatzort, für den sie galt (`WetterAnzeige.ort_marke`). */
-  ort?: string;
-};
+export type GemerkteWarnung = Omit<Warnung, 'stufe'>;
 export type UnwetterGedaechtnis = Record<string, GemerktesUnwetter>;
 
 /** Ob die Warnung gerufen hat und noch niemand „Gesehen“ gedrückt hat. */
@@ -107,17 +106,44 @@ export function isUngesehen(e: GemerktesUnwetter | undefined): boolean {
   return e?.gerufenUm !== undefined && e.quittiertUm === undefined;
 }
 
-/** Ob eine der gemerkten Warnungen für einen anderen Einsatzort galt: Er ist seither verlegt. */
-export function hasWarnungenAndererOrt(gedaechtnis: UnwetterGedaechtnis, ort: string): boolean {
-  return Object.values(gedaechtnis).some((e) =>
-    e.warnungen?.some((w) => w.ort !== undefined && w.ort !== ort),
-  );
+/** Was am heutigen Einsatzort gilt; `paare` nennt die Warnungen (`paarSchluessel`). */
+export interface Ortslage {
+  ortSeit?: string;
+  /** Es gibt keinen Einsatzort. */
+  isOhneOrt: boolean;
+  paare: readonly string[];
 }
 
-/** Am Einsatzort gilt keine der gemerkten Warnungen mehr; gemeldet bleiben sie. */
-export function forgetWarnungen(gedaechtnis: UnwetterGedaechtnis): UnwetterGedaechtnis {
+/**
+ * Ob ein Ruf oder eine gemerkte Warnung für einen Einsatzort von vor der letzten Verlegung galt. Ohne
+ * Ortsstand ist das nicht zu sagen, dann bleibt sie bis zu ihrem Ende stehen.
+ */
+export function isAmAltenOrt(
+  galtFuer: string | undefined,
+  { ortSeit, isOhneOrt }: Pick<Ortslage, 'ortSeit' | 'isOhneOrt'>,
+): boolean {
+  return isOhneOrt || (!!ortSeit && !!galtFuer && galtFuer < ortSeit);
+}
+
+/**
+ * Nach einer Verlegung gelten die Warnungen des alten Orts nicht mehr. Gesehenes bleibt gemeldet. Ein
+ * Ruf, den noch niemand gesehen hat, bleibt nur, wenn alles daran auch am neuen Ort gilt; sonst ist er
+ * vergessen, und was dort gilt, ruft neu.
+ */
+export function leaveAltenOrt(
+  gedaechtnis: UnwetterGedaechtnis,
+  ortslage: Ortslage,
+): UnwetterGedaechtnis {
+  const isBetroffen = (e: GemerktesUnwetter) =>
+    (!!e.warnungen || isUngesehen(e)) && isAmAltenOrt(e.ortSeit, ortslage);
+  const isAlterRuf = (e: GemerktesUnwetter) => isUngesehen(e) && isBetroffen(e);
+  const alle = Object.entries(gedaechtnis);
+  if (!alle.some(([, e]) => isBetroffen(e))) return gedaechtnis;
+  const isRufGueltig = alle.every(([p, e]) => !isAlterRuf(e) || ortslage.paare.includes(p));
   return Object.fromEntries(
-    Object.entries(gedaechtnis).map(([paar, e]) => [paar, { ...e, warnungen: undefined }]),
+    alle
+      .filter(([, e]) => isRufGueltig || !isAlterRuf(e))
+      .map(([p, e]) => [p, isBetroffen(e) ? { ...e, warnungen: undefined } : e]),
   );
 }
 
@@ -132,21 +158,21 @@ const beginnMs = (w: Warnung) => {
  * sonst ist es eine Herabstufung. Höchstens EIN Hinweis je Auswertung: die höchste neue Stufe,
  * dann der früheste Beginn; die übrigen neuen Paare zählen als `weitere`.
  *
- * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt` und seinen Warnungen samt
- * ihrem `ort` und verliert alles, was älter als das Fenster ist.
+ * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt`, seinen Warnungen und
+ * `ortSeit` und verliert alles, was älter als das Fenster ist.
  */
 export function erkenneNeue<W extends Warnung>(
   gedaechtnis: UnwetterGedaechtnis,
   warnungen: readonly W[],
   jetzt: number,
-  ort?: string | null,
+  ortSeit?: string,
 ): { neu: W | null; weitere: number; gedaechtnis: UnwetterGedaechtnis } {
   const frisch: UnwetterGedaechtnis = {};
   let hoechsterRang = -1;
   let offenerRuf: number | undefined;
-  for (const [schluessel, eintrag] of Object.entries(forgetWarnungen(gedaechtnis))) {
+  for (const [schluessel, eintrag] of Object.entries(gedaechtnis)) {
     if (jetzt - eintrag.gesehenAt > UNWETTER_FENSTER_MS) continue;
-    frisch[schluessel] = eintrag;
+    frisch[schluessel] = { ...eintrag, warnungen: undefined };
     hoechsterRang = Math.max(hoechsterRang, RANG[eintrag.stufe]);
     if (isUngesehen(eintrag)) offenerRuf = Math.max(offenerRuf ?? 0, eintrag.gerufenUm!);
   }
@@ -173,9 +199,10 @@ export function erkenneNeue<W extends Warnung>(
       ...frisch[schluessel],
       stufe,
       gesehenAt: jetzt,
+      ...(ortSeit !== undefined && { ortSeit }),
       warnungen: [
         ...(neuesGedaechtnis[schluessel]?.warnungen ?? []),
-        { ereignis, ...(beginn && { beginn }), ...(ende && { ende }), ...(ort && { ort }) },
+        { ereignis, ...(beginn && { beginn }), ...(ende && { ende }) },
       ],
     };
   }

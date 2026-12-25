@@ -31171,12 +31171,12 @@
               }
             ]
           },
-          "ort_marke": {
+          "ort_seit": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Marke des (gerundeten) Einsatzorts, für den die Antwort gilt, auch bei Ausfall; fehlt ohne\nEinsatzort. Nur zum Vergleichen: Wechselt sie, ist der Einsatzort verlegt, und Warnungen, die\nsich ein Gerät gemerkt hat, gelten nicht mehr. Der Ort lässt sich daraus nicht ablesen."
+            "description": "Seit wann der Einsatzort so steht, für den die Antwort gilt (UTC, `JJJJ-MM-TT hh:mm:ss`): der\nZeitpunkt der letzten Änderung der Koordinate, sonst der Anlage. Steht auch bei Ausfall und\nohne Einsatzort. Ist er jünger als bei einer früheren Antwort, ist der Einsatzort seither\ngesetzt, verlegt oder entfernt, und Warnungen, die sich ein Gerät gemerkt hat, gelten nicht\nmehr. Der Wert hängt nicht von der Koordinate ab."
           },
           "vorhersage": {
             "$ref": "#/components/schemas/WetterVorhersageTeil"
