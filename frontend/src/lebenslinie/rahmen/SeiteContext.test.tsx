@@ -25,11 +25,11 @@ function Rahmen() {
   return <h2>{seite?.titel ?? '–'}</h2>;
 }
 
-function Probe({ start }: { start: string }) {
+function Probe({ start, isNeu }: { start: string; isNeu?: boolean }) {
   const [seite, setSeite] = useState(start);
   show = setSeite;
   return (
-    <SeiteProvider>
+    <SeiteProvider isNeu={isNeu}>
       <Rahmen />
       {seite === 'gerippe' && <p>lädt</p>}
       {seite.startsWith('neu') && <Neu key={seite} titel={seite} />}
@@ -39,9 +39,9 @@ function Probe({ start }: { start: string }) {
   );
 }
 
-function renderProbe(start: string) {
+function renderProbe(start: string, isNeu?: boolean) {
   bilder = [];
-  render(<Probe start={start} />);
+  render(<Probe start={start} isNeu={isNeu} />);
 }
 const last = () => bilder[bilder.length - 1];
 
@@ -73,6 +73,17 @@ describe('Seite im neuen Rahmen', () => {
     act(() => show('gerippe'));
     expect(last()).toBe(false);
     act(() => show('alt'));
+    expect(last()).toBe(true);
+  });
+
+  it('nennt die Route eine neue Seite, ist schon das erste Bild neu, auch solange sie lädt', () => {
+    renderProbe('gerippe', true);
+    act(() => show('neu 1'));
+    expect(bilder).not.toContain(true);
+  });
+
+  it('steht dort doch eine alte, wird der Rahmen alt', () => {
+    renderProbe('alt', true);
     expect(last()).toBe(true);
   });
 });

@@ -23,6 +23,11 @@
   justify-content: flex-end;
 }
 
+.ll-rahmen-anmeldung.ll {
+  border-block-end: 1px solid var(--ll-fuge);
+  background: var(--ll-rahmen);
+}
+
 .ll-rahmen-freigaben {
   display: flex;
   flex-wrap: wrap;

@@ -85,18 +85,34 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   offenen Seite, öffnet er sie über `useOpenAkte` (`akteAuf` in `routing/platzAdresse.ts`: dieselbe
   Adresse mit einer Angabe oder einer Nummer dahinter), damit Filter und Rollstand bleiben. Es ist kein
   Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
-- **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
-  Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel
-  (`RAHMEN_RANG.kopfUnterBand`). Festes nimmt mit Handschuh höchstens ein Viertel der Höhe, deshalb
+- **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf mit Alarmzeile, alte Bänder,
+  Ortszeile, Seite, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile und Bereiche kleben, die ersten
+  beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten Viertelstunde klebt dort auch
+  „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein Viertel der Höhe, deshalb
   ist der Kopf bis 760 px Höhe flacher; seine Höhe steht in `Kopf.css` und `Blatt.css`. Fokus in
   Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
 - **Was unten klebt, steht über der Leiste der Bereiche:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
+- **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
+  Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
+  `useAlarmeImRahmen`. Ton und Browserhinweis kommen aus `alarm/`, sonst rufen alter und neuer Rahmen
+  in zwei Tabs doppelt.
+- **Gesehen ist nicht erledigt** (Regel 22): „Gesehen“ und „Öffnen“ leeren nur die Alarmzeile. Das
+  Zeichen im Kopf zählt alle offenen und bleibt gefüllt, bis jeder jemanden hat; dann ist es umrandet.
+- **Ein unbekannter Stand ist keine Ruhe:** „Kein Alarm“ steht nur bei `zustand === 'aktuell'`. Ohne
+  Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf und der Grund im Blatt. Übernehmen,
+  Verlängern und Abgeben gehen nur mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
+- **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
+  solange es offen ist. Rückt trotzdem einer nach, nehmen seine Tasten 400 ms nichts an
+  (`useBestaetigungsRiegel`).
+- **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
+  ersten Laden nachts in Dämmerung.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
   „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
-- **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name.
+- **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name, in
+  der Mitte und immer mit Auslassungszeichen. Reicht der Platz nicht für beide Enden, bleibt der Anfang.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
   eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
   zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.

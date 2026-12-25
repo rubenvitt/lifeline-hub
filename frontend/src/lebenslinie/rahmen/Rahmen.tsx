@@ -1,12 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
-import AnmeldungEndetHinweis from '../../auth/AnmeldungEndetHinweis';
 import { useCommandPalette } from '../../command-palette/CommandPaletteProvider';
 import { UebungsBand } from '../../components/instrument/Uebung';
-import { KopfGrundProvider } from '../../components/kopfGrund';
 import { RAHMEN_RANG, useRahmenObenStapel } from '../../components/rahmenOben';
 import { useRahmenUntenQuelle } from '../../components/rahmenUnten';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
@@ -16,6 +14,7 @@ import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfLeitungsaktion } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
+import { modulAusPfad } from '../../einsatz/modulRegistry';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
@@ -30,12 +29,13 @@ import '../grund.css';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
 import { Alarmzeile } from './Alarmzeile';
+import { AnmeldungEndet } from './AnmeldungEndet';
 import { Bereiche, BereicheAmHandschuh } from './Bereiche';
 import { Einsatzmenue } from './Einsatzmenue';
 import { Kopf } from './Kopf';
 import { Modulblatt } from './Modulblatt';
 import { MehrAmHandy } from './MehrAmHandy';
-import { bereichVon, buildBereiche, type BereichKey } from './navigation';
+import { bereichVon, buildBereiche, NEUE_MODULE, type BereichKey } from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { useOpenAkte } from './PlatzContext';
 import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
@@ -52,8 +52,9 @@ import './Rahmen.css';
  * (`lebenslinie/AGENTS.md`). Dasselbe gilt für die alten Bänder.
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
+  const modul = modulAusPfad(useLocation().pathname);
   return (
-    <SeiteProvider>
+    <SeiteProvider isNeu={modul !== null && NEUE_MODULE.has(modul.key)}>
       <RahmenMitSeite einsatzId={einsatzId} />
     </SeiteProvider>
   );
@@ -153,6 +154,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 {istRechner && <Bereiche ort="kopf" {...bereicheProps} />}
               </Kopf>
               <Alarmzeile licht={licht} hand={hand} isHandy={istSchmal} />
+              <AnmeldungEndet ort="kopf" licht={licht} hand={hand} />
               {blatt?.art === 'umstaende' && (
                 <Umstaende knopf={blatt.knopf} isAlteSeite={isAlteSeite} onSchliessen={close} />
               )}
@@ -201,11 +203,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
             {einsatz?.fuehrung?.offen && <FuehrungHinweisband einsatz={einsatz} />}
             {einsatz?.ios_push_hub_gesperrt?.length ? <IosPushHubBand einsatz={einsatz} /> : null}
             {einsatz && <HelferWartenBand einsatz={einsatz} />}
-            <div className="ll-rahmen-anmeldung">
-              <KopfGrundProvider value={licht === 'tag' ? 'hell' : 'dunkel'}>
-                <AnmeldungEndetHinweis kompakt={false} />
-              </KopfGrundProvider>
-            </div>
+            <AnmeldungEndet ort="seite" licht={licht} hand={hand} />
             {ohneStand(freigabenQuery) && (
               <div className="ll ll-rahmen-freigaben" data-licht={licht} data-hand={hand}>
                 <Zustandszeile zustand="nichtGeladen" text="Modulfreigaben" />

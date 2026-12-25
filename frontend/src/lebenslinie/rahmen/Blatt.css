@@ -56,7 +56,7 @@
     max-height: min(
       86dvh,
       100dvh - var(--lfh-rahmen-unten, 0px),
-      max(60dvh, 100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px))
+      max(50dvh, 100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px))
     );
   }
 }

@@ -22,6 +22,10 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `useUnterOrtszeile` in `Blatt.tsx` → „kein Blatt schneidet die Ortszeile an“
 //  • ohne `scroll` bzw. ohne `ResizeObserver` in `useLage.ts` → „ein offenes Blatt weicht“
 //  • `.ll-kopf-marken` am Handy nebeneinander → „eine Kopie in einer Übung“
+//  • `flex-wrap: nowrap` an `.ll-rahmen-einsatz` → „eine Kopie in einer Übung“ (nur das Ende bleibt)
+//  • `<Alarmzeile>` außerhalb von `.ll-rahmen-oben` → „die Alarmzeile schiebt“
+//  • ohne `useGezeigter` (immer der erste) → „kommt ein zweiter Alarm“
+//  • `max-height: 86dvh` an `.ll-blatt` am Handy → „ein Blatt lässt die Alarmzeile frei“
 
 interface Fall {
   name: string;
@@ -98,6 +102,32 @@ const isFrei = (ziel: Locator) =>
     const oben = document.elementFromPoint(left + width / 2, top + height / 2);
     return oben !== null && (e.contains(oben) || oben.contains(e));
   });
+
+const zeichen = (page: Page) => kopf(page).getByRole('button', { name: /^Alarme/ });
+const zeile = (page: Page) => page.locator('.ll-alarmzeile');
+
+/** Offene Alarme, so wie der Server sie nennt. Gemessen wird die Fläche, nicht der Weg dorthin. */
+async function stelleAlarme(page: Page, offen: () => number[]) {
+  await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) => {
+    const entries = offen().map((id) => ({
+      notification: {
+        id,
+        einsatz_id: Number(einsatzId),
+        art: 'sofortmeldung',
+        stufe: 'alarm',
+        bezug_typ: 'meldung',
+        bezug_id: 9000 + id,
+        erstellt_at: `2026-01-01 08:0${id}:00`,
+        titel: 'Sofortmeldung',
+        detail: `UHS Turnhalle ${id}: Material kritisch, Nachschub fehlt`,
+        pfad: `/einsaetze/${einsatzId}/meldungen/${9000 + id}`,
+      },
+      older_unseen_ids: [],
+      takeover_references: [{ reference_type: 'meldung', reference_id: 9000 + id }],
+    }));
+    return route.fulfill({ json: { entries, total: entries.length, unseen: entries.length } });
+  });
+}
 
 for (const fall of FAELLE) {
   test.describe(fall.name, () => {
@@ -382,15 +412,53 @@ test('ein offenes Blatt weicht der Ortszeile auch beim Rollen und unter einem ne
   await checkLage(page, 'umstaende', 'neues Band');
 });
 
-test('eine Kopie in einer Übung trägt beide Marken ungekürzt, auch am Handy', async ({ page }) => {
-  await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
-    const antwort = await durchreichen(route);
-    const fuehrung = { fuehrend: false, bei: 'Hub Nord', epoche: 1, offen: false, beendet: false };
-    await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
-  });
-  for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, { ...FAELLE[2], width: 360 }]) {
+/** Der Name beginnt lesbar mit seinem Anfang; fehlt etwas, sagt es ein Auslassungszeichen. */
+const checkName = async (page: Page, fall: string) => {
+  const name = await kopf(page)
+    .locator('.ll-rahmen-einsatz')
+    .evaluate((e) => {
+      const [anfang, ende] = [...e.children] as HTMLElement[];
+      const isGekuerzt = anfang.scrollWidth > anfang.clientWidth;
+      const stil = getComputedStyle(anfang);
+      const stift = document.createElement('canvas').getContext('2d')!;
+      stift.font = `${stil.fontWeight} ${stil.fontSize} ${stil.fontFamily}`;
+      const rand =
+        anfang.getBoundingClientRect().right - (isGekuerzt ? stift.measureText('…').width : 0);
+      const text = anfang.firstChild as Text;
+      const lesbar = [...text.data].filter((_, i) => {
+        const zeichen = document.createRange();
+        zeichen.setStart(text, i);
+        zeichen.setEnd(text, i + 1);
+        return zeichen.getBoundingClientRect().right <= rand + 0.5;
+      }).length;
+      const kasten = e.getBoundingClientRect();
+      const e2 = ende.getBoundingClientRect();
+      const hasEnde = e2.top < kasten.bottom - 1 && e2.right <= kasten.right + 0.5;
+      return { anfang: text.data.slice(0, lesbar), isGanz: !isGekuerzt && hasEnde, isGekuerzt };
+    });
+  expect.soft(name.anfang, `${fall}: Name`).toMatch(/^Sta/);
+  expect.soft(name.isGanz || name.isGekuerzt, `${fall}: Auslassungszeichen`).toBe(true);
+};
+
+const HANDY_360 = [FAELLE[2], FAELLE[3]].map((f) => ({ ...f, width: 360 }));
+for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, ...HANDY_360])
+  test(`eine Kopie in einer Übung trägt beide Marken ungekürzt: ${fall.name} ${fall.width}`, async ({
+    page,
+  }) => {
+    await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+      const antwort = await durchreichen(route);
+      const fuehrung = {
+        fuehrend: false,
+        bei: 'Hub Nord',
+        epoche: 1,
+        offen: false,
+        beendet: false,
+      };
+      await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
+    });
+    await stelleAlarme(page, () => [1, 2]);
     await open(page, 'auftraege', fall);
-    const name = kopf(page).locator('.ll-kopf-name');
+    await expect(zeichen(page)).toHaveAccessibleName('Alarme, 2 offen');
     for (const wort of ['ÜBUNG', 'Kopie']) {
       const marke = kopf(page).getByText(wort, { exact: true });
       await expect(marke).toBeInViewport({ ratio: 1 });
@@ -404,8 +472,81 @@ test('eine Kopie in einer Übung trägt beide Marken ungekürzt, auch am Handy',
       };
     });
     expect.soft(platz, `${fall.name} ${fall.width}`).toEqual({ kennung: 0, kopf: 0 });
-    // Vom Namen bleibt etwas zu lesen.
-    expect.soft((await box(name)).width, `${fall.name}: Name`).toBeGreaterThan(48);
+    await checkName(page, `${fall.name} ${fall.width}`);
+  });
+
+for (const fall of [...FAELLE, { ...FAELLE[1], height: 720 }, HANDY_360[1]])
+  test(`die Alarmzeile schiebt die Seite und klebt mit dem Kopf: ${fall.name} ${fall.width}x${fall.height}`, async ({
+    page,
+  }) => {
+    await stelleAlarme(page, () => [1, 2]);
+    const ziel: Record<string, number> = { kompakt: 36, komfortabel: 48, handschuh: 72 };
+    const name = `${fall.name} ${fall.width}x${fall.height}`;
+    await open(page, 'einsatzdaten', fall);
+    await expect(zeile(page)).toContainText('Material kritisch');
+    const z = await box(zeile(page));
+    expect.soft(z.y, `${name}: unter dem Kopf`).toBeCloseTo((await box(kopf(page))).unten, 0);
+    expect
+      .soft((await box(page.locator('.ll-ort'))).y, `${name}: verdeckt die Ortszeile`)
+      .toBeGreaterThanOrEqual(z.unten - 0.5);
+    for (const taste of await zeile(page).getByRole('button').all()) {
+      const t = await box(taste);
+      expect.soft(t.height, `${name}: Höhe`).toBeGreaterThanOrEqual(ziel[fall.dichte] - 0.5);
+      expect.soft(t.rechts, `${name}: ragt hinaus`).toBeLessThanOrEqual(fall.width);
+      expect.soft(await isFrei(taste), `${name}: verdeckt`).toBe(true);
+    }
+    const quer = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect.soft(quer, `${name}: rollt quer`).toBeLessThanOrEqual(0);
+    // Mehr als die Hälfte bleibt der Seite, auch mit Handschuh.
+    const leiste = page.locator('.ll-rahmen-unten');
+    const fest = z.unten + ((await leiste.count()) ? (await box(leiste)).height : 0);
+    expect.soft(fest, `${name}: Festes`).toBeLessThan(fall.height / 2);
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect(zeile(page)).toBeInViewport({ ratio: 1 });
+    await checkName(page, name);
+  });
+
+test('kommt ein zweiter Alarm, bleiben Text und Tasten der Zeile am Ort', async ({ page }) => {
+  let offen = [2];
+  await stelleAlarme(page, () => offen);
+  await open(page, 'auftraege', FAELLE[1]);
+  const taste = zeile(page).getByRole('button', { name: 'Gesehen' });
+  const vorher = await box(taste);
+  const text = await zeile(page).locator('.ll-alarmzeile-text').textContent();
+  offen = [1, 2];
+  await page.evaluate(() => window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+  await expect(zeile(page)).toContainText('und 1 weiterer');
+  expect(await box(taste)).toEqual(vorher);
+  await expect(zeile(page).locator('.ll-alarmzeile-text')).toHaveText(text!);
+});
+
+test('am Handy lässt ein Blatt die Alarmzeile frei', async ({ page }) => {
+  await stelleAlarme(page, () => [1]);
+  for (const fall of [FAELLE[2], FAELLE[3]]) {
+    await open(page, 'etb', fall);
+    await expect(zeile(page)).toBeVisible();
+    await page.getByRole('button', { name: /^Einsatz .*Starkregen/ }).click();
+    const blatt = await box(page.locator('[data-ll-blatt="einsatz"]'));
+    expect.soft(blatt.y, fall.name).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
+  }
+});
+
+test('Alarme und Eingänge stehen neben der Seite und rollen in sich', async ({ page }) => {
+  await stelleAlarme(page, () => [1, 2, 3, 4]);
+  for (const fall of [...FAELLE, { ...FAELLE[1], height: 720 }]) {
+    await open(page, 'auftraege', fall);
+    await zeichen(page).click();
+    const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+    await expect(platz).toBeFocused();
+    const p = await box(platz);
+    expect.soft(p.y, fall.name).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
+    expect.soft(p.rechts, fall.name).toBeLessThanOrEqual(fall.width + 0.5);
+    const letzte = platz.getByRole('link', { name: 'Einstellen, was sich meldet' });
+    await letzte.scrollIntoViewIfNeeded();
+    expect.soft(await isFrei(letzte), `${fall.name}: das Ende ist erreichbar`).toBe(true);
+    await expect(zeile(page)).toBeInViewport({ ratio: 1 });
   }
 });
 

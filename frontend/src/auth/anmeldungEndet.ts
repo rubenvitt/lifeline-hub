@@ -41,6 +41,15 @@ export function anmeldungEndetStufe(
   return 'keine';
 }
 
+/** Weniger als eine Viertelstunde: Der Hinweis soll nicht mehr wegrollen. */
+export function isLetzteViertelstunde(
+  endetUtc: string | null | undefined,
+  jetztMs: number,
+): boolean {
+  const rest = (alsMs(endetUtc ?? '') ?? 0) - jetztMs;
+  return rest > 0 && rest <= 15 * 60_000;
+}
+
 // Ob der Erneuern-Dialog offen ist: ein Store, weil Kopfhinweis (in zwei Layouts) und Dialog
 // (einmal in `App.tsx`) nicht im selben Baum hängen (Vertrag `useSyncExternalStore`, Muster
 // `live/liveStatusStore.ts`).

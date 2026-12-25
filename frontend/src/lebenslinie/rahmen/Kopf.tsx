@@ -27,7 +27,10 @@ interface KopfProps {
   children?: ReactNode;
 }
 
-/** So viele Zeichen am Ende eines langen Namens bleiben immer stehen, dort stehen Ort und Nummer. */
+/**
+ * So viele Zeichen am Ende eines langen Namens kürzt der Kopf nicht: Dort stehen Ort und Nummer. Ist
+ * selbst dafür kein Platz, bleibt nur der gekürzte Anfang, nie das Ende allein (`Kopf.css`).
+ */
 const NAME_ENDE = 8;
 const LANGER_NAME = 16;
 
@@ -65,7 +68,7 @@ export function Kopf({
               <span className="ll-kopf-name-anfang">{name.slice(0, schnitt)}</span>
               <span>{name.slice(schnitt)}</span>
             </span>
-            <IconChevronRunter />
+            {!(isHandy && hand === 'handschuh') && <IconChevronRunter />}
           </BlattKnopf>
           <span className="ll-kopf-marken">
             {isUebung(einsatz) && <EinsatzMarke art="uebung" />}

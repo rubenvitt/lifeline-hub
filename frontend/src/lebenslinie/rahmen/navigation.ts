@@ -13,6 +13,7 @@ import {
   type Kategorie,
   type KategorieKey,
   type ModulEintrag,
+  type ModulKey,
   type ModulZaehlerQuelle,
 } from '../../einsatz/modulRegistry';
 import { modulZeilenPfad } from '../../einsatz/modulZeilenPfad';
@@ -21,6 +22,12 @@ import { einsatzModulPfad } from '../../routing/deeplinks';
 
 /** Die fünf Bereiche. „Einstellungen“ ist keiner: Sie liegen im Bereich Führung. */
 export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
+
+/**
+ * Module, deren Seite ein `Seite` ist. Der Rahmen kennt daran schon vor dem Laden ihr Licht; ohne den
+ * Eintrag begänne sie nachts in Dämmerung. Das Paket, das eine Seite umstellt, trägt sie hier ein.
+ */
+export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>();
 
 /** Zahlen, die etwas zu tun geben. Bestandszahlen wie „ETB 167“ stehen auf ihrer Seite. */
 const ZU_TUN: ReadonlySet<ModulZaehlerQuelle> = new Set<ModulZaehlerQuelle>([

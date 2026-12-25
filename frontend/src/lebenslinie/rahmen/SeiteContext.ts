@@ -54,9 +54,13 @@ interface Stand {
  * zeichnen sich nur Ortszeile und Kopf neu, nicht der Rahmen samt der Seite selbst.
  */
 class SeitenSpeicher {
-  private stand: Stand = { seite: null, isAlt: true };
+  private stand: Stand;
   private anmelder: symbol | null = null;
   private readonly hoerer = new Set<() => void>();
+
+  constructor(isNeu: boolean) {
+    this.stand = { seite: null, isAlt: !isNeu };
+  }
 
   readonly subscribe = (h: () => void) => {
     this.hoerer.add(h);
@@ -85,8 +89,14 @@ class SeitenSpeicher {
 
 const SeiteContext = createContext<SeitenSpeicher | null>(null);
 
-export function SeiteProvider({ children }: { children: ReactNode }) {
-  const [speicher] = useState(() => new SeitenSpeicher());
+interface SeiteProviderProps {
+  /** Beim ersten Bild: Die Route führt zu einer neuen Seite, die noch lädt (`NEUE_MODULE`). */
+  isNeu?: boolean;
+  children: ReactNode;
+}
+
+export function SeiteProvider({ isNeu = false, children }: SeiteProviderProps) {
+  const [speicher] = useState(() => new SeitenSpeicher(isNeu));
   return createElement(
     SeiteContext.Provider,
     { value: speicher },

@@ -5,6 +5,8 @@ import { Link, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinsatzAnzeige } from '../../api/types';
 import { RAHMEN_UNTEN_VAR } from '../../components/rahmenUnten';
+import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { serverJetzt } from '../../offline/serveruhr';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import { FakeEventSource } from '../../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
@@ -131,7 +133,7 @@ describe('Kopf', () => {
     expect(within(kopf()).queryByText('Kopie')).toBeNull();
   });
 
-  it('kürzt nur den Anfang des Namens, Ort und Nummer am Ende bleiben', async () => {
+  it('teilt den Namen in einen kürzbaren Anfang und ein Ende mit Ort und Nummer', async () => {
     await renderRahmen();
     const [anfang, ende] = kopf().querySelector('.ll-rahmen-einsatz')!.children;
     expect(anfang).toHaveClass('ll-kopf-name-anfang');
@@ -350,21 +352,28 @@ describe('Bänder unter dem Kopf', () => {
     expect(band('helfer-warten-band')!.closest('.ll')).toBeNull();
   });
 
-  it('das Ende der Anmeldung steht mit dem Weg zum Erneuern da', async () => {
-    const endet = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 19);
-    server.use(
-      http.get('/api/auth/me', () =>
-        HttpResponse.json({
-          ...benutzerFixture(),
-          sitzung_endet_spaetestens: endet.replace('T', ' '),
-        }),
-      ),
-    );
-    await renderRahmen();
-    expect(
-      await screen.findByRole('button', { name: /^Anmeldung endet .+ erneuern$/ }),
-    ).toBeInTheDocument();
-  });
+  it.each([
+    [5 * 60, false],
+    [17, false],
+    [15, true],
+    [1, true],
+  ])(
+    'endet die Anmeldung in %i min, steht der Weg zum Erneuern da, klebend: %s',
+    async (minuten, isKlebend) => {
+      const endet = serverJetzt().add(minuten, 'minute').add(-5, 'second');
+      server.use(
+        http.get('/api/auth/me', () =>
+          HttpResponse.json({
+            ...benutzerFixture(),
+            sitzung_endet_spaetestens: alsBackendZeit(endet),
+          }),
+        ),
+      );
+      await renderRahmen();
+      const hinweis = await screen.findByRole('button', { name: /^Anmeldung endet .+ erneuern$/ });
+      expect(document.querySelector('.ll-rahmen-oben')!.contains(hinweis)).toBe(isKlebend);
+    },
+  );
 });
 
 describe('Helfer alarmieren', () => {
