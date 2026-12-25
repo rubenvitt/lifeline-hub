@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { useNavigate, useParams } from 'react-router';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { meldeClientFehler } from '../api/clientFehler';
 import { ladeEinsatz, listeEinsaetze } from '../api/einsaetze';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -11,14 +12,17 @@ import type { SitzungsBenutzer } from '../auth/identitaet';
 import Stapel from '../components/instrument/Stapel';
 import { SeitenSkeleton } from '../components/SeitenZustand';
 import { sprungzielInhalt } from '../components/SprungZumInhalt';
+import { istVerbindungsfehler } from '../offline/verbindung';
 import { einsaetzePfad, parseRouteId } from '../routing/deeplinks';
 import { isUebung } from './einsatzart';
 import { EinsatzNichtGeladen } from './EinsatzInhalt';
 import EinsatzLayout from './EinsatzLayout';
-import { isNichtGeladen } from '../api/abrufZustand';
 
 /** So lange darf der neue Rahmen laden, danach steht der alte. */
 const RAHMEN_FRIST_MS = 10_000;
+
+/** So lange darf der Server schweigen, danach zählt auch eine nur vorgehaltene Übung. */
+const SERVER_FRIST_MS = 3_000;
 
 /**
  * Der Import des neuen Rahmens mit Frist: Bei totem Netz hängt er, statt zu scheitern. Wer zuerst
@@ -38,18 +42,46 @@ function importRahmen() {
   );
 }
 
+type Rahmen = ComponentType<{ einsatzId: number }>;
+/** Ein Import je Laden der Seite; sein Ergebnis gilt bis zum nächsten. */
+let loading: Promise<Rahmen> | undefined;
+let loaded: Rahmen | undefined;
+
 /**
  * Lädt der neue Rahmen nicht (Netz weg oder zu langsam, neue Version ausgerollt), steht für dieses
  * Laden der Seite der alte: er liegt im Startbündel, und im Einsatz geht die Arbeit weiter. Muster
  * wie im `SpiegelBand`; geworfen ersetzte die Fehlergrenze der Wurzel die ganze App, und „Neu
  * laden“ führte ohne Netz wieder dorthin. Der Server erfährt es wie von der Fehlergrenze.
  */
-const NeuerRahmen = lazy<ComponentType<{ einsatzId: number }>>(() =>
-  importRahmen().catch((fehler: unknown) => {
-    void meldeClientFehler(fehler, window.location.pathname);
-    return { default: EinsatzLayout };
-  }),
-);
+function loadRahmen(): Promise<Rahmen> {
+  loading ??= importRahmen()
+    .then((modul): Rahmen => modul.default)
+    .catch((fehler: unknown): Rahmen => {
+      void meldeClientFehler(fehler, window.location.pathname);
+      return EinsatzLayout;
+    })
+    .then((rahmen) => (loaded = rahmen));
+  return loading;
+}
+
+/**
+ * Der neue Rahmen, sobald er gebraucht wird und geladen ist. Kein `lazy`: Dessen `Suspense`-Ersatz
+ * wäre ein zweites Gerippe, das seine Verzögerung von vorn begänne und dafür kurz verschwände.
+ */
+function useNeuerRahmen(isNeeded: boolean): Rahmen | undefined {
+  const [rahmen, setRahmen] = useState(() => loaded);
+  useEffect(() => {
+    if (!isNeeded || rahmen) return;
+    let aktiv = true;
+    void loadRahmen().then((geladen) => {
+      if (aktiv) setRahmen(() => geladen);
+    });
+    return () => {
+      aktiv = false;
+    };
+  }, [isNeeded, rahmen]);
+  return rahmen;
+}
 
 /**
  * Ein gekoppeltes Gerät hat kein Benutzerkonto dieser Art und bleibt beim alten Weg. `=== true`:
@@ -87,7 +119,7 @@ function chooseNeu(
   return choices.get(key);
 }
 
-/** Ein vorgehaltener Stand, soweit er entscheiden darf: Er belegt nie, dass es eine Übung ist. */
+/** Ein vorgehaltener Stand, soweit er neben einem erreichbaren Server entscheiden darf. */
 const onlyEcht = (einsatz: EinsatzAnzeige | undefined): EinsatzAnzeige | undefined =>
   isUebung(einsatz) ? undefined : einsatz;
 
@@ -100,7 +132,13 @@ const onlyEcht = (einsatz: EinsatzAnzeige | undefined): EinsatzAnzeige | undefin
  * Platte kommen. „Echt“ gilt deshalb sofort aus jedem vorgehaltenen Stand, „Übung“ erst aus der
  * Antwort des Servers. So führt ein veralteter Stand einen echten Einsatz nicht in den neuen
  * Rahmen, solange der Server erreichbar ist; umgekehrt steht eine Übung schlimmstenfalls bis zum
- * nächsten Laden im alten. Nur ohne Netz (Abruf angehalten) zählt der vorgehaltene Einsatz.
+ * nächsten Laden im alten.
+ *
+ * Antwortet der Server nicht, zählt der vorgehaltene Einsatz auch als Übung: ohne Netz (Abruf
+ * angehalten), nach dem ersten Fehlversuch an der Leitung oder wenn der Abruf 3 s hängt. Sonst
+ * verlöre die Übung bei jedem Laden ohne Server ihren Rahmen. Ist der Einsatz inzwischen echt,
+ * steht er so bis zum nächsten Laden im neuen; ein stehender Rahmen wechselt nie. Eine Ablehnung
+ * des Servers (etwa 500) entscheidet nichts.
  *
  * Der Kern (`useEinsatzRahmen`) läuft nur im gewählten Rahmen, nie schon hier.
  */
@@ -128,33 +166,44 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
     queryFn: () => ladeEinsatz(einsatzId),
     enabled: schalter && chooseNeu(benutzer, einsatzId, vorgehalten) === undefined,
   });
+  const { data, error, failureReason, isError, isFetching } = einsatzQuery;
+  const abgelehnt = isError && !istVerbindungsfehler(error);
+  const isOverdue = useOverdue(isFetching && !abgelehnt, einsatzId);
+  const antwortetNicht = isOverdue || istVerbindungsfehler(failureReason ?? error);
   const neu = chooseNeu(
     benutzer,
     einsatzId,
-    einsatzQuery.isFetching || einsatzQuery.isError
-      ? onlyEcht(einsatzQuery.data)
-      : einsatzQuery.data,
+    antwortetNicht || !(isFetching || isError) ? data : onlyEcht(data),
   );
 
+  const NeuerRahmen = useNeuerRahmen(neu === true);
+
   if (neu === false) return <EinsatzLayout />;
-  if (neu === undefined) {
-    return isNichtGeladen(einsatzQuery) ? (
-      <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />
-    ) : (
-      <RahmenGerippe />
-    );
+  if (neu === undefined && isNichtGeladen(einsatzQuery)) {
+    return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
-  return (
-    <Suspense fallback={<RahmenGerippe />}>
-      <NeuerRahmen einsatzId={einsatzId} />
-    </Suspense>
-  );
+  return neu && NeuerRahmen ? <NeuerRahmen einsatzId={einsatzId} /> : <RahmenGerippe />;
+}
+
+/** Läuft der Abruf dieses Einsatzes schon länger als {@link SERVER_FRIST_MS}? */
+function useOverdue(laeuft: boolean, einsatzId: number): boolean {
+  const [overdueId, setOverdueId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!laeuft) return;
+    const timer = setTimeout(() => setOverdueId(einsatzId), SERVER_FRIST_MS);
+    return () => {
+      clearTimeout(timer);
+      setOverdueId(null);
+    };
+  }, [laeuft, einsatzId]);
+  return laeuft && overdueId === einsatzId;
 }
 
 /**
  * Das Gerippe kann bei totem Netz lange stehen, und Kopf und Navigation fehlen noch: Der Rückweg
  * geht auch dann, denn die Einsatzliste liegt im Startbündel und zeigt ohne Netz ihren
  * vorgehaltenen Stand. Den Grund setzt es selbst, sonst wäre der Schirm nachts so lange weiß.
+ * Balken und Knopf erscheinen erst nach 120 ms, damit ein schnelles Laden nicht blitzt.
  */
 function RahmenGerippe() {
   const navigate = useNavigate();
@@ -169,8 +218,8 @@ function RahmenGerippe() {
       }}
     >
       <Stapel abstand="md">
-        <SeitenSkeleton />
-        <div>
+        <SeitenSkeleton verzoegert />
+        <div className="lfh-verzoegert">
           <Button onClick={() => void navigate(einsaetzePfad())}>Zur Einsatzliste</Button>
         </div>
       </Stapel>

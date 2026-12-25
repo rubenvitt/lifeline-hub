@@ -95,7 +95,8 @@ test('Kaltstart ohne Netz: der neue Rahmen steht mit seiner Schrift', async ({ p
     )
     .toBe(true);
 
-  // (3) Netz weg, Gegenkontrolle, Kaltstart.
+  // (3) Netz weg, Gegenkontrolle, Kaltstart nach einer Pause: Die Uhr steht fünf Minuten weiter,
+  //     sonst gälte der Stand noch als frisch (10 s), und die App fragte den Server gar nicht.
   await page.context().setOffline(true);
   const gegen = await page.evaluate(() =>
     fetch('/api/health', { cache: 'no-store' }).then(
@@ -104,8 +105,26 @@ test('Kaltstart ohne Netz: der neue Rahmen steht mit seiner Schrift', async ({ p
     ),
   );
   expect(gegen, 'offline muss /api/health scheitern').toBe('gescheitert');
+  const kopf = `/api/incidents/${einsatzId}`;
+  const fehlversuche = new Map([
+    [kopf, 0],
+    [`${kopf}/module-access`, 0],
+  ]);
+  page.on('requestfailed', (anfrage) => {
+    const pfad = new URL(anfrage.url()).pathname;
+    if (fehlversuche.has(pfad)) fehlversuche.set(pfad, fehlversuche.get(pfad)! + 1);
+  });
+  await page.clock.install({ time: new Date(Date.now() + 5 * 60_000) });
   await page.reload();
   await expect(einsatzname).toHaveText('E2E neuer Rahmen');
   await expect.poll(schriftStand).toBe('loaded');
+  // Er steht auch noch, wenn die Abrufe endgültig gescheitert sind (ein Versuch, zwei
+  // Wiederholungen). Die Freigaben fragt nur der Rahmen selbst ab.
+  await expect
+    .poll(() => Math.min(...fehlversuche.values()), { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(3);
+  await expect(einsatzname).toHaveText('E2E neuer Rahmen');
+  await expect(page.getByRole('heading', { name: 'ETB' })).toBeVisible();
+  await expect(page.getByText('Einsatz konnte nicht geladen werden')).toHaveCount(0);
   await page.context().setOffline(false);
 });

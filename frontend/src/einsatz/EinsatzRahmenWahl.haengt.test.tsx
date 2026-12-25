@@ -35,13 +35,18 @@ it('hängt der neue Rahmen, steht nach 10 s der alte, und ein später Chunk änd
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   FakeEventSource.zuruecksetzen();
   vi.stubGlobal('EventSource', FakeEventSource);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
   const berichte: { meldung?: string }[] = [];
   const uebung = (id: number) =>
     einsatzFixture({ id, bezeichnung: `Übung ${id}`, einsatzart: 'uebung' });
   server.use(
     meHandler(benutzerFixture({ neue_oberflaeche: true })),
     http.get('/api/incidents', () => HttpResponse.json([])),
-    http.get('/api/incidents/:id', ({ params }) => HttpResponse.json(uebung(Number(params.id)))),
+    http.get('/api/incidents/:id', async ({ params }) => {
+      await gate;
+      return HttpResponse.json(uebung(Number(params.id)));
+    }),
     http.get('/api/incidents/:id/module-access', () => HttpResponse.json(freigabenFixture())),
     http.get('/api/incidents/:id/settings', () => HttpResponse.json({})),
     http.post(CLIENT_FEHLER_PFAD, async ({ request }) => {
@@ -69,10 +74,14 @@ it('hängt der neue Rahmen, steht nach 10 s der alte, und ein später Chunk änd
   );
   const kopf = () => document.querySelector('[data-lfh="rahmen-kopf"]');
 
-  // Der Einsatz ist da, also wartet das Gerippe jetzt nur noch auf den Chunk.
-  await waitFor(() => expect(client.isFetching()).toBe(0));
-  await waitFor(() => expect(screen.getByTestId('rahmen-gerippe')).toBeInTheDocument());
-  await act(() => vi.advanceTimersByTimeAsync(9_000));
+  const gerippe = await screen.findByTestId('rahmen-gerippe');
+  release();
+  // Der Einsatz ist da, also wartet das Gerippe jetzt nur noch auf den Chunk. Es ist dasselbe: ein
+  // neues begänne seine Verzögerung von vorn und verschwände kurz.
+  await waitFor(() => expect(client.getQueryData(['einsatz', 7])).toBeDefined());
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(screen.getByTestId('rahmen-gerippe')).toBe(gerippe);
+  await act(() => vi.advanceTimersByTimeAsync(8_900));
   expect(screen.getByTestId('rahmen-gerippe')).toBeInTheDocument();
   expect(kopf()).toBeNull();
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes } from 'react-router';
@@ -250,7 +250,12 @@ describe('Wahl des Einsatzrahmens', () => {
       }),
     );
     renderWahl();
-    expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+    const gerippe = await screen.findByTestId('rahmen-gerippe');
+    // Balken und Knopf erscheinen erst nach 120 ms: Lädt der Einsatz schneller, blitzt nichts.
+    expect(gerippe.querySelector('.lfh-skelett--verzoegert')).not.toBeNull();
+    expect(
+      within(gerippe).getByRole('button', { name: 'Zur Einsatzliste' }).closest('.lfh-verzoegert'),
+    ).not.toBeNull();
     expect(alt()).toBeNull();
     expect(neu()).toBeNull();
     expect(stroeme()).toHaveLength(0);
@@ -352,6 +357,88 @@ describe('Vorgehaltener Stand', () => {
     await userEvent.click(erneut);
     await erwarteAlt();
     expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Nach einem Neuladen ohne Server hält sich der Browser für verbunden: Der Abruf scheitert, statt
+   * anzuhalten. Der erste Fehlversuch genügt, die Wiederholungen dauern gut drei Sekunden.
+   */
+  it.each<[string, () => Response, number]>([
+    ['Netzfehler', () => HttpResponse.error(), 1],
+    // Ein 502 wiederholt die App nicht; der zweite Abruf ist der des neuen Rahmens.
+    ['Gateway ohne Server', () => new HttpResponse(null, { status: 502 }), 2],
+  ])(
+    '%s: schon der erste Fehlversuch gibt der alten vorgehaltenen Übung den neuen Rahmen',
+    async (_fall, antwort, hoechstens) => {
+      prepare(true, 'uebung');
+      seedEinsatz('uebung');
+      let versuche = 0;
+      server.use(
+        http.get('/api/incidents/7', () => {
+          versuche += 1;
+          return antwort();
+        }),
+      );
+      renderWahl(client);
+      await waitFor(() => expect(neu()).toHaveTextContent('Einsatz 7'));
+      expect(versuche).toBeLessThanOrEqual(hoechstens);
+      expect(alt()).toBeNull();
+      expect(screen.queryByText('Einsatz konnte nicht geladen werden')).toBeNull();
+    },
+  );
+
+  it('ohne vorgehaltenen Einsatz bleibt es bei der Sackgasse', async () => {
+    prepare(true, 'uebung');
+    server.use(http.get('/api/incidents/7', () => HttpResponse.error()));
+    renderWahl();
+    expect(await screen.findByText('Einsatz konnte nicht geladen werden')).toBeInTheDocument();
+    expect(neu()).toBeNull();
+  });
+
+  it('hängt der Abruf, gilt die vorgehaltene Übung nach 3 s; antwortet der Server später „echt“, bleibt der Rahmen', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      prepare(true, 'realeinsatz');
+      einsaetze[7] = { ...einsaetze[7], bezeichnung: 'Jetzt echt' };
+      seedEinsatz('uebung');
+      renderWahl(client);
+      expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+      await waitFor(() => expect(client.isFetching()).toBe(1));
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(neu()).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await erwarteNeu();
+      await userEvent
+        .setup({ advanceTimers: vi.advanceTimersByTime })
+        .type(screen.getByLabelText('Text'), 'angefangen');
+      release();
+      await erwarteNeu('Jetzt echt');
+      expect(screen.getByLabelText('Text')).toHaveValue('angefangen');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('nach einem 500 entscheidet auch die Frist nichts: „Erneut“ wartet auf den Server', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      prepare(true, 'realeinsatz');
+      seedEinsatz('uebung');
+      server.use(
+        http.get('/api/incidents/7', () => new HttpResponse(null, { status: 500 }), { once: true }),
+      );
+      renderWahl(client);
+      const erneut = await screen.findByRole('button', { name: /erneut|wiederholen/i });
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(erneut);
+      await waitFor(() => expect(client.isFetching()).toBe(1));
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(neu()).toBeNull();
+      release();
+      await erwarteAlt();
+      expect(schrift.load).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('die Liste sagt noch echt, der Einsatz ist inzwischen eine Übung: der alte Rahmen bleibt', async () => {
