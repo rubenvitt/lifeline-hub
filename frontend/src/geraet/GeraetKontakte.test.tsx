@@ -427,6 +427,18 @@ describe('Einheitengerät — Kontakte', () => {
 });
 
 describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  it('ein Verbindungsfehler verdrängt die Liste nicht, sagt aber, dass sie alt sein kann', async () => {
+    stelleBereit();
+    const client = neuerQueryClient();
+    renderApp('/geraet/7/kontakte', client);
+    expect(await screen.findByText('Noch keine Kontakte')).toBeInTheDocument();
+    server.use(http.get('/api/incidents/7/persons', () => HttpResponse.error()));
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.personen(7) }));
+    expect(await screen.findByText(/Stand womöglich veraltet/)).toBeInTheDocument();
+    expect(screen.getByText('Noch keine Kontakte')).toBeInTheDocument();
+    expect(screen.queryByText('Kontakte konnten nicht geladen werden')).toBeNull();
+  });
+
   it('ohne Netz, ohne Stand: „Kontakte konnten nicht geladen werden“ statt „Noch keine Kontakte“', async () => {
     stelleBereit();
     setzeOnline(false);
