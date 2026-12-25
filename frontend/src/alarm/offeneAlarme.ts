@@ -9,17 +9,26 @@ import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { schreibaktionenLaden } from '../offline/queue';
 import { serverJetzt } from '../offline/serveruhr';
 
+/** Die Antwort des Servers und wann sie erfragt wurde (Geräteuhr). */
+export interface OffeneAlarme extends OpenAlarms {
+  /**
+   * Nur was vor der Frage geschehen ist, kann die Antwort kennen. Der Zeitpunkt ihrer Ankunft
+   * (`dataUpdatedAt`) erklärte einen Alarm für erledigt, der währenddessen gerufen hat.
+   */
+  askedAt: number;
+}
+
 /** Die eigenen Zeilen eines Alarms, die noch niemand hier gesehen hat. */
 export function ungeseheneIds({ notification, older_unseen_ids }: OpenAlarm): number[] {
   return notification.quittiert_at ? older_unseen_ids : [notification.id, ...older_unseen_ids];
 }
 
 /**
- * Die offenen Alarme, nachdem diese Zeilen gesehen sind, wie der Server sie danach liefert: Was sich
- * übernehmen lässt, bleibt offen, alles andere endet damit (`src/AGENTS.md`, „Offene Alarme“).
+ * Die offenen Alarme, nachdem diese Zeilen gesehen sind, wie der Server sie danach liefert:
+ * Offen bleibt, was nicht mit „Gesehen“ endet (`ends_when_seen`, `src/AGENTS.md`, „Offene Alarme“).
  * Dasselbe Objekt, wenn keine der Zeilen darunter ist.
  */
-export function markAlarmeGesehen(alarme: OpenAlarms, ids: ReadonlySet<number>): OpenAlarms {
+export function markAlarmeGesehen<T extends OpenAlarms>(alarme: T, ids: ReadonlySet<number>): T {
   if (!alarme.entries.some((a) => ungeseheneIds(a).some((id) => ids.has(id)))) return alarme;
   const jetzt = alsBackendZeit(serverJetzt());
   let { total, unseen } = alarme;
@@ -33,11 +42,11 @@ export function markAlarmeGesehen(alarme: OpenAlarms, ids: ReadonlySet<number>):
     };
     if (vorher === 0 || ungeseheneIds(neu).length > 0) return [neu];
     unseen -= 1;
-    if (neu.takeover_references.length > 0) return [neu];
+    if (!neu.ends_when_seen) return [neu];
     total -= 1;
     return [];
   });
-  return { entries, total, unseen };
+  return { ...alarme, entries, total, unseen };
 }
 
 /**
@@ -49,8 +58,9 @@ export function useOffeneAlarme(einsatzId: number) {
   return useQuery({
     ...FRAME_QUERY,
     queryKey: einsatzKeys.alarme(einsatzId),
-    queryFn: async () => {
-      const alarme = await loadOffeneAlarme(einsatzId);
+    queryFn: async (): Promise<OffeneAlarme> => {
+      const askedAt = Date.now();
+      const alarme = { askedAt, ...(await loadOffeneAlarme(einsatzId)) };
       if (benutzerId == null) return alarme;
       const zeilen = await schreibaktionenLaden(
         benutzerId,

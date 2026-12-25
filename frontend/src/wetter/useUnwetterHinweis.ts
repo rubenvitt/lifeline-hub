@@ -66,6 +66,9 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
       [...lage.giltJetzt, ...lage.angekuendigt],
       jetzt,
     );
+    if (ergebnis.neu) {
+      ergebnis.gedaechtnis[paarSchluessel(ergebnis.neu)].gerufenUm = jetzt;
+    }
     speichereGedaechtnis(benutzerId, einsatzId, ergebnis.gedaechtnis);
     if (!ergebnis.neu) return;
     spieleAlarmTon('alarm');

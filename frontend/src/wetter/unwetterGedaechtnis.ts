@@ -8,8 +8,10 @@
  * Ohne `localStorage` (privater Modus, Kontingent) fällt das Gedächtnis still auf den Tab
  * zurück — dann meldet ein Neuladen einmal mehr, verschluckt aber nichts.
  */
+import { useMemo, useSyncExternalStore } from 'react';
 import type { WetterWarnstufe } from '../api/types';
-import type { UnwetterGedaechtnis } from './unwetter';
+import type { GemerktesUnwetter, UnwetterGedaechtnis } from './unwetter';
+import { serverJetztMs } from '../offline/serveruhr';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 
 export const GEDAECHTNIS_PRAEFIX = 'lifeline-unwetter-gemeldet';
@@ -17,6 +19,7 @@ export const GEDAECHTNIS_PRAEFIX = 'lifeline-unwetter-gemeldet';
 const STUFEN: readonly WetterWarnstufe[] = ['gering', 'maessig', 'schwer', 'extrem'];
 
 const rueckfall = new Map<string, UnwetterGedaechtnis>();
+const hoerer = new Set<() => void>();
 
 const schluessel = (benutzerId: number, einsatzId: number) =>
   `${GEDAECHTNIS_PRAEFIX}:${benutzerId}:${einsatzId}`;
@@ -26,14 +29,19 @@ function bereinige(roh: unknown): UnwetterGedaechtnis {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return {};
   const ergebnis: UnwetterGedaechtnis = {};
   for (const [paar, wert] of Object.entries(roh)) {
-    const eintrag = wert as { stufe?: unknown; gesehenAt?: unknown } | null;
+    const eintrag = wert as { [K in keyof GemerktesUnwetter]?: unknown } | null;
     if (
       eintrag &&
       STUFEN.includes(eintrag.stufe as WetterWarnstufe) &&
       typeof eintrag.gesehenAt === 'number' &&
       Number.isFinite(eintrag.gesehenAt)
     ) {
-      ergebnis[paar] = { stufe: eintrag.stufe as WetterWarnstufe, gesehenAt: eintrag.gesehenAt };
+      ergebnis[paar] = {
+        stufe: eintrag.stufe as WetterWarnstufe,
+        gesehenAt: eintrag.gesehenAt,
+        ...(Number.isFinite(eintrag.gerufenUm) && { gerufenUm: eintrag.gerufenUm as number }),
+        ...(Number.isFinite(eintrag.quittiertUm) && { quittiertUm: eintrag.quittiertUm as number }),
+      };
     }
   }
   return ergebnis;
@@ -63,6 +71,45 @@ export function speichereGedaechtnis(
   const s = schluessel(benutzerId, einsatzId);
   if (sicherSchreiben(s, JSON.stringify(gedaechtnis))) rueckfall.delete(s);
   else rueckfall.set(s, gedaechtnis);
+  hoerer.forEach((h) => h());
+}
+
+/** Ob die Warnung gerufen hat und noch niemand „Gesehen“ gedrückt hat. */
+export function isUngesehen(e: GemerktesUnwetter | undefined): boolean {
+  return e?.gerufenUm !== undefined && e.quittiertUm === undefined;
+}
+
+/** „Gesehen“ an der Unwetterwarnung: Sie bleibt offen, aber die Alarmzeile ist leer (Regel 22). */
+export function markUnwetterGesehen(benutzerId: number, einsatzId: number): void {
+  const alt = Object.entries(ladeGedaechtnis(benutzerId, einsatzId));
+  if (alt.length === 0) return;
+  const quittiertUm = serverJetztMs();
+  speichereGedaechtnis(
+    benutzerId,
+    einsatzId,
+    Object.fromEntries(alt.map(([paar, e]) => [paar, { ...e, quittiertUm }])),
+  );
+}
+
+function abonnieren(h: () => void): () => void {
+  hoerer.add(h);
+  // Ein anderer Tab desselben Browsers hat gerufen oder „Gesehen“ gedrückt.
+  window.addEventListener('storage', h);
+  return () => {
+    hoerer.delete(h);
+    window.removeEventListener('storage', h);
+  };
+}
+
+/** Das Gedächtnis zum Zeichnen: jede Änderung zählt sofort, auch aus einem anderen Tab. */
+export function useUnwetterGedaechtnis(
+  benutzerId: number | undefined,
+  einsatzId: number,
+): UnwetterGedaechtnis {
+  const stand = useSyncExternalStore(abonnieren, () =>
+    benutzerId === undefined ? '{}' : JSON.stringify(ladeGedaechtnis(benutzerId, einsatzId)),
+  );
+  return useMemo(() => JSON.parse(stand) as UnwetterGedaechtnis, [stand]);
 }
 
 /** Nur für Tests: leert den Rückfall des Tabs. */

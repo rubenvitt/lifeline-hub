@@ -7,6 +7,7 @@ import {
 } from '../api/benachrichtigungen';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
+import { replaceDaten } from '../api/replaceDaten';
 import type {
   BenachrichtigungAnzeige,
   BenachrichtigungEreignis,
@@ -96,9 +97,11 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
         bestaetigeQuittung(id);
         return;
       }
-      ort.qc?.setQueryData<BenachrichtigungVerlauf>(
+      if (!ort.qc) return;
+      replaceDaten<BenachrichtigungVerlauf>(
+        ort.qc,
         einsatzKeys.benachrichtigungVerlauf(ort.einsatzId),
-        (alt) => (alt ? markVerlaufQuittiert(alt, new Set([id])) : alt),
+        (alt) => markVerlaufQuittiert(alt, new Set([id])),
       );
     })
     .catch(() => quittiert.delete(id))
@@ -106,17 +109,18 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
 }
 
 /**
- * Der Alarm gilt sofort als gesehen. Ein Abruf, der schon läuft, brächte ihn ungesehen zurück und
- * wird deshalb abgebrochen; was danach gilt, holt der Rückruf, auch nach einer Ablehnung: Dann steht
- * der Alarm wieder ungesehen da.
+ * Der Alarm gilt sofort als gesehen, der Stand der Liste wird davon nicht jünger. Ein Abruf, der schon
+ * läuft, brächte ihn ungesehen zurück und wird deshalb abgebrochen, auch wenn die Liste den Alarm
+ * noch gar nicht kennt; was danach gilt, holt der Rückruf, auch nach einer Ablehnung: Dann steht der
+ * Alarm wieder ungesehen da.
  */
 function markAlarmGesehen({ qc, einsatzId }: QuittierOrt, id: number): () => void {
   const queryKey = einsatzKeys.alarme(einsatzId);
   const alt = qc?.getQueryData<OpenAlarms>(queryKey);
   const neu = alt && markAlarmeGesehen(alt, new Set([id]));
-  if (!qc || neu === alt) return () => {};
+  if (!qc || (neu === alt && qc.isFetching({ queryKey }) === 0)) return () => {};
   void qc.cancelQueries({ queryKey });
-  qc.setQueryData(queryKey, neu);
+  replaceDaten<OpenAlarms>(qc, queryKey, (daten) => markAlarmeGesehen(daten, new Set([id])));
   return () => void qc.invalidateQueries({ queryKey });
 }
 

@@ -79,7 +79,16 @@ export function paarSchluessel(w: Pick<Warnung, 'stufe' | 'ereignis'>): string {
   return `${w.stufe}|${w.ereignis.trim().toLocaleUpperCase('de-DE')}`;
 }
 
-export type UnwetterGedaechtnis = Record<string, { stufe: WetterWarnstufe; gesehenAt: number }>;
+export interface GemerktesUnwetter {
+  stufe: WetterWarnstufe;
+  /** Wann die Warnung zuletzt im Stand der Quelle war, nicht wann jemand sie gesehen hat. */
+  gesehenAt: number;
+  /** Wann sie gerufen hat; fehlt bei einer, die nur mitlief („+ 1 weitere“, Herabstufung). */
+  gerufenUm?: number;
+  /** Wann jemand danach „Gesehen“ gedrückt hat (neuer Rahmen). */
+  quittiertUm?: number;
+}
+export type UnwetterGedaechtnis = Record<string, GemerktesUnwetter>;
 
 const beginnMs = (w: Warnung) => {
   const t = w.beginn ? Date.parse(w.beginn) : Number.NaN;
@@ -123,7 +132,8 @@ export function erkenneNeue<W extends Warnung>(
   const neuesGedaechtnis: UnwetterGedaechtnis = { ...frisch };
   for (const w of warnungen) {
     if (istUnwetter(w.stufe)) {
-      neuesGedaechtnis[paarSchluessel(w)] = { stufe: w.stufe, gesehenAt: jetzt };
+      const schluessel = paarSchluessel(w);
+      neuesGedaechtnis[schluessel] = { ...frisch[schluessel], stufe: w.stufe, gesehenAt: jetzt };
     }
   }
   return {

@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import dayjs from 'dayjs';
+import { useEffect, useState } from 'react';
 import { isNichtGeladen, isStandVeraltet } from '../../api/abrufZustand';
 import { FRAME_QUERY } from '../../api/frameQuery';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   BenachrichtigungAnzeige,
+  ModulFreigaben,
   TakeoverReference,
   UebernahmeAnzeige,
 } from '../../api/types';
@@ -17,13 +19,16 @@ import {
 } from '../../api/uebernahmen';
 import { useAlarmZone, type ZonenEintrag } from '../../alarm/alarmZoneSpeicher';
 import { vergissQuittiert } from '../../alarm/benachrichtigungGedaechtnis';
+import { BENACHRICHTIGUNG_ARTEN } from '../../alarm/benachrichtigungKatalog';
 import { ungeseheneIds, useOffeneAlarme } from '../../alarm/offeneAlarme';
 import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
-import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
+import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { useLiveUnterbrochen } from '../../live/liveStatusStore';
-import { serverJetztMs } from '../../offline/serveruhr';
+import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
+import { wetterPegelPfad } from '../../routing/deeplinks';
+import { useOffenesUnwetter, useUnwetterGesehen } from '../../wetter/offeneUnwetter';
 
 export interface Uebernahme {
   /** Je Sache eine; ein gebündelter Wechsel hat mehrere. */
@@ -42,18 +47,43 @@ export interface Alarm {
   pfad: string;
   /** Der Name der Art. Mehrere derselben Art lassen sich zusammen zeigen. */
   art: string;
+  isGesehen: boolean;
+  /** Wann; fehlt, wenn es dieses Gerät nicht weiß. */
   gesehenAt?: string;
   /** Eine Übernahme lief ab: Seither ruft er wieder. */
   wiederSeit?: string;
   uebernahme?: Uebernahme;
-  /** Was sich noch übernehmen lässt; leer bei Unwetter und „Führung ungültig“ (Plan F5). */
+  /**
+   * Die Übernahmen sind nicht abrufbar oder nicht aktuell: Niemand weiß, wer ihn hat. Dann gilt er als
+   * einer ohne Bearbeiter, `uebernahme` fehlt, und `zuletzt` nennt den letzten bekannten Stand.
+   */
+  isBearbeiterUnbekannt: boolean;
+  zuletzt?: Uebernahme;
+  /** Worauf sich eine Übernahme bezieht; leer bei Unwetter und „Führung ungültig“ (Plan F5). */
+  bezuege: readonly TakeoverReference[];
+  /** Was davon noch niemand hat. */
   frei: readonly TakeoverReference[];
+  /** Wodurch er endet, als Satzteil. */
+  ende?: string;
   /** Woraus der Text samt Absender entsteht (`useHinweisText`); fehlt bei Unwetter. */
   hinweis?: BenachrichtigungAnzeige;
   /** Ruf dieses Tabs mit Ton und Meldung des Betriebssystems. */
   ruf?: ZonenEintrag;
   ungeseheneIds: readonly number[];
 }
+
+/** Die Unwetterwarnung am Einsatzort: ein Alarm, den der Browser erkennt. */
+const UNWETTER = 'unwetter';
+
+/** Wann der Server `erledigt_at` einträgt (`has_alarm_ursache_tx` der Fachmodule). */
+const ENDE: Partial<Record<BenachrichtigungAnzeige['bezug_typ'], string>> = {
+  meldung: 'endet, sobald die Meldung bestätigt oder erledigt ist',
+  auftrag: 'endet, sobald alle quittiert haben oder der Auftrag vollzogen ist',
+  abloesung: 'endet mit der Ablösung',
+  schichtplan_wechsel: 'endet mit der Ablösung',
+  person: 'endet, sobald die Person nicht mehr vermisst ist',
+};
+const ENDET_MIT_GESEHEN = 'endet mit „Gesehen“';
 
 export type AlarmZustand = 'laedt' | 'nichtGeladen' | 'alt' | 'aktuell';
 
@@ -64,34 +94,89 @@ export interface Alarme {
   /** Alle offenen, auch über der Obergrenze der Abfrage. */
   zahl: number;
   /**
-   * Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. Ohne Verbindung oder
-   * Live-Strom kommt kein neuer an, dann ist jeder Stand `alt`.
+   * Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. Ohne Verbindung oder Live-Strom kommt kein
+   * neuer an, dann ist jeder Stand `alt`, und nach der Rückkehr, bis die Antwort da ist.
    */
   zustand: AlarmZustand;
   /** Wann die Liste zuletzt kam (Geräteuhr), 0 ohne Stand. */
   standUm: number;
+  /** Dieselbe Weiche für jede andere Abfrage des Rahmens, etwa die Eingänge. */
+  isAlt: (abfrage: AbfrageStand) => boolean;
   reload: () => void;
 }
+
+type AbfrageStand = Parameters<typeof isStandVeraltet>[0] & { dataUpdatedAt: number };
 
 function uebernahmeVon(
   bezuege: readonly TakeoverReference[],
   laufend: readonly UebernahmeAnzeige[],
-): Pick<Alarm, 'uebernahme' | 'frei'> {
+  isUnbekannt: boolean,
+): Pick<Alarm, 'uebernahme' | 'zuletzt' | 'isBearbeiterUnbekannt' | 'bezuege' | 'frei'> {
   const von = (b: TakeoverReference) =>
     laufend.find((u) => u.reference_type === b.reference_type && u.reference_id === b.reference_id);
   const frei = bezuege.filter((b) => !von(b));
   const alle = bezuege.flatMap((b) => von(b) ?? []);
-  if (alle.length === 0 || frei.length > 0) return { frei };
+  const uebernahme =
+    alle.length === 0 || frei.length > 0
+      ? undefined
+      : {
+          ids: alle.map((u) => u.id),
+          stelle: [...new Set(alle.map((u) => u.role))].join(', '),
+          seit: alle.map((u) => u.since).sort()[0],
+          bis: alle.map((u) => u.until).sort()[0],
+          meine: alle.every((u) => u.mine),
+        };
+  if (!isUnbekannt || bezuege.length === 0)
+    return { bezuege, frei, uebernahme, isBearbeiterUnbekannt: false };
+  // Der Server weist ab, wer zu spät kommt: Bis dahin lässt sich alles übernehmen, was nicht zuletzt
+  // meines war.
   return {
-    frei,
-    uebernahme: {
-      ids: alle.map((u) => u.id),
-      stelle: [...new Set(alle.map((u) => u.role))].join(', '),
-      seit: alle.map((u) => u.since).sort()[0],
-      bis: alle.map((u) => u.until).sort()[0],
-      meine: alle.every((u) => u.mine),
-    },
+    bezuege,
+    frei: uebernahme?.meine ? [] : bezuege,
+    zuletzt: uebernahme,
+    isBearbeiterUnbekannt: true,
   };
+}
+
+/**
+ * Ob gerade ein neuer Alarm ankommen kann, und seit wann wieder (Geräteuhr; 0, solange nie etwas
+ * fehlte). Die Rückkehr zählt am Live-Strom, nicht an der Erreichbarkeit: Die hängt an jedem einzelnen
+ * Abruf, und solange der Strom steht, fehlt keine Nachricht.
+ */
+function useVerbindung() {
+  const isOhneVerbindung = useOhneVerbindung();
+  const isUnterbrochen = useLiveUnterbrochen();
+  const [strom, setStrom] = useState({ isUnterbrochen, wiederUm: 0 });
+  if (strom.isUnterbrochen !== isUnterbrochen) setStrom({ isUnterbrochen, wiederUm: Date.now() });
+  return { isGetrennt: isOhneVerbindung || isUnterbrochen, ...strom };
+}
+
+interface GemerkterRuf {
+  ruf: ZonenEintrag;
+  gesehenAt?: string;
+}
+
+/**
+ * Rufe dieses Tabs, die eine Liste von `askedAt` nicht kennen kann, auch die schon gesehenen: „Gesehen“
+ * nimmt den Ruf aus der Zone, bevor der Server den Alarm genannt hat.
+ */
+function useRufeNachListe(rufe: readonly ZonenEintrag[], askedAt: number): readonly GemerkterRuf[] {
+  const [gemerkt, setGemerkt] = useState<readonly GemerkterRuf[]>([]);
+  const isJung = (e: ZonenEintrag) => e.benachrichtigungId !== undefined && e.gemeldetUm > askedAt;
+  const alt = gemerkt.filter(({ ruf }) => isJung(ruf));
+  const neu = rufe.filter((e) => isJung(e) && !alt.some(({ ruf }) => ruf === e));
+  const stand: GemerkterRuf[] = [
+    ...alt
+      .filter(({ ruf }) => !neu.some((e) => e.schluessel === ruf.schluessel))
+      .map((g) =>
+        g.gesehenAt || rufe.includes(g.ruf)
+          ? g
+          : { ...g, gesehenAt: alsBackendZeit(serverJetzt()) },
+      ),
+    ...neu.map((ruf) => ({ ruf })),
+  ];
+  if (stand.length !== gemerkt.length || stand.some((g, i) => g !== gemerkt[i])) setGemerkt(stand);
+  return stand;
 }
 
 /**
@@ -99,10 +184,10 @@ function uebernahmeVon(
  * Übernahmen, dazu, was nur dieser Tab kennt: die Unwetterwarnung und ein Ruf, den die Liste noch
  * nicht nennt. Kennt ihn auch die nächste nicht, ist er erledigt.
  *
- * Eine Übernahme gilt nur bis zu ihrem Ende nach der Uhr des Servers, auch ohne Netz: Danach hat der
- * Alarm wieder niemanden.
+ * Eine Übernahme gilt nur bis zu ihrem Ende nach der Uhr des Servers und nur, solange ihr Stand
+ * aktuell ist: Sonst hat der Alarm niemanden, von dem man wüsste.
  */
-export function useAlarme(einsatzId: number): Alarme {
+export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme {
   const qc = useQueryClient();
   const liste = useOffeneAlarme(einsatzId);
   const uebernahmen = useQuery({
@@ -112,14 +197,29 @@ export function useAlarme(einsatzId: number): Alarme {
   });
   useMinutenTakt();
   const jetzt = serverJetztMs();
-  const isGetrennt = [useOhneVerbindung(), useLiveUnterbrochen()].includes(true);
+  const { isGetrennt, isUnterbrochen, wiederUm } = useVerbindung();
+  const isAlt = (q: AbfrageStand) =>
+    q.data !== undefined && (isGetrennt || isStandVeraltet(q) || q.dataUpdatedAt < wiederUm);
   const { eintraege } = useAlarmZone();
+  const wetter = useOffenesUnwetter(einsatzId, freigaben, jetzt);
+
+  // Was vor der Rückkehr geladen ist, kennt nicht, was währenddessen kam.
+  useEffect(() => {
+    if (isUnterbrochen || wiederUm === 0) return;
+    for (const key of [
+      einsatzKeys.alarme(einsatzId),
+      einsatzKeys.uebernahmen(einsatzId),
+      einsatzKeys.benachrichtigungVerlauf(einsatzId),
+    ])
+      void qc.invalidateQueries({ queryKey: key });
+  }, [isUnterbrochen, wiederUm, qc, einsatzId]);
 
   const isOhneListe = isNichtGeladen(liste);
   const daten = isOhneListe ? undefined : liste.data;
   const laufend = (uebernahmen.data ?? []).filter(
     (u) => (alsZeitpunkt(u.until)?.valueOf() ?? 0) > jetzt,
   );
+  const isBearbeiterUnbekannt = isNichtGeladen(uebernahmen) || isAlt(uebernahmen);
   const rufe = eintraege.filter((e) => e.stufe === 'alarm');
 
   const vomServer = (daten?.entries ?? []).map((a): Alarm => {
@@ -131,41 +231,57 @@ export function useAlarme(einsatzId: number): Alarme {
       seit: n.erstellt_at,
       pfad: n.pfad,
       art: n.titel,
+      isGesehen: neu.length === 0,
       gesehenAt: neu.length > 0 ? undefined : (n.quittiert_at ?? undefined),
       wiederSeit: neu.length > 0 ? (n.gerufen_at ?? undefined) : undefined,
+      ende: a.ends_when_seen ? ENDET_MIT_GESEHEN : ENDE[n.bezug_typ],
       hinweis: n,
       ruf: rufe.find(
         (e) =>
           e.benachrichtigungId === n.id || a.older_unseen_ids.includes(e.benachrichtigungId ?? -1),
       ),
       ungeseheneIds: neu,
-      ...uebernahmeVon(a.takeover_references, laufend),
+      ...uebernahmeVon(a.takeover_references, laufend, isBearbeiterUnbekannt),
     };
   });
 
-  const bekannt = new Set(vomServer.map((a) => a.ruf?.schluessel));
-  const offeneRufe = rufe.filter((e) => !bekannt.has(e.schluessel));
-  // Jünger als die Liste, oder es gibt keine: Sie kann ihn noch nicht kennen.
-  const jung = offeneRufe.filter(
-    (e) => e.benachrichtigungId !== undefined && (!daten || e.gemeldetUm > liste.dataUpdatedAt),
+  const bekannteIds = new Set(
+    (daten?.entries ?? []).flatMap((a) => [a.notification.id, ...a.older_unseen_ids]),
   );
-  const nurHier = offeneRufe
-    .filter((e) => e.benachrichtigungId === undefined || jung.includes(e))
-    .map((e): Alarm => ({
-      id: e.schluessel,
-      text: e.beschreibung ? `${e.titel}: ${e.beschreibung}` : e.titel,
-      seit: e.seit,
-      pfad: e.pfad,
-      art: e.name,
-      frei: [],
-      ruf: e,
-      ungeseheneIds: e.benachrichtigungId === undefined ? [] : [e.benachrichtigungId],
-    }));
+  const nachListe = useRufeNachListe(rufe, daten?.askedAt ?? 0).filter(
+    ({ ruf }) => !bekannteIds.has(ruf.benachrichtigungId!),
+  );
+  const nurHier = nachListe.map(({ ruf, gesehenAt }): Alarm => ({
+    ...rufAlarm(ruf),
+    isGesehen: !!gesehenAt,
+    gesehenAt,
+    ungeseheneIds: gesehenAt ? [] : [ruf.benachrichtigungId!],
+  }));
+  const rufWetter = rufe.filter((e) => e.benachrichtigungId === undefined).pop();
+  const unwetter = rufWetter
+    ? rufAlarm(rufWetter)
+    : wetter && {
+        ...OHNE_UEBERNAHME,
+        text: wetter.text,
+        seit: backendZeit(wetter.seitUm),
+        pfad: wetterPegelPfad(einsatzId),
+        art: BENACHRICHTIGUNG_ARTEN.unwetter.name,
+        isGesehen: wetter.isGesehen,
+        gesehenAt: wetter.gesehenUm === undefined ? undefined : backendZeit(wetter.gesehenUm),
+      };
+  if (unwetter)
+    nurHier.push({
+      ...unwetter,
+      id: UNWETTER,
+      ende: wetter ? 'endet mit der Warnung' : ENDET_MIT_GESEHEN,
+    });
 
-  const fehlt = jung.map((e) => e.schluessel).join();
+  // Hängt auch an der Frage: Kam die Antwort auf eine ältere, wird noch einmal gefragt.
+  const fehlt = nachListe.map(({ ruf }) => ruf.schluessel).join();
+  const askedAt = daten?.askedAt;
   useEffect(() => {
     if (fehlt) void qc.invalidateQueries({ queryKey: einsatzKeys.alarme(einsatzId) });
-  }, [fehlt, qc, einsatzId]);
+  }, [fehlt, askedAt, qc, einsatzId]);
 
   const offen = [...vomServer, ...nurHier].sort(
     (a, b) =>
@@ -175,16 +291,11 @@ export function useAlarme(einsatzId: number): Alarme {
   );
   return {
     offen,
-    ungesehen: offen.filter((a) => !a.gesehenAt),
+    ungesehen: offen.filter((a) => !a.isGesehen),
     zahl: (daten?.total ?? 0) + nurHier.length,
-    zustand: isOhneListe
-      ? 'nichtGeladen'
-      : !daten
-        ? 'laedt'
-        : isGetrennt || isStandVeraltet(liste)
-          ? 'alt'
-          : 'aktuell',
+    zustand: isOhneListe ? 'nichtGeladen' : !daten ? 'laedt' : isAlt(liste) ? 'alt' : 'aktuell',
     standUm: daten ? liste.dataUpdatedAt : 0,
+    isAlt,
     reload: () => {
       void liste.refetch();
       void uebernahmen.refetch();
@@ -192,17 +303,42 @@ export function useAlarme(einsatzId: number): Alarme {
   };
 }
 
+const backendZeit = (ms: number) => alsBackendZeit(dayjs(ms));
+
+const OHNE_UEBERNAHME = {
+  isBearbeiterUnbekannt: false,
+  bezuege: [],
+  frei: [],
+  ungeseheneIds: [],
+} satisfies Partial<Alarm>;
+
+/** Ein Ruf der Zone als Alarm, solange ihn keine Liste nennt. */
+function rufAlarm(ruf: ZonenEintrag): Alarm {
+  return {
+    ...OHNE_UEBERNAHME,
+    id: ruf.schluessel,
+    text: ruf.beschreibung ? `${ruf.titel}: ${ruf.beschreibung}` : ruf.titel,
+    seit: ruf.seit,
+    pfad: ruf.pfad,
+    art: ruf.name,
+    isGesehen: false,
+    ruf,
+  };
+}
+
 /** Was sich mit einem Alarm tun lässt. Übernehmen, Verlängern und Zurückgeben brauchen Netz. */
 export function useAlarmHandlungen(einsatzId: number) {
   const qc = useQueryClient();
   const quittiere = useQuittiereNachNutzer(einsatzId);
+  const seeUnwetter = useUnwetterGesehen(einsatzId);
 
-  /** Leert nur die Zeile; der Alarm bleibt offen, solange ihn jemand übernehmen kann. */
-  const see = ({ ruf, ungeseheneIds }: Alarm) => {
+  /** Leert nur die Zeile; der Alarm bleibt offen, bis seine Ursache weg ist (`ende`). */
+  const see = ({ id, ruf, ungeseheneIds }: Alarm) => {
     // Der Server nennt sie ungesehen: Eine Quittung, die dieser Tab sich gemerkt hat, ist überholt.
     ungeseheneIds.forEach(vergissQuittiert);
     // Schließt auch die Meldung des Betriebssystems.
     if (ruf) (ruf.gelesen ?? ruf.ausblenden)();
+    if (id === UNWETTER) seeUnwetter();
     ungeseheneIds.forEach(quittiere);
   };
   const reload = () =>

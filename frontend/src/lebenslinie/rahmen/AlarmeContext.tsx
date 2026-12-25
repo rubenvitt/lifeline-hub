@@ -9,7 +9,7 @@ import { useAlarme, useAlarmHandlungen, type Alarm, type Alarme } from './useAla
 
 type Betrieb = ReturnType<typeof useAlarmBetrieb>;
 
-interface AlarmeImRahmen
+export interface AlarmeImRahmen
   extends Alarme, Pick<Betrieb, 'ton' | 'desktop'>, ReturnType<typeof useAlarmHandlungen> {
   /** Hinweise der Organisation. Sie stehen nur in diesem Tab und zählen zu den Eingängen. */
   hinweise: readonly ZonenEintrag[];
@@ -54,7 +54,7 @@ export function AlarmeProvider({
     modulFreigaben: freigaben,
   });
   useVerlaufAbgleich(einsatzId);
-  const alarme = useAlarme(einsatzId);
+  const alarme = useAlarme(einsatzId, freigaben);
   const handlungen = useAlarmHandlungen(einsatzId);
   const hinweise = useAlarmZone().eintraege.filter((e) => e.stufe !== 'alarm');
   useWarnsperre(alarme.zahl > 0);

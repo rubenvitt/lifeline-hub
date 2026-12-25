@@ -41,6 +41,7 @@ function alarm(id: number, n: Partial<OpenAlarm['notification']> = {}, rest = {}
     },
     older_unseen_ids: [],
     takeover_references: [{ reference_type: 'meldung', reference_id: id * 10 }],
+    ends_when_seen: false,
     ...rest,
   };
 }
@@ -92,7 +93,8 @@ beforeEach(async () => {
     http.post('/api/notifications/:id/acknowledge', ({ params }) => {
       const id = Number(params.id);
       quittiert.push(id);
-      alarme = alarme.map((a) => ({
+      const offen = alarme.filter((a) => !a.ends_when_seen || a.notification.id !== id);
+      alarme = offen.map((a) => ({
         ...a,
         notification:
           a.notification.id === id ? { ...a.notification, quittiert_at: zeit(0) } : a.notification,
@@ -262,23 +264,181 @@ describe('useAlarme', () => {
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
     act(() => setzeOnline(false));
     expect(result.current.zustand).toBe('alt');
+    // Wieder da, aber noch der Stand von vorher: Erst die Antwort macht ihn aktuell.
     act(() => setzeOnline(true));
-    expect(result.current.zustand).toBe('aktuell');
+    expect(result.current.zustand).toBe('alt');
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
     // Ohne Live-Strom kommt kein neuer Alarm an, auch wenn der Server antwortet.
     act(() => setzeLiveStatusFuerTest('lost'));
     expect(result.current.zustand).toBe('alt');
     act(() => setzeLiveStatusFuerTest('idle'));
   });
 
-  it('ein Unwetter lässt sich nicht übernehmen und endet mit „Gesehen“', async () => {
-    const ausblenden = vi.fn();
-    zoneSetzen(Symbol('t'), [zonenEintrag({ ausblenden })]);
+  it('nach einer Unterbrechung bleibt der leere Stand alt, solange die Antwort scheitert', async () => {
+    let isKaputt = false;
+    server.use(
+      http.get('/api/incidents/7/alarms', () =>
+        isKaputt ? HttpResponse.error() : HttpResponse.json(antwort(alarme)),
+      ),
+    );
+    const { result, client } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('lost'));
+    isKaputt = true;
+    act(() => setzeLiveStatusFuerTest('open'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.zustand).toBe('alt');
+    isKaputt = false;
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('idle'));
+  });
+
+  it('„Gesehen“ an A macht die Liste nicht jünger: Ein Alarm B, den sie nicht kennt, bleibt', async () => {
+    alarme = [alarm(1)];
+    let isLangsam = false;
+    server.use(
+      http.get('/api/incidents/7/alarms', async () => {
+        const entries = alarme;
+        if (isLangsam) await new Promise(() => {});
+        return HttpResponse.json(antwort(entries));
+      }),
+      // Auch die Quittung hängt: Bis sie da ist, kommt keine neue Liste.
+      http.post('/api/notifications/:id/acknowledge', () => new Promise<never>(() => {})),
+    );
+    const { result, client } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    const stand = result.current.standUm;
+    isLangsam = true;
+    act(() =>
+      zoneSetzen(Symbol('t'), [
+        zonenEintrag({ benachrichtigungId: 9, titel: 'B', gemeldetUm: Date.now() + 1 }),
+      ]),
+    );
+    await waitFor(() => expect(client.isFetching()).toBe(1));
+    await act(() => new Promise((r) => setTimeout(r, 5)));
+    act(() => result.current.see(result.current.offen.find((a) => a.pfad.endsWith('/1'))!));
+    await waitFor(() => expect(result.current.ungesehen.map((a) => a.text)).toEqual(['B']));
+    expect(result.current.zahl).toBe(2);
+    expect(result.current.standUm).toBe(stand);
+  });
+
+  it('eine Antwort auf eine Frage von vorher erklärt B nicht für erledigt', async () => {
+    let antworte = () => {};
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/7/alarms', async () => {
+        abrufe += 1;
+        if (abrufe === 1) await new Promise<void>((ja) => (antworte = ja));
+        else await new Promise(() => {});
+        return HttpResponse.json(antwort([]));
+      }),
+    );
+    const { result } = await render();
+    await waitFor(() => expect(abrufe).toBe(1));
+    act(() =>
+      zoneSetzen(Symbol('t'), [
+        zonenEintrag({ benachrichtigungId: 9, titel: 'B', gemeldetUm: Date.now() + 1 }),
+      ]),
+    );
+    await act(() => new Promise((r) => setTimeout(r, 5)));
+    antworte();
+    // Die erste Antwort kennt ihn nicht; gefragt wird noch einmal, bis dahin steht er da.
+    await waitFor(() => expect(abrufe).toBe(2));
+    expect(result.current.ungesehen.map((a) => a.text)).toEqual(['B']);
+  });
+
+  it('„Gesehen“ an einem Alarm, den die Liste noch nicht kennt, lässt ihn offen', async () => {
+    let isLangsam = false;
+    server.use(
+      http.get('/api/incidents/7/alarms', async () => {
+        if (isLangsam) await new Promise(() => {});
+        return HttpResponse.json(antwort(alarme));
+      }),
+    );
     const { result } = await render();
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
-    expect(result.current.zahl).toBe(1);
-    expect(result.current.offen[0].frei).toEqual([]);
+    isLangsam = true;
+    const zone = Symbol('t');
+    const b = zonenEintrag({
+      benachrichtigungId: 9,
+      titel: 'B',
+      gemeldetUm: Date.now() + 1000,
+      gelesen: () => zoneSetzen(zone, []),
+    });
+    act(() => zoneSetzen(zone, [b]));
     act(() => result.current.see(result.current.offen[0]));
-    expect(ausblenden).toHaveBeenCalledOnce();
+    expect(result.current.ungesehen).toHaveLength(0);
+    expect(result.current.zahl).toBe(1);
+    expect(result.current.offen[0]).toMatchObject({ text: 'B', gesehenAt: expect.any(String) });
+  });
+
+  it('ohne Netz bleibt nach „Gesehen“ der alte Stand mit seiner Zeit und seinem Fehler', async () => {
+    alarme = [alarm(1)];
+    let isKaputt = false;
+    server.use(
+      http.get('/api/incidents/7/alarms', () =>
+        isKaputt ? HttpResponse.error() : HttpResponse.json(antwort(alarme)),
+      ),
+      http.post('/api/notifications/:id/acknowledge', () => new Promise<never>(() => {})),
+    );
+    const { result, client } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    const stand = result.current.standUm;
+    isKaputt = true;
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.alarme(7) }));
+    await waitFor(() => expect(result.current.zustand).toBe('alt'));
+    act(() => result.current.see(result.current.offen[0]));
+    await waitFor(() => expect(result.current.ungesehen).toHaveLength(0));
+    expect(result.current.zustand).toBe('alt');
+    expect(result.current.standUm).toBe(stand);
+  });
+
+  it('sind die Übernahmen nicht abrufbar, hat kein Alarm jemanden, und es heißt so', async () => {
+    alarme = [alarm(1), alarm(2, {}, { takeover_references: [] })];
+    uebernahmen = [uebernahme()];
+    let status = 500;
+    server.use(
+      http.get('/api/incidents/7/takeovers', () =>
+        status === 200
+          ? HttpResponse.json(uebernahmen)
+          : status === 0
+            ? HttpResponse.error()
+            : HttpResponse.json({ error: 'x' }, { status }),
+      ),
+    );
+    const { result, client } = await render();
+    const von = (id: number) => result.current.offen.find((a) => a.pfad.endsWith(`/${id}`))!;
+    await waitFor(() => expect(von(1)?.isBearbeiterUnbekannt).toBe(true));
+    expect(von(1).uebernahme ?? von(1).zuletzt).toBeUndefined();
+    // Den hat ohnehin niemand: Daran ist nichts unbekannt.
+    expect(von(2).isBearbeiterUnbekannt).toBe(false);
+    const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.uebernahmen(7) }));
+    status = 200;
+    await laden();
+    expect(von(1)).toMatchObject({ uebernahme: { stelle: 'S3' }, isBearbeiterUnbekannt: false });
+    // Der alte Stand trägt nicht mehr, steht aber als „zuletzt“ da.
+    for (status of [0, 500]) {
+      await laden();
+      await waitFor(() => expect(von(1).isBearbeiterUnbekannt).toBe(true));
+      expect(von(1).uebernahme).toBeUndefined();
+      expect(von(1).zuletzt?.stelle).toBe('S3');
+    }
+  });
+
+  it('was niemand übernehmen kann, bleibt nach „Gesehen“ offen; nur „endet mit Gesehen“ geht', async () => {
+    alarme = [
+      alarm(1, {}, { takeover_references: [] }),
+      alarm(2, { art: 'fuehrung_ungueltig' }, { takeover_references: [], ends_when_seen: true }),
+    ];
+    const { result } = await render();
+    await waitFor(() => expect(result.current.ungesehen).toHaveLength(2));
+    act(() => result.current.see(result.current.offen[0]));
+    act(() => result.current.see(result.current.offen[1]));
+    await waitFor(() => expect(result.current.offen).toHaveLength(1));
+    expect(result.current.ungesehen).toHaveLength(0);
+    expect(result.current.offen.map((a) => a.pfad)).toEqual(['/einsaetze/7/meldungen/1']);
+    expect(result.current.zahl).toBe(1);
   });
 
   it('was gerade gerufen hat, steht da, bevor die Liste es kennt; Erledigtes ruft nicht mehr', async () => {
