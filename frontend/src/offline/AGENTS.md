@@ -185,9 +185,9 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   dem zweiten vergeblichen Versuch in Folge, sonst blitzte der Hinweis auf jeder Seite auf; eine
   Abfrage der Seite zählt sofort. Wächter: `einsatz/frameQuery.guard.test.tsx`. Der Datenstand
   eines Kopfs mit mehreren Quellen ist `gemeinsamerDatenstand`.
-- **Öffnet der Live-Strom erst nach einem Fehlversuch**, gleicht er voll ab, samt Freigaben und
-  Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des Kaltstarts sind dann mit
-  gescheitert, und kein Ereignis holte sie nach.
+- **Öffnet der Live-Strom erst nach einem Fehlversuch** oder nach der Schonfrist von 8 s, gleicht
+  er voll ab, samt Freigaben und Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des
+  Kaltstarts sind dann mit gescheitert oder schon älter, und kein Ereignis holte sie nach.
 - **Erholung nach einem Verbindungsfehler** (`live/erholung.ts`): Die Nachlieferung des Stroms bringt
   nur, was sich geändert hat; ein gescheiterter Abruf bliebe still alt. Deshalb lädt jedes `open`,
   jedes Ereignis des Stroms (auch der Herzschlag) und jeder gelungene Abruf die beobachteten Abfragen
@@ -196,7 +196,8 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
 - **Ohne Live-Strom keine Ruhe:** Ist er unterbrochen (`useLiveUnterbrochen`, dieselbe Schwelle wie
   OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
-  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt.
+  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Ein Aufbau, der nach
+  8 s weder geöffnet hat noch gescheitert ist, zählt ebenso, auch der erste.
 - **Neu verbinden nach einem geschlossenen Strom** (`live/liveVerbindung.ts`): Der erste gelungene
   Abruf nach dem Ausfall zieht den Versuch vor, statt bis zu 45 s zu warten, einmal je Ausfall. Den
   Ausfall meldet ein gescheiterter Abruf oder die Sitzungsprobe der Leitung (Netzfehler, 502, 503,

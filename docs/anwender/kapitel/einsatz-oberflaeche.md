@@ -405,7 +405,8 @@ Von links nach rechts:
   den Ton bei neuen Meldungen.
 - **Verbindung**: Das grüne Funkzeichen heißt, die Live-Verbindung steht; gelb wird sie beim Start
   gerade aufgebaut. „VERBINDE“ (die Verbindung wird wiederhergestellt, auch wenn sie 45 Sekunden
-  lang nichts mehr geliefert hat, etwa im Funkloch), „GETRENNT“, „OFFLINE“,
+  lang nichts mehr geliefert hat, etwa im Funkloch, oder steht beim Start nach acht Sekunden noch
+  nicht), „GETRENNT“, „OFFLINE“,
   „NICHT GESENDET“ mit Zahl (vorgemerkte Einträge, auch nach einem Server-Fehler) und „PRÜFEN“
   (abgelehnte Einträge) melden eine Störung mit Wort; die beiden letzten öffnen auf Antippen die
   Liste der Einträge. Was dann gilt, steht in [Arbeiten ohne Netz](ohne-netz.md).

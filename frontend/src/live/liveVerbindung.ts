@@ -25,9 +25,10 @@ const STILLE_MS = 30_000;
 
 /**
  * Schonfrist, bevor ein Neuverbinden des Browsers als „wird wiederhergestellt“ sichtbar wird
- * (LFH-922, design.md D5). Liegt über dem längsten `retry:` des Servers (5 s, LFH-920) plus
- * Verbindungsaufbau: das planmäßige Ende eines Stroms und ein kurzer Funkabriss bleiben so
- * unsichtbar. „Unterbrochen“ (der Browser gibt auf) erscheint weiter sofort.
+ * (LFH-922, design.md D5), ebenso ein Aufbau, der weder öffnet noch scheitert. Liegt über dem
+ * längsten `retry:` des Servers (5 s, LFH-920) plus Verbindungsaufbau: das planmäßige Ende eines
+ * Stroms und ein kurzer Funkabriss bleiben so unsichtbar. „Unterbrochen“ (der Browser gibt auf)
+ * erscheint weiter sofort.
  */
 export const WIEDERAUFBAU_SCHONFRIST_MS = 8000;
 
@@ -90,8 +91,8 @@ export interface LiveVerbindungOptionen {
    * Läuft nur beim ersten `open`. Beim Wechsel zwischen Einsatz- und Org-Strom (LFH-734) kann
    * ein Org-Ereignis zwischen beiden Verbindungen verloren gehen; der neue Strom gleicht deshalb
    * gleich zu Beginn die Org-Keys ab (`openspec/changes/archive/2026-10-01-lfh-734-org-live-ereignis/design.md`, D4).
-   * `nachFehlversuch`: vor diesem `open` scheiterte schon ein Versuch, es lag also Zeit dazwischen
-   * (LLH-1839, `merkeOrgStand`).
+   * `nachFehlversuch`: vor diesem `open` scheiterte ein Versuch, oder er dauerte länger als die
+   * Schonfrist; es lag also Zeit dazwischen (LLH-1839, `merkeOrgStand`).
    */
   beimErstenOpen?: (nachFehlversuch: boolean) => void;
   /**
@@ -126,16 +127,22 @@ export interface LiveVerbindungOptionen {
  * - Beim Aufräumen meldet sie `idle`: die Betriebszeile bleibt global gemountet, und ohne `idle`
  *   stünde ein früheres `lost` nach dem Verlassen des Stroms weiter da.
  * - Ab dem `open` wacht {@link HEARTBEAT_TIMEOUT_MS} über die Leitung (LLH-1935): jedes Ereignis
- *   der Quelle setzt die Wache zurück, Stille baut neu auf. Vor dem ersten `open` wacht sie nicht,
- *   ein Kaltstart bleibt `idle`; nach `onerror` übernimmt der Neuaufbau des Browsers.
+ *   der Quelle setzt die Wache zurück, Stille baut neu auf. Vor dem ersten `open` wacht sie nicht;
+ *   nach `onerror` übernimmt der Neuaufbau des Browsers.
+ * - Öffnet ein Aufbau nicht innerhalb der Schonfrist, meldet er `connecting`: Ein Proxy, der puffert,
+ *   oder zu viele Verbindungen des Browsers lösen weder `open` noch `error` aus, und `idle` hieße
+ *   für die Alarmzeile Ruhe. `lost` bleibt dabei stehen.
  */
 export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
-  const meldeStatus = (status: LiveVerbindungsStatus) =>
+  let isGetrennt = false;
+  const meldeStatus = (status: LiveVerbindungsStatus) => {
+    isGetrennt = status === 'lost';
     window.dispatchEvent(new CustomEvent('lfh:live-status', { detail: { status } }));
+  };
 
   let ersterOpen = true;
-  // Scheiterte vor dem ersten `open` ein Versuch, lag Zeit dazwischen (Backoff bis 30 s): Was die
-  // Seite inzwischen geladen hat, kann Ereignisse verpasst haben (LLH-1839).
+  // Scheiterte vor dem ersten `open` ein Versuch oder dauerte er länger als die Schonfrist, lag Zeit
+  // dazwischen: Was die Seite inzwischen geladen hat, kann Ereignisse verpasst haben (LLH-1839).
   let fehlversuchVorOpen = false;
   let abgebrochen = false;
   let backoffStufe = 0;
@@ -163,6 +170,14 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   const schonfristBeenden = () => {
     if (schonfristTimer) clearTimeout(schonfristTimer);
     schonfristTimer = null;
+  };
+  /** Eine laufende Frist verlängert sich nicht. */
+  const schonfristStarten = () => {
+    schonfristTimer ??= setTimeout(() => {
+      schonfristTimer = null;
+      if (ersterOpen) fehlversuchVorOpen = true;
+      meldeStatus('connecting');
+    }, WIEDERAUFBAU_SCHONFRIST_MS);
   };
 
   const stopWatchdog = () => {
@@ -265,6 +280,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     letzterVersuch = performance.now();
     backoffEnde = null;
     if (beleg === 'gemeldet') beleg = 'offen';
+    if (!isGetrennt) schonfristStarten();
     // Hat DIESE Quelle schon einmal geöffnet? Dann ist der nächste `open` ein Neuaufbau des
     // Browsers mit `Last-Event-ID`, kein neuer Strom.
     let quelleWarOffen = false;
@@ -340,12 +356,8 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
       stopWatchdog();
       if (ersterOpen) fehlversuchVorOpen = true;
       if (quelle.readyState === EventSource.CONNECTING) {
-        // Browser reconnectet selbst; sichtbar erst, wenn es länger dauert. Weitere Fehlversuche
-        // verlängern die Frist nicht.
-        schonfristTimer ??= setTimeout(() => {
-          schonfristTimer = null;
-          meldeStatus('connecting');
-        }, WIEDERAUFBAU_SCHONFRIST_MS);
+        // Browser reconnectet selbst; sichtbar erst, wenn es länger dauert.
+        schonfristStarten();
       } else if (quelle.readyState === EventSource.CLOSED) {
         schonfristBeenden();
         meldeStatus('lost');

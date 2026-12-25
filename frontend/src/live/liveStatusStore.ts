@@ -38,8 +38,8 @@ export function leseLiveStatus(): LiveVerbindungsStatus {
 
 /**
  * Ist die Live-Verbindung unterbrochen, so wie Kopfleiste und Betriebszeile es zeigen (OFFLINE,
- * GETRENNT, VERBINDE)? Der Aufbau beim Start (`idle`) zählt nicht, und ein Neuaufbau unter der
- * Schonfrist erscheint hier so wenig wie dort (`liveVerbindung.ts`).
+ * GETRENNT, VERBINDE)? Der erste Aufbau zählt wie ein Neuaufbau: unter der Schonfrist nicht
+ * (`idle`), danach schon, auch wenn der Strom weder öffnet noch scheitert (`liveVerbindung.ts`).
  */
 export function useLiveUnterbrochen(): boolean {
   const live = useSyncExternalStore(abonniereLiveStatus, leseLiveStatus, leseLiveStatus);

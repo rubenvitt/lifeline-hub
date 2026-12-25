@@ -4,6 +4,7 @@ import {
   oeffneLiveVerbindung,
   pausiereLiveStroeme,
   SOFORT_MINDESTABSTAND_MS,
+  WIEDERAUFBAU_SCHONFRIST_MS,
   type LiveVerbindungsStatus,
 } from './liveVerbindung';
 import {
@@ -196,11 +197,10 @@ describe('Wache gegen eine stumme Leitung (LLH-1935)', () => {
     schliessen();
   });
 
-  it('meldet vor dem ersten „open“ keinen Abriss wegen Stille (Kaltstart)', () => {
+  it('baut vor dem ersten „open“ nichts wegen Stille neu auf (Kaltstart)', () => {
     vi.useFakeTimers();
     const { schliessen } = verbinde();
     vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS * 3);
-    expect(gemeldet).toEqual([]);
     expect(FakeEventSource.instanzen).toHaveLength(1);
     schliessen();
   });
@@ -291,6 +291,58 @@ describe('Wache gegen eine stumme Leitung (LLH-1935)', () => {
     vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS * 2);
     expect(FakeEventSource.instanzen).toHaveLength(2);
     expect(gemeldet).not.toContain('connecting');
+  });
+});
+
+// Ein puffernder Proxy oder zu viele Verbindungen des Browsers: weder `open` noch `error`.
+describe('Aufbau, der nicht öffnet', () => {
+  it('zählt nach der Schonfrist als unterbrochen, vorher blitzt nichts auf', () => {
+    vi.useFakeTimers();
+    const { schliessen, beimErstenOpen } = verbinde();
+    vi.advanceTimersByTime(WIEDERAUFBAU_SCHONFRIST_MS - 1);
+    expect(gemeldet).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(gemeldet).toEqual(['connecting']);
+    FakeEventSource.instanzen[0].oeffne();
+    expect(zuletzt()).toBe('open');
+    // Seit dem Laden der Seite lag Zeit dazwischen: Der Aufrufer gleicht voll ab.
+    expect(beimErstenOpen).toHaveBeenCalledExactlyOnceWith(true);
+    schliessen();
+  });
+
+  it('öffnet er rechtzeitig oder endet er vorher, meldet die Frist nichts nach', () => {
+    vi.useFakeTimers();
+    const { schliessen } = verbinde();
+    vi.advanceTimersByTime(WIEDERAUFBAU_SCHONFRIST_MS - 1);
+    FakeEventSource.instanzen[0].oeffne();
+    vi.advanceTimersByTime(WIEDERAUFBAU_SCHONFRIST_MS);
+    expect(gemeldet).toEqual(['open']);
+    schliessen();
+
+    gemeldet.length = 0;
+    verbinde().schliessen();
+    vi.advanceTimersByTime(WIEDERAUFBAU_SCHONFRIST_MS * 2);
+    expect(gemeldet).toEqual(['idle']);
+  });
+
+  it('gilt auch nach der Pause für den Druck; ein getrennter Strom bleibt „getrennt“', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    const { schliessen } = verbinde();
+    FakeEventSource.instanzen[0].oeffne();
+    pausiereLiveStroeme()?.();
+    vi.advanceTimersByTime(WIEDERAUFBAU_SCHONFRIST_MS);
+    expect(gemeldet).toEqual(['open', 'connecting']);
+
+    FakeEventSource.instanzen[1].fehler(FakeEventSource.CLOSED);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(FakeEventSource.instanzen).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(WIEDERAUFBAU_SCHONFRIST_MS * 2);
+    expect(zuletzt()).toBe('lost');
+    schliessen();
   });
 });
 
