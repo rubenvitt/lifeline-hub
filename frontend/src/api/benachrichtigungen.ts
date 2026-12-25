@@ -5,6 +5,7 @@ import type {
   BenachrichtigungVerlauf,
   BenachrichtigungVorgabeArt,
   BenachrichtigungVorgaben,
+  OpenAlarms,
   VorgabeFunktion,
 } from './types';
 
@@ -39,6 +40,14 @@ export function quittiereBenachrichtigung(id: number, optionen?: ApiSendOptionen
  */
 export function ladeBenachrichtigungVerlauf(einsatzId: number): Promise<BenachrichtigungVerlauf> {
   return apiGet<BenachrichtigungVerlauf>(`/api/incidents/${einsatzId}/notifications`);
+}
+
+/**
+ * Die offenen eigenen Alarme eines Einsatzes, je Sache einer, auch gesehene und ohne Zeitfenster.
+ * Über der Obergrenze nennt `total` die ganze Zahl.
+ */
+export function loadOffeneAlarme(einsatzId: number): Promise<OpenAlarms> {
+  return apiGet<OpenAlarms>(`/api/incidents/${einsatzId}/alarms`);
 }
 
 /**

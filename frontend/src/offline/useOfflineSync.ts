@@ -347,10 +347,11 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
               if (!(e instanceof ApiError && e.status === 404)) throw e;
             }
             if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
-            // Wie oben: der Serverstand steht im Verlauf, BEVOR die Überlagerung wegfällt.
-            await qc.invalidateQueries({
-              queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId),
-            });
+            // Wie oben: der Serverstand steht in Verlauf und Alarmen, BEVOR die Überlagerung wegfällt.
+            await Promise.all([
+              qc.invalidateQueries({ queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId) }),
+              qc.invalidateQueries({ queryKey: einsatzKeys.alarme(einsatzId) }),
+            ]);
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
           } else if (aktion.art === 'anruf') {
             // LLH-2494: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Anruf
@@ -431,6 +432,9 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
               quittiert.delete(aktion.daten.benachrichtigung_id);
               void qc.invalidateQueries({
                 queryKey: einsatzKeys.benachrichtigungVerlauf(element.wert.einsatz_id),
+              });
+              void qc.invalidateQueries({
+                queryKey: einsatzKeys.alarme(element.wert.einsatz_id),
               });
             }
           }

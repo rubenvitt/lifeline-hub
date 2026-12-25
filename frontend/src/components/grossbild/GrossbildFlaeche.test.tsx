@@ -90,6 +90,9 @@ function eintrag(stufe: 'alarm' | 'hinweis', titel: string): ZonenEintrag {
     stufe,
     titel,
     name: 'Test',
+    pfad: '/einsaetze/1/auftraege',
+    gemeldetUm: 0,
+    seit: '2026-10-21 12:05:00',
     oeffnen: () => undefined,
     ausblenden: () => undefined,
   };

@@ -18,6 +18,14 @@ export interface ZonenEintrag {
   beschreibung?: string;
   /** Ganzer Text hinter einer gekürzten Beschreibung, im `title`. */
   beschreibungVoll?: string;
+  /** Ziel von „Öffnen“. */
+  pfad: string;
+  /** Server-Benachrichtigung dahinter; fehlt bei der Unwetterwarnung, die der Browser erkennt. */
+  benachrichtigungId?: number;
+  /** Wann der Eintrag kam: nach der Geräteuhr, zum Vergleich mit `dataUpdatedAt`. */
+  gemeldetUm: number;
+  /** Dasselbe als Zeit des Servers, zum Anzeigen. */
+  seit: string;
   /** Kurzer Name der Art für die Zählung der gebündelten Zone („2 × Auftrag überfällig“). */
   name: string;
   /** Springt zum Bezug und quittiert. */

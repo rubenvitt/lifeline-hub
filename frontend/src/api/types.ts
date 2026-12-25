@@ -216,6 +216,13 @@ export type BenachrichtigungAnzeige = S['BenachrichtigungAnzeige'];
 export type BenachrichtigungEreignis = S['BenachrichtigungEreignis'];
 /** Verlauf eines Einsatzes samt Zahl der ungelesenen Eingänge (LLH-1143, design.md D3). */
 export type BenachrichtigungVerlauf = S['BenachrichtigungVerlauf'];
+/** Die offenen eigenen Alarme, je Sache einer, auch gesehene. */
+export type OpenAlarms = S['OpenAlarms'];
+export type OpenAlarm = S['OpenAlarm'];
+/** Eine Sache, die sich übernehmen lässt. */
+export type TakeoverReference = S['TakeoverReference'];
+/** Eine laufende Übernahme („Ich übernehme das“). */
+export type UebernahmeAnzeige = S['UebernahmeAnzeige'];
 /** Vorgabe je Funktion am Einsatz (LLH-1421, design.md D4). */
 export type BenachrichtigungVorgaben = S['BenachrichtigungVorgaben'];
 export type BenachrichtigungVorgabeArt = S['BenachrichtigungVorgabeArt'];

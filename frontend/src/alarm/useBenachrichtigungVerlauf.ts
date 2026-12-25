@@ -104,7 +104,7 @@ export function useUngeleseneEingaenge(einsatzId: number): number {
 }
 
 /**
- * Gleicht den Verlauf bei jedem Benachrichtigungs-Ereignis dieses Einsatzes ab — neu, quittiert,
+ * Gleicht Verlauf, offene Alarme und Übernahmen bei jedem Benachrichtigungs-Ereignis dieses Einsatzes ab — neu, quittiert,
  * still, „alle gelesen“ — und beim Nachreichen (`lagged`, Neuaufbau). Das Ereignis
  * `benachrichtigung` ist empfängergebunden und steht nicht in `EINSATZ_STREAM_EVENTS`; deshalb
  * hört hier der Rahmen selbst zu, über einen eigenen Sammler (`frontend/AGENTS.md`,
@@ -114,12 +114,15 @@ export function useVerlaufAbgleich(einsatzId: number): void {
   const qc = useQueryClient();
   useEffect(() => {
     const sammler = erzeugeLiveSammler(qc);
-    const key = einsatzKeys.benachrichtigungVerlauf(einsatzId);
+    const beiNachreichen = () => {
+      sammler.vormerken(einsatzKeys.benachrichtigungVerlauf(einsatzId));
+      sammler.vormerken(einsatzKeys.alarme(einsatzId));
+      sammler.vormerken(einsatzKeys.uebernahmen(einsatzId));
+    };
     const beiEreignis = (ev: Event) => {
       const e = (ev as CustomEvent<BenachrichtigungEreignis>).detail;
-      if (e?.einsatz_id === einsatzId) sammler.vormerken(key);
+      if (e?.einsatz_id === einsatzId) beiNachreichen();
     };
-    const beiNachreichen = () => sammler.vormerken(key);
     window.addEventListener(BENACHRICHTIGUNG_WINDOW_EVENT, beiEreignis);
     window.addEventListener(NACHREICHEN_WINDOW_EVENT, beiNachreichen);
     return () => {

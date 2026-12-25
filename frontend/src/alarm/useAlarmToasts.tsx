@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import type { BenachrichtigungStufe } from '../api/types';
+import { serverJetzt } from '../offline/serveruhr';
 import { blendeAus } from './benachrichtigungGedaechtnis';
 import { zoneRaeumen, zoneSetzen, type ZonenEintrag } from './alarmZoneSpeicher';
 import {
@@ -49,7 +51,7 @@ export type MeldeErgebnis = 'neu' | 'vorhanden' | 'inaktiv';
  */
 type Abgang = 'gelesen' | 'ausgeblendet' | 'weg';
 
-type Eintrag = AlarmToastEintrag & { ids: Set<number> };
+type Eintrag = AlarmToastEintrag & { ids: Set<number>; gemeldetUm: number; seit: string };
 
 type Scope = {
   besitzer: symbol;
@@ -130,6 +132,10 @@ export function useAlarmToasts(
       beschreibung: e.beschreibung,
       beschreibungVoll: e.beschreibungVoll,
       name: e.name,
+      pfad: e.pfad,
+      benachrichtigungId: e.benachrichtigungId,
+      gemeldetUm: e.gemeldetUm,
+      seit: e.seit,
       oeffnen: () => {
         if (!scope.aktiv) return;
         navigateRef.current(e.pfad);
@@ -178,7 +184,12 @@ export function useAlarmToasts(
       // Dieselbe Benachrichtigung noch einmal (Replay, Nachreichen): nichts.
       if (scope.eintraege.has(neu.schluessel)) return 'vorhanden';
       const id = neu.benachrichtigungId;
-      const eintrag: Eintrag = { ...neu, ids: new Set(id != null ? [id] : []) };
+      const eintrag: Eintrag = {
+        ...neu,
+        ids: new Set(id != null ? [id] : []),
+        gemeldetUm: Date.now(),
+        seit: alsBackendZeit(serverJetzt()),
+      };
       scope.eintraege.set(neu.schluessel, eintrag);
       veroeffentlichen();
       zeigeDesktop(eintrag);
