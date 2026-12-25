@@ -1,6 +1,7 @@
 import { Activity, StrictMode, Suspense, use, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -38,6 +39,8 @@ interface EinheitBildenProps {
   open: (pfad: string) => void;
   /** Die Adresse der leeren Erfassung, wie die Seite sie schreibt. */
   neu: string;
+  /** Fragt vor dem Verlassen nach, wie `VerlassenRueckfrage` als Fenster aus der Akte heraus. */
+  rueckfrage?: React.ReactNode;
 }
 
 /** Was im Feld „Name“ stand, je Bild. */
@@ -47,7 +50,7 @@ const bilder: string[] = [];
  * Eine Erfassung im Platz: Was sie schickt, erledigt `save`. „Speichern“ und „Eintragen …“ hängen am
  * Haken (`onSuccess`), „Sichern“ und „Speichern und …“ warten mit `await`.
  */
-function EinheitBilden({ save, open, neu }: EinheitBildenProps) {
+function EinheitBilden({ save, open, neu, rueckfrage }: EinheitBildenProps) {
   const [name, setName] = useState('');
   const [abschnitt, setAbschnitt] = useState<string | null>(null);
   const [zeichnung, setZeichnung] = useState('klein');
@@ -99,17 +102,22 @@ function EinheitBilden({ save, open, neu }: EinheitBildenProps) {
         optionen={['klein', 'groß'].map((text) => ({ wert: text, text }))}
         onWahl={setZeichnung}
       />
+      <Angabe name="Ort" wert={null} onUebernehmen={() => Promise.resolve()} />
+      {rueckfrage}
     </Akte>
   );
 }
 
-interface KraefteProps {
+interface KraefteProps extends Pick<EinheitBildenProps, 'rueckfrage'> {
   save?: () => Promise<void>;
   setStatus?: () => Promise<void>;
   /** Solange die Einheiten laden, gibt es noch keine Akte. */
   daten?: Promise<void>;
-  /** Wie die Seite „Neu“ öffnet: ihre volle Adresse mit Filtern, ohne sie, oder nur die Angabe. */
-  neu?: 'voll' | 'ohne Filter' | 'Angabe';
+  /**
+   * Wie die Seite „Neu“ öffnet: ihre volle Adresse mit Filtern, ohne sie, nur die Angabe, oder eine
+   * eigene Adresse ohne Nummer.
+   */
+  neu?: 'voll' | 'ohne Filter' | 'Angabe' | 'eigene Adresse';
 }
 
 function Kraefte({
@@ -117,8 +125,10 @@ function Kraefte({
   setStatus = () => Promise.resolve(),
   daten,
   neu: art = 'voll',
+  rueckfrage,
 }: KraefteProps) {
   const [suche] = useSearchParams();
+  const { pathname } = useLocation();
   const [frage, setFrage] = useAdressText('frage');
   const platz = usePlatzAdresse(frage ? `/kraefte?frage=${frage}` : '/kraefte');
   const { open } = platz;
@@ -126,6 +136,7 @@ function Kraefte({
     voll: frage ? `/kraefte?frage=${frage}&neu` : '/kraefte?neu',
     'ohne Filter': '/kraefte?neu',
     Angabe: '?neu',
+    'eigene Adresse': frage ? `/kraefte/neu?frage=${frage}` : '/kraefte/neu',
   }[art];
   const [isGeladen, setIsGeladen] = useState(!daten);
   void daten?.then(() => setIsGeladen(true));
@@ -166,8 +177,8 @@ function Kraefte({
         </>
       }
       platz={
-        suche.has('neu') ? (
-          <EinheitBilden key="neu" save={save} open={open} neu={neu} />
+        suche.has('neu') || pathname === '/kraefte/neu' ? (
+          <EinheitBilden key="neu" save={save} open={open} neu={neu} rueckfrage={rueckfrage} />
         ) : (
           name !== undefined && (
             <Akte key={nummer} titel={name} kopf={null} fuss={null}>
@@ -712,6 +723,9 @@ describe.each([
     ['ohne Filter', undefined, 'offen'],
     ['Angabe', undefined, 'offen'],
     ['Angabe', 'offen', 'faellig'],
+    ['eigene Adresse', undefined, 'offen'],
+    ['eigene Adresse', 'offen', 'faellig'],
+    ['eigene Adresse', 'offen', undefined],
   ] as const)('Filter gewechselt („Neu“ öffnet %s, %s → %s)', async (art, vorher, jetzt) => {
     const { antworten, antwort } = await start({ neu: art });
     // Der Filter beim Speichern gilt, nicht der beim Öffnen: noch einmal mit ihm.
@@ -727,7 +741,7 @@ describe.each([
     await antwort(antworten.length - 1);
     const suche = () => new URLSearchParams(adresse()!.split('?')[1]);
     expect(suche().get('frage')).toBe(jetzt ?? null);
-    expect(suche().has('neu')).toBe(isNochEine);
+    expect(/\bneu\b/.test(adresse()!)).toBe(isNochEine);
     if (!isNochEine) return expect(isImBaum()).toBe(false);
     expect(name()).toHaveValue('');
     expect(akte('Einheit bilden')).toHaveFocus();
@@ -855,7 +869,7 @@ function Rueckfrage() {
       isNeu(currentLocation.search) && !isNeu(nextLocation.search),
   );
   if (blocker.state !== 'blocked') return null;
-  return (
+  return createPortal(
     <>
       <button type="button" onClick={() => blocker.reset()}>
         Bleiben
@@ -863,7 +877,8 @@ function Rueckfrage() {
       <button type="button" onClick={() => blocker.proceed()}>
         Doch gehen
       </button>
-    </>
+    </>,
+    document.body,
   );
 }
 
@@ -878,11 +893,10 @@ describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf 
     renderMitProviders(
       <ThemeModeProvider>
         <Rahmen>
-          <Module save={save} />
-          <Rueckfrage />
+          <Module save={save} rueckfrage={<Rueckfrage />} />
         </Rahmen>
       </ThemeModeProvider>,
-      { route: '/kraefte', datenRouter: true },
+      { route: '/kraefte', datenRouter: 'browser' },
     );
     await userEvent.click(taste('Neu'));
     await userEvent.type(name(), 'San-Zug 2');
@@ -893,6 +907,9 @@ describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf 
   /** Die Antwort will schließen, jemand bleibt. */
   async function stay() {
     await antwort();
+    await screen.findByRole('button', { name: 'Bleiben' });
+    // Der Browser nimmt den angehaltenen Schritt einen Takt später zurück.
+    await waitFor(() => expect(window.location.search).toBe('?neu'));
     await userEvent.click(taste('Bleiben'));
     expect(adresse()).toBe('/kraefte?neu');
     expect(name()).toHaveValue('San-Zug 2');
@@ -925,23 +942,40 @@ describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf 
     await typeNaechste();
     await userEvent.click(taste('Logistiktrupp'));
     await userEvent.click(taste('Doch gehen'));
-    expect(adresse()).toBe('/kraefte?einheit=1');
+    await waitFor(() => expect(adresse()).toBe('/kraefte?einheit=1'));
     await userEvent.click(taste('Neu'));
     expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('… auch nicht den einer Angabe, die dabei offen stand', async () => {
+    await userEvent.click(taste('Ort eintragen'));
+    const ort = () => screen.getByRole('textbox', { name: 'Ort' });
+    await userEvent.type(ort(), 'Hal');
+    await stay();
+    await userEvent.type(ort(), 'le 4');
+    await userEvent.click(taste('Filter offen'));
+    expect(adresse()).toContain('frage=offen');
+    expect(ort()).toHaveValue('Halle 4');
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Doch gehen' }));
+    await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
+    await userEvent.click(taste('Neu'));
+    expect(ort()).toHaveValue('Halle 4');
   });
 
   test('„Bleiben“ ohne neue Eingabe: Das Gespeicherte kommt nicht wieder', async () => {
     await stay();
     await userEvent.click(taste('Logistiktrupp'));
     await userEvent.click(taste('Doch gehen'));
+    await waitFor(() => expect(adresse()).toBe('/kraefte?einheit=1'));
     await userEvent.click(taste('Neu'));
     expect(name()).toHaveValue('');
   });
 
   test('„Doch gehen“ schließt, „Neu“ ist leer', async () => {
     await antwort();
-    await userEvent.click(taste('Doch gehen'));
-    expect(akte('Einheit bilden')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Doch gehen' }));
+    await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
     await userEvent.click(taste('Neu'));
     expect(name()).toHaveValue('');
   });
@@ -951,9 +985,50 @@ describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf 
     await antwort();
     expect(adresse()).toBe('/kraefte?neu');
     await userEvent.click(taste('Doch gehen'));
-    expect(adresse()).toBe('/etb');
+    await waitFor(() => expect(adresse()).toBe('/etb'));
   });
 });
+
+describe.each(['Speichern', 'Sichern'])(
+  'Zwischen der Antwort auf „%s“ und dem neuen Bild',
+  (wie) => {
+    const name = () => screen.getByRole('textbox', { name: 'Name' });
+
+    test('nimmt die Akte nichts mehr an: kein Zeichen, keinen Druck, kein zweites Senden', async () => {
+      const antworten: (() => void)[] = [];
+      const save = () => new Promise<void>((ja) => antworten.push(ja));
+      renderMitProviders(
+        <ThemeModeProvider>
+          <Rahmen>
+            <Module save={save} />
+          </Rahmen>
+        </ThemeModeProvider>,
+        { route: '/kraefte', datenRouter: 'browser' },
+      );
+      await userEvent.click(taste('Neu'));
+      await userEvent.type(name(), 'San-Zug 2');
+      await userEvent.click(taste(wie));
+      await waitFor(() => expect(antworten).toHaveLength(1));
+      // Der Rückschritt ist bestellt, der Browser geht ihn erst einen Takt später. Der dauert hier.
+      const { history } = window;
+      const go = vi.spyOn(history, 'go').mockImplementation(() => undefined);
+      await act(async () => antworten[0]());
+      expect(go).toHaveBeenCalledOnce();
+      go.mockRestore();
+      expect(adresse()).toBe('/kraefte?neu');
+      fireEvent.change(name(), { target: { value: 'San-Zug 2x' } });
+      expect(name()).toHaveValue('San-Zug 2');
+      fireEvent.click(screen.getByRole('radio', { name: 'Nord' }));
+      fireEvent.click(taste(wie));
+      await act(async () => history.go(-1));
+      await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
+      expect(antworten).toHaveLength(1);
+      await userEvent.click(taste('Neu'));
+      expect(name()).toHaveValue('');
+      expect(screen.getByRole('radio', { name: 'Nord' })).not.toBeChecked();
+    });
+  },
+);
 
 describe('Platz an Stelle des Inhalts', () => {
   beforeEach(() => document.head.append(schmal));

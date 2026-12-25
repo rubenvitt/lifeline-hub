@@ -101,15 +101,15 @@ export function isGleicheSeite(a: Location, b: Location): boolean {
 /**
  * Wo die Akte `pfad` auf der Seite `grund` steht, mit deren Filtern; `null`, wenn `pfad` woanders
  * hinführt. Eine Akte steht an der Adresse der Seite mit einer Angabe (`?einheit=5`) oder einer
- * Nummer dahinter (`/5`).
+ * Nummer dahinter (`/5`), dazu `offen`, der Pfad einer Akte, die dort schon steht.
  */
-export function akteAuf(grund: string, pfad: string): string | null {
+export function akteAuf(grund: string, pfad: string, offen?: string): string | null {
   const [seite, filter = ''] = grund.split('?');
   const [ziel, angabe = ''] = pfad.split('?');
   const isAkte =
     ziel === seite
       ? angabe !== ''
-      : ziel.startsWith(seite) && /^\/\d+$/.test(ziel.slice(seite.length));
+      : ziel === offen || (ziel.startsWith(seite) && /^\/\d+$/.test(ziel.slice(seite.length)));
   if (!isAkte) return null;
   if (filter === '') return pfad;
   const angaben = [...new URLSearchParams(angabe)];
@@ -119,13 +119,17 @@ export function akteAuf(grund: string, pfad: string): string | null {
   return `${ziel}?${suche}`;
 }
 
-/** Die Akte `ziel` auf der Seite `seite` mit deren Filtern statt mit denen aus `damals`. */
-function mitFilternVon(seite: Path, ziel: Path, damals: string): Path | null {
+/**
+ * Die Akte `ziel` auf der Seite `seite` mit deren Filtern statt mit denen aus `damals`. `offen` ist
+ * der Pfad der offenen Akte: Sie gehört zur Seite, auch wenn dahinter keine Nummer steht (`/neu`).
+ */
+function mitFilternVon(seite: Path, ziel: Path, damals: string, offen: string): Path | null {
   const alt = new URLSearchParams(damals);
   const angaben = [...new URLSearchParams(ziel.search)].filter(([name]) => !alt.has(name));
   const akte = akteAuf(
     createPath(seite),
     createPath({ pathname: ziel.pathname, search: `${new URLSearchParams(angaben)}` }),
+    offen,
   );
   return akte === null ? null : resolvePath(akte);
 }
@@ -142,7 +146,8 @@ export interface PlatzAdresse {
   /**
    * Nennt `pfad` nur eine Angabe (`?einheit=6`), gilt sie an der Adresse der Seite, mit deren
    * Filtern. Eine volle Adresse gilt wörtlich. Wechselt der Filter, bevor `open` läuft (nach einem
-   * Speichern), gilt der neue statt des genannten.
+   * Speichern), gilt der neue statt des genannten. Grenze: An einer Adresse ohne Nummer (`/neu`) nur
+   * für die Akte, die gerade offen ist; eine andere solche behielte den genannten.
    */
   open: (pfad: string) => void;
   /**
@@ -151,6 +156,8 @@ export interface PlatzAdresse {
    */
   openAkte: (pfad: string) => boolean;
   close: () => void;
+  /** Ist ein Wechsel schon bestellt, aber noch nicht gezeichnet, oder fragt eine Rückfrage danach? */
+  isUnterwegs: () => boolean;
   /**
    * Der Druck, der die Akte dieser Adresse geöffnet hat, bei jedem ein neues Objekt; `null`, wenn
    * sie von selbst da ist (Zurück, Link, Neuladen). Daran erkennt die `Seite`, dass jemand sie sehen
@@ -197,27 +204,30 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
   /**
    * Der Router zeichnet einen Wechsel als Übergang: Bis die nächste Seite steht, bleibt diese im Bild,
    * und eine Antwort holte die Person von dort zurück. Die öffentlichen Haken nennen nur den
-   * gezeichneten Ort. Fragt eine Verlassen-Rückfrage gerade nach, gilt das gewählte Ziel ebenso; ein
-   * Schritt der Antwort ersetzte es.
+   * gezeichneten Ort, und einen Rückschritt kennt der Router erst, wenn der Browser ihn geht. Fragt
+   * eine Verlassen-Rückfrage gerade nach, gilt das gewählte Ziel ebenso; ein Schritt der Antwort
+   * ersetzte es. Grenze: Beginnt die Akte mit der Antwort leer an derselben Adresse („noch eine“),
+   * geht ihre Rückfrage mit der alten Erfassung, und der gewählte Wechsel entfällt.
    */
   const isUnterwegs = () =>
-    router !== undefined &&
-    (router.state.location.key !== aktuell.current.location.key ||
-      [...router.state.blockers.values()].some(({ state }) => state !== 'unblocked'));
+    geht.current ||
+    (router !== undefined &&
+      (router.state.location.key !== aktuell.current.location.key ||
+        [...router.state.blockers.values()].some(({ state }) => state !== 'unblocked')));
 
   const zielVon = (pfad: string): Path => {
     const { location: hier, seite } = aktuell.current;
     const ziel = resolvePath(pfad, seite.pathname);
     if (lauf) {
       // Dieselbe Akte noch einmal („Speichern und noch eine“), nur die Filter sind andere.
-      const gleiche = mitFilternVon(seite, ziel, seite.search);
+      const gleiche = mitFilternVon(seite, ziel, seite.search, hier.pathname);
       if (gleiche && adresse(gleiche) === adresse(hier)) return hier;
     }
     // `pfad` stammt aus dem Render dieses `open`, `seite` ist die Seite von heute.
     const damals = jetzt.seite.search;
     const isMitFiltern = hasFilter(ziel, damals);
     if (pfad.startsWith('?') || (isMitFiltern && damals !== seite.search))
-      return mitFilternVon(seite, ziel, isMitFiltern ? damals : '') ?? ziel;
+      return mitFilternVon(seite, ziel, isMitFiltern ? damals : '', hier.pathname) ?? ziel;
     return ziel;
   };
 
@@ -248,7 +258,7 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     close: () => {
       const { location: hier, seite } = aktuell.current;
       if (lauf) lauf.folge = 'weiter';
-      if (geht.current || (lauf && isUnterwegs())) return;
+      if (lauf ? isUnterwegs() : geht.current) return;
       const stand = standVon(hier);
       ohneDruck = lauf && { von: hier.key, nach: adresse(seite) };
       // Zurück statt weiter: Sonst öffnete der Rückweg, was eben geschlossen wurde.
@@ -257,6 +267,7 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
         navigate(-stand.platzTiefe);
       } else navigate(seite, { replace: true });
     },
+    isUnterwegs,
     geoeffnet: druck?.nach === adresse(location) ? druck : null,
   };
 }

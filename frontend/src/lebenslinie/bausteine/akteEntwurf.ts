@@ -6,6 +6,9 @@ interface AkteEntwurf {
   verwerfen: (weiter?: () => void) => void;
 }
 
+/** Der Grund, den eine Eingabe mit `laeuft` beim Vorlesen nennt. Sichtbar steht er an der Taste. */
+export const WIRD_GESPEICHERT = 'Wird gespeichert';
+
 /** Die Akte im Platz einer `Seite`, zu der eine Eingabe gehört; `null` außerhalb. */
 export const AkteEntwurfContext = createContext<AkteEntwurf | null>(null);
 
@@ -37,9 +40,15 @@ export function useBegin(): () => void {
  *   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht mehr, und das Gespeicherte kommt als
  *   Entwurf wieder. Es geht `useMutation({ onSuccess: () => verwerfen() })` oder
  *   `await mutateAsync(…); verwerfen();` (Wächter `verwerfen.guard.test.ts`).
- * - **Solange `isPending` gilt, sind Felder und Speichertasten gesperrt**, mit
- *   `gesperrt="Wird gespeichert"`. Was gesendet wurde, weiß nur die Seite: `verwerfen` nähme auch mit,
- *   was bis zur Antwort dazukam, und ein zweiter Druck sendete noch einmal.
+ * - **Solange `isPending` gilt, sind Felder und Speichertasten gesperrt**, mit `laeuft`; die Haupttaste
+ *   sagt es mit `laeuftText`. Was gesendet wurde, weiß nur die Seite: `verwerfen` nähme auch mit, was
+ *   bis zur Antwort dazukam, und ein zweiter Druck sendete noch einmal. Nach der Antwort sperrt die
+ *   `Seite` selbst, bis das neue Bild steht.
+ * - Grenzen: `isPending` gilt erst mit dem nächsten Bild; was in diesen Millisekunden nach dem Druck
+ *   getippt wird, steht im Feld, ist aber nicht gesendet und geht mit `verwerfen`. Eine begonnene
+ *   `Angabe` sendet nur ihr eigenes „Übernehmen“; auch sie geht mit. Nach „Bleiben“ in einer
+ *   Verlassen-Rückfrage gilt das Gespeicherte als erledigt, bis jemand etwas ändert: Der nächste
+ *   Filter leert es, auch wenn ein zweites Speichern desselben Textes scheiterte.
  * - `begin()` meldet eine Eingabe, die nicht aus `Feld`, `Wahl` oder `Angabe` kommt.
  */
 export function useAkteEntwurf() {

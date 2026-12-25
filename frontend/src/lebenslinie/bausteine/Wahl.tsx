@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
-import { useBegin } from './akteEntwurf';
+import { useBegin, WIRD_GESPEICHERT } from './akteEntwurf';
 import { focusTarget } from './focusTarget';
 import './Waehlbar.css';
 import './Wahl.css';
@@ -21,6 +21,11 @@ interface WahlProps<T> {
   ohneEntwurf?: boolean;
   /** `id` eines Satzes neben der Wahl, der zu ihr gehört. */
   hinweis?: string;
+  /**
+   * Gerade wird gespeichert, was hier gewählt ist: Nichts lässt sich wählen. Sichtbar sagt es die
+   * Speichertaste (`laeuftText`), damit nichts rückt; hier nennt es nur das Vorlesen.
+   */
+  laeuft?: boolean;
   /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
   optionen: readonly { wert: T; text: string; gesperrt?: string }[];
   onWahl: (wert: T) => void;
@@ -38,6 +43,7 @@ export function Wahl<T>({
   erneutWaehlbar,
   ohneEntwurf,
   hinweis,
+  laeuft,
   optionen,
   onWahl,
 }: WahlProps<T>) {
@@ -52,7 +58,7 @@ export function Wahl<T>({
   const halt = fokus !== null && fokus < optionen.length ? fokus : Math.max(gewaehlt, 0);
 
   const choose = (option: WahlProps<T>['optionen'][number]) => {
-    if (option.gesperrt || (option.wert === wert && !erneutWaehlbar)) return;
+    if (laeuft || option.gesperrt || (option.wert === wert && !erneutWaehlbar)) return;
     // Der Riegel gilt je Möglichkeit: Ein Fehlgriff lässt sich sofort berichtigen.
     if (zuletzt.current?.wert === option.wert && riegel.gesperrt()) return;
     zuletzt.current = { wert: option.wert };
@@ -99,8 +105,10 @@ export function Wahl<T>({
               role="radio"
               className="ll-wahl-taste ll-waehlbar"
               aria-checked={i === gewaehlt}
-              aria-disabled={option.gesperrt ? true : undefined}
-              aria-describedby={option.gesperrt ? `${id}-grund-${i}` : undefined}
+              aria-disabled={laeuft || option.gesperrt ? true : undefined}
+              aria-describedby={
+                option.gesperrt ? `${id}-grund-${i}` : laeuft ? `${id}-laeuft` : undefined
+              }
               tabIndex={i === halt ? 0 : -1}
               onFocus={() => setFokus(i)}
               onKeyDown={(e) => handleKeyDown(e, i)}
@@ -113,6 +121,11 @@ export function Wahl<T>({
           </span>
         ))}
       </div>
+      {laeuft && (
+        <span id={`${id}-laeuft`} hidden>
+          {WIRD_GESPEICHERT}
+        </span>
+      )}
     </div>
   );
 }

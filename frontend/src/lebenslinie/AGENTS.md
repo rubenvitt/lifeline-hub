@@ -74,11 +74,28 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     beginnt es leer („Speichern und noch eine“).
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
 - **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
-  `gesperrt="Wird gespeichert"` an `Feld`, `Angabe`, jeder Möglichkeit einer `Wahl` und jeder `Taste`,
-  die speichert. Der Baustein kennt das Gesendete nicht: Was bis zur Antwort dazukommt, nähme
-  `verwerfen()` mit, und ein zweiter Druck sendete noch einmal. Schließen bleibt frei; wieder geöffnet
-  gilt die Sperre weiter, nach einem Fehler ist sie weg. Vorbild: `Einheit` in
-  `e2e/lebenslinie-seite-probe.tsx`.
+  `laeuft` an `Feld`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
+  Gesendete nicht: Was bis zur Antwort dazukommt, nähme `verwerfen()` mit, und ein zweiter Druck
+  sendete noch einmal. Der Grund steht einmal sichtbar da, an der Haupttaste mit
+  `laeuftText="Wird gespeichert"`, der seinen Platz immer freihält; die Eingaben nennen ihn nur beim
+  Vorlesen. So rückt nichts unter dem Finger. `gesperrt` mit sichtbarem Grund ist für alles, was
+  länger dauert („Ohne Verbindung“). Schließen bleibt frei; wieder geöffnet gilt die Sperre weiter,
+  nach einem Fehler ist sie weg. Ein neuer Baustein mit eigener Eingabe nimmt auch `laeuft` (Wächter
+  `eingabeSperre.guard.test.ts`). Vorbild: `Einheit` in `e2e/lebenslinie-seite-probe.tsx`.
+- **Zwischen der Antwort und dem neuen Bild sperrt die `Seite`** (`refuse` in `Seite.tsx`): `isPending`
+  ist da schon vorbei, die Akte steht noch. Die Seite tut nichts dafür.
+- **Grenzen beim Speichern in einer Akte:**
+  - Eine begonnene `Angabe` sendet nur ihr eigenes „Übernehmen“, `verwerfen()` nimmt sie mit. Eine
+    Akte, die nach dem Speichern schließt oder leert, nimmt deshalb `Feld` und `Wahl`, keine `Angabe`.
+  - `isPending` gilt erst mit dem nächsten Bild. Was in den Millisekunden zwischen Druck und Bild
+    getippt wird, ist nicht gesendet und geht mit `verwerfen()`.
+  - Nach „Bleiben“ in einer Verlassen-Rückfrage gilt das Gespeicherte als erledigt, bis jemand etwas
+    ändert: Der nächste Filter leert die Akte, auch wenn ein zweites Speichern desselben Textes
+    scheiterte, samt der Fehlermeldung.
+  - Kommt die Antwort auf „Speichern und noch eine“ in eine offene Rückfrage, verschwindet diese, die
+    Akte beginnt leer, und der gewählte Wechsel entfällt.
+  - „Noch eine“ an einer eigenen Adresse ohne Nummer (`/neu`) behält den neuen Filter nur, wenn sie
+    dieselbe Akte wieder öffnet; eine andere Adresse ohne Nummer nimmt mit `await mutateAsync` den alten.
 - **`verwerfen` nie in den Optionen von `mutate` oder `mutateAsync`:** Schließt jemand vor der Antwort,
   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht, das Gespeicherte steht beim nächsten „Neu“
   wieder da und geht ein zweites Mal hinaus. Es geht `useMutation({ onSuccess: () => verwerfen() })`
@@ -86,7 +103,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Eine Antwort gilt der Akte, aus der sie kommt**, vom Öffnen bis zum `verwerfen`, nicht ihrem
   `key`: Steht dort inzwischen eine andere Akte oder schon die nächste Erfassung, oder ist die Seite
   verlassen (auch wenn die nächste noch nicht gezeichnet ist oder eine Verlassen-Rückfrage offen steht),
-  bewegt sie nichts und räumt nur den Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht selbst, was offen ist.
+  bewegt sie nichts und räumt nur den Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht
+  selbst, was offen ist.
 - **Eine Antwort schließt nichts, was davor steht:** Schritte aus `verwerfen` hat niemand gedrückt
   (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
   drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und

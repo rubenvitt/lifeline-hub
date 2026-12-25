@@ -1,7 +1,7 @@
 import { useId, type KeyboardEvent } from 'react';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
 import { IconSchloss } from '../../icons';
-import { useBegin } from './akteEntwurf';
+import { useBegin, WIRD_GESPEICHERT } from './akteEntwurf';
 import './Feld.css';
 
 interface FeldProps {
@@ -14,6 +14,13 @@ interface FeldProps {
   onUebernehmen?: () => void;
   /** Der Grund der Sperre, sichtbar neben dem Etikett. Lesbar und mit Tab erreichbar bleibt es. */
   gesperrt?: string;
+  /** Der Grund aus `gesperrt` steht schon an der Taste daneben; hier nennt ihn nur das Vorlesen. */
+  grundDaneben?: boolean;
+  /**
+   * Gerade wird gespeichert, was hier steht: Es nimmt nichts an. Sichtbar sagt es die Speichertaste
+   * (`laeuftText`), damit keine Zeile dazukommt; hier nennt es nur das Vorlesen.
+   */
+  laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
   mehrzeilig?: boolean;
@@ -27,12 +34,16 @@ export function Feld({
   onWert,
   onUebernehmen,
   gesperrt,
+  grundDaneben,
+  laeuft,
   fehler,
   mehrzeilig = false,
   art = 'text',
 }: FeldProps) {
   const id = useId();
   const begin = useBegin();
+  const grund = gesperrt || (laeuft ? WIRD_GESPEICHERT : undefined);
+  const isGrundSichtbar = Boolean(gesperrt) && !grundDaneben;
   const enter = { mehrzeilig, inZeile: false, istBeruehrung: false };
   const gemeinsam = {
     id,
@@ -41,8 +52,8 @@ export function Feld({
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
     'aria-describedby':
-      [gesperrt && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
-    readOnly: Boolean(gesperrt),
+      [grund && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
+    readOnly: Boolean(grund),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
     onChange: (e: { target: { value: string } }) => {
       begin();
@@ -53,7 +64,7 @@ export function Feld({
       const isSenden = isSendeTaste(e.nativeEvent, enter);
       // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.
       if (isSenden || (!mehrzeilig && e.key === 'Enter' && e.repeat)) e.preventDefault();
-      if (isSenden && !gesperrt) onUebernehmen();
+      if (isSenden && !grund) onUebernehmen();
     },
   };
 
@@ -63,9 +74,9 @@ export function Feld({
         <label htmlFor={id} className="ll-feld-name">
           {name}
         </label>
-        {gesperrt && (
-          <span id={`${id}-grund`} className="ll-feld-grund">
-            <IconSchloss /> {gesperrt}
+        {grund && (
+          <span id={`${id}-grund`} className="ll-feld-grund" hidden={!isGrundSichtbar}>
+            <IconSchloss /> {grund}
           </span>
         )}
       </span>

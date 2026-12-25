@@ -100,6 +100,31 @@ describe('Taste', () => {
     expect(klick).not.toHaveBeenCalled();
   });
 
+  test('läuft mit `laeuftText`: Er steht statt der Beschriftung da, der Name bleibt', async () => {
+    const klick = vi.fn();
+    const taste = (laeuft: boolean) => (
+      <LebenslinieWurzel>
+        <Taste laeuft={laeuft} laeuftText="Wird gespeichert" onClick={klick}>
+          Sichern
+        </Taste>
+      </LebenslinieWurzel>
+    );
+    const { rerender } = render(taste(false));
+    const t = screen.getByRole('button', { name: 'Sichern' });
+    const text = screen.getByText('Wird gespeichert');
+    // Sein Platz ist schon frei gehalten; sonst wüchse die Taste unter dem Finger.
+    expect(text).not.toBeVisible();
+    expect(getComputedStyle(text).display).not.toBe('none');
+    expect(t).not.toHaveAccessibleDescription();
+    rerender(taste(true));
+    expect(screen.getByRole('button', { name: 'Sichern' })).toBe(t);
+    expect(text).toBeVisible();
+    expect(getComputedStyle(screen.getByText('Sichern')).opacity).toBe('0');
+    expect(t).toHaveAccessibleDescription('Wird gespeichert');
+    await userEvent.click(t);
+    expect(klick).not.toHaveBeenCalled();
+  });
+
   test('wird die Taste gesperrt, behält sie den Fokus', async () => {
     const { rerender } = render(<Taste onClick={vi.fn()}>Verschieben</Taste>);
     await userEvent.tab();

@@ -71,7 +71,11 @@
 }
 
 .ll-wahl-taste[aria-disabled='true']:not([aria-checked='true']) {
-  padding-inline-end: 0;
   border-color: transparent;
   background: transparent;
+}
+
+/* Nur neben ihrem Grund: Während eines Speicherns steht keiner da, und nichts rückt. */
+.ll-wahl-platz[data-gesperrt] > .ll-wahl-taste:not([aria-checked='true']) {
+  padding-inline-end: 0;
 }

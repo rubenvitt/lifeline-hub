@@ -29,7 +29,8 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `goOhneDruck` in `Seite.tsx` nur ruft → „Antwort hinter den Alarmen“ (beide)
 //  • ohne `isUnterwegs` in `platzAdresse.ts` → „Seite verlassen“ (noch nicht gezeichnet), dazu ohne
 //    das Aufräumen von `imBild` in `Seite.tsx` → auch gezeichnet
-//  • `gesperrt` am Feld oder an den Tasten der Probe-Seite weg → „Solange gespeichert wird“
+//  • `laeuft` am Feld, an der Wahl oder an den Tasten der Probe-Seite weg, `gesperrt` statt `laeuft`,
+//    ohne `hidden` am Grund im Feld → „Solange gespeichert wird“
 //  • ohne `key` am neuen Rahmen in `EinsatzRahmenWahl.tsx` → „in eine andere Übung“
 //  • ohne `keepPlatzStand` in `useLinkAuftrag.ts` → „nach einem Filter neben der Akte“
 
@@ -119,7 +120,7 @@ async function checkHoehe(page: Page, haupttaste: string) {
     page.evaluate((name) => {
       const r = (q: string) => document.querySelector(q)?.getBoundingClientRect();
       const taste = [...document.querySelectorAll('.ll-platz button')].find(
-        (b) => b.textContent === name,
+        (b) => (b as HTMLElement).innerText === name,
       )!;
       const { left, top, width, height } = taste.getBoundingClientRect();
       const p = r('.ll-platz')!;
@@ -382,37 +383,50 @@ for (const [breite, dichte] of [
   }
 }
 
+/** Jeder Kasten im Platz, der Fläche hat, in der Reihenfolge des Baums. */
+const kaesten = (page: Page) =>
+  platz(page).evaluate((p) =>
+    [...p.querySelectorAll('*')]
+      .map((e) => [e, e.getBoundingClientRect()] as const)
+      .filter(([, { width, height }]) => width > 0 && height > 0)
+      .map(([e, { x, y, width, height }]) => `${e.tagName} ${[x, y, width, height].join(' ')}`),
+  );
+
 for (const [breite, dichte] of [
   [1440, 'kompakt'],
+  [1440, 'handschuh'],
   [390, 'handschuh'],
 ] as const) {
-  test(`${breite} px, ${dichte}: Solange gespeichert wird, sind Feld und Tasten gesperrt und sagen es`, async ({
+  test(`${breite} px, ${dichte}: Solange gespeichert wird, ist alles gesperrt, die Taste sagt es, und nichts rückt`, async ({
     page,
   }) => {
     await open(page, breite, 844, dichte);
     await einheit(page, 15).click();
     const feld = page.getByRole('textbox', { name: 'Bemerkung' });
-    const tasten = ['Rückmeldung eintragen', 'Eintragen und nächste'].map((name) =>
-      page.getByRole('button', { name }),
-    );
+    const ruhig = page.getByRole('radio', { name: 'ruhig' });
+    const haupt = page.getByRole('button', { name: 'Rückmeldung eintragen' });
+    const naechste = page.getByRole('button', { name: 'Eintragen und nächste' });
     const checkGesperrt = async (isGesperrt: boolean) => {
       await expect(feld).toBeEditable({ editable: !isGesperrt });
-      await expect(platz(page).getByText('Wird gespeichert', { exact: true })).toHaveCount(
-        isGesperrt ? 3 : 0,
-      );
-      for (const ziel of [feld, ...tasten])
+      await expect(
+        platz(page).getByText('Wird gespeichert', { exact: true }).filter({ visible: true }),
+      ).toHaveCount(isGesperrt ? 1 : 0);
+      for (const ziel of [ruhig, haupt, naechste])
+        await expect(ziel).toBeEnabled({ enabled: !isGesperrt });
+      for (const ziel of [feld, ruhig, haupt])
         await expect(ziel).toHaveAccessibleDescription(
           isGesperrt ? 'Wird gespeichert' : /^(?!Wird)/,
         );
     };
     await feld.fill('Funk gestört');
-    const vorher = await box(feld);
+    await page.getByRole('radio', { name: 'angespannt' }).click();
     await checkGesperrt(false);
-    await tasten[0].click();
+    const vorher = await kaesten(page);
+    await haupt.click();
     await checkGesperrt(true);
-    // Unter dem Finger rückt das Feld nicht, und der Fokus bleibt an der Taste.
-    expect(await box(feld)).toEqual(vorher);
-    await expect(tasten[0]).toBeFocused();
+    // Weder die Taste unter dem Finger noch etwas darunter, und der Fokus bleibt an ihr.
+    expect(await kaesten(page)).toEqual(vorher);
+    await expect(haupt).toBeFocused();
     expect(await quer(page)).toBe(0);
 
     // Geschlossen und wieder geöffnet ist es dasselbe Speichern.
@@ -427,7 +441,7 @@ for (const [breite, dichte] of [
     await checkGesperrt(false);
     await feld.fill('Funk wieder da');
     // Die andere Taste: Dieselbe nimmt 400 ms nach ihrem letzten Druck nichts an.
-    await tasten[1].click();
+    await naechste.click();
     await checkGesperrt(true);
     await page.evaluate(() => void window.dispatchEvent(new Event('probe-gespeichert')));
     await expect(page.getByRole('complementary', { name: 'Einheit 16' })).toBeFocused();
@@ -581,7 +595,7 @@ test('Alarme verdrängen die Akte, und immer ist nur eine Taste gefüllt', async
       return [...document.querySelectorAll<HTMLElement>('.ll-rahmen .ll-taste')]
         .filter((t) => t.checkVisibility({ visibilityProperty: true }))
         .filter((t) => getComputedStyle(t).backgroundColor === farbe)
-        .map((t) => t.textContent);
+        .map((t) => t.innerText);
     });
   expect(await gefuellt()).toEqual(['Einheit bilden']);
   await einheit(page, 2).click();

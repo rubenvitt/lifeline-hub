@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
 } from 'react';
 import { useLocation } from 'react-router';
 import { goOhneDruck, type PlatzAdresse } from '../../routing/platzAdresse';
@@ -50,8 +51,9 @@ interface Teil {
   begonnen: readonly string[];
   /**
    * Erledigt, und ein Schritt ist unterwegs: der Eintrag (`location.key`), an dem sie noch steht. Bis
-   * dahin bleibt sie im Bild, danach beginnt auch derselbe `key` leer. Eine neue Eingabe hebt es auf:
-   * Dann kam der Schritt nicht zustande (Verlassen-Rückfrage, „Bleiben“).
+   * dahin bleibt sie im Bild und nimmt nichts mehr an (`refuse`), danach beginnt auch derselbe `key`
+   * leer. Eine neue Eingabe hebt es auf: Sie gelingt erst, wenn der Schritt nicht zustande kam
+   * (Verlassen-Rückfrage, „Bleiben“).
    */
   erledigtBei?: string;
 }
@@ -217,6 +219,18 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
     });
   }, []);
 
+  /**
+   * Die Antwort ist da, das neue Bild noch nicht, und die Sperre des Speicherns ist schon weg: Ein
+   * Zeichen brächte das Gespeicherte als Entwurf zurück, ein Druck sendete es noch einmal.
+   */
+  const refuse = (e: SyntheticEvent<HTMLElement>) => {
+    if (erledigtBei === undefined || !adresse?.isUnterwegs()) return;
+    // React reicht auch Ereignisse aus Fenstern herauf, die in der Akte aufgingen, etwa „Bleiben“.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    e.stopPropagation();
+    if (e.type === 'click') e.preventDefault();
+  };
+
   return (
     <div
       ref={wurzel}
@@ -248,6 +262,9 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
                     hidden={!isDiese}
                     data-vorn={isDiese && !isRahmenVorn ? '' : undefined}
                     inert={isRahmenVorn}
+                    onChangeCapture={refuse}
+                    onClickCapture={refuse}
+                    onKeyDownCapture={refuse}
                   >
                     <Entwurf nr={nr} melde={melde} verwerfen={verwerfen}>
                       <Activity mode={isDiese ? 'visible' : 'hidden'}>{teil}</Activity>

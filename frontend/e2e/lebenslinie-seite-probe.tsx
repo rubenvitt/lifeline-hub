@@ -2,7 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import VerlassenRueckfrage from '../src/components/VerlassenRueckfrage';
-import { Akte, Feld, Seite, Tafel, Taste, useAkteEntwurf } from '../src/lebenslinie/bausteine';
+import {
+  Akte,
+  Feld,
+  Seite,
+  Tafel,
+  Taste,
+  useAkteEntwurf,
+  Wahl,
+} from '../src/lebenslinie/bausteine';
 import { RahmenPlatz } from '../src/lebenslinie/rahmen/RahmenPlatz';
 import { useUmstaende } from '../src/lebenslinie/rahmen/useUmstaende';
 import { usePlatzAdresse } from '../src/routing/platzAdresse';
@@ -126,6 +134,7 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
 function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => void }) {
   const navigate = useNavigate();
   const [bemerkung, setBemerkung] = useState('');
+  const [lage, setLage] = useState<string | null>(null);
   const { verwerfen } = useAkteEntwurf();
   const speichern = useMutation({
     mutationFn: () =>
@@ -135,13 +144,18 @@ function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => voi
       }),
     onSuccess: (_antwort, isNaechste: boolean) => verwerfen(isNaechste ? onNaechste : undefined),
   });
-  const gesperrt = speichern.isPending ? 'Wird gespeichert' : undefined;
+  const laeuft = speichern.isPending;
   return (
     <Akte
       titel={EINHEITEN[nummer]}
       kopf="Sanitätsdienst, 0/1/5//6"
       fuss={
-        <Taste haupt gesperrt={gesperrt} onClick={() => speichern.mutate(false)}>
+        <Taste
+          haupt
+          laeuft={laeuft}
+          laeuftText="Wird gespeichert"
+          onClick={() => speichern.mutate(false)}
+        >
           Rückmeldung eintragen
         </Taste>
       }
@@ -153,10 +167,17 @@ function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => voi
         name="Bemerkung"
         wert={bemerkung}
         onWert={setBemerkung}
-        gesperrt={gesperrt}
+        laeuft={laeuft}
         fehler={speichern.isError ? 'Nicht gespeichert' : undefined}
       />
-      <Taste gesperrt={gesperrt} onClick={() => speichern.mutate(true)}>
+      <Wahl
+        name="Lage"
+        wert={lage}
+        laeuft={laeuft}
+        optionen={['ruhig', 'angespannt'].map((text) => ({ wert: text, text }))}
+        onWahl={setLage}
+      />
+      <Taste laeuft={laeuft} onClick={() => speichern.mutate(true)}>
         Eintragen und nächste
       </Taste>
       <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>

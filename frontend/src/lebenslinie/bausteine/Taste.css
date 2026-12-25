@@ -65,6 +65,31 @@
   cursor: progress;
 }
 
+/* Beide Texte liegen aufeinander, damit die Taste beim Wechsel ihr Maß behält. */
+.ll-taste-texte {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.ll-taste-texte > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.ll-taste-laeufttext {
+  visibility: hidden;
+}
+
+.ll-taste-platz[data-zustand='laeuft'] .ll-taste-laeufttext {
+  visibility: visible;
+}
+
+/* Durchsichtig statt verborgen: Der Name der Taste bleibt. */
+.ll-taste-platz[data-zustand='laeuft'] .ll-taste-text {
+  opacity: 0;
+}
+
 .ll-taste-platz[data-zustand='gesperrt'] > .ll-taste {
   padding-inline: 0;
   border-color: transparent;

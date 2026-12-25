@@ -128,6 +128,16 @@ describe('Feld', () => {
     },
   );
 
+  test('solange gespeichert wird, nimmt es nichts an und sagt es nur beim Vorlesen', async () => {
+    const [onWert, uebernehmen] = [vi.fn(), vi.fn()];
+    render(<Feld name="Auftrag" wert="x" onWert={onWert} onUebernehmen={uebernehmen} laeuft />);
+    expect(feld()).toHaveAccessibleDescription('Wird gespeichert');
+    expect(screen.getByText('Wird gespeichert')).not.toBeVisible();
+    await userEvent.type(feld(), 'y{Enter}');
+    expect(onWert).not.toHaveBeenCalled();
+    expect(uebernehmen).not.toHaveBeenCalled();
+  });
+
   test.each(['zahl', 'zeit'] as const)('%s ruft die Zifferntastatur, Text nicht', (art) => {
     render(
       <>

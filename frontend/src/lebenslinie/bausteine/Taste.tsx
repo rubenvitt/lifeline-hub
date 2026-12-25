@@ -10,6 +10,11 @@ interface TasteProps {
   gesperrt?: string;
   /** Der Druck ist unterwegs: Breite und Beschriftung bleiben, weitere Drücke zählen nicht. */
   laeuft?: boolean;
+  /**
+   * Was statt der Beschriftung dasteht, solange es läuft, etwa „Wird gespeichert“. Der Platz dafür
+   * ist immer frei gehalten: Die Taste ist so groß wie der längere der beiden Texte und wächst nicht.
+   */
+  laeuftText?: string;
   /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
   kuerzel?: string;
   /**
@@ -46,6 +51,7 @@ export function Taste({
   haupt,
   gesperrt,
   laeuft,
+  laeuftText,
   kuerzel,
   wiederholbar,
   onClick,
@@ -69,7 +75,7 @@ export function Taste({
         aria-disabled={zustand ? true : undefined}
         aria-busy={zustand === 'laeuft' ? true : undefined}
         aria-describedby={gesperrt ? grundId : undefined}
-        aria-description={zustand === 'laeuft' ? 'läuft' : undefined}
+        aria-description={zustand === 'laeuft' ? (laeuftText ?? 'läuft') : undefined}
         aria-keyshortcuts={kuerzel && !gesperrt ? ariaKuerzel(kuerzel) : undefined}
         onKeyDown={(e) => {
           // Der Browser macht sonst aus jeder Wiederholung eines gehaltenen Enter einen Druck.
@@ -78,7 +84,16 @@ export function Taste({
         onClick={press}
       >
         {gesperrt && <IconSchloss />}
-        {children}
+        {laeuftText ? (
+          <span className="ll-taste-texte">
+            <span className="ll-taste-text">{children}</span>
+            <span className="ll-taste-laeufttext" aria-hidden="true">
+              {laeuftText}
+            </span>
+          </span>
+        ) : (
+          children
+        )}
         {kuerzel && !gesperrt && (
           <kbd className="ll-taste-kuerzel" aria-hidden="true">
             {kuerzel}
