@@ -85,6 +85,11 @@ export interface LiveVerbindungOptionen {
    */
   beimErstenOpen?: (nachFehlversuch: boolean) => void;
   /**
+   * Läuft bei jedem Ereignis der offenen Quelle, auch beim Herzschlag, den sonst niemand sieht: der
+   * Server antwortet (`live/erholung.ts`).
+   */
+  beiLebenszeichen?: () => void;
+  /**
    * Nach einem CLOSED-Fehler bei gültiger Sitzung: ist das Ziel endgültig weg (LFH-732, etwa ein
    * gelöschter Einsatz)? Dann kein Reconnect, Status `idle` statt `lost` und `beiEndzustand`.
    */
@@ -235,6 +240,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
       if (aktuelle !== quelle) return;
       delivered = true;
       if (watchdogTimer) startWatchdog();
+      opt.beiLebenszeichen?.();
     };
     new Set([
       HEARTBEAT_EVENT,

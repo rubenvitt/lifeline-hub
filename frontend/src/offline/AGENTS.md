@@ -176,6 +176,12 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
 - **Öffnet der Live-Strom erst nach einem Fehlversuch**, gleicht er voll ab, samt Freigaben und
   Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des Kaltstarts sind dann mit
   gescheitert, und kein Ereignis holte sie nach.
+- **Erholung nach einem Verbindungsfehler** (`live/erholung.ts`): Die Nachlieferung des Stroms bringt
+  nur, was sich geändert hat; ein gescheiterter Abruf bliebe still alt. Deshalb lädt jedes `open`,
+  jedes Ereignis des Stroms (auch der Herzschlag) und jeder gelungene Abruf die beobachteten Abfragen
+  des Einsatzes nach, die an einem `istVerbindungsfehler` stehen, samt Freigaben und Einstellungen,
+  gebündelt in einem Fenster. Ein Scheitern löst nie einen Abruf aus, vergebliche Versuche wachsen
+  auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
 - **Gelöscht wird Speicher und Platte** bei Abmelden, 401 (über `logout()`) und
   Benutzerwechsel (`offline/lagebildSitzung.ts`). Eine **401 im Betrieb** (LLH-1770,
   `auth/AGENTS.md`, „Sitzung beendet im Betrieb“) löscht sofort nur die Platte

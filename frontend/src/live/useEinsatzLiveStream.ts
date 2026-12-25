@@ -11,6 +11,7 @@ import {
 import { benachrichtigungListener, meldeNachreichen } from './benachrichtigungListener';
 import { leerePraesenz, praesenzListener } from './praesenz';
 import { meldeEinsatzStrom } from './einsatzStromStore';
+import { starteErholung } from './erholung';
 import { erzeugeLiveSammler, ZAEHLER_SAMMELFENSTER_MS } from './liveInvalidierung';
 import { oeffneLiveVerbindung } from './liveVerbindung';
 import { erzeugeZeilenSammler } from './zeilenAbgleich';
@@ -188,14 +189,24 @@ export function useEinsatzLiveStream(einsatzId: number): void {
         leerePraesenz(einsatzId);
         f(...a);
       };
+    // Erholung: Was am Verbindungsfehler steht, trifft kein Ereignis. Jedes Öffnen und jedes
+    // Lebenszeichen des Stroms lädt es nach, höchstens einmal je Rückkehr (`erholung.ts`). Beim
+    // Öffnen nach dem Abgleich: Was der schon lädt, lädt die Erholung nicht noch einmal.
+    const erholung = starteErholung(qc, einsatzId);
+    const beiOpen = <A extends unknown[]>(f: (...a: A) => void) =>
+      mitPraesenz((...a: A) => {
+        f(...a);
+        erholung.geoeffnet();
+      });
     const verbinde = (beimErstenOpen: (nachFehlversuch: boolean) => void) => {
       schliessen = oeffneLiveVerbindung({
         url: `/api/incidents/${einsatzId}/live`,
         listeners,
-        beiWiederaufbau: mitPraesenz(vollabgleich),
-        beiNachlieferung: mitPraesenz(orgAbgleich),
+        beiWiederaufbau: beiOpen(vollabgleich),
+        beiNachlieferung: beiOpen(orgAbgleich),
         positionsEreignis: 'position',
-        beimErstenOpen: mitPraesenz(beimErstenOpen),
+        beimErstenOpen: beiOpen(beimErstenOpen),
+        beiLebenszeichen: erholung.belegt,
         istEndzustand: einsatzUnerreichbar,
         beiEndzustand: () => {
           aufWiedergewaehrenWarten();
@@ -219,6 +230,7 @@ export function useEinsatzLiveStream(einsatzId: number): void {
     return () => {
       wartenBeenden?.();
       schliessen();
+      erholung.raeumen();
       zeilen.raeumen();
       sammler.raeumen();
       zaehlerSammler.raeumen();
