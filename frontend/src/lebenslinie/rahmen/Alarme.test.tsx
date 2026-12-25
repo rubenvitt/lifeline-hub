@@ -14,6 +14,7 @@ import { oeffneEingaenge } from '../../alarm/eingaenge';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { queueLeerenFuerTests } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
+import { setzeUngewoehnlichSperre } from '../../components/ungewoehnlichRiegel';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import { FakeEventSource } from '../../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
@@ -117,7 +118,7 @@ beforeEach(async () => {
     http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
     http.get('/api/incidents/7/module-access', () => HttpResponse.json(freigabenFixture())),
     http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
-    http.get('/api/incidents/7/orders/:id', () => new HttpResponse(null, { status: 404 })),
+    http.get('/api/incidents/7/tasks/:id', () => new HttpResponse(null, { status: 404 })),
     http.get('/api/incidents/7/alarms', () =>
       HttpResponse.json({
         entries: alarme,
@@ -163,6 +164,8 @@ async function renderRahmen(breite = 1440) {
     { route: '/einsaetze/7/etb' },
   );
   await screen.findByTestId('ort');
+  // Der Live-Strom steht; ohne ihn gälte jeder Stand als alt.
+  act(() => FakeEventSource.instanzen.forEach((q) => q.onopen?.()));
   return ergebnis;
 }
 
@@ -475,7 +478,8 @@ describe('Blatt „Alarme und Eingänge“', () => {
     await userEvent.click(b.getByRole('button', { name: 'Ton prüfen' }));
     await waitFor(() => expect(spieleAlarmTon).toHaveBeenCalledWith('alarm'));
     await userEvent.click(b.getByRole('button', { name: 'Stumm schalten' }));
-    expect(await b.findByText('Ton stumm')).toBeInTheDocument();
+    // Oben und bei der Taste.
+    expect(await b.findAllByText('Ton stumm')).toHaveLength(2);
     expect(b.queryByRole('button', { name: 'Ton prüfen' })).toBeNull();
     await userEvent.click(b.getByRole('button', { name: 'Ton einschalten' }));
     expect(await b.findByText('Ton an')).toBeInTheDocument();
@@ -500,5 +504,137 @@ describe('Blatt „Alarme und Eingänge“', () => {
     // Ein zweites Mal klappt es nicht zu.
     act(() => oeffneEingaenge(7));
     expect(blatt()).toBeInTheDocument();
+  });
+});
+
+describe('Alarmzeile unter dem Kopf', () => {
+  const zeile = () => document.querySelector<HTMLElement>('.ll-alarmzeile');
+  const taste = (name: string) => within(zeile()!).getByRole('button', { name });
+  const nachreichen = () =>
+    act(() => void window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+
+  it('zeigt den ältesten ungesehenen, im Kopf bleiben beide gezählt', async () => {
+    alarme = [alarm(1, { quittiert_at: zeit(-1) }), alarm(2), alarm(3)];
+    await renderRahmen();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Auftrag überfällig: Auftrag #20, seit ${gezeigt(-8)}`,
+    );
+    expect(zeile()).toHaveTextContent('und 1 weiterer');
+    expect(zeichen()).toHaveAccessibleName('Alarme, 3 offen');
+    // Rot bedient nie, und keine Taste ist hier die eine gefüllte.
+    expect(zeile()!.querySelector('.ll-taste-haupt')).toBeNull();
+  });
+
+  it('„Gesehen“ holt den nächsten; danach ist die Zeile weg, der Alarm bleibt gefüllt', async () => {
+    alarme = [alarm(1), alarm(2)];
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+    await userEvent.click(taste('Gesehen'));
+    await waitFor(() => expect(zeile()).toHaveTextContent('#20'));
+    expect(zeile()).not.toHaveTextContent('weiterer');
+    await userEvent.click(taste('Gesehen'));
+    await waitFor(() => expect(zeile()).toBeNull());
+    expect(zeichen()).toHaveFocus();
+    expect(zeichen()).toHaveAccessibleName('Alarme, 2 offen');
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+    expect(quittiert).toEqual([1, 2]);
+  });
+
+  it('nach „Gesehen“ nimmt die nachgerückte Taste 400 ms nichts an', async () => {
+    alarme = [alarm(1), alarm(2)];
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+    const uhr = vi.spyOn(performance, 'now');
+    const start = performance.now() + 10_000;
+    uhr.mockReturnValue(start);
+    setzeUngewoehnlichSperre(400);
+    try {
+      await userEvent.click(taste('Gesehen'));
+      await waitFor(() => expect(zeile()).toHaveTextContent('#20'));
+      uhr.mockReturnValue(start + 399);
+      await userEvent.click(taste('Gesehen'));
+      await userEvent.click(taste('Öffnen'));
+      expect(zeile()).toHaveTextContent('#20');
+      expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/etb');
+      uhr.mockReturnValue(start + 401);
+      await userEvent.click(taste('Gesehen'));
+      await waitFor(() => expect(zeile()).toBeNull());
+    } finally {
+      uhr.mockRestore();
+    }
+  });
+
+  it('kommt ein älterer dazu, bleibt der gezeigte stehen', async () => {
+    alarme = [alarm(2)];
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('#20'));
+    const gesehen = taste('Gesehen');
+    alarme = [alarm(1), alarm(2)];
+    nachreichen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('und 1 weiterer'));
+    expect(zeile()).toHaveTextContent('#20');
+    expect(taste('Gesehen')).toBe(gesehen);
+  });
+
+  it('hat ihn jemand übernommen, stehen Stelle und Zeit da; einer ohne Bearbeiter geht vor', async () => {
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme()];
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent(`S3 seit ${gezeigt(-2)}`));
+    expect(zeile()).toHaveAttribute('data-stand', 'uebernommen');
+    alarme = [alarm(1), alarm(2)];
+    nachreichen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('#20'));
+    expect(zeile()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('„Öffnen“ führt zur Sache und gilt als gesehen', async () => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+    await userEvent.click(taste('Öffnen'));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/auftraege/10');
+    await waitFor(() => expect(zeile()).toBeNull());
+    expect(quittiert).toEqual([1]);
+  });
+
+  it('am Handy ohne Handschuh öffnet die ganze Zeile, mit Handschuh stehen beide Tasten da', async () => {
+    alarme = [alarm(1)];
+    const { unmount } = await renderRahmen(390);
+    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+    expect(within(zeile()!).getAllByRole('button')).toHaveLength(1);
+    expect(within(zeile()!).queryByRole('button', { name: 'Gesehen' })).toBeNull();
+    await userEvent.click(within(zeile()!).getByRole('button'));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/auftraege/10');
+    unmount();
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    alarme = [alarm(1)];
+    await renderRahmen(390);
+    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+    expect(taste('Öffnen')).toBeInTheDocument();
+    expect(taste('Gesehen')).toBeInTheDocument();
+  });
+
+  it('nicht abrufbar steht hier, nie Ruhe', async () => {
+    let isKaputt = true;
+    server.use(
+      http.get('/api/incidents/7/alarms', () =>
+        isKaputt
+          ? HttpResponse.json({ error: 'x' }, { status: 500 })
+          : HttpResponse.json({ entries: [], total: 0, unseen: 0 }),
+      ),
+    );
+    await renderRahmen();
+    await waitFor(() => expect(zeile()).toHaveTextContent('Alarme nicht abrufbar'));
+    isKaputt = false;
+    await userEvent.click(taste('Erneut abrufen'));
+    await waitFor(() => expect(zeile()).toBeNull());
+    expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen');
+  });
+
+  it('ohne Alarm ist sie nicht da', async () => {
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    expect(zeile()).toBeNull();
   });
 });

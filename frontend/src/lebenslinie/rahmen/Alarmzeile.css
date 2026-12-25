@@ -1,0 +1,128 @@
+/* Die Alarmzeile. Getönter Grund und rote Linie statt voller Fläche: Rot gefüllt ist nur das Wort. */
+.ll-alarmzeile {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
+  min-height: calc(var(--ll-ziel) + 10px);
+  padding: 3px calc(var(--ll-b) * 1.05);
+  border-block: 2px solid var(--ll-gelbtext);
+  background: var(--ll-raum);
+  color: var(--ll-text);
+  font-weight: 600;
+}
+
+.ll-alarmzeile[data-stand] {
+  border-color: var(--ll-rot);
+}
+
+.ll-alarmzeile[data-stand='offen'] {
+  background: var(--ll-rotgrund);
+}
+
+.ll-alarmzeile-satz {
+  display: flex;
+  min-width: 0;
+}
+
+/* Lang wird nur der Text; wann es war und wie viele noch warten, steht immer da. */
+.ll-alarmzeile-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ll-alarmzeile-komma,
+.ll-alarmzeile-seit,
+.ll-alarmzeile-weitere {
+  flex: none;
+  white-space: pre;
+}
+
+.ll-alarmzeile-weitere {
+  font-weight: 400;
+}
+
+.ll-alarmzeile-tasten {
+  display: flex;
+  flex: none;
+  gap: var(--ll-a);
+  margin-inline-start: auto;
+}
+
+.ll-alarmzeile .ll-taste {
+  background: var(--ll-raum);
+}
+
+.ll-alarmzeile-ganz {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-alarmzeile-ganz:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+/* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen.
+   Mit Handschuh stehen die Tasten unter ihm, je halb. */
+@media (max-width: 767.98px) {
+  .ll-alarmzeile {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+
+  .ll-alarmzeile-satz {
+    display: contents;
+  }
+
+  .ll-alarmzeile-komma {
+    display: none;
+  }
+
+  .ll-alarmzeile-text {
+    display: -webkit-box;
+    flex: 1 0 100%;
+    order: 1;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ll-alarmzeile-tasten {
+    flex: 1 0 100%;
+    order: 2;
+  }
+
+  .ll-alarmzeile-tasten .ll-taste {
+    flex: 1 1 0;
+  }
+}
+
+/* Einmal beim Erscheinen, ohne Weg und ohne Blinken. */
+@media (prefers-reduced-motion: no-preference) {
+  .ll-alarmzeile[data-stand] {
+    animation: ll-alarmzeile-auf 0.15s ease-out;
+  }
+}
+
+@keyframes ll-alarmzeile-auf {
+  from {
+    opacity: 0;
+  }
+}

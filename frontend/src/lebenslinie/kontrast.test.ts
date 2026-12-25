@@ -65,7 +65,7 @@ function schriftstufen(name: Hand): number[] {
 
 const FARBEN = [
   ...['raum', 'blatt', 'hoch', 'tief', 'rahmen', 'wahl', 'text', 'neben', 'rand', 'fuge'],
-  ...['taste', 'auftaste', 'bedien', 'rot', 'rotf', 'aufrot', 'rottext'],
+  ...['taste', 'auftaste', 'bedien', 'rot', 'rotf', 'aufrot', 'rotgrund', 'rottext'],
   ...['gelb', 'aufgelb', 'gelbtext', 'uebung', 'aufuebung'],
 ];
 
@@ -81,6 +81,11 @@ const TEXT: readonly (readonly [vorn: string, hinten: string])[] = [
   ['aufuebung', 'uebung'],
   ['text', 'rahmen'],
   ['neben', 'rahmen'],
+  // Die Zeichen „Alarme“ im Kopf und die Alarmzeile.
+  ['rottext', 'rahmen'],
+  ['gelbtext', 'rahmen'],
+  ['text', 'rotgrund'],
+  ['rottext', 'rotgrund'],
 ];
 
 describe('Kontrasttabelle der drei Lichter', () => {
@@ -96,7 +101,7 @@ describe('Kontrasttabelle der drei Lichter', () => {
   });
 
   test.each(LICHTER)('%s: Rahmen hebt sich ab', (licht) => {
-    for (const h of ['raum', 'blatt', 'hoch', 'tief', 'wahl', 'rahmen']) {
+    for (const h of ['raum', 'blatt', 'hoch', 'tief', 'wahl', 'rahmen', 'rotgrund']) {
       expect(kontrast(licht, 'rand', h), `rand auf ${h}`).toBeGreaterThanOrEqual(3);
     }
   });

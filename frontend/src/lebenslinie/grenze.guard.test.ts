@@ -102,11 +102,6 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',
   },
   {
-    pfad: 'alarm/AlarmZone',
-    namen: ['default'],
-    grund: 'Alarmzeile samt Ton und Blinken. Aufgabe 14 ersetzt sie.',
-  },
-  {
     pfad: 'einsatz/EinsatzInhalt',
     namen: ['default', 'EinsatzNichtGeladen'],
     grund:
@@ -404,7 +399,7 @@ describe('Importgrenze der Lebenslinie', () => {
     const text = [
       "import { istSpiegel } from '../../einsatz/schreibrecht';",
       "import { fuehrungBeiKurz } from '../../instanz/fuehrungText';",
-      "import AlarmZone from '../../alarm/AlarmZone';",
+      "import HelferWartenBand from '../../einsatz/HelferWartenBand';",
     ].join('\n');
     expect(pruefe(SEITE, text)).toEqual([]);
   });

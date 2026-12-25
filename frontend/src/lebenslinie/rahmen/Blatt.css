@@ -52,7 +52,12 @@
     inset-block: auto var(--lfh-rahmen-unten, 0px);
     inset-inline: 0;
     width: auto;
-    max-height: min(86dvh, 100dvh - var(--lfh-rahmen-unten, 0px));
+    /* Bis unter Kopf und Alarmzeile, auf einem sehr niedrigen Schirm auch darüber. */
+    max-height: min(
+      86dvh,
+      100dvh - var(--lfh-rahmen-unten, 0px),
+      max(60dvh, 100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px))
+    );
   }
 }
 

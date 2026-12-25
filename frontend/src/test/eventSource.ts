@@ -8,6 +8,8 @@ export class FakeEventSource {
   static instanzen: FakeEventSource[] = [];
   url: string;
   closed = false;
+  /** Setzt die Verbindung; ein Test ruft es, wenn der Strom als offen gelten soll. */
+  onopen: (() => void) | null = null;
   private listeners: Record<string, ((e: MessageEvent) => void)[]> = {};
   constructor(url: string) {
     this.url = url;

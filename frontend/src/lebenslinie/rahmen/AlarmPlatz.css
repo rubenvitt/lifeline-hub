@@ -15,7 +15,6 @@
   color: var(--ll-neben);
 }
 
-.ll-alarme-ton,
 .ll-alarme-tasten {
   display: flex;
   flex-wrap: wrap;

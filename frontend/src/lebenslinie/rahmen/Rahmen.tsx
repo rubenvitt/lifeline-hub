@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import AlarmZone from '../../alarm/AlarmZone';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
 import AnmeldungEndetHinweis from '../../auth/AnmeldungEndetHinweis';
@@ -30,6 +29,7 @@ import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
+import { Alarmzeile } from './Alarmzeile';
 import { Bereiche, BereicheAmHandschuh } from './Bereiche';
 import { Einsatzmenue } from './Einsatzmenue';
 import { Kopf } from './Kopf';
@@ -152,6 +152,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
               >
                 {istRechner && <Bereiche ort="kopf" {...bereicheProps} />}
               </Kopf>
+              <Alarmzeile licht={licht} hand={hand} isHandy={istSchmal} />
               {blatt?.art === 'umstaende' && (
                 <Umstaende knopf={blatt.knopf} isAlteSeite={isAlteSeite} onSchliessen={close} />
               )}
@@ -197,7 +198,6 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 </Modulblatt>
               )}
             </div>
-            <AlarmZone nurAbMd />
             {einsatz?.fuehrung?.offen && <FuehrungHinweisband einsatz={einsatz} />}
             {einsatz?.ios_push_hub_gesperrt?.length ? <IosPushHubBand einsatz={einsatz} /> : null}
             {einsatz && <HelferWartenBand einsatz={einsatz} />}

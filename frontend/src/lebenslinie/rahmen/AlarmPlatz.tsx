@@ -37,7 +37,7 @@ import { BENACHRICHTIGUNGEN_PFAD } from '../../routing/deeplinks';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Klappe, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { useAlarmeImRahmen } from './AlarmeContext';
-import { AlarmSatz } from './AlarmSatz';
+import { AlarmSeit, AlarmText } from './AlarmSatz';
 import { RahmenPlatz } from './RahmenPlatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
@@ -80,6 +80,7 @@ export function AlarmPlatz({
       art="alarme"
       knopf={knopf}
       titel="Alarme und Eingänge"
+      kopf={<TonGestoert />}
       licht={licht}
       hand={hand}
       onSchliessen={onSchliessen}
@@ -94,8 +95,8 @@ export function AlarmPlatz({
         )
       }
     >
-      <Ton />
       <AlarmListe einsatz={einsatz} />
+      <Ton />
       <Eingaenge einsatzId={einsatzId} onNavigate={onNavigate} {...eingaenge} />
       <StummJeArt />
       <div>
@@ -112,19 +113,24 @@ const BROWSERHINWEISE: Record<DesktopZustand, string> = {
   'nicht-verfuegbar': 'nicht verfügbar',
 };
 
+const TON = { bereit: 'an', blockiert: 'gesperrt', prueft: 'wird geprüft' };
+
+/** Ohne Ton ruft kein Alarm: Das steht oben, auch wenn die Tasten unter den Alarmen liegen. */
+function TonGestoert() {
+  const { isStumm, status } = useAlarmeImRahmen().ton;
+  if (!isStumm && status !== 'blockiert') return null;
+  return <Stand art="beachten">Ton {isStumm ? 'stumm' : 'gesperrt'}</Stand>;
+}
+
+/** Womit sich dieses Gerät meldet. Es steht unter den Alarmen: Deren Tasten gehen vor. */
 function Ton() {
   const { ton, desktop } = useAlarmeImRahmen();
-  const { isStumm, status } = ton;
-  const isBereit = !isStumm && status === 'bereit';
-  const isGestoert = isStumm || status === 'blockiert';
-  const wort = isStumm
-    ? 'stumm'
-    : { bereit: 'an', blockiert: 'gesperrt', prueft: 'wird geprüft' }[status];
+  const isBereit = !ton.isStumm && ton.status === 'bereit';
   const isBlockiert = desktop.zustand === 'blockiert';
   return (
-    <div className="ll-alarme-ton">
-      <Stand art={isGestoert ? 'beachten' : 'ruhig'}>Ton {wort}</Stand>
+    <section className="ll-alarme-teil" aria-label="Dieses Gerät">
       <div className="ll-alarme-tasten">
+        <span>Ton {ton.isStumm ? 'stumm' : TON[ton.status]}</span>
         {isBereit && (
           <Taste
             onClick={() =>
@@ -138,15 +144,15 @@ function Ton() {
           {isBereit ? 'Stumm schalten' : 'Ton einschalten'}
         </Taste>
       </div>
-      <Stand art={isBlockiert ? 'beachten' : 'ruhig'}>
-        Browserhinweise {BROWSERHINWEISE[desktop.zustand]}
-      </Stand>
-      {desktop.zustand === 'aus' && (
-        <div className="ll-alarme-tasten">
+      <div className="ll-alarme-tasten">
+        <Stand art={isBlockiert ? 'beachten' : 'ruhig'}>
+          Browserhinweise {BROWSERHINWEISE[desktop.zustand]}
+        </Stand>
+        {desktop.zustand === 'aus' && (
           <Taste onClick={desktop.aktivieren}>Browserhinweise einschalten</Taste>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -326,7 +332,7 @@ function Eintrag({
         )}
       </Stand>
       <p className="ll-alarm-satz">
-        <AlarmSatz alarm={alarm} />
+        <AlarmText alarm={alarm} />, <AlarmSeit alarm={alarm} />
       </p>
       {(gesehenAt || uebernahme) && (
         <p className="ll-alarme-neben">

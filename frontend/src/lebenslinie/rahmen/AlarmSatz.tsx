@@ -8,12 +8,16 @@ function MitInhalt({ hinweis }: { hinweis: BenachrichtigungAnzeige }) {
   return detail ? `${titel}: ${detail}` : titel;
 }
 
-/** Was los ist und seit wann: „Sofortmeldung · UHS Nord: Material kritisch, seit 2104“. */
-export function AlarmSatz({ alarm }: { alarm: Alarm }) {
+/** Was los ist: „Sofortmeldung: Material kritisch“. */
+export function AlarmText({ alarm }: { alarm: Alarm }) {
+  return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text;
+}
+
+/** „seit 2104“, und ob er wieder ruft. */
+export function AlarmSeit({ alarm }: { alarm: Alarm }) {
   return (
     <>
-      {alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text}, seit{' '}
-      <ZeitAnzeige wert={alarm.seit} rolle="kurz" />
+      seit <ZeitAnzeige wert={alarm.seit} rolle="kurz" />
       {alarm.wiederSeit && !alarm.uebernahme && ', ruft wieder'}
     </>
   );
