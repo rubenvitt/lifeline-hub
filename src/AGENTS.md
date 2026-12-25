@@ -1651,8 +1651,10 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   dessen Abgleich beendet ist; das Feld `ends_when_seen` sagt es dem Client. Am laufenden Spiegel trägt
   niemand `erledigt_at` ein, aber der gelieferte Stand kennt das Ende: Dort lässt die Route weg, wessen
   Ursache vorbei ist (`alarm::is_vorbei_am_spiegel`), ohne zu schreiben. Eine Frist prüft sie dort
-  mit `UHR_TOLERANZ_S`: Gerufen hat die Uhr des Führers, die eigene darf nachgehen. Eine neue
-  Alarmart trägt ihr Ende ein oder steht dort mit Grund. Ein neuer übernehmbarer Bezug trägt sich in `alarm::load_uebernehmbar` ein.
+  mit `UHR_TOLERANZ_S`: Gerufen hat die Uhr des Führers, die eigene darf nachgehen. Nach einer
+  weit verschobenen Frist kann der alte Alarm deshalb bis zu 5 Minuten vor der neuen wieder dastehen.
+  Eine neue Alarmart trägt ihr Ende ein oder steht dort mit Grund. Ein neuer übernehmbarer Bezug trägt
+  sich in `alarm::load_uebernehmbar` ein.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
   `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,

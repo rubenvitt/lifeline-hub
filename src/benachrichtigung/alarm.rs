@@ -62,6 +62,8 @@ pub fn ends_when_seen(art: BenachrichtigungArt, einsatz: &Einsatz) -> bool {
 /// Gerufen hat die Uhr des Führers. Geht die eigene nach, liegt die Frist hier noch vorn, obwohl er
 /// zu Recht ruft: Als fällig gilt deshalb auch, was es binnen [`UHR_TOLERANZ_S`] wird, der größten
 /// Abweichung, mit der die Kopplung noch arbeitet. Erst eine weiter verschobene Frist beendet ihn.
+/// Grenze: Steht die Zeile dann noch da, zeigt sie der Spiegel schon bis zu [`UHR_TOLERANZ_S`] vor
+/// der neuen Fälligkeit wieder.
 pub(crate) async fn is_vorbei_am_spiegel(
     pool: &SqlitePool,
     einsatz: &Einsatz,
