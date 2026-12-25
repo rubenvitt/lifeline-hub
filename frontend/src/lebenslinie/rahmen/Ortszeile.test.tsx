@@ -5,7 +5,7 @@ import { freigabenFixture } from '../../test/fixtures';
 import { neuerQueryClient } from '../../test/utils';
 import { buildBereiche } from './navigation';
 import { Ortszeile } from './Ortszeile';
-import { SeiteProvider, useSeite, type Seite } from './SeiteContext';
+import { SeiteProvider, useSeite, type SeitenAngaben } from './SeiteContext';
 
 const onNavigate = vi.fn();
 const onBlatt = vi.fn();
@@ -28,7 +28,7 @@ function mockBreite(zeile: number) {
   });
 }
 
-function NeueSeite(seite: Seite) {
+function NeueSeite(seite: SeitenAngaben) {
   useSeite(seite);
   return null;
 }
@@ -36,7 +36,7 @@ function NeueSeite(seite: Seite) {
 function renderOrtszeile({
   seite,
   ...mehr
-}: Partial<Parameters<typeof Ortszeile>[0]> & { seite?: Seite } = {}) {
+}: Partial<Parameters<typeof Ortszeile>[0]> & { seite?: SeitenAngaben } = {}) {
   render(
     <SeiteProvider>
       <Ortszeile

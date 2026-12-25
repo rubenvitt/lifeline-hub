@@ -33,7 +33,7 @@ export interface SeitenTaste {
   laeuft?: boolean;
 }
 
-export interface Seite {
+export interface SeitenAngaben {
   titel: string;
   /** Die eine Haupttaste der Seite. */
   haupt?: SeitenTaste;
@@ -43,7 +43,7 @@ export interface Seite {
 }
 
 interface Stand {
-  seite: Seite | null;
+  seite: SeitenAngaben | null;
   /** Ohne Anmeldung alt. Beim Wechsel gilt der letzte Stand, bis die nächste Seite dasteht. */
   isAlt: boolean;
 }
@@ -67,7 +67,7 @@ class SeitenSpeicher {
     this.stand = stand;
     for (const h of this.hoerer) h();
   }
-  announce(wer: symbol, seite: Seite) {
+  announce(wer: symbol, seite: SeitenAngaben) {
     this.anmelder = wer;
     this.set({ seite, isAlt: false });
   }
@@ -100,7 +100,7 @@ function useSpeicher(): SeitenSpeicher {
  * weder Titel noch Tasten, und das Licht bleibt höchstens Dämmerung. Auch der Ladezustand einer
  * neuen Seite meldet sich an (Rückfall eines `Suspense`), sonst wechselte das Licht beim Laden.
  */
-export function useSeite(seite: Seite): void {
+export function useSeite(seite: SeitenAngaben): void {
   const speicher = useSpeicher();
   const [wer] = useState(() => Symbol('seite'));
   // Im Layout-Effekt, damit Titel und Licht mit dem ersten Bild der Seite stehen.
@@ -108,7 +108,7 @@ export function useSeite(seite: Seite): void {
   useLayoutEffect(() => () => speicher.leave(wer), [speicher, wer]);
 }
 
-export function useAngemeldeteSeite(): Seite | null {
+export function useAngemeldeteSeite(): SeitenAngaben | null {
   const speicher = useSpeicher();
   return useSyncExternalStore(speicher.subscribe, () => speicher.getStand().seite);
 }
