@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Augenbraue, useRollen } from './instrument';
+import { rahmenUntenPx } from './rahmenUnten';
 import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from './SeitenZustand';
 import { useViewport } from './useViewport';
 import { useDruckModus } from './druck/useDruckModus';
@@ -295,7 +296,7 @@ export default function ListeDetail<T>({
     const eintrag = liste.current?.querySelector(`[data-liste-detail-eintrag="${id}"]`);
     const flaeche = eintrag?.querySelector('[data-lfh="liste-detail-detail"]');
     if (!eintrag || !flaeche) return;
-    if (flaeche.getBoundingClientRect().bottom <= window.innerHeight) return;
+    if (flaeche.getBoundingClientRect().bottom <= window.innerHeight - rahmenUntenPx()) return;
     // Sofort, nicht geglättet, wie der Deeplink-Sprung oben: keine Bewegung, die bei
     // „reduzierter Bewegung“ abzuschalten wäre, und keine Medienabfrage außerhalb von `useViewport`.
     eintrag.scrollIntoView?.({ block: 'start' });

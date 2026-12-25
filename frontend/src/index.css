@@ -341,6 +341,7 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
+  .ll-rahmen-oben :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus

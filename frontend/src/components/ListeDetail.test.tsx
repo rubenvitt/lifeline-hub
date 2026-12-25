@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { renderMitProviders } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import KommKarte from '../kommunikation/KommKarte';
+import { RAHMEN_UNTEN_VAR } from './rahmenUnten';
 import ListeDetail, { AuswahlZiel, auswahlZielStil, type ListeDetailProps } from './ListeDetail';
 import { dichten } from '../theme/tokens';
 import { SeitenLeer } from './SeitenZustand';
@@ -227,6 +228,19 @@ describe('ListeDetail — Handschirm: Detail in den Blick (LLH-1761)', () => {
     rendere(<Harness eintraege={[A, B, C]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Objekt 2: Bravo' }));
     expect(scroll).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('hinter der Leiste des Rahmens am unteren Rand zählt nicht als im Blick', () => {
+    setzeViewportBreite(390);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    document.documentElement.style.setProperty(RAHMEN_UNTEN_VAR, '73px');
+    detailEndetBei(800);
+    rendere(<Harness eintraege={[A, B, C]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Objekt 2: Bravo' }));
+    document.documentElement.style.removeProperty(RAHMEN_UNTEN_VAR);
+    expect(scroll).toHaveBeenCalledOnce();
     vi.restoreAllMocks();
   });
 

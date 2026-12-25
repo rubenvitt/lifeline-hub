@@ -13,5 +13,9 @@ export const RAHMEN_UNTEN_VAR = '--lfh-rahmen-unten';
 /** Fertiger Wert für `bottom` und `calc()`. */
 export const RAHMEN_UNTEN = `var(${RAHMEN_UNTEN_VAR}, 0px)`;
 
+/** Dieselbe Höhe in Pixeln, für einen Vergleich mit gemessenen Kästen. */
+export const rahmenUntenPx = (): number =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue(RAHMEN_UNTEN_VAR)) || 0;
+
 /** Ref für die Leiste des Rahmens: misst sie und meldet sie den Bändern, die unten ausweichen. */
 export const useRahmenUntenQuelle = () => useFokusabstandUnten(0, RAHMEN_UNTEN_VAR);
