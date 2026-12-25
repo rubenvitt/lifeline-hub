@@ -672,4 +672,130 @@ test.describe('Alter Stand bei offener Seite', () => {
     expect(await gebauteQuellen(), 'dieselbe Quelle, keine neue').toBe(quellen);
     await expect(page.getByText(VERALTET)).toHaveCount(0);
   });
+
+  // Ein Eintrag im Zugriffsprotokoll belegt, dass eine Person etwas angesehen hat. Lüde die Erholung
+  // diese Abrufe nach, stünde dort ein Zugriff, den niemand getan hat (`offline/AGENTS.md`).
+  for (const [seite, pfad, abruf] of [
+    ['Personendetail', '', ''],
+    ['Druckansicht einer Person', '/druck', '/print'],
+  ] as const) {
+    test(`${seite}: nach der Störung lädt nur die Person neu, das Protokoll bleibt leer`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await anmelden(page);
+      const einsatzId = await post(page, '/api/incidents', {
+        bezeichnung: `E2E Protokoll ${Date.now()}`,
+      });
+      const basis = `/api/incidents/${einsatzId}`;
+      const personId = await post(page, `${basis}/persons`, { name: 'Muster' });
+      const eintraege = async () => {
+        const antwort = await page.request.get(`${basis}/persons/${personId}/audit`);
+        expect(antwort.ok()).toBeTruthy();
+        return ((await antwort.json()) as unknown[]).length;
+      };
+      expect(await eintraege()).toBe(0);
+
+      // Beide Abrufe scheitern am Gateway: der protokollierte und daneben ein gewöhnlicher.
+      const protokolliert = `${basis}/persons/${personId}${abruf}`;
+      const gewoehnlich = `${basis}/module-counts`;
+      const gesehen = { protokolliert: 0, gewoehnlich: 0 };
+      page.on('request', (r) => {
+        const ziel = new URL(r.url()).pathname;
+        if (ziel === protokolliert) gesehen.protokolliert += 1;
+        if (ziel === gewoehnlich) gesehen.gewoehnlich += 1;
+      });
+      const gestoert = (url: URL) => [protokolliert, gewoehnlich].includes(url.pathname);
+      await page.route(gestoert, (route) =>
+        route.fulfill({ status: 502, contentType: 'text/html', body: '<html>Bad Gateway</html>' }),
+      );
+      await page.goto(`/einsaetze/${einsatzId}/personen/${personId}${pfad}`);
+      const erneut = page.getByRole('button', { name: /^Erneut (abrufen|laden)$/ });
+      await expect(erneut).toBeVisible();
+      await expect.poll(() => gesehen.gewoehnlich).toBeGreaterThan(0);
+
+      // Der Server ist zurück: Die Erholung holt den gewöhnlichen Abruf, den protokollierten nicht.
+      const geholt = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === gewoehnlich && r.ok(),
+        { timeout: 60_000 },
+      );
+      await page.unroute(gestoert);
+      await geholt;
+      expect(gesehen.protokolliert, 'nur der Abruf beim Öffnen').toBe(1);
+      expect(await eintraege()).toBe(0);
+
+      await erneut.click();
+      await expect(erneut).toHaveCount(0);
+      await expect(page.getByText('Muster').first()).toBeVisible();
+      expect(gesehen.protokolliert).toBe(2);
+      expect(await eintraege()).toBe(1);
+    });
+  }
+
+  test('bricht nur der Live-Strom ab, meldet die Zeile keine Ruhe; der erste Beleg verbindet sofort', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await anmelden(page);
+    const einsatzId = await post(page, '/api/incidents', {
+      bezeichnung: `E2E Strom ${Date.now()}`,
+    });
+    // Ein kurzer Strom statt des echten: Er endet nach seinem Inhalt, und der Browser verbindet neu.
+    let verbindungen = 0;
+    let antwort: 'kurz' | '502' | 'echt' = 'kurz';
+    await page.route(`**/api/incidents/${einsatzId}/live`, (route) => {
+      verbindungen += 1;
+      if (antwort === 'echt') return route.continue();
+      return antwort === '502'
+        ? route.fulfill({ status: 502, contentType: 'text/html', body: '<html>Bad Gateway</html>' })
+        : route.fulfill({
+            contentType: 'text/event-stream',
+            body: 'retry: 500\nid: 7\nevent: position\ndata: {}\n\n',
+          });
+    });
+    await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
+    await expect(alarmzeile(page)).toContainText(RUHE);
+
+    // Unter der Schwelle: Vier normale Neuaufbauten ändern die Zeile nicht.
+    await page.evaluate(() => {
+      const zeile = document.querySelector('[data-lfh="alarm-zeile"]')!;
+      const w = window as unknown as { staende: string[] };
+      w.staende = [];
+      new MutationObserver(() => w.staende.push(zeile.getAttribute('data-stand')!)).observe(zeile, {
+        attributeFilter: ['data-stand'],
+      });
+    });
+    const beginn = verbindungen;
+    await expect.poll(() => verbindungen, { timeout: 30_000 }).toBeGreaterThan(beginn + 3);
+    const staende = () => page.evaluate(() => (window as unknown as { staende: string[] }).staende);
+    expect(await staende()).toEqual([]);
+
+    // Der Strom fällt aus, jeder Abruf glückt weiter: Neues käme trotzdem nicht mehr an.
+    antwort = '502';
+    await expect(alarmzeile(page)).toHaveAttribute('data-stand', 'unvollstaendig');
+    await expect(alarmzeile(page)).toContainText('Live-Verbindung');
+    await expect(alarmzeile(page)).not.toContainText(RUHE);
+
+    // Jetzt der ganze Server, bis der nächste Versuch von selbst erst in 30 bis 45 s käme.
+    const zurueckImTab = () =>
+      page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    const alles = (url: URL) => url.pathname.startsWith('/api/') && !url.pathname.endsWith('/live');
+    await page.route(alles, (route) => route.abort('connectionrefused'));
+    const vorAusfall = verbindungen;
+    await expect
+      .poll(() => verbindungen, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(vorAusfall + 3);
+    // Ein Abruf scheitert, damit der Ausfall belegt ist.
+    await zurueckImTab();
+    await expect(page.getByText(VERALTET)).toBeVisible({ timeout: 20_000 });
+
+    // Der Server ist zurück, der Strom weiß es noch nicht: Der erste gelungene Abruf sagt es ihm.
+    antwort = 'echt';
+    await page.unroute(alles);
+    const wartend = verbindungen;
+    await zurueckImTab();
+    await expect.poll(() => verbindungen, { timeout: 12_000 }).toBeGreaterThan(wartend);
+    await expect(alarmzeile(page)).toHaveAttribute('data-stand', 'vollstaendig');
+    await expect(alarmzeile(page)).toContainText(RUHE);
+  });
 });
