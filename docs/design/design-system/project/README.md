@@ -333,7 +333,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
     ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
     Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
-    „Arbeitsmodus“.
+    „Arbeitsmodus“. Im neuen Rahmen (`lebenslinie/AGENTS.md`) gibt es ihn nicht.
+  - **Klebt etwas am unteren Rand**, ist sein `bottom` `RAHMEN_UNTEN` (`components/rahmenUnten.ts`),
+    nie `0`: Im neuen Rahmen stehen dort unter 1366 px die Bereiche.
   - **Sprunglink zum Inhalt** (WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder
     Rahmen markiert sein Ziel mit `sprungzielInhalt` (`data-lfh="sprungziel-inhalt"`,

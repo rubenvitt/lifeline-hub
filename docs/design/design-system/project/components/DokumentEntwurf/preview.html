@@ -779,7 +779,7 @@ mark.lfh-fundstelle {
 }
 .etb-erfassung-sticky {
   position: sticky;
-  bottom: 0;
+  bottom: var(--lfh-rahmen-unten, 0px);
   z-index: 20;
   margin: 0 calc(-1 * var(--lfh-seiten-polsterung)) calc(-1 * var(--lfh-seiten-polsterung));
   margin-block-start: var(--lfh-handy-leiste-reserve, 0px);
@@ -848,35 +848,43 @@ mark.lfh-fundstelle {
 }
 :root {
   scroll-padding-block-end: max(
-    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
   );
 }
 :root:has(.etb-erfassung-sticky :focus) {
-  scroll-padding-block-end: 0px;
+  scroll-padding-block-end: var(--lfh-rahmen-unten, 0px);
 }
 :root:has([data-lfh='befehl-aktionen'] :focus) {
-  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste'] :focus) {
-  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='zaehltasten'] :focus) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='erfassung-fuss-seite'] :focus) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste']) {
   scroll-padding-block-end: max(
-    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
   scroll-padding-block-end: max(
-    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -886,7 +894,7 @@ main:has([data-lfh='zaehltasten']) {
 :root:has([data-lfh='erfassung-fuss-seite']),
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
   scroll-padding-block-end: max(
-    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -903,6 +911,7 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
+  .ll-rahmen-oben :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus
@@ -980,7 +989,7 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
   .dokument-entwurf__gliederung {
     position: sticky;
     top: var(--lfh-rahmen-oben, 0px);
-    max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px));
+    max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px) - var(--lfh-rahmen-unten, 0px));
     overflow-y: auto;
   }
   .dokument-entwurf__gliederungsliste {
