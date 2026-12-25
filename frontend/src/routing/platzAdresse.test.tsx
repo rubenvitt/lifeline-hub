@@ -1,5 +1,5 @@
-import { act, render } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { act, render, waitFor } from '@testing-library/react';
+import { createBrowserRouter, createMemoryRouter, RouterProvider, useBlocker } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { usePlatzAdresse } from './platzAdresse';
 
@@ -20,6 +20,7 @@ function start(eintraege: string[] = ['/vorher', '/kraefte?frage=offen']) {
     hier: () => router.state.location.pathname + router.state.location.search,
     open: (pfad: string) => act(async () => stand.platz!.open(pfad)),
     close: () => act(async () => stand.platz!.close()),
+    geoeffnet: () => stand.platz!.geoeffnet,
     closeRoh: () => stand.platz!.close(),
     zurueck: () => act(() => router.navigate(-1)),
     vor: () => act(() => router.navigate(1)),
@@ -95,5 +96,71 @@ describe('Der offene Platz in der Adresse', () => {
     expect(s.hier()).toBe('/einheiten/5');
     await s.close();
     expect(s.hier()).toBe('/kraefte?frage=offen');
+  });
+
+  it('nach einem Filter neben der offenen Akte führt Schließen zur gefilterten Liste', async () => {
+    let grund = '/kraefte';
+    const platz: { jetzt?: ReturnType<typeof usePlatzAdresse> } = {};
+    function Seite() {
+      platz.jetzt = usePlatzAdresse(grund);
+      return null;
+    }
+    const router = createMemoryRouter([{ path: '*', element: <Seite /> }], {
+      initialEntries: ['/kraefte'],
+    });
+    render(<RouterProvider router={router} />);
+    await act(async () => platz.jetzt!.open('/kraefte?einheit=5'));
+    grund = '/kraefte?frage=offen';
+    // Auch wer den `state` des Eintrags mitnimmt: Er gehört zur Liste ohne Filter.
+    await act(() =>
+      router.navigate('/kraefte?einheit=5&frage=offen', {
+        replace: true,
+        state: router.state.location.state,
+      }),
+    );
+    await act(async () => platz.jetzt!.open('/kraefte?einheit=6&frage=offen'));
+    await act(async () => platz.jetzt!.close());
+    expect(router.state.location.search).toBe('?frage=offen');
+  });
+
+  it('meldet jedes Öffnen, sobald seine Adresse gilt, auch dieselbe noch einmal', async () => {
+    const s = start(['/kraefte?frage=offen']);
+    expect(s.geoeffnet()).toBeNull();
+    await s.open('/einheiten/5');
+    const erstes = s.geoeffnet();
+    expect(erstes).not.toBeNull();
+    await s.open('/einheiten/5');
+    expect(s.geoeffnet()).not.toBeNull();
+    expect(s.geoeffnet()).not.toBe(erstes);
+    // Von selbst da: über Zurück, einen Link, nach dem Laden.
+    await s.zurueck();
+    expect(s.geoeffnet()).toBeNull();
+  });
+
+  it('nach „Bleiben“ in der Verlassen-Rückfrage schließt der nächste Druck wieder', async () => {
+    window.history.replaceState(null, '', '/kraefte');
+    const platz: { jetzt?: ReturnType<typeof usePlatzAdresse> } = {};
+    let blocker!: ReturnType<typeof useBlocker>;
+    function Seite() {
+      platz.jetzt = usePlatzAdresse('/kraefte');
+      blocker = useBlocker(({ currentLocation }) => currentLocation.pathname === '/einheiten/5');
+      return null;
+    }
+    // Der Verlauf des Browsers: Der abgelehnte Schritt geht wirklich hin und wieder her.
+    const router = createBrowserRouter([{ path: '*', element: <Seite /> }]);
+    render(<RouterProvider router={router} />);
+    await act(async () => platz.jetzt!.open('/einheiten/5'));
+    for (let i = 0; i < 2; i++) {
+      act(() => platz.jetzt!.close());
+      await waitFor(() => expect(blocker.state).toBe('blocked'));
+      await waitFor(() => expect(window.location.pathname).toBe('/einheiten/5'));
+      act(() => blocker.reset!());
+      expect(blocker.state).toBe('unblocked');
+    }
+    act(() => platz.jetzt!.close());
+    await waitFor(() => expect(blocker.state).toBe('blocked'));
+    act(() => blocker.proceed!());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/kraefte'));
+    router.dispose();
   });
 });

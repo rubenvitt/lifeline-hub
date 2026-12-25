@@ -2259,7 +2259,9 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   beim POP wieder her, sobald die Seite hoch genug ist (höchstens `ROLL_FRIST_MS`), gibt bei eigener
   Eingabe auf und hält still, wenn die Adresse ein Deeplink-Ziel trägt (`traegtZiel`; ein neuer
   Deeplink-Parameter gehört in `ZIEL_PARAMETER`; ein Filter trägt nie den Namen eines Ziels, Wächter `routing/rollGedaechtnis.guard.test.ts`). PUSH beginnt oben, REPLACE rollt nicht.
-  Geht nur ein Seitenplatz des neuen Rahmens auf oder zu (`routing/platzAdresse.ts`), rollt auch PUSH und POP nicht.
+  Geht nur ein Seitenplatz des neuen Rahmens auf oder zu (`routing/platzAdresse.ts`), rollt auch PUSH und POP nicht;
+  ein offener Platz ist kein Deeplink-Ziel. Wer sich selbst einen Rollstand merkt, nimmt zuerst `getRollZiel`:
+  Solange die Daten laden, steht die Seite noch oben.
 - **Zeit in der URL** ist UTC ohne Zone (`dayjs(s)` läse Ortszeit) — Umkehr in `anzeige/zeitEingabe.ts`
   mit eigenem Test. Kodierung per Round-Trip durch `URLSearchParams` prüfen.
 - Filterleiste nur bei **fremder** Änderung neu aufsetzen (nach der Navigation); entprellt wird

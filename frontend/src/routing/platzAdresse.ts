@@ -1,64 +1,103 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, type Location } from 'react-router';
 
 /**
  * Der offene Seitenplatz in der Adresse (`lebenslinie/bausteine/Seite.tsx`): Liste und offene Akte
  * haben je eine Adresse und sind trotzdem eine Seite. Der Verlaufseintrag einer Akte merkt sich
- * dafür die Adresse der Seite ohne Akte und wie viele Schritte sie zurückliegt.
+ * dafür die Adresse der Seite ohne Akte und die, von der aus sie aufging.
  */
 interface PlatzStand {
   platzVon: string;
-  /** Fehlt, wenn die Akte nicht von der Liste aus geöffnet wurde (Link, neuer Tab). */
+  /** Liste oder andere Akte, neben der sie aufging. Deren Eintrag trägt nicht immer einen Stand. */
+  platzHerkunft?: string;
+  /** Wie viele Schritte die Liste zurückliegt; fehlt, wenn sie nicht dahinter liegt (Link, Filter). */
   platzTiefe?: number;
 }
 
 /** `state` für einen Eintrag, der auf der Seite `grund` einen Platz öffnet. */
-export const platzStand = (grund: string, tiefe?: number): PlatzStand => ({
-  platzVon: grund,
-  platzTiefe: tiefe,
-});
+export const platzStand = (
+  grund: string,
+  { herkunft, tiefe }: { herkunft?: string; tiefe?: number } = {},
+): PlatzStand => ({ platzVon: grund, platzHerkunft: herkunft, platzTiefe: tiefe });
 
 const standVon = (location: Location): PlatzStand | null =>
   (location.state as PlatzStand | null)?.platzVon ? (location.state as PlatzStand) : null;
 
 const adresse = (location: Location): string => location.pathname + location.search;
 
+/** Hat {@link usePlatzAdresse} hier einen Platz geöffnet? Dann ist die Adresse kein Rollziel. */
+export const isPlatzOffen = (location: Location): boolean => standVon(location) !== null;
+
 /** Liegt zwischen beiden nur ein Platz, der auf- oder zuging? Dann rollt die Seite nicht. */
 export function isGleicheSeite(a: Location, b: Location): boolean {
   const [von, nach] = [standVon(a), standVon(b)];
   return (
     (von !== null || nach !== null) &&
-    (von?.platzVon ?? adresse(a)) === (nach?.platzVon ?? adresse(b))
+    (von?.platzHerkunft === adresse(b) ||
+      nach?.platzHerkunft === adresse(a) ||
+      (von?.platzVon ?? adresse(a)) === (nach?.platzVon ?? adresse(b)))
   );
 }
 
+export interface PlatzAdresse {
+  open: (pfad: string) => void;
+  close: () => void;
+  /**
+   * Der Druck, der die Akte dieser Adresse geöffnet hat, bei jedem ein neues Objekt; `null`, wenn
+   * sie von selbst da ist (Zurück, Link, Neuladen). Daran erkennt die `Seite`, dass jemand sie sehen
+   * will.
+   */
+  geoeffnet: object | null;
+}
+
 /**
- * Öffnet und schließt den Platz einer Seite über ihre Adresse. `grund` ist die Adresse der Seite
- * ohne Platz, mit ihren Filtern. Jede Akte ist ein Schritt im Verlauf: Zurück führt zur vorigen und
- * dann zur Liste, Neuladen öffnet sie wieder. In der Adresse steht eine Kennung, nie ein Name.
+ * Öffnet und schließt den Platz einer Seite über ihre Adresse; die `Seite` bekommt das Ergebnis als
+ * `adresse`. `grund` ist die Adresse der Seite ohne Platz, mit ihren Filtern. Jede Akte ist ein
+ * Schritt im Verlauf: Zurück führt zur vorigen und dann zur Liste, Neuladen öffnet sie wieder. In
+ * der Adresse steht eine Kennung, nie ein Name.
  */
-export function usePlatzAdresse(grund: string) {
+export function usePlatzAdresse(grund: string): PlatzAdresse {
   const location = useLocation();
   const navigate = useNavigate();
-  const stand = standVon(location);
+  const [druck, setDruck] = useState<{ pfad: string } | null>(null);
+  // `open` und `close` laufen auch nach einem Speichern, das länger dauert als dieser Render.
+  const aktuell = useRef({ location, grund });
+  useLayoutEffect(() => {
+    aktuell.current = { location, grund };
+  });
   /** Der Rückschritt läuft schon. Ein zweiter Druck verließe sonst die Seite. */
   const geht = useRef(false);
   useEffect(() => {
     geht.current = false;
+    // Lehnt eine Verlassen-Rückfrage ihn ab, steht der Browser wieder auf diesem Eintrag.
+    const listener = () => {
+      if (window.history.state?.key === location.key) geht.current = false;
+    };
+    window.addEventListener('popstate', listener);
+    return () => window.removeEventListener('popstate', listener);
   }, [location.key]);
 
   return {
     open: (pfad: string) => {
-      if (pfad === adresse(location)) return;
-      const tiefe = adresse(location) === grund ? 1 : stand?.platzTiefe && stand.platzTiefe + 1;
-      navigate(pfad, { state: platzStand(grund, tiefe) });
+      const { location: hier, grund: seite } = aktuell.current;
+      const herkunft = adresse(hier);
+      setDruck({ pfad });
+      if (pfad === herkunft) return;
+      const stand = standVon(hier);
+      const vorige = stand?.platzVon === seite ? stand.platzTiefe : undefined;
+      const tiefe = herkunft === seite ? 1 : vorige && vorige + 1;
+      navigate(pfad, { state: platzStand(seite, { herkunft, tiefe }) });
     },
     close: () => {
-      if (geht.current) return;
-      geht.current = true;
+      const { location: hier, grund: seite } = aktuell.current;
+      const stand = standVon(hier);
       // Zurück statt weiter: Sonst öffnete der Rückweg, was eben geschlossen wurde.
-      if (stand?.platzTiefe && stand.platzVon === grund) navigate(-stand.platzTiefe);
-      else navigate(grund, { replace: true });
+      if (stand?.platzTiefe && stand.platzVon === seite) {
+        if (geht.current) return;
+        geht.current = true;
+        navigate(-stand.platzTiefe);
+      } else navigate(seite, { replace: true });
     },
+    geoeffnet: druck?.pfad === adresse(location) ? druck : null,
   };
 }

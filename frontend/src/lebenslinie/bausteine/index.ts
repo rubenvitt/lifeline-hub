@@ -1,4 +1,5 @@
 export { Akte } from './Akte';
+export { useAkteEntwurf } from './akteEntwurf';
 export { Angabe, AngabeKonflikt } from './Angabe';
 export { Aufklapper } from './Aufklapper';
 export { Feld } from './Feld';

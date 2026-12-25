@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { useBegin } from './akteEntwurf';
 import { focusTarget } from './focusTarget';
 import './Waehlbar.css';
 import './Wahl.css';
@@ -27,6 +28,7 @@ interface WahlProps<T> {
  */
 export function Wahl<T>({ name, wert, erneutWaehlbar, hinweis, optionen, onWahl }: WahlProps<T>) {
   const id = useId();
+  const begin = useBegin();
   const riegel = useBestaetigungsRiegel();
   const zuletzt = useRef<{ wert: T } | null>(null);
   const tasten = useRef<(HTMLButtonElement | null)[]>([]);
@@ -41,6 +43,7 @@ export function Wahl<T>({ name, wert, erneutWaehlbar, hinweis, optionen, onWahl 
     if (zuletzt.current?.wert === option.wert && riegel.gesperrt()) return;
     zuletzt.current = { wert: option.wert };
     riegel.angefragt();
+    begin();
     onWahl(option.wert);
   };
 

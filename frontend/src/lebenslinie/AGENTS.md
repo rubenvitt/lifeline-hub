@@ -63,14 +63,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
   dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
   steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
-  nennt die `id`, zu der der Fokus geht, wenn niemand gedrückt hat (Neuladen, Link).
+  nennt die `id`, zu der der Fokus geht, wenn niemand auf der Seite gedrückt hat (Zurück, Neuladen,
+  Link).
+- **Wer in einer Akte speichert oder verwirft, ruft danach `verwerfen()`** aus `useAkteEntwurf`
+  (`bausteine/akteEntwurf.ts`); erst dann verlässt sie den Baum, und „Neu“ beginnt leer. Eine
+  `Angabe` räumt sich selbst auf. `verwerfen` schließt auch; `verwerfen(() => open(…))` geht statt
+  dessen weiter. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte` zeichnet.
+- **Dass etwas eingegeben wurde, melden die Bausteine:** `Feld` und `Wahl` beim ersten Mal, `Angabe`,
+  solange etwas offen ist. Ein neuer Baustein mit eigener Eingabe nimmt `useBegin`, Fremdes in der
+  Akte `begin()` aus `useAkteEntwurf`; ohne das geht seine Eingabe beim Schließen still verloren.
 - **Offen und zu steht in der Adresse**, über `usePlatzAdresse` (`routing/platzAdresse.ts`) mit einer
-  Kennung, nie einem Namen. Ein Link ohne `open` rollt die Seite nach oben. Liegt die Akte an einer
+  Kennung, nie einem Namen; die `Seite` bekommt es als `adresse`. Auf der Seite öffnet nur `open`: Ein
+  Link daneben rollt sie nach oben und lässt Alarme davor stehen. Neu geladen kommt der Rollstand der
+  Liste trotz `?einheit=` wieder, außer ein Filter hat den Eintrag seither ersetzt. Liegt die Akte an einer
   eigenen Route, muss sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe`
   die Seite aus, mit Rollstand und Eingaben.
 - **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
   des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
-  liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte, weicht es. Es ist kein
+  liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte (`open`), weicht es;
+  kommt eine mit den Daten von selbst, bleibt es samt Fokus. Es ist kein
   Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
   Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel

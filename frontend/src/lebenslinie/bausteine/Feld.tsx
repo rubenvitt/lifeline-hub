@@ -1,5 +1,6 @@
 import { useId, type KeyboardEvent } from 'react';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import { useBegin } from './akteEntwurf';
 import './Feld.css';
 
 interface FeldProps {
@@ -27,6 +28,7 @@ export function Feld({
   art = 'text',
 }: FeldProps) {
   const id = useId();
+  const begin = useBegin();
   const enter = { mehrzeilig, inZeile: false, istBeruehrung: false };
   const gemeinsam = {
     id,
@@ -36,7 +38,10 @@ export function Feld({
     'aria-invalid': fehler ? true : undefined,
     'aria-describedby': fehler ? `${id}-fehler` : undefined,
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
-    onChange: (e: { target: { value: string } }) => onWert(e.target.value),
+    onChange: (e: { target: { value: string } }) => {
+      begin();
+      onWert(e.target.value);
+    },
     onKeyDown: (e: KeyboardEvent) => {
       if (!onUebernehmen) return;
       const isSenden = isSendeTaste(e.nativeEvent, enter);

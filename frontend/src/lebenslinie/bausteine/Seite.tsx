@@ -1,17 +1,22 @@
 import {
   Activity,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from 'react';
+import type { PlatzAdresse } from '../../routing/platzAdresse';
+import { getRollZiel } from '../../routing/rollGedaechtnis';
 import { useSeitenPlatz } from '../rahmen/PlatzContext';
 import { useSeite, type SeitenAngaben } from '../rahmen/SeiteContext';
 import { usePlatzHoehe } from '../rahmen/usePlatzHoehe';
 import { useUmstaende } from '../rahmen/useUmstaende';
+import { AkteEntwurfContext } from './akteEntwurf';
 import { PlatzLageContext } from './platzLage';
 import './Seite.css';
 
@@ -20,13 +25,13 @@ type Platz = ReactElement | null | false;
 interface SeiteProps extends SeitenAngaben {
   /** Der Hauptteil in seiner Form; beim Laden sein Gerippe. */
   inhalt: ReactNode;
-  /** Die offene `Akte` mit dem `key` ihres Dings. */
+  /** Die offene `Akte` mit dem `key` ihres Dings, oder das Bauteil, das sie zeichnet. */
   platz?: Platz;
-  /** Schließt den Platz; die Akte darin braucht dann kein eigenes `onSchliessen`. */
-  onPlatzZu?: () => void;
+  /** Aus `usePlatzAdresse`. Schließt den Platz; die Akte braucht kein eigenes `onSchliessen`. */
+  adresse?: PlatzAdresse;
   /**
    * `id` der Zeile oder Taste im Inhalt, zu der `platz` gehört. Dorthin geht der Fokus beim
-   * Schließen, wenn niemand sie gedrückt hat: nach dem Neuladen oder über einen Link.
+   * Schließen, wenn niemand die Akte aufgedrückt hat: nach Zurück, Neuladen oder über einen Link.
    */
   zeile?: string;
 }
@@ -41,24 +46,20 @@ interface Stand {
   platz: Platz;
   /** Geschlossen, aber hier wurde etwas eingegeben: Es bleibt für das nächste Öffnen. */
   behalten: readonly Teil[];
-  begonnen: readonly string[];
-  /** Jemand hat eine Akte geöffnet, während der Rahmen den Platz hatte: Er weicht. */
-  hatRahmenZuWeichen: boolean;
+  /** Welche Eingabe (`quelle`) welcher Akte noch etwas enthält. */
+  begonnen: readonly { akte: string; quelle: string }[];
 }
 
 function nextStand(alt: Stand, platz: Platz): Stand {
   const offen = platz ? { key: platz.key ?? 'akte', teil: platz } : null;
   const isWechsel = offen?.key !== alt.offen?.key;
   const behalten = alt.behalten.filter((t) => t.key !== offen?.key);
-  if (isWechsel && alt.offen && alt.begonnen.includes(alt.offen.key)) behalten.push(alt.offen);
-  return {
-    ...alt,
-    offen,
-    platz,
-    behalten,
-    hatRahmenZuWeichen: alt.hatRahmenZuWeichen || (isWechsel && offen !== null),
-  };
+  if (isWechsel && alt.offen && alt.begonnen.some((b) => b.akte === alt.offen!.key))
+    behalten.push(alt.offen);
+  return { ...alt, offen, platz, behalten };
 }
+
+const LEER: Stand = { offen: null, platz: null, behalten: [], begonnen: [] };
 
 /**
  * Eine neue Seite: Sie meldet sich am Rahmen an, trägt die Wurzel `ll` und hat neben dem Inhalt
@@ -67,29 +68,26 @@ function nextStand(alt: Stand, platz: Platz): Stand {
  * im Baum, mit Rollstand und Eingaben, und ist ersetzt weder bedienbar noch vorlesbar.
  *
  * Alarme des Rahmens gehen vor (`rahmen/RahmenPlatz.tsx`): Die Akte bleibt dahinter und kommt
- * danach zurück. Wer inzwischen eine andere öffnet, will diese sehen, dann weicht der Rahmen.
+ * danach zurück. Nur wer inzwischen eine Akte öffnet, will diese sehen, dann weicht der Rahmen;
+ * eine, die mit den Daten von selbst kommt, bleibt dahinter.
  *
  * Schließen verwirft nichts: Eine Akte, in der etwas eingegeben wurde, steht beim nächsten Öffnen
- * wieder so da, solange die Seite steht. Offen und zu gehört in die Adresse
- * (`routing/platzAdresse.ts`).
+ * wieder so da, solange die Seite steht. Weg ist sie erst mit `verwerfen` (`akteEntwurf.ts`).
+ * Offen und zu gehört in die Adresse (`routing/platzAdresse.ts`).
  */
-export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: SeiteProps) {
+export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: SeiteProps) {
+  // Zwei Dinge ohne `key` teilten sich eine Akte, samt Eingaben.
+  if (import.meta.env.DEV && platz && platz.key === null)
+    throw new Error('Der `platz` einer Seite braucht den `key` seines Dings');
   useSeite(angaben);
   const { licht, hand } = useUmstaende();
   const rahmen = useSeitenPlatz();
-  const [stand, setStand] = useState<Stand>(() => ({
-    ...nextStand(
-      { offen: null, platz: null, behalten: [], begonnen: [], hatRahmenZuWeichen: false },
-      platz,
-    ),
-    hatRahmenZuWeichen: false,
-  }));
+  const geoeffnet = adresse?.geoeffnet ?? null;
+  const [stand, setStand] = useState<Stand>(() => nextStand(LEER, platz));
   if (stand.platz !== platz) setStand(nextStand(stand, platz));
-  else if (stand.hatRahmenZuWeichen && !rahmen.isBelegt)
-    setStand({ ...stand, hatRahmenZuWeichen: false });
 
   const { offen, behalten } = stand;
-  const isRahmenVorn = rahmen.isBelegt && !stand.hatRahmenZuWeichen;
+  const isRahmenVorn = rahmen.isBelegt;
   const isOffen = offen !== null || isRahmenVorn;
 
   const wurzel = useRef<HTMLDivElement>(null);
@@ -100,11 +98,11 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
   usePlatzHoehe(bahn, isOffen);
   useLayoutEffect(() => setStatt(isStatt), [setStatt, isStatt]);
 
-  // Unter dem ersetzten Inhalt rollt das Fenster weiter, ohne dass es jemand sieht. Gemerkt wird erst,
-  // wenn `RollWiederherstellung` nach einem Zurück fertig ist.
+  // Unter dem ersetzten Inhalt rollt das Fenster weiter, ohne dass es jemand sieht. Nach Zurück oder
+  // Neuladen rollt `RollWiederherstellung` erst, wenn die Daten da sind; bis dahin gilt ihr Ziel.
   const rollstand = useRef<number | null>(null);
   useEffect(() => {
-    rollstand.current = isStatt ? window.scrollY : null;
+    rollstand.current = isStatt ? (getRollZiel() ?? window.scrollY) : null;
   }, [isStatt]);
   useLayoutEffect(() => {
     if (!isStatt) return;
@@ -120,9 +118,19 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
     bahn.current?.querySelector<HTMLElement>('[data-vorn] .ll-akte')?.focus();
   }, [isStatt]);
 
+  // Jemand hat eine Akte geöffnet: Der Rahmen weicht, und sie bekommt den Fokus, auch wenn sie schon
+  // hinter ihm stand.
+  const gezeigt = useRef(geoeffnet);
   useEffect(() => {
-    if (stand.hatRahmenZuWeichen) raeume();
-  }, [stand.hatRahmenZuWeichen, raeume]);
+    if (!geoeffnet || geoeffnet === gezeigt.current) return;
+    if (isRahmenVorn) {
+      raeume();
+      return;
+    }
+    gezeigt.current = geoeffnet;
+    const akte = bahn.current?.querySelector<HTMLElement>('[data-vorn] .ll-akte');
+    if (!akte?.contains(document.activeElement)) akte?.focus({ preventScroll: true });
+  }, [geoeffnet, isRahmenVorn, raeume]);
 
   const letzteZeile = useRef(zeile);
   const warOffen = useRef(false);
@@ -132,14 +140,38 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
   useEffect(() => {
     // Nach der `Akte`, die ihren Auslöser zuerst versucht.
     if (warOffen.current && !isOffen && isFokusVerloren(bahn.current)) {
-      const ziel = letzteZeile.current && document.getElementById(letzteZeile.current);
-      (ziel || inhaltRef.current)?.focus({ preventScroll: true });
+      const ziel = letzteZeile.current ? document.getElementById(letzteZeile.current) : null;
+      (ziel ?? inhaltRef.current)?.focus({ preventScroll: true });
+      // Über einen Link geöffnet, stand die Liste noch nie bei ihr.
+      ziel?.scrollIntoView?.({ block: 'nearest' });
     }
     warOffen.current = isOffen;
   }, [isOffen]);
 
-  const begin = (key: string) =>
-    setStand((s) => (s.begonnen.includes(key) ? s : { ...s, begonnen: [...s.begonnen, key] }));
+  const melde = useCallback((akte: string, quelle: string, isBegonnen: boolean) => {
+    setStand((s) => {
+      const isDiese = (b: Stand['begonnen'][number]) => b.akte === akte && b.quelle === quelle;
+      if (s.begonnen.some(isDiese) === isBegonnen) return s;
+      const begonnen = isBegonnen
+        ? [...s.begonnen, { akte, quelle }]
+        : s.begonnen.filter((b) => !isDiese(b));
+      return { ...s, begonnen };
+    });
+  }, []);
+  // Gerufen wird es oft erst nach dem Speichern: Es zählt, was dann offen ist.
+  const aktuell = useRef({ offen, close: adresse?.close });
+  useLayoutEffect(() => {
+    aktuell.current = { offen, close: adresse?.close };
+  });
+  const verwerfen = useCallback((akte: string, weiter?: () => void) => {
+    setStand((s) => ({
+      ...s,
+      begonnen: s.begonnen.filter((b) => b.akte !== akte),
+      behalten: s.behalten.filter((t) => t.key !== akte),
+    }));
+    const { offen: vorn, close } = aktuell.current;
+    if (vorn?.key === akte) (weiter ?? close)?.();
+  }, []);
 
   return (
     <div
@@ -155,7 +187,14 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
         </div>
         <div ref={bahn} className="ll-platz-bahn">
           <div className="ll-platz">
-            <PlatzLageContext value={{ isStatt, onSchliessen: onPlatzZu }}>
+            <PlatzLageContext
+              value={{
+                isStatt,
+                onSchliessen: adresse?.close,
+                isHinten: isRahmenVorn,
+                isOhneAusloeser: geoeffnet === null && zeile !== undefined,
+              }}
+            >
               {[...behalten, ...(offen ? [offen] : [])].map(({ key, teil }) => {
                 const isDiese = key === offen?.key;
                 return (
@@ -165,9 +204,10 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
                     hidden={!isDiese}
                     data-vorn={isDiese && !isRahmenVorn ? '' : undefined}
                     inert={isRahmenVorn}
-                    onInput={() => begin(key)}
                   >
-                    <Activity mode={isDiese ? 'visible' : 'hidden'}>{teil}</Activity>
+                    <Entwurf akte={key} melde={melde} verwerfen={verwerfen}>
+                      <Activity mode={isDiese ? 'visible' : 'hidden'}>{teil}</Activity>
+                    </Entwurf>
                   </div>
                 );
               })}
@@ -182,6 +222,28 @@ export function Seite({ inhalt, platz = null, onPlatzZu, zeile, ...angaben }: Se
       </div>
     </div>
   );
+}
+
+/** Bindet, was in der Akte gemeldet wird, an ihren `key`. */
+function Entwurf({
+  akte,
+  melde,
+  verwerfen,
+  children,
+}: {
+  akte: string;
+  melde: (akte: string, quelle: string, isBegonnen: boolean) => void;
+  verwerfen: (akte: string, weiter?: () => void) => void;
+  children: ReactNode;
+}) {
+  const entwurf = useMemo(
+    () => ({
+      melde: (quelle: string, isBegonnen: boolean) => melde(akte, quelle, isBegonnen),
+      verwerfen: (weiter?: () => void) => verwerfen(akte, weiter),
+    }),
+    [akte, melde, verwerfen],
+  );
+  return <AkteEntwurfContext value={entwurf}>{children}</AkteEntwurfContext>;
 }
 
 /** Der Fokus steht nirgends oder in `flaeche`, die gerade verschwunden ist. */

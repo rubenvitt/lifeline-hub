@@ -5,6 +5,10 @@ interface PlatzLage {
   isStatt: boolean;
   /** Schließt den Platz, wenn die Fläche selbst nichts anderes sagt. */
   onSchliessen?: () => void;
+  /** Der Rahmen steht davor (Alarme): Der Fokus bleibt dort. */
+  isHinten?: boolean;
+  /** Zurück, Neuladen, ein Link von anderswo: Die `Seite` führt den Fokus zur Zeile. */
+  isOhneAusloeser?: boolean;
 }
 
 /** Was eine `Akte` über den Platz wissen muss, in dem sie steht. */

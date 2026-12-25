@@ -6,9 +6,10 @@ import {
   loescheRolle,
   merkeRolle,
   ROLL_FRIST_MS,
+  setRollZiel,
   traegtZiel,
 } from '../routing/rollGedaechtnis';
-import { isGleicheSeite } from '../routing/platzAdresse';
+import { isGleicheSeite, isPlatzOffen } from '../routing/platzAdresse';
 
 /**
  * Schlüssel eines Verlaufseintrags im Gedächtnis. Ein frisch geladener Eintrag ohne eigenen
@@ -105,16 +106,20 @@ export default function RollWiederherstellung(): null {
     // POP
     zuletzt.current = window.scrollY;
     const y = liesRolle(schluessel);
-    if (y === undefined || traegtZiel(new URLSearchParams(location.search))) {
+    // Mit offenem Platz nennt die Adresse die Akte, nicht eine Stelle der Liste dahinter.
+    const hatZiel = !isPlatzOffen(location) && traegtZiel(new URLSearchParams(location.search));
+    if (y === undefined || hatZiel) {
       return merkeBeimVerlassen;
     }
 
     let fertig = false;
     wiederherstellungOffen = true;
+    setRollZiel(y);
     let beobachter: ResizeObserver | undefined;
     const aufhoeren = () => {
       if (fertig) return;
       fertig = true;
+      setRollZiel(undefined);
       beobachter?.disconnect();
       clearTimeout(frist);
       for (const art of EIGENE_EINGABE) window.removeEventListener(art, aufhoeren);

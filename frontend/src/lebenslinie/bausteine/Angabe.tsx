@@ -1,7 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { AkteEntwurfContext } from './akteEntwurf';
 import { Feld } from './Feld';
 import { useIsLetzteEingabe } from './letzteEingabe';
 import { Taste } from './Taste';
@@ -78,6 +87,11 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   const warOffen = useRef(offen);
   // Gesperrt lässt sie sich nicht übernehmen; dann gehört die gefüllte Taste einer anderen.
   const isBegonnen = offen && !optionen && !gesperrt && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  // Auch eine Wahl, die noch läuft oder abgelehnt wurde: Schlösse die Akte ganz, fiele es keinem auf.
+  // Ohne Aufräumen, denn auch das Verbergen der Akte räumte auf.
+  const isOffengeblieben = eingabe !== null && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  const akte = use(AkteEntwurfContext);
+  useEffect(() => akte?.melde(id, isOffengeblieben), [akte, id, isOffengeblieben]);
   const isLetzte = useIsLetzteEingabe(isBegonnen ? eingabe.entwurf : null);
 
   useLayoutEffect(() => {
@@ -141,29 +155,32 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   if (offen) {
     return (
       <div ref={huelle} className="ll-angabe-offen" onKeyDown={handleEscape}>
-        {optionen ? (
-          <>
-            <Wahl
+        {/* Die Angabe meldet selbst: Übernommen oder abgebrochen hält sie die Akte nicht mehr. */}
+        <AkteEntwurfContext value={null}>
+          {optionen ? (
+            <>
+              <Wahl
+                name={name}
+                wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
+                optionen={optionen}
+                onWahl={(neu) => void send(neu)}
+              />
+              {eingabe.fehler && (
+                <span role="alert" className="ll-angabe-fehler">
+                  {eingabe.fehler}
+                </span>
+              )}
+            </>
+          ) : (
+            <Feld
               name={name}
-              wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
-              optionen={optionen}
-              onWahl={(neu) => void send(neu)}
+              wert={eingabe.entwurf}
+              onWert={(entwurf) => setEingabe((e) => e && { ...e, entwurf })}
+              onUebernehmen={() => void send(eingabe.entwurf)}
+              fehler={eingabe.fehler}
             />
-            {eingabe.fehler && (
-              <span role="alert" className="ll-angabe-fehler">
-                {eingabe.fehler}
-              </span>
-            )}
-          </>
-        ) : (
-          <Feld
-            name={name}
-            wert={eingabe.entwurf}
-            onWert={(entwurf) => setEingabe((e) => e && { ...e, entwurf })}
-            onUebernehmen={() => void send(eingabe.entwurf)}
-            fehler={eingabe.fehler}
-          />
-        )}
+          )}
+        </AkteEntwurfContext>
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste

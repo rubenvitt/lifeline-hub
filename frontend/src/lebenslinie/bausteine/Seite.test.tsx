@@ -1,16 +1,20 @@
 import { Suspense, use, useRef, useState } from 'react';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation, useNavigate } from 'react-router';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
 import { renderMitProviders } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { RahmenPlatz } from '../rahmen/RahmenPlatz';
 import { SeiteProvider, useAngemeldeteSeite, useIsAlteSeite } from '../rahmen/SeiteContext';
 import { Akte } from './Akte';
+import { useAkteEntwurf } from './akteEntwurf';
 import { Angabe } from './Angabe';
+import { Feld } from './Feld';
 import { Seite } from './Seite';
+import { Taste } from './Taste';
+import { Wahl } from './Wahl';
 
 /**
  * Ob der Platz daneben oder statt des Inhalts steht, entscheidet die Container Query; jsdom kennt
@@ -26,10 +30,51 @@ afterEach(() => schmal.remove());
 
 const EINHEITEN = ['San-Zug', 'Logistiktrupp'];
 
-function Kraefte() {
+/** Eine Erfassung im Platz: Was sie schickt, erledigt `save`. */
+function EinheitBilden({ save }: { save: () => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [abschnitt, setAbschnitt] = useState<string | null>(null);
+  const { verwerfen } = useAkteEntwurf();
+  return (
+    <Akte
+      titel="Einheit bilden"
+      kopf={null}
+      fuss={
+        <>
+          <Taste onClick={() => void save().then(() => verwerfen())}>Speichern</Taste>
+          <Taste onClick={() => verwerfen()}>Verwerfen</Taste>
+        </>
+      }
+    >
+      <Feld name="Name" wert={name} onWert={setName} />
+      <Wahl
+        name="Abschnitt"
+        wert={abschnitt}
+        optionen={['Nord', 'Süd'].map((text) => ({ wert: text, text }))}
+        onWahl={setAbschnitt}
+      />
+    </Akte>
+  );
+}
+
+interface KraefteProps {
+  save?: () => Promise<void>;
+  setStatus?: () => Promise<void>;
+  /** Solange die Einheiten laden, gibt es noch keine Akte. */
+  daten?: Promise<void>;
+}
+
+function Kraefte({
+  save = () => Promise.resolve(),
+  setStatus = () => Promise.resolve(),
+  daten,
+}: KraefteProps) {
   const { search } = useLocation();
-  const { open, close } = usePlatzAdresse('/kraefte');
-  const nummer = new URLSearchParams(search).get('einheit');
+  const platz = usePlatzAdresse('/kraefte');
+  const { open } = platz;
+  const [isGeladen, setIsGeladen] = useState(!daten);
+  void daten?.then(() => setIsGeladen(true));
+  const nummer = isGeladen ? new URLSearchParams(search).get('einheit') : null;
   const name = nummer === null ? undefined : EINHEITEN[Number(nummer)];
   return (
     <Seite
@@ -39,6 +84,12 @@ function Kraefte() {
       inhalt={
         <>
           <input aria-label="Suche" />
+          <button type="button" onClick={() => open('/kraefte?neu')}>
+            Neu
+          </button>
+          <button type="button" onClick={() => open('/kraefte?einheit=0')}>
+            Fällig: San-Zug
+          </button>
           {EINHEITEN.map((e, i) => (
             <button
               key={e}
@@ -52,13 +103,23 @@ function Kraefte() {
         </>
       }
       platz={
-        name !== undefined && (
-          <Akte key={nummer} titel={name} kopf={null} fuss={null}>
-            <Angabe name="Aufgabe" wert="Betreuung" onUebernehmen={() => Promise.resolve()} />
-          </Akte>
+        search === '?neu' ? (
+          <EinheitBilden key="neu" save={save} />
+        ) : (
+          name !== undefined && (
+            <Akte key={nummer} titel={name} kopf={null} fuss={null}>
+              <Angabe name="Aufgabe" wert="Betreuung" onUebernehmen={() => Promise.resolve()} />
+              <Angabe
+                name="Status"
+                wert="frei"
+                optionen={['frei', 'gebunden'].map((text) => ({ wert: text, text }))}
+                onUebernehmen={setStatus}
+              />
+            </Akte>
+          )
         )
       }
-      onPlatzZu={close}
+      adresse={platz}
     />
   );
 }
@@ -76,6 +137,9 @@ function Rahmen({ children }: { children: React.ReactNode }) {
       </button>
       <button type="button" onClick={() => navigate(-1)}>
         Browser zurück
+      </button>
+      <button type="button" onClick={() => navigate('/kraefte?einheit=1')}>
+        Suche: Logistiktrupp
       </button>
       <output>{pathname + search}</output>
       <main>
@@ -143,50 +207,30 @@ describe('Platz neben dem Inhalt', () => {
 
   test('ohne Zeile geht der Fokus in den Inhalt, nie verloren', async () => {
     function OhneZeile() {
-      const [offen, setOffen] = useState(true);
+      const isOffen = useLocation().search !== '';
       return (
         <Seite
           titel="Kräfte"
           form="tafel"
           inhalt="Tafel"
-          platz={offen && <Akte titel="San-Zug" kopf={null} fuss={null} children={null} />}
-          onPlatzZu={() => setOffen(false)}
+          platz={
+            isOffen && <Akte key="1" titel="San-Zug" kopf={null} fuss={null} children={null} />
+          }
+          adresse={usePlatzAdresse('/')}
         />
       );
     }
-    renderSeite('/', <OhneZeile />);
+    renderSeite('/?einheit=1', <OhneZeile />);
     await userEvent.keyboard('{Escape}');
     expect(inhalt()).toHaveFocus();
   });
 
   test('auch mit einem Entwurf, der bleibt, kehrt der Fokus zum Auslöser zurück', async () => {
-    function Probe() {
-      const [offen, setOffen] = useState(false);
-      return (
-        <Seite
-          titel="Kräfte"
-          form="tafel"
-          inhalt={
-            <button type="button" onClick={() => setOffen(true)}>
-              Einheit bilden
-            </button>
-          }
-          platz={
-            offen && (
-              <Akte key="neu" titel="Einheit bilden" kopf={null} fuss={null}>
-                <input aria-label="Name" />
-              </Akte>
-            )
-          }
-          onPlatzZu={() => setOffen(false)}
-        />
-      );
-    }
-    renderSeite('/', <Probe />);
-    await userEvent.click(taste('Einheit bilden'));
+    renderSeite();
+    await userEvent.click(taste('Neu'));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'San{Escape}');
     expect(akte('Einheit bilden')).toBeNull();
-    expect(taste('Einheit bilden')).toHaveFocus();
+    expect(taste('Neu')).toHaveFocus();
   });
 
   test('ein Entwurf überlebt das Schließen und den Wechsel zu einer anderen Akte', async () => {
@@ -202,11 +246,162 @@ describe('Platz neben dem Inhalt', () => {
     expect(screen.getByRole('textbox', { name: 'Aufgabe' })).toHaveValue('Betreuung und Lage');
   });
 
-  test('eine Akte ohne Eingabe bleibt nach dem Schließen nicht im Baum', async () => {
+  test('nach Browser-Zurück geht der Fokus zur Zeile der Akte, nicht zum zuletzt Gedrückten', async () => {
     renderSeite();
     await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Logistiktrupp'));
+    await userEvent.click(taste('Browser zurück'));
+    expect(akte('San-Zug')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('San-Zug')).toHaveFocus();
+  });
+
+  test('auch über einen Link außerhalb der Seite geöffnet führt Schließen zur Zeile', async () => {
+    renderSeite();
+    await userEvent.click(taste('Suche: Logistiktrupp'));
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('gedrückt geöffnet geht er zurück, woher er kam, auch wenn es nicht die Zeile ist', async () => {
+    renderSeite();
+    await userEvent.click(taste('Fällig: San-Zug'));
+    await userEvent.keyboard('{Escape}');
+    expect(taste('Fällig: San-Zug')).toHaveFocus();
+  });
+
+  test('ohne `key` sagt es die Seite in der Entwicklung sofort', () => {
+    const stumm = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ohneKey = <Akte titel="San-Zug" kopf={null} fuss={null} children={null} />;
+    expect(() =>
+      renderSeite('/', <Seite titel="Kräfte" form="tafel" inhalt="Tafel" platz={ohneKey} />),
+    ).toThrow(/key/);
+    stumm.mockRestore();
+  });
+});
+
+describe('Eingaben einer geschlossenen Akte', () => {
+  const name = () => screen.getByRole('textbox', { name: 'Name' });
+  const isImBaum = () => document.querySelector('.ll-seite .ll-akte') !== null;
+
+  test('eine Wahl allein zählt als Eingabe und steht beim nächsten Öffnen noch da', async () => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Nord' }));
     await userEvent.click(taste('Schließen'));
-    expect(document.querySelector('.ll-akte')).toBeNull();
+    await userEvent.click(taste('Neu'));
+    expect(screen.getByRole('radio', { name: 'Nord' })).toBeChecked();
+  });
+
+  test('reines Ansehen hält die Akte nicht, auch eine nur geöffnete Angabe nicht', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    await userEvent.click(taste('Status frei'));
+    await userEvent.click(taste('Schließen'));
+    expect(isImBaum()).toBe(false);
+  });
+
+  test('eine übernommene oder abgebrochene Angabe hält sie nicht mehr', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Aufgabe' }), '!{Enter}');
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Aufgabe' }), '!{Escape}');
+    await userEvent.click(taste('Schließen'));
+    expect(isImBaum()).toBe(false);
+  });
+
+  test('wird eine Wahl erst nach dem Schließen abgelehnt, steht der Grund beim nächsten Öffnen da', async () => {
+    let lehneAb!: (e: Error) => void;
+    const setStatus = () => new Promise<void>((_, nein) => (lehneAb = nein));
+    renderSeite('/kraefte', <Kraefte setStatus={setStatus} />);
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Status frei'));
+    // Der Riegel hält den zweiten Klick eines Doppelklicks 400 ms lang ab.
+    await waitFor(async () => {
+      await userEvent.click(screen.getByRole('radio', { name: 'gebunden' }));
+      expect(lehneAb).toBeDefined();
+    });
+    await userEvent.click(taste('Schließen'));
+    await act(async () => lehneAb(new Error('Server nicht erreichbar')));
+    await userEvent.click(taste('San-Zug'));
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+  });
+
+  test('Fremdes in der Akte meldet sich selbst', async () => {
+    function Fremd() {
+      const { begin } = useAkteEntwurf();
+      return <input aria-label="Fremd" onChange={begin} />;
+    }
+    function Probe() {
+      const adresse = usePlatzAdresse('/');
+      const isOffen = useLocation().search !== '';
+      return (
+        <Seite
+          titel="Kräfte"
+          form="tafel"
+          inhalt={
+            <button type="button" onClick={() => adresse.open('/?neu')}>
+              Neu
+            </button>
+          }
+          platz={
+            isOffen && (
+              <Akte key="neu" titel="Neu" kopf={null} fuss={null}>
+                <Fremd />
+              </Akte>
+            )
+          }
+          adresse={adresse}
+        />
+      );
+    }
+    renderSeite('/', <Probe />);
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(screen.getByLabelText('Fremd'), 'x');
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(taste('Neu'));
+    expect(screen.getByLabelText('Fremd')).toHaveValue('x');
+  });
+
+  test.each(['Speichern', 'Verwerfen'])('nach „%s“ beginnt „Neu“ leer', async (wie) => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste(wie));
+    expect(akte('Einheit bilden')).toBeNull();
+    expect(adresse()).toBe('/kraefte');
+    await waitFor(() => expect(taste('Neu')).toHaveFocus());
+    expect(isImBaum()).toBe(false);
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('wer beim Speichern schon weiter ist, behält seine Akte; das Gespeicherte ist weg', async () => {
+    let fertig!: () => void;
+    renderSeite('/kraefte', <Kraefte save={() => new Promise((r) => (fertig = r))} />);
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste('Speichern'));
+    await userEvent.click(taste('Logistiktrupp'));
+    await act(async () => fertig());
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte?einheit=1');
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('außerhalb einer Akte gerufen, sagt es der Haken sofort', () => {
+    const stumm = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Falsch() {
+      useAkteEntwurf();
+      return null;
+    }
+    expect(() => renderSeite('/', <Falsch />)).toThrow(/Akte/);
+    stumm.mockRestore();
   });
 });
 
@@ -330,6 +525,55 @@ describe('Alarme im Platz', () => {
     await userEvent.tab();
     expect(taste('Bereiche')).toHaveFocus();
     expect(alarme()).toBeNull();
+  });
+});
+
+describe('Alarme vor der Akte', () => {
+  test('kommt die Akte erst mit den Daten, bleiben sie, und der Fokus in ihnen', async () => {
+    let geladen!: () => void;
+    const daten = new Promise<void>((r) => (geladen = r));
+    renderSeite('/kraefte?einheit=1', <Kraefte daten={daten} />);
+    await userEvent.click(taste('Alarme 2'));
+    await act(async () => geladen());
+    expect(alarme()).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('Alarme 2')).toHaveFocus();
+    // Die Akte hat niemand gedrückt: Ihr Schließen führt zur Zeile, nicht zu den Alarmen.
+    await userEvent.click(taste('Schließen'));
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('ein Druck auf die Zeile der verdeckten Akte holt sie nach vorn', async () => {
+    renderSeite();
+    await userEvent.click(taste('Logistiktrupp'));
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Logistiktrupp'));
+    expect(alarme()).toBeNull();
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte?einheit=1');
+  });
+
+  test('zusammen: Eingabe, Alarme davor, andere Akte, Schließen, Speichern', async () => {
+    renderSeite();
+    const name = () => screen.getByRole('textbox', { name: 'Name' });
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Logistiktrupp'));
+    expect(alarme()).toBeNull();
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(adresse()).toBe('/kraefte');
+    expect(taste('Logistiktrupp')).toHaveFocus();
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Neu'));
+    expect(akte('Einheit bilden')).toHaveFocus();
+    expect(name()).toHaveValue('San-Zug 2');
+    await userEvent.click(taste('Speichern'));
+    expect(adresse()).toBe('/kraefte');
+    await waitFor(() => expect(taste('Neu')).toHaveFocus());
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
   });
 });
 

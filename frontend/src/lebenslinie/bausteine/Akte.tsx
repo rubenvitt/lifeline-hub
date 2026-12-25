@@ -45,8 +45,8 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: A
     const akte = flaeche.current!;
     // Läuft der Effekt ein zweites Mal (StrictMode), steht der Fokus schon in der Akte.
     if (!akte.contains(document.activeElement))
-      ziel.current = ausloeser?.current ?? letzterAusloeser();
-    akte.focus({ preventScroll: true });
+      ziel.current = ausloeser?.current ?? (lage.isOhneAusloeser ? null : letzterAusloeser());
+    if (!lage.isHinten) akte.focus({ preventScroll: true });
     return () => {
       // Der Fokus ging mit der Akte verloren oder steht noch in ihr, wenn die `Seite` sie nur
       // verbirgt. Steht er woanders, arbeitet dort jemand.

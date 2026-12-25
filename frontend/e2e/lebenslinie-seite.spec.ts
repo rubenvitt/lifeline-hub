@@ -18,6 +18,11 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • ohne `--ll-platz-tiefer` in `usePlatzHoehe.ts` → „zwischen Kopf und Bereichen“
 //  • ohne `isGleicheSeite` in `RollWiederherstellung.tsx` → „rollt nicht“
 //  • ohne `scrollTo` in `Seite.tsx` → „Rollstand“
+//  • ohne `getRollZiel` in `Seite.tsx`, ohne `isPlatzOffen` in `RollWiederherstellung.tsx` → „erst
+//    nach dem Zeichnen kommen“
+//  • ohne `platzHerkunft` in `isGleicheSeite` → „verlinkte Akte“
+//  • ohne `scrollIntoView` in `Seite.tsx` → „Zeile im Bild“
+//  • ohne `raeume` in `Seite.tsx` → „hinter den Alarmen“
 //  • ohne die letzte Regel in `Seite.css` → „eine gefüllte Taste“
 
 let einsatzId: string;
@@ -67,6 +72,12 @@ const einheit = (page: Page, nr: number) =>
 const rollstand = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 const quer = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Ab dem nächsten Einhängen kommen die Einheiten erst mit {@link releaseData}. */
+const waitForData = (page: Page) =>
+  page.evaluate(() => sessionStorage.setItem('probe-warten', '1'));
+const releaseData = (page: Page) =>
+  page.evaluate(() => void window.dispatchEvent(new Event('probe-daten')));
 
 const box = async (ziel: Locator) => {
   const b = await ziel.boundingBox();
@@ -229,6 +240,85 @@ test('am Handy steht die Liste nach „zurück“ auf ihrem Rollstand, auch wenn
   await page.getByRole('button', { name: 'zurück', exact: true }).click();
   await expect(einheit(page, 14)).toBeFocused();
   expect(await rollstand(page)).toBe(700);
+});
+
+for (const weg of ['neu geladen', 'von einer anderen Seite zurück'] as const) {
+  test(`am Handy hält der Rollstand auch, wenn die Daten erst nach dem Zeichnen kommen: ${weg}`, async ({
+    page,
+  }) => {
+    await open(page, 390, 844, 'komfortabel');
+    await waitForData(page);
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await expect.poll(() => rollstand(page)).toBe(900);
+    await einheit(page, 18).click();
+    const akte = page.getByRole('complementary', { name: 'Einheit 18' });
+    await expect(akte).toBeFocused();
+    if (weg === 'neu geladen') await page.reload();
+    else {
+      await page.getByRole('button', { name: 'Zur anderen Seite' }).click();
+      await expect(inhalt(page)).toHaveCount(0);
+      await page.goBack();
+    }
+    await expect(inhalt(page)).toBeVisible();
+    await expect(einheit(page, 18)).toHaveCount(0);
+    await releaseData(page);
+    await expect(akte).toBeFocused();
+    await page.getByRole('button', { name: 'zurück', exact: true }).click();
+    await expect(inhalt(page)).toBeVisible();
+    await expect(einheit(page, 18)).toBeFocused();
+    expect(await rollstand(page)).toBe(900);
+  });
+}
+
+test('neben einer verlinkten Akte und nach einem Filter rollt die Liste beim Öffnen nicht', async ({
+  page,
+}) => {
+  await open(page, 1440, 800, 'kompakt', '?einheit=1');
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => rollstand(page)).toBe(400);
+  await einheit(page, 15).click();
+  await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeFocused();
+  expect(await rollstand(page)).toBe(400);
+  // Der Filter ersetzt den Eintrag und nimmt ihm den `state`.
+  await page.evaluate(() =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Nur offene')!.click(),
+  );
+  await expect(page).toHaveURL(/offen=1/);
+  await einheit(page, 17).click();
+  await expect(page.getByRole('complementary', { name: 'Einheit 17' })).toBeFocused();
+  expect(await rollstand(page)).toBe(400);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/material\?offen=1$/);
+  await expect(einheit(page, 17)).toBeFocused();
+  expect(await rollstand(page)).toBe(400);
+});
+
+test('am Handy steht nach einem Link und „zurück“ die Zeile im Bild', async ({ page }) => {
+  await open(page, 390, 844, 'komfortabel', '?einheit=35');
+  await page.getByRole('button', { name: 'zurück', exact: true }).click();
+  await expect(einheit(page, 36)).toBeFocused();
+  await expect(einheit(page, 36)).toBeInViewport({ ratio: 1 });
+  // Auch nicht unter der Leiste der Bereiche: Dort landete der Druck auf ihr.
+  await einheit(page, 36).click({ trial: true });
+});
+
+test('eine Akte hinter den Alarmen drängt sich nicht vor; ein Druck auf ihre Zeile holt sie', async ({
+  page,
+}) => {
+  await open(page, 1440, 800, 'kompakt');
+  await waitForData(page);
+  await page.goto(`/einsaetze/${einsatzId}/material?einheit=4`);
+  await page.getByRole('button', { name: 'Alarme öffnen' }).click();
+  const alarme = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+  await expect(alarme).toBeFocused();
+  await releaseData(page);
+  const akte = page.getByRole('complementary', { name: 'Einheit 5' });
+  await expect(page.locator('.ll-akte-titel', { hasText: 'Einheit 5' })).toBeAttached();
+  await expect(alarme).toBeFocused();
+  await expect(akte).toHaveCount(0);
+  await einheit(page, 5).click();
+  await expect(alarme).toHaveCount(0);
+  await expect(akte).toBeFocused();
 });
 
 test('Alarme verdrängen die Akte, und immer ist nur eine Taste gefüllt', async ({ page }) => {

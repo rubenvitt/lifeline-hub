@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { Akte, Seite, Tafel, Taste } from '../src/lebenslinie/bausteine';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Akte, Feld, Seite, Tafel, Taste } from '../src/lebenslinie/bausteine';
 import { RahmenPlatz } from '../src/lebenslinie/rahmen/RahmenPlatz';
 import { useUmstaende } from '../src/lebenslinie/rahmen/useUmstaende';
 import { usePlatzAdresse } from '../src/routing/platzAdresse';
@@ -9,7 +9,8 @@ import { usePlatzAdresse } from '../src/routing/platzAdresse';
  * Musterseite für `lebenslinie-seite.spec.ts`: eine Tafel mit Akte im Seitenplatz, wie sie eine neue
  * Seite baut. Solange keine Seite der App `Seite` benutzt, liefert die Spec sie anstelle von
  * „Material“ aus; Rahmen, Router und CSS sind die der App. Mit `?alt` steht dort Inhalt ohne
- * `Seite`, wie auf jeder alten Seite.
+ * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
+ * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf.
  */
 const EINHEITEN = Array.from({ length: 40 }, (_, i) => `Einheit ${i + 1}`);
 
@@ -51,9 +52,18 @@ export default function SeiteProbe() {
 }
 
 function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
-  const [suche] = useSearchParams();
-  const { open, close } = usePlatzAdresse(location.pathname);
-  const nummer = suche.get('einheit');
+  const [suche, setSuche] = useSearchParams();
+  const filter = suche.has('offen') ? '?offen=1' : '';
+  const adresse = usePlatzAdresse(location.pathname + filter);
+  const [isGeladen, setIsGeladen] = useState(sessionStorage.getItem('probe-warten') === null);
+  useEffect(() => {
+    const listener = () => setIsGeladen(true);
+    window.addEventListener('probe-daten', listener);
+    return () => window.removeEventListener('probe-daten', listener);
+  }, []);
+  const navigate = useNavigate();
+  const [bemerkung, setBemerkung] = useState('');
+  const nummer = isGeladen ? suche.get('einheit') : null;
   return (
     <Seite
       titel="Kräfte"
@@ -65,6 +75,9 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
           <button type="button" id="alarme" onClick={(e) => onAlarme(e.currentTarget)}>
             Alarme öffnen
           </button>
+          <button type="button" onClick={() => setSuche(toggleFilter, { replace: true })}>
+            Nur offene
+          </button>
           <Tafel
             spalten={['Nord', 'Süd', 'Ost', 'West'].map((titel) => ({
               key: titel,
@@ -74,13 +87,16 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
             }))}
             block={(spalte) =>
               spalte === 'Nord' &&
+              isGeladen &&
               EINHEITEN.map((name, i) => (
                 <button
                   key={name}
                   id={`einheit-${i}`}
                   type="button"
                   className="ll-taste"
-                  onClick={() => open(`${location.pathname}?einheit=${i}`)}
+                  onClick={() =>
+                    adresse.open(`${location.pathname}${filter ? `${filter}&` : '?'}einheit=${i}`)
+                  }
                 >
                   {name}
                 </button>
@@ -101,7 +117,8 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
               </Taste>
             }
           >
-            <input aria-label="Bemerkung" />
+            <Feld name="Bemerkung" wert={bemerkung} onWert={setBemerkung} />
+            <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>
             <Tafel
               spalten={['11-1', '11-2'].map((titel) => ({
                 key: titel,
@@ -115,10 +132,16 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
           </Akte>
         )
       }
-      onPlatzZu={close}
+      adresse={adresse}
     />
   );
 }
+
+const toggleFilter = (suche: URLSearchParams) => {
+  if (suche.has('offen')) suche.delete('offen');
+  else suche.set('offen', '1');
+  return suche;
+};
 
 const Lang = ({ zeilen }: { zeilen: number }) =>
   Array.from({ length: zeilen }, (_, i) => <p key={i}>Zeile {i + 1}</p>);

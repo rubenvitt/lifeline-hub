@@ -4,7 +4,12 @@ import { StrictMode } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import RollWiederherstellung from './RollWiederherstellung';
 import { platzStand } from '../routing/platzAdresse';
-import { merkeRolle, ROLL_FRIST_MS, rollGedaechtnisRaeumen } from '../routing/rollGedaechtnis';
+import {
+  getRollZiel,
+  merkeRolle,
+  ROLL_FRIST_MS,
+  rollGedaechtnisRaeumen,
+} from '../routing/rollGedaechtnis';
 
 /** Ein `ResizeObserver`, dessen Rückrufe der Test selbst auslöst. */
 const beobachter: Array<() => void> = [];
@@ -284,6 +289,44 @@ describe('RollWiederherstellung (LLH-1826)', () => {
       rolle(0);
       await act(() => router.navigate(-1));
       expect(scrollTo).toHaveBeenLastCalledWith(0, 1600);
+    });
+
+    it('auch die erste, die neben einer verlinkten Akte aufgeht, rollt nicht', async () => {
+      hoehe_ = 3000;
+      const von = '/einheit/1?frage=offen';
+      const router = starte([von]);
+      rolle(1400);
+      scrollTo.mockClear();
+      await act(() =>
+        router.navigate('/liste?einheit=22', { state: platzStand('/liste', { herkunft: von }) }),
+      );
+      rolle(1700);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('das Ziel in der Adresse ist die Akte: Die Liste bekommt ihren Rollstand trotzdem', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      await act(() => router.navigate('/liste?einheit=5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/anders'));
+      rolle(0);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 1600);
+    });
+
+    it('nennt das Ziel, bis es erreicht oder aufgegeben ist', async () => {
+      await hinUndZurueck();
+      expect(getRollZiel()).toBe(1400);
+      wachse(3000);
+      expect(getRollZiel()).toBeUndefined();
+    });
+
+    it('nach einer eigenen Eingabe gibt es kein Ziel mehr', async () => {
+      await hinUndZurueck();
+      act(() => void window.dispatchEvent(new Event('wheel')));
+      expect(getRollZiel()).toBeUndefined();
     });
   });
 });
