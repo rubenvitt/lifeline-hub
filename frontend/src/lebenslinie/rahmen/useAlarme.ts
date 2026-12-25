@@ -25,6 +25,7 @@ import { isNach, type Nummer } from '../../alarm/reihenfolge';
 import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
+import { naechsteMarkenKeys } from '../../fuehrung/useNaechsteMarken';
 import { useLiveUnterbrochen } from '../../live/liveStatusStore';
 import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -119,7 +120,7 @@ export interface Alarme {
   reload: () => void;
 }
 
-type AbfrageStand = Parameters<typeof isStandVeraltet>[0] & { dataUpdatedAt: number };
+export type AbfrageStand = Parameters<typeof isStandVeraltet>[0] & { dataUpdatedAt: number };
 
 function uebernahmeVon(
   bezuege: readonly TakeoverReference[],
@@ -240,6 +241,9 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
       einsatzKeys.alarme(einsatzId),
       einsatzKeys.uebernahmen(einsatzId),
       einsatzKeys.benachrichtigungVerlauf(einsatzId),
+      // Die Zeitlinie misst mit `isAlt` am selben Strom.
+      einsatzKeys.etbTimelines(einsatzId),
+      ...naechsteMarkenKeys(einsatzId),
     ])
       void qc.invalidateQueries({ queryKey: key });
   }, [isUnterbrochen, vorher, qc, einsatzId]);

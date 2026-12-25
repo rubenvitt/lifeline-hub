@@ -1281,7 +1281,9 @@ export const einsatzKeys = {
   // genau, was die Liste zeigt.
   etbZaehler: <F>(einsatzId: number, filter: F) =>
     [EINSATZ_KEYS.etb, einsatzId, 'zaehler', filter] as const,
-  // Einträge je fünf Minuten, unter demselben Prefix: jedes `etb`-Ereignis zählt neu.
+  // Einträge je fünf Minuten, unter demselben Prefix: jedes `etb`-Ereignis zählt neu. Jede Stunde
+  // hat ihr eigenes Fach; `etbTimelines(id)` trifft als Präfix alle.
+  etbTimelines: (einsatzId: number) => [EINSATZ_KEYS.etb, einsatzId, 'timeline'] as const,
   etbTimeline: (einsatzId: number, from: string, to: string) =>
     [EINSATZ_KEYS.etb, einsatzId, 'timeline', from, to] as const,
 

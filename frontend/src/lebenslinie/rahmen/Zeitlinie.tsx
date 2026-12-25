@@ -19,6 +19,7 @@ import {
 } from './useZeitlinie';
 import {
   MASSE,
+  UNVOLLSTAENDIG,
   baueZeitlinie,
   computeFenster,
   describeFehlt,
@@ -261,7 +262,9 @@ function Zeichnung({
   /** Grundlinie der Schrift in der oberen und der unteren Zeile. */
   const oben = schrift;
   const unten = hoehe - 3;
-  const { jetzt, jetztX, bekanntX, stand } = bild;
+  const { jetzt, jetztX, bekanntX, stand, hinweise } = bild;
+  const { links, rechts } = hinweise;
+  const isKurz = rechts?.text === UNVOLLSTAENDIG;
   return (
     <svg className="ll-zeitlinie-bild" width={breite} height={hoehe} aria-hidden="true">
       {bild.stunden.map(({ x, text }) => (
@@ -297,17 +300,25 @@ function Zeichnung({
           {stand.text}
         </text>
       )}
-      {bild.hinweise.map((h) => (
-        <text
-          key={h.text}
-          className="ll-zeitlinie-hinweis"
-          x={h.x === 0 ? 0 : breite}
-          y={oben}
-          textAnchor={h.x === 0 ? 'start' : 'end'}
-        >
-          {h.text}
+      {links && (
+        <text className="ll-zeitlinie-hinweis" x={links.x} y={oben}>
+          {links.text}
         </text>
-      ))}
+      )}
+      {rechts && (
+        <g className="ll-zeitlinie-hinweis">
+          {isKurz && (
+            <path transform={`translate(${rechts.x + 15} ${zeile / 2 - 3})`} d={ZEICHEN.achtung} />
+          )}
+          <text
+            x={isKurz ? rechts.x + 25 : rechts.x + rechts.breite}
+            y={oben}
+            textAnchor={isKurz ? 'start' : 'end'}
+          >
+            {rechts.text}
+          </text>
+        </g>
+      )}
       <path className="ll-zeitlinie-jetzt" d={`M${jetztX} ${zeile}V${grund + 4}`} />
       <rect
         className="ll-zeitlinie-jetzt-grund"
@@ -357,7 +368,10 @@ function Marken({
   onNavigate: (pfad: string) => void;
 }) {
   // Der Halt beginnt beim Nächsten: Dorthin will, wer mit Tab hineingeht.
-  const { reihe, glied } = useReihe(striche.findIndex((s) => s.isKuenftig));
+  const { reihe, glied } = useReihe(
+    striche.findIndex((s) => s.isKuenftig),
+    striche.length,
+  );
   if (striche.length === 0) return null;
   return (
     <ul className="ll-marken" {...reihe}>
@@ -518,7 +532,10 @@ function Markenblatt({
   );
 }
 
-/** Am Handy eine Zeile: das Nächste, daneben, wie viel überfällig ist. */
+/** So lang darf der Satz über das Fehlende am Handy sein: Zwei Zeilen neben „Eintragen“. */
+const HANDY_SATZ = 48;
+
+/** Am Handy eine Zeile: das Nächste, darunter, wie viel überfällig ist und ob etwas fehlt. */
 function Handyzeile({ einsatz, freigaben, isGescheitert, onNavigate }: InnenProps) {
   const jetzt = useMinutenTakt();
   const { konventionen } = useAnzeigeKonventionen();
@@ -528,29 +545,51 @@ function Handyzeile({ einsatz, freigaben, isGescheitert, onNavigate }: InnenProp
   const offen = marken.filter((m) => m.isOffen);
   const gezeigt = naechste ?? offen[0];
 
-  if (!gezeigt)
+  if (!gezeigt) {
+    const satz = describeFehlt(fehlt) || 'Nichts Weiteres vorgemerkt.';
     return (
       <p className="ll-zeitlinie-zeile">
-        {isLaden
-          ? 'Termine werden geladen.'
-          : describeFehlt(fehlt) || 'Nichts Weiteres vorgemerkt.'}
+        <span className="ll-zeitlinie-satz">
+          {isLaden
+            ? 'Termine werden geladen.'
+            : satz.length > HANDY_SATZ
+              ? `Termine ${UNVOLLSTAENDIG}.`
+              : satz}
+        </span>
       </p>
     );
-  return (
-    <MarkenLink pfad={gezeigt.pfad} klasse="ll-zeitlinie-zeile" onNavigate={onNavigate}>
-      <span className="ll-zeitlinie-naechste">
-        {naechste ? `Als Nächstes ${nenne(naechste)}` : describeOffen(offen, nenne)}
-      </span>
-      {naechste && offen.length > 0 ? (
-        <span
-          className="ll-zeitlinie-offen"
-          data-ton={offen.some((m) => m.ton === 'alarm') ? 'alarm' : 'achtung'}
-        >
-          {describeOffen(offen)}
+  }
+  // Kommt etwas dazu, steht es darunter: Daneben wäre am schmalen Schirm kein Platz für beides.
+  const hasRest = fehlt.length > 0 || (!!naechste && offen.length > 0);
+  if (!hasRest)
+    return (
+      <MarkenLink pfad={gezeigt.pfad} klasse="ll-zeitlinie-zeile" onNavigate={onNavigate}>
+        <span className="ll-zeitlinie-satz ll-zeitlinie-naechste">
+          {naechste ? `Als Nächstes ${nenne(naechste)}` : describeOffen(offen, nenne)}
         </span>
-      ) : (
-        fehlt.length > 0 && <span className="ll-zeitlinie-luecke">unvollständig</span>
-      )}
+      </MarkenLink>
+    );
+  return (
+    <MarkenLink
+      pfad={gezeigt.pfad}
+      klasse="ll-zeitlinie-zeile ll-zeitlinie-zu-zweit"
+      onNavigate={onNavigate}
+    >
+      <span className="ll-zeitlinie-naechste">
+        {naechste && <span className="ll-nur-vorlesen">Als Nächstes </span>}
+        {nenne(gezeigt)}
+      </span>{' '}
+      <span className="ll-zeitlinie-rest">
+        {offen.length > 0 && (
+          <span
+            className="ll-zeitlinie-offen"
+            data-ton={offen.some((m) => m.ton === 'alarm') ? 'alarm' : 'achtung'}
+          >
+            {describeOffen(offen)}
+          </span>
+        )}{' '}
+        {fehlt.length > 0 && <span className="ll-zeitlinie-luecke">{UNVOLLSTAENDIG}</span>}
+      </span>
     </MarkenLink>
   );
 }

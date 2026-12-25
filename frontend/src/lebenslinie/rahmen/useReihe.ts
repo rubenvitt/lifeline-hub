@@ -3,11 +3,12 @@ import { focusTarget } from '../bausteine/focusTarget';
 
 /**
  * Eine waagerechte Reihe mit einem Halt für Tab: Pfeil links und rechts, Pos1 und Ende gehen darin
- * weiter. Der Halt ist der aktuelle Eintrag, bis der Fokus in der Reihe wandert.
+ * weiter. Der Halt ist der aktuelle Eintrag, bis der Fokus in der Reihe wandert. Er liegt nie hinter
+ * dem Ende, auch wenn die Reihe unter dem Fokus kürzer wird: Sonst käme Tab nicht mehr hinein.
  */
-export function useReihe(aktuell: number) {
+export function useReihe(aktuell: number, laenge: number) {
   const [fokus, setFokus] = useState<number | null>(null);
-  const halt = fokus ?? Math.max(aktuell, 0);
+  const halt = Math.max(Math.min(fokus ?? aktuell, laenge - 1), 0);
   return {
     reihe: {
       onKeyDown: (e: KeyboardEvent<HTMLElement>) => {

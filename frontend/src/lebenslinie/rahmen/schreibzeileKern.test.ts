@@ -52,6 +52,8 @@ describe('planeUnten', () => {
   it('ohne „Eintragen“ steht die Linie so früh wie sonst', () => {
     const ohne = { hasEintragen: false };
     expect(plane('maus', 1440, 500, ohne)).toEqual([true, null]);
+    expect(plane('hand', 1440, 540, ohne)).toEqual([true, null]);
+    expect(plane('hand', 1440, 539, ohne)).toEqual([false, null]);
     expect(plane('handschuh', 1440, 720, ohne)).toEqual([true, null]);
     expect(plane('hand', 390, 844, ohne)).toEqual([true, null]);
   });

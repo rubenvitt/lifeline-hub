@@ -78,6 +78,8 @@ export interface Marke {
    * Ablösungsmarke fasst mehrere Schichten zusammen) und Unwetter (Warnungen tragen keine id).
    */
   id: number | null;
+  /** Nur bei der Ablösung: ihre Schichten. */
+  bezugIds?: readonly number[];
   zeit: string;
   text: string;
   ton: MarkenTon;
@@ -170,6 +172,7 @@ export function naechsteMarken(
     key: string;
     art: MarkenArt;
     id: number | null;
+    bezugIds?: readonly number[];
     zeit: string;
     text: string;
     /** Nur Erinnerung und Bestätigungsfrist: der Server meldet sie fällig (`ist_faellig`), auch
@@ -224,7 +227,14 @@ export function naechsteMarken(
     }
   }
   for (const m of abloesungsMarken(abloesungen)) {
-    roh.push({ key: m.key, art: 'abloesung', id: null, zeit: m.zeit, text: m.text });
+    roh.push({
+      key: m.key,
+      art: 'abloesung',
+      id: null,
+      bezugIds: m.ids,
+      zeit: m.zeit,
+      text: m.text,
+    });
   }
   if (zeitpunkt(naechsteLagebesprechung)) {
     roh.push({

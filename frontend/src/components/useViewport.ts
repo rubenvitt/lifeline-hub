@@ -19,7 +19,7 @@ import type { Breakpoint } from 'antd';
  ── Ein Satz Hörer für die ganze Seite (LFH-947) ───────────────────────────────────────
  * Die Abfragen leben in EINEM modulweiten Store (`useSyncExternalStore`): sieben Breiten aus
  * antds Schwellen (`theme.getDesignToken()`, dieselbe Karte wie `Grid.useBreakpoint`) und die
- * Zeigerfrage, `istRechner`, dazu sieben Höhenfragen ({@link HOEHEN}), also höchstens 16 Hörer, egal
+ * Zeigerfrage, `istRechner`, dazu acht Höhenfragen ({@link HOEHEN}), also höchstens 17 Hörer, egal
  * wie viele Zeilen fragen. Vorher hing jede
  * Zeitachsenzeile 8 eigene an (`Grid.useBreakpoint` baut seinen Beobachter je Instanz). Der
  * Store hängt sich beim ersten Abonnenten an und beim letzten ab; der Snapshot ist ein
@@ -85,7 +85,7 @@ export const NIEDRIG_UNTER = { kompakt: 320, komfortabel: 500, handschuh: 740 } 
  * Alle Höhen, nach denen jemand fragt: die der ETB-Erfassung und die von Zeitlinie und Schreibzeile
  * (`lebenslinie/rahmen/schreibzeileKern.ts`).
  */
-const HOEHEN = [320, 500, 640, 720, 740, 760, 1000] as const;
+const HOEHEN = [320, 500, 540, 640, 720, 740, 760, 1000] as const;
 const NIEDRIG_ABFRAGEN = HOEHEN.map((h) => `(max-height: ${h - 1}px)`);
 
 /** Die Schwelle zur Steuerhöhe einer Dichte. */

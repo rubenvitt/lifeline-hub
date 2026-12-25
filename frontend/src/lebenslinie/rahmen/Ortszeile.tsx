@@ -181,7 +181,10 @@ function Module({
   punkte: readonly ModulPunkt[];
   modul: string | null;
 }) {
-  const { reihe, glied } = useReihe(punkte.findIndex((p) => p.key === modul));
+  const { reihe, glied } = useReihe(
+    punkte.findIndex((p) => p.key === modul),
+    punkte.length,
+  );
   return (
     <nav className="ll-ort-module" aria-label="Module" {...reihe}>
       {punkte.map((p, i) => {

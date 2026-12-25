@@ -240,6 +240,8 @@ describe('Nächste Marken', () => {
       ['abloesung', 'Ablösung Deichwache Nord, 2 Einheiten', 'achtung'],
       ['abloesung', 'Ablösung Florian 3', 'neutral'],
     ]);
+    // Zu welchen Schichten sie gehört: Ein Alarm meint eine davon.
+    expect(r.marken.map((m) => m.bezugIds)).toEqual([[1, 2], [3]]);
   });
 
   it('führt angekündigte Unwetterwarnungen als Marke bis zu ihrem Beginn (LFH-663)', () => {

@@ -146,16 +146,26 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
   Einsatzes, außer auf Druckansichten, Einstellungen und Zählflächen (`hasZeitlinie`), und nur, wo Festes
-  mit ihr höchstens ein Viertel der Höhe nimmt (`minHoehe`; mit Handschuh nur am Rechner, und dort
+  mit ihr höchstens ein Viertel der Höhe nimmt, mit Alarm ein Drittel (`minHoehe`; mit Handschuh nur am Rechner, und dort
   mit der Schreibzeile darunter erst ab `RECHNER_AB`). Eine neue
   Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
   - **Nie ein freier Text:** Texte von Aufträgen, Erinnerungen und Meldungen können einen
     Personennamen tragen. Eine neue Art von Marke bekommt ein Wort in `WORT`.
   - **Unbekannt ist nicht leer:** „Noch nichts eingetragen“ und „Nichts Weiteres vorgemerkt“ stehen
     nur, wenn jede Quelle geantwortet hat; sonst nennt der Satz, was fehlt. Ohne Netz oder Live-Strom
-    endet, was war, bei „Stand 1432“.
+    endet, was war, bei „Stand 1432“; ob ein Stand alt ist, sagt `isAlt` aus `useAlarmeImRahmen`.
+  - **Dass rechts etwas fehlt, steht immer da:** Sein Platz geht vor Überfälligem und wird mit dem Wort
+    des nächsten Termins zusammen gesucht; reicht er nicht für den Satz, steht „unvollständig“ da. Am
+    Handy steht es mit dem Überfälligen unter dem Termin, und dort kürzt sich nur dessen Wort.
+  - **Ein Ziel wird nie schmaler als seine Hand braucht** (36, 48, 72 px): Marken, die näher stehen als
+    `abstand` in `MASSE` (36, 58, 88 px), werden eine mit Zahl.
   - **Ihr Ausschnitt wechselt nur zur vollen Stunde**, die Zählung fragt immer dieselben 24 h. Hinge
     ihr Schlüssel an „jetzt“ oder an der nächsten Marke, fragte jeder offene Einsatz jede Minute neu.
+    Ohne Netz zeigt die neue Stunde die vorige Zählung, so lange wie jedes Lagebild
+    (`HOECHSTLIEGEZEIT_MS`); mit eigener Antwort räumt sie alle anderen weg (`useRaeumeAlte`).
+  - **Ein Alarm, der eine Frist der Linie meint, ist keine zweite Marke:** Eine neue Art mit eigenem
+    Alarm steht in `ALARM_BEZUG`. Eine neue Quelle der Marken steht auch in `naechsteMarkenKeys`, sonst
+    bleibt sie nach einer Unterbrechung „nicht aktuell“.
   - Was sie zeichnet, liest niemand vor: Jede neue Angabe steht auch in `describeZeitlinie`.
 - **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
   einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts

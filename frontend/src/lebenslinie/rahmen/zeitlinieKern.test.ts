@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import type { Marke } from '../../fuehrung/naechsteMarken';
 import {
+  MASSE,
+  UNVOLLSTAENDIG,
   baueZeitlinie,
   computeFenster,
+  describeFehlt,
   describeZeitlinie,
   hasZeitlinie,
   linienMarken,
@@ -44,9 +47,7 @@ const linie = (over: Partial<ZeitlinieEingabe> = {}) =>
     marken: [],
     jetzt: JETZT,
     breite: 1200,
-    ziel: 36,
-    abstand: 8,
-    schrift: 14,
+    ...MASSE.maus,
     konventionen: BERLIN,
     ...over,
   });
@@ -142,32 +143,50 @@ describe('baueZeitlinie: was war', () => {
 });
 
 describe('baueZeitlinie: Marken', () => {
-  it('Marken unter 8 px Abstand werden eine mit Zahl, ab 8 px bleiben es zwei', () => {
+  it('an der Maus werden Marken unter 36 px Abstand eine mit Zahl, ab 36 px bleiben es zwei', () => {
     const a = utc('2026-09-21 19:00:00');
-    const [enge] = linie({ marken: [marke(a), marke(a + 3 * MIN)] }).striche;
-    expect(enge.marken).toHaveLength(2);
-    expect(linie({ marken: [marke(a), marke(a + 3 * MIN)] }).striche).toHaveLength(1);
-    expect(linie({ marken: [marke(a), marke(a + 4 * MIN)] }).striche).toHaveLength(2);
+    const zahlen = (minuten: number) =>
+      linie({ marken: [marke(a), marke(a + minuten * MIN)] }).striche.map((s) => s.marken.length);
+    expect(zahlen(17)).toEqual([2]);
+    expect(zahlen(18)).toEqual([1, 1]);
   });
 
   it('mehrere Enge verketten sich nicht: Gemessen wird ab der ersten', () => {
     const a = utc('2026-09-21 19:00:00');
-    const marken = [0, 3, 12, 15].map((m) => marke(a + m * MIN));
+    const marken = [0, 10, 20, 30].map((m) => marke(a + m * MIN));
     expect(linie({ marken }).striche.map((s) => s.marken.length)).toEqual([2, 2]);
   });
 
-  it('neben einer Sammelmarke bleibt Platz für ihre Zahl', () => {
+  it('drei Aufträge im Abstand von 4 min sind an der Maus eine Marke, breit genug zum Treffen', () => {
     const a = utc('2026-09-21 19:00:00');
-    const marken = [0, 3, 6].map((m) => marke(a + m * MIN));
-    expect(linie({ marken }).striche.map((s) => s.marken.length)).toEqual([3]);
+    const { striche } = linie({ breite: 1405, marken: [0, 4, 8].map((m) => marke(a + m * MIN)) });
+    expect(striche.map((s) => [s.marken.length, s.ziel.breite])).toEqual([[3, 36]]);
   });
+
+  it.each(['maus', 'hand', 'handschuh'] as const)(
+    'jedes Ziel ist so breit, wie die Hand es braucht, und keines liegt im nächsten: %s',
+    (hand) => {
+      const marken = [
+        -900, -300, -120, -110, -60, 5, 9, 13, 20, 50, 57, 64, 130, 200, 340, 900,
+      ].map((m) => (m < 0 ? ueberfaellig(JETZT + m * MIN) : marke(JETZT + m * MIN)));
+      const { ziel } = MASSE[hand];
+      const { striche } = linie({ ...MASSE[hand], marken });
+      expect(striche.flatMap((s) => s.marken)).toHaveLength(marken.length);
+      striche.forEach((s, i) => {
+        expect(s.ziel.breite).toBeGreaterThanOrEqual(ziel);
+        expect(s.ziel.x).toBeGreaterThanOrEqual(0);
+        const ende = s.ziel.x + s.ziel.breite;
+        expect(ende).toBeLessThanOrEqual(striche[i + 1]?.ziel.x ?? 1200);
+      });
+    },
+  );
 
   it('mit Hand liegen keine zwei Ziele übereinander, auch nicht am Rand', () => {
     const marken = [
       ...[14, 13, 12].map((h) => ueberfaellig(utc(`2026-09-21 ${h}:10:00`))),
       ...[0, 20, 40, 60, 90, 170, 180, 900].map((m) => marke(utc('2026-09-21 17:18:00') + m * MIN)),
     ];
-    const { striche } = linie({ marken, ziel: 48, abstand: 58, schrift: 15.75 });
+    const { striche } = linie({ marken, ...MASSE.hand });
     expect(striche.flatMap((s) => s.marken)).toHaveLength(marken.length);
     for (const [i, s] of striche.entries()) {
       expect(s.ziel.breite).toBeGreaterThanOrEqual(48);
@@ -236,8 +255,8 @@ describe('baueZeitlinie: Marken', () => {
     });
     const worte = striche.flatMap((s) => s.wort ?? []);
     expect(worte.length).toBeGreaterThan(1);
-    expect(hinweise.map((h) => h.text)).toContain('Einträge nicht aktuell');
-    const kaesten = [...worte, ...hinweise, jetzt, stand!]
+    expect(hinweise.links?.text).toBe('Einträge nicht aktuell');
+    const kaesten = [...worte, hinweise.links!, hinweise.rechts!, jetzt, stand!]
       .map((w) => [w.x, w.x + w.breite])
       .sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < kaesten.length; i++)
@@ -279,12 +298,93 @@ describe('baueZeitlinie: alter Stand und Ränder', () => {
     const { jetzt } = linie({ bis: JETZT, jetztText: 'Abgeschlossen 1858' });
     expect(jetzt.x + jetzt.breite).toBeCloseTo(1200);
   });
+});
 
-  it('der rechte Hinweis weicht dem nächsten Termin', () => {
-    const hinweise = { rechts: 'Nicht abrufbar: Pegel' };
-    expect(linie({ hinweise }).hinweise).toHaveLength(1);
-    const marken = [marke(utc('2026-09-21 22:30:00'))];
-    expect(linie({ hinweise, marken }).hinweise).toEqual([]);
+describe('baueZeitlinie: was rechts fehlt, steht immer da', () => {
+  const VOLL = describeFehlt([{ name: 'Aufträge', grund: 'nichtAbrufbar' }]);
+  const BREIT = describeFehlt([
+    { name: 'Aufträge', grund: 'nichtFrei' },
+    { name: 'Erinnerungen', grund: 'nichtFrei' },
+  ]);
+  /** Alles, was oben in der Zeile steht, ohne Überlappung und in der Linie. */
+  const pruefe = (over: Partial<ZeitlinieEingabe>) => {
+    const { striche, hinweise, jetzt, stand } = linie(over);
+    const kaesten = [
+      ...striche.flatMap((s) => s.wort ?? []),
+      hinweise.links,
+      hinweise.rechts,
+      jetzt,
+      stand,
+    ]
+      .filter((w) => !!w)
+      .sort((a, b) => a.x - b.x);
+    kaesten.forEach((k, i) => {
+      expect(k.x).toBeGreaterThanOrEqual(0);
+      expect(k.x + k.breite).toBeLessThanOrEqual((kaesten[i + 1]?.x ?? over.breite!) + 0.001);
+    });
+    return { hinweis: hinweise.rechts?.text, striche };
+  };
+
+  /** Breite der Linie: Fenster ohne ihren Rand. */
+  const SCHIRME = [
+    ['1440 px, Maus', 1405, MASSE.maus],
+    ['1366 px, Hand', 1326, MASSE.hand],
+    ['1280 px, Hand', 1240, MASSE.hand],
+    ['1024 px, Maus', 989, MASSE.maus],
+    ['1024 px, Hand', 984, MASSE.hand],
+    ['768 px, Hand', 728, MASSE.hand],
+    ['1366 px, Handschuh', 1322, MASSE.handschuh],
+  ] as const;
+  const TERMINE = [
+    ['in 5 min', 5 * MIN],
+    ['in 1 h', H],
+    ['in 3 h', 3 * H],
+    ['in 5 h', 5 * H],
+    ['in 6 h', 6 * H],
+    ['morgen', 15 * H],
+    ['übermorgen', 40 * H],
+  ] as const;
+
+  for (const [schirm, breite, masse] of SCHIRME)
+    it.each(TERMINE)(`${schirm}, nächster Termin %s`, (_name, abstand) => {
+      for (const minute of [0, 29, 58])
+        for (const rechts of [VOLL, BREIT])
+          for (const wort of ['Auftrag', 'Meldung bestätigen']) {
+            const jetzt = JETZT - (58 - minute) * MIN;
+            const termin = marke(jetzt + abstand, { wort });
+            const { hinweis, striche } = pruefe({
+              ...computeFenster({ jetzt, naechste: termin.zeit, konventionen: BERLIN }),
+              ...masse,
+              breite,
+              jetzt,
+              marken: [ueberfaellig(jetzt - 90 * MIN), termin],
+              hinweise: { rechts },
+            });
+            expect([rechts, UNVOLLSTAENDIG]).toContain(hinweis);
+            // Der nächste Termin verliert sein Wort nicht an ihn.
+            expect(striche.some((s) => s.wort?.text.endsWith(wort))).toBe(true);
+          }
+    });
+
+  it('der ganze Satz steht da, wo er passt, die kurze Form nur sonst', () => {
+    const mit = (over: Partial<ZeitlinieEingabe>) =>
+      pruefe({ breite: 1405, hinweise: { rechts: VOLL }, ...over }).hinweis;
+    expect(mit({})).toBe(VOLL);
+    expect(mit({ marken: [marke(JETZT + H)] })).toBe(VOLL);
+    // Der Termin steht am rechten Ende, davor ist Platz.
+    expect(mit({ marken: [marke(JETZT + 40 * H)] })).toBe(VOLL);
+    const lang = `${VOLL} ${BREIT} ${VOLL} ${BREIT}`;
+    expect(mit({ hinweise: { rechts: lang } })).toBe(UNVOLLSTAENDIG);
+  });
+
+  it('Überfälliges und viele Termine nehmen ihm den Platz nicht', () => {
+    const marken = [20, 80, 140, 200, 260, 320].map((m) =>
+      marke(JETZT + m * MIN, { isOffen: m > 200, ton: 'alarm', wort: 'Meldung bestätigen' }),
+    );
+    for (const masse of Object.values(MASSE))
+      expect(
+        pruefe({ ...masse, breite: 984, marken, hinweise: { rechts: BREIT } }).hinweis,
+      ).toBeDefined();
   });
 });
 
@@ -339,6 +439,19 @@ describe('describeZeitlinie', () => {
     );
     expect(satz({ marken: [a, { ...a, key: 'b' }] })).toContain(
       '2 überfällig, zuerst 1640 Auftrag.',
+    );
+  });
+
+  it('nennt auch gesehene Alarme: Gezeichnet sind sie, aber niemand liest die Zeichnung vor', () => {
+    const alarm = (zeit: number) =>
+      marke(zeit, { ton: 'alarm', wort: 'Alarm', lage: 'offen', isAlarm: true });
+    const n = marke(utc('2026-09-21 17:18:00'), { wort: 'Lagebesprechung' });
+    const a = alarm(utc('2026-09-21 14:40:00'));
+    expect(satz({ marken: [a, n] })).toBe(
+      'Zuletzt 1855. Jetzt 1858. Alarm 1640 offen. Als Nächstes 1918 Lagebesprechung.',
+    );
+    expect(satz({ marken: [a, alarm(utc('2026-09-21 15:40:00')), n] })).toContain(
+      'Jetzt 1858. 2 Alarme offen, zuerst 1640. Als Nächstes',
     );
   });
 
@@ -479,6 +592,18 @@ describe('linienMarken', () => {
     expect(bauen([frist], [alarm])).toHaveLength(1);
     expect(bauen([{ ...frist, id: 2 }], [alarm])).toHaveLength(2);
   });
+
+  it('auch eine Ablösung nicht, einzeln, je Abschnitt und gebündelt zum Schichtwechsel', () => {
+    const zeit = '2026-09-21 15:00:00';
+    const alarm = (id: string) => ({ id, isGesehen: true, seit: zeit, pfad: '/a' });
+    const abloesung = m({ art: 'abloesung', id: null, bezugIds: [4, 5], zeit, ton: 'alarm' });
+    const worte = (id: string) => bauen([abloesung], [alarm(id)]).map((g) => g.wort);
+    expect(worte('abloesung-4')).toEqual(['Ablösung']);
+    expect(worte('abloesung-5')).toEqual(['Ablösung']);
+    expect(worte(`schichtplan_wechsel-${utc(zeit) / MIN}`)).toEqual(['Ablösung']);
+    expect(worte('abloesung-6')).toEqual(['Alarm', 'Ablösung']);
+    expect(worte(`schichtplan_wechsel-${utc(zeit) / MIN + 60}`)).toEqual(['Alarm', 'Ablösung']);
+  });
 });
 
 describe('hasZeitlinie', () => {
@@ -512,7 +637,8 @@ describe('hasZeitlinie', () => {
 describe('minHoehe', () => {
   it.each([
     ['maus', 1440, 500],
-    ['hand', 1366, 500],
+    // Mit Alarm nimmt Festes hier 178 px, bei 500 px mehr als ein Drittel.
+    ['hand', 1366, 540],
     ['handschuh', 1920, 720],
     ['maus', 1280, 720],
     ['hand', 1280, 720],

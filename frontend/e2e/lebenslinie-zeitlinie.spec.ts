@@ -15,7 +15,10 @@ import { ladeInDichte } from './trefflaeche-kern';
 // Mutationsproben, je einmal rot gesehen:
 //  • `minHoehe` immer 500 → „niedriges Fenster“
 //  • `ref={unten}` nur ohne Rechner → „ein Fuß der Seite“ und „ein Feld am Ende“ bei 1440
-//  • `abstand: 8` mit Hand → „Ziele“ bei 1280
+//  • `abstand: 8` mit Hand → „Ziele“ bei 1280, mit Maus → „drei Aufträge“
+//  • eine Schwelle in `minHoehe` oder `RECHNER_AB` um 1 px verschoben → „an der Schwelle“
+//  • der rechte Hinweis nur, wo er am Rand frei ist → „was fehlt“
+//  • `.ll-zeitlinie-zu-zweit` ohne `flex-direction` → „am Handy steht ganz da“
 //  • Wort ohne `z-index` → „ein Druck auf ein Wort“
 
 interface Fall {
@@ -33,6 +36,8 @@ const ZIEL: Record<string, number> = { kompakt: 36, komfortabel: 48 };
 
 let einsatzId: string;
 let konto: { benutzername: string; passwort: string };
+/** Ohne Schreibrecht: Dann steht keine Schreibzeile da, und die Linie kommt früher. */
+let beobachter: typeof konto;
 
 const wireAb = (minuten: number) =>
   new Date(Date.now() + minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
@@ -65,14 +70,18 @@ test.beforeAll(async ({ browser }) => {
     data: { naechste_at: wireAb(60) },
   });
   expect(termin.ok(), await termin.text()).toBe(true);
-  const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
-  await mitgliedEintragen(page, einsatzId, neu.id, 'fuehrungspersonal');
-  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
-    data: { neue_oberflaeche: true },
-  });
-  expect(schalter.ok(), await schalter.text()).toBe(true);
-  konto = neu;
-  await benachrichtigungenQuittieren(konto);
+  const addKonto = async (rolle: 'fuehrungspersonal' | 'beobachter') => {
+    const neu = await benutzerAnlegen(page, rolle);
+    await mitgliedEintragen(page, einsatzId, neu.id, rolle);
+    const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+      data: { neue_oberflaeche: true },
+    });
+    expect(schalter.ok(), await schalter.text()).toBe(true);
+    await benachrichtigungenQuittieren(neu);
+    return neu;
+  };
+  konto = await addKonto('fuehrungspersonal');
+  beobachter = await addKonto('beobachter');
   await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
   const rufname = await page.request.put('/api/user-settings/etb_standard_rufname', {
     data: { wert: JSON.stringify(E2E_STANDARD_RUFNAME) },
@@ -113,6 +122,51 @@ const measureFestes = (page: Page) =>
       .reduce((a, b) => a + b),
   );
 
+const mockAlarm = (page: Page) =>
+  page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
+    route.fulfill({
+      json: {
+        entries: [
+          {
+            notification: {
+              id: 1,
+              einsatz_id: Number(einsatzId),
+              art: 'sofortmeldung',
+              stufe: 'alarm',
+              bezug_typ: 'meldung',
+              bezug_id: 9001,
+              erstellt_at: '2026-01-01 08:00:00',
+              titel: 'Sofortmeldung',
+              detail: 'UHS Turnhalle: Material kritisch',
+              pfad: `/einsaetze/${einsatzId}/meldungen/9001`,
+            },
+            older_unseen_ids: [],
+            takeover_references: [],
+          },
+        ],
+        total: 1,
+        unseen: 1,
+      },
+    }),
+  );
+
+const mockAuftraege = async (page: Page, minuten: readonly number[]) => {
+  await page.route(`**/api/incidents/${einsatzId}/tasks*`, (route) =>
+    route.fulfill({
+      json: minuten.map((m, i) => ({
+        id: i + 1,
+        auftrag_text: 'x',
+        bearbeitungsstatus: 'offen',
+        frist_at: wireAb(m),
+      })),
+    }),
+  );
+  // Ihre Quittierfristen stünden sonst ohne den Auftrag da.
+  await page.route(`**/api/incidents/${einsatzId}/reminders*`, (route) =>
+    route.fulfill({ json: [] }),
+  );
+};
+
 for (const fall of MIT_LINIE)
   test.describe(fall.name, () => {
     test('Festes nimmt mit Linie ein Viertel, mit Alarm ein Drittel, und nichts rollt quer', async ({
@@ -126,32 +180,7 @@ for (const fall of MIT_LINIE)
       );
       expect.soft(quer, 'rollt quer').toBeLessThanOrEqual(0);
 
-      await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
-        route.fulfill({
-          json: {
-            entries: [
-              {
-                notification: {
-                  id: 1,
-                  einsatz_id: Number(einsatzId),
-                  art: 'sofortmeldung',
-                  stufe: 'alarm',
-                  bezug_typ: 'meldung',
-                  bezug_id: 9001,
-                  erstellt_at: '2026-01-01 08:00:00',
-                  titel: 'Sofortmeldung',
-                  detail: 'UHS Turnhalle: Material kritisch',
-                  pfad: `/einsaetze/${einsatzId}/meldungen/9001`,
-                },
-                older_unseen_ids: [],
-                takeover_references: [],
-              },
-            ],
-            total: 1,
-            unseen: 1,
-          },
-        }),
-      );
+      await mockAlarm(page);
       await openMitLinie(page, 'einsatzdaten', fall);
       await expect(page.locator('.ll-alarmzeile')).toBeVisible();
       const fest = await measureFestes(page);
@@ -240,21 +269,161 @@ for (const fall of [RECHNER, TABLET])
 test('ein Druck auf ein Wort gilt seiner Marke, auch wo die nächste dicht dahinter liegt', async ({
   page,
 }) => {
-  await page.route(`**/api/incidents/${einsatzId}/tasks*`, (route) =>
-    route.fulfill({
-      json: [{ id: 1, auftrag_text: 'x', bearbeitungsstatus: 'offen', frist_at: wireAb(66) }],
-    }),
-  );
-  // Ihre Quittierfristen stünden sonst ohne den Auftrag da.
-  await page.route(`**/api/incidents/${einsatzId}/reminders*`, (route) =>
-    route.fulfill({ json: [] }),
-  );
+  // 18 min später: Ihr Ziel beginnt unter dem Wort „Lagebesprechung“.
+  await mockAuftraege(page, [78]);
   await openMitLinie(page, 'einsatzdaten', RECHNER);
   await expect(linie(page).locator('.ll-marke')).toHaveCount(2);
   const wort = await box(linie(page).locator('.ll-marke-wort'));
-  await page.mouse.click(wort.x + 20, wort.y + 6);
+  const dahinter = await box(linie(page).locator('.ll-marke').nth(1));
+  expect(dahinter.x + 4, 'liegt unter dem Wort').toBeLessThan(wort.rechts);
+  await page.mouse.click(dahinter.x + 4, wort.y + 6);
   await expect(page).toHaveURL(/\/lagebesprechung$/);
 });
+
+test('drei Aufträge im Abstand von 4 min sind an der Maus eine Marke mit ganzem Ziel', async ({
+  page,
+}) => {
+  await mockAuftraege(page, [150, 154, 158]);
+  await openMitLinie(page, 'einsatzdaten', RECHNER);
+  const sammel = linie(page).getByRole('button', { name: /^3 Marken ab/ });
+  await expect(sammel).toBeVisible();
+  await expect(linie(page).locator('.ll-marke')).toHaveCount(2);
+  expect((await box(sammel)).width).toBeGreaterThanOrEqual(36);
+});
+
+/** Kein Text am Rand verdeckt einen anderen, und alle stehen im Bild. */
+const checkTexte = async (page: Page, breite: number) => {
+  const texte: Awaited<ReturnType<typeof box>>[] = [];
+  const alle = linie(page).locator(
+    '.ll-marke-wort, .ll-zeitlinie-jetzt-text, .ll-zeitlinie-hinweis text, text.ll-zeitlinie-hinweis',
+  );
+  for (const text of await alle.all()) texte.push(await box(text));
+  texte.sort((a, b) => a.x - b.x);
+  expect.soft(texte[texte.length - 1].rechts).toBeLessThanOrEqual(breite);
+  texte.forEach((t, i) => {
+    if (i > 0) expect.soft(t.x, `Text ${i}`).toBeGreaterThanOrEqual(texte[i - 1].rechts - 0.5);
+  });
+};
+
+for (const fall of [
+  RECHNER,
+  { ...TABLET, name: 'Rechner, Hand', width: 1366, height: 800 },
+  TABLET,
+  { ...TABLET, name: 'Tablet, klein', width: 1024, height: 768 },
+])
+  test(`was fehlt, steht neben jedem nächsten Termin: ${fall.name}`, async ({ page }) => {
+    let naechste = 60;
+    await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+      const r = await route.fetch();
+      const einsatz = { ...(await r.json()), naechste_lagebesprechung_at: wireAb(naechste) };
+      await route.fulfill({ response: r, json: einsatz });
+    });
+    for (const quelle of ['tasks', 'reminders'])
+      await page.route(`**/api/incidents/${einsatzId}/${quelle}*`, (route) =>
+        route.fulfill({ status: 403, json: { error: 'Keine Freigabe' } }),
+      );
+    for (naechste of [60, 180, 300, 45 * 60]) {
+      await openMitLinie(page, 'einsatzdaten', fall);
+      await expect(linie(page).locator('.ll-marke-wort')).toContainText('Lagebesprechung');
+      const hinweis = linie(page).locator('g.ll-zeitlinie-hinweis');
+      await expect(hinweis).toHaveText(
+        /^(Nicht freigegeben: Aufträge, Erinnerungen\.|unvollständig)$/,
+      );
+      await checkTexte(page, fall.width);
+    }
+  });
+
+for (const breite of [390, 360])
+  test(`am Handy steht ganz da, was überfällig ist und dass etwas fehlt: ${breite} px`, async ({
+    page,
+  }) => {
+    const fall = { ...HANDY, width: breite };
+    await mockAuftraege(page, [-130, -70, -30]);
+    await page.route(`**/api/incidents/${einsatzId}/gauges*`, (route) =>
+      route.fulfill({ status: 403, json: { error: 'Keine Freigabe' } }),
+    );
+    await openMitLinie(page, 'einsatzdaten', fall);
+    const rest = linie(page).locator('.ll-zeitlinie-rest');
+    await expect(rest).toHaveText(/3 überfällig\s*unvollständig/);
+    const l = await box(linie(page));
+    for (const text of await rest.locator('span').all()) {
+      const t = await box(text);
+      expect.soft(t.y).toBeGreaterThanOrEqual(l.y);
+      expect.soft(t.unten).toBeLessThanOrEqual(l.unten);
+      expect.soft(t.rechts).toBeLessThanOrEqual(l.rechts);
+      expect
+        .soft(
+          await text.evaluate(
+            (e) => (e as HTMLElement).scrollWidth <= (e as HTMLElement).offsetWidth,
+          ),
+        )
+        .toBe(true);
+    }
+    const naechste = linie(page).locator('.ll-zeitlinie-naechste');
+    const isNaechstesGanz = () => naechste.evaluate((e) => e.scrollWidth <= e.clientWidth);
+    expect.soft((await box(naechste)).unten).toBeLessThanOrEqual((await box(rest)).y + 0.5);
+    expect.soft((await box(naechste)).y).toBeGreaterThanOrEqual(l.y);
+    await expect(naechste).toHaveText(/^Als Nächstes \d{4,6} Lagebesprechung$/);
+    expect.soft(await isNaechstesGanz()).toBe(true);
+
+    // Ohne Überfälliges, dann ganz ohne Termin.
+    await mockAuftraege(page, []);
+    await openMitLinie(page, 'einsatzdaten', fall);
+    await expect(rest).toHaveText(/^\s*unvollständig$/);
+    expect.soft(await isNaechstesGanz()).toBe(true);
+    await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+      const r = await route.fetch();
+      const einsatz = { ...(await r.json()), naechste_lagebesprechung_at: null };
+      await route.fulfill({ response: r, json: einsatz });
+    });
+    for (const quelle of ['tasks', 'reminders'])
+      await page.route(`**/api/incidents/${einsatzId}/${quelle}*`, (route) =>
+        route.fulfill({ status: 403, json: { error: 'Keine Freigabe' } }),
+      );
+    await page.unroute(`**/api/incidents/${einsatzId}/gauges*`);
+    await open(page, 'einsatzdaten', fall);
+    const satz = linie(page).locator('.ll-zeitlinie-satz');
+    await expect(satz).toHaveText('Nicht freigegeben: Aufträge, Erinnerungen.');
+    const s = await box(satz);
+    expect.soft(s.y).toBeGreaterThanOrEqual(l.y);
+    expect.soft(s.unten).toBeLessThanOrEqual(l.unten);
+    expect.soft(s.rechts).toBeLessThanOrEqual((await box(linie(page))).rechts);
+    expect.soft(await satz.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+
+/** Ab `height` steht die Linie, einen Pixel darunter nicht mehr. */
+const SCHWELLEN = [
+  { name: 'Rechner, Maus', width: 1366, height: 640, dichte: 'kompakt' },
+  { name: 'Rechner, Hand', width: 1366, height: 720, dichte: 'komfortabel' },
+  { name: 'Rechner, Handschuh', width: 1920, height: 1000, dichte: 'handschuh' },
+  { name: 'Tablet, Hand', width: 1280, height: 720, dichte: 'komfortabel' },
+  { name: 'Handy, Hand', width: 390, height: 760, dichte: 'komfortabel' },
+  { name: 'Rechner, Maus', width: 1366, height: 500, dichte: 'kompakt', nurLesen: true },
+  { name: 'Rechner, Hand', width: 1366, height: 540, dichte: 'komfortabel', nurLesen: true },
+  { name: 'Rechner, Handschuh', width: 1366, height: 720, dichte: 'handschuh', nurLesen: true },
+  { name: 'Tablet, Hand', width: 1280, height: 720, dichte: 'komfortabel', nurLesen: true },
+  { name: 'Handy, Hand', width: 390, height: 760, dichte: 'komfortabel', nurLesen: true },
+];
+for (const { nurLesen, ...fall } of SCHWELLEN)
+  test(`an der Schwelle von ${fall.height} px: ${fall.name}${nurLesen ? ', nur lesen' : ''}`, async ({
+    page,
+  }) => {
+    if (nurLesen)
+      await anmeldenAls(page, beobachter.benutzername, beobachter.passwort, { startseite: false });
+    await open(page, 'einsatzdaten', { ...fall, height: fall.height - 1 });
+    await expect(page.locator('main')).toBeVisible();
+    await expect(linie(page)).toHaveCount(0);
+    await openMitLinie(page, 'einsatzdaten', fall);
+    expect.soft(await measureFestes(page), 'ruhig').toBeLessThanOrEqual(fall.height / 4);
+    await mockAlarm(page);
+    await openMitLinie(page, 'einsatzdaten', fall);
+    await expect(page.locator('.ll-alarmzeile')).toBeVisible();
+    // Am Handy unter der Hälfte (Regel 25).
+    const anteil = fall.width < 768 ? 2 : 3;
+    expect.soft(await measureFestes(page), 'mit Alarm').toBeLessThanOrEqual(fall.height / anteil);
+    await page.setViewportSize({ width: fall.width, height: fall.height - 1 });
+    await expect(linie(page)).toHaveCount(0);
+  });
 
 test('am Handy steht eine Zeile, ganz und als Ziel', async ({ page }) => {
   await openMitLinie(page, 'einsatzdaten', HANDY);

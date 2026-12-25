@@ -1,16 +1,7 @@
-import {
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import {
-  angehaltenOhneStand,
-  isNichtGeladen,
-  isStandVeraltet,
-  zustandNachFreigabe,
-} from '../../api/abrufZustand';
+import { useEffect } from 'react';
+import { angehaltenOhneStand, isNichtGeladen, zustandNachFreigabe } from '../../api/abrufZustand';
 import { loadEtbTimeline } from '../../api/etb';
 import { FRAME_QUERY } from '../../api/frameQuery';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -18,10 +9,10 @@ import type { EinsatzAnzeige, EtbTimeline, ModulFreigaben } from '../../api/type
 import { freigabeVon, istSprungGesperrt } from '../../einsatz/modulRegistry';
 import { markenPfad } from '../../fuehrung/naechsteMarken';
 import { useNaechsteMarken } from '../../fuehrung/useNaechsteMarken';
-import { useLiveUnterbrochen } from '../../live/liveStatusStore';
+import { HOECHSTLIEGEZEIT_MS } from '../../offline/lagebildStart';
 import { aufServeruhr } from '../../offline/serveruhr';
 import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
-import { istVerbindungsfehler, useOhneVerbindung } from '../../offline/verbindung';
+import { istVerbindungsfehler } from '../../offline/verbindung';
 import { unwetterLage } from '../../wetter/unwetter';
 import { useAlarmeImRahmen } from './AlarmeContext';
 import {
@@ -45,22 +36,30 @@ export interface Eintraege {
   stand?: number;
 }
 
-/** Ohne Netz oder Live-Strom kommt nichts Neues an: Dann ist jeder Stand alt. */
-function useIsAlt() {
-  const isOhneVerbindung = useOhneVerbindung();
-  const isUnterbrochen = useLiveUnterbrochen();
-  return (q: UseQueryResult) =>
-    q.data !== undefined && (isOhneVerbindung || isUnterbrochen || isStandVeraltet(q));
-}
-
-/** Die Zählung der vorigen Stunde: Zur vollen Stunde wechselt der Schlüssel, auch ohne Netz. */
+/** Die jüngste Zählung im Cache: Zur vollen Stunde wechselt der Schlüssel, auch ohne Netz. */
 const findVorige = (qc: QueryClient, einsatzId: number) =>
   qc
     .getQueryCache()
-    .findAll({ queryKey: einsatzKeys.etbTimeline(einsatzId, '', '').slice(0, 3) })
+    .findAll({ queryKey: einsatzKeys.etbTimelines(einsatzId) })
     .filter((q) => q.state.data !== undefined)
-    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0]?.state as
-    { data: EtbTimeline; dataUpdatedAt: number } | undefined;
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0] as
+    Query<EtbTimeline> | undefined;
+
+/**
+ * Hebt nur auf, was die Linie noch zeigen kann, sonst käme jede Stunde ein Fach dazu: ohne eigene
+ * Antwort die vorige Zählung, danach keine andere mehr, auch nicht die eines anderen Einsatzes.
+ */
+function useRaeumeAlte(einsatzId: number, isDa: boolean, von: string) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const vorige = isDa ? undefined : findVorige(qc, einsatzId);
+    const [bereich, , art] = einsatzKeys.etbTimelines(einsatzId);
+    qc.removeQueries({
+      queryKey: isDa ? [bereich] : einsatzKeys.etbTimelines(einsatzId),
+      predicate: (q) => q.queryKey[2] === art && q !== vorige && q.getObserversCount() === 0,
+    });
+  }, [qc, einsatzId, isDa, von]);
+}
 
 /** Einträge je fünf Minuten von `von` bis `bis`. */
 export function useEintraege(
@@ -69,7 +68,7 @@ export function useEintraege(
   { gezaehltVon, gezaehltBis }: { gezaehltVon: number; gezaehltBis: number },
 ): Eintraege {
   const qc = useQueryClient();
-  const isAlt = useIsAlt();
+  const { isAlt } = useAlarmeImRahmen();
   const versatz = useServeruhrVersatz();
   const frei = freigabeVon('etb', freigaben);
   const from = dayjs(gezaehltVon).toISOString();
@@ -79,7 +78,10 @@ export function useEintraege(
     queryKey: einsatzKeys.etbTimeline(einsatzId, from, to),
     queryFn: () => loadEtbTimeline(einsatzId, from, to),
     enabled: frei === true,
+    // Ohne Netz zeigt die nächste Stunde diese Zählung, so lange wie jedes andere Lagebild.
+    gcTime: HOECHSTLIEGEZEIT_MS,
   });
+  useRaeumeAlte(einsatzId, q.data !== undefined, from);
 
   if (frei === false)
     return { zustand: freigaben?.etb?.sichtbar === false ? 'ausgeblendet' : 'nichtFrei' };
@@ -93,12 +95,15 @@ export function useEintraege(
   const isOhneNetz = angehaltenOhneStand(q) || (q.isError && istVerbindungsfehler(q.error));
   const vorige =
     frei && (zustand === 'laden' || isOhneNetz) ? findVorige(qc, einsatzId) : undefined;
-  if (vorige)
+  if (vorige) {
+    const { data, status, ...stand } = vorige.state;
+    const isVorigeAlt = isAlt({ ...stand, data, isError: status === 'error', isPending: false });
     return {
       zustand: 'da',
-      daten: vorige.data,
-      stand: isOhneNetz ? aufServeruhr(vorige.dataUpdatedAt, versatz) : undefined,
+      daten: data,
+      stand: isOhneNetz || isVorigeAlt ? aufServeruhr(stand.dataUpdatedAt, versatz) : undefined,
     };
+  }
   if (zustand === 'gesperrt') return { zustand: 'nichtFrei' };
   return { zustand: zustand === 'laden' ? 'laedt' : 'nichtAbrufbar' };
 }
@@ -109,8 +114,7 @@ export function useLinienMarken(
   { freigaben, isGescheitert }: LinienFreigaben,
   jetzt: number,
 ): { marken: LinienMarke[]; fehlt: FehlendeQuelle[]; isLaden: boolean } {
-  const { offen } = useAlarmeImRahmen();
-  const isAlt = useIsAlt();
+  const { offen, isAlt } = useAlarmeImRahmen();
   const { auswahl, quellen, frei } = useNaechsteMarken({
     einsatzId: einsatz.id,
     freigaben,

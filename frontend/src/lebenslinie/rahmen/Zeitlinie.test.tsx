@@ -1,12 +1,16 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { erzeugeQueryClient } from '../../api/queryClient';
+import { einsatzKeys } from '../../api/queryKeys';
 import type { Auftrag, EinsatzAnzeige, Erinnerung, ModulFreigaben } from '../../api/types';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { FakeEventSource } from '../../test/eventSource';
+import { lagebildLoeschen } from '../../offline/lagebildSitzung';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { meHandler, server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
@@ -101,7 +105,18 @@ function Ort() {
   const { pathname, search } = useLocation();
   return <div data-testid="ort">{pathname + search}</div>;
 }
-async function renderRahmen({ breite = 1440, hand = 'maus', route = '/einsaetze/7/etb' } = {}) {
+interface Wo {
+  breite?: number;
+  hand?: string;
+  route?: string;
+  client?: QueryClient;
+}
+async function renderRahmen({
+  breite = 1440,
+  hand = 'maus',
+  route = '/einsaetze/7/etb',
+  client,
+}: Wo = {}) {
   setzeViewportBreite(breite);
   localStorage.setItem(
     'lifeline-hub.dichte',
@@ -117,7 +132,7 @@ async function renderRahmen({ breite = 1440, hand = 'maus', route = '/einsaetze/
         </Routes>
       </CommandPaletteProvider>
     </ThemeModeProvider>,
-    { route },
+    { route, client },
   );
   await screen.findByTestId('ort');
   act(() => FakeEventSource.instanzen.forEach((q) => q.onopen?.()));
@@ -200,6 +215,13 @@ describe('Zeitlinie', () => {
     expect(screen.queryByRole('complementary', { name: '2 Marken' })).toBeNull();
   });
 
+  it('drei Aufträge im Abstand von 4 min sind an der Maus eine Marke', async () => {
+    auftraege = [0, 4, 8].map((m) => auftrag(5 + m, `2026-09-21 20:0${m}:00`));
+    await renderRahmen();
+    await within(linie()!).findByRole('button', { name: '3 Marken ab 2200' });
+    expect(within(linie()!).queryByRole('link', { name: /Auftrag/ })).toBeNull();
+  });
+
   it('eine zweite Sammelmarke wechselt das Blatt, dieselbe schließt es', async () => {
     auftraege = [
       auftrag(5, '2026-09-21 19:00:00'),
@@ -260,10 +282,134 @@ describe('Zeitlinie: was unbekannt ist', () => {
     expect(within(linie()!).getByText('Nicht abrufbar: Aufträge.')).toBeInTheDocument();
   });
 
+  it('passt der Satz dazu nicht hin, steht „unvollständig“ mit Zeichen da; vorgelesen wird alles', async () => {
+    const kaputt = () => new HttpResponse(null, { status: 500 });
+    server.use(
+      ...['tasks', 'reminders', 'reliefs', 'gauges', 'agenda-items'].map((pfad) =>
+        http.get(`/api/incidents/7/${pfad}`, kaputt),
+      ),
+    );
+    await renderRahmen();
+    await waitForSatz(
+      `${SATZ} Nicht abrufbar: Aufträge, Erinnerungen, Ablösungen, Pegel, Programmpunkte.`,
+    );
+    const kurz = within(linie()!).getByText('unvollständig');
+    expect(kurz.parentElement!.querySelector('path')).not.toBeNull();
+  });
+
   it('ein neuer Einsatz ohne Eintrag sagt das', async () => {
     eintraege = [];
     await renderRahmen();
     await waitForSatz(/^Noch nichts eingetragen\. Jetzt 1858\./);
+  });
+});
+
+describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
+  const MINUTE = 60_000;
+  const vergehe = (minuten: number) => act(() => vi.advanceTimersByTimeAsync(minuten * MINUTE));
+  let client: QueryClient;
+  /** Die vorgehaltenen Zählungen. */
+  const zaehlungen = (einsatzId = 7) =>
+    client
+      .getQueryCache()
+      .findAll({ queryKey: einsatzKeys.etbTimeline(einsatzId, '', '').slice(0, 3) });
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      now: JETZT,
+      shouldAdvanceTime: true,
+    });
+    client = erzeugeQueryClient();
+  });
+  afterEach(() => client.clear());
+
+  it('ohne Netz bleibt ihr Stand, auch 8 min und 3 h nach dem Wechsel', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    act(() => setzeOnline(false));
+    await waitForSatz(/^Zuletzt 1855\. Stand 1858\./);
+    // 1908: Der neue Schlüssel fragt vergeblich, der alte hat niemanden mehr.
+    await vergehe(10);
+    expect(satz()).toMatch(/^Zuletzt 1855\. Stand 1858\. Jetzt 1908\./);
+    expect(linie()!.querySelectorAll('[data-balken]').length).toBeGreaterThan(0);
+    await vergehe(3 * 60);
+    expect(satz()).toMatch(/^Zuletzt 1855\. Stand 1858\. Jetzt 2208\./);
+    // Nur die laufende Stunde und der jüngste Vorgänger.
+    expect(zaehlungen()).toHaveLength(2);
+
+    act(() => {
+      setzeOnline(true);
+      FakeEventSource.instanzen.forEach((q) => q.onopen?.());
+    });
+    await waitForSatz(/^Zuletzt 1855\. Jetzt 2208\./);
+    expect(zaehlungen()).toHaveLength(1);
+  });
+
+  it('kommt der Live-Strom nach 40 min zurück, bleibt „Stand“, bis die Antwort da ist', async () => {
+    vi.setSystemTime(new Date('2026-09-21T16:05:00Z'));
+    eintraege = ['2026-09-21 16:00:00'];
+    await renderRahmen({ client });
+    await waitForSatz('Zuletzt 1800. Jetzt 1805. Als Nächstes 1918 Lagebesprechung.');
+    act(() => setzeLiveStatusFuerTest('lost'));
+    await waitForSatz(/^Zuletzt 1800\. Stand 1805\./);
+
+    await vergehe(40);
+    eintraege.push('2026-09-21 16:30:00');
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get('/api/incidents/7/etb/timeline', async () => {
+        await gate;
+        // Weiter zur Antwort aus `beforeEach`.
+      }),
+    );
+    fragen = [];
+    act(() => setzeLiveStatusFuerTest('open'));
+    // Verpasst ist nichts Bestimmtes: Ohne Nachfrage bliebe der alte Stand stehen.
+    await waitFor(() => expect(fragen).toContain('etb/timeline'));
+    expect(satz()).toMatch(/^Zuletzt 1800\. Stand 1805\. Jetzt 1845\./);
+    answer();
+    // Auch keine Quelle der Marken bleibt „nicht aktuell“.
+    await waitForSatz(/^Zuletzt 1830\. Jetzt 1845\. Als Nächstes 1918 Lagebesprechung\.$/);
+  });
+
+  it('auch auf einer Seite ohne Linie geht er nicht verloren', async () => {
+    const { unmount } = await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    act(() => setzeOnline(false));
+    unmount();
+    await vergehe(10);
+    expect(zaehlungen()).toHaveLength(1);
+  });
+
+  it('ohne Live-Strom steht der Stand der vorigen Stunde auch da, während die neue lädt', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    server.use(http.get('/api/incidents/7/etb/timeline', () => new Promise<never>(() => {})));
+    act(() => setzeLiveStatusFuerTest('lost'));
+    await waitForSatz(/Stand 1858/);
+    await vergehe(3);
+    expect(satz()).toMatch(/^Zuletzt 1855\. Stand 1858\. Jetzt 1901\./);
+  });
+
+  it('mit ihrer Antwort geht jede andere Zählung, auch die eines anderen Einsatzes', async () => {
+    const daten = { from: '2026-09-20 17:00:00', step_minutes: 5, counts: [] };
+    client.setQueryData(einsatzKeys.etbTimeline(7, 'a', 'b'), daten);
+    client.setQueryData(einsatzKeys.etbTimeline(8, 'a', 'b'), daten);
+    client.setQueryData(einsatzKeys.etbLesemarke(8), { bleibt: true });
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    await waitFor(() => expect([zaehlungen(7).length, zaehlungen(8).length]).toEqual([1, 0]));
+    expect(client.getQueryData(einsatzKeys.etbLesemarke(8))).toEqual({ bleibt: true });
+  });
+
+  it('beim Abmelden bleibt keine Zählung liegen', async () => {
+    const { unmount } = await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    unmount();
+    await lagebildLoeschen(client);
+    expect(zaehlungen()).toEqual([]);
   });
 });
 
@@ -298,13 +444,42 @@ describe('Zeitlinie: am Handy eine Zeile', () => {
     auftraege = [auftrag(5, '2026-09-21 14:40:00')];
     const { unmount } = await renderRahmen({ breite: 390, hand: 'hand' });
     await waitFor(() =>
-      expect(linie()).toHaveTextContent('Als Nächstes 1918 Lagebesprechung1 überfällig'),
+      expect(linie()).toHaveTextContent('Als Nächstes 1918 Lagebesprechung 1 überfällig'),
     );
     unmount();
     einsatz = { ...einsatz, naechste_lagebesprechung_at: null };
     await renderRahmen({ breite: 390, hand: 'hand' });
     const zeile = await within(linie()!).findByRole('link');
     expect(zeile).toHaveTextContent('Überfällig 1640 Auftrag');
+  });
+
+  it('Überfälliges verdrängt nicht, dass etwas fehlt', async () => {
+    erinnerungen = [
+      { id: 1, faellig_at: '2026-09-21 14:40:00', status: 'offen', titel: 'x' } as never,
+    ];
+    server.use(http.get('/api/incidents/7/tasks', () => new HttpResponse(null, { status: 500 })));
+    const { unmount } = await renderRahmen({ breite: 390, hand: 'hand' });
+    await waitFor(() =>
+      expect(linie()).toHaveTextContent('Als Nächstes 1918 Lagebesprechung 1 fällig unvollständig'),
+    );
+    unmount();
+    einsatz = { ...einsatz, naechste_lagebesprechung_at: null };
+    await renderRahmen({ breite: 390, hand: 'hand' });
+    await waitFor(() =>
+      expect(linie()).toHaveTextContent('1640 Erinnerung 1 fällig unvollständig'),
+    );
+  });
+
+  it('fehlen dort mehr Quellen, als hinpassen, steht das kurz da', async () => {
+    einsatz = { ...einsatz, naechste_lagebesprechung_at: null };
+    const kaputt = () => new HttpResponse(null, { status: 500 });
+    server.use(
+      ...['tasks', 'reminders', 'reliefs', 'gauges'].map((pfad) =>
+        http.get(`/api/incidents/7/${pfad}`, kaputt),
+      ),
+    );
+    await renderRahmen({ breite: 390, hand: 'hand' });
+    await waitFor(() => expect(linie()).toHaveTextContent(/^Termine unvollständig\.$/));
   });
 
   it('ohne Termin steht kein Ziel da, und Unbekanntes sieht nicht nach Ruhe aus', async () => {

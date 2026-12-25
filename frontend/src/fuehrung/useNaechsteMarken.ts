@@ -29,6 +29,16 @@ interface NaechsteMarkenOptions {
   max?: number;
 }
 
+/** Die Fächer, aus denen die Marken kommen. */
+export const naechsteMarkenKeys = (einsatzId: number) => [
+  einsatzKeys.programmpunkte(einsatzId),
+  einsatzKeys.auftraege(einsatzId),
+  einsatzKeys.erinnerungenPhase(einsatzId, 'offen'),
+  einsatzKeys.abloesungListe(einsatzId, 'laufend'),
+  einsatzKeys.pegel(einsatzId),
+  einsatzKeys.wetter(einsatzId),
+];
+
 /**
  * Die nächsten Marken samt den Abfragen, aus denen sie kommen, in denselben Fächern wie die
  * Modulseiten. Was die Freigaben nicht decken, wird nicht abgefragt und fehlt in den Marken; welche

@@ -37,7 +37,10 @@ export function Bereiche({
   onNavigate,
   onBlatt,
 }: BereicheProps) {
-  const { reihe, glied } = useReihe(bereiche.findIndex((b) => b.key === aktuell));
+  const { reihe, glied } = useReihe(
+    bereiche.findIndex((b) => b.key === aktuell),
+    bereiche.length,
+  );
   const riegel = useBestaetigungsRiegel();
   const zuletzt = useRef<BereichKey>(null);
   /**

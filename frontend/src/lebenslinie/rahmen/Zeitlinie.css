@@ -76,8 +76,13 @@
 }
 
 .ll-zeitlinie-bild .ll-zeitlinie-stand,
-.ll-zeitlinie-bild .ll-zeitlinie-hinweis {
+.ll-zeitlinie-bild .ll-zeitlinie-hinweis :is(text, path),
+.ll-zeitlinie-bild text.ll-zeitlinie-hinweis {
   fill: var(--ll-text);
+}
+
+.ll-zeitlinie-bild .ll-zeitlinie-hinweis path {
+  stroke: none;
 }
 
 .ll-marken {
@@ -235,21 +240,36 @@
   outline-offset: -2px;
 }
 
-/* Neben „Eintragen“ bricht es um, statt zu kürzen: Zwei Zeilen passen in die Höhe. */
-.ll-zeitlinie-naechste {
+/* Neben „Eintragen“ bricht es um: Zwei Zeilen passen in die Höhe. */
+.ll-zeitlinie-satz {
   min-width: 0;
   max-height: 2.4em;
   line-height: 1.2;
   white-space: normal;
   overflow: clip;
+}
+
+.ll-zeitlinie-naechste {
   font-weight: 600;
+}
+
+/* Steht etwas darunter, kürzt nur das Wort des Termins, nie das Überfällige oder Fehlende. */
+.ll-zeitlinie-zu-zweit {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.2;
+}
+
+.ll-zeitlinie-zu-zweit > .ll-zeitlinie-naechste {
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ll-zeitlinie-offen,
-.ll-zeitlinie-luecke {
-  flex: none;
-  margin-inline-start: auto;
+.ll-zeitlinie-rest {
+  display: flex;
+  gap: var(--ll-a);
   font-size: var(--ll-t1);
 }
 

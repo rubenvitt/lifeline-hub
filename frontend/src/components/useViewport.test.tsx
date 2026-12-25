@@ -121,11 +121,11 @@ describe('useViewport — ein Satz Hörer je Seite (LFH-947)', () => {
     );
   }
 
-  it('100 Zeitachseneinträge hängen höchstens 16 Hörer an (Breiten, Rechner, Zeiger, sieben Höhen), nach dem Aushängen keinen', () => {
+  it('100 Zeitachseneinträge hängen höchstens 17 Hörer an (Breiten, Rechner, Zeiger, acht Höhen), nach dem Aushängen keinen', () => {
     const { unmount } = render(<Liste anzahl={100} />);
     expect(screen.getAllByTestId('zeile')).toHaveLength(100);
     expect(hoererAnzahl()).toBeGreaterThan(0);
-    expect(hoererAnzahl()).toBeLessThanOrEqual(16);
+    expect(hoererAnzahl()).toBeLessThanOrEqual(17);
     unmount();
     expect(hoererAnzahl()).toBe(0);
   });

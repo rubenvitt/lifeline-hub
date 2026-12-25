@@ -20,14 +20,18 @@ const BALKEN = { jeEintrag: 3, hoechstens: 14 };
 /** Halbe Breite eines Zeichens auf der Linie: So weit steht sein Wort über. */
 const ZEICHEN = 5;
 const LUECKE = 4;
-/** So nah steht keine Marke an einer, die ihre Zahl trägt. */
-const ZAHL = 20;
+/** Abstand des rechten Hinweises vom Wort eines Termins, vor dem er steht. */
+const VOR_WORT = 12;
 
-/** Höhe der Linie, ihre Schrift (`--ll-t1`), das Ziel und wie weit Marken auseinander stehen. */
+/**
+ * Höhe der Linie, ihre Schrift (`--ll-t1`), das Ziel und wie weit Marken auseinander stehen: nie
+ * enger, als ihr Ziel breit ist. An der Maus stoßen die Ziele aneinander, und ein Wort darf über das
+ * nächste ragen; mit Hand und Handschuh bleibt jedes fremde Ziel frei (`isZielFrei`).
+ */
 export const MASSE = {
-  maus: { hoehe: 48, schrift: 14, ziel: 36, abstand: 8 },
-  hand: { hoehe: 48, schrift: 15.75, ziel: 48, abstand: 58 },
-  handschuh: { hoehe: 72, schrift: 17.5, ziel: 72, abstand: 88 },
+  maus: { hoehe: 48, schrift: 14, ziel: 36, abstand: 36, isZielFrei: false },
+  hand: { hoehe: 48, schrift: 15.75, ziel: 48, abstand: 58, isZielFrei: true },
+  handschuh: { hoehe: 72, schrift: 17.5, ziel: 72, abstand: 88, isZielFrei: true },
 } as const satisfies Record<Hand, object>;
 
 /** Eine Marke auf der Linie, ohne freien Text. */
@@ -61,10 +65,15 @@ const WORT: Record<MarkenArt, string> = {
   programmpunkt: 'Programmpunkt',
 };
 
-/** `id` eines Alarms zu dieser Marke (`useAlarme.ts`), wo beide dieselbe Sache meinen. */
-const ALARM_BEZUG: Partial<Record<MarkenArt, string>> = {
-  auftrag: 'auftrag',
-  bestaetigung: 'meldung',
+/** `id` jedes Alarms (`useAlarme.ts`), der dieselbe Sache meint wie eine Marke dieser Art. */
+const ALARM_BEZUG: Partial<Record<MarkenArt, (marke: Marke) => string[]>> = {
+  auftrag: (m) => [`auftrag-${m.id}`],
+  bestaetigung: (m) => [`meldung-${m.id}`],
+  abloesung: (m) => [
+    ...(m.bezugIds ?? []).map((id) => `abloesung-${id}`),
+    // Gebündelt meldet der Server den Zeitpunkt, in Minuten seit 1970.
+    `schichtplan_wechsel-${Math.floor(toMs(m.zeit) / 60_000)}`,
+  ],
 };
 
 /** Fristen, Termine und gesehene Alarme in der Folge der Zeit. */
@@ -74,9 +83,7 @@ export function linienMarken(
   jetzt: number,
   pfadVon: (marke: Marke) => string | undefined,
 ): LinienMarke[] {
-  const alsFrist = new Set(
-    marken.flatMap((m) => (ALARM_BEZUG[m.art] ? `${ALARM_BEZUG[m.art]}-${m.id}` : [])),
-  );
+  const alsFrist = new Set(marken.flatMap((m) => ALARM_BEZUG[m.art]?.(m) ?? []));
   return [
     ...marken.map((m): LinienMarke => {
       const zeit = toMs(m.zeit);
@@ -199,15 +206,17 @@ export interface ZeitlinieEingabe {
   jetztText?: string;
   /** Von wann die Zählung ist, wenn sie nicht aktuell ist: Dort endet, was war. */
   stand?: number;
-  /** Kurze Sätze am Rand; der rechte fehlt, wo er etwas verdeckte. */
+  /** Kurze Sätze am Rand; passt der rechte nicht hin, steht dort `UNVOLLSTAENDIG`. */
   hinweise?: { links?: string; rechts?: string };
   von: number;
   bis: number;
   breite: number;
   /** Zielbreite der Hand. */
   ziel: number;
-  /** Marken, die näher stehen, werden eine. */
+  /** Marken, die näher stehen, werden eine; mindestens `ziel`. */
   abstand: number;
+  /** Kein Wort liegt über dem Ziel einer anderen Marke. */
+  isZielFrei: boolean;
   /** Schriftgröße der Wörter. */
   schrift: number;
   konventionen: AnzeigeKonventionen;
@@ -222,11 +231,15 @@ export interface ZeitlinieBild {
   /** Bis hierhin ist bekannt, was war. */
   bekanntX: number;
   stand?: Wort;
-  hinweise: Wort[];
+  /** Der linke beginnt an seinem Ort, der rechte endet dort. */
+  hinweise: { links?: Wort; rechts?: Wort };
   /** Beginn des letzten Schritts mit einem Eintrag. */
   zuletzt?: number;
   naechste?: LinienMarke;
 }
+
+/** Kurz für „Rechts fehlt etwas“, wo der Satz dazu keinen Platz hat. Davor steht ein Zeichen. */
+export const UNVOLLSTAENDIG = 'unvollständig';
 
 const TON_RANG: Record<MarkenTon, number> = { neutral: 0, achtung: 1, alarm: 2 };
 
@@ -250,6 +263,7 @@ export function baueZeitlinie({
   breite,
   ziel,
   abstand,
+  isZielFrei,
   schrift,
 }: ZeitlinieEingabe): ZeitlinieBild {
   const place = (zeit: number) => ((zeit - von) / (bis - von)) * breite;
@@ -257,7 +271,8 @@ export function baueZeitlinie({
   const clamp = (x: number, max = breite) => Math.min(Math.max(x, 0), Math.max(max, 0));
   // Geschätzt: Die Wörter sind kurz, und zu breit gerechnet bleibt nur etwas Luft.
   const buildWort = (text: string, x: (breite: number) => number): Wort => {
-    const b = text.length * schrift * 0.56 + 10;
+    const zeichen = text === UNVOLLSTAENDIG ? 3 * ZEICHEN : 0;
+    const b = text.length * schrift * 0.56 + 10 + zeichen;
     return { text, x: x(b), breite: b };
   };
   const jetztWort = buildWort(jetztText, (b) => clamp(jetztX - b / 2, breite - b));
@@ -268,8 +283,7 @@ export function baueZeitlinie({
       : buildWort(`Stand ${kurz(stand, jetzt, konventionen)}`, (b) =>
           clamp(bekanntX - b, jetztWort.x - LUECKE - b),
         );
-  const links = hinweise.links && buildWort(hinweise.links, () => 0);
-  const rechts = hinweise.rechts && buildWort(hinweise.rechts, (b) => breite - b);
+  const links = hinweise.links ? buildWort(hinweise.links, () => 0) : undefined;
 
   const beginn = from ? toMs(from) : von;
   const schritte = counts
@@ -293,11 +307,10 @@ export function baueZeitlinie({
   const { striche, hinweis } = placeWorte(gruppen, {
     naechste,
     breite,
-    // Bei Hand und Handschuh liegt kein Wort über einem fremden Ziel.
-    isZielFrei: abstand >= ziel,
+    isZielFrei,
     jetzt: jetztWort,
     belegt: [standWort, links].filter((w) => !!w),
-    hinweis: rechts || undefined,
+    hinweise: hinweise.rechts ? [hinweise.rechts, UNVOLLSTAENDIG] : [],
     textVon: (g) => wortText(g, naechste, jetzt, konventionen),
     buildWort,
   });
@@ -310,7 +323,7 @@ export function baueZeitlinie({
     jetzt: jetztWort,
     bekanntX,
     stand: standWort,
-    hinweise: [links, hinweis].filter((w) => !!w),
+    hinweise: { links, rechts: hinweis },
     zuletzt: schritte[schritte.length - 1]?.zeit,
     naechste,
   };
@@ -318,33 +331,25 @@ export function baueZeitlinie({
 
 interface Gruppe {
   x: number;
-  /** Mitte des Ziels: am Rand der Linie eingerückt. */
-  mitte: number;
   marken: LinienMarke[];
+  ziel: Strecke;
 }
 
 function buildGruppen(
   marken: readonly LinienMarke[],
   place: (m: LinienMarke) => number,
   { breite, ziel, abstand }: { breite: number; ziel: number; abstand: number },
-): (Gruppe & { ziel: Strecke })[] {
+): Gruppe[] {
   const gruppen: Gruppe[] = [];
   for (const m of marken) {
     const x = place(m);
-    const mitte = Math.min(Math.max(x, ziel / 2), breite - ziel / 2);
+    // Am Rand der Linie rückt das Ziel ein.
+    const zielX = Math.min(Math.max(x - ziel / 2, 0), breite - ziel);
     const letzte: Gruppe | undefined = gruppen[gruppen.length - 1];
-    const platz = letzte && letzte.marken.length > 1 ? Math.max(abstand, ZAHL) : abstand;
-    if (letzte && mitte - letzte.mitte < platz) letzte.marken.push(m);
-    else gruppen.push({ x, mitte, marken: [m] });
+    if (letzte && zielX - letzte.ziel.x < abstand) letzte.marken.push(m);
+    else gruppen.push({ x, marken: [m], ziel: { x: zielX, breite: ziel } });
   }
-  // Stehen zwei enger als ein Ziel, teilen sie sich den Platz dazwischen.
-  return gruppen.map((g, i) => {
-    const vorige = gruppen[i - 1];
-    const folgende = gruppen[i + 1];
-    const links = Math.max(g.mitte - ziel / 2, vorige ? (vorige.mitte + g.mitte) / 2 : 0);
-    const rechts = Math.min(g.mitte + ziel / 2, folgende ? (folgende.mitte + g.mitte) / 2 : breite);
-    return { ...g, ziel: { x: links, breite: rechts - links } };
-  });
+  return gruppen;
 }
 
 /** Eine Erinnerung ist nie überfällig, nur fällig (`erinnerungZustand.ts`); gemischt gilt das Schwächere. */
@@ -371,55 +376,78 @@ interface WortPlatz {
   isZielFrei: boolean;
   jetzt: Wort;
   belegt: readonly Wort[];
-  hinweis: Wort | undefined;
+  /** Der rechte Hinweis, der längste Text zuerst; der letzte steht immer da. */
+  hinweise: readonly string[];
   textVon: (marken: readonly LinienMarke[]) => string | undefined;
   buildWort: (text: string, x: (breite: number) => number) => Wort;
 }
 
-/** Setzt die Wörter: das des nächsten Termins, das immer steht, den Hinweis, dann Überfälliges. */
+/**
+ * Setzt die Wörter: das des nächsten Termins und den rechten Hinweis zusammen, denn beide stehen
+ * immer da, dann Überfälliges. Der Hinweis steht am rechten Rand oder, wo dort der Termin steht,
+ * links vor dessen Wort.
+ */
 function placeWorte(
-  gruppen: readonly (Gruppe & { ziel: Strecke })[],
-  { naechste, breite, isZielFrei, jetzt, belegt, hinweis, textVon, buildWort }: WortPlatz,
+  gruppen: readonly Gruppe[],
+  { naechste, breite, isZielFrei, jetzt, belegt, hinweise, textVon, buildWort }: WortPlatz,
 ): { striche: Strich[]; hinweis?: Wort } {
   const rest = [...gruppen];
   const worte = new Map<Gruppe, Wort>();
   const kaesten: Strecke[] = [jetzt, ...belegt];
-  const isFrei = (wort: Wort, eigene: Gruppe) =>
+  const isInLuecke = (wort: Wort, weitere: readonly Strecke[] = []) =>
     wort.x >= 0 &&
     wort.x + wort.breite <= breite &&
-    !kaesten.some((k) => isUeber(wort, k)) &&
-    !(isZielFrei && rest.some((g) => g !== eigene && isUeber(wort, g.ziel)));
-  const place = (g: Gruppe, wort: Wort) => {
-    worte.set(g, wort);
-    kaesten.push(wort);
+    ![...kaesten, ...weitere].some((k) => isUeber(wort, k));
+  const isFrei = (wort: Wort, eigene: Gruppe) =>
+    isInLuecke(wort) && !(isZielFrei && rest.some((g) => g !== eigene && isUeber(wort, g.ziel)));
+  const buildHinweis = (text: string, ende: number) => buildWort(text, (b) => ende - b);
+  /** Der längste Hinweis, der neben eines dieser Wörter passt, und dieses Wort. */
+  const findPaar = (termine: readonly Wort[]) => {
+    for (const text of hinweise)
+      for (const termin of termine)
+        for (const ende of [breite, termin.x - VOR_WORT]) {
+          const hinweis = buildHinweis(text, ende);
+          if (isInLuecke(hinweis, [termin])) return { termin, hinweis };
+        }
   };
+  const amRand = hinweise.map((text) => buildHinweis(text, breite));
+  const kurz = amRand[amRand.length - 1];
 
+  let hinweis: Wort | undefined;
   const i = rest.findIndex((g) => naechste && g.marken.includes(naechste));
   while (i >= 0) {
     const g = rest[i];
     const text = textVon(g.marken)!;
     const rechts = buildWort(text, () => Math.max(g.x - ZEICHEN, jetzt.x + jetzt.breite + LUECKE));
-    const links = buildWort(text, (b) => g.x + ZEICHEN - b);
-    const wort = [rechts, links].find((w) => isFrei(w, g));
+    const links = buildWort(text, (b) => Math.min(g.x + ZEICHEN, breite) - b);
+    const frei = [rechts, links].filter((w) => isFrei(w, g));
     const folgende = rest[i + 1];
     // Verdeckte das Wort ein fremdes Ziel, gehört die Marke dahinter mit in seine Liste.
-    if (!wort && isZielFrei && folgende) {
+    if (frei.length === 0 && isZielFrei && folgende) {
       rest.splice(i, 2, { ...g, marken: [...g.marken, ...folgende.marken] });
       continue;
     }
-    place(g, wort ?? { ...rechts, x: Math.min(rechts.x, breite - rechts.breite) });
+    const paar = findPaar(frei);
+    hinweis = paar?.hinweis ?? kurz;
+    const wort = paar?.termin ?? frei[0] ?? rechts;
+    // Reicht der Platz nicht für beide nebeneinander, rückt das Wort von seiner Marke weg.
+    const ende = paar || !hinweis ? breite : hinweis.x - LUECKE;
+    worte.set(g, { ...wort, x: Math.min(wort.x, ende - wort.breite) });
+    kaesten.push(worte.get(g)!);
     break;
   }
-  const isHinweisFrei = hinweis && !kaesten.some((k) => isUeber(hinweis, k));
-  if (isHinweisFrei) kaesten.push(hinweis);
+  hinweis ??= amRand.find((h) => isInLuecke(h)) ?? kurz;
+  if (hinweis) kaesten.push(hinweis);
   for (const g of rest) {
     const text = worte.has(g) ? undefined : textVon(g.marken);
     if (!text) continue;
     const wort = [
       buildWort(text, () => Math.max(g.x - ZEICHEN, 0)),
-      buildWort(text, (b) => g.x + ZEICHEN - b),
+      buildWort(text, (b) => Math.min(g.x + ZEICHEN, breite) - b),
     ].find((w) => isFrei(w, g));
-    if (wort) place(g, wort);
+    if (!wort) continue;
+    worte.set(g, wort);
+    kaesten.push(wort);
   }
 
   const striche = rest.map((g): Strich => ({
@@ -434,7 +462,7 @@ function placeWorte(
     ziel: g.ziel,
     wort: worte.get(g),
   }));
-  return { striche, hinweis: isHinweisFrei ? hinweis : undefined };
+  return { striche, hinweis };
 }
 
 /** Volle Stunden der Anzeigezone; beschriftet so viele, wie nebeneinander passen. */
@@ -545,10 +573,13 @@ export function describeZeitlinie(
   if (ende !== undefined) return join([...saetze, `Abgeschlossen ${zeit(ende)}.`]);
 
   const offen = marken.filter((m) => m.isOffen);
+  const alarme = marken.filter((m) => m.isAlarm);
   const naechste = findNaechste(marken);
   return join([
     ...saetze,
     `Jetzt ${zeit(jetzt)}.`,
+    alarme.length === 1 ? `Alarm ${zeit(alarme[0].zeit)} offen.` : '',
+    alarme.length > 1 ? `${alarme.length} Alarme offen, zuerst ${zeit(alarme[0].zeit)}.` : '',
     describeOffen(offen, nenne),
     naechste
       ? `Als Nächstes ${nenne(naechste)}.`
@@ -584,7 +615,7 @@ export const hasZeitlinie = (pathname: string): boolean => !OHNE_ZEITLINIE.test(
 
 /**
  * Ab welcher Fensterhöhe die Linie steht; `null` heißt nie. Übungsband, Kopf, Linie und Bereiche
- * nehmen so höchstens ein Viertel der Höhe.
+ * nehmen so höchstens ein Viertel der Höhe, mit der Alarmzeile ein Drittel (am Handy unter der Hälfte).
  */
 export function minHoehe({
   hand,
@@ -594,8 +625,8 @@ export function minHoehe({
   hand: Hand;
   istSchmal: boolean;
   istRechner: boolean;
-}): 500 | 720 | 760 | null {
-  if (istRechner) return hand === 'handschuh' ? 720 : 500;
+}): 500 | 540 | 720 | 760 | null {
+  if (istRechner) return ({ maus: 500, hand: 540, handschuh: 720 } as const)[hand];
   // Mit Handschuh fehlt am Tablet und am Handy der Platz.
   if (hand === 'handschuh') return null;
   return istSchmal ? 760 : 720;
