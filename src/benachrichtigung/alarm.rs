@@ -14,6 +14,7 @@
 
 use super::repo::{self, Zeile};
 use super::{BenachrichtigungArt, BenachrichtigungBezugTyp, TakeoverReference};
+use crate::einsatz::Einsatz;
 use crate::error::AppError;
 use crate::uebernahme::UebernahmeBezugTyp;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -42,10 +43,62 @@ const ENDET_MIT_GESEHEN: [BenachrichtigungArt; 2] = [
     BenachrichtigungArt::Unwetter,
 ];
 
-/// Ob ein Alarm der Art mit „Gesehen“ endet. Im abgeschlossenen Einsatz tut das jeder: Dort ändert
-/// kein Schreibweg mehr seine Ursache, und niemand kann ihn übernehmen.
-pub fn ends_when_seen(art: BenachrichtigungArt, is_abgeschlossen: bool) -> bool {
-    is_abgeschlossen || ENDET_MIT_GESEHEN.contains(&art)
+/// Ob ein Alarm der Art in diesem Einsatz mit „Gesehen“ endet. Ändert sich seine Ursache hier nicht
+/// mehr, tut das jeder: im abgeschlossenen Einsatz und am Spiegel, dessen Abgleich beendet ist. Am
+/// laufenden Spiegel nicht, dort kommt das Ende mit dem Stand ([`is_vorbei_am_spiegel`]).
+pub fn ends_when_seen(art: BenachrichtigungArt, einsatz: &Einsatz) -> bool {
+    !einsatz.ist_aktiv()
+        || (einsatz.spiegel.spiegel_ist && einsatz.spiegel.spiegel_beendet_at.is_some())
+        || ENDET_MIT_GESEHEN.contains(&art)
+}
+
+/// Ob ein Alarm an diesem Spiegel vorbei ist, obwohl `erledigt_at` leer ist: Das trägt nur ein
+/// Schreibweg ein, und den gibt es dort nicht. Die Sache selbst kommt aber mit dem Abgleich, auch
+/// ihre Bestätigung. Geschrieben wird nichts: Hinkt der Stand hinter dem Alarm her, steht dieser mit
+/// der nächsten Lieferung wieder da. Ein Einsatz, der hier geführt wird, ist nie „vorbei“.
+pub(crate) async fn is_vorbei_am_spiegel(
+    pool: &SqlitePool,
+    einsatz: &Einsatz,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+) -> Result<bool, AppError> {
+    if !einsatz.spiegel.spiegel_ist {
+        return Ok(false);
+    }
+    let bezuege = load_uebernehmbar(pool, einsatz.id, typ, bezug_id).await?;
+    if typ == BenachrichtigungBezugTyp::SchichtplanWechsel {
+        // Genannt sind nur laufende Schichten.
+        return Ok(bezuege.is_empty());
+    }
+    let Some(bezug) = bezuege.first() else {
+        return Ok(false);
+    };
+    let jetzt = crate::zeit::jetzt();
+    let mut conn = pool.acquire().await?;
+    Ok(!has_ursache_tx(&mut conn, bezug.reference_type, bezug_id, &jetzt).await?)
+}
+
+/// Ob die Sache noch einen Alarm begründet; das weiß ihr Fachmodul.
+async fn has_ursache_tx(
+    conn: &mut SqliteConnection,
+    typ: UebernahmeBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    match typ {
+        UebernahmeBezugTyp::Meldung => {
+            crate::meldung::repo::has_alarm_ursache_tx(conn, bezug_id).await
+        }
+        UebernahmeBezugTyp::Auftrag => {
+            crate::auftrag::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await
+        }
+        UebernahmeBezugTyp::Abloesung => {
+            crate::abloesung::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await
+        }
+        UebernahmeBezugTyp::Person => {
+            crate::person::repo::has_alarm_ursache_tx(conn, bezug_id).await
+        }
+    }
 }
 
 /// Gleicht die Alarme zum Bezug mit dem Stand der Transaktion ab: ist ihre Ursache weg, sind sie
@@ -60,23 +113,12 @@ pub async fn reconcile_tx(
 ) -> Result<(), AppError> {
     // Alarme von davor gehören nicht zu dieser Sache.
     let mut seit = Some(String::new());
-    let besteht = match typ {
-        UebernahmeBezugTyp::Meldung => {
-            crate::meldung::repo::has_alarm_ursache_tx(conn, bezug_id).await?
-        }
-        UebernahmeBezugTyp::Auftrag => {
-            crate::auftrag::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await?
-        }
-        UebernahmeBezugTyp::Abloesung => {
-            // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
-            reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
-            seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
-            crate::abloesung::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await?
-        }
-        UebernahmeBezugTyp::Person => {
-            crate::person::repo::has_alarm_ursache_tx(conn, bezug_id).await?
-        }
-    };
+    if typ == UebernahmeBezugTyp::Abloesung {
+        // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
+        reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
+        seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
+    }
+    let besteht = has_ursache_tx(conn, typ, bezug_id, jetzt).await?;
     let typ = bezug_typ(typ);
     if !besteht {
         return settle_bezug_tx(conn, einsatz_id, typ, bezug_id, jetzt).await;

@@ -21,7 +21,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::benachrichtigung;
-use crate::benachrichtigung::alarm::{ends_when_seen, load_uebernehmbar};
+use crate::benachrichtigung::alarm::{ends_when_seen, is_vorbei_am_spiegel, load_uebernehmbar};
 use crate::benachrichtigung::aufloesung::Leserecht;
 use crate::benachrichtigung::repo::{self, Zeile};
 use crate::benachrichtigung::vorgabe::{
@@ -40,7 +40,7 @@ use axum::Json;
 use serde::Deserialize;
 use sqlx::SqlitePool;
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use utoipa::ToSchema;
 
 /// Filter der Liste.
@@ -344,16 +344,16 @@ pub async fn verlauf(
 /// nach 200 Zeilen bzw. 12 h, ein Alarm dahinter verschwände still. Ein eigenes Zeitfenster hat die
 /// Abfrage nicht; es begrenzt sie nur [`repo::aufraeumen`], das den nicht erledigten Alarm einer
 /// übernehmbaren Sache im laufenden, hier geführten Einsatz stehen lässt und alles andere nach 24 h
-/// abräumt, also auch am Spiegel. Was der Nutzer nicht (mehr) lesen darf, fehlt und zählt nicht.
+/// abräumt, also auch am Spiegel. Dort entscheidet der gelieferte Stand, ob ein Alarm vorbei ist
+/// ([`is_vorbei_am_spiegel`]). Was der Nutzer nicht (mehr) lesen darf, fehlt und zählt nicht.
 pub async fn offene_alarme(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<OpenAlarms>, AppError> {
     let ctx = ctx.0;
-    let is_abgeschlossen = !ctx.einsatz.ist_aktiv();
     let mut zeilen =
         repo::nicht_erledigte_alarme(&state.pool, ctx.benutzer.id, ctx.einsatz.id).await?;
-    zeilen.retain(|z| z.quittiert_at.is_none() || !ends_when_seen(z.art, is_abgeschlossen));
+    zeilen.retain(|z| z.quittiert_at.is_none() || !ends_when_seen(z.art, &ctx.einsatz));
     if zeilen.is_empty() {
         return Ok(Json(OpenAlarms {
             entries: Vec::new(),
@@ -365,12 +365,20 @@ pub async fn offene_alarme(
     // Je Sache die jüngste Zeile und die ungesehenen früheren.
     let mut sachen: Vec<(Zeile, Vec<i64>)> = Vec::new();
     let mut stelle = HashMap::new();
+    let mut vorbei = HashSet::new();
     for z in zeilen {
+        if vorbei.contains(&(z.bezug_typ, z.bezug_id)) {
+            continue;
+        }
         if !recht.darf_art(&ctx.benutzer, z.art, z.bezug_typ.modul()) {
             continue;
         }
         match stelle.entry((z.bezug_typ, z.bezug_id)) {
             Entry::Vacant(e) => {
+                if is_vorbei_am_spiegel(&state.pool, &ctx.einsatz, z.bezug_typ, z.bezug_id).await? {
+                    vorbei.insert(*e.key());
+                    continue;
+                }
                 e.insert(sachen.len());
                 sachen.push((z, Vec::new()));
             }
@@ -397,7 +405,7 @@ pub async fn offene_alarme(
             older_unseen_ids,
             takeover_references: load_uebernehmbar(&state.pool, ctx.einsatz.id, typ, bezug_id)
                 .await?,
-            ends_when_seen: ends_when_seen(art, is_abgeschlossen),
+            ends_when_seen: ends_when_seen(art, &ctx.einsatz),
         });
     }
     Ok(Json(OpenAlarms {

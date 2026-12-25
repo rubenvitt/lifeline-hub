@@ -1647,8 +1647,10 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   als `older_unseen_ids`), Ungesehenes zuerst, höchstens 100 mit der ganzen Zahl in `total` und
   `unseen`. Ein gesehener Alarm bleibt offen, bis `erledigt_at` steht, auch wenn ihn niemand
   übernehmen kann. Mit „Gesehen“ endet nur, wessen Ende der Server nie einträgt: die Arten in
-  `alarm::ENDET_MIT_GESEHEN` (dort mit Grund) und jeder Alarm im abgeschlossenen Einsatz; das Feld
-  `ends_when_seen` sagt es dem Client. Eine neue Alarmart trägt ihr Ende ein oder steht dort mit
+  `alarm::ENDET_MIT_GESEHEN` (dort mit Grund) und jeder Alarm im abgeschlossenen Einsatz und am Spiegel,
+  dessen Abgleich beendet ist; das Feld `ends_when_seen` sagt es dem Client. Am laufenden Spiegel trägt
+  niemand `erledigt_at` ein, aber der gelieferte Stand kennt das Ende: Dort lässt die Route weg, wessen
+  Ursache vorbei ist (`alarm::is_vorbei_am_spiegel`), ohne zu schreiben. Eine neue Alarmart trägt ihr Ende ein oder steht dort mit
   Grund. Ein neuer übernehmbarer Bezug trägt sich in `alarm::load_uebernehmbar` ein.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt

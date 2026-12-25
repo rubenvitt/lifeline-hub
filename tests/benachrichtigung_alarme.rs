@@ -870,6 +870,144 @@ async fn im_abgeschlossenen_einsatz_endet_jeder_alarm_mit_gesehen() {
     assert_eq!(v["entries"][0]["ends_when_seen"], true, "{v}");
 }
 
+impl Welt {
+    /// Macht den Einsatz zum Spiegel, wie eine Übergabe es täte.
+    async fn zum_spiegel(&self) {
+        self.am_spiegel(&format!(
+            "INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES ({0}, 'fremd/{0}')",
+            self.einsatz
+        ))
+        .await;
+    }
+
+    /// Ändert den gespiegelten Stand, wie eine Lieferung der führenden Instanz.
+    async fn am_spiegel(&self, sql: &str) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO spiegel_uebernahme (id) VALUES (1); {sql}; DELETE FROM spiegel_uebernahme"
+        )))
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    /// Schreibt `bert` einen gesehenen Alarm zum Bezug.
+    async fn gesehener_alarm(&self, art: &str, bezug_typ: &str, bezug_id: i64) {
+        sqlx::query(
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, erstellt_at, quittiert_at) VALUES (?1, ?2, ?3, 'alarm', ?4, ?5, ?6, ?6)",
+        )
+        .bind(self.einsatz)
+        .bind(self.bert)
+        .bind(art)
+        .bind(bezug_typ)
+        .bind(bezug_id)
+        .bind(db(Utc::now()))
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+}
+
+/// Am Spiegel trägt niemand `erledigt_at` ein, aber der gelieferte Stand kennt das Ende: Der Alarm
+/// bleibt nach „Gesehen“ offen, bis die führende Instanz die Ursache beendet hat, je Art einmal.
+#[tokio::test]
+async fn am_spiegel_endet_ein_alarm_mit_der_gelieferten_ursache() {
+    let w = welt().await;
+    let m = w.sofortmeldung("annika", w.anna, "c-spiegel").await["id"].clone();
+    let a = w.auftrag_mit_frist("annika", &["s2"]).await["id"].clone();
+    let nach_rang = schicht(&w).await;
+    let laut_plan = schicht(&w).await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "UPDATE auftrag SET frist_at = '2026-01-01 00:00:00' WHERE id = {a}; \
+         UPDATE einsatz_abloesung SET faellig_at = '2026-01-01 00:00:00' WHERE id = {nach_rang}; \
+         UPDATE einsatz_abloesung SET faellig_at = '2026-01-01 01:00:00', faellig_laut_plan = 1 \
+         WHERE id = {laut_plan}; \
+         DELETE FROM benachrichtigung",
+    )))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let person: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz_person (einsatz_id, status, registrier_nr, erfasst_von, \
+             geaendert_von) VALUES (?1, 'vermisst', 1, ?2, ?2) RETURNING id",
+    )
+    .bind(w.einsatz)
+    .bind(w.anna)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    let minute: i64 =
+        sqlx::query_scalar("SELECT CAST(strftime('%s', '2026-01-01 01:00:00') AS INTEGER) / 60")
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+    for (art, bezug, id) in [
+        ("sofortmeldung", "meldung", m.as_i64().unwrap()),
+        ("auftrag_ueberfaellig", "auftrag", a.as_i64().unwrap()),
+        ("abloesung_faellig", "abloesung", nach_rang),
+        ("abloesung_faellig", "schichtplan_wechsel", minute),
+        ("vermisstenmeldung", "person", person),
+    ] {
+        w.gesehener_alarm(art, bezug, id).await;
+    }
+    w.zum_spiegel().await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 5, "{v}");
+    for alarm in v["entries"].as_array().unwrap() {
+        assert_eq!(alarm["ends_when_seen"], false, "{alarm}");
+    }
+
+    let jetzt = db(Utc::now());
+    for (uebrig, ende) in [
+        (
+            4,
+            format!(
+                "INSERT INTO kommunikation_status (org_id, einsatz_id, objekt_typ, objekt_id, \
+                     quittiert_at) \
+                 SELECT org_id, id, 'meldung', {m}, '{jetzt}' FROM einsatz WHERE id = {} \
+                 ON CONFLICT DO UPDATE SET quittiert_at = excluded.quittiert_at",
+                w.einsatz
+            ),
+        ),
+        (3, format!("UPDATE auftrag SET abgenommen_at = '{jetzt}' WHERE id = {a}")),
+        (
+            2,
+            format!("UPDATE einsatz_abloesung SET faellig_at = '2099-01-01 00:00:00' WHERE id = {nach_rang}"),
+        ),
+        (
+            1,
+            format!("UPDATE einsatz_abloesung SET faellig_at = '2099-01-01 00:00:00' WHERE id = {laut_plan}"),
+        ),
+        (0, format!("UPDATE einsatz_person SET status = 'betroffen' WHERE id = {person}")),
+    ] {
+        w.am_spiegel(&ende).await;
+        let v = w.offene_alarme("bertram").await;
+        assert_eq!((&v["total"], &v["unseen"]), (&json!(uebrig), &json!(0)), "{ende}: {v}");
+    }
+}
+
+/// Ist der Abgleich beendet, kommt kein Stand mehr und mit ihm kein Ende: Dort endet jeder Alarm
+/// mit „Gesehen“.
+#[tokio::test]
+async fn am_spiegel_ohne_abgleich_endet_jeder_alarm_mit_gesehen() {
+    let w = welt().await;
+    w.sofortmeldung("annika", w.anna, "c-ohne-abgleich").await;
+    w.zum_spiegel().await;
+    assert_eq!(
+        w.offene_alarme("bertram").await["entries"][0]["ends_when_seen"],
+        false
+    );
+    w.am_spiegel("UPDATE einsatz_spiegel SET beendet_at = '2026-01-01 00:00:00'")
+        .await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["entries"][0]["ends_when_seen"], true, "{v}");
+    sqlx::query("UPDATE benachrichtigung SET quittiert_at = erstellt_at")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.offene_alarme("bertram").await["total"], 0);
+}
+
 /// Eine fremde Organisation bekommt keinen Alarm zu sehen, auch nicht mit einer eigenen Zeile.
 #[tokio::test]
 async fn fremde_organisation_bekommt_keine_alarme() {
