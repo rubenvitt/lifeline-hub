@@ -10,6 +10,7 @@ import { useAuthOptional } from '../auth/AuthContext';
 import Datenstand from '../components/Datenstand';
 import { Augenbraue, MetaZeile, Stapel } from '../components/instrument';
 import { useRollen } from '../components/instrument/rollenwerte';
+import { useKopfFarbe } from '../components/kopfGrund';
 import { useViewport } from '../components/useViewport';
 import { useAlarmZone } from './alarmZoneSpeicher';
 import { IconKreuz, IconPosteingang } from '../icons';
@@ -429,6 +430,7 @@ function AlarmAbschnitt({ schliessen }: { schliessen: () => void }) {
  */
 export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   const buendelt = useKopfBuendelt();
   const { istSchmal } = useViewport();
   const [offen, setOffen] = useState(false);
@@ -494,7 +496,7 @@ export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
           </EingaengeZahl>
         }
         style={{
-          color: ungelesen > 0 ? rahmenFarben.text : rahmenFarben.gedaempft,
+          color: farbe(ungelesen > 0 ? rahmenFarben.text : rahmenFarben.gedaempft),
           minWidth: token.controlHeight,
           flexShrink: 0,
         }}

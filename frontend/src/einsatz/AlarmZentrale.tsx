@@ -32,6 +32,7 @@ import EingaengeZahl from '../alarm/EingaengeZahl';
 import HandyLeiste from '../alarm/HandyLeiste';
 import type { ModulFreigaben } from '../api/types';
 import { wetterPegelPfad } from '../routing/deeplinks';
+import { useKopfFarbe } from '../components/kopfGrund';
 import { useViewport } from '../components/useViewport';
 import { farbenDunkel, rahmenFarben, schriftskala } from '../theme/tokens';
 import './AlarmZentrale.css';
@@ -332,6 +333,7 @@ export default function AlarmZentrale({
   // sofort und für jeden Einsatz stumm. Das Menü nennt Handlung und Zustand, bevor etwas schaltet.
   const { istSchmal } = useViewport();
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   // Dieselbe Bedingung wie der Knopf „Eingänge“ (`alarm/eingaenge.ts`).
   const buendeln = useKopfBuendelt();
   // Am Handschirm tragen Alarme und Eingänge eine Leiste unten statt Zone und Band (LLH-1738, D5).
@@ -479,7 +481,7 @@ export default function AlarmZentrale({
               </EingaengeZahl>
             }
             style={{
-              color: alarmKnopfFarbe(sammelAuffaellig),
+              color: farbe(alarmKnopfFarbe(sammelAuffaellig)),
               fontSize: schriftskala.textKlein.groesse,
               flexShrink: 0,
             }}
@@ -531,7 +533,7 @@ export default function AlarmZentrale({
           onClick={desktop === 'aus' ? desktopAktivieren : undefined}
           icon={desktopIcon}
           style={{
-            color: alarmKnopfFarbe(desktopAuffaellig),
+            color: farbe(alarmKnopfFarbe(desktopAuffaellig)),
             fontSize: schriftskala.textKlein.groesse,
           }}
         >
@@ -545,7 +547,7 @@ export default function AlarmZentrale({
           aria-pressed={gemutet}
           onClick={() => void tonUmschalten()}
           style={{
-            color: alarmKnopfFarbe(tonAuffaellig),
+            color: farbe(alarmKnopfFarbe(tonAuffaellig)),
             fontSize: schriftskala.textKlein.groesse,
           }}
           icon={tonIcon}

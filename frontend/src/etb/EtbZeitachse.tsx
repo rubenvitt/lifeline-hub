@@ -1044,7 +1044,7 @@ export default function EtbZeitachse({
           // Am Handschirm steht die Leiste „Alarme und Eingänge“ über der Erfassung; „Nach oben“
           // und das Banner rücken über sie, mit derselben Luft wie über der Erfassung (LLH-2614).
           // Rückte umgekehrt die Leiste, hinge ihre Lage am Rollen und mit ihr der Fokusabstand.
-          bottom: `max(var(--lfh-etb-fokusabstand, 0px), calc(var(${FOKUSABSTAND_HANDY_LEISTE}, 0px) + ${token.marginSM}px))`,
+          bottom: `max(calc(var(--lfh-etb-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)), calc(var(${FOKUSABSTAND_HANDY_LEISTE}, 0px) + ${token.marginSM}px))`,
           height: 0,
           zIndex: 5,
         }}

@@ -797,7 +797,7 @@ export default function InfotelefonPage() {
             <div
               style={{
                 position: 'sticky',
-                bottom: 'var(--lfh-etb-fokusabstand, 0px)',
+                bottom: 'calc(var(--lfh-etb-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px))',
                 height: 0,
                 zIndex: 5,
               }}

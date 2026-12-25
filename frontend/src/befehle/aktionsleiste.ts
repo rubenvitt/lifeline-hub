@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { RESERVE_HANDY_LEISTE } from '../components/fokusabstandUnten';
+import { RAHMEN_UNTEN } from '../components/rahmenUnten';
 import type { AbBreitePunkt } from '../components/useViewport';
 
 /**
@@ -23,7 +24,7 @@ export function aktionsleisteStil(
   if (!verankert) return {};
   return {
     position: 'sticky',
-    bottom: 0,
+    bottom: RAHMEN_UNTEN,
     zIndex: 1,
     background: token.colorBgContainer,
     paddingBlock: token.paddingSM,

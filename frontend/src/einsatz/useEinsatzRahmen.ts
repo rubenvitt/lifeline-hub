@@ -68,8 +68,15 @@ export interface EinsatzRahmenKern {
  * Live-Strom, Tab-Titel, App-Badge, letzter Ort, Kategorie-Gedächtnis, Rundgang und Warnsperre.
  * Jeder Rahmen ruft ihn genau einmal; welcher Rahmen steht, wählt `EinsatzRahmenWahl`. Eine Seite
  * im Rahmen liest den Einsatz mit `useRahmenEinsatz` (`EinsatzRahmenKontext`).
+ *
+ * `isLebenslinie`: Der neue Rahmen hat weder Seitenspalte noch deren Ziele. Der Rundgang des alten
+ * steht dort nicht bereit, und es gibt keinen Arbeitsmodus; `?arbeitsmodus=1` führt auf die Seite
+ * selbst, und die alten Seiten zeigen ihren Knopf dazu nicht.
  */
-export function useEinsatzRahmen(einsatzId: number): EinsatzRahmenKern {
+export function useEinsatzRahmen(
+  einsatzId: number,
+  { isLebenslinie = false }: { isLebenslinie?: boolean } = {},
+): EinsatzRahmenKern {
   const { benutzer } = useAuth();
   const { pathname } = useLocation();
 
@@ -81,7 +88,7 @@ export function useEinsatzRahmen(einsatzId: number): EinsatzRahmenKern {
   // verlöre das Menü auf Sub-Routen die Hervorhebung.
   const aktuellesModul = modulAusPfad(pathname);
   const aktiveKategorie: KategorieKey | null = aktuellesModul?.kategorie ?? null;
-  const arbeitsmodus = useArbeitsmodusZustand(einsatzId, aktuellesModul);
+  const arbeitsmodus = useArbeitsmodusZustand(einsatzId, isLebenslinie ? null : aktuellesModul);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -92,8 +99,8 @@ export function useEinsatzRahmen(einsatzId: number): EinsatzRahmenKern {
   // nicht an einer Modulseite: auch ein Deeplink in ein Modul zählt als erstes Öffnen.
   const { stand: einstellungen } = useEinstellungMerken();
   useRundgangOrt(
-    'einsatz',
-    einsatz != null && sollEinsatzSelbstStarten(einstellungen, isUebung(einsatz)),
+    isLebenslinie ? null : 'einsatz',
+    !isLebenslinie && einsatz != null && sollEinsatzSelbstStarten(einstellungen, isUebung(einsatz)),
   );
 
   // Modulfreigaben des Servers für die Navigation (LFH-669); derselbe Key wie in jeder Seite,

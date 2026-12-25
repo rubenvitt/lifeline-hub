@@ -1,4 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Outlet } from 'react-router';
 import { NetzFehler } from '../api/client';
 import { ladeEinstellungen, ladeMitglieder } from '../api/einsaetze';
@@ -41,9 +42,12 @@ import type { EinsatzRahmenKern } from './useEinsatzRahmen';
 export default function EinsatzInhalt({
   einsatzId,
   kern,
+  nachSeite,
 }: {
   einsatzId: number;
   kern: EinsatzRahmenKern;
+  /** Steht direkt nach der Seite oder ihrer Sperre, nicht nach einem Gerippe (`SeiteContext`). */
+  nachSeite?: ReactNode;
 }) {
   const {
     einsatz,
@@ -84,18 +88,22 @@ export default function EinsatzInhalt({
                   <SeitenSkeleton />
                 </div>
               ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
-                <GesperrtesModul
-                  einsatzId={einsatzId}
-                  modul={aktuellesModul}
-                  freigaben={modulFreigaben!}
-                  darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
-                  liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
-                />
+                <>
+                  <GesperrtesModul
+                    einsatzId={einsatzId}
+                    modul={aktuellesModul}
+                    freigaben={modulFreigaben!}
+                    darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
+                    liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
+                  />
+                  {nachSeite}
+                </>
               ) : (
                 // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
                 // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
                 <ModulWechselGerippe modul={aktuellesModul}>
                   <Outlet />
+                  {nachSeite}
                 </ModulWechselGerippe>
               )}
             </NichtGefundenProvider>

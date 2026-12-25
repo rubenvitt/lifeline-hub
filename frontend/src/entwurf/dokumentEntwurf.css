@@ -49,7 +49,7 @@
   .dokument-entwurf__gliederung {
     position: sticky;
     top: var(--lfh-rahmen-oben, 0px);
-    max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px));
+    max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px) - var(--lfh-rahmen-unten, 0px));
     overflow-y: auto;
   }
 

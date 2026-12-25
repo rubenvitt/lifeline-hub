@@ -223,7 +223,8 @@ describe('Wahl des Einsatzrahmens', () => {
     screen.getByRole('button', { name: 'Heller' }).focus();
     await userEvent.tab();
     expect(blatt()).toBeNull();
-    expect(screen.getByLabelText('Text')).toHaveFocus();
+    // Hinter dem Blatt kommt die Ortszeile, dann die Seite.
+    expect(document.activeElement?.closest('[data-lfh="ll-ortszeile"]')).not.toBeNull();
   });
 
   it('ein gesperrtes Modul bleibt auch im neuen Rahmen zu', async () => {

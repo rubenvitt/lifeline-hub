@@ -24,6 +24,7 @@ import { istUngelesen, useVersionsstand } from '../neuigkeiten/useVersionsstand'
 import { NEUIGKEITEN_PFAD } from '../neuigkeiten/pfad';
 import { BENACHRICHTIGUNGEN_PFAD, HILFE_PFAD, hilfePfad, kartePfad } from '../routing/deeplinks';
 import { useAuth } from '../auth/AuthContext';
+import { useKopfFarbe } from './kopfGrund';
 import { RAHMEN_OBEN_VAR } from './rahmenOben';
 import { useAbmeldenRueckfrage } from '../auth/AbmeldenRueckfrage';
 import { useHilfeSeitenleiste } from '../hilfe/HilfeSeitenleisteProvider';
@@ -160,6 +161,7 @@ export default function BenutzerMenu({
   const { data: versionsstand } = useVersionsstand();
   const neuigkeitenUngelesen = istUngelesen(versionsstand);
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   // ALLE Hooks vor dem frühen Rückgabewert unten — sonst wechselt die Hook-Reihenfolge, sobald
   // der Benutzer eintrifft.
   const { abBreite, istBeruehrung } = useViewport();
@@ -420,7 +422,7 @@ export default function BenutzerMenu({
             height: Math.max(inNavigation ? 48 : 40, token.controlHeight),
             minWidth: token.controlHeight,
             padding: `0 ${token.paddingXS}px`,
-            color: inNavigation ? token.colorText : rahmenFarben.gedaempft,
+            color: inNavigation ? token.colorText : farbe(rahmenFarben.gedaempft),
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: inNavigation ? 'flex-start' : undefined,
@@ -438,8 +440,8 @@ export default function BenutzerMenu({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: rahmenFarben.aktiv,
-              color: farbenDunkel.text2,
+              background: farbe(rahmenFarben.aktiv),
+              color: farbe(farbenDunkel.text2),
               ...schriftStil('meta'),
             }}
           >

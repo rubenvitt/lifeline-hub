@@ -64,6 +64,8 @@ const KOPF_HOEHE_ERLAUBT = [
   'admin/AdminLayout.tsx',
   'etb/etbKopfKleben.ts',
   'index.css',
+  // Blätter der Lebenslinie hängen am Kopf und füllen höchstens, was unter ihm bleibt.
+  'lebenslinie/rahmen/Blatt.css',
 ];
 
 /** Davon die Dateien, deren klebende Elemente an der Kopfhöhe hängen dürfen (nicht `index.css`). */

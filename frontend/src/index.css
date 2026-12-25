@@ -90,7 +90,7 @@ mark.lfh-fundstelle {
    sonst stieße die aufgeklappte Leiste auf dem Handschirm an den Deckel. */
 .etb-erfassung-sticky {
   position: sticky;
-  bottom: 0;
+  bottom: var(--lfh-rahmen-unten, 0px);
   z-index: 20;
   margin: 0 calc(-1 * var(--lfh-seiten-polsterung)) calc(-1 * var(--lfh-seiten-polsterung));
   /* Platz am Seitenende für die Leiste am Handschirm, solange sie darüber steht (LLH-2614,
@@ -228,30 +228,40 @@ mark.lfh-fundstelle {
    und es bleibt bei `0px` wie vorher.
    Wortgleich in `pages/befehlAktionsleiste.css`: dessen `:root`-Regel lädt nach dieser, gilt ab
    dem ersten Laden des Befehlsentwurfs auf JEDER Seite und gewänne sonst (gemessen im ETB).
+   Dazu überall die Leiste des Rahmens (`--lfh-rahmen-unten`, `components/rahmenUnten.ts`), auf der
+   die Leisten der Seite stehen; im alten Rahmen ist sie 0.
    Ausnahme: Steht der Fokus IN der klebenden Leiste der Seite selbst, gilt wieder nur deren
    Abstand wie vorher. Sie klebt am Fuß, unter der Leiste am Handschirm und damit im freigehaltenen
    Streifen. Im ETB rollte ein Fokus in der Erfassung die Seite sonst gemessen um 361 bis 385 px
    (dieselbe Falle wie LFH-373); für die übrigen Leisten hält die Ausnahme den Stand von vorher. */
 :root {
   scroll-padding-block-end: max(
-    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
   );
 }
 :root:has(.etb-erfassung-sticky :focus) {
-  scroll-padding-block-end: 0px;
+  scroll-padding-block-end: var(--lfh-rahmen-unten, 0px);
 }
 :root:has([data-lfh='befehl-aktionen'] :focus) {
-  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste'] :focus) {
-  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='zaehltasten'] :focus) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='erfassung-fuss-seite'] :focus) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 
 /* Formularseiten: Fokusabstand zur sticky Speicherleiste (LFH-475, WCAG 2.4.11).
@@ -264,7 +274,7 @@ mark.lfh-fundstelle {
    `components/speicherLeiste.ts` (`useSpeicherLeiste`) und nimmt sie beim Aushängen wieder weg. */
 :root:has([data-lfh='speicherleiste']) {
   scroll-padding-block-end: max(
-    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -276,7 +286,7 @@ mark.lfh-fundstelle {
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
   scroll-padding-block-end: max(
-    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -297,7 +307,7 @@ main:has([data-lfh='zaehltasten']) {
 /* In der Gerätehülle ist `main` der Scrollport, die Hülle selbst hat feste Höhe (LLH-1760). */
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
   scroll-padding-block-end: max(
-    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }

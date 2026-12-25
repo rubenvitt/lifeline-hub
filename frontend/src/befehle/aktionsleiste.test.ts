@@ -17,7 +17,7 @@ describe('aktionsleisteStil (LFH-465)', () => {
   it('verankert unterhalb der Schwelle am unteren Rand', () => {
     const stil = aktionsleisteStil(true, TOKEN);
     expect(stil.position).toBe('sticky');
-    expect(stil.bottom).toBe(0);
+    expect(stil.bottom).toBe('var(--lfh-rahmen-unten, 0px)');
     // Eigener Grund: eine durchsichtige Leiste über Markdown ist von „nicht da" nicht zu unterscheiden.
     expect(stil.background).toBe(TOKEN.colorBgContainer);
     expect(stil.borderTop).toContain(TOKEN.colorBorderSecondary);
