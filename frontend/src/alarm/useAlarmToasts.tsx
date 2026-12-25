@@ -11,6 +11,7 @@ import {
   schliesseDesktopMeldung,
   zeigeDesktopAlarm,
 } from './desktopAlarm';
+import { drawNummer, type Nummer } from './reihenfolge';
 
 /** Ein Eintrag der Alarmzone, wie ihn eine Benachrichtigung oder der Unwetterhinweis meldet. */
 export type AlarmToastEintrag = {
@@ -51,7 +52,7 @@ export type MeldeErgebnis = 'neu' | 'vorhanden' | 'inaktiv';
  */
 type Abgang = 'gelesen' | 'ausgeblendet' | 'weg';
 
-type Eintrag = AlarmToastEintrag & { ids: Set<number>; gemeldetUm: number; seit: string };
+type Eintrag = AlarmToastEintrag & { ids: Set<number>; nummer: Nummer; seit: string };
 
 type Scope = {
   besitzer: symbol;
@@ -134,7 +135,8 @@ export function useAlarmToasts(
       name: e.name,
       pfad: e.pfad,
       benachrichtigungId: e.benachrichtigungId,
-      gemeldetUm: e.gemeldetUm,
+      einsatzId,
+      nummer: e.nummer,
       seit: e.seit,
       oeffnen: () => {
         if (!scope.aktiv) return;
@@ -145,7 +147,7 @@ export function useAlarmToasts(
       ausblenden: () => abgangRef.current(e.schluessel, 'ausgeblendet'),
     }));
     zoneSetzen(scope.besitzer, eintraege);
-  }, [scope]);
+  }, [scope, einsatzId]);
 
   /** Buchführung eines gehenden Eintrags samt Quittung oder Ausblenden. */
   const abgang = useCallback(
@@ -187,7 +189,7 @@ export function useAlarmToasts(
       const eintrag: Eintrag = {
         ...neu,
         ids: new Set(id != null ? [id] : []),
-        gemeldetUm: Date.now(),
+        nummer: drawNummer(),
         seit: alsBackendZeit(serverJetzt()),
       };
       scope.eintraege.set(neu.schluessel, eintrag);

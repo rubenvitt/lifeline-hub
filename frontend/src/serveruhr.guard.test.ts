@@ -51,12 +51,6 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     anzahl: 3,
     grund: 'Frist bis zum nächsten QR-Code, ab dem Empfang auf diesem Gerät gezählt',
   },
-  'alarm/useAlarmToasts.tsx': { anzahl: 1, grund: 'Meldezeit gegen `dataUpdatedAt`' },
-  'alarm/offeneAlarme.ts': { anzahl: 1, grund: 'Beginn der Frage gegen die Meldezeit' },
-  'lebenslinie/rahmen/useAlarme.ts': {
-    anzahl: 1,
-    grund: 'Rückkehr des Live-Stroms gegen `dataUpdatedAt`',
-  },
   'alarm/useAlarmBetrieb.ts': { anzahl: 4, grund: 'Geste und Doppelklick' },
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
   'pages/lagekarte/useKartenInteraktion.ts': { anzahl: 1, grund: 'Doppeltipp beim Stempeln' },

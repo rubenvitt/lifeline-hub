@@ -5,16 +5,22 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { OpenAlarm, OpenAlarms, UebernahmeAnzeige } from '../../api/types';
-import { zoneSetzen, type ZonenEintrag } from '../../alarm/alarmZoneSpeicher';
+import type { ModulFreigaben, OpenAlarm, OpenAlarms, UebernahmeAnzeige } from '../../api/types';
+import { drawNummer } from '../../alarm/reihenfolge';
+import {
+  zoneSetzen,
+  zoneZuruecksetzenFuerTests,
+  type ZonenEintrag,
+} from '../../alarm/alarmZoneSpeicher';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { AuthProvider, useAuth } from '../../auth/AuthContext';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
-import { benutzerFixture } from '../../test/fixtures';
+import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { meHandler, server } from '../../test/server';
 import { neuerQueryClient, setzeOnline } from '../../test/utils';
+import { useUnwetterHinweis } from '../../wetter/useUnwetterHinweis';
 import { useAlarme, useAlarmHandlungen } from './useAlarme';
 
 vi.mock('../../alarm/webPush', async (original) => ({
@@ -64,7 +70,8 @@ const zonenEintrag = (rest: Partial<ZonenEintrag>): ZonenEintrag => ({
   titel: 'Unwetterwarnung',
   name: 'Unwetterwarnung',
   pfad: '/einsaetze/7/wetter-pegel',
-  gemeldetUm: Date.now(),
+  einsatzId: 7,
+  nummer: drawNummer(),
   seit: zeit(0),
   oeffnen: vi.fn(),
   ausblenden: vi.fn(),
@@ -83,6 +90,8 @@ const antwort = (entries: OpenAlarm[], total = entries.length): OpenAlarms => ({
 
 beforeEach(async () => {
   await queueLeerenFuerTests();
+  localStorage.clear();
+  zoneZuruecksetzenFuerTests();
   quittiert = [];
   uebernahmen = [];
   alarme = [];
@@ -106,7 +115,9 @@ beforeEach(async () => {
 });
 afterEach(() => setzeOnline(true));
 
-async function render() {
+const ohneWetter = freigabenFixture({ 'wetter-pegel': { sichtbar: false, zugriff: false } });
+
+async function render(freigaben: ModulFreigaben = ohneWetter) {
   const client = neuerQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -115,12 +126,17 @@ async function render() {
       </AuthProvider>
     </QueryClientProvider>
   );
-  const { result } = renderHook(
-    () => ({ ...useAlarme(7), ...useAlarmHandlungen(7), benutzer: useAuth().benutzer }),
-    { wrapper },
+  const { result, rerender, unmount } = renderHook(
+    ({ id }) => ({
+      ...useAlarme(id, freigaben),
+      hinweis: useUnwetterHinweis({ einsatzId: id, benutzer: useAuth().benutzer, freigaben }),
+      ...useAlarmHandlungen(id),
+      benutzer: useAuth().benutzer,
+    }),
+    { wrapper, initialProps: { id: 7 } },
   );
   await waitFor(() => expect(result.current.benutzer).not.toBeNull());
-  return { result, client };
+  return { result, client, unmount, wechsle: (id: number) => rerender({ id }) };
 }
 
 describe('useAlarme', () => {
@@ -310,11 +326,7 @@ describe('useAlarme', () => {
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
     const stand = result.current.standUm;
     isLangsam = true;
-    act(() =>
-      zoneSetzen(Symbol('t'), [
-        zonenEintrag({ benachrichtigungId: 9, titel: 'B', gemeldetUm: Date.now() + 1 }),
-      ]),
-    );
+    act(() => zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'B' })]));
     await waitFor(() => expect(client.isFetching()).toBe(1));
     await act(() => new Promise((r) => setTimeout(r, 5)));
     act(() => result.current.see(result.current.offen.find((a) => a.pfad.endsWith('/1'))!));
@@ -336,11 +348,7 @@ describe('useAlarme', () => {
     );
     const { result } = await render();
     await waitFor(() => expect(abrufe).toBe(1));
-    act(() =>
-      zoneSetzen(Symbol('t'), [
-        zonenEintrag({ benachrichtigungId: 9, titel: 'B', gemeldetUm: Date.now() + 1 }),
-      ]),
-    );
+    act(() => zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'B' })]));
     await act(() => new Promise((r) => setTimeout(r, 5)));
     antworte();
     // Die erste Antwort kennt ihn nicht; gefragt wird noch einmal, bis dahin steht er da.
@@ -363,7 +371,6 @@ describe('useAlarme', () => {
     const b = zonenEintrag({
       benachrichtigungId: 9,
       titel: 'B',
-      gemeldetUm: Date.now() + 1000,
       gelesen: () => zoneSetzen(zone, []),
     });
     act(() => zoneSetzen(zone, [b]));
@@ -453,9 +460,7 @@ describe('useAlarme', () => {
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
     const vorher = abrufe;
     act(() =>
-      zoneSetzen(Symbol('t'), [
-        zonenEintrag({ benachrichtigungId: 9, titel: 'Sofortmeldung', gemeldetUm: Date.now() + 1 }),
-      ]),
+      zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'Sofortmeldung' })]),
     );
     expect(result.current.ungesehen.map((a) => a.text)).toEqual(['Sofortmeldung']);
     // Die Liste wird einmal nachgeladen und kennt ihn nicht: Er ist erledigt.
@@ -473,4 +478,194 @@ describe('useAlarme', () => {
     act(() => result.current.see(result.current.offen[0]));
     expect(gelesen).toHaveBeenCalledOnce();
   });
+});
+
+const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+const STUNDE = 3_600_000;
+const orkan = (rest = {}) => ({
+  stufe: 'extrem',
+  ereignis: 'ORKANBÖEN',
+  ueberschrift: 'Amtliche UNWETTERWARNUNG',
+  beginn: um(-60_000),
+  ende: um(STUNDE),
+  ...rest,
+});
+const bekannt = (...daten: object[]) => ({ zustand: 'ok', abgerufen_at: um(-60_000), daten });
+const AUSFALL = { zustand: 'ausfall' };
+/** Das Wetter je Einsatz; ein fehlender scheitert. */
+function setWetter(jeEinsatz: Record<number, object>) {
+  server.use(
+    http.get('/api/incidents/:id/settings', () => HttpResponse.json({})),
+    http.get('/api/incidents/:id/weather', ({ params }) => {
+      const warnungen = jeEinsatz[Number(params.id)];
+      return warnungen
+        ? HttpResponse.json({ ort: { name: 'Ort' }, warnungen, vorhersage: AUSFALL })
+        : HttpResponse.json({ error: 'x' }, { status: 502 });
+    }),
+  );
+}
+const texte = (alle: readonly { text: string }[]) => alle.map((a) => a.text);
+
+describe('Wechsel 7 → 8 → 7', () => {
+  beforeEach(() =>
+    server.use(
+      http.get('/api/incidents/8/alarms', () => HttpResponse.json({ error: 'x' }, { status: 500 })),
+      http.get('/api/incidents/8/takeovers', () => HttpResponse.json([])),
+    ),
+  );
+
+  it('eine Sofortmeldung aus 7 steht nie in 8, auch wenn dessen Liste scheitert', async () => {
+    // Die Liste antwortet nicht: Der Ruf ist alles, was dieser Tab hat.
+    server.use(http.get('/api/incidents/7/alarms', () => new Promise<never>(() => {})));
+    zoneSetzen(Symbol('t'), [
+      zonenEintrag({ benachrichtigungId: 9, titel: 'Sofortmeldung' }),
+      zonenEintrag({ schluessel: 'w', titel: 'Unwetter' }),
+    ]);
+    const { result, wechsle } = await render();
+    await waitFor(() => expect(texte(result.current.offen)).toHaveLength(2));
+    wechsle(8);
+    expect(result.current.offen).toEqual([]);
+    await waitFor(() => expect(result.current.zustand).toBe('nichtGeladen'));
+    expect(result.current.zahl).toBe(0);
+    wechsle(7);
+    expect(texte(result.current.offen).sort()).toEqual(['Sofortmeldung', 'Unwetter']);
+  });
+
+  it('ein Unwetter aus 7 steht nie in 8, dessen Warnstand unbekannt ist', async () => {
+    server.use(http.get('/api/incidents/8/alarms', () => HttpResponse.json(antwort([]))));
+    setWetter({ 7: bekannt(orkan()), 8: AUSFALL });
+    const { result, wechsle } = await render(freigabenFixture());
+    await waitFor(() => expect(result.current.zahl).toBe(1));
+    wechsle(8);
+    expect(result.current.offen).toEqual([]);
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    expect(result.current.zahl).toBe(0);
+    wechsle(7);
+    await waitFor(() => expect(texte(result.current.offen)[0]).toContain('Orkanböen'));
+  });
+});
+
+describe('Der Warnstand', () => {
+  it.each([
+    ['die Quelle ist ausgefallen', AUSFALL],
+    ['der Stand ist zu alt', { ...bekannt(), abgerufen_at: um(-7 * STUNDE) }],
+  ])('%s: Das ist keine Ruhe', async (_, warnungen) => {
+    setWetter({ 7: warnungen });
+    const { result } = await render(freigabenFixture());
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    expect(result.current.offen).toEqual([]);
+  });
+
+  it('solange er lädt, ist eine leere Liste noch keine Ruhe', async () => {
+    let antworte = () => {};
+    server.use(
+      http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
+      http.get('/api/incidents/7/weather', async () => {
+        await new Promise<void>((ja) => (antworte = ja));
+        return HttpResponse.json({ ort: null, warnungen: bekannt(), vorhersage: AUSFALL });
+      }),
+    );
+    const { result, client } = await render(freigabenFixture());
+    await waitFor(() => expect(client.getQueryData(einsatzKeys.alarme(7))).toBeDefined());
+    expect(result.current.zustand).toBe('laedt');
+    antworte();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+  });
+
+  it('ohne Einsatzort gibt es keine Warnungen: Das ist kein Ausfall', async () => {
+    setWetter({ 7: { zustand: 'kein_ort' } });
+    const { result } = await render(freigabenFixture());
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+  });
+
+  it('nach dem Neuladen bei Ausfall gilt das gemerkte Unwetter weiter und sagt, dass es alt ist', async () => {
+    setWetter({ 7: bekannt(orkan()) });
+    const vorher = await render(freigabenFixture());
+    await waitFor(() => expect(vorher.result.current.ungesehen).toHaveLength(1));
+    expect(vorher.result.current.offen[0].isWarnstandAlt).toBe(false);
+    vorher.unmount();
+    zoneZuruecksetzenFuerTests();
+    setWetter({ 7: AUSFALL });
+    const { result } = await render(freigabenFixture());
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    expect(result.current.ungesehen).toHaveLength(1);
+    expect(result.current.offen[0]).toMatchObject({
+      isWarnstandAlt: true,
+      ende: 'endet mit der Warnung',
+    });
+  });
+
+  it('herabgestuft, bevor es jemand sah, bleibt es nach dem Neuladen ungesehen', async () => {
+    setWetter({ 7: bekannt(orkan()) });
+    const vorher = await render(freigabenFixture());
+    await waitFor(() => expect(vorher.result.current.ungesehen).toHaveLength(1));
+    setWetter({ 7: bekannt(orkan({ stufe: 'schwer', ereignis: 'SCHWERE STURMBÖEN' })) });
+    await act(() => vorher.client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
+    await waitFor(() => expect(texte(vorher.result.current.offen)[0]).toContain('Sturmböen'));
+    vorher.unmount();
+    const { result } = await render(freigabenFixture());
+    await waitFor(() => expect(texte(result.current.ungesehen)).toHaveLength(1));
+    act(() => result.current.see(result.current.offen[0]));
+    expect(result.current.ungesehen).toEqual([]);
+    expect(result.current.zahl).toBe(1);
+  });
+});
+
+describe('Die Uhr des Geräts wird verstellt', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['zurück', -STUNDE],
+    ['vor', STUNDE],
+  ])('%s: ein Ruf fragt einmal nach und nicht ohne Ende', async (_, versatz) => {
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/7/alarms', () => {
+        abrufe += 1;
+        return HttpResponse.json(antwort([]));
+      }),
+    );
+    const { result } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    const vorher = abrufe;
+    act(() => zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'B' })]));
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + versatz });
+    await act(() => new Promise((r) => setTimeout(r, 300)));
+    expect(abrufe).toBe(vorher + 1);
+    expect(result.current.offen).toEqual([]);
+  });
+
+  it('auch nach einer Unterbrechung wird der neue Stand aktuell', async () => {
+    const { result } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('lost'));
+    act(() => setzeLiveStatusFuerTest('open'));
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - STUNDE });
+    expect(result.current.zustand).toBe('alt');
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('idle'));
+  });
+});
+
+it('eine Liste von der Platte kennt keinen Ruf dieses Ladens: Es wird gefragt', async () => {
+  const { result, client } = await render();
+  await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+  let antworte = () => {};
+  server.use(
+    http.get('/api/incidents/7/alarms', async () => {
+      await new Promise<void>((ja) => (antworte = ja));
+      return HttpResponse.json(antwort([]));
+    }),
+  );
+  act(() =>
+    client.setQueryData(einsatzKeys.alarme(7), {
+      ...antwort([]),
+      frage: { laden: -1, nr: Number.MAX_SAFE_INTEGER },
+    }),
+  );
+  act(() => zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'B' })]));
+  expect(texte(result.current.offen)).toEqual(['B']);
+  await waitFor(() => expect(client.isFetching()).toBe(1));
+  antworte();
+  await waitFor(() => expect(result.current.offen).toEqual([]));
 });

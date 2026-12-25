@@ -548,6 +548,45 @@ describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
   });
 });
 
+describe('Wechsel zwischen zwei Übungen', () => {
+  it('nichts geht in den anderen Einsatz mit: weder Angefangenes noch ein offenes Blatt', async () => {
+    prepare(true, 'uebung');
+    // Der Client der App: Er hält den Stand von 7, während 9 offen ist. Sonst lüde die Seite neu.
+    renderWahl(erzeugeQueryClient());
+    await erwarteNeu();
+    await click('Zu 9');
+    await erwarteNeu('Einsatz 9');
+    // Ab hier ist die Wahl für beide getroffen: Kein Gerippe trennt sie mehr.
+    await userEvent.type(screen.getByLabelText('Text'), 'aus 9');
+    const alarme = () => screen.queryByRole('complementary', { name: 'Alarme und Eingänge' });
+    await userEvent.click(within(neu()!).getByRole('button', { name: /^Alarme/ }));
+    expect(alarme()).not.toBeNull();
+    await click('Zu 7');
+    await erwarteNeu('Einsatz 7');
+    expect(screen.getByLabelText('Text')).toHaveValue('');
+    expect(alarme()).toBeNull();
+    // Der Strom von 9 ist zu, für 7 steht genau einer.
+    expect(FakeEventSource.instanzen.filter((q) => !q.closed && /incidents/.test(q.url))).toEqual([
+      ...stroeme().slice(-1),
+    ]);
+  });
+
+  it('wer im Menü wählt, steht danach am Namen des Einsatzes', async () => {
+    prepare(true, 'uebung');
+    renderWahl(erzeugeQueryClient());
+    await erwarteNeu();
+    await click('Zu 9');
+    await erwarteNeu('Einsatz 9');
+    await userEvent.click(within(neu()!).getByRole('button', { name: /^Einsatz / }));
+    const menue = screen.getByRole('navigation', { name: 'Einsatz wechseln' });
+    await userEvent.click(await within(menue).findByRole('link', { name: /Einsatz 7/ }));
+    await waitFor(() => expect(neu()).toHaveTextContent('Einsatz 7'));
+    await waitFor(() =>
+      expect(within(neu()!).getByRole('button', { name: /^Einsatz / })).toHaveFocus(),
+    );
+  });
+});
+
 describe('Der Kern läuft genau einmal', () => {
   it.each<[string, Einsatzart]>([
     ['neu', 'uebung'],

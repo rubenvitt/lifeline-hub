@@ -16,12 +16,16 @@ export function AlarmText({ alarm }: { alarm: Alarm }) {
 /** Wer einen Alarm hat, weiß gerade niemand: Dann gilt er als einer ohne Bearbeiter. */
 export const BEARBEITER_UNBEKANNT = 'nicht abrufbar, wer es hat';
 
-/** „seit 2104“, und ob er wieder ruft. */
+/** Ob ein Unwetter gilt, weiß gerade niemand: Das ist keine Ruhe. */
+export const WARNSTAND_UNBEKANNT = 'Unwetterwarnungen nicht abrufbar';
+
+/** „seit 2104“, ob er wieder ruft, und ob sein Stand noch gilt. */
 export function AlarmSeit({ alarm }: { alarm: Alarm }) {
   return (
     <>
       seit <ZeitAnzeige wert={alarm.seit} rolle="kurz" />
       {alarm.wiederSeit && !alarm.uebernahme && ', ruft wieder'}
+      {alarm.isWarnstandAlt && ', nicht aktuell'}
     </>
   );
 }

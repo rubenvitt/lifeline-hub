@@ -38,7 +38,7 @@ import { BENACHRICHTIGUNGEN_PFAD } from '../../routing/deeplinks';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Klappe, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { useAlarmeImRahmen } from './AlarmeContext';
-import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT } from './AlarmSatz';
+import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT, WARNSTAND_UNBEKANNT } from './AlarmSatz';
 import { RahmenPlatz } from './RahmenPlatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
@@ -213,8 +213,13 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
   const liste = useRef<HTMLElement>(null);
   const riegel = useBestaetigungsRiegel();
 
-  // Geht ein Eintrag oder eine Taste, rückt die nächste unter den Finger: 400 ms nimmt nichts an.
-  const reihe = alarme.map((a) => [a.id, !!a.uebernahme, a.isGesehen]).join();
+  // Geht oder kommt ein Eintrag, eine Taste oder eine Zeile darüber, rückt eine andere Taste unter
+  // den Finger: 400 ms nimmt nichts an.
+  const reihe = [
+    zustand,
+    isOhneNetz,
+    ...alarme.map((a) => [a.id, !!a.uebernahme, a.isGesehen, a.isBearbeiterUnbekannt]),
+  ].join();
   const gezeigt = useRef(reihe);
   const gedrueckt = useRef<Element | null>(null);
   useEffect(() => {
@@ -249,6 +254,9 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
           isOhneNetz={isOhneNetz}
           onReload={reload}
         />
+      )}
+      {zustand === 'warnstandUnbekannt' && (
+        <Stoerung text={WARNSTAND_UNBEKANNT} isOhneNetz={isOhneNetz} onReload={reload} />
       )}
       {zustand === 'aktuell' && zahl === 0 && <p className="ll-alarme-neben">Kein Alarm.</p>}
       {gruppen.length > 0 && (

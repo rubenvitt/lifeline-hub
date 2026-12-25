@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import VerlassenRueckfrage from '../src/components/VerlassenRueckfrage';
 import { Akte, Feld, Seite, Tafel, Taste, useAkteEntwurf } from '../src/lebenslinie/bausteine';
 import { RahmenPlatz } from '../src/lebenslinie/rahmen/RahmenPlatz';
 import { useUmstaende } from '../src/lebenslinie/rahmen/useUmstaende';
@@ -12,7 +13,7 @@ import { useAdressSchalter } from '../src/routing/useAdressWert';
  * „Material“ aus; Rahmen, Router und CSS sind die der App. Mit `?alt` steht dort Inhalt ohne
  * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
  * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf. Ein Speichern in der Akte ist
- * mit `probe-gespeichert` beantwortet.
+ * mit `probe-gespeichert` beantwortet. Mit `probe-frage` fragt die Akte vor dem Verlassen nach.
  */
 const EINHEITEN = Array.from({ length: 40 }, (_, i) => `Einheit ${i + 1}`);
 
@@ -136,6 +137,9 @@ function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => voi
         </Taste>
       }
     >
+      <VerlassenRueckfrage
+        ungespeichert={sessionStorage.getItem('probe-frage') !== null && bemerkung !== ''}
+      />
       <Feld name="Bemerkung" wert={bemerkung} onWert={setBemerkung} />
       <Taste onClick={() => save(onNaechste)}>Eintragen und nächste</Taste>
       <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>

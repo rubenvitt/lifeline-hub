@@ -6,6 +6,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
+import { dialogSteht } from './dialog-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 // Der Seitenplatz des neuen Rahmens (`src/lebenslinie/bausteine/Seite.tsx`) im echten Browser: ob er
@@ -28,21 +29,30 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `goOhneDruck` in `Seite.tsx` nur ruft → „Antwort hinter den Alarmen“ (beide)
 //  • ohne `isUnterwegs` in `platzAdresse.ts` → „Seite verlassen“ (noch nicht gezeichnet), dazu ohne
 //    das Aufräumen von `imBild` in `Seite.tsx` → auch gezeichnet
+//  • ohne `key` am neuen Rahmen in `EinsatzRahmenWahl.tsx` → „in eine andere Übung“
 //  • ohne `keepPlatzStand` in `useLinkAuftrag.ts` → „nach einem Filter neben der Akte“
 
+const UEBUNG = 'Übung Seitenplatz';
+const ANDERE = 'Übung daneben';
 let einsatzId: string;
+let andereId: string;
 let konto: { benutzername: string; passwort: string };
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await anmeldenAlsAdmin(page, { startseite: false });
-  const angelegt = await page.request.post('/api/incidents', {
-    data: { bezeichnung: 'Übung Seitenplatz', einsatzart: 'uebung' },
-  });
-  expect(angelegt.ok(), await angelegt.text()).toBe(true);
-  einsatzId = String(((await angelegt.json()) as { id: number }).id);
   const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
-  await mitgliedEintragen(page, einsatzId, neu.id, 'fuehrungspersonal');
+  const addUebung = async (bezeichnung: string) => {
+    const angelegt = await page.request.post('/api/incidents', {
+      data: { bezeichnung, einsatzart: 'uebung' },
+    });
+    expect(angelegt.ok(), await angelegt.text()).toBe(true);
+    const id = String(((await angelegt.json()) as { id: number }).id);
+    await mitgliedEintragen(page, id, neu.id, 'fuehrungspersonal');
+    return id;
+  };
+  einsatzId = await addUebung(UEBUNG);
+  andereId = await addUebung(ANDERE);
   const schalter = await page.request.patch(`/api/users/${neu.id}`, {
     data: { neue_oberflaeche: true },
   });
@@ -401,6 +411,56 @@ for (const taste of ['Rückmeldung eintragen', 'Eintragen und nächste']) {
       await expect(bemerkung).toHaveValue('');
     });
   }
+}
+
+for (const hasFrage of [false, true]) {
+  test(`in eine andere Übung geht kein Entwurf mit${hasFrage ? '; vorher fragt die Akte nach' : ''}`, async ({
+    page,
+  }) => {
+    await open(page, 1440, 844, 'kompakt');
+    if (hasFrage) await page.evaluate(() => sessionStorage.setItem('probe-frage', '1'));
+    const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
+    const expectUebung = async (name: string, id: string) => {
+      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/material(\\?|$)`));
+      await expect(kopf.getByRole('button', { name: `Einsatz ${name}` })).toBeVisible();
+      await expect(einheit(page, 15)).toBeVisible();
+    };
+    const choose = async (name: string, id: string) => {
+      await kopf.getByRole('button', { name: /^Einsatz / }).click();
+      await page
+        .getByRole('navigation', { name: 'Einsatz wechseln' })
+        .locator(`a[href^="/einsaetze/${id}?"]`)
+        .click();
+      await expectUebung(name, id);
+    };
+    // Beim ersten Besuch trennt ein Gerippe die beiden, danach nicht mehr.
+    await choose(ANDERE, andereId);
+    await choose(UEBUNG, einsatzId);
+    await expect(kopf.getByRole('button', { name: `Einsatz ${UEBUNG}` })).toBeFocused();
+
+    await einheit(page, 15).click();
+    const bemerkung = page.getByRole('textbox', { name: 'Bemerkung' });
+    await bemerkung.fill('Funk gestört');
+    // „Zurück“ über die Akte hinweg: dieselbe Seite, nur die andere Übung. Der Weg über das Menü
+    // führt über die Weiche der Module und hängt die Seite dabei ohnehin aus.
+    const goZurueck = () => page.evaluate(() => window.history.go(-2));
+    await goZurueck();
+    if (hasFrage) {
+      const frage = await dialogSteht(page, 'Ungespeicherte Änderungen');
+      await frage.getByRole('button', { name: 'Bleiben' }).click();
+      await expect(frage).toBeHidden();
+      await expectUebung(UEBUNG, einsatzId);
+      await expect(bemerkung).toHaveValue('Funk gestört');
+      await goZurueck();
+      await dialogSteht(page, 'Ungespeicherte Änderungen');
+      await frage.getByRole('button', { name: 'Verwerfen' }).click();
+    }
+    await expectUebung(ANDERE, andereId);
+    await expect(platz(page)).toBeHidden();
+    await einheit(page, 15).click();
+    await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeFocused();
+    await expect(bemerkung).toHaveValue('');
+  });
 }
 
 test('neben einer verlinkten Akte und nach einem Filter rollt die Liste beim Öffnen nicht', async ({

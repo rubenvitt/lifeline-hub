@@ -27,6 +27,7 @@ import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
 import { Akte, Seite, Taste, useAkteEntwurf } from '../bausteine';
+import { speichereGedaechtnis } from '../../wetter/unwetterGedaechtnis';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -413,9 +414,7 @@ describe('Blatt „Alarme und Eingänge“', () => {
     await renderRahmen();
     await openBlatt();
     expect(
-      (await eintrag(/#10/)).getByText(
-        'endet, sobald alle quittiert haben oder der Auftrag vollzogen ist',
-      ),
+      (await eintrag(/#10/)).getByText('endet, sobald der Auftrag nicht mehr überfällig ist'),
     ).toBeInTheDocument();
     expect((await eintrag(/#20/)).getByText('endet mit „Gesehen“')).toBeInTheDocument();
   });
@@ -452,6 +451,78 @@ describe('Blatt „Alarme und Eingänge“', () => {
       await e.findByText(`nicht abrufbar, wer es hat, zuletzt S3 seit ${gezeigt(-2)}`),
     ).toBeInTheDocument();
     expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('ist nicht bekannt, ob ein Unwetter gilt, steht nirgends Ruhe, und es heißt so', async () => {
+    let isBekannt = false;
+    const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+    server.use(
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          ort: { name: 'Hann. Münden' },
+          warnungen: isBekannt
+            ? { zustand: 'ok', abgerufen_at: um(-60_000), daten: [] }
+            : { zustand: 'ausfall' },
+          vorhersage: { zustand: 'ausfall' },
+        }),
+      ),
+    );
+    const { client } = await renderRahmen();
+    await waitFor(() =>
+      expect(zeichen()).toHaveAccessibleName('Alarme, Unwetterwarnungen nicht abrufbar'),
+    );
+    expect(zeichen()).toHaveTextContent('?');
+    expect(zeichen()).toHaveAttribute('data-stand', 'unbekannt');
+    const b = await openBlatt();
+    expect(b.queryByText('Kein Alarm.')).toBeNull();
+    expect(b.getByText('Unwetterwarnungen nicht abrufbar')).toBeInTheDocument();
+    // Die Zahl der anderen steht da, aber ohne Gewähr.
+    alarme = [alarm(1)];
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.alarme(7) }));
+    await waitFor(() =>
+      expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen, Unwetterwarnungen nicht abrufbar'),
+    );
+    expect(zeichen()).toHaveTextContent(/1\s?\?$/);
+    expect(document.querySelector('.ll-alarmzeile')).not.toHaveTextContent('nicht aktuell');
+    alarme = [];
+    isBekannt = true;
+    await userEvent.click(b.getByRole('button', { name: 'Erneut abrufen' }));
+    expect(await b.findByText('Kein Alarm.')).toBeInTheDocument();
+    expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen');
+  });
+
+  it('ein gemerktes Unwetter bleibt nach dem Neuladen offen, wenn die Quelle ausfällt', async () => {
+    const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+    speichereGedaechtnis(31, 7, {
+      'extrem|ORKANBÖEN': {
+        stufe: 'extrem',
+        gesehenAt: Date.now(),
+        gerufenUm: Date.now() - 60_000,
+        warnungen: [
+          {
+            ereignis: 'ORKANBÖEN',
+            beginn: um(-60_000),
+            ende: um(3_600_000),
+          },
+        ],
+      },
+    });
+    server.use(
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          ort: { name: 'Hann. Münden' },
+          warnungen: { zustand: 'ausfall' },
+          vorhersage: { zustand: 'ausfall' },
+        }),
+      ),
+    );
+    await renderRahmen();
+    await waitFor(() =>
+      expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen, Unwetterwarnungen nicht abrufbar'),
+    );
+    expect(document.querySelector('.ll-alarmzeile')).toHaveTextContent(/Orkanböen.*nicht aktuell/);
+    await openBlatt();
+    expect(await eintrag(/Orkanböen.*nicht aktuell/)).toBeTruthy();
   });
 
   it('eine alte Liste mit Alarmen sagt auch sichtbar „nicht aktuell“, im Kopf und in der Zeile', async () => {
@@ -537,6 +608,43 @@ describe('Blatt „Alarme und Eingänge“', () => {
       uhr.mockReturnValue(start + 401);
       await userEvent.click(zweiter.getByRole('button', { name: 'Gesehen' }));
       await waitFor(() => expect(quittiert).toEqual([1, 2]));
+    } finally {
+      uhr.mockRestore();
+    }
+  });
+
+  it.each([
+    ['„nicht aktuell“ kommt dazu', () => setzeLiveStatusFuerTest('lost'), 'nicht aktuell'],
+    [
+      '„nicht abrufbar, wer es hat“ kommt dazu',
+      () => {
+        server.use(
+          http.get('/api/incidents/7/takeovers', () =>
+            HttpResponse.json({ error: 'x' }, { status: 500 }),
+          ),
+        );
+        window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen'));
+      },
+      'nicht abrufbar, wer es hat',
+    ],
+  ])('%s und rückt die Tasten: 400 ms nimmt das Blatt nichts an', async (_, stoere, text) => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    const b = await openBlatt();
+    const erster = await eintrag(/#10/);
+    const uhr = vi.spyOn(performance, 'now');
+    const start = performance.now() + 10_000;
+    uhr.mockReturnValue(start);
+    setzeUngewoehnlichSperre(400);
+    try {
+      act(stoere);
+      await b.findAllByText(new RegExp(text));
+      uhr.mockReturnValue(start + 399);
+      await userEvent.click(erster.getByRole('button', { name: 'Gesehen' }));
+      expect(erster.getByRole('button', { name: 'Gesehen' })).toBeInTheDocument();
+      uhr.mockReturnValue(start + 401);
+      await userEvent.click(erster.getByRole('button', { name: 'Gesehen' }));
+      await waitFor(() => expect(quittiert).toEqual([1]));
     } finally {
       uhr.mockRestore();
     }

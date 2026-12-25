@@ -1,7 +1,7 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from 'antd';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useNavigationType, useParams } from 'react-router';
 import { isNichtGeladen } from '../api/abrufZustand';
 import { meldeClientFehler } from '../api/clientFehler';
 import { ladeEinsatz, listeEinsaetze } from '../api/einsaetze';
@@ -179,12 +179,39 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   );
 
   const NeuerRahmen = useNeuerRahmen(neu === true);
+  useFokusNachWechsel(einsatzId);
 
   if (neu === false) return <EinsatzLayout />;
   if (neu === undefined && isNichtGeladen(einsatzQuery)) {
     return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
-  return neu && NeuerRahmen ? <NeuerRahmen einsatzId={einsatzId} /> : <RahmenGerippe />;
+  // Je Einsatz ein eigener Rahmen: Sonst gingen gemerkte Alarme, offene Blätter und der Entwurf einer
+  // Akte in den nächsten mit.
+  return neu && NeuerRahmen ? (
+    <NeuerRahmen key={einsatzId} einsatzId={einsatzId} />
+  ) : (
+    <RahmenGerippe />
+  );
+}
+
+/**
+ * Mit dem Rahmen des vorigen Einsatzes geht der Knopf, der den Fokus hatte. Wer gewählt hat, steht
+ * danach wieder am Namen des Einsatzes; nach „Zurück“ bleibt der Fokus, wo der Browser ihn lässt.
+ */
+function useFokusNachWechsel(einsatzId: number) {
+  const isZurueck = useNavigationType() === 'POP';
+  const vorher = useRef(einsatzId);
+  const focusName = useEffectEvent(() => {
+    if (isZurueck || document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>('[data-lfh="ll-rahmen-kopf"] [data-ll-oeffnet="einsatz"]')
+      ?.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    if (vorher.current === einsatzId) return;
+    vorher.current = einsatzId;
+    focusName();
+  }, [einsatzId]);
 }
 
 /** Läuft der Abruf dieses Einsatzes schon länger als {@link SERVER_FRIST_MS}? */

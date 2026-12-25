@@ -10,6 +10,7 @@ import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import { useOffenesUnwetter } from './offeneUnwetter';
+import { useUnwetterHinweis } from './useUnwetterHinweis';
 import { ladeGedaechtnis, markUnwetterGesehen, speichereGedaechtnis } from './unwetterGedaechtnis';
 
 const STUNDE = 3_600_000;
@@ -25,18 +26,23 @@ const gewitter = (rest = {}) => ({
 const PAAR = 'schwer|SCHWERES GEWITTER';
 
 let warnungen: object;
+let status: number;
 const lage = (...daten: object[]) => ({ zustand: 'ok', abgerufen_at: um(-60_000), daten });
 
 beforeEach(() => {
   localStorage.clear();
+  status = 200;
   server.use(
     meHandler(benutzerFixture({ id: 31 })),
+    http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
     http.get('/api/incidents/7/weather', () =>
-      HttpResponse.json({
-        ort: { name: 'Hann. Münden' },
-        warnungen,
-        vorhersage: { zustand: 'ausfall' },
-      }),
+      status === 200
+        ? HttpResponse.json({
+            ort: { name: 'Hann. Münden' },
+            warnungen,
+            vorhersage: { zustand: 'ausfall' },
+          })
+        : HttpResponse.json({ error: 'x' }, { status }),
     ),
   );
 });
@@ -50,22 +56,25 @@ async function render(freigaben = freigabenFixture()) {
       </AuthProvider>
     </QueryClientProvider>
   );
-  const { result, rerender } = renderHook(
+  const { result, rerender, unmount } = renderHook(
     ({ jetzt }) => ({
-      unwetter: useOffenesUnwetter(7, freigaben, jetzt),
+      ...useOffenesUnwetter(7, freigaben, jetzt),
+      hinweis: useUnwetterHinweis({ einsatzId: 7, benutzer: useAuth().benutzer, freigaben }),
       benutzer: useAuth().benutzer,
     }),
     { wrapper, initialProps: { jetzt: Date.now() } },
   );
   await waitFor(() => expect(result.current.benutzer).not.toBeNull());
   const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
-  return { result, rerender, laden };
+  return { result, rerender, unmount, laden };
 }
 
 describe('Das offene Unwetter', () => {
   it('steht mit der Warnung da und endet erst mit ihr, nicht mit „Gesehen“', async () => {
     warnungen = lage(gewitter(), gewitter({ stufe: 'maessig', ereignis: 'STURMBÖEN' }));
-    speichereGedaechtnis(31, 7, { [PAAR]: { stufe: 'schwer', gesehenAt: 1, gerufenUm: 1000 } });
+    speichereGedaechtnis(31, 7, {
+      [PAAR]: { stufe: 'schwer', gesehenAt: Date.now(), gerufenUm: 1000 },
+    });
     const { result, rerender, laden } = await render();
     await waitFor(() => expect(result.current.unwetter?.text).toContain('Schweres Gewitter'));
     expect(result.current.unwetter).toMatchObject({ isGesehen: false, seitUm: 1000 });
@@ -89,19 +98,80 @@ describe('Das offene Unwetter', () => {
   it('ein unbekannter Stand beendet nichts, ein fehlender Ort schon', async () => {
     warnungen = lage(gewitter());
     const { result, laden } = await render();
-    await waitFor(() => expect(result.current.unwetter).not.toBeNull());
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    expect(result.current.unwetter).not.toBeNull();
     for (warnungen of [{ zustand: 'ausfall' }, { ...lage(), abgerufen_at: um(-7 * STUNDE) }]) {
       await laden();
-      await act(() => new Promise((r) => setTimeout(r)));
+      await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
       expect(result.current.unwetter?.text).toContain('Schweres Gewitter');
     }
     warnungen = { zustand: 'kein_ort' };
     await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    expect(result.current.unwetter).toBeNull();
+    // Auch der nächste Ausfall holt die Warnung des alten Orts nicht zurück.
+    warnungen = { zustand: 'ausfall' };
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toBeNull();
+  });
+
+  it('nach dem Neuladen bei Ausfall gilt das Gemerkte bis zu seinem Ende', async () => {
+    warnungen = lage(gewitter());
+    const vorher = await render();
+    await waitFor(() => expect(vorher.result.current.unwetter?.isGesehen).toBe(false));
+    vorher.unmount();
+    warnungen = { zustand: 'ausfall' };
+    const { result, rerender } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toMatchObject({
+      text: vorher.result.current.unwetter!.text,
+      isGesehen: false,
+    });
+    rerender({ jetzt: Date.now() + 3 * STUNDE });
+    expect(result.current.unwetter).toBeNull();
+    expect(result.current.warnstand).toBe('unbekannt');
+  });
+
+  it('vorzeitig aufgehoben kommt sie auch bei einem späteren Ausfall nicht wieder', async () => {
+    warnungen = lage(gewitter());
+    const { result, laden } = await render();
+    await waitFor(() => expect(result.current.unwetter).not.toBeNull());
+    warnungen = lage();
+    await laden();
     await waitFor(() => expect(result.current.unwetter).toBeNull());
+    warnungen = { zustand: 'ausfall' };
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toBeNull();
+  });
+
+  it('ein Gerät ohne Gemerktes sagt bei Ausfall „unbekannt“, nie „keines“', async () => {
+    warnungen = { zustand: 'ausfall' };
+    const { result } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toBeNull();
+  });
+
+  it('ein einzelner Fehlversuch blitzt nicht auf, der zweite zählt, ein Erfolg hebt ihn auf', async () => {
+    warnungen = lage(gewitter());
+    const { result, laden } = await render();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
+    status = 502;
+    await laden();
+    await act(() => new Promise((r) => setTimeout(r)));
+    expect(result.current.warnstand).toBe('bekannt');
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).not.toBeNull();
+    status = 200;
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
   });
 
   it('was nie gerufen hat, gilt nicht als ungesehen und nennt keine Zeit dafür', async () => {
     warnungen = lage(gewitter());
+    speichereGedaechtnis(31, 7, { [PAAR]: { stufe: 'schwer', gesehenAt: Date.now() } });
     const { result } = await render();
     await waitFor(() => expect(result.current.unwetter?.isGesehen).toBe(true));
     expect(result.current.unwetter?.gesehenUm).toBeUndefined();
@@ -113,6 +183,8 @@ describe('Das offene Unwetter', () => {
       freigabenFixture({ 'wetter-pegel': { sichtbar: false, zugriff: false } }),
     );
     expect(result.current.unwetter).toBeNull();
+    // Für dieses Konto gibt es keine Warnungen; daran ist nichts unbekannt.
+    expect(result.current.warnstand).toBe('bekannt');
   });
 });
 

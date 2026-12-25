@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { isNichtGeladen, isStandVeraltet } from '../../api/abrufZustand';
@@ -21,6 +21,7 @@ import { useAlarmZone, type ZonenEintrag } from '../../alarm/alarmZoneSpeicher';
 import { vergissQuittiert } from '../../alarm/benachrichtigungGedaechtnis';
 import { BENACHRICHTIGUNG_ARTEN } from '../../alarm/benachrichtigungKatalog';
 import { ungeseheneIds, useOffeneAlarme } from '../../alarm/offeneAlarme';
+import { isNach, type Nummer } from '../../alarm/reihenfolge';
 import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
@@ -63,6 +64,8 @@ export interface Alarm {
   bezuege: readonly TakeoverReference[];
   /** Was davon noch niemand hat. */
   frei: readonly TakeoverReference[];
+  /** Ein gemerktes Unwetter, dessen Warnstand gerade niemand kennt. */
+  isWarnstandAlt?: boolean;
   /** Wodurch er endet, als Satzteil. */
   ende?: string;
   /** Woraus der Text samt Absender entsteht (`useHinweisText`); fehlt bei Unwetter. */
@@ -78,14 +81,16 @@ const UNWETTER = 'unwetter';
 /** Wann der Server `erledigt_at` einträgt (`has_alarm_ursache_tx` der Fachmodule). */
 const ENDE: Partial<Record<BenachrichtigungAnzeige['bezug_typ'], string>> = {
   meldung: 'endet, sobald die Meldung bestätigt oder erledigt ist',
-  auftrag: 'endet, sobald alle quittiert haben oder der Auftrag vollzogen ist',
-  abloesung: 'endet mit der Ablösung',
-  schichtplan_wechsel: 'endet mit der Ablösung',
+  // Quittiert, vollzogen, zurückgezogen oder mit neuer Frist: Der Satz gilt für jeden Weg.
+  auftrag: 'endet, sobald der Auftrag nicht mehr überfällig ist',
+  // Abgelöst, abgebrochen, gelöscht oder verschoben.
+  abloesung: 'endet, sobald die Ablösung nicht mehr fällig ist',
+  schichtplan_wechsel: 'endet, sobald keine Ablösung mehr fällig ist',
   person: 'endet, sobald die Person nicht mehr vermisst ist',
 };
 const ENDET_MIT_GESEHEN = 'endet mit „Gesehen“';
 
-export type AlarmZustand = 'laedt' | 'nichtGeladen' | 'alt' | 'aktuell';
+export type AlarmZustand = 'laedt' | 'nichtGeladen' | 'alt' | 'warnstandUnbekannt' | 'aktuell';
 
 export interface Alarme {
   /** Alle offenen, zuerst die ohne Bearbeiter, darin der älteste. */
@@ -95,7 +100,8 @@ export interface Alarme {
   zahl: number;
   /**
    * Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. Ohne Verbindung oder Live-Strom kommt kein
-   * neuer an, dann ist jeder Stand `alt`, und nach der Rückkehr, bis die Antwort da ist.
+   * neuer an, dann ist jeder Stand `alt`, und nach der Rückkehr, bis die Antwort da ist. Ist die Liste
+   * aktuell, aber nicht, ob ein Unwetter gilt, heißt er `warnstandUnbekannt`.
    */
   zustand: AlarmZustand;
   /** Wann die Liste zuletzt kam (Geräteuhr), 0 ohne Stand. */
@@ -139,15 +145,21 @@ function uebernahmeVon(
 }
 
 /**
- * Ob gerade ein neuer Alarm ankommen kann, und seit wann wieder (Geräteuhr; 0, solange nie etwas
- * fehlte). Die Rückkehr zählt am Live-Strom, nicht an der Erreichbarkeit: Die hängt an jedem einzelnen
- * Abruf, und solange der Strom steht, fehlt keine Nachricht.
+ * Ob gerade ein neuer Alarm ankommen kann, und welche Stände von vor der letzten Rückkehr sind
+ * (`undefined`, solange nie etwas fehlte). Gemerkt werden die Stände selbst, kein Zeitpunkt: Die Uhr
+ * des Geräts lässt sich stellen. Die Rückkehr zählt am Live-Strom, nicht an der Erreichbarkeit: Die
+ * hängt an jedem einzelnen Abruf, und solange der Strom steht, fehlt keine Nachricht.
  */
-function useVerbindung() {
+function useVerbindung(qc: QueryClient) {
   const isOhneVerbindung = useOhneVerbindung();
   const isUnterbrochen = useLiveUnterbrochen();
-  const [strom, setStrom] = useState({ isUnterbrochen, wiederUm: 0 });
-  if (strom.isUnterbrochen !== isUnterbrochen) setStrom({ isUnterbrochen, wiederUm: Date.now() });
+  const [strom, setStrom] = useState<{ isUnterbrochen: boolean; vorher?: ReadonlySet<number> }>({
+    isUnterbrochen,
+  });
+  if (strom.isUnterbrochen !== isUnterbrochen) {
+    const staende = qc.getQueryCache().getAll();
+    setStrom({ isUnterbrochen, vorher: new Set(staende.map((q) => q.state.dataUpdatedAt)) });
+  }
   return { isGetrennt: isOhneVerbindung || isUnterbrochen, ...strom };
 }
 
@@ -157,12 +169,17 @@ interface GemerkterRuf {
 }
 
 /**
- * Rufe dieses Tabs, die eine Liste von `askedAt` nicht kennen kann, auch die schon gesehenen: „Gesehen“
+ * Rufe dieses Tabs, die die Antwort auf `frage` nicht kennen kann, auch die schon gesehenen: „Gesehen“
  * nimmt den Ruf aus der Zone, bevor der Server den Alarm genannt hat.
  */
-function useRufeNachListe(rufe: readonly ZonenEintrag[], askedAt: number): readonly GemerkterRuf[] {
+function useRufeNachListe(
+  einsatzId: number,
+  rufe: readonly ZonenEintrag[],
+  frage: Nummer | undefined,
+): readonly GemerkterRuf[] {
   const [gemerkt, setGemerkt] = useState<readonly GemerkterRuf[]>([]);
-  const isJung = (e: ZonenEintrag) => e.benachrichtigungId !== undefined && e.gemeldetUm > askedAt;
+  const isJung = (e: ZonenEintrag) =>
+    e.einsatzId === einsatzId && e.benachrichtigungId !== undefined && !isNach(frage, e.nummer);
   const alt = gemerkt.filter(({ ruf }) => isJung(ruf));
   const neu = rufe.filter((e) => isJung(e) && !alt.some(({ ruf }) => ruf === e));
   const stand: GemerkterRuf[] = [
@@ -182,7 +199,8 @@ function useRufeNachListe(rufe: readonly ZonenEintrag[], askedAt: number): reado
 /**
  * Die offenen Alarme dieses Kontos (Spec, Regeln 20 bis 22): die Liste des Servers mit den laufenden
  * Übernahmen, dazu, was nur dieser Tab kennt: die Unwetterwarnung und ein Ruf, den die Liste noch
- * nicht nennt. Kennt ihn auch die nächste nicht, ist er erledigt.
+ * nicht nennt. Kennt ihn auch die nächste nicht, ist er erledigt. Rufe eines anderen Einsatzes zählen
+ * nicht: Die Zone gehört dem Tab und trägt beim Wechsel noch die des vorigen.
  *
  * Eine Übernahme gilt nur bis zu ihrem Ende nach der Uhr des Servers und nur, solange ihr Stand
  * aktuell ist: Sonst hat der Alarm niemanden, von dem man wüsste.
@@ -197,30 +215,43 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
   });
   useMinutenTakt();
   const jetzt = serverJetztMs();
-  const { isGetrennt, isUnterbrochen, wiederUm } = useVerbindung();
+  const { isGetrennt, isUnterbrochen, vorher } = useVerbindung(qc);
   const isAlt = (q: AbfrageStand) =>
-    q.data !== undefined && (isGetrennt || isStandVeraltet(q) || q.dataUpdatedAt < wiederUm);
+    q.data !== undefined && (isGetrennt || isStandVeraltet(q) || !!vorher?.has(q.dataUpdatedAt));
   const { eintraege } = useAlarmZone();
-  const wetter = useOffenesUnwetter(einsatzId, freigaben, jetzt);
+  const {
+    unwetter: wetter,
+    warnstand,
+    reload: reloadWetter,
+  } = useOffenesUnwetter(einsatzId, freigaben, jetzt);
 
   // Was vor der Rückkehr geladen ist, kennt nicht, was währenddessen kam.
   useEffect(() => {
-    if (isUnterbrochen || wiederUm === 0) return;
+    if (isUnterbrochen || !vorher) return;
     for (const key of [
       einsatzKeys.alarme(einsatzId),
       einsatzKeys.uebernahmen(einsatzId),
       einsatzKeys.benachrichtigungVerlauf(einsatzId),
     ])
       void qc.invalidateQueries({ queryKey: key });
-  }, [isUnterbrochen, wiederUm, qc, einsatzId]);
+  }, [isUnterbrochen, vorher, qc, einsatzId]);
 
   const isOhneListe = isNichtGeladen(liste);
   const daten = isOhneListe ? undefined : liste.data;
+  const zustand: AlarmZustand = isOhneListe
+    ? 'nichtGeladen'
+    : !daten
+      ? 'laedt'
+      : isAlt(liste)
+        ? 'alt'
+        : warnstand === 'unbekannt'
+          ? 'warnstandUnbekannt'
+          : 'aktuell';
   const laufend = (uebernahmen.data ?? []).filter(
     (u) => (alsZeitpunkt(u.until)?.valueOf() ?? 0) > jetzt,
   );
   const isBearbeiterUnbekannt = isNichtGeladen(uebernahmen) || isAlt(uebernahmen);
-  const rufe = eintraege.filter((e) => e.stufe === 'alarm');
+  const rufe = eintraege.filter((e) => e.stufe === 'alarm' && e.einsatzId === einsatzId);
 
   const vomServer = (daten?.entries ?? []).map((a): Alarm => {
     const n = a.notification;
@@ -248,7 +279,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
   const bekannteIds = new Set(
     (daten?.entries ?? []).flatMap((a) => [a.notification.id, ...a.older_unseen_ids]),
   );
-  const nachListe = useRufeNachListe(rufe, daten?.askedAt ?? 0).filter(
+  const nachListe = useRufeNachListe(einsatzId, rufe, daten?.frage).filter(
     ({ ruf }) => !bekannteIds.has(ruf.benachrichtigungId!),
   );
   const nurHier = nachListe.map(({ ruf, gesehenAt }): Alarm => ({
@@ -273,15 +304,16 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
     nurHier.push({
       ...unwetter,
       id: UNWETTER,
+      isWarnstandAlt: zustand === 'warnstandUnbekannt',
       ende: wetter ? 'endet mit der Warnung' : ENDET_MIT_GESEHEN,
     });
 
   // Hängt auch an der Frage: Kam die Antwort auf eine ältere, wird noch einmal gefragt.
   const fehlt = nachListe.map(({ ruf }) => ruf.schluessel).join();
-  const askedAt = daten?.askedAt;
+  const frage = daten?.frage;
   useEffect(() => {
     if (fehlt) void qc.invalidateQueries({ queryKey: einsatzKeys.alarme(einsatzId) });
-  }, [fehlt, askedAt, qc, einsatzId]);
+  }, [fehlt, frage, qc, einsatzId]);
 
   const offen = [...vomServer, ...nurHier].sort(
     (a, b) =>
@@ -289,16 +321,19 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
       a.seit.localeCompare(b.seit) ||
       a.id.localeCompare(b.id),
   );
+  const zahl = (daten?.total ?? 0) + nurHier.length;
   return {
     offen,
     ungesehen: offen.filter((a) => !a.isGesehen),
-    zahl: (daten?.total ?? 0) + nurHier.length,
-    zustand: isOhneListe ? 'nichtGeladen' : !daten ? 'laedt' : isAlt(liste) ? 'alt' : 'aktuell',
+    zahl,
+    // Solange der Warnstand lädt, ist eine leere Liste noch keine Ruhe.
+    zustand: zustand === 'aktuell' && zahl === 0 && warnstand === 'laedt' ? 'laedt' : zustand,
     standUm: daten ? liste.dataUpdatedAt : 0,
     isAlt,
     reload: () => {
       void liste.refetch();
       void uebernahmen.refetch();
+      reloadWetter();
     },
   };
 }

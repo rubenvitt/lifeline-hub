@@ -83,12 +83,33 @@ export interface GemerktesUnwetter {
   stufe: WetterWarnstufe;
   /** Wann die Warnung zuletzt im Stand der Quelle war, nicht wann jemand sie gesehen hat. */
   gesehenAt: number;
-  /** Wann sie gerufen hat; fehlt bei einer, die nur mitlief („+ 1 weitere“, Herabstufung). */
+  /**
+   * Wann sie gerufen hat, allein oder als „+ 1 weitere“. Eine herabgestufte erbt den Ruf, den noch
+   * niemand gesehen hat, sonst gälte sie als gesehen.
+   */
   gerufenUm?: number;
   /** Wann jemand danach „Gesehen“ gedrückt hat (neuer Rahmen). */
   quittiertUm?: number;
+  /**
+   * Die Warnungen dazu, solange sie im letzten bekannten Stand der Quelle standen: Fällt sie aus,
+   * gelten sie bis zu ihrem Ende, auch nach einem Neuladen.
+   */
+  warnungen?: readonly GemerkteWarnung[];
 }
+export type GemerkteWarnung = Omit<Warnung, 'stufe'>;
 export type UnwetterGedaechtnis = Record<string, GemerktesUnwetter>;
+
+/** Ob die Warnung gerufen hat und noch niemand „Gesehen“ gedrückt hat. */
+export function isUngesehen(e: GemerktesUnwetter | undefined): boolean {
+  return e?.gerufenUm !== undefined && e.quittiertUm === undefined;
+}
+
+/** Am Einsatzort gilt keine der gemerkten Warnungen mehr; gemeldet bleiben sie. */
+export function forgetWarnungen(gedaechtnis: UnwetterGedaechtnis): UnwetterGedaechtnis {
+  return Object.fromEntries(
+    Object.entries(gedaechtnis).map(([paar, e]) => [paar, { ...e, warnungen: undefined }]),
+  );
+}
 
 const beginnMs = (w: Warnung) => {
   const t = w.beginn ? Date.parse(w.beginn) : Number.NaN;
@@ -101,8 +122,8 @@ const beginnMs = (w: Warnung) => {
  * sonst ist es eine Herabstufung. Höchstens EIN Hinweis je Auswertung: die höchste neue Stufe,
  * dann der früheste Beginn; die übrigen neuen Paare zählen als `weitere`.
  *
- * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt` und verliert alles, was
- * älter als das Fenster ist.
+ * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt` und seinen Warnungen und
+ * verliert alles, was älter als das Fenster ist.
  */
 export function erkenneNeue<W extends Warnung>(
   gedaechtnis: UnwetterGedaechtnis,
@@ -111,10 +132,12 @@ export function erkenneNeue<W extends Warnung>(
 ): { neu: W | null; weitere: number; gedaechtnis: UnwetterGedaechtnis } {
   const frisch: UnwetterGedaechtnis = {};
   let hoechsterRang = -1;
-  for (const [schluessel, eintrag] of Object.entries(gedaechtnis)) {
+  let offenerRuf: number | undefined;
+  for (const [schluessel, eintrag] of Object.entries(forgetWarnungen(gedaechtnis))) {
     if (jetzt - eintrag.gesehenAt > UNWETTER_FENSTER_MS) continue;
     frisch[schluessel] = eintrag;
     hoechsterRang = Math.max(hoechsterRang, RANG[eintrag.stufe]);
+    if (isUngesehen(eintrag)) offenerRuf = Math.max(offenerRuf ?? 0, eintrag.gerufenUm!);
   }
 
   const kandidaten = new Map<string, W>();
@@ -130,11 +153,20 @@ export function erkenneNeue<W extends Warnung>(
   );
 
   const neuesGedaechtnis: UnwetterGedaechtnis = { ...frisch };
-  for (const w of warnungen) {
-    if (istUnwetter(w.stufe)) {
-      const schluessel = paarSchluessel(w);
-      neuesGedaechtnis[schluessel] = { ...frisch[schluessel], stufe: w.stufe, gesehenAt: jetzt };
-    }
+  for (const { stufe, ereignis, beginn, ende } of warnungen) {
+    if (!istUnwetter(stufe)) continue;
+    const schluessel = paarSchluessel({ stufe, ereignis });
+    const gerufenUm = kandidaten.has(schluessel) ? jetzt : offenerRuf;
+    neuesGedaechtnis[schluessel] = {
+      ...(gerufenUm !== undefined && { gerufenUm }),
+      ...frisch[schluessel],
+      stufe,
+      gesehenAt: jetzt,
+      warnungen: [
+        ...(neuesGedaechtnis[schluessel]?.warnungen ?? []),
+        { ereignis, ...(beginn && { beginn }), ...(ende && { ende }) },
+      ],
+    };
   }
   return {
     neu: sortiert[0] ?? null,

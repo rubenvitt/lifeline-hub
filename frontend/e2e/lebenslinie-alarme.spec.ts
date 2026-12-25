@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -51,6 +51,29 @@ async function openSchirm(browser: Browser, konto: Konto, einsatzId: string): Pr
   return page;
 }
 
+/** Eine Übung: Den neuen Rahmen gibt es nur dort (`EinsatzRahmenWahl`). */
+async function addUebung(admin: Page, bezeichnung: string): Promise<string> {
+  const angelegt = await admin.request.post('/api/incidents', {
+    data: { bezeichnung, einsatzart: 'uebung' },
+  });
+  expect(angelegt.ok(), await angelegt.text()).toBe(true);
+  return String(((await angelegt.json()) as { id: number }).id);
+}
+
+async function reportSofort(admin: Page, einsatzId: string): Promise<number> {
+  const gemeldet = await admin.request.post(`/api/incidents/${einsatzId}/reports`, {
+    data: {
+      absender: 'UHS Turnhalle',
+      meldeweg: 'funk',
+      inhalt: WORTLAUT,
+      meldungsart: 'sofortmeldung',
+      ereigniszeit: '2026-10-01 09:30:00',
+    },
+  });
+  expect(gemeldet.ok(), await gemeldet.text()).toBe(true);
+  return ((await gemeldet.json()) as { id: number }).id;
+}
+
 const zeichen = (page: Page) =>
   page.locator('[data-lfh="ll-rahmen-kopf"]').getByRole('button', { name: /^Alarme/ });
 /** Ohne eine Geste sperrt der Browser den Ton, und das Zeichen sagt es dazu. */
@@ -63,26 +86,11 @@ test('Sofortmeldung: gesehen bleibt offen, übernommen sehen alle, bestätigt is
   browser,
 }) => {
   await anmeldenAlsAdmin(admin, { startseite: false });
-  // Eine Übung: Den neuen Rahmen gibt es nur dort (`EinsatzRahmenWahl`).
-  const angelegt = await admin.request.post('/api/incidents', {
-    data: { bezeichnung: `E2E Alarm ${Date.now()}`, einsatzart: 'uebung' },
-  });
-  expect(angelegt.ok(), await angelegt.text()).toBe(true);
-  const einsatzId = String(((await angelegt.json()) as { id: number }).id);
+  const einsatzId = await addUebung(admin, `E2E Alarm ${Date.now()}`);
   const s3 = await openSchirm(browser, await addStabsstelle(admin, einsatzId, 's3'), einsatzId);
   const s2 = await openSchirm(browser, await addStabsstelle(admin, einsatzId, 's2'), einsatzId);
 
-  const gemeldet = await admin.request.post(`/api/incidents/${einsatzId}/reports`, {
-    data: {
-      absender: 'UHS Turnhalle',
-      meldeweg: 'funk',
-      inhalt: WORTLAUT,
-      meldungsart: 'sofortmeldung',
-      ereigniszeit: '2026-10-01 09:30:00',
-    },
-  });
-  expect(gemeldet.ok(), await gemeldet.text()).toBe(true);
-  const { id } = (await gemeldet.json()) as { id: number };
+  const id = await reportSofort(admin, einsatzId);
 
   await expect(zeile(s3)).toContainText('Material kritisch');
   await expectZeichen(s3, '1 offen');
@@ -121,4 +129,66 @@ test('Sofortmeldung: gesehen bleibt offen, übernommen sehen alle, bestätigt is
     await expectZeichen(schirm, 'keiner offen');
     await expect(zeile(schirm)).toHaveCount(0);
   }
+});
+
+test('Ein Alarm bleibt in seiner Übung: Die andere zeigt ihn nie, auch wenn ihre Liste scheitert', async ({
+  page: admin,
+  browser,
+}) => {
+  await anmeldenAlsAdmin(admin, { startseite: false });
+  const lauf = Date.now();
+  const [a, b] = [
+    await addUebung(admin, `E2E Nord ${lauf}`),
+    await addUebung(admin, `E2E Süd ${lauf}`),
+  ];
+  const konto = await addStabsstelle(admin, a, 's3');
+  await mitgliedEintragen(admin, b, konto.id, 'fuehrungspersonal');
+  await benachrichtigungenQuittieren(konto);
+  const s3 = await openSchirm(browser, konto, a);
+  const kopf = s3.locator('[data-lfh="ll-rahmen-kopf"]');
+  const choose = async (name: string) => {
+    await kopf.getByRole('button', { name: /^Einsatz / }).click();
+    await s3
+      .getByRole('navigation', { name: 'Einsatz wechseln' })
+      .getByRole('link', { name: new RegExp(`${name} ${lauf}`) })
+      .click();
+    await expect(kopf.getByRole('button', { name: /^Einsatz / })).toHaveAccessibleName(
+      new RegExp(`${name} ${lauf}`),
+    );
+    // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, schlösse sie. Die
+    // Adresse gilt schon vor dem Bild, die Brotkrume der Seite nicht.
+    await expect(
+      s3
+        .locator('main')
+        .getByRole('listitem')
+        .filter({ hasText: `${name} ${lauf}` }),
+    ).toBeVisible();
+  };
+  const fail = (route: Route) => route.fulfill({ status: 500, json: { error: 'gestellt' } });
+  await s3.route(`**/api/incidents/${b}/alarms`, fail);
+  // Beim ersten Besuch trennt ein Gerippe die beiden, danach nicht mehr.
+  await choose('Süd');
+  await expectZeichen(s3, 'nicht abrufbar');
+  const strom = s3.waitForResponse(
+    (r) => r.url().endsWith(`/api/incidents/${a}/live`) && r.status() === 200,
+  );
+  await choose('Nord');
+  await strom;
+  await expectZeichen(s3, 'keiner offen');
+  // Jetzt scheitern beide Listen: Den Alarm trägt nur der Ruf dieses Tabs.
+  await s3.route(`**/api/incidents/${a}/alarms`, fail);
+  await reportSofort(admin, a);
+  await expect(zeile(s3)).toContainText('Material kritisch');
+
+  await choose('Süd');
+  await expect(zeile(s3)).toContainText('Alarme nicht abrufbar');
+  await expectZeichen(s3, 'nicht abrufbar');
+  await s3.unroute(`**/api/incidents/${a}/alarms`);
+  await s3.unroute(`**/api/incidents/${b}/alarms`);
+  await choose('Nord');
+  await expect(zeile(s3)).toContainText('Material kritisch');
+  await expectZeichen(s3, '1 offen');
+  await choose('Süd');
+  await expectZeichen(s3, 'keiner offen');
+  await expect(zeile(s3)).toHaveCount(0);
 });

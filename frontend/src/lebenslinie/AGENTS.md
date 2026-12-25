@@ -130,15 +130,24 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Warnung (`wetter/offeneUnwetter.ts`). Wo „Ich übernehme das“ fehlt, sagt das Blatt, wodurch er endet.
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über
   `api/replaceDaten.ts`, nie über `setQueryData`. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
-  Antwort auf eine spätere Frage (`askedAt`) ihn kennt oder für erledigt erklärt.
+  Antwort auf eine spätere Frage ihn kennt oder für erledigt erklärt. Was zuerst kam, sagt die laufende
+  Nummer (`alarm/reihenfolge.ts`), nie die Uhr des Geräts: Sie lässt sich stellen.
+- **Je Einsatz ein eigener Rahmen:** `EinsatzRahmenWahl.tsx` gibt ihm die Einsatz-ID als `key`. Was
+  darunter gemerkt ist (Rufe, offenes Blatt, Entwurf einer Akte), geht so nie in den nächsten
+  Einsatz mit; ein Hook braucht dafür keine eigene Sperre. Nur was außerhalb liegt, trägt seinen
+  Einsatz selbst: Einträge der Alarmzone (`einsatzId`) und das Gedächtnis der Unwetter.
 - **Ein unbekannter Stand ist keine Ruhe:** „Kein Alarm“ steht nur bei `zustand === 'aktuell'`. Ohne
   Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf, auch hinter einer Zahl, und der Grund im
   Blatt; nach der Rückkehr gilt der Stand erst mit der Antwort. Für die Eingänge gilt dieselbe Weiche
   (`isAlt` aus `useAlarmeImRahmen`). Sind die Übernahmen nicht aktuell, gilt jeder Alarm als einer
-  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Übernehmen, Verlängern und Abgeben gehen nur
+  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Weiß niemand, ob ein Unwetter gilt (Quelle
+  ausgefallen, Stand zu alt, Abruf zum zweiten Mal gescheitert), heißt es „Unwetterwarnungen nicht
+  abrufbar“ (`warnstandUnbekannt`); was der Browser sich gemerkt hat, gilt dann bis zu seinem Ende.
+  Ohne Einsatzort oder ohne das Modul gibt es keine Warnungen, das ist kein Ausfall. Übernehmen, Verlängern und Abgeben gehen nur
   mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
 - **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
-  solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem einer nach, nehmen seine Tasten 400 ms nichts an
+  solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem etwas, auch nur eine Zeile
+  wie „nicht aktuell“, nehmen die Tasten 400 ms nichts an
   (`useBestaetigungsRiegel`).
 - **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
   ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.

@@ -56,7 +56,9 @@ export function AlarmeProvider({
   useVerlaufAbgleich(einsatzId);
   const alarme = useAlarme(einsatzId, freigaben);
   const handlungen = useAlarmHandlungen(einsatzId);
-  const hinweise = useAlarmZone().eintraege.filter((e) => e.stufe !== 'alarm');
+  const hinweise = useAlarmZone().eintraege.filter(
+    (e) => e.stufe !== 'alarm' && e.einsatzId === einsatzId,
+  );
   useWarnsperre(alarme.zahl > 0);
 
   const openBlatt = useEffectEvent((e: Event) => {

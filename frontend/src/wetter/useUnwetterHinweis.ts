@@ -8,7 +8,13 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
 import { wetterAbfrage } from '../api/wetter';
 import { darfZaehlerZeigen } from '../einsatz/useModulZaehler';
-import { erkenneNeue, paarSchluessel, unwetterHinweisText, unwetterLage } from './unwetter';
+import {
+  erkenneNeue,
+  forgetWarnungen,
+  paarSchluessel,
+  unwetterHinweisText,
+  unwetterLage,
+} from './unwetter';
 import { ladeGedaechtnis, speichereGedaechtnis } from './unwetterGedaechtnis';
 import { serverJetztMs } from '../offline/serveruhr';
 
@@ -58,6 +64,12 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     if (!aktiv || benutzerId == null || !data || !konventionenBereit) return;
     // Serveruhr (LLH-2417): Beginn und Ende der Warnungen kommen von der Quelle.
     const jetzt = serverJetztMs();
+    if (data.warnungen.zustand === 'kein_ort') {
+      const alt = ladeGedaechtnis(benutzerId, einsatzId);
+      if (Object.values(alt).some((e) => e.warnungen))
+        speichereGedaechtnis(benutzerId, einsatzId, forgetWarnungen(alt));
+      return;
+    }
     const lage = unwetterLage(data.warnungen, jetzt);
     // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg".
     if (!lage) return;
@@ -66,9 +78,6 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
       [...lage.giltJetzt, ...lage.angekuendigt],
       jetzt,
     );
-    if (ergebnis.neu) {
-      ergebnis.gedaechtnis[paarSchluessel(ergebnis.neu)].gerufenUm = jetzt;
-    }
     speichereGedaechtnis(benutzerId, einsatzId, ergebnis.gedaechtnis);
     if (!ergebnis.neu) return;
     spieleAlarmTon('alarm');

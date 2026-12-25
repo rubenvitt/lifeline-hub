@@ -5,13 +5,20 @@ import { IconGlocke, IconGlockeAus, IconPosteingang } from '../../icons';
 import type { BlattArt } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { useAlarmeImRahmen, type AlarmeImRahmen } from './AlarmeContext';
-import { BEARBEITER_UNBEKANNT } from './AlarmSatz';
-import type { Alarme } from './useAlarme';
+import { BEARBEITER_UNBEKANNT, WARNSTAND_UNBEKANNT } from './AlarmSatz';
+import type { Alarme, AlarmZustand } from './useAlarme';
 import './AlarmZeichen.css';
 
 type Stand = 'ruhe' | 'offen' | 'uebernommen' | 'unbekannt';
 
 const NICHT_AKTUELL = 'Stand nicht aktuell';
+
+/** Was am Stand fehlt. */
+const FEHLT: Record<Exclude<AlarmZustand, 'laedt' | 'aktuell'>, string> = {
+  nichtGeladen: 'nicht abrufbar',
+  alt: NICHT_AKTUELL,
+  warnstandUnbekannt: WARNSTAND_UNBEKANNT,
+};
 
 /** Eine Zahl, für die niemand einsteht, trägt ein Fragezeichen; allein steht es statt „keine“. */
 const zahlOhneGewaehr = (zahl: number) => `${zahl > 0 ? eingaengeZahlText(zahl) : ''}?`;
@@ -22,15 +29,17 @@ function readStand({ offen, zahl, zustand }: Alarme): [stand: Stand, zahl: strin
     // Über der Obergrenze der Abfrage kennt niemand jeden einzelnen: Dann gilt der lautere Stand.
     const hatJeder = zahl === offen.length && offen.every((a) => a.uebernahme);
     const stand = hatJeder ? 'uebernommen' : 'offen';
-    if (zustand !== 'aktuell')
-      return [stand, zahlOhneGewaehr(zahl), `${zahl} offen, ${NICHT_AKTUELL}`];
     const isUnbekannt = offen.some((a) => a.isBearbeiterUnbekannt);
     const wer = hatJeder ? ', übernommen' : isUnbekannt ? `, ${BEARBEITER_UNBEKANNT}` : '';
-    return [stand, eingaengeZahlText(zahl), `${zahl} offen${wer}`];
+    if (zustand === 'aktuell') return [stand, eingaengeZahlText(zahl), `${zahl} offen${wer}`];
+    // Fehlt nur der Warnstand, gilt die Liste selbst, auch wer die Alarme hat.
+    const rest =
+      zustand === 'warnstandUnbekannt' ? `${wer}, ${WARNSTAND_UNBEKANNT}` : `, ${NICHT_AKTUELL}`;
+    return [stand, zahlOhneGewaehr(zahl), `${zahl} offen${rest}`];
   }
   if (zustand === 'aktuell') return ['ruhe', '', 'keiner offen'];
   if (zustand === 'laedt') return ['ruhe', '—', 'lädt'];
-  return ['unbekannt', '?', zustand === 'alt' ? NICHT_AKTUELL : 'nicht abrufbar'];
+  return ['unbekannt', '?', FEHLT[zustand]];
 }
 
 /** Dasselbe für die Eingänge: Zahl und Name der Taste. */

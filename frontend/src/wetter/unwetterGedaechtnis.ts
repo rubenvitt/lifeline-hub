@@ -10,7 +10,7 @@
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import type { WetterWarnstufe } from '../api/types';
-import type { GemerktesUnwetter, UnwetterGedaechtnis } from './unwetter';
+import type { GemerktesUnwetter, GemerkteWarnung, UnwetterGedaechtnis } from './unwetter';
 import { serverJetztMs } from '../offline/serveruhr';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 
@@ -23,6 +23,10 @@ const hoerer = new Set<() => void>();
 
 const schluessel = (benutzerId: number, einsatzId: number) =>
   `${GEDAECHTNIS_PRAEFIX}:${benutzerId}:${einsatzId}`;
+
+const isWarnung = (w: { [K in keyof GemerkteWarnung]?: unknown } | null): w is GemerkteWarnung =>
+  typeof w?.ereignis === 'string' &&
+  [w.beginn, w.ende].every((z) => z === undefined || typeof z === 'string');
 
 /** Nur gültige Einträge; alles andere gilt als nie gemeldet. */
 function bereinige(roh: unknown): UnwetterGedaechtnis {
@@ -41,6 +45,7 @@ function bereinige(roh: unknown): UnwetterGedaechtnis {
         gesehenAt: eintrag.gesehenAt,
         ...(Number.isFinite(eintrag.gerufenUm) && { gerufenUm: eintrag.gerufenUm as number }),
         ...(Number.isFinite(eintrag.quittiertUm) && { quittiertUm: eintrag.quittiertUm as number }),
+        ...(Array.isArray(eintrag.warnungen) && { warnungen: eintrag.warnungen.filter(isWarnung) }),
       };
     }
   }
@@ -72,11 +77,6 @@ export function speichereGedaechtnis(
   if (sicherSchreiben(s, JSON.stringify(gedaechtnis))) rueckfall.delete(s);
   else rueckfall.set(s, gedaechtnis);
   hoerer.forEach((h) => h());
-}
-
-/** Ob die Warnung gerufen hat und noch niemand „Gesehen“ gedrückt hat. */
-export function isUngesehen(e: GemerktesUnwetter | undefined): boolean {
-  return e?.gerufenUm !== undefined && e.quittiertUm === undefined;
 }
 
 /** „Gesehen“ an der Unwetterwarnung: Sie bleibt offen, aber die Alarmzeile ist leer (Regel 22). */

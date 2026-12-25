@@ -8,14 +8,15 @@ import { useAuthOptional } from '../auth/AuthContext';
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { schreibaktionenLaden } from '../offline/queue';
 import { serverJetzt } from '../offline/serveruhr';
+import { drawNummer, type Nummer } from './reihenfolge';
 
-/** Die Antwort des Servers und wann sie erfragt wurde (Geräteuhr). */
+/** Die Antwort des Servers und die Nummer der Frage danach. */
 export interface OffeneAlarme extends OpenAlarms {
   /**
-   * Nur was vor der Frage geschehen ist, kann die Antwort kennen. Der Zeitpunkt ihrer Ankunft
-   * (`dataUpdatedAt`) erklärte einen Alarm für erledigt, der währenddessen gerufen hat.
+   * Nur was vor der Frage gerufen hat, kennt die Antwort gewiss. Nach ihrer Ankunft gerechnet
+   * (`dataUpdatedAt`) gälte ein Alarm als erledigt, der währenddessen gerufen hat.
    */
-  askedAt: number;
+  frage: Nummer;
 }
 
 /** Die eigenen Zeilen eines Alarms, die noch niemand hier gesehen hat. */
@@ -59,8 +60,8 @@ export function useOffeneAlarme(einsatzId: number) {
     ...FRAME_QUERY,
     queryKey: einsatzKeys.alarme(einsatzId),
     queryFn: async (): Promise<OffeneAlarme> => {
-      const askedAt = Date.now();
-      const alarme = { askedAt, ...(await loadOffeneAlarme(einsatzId)) };
+      const frage = drawNummer();
+      const alarme = { frage, ...(await loadOffeneAlarme(einsatzId)) };
       if (benutzerId == null) return alarme;
       const zeilen = await schreibaktionenLaden(
         benutzerId,

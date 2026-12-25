@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WetterWarnstufe } from '../api/types';
 import {
+  isUngesehen,
   UNWETTER_FENSTER_MS,
   erkenneNeue,
   naechsterUnwetterWechsel,
@@ -83,7 +84,12 @@ describe('erkenneNeue', () => {
     expect(r.neu).toBe(w);
     expect(r.weitere).toBe(0);
     expect(r.gedaechtnis).toEqual({
-      'schwer|SCHWERES GEWITTER': { stufe: 'schwer', gesehenAt: JETZT },
+      'schwer|SCHWERES GEWITTER': {
+        stufe: 'schwer',
+        gesehenAt: JETZT,
+        gerufenUm: JETZT,
+        warnungen: [{ ereignis: 'SCHWERES GEWITTER', beginn: w.beginn, ende: w.ende }],
+      },
     });
   });
 
@@ -116,11 +122,41 @@ describe('erkenneNeue', () => {
     );
     const r = erkenneNeue(vorher.gedaechtnis, [warnung('schwer', 'ERGIEBIGER DAUERREGEN')], JETZT);
     expect(r.neu).toBeNull();
-    // Die herabgestufte Warnung ist trotzdem verzeichnet.
-    expect(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN']).toEqual({
+    // Die herabgestufte Warnung ist trotzdem verzeichnet und erbt den Ruf, den niemand gesehen hat.
+    expect(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN']).toMatchObject({
       stufe: 'schwer',
       gesehenAt: JETZT,
+      gerufenUm: JETZT - STUNDE,
     });
+    expect(isUngesehen(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN'])).toBe(true);
+  });
+
+  it('war das höhere gesehen, ist es auch das herabgestufte', () => {
+    const vorher = erkenneNeue(leer, [warnung('extrem', 'ORKANBÖEN')], JETZT - STUNDE).gedaechtnis;
+    const gesehen = {
+      'extrem|ORKANBÖEN': { ...vorher['extrem|ORKANBÖEN'], quittiertUm: JETZT - MIN },
+    };
+    const r = erkenneNeue(gesehen, [warnung('schwer', 'SCHWERE STURMBÖEN')], JETZT);
+    expect(r.gedaechtnis['schwer|SCHWERE STURMBÖEN'].gerufenUm).toBeUndefined();
+  });
+
+  it('auch was nur als „+ 1 weitere“ gerufen hat, ist ungesehen', () => {
+    const r = erkenneNeue(
+      leer,
+      [warnung('extrem', 'ORKANBÖEN'), warnung('schwer', 'HAGEL')],
+      JETZT,
+    );
+    expect(r.weitere).toBe(1);
+    expect(isUngesehen(r.gedaechtnis['schwer|HAGEL'])).toBe(true);
+  });
+
+  it('merkt sich Warnungen nur, solange die Quelle sie nennt', () => {
+    const zwei = [warnung('schwer', 'HAGEL'), warnung('schwer', 'HAGEL', STUNDE, 2 * STUNDE)];
+    const vorher = erkenneNeue(leer, zwei, JETZT).gedaechtnis;
+    expect(vorher['schwer|HAGEL'].warnungen).toHaveLength(2);
+    const danach = erkenneNeue(vorher, [], JETZT + MIN).gedaechtnis;
+    expect(danach['schwer|HAGEL']).toMatchObject({ gesehenAt: JETZT });
+    expect(danach['schwer|HAGEL'].warnungen).toBeUndefined();
   });
 
   it('eine weitere Gefahr derselben Stufe ist neu', () => {
