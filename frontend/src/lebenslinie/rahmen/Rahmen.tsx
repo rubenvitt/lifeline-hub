@@ -1,9 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
-import EinsatzInhalt, {
-  EinsatzNichtGeladen,
-  isEinsatzNichtGeladen,
-} from '../../einsatz/EinsatzInhalt';
+import EinsatzInhalt, { EinsatzNichtGeladen } from '../../einsatz/EinsatzInhalt';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
 import { Aufklapper } from '../bausteine';
@@ -36,7 +34,7 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
     void loadLebenslinieSchrift();
   }, []);
 
-  if (isEinsatzNichtGeladen(kern.einsatzQuery)) {
+  if (isNichtGeladen(kern.einsatzQuery)) {
     return <EinsatzNichtGeladen einsatzQuery={kern.einsatzQuery} />;
   }
 

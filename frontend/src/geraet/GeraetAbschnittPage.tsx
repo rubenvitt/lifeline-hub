@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Einheit, Einsatzabschnitt } from '../api/types';
 import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
@@ -122,7 +122,7 @@ export default function GeraetAbschnittPage() {
   const hatUnterabschnitte = abschnitte.some((a) => a.id !== abschnittId);
   const wirksam = abschnittDerEinheit(einheiten);
   const einheitName = new Map(einheiten.map((e) => [e.id, e.name]));
-  const einheitenNichtGeladen = einheitenQuery.isError || angehaltenOhneStand(einheitenQuery);
+  const einheitenNichtGeladen = isNichtGeladen(einheitenQuery);
 
   return (
     <EinsatzSeite
@@ -135,7 +135,7 @@ export default function GeraetAbschnittPage() {
     >
       {/* Ohne Netz angehalten ist der Abschnitt nicht geladen, nicht „nicht mehr vorhanden“
           (LLH-2376); ebenso die Einheiten darunter. */}
-      {abschnitteQuery.isError || angehaltenOhneStand(abschnitteQuery) ? (
+      {isNichtGeladen(abschnitteQuery) ? (
         <Alert type="error" showIcon title="Abschnitt konnte nicht geladen werden" />
       ) : abschnitteQuery.isLoading ? (
         <Spin />

@@ -81,7 +81,7 @@ import { SeitenAnfang, type SeitenAnfangEinstieg } from '../components/SeitenAnf
 import { IconHochladen, IconPlayKreis } from '../icons';
 import { zahlWort } from '../kraefte/useAnfangsWege';
 import SchichtplanEinlesen from '../abloesung/schichtplan/SchichtplanEinlesen';
-import { angehaltenOhneStand, ohneStand as abrufOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen, ohneStand as abrufOhneStand } from '../api/abrufZustand';
 import { Sammelbanner, sammelbannerKurz, Segmentleiste, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
 import { freigabeVon, istKeyFreigegeben } from '../einsatz/modulRegistry';
@@ -801,7 +801,7 @@ export default function AbloesungPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -877,9 +877,9 @@ export default function AbloesungPage() {
   // Ohne Netz angehalten gilt wie gescheitert, sonst drehte der Spinner bis zum nächsten Netz
   // (LLH-2376).
   const ohneQuellen = [freigabenQuery, einheitenQuery, periodenQuery, laufendQuery] as const;
-  const ohneFehler = ohneQuellen.some((q) => q.isError || angehaltenOhneStand(q));
+  const ohneFehler = ohneQuellen.some((q) => isNichtGeladen(q));
   const ohneNeuAbrufen = () => {
-    for (const q of ohneQuellen) if (q.isError || angehaltenOhneStand(q)) void q.refetch();
+    for (const q of ohneQuellen) if (isNichtGeladen(q)) void q.refetch();
   };
   // Auf dem Handschirm tragen die Segmente keine Zahl (Platz neben dem Banner, LLH-1128); der
   // Kopf nennt sie dort wie überall. Im Handschuh-Betrieb bricht „Ohne Schicht“ zudem in zwei

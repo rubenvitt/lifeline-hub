@@ -63,7 +63,7 @@ export default function EvakuierungPage() {
   }
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="evakuierung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

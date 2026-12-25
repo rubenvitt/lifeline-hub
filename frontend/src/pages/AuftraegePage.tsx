@@ -72,7 +72,7 @@ export default function AuftraegePage() {
 
   // Seitenzustände wie die Nachbarseiten (oxgob5gk D11): Skelett statt Spinner, Fehler mit Ursache.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="auftraege" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

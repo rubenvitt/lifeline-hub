@@ -174,7 +174,7 @@ export function useEinsatzLiveStream(einsatzId: number): void {
     // und gleicht ab wie `lagged`. Verbindet der Browser dieselbe Quelle neu, nachdem sie ihre
     // Position (`position`, D4) erhalten hat, liefert der Server das Verpasste per
     // `Last-Event-ID` nach oder meldet `lagged`; dann laden nur die Org-Keys nach, die keinen
-    // Nachlieferweg haben. Der Erst-Open lädt nur die Org-Keys nach (die
+    // Nachlieferweg haben. Der Erst-Open ohne Fehlversuch lädt nur die Org-Keys nach (die
     // Einsatz-Abfragen laden beim Mount ohnehin): ein Org-Ereignis kann beim Wechsel aus dem
     // Org-Strom zwischen beiden Verbindungen verloren gehen (LFH-734). Und nur die mit einem Stand
     // von vor dem Verbindungsaufbau, damit ein Kaltaufruf nichts doppelt lädt (LLH-1839).
@@ -206,7 +206,15 @@ export function useEinsatzLiveStream(einsatzId: number): void {
       });
     };
     const erstAbgleich = merkeOrgStand(qc);
-    verbinde((nachFehlversuch) => (nachFehlversuch ? orgAbgleich() : erstAbgleich(sammler)));
+    // Scheiterte vorher ein Versuch (Kaltstart ohne Server), scheiterten die Abrufe der Seite
+    // meist mit: Unter dem vorgehaltenen Stand lädt sie sonst niemand nach. Deshalb der volle
+    // Abgleich, dazu Freigaben und Einstellungen, die kein Ereignis trägt (`NICHT_LIVE_KEYS`).
+    const nachholen = () => {
+      vollabgleich();
+      inval(EINSATZ_KEYS.modulFreigaben);
+      inval(EINSATZ_KEYS.einstellungen);
+    };
+    verbinde((nachFehlversuch) => (nachFehlversuch ? nachholen() : erstAbgleich(sammler)));
     const abmelden = meldeEinsatzStrom();
     return () => {
       wartenBeenden?.();

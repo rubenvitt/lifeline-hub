@@ -1,6 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Outlet } from 'react-router';
-import { angehaltenOhneStand } from '../api/abrufZustand';
 import { NetzFehler } from '../api/client';
 import { ladeEinstellungen, ladeMitglieder } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
@@ -169,16 +168,12 @@ function GesperrtesModul({
   );
 }
 
-/** Der Einsatz ist nicht da und lädt auch nicht mehr: dann steht {@link EinsatzNichtGeladen}. */
-export function isEinsatzNichtGeladen(einsatzQuery: UseQueryResult<EinsatzAnzeige>): boolean {
-  return einsatzQuery.isError || angehaltenOhneStand(einsatzQuery);
-}
-
 /**
  * Steht anstelle des ganzen Rahmens: die Kindseite liest denselben Einsatz aus demselben Cache
  * und stellte sonst eine zweite Fehlermeldung daneben. Hinter einem kaputten Einsatz führt die
  * ganze Navigation ins Leere, deshalb die Großform statt eines Banners.
- * Nur an `isError`, NICHT an „keine Daten": während des Abrufs ist `einsatz` regulär leer.
+ * Wann, sagt `isNichtGeladen` (`api/abrufZustand.ts`), NICHT „keine Daten": während des Abrufs ist
+ * `einsatz` regulär leer.
  * Ohne Netz und ohne vorgehaltenen Einsatz hält TanStack den Abruf an, statt ihn scheitern zu
  * lassen (LLH-2376): auch das ist „nicht geladen", sonst meldete jede Kindseite „Einsatz nicht
  * gefunden oder kein Zugriff". Grund ist dann der Netzfehler; mit dem Netz lädt der Einsatz

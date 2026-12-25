@@ -241,11 +241,11 @@ function BefehlDetail() {
     return (
       <SeitenFehler
         text={
-          einsatzQuery.isError
+          !einsatzQuery.data
             ? 'Einsatz nicht gefunden oder kein Zugriff'
             : 'Befehl konnte nicht geladen werden'
         }
-        ursache={einsatzQuery.isError ? einsatzQuery.error : befehlQuery.error}
+        ursache={!einsatzQuery.data ? einsatzQuery.error : befehlQuery.error}
         onWiederholen={() => {
           if (einsatzQuery.isError) void einsatzQuery.refetch();
           void befehlQuery.refetch();

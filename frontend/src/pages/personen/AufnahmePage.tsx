@@ -208,7 +208,7 @@ export default function AufnahmePage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="personen" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
     // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
     return (

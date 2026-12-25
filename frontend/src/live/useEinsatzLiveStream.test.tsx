@@ -734,6 +734,34 @@ describe('useEinsatzLiveStream', () => {
     expect(keysVon(spy)).toEqual([]);
   });
 
+  // Kaltstart ohne Server: Die Abrufe der Seite scheiterten wie die Leitung, unter dem
+  // vorgehaltenen Stand. Mit dem ersten `open` muss alles nachladen, sonst bliebe er alt.
+  it('gleicht beim ersten open nach einem Fehlversuch voll ab, samt Freigaben und Einstellungen', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const client = neuerQueryClient();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <Probe id={5} />
+      </QueryClientProvider>,
+    );
+    const quelle = FakeEventSource.letzte!;
+    quelle.emitError(FakeEventSource.CONNECTING);
+    quelle.emit('open');
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    const keys = keysVon(spy);
+    for (const key of [
+      ['einsatz', 5],
+      ['etb', 5],
+      ['einsatz-modul-freigaben', 5],
+      ['einsatz-einstellungen', 5],
+      ['einsaetze'],
+    ]) {
+      expect(keys).toContainEqual(key);
+    }
+  });
+
   // LFH-922, design.md D3: verbindet der Browser dieselbe EventSource neu, liefert der Server per
   // `Last-Event-ID` nach (oder meldet `lagged`). Dann gleichen nur die Org-Keys ab, die keinen
   // Nachlieferweg haben.

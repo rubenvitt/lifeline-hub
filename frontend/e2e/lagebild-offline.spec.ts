@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { anmeldenPerApi } from './anmelde-kern';
 import { navigateInApp } from './navigation-kern';
 import { abmeldenUeberMenue } from './menue-kern';
+import { anmeldenAls, benutzerAnlegen, mitgliedEintragen } from './rollen-kern';
 
 // Lagebild ohne Netz lesen (LFH-723, design.md D10).
 //
@@ -336,12 +337,46 @@ test.describe('Kaltstart ohne Server (LFH-780)', () => {
     ).toBe('scheitert');
   }
 
-  /** Die App neu starten: alte Seite zu, neue Seite im selben Kontext. */
-  async function kaltstart(page: Page, pfad: string): Promise<Page> {
+  /**
+   * Die App neu starten: alte Seite zu, neue Seite im selben Kontext. `spaeterMs` stellt die Uhr
+   * der neuen Seite vor, sie läuft von da an normal weiter: der vorgehaltene Stand ist dann so alt
+   * wie nach einer Pause, ohne dass der Test sie abwartet.
+   */
+  async function kaltstart(page: Page, pfad: string, spaeterMs = 0): Promise<Page> {
     const app = await page.context().newPage();
     await page.close();
+    if (spaeterMs > 0) await app.clock.install({ time: new Date(Date.now() + spaeterMs) });
     await app.goto(pfad);
     return app;
+  }
+
+  /** Nach einer Pause ist jeder Stand älter als die 10 s, in denen die App nicht neu abruft. */
+  const PAUSE_MS = 5 * 60_000;
+
+  /**
+   * Kaltstart ins ETB nach einer Pause, bis Einsatz, Freigaben und ETB-Liste endgültig gescheitert
+   * sind. Vorher steht der vorgehaltene Stand in jedem Fall da, und der Test bewiese nichts. Die
+   * Freigaben zählen mit, weil den Einsatz daneben auch die Probe des Live-Stroms abfragt.
+   * `gescheitert` wartet ebenso auf weitere Abrufe des Einsatzes.
+   */
+  async function kaltstartNachPause(page: Page, einsatzId: number) {
+    const kopf = `/api/incidents/${einsatzId}`;
+    const fehlversuche = new Map<string, number>();
+    page.context().on('requestfailed', (anfrage) => {
+      const { pathname, search } = new URL(anfrage.url());
+      fehlversuche.set(pathname + search, (fehlversuche.get(pathname + search) ?? 0) + 1);
+    });
+    /** Endgültig gescheitert: ein Versuch und zwei Wiederholungen (`api/queryClient.ts`). */
+    const istGescheitert = (pfad: string) =>
+      [...fehlversuche].some(([adresse, n]) => adresse.split('?')[0] === kopf + pfad && n >= 3);
+    const gescheitert = (...pfade: string[]) =>
+      expect
+        .poll(() => pfade.filter((pfad) => !istGescheitert(pfad)), { timeout: 30_000 })
+        .toEqual([]);
+    await netzWeg(page);
+    const app = await kaltstart(page, `/einsaetze/${einsatzId}/etb`, PAUSE_MS);
+    await gescheitert('', '/module-access', '/etb');
+    return { app, gescheitert };
   }
 
   /** Erfasst offline einen ETB-Eintrag über die Schnellerfassung; er liegt danach in der Queue. */
@@ -416,5 +451,110 @@ test.describe('Kaltstart ohne Server (LFH-780)', () => {
     });
     await expect(app).not.toHaveURL(/\/login/);
     expect(await queueEintraege(app)).toBe(1);
+  });
+
+  test('nach einer Pause bleibt der Einsatz lesbar, auch wenn jeder Abruf scheitert, und lädt mit dem Server neu', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await anmelden(page);
+    await serviceWorkerZustaendig(page);
+    const einsatzId = await etbVorhalten(page, 'E2E Pause');
+    const kopf = (p: Page) => p.locator('[data-lfh="rahmen-kopf"]');
+    await post(page, `/api/incidents/${einsatzId}/units`, { name: 'Kaltstart-Probe Zug' });
+    await post(page, `/api/incidents/${einsatzId}/tasks`, {
+      auftrag_text: 'Kaltstart-Probe Auftrag',
+      empfaenger: [{ empfaenger_typ: 'funktion', funktion_text: 'S3' }],
+    });
+    // Die Kräfte zuletzt: ihr Stand auf der Platte belegt auch den der Seiten davor.
+    await navigateInApp(page, `/einsaetze/${einsatzId}/ueberblick`);
+    await expect(page.getByText('Kaltstart-Probe Auftrag').first()).toBeVisible();
+    await navigateInApp(page, `/einsaetze/${einsatzId}/kraefteuebersicht`);
+    await expect(page.getByText('Kaltstart-Probe Zug').first()).toBeVisible();
+    await expect
+      .poll(async () => (await vorgehalteneKeys(page)) ?? [], { timeout: 20_000 })
+      .toEqual(expect.arrayContaining(['einsatz-einheiten', 'einsatz-auftraege']));
+
+    const { app, gescheitert } = await kaltstartNachPause(page, einsatzId);
+    // Bedienen statt nur ansehen: Kräfte, Überblick und zurück, alle lesen denselben Einsatz.
+    await expect(app.getByText('Kaltstart-Probe vorher')).toBeVisible();
+    await navigateInApp(app, `/einsaetze/${einsatzId}/kraefteuebersicht`);
+    await gescheitert('/units', '/vehicles', '/personnel');
+    await expect(app.getByText('Kaltstart-Probe Zug').first()).toBeVisible();
+    await navigateInApp(app, `/einsaetze/${einsatzId}/ueberblick`);
+    await expect(app.getByRole('heading', { name: 'Überblick' })).toBeVisible();
+    await expect(kopf(app)).toContainText('E2E Pause');
+    await gescheitert('/tasks');
+    await expect(app.getByText('Kaltstart-Probe Auftrag').first()).toBeVisible();
+    await navigateInApp(app, `/einsaetze/${einsatzId}/etb`);
+    await expect(app.getByText('Kaltstart-Probe vorher')).toBeVisible();
+    await expect(app.getByText(/^Stand \d{4}( · vor [^·]+)? · offline$/).first()).toBeVisible();
+    await expect(app.getByText('Einsatz konnte nicht geladen werden')).toHaveCount(0);
+
+    // Was andere inzwischen geschrieben haben, kommt mit dem Server von selbst: der Live-Strom
+    // liefert Verpasstes nicht nach, wenn er vor dem Neuladen nie stand.
+    await post(app, `/api/incidents/${einsatzId}/etb`, {
+      typ: 'meldung',
+      inhalt: 'Von nebenan während der Funkstille',
+      von: 'ELW 1',
+      an: 'Leitstelle',
+    });
+    await app.context().setOffline(false);
+    await expect(app.getByText('Von nebenan während der Funkstille')).toBeVisible({
+      timeout: 60_000,
+    });
+  });
+
+  test('wurde der Zugriff währenddessen entzogen, steht mit dem Server die Sackgasse, und das Gerät hält nichts mehr vor', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await anmelden(page);
+    const einsatzId = await post(page, '/api/incidents', {
+      bezeichnung: `E2E Entzug ${Date.now()}`,
+    });
+    await post(page, `/api/incidents/${einsatzId}/etb`, {
+      typ: 'meldung',
+      inhalt: 'Kaltstart-Probe vorher',
+      von: 'ELW 1',
+      an: 'Leitstelle',
+    });
+    const konto = await benutzerAnlegen(page, 'fuehrungspersonal');
+    await mitgliedEintragen(page, String(einsatzId), konto.id, 'fuehrungspersonal');
+    const admin = await request.newContext({
+      baseURL: backendUrl,
+      storageState: await page.context().storageState(),
+    });
+    await page.context().clearCookies();
+    await anmeldenAls(page, konto.benutzername, konto.passwort);
+    await serviceWorkerZustaendig(page);
+    await page.goto(`/einsaetze/${einsatzId}/etb`);
+    await expect(page.getByText('Kaltstart-Probe vorher')).toBeVisible();
+    await expect
+      .poll(async () => (await vorgehalteneKeys(page)) ?? [], { timeout: 20_000 })
+      .toEqual(expect.arrayContaining(['einsatz', 'etb']));
+
+    const { app } = await kaltstartNachPause(page, einsatzId);
+    await expect(app.getByText('Kaltstart-Probe vorher')).toBeVisible();
+    const entzug = await admin.delete(`/api/incidents/${einsatzId}/members/${konto.id}`);
+    expect(entzug.ok(), await entzug.text()).toBe(true);
+    await admin.dispose();
+
+    await app.context().setOffline(false);
+    await expect(app.getByText('Kein Zugriff auf diesen Einsatz')).toBeVisible({ timeout: 60_000 });
+    await expect(app.getByText('Kaltstart-Probe vorher')).toHaveCount(0);
+    await expect
+      .poll(async () => (await vorgehalteneKeys(app)) ?? [], { timeout: 20_000 })
+      .not.toEqual(expect.arrayContaining(['etb']));
+    expect(await vorgehalteneKeys(app)).not.toContain('einsatz');
+
+    // Auch ein weiterer Start ohne Netz bringt den entzogenen Einsatz nicht zurück.
+    await netzWeg(app);
+    await app.reload();
+    await expect(app.getByText('Einsatz konnte nicht geladen werden')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(app.getByText('Kaltstart-Probe vorher')).toHaveCount(0);
+    await app.context().setOffline(false);
   });
 });

@@ -13,8 +13,9 @@ import { SeitenSkeleton } from '../components/SeitenZustand';
 import { sprungzielInhalt } from '../components/SprungZumInhalt';
 import { einsaetzePfad, parseRouteId } from '../routing/deeplinks';
 import { isUebung } from './einsatzart';
-import { EinsatzNichtGeladen, isEinsatzNichtGeladen } from './EinsatzInhalt';
+import { EinsatzNichtGeladen } from './EinsatzInhalt';
 import EinsatzLayout from './EinsatzLayout';
+import { isNichtGeladen } from '../api/abrufZustand';
 
 /** So lange darf der neue Rahmen laden, danach steht der alte. */
 const RAHMEN_FRIST_MS = 10_000;
@@ -137,7 +138,7 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
 
   if (neu === false) return <EinsatzLayout />;
   if (neu === undefined) {
-    return isEinsatzNichtGeladen(einsatzQuery) ? (
+    return isNichtGeladen(einsatzQuery) ? (
       <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />
     ) : (
       <RahmenGerippe />

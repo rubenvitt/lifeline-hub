@@ -40,6 +40,7 @@ import {
   type ModulEintrag,
 } from './modulRegistry';
 import type { NichtGefundenMarke } from './nichtGefundenContext';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useAktiveWarnung } from './useAktiveWarnung';
 import { useModulZaehler, type ModulZaehlerMap } from './useModulZaehler';
 
@@ -123,7 +124,10 @@ export function useEinsatzRahmen(einsatzId: number): EinsatzRahmenKern {
   const gesperrt = aktuellesModul != null && istModulGesperrt(aktuellesModul, modulFreigaben);
   // Solange die Freigaben laden, ist die Sperre unbekannt (wie beim Modulwächter unten).
   const merkbar =
-    benutzerId != null && !einsatzQuery.isError && !modulFreigabenQuery.isLoading && !gesperrt;
+    benutzerId != null &&
+    !isNichtGeladen(einsatzQuery) &&
+    !modulFreigabenQuery.isLoading &&
+    !gesperrt;
   // Eine unbekannte Adresse (LLH-1729) und ein Objekt, das es nicht (mehr) gibt (LLH-1827), werden
   // ebenso wenig gemerkt: die Seite meldet sich über diese Marke, sonst führte der Rückweg auf
   // „gibt es nicht“. Meldet sie sich erst nach dem Laden, stellt `revoke` den Ort davor wieder

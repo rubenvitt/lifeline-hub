@@ -106,7 +106,7 @@ export default function EvakuierungsbezirkPage() {
   if (bezirkId == null) return nichtGefunden;
   if (einsatzQuery.isLoading || evakuierungQuery.isLoading)
     return <ModulGerippeSeite modulKey="evakuierung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

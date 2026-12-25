@@ -6,7 +6,7 @@ import { IconPersonPlus } from '../icons';
 import { useAuth } from '../auth/AuthContext';
 import { listePersonen, registrierAnzeige, type PersonAnlegenEingabe } from '../api/einsatzPerson';
 import { ladeUhs } from '../api/einsatzUhs';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Person, UhsDetail } from '../api/types';
 import Datensicht, { spaltenFuer } from '../components/Datensicht';
@@ -216,7 +216,7 @@ export default function GeraetPatientenPage() {
       }
     >
       {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
-      {personenQuery.isError || angehaltenOhneStand(personenQuery) ? (
+      {isNichtGeladen(personenQuery) ? (
         <Alert type="error" showIcon title="Patienten konnten nicht geladen werden" />
       ) : (
         <Datensicht

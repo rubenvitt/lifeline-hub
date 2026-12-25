@@ -7,7 +7,7 @@ import {
   nimmBefehlQuittungZurueck,
   quittiereBefehlEmpfang,
 } from '../api/befehle';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BefehlAnzeige, BefehlKopf } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -78,7 +78,7 @@ export default function GeraetBefehle({
 
   const befehle = befehleQuery.data ?? [];
   // Ohne Netz angehalten und ohne Stand fehlten die Befehle sonst still (LLH-2376).
-  if (befehleQuery.isError || angehaltenOhneStand(befehleQuery)) {
+  if (isNichtGeladen(befehleQuery)) {
     return (
       <Alert
         type="error"

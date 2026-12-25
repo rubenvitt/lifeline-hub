@@ -31,7 +31,7 @@ import { listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbloesungen } from '../api/abloesungen';
-import { abrufZustand, angehaltenOhneStand, zustandNachFreigabe } from '../api/abrufZustand';
+import { abrufZustand, isNichtGeladen, zustandNachFreigabe } from '../api/abrufZustand';
 import { kraftDauern, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
 import { staerkeText } from '../anzeige/staerke';
 import { baueKraeftebild, rendereMeldebildMarkdown, verdichte } from '../kraefte/kraeftebild';
@@ -603,7 +603,7 @@ export default function KraefteuebersichtPage() {
 
   // Erstaufruf: Kopf sofort, damit er beim Eintreffen des Einsatzes nicht nachrutscht (LLH-1830).
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="kraefteuebersicht" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -721,8 +721,7 @@ export default function KraefteuebersichtPage() {
 
   const ladend =
     einheitenQuery.isLoading || (frei.einheiten === undefined && !freigabenGescheitert);
-  const einheitenFehler =
-    freigabenGescheitert || einheitenQuery.isError || angehaltenOhneStand(einheitenQuery);
+  const einheitenFehler = freigabenGescheitert || isNichtGeladen(einheitenQuery);
   const tafelLeer = tafel.spalten.length === 0 && !ohneBelegt(tafel.ohne, erwartetZeilen.length);
 
   const buchen =

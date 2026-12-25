@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   abrufZustand,
   angehaltenOhneStand,
+  isNichtGeladen,
   ohneStand,
   schlechtesterZustand,
   zustandNachFreigabe,
 } from './abrufZustand';
-import { ApiError } from './client';
+import { ApiError, NetzFehler } from './client';
 
 const ruhig = { error: null, isError: false, isPending: false, fetchStatus: 'idle' as const };
 
@@ -52,6 +53,38 @@ describe('angehaltenOhneStand / ohneStand', () => {
     expect(ohneStand({ ...angehalten, isPending: false, isError: true })).toBe(true);
     expect(ohneStand({ ...angehalten, data: [], isPending: false, isError: true })).toBe(false);
     expect(ohneStand({ ...angehalten, fetchStatus: 'fetching' })).toBe(false);
+  });
+});
+
+describe('isNichtGeladen', () => {
+  const alt = [1];
+  const eigene503 = new ApiError(503, 'x', { vomAnwendungsserver: true });
+
+  // Ein Verbindungsfehler sagt nichts über den Stand auf dem Gerät: Er bleibt lesbar, auch im
+  // `abrufZustand`. Eine Ablehnung des Servers verdrängt ihn.
+  it.each<[string, unknown, Error, boolean]>([
+    ['Netzfehler mit Stand', alt, new NetzFehler(), false],
+    ['Netzfehler mit leerem Stand', [], new NetzFehler(), false],
+    ['Gateway ohne Server mit Stand', alt, new ApiError(502, 'x'), false],
+    ['Netzfehler ohne Stand', undefined, new NetzFehler(), true],
+    ['503 des eigenen Servers mit Stand', alt, eigene503, true],
+    ['500 mit Stand', alt, new ApiError(500, 'x'), true],
+    ['403 mit Stand', alt, new ApiError(403, 'x'), true],
+    ['404 mit Stand', alt, new ApiError(404, 'x'), true],
+    ['403 ohne Stand', undefined, new ApiError(403, 'x'), true],
+    ['404 ohne Stand', undefined, new ApiError(404, 'x'), true],
+  ])('%s', (_fall, data, error, erwartet) => {
+    const q = { ...ruhig, data, error, isError: true };
+    expect(isNichtGeladen(q)).toBe(erwartet);
+    expect(abrufZustand(q) !== 'daten').toBe(erwartet);
+  });
+
+  it('lädt sie oder ist sie da, ist sie nicht „nicht geladen“; ohne Netz angehalten ohne Stand schon', () => {
+    const leer = { ...ruhig, data: undefined, isPending: true };
+    expect(isNichtGeladen({ ...ruhig, data: alt })).toBe(false);
+    expect(isNichtGeladen({ ...ruhig, data: alt, fetchStatus: 'paused' })).toBe(false);
+    expect(isNichtGeladen({ ...leer, fetchStatus: 'fetching' })).toBe(false);
+    expect(isNichtGeladen({ ...leer, fetchStatus: 'paused' })).toBe(true);
   });
 });
 

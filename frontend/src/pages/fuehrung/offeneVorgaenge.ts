@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import type {
   Abloesung,
   Auftrag,
@@ -237,6 +238,8 @@ export function nachSicht<T>(
 
 /** Was ein Abschnitt an seiner Listenabfrage liest (Teilmenge von `UseQueryResult`). */
 export interface ListenAbfrage {
+  data?: unknown;
+  error: unknown;
   isError: boolean;
   isPending: boolean;
   fetchStatus: 'fetching' | 'paused' | 'idle';
@@ -249,7 +252,7 @@ export interface ListenAbfrage {
  */
 export function listenStand(frei: boolean, q: ListenAbfrage): ListenAbschnittZustand {
   if (!frei) return 'gesperrt';
-  if (q.isError) return 'fehler';
   if (q.isPending) return q.fetchStatus === 'paused' ? 'offline' : 'laden';
+  if (isNichtGeladen(q)) return 'fehler';
   return 'daten';
 }

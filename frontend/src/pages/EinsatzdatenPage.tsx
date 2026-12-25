@@ -104,7 +104,12 @@ import {
 } from '../api/eingabegrenzen';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listeFahrzeuge } from '../api/fahrzeuge';
-import { abrufZustand, angehaltenOhneStand, type AbrufZustand } from '../api/abrufZustand';
+import {
+  abrufZustand,
+  angehaltenOhneStand,
+  isNichtGeladen,
+  type AbrufZustand,
+} from '../api/abrufZustand';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
   rufnameFilter,
@@ -596,14 +601,13 @@ function useFahrzeugeQuelle(einsatzId: number): {
     enabled: frei,
   });
   // Ohne Netz angehaltene Freigaben laden nicht: Fehler statt endlosem Laden (LLH-2376).
-  const zustand: AbrufZustand =
-    freigabenQuery.isError || angehaltenOhneStand(freigabenQuery)
-      ? 'fehler'
-      : freigabenQuery.data == null
-        ? 'laden'
-        : !frei
-          ? 'gesperrt'
-          : abrufZustand(fahrzeugeQuery);
+  const zustand: AbrufZustand = isNichtGeladen(freigabenQuery)
+    ? 'fehler'
+    : freigabenQuery.data == null
+      ? 'laden'
+      : !frei
+        ? 'gesperrt'
+        : abrufZustand(fahrzeugeQuery);
   const fahrzeuge = zustand === 'daten' ? (fahrzeugeQuery.data ?? []) : [];
   return {
     zustand,
@@ -1559,7 +1563,7 @@ export default function EinsatzdatenPage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="einsatzdaten" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

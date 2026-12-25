@@ -8,7 +8,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { einsatzKeys } from '../api/queryKeys';
-import { angehaltenOhneStand, ohneStand } from '../api/abrufZustand';
+import { isNichtGeladen, ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeMitglieder } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -931,7 +931,7 @@ export default function MeldungenPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -1060,13 +1060,11 @@ export default function MeldungenPage() {
   const rueckFehler = seitenFehler?.einsatzId === einsatzId ? seitenFehler.fehler : null;
 
   // Ohne Netz angehalten und ohne Stand ist keine „0“, sondern unbekannt (LLH-2376).
-  const kennzahlZustand = angehaltenOhneStand(kennzahlenQuery)
+  const kennzahlZustand = isNichtGeladen(kennzahlenQuery)
     ? 'fehler'
     : kennzahlenQuery.isLoading
       ? 'laden'
-      : kennzahlenQuery.isError
-        ? 'fehler'
-        : 'daten';
+      : 'daten';
   // Eine Kennzahl, die etwas zählt, führt auf das Gezählte (LLH-2463, `frontend/AGENTS.md`, „Ein
   // Hinweis trägt seinen Ausweg“): `?nur=` mit der Regel der Zählung und der Richtung, unter der
   // gezählt wurde. Bei 0 bleibt sie ein Wert, eine leere gefilterte Liste wäre eine Sackgasse.

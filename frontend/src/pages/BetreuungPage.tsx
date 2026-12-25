@@ -267,7 +267,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
   );
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="betreuung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

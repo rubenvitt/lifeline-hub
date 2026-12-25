@@ -166,6 +166,16 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Bestandstests rot.
 - **Ein Fehler mit Daten ist ein Stand.** Fällt der Server im Tab weg, behalten die Queries
   auf `error` ihren letzten Stand. Nur `success` zu schreiben nähme ihn von der Platte.
+  Ebenso nach einem Neuladen ohne Server: Der Browser hält sich für verbunden, jeder Abruf
+  scheitert nach rund 3 s, statt anzuhalten. Deshalb tritt ein Ladefehler nur nach
+  `isNichtGeladen` (`api/abrufZustand.ts`) an die Stelle des Inhalts, nie nach `isError`: ohne
+  Daten immer, mit Daten nur nach einer Antwort des Servers (403, 404, 500, eigene 503), nicht nach
+  einem `istVerbindungsfehler`. Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
+  andere fängt der Rahmen (`einsatz/einsatzStand.guard.test.ts`). Ein Hinweis „Stand womöglich
+  veraltet“ ÜBER den Daten darf an `isError` hängen.
+- **Öffnet der Live-Strom erst nach einem Fehlversuch**, gleicht er voll ab, samt Freigaben und
+  Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des Kaltstarts sind dann mit
+  gescheitert, und kein Ereignis holte sie nach.
 - **Gelöscht wird Speicher und Platte** bei Abmelden, 401 (über `logout()`) und
   Benutzerwechsel (`offline/lagebildSitzung.ts`). Eine **401 im Betrieb** (LLH-1770,
   `auth/AGENTS.md`, „Sitzung beendet im Betrieb“) löscht sofort nur die Platte

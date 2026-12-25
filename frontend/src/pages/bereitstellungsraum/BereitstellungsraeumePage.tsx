@@ -281,7 +281,7 @@ export default function BereitstellungsraeumePage() {
   // rechtfertigt einen Frühausstieg. Der Zustand von `brQuery` gehört an die Stelle der Liste
   // (unten), nicht vor die ganze Seite.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="bereitstellungsraeume" />;
-  if (einsatzQuery.error) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz konnte nicht geladen werden"

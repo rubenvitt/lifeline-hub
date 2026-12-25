@@ -819,7 +819,7 @@ export default function EinsatzabschnittePage() {
   // Listenzustand — `abschnitteQuery` und alles Weitere entscheidet an der Stelle der Daten, nie
   // als Frühausstieg: sonst risse ein gescheiterter Nebenabruf die ganze Seite weg.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="einsatzabschnitte" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

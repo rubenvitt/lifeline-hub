@@ -52,11 +52,7 @@ import KachelGrenze from '../../components/KachelGrenze';
 import { KennungsLink } from '../../components/kennungsLink';
 import { anteil } from '../../components/instrument/Aufgliederung';
 import { einsatzKeys } from '../../api/queryKeys';
-import {
-  angehaltenOhneStand,
-  schlechtesterZustand,
-  type AbrufZustand,
-} from '../../api/abrufZustand';
+import { isNichtGeladen, schlechtesterZustand, type AbrufZustand } from '../../api/abrufZustand';
 import { verfasserText } from '../../etb/verfasser';
 import BerichtigtMarke from '../../etb/BerichtigtMarke';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
@@ -221,7 +217,7 @@ function zustandVon(freigaben: FreigabenStand, ...quellen: Quelle[]): Zustand {
     ...quellen.map(({ q, frei }): Zustand => {
       if (!frei) return freigaben === 'da' ? 'gesperrt' : freigaben;
       // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
-      if (q.isError || angehaltenOhneStand(q)) return 'fehler';
+      if (isNichtGeladen(q)) return 'fehler';
       if (q.isLoading) return 'laden';
       return 'daten';
     }),
@@ -299,11 +295,7 @@ export default function UeberblickPage() {
   // Ein gescheiterter Neuabruf lässt die alten Freigaben gültig, wie auf der Lagekarte.
   // Ohne Netz angehalten ohne Stand: Fehler, kein endloses Laden (LLH-2376).
   const freigabenStand: FreigabenStand =
-    freigaben !== undefined
-      ? 'da'
-      : freigabenQ.isError || angehaltenOhneStand(freigabenQ)
-        ? 'fehler'
-        : 'laden';
+    freigaben !== undefined ? 'da' : isNichtGeladen(freigabenQ) ? 'fehler' : 'laden';
   const personalFrei = istKeyFreigegeben('personal', freigaben);
   const fahrzeugeFrei = istKeyFreigegeben('fahrzeuge', freigaben);
   const materialFrei = istKeyFreigegeben('material', freigaben);
@@ -464,13 +456,13 @@ export default function UeberblickPage() {
   // Nur ein erfolgreicher Abruf zählt: react-query behält `data` nach einem Fehler, das wäre eine
   // stille Aussage über veraltete Daten.
   const rueckmeldungen =
-    !rueckmeldungenFrei || rueckmeldungenQ.isError ? undefined : rueckmeldungenQ.data;
+    !rueckmeldungenFrei || isNichtGeladen(rueckmeldungenQ) ? undefined : rueckmeldungenQ.data;
 
   const warnstufe = useMemo(() => warnstufeKennzahlVon(gefahren ?? []), [gefahren]);
   const pegel = pegelQ.data;
   // Ohne Netz angehalten ohne Stand wie ein Ausfall: sonst hielte der Kopf den Platz für eine
   // Notiz, die nie kommt (LLH-2376).
-  const pegelOhneStand = pegelQ.isError || angehaltenOhneStand(pegelQ);
+  const pegelOhneStand = isNichtGeladen(pegelQ);
   const pegelNotiz = useMemo(
     () =>
       pegelOhneStand
@@ -713,7 +705,7 @@ export default function UeberblickPage() {
   const kurz = (s: string | null | undefined) =>
     zeitKurz(s, konventionen) || leereUhrzeit(konventionen);
   // Ohne Netz angehalten ohne Stand fehlen die Auftragstexte ebenso (LLH-2376).
-  const auftraegeFehlen = auftraegeFrei && (auftraegeQ.isError || angehaltenOhneStand(auftraegeQ));
+  const auftraegeFehlen = auftraegeFrei && isNichtGeladen(auftraegeQ);
 
   /** Ziel einer Marke; die Lagebesprechung führt nur in ein freies Modul (LFH-888, LLH-1111). */
   const markenZiel = (m: Marke): string | undefined =>

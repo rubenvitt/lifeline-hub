@@ -1,4 +1,5 @@
 import type { FetchStatus } from '@tanstack/react-query';
+import { istVerbindungsfehler } from '../offline/verbindung';
 import { ApiError } from './client';
 
 /**
@@ -13,6 +14,7 @@ export type AbrufZustand = 'daten' | 'laden' | 'fehler' | 'gesperrt';
 
 /** Die Felder einer Abfrage, aus denen der Zustand gelesen wird (`UseQueryResult` passt). */
 interface AbrufFelder {
+  data?: unknown;
   error: unknown;
   isError: boolean;
   isPending: boolean;
@@ -46,11 +48,22 @@ export function ohneStand(q: {
   return q.data === undefined && (q.isError || angehaltenOhneStand(q));
 }
 
+/**
+ * Tritt der Ladefehler an die Stelle des Inhalts? Ohne Stand, sobald nichts mehr lädt. Mit Stand
+ * nur nach einer Antwort des Servers: Ein Verbindungsfehler sagt nichts über die Daten auf dem
+ * Gerät, und ob der Browser den Abruf anhält oder scheitern lässt, ist Zufall (`offline/AGENTS.md`,
+ * „Ein Fehler mit Daten ist ein Stand“). Die Seite zeigt sie weiter, `Datenstand` sagt „offline“.
+ * Nach 403 und 404 hält der Cache nichts mehr (`raeumeNachRechteentzug`).
+ */
+export function isNichtGeladen(q: AbrufFelder): boolean {
+  if (angehaltenOhneStand(q)) return true;
+  return q.isError && (q.data === undefined || !istVerbindungsfehler(q.error));
+}
+
 export function abrufZustand(q: AbrufFelder): AbrufZustand {
   if (q.error instanceof ApiError && q.error.status === 403) return 'gesperrt';
-  if (q.isError) return 'fehler';
   // Ohne Netz angehalten lädt nichts (LLH-2376): „lädt" stünde dort bis zum nächsten Netz.
-  if (angehaltenOhneStand(q)) return 'fehler';
+  if (isNichtGeladen(q)) return 'fehler';
   // `isPending`, nicht `isLoading`: in TanStack v5 ist `isLoading = isPending && isFetching`. Eine
   // pausierte Abfrage hätte sonst „Daten“, nämlich keine, und jede Zählung daraus behauptete „0“
   // (LFH-548, Review).

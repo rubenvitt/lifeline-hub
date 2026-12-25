@@ -45,8 +45,8 @@ import {
   Wortmarke,
   kopfZelleStil,
 } from '../components/Kopfleiste';
-import { angehaltenOhneStand } from '../api/abrufZustand';
-import EinsatzInhalt, { EinsatzNichtGeladen, isEinsatzNichtGeladen } from './EinsatzInhalt';
+import { isNichtGeladen, ohneStand } from '../api/abrufZustand';
+import EinsatzInhalt, { EinsatzNichtGeladen } from './EinsatzInhalt';
 import { useEinsatzRahmen } from './useEinsatzRahmen';
 import { useViewport } from '../components/useViewport';
 import type { EinsatzAnzeige } from '../api/types';
@@ -304,7 +304,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
   // aus dem Einsatz.
   const sucheWartet = useSucheWartet(einsatzQuery.isLoading);
 
-  if (isEinsatzNichtGeladen(einsatzQuery)) {
+  if (isNichtGeladen(einsatzQuery)) {
     return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
 
@@ -651,8 +651,9 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
         ) : null}
         {/* Helfer-App: wartende Helfer, nur für die Einsatzleitung (im Band geprüft). */}
         {einsatz && <HelferWartenBand einsatz={einsatz} />}
-        {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso. */}
-        {(modulFreigabenQuery.isError || angehaltenOhneStand(modulFreigabenQuery)) && (
+        {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso.
+         Nach einem gescheiterten Neuabruf gelten die alten weiter. */}
+        {ohneStand(modulFreigabenQuery) && (
           <Alert
             type="warning"
             showIcon

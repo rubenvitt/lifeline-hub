@@ -384,7 +384,7 @@ export default function DokumentePage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="dokumente" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
