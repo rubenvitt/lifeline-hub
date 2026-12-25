@@ -55,6 +55,22 @@ describe('Der offene Platz in der Adresse', () => {
     expect(s.hier()).toBe('/vorher');
   });
 
+  it.each([
+    [49, '/vorher'],
+    [50, '/einheiten/49'],
+    [55, '/einheiten/54'],
+  ])(
+    'nach %i Akten schließt es auch: ab 50 liegt die Liste nicht mehr im Verlauf, sie ersetzt die Akte',
+    async (anzahl, dahinter) => {
+      const s = start();
+      for (let i = 1; i <= anzahl; i++) await s.open(`/einheiten/${i}`);
+      await s.close();
+      expect(s.hier()).toBe('/kraefte?frage=offen');
+      await s.zurueck();
+      expect(s.hier()).toBe(dahinter);
+    },
+  );
+
   it('zwischen zwei Akten führt Zurück zur vorigen, und Schließen zählt richtig weiter', async () => {
     const s = start();
     await s.open('/einheiten/5');

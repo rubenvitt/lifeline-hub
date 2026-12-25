@@ -221,14 +221,18 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
 
   /**
    * Die Antwort ist da, das neue Bild noch nicht, und die Sperre des Speicherns ist schon weg: Ein
-   * Zeichen brächte das Gespeicherte als Entwurf zurück, ein Druck sendete es noch einmal.
+   * Zeichen brächte das Gespeicherte als Entwurf zurück, ein Druck sendete es noch einmal. Wartet
+   * eine Verlassen-Rückfrage, kann sie als Zeile in der Akte stehen: Klick und Taste gehen dann.
    */
   const refuse = (e: SyntheticEvent<HTMLElement>) => {
     if (erledigtBei === undefined || !adresse?.isUnterwegs()) return;
     // React reicht auch Ereignisse aus Fenstern herauf, die in der Akte aufgingen, etwa „Bleiben“.
     if (!e.currentTarget.contains(e.target as Node)) return;
+    const isDruck = e.type === 'click' || e.type === 'keydown';
+    if (isDruck && adresse.isGefragt()) return;
     e.stopPropagation();
-    if (e.type === 'click') e.preventDefault();
+    // Ein Formular schickte sonst der Browser selbst ab und lüde die Seite neu.
+    if (e.type === 'click' || e.type === 'submit') e.preventDefault();
   };
 
   return (
@@ -265,6 +269,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
                     onChangeCapture={refuse}
                     onClickCapture={refuse}
                     onKeyDownCapture={refuse}
+                    onSubmitCapture={refuse}
                   >
                     <Entwurf nr={nr} melde={melde} verwerfen={verwerfen}>
                       <Activity mode={isDiese ? 'visible' : 'hidden'}>{teil}</Activity>

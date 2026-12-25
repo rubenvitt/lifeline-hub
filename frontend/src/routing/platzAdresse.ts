@@ -32,6 +32,14 @@ function adresse({ pathname, search }: Pick<Path, 'pathname' | 'search'>): strin
   return createPath({ pathname: new URL(`http://x${pathname}`).pathname, search: `${suche}` });
 }
 
+/**
+ * So viele Einträge behält der Browser im Verlauf eines Tabs (gemessen in Chromium), die ältesten
+ * fallen weg. Liegt die Liste so viele Schritte zurück, gibt es sie dort nicht mehr, und ein
+ * Rückschritt zu ihr täte nichts. Grenze: Wer danach mit dem Browser zu einer früheren Akte
+ * zurückgeht, steht wieder näher an der weggefallenen Liste; „Schließen“ tut dort nichts.
+ */
+const VERLAUF_EINTRAEGE = 50;
+
 /** `state` für einen Eintrag, der auf der Seite `grund` einen Platz öffnet. */
 export const platzStand = (
   grund: string,
@@ -158,6 +166,8 @@ export interface PlatzAdresse {
   close: () => void;
   /** Ist ein Wechsel schon bestellt, aber noch nicht gezeichnet, oder fragt eine Rückfrage danach? */
   isUnterwegs: () => boolean;
+  /** Wartet eine Verlassen-Rückfrage auf eine Antwort? */
+  isGefragt: () => boolean;
   /**
    * Der Druck, der die Akte dieser Adresse geöffnet hat, bei jedem ein neues Objekt; `null`, wenn
    * sie von selbst da ist (Zurück, Link, Neuladen). Daran erkennt die `Seite`, dass jemand sie sehen
@@ -215,6 +225,10 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
       (router.state.location.key !== aktuell.current.location.key ||
         [...router.state.blockers.values()].some(({ state }) => state !== 'unblocked')));
 
+  const isGefragt = () =>
+    router !== undefined &&
+    [...router.state.blockers.values()].some(({ state }) => state === 'blocked');
+
   const zielVon = (pfad: string): Path => {
     const { location: hier, seite } = aktuell.current;
     const ziel = resolvePath(pfad, seite.pathname);
@@ -262,12 +276,14 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
       const stand = standVon(hier);
       ohneDruck = lauf && { von: hier.key, nach: adresse(seite) };
       // Zurück statt weiter: Sonst öffnete der Rückweg, was eben geschlossen wurde.
-      if (stand?.platzTiefe && stand.platzVon === adresse(seite)) {
+      const tiefe = stand?.platzVon === adresse(seite) ? stand.platzTiefe : undefined;
+      if (tiefe && tiefe < VERLAUF_EINTRAEGE) {
         geht.current = true;
-        navigate(-stand.platzTiefe);
+        navigate(-tiefe);
       } else navigate(seite, { replace: true });
     },
     isUnterwegs,
+    isGefragt,
     geoeffnet: druck?.nach === adresse(location) ? druck : null,
   };
 }

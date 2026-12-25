@@ -39,8 +39,8 @@ interface EinheitBildenProps {
   open: (pfad: string) => void;
   /** Die Adresse der leeren Erfassung, wie die Seite sie schreibt. */
   neu: string;
-  /** Fragt vor dem Verlassen nach, wie `VerlassenRueckfrage` als Fenster aus der Akte heraus. */
-  rueckfrage?: React.ReactNode;
+  /** Was sonst in der Akte steht: eine Rückfrage vor dem Verlassen, ein Formular. */
+  zusatz?: React.ReactNode;
 }
 
 /** Was im Feld „Name“ stand, je Bild. */
@@ -50,7 +50,7 @@ const bilder: string[] = [];
  * Eine Erfassung im Platz: Was sie schickt, erledigt `save`. „Speichern“ und „Eintragen …“ hängen am
  * Haken (`onSuccess`), „Sichern“ und „Speichern und …“ warten mit `await`.
  */
-function EinheitBilden({ save, open, neu, rueckfrage }: EinheitBildenProps) {
+function EinheitBilden({ save, open, neu, zusatz }: EinheitBildenProps) {
   const [name, setName] = useState('');
   const [abschnitt, setAbschnitt] = useState<string | null>(null);
   const [zeichnung, setZeichnung] = useState('klein');
@@ -103,12 +103,12 @@ function EinheitBilden({ save, open, neu, rueckfrage }: EinheitBildenProps) {
         onWahl={setZeichnung}
       />
       <Angabe name="Ort" wert={null} onUebernehmen={() => Promise.resolve()} />
-      {rueckfrage}
+      {zusatz}
     </Akte>
   );
 }
 
-interface KraefteProps extends Pick<EinheitBildenProps, 'rueckfrage'> {
+interface KraefteProps extends Pick<EinheitBildenProps, 'zusatz'> {
   save?: () => Promise<void>;
   setStatus?: () => Promise<void>;
   /** Solange die Einheiten laden, gibt es noch keine Akte. */
@@ -125,7 +125,7 @@ function Kraefte({
   setStatus = () => Promise.resolve(),
   daten,
   neu: art = 'voll',
-  rueckfrage,
+  zusatz,
 }: KraefteProps) {
   const [suche] = useSearchParams();
   const { pathname } = useLocation();
@@ -178,7 +178,7 @@ function Kraefte({
       }
       platz={
         suche.has('neu') || pathname === '/kraefte/neu' ? (
-          <EinheitBilden key="neu" save={save} open={open} neu={neu} rueckfrage={rueckfrage} />
+          <EinheitBilden key="neu" save={save} open={open} neu={neu} zusatz={zusatz} />
         ) : (
           name !== undefined && (
             <Akte key={nummer} titel={name} kopf={null} fuss={null}>
@@ -861,15 +861,18 @@ describe.each([
   });
 });
 
-/** Wie `VerlassenRueckfrage`: Hält jeden Wechsel an, der „Neu“ schlösse. */
-function Rueckfrage() {
+/**
+ * Hält jeden Wechsel an, der „Neu“ schlösse: wie `VerlassenRueckfrage` als Fenster aus der Akte
+ * heraus oder als Zeile in ihr, dort mit Esc für „Bleiben“.
+ */
+function Rueckfrage({ isZeile = false }: { isZeile?: boolean }) {
   const isNeu = (suche: string) => new URLSearchParams(suche).has('neu');
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       isNeu(currentLocation.search) && !isNeu(nextLocation.search),
   );
   if (blocker.state !== 'blocked') return null;
-  return createPortal(
+  const tasten = (
     <>
       <button type="button" onClick={() => blocker.reset()}>
         Bleiben
@@ -877,9 +880,16 @@ function Rueckfrage() {
       <button type="button" onClick={() => blocker.proceed()}>
         Doch gehen
       </button>
-    </>,
-    document.body,
+    </>
   );
+  if (!isZeile) return createPortal(tasten, document.body);
+  // Esc gehört der innersten Fläche, sonst schlösse es auch die Akte.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    blocker.reset();
+  };
+  return <div onKeyDown={handleKeyDown}>{tasten}</div>;
 }
 
 describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf „%s“', (wie) => {
@@ -893,7 +903,7 @@ describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf 
     renderMitProviders(
       <ThemeModeProvider>
         <Rahmen>
-          <Module save={save} rueckfrage={<Rueckfrage />} />
+          <Module save={save} zusatz={<Rueckfrage />} />
         </Rahmen>
       </ThemeModeProvider>,
       { route: '/kraefte', datenRouter: 'browser' },
@@ -993,39 +1003,125 @@ describe.each(['Speichern', 'Sichern'])(
   'Zwischen der Antwort auf „%s“ und dem neuen Bild',
   (wie) => {
     const name = () => screen.getByRole('textbox', { name: 'Name' });
+    const antworten: (() => void)[] = [];
 
-    test('nimmt die Akte nichts mehr an: kein Zeichen, keinen Druck, kein zweites Senden', async () => {
-      const antworten: (() => void)[] = [];
+    /** Nach `akten` anderen „Neu“ ausgefüllt und gespeichert, mit dem Verlauf des Browsers. */
+    async function start({ zusatz, akten = 0 }: { zusatz?: React.ReactNode; akten?: number } = {}) {
+      antworten.length = 0;
       const save = () => new Promise<void>((ja) => antworten.push(ja));
       renderMitProviders(
         <ThemeModeProvider>
           <Rahmen>
-            <Module save={save} />
+            <Module save={save} zusatz={zusatz} />
           </Rahmen>
         </ThemeModeProvider>,
         { route: '/kraefte', datenRouter: 'browser' },
       );
+      for (let i = 0; i < akten; i++) {
+        await act(async () => void fireEvent.click(taste(EINHEITEN[i % 2])));
+        expect(akte(EINHEITEN[i % 2])).toBeInTheDocument();
+      }
       await userEvent.click(taste('Neu'));
       await userEvent.type(name(), 'San-Zug 2');
       await userEvent.click(taste(wie));
       await waitFor(() => expect(antworten).toHaveLength(1));
-      // Der Rückschritt ist bestellt, der Browser geht ihn erst einen Takt später. Der dauert hier.
-      const { history } = window;
-      const go = vi.spyOn(history, 'go').mockImplementation(() => undefined);
+    }
+    /** Der Rückschritt ist bestellt, der Browser geht ihn erst einen Takt später. Der dauert hier. */
+    async function answer() {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
       await act(async () => antworten[0]());
       expect(go).toHaveBeenCalledOnce();
       go.mockRestore();
       expect(adresse()).toBe('/kraefte?neu');
+    }
+
+    test('nimmt die Akte nichts mehr an: kein Zeichen, keinen Druck, kein zweites Senden', async () => {
+      await start();
+      await answer();
       fireEvent.change(name(), { target: { value: 'San-Zug 2x' } });
       expect(name()).toHaveValue('San-Zug 2');
       fireEvent.click(screen.getByRole('radio', { name: 'Nord' }));
       fireEvent.click(taste(wie));
-      await act(async () => history.go(-1));
+      await act(async () => window.history.go(-1));
       await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
       expect(antworten).toHaveLength(1);
       await userEvent.click(taste('Neu'));
       expect(name()).toHaveValue('');
       expect(screen.getByRole('radio', { name: 'Nord' })).not.toBeChecked();
+    });
+
+    test('schickt Enter ein Formular in der Akte nicht ab und lädt die Seite nicht neu', async () => {
+      const submit = vi.fn();
+      await start({
+        zusatz: (
+          <form onSubmit={submit}>
+            <Feld name="Zusatz" wert="" onWert={() => undefined} onUebernehmen={() => undefined} />
+          </form>
+        ),
+      });
+      await answer();
+      const ereignisse: Event[] = [];
+      const listener = (e: Event) => ereignisse.push(e);
+      window.addEventListener('submit', listener, true);
+      screen.getByRole('textbox', { name: 'Zusatz' }).focus();
+      await userEvent.keyboard('{Enter}');
+      window.removeEventListener('submit', listener, true);
+      expect(submit).not.toHaveBeenCalled();
+      expect(ereignisse.map((e) => e.defaultPrevented)).toEqual([true]);
+    });
+
+    describe('fragt eine Zeile in der Akte nach', () => {
+      beforeEach(async () => {
+        await start({ zusatz: <Rueckfrage isZeile /> });
+        await act(async () => antworten[0]());
+        await screen.findByRole('button', { name: 'Bleiben' });
+        // Der Browser nimmt den angehaltenen Schritt einen Takt später zurück.
+        await waitFor(() => expect(window.location.search).toBe('?neu'));
+      });
+
+      test('nimmt die Akte kein Zeichen an, „Bleiben“ geht, danach auch das Tippen', async () => {
+        fireEvent.change(name(), { target: { value: 'San-Zug 2x' } });
+        expect(name()).toHaveValue('San-Zug 2');
+        await userEvent.click(taste('Bleiben'));
+        expect(screen.queryByRole('button', { name: 'Bleiben' })).toBeNull();
+        await userEvent.type(name(), 'x');
+        expect(name()).toHaveValue('San-Zug 2x');
+      });
+
+      test('eine Taste kommt bei ihr an: Esc bleibt', async () => {
+        taste('Bleiben').focus();
+        await userEvent.keyboard('{Escape}');
+        expect(screen.queryByRole('button', { name: 'Bleiben' })).toBeNull();
+        expect(adresse()).toBe('/kraefte?neu');
+      });
+
+      test('„Doch gehen“ geht, und bis dahin sendet kein Druck noch einmal', async () => {
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+        fireEvent.click(taste('Doch gehen'));
+        await waitFor(() => expect(go).toHaveBeenCalledOnce());
+        go.mockRestore();
+        await act(async () => void fireEvent.click(taste(wie)));
+        expect(antworten).toHaveLength(1);
+        await act(async () => window.history.go(-1));
+        await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
+        expect(adresse()).toBe('/kraefte');
+      });
+    });
+
+    test('schließt sie auch nach 55 Akten; so weit zurück reicht kein Verlauf', async () => {
+      const go = window.history.go.bind(window.history);
+      // jsdom behält jeden Eintrag, ein Browser nur 50; weiter zurück tut er nichts.
+      const spy = vi
+        .spyOn(window.history, 'go')
+        .mockImplementation((schritte = 0) => void (Math.abs(schritte) < 50 && go(schritte)));
+      await start({ akten: 55 });
+      await act(async () => antworten[0]());
+      await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
+      spy.mockRestore();
+      expect(adresse()).toBe('/kraefte');
+      await userEvent.click(taste('Neu'));
+      await userEvent.type(name(), 'San-Zug 3');
+      expect(name()).toHaveValue('San-Zug 3');
     });
   },
 );

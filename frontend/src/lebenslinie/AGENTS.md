@@ -83,7 +83,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   nach einem Fehler ist sie weg. Ein neuer Baustein mit eigener Eingabe nimmt auch `laeuft` (Wächter
   `eingabeSperre.guard.test.ts`). Vorbild: `Einheit` in `e2e/lebenslinie-seite-probe.tsx`.
 - **Zwischen der Antwort und dem neuen Bild sperrt die `Seite`** (`refuse` in `Seite.tsx`): `isPending`
-  ist da schon vorbei, die Akte steht noch. Die Seite tut nichts dafür.
+  ist da schon vorbei, die Akte steht noch. Die Seite tut nichts dafür. Wartet dabei eine
+  Verlassen-Rückfrage, gehen Klick und Taste, damit sie auch als Zeile in der Akte zu beantworten ist.
 - **Grenzen beim Speichern in einer Akte:**
   - Eine begonnene `Angabe` sendet nur ihr eigenes „Übernehmen“, `verwerfen()` nimmt sie mit. Eine
     Akte, die nach dem Speichern schließt oder leert, nimmt deshalb `Feld` und `Wahl`, keine `Angabe`.
