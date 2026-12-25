@@ -47,6 +47,7 @@ import {
 } from './standardRufname';
 import type { StandardRufnameZugriff } from './useStandardRufname';
 import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
+import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
 import {
   amZeilenanfang,
   baueEintrag,
@@ -66,9 +67,7 @@ import {
   type MetaFeld,
   type SlashEintrag,
   type TextRange,
-  laengenVerstoss,
   parseZeitBefehl,
-  parseNurBefehl,
   zukunftsVerstoss,
 } from './schnellerfassungModell';
 import type { EntwurfWerte } from './entwuerfe/entwurfModell';
@@ -616,13 +615,8 @@ export default function Schnellerfassung({
   // wirkende Übernahme wäre für den Erfasser nicht erklärbar.
   const zeigeSchalter = !berichtigungZu && onWerteBehaltenChange != null;
   const uebernahmeAktiv = zeigeSchalter && werteBehalten;
-  /** Typ Meldung oder Lage, nicht in der Berichtigung: nur dann gibt es den Weg in den Eingang.
-      Wer in den Meldungen nur erfasst, hat ihn bei Lage nicht: Lage zusammen mit dem
-      Meldungseingang lehnt der Server dann mit 403 ab (LLH-1817, LLH-2525), es erzeugte eine
-      Lagemeldung. */
-  const eingangMoeglich =
-    !berichtigungZu &&
-    (typ === 'meldung' || (typ === 'lage' && !nurErfassen(einsatz, 'meldungen')));
+  /** Typ Meldung oder Lage, nicht in der Berichtigung: nur dann gibt es den Weg in den Eingang. */
+  const eingangMoeglich = !berichtigungZu && isEingangMoeglich(typ, einsatz);
   /** Geht dieser Eintrag in den Meldungseingang? Der Client sendet es immer ausdrücklich. */
   const inMeldungseingang =
     eingangMoeglich &&
@@ -912,70 +906,66 @@ export default function Schnellerfassung({
 
   async function absenden() {
     if (sendet) return;
-    if (inhalt.trim() === '') {
-      setInhaltFehlt(true);
+    // Alles VOR Upload und Warteschlange, in der Folge von `checkEintrag`. Text, Felder und Anhänge
+    // bleiben stehen; der Grund steht am Feld bzw. in der Fußzeile, der Fokus geht dorthin.
+    const halt = checkEintrag({
+      inhalt,
+      typen: berichtigungZu ? [] : erlaubteTypen,
+      wirksam,
+      zeitBefehl: zeitImInhalt,
+      zeitGrund: zeitDiscardedRef.current,
+    });
+    setInhaltFehlt(halt?.art === 'leer');
+    if (halt?.art === 'leer') {
       fokusInsFeld();
       return;
     }
-    setInhaltFehlt(false);
     // Ein lesbares `/zeit`, das beim Tippen nicht übernommen wurde (berichtigt mitten in der
     // Angabe, dort löst LLH-1088 bewusst nicht aus): dieser Klick übernimmt die Zeit sichtbar ins
     // Feld und sendet noch nicht. Erst der nächste sendet, mit Nachtrag am Knopf (Review B1,
     // Nach-Review 2 und 4 zu LLH-1866; Spec „Abweichende Ereigniszeit bleibt sichtbar“).
-    if (zeitImInhalt?.ok) {
-      applyZeitFromText(zeitImInhalt.zeitpunkt);
-      setInhalt(zeitImInhalt.rest);
+    if (halt?.art === 'zeit') {
+      applyZeitFromText(halt.zeitpunkt);
+      setInhalt(halt.rest);
       fokusInsFeld();
       return;
     }
-    // Ein Text nur aus einem Befehl geht nie ins Tagebuch (LLH-1754): der Befehl wirkt wie die Wahl
-    // im `/`-Menü, ein unbekannter bleibt stehen und heißt „kein Befehl“.
-    const nurBefehl = parseNurBefehl(inhalt, berichtigungZu ? [] : erlaubteTypen);
-    if (nurBefehl) {
-      if (nurBefehl.art === 'unbekannt') {
-        setBefehlHinweis(`„${nurBefehl.befehl}“ ist kein Befehl`);
+    // Der Befehl wirkt wie die Wahl im `/`-Menü, ein unbekannter bleibt stehen (LLH-1754).
+    if (halt?.art === 'befehl') {
+      const { befehl } = halt;
+      if (befehl.art === 'unbekannt') {
+        setBefehlHinweis(`„${befehl.befehl}“ ist kein Befehl`);
         fokusInsFeld();
         return;
       }
       setInhalt('');
-      if (nurBefehl.art === 'typ') {
-        setTyp(nurBefehl.typ);
+      if (befehl.art === 'typ') {
+        setTyp(befehl.typ);
         fokusInsFeld();
       } else {
-        fokusFeld(nurBefehl.feld);
+        fokusFeld(befehl.feld);
       }
       return;
     }
-    // Von/An-Pflicht (LFH-894, D7): VOR Upload und Warteschlange. Text, Felder und Anhänge
-    // bleiben stehen; der Grund steht am Feld, der Fokus geht dorthin (Spec „Pflicht im Client“).
-    const fehlen = fehlendeSeiten(wirksam);
-    setPflicht(fehlen);
-    if (fehlen.length > 0) {
-      fokusPflicht(fehlen);
+    // Von/An-Pflicht (LFH-894, D7; Spec „Pflicht im Client“).
+    setPflicht(halt?.art === 'pflicht' ? halt.seiten : []);
+    if (halt?.art === 'pflicht') {
+      fokusPflicht(halt.seiten);
       return;
     }
-    // Zeichengrenzen des Servers (LFH-937, design.md D8): ebenfalls VOR Upload und Warteschlange.
-    // Das Feld kürzt nie (Zähler „zu lang“), und ein Baustein oder Slash-Befehl setzt Text von außen;
-    // ein zu langer Eintrag läge sonst bis zum Abgleich in der Offline-Queue und käme abgelehnt
-    // zurück. Der Text bleibt im Feld.
-    const zuLang = laengenVerstoss(inhalt, wirksam);
-    setLaengenHinweis(zuLang);
-    if (zuLang) return;
-    // Unlesbare Zeit (LLH-1866, Spec „Unlesbare Zeit hält das Senden an“): ein unlesbares `/zeit`
-    // im Text oder eine im Feld Zeit verworfene Eingabe. Gesendet würde sonst „jetzt“, und der
-    // Eintrag ließe sich nur noch berichtigen. Der Grund steht in der Fußzeile, der Cursor dort,
-    // wo der Fehler steht: auf der Angabe im Text bzw. im Feld Zeit.
-    if (zeitImInhalt && !zeitImInhalt.ok) {
-      setIsUnlesbarHalted(true);
-      selectInText(zeitImInhalt.angabe);
+    // Zeichengrenzen des Servers (LFH-937, design.md D8). Das Feld kürzt nie (Zähler „zu lang“), und
+    // ein Baustein oder Slash-Befehl setzt Text von außen; ein zu langer Eintrag läge sonst bis zum
+    // Abgleich in der Offline-Queue und käme abgelehnt zurück.
+    setLaengenHinweis(halt?.art === 'zuLang' ? halt.grund : null);
+    if (halt?.art === 'zuLang') return;
+    // Unlesbare Zeit (LLH-1866, Spec „Unlesbare Zeit hält das Senden an“): Der Cursor geht dorthin, wo
+    // der Fehler steht, auf die Angabe im Text bzw. ins Feld Zeit.
+    setIsUnlesbarHalted(halt?.art === 'zeitUnlesbar');
+    if (halt?.art === 'zeitUnlesbar') {
+      if (halt.angabe) selectInText(halt.angabe);
+      else fokusFeld('ereigniszeit');
       return;
     }
-    if (zeitDiscardedRef.current != null) {
-      setIsUnlesbarHalted(true);
-      fokusFeld('ereigniszeit');
-      return;
-    }
-    setIsUnlesbarHalted(false);
     // Ereigniszeit in der Zukunft (LLH-2276): ungewöhnlich, nicht verboten. Ebenso VOR Upload
     // und Warteschlange, nach der Serveruhr. Der erste Druck sendet nicht, der Fokus geht ins Feld
     // Zeit, der Knopf heißt dann „Trotzdem erfassen …“; der zweite sendet mit dieser Zeit.

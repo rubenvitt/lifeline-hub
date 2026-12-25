@@ -13,12 +13,10 @@ import { darfImEinsatzErfassen, istSpiegel, nurErfassen } from '../../einsatz/sc
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { istLeer, zuWerte, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
 import { useEtbEntwuerfe } from '../../etb/entwuerfe/useEtbEntwuerfe';
+import { checkEintrag, isEingangMoeglich } from '../../etb/eintragPruefung';
 import {
   baueEintrag,
-  fehlendeSeiten,
-  laengenVerstoss,
   nachtragMinuten,
-  parseNurBefehl,
   parseTypBefehl,
   parseZeitBefehl,
   TYP_BEFEHLE,
@@ -148,42 +146,41 @@ export function useSchreibzeile({
   const submit = async () => {
     if (!id || unterwegs.current) return;
     dismissQuittung?.();
-    if (inhalt.trim() === '') {
-      // Gleich nach einem Eintrag gilt der Druck der Quittung.
-      if (dismissQuittung) focus('text');
-      else halt('text', 'Text fehlt');
-      return;
-    }
-    const zeitBefehl = parseZeitBefehl(inhalt, {
-      zone: konventionen.zeitzone,
-      jetzt: serverJetzt(),
+    const zeitDeutung = isZeitOffen ? deute(zeitRoh.text) : null;
+    const stop = checkEintrag({
+      inhalt,
+      typen,
+      wirksam,
+      zeitBefehl: parseZeitBefehl(inhalt, { zone: konventionen.zeitzone, jetzt: serverJetzt() }),
+      zeitGrund: zeitDeutung && !zeitDeutung.ok ? zeitDeutung.grund : null,
     });
-    if (zeitBefehl && !zeitBefehl.ok) return halt('text', `Zeit nicht lesbar: ${zeitBefehl.grund}`);
-    if (zeitBefehl) {
-      setZeitRoh(null);
-      return change({ inhalt: zeitBefehl.rest, metadaten: { ereigniszeit: zeitBefehl.zeitpunkt } });
-    }
-    const nurBefehl = parseNurBefehl(inhalt, typen);
-    if (nurBefehl?.art === 'typ') return change({ typ: nurBefehl.typ, inhalt: '' });
-    if (nurBefehl)
-      return halt(
-        'text',
-        `„${inhalt.trim()}“ ist kein Eintrag. Zeit, Art, Von und An haben hier Felder.`,
-      );
-    const [fehlt] = fehlendeSeiten(wirksam);
-    if (fehlt) return halt(fehlt, `${NAME[fehlt]} fehlt`);
-    const zuLang = laengenVerstoss(inhalt, wirksam);
-    if (zuLang) return halt('text', zuLang);
-    if (isZeitOffen) {
-      const deutung = deute(zeitRoh.text);
-      if (!deutung.ok) return halt('zeit', `Zeit nicht lesbar: ${deutung.grund}`);
+    switch (stop?.art) {
+      case 'leer':
+        // Gleich nach einem Eintrag gilt der Druck der Quittung.
+        return dismissQuittung ? focus('text') : halt('text', 'Text fehlt');
+      case 'zeit':
+        setZeitRoh(null);
+        return change({ inhalt: stop.rest, metadaten: { ereigniszeit: stop.zeitpunkt } });
+      case 'befehl':
+        if (stop.befehl.art === 'typ') return change({ typ: stop.befehl.typ, inhalt: '' });
+        return halt(
+          'text',
+          `„${inhalt.trim()}“ ist kein Eintrag. Zeit, Art, Von und An haben hier Felder.`,
+        );
+      case 'pflicht':
+        return halt(stop.seiten[0], `${NAME[stop.seiten[0]]} fehlt`);
+      case 'zuLang':
+        return halt('text', stop.grund);
+      case 'zeitUnlesbar':
+        return halt(stop.angabe ? 'text' : 'zeit', `Zeit nicht lesbar: ${stop.grund}`);
     }
     if (!zukunft.vorAbsenden(wirksam.ereigniszeit)) return;
 
-    const isEingangMoeglich =
-      (typ === 'meldung' || (typ === 'lage' && !nurErfassen(einsatz, 'meldungen'))) &&
+    const inMeldungseingang =
+      isEingangMoeglich(typ, einsatz) &&
       !isModulGesperrt('meldungen') &&
-      darfImEinsatzErfassen(einsatz, 'meldungen');
+      darfImEinsatzErfassen(einsatz, 'meldungen') &&
+      auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
     const jetztIso = serverJetzt().toISOString();
     unterwegs.current = true;
     setIsUnterwegs(true);
@@ -192,8 +189,7 @@ export function useSchreibzeile({
       const eintrag = await erfassen({
         ...baueEintrag({ inhalt: inhalt.trim(), typ, metadaten: wirksam, jetztIso }),
         client_id: id,
-        in_meldungseingang:
-          isEingangMoeglich && auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard),
+        in_meldungseingang: inMeldungseingang,
       });
       melde({
         text: eintrag
