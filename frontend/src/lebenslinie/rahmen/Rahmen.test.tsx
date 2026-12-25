@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes, useLocation } from 'react-router';
@@ -9,6 +9,7 @@ import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProv
 import { FakeEventSource } from '../../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { server } from '../../test/server';
+import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
@@ -19,13 +20,20 @@ vi.mock('../../einsatz/useModulZaehler', async (original) => ({
   ...(await original<typeof import('../../einsatz/useModulZaehler')>()),
   useModulZaehler: () => ({}),
 }));
+// Die Hilfe selbst prüft ihr eigener Test; hier zählt, was der Rahmen beim Öffnen tut.
+const oeffneHilfe = vi.fn();
+vi.mock('../../hilfe/HilfeSeitenleisteProvider', () => ({
+  useHilfeSeitenleiste: () => ({ oeffneHilfe, offen: false }),
+}));
 vi.mock('../schrift', () => ({ loadLebenslinieSchrift: () => Promise.resolve() }));
 
 const NAME = 'Übung – Starkregen im Landkreis Musterstadt Nord 12';
+const FUEHRUNG = { fuehrend: true, bei: 'ELW 1', epoche: 1, offen: false, beendet: false };
 let einsatz: EinsatzAnzeige;
 
 beforeEach(() => {
   localStorage.clear();
+  oeffneHilfe.mockClear();
   FakeEventSource.zuruecksetzen();
   vi.stubGlobal('EventSource', FakeEventSource);
   einsatz = einsatzFixture({
@@ -37,7 +45,12 @@ beforeEach(() => {
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get('/api/incidents', () =>
-      HttpResponse.json([einsatz, einsatzFixture({ id: 8, bezeichnung: 'Waldbrand' })]),
+      HttpResponse.json([
+        einsatz,
+        einsatzFixture({ id: 8, bezeichnung: 'Waldbrand' }),
+        einsatzFixture({ id: 9, bezeichnung: 'Hochwasser Süd', einsatzart: 'uebung' }),
+        einsatzFixture({ id: 10, bezeichnung: 'Übung – Stromausfall', einsatzart: 'uebung' }),
+      ]),
     ),
     http.get('/api/incidents/:id', () => HttpResponse.json(einsatz)),
     http.get('/api/incidents/:id/module-access', () => HttpResponse.json(freigabenFixture())),
@@ -103,6 +116,21 @@ describe('Kopf', () => {
     },
   );
 
+  it('eine Kopie eines anderen Hubs sagt es neben dem Namen, das Einsatzmenü nennt den Hub', async () => {
+    einsatz = { ...einsatz, fuehrung: { ...FUEHRUNG, fuehrend: false, bei: 'Hub Nord' } };
+    await renderRahmen();
+    expect(within(kopf()).getByText('ÜBUNG')).toBeInTheDocument();
+    expect(within(kopf()).getByText('Kopie')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: `Einsatz ${NAME}` }));
+    expect(blatt(NAME)).toHaveTextContent('KopieFührung: Hub Nord');
+  });
+
+  it('führt diese Instanz, steht nichts von einer Kopie da', async () => {
+    einsatz = { ...einsatz, fuehrung: { ...FUEHRUNG, fuehrend: true } };
+    await renderRahmen();
+    expect(within(kopf()).queryByText('Kopie')).toBeNull();
+  });
+
   it('kürzt nur den Anfang des Namens, Ort und Nummer am Ende bleiben', async () => {
     await renderRahmen();
     const [anfang, ende] = kopf().querySelector('.ll-rahmen-einsatz')!.children;
@@ -143,6 +171,18 @@ describe('Blätter', () => {
     expect(blatt(NAME)).toBeNull();
   });
 
+  it('„Einsatz wechseln“ kennzeichnet eine Übung, auch ohne das Wort im Namen', async () => {
+    await renderRahmen();
+    await userEvent.click(screen.getByRole('button', { name: `Einsatz ${NAME}` }));
+    const wechsel = screen.getByRole('navigation', { name: 'Einsatz wechseln' });
+    const uebung = await within(wechsel).findByRole('link', { name: /Hochwasser Süd/ });
+    expect(within(uebung).getByText('ÜBUNG')).toBeInTheDocument();
+    // Steht das Wort schon im Namen, steht es nicht zweimal da.
+    expect(within(wechsel).getByRole('link', { name: /^ÜBUNG Stromausfall/ })).toBeInTheDocument();
+    const echt = within(wechsel).getByRole('link', { name: /Waldbrand/ });
+    expect(within(echt).queryByText('ÜBUNG')).toBeNull();
+  });
+
   it('höchstens ein Blatt; ein Klick auf die Seite schließt es', async () => {
     await renderRahmen();
     await userEvent.click(within(bereiche()).getByRole('link', { name: 'Führung' }));
@@ -164,6 +204,32 @@ describe('Blätter', () => {
     expect(blatt('Bereiche')).toBeNull();
     expect(fuehrung).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  // Safari auf dem iPad gibt einer Taste beim Tippen keinen Fokus; `fireEvent.click` auch nicht.
+  it.each([
+    ['Einsatz', () => screen.getByRole('button', { name: `Einsatz ${NAME}` })],
+    ['Umstände', () => screen.getByRole('button', { name: 'Umstände' })],
+    ['Bereich', () => within(bereiche()).getByRole('link', { name: 'Führung' })],
+  ])('%s: Der Fokus kehrt auch ohne vorherigen Fokus zum Knopf zurück', async (_, knopf) => {
+    await renderRahmen();
+    fireEvent.click(knopf());
+    expect(document.querySelector('[data-ll-blatt]')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(document.querySelector('[data-ll-blatt]')).toBeNull();
+    expect(knopf()).toHaveFocus();
+  });
+
+  it('am Handy schließt „Hilfe zu dieser Seite“ das Modulblatt', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await userEvent.click(within(bereiche()).getByRole('link', { name: 'Führung' }));
+    await userEvent.click(within(blatt('Führung')!).getByRole('button', { name: 'Benutzermenü' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Hilfe zu dieser Seite' }));
+    expect(oeffneHilfe).toHaveBeenCalledWith('seite');
+    expect(blatt('Führung')).toBeNull();
   });
 
   it('am Handy trägt das Modulblatt Suche, Umstände und die eigene Stelle', async () => {
@@ -227,5 +293,107 @@ describe('Alte und neue Seite', () => {
     expect(screen.getByRole('navigation', { name: 'Module' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
     await waitFor(() => expect(screen.queryByText(/Modulfreigaben/)).toBeNull());
+  });
+});
+
+describe('Bänder unter dem Kopf', () => {
+  const band = (name: string) => document.querySelector(`[data-lfh="${name}"]`);
+
+  it('ein Spiegel nennt die führende Stelle', async () => {
+    einsatz = {
+      ...einsatz,
+      spiegel: {
+        gegenstelle: 'ELW 1 Musterstadt',
+        letzter_abgleich_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+        beendet: false,
+        antraege_ausstehend: 0,
+        antraege_abgelehnt: 0,
+        bruchstelle: 0,
+      },
+    };
+    server.use(http.get('/api/incidents/7/requests', () => HttpResponse.json([])));
+    await renderRahmen();
+    expect(band('spiegel-band')).toHaveTextContent('ELW 1 Musterstadt');
+    expect(band('spiegel-band')!.closest('.ll')).toBeNull();
+  });
+
+  it('eine offene Übernahme der Führung wartet auf die Entscheidung', async () => {
+    einsatz = { ...einsatz, fuehrung: { ...FUEHRUNG, offen: true } };
+    server.use(
+      http.get('/api/incidents/7/leadership', () => new HttpResponse(null, { status: 500 })),
+    );
+    await renderRahmen();
+    expect(
+      await screen.findByText('Übernahme der Führung wartet auf Entscheidung'),
+    ).toBeInTheDocument();
+    expect(band('fuehrung-hinweisband')!.closest('.ll')).toBeNull();
+  });
+
+  it('ein gesperrter Hub für iOS-Push steht mit Folge da', async () => {
+    einsatz = {
+      ...einsatz,
+      ios_push_hub_gesperrt: [{ hub_name: 'Hub Nord', since: '2026-11-23 08:15:00' }],
+    };
+    await renderRahmen();
+    expect(band('ios-push-hub-band')).toHaveTextContent('Hub Nord');
+    expect(band('ios-push-hub-band')!.closest('.ll')).toBeNull();
+  });
+
+  it('wartende Helfer werden gezählt', async () => {
+    server.use(
+      http.get('/api/incidents/7/helpers', () =>
+        HttpResponse.json({ helpers: [{ id: 1, state: 'unbestaetigt', display_name: 'Kraft 1' }] }),
+      ),
+    );
+    await renderRahmen();
+    expect(await screen.findByText('1 Helfer wartet auf Bestätigung')).toBeInTheDocument();
+    expect(band('helfer-warten-band')!.closest('.ll')).toBeNull();
+  });
+
+  it('das Ende der Anmeldung steht mit dem Weg zum Erneuern da', async () => {
+    const endet = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 19);
+    server.use(
+      http.get('/api/auth/me', () =>
+        HttpResponse.json({
+          ...benutzerFixture(),
+          sitzung_endet_spaetestens: endet.replace('T', ' '),
+        }),
+      ),
+    );
+    await renderRahmen();
+    expect(
+      await screen.findByRole('button', { name: /^Anmeldung endet .+ erneuern$/ }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Helfer alarmieren', () => {
+  const openModule = async () => {
+    await userEvent.click(within(bereiche()).getByRole('link', { name: 'Führung' }));
+    return within(blatt('Bereiche')!);
+  };
+
+  it('mit Recht öffnet es den Dialog, und der überlebt das Schließen des Blatts', async () => {
+    server.use(
+      http.get('/api/incidents/7/helper-alarms/reachability', () =>
+        HttpResponse.json([{ group_id: 1, name: 'Bereitschaft', devices: 3, reachable: 2 }]),
+      ),
+    );
+    await renderRahmen();
+    const module = await openModule();
+    await userEvent.click(module.getByRole('button', { name: 'Helfer alarmieren' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Helfer alarmieren' });
+    await userEvent.click(within(bereiche()).getByRole('link', { name: 'Führung' }));
+    expect(blatt('Bereiche')).toBeNull();
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Alarm auslösen' })).toBeInTheDocument();
+  });
+
+  it('ohne Recht fehlt der Knopf', async () => {
+    einsatz = { ...einsatz, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') };
+    await renderRahmen();
+    const module = await openModule();
+    expect(module.getByRole('link', { name: 'Fahrzeuge' })).toBeInTheDocument();
+    expect(module.queryByRole('button', { name: 'Helfer alarmieren' })).toBeNull();
   });
 });

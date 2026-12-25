@@ -66,6 +66,17 @@ describe('Bereiche', () => {
     expect(onBlatt).not.toHaveBeenCalled();
   });
 
+  it('gleich nach einem Bereich nimmt ein anderer den Griff an', async () => {
+    setzeUngewoehnlichSperre(400);
+    renderBereiche();
+    await userEvent.click(link('Kräfte'));
+    await userEvent.click(link('Lage'));
+    expect(onNavigate.mock.calls).toEqual([
+      ['/einsaetze/7/kraefteuebersicht'],
+      [expect.stringMatching(/^\/einsaetze\/7\/lage/)],
+    ]);
+  });
+
   it('ist ein Halt für Tab; Pfeile gehen darin weiter, Pfeil runter öffnet das Blatt', async () => {
     renderBereiche({ aktuell: 'lage' });
     await userEvent.tab();

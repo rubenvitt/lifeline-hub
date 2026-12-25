@@ -1,15 +1,17 @@
-/* Blätter des Rahmens. Der Kopf und das Blatt darunter rechnen ihre Höhe gleich (`Kopf.css`); ein
-   Blatt in größerer Hand als der Kopf steht deshalb schon dort, wo es beim Wechsel der Hand bliebe. */
+/* Blätter des Rahmens. Ein Blatt beginnt unter dem Kopf (100 %). Ist seine Hand größer als die des
+   Kopfs, rechnet es dessen Höhe wie `Kopf.css` und steht schon dort, wo es beim Wechsel der Hand
+   bliebe. `--ll-blatt-tiefer` misst `Blatt.tsx`, wo es sonst die Ortszeile anschnitte. */
 .ll-blatt {
   position: absolute;
   z-index: 1;
-  inset-block-start: calc(var(--ll-ziel) + 10px);
+  inset-block-start: calc(max(100%, var(--ll-ziel) + 10px) + var(--ll-blatt-tiefer, 0px));
   box-sizing: border-box;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* nur so rollt der Inhalt der Akte in sich */
   /* Die halbe Taste: So viel tiefer beginnt „Umstände“ an der Maus, als der Kopf endet. */
   max-height: calc(
-    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-ziel) / 2
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-ziel) / 2 -
+      var(--ll-blatt-tiefer, 0px)
   );
   border: 1px solid var(--ll-rand);
 }
@@ -31,7 +33,7 @@
 /* Niedriger Schirm: Der Kopf ist dort flacher (`Kopf.css`). */
 @media (max-height: 760px) {
   .ll-blatt {
-    inset-block-start: calc(var(--ll-ziel) + 1px);
+    inset-block-start: calc(max(100%, var(--ll-ziel) + 1px) + var(--ll-blatt-tiefer, 0px));
   }
 }
 

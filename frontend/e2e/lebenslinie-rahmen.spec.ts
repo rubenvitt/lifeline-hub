@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
+import { durchreichen } from './netz-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
 import {
   anmeldenAls,
@@ -17,6 +18,9 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `bottom: 0` an `.etb-erfassung-sticky` (`index.css`) → „eine alte Seite“
 //  • `z-index: 2000` an `.ll-rahmen-oben` → „ein altes Fenster“
 //  • `.ll-rahmen-oben :focus` aus der Ausnahme in `index.css` → „Tastatur“ (die Seite rollt)
+//  • die Regel `.ll-rahmen-unten :focus` in `index.css` → „Tab durch die Bereiche“
+//  • `useUnterOrtszeile` in `Blatt.tsx` → „kein Blatt schneidet die Ortszeile an“
+//  • `.ll-kopf-marken` am Handy nebeneinander → „eine Kopie in einer Übung“
 
 interface Fall {
   name: string;
@@ -31,6 +35,11 @@ const FAELLE: Fall[] = [
   { name: 'Handy, Hand', width: 390, height: 844, dichte: 'komfortabel' },
   { name: 'Handy, Handschuh', width: 390, height: 844, dichte: 'handschuh' },
 ];
+
+/** Unter 1366 px stehen die Bereiche unten, unter 760 px ist der Kopf flacher. */
+const NIEDRIG_MIT_MAUS: Fall = { name: 'Klein, Maus', width: 1280, height: 720, dichte: 'kompakt' };
+
+const HAND: Record<string, string> = { Maus: 'maus', Finger: 'hand', Handschuh: 'handschuh' };
 
 let einsatzId: string;
 let konto: { benutzername: string; passwort: string };
@@ -261,6 +270,111 @@ test('„Umstände“ ist an der Maus groß genug für Handschuhe und steht beim
   const nachher = await box(page.locator('[data-ll-blatt="umstaende"]'));
   expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(band);
   expect(nachher.x).toBeCloseTo(vorher.x, 0);
+});
+
+test('Tab durch die Bereiche am unteren Rand lässt die Seite stehen, auch über einem klebenden Fuß', async ({
+  page,
+}) => {
+  const rollstand = () => page.evaluate(() => Math.round(window.scrollY));
+  // Einsatzdaten ohne Fuß; der Fuß der Aufnahme klebt über den Bereichen und hält selbst Abstand.
+  for (const [seite, fuss] of [
+    ['einsatzdaten', 0],
+    ['personen/aufnahme', 1],
+  ] as const) {
+    await open(page, seite, NIEDRIG_MIT_MAUS);
+    await expect(page.locator('[data-lfh="erfassung-fuss-seite"]')).toHaveCount(fuss);
+    await page.evaluate(() => {
+      document.querySelector('main')!.style.paddingBlockEnd = '1500px';
+    });
+    // Hinein mit Tab: erst in die Reihe, zurück in die Seite, rollen, wieder hinein.
+    const aktuell = bereiche(page).locator('[aria-current]');
+    await aktuell.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(aktuell).not.toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 300));
+    expect(await rollstand(), `${seite}: die Seite rollt nicht`).toBe(300);
+    await page.keyboard.press('Tab');
+    await expect(aktuell).toBeFocused();
+    expect(await rollstand(), `${seite}: Tab`).toBe(300);
+    await page.keyboard.press('ArrowRight');
+    await expect(aktuell).not.toBeFocused();
+    expect(await rollstand(), `${seite}: Pfeil`).toBe(300);
+  }
+});
+
+test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Hand', async ({
+  page,
+}) => {
+  const zeile = page.locator('.ll-ort');
+  /** Bündig unter dem Kopf oder ganz unter der Ortszeile, und ganz im Fenster. */
+  const checkLage = async (art: string, name: string) => {
+    const lage = async () => {
+      const [b, o, k] = await Promise.all(
+        [page.locator(`[data-ll-blatt="${art}"]`), zeile, kopf(page)].map(box),
+      );
+      return {
+        imKopf: b.y < k.unten - 1.5,
+        schneidet: b.y > k.unten + 1.5 && b.y < o.unten - 0.5,
+        ragtHinaus: b.unten > page.viewportSize()!.height,
+      };
+    };
+    await expect
+      .poll(lage, `${name}: ${art}`)
+      .toEqual({ imKopf: false, schneidet: false, ragtHinaus: false });
+  };
+  for (const fall of [
+    FAELLE[0],
+    NIEDRIG_MIT_MAUS,
+    { ...NIEDRIG_MIT_MAUS, width: 1024, height: 768 },
+    { ...NIEDRIG_MIT_MAUS, dichte: 'komfortabel' },
+    FAELLE[1],
+  ]) {
+    const name = `${fall.width}x${fall.height} ${fall.dichte}`;
+    await open(page, 'auftraege', fall);
+    for (const [knopf, art] of [
+      [page.getByRole('button', { name: /^Einsatz .*Starkregen/ }), 'einsatz'],
+      [bereiche(page).getByRole('link', { name: 'Führung' }), 'module'],
+      [page.getByRole('button', { name: 'Umstände' }), 'umstaende'],
+    ] as const) {
+      await knopf.click();
+      await checkLage(art, name);
+      if (art === 'umstaende') break;
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-ll-blatt]')).toHaveCount(0);
+    }
+    for (const hand of ['Finger', 'Handschuh', 'Maus']) {
+      await page.locator('[data-ll-blatt]').getByText(hand, { exact: true }).click();
+      await expect(kopf(page)).toHaveAttribute('data-hand', HAND[hand]);
+      await checkLage('umstaende', `${name}, dann ${hand}`);
+    }
+  }
+});
+
+test('eine Kopie in einer Übung trägt beide Marken ungekürzt, auch am Handy', async ({ page }) => {
+  await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+    const antwort = await durchreichen(route);
+    const fuehrung = { fuehrend: false, bei: 'Hub Nord', epoche: 1, offen: false, beendet: false };
+    await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
+  });
+  for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, { ...FAELLE[2], width: 360 }]) {
+    await open(page, 'auftraege', fall);
+    const name = kopf(page).locator('.ll-kopf-name');
+    for (const wort of ['ÜBUNG', 'Kopie']) {
+      const marke = kopf(page).getByText(wort, { exact: true });
+      await expect(marke).toBeInViewport({ ratio: 1 });
+      expect.soft(await isFrei(marke), `${fall.name}: ${wort} verdeckt`).toBe(true);
+    }
+    const platz = await kopf(page).evaluate((e) => {
+      const kennung = e.querySelector('.ll-kopf-kennung')!;
+      return {
+        kennung: kennung.scrollWidth - kennung.clientWidth,
+        kopf: e.scrollWidth - e.clientWidth,
+      };
+    });
+    expect.soft(platz, `${fall.name} ${fall.width}`).toEqual({ kennung: 0, kopf: 0 });
+    // Vom Namen bleibt etwas zu lesen.
+    expect.soft((await box(name)).width, `${fall.name}: Name`).toBeGreaterThan(48);
+  }
 });
 
 test('im Druck fehlen Kopf, Ortszeile und Bereiche', async ({ page }) => {

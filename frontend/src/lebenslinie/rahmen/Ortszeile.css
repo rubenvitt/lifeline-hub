@@ -129,9 +129,18 @@
   pointer-events: none;
 }
 
-/* Samt dem Rand der Zeile, damit die Messung ganze Breiten vergleicht. */
+/* Eng um die Taste, damit ihre Breite stimmt. */
+.ll-ort-haupt {
+  display: inline-flex;
+  max-width: 100%;
+}
+
 .ll-ort-messung > div {
-  box-sizing: border-box;
   width: max-content;
+}
+
+/* Samt dem Rand der Zeile, damit die Messung ganze Breiten vergleicht. */
+.ll-ort-messung > div:first-child {
+  box-sizing: border-box;
   padding-inline: calc(var(--ll-b) * 1.05);
 }

@@ -8,16 +8,29 @@ interface MehrAmHandyProps {
   funktion: string | null | undefined;
   onSuche: () => void;
   onUmstaende: () => void;
+  onSchliessen: () => void;
 }
 
 /** Was am Handy im Kopf keinen Platz hat, unten im Modulblatt: Suche, Umstände, eigene Stelle. */
-export function MehrAmHandy({ licht, funktion, onSuche, onUmstaende }: MehrAmHandyProps) {
+export function MehrAmHandy({
+  licht,
+  funktion,
+  onSuche,
+  onUmstaende,
+  onSchliessen,
+}: MehrAmHandyProps) {
   return (
     <>
       <Taste onClick={onSuche}>Suchen</Taste>
       <Taste onClick={onUmstaende}>Umstände</Taste>
       <KopfGrundProvider value={licht === 'tag' ? 'hell' : 'dunkel'}>
-        <BenutzerMenu funktion={funktion} hilfeDaneben hilfeZurSeite inNavigation />
+        <BenutzerMenu
+          funktion={funktion}
+          hilfeDaneben
+          hilfeZurSeite
+          inNavigation
+          onVorHilfe={onSchliessen}
+        />
       </KopfGrundProvider>
     </>
   );

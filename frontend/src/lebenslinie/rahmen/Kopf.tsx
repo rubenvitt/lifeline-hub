@@ -12,6 +12,8 @@ import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { IconChevronRunter, IconMond, IconSonne } from '../../icons';
 import type { BlattArt } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
+import { EinsatzMarke } from './EinsatzMarke';
+import { kopieVon, nameNebenMarke } from './einsatzAngaben';
 import type { Hand, Licht } from './useUmstaende';
 import './Kopf.css';
 
@@ -32,14 +34,10 @@ interface KopfProps {
 const NAME_ENDE = 8;
 const LANGER_NAME = 16;
 
-/** Der Name ohne vorangestelltes „Übung“: Das Wort steht als Marke daneben. */
-function nameImKopf(name: string, isEineUebung: boolean): string {
-  return (isEineUebung && name.replace(/^übung(?![\p{L}\d])[\s:,–-]*/iu, '')) || name;
-}
-
 /**
- * Der Kopf: welcher Einsatz, ob Übung, die Bereiche, Suche, Alarme, Eingänge, Verbindung, Uhr,
- * Umstände, eigene Stelle. Er bleibt eine Zeile; gekürzt wird nur der Name, in der Mitte.
+ * Der Kopf: welcher Einsatz, ob Übung oder Kopie eines anderen Hubs, die Bereiche, Suche, Alarme,
+ * Eingänge, Verbindung, Uhr, Umstände, eigene Stelle. Er bleibt eine Zeile; gekürzt wird nur der
+ * Name, in der Mitte.
  */
 export function Kopf({
   einsatzId,
@@ -52,8 +50,7 @@ export function Kopf({
   children,
 }: KopfProps) {
   const { einsatz, freigaben, ungelesen } = kern;
-  const isEineUebung = isUebung(einsatz);
-  const name = einsatz ? nameImKopf(einsatz.bezeichnung, isEineUebung) : '…';
+  const name = einsatz ? nameNebenMarke(einsatz) : '…';
   const schnitt = name.length > LANGER_NAME ? name.length - NAME_ENDE : name.length;
 
   return (
@@ -73,7 +70,10 @@ export function Kopf({
             </span>
             <IconChevronRunter />
           </BlattKnopf>
-          {isEineUebung && <span className="ll-kopf-uebung">ÜBUNG</span>}
+          <span className="ll-kopf-marken">
+            {isUebung(einsatz) && <EinsatzMarke art="uebung" />}
+            {kopieVon(einsatz) !== null && <EinsatzMarke art="kopie" />}
+          </span>
         </div>
         {children}
         {!isHandy && (

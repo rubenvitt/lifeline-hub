@@ -43,19 +43,22 @@ export function Ortszeile({
   const seite = useAngemeldeteSeite();
   const zeile = useRef<HTMLDivElement>(null);
   const messung = useRef<HTMLDivElement>(null);
-  const tasten = useRef<HTMLDivElement>(null);
+  const mehrMass = useRef<HTMLDivElement>(null);
+  const haupt = useRef<HTMLSpanElement>(null);
   const [hasModule, setHasModule] = useState(true);
 
   useLayoutEffect(() => {
     const measure = () =>
       setHasModule(
-        messung.current!.offsetWidth + (tasten.current?.offsetWidth ?? 0) <=
+        messung.current!.offsetWidth +
+          mehrMass.current!.offsetWidth +
+          (haupt.current?.offsetWidth ?? 0) <=
           zeile.current!.offsetWidth,
       );
     measure();
-    // Schrift und Hand ändern die Messreihe, das Fenster die Zeile, die Seite ihre Tasten.
+    // Schrift und Hand ändern die Messreihe, das Fenster die Zeile, die Seite ihre Haupttaste.
     const beobachter = new ResizeObserver(measure);
-    for (const e of [zeile, messung, tasten]) if (e.current) beobachter.observe(e.current);
+    for (const e of [zeile, messung, mehrMass, haupt]) if (e.current) beobachter.observe(e.current);
     return () => beobachter.disconnect();
   });
 
@@ -113,21 +116,23 @@ export function Ortszeile({
         />
       )}
       {(mehr.length > 0 || seite?.haupt) && (
-        <div ref={tasten} className="ll-ort-tasten">
+        <div className="ll-ort-tasten">
           {mehr.length > 0 && <Menue punkte={mehr} />}
           {seite?.haupt && (
-            <Taste
-              haupt
-              gesperrt={seite.haupt.gesperrt}
-              laeuft={seite.haupt.laeuft}
-              onClick={seite.haupt.onClick}
-            >
-              {seite.haupt.text}
-            </Taste>
+            <span ref={haupt} className="ll-ort-haupt">
+              <Taste
+                haupt
+                gesperrt={seite.haupt.gesperrt}
+                laeuft={seite.haupt.laeuft}
+                onClick={seite.haupt.onClick}
+              >
+                {seite.haupt.text}
+              </Taste>
+            </span>
           )}
         </div>
       )}
-      {/* Misst den breitesten Bereich, unsichtbar und ohne Platz. */}
+      {/* Misst den breitesten Bereich und „Mehr“, unsichtbar und ohne Platz. */}
       <div className="ll-ort-messung" aria-hidden="true">
         <div ref={messung}>
           {bereiche.map((b) => (
@@ -141,6 +146,11 @@ export function Ortszeile({
               ))}
             </div>
           ))}
+        </div>
+        {/* „Mehr“ zählt auch, wo es fehlt: Sonst kippten die Module beim Wechsel des Bereichs. */}
+        <div ref={mehrMass} className="ll-ort-tasten ll-ort-mehr">
+          <span className="ll-taste">Mehr</span>
+          {seite?.haupt && <span />}
         </div>
       </div>
     </div>
@@ -201,7 +211,9 @@ function Module({
             href={p.pfad}
             aria-current={isAktuell ? 'page' : undefined}
             aria-description={
-              p.zahl?.beschreibung ?? (p.isNichtGeladen ? 'nicht geladen' : undefined)
+              [p.zahl?.beschreibung, p.isNichtGeladen && 'nicht geladen']
+                .filter(Boolean)
+                .join(', ') || undefined
             }
             data-nicht-geladen={p.isNichtGeladen ? '' : undefined}
             {...glied(i)}

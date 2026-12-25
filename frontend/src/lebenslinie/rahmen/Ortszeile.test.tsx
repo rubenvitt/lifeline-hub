@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { freigabenFixture } from '../../test/fixtures';
+import { neuerQueryClient } from '../../test/utils';
 import { buildBereiche } from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { SeiteProvider, useSeite, type Seite } from './SeiteContext';
@@ -15,14 +16,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-/** Die Messreihe ist 900 px breit, die Tasten 100, die Zeile so breit wie angegeben. */
+/** Die Messreihe ist 900 px breit, „Mehr“ 100, die Haupttaste 200, die Zeile wie angegeben. */
 function mockBreite(zeile: number) {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
     if (this.matches('.ll-ort')) return zeile;
+    if (this.matches('.ll-ort-mehr')) return 100;
     if (this.matches('.ll-ort-messung > div')) return 900;
-    return this.matches('.ll-ort-tasten') ? 100 : 0;
+    return this.matches('.ll-ort-haupt') ? 200 : 0;
   });
 }
 
@@ -84,6 +86,42 @@ describe('Ortszeile', () => {
     const titel = screen.getByRole('button', { name: 'ETB' });
     await userEvent.click(titel);
     expect(onBlatt).toHaveBeenCalledWith(titel);
+  });
+
+  it.each([
+    ['fuehrung', 1000, true],
+    ['lage', 1000, true],
+    ['fuehrung', 999, false],
+    ['lage', 999, false],
+  ] as const)('„Mehr“ zählt in jedem Bereich mit: %s bei %i px', (aktuell, breite, passt) => {
+    mockBreite(breite);
+    renderOrtszeile({ aktuell });
+    expect(module() !== null).toBe(passt);
+  });
+
+  it('die Haupttaste einer neuen Seite zählt dazu', () => {
+    mockBreite(1199);
+    const seite = {
+      titel: 'Gefahren',
+      form: 'bestand',
+      haupt: { text: 'Gefahr eintragen', onClick: vi.fn() },
+    } as const;
+    renderOrtszeile({ aktuell: 'lage', seite });
+    expect(module()).toBeNull();
+  });
+
+  it('ohne Netz bleibt „nicht geladen“ auch neben einer Zahl in der Beschreibung', () => {
+    const bereiche = buildBereiche({
+      einsatzId: 7,
+      benutzerId: 1,
+      freigaben: freigabenFixture(),
+      zaehler: { auftraege: { wert: 3, beschreibung: '3 offen' } },
+      vorrat: neuerQueryClient(),
+    });
+    renderOrtszeile({ bereiche });
+    expect(within(module()!).getByRole('link', { name: /Aufträge/ })).toHaveAccessibleDescription(
+      '3 offen, nicht geladen',
+    );
   });
 
   it('ab 100 steht „99+“, die volle Zahl trägt die Beschreibung', () => {

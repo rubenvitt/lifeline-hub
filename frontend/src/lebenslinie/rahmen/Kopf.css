@@ -62,25 +62,29 @@
   height: 0.8em;
 }
 
+/* Reicht der Platz nicht einmal für das Ende, bleibt dessen Ende: die Nummer. */
 .ll-rahmen-einsatz {
   display: flex;
+  justify-content: flex-end;
   min-width: 0;
+  overflow: hidden;
   white-space: pre;
 }
 
-.ll-kopf-name-anfang {
+.ll-rahmen-einsatz > span {
+  flex: none;
+}
+
+.ll-rahmen-einsatz > .ll-kopf-name-anfang {
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ll-kopf-uebung {
+.ll-kopf-marken {
+  display: flex;
   flex: none;
-  padding: 0.25em 0.5em;
-  background: var(--ll-uebung);
-  color: var(--ll-aufuebung);
-  font-size: var(--ll-t1);
-  font-weight: 700;
-  line-height: 1.1;
+  gap: calc(var(--ll-b) * 0.4);
 }
 
 /* Container für das Suchfeld: Wird es schmal, bleibt sein Zeichen (`CommandPaletteTrigger.css`). */
@@ -132,6 +136,7 @@
 @media (min-width: 1366px) {
   .ll-kopf-kennung {
     flex: 0 1 23em;
+    padding-inline-end: calc(var(--ll-b) * 0.4);
   }
 
   .ll-kopf-suche {
@@ -159,6 +164,18 @@
   }
 
   .ll-kopf-name {
+    min-width: var(--ll-ziel);
     padding-inline: calc(var(--ll-b) * 0.55) calc(var(--ll-b) * 0.25);
+  }
+
+  /* Übereinander: Nebeneinander bliebe mit „Kopie“ vom Namen nichts übrig. */
+  .ll-kopf-marken {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .ll-kopf-marken > * {
+    padding-inline: 0.25em;
   }
 }

@@ -1,7 +1,7 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { createPortal } from 'react-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Akte } from './Akte';
@@ -149,6 +149,50 @@ describe('Akte', () => {
     const focus = vi.spyOn(taste('San-Zug'), 'focus');
     await userEvent.keyboard('{Escape}');
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  // Safari auf dem iPad gibt einer Taste beim Tippen keinen Fokus; `fireEvent.click` auch nicht.
+  test('auch ein Auslöser, der beim Tippen keinen Fokus bekam, hat ihn danach', async () => {
+    render(<Probe />);
+    fireEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('San-Zug')).toHaveFocus();
+    fireEvent.click(taste('Logistiktrupp'));
+    fireEvent.click(taste('Schließen'));
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('ein genannter Auslöser geht dem gedrückten vor', async () => {
+    function MitKnopf() {
+      const knopf = useRef<HTMLButtonElement>(null);
+      const [offen, setOffen] = useState(false);
+      return (
+        <>
+          <button ref={knopf} type="button">
+            Bereich
+          </button>
+          <button type="button" onClick={() => setOffen(true)}>
+            Öffnen
+          </button>
+          {offen && (
+            <Akte
+              titel="San-Zug"
+              kopf={null}
+              fuss={null}
+              ausloeser={knopf}
+              onSchliessen={() => setOffen(false)}
+            >
+              Inhalt
+            </Akte>
+          )}
+        </>
+      );
+    }
+    render(<MitKnopf />);
+    await userEvent.click(taste('Öffnen'));
+    await userEvent.keyboard('{Escape}');
+    expect(taste('Bereich')).toHaveFocus();
   });
 
   test('Esc in einem Fenster, das aus der Akte aufging, gehört dem Fenster', async () => {

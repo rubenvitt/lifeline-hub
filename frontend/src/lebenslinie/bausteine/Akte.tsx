@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { letzterAusloeser } from './ausloeser';
 import { Taste } from './Taste';
 import './Akte.css';
 
@@ -10,6 +18,8 @@ interface AkteProps {
   children: ReactNode;
   /** Die Tasten unten, die Haupttaste zuerst; `null` ohne Fuß. */
   fuss: ReactNode;
+  /** Wohin der Fokus zurückkehrt, wenn es nicht das zuletzt Gedrückte ist. */
+  ausloeser?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -19,22 +29,24 @@ interface AkteProps {
  * anderes Ding braucht die Akte einen anderen `key`, sonst gilt der alte Auslöser weiter. Was in ihr
  * Esc selbst braucht, hält das Ereignis an.
  */
-export function Akte({ titel, kopf, onSchliessen, children, fuss }: AkteProps) {
+export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: AkteProps) {
   const id = useId();
   const flaeche = useRef<HTMLElement>(null);
-  const ausloeser = useRef<Element | null>(null);
+  const ziel = useRef<Element | null>(null);
 
   useEffect(() => {
     // Läuft der Effekt ein zweites Mal (StrictMode), steht der Fokus schon in der Akte.
     if (!flaeche.current?.contains(document.activeElement))
-      ausloeser.current = document.activeElement;
+      ziel.current = ausloeser?.current ?? letzterAusloeser();
     flaeche.current?.focus();
     return () => {
       // Der Fokus ging mit der Akte verloren. Steht er woanders, arbeitet dort jemand.
-      if (document.activeElement === document.body && ausloeser.current instanceof HTMLElement)
+      if (document.activeElement === document.body && ziel.current instanceof HTMLElement)
         // Ohne zu rollen: Der Auslöser klebt oder steht, wo ihn der Finger verlassen hat.
-        ausloeser.current.focus({ preventScroll: true });
+        ziel.current.focus({ preventScroll: true });
     };
+    // Nur beim Öffnen: Ein anderes Ding hat einen anderen `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleEscape = (e: KeyboardEvent) => {

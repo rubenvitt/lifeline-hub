@@ -56,19 +56,23 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
   Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel
   (`RAHMEN_RANG.kopfUnterBand`). Festes nimmt mit Handschuh höchstens ein Viertel der Höhe, deshalb
-  ist der Kopf bis 760 px Höhe flacher; seine Höhe steht in `Kopf.css` und `Blatt.css`.
+  ist der Kopf bis 760 px Höhe flacher; seine Höhe steht in `Kopf.css` und `Blatt.css`. Fokus in
+  Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
 - **Was unten klebt, steht über der Leiste der Bereiche:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
-  Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich, damit sie
-  beim Wechsel des Bereichs nicht kippt.
+  Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
+  „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
+- **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
-  eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf zurück.
+  eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
+  zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
-  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt; `style=` nur in `bausteine/`; kein
+  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt, ebenso jede `.tsx` aus `alarm/`,
+  `auth/`, `command-palette/`, `einsatz/`, `erinnerung/`, `hilfe/`, `instanz/`; `style=` nur in `bausteine/`; kein
   Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
 - **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
   `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
@@ -78,6 +82,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Baustein mit eigener Eingabe meldet sich dort an.
 - **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit
   `stopPropagation` an, sonst schlösse es auch die `Akte`. Eine `Akte` bekommt je Ding einen eigenen
-  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt.
+  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt. Der Auslöser ist, was zuletzt gedrückt
+  wurde (`ausloeser.ts`), nicht `document.activeElement`: Safari fokussiert eine getippte Taste nicht.
 - **Eine `Rueckfrage`** steht in einer umbrechenden Reihe oder einem Block, sonst rückt „Behalten“
   vom alten Platz.

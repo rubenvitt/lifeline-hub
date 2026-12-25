@@ -146,12 +146,15 @@ export default function BenutzerMenu({
   hilfeDaneben = false,
   hilfeZurSeite = false,
   inNavigation = false,
+  onVorHilfe,
 }: {
   funktion?: string | null;
   hasFixedWidth?: boolean;
   hilfeDaneben?: boolean;
   hilfeZurSeite?: boolean;
   inNavigation?: boolean;
+  /** Läuft, bevor „Hilfe zu dieser Seite“ die Seitenleiste öffnet, etwa um ein Blatt zu schließen. */
+  onVorHilfe?: () => void;
 } = {}) {
   const { benutzer } = useAuth();
   const abmelden = useAbmeldenRueckfrage();
@@ -393,8 +396,10 @@ export default function BenutzerMenu({
     if (key === 'profil') navigate('/profil');
     else if (key === 'karte') navigate(kartePfad());
     else if (key === 'abmelden') abmelden.open();
-    else if (key === 'hilfe-seite') oeffneHilfe?.('seite');
-    else if (key === 'hilfe' && isHilfeImNeuenTab) {
+    else if (key === 'hilfe-seite') {
+      onVorHilfe?.();
+      oeffneHilfe?.('seite');
+    } else if (key === 'hilfe' && isHilfeImNeuenTab) {
       window.open(hilfePfad({ von: location.pathname }), '_blank', 'noopener');
     } else if (key === 'hilfe') navigate(HILFE_PFAD, { state: { von: location.pathname } });
     else if (key === 'neuigkeiten') navigate(NEUIGKEITEN_PFAD);

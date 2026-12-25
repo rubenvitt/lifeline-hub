@@ -173,6 +173,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     palette.oeffne(knopf);
                   }}
                   onUmstaende={() => toggle('umstaende', blatt.knopf.current!)}
+                  onSchliessen={close}
                 />
               )}
             </Modulblatt>

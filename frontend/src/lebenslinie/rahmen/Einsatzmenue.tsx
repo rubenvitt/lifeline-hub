@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { dauerZwischen } from '../../anzeige/dauer';
 import type { EinsatzAnzeige } from '../../api/types';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
@@ -8,6 +8,8 @@ import { einsaetzePfad, einsatzEinstellungenPfad } from '../../routing/deeplinks
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { einsatzStatus } from '../../theme/statusFarben';
 import { Blatt } from './Blatt';
+import { EinsatzMarke } from './EinsatzMarke';
+import { kopieVon } from './einsatzAngaben';
 import { useEinsatzwechsel } from './useEinsatzwechsel';
 import type { Hand, Licht } from './useUmstaende';
 import './Einsatzmenue.css';
@@ -36,9 +38,9 @@ export function Einsatzmenue({
   const einsaetze = useEinsatzwechsel(einsatz.id, modul);
   const dauer = dauerZwischen(einsatz.begonnen_at, einsatz.abgeschlossen_at, jetzt);
   const nummer = einsatzKennung(einsatz);
-  const fuehrung = einsatz.fuehrung;
+  const kopie = kopieVon(einsatz);
 
-  const punkt = (text: string, pfad: string, neben?: string | null, isAktuell = false) => (
+  const punkt = (text: ReactNode, pfad: string, neben?: string | null, isAktuell = false) => (
     <a
       key={pfad}
       className="ll-punkt"
@@ -78,16 +80,25 @@ export function Einsatzmenue({
             <dd>{dauer}</dd>
           </>
         )}
-        {fuehrung && !fuehrung.fuehrend && (
+        {kopie !== null && (
           <>
             <dt>Kopie</dt>
-            <dd>{fuehrungBeiKurz(fuehrung.bei)}</dd>
+            <dd>{fuehrungBeiKurz(kopie)}</dd>
           </>
         )}
       </dl>
       <nav aria-label="Einsatz wechseln">
         <h4 className="ll-einsatzmenue-titel">Einsatz wechseln</h4>
-        {einsaetze.map((e) => punkt(e.text, e.pfad, e.neben, e.id === einsatz.id))}
+        {einsaetze.map((e) => {
+          const text = e.isUebung ? (
+            <>
+              <EinsatzMarke art="uebung" /> {e.text}
+            </>
+          ) : (
+            e.text
+          );
+          return punkt(text, e.pfad, e.neben, e.id === einsatz.id);
+        })}
         {punkt('Alle Einsätze', einsaetzePfad())}
       </nav>
       <nav aria-label="Dieser Einsatz">

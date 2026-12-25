@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { IconMenue, IconSchloss } from '../../icons';
@@ -39,9 +39,14 @@ export function Bereiche({
 }: BereicheProps) {
   const { reihe, glied } = useReihe(bereiche.findIndex((b) => b.key === aktuell));
   const riegel = useBestaetigungsRiegel();
-  /** Der zweite Klick eines Doppelklicks trifft schon den aktuellen Bereich und öffnet nichts. */
-  const press = (aktion: () => void) => {
-    if (riegel.gesperrt()) return;
+  const zuletzt = useRef<BereichKey>(null);
+  /**
+   * Der zweite Klick eines Doppelklicks trifft schon den aktuellen Bereich und öffnet nichts. Ein
+   * anderer Bereich ist ein neuer Griff und geht sofort.
+   */
+  const press = (bereich: BereichKey, aktion: () => void) => {
+    if (zuletzt.current === bereich && riegel.gesperrt()) return;
+    zuletzt.current = bereich;
     riegel.angefragt();
     aktion();
   };
@@ -66,10 +71,10 @@ export function Bereiche({
             {...glied(i)}
             onClick={(e) => {
               const knopf = e.currentTarget;
-              if (isGesperrt) press(() => onBlatt(knopf, bereich.key));
+              if (isGesperrt) press(bereich.key, () => onBlatt(knopf, bereich.key));
               else
                 handleLinkKlick(e, () =>
-                  press(() =>
+                  press(bereich.key, () =>
                     isAktuell ? onBlatt(knopf, bereich.key) : onNavigate(bereich.pfad!),
                   ),
                 );
