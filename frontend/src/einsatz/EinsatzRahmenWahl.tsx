@@ -25,16 +25,16 @@ const RAHMEN_FRIST_MS = 10_000;
  * da ist, gilt; ein später eintreffender Chunk ändert nichts mehr.
  */
 function importRahmen() {
-  let uhr: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const frist = new Promise<never>((_, reject) => {
-    uhr = setTimeout(() => {
+    timer = setTimeout(() => {
       const fehler = new Error('Der neue Rahmen lädt zu lange');
       fehler.name = 'TimeoutError';
       reject(fehler);
     }, RAHMEN_FRIST_MS);
   });
   return Promise.race([import('../lebenslinie/rahmen/Rahmen'), frist]).finally(() =>
-    clearTimeout(uhr),
+    clearTimeout(timer),
   );
 }
 
