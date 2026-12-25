@@ -403,6 +403,14 @@ function Eintrag({
             Ich übernehme das
           </Taste>
         )}
+        {eigene && sperre && !sperre.grund && (
+          <Taste
+            laeuft={laeuft === 'back'}
+            onClick={() => void run('back', () => giveBack(eigene))}
+          >
+            Abgeben
+          </Taste>
+        )}
         {!isGesehen && <Taste onClick={() => see(alarm)}>Gesehen</Taste>}
       </div>
       {eigene && sperre && (
@@ -410,7 +418,6 @@ function Eintrag({
           laeuft={laeuft}
           gesperrt={sperre.grund}
           onExtend={(minuten) => run(`${minuten}`, () => extend(eigene, minuten))}
-          onGiveBack={() => run('back', () => giveBack(eigene))}
         />
       )}
       {fehler && (
@@ -426,27 +433,20 @@ function NochDran({
   laeuft,
   gesperrt,
   onExtend,
-  onGiveBack,
 }: {
   laeuft: string | null;
   gesperrt: string | undefined;
   onExtend: (minuten: (typeof NOCH_DRAN_MINUTEN)[number]) => void;
-  onGiveBack: () => void;
 }) {
   if (gesperrt) return <p className="ll-alarme-neben">Noch dran, Abgeben: {gesperrt}</p>;
   return (
-    <div className="ll-alarme-tasten">
-      <div className="ll-alarme-tasten" role="group" aria-label="Noch dran">
-        <span aria-hidden="true">Noch dran</span>
-        {NOCH_DRAN_MINUTEN.map((m) => (
-          <Taste key={m} laeuft={laeuft === `${m}`} onClick={() => onExtend(m)}>
-            {m} min
-          </Taste>
-        ))}
-      </div>
-      <Taste laeuft={laeuft === 'back'} onClick={onGiveBack}>
-        Abgeben
-      </Taste>
+    <div className="ll-alarme-tasten ll-alarme-dran" role="group" aria-label="Noch dran">
+      <span aria-hidden="true">Noch dran</span>
+      {NOCH_DRAN_MINUTEN.map((m) => (
+        <Taste key={m} laeuft={laeuft === `${m}`} onClick={() => onExtend(m)}>
+          {m} min
+        </Taste>
+      ))}
     </div>
   );
 }

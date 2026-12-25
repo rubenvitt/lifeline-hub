@@ -22,6 +22,15 @@
   gap: var(--ll-a);
 }
 
+/* Das Wort steht über den Minuten: Neben ihm passten mit Handschuh nur zwei in die Reihe. */
+.ll-alarme-dran {
+  row-gap: 0;
+}
+
+.ll-alarme-dran > span[aria-hidden] {
+  flex-basis: 100%;
+}
+
 .ll-alarme-stoerung {
   display: flex;
   flex-wrap: wrap;
@@ -37,6 +46,11 @@
 
 .ll-alarme-liste > li {
   border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Beginnt das Blatt mit der Liste, trennt sie schon die Linie unter seinem Kopf. */
+.ll-alarme-teil > .ll-alarme-liste:first-child > li:first-child {
+  border-block-start: 0;
 }
 
 .ll-alarm {

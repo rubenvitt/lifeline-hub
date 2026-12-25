@@ -121,7 +121,7 @@ const zeichen = (page: Page) => kopf(page).getByRole('button', { name: /^Alarme/
 const zeile = (page: Page) => page.locator('.ll-alarmzeile');
 
 /** Offene Alarme, so wie der Server sie nennt. Gemessen wird die Fläche, nicht der Weg dorthin. */
-async function stelleAlarme(page: Page, offen: () => number[]) {
+async function stelleAlarme(page: Page, offen: () => number[], { isGesehen = false } = {}) {
   await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) => {
     const entries = offen().map((id) => ({
       notification: {
@@ -135,11 +135,14 @@ async function stelleAlarme(page: Page, offen: () => number[]) {
         titel: 'Sofortmeldung',
         detail: `UHS Turnhalle ${id}: Material kritisch, Nachschub fehlt`,
         pfad: `/einsaetze/${einsatzId}/meldungen/${9000 + id}`,
+        ...(isGesehen && { quittiert_at: '2026-01-01 08:30:00' }),
       },
       older_unseen_ids: [],
       takeover_references: [{ reference_type: 'meldung', reference_id: 9000 + id }],
     }));
-    return route.fulfill({ json: { entries, total: entries.length, unseen: entries.length } });
+    return route.fulfill({
+      json: { entries, total: entries.length, unseen: isGesehen ? 0 : entries.length },
+    });
   });
 }
 
@@ -563,16 +566,41 @@ test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten
 }) => {
   await stelleAlarme(page, () => [1, 2]);
   await open(page, 'auftraege', TABLETS_NIEDRIG[0]);
-  await zeichen(page).click();
   const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
   const erster = platz.getByRole('listitem').first();
-  for (const name of ['Öffnen', 'Ich übernehme das', 'Gesehen'])
-    await expect(erster.getByRole('button', { name })).toBeVisible();
-  // Ungerollt, zwischen Kopf und Fuß der Akte.
-  const inhalt = await box(platz.locator('.ll-akte-inhalt'));
-  const alarm = await box(erster);
-  expect(alarm.y).toBeGreaterThanOrEqual(inhalt.y);
-  expect(alarm.unten).toBeLessThanOrEqual(inhalt.unten);
+  const checkErster = async (tasten: string[]) => {
+    await zeichen(page).click();
+    for (const name of tasten) await expect(erster.getByRole('button', { name })).toBeVisible();
+    // Ungerollt, zwischen Kopf und Fuß der Akte.
+    const inhalt = await box(platz.locator('.ll-akte-inhalt'));
+    const alarm = await box(erster);
+    expect.soft(alarm.y, tasten[1]).toBeGreaterThanOrEqual(inhalt.y);
+    expect.soft(alarm.unten, tasten[1]).toBeLessThanOrEqual(inhalt.unten);
+  };
+  await checkErster(['Öffnen', 'Ich übernehme das', 'Gesehen']);
+
+  // Selbst übernommen und gesehen: Dann ist die Zeile weg, dafür stehen hier mehr Tasten.
+  const inMinuten = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+  await page.route(`**/api/incidents/${einsatzId}/takeovers`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          reference_type: 'meldung',
+          reference_id: 9001,
+          role: 'S3',
+          user_name: 'Kim',
+          since: inMinuten(-2),
+          until: inMinuten(13),
+          mine: true,
+        },
+      ],
+    }),
+  );
+  await stelleAlarme(page, () => [1], { isGesehen: true });
+  await page.reload();
+  await expect(zeichen(page)).toHaveAttribute('data-stand', 'uebernommen');
+  await checkErster(['Öffnen', 'Abgeben', '15 min', '30 min', '60 min']);
 });
 
 test('im Druck fehlen Kopf, Ortszeile und Bereiche', async ({ page }) => {
