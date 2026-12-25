@@ -20,6 +20,7 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `.ll-rahmen-oben :focus` aus der Ausnahme in `index.css` → „Tastatur“ (die Seite rollt)
 //  • die Regel `.ll-rahmen-unten :focus` in `index.css` → „Tab durch die Bereiche“
 //  • `useUnterOrtszeile` in `Blatt.tsx` → „kein Blatt schneidet die Ortszeile an“
+//  • ohne `scroll` bzw. ohne `ResizeObserver` in `useLage.ts` → „ein offenes Blatt weicht“
 //  • `.ll-kopf-marken` am Handy nebeneinander → „eine Kopie in einer Übung“
 
 interface Fall {
@@ -251,7 +252,7 @@ test('Tastatur: Tab, Umschalt+Tab und Esc am Blatt; die Seite bleibt, wo sie ist
   await expect(knopf).not.toBeFocused();
 });
 
-test('„Umstände“ ist an der Maus groß genug für Handschuhe und steht beim Wechsel der Hand still', async ({
+test('„Umstände“ ist an der Maus groß genug für Handschuhe und rückt beim Wechsel der Hand kaum', async ({
   page,
 }) => {
   await open(page, 'etb', FAELLE[0]);
@@ -266,9 +267,10 @@ test('„Umstände“ ist an der Maus groß genug für Handschuhe und steht beim
   await page.getByText('Handschuh', { exact: true }).click();
   await expect(handschuh).toBeChecked();
   await expect(kopf(page)).toHaveAttribute('data-hand', 'handschuh');
-  const band = 10; // Das Übungsband darüber wächst mit der alten Dichte um wenige Pixel.
+  // Das Blatt rückt von Maus auf Handschuh um 4 bis 8 px: Es weicht der gewachsenen Ortszeile aus.
+  const kaum = 10;
   const nachher = await box(page.locator('[data-ll-blatt="umstaende"]'));
-  expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(band);
+  expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(kaum);
   expect(nachher.x).toBeCloseTo(vorher.x, 0);
 });
 
@@ -302,26 +304,26 @@ test('Tab durch die Bereiche am unteren Rand lässt die Seite stehen, auch über
   }
 });
 
+/** Bündig unter dem Kopf oder ganz unter der Ortszeile, und ganz im Fenster. */
+const checkLage = async (page: Page, art: string, name: string) => {
+  const lage = async () => {
+    const [b, o, k] = await Promise.all(
+      [page.locator(`[data-ll-blatt="${art}"]`), page.locator('.ll-ort'), kopf(page)].map(box),
+    );
+    return {
+      imKopf: b.y < k.unten - 1.5,
+      schneidet: b.y > k.unten + 1.5 && b.y < o.unten - 0.5,
+      ragtHinaus: b.unten > page.viewportSize()!.height,
+    };
+  };
+  await expect
+    .poll(lage, `${name}: ${art}`)
+    .toEqual({ imKopf: false, schneidet: false, ragtHinaus: false });
+};
+
 test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Hand', async ({
   page,
 }) => {
-  const zeile = page.locator('.ll-ort');
-  /** Bündig unter dem Kopf oder ganz unter der Ortszeile, und ganz im Fenster. */
-  const checkLage = async (art: string, name: string) => {
-    const lage = async () => {
-      const [b, o, k] = await Promise.all(
-        [page.locator(`[data-ll-blatt="${art}"]`), zeile, kopf(page)].map(box),
-      );
-      return {
-        imKopf: b.y < k.unten - 1.5,
-        schneidet: b.y > k.unten + 1.5 && b.y < o.unten - 0.5,
-        ragtHinaus: b.unten > page.viewportSize()!.height,
-      };
-    };
-    await expect
-      .poll(lage, `${name}: ${art}`)
-      .toEqual({ imKopf: false, schneidet: false, ragtHinaus: false });
-  };
   for (const fall of [
     FAELLE[0],
     NIEDRIG_MIT_MAUS,
@@ -337,7 +339,7 @@ test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Han
       [page.getByRole('button', { name: 'Umstände' }), 'umstaende'],
     ] as const) {
       await knopf.click();
-      await checkLage(art, name);
+      await checkLage(page, art, name);
       if (art === 'umstaende') break;
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-ll-blatt]')).toHaveCount(0);
@@ -345,9 +347,39 @@ test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Han
     for (const hand of ['Finger', 'Handschuh', 'Maus']) {
       await page.locator('[data-ll-blatt]').getByText(hand, { exact: true }).click();
       await expect(kopf(page)).toHaveAttribute('data-hand', HAND[hand]);
-      await checkLage('umstaende', `${name}, dann ${hand}`);
+      await checkLage(page, 'umstaende', `${name}, dann ${hand}`);
     }
   }
+});
+
+test('ein offenes Blatt weicht der Ortszeile auch beim Rollen und unter einem neuen Band', async ({
+  page,
+}) => {
+  await open(page, 'einsatzdaten', FAELLE[0]);
+  // Rollt erst, wenn die Seite hoch genug geladen ist.
+  const rolle = (y: number) =>
+    expect
+      .poll(() =>
+        page.evaluate((ziel) => {
+          window.scrollTo(0, ziel);
+          return window.scrollY;
+        }, y),
+      )
+      .toBe(y);
+  await rolle(200);
+  // Mit der Maus selbst: `click()` rollte die Seite vorher nach oben.
+  const knopf = await box(page.getByRole('button', { name: 'Umstände' }));
+  await page.mouse.click(knopf.x + knopf.width / 2, knopf.y + knopf.height / 2);
+  await checkLage(page, 'umstaende', 'gerollt');
+  expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  await rolle(0);
+  await checkLage(page, 'umstaende', 'zurückgerollt');
+  await page.evaluate(() => {
+    const band = document.createElement('div');
+    band.style.height = '10px';
+    document.querySelector('.ll-ort')!.before(band);
+  });
+  await checkLage(page, 'umstaende', 'neues Band');
 });
 
 test('eine Kopie in einer Übung trägt beide Marken ungekürzt, auch am Handy', async ({ page }) => {

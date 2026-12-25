@@ -10,5 +10,5 @@ export function kopieVon(einsatz: EinsatzAnzeige | undefined): string | null {
 
 /** Der Name ohne vorangestelltes „Übung“: Das Wort steht als Marke daneben. */
 export const nameNebenMarke = (einsatz: EinsatzAnzeige): string =>
-  (isUebung(einsatz) && einsatz.bezeichnung.replace(/^übung(?![\p{L}\d])[\s:,–-]*/iu, '')) ||
+  (isUebung(einsatz) && einsatz.bezeichnung.replace(/^übung(?![\p{L}\d])[\s:,./|–—-]*/iu, '')) ||
   einsatz.bezeichnung;

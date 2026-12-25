@@ -1,6 +1,5 @@
 /* Blätter des Rahmens. Ein Blatt beginnt unter dem Kopf (100 %). Ist seine Hand größer als die des
-   Kopfs, rechnet es dessen Höhe wie `Kopf.css` und steht schon dort, wo es beim Wechsel der Hand
-   bliebe. `--ll-blatt-tiefer` misst `Blatt.tsx`, wo es sonst die Ortszeile anschnitte. */
+   Kopfs, rechnet es dessen Höhe wie `Kopf.css` und rückt beim Wechsel der Hand nur wenig. `--ll-blatt-tiefer` misst `Blatt.tsx`, wo es sonst die Ortszeile anschnitte. */
 .ll-blatt {
   position: absolute;
   z-index: 1;

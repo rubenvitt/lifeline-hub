@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { Akte } from '../bausteine';
 import { useBlattTasten } from './useBlattTasten';
+import { useLage } from './useLage';
 import type { Hand, Licht } from './useUmstaende';
 import './Blatt.css';
 
@@ -11,27 +12,21 @@ export const blattId = (art: BlattArt): string => `ll-blatt-${art}`;
 
 /**
  * Finge das Blatt mitten in der Ortszeile an, schnitte es deren Tasten durch: Dann beginnt es unter
- * ihr. Gemessen wird beim Öffnen und wenn die Ortszeile mit der Hand wächst.
+ * ihr und geht mit, wenn sie rollt, wächst oder ein Band sie schiebt.
  */
 function useUnterOrtszeile(flaeche: RefObject<HTMLElement | null>) {
-  useLayoutEffect(() => {
+  useLage(() => {
     const blatt = flaeche.current!;
     const zeile = document.querySelector('[data-lfh="ll-ortszeile"]');
     if (!zeile) return;
-    const measure = () => {
-      blatt.style.removeProperty('--ll-blatt-tiefer');
-      if (getComputedStyle(blatt).position !== 'absolute') return;
-      const ort = zeile.getBoundingClientRect();
-      const { top } = blatt.getBoundingClientRect();
-      const sichtbarAb = Math.max(ort.top, blatt.offsetParent?.getBoundingClientRect().bottom ?? 0);
-      if (top > sichtbarAb + 1 && top < ort.bottom)
-        blatt.style.setProperty('--ll-blatt-tiefer', `${ort.bottom - top}px`);
-    };
-    measure();
-    const beobachter = new ResizeObserver(measure);
-    beobachter.observe(zeile);
-    return () => beobachter.disconnect();
-  }, [flaeche]);
+    blatt.style.removeProperty('--ll-blatt-tiefer');
+    if (getComputedStyle(blatt).position !== 'absolute') return;
+    const ort = zeile.getBoundingClientRect();
+    const { top } = blatt.getBoundingClientRect();
+    const sichtbarAb = Math.max(ort.top, blatt.offsetParent?.getBoundingClientRect().bottom ?? 0);
+    if (top > sichtbarAb + 1 && top < ort.bottom)
+      blatt.style.setProperty('--ll-blatt-tiefer', `${ort.bottom - top}px`);
+  });
 }
 
 interface BlattProps {

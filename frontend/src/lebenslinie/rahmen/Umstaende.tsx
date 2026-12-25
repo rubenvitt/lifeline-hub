@@ -33,7 +33,8 @@ interface UmstaendeProps {
  * Maus 72 px hoch und 16 px auseinander, sonst käme niemand mit Handschuhen in die Hand
  * „Handschuh“. Es steht deshalb neben der Wurzel des Kopfs, nicht darin: Bausteine rücken unter
  * `[data-hand='maus']` ihre Möglichkeiten zusammen. Es beginnt auch dort, wo ein Kopf für Handschuhe
- * endet, und steht darum still, wenn jemand die Hand wechselt.
+ * endet, und rückt deshalb beim Wechsel der Hand nur wenig: zwischen Maus und Handschuh 4 bis 8 px,
+ * von und zu Finger 20 bis 30 px. Stünde es ganz still, schnitte es die gewachsene Ortszeile an.
  */
 export function Umstaende({ knopf, isAlteSeite, onSchliessen }: UmstaendeProps) {
   const lichtHinweisId = useId();
