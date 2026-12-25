@@ -1,4 +1,5 @@
 import {
+  use,
   useEffect,
   useId,
   useRef,
@@ -7,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { letzterAusloeser } from './ausloeser';
+import { PlatzLageContext } from './platzLage';
 import { Taste } from './Taste';
 import './Akte.css';
 
@@ -14,7 +16,8 @@ interface AkteProps {
   titel: string;
   /** Zeile unter dem Titel: Abschnitt, Stärke, Stand. */
   kopf: ReactNode;
-  onSchliessen: () => void;
+  /** Fehlt es, schließt die `Seite`, in deren Platz die Akte steht. */
+  onSchliessen?: () => void;
   children: ReactNode;
   /** Die Tasten unten, die Haupttaste zuerst; `null` ohne Fuß. */
   fuss: ReactNode;
@@ -25,6 +28,8 @@ interface AkteProps {
 /**
  * Ein Ding ganz, als Fläche im Seitenplatz, kein Fenster: Die Seite daneben bleibt bedienbar.
  *
+ * An Stelle des Inhalts heißt ihre Taste „‹ zurück“ und steht vorn.
+ *
  * Beim Öffnen geht der Fokus hinein, Esc oder „Schließen“ bringt ihn zum Auslöser zurück. Für ein
  * anderes Ding braucht die Akte einen anderen `key`, sonst gilt der alte Auslöser weiter. Was in ihr
  * Esc selbst braucht, hält das Ereignis an.
@@ -33,15 +38,20 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: A
   const id = useId();
   const flaeche = useRef<HTMLElement>(null);
   const ziel = useRef<Element | null>(null);
+  const lage = use(PlatzLageContext);
+  const close = onSchliessen ?? lage.onSchliessen;
 
   useEffect(() => {
+    const akte = flaeche.current!;
     // Läuft der Effekt ein zweites Mal (StrictMode), steht der Fokus schon in der Akte.
-    if (!flaeche.current?.contains(document.activeElement))
+    if (!akte.contains(document.activeElement))
       ziel.current = ausloeser?.current ?? letzterAusloeser();
-    flaeche.current?.focus();
+    akte.focus({ preventScroll: true });
     return () => {
-      // Der Fokus ging mit der Akte verloren. Steht er woanders, arbeitet dort jemand.
-      if (document.activeElement === document.body && ziel.current instanceof HTMLElement)
+      // Der Fokus ging mit der Akte verloren oder steht noch in ihr, wenn die `Seite` sie nur
+      // verbirgt. Steht er woanders, arbeitet dort jemand.
+      const aktiv = document.activeElement;
+      if ((aktiv === document.body || akte.contains(aktiv)) && ziel.current instanceof HTMLElement)
         // Ohne zu rollen: Der Auslöser klebt oder steht, wo ihn der Finger verlassen hat.
         ziel.current.focus({ preventScroll: true });
     };
@@ -53,8 +63,9 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: A
     if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return;
     // React reicht auch Tasten aus Fenstern herauf, die in der Akte aufgingen. Die gehören ihnen.
     if (!e.currentTarget.contains(e.target as Node)) return;
+    if (!close) return;
     e.preventDefault();
-    onSchliessen();
+    close();
   };
 
   return (
@@ -65,14 +76,24 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: A
       tabIndex={-1}
       onKeyDown={handleEscape}
     >
-      <header className="ll-akte-kopf">
+      <header className="ll-akte-kopf" data-statt={lage.isStatt ? '' : undefined}>
         <div className="ll-akte-name">
           <h3 id={id} className="ll-akte-titel">
             {titel}
           </h3>
           {kopf}
         </div>
-        <Taste onClick={onSchliessen}>Schließen</Taste>
+        {close && (
+          <Taste onClick={close}>
+            {lage.isStatt ? (
+              <>
+                <span aria-hidden="true">‹</span> zurück
+              </>
+            ) : (
+              'Schließen'
+            )}
+          </Taste>
+        )}
       </header>
       <div className="ll-akte-inhalt">{children}</div>
       {fuss && <footer className="ll-akte-fuss">{fuss}</footer>}

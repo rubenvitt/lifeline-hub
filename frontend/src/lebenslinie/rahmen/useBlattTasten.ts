@@ -9,12 +9,13 @@ import { useEffect, useEffectEvent, type RefObject } from 'react';
  *   dazwischen noch anderes steht.
  * - Führt Tab aus Knopf und Blatt hinaus, schließt es: Es verdeckte sonst, was den Fokus hat. Der
  *   Fokus bleibt, wo er ist. Geht er ohne Tab weg oder läuft er in einem Fenster darüber, bleibt das
- *   Blatt offen.
+ *   Blatt offen. Mit `isUeberInhalt = false` steht es neben dem Inhalt, verdeckt nichts und bleibt.
  */
 export function useBlattTasten(
   blatt: RefObject<HTMLElement | null>,
   knopf: RefObject<HTMLElement | null>,
   onSchliessen: () => void,
+  isUeberInhalt = true,
 ): void {
   const isKnopf = (ziel: Node) => knopf.current?.contains(ziel) ?? false;
   const escape = useEffectEvent((e: KeyboardEvent) => {
@@ -33,7 +34,7 @@ export function useBlattTasten(
   });
   const isInnen = (ziel: Node) => isKnopf(ziel) || (blatt.current?.contains(ziel) ?? false);
   const arrive = useEffectEvent((ziel: Node, von: Node | null) => {
-    if (von && isInnen(von) && !isInnen(ziel)) onSchliessen();
+    if (isUeberInhalt && von && isInnen(von) && !isInnen(ziel)) onSchliessen();
   });
 
   useEffect(() => {

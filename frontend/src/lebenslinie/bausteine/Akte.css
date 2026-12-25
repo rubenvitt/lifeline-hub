@@ -23,6 +23,12 @@
   border-block-end: 1px solid var(--ll-fuge);
 }
 
+/* An Stelle des Inhalts steht der Rückweg vorn, wo ihn jeder sucht. */
+.ll-akte-kopf[data-statt] {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
 .ll-akte-name {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -42,6 +48,7 @@
   min-width: 0;
   padding: calc(var(--ll-b) * 0.75) calc(var(--ll-b) * 0.9);
   overflow-y: auto;
+  overscroll-behavior: contain; /* am Ende rollt nicht die Seite daneben weiter */
 }
 
 .ll-akte-inhalt > * {

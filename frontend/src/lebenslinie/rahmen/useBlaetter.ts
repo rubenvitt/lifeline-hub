@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 import type { BlattArt } from './Blatt';
 import type { BereichKey } from './navigation';
 
@@ -11,16 +11,21 @@ export interface OffenesBlatt {
 }
 
 /**
- * Die Blätter des Rahmens, höchstens eines zur Zeit. Es schließt bei einem Klick auf die Seite und
- * beim Wechsel des Orts. Was in einem Fenster darüber geschieht, lässt es offen.
+ * Die Blätter des Rahmens, höchstens eines zur Zeit. Es schließt bei einem Klick auf die Seite, beim
+ * Wechsel des Orts und bei jedem Zurück. Was in einem Fenster darüber geschieht, lässt es offen.
+ *
+ * Die Alarme bleiben bei einem Klick auf die Seite stehen: Neben ihnen wird weiter gearbeitet. Kein
+ * Blatt ist ein Schritt im Verlauf, auch sie nicht; Zurück führte sonst in ein Blatt, das längst zu
+ * ist.
  */
 export function useBlaetter(rahmen: RefObject<HTMLElement | null>) {
-  const { pathname } = useLocation();
-  const [ort, setOrt] = useState(pathname);
+  const { pathname, key } = useLocation();
+  const isZurueck = useNavigationType() === 'POP';
+  const [ort, setOrt] = useState({ pathname, key });
   const [blatt, setBlatt] = useState<OffenesBlatt | null>(null);
-  if (ort !== pathname) {
-    setOrt(pathname);
-    setBlatt(null);
+  if (ort.key !== key) {
+    setOrt({ pathname, key });
+    if (isZurueck || ort.pathname !== pathname) setBlatt(null);
   }
 
   const press = useEffectEvent((e: MouseEvent) => {
@@ -28,7 +33,7 @@ export function useBlaetter(rahmen: RefObject<HTMLElement | null>) {
     if (rahmen.current?.contains(ziel) && !ziel.closest('[data-ll-blatt], [data-ll-oeffnet]'))
       setBlatt(null);
   });
-  const isOffen = blatt !== null;
+  const isOffen = blatt !== null && blatt.art !== 'alarme';
   useEffect(() => {
     if (!isOffen) return;
     const listener = (e: MouseEvent) => press(e);

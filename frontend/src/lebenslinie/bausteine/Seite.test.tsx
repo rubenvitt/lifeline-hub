@@ -1,0 +1,372 @@
+import { Suspense, use, useRef, useState } from 'react';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLocation, useNavigate } from 'react-router';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { usePlatzAdresse } from '../../routing/platzAdresse';
+import { renderMitProviders } from '../../test/utils';
+import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { RahmenPlatz } from '../rahmen/RahmenPlatz';
+import { SeiteProvider, useAngemeldeteSeite, useIsAlteSeite } from '../rahmen/SeiteContext';
+import { Akte } from './Akte';
+import { Angabe } from './Angabe';
+import { Seite } from './Seite';
+
+/**
+ * Ob der Platz daneben oder statt des Inhalts steht, entscheidet die Container Query; jsdom kennt
+ * sie nicht (Breiten: `e2e/lebenslinie-seite.spec.ts`). Dieses CSS stellt ihr Ergebnis „schmal“ nach.
+ */
+let schmal: HTMLStyleElement;
+beforeEach(() => {
+  localStorage.clear();
+  schmal = document.createElement('style');
+  schmal.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden }';
+});
+afterEach(() => schmal.remove());
+
+const EINHEITEN = ['San-Zug', 'Logistiktrupp'];
+
+function Kraefte() {
+  const { search } = useLocation();
+  const { open, close } = usePlatzAdresse('/kraefte');
+  const nummer = new URLSearchParams(search).get('einheit');
+  const name = nummer === null ? undefined : EINHEITEN[Number(nummer)];
+  return (
+    <Seite
+      titel="Kräfte"
+      form="tafel"
+      zeile={name && `zeile-${nummer}`}
+      inhalt={
+        <>
+          <input aria-label="Suche" />
+          {EINHEITEN.map((e, i) => (
+            <button
+              key={e}
+              id={`zeile-${i}`}
+              type="button"
+              onClick={() => open(`/kraefte?einheit=${i}`)}
+            >
+              {e}
+            </button>
+          ))}
+        </>
+      }
+      platz={
+        name !== undefined && (
+          <Akte key={nummer} titel={name} kopf={null} fuss={null}>
+            <Angabe name="Aufgabe" wert="Betreuung" onUebernehmen={() => Promise.resolve()} />
+          </Akte>
+        )
+      }
+      onPlatzZu={close}
+    />
+  );
+}
+
+/** Der Rahmen mit einem Knopf, der die Alarme in den Platz stellt. */
+function Rahmen({ children }: { children: React.ReactNode }) {
+  const knopf = useRef<HTMLButtonElement>(null);
+  const [hasAlarme, setHasAlarme] = useState(false);
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  return (
+    <SeiteProvider>
+      <button ref={knopf} type="button" onClick={() => setHasAlarme(!hasAlarme)}>
+        Alarme 2
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Browser zurück
+      </button>
+      <output>{pathname + search}</output>
+      <main>
+        {children}
+        {hasAlarme && (
+          <RahmenPlatz
+            art="alarme"
+            knopf={knopf}
+            titel="Alarme und Eingänge"
+            licht="tag"
+            hand="maus"
+            onSchliessen={() => setHasAlarme(false)}
+          >
+            <button type="button">Gesehen</button>
+          </RahmenPlatz>
+        )}
+      </main>
+      <button type="button">Bereiche</button>
+    </SeiteProvider>
+  );
+}
+
+const renderSeite = (route = '/kraefte', seite = <Kraefte />) =>
+  renderMitProviders(
+    <ThemeModeProvider>
+      <Rahmen>{seite}</Rahmen>
+    </ThemeModeProvider>,
+    { route },
+  );
+
+const taste = (name: string) => screen.getByRole('button', { name });
+const akte = (name: string) => screen.queryByRole('complementary', { name });
+const adresse = () => screen.getByRole('status').textContent;
+const inhalt = () => document.querySelector<HTMLElement>('.ll-seite-inhalt')!;
+const alarme = () => akte('Alarme und Eingänge');
+
+describe('Platz neben dem Inhalt', () => {
+  test('öffnet die Akte mit Fokus und Adresse, Schließen bringt beides zurück', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte?einheit=0');
+    expect(inhalt()).not.toHaveAttribute('inert');
+    await userEvent.click(taste('Schließen'));
+    expect(akte('San-Zug')).toBeNull();
+    expect(taste('San-Zug')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte');
+  });
+
+  test('Browser-Zurück schließt', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Browser zurück'));
+    expect(akte('San-Zug')).toBeNull();
+    expect(adresse()).toBe('/kraefte');
+  });
+
+  test('neu geladen steht sie wieder da; Schließen geht zu ihrer Zeile', async () => {
+    renderSeite('/kraefte?einheit=1');
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(adresse()).toBe('/kraefte');
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('ohne Zeile geht der Fokus in den Inhalt, nie verloren', async () => {
+    function OhneZeile() {
+      const [offen, setOffen] = useState(true);
+      return (
+        <Seite
+          titel="Kräfte"
+          form="tafel"
+          inhalt="Tafel"
+          platz={offen && <Akte titel="San-Zug" kopf={null} fuss={null} children={null} />}
+          onPlatzZu={() => setOffen(false)}
+        />
+      );
+    }
+    renderSeite('/', <OhneZeile />);
+    await userEvent.keyboard('{Escape}');
+    expect(inhalt()).toHaveFocus();
+  });
+
+  test('auch mit einem Entwurf, der bleibt, kehrt der Fokus zum Auslöser zurück', async () => {
+    function Probe() {
+      const [offen, setOffen] = useState(false);
+      return (
+        <Seite
+          titel="Kräfte"
+          form="tafel"
+          inhalt={
+            <button type="button" onClick={() => setOffen(true)}>
+              Einheit bilden
+            </button>
+          }
+          platz={
+            offen && (
+              <Akte key="neu" titel="Einheit bilden" kopf={null} fuss={null}>
+                <input aria-label="Name" />
+              </Akte>
+            )
+          }
+          onPlatzZu={() => setOffen(false)}
+        />
+      );
+    }
+    renderSeite('/', <Probe />);
+    await userEvent.click(taste('Einheit bilden'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'San{Escape}');
+    expect(akte('Einheit bilden')).toBeNull();
+    expect(taste('Einheit bilden')).toHaveFocus();
+  });
+
+  test('ein Entwurf überlebt das Schließen und den Wechsel zu einer anderen Akte', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Aufgabe' }), ' und Lage');
+    await userEvent.click(taste('Logistiktrupp'));
+    expect(screen.queryByRole('textbox', { name: 'Aufgabe' })).toBeNull();
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Aufgabe' })).toHaveValue('Betreuung und Lage');
+  });
+
+  test('eine Akte ohne Eingabe bleibt nach dem Schließen nicht im Baum', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Schließen'));
+    expect(document.querySelector('.ll-akte')).toBeNull();
+  });
+});
+
+describe('Platz an Stelle des Inhalts', () => {
+  beforeEach(() => document.head.append(schmal));
+
+  test('der Inhalt bleibt mit seinen Eingaben im Baum, ist aber weg', async () => {
+    renderSeite();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'San');
+    await userEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    expect(inhalt()).toHaveAttribute('inert');
+    expect(screen.queryByRole('textbox', { name: 'Suche' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schließen' })).toBeNull();
+    await userEvent.click(taste('zurück'));
+    expect(inhalt()).not.toHaveAttribute('inert');
+    expect(screen.getByRole('textbox', { name: 'Suche' })).toHaveValue('San');
+    expect(taste('San-Zug')).toHaveFocus();
+  });
+
+  test('wird es erst später schmal, geht der Fokus aus dem Inhalt in die Akte', async () => {
+    schmal.remove();
+    const beobachter: (() => void)[] = [];
+    const echt = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(melde: () => void) {
+        beobachter.push(melde);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      renderSeite();
+      await userEvent.click(taste('San-Zug'));
+      await userEvent.click(screen.getByRole('textbox', { name: 'Suche' }));
+      document.head.append(schmal);
+      act(() => beobachter.forEach((melde) => melde()));
+      expect(akte('San-Zug')).toHaveFocus();
+      expect(taste('zurück')).toBeInTheDocument();
+    } finally {
+      globalThis.ResizeObserver = echt;
+    }
+  });
+});
+
+describe('Alarme im Platz', () => {
+  test('verdrängen die Akte und geben sie mit ihren Eingaben zurück', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Aufgabe' }), '!');
+    await userEvent.click(taste('Alarme 2'));
+    expect(alarme()).toHaveFocus();
+    expect(screen.getByLabelText('Aufgabe').closest('[inert]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-vorn]')).toHaveLength(1);
+    expect(adresse()).toBe('/kraefte?einheit=0');
+    await userEvent.keyboard('{Escape}');
+    expect(alarme()).toBeNull();
+    expect(taste('Alarme 2')).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Aufgabe' })).toHaveValue('Betreuung!');
+    expect(screen.getByLabelText('Aufgabe').closest('[inert]')).toBeNull();
+  });
+
+  test('sind kein Schritt im Verlauf: Zurück danach schließt die Akte', async () => {
+    renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(taste('Browser zurück'));
+    expect(adresse()).toBe('/kraefte');
+    expect(akte('San-Zug')).toBeNull();
+    expect(alarme()).toBeNull();
+  });
+
+  test('wer daneben eine Akte öffnet, sieht sie: Die Alarme weichen', async () => {
+    renderSeite();
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Logistiktrupp'));
+    expect(alarme()).toBeNull();
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('daneben bleibt der Inhalt bedienbar, und Tab hinaus schließt sie nicht', async () => {
+    renderSeite();
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'Log');
+    await userEvent.click(taste('Gesehen'));
+    await userEvent.tab();
+    expect(taste('Bereiche')).toHaveFocus();
+    expect(alarme()).toBeInTheDocument();
+  });
+
+  test('an Stelle des Inhalts führt auch dort „zurück“ zu ihm', async () => {
+    document.head.append(schmal);
+    renderSeite();
+    await userEvent.click(taste('Alarme 2'));
+    expect(inhalt()).toHaveAttribute('inert');
+    await userEvent.click(within(alarme()!).getByRole('button', { name: 'zurück' }));
+    expect(inhalt()).not.toHaveAttribute('inert');
+    expect(taste('Alarme 2')).toHaveFocus();
+  });
+
+  test('auf einer alten Seite liegen sie über dem Inhalt, dieser bleibt in Ruhe', async () => {
+    renderSeite('/', <input aria-label="Alt" />);
+    await userEvent.click(taste('Alarme 2'));
+    expect(alarme()).toHaveFocus();
+    expect(alarme()!.closest('.ll')).toHaveAttribute('data-licht', 'tag');
+    expect(screen.getByRole('textbox', { name: 'Alt' }).closest('.ll')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(alarme()).toBeNull();
+    expect(taste('Alarme 2')).toHaveFocus();
+  });
+
+  test('dort verdeckten sie, was Tab erreicht, und schließen beim Verlassen', async () => {
+    renderSeite('/', <input aria-label="Alt" />);
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Gesehen'));
+    await userEvent.tab();
+    expect(taste('Bereiche')).toHaveFocus();
+    expect(alarme()).toBeNull();
+  });
+});
+
+describe('Anmeldung am Rahmen', () => {
+  test('meldet Titel und Wurzel schon mit dem Gerippe an, ohne helles Zwischenbild', async () => {
+    localStorage.setItem('lifeline-hub.theme', 'dark');
+    localStorage.setItem('lifeline-hub.nacht', '1');
+    let fertig: () => void;
+    const daten = new Promise<void>((r) => (fertig = r));
+    const alt: boolean[] = [];
+    function Kopf() {
+      alt.push(useIsAlteSeite());
+      return <h2>{useAngemeldeteSeite()?.titel}</h2>;
+    }
+    function Geladen() {
+      use(daten);
+      return <Seite titel="Kräfte" form="tafel" inhalt="Tafel" />;
+    }
+    await act(async () => {
+      renderSeite(
+        '/',
+        <>
+          <Kopf />
+          <Suspense fallback={<Seite titel="Kräfte" form="tafel" inhalt="lädt" />}>
+            <Geladen />
+          </Suspense>
+        </>,
+      );
+    });
+    expect(screen.getByText('lädt')).toBeInTheDocument();
+    expect(screen.getByRole('heading')).toHaveTextContent('Kräfte');
+    expect(inhalt().closest('.ll')).toHaveAttribute('data-licht', 'nacht');
+    alt.length = 0;
+    await act(async () => fertig());
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
+    expect(screen.getByRole('heading')).toHaveTextContent('Kräfte');
+    expect(alt).not.toContain(true);
+    expect(inhalt().closest('.ll')).toHaveAttribute('data-licht', 'nacht');
+  });
+});

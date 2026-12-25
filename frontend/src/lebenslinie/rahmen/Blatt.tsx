@@ -5,7 +5,8 @@ import { useLage } from './useLage';
 import type { Hand, Licht } from './useUmstaende';
 import './Blatt.css';
 
-export type BlattArt = 'einsatz' | 'module' | 'umstaende';
+/** `alarme` steht als einziges im Seitenplatz (`RahmenPlatz.tsx`), die übrigen über der Seite. */
+export type BlattArt = 'alarme' | 'einsatz' | 'module' | 'umstaende';
 
 /** `id` eines Blatts, für `aria-controls` an seinen Knöpfen; der Rahmen zeigt höchstens eines. */
 export const blattId = (art: BlattArt): string => `ll-blatt-${art}`;

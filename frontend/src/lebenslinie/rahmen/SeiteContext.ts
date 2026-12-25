@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { PlatzProvider } from './PlatzContext';
 
 /** Die Seitenformen der Spec, Abschnitt 5.2. */
 export type Seitenform =
@@ -86,7 +87,11 @@ const SeiteContext = createContext<SeitenSpeicher | null>(null);
 
 export function SeiteProvider({ children }: { children: ReactNode }) {
   const [speicher] = useState(() => new SeitenSpeicher());
-  return createElement(SeiteContext.Provider, { value: speicher }, children);
+  return createElement(
+    SeiteContext.Provider,
+    { value: speicher },
+    createElement(PlatzProvider, null, children),
+  );
 }
 
 function useSpeicher(): SeitenSpeicher {

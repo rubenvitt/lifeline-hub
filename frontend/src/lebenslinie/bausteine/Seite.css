@@ -1,0 +1,130 @@
+/* Seite mit einem Platz neben dem Inhalt (Regel 19). Der Platz ist 420 px breit und steht daneben,
+   solange dem Inhalt 580 px bleiben, sonst an seiner Stelle. Nur hier wird entschieden; `Seite.tsx`
+   liest das Ergebnis an `visibility` ab. Der Platz reicht bis an die Ränder der Seite, der Inhalt
+   behält ihre Polsterung. */
+.ll-seite {
+  container: ll-seite / inline-size;
+}
+
+.ll-seite-raster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ll-seite-inhalt {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.ll-seite-inhalt:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+/* Ersetzt bleibt der Inhalt stehen, wie er ist: So behält alles darin seinen Rollstand. */
+.ll-seite[data-offen] .ll-seite-inhalt {
+  visibility: hidden;
+}
+
+/* Die Bahn, in der der Platz klebt. */
+.ll-platz-bahn {
+  z-index: 1;
+  min-width: 0;
+}
+
+.ll-seite-raster > .ll-platz-bahn {
+  grid-area: 1 / 1;
+  margin: calc(-1 * var(--lfh-seiten-polsterung, 0px));
+}
+
+.ll-seite:not([data-offen]) .ll-platz-bahn {
+  display: none;
+}
+
+@container ll-seite (min-width: 1000px) {
+  .ll-seite[data-offen] > .ll-seite-raster {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    column-gap: var(--lfh-seiten-polsterung, 0px);
+    margin-inline-end: calc(-1 * var(--lfh-seiten-polsterung, 0px));
+  }
+
+  .ll-seite[data-offen] .ll-seite-inhalt {
+    visibility: visible;
+  }
+
+  .ll-seite-raster > .ll-platz-bahn {
+    grid-area: 1 / 2;
+    margin-inline: 0;
+  }
+
+  .ll-seite-raster .ll-platz {
+    border-inline-start: 1px solid var(--ll-fuge);
+  }
+}
+
+/* Auf einer alten Seite liegt er an derselben Stelle über dem Inhalt, unter deren Fenstern und unter
+   dem Kopf (101). */
+.ll-platz-bahn-ueber {
+  position: absolute;
+  z-index: 100;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 420px;
+  pointer-events: none;
+}
+
+.ll-platz-bahn-ueber > .ll-platz {
+  border: 1px solid var(--ll-rand);
+  pointer-events: auto;
+}
+
+@media (max-width: 767.98px) {
+  .ll-platz-bahn-ueber {
+    width: auto;
+    inset-inline-start: 0;
+  }
+}
+
+/* Zwischen Kopf und Bereichen; `--ll-platz-tiefer` misst `usePlatzHoehe`. Neben und über dem Inhalt
+   gilt die Kopfhöhe: Ein klebender Seitenkopf liegt daneben oder darunter. */
+.ll-platz {
+  position: sticky;
+  top: var(--lfh-kopf-oben, 0px);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  box-sizing: border-box;
+  height: max(
+    var(--ll-ziel) * 3,
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-platz-tiefer, 0px)
+  );
+  background: var(--ll-blatt);
+}
+
+.ll-platz-teil {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* nur so rollt die Akte in sich */
+  min-width: 0;
+  min-height: 0;
+}
+
+.ll-platz-teil[hidden],
+.ll-platz-rahmen:empty {
+  display: none;
+}
+
+/* Hinter den Alarmen bleibt die Akte stehen, mit Rollstand und Eingaben. */
+.ll-platz-teil[inert] {
+  visibility: hidden;
+}
+
+/* Der Schritt ist im Platz: Daneben tritt die Haupttaste der Seite zurück (Regel 8). Eine gesperrte
+   zählt auf keiner Seite. */
+.ll-rahmen:has([data-vorn] .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt)
+  :is(.ll-ort, .ll-seite-inhalt)
+  .ll-taste-platz:not([data-zustand='gesperrt'])
+  > .ll-taste-haupt {
+  border-color: var(--ll-rand);
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+}

@@ -8,6 +8,7 @@ export { Klappe } from './Klappe';
 export { Menue } from './Menue';
 export { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
+export { Seite } from './Seite';
 export { Stand } from './Stand';
 export { Tafel } from './Tafel';
 export { Taste } from './Taste';

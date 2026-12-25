@@ -66,6 +66,8 @@ const KOPF_HOEHE_ERLAUBT = [
   'index.css',
   // Blätter der Lebenslinie hängen am Kopf und füllen höchstens, was unter ihm bleibt.
   'lebenslinie/rahmen/Blatt.css',
+  // Der Seitenplatz steht neben dem Inhalt oder an seiner Stelle, nie unter dessen Seitenkopf.
+  'lebenslinie/bausteine/Seite.css',
 ];
 
 /** Davon die Dateien, deren klebende Elemente an der Kopfhöhe hängen dürfen (nicht `index.css`). */

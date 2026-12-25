@@ -53,6 +53,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   eigene Punkte unter „Mehr“ und ihre Form aus der Spec. Ohne Anmeldung gilt eine Seite als alt: Sie
   bringt Titel und Tasten selbst mit, die Ortszeile zeigt nur die Module. Auch das Gerippe einer
   neuen Seite meldet sich an, sonst fiele das Licht beim Laden von Nacht auf Dämmerung.
+- **Eine neue Seite ist ein `Seite`** (`bausteine/Seite.tsx`): Es ruft `useSeite`, trägt die Wurzel
+  `ll` und stellt den einen Platz neben dem Inhalt (Regel 19). Gerippe und Rückfall eines `Suspense`
+  sind auch ein `Seite` mit denselben Angaben und dem Gerippe als `inhalt`.
+- **Daneben oder statt des Inhalts entscheidet nur die Container Query** in `Seite.css`: daneben, wenn
+  dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
+  liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
+  zeigt „‹ zurück“ selbst.
+- **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
+  dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
+  steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
+  nennt die `id`, zu der der Fokus geht, wenn niemand gedrückt hat (Neuladen, Link).
+- **Offen und zu steht in der Adresse**, über `usePlatzAdresse` (`routing/platzAdresse.ts`) mit einer
+  Kennung, nie einem Namen. Ein Link ohne `open` rollt die Seite nach oben. Liegt die Akte an einer
+  eigenen Route, muss sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe`
+  die Seite aus, mit Rollstand und Eingaben.
+- **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
+  des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
+  liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte, weicht es. Es ist kein
+  Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
   Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel
   (`RAHMEN_RANG.kopfUnterBand`). Festes nimmt mit Handschuh höchstens ein Viertel der Höhe, deshalb
@@ -68,6 +87,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
   eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
   zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
+  Was seine Lage misst, nimmt `useLage`: Es misst auch beim Rollen und unter einem neuen Band.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
@@ -77,7 +97,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
   `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
   Fehler geht unverändert weiter.
-- **Höchstens eine gefüllte Taste:** Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
+- **Höchstens eine gefüllte Taste:** Steht eine im Platz, treten die der Ortszeile und des Inhalts zurück
+  (`Seite.css`). Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
   gefüllt (`letzteEingabe.ts`), und im Fuß der `Akte` tritt die Haupttaste dann zurück. Ein neuer
   Baustein mit eigener Eingabe meldet sich dort an.
 - **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit

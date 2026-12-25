@@ -1,0 +1,285 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+import { ladeInDichte } from './trefflaeche-kern';
+
+// Der Seitenplatz des neuen Rahmens (`src/lebenslinie/bausteine/Seite.tsx`) im echten Browser: ob er
+// neben dem Inhalt steht oder an seiner Stelle, ob er zwischen Kopf und Bereichen Platz hat, was
+// rollt. Fokus, Adresse und Eingaben prüft Vitest. Gemessen wird die Musterseite
+// `lebenslinie-seite-probe.tsx` anstelle von „Material“.
+//
+// Mutationsproben, je einmal rot gesehen:
+//  • `min-width: 1000px` auf 1060 in `Seite.css` → „580 px“
+//  • ohne `--ll-platz-tiefer` in `usePlatzHoehe.ts` → „zwischen Kopf und Bereichen“
+//  • ohne `isGleicheSeite` in `RollWiederherstellung.tsx` → „rollt nicht“
+//  • ohne `scrollTo` in `Seite.tsx` → „Rollstand“
+//  • ohne die letzte Regel in `Seite.css` → „eine gefüllte Taste“
+
+let einsatzId: string;
+let konto: { benutzername: string; passwort: string };
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const angelegt = await page.request.post('/api/incidents', {
+    data: { bezeichnung: 'Übung Seitenplatz', einsatzart: 'uebung' },
+  });
+  expect(angelegt.ok(), await angelegt.text()).toBe(true);
+  einsatzId = String(((await angelegt.json()) as { id: number }).id);
+  const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
+  await mitgliedEintragen(page, einsatzId, neu.id, 'fuehrungspersonal');
+  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  konto = neu;
+  await benachrichtigungenQuittieren(konto);
+  await page.close();
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/src/pages/MaterialPage.tsx*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "export { default } from '/e2e/lebenslinie-seite-probe.tsx';",
+    }),
+  );
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+});
+
+async function open(page: Page, breite: number, hoehe: number, dichte: string, suche = '') {
+  await page.setViewportSize({ width: breite, height: hoehe });
+  await ladeInDichte(page, `/einsaetze/${einsatzId}/material${suche}`, dichte);
+  await expect(
+    page.getByRole('button', { name: 'Alarme öffnen', includeHidden: true }),
+  ).toBeAttached();
+}
+
+const platz = (page: Page) => page.locator('.ll-platz');
+const inhalt = (page: Page) => page.locator('.ll-seite-inhalt');
+const einheit = (page: Page, nr: number) =>
+  page.getByRole('button', { name: `Einheit ${nr}`, exact: true });
+const rollstand = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+const quer = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+const box = async (ziel: Locator) => {
+  const b = await ziel.boundingBox();
+  if (!b) throw new Error('ohne Kasten');
+  return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
+};
+
+/** Der Platz beginnt unter Kopf und Ortszeile und endet über den Bereichen, samt seinem Fuß. */
+async function checkHoehe(page: Page, haupttaste: string) {
+  const lage = () =>
+    page.evaluate((name) => {
+      const r = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+      const taste = [...document.querySelectorAll('.ll-platz button')].find(
+        (b) => b.textContent === name,
+      )!;
+      const { left, top, width, height } = taste.getBoundingClientRect();
+      const p = r('.ll-platz')!;
+      const oben = Math.max(r('.ll-rahmen-oben')!.bottom, r('.ll-ort')!.bottom);
+      const unten = r('.ll-rahmen-unten')?.top ?? innerHeight;
+      return {
+        oben: Math.abs(p.top - oben) <= 1,
+        unten: Math.abs(p.bottom - unten) <= 1,
+        fussFrei: taste.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+      };
+    }, haupttaste);
+  await expect.poll(lage).toEqual({ oben: true, unten: true, fussFrei: true });
+}
+
+for (const [breite, dichte] of [
+  [1440, 'kompakt'],
+  [1280, 'handschuh'],
+] as const) {
+  test(`${breite} px, ${dichte}: daneben, zwischen Kopf und Bereichen, auch gerollt`, async ({
+    page,
+  }) => {
+    await open(page, breite, 800, dichte);
+    await einheit(page, 3).click();
+    await expect(page.getByRole('complementary', { name: 'Einheit 3' })).toBeFocused();
+    const p = await box(platz(page));
+    const i = await box(inhalt(page));
+    expect(p.width).toBe(420);
+    expect(p.rechts).toBe(breite);
+    expect(i.rechts).toBeLessThanOrEqual(p.x);
+    expect(await quer(page)).toBe(0);
+    await checkHoehe(page, 'Rückmeldung eintragen');
+    await page.evaluate(() => window.scrollTo(0, 25));
+    await checkHoehe(page, 'Rückmeldung eintragen');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await checkHoehe(page, 'Rückmeldung eintragen');
+  });
+}
+
+for (const [breite, dichte] of [
+  [390, 'komfortabel'],
+  [390, 'handschuh'],
+  [820, 'komfortabel'],
+] as const) {
+  test(`${breite} px, ${dichte}: an Stelle des Inhalts, dieser ist weder zu sehen noch zu erreichen`, async ({
+    page,
+  }) => {
+    await open(page, breite, 844, dichte);
+    await einheit(page, 3).click();
+    const akte = page.getByRole('complementary', { name: 'Einheit 3' });
+    await expect(akte).toBeFocused();
+    const p = await box(platz(page));
+    expect([p.x, p.width]).toEqual([0, breite]);
+    await expect(inhalt(page)).toHaveAttribute('inert', '');
+    await expect(inhalt(page)).toBeHidden();
+    expect(await quer(page)).toBe(0);
+    await checkHoehe(page, 'Rückmeldung eintragen');
+    // Der Rückweg steht vorn.
+    const zurueck = page.getByRole('button', { name: 'zurück', exact: true });
+    expect((await box(zurueck)).x).toBeLessThan(
+      (await box(akte.getByRole('heading', { name: 'Einheit 3' }))).x,
+    );
+    await zurueck.click();
+    await expect(inhalt(page)).toBeVisible();
+    await expect(einheit(page, 3)).toBeFocused();
+  });
+}
+
+test('daneben nur, solange dem Inhalt 580 px bleiben; Bausteine messen ihre eigene Fläche', async ({
+  page,
+}) => {
+  await open(page, 1400, 800, 'kompakt', '?einheit=2');
+  await expect(platz(page)).toBeVisible();
+  const messe = async (seite: number) => {
+    const fenster = seite + (seite < 720 ? 24 : 48); // samt der Polsterung ringsum
+    await page.setViewportSize({ width: fenster, height: 800 });
+    await expect.poll(() => page.locator('.ll-seite').evaluate((e) => e.clientWidth)).toBe(seite);
+    return page.evaluate(() => {
+      const richtung = (q: string) => getComputedStyle(document.querySelector(q)!).flexDirection;
+      const i = document.querySelector('.ll-seite-inhalt')!;
+      return {
+        inhalt: Math.round(i.getBoundingClientRect().width),
+        sichtbar: getComputedStyle(i).visibility,
+        inert: i.hasAttribute('inert'),
+        tafelInhalt: richtung('.ll-seite-inhalt .ll-tafel-flaeche'),
+        tafelAkte: richtung('.ll-platz .ll-tafel-flaeche'),
+      };
+    });
+  };
+  // In 580 px stehen die Spalten der Tafel nebeneinander, in den 420 px der Akte untereinander.
+  await expect
+    .poll(() => messe(1000))
+    .toEqual({
+      inhalt: 580,
+      sichtbar: 'visible',
+      inert: false,
+      tafelInhalt: 'row',
+      tafelAkte: 'column',
+    });
+  await expect
+    .poll(() => messe(999))
+    .toMatchObject({ inhalt: 999, sichtbar: 'hidden', inert: true, tafelAkte: 'row' });
+  await expect
+    .poll(() => messe(540))
+    .toMatchObject({ sichtbar: 'hidden', inert: true, tafelInhalt: 'column', tafelAkte: 'column' });
+  await expect.poll(() => messe(1000)).toMatchObject({ sichtbar: 'visible', inert: false });
+});
+
+test('Öffnen, Wechsel, Zurück und Schließen: Die Seite daneben rollt nicht', async ({ page }) => {
+  await open(page, 1440, 800, 'kompakt');
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => rollstand(page)).toBe(400);
+  await einheit(page, 15).click();
+  await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeFocused();
+  await einheit(page, 17).click();
+  await expect(page.getByRole('complementary', { name: 'Einheit 17' })).toBeFocused();
+  expect(await rollstand(page)).toBe(400);
+  await page.goBack();
+  await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(platz(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/material$/);
+  expect(await rollstand(page)).toBe(400);
+  await page.goForward();
+  await page.reload();
+  await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeVisible();
+});
+
+test('am Handy steht die Liste nach „zurück“ auf ihrem Rollstand, auch wenn die Akte rollte', async ({
+  page,
+}) => {
+  await open(page, 390, 844, 'komfortabel');
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect.poll(() => rollstand(page)).toBe(700);
+  await einheit(page, 14).click();
+  await expect(page.getByRole('complementary', { name: 'Einheit 14' })).toBeFocused();
+  await page.getByText('Zeile 3', { exact: true }).hover();
+  await page.mouse.wheel(0, 300);
+  await expect
+    .poll(() => page.locator('.ll-platz .ll-akte-inhalt').evaluate((e) => e.scrollTop))
+    .toBeGreaterThan(0);
+  expect(await rollstand(page)).toBe(700);
+  // Über dem Kopf der Akte rollt das Fenster unter ihr weiter.
+  await page.getByRole('heading', { name: 'Einheit 14' }).hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => rollstand(page)).toBeGreaterThan(700);
+  await page.getByRole('button', { name: 'zurück', exact: true }).click();
+  await expect(einheit(page, 14)).toBeFocused();
+  expect(await rollstand(page)).toBe(700);
+});
+
+test('Alarme verdrängen die Akte, und immer ist nur eine Taste gefüllt', async ({ page }) => {
+  await open(page, 1440, 800, 'kompakt');
+  const gefuellt = () =>
+    page.evaluate(() => {
+      const probe = document.createElement('i');
+      document.querySelector('.ll-platz')!.append(probe);
+      probe.style.color = 'var(--ll-taste)';
+      const farbe = getComputedStyle(probe).color;
+      probe.remove();
+      return [...document.querySelectorAll<HTMLElement>('.ll-rahmen .ll-taste')]
+        .filter((t) => t.checkVisibility({ visibilityProperty: true }))
+        .filter((t) => getComputedStyle(t).backgroundColor === farbe)
+        .map((t) => t.textContent);
+    });
+  expect(await gefuellt()).toEqual(['Einheit bilden']);
+  await einheit(page, 2).click();
+  await page.getByRole('textbox', { name: 'Bemerkung' }).fill('Funk gestört');
+  expect(await gefuellt()).toEqual(['Rückmeldung eintragen']);
+  await page.getByRole('button', { name: 'Alarme öffnen' }).click();
+  await expect(page.getByRole('complementary', { name: 'Alarme und Eingänge' })).toBeFocused();
+  await expect(page.getByRole('complementary', { name: 'Einheit 2' })).toHaveCount(0);
+  expect(await gefuellt()).toEqual(['Alarm öffnen']);
+  await checkHoehe(page, 'Alarm öffnen');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Bemerkung' })).toHaveValue('Funk gestört');
+  expect(await gefuellt()).toEqual(['Rückmeldung eintragen']);
+});
+
+for (const [breite, dichte] of [
+  [1440, 'kompakt'],
+  [390, 'handschuh'],
+] as const) {
+  test(`alte Seite, ${breite} px: Alarme liegen an derselben Stelle, nichts rückt`, async ({
+    page,
+  }) => {
+    await open(page, breite, 844, dichte, '?alt');
+    const knopf = page.getByRole('button', { name: 'Alarme öffnen' });
+    const vorher = await box(knopf);
+    await knopf.click();
+    await expect(page.getByRole('complementary', { name: 'Alarme und Eingänge' })).toBeFocused();
+    const p = await box(platz(page));
+    expect(p.rechts).toBe(breite);
+    expect(p.width).toBe(breite < 768 ? breite : 420);
+    expect(await box(page.locator('text=Alarme öffnen'))).toEqual(vorher);
+    expect(await quer(page)).toBe(0);
+    await checkHoehe(page, 'Alarm öffnen');
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await checkHoehe(page, 'Alarm öffnen');
+    await page.keyboard.press('Escape');
+    await expect(platz(page)).toHaveCount(0);
+  });
+}
