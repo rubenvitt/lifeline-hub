@@ -23,6 +23,13 @@ const LUECKE = 4;
 /** So nah steht keine Marke an einer, die ihre Zahl trägt. */
 const ZAHL = 20;
 
+/** Höhe der Linie, ihre Schrift (`--ll-t1`), das Ziel und wie weit Marken auseinander stehen. */
+export const MASSE = {
+  maus: { hoehe: 48, schrift: 14, ziel: 36, abstand: 8 },
+  hand: { hoehe: 48, schrift: 15.75, ziel: 48, abstand: 58 },
+  handschuh: { hoehe: 72, schrift: 17.5, ziel: 72, abstand: 88 },
+} as const satisfies Record<Hand, object>;
+
 /** Eine Marke auf der Linie, ohne freien Text. */
 export interface LinienMarke {
   key: string;

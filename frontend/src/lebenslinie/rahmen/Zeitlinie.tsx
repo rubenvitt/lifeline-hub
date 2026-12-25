@@ -18,6 +18,7 @@ import {
   type LinienFreigaben,
 } from './useZeitlinie';
 import {
+  MASSE,
   baueZeitlinie,
   computeFenster,
   describeFehlt,
@@ -31,13 +32,6 @@ import {
   type ZeitlinieBild,
 } from './zeitlinieKern';
 import './Zeitlinie.css';
-
-/** Höhe der Linie, ihre Schrift (`--ll-t1`), das Ziel und wie weit Marken auseinander stehen. */
-const MASSE = {
-  maus: { hoehe: 48, schrift: 14, ziel: 36, abstand: 8 },
-  hand: { hoehe: 48, schrift: 15.75, ziel: 48, abstand: 58 },
-  handschuh: { hoehe: 72, schrift: 17.5, ziel: 72, abstand: 88 },
-} as const satisfies Record<Hand, object>;
 
 interface ZeitlinieProps extends LinienFreigaben {
   /** Fehlt, solange er lädt: Dann steht nur der Platz. */
