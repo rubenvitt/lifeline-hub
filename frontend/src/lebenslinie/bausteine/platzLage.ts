@@ -7,7 +7,10 @@ interface PlatzLage {
   onSchliessen?: () => void;
   /** Der Rahmen steht davor (Alarme): Der Fokus bleibt dort. */
   isHinten?: boolean;
-  /** Zurück, Neuladen, ein Link von anderswo: Die `Seite` führt den Fokus zur Zeile. */
+  /**
+   * Niemand hat sie gedrückt (Zurück, Neuladen, Link, Antwort auf ein Speichern): Beim Schließen
+   * führt die `Seite` den Fokus.
+   */
   isOhneAusloeser?: boolean;
 }
 

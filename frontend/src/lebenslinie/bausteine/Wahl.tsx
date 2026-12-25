@@ -13,6 +13,12 @@ interface WahlProps<T> {
   wert: T | null;
   /** Auch ein Druck auf das Gewählte meldet `onWahl`, etwa weil der Speicher anders stehen kann. */
   erneutWaehlbar?: boolean;
+  /**
+   * In einer Akte ginge mit dieser Wahl nichts verloren: Sie schaltet nur die Ansicht um oder ist
+   * mit dem Antippen gespeichert. Sie hält die Akte dann nicht. Kann das Speichern scheitern,
+   * gehört sie in eine `Angabe`.
+   */
+  ohneEntwurf?: boolean;
   /** `id` eines Satzes neben der Wahl, der zu ihr gehört. */
   hinweis?: string;
   /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
@@ -26,7 +32,15 @@ interface WahlProps<T> {
  * Anders als bei einer Radiogruppe des Browsers bewegen die Pfeiltasten nur den Fokus; erst Enter,
  * Leertaste oder ein Druck wählt. Die Gruppe ist ein Halt mit Tab, und zwar am Gewählten.
  */
-export function Wahl<T>({ name, wert, erneutWaehlbar, hinweis, optionen, onWahl }: WahlProps<T>) {
+export function Wahl<T>({
+  name,
+  wert,
+  erneutWaehlbar,
+  ohneEntwurf,
+  hinweis,
+  optionen,
+  onWahl,
+}: WahlProps<T>) {
   const id = useId();
   const begin = useBegin();
   const riegel = useBestaetigungsRiegel();
@@ -43,7 +57,7 @@ export function Wahl<T>({ name, wert, erneutWaehlbar, hinweis, optionen, onWahl 
     if (zuletzt.current?.wert === option.wert && riegel.gesperrt()) return;
     zuletzt.current = { wert: option.wert };
     riegel.angefragt();
-    begin();
+    if (!ohneEntwurf) begin();
     onWahl(option.wert);
   };
 

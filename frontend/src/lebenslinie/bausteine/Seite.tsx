@@ -10,13 +10,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { PlatzAdresse } from '../../routing/platzAdresse';
+import { goOhneDruck, type PlatzAdresse } from '../../routing/platzAdresse';
 import { getRollZiel } from '../../routing/rollGedaechtnis';
 import { useSeitenPlatz } from '../rahmen/PlatzContext';
 import { useSeite, type SeitenAngaben } from '../rahmen/SeiteContext';
 import { usePlatzHoehe } from '../rahmen/usePlatzHoehe';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteEntwurfContext } from './akteEntwurf';
+import { letzterAusloeser } from './ausloeser';
 import { PlatzLageContext } from './platzLage';
 import './Seite.css';
 
@@ -48,6 +49,8 @@ interface Stand {
   behalten: readonly Teil[];
   /** Welche Eingabe (`quelle`) welcher Akte noch etwas enthält. */
   begonnen: readonly { akte: string; quelle: string }[];
+  /** Wie oft eine Akte an ihrer Adresse leer neu begann („Speichern und noch eine“), je `key`. */
+  runden: Readonly<Record<string, number>>;
 }
 
 function nextStand(alt: Stand, platz: Platz): Stand {
@@ -59,7 +62,7 @@ function nextStand(alt: Stand, platz: Platz): Stand {
   return { ...alt, offen, platz, behalten };
 }
 
-const LEER: Stand = { offen: null, platz: null, behalten: [], begonnen: [] };
+const LEER: Stand = { offen: null, platz: null, behalten: [], begonnen: [], runden: {} };
 
 /**
  * Eine neue Seite: Sie meldet sich am Rahmen an, trägt die Wurzel `ll` und hat neben dem Inhalt
@@ -72,7 +75,8 @@ const LEER: Stand = { offen: null, platz: null, behalten: [], begonnen: [] };
  * eine, die mit den Daten von selbst kommt, bleibt dahinter.
  *
  * Schließen verwirft nichts: Eine Akte, in der etwas eingegeben wurde, steht beim nächsten Öffnen
- * wieder so da, solange die Seite steht. Weg ist sie erst mit `verwerfen` (`akteEntwurf.ts`).
+ * wieder so da, solange die Seite steht. Weg ist sie erst mit `verwerfen` (`akteEntwurf.ts`); das
+ * kommt oft mit einer Antwort, und die schließt keine Alarme.
  * Offen und zu gehört in die Adresse (`routing/platzAdresse.ts`).
  */
 export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: SeiteProps) {
@@ -86,7 +90,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const [stand, setStand] = useState<Stand>(() => nextStand(LEER, platz));
   if (stand.platz !== platz) setStand(nextStand(stand, platz));
 
-  const { offen, behalten } = stand;
+  const { offen, behalten, runden } = stand;
   const isRahmenVorn = rahmen.isBelegt;
   const isOffen = offen !== null || isRahmenVorn;
 
@@ -125,6 +129,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   // Jemand hat eine Akte geöffnet: Der Rahmen weicht, und sie bekommt den Fokus, auch wenn sie schon
   // hinter ihm stand.
   const gezeigt = useRef(geoeffnet);
+  const ausloeser = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!geoeffnet || geoeffnet === gezeigt.current) return;
     if (isRahmenVorn) {
@@ -132,6 +137,9 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
       return;
     }
     gezeigt.current = geoeffnet;
+    const gedrueckt = letzterAusloeser();
+    ausloeser.current =
+      gedrueckt instanceof HTMLElement && gedrueckt !== document.body ? gedrueckt : null;
     const akte = bahn.current?.querySelector<HTMLElement>('[data-vorn] .ll-akte');
     if (!akte?.contains(document.activeElement)) akte?.focus({ preventScroll: true });
   }, [geoeffnet, isRahmenVorn, raeume]);
@@ -145,7 +153,8 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
     // Nach der `Akte`, die ihren Auslöser zuerst versucht.
     if (warOffen.current && !isOffen && isFokusVerloren(bahn.current)) {
       const ziel = letzteZeile.current ? document.getElementById(letzteZeile.current) : null;
-      (ziel ?? inhaltRef.current)?.focus({ preventScroll: true });
+      const gedrueckt = ausloeser.current?.isConnected ? ausloeser.current : null;
+      (ziel ?? gedrueckt ?? inhaltRef.current)?.focus({ preventScroll: true });
       // Über einen Link geöffnet, stand die Liste noch nie bei ihr.
       ziel?.scrollIntoView?.({ block: 'nearest' });
     }
@@ -168,13 +177,14 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
     aktuell.current = { offen, close: adresse?.close };
   });
   const verwerfen = useCallback((akte: string, weiter?: () => void) => {
+    const { offen: vorn, close } = aktuell.current;
+    const isNochEine = vorn?.key === akte && goOhneDruck(weiter ?? close ?? (() => undefined));
     setStand((s) => ({
       ...s,
       begonnen: s.begonnen.filter((b) => b.akte !== akte),
       behalten: s.behalten.filter((t) => t.key !== akte),
+      runden: isNochEine ? { ...s.runden, [akte]: (s.runden[akte] ?? 0) + 1 } : s.runden,
     }));
-    const { offen: vorn, close } = aktuell.current;
-    if (vorn?.key === akte) (weiter ?? close)?.();
   }, []);
 
   return (
@@ -196,14 +206,18 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
                 isStatt,
                 onSchliessen: adresse?.close,
                 isHinten: isRahmenVorn,
-                isOhneAusloeser: geoeffnet === null && zeile !== undefined,
+                // „Speichern und noch eine“ lag in der alten Akte und ist kein Auslöser.
+                isOhneAusloeser:
+                  geoeffnet === null
+                    ? (zeile ?? adresse) !== undefined
+                    : offen !== null && (runden[offen.key] ?? 0) > 0,
               }}
             >
               {[...behalten, ...(offen ? [offen] : [])].map(({ key, teil }) => {
                 const isDiese = key === offen?.key;
                 return (
                   <div
-                    key={key}
+                    key={`${key}:${runden[key] ?? 0}`}
                     className="ll-platz-teil"
                     hidden={!isDiese}
                     data-vorn={isDiese && !isRahmenVorn ? '' : undefined}

@@ -25,8 +25,15 @@ export function useBegin(): () => void {
  *
  * - `verwerfen()` ist Pflicht, sobald die Eingaben erledigt sind: nach dem Speichern und bei
  *   „Verwerfen“. Es schließt die Akte, und sie verlässt den Baum; sonst stünde das Gespeicherte beim
- *   nächsten Öffnen wieder da. Mit `weiter` geschieht das statt zu schließen, etwa die neue Einheit
- *   öffnen. Ist inzwischen eine andere Akte offen, bleibt diese stehen.
+ *   nächsten Öffnen wieder da. Ist inzwischen eine andere Akte offen, bleibt diese stehen, ebenso
+ *   die Alarme davor.
+ * - `verwerfen(weiter)` ruft statt zu schließen `weiter`: `() => open(pfad)` öffnet eine andere Akte,
+ *   mit der Adresse der offenen beginnt diese leer („Speichern und noch eine“). `() => undefined`
+ *   lässt sie mit ihrem Inhalt offen. `open` muss darin sofort laufen, nicht nach einem `await`.
+ * - **Nie in den Optionen von `mutate` oder `mutateAsync`**: Schließt jemand die Akte vor der Antwort,
+ *   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht mehr, und das Gespeicherte kommt als
+ *   Entwurf wieder. Es geht `useMutation({ onSuccess: () => verwerfen() })` oder
+ *   `await mutateAsync(…); verwerfen();` (Wächter `verwerfen.guard.test.ts`).
  * - `begin()` meldet eine Eingabe, die nicht aus `Feld`, `Wahl` oder `Angabe` kommt.
  */
 export function useAkteEntwurf() {

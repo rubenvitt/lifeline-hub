@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Akte, Feld, Seite, Tafel, Taste } from '../src/lebenslinie/bausteine';
+import { Akte, Feld, Seite, Tafel, Taste, useAkteEntwurf } from '../src/lebenslinie/bausteine';
 import { RahmenPlatz } from '../src/lebenslinie/rahmen/RahmenPlatz';
 import { useUmstaende } from '../src/lebenslinie/rahmen/useUmstaende';
 import { usePlatzAdresse } from '../src/routing/platzAdresse';
+import { useAdressSchalter } from '../src/routing/useAdressWert';
 
 /**
  * Musterseite für `lebenslinie-seite.spec.ts`: eine Tafel mit Akte im Seitenplatz, wie sie eine neue
  * Seite baut. Solange keine Seite der App `Seite` benutzt, liefert die Spec sie anstelle von
  * „Material“ aus; Rahmen, Router und CSS sind die der App. Mit `?alt` steht dort Inhalt ohne
  * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
- * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf.
+ * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf. Ein Speichern in der Akte ist
+ * mit `probe-gespeichert` beantwortet.
  */
 const EINHEITEN = Array.from({ length: 40 }, (_, i) => `Einheit ${i + 1}`);
 
@@ -52,8 +54,9 @@ export default function SeiteProbe() {
 }
 
 function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
-  const [suche, setSuche] = useSearchParams();
-  const filter = suche.has('offen') ? '?offen=1' : '';
+  const [suche] = useSearchParams();
+  const [isOffen, setIsOffen] = useAdressSchalter('offen');
+  const filter = isOffen ? '?offen=1' : '';
   const adresse = usePlatzAdresse(location.pathname + filter);
   const [isGeladen, setIsGeladen] = useState(sessionStorage.getItem('probe-warten') === null);
   useEffect(() => {
@@ -61,8 +64,8 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
     window.addEventListener('probe-daten', listener);
     return () => window.removeEventListener('probe-daten', listener);
   }, []);
-  const navigate = useNavigate();
-  const [bemerkung, setBemerkung] = useState('');
+  const open = (i: number) =>
+    adresse.open(`${location.pathname}${filter ? `${filter}&` : '?'}einheit=${i}`);
   const nummer = isGeladen ? suche.get('einheit') : null;
   return (
     <Seite
@@ -75,7 +78,7 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
           <button type="button" id="alarme" onClick={(e) => onAlarme(e.currentTarget)}>
             Alarme öffnen
           </button>
-          <button type="button" onClick={() => setSuche(toggleFilter, { replace: true })}>
+          <button type="button" aria-pressed={isOffen} onClick={() => setIsOffen(!isOffen)}>
             Nur offene
           </button>
           <Tafel
@@ -94,9 +97,7 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
                   id={`einheit-${i}`}
                   type="button"
                   className="ll-taste"
-                  onClick={() =>
-                    adresse.open(`${location.pathname}${filter ? `${filter}&` : '?'}einheit=${i}`)
-                  }
+                  onClick={() => open(i)}
                 >
                   {name}
                 </button>
@@ -107,29 +108,11 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
       }
       platz={
         nummer !== null && (
-          <Akte
+          <Einheit
             key={nummer}
-            titel={EINHEITEN[Number(nummer)]}
-            kopf="Sanitätsdienst, 0/1/5//6"
-            fuss={
-              <Taste haupt onClick={() => undefined}>
-                Rückmeldung eintragen
-              </Taste>
-            }
-          >
-            <Feld name="Bemerkung" wert={bemerkung} onWert={setBemerkung} />
-            <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>
-            <Tafel
-              spalten={['11-1', '11-2'].map((titel) => ({
-                key: titel,
-                titel,
-                summe: '2',
-                leer: false,
-              }))}
-              block={() => null}
-            />
-            <Lang zeilen={40} />
-          </Akte>
+            nummer={Number(nummer)}
+            onNaechste={() => open(Number(nummer) + 1)}
+          />
         )
       }
       adresse={adresse}
@@ -137,11 +120,33 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
   );
 }
 
-const toggleFilter = (suche: URLSearchParams) => {
-  if (suche.has('offen')) suche.delete('offen');
-  else suche.set('offen', '1');
-  return suche;
-};
+function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => void }) {
+  const navigate = useNavigate();
+  const [bemerkung, setBemerkung] = useState('');
+  const { verwerfen } = useAkteEntwurf();
+  const save = (weiter?: () => void) =>
+    window.addEventListener('probe-gespeichert', () => verwerfen(weiter), { once: true });
+  return (
+    <Akte
+      titel={EINHEITEN[nummer]}
+      kopf="Sanitätsdienst, 0/1/5//6"
+      fuss={
+        <Taste haupt onClick={() => save()}>
+          Rückmeldung eintragen
+        </Taste>
+      }
+    >
+      <Feld name="Bemerkung" wert={bemerkung} onWert={setBemerkung} />
+      <Taste onClick={() => save(onNaechste)}>Eintragen und nächste</Taste>
+      <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>
+      <Tafel
+        spalten={['11-1', '11-2'].map((titel) => ({ key: titel, titel, summe: '2', leer: false }))}
+        block={() => null}
+      />
+      <Lang zeilen={40} />
+    </Akte>
+  );
+}
 
 const Lang = ({ zeilen }: { zeilen: number }) =>
   Array.from({ length: zeilen }, (_, i) => <p key={i}>Zeile {i + 1}</p>);

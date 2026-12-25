@@ -4,10 +4,14 @@ import { useRef } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { BlattArt } from './Blatt';
+import { goOhneDruck, usePlatzAdresse, type PlatzAdresse } from '../../routing/platzAdresse';
 import { useBlaetter } from './useBlaetter';
+
+let platz: PlatzAdresse;
 
 function start(art: BlattArt) {
   function Rahmen() {
+    platz = usePlatzAdresse('/kraefte');
     const rahmen = useRef<HTMLDivElement>(null);
     const { blatt, toggle } = useBlaetter(rahmen);
     return (
@@ -53,6 +57,22 @@ describe('Blätter des Rahmens', () => {
       expect(stand()).toBe('zu');
       await open();
       await act(() => router.navigate('/etb'));
+      expect(stand()).toBe('zu');
+    },
+  );
+
+  it.each(['module', 'alarme'] as const)(
+    '„%s“ bleibt, wenn eine Antwort die Akte dahinter wechselt oder schließt; Zurück schließt es',
+    async (art) => {
+      const router = start(art);
+      await open();
+      await act(async () => void goOhneDruck(() => platz.open('/kraefte/5')));
+      expect(router.state.location.pathname).toBe('/kraefte/5');
+      expect(stand()).toBe(art);
+      await act(async () => void goOhneDruck(() => platz.close()));
+      expect(router.state.location.pathname).toBe('/kraefte');
+      expect(stand()).toBe(art);
+      await act(() => router.navigate(-1));
       expect(stand()).toBe('zu');
     },
   );

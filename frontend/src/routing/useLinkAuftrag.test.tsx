@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate, type InitialEntry } from 'react-router';
 import type { ReactNode } from 'react';
+import { platzStand } from './platzAdresse';
 import { useLinkAuftrag } from './useLinkAuftrag';
 
-function wrapper(initial: string) {
+function wrapper(initial: InitialEntry) {
   return ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>
   );
@@ -85,5 +86,17 @@ describe('useLinkAuftrag (LLH-1361)', () => {
     await waitFor(() =>
       expect(result.current.location.search).toBe('?evakuierungsbezirk=5&ansicht=2'),
     );
+  });
+
+  it.each([
+    ['den der offenen Akte trägt er weiter', platzStand('/x', { herkunft: '/x', tiefe: 1 })],
+    ['jeder andere fällt weg wie bisher', { von: '/y' }],
+  ])('der `state` des Eintrags: %s', async (_, state) => {
+    const { result } = renderHook(useSonde, {
+      wrapper: wrapper({ pathname: '/x', search: '?einheit=5', state }),
+    });
+    act(() => result.current.a.weiter((p) => p.set('frage', 'offen')));
+    await waitFor(() => expect(result.current.location.search).toBe('?einheit=5&frage=offen'));
+    expect(result.current.location.state).toEqual('platzVon' in state ? state : null);
   });
 });

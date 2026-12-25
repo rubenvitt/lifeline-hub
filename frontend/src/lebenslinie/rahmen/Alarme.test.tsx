@@ -23,6 +23,8 @@ import { meHandler, server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { usePlatzAdresse } from '../../routing/platzAdresse';
+import { Akte, Seite, Taste, useAkteEntwurf } from '../bausteine';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -149,14 +151,14 @@ function Ort() {
   const { pathname } = useLocation();
   return <div data-testid="ort">{pathname}</div>;
 }
-async function renderRahmen(breite = 1440) {
+async function renderRahmen(breite = 1440, seite = <Ort />) {
   setzeViewportBreite(breite);
   const ergebnis = renderMitProviders(
     <ThemeModeProvider>
       <CommandPaletteProvider>
         <Routes>
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
-            <Route path="*" element={<Ort />} />
+            <Route path="*" element={seite} />
           </Route>
         </Routes>
       </CommandPaletteProvider>
@@ -660,5 +662,67 @@ describe('Alarmzeile unter dem Kopf', () => {
     await renderRahmen();
     await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
     expect(zeile()).toBeNull();
+  });
+});
+
+describe('Antwort auf ein Speichern hinter dem Blatt', () => {
+  const GRUND = '/einsaetze/7/etb';
+  let fertig: () => void;
+
+  function Neu({ weiter }: { weiter?: () => void }) {
+    const { verwerfen } = useAkteEntwurf();
+    const save = () => void new Promise<void>((r) => (fertig = r)).then(() => verwerfen(weiter));
+    return (
+      <Akte titel="Einheit bilden" kopf={null} fuss={<Taste onClick={save}>Speichern</Taste>}>
+        Angaben
+      </Akte>
+    );
+  }
+  /** Eine neue Seite, deren Akten an eigenen Adressen stehen. */
+  function Kraefte({ weiter }: { weiter?: string }) {
+    const { pathname } = useLocation();
+    const platz = usePlatzAdresse(GRUND);
+    const open = weiter ? () => platz.open(weiter) : undefined;
+    return (
+      <>
+        <Ort />
+        <Seite
+          titel="Kräfte"
+          form="tafel"
+          inhalt={<Taste onClick={() => platz.open(`${GRUND}/1`)}>Neu</Taste>}
+          platz={
+            pathname === `${GRUND}/1` ? (
+              <Neu key="neu" weiter={open} />
+            ) : (
+              pathname === `${GRUND}/2` && (
+                <Akte key="2" titel="San-Zug 2" kopf={null} fuss={null} children={null} />
+              )
+            )
+          }
+          adresse={platz}
+        />
+      </>
+    );
+  }
+
+  it.each([
+    ['schließt', undefined, GRUND],
+    ['öffnet die nächste', `${GRUND}/2`, `${GRUND}/2`],
+  ])('%s die Akte, die Alarme bleiben, bis jemand drückt', async (_, weiter, ziel) => {
+    alarme = [alarm(1)];
+    await renderRahmen(1440, <Kraefte weiter={weiter} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Neu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await openBlatt();
+    const gesehen = await within(blatt()!).findByRole('button', { name: 'Gesehen' });
+    act(() => gesehen.focus());
+    await act(async () => fertig());
+    await waitFor(() => expect(screen.getByTestId('ort').textContent).toBe(ziel));
+    expect(screen.queryByText('Angaben')).toBeNull();
+    expect(blatt()).toBeInTheDocument();
+    expect(gesehen).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(blatt()).toBeNull();
+    expect(zeichen()).toHaveFocus();
   });
 });

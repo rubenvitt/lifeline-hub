@@ -67,17 +67,32 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Link).
 - **Wer in einer Akte speichert oder verwirft, ruft danach `verwerfen()`** aus `useAkteEntwurf`
   (`bausteine/akteEntwurf.ts`); erst dann verlässt sie den Baum, und „Neu“ beginnt leer. Eine
-  `Angabe` räumt sich selbst auf. `verwerfen` schließt auch; `verwerfen(() => open(…))` geht statt
-  dessen weiter. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte` zeichnet.
+  `Angabe` räumt sich selbst auf. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte`
+  zeichnet. Wie es danach weitergeht:
+  - `verwerfen()` schließt.
+  - `verwerfen(() => open(pfad))` öffnet eine andere Akte; mit der Adresse der offenen beginnt diese
+    leer („Speichern und noch eine“).
+  - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
+- **`verwerfen` nie in den Optionen von `mutate` oder `mutateAsync`:** Schließt jemand vor der Antwort,
+  ruft TanStack die Rückrufe des einzelnen Aufrufs nicht, das Gespeicherte steht beim nächsten „Neu“
+  wieder da und geht ein zweites Mal hinaus. Es geht `useMutation({ onSuccess: () => verwerfen() })`
+  oder `await mutateAsync(…)` und danach `verwerfen()` (Wächter `verwerfen.guard.test.ts`).
+- **Eine Antwort schließt nichts, was davor steht:** Schritte aus `verwerfen` hat niemand gedrückt
+  (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
+  drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und
+  nicht nach einem weiteren `await`.
 - **Dass etwas eingegeben wurde, melden die Bausteine:** `Feld` und `Wahl` beim ersten Mal, `Angabe`,
   solange etwas offen ist. Ein neuer Baustein mit eigener Eingabe nimmt `useBegin`, Fremdes in der
   Akte `begin()` aus `useAkteEntwurf`; ohne das geht seine Eingabe beim Schließen still verloren.
+  Eine `Wahl`, die nur die Ansicht umschaltet oder sofort speichert, trägt `ohneEntwurf`.
 - **Offen und zu steht in der Adresse**, über `usePlatzAdresse` (`routing/platzAdresse.ts`) mit einer
   Kennung, nie einem Namen; die `Seite` bekommt es als `adresse`. Auf der Seite öffnet nur `open`: Ein
   Link daneben rollt sie nach oben und lässt Alarme davor stehen. Neu geladen kommt der Rollstand der
-  Liste trotz `?einheit=` wieder, außer ein Filter hat den Eintrag seither ersetzt. Liegt die Akte an einer
-  eigenen Route, muss sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe`
-  die Seite aus, mit Rollstand und Eingaben.
+  Liste trotz `?einheit=` wieder, auch nach einem Filter neben der offenen Akte; dafür schreibt ihn
+  die Seite über `routing/useAdressWert.ts` (oder `useAdressAenderung`), nie mit eigenem
+  `setSearchParams`, das nähme dem Eintrag den `state`. Liegt die Akte an einer eigenen Route, muss
+  sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe` die Seite aus, mit
+  Rollstand und Eingaben.
 - **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
   des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
   liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte (`open`), weicht es;

@@ -24,6 +24,9 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • ohne `scrollIntoView` in `Seite.tsx` → „Zeile im Bild“
 //  • ohne `raeume` in `Seite.tsx` → „hinter den Alarmen“
 //  • ohne die letzte Regel in `Seite.css` → „eine gefüllte Taste“
+//  • ohne `isOhneDruck` in `useBlaetter.ts` → „Antwort hinter den Alarmen“ (schließt)
+//  • `goOhneDruck` in `Seite.tsx` nur ruft → „Antwort hinter den Alarmen“ (beide)
+//  • ohne `keepPlatzStand` in `useLinkAuftrag.ts` → „nach einem Filter neben der Akte“
 
 let einsatzId: string;
 let konto: { benutzername: string; passwort: string };
@@ -78,6 +81,18 @@ const waitForData = (page: Page) =>
   page.evaluate(() => sessionStorage.setItem('probe-warten', '1'));
 const releaseData = (page: Page) =>
   page.evaluate(() => void window.dispatchEvent(new Event('probe-daten')));
+
+/** Der Filter der Liste; unter einer Akte am Handy schaltet ihn nur der Code. */
+async function filter(page: Page) {
+  await page.evaluate(() =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Nur offene')!.click(),
+  );
+  await expect(page).toHaveURL(/offen=1/);
+  // Die Adresse gilt schon vor dem Zeichnen; ein Neuladen dazwischen merkte sich keinen Rollstand.
+  await expect(
+    page.locator('button[aria-pressed="true"]', { hasText: 'Nur offene' }),
+  ).toBeAttached();
+}
 
 const box = async (ziel: Locator) => {
   const b = await ziel.boundingBox();
@@ -270,6 +285,90 @@ for (const weg of ['neu geladen', 'von einer anderen Seite zurück'] as const) {
   });
 }
 
+for (const [breite, dichte, weg] of [
+  [1440, 'kompakt', 'von einer anderen Seite zurück'],
+  [390, 'komfortabel', 'von einer anderen Seite zurück'],
+  [390, 'komfortabel', 'neu geladen'],
+] as const) {
+  test(`${breite} px: nach einem Filter neben der Akte hält der Rollstand auch ${weg}`, async ({
+    page,
+  }) => {
+    await open(page, breite, 844, dichte);
+    await waitForData(page);
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await expect.poll(() => rollstand(page)).toBe(900);
+    await einheit(page, 25).click();
+    const akte = page.getByRole('complementary', { name: 'Einheit 25' });
+    await expect(akte).toBeFocused();
+    await filter(page);
+    if (weg === 'neu geladen') await page.reload();
+    else {
+      await page.getByRole('button', { name: 'Zur anderen Seite' }).click();
+      await expect(inhalt(page)).toHaveCount(0);
+      await page.goBack();
+    }
+    await expect(inhalt(page)).toBeVisible();
+    await expect(einheit(page, 25)).toHaveCount(0);
+    await releaseData(page);
+    await expect(akte).toBeFocused();
+    // Neben der Liste bräche eine frühere Taste die Wiederherstellung ab, wie auf jeder Seite.
+    if (breite === 1440) await expect.poll(() => rollstand(page)).toBe(900);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/material\?offen=1$/);
+    await expect(einheit(page, 25)).toBeFocused();
+    expect(await rollstand(page)).toBe(900);
+  });
+}
+
+for (const [breite, dichte] of [
+  [1440, 'kompakt'],
+  [390, 'komfortabel'],
+] as const) {
+  for (const [taste, ziel, danach] of [
+    ['Rückmeldung eintragen', /\/material$/, null],
+    ['Eintragen und nächste', /\?einheit=15$/, 'Einheit 16'],
+  ] as const) {
+    test(`${breite} px, Antwort hinter den Alarmen, „${taste}“: Sie bleiben, bis jemand drückt`, async ({
+      page,
+    }) => {
+      await open(page, breite, 844, dichte);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await expect.poll(() => rollstand(page)).toBe(400);
+      await einheit(page, 15).click();
+      await page.getByRole('textbox', { name: 'Bemerkung' }).fill('Funk gestört');
+      await page.getByRole('button', { name: taste }).click();
+      const zeichen = page
+        .locator('[data-lfh="ll-rahmen-kopf"]')
+        .getByRole('button', { name: /^Alarme/ });
+      // Nicht `click()`: Playwright rollte dafür die Seite, obwohl der Kopf klebt.
+      const { x, y, width, height } = await box(zeichen);
+      await page.mouse.click(x + width / 2, y + height / 2);
+      const alarme = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+      await expect(alarme).toBeFocused();
+      await page.evaluate(() => void window.dispatchEvent(new Event('probe-gespeichert')));
+      await expect(page).toHaveURL(ziel);
+      await expect(page.locator('.ll-akte-titel', { hasText: /^Einheit 15$/ })).toHaveCount(0);
+      await expect(alarme).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(alarme).toHaveCount(0);
+      await expect(zeichen).toBeFocused();
+      if (danach) {
+        await expect(page.getByRole('complementary', { name: danach })).toBeVisible();
+        await page
+          .locator('.ll-platz')
+          .getByRole('button', { name: /^(Schließen|zurück)$/ })
+          .click();
+        await expect(einheit(page, 16)).toBeFocused();
+      }
+      await expect(platz(page)).toBeHidden();
+      expect(await rollstand(page)).toBe(400);
+      // Das Eingetragene ist gespeichert, nicht mehr Entwurf.
+      await einheit(page, 15).click();
+      await expect(page.getByRole('textbox', { name: 'Bemerkung' })).toHaveValue('');
+    });
+  }
+}
+
 test('neben einer verlinkten Akte und nach einem Filter rollt die Liste beim Öffnen nicht', async ({
   page,
 }) => {
@@ -279,11 +378,7 @@ test('neben einer verlinkten Akte und nach einem Filter rollt die Liste beim Öf
   await einheit(page, 15).click();
   await expect(page.getByRole('complementary', { name: 'Einheit 15' })).toBeFocused();
   expect(await rollstand(page)).toBe(400);
-  // Der Filter ersetzt den Eintrag und nimmt ihm den `state`.
-  await page.evaluate(() =>
-    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Nur offene')!.click(),
-  );
-  await expect(page).toHaveURL(/offen=1/);
+  await filter(page);
   await einheit(page, 17).click();
   await expect(page.getByRole('complementary', { name: 'Einheit 17' })).toBeFocused();
   expect(await rollstand(page)).toBe(400);

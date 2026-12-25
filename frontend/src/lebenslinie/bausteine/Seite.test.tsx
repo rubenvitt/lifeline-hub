@@ -1,4 +1,5 @@
 import { Suspense, use, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation, useNavigate } from 'react-router';
@@ -32,17 +33,34 @@ afterEach(() => schmal.remove());
 const EINHEITEN = ['San-Zug', 'Logistiktrupp'];
 
 /** Eine Erfassung im Platz: Was sie schickt, erledigt `save`. */
-function EinheitBilden({ save }: { save: () => Promise<void> }) {
+function EinheitBilden({ save, open }: { save: () => Promise<void>; open: (p: string) => void }) {
   const [name, setName] = useState('');
   const [abschnitt, setAbschnitt] = useState<string | null>(null);
+  const [zeichnung, setZeichnung] = useState('klein');
   const { verwerfen } = useAkteEntwurf();
+  const speichern = useMutation({ mutationFn: save, onSuccess: () => verwerfen() });
+  const ohneHaken = useMutation({ mutationFn: save });
+  const saveUnd = (weiter: () => void) => async () => {
+    await ohneHaken.mutateAsync();
+    verwerfen(weiter);
+  };
   return (
     <Akte
       titel="Einheit bilden"
       kopf={null}
       fuss={
         <>
-          <Taste onClick={() => void save().then(() => verwerfen())}>Speichern</Taste>
+          <Taste onClick={() => speichern.mutate()}>Speichern</Taste>
+          <Taste onClick={() => void ohneHaken.mutateAsync().then(() => verwerfen())}>
+            Sichern
+          </Taste>
+          <Taste onClick={() => void saveUnd(() => open('/kraefte?neu'))()}>
+            Speichern und noch eine
+          </Taste>
+          <Taste onClick={() => void saveUnd(() => open('/kraefte?einheit=1'))()}>
+            Speichern und öffnen
+          </Taste>
+          <Taste onClick={() => void saveUnd(() => undefined)()}>Speichern und bleiben</Taste>
           <Taste onClick={() => verwerfen()}>Verwerfen</Taste>
         </>
       }
@@ -53,6 +71,13 @@ function EinheitBilden({ save }: { save: () => Promise<void> }) {
         wert={abschnitt}
         optionen={['Nord', 'Süd'].map((text) => ({ wert: text, text }))}
         onWahl={setAbschnitt}
+      />
+      <Wahl
+        name="Zeichnung"
+        ohneEntwurf
+        wert={zeichnung}
+        optionen={['klein', 'groß'].map((text) => ({ wert: text, text }))}
+        onWahl={setZeichnung}
       />
     </Akte>
   );
@@ -107,7 +132,7 @@ function Kraefte({
       }
       platz={
         search === '?neu' ? (
-          <EinheitBilden key="neu" save={save} />
+          <EinheitBilden key="neu" save={save} open={open} />
         ) : (
           name !== undefined && (
             <Akte key={nummer} titel={name} kopf={null} fuss={null}>
@@ -318,6 +343,15 @@ describe('Eingaben einer geschlossenen Akte', () => {
     expect(isImBaum()).toBe(false);
   });
 
+  test('eine Wahl, die nur die Ansicht umschaltet, hält sie auch nicht', async () => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    await userEvent.click(screen.getByRole('radio', { name: 'groß' }));
+    expect(screen.getByRole('radio', { name: 'groß' })).toBeChecked();
+    await userEvent.click(taste('Schließen'));
+    expect(isImBaum()).toBe(false);
+  });
+
   test('eine übernommene oder abgebrochene Angabe hält sie nicht mehr', async () => {
     renderSeite();
     await userEvent.click(taste('San-Zug'));
@@ -409,6 +443,52 @@ describe('Eingaben einer geschlossenen Akte', () => {
     expect(name()).toHaveValue('');
   });
 
+  test.each(['Speichern', 'Sichern'])(
+    '„%s“, vor der Antwort geschlossen: „Neu“ beginnt danach leer',
+    async (wie) => {
+      let fertig!: () => void;
+      renderSeite('/kraefte', <Kraefte save={() => new Promise((r) => (fertig = r))} />);
+      await userEvent.click(taste('Neu'));
+      await userEvent.type(name(), 'San-Zug 2');
+      await userEvent.click(taste(wie));
+      await userEvent.click(taste('Schließen'));
+      expect(isImBaum()).toBe(true);
+      await act(async () => fertig());
+      expect(isImBaum()).toBe(false);
+      await userEvent.click(taste('Neu'));
+      expect(name()).toHaveValue('');
+    },
+  );
+
+  test('„Speichern und noch eine“ leert, auch mehrmals; Schließen führt zu „Neu“', async () => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    for (const einheit of ['San-Zug 2', 'San-Zug 3']) {
+      await userEvent.type(name(), einheit);
+      await userEvent.click(screen.getByRole('radio', { name: 'Nord' }));
+      await userEvent.click(taste('Speichern und noch eine'));
+      expect(akte('Einheit bilden')).toHaveFocus();
+      expect(name()).toHaveValue('');
+      expect(screen.getByRole('radio', { name: 'Nord' })).not.toBeChecked();
+      expect(adresse()).toBe('/kraefte?neu');
+    }
+    await userEvent.click(taste('Schließen'));
+    expect(adresse()).toBe('/kraefte');
+    expect(isImBaum()).toBe(false);
+    expect(taste('Neu')).toHaveFocus();
+  });
+
+  test('„Speichern und bleiben“ lässt alles stehen, hält die Akte aber nicht mehr', async () => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste('Speichern und bleiben'));
+    expect(name()).toHaveValue('San-Zug 2');
+    expect(adresse()).toBe('/kraefte?neu');
+    await userEvent.click(taste('Schließen'));
+    expect(isImBaum()).toBe(false);
+  });
+
   test('außerhalb einer Akte gerufen, sagt es der Haken sofort', () => {
     const stumm = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     function Falsch() {
@@ -422,6 +502,15 @@ describe('Eingaben einer geschlossenen Akte', () => {
 
 describe('Platz an Stelle des Inhalts', () => {
   beforeEach(() => document.head.append(schmal));
+
+  test('nach „Speichern und noch eine“ führt „zurück“ zu „Neu“', async () => {
+    renderSeite();
+    await userEvent.click(taste('Neu'));
+    await userEvent.click(taste('Speichern und noch eine'));
+    expect(akte('Einheit bilden')).toHaveFocus();
+    await userEvent.click(taste('zurück'));
+    expect(taste('Neu')).toHaveFocus();
+  });
 
   test('der Inhalt bleibt mit seinen Eingaben im Baum, ist aber weg', async () => {
     renderSeite();
@@ -586,6 +675,38 @@ describe('Alarme vor der Akte', () => {
     await userEvent.click(taste('Alarme 2'));
     await userEvent.click(taste('Öffnen /material'));
     expect(adresse()).toBe('/material');
+  });
+
+  test.each([
+    ['Speichern', '/kraefte', null],
+    ['Speichern und öffnen', '/kraefte?einheit=1', 'Logistiktrupp'],
+    ['Speichern und noch eine', '/kraefte?neu', 'Einheit bilden'],
+  ])('„%s“: Kommt die Antwort hinter den Alarmen, bleiben sie samt Fokus', async (...fall) => {
+    const [wie, ziel, danach] = fall;
+    let fertig!: () => void;
+    renderSeite('/kraefte', <Kraefte save={() => new Promise((r) => (fertig = r))} />);
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'San-Zug 2');
+    await userEvent.click(taste(wie));
+    await userEvent.click(taste('Alarme 2'));
+    // Ohne Druck: Zuletzt gedrückt bleibt „Alarme“, und dorthin soll die Akte nicht führen.
+    act(() => taste('Gesehen').focus());
+    await act(async () => fertig());
+    expect(adresse()).toBe(ziel);
+    expect(taste('Gesehen')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(alarme()).toBeNull();
+    expect(taste('Alarme 2')).toHaveFocus();
+    if (danach === null) {
+      expect(document.querySelector('.ll-seite .ll-akte')).toBeNull();
+      return;
+    }
+    expect(akte(danach)).toBeInTheDocument();
+    if (danach === 'Einheit bilden')
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+    // Niemand hat sie aufgedrückt: Schließen führt zu ihrer Zeile, sonst zu „Neu“.
+    await userEvent.click(taste('Schließen'));
+    expect(taste(danach === 'Logistiktrupp' ? danach : 'Neu')).toHaveFocus();
   });
 
   test('zusammen: Eingabe, Alarme davor, andere Akte, Schließen, Speichern', async () => {
