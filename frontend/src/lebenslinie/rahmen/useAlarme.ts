@@ -21,7 +21,9 @@ import { ungeseheneIds, useOffeneAlarme } from '../../alarm/offeneAlarme';
 import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
+import { useLiveUnterbrochen } from '../../live/liveStatusStore';
 import { serverJetztMs } from '../../offline/serveruhr';
+import { useOhneVerbindung } from '../../offline/verbindung';
 
 export interface Uebernahme {
   /** Je Sache eine; ein gebündelter Wechsel hat mehrere. */
@@ -61,7 +63,10 @@ export interface Alarme {
   ungesehen: readonly Alarm[];
   /** Alle offenen, auch über der Obergrenze der Abfrage. */
   zahl: number;
-  /** Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. */
+  /**
+   * Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. Ohne Verbindung oder
+   * Live-Strom kommt kein neuer an, dann ist jeder Stand `alt`.
+   */
   zustand: AlarmZustand;
   /** Wann die Liste zuletzt kam (Geräteuhr), 0 ohne Stand. */
   standUm: number;
@@ -107,6 +112,7 @@ export function useAlarme(einsatzId: number): Alarme {
   });
   useMinutenTakt();
   const jetzt = serverJetztMs();
+  const isGetrennt = [useOhneVerbindung(), useLiveUnterbrochen()].includes(true);
   const { eintraege } = useAlarmZone();
 
   const isOhneListe = isNichtGeladen(liste);
@@ -175,7 +181,7 @@ export function useAlarme(einsatzId: number): Alarme {
       ? 'nichtGeladen'
       : !daten
         ? 'laedt'
-        : isStandVeraltet(liste)
+        : isGetrennt || isStandVeraltet(liste)
           ? 'alt'
           : 'aktuell',
     standUm: daten ? liste.dataUpdatedAt : 0,

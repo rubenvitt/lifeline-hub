@@ -9,6 +9,7 @@ import type { OpenAlarm, OpenAlarms, UebernahmeAnzeige } from '../../api/types';
 import { zoneSetzen, type ZonenEintrag } from '../../alarm/alarmZoneSpeicher';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { AuthProvider, useAuth } from '../../auth/AuthContext';
+import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
 import { benutzerFixture } from '../../test/fixtures';
@@ -254,6 +255,19 @@ describe('useAlarme', () => {
     act(() => void client.invalidateQueries({ queryKey: einsatzKeys.alarme(7) }));
     await waitFor(() => expect(result.current.zustand).toBe('alt'));
     expect(result.current.offen).toHaveLength(1);
+  });
+
+  it('ohne Netz ist auch ein eben geladener Stand alt: „Kein Alarm“ weiß dann niemand', async () => {
+    const { result } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeOnline(false));
+    expect(result.current.zustand).toBe('alt');
+    act(() => setzeOnline(true));
+    expect(result.current.zustand).toBe('aktuell');
+    // Ohne Live-Strom kommt kein neuer Alarm an, auch wenn der Server antwortet.
+    act(() => setzeLiveStatusFuerTest('lost'));
+    expect(result.current.zustand).toBe('alt');
+    act(() => setzeLiveStatusFuerTest('idle'));
   });
 
   it('ein Unwetter lässt sich nicht übernehmen und endet mit „Gesehen“', async () => {
