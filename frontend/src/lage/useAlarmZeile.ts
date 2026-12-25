@@ -40,6 +40,7 @@ import {
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { listeEinheitenPerioden, ladeZeitachseGrenzwerte } from '../api/kraefteZeitachse';
 import { buildEinstufungen } from '../kraefte/zeitachse';
+import { useLiveUnterbrochen } from '../live/liveStatusStore';
 import {
   buildDienstQuelle,
   buildAlarmZeile,
@@ -75,6 +76,7 @@ export interface AlarmZeilenDaten extends AlarmZeilenInhalt {
 }
 
 export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten {
+  const liveUnterbrochen = useLiveUnterbrochen();
   const freigabenQ = useQuery({
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
@@ -270,5 +272,5 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
         ),
     ),
   };
-  return { ...buildAlarmZeile(quellen, jetzt), freigaben };
+  return { ...buildAlarmZeile(quellen, jetzt, { liveUnterbrochen }), freigaben };
 }

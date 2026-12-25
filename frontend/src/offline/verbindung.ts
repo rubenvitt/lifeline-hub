@@ -39,7 +39,21 @@ export function istVerbindungsfehler(fehler: unknown): boolean {
 let erreichbar = true;
 const hoerer = new Set<() => void>();
 
+const belegHoerer = new Set<(erreichbar: boolean) => void>();
+
+/**
+ * Hört auf JEDEN Beleg, auch ohne Wechsel des Zustands: Scheitert nur der Live-Strom, war der
+ * Server für die Abrufe nie weg (`live/liveVerbindung.ts`).
+ */
+export function beiServerBeleg(h: (erreichbar: boolean) => void): () => void {
+  belegHoerer.add(h);
+  return () => {
+    belegHoerer.delete(h);
+  };
+}
+
 export function meldeServerErreichbar(ja: boolean): void {
+  for (const h of belegHoerer) h(ja);
   if (erreichbar === ja) return;
   erreichbar = ja;
   for (const h of hoerer) h();

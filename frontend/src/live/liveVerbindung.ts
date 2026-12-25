@@ -1,4 +1,5 @@
 import { SITZUNG_WIEDERHERGESTELLT, meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
+import { beiServerBeleg } from '../offline/verbindung';
 
 /**
  * Verbindungsstatus des Live-Feeds, gemeldet per window-CustomEvent `lfh:live-status`, damit
@@ -12,6 +13,12 @@ export type LiveVerbindungsStatus = 'idle' | 'open' | 'connecting' | 'lost';
     bis {@link RECONNECT_STREUUNG}, damit Tabs nach einem Neustart verteilt zurückkommen (LFH-922). */
 const RECONNECT_BACKOFF_MS = [1000, 3000, 10000, 30000];
 const RECONNECT_STREUUNG = 0.5;
+
+/**
+ * Mindestabstand zum letzten Verbindungsversuch, wenn ein Beleg des Servers den Rückzug abkürzt:
+ * Ein Server, der beim Neustart schwankt, bekommt keine Versuche im Takt der Abrufe.
+ */
+export const SOFORT_MINDESTABSTAND_MS = 5000;
 
 /**
  * Schonfrist, bevor ein Neuverbinden des Browsers als „wird wiederhergestellt“ sichtbar wird
@@ -106,6 +113,10 @@ export interface LiveVerbindungOptionen {
  * - `onerror` bei CONNECTING → der Browser reconnectet selbst, `connecting` erst nach der
  *   {@link WIEDERAUFBAU_SCHONFRIST_MS}; bei CLOSED hat er aufgegeben (typisch 401) → sofort
  *   `lost`, Auth proben, dann Login-Flow (401) oder manueller Reconnect per Backoff.
+ * - Wartet sie nach CLOSED im Backoff und belegt ein gelungener Abruf den Server
+ *   (`offline/verbindung.ts`), verbindet sie sofort statt nach bis zu 45 s, frühestens
+ *   {@link SOFORT_MINDESTABSTAND_MS} nach dem letzten Versuch und einmal je Ausfall: Scheitert nur
+ *   der Strom, gilt danach wieder der Backoff; sonst triebe jeder Abruf einen Versuch.
  * - Beim Aufräumen meldet sie `idle`: die Betriebszeile bleibt global gemountet, und ohne `idle`
  *   stünde ein früheres `lost` nach dem Verlassen des Stroms weiter da.
  * - Ab dem `open` wacht {@link HEARTBEAT_TIMEOUT_MS} über die Leitung (LLH-1935): jedes Ereignis
@@ -129,6 +140,11 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   // (design.md D6): ab dem zweiten wartet der Neuaufbau gestaffelt.
   let silentStreak = 0;
   let aktuelle: EventSource | null = null;
+  let letzterVersuch = -Infinity;
+  /** Ende des laufenden Backoffs nach CLOSED. Die Staffel der Wache zählt nicht: ihr Weg öffnet. */
+  let backoffEnde: number | null = null;
+  /** Beleg des Servers seit dem Abriss: einer zählt je Ausfall, der nächste nach einem `open`. */
+  let beleg: 'offen' | 'gemeldet' | 'verbraucht' = 'offen';
   /** Hört nach einer 401 auf die Wiederherstellung der Sitzung (LLH-1770); `null` sonst. */
   let wiederherstellungAbmelden: (() => void) | null = null;
 
@@ -190,14 +206,38 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     const basis = RECONNECT_BACKOFF_MS[Math.min(backoffStufe, RECONNECT_BACKOFF_MS.length - 1)];
     const wartezeit = Math.round(basis * (1 + Math.random() * RECONNECT_STREUUNG));
     backoffStufe += 1;
-    backoffTimer = setTimeout(() => {
-      if (!abgebrochen) verbinde();
-    }, wartezeit);
+    backoffTimer = setTimeout(verbinde, wartezeit);
+    backoffEnde = performance.now() + wartezeit;
+    belegEinloesen();
   };
+
+  /** Zieht den nächsten Versuch vor, wenn ein Beleg vorliegt und der Backoff läuft. */
+  const belegEinloesen = () => {
+    if (beleg !== 'gemeldet' || backoffEnde === null) return;
+    const frueh = Math.max(performance.now(), letzterVersuch + SOFORT_MINDESTABSTAND_MS);
+    if (frueh >= backoffEnde) {
+      // Der Backoff ist ohnehin kürzer: Der Beleg bleibt für einen späteren, längeren.
+      beleg = 'offen';
+      return;
+    }
+    beleg = 'verbraucht';
+    if (backoffTimer) clearTimeout(backoffTimer);
+    backoffTimer = setTimeout(verbinde, frueh - performance.now());
+  };
+  const belegAbmelden = beiServerBeleg((erreichbar) => {
+    if (!erreichbar) beleg = 'offen';
+    else if (beleg === 'offen' && aktuelle?.readyState === EventSource.CLOSED) {
+      beleg = 'gemeldet';
+      belegEinloesen();
+    }
+  });
 
   const verbinde = () => {
     const quelle = new EventSource(opt.url);
     aktuelle = quelle;
+    letzterVersuch = performance.now();
+    backoffEnde = null;
+    if (beleg === 'gemeldet') beleg = 'offen';
     // Hat DIESE Quelle schon einmal geöffnet? Dann ist der nächste `open` ein Neuaufbau des
     // Browsers mit `Last-Event-ID`, kein neuer Strom.
     let quelleWarOffen = false;
@@ -254,6 +294,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
       startWatchdog();
       meldeStatus('open');
       backoffStufe = 0;
+      beleg = 'offen';
       if (ersterOpen) {
         ersterOpen = false;
         opt.beimErstenOpen?.(fehlversuchVorOpen);
@@ -308,6 +349,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   return () => {
     abgebrochen = true;
     pausierbare.delete(pausieren);
+    belegAbmelden();
     wiederherstellungAbmelden?.();
     if (backoffTimer) clearTimeout(backoffTimer);
     schonfristBeenden();

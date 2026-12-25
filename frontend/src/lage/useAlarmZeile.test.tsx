@@ -7,7 +7,8 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
+import { setzeLiveStatusFuerTest } from '../live/liveStatusStore';
 import { useAlarmZeile, ZAEHLER_TAKT_MS } from './useAlarmZeile';
 
 dayjs.extend(utc);
@@ -254,6 +255,38 @@ describe('useAlarmZeile (LLH-1743)', () => {
       await act(() => client.refetchQueries());
       await waitFor(() => expect(result.current.fehlend).toEqual(ALLE));
       expect(result.current.stand).toBe('unvollstaendig');
+    });
+
+    it.each(['lost', 'connecting'] as const)(
+      'steht der Live-Strom auf `%s`, fehlt die Live-Verbindung, auch wenn jeder Abruf glückt',
+      async (status) => {
+        const { result } = await ruhigGeladen([
+          { id: 1, status: 'vermisst', aktuelle_sichtung: null },
+        ]);
+        try {
+          act(() => setzeLiveStatusFuerTest('open'));
+          expect(result.current.stand).toBe('vollstaendig');
+          act(() => setzeLiveStatusFuerTest(status));
+          expect(result.current.stand).toBe('unvollstaendig');
+          expect(result.current.fehlend).toEqual(['Live-Verbindung']);
+          expect(result.current.eintraege.map((e) => e.text)).toEqual(['1 vermisst']);
+          act(() => setzeLiveStatusFuerTest('open'));
+          expect(result.current.stand).toBe('vollstaendig');
+        } finally {
+          act(() => setzeLiveStatusFuerTest('idle'));
+        }
+      },
+    );
+
+    it('meldet der Browser „offline“, fehlt die Live-Verbindung schon vor dem ersten Abruf', async () => {
+      const { result } = await ruhigGeladen();
+      try {
+        act(() => setzeOnline(false));
+        expect(result.current.fehlend).toContain('Live-Verbindung');
+      } finally {
+        act(() => setzeOnline(true));
+      }
+      await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     });
 
     it('die Einträge des alten Stands bleiben stehen, nur die gescheiterte Quelle fehlt', async () => {

@@ -188,6 +188,11 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   des Einsatzes nach, die an einem `istVerbindungsfehler` stehen, samt Freigaben und Einstellungen,
   gebündelt in einem Fenster. Ein Scheitern löst nie einen Abruf aus, vergebliche Versuche wachsen
   auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
+- **Ohne Live-Strom keine Ruhe:** Ist er unterbrochen (`useLiveUnterbrochen`, dieselbe Schwelle wie
+  OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
+  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Nach einem
+  geschlossenen Strom verbindet der erste gelungene Abruf ihn sofort neu statt nach bis zu 45 s
+  (`live/liveVerbindung.ts`): mit Mindestabstand und einmal je Ausfall.
 - **Was nur die Person auslöst, lädt nie von selbst:** Schreibt der Server einen Abruf ins
   Zugriffsprotokoll oder ist die Antwort ein Druckbeleg, steht der Key in `MANUAL_ONLY_KEYS`
   (`api/queryKeys.ts`). Der Client setzt ihm `meta.manualOnly`, ohne Retry, Fokus- und

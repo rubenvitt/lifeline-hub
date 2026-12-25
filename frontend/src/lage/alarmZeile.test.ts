@@ -215,6 +215,25 @@ describe('buildAlarmZeile (Spec lage-alarmzeile)', () => {
     });
   });
 
+  it('unterbrochene Live-Verbindung: nie Ruhe, auch nicht beim Laden; Einträge bleiben', () => {
+    expect(buildAlarmZeile(ruhig(), JETZT, { liveUnterbrochen: true })).toEqual({
+      eintraege: [],
+      stand: 'unvollstaendig',
+      fehlend: ['Live-Verbindung'],
+      gesperrt: [],
+    });
+    const q: AlarmQuellen = {
+      ...ruhig(),
+      vermisst: { zustand: 'daten', wert: 2 },
+      meldungen: { zustand: 'laden' },
+      rueckmeldung: { zustand: 'fehler' },
+    };
+    const z = buildAlarmZeile(q, JETZT, { liveUnterbrochen: true });
+    expect(z.stand).toBe('unvollstaendig');
+    expect(z.fehlend).toEqual(['Live-Verbindung', 'Rückmeldungen']);
+    expect(z.eintraege.map((e) => e.art)).toEqual(['vermisst']);
+  });
+
   it('ladende Quelle: lädt', () => {
     const q: AlarmQuellen = { ...ruhig(), meldungen: { zustand: 'laden' } };
     expect(buildAlarmZeile(q, JETZT).stand).toBe('laedt');
