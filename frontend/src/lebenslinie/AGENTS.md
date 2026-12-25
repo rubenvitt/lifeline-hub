@@ -110,18 +110,28 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
   Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
-  `useAlarmeImRahmen`. Ton und Browserhinweis kommen aus `alarm/`, sonst rufen alter und neuer Rahmen
-  in zwei Tabs doppelt.
+  `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer
+  Rahmen rufen gleich, und ihre Meldungen des Betriebssystems ersetzen sich über denselben `tag`. Der
+  Ton ruft je Tab, in beiden Rahmen.
 - **Gesehen ist nicht erledigt** (Regel 22): „Gesehen“ und „Öffnen“ leeren nur die Alarmzeile. Das
   Zeichen im Kopf zählt alle offenen und bleibt gefüllt, bis jeder jemanden hat; dann ist es umrandet.
+  Offen bleibt auch, was niemand übernehmen kann, bis seine Ursache weg ist: beim Server
+  `erledigt_at` (`ends_when_seen`, `src/AGENTS.md`, „Offene Alarme“), beim Unwetter das Ende der
+  Warnung (`wetter/offeneUnwetter.ts`). Wo „Ich übernehme das“ fehlt, sagt das Blatt, wodurch er endet.
+- **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über
+  `api/replaceDaten.ts`, nie über `setQueryData`. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
+  Antwort auf eine spätere Frage (`askedAt`) ihn kennt oder für erledigt erklärt.
 - **Ein unbekannter Stand ist keine Ruhe:** „Kein Alarm“ steht nur bei `zustand === 'aktuell'`. Ohne
-  Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf und der Grund im Blatt. Übernehmen,
-  Verlängern und Abgeben gehen nur mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
+  Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf, auch hinter einer Zahl, und der Grund im
+  Blatt; nach der Rückkehr gilt der Stand erst mit der Antwort. Für die Eingänge gilt dieselbe Weiche
+  (`isAlt` aus `useAlarmeImRahmen`). Sind die Übernahmen nicht aktuell, gilt jeder Alarm als einer
+  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Übernehmen, Verlängern und Abgeben gehen nur
+  mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
 - **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
-  solange es offen ist. Rückt trotzdem einer nach, nehmen seine Tasten 400 ms nichts an
+  solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem einer nach, nehmen seine Tasten 400 ms nichts an
   (`useBestaetigungsRiegel`).
 - **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
-  ersten Laden nachts in Dämmerung.
+  ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt

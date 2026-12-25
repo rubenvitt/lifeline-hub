@@ -4,7 +4,7 @@ import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { Stand, Taste } from '../bausteine';
 import { useAlarmeImRahmen } from './AlarmeContext';
-import { AlarmSeit, AlarmText } from './AlarmSatz';
+import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT } from './AlarmSatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
 import './Alarmzeile.css';
@@ -87,6 +87,9 @@ export function Alarmzeile({ licht, hand, isHandy }: AlarmzeileProps) {
         <span className="ll-alarmzeile-komma">, </span>
         <span className="ll-alarmzeile-seit">
           <AlarmSeit alarm={alarm} />
+          {zustand === 'alt' || zustand === 'nichtGeladen'
+            ? ', nicht aktuell'
+            : alarm.isBearbeiterUnbekannt && `, ${BEARBEITER_UNBEKANNT}`}
         </span>
       </span>
       {weitere > 0 && (

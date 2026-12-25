@@ -9,9 +9,11 @@ import type {
   OpenAlarm,
   UebernahmeAnzeige,
 } from '../../api/types';
+import { einsatzKeys } from '../../api/queryKeys';
 import { istStumm, setzeStumm } from '../../alarm/eingaengeStumm';
 import { oeffneEingaenge } from '../../alarm/eingaenge';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { queueLeerenFuerTests } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
 import { setzeUngewoehnlichSperre } from '../../components/ungewoehnlichRiegel';
@@ -74,6 +76,7 @@ const alarm = (id: number, rest: Partial<BenachrichtigungAnzeige> = {}): OpenAla
   }),
   older_unseen_ids: [],
   takeover_references: [{ reference_type: 'auftrag', reference_id: id * 10 }],
+  ends_when_seen: false,
 });
 const uebernahme = (rest: Partial<UebernahmeAnzeige> = {}): UebernahmeAnzeige => ({
   id: 5,
@@ -145,7 +148,10 @@ beforeEach(async () => {
     }),
   );
 });
-afterEach(() => setzeOnline(true));
+afterEach(() => {
+  setzeOnline(true);
+  act(() => setzeLiveStatusFuerTest('idle'));
+});
 
 function Ort() {
   const { pathname } = useLocation();
@@ -365,22 +371,151 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(e.getByRole('button', { name: 'Gesehen' })).toBeInTheDocument();
   });
 
-  it('ein Unwetter lässt sich nicht übernehmen, mit „Gesehen“ ist es weg', async () => {
-    await renderRahmen();
-    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent('lfh:unwetter-alarm', { detail: { titel: 'Unwetterwarnung: Orkan' } }),
-      );
-    });
+  it('ein Unwetter lässt sich nicht übernehmen und bleibt nach „Gesehen“, bis die Warnung endet', async () => {
+    const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+    let daten = [
+      {
+        stufe: 'extrem',
+        ereignis: 'ORKANBÖEN',
+        ueberschrift: 'Amtliche UNWETTERWARNUNG',
+        beginn: um(-60_000),
+        ende: um(3_600_000),
+      },
+    ];
+    server.use(
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          ort: { name: 'Hann. Münden' },
+          warnungen: { zustand: 'ok', abgerufen_at: um(-60_000), daten },
+          vorhersage: { zustand: 'ausfall' },
+        }),
+      ),
+    );
+    const { client } = await renderRahmen();
     await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen'));
     await openBlatt();
-    const e = await eintrag(/Unwetterwarnung: Orkan/);
+    const e = await eintrag(/Orkanböen/);
     expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
+    expect(e.getByText('endet mit der Warnung')).toBeInTheDocument();
     await userEvent.click(e.getByRole('button', { name: 'Gesehen' }));
+    await waitFor(() => expect(document.querySelector('.ll-alarmzeile')).toBeNull());
+    expect(await e.findByText(/von mir gesehen/)).toBeInTheDocument();
+    expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen');
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+    daten = [];
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
     await waitFor(() => expect(within(blatt()!).getByText('Kein Alarm.')).toBeInTheDocument());
-    // Der Fokus geht nicht mit dem Eintrag verloren.
-    expect(blatt()).toHaveFocus();
+  });
+
+  it('wer nicht übernehmen kann, liest, wodurch der Alarm endet', async () => {
+    alarme = [alarm(1), { ...alarm(2), takeover_references: [], ends_when_seen: true }];
+    einsatz = { ...einsatz, meine_rechte: rechteFuer('beobachter') };
+    await renderRahmen();
+    await openBlatt();
+    expect(
+      (await eintrag(/#10/)).getByText(
+        'endet, sobald alle quittiert haben oder der Auftrag vollzogen ist',
+      ),
+    ).toBeInTheDocument();
+    expect((await eintrag(/#20/)).getByText('endet mit „Gesehen“')).toBeInTheDocument();
+  });
+
+  it('wer es hat, ist nicht abrufbar: gefüllt, und es steht da; der letzte Stand heißt „zuletzt“', async () => {
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme()];
+    let isKaputt = true;
+    server.use(
+      http.get('/api/incidents/7/takeovers', () =>
+        isKaputt
+          ? HttpResponse.json({ error: 'x' }, { status: 500 })
+          : HttpResponse.json(uebernahmen),
+      ),
+    );
+    const { client } = await renderRahmen();
+    await waitFor(() =>
+      expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen, nicht abrufbar, wer es hat'),
+    );
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+    const zeile = document.querySelector('.ll-alarmzeile')!;
+    expect(zeile).toHaveAttribute('data-stand', 'offen');
+    expect(zeile).toHaveTextContent('nicht abrufbar, wer es hat');
+    await openBlatt();
+    const e = await eintrag(/#10/);
+    expect(e.getByText('nicht abrufbar, wer es hat')).toBeInTheDocument();
+    const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.uebernahmen(7) }));
+    isKaputt = false;
+    await laden();
+    expect(await e.findByText(`S3 seit ${gezeigt(-2)}`)).toBeInTheDocument();
+    isKaputt = true;
+    await laden();
+    expect(
+      await e.findByText(`nicht abrufbar, wer es hat, zuletzt S3 seit ${gezeigt(-2)}`),
+    ).toBeInTheDocument();
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('eine alte Liste mit Alarmen sagt auch sichtbar „nicht aktuell“, im Kopf und in der Zeile', async () => {
+    alarme = [alarm(1)];
+    verlauf = [benachrichtigung({ id: 3, stufe: 'hinweis', bezug_id: 30, titel: 'Neuer Auftrag' })];
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveTextContent(/1$/));
+    const eingaenge = await screen.findByRole('button', { name: 'Eingänge, 1 ungelesen' });
+    act(() => setzeLiveStatusFuerTest('lost'));
+    expect(zeichen()).toHaveTextContent(/1\s?\?$/);
+    expect(document.querySelector('.ll-alarmzeile')).toHaveTextContent('nicht aktuell');
+    expect(eingaenge).toHaveTextContent(/1\s?\?$/);
+    expect(eingaenge).toHaveAccessibleName('Eingänge, 1 ungelesen, Stand nicht aktuell');
+  });
+
+  it.each([
+    ['ohne Netz', () => setzeOnline(false), () => setzeOnline(true)],
+    [
+      'bei unterbrochenem Live-Strom',
+      () => setzeLiveStatusFuerTest('lost'),
+      () => setzeLiveStatusFuerTest('open'),
+    ],
+  ])('%s heißt es nie „Keine neuen Eingänge.“', async (_, trenne, verbinde) => {
+    await renderRahmen();
+    const b = await openBlatt();
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    act(trenne);
+    expect(b.queryByText('Keine neuen Eingänge.')).toBeNull();
+    expect(b.queryByText('Kein Alarm.')).toBeNull();
+    const eingaenge = screen.getByRole('button', { name: /^Eingänge/ });
+    expect(eingaenge).toHaveAccessibleName('Eingänge, Stand nicht aktuell');
+    expect(eingaenge).toHaveTextContent('?');
+    act(verbinde);
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+  });
+
+  it('„Noch dran“ und „Abgeben“ sind am Spiegel gesperrt und fehlen ohne Schreibrecht', async () => {
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme({ mine: true, role: 'S1' })];
+    einsatz = {
+      ...einsatz,
+      spiegel: {
+        gegenstelle: 'ELW 1 Musterstadt',
+        letzter_abgleich_at: zeit(0),
+        beendet: false,
+        antraege_ausstehend: 0,
+        antraege_abgelehnt: 0,
+        bruchstelle: 0,
+      },
+    };
+    server.use(http.get('/api/incidents/7/requests', () => HttpResponse.json([])));
+    const { unmount } = await renderRahmen();
+    await openBlatt();
+    let e = await eintrag(/#10/);
+    expect(await e.findByText(/Noch dran, Abgeben: Spiegel von ELW 1/)).toBeInTheDocument();
+    expect(e.queryByRole('button', { name: 'Abgeben' })).toBeNull();
+    unmount();
+    einsatz = { ...einsatz, spiegel: null, meine_rechte: rechteFuer('beobachter') };
+    await renderRahmen();
+    await openBlatt();
+    e = await eintrag(/#10/);
+    expect(await e.findByText(/S1 seit/)).toBeInTheDocument();
+    expect(e.queryByText(/Noch dran/)).toBeNull();
+    expect(e.queryByRole('button', { name: 'Abgeben' })).toBeNull();
   });
 
   it('rückt etwas nach, nimmt das Blatt 400 ms nichts an', async () => {
@@ -422,6 +557,42 @@ describe('Blatt „Alarme und Eingänge“', () => {
     );
     // Die gefüllte Taste ist sichtbar, nicht zugeklappt.
     expect(blatt()!.querySelector('.ll-taste-haupt')!.closest('details')).toBeNull();
+  });
+
+  it('die Gruppe sagt, wie viele jemand hat, und bleibt offen, auch wenn sie kleiner wird', async () => {
+    const nachreichen = () =>
+      act(() => void window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+    alarme = [1, 2, 3, 4, 5, 6].map((id) => alarm(id));
+    uebernahmen = [uebernahme(), uebernahme({ id: 6, reference_id: 20 })];
+    await renderRahmen();
+    const b = await openBlatt();
+    const klappe = (await b.findByText('Auftrag überfällig')).closest('details')!;
+    await waitFor(() =>
+      expect(klappe.querySelector('summary')).toHaveTextContent(
+        'Auftrag überfällig 6, 2 übernommen',
+      ),
+    );
+    await userEvent.click(klappe.querySelector('summary')!);
+    expect(klappe).toHaveAttribute('open');
+    const taste = (await eintrag(/#30/)).getByRole('button', { name: 'Gesehen' });
+    alarme = alarme.slice(1);
+    nachreichen();
+    await waitFor(() => expect(within(klappe).queryByText(/#10/)).toBeNull());
+    expect(taste).toBeInTheDocument();
+    expect(klappe).toBeInTheDocument();
+    expect(klappe).toHaveAttribute('open');
+  });
+
+  it('fünf einzelne klappen nicht zu, wenn ein sechster dazukommt', async () => {
+    alarme = [1, 2, 3, 4, 5].map((id) => alarm(id));
+    await renderRahmen();
+    await openBlatt();
+    const taste = (await eintrag(/#30/)).getByRole('button', { name: 'Gesehen' });
+    alarme = [...alarme, alarm(6)];
+    act(() => void window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+    await eintrag(/#60/);
+    expect(taste).toBeInTheDocument();
+    expect(taste.closest('details')).toBeNull();
   });
 
   it('kommt ein Alarm dazu, bleiben die Tasten am Ort', async () => {

@@ -13,6 +13,9 @@ export function AlarmText({ alarm }: { alarm: Alarm }) {
   return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text;
 }
 
+/** Wer einen Alarm hat, weiß gerade niemand: Dann gilt er als einer ohne Bearbeiter. */
+export const BEARBEITER_UNBEKANNT = 'nicht abrufbar, wer es hat';
+
 /** „seit 2104“, und ob er wieder ruft. */
 export function AlarmSeit({ alarm }: { alarm: Alarm }) {
   return (
