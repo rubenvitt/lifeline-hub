@@ -6,6 +6,7 @@ import {
   type Query,
 } from '@tanstack/react-query';
 import { ApiError, NetzFehler } from './client';
+import { trackFailures } from './frameQuery';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
 import {
   EINSATZ_KEYS,
@@ -58,6 +59,8 @@ function behandleFehler(fehler: unknown): void {
 type AppQueryMeta = {
   /** Nur die Person löst den Abruf aus: gesetzt je Key aus `MANUAL_ONLY_KEYS`, nie am Aufruf. */
   manualOnly?: boolean;
+  /** Der Einsatzrahmen hält die Abfrage, nicht die Seite (`api/frameQuery.ts`). */
+  frame?: boolean;
 };
 
 declare module '@tanstack/react-query' {
@@ -174,6 +177,8 @@ export function erzeugeQueryClient(
       },
     }),
   });
+  // Vor jedem Beobachter der Oberfläche, damit der Zähler steht, wenn sie ihn liest.
+  trackFailures(client.getQueryCache());
   // Ein Fetch-Erfolg hebt die Sperrmarke seines Bereichs wieder auf (design.md D6) und belegt,
   // dass der Server antwortet (design.md D7).
   fetchErfolgeVerfolgen(client, (key) => {

@@ -13,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { isSingleFrameFailure } from '../api/frameQuery';
 import { isEinsatzKey } from '../api/queryKeys';
 import { istVerbindungsfehler } from '../offline/verbindung';
 
@@ -25,6 +26,9 @@ type Deckung = readonly string[];
  * ihren alten Stand nach einem Verbindungsfehler weiter trägt. Zeigt die Seite selbst einen
  * (`SeitenStandVeraltet`, `StandVeraltetHinweis`), meldet der die Abfragen an, die er deckt; der im
  * Kopf spricht nur noch für die übrigen.
+ *
+ * Eine Abfrage, die nur der Einsatzrahmen hält, zählt erst nach dem zweiten vergeblichen Versuch
+ * (`api/frameQuery.ts`).
  */
 const EigenerHinweisKontext = createContext<((deckung: Deckung) => () => void) | null>(null);
 
@@ -42,7 +46,8 @@ const isVeraltet = (q: Query) =>
   isEinsatzKey(q.queryKey) &&
   q.state.status === 'error' &&
   q.state.data !== undefined &&
-  istVerbindungsfehler(q.state.error);
+  istVerbindungsfehler(q.state.error) &&
+  !isSingleFrameFailure(q);
 
 /**
  * Der Hinweis im Kopf: ob eine beobachtete Abfrage des Einsatzes alten Stand trägt, die kein

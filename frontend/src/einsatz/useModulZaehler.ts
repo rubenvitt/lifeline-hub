@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { listeAbloesungen } from '../api/abloesungen';
 import { geladeneDaten } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
@@ -223,28 +224,32 @@ export function useModulZaehler({ einsatzId, freigaben }: Args): ModulZaehlerMap
   const wetterAktiv = darfZaehlerZeigen('wetter-pegel', freigaben);
 
   const zaehler = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.modulZaehler(einsatzId),
     queryFn: () => ladeModulZaehler(einsatzId),
   });
   const abloesungen = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
     queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
     enabled: abloesungAktiv,
   });
   // Dieselbe Übersicht wie die Seite: ein Abruf, ein Cache-Fach.
   const betreuung = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.betreuung(einsatzId),
     queryFn: () => ladeBetreuung(einsatzId),
     enabled: betreuungAktiv,
   });
   // Dieselbe Übersicht wie Seite und Kennzahl „Evakuiert“ (LLH-1034).
   const evakuierung = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.evakuierung(einsatzId),
     queryFn: () => ladeEvakuierung(einsatzId),
     enabled: evakuierungAktiv,
   });
   // Dieselbe Abfrage wie Modulseite und Unwetterhinweis: ein Abruf je 5 min, ein Cache-Fach.
-  const wetter = useQuery({ ...wetterAbfrage(einsatzId), enabled: wetterAktiv });
+  const wetter = useQuery({ ...FRAME_QUERY, ...wetterAbfrage(einsatzId), enabled: wetterAktiv });
   // Eine abgelaufene Warnung fällt auch zwischen zwei Abrufen heraus.
   const wetterJetzt = useUnwetterUhr(wetterAktiv ? wetter.data?.warnungen : undefined);
   // Die Einstufung hängt an der Uhr: ohne Wecker bliebe der Zähler bei einer Schicht, die in die

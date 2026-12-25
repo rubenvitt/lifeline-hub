@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { ladeEinstellungen } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
@@ -37,6 +38,7 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
   const aktiv = benutzer != null && darfZaehlerZeigen('wetter-pegel', freigaben);
   // Auch im verdeckten Tab nachfragen: genau dort trägt die Desktop-Meldung den Hinweis.
   const { data } = useQuery({
+    ...FRAME_QUERY,
     ...wetterAbfrage(einsatzId),
     enabled: aktiv,
     refetchIntervalInBackground: true,
@@ -44,6 +46,7 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
   // Dasselbe Cache-Fach wie der `EinsatzAnzeigeProvider`: der Text entsteht erst, wenn Zeitzone
   // und Zeitformat des Einsatzes feststehen (oder ihr Abruf gescheitert ist).
   const einstellungen = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.einstellungen(einsatzId),
     queryFn: () => ladeEinstellungen(einsatzId),
   });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige, ModulFreigaben } from '../api/types';
@@ -91,6 +92,7 @@ export function useEinsatzRahmen(
   const arbeitsmodus = useArbeitsmodusZustand(einsatzId, isLebenslinie ? null : aktuellesModul);
 
   const einsatzQuery = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
   });
@@ -106,6 +108,7 @@ export function useEinsatzRahmen(
   // Modulfreigaben des Servers für die Navigation (LFH-669); derselbe Key wie in jeder Seite,
   // die Daten eines fremden Moduls lädt.
   const modulFreigabenQuery = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
   });

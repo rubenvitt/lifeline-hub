@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router';
 import { isNichtGeladen } from '../api/abrufZustand';
 import { meldeClientFehler } from '../api/clientFehler';
 import { ladeEinsatz, listeEinsaetze } from '../api/einsaetze';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -162,6 +163,7 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   });
   const vorgehalten = onlyEcht(liste?.find((e) => e.id === einsatzId));
   const einsatzQuery = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
     enabled: schalter && chooseNeu(benutzer, einsatzId, vorgehalten) === undefined,

@@ -1,13 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { apiGet } from '../api/client';
+import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys } from '../api/queryKeys';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
+import { FRAME_QUERY } from '../api/frameQuery';
 import EinsatzSeite from './EinsatzSeite';
 import { SeitenStandVeraltet, StandVeraltetHinweis } from './SeitenZustand';
 
@@ -86,5 +88,68 @@ describe('Hinweis über altem Stand', () => {
     await abrufen(() => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(VERALTET)).toBeNull();
+  });
+});
+
+// Rahmenabfragen laden auf jeder Seite, auch im Takt (Wetter): Ein einzelner Fehlversuch sagt über
+// die gezeigte Seite nichts und ließe überall einen Balken aufblitzen.
+describe('Abfrage, die nur der Rahmen hält', () => {
+  const RAHMEN_PFAD = '/api/incidents/7/weather';
+  const abfrage = {
+    queryKey: einsatzKeys.wetter(7),
+    queryFn: () => apiGet<string[]>(RAHMEN_PFAD),
+  };
+  function Rahmen({ children }: { children: ReactNode }) {
+    const q = useQuery({ ...abfrage, ...FRAME_QUERY });
+    return (
+      <>
+        <p>{q.data?.join(', ') ?? 'ohne Stand'}</p>
+        {children}
+      </>
+    );
+  }
+  function EigeneSeite() {
+    useQuery(abfrage);
+    return <EinsatzSeite titel="Wetter">Inhalt</EinsatzSeite>;
+  }
+  const antworte = (antwort: () => Response) => server.use(http.get(RAHMEN_PFAD, antwort));
+  const amGateway = () => new HttpResponse('<html>', { status: 502 });
+
+  async function imRahmen(seite: ReactNode, client?: QueryClient) {
+    antworte(() => HttpResponse.json(['Stand']));
+    const ergebnis = renderMitProviders(<Rahmen>{seite}</Rahmen>, { client });
+    await screen.findByText('Stand');
+    return () => act(() => ergebnis.client.refetchQueries({ queryKey: abfrage.queryKey }));
+  }
+
+  it('der erste Fehlversuch zeigt nichts, der zweite in Folge den Hinweis', async () => {
+    const abrufen = await imRahmen(<EinsatzSeite titel="Probe">Inhalt</EinsatzSeite>);
+    antworte(amGateway);
+    await abrufen();
+    expect(screen.queryByText(VERALTET)).toBeNull();
+    // Ein Erfolg dazwischen beginnt die Zählung neu.
+    antworte(() => HttpResponse.json(['Stand']));
+    await abrufen();
+    antworte(amGateway);
+    await abrufen();
+    expect(screen.queryByText(VERALTET)).toBeNull();
+
+    await abrufen();
+    expect(await screen.findByText(VERALTET)).toBeVisible();
+  });
+
+  it('auf der eigenen Seite der Abfrage steht der Hinweis sofort', async () => {
+    const abrufen = await imRahmen(<EigeneSeite />);
+    antworte(amGateway);
+    await abrufen();
+    expect(await screen.findByText(VERALTET)).toBeVisible();
+  });
+
+  it('Wiederholungen desselben Abrufs zählen als Versuche', async () => {
+    const client = erzeugeQueryClient({ queries: { retry: 1, retryDelay: 0 } });
+    const abrufen = await imRahmen(<EinsatzSeite titel="Probe">Inhalt</EinsatzSeite>, client);
+    antworte(() => HttpResponse.error());
+    await abrufen();
+    expect(await screen.findByText(VERALTET)).toBeVisible();
   });
 });

@@ -179,7 +179,11 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
   Seite im Kopf (`components/standHinweis.ts`); eine Seite baut ihn nur selbst ein, wenn er näher an
   ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
-  Kopf schweigt nur für diese. Der Datenstand eines Kopfs mit mehreren Quellen ist `gemeinsamerDatenstand`.
+  Kopf schweigt nur für diese. Was nur der Einsatzrahmen abfragt, trägt `FRAME_QUERY`
+  (`api/frameQuery.ts`) und zählt erst nach dem zweiten vergeblichen Versuch in Folge, sonst
+  blitzte der Hinweis auf jeder Seite auf; eine Abfrage der Seite zählt sofort. Wächter:
+  `einsatz/frameQuery.guard.test.tsx`. Der Datenstand eines Kopfs mit mehreren Quellen ist
+  `gemeinsamerDatenstand`.
 - **Öffnet der Live-Strom erst nach einem Fehlversuch**, gleicht er voll ab, samt Freigaben und
   Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des Kaltstarts sind dann mit
   gescheitert, und kein Ereignis holte sie nach.

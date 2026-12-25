@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { geladeneDaten } from '../api/abrufZustand';
 import { ladeGefahrengebiete } from '../api/gefahren';
 import { ladeModulZaehler } from '../api/modulZaehler';
@@ -47,6 +48,7 @@ export function useAktiveWarnung({ einsatzId, freigaben, freigabenGescheitert }:
   const wetterFrei = WETTER_MODUL !== undefined && istModulFreigegeben(WETTER_MODUL, freigaben);
 
   const hoechsteWarnstufe = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.gefahrengebiete(einsatzId),
     queryFn: () => ladeGefahrengebiete(einsatzId),
     enabled: gefahrenFrei,
@@ -54,12 +56,14 @@ export function useAktiveWarnung({ einsatzId, freigaben, freigabenGescheitert }:
   }).data;
 
   const bestaetigungUeberfaellig = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.modulZaehler(einsatzId),
     queryFn: () => ladeModulZaehler(einsatzId),
     select: (z) => z.meldungen?.bestaetigung_ueberfaellig,
   }).data;
 
   const wetter = useQuery({
+    ...FRAME_QUERY,
     ...wetterAbfrage(einsatzId),
     enabled: wetterFrei,
     select: (w) => w.warnungen,

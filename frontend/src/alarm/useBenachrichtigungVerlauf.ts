@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { ladeBenachrichtigungVerlauf } from '../api/benachrichtigungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungEreignis, BenachrichtigungVerlauf } from '../api/types';
@@ -22,6 +23,7 @@ import { aktuelleSpeicherKennung } from '../auth/identitaet';
 export function useBenachrichtigungVerlauf(einsatzId: number) {
   const benutzerId = useAuthOptional()?.benutzer?.id;
   return useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId),
     queryFn: async () => {
       const verlauf = await ladeBenachrichtigungVerlauf(einsatzId);
