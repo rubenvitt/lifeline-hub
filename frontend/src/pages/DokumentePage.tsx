@@ -497,7 +497,10 @@ export default function DokumentePage() {
           {darfSchreiben && <EingangFlaeche einsatzId={einsatzId} eingaenge={offeneEingaenge} />}
           {legtInDenEingang && <MeineEingaenge eingaenge={eingaenge} />}
           {standVeraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void dokumenteQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.dokumente(einsatzId)]}
+              onWiederholen={() => void dokumenteQuery.refetch()}
+            />
           )}
           <Datensicht
             bezeichnung="Dokumente"

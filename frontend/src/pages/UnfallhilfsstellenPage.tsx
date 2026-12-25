@@ -253,7 +253,12 @@ export default function UnfallhilfsstellenPage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void uhsQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.uhs(einsatzId)]}
+              onWiederholen={() => void uhsQuery.refetch()}
+            />
+          )}
           <KatalogTabelle<Uhs>
             rowKey="id"
             loading={uhsQuery.isLoading}

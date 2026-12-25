@@ -595,7 +595,10 @@ export default function ErinnerungenPage() {
       )}
       {listenZustand === 'veraltet' && (
         <div style={{ marginBottom: token.marginSM }}>
-          <SeitenStandVeraltet onWiederholen={erneutAbrufen} />
+          <SeitenStandVeraltet
+            deckt={[einsatzKeys.erinnerungenPhase(einsatzId, ansicht)]}
+            onWiederholen={erneutAbrufen}
+          />
         </div>
       )}
       {listenZustand === 'laden' ? (

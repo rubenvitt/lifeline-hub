@@ -1777,9 +1777,9 @@ function HinweisBeispiel() {
       </div>
       <Alert type="info" showIcon title="Zeitachse: kein Status trägt ein Ereignis" />
       <Alert type="success" showIcon title="Lagebericht 3 freigegeben" />
-      <SeitenStandVeraltet onWiederholen={nichts} />
+      <SeitenStandVeraltet deckt={[]} onWiederholen={nichts} />
       {/* Kompakt für die Standzeile eines Baums mit Schleuse (LLH-1927). */}
-      <StandVeraltetHinweis onWiederholen={nichts} />
+      <StandVeraltetHinweis deckt={[]} onWiederholen={nichts} />
       <SpeicherFehler fehler={new NetzFehler()} />
     </div>
   );

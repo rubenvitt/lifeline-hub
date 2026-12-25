@@ -5,7 +5,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -18,7 +17,7 @@ import './EinsatzSeite.css';
 import Datenstand from './Datenstand';
 import FensterRahmen from './FensterRahmen';
 import { StandVeraltetBalken } from './SeitenZustand';
-import { EigenerHinweisProvider, useVeralteterStand } from './standHinweis';
+import { EigenerHinweisProvider, useKopfStandHinweis } from './standHinweis';
 import { MenueAusloeser } from './MenueAusloeser';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
@@ -608,13 +607,7 @@ export default function EinsatzSeite({
   const { token, rollen: farben } = useRollen();
   const aktionenRef = useRef<HTMLDivElement>(null);
   // „Stand womöglich veraltet“ für alle Seiten hier, statt in jeder einzeln (`standHinweis.ts`).
-  const { veraltet, nachladen } = useVeralteterStand();
-  const [eigeneHinweise, setEigeneHinweise] = useState(0);
-  const eigenerHinweis = useCallback(() => {
-    setEigeneHinweise((n) => n + 1);
-    return () => setEigeneHinweise((n) => n - 1);
-  }, []);
-  const standHinweis = veraltet && eigeneHinweise === 0;
+  const standHinweis = useKopfStandHinweis();
   // Klebt der Seitenkopf, zählt er zum Rahmen über dem Inhalt (zjt7c073 D2/D3). Mit
   // `fensterInhalt` steckt er in `FensterRahmen` in einem eigenen Wrapper, der sein Containing
   // Block ist: kleben kann er dort nicht, also meldet er sich auch nicht als Rahmenquelle.
@@ -789,7 +782,7 @@ export default function EinsatzSeite({
           </Knopfreihe>
         )}
       </div>
-      {(beschreibung || hinweis || standHinweis) && (
+      {(beschreibung || hinweis || standHinweis.veraltet) && (
         // Haken für den Druck (LFH-893): eine Druckwurzel kann Beschreibung und Hinweis samt Hülle
         // ausblenden — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene Seite.
         <div data-lfh="seiten-beschreibung" style={koerperStil}>
@@ -799,9 +792,9 @@ export default function EinsatzSeite({
             </div>
           )}
           {hinweis && <div style={{ marginBottom: token.marginLG }}>{hinweis}</div>}
-          {standHinweis && (
+          {standHinweis.veraltet && (
             <div style={{ marginBottom: token.marginLG }}>
-              <StandVeraltetBalken onWiederholen={nachladen} />
+              <StandVeraltetBalken onWiederholen={standHinweis.nachladen} />
             </div>
           )}
         </div>
@@ -817,7 +810,7 @@ export default function EinsatzSeite({
   // Die WURZEL ist vollbreit (sonst reichte die Kopfleiste nur so weit wie die Lesebreite);
   // `breite` gilt nur dem Inhalt darunter. Linksbündig: Seiten sind an der Navigation verankert.
   return (
-    <EigenerHinweisProvider value={eigenerHinweis}>
+    <EigenerHinweisProvider value={standHinweis.anmelden}>
       <div ref={seitenWurzel}>
         {fensterInhalt != null ? (
           <FensterRahmen kopf={kopf} mindestHoehe={fensterInhalt.mindestHoehe}>

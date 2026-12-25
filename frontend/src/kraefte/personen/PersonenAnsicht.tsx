@@ -1058,7 +1058,10 @@ export default function PersonenAnsicht() {
             ) : (
               <>
                 {standVeraltet && (
-                  <SeitenStandVeraltet onWiederholen={() => void epQuery.refetch()} />
+                  <SeitenStandVeraltet
+                    deckt={[einsatzKeys.personal(einsatzId)]}
+                    onWiederholen={() => void epQuery.refetch()}
+                  />
                 )}
                 <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
                   <Fragezeile fragen={lage.fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />

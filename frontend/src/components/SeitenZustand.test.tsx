@@ -374,7 +374,7 @@ describe('istNichtGefunden', () => {
 describe('SeitenStandVeraltet', () => {
   it('sagt, dass der gezeigte Stand alt ist, und bietet den erneuten Abruf', async () => {
     const wiederholen = vi.fn();
-    renderMitProviders(<SeitenStandVeraltet onWiederholen={wiederholen} />);
+    renderMitProviders(<SeitenStandVeraltet deckt={[]} onWiederholen={wiederholen} />);
 
     const banner = screen.getByRole('alert');
     expect(banner).toHaveTextContent('Aktualisierung fehlgeschlagen · Stand womöglich veraltet');
@@ -387,7 +387,7 @@ describe('SeitenStandVeraltet', () => {
     // Kein „Stand von HH:MM": das koppelte das geteilte Primitiv an `AnzeigeKonventionenContext`
     // samt Zeitzonen-Falle, für jeden Konsumenten zugleich. Handlungsleitend ist der Knopf. Eine
     // Konsumentenzahl steht hier bewusst nicht — sie veraltete still.
-    renderMitProviders(<SeitenStandVeraltet onWiederholen={vi.fn()} />);
+    renderMitProviders(<SeitenStandVeraltet deckt={[]} onWiederholen={vi.fn()} />);
 
     expect(screen.getByRole('alert').textContent).not.toMatch(/\d{1,2}:\d{2}/);
   });

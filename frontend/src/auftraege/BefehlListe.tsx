@@ -288,6 +288,7 @@ export default function BefehlListe({
             ? {
                 text: 'Befehle konnten nicht geladen werden',
                 ursache: befehleQuery.error,
+                deckt: [einsatzKeys.befehle(einsatzId)],
                 onWiederholen: () => void befehleQuery.refetch(),
               }
             : null

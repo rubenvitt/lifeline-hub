@@ -3,7 +3,7 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import { Paneel, Stapel, Textstufe } from '../components/instrument';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -275,9 +275,13 @@ export default function EinheitDetailPage() {
   }
 
   /** Hinweis über einem Stand, dessen Neuabruf scheiterte (LLH-1975); `null` ohne Anlass. */
-  const standVeraltet = (...queries: { isError: boolean; refetch: () => unknown }[]) =>
+  const standVeraltet = (
+    listenKey: QueryKey,
+    ...queries: { isError: boolean; refetch: () => unknown }[]
+  ) =>
     queries.some((q) => q.isError) ? (
       <SeitenStandVeraltet
+        deckt={[einsatzKeys.einsatz(einsatzId), listenKey]}
         onWiederholen={() => {
           for (const q of queries) if (q.isError) void q.refetch();
         }}
@@ -293,7 +297,11 @@ export default function EinheitDetailPage() {
         einheit={aufgeloest}
         rechte={buildEinheitRechte(false, freigaben, einsatzQuery.data)}
         stand={aufgeloesteQuery.dataUpdatedAt}
-        hinweis={standVeraltet(einsatzQuery, aufgeloesteQuery)}
+        hinweis={standVeraltet(
+          einsatzKeys.einheitenAufgeloeste(einsatzId),
+          einsatzQuery,
+          aufgeloesteQuery,
+        )}
       />
     );
   }
@@ -325,7 +333,7 @@ export default function EinheitDetailPage() {
       einheit={aktuell}
       einheiten={einheiten}
       einheitenStand={einheitenQuery.dataUpdatedAt}
-      standVeraltet={standVeraltet(einsatzQuery, einheitenQuery)}
+      standVeraltet={standVeraltet(einsatzKeys.einheiten(einsatzId), einsatzQuery, einheitenQuery)}
       feldmarke={feldmarke}
     />
   );

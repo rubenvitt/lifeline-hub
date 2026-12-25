@@ -1510,7 +1510,10 @@ export default function PersonenPage() {
         >
           <div style={{ minWidth: 0 }}>
             {standVeraltet && (
-              <SeitenStandVeraltet onWiederholen={() => void personenQuery.refetch()} />
+              <SeitenStandVeraltet
+                deckt={[einsatzKeys.personen(einsatzId)]}
+                onWiederholen={() => void personenQuery.refetch()}
+              />
             )}
             {/* Unter `xl` steht die Seitenleiste unter allen Zeilen; die Lagezahl bleibt hier im
                 ersten Bildschirm (LFH-963). Ab `xl` steht die Seitenleiste daneben. */}

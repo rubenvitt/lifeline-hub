@@ -303,6 +303,7 @@ describe('ListeDetail — Zustände', () => {
         fehler={{
           ursache: new Error('Netz weg'),
           text: 'Objekte nicht geladen',
+          deckt: [],
           onWiederholen: wiederholen,
         }}
       />,
@@ -316,7 +317,12 @@ describe('ListeDetail — Zustände', () => {
     rendere(
       <Harness
         eintraege={[A, B]}
-        fehler={{ ursache: new Error('x'), text: 'Objekte nicht geladen', onWiederholen: () => {} }}
+        fehler={{
+          ursache: new Error('x'),
+          text: 'Objekte nicht geladen',
+          deckt: [],
+          onWiederholen: () => {},
+        }}
       />,
     );
     expect(screen.getByRole('button', { name: 'Objekt 1: Alpha' })).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { Alert, Button, theme } from 'antd';
+import type { QueryKey } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
@@ -318,7 +319,12 @@ export function SeitenSackgasse({
 /** Wortlaut von {@link SeitenStandVeraltet}; die kompakte Form trägt ihn im Titel. */
 const STAND_VERALTET_GANZ = 'Aktualisierung fehlgeschlagen · Stand womöglich veraltet';
 
-interface SeitenStandVeraltetProps {
+export interface SeitenStandVeraltetProps {
+  /**
+   * Schlüssel genau der Abfragen, für die der Hinweis spricht. Trägt eine andere Abfrage der Seite
+   * alten Stand, steht der Hinweis zusätzlich im Kopf (`standHinweis.ts`).
+   */
+  deckt: readonly QueryKey[];
   onWiederholen: () => void;
 }
 
@@ -334,13 +340,15 @@ interface SeitenStandVeraltetProps {
  * Eine Seite in `EinsatzSeite` braucht ihn nicht selbst: Fehlt er, steht er dort im Kopf
  * (`standHinweis.ts`). Selbst zeigt ihn, wer ihn näher an der Liste haben will.
  */
-export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps) {
-  useEigenerHinweis();
+export function SeitenStandVeraltet({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
   return <StandVeraltetBalken onWiederholen={onWiederholen} />;
 }
 
 /** Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. */
-export function StandVeraltetBalken({ onWiederholen }: SeitenStandVeraltetProps) {
+export function StandVeraltetBalken({
+  onWiederholen,
+}: Pick<SeitenStandVeraltetProps, 'onWiederholen'>) {
   return (
     <Alert
       type="warning"
@@ -360,8 +368,8 @@ export function StandVeraltetBalken({ onWiederholen }: SeitenStandVeraltetProps)
  * Verschwindet der Hinweis nach geglücktem Abruf, ginge der Fokus mit dem Knopf auf `body`; der
  * Aufrufer setzt ihn in `onWiederholen` vorher auf seine Standzeile (WCAG 2.4.3).
  */
-export function StandVeraltetHinweis({ onWiederholen }: SeitenStandVeraltetProps) {
-  useEigenerHinweis();
+export function StandVeraltetHinweis({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
   const { token } = useRollen();
   return (
     <span

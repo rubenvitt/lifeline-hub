@@ -138,7 +138,10 @@ export default function EvakuierungPage() {
       ) : (
         <>
           {veraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void evakuierungQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.evakuierung(einsatzId)]}
+              onWiederholen={() => void evakuierungQuery.refetch()}
+            />
           )}
           <EvakuierungKennzahlen bezirke={bezirke} ladend={ladend} />
           <BezirkTabelle

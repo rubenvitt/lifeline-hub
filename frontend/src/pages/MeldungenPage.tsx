@@ -1291,7 +1291,10 @@ export default function MeldungenPage() {
       <div onClickCapture={schliesseHinweis}>
         {listenZustand === 'veraltet' && (
           <div style={{ marginBottom: token.marginSM }}>
-            <SeitenStandVeraltet onWiederholen={erneutAbrufen} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.meldungenPhase(einsatzId, ansicht, richtungsKey)]}
+              onWiederholen={erneutAbrufen}
+            />
           </div>
         )}
         {listenZustand === 'laden' ? (

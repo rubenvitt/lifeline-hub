@@ -14,6 +14,8 @@ import { SeitenStandVeraltet, StandVeraltetHinweis } from './SeitenZustand';
 const PFAD = '/api/incidents/7/persons';
 const VERALTET = /Stand womöglich veraltet/;
 
+const DECKT = [einsatzKeys.personen(7)];
+
 /** Eine Seite ohne eigenen Hinweis; `eigener` ist der Hinweis, den eine Seite selbst zeigt. */
 function Seite({ eigener }: { eigener?: ReactNode }) {
   const q = useQuery({ queryKey: einsatzKeys.personen(7), queryFn: () => apiGet<string[]>(PFAD) });
@@ -57,13 +59,26 @@ describe('Hinweis über altem Stand', () => {
   );
 
   it.each([
-    ['Balken', <SeitenStandVeraltet key="b" onWiederholen={() => {}} />],
-    ['Standzeile', <StandVeraltetHinweis key="s" onWiederholen={() => {}} />],
+    ['Balken', <SeitenStandVeraltet key="b" deckt={DECKT} onWiederholen={() => {}} />],
+    ['Standzeile', <StandVeraltetHinweis key="s" deckt={DECKT} onWiederholen={() => {}} />],
   ])('zeigt die Seite selbst einen Hinweis (%s), steht er nur einmal da', async (_f, eigener) => {
     const { abrufen } = await geladen(eigener);
     await abrufen(() => HttpResponse.error());
     expect(await screen.findAllByText(VERALTET)).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Erneut abrufen' })).toHaveLength(1);
+  });
+
+  it('deckt der eigene Hinweis eine andere Abfrage, spricht der Kopf für die übrige', async () => {
+    const { abrufen } = await geladen(
+      <SeitenStandVeraltet deckt={[einsatzKeys.tiere(7)]} onWiederholen={() => {}} />,
+    );
+    await abrufen(() => HttpResponse.error());
+    expect(await screen.findAllByText(VERALTET)).toHaveLength(2);
+
+    // Der Knopf im Kopf holt, was der eigene Hinweis nicht deckt.
+    server.use(http.get(PFAD, () => HttpResponse.json(['neuer Stand'])));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Erneut abrufen' })[0]);
+    expect(await screen.findByText('neuer Stand')).toBeVisible();
   });
 
   it('nach einer Ablehnung des Servers steht kein „Stand veraltet“', async () => {

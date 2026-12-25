@@ -236,7 +236,12 @@ export default function EvakuierungsbezirkPage() {
         )
       }
     >
-      {veraltet && <SeitenStandVeraltet onWiederholen={() => void evakuierungQuery.refetch()} />}
+      {veraltet && (
+        <SeitenStandVeraltet
+          deckt={[einsatzKeys.evakuierung(einsatzId)]}
+          onWiederholen={() => void evakuierungQuery.refetch()}
+        />
+      )}
       <BezirkKennzahlen bezirk={bezirk} />
       <div
         style={{

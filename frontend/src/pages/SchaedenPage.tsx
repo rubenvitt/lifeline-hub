@@ -516,7 +516,10 @@ export default function SchaedenPage() {
       ) : (
         <>
           {standVeraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void schaedenQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[seitenKey]}
+              onWiederholen={() => void schaedenQuery.refetch()}
+            />
           )}
 
           <Datensicht

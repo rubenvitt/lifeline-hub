@@ -178,7 +178,8 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über
   `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
   Seite im Kopf (`components/standHinweis.ts`); eine Seite baut ihn nur selbst ein, wenn er näher an
-  ihre Liste soll. Der Datenstand eines Kopfs mit mehreren Quellen ist `gemeinsamerDatenstand`.
+  ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
+  Kopf schweigt nur für diese. Der Datenstand eines Kopfs mit mehreren Quellen ist `gemeinsamerDatenstand`.
 - **Öffnet der Live-Strom erst nach einem Fehlversuch**, gleicht er voll ab, samt Freigaben und
   Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des Kaltstarts sind dann mit
   gescheitert, und kein Ereignis holte sie nach.

@@ -163,8 +163,10 @@ export default function AuftraegeListe({
   // Offene und abgeschlossene Aufträge getrennt vom Server (LFH-1071, design.md D1/D5): die offenen
   // ungeblättert, die abgeschlossenen seitenweise und erst in ihrer Ansicht. Ohne Platzhalter
   // zeigte ein Filterwechsel für die Dauer des Requests „Keine Aufträge“.
+  const phasenKey = (phase: 'offen' | 'abgeschlossen') =>
+    einsatzKeys.auftraegePhase(einsatzId, phase, richtungsKey, empfaengerKey, suche);
   const offeneQuery = useQuery({
-    queryKey: einsatzKeys.auftraegePhase(einsatzId, 'offen', richtungsKey, empfaengerKey, suche),
+    queryKey: phasenKey('offen'),
     queryFn: () => listeOffeneAuftraege(einsatzId, filter),
     placeholderData: (prev) => prev,
   });
@@ -177,13 +179,7 @@ export default function AuftraegeListe({
   // Ein Ereignis lädt nur die schon geladenen Seiten neu; die Cursor rechnet TanStack dabei aus
   // den frischen Seiten nach.
   const abgeschlosseneQuery = useInfiniteQuery({
-    queryKey: einsatzKeys.auftraegePhase(
-      einsatzId,
-      'abgeschlossen',
-      richtungsKey,
-      empfaengerKey,
-      suche,
-    ),
+    queryKey: phasenKey('abgeschlossen'),
     queryFn: ({ pageParam }) => listeAbgeschlosseneAuftraege(einsatzId, filter, pageParam),
     initialPageParam: undefined as AbschlussCursor | undefined,
     // Seitenfenster (LLH-1687, `components/listenFenster.ts`): ein Live-Ereignis lädt höchstens
@@ -563,13 +559,7 @@ export default function AuftraegeListe({
   const offenZahl = kennzahlen?.offen ?? (offeneQuery.data ? offene.length : null);
   // Ohne Kopf im Fenster (LLH-1687) ist die geladene Zahl keine Position mehr: dann endet „Ältere
   // laden“ allein an `hasNextPage`, und die Zeile nennt keine Gesamtzahl.
-  const abgeschlossenSchluessel = einsatzKeys.auftraegePhase(
-    einsatzId,
-    'abgeschlossen',
-    richtungsKey,
-    empfaengerKey,
-    suche,
-  );
+  const abgeschlossenSchluessel = phasenKey('abgeschlossen');
   const ohneKopf = kopfVerlassen(abgeschlosseneQuery.data);
   useKopfBeimVerlassen(abgeschlossenSchluessel, ansicht === 'abgeschlossen');
   const abgeschlossenZahl =
@@ -799,6 +789,7 @@ export default function AuftraegeListe({
                 ? {
                     text: 'Aufträge konnten nicht geladen werden',
                     ursache: listenQuery.error,
+                    deckt: [phasenKey(imOffenen ? 'offen' : 'abgeschlossen')],
                     onWiederholen: () => void listenQuery.refetch(),
                   }
                 : null

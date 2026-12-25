@@ -1209,7 +1209,12 @@ function MaterialInhalt() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void emQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.material(einsatzId)]}
+              onWiederholen={() => void emQuery.refetch()}
+            />
+          )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Posten" />
           {!leerGeladen && (
             <MaterialVerdichtung

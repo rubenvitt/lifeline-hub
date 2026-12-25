@@ -99,7 +99,10 @@ export function EinsaetzeBeimGegenueber({ darfBedienen }: { darfBedienen: boolea
     >
       {q.isError && (
         <div style={{ marginBlockEnd: token.marginSM }}>
-          <SeitenStandVeraltet onWiederholen={() => void q.refetch()} />
+          <SeitenStandVeraltet
+            deckt={[globalKeys.instanzkopplungFuehrung()]}
+            onWiederholen={() => void q.refetch()}
+          />
         </div>
       )}
       <Liste<FuehrungAnzeige>

@@ -553,6 +553,12 @@ export default function EinsatzkraftPage() {
           <Stapel abstand="xs">
             {veraltet && (
               <SeitenStandVeraltet
+                deckt={[
+                  einsatzKeys.einsatz(einsatzId),
+                  isEntlassen
+                    ? einsatzKeys.personalEntlassene(einsatzId)
+                    : einsatzKeys.personal(einsatzId),
+                ]}
                 onWiederholen={() => {
                   if (einsatzQuery.isError) void einsatzQuery.refetch();
                   if (listeQuery.isError) void listeQuery.refetch();

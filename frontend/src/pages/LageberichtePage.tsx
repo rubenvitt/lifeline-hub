@@ -209,7 +209,10 @@ export default function LageberichtePage() {
     return (
       <>
         {berichteQuery.isError && (
-          <SeitenStandVeraltet onWiederholen={() => void berichteQuery.refetch()} />
+          <SeitenStandVeraltet
+            deckt={[einsatzKeys.lageberichte(einsatzId)]}
+            onWiederholen={() => void berichteQuery.refetch()}
+          />
         )}
         <LageberichtUebersicht
           einsatzId={einsatzId}

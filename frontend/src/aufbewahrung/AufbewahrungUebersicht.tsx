@@ -242,7 +242,10 @@ export default function AufbewahrungUebersicht() {
             onWiederholen={() => void abfrage.refetch()}
           />
         ) : abfrage.isRefetchError ? (
-          <SeitenStandVeraltet onWiederholen={() => void abfrage.refetch()} />
+          <SeitenStandVeraltet
+            deckt={[globalKeys.aufbewahrung()]}
+            onWiederholen={() => void abfrage.refetch()}
+          />
         ) : undefined
       }
     >

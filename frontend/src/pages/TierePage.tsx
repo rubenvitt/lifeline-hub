@@ -512,7 +512,12 @@ export default function TierePage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void tiereQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.tiere(einsatzId)]}
+              onWiederholen={() => void tiereQuery.refetch()}
+            />
+          )}
 
           <Datensicht
             /**

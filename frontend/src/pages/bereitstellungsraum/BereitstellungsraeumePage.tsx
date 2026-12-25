@@ -344,7 +344,12 @@ export default function BereitstellungsraeumePage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void brQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.br(einsatzId)]}
+              onWiederholen={() => void brQuery.refetch()}
+            />
+          )}
           {/* `!isLoading` statt `isSuccess`: scheitert eine nachfolgende Aktualisierung, setzt
               react-query `status` auf `'error'`, die (leeren) Zeilen aus dem Cache gelten aber
               weiter. */}

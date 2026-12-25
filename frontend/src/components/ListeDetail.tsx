@@ -12,7 +12,12 @@ import {
 } from 'react';
 import { Augenbraue, useRollen } from './instrument';
 import { rahmenUntenPx } from './rahmenUnten';
-import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from './SeitenZustand';
+import {
+  SeitenFehler,
+  SeitenSkeleton,
+  SeitenStandVeraltet,
+  type SeitenStandVeraltetProps,
+} from './SeitenZustand';
 import { useViewport } from './useViewport';
 import { useDruckModus } from './druck/useDruckModus';
 import { FENSTER_EINTRAG, FENSTER_ENDE, useFensterAusschnitt } from './fensterAusschnitt';
@@ -49,6 +54,8 @@ export interface ListeDetailGruppen<T> {
 export interface ListeDetailFehler {
   text: string;
   ursache?: unknown;
+  /** Schlüssel der Abfragen hinter der Liste (`SeitenStandVeraltet`). */
+  deckt: SeitenStandVeraltetProps['deckt'];
   onWiederholen: () => void;
 }
 
@@ -509,7 +516,7 @@ export default function ListeDetail<T>({
       <>
         {fehler != null && (
           <div style={{ marginBottom: token.marginSM }}>
-            <SeitenStandVeraltet onWiederholen={fehler.onWiederholen} />
+            <SeitenStandVeraltet deckt={fehler.deckt} onWiederholen={fehler.onWiederholen} />
           </div>
         )}
         {banner != null && (
