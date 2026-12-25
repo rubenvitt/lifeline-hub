@@ -380,7 +380,7 @@ alten Teile (Liste `UEBERGANG`).
 uebernahme?: { stelle, seit, bis, meine } }`. Offen heißt `erledigt_at` leer. Gesehen läuft über das vorhandene
 `useQuittiereNachNutzer`, also auch ohne Netz.
 
-- [ ] Tests: zwei offene, einer gesehen → Kopf zählt 2 und ist gefüllt, die Zeile zeigt den ungesehenen;
+- [x] Tests: zwei offene, einer gesehen → Kopf zählt 2 und ist gefüllt, die Zeile zeigt den ungesehenen;
   übernommen → umrandet mit „S3 seit 1902“; Übernehmen verliert gegen einen anderen → dessen Stelle und Zeit
   stehen an der Taste; „Noch dran“ bietet 15, 30, 60; kein „Übernehmen“ bei Unwetter (F5); nach „Gesehen“
   nimmt die nachgerückte Taste 400 ms nichts an; nicht abrufbar ist nie „Kein Alarm“; am Spiegel gesperrt mit
