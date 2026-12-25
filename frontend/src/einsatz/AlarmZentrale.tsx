@@ -7,31 +7,12 @@ import {
   IconVerbotsschild,
 } from '../icons';
 import { Button, Dropdown, Tooltip, theme } from 'antd';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import {
-  ALARM_TON_STATUS_EVENT,
-  alarmTonStatus,
-  entsperreAlarmTon,
-  istAlarmGemutet,
-  pruefeAlarmTonBereitschaft,
-  setzeAlarmMute,
-  type AlarmTonStatus,
-} from '../alarm/alarmTon';
-import {
-  DESKTOP_ZUSTAND_EVENT,
-  desktopPermission,
-  fordereDesktopPermission,
-  schliesseAlleDesktopAlarme,
-  schliesseDesktopAlarm,
-} from '../alarm/desktopAlarm';
-import { useAlarmToasts } from '../alarm/useAlarmToasts';
-import { useBenachrichtigungen, useQuittiereNachNutzer } from '../alarm/useBenachrichtigungen';
-import { useEingangshinweis } from '../alarm/useEingangshinweis';
+import type { CSSProperties, ReactNode } from 'react';
 import { eingaengeName, oeffneEingaenge, useKopfBuendelt } from '../alarm/eingaenge';
 import EingaengeZahl from '../alarm/EingaengeZahl';
 import HandyLeiste from '../alarm/HandyLeiste';
+import { useAlarmBetrieb, type DesktopZustand } from '../alarm/useAlarmBetrieb';
 import type { ModulFreigaben } from '../api/types';
-import { wetterPegelPfad } from '../routing/deeplinks';
 import { useKopfFarbe } from '../components/kopfGrund';
 import { useViewport } from '../components/useViewport';
 import { farbenDunkel, rahmenFarben, schriftskala } from '../theme/tokens';
@@ -61,17 +42,6 @@ export function sammelWortStil(steuerHoehe: number, schmal: boolean): CSSPropert
 }
 
 /**
- * Payload von `lfh:unwetter-alarm` (`wetter/useUnwetterHinweis.ts`, LFH-663). Die Texte baut der
- * Auslöser, weil nur er die Anzeige-Konventionen des Einsatzes kennt; `schluessel` ist das Paar
- * aus Stufe und Ereignis.
- */
-type UnwetterDetail = {
-  schluessel?: string;
-  titel?: string;
-  beschreibung?: string;
-};
-
-/**
  * Platz des Ton-Worts: die Breite von „Ton blockiert“ (Nachentscheid LLH-1726, `AlarmZentrale.css`).
  * Vor der ersten Bediengeste sperrt der Browser den Ton; nach der Frist erscheint das Wort ohne
  * Zutun, und ohne Platz sprang der Kopf an seiner Umbruchkante um eine Zeile. Auch im
@@ -98,29 +68,6 @@ function WortPlatz({
   );
 }
 
-/**
- * Zustand der Benachrichtigungen (LFH-950). `nicht-verfuegbar` ist eine Eigenschaft des Geräts
- * (iOS-Safari ohne installierte PWA, Chromium auf Android), keine Störung: ohne Warnfarbe.
- */
-type DesktopZustand = 'aus' | 'erlaubt' | 'blockiert' | 'nicht-verfuegbar';
-
-/**
- * Tonzustand der Anzeige (LFH-637). `prueft` gilt, bis die Audio-Prüfung zum ersten Mal
- * antwortet: „blockiert" hieße dort etwas, das niemand festgestellt hat, und das Wort brach beim
- * Start die Kopfzeile bei 1024 px um (CLS 0,46). `prueft` ist keine Störung, steht also wie der
- * Ruhezustand: gedämpft, ohne durchgestrichene Glocke, ohne Wort (LLH-1726). Seit LFH-950 dauert es
- * höchstens `ALARM_TON_FRIST_MS`: ohne Antwort meldet `alarmTon` danach „blockiert", ein
- * dauerhaftes „prüft" verdeckte sonst einen stummen Alarm.
- */
-type TonZustand = AlarmTonStatus | 'prueft';
-
-function desktopZustand(permission: NotificationPermission | 'unsupported'): DesktopZustand {
-  if (permission === 'granted') return 'erlaubt';
-  if (permission === 'default') return 'aus';
-  if (permission === 'denied') return 'blockiert';
-  return 'nicht-verfuegbar';
-}
-
 /** Zustandswort der Benachrichtigungen, ohne „Desktop": auf dem Telefon las es sich als Fehler. */
 const DESKTOP_WORT: Record<DesktopZustand, string> = {
   aus: 'aus',
@@ -128,17 +75,6 @@ const DESKTOP_WORT: Record<DesktopZustand, string> = {
   blockiert: 'blockiert',
   'nicht-verfuegbar': 'nicht verfügbar',
 };
-
-/**
- * Bediengesten, die den Alarmton freischalten (LFH-950). `pointerdown` und `keydown` für Maus und
- * Tastatur; `pointerup`, weil ein Fingertipp erst beim Loslassen als Nutzeraktivierung zählt.
- */
-const FREISCHALT_GESTEN = ['pointerdown', 'pointerup', 'keydown'] as const;
-
-/** So lange gilt der Zustand beim Drücken für den folgenden Klick (siehe `tonUmschalten`). */
-const GESTE_GILT_MS = 2000;
-/** Gängige Doppelklickzeit der Betriebssysteme (Windows-Vorgabe 500 ms). */
-const DOPPELKLICK_MS = 500;
 
 /**
  * Einsatzweite Benachrichtigungszentrale (design.md D5): zeigt die Benachrichtigungen des
@@ -176,148 +112,17 @@ export default function AlarmZentrale({
    */
   eingaengeUngelesen?: number;
 }) {
-  const [gemutet, setGemutet] = useState(istAlarmGemutet());
-  const [permission, setPermission] = useState(desktopPermission());
-  const [tonStatus, setTonStatus] = useState<TonZustand>(alarmTonStatus() ?? 'prueft');
-  // Die eine Alarmzone (`alarm/useAlarmToasts.tsx`): Benachrichtigungen und Unwetter teilen sie.
-  // Ohne Netz vorgemerkt (LLH-1477): Öffnen und Schließen quittieren auch dann.
-  const quittiereNachNutzer = useQuittiereNachNutzer(einsatzId);
-  const toasts = useAlarmToasts(einsatzId, quittiereNachNutzer);
   const {
-    hinweis: eingang,
-    band,
-    bandAnzahl,
-    bandAusblenden,
-  } = useEingangshinweis(einsatzId, quittiereNachNutzer, darfSichten, modulFreigaben);
-  useBenachrichtigungen(einsatzId, toasts, eingang);
-  // Jede Unwetter-Auslösung bekommt einen eigenen Schlüssel.
-  const zaehlerRef = useRef(0);
-  /** Letzter Unwetterhinweis dieses Einsatzes: ein neuer ersetzt ihn (ein Platz im Budget). */
-  const unwetterRef = useRef<{ einsatzId: number; schluessel: string; tag: string } | null>(null);
-
-  // Stummer Einsatz-Einstiegstest + Statusabgleich mit späteren Abspielversuchen.
-  useEffect(() => {
-    let aktiv = true;
-    void pruefeAlarmTonBereitschaft().then((status) => {
-      if (aktiv) setTonStatus(status);
-    });
-    const onStatus = (ev: Event) => {
-      const status = (ev as CustomEvent<{ status?: AlarmTonStatus }>).detail?.status;
-      if (status) setTonStatus(status);
-    };
-    window.addEventListener(ALARM_TON_STATUS_EVENT, onStatus);
-    return () => {
-      aktiv = false;
-      window.removeEventListener(ALARM_TON_STATUS_EVENT, onStatus);
-    };
-  }, []);
-
-  // Browser-Einstellungen können außerhalb der App geändert werden; beim Zurückkehren in den Tab
-  // wird der Zustand neu gelesen. Ist der Tab wieder sichtbar, trägt die Alarmzone die Alarme, und
-  // die OS-Meldungen dieses Tabs werden geschlossen (LFH-951): sonst häuften sich erledigte
-  // Alarme im Benachrichtigungs-Center.
-  useEffect(() => {
-    const aktualisieren = () => {
-      setPermission(desktopPermission());
-      if (!document.hidden) schliesseAlleDesktopAlarme();
-    };
-    // Der Service Worker bestätigt den zweiten Weg erst nach dem Mount (LFH-1062). Eine verweigerte
-    // Berechtigung braucht ihn nicht, sie steht schon im ersten Bild (LLH-1910).
-    const neuLesen = () => setPermission(desktopPermission());
-    window.addEventListener('focus', aktualisieren);
-    document.addEventListener('visibilitychange', aktualisieren);
-    window.addEventListener(DESKTOP_ZUSTAND_EVENT, neuLesen);
-    return () => {
-      window.removeEventListener('focus', aktualisieren);
-      document.removeEventListener('visibilitychange', aktualisieren);
-      window.removeEventListener(DESKTOP_ZUSTAND_EVENT, neuLesen);
-    };
-  }, []);
-
-  // Neue Unwetterwarnung am Einsatzort (LFH-663,
-  // `openspec/changes/archive/2026-10-01-lfh-663-unwetterwarnung-alarmbudget/design.md` D1/D6). Kein Live-Ereignis:
-  // der Rahmen erkennt „neu" selbst und meldet es hierher, der Ton spielt dort. Die Stufe ist
-  // Alarm (Warnstufe rot, LLH-1425, Katalog LLH-1142 E1). Ein neuer Hinweis
-  // ERSETZT einen noch einzeln sichtbaren älteren — das Wetter belegt nie mehr als einen der drei
-  // Plätze. Eigener Schlüssel je Auslösung, damit „schon gebündelt" ihn nie verschluckt.
-  useEffect(() => {
-    const onUnwetter = (ev: Event) => {
-      const detail = (ev as CustomEvent<UnwetterDetail>).detail ?? {};
-      const paar = detail.schluessel ?? 'ohne';
-      const schluessel = `unwetter-${paar}-${++zaehlerRef.current}`;
-      const vorher = unwetterRef.current?.einsatzId === einsatzId ? unwetterRef.current : null;
-      if (vorher && toasts.istSichtbar(vorher.schluessel)) toasts.entferne(vorher.schluessel);
-      // Die OS-Meldung zieht mit dem Eintrag gleich (LFH-951): die neue ersetzt die ältere, auch
-      // wenn das Paar ein anderes ist. Dasselbe Paar ersetzt sie schon über den `tag`.
-      const tag = `${einsatzId}-unwetter-${paar}`;
-      if (vorher && vorher.tag !== tag) schliesseDesktopAlarm(vorher.tag);
-      unwetterRef.current = { einsatzId, schluessel, tag };
-      toasts.melde({
-        schluessel,
-        art: 'warning',
-        titel: detail.titel ?? 'Unwetterwarnung',
-        beschreibung: detail.beschreibung ?? 'Unwetterwarnung für den Einsatzort',
-        pfad: wetterPegelPfad(einsatzId),
-        name: 'Unwetterwarnung',
-        stufe: 'alarm',
-        desktop: { tag },
-      });
-    };
-    window.addEventListener('lfh:unwetter-alarm', onUnwetter);
-    return () => window.removeEventListener('lfh:unwetter-alarm', onUnwetter);
-  }, [einsatzId, toasts]);
-
-  // Freischaltung bei der ersten Bediengeste irgendwo in der App (LFH-950): ein Klick auf die
-  // Karte genügt, niemand muss die Glocke finden. Der Zuhörer merkt sich außerdem den Zustand
-  // BEIM DRÜCKEN: die Freischaltung aus `pointerdown` ist durch, bevor der Klick kommt, und ohne
-  // diese Lesung schaltete der Tipp auf die gesperrte Glocke danach stumm.
-  //
-  // Gelesen wird der Zustand aus dem Modul, nicht aus React: der gerenderte Wert hinkt nach, bis
-  // der nächste Render samt Effekten durch ist, und eine Geste in dieser Lücke ginge verloren.
-  const gesteRef = useRef<{ gemutet: boolean; tonStatus: TonZustand; zeit: number } | null>(null);
-  /** Zeitpunkt der letzten Geste, die freischalten musste (siehe `tonUmschalten`). */
-  const freigabeRef = useRef(0);
-  useEffect(() => {
-    const beiGeste = (ev: Event) => {
-      const status = alarmTonStatus() ?? 'prueft';
-      if (ev.type !== 'pointerup') {
-        gesteRef.current = { gemutet: istAlarmGemutet(), tonStatus: status, zeit: Date.now() };
-      }
-      if (status !== 'bereit') {
-        freigabeRef.current = Date.now();
-        void entsperreAlarmTon();
-      }
-    };
-    for (const typ of FREISCHALT_GESTEN) window.addEventListener(typ, beiGeste, true);
-    return () => {
-      for (const typ of FREISCHALT_GESTEN) window.removeEventListener(typ, beiGeste, true);
-    };
-  }, []);
-
-  // In `prueft` und `blockiert` schaltet ein Tipp frei, NIE stumm (LFH-950): stumm hieße dort,
-  // den Alarm abzuschalten, den die Person gerade hören wollte. Maßgeblich ist der Zustand, den
-  // sie beim Drücken gesehen hat. Der zweite Klick eines Doppelklicks auf die gesperrte Glocke
-  // sieht schon „bereit"; er gehört noch zum Freischalten und schaltet nicht stumm.
-  const tonUmschalten = async () => {
-    const geste = gesteRef.current;
-    gesteRef.current = null;
-    const vorher =
-      geste && Date.now() - geste.zeit <= GESTE_GILT_MS ? geste : { gemutet, tonStatus };
-    const freigabeGerade = Date.now() - freigabeRef.current <= DOPPELKLICK_MS;
-    if (!vorher.gemutet && vorher.tonStatus === 'bereit' && freigabeGerade) return;
-    if (vorher.gemutet) {
-      setzeAlarmMute(false);
-      setGemutet(false);
-      setTonStatus(await entsperreAlarmTon());
-      return;
-    }
-    if (vorher.tonStatus !== 'bereit') {
-      setTonStatus(await entsperreAlarmTon());
-      return;
-    }
-    setzeAlarmMute(true);
-    setGemutet(true);
-  };
+    ton,
+    desktop: benachrichtigung,
+    eingang,
+  } = useAlarmBetrieb(einsatzId, {
+    darfSichten,
+    modulFreigaben,
+  });
+  const { band, bandAnzahl, bandAusblenden } = eingang;
+  const { isStumm: gemutet, status: tonStatus, umschalten: tonUmschalten } = ton;
+  const { zustand: desktop, aktivieren: desktopAktivieren } = benachrichtigung;
 
   // WORT GENAU BEI STÖRUNG (LLH-1726, Spec `kopfleiste`): Unter `md` bündelt die Zentrale zu EINEM
   // Ziel (siehe unten), darüber bleiben es mit Maus zwei Knöpfe. In beiden Bauformen und jeder
@@ -348,11 +153,6 @@ export default function AlarmZentrale({
     band
   );
 
-  const desktopAktivieren = () => {
-    fordereDesktopPermission((p) => setPermission(p));
-  };
-
-  const desktop = desktopZustand(permission);
   const desktopText = `Benachrichtigung ${DESKTOP_WORT[desktop]}`;
   const desktopHinweis =
     desktop === 'aus'
