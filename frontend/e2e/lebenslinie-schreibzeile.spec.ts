@@ -357,8 +357,8 @@ for (const fall of FAELLE)
     const inhalt = `Pumpe läuft an ${fall.width}x${fall.height}${fall.dichte}`;
     await von(page).fill('EA Nord');
     await text(page).fill(inhalt);
-    await expectGanzImBild(text(page));
     // Quer am Handy rollt das Blatt; Text und Taste stehen auch dort.
+    await expectGanzImBild(text(page), fall.height < 500 ? 1 : undefined);
     if (fall.height >= 500) await expectGanzImBild(von(page));
     await expectGanzImBild(senden(page));
     for (const ziel of [text(page), von(page), senden(page)])
