@@ -107,7 +107,8 @@ Für die Einsatzverwaltung und das Führungspersonal:
   brauchen das Modul Einheiten, als Quelle heißen sie „Dienstzeiten“. Eine Rückmeldung, die ohne
   neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
   Abschnitt im Lagezustand „angespannt“ steht nicht darin. Ist eine Quelle nicht abrufbar,
-  steht „Stand unvollständig“ mit ihrem Namen, nie „Kein akuter Handlungsbedarf“. Ein Modul, das die Person
+  steht „Stand unvollständig“ mit ihrem Namen, nie „Kein akuter Handlungsbedarf“. Reicht der Platz nicht,
+  etwa am Handy, steht nur „Stand unvollständig“ da; Antippen nennt die Quellen. Ein Modul, das die Person
   nicht sehen darf, zählt nicht als unvollständig; am Ende der Zeile steht dann gedämpft „ohne“
   mit seinem Namen, etwa „ohne Meldungen“ neben „Kein akuter Handlungsbedarf“. Am Lagemonitor steht das nicht, dort
   sind Quellen bewusst ausgeblendet.
