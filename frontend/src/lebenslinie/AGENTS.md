@@ -86,12 +86,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `/einheiten/<id>`. Alt bleiben Personen, Verlauf und die volle Seite einer Einheit
   (`?ansicht=seite`, auch hinter jedem Link mit `reiter`, `feld` oder `mittel`).
   - **Unbekannt ist nie 0 oder „ohne“:** Was lädt, ist „—“; was fehlt, nennt den Grund („Fahrzeuge:
-    keine Freigabe“). Eine Frage, deren Daten fehlen, dämpft nichts.
+    keine Freigabe“). Eine Frage, deren Daten fehlen, dämpft nichts. Neben „vor Ort“ steht, wie viele
+    keine Angabe haben; wo keine Rückmeldung erwartet wird, steht das da.
   - **Rot steht nur, was fällig ist.** Gedämpft wird mit der Farbe `neben`, nie mit Deckkraft.
   - **Ab acht Einheiten je Spalte sind die Blöcke kurz**; was zu tun gibt (`hasHandlungsbedarf`), steht
-    immer ganz da. Namen der Besatzung stehen nur in der Akte.
+    immer ganz da, auch am Handy: alles, was die alte Seite rot oder gelb zeigte. Namen der Besatzung
+    stehen nur in der Akte.
+  - **Der Funkrufname steht nur kurz („83-1“), wenn er eine Ziffernform hat und auf der ganzen Tafel
+    einmal vorkommt** (`buildKurznamen`), in der Akte immer ganz.
   - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Fenster zu ihr offen ist
-    (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“.
+    (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“. Neue
+    erwartete Kräfte warten mit.
+- **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten** (`tafelPlan.ts`) und nennt am
+  Rand, was noch kommt. Sie rollt von Halt zu Halt; wer zu einer Spalte oder einem Block darin führt,
+  ruft `showSpalte`, nie nur `scrollIntoView`: Das endet zwischen zwei Halten.
 - **Daneben oder statt des Inhalts entscheidet nur die Container Query** in `Seite.css`: daneben, wenn
   dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
   liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
@@ -307,6 +315,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
+  „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.
   Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
   „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
 - **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name, in
