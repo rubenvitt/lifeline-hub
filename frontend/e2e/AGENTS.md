@@ -38,6 +38,11 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   - Gemessen wird nur in `.ll`. Ein Mangel wird behoben, nicht ausgenommen; was der Kern auslässt
     (`ALTE_TEILE`, `QUER_ERLAUBT`, `GRUPPEN_TEILE`, `SCHWEBEND`), steht dort mit Grund. Abstände zählen
     auch zwischen Kopf, Seite, Platz und unterem Rand, solange nichts gerollt ist: nicht vorher rollen.
+  - Ob etwas am unteren Rand ganz im Bild steht, prüft `expectGanzImBild`, nicht `ratio: 1`: Ab
+    Chromium 161 (CI) sitzt Klebendes bis zu ein halbes Pixel tiefer. Die Cloud-Sitzung prüft mit
+    einem älteren Chromium und zeigt das nicht.
+  - Ein zweiter System-Admin kommt aus der Vorbereitung des Laufs (`LL_ADMIN`), nicht aus der Spec:
+    Hat eine andere Spec eine zweite Org angelegt, antwortet die Anlage mit 403 (ADR-0134).
   - Wer den Kern ändert, ergänzt `lebenslinie-kern.spec.ts`: kleine stehende Seiten, je Fall genau
     der Befund, den er nennen muss.
 

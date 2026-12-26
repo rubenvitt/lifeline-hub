@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
-import { measureFestes } from './lebenslinie-kern';
+import { expectGanzImBild, measureFestes } from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -9,7 +9,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
-import { ladeInDichte } from './trefflaeche-kern';
+import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 
 // Die Schreibzeile am Schirm: wo „Eintragen“ steht, wie viel Platz es nimmt, dass ein Eintrag im
 // Tagebuch ankommt. Regeln, Entwurf und Fokus prüft Vitest (`src/lebenslinie/rahmen/
@@ -312,7 +312,7 @@ for (const fall of FAELLE)
     const sonst = await measureFestes(page);
 
     await open(page, 'einsatzdaten', fall);
-    await expect(fall.form === 'zeile' ? text(page) : oeffner(page)).toBeInViewport({ ratio: 1 });
+    await expectGanzImBild(fall.form === 'zeile' ? text(page) : oeffner(page));
     await expect(page.getByRole('region', { name: 'Zeitlinie' })).toHaveCount(fall.linie ? 1 : 0);
     await expect(oeffner(page)).toHaveCount(fall.form === 'zeile' ? 0 : 1);
     const ruhig = await measureFestes(page);
@@ -357,10 +357,10 @@ for (const fall of FAELLE)
     const inhalt = `Pumpe läuft an ${fall.width}x${fall.height}${fall.dichte}`;
     await von(page).fill('EA Nord');
     await text(page).fill(inhalt);
-    await expect(text(page)).toBeInViewport({ ratio: 1 });
+    await expectGanzImBild(text(page));
     // Quer am Handy rollt das Blatt; Text und Taste stehen auch dort.
-    if (fall.height >= 500) await expect(von(page)).toBeInViewport({ ratio: 1 });
-    await expect(senden(page)).toBeInViewport({ ratio: 1 });
+    if (fall.height >= 500) await expectGanzImBild(von(page));
+    await expectGanzImBild(senden(page));
     for (const ziel of [text(page), von(page), senden(page)])
       expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
 
@@ -368,7 +368,7 @@ for (const fall of FAELLE)
     const vorher = await readLage(page);
     await senden(page).click();
     await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen, \d{4,6}$/);
-    await expect(quittung(page)).toBeInViewport({ ratio: 1 });
+    await expectGanzImBild(quittung(page));
     if (fall.form !== 'zeile') await expect(text(page)).toHaveCount(0);
     // Unter dem Finger bewegt sich nichts, auch nicht, was eine Seite auf den Rand klebt.
     expect(await readLage(page)).toEqual(vorher);
@@ -550,7 +550,7 @@ test('bei den Betroffenen ist die Zeile zu, und die Seite scheint nicht durch', 
   page,
 }) => {
   await open(page, 'personen', RECHNER);
-  await expect(oeffner(page)).toBeInViewport({ ratio: 1 });
+  await expectGanzImBild(oeffner(page));
   await expect(text(page)).toHaveCount(0);
   const taste = await box(oeffner(page));
   const isDicht = await page.evaluate(
@@ -597,7 +597,7 @@ for (const fall of [HANDY, TABLET])
     await expect(page.getByRole('region', { name: 'Zeitlinie' })).toBeHidden();
     for (const ziel of [text(page), senden(page)]) {
       const b = await box(ziel);
-      expect(b.unten).toBeLessThanOrEqual(frei);
+      expect(b.unten).toBeLessThanOrEqual(frei + SUBPIXEL);
       expect(b.y).toBeGreaterThanOrEqual(0);
     }
   });

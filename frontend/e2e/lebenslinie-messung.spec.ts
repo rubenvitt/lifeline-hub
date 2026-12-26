@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
-import { kontoAnlegen } from './konto-anlegen';
+import { E2E_STANDARD_RUFNAME, LL_ADMIN } from './globale-vorbereitung';
 import {
   bereiteMessungVor,
   ladeInUmstaenden,
@@ -53,7 +52,7 @@ const LICHTER: LichtLL[] = ['tag', 'daemmerung', 'nacht'];
 type Zugang = { benutzername: string; passwort: string };
 let einsatzId: string;
 let fuehrungskraft: Zugang;
-let admin: Zugang;
+const admin: Zugang = LL_ADMIN;
 
 const wireAb = (minuten: number) =>
   new Date(Date.now() + minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
@@ -86,18 +85,14 @@ test.beforeAll(async ({ browser }) => {
 
   const person = await benutzerAnlegen(page, 'fuehrungskraft');
   await mitgliedEintragen(page, einsatzId, person.id, 'fuehrungspersonal');
-  // Ein eigener Admin: Mit dem Schalter am Admin des Laufs stünden fremde Übungen im neuen Rahmen.
-  const eigener = { benutzername: `e2e-ll-admin-${Date.now()}`, passwort: 'e2e-ll-admin-pw-123' };
-  const { id } = await kontoAnlegen(page.request, {
-    anzeigename: 'E2E LL-Admin',
-    system_rolle: 'admin',
-    ...eigener,
-  });
+  await send('patch', `/api/users/${person.id}`, { neue_oberflaeche: true });
+  const konten = (await (await page.request.get('/api/users')).json()) as {
+    id: number;
+    benutzername: string;
+  }[];
+  const id = konten.find((k) => k.benutzername === admin.benutzername)!.id;
   await mitgliedEintragen(page, einsatzId, id, 'einsatzleitung');
-  for (const konto of [person.id, id])
-    await send('patch', `/api/users/${konto}`, { neue_oberflaeche: true });
   fuehrungskraft = person;
-  admin = eigener;
   for (const konto of [fuehrungskraft, admin]) {
     await benachrichtigungenQuittieren(konto);
     await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
