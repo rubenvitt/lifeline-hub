@@ -22,8 +22,10 @@ import { restMenge } from '../zulauf';
  * Eine unbekannte Zahl ist nie 0 (LLH-1462): ohne lesbare Quelle steht der Zustand `gesperrt`,
  * `laden` oder `fehler`, die Treffermengen sind dann leer.
  */
-export type FrageSchluessel = 'da' | 'frei' | 'rueckmeldung' | 'abloesung' | 'ausfall' | 'erwartet';
+export type FrageSchluessel =
+  'da' | 'frei' | 'ohne_auftrag' | 'rueckmeldung' | 'abloesung' | 'ausfall' | 'erwartet';
 
+/** Die sechs Fragen der alten Seite; die neue hat ihre eigene Liste (`lebenslinie/kraefte`). */
 export const FRAGEN: readonly FrageSchluessel[] = [
   'da',
   'frei',
@@ -36,6 +38,7 @@ export const FRAGEN: readonly FrageSchluessel[] = [
 export const FRAGE_WORT: Record<FrageSchluessel, string> = {
   da: 'Wer ist da',
   frei: 'Wer ist frei',
+  ohne_auftrag: 'Ohne Auftrag',
   rueckmeldung: 'Ohne Rückmeldung',
   abloesung: 'Ablösung fällig',
   ausfall: 'Ausfall',
@@ -83,6 +86,8 @@ export interface FragenEingabe {
   /** Perioden und Grenzwerte der Einheiten (`buildEinstufungen`). */
   dienstZustand: AbrufZustand;
   erwartet: { zustand: AbrufZustand; zeilen: readonly ErwarteteZeile[] };
+  /** Der Auftrag je Einheit steht im Raster; ohne lesbare Aufträge fehlt er dort bei jeder. */
+  auftraegeZustand: AbrufZustand;
   /** Uhrzeit des erwarteten Eintreffens, in der Zeitdarstellung der Seite. */
   zeit: (utc: string) => string;
 }
@@ -199,6 +204,15 @@ export function werteFragen(e: FragenEingabe): Record<FrageSchluessel, FrageWert
     });
   };
 
+  const ohneAuftrag = (): FrageWert => {
+    if (e.einheitenZustand !== 'daten') return ohneDaten(e.einheitenZustand, 'Einheiten');
+    if (e.auftraegeZustand !== 'daten') return ohneDaten(e.auftraegeZustand, 'Aufträge');
+    const betroffen = einheiten.filter((z) => z.auftrag == null);
+    return wert(betroffen.length, ersterUndRest(betroffen.map((z) => z.bezeichnung)), 'neutral', {
+      einheitIds: new Set(betroffen.map((z) => z.einheitId)),
+    });
+  };
+
   const rueckmeldung = (): FrageWert => {
     if (e.einheitenZustand !== 'daten') return ohneDaten(e.einheitenZustand, 'Einheiten');
     if (e.rueckmeldung.zustand !== 'daten') return ohneDaten(e.rueckmeldung.zustand, 'Meldungen');
@@ -294,6 +308,7 @@ export function werteFragen(e: FragenEingabe): Record<FrageSchluessel, FrageWert
   return {
     da: da(),
     frei: frei(),
+    ohne_auftrag: ohneAuftrag(),
     rueckmeldung: rueckmeldung(),
     abloesung: abloesung(),
     ausfall: ausfall(),
@@ -330,6 +345,7 @@ export function aktiveTreffer(
 const EINHEIT_MIT_KRAEFTEN: ReadonlySet<FrageSchluessel> = new Set([
   'da',
   'frei',
+  'ohne_auftrag',
   'rueckmeldung',
   'abloesung',
 ]);

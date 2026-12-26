@@ -258,6 +258,7 @@ export function useKraefteLage(
         hinweise: hinweiseJeKey,
         dienstZustand,
         erwartet: { zustand: erwartetZustand, zeilen: erwartetZeilen },
+        auftraegeZustand,
         zeit: (utc) => zeitKurz(utc, konventionen),
       }),
     [
@@ -271,6 +272,7 @@ export function useKraefteLage(
       dienstZustand,
       erwartetZustand,
       erwartetZeilen,
+      auftraegeZustand,
       konventionen,
     ],
   );

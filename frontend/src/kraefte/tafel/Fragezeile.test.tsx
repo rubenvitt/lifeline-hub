@@ -28,6 +28,8 @@ function w(teil: Partial<FrageWert>): FrageWert {
 const FRAGEN: Record<FrageSchluessel, FrageWert> = {
   da: w({ zahl: 14, zahlText: '14', zusatz: 'Personen in 4 Einheiten' }),
   frei: w({ zahl: 2, zahlText: '2', zusatz: '1 Einheit · 1 Person', ton: 'normal' }),
+  // Die alte Zeile bietet sie nicht an.
+  ohne_auftrag: w({ zahl: 3, zahlText: '3' }),
   rueckmeldung: w({ zahl: 1, zahlText: '1', zusatz: 'E2, 40 min', ton: 'alarm' }),
   abloesung: w({ zustand: 'laden', zahl: null, zahlText: null }),
   ausfall: w({ zustand: 'fehler', zahl: null, zahlText: null }),
