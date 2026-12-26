@@ -365,6 +365,23 @@ describe('Schreibzeile am Rechner', () => {
     await waitFor(() => expect(zeit().value).toMatch(/^\d{4,6}$/));
   });
 
+  it('eine lesbare Zeit, die das ETB geändert hat, steht hier nicht mehr mit dem alten Text', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Pumpe läuft');
+    const zeit = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit());
+    await userEvent.type(zeit(), '0203');
+    // Mit „Zurück“ des Browsers wird das Feld nicht verlassen.
+    fireEvent.click(screen.getByRole('link', { name: 'Nach etb' }));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
+    const [entwurf] = await entwuerfeLaden(1, 7);
+    await act(() => entwurfSpeichern({ ...entwurf, ereigniszeit: '2026-05-29T12:00:00Z' }));
+    await go('material');
+    await waitFor(async () => expect(await text()).toHaveValue('Pumpe läuft'));
+    expect(zeit().value).toMatch(/^\d{4,6}/);
+    expect(zeit()).not.toHaveValue('0203');
+  });
+
   it('sagt, dass Dateien aus dem ETB hier fehlen, und trägt nicht still ohne sie ein', async () => {
     await entwurfSpeichern({
       id: 'e-1',
@@ -391,6 +408,26 @@ describe('Schreibzeile am Rechner', () => {
     await waitFor(() => expect(gesendet).toHaveLength(1));
     await waitFor(async () => expect(await text()).toHaveValue(''));
     expect(taste()).toHaveTextContent('Eintragen');
+  });
+
+  it('ein geleerter Entwurf mit Dateien bleibt, sonst hingen sie im Tagebuch an nichts', async () => {
+    await entwurfSpeichern({
+      id: 'e-1',
+      benutzer_id: 1,
+      einsatz_id: 7,
+      inhalt: 'Pegelfoto',
+      typ: 'meldung',
+      erstellt_at: '2026-05-29T09:00:00Z',
+      geaendert_at: '2026-05-29T09:00:00Z',
+    });
+    await renderRahmen('etb');
+    await userEvent.click(screen.getByRole('button', { name: 'Dateien wählen' }));
+    await go('material');
+    await waitFor(async () => expect(await text()).toHaveValue('Pegelfoto'));
+    await userEvent.clear(await text());
+    await go('etb');
+    expect(await screen.findByLabelText('Dateien')).toHaveTextContent('a.jpg b.jpg');
+    expect((await entwuerfeLaden(1, 7)).map((e) => [e.id, e.inhalt])).toEqual([['e-1', '']]);
   });
 
   it.each(['personen', 'chat', 'infotelefon'])('auf „%s“ ist sie zu', async (modul) => {

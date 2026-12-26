@@ -247,7 +247,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Warnung (`wetter/offeneUnwetter.ts`). Wo „Ich übernehme das“ fehlt, sagt das Blatt, wodurch er endet.
 - **Die Eingänge im Kopf und im Blatt sind dieselben:** Oben fehlt aus dem Verlauf nur der Alarm, der
   dort offen steht, nicht der Hinweis zur selben Sache; den räumt „Eingänge gelesen“. Ein nie
-  gesehener Alarm, der vorbei ist, steht unter „Neu“ als „Alarm vorbei“ und geht mit derselben Taste.
+  gesehener Alarm, der vorbei ist, steht nur im Blatt, unter „Neu“ als „Alarm vorbei“; dieselbe Taste
+  räumt ihn, die Zahl im Kopf zählt ihn nicht.
 - **Die Alarmzeile sagt an jeder Breite, was passiert ist:** Der Text bricht um, bevor er endet, unter
   1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über

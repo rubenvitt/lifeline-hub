@@ -100,7 +100,12 @@ export function useSchreibzeile({
   const { inhalt, typ, metadaten, nurProtokollieren } = werte;
   const typen = nurErfassen(einsatz, 'etb') ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
 
-  const [zeitRoh, setZeitRoh] = useState<ZeitRoh | null>(() => zeitRest.current);
+  const deute = (text: string) =>
+    deuteZeit(text, { zone: konventionen.zeitzone, jetzt: serverJetzt(), art: 'ereignis' });
+  // Was sich lesen ließ, steht im Entwurf, und den kann das ETB inzwischen geändert haben.
+  const [zeitRoh, setZeitRoh] = useState<ZeitRoh | null>(() =>
+    zeitRest.current && !deute(zeitRest.current.text).ok ? zeitRest.current : null,
+  );
   useEffect(() => {
     zeitRest.current = zeitRoh;
   }, [zeitRoh, zeitRest]);
@@ -125,8 +130,6 @@ export function useSchreibzeile({
   const wirksam = wirksameMetadaten(metadaten, rufname.standard, typ);
   const nachtrag = nachtragMinuten(metadaten.ereigniszeit, serverJetzt());
 
-  const deute = (text: string) =>
-    deuteZeit(text, { zone: konventionen.zeitzone, jetzt: serverJetzt(), art: 'ereignis' });
   // Hat der Entwurf seither eine Zeit, kam sie aus dem ETB: Unlesbares nähme sie sonst wieder weg.
   const isZeitOffen =
     zeitRoh !== null && zeitRoh.id === id && (!metadaten.ereigniszeit || deute(zeitRoh.text).ok);
@@ -153,11 +156,12 @@ export function useSchreibzeile({
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(id);
-    entwuerfe.entwurfAktualisieren(id, {
-      ...werte,
-      ...neu,
-      metadaten: { ...metadaten, ...neu.metadaten },
-    });
+    entwuerfe.entwurfAktualisieren(
+      id,
+      { ...werte, ...neu, metadaten: { ...metadaten, ...neu.metadaten } },
+      // Auch geleert bleibt er, sonst hingen seine Dateien im ETB an keinem Entwurf mehr.
+      { festhalten: (dateien.je[id]?.length ?? 0) > 0 },
+    );
   };
 
   const changeText = (text: string) => {
