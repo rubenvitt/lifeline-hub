@@ -329,8 +329,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`bausteine/Ablehnung.tsx`): Ist ihr Formular schon zu, steht sie im Rahmen, bis jemand sie schließt,
     das Formular wieder öffnet oder dieselbe Eingabe doch gelingt; keine Frist, keine andere Akte und
     keine andere Quittung beendet sie. „Öffnen“ führt zum Formular mit seinem Entwurf. Weil sie bleibt,
-    nimmt sie eigenen Platz über der Zeitlinie. Es steht die neueste, nach „Schließen“ die nächste. Die
-    Schreibzeile hat ihren eigenen Weg.
+    nimmt sie eigenen Platz über der Zeitlinie. Es steht die neueste, nach „Schließen“ die nächste. Das
+    Öffnen räumt nur, was dastand (`openForm`) oder die Akte selbst zeigt; eine zweite desselben
+    Formulars rückt nach. Die Schreibzeile hat ihren eigenen Weg.
     - Gelesen ist sie im Formular erst nach einer Sekunde, in der es vorn stand (`useFormular`): Hinter
       den Alarmen und im verdeckten Fenster zählt die Zeit nicht.
     - Nie stehen „eingetragen“ und „nicht eingetragen“ für denselben Vorgang nebeneinander: Ein Formular

@@ -38,7 +38,7 @@ export function useFormular({
   isTippbereit?: boolean;
 }) {
   const flaeche = useRef<HTMLDivElement>(null);
-  const { melde, raeume } = useAblehnungen();
+  const { melde, raeume, openForm } = useAblehnungen();
   const { hand } = useUmstaende();
   const isOffen = useRef(false);
   const { isHinten = false } = useContext(PlatzLageContext);
@@ -59,12 +59,13 @@ export function useFormular({
   useEffect(() => {
     isOffen.current = true;
     const angekommen = letzte.current;
-    raeume(ziel);
+    const closeForm = openForm(ziel);
     // Nach der `Akte`, die den Fokus beim Öffnen selbst nimmt. Hat sie ihn nicht, steht etwas vor ihr.
     if (isTippenZuerst && document.activeElement?.matches('.ll-akte'))
       flaeche.current?.querySelector('textarea')?.focus({ preventScroll: true });
     return () => {
       isOffen.current = false;
+      closeForm();
       // Kam sie, als jemand gerade schloss, oder nur hinter den Alarmen, hat sie niemand gelesen.
       zaehleLesezeit();
       angekommen.forEach(({ text, gelesen }, vorgang) => {
@@ -103,8 +104,10 @@ export function useFormular({
   const meldeErfolg = (vorgang?: string) => raeume(ziel, vorgang);
   /** Wer die Akte geschlossen hat, sähe die Ablehnung in ihr nicht: Sie steht dann im Rahmen. */
   const meldeAblehnung = (text: string, vorgang?: string) => {
-    if (isOffen.current) letzte.current.set(vorgang, { text, gelesen: 0, um: performance.now() });
-    else melde({ text, ziel, vorgang });
+    if (!isOffen.current) return melde({ text, ziel, vorgang });
+    letzte.current.set(vorgang, { text, gelesen: 0, um: performance.now() });
+    // Jetzt steht sie hier; im Rahmen wäre es dieselbe noch einmal oder eine überholte.
+    raeume(ziel, vorgang);
   };
   const senden: Senden = async ({ vorgang, send, ablehnung }) => {
     beginSenden(vorgang);

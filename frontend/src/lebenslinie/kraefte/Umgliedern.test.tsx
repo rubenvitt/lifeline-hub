@@ -1126,6 +1126,52 @@ describe('Der Stand', () => {
   });
 });
 
+describe('Zwei Ablehnungen einer Einheit', () => {
+  it('„Öffnen“ räumt nur die gezeigte, die andere rückt nach', async () => {
+    lehneAb('vehicles/20', 'Einsatz ist beendet');
+    lehneAb('vehicles/21', 'Einsatz ist beendet');
+    renderSeite();
+    const weiter = stop();
+    for (const name of [/83-1/, /83-2/]) {
+      await druecke(name);
+      const wahl = within(await akte()).getByRole('radiogroup', { name });
+      await userEvent.click(ziel(wahl, 'S3 Auf Anfahrt'));
+    }
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    act(() => geh('/weg'));
+    weiter();
+    await waitFor(() => expect(imRahmen()).toContain('83-2: Einsatz ist beendet'));
+    await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    await akte();
+    await waitFor(() => expect(imRahmen()).toContain('83-1: Einsatz ist beendet'));
+    // Die Akte steht schon da: Auch dann tut die Taste etwas.
+    await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    await waitFor(() => expect(imRahmen()).toBe(''));
+  });
+
+  it('was die Akte selbst zeigt, steht nicht auch noch im Rahmen', async () => {
+    lehneAb('vehicles/20', 'Einsatz ist beendet');
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    const verschieben = stop();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    const status = stop();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await druecke('Schließen');
+    verschieben();
+    await waitFor(() => expect(imRahmen()).toContain('San-Zug nicht verschoben'));
+    status();
+    await waitFor(() => expect(imRahmen()).toContain('83-1: Einsatz ist beendet'));
+    await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    expect(await knopf('Trotzdem nach Bereitstellung')).toBeVisible();
+    await waitFor(() => expect(imRahmen()).toBe(''));
+  });
+});
+
 describe('Eine Einheit entlassen', () => {
   beforeEach(() => setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS));
   let folge: object;

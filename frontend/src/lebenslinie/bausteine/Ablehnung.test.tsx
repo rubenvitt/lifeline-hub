@@ -10,7 +10,7 @@ import { QuittungPlatz, QuittungProvider, useEndQuittung, useQuittung } from './
 const onOeffnen = vi.fn();
 
 function Formulare() {
-  const { melde, raeume } = useAblehnungen();
+  const { melde, raeume, openForm } = useAblehnungen();
   const quittiere = useQuittung();
   const end = useEndQuittung();
   return (
@@ -21,6 +21,10 @@ function Formulare() {
       </button>
       <button onClick={() => melde({ text: 'zwei abgelehnt', ziel: '/a?zwei' })}>zwei</button>
       <button onClick={() => raeume('/a?eins')}>eins geöffnet</button>
+      <button onClick={() => melde({ text: 'eins, Status', ziel: '/a?eins', vorgang: 'status' })}>
+        eins, Status
+      </button>
+      <button onClick={() => openForm('/a?eins')}>Formular eins</button>
       <button onClick={() => quittiere({ text: 'gespeichert' })}>Erfolg</button>
       <button onClick={end}>nächste Akte</button>
     </>
@@ -96,6 +100,25 @@ describe('Ablehnung', () => {
     expect(ablehnung()).toBe('eins abgelehnt');
     druecke('eins geöffnet');
     expect(ablehnung()).toBe('zwei abgelehnt');
+  });
+
+  test('das offene Formular nimmt nur die gezeigte weg, die andere rückt nach', () => {
+    druecke('eins');
+    druecke('eins, Status');
+    druecke('Formular eins');
+    expect(ablehnung()).toBe('eins abgelehnt');
+    // Es steht schon da: „Öffnen“ hat dann nichts mehr zu tun, als sie zu räumen.
+    druecke('Öffnen');
+    expect(ablehnung()).toBeUndefined();
+  });
+
+  test('steht die eines anderen Formulars da, bleibt die eigene ungelesene', () => {
+    druecke('eins');
+    druecke('zwei');
+    druecke('Formular eins');
+    expect(ablehnung()).toBe('zwei abgelehnt');
+    druecke('Schließen');
+    expect(ablehnung()).toBe('eins abgelehnt');
   });
 
   test('„Schließen“ gibt den Fokus dorthin zurück, woher er kam', () => {
