@@ -17,6 +17,7 @@ import { EinheitBlock, ErwartetBlock, NichtEingeteiltBlock, type BlockLage } fro
 import { KraefteKopf } from './KraefteKopf';
 import { abschnittId, ERWARTET_ID } from './sprungziele';
 import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
+import { useTafelSuche, type TafelSuche } from './useTafelSuche';
 
 /** Ab so vielen Einheiten im Abschnitt stehen die ruhigen kurz. */
 const VOLL_AB = 8;
@@ -33,18 +34,23 @@ interface KraefteTafelProps {
   eintreffenGesperrt?: string;
   einteilenZiel: string | null;
   zahlen: ComponentProps<typeof KraefteKopf>['zahlen'];
-  lage: BlockLage;
-  frage: ComponentProps<typeof KraefteKopf>['frage'];
-  /**
-   * Was über der Tafel steht, um den Kopf herum. Es gehört zu ihrem Bereich: Auf dem Weg zu „Änderungen
-   * übernehmen“ führt der Zeiger darüber, und die Taste darf dabei nicht verschwinden.
-   */
-  oben: (kopf: ReactNode) => ReactNode;
+  lage: Omit<BlockLage, 'gefunden'>;
+  /** Die gestellte Frage; ihr Ergebnis zählt, was die Tafel gerade zeigt. */
+  frage: { ergebnis: (gezeigt: GezeigteTafel) => ReactNode; onAlle: () => void } | null;
+  suchtext: Parameters<typeof useTafelSuche>[0];
+  /** Was über der Tafel steht, um den Kopf herum. Wer dort zielt, hält sie nicht an. */
+  oben: (kopf: ReactNode, suche: TafelSuche) => ReactNode;
   /** Ein Fenster zu einer Einheit ist offen: Auch dann rückt nichts. */
   halten: boolean;
 }
 
 type Erwartete = KraefteTafelProps['erwartet'];
+
+/** Was dasteht: der Stand von jetzt oder, solange hier jemand zielt, der gehaltene. */
+export interface GezeigteTafel {
+  tafel: TafelStand;
+  erwartet: Erwartete;
+}
 
 /** Was auf der Tafel wartet, solange hier jemand zielt: Einheiten und Erwartete. */
 interface TafelZeile {
@@ -72,8 +78,9 @@ export function KraefteTafel({
   eintreffenGesperrt,
   einteilenZiel,
   zahlen,
-  lage,
+  lage: lageOhneSuche,
   frage,
+  suchtext,
   oben,
   halten,
 }: KraefteTafelProps) {
@@ -104,9 +111,13 @@ export function KraefteTafel({
     () => (stand.art === 'gefroren' ? holdErwartete(erwartetFrisch, stand.folge) : null),
     [erwartetFrisch, stand],
   );
-  const { ohne, spalten } = gehalten?.tafel ?? frisch;
+  const tafel = gehalten?.tafel ?? frisch;
+  const { ohne, spalten } = tafel;
   const erwartet = erwartete?.zeilen ?? erwartetFrisch;
   const wartend = (gehalten ? gehalten.neu + gehalten.umgehaengt : 0) + (erwartete?.neu ?? 0);
+  // Gesucht wird in dem, was dasteht: „1 von 1“ ohne Block fände niemand.
+  const suche = useTafelSuche(suchtext, tafel, erwartet);
+  const lage: BlockLage = { ...lageOhneSuche, gefunden: isLadend ? null : suche.gefunden };
 
   const summe = (s: TafelStand['ohne']['staerke'], isBelegt: boolean) =>
     isLadend || !lage.isStaerkeBekannt ? '—' : isBelegt ? staerkeText(s) : 'keine';
@@ -159,39 +170,50 @@ export function KraefteTafel({
   };
 
   return (
-    <div ref={wurzel} {...bereich} className="ll-kraefte-tafel" aria-busy={isLadend || undefined}>
+    <div className="ll-kraefte-tafel" aria-busy={isLadend || undefined}>
       {oben(
         <KraefteKopf
           zahlen={zahlen}
-          frage={frage}
+          frage={frage && { ...frage, ergebnis: frage.ergebnis({ tafel, erwartet }) }}
           wartend={{ anzahl: wartend, onUebernehmen: zufluss.nachBenutzeraktion }}
         />,
+        {
+          ...suche,
+          // Wer tippt, sucht im Stand von jetzt, auch wenn der Zeiger noch auf der Tafel ruht.
+          onText: (text) => {
+            zufluss.nachBenutzeraktion();
+            suche.onText(text);
+          },
+        },
       )}
-      {!isLeer && (
-        <Tafel
-          spalten={[
-            {
-              // Das Gerippe ist eine Spalte über die ganze Breite; die erste der Tafel ist eine neue.
-              key: isLadend ? 'laedt' : 'ohne',
-              // Fehlen die Abschnitte, ist nicht bekannt, welche Einheit einen hat.
-              titel: abschnitte === 'daten' || isLadend ? OHNE_ABSCHNITT_TITEL : 'Einheiten',
-              summe: summe(ohne.staerke, ohneEinheiten.length > 0 || !!ohne.nichtEingeteilt),
-              leer: !isLadend && !isOhneBelegt,
-            },
-            ...spalten.map((s) => ({
-              key: s.key,
-              titel: s.name,
-              summe: summe(s.staerke, s.einheiten > 0),
-              lage: s.lagezustand ? abschnittLagezustand[s.lagezustand].label : undefined,
-              leer: !isLadend && s.einheiten === 0,
-              id: s.abschnittId === null ? undefined : abschnittId(s.abschnittId),
-            })),
-          ]}
-          block={(key) =>
-            isLadend ? <BlockGerippe /> : key === 'ohne' ? renderOhne() : renderSpalte(key)
-          }
-        />
-      )}
+      {/* Steht immer da: Ginge die Fläche unter dem Zeiger weg, meldete ihn niemand ab. */}
+      <div ref={wurzel} {...bereich} className="ll-kraefte-halt">
+        {!isLeer && (
+          <Tafel
+            spalten={[
+              {
+                // Das Gerippe ist eine Spalte über die ganze Breite; die erste der Tafel ist eine neue.
+                key: isLadend ? 'laedt' : 'ohne',
+                // Fehlen die Abschnitte, ist nicht bekannt, welche Einheit einen hat.
+                titel: abschnitte === 'daten' || isLadend ? OHNE_ABSCHNITT_TITEL : 'Einheiten',
+                summe: summe(ohne.staerke, ohneEinheiten.length > 0 || !!ohne.nichtEingeteilt),
+                leer: !isLadend && !isOhneBelegt,
+              },
+              ...spalten.map((s) => ({
+                key: s.key,
+                titel: s.name,
+                summe: summe(s.staerke, s.einheiten > 0),
+                lage: s.lagezustand ? abschnittLagezustand[s.lagezustand].label : undefined,
+                leer: !isLadend && s.einheiten === 0,
+                id: s.abschnittId === null ? undefined : abschnittId(s.abschnittId),
+              })),
+            ]}
+            block={(key) =>
+              isLadend ? <BlockGerippe /> : key === 'ohne' ? renderOhne() : renderSpalte(key)
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

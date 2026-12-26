@@ -695,6 +695,62 @@ describe('Fremde Änderungen', () => {
     expect(screen.queryByRole('button', { name: /Änderung(en)? übernehmen/ })).toBeNull();
   });
 
+  describe('und was über der Tafel steht', () => {
+    const suche = () => screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    const uebernehmen = () => screen.queryByRole('button', { name: /Änderung(en)? übernehmen/ });
+    const addHundestaffel = () =>
+      act(() =>
+        client.setQueryData<Einheit[]>(einsatzKeys.einheiten(7), (alt) => [
+          ...alt!,
+          einheit(4, 'Hundestaffel', 11),
+        ]),
+      );
+
+    it.each([
+      [
+        'der Fokus in der Suche',
+        async () => {
+          await name('San-Zug');
+          act(() => suche().focus());
+        },
+      ],
+      ['eine gestellte Frage', async () => userEvent.click(await name('ohne Auftrag 3'))],
+      ['der Zeiger über den Fragen', async () => userEvent.hover(await name('ohne Auftrag 3'))],
+    ])('%s hält sie nicht an', async (_, stelle) => {
+      renderSeite();
+      await stelle();
+      addHundestaffel();
+      expect(await name('Hundestaffel')).toBeInTheDocument();
+      expect(uebernehmen()).toBeNull();
+    });
+
+    it('zählen erst mit, wenn sie dastehen: Suche und „Zeigt“ rechnen auf der gezeigten Tafel', async () => {
+      renderSeite('kraefteuebersicht?frage=ohne_auftrag');
+      const san = await name('San-Zug');
+      await userEvent.type(suche(), 'staffel');
+      await userEvent.hover(san);
+      addHundestaffel();
+      await waitFor(() => expect(uebernehmen()).toHaveTextContent('1 Änderung übernehmen'));
+      expect(screen.getByText('kein Treffer')).toBeInTheDocument();
+      expect(kopf()).toHaveTextContent('Zeigt 3 von 3');
+      fireEvent.click(uebernehmen()!);
+      expect(await zeilenVon('Hundestaffel')).toHaveAttribute('data-gefunden', 'aktuell');
+      expect(screen.getByText('1 von 1')).toBeInTheDocument();
+      expect(kopf()).toHaveTextContent('Zeigt 4 von 4');
+    });
+
+    it('kommen beim Tippen in der Suche dazu: Wer sucht, sucht im Stand von jetzt', async () => {
+      renderSeite();
+      await userEvent.hover(await name('San-Zug'));
+      addHundestaffel();
+      await waitFor(() => expect(uebernehmen()).toBeInTheDocument());
+      // Der Zeiger ruht weiter auf der Tafel.
+      fireEvent.change(suche(), { target: { value: 'hunde' } });
+      expect(await name('Hundestaffel')).toBeInTheDocument();
+      expect(screen.getByText('1 von 1')).toBeInTheDocument();
+    });
+  });
+
   it('gelten sofort, wenn niemand auf der Tafel ist', async () => {
     renderSeite();
     await name('San-Zug');

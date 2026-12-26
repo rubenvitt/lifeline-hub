@@ -25,9 +25,9 @@
   min-width: 0;
 }
 
-/* Der Abstand unter der letzten Zeile steckt schon halb in ihr. */
+/* Der Abstand über der ersten und unter der letzten Zeile steckt schon halb in ihr. */
 .ll-zuerst-platz {
-  margin: 0 0 calc(var(--ll-a) / -2);
+  margin: calc(var(--ll-a) / 2) 0 calc(var(--ll-a) / -2);
 }
 
 /* Der Platz beim Laden: drei Zeilen mit ihrer Taste. */
@@ -103,6 +103,11 @@
 @container (min-width: 56em) {
   .ll-zuerst-daneben {
     flex: 1;
+  }
+
+  /* Seine Tasten stehen dann links, die der Zeilen rechts: Übereinander liegt nichts. */
+  .ll-zuerst-platz {
+    margin-block-start: 0;
   }
 }
 

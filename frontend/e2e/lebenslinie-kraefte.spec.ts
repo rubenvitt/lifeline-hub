@@ -201,6 +201,17 @@ const sichtbareKoepfe = (page: Page) =>
       return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
     });
   });
+/** Nimmt die Taste oben und unten den Druck an, oder liegt etwas auf ihr? */
+const expectTreffbar = async (taste: Locator) => {
+  await expectGanzImBild(taste);
+  const isFrei = await taste.evaluate((t) => {
+    const { left, right, top, bottom } = t.getBoundingClientRect();
+    return [top + 3, bottom - 3].every((y) =>
+      t.contains(document.elementFromPoint((left + right) / 2, y)),
+    );
+  });
+  expect(isFrei, 'Die Taste nimmt den Druck an').toBe(true);
+};
 const weiterTaste = (page: Page) => page.getByRole('button', { name: /^noch \d Abschnitte?: / });
 /** Erst mit ihr stehen alle Listen, die Verschiebung zählt sonst das Gerippe mit. */
 const waitForTafel = (page: Page) =>
@@ -409,6 +420,69 @@ test('Neues kommt sofort, solange der Fokus nur zeigt, wo man ist: nach der Tast
   await expect(uebernehmen).toHaveText('1 Änderung übernehmen');
   await expect(einheit(page, 'Wartet')).toHaveCount(0);
 });
+
+for (const { mitAkte, ...u } of [
+  { breite: 390, hand: 'hand', licht: 'tag', mitAkte: false },
+  { breite: 390, hand: 'handschuh', licht: 'daemmerung', mitAkte: false },
+  // Neben der Akte bleiben der Tafel 580 px.
+  { breite: 1280, hand: 'handschuh', licht: 'tag', mitAkte: true },
+] satisfies (Umstaende & { mitAkte: boolean })[])
+  test(`„Änderungen übernehmen“ ist auch mit Frage und Suche zu sehen und zu treffen: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    const bilde = async (name: string) => {
+      const r = await page.request.post(`/api/incidents/${live}/units`, { data: { name } });
+      expect(r.ok(), await r.text()).toBe(true);
+    };
+    const marke = `${u.breite} ${u.hand}`;
+    await ladeInUmstaenden(page, kraefte(live), u);
+    await waitForTafel(page);
+    // Wer eine Akte ansah, steht wieder auf ihrer Einheit; am Handy hält das die Tafel an.
+    const besuche = async () => {
+      await einheit(page, 'Trupp 2').click();
+      const akte = page.locator('[data-vorn] .ll-akte');
+      await expect(akte).toContainText('Trupp 2');
+      if (mitAkte) return einheit(page, 'Trupp 2').focus();
+      await akte.getByRole('button', { name: /zurück/ }).click();
+      await expect(einheit(page, 'Trupp 2')).toBeFocused();
+    };
+    const uebernehmen = page.getByRole('button', { name: '2 Änderungen übernehmen' });
+    const kopf = page.locator('.ll-kraefte-kopf');
+    const showKopf = async () => {
+      await expect(uebernehmen).toBeAttached();
+      await kopf.evaluate((k) => k.scrollIntoView({ block: 'center' }));
+    };
+
+    const alleFragen = page.getByRole('button', { name: 'Alle Fragen' });
+    if (await alleFragen.isVisible()) await alleFragen.click();
+    await page.getByRole('button', { name: /^ohne Auftrag/ }).click();
+    await expect(kopf).toContainText(/Zeigt (\d+) von \1/);
+    const hoehe = (await kopf.boundingBox())!.height;
+    await besuche();
+    await bilde(`Frage A ${marke}`);
+    await bilde(`Frage B ${marke}`);
+    await showKopf();
+    await expectTreffbar(uebernehmen);
+    await expect(kopf.getByText(/^Zeigt \d+ von \d+$/)).toBeInViewport({ ratio: 1 });
+    expect((await kopf.boundingBox())!.height, 'Die Tafel rückt nicht').toBe(hoehe);
+    await messeStand(page, u, 'Kräftetafel mit Frage und wartenden Änderungen');
+    await uebernehmen.click();
+    await expect(einheit(page, `Frage B ${marke}`)).toBeAttached();
+    await page.getByRole('button', { name: 'Alle zeigen' }).click();
+
+    const suche = page.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    await suche.fill(`Suche ${marke}`);
+    await expect(page.getByText('kein Treffer', { exact: true })).toBeVisible();
+    await besuche();
+    await bilde(`Suche ${marke}`);
+    await bilde(`Danach ${marke}`);
+    await showKopf();
+    await expectTreffbar(uebernehmen);
+    await expect(page.getByText('kein Treffer', { exact: true })).toBeVisible();
+    await uebernehmen.click();
+    await expect(page.getByText('1 von 1', { exact: true })).toBeVisible();
+    await expect(page.locator("[data-gefunden='aktuell']")).toContainText(`Suche ${marke}`);
+  });
 
 test('Geht die Akte auf, bleibt der Abschnitt der Einheit ganz im Bild; ein Link führt in jeden', async ({
   page,
@@ -666,14 +740,7 @@ for (const { height, ...u } of [
     const taste = akte.getByRole('button', { name: 'Rückmeldung eintragen' });
     await expect(taste).toBeVisible();
     await expect(quittung).toHaveText('', { timeout: 1_000 });
-    await expectGanzImBild(taste);
-    const isFrei = await taste.evaluate((t) => {
-      const { left, right, top, bottom } = t.getBoundingClientRect();
-      return [top + 3, bottom - 3].every((y) =>
-        t.contains(document.elementFromPoint((left + right) / 2, y)),
-      );
-    });
-    expect(isFrei, 'Die Taste nimmt den Druck an').toBe(true);
+    await expectTreffbar(taste);
   });
 
 test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', async ({ page }) => {

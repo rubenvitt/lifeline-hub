@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { ErwarteteZeile } from '../../kraefte/erwartet';
+import { testZeile } from '../../kraefte/meldebild/testZeile';
+import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { FrageSchluessel, FrageTreffer, FrageWert } from '../../kraefte/tafel/fragen';
 import { buildFragen, buildFrageStaende, zeigtText, type MittelStand } from './tafelFragen';
 
@@ -87,25 +90,39 @@ describe('buildFragen', () => {
 });
 
 describe('zeigtText', () => {
-  const treffer = wert({ einheitIds: new Set([1]), nachforderungIds: new Set([4]) });
-  const alle = { einheiten: 11, erwartet: 2, hasNichtEingeteilt: false, isNichtEingeteilt: false };
+  const eh = (id: number, children: RasterZeile[] = []) =>
+    testZeile({ key: `eh-${id}`, art: 'einheit', einheitId: id, children });
+  const buildTafel = (karten: RasterZeile[], nichtEingeteilt: RasterZeile | null = null) => ({
+    ohne: { karten, nichtUebernommen: [], nichtEingeteilt, staerke: null },
+    spalten: [],
+  });
+  const treffer = wert({ einheitIds: new Set([1, 9]), nachforderungIds: new Set([4]) });
+  const alle = {
+    // Einheit 9 passt auch, wartet aber noch hinter „1 Änderung übernehmen“.
+    tafel: buildTafel([eh(1), eh(2, [eh(3)])]),
+    erwartet: [4, 5].map((id) => ({ nachforderung: { id } }) as ErwarteteZeile),
+    isNichtEingeteilt: false,
+  };
 
-  it('zählt Einheiten, bei „erwartet“ die Erwarteten', () => {
-    expect(zeigtText(new Set(['frei']), treffer, alle)).toBe('Zeigt 1 von 11');
+  it('zählt die Einheiten, die dastehen, samt Untereinheiten; bei „erwartet“ die Erwarteten', () => {
+    expect(zeigtText(new Set(['frei']), treffer, alle)).toBe('Zeigt 1 von 3');
     expect(zeigtText(new Set(['erwartet']), treffer, alle)).toBe('Zeigt 1 von 2');
   });
 
   it('zählt „Nicht eingeteilt“ als Block mit', () => {
-    const mit = { ...alle, hasNichtEingeteilt: true };
-    expect(zeigtText(new Set(['frei']), treffer, mit)).toBe('Zeigt 1 von 12');
+    const mit = {
+      ...alle,
+      tafel: buildTafel([eh(1), eh(2)], testZeile({ key: 'ohne', art: 'einheit' })),
+    };
+    expect(zeigtText(new Set(['frei']), treffer, mit)).toBe('Zeigt 1 von 3');
     expect(zeigtText(new Set(['frei']), treffer, { ...mit, isNichtEingeteilt: true })).toBe(
-      'Zeigt 2 von 12',
+      'Zeigt 2 von 3',
     );
   });
 
   it('nennt mehrere Fragen eines alten Links', () => {
     expect(zeigtText(new Set(['rueckmeldung', 'ausfall']), treffer, alle)).toBe(
-      'Mit Hinweisen: zeigt 1 von 11',
+      'Mit Hinweisen: zeigt 1 von 3',
     );
   });
 });

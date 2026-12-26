@@ -96,9 +96,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     360 px, bei 1280×800 mit Handschuh bei 540 px (e2e). Darum bekommt über ihr nichts eine eigene
     Zeile, was in einer anderen Platz hat: „N weitere“ steht bei der Überschrift „Offen“ oder bei der
     einen Taste, die Zahlen rechts daneben, die Suche neben den Fragen. Kommt im Kopf etwas dazu
-    („Zeigt 1 von 11“, „Änderungen übernehmen“), weichen die Zahlen, nie die Tafel.
+    („Zeigt 1 von 11“, „Änderungen übernehmen“), weichen die Zahlen, wo es eng ist auch „Alle
+    zeigen“, nie die Tafel. „Änderungen übernehmen“ ist immer zu sehen und zu treffen.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
-    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Danach sagt nur die Stelle „lädt“,
+    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Fehlen die Einheiten selbst, auch beim
+    Neuladen nach einem Fehler, steht das Gerippe. Danach sagt nur die Stelle „lädt“,
     die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
     nichts offen ist.
   - **Die Zeilen oben und die Fragen zählen dasselbe:** wer passt, kommt aus `werteFragen`
@@ -126,7 +128,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     einmal vorkommt** (`buildKurznamen`), in der Akte immer ganz.
   - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Formular zu ihr offen ist
     (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“. Neue
-    erwartete Kräfte warten mit. Ein Fokus, der nur zeigt, wo man ist (Spalte der Tafel), hält nichts
+    erwartete Kräfte warten mit. Gezielt wird nur auf der Tafel selbst: Zeiger und Fokus auf Fragen,
+    Suche oder Offenem halten nichts an. Die Suche und „Zeigt 1 von 11“ rechnen auf dem, was dasteht
+    (`GezeigteTafel`); wer in der Suche tippt, bekommt dabei den Stand von jetzt. Ein Fokus, der nur zeigt, wo man ist (Spalte der Tafel), hält nichts
     an; er trägt `data-fokus-frei`.
 - **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten**, auch wo alle leer sind
   (`tafelPlan.ts`), und nennt am Rand, was noch kommt. Sie rollt von Halt zu Halt; wer zu einer Spalte

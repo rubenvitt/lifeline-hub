@@ -1,5 +1,8 @@
 import type { AbrufZustand } from '../../api/abrufZustand';
+import type { ErwarteteZeile } from '../../kraefte/erwartet';
+import { einheitZeilen } from '../../kraefte/meldebildRaster';
 import type { FrageSchluessel, FrageTreffer, FrageWert } from '../../kraefte/tafel/fragen';
+import { tafelKarten, type Tafel } from '../../kraefte/tafel/tafelKern';
 import { UNBEKANNT, unbekanntText } from './kraefteText';
 
 /** Die Fragen dieser Tafel; die alte Seite hat ihre eigene Liste (`FRAGEN`). */
@@ -123,24 +126,31 @@ export function buildFragen(
   });
 }
 
-/** „Zeigt 1 von 11“: wie viele Blöcke der Tafel nicht gedämpft sind. */
+/** „Zeigt 1 von 11“: wie viele Blöcke, die gerade dastehen, nicht gedämpft sind. */
 export function zeigtText(
   aktiv: ReadonlySet<FrageSchluessel>,
   treffer: FrageTreffer,
-  alle: {
-    einheiten: number;
-    erwartet: number;
-    hasNichtEingeteilt: boolean;
+  {
+    tafel,
+    erwartet,
+    isNichtEingeteilt,
+  }: {
+    tafel: Tafel;
+    erwartet: readonly ErwarteteZeile[];
     /** Passt unter „Nicht eingeteilt“ etwas zur Frage? */
     isNichtEingeteilt: boolean;
   },
 ): string {
-  const [passend, gesamt] = aktiv.has('erwartet')
-    ? [treffer.nachforderungIds.size, alle.erwartet]
+  const bloecke = aktiv.has('erwartet')
+    ? erwartet.map((z) => treffer.nachforderungIds.has(z.nachforderung.id))
     : [
-        treffer.einheitIds.size + (alle.isNichtEingeteilt ? 1 : 0),
-        alle.einheiten + (alle.hasNichtEingeteilt ? 1 : 0),
+        ...einheitZeilen(tafelKarten(tafel).map((k) => k.zeile)).map(
+          (z) => z.einheitId !== null && treffer.einheitIds.has(z.einheitId),
+        ),
+        ...(tafel.ohne.nichtEingeteilt ? [isNichtEingeteilt] : []),
       ];
+  const passend = bloecke.filter(Boolean).length;
+  const gesamt = bloecke.length;
   // Mehrere stellt nur ein alter Link; dann ist keine Frage der Leiste gedrückt.
   return aktiv.size > 1
     ? `Mit Hinweisen: zeigt ${passend} von ${gesamt}`

@@ -46,7 +46,7 @@ import { KraefteDruck } from './KraefteDruck';
 import { KraefteFragen } from './KraefteFragen';
 import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
 import { KraefteStart } from './KraefteStart';
-import { KraefteTafel } from './KraefteTafel';
+import { KraefteTafel, type GezeigteTafel } from './KraefteTafel';
 import { KraefteZuerst } from './KraefteZuerst';
 import { buildKurznamen, imEinsatzUndVorOrt, rueckmeldungText } from './kraefteText';
 import { RueckmeldungAkte } from './RueckmeldungAkte';
@@ -62,7 +62,7 @@ import {
 } from './tafelFragen';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
-import { showBlock, useTafelSuche } from './useTafelSuche';
+import { showBlock, type TafelSuche } from './useTafelSuche';
 import { zuerstZeilen } from './zuerstZeilen';
 import './KraefteSeite.css';
 
@@ -194,7 +194,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     [lage.rueckmeldungenQuery.data],
   );
   const kurznamen = useMemo(() => buildKurznamen(raster), [raster]);
-  const sucheTafel = useTafelSuche(tafel, erwartetZeilen);
+  const suchtext = useState('');
   const offen = useMemo(
     () =>
       zuerstZeilen({
@@ -218,7 +218,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       zeit,
     ],
   );
-  const blockLage: BlockLage = {
+  const blockLage: Omit<BlockLage, 'gefunden'> = {
     zeit,
     auftraege: lage.auftraegeZustand,
     fahrzeuge: lage.fahrzeugeZustand,
@@ -229,7 +229,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     kurznamen,
     fristen,
     treffer,
-    gefunden: isLadend ? null : sucheTafel.gefunden,
     gewaehlt: markiert,
     onOpen: (id) => adresse.open(`?einheit=${id}`),
   };
@@ -347,8 +346,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     (f): f is [(typeof f)[0], 'fehler' | 'gesperrt'] => f[1] === 'fehler' || f[1] === 'gesperrt',
   );
 
-  const alleEinheiten = einheitZeilen(raster).filter((z) => z.einheitId !== null);
-  const offene = alleEinheiten.find((z) => z.einheitId === markiert);
+  const offene =
+    markiert === null ? undefined : einheitZeilen(raster).find((z) => z.einheitId === markiert);
   const isAufgeloesteBekannt = beendete.einheiten.data !== undefined;
   const akteZustand: AbrufZustand =
     einheitenZustand === 'daten' && !isAufgeloesteBekannt
@@ -366,13 +365,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     schreibGrund('nachforderungen') ?? (isOffline ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined);
 
   const eineFrage = frage.size === 1 ? [...frage][0] : null;
-  const frageErgebnis =
+  const renderErgebnis = (gezeigt: GezeigteTafel) =>
     treffer && !isLadend ? (
       <span role="status">
         {zeigtText(frage, treffer, {
-          einheiten: alleEinheiten.length,
-          erwartet: erwartetZeilen.length,
-          hasNichtEingeteilt: nichtEingeteilt !== null,
+          ...gezeigt,
           isNichtEingeteilt: isNichtEingeteilt(treffer),
         })}
       </span>
@@ -385,7 +382,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       />
     );
 
-  const renderOben = (kopf?: ReactNode) => (
+  const renderOben = (kopf?: ReactNode, tafelSuche?: TafelSuche) => (
     <>
       <KraefteZuerst
         einsatzId={einsatzId}
@@ -412,7 +409,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   fragen: buildFragen(frageStaende, eineFrage),
                   aktiv: eineFrage,
                   onFrage: setFrage,
-                  suche: sucheTafel,
+                  // Ohne Tafel ist nichts zu finden, und „kein Treffer“ wäre falsch.
+                  suche: tafelSuche ?? { text: suchtext[0], onText: suchtext[1], ergebnis: '' },
                 }
           }
         />
@@ -468,7 +466,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           })}
           zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
           lage={blockLage}
-          frage={frage.size > 0 ? { ergebnis: frageErgebnis, onAlle: () => setFrage(null) } : null}
+          frage={frage.size > 0 ? { ergebnis: renderErgebnis, onAlle: () => setFrage(null) } : null}
+          suchtext={suchtext}
           halten={isFormular}
         />
       )}

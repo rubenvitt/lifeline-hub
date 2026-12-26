@@ -1,7 +1,7 @@
 import type { FrageSchluessel } from '../../kraefte/tafel/fragen';
 import { Fragenleiste } from '../bausteine';
 import { FRAGEN_LADEN, type buildFragen } from './tafelFragen';
-import type { useTafelSuche } from './useTafelSuche';
+import type { TafelSuche } from './useTafelSuche';
 
 interface KraefteFragenProps {
   /** Fehlt es, steht die Leiste im Gerippe. */
@@ -9,7 +9,7 @@ interface KraefteFragenProps {
     fragen: ReturnType<typeof buildFragen>;
     aktiv: FrageSchluessel | null;
     onFrage: (frage: FrageSchluessel | null) => void;
-    suche: ReturnType<typeof useTafelSuche>;
+    suche: TafelSuche;
   };
 }
 

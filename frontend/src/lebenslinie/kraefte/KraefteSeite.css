@@ -29,12 +29,46 @@
 }
 
 /* Kommt das Ergebnis der Frage oder „Änderungen übernehmen“ dazu, bleibt es bei einer Reihe, damit die
-   Tafel nicht rückt: Die Zahlen stehen hinten, und was nicht mehr passt, fällt aus der Reihe. */
+   Tafel nicht rückt: Die Zahlen stehen hinten, und passen sie nicht mehr, fallen sie aus der Reihe. */
 .ll-kraefte-kopf[data-mehr] {
   row-gap: var(--ll-ziel);
   height: var(--ll-ziel);
   overflow: clip;
   overflow-clip-margin: 4px;
+}
+
+/* Was über die Tafel gerade gilt, geht vor den Zahlen und bleibt in einer Reihe. Mit Frage und
+   wartenden Änderungen zugleich brechen die Texte darin um: Beides muss zu sehen und zu treffen sein. */
+.ll-kraefte-gilt {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ll-b) * 1.2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ll-kraefte-gilt[data-beides] > .ll-kraefte-frage {
+  flex: none;
+  max-width: 45%;
+  line-height: 1.15;
+}
+
+.ll-kraefte-gilt[data-beides] > .ll-taste-platz > .ll-taste {
+  flex: 0 1 auto;
+  padding-block: 0; /* zwei Zeilen passen so in das Ziel */
+}
+
+/* Ist es dafür zu eng, weicht „Alle zeigen“, bis die Änderungen übernommen sind. Die gestellte Frage
+   nimmt auch ein zweiter Druck auf sie weg. */
+@container (max-width: 34em) {
+  .ll-kraefte-gilt[data-beides] {
+    gap: var(--ll-a);
+    font-size: var(--ll-t2);
+  }
+
+  .ll-kraefte-gilt[data-beides] > .ll-kraefte-alle {
+    display: none;
+  }
 }
 
 .ll-kraefte-zahlen {

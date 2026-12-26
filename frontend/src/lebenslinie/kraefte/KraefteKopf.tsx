@@ -20,16 +20,22 @@ export function KraefteKopf({ zahlen, frage, wartend }: KraefteKopfProps) {
   const hasWartend = wartend !== undefined && wartend.anzahl > 0;
   return (
     <div className="ll-kraefte-kopf" data-mehr={frage || hasWartend ? '' : undefined}>
-      {frage && (
-        <>
-          <span className="ll-kraefte-frage">{frage.ergebnis}</span>
-          <Taste onClick={frage.onAlle}>Alle zeigen</Taste>
-        </>
-      )}
-      {hasWartend && (
-        <Taste onClick={wartend.onUebernehmen}>
-          {wartend.anzahl === 1 ? '1 Änderung' : `${wartend.anzahl} Änderungen`} übernehmen
-        </Taste>
+      {(frage || hasWartend) && (
+        <div className="ll-kraefte-gilt" data-beides={frage && hasWartend ? '' : undefined}>
+          {frage && (
+            <>
+              <span className="ll-kraefte-frage">{frage.ergebnis}</span>
+              <span className="ll-kraefte-alle">
+                <Taste onClick={frage.onAlle}>Alle zeigen</Taste>
+              </span>
+            </>
+          )}
+          {hasWartend && (
+            <Taste onClick={wartend.onUebernehmen}>
+              {wartend.anzahl === 1 ? '1 Änderung' : `${wartend.anzahl} Änderungen`} übernehmen
+            </Taste>
+          )}
+        </div>
       )}
       <span className="ll-kraefte-zahlen">
         <Zahl wert={zahlen.imEinsatz} einheit="im Einsatz" />,{' '}

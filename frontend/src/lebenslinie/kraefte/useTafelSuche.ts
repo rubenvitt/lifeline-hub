@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import type { Tafel } from '../../kraefte/tafel/tafelKern';
 import { showSpalte } from '../bausteine';
@@ -20,10 +27,14 @@ export function showBlock(key: string): boolean {
  * Die Suche der Tafel. Tippen rahmt die Treffer und holt die Spalte des ersten herbei; das Suchfeld
  * bleibt dabei im Bild. Enter geht zum gezeigten Treffer, steht der schon da, zum nächsten.
  *
- * Der Text steht nie in der Adresse: Gesucht werden auch Namen.
+ * Der Text steht nie in der Adresse: Gesucht werden auch Namen. Er gehört der Seite, damit er ohne
+ * Tafel (Einheiten nicht geladen) erhalten bleibt.
  */
-export function useTafelSuche(tafel: Tafel, erwartet: readonly ErwarteteZeile[]) {
-  const [text, setText] = useState('');
+export function useTafelSuche(
+  [text, setText]: readonly [string, Dispatch<SetStateAction<string>>],
+  tafel: Tafel,
+  erwartet: readonly ErwarteteZeile[],
+) {
   const [key, setKey] = useState<string | null>(null);
   /** Zählt die Wechsel per Enter: Der neue Block steht erst nach dem Zeichnen da. */
   const [sprung, setSprung] = useState(0);
@@ -65,3 +76,7 @@ export function useTafelSuche(tafel: Tafel, erwartet: readonly ErwarteteZeile[])
           : `${index + 1} von ${treffer.length}`,
   };
 }
+
+/** Was die Leiste über der Tafel von der Suche braucht. */
+export type TafelSuche = Pick<ReturnType<typeof useTafelSuche>, 'text' | 'onText' | 'ergebnis'> &
+  Partial<Pick<ReturnType<typeof useTafelSuche>, 'onWeiter'>>;

@@ -14,7 +14,7 @@ interface EinheitAkteProps {
   aufgeloest?: string;
   abschnitt: string | null;
   zustand: AbrufZustand;
-  lage: BlockLage;
+  lage: Omit<BlockLage, 'gefunden'>;
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
 }
