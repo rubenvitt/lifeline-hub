@@ -739,6 +739,13 @@ describe('Offenes', () => {
   });
 });
 
+/** Zwei Drücke, bevor das nächste Bild die Felder sperrt. */
+const sendeZweimal = (feld: HTMLElement) =>
+  act(() => {
+    fireEvent.keyDown(feld, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(feld, { key: 'Enter', ctrlKey: true });
+  });
+
 describe('Rückmeldung im Seitenplatz', () => {
   const route = 'kraefteuebersicht?rueckmeldung=1';
   const oeffne = async () => within(await akte('Rückmeldung San-Zug'));
@@ -789,7 +796,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     renderSeite(route);
     let form = await oeffne();
     await userEvent.type(wortlaut(form), 'Brauchen Wasser');
-    await userEvent.keyboard('{Control>}{Enter}{Enter}{/Control}');
+    sendeZweimal(wortlaut(form));
     await userEvent.click(eintragen(form));
     expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
     expect(eintragen(form)).toHaveAttribute('aria-busy', 'true');
@@ -946,7 +953,7 @@ describe('Eintreffen im Seitenplatz', () => {
     await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
     await userEvent.clear(einheiten(form));
     await userEvent.type(einheiten(form), 'Rotkreuz 9');
-    await userEvent.keyboard('{Control>}{Enter}{Enter}{/Control}');
+    sendeZweimal(einheiten(form));
     await userEvent.click(eintragen(form));
     expect(meldeEintreffen).toHaveBeenCalledTimes(1);
     expect(eintragen(form)).toHaveAttribute('aria-busy', 'true');
