@@ -1,7 +1,7 @@
 /* Das Blatt „Alarme und Eingänge“. Die Alarme stehen als Text zwischen Haarlinien, nicht in Kästen. */
 .ll-alarme-teil {
   display: grid;
-  gap: calc(var(--ll-b) * 0.4);
+  gap: var(--ll-a);
 }
 
 .ll-alarme-titel {
@@ -46,6 +46,11 @@
 
 .ll-alarme-liste > li {
   border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Wie zwischen den Punkten eines Blatts (`Blatt.css`), hier steht jeder in seinem `li`. */
+.ll:is([data-hand='hand'], [data-hand='handschuh']) .ll-alarme-liste > li + li > .ll-punkt {
+  margin-block-start: var(--ll-a);
 }
 
 /* Beginnt das Blatt mit der Liste, trennt sie schon die Linie unter seinem Kopf. */

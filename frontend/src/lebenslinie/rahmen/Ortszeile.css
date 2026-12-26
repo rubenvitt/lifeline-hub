@@ -1,9 +1,14 @@
 .ll-ort {
+  --ll-ort-luecke: calc(var(--ll-b) * 1.6);
+
+  /* So weit greift ein Modul in die Lücke; dazwischen bleibt der Abstand der Hand. */
+  --ll-ort-griff: calc((var(--ll-ort-luecke) - var(--ll-a)) / 2);
+
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(var(--ll-b) * 0.3) 0;
+  gap: var(--ll-a) 0;
   box-sizing: border-box;
   padding: calc(var(--ll-b) * 0.25) calc(var(--ll-b) * 1.05);
   border-block-end: 1px solid var(--ll-fuge);
@@ -29,7 +34,7 @@
 .ll-ort-module {
   display: flex;
   /* Die Zahl steht in der Lücke. Kommt sie nach, rückt kein Modul. */
-  gap: calc(var(--ll-b) * 1.6);
+  gap: var(--ll-ort-luecke);
 }
 
 .ll-ort-modul,
@@ -50,17 +55,18 @@
 }
 
 .ll-ort-modul {
+  min-width: calc(var(--ll-ziel) - 2 * var(--ll-ort-griff));
   color: var(--ll-neben);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
 
-/* Der Griff reicht in die halbe Lücke. */
+/* Der Griff reicht in die Lücke. */
 .ll-ort-modul::before {
   position: absolute;
   inset-block: 0;
-  inset-inline: calc(var(--ll-b) * -0.8);
+  inset-inline: calc(-1 * var(--ll-ort-griff));
   content: '';
 }
 

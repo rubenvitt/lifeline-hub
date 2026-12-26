@@ -249,6 +249,10 @@
   line-height: 1;
 }
 
+.ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten {
+  padding-inline-end: var(--ll-a);
+}
+
 .ll-eintragen-leiste > .lfh-icon svg {
   width: 23px;
   height: 23px;

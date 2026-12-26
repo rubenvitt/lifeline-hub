@@ -118,6 +118,11 @@
   cursor: pointer;
 }
 
+/* An der Maus stößt aneinander, was zusammengehört (Regel 7). */
+.ll:is([data-hand='hand'], [data-hand='handschuh']) .ll-punkt + .ll-punkt {
+  margin-block-start: var(--ll-a);
+}
+
 .ll-punkt:hover {
   background: var(--ll-hoch);
   color: var(--ll-text);

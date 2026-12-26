@@ -47,9 +47,11 @@
 .ll-bereiche-kopf {
   flex: none;
   align-self: stretch;
+  gap: var(--ll-kopf-luecke, 0px);
 }
 
 .ll-bereiche-kopf .ll-bereich {
+  min-width: var(--ll-ziel);
   padding-inline: clamp(0.5em, 5.3vw - 4em, 0.9em);
 }
 
@@ -58,7 +60,7 @@
   /* Bis DINish geladen ist, läuft „Kommunik.“ über seine Taste; die Seite rollte dann quer. */
   position: relative;
   overflow-x: clip;
-  gap: calc(var(--ll-b) * 0.45);
+  gap: var(--ll-a);
   padding-inline: calc(var(--ll-b) * 0.4);
   background: var(--ll-rahmen);
 }
@@ -70,10 +72,6 @@
   border-block-start: 1px solid var(--ll-fuge);
   content: '';
   pointer-events: none;
-}
-
-[data-hand='handschuh'] > .ll-bereiche-unten {
-  gap: var(--ll-a);
 }
 
 .ll-bereiche-unten .ll-bereich {

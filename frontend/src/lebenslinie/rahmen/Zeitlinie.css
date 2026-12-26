@@ -235,6 +235,11 @@
   text-decoration: none;
 }
 
+.ll-rahmen-unten:has(> .ll-eintragen-linie) .ll-zeitlinie-zeile {
+  margin-inline-end: calc(var(--ll-a) - var(--ll-b) * 1.1);
+  padding-inline-end: 0;
+}
+
 .ll-zeitlinie-zeile:focus-visible {
   outline: 2px solid var(--ll-bedien);
   outline-offset: -2px;

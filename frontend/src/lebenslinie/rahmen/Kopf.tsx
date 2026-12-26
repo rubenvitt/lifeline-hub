@@ -101,7 +101,7 @@ export function Kopf({
               onUmschalten={(knopf) => onBlatt('umstaende', knopf)}
             >
               {licht === 'tag' ? <IconSonne /> : <IconMond />}
-              Umstände
+              <span className="ll-kopf-umstaende-wort">Umstände</span>
             </BlattKnopf>
             <div className="ll-kopf-alt">
               <BenutzerMenu
