@@ -26,7 +26,8 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
 - **Eine neue Seite der Lebenslinie misst `e2e/lebenslinie-kern.ts`** (Vorbild
   `lebenslinie-messung.spec.ts`), kein eigenes Gate je Seite:
   - `bereiteMessungVor(page)` einmal vor dem ersten `goto`, dann
-    `ladeInUmstaenden(page, pfad, { hand, licht, breite })` (390, 1280 oder 1440) statt `ladeInDichte`:
+    `ladeInUmstaenden(page, pfad, { hand, licht, breite })` (390, 1280 oder 1440; für den Rahmen auch
+    820, 844 quer und 1600) statt `ladeInDichte`:
     Es stellt auch das Licht. Nacht gibt es nur auf neuen Seiten.
   - `messeSeite(page, umstaende, name)` misst die frisch geladene Seite ganz: Ziele, Abstände,
     Schrift, Kontrast, Überstand, blaue Tasten, Festes, Verschiebung und den Fokus mit Tab und
@@ -35,7 +36,10 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
     danach: offene Akte, offenes Blatt, Alarm (`stelleAlarme`). Zustände nacheinander auf einer
     Ladung, neun Fälle aus Breite und Hand mit wechselndem Licht statt aller 27; kein Fall über 15 s.
   - Gemessen wird nur in `.ll`. Ein Mangel wird behoben, nicht ausgenommen; was der Kern auslässt
-    (`ALTE_TEILE`, `QUER_ERLAUBT`), steht dort mit Grund.
+    (`ALTE_TEILE`, `QUER_ERLAUBT`, `GRUPPEN_TEILE`, `SCHWEBEND`), steht dort mit Grund. Abstände zählen
+    auch zwischen Kopf, Seite, Platz und unterem Rand, solange nichts gerollt ist: nicht vorher rollen.
+  - Wer den Kern ändert, ergänzt `lebenslinie-kern.spec.ts`: kleine stehende Seiten, je Fall genau
+    der Befund, den er nennen muss.
 
 - **`toBeVisible()` ist kein Beleg für Klickbarkeit** (LFH-355) — klicken. Ein Test, der eine
   Überdeckung umgeht, testet den Nutzerzustand nicht.

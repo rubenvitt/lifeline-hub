@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { beobachteShifts, bericht, ruheShifts } from './cls-kern';
 import { ohneDevtoolsKnopf, pruefeFokusVerdeckung } from './fokus-kern';
+import { durchreichen } from './netz-kern';
 import { kontrast, randKontrast, svgTextKontrast, verhaeltnis, type Farbe } from './kontrast-kern';
 import { SUBPIXEL } from './trefflaeche-kern';
 import { ueberstaende } from './ueberstand-kern';
@@ -11,7 +12,9 @@ import { ueberstaende } from './ueberstand-kern';
  * Akte darauf {@link messeStand}. Gerechnet wird in den Kernen, die auch die alten Seiten messen.
  *
  * Nicht gemessen wird, was außerhalb von `.ll` steht: der Inhalt alter Seiten und ihre Fenster haben
- * eigene Gates. Ebenso {@link ALTE_TEILE}, die im neuen Rahmen ihre Größen behalten.
+ * eigene Gates. Ebenso {@link ALTE_TEILE}, die im neuen Rahmen ihre Größen behalten; nur der Abstand
+ * zwischen ihnen und einem neuen Teil zählt. Was der Kern selbst findet und was nicht, prüft
+ * `lebenslinie-kern.spec.ts`.
  */
 
 /** Ziel und Abstand je Hand (Regel 23), von Hand geschrieben: Ein falscher Wert im CSS fällt auf. */
@@ -37,13 +40,45 @@ const SCHRIFT_MIN = 14;
 /** Web Vitals „gut“, wie in allen CLS-Gates der alten Seiten. */
 const VERSCHIEBUNG_MAX = 0.1;
 
-const HOEHE: Record<number, number> = { 390: 844, 1280: 800, 1440: 900 };
+/** Die gemessenen Schirme. 844 ist das Handy quer. */
+const HOEHE: Record<number, number> = {
+  390: 844,
+  820: 1180,
+  844: 390,
+  1280: 800,
+  1440: 900,
+  1600: 900,
+};
 
 /** Suche, Verbindung, Uhr und Benutzermenü der alten Oberfläche im neuen Kopf und im Modulblatt. */
 const ALTE_TEILE = '.ll-kopf-alt, .ll-kopf-suche, [data-lfh="benutzermenue"]';
 
 /** Flächen, die in sich quer rollen dürfen (Regel 26). */
 const QUER_ERLAUBT = '.ll-tafel-flaeche';
+
+/**
+ * Was für sich misst, ob etwas hinausragt. Das Raster einer `Seite` tut es nicht: Mit offenem Platz
+ * reicht es über ihre Polsterung bis ans Fenster, dafür messen Inhalt und Platz je einzeln.
+ */
+const FLAECHEN = '.ll, .ll-seite-inhalt, .ll-platz';
+const OHNE_EIGENEN_RAND = '.ll-seite-raster, .ll-platz-bahn';
+
+/**
+ * Teile, die als eine Gruppe gezeichnet sind und an der Maus aneinanderstoßen (Regel 7). Eine
+ * gerahmte `.ll-taste` gehört nie dazu, gleich in welchem Behälter sie steht.
+ */
+const GRUPPEN_TEILE = [
+  '.ll-punkt',
+  '.ll-menue-punkt',
+  '.ll-bereich',
+  '.ll-ort-modul',
+  '.ll-alarmzeichen',
+  '.ll-wahl-taste',
+  '.ll-fragen-frage',
+];
+
+/** Schweben über der Seite: Was daneben noch hervorschaut, ist Zufall und hat keinen Abstand. */
+const SCHWEBEND = '.ll-blatt, .ll-menue-liste';
 
 /** Vor der Anmeldung und dem ersten Laden rufen. */
 export async function bereiteMessungVor(page: Page) {
@@ -80,23 +115,37 @@ async function checkUmstaende(page: Page, { hand, licht, breite }: Umstaende) {
   expect(page.viewportSize()?.width, 'Breite').toBe(breite);
 }
 
-/** Übungsband, Kopf mit Alarmzeile und alles am unteren Rand samt Quittung, in px. */
+/**
+ * Übungsband, Kopf mit Alarmzeile und alles am unteren Rand samt Quittung, in px. Fehlt Kopf oder
+ * Rand, ist das ein Fehler: 0 px hielten jede Grenze.
+ */
 export const measureFestes = (page: Page) =>
   page.evaluate(() => {
     const kasten = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+    const oben = kasten('.ll-rahmen-oben')?.height;
     const unten = kasten('.ll-rahmen-unten');
+    if (!oben) throw new Error('Festes: .ll-rahmen-oben fehlt oder ist leer');
+    if (!unten) throw new Error('Festes: .ll-rahmen-unten fehlt');
     // Die eigene Reihe der Quittung liegt über den Bereichen und gehört nicht zu ihrer Höhe.
     const quittung = kasten('.ll-rahmen-quittung:not(:has(> [data-leer]))');
     return (
       (kasten('[data-lfh="uebung-band"]')?.height ?? 0) +
-      (kasten('.ll-rahmen-oben')?.height ?? 0) +
-      (unten ? unten.bottom - Math.min(unten.top, quittung?.top ?? unten.top) : 0)
+      oben +
+      unten.bottom -
+      Math.min(unten.top, quittung?.top ?? unten.top)
     );
   });
 
-/** Höchstens ein Viertel, mit Alarmzeile ein Drittel, am Handy unter der Hälfte (Regel 25). */
-const maxFestes = (breite: number, hoehe: number, hasAlarm: boolean) =>
-  !hasAlarm ? hoehe / 4 : breite < 768 ? hoehe / 2 - 1 : hoehe / 3;
+/**
+ * Höchstens ein Viertel, mit Alarmzeile ein Drittel, am Handy unter der Hälfte (Regel 25). Am Handy
+ * quer geht das mit keinem Ziel auf: Dort sind es das Übungsband und zwei Streifen, mit Alarm drei,
+ * keiner höher als sein Ziel oder die Bereiche mit 60 px (`lebenslinie/AGENTS.md`).
+ */
+const maxFestes = ({ hand, breite }: Umstaende, hoehe: number, hasAlarm: boolean) => {
+  if (hoehe <= 500) return 24 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
+  if (!hasAlarm) return hoehe / 4;
+  return breite < 768 ? hoehe / 2 - 1 : hoehe / 3;
+};
 
 interface Gruppe {
   kennung: string;
@@ -127,9 +176,8 @@ interface Bild {
  */
 function readBild(page: Page): Promise<Bild> {
   return page.evaluate(
-    ({ alteTeile, querErlaubt }) => {
+    ({ alteTeile, querErlaubt, gruppenTeile, schwebend }) => {
       type F = [number, number, number, number];
-      const rahmenUnten = document.querySelector('.ll-rahmen-unten');
       const isDa = (e: Element) => {
         const r = e.getBoundingClientRect();
         return (
@@ -157,54 +205,109 @@ function readBild(page: Page): Promise<Bild> {
           : [0, 0];
         return { links: r.left - links, rechts: r.right + rechts, oben: r.top, unten: r.bottom };
       };
-      /** Nur was miteinander rollt, hat einen festen Abstand. */
-      const ebeneVon = (e: Element) => {
-        let v = e.parentElement!;
-        while (!v.matches('.ll, .ll-menue-liste')) {
+      type Griff = ReturnType<typeof griff>;
+      /** Was `e` gegen den Rest bewegt oder abschneidet, von innen nach außen. */
+      const kantenVon = (e: Element) => {
+        const kanten = [];
+        for (let v = e.parentElement; v; v = v.parentElement) {
           const stil = getComputedStyle(v);
-          if (/sticky|fixed/.test(stil.position) || /auto|scroll/.test(stil.overflowY)) break;
-          v = v.parentElement!;
+          const isKlebend = stil.position === 'sticky';
+          const isFest = /auto|scroll/.test(stil.overflowY) && v.scrollHeight <= v.clientHeight + 1;
+          const kante = {
+            v,
+            isSchwebend: v.matches(schwebend) || stil.position === 'fixed',
+            // Der Kopf und der Platz kleben oben, der untere Rand unten.
+            klebt: !isKlebend ? null : stil.top === 'auto' ? ('unten' as const) : ('oben' as const),
+            isRollend: /auto|scroll/.test(stil.overflowY) && !isFest,
+            isQuer: /auto|scroll/.test(stil.overflowX) && v.scrollWidth > v.clientWidth + 1,
+          };
+          if (kante.isSchwebend || kante.klebt || kante.isRollend || kante.isQuer)
+            kanten.push(kante);
         }
-        return v;
+        return kanten;
       };
+      type Kante = ReturnType<typeof kantenVon>[number];
+      const html = document.documentElement;
+      const isAmAnfang = html.scrollTop < 1;
+      const isAmEnde = html.scrollTop + html.clientHeight > html.scrollHeight - 1;
+      /** Klebendes neben Rollendem hat nur einen festen Abstand, wo es von selbst steht. */
+      const isInRuhe = (k: Kante) =>
+        k.klebt === null || (k.klebt === 'oben' ? isAmAnfang : isAmEnde);
+      const beschneide = (g: Griff, kanten: Kante[]) =>
+        kanten.reduce((rest, { v, isRollend, isQuer }) => {
+          if (!isRollend && !isQuer) return rest;
+          const r = v.getBoundingClientRect();
+          return {
+            links: Math.max(rest.links, r.left),
+            rechts: Math.min(rest.rechts, r.right),
+            oben: Math.max(rest.oben, r.top),
+            unten: Math.min(rest.unten, r.bottom),
+          };
+        }, g);
+      const isLeer = (g: Griff) => g.rechts - g.links < 1 || g.unten - g.oben < 1;
+      /** Kopf und Alarmzeile, Zeitlinie, Schreibzeile und Bereiche: die Streifen des Rahmens. */
       const streifenVon = (e: Element) => {
         let v: Element | null = e;
-        while (v && v.parentElement !== rahmenUnten) v = v.parentElement;
+        while (v && !v.parentElement?.matches('.ll-rahmen-oben, .ll-rahmen-unten'))
+          v = v.parentElement;
         return v;
       };
-      const gruppeVon = (e: Element) =>
+      const isUebereinander = (a: Element | null, b: Element | null) =>
+        a !== null && b !== null && a !== b && a.parentElement === b.parentElement;
+      const behaelterVon = (e: Element) =>
         e.closest('nav, section, ul, [role="group"], [role="radiogroup"], [role="menu"], .ll-kopf');
+      const isGruppe = (a: Element, b: Element) =>
+        behaelterVon(a) !== null &&
+        behaelterVon(a) === behaelterVon(b) &&
+        gruppenTeile.some((teil) => a.matches(teil) && b.matches(teil));
       const bedienbar =
         'a, button, input, select, textarea, summary, [role="radio"], [role="link"], [tabindex="0"]';
       const ziele = [...document.querySelectorAll(bedienbar)]
         // Verweis und Zahl bleiben an der Maus Text in der Zeile (`lebenslinie/AGENTS.md`).
-        .filter((e) => isNeu(e) && isDa(e))
+        .filter((e) => e.closest('.ll') && isDa(e))
         .filter((e) => !(handVon(e) === 'maus' && e.matches('.ll-verweis, a.ll-zahl')))
         .map((e) => ({
           e,
           name: nameVon(e),
           hand: handVon(e),
           griff: griff(e),
-          ebene: ebeneVon(e),
+          isAlt: !isNeu(e),
+          kanten: kantenVon(e),
           streifen: streifenVon(e),
         }));
       const paare: Bild['paare'] = [];
       ziele.forEach((a, i) => {
         for (const b of ziele.slice(i + 1)) {
-          if (a.ebene !== b.ebene || a.e.contains(b.e) || b.e.contains(a.e)) continue;
-          const quer =
-            Math.max(a.griff.links, b.griff.links) - Math.min(a.griff.rechts, b.griff.rechts);
-          const hoch =
-            Math.max(a.griff.oben, b.griff.oben) - Math.min(a.griff.unten, b.griff.unten);
+          if ((a.isAlt && b.isAlt) || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+          const nurA = a.kanten.filter((k) => !b.kanten.some((l) => l.v === k.v));
+          const nurB = b.kanten.filter((k) => !a.kanten.some((l) => l.v === k.v));
+          if ([...nurA, ...nurB].some((k) => k.isSchwebend)) continue;
+          const klebenBeide = nurA.some((k) => k.klebt) && nurB.some((k) => k.klebt);
+          if (!klebenBeide && ![...nurA, ...nurB].every(isInRuhe)) continue;
+          const [ga, gb] = [beschneide(a.griff, nurA), beschneide(b.griff, nurB)];
+          if (isLeer(ga) || isLeer(gb)) continue;
+          const quer = Math.max(ga.links, gb.links) - Math.min(ga.rechts, gb.rechts);
+          const hoch = Math.max(ga.oben, gb.oben) - Math.min(ga.unten, gb.unten);
           if (quer >= 0 && hoch >= 0) continue; // schräg gegenüber
-          // Zeitlinie, Schreibzeile und Bereiche liegen übereinander, jede so hoch wie ihr Ziel:
-          // Mit Abstand dazwischen hielte Festes sein Viertel nicht (Regel 25).
-          if (hoch >= 0 && a.streifen !== b.streifen) continue;
+          // Die Streifen des Rahmens liegen übereinander, jeder so hoch wie sein Ziel: Mit Abstand
+          // dazwischen hielte Festes sein Viertel nicht (Regel 25).
+          if (hoch >= 0 && isUebereinander(a.streifen, b.streifen)) continue;
+          // Aus einer rollenden Fläche zählt oben der Anfang, unten das Ende: Sonst ist es Zufall,
+          // wo der Rand ein Ziel anschneidet.
+          const [drueber, drunter] = ga.oben <= gb.oben ? [nurA, nurB] : [nurB, nurA];
+          if (
+            hoch >= 0 &&
+            (drunter.some((k) => k.isRollend && k.v.scrollTop > 0) ||
+              drueber.some(
+                (k) => k.isRollend && k.v.scrollTop + k.v.clientHeight < k.v.scrollHeight - 1,
+              ))
+          )
+            continue;
           paare.push({
             name: `${a.name} neben ${b.name}`,
             hand: a.hand,
             abstand: Math.max(quer, hoch),
-            isGruppe: gruppeVon(a.e) !== null && gruppeVon(a.e) === gruppeVon(b.e),
+            isGruppe: isGruppe(a.e, b.e),
           });
         }
       });
@@ -293,14 +396,15 @@ function readBild(page: Page): Promise<Bild> {
 
       const hex = (wert: string) =>
         `rgb(${[1, 3, 5].map((i) => parseInt(wert.trim().slice(i, i + 2), 16)).join(', ')})`;
-      const html = document.documentElement;
       return {
-        ziele: ziele.map(({ name, hand, griff: g }) => ({
-          name,
-          hand,
-          breite: g.rechts - g.links,
-          hoehe: g.unten - g.oben,
-        })),
+        ziele: ziele
+          .filter((z) => !z.isAlt)
+          .map(({ name, hand, griff: g }) => ({
+            name,
+            hand,
+            breite: g.rechts - g.links,
+            hoehe: g.unten - g.oben,
+          })),
         paare,
         schriften: texte.map((e) => ({
           name: nameVon(e),
@@ -327,6 +431,8 @@ function readBild(page: Page): Promise<Bild> {
     {
       alteTeile: ALTE_TEILE,
       querErlaubt: QUER_ERLAUBT,
+      gruppenTeile: GRUPPEN_TEILE,
+      schwebend: SCHWEBEND,
     },
   );
 }
@@ -343,7 +449,8 @@ export interface Messwerte {
 
 const rund = (wert: number) => Math.round(wert * 100) / 100;
 
-async function sammle(page: Page, { licht, breite }: Umstaende) {
+export async function sammle(page: Page, umstaende: Umstaende) {
+  const { licht, breite } = umstaende;
   const bild = await readBild(page);
   const befunde: string[] = [];
   const checkMin = (was: string, ist: number, soll: number, spiel = 0) => {
@@ -384,13 +491,16 @@ async function sammle(page: Page, { licht, breite }: Umstaende) {
   if (bild.blaue.length > 1) befunde.push(`Mehr als eine blaue Taste: ${bild.blaue.join(', ')}`);
   if (bild.querSeite > 0) befunde.push(`Die Seite rollt quer: ${bild.querSeite} px`);
   befunde.push(...bild.querRollende.map((q) => `Rollt quer: ${q}`));
-  for (const wurzel of await page.locator('.ll').all())
-    if (!(await wurzel.locator(QUER_ERLAUBT).count()))
-      befunde.push(...(await ueberstaende(wurzel)).map((u) => `Ragt hinaus: ${u}`));
+  for (const flaeche of await page.locator(FLAECHEN).all())
+    befunde.push(
+      ...(await ueberstaende(flaeche, { rollend: QUER_ERLAUBT, eigen: OHNE_EIGENEN_RAND })).map(
+        (u) => `Ragt hinaus: ${u}`,
+      ),
+    );
 
   const hoehe = HOEHE[breite];
   const festes = await measureFestes(page);
-  const max = maxFestes(breite, hoehe, bild.hasAlarm);
+  const max = maxFestes(umstaende, hoehe, bild.hasAlarm);
   if (festes > max) befunde.push(`Festes: ${rund(festes)} px, höchstens ${rund(max)}`);
 
   const werte: Messwerte = {
@@ -502,5 +612,14 @@ export async function stelleAlarme(
     return route.fulfill({
       json: { entries, total: entries.length, unseen: isGesehen ? 0 : entries.length },
     });
+  });
+}
+
+/** Die echte Antwort, nur als Kopie eines anderen Hubs: Dann steht „Kopie“ neben „ÜBUNG“. */
+export async function stelleKopie(page: Page, einsatzId: string) {
+  await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+    const antwort = await durchreichen(route);
+    const fuehrung = { fuehrend: false, bei: 'Hub Nord', epoche: 1, offen: false, beendet: false };
+    await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
   });
 }

@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
-import { durchreichen } from './netz-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
 import {
   anmeldenAls,
@@ -9,7 +8,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
-import { measureFestes, stelleAlarme } from './lebenslinie-kern';
+import { measureFestes, stelleAlarme, stelleKopie } from './lebenslinie-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 // Der neue Einsatzrahmen (Lebenslinie, ADR-0196) am Schirm: was klebt, was es verdeckt, was die
@@ -440,21 +439,13 @@ const checkName = async (page: Page, fall: string) => {
 };
 
 const HANDY_360 = [FAELLE[2], FAELLE[3]].map((f) => ({ ...f, width: 360 }));
-for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, ...HANDY_360])
+// Der engste Kopf: Am niedrigen Rechner steht auch „Eintragen“ darin.
+const ENGER_RECHNER = { name: 'Rechner, Hand', width: 1366, height: 600, dichte: 'komfortabel' };
+for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, ENGER_RECHNER, ...HANDY_360] as Fall[])
   test(`eine Kopie in einer Übung trägt beide Marken ungekürzt: ${fall.name} ${fall.width}`, async ({
     page,
   }) => {
-    await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
-      const antwort = await durchreichen(route);
-      const fuehrung = {
-        fuehrend: false,
-        bei: 'Hub Nord',
-        epoche: 1,
-        offen: false,
-        beendet: false,
-      };
-      await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
-    });
+    await stelleKopie(page, einsatzId);
     await stelleAlarme(page, einsatzId, () => [1, 2]);
     await open(page, 'auftraege', fall);
     await expect(zeichen(page)).toHaveAccessibleName('Alarme, 2 offen');

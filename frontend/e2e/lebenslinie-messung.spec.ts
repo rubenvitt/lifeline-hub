@@ -9,6 +9,7 @@ import {
   messeStand,
   STAFFEL_LL,
   stelleAlarme,
+  stelleKopie,
   type HandLL,
   type LichtLL,
   type Umstaende,
@@ -35,6 +36,12 @@ import {
 //  • Haupttaste der Ortszeile tritt neben der Akte nicht zurück → „Mehr als eine blaue Taste“
 //  • Bereiche unten 84 statt 60 px hoch → „Festes: 202 px, höchstens 200“
 //  • `scroll-padding-block-start` weg oder `-end` auf 0 → „vollständig hinter“ (Fokus)
+//  • an der Maus 7 oder 1 px zwischen „Ich übernehme das“ und „Gesehen“ → „Abstand … statt 8“
+//  • Ortszeile oben 5 px → „Gesehen neben Einheit bilden: 5 statt 16“
+//  • `--ll-kopf-luecke-alt: 0px` → „Kommunikation neben Suchen: 0 statt 16“
+//  • Taste im Fuß der Akte 460 px breit → „Ragt hinaus“, neben einer Tafel
+//  • „Eintragen“ fehlt am Tablet → der Klick scheitert
+//  • Alarmzeile mit Handschuh 74 px hoch, Handy quer → „Festes: 242 px, höchstens 240“
 //  • 400 px schieben sich 700 ms nach dem Laden ein → „Summe 0.25“ (Verschiebung)
 
 const BREITEN = [390, 1280, 1440];
@@ -158,6 +165,12 @@ async function messeBlaetter(
 const checkGesperrt = (page: Page) =>
   expect(blatt(page, 'module').getByRole('link', { name: /^Tiere/, disabled: true })).toBeVisible();
 
+/** Der Rahmen fragt neu und zeigt den Alarm in seiner Zeile. */
+async function ruf(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+  await expect(page.locator('.ll-alarmzeile')).toContainText('Material kritisch');
+}
+
 // Farbe hängt nicht an der Hand und Größe nicht am Licht: Je Breite trägt jede Hand ein anderes Licht,
 // so steht jedes Blatt in jeder Hand und in jedem Licht einmal da.
 for (const [b, breite] of BREITEN.entries())
@@ -172,12 +185,14 @@ for (const [b, breite] of BREITEN.entries())
       await ladeInUmstaenden(page, pfad('material'), u);
       await expect(page.getByRole('button', { name: 'Einheit 1', exact: true })).toBeVisible();
       await messeStand(page, u, 'Seite');
-      // Am Rechner steht die Schreibzeile ständig da, „Seite“ misst sie mit.
-      const hasEintragen = await page.locator('[data-ll-oeffnet="eintragen"]').count();
+      // Am Rechner steht die Schreibzeile ständig da, „Seite“ misst sie mit. Sonst muss diese Rolle
+      // „Eintragen“ haben: Fehlt es, scheitert der Klick.
+      const isRechner = breite >= 1366;
+      await expect(page.locator('.ll-schreibzeile')).toHaveCount(isRechner ? 1 : 0);
       await messeBlaetter(
         page,
         u,
-        ['module', 'einsatz', 'umstaende', ...(hasEintragen ? (['eintragen'] as const) : [])],
+        ['module', 'einsatz', 'umstaende', ...(isRechner ? [] : (['eintragen'] as const))],
         // Der gesperrte Zweig, den der Admin nie sieht. Am Handy zeigt das Blatt nur einen Bereich.
         breite < 768 ? {} : { module: () => checkGesperrt(page) },
       );
@@ -189,10 +204,7 @@ for (const [b, breite] of BREITEN.entries())
       await messeStand(page, u, 'Akte');
 
       offen = [1, 2];
-      await page.evaluate(() =>
-        window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')),
-      );
-      await expect(page.locator('.ll-alarmzeile')).toContainText('Material kritisch');
+      await ruf(page);
       await messeStand(page, u, 'Alarmzeile');
       await page.getByRole('button', { name: /^Alarme, / }).click();
       const alarme = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
@@ -200,6 +212,32 @@ for (const [b, breite] of BREITEN.entries())
       await messeStand(page, u, 'Alarme');
     });
   }
+
+// Schirme, an denen der Rahmen anders aufteilt: Tablet hoch, Handy quer, Rechner mit Handschuh und
+// „Kopie“ an beiden Seiten der Grenze, ab der „Umstände“ wieder ausgeschrieben steht.
+for (const [breite, hand] of [
+  [820, 'hand'],
+  [820, 'handschuh'],
+  [844, 'maus'],
+  [844, 'hand'],
+  [844, 'handschuh'],
+  [1440, 'handschuh'],
+  [1600, 'handschuh'],
+] as const)
+  test(`Seite und Alarmzeile einer Kopie: ${breite}, ${hand}`, async ({ page }) => {
+    const u: Umstaende = { breite, hand, licht: 'tag' };
+    await beginne(page, fuehrungskraft);
+    let offen: number[] = [];
+    await stelleAlarme(page, einsatzId, () => offen);
+    await stelleKopie(page, einsatzId);
+    await ladeInUmstaenden(page, pfad('material'), u);
+    await expect(page.getByRole('button', { name: 'Einheit 1', exact: true })).toBeVisible();
+    await expect(page.locator('.ll-kopf-marken').getByText('Kopie', { exact: true })).toBeVisible();
+    await messeStand(page, u, 'Seite');
+    offen = [1, 2];
+    await ruf(page);
+    await messeStand(page, u, 'Alarmzeile');
+  });
 
 /** Hand und Licht am Gerät umstellen, ohne neu zu laden. */
 async function wechsleZuUmstaenden(page: Page, vorher: Umstaende, u: Umstaende) {

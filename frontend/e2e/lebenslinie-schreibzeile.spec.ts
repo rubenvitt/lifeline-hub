@@ -572,8 +572,9 @@ test('ein langer Text wächst nach oben, die Zeile bleibt', async ({ page }) => 
   await open(page, 'einsatzdaten', RECHNER);
   await expect(page.getByRole('region', { name: 'Zeitlinie' })).toBeVisible();
   const rand = page.locator('.ll-rahmen-unten');
-  const vorher = await box(rand);
+  // Erst die Zeile: Sie kommt mit den Freigaben, bis dahin steht am Rand nur die Zeitlinie.
   const eine = await box(text(page));
+  const vorher = await box(rand);
   await text(page).fill('Eins\nZwei\nDrei');
   const drei = await box(text(page));
   expect(drei.height).toBeGreaterThan(eine.height + 30);

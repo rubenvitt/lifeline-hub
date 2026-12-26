@@ -1,0 +1,197 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { measureFestes, sammle, type HandLL } from './lebenslinie-kern';
+
+// Selbsttest des Messkerns: Was er finden muss, steht hier als kleine stehende Seite mit dem CSS der
+// Bausteine, ohne App. Jeder Fall nennt genau, was der Kern sagt; leer heißt, er sagt nichts.
+
+const ordner = new URL('../src/lebenslinie/', import.meta.url);
+const css = ['', 'bausteine/', 'rahmen/']
+  .flatMap((teil) =>
+    readdirSync(new URL(teil, ordner))
+      .filter((datei) => datei.endsWith('.css'))
+      .map((datei) => readFileSync(new URL(teil + datei, ordner), 'utf8')),
+  )
+  .join('\n');
+
+const taste = (text: string, stil = '') =>
+  `<button class="ll-taste" style="${stil}">${text}</button>`;
+const punkt = (text: string, stil = '') =>
+  `<a class="ll-punkt" href="#" style="${stil}">${text}</a>`;
+const reihe = (luecke: number, inhalt: string, art = 'section') =>
+  `<${art} style="display:flex;gap:${luecke}px;margin:0;padding:0">${inhalt}</${art}>`;
+const tafel = (inhalt: string, stil = '') =>
+  `<div class="ll-tafel" style="${stil}"><div class="ll-tafel-flaeche" style="padding-block:0">
+     <section class="ll-tafel-spalte">${inhalt}</section>
+     <section class="ll-tafel-spalte" style="flex-basis:1300px">${taste('Rechts')}</section>
+   </div></div>`;
+const breit = '<p style="width:1400px;margin:0">Ragt hinaus</p>';
+
+interface Seite {
+  hand?: HandLL;
+  /** In der Wurzel der Seite. */
+  inhalt?: string;
+  /** Neben oder statt dem Inhalt. */
+  platz?: string;
+  /** Vor ihr, je mit eigener Wurzel. */
+  davor?: string;
+  kopf?: string;
+  unten?: string;
+  hoehe?: number;
+}
+
+const wurzel = (hand: HandLL, klasse: string, inhalt: string, stil = '') =>
+  `<div class="ll ${klasse}" data-hand="${hand}" data-licht="tag" style="${stil}">${inhalt}</div>`;
+
+async function stelle(
+  page: Page,
+  {
+    hand = 'maus',
+    inhalt = '',
+    platz = '',
+    davor = '',
+    kopf = '',
+    unten = taste('Unten'),
+    hoehe = 0,
+  }: Seite,
+) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setContent(`<!doctype html><style>*{margin:0} ${css}</style>
+    <div class="ll-rahmen" style="--lfh-seiten-polsterung:24px;overflow-x:clip;background:#fff">
+      <div class="ll-rahmen-oben" style="top:0">
+        <header class="ll ll-kopf" data-lfh="ll-rahmen-kopf" data-hand="${hand}" data-licht="tag"
+          style="gap:20px">${['A', 'B', 'C'].map((t) => taste(`Kopf ${t}`)).join('')}${kopf}</header>
+      </div>
+      ${davor}
+      <main class="ll-rahmen-inhalt" style="min-height:${hoehe}px">
+        ${wurzel(
+          hand,
+          'll-seite',
+          `<div class="ll-seite-raster"><div class="ll-seite-inhalt">${inhalt}</div>
+           ${platz && `<div class="ll-platz-bahn" style="display:block">${platz}</div>`}</div>`,
+        )}
+      </main>
+      ${unten && wurzel(hand, 'll-rahmen-unten', unten)}
+    </div>`);
+  return (await sammle(page, { hand, licht: 'tag', breite: 1280 })).befunde;
+}
+
+const FAELLE: Record<string, [Seite, RegExp[]]> = {
+  'eine ruhige Seite': [{ inhalt: reihe(8, taste('Öffnen') + taste('Abgeben')) }, []],
+
+  // Regel 7: An der Maus stößt nur an, was als eine Gruppe gezeichnet ist.
+  'Maus: gerahmte Tasten, 0 px': [
+    { inhalt: reihe(0, taste('Öffnen') + taste('Abgeben')) },
+    [/^Abstand .*„Öffnen“ neben .*„Abgeben“: 0 statt 8$/],
+  ],
+  'Maus: gerahmte Tasten in einer Liste, 1 px': [
+    { inhalt: reihe(1, taste('Öffnen') + taste('Abgeben'), 'ul') },
+    [/^Abstand .*„Öffnen“ neben .*„Abgeben“: 1 statt 8$/],
+  ],
+  'Maus: gerahmte Tasten, 7 px': [
+    { inhalt: reihe(7, taste('Öffnen') + taste('Abgeben')) },
+    [/^Abstand .*„Öffnen“ neben .*„Abgeben“: 7 statt 8$/],
+  ],
+  'Maus: Punkte einer Liste, 0 px und Haarlinie': [
+    { inhalt: `<nav>${punkt('Eins')}${punkt('Zwei')}${punkt('Drei', 'margin-top:1px')}</nav>` },
+    [],
+  ],
+  'Maus: Punkte einer Liste, 3 px': [
+    { inhalt: `<nav>${punkt('Eins')}${punkt('Zwei', 'margin-top:3px')}</nav>` },
+    [/^Abstand .*„Eins“ neben .*„Zwei“: 3 statt 8$/],
+  ],
+  'Maus: Punkte zweier Listen, 0 px': [
+    { inhalt: `<nav>${punkt('Eins')}</nav><nav>${punkt('Zwei')}</nav>` },
+    [/^Abstand .*„Eins“ neben .*„Zwei“: 0 statt 8$/],
+  ],
+  'Handschuh: Punkte einer Liste, 0 px': [
+    { hand: 'handschuh', inhalt: `<nav>${punkt('A')}${punkt('B', 'margin-top:0')}</nav>` },
+    [/^Abstand .*„A“ neben .*„B“: 0 statt 16$/],
+  ],
+
+  // Regel 26: Nur was in der rollenden Fläche liegt, darf hinausragen.
+  'Tafel rollt in sich': [{ inhalt: tafel(taste('Einheit 1')) }, []],
+  'Überstand neben einer Tafel': [
+    { inhalt: breit + tafel(taste('Einheit 1')) },
+    [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
+  ],
+  'Überstand in einer gestapelten Tafel': [
+    {
+      inhalt: `<div class="ll-tafel" style="width:500px"><div class="ll-tafel-flaeche">
+        <section class="ll-tafel-spalte">${breit}</section></div></div>`,
+    },
+    [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
+  ],
+  'Überstand im Platz': [
+    {
+      inhalt: tafel(taste('Einheit 1')),
+      platz: `<div class="ll-platz" style="width:420px;height:200px">
+        <p style="width:500px">Zu breit</p></div>`,
+    },
+    [/^Ragt hinaus: Zu breit \(\+\d+ px\)$/],
+  ],
+
+  // Regel 23 über Grenzen hinweg, solange beide Teile zugleich dastehen.
+  'Handschuh: Taste über einem Ziel der Tafel': [
+    { hand: 'handschuh', inhalt: `<div>${taste('Filter')}</div>${tafel(taste('Einheit 1'))}` },
+    [/^Abstand .*„Filter“ neben .*„Einheit 1“: 0 statt 16$/],
+  ],
+  'Handschuh: Taste neben dem weggerollten Teil einer Tafel': [
+    {
+      hand: 'handschuh',
+      inhalt: `<div style="display:flex;gap:16px">
+        ${tafel(taste('Einheit 1'), 'flex:0 0 700px')}<div>${taste('Daneben')}</div></div>`,
+    },
+    [],
+  ],
+  'Handschuh: Ziele zweier Wurzeln untereinander': [
+    {
+      hand: 'handschuh',
+      davor: wurzel('handschuh', '', taste('Ort'), 'padding-top:16px;margin-bottom:-19px'),
+      inhalt: taste('Seite'),
+    },
+    [/^Abstand .*„Ort“ neben .*„Seite“: 5 statt 16$/],
+  ],
+  'Handschuh: Ziel der Seite unter dem Kopf': [
+    { hand: 'handschuh', davor: wurzel('handschuh', '', taste('Ort'), 'padding-top:4px') },
+    [/^Abstand .*„Kopf A“ neben .*„Ort“: 4 statt 16$/],
+  ],
+  'Handschuh: Was unter dem unteren Rand liegt, rollt daran vorbei': [
+    { hand: 'handschuh', hoehe: 2000, inhalt: taste('Seite', 'margin-top:540px') },
+    [],
+  ],
+  'Handschuh: Streifen des Rahmens stoßen an': [
+    { hand: 'handschuh', unten: `<div>${taste('Oben')}</div><div>${taste('Darunter')}</div>` },
+    [],
+  ],
+
+  // Alte Teile behalten ihre Größe, nicht den Platz neben ihnen.
+  'Handschuh: alt neben neu': [
+    {
+      hand: 'handschuh',
+      kopf: `<span style="display:flex">${taste('Bereich')}<span class="ll-kopf-alt">
+        <button style="width:20px">Alt</button><button style="width:20px">Alt 2</button></span></span>`,
+    },
+    [/^Abstand .*„Bereich“ neben .*„Alt“: 0 statt 16$/],
+  ],
+};
+
+for (const [name, [seite, befunde]] of Object.entries(FAELLE))
+  test(`der Messkern sieht: ${name}`, async ({ page }) => {
+    expect(await stelle(page, seite)).toEqual(befunde.map((b) => expect.stringMatching(b)));
+  });
+
+test('der Messkern sieht: Unter dem Kopf weggerollt ist kein Abstand', async ({ page }) => {
+  await stelle(page, { hand: 'handschuh', hoehe: 2000, inhalt: taste('Seite') });
+  await page.evaluate(() => window.scrollTo(0, 60));
+  expect((await sammle(page, { hand: 'handschuh', licht: 'tag', breite: 1280 })).befunde).toEqual(
+    [],
+  );
+});
+
+test('der Messkern misst Festes nicht als 0, wenn Kopf oder Rand fehlt', async ({ page }) => {
+  await stelle(page, {});
+  expect(await measureFestes(page)).toBeGreaterThan(80);
+  await page.locator('.ll-rahmen-unten').evaluate((e) => e.remove());
+  await expect(measureFestes(page)).rejects.toThrow(/ll-rahmen-unten/);
+});
