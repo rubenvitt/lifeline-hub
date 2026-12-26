@@ -12,7 +12,7 @@ import {
   BENACHRICHTIGUNG_WINDOW_EVENT,
   NACHREICHEN_WINDOW_EVENT,
 } from '../live/benachrichtigungListener';
-import { erzeugeLiveSammler } from '../live/liveInvalidierung';
+import { acquireEinsatzSammler } from '../live/liveInvalidierung';
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 /**
@@ -107,13 +107,13 @@ export function useUngeleseneEingaenge(einsatzId: number): number {
  * Gleicht Verlauf, offene Alarme und Übernahmen bei jedem Benachrichtigungs-Ereignis dieses Einsatzes ab — neu, quittiert,
  * still, „alle gelesen“ — und beim Nachreichen (`lagged`, Neuaufbau). Das Ereignis
  * `benachrichtigung` ist empfängergebunden und steht nicht in `EINSATZ_STREAM_EVENTS`; deshalb
- * hört hier der Rahmen selbst zu, über einen eigenen Sammler (`frontend/AGENTS.md`,
+ * hört hier der Rahmen selbst zu, über den Sammler des Einsatzes (`frontend/AGENTS.md`,
  * Query-Key-Registry: Live-Ereignisse invalidieren nur über den Sammler).
  */
 export function useVerlaufAbgleich(einsatzId: number): void {
   const qc = useQueryClient();
   useEffect(() => {
-    const sammler = erzeugeLiveSammler(qc);
+    const sammler = acquireEinsatzSammler(qc);
     const beiNachreichen = () => {
       sammler.vormerken(einsatzKeys.benachrichtigungVerlauf(einsatzId));
       sammler.vormerken(einsatzKeys.alarme(einsatzId));

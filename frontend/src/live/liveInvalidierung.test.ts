@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  acquireEinsatzSammler,
   erzeugeLiveSammler,
   LIVE_SAMMELFENSTER_MS,
   ZAEHLER_SAMMELFENSTER_MS,
@@ -142,6 +143,67 @@ describe('erzeugeLiveSammler (LFH-922)', () => {
     expect(qc.getQueryState(['etb', 1])?.isInvalidated).toBe(false);
     vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
     expect(qc.getQueryState(['etb', 1])?.isInvalidated).toBe(true);
+  });
+});
+
+describe('Fächer, die ein kürzerer Key deckt', () => {
+  it('gehen mit ihm in einem Abgleich auf, in welcher Folge sie auch kamen', () => {
+    const { spy, sammler } = aufbau();
+    sammler.vormerken(['etb', 1, 'timeline']);
+    sammler.vormerken(['etb', 1]);
+    sammler.vormerken(['etb', 1, 'liste', { q: 'x' }]);
+    sammler.vormerken(['etb', 2, 'timeline']);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy.mock.calls.map((c) => c[0]?.queryKey)).toEqual([
+      ['etb', 1],
+      ['etb', 2, 'timeline'],
+    ]);
+  });
+
+  it('auch wenn dessen Abruf noch läuft: Ihm folgt genau einer', () => {
+    const { qc, spy, sammler } = aufbau();
+    vi.spyOn(qc, 'isFetching').mockReturnValueOnce(1).mockReturnValue(0);
+    sammler.vormerken(['etb', 1]);
+    sammler.vormerken(['etb', 1, 'timeline']);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS * 3);
+    expect(spy.mock.calls.map((c) => c[0]?.queryKey)).toEqual([['etb', 1]]);
+  });
+});
+
+describe('Der gemeinsame Sammler des Einsatzes', () => {
+  it('bündelt über alle, die ihn halten; je Client einen', () => {
+    const { qc, spy } = aufbau();
+    const [a, b] = [acquireEinsatzSammler(qc), acquireEinsatzSammler(qc)];
+    a.vormerken(['etb', 1]);
+    vi.advanceTimersByTime(200);
+    b.vormerken(['etb', 1]);
+    acquireEinsatzSammler(new QueryClient()).vormerken(['etb', 1]);
+    vi.advanceTimersByTime(100);
+    expect(spy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS * 2);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('geht einer, fragt er für die anderen weiter; erst der letzte markiert nur', () => {
+    const { qc, spy } = aufbau();
+    const [a, b] = [acquireEinsatzSammler(qc), acquireEinsatzSammler(qc)];
+    a.vormerken(['etb', 1]);
+    a.raeumen();
+    a.raeumen();
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy).toHaveBeenLastCalledWith(
+      { queryKey: ['etb', 1], refetchType: 'active' },
+      { cancelRefetch: false },
+    );
+    b.vormerken(['etb', 2]);
+    b.raeumen();
+    expect(spy).toHaveBeenLastCalledWith(
+      { queryKey: ['etb', 2], refetchType: 'none' },
+      { cancelRefetch: false },
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

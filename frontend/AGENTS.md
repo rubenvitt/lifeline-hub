@@ -2300,6 +2300,10 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   (Modulzähler, ETB-Zeitachse, Meldungen) übernehmen ihn, statt eigene Timer zu bauen. Ein
   Neuaufbau des Browsers nach dem Kontroll-Ereignis `position` gleicht im Einsatz-Strom nur die
   Org-Keys ab (der Server liefert per `Last-Event-ID` nach), sonst und bei neuer Verbindung voll.
+  **Für den offenen Einsatz gibt es einen gemeinsamen** (`acquireEinsatzSammler`): Strom,
+  Benachrichtigungen und die Rückkehr nach einer Unterbrechung (`useAlarme.ts`) merken darin vor. Ein
+  eigener Sammler oder ein `invalidateQueries` daneben fragt dasselbe Fach zweimal ab. Ein Key unter
+  einem vorgemerkten Prefix geht in ihm auf.
 - **Gezielter Abgleich nach Payload** (LFH-931, Spec `live-abgleich`): trägt ein Ereignis seine
   Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` zu — nur das Detail bei `nur_inhalt`, nur die
   Anhangliste bei `anhang`, eine Zeile über `live/zeilenAbgleich.ts` (bis 10 Kennungen je

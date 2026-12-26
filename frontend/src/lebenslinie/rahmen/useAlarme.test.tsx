@@ -18,6 +18,7 @@ import {
 import { useAlarmBetrieb } from '../../alarm/useAlarmBetrieb';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { AuthProvider, useAuth } from '../../auth/AuthContext';
+import { LIVE_SAMMELFENSTER_MS } from '../../live/liveInvalidierung';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
@@ -321,11 +322,41 @@ describe('useAlarme', () => {
     act(() => setzeLiveStatusFuerTest('lost'));
     isKaputt = true;
     act(() => setzeLiveStatusFuerTest('open'));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await waitFor(() => expect(client.getQueryState(einsatzKeys.alarme(7))?.status).toBe('error'));
     expect(result.current.zustand).toBe('alt');
     isKaputt = false;
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('idle'));
+  });
+
+  it.each([
+    ['kommt ihre Antwort noch, gilt sie nicht', true],
+    ['hängt sie, geht trotzdem eine neue hinaus', false],
+  ])('eine Frage von vor der Rückkehr zählt nicht: %s', async (_, kommtNoch) => {
+    let antworte = () => {};
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/7/alarms', async () => {
+        abrufe += 1;
+        const entries = alarme;
+        // Der zweite hängt an der stummen Leitung.
+        if (abrufe === 2) await new Promise<void>((ja) => (antworte = ja));
+        return HttpResponse.json(antwort(entries));
+      }),
+    );
+    const { result, client } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    act(() => setzeLiveStatusFuerTest('lost'));
+    act(() => void client.invalidateQueries({ queryKey: einsatzKeys.alarme(7) }));
+    await waitFor(() => expect(abrufe).toBe(2));
+    // Währenddessen kommt einer dazu, von dem hier niemand erfuhr.
+    alarme = [alarm(1)];
+    act(() => setzeLiveStatusFuerTest('open'));
+    if (kommtNoch) antworte();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    expect(result.current.offen).toHaveLength(1);
+    expect(abrufe).toBe(3);
     act(() => setzeLiveStatusFuerTest('idle'));
   });
 
@@ -883,7 +914,8 @@ describe('Die Uhr des Geräts wird verstellt', () => {
     const vorher = abrufe;
     act(() => zoneSetzen(Symbol('t'), [zonenEintrag({ benachrichtigungId: 9, titel: 'B' })]));
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + versatz });
-    await act(() => new Promise((r) => setTimeout(r, 300)));
+    // Die Frage geht mit dem Sammelfenster hinaus; in dreien käme eine zweite.
+    await act(() => new Promise((r) => setTimeout(r, 3 * LIVE_SAMMELFENSTER_MS)));
     expect(abrufe).toBe(vorher + 1);
     expect(result.current.offen).toEqual([]);
   });

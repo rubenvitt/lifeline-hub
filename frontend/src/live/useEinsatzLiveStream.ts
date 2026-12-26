@@ -12,7 +12,11 @@ import { benachrichtigungListener, meldeNachreichen } from './benachrichtigungLi
 import { leerePraesenz, praesenzListener } from './praesenz';
 import { meldeEinsatzStrom } from './einsatzStromStore';
 import { starteErholung } from './erholung';
-import { erzeugeLiveSammler, ZAEHLER_SAMMELFENSTER_MS } from './liveInvalidierung';
+import {
+  acquireEinsatzSammler,
+  erzeugeLiveSammler,
+  ZAEHLER_SAMMELFENSTER_MS,
+} from './liveInvalidierung';
 import { oeffneLiveVerbindung } from './liveVerbindung';
 import { erzeugeZeilenSammler } from './zeilenAbgleich';
 import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListener';
@@ -33,7 +37,7 @@ import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListene
  * stehen nur `sofortmeldung`, die Quittierfrist eines Auftrags (`erinnerung`), die
  * Benachrichtigungen (an die Zentrale, `benachrichtigungListener.ts`) und `lagged`. Ton und
  * Toast entstehen nur in der Zentrale (design.md D5), nie hier.
- * Invalidiert wird gebündelt über den Sammler der Verbindung (LFH-922, `liveInvalidierung.ts`),
+ * Invalidiert wird gebündelt über den Sammler des Einsatzes (LFH-922, `liveInvalidierung.ts`),
  * die Modulzähler über einen zweiten mit längerem Fenster (LFH-935).
  * Trägt die Payload eine Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` gezielt zu (nur Detail,
  * nur Anhangliste, eine Zeile über `zeilenAbgleich.ts`, LFH-931); fehlt sie, gelten die Prefixe.
@@ -46,7 +50,7 @@ import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListene
 export function useEinsatzLiveStream(einsatzId: number): void {
   const qc = useQueryClient();
   useEffect(() => {
-    const sammler = erzeugeLiveSammler(qc);
+    const sammler = acquireEinsatzSammler(qc);
     // Die Modulzähler bekommen ein eigenes, längeres Fenster (LFH-935): ein Burst kostet je Tab
     // einen Zählerabruf, die Listen bleiben beim kurzen Fenster.
     const zaehlerSammler = erzeugeLiveSammler(qc, ZAEHLER_SAMMELFENSTER_MS);

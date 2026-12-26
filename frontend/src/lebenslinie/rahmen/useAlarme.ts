@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { isNichtGeladen, isStandVeraltet } from '../../api/abrufZustand';
@@ -26,6 +26,7 @@ import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { naechsteMarkenKeys } from '../../fuehrung/useNaechsteMarken';
+import { acquireEinsatzSammler } from '../../live/liveInvalidierung';
 import { useLiveUnterbrochen } from '../../live/liveStatusStore';
 import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -172,6 +173,21 @@ function useVerbindung(qc: QueryClient) {
   return { isGetrennt: isOhneVerbindung || isUnterbrochen, ...strom };
 }
 
+/**
+ * Fragt am Ende des Sammelfensters neu, zusammen mit dem Live-Strom: je Fach einmal, im verdeckten Tab
+ * erst beim Zeigen. Was noch unterwegs ist, war vorher gefragt. Seine Antwort gälte nicht, und an einer
+ * stummen Leitung käme sie nie; der Sammler wartete auf sie. Rückgabe: Aufräumen.
+ */
+function frageNeu(qc: QueryClient, keys: readonly QueryKey[]): () => void {
+  const sammler = acquireEinsatzSammler(qc);
+  for (const queryKey of keys) {
+    // Das erste Laden läuft weiter: Ohne Stand ist jede Antwort besser als keine.
+    void qc.cancelQueries({ queryKey, predicate: (q) => q.state.data !== undefined });
+    sammler.vormerken(queryKey);
+  }
+  return sammler.raeumen;
+}
+
 interface GemerkterRuf {
   ruf: ZonenEintrag;
   gesehenAt?: string;
@@ -237,15 +253,14 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
   // Was vor der Rückkehr geladen ist, kennt nicht, was währenddessen kam.
   useEffect(() => {
     if (isUnterbrochen || !vorher) return;
-    for (const key of [
+    return frageNeu(qc, [
       einsatzKeys.alarme(einsatzId),
       einsatzKeys.uebernahmen(einsatzId),
       einsatzKeys.benachrichtigungVerlauf(einsatzId),
       // Die Zeitlinie misst mit `isAlt` am selben Strom.
       einsatzKeys.etbTimelines(einsatzId),
       ...naechsteMarkenKeys(einsatzId),
-    ])
-      void qc.invalidateQueries({ queryKey: key });
+    ]);
   }, [isUnterbrochen, vorher, qc, einsatzId]);
 
   const isOhneListe = isNichtGeladen(liste);
@@ -322,7 +337,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
   const fehlt = nachListe.map(({ ruf }) => ruf.schluessel).join();
   const frage = daten?.frage;
   useEffect(() => {
-    if (fehlt) void qc.invalidateQueries({ queryKey: einsatzKeys.alarme(einsatzId) });
+    if (fehlt) return frageNeu(qc, [einsatzKeys.alarme(einsatzId)]);
   }, [fehlt, frage, qc, einsatzId]);
 
   const offen = [...vomServer, ...nurHier].sort(

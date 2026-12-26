@@ -31,7 +31,9 @@ export interface LiveSammler {
  * hierüber (`frontend/AGENTS.md`, „Query-Key-Registry“); Seiteneffekte wie Ton und Toast laufen
  * daneben sofort.
  *
- * - Je Key genau ein `invalidateQueries` je Fenster, gleiche Keys über `hashKey` erkannt.
+ * - Je Key genau ein `invalidateQueries` je Fenster, gleiche Keys über `hashKey` erkannt. Ein Key, den
+ *   ein kürzerer deckt (`['etb', 7, 'timeline']` neben `['etb', 7]`), geht mit ihm auf: Sonst träfe
+ *   der zweite den Abruf des ersten an und fragte im nächsten Fenster noch einmal.
  * - `cancelRefetch: false`: ein laufender Abruf bleibt stehen, statt abgebrochen und neu
  *   gestartet zu werden (der abgebrochene GET liefe sonst auf Leitung und Server zu Ende).
  * - Läuft für einen Key am Ende des Fensters schon ein Abruf, wandert er ins nächste Fenster:
@@ -47,13 +49,16 @@ export function erzeugeLiveSammler(
   const vorgemerkt = new Map<string, QueryKey>();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  const isGedeckt = (key: QueryKey) =>
+    key.some((_, n) => n > 0 && vorgemerkt.has(hashKey(key.slice(0, n))));
+
   const markieren = (queryKey: QueryKey, refetchType: 'active' | 'none') =>
     void qc.invalidateQueries({ queryKey, refetchType }, { cancelRefetch: false });
 
   const abgleichen = () => {
     timer = null;
     const refetchType = document.visibilityState === 'hidden' ? 'none' : 'active';
-    const faellig = [...vorgemerkt];
+    const faellig = [...vorgemerkt].filter(([, queryKey]) => !isGedeckt(queryKey));
     vorgemerkt.clear();
     for (const [hash, queryKey] of faellig) {
       if (qc.isFetching({ queryKey }) > 0) vorgemerkt.set(hash, queryKey);
@@ -73,6 +78,29 @@ export function erzeugeLiveSammler(
       const offen = [...vorgemerkt.values()];
       vorgemerkt.clear();
       offen.forEach((queryKey) => markieren(queryKey, 'none'));
+    },
+  };
+}
+
+const einsatzSammler = new WeakMap<QueryClient, { sammler: LiveSammler; halter: number }>();
+
+/**
+ * Der eine Sammler für die Fächer des offenen Einsatzes: Live-Strom, Benachrichtigungen und die
+ * Rückkehr nach einer Unterbrechung merken darin vor. Mit je eigenem Sammler fragten sie dasselbe Fach
+ * nacheinander ab. Jeder Halter ruft beim Aufräumen `raeumen`; das Fenster endet erst mit dem letzten.
+ */
+export function acquireEinsatzSammler(qc: QueryClient): LiveSammler {
+  const stand = einsatzSammler.get(qc) ?? { sammler: erzeugeLiveSammler(qc), halter: 0 };
+  einsatzSammler.set(qc, stand);
+  stand.halter += 1;
+  let isGeraeumt = false;
+  return {
+    vormerken: stand.sammler.vormerken,
+    raeumen() {
+      if (isGeraeumt) return;
+      isGeraeumt = true;
+      stand.halter -= 1;
+      if (stand.halter === 0) stand.sammler.raeumen();
     },
   };
 }
