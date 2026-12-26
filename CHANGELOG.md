@@ -1,3 +1,49 @@
+## [1.0.0-alpha.263](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.262...v1.0.0-alpha.263) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Das Datenbankschema wird erweitert, unter anderem um die Einstellung „Neue Oberfläche“ je Benutzer und um den Erledigt-Status von Alarmen. Bestehende Alarme werden dabei auf „erledigt“ gesetzt, wenn ihre Ursache nicht mehr besteht; Hinweise bleiben unverändert. Vor dem Update sollte eine Datensicherung vorliegen.
+- **Schnittstellen:** Neu sind die Funktionen zum Übernehmen („Ich übernehme das“) und der Abruf der ETB-Zeitlinie. Beim Setzen eines Fahrzeugstatus kann ein Altwert mitgeschickt werden, bei einem fremden Wechsel antwortet der Server dann mit „veraltet“ (409). Ältere Clients und die Helfer-App ohne Altwert verhalten sich wie bisher.
+- **Alarme:** Ein nicht erledigter Alarm bleibt nach dem Aufräumen bestehen und ruft erneut, bis seine Ursache entfällt.
+
+### Führung
+
+- **„Ich übernehme das“:** Meldungen, Aufträge, Ablösungen und betroffene Personen lassen sich für 15 Minuten übernehmen.
+  - Wer zuerst übernimmt, gewinnt. Alle sehen Stelle und Uhrzeit.
+  - Verlängert wird um 15, 30 oder 60 Minuten ab jetzt. Zurückgeben kann, wer übernommen hat, oder die Einsatzleitung.
+  - Jeder Schritt steht im Einsatztagebuch.
+  - Eine abgelaufene Übernahme gilt sofort nicht mehr.
+  - Bei Meldungen läuft der Bearbeiter mit. Wer auf der Meldungsseite zuweist oder freigibt, beendet die Übernahme.
+  - Die Bedienung in der Oberfläche folgt in einem späteren Release.
+- **Wiederholter Ruf:** Läuft eine Übernahme ohne Handlung ab, wird der Bearbeiter der offenen Meldung geleert. Nicht erledigte Alarme gelten dann bei allen Empfängern wieder als ungesehen und rufen nach 15 Minuten erneut. Zugestellt wird live, ohne neuen Push.
+- **Fristen:** Jede Handlung am Bezug setzt die Frist neu, auch ein Schritt aus der Helfer-App. Das gilt auch für Handlungen im Verlauf einer Person, die Korrektur einer Meldung, das Lösen ihrer Verknüpfung und die Rücknahme eines Vollzugs. Ein bloßer Aufruf ohne Änderung tut das nicht.
+- **Alarme im Browser:** Ein bereits quittierter Alarm, der erneut ruft, wird wieder angezeigt statt verschluckt. Erledigte Alarme rufen nicht mehr. Ein mit ✕ ausgeblendeter Alarm erscheint beim nächsten Ruf wieder.
+- **Führungswechsel:** Wer die Führung übernimmt, gleicht seine offenen Alarme mit dem aktuellen Stand ab. Alarme ohne Ursache werden erledigt. Eine Übernahme, die der neue Führer nicht kennt, erscheint nicht mehr als unlesbare Erfassung unter „Nicht übernommen“ und hält das Abräumen nicht auf.
+- **Ablösung:**
+  - Eine zu einem alten Wechsel nachgetragene Schicht ruft jetzt alle, auch Personen, die den alten Wechsel schon gesehen hatten.
+  - Endet die Ursache, bevor ihr Alarm geschrieben ist, entsteht dieser gleich erledigt.
+  - Wird ein Vollzug zurückgenommen oder eine Schicht gestrichen, entfallen auch alle zugehörigen Übernahmen, sonst blieb ein „Bezug fehlt“ am Spiegel stehen. Der Nachweis bleibt im Einsatztagebuch.
+  - „Noch dran“ ohne Stelle zeigt die Dauer als „ab jetzt“ statt „weitere Minuten“.
+  - Eine kaputte Übernahme hält die übrigen nicht mehr auf.
+
+### Einsatztagebuch
+
+- Neuer Abruf zählt die Einträge je fünf Minuten für eine frei wählbare Spanne von höchstens 24 Stunden, nach Ereigniszeit und mit dem Leserecht der Einsatztagebuch-Liste. Eine Anzeige gibt es noch nicht.
+- Bei zu langer oder verdrehter Spanne antwortet der Abruf mit einer klaren Fehlermeldung (422) statt mit einem Serverfehler (500).
+
+### Kräfte und Mittel
+
+- **Rückfrage bei fremdem Statuswechsel:** Hat jemand anderes den Fahrzeugstatus zwischenzeitlich geändert, fragt die Oberfläche nach („Zwischenzeitlich geändert“), statt den Wechsel still zu überschreiben. Es wird nichts geschrieben, auch kein Einsatztagebuch-Eintrag. Als gesehen gilt der Status beim Öffnen des Menüs. Haben beide denselben Status gewählt, entfällt die Frage.
+- **Wo die Rückfrage gilt:** In Fahrzeugliste, FMS-Tableau und im Paneel „Fahrzeuge und Besatzung“ an der Einheit.
+- **Gesperrte Zeile:** Bis zur Entscheidung in der Rückfrage bleibt der Status der betroffenen Zeile gesperrt, damit keine zweite Rückfrage entsteht. Wechsel an anderen Fahrzeugen gehen weiter.
+- **Fokus und Neuladen:** Der Fokus im FMS-Tableau bleibt nach der Rückfrage erhalten, die nächste Ziffer wirkt sofort. Ein Wechsel an einem zweiten Fahrzeug führt nicht mehr zu einer Fehlermeldung statt der Rückfrage. Die Fahrzeugliste lädt nach jedem Statuswechsel nur einmal neu.
+
+### Verwaltung
+
+- **Neuer Schalter „Neue Oberfläche in Übungen“:** Je Benutzer lässt sich ein Konto für die neue Oberfläche vormerken. Der Schalter lässt sich auch bei Konten setzen, die vom Hub verwaltet werden. Der Wert bleibt auf der jeweiligen Instanz und wird nicht mit den Stammdaten verteilt. Im Archiv steht er fest auf 0. Die Oberfläche wertet ihn noch nicht aus.
+- **Bedienung:** Der Schalter gilt sofort, nicht erst mit „Speichern“. Der Hilfetext sagt das jetzt. Während „Speichern“ läuft, ist er gesperrt, und umgekehrt ist „Speichern“ gesperrt, solange der Schalter schreibt. Der Hinweis am Hub-Konto nennt den Schalter ebenfalls.
+- **Übungskonten:** Ein wieder genommenes Übungskonto beginnt ohne die neue Oberfläche.
+
 ## [1.0.0-alpha.262](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.261...v1.0.0-alpha.262) (2026-12-24)
 
 ### Wichtige Änderungen
