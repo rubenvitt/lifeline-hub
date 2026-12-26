@@ -38,20 +38,20 @@ function measurePlan(tafel: HTMLElement): Plan | null {
   const flaeche = flaecheIn(tafel);
   const stil = getComputedStyle(flaeche);
   // Verborgen oder ohne Layout: nichts zu messen. Untereinander passt alles.
-  if (tafel.clientWidth === 0 || stil.flexDirection === 'column') return null;
   const spalten = spaltenIn(flaeche);
-  const mindest = spalten
-    .filter((s) => !s.hasAttribute('data-leer'))
-    .map((s) => parseFloat(getComputedStyle(s).minWidth));
-  if (mindest.length === 0) return null;
-  const rand = Math.round(mindest[0] * RAND_ANTEIL);
+  if (tafel.clientWidth === 0 || stil.flexDirection === 'column' || spalten.length === 0)
+    return null;
+  // Dasselbe Maß steht im CSS an einer gefüllten als kleinste, an einer leeren als größte Breite.
+  const { minWidth, maxWidth } = getComputedStyle(spalten[0]);
+  const mindest = parseFloat(spalten[0].hasAttribute('data-leer') ? maxWidth : minWidth);
+  const rand = Math.round(mindest * RAND_ANTEIL);
   const plan = planTafel({
     breite: tafel.clientWidth - 2 * parseFloat(stil.paddingLeft),
     luecke: parseFloat(stil.columnGap),
     rand,
     spalten: spalten.map((s) => {
       const isLeer = s.hasAttribute('data-leer');
-      return { isLeer, breite: isLeer ? s.getBoundingClientRect().width : mindest[0] };
+      return { isLeer, breite: isLeer ? s.getBoundingClientRect().width : mindest };
     }),
   });
   return plan && { ...plan, rand };

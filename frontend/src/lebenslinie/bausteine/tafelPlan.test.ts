@@ -38,19 +38,30 @@ describe('planTafel', () => {
     expect(breite + p.rest).toBeCloseTo(822);
   });
 
-  it('jede Spalte steht auf einer Seite ganz da, auch wenn nur eine passt', () => {
+  it('an jedem Halt stehen nur ganze Spalten, und die nächste bleibt draußen', () => {
     for (const breite of [560, 700, 970, 1232])
       for (const spalten of [
         Array.from({ length: 9 }, () => voll),
         [voll, leer(90), leer(200), voll, leer(248), voll, voll, leer(60), voll],
+        // Einsatzbeginn: Die Abschnitte stehen, noch keine Einheit.
+        [180, 130, 130, 130, 130, 130, 130, 130, 130].map(leer),
+        // Vorn ein Halt, an dem alles leer ist, dahinter eine gefüllte.
+        [leer(240), leer(200), leer(240), leer(200), leer(240), voll, leer(100)],
+        [voll, voll, voll, voll, leer(248), leer(248), leer(248), leer(248), leer(90)],
       ]) {
-        const p = plan(breite, spalten);
-        if (!p) continue;
+        const p = plan(breite, spalten)!;
+        const platz = breite - 148;
         const b = (i: number) => p.breiten[i] ?? spalten[i].breite;
-        for (const { von, bis } of p.seiten) {
-          let summe = -12;
-          for (let i = von; i <= bis; i++) summe += b(i) + 12;
-          expect(summe).toBeLessThanOrEqual(breite - 148 + 0.01);
+        const letzte = p.seiten[p.seiten.length - 1];
+        expect(letzte.bis).toBe(spalten.length - 1);
+        for (const seite of p.seiten) {
+          const { von, bis } = seite;
+          let ende = -12;
+          for (let i = von; i <= bis; i++) ende += 12 + b(i);
+          expect(ende).toBeLessThanOrEqual(platz + 0.01);
+          // Was rechts frei bleibt, hält die nächste draußen; mitten auf einem Halt klafft nichts.
+          expect(ende + (seite === letzte ? p.rest : (p.frei[bis] ?? 0))).toBeCloseTo(platz);
+          for (let i = von; i < bis; i++) expect(p.frei[i]).toBeUndefined();
         }
         spalten.forEach((_, i) =>
           expect(p.seiten.some(({ von, bis }) => von <= i && i <= bis)).toBe(true),

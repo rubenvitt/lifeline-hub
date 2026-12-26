@@ -51,7 +51,10 @@ export function Tafel({ spalten, block }: TafelProps) {
             aria-labelledby={`${tafelId}-${key}`}
             data-leer={leer ? '' : undefined}
             data-halt={plan?.seiten.some((s) => s.von === i) ? '' : undefined}
-            style={plan?.breiten[i] ? { flex: `0 0 ${plan.breiten[i]}px` } : undefined}
+            style={{
+              flex: plan?.breiten[i] ? `0 0 ${plan.breiten[i]}px` : undefined,
+              marginInlineEnd: plan?.frei[i],
+            }}
             tabIndex={-1}
           >
             <header className="ll-tafel-kopf">

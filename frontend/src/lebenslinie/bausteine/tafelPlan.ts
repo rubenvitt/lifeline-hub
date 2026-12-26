@@ -7,6 +7,8 @@ interface SpaltenMass {
 interface TafelPlan {
   /** Je Spalte ihre Breite; eine leere behält ihre eigene. */
   breiten: (number | undefined)[];
+  /** Was hinter einer Spalte frei bleibt: Ein Halt nur aus leeren füllt die Tafel nicht. */
+  frei: (number | undefined)[];
   /** Wo die Tafel hält: Von `von` bis `bis` steht dann jede Spalte ganz da. */
   seiten: { von: number; bis: number }[];
   /** Was auf der letzten Seite rechts frei bleibt, damit auch sie an ihrer ersten Spalte hält. */
@@ -46,22 +48,31 @@ export function planTafel({
   }
 
   const breiten: TafelPlan['breiten'] = spalten.map(() => undefined);
+  const frei: TafelPlan['frei'] = spalten.map(() => undefined);
   let zuletzt = Infinity;
   for (const { von, bis } of seiten) {
     const gefuellt = spalten.slice(von, bis + 1).filter((s) => !s.isLeer).length;
-    if (gefuellt === 0) continue;
-    const frei = platz - summe(von, bis, (i) => (spalten[i].isLeer ? spalten[i].breite : 0));
+    const uebrig = platz - summe(von, bis, (i) => (spalten[i].isLeer ? spalten[i].breite : 0));
+    if (gefuellt === 0) {
+      if (bis < ende) frei[bis] = uebrig;
+      continue;
+    }
     // Auf der letzten Seite stehen oft wenige; sie werden nicht breiter als die davor.
-    const je = bis === ende ? Math.min(frei / gefuellt, zuletzt) : frei / gefuellt;
+    const je = bis === ende ? Math.min(uebrig / gefuellt, zuletzt) : uebrig / gefuellt;
     for (let i = von; i <= bis; i++) if (!spalten[i].isLeer) breiten[i] = je;
     zuletzt = je;
   }
 
   const letzte = seiten[seiten.length - 1];
   const geplant = (i: number) => breiten[i] ?? spalten[i].breite;
-  // Ein Hauch Spiel für Bruchteile von Pixeln.
-  while (letzte.von > 0 && summe(letzte.von - 1, ende, geplant) <= platz + 0.01) letzte.von--;
-  return { breiten, seiten, rest: Math.max(0, platz - summe(letzte.von, ende, geplant)) };
+  // Ein Hauch Spiel für Bruchteile von Pixeln. Über eine Lücke hinweg bliebe sie mitten im Bild.
+  while (
+    letzte.von > 0 &&
+    frei[letzte.von - 1] === undefined &&
+    summe(letzte.von - 1, ende, geplant) <= platz + 0.01
+  )
+    letzte.von--;
+  return { breiten, frei, seiten, rest: Math.max(0, platz - summe(letzte.von, ende, geplant)) };
 }
 
 /** So viele Namen nennt die Taste; mehr machten sie höher als die Blöcke daneben. */

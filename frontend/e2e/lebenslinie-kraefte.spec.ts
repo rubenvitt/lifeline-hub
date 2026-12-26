@@ -33,6 +33,8 @@ let voll: string;
 /** Mehr Abschnitte, als nebeneinander passen; im letzten ist niemand. */
 let breit: string;
 let letzter: number;
+/** Einsatzbeginn: Die Abschnitte stehen, noch keine Einheit. */
+let leer: string;
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
 let betreuung: number;
@@ -120,6 +122,13 @@ test.beforeAll(async ({ browser }) => {
     if (nr === 1) ueberfaellig.set(breit, einheit);
   }
 
+  leer = (
+    await addUebung(
+      'Übung Kräftetafel leer',
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((nr) => `Abschnitt ${nr}`),
+    )
+  ).id;
+
   const schalter = await page.request.patch(`/api/users/${neu.id}`, {
     data: { neue_oberflaeche: true },
   });
@@ -161,6 +170,18 @@ const kraefte = (id: string, rest = 'kraefteuebersicht') => `/einsaetze/${id}/${
 const einheit = (page: Page, name: string) =>
   page.locator('.ll-tafel').getByRole('button', { name, exact: true });
 const spalte = (page: Page, titel: string) => page.locator('.ll-tafel').getByLabel(titel);
+/** Die Köpfe der Tafel, die ganz dastehen; ein angeschnittener trägt „…“. */
+const sichtbareKoepfe = (page: Page) =>
+  page.locator('.ll-kraefte .ll-tafel-flaeche').evaluate((f) => {
+    const platz = f.getBoundingClientRect();
+    return [...f.children].flatMap((s) => {
+      const r = s.getBoundingClientRect();
+      if (r.right <= platz.left + 1 || r.left >= platz.right - 1) return [];
+      const isGanz = r.left >= platz.left - 1 && r.right <= platz.right + 1;
+      return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
+    });
+  });
+const weiterTaste = (page: Page) => page.getByRole('button', { name: /^noch \d Abschnitte?: / });
 /** Erst mit ihr stehen alle Listen, die Verschiebung zählt sonst das Gerippe mit. */
 const waitForTafel = (page: Page) =>
   expect(page.getByText(/\d{4}, fällig seit/).first()).toBeVisible();
@@ -238,19 +259,8 @@ for (const [u, hasAkte] of [
       await einheit(page, 'Trupp 2').click();
       await expect(page.locator('.ll-akte')).toContainText('Trupp 2');
     }
-    const flaeche = page.locator('.ll-kraefte .ll-tafel-flaeche');
-    /** Die Köpfe, die ganz dastehen; ein angeschnittener trägt „…“. */
-    const sichtbar = () =>
-      flaeche.evaluate((f) => {
-        const platz = f.getBoundingClientRect();
-        return [...f.children].flatMap((s) => {
-          const r = s.getBoundingClientRect();
-          if (r.right <= platz.left + 1 || r.left >= platz.right - 1) return [];
-          const isGanz = r.left >= platz.left - 1 && r.right <= platz.right + 1;
-          return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
-        });
-      });
-    const weiter = page.getByRole('button', { name: /^noch \d Abschnitte?: / });
+    const sichtbar = () => sichtbareKoepfe(page);
+    const weiter = weiterTaste(page);
     const zurueck = page.getByRole('button', { name: /^zurück zu / });
     const anfang = ['Neu / ohne Abschnitt', 'Abschnitt 1', 'Abschnitt 2'];
     await expect.poll(sichtbar).toEqual(anfang);
@@ -278,6 +288,42 @@ for (const [u, hasAkte] of [
     await page.keyboard.press('Tab');
     await expect(einheit(page, 'Trupp 3')).toBeFocused();
     await expect.poll(sichtbar).toEqual(['Abschnitt 3', 'Abschnitt 4', 'Abschnitt 5']);
+  });
+
+for (const u of [
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+  { breite: 1280, hand: 'handschuh', licht: 'tag' },
+] satisfies Umstaende[])
+  test(`Auch lauter leere Abschnitte stehen ganz da oder in der Taste: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(leer), u);
+    await expect(page.locator('.ll-kraefte-start')).toBeVisible();
+    const alle = [
+      'Neu / ohne Abschnitt',
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((nr) => `Abschnitt ${nr}`),
+    ];
+    const weiter = weiterTaste(page);
+    await expect(weiter).toBeVisible();
+    await messeStand(page, u, 'Kräftetafel am Einsatzbeginn');
+    // Von Halt zu Halt: Was dasteht und was die Taste zählt, sind zusammen alle.
+    const gesehen: string[] = [];
+    while (gesehen.length < alle.length) {
+      const naechster = alle[gesehen.length];
+      await expect.poll(async () => (await sichtbareKoepfe(page))[0]).toBe(naechster);
+      gesehen.push(...(await sichtbareKoepfe(page)));
+      expect(gesehen).toEqual(alle.slice(0, gesehen.length));
+      const rest = alle.length - gesehen.length;
+      await expect(weiter).toHaveCount(rest > 0 ? 1 : 0);
+      if (rest === 0) break;
+      await expect(weiter).toContainText(`noch ${rest} Abschnitt`);
+      // Nach jedem Druck nimmt eine Taste 400 ms nichts an.
+      const neu = page.getByRole('region', { name: alle[gesehen.length], exact: true });
+      await expect(async () => {
+        await weiter.click({ timeout: 1000 });
+        await expect(neu).toBeFocused({ timeout: 200 });
+      }).toPass();
+    }
   });
 
 test('Geht die Akte auf, bleibt der Abschnitt der Einheit ganz im Bild; ein Link führt in jeden', async ({
