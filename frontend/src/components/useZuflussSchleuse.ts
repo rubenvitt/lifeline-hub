@@ -95,6 +95,14 @@ export function imFreiraum(ziel: EventTarget | null): boolean {
   return ziel instanceof Element && ziel.closest('[data-zufluss-frei]') != null;
 }
 
+/**
+ * Fokus, der nichts anhält: im Freiraum oder auf einer Stelle, die selbst `data-fokus-frei` trägt
+ * (Spalte der `Tafel` in `lebenslinie/`). Eine solche Stelle zeigt nur, wo man ist; ein Ziel darin
+ * hält weiter, ebenso der Zeiger über ihr.
+ */
+const isFokusFrei = (ziel: EventTarget | null) =>
+  imFreiraum(ziel) || (ziel instanceof Element && ziel.hasAttribute('data-fokus-frei'));
+
 /** Die Handler des Bereichs, den die Schleuse beobachtet (Sicht bzw. Liste). */
 export interface ZuflussBereich {
   onFocus: (e: ReactFocusEvent) => void;
@@ -206,7 +214,7 @@ export function useZuflussSchleuse<T>(
     (e: ReactFocusEvent) => {
       // Fokus in einem Freiraum (Erfassungszeile über den Zeilen, LLH-2420) hält nicht: dort
       // entsteht, was gleich als Zeile erscheinen soll, statt hinter dem Sammelbanner zu warten.
-      if (imFreiraum(e.target)) {
+      if (isFokusFrei(e.target)) {
         bedingung.current.fokus = false;
         checkOffen();
         return;
@@ -261,7 +269,7 @@ export function useZuflussSchleuse<T>(
   const checkVerlassen = useCallback(
     (e: ReactFocusEvent) => {
       const ziel = e.relatedTarget;
-      if (ziel != null && wurzel.current?.contains(ziel as Node) && !imFreiraum(ziel)) return;
+      if (ziel != null && wurzel.current?.contains(ziel as Node) && !isFokusFrei(ziel)) return;
       /**
        * EIN ÜBERLAGERNDES MENÜ IST KEIN VERLASSEN. Menüs (Statuswahl, `weitere`) liegen in einem
        * PORTAL an `document.body`, und antds `autoFocus` schiebt den Fokus dorthin; ohne diesen Zweig

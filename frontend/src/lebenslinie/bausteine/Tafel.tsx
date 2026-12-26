@@ -37,6 +37,7 @@ export function Tafel({ spalten, block }: TafelProps) {
     <div ref={tafel} className="ll-tafel">
       <div
         className="ll-tafel-flaeche"
+        data-fokus-frei=""
         style={{
           paddingInlineEnd: plan?.rest ? `calc(var(--ll-b) * 0.25 + ${plan.rest}px)` : undefined,
         }}
@@ -55,7 +56,7 @@ export function Tafel({ spalten, block }: TafelProps) {
               flex: plan?.breiten[i] ? `0 0 ${plan.breiten[i]}px` : undefined,
               marginInlineEnd: plan?.frei[i],
             }}
-            tabIndex={-1}
+            data-fokus-frei=""
           >
             <header className="ll-tafel-kopf">
               <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">

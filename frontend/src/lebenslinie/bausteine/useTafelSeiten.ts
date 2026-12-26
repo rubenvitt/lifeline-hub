@@ -100,10 +100,15 @@ export function useTafelSeiten() {
     return () => flaeche.removeEventListener('scroll', read);
   }, [plan]);
 
-  /** Der Fokus geht mit: Tab führt danach in die erste neue Spalte. */
+  /**
+   * Der Fokus geht mit: Tab führt danach in die erste neue Spalte. Nur dafür nimmt sie ihn an; bliebe
+   * der `tabindex`, setzte ihn auch jeder Tipp auf Text in ihr.
+   */
   const open = (index: number) => {
     const spalte = spaltenIn(flaecheIn(tafel.current!))[index];
     showSpalte(spalte);
+    spalte.tabIndex = -1;
+    spalte.addEventListener('blur', () => spalte.removeAttribute('tabindex'), { once: true });
     spalte.focus({ preventScroll: true });
   };
 

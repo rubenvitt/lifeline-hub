@@ -50,7 +50,7 @@ function Liste({
           </li>
         )}
         {gezeigt.map((z) => (
-          <li key={z.id}>
+          <li key={z.id} tabIndex={-1} data-fokus-frei="">
             <button type="button">{z.name}</button>
           </li>
         ))}
@@ -176,6 +176,21 @@ describe('useZuflussSchleuse', () => {
     fireEvent.blur(alpha, { relatedTarget: feld });
     fireEvent.focus(feld);
     rerender(<Liste zeilen={[C, A, B]} mitFreiraum />);
+    expect(namen()).toBe('Charlie,Alpha,Bravo');
+  });
+
+  it('Fokus auf einer bloßen Stelle (`data-fokus-frei`) hält nicht, auf einem Ziel darin schon', () => {
+    const { rerender } = render(<Liste zeilen={[A, B]} />);
+    const alpha = screen.getByRole('button', { name: 'Alpha' });
+    const stelle = alpha.closest('li')!;
+    fireEvent.focus(alpha);
+    fireEvent.blur(alpha, { relatedTarget: stelle });
+    fireEvent.focus(stelle);
+    rerender(<Liste zeilen={[C, A, B]} />);
+    expect(namen()).toBe('Charlie,Alpha,Bravo');
+    fireEvent.blur(stelle, { relatedTarget: alpha });
+    fireEvent.focus(alpha);
+    rerender(<Liste zeilen={[A, B, C, { id: 4, name: 'Delta' }]} />);
     expect(namen()).toBe('Charlie,Alpha,Bravo');
   });
 });

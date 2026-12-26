@@ -35,6 +35,8 @@ let breit: string;
 let letzter: number;
 /** Einsatzbeginn: Die Abschnitte stehen, noch keine Einheit. */
 let leer: string;
+/** Wie `breit`; hier kommen im Test Einheiten dazu. */
+let live: string;
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
 let betreuung: number;
@@ -108,20 +110,24 @@ test.beforeAll(async ({ browser }) => {
       });
   }
 
-  const viele = await addUebung(
-    'Übung Kräftetafel breit',
-    [1, 2, 3, 4, 5].map((nr) => `Abschnitt ${nr}`),
-  );
+  const addBreit = async (bezeichnung: string) => {
+    const { id, sektoren } = await addUebung(
+      bezeichnung,
+      [1, 2, 3, 4, 5].map((nr) => `Abschnitt ${nr}`),
+    );
+    for (const nr of [1, 2, 3, 4]) {
+      const einheit = await post(`/api/incidents/${id}/units`, {
+        name: `Trupp ${nr}`,
+        abschnitt_id: sektoren[nr - 1],
+      });
+      if (nr === 1) ueberfaellig.set(id, einheit);
+    }
+    return { id, sektoren };
+  };
+  const viele = await addBreit('Übung Kräftetafel breit');
   breit = viele.id;
   letzter = viele.sektoren[4];
-  for (const nr of [1, 2, 3, 4]) {
-    const einheit = await post(`/api/incidents/${breit}/units`, {
-      name: `Trupp ${nr}`,
-      abschnitt_id: viele.sektoren[nr - 1],
-    });
-    if (nr === 1) ueberfaellig.set(breit, einheit);
-  }
-
+  live = (await addBreit('Übung Kräftetafel live')).id;
   leer = (
     await addUebung(
       'Übung Kräftetafel leer',
@@ -325,6 +331,40 @@ for (const u of [
       }).toPass();
     }
   });
+
+test('Neues kommt sofort, solange der Fokus nur zeigt, wo man ist: nach der Taste am Rand und nach einem Klick auf Text', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, kraefte(live), { breite: 1440, hand: 'maus', licht: 'tag' });
+  await waitForTafel(page);
+  const bilde = async (name: string) => {
+    const r = await page.request.post(`/api/incidents/${live}/units`, { data: { name } });
+    expect(r.ok(), await r.text()).toBe(true);
+  };
+  const uebernehmen = page.getByRole('button', { name: /Änderung(en)? übernehmen/ });
+
+  // Ohne Zeiger auf der Tafel: Er hielte sie mit Recht an.
+  await weiterTaste(page).press('Enter');
+  const ziel = page.locator('.ll-tafel-spalte:focus');
+  await expect(ziel).toBeVisible();
+  await bilde('Neu nach der Taste');
+  await expect(einheit(page, 'Neu nach der Taste')).toBeAttached();
+  await expect(ziel).toBeVisible();
+
+  // Danach nimmt die Spalte keinen Fokus mehr an, auch nicht mit einem Klick.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.ll-tafel-spalte[tabindex]')).toHaveCount(0);
+  await spalte(page, 'Abschnitt 4').getByRole('heading').click();
+  await page.mouse.move(0, 0);
+  await bilde('Neu nach dem Klick');
+  await expect(einheit(page, 'Neu nach dem Klick')).toBeAttached();
+
+  // Ein Ziel hält weiter an.
+  await einheit(page, 'Trupp 4').focus();
+  await bilde('Wartet');
+  await expect(uebernehmen).toHaveText('1 Änderung übernehmen');
+  await expect(einheit(page, 'Wartet')).toHaveCount(0);
+});
 
 test('Geht die Akte auf, bleibt der Abschnitt der Einheit ganz im Bild; ein Link führt in jeden', async ({
   page,

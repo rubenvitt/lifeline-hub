@@ -517,6 +517,21 @@ describe('Fremde Änderungen', () => {
     expect(erwartete()).toEqual(['1× RTW', '1× Betreuungsgruppe']);
   });
 
+  it('gelten sofort nach einem Tipp auf Text: Dort ist kein Ziel', async () => {
+    renderSeite();
+    await name('San-Zug');
+    const finger = userEvent.setup();
+    await finger.pointer({
+      keys: '[TouchA]',
+      target: screen.getByRole('heading', { name: 'Betreuung' }),
+    });
+    act(() => client.setQueryData(einsatzKeys.einheiten(7), [einheit(1, 'San-Zug', 11)]));
+    await waitFor(() =>
+      expect(within(spalte('Betreuung')).getByText('San-Zug')).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: /Änderung(en)? übernehmen/ })).toBeNull();
+  });
+
   it('gelten sofort, wenn niemand auf der Tafel ist', async () => {
     renderSeite();
     await name('San-Zug');
