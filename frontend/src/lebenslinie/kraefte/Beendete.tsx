@@ -3,7 +3,7 @@ import { isNichtGeladen } from '../../api/abrufZustand';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import { einheitDetailPfad } from '../../routing/deeplinks';
 import { Kennung, Klappe, Verweis, Zustandszeile } from '../bausteine';
-import type { BeendeteQueries } from './useBeendete';
+import type { BeendeteQueries } from '../../kraefte/useBeendete';
 
 interface BeendeteProps {
   einsatzId: number;

@@ -6,11 +6,10 @@ import { Breadcrumb, Button, theme } from 'antd';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   einheitDetailPfad,
   einsatzkraftPfad,
-  lageberichtDetailPfad,
   parseRouteId,
   personalPfad,
 } from '../routing/deeplinks';
@@ -26,17 +25,12 @@ import {
   nurErfassen,
 } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
-import { listAufgeloesteEinheiten } from '../api/einheiten';
-import { listEntlassenesPersonal } from '../api/einsatzPersonal';
-import { listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
-import { listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbloesungen } from '../api/abloesungen';
 import { abrufZustand, isNichtGeladen, zustandNachFreigabe } from '../api/abrufZustand';
-import { kraftDauern, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
+import { buildImEinsatz } from '../kraefte/zeitachse';
 import { staerkeText } from '../anzeige/staerke';
-import { baueKraeftebild, rendereMeldebildMarkdown, verdichte } from '../kraefte/kraeftebild';
+import { verdichte } from '../kraefte/kraeftebild';
 import { einheitZeilen, type RasterZeile } from '../kraefte/meldebildRaster';
-import { legeLageberichtAn } from '../api/lageberichte';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenFehler, SeitenLeer, SeitenSkeleton } from '../components/SeitenZustand';
@@ -45,11 +39,8 @@ import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
-import {
-  toEntlassene,
-  toEntlasseneFahrzeuge,
-  toHerausgenommenesMaterial,
-} from '../kraefte/entlassene';
+import { useBeendete } from '../kraefte/useBeendete';
+import { useLageberichtUebernahme } from '../kraefte/useLageberichtUebernahme';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { Knopfreihe, Segmentleiste } from '../components/instrument';
 import { PANEEL_FEHLER_TITEL } from '../components/instrument/PaneelZustand';
@@ -63,7 +54,7 @@ import RueckmeldungDialog, {
 } from '../kraefte/meldebild/RueckmeldungDialog';
 import MeldeblattDruck from '../kraefte/meldebild/MeldeblattDruck';
 import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
-import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
 import EintreffenModal from '../nachforderungen/EintreffenModal';
 import Fragezeile from '../kraefte/tafel/Fragezeile';
 import { useTabletForm } from '../kraefte/useTabletForm';
@@ -170,7 +161,7 @@ export default function KraefteuebersichtPage() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const tabletForm = useTabletForm();
-  const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
+  const { konventionen } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
   const jetzt = useUhr();
@@ -215,28 +206,9 @@ export default function KraefteuebersichtPage() {
     erwartetZeilen,
     fragen,
   } = useKraefteLage(einsatzId, frei, freigabenGescheitert, jetzt, konventionen);
-  // Nachweis der beendeten Kräfte (LLH-1079, LLH-1235): Blöcke unter der Tafel und im Lagebericht.
-  const entlasseneQuery = useQuery({
-    queryKey: einsatzKeys.personalEntlassene(einsatzId),
-    queryFn: () => listEntlassenesPersonal(einsatzId),
-    enabled: frei.personal === true,
-  });
-  const fahrzeugeEntlasseneQuery = useQuery({
-    queryKey: einsatzKeys.fahrzeugeEntlassene(einsatzId),
-    queryFn: () => listEntlasseneFahrzeuge(einsatzId),
-    enabled: frei.fahrzeuge === true,
-  });
-  // Aufgelöste Einheiten (LLH-1079) stehen seit LLH-2542 hier statt auf der Seite „Einheiten“.
-  const aufgeloesteQuery = useQuery({
-    queryKey: einsatzKeys.einheitenAufgeloeste(einsatzId),
-    queryFn: () => listAufgeloesteEinheiten(einsatzId),
-    enabled: frei.einheiten === true,
-  });
-  const materialEntlassenQuery = useQuery({
-    queryKey: einsatzKeys.materialEntlassene(einsatzId),
-    queryFn: () => listEntlassenesMaterial(einsatzId),
-    enabled: frei.material === true,
-  });
+  // Blöcke unter der Tafel und im Lagebericht. Aufgelöste Einheiten stehen seit LLH-2542 hier statt
+  // auf der Seite „Einheiten“.
+  const beendete = useBeendete(einsatzId, frei);
   // Ausweg „Ablösung planen“ der Dienst-Hinweise (LLH-2501): die laufenden Schichten aus demselben
   // Cache wie Seite Ablösung und Überblick, nur solange eine Karte einen solchen Hinweis zeigt.
   const hatDienst = useMemo(
@@ -293,14 +265,10 @@ export default function KraefteuebersichtPage() {
 
   // „Im Einsatz“ je Einheit für den Druck des Meldeblatts.
   const grenzwerte = grenzwerteQuery.data;
-  const imEinsatzJeEinheit = useMemo(() => {
-    const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
-    for (const e of periodenQuery.data ?? []) {
-      const d = kraftDauern(e.perioden, jetztMs).laufend;
-      if (d) m.set(e.einheit_id, { dauer: d, einstufung: einstufungen?.get(e.einheit_id) ?? null });
-    }
-    return m;
-  }, [periodenQuery.data, einstufungen, jetztMs]);
+  const imEinsatzJeEinheit = useMemo(
+    () => buildImEinsatz(periodenQuery.data ?? [], einstufungen, jetztMs),
+    [periodenQuery.data, einstufungen, jetztMs],
+  );
   // Umgliedern fragt sein Modul (LLH-2282): Einheiten und, als Ziel, Fahrzeuge.
   const darfEinheitenFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten');
   const darfFahrzeugeFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'fahrzeuge');
@@ -529,38 +497,7 @@ export default function KraefteuebersichtPage() {
   // Der Druck klappt nichts auf: das Meldeblatt steht immer ganz im DOM (D9).
   const druckNebenwege = useDruckNebenwege({ vorbereiten: async () => true });
 
-  const uebernehmen = useMutation({
-    mutationFn: async () => {
-      // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692), also ohne die
-      // Wahl am Gerät, in der Schreibweise des Einsatzes (LLH-2435).
-      const stand = zeitpunkt(serverJetzt(), gespeichert);
-      const bild = baueKraeftebild(
-        roh.abschnitte,
-        roh.einheiten,
-        roh.personal,
-        roh.fahrzeuge,
-        roh.material,
-      );
-      const md = rendereMeldebildMarkdown(bild, stand, {
-        personal: entlasseneQuery.data ? toEntlassene(entlasseneQuery.data) : null,
-        fahrzeuge: fahrzeugeEntlasseneQuery.data
-          ? toEntlasseneFahrzeuge(fahrzeugeEntlasseneQuery.data)
-          : null,
-        material: materialEntlassenQuery.data
-          ? toHerausgenommenesMaterial(materialEntlassenQuery.data)
-          : null,
-        dtg: (iso) => zeitpunkt(iso, gespeichert),
-      });
-      // EIN Aufruf mit Startinhalt (LFH-548): der Bericht entsteht mit Text oder gar nicht.
-      const lb = await legeLageberichtAn(einsatzId, {
-        vorlage: 'freitext',
-        titel: `Kräfteübersicht ${stand}`,
-        abschnitte: [{ schluessel: 'text', text: md }],
-      });
-      return lb.id;
-    },
-    onSuccess: (lbId) => navigate(lageberichtDetailPfad(einsatzId, lbId)),
-  });
+  const uebernehmen = useLageberichtUebernahme(einsatzId, roh, beendete);
 
   /*
    * Alte Links auf eine Einheit (`?einheit=`, LLH-1049) öffneten den Seitenblick; seit LLH-2559
@@ -735,11 +672,11 @@ export default function KraefteuebersichtPage() {
    */
   const imStamm = freiImStamm(stammQuery.data, [
     personalQuery.data?.map((ep) => ep.personal_id),
-    entlasseneQuery.data?.map((ep) => ep.personal_id),
+    beendete.personal.data?.map((ep) => ep.personal_id),
   ]);
   const imBestand = freiImStamm(bestandQuery.data, [
     fahrzeugeQuery.data?.map((ef) => ef.fahrzeug_id),
-    fahrzeugeEntlasseneQuery.data?.map((ef) => ef.fahrzeug_id),
+    beendete.fahrzeuge.data?.map((ef) => ef.fahrzeug_id),
   ]);
   const darfFahrzeuge = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
   const einstiege: SeitenAnfangEinstieg[] = [
@@ -976,14 +913,14 @@ export default function KraefteuebersichtPage() {
               endeWort="entlassen"
               aufgeklappt={druckt}
               eintraege={[
-                ...(entlasseneQuery.data ?? []).map((ep) => ({
+                ...(beendete.personal.data ?? []).map((ep) => ({
                   id: ep.id,
                   schluessel: `person-${ep.id}`,
                   name: ep.name,
                   zusatz: funktionText(ep),
                   beendetAt: ep.beendet_at,
                 })),
-                ...(fahrzeugeEntlasseneQuery.data ?? []).map((ef) => ({
+                ...(beendete.fahrzeuge.data ?? []).map((ef) => ({
                   id: ef.id,
                   schluessel: `fahrzeug-${ef.id}`,
                   name: ef.funkrufname,
@@ -997,7 +934,7 @@ export default function KraefteuebersichtPage() {
               titel="Aufgelöst"
               endeWort="aufgelöst"
               aufgeklappt={druckt}
-              eintraege={(aufgeloesteQuery.data ?? []).map((e) => ({
+              eintraege={(beendete.einheiten.data ?? []).map((e) => ({
                 id: e.id,
                 name: e.name,
                 zusatz: e.typ_label,
@@ -1009,7 +946,7 @@ export default function KraefteuebersichtPage() {
               titel="Aus dem Einsatz genommen"
               endeWort="aus dem Einsatz genommen"
               aufgeklappt={druckt}
-              eintraege={(materialEntlassenQuery.data ?? []).map((em) => ({
+              eintraege={(beendete.material.data ?? []).map((em) => ({
                 id: em.id,
                 name: em.bezeichnung,
                 zusatz: `×${em.menge}`,

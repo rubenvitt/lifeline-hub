@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { listAufgeloesteEinheiten } from '../../api/einheiten';
-import { listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
-import { listEntlassenesMaterial } from '../../api/einsatzMaterial';
-import { listEntlassenesPersonal } from '../../api/einsatzPersonal';
-import { einsatzKeys } from '../../api/queryKeys';
-import type { KraefteFreigaben } from '../../kraefte/tafel/useKraefteLage';
+import { listAufgeloesteEinheiten } from '../api/einheiten';
+import { listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
+import { listEntlassenesMaterial } from '../api/einsatzMaterial';
+import { listEntlassenesPersonal } from '../api/einsatzPersonal';
+import { einsatzKeys } from '../api/queryKeys';
+import type { KraefteFreigaben } from './tafel/useKraefteLage';
 
-/** Was nicht mehr im Einsatz ist, je Liste nur mit deren Freigabe. */
+/**
+ * Nachweis der beendeten Kräfte (LLH-1079, LLH-1235): Was nicht mehr im Einsatz ist, je Liste nur mit
+ * deren Freigabe. Für beide Kräfte-Seiten und den Lagebericht.
+ */
 export function useBeendete(einsatzId: number, frei: KraefteFreigaben) {
   return {
     personal: useQuery({

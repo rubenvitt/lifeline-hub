@@ -53,9 +53,9 @@ import { KraefteTafel } from './KraefteTafel';
 import { imEinsatzUndVorOrt } from './kraefteText';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
-import { useBeendete } from './useBeendete';
+import { useBeendete } from '../../kraefte/useBeendete';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
-import { useLageberichtUebernahme } from './useLageberichtUebernahme';
+import { useLageberichtUebernahme } from '../../kraefte/useLageberichtUebernahme';
 import { useSprung } from './useSprung';
 import './KraefteSeite.css';
 

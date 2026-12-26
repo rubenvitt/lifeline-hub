@@ -9,7 +9,7 @@ import { modulName } from '../../einsatz/modulRegistry';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import MeldeblattDruck from '../../kraefte/meldebild/MeldeblattDruck';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
-import { kraftDauern, type Einstufung, type LaufendeDauer } from '../../kraefte/zeitachse';
+import { buildImEinsatz } from '../../kraefte/zeitachse';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { unbekanntText } from './kraefteText';
 
@@ -34,15 +34,10 @@ export function KraefteDruck({
   const { konventionen } = useAnzeigeKonventionen();
   const sprungGesperrt = useSprungSperre(einsatz.id);
   const { periodenQuery, einstufungen, jetztMs } = lage;
-  const jeEinheit = useMemo(() => {
-    const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
-    for (const e of periodenQuery.data ?? []) {
-      const dauer = kraftDauern(e.perioden, jetztMs).laufend;
-      if (dauer)
-        m.set(e.einheit_id, { dauer, einstufung: einstufungen?.get(e.einheit_id) ?? null });
-    }
-    return m;
-  }, [periodenQuery.data, einstufungen, jetztMs]);
+  const jeEinheit = useMemo(
+    () => buildImEinsatz(periodenQuery.data ?? [], einstufungen, jetztMs),
+    [periodenQuery.data, einstufungen, jetztMs],
+  );
   const { length: einheiten } = lage.roh.einheiten;
   const umfang = `Stärke ${lage.personalBekannt ? staerkeText(staerke) : '—'}`;
 

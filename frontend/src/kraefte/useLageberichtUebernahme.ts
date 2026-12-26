@@ -1,26 +1,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
-import { zeitpunkt } from '../../anzeige/zeitDarstellung';
-import { legeLageberichtAn } from '../../api/lageberichte';
-import {
-  toEntlassene,
-  toEntlasseneFahrzeuge,
-  toHerausgenommenesMaterial,
-} from '../../kraefte/entlassene';
-import {
-  baueKraeftebild,
-  rendereMeldebildMarkdown,
-  type Rohdaten,
-} from '../../kraefte/kraeftebild';
-import { serverJetzt } from '../../offline/serveruhr';
-import { lageberichtDetailPfad } from '../../routing/deeplinks';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { zeitpunkt } from '../anzeige/zeitDarstellung';
+import { legeLageberichtAn } from '../api/lageberichte';
+import { toEntlassene, toEntlasseneFahrzeuge, toHerausgenommenesMaterial } from './entlassene';
+import { baueKraeftebild, rendereMeldebildMarkdown, type Rohdaten } from './kraeftebild';
+import { serverJetzt } from '../offline/serveruhr';
+import { lageberichtDetailPfad } from '../routing/deeplinks';
 import type { BeendeteQueries } from './useBeendete';
 
 /** Schreibt die Kräfte, wie sie jetzt stehen, in einen neuen Lagebericht und öffnet ihn. */
 export function useLageberichtUebernahme(einsatzId: number, roh: Rohdaten, b: BeendeteQueries) {
   const navigate = useNavigate();
-  // Ohne die Wahl am Gerät: Der Text gehört dem Einsatz.
+  // Der Stand landet als Text im Lagebericht (LFH-692), also ohne die Wahl am Gerät (LLH-2435).
   const { konventionenOhneGeraet: konventionen } = useAnzeigeKonventionen();
   return useMutation({
     mutationFn: async () => {
@@ -38,6 +30,7 @@ export function useLageberichtUebernahme(einsatzId: number, roh: Rohdaten, b: Be
         material: b.material.data ? toHerausgenommenesMaterial(b.material.data) : null,
         dtg: (iso) => zeitpunkt(iso, konventionen),
       });
+      // EIN Aufruf mit Startinhalt (LFH-548): Der Bericht entsteht mit Text oder gar nicht.
       const { id } = await legeLageberichtAn(einsatzId, {
         vorlage: 'freitext',
         titel: `Kräfteübersicht ${stand}`,

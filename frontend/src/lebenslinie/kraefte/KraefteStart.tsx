@@ -8,7 +8,7 @@ import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import type { KraefteFreigaben, KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import { freiImStamm, useVorlagenWeg } from '../../kraefte/useAnfangsWege';
 import { Taste } from '../bausteine';
-import type { BeendeteQueries } from './useBeendete';
+import type { BeendeteQueries } from '../../kraefte/useBeendete';
 
 interface KraefteStartProps {
   einsatz: EinsatzAnzeige;
