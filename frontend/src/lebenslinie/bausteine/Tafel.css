@@ -52,6 +52,27 @@
   padding-block: calc(var(--ll-b) * 0.25);
 }
 
+/* Lange Namen machten die Tasten sonst höher als die Blöcke daneben. */
+.ll-tafel-verdeckt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ll-tafel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hier steht nur ein Name: „Neu / ohne Abschnitt“ passt in drei Zeilen. */
+.ll-tafel-zurueck {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 .ll-tafel-kopf {
   display: flex;
   flex-wrap: wrap;

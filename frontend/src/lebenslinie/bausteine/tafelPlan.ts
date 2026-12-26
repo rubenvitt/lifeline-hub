@@ -78,13 +78,15 @@ export function planTafel({
 /** So viele Namen nennt die Taste; mehr machten sie höher als die Blöcke daneben. */
 const NAMEN_HOECHSTENS = 3;
 
-/** „noch 2 Abschnitte: Logistik, Personensuche“ */
-export function wegText(titel: readonly string[]): string {
-  const weitere = titel.length - NAMEN_HOECHSTENS;
+/** „noch 2 Abschnitte: Logistik, Personensuche“, in den Teilen, die je eine Zeile bekommen. */
+export function verdecktText(titel: readonly string[]) {
+  const mehr = titel.length - NAMEN_HOECHSTENS;
   // „und 1 weiterer“ spart nichts, dann steht der Name da.
-  const namen =
-    weitere > 1
-      ? `${titel.slice(0, NAMEN_HOECHSTENS).join(', ')} und ${weitere} weitere`
-      : titel.join(', ');
-  return `noch ${titel.length} ${titel.length === 1 ? 'Abschnitt' : 'Abschnitte'}: ${namen}`;
+  const namen = mehr > 1 ? titel.slice(0, NAMEN_HOECHSTENS) : titel;
+  const weitere = mehr > 1 ? ` und ${mehr} weitere` : '';
+  return {
+    zahl: `noch ${titel.length} ${titel.length === 1 ? 'Abschnitt' : 'Abschnitte'}: `,
+    zeilen: namen.map((name, i) => ({ name, danach: i < namen.length - 1 ? ', ' : '' })),
+    weitere,
+  };
 }

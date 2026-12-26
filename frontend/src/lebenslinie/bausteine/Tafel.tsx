@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { wegText } from './tafelPlan';
+import { verdecktText } from './tafelPlan';
 import { Taste } from './Taste';
 import { showSpalte, useTafelSeiten } from './useTafelSeiten';
 import './Tafel.css';
@@ -73,14 +73,35 @@ export function Tafel({ spalten, block }: TafelProps) {
         <div className="ll-tafel-wege" style={{ width: plan.rand }}>
           {verdeckt.length > 0 && (
             <Taste onClick={() => open(hier.bis + 1)}>
-              {wegText(verdeckt.map((s) => s.titel))}
+              <VerdecktText titel={verdeckt.map((s) => s.titel)} />
             </Taste>
           )}
           {davor !== null && spalten[davor] && (
-            <Taste onClick={() => open(davor)}>zurück zu {spalten[davor].titel}</Taste>
+            <Taste onClick={() => open(davor)}>
+              <span className="ll-tafel-zurueck" title={spalten[davor].titel}>
+                zurück zu {spalten[davor].titel}
+              </span>
+            </Taste>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** Je Name eine Zeile, zu lange enden mit „…“; vorgelesen und beim Zeigen steht er ganz da. */
+function VerdecktText({ titel }: { titel: readonly string[] }) {
+  const { zahl, zeilen, weitere } = verdecktText(titel);
+  return (
+    <span className="ll-tafel-verdeckt">
+      <span>{zahl}</span>
+      {zeilen.map(({ name, danach }, i) => (
+        // Namen können doppelt vorkommen, ihre Folge wechselt nie allein.
+        <span key={i} className="ll-tafel-name" title={name}>
+          {name + danach}
+        </span>
+      ))}
+      {weitere && <span>{weitere}</span>}
+    </span>
   );
 }

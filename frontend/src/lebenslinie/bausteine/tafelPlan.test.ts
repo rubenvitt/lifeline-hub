@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planTafel, wegText } from './tafelPlan';
+import { planTafel, verdecktText } from './tafelPlan';
 
 const voll = { breite: 248, isLeer: false };
 const leer = (breite: number) => ({ breite, isLeer: true });
@@ -71,13 +71,20 @@ describe('planTafel', () => {
   });
 });
 
-describe('wegText', () => {
+describe('verdecktText', () => {
   it('nennt Zahl und Namen, bei vielen nur die ersten drei', () => {
-    expect(wegText(['Personensuche'])).toBe('noch 1 Abschnitt: Personensuche');
-    expect(wegText(['Logistik', 'Personensuche'])).toBe(
-      'noch 2 Abschnitte: Logistik, Personensuche',
-    );
-    expect(wegText(['A', 'B', 'C', 'D'])).toBe('noch 4 Abschnitte: A, B, C, D');
-    expect(wegText(['A', 'B', 'C', 'D', 'E'])).toBe('noch 5 Abschnitte: A, B, C und 2 weitere');
+    expect(verdecktText(['Personensuche'])).toEqual({
+      zahl: 'noch 1 Abschnitt: ',
+      zeilen: [{ name: 'Personensuche', danach: '' }],
+      weitere: '',
+    });
+    const text = (titel: string[]) => {
+      const { zahl, zeilen, weitere } = verdecktText(titel);
+      return zahl + zeilen.map((z) => z.name + z.danach).join('') + weitere;
+    };
+    expect(text(['Logistik', 'Personensuche'])).toBe('noch 2 Abschnitte: Logistik, Personensuche');
+    // „und 1 weiterer“ sparte nichts.
+    expect(text(['A', 'B', 'C', 'D'])).toBe('noch 4 Abschnitte: A, B, C, D');
+    expect(text(['A', 'B', 'C', 'D', 'E'])).toBe('noch 5 Abschnitte: A, B, C und 2 weitere');
   });
 });

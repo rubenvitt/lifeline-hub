@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
   ladeInUmstaenden,
@@ -37,6 +37,12 @@ let letzter: number;
 let leer: string;
 /** Wie `breit`; hier kommen im Test Einheiten dazu. */
 let live: string;
+/** Abschnitte mit rund 100 Zeichen im Namen. */
+let lang: string;
+const LANGE_ABSCHNITTE = [1, 2, 3, 4, 5, 6, 7, 8].map(
+  (nr) =>
+    `Abschnitt ${nr}: Betreuung und Verpflegung der Betroffenen aus den geräumten Straßen am Hafen, Nordseite`,
+);
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
 let betreuung: number;
@@ -128,6 +134,13 @@ test.beforeAll(async ({ browser }) => {
   breit = viele.id;
   letzter = viele.sektoren[4];
   live = (await addBreit('Übung Kräftetafel live')).id;
+  const langeNamen = await addUebung('Übung Kräftetafel lang', LANGE_ABSCHNITTE);
+  lang = langeNamen.id;
+  for (const [i, sektor] of langeNamen.sektoren.entries())
+    await post(`/api/incidents/${lang}/units`, { name: `Trupp ${i + 1}`, abschnitt_id: sektor });
+  for (let nr = 1; nr <= 5; nr += 1)
+    await post(`/api/incidents/${lang}/units`, { name: `Einheit ${nr}` });
+
   leer = (
     await addUebung(
       'Übung Kräftetafel leer',
@@ -330,6 +343,35 @@ for (const u of [
         await expect(neu).toBeFocused({ timeout: 200 });
       }).toPass();
     }
+  });
+
+for (const [u, ab] of [
+  [{ breite: 1440, hand: 'maus', licht: 'tag' }, 3],
+  [{ breite: 1280, hand: 'handschuh', licht: 'tag' }, 2],
+] satisfies [Umstaende, number][])
+  test(`Lange Namen machen die Tasten am Rand nicht hoch: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(lang), u);
+    await expect(einheit(page, 'Einheit 1')).toBeVisible();
+    const hoehe = async (ziel: Locator) => (await ziel.boundingBox())!.height;
+    const drittel = (await hoehe(page.locator('.ll-kraefte .ll-tafel'))) / 3;
+    const weiter = weiterTaste(page);
+    expect(await hoehe(weiter)).toBeLessThan(drittel);
+    // Gekürzt ist nur, was man sieht: Vorgelesen und beim Zeigen steht der Name ganz da.
+    const dahinter = LANGE_ABSCHNITTE.slice(ab);
+    const genannt = dahinter.slice(0, 3);
+    await expect(weiter).toHaveAccessibleName(
+      `noch ${dahinter.length} Abschnitte: ${genannt.join(', ')} und ${dahinter.length - 3} weitere`,
+    );
+    for (const name of genannt) await expect(weiter.getByTitle(name)).toBeVisible();
+    await messeStand(page, u, 'Kräftetafel mit langen Namen');
+
+    // Am letzten Halt führt auch „zurück“ zu einem langen Namen.
+    await einheit(page, 'Trupp 8').focus();
+    const zurueck = page.getByRole('button', { name: /^zurück zu / });
+    await expect(zurueck).toHaveAccessibleName(`zurück zu ${LANGE_ABSCHNITTE[ab]}`);
+    expect(await hoehe(zurueck)).toBeLessThan(drittel);
   });
 
 test('Neues kommt sofort, solange der Fokus nur zeigt, wo man ist: nach der Taste am Rand und nach einem Klick auf Text', async ({
