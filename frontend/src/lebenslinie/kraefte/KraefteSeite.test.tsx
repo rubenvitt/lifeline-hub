@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { http, HttpResponse } from 'msw';
+import { useRef, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { listeOffeneAuftraege } from '../../api/auftraege';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
@@ -46,6 +47,8 @@ import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { useOpenAkte } from '../rahmen/PlatzContext';
+import { RahmenPlatz } from '../rahmen/RahmenPlatz';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import KraefteSeite from './KraefteSeite';
 
@@ -229,6 +232,32 @@ beforeEach(() => {
   vi.mocked(listeNachforderungen).mockResolvedValue([]);
 });
 
+/** Die Alarme des Rahmens im Platz der Seite, mit einem Weg zu einer anderen Akte. */
+function Alarme() {
+  const [isOffen, setIsOffen] = useState(false);
+  const knopf = useRef<HTMLButtonElement>(null);
+  const openAkte = useOpenAkte();
+  return (
+    <>
+      <button ref={knopf} onClick={() => setIsOffen(!isOffen)}>
+        Alarme
+      </button>
+      {isOffen && (
+        <RahmenPlatz
+          art="alarme"
+          knopf={knopf}
+          titel="Alarme und Eingänge"
+          licht="tag"
+          hand="maus"
+          onSchliessen={() => setIsOffen(false)}
+        >
+          <button onClick={() => openAkte('/einsaetze/7/einheiten/2')}>Alarm öffnen</button>
+        </RahmenPlatz>
+      )}
+    </>
+  );
+}
+
 /** Was der Rahmen von der Seite zeigt, ohne ihn. */
 function Umgebung() {
   client = useQueryClient();
@@ -256,6 +285,8 @@ function Umgebung() {
       >
         Zurück nach dem Entlassen
       </button>
+      <button onClick={() => navigate('/einsaetze/7/etb')}>Andere Seite</button>
+      <Alarme />
       <QuittungPlatz />
       <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>
@@ -1150,6 +1181,144 @@ describe('Rückmeldung im Seitenplatz', () => {
       expect(ablehnung()).toBeNull();
     });
 
+    /** Der nächste Aufruf antwortet erst, wenn der Test es sagt. */
+    const halteAntwort = () => {
+      let resolve!: (wert: typeof gespeichert) => void;
+      let reject!: (grund: Error) => void;
+      vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
+        new Promise((ja, nein) => {
+          resolve = ja;
+          reject = nein;
+        }),
+      );
+      return {
+        gelingt: () => act(async () => resolve(gespeichert)),
+        scheitert: () => act(async () => reject(new ApiError(503, 'Dienst nicht erreichbar'))),
+      };
+    };
+    const sende = (form: ReturnType<typeof within>) =>
+      fireEvent.keyDown(wortlaut(form), { key: 'Enter', ctrlKey: true });
+    /** Verstellt die Uhr der Lesezeit, ohne zu warten. */
+    const stelleUhr = () => {
+      const start = performance.now();
+      let vergangen = 0;
+      const uhr = vi.spyOn(performance, 'now').mockImplementation(() => start + vergangen);
+      onTestFinished(() => uhr.mockRestore());
+      return (ms: number) => (vergangen += ms);
+    };
+
+    it('kommt nicht zurück, wenn der sofortige zweite Versuch gelingt', async () => {
+      const erster = halteAntwort();
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      sende(form);
+      await erster.scheitert();
+      expect(form.getByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
+      const zweiter = halteAntwort();
+      sende(form);
+      await zweiter.gelingt();
+      expect(await screen.findByText(/^Rückmeldung San-Zug eingetragen/)).toBeInTheDocument();
+      await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+      expect(ablehnung()).toBeNull();
+    });
+
+    it('kommt nicht zurück, wenn jemand während des zweiten Versuchs schließt', async () => {
+      const erster = halteAntwort();
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      sende(form);
+      await erster.scheitert();
+      const zweiter = halteAntwort();
+      sende(form);
+      fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+      await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+      expect(ablehnung()).toBeNull();
+      await zweiter.gelingt();
+      expect(await screen.findByText(/^Rückmeldung San-Zug eingetragen/)).toBeInTheDocument();
+      expect(ablehnung()).toBeNull();
+    });
+
+    it('geht aus dem Rahmen, sobald dieselbe Rückmeldung doch gelingt', async () => {
+      const erster = halteAntwort();
+      renderSeite(route);
+      await userEvent.type(wortlaut(await oeffne()), 'Brauchen Wasser');
+      sende(await oeffne());
+      // Auf einer anderen Seite ist das Formular weg; seine Antwort kommt, wenn das neue schon offen ist.
+      await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Zurück nach dem Entlassen' }));
+      await userEvent.click(await name('San-Zug'));
+      await userEvent.click(
+        within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
+      );
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await erster.scheitert();
+      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+      const zweiter = halteAntwort();
+      sende(form);
+      await zweiter.gelingt();
+      expect(await screen.findByText(/^Rückmeldung San-Zug eingetragen/)).toBeInTheDocument();
+      expect(ablehnung()).toBeNull();
+    });
+
+    it('steht auch da, wenn sie hinter den Alarmen kam und ein Alarm weiterführt', async () => {
+      const antwort = halteAntwort();
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      sende(form);
+      await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
+      const vergehe = stelleUhr();
+      await antwort.scheitert();
+      vergehe(5_000);
+      await userEvent.click(screen.getByRole('button', { name: 'Alarm öffnen' }));
+      await akte('Betreuungsgruppe');
+      expect(await screen.findByRole('button', { name: 'Öffnen' })).toBeInTheDocument();
+      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+    });
+
+    it('gilt als gelesen, wenn das Formular nach den Alarmen lange genug vorn stand', async () => {
+      const antwort = halteAntwort();
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      sende(form);
+      await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
+      const vergehe = stelleUhr();
+      await antwort.scheitert();
+      vergehe(5_000);
+      await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
+      vergehe(1_500);
+      // Was dahinter vergeht, nimmt das Gelesene nicht zurück.
+      await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Alarm öffnen' }));
+      await akte('Betreuungsgruppe');
+      expect(ablehnung()).toBeNull();
+    });
+
+    it('steht auch da, wenn das Fenster verdeckt war, als sie kam', async () => {
+      const verdecke = (isVerdeckt: boolean) => {
+        verborgen.mockReturnValue(isVerdeckt);
+        act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      };
+      const verborgen = vi.spyOn(document, 'hidden', 'get');
+      onTestFinished(() => verborgen.mockRestore());
+      const antwort = halteAntwort();
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      sende(form);
+      verdecke(true);
+      const vergehe = stelleUhr();
+      await antwort.scheitert();
+      vergehe(5_000);
+      verdecke(false);
+      fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+      expect(await screen.findByRole('button', { name: 'Öffnen' })).toBeInTheDocument();
+    });
+
     it('geht auch, wenn jemand das Formular selbst wieder öffnet', async () => {
       await stelle();
       await userEvent.click(await name('San-Zug'));
@@ -1295,6 +1464,22 @@ describe('Eintreffen im Seitenplatz', () => {
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     await userEvent.click(within(offenes()).getByRole('button', { name: 'Eintreffen eintragen' }));
     expect(einheiten(await oeffne())).toHaveValue('Rotkreuz 2/20-1');
+  });
+
+  it('meldet eine Ablehnung nicht mehr, wenn der sofortige zweite Versuch gelingt', async () => {
+    vi.mocked(meldeEintreffen).mockRejectedValueOnce(new ApiError(503, 'Dienst nicht erreichbar'));
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    fireEvent.click(eintragen(form));
+    expect(await form.findByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
+    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    fireEvent.click(eintragen(form));
+    expect(
+      await screen.findByText('Eintreffen eingetragen: 1× Betreuungsgruppe'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   // Vorbelegt und unverändert hat noch kein Feld eine Eingabe gemeldet.

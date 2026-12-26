@@ -118,7 +118,7 @@ function RueckmeldungFormular({
   const [clientId, setClientId] = useState(neueClientId);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, meldeAblehnung } = useFormular({
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
     ziel: `${kraefteuebersichtPfad(einsatzId)}?rueckmeldung=${zeile.einheitId}`,
     hasFehler: fehlt !== null,
     isTippbereit: true,
@@ -147,6 +147,7 @@ function RueckmeldungFormular({
       return erfasseMeldungOfflineFaehig(benutzer.id, einsatzId, daten);
     },
     onSuccess: (ergebnis, daten) => {
+      meldeErfolg();
       melde({
         text:
           ergebnis.zustand === 'vorgemerkt'
@@ -193,6 +194,7 @@ function RueckmeldungFormular({
     if (!zukunft.vorAbsenden(zeit)) return;
     setFehlt(null);
     unterwegs.current = true;
+    beginSenden();
     mutation.mutate({
       einheit_id: zeile.einheitId ?? undefined,
       absender: zeile.funkrufname?.trim() || name,

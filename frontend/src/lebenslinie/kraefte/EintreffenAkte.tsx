@@ -118,13 +118,14 @@ function EintreffenFormular({
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, meldeAblehnung } = useFormular({
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
     ziel: `${kraefteuebersichtPfad(einsatzId)}?eintreffen=${n.id}`,
     hasFehler: fehlt !== null,
   });
 
   const mutation = useEintreffenMelden(einsatzId, {
     onGemeldet: () => {
+      meldeErfolg();
       melde({ text: `Eintreffen eingetragen: ${nachforderungKurzname(n)}` });
       verwerfen();
     },
@@ -162,6 +163,7 @@ function EintreffenFormular({
     // Baum samt ihrer Sperre, und wieder geöffnet ginge dasselbe noch einmal hinaus.
     begin();
     unterwegs.current = true;
+    beginSenden();
     try {
       await mutation.mutateAsync({ id: n.id, eingabe: eintreffenBody(werte, kontext.einheiten) });
     } catch (e) {

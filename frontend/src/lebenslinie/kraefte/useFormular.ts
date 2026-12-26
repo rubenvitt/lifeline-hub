@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { useAblehnungen } from '../bausteine';
+import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
 /** So lange braucht jemand mindestens, um eine Ablehnung im Formular zu lesen. */
@@ -28,8 +29,16 @@ export function useFormular({
   const { melde, raeume } = useAblehnungen();
   const { hand } = useUmstaende();
   const isOffen = useRef(false);
-  /** Kam im offenen Formular an und steht dort. */
-  const letzte = useRef<{ text: string; um: number } | null>(null);
+  const { isHinten = false } = useContext(PlatzLageContext);
+  const isZuSehen = useRef(false);
+  /** Kam im offenen Formular an und steht dort. `gelesen` in ms, gezählt bis `um`. */
+  const letzte = useRef<{ text: string; gelesen: number; um: number } | null>(null);
+  const zaehleLesezeit = () => {
+    if (!letzte.current) return;
+    const jetzt = performance.now();
+    if (isZuSehen.current) letzte.current.gelesen += jetzt - letzte.current.um;
+    letzte.current.um = jetzt;
+  };
 
   const isTippenZuerst = isTippbereit && hand === 'maus';
   useEffect(() => {
@@ -40,14 +49,26 @@ export function useFormular({
       flaeche.current?.querySelector('textarea')?.focus({ preventScroll: true });
     return () => {
       isOffen.current = false;
-      // Kam sie im selben Augenblick, in dem jemand schloss, hat sie niemand gelesen.
-      if (letzte.current && performance.now() - letzte.current.um < LESEZEIT_MS)
+      // Kam sie, als jemand gerade schloss, oder nur hinter den Alarmen, hat sie niemand gelesen.
+      zaehleLesezeit();
+      if (letzte.current && letzte.current.gelesen < LESEZEIT_MS)
         melde({ text: letzte.current.text, ziel });
       letzte.current = null;
     };
     // Nur beim Öffnen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Hinter den Alarmen und in einem verdeckten Fenster liest niemand.
+  useEffect(() => {
+    const update = () => {
+      zaehleLesezeit();
+      isZuSehen.current = !isHinten && !document.hidden;
+    };
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, [isHinten]);
 
   useEffect(() => {
     if (hasFehler)
@@ -58,9 +79,15 @@ export function useFormular({
 
   return {
     flaeche,
+    /** Vor jedem Senden: Ab jetzt zählt nur dessen Antwort, nicht die Ablehnung davor. */
+    beginSenden: () => {
+      letzte.current = null;
+    },
+    /** Es ist eingetragen: Auch im Rahmen steht nicht länger das Gegenteil. */
+    meldeErfolg: () => raeume(ziel),
     /** Wer die Akte geschlossen hat, sähe die Ablehnung in ihr nicht: Sie steht dann im Rahmen. */
     meldeAblehnung: (text: string) => {
-      if (isOffen.current) letzte.current = { text, um: performance.now() };
+      if (isOffen.current) letzte.current = { text, gelesen: 0, um: performance.now() };
       else melde({ text, ziel });
     },
   };
