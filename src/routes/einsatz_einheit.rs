@@ -18,6 +18,7 @@ use crate::einsatz::verbindungen::{self, VerbindungBody};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
+use crate::feld_cas::{self, ExpectedValue, ExpectedValues};
 use crate::live::LiveEvent;
 use crate::personal::quali_soll::{self, QualiSollEingabe};
 use crate::routes::support::{
@@ -1842,6 +1843,16 @@ pub async fn position(
 pub struct StatusBody {
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub status_id: Option<Option<i64>>,
+    /// Feld-CAS wie am Fahrzeug (`einsatz_fahrzeug::DispoErwartet`): der gesehene Status; fehlt =
+    /// kein Vergleich, `null` = kein Status gesehen.
+    pub erwartet: Option<StatusErwartet>,
+}
+
+/// Altwert zum [`StatusBody`]: hat den Status inzwischen jemand gewechselt, 409 `veraltet`.
+#[derive(Debug, Default, Deserialize)]
+pub struct StatusErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub status_id: Option<Option<i64>>,
 }
 
 /// PUT /api/incidents/{id}/units/{eid}/status — Handstatus einer Einheit OHNE
@@ -1873,7 +1884,22 @@ pub async fn status_setzen(
             return Err(AppError::Validation("Unbekannter Status".into()));
         }
     }
-    let beleg = handstatus_setzen(&state, einsatz_id, eid, status_id, ctx.benutzer.id).await?;
+    let mut erwartet = ExpectedValues::new();
+    erwartet.push(
+        "status_id",
+        body.erwartet
+            .and_then(|e| e.status_id)
+            .map(ExpectedValue::Integer),
+    );
+    let beleg = handstatus_setzen(
+        &state,
+        einsatz_id,
+        eid,
+        status_id,
+        &erwartet,
+        ctx.benutzer.id,
+    )
+    .await?;
     Ok(Json(EinheitStatusAntwort {
         einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
         status_ruecknahme: beleg,
@@ -1883,12 +1909,14 @@ pub async fn status_setzen(
 /// Setzt den Handstatus einer Einheit ohne Fahrzeug (Prüfungen von Einsatz, Einheit und Katalog
 /// beim Aufrufer): System-ETB, Zeitachse, Live-Meldungen und „wieder verfügbar“. Geteilt von
 /// [`status_setzen`] und der Statusfolge der Helfer-App (LLH-2154, `helfer::status_folgt`).
+/// `erwartet` prüft den gesehenen Status in derselben Transaktion; wer keinen sah, lässt es leer.
 /// Liefert den Beleg für „Rückgängig“ bei einem echten Wechsel.
 pub(crate) async fn handstatus_setzen(
     state: &AppState,
     einsatz_id: i64,
     eid: i64,
     status_id: Option<i64>,
+    erwartet: &ExpectedValues<'_>,
     benutzer_id: i64,
 ) -> Result<Option<HandStatusRuecknahmeBeleg>, AppError> {
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -1899,6 +1927,7 @@ pub(crate) async fn handstatus_setzen(
         etb_id,
         beleg,
     } = crate::write_retry!(&state.pool, |conn| {
+        feld_cas::check_zeile_tx(conn, "einsatz_einheit", einsatz_id, eid, erwartet).await?;
         crate::einheit::handstatus::setzen_tx(
             conn,
             einsatz_id,

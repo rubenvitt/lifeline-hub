@@ -2902,3 +2902,35 @@ async fn anzeige_traegt_keine_kennung() {
         assert!(zeile.get(verboten).is_none(), "{verboten} in {zeile}");
     }
 }
+
+/// „Außer Dienst“ kommt aus dem Stamm, ohne dass der Leser die Stammdaten sehen darf; ein
+/// Ad-hoc-Fahrzeug hat keinen Dienststatus.
+#[tokio::test]
+async fn ausser_dienst_steht_am_einsatzfahrzeug_nur_mit_stammbezug() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 1").await;
+    let anderes = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 2").await;
+    let adhoc = adhoc_fahrzeug(&app, &admin, einsatz).await;
+    let erika = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, erika, "beobachter").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let stamm = fahrzeug_zeile(&app, &admin, einsatz, ef).await["fahrzeug_id"].clone();
+
+    for (weg, erwartet) in [("out-of-service", true), ("in-service", false)] {
+        let (s, j) = anfrage(
+            &app,
+            "POST",
+            &format!("/api/vehicles/{stamm}/{weg}"),
+            &admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{j}");
+        for (id, soll) in [(ef, erwartet), (anderes, false), (adhoc, false)] {
+            let zeile = fahrzeug_zeile(&app, &erika, einsatz, id).await;
+            assert_eq!(zeile["ausser_dienst"], soll, "{weg}: {zeile}");
+        }
+    }
+}

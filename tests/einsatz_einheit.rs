@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use serde_json::json;
 
 use crate::common;
 use common::{
@@ -3301,4 +3302,82 @@ async fn handstatus_loeschen_unter_fahrzeugen_ohne_beleg() {
     let (s, json) = hand_status(&app, &admin, einsatz, e, r#"{"status_id":null}"#).await;
     assert_eq!(s, StatusCode::OK, "{json}");
     assert!(json.get("status_ruecknahme").is_none(), "{json}");
+}
+
+/// Feld-CAS am Handstatus, dieselbe Form wie am Fahrzeug: gesehen S2, inzwischen S4, gesetzt S6.
+/// Der fremde Wechsel bleibt stehen, die Oberfläche fragt.
+#[tokio::test]
+async fn handstatus_mit_ueberholtem_altwert_ist_409_und_schreibt_nichts() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let e = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let s2 = status_id(&app, &admin, "2 – Frei auf Wache").await;
+    let s4 = status_id(&app, &admin, "4 – Am Einsatzort").await;
+    let s6 = status_id(&app, &admin, "6 – Nicht einsatzbereit").await;
+    handstatus_ok(&app, &admin, einsatz, e, json!({ "status_id": s2 })).await;
+    handstatus_ok(&app, &admin, einsatz, e, json!({ "status_id": s4 })).await;
+    let etb_vorher = system_etb_anzahl(&app, &admin, einsatz).await;
+
+    // Auch gegen denselben Wunsch und beim Löschen: Wer etwas anderes sah, erfährt es.
+    for (gewuenscht, gesehen) in [
+        (json!(s6), json!(s2)),
+        (json!(null), json!(s2)),
+        (json!(s4), json!(s2)),
+        (json!(s6), json!(null)),
+    ] {
+        let body = json!({ "status_id": gewuenscht, "erwartet": { "status_id": gesehen } });
+        let (s, j) = hand_status(&app, &admin, einsatz, e, &body.to_string()).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{body}: {j}");
+        assert_eq!(j["grund"], "veraltet", "{body}: {j}");
+    }
+    let j = einheit_json(&app, &admin, einsatz, e).await;
+    assert_eq!(j["status"]["status"]["status_id"], s4);
+    assert_eq!(
+        system_etb_anzahl(&app, &admin, einsatz).await,
+        etb_vorher,
+        "ein abgelehnter Wechsel schreibt keinen ETB-Eintrag"
+    );
+}
+
+/// Der gesehene Stand gilt noch, auch „kein Status“ (`null`); fehlt der Altwert, wird wie bisher
+/// ohne Vergleich gesetzt (Helfer-App, Geräte, alte Seite).
+#[tokio::test]
+async fn handstatus_mit_passendem_oder_ohne_altwert_wird_gesetzt() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let e = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let s2 = status_id(&app, &admin, "2 – Frei auf Wache").await;
+    let s4 = status_id(&app, &admin, "4 – Am Einsatzort").await;
+    for (body, danach) in [
+        (
+            json!({ "status_id": s2, "erwartet": { "status_id": null } }),
+            json!(s2),
+        ),
+        (
+            json!({ "status_id": s4, "erwartet": { "status_id": s2 } }),
+            json!(s4),
+        ),
+        (json!({ "status_id": s2 }), json!(s2)),
+        (json!({ "status_id": s4, "erwartet": {} }), json!(s4)),
+    ] {
+        let j = handstatus_ok(&app, &admin, einsatz, e, body).await;
+        assert_eq!(j["status"]["status"]["status_id"], danach, "{j}");
+    }
+    let body = json!({ "status_id": null, "erwartet": { "status_id": s4 } });
+    let j = handstatus_ok(&app, &admin, einsatz, e, body).await;
+    assert_eq!(j["status"]["quelle"], "ohne", "{j}");
+}
+
+async fn handstatus_ok(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    einheit: i64,
+    body: serde_json::Value,
+) -> serde_json::Value {
+    let (s, j) = hand_status(app, cookie, einsatz, einheit, &body.to_string()).await;
+    assert_eq!(s, StatusCode::OK, "{body}: {j}");
+    j
 }

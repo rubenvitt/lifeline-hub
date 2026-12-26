@@ -20,6 +20,7 @@ function disponiert(
     id,
     einsatz_id: 7,
     ortung_gekoppelt: false,
+    ausser_dienst: false,
     funkrufname,
     fahrzeugtyp,
     disponiert_at: '2026-10-09T10:00:00',

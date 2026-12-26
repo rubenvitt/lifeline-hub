@@ -184,6 +184,9 @@ pub struct EinsatzFahrzeugAnzeige {
     /// Zugeordnete Einheit (K&M‑3); `None` = freie, nicht zugeordnete Kraft.
     pub einheit_id: Option<i64>,
     pub ist_adhoc: bool,
+    /// Steht das Stamm-Fahrzeug außer Dienst? Live aus dem Stamm, damit die Oberfläche den Status
+    /// sperren kann, ohne den Bestand zu lesen (dafür fehlt vielen das Recht); Ad-hoc nie.
+    pub ausser_dienst: bool,
     pub funkrufname: String,
     pub kennzeichen: Option<String>,
     pub fahrzeugtyp: Option<String>,

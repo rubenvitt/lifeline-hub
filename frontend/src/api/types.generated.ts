@@ -3435,6 +3435,11 @@ export interface components {
              * @description BR‑1: aktuell bereitgestellter Bereitstellungsraum (NULL = in keinem BR).
              */
             aktueller_br_id?: number | null;
+            /**
+             * @description Steht das Stamm-Fahrzeug außer Dienst? Live aus dem Stamm, damit die Oberfläche den Status
+             *     sperren kann, ohne den Bestand zu lesen (dafür fehlt vielen das Recht); Ad-hoc nie.
+             */
+            ausser_dienst: boolean;
             beendet_als?: components["schemas"]["BeendetAls"] | null;
             /**
              * @description Ende der Disposition (LLH-1079, Spec `kraefte-entlassung`); fehlt bei aktiven Fahrzeugen.
