@@ -224,7 +224,7 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     datei: 'wetter/unwetterGedaechtnis.ts',
     entscheidung: 'gebunden-befristet',
     grund:
-      'Gemerkte Warnungen am Einsatzort, damit ein Ausfall der Quelle keine Ruhe vortäuscht. Ereignis und Zeitraum grenzen den Ort ein, darum gehen sie beim Abmelden und beim Entzug von Einsatz oder Modul. Stufe, Ereignis und Zeitpunkte bleiben, sonst riefe dieselbe Warnung nach der Anmeldung erneut. Sie zählen sechs Stunden, gehen danach aber nicht von selbst, sondern erst, wenn der Einsatz wieder offen ist oder geräumt wird: beim Abmelden, mit der Anmeldung einer anderen Person, beim Start ohne Person nach 24 h.',
+      'Gemerkte Warnungen am Einsatzort, damit ein Ausfall der Quelle keine Ruhe vortäuscht. Ereignis und Zeitraum grenzen den Ort ein, darum gehen sie beim Abmelden und beim Entzug von Einsatz oder Modul. Stufe, Ereignis und Zeitpunkte bleiben, sonst riefe dieselbe Warnung nach der Anmeldung erneut. Diese Angaben zählen sechs Stunden, gehen danach aber nicht von selbst, sondern erst, wenn der Einsatz wieder offen ist oder geräumt wird: beim Abmelden, mit der Anmeldung einer anderen Person, beim Start ohne Person nach 24 h.',
   },
   {
     ort: 'localStorage <praefix>:letzteAuswahl:<einsatz>',
