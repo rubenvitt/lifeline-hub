@@ -210,9 +210,48 @@ describe('Angabe', () => {
       />,
     );
     await userEvent.keyboard('{Enter}');
+    await userEvent.type(feld(), ' West');
     expect(feld()).toHaveValue('Betreuung Nord');
+    // Der Grund steht einmal da, an der Taste; das Feld nennt ihn beim Vorlesen.
     expect(taste('Übernehmen')).toHaveAccessibleDescription('Ohne Verbindung');
+    expect(feld()).toHaveAccessibleDescription('Ohne Verbindung');
+    const gruende = screen.getAllByText('Ohne Verbindung');
+    expect(gruende.filter((g) => !g.hidden)).toHaveLength(1);
     expect(uebernehmen).not.toHaveBeenCalled();
+  });
+
+  test('solange die Akte speichert, nimmt sie nichts an, offen wie geschlossen, und nichts rückt', async () => {
+    const uebernehmen = speichern();
+    const seite = (laeuft: boolean) => (
+      <>
+        <Angabe name="Aufgabe" wert="Betreuung" laeuft={laeuft} onUebernehmen={uebernehmen} />
+        <Angabe name="Ort" wert={null} laeuft={laeuft} onUebernehmen={uebernehmen} />
+        <Angabe
+          name="Abschnitt"
+          wert="1"
+          laeuft={laeuft}
+          optionen={ABSCHNITTE}
+          onUebernehmen={uebernehmen}
+        />
+      </>
+    );
+    const { rerender } = render(seite(false));
+    await userEvent.click(wert('Abschnitt Nord'));
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    await userEvent.type(feld(), ' Nord');
+    rerender(seite(true));
+    await userEvent.type(feld(), ' West{Enter}');
+    expect(feld()).toHaveValue('Betreuung Nord');
+    await userEvent.click(taste('Übernehmen'));
+    await userEvent.click(wert('Ort eintragen'));
+    expect(screen.queryByRole('textbox', { name: 'Ort' })).toBeNull();
+    // Die offene Wahl klappt nicht zu, sonst rückte alles darunter.
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    expect(uebernehmen).not.toHaveBeenCalled();
+    for (const ziel of [feld(), wert('Ort eintragen'), screen.getByRole('radio', { name: 'Nord' })])
+      expect(ziel).toHaveAccessibleDescription('Wird gespeichert');
+    expect(taste('Übernehmen')).toHaveAccessibleDescription('läuft');
+    for (const grund of screen.getAllByText('Wird gespeichert')) expect(grund).not.toBeVisible();
   });
 
   test('von zwei begonnenen Angaben ist nur die mit der letzten Eingabe gefüllt', async () => {

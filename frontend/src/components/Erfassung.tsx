@@ -25,6 +25,7 @@ import {
 import { gleichFuerStand } from './aenderungsstand';
 import { SpeicherFehler } from './SpeicherHinweis';
 import { MASKE_HAELT_FOKUS } from './maskeHaeltFokus';
+import { RAHMEN_UNTEN } from './rahmenUnten';
 import { VerwerfenDialog } from './VerlassenRueckfrage';
 import { useTastaturVersatz } from './tastaturVersatz';
 import { useViewport } from './useViewport';
@@ -969,10 +970,11 @@ function klebenderFuss(
  * Gerätehülle rollt nur in `main`), zieht der Browser dieses Polster vom Scrollport ab, und in
  * der Lücke rollten die Felder sichtbar unter der Knopfleiste durch (gemessen in Chromium, 24 px).
  * Der Behälter nennt sein Polster in `--lfh-fuss-kante`; der Fuß klebt um so viel tiefer und
- * endet bündig an der Navigation. Im Dokument fehlt die Variable, dort gilt allein `versatz`.
+ * endet bündig an der Navigation. Im Dokument fehlt die Variable, dort gilt `versatz` oder, wenn
+ * sie höher ist, die Leiste des Rahmens (`rahmenUnten.ts`): Die Bildschirmtastatur verdeckt sie.
  */
 export function seitenfussKante(versatz: number): string {
-  return `calc(${versatz}px - var(--lfh-fuss-kante, 0px))`;
+  return `calc(max(${versatz}px, ${RAHMEN_UNTEN}) - var(--lfh-fuss-kante, 0px))`;
 }
 
 /**

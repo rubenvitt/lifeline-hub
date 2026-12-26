@@ -381,11 +381,11 @@ function LageberichtDetail() {
     return (
       <SeitenFehler
         text={
-          einsatzQuery.isError
+          !einsatzQuery.data
             ? 'Einsatz nicht gefunden oder kein Zugriff'
             : 'Lagebericht konnte nicht geladen werden'
         }
-        ursache={einsatzQuery.isError ? einsatzQuery.error : berichtQuery.error}
+        ursache={!einsatzQuery.data ? einsatzQuery.error : berichtQuery.error}
         onWiederholen={() => {
           if (einsatzQuery.isError) void einsatzQuery.refetch();
           void berichtQuery.refetch();

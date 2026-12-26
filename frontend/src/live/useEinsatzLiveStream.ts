@@ -11,7 +11,12 @@ import {
 import { benachrichtigungListener, meldeNachreichen } from './benachrichtigungListener';
 import { leerePraesenz, praesenzListener } from './praesenz';
 import { meldeEinsatzStrom } from './einsatzStromStore';
-import { erzeugeLiveSammler, ZAEHLER_SAMMELFENSTER_MS } from './liveInvalidierung';
+import { starteErholung } from './erholung';
+import {
+  acquireEinsatzSammler,
+  erzeugeLiveSammler,
+  ZAEHLER_SAMMELFENSTER_MS,
+} from './liveInvalidierung';
 import { oeffneLiveVerbindung } from './liveVerbindung';
 import { erzeugeZeilenSammler } from './zeilenAbgleich';
 import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListener';
@@ -32,7 +37,7 @@ import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListene
  * stehen nur `sofortmeldung`, die Quittierfrist eines Auftrags (`erinnerung`), die
  * Benachrichtigungen (an die Zentrale, `benachrichtigungListener.ts`) und `lagged`. Ton und
  * Toast entstehen nur in der Zentrale (design.md D5), nie hier.
- * Invalidiert wird gebündelt über den Sammler der Verbindung (LFH-922, `liveInvalidierung.ts`),
+ * Invalidiert wird gebündelt über den Sammler des Einsatzes (LFH-922, `liveInvalidierung.ts`),
  * die Modulzähler über einen zweiten mit längerem Fenster (LFH-935).
  * Trägt die Payload eine Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` gezielt zu (nur Detail,
  * nur Anhangliste, eine Zeile über `zeilenAbgleich.ts`, LFH-931); fehlt sie, gelten die Prefixe.
@@ -45,7 +50,7 @@ import { invalidiereOrgLiveKeys, merkeOrgStand, orgListener } from './orgListene
 export function useEinsatzLiveStream(einsatzId: number): void {
   const qc = useQueryClient();
   useEffect(() => {
-    const sammler = erzeugeLiveSammler(qc);
+    const sammler = acquireEinsatzSammler(qc);
     // Die Modulzähler bekommen ein eigenes, längeres Fenster (LFH-935): ein Burst kostet je Tab
     // einen Zählerabruf, die Listen bleiben beim kurzen Fenster.
     const zaehlerSammler = erzeugeLiveSammler(qc, ZAEHLER_SAMMELFENSTER_MS);
@@ -174,7 +179,7 @@ export function useEinsatzLiveStream(einsatzId: number): void {
     // und gleicht ab wie `lagged`. Verbindet der Browser dieselbe Quelle neu, nachdem sie ihre
     // Position (`position`, D4) erhalten hat, liefert der Server das Verpasste per
     // `Last-Event-ID` nach oder meldet `lagged`; dann laden nur die Org-Keys nach, die keinen
-    // Nachlieferweg haben. Der Erst-Open lädt nur die Org-Keys nach (die
+    // Nachlieferweg haben. Der Erst-Open ohne Fehlversuch lädt nur die Org-Keys nach (die
     // Einsatz-Abfragen laden beim Mount ohnehin): ein Org-Ereignis kann beim Wechsel aus dem
     // Org-Strom zwischen beiden Verbindungen verloren gehen (LFH-734). Und nur die mit einem Stand
     // von vor dem Verbindungsaufbau, damit ein Kaltaufruf nichts doppelt lädt (LLH-1839).
@@ -188,14 +193,24 @@ export function useEinsatzLiveStream(einsatzId: number): void {
         leerePraesenz(einsatzId);
         f(...a);
       };
+    // Erholung: Was am Verbindungsfehler steht, trifft kein Ereignis. Jedes Öffnen und jedes
+    // Lebenszeichen des Stroms lädt es nach, höchstens einmal je Rückkehr (`erholung.ts`). Beim
+    // Öffnen nach dem Abgleich: Was der schon lädt, lädt die Erholung nicht noch einmal.
+    const erholung = starteErholung(qc, einsatzId);
+    const beiOpen = <A extends unknown[]>(f: (...a: A) => void) =>
+      mitPraesenz((...a: A) => {
+        f(...a);
+        erholung.geoeffnet();
+      });
     const verbinde = (beimErstenOpen: (nachFehlversuch: boolean) => void) => {
       schliessen = oeffneLiveVerbindung({
         url: `/api/incidents/${einsatzId}/live`,
         listeners,
-        beiWiederaufbau: mitPraesenz(vollabgleich),
-        beiNachlieferung: mitPraesenz(orgAbgleich),
+        beiWiederaufbau: beiOpen(vollabgleich),
+        beiNachlieferung: beiOpen(orgAbgleich),
         positionsEreignis: 'position',
-        beimErstenOpen: mitPraesenz(beimErstenOpen),
+        beimErstenOpen: beiOpen(beimErstenOpen),
+        beiLebenszeichen: erholung.belegt,
         istEndzustand: einsatzUnerreichbar,
         beiEndzustand: () => {
           aufWiedergewaehrenWarten();
@@ -206,11 +221,20 @@ export function useEinsatzLiveStream(einsatzId: number): void {
       });
     };
     const erstAbgleich = merkeOrgStand(qc);
-    verbinde((nachFehlversuch) => (nachFehlversuch ? orgAbgleich() : erstAbgleich(sammler)));
+    // Scheiterte vorher ein Versuch (Kaltstart ohne Server), scheiterten die Abrufe der Seite
+    // meist mit: Unter dem vorgehaltenen Stand lädt sie sonst niemand nach. Deshalb der volle
+    // Abgleich, dazu Freigaben und Einstellungen, die kein Ereignis trägt (`NICHT_LIVE_KEYS`).
+    const nachholen = () => {
+      vollabgleich();
+      inval(EINSATZ_KEYS.modulFreigaben);
+      inval(EINSATZ_KEYS.einstellungen);
+    };
+    verbinde((nachFehlversuch) => (nachFehlversuch ? nachholen() : erstAbgleich(sammler)));
     const abmelden = meldeEinsatzStrom();
     return () => {
       wartenBeenden?.();
       schliessen();
+      erholung.raeumen();
       zeilen.raeumen();
       sammler.raeumen();
       zaehlerSammler.raeumen();

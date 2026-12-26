@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { WetterWarnstufe } from '../api/types';
 import {
+  isUngesehen,
   UNWETTER_FENSTER_MS,
   erkenneNeue,
+  leaveAltenOrt,
   naechsterUnwetterWechsel,
   paarSchluessel,
   unwetterHinweisText,
@@ -83,7 +85,12 @@ describe('erkenneNeue', () => {
     expect(r.neu).toBe(w);
     expect(r.weitere).toBe(0);
     expect(r.gedaechtnis).toEqual({
-      'schwer|SCHWERES GEWITTER': { stufe: 'schwer', gesehenAt: JETZT },
+      'schwer|SCHWERES GEWITTER': {
+        stufe: 'schwer',
+        gesehenAt: JETZT,
+        gerufenUm: JETZT,
+        warnungen: [{ ereignis: 'SCHWERES GEWITTER', beginn: w.beginn, ende: w.ende }],
+      },
     });
   });
 
@@ -116,11 +123,41 @@ describe('erkenneNeue', () => {
     );
     const r = erkenneNeue(vorher.gedaechtnis, [warnung('schwer', 'ERGIEBIGER DAUERREGEN')], JETZT);
     expect(r.neu).toBeNull();
-    // Die herabgestufte Warnung ist trotzdem verzeichnet.
-    expect(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN']).toEqual({
+    // Die herabgestufte Warnung ist trotzdem verzeichnet und erbt den Ruf, den niemand gesehen hat.
+    expect(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN']).toMatchObject({
       stufe: 'schwer',
       gesehenAt: JETZT,
+      gerufenUm: JETZT - STUNDE,
     });
+    expect(isUngesehen(r.gedaechtnis['schwer|ERGIEBIGER DAUERREGEN'])).toBe(true);
+  });
+
+  it('war das höhere gesehen, ist es auch das herabgestufte', () => {
+    const vorher = erkenneNeue(leer, [warnung('extrem', 'ORKANBÖEN')], JETZT - STUNDE).gedaechtnis;
+    const gesehen = {
+      'extrem|ORKANBÖEN': { ...vorher['extrem|ORKANBÖEN'], quittiertUm: JETZT - MIN },
+    };
+    const r = erkenneNeue(gesehen, [warnung('schwer', 'SCHWERE STURMBÖEN')], JETZT);
+    expect(r.gedaechtnis['schwer|SCHWERE STURMBÖEN'].gerufenUm).toBeUndefined();
+  });
+
+  it('auch was nur als „+ 1 weitere“ gerufen hat, ist ungesehen', () => {
+    const r = erkenneNeue(
+      leer,
+      [warnung('extrem', 'ORKANBÖEN'), warnung('schwer', 'HAGEL')],
+      JETZT,
+    );
+    expect(r.weitere).toBe(1);
+    expect(isUngesehen(r.gedaechtnis['schwer|HAGEL'])).toBe(true);
+  });
+
+  it('merkt sich Warnungen nur, solange die Quelle sie nennt', () => {
+    const zwei = [warnung('schwer', 'HAGEL'), warnung('schwer', 'HAGEL', STUNDE, 2 * STUNDE)];
+    const vorher = erkenneNeue(leer, zwei, JETZT).gedaechtnis;
+    expect(vorher['schwer|HAGEL'].warnungen).toHaveLength(2);
+    const danach = erkenneNeue(vorher, [], JETZT + MIN).gedaechtnis;
+    expect(danach['schwer|HAGEL']).toMatchObject({ gesehenAt: JETZT });
+    expect(danach['schwer|HAGEL'].warnungen).toBeUndefined();
   });
 
   it('eine weitere Gefahr derselben Stufe ist neu', () => {
@@ -219,5 +256,106 @@ describe('naechsterUnwetterWechsel', () => {
     expect(naechsterUnwetterWechsel(teil([]), JETZT)).toBeNull();
     expect(naechsterUnwetterWechsel({ zustand: 'kein_ort' }, JETZT)).toBeNull();
     expect(naechsterUnwetterWechsel(undefined, JETZT)).toBeNull();
+  });
+});
+
+describe('leaveAltenOrt', () => {
+  const [ALT, NEU] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+  const eintrag = (rest: object) => ({
+    stufe: 'schwer' as const,
+    gesehenAt: JETZT,
+    gerufenUm: JETZT,
+    ortSeit: ALT,
+    warnungen: [{ ereignis: 'X' }],
+    ...rest,
+  });
+  const gesehen = eintrag({ quittiertUm: JETZT });
+  const ungesehen = eintrag({});
+  const ohne = (e: object) => ({ ...e, warnungen: undefined });
+  const alle = { 'schwer|A': gesehen, 'schwer|B': ungesehen, 'schwer|C': ungesehen };
+  const am = (ortSeit: string | undefined, ...paare: string[]) => ({
+    ortSeit,
+    isOhneOrt: false,
+    paare,
+  });
+
+  it('am selben Ort und ohne bekannten Ortsstand bleibt alles', () => {
+    const ohneStand = { 'schwer|B': eintrag({ ortSeit: undefined }) };
+    expect(leaveAltenOrt(ohneStand, am(NEU))).toBe(ohneStand);
+    expect(leaveAltenOrt(alle, am(ALT))).toBe(alle);
+    expect(leaveAltenOrt(alle, am(undefined))).toBe(alle);
+  });
+
+  it('Gesehenes bleibt gemeldet; ein Ruf nur, wenn alles daran weiter gilt', () => {
+    const nurGesehen = { 'schwer|A': ohne(gesehen) };
+    expect(leaveAltenOrt(alle, am(NEU))).toEqual(nurGesehen);
+    expect(leaveAltenOrt(alle, am(NEU, 'schwer|B'))).toEqual(nurGesehen);
+    expect(leaveAltenOrt(alle, am(NEU, 'schwer|C', 'schwer|B'))).toEqual({
+      'schwer|A': ohne(gesehen),
+      'schwer|B': ohne(ungesehen),
+      'schwer|C': ohne(ungesehen),
+    });
+  });
+
+  it('ohne Einsatzort gilt nichts mehr, auch wenn sein Zeitpunkt gleich ist', () => {
+    expect(leaveAltenOrt(alle, { ...am(ALT), isOhneOrt: true })).toEqual({
+      'schwer|A': ohne(gesehen),
+    });
+  });
+
+  it('was schon für den neuen Ort gemerkt ist, bleibt', () => {
+    const neu = { 'schwer|B': eintrag({ ortSeit: NEU }) };
+    expect(leaveAltenOrt({ ...neu, 'schwer|A': gesehen }, am(NEU))).toEqual({
+      ...neu,
+      'schwer|A': ohne(gesehen),
+    });
+  });
+
+  it('„kein Ort“ aus einer älteren Antwort nimmt nicht, was für einen jüngeren Ort gemerkt ist', () => {
+    const neu = { 'schwer|B': eintrag({ ortSeit: NEU }) };
+    const keinOrt = { ...am(ALT), isOhneOrt: true };
+    expect(leaveAltenOrt({ ...neu, 'schwer|C': ungesehen }, keinOrt)).toEqual(neu);
+    expect(leaveAltenOrt(neu, { ...am(undefined), isOhneOrt: true })).toEqual({});
+  });
+});
+
+describe('nach einer Verlegung', () => {
+  const [ALT, NEU] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+  const C = warnung('extrem', 'ORKANBÖEN');
+  const D = warnung('extrem', 'EXTREM HEFTIGER STARKREGEN');
+  const A = warnung('schwer', 'DAUERREGEN');
+  /** Alles, was das Gedächtnis kennt, hat jemand gesehen. */
+  const see = (g: UnwetterGedaechtnis): UnwetterGedaechtnis =>
+    Object.fromEntries(Object.entries(g).map(([p, e]) => [p, { ...e, quittiertUm: JETZT }]));
+  const gesehenC = see(erkenneNeue({}, [C], JETZT - STUNDE, ALT).gedaechtnis);
+  const paarA = paarSchluessel(A);
+
+  it('sperrt eine gesehene Stufe des alten Orts keinen Ruf am neuen (LLH-2681)', () => {
+    // D ruft am alten Ort, A erbt den Ruf, und niemand sieht hin.
+    const mitD = erkenneNeue(gesehenC, [D], JETZT - 2 * MIN, ALT).gedaechtnis;
+    const amAlten = erkenneNeue(mitD, [D, A], JETZT - MIN, ALT).gedaechtnis;
+    expect(isUngesehen(amAlten[paarA])).toBe(true);
+    const verlegt = leaveAltenOrt(amAlten, { ortSeit: NEU, isOhneOrt: false, paare: [paarA] });
+    const r = erkenneNeue(verlegt, [A], JETZT, NEU);
+    expect(r).toMatchObject({ neu: A, weitere: 0 });
+    expect(isUngesehen(r.gedaechtnis[paarA])).toBe(true);
+  });
+
+  it('ist „schwer“ am neuen Ort keine Herabstufung von „extrem“ am alten', () => {
+    const r = erkenneNeue(gesehenC, [A], JETZT, NEU);
+    expect(r.neu).toBe(A);
+    // Einmal: Danach gilt sie als gemeldet, gesehen erst mit einem Druck.
+    expect(erkenneNeue(r.gedaechtnis, [A], JETZT + MIN, NEU).neu).toBeNull();
+  });
+
+  it('ohne Verlegung ruft weder Gesehenes noch seine Herabstufung erneut', () => {
+    expect(erkenneNeue(gesehenC, [C], JETZT, ALT).neu).toBeNull();
+    expect(erkenneNeue(gesehenC, [A], JETZT, ALT).neu).toBeNull();
+    // Ohne Ortsstand ist eine Verlegung nicht zu erkennen.
+    expect(erkenneNeue(gesehenC, [A], JETZT).neu).toBeNull();
+  });
+
+  it('dieselbe, schon gesehene Warnung ruft auch am neuen Ort nicht noch einmal', () => {
+    expect(erkenneNeue(gesehenC, [C], JETZT, NEU).neu).toBeNull();
   });
 });

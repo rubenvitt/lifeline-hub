@@ -639,6 +639,34 @@ pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Einsatz, AppErr
     .ok_or(AppError::NotFound)
 }
 
+/// Der Einsatzort und seit wann er so steht.
+pub struct Ortsstand {
+    pub ort: Option<(f64, f64)>,
+    /// Die letzte Änderung der Koordinate (auch das Entfernen), sonst die Anlage. SQLite-Format, UTC.
+    pub seit: String,
+}
+
+/// Liest beides in einer Abfrage: Zwischen zweien könnte jemand den Ort verlegen, und der alte trüge
+/// den Zeitpunkt des neuen. Den Vermerk schreibt [`patche_kopf`], der einzige Weg, der die Koordinate
+/// nach der Anlage ändert.
+pub async fn load_ortsstand(pool: &SqlitePool, einsatz_id: i64) -> Result<Ortsstand, AppError> {
+    let (lat, lon, seit): (Option<f64>, Option<f64>, String) = sqlx::query_as(
+        "SELECT e.einsatzort_lat, e.einsatzort_lon, COALESCE(v.geaendert_at, e.angelegt_at) \
+         FROM einsatz e LEFT JOIN einsatz_feld_vermerk v \
+           ON v.einsatz_id = e.id AND v.objekt_art = 'einsatz' \
+          AND v.feld = 'einsatzort_koordinate' \
+         WHERE e.id = ?",
+    )
+    .bind(einsatz_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(Ortsstand {
+        ort: lat.zip(lon),
+        seit,
+    })
+}
+
 /// Grundstufe und wirksame Rechte eines Benutzers in einem Einsatz (`None` = kein Mitglied).
 /// Die Rechte kommen aus dem Abzug der Spalte `rechte`, bei NULL aus der mitgelieferten Rolle
 /// (LLH-2282, Entwurf §4); die Grundstufe dient nur noch Anzeige und Fallback.

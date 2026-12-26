@@ -47,7 +47,7 @@
    (im ETB gemessen). Wer eine der beiden ändert, ändert beide. */
 :root {
   scroll-padding-block-end: max(
-    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
   );
 }

@@ -1984,7 +1984,9 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     const schalter = within(dialog).getByRole('switch', { name: NAME });
     expect(schalter).not.toBeChecked();
     expect(
-      within(dialog).getByText('Wird sofort gespeichert, wirkt aber noch nicht.'),
+      within(dialog).getByText(
+        'Neuer Rahmen in Übungen, echte Einsätze bleiben beim alten. Wird sofort gespeichert und gilt, sobald die Person die Seite neu lädt.',
+      ),
     ).toBeInTheDocument();
 
     await userEvent.click(schalter);

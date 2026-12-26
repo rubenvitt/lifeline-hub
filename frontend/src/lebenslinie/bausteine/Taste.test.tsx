@@ -7,6 +7,7 @@ import {
 } from '../../components/ungewoehnlichRiegel';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Taste } from './Taste';
+import { TastenRuheContext } from './tastenRuhe';
 
 beforeAll(() => applyLebenslinieCss('Taste'));
 afterEach(() => vi.restoreAllMocks());
@@ -53,9 +54,29 @@ describe('Taste', () => {
     expect(klick).toHaveBeenCalledTimes(2);
   });
 
-  test('gehaltenes Enter löst einmal aus', async () => {
+  test('wiederholbar zählt jeder Druck, gesperrt keiner', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
     const klick = vi.fn();
-    render(<Taste onClick={klick}>Auftrag erteilen</Taste>);
+    const taste = (gesperrt?: string) => (
+      <Taste wiederholbar gesperrt={gesperrt} onClick={klick}>
+        Dunkler
+      </Taste>
+    );
+    const { rerender } = render(taste());
+    await userEvent.tripleClick(screen.getByRole('button', { name: 'Dunkler' }));
+    expect(klick).toHaveBeenCalledTimes(3);
+    rerender(taste('dunkelste Stufe'));
+    await userEvent.click(screen.getByRole('button', { name: 'Dunkler' }));
+    expect(klick).toHaveBeenCalledTimes(3);
+  });
+
+  test.each([false, true])('gehaltenes Enter löst einmal aus, wiederholbar: %s', async (w) => {
+    const klick = vi.fn();
+    render(
+      <Taste wiederholbar={w} onClick={klick}>
+        Auftrag erteilen
+      </Taste>,
+    );
     await userEvent.tab();
     await userEvent.keyboard('{Enter>5/}');
     expect(klick).toHaveBeenCalledTimes(1);
@@ -76,6 +97,31 @@ describe('Taste', () => {
     expect(t).toHaveAttribute('aria-busy', 'true');
     expect(t).toHaveAccessibleDescription('läuft');
     expect(t.textContent).toBe('Verschieben');
+    await userEvent.click(t);
+    expect(klick).not.toHaveBeenCalled();
+  });
+
+  test('läuft mit `laeuftText`: Er steht statt der Beschriftung da, der Name bleibt', async () => {
+    const klick = vi.fn();
+    const taste = (laeuft: boolean) => (
+      <LebenslinieWurzel>
+        <Taste laeuft={laeuft} laeuftText="Wird gespeichert" onClick={klick}>
+          Sichern
+        </Taste>
+      </LebenslinieWurzel>
+    );
+    const { rerender } = render(taste(false));
+    const t = screen.getByRole('button', { name: 'Sichern' });
+    const text = screen.getByText('Wird gespeichert');
+    // Sein Platz ist schon frei gehalten; sonst wüchse die Taste unter dem Finger.
+    expect(text).not.toBeVisible();
+    expect(getComputedStyle(text).display).not.toBe('none');
+    expect(t).not.toHaveAccessibleDescription();
+    rerender(taste(true));
+    expect(screen.getByRole('button', { name: 'Sichern' })).toBe(t);
+    expect(text).toBeVisible();
+    expect(getComputedStyle(screen.getByText('Sichern')).opacity).toBe('0');
+    expect(t).toHaveAccessibleDescription('Wird gespeichert');
     await userEvent.click(t);
     expect(klick).not.toHaveBeenCalled();
   });
@@ -130,6 +176,17 @@ describe('Taste', () => {
     expect(flaeche('Haupt')).toBe('rgb(21, 78, 132)');
     expect(flaeche('Neben')).toBe('rgb(227, 230, 233)');
     expect(flaeche('Zu')).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('steht woanders Text zum Senden, ist auch die Haupttaste ruhig', () => {
+    render(
+      <TastenRuheContext value>
+        <Taste haupt onClick={() => undefined}>
+          Auftrag anlegen
+        </Taste>
+      </TastenRuheContext>,
+    );
+    expect(screen.getByRole('button')).not.toHaveClass('ll-taste-haupt');
   });
 
   test('ein Ziel ist so hoch, wie die Hand es braucht', () => {

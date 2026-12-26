@@ -1263,6 +1263,56 @@ describe('UeberblickPage', () => {
     );
   });
 
+  it('nach einem Verbindungsfehler bleibt „n ohne Schicht“ stehen, mit Hinweis im Kopf', async () => {
+    stelleBereit(volleDaten, [
+      http.get('/api/incidents/1/units/timeline', () =>
+        HttpResponse.json([
+          {
+            einheit_id: 10,
+            perioden: [{ anker: 'alarmierung', beginn_at: vor(60), eintreffen_at: vor(30) }],
+          },
+        ]),
+      ),
+    ]);
+    const { client } = rendern();
+    await waitFor(() => vorgaenge());
+    await within(abschnitt('Ablösungen')).findByRole('link', { name: '1 ohne Schicht' });
+    server.use(http.get('/api/incidents/1/units/timeline', () => HttpResponse.error()));
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.kraefteZeitachseEinheiten(1) }));
+    expect(await screen.findByText(/Stand womöglich veraltet/)).toBeVisible();
+    expect(
+      within(abschnitt('Ablösungen')).getByRole('link', { name: '1 ohne Schicht' }),
+    ).toBeVisible();
+  });
+
+  it('der Datenstand im Kopf ist der älteste seiner freien Quellen, nicht der des Einsatzes', async () => {
+    stelleBereit(volleDaten, [
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ gefahrenzonen: { sichtbar: true, zugriff: false } })),
+      ),
+    ]);
+    const { client } = rendern();
+    await koerperDa();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    // `hidden`: Der Kopf trägt genau einen Datenstand, die Paneele führen ihren eigenen.
+    const kopfStand = () =>
+      Number(
+        document.querySelector('[data-lfh="seitenkopf"] [data-stand]')?.getAttribute('data-stand'),
+      );
+    const alt = JETZT.getTime() - 30 * 60_000;
+    const altern = (key: readonly unknown[], stand: number) =>
+      act(() => {
+        const daten = client.getQueryData(key);
+        client.setQueryData(key, daten ?? [], { updatedAt: stand });
+      });
+    altern(einsatzKeys.auftraege(1), alt);
+    await waitFor(() => expect(kopfStand()).toBe(alt));
+    // Eine gesperrte Quelle mit Altstand im Cache zählt nicht.
+    altern(einsatzKeys.gefahrengebiete(1), alt - 60 * 60_000);
+    await new Promise((fertig) => setTimeout(fertig, 20));
+    expect(kopfStand()).toBe(alt);
+  });
+
   describe('Offene Vorgänge · meine Stelle (LLH-1145 D5, pkjvl5iy)', () => {
     /** Der Kopf trägt die eigene Funktion als Code; ein Auftrag geht an genau diese. */
     const fuerStelle = (code: 's2' | 's7') => {

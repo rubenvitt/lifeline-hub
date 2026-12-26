@@ -1,17 +1,28 @@
-import { useId, type ReactNode } from 'react';
+import { use, useId, type ReactNode } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { TastenRuheContext } from './tastenRuhe';
 import './Taste.css';
 
 interface TasteProps {
-  /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8). */
+  /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8), dafür sorgt auch {@link TastenRuheContext}. */
   haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. */
   gesperrt?: string;
   /** Der Druck ist unterwegs: Breite und Beschriftung bleiben, weitere Drücke zählen nicht. */
   laeuft?: boolean;
+  /**
+   * Was statt der Beschriftung dasteht, solange es läuft, etwa „Wird gespeichert“. Der Platz dafür
+   * ist immer frei gehalten: Die Taste ist so groß wie der längere der beiden Texte und wächst nicht.
+   */
+  laeuftText?: string;
   /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
   kuerzel?: string;
+  /**
+   * Jeder Druck zählt, auch ein schneller zweiter; ein gehaltenes Enter bleibt einer. Nur für Stufen,
+   * die ein Gegendruck zurücknimmt.
+   */
+  wiederholbar?: boolean;
   onClick: () => void;
   children: ReactNode;
 }
@@ -34,15 +45,26 @@ const ariaKuerzel = (kuerzel: string): string =>
  *
  * Gesperrt und laufend bleibt sie derselbe Knopf mit `aria-disabled` statt `disabled`: So ist sie
  * mit Tab erreichbar und verliert den Fokus nicht. Gegen Doppelklick und gehaltenes Enter steht der
- * Riegel aus `components/`: Nach jedem Druck nimmt die Taste 400 ms nichts an.
+ * Riegel aus `components/`: Nach jedem Druck nimmt die Taste 400 ms nichts an. `wiederholbar` lässt
+ * nur diese Zeit aus.
  */
-export function Taste({ haupt, gesperrt, laeuft, kuerzel, onClick, children }: TasteProps) {
+export function Taste({
+  haupt,
+  gesperrt,
+  laeuft,
+  laeuftText,
+  kuerzel,
+  wiederholbar,
+  onClick,
+  children,
+}: TasteProps) {
   const grundId = useId();
   const riegel = useBestaetigungsRiegel();
+  const isBlau = haupt && !use(TastenRuheContext);
   const zustand = gesperrt ? 'gesperrt' : laeuft ? 'laeuft' : undefined;
 
   const press = () => {
-    if (zustand || riegel.gesperrt()) return;
+    if (zustand || (!wiederholbar && riegel.gesperrt())) return;
     riegel.angefragt();
     onClick();
   };
@@ -51,16 +73,29 @@ export function Taste({ haupt, gesperrt, laeuft, kuerzel, onClick, children }: T
     <span className="ll-taste-platz" data-zustand={zustand}>
       <button
         type="button"
-        className={haupt ? 'll-taste ll-taste-haupt' : 'll-taste'}
+        className={isBlau ? 'll-taste ll-taste-haupt' : 'll-taste'}
         aria-disabled={zustand ? true : undefined}
         aria-busy={zustand === 'laeuft' ? true : undefined}
         aria-describedby={gesperrt ? grundId : undefined}
-        aria-description={zustand === 'laeuft' ? 'läuft' : undefined}
+        aria-description={zustand === 'laeuft' ? (laeuftText ?? 'läuft') : undefined}
         aria-keyshortcuts={kuerzel && !gesperrt ? ariaKuerzel(kuerzel) : undefined}
+        onKeyDown={(e) => {
+          // Der Browser macht sonst aus jeder Wiederholung eines gehaltenen Enter einen Druck.
+          if (e.key === 'Enter' && e.repeat) e.preventDefault();
+        }}
         onClick={press}
       >
         {gesperrt && <IconSchloss />}
-        {children}
+        {laeuftText ? (
+          <span className="ll-taste-texte">
+            <span className="ll-taste-text">{children}</span>
+            <span className="ll-taste-laeufttext" aria-hidden="true">
+              {laeuftText}
+            </span>
+          </span>
+        ) : (
+          children
+        )}
         {kuerzel && !gesperrt && (
           <kbd className="ll-taste-kuerzel" aria-hidden="true">
             {kuerzel}

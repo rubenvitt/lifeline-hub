@@ -45,6 +45,14 @@ export const ZIEL_PARAMETER = [
   'feld',
 ] as const;
 
+/** Wohin gerade noch gerollt wird; die Seite ist dafür noch nicht hoch genug. */
+let rollZiel: number | undefined;
+export const setRollZiel = (y: number | undefined): void => {
+  rollZiel = y;
+};
+/** Für den, der sich den Rollstand merkt: Solange es ein Ziel gibt, gilt dieses statt `scrollY`. */
+export const getRollZiel = (): number | undefined => rollZiel;
+
 let ersatz = new Map<string, number>();
 
 function lies(): Map<string, number> {

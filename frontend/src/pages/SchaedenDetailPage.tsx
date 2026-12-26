@@ -304,6 +304,7 @@ export default function SchaedenDetailPage() {
   const veraltet = einsatzQuery.isError || detailQuery.isError;
   const standVeraltet = veraltet && (
     <SeitenStandVeraltet
+      deckt={[einsatzKeys.einsatz(einsatzId), einsatzKeys.schaden(einsatzId, schadenId)]}
       onWiederholen={() => {
         if (einsatzQuery.isError) void einsatzQuery.refetch();
         if (detailQuery.isError) void detailQuery.refetch();

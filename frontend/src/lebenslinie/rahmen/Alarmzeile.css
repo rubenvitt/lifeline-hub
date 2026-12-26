@@ -1,0 +1,204 @@
+/* Die Alarmzeile. Getönter Grund und rote Linie statt voller Fläche: Rot gefüllt ist nur das Wort. */
+.ll-alarmzeile {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
+  min-height: calc(var(--ll-ziel) + 10px);
+  padding: calc(var(--ll-b) * 0.15) calc(var(--ll-b) * 1.05);
+  border-color: var(--ll-gelbtext);
+  background: var(--ll-raum);
+  color: var(--ll-text);
+  font-weight: 600;
+}
+
+/* Die Linien liegen über den Tasten statt neben ihnen: Mit Handschuh füllen sie die ganze Höhe. */
+.ll-alarmzeile::after {
+  position: absolute;
+  inset: 0;
+  border-block: 2px solid;
+  border-color: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.ll-alarmzeile[data-stand] {
+  border-color: var(--ll-rot);
+}
+
+.ll-alarmzeile[data-stand='offen'] {
+  background: var(--ll-rotgrund);
+}
+
+.ll-alarmzeile-satz {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+}
+
+/* Lang wird nur der Text; wann es war und wie viele noch warten, steht immer da. Er bricht um, bevor
+   er endet: Was passiert ist, steht an jeder Breite. */
+.ll-alarmzeile-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ll-alarmzeile-seit,
+.ll-alarmzeile-weitere {
+  flex: none;
+  white-space: pre;
+}
+
+.ll-alarmzeile-weitere {
+  font-weight: 400;
+}
+
+.ll-alarmzeile-tasten {
+  display: flex;
+  flex: none;
+  gap: var(--ll-a);
+  margin-inline-start: auto;
+}
+
+.ll-alarmzeile .ll-taste {
+  background: var(--ll-raum);
+}
+
+.ll-alarmzeile-ganz {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-alarmzeile-ganz:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+/* Mit Handschuh so hoch wie ihre Tasten; mehr nähme der Seite am niedrigen Tablet ihr Zweidrittel. */
+.ll-alarmzeile[data-hand='handschuh'] {
+  min-height: var(--ll-ziel);
+  padding-block: 0;
+}
+
+.ll-alarmzeile[data-hand='handschuh'] .ll-taste {
+  border-block-width: 0;
+}
+
+.ll-alarmzeile[data-hand='handschuh'] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Unter dem Rechner reicht die Breite nicht für alles in einer Reihe: Seit wann und wie viele noch
+   stehen unter dem Wort, der Text daneben hat bis zu drei Zeilen. So bleibt sie so hoch wie ihre
+   Tasten. */
+@media (min-width: 768px) and (max-width: 1365.98px) {
+  .ll-alarmzeile[data-stand] {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .ll-alarmzeile-satz {
+    display: contents;
+  }
+
+  .ll-alarmzeile[data-stand] > .ll-stand {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: start;
+  }
+
+  .ll-alarmzeile-seit {
+    grid-area: 2 / 1;
+    max-width: 14em;
+    white-space: normal;
+  }
+
+  .ll-alarmzeile-weitere {
+    grid-area: 2 / 2;
+  }
+
+  .ll-alarmzeile-text {
+    grid-area: 1 / 3 / 3 / 4;
+    -webkit-line-clamp: 3;
+    line-height: 1.15;
+  }
+
+  .ll-alarmzeile-tasten {
+    grid-area: 1 / 4 / 3 / 5;
+  }
+}
+
+/* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen,
+   mit Handschuh drei: Dort ist die Schrift größer, und die Tasten stehen unter ihm, je halb. */
+@media (max-width: 767.98px) {
+  .ll-alarmzeile {
+    flex-wrap: wrap;
+    padding-block: calc(var(--ll-b) * 0.35);
+  }
+
+  .ll-alarmzeile-satz {
+    display: contents;
+  }
+
+  .ll-alarmzeile-text {
+    flex: 1 0 100%;
+    order: 1;
+    line-height: 1.25;
+  }
+
+  .ll-alarmzeile-tasten {
+    flex: 1 0 100%;
+    order: 2;
+  }
+
+  .ll-alarmzeile-tasten .ll-taste {
+    flex: 1 1 0;
+  }
+
+  /* Der Text beginnt unter der Linie, die Tasten enden mit ihr. */
+  .ll-alarmzeile[data-hand='handschuh'] {
+    row-gap: 2px;
+    padding-block-start: calc(var(--ll-b) * 0.2);
+  }
+
+  .ll-alarmzeile[data-hand='handschuh'] .ll-alarmzeile-text {
+    -webkit-line-clamp: 3;
+    line-height: 1.15;
+  }
+
+  .ll-alarmzeile[data-hand='handschuh'] .ll-taste {
+    border-block-start-width: 1px;
+  }
+}
+
+/* Einmal beim Erscheinen, ohne Weg und ohne Blinken. */
+@media (prefers-reduced-motion: no-preference) {
+  .ll-alarmzeile[data-stand] {
+    animation: ll-alarmzeile-auf 0.15s ease-out;
+  }
+}
+
+@keyframes ll-alarmzeile-auf {
+  from {
+    opacity: 0;
+  }
+}

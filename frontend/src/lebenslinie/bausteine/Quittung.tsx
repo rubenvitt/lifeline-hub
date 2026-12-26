@@ -81,6 +81,18 @@ export function useQuittung(): (quittung: QuittungAngaben) => void {
   return melde;
 }
 
+/**
+ * Für die Zeile, über der die Quittung liegt: Wer dort weiterschreibt, schiebt sie weg. `null` ohne
+ * Quittung und solange ein Zurücknehmen läuft oder gescheitert ist, denn das bleibt stehen.
+ */
+export function useDismissQuittung(): (() => void) | null {
+  const kontext = useContext(StandContext);
+  if (!kontext)
+    throw new Error('useDismissQuittung muss innerhalb von <QuittungProvider> verwendet werden');
+  const phase = kontext.stand?.phase;
+  return phase === 'steht' || phase === 'zurueckgenommen' ? kontext.close : null;
+}
+
 /** Die eine Stelle, an der die Quittung steht; ohne Quittung nimmt sie keinen Platz. */
 export function QuittungPlatz() {
   const kontext = useContext(StandContext);
@@ -113,7 +125,7 @@ export function QuittungPlatz() {
         if (isVerlassen) herkunft.current = null;
       }}
     >
-      <span role="status" className="ll-quittung-text">
+      <span role="status" aria-label="Quittung" className="ll-quittung-text">
         {stand &&
           (stand.phase === 'zurueckgenommen' ? `Zurückgenommen: ${stand.text}` : stand.text)}
       </span>

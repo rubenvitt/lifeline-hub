@@ -716,7 +716,7 @@ export default function BenutzerPage() {
         {zuBearbeiten && (
           <Feld
             label={NEUE_OBERFLAECHE_FELD}
-            extra="Wird sofort gespeichert, wirkt aber noch nicht."
+            extra="Neuer Rahmen in Übungen, echte Einsätze bleiben beim alten. Wird sofort gespeichert und gilt, sobald die Person die Seite neu lädt."
           >
             <Switch
               aria-label={NEUE_OBERFLAECHE_FELD}

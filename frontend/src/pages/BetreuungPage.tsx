@@ -267,7 +267,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
   );
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="betreuung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -339,7 +339,12 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
       ) : leer ? (
         // Ohne Stelle keine Nullen: Band und leere Tabelle entfallen, der Knopf führt heraus.
         <>
-          {veraltet && <SeitenStandVeraltet onWiederholen={() => void betreuungQuery.refetch()} />}
+          {veraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.betreuung(einsatzId)]}
+              onWiederholen={() => void betreuungQuery.refetch()}
+            />
+          )}
           <SeitenAnfang
             titel="Keine Betreuungsstellen"
             gesperrt={darfSchreiben ? null : betreuungRechteText(einsatz)}
@@ -354,7 +359,12 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
         </>
       ) : (
         <>
-          {veraltet && <SeitenStandVeraltet onWiederholen={() => void betreuungQuery.refetch()} />}
+          {veraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.betreuung(einsatzId)]}
+              onWiederholen={() => void betreuungQuery.refetch()}
+            />
+          )}
           {/* Einklappbar (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig` D3): am Handy stand die
               erste Stelle unter dem Band bei y = 731. Der Kopf steht auch beim Laden, sonst kämen
               mit den Daten eine Zeile und ein Sprung dazu. */}

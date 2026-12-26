@@ -1,0 +1,45 @@
+.ll-umstaende-hinweis {
+  margin: 0.5em 0 0;
+  color: var(--ll-neben);
+}
+
+.ll-umstaende-helligkeit {
+  display: grid;
+  gap: 0.3em;
+}
+
+.ll-umstaende-stand {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.ll-umstaende-name {
+  font-weight: 600;
+}
+
+.ll-umstaende-balken {
+  display: flex;
+  gap: 0.2em;
+}
+
+.ll-umstaende-balken > span {
+  box-sizing: border-box;
+  width: 0.6em;
+  height: 1em;
+  border: 1px solid var(--ll-rand);
+}
+
+.ll-umstaende-balken > [data-an] {
+  border-color: var(--ll-text);
+  background: var(--ll-text);
+}
+
+/* Zwei feste Spalten: Ein Sperrgrund an der einen Taste rückt die andere nicht unter dem Finger weg. */
+.ll-umstaende-tasten {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ll-a);
+  align-items: start;
+  justify-items: start;
+}

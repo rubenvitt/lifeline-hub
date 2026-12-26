@@ -48,7 +48,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Alert, Breadcrumb, Button } from 'antd';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { geladeneDaten, isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
   evakuierungPfad,
@@ -152,7 +152,7 @@ import { alarmZiel } from '../../lage/alarmZiel';
  */
 function zustandVon(...queries: UseQueryResult<unknown>[]): Datenzustand {
   // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
-  if (queries.some((q) => q.isError || angehaltenOhneStand(q))) return 'fehler';
+  if (queries.some((q) => isNichtGeladen(q))) return 'fehler';
   if (queries.some((q) => q.isLoading)) return 'laden';
   return 'daten';
 }
@@ -231,19 +231,19 @@ export default function LageDashboardPage() {
   });
   const pegelZiel = pegelZielPfad(
     einsatzId,
-    freigabenQuery.isSuccess && istKeyFreigegeben('wetter-pegel', freigabenQuery.data),
+    freigabenQuery.data !== undefined && istKeyFreigegeben('wetter-pegel', freigabenQuery.data),
   );
   // „Evakuiert" erst `bereit`, wenn die Modul-Freigaben feststehen: vorher kein Abruf (sonst 403
   // bei ausgeblendetem Modul), kein aufblitzendes „nicht freigegeben", kein Link. Scheitert der
   // Freigaben-Abruf, zeigt die Zelle „Stand unbekannt".
-  const freigabenBekannt = freigabenQuery.isSuccess;
+  const freigabenBekannt = !isNichtGeladen(freigabenQuery) && freigabenQuery.data !== undefined;
   const evakuierungZustand = useEvakuierungKennzahl({
     einsatzId,
     freigaben: freigabenQuery.data,
     bereit: freigabenBekannt,
   });
   // Ohne Netz angehalten ohne Stand: „Stand unbekannt“ wie bei einem Fehler (LLH-2376).
-  const hasFreigabenError = freigabenQuery.isError || angehaltenOhneStand(freigabenQuery);
+  const hasFreigabenError = isNichtGeladen(freigabenQuery);
   const evakuierung = useMemo(
     (): EvakuierungStand =>
       hasFreigabenError ? { zustand: 'fehler' } : evakuierungStand(evakuierungZustand),
@@ -255,11 +255,10 @@ export default function LageDashboardPage() {
       : undefined;
   // DWD-Warnung im Kopf (LLH-1117): dieselbe Abfrage und dieselbe Bedingung wie Modulzähler,
   // Unwetterhinweis und Warnsperre im Rahmen — der Cache ist geteilt, kein eigener Abruf. Ohne
-  // Freigabe auch kein Altstand aus dem Cache; nach einem gescheiterten Folgeabruf keine Marke.
+  // Freigabe auch kein Altstand aus dem Cache; ein Verbindungsfehler nimmt die Marke nicht weg.
   const wetterFrei = darfZaehlerZeigen('wetter-pegel', freigabenQuery.data);
   const wetterQuery = useQuery({ ...wetterAbfrage(einsatzId), enabled: wetterFrei });
-  const wetterWarnungen =
-    wetterFrei && wetterQuery.isSuccess ? wetterQuery.data.warnungen : undefined;
+  const wetterWarnungen = wetterFrei ? geladeneDaten(wetterQuery)?.warnungen : undefined;
 
   const einsatz = einsatzQuery.data;
   // „Nachforderungen offen" (LLH-1371) aus dem Modulzähler — dieselbe Zahl wie Modulmenü und Board
@@ -436,7 +435,7 @@ export default function LageDashboardPage() {
     etbQuery.dataUpdatedAt,
   );
 
-  if (einsatzQuery.isError || (!einsatzQuery.isLoading && !einsatz)) {
+  if (!einsatzQuery.isLoading && !einsatz) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
 

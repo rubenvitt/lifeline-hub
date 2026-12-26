@@ -63,6 +63,25 @@ export function lineOf(text: string, offset: number): number {
   return line;
 }
 
+/**
+ * {@link lineOf} für viele Stellen derselben Quelle: Die Umbrüche werden einmal gesucht. Je Text von
+ * vorn gezählt, nahm das über das ganze Frontend mehr Zeit als Lesen und Parsen zusammen.
+ */
+function buildLineOf(text: string): (offset: number) => number {
+  const umbrueche: number[] = [];
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) umbrueche.push(i);
+  return (offset) => {
+    let von = 0;
+    let bis = umbrueche.length;
+    while (von < bis) {
+      const mitte = (von + bis) >> 1;
+      if (umbrueche[mitte] < offset) von = mitte + 1;
+      else bis = mitte;
+    }
+    return von + 1;
+  };
+}
+
 /** Quelltext eines Knotens. */
 export const textOf = (text: string, knoten: AstNode): string =>
   text.slice(knoten.start, knoten.end);
@@ -105,17 +124,17 @@ const isImportOrReExport = (knoten: AstNode): boolean =>
  */
 export function visibleTexts(pfad: string, text: string): { text: string; line: number }[] {
   const texte: { text: string; line: number }[] = [];
+  const lineAt = buildLineOf(text);
   walk(parseSource(pfad, text), (knoten) => {
     if (isImportOrReExport(knoten)) return false;
-    if (isStringLiteral(knoten))
-      texte.push({ text: knoten.value, line: lineOf(text, knoten.start) });
+    if (isStringLiteral(knoten)) texte.push({ text: knoten.value, line: lineAt(knoten.start) });
     else if (knoten.type === 'TemplateElement')
-      texte.push({ text: templatePartText(knoten), line: lineOf(text, knoten.start) });
+      texte.push({ text: templatePartText(knoten), line: lineAt(knoten.start) });
     else if (knoten.type === 'JSXText') {
       const roh = (knoten.raw as string | undefined) ?? (knoten.value as string);
       // Wie TS `getStart`: führende Leerzeichen und Umbrüche zählen nicht zur Zeile.
       const fuehrend = /^\s*/.exec(roh)?.[0].length ?? 0;
-      texte.push({ text: roh, line: lineOf(text, knoten.start + fuehrend) });
+      texte.push({ text: roh, line: lineAt(knoten.start + fuehrend) });
     }
   });
   return texte;

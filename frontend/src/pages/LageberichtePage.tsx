@@ -140,7 +140,7 @@ export default function LageberichtePage() {
   // Kopf sofort statt Ladekreisel (LLH-2005, `frontend/AGENTS.md`, „Modulwechsel zeigt sofort Kopf
   // und Gerippe“).
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="lageberichte" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <Typography.Text type="danger">Einsatz nicht gefunden oder kein Zugriff.</Typography.Text>
     );
@@ -209,7 +209,10 @@ export default function LageberichtePage() {
     return (
       <>
         {berichteQuery.isError && (
-          <SeitenStandVeraltet onWiederholen={() => void berichteQuery.refetch()} />
+          <SeitenStandVeraltet
+            deckt={[einsatzKeys.lageberichte(einsatzId)]}
+            onWiederholen={() => void berichteQuery.refetch()}
+          />
         )}
         <LageberichtUebersicht
           einsatzId={einsatzId}

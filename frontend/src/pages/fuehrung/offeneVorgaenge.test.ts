@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NetzFehler } from '../../api/client';
 import type {
   Abloesung,
   Auftrag,
@@ -318,6 +319,7 @@ describe('Meine Stelle (LLH-1145 D5, pkjvl5iy)', () => {
 
 describe('listenStand (LLH-1145 D7)', () => {
   const q = (over: Partial<Parameters<typeof listenStand>[1]>) => ({
+    error: null,
     isError: false,
     isPending: false,
     fetchStatus: 'idle' as const,
@@ -329,5 +331,7 @@ describe('listenStand (LLH-1145 D7)', () => {
     expect(listenStand(true, q({ isPending: true, fetchStatus: 'paused' }))).toBe('offline');
     expect(listenStand(true, q({ isPending: true, fetchStatus: 'fetching' }))).toBe('laden');
     expect(listenStand(true, q({}))).toBe('daten');
+    const netz = { data: [], error: new NetzFehler(), isError: true };
+    expect(listenStand(true, q(netz))).toBe('daten');
   });
 });

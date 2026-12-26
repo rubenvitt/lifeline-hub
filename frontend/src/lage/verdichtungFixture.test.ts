@@ -19,7 +19,7 @@ import { summiereStaerke } from '../anzeige/staerke';
 import { staerkeImRaum } from '../bereitstellungsraum/brZahlen';
 import { baueKraeftebild, verdichte, type MeldebildZeile } from '../kraefte/kraeftebild';
 import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
-import { istOffen } from '../pages/fuehrung/ueberblickDaten';
+import { istOffen } from '../fuehrung/naechsteMarken';
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { abschnittStaerken } from '../pages/einsatzabschnitte/abschnittStaerke';
 import {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import type { BenachrichtigungStufe } from '../api/types';
+import { serverJetzt } from '../offline/serveruhr';
 import { blendeAus } from './benachrichtigungGedaechtnis';
 import { zoneRaeumen, zoneSetzen, type ZonenEintrag } from './alarmZoneSpeicher';
 import {
@@ -9,6 +11,7 @@ import {
   schliesseDesktopMeldung,
   zeigeDesktopAlarm,
 } from './desktopAlarm';
+import { drawNummer, type Nummer } from './reihenfolge';
 
 /** Ein Eintrag der Alarmzone, wie ihn eine Benachrichtigung oder der Unwetterhinweis meldet. */
 export type AlarmToastEintrag = {
@@ -24,6 +27,8 @@ export type AlarmToastEintrag = {
   beschreibungVoll?: string;
   /** Ziel von „Öffnen“ und vom Klick auf die OS-Meldung. */
   pfad: string;
+  /** Wann es geschah (Zeit des Servers); ohne Angabe gilt, wann der Eintrag kommt. */
+  seit?: string;
   /** Kurzer Name für die Zählung der gebündelten Zone. */
   name: string;
   stufe: BenachrichtigungStufe;
@@ -49,7 +54,7 @@ export type MeldeErgebnis = 'neu' | 'vorhanden' | 'inaktiv';
  */
 type Abgang = 'gelesen' | 'ausgeblendet' | 'weg';
 
-type Eintrag = AlarmToastEintrag & { ids: Set<number> };
+type Eintrag = AlarmToastEintrag & { ids: Set<number>; nummer: Nummer; seit: string };
 
 type Scope = {
   besitzer: symbol;
@@ -130,6 +135,11 @@ export function useAlarmToasts(
       beschreibung: e.beschreibung,
       beschreibungVoll: e.beschreibungVoll,
       name: e.name,
+      pfad: e.pfad,
+      benachrichtigungId: e.benachrichtigungId,
+      einsatzId,
+      nummer: e.nummer,
+      seit: e.seit,
       oeffnen: () => {
         if (!scope.aktiv) return;
         navigateRef.current(e.pfad);
@@ -139,7 +149,7 @@ export function useAlarmToasts(
       ausblenden: () => abgangRef.current(e.schluessel, 'ausgeblendet'),
     }));
     zoneSetzen(scope.besitzer, eintraege);
-  }, [scope]);
+  }, [scope, einsatzId]);
 
   /** Buchführung eines gehenden Eintrags samt Quittung oder Ausblenden. */
   const abgang = useCallback(
@@ -178,7 +188,12 @@ export function useAlarmToasts(
       // Dieselbe Benachrichtigung noch einmal (Replay, Nachreichen): nichts.
       if (scope.eintraege.has(neu.schluessel)) return 'vorhanden';
       const id = neu.benachrichtigungId;
-      const eintrag: Eintrag = { ...neu, ids: new Set(id != null ? [id] : []) };
+      const eintrag: Eintrag = {
+        ...neu,
+        ids: new Set(id != null ? [id] : []),
+        nummer: drawNummer(),
+        seit: neu.seit || alsBackendZeit(serverJetzt()),
+      };
       scope.eintraege.set(neu.schluessel, eintrag);
       veroeffentlichen();
       zeigeDesktop(eintrag);

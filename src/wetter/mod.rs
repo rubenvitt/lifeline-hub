@@ -357,6 +357,13 @@ pub struct WetterAnzeige {
     /// Warnzelle des Einsatzorts. Fehlt ohne Einsatzort und solange kein Warnstand vorliegt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ort: Option<WetterOrt>,
+    /// Seit wann der Einsatzort so steht, für den die Antwort gilt (UTC, `JJJJ-MM-TT hh:mm:ss`): der
+    /// Zeitpunkt der letzten Änderung der Koordinate, sonst der Anlage. Steht auch bei Ausfall und
+    /// ohne Einsatzort. Ist er jünger als bei einer früheren Antwort, ist der Einsatzort seither
+    /// gesetzt, verlegt oder entfernt, und Warnungen, die sich ein Gerät gemerkt hat, gelten nicht
+    /// mehr. Der Wert hängt nicht von der Koordinate ab.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ort_seit: Option<String>,
     pub warnungen: WetterWarnungen,
     pub vorhersage: WetterVorhersageTeil,
     pub aktuell: WetterAktuellTeil,

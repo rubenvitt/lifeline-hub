@@ -887,9 +887,15 @@ export default function PersonenDetailPage() {
           <Stapel abstand="sm">
             {veraltet && (
               <SeitenStandVeraltet
+                deckt={[
+                  einsatzKeys.einsatz(einsatzId),
+                  einsatzKeys.person(einsatzId, personId),
+                  einsatzKeys.personStand(einsatzId, personId),
+                ]}
                 onWiederholen={() => {
                   if (einsatzQuery.isError) void einsatzQuery.refetch();
                   if (detailQuery.isError) void detailQuery.refetch();
+                  if (standQuery.isError) void standQuery.refetch();
                 }}
               />
             )}

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,11 +16,12 @@ import AltpfadWeiterleitung from './AltpfadWeiterleitung';
 import { einsatzKennung } from './einsatzKennung';
 import { leseZuletztModule, merkeModulBesuch } from './zuletztModule';
 import { leseLetztenOrt } from './letzterOrt';
-import { useEinsatzRahmen } from './EinsatzRahmenKontext';
+import { useRahmenEinsatz } from './EinsatzRahmenKontext';
 import { dichten, farbenDunkel, rahmenFarben } from '../theme/tokens';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { adminFixture, benutzerFixture, freigabenFixture } from '../test/fixtures';
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
+import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys } from '../api/queryKeys';
 import { queryNavEintrag } from './navEintragTest';
 import { rechteFuer } from '../test/rechte';
@@ -112,6 +113,7 @@ function setup(
   fehler: { einsatz?: boolean; einsatzVerweigert?: boolean; freigaben?: boolean } = {},
   aktuellerBenutzer: typeof admin = admin,
   route: string = '/einsaetze/7/etb',
+  client?: QueryClient,
 ) {
   server.use(
     meHandler(aktuellerBenutzer),
@@ -153,7 +155,7 @@ function setup(
       <PfadAnzeige />
       <FreigabenSonde />
     </CommandPaletteProvider>,
-    { route },
+    { route, client },
   );
 }
 
@@ -361,6 +363,46 @@ describe('EinsatzLayout', () => {
       expect(screen.queryByText('ETB-Inhalt')).not.toBeInTheDocument();
     } finally {
       setzeOnline(true);
+    }
+  });
+
+  /**
+   * Der Server ist weg, der Browser hält sich aber für verbunden: Der Abruf scheitert, statt
+   * anzuhalten. Der vorgehaltene Einsatz bleibt trotzdem stehen, auch als letzter Ort.
+   */
+  it('scheitert der Abruf am Netz, bleibt der vorgehaltene Einsatz stehen; mit 403 oder 404 geht er', async () => {
+    const client = erzeugeQueryClient({ queries: { retry: false } });
+    const alt = { updatedAt: Date.now() - 60_000 };
+    client.setQueryData(einsatzKeys.einsatz(7), einsatz, alt);
+    client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture(), alt);
+    let antwort: () => Response = () => HttpResponse.error();
+    setup(undefined, undefined, undefined, undefined, client);
+    server.use(
+      http.get('/api/incidents/7', () => antwort()),
+      http.get('/api/incidents/7/module-access', () => HttpResponse.error()),
+    );
+    const gescheitert = () => client.getQueryState(einsatzKeys.einsatz(7))?.status === 'error';
+    await waitFor(() => expect(gescheitert()).toBe(true));
+    expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Kategorien' })).toBeInTheDocument();
+    expect(screen.queryByText('Einsatz konnte nicht geladen werden')).toBeNull();
+    // Die Freigaben gelten aus dem vorgehaltenen Stand weiter, „nicht geladen“ wäre falsch.
+    await waitFor(() =>
+      expect(client.getQueryState(einsatzKeys.modulFreigaben(7))?.status).toBe('error'),
+    );
+    expect(screen.queryByText('Modulfreigaben nicht geladen')).toBeNull();
+    expect(leseLetztenOrt(admin.id)).toEqual({ einsatzId: 7, pfad: '/einsaetze/7/etb' });
+
+    for (const [status, titel] of [
+      [404, 'Einsatz nicht gefunden'],
+      [403, 'Kein Zugriff auf diesen Einsatz'],
+    ] as const) {
+      antwort = () => HttpResponse.json({ error: 'x' }, { status });
+      await act(() => client.refetchQueries({ queryKey: einsatzKeys.einsatz(7) }));
+      expect(await screen.findByText(titel)).toBeInTheDocument();
+      expect(screen.queryByText('ETB-Inhalt')).toBeNull();
+      expect(client.getQueryData(einsatzKeys.einsatz(7))).toBeUndefined();
+      expect(client.getQueryData(einsatzKeys.modulFreigaben(7))).toBeUndefined();
     }
   });
 
@@ -1621,7 +1663,7 @@ describe('EinsatzLayout · Orientierung (LFH-954)', () => {
 
   it('reicht den geladenen Einsatz an die Seiten weiter', async () => {
     function Sonde() {
-      return <span data-testid="rahmen-einsatz">{useEinsatzRahmen()?.bezeichnung ?? '—'}</span>;
+      return <span data-testid="rahmen-einsatz">{useRahmenEinsatz()?.bezeichnung ?? '—'}</span>;
     }
     server.use(
       meHandler(admin),
@@ -1828,6 +1870,10 @@ describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
           stufe: 'alarm',
           titel: 'Sofortmeldung',
           name: 'Sofortmeldung',
+          pfad: '/einsaetze/1/auftraege',
+          einsatzId: 7,
+          nummer: { laden: 0, nr: 0 },
+          seit: '2026-10-21 12:05:00',
           oeffnen: () => {},
           ausblenden: () => {},
         },

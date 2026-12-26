@@ -1,5 +1,5 @@
 import { Popover } from 'antd';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { schrift } from '../../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../grossbild/grossMass';
@@ -18,6 +18,8 @@ import { statusFlaeche } from './statusFlaeche';
  *   Verschieben des Inhalts darunter (Alarmbudget, „Live-Updates springen nicht“).
  * - **Ruhe nur bei vollständigen Quellen:** „Kein akuter Handlungsbedarf“ nur bei `stand: 'vollstaendig'`;
  *   beim Laden „—“, mit gescheiterter Quelle „Stand unvollständig“ samt Grund.
+ * - **Der erste Eintrag steht immer da:** Passt er nicht neben den ganzen Hinweis, steht dieser kurz,
+ *   und ein Druck darauf zeigt Grund und Liste.
  * - **Rolle und Wort:** Alarm- und Achtungsfläche aus {@link statusFlaeche}; das Wort im Eintrag ist
  *   der zweite Kanal zur Farbe. `role="status"` (höflich), denn `alert` gehört der Alarmzone.
  * - **`gross`** für den Lagemonitor: 28 px, ohne Bedienung und ohne Links.
@@ -99,7 +101,7 @@ interface AlarmZeileProps {
 /**
  * Wie viele Einträge passen neben „+n“ und den Hinweis in die Breite? Gemessen, nie gerechnet.
  * `reserviert` ist der Platz des Hinweises („Stand unvollständig …“): er muss lesbar bleiben
- * (Spec „Ruhe nur bei vollständigen Quellen“), also weichen Einträge ihm, nicht umgekehrt.
+ * (Spec „Ruhe nur bei vollständigen Quellen“), also weichen ihm Einträge, nie der erste.
  */
 export function passend(
   breite: number,
@@ -120,6 +122,9 @@ export function passend(
   return anzahl;
 }
 
+/** Was fehlt, steht im ganzen Hinweis dahinter. */
+const HINWEIS_KURZ = 'Stand unvollständig';
+
 export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZeileProps) {
   const { rollen, token } = useRollen();
   // Ohne Bedienung: Lagemonitor und Großbild zeigen nur.
@@ -138,7 +143,10 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
 
   const reiheRef = useRef<HTMLDivElement>(null);
   const messRef = useRef<HTMLDivElement>(null);
-  const [sichtbar, setSichtbar] = useState(eintraege.length);
+  const [{ sichtbar, isKurz }, setPlatz] = useState({
+    sichtbar: eintraege.length,
+    isKurz: false,
+  });
   const schluessel = eintraege.map((e) => e.text).join('|');
   const fehlendSchluessel = fehlend.join('|');
 
@@ -151,17 +159,22 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
         Array.from(mess.querySelectorAll<HTMLElement>(`:scope > [data-mess="${art}"]`)).map(
           (k) => k.offsetWidth,
         );
-      const hinweisBreite = breiten('hinweis')[0];
       // Eine CSS-Länge (Großbild) wird gemessen, nie gerechnet: sie hängt am Fenster.
       const luft = typeof abstand === 'number' ? abstand : (breiten('abstand')[0] ?? 0);
-      setSichtbar(
+      const eintragsBreiten = breiten('eintrag');
+      const count = (hinweisBreite: number | undefined) =>
         passend(
           reihe.clientWidth,
-          breiten('eintrag'),
+          eintragsBreiten,
           (breiten('plus')[0] ?? 0) + luft,
           luft,
           hinweisBreite != null ? hinweisBreite + luft : 0,
-        ),
+        );
+      const mitGanzem = count(breiten('hinweis')[0]);
+      setPlatz(
+        mitGanzem > 0 || eintragsBreiten.length === 0
+          ? { sichtbar: mitGanzem, isKurz: false }
+          : { sichtbar: Math.max(1, count(breiten('hinweis-kurz')[0])), isKurz: true },
       );
     };
     messen();
@@ -176,7 +189,9 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
     return {
       display: 'inline-flex',
       alignItems: 'center',
-      flex: '0 0 auto',
+      // Kürzer wird nur der eine, der allein nicht passt.
+      flex: '0 1 auto',
+      minWidth: 0,
       height: eintragHoehe,
       padding: `0 ${css(mass.innen)}`,
       background: f.grund,
@@ -194,13 +209,19 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
     const pfad = mitLink ? ziel?.(e) : undefined;
     if (gemessen) {
       return (
-        <span key={e.art} data-mess="eintrag" style={eintragStil(e)}>
+        <span key={e.art} data-mess="eintrag" style={{ ...eintragStil(e), flex: '0 0 auto' }}>
           {e.text}
         </span>
       );
     }
     const inhalt = (
-      <span data-lfh="alarm-eintrag" data-art={e.art} data-ton={e.rolle} title={e.voll}>
+      <span
+        data-lfh="alarm-eintrag"
+        data-art={e.art}
+        data-ton={e.rolle}
+        title={e.voll}
+        style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
+      >
         {e.text}
       </span>
     );
@@ -218,7 +239,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
   const rest = eintraege.length - sichtbar;
   const hinweis =
     stand === 'unvollstaendig'
-      ? `Stand unvollständig: ${fehlend.join(', ')} nicht geladen`
+      ? `${HINWEIS_KURZ}: ${fehlend.join(', ')} nicht geladen`
       : stand === 'laedt' && eintraege.length === 0
         ? '—'
         : stand === 'vollstaendig' && eintraege.length === 0
@@ -232,6 +253,20 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
     textOverflow: 'ellipsis',
     minWidth: 0,
   };
+  /** Kurz am Handy, zweizeilig: So bleibt dem Eintrag daneben am meisten Platz. */
+  const kurzStil: CSSProperties = {
+    flex: '0 0 auto',
+    minHeight: eintragHoehe,
+    padding: 0,
+    border: 0,
+    background: 'transparent',
+    color: rollen.text2,
+    font: 'inherit',
+    lineHeight: 1.1,
+    textAlign: 'start',
+    ...(gross ? { whiteSpace: 'nowrap' } : { width: 'min-content', cursor: 'pointer' }),
+  };
+  const isHinweisKurz = isKurz && stand === 'unvollstaendig';
   const plusStil: CSSProperties = {
     flex: '0 0 auto',
     height: eintragHoehe,
@@ -244,6 +279,38 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
     cursor: gross ? 'default' : 'pointer',
     whiteSpace: 'nowrap',
   };
+  /** Alle Einträge und der ganze Hinweis, hinter „+n“ und hinter dem kurzen Hinweis. */
+  const mitListe = (knopf: ReactElement) => (
+    <Popover
+      trigger="click"
+      placement="bottomLeft"
+      // Am Handy ist die Liste breiter als der Rest rechts vom Knopf: Sie rückt ins Fenster, statt
+      // umzuklappen und links hinauszuragen. Ihr Pfeil zeigte dann auf etwas anderes.
+      arrow={false}
+      align={{ overflow: { adjustX: false, adjustY: true, shiftX: true } }}
+      content={
+        <ul
+          data-lfh="alarm-liste"
+          style={{
+            listStyle: 'none',
+            margin: 0,
+            padding: 0,
+            display: 'grid',
+            gap: token.marginXS,
+          }}
+        >
+          {eintraege.map((e) => (
+            <li key={e.art}>{eintrag({ ...e, text: e.voll }, true)}</li>
+          ))}
+          {stand === 'unvollstaendig' && hinweis && (
+            <li style={{ ...hinweisStil, whiteSpace: 'normal', fontSize }}>{hinweis}</li>
+          )}
+        </ul>
+      }
+    >
+      {knopf}
+    </Popover>
+  );
   const plus =
     rest > 0 ? (
       gross ? (
@@ -254,29 +321,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
           +{rest}
         </span>
       ) : (
-        <Popover
-          trigger="click"
-          placement="bottomLeft"
-          content={
-            <ul
-              data-lfh="alarm-liste"
-              style={{
-                listStyle: 'none',
-                margin: 0,
-                padding: 0,
-                display: 'grid',
-                gap: token.marginXS,
-              }}
-            >
-              {eintraege.map((e) => (
-                <li key={e.art}>{eintrag({ ...e, text: e.voll }, true)}</li>
-              ))}
-              {stand === 'unvollstaendig' && hinweis && (
-                <li style={{ ...hinweisStil, fontSize }}>{hinweis}</li>
-              )}
-            </ul>
-          }
-        >
+        mitListe(
           <button
             type="button"
             data-lfh="alarm-mehr"
@@ -284,8 +329,8 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
             aria-label={`Alle ${eintraege.length} zeigen`}
           >
             +{rest}
-          </button>
-        </Popover>
+          </button>,
+        )
       )
     ) : null;
 
@@ -324,11 +369,22 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
       >
         {eintraege.slice(0, sichtbar).map((e) => eintrag(e, !gross))}
         {plus}
-        {hinweis && (
-          <span data-lfh="alarm-hinweis" title={hinweis} style={hinweisStil}>
-            {hinweis}
-          </span>
-        )}
+        {hinweis &&
+          (!isHinweisKurz ? (
+            <span data-lfh="alarm-hinweis" title={hinweis} style={hinweisStil}>
+              {hinweis}
+            </span>
+          ) : gross ? (
+            <span data-lfh="alarm-hinweis" title={hinweis} style={kurzStil}>
+              {HINWEIS_KURZ}
+            </span>
+          ) : (
+            mitListe(
+              <button type="button" data-lfh="alarm-hinweis" style={kurzStil} aria-label={hinweis}>
+                {HINWEIS_KURZ}
+              </button>,
+            )
+          ))}
         {ohne && (
           <span
             data-lfh="alarm-gesperrt"
@@ -360,9 +416,14 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
           +{eintraege.length}
         </span>
         {stand === 'unvollstaendig' && hinweis && (
-          <span data-mess="hinweis" style={{ ...hinweisStil, overflow: 'visible' }}>
-            {hinweis}
-          </span>
+          <>
+            <span data-mess="hinweis" style={{ ...hinweisStil, overflow: 'visible' }}>
+              {hinweis}
+            </span>
+            <span data-mess="hinweis-kurz" style={kurzStil}>
+              {HINWEIS_KURZ}
+            </span>
+          </>
         )}
         {typeof abstand !== 'number' && (
           <span data-mess="abstand" style={{ flex: '0 0 auto', width: abstand }} />

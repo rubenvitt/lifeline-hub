@@ -5,6 +5,7 @@ import {
   RESERVE_HANDY_LEISTE,
   useFokusabstandUnten,
 } from './fokusabstandUnten';
+import { RAHMEN_UNTEN } from './rahmenUnten';
 
 // Baustein aller Formularseiten (Einstellungen, `stammdaten/`: Organisation, Fahrzeug- und
 // Personal-Detail) und des Bearbeiten-Modus von Schaden- und Tier-Detail (LLH-1101).
@@ -36,7 +37,7 @@ export function speicherLeisteStil(
 ): CSSProperties {
   return {
     position: 'sticky',
-    bottom: 0,
+    bottom: RAHMEN_UNTEN,
     zIndex: 1,
     background: token.colorBgContainer,
     paddingBlock: token.paddingSM,

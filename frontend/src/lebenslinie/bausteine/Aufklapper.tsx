@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import './Taste.css';
 
 interface AufklapperProps {
+  ref?: Ref<HTMLButtonElement>;
   offen: boolean;
   /** `id` der Fläche, die er auf- und zuklappt. */
   flaeche: string;
@@ -10,11 +11,12 @@ interface AufklapperProps {
   children: ReactNode;
 }
 
-/** Taste „2 weitere“ oder „Alle Fragen“ innerhalb eines Bausteins; ein Doppelklick schaltet einmal. */
-export function Aufklapper({ offen, flaeche, onUmschalten, children }: AufklapperProps) {
+/** Taste, die eine Fläche zeigt: „2 weitere“, „Alle Fragen“, „Umstände“. Ein Doppelklick schaltet einmal. */
+export function Aufklapper({ ref, offen, flaeche, onUmschalten, children }: AufklapperProps) {
   const riegel = useBestaetigungsRiegel();
   return (
     <button
+      ref={ref}
       type="button"
       className="ll-taste"
       aria-expanded={offen}

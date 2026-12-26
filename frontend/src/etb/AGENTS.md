@@ -143,6 +143,10 @@ Ableitungen in `etb/zeitachseModell.ts`)
     sichtbar ins Feld (D2a der Change `yxunr5lj`). Andere Formulare senden nach Spec `zeiteingabe`
     den alten Wert. Ein Nachtrag über
     Mitternacht nennt die Erfassung mit Tag (`nachtragText`).
+- **Die Prüfung vor dem Senden steht einmal**, in `checkEintrag` (`etb/eintragPruefung.ts`): Text, `/zeit`,
+  Befehl, Von und An, Länge, unlesbare Zeit, in dieser Folge. Die Erfassung hier und die Schreibzeile
+  des neuen Rahmens (`lebenslinie/rahmen/useSchreibzeile.ts`) fragen beide sie; eine neue Regel für
+  Einträge gehört dorthin, die Fläche entscheidet nur, wo der Grund steht.
 - **Einträge je fünf Minuten** (`GET …/etb/timeline?from&to`, `etb/repo.rs:timeline`): nach
   `ereigniszeit`, `from <= t < to`, höchstens 24 h (länger oder `to` nicht nach `from`: 422);
   zählt, was die Liste ohne Filter zeigt (auch System und Berichtigungen). Key `etbTimeline` unter dem

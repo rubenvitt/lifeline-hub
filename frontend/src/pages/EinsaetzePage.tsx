@@ -4,7 +4,7 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLinkClickHandler, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import type { Einsatzart, EinsatzAnzeige, Einsatzvorschlag } from '../api/types';
 import { legeEinsatzAn, listeEinsaetze } from '../api/einsaetze';
 import { sucheOrtInOrg } from '../api/ortSuche';
@@ -40,7 +40,7 @@ import { globalKeys } from '../api/queryKeys';
 import { einsatzPfad } from '../routing/deeplinks';
 import EinsatzSeite from '../components/EinsatzSeite';
 import SektionHeader from '../components/SektionHeader';
-import { SeitenFehler, SeitenLeer } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { flaeche } from '../theme/tokens';
 import { einsatzStatus } from '../theme/statusFarben';
 // Die Skelettform lebt als Klasse in der Gestaltungssprache. Der Import steht bewusst hier und
@@ -329,17 +329,16 @@ function EinsaetzeInhalt() {
 
   // `isPending` (erster Abruf), nicht `isFetching`: nach dem Anlegen invalidiert die Mutation die
   // Liste, ein Ladezweig an `isFetching` nähme den Anlegen-Knopf beim Hintergrund-Nachladen weg.
+  const einsaetzeQuery = useQuery({
+    queryKey: globalKeys.einsaetze(),
+    queryFn: listeEinsaetze,
+  });
   const {
     data: einsaetze = [],
     dataUpdatedAt: einsaetzeAktualisiertAt,
     isPending,
-    isError,
-    fetchStatus,
     refetch,
-  } = useQuery({
-    queryKey: globalKeys.einsaetze(),
-    queryFn: listeEinsaetze,
-  });
+  } = einsaetzeQuery;
   // Rundgang für Erstnutzer, Teil „Liste“ (LLH-1990): erst nach dem ersten Abruf, sonst stünden
   // noch Skelette statt Kacheln und der Schritt „Einsätze“ fiele für immer weg.
   const { stand: einstellungen } = useEinstellungMerken();
@@ -701,7 +700,7 @@ function EinsaetzeInhalt() {
   const leer = aktive.length === 0 && abgeschlossene.length === 0;
 
   // Ohne Netz angehalten stünde sonst ein endloses Skelett (LLH-2376).
-  if (isError || angehaltenOhneStand({ isPending, fetchStatus })) {
+  if (isNichtGeladen(einsaetzeQuery)) {
     return (
       <EinsatzSeite titel="Einsätze">
         <SeitenFehler
@@ -717,6 +716,15 @@ function EinsaetzeInhalt() {
       titel="Einsätze"
       meta={isPending ? undefined : einsaetzeMeta(aktive.length, abgeschlossene.length)}
       dataUpdatedAt={einsaetzeAktualisiertAt}
+      // Selbst gebaut: Der gemeinsame Kopfhinweis spricht nur für Abfragen eines Einsatzes.
+      hinweis={
+        einsaetzeQuery.isError ? (
+          <SeitenStandVeraltet
+            deckt={[globalKeys.einsaetze()]}
+            onWiederholen={() => void refetch()}
+          />
+        ) : undefined
+      }
     >
       {willkommenEntschieden && (
         <>

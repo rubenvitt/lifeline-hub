@@ -64,9 +64,10 @@ describe('LiveStatusBanner — globale Betriebszeile', () => {
   it('zeigt bei connecting einen Hinweis und blendet ihn bei open wieder aus', () => {
     renderBanner();
     melde('connecting');
-    expect(screen.getByText(/wiederhergestellt/i)).toBeInTheDocument();
+    // Gilt auch für einen Strom, der noch nie stand.
+    expect(screen.getByText('Live-Verbindung wird aufgebaut …')).toBeInTheDocument();
     melde('open');
-    expect(screen.queryByText(/wiederhergestellt/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wird aufgebaut/)).not.toBeInTheDocument();
   });
 
   it('zeigt den initialen navigator.onLine-Ausfall und reagiert auf Browser-Ereignisse', () => {

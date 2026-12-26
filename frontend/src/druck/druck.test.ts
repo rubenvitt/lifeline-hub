@@ -258,6 +258,15 @@ describe('druck.css — Mechanik (D1)', () => {
     expect(css).not.toMatch(/position:\s*absolute/);
   });
 
+  it('druckt Beschreibung und Hinweis des Seitenkopfs nie, auch nicht ihre leere Hülle', () => {
+    const r = regelFuer(`${WURZEL} [data-lfh='seiten-beschreibung']`);
+    expect(r, 'keine Regel für die Hülle').toBeDefined();
+    expect(r!.koerper).toMatch(/display:\s*none\s*!important/);
+    // Der Haken, an dem die Regel hängt.
+    const seite = readFileSync(join(HIER, '..', 'components', 'EinsatzSeite.tsx'), 'utf8');
+    expect(seite).toContain('data-lfh="seiten-beschreibung"');
+  });
+
   it('setzt Papierfarben im Druckbereich unbedingt', () => {
     const r = regelFuer(`${WURZEL} *`);
     expect(r, 'keine Farbregel').toBeDefined();

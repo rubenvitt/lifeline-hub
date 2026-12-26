@@ -1,5 +1,6 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { EINSATZ_KEYS, GLOBAL_KEYS, einsatzKeys, istKeyDesEinsatzes } from '../api/queryKeys';
+import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 import { lagebildRaeummarkeSetzen, lagebildSperren } from './lagebildFilter';
 
 /**
@@ -100,6 +101,7 @@ function raeumen(qc: QueryClient, einsatzId: number, marke: number): void {
 function verschwunden(qc: QueryClient, einsatzId: number): void {
   const kopfKey = einsatzKeys.einsatz(einsatzId);
   lagebildSperren(qc, kopfKey, 'einsatz');
+  clearWarnungen((s) => s.einsatzId === einsatzId);
   qc.removeQueries({
     predicate: (q) => istKeyDesEinsatzes(q.queryKey, einsatzId) && q.getObserversCount() === 0,
   });

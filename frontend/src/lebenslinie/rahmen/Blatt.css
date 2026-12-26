@@ -1,0 +1,168 @@
+/* Blätter des Rahmens. Ein Blatt beginnt unter dem Kopf (100 %). Ist seine Hand größer als die des
+   Kopfs, rechnet es dessen Höhe wie `Kopf.css` und rückt beim Wechsel der Hand nur wenig. `--ll-blatt-tiefer` misst `Blatt.tsx`, wo es sonst die Ortszeile anschnitte. */
+.ll-blatt {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(max(100%, var(--ll-ziel) + 10px) + var(--ll-blatt-tiefer, 0px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* nur so rollt der Inhalt der Akte in sich */
+  /* Die halbe Taste: So viel tiefer beginnt „Umstände“ an der Maus, als der Kopf endet. */
+  max-height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-ziel) / 2 -
+      var(--ll-blatt-tiefer, 0px)
+  );
+  border: 1px solid var(--ll-rand);
+}
+
+.ll-blatt-links {
+  inset-inline-start: 0;
+  width: min(28em, 100%);
+}
+
+.ll-blatt-rechts {
+  inset-inline-end: 0;
+  width: min(26em, 100%);
+}
+
+.ll-blatt-breit {
+  inset-inline: 0;
+}
+
+/* Niedriger Schirm: Der Kopf ist dort flacher (`Kopf.css`). */
+@media (max-height: 760px) {
+  .ll-blatt {
+    inset-block-start: calc(max(100%, var(--ll-ziel)) + var(--ll-blatt-tiefer, 0px));
+  }
+}
+
+/* Unter 1366 px liegen die Bereiche unten, und ihr Blatt geht über ihnen auf. */
+@media (max-width: 1365.98px) {
+  .ll-blatt-breit {
+    position: fixed;
+    inset-block: auto var(--lfh-rahmen-unten, 0px);
+    max-height: calc(
+      100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) -
+        var(--ll-blatt-tiefer, 0px)
+    );
+  }
+}
+
+/* Handy, auch quer: von unten, beim Daumen. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-blatt {
+    position: fixed;
+    inset-block: auto var(--lfh-rahmen-unten, 0px);
+    inset-inline: 0;
+    width: auto;
+    /* Bis unter Kopf und Alarmzeile, auf einem sehr niedrigen Schirm auch darüber. */
+    max-height: min(
+      86dvh,
+      100dvh - var(--lfh-rahmen-unten, 0px),
+      max(50dvh, 100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px))
+    );
+  }
+}
+
+/* Zum Schreiben: über dem unteren Rand, bei offener Bildschirmtastatur über ihr. */
+.ll-blatt-fuss {
+  position: fixed;
+  inset-block: auto calc(var(--lfh-rahmen-unten, 0px) + var(--ll-tastatur, 0px));
+  inset-inline: auto 0;
+  width: min(40em, 100%);
+  max-height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-blatt-tiefer, 0px)
+  );
+}
+
+[data-tastatur] > .ll-blatt-fuss {
+  max-height: calc(100dvh - var(--lfh-rahmen-unten, 0px) - var(--ll-tastatur));
+}
+
+.ll-blatt-ganz {
+  position: fixed;
+  inset-block: var(--lfh-kopf-oben, 0px) var(--lfh-rahmen-unten, 0px);
+  inset-inline: 0;
+  max-height: none;
+}
+
+/* Hinter einer Sammelmarke der Zeitlinie, über ihr. Wo deren Taste beginnt, setzt `Zeitlinie.tsx`. */
+.ll-blatt-unten {
+  inset-block: auto 100%;
+  inset-inline: min(var(--ll-knopf, 0px), 100% - min(28em, 100%)) auto;
+  width: min(28em, 100%);
+  max-height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-blatt-tiefer, 0px)
+  );
+}
+
+/* Eine Zeile, die irgendwohin führt oder etwas öffnet. */
+.ll-punkt {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.25em 0.6em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* An der Maus stößt aneinander, was zusammengehört (Regel 7). */
+.ll:is([data-hand='hand'], [data-hand='handschuh']) .ll-punkt + .ll-punkt {
+  margin-block-start: var(--ll-a);
+}
+
+.ll-punkt:hover {
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+  text-decoration: none;
+}
+
+.ll-punkt[aria-current] {
+  background: var(--ll-wahl);
+}
+
+.ll-punkt[aria-disabled] {
+  background: none;
+  color: var(--ll-neben);
+  cursor: default;
+}
+
+.ll-punkt:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-punkt > .lfh-icon {
+  flex: none;
+}
+
+.ll-punkt-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Was darunter steht: Kurzbeschreibung, Grund, Nummer und Ort. */
+.ll-punkt-neben {
+  display: block;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+  font-weight: 400;
+}
+
+.ll-punkt-zahl {
+  margin-inline-start: auto;
+  color: var(--ll-neben);
+}

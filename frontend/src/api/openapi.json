@@ -20463,6 +20463,69 @@
           "raster"
         ]
       },
+      "OpenAlarm": {
+        "type": "object",
+        "description": "Ein offener Alarm zu einer Sache.",
+        "required": [
+          "notification",
+          "older_unseen_ids",
+          "takeover_references",
+          "ends_when_seen"
+        ],
+        "properties": {
+          "ends_when_seen": {
+            "type": "boolean",
+            "description": "Ob er mit „Gesehen“ endet ([`alarm::ends_when_seen`]). Sonst bleibt er offen, bis seine Ursache\nweg ist, auch wenn ihn niemand übernehmen kann."
+          },
+          "notification": {
+            "$ref": "#/components/schemas/BenachrichtigungAnzeige",
+            "description": "Die jüngste Zeile der Sache."
+          },
+          "older_unseen_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ungesehene frühere Zeilen derselben Sache: „Gesehen“ quittiert sie mit."
+          },
+          "takeover_references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TakeoverReference"
+            },
+            "description": "Was sich dazu übernehmen lässt (`POST …/takeovers`); leer, wenn niemand übernehmen kann.\nEin gebündelter Alarm „Ablösung fällig“ nennt jede laufende Schicht seines Zeitpunkts."
+          }
+        }
+      },
+      "OpenAlarms": {
+        "type": "object",
+        "description": "Die offenen Alarme einer Person in einem Einsatz (Spec Lebenslinie, Regel 22), auch die schon\ngesehenen, ohne Zeitfenster; je Sache einer.",
+        "required": [
+          "entries",
+          "total",
+          "unseen"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenAlarm"
+            },
+            "description": "Ungesehene zuerst, darin jüngste zuerst; höchstens [`repo::OFFENE_ALARME_MAX`]."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Alle offenen Alarme, auch die über der Obergrenze."
+          },
+          "unseen": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Die ungesehenen darunter."
+          }
+        }
+      },
       "OrgEinstellungenAnzeige": {
         "type": "object",
         "description": "API-Darstellung der Org-Einstellungen (flach, alle Felder serialisiert).",
@@ -27053,6 +27116,23 @@
           "keiner"
         ]
       },
+      "TakeoverReference": {
+        "type": "object",
+        "description": "Verweis auf eine Sache, die sich übernehmen lässt.",
+        "required": [
+          "reference_type",
+          "reference_id"
+        ],
+        "properties": {
+          "reference_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reference_type": {
+            "$ref": "#/components/schemas/UebernahmeBezugTyp"
+          }
+        }
+      },
       "TierAnhangAnzeige": {
         "type": "object",
         "description": "Ein Anhang eines Tieres. `id` ist die **Linker-id** (`einsatz_tier_anhang.id`), nicht\n`anhang.id`: die Datei ist nur über die Tier-Route ladbar.",
@@ -31090,6 +31170,13 @@
                 "type": "null"
               }
             ]
+          },
+          "ort_seit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Seit wann der Einsatzort so steht, für den die Antwort gilt (UTC, `JJJJ-MM-TT hh:mm:ss`): der\nZeitpunkt der letzten Änderung der Koordinate, sonst der Anlage. Steht auch bei Ausfall und\nohne Einsatzort. Ist er jünger als bei einer früheren Antwort, ist der Einsatzort seither\ngesetzt, verlegt oder entfernt, und Warnungen, die sich ein Gerät gemerkt hat, gelten nicht\nmehr. Der Wert hängt nicht von der Koordinate ab."
           },
           "vorhersage": {
             "$ref": "#/components/schemas/WetterVorhersageTeil"

@@ -8,7 +8,7 @@ import {
 } from '../api/fernmeldeFassungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { FernmeldeFassung, FernmeldeFassungDokument } from '../api/types';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useAdressKennung } from '../routing/useAdressWert';
 import { fassungQuellen, quellenOhneDaten } from './fassungQuellen';
 import type { NetzQuellen } from './useNetzQuellen';
@@ -60,7 +60,7 @@ export function useFassungsSicht(einsatzId: number): FassungsSicht {
   const daten = dokument.data;
   const fehlt = nummer != null && !daten;
   // Ohne Netz und nicht vorgehalten (LLH-2606) lädt nichts: ein Fehler, nicht „lädt“ (LLH-2376).
-  const gescheitert = dokument.isError || angehaltenOhneStand(dokument);
+  const gescheitert = isNichtGeladen(dokument);
   // Solange die angesehene Fassung fehlt, zeigt die Seite nicht den Arbeitsstand an ihrer Stelle.
   const quellen = useMemo(
     () =>

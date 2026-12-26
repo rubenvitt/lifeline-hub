@@ -100,5 +100,7 @@ mod testprogramme_guard;
 mod tls_smoke;
 #[path = "../versionsstand.rs"]
 mod versionsstand;
+#[path = "../zugriffsprotokoll_guard.rs"]
+mod zugriffsprotokoll_guard;
 #[path = "../zulassung_guard.rs"]
 mod zulassung_guard;

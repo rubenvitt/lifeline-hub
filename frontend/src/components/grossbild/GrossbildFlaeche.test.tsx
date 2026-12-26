@@ -90,6 +90,10 @@ function eintrag(stufe: 'alarm' | 'hinweis', titel: string): ZonenEintrag {
     stufe,
     titel,
     name: 'Test',
+    pfad: '/einsaetze/1/auftraege',
+    einsatzId: 7,
+    nummer: { laden: 0, nr: 0 },
+    seit: '2026-10-21 12:05:00',
     oeffnen: () => undefined,
     ausblenden: () => undefined,
   };
@@ -226,7 +230,7 @@ describe('GrossbildFlaeche (LLH-1747, Spec `grossbild-ansicht`)', () => {
     expect(verbindung()).toHaveTextContent('Verbindung getrennt');
     // Bei einem Netzfehler bleibt der Strom endlos im Aufbau, „lost“ kommt nie.
     act(() => setzeLiveStatusFuerTest('connecting'));
-    expect(verbindung()).toHaveTextContent('Verbindung wird wiederhergestellt');
+    expect(verbindung()).toHaveTextContent('Verbindung wird aufgebaut');
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       act(() => {

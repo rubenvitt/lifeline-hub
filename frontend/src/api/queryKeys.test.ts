@@ -65,6 +65,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       EINSATZ_KEYS.registrierliste,
       // Stand der offenen Detailseite, protokollfrei (LLH-1832); das Detail selbst nicht.
       EINSATZ_KEYS.personStand,
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
   });
 
@@ -162,8 +164,20 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
     expect(EINSATZ_STREAM_EVENTS.abloesung).toEqual([
       'einsatz-abloesungen',
       'einsatz-kraefte-zeitachse',
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
   });
+
+  // Erledigen und Übernehmen eines Alarms senden nur das Ereignis ihrer Sache.
+  it.each(['meldung', 'auftrag', 'abloesung', 'person'] as const)(
+    '%s lädt offene Alarme und Übernahmen neu',
+    (event) => {
+      expect(EINSATZ_STREAM_EVENTS[event]).toEqual(
+        expect.arrayContaining(['einsatz-alarme', 'einsatz-uebernahmen']),
+      );
+    },
+  );
 
   it('bildet die 1:1-Events auf genau einen Key ab', () => {
     expect(EINSATZ_STREAM_EVENTS.karte_bild).toEqual([EINSATZ_KEYS.kartenbilder]);
@@ -230,6 +244,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       EINSATZ_KEYS.meldungen,
       EINSATZ_KEYS.lagemeldungen,
       EINSATZ_KEYS.modulZaehler,
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
     // Vorschläge aus dem Maschinen-Eingang haben ein eigenes, gebündeltes Ereignis (LLH-2180):
     // eine Flut lädt nicht mehr Meldungen und Lagemeldungen neu.
@@ -265,6 +281,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       'einsatz-antraege',
       // LLH-1646: nicht übernommene Erfassungen, ihr Zähler steht im Kopf.
       'einsatz-bruchstelle',
+      // Ein Abschluss lässt nur noch ungesehene Alarme offen.
+      'einsatz-alarme',
     ]);
   });
 
@@ -1034,6 +1052,8 @@ describe('EINSATZ_STREAM_ZIELE (LFH-931)', () => {
       { art: 'key', key: einsatzKeys.personAnhaenge(7, 4) },
       { art: 'key', key: einsatzKeys.personenTransportmittel(7) },
       { art: 'key', key: einsatzKeys.registrierlisteAlle(7) },
+      { art: 'key', key: einsatzKeys.alarme(7) },
+      { art: 'key', key: einsatzKeys.uebernahmen(7) },
     ]);
   });
 

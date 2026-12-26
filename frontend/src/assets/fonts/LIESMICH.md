@@ -46,10 +46,12 @@ LFH-352 liegt bei 200 KB. Nachprüfbar mit
 `ls -l frontend/src/assets/fonts/*.woff2 frontend/node_modules/@einsatzzeichen/core/fonts/text-medium.woff2 | awk '{s+=$5} END {print s}'`
 — **nicht** mit `du`, das Blockgrößen zählt (gemessen 148K für die Dateien hier).
 
-**Dazu, außerhalb des Starts: DINish mit 34,8 KB** (35 612 Byte, gemessen 24.12.2026). Sie lädt
-erst mit dem neuen Rahmen; die neun Schnitte oben laden unabhängig davon. Zusammen wären es
-199,5 KB (204 256 Byte), unmittelbar am Deckel. Deshalb meldet das Startbündel sie nicht an
-(Wächter `lebenslinie/schrift.test.ts`).
+**Dazu, außerhalb des Starts: DINish mit 34,8 KB** (35 612 Byte, gemessen 24.12.2026). Im Browser
+lädt sie erst mit dem neuen Rahmen; die neun Schnitte oben laden unabhängig davon. Die iOS-Hülle
+holt sie dagegen immer: Sie wärmt nach jedem Online-Laden alles unter `assets/` vor, außer den
+Doku-Bildern (`GET /api/shell`, `src/static_files.rs`). Zusammen wären es 199,5 KB (204 256 Byte),
+unmittelbar am Deckel. Deshalb meldet das Startbündel sie nicht an (Wächter
+`lebenslinie/schrift.test.ts`).
 
 Die Kandidaten der Variantenrunde (IBM Plex, Atkinson Hyperlegible) sind mit der Entscheidung
 entfernt worden. **Feineres Subsetting** — nur die tatsächlich benutzten Zeichen statt des

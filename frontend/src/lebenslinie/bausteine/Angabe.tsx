@@ -1,7 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { AkteEntwurfContext, WIRD_GESPEICHERT } from './akteEntwurf';
 import { Feld } from './Feld';
 import { useIsLetzteEingabe } from './letzteEingabe';
 import { Taste } from './Taste';
@@ -39,6 +48,11 @@ interface AngabeProps {
   /** Der Grund der Sperre, sichtbar am Wert. */
   gesperrt?: string;
   /**
+   * Die Akte speichert gerade: Offen wie geschlossen nimmt sie nichts an, bleibt aber stehen. Sichtbar
+   * sagt es die Speichertaste (`laeuftText`); hier nennt es nur das Vorlesen.
+   */
+  laeuft?: boolean;
+  /**
    * `gesehen` ist der Wert, den die Person vor Augen hatte: beim Öffnen, nach einem Konflikt der
    * fremde. Lehnt mit {@link AngabeKonflikt} oder dem Fehler der Anfrage ab.
    */
@@ -68,7 +82,14 @@ function konfliktText({ von, um }: FremderStand, wert: string): string {
  * eine Wahl mit dem Antippen. Verlassen, Tab und Klick daneben übernehmen nie, Esc stellt den alten
  * Wert zurück. Eine Ablehnung steht am Feld, das Getippte bleibt.
  */
-export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: AngabeProps) {
+export function Angabe({
+  name,
+  wert,
+  gesperrt,
+  laeuft = false,
+  onUebernehmen,
+  optionen,
+}: AngabeProps) {
   const id = useId();
   const huelle = useRef<HTMLDivElement>(null);
   const riegel = useBestaetigungsRiegel();
@@ -77,7 +98,15 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   const offen = eingabe !== null && !(gesperrt && optionen);
   const warOffen = useRef(offen);
   // Gesperrt lässt sie sich nicht übernehmen; dann gehört die gefüllte Taste einer anderen.
-  const isBegonnen = offen && !optionen && !gesperrt && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  const isZu = laeuft || Boolean(gesperrt);
+  const isBegonnen = offen && !optionen && !isZu && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  // Auch eine Wahl, die noch läuft oder abgelehnt wurde: Schlösse die Akte ganz, fiele es keinem auf.
+  // Jede Änderung zählt neu: „Bleiben“ nach dem Speichern lässt die Angabe offen, für die Akte ist sie
+  // da erledigt. Ohne Aufräumen, denn auch das Verbergen der Akte räumte auf.
+  const isOffengeblieben = eingabe !== null && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  const akte = use(AkteEntwurfContext);
+  const entwurf = eingabe?.entwurf;
+  useEffect(() => akte?.melde(id, isOffengeblieben), [akte, id, isOffengeblieben, entwurf]);
   const isLetzte = useIsLetzteEingabe(isBegonnen ? eingabe.entwurf : null);
 
   useLayoutEffect(() => {
@@ -93,7 +122,7 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
     w ? (optionen?.find((o) => o.wert === w)?.text ?? w) : undefined;
 
   const open = () => {
-    if (gesperrt) return;
+    if (isZu) return;
     // Der zweite Klick eines Doppelklicks träfe sonst eine Möglichkeit.
     if (optionen) riegel.angefragt();
     setEingabe({ entwurf: wert ?? '', gesehen: wert });
@@ -104,7 +133,7 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   };
 
   const send = async (entwurf: string) => {
-    if (!eingabe || eingabe.laeuft || gesperrt || riegel.gesperrt()) return;
+    if (!eingabe || eingabe.laeuft || isZu || riegel.gesperrt()) return;
     const neu = entwurf.trim() === '' ? null : entwurf;
     if ((neu ?? '') === (eingabe.gesehen ?? '')) {
       close();
@@ -141,35 +170,42 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   if (offen) {
     return (
       <div ref={huelle} className="ll-angabe-offen" onKeyDown={handleEscape}>
-        {optionen ? (
-          <>
-            <Wahl
+        {/* Die Angabe meldet selbst: Übernommen oder abgebrochen hält sie die Akte nicht mehr. */}
+        <AkteEntwurfContext value={null}>
+          {optionen ? (
+            <>
+              <Wahl
+                name={name}
+                wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
+                optionen={optionen}
+                laeuft={laeuft}
+                onWahl={(neu) => void send(neu)}
+              />
+              {eingabe.fehler && (
+                <span role="alert" className="ll-angabe-fehler">
+                  {eingabe.fehler}
+                </span>
+              )}
+            </>
+          ) : (
+            <Feld
               name={name}
-              wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
-              optionen={optionen}
-              onWahl={(neu) => void send(neu)}
+              wert={eingabe.entwurf}
+              onWert={(entwurf) => setEingabe((e) => e && { ...e, entwurf })}
+              onUebernehmen={() => void send(eingabe.entwurf)}
+              gesperrt={gesperrt}
+              grundDaneben
+              laeuft={laeuft}
+              fehler={eingabe.fehler}
             />
-            {eingabe.fehler && (
-              <span role="alert" className="ll-angabe-fehler">
-                {eingabe.fehler}
-              </span>
-            )}
-          </>
-        ) : (
-          <Feld
-            name={name}
-            wert={eingabe.entwurf}
-            onWert={(entwurf) => setEingabe((e) => e && { ...e, entwurf })}
-            onUebernehmen={() => void send(eingabe.entwurf)}
-            fehler={eingabe.fehler}
-          />
-        )}
+          )}
+        </AkteEntwurfContext>
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste
               haupt={isLetzte}
               gesperrt={gesperrt}
-              laeuft={eingabe.laeuft}
+              laeuft={laeuft || eingabe.laeuft}
               onClick={() => void send(eingabe.entwurf)}
             >
               {eingabe.isKonflikt ? 'Trotzdem übernehmen' : 'Übernehmen'}
@@ -193,16 +229,16 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
           type="button"
           className="ll-angabe-wert"
           aria-labelledby={`${id}-name ${id}-wert`}
-          aria-disabled={gesperrt ? true : undefined}
-          aria-describedby={gesperrt ? `${id}-grund` : undefined}
+          aria-disabled={isZu ? true : undefined}
+          aria-describedby={isZu ? `${id}-grund` : undefined}
           onClick={open}
         >
           {gesperrt && <IconSchloss />}
           <span id={`${id}-wert`}>{textOf(wert) ?? (gesperrt ? OHNE_ANGABE : 'eintragen')}</span>
         </button>
-        {gesperrt && (
-          <span id={`${id}-grund`} className="ll-angabe-grund">
-            {gesperrt}
+        {isZu && (
+          <span id={`${id}-grund`} className="ll-angabe-grund" hidden={!gesperrt}>
+            {gesperrt || WIRD_GESPEICHERT}
           </span>
         )}
       </span>

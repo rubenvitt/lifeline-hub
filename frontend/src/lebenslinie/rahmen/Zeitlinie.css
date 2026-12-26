@@ -1,0 +1,283 @@
+/* Die flache Zeitlinie. Maße und Lage rechnen `Zeitlinie.tsx` und `zeitlinieKern.ts`, hier stehen
+   Farben und Schrift. */
+.ll-zeitlinie {
+  position: relative;
+  box-sizing: border-box;
+  height: 48px;
+  padding-inline: calc(var(--ll-b) * 1.1);
+  background: var(--ll-rahmen);
+  color: var(--ll-text);
+  font-size: var(--ll-t1);
+}
+
+[data-hand='handschuh'] > .ll-zeitlinie {
+  height: 72px;
+}
+
+/* Die Linie liegt über dem Inhalt statt neben ihm: Er füllt die ganze Höhe. */
+.ll-zeitlinie::after {
+  position: absolute;
+  inset: 0 0 auto;
+  border-block-start: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: clip;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ll-zeitlinie-flaeche {
+  position: relative;
+  height: 100%;
+}
+
+.ll-zeitlinie-bild {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: visible;
+}
+
+.ll-zeitlinie-bild text {
+  fill: var(--ll-neben);
+}
+
+.ll-zeitlinie-bild path {
+  fill: none;
+  stroke: var(--ll-rand);
+}
+
+.ll-zeitlinie-kommt {
+  stroke-dasharray: 5 4;
+}
+
+.ll-zeitlinie-balken {
+  fill: var(--ll-neben);
+}
+
+.ll-zeitlinie-bild .ll-zeitlinie-jetzt {
+  stroke: var(--ll-text);
+  stroke-width: 2;
+}
+
+.ll-zeitlinie-jetzt-grund {
+  fill: var(--ll-text);
+}
+
+.ll-zeitlinie-bild .ll-zeitlinie-jetzt-text {
+  fill: var(--ll-rahmen);
+  font-weight: 700;
+}
+
+.ll-zeitlinie-bild .ll-zeitlinie-stand,
+.ll-zeitlinie-bild .ll-zeitlinie-hinweis :is(text, path),
+.ll-zeitlinie-bild text.ll-zeitlinie-hinweis {
+  fill: var(--ll-text);
+}
+
+.ll-zeitlinie-bild .ll-zeitlinie-hinweis path {
+  stroke: none;
+}
+
+.ll-marken {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-marke {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--ll-x);
+  box-sizing: border-box;
+  width: var(--ll-breite);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ll-marke[aria-disabled] {
+  cursor: default;
+}
+
+.ll-marke:hover {
+  color: var(--ll-text);
+  text-decoration: none;
+}
+
+.ll-marke:not([aria-disabled]):hover .ll-marke-wort {
+  text-decoration: underline;
+}
+
+.ll-marke:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-marke-strich {
+  position: absolute;
+  inset: 0 auto auto calc(var(--ll-strich) - 6px);
+  overflow: visible;
+}
+
+.ll-marke-linie {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.ll-marke:hover .ll-marke-linie,
+.ll-marke[aria-expanded='true'] .ll-marke-linie {
+  stroke-width: 4;
+}
+
+/* Was noch kommt, ist gestrichelt. */
+.ll-marke-linie[data-kuenftig] {
+  stroke-dasharray: 3 2;
+}
+
+[data-ton='alarm'] .ll-marke-strich {
+  color: var(--ll-rottext);
+}
+
+[data-ton='achtung'] .ll-marke-strich {
+  color: var(--ll-gelbtext);
+}
+
+.ll-marke-zeichen {
+  fill: currentcolor;
+}
+
+.ll-marke-zahl {
+  position: absolute;
+  inset: auto auto calc(var(--ll-t1) + 3px) calc(var(--ll-strich) + 8px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Über den Zielen daneben: Ein Druck auf ein Wort gilt seiner Marke. */
+.ll-marke-wort {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto var(--ll-wort);
+  padding-inline: 0.3em;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+[data-ton='alarm'] .ll-marke-wort {
+  color: var(--ll-rottext);
+}
+
+.ll-marken-blatt {
+  display: contents;
+}
+
+.ll-marken-zeit {
+  flex: none;
+}
+
+.ll-marken-lage {
+  margin-inline-start: auto;
+  color: var(--ll-neben);
+  font-weight: 400;
+}
+
+.ll-marken-lage[data-ton='alarm'],
+.ll-zeitlinie-offen[data-ton='alarm'] {
+  color: var(--ll-rottext);
+  font-weight: 600;
+}
+
+.ll-marken-lage[data-ton='achtung'],
+.ll-zeitlinie-offen[data-ton='achtung'] {
+  color: var(--ll-gelbtext);
+  font-weight: 600;
+}
+
+.ll-marken-leer {
+  margin: 0;
+  color: var(--ll-neben);
+}
+
+/* Am Handy eine Zeile, die ganze Breite ist Ziel. */
+.ll-zeitlinie-zeile {
+  display: flex;
+  align-items: center;
+  gap: var(--ll-a);
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0 calc(var(--ll-b) * -1.1);
+  padding-inline: calc(var(--ll-b) * 0.6);
+  color: var(--ll-text);
+  font-size: var(--ll-t2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ll-zeitlinie-zeile:hover {
+  color: var(--ll-text);
+  text-decoration: none;
+}
+
+.ll-rahmen-unten:has(> .ll-eintragen-linie) .ll-zeitlinie-zeile {
+  margin-inline-end: calc(var(--ll-a) - var(--ll-b) * 1.1);
+  padding-inline-end: 0;
+}
+
+.ll-zeitlinie-zeile:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+/* Neben „Eintragen“ bricht es um: Zwei Zeilen passen in die Höhe. */
+.ll-zeitlinie-satz {
+  min-width: 0;
+  max-height: 2.4em;
+  line-height: 1.2;
+  white-space: normal;
+  overflow: clip;
+}
+
+.ll-zeitlinie-naechste {
+  font-weight: 600;
+}
+
+/* Steht etwas darunter, kürzt nur das Wort des Termins, nie das Überfällige oder Fehlende. */
+.ll-zeitlinie-zu-zweit {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.2;
+}
+
+.ll-zeitlinie-zu-zweit > .ll-zeitlinie-naechste {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ll-zeitlinie-rest {
+  display: flex;
+  gap: var(--ll-a);
+  font-size: var(--ll-t1);
+}
+
+.ll-zeitlinie-luecke {
+  color: var(--ll-neben);
+}

@@ -2,6 +2,7 @@ import { theme } from 'antd';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { tagUndUhrzeit } from '../anzeige/zeitDarstellung';
 import { kopfZelleStil } from '../components/Kopfleiste';
+import { useKopfFarbe } from '../components/kopfGrund';
 import { useMinutenTakt } from '../components/useMinutenTakt';
 import { IconUhr } from '../icons';
 import { farbenDunkel, schrift, schriftskala } from '../theme/tokens';
@@ -26,6 +27,7 @@ export default function AnmeldungEndetHinweis({
 }) {
   const { benutzer, unterbrechung } = useAuth();
   const jetzt = useMinutenTakt();
+  const kopfFarbe = useKopfFarbe();
   const { konventionen } = useAnzeigeKonventionen();
   const { token } = theme.useToken();
   const endet = benutzer?.geraet == null ? benutzer?.sitzung_endet_spaetestens : null;
@@ -33,7 +35,7 @@ export default function AnmeldungEndetHinweis({
   if (!endet || stufe === 'keine' || unterbrechung) return null;
 
   const zeit = tagUndUhrzeit(endet, konventionen);
-  const farbe = stufe === 'gleich' ? farbenDunkel.achtung : farbenDunkel.gedaempft;
+  const farbe = kopfFarbe(stufe === 'gleich' ? farbenDunkel.achtung : farbenDunkel.gedaempft);
   const stil = kopfZelleStil(zelle ?? (kompakt ? { padding: token.paddingXS } : token));
   return (
     <button

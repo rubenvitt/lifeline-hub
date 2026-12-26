@@ -13,7 +13,7 @@ import {
 } from './tokens';
 import { PFLICHT_STANDARD } from '../components/pflichtRegel';
 import { zeigerIstGrob } from '../components/useViewport';
-import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
+import { sicherEntfernen, sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import { DICHTE_DEFAULT, startDichte } from './dichte';
 import {
   HELLIGKEIT_DEFAULT,
@@ -32,11 +32,22 @@ const SPEICHER_SCHLUESSEL = 'lifeline-hub.theme';
 const DICHTE_SCHLUESSEL = 'lifeline-hub.dichte';
 /** Gespiegelt im Vorlauf-Skript `vorlauf/vorlauf.js` (LFH-397) — wer eines ändert, ändert beide. */
 const HELLIGKEIT_SCHLUESSEL = 'lifeline-hub.helligkeit';
+/**
+ * „Nacht“ des neuen Einsatzrahmens (`lebenslinie/`), neben dem Theme `dark`: Wer sie nicht kennt,
+ * zeigt damit Dunkel. Neben einem anderen Theme gilt sie nicht; das Vorlauf-Skript braucht sie
+ * deshalb nicht.
+ */
+const NACHT_SCHLUESSEL = 'lifeline-hub.nacht';
 
 interface ThemeModeWert {
   modus: ThemeModus;
   effektiv: EffektivesTheme;
+  /** Macht die Nacht aus, auch mit `dark`. */
   setModus: (m: ThemeModus) => void;
+  /** Nacht gewählt; nur neben dem Modus `dark`. Wirkt allein im neuen Einsatzrahmen. */
+  nacht: boolean;
+  /** Wählt die Nacht und damit den Modus `dark`. */
+  chooseNacht: () => void;
   /** Gewählte Bediendichte. Kein zweiter Typ wie bei `ThemeModus`/`EffektivesTheme`: die Wahl
    *  IST die effektive Stufe. Die Zeigerart entscheidet nur, womit eine Sitzung ohne
    *  gespeicherte Wahl beginnt (`gespeicherteDichte`); ein `automatisch` könnte die Wahl
@@ -71,6 +82,10 @@ function gespeicherterModus(): ThemeModus {
   return istThemeModus(wert) ? wert : MODUS_DEFAULT;
 }
 
+function gespeicherteNacht(): boolean {
+  return sicherLesen(NACHT_SCHLUESSEL) === '1' && gespeicherterModus() === 'dark';
+}
+
 /**
  * Die Stufe, mit der eine Sitzung beginnt — die Regel steht in `./dichte` (LFH-724, Spec
  * `bedien-dichte`): Wahl → Zeigerart → `kompakt`. Hier nur die Quellen: der Speicher des
@@ -100,6 +115,7 @@ const PFLICHT_FORM = { validateMessages: { required: PFLICHT_STANDARD } } as con
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const [modus, setModusState] = useState<ThemeModus>(gespeicherterModus);
+  const [nacht, setNachtState] = useState<boolean>(gespeicherteNacht);
   const [systemDunkel, setSystemDunkel] = useState<boolean>(systemBevorzugtDunkel);
   const [wenigerBewegung, setWenigerBewegung] = useState<boolean>(systemWillWenigerBewegung);
   const [dichte, setDichteState] = useState<Dichte>(gespeicherteDichte);
@@ -128,7 +144,16 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const setModus = useCallback((m: ThemeModus) => {
     // Erst der State: Scheitert das Speichern, gilt die Wahl bis zum Neuladen (LFH-942).
     setModusState(m);
+    setNachtState(false);
     sicherSchreiben(SPEICHER_SCHLUESSEL, m);
+    sicherEntfernen(NACHT_SCHLUESSEL);
+  }, []);
+
+  const chooseNacht = useCallback(() => {
+    setModusState('dark');
+    setNachtState(true);
+    sicherSchreiben(SPEICHER_SCHLUESSEL, 'dark');
+    sicherSchreiben(NACHT_SCHLUESSEL, '1');
   }, []);
 
   const setDichte = useCallback((d: Dichte) => {
@@ -193,6 +218,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
       modus,
       effektiv,
       setModus,
+      nacht,
+      chooseNacht,
       dichte,
       setDichte,
       helligkeit,
@@ -205,6 +232,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
       modus,
       effektiv,
       setModus,
+      nacht,
+      chooseNacht,
       dichte,
       setDichte,
       helligkeit,
@@ -277,6 +306,8 @@ const THEME_MODE_VORGABE: ThemeModeWert = {
   modus: MODUS_DEFAULT,
   effektiv: 'dark',
   setModus: () => {},
+  nacht: false,
+  chooseNacht: () => {},
   dichte: DICHTE_DEFAULT,
   setDichte: () => {},
   helligkeit: HELLIGKEIT_DEFAULT,

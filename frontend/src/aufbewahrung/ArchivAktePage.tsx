@@ -21,7 +21,12 @@ import AdminPage from '../components/AdminPage';
 import KatalogTabelle, { type KatalogSpalte } from '../components/KatalogTabelle';
 import { nachFolge, nachText, nachZahl, werteAusKatalog } from '../components/katalogVergleich';
 import Markdown from '../components/Markdown';
-import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from '../components/SeitenZustand';
+import {
+  SeitenFehler,
+  SeitenSkeleton,
+  SeitenStandVeraltet,
+  type SeitenStandVeraltetProps,
+} from '../components/SeitenZustand';
 import SichtungsTag from '../components/SichtungsTag';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import {
@@ -440,7 +445,10 @@ function ArchivEtb({ einsatzId }: { einsatzId: number }) {
         />
         {abfrage.isRefetchError && eintraege.length > 0 && (
           <div style={{ marginBottom: token.marginSM }}>
-            <SeitenStandVeraltet onWiederholen={() => void abfrage.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[globalKeys.aufbewahrungEtb(einsatzId, typ)]}
+              onWiederholen={() => void abfrage.refetch()}
+            />
           </div>
         )}
         {inhalt}
@@ -474,7 +482,7 @@ function AkteInhalt({
   einsatzId: number;
   akte: ArchivAkte;
   /** Der Neuabruf ist gescheitert, ohne dass der Server abgelehnt hätte: Stand bleibt, als alt. */
-  veraltet?: { onWiederholen: () => void };
+  veraltet?: SeitenStandVeraltetProps;
 }) {
   const { token } = theme.useToken();
   const [wiederherstellenOffen, setWiederherstellenOffen] = useState(false);
@@ -491,7 +499,7 @@ function AkteInhalt({
           : kopf.bezeichnung
       }
       beschreibung="Pseudonym: ohne Namen, Kontakte, Orte und Sachverhalt"
-      hinweis={veraltet && <SeitenStandVeraltet onWiederholen={veraltet.onWiederholen} />}
+      hinweis={veraltet && <SeitenStandVeraltet {...veraltet} />}
       aktionen={
         aktion === 'frist' ? (
           <Button type="primary" onClick={frist.oeffnen}>
@@ -643,7 +651,12 @@ export default function ArchivAktePage() {
           einsatzId={einsatzId}
           akte={abfrage.data}
           veraltet={
-            abfrage.isRefetchError ? { onWiederholen: () => void abfrage.refetch() } : undefined
+            abfrage.isRefetchError
+              ? {
+                  deckt: [globalKeys.aufbewahrungAkte(einsatzId)],
+                  onWiederholen: () => void abfrage.refetch(),
+                }
+              : undefined
           }
         />
       </EinsatzAnzeigeProvider>

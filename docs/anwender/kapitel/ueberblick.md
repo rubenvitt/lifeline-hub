@@ -2,7 +2,7 @@
 titel: Überblick
 gruppen: [fuehrung]
 reihenfolge: 100
-quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, src/einsatz/funktion.rs, src/einsatz/mod.rs]
+quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/fuehrung/naechsteMarken.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, src/einsatz/funktion.rs, src/einsatz/mod.rs]
 ---
 
 ## Überblick
@@ -107,7 +107,8 @@ Für die Einsatzverwaltung und das Führungspersonal:
   brauchen das Modul Einheiten, als Quelle heißen sie „Dienstzeiten“. Eine Rückmeldung, die ohne
   neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
   Abschnitt im Lagezustand „angespannt“ steht nicht darin. Ist eine Quelle nicht abrufbar,
-  steht „Stand unvollständig“ mit ihrem Namen, nie „Kein akuter Handlungsbedarf“. Ein Modul, das die Person
+  steht „Stand unvollständig“ mit ihrem Namen, nie „Kein akuter Handlungsbedarf“. Reicht der Platz nicht,
+  etwa am Handy, steht nur „Stand unvollständig“ da; Antippen nennt die Quellen. Ein Modul, das die Person
   nicht sehen darf, zählt nicht als unvollständig; am Ende der Zeile steht dann gedämpft „ohne“
   mit seinem Namen, etwa „ohne Meldungen“ neben „Kein akuter Handlungsbedarf“. Am Lagemonitor steht das nicht, dort
   sind Quellen bewusst ausgeblendet.

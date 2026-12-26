@@ -630,6 +630,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/notifications/read",
             post(routes::benachrichtigung::gelesen),
         )
+        // Offene Alarme der Person, auch gesehene (Spec Lebenslinie, Regel 22).
+        .route(
+            "/api/incidents/{id}/alarms",
+            get(routes::benachrichtigung::offene_alarme),
+        )
         // „Ich übernehme das“ (Spec Lebenslinie, Regel 21).
         .route(
             "/api/incidents/{id}/takeovers",

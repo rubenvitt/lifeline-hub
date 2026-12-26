@@ -12,6 +12,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Der Outlet alter Seiten liegt nicht innerhalb von `.ll`:** `.ll` vererbt Farbe und Schrift, und
   eine alte Seite darin sähe anders aus als heute (ADR-0196). Der Rahmen setzt die Wurzel an seine
   eigenen Teile und an neue Seiten.
+- **Gewählt wird außerhalb:** `einsatz/EinsatzRahmenWahl.tsx` nimmt den neuen Rahmen, wenn der
+  Schalter am Konto an ist und der Einsatz eine Übung; Geräte bleiben beim alten. Die Wahl gilt je
+  Benutzer und Einsatz bis zum nächsten Laden der Seite, sonst ginge beim Umschalten ein angefangener
+  Text verloren. „Echt“ gilt sofort aus jedem vorgehaltenen Stand (Einsatzliste, Lagebild), „Übung“
+  erst aus der Antwort des Servers: Die Art lässt sich ändern, und ein echter Einsatz soll aus einem
+  alten Stand nicht in den neuen Rahmen geraten. Antwortet der Server nicht (ohne Netz angehalten,
+  erster Fehlversuch mit `istVerbindungsfehler`, oder der Abruf hängt 3 s), gilt die Übung aus dem
+  vorgehaltenen Einsatz; ist er inzwischen echt, steht er bis zum nächsten Laden im neuen Rahmen
+  (so festgelegt am 24.12.2026). Eine Ablehnung (403, 404, 500) entscheidet nichts. Der
+  Ordner kommt nur per `import()` herein, nie ins Startbündel, auch nicht über CSS oder die Schrift
+  (Wächter `startbuendel.guard.test.ts`); lädt er nicht oder länger als 10 s, übernimmt für diesen
+  Seitenaufruf der alte Rahmen.
+- **Ein Kern für beide Rahmen:** Live-Strom, Titel, Zähler und Wächter kommen aus
+  `einsatz/useEinsatzRahmen.ts` und `einsatz/EinsatzInhalt.tsx`, je Rahmen genau einmal gerufen.
 - **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
   gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von
   `kontrast.test.ts`.
@@ -20,23 +34,289 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
   Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
   Kennungen in `var(--ll-schrift-kennung)`.
+- **Ein Icon des Satzes trifft CSS über `.lfh-icon`** (`> .lfh-icon`, für Größe und Farbe
+  `> .lfh-icon svg`), nie als `> svg`: Es liegt in einer Hülle, und die Regel griffe still nicht
+  (Wächter `iconHuelle.guard.test.ts`; ein `<svg>`, das der Baustein selbst zeichnet, steht dort je
+  Regel).
 - **Ziele haben echte Höhe:** `min-height: var(--ll-ziel)` am bedienbaren Element selbst, nie eine
   überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
   `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
   in dichten Zeilen steht und der Zeiger genau trifft.
+- **Nur an der Maus stößt aneinander, was zusammengehört** (Regel 7): Punkte einer Liste oder eines
+  Menüs, Bereiche, Module, Alarme und Eingänge, die Möglichkeiten einer `Wahl` oder `Fragenleiste`.
+  Zwei gerahmte Tasten halten auch dort 8 px. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen
+  (10 und 16 px, Regel 23), auch neben alten Teilen (Suche, Benutzermenü). Ausgenommen ist nur:
+  - Übereinander liegende Streifen des Rahmens (Kopf und Alarmzeile; Zeitlinie, Schreibzeile oder
+    „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als ein Viertel. Was mitrollt
+    oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile oben, der Fuß einer `Akte`
+    unten.
+  - Im Kopf steht der Abstand in `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name
+    oder die Marken verschwänden: unter 390 px und mit Handschuh zwischen 1366 und 1440 px. Neben Suche
+    und Benutzermenü (`--ll-kopf-luecke-alt`) fehlt er unter 1600 px mit Finger und Handschuh auch, wo
+    am niedrigen Rechner „Eintragen“ im Kopf steht, zwischen Suche und „Eintragen“ mit Handschuh immer.
+- **Jede neue Seite misst `messeSeite`** (`e2e/lebenslinie-kern.ts`, Aufruf in `e2e/AGENTS.md`), dazu
+  `messeStand` mit offener Akte. Es misst nur, was in `.ll` steht. Eine neue Ausnahme von Regel 7 oder
+  25 steht hier mit Grund und im Kern, nie nur dort.
+- **„Umstände“ hat keinen eigenen Speicher:** Licht, Hand und Helligkeit kommen nur aus
+  `rahmen/useUmstaende.ts`, das Darstellung, Dichte und Helligkeit des `ThemeModeProvider` übersetzt;
+  altes und neues Menü zeigen so dasselbe. Ein Druck auf das Gewählte schreibt auch, denn die Hand
+  kann vom Zeiger kommen und der Speicher in einem anderen Tab gewechselt haben. Neu ist allein
+  `lifeline-hub.nacht`: Sie gilt nur neben dem Theme `dark`, und jede Wahl im alten Menü macht sie aus.
+- **Auf einer alten Seite höchstens Dämmerung:** `data-licht` des Rahmens kommt aus `lichtImRahmen`.
+- **Ein offener Alarm hält die Helligkeit über `useWarnsperre`** (Boden in `theme/helligkeit.ts`),
+  nie über die gespeicherte Wahl.
+- **Das Blatt „Umstände“ steht immer in der Hand `handschuh`** und neben der Wurzel des Kopfs, nicht
+  darin: Unter `[data-hand='maus']` rückten seine Möglichkeiten zusammen. Seinen Knopf bekommt es als
+  `knopf`: Esc daran schließt es, und Tab aus beiden hinaus auch (`rahmen/useBlattTasten.ts`).
+- **Eine neue Seite meldet sich mit `useSeite` an** (`rahmen/SeiteContext.ts`): Titel, Haupttaste,
+  eigene Punkte unter „Mehr“ und ihre Form aus der Spec. Ohne Anmeldung gilt eine Seite als alt: Sie
+  bringt Titel und Tasten selbst mit, die Ortszeile zeigt nur die Module. Auch das Gerippe einer
+  neuen Seite meldet sich an, sonst fiele das Licht beim Laden von Nacht auf Dämmerung.
+- **Eine neue Seite ist ein `Seite`** (`bausteine/Seite.tsx`): Es ruft `useSeite`, trägt die Wurzel
+  `ll` und stellt den einen Platz neben dem Inhalt (Regel 19). Gerippe und Rückfall eines `Suspense`
+  sind auch ein `Seite` mit denselben Angaben und dem Gerippe als `inhalt`.
+- **Daneben oder statt des Inhalts entscheidet nur die Container Query** in `Seite.css`: daneben, wenn
+  dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
+  liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
+  zeigt „‹ zurück“ selbst.
+- **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
+  dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
+  steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
+  nennt die `id`, zu der der Fokus geht, wenn niemand auf der Seite gedrückt hat (Zurück, Neuladen,
+  Link).
+- **Wer in einer Akte speichert oder verwirft, ruft danach `verwerfen()`** aus `useAkteEntwurf`
+  (`bausteine/akteEntwurf.ts`); erst dann verlässt sie den Baum, und „Neu“ beginnt leer. Eine
+  `Angabe` räumt sich selbst auf. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte`
+  zeichnet. Wie es danach weitergeht:
+  - `verwerfen()` schließt.
+  - `verwerfen(() => open(pfad))` öffnet eine andere Akte; steht danach dasselbe Ding im Platz,
+    beginnt es leer („Speichern und noch eine“).
+  - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
+- **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
+  `laeuft` an `Feld`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
+  Gesendete nicht: Was bis zur Antwort dazukommt, nähme `verwerfen()` mit, und ein zweiter Druck
+  sendete noch einmal. Der Grund steht einmal sichtbar da, an der Haupttaste mit
+  `laeuftText="Wird gespeichert"`, der seinen Platz immer freihält; die Eingaben nennen ihn nur beim
+  Vorlesen. So rückt nichts unter dem Finger. `gesperrt` mit sichtbarem Grund ist für alles, was
+  länger dauert („Ohne Verbindung“). Schließen bleibt frei; wieder geöffnet gilt die Sperre weiter,
+  nach einem Fehler ist sie weg. Ein neuer Baustein mit eigener Eingabe nimmt auch `laeuft` (Wächter
+  `eingabeSperre.guard.test.ts`). Vorbild: `Einheit` in `e2e/lebenslinie-seite-probe.tsx`.
+- **Zwischen der Antwort und dem neuen Bild sperrt die `Seite`** (`refuse` in `Seite.tsx`): `isPending`
+  ist da schon vorbei, die Akte steht noch. Die Seite tut nichts dafür. Wartet dabei eine
+  Verlassen-Rückfrage, gehen Klick und Taste, damit sie auch als Zeile in der Akte zu beantworten ist.
+- **Grenzen beim Speichern in einer Akte:**
+  - Eine begonnene `Angabe` sendet nur ihr eigenes „Übernehmen“, `verwerfen()` nimmt sie mit. Eine
+    Akte, die nach dem Speichern schließt oder leert, nimmt deshalb `Feld` und `Wahl`, keine `Angabe`.
+  - `isPending` gilt erst mit dem nächsten Bild. Was in den Millisekunden zwischen Druck und Bild
+    getippt wird, ist nicht gesendet und geht mit `verwerfen()`.
+  - Nach „Bleiben“ in einer Verlassen-Rückfrage gilt das Gespeicherte als erledigt, bis jemand etwas
+    ändert: Der nächste Filter leert die Akte, auch wenn ein zweites Speichern desselben Textes
+    scheiterte, samt der Fehlermeldung.
+  - Kommt die Antwort auf „Speichern und noch eine“ in eine offene Rückfrage, verschwindet diese, die
+    Akte beginnt leer, und der gewählte Wechsel entfällt.
+  - „Noch eine“ an einer eigenen Adresse ohne Nummer (`/neu`) behält den neuen Filter nur, wenn sie
+    dieselbe Akte wieder öffnet; eine andere Adresse ohne Nummer nimmt mit `await mutateAsync` den alten.
+- **`verwerfen` nie in den Optionen von `mutate` oder `mutateAsync`:** Schließt jemand vor der Antwort,
+  ruft TanStack die Rückrufe des einzelnen Aufrufs nicht, das Gespeicherte steht beim nächsten „Neu“
+  wieder da und geht ein zweites Mal hinaus. Es geht `useMutation({ onSuccess: () => verwerfen() })`
+  oder `await mutateAsync(…)` und danach `verwerfen()` (Wächter `verwerfen.guard.test.ts`).
+- **Eine Antwort gilt der Akte, aus der sie kommt**, vom Öffnen bis zum `verwerfen`, nicht ihrem
+  `key`: Steht dort inzwischen eine andere Akte oder schon die nächste Erfassung, oder ist die Seite
+  verlassen (auch wenn die nächste noch nicht gezeichnet ist oder eine Verlassen-Rückfrage offen steht),
+  bewegt sie nichts und räumt nur den Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht
+  selbst, was offen ist.
+- **Eine Antwort schließt nichts, was davor steht:** Schritte aus `verwerfen` hat niemand gedrückt
+  (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
+  drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und
+  nicht nach einem weiteren `await`.
+- **Dass etwas eingegeben wurde, melden die Bausteine:** `Feld` und `Wahl` beim ersten Mal, `Angabe`,
+  solange etwas offen ist. Ein neuer Baustein mit eigener Eingabe nimmt `useBegin`, Fremdes in der
+  Akte `begin()` aus `useAkteEntwurf`; ohne das geht seine Eingabe beim Schließen still verloren.
+  Eine `Wahl`, die nur die Ansicht umschaltet oder sofort speichert, trägt `ohneEntwurf`.
+- **Offen und zu steht in der Adresse**, über `usePlatzAdresse` (`routing/platzAdresse.ts`) mit einer
+  Kennung, nie einem Namen; die `Seite` bekommt es als `adresse`. `open('?einheit=6')` behält die
+  Filter der Seite; eine volle Adresse gilt wörtlich, nur die Filter ersetzt `open` durch die neuen,
+  wenn sie während des Speicherns gewechselt haben. Auf der Seite öffnet nur `open`: Ein
+  Link daneben rollt sie nach oben und lässt Alarme davor stehen. Neu geladen kommt der Rollstand der
+  Liste trotz `?einheit=` wieder, auch nach einem Filter neben der offenen Akte; dafür schreibt ihn
+  die Seite über `routing/useAdressWert.ts` (oder `useAdressAenderung`), nie mit eigenem
+  `setSearchParams`, das nähme dem Eintrag den `state`. Liegt die Akte an einer eigenen Route, muss
+  sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe` die Seite aus, mit
+  Rollstand und Eingaben.
+- **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
+  des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
+  liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte (`open`), weicht es;
+  kommt eine mit den Daten von selbst, bleibt es samt Fokus. Führt ein Alarm zu einer Akte der
+  offenen Seite, öffnet er sie über `useOpenAkte` (`akteAuf` in `routing/platzAdresse.ts`: dieselbe
+  Adresse mit einer Angabe oder einer Nummer dahinter), damit Filter und Rollstand bleiben. Es ist kein
+  Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
+- **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf mit Alarmzeile, alte Bänder,
+  Ortszeile, Seite, Zeitlinie, Schreibzeile, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile und
+  alles ab der Zeitlinie kleben, die ersten beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten
+  Viertelstunde klebt dort auch „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein
+  Viertel der Höhe, mit Alarm am Tablet
+  höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Am Handy quer (bis 500 px hoch) geht
+  das nicht auf: Übungsband, Kopf und Bereiche brauchen bei 390 px Höhe schon 132 px, mit Handschuh
+  168, die Alarmzeile macht daraus 190 und 240. Dort gilt stattdessen, dass keiner dieser Streifen höher
+  ist als sein Ziel oder die Bereiche mit 60 px; kleinere Ziele oder ein wegrollender Alarm wären
+  schlechter. Deshalb ist das Übungsband hier
+  `flach` (24 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
+  72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
+  Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei
+  1280×720 ungerollt im Bild: Es hat keinen Fuß. Fokus in
+  Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
+- **Was unten klebt, steht über Zeitlinie und Bereichen:** `bottom` ist `RAHMEN_UNTEN`
+  (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
+- **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
+  Einsatzes, außer auf Druckansichten, Einstellungen und Zählflächen (`hasZeitlinie`), und nur, wo Festes
+  mit ihr höchstens ein Viertel der Höhe nimmt, mit Alarm ein Drittel, am Handy unter der Hälfte
+  (`minHoehe`; mit Handschuh nur am Rechner, und dort mit der Schreibzeile darunter erst ab
+  `RECHNER_AB`). Eine neue Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
+  - **Nie ein freier Text:** Texte von Aufträgen, Erinnerungen und Meldungen können einen
+    Personennamen tragen. Eine neue Art von Marke bekommt ein Wort in `WORT`.
+  - **Unbekannt ist nicht leer:** „Noch nichts eingetragen“ und „Nichts Weiteres vorgemerkt“ stehen
+    nur, wenn jede Quelle geantwortet hat; sonst nennt der Satz, was fehlt. Ohne Netz oder Live-Strom
+    endet, was war, bei „Stand 1432“; ob ein Stand alt ist, sagt `isAlt` aus `useAlarmeImRahmen`. Reicht
+    der Platz nicht für „Stand“ und den Satz links, steht „Stand“ da.
+  - **Wort und Farbe einer Marke meinen dieselbe Sache** (`wortText`): In einer Sammelmarke steht
+    zuerst Rotes, dann Fälliges, erst dann der nächste Termin; der Rest ist „+2“ und steht im Blatt.
+  - **Dass rechts etwas fehlt, steht immer da:** Sein Platz geht vor Überfälligem und wird mit dem Wort
+    des nächsten Termins zusammen gesucht; reicht er nicht für den Satz, steht „unvollständig“ da. Am
+    Handy steht es mit dem Überfälligen unter dem Termin, und dort kürzt sich nur dessen Wort.
+  - **Ein Ziel wird nie schmaler als seine Hand braucht** (36, 48, 72 px): Marken, die näher stehen als
+    `abstand` in `MASSE` (36, 58, 88 px), werden eine mit Zahl.
+  - **Ihr Ausschnitt wechselt nur zur vollen Stunde**, die Zählung fragt immer dieselben 24 h. Hinge
+    ihr Schlüssel an „jetzt“ oder an der nächsten Marke, fragte jeder offene Einsatz jede Minute neu.
+    Ohne Netz zeigt die neue Stunde die vorige Zählung, so lange wie jedes Lagebild
+    (`HOECHSTLIEGEZEIT_MS`); mit eigener Antwort räumt sie alle anderen weg (`useRaeumeAlte`). Wer den
+    Einsatz verlässt, behält sie noch `ETB_FREI_GC_MS` (`useRaeumeVerlassene`, im Rahmen).
+  - **Ein Alarm, der eine Frist der Linie meint, ist keine zweite Marke:** Eine neue Art mit eigenem
+    Alarm steht in `ALARM_BEZUG`, verglichen über die Sache (`Alarm.bezuege`), nie über die Zeit. Eine neue Quelle der Marken steht auch in `naechsteMarkenKeys`, sonst
+    bleibt sie nach einer Unterbrechung „nicht aktuell“.
+  - Was sie zeichnet, liest niemand vor: Jede neue Angabe steht auch in `describeZeitlinie`.
+- **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
+  einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
+  davon selbst: eine neue Regel für Einträge gehört nach `etb/` (`etb/eintragPruefung.ts`).
+  - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
+    Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
+    `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
+    dann wird aus der Zeile eine Taste im Kopf; sonst neben „Als Nächstes“ oder bei den Bereichen, wo
+    es Festes nicht höher macht. Wer an Kopf, Zeitlinie oder Zeile die Höhe ändert, misst die
+    Schwellen neu (`e2e/lebenslinie-schreibzeile.spec.ts`).
+  - **Zu auf Seiten mit Angaben zu Personen** (`isZu`: Personen, Chat, Infotelefon): Die Felder gehen
+    erst auf Druck auf. Eine neue solche Seite gehört in `ZU`.
+  - **Sie nimmt den Fokus nie von selbst**, und Enter trägt nur ein, wenn er in ihr steht. Zwischen Druck
+    und Antwort des Servers kann er längst woanders arbeiten: Eine Antwort bewegt ihn nur, wenn er noch
+    in der Zeile oder nirgends steht (`isFokusFrei`). Die eigene Prüfung vor dem Senden darf ihn setzen.
+  - **Eine Antwort schließt nur das eigene Blatt**, nie eines, das inzwischen aufging.
+  - **Eine Ablehnung steht, wo die Zeile zu ist, an der Taste** (Dreieck und Rahmen in
+    `rottext`, Name „Entwurf nicht eingetragen“; ein begonnener Entwurf hat den Rahmen in `text`), bis
+    der Eintrag sich ändert, auch im ETB, oder die Zeile ihn noch einmal sendet. Die Quittung mit dem
+    Grund geht nach zehn Sekunden. Der Rahmen hält sie je Entwurf (`useAblehnungen.ts`), denn auf Seiten
+    ohne die Zeile gibt es diese nicht. Grenzen: Eine zweite Ablehnung im ETB ändert den genannten Grund
+    nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
+    dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
+  - **Was der Entwurf nicht speichert, hält der Rahmen:** gewählte Dateien
+    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Dateien
+    gehen nur im Tagebuch mit; die Zeile sagt es, und ihre Taste heißt dann „Ohne Dateien eintragen“.
+    Nach einem Neuladen ist beides weg, wie im ETB.
+  - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
+  - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
+    (`Unten.tsx`, `--ll-tastatur`).
+- **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
+  Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
+  es kein „Zurücknehmen“, nur „Berichtigen“.
+  - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den
+    Bereichen**, auch wenn Festes damit kurz über dem Viertel oder Drittel liegt. Auf den Bereichen läge
+    sie dem Weg in ein anderes Modul im Weg. Sie liegt dort auf der Seite, ohne Platz zu nehmen:
+    `--lfh-rahmen-unten` bleibt, sonst rückte alles, was eine Seite auf den Rand klebt. Ein Blatt, das vom
+    Kopf aus aufgeht, liegt über ihr. Ist das Blatt „Eintragen“ offen, liegt sie auf dessen Feldern, nie
+    auf der Taste, die sendet.
+  - **Sie ist überall genau eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was
+    länger gilt als zehn Sekunden, steht deshalb noch an einem anderen Ort. Nur ein gescheitertes
+    Zurücknehmen bleibt stehen, zeigt seinen Grund ganz und nimmt dafür eigenen Platz.
+- **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
+  Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
+  `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer
+  Rahmen rufen gleich, und ihre Meldungen des Betriebssystems ersetzen sich über denselben `tag`. Der
+  Ton ruft je Tab, in beiden Rahmen.
+- **Gesehen ist nicht erledigt** (Regel 22): „Gesehen“ und „Öffnen“ leeren nur die Alarmzeile. Das
+  Zeichen im Kopf zählt alle offenen und bleibt gefüllt, bis jeder jemanden hat; dann ist es umrandet.
+  Offen bleibt auch, was niemand übernehmen kann, bis seine Ursache weg ist: beim Server
+  `erledigt_at` (`ends_when_seen`, `src/AGENTS.md`, „Offene Alarme“), beim Unwetter das Ende der
+  Warnung (`wetter/offeneUnwetter.ts`). Wo „Ich übernehme das“ fehlt, sagt das Blatt, wodurch er endet.
+- **Die Eingänge im Kopf und im Blatt sind dieselben:** Oben fehlt aus dem Verlauf nur der Alarm, der
+  dort offen steht, nicht der Hinweis zur selben Sache; den räumt „Eingänge gelesen“. Ein nie
+  gesehener Alarm, der vorbei ist, steht nur im Blatt, unter „Neu“ als „Alarm vorbei“; dieselbe Taste
+  räumt ihn, die Zahl im Kopf zählt ihn nicht.
+- **Die Alarmzeile sagt an jeder Breite, was passiert ist:** Der Text bricht um, bevor er endet, unter
+  1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
+- **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über
+  `api/replaceDaten.ts`, nie über `setQueryData`; wer danach einen Abruf abbricht, nimmt `cancelAbruf`
+  von dort, sonst steht wieder der alte Wert da. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
+  Antwort auf eine spätere Frage ihn kennt oder für erledigt erklärt. Was zuerst kam, sagt die laufende
+  Nummer (`alarm/reihenfolge.ts`), nie die Uhr des Geräts: Sie lässt sich stellen.
+- **Je Einsatz ein eigener Rahmen:** `EinsatzRahmenWahl.tsx` gibt ihm die Einsatz-ID als `key`. Was
+  darunter gemerkt ist (Rufe, offenes Blatt, Entwurf einer Akte), geht so nie in den nächsten
+  Einsatz mit; ein Hook braucht dafür keine eigene Sperre. Nur was außerhalb liegt, trägt seinen
+  Einsatz selbst: Einträge der Alarmzone (`einsatzId`) und das Gedächtnis der Unwetter.
+- **Ein unbekannter Stand ist keine Ruhe:** „Kein Alarm“ steht nur bei `zustand === 'aktuell'`. Ohne
+  Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf, auch hinter einer Zahl, und der Grund im
+  Blatt; nach der Rückkehr gilt der Stand erst mit der Antwort auf eine neue Frage (`frageNeu`,
+  über den Sammler des Einsatzes). Für die Eingänge gilt dieselbe Weiche
+  (`isAlt` aus `useAlarmeImRahmen`). Sind die Übernahmen nicht aktuell, gilt jeder Alarm als einer
+  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Übernehmen, Verlängern und Abgeben gehen
+  nur mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
+- **Der Warnstand entsteht an einer Stelle**, `readWarnstand` (`wetter/warnstand.ts`, Tabellen in
+  `warnstand.test.ts` und `useAlarme.test.tsx`): `laedt`, `unbekannt` oder `bekannt`. Ob ein Alarm
+  offen ist oder gerade wieder gefragt wird, ändert ihn nicht. Unbekannt ist er, wenn die Quelle
+  ausgefallen, der Stand zu alt, der Abruf zum zweiten Mal oder die Modulfreigaben gescheitert sind
+  (`useFailures`, nie `isError`: Das setzt TanStack ohne Stand bei jeder Nachfrage zurück); bis zum
+  zweiten Mal lädt er. Lädt er, sagen es Name und Blatt; „?“ steht erst bei `unbekannt`, mit
+  „Unwetterwarnungen nicht abrufbar“ (`warnstandUnbekannt`). Was der Browser sich gemerkt hat, gilt in
+  beiden Fällen als „nicht aktuell“ weiter, bis zu seinem Ende. Ohne Einsatzort oder ohne das Modul
+  gibt es keine Warnungen, das ist kein Ausfall. Scheitert der Abruf danach, ist der Stand
+  trotzdem unbekannt: Inzwischen kann ein Ort gesetzt sein.
+- **Wird der Einsatzort gesetzt oder verlegt, gilt die alte Wetterantwort nicht mehr**
+  (`wetter/useOrtsstand.ts`): `ort_seit` der Antwort ist älter als der Vermerk am Einsatzkopf. Der
+  Rahmen fragt sofort nach, bis dahin lädt der Warnstand. Mit der Antwort, spätestens nach dem zweiten
+  Fehlversuch, vergisst der Browser die Warnungen des alten Orts; ein ungesehener Ruf zählt nur weiter,
+  wenn dieselbe Warnung auch am neuen gilt (`leaveAltenOrt`).
+- **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
+  solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem etwas, auch nur eine Zeile
+  wie „nicht aktuell“, nehmen die Tasten 400 ms nichts an
+  (`useBestaetigungsRiegel`).
+- **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
+  ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.
+- **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
+  nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
+  Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
+  „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
+- **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name, in
+  der Mitte und immer mit Auslassungszeichen. Reicht der Platz nicht für beide Enden, bleibt der Anfang.
+- **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
+  eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
+  zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
+  Eines, das von unten aufgeht, wird dafür niedriger. Was seine Lage misst, nimmt `useLage`: Es misst
+  auch beim Rollen und unter einem neuen Band.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
-  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt; `style=` nur in `bausteine/`; kein
+  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt, ebenso jede `.tsx` aus `alarm/`,
+  `auth/`, `command-palette/`, `einsatz/`, `erinnerung/`, `hilfe/`, `instanz/`; `style=` nur in `bausteine/`; kein
   Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
 - **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
   `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
   Fehler geht unverändert weiter.
-- **Höchstens eine gefüllte Taste:** Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
+- **Höchstens eine gefüllte Taste:** Steht eine im Platz, treten die der Ortszeile und des Inhalts zurück
+  (`Seite.css`). Steht Text in der offenen Schreibzeile, ist nur ihr „Eintragen“ gefüllt: Der Rahmen
+  sagt es allen über `TastenRuheContext` (`bausteine/tastenRuhe.ts`), keine Taste fragt im DOM nach.
+  Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
   gefüllt (`letzteEingabe.ts`), und im Fuß der `Akte` tritt die Haupttaste dann zurück. Ein neuer
   Baustein mit eigener Eingabe meldet sich dort an.
 - **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit
   `stopPropagation` an, sonst schlösse es auch die `Akte`. Eine `Akte` bekommt je Ding einen eigenen
-  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt.
+  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt. Der Auslöser ist, was zuletzt gedrückt
+  wurde (`ausloeser.ts`), nicht `document.activeElement`: Safari fokussiert eine getippte Taste nicht.
 - **Eine `Rueckfrage`** steht in einer umbrechenden Reihe oder einem Block, sonst rückt „Behalten“
   vom alten Platz.

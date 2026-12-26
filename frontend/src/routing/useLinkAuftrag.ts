@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useSearchParams, type Location } from 'react-router';
+import { keepPlatzStand } from './platzAdresse';
 
 export interface LinkAuftrag {
   /** Hat dieser Auftrag den aktuellen Verlaufseintrag schon verbraucht? */
@@ -27,6 +28,7 @@ const ausstehend = new WeakMap<Location, URLSearchParams>();
  * Verlaufseintrags schon geändert haben (`ausstehend`): `setSearchParams` liest sonst den Stand des
  * Renders, und ein zweiter Schreiber im selben Zug stellte zurück, was der erste geräumt hat
  * (LLH-1530). Teilen sich Link-Aufträge und Werte der Adresse (`routing/useAdressWert.ts`, LLH-1826).
+ * Steht dabei eine Akte im Seitenplatz, bleibt der Eintrag ihrer (`keepPlatzStand`).
  */
 export function useAdressAenderung(): (aendere: (naechste: URLSearchParams) => void) => void {
   const location = useLocation();
@@ -40,7 +42,7 @@ export function useAdressAenderung(): (aendere: (naechste: URLSearchParams) => v
       ausstehend.set(location, naechste);
       // Nichts geändert: keine Navigation (ein Listenstand meldet oft denselben Stand erneut).
       if (naechste.toString() === basis.toString()) return;
-      setSearchParams(naechste, { replace: true });
+      setSearchParams(naechste, { replace: true, state: keepPlatzStand(location) });
     },
     [location, searchParams, setSearchParams],
   );

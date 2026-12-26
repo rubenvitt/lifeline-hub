@@ -13,6 +13,7 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import { Segmentleiste } from '../components/instrument';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { SeitenFehler } from '../components/SeitenZustand';
+import { HinweisFlaeche } from '../components/standHinweis';
 import { parseAuftraegeReiter } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { modulName } from '../einsatz/modulRegistry';
@@ -72,7 +73,7 @@ export default function AuftraegePage() {
 
   // Seitenzustände wie die Nachbarseiten (oxgob5gk D11): Skelett statt Spinner, Fehler mit Ursache.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="auftraege" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -139,23 +140,26 @@ export default function AuftraegePage() {
         {FACHZEILE[reiter]}
       </div>
       {/* Eine besuchte Fläche bleibt montiert und ist nur verborgen, wie vorher bei antds Tabs:
-          Ansicht, Filter, Suche und Auswahl einer Liste überstehen den Wechsel zur anderen. */}
+          Ansicht, Filter, Suche und Auswahl einer Liste überstehen den Wechsel zur anderen. Ein
+          verborgener Hinweis auf alten Stand zählt nicht (`HinweisFlaeche`), dann spricht der Kopf. */}
       <div
         role="tabpanel"
         id={`${reiterflaecheId}-auftraege`}
         aria-label="Einzelaufträge"
         hidden={reiter !== 'auftraege'}
       >
-        {besucht.auftraege && (
-          <AuftraegeListe
-            einsatzId={einsatzId}
-            darfSchreiben={darfSchreiben}
-            rechteGrund={rechteGrund}
-            onSeitenFehler={setSeitenFehler}
-            erteilenAngefordert={erteilenAngefordert}
-            onErteilenAngenommen={() => setErteilenAngefordert(false)}
-          />
-        )}
+        <HinweisFlaeche isSichtbar={reiter === 'auftraege'}>
+          {besucht.auftraege && (
+            <AuftraegeListe
+              einsatzId={einsatzId}
+              darfSchreiben={darfSchreiben}
+              rechteGrund={rechteGrund}
+              onSeitenFehler={setSeitenFehler}
+              erteilenAngefordert={erteilenAngefordert}
+              onErteilenAngenommen={() => setErteilenAngefordert(false)}
+            />
+          )}
+        </HinweisFlaeche>
       </div>
       <div
         role="tabpanel"
@@ -163,13 +167,15 @@ export default function AuftraegePage() {
         aria-label="Einsatzbefehle"
         hidden={reiter !== 'befehle'}
       >
-        {besucht.befehle && (
-          <BefehlListe
-            einsatzId={einsatzId}
-            darfSchreiben={darfSchreiben}
-            rechteGrund={rechteGrund}
-          />
-        )}
+        <HinweisFlaeche isSichtbar={reiter === 'befehle'}>
+          {besucht.befehle && (
+            <BefehlListe
+              einsatzId={einsatzId}
+              darfSchreiben={darfSchreiben}
+              rechteGrund={rechteGrund}
+            />
+          )}
+        </HinweisFlaeche>
       </div>
     </EinsatzSeite>
   );

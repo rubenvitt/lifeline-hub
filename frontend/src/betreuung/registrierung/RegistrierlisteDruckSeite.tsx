@@ -95,7 +95,7 @@ export default function RegistrierlisteDruckSeite({
     );
   }
   if (einsatzQuery.isLoading) return <SeitenSkeleton />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
     // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
     return (

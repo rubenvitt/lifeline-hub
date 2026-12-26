@@ -10,8 +10,9 @@
    behalten ihre Größen. Was ein Baustein braucht, steht in seinem CSS. */
 
 /* 1 Drei Lichter. Neutrales Grau. Blau heißt bedienbar oder gewählt, Rot und Gelb gehören der
-   Lage. `rotf` ist die rote Fläche, `auf…` die Schrift auf einer Fläche, `…text` die Schrift auf
-   neutralem Grund. */
+   Lage. `rotf` ist die rote Fläche, `rotgrund` die ruhigere der Alarmzeile, `auf…` die Schrift auf
+   einer Fläche, `…text` die Schrift auf neutralem Grund. Violett (`uebung`) gehört allein der Marke
+   „ÜBUNG“. */
 .ll[data-licht='tag'] {
   --ll-raum: #ffffff;
   --ll-blatt: #f3f4f5;
@@ -29,10 +30,13 @@
   --ll-rot: #a8160f;
   --ll-rotf: #a8160f;
   --ll-aufrot: #ffffff;
+  --ll-rotgrund: #fbe3e1;
   --ll-rottext: #96110b;
   --ll-gelb: #f2c52e;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #5e4300;
+  --ll-uebung: #5b21b6;
+  --ll-aufuebung: #ffffff;
   color-scheme: light;
 }
 
@@ -53,10 +57,13 @@
   --ll-rot: #ef5a4d;
   --ll-rotf: #ad1a11;
   --ll-aufrot: #ffffff;
+  --ll-rotgrund: #4e1715;
   --ll-rottext: #ff9b8d;
   --ll-gelb: #dcb832;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #e6c64a;
+  --ll-uebung: #5b21b6;
+  --ll-aufuebung: #ffffff;
   color-scheme: dark;
 }
 
@@ -77,10 +84,13 @@
   --ll-rot: #b9544a;
   --ll-rotf: #6f170f;
   --ll-aufrot: #d9c6c4;
+  --ll-rotgrund: #2d0c09;
   --ll-rottext: #d27268;
   --ll-gelb: #98803a;
   --ll-aufgelb: #0a0700;
   --ll-gelbtext: #ab9049;
+  --ll-uebung: #3b1a70;
+  --ll-aufuebung: #c3b4de;
   color-scheme: dark;
 }
 
@@ -88,18 +98,21 @@
 .ll[data-hand='maus'] {
   --ll-b: 16px;
   --ll-ziel: 36px;
+  --ll-leiste: 14px;
   --ll-a: 8px;
 }
 
 .ll[data-hand='hand'] {
   --ll-b: 18px;
   --ll-ziel: 48px;
+  --ll-leiste: 14px;
   --ll-a: 10px;
 }
 
 .ll[data-hand='handschuh'] {
   --ll-b: 20px;
   --ll-ziel: 72px;
+  --ll-leiste: 18px;
   --ll-a: 16px;
 }
 

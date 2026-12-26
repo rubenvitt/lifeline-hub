@@ -168,6 +168,7 @@ describe('queryKeys-Guard (e): der Einsatzkopf ist live (LFH-555)', () => {
       'einsatz-antraege',
       // LLH-1646: nicht übernommene Erfassungen, ihr Zähler steht im Kopf.
       'einsatz-bruchstelle',
+      'einsatz-alarme',
     ]);
   });
 

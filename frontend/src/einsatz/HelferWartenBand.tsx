@@ -1,6 +1,7 @@
 import { Alert } from 'antd';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { loadHelfer } from '../api/helfer';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige } from '../api/types';
@@ -27,6 +28,7 @@ export function helferWartenText(anzahl: number): string {
 export default function HelferWartenBand({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const verwaltet = hatRecht(einsatz, 'incident:helpers') && !istSpiegel(einsatz);
   const helferQ = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.helfer(einsatz.id),
     queryFn: () => loadHelfer(einsatz.id),
     enabled: verwaltet,

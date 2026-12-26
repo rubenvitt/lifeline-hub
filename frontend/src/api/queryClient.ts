@@ -6,10 +6,12 @@ import {
   type Query,
 } from '@tanstack/react-query';
 import { ApiError, NetzFehler } from './client';
+import { trackFailures } from './frameQuery';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
 import {
   EINSATZ_KEYS,
   LAGEBILD_OFFLINE,
+  MANUAL_ONLY_KEYS,
   istLagebildOfflineKey,
   istKeyDesEinsatzes,
 } from './queryKeys';
@@ -18,6 +20,7 @@ import { fetchErfolgeVerfolgen } from '../offline/lagebildBestaetigung';
 import { lagebildEntsperren, lagebildSperren } from '../offline/lagebildFilter';
 import { istVerbindungsfehler, meldeServerErreichbar } from '../offline/verbindung';
 import { schwaerzungsWaechterStarten } from '../offline/schwaerzungsWaechter';
+import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 
 /** Produktionsdefaults an einem importierbaren Seam statt versteckt in `main.tsx`.
  *  Nur reine Query-Pfade dürfen einen Leitungsfehler zweimal wiederholen; fachliche
@@ -53,6 +56,20 @@ function behandleFehler(fehler: unknown): void {
   console.error('Unerwarteter Fehler in einer Query/Mutation', fehler);
 }
 
+/** Merkmale, die eine Abfrage in `meta` tragen darf. */
+type AppQueryMeta = {
+  /** Nur die Person löst den Abruf aus: gesetzt je Key aus `MANUAL_ONLY_KEYS`, nie am Aufruf. */
+  manualOnly?: boolean;
+  /** Der Einsatzrahmen hält die Abfrage, nicht die Seite (`api/frameQuery.ts`). */
+  frame?: boolean;
+};
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    queryMeta: AppQueryMeta;
+  }
+}
+
 const EINSATZ_PREFIXE: ReadonlySet<unknown> = new Set<unknown>(Object.values(EINSATZ_KEYS));
 
 /**
@@ -83,6 +100,8 @@ function raeumeNachRechteentzug(
   const imBereich = (k: readonly unknown[]) =>
     ganzerEinsatz ? istKeyDesEinsatzes(k, einsatzId) : k[0] === key[0] && k[1] === einsatzId;
   lagebildSperren(client, key, ganzerEinsatz ? 'einsatz' : 'prefix');
+  if (ganzerEinsatz || key[0] === EINSATZ_KEYS.wetter)
+    clearWarnungen((s) => s.einsatzId === einsatzId);
   for (const q of client.getQueryCache().findAll({ predicate: (q) => imBereich(q.queryKey) })) {
     if (q.getObserversCount() > 0) {
       q.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error: fehler });
@@ -161,6 +180,8 @@ export function erzeugeQueryClient(
       },
     }),
   });
+  // Vor jedem Beobachter der Oberfläche, damit der Zähler steht, wenn sie ihn liest.
+  trackFailures(client.getQueryCache());
   // Ein Fetch-Erfolg hebt die Sperrmarke seines Bereichs wieder auf (design.md D6) und belegt,
   // dass der Server antwortet (design.md D7).
   fetchErfolgeVerfolgen(client, (key) => {
@@ -180,6 +201,16 @@ export function erzeugeQueryClient(
     }
   });
   objectUrlsFreigeben(client);
+  // Als Vorgabe am Key, nicht am Aufruf: Ein `fetchQuery` ohne `meta` ersetzt sonst die Optionen
+  // der Abfrage und nähme das Merkmal weg.
+  for (const prefix of MANUAL_ONLY_KEYS) {
+    client.setQueryDefaults([prefix], {
+      meta: { manualOnly: true },
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    });
+  }
   // Ein höherer Schwärzungsstand in Kopf oder Liste räumt den Einsatz, ein aus der Liste
   // verschwundener Einsatz wird geräumt wie beim 404 (LFH-996, `offline/schwaerzungsWaechter.ts`).
   schwaerzungsWaechterStarten(client);

@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { renderMitProviders } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import KommKarte from '../kommunikation/KommKarte';
+import { RAHMEN_UNTEN_VAR } from './rahmenUnten';
 import ListeDetail, { AuswahlZiel, auswahlZielStil, type ListeDetailProps } from './ListeDetail';
 import { dichten } from '../theme/tokens';
 import { SeitenLeer } from './SeitenZustand';
@@ -230,6 +231,19 @@ describe('ListeDetail — Handschirm: Detail in den Blick (LLH-1761)', () => {
     vi.restoreAllMocks();
   });
 
+  it('hinter der Leiste des Rahmens am unteren Rand zählt nicht als im Blick', () => {
+    setzeViewportBreite(390);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    document.documentElement.style.setProperty(RAHMEN_UNTEN_VAR, '73px');
+    detailEndetBei(800);
+    rendere(<Harness eintraege={[A, B, C]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Objekt 2: Bravo' }));
+    document.documentElement.style.removeProperty(RAHMEN_UNTEN_VAR);
+    expect(scroll).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+
   it('Zuklappen und ein späteres Rendern rollen nicht erneut', () => {
     setzeViewportBreite(390);
     const scroll = vi.fn();
@@ -289,6 +303,7 @@ describe('ListeDetail — Zustände', () => {
         fehler={{
           ursache: new Error('Netz weg'),
           text: 'Objekte nicht geladen',
+          deckt: [],
           onWiederholen: wiederholen,
         }}
       />,
@@ -302,7 +317,12 @@ describe('ListeDetail — Zustände', () => {
     rendere(
       <Harness
         eintraege={[A, B]}
-        fehler={{ ursache: new Error('x'), text: 'Objekte nicht geladen', onWiederholen: () => {} }}
+        fehler={{
+          ursache: new Error('x'),
+          text: 'Objekte nicht geladen',
+          deckt: [],
+          onWiederholen: () => {},
+        }}
       />,
     );
     expect(screen.getByRole('button', { name: 'Objekt 1: Alpha' })).toBeInTheDocument();

@@ -76,6 +76,9 @@ const ERWARTET_EINSATZ = new Set([
   // Verlauf der eigenen Benachrichtigungen (LLH-1422): lesbar ohne Netz, „Alle gelesen“ wird
   // vorgemerkt. Die Detailzeile trägt nur Retain-Spalten (Nummern, Labels), keine Freitexte.
   'einsatz-benachrichtigung-verlauf',
+  // Offene Alarme und wer sie hat: Ohne Netz stünde sonst nach einem Neuladen kein Alarm mehr da.
+  'einsatz-alarme',
+  'einsatz-uebernahmen',
   // Ohne Personenbezug (LLH-2315, Paket A / LLH-2491): Sachtext, externe Daten, Einheiten und Zeiten.
   // Gefahrenmatrix: Bewertung je Gebiet, nur Sachtext.
   'gefahrenmatrix',

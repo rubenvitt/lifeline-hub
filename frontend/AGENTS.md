@@ -281,7 +281,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
     ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
     Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
-    „Arbeitsmodus“.
+    „Arbeitsmodus“. Im neuen Rahmen (`lebenslinie/AGENTS.md`) gibt es ihn nicht.
+  - **Klebt etwas am unteren Rand**, ist sein `bottom` `RAHMEN_UNTEN` (`components/rahmenUnten.ts`),
+    nie `0`: Im neuen Rahmen stehen dort unter 1366 px die Bereiche.
   - **Sprunglink zum Inhalt** (nufmon70, Spec `einsatztauglichkeit-layout`, „Ein Sprunglink führt
     zum Inhalt“, WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder
@@ -294,7 +296,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     `e2e/sprung-zum-inhalt.spec.ts`.
   - **Jede Rahmenebene hat eine Fehlergrenze** (c11mj7y1, LLH-1822, Spec `seiten-zustaende`,
     „Fehlergrenze je Rahmen“ und „Letztes Netz an der Wurzel“, Change `a12ms7g9-seitenzustaende`
-    D1/D2): unter `EinsatzLayout`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
+    D1/D2): unter `EinsatzRahmenWahl`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
     `GeraetEinsatzRahmen` genau eine pfadlose Kindroute mit
     `errorElement={<Fehlergrenze rahmen="…" />}` (`components/Fehlergrenze.tsx`), die alle Seiten
     des Rahmens umschließt; nie ein `errorElement` am Layout selbst, es ersetzte den Rahmen. Die
@@ -2257,6 +2259,9 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   beim POP wieder her, sobald die Seite hoch genug ist (höchstens `ROLL_FRIST_MS`), gibt bei eigener
   Eingabe auf und hält still, wenn die Adresse ein Deeplink-Ziel trägt (`traegtZiel`; ein neuer
   Deeplink-Parameter gehört in `ZIEL_PARAMETER`; ein Filter trägt nie den Namen eines Ziels, Wächter `routing/rollGedaechtnis.guard.test.ts`). PUSH beginnt oben, REPLACE rollt nicht.
+  Geht nur ein Seitenplatz des neuen Rahmens auf oder zu (`routing/platzAdresse.ts`), rollt auch PUSH und POP nicht;
+  ein offener Platz ist kein Deeplink-Ziel. Wer sich selbst einen Rollstand merkt, nimmt zuerst `getRollZiel`:
+  Solange die Daten laden, steht die Seite noch oben.
 - **Zeit in der URL** ist UTC ohne Zone (`dayjs(s)` läse Ortszeit) — Umkehr in `anzeige/zeitEingabe.ts`
   mit eigenem Test. Kodierung per Round-Trip durch `URLSearchParams` prüfen.
 - Filterleiste nur bei **fremder** Änderung neu aufsetzen (nach der Navigation); entprellt wird
@@ -2295,6 +2300,15 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   (Modulzähler, ETB-Zeitachse, Meldungen) übernehmen ihn, statt eigene Timer zu bauen. Ein
   Neuaufbau des Browsers nach dem Kontroll-Ereignis `position` gleicht im Einsatz-Strom nur die
   Org-Keys ab (der Server liefert per `Last-Event-ID` nach), sonst und bei neuer Verbindung voll.
+  **Für den offenen Einsatz gibt es einen gemeinsamen** (`acquireEinsatzSammler`): Strom,
+  Benachrichtigungen und die Rückkehr nach einer Unterbrechung (`useAlarme.ts`) merken darin vor. Ein
+  eigener Sammler oder ein `invalidateQueries` daneben fragt dasselbe Fach zweimal ab. Ein Key unter
+  einem vorgemerkten Prefix geht in ihm auf.
+  **Verdeckt fragt nur, was der Browser allein erkennt** (`RUFQUELLEN` im Sammler): das Wetter,
+  solange der Unwetterhinweis an ist. Alles andere im Einsatz meldet der Server auch einem
+  verdeckten Tab. Ausnahme: Das Tablet des Bereitstellungsraums leitet seinen Ton aus der Liste der
+  Abrufe ab (`geraet/abrufHinweis.ts`) und holt ihn verdeckt erst beim Zeigen nach. Ein neues Fach, aus dem erst der Browser einen Ruf ableitet, kommt dort dazu, sonst ruft es verdeckt
+  zu spät.
 - **Gezielter Abgleich nach Payload** (LFH-931, Spec `live-abgleich`): trägt ein Ereignis seine
   Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` zu — nur das Detail bei `nur_inhalt`, nur die
   Anhangliste bei `anhang`, eine Zeile über `live/zeilenAbgleich.ts` (bis 10 Kennungen je

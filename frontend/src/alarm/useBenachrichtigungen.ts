@@ -7,10 +7,12 @@ import {
 } from '../api/benachrichtigungen';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
+import { replaceDaten } from '../api/replaceDaten';
 import type {
   BenachrichtigungAnzeige,
   BenachrichtigungEreignis,
   BenachrichtigungVerlauf,
+  OpenAlarms,
 } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { AnzeigeKonventionen } from '../anzeige/format';
@@ -46,6 +48,7 @@ import {
   vergissQuittiert,
 } from './benachrichtigungGedaechtnis';
 import { ladeHinweisInhalt, titelMit, type HinweisInhalt } from './hinweisInhalt';
+import { markAlarmeGesehen } from './offeneAlarme';
 import type { AlarmToastEintrag, AlarmToasts } from './useAlarmToasts';
 import { markVerlaufQuittiert } from './useBenachrichtigungVerlauf';
 import {
@@ -61,7 +64,7 @@ import { aktuelleSpeicherKennung } from '../auth/identitaet';
 export interface QuittierOrt {
   benutzerId: number;
   einsatzId: number;
-  /** Trägt den Verlauf; ohne ihn (Zentrale ohne Query-Provider) zählt erst der nächste Abruf. */
+  /** Trägt Verlauf und offene Alarme; ohne ihn (Zentrale ohne Query-Provider) zählt erst der nächste Abruf. */
   qc?: QueryClient;
 }
 
@@ -86,20 +89,39 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
     );
     return;
   }
-  saveBenachrichtigungQuittiertOfflineCapable(ort.benutzerId, ort.einsatzId, id).then(
-    (zustand) => {
+  const reloadAlarme = markAlarmGesehen(ort, id);
+  saveBenachrichtigungQuittiertOfflineCapable(ort.benutzerId, ort.einsatzId, id)
+    .then((zustand) => {
       // Gesendet: das Quittier-Ereignis des Servers gleicht den Verlauf ab (useVerlaufAbgleich).
       if (zustand !== 'vorgemerkt') {
         bestaetigeQuittung(id);
         return;
       }
-      ort.qc?.setQueryData<BenachrichtigungVerlauf>(
+      if (!ort.qc) return;
+      replaceDaten<BenachrichtigungVerlauf>(
+        ort.qc,
         einsatzKeys.benachrichtigungVerlauf(ort.einsatzId),
-        (alt) => (alt ? markVerlaufQuittiert(alt, new Set([id])) : alt),
+        (alt) => markVerlaufQuittiert(alt, new Set([id])),
       );
-    },
-    () => quittiert.delete(id),
-  );
+    })
+    .catch(() => quittiert.delete(id))
+    .finally(reloadAlarme);
+}
+
+/**
+ * Der Alarm gilt sofort als gesehen, der Stand der Liste wird davon nicht jünger. Ein Abruf, der schon
+ * läuft, brächte ihn ungesehen zurück und wird deshalb abgebrochen, auch wenn die Liste den Alarm
+ * noch gar nicht kennt; was danach gilt, holt der Rückruf, auch nach einer Ablehnung: Dann steht der
+ * Alarm wieder ungesehen da.
+ */
+function markAlarmGesehen({ qc, einsatzId }: QuittierOrt, id: number): () => void {
+  const queryKey = einsatzKeys.alarme(einsatzId);
+  const alt = qc?.getQueryData<OpenAlarms>(queryKey);
+  const neu = alt && markAlarmeGesehen(alt, new Set([id]));
+  if (!qc || (neu === alt && qc.isFetching({ queryKey }) === 0)) return () => {};
+  void qc.cancelQueries({ queryKey });
+  replaceDaten<OpenAlarms>(qc, queryKey, (daten) => markAlarmeGesehen(daten, new Set([id])));
+  return () => void qc.invalidateQueries({ queryKey });
 }
 
 /** Kommt die Antwort erst, nachdem der Alarm wieder gerufen hat, gilt sie der alten Quittung. */
@@ -208,6 +230,7 @@ function eintragVon(
     beschreibung,
     beschreibungVoll: anfang ? (opts.inhalt?.wortlaut ?? undefined) : undefined,
     pfad: a.pfad,
+    seit: a.erstellt_at,
     name: BENACHRICHTIGUNG_ARTEN[a.art]?.name ?? a.titel,
     stufe: a.stufe,
     benachrichtigungId: a.id,

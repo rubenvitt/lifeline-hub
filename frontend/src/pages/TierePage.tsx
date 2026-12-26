@@ -371,7 +371,7 @@ export default function TierePage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="tiere" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -512,7 +512,12 @@ export default function TierePage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void tiereQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.tiere(einsatzId)]}
+              onWiederholen={() => void tiereQuery.refetch()}
+            />
+          )}
 
           <Datensicht
             /**

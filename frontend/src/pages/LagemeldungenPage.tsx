@@ -5,7 +5,7 @@ import { Select } from '../components/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
@@ -374,7 +374,7 @@ export default function LagemeldungenPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -545,7 +545,7 @@ export default function LagemeldungenPage() {
   let inhalt;
   if (lageQuery.isLoading) {
     inhalt = <SeitenSkeleton />;
-  } else if (lageQuery.isError || angehaltenOhneStand(lageQuery)) {
+  } else if (isNichtGeladen(lageQuery)) {
     // Fehler ist nicht leer: kein Leerzustand hinter der Fehlermeldung. Ohne Netz angehalten und
     // ohne Stand ist ebenso nicht geladen (LLH-2376).
     inhalt = (

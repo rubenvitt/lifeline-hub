@@ -361,6 +361,7 @@ export default function TiereDetailPage() {
   const veraltet = einsatzQuery.isError || detailQuery.isError;
   const standVeraltet = veraltet && (
     <SeitenStandVeraltet
+      deckt={[einsatzKeys.einsatz(einsatzId), einsatzKeys.tier(einsatzId, tierId)]}
       onWiederholen={() => {
         if (einsatzQuery.isError) void einsatzQuery.refetch();
         if (detailQuery.isError) void detailQuery.refetch();

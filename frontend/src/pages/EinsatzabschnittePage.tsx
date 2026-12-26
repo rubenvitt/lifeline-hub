@@ -819,7 +819,7 @@ export default function EinsatzabschnittePage() {
   // Listenzustand — `abschnitteQuery` und alles Weitere entscheidet an der Stelle der Daten, nie
   // als Frühausstieg: sonst risse ein gescheiterter Nebenabruf die ganze Seite weg.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="einsatzabschnitte" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -1012,7 +1012,14 @@ export default function EinsatzabschnittePage() {
               abschnitteQuery.dataUpdatedAt,
               einheitenQuery.dataUpdatedAt,
             )}
-            veraltet={standVeraltet ? { onWiederholen: wiederholeAbschnitte } : undefined}
+            veraltet={
+              standVeraltet
+                ? {
+                    deckt: [einsatzKeys.abschnitte(einsatzId)],
+                    onWiederholen: wiederholeAbschnitte,
+                  }
+                : undefined
+            }
           />
         )
       ) : (
@@ -1120,6 +1127,7 @@ export default function EinsatzabschnittePage() {
                             }}
                           >
                             <StandVeraltetHinweis
+                              deckt={[einsatzKeys.abschnitte(einsatzId)]}
                               onWiederholen={() => {
                                 // Glückt der Abruf, geht der Knopf; der Fokus bleibt im Bereich.
                                 zufluss.standRef.current?.focus({ preventScroll: true });

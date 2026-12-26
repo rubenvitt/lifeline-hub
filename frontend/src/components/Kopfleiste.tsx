@@ -11,6 +11,7 @@ import type { LiveVerbindungsStatus } from '../live/liveVerbindung';
 import { useOfflineQueueZaehler } from '../offline/useOfflineQueueZaehler';
 import { useOnline } from '../offline/useOnline';
 import { openWiederherstellung } from '../offline/wiederherstellungOeffnen';
+import { useKopfFarbe } from './kopfGrund';
 import { useMinutenTakt } from './useMinutenTakt';
 import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { dauer } from '../anzeige/dauer';
@@ -25,7 +26,8 @@ import { farbenDunkel, rahmenFarben, schrift, schriftskala } from '../theme/toke
  * und dem Einsatz-Workspace (`EinsatzLayout`).
  *
  * DER RAHMEN IST IN BEIDEN MODI DUNKEL. Alle Farben kommen deshalb aus `rahmenFarben` bzw.
- * `farbenDunkel`, NICHT aus dem modusabhängigen antd-Token.
+ * `farbenDunkel`, NICHT aus dem modusabhängigen antd-Token. Nur der Kopf der Lebenslinie ist am Tag
+ * hell; Uhr und Verbindung übersetzen dafür mit `useKopfFarbe` (`kopfGrund.ts`).
  *
  * MASSE: 52 px Kopfhöhe und 60 px Markenzelle sind LAYOUTMASSE, keine Trefflächen. Beide sind
  * BÖDEN: in `komfortabel`/`handschuh` wachsen die Bedienziele (48 / 72), und der Rahmen wächst
@@ -250,6 +252,7 @@ export function Uhr({
 }) {
   const { token } = theme.useToken();
   const jetzt = useMinutenTakt();
+  const farbe = useKopfFarbe();
   const abweichung = uhrAbweichung(useServeruhrVersatz());
   const text = formatiereUhr(jetzt, useUhrDarstellung());
   const zeit = (
@@ -262,7 +265,7 @@ export function Uhr({
         fontWeight: 500,
         letterSpacing: '0.04em',
         fontVariantNumeric: 'tabular-nums',
-        color: rahmenFarben.text,
+        color: farbe(rahmenFarben.text),
       }}
     >
       {text}
@@ -289,7 +292,7 @@ export function Uhr({
             style={{
               ...schriftStil('augenbraue'),
               whiteSpace: 'nowrap',
-              color: farbenDunkel.achtung,
+              color: farbe(farbenDunkel.achtung),
             }}
           >
             <span aria-hidden="true">{abweichung.kurz}</span>
@@ -325,9 +328,9 @@ type SyncZustand =
  *
  * `idle` ist der Zustand VOR dem ersten Verbindungsversuch — im Einsatz „verbinde", nie
  * „getrennt", sonst meldete jeder Kaltstart Alarm. `connecting` meldet `live/liveVerbindung.ts`
- * dagegen erst nach der Schonfrist eines Wiederaufbaus mitten in der Sitzung, und bei Netzfehlern
- * endlos: „wiederaufbau“ ist eine Störung mit Wort (Review LLH-1726), und vorgemerkte Aktionen
- * stehen beim Start vor dem wortlosen Aufbau.
+ * dagegen erst nach der Schonfrist, für einen Wiederaufbau wie für einen ersten Aufbau, der nicht
+ * öffnet, und bei Netzfehlern endlos: „wiederaufbau“ ist eine Störung mit Wort (Review LLH-1726),
+ * und vorgemerkte Aktionen stehen beim Start vor dem wortlosen Aufbau.
  */
 export function syncZustand(eingabe: {
   online: boolean;
@@ -376,7 +379,7 @@ export const SYNC_DARSTELLUNG: Record<Exclude<SyncZustand, 'ruhe'>, SyncDarstell
   },
   wiederaufbau: {
     wort: 'VERBINDE',
-    satz: () => 'Live-Verbindung wird wiederhergestellt',
+    satz: () => 'Live-Verbindung wird aufgebaut',
     farbe: farbenDunkel.achtung,
     getrennt: false,
   },
@@ -479,6 +482,7 @@ export function SyncZelle({
 }) {
   const { token } = theme.useToken();
   const d = SYNC_DARSTELLUNG[zustand];
+  const farbe = useKopfFarbe()(d.farbe);
   const Icon = d.getrennt ? IconWlanGetrennt : IconWlanVerbunden;
   const satz = d.satz(queue);
   const zahl = zustand === 'ausstehend' ? queue.ausstehend : null;
@@ -495,7 +499,7 @@ export function SyncZelle({
   const stil = kopfZelleStil(zelle ?? (kompakt ? { padding: token.paddingXS } : token));
   const inhalt = (
     <>
-      <span aria-hidden="true" style={{ display: 'inline-flex', color: d.farbe }}>
+      <span aria-hidden="true" style={{ display: 'inline-flex', color: farbe }}>
         <Icon size={16} />
       </span>
       {wort != null && (
@@ -505,7 +509,7 @@ export function SyncZelle({
           style={{
             fontFamily: schrift.zahl,
             fontSize: schriftskala.meta.groesse,
-            color: d.farbe,
+            color: farbe,
             whiteSpace: 'nowrap',
           }}
         >

@@ -20,7 +20,7 @@ import { formatiereUhr } from '../anzeige/zeitDarstellung';
 import { useAuth } from '../auth/AuthContext';
 import { ladeEinsatz } from '../api/einsaetze';
 import { ladeLagemonitor } from '../api/lagemonitor';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen, isStandVeraltet } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   EinsatzAnzeige,
@@ -915,7 +915,9 @@ export default function LagemonitorPage() {
   const einsatz = einsatzQuery.data;
   const lage = lageQuery.data;
   // Ohne Netz angehalten lädt nichts (LLH-2376): „wird geladen“ stünde dort bis zum nächsten Netz.
-  const lageNichtGeladen = lageQuery.isError || angehaltenOhneStand(lageQuery);
+  const lageNichtGeladen = isNichtGeladen(lageQuery);
+  // Für die Alarmzeile zählt jeder Abruf, der nicht durchkam: keine Ruhe aus altem Stand.
+  const lageNichtAktuell = lageNichtGeladen || isStandVeraltet(lageQuery);
   const aus = ausgeblendeteKacheln(lage);
   // Ohne Lagebild steht rechts der Hinweis „wird geladen“; ohne Kachel dort nimmt links alles.
   const rechts = lage == null || hasRechteSpalte(aus);
@@ -975,7 +977,7 @@ export default function LagemonitorPage() {
             (entschieden 16.11.2026). Den Ausfall zählt der Server nach (LLH-1929). */}
           <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={lageQuery.dataUpdatedAt}>
             <AlarmZeile
-              daten={buildAlarmZeile(alarmAusMonitor(lage, lageNichtGeladen), dayjs(jetzt))}
+              daten={buildAlarmZeile(alarmAusMonitor(lage, lageNichtAktuell), dayjs(jetzt))}
               groesse="gross"
             />
           </KachelGrenze>
@@ -1129,7 +1131,7 @@ export default function LagemonitorPage() {
       <Statusleiste
         geraet={geraet}
         einsatz={einsatz}
-        einsatzUnbekannt={(einsatzQuery.isError || angehaltenOhneStand(einsatzQuery)) && !einsatz}
+        einsatzUnbekannt={isNichtGeladen(einsatzQuery) && !einsatz}
         einsatzName={einsatz?.bezeichnung}
         standMs={aufServeruhr(lageQuery.dataUpdatedAt, versatz)}
         jetzt={jetzt}

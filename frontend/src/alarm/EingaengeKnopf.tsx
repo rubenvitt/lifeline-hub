@@ -5,11 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungAnzeige, BenachrichtigungVerlauf } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
-import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useAuthOptional } from '../auth/AuthContext';
 import Datenstand from '../components/Datenstand';
 import { Augenbraue, MetaZeile, Stapel } from '../components/instrument';
 import { useRollen } from '../components/instrument/rollenwerte';
+import { useKopfFarbe } from '../components/kopfGrund';
 import { useViewport } from '../components/useViewport';
 import { useAlarmZone } from './alarmZoneSpeicher';
 import { IconKreuz, IconPosteingang } from '../icons';
@@ -18,15 +18,14 @@ import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreiba
 import { useOhneVerbindung } from '../offline/verbindung';
 import { BENACHRICHTIGUNGEN_PFAD } from '../routing/deeplinks';
 import { rahmenFarben, schrift } from '../theme/tokens';
-import { verlaufInhalt, type VerlaufInhalt } from './benachrichtigungGedaechtnis';
 import { BENACHRICHTIGUNG_ARTEN } from './benachrichtigungKatalog';
-import { ladeHinweisInhalt, titelMit } from './hinweisInhalt';
 import { EINGAENGE_OEFFNEN_EVENT, eingaengeName, useKopfBuendelt } from './eingaenge';
 import { EINGANG_ARTEN, setzeStumm, useStummeArten } from './eingaengeStumm';
 import EingaengeZahl from './EingaengeZahl';
 import ErinnerungenBlock from '../erinnerung/ErinnerungenBlock';
 import { pushKanal } from './pushKanal';
-import { detailAmSchirm, useQuittiereNachNutzer } from './useBenachrichtigungen';
+import { useQuittiereNachNutzer } from './useBenachrichtigungen';
+import { useHinweisText } from './useHinweisText';
 import {
   markVerlaufGelesen,
   useBenachrichtigungVerlauf,
@@ -39,43 +38,10 @@ function istNeu(a: BenachrichtigungAnzeige): boolean {
 }
 
 /**
- * Was der Eintrag unter „Neu“ zeigt (LLH-1737, Spec `benachrichtigungen`, „Der Verlauf nennt den
- * Inhalt einer Meldung“): bei einer Meldung Absender und Wortlautanfang, bei einer fälligen
- * Erinnerung ihr Titel, bei Auftrag, Befehl, Lagebericht, Gefahr, Nachforderung und Chat ihr
- * Gegenstand (LLH-1909, `hinweisInhalt.ts`), wie Alarmzone und Eingangsband.
- * Nur für Neues: „Früher“ kann 200 Einträge lang sein, und dort ist alles schon gelesen.
- */
-/**
  * Zählt das Öffnen von Klappfläche bzw. Blatt: bei jedem Öffnen holt der Verlauf fehlenden Inhalt
  * neu. Ein Zähler, kein Wahrheitswert: antd zeichnet die geschlossene Fläche nicht neu.
  */
 const VerlaufOffen = createContext(0);
-
-function useVerlaufInhalt(a: BenachrichtigungAnzeige): VerlaufInhalt {
-  const qc = useQueryClient();
-  const neu = istNeu(a);
-  const oeffnung = useContext(VerlaufOffen);
-  const [inhalt, setInhalt] = useState(() => verlaufInhalt.get(a.id) ?? null);
-  const { konventionen } = useAnzeigeKonventionen();
-  const detail = detailAmSchirm(a, konventionen);
-  useEffect(() => {
-    if (!neu || verlaufInhalt.has(a.id)) return;
-    let aktiv = true;
-    void ladeHinweisInhalt(a, { pfad: a.pfad, qc }).then((inhalt) => {
-      const wert: VerlaufInhalt | null = inhalt
-        ? { titel: titelMit(a.titel, inhalt), detail: inhalt.anfang ?? detail }
-        : null;
-      // Nur ein Inhalt wird gemerkt: lief die Frist ab oder fehlte das Netz, holt das nächste
-      // Öffnen neu (Review vor dem PR). Eine Art ohne Inhalt fragt ohnehin nicht nach.
-      if (wert) verlaufInhalt.set(a.id, wert);
-      if (aktiv) setInhalt(wert);
-    });
-    return () => {
-      aktiv = false;
-    };
-  }, [a, neu, oeffnung, qc, detail]);
-  return inhalt ?? { titel: a.titel, detail };
-}
 
 function Eintrag({
   a,
@@ -88,7 +54,7 @@ function Eintrag({
 }) {
   const { token } = theme.useToken();
   const art = BENACHRICHTIGUNG_ARTEN[a.art]?.name;
-  const { titel, detail } = useVerlaufInhalt(a);
+  const { titel, detail } = useHinweisText(a, istNeu(a), useContext(VerlaufOffen));
   return (
     <li style={{ listStyle: 'none' }}>
       <Link
@@ -429,6 +395,7 @@ function AlarmAbschnitt({ schliessen }: { schliessen: () => void }) {
  */
 export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   const buendelt = useKopfBuendelt();
   const { istSchmal } = useViewport();
   const [offen, setOffen] = useState(false);
@@ -494,7 +461,7 @@ export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
           </EingaengeZahl>
         }
         style={{
-          color: ungelesen > 0 ? rahmenFarben.text : rahmenFarben.gedaempft,
+          color: farbe(ungelesen > 0 ? rahmenFarben.text : rahmenFarben.gedaempft),
           minWidth: token.controlHeight,
           flexShrink: 0,
         }}

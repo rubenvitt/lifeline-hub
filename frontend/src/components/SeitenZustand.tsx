@@ -1,4 +1,5 @@
 import { Alert, Button, theme } from 'antd';
+import type { QueryKey } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
@@ -10,6 +11,7 @@ import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import { Status } from './instrument/Status';
 import Textstufe from './instrument/Textstufe';
+import { useEigenerHinweis } from './standHinweis';
 // Die Skelettform lebt als Klasse in der Gestaltungssprache (`.lfh-skelett`). Der Import gehört
 // HIERHER: Konsumenten in `AdminPage` montieren kein `EinsatzSeite`, ihre Balken wären sonst
 // 0 px hoch — und jsdom könnte das nicht zeigen.
@@ -317,7 +319,12 @@ export function SeitenSackgasse({
 /** Wortlaut von {@link SeitenStandVeraltet}; die kompakte Form trägt ihn im Titel. */
 const STAND_VERALTET_GANZ = 'Aktualisierung fehlgeschlagen · Stand womöglich veraltet';
 
-interface SeitenStandVeraltetProps {
+export interface SeitenStandVeraltetProps {
+  /**
+   * Schlüssel genau der Abfragen, für die der Hinweis spricht. Trägt eine andere Abfrage der Seite
+   * alten Stand, steht der Hinweis zusätzlich im Kopf (`standHinweis.ts`).
+   */
+  deckt: readonly QueryKey[];
   onWiederholen: () => void;
 }
 
@@ -329,8 +336,19 @@ interface SeitenStandVeraltetProps {
  * SSE-Invalidierung ein und aus — der Sprung, gegen den Kriterium 12 existiert.
  *
  * `warning`, nicht `error`: die Zeilen darunter sind echt, nur alt. Rot ist Gefahr.
+ *
+ * Eine Seite in `EinsatzSeite` braucht ihn nicht selbst: Fehlt er, steht er dort im Kopf
+ * (`standHinweis.ts`). Selbst zeigt ihn, wer ihn näher an der Liste haben will.
  */
-export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps) {
+export function SeitenStandVeraltet({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
+  return <StandVeraltetBalken onWiederholen={onWiederholen} />;
+}
+
+/** Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. */
+export function StandVeraltetBalken({
+  onWiederholen,
+}: Pick<SeitenStandVeraltetProps, 'onWiederholen'>) {
   return (
     <Alert
       type="warning"
@@ -350,7 +368,8 @@ export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps)
  * Verschwindet der Hinweis nach geglücktem Abruf, ginge der Fokus mit dem Knopf auf `body`; der
  * Aufrufer setzt ihn in `onWiederholen` vorher auf seine Standzeile (WCAG 2.4.3).
  */
-export function StandVeraltetHinweis({ onWiederholen }: SeitenStandVeraltetProps) {
+export function StandVeraltetHinweis({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
   const { token } = useRollen();
   return (
     <span

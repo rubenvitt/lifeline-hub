@@ -10,6 +10,7 @@ import { lineOf, parseSource, staticText, walk, type AstNode } from '../lib/sour
  *
  * - `antd` importiert nur `bausteine/`.
  * - Nichts aus `components/`, `pages/` und `theme/tokens`, außer was `UEBERGANG` nennt.
+ * - Aus den Fachordnern (`FACHORDNER`) keine `.tsx`, außer was `UEBERGANG` nennt.
  * - `style=` steht nur in `bausteine/`.
  * - Kein Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
  *
@@ -24,6 +25,11 @@ import { lineOf, parseSource, staticText, walk, type AstNode } from '../lib/sour
  */
 const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: string }[] = [
   {
+    pfad: 'components/SprungZumInhalt',
+    namen: ['sprungzielInhalt'],
+    grund: 'Ein Sprunglink für alle Rahmen; jeder markiert sein Ziel mit derselben Marke.',
+  },
+  {
     pfad: 'components/CommandPaletteTrigger',
     namen: ['default'],
     grund: 'Die Suche bleibt, bis die Sprungpalette neu gebaut ist.',
@@ -31,12 +37,59 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   {
     pfad: 'components/BenutzerMenu',
     namen: ['default'],
-    grund: 'Das Benutzermenü trägt Konto, Darstellung und Abmelden für beide Rahmen.',
+    grund:
+      'Das Benutzermenü trägt Konto, Hilfe und Abmelden für beide Rahmen. Entfällt mit dem Menü der eigenen Stelle.',
   },
   {
     pfad: 'components/Kopfleiste',
-    namen: ['SyncAnzeige'],
-    grund: 'Ein Verbindungsstand, in beiden Rahmen derselbe; die Kopfleiste selbst bleibt alt.',
+    namen: ['SyncAnzeige', 'Uhr'],
+    grund:
+      'Verbindungsstand und Uhr, in beiden Rahmen dieselben; die Kopfleiste selbst bleibt alt. ' +
+      'Entfallen mit der Zeile „Ohne Netz“ des neuen Kopfs.',
+  },
+  {
+    pfad: 'components/kopfGrund',
+    namen: ['KopfGrundProvider'],
+    grund:
+      'Sagt den alten Teilen im Kopf, dass er am Tag hell ist. Entfällt mit dem letzten von ihnen.',
+  },
+  {
+    pfad: 'components/instrument/Uebung',
+    namen: ['UebungsBand'],
+    grund: 'Ein Übungsband für alle Rahmen. Entfällt, wenn der alte Einsatzrahmen entfällt.',
+  },
+  {
+    pfad: 'components/rahmenOben',
+    namen: ['RAHMEN_RANG', 'useRahmenObenStapel'],
+    grund:
+      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen. ' +
+      'Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'components/rahmenUnten',
+    namen: ['useRahmenUntenQuelle'],
+    grund:
+      'Dasselbe für die Leiste der Bereiche am unteren Rand. Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'components/useViewport',
+    namen: ['useViewport'],
+    grund: 'Eine Quelle für Fensterbreite und Zeiger, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/useMinutenTakt',
+    namen: ['useMinutenTakt'],
+    grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/nurAnsicht',
+    namen: ['spiegelGrund'],
+    grund: 'Ein Wortlaut für „hier gesperrt, dort wird geführt“, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'pages/einstellungen/HelferAlarmDialog',
+    namen: ['default'],
+    grund: 'Der Dialog „Helfer alarmieren“, bis die Seite der Helfer neu gebaut ist.',
   },
   {
     pfad: 'components/ungewoehnlichRiegel',
@@ -44,11 +97,76 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
   },
   {
+    pfad: 'components/ungewoehnlich',
+    namen: ['useUngewoehnlich'],
+    grund: 'Eine Zeit in der Zukunft fragt einmal nach, wie im Tagebuch; nur die Regel. Bleibt.',
+  },
+  {
+    pfad: 'components/tastaturVersatz',
+    namen: ['useTastaturVersatz'],
+    grund: 'Was die Bildschirmtastatur verdeckt, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/enterVertrag',
     namen: ['enterKeyHintFuer', 'isSendeTaste'],
     grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',
   },
+  {
+    pfad: 'einsatz/EinsatzInhalt',
+    namen: ['default', 'EinsatzNichtGeladen'],
+    grund:
+      'Die Fläche der Seite mit Laden, Sperre und Fehler, für beide Rahmen. Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'einsatz/HelferAlarmLinkAuftrag',
+    namen: ['default'],
+    grund: 'Öffnet den alten Dialog aus einem Link. Entfällt mit ihm.',
+  },
+  {
+    pfad: 'einsatz/HelferWartenBand',
+    namen: ['default'],
+    grund: 'Band über der Seite. Entfällt mit dem alten Einsatzrahmen, der es auch zeigt.',
+  },
+  {
+    pfad: 'einsatz/spiegel/SpiegelBand',
+    namen: ['default'],
+    grund: 'Band über der Seite. Entfällt mit dem alten Einsatzrahmen, der es auch zeigt.',
+  },
+  {
+    pfad: 'instanz/FuehrungHinweisband',
+    namen: ['default'],
+    grund: 'Band über der Seite. Entfällt mit dem alten Einsatzrahmen, der es auch zeigt.',
+  },
+  {
+    pfad: 'instanz/IosPushHubBand',
+    namen: ['default'],
+    grund: 'Band über der Seite. Entfällt mit dem alten Einsatzrahmen, der es auch zeigt.',
+  },
+  {
+    pfad: 'auth/AuthContext',
+    namen: ['useAuth'],
+    grund: 'Wer angemeldet ist, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'auth/AnmeldungEndetHinweis',
+    namen: ['default'],
+    grund: 'Weg zum Erneuern der Anmeldung. Entfällt mit dem Menü der eigenen Stelle.',
+  },
+  {
+    pfad: 'erinnerung/ErinnerungAnlegen',
+    namen: ['ErinnerungAnlegenProvider'],
+    grund:
+      'Kürzel und Dialog für Erinnerungen, für beide Rahmen. Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'command-palette/CommandPaletteProvider',
+    namen: ['CommandPaletteProvider', 'useCommandPalette'],
+    grund: 'Die Sprungpalette bleibt, bis sie neu gebaut ist.',
+  },
 ];
+
+/** Fachordner, die Logik und alte Oberfläche mischen: Frei ist dort nur, was keine `.tsx` ist. */
+const FACHORDNER = /^(alarm|auth|command-palette|einsatz|erinnerung|hilfe|instanz)\//;
 
 const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);
 
@@ -137,7 +255,10 @@ function pruefe(pfad: string, text: string): string[] {
       const ziel = resolveImport(pfad, quelle);
       const isAntd = ziel === 'antd' || ziel.startsWith('antd/');
       if (isAntd && !isBaustein) report(knoten, `${quelle}: antd nur in bausteine/`);
-      if (/^(components|pages)(\/|$)|^theme\/tokens$/.test(ziel)) {
+      const isAlt =
+        /^(components|pages)(\/|$)|^theme\/tokens$/.test(ziel) ||
+        (FACHORDNER.test(ziel) && oberflaechen.has(ziel));
+      if (isAlt) {
         const erlaubt = UEBERGANG.find((u) => u.pfad === ziel)?.namen;
         if (!erlaubt || importedNames(knoten).some((n) => !erlaubt.includes(n)))
           report(knoten, `${quelle}: alte Teile nur nach UEBERGANG`);
@@ -187,9 +308,10 @@ const quellen = Object.entries(dateien)
   .map(([pfad, text]) => [pfad.replace(/^\/src\//, ''), text] as const);
 
 /** Alle Module des Frontends, nur die Namen. */
-const module = Object.keys(import.meta.glob('/src/**/*.{ts,tsx}')).map((pfad) =>
-  pfad.replace(/^\/src\//, '').replace(/\.tsx?$/, ''),
-);
+const modulpfade = Object.keys(import.meta.glob('/src/**/*.{ts,tsx}'));
+const moduleName = (pfad: string) => pfad.replace(/^\/src\//, '').replace(/\.tsx?$/, '');
+const module = modulpfade.map(moduleName);
+const oberflaechen = new Set(modulpfade.filter((pfad) => pfad.endsWith('.tsx')).map(moduleName));
 
 const SEITE = 'lebenslinie/kraefte/Probe.tsx';
 const BAUSTEIN = 'lebenslinie/bausteine/Probe.tsx';
@@ -266,6 +388,30 @@ describe('Importgrenze der Lebenslinie', () => {
     "import { suchTrefflaeche } from '../../components/CommandPaletteTrigger';",
   ])('meldet aus UEBERGANG nicht genannte Namen: %s', (text) => {
     expect(pruefe(SEITE, text)).toEqual([expect.stringContaining('UEBERGANG')]);
+  });
+
+  it.each([
+    "import Alarmleiste from '../../alarm/HandyLeiste';",
+    "import EinsatzLayout from '../../einsatz/EinsatzLayout';",
+    "import { BruchstelleListe } from '../../einsatz/spiegel/BruchstelleListe';",
+    "import FuehrungPaneel from '../../instanz/FuehrungPaneel';",
+    "import SitzungsListe from '../../auth/SitzungsListe';",
+    "import ErinnerungListe from '../../erinnerung/ErinnerungListe';",
+    "import CommandPalette from '../../command-palette/CommandPalette';",
+    "import HilfeKnopf from '../../hilfe/HilfeKnopf';",
+    "import { useErinnerungAnlegen } from '../../erinnerung/ErinnerungAnlegen';",
+    "const L = () => import('../../alarm/AlarmZone');",
+  ])('meldet alte Oberfläche aus den Fachordnern: %s', (text) => {
+    expect(pruefe(SEITE, text)).toEqual([expect.stringContaining('UEBERGANG')]);
+  });
+
+  it('lässt Logik der Fachordner und genannte Teile zu', () => {
+    const text = [
+      "import { istSpiegel } from '../../einsatz/schreibrecht';",
+      "import { fuehrungBeiKurz } from '../../instanz/fuehrungText';",
+      "import HelferWartenBand from '../../einsatz/HelferWartenBand';",
+    ].join('\n');
+    expect(pruefe(SEITE, text)).toEqual([]);
   });
 
   it('meldet style= außerhalb der Bausteine', () => {

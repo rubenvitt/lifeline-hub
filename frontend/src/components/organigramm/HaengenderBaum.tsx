@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { Sammelbanner, useRollen } from '../instrument';
 import { useDruckModus } from '../druck/useDruckModus';
-import { StandVeraltetHinweis } from '../SeitenZustand';
+import { StandVeraltetHinweis, type SeitenStandVeraltetProps } from '../SeitenZustand';
 import { IconChevronRechts, IconChevronRunter } from '../../icons';
 import type { BaumKnoten } from './baum';
 import { schleuse, wartendText } from './baumSchleuse';
@@ -76,7 +76,7 @@ interface Props<K extends BaumKnoten<K>> {
    * Hinweis steht in der Standzeile statt „Live“, neben einem wartenden Sammelbanner: die Zeile
    * hält ihre Höhe, sein Erscheinen schiebt den Baum unter dem Zeiger nicht.
    */
-  veraltet?: { onWiederholen: () => void };
+  veraltet?: SeitenStandVeraltetProps;
   wurzeln: readonly K[];
   /** Gemerkt werden die ZUGEklappten Schlüssel: alles startet offen, Neues steht offen da. */
   zugeklappt: ReadonlySet<string>;
@@ -229,6 +229,7 @@ export default function HaengenderBaum<K extends BaumKnoten<K>>(props: Props<K>)
           }}
         >
           <StandVeraltetHinweis
+            deckt={veraltet.deckt}
             onWiederholen={() => {
               // Glückt der Abruf, geht der Knopf; der Fokus bleibt im Bereich (WCAG 2.4.3).
               standRef.current?.focus({ preventScroll: true });

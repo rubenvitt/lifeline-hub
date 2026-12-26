@@ -671,7 +671,7 @@ function MaterialInhalt() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="material" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -1209,7 +1209,12 @@ function MaterialInhalt() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void emQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.material(einsatzId)]}
+              onWiederholen={() => void emQuery.refetch()}
+            />
+          )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Posten" />
           {!leerGeladen && (
             <MaterialVerdichtung

@@ -1,4 +1,5 @@
 import type { FetchStatus } from '@tanstack/react-query';
+import { istVerbindungsfehler } from '../offline/verbindung';
 import { ApiError } from './client';
 
 /**
@@ -13,6 +14,7 @@ export type AbrufZustand = 'daten' | 'laden' | 'fehler' | 'gesperrt';
 
 /** Die Felder einer Abfrage, aus denen der Zustand gelesen wird (`UseQueryResult` passt). */
 interface AbrufFelder {
+  data?: unknown;
   error: unknown;
   isError: boolean;
   isPending: boolean;
@@ -46,11 +48,41 @@ export function ohneStand(q: {
   return q.data === undefined && (q.isError || angehaltenOhneStand(q));
 }
 
+/**
+ * Tritt der Ladefehler an die Stelle des Inhalts? Ohne Stand, sobald nichts mehr lädt. Mit Stand
+ * nur nach einer Antwort des Servers: Ein Verbindungsfehler sagt nichts über die Daten auf dem
+ * Gerät, und ob der Browser den Abruf anhält oder scheitern lässt, ist Zufall (`offline/AGENTS.md`,
+ * „Ein Fehler mit Daten ist ein Stand“). Die Seite zeigt sie weiter, `Datenstand` sagt „offline“.
+ * Nach 403 und 404 hält der Cache nichts mehr (`raeumeNachRechteentzug`).
+ */
+export function isNichtGeladen(q: AbrufFelder): boolean {
+  if (angehaltenOhneStand(q)) return true;
+  return q.isError && (q.data === undefined || !istVerbindungsfehler(q.error));
+}
+
+/**
+ * Die Daten einer Abfrage, solange sie tragen: auch der vorgehaltene Stand nach einem
+ * Verbindungsfehler, aber keine Daten, die der Server abgelehnt hat (`isNichtGeladen`). Für Zähler,
+ * Marken und Sperren, die bei `undefined` schweigen.
+ */
+export function geladeneDaten<T>(q: AbrufFelder & { data: T | undefined }): T | undefined {
+  return isNichtGeladen(q) ? undefined : q.data;
+}
+
+/**
+ * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: am Verbindungsfehler
+ * gescheitert oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
+ * behaupten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“). Während eines neuen
+ * Versuchs bleibt die Antwort stehen, bis er gelingt.
+ */
+export function isStandVeraltet(q: AbrufFelder): boolean {
+  return q.data !== undefined && !isNichtGeladen(q) && (q.isError || q.fetchStatus === 'paused');
+}
+
 export function abrufZustand(q: AbrufFelder): AbrufZustand {
   if (q.error instanceof ApiError && q.error.status === 403) return 'gesperrt';
-  if (q.isError) return 'fehler';
   // Ohne Netz angehalten lädt nichts (LLH-2376): „lädt" stünde dort bis zum nächsten Netz.
-  if (angehaltenOhneStand(q)) return 'fehler';
+  if (isNichtGeladen(q)) return 'fehler';
   // `isPending`, nicht `isLoading`: in TanStack v5 ist `isLoading = isPending && isFetching`. Eine
   // pausierte Abfrage hätte sonst „Daten“, nämlich keine, und jede Zählung daraus behauptete „0“
   // (LFH-548, Review).

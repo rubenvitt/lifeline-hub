@@ -13,7 +13,9 @@ import type { AlarmQuellen } from './alarmZeile';
 
 /**
  * `fehler`: der Abruf ist gescheitert (Review LLH-1743). Ohne Daten heißt das „Stand
- * unvollständig“, nicht „lädt“; eine Antwort ohne Block `alarm` (älterer Server) ebenso.
+ * unvollständig“, nicht „lädt“; eine Antwort ohne Block `alarm` (älterer Server) ebenso. Mit
+ * altem Stand bleiben die Einträge stehen, und jede Quelle fehlt zusätzlich: Der Monitor hängt an
+ * EINEM Abruf, also ist nach seinem Scheitern keine Quelle aktuell.
  */
 export function alarmAusMonitor(
   lage: LagemonitorAnzeige | undefined,
@@ -27,7 +29,9 @@ export function alarmAusMonitor(
       auftraege: ohne,
       erinnerungen: ohne,
       nachforderungen: ohne,
-      vermisst: lage ? { zustand: 'daten', wert: lage.betroffene.vermisst } : ohne,
+      vermisst: lage
+        ? { zustand: 'daten', wert: lage.betroffene.vermisst, veraltet: fehler }
+        : ohne,
       kritisch: ohne,
       rueckmeldung: ohne,
       ausfall: null,
@@ -76,6 +80,9 @@ export function alarmAusMonitor(
           }
         : null,
   };
+  if (fehler) {
+    for (const q of Object.values(quellen)) if (q?.zustand === 'daten') q.veraltet = true;
+  }
   for (const q of aus) quellen[q] = { zustand: 'gesperrt' };
   return quellen;
 }

@@ -1,5 +1,7 @@
 import { useId, type KeyboardEvent } from 'react';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import { IconSchloss } from '../../icons';
+import { useBegin, WIRD_GESPEICHERT } from './akteEntwurf';
 import './Feld.css';
 
 interface FeldProps {
@@ -10,6 +12,15 @@ interface FeldProps {
   onWert: (wert: string) => void;
   /** Enter, mehrzeilig Strg+Enter. Verlassen, Tab und Klick daneben übernehmen nie (Regel 14). */
   onUebernehmen?: () => void;
+  /** Der Grund der Sperre, sichtbar neben dem Etikett. Lesbar und mit Tab erreichbar bleibt es. */
+  gesperrt?: string;
+  /** Der Grund aus `gesperrt` steht schon an der Taste daneben; hier nennt ihn nur das Vorlesen. */
+  grundDaneben?: boolean;
+  /**
+   * Gerade wird gespeichert, was hier steht: Es nimmt nichts an. Sichtbar sagt es die Speichertaste
+   * (`laeuftText`), damit keine Zeile dazukommt; hier nennt es nur das Vorlesen.
+   */
+  laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
   mehrzeilig?: boolean;
@@ -22,11 +33,17 @@ export function Feld({
   wert,
   onWert,
   onUebernehmen,
+  gesperrt,
+  grundDaneben,
+  laeuft,
   fehler,
   mehrzeilig = false,
   art = 'text',
 }: FeldProps) {
   const id = useId();
+  const begin = useBegin();
+  const grund = gesperrt || (laeuft ? WIRD_GESPEICHERT : undefined);
+  const isGrundSichtbar = Boolean(gesperrt) && !grundDaneben;
   const enter = { mehrzeilig, inZeile: false, istBeruehrung: false };
   const gemeinsam = {
     id,
@@ -34,23 +51,35 @@ export function Feld({
     value: wert,
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
-    'aria-describedby': fehler ? `${id}-fehler` : undefined,
+    'aria-describedby':
+      [grund && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
+    readOnly: Boolean(grund),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
-    onChange: (e: { target: { value: string } }) => onWert(e.target.value),
+    onChange: (e: { target: { value: string } }) => {
+      begin();
+      onWert(e.target.value);
+    },
     onKeyDown: (e: KeyboardEvent) => {
       if (!onUebernehmen) return;
       const isSenden = isSendeTaste(e.nativeEvent, enter);
       // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.
       if (isSenden || (!mehrzeilig && e.key === 'Enter' && e.repeat)) e.preventDefault();
-      if (isSenden) onUebernehmen();
+      if (isSenden && !grund) onUebernehmen();
     },
   };
 
   return (
     <div className="ll-feld">
-      <label htmlFor={id} className="ll-feld-name">
-        {name}
-      </label>
+      <span className="ll-feld-kopf">
+        <label htmlFor={id} className="ll-feld-name">
+          {name}
+        </label>
+        {grund && (
+          <span id={`${id}-grund`} className="ll-feld-grund" hidden={!isGrundSichtbar}>
+            <IconSchloss /> {grund}
+          </span>
+        )}
+      </span>
       {mehrzeilig ? (
         <textarea {...gemeinsam} rows={3} />
       ) : (

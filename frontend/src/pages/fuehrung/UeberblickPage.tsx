@@ -48,12 +48,14 @@ import {
   type Gliederungszeile,
   type Verteilungszeile,
 } from '../../components/instrument';
+import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import KachelGrenze from '../../components/KachelGrenze';
 import { KennungsLink } from '../../components/kennungsLink';
 import { anteil } from '../../components/instrument/Aufgliederung';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
-  angehaltenOhneStand,
+  geladeneDaten,
+  isNichtGeladen,
   schlechtesterZustand,
   type AbrufZustand,
 } from '../../api/abrufZustand';
@@ -67,44 +69,28 @@ import { listEinsatzMaterial } from '../../api/einsatzMaterial';
 import { listeEinheiten } from '../../api/einheiten';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
 import { ladeGefahrengebiete } from '../../api/gefahren';
-import { listeAuftraege } from '../../api/auftraege';
 import { listeNachforderungen } from '../../api/nachforderungen';
-import { listeOffeneErinnerungen } from '../../api/erinnerungen';
-import { ladeProgrammpunkte } from '../../api/programmpunkte';
 import { listeEtb } from '../../api/etb';
 import { holeRueckmeldungen, listeOffeneMeldungen } from '../../api/meldungen';
 import { useAuth } from '../../auth/AuthContext';
 import { ladeModulZaehler } from '../../api/modulZaehler';
 import { UNBESTAETIGT } from '../gefahren/beurteilung';
-import { pegelAbfrage } from '../../api/pegel';
-import { wetterAbfrage } from '../../api/wetter';
-import { unwetterLage } from '../../wetter/unwetter';
 import {
   PEGEL_NOTIZ_PLATZHALTER,
   PEGEL_STAND_UNBEKANNT,
   pegelNotizKurz,
 } from '../../pegel/pegelKennzahl';
-import { listeAbloesungen } from '../../api/abloesungen';
 import { listeEinheitenPerioden } from '../../api/kraefteZeitachse';
 import { findOhneSchicht } from '../../abloesung/ohneSchicht';
 import { useUhr } from '../../abloesung/useUhr';
-import { darfZaehlerZeigen } from '../../einsatz/useModulZaehler';
 import {
-  auftraegePfad,
   einheitenPfad,
   einsaetzePfad,
   einsatzModulPfad,
-  einsatzdatenPfad,
   einsatzabschnittePfad,
-  erinnerungenPfad,
   kraefteuebersichtPfad,
-  meldungenPfad,
   etbPfad,
   lageberichtePfad,
-  lagebesprechungPfad,
-  abloesungPfad,
-  pegelZielPfad,
-  wetterPegelPfad,
 } from '../../routing/deeplinks';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import {
@@ -114,16 +100,16 @@ import {
   statusKategorie,
 } from '../../theme/statusFarben';
 import { grundWort } from '../../kraefte/meldebildRaster';
+import { markenPfad, type Marke } from '../../fuehrung/naechsteMarken';
+import { useNaechsteMarken } from '../../fuehrung/useNaechsteMarken';
 import {
   abschnittGruende,
   abschnittZeilen,
   entscheidungenAuswahl,
   folgeText,
-  naechsteMarken,
   warnstufeKennzahlVon,
   ueberblickRechteText,
   type AbschnittZeile,
-  type Marke,
 } from './ueberblickDaten';
 import OffeneVorgaengePaneel from './OffeneVorgaengePaneel';
 import StartlistePaneel from './StartlistePaneel';
@@ -221,7 +207,7 @@ function zustandVon(freigaben: FreigabenStand, ...quellen: Quelle[]): Zustand {
     ...quellen.map(({ q, frei }): Zustand => {
       if (!frei) return freigaben === 'da' ? 'gesperrt' : freigaben;
       // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
-      if (q.isError || angehaltenOhneStand(q)) return 'fehler';
+      if (isNichtGeladen(q)) return 'fehler';
       if (q.isLoading) return 'laden';
       return 'daten';
     }),
@@ -282,11 +268,6 @@ export default function UeberblickPage() {
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
   });
-  // Programmpunkte der Veranstaltung (LLH-1570): kein Modul, wie der Einsatzkopf.
-  const programmQ = useQuery({
-    queryKey: einsatzKeys.programmpunkte(einsatzId),
-    queryFn: () => ladeProgrammpunkte(einsatzId),
-  });
   // Modulgrenze (LFH-669, Dateikopf): die Freigaben vor den Listen, jede gebundene Liste mit
   // `enabled` an ihrem Modul (Keys nach `PFAD_KEY` in `src/einsatz/modul.rs`).
   const freigabenQ = useQuery({
@@ -299,11 +280,7 @@ export default function UeberblickPage() {
   // Ein gescheiterter Neuabruf lässt die alten Freigaben gültig, wie auf der Lagekarte.
   // Ohne Netz angehalten ohne Stand: Fehler, kein endloses Laden (LLH-2376).
   const freigabenStand: FreigabenStand =
-    freigaben !== undefined
-      ? 'da'
-      : freigabenQ.isError || angehaltenOhneStand(freigabenQ)
-        ? 'fehler'
-        : 'laden';
+    freigaben !== undefined ? 'da' : isNichtGeladen(freigabenQ) ? 'fehler' : 'laden';
   const personalFrei = istKeyFreigegeben('personal', freigaben);
   const fahrzeugeFrei = istKeyFreigegeben('fahrzeuge', freigaben);
   const materialFrei = istKeyFreigegeben('material', freigaben);
@@ -351,11 +328,6 @@ export default function UeberblickPage() {
     queryFn: () => ladeGefahrengebiete(einsatzId),
     enabled: gefahrenFrei,
   });
-  const auftraegeQ = useQuery({
-    queryKey: einsatzKeys.auftraege(einsatzId),
-    queryFn: () => listeAuftraege(einsatzId),
-    enabled: auftraegeFrei,
-  });
   // Abschnitt „Nachforderungen“ der offenen Vorgänge (LLH-1078, LLH-1145): dasselbe Fach wie die
   // Modulseite; die Zahlen kommen aus dem Modulzähler, die Liste nennt nur die dringendsten.
   const nachforderungenQ = useQuery({
@@ -369,25 +341,23 @@ export default function UeberblickPage() {
     queryKey: einsatzKeys.modulZaehler(einsatzId),
     queryFn: () => ladeModulZaehler(einsatzId),
   });
-  // Nur offene (LFH-940): die Marken zeigen nur offene Fälligkeiten. Dasselbe Fach wie die offene
-  // Liste der Erinnerungsseite.
-  const erinnerungenQ = useQuery({
-    queryKey: einsatzKeys.erinnerungenPhase(einsatzId, 'offen'),
-    queryFn: () => listeOffeneErinnerungen(einsatzId),
-    enabled: erinnerungenFrei,
-  });
-  // Ablösungsmarken nur, wenn das Modul sichtbar und frei ist — sonst 403 und ein Seitenkanal über
-  // ausgeblendete Daten (dieselbe Prüfung wie `darfZaehlerZeigen`). Aus denselben Freigaben wie
-  // die übrigen Quellen: ein gescheiterter Neuabruf lässt sie gültig.
-  const abloesungSichtbar = darfZaehlerZeigen('abloesung', freigaben);
   // „Erwarteter Höchststand" führt auf „Wetter & Pegel", wenn das Modul frei ist, sonst auf die
   // Pflege (`pegelZielPfad`).
   const wetterPegelFrei = istKeyFreigegeben('wetter-pegel', freigaben);
-  const abloesungenQ = useQuery({
-    queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
-    queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
-    enabled: abloesungSichtbar,
+  // Die Quellen der Marken samt ihren Freigaben hält `useNaechsteMarken`; die Seite liest sie mit.
+  const {
+    auswahl: marken,
+    quellen,
+    frei,
+  } = useNaechsteMarken({
+    einsatzId,
+    freigaben,
+    naechsteLagebesprechung: einsatzQ.data?.naechste_lagebesprechung_at,
+    jetzt: jetzt.valueOf(),
   });
+  const { auftraege: auftraegeQ, erinnerungen: erinnerungenQ, abloesungen: abloesungenQ } = quellen;
+  const { pegel: pegelQ, programm: programmQ, wetter: wetterQ } = quellen;
+  const abloesungSichtbar = frei.abloesungen;
   // „n ohne Schicht ›“ (LLH-1312): dieselbe Menge wie das Segment der Seite Ablösung, aus
   // denselben Fächern (`findOhneSchicht`, Regel „Eine Heimat je Zahl“). Die Zeitachse gehört dem
   // Modul Einheiten: ohne dessen Freigabe keine Anfrage und kein Sprung.
@@ -397,19 +367,17 @@ export default function UeberblickPage() {
     queryFn: () => listeEinheitenPerioden(einsatzId),
     enabled: ohneSchichtFrei,
   });
-  // Nur ein erfolgreicher Abruf zählt (wie bei den Rückmeldungen): react-query behält `data` nach
-  // einem gescheiterten Neuabruf, der Sprung nennte sonst eine veraltete Zahl.
-  const ohneSchichtQuellenFehler = einheitenQ.isError || periodenQ.isError || abloesungenQ.isError;
+  // Wie bei den Rückmeldungen: Lehnt der Server ab, nennt der Sprung keine Zahl aus alten Daten;
+  // nach einem Verbindungsfehler trägt der vorgehaltene Stand weiter (`geladeneDaten`).
+  const einheitenOhneSchicht = geladeneDaten(einheitenQ);
+  const perioden = geladeneDaten(periodenQ);
+  const abloesungen = geladeneDaten(abloesungenQ);
   const ohneSchichtZahl = useMemo(
     () =>
-      ohneSchichtFrei &&
-      !ohneSchichtQuellenFehler &&
-      einheitenQ.data &&
-      periodenQ.data &&
-      abloesungenQ.data
-        ? findOhneSchicht(einheitenQ.data, periodenQ.data, abloesungenQ.data).length
+      ohneSchichtFrei && einheitenOhneSchicht && perioden && abloesungen
+        ? findOhneSchicht(einheitenOhneSchicht, perioden, abloesungen).length
         : null,
-    [ohneSchichtFrei, ohneSchichtQuellenFehler, einheitenQ.data, periodenQ.data, abloesungenQ.data],
+    [ohneSchichtFrei, einheitenOhneSchicht, perioden, abloesungen],
   );
   const etbQ = useQuery({
     queryKey: einsatzKeys.etbListe(einsatzId, ETB_ENTSCHEIDUNGEN),
@@ -428,10 +396,6 @@ export default function UeberblickPage() {
     queryFn: () => holeRueckmeldungen(einsatzId),
     enabled: rueckmeldungenFrei,
   });
-  const pegelQ = useQuery(pegelAbfrage(einsatzId));
-  // Unwettermarken nur bei freiem Modul — sonst 403 und ein Seitenkanal (LFH-663). Dieselbe
-  // Abfrage wie Modulseite und Rahmen, also kein zusätzlicher Abruf.
-  const wetterQ = useQuery({ ...wetterAbfrage(einsatzId), enabled: wetterPegelFrei });
 
   const einsatz = einsatzQ.data;
   /*
@@ -459,18 +423,16 @@ export default function UeberblickPage() {
   const abschnitte = abschnitteFrei ? abschnitteQ.data : undefined;
   const gefahren = gefahrenFrei ? gefahrenQ.data : undefined;
   const auftraege = auftraegeFrei ? auftraegeQ.data : undefined;
-  const erinnerungen = erinnerungenFrei ? erinnerungenQ.data : undefined;
   const etb = etbFrei ? etbQ.data : undefined;
-  // Nur ein erfolgreicher Abruf zählt: react-query behält `data` nach einem Fehler, das wäre eine
-  // stille Aussage über veraltete Daten.
-  const rueckmeldungen =
-    !rueckmeldungenFrei || rueckmeldungenQ.isError ? undefined : rueckmeldungenQ.data;
+  // Nach einer Ablehnung des Servers wäre `data` eine stille Aussage über veraltete Daten; nach
+  // einem Verbindungsfehler trägt der vorgehaltene Stand weiter, der Kopf sagt es.
+  const rueckmeldungen = rueckmeldungenFrei ? geladeneDaten(rueckmeldungenQ) : undefined;
 
   const warnstufe = useMemo(() => warnstufeKennzahlVon(gefahren ?? []), [gefahren]);
   const pegel = pegelQ.data;
   // Ohne Netz angehalten ohne Stand wie ein Ausfall: sonst hielte der Kopf den Platz für eine
   // Notiz, die nie kommt (LLH-2376).
-  const pegelOhneStand = pegelQ.isError || angehaltenOhneStand(pegelQ);
+  const pegelOhneStand = isNichtGeladen(pegelQ);
   const pegelNotiz = useMemo(
     () =>
       pegelOhneStand
@@ -495,39 +457,6 @@ export default function UeberblickPage() {
     [abschnitte, einheiten, personal, fahrzeuge, material, auftraege, rueckmeldungen],
   );
   const entscheidungen = useMemo(() => entscheidungenAuswahl(etb ?? [], jetzt), [etb, jetzt]);
-  // Ein Wetterfehler macht die Marken NICHT zum Fehlerzustand: dann fehlen nur die Unwettermarken,
-  // wie Zähler und Hinweis auch (design.md D8).
-  const wetterWarnungen = wetterPegelFrei && wetterQ.isSuccess ? wetterQ.data.warnungen : undefined;
-  const angekuendigtesUnwetter = useMemo(
-    () => unwetterLage(wetterWarnungen, jetzt.valueOf())?.angekuendigt ?? [],
-    [wetterWarnungen, jetzt],
-  );
-  const marken = useMemo(
-    () =>
-      naechsteMarken(
-        auftraege ?? [],
-        erinnerungen ?? [],
-        einsatz?.naechste_lagebesprechung_at,
-        jetzt,
-        pegel ?? [],
-        abloesungSichtbar ? (abloesungenQ.data ?? []) : [],
-        angekuendigtesUnwetter,
-        programmQ.data ?? [],
-        { meldungenFrei: rueckmeldungenFrei },
-      ),
-    [
-      auftraege,
-      erinnerungen,
-      einsatz?.naechste_lagebesprechung_at,
-      jetzt,
-      pegel,
-      abloesungSichtbar,
-      abloesungenQ.data,
-      angekuendigtesUnwetter,
-      programmQ.data,
-      rueckmeldungenFrei,
-    ],
-  );
 
   const qEinsatz: Quelle = { q: einsatzQ, frei: true };
   const qProgramm: Quelle = { q: programmQ, frei: true };
@@ -540,6 +469,29 @@ export default function UeberblickPage() {
   const qAuftraege: Quelle = { q: auftraegeQ, frei: auftraegeFrei };
   const qErinnerungen: Quelle = { q: erinnerungenQ, frei: erinnerungenFrei };
   const qEtb: Quelle = { q: etbQ, frei: etbFrei };
+  // Der Stand der Seite ist der älteste ihrer Quellen, nicht der des Einsatzkopfs. Eine gesperrte
+  // zählt nicht (ihr Cache kann einen Altstand tragen); Pegel und Wetter führen ihre eigene Uhrzeit.
+  const datenstand = gemeinsamerDatenstand(
+    zaehlerQ.dataUpdatedAt,
+    ...[
+      qEinsatz,
+      qProgramm,
+      qPersonal,
+      qFahrzeuge,
+      qMaterial,
+      qEinheiten,
+      qAbschnitte,
+      qGefahren,
+      qAuftraege,
+      qErinnerungen,
+      qEtb,
+      { q: nachforderungenQ, frei: nachforderungenFrei },
+      { q: meldungenOffenQ, frei: rueckmeldungenFrei },
+      { q: rueckmeldungenQ, frei: rueckmeldungenFrei },
+      { q: abloesungenQ, frei: abloesungSichtbar },
+      { q: periodenQ, frei: ohneSchichtFrei },
+    ].map(({ q, frei }) => (frei ? q.dataUpdatedAt : 0)),
+  );
   /** Beiwerk entfällt still, wenn sein Modul gesperrt ist; unbekannt bleibt es unbestimmt. */
   const ohneGesperrte = (...quellen: Quelle[]) =>
     quellen.filter((x) => x.frei || freigabenStand !== 'da');
@@ -713,27 +665,10 @@ export default function UeberblickPage() {
   const kurz = (s: string | null | undefined) =>
     zeitKurz(s, konventionen) || leereUhrzeit(konventionen);
   // Ohne Netz angehalten ohne Stand fehlen die Auftragstexte ebenso (LLH-2376).
-  const auftraegeFehlen = auftraegeFrei && (auftraegeQ.isError || angehaltenOhneStand(auftraegeQ));
+  const auftraegeFehlen = auftraegeFrei && isNichtGeladen(auftraegeQ);
 
-  /** Ziel einer Marke; die Lagebesprechung führt nur in ein freies Modul (LFH-888, LLH-1111). */
-  const markenZiel = (m: Marke): string | undefined =>
-    m.art === 'auftrag'
-      ? auftraegePfad(einsatzId, { auftrag: m.id ?? undefined })
-      : m.art === 'bestaetigung'
-        ? meldungenPfad(einsatzId, { meldung: m.id ?? undefined })
-        : m.art === 'erinnerung'
-          ? erinnerungenPfad(einsatzId, { erinnerung: m.id ?? undefined })
-          : m.art === 'pegelprognose'
-            ? pegelZielPfad(einsatzId, wetterPegelFrei)
-            : m.art === 'abloesung'
-              ? abloesungPfad(einsatzId, { ansicht: 'laufend' })
-              : m.art === 'unwetter'
-                ? wetterPegelPfad(einsatzId)
-                : m.art === 'programmpunkt'
-                  ? einsatzdatenPfad(einsatzId)
-                  : lagebesprechungGesperrt
-                    ? undefined
-                    : lagebesprechungPfad(einsatzId);
+  const markenZiel = (m: Marke) =>
+    markenPfad(einsatzId, m, { wetterPegelFrei, lagebesprechungGesperrt });
   const markenFarbe = (m: Marke) =>
     m.ton === 'alarm' ? rollen.alarmText : m.ton === 'achtung' ? rollen.achtungText : rollen.text;
 
@@ -816,7 +751,7 @@ export default function UeberblickPage() {
           />
         }
         meta={kopfLage}
-        dataUpdatedAt={einsatzQ.dataUpdatedAt}
+        dataUpdatedAt={datenstand}
         // Bedingt übergeben: ein JSX-Element ist immer truthy und hinterließe ein leeres `div` mit
         // Außenabstand.
         hinweis={

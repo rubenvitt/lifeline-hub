@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
+import { QuittungPlatz, QuittungProvider, useDismissQuittung, useQuittung } from './Quittung';
 
 type Angaben = Parameters<ReturnType<typeof useQuittung>>[0];
 
@@ -13,11 +13,21 @@ function Ausloeser({ name, quittung }: { name: string; quittung: Angaben }) {
   );
 }
 
+function Weiter() {
+  const dismiss = useDismissQuittung();
+  return (
+    <button type="button" onClick={() => dismiss?.()}>
+      weiterschreiben
+    </button>
+  );
+}
+
 function zeige(erste: Angaben, zweite: Angaben = { text: 'zweite' }) {
   render(
     <QuittungProvider>
       <Ausloeser name="eins" quittung={erste} />
       <Ausloeser name="zwei" quittung={zweite} />
+      <Weiter />
       <QuittungPlatz />
     </QuittungProvider>,
   );
@@ -123,6 +133,17 @@ describe('Quittung', () => {
     await act(async () => scheitern());
     expect(status()).toHaveTextContent('erste');
     expect(screen.getByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
+  });
+
+  test('Weiterschreiben schiebt sie weg, ein gescheitertes Zurücknehmen nicht', async () => {
+    zeige({ text: 'erste' }, { text: 'zweite', zuruecknehmen: () => Promise.reject(new Error()) });
+    await druecke('eins');
+    await druecke('weiterschreiben');
+    expect(status()).toBeEmptyDOMElement();
+    await druecke('zwei');
+    await druecke('Zurücknehmen');
+    await druecke('weiterschreiben');
+    expect(status()).toHaveTextContent('zweite');
   });
 
   describe('gibt den Fokus nur zurück, wenn er mit ihr verschwindet', () => {

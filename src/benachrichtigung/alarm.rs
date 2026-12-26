@@ -13,10 +13,13 @@
 //! geschrieben ist, entsteht er schon erledigt ([`reconcile_neue_tx`]).
 
 use super::repo::{self, Zeile};
-use super::BenachrichtigungBezugTyp;
+use super::{BenachrichtigungArt, BenachrichtigungBezugTyp, TakeoverReference};
+use crate::einsatz::Einsatz;
 use crate::error::AppError;
+use crate::instanz::signatur::UHR_TOLERANZ_S;
 use crate::uebernahme::UebernahmeBezugTyp;
-use sqlx::SqliteConnection;
+use chrono::{Duration, Utc};
+use sqlx::{SqliteConnection, SqlitePool};
 
 /// Die Bezüge, unter denen sich der Alarm einer Sache meldet, die sich übernehmen lässt.
 pub(super) const UEBERNEHMBAR: [BenachrichtigungBezugTyp; 5] = [
@@ -31,6 +34,81 @@ pub(super) fn is_uebernehmbar(typ: BenachrichtigungBezugTyp) -> bool {
     UEBERNEHMBAR.contains(&typ)
 }
 
+/// Alarmarten, deren Ende der Server nicht einträgt. Nur sie enden mit „Gesehen“ (Spec Lebenslinie,
+/// Regel 22), sonst stünden sie ewig offen; jede andere bleibt bis `erledigt_at`:
+/// - `FuehrungUngueltig` meldet etwas Abgeschlossenes: Die Übernahme ist schon verworfen oder
+///   aufgehoben, und es führt, wer vorher geführt hat. Danach endet nichts mehr.
+/// - `Unwetter` erkennt der Browser und meldet es nie hierher. Dort bleibt es offen, bis die
+///   Warnung endet (`frontend/src/wetter/offeneUnwetter.ts`).
+const ENDET_MIT_GESEHEN: [BenachrichtigungArt; 2] = [
+    BenachrichtigungArt::FuehrungUngueltig,
+    BenachrichtigungArt::Unwetter,
+];
+
+/// Ob ein Alarm der Art in diesem Einsatz mit „Gesehen“ endet. Ändert sich seine Ursache hier nicht
+/// mehr, tut das jeder: im abgeschlossenen Einsatz und am Spiegel, dessen Abgleich beendet ist. Am
+/// laufenden Spiegel nicht, dort kommt das Ende mit dem Stand ([`is_vorbei_am_spiegel`]).
+pub fn ends_when_seen(art: BenachrichtigungArt, einsatz: &Einsatz) -> bool {
+    !einsatz.ist_aktiv()
+        || (einsatz.spiegel.spiegel_ist && einsatz.spiegel.spiegel_beendet_at.is_some())
+        || ENDET_MIT_GESEHEN.contains(&art)
+}
+
+/// Ob ein Alarm an diesem Spiegel vorbei ist, obwohl `erledigt_at` leer ist: Das trägt nur ein
+/// Schreibweg ein, und den gibt es dort nicht. Die Sache selbst kommt aber mit dem Abgleich, auch
+/// ihre Bestätigung. Geschrieben wird nichts: Hinkt der Stand hinter dem Alarm her, steht dieser mit
+/// der nächsten Lieferung wieder da. Ein Einsatz, der hier geführt wird, ist nie „vorbei“.
+///
+/// Gerufen hat die Uhr des Führers. Geht die eigene nach, liegt die Frist hier noch vorn, obwohl er
+/// zu Recht ruft: Als fällig gilt deshalb auch, was es binnen [`UHR_TOLERANZ_S`] wird, der größten
+/// Abweichung, mit der die Kopplung noch arbeitet. Erst eine weiter verschobene Frist beendet ihn.
+/// Grenze: Steht die Zeile dann noch da, zeigt sie der Spiegel schon bis zu [`UHR_TOLERANZ_S`] vor
+/// der neuen Fälligkeit wieder.
+pub(crate) async fn is_vorbei_am_spiegel(
+    pool: &SqlitePool,
+    einsatz: &Einsatz,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+) -> Result<bool, AppError> {
+    if !einsatz.spiegel.spiegel_ist {
+        return Ok(false);
+    }
+    let bezuege = load_uebernehmbar(pool, einsatz.id, typ, bezug_id).await?;
+    if typ == BenachrichtigungBezugTyp::SchichtplanWechsel {
+        // Genannt sind nur laufende Schichten.
+        return Ok(bezuege.is_empty());
+    }
+    let Some(bezug) = bezuege.first() else {
+        return Ok(false);
+    };
+    let bis = crate::zeit::formatiere_utc(Utc::now() + Duration::seconds(UHR_TOLERANZ_S));
+    let mut conn = pool.acquire().await?;
+    Ok(!has_ursache_tx(&mut conn, bezug.reference_type, bezug_id, &bis).await?)
+}
+
+/// Ob die Sache noch einen Alarm begründet; das weiß ihr Fachmodul.
+async fn has_ursache_tx(
+    conn: &mut SqliteConnection,
+    typ: UebernahmeBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    match typ {
+        UebernahmeBezugTyp::Meldung => {
+            crate::meldung::repo::has_alarm_ursache_tx(conn, bezug_id).await
+        }
+        UebernahmeBezugTyp::Auftrag => {
+            crate::auftrag::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await
+        }
+        UebernahmeBezugTyp::Abloesung => {
+            crate::abloesung::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await
+        }
+        UebernahmeBezugTyp::Person => {
+            crate::person::repo::has_alarm_ursache_tx(conn, bezug_id).await
+        }
+    }
+}
+
 /// Gleicht die Alarme zum Bezug mit dem Stand der Transaktion ab: ist ihre Ursache weg, sind sie
 /// für alle erledigt, auch die schon gesehenen; besteht sie, ist der jüngste jedes Empfängers
 /// offen. „Gesehen“ bleibt, wie es ist, und es ruft nichts.
@@ -43,23 +121,12 @@ pub async fn reconcile_tx(
 ) -> Result<(), AppError> {
     // Alarme von davor gehören nicht zu dieser Sache.
     let mut seit = Some(String::new());
-    let besteht = match typ {
-        UebernahmeBezugTyp::Meldung => {
-            crate::meldung::repo::has_alarm_ursache_tx(conn, bezug_id).await?
-        }
-        UebernahmeBezugTyp::Auftrag => {
-            crate::auftrag::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await?
-        }
-        UebernahmeBezugTyp::Abloesung => {
-            // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
-            reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
-            seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
-            crate::abloesung::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await?
-        }
-        UebernahmeBezugTyp::Person => {
-            crate::person::repo::has_alarm_ursache_tx(conn, bezug_id).await?
-        }
-    };
+    if typ == UebernahmeBezugTyp::Abloesung {
+        // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
+        reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
+        seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
+    }
+    let besteht = has_ursache_tx(conn, typ, bezug_id, jetzt).await?;
     let typ = bezug_typ(typ);
     if !besteht {
         return settle_bezug_tx(conn, einsatz_id, typ, bezug_id, jetzt).await;
@@ -240,6 +307,46 @@ async fn reconcile_wechsel_tx(
             .await?;
     }
     Ok(())
+}
+
+/// Was sich zu einem Alarm übernehmen lässt: die Sache selbst, bei einem gebündelten Wechsel jede
+/// laufende Schicht seines Zeitpunkts.
+pub(crate) async fn load_uebernehmbar(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+) -> Result<Vec<TakeoverReference>, AppError> {
+    let reference_type = match typ {
+        BenachrichtigungBezugTyp::Meldung => UebernahmeBezugTyp::Meldung,
+        BenachrichtigungBezugTyp::Auftrag => UebernahmeBezugTyp::Auftrag,
+        BenachrichtigungBezugTyp::Abloesung | BenachrichtigungBezugTyp::SchichtplanWechsel => {
+            UebernahmeBezugTyp::Abloesung
+        }
+        BenachrichtigungBezugTyp::Person => UebernahmeBezugTyp::Person,
+        _ => return Ok(Vec::new()),
+    };
+    let ids = if typ == BenachrichtigungBezugTyp::SchichtplanWechsel {
+        sqlx::query_scalar(concat!(
+            "SELECT a.id FROM einsatz_abloesung a \
+             WHERE a.einsatz_id = ? AND a.status = 'laufend' AND a.faellig_laut_plan = 1 AND ",
+            crate::abloesung::schichtplan::kopplung::wechselminute_sql!(),
+            " = ? ORDER BY a.id",
+        ))
+        .bind(einsatz_id)
+        .bind(bezug_id)
+        .fetch_all(pool)
+        .await?
+    } else {
+        vec![bezug_id]
+    };
+    Ok(ids
+        .into_iter()
+        .map(|reference_id| TakeoverReference {
+            reference_type,
+            reference_id,
+        })
+        .collect())
 }
 
 /// Macht die nicht erledigten Alarme zum Bezug bei allen Empfängern wieder ungesehen und liefert

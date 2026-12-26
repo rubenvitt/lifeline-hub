@@ -8,7 +8,7 @@
 .ll-tafel-flaeche {
   display: flex;
   align-items: flex-start;
-  gap: calc(var(--ll-b) * 0.75);
+  gap: max(var(--ll-b) * 0.75, var(--ll-a));
   padding: calc(var(--ll-b) * 0.25);
   overflow-x: auto;
   scroll-snap-type: x proximity;
@@ -18,7 +18,7 @@
 .ll-tafel-spalte {
   display: grid;
   flex: 1 0 calc(var(--ll-b) * 15.5);
-  gap: calc(var(--ll-b) * 0.4);
+  gap: var(--ll-a);
   align-content: start;
   min-width: 0;
   scroll-snap-align: start;

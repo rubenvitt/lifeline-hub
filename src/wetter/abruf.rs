@@ -406,6 +406,7 @@ pub async fn anzeige(
     let Some((lat, lon)) = ort.filter(|(lat, lon)| lat.is_finite() && lon.is_finite()) else {
         let anzeige = WetterAnzeige {
             ort: None,
+            ort_seit: None,
             warnungen: WetterWarnungen {
                 zustand: WetterTeilZustand::KeinOrt,
                 abgerufen_at: None,
@@ -490,6 +491,7 @@ pub async fn anzeige(
     (
         WetterAnzeige {
             ort: wetter_ort,
+            ort_seit: None,
             warnungen,
             vorhersage,
             aktuell,

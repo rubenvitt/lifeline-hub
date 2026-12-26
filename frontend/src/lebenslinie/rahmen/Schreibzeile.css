@@ -1,0 +1,293 @@
+/* Schreibzeile: am Rechner eine Zeile, sonst auf Druck. Ihre Zellen liegen im Raster von
+   `.ll-rahmen-unten` (`Rahmen.css`), dritte Zeile. */
+.ll-schreibzeile {
+  display: contents;
+}
+
+/* Am Tablet beginnt rechts unter ihr „Schließen“; seine Spalte gehört hier der Zeile. */
+.ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-schreibzeile {
+  display: flex;
+  grid-area: 3 / 1 / auto / -1;
+}
+
+.ll-schreibzeile-felder,
+.ll-schreibzeile-tasten,
+.ll-eintragen-entwurf {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--ll-reihe);
+  background: var(--ll-rahmen);
+}
+
+/* Die Linie liegt über der Zeile statt neben ihr: Mit Handschuh füllen die Felder die ganze Höhe. */
+.ll-rahmen-unten:has(> .ll-schreibzeile, > .ll-eintragen-reihe)::before {
+  z-index: 4;
+  grid-area: 3 / 1 / auto / -1;
+  align-self: start;
+  border-block-start: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-schreibzeile-felder {
+  flex: 1;
+  grid-area: 3 / 1;
+  gap: var(--ll-a);
+  min-width: 0;
+  padding-inline: calc(var(--ll-b) * 0.6) var(--ll-a);
+}
+
+.ll-schreibzeile-tasten {
+  grid-area: 3 / 2;
+  padding-inline-end: calc(var(--ll-b) * 0.6);
+}
+
+.ll-eintragen-entwurf {
+  grid-area: 3 / 1 / auto / 3;
+  padding-inline: calc(var(--ll-b) * 0.6);
+  color: var(--ll-neben);
+}
+
+.ll-schreibfeld {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+}
+
+.ll-schreibfeld > :is(span, label) {
+  flex: none;
+  color: var(--ll-neben);
+}
+
+.ll-schreibfeld-zeit > .ll-feld-eingabe {
+  width: 5.5em;
+}
+
+.ll-schreibfeld-partei {
+  flex: 0 1 12em;
+  min-width: 8em;
+}
+
+.ll-schreibfeld-text {
+  flex: 1 1 8em;
+}
+
+/* `:read-only` in `Feld.css` trifft auch eine Auswahl. */
+.ll-schreibfeld > select.ll-feld-eingabe {
+  border-color: var(--ll-rand);
+  background: var(--ll-tief);
+  cursor: pointer;
+}
+
+.ll-schreibfeld > select[aria-disabled] {
+  border-color: transparent;
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.ll-schreibfeld-platz {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ll-schreibfeld-stapel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* In der Zeile wächst der Text nach oben über die Seite, die Zeile bleibt gleich hoch. */
+.ll-schreibzeile .ll-schreibfeld-platz {
+  position: relative;
+  z-index: 5; /* über der Linie der Zeile */
+  height: var(--ll-ziel);
+}
+
+.ll-schreibzeile .ll-schreibfeld-stapel {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.ll-schreibzeile textarea.ll-feld-eingabe {
+  height: var(--ll-ziel);
+  min-height: var(--ll-ziel);
+  padding-block: calc((var(--ll-ziel) - 1.3em) / 2 - 1px);
+  line-height: 1.3;
+  resize: none;
+}
+
+/* Mit Handschuh reichen die Felder bis an den Rand der Zeile. */
+.ll-schreibzeile .ll-feld-eingabe:focus-visible {
+  outline-offset: -2px;
+}
+
+.ll-schreibzeile textarea.ll-feld-eingabe:focus {
+  height: auto;
+  max-height: 40dvh;
+  field-sizing: content;
+}
+
+.ll-schreibzeile-hinweise {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.2em;
+  padding: 0.3em calc(var(--ll-b) * 0.65);
+}
+
+.ll-schreibzeile .ll-schreibzeile-hinweise {
+  border: 1px solid var(--ll-rand);
+  border-block-end: 0;
+  background: var(--ll-hoch);
+}
+
+.ll-schreibzeile-fehler {
+  font-weight: 600;
+}
+
+/* Als Blatt: Etikett über dem Feld, der Hinweis unter dem Text. */
+.ll-schreibblatt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll-schreibblatt > .ll-schreibfeld {
+  flex: 1 1 8em;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2em;
+}
+
+.ll-schreibblatt > .ll-schreibfeld-text {
+  flex-basis: 100%;
+}
+
+.ll-schreibblatt .ll-schreibfeld > .ll-feld-eingabe {
+  width: 100%;
+}
+
+.ll-schreibblatt .ll-schreibzeile-hinweise {
+  order: 1;
+  padding-inline: 0;
+}
+
+/* Handy quer und kleiner: Der Text passt ganz zwischen Titel und Taste. */
+@media (max-height: 600px) {
+  .ll-schreibblatt textarea.ll-feld-eingabe {
+    height: var(--ll-ziel);
+    min-height: var(--ll-ziel);
+  }
+}
+
+/* „Eintragen“, wo die Zeile nicht ständig steht. */
+.ll-eintragen {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  box-sizing: border-box;
+  min-width: var(--ll-ziel);
+  margin: 0;
+  padding: 0 calc(var(--ll-b) * 0.6);
+  border: 0;
+  border-radius: 0;
+  background: var(--ll-rahmen);
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ll-eintragen:hover,
+.ll-eintragen[aria-expanded='true'] {
+  background: var(--ll-hoch);
+}
+
+.ll-eintragen:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+/* Ein begonnener oder abgelehnter Entwurf, wo kein Wort dafür Platz hat; abgelehnt mit Dreieck und in
+   der Farbe der Störung. */
+.ll-eintragen[data-stand] > .lfh-icon svg {
+  outline: 2px solid var(--ll-text);
+  outline-offset: 2px;
+}
+
+.ll-eintragen[data-stand='abgelehnt'] > .lfh-icon svg {
+  outline-color: var(--ll-rottext);
+  color: var(--ll-rottext);
+}
+
+.ll-eintragen-linie,
+.ll-eintragen-leiste {
+  border-block-start: 1px solid var(--ll-fuge);
+  border-inline-start: 1px solid var(--ll-fuge);
+}
+
+.ll-eintragen-linie {
+  grid-area: 2 / 3;
+}
+
+.ll-eintragen-reihe {
+  grid-area: 3 / 3;
+  min-height: var(--ll-reihe);
+}
+
+.ll-eintragen-leiste {
+  grid-area: 4 / 3;
+  flex-direction: column;
+  gap: calc(var(--ll-b) * 0.2);
+  min-width: max(6.8em, var(--ll-ziel)); /* „Schließen“ ist breiter: Beim Wechsel rückt nichts. */
+  font-size: var(--ll-leiste);
+  line-height: 1;
+}
+
+.ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten {
+  padding-inline-end: var(--ll-a);
+}
+
+.ll-eintragen-leiste > .lfh-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+/* Zwischen „Überblick“ und „Bereiche“, gleich breit wie sie. */
+.ll-bereiche-unten > .ll-eintragen-leiste {
+  flex: 1 1 0;
+  border: 0;
+  background: none;
+  color: var(--ll-neben);
+}
+
+/* Handy ohne Zeitlinie: Sechs Wörter passen nur nebeneinander, wenn jedes seine Breite bekommt. */
+@media (max-width: 767.98px) {
+  .ll-rahmen-unten > .ll-eintragen-leiste {
+    min-width: 48px;
+    padding-inline: 2px;
+  }
+
+  .ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten {
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten > .ll-bereich {
+    flex: 1 1 auto;
+    min-width: min(48px, 13.5vw);
+    padding-inline: 2px;
+  }
+}
+
+/* Unter 360 px bleibt nur das Zeichen; der Name steht im `aria-label`. */
+@media (max-width: 359.98px) {
+  .ll-rahmen-unten > .ll-eintragen-leiste > span:last-child {
+    display: none;
+  }
+}

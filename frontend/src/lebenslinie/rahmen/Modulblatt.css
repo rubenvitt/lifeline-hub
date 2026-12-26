@@ -1,0 +1,51 @@
+.ll-modulblatt-spalten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10.8em, 100%), 1fr));
+  gap: var(--ll-b) calc(var(--ll-b) * 1.2);
+  align-items: start;
+}
+
+/* Im Blick heißt mit seinem Rand: Das Blatt rollt beim Öffnen sonst um den Innenabstand. */
+.ll-modulblatt-spalten > section {
+  scroll-margin-block: 2em;
+}
+
+.ll-modulblatt-bereich {
+  margin: 0;
+  padding: 0 0.6em 0.3em;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ll-modulblatt-hinweis {
+  margin: 0;
+  padding-inline: 0.6em;
+  color: var(--ll-neben);
+}
+
+/* Dieselbe Strichelung wie in der Ortszeile, der Satz darüber erklärt beide. */
+.ll-punkt[data-nicht-geladen] .ll-punkt-name {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 0.25em;
+}
+
+.ll-modulblatt-wahl {
+  padding-block-end: var(--ll-a);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-modulblatt-mehr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+  padding-block-start: var(--ll-a);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+@media (max-width: 767.98px) {
+  .ll-modulblatt-spalten {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

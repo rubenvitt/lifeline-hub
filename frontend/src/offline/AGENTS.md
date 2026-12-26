@@ -166,6 +166,53 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Bestandstests rot.
 - **Ein Fehler mit Daten ist ein Stand.** Fällt der Server im Tab weg, behalten die Queries
   auf `error` ihren letzten Stand. Nur `success` zu schreiben nähme ihn von der Platte.
+  Ebenso nach einem Neuladen ohne Server: Der Browser hält sich für verbunden, jeder Abruf
+  scheitert nach rund 3 s, statt anzuhalten. Deshalb tritt ein Ladefehler nur nach
+  `isNichtGeladen` (`api/abrufZustand.ts`) an die Stelle des Inhalts, nie nach `isError`: ohne
+  Daten immer, mit Daten nur nach einer Antwort des Servers (403, 404, 500, eigene 503), nicht nach
+  einem `istVerbindungsfehler`. Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
+  andere fängt der Rahmen (`einsatz/einsatzStand.guard.test.ts`). Ein Hinweis „Stand womöglich
+  veraltet“ ÜBER den Daten darf an `isError` hängen.
+- **Alter Stand bleibt lesbar, täuscht aber nie Ruhe oder Aktualität vor.** Die Alarmzeile zeigt
+  seine Einträge weiter und führt die Quelle zugleich als fehlend (`isStandVeraltet`, gescheitert wie
+  angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über
+  `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
+  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Seiten der Organisation
+  (Einsatzliste, Planungen, Verwaltung) zählt er nicht mit: Sie setzen bei `isError` mit Daten
+  selbst `SeitenStandVeraltet`. Eine Seite des Einsatzes baut ihn nur selbst ein, wenn er näher an
+  ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
+  Kopf schweigt nur für diese. Bleibt eine Fläche verborgen montiert (Reiter), steht sie in
+  `HinweisFlaeche` (`components/standHinweis.ts`): Ein Hinweis, den niemand sieht, deckt nichts.
+  Was nur der Einsatzrahmen abfragt, trägt `FRAME_QUERY` (`api/frameQuery.ts`) und zählt erst nach
+  dem zweiten vergeblichen Versuch in Folge, sonst blitzte der Hinweis auf jeder Seite auf; eine
+  Abfrage der Seite zählt sofort. Wächter: `einsatz/frameQuery.guard.test.tsx`. Der Datenstand
+  eines Kopfs mit mehreren Quellen ist `gemeinsamerDatenstand`.
+- **Öffnet der Live-Strom erst nach einem Fehlversuch** oder nach der Schonfrist von 8 s, gleicht
+  er voll ab, samt Freigaben und Einstellungen (`live/useEinsatzLiveStream.ts`): Die Abrufe des
+  Kaltstarts sind dann mit gescheitert oder schon älter, und kein Ereignis holte sie nach.
+- **Erholung nach einem Verbindungsfehler** (`live/erholung.ts`): Die Nachlieferung des Stroms bringt
+  nur, was sich geändert hat; ein gescheiterter Abruf bliebe still alt. Deshalb lädt jedes `open`,
+  jedes Ereignis des Stroms (auch der Herzschlag) und jeder gelungene Abruf die beobachteten Abfragen
+  des Einsatzes nach, die an einem `istVerbindungsfehler` stehen, samt Freigaben und Einstellungen,
+  gebündelt in einem Fenster. Ein Scheitern löst nie einen Abruf aus, vergebliche Versuche wachsen
+  auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
+- **Ohne Live-Strom keine Ruhe:** Ist er unterbrochen (`useLiveUnterbrochen`, dieselbe Schwelle wie
+  OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
+  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Ein Aufbau, der nach
+  8 s weder geöffnet hat noch gescheitert ist, zählt ebenso, auch der erste.
+- **Neu verbinden nach einem geschlossenen Strom** (`live/liveVerbindung.ts`): Der erste gelungene
+  Abruf nach dem Ausfall zieht den Versuch vor, statt bis zu 45 s zu warten, einmal je Ausfall. Den
+  Ausfall meldet ein gescheiterter Abruf oder die Sitzungsprobe der Leitung (Netzfehler, 502, 503,
+  504, auch die eigene 503). Der Mindestabstand zum letzten Versuch (5 s) verdoppelt sich mit jedem
+  Vorzug bis 20 s: Ein schwankender Server wird nicht überrannt, und kommt er zurück, steht der Strom
+  bald wieder. Von vorn beginnt er nach dem ersten Herzschlag eines Stroms oder wenn der Server 30 s
+  lang nicht antwortete.
+- **Was nur die Person auslöst, lädt nie von selbst:** Schreibt der Server einen Abruf ins
+  Zugriffsprotokoll oder ist die Antwort ein Druckbeleg, steht der Key in `MANUAL_ONLY_KEYS`
+  (`api/queryKeys.ts`). Der Client setzt ihm `meta.manualOnly`, ohne Retry, Fokus- und
+  Netzwechsel-Neuladen; Erholung und Vollabgleich lassen ihn aus. Den alten Stand kennzeichnet der
+  Hinweis, neu lädt nur „Erneut abrufen“. Eine neue protokollierte GET-Route kommt in denselben
+  Zug in `tests/zugriffsprotokoll_guard.rs` und `api/manualOnly.guard.test.ts`.
 - **Gelöscht wird Speicher und Platte** bei Abmelden, 401 (über `logout()`) und
   Benutzerwechsel (`offline/lagebildSitzung.ts`). Eine **401 im Betrieb** (LLH-1770,
   `auth/AGENTS.md`, „Sitzung beendet im Betrieb“) löscht sofort nur die Platte
@@ -229,7 +276,8 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   einer der Mengen `PLATTE` (IndexedDB, `localStorage`) oder `TAB` (`sessionStorage`), sonst
   bliebe er bei einer unterbrochenen Sitzung liegen (LLH-2012, derselbe Guard).
 - **Grundsatz:** Was der Server wieder liefern kann, geht bei jedem Ausgang (Quittungen,
-  Ortscache, Erfassungswerte). Was nur auf dem Gerät liegt (ETB-Entwürfe), überlebt ein
+  Ortscache, Erfassungswerte). Was nur auf dem Gerät liegt (ETB-Entwürfe) oder
+  bei einem Ausfall fehlte (gemerkte Unwetterwarnungen, `clearWarnungen`), überlebt ein
   Sitzungsende, gebunden an `benutzer_id` und ohne angemeldeten Besitzer höchstens 24 h. Die
   Offline-Queue bleibt bei jedem Ausgang. Geräte-Einstellungen ohne Personenbezug bleiben.
 - **Zeilen eines früheren Gerätekontos** übernimmt nur eine neue Gerätesitzung derselben Stelle

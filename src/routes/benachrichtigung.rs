@@ -7,6 +7,7 @@
 //! GET  /api/incidents/{id}/notifications     — Verlauf samt Zahl der ungelesenen Eingänge
 //!                                                    (LLH-1143, design.md D3)
 //! POST /api/incidents/{id}/notifications/read — „alle gelesen“ bis `bis_id` (D4)
+//! GET  /api/incidents/{id}/alarms            — offene Alarme, auch gesehene, ohne Fenster
 //! GET  /api/incidents/{id}/notification-defaults — Vorgabe je Funktion (LLH-1421, D4)
 //! PUT  /api/incidents/{id}/notification-defaults/{art} — Vorgabe einer Art setzen
 //!
@@ -20,6 +21,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::benachrichtigung;
+use crate::benachrichtigung::alarm::{ends_when_seen, is_vorbei_am_spiegel, load_uebernehmbar};
 use crate::benachrichtigung::aufloesung::Leserecht;
 use crate::benachrichtigung::repo::{self, Zeile};
 use crate::benachrichtigung::vorgabe::{
@@ -27,7 +29,7 @@ use crate::benachrichtigung::vorgabe::{
 };
 use crate::benachrichtigung::{
     text, BenachrichtigungAnzeige, BenachrichtigungArt, BenachrichtigungEreignis,
-    BenachrichtigungStufe, BenachrichtigungVerlauf, Bezug,
+    BenachrichtigungStufe, BenachrichtigungVerlauf, Bezug, OpenAlarm, OpenAlarms,
 };
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzVerwaltungszugriff};
 use crate::error::AppError;
@@ -37,7 +39,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
 use sqlx::SqlitePool;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use utoipa::ToSchema;
 
 /// Filter der Liste.
@@ -333,6 +336,82 @@ pub async fn verlauf(
     Ok(Json(BenachrichtigungVerlauf {
         eintraege,
         ungelesen,
+    }))
+}
+
+/// GET /api/incidents/{id}/alarms — die offenen Alarme des Nutzers in diesem Einsatz (Spec
+/// Lebenslinie, Regel 22), je Sache einer, auch die schon gesehenen: Verlauf und Nachreichen enden
+/// nach 200 Zeilen bzw. 12 h, ein Alarm dahinter verschwände still. Ein eigenes Zeitfenster hat die
+/// Abfrage nicht; es begrenzt sie nur [`repo::aufraeumen`], das den nicht erledigten Alarm einer
+/// übernehmbaren Sache im laufenden, hier geführten Einsatz stehen lässt und alles andere nach 24 h
+/// abräumt, also auch am Spiegel. Dort entscheidet der gelieferte Stand, ob ein Alarm vorbei ist
+/// ([`is_vorbei_am_spiegel`]). Was der Nutzer nicht (mehr) lesen darf, fehlt und zählt nicht.
+pub async fn offene_alarme(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff,
+) -> Result<Json<OpenAlarms>, AppError> {
+    let ctx = ctx.0;
+    let mut zeilen =
+        repo::nicht_erledigte_alarme(&state.pool, ctx.benutzer.id, ctx.einsatz.id).await?;
+    zeilen.retain(|z| z.quittiert_at.is_none() || !ends_when_seen(z.art, &ctx.einsatz));
+    if zeilen.is_empty() {
+        return Ok(Json(OpenAlarms {
+            entries: Vec::new(),
+            total: 0,
+            unseen: 0,
+        }));
+    }
+    let recht = Leserecht::laden(&state.pool, ctx.einsatz.id).await?;
+    // Je Sache die jüngste Zeile und die ungesehenen früheren.
+    let mut sachen: Vec<(Zeile, Vec<i64>)> = Vec::new();
+    let mut stelle = HashMap::new();
+    let mut vorbei = HashSet::new();
+    for z in zeilen {
+        if vorbei.contains(&(z.bezug_typ, z.bezug_id)) {
+            continue;
+        }
+        if !recht.darf_art(&ctx.benutzer, z.art, z.bezug_typ.modul()) {
+            continue;
+        }
+        match stelle.entry((z.bezug_typ, z.bezug_id)) {
+            Entry::Vacant(e) => {
+                if is_vorbei_am_spiegel(&state.pool, &ctx.einsatz, z.bezug_typ, z.bezug_id).await? {
+                    vorbei.insert(*e.key());
+                    continue;
+                }
+                e.insert(sachen.len());
+                sachen.push((z, Vec::new()));
+            }
+            Entry::Occupied(e) if z.quittiert_at.is_none() => sachen[*e.get()].1.push(z.id),
+            Entry::Occupied(_) => {}
+        }
+    }
+    let is_gesehen =
+        |(z, fruehere): &(Zeile, Vec<i64>)| z.quittiert_at.is_some() && fruehere.is_empty();
+    let total = sachen.len() as i64;
+    let unseen = sachen.iter().filter(|s| !is_gesehen(s)).count() as i64;
+    sachen.sort_by_key(is_gesehen);
+    sachen.truncate(repo::OFFENE_ALARME_MAX);
+    let mut entries = Vec::with_capacity(sachen.len());
+    for (z, older_unseen_ids) in sachen {
+        let (art, typ, bezug_id) = (z.art, z.bezug_typ, z.bezug_id);
+        let Some(notification) =
+            anzeige(&state.pool, &recht, &ctx.benutzer, ctx.einsatz.id, z).await?
+        else {
+            continue;
+        };
+        entries.push(OpenAlarm {
+            notification,
+            older_unseen_ids,
+            takeover_references: load_uebernehmbar(&state.pool, ctx.einsatz.id, typ, bezug_id)
+                .await?,
+            ends_when_seen: ends_when_seen(art, &ctx.einsatz),
+        });
+    }
+    Ok(Json(OpenAlarms {
+        entries,
+        total,
+        unseen,
     }))
 }
 

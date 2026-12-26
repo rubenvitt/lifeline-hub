@@ -1,0 +1,643 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { ohneDevtoolsKnopf } from './fokus-kern';
+import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
+import { measureFestes } from './lebenslinie-kern';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+import { ladeInDichte } from './trefflaeche-kern';
+
+// Die Schreibzeile am Schirm: wo „Eintragen“ steht, wie viel Platz es nimmt, dass ein Eintrag im
+// Tagebuch ankommt. Regeln, Entwurf und Fokus prüft Vitest (`src/lebenslinie/rahmen/
+// Schreibzeile.test.tsx`, `schreibzeileKern.test.ts`).
+//
+// Mutationsproben, je einmal rot gesehen:
+//  • `RECHNER_AB.maus.linie: 500` → „niedriger Rechner“
+//  • „Eintragen“ bei den Bereichen nur mit Zeitlinie → „niedriges Handy“, „niedriges Tablet“, „quer“
+//  • ohne `[data-platz='reihe']` in `Rahmen.css` → „Rechner“ (die Zeile rückt)
+//  • die Quittung ohne Linie und Zeile im Fluss (`position: relative`) → „niedriges Handy“ (der Rand rückt)
+//  • … auf dem Rand statt darüber (`inset-block-end: 0`) → „niedriges Handy“ (Bereiche verdeckt)
+//  • ihr Text ohne `-webkit-line-clamp` → „spät abgelehnt mit langem Grund“
+//  • der Name am Benutzermenü bleibt (`Kopf.css`) → „Rechner, Handschuh, sehr niedrig“
+//  • Eintrag zweimal gesendet → „ohne Netz vorgemerkt“
+//  • Entwurf ohne seinen Einsatz → „der Entwurf bleibt bei seinem Einsatz“
+//  • `TastenRuheContext` immer aus → „höchstens eine Taste blau“
+//  • `.ll-schreibfeld-stapel` im Fluss → „ein langer Text wächst nach oben“
+//  • `outline-offset: 2px` auch im Kopf mit Handschuh (`Kopf.css`) → „frei vom Fokusrahmen“
+//  • Bereiche bleiben mit `data-tastatur` → „über der Bildschirmtastatur“
+
+interface Fall {
+  name: string;
+  width: number;
+  height: number;
+  dichte: 'kompakt' | 'komfortabel' | 'handschuh';
+  /** Wo man einträgt: ständige Zeile, Zeile auf Druck oder Blatt. */
+  form: 'zeile' | 'auf Druck' | 'Blatt';
+  linie: boolean;
+}
+
+const RECHNER: Fall = {
+  name: 'Rechner',
+  width: 1440,
+  height: 900,
+  dichte: 'kompakt',
+  form: 'zeile',
+  linie: true,
+};
+const TABLET: Fall = {
+  name: 'Tablet',
+  width: 1280,
+  height: 720,
+  dichte: 'komfortabel',
+  form: 'auf Druck',
+  linie: true,
+};
+const HANDY: Fall = {
+  name: 'Handy',
+  width: 390,
+  height: 844,
+  dichte: 'komfortabel',
+  form: 'Blatt',
+  linie: true,
+};
+const OHNE_LINIE = { linie: false, form: 'Blatt' } as const;
+const FAELLE: Fall[] = [
+  RECHNER,
+  { ...RECHNER, name: 'Rechner, kleinste Höhe mit Linie', width: 1366, height: 640 },
+  { ...RECHNER, name: 'niedriger Rechner', width: 1366, height: 500, linie: false },
+  { ...RECHNER, ...OHNE_LINIE, name: 'sehr niedriger Rechner', width: 1366, height: 480 },
+  { ...RECHNER, name: 'Rechner, Hand', width: 1366, height: 720, dichte: 'komfortabel' },
+  {
+    ...RECHNER,
+    name: 'Rechner, Hand, niedrig',
+    width: 1366,
+    height: 640,
+    dichte: 'komfortabel',
+    linie: false,
+  },
+  { ...RECHNER, name: 'Rechner, Handschuh', width: 1920, height: 1000, dichte: 'handschuh' },
+  {
+    ...RECHNER,
+    name: 'Rechner, Handschuh, niedrig',
+    width: 1366,
+    height: 720,
+    dichte: 'handschuh',
+    linie: false,
+  },
+  {
+    ...RECHNER,
+    ...OHNE_LINIE,
+    name: 'Rechner, Handschuh, sehr niedrig',
+    width: 1366,
+    height: 700,
+    dichte: 'handschuh',
+  },
+  TABLET,
+  { ...TABLET, name: 'Tablet hochkant', width: 768, height: 1024, form: 'Blatt' },
+  { ...TABLET, name: 'Tablet, kleinste Höhe', width: 1024, height: 768 },
+  { ...TABLET, ...OHNE_LINIE, name: 'Tablet, Handschuh', dichte: 'handschuh' },
+  { ...TABLET, ...OHNE_LINIE, name: 'niedriges Tablet', height: 640 },
+  HANDY,
+  { ...HANDY, name: 'Handy, kleinste Höhe mit Linie', height: 760 },
+  { ...HANDY, ...OHNE_LINIE, name: 'niedriges Handy', height: 664 },
+  { ...HANDY, ...OHNE_LINIE, name: 'kleines Handy', width: 360, height: 640 },
+  { ...HANDY, ...OHNE_LINIE, name: 'Handy quer', width: 844, height: 390 },
+  { ...HANDY, ...OHNE_LINIE, name: 'Handy, Handschuh', dichte: 'handschuh' },
+];
+const ZIEL = { kompakt: 36, komfortabel: 48, handschuh: 72 };
+
+let einsatzId: string;
+let andereId: string;
+let konto: { benutzername: string; passwort: string };
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
+  const addUebung = async (bezeichnung: string) => {
+    const angelegt = await page.request.post('/api/incidents', {
+      data: { bezeichnung, einsatzart: 'uebung' },
+    });
+    expect(angelegt.ok(), await angelegt.text()).toBe(true);
+    const id = String(((await angelegt.json()) as { id: number }).id);
+    await mitgliedEintragen(page, id, neu.id, 'fuehrungspersonal');
+    return id;
+  };
+  einsatzId = await addUebung('Übung Schreibzeile');
+  andereId = await addUebung('Übung nebenan');
+  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  konto = neu;
+  await benachrichtigungenQuittieren(konto);
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+  const rufname = await page.request.put('/api/user-settings/etb_standard_rufname', {
+    data: { wert: JSON.stringify(E2E_STANDARD_RUFNAME) },
+  });
+  expect(rufname.ok(), await rufname.text()).toBe(true);
+  await page.close();
+});
+
+test.beforeEach(async ({ page }) => {
+  // Er läge genau über „Eintragen“.
+  await ohneDevtoolsKnopf(page);
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+});
+
+const text = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
+const von = (page: Page) => page.getByRole('combobox', { name: 'Von', exact: true });
+const oeffner = (page: Page) => page.locator('[data-ll-oeffnet="eintragen"]');
+/** Die Taste, die den Eintrag sendet, nicht die, die die Felder aufklappt. */
+const senden = (page: Page) =>
+  page.locator('.ll-rahmen-unten .ll-taste').filter({ hasText: /eintragen/i });
+const quittung = (page: Page) => page.getByRole('status', { name: 'Quittung' });
+
+async function open(page: Page, modul: string, fall: Fall, einsatz = einsatzId) {
+  await page.setViewportSize({ width: fall.width, height: fall.height });
+  await ladeInDichte(page, `/einsaetze/${einsatz}/${modul}`, fall.dichte);
+  await expect(page.locator('[data-lfh="ll-rahmen-kopf"] .ll-rahmen-einsatz')).toHaveAttribute(
+    'title',
+    /^Übung/,
+  );
+}
+
+/** Die Felder stehen da, von selbst oder auf Druck. */
+async function openFelder(page: Page, fall: Fall) {
+  if (fall.form !== 'zeile') {
+    await oeffner(page).click();
+    await expect(text(page)).toBeFocused();
+  }
+  await expect(text(page)).toBeVisible();
+}
+
+const box = async (ziel: Locator) => {
+  const b = await ziel.boundingBox();
+  if (!b) throw new Error('ohne Kasten');
+  return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
+};
+
+/** Was sich mit der Quittung nie bewegt: der Rand unten, die Seite und was auf den Rand klebt. */
+const readLage = (page: Page) =>
+  page.evaluate(() => ({
+    unten: document.querySelector('.ll-rahmen-unten')!.getBoundingClientRect().top,
+    seite: document.querySelector('.ll-rahmen-inhalt')!.getBoundingClientRect().top,
+    fuss: document.documentElement.style.getPropertyValue('--lfh-rahmen-unten'),
+  }));
+
+/** Ein Entwurf ist an der Taste zu sehen: am Rahmen um das Zeichen, abgelehnt in der Störungsfarbe. */
+const readMarke = (page: Page) =>
+  oeffner(page).evaluate((taste) => {
+    const lies = (rolle: string) => {
+      const probe = document.createElement('i');
+      taste.append(probe);
+      probe.style.color = `var(${rolle})`;
+      const farbe = getComputedStyle(probe).color;
+      probe.remove();
+      return farbe;
+    };
+    const bild = taste.querySelector('.lfh-icon svg')!;
+    const { outlineStyle, outlineColor, color, outlineWidth, outlineOffset } =
+      getComputedStyle(bild);
+    const { width, height, left } = bild.getBoundingClientRect();
+    const ring = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    return {
+      zumRand: left - ring - taste.getBoundingClientRect().left,
+      rahmen: outlineStyle,
+      isStoerung: [outlineColor, color].every((f) => f === lies('--ll-rottext')),
+      isText: outlineColor === lies('--ll-text'),
+      zeichen: [width, height],
+    };
+  });
+
+/** Chromium zeigt hier keine Bildschirmtastatur: Sie verkleinert nur den sichtbaren Ausschnitt. */
+const mockTastatur = (page: Page) =>
+  page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0 });
+    Object.defineProperty(window, 'visualViewport', { value: vv });
+  });
+const showTastatur = (page: Page, hoehe: number) =>
+  page.evaluate((h) => {
+    const vv = window.visualViewport as unknown as { height: number } & EventTarget;
+    vv.height = innerHeight - h;
+    vv.dispatchEvent(new Event('resize'));
+  }, hoehe);
+
+/** „Material“ ist hier die Musterseite. */
+const mockSeite = (page: Page) =>
+  page.route('**/src/pages/MaterialPage.tsx*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "export { default } from '/e2e/lebenslinie-seite-probe.tsx';",
+    }),
+  );
+
+/** Jeder Bereich nimmt den Druck selbst an: Der Weg in ein anderes Modul ist frei. */
+const expectBereicheFrei = (page: Page) =>
+  expect
+    .soft(
+      page.evaluate(() =>
+        [...document.querySelectorAll('.ll-rahmen-unten .ll-bereich')]
+          .filter((ziel) => {
+            const { left, right, top, bottom } = ziel.getBoundingClientRect();
+            return [top + 3, bottom - 3].some(
+              (y) => !ziel.contains(document.elementFromPoint((left + right) / 2, y)),
+            );
+          })
+          .map((ziel) => ziel.textContent),
+      ),
+    )
+    .resolves.toEqual([]);
+
+/** Lehnt den nächsten Eintrag ab, sobald der Test es freigibt. */
+async function holdAblehnung(page: Page, error: string) {
+  let release = () => {};
+  const warten = new Promise<void>((r) => (release = r));
+  const isGefragt = page.waitForRequest(
+    (r) => r.method() === 'POST' && /\/incidents\/\d+\/etb$/.test(r.url()),
+  );
+  await page.route(`**/api/incidents/${einsatzId}/etb`, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await warten;
+    await route.fulfill({ status: 422, json: { error } });
+  });
+  return { isGefragt, release };
+}
+
+const mockAlarm = (page: Page) =>
+  page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
+    route.fulfill({
+      json: {
+        entries: [
+          {
+            notification: {
+              id: 1,
+              einsatz_id: Number(einsatzId),
+              art: 'sofortmeldung',
+              stufe: 'alarm',
+              bezug_typ: 'meldung',
+              bezug_id: 9001,
+              erstellt_at: '2026-01-01 08:00:00',
+              titel: 'Sofortmeldung',
+              detail: 'UHS Turnhalle: Material kritisch',
+              pfad: `/einsaetze/${einsatzId}/meldungen/9001`,
+            },
+            older_unseen_ids: [],
+            takeover_references: [],
+          },
+        ],
+        total: 1,
+        unseen: 1,
+      },
+    }),
+  );
+
+const readEintraege = async (page: Page, inhalt: string) => {
+  const r = await page.request.get(`/api/incidents/${einsatzId}/etb`);
+  expect(r.ok(), await r.text()).toBe(true);
+  return ((await r.text()).match(new RegExp(inhalt, 'g')) ?? []).length;
+};
+
+for (const fall of FAELLE)
+  test(`${fall.name}: „Eintragen“ ist da, Festes bleibt klein, der Eintrag steht im ETB`, async ({
+    page,
+  }) => {
+    // Ohne „Eintragen“ und Linie: So hoch ist Festes hier ohnehin.
+    await open(page, 'einstellungen', fall);
+    await expect(oeffner(page)).toHaveCount(0);
+    const sonst = await measureFestes(page);
+
+    await open(page, 'einsatzdaten', fall);
+    await expect(fall.form === 'zeile' ? text(page) : oeffner(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('region', { name: 'Zeitlinie' })).toHaveCount(fall.linie ? 1 : 0);
+    await expect(oeffner(page)).toHaveCount(fall.form === 'zeile' ? 0 : 1);
+    const ruhig = await measureFestes(page);
+    if (fall.linie || fall.form === 'zeile')
+      expect.soft(ruhig, 'Festes').toBeLessThanOrEqual(fall.height / 4);
+    else expect.soft(ruhig, 'Festes ohne Linie').toBe(sonst);
+    const quer = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    expect.soft(await quer(), 'rollt quer').toBeLessThanOrEqual(0);
+    // Kein Wort der Leiste ist angeschnitten oder läuft in das nächste.
+    const worte = page.locator(
+      '.ll-rahmen-unten :is(.ll-bereich-text, .ll-eintragen > span:last-child)',
+    );
+    const kaesten: Awaited<ReturnType<typeof box>>[] = [];
+    if (fall.form !== 'zeile') for (const wort of await worte.all()) kaesten.push(await box(wort));
+    for (const a of kaesten) {
+      expect.soft(a.x, 'links im Bild').toBeGreaterThanOrEqual(0);
+      expect.soft(a.rechts, 'rechts im Bild').toBeLessThanOrEqual(fall.width);
+      for (const b of kaesten)
+        if (a !== b && Math.abs(a.y - b.y) < 5)
+          expect.soft(a.rechts <= b.x - 2 || b.rechts <= a.x - 2, 'Abstand').toBe(true);
+    }
+
+    if (fall.width >= 1366) {
+      const marke = await box(page.locator('.ll-kopf-marken'));
+      const bereich = await box(page.locator('.ll-kopf .ll-bereich').first());
+      expect.soft(marke.rechts, 'Übungsmarke frei').toBeLessThanOrEqual(bereich.x);
+    }
+
+    if (fall.form !== 'zeile') {
+      expect.soft((await readMarke(page)).rahmen, 'ohne Entwurf').toBe('none');
+      const taste = await box(oeffner(page));
+      expect.soft(taste.height, 'Höhe').toBeGreaterThanOrEqual(ZIEL[fall.dichte]);
+      expect.soft(taste.width, 'Breite').toBeGreaterThanOrEqual(ZIEL[fall.dichte]);
+    }
+    await openFelder(page, fall);
+    if (fall.form === 'auf Druck')
+      expect.soft(await measureFestes(page), 'Festes, offen').toBeLessThanOrEqual(fall.height / 4);
+    expect.soft(await quer(), 'offen rollt quer').toBeLessThanOrEqual(0);
+    const inhalt = `Pumpe läuft an ${fall.width}x${fall.height}${fall.dichte}`;
+    await von(page).fill('EA Nord');
+    await text(page).fill(inhalt);
+    await expect(text(page)).toBeInViewport({ ratio: 1 });
+    // Quer am Handy rollt das Blatt; Text und Taste stehen auch dort.
+    if (fall.height >= 500) await expect(von(page)).toBeInViewport({ ratio: 1 });
+    await expect(senden(page)).toBeInViewport({ ratio: 1 });
+    for (const ziel of [text(page), von(page), senden(page)])
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+
+    // Erst jetzt: Playwrights `click()` rollt die Seite, bevor es den Öffner drückt; ein Finger nicht.
+    const vorher = await readLage(page);
+    await senden(page).click();
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen, \d{4,6}$/);
+    await expect(quittung(page)).toBeInViewport({ ratio: 1 });
+    if (fall.form !== 'zeile') await expect(text(page)).toHaveCount(0);
+    // Unter dem Finger bewegt sich nichts, auch nicht, was eine Seite auf den Rand klebt.
+    expect(await readLage(page)).toEqual(vorher);
+    // Sie liegt über Feldern oder Linie. Wo beides fehlt, kommt genau eine Reihe dazu.
+    const isEigen = !fall.linie && fall.form !== 'zeile';
+    expect
+      .soft(await measureFestes(page), 'Festes mit Quittung')
+      .toBe(ruhig + (isEigen ? ZIEL[fall.dichte] : 0));
+    await expectBereicheFrei(page);
+    await quittung(page).click();
+    await expect(quittung(page)).toHaveText('');
+    expect.soft(await measureFestes(page), 'Festes danach').toBe(ruhig);
+
+    await open(page, 'etb', fall);
+    await expect(page.getByText(inhalt)).toBeVisible();
+    expect(await readEintraege(page, inhalt)).toBe(1);
+    await expect(oeffner(page)).toHaveCount(0);
+  });
+
+// Jede Größe, an der Zeile oder Linie gerade noch stehen, und die üblichen.
+for (const fall of FAELLE.filter((f) => f.linie || f.form === 'zeile')) {
+  // Am Handy gilt nur die Hälfte (Regel 25), am üblichen hält auch das Drittel.
+  const isHaelfte = fall.width < 768 && fall.height < HANDY.height;
+  const teil = isHaelfte ? 'die Hälfte' : 'ein Drittel';
+  test(`mit Alarm nimmt Festes höchstens ${teil}: ${fall.name}`, async ({ page }) => {
+    await mockAlarm(page);
+    await open(page, 'einsatzdaten', fall);
+    await expect(page.locator('.ll-alarmzeile')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zeitlinie' })).toHaveCount(fall.linie ? 1 : 0);
+    await expect(fall.form === 'zeile' ? text(page) : oeffner(page)).toBeVisible();
+    expect(await measureFestes(page)).toBeLessThanOrEqual(fall.height / (isHaelfte ? 2 : 3));
+  });
+}
+
+for (const fall of FAELLE.filter((f) =>
+  ['Handy', 'niedriges Handy', 'Tablet, Handschuh', 'sehr niedriger Rechner'].includes(f.name),
+))
+  test(`spät abgelehnt mit langem Grund, eine Reihe, danach steht es an der Taste: ${fall.name}`, async ({
+    page,
+  }) => {
+    const grund = `Der Einsatz ist abgeschlossen, ${'neue Einträge nimmt er nicht mehr an, '.repeat(5)}Ende`;
+    await open(page, 'einsatzdaten', fall);
+    const ruhig = await measureFestes(page);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await text(page).fill('Zu spät');
+    const { isGefragt, release } = await holdAblehnung(page, grund);
+    await senden(page).click();
+    await isGefragt;
+    await page.keyboard.press('Escape');
+    await expect(text(page)).toHaveCount(0);
+    const vorher = await readLage(page);
+    release();
+    // Der ganze Text ist da, für jeden, der vorlesen lässt; zu sehen ist sein Anfang.
+    await expect(quittung(page)).toHaveText(`Nicht eingetragen: ${grund}`);
+    expect(await readLage(page)).toEqual(vorher);
+    const reihe = await box(page.locator('.ll-rahmen-quittung'));
+    expect(reihe.height).toBeLessThanOrEqual(ZIEL[fall.dichte]);
+    expect(reihe.rechts).toBeLessThanOrEqual(fall.width);
+    if (!fall.linie) expect(await measureFestes(page)).toBe(ruhig + ZIEL[fall.dichte]);
+    await expectBereicheFrei(page);
+    // Von selbst geht sie nach zehn Sekunden; die Taste sagt es weiter.
+    await expect(quittung(page)).toHaveText('', { timeout: 15_000 });
+    expect(await measureFestes(page)).toBe(ruhig);
+    expect(await readLage(page)).toEqual(vorher);
+    await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
+    expect.soft(await readMarke(page)).toMatchObject({ rahmen: 'solid', isStoerung: true });
+    await oeffner(page).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
+    // Geändert ist er wieder ein begonnener, auch zugeklappt zu sehen.
+    await text(page).fill('Noch einmal');
+    await page.keyboard.press('Escape');
+    await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    const marke = await readMarke(page);
+    expect.soft(marke).toMatchObject({ rahmen: 'solid', isText: true, isStoerung: false });
+    // Unter den Bereichen ist es so groß wie deren Zeichen, neben Linie und Suche wie die Schrift.
+    if (!fall.linie && fall.width < 1366) expect.soft(marke.zeichen, 'Zeichen').toEqual([23, 23]);
+  });
+
+test('im Kopf steht der Rahmen am begonnenen Entwurf frei vom Fokusrahmen der Taste', async ({
+  page,
+}) => {
+  for (const fall of FAELLE.filter((f) => /^(Rechner, Handschuh, )?sehr niedrig/.test(f.name))) {
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await text(page).fill('Begonnen');
+    await page.keyboard.press('Escape');
+    await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    // Der Fokusrahmen liegt innen und ist 2 px breit.
+    expect.soft((await readMarke(page)).zumRand, fall.name).toBeGreaterThanOrEqual(4);
+  }
+});
+
+test('abgelehnt, während das ETB offen ist: Danach steht es an der Taste', async ({ page }) => {
+  await open(page, 'einsatzdaten', TABLET);
+  await openFelder(page, TABLET);
+  await von(page).fill('EA Nord');
+  await text(page).fill('Zu spät');
+  const { isGefragt, release } = await holdAblehnung(page, 'Der Einsatz ist abgeschlossen');
+  await senden(page).click();
+  await isGefragt;
+  const module = page.locator('.ll-ort');
+  await module.getByRole('link', { name: 'ETB', exact: true }).click();
+  // Dort steht derselbe Entwurf in der Erfassung des Tagebuchs.
+  await expect(page.locator('.etb-erfassung-sticky textarea').first()).toHaveValue('Zu spät');
+  release();
+  await expect(quittung(page)).toHaveText('Nicht eingetragen: Der Einsatz ist abgeschlossen');
+  await module.getByRole('link', { name: 'Einsatzdaten', exact: true }).click();
+  await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
+  await oeffner(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
+  await expect(text(page)).toHaveValue('Zu spät');
+});
+
+test('ohne Netz vorgemerkt, nach der Rückkehr einmal im ETB', async ({ page, context }) => {
+  const inhalt = 'Damm hält ohne Netz';
+  await open(page, 'einsatzdaten', RECHNER);
+  await von(page).fill('EA Nord');
+  await context.setOffline(true);
+  await text(page).fill(inhalt);
+  await text(page).press('Enter');
+  await expect(quittung(page)).toHaveText('Vorgemerkt, noch nicht gesendet');
+  await expect(text(page)).toHaveValue('');
+  await context.setOffline(false);
+  await expect.poll(() => readEintraege(page, inhalt)).toBe(1);
+  // So steht es im Kopf erst, wenn nichts mehr zu senden ist.
+  await expect(page.locator('[data-lfh="kopf-sync"]')).toHaveAttribute('data-zustand', 'verbunden');
+  expect(await readEintraege(page, inhalt)).toBe(1);
+});
+
+test('der Entwurf bleibt bei seinem Einsatz, auch über Einsatzmenü, Zurück und Neuladen', async ({
+  page,
+}) => {
+  await open(page, 'einsatzdaten', RECHNER);
+  await text(page).fill('Nur für diesen Einsatz');
+  await page.getByRole('button', { name: 'Einsatz Übung Schreibzeile' }).click();
+  await page
+    .getByRole('navigation', { name: 'Einsatz wechseln' })
+    .locator(`a[href^="/einsaetze/${andereId}?"]`)
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${andereId}/`));
+  await expect(text(page)).toHaveValue('');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/`));
+  await expect(text(page)).toHaveValue('Nur für diesen Einsatz');
+  await page.reload();
+  await expect(text(page)).toHaveValue('Nur für diesen Einsatz');
+  // Im Tagebuch ist es derselbe Entwurf, kein zweiter.
+  await open(page, 'etb', RECHNER);
+  await expect(page.locator('.etb-erfassung-sticky textarea').first()).toHaveValue(
+    'Nur für diesen Einsatz',
+  );
+});
+
+test('neben einer offenen Akte ist höchstens eine Taste blau', async ({ page }) => {
+  await mockSeite(page);
+  await open(page, 'material?einheit=6', RECHNER);
+  const blau = () =>
+    page.evaluate(() => {
+      const probe = document.createElement('i');
+      document.querySelector('.ll-platz')!.append(probe);
+      probe.style.color = 'var(--ll-taste)';
+      const farbe = getComputedStyle(probe).color;
+      probe.remove();
+      return [...document.querySelectorAll<HTMLElement>('.ll-taste')]
+        .filter((t) => t.checkVisibility({ visibilityProperty: true }))
+        .filter((t) => getComputedStyle(t).backgroundColor === farbe)
+        .map((t) => (t.querySelector<HTMLElement>('.ll-taste-text') ?? t).innerText);
+    });
+  await page.getByRole('textbox', { name: 'Bemerkung' }).fill('Funk gestört');
+  expect(await blau()).toEqual(['Rückmeldung eintragen']);
+  await text(page).fill('Einheit 7 meldet Funk gestört');
+  expect(await blau()).toEqual(['Eintragen']);
+  await text(page).fill('');
+  expect(await blau()).toEqual(['Rückmeldung eintragen']);
+});
+
+test('bei den Betroffenen ist die Zeile zu, und die Seite scheint nicht durch', async ({
+  page,
+}) => {
+  await open(page, 'personen', RECHNER);
+  await expect(oeffner(page)).toBeInViewport({ ratio: 1 });
+  await expect(text(page)).toHaveCount(0);
+  const taste = await box(oeffner(page));
+  const isDicht = await page.evaluate(
+    ([x, y]) => {
+      const oben = document.elementFromPoint(x, y)!;
+      return (
+        oben.closest('.ll-rahmen-unten') !== null &&
+        getComputedStyle(oben).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      );
+    },
+    [taste.x / 2, taste.y + taste.height / 2],
+  );
+  expect(isDicht).toBe(true);
+  await oeffner(page).click();
+  await expect(text(page)).toBeFocused();
+});
+
+test('ein langer Text wächst nach oben, die Zeile bleibt', async ({ page }) => {
+  await open(page, 'einsatzdaten', RECHNER);
+  await expect(page.getByRole('region', { name: 'Zeitlinie' })).toBeVisible();
+  const rand = page.locator('.ll-rahmen-unten');
+  // Erst die Zeile: Sie kommt mit den Freigaben, bis dahin steht am Rand nur die Zeitlinie.
+  const eine = await box(text(page));
+  const vorher = await box(rand);
+  await text(page).fill('Eins\nZwei\nDrei');
+  const drei = await box(text(page));
+  expect(drei.height).toBeGreaterThan(eine.height + 30);
+  expect(drei.unten).toBe(eine.unten);
+  expect(await box(rand)).toEqual(vorher);
+  await text(page).fill('');
+});
+
+for (const fall of [HANDY, TABLET])
+  test(`über der Bildschirmtastatur stehen Text und „Eintragen“: ${fall.name}`, async ({
+    page,
+  }) => {
+    await mockTastatur(page);
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    const tastatur = 320;
+    await showTastatur(page, tastatur);
+    const frei = fall.height - tastatur;
+    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Zeitlinie' })).toBeHidden();
+    for (const ziel of [text(page), senden(page)]) {
+      const b = await box(ziel);
+      expect(b.unten).toBeLessThanOrEqual(frei);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+for (const { tastatur, ...fall } of [
+  ...FAELLE.filter((f) => f.form === 'Blatt').map((f) => ({ ...f, tastatur: 0 })),
+  { ...HANDY, name: 'Handy mit Bildschirmtastatur', tastatur: 320 },
+  {
+    ...HANDY,
+    ...OHNE_LINIE,
+    name: 'niedriges Handy mit Bildschirmtastatur',
+    height: 664,
+    tastatur: 300,
+  },
+])
+  test(`quittiert die Seite, während das Blatt offen ist, bleibt „Eintragen“ frei: ${fall.name}`, async ({
+    page,
+  }) => {
+    await mockSeite(page);
+    if (tastatur) await mockTastatur(page);
+    await open(page, 'material', fall);
+    await openFelder(page, fall);
+    if (tastatur) await showTastatur(page, tastatur);
+    const blatt = page.getByRole('complementary', { name: 'Eintragen' });
+    if (tastatur) await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
+    const vorher = await box(blatt);
+    await page.evaluate(() => window.dispatchEvent(new Event('probe-quittung')));
+    await expect(quittung(page)).toHaveText('Einheit 7 gespeichert');
+    const reihe = await box(page.locator('.ll-rahmen-quittung'));
+    expect(reihe.y).toBeGreaterThanOrEqual(0);
+    expect(reihe.unten).toBeLessThanOrEqual(fall.height - tastatur);
+    expect(await box(blatt), 'Das Blatt rückt nicht').toEqual(vorher);
+    const isFrei = await senden(page).evaluate((taste) => {
+      const { left, right, top, bottom } = taste.getBoundingClientRect();
+      return [top + 3, bottom - 3].every((y) =>
+        taste.contains(document.elementFromPoint((left + right) / 2, y)),
+      );
+    });
+    expect(isFrei, '„Eintragen“ nimmt den Druck an').toBe(true);
+    // Wer weiterschreibt, schiebt sie weg.
+    await text(page).press('P');
+    await expect(quittung(page)).toHaveText('');
+  });

@@ -992,7 +992,7 @@ function FahrzeugeInhalt() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="fahrzeuge" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -1586,7 +1586,12 @@ function FahrzeugeInhalt() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void efQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.fahrzeuge(einsatzId)]}
+              onWiederholen={() => void efQuery.refetch()}
+            />
+          )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Fahrzeug" />
           {istSchmal && filterOffen && (
             <div id={FILTERFLAECHE_ID} style={{ marginBlockEnd: token.marginSM }}>

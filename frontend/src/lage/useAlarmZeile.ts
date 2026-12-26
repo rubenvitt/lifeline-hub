@@ -10,6 +10,7 @@ import type { Dayjs } from 'dayjs';
 import { useMemo } from 'react';
 import {
   abrufZustand,
+  isStandVeraltet,
   schlechtesterZustand,
   zustandNachFreigabe,
   type AbrufZustand,
@@ -39,6 +40,7 @@ import {
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { listeEinheitenPerioden, ladeZeitachseGrenzwerte } from '../api/kraefteZeitachse';
 import { buildEinstufungen } from '../kraefte/zeitachse';
+import { useLiveUnterbrochen } from '../live/liveStatusStore';
 import {
   buildDienstQuelle,
   buildAlarmZeile,
@@ -47,17 +49,22 @@ import {
   type AlarmQuellen,
 } from './alarmZeile';
 
-function ausZaehler<T, W>(s: Zaehlstand<T>, wert: (t: T) => W): QuellStand<W> {
-  return s.zustand === 'daten' ? { zustand: 'daten', wert: wert(s.zahl) } : { zustand: s.zustand };
+function ausZaehler<T>(s: Zaehlstand<T>, veraltet: boolean): QuellStand<T> {
+  return s.zustand === 'daten'
+    ? { zustand: 'daten', wert: s.zahl, veraltet }
+    : { zustand: s.zustand };
 }
 
 function ausListe<T, W>(
   zustand: AbrufZustand,
   daten: T | undefined,
+  veraltet: boolean,
   wert: (t: T) => W,
 ): QuellStand<W> {
   if (zustand !== 'daten') return { zustand };
-  return daten === undefined ? { zustand: 'laden' } : { zustand: 'daten', wert: wert(daten) };
+  return daten === undefined
+    ? { zustand: 'laden' }
+    : { zustand: 'daten', wert: wert(daten), veraltet };
 }
 
 /** Abruftakt des Modulzählers für die Alarmzeile. */
@@ -69,6 +76,7 @@ export interface AlarmZeilenDaten extends AlarmZeilenInhalt {
 }
 
 export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten {
+  const liveUnterbrochen = useLiveUnterbrochen();
   const freigabenQ = useQuery({
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
@@ -183,13 +191,32 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
     materialQ.data,
   ]);
 
+  // Ein vorgehaltener Stand, dessen Abruf nicht durchkam, trägt seine Einträge weiter, die Quelle
+  // fehlt aber zusätzlich: Ruhe aus altem Stand wäre eine Behauptung, die niemand geprüft hat.
+  const zaehlerAlt = isStandVeraltet(zaehlerQ);
+  const personenAlt = isStandVeraltet(personenQ);
+  const abschnitteAlt = isStandVeraltet(abschnitteQ);
+  const einheitenAlt = isStandVeraltet(einheitenQ);
+  // Eine gesperrte Mittel-Liste zählt als leer, also auch nicht als veraltet.
+  const ausfallAlt =
+    einheitenAlt ||
+    (abschnitteZ !== 'gesperrt' && abschnitteAlt) ||
+    (personalZ !== 'gesperrt' && isStandVeraltet(personalQ)) ||
+    (fahrzeugeZ !== 'gesperrt' && isStandVeraltet(fahrzeugeQ)) ||
+    (materialZ !== 'gesperrt' && isStandVeraltet(materialQ));
+
   const quellen: AlarmQuellen = {
-    meldungen: ausZaehler(meldungsStand(zaehlerQ), (m) => m),
-    auftraege: ausZaehler(auftragsStand(zaehlerQ), (a) => a),
-    erinnerungen: ausZaehler(erinnerungsStand(zaehlerQ), (e) => e),
-    nachforderungen: ausZaehler(nachforderungsStand(zaehlerQ), (n) => n),
-    vermisst: ausListe(personenZ, personenQ.data, (p) => verdichtePersonen(p).vermisst),
-    kritisch: ausListe(abschnitteZ, abschnitteQ.data, (abschnitte) =>
+    meldungen: ausZaehler(meldungsStand(zaehlerQ), zaehlerAlt),
+    auftraege: ausZaehler(auftragsStand(zaehlerQ), zaehlerAlt),
+    erinnerungen: ausZaehler(erinnerungsStand(zaehlerQ), zaehlerAlt),
+    nachforderungen: ausZaehler(nachforderungsStand(zaehlerQ), zaehlerAlt),
+    vermisst: ausListe(
+      personenZ,
+      personenQ.data,
+      personenAlt,
+      (p) => verdichtePersonen(p).vermisst,
+    ),
+    kritisch: ausListe(abschnitteZ, abschnitteQ.data, abschnitteAlt, (abschnitte) =>
       [...abschnitte]
         .sort((a, b) => a.sortier - b.sortier || a.id - b.id)
         .filter(isKritisch)
@@ -201,6 +228,7 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
       rueckmeldungenQ.data && einheitenQ.data
         ? { daten: rueckmeldungenQ.data, einheiten: einheitenQ.data }
         : undefined,
+      einheitenAlt || isStandVeraltet(rueckmeldungenQ),
       ({ daten, einheiten }) => {
         const name = new Map(einheiten.map((e) => [e.id, e.name]));
         const ueberfaellig = daten.einheiten.flatMap((r) => {
@@ -228,7 +256,7 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
     ausfall:
       ausfallZ === 'daten'
         ? ausfall
-          ? { zustand: 'daten', wert: ausfall }
+          ? { zustand: 'daten', wert: ausfall, veraltet: ausfallAlt }
           : { zustand: 'laden' }
         : { zustand: ausfallZ },
     dienst: ausListe(
@@ -236,6 +264,7 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
       periodenQ.data && grenzwerteQ.data && einheitenQ.data
         ? { perioden: periodenQ.data, grenzwerte: grenzwerteQ.data, einheiten: einheitenQ.data }
         : undefined,
+      einheitenAlt || isStandVeraltet(periodenQ) || isStandVeraltet(grenzwerteQ),
       ({ perioden, grenzwerte, einheiten }) =>
         buildDienstQuelle(
           einheiten,
@@ -243,5 +272,5 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
         ),
     ),
   };
-  return { ...buildAlarmZeile(quellen, jetzt), freigaben };
+  return { ...buildAlarmZeile(quellen, jetzt, { liveUnterbrochen }), freigaben };
 }

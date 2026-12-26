@@ -63,6 +63,8 @@ describe('SeitenSkeleton', () => {
 describe('SeitenSkeleton: CSS der Verzögerung', () => {
   it('hält die Balken des verzögerten Gerippes zuerst unsichtbar und blendet sie spät ein', () => {
     const css = readFileSync(resolve(__dirname, '../theme/sprache.css'), 'utf8');
+    // Dieselbe Verzögerung für ein Teil neben dem Skelett (Knopf im Gerippe des Einsatzrahmens).
+    expect(css).toMatch(/\.lfh-verzoegert\s*\{\s*animation: lfh-skelett-ein 0s linear 120ms both;/);
     const regel = css.match(/\.lfh-skelett--verzoegert \.lfh-skelett__balken\s*\{([^}]*)\}/);
     expect(regel, 'Regel für die verzögerten Balken fehlt').not.toBeNull();
     expect(regel![1]).toMatch(/animation:[^;]*lfh-skelett-ein[^;]*120ms/);
@@ -372,7 +374,7 @@ describe('istNichtGefunden', () => {
 describe('SeitenStandVeraltet', () => {
   it('sagt, dass der gezeigte Stand alt ist, und bietet den erneuten Abruf', async () => {
     const wiederholen = vi.fn();
-    renderMitProviders(<SeitenStandVeraltet onWiederholen={wiederholen} />);
+    renderMitProviders(<SeitenStandVeraltet deckt={[]} onWiederholen={wiederholen} />);
 
     const banner = screen.getByRole('alert');
     expect(banner).toHaveTextContent('Aktualisierung fehlgeschlagen · Stand womöglich veraltet');
@@ -385,7 +387,7 @@ describe('SeitenStandVeraltet', () => {
     // Kein „Stand von HH:MM": das koppelte das geteilte Primitiv an `AnzeigeKonventionenContext`
     // samt Zeitzonen-Falle, für jeden Konsumenten zugleich. Handlungsleitend ist der Knopf. Eine
     // Konsumentenzahl steht hier bewusst nicht — sie veraltete still.
-    renderMitProviders(<SeitenStandVeraltet onWiederholen={vi.fn()} />);
+    renderMitProviders(<SeitenStandVeraltet deckt={[]} onWiederholen={vi.fn()} />);
 
     expect(screen.getByRole('alert').textContent).not.toMatch(/\d{1,2}:\d{2}/);
   });

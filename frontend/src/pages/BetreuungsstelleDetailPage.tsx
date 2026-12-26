@@ -449,7 +449,7 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
 
   if (einsatzQuery.isLoading || betreuungQuery.isLoading)
     return <ModulGerippeSeite modulKey="betreuung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -739,7 +739,12 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
     >
       <VerlassenRueckfrage ungespeichert={schutz.ungespeichert} />
       <Stapel abstand="lg">
-        {veraltet && <SeitenStandVeraltet onWiederholen={() => void betreuungQuery.refetch()} />}
+        {veraltet && (
+          <SeitenStandVeraltet
+            deckt={[einsatzKeys.betreuung(einsatzId)]}
+            onWiederholen={() => void betreuungQuery.refetch()}
+          />
+        )}
         <StelleBelegung stelle={s} namentlich={namentlich} />
         {/* Was die Stelle braucht, direkt unter dem, was sie hat (LLH-1082). */}
         <StelleBedarf

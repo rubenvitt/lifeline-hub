@@ -3,6 +3,7 @@ import { QueryObserver, dehydrate, hydrate, type QueryClient } from '@tanstack/r
 import { ApiError } from '../api/client';
 import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
+import { ladeGedaechtnis, speichereGedaechtnis } from '../wetter/unwetterGedaechtnis';
 import { istLagebildGesperrt, lagebildStandZulaessig } from './lagebildFilter';
 import { schwaerzungsWaechterVorbelegen } from './schwaerzungsWaechter';
 
@@ -185,6 +186,22 @@ describe('Schwärzungswächter — Einsatzliste', () => {
     expect(istLagebildGesperrt(qc, einsatzKeys.personen(7))).toBe(true);
     expect(qc.getQueryData(einsatzKeys.personen(8))).toEqual([{ id: 2 }]);
     expect(istLagebildGesperrt(qc, einsatzKeys.personen(8))).toBe(false);
+  });
+
+  it('vergisst die gemerkten Unwetterwarnungen eines verschwundenen Einsatzes', async () => {
+    const qc = neuerClient();
+    const gesehen = {
+      stufe: 'schwer' as const,
+      gesehenAt: Date.now(),
+      gerufenUm: 1,
+      quittiertUm: 2,
+    };
+    const voll = { ...gesehen, warnungen: [{ ereignis: 'GEWITTER' }] };
+    for (const einsatz of [7, 8]) speichereGedaechtnis(31, einsatz, { g: voll });
+    await listeAbrufen(qc, [kopf(7), kopf(8)]);
+    await listeAbrufen(qc, [kopf(8)]);
+    expect(ladeGedaechtnis(31, 7)).toEqual({ g: gesehen });
+    expect(ladeGedaechtnis(31, 8)).toEqual({ g: voll });
   });
 
   it('ruft den beobachteten Kopf eines verschwundenen Einsatzes neu ab, den Rest räumt der 404', async () => {

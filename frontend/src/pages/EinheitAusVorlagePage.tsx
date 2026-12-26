@@ -235,7 +235,7 @@ function EinheitAusVorlage({
 
   if (einsatzQuery.isLoading || vorschauQuery.isLoading)
     return <ModulGerippeSeite modulKey="einheiten" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

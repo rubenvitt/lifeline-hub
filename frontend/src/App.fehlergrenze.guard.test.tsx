@@ -4,7 +4,7 @@ import type { RouteObject } from 'react-router';
 import { appRouten } from './App';
 import AppLayout from './components/AppLayout';
 import AdminLayout from './admin/AdminLayout';
-import EinsatzLayout from './einsatz/EinsatzLayout';
+import EinsatzRahmenWahl from './einsatz/EinsatzRahmenWahl';
 import GeraeteLayout, { GeraetEinsatzRahmen } from './geraet/GeraeteLayout';
 import Fehlergrenze, { type FehlergrenzeRahmen } from './components/Fehlergrenze';
 
@@ -17,7 +17,7 @@ import Fehlergrenze, { type FehlergrenzeRahmen } from './components/Fehlergrenze
  */
 
 const RAHMEN: { name: string; layout: unknown; rahmen: FehlergrenzeRahmen }[] = [
-  { name: 'EinsatzLayout', layout: EinsatzLayout, rahmen: 'einsatz' },
+  { name: 'EinsatzRahmenWahl', layout: EinsatzRahmenWahl, rahmen: 'einsatz' },
   { name: 'AppLayout', layout: AppLayout, rahmen: 'ebene1' },
   { name: 'AdminLayout', layout: AdminLayout, rahmen: 'verwaltung' },
   { name: 'GeraeteLayout', layout: GeraeteLayout, rahmen: 'geraet' },

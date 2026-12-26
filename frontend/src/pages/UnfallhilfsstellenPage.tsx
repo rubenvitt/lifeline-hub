@@ -175,7 +175,7 @@ export default function UnfallhilfsstellenPage() {
   // Listenzustand — `uhsQuery`. Ihr Zustand gehört an die Stelle der Liste (unten), nicht in diesen
   // Guard: sonst stünde die ganze Seite im Ladebild oder Fehler.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="unfallhilfsstellen" />;
-  if (einsatzQuery.error) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz konnte nicht geladen werden"
@@ -253,7 +253,12 @@ export default function UnfallhilfsstellenPage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void uhsQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.uhs(einsatzId)]}
+              onWiederholen={() => void uhsQuery.refetch()}
+            />
+          )}
           <KatalogTabelle<Uhs>
             rowKey="id"
             loading={uhsQuery.isLoading}

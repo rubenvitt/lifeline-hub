@@ -19,8 +19,8 @@ import type { Breakpoint } from 'antd';
  ── Ein Satz Hörer für die ganze Seite (LFH-947) ───────────────────────────────────────
  * Die Abfragen leben in EINEM modulweiten Store (`useSyncExternalStore`): sieben Breiten aus
  * antds Schwellen (`theme.getDesignToken()`, dieselbe Karte wie `Grid.useBreakpoint`) und die
- * Zeigerfrage, dazu drei Höhenfragen für `istNiedrigBei` (kwc2yszv), also höchstens 11 Hörer, egal wie
- * viele Zeilen fragen. Vorher hing jede
+ * Zeigerfrage, `istRechner`, dazu acht Höhenfragen ({@link HOEHEN}), also höchstens 17 Hörer, egal
+ * wie viele Zeilen fragen. Vorher hing jede
  * Zeitachsenzeile 8 eigene an (`Grid.useBreakpoint` baut seinen Beobachter je Instanz). Der
  * Store hängt sich beim ersten Abonnenten an und beim letzten ab; der Snapshot ist ein
  * stabiles Objekt, das nur bei einer geänderten Antwort neu entsteht.
@@ -61,6 +61,8 @@ interface ViewportZustand {
   abBreite: (punkt: AbBreitePunkt) => boolean;
   /** Schmaler als `md` (768) — der Handy-/Einhand-Fall. */
   istSchmal: boolean;
+  /** Ab {@link RECHNER_AB}: Der Kopf der Lebenslinie trägt seine Bereiche selbst. */
+  istRechner: boolean;
   /** Primärer Zeiger ist grob (Finger/Handschuh) statt Maus/Stift. */
   istBeruehrung: boolean;
   /**
@@ -70,14 +72,26 @@ interface ViewportZustand {
    * hoch. Die Dichte kommt als `controlHeight` (30/48/72).
    */
   istNiedrigBei: (controlHeight: number) => boolean;
+  /** Ist das Fenster niedriger als diese Höhe? */
+  istNiedrigerAls: (hoehe: (typeof HOEHEN)[number]) => boolean;
 }
+
+/** Ab hier passen die fünf Bereiche in den Kopf (`docs/design/…/ansichten/15-rahmen.md`, 1). */
+export const RECHNER_AB = 1366;
 
 /** Fensterhöhen, unter denen die volle ETB-Erfassung je Dichte über die halbe Höhe ragte. */
 export const NIEDRIG_UNTER = { kompakt: 320, komfortabel: 500, handschuh: 740 } as const;
-const NIEDRIG_ABFRAGEN = Object.values(NIEDRIG_UNTER).map((h) => `(max-height: ${h - 1}px)`);
+/**
+ * Alle Höhen, nach denen jemand fragt: die der ETB-Erfassung und die von Zeitlinie und Schreibzeile
+ * (`lebenslinie/rahmen/schreibzeileKern.ts`).
+ */
+const HOEHEN = [320, 500, 540, 640, 720, 740, 760, 1000] as const;
+const NIEDRIG_ABFRAGEN = HOEHEN.map((h) => `(max-height: ${h - 1}px)`);
 
 /** Die Schwelle zur Steuerhöhe einer Dichte. */
-export function niedrigSchwelle(controlHeight: number): number {
+export function niedrigSchwelle(
+  controlHeight: number,
+): (typeof NIEDRIG_UNTER)[keyof typeof NIEDRIG_UNTER] {
   if (controlHeight >= 72) return NIEDRIG_UNTER.handschuh;
   if (controlHeight >= 48) return NIEDRIG_UNTER.komfortabel;
   return NIEDRIG_UNTER.kompakt;
@@ -121,8 +135,9 @@ function breitenAbfragen(): Record<Breakpoint, string> {
 
 interface Momentaufnahme {
   screens: ScreensKarte;
+  istRechner: boolean;
   istBeruehrung: boolean;
-  /** Je Schwelle aus {@link NIEDRIG_UNTER}: liegt das Fenster darunter? */
+  /** Je Schwelle aus {@link HOEHEN}: liegt das Fenster darunter? */
   niedrig: boolean[];
 }
 
@@ -132,6 +147,7 @@ interface Momentaufnahme {
  */
 let abfragen: {
   breiten: [Breakpoint, MediaQueryList][];
+  rechner: MediaQueryList;
   zeiger: MediaQueryList;
   niedrig: MediaQueryList[];
 } | null = null;
@@ -144,6 +160,7 @@ function gebaut() {
       punkt as Breakpoint,
       window.matchMedia(abfrage),
     ]),
+    rechner: window.matchMedia(`(min-width: ${RECHNER_AB}px)`),
     zeiger: window.matchMedia(ZEIGER_GROB),
     niedrig: NIEDRIG_ABFRAGEN.map((abfrage) => window.matchMedia(abfrage)),
   };
@@ -155,9 +172,10 @@ function benachrichtige() {
 }
 
 function abonniere(melde: () => void): () => void {
-  const { breiten, zeiger, niedrig } = gebaut();
+  const { breiten, rechner, zeiger, niedrig } = gebaut();
   if (abonnenten.size === 0) {
     for (const [, mql] of breiten) mql.addEventListener('change', benachrichtige);
+    rechner.addEventListener('change', benachrichtige);
     zeiger.addEventListener('change', benachrichtige);
     for (const mql of niedrig) mql.addEventListener('change', benachrichtige);
   }
@@ -166,6 +184,7 @@ function abonniere(melde: () => void): () => void {
     abonnenten.delete(melde);
     if (abonnenten.size === 0) {
       for (const [, mql] of breiten) mql.removeEventListener('change', benachrichtige);
+      rechner.removeEventListener('change', benachrichtige);
       zeiger.removeEventListener('change', benachrichtige);
       for (const mql of niedrig) mql.removeEventListener('change', benachrichtige);
       // Ohne Abonnenten frisch bauen: die nächste Seite fragt die dann gültige Umgebung.
@@ -179,12 +198,13 @@ function abonniere(melde: () => void): () => void {
  * sind — `useSyncExternalStore` verlangt einen stabilen Snapshot.
  */
 function momentaufnahme(): Momentaufnahme {
-  const { breiten, zeiger, niedrig } = gebaut();
+  const { breiten, rechner, zeiger, niedrig } = gebaut();
   const istBeruehrung = zeiger.matches;
   const unter = niedrig.map((mql) => mql.matches);
   const vorher = letzte;
   if (
     vorher &&
+    vorher.istRechner === rechner.matches &&
     vorher.istBeruehrung === istBeruehrung &&
     vorher.niedrig.every((w, i) => w === unter[i]) &&
     breiten.every(([punkt, mql]) => vorher.screens[punkt] === mql.matches)
@@ -193,7 +213,7 @@ function momentaufnahme(): Momentaufnahme {
   }
   const screens: ScreensKarte = {};
   for (const [punkt, mql] of breiten) screens[punkt] = mql.matches;
-  letzte = { screens, istBeruehrung, niedrig: unter };
+  letzte = { screens, istRechner: rechner.matches, istBeruehrung, niedrig: unter };
   return letzte;
 }
 
@@ -204,6 +224,7 @@ function momentaufnahme(): Momentaufnahme {
  */
 const SERVER_AUFNAHME: Momentaufnahme = {
   screens: { xs: false, sm: true, md: true, lg: true, xl: true, xxl: true },
+  istRechner: true,
   istBeruehrung: false,
   niedrig: NIEDRIG_ABFRAGEN.map(() => false),
 };
@@ -215,12 +236,21 @@ export function useViewport(): ViewportZustand {
   const aufnahme = useSyncExternalStore(abonniere, momentaufnahme, () => SERVER_AUFNAHME);
   let zustand = zustaende.get(aufnahme);
   if (!zustand) {
-    const { screens, istBeruehrung, niedrig } = aufnahme;
+    const { screens, istRechner, istBeruehrung, niedrig } = aufnahme;
     const abBreite = (punkt: AbBreitePunkt) => abBreiteAus(screens, punkt);
-    const schwellen = Object.values(NIEDRIG_UNTER) as number[];
+    const istNiedrigerAls = (hoehe: (typeof HOEHEN)[number]) =>
+      niedrig[HOEHEN.indexOf(hoehe)] === true;
     const istNiedrigBei = (controlHeight: number) =>
-      niedrig[schwellen.indexOf(niedrigSchwelle(controlHeight))] === true;
-    zustand = { screens, abBreite, istSchmal: !abBreite('md'), istBeruehrung, istNiedrigBei };
+      istNiedrigerAls(niedrigSchwelle(controlHeight));
+    zustand = {
+      screens,
+      abBreite,
+      istSchmal: !abBreite('md'),
+      istRechner,
+      istBeruehrung,
+      istNiedrigBei,
+      istNiedrigerAls,
+    };
     zustaende.set(aufnahme, zustand);
   }
   return zustand;

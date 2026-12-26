@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEvakuierung } from '../api/evakuierung';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
@@ -50,13 +51,15 @@ export function useEvakuierungKennzahl({
     queryFn: () => ladeEvakuierung(einsatzId),
     enabled: bereit && aktiv,
   });
-  const { isError, error, isSuccess, data } = query;
+  const { error, data } = query;
+  // Der vorgehaltene Stand trägt nach einem Verbindungsfehler weiter, wie beim Modulzähler.
+  const isFehler = query.isError && isNichtGeladen(query);
   // Identitätsstabil: das Lage-Dashboard reicht den Zustand in ein `useMemo` weiter.
   return useMemo((): EvakuierungKennzahlZustand => {
     if (!bereit) return { zustand: 'laden' };
     if (!aktiv) return { zustand: 'aus' };
-    if (isError) return { zustand: 'fehler', fehler: error };
-    if (!isSuccess) return { zustand: 'laden' };
+    if (isFehler) return { zustand: 'fehler', fehler: error };
+    if (data === undefined) return { zustand: 'laden' };
     return { zustand: 'daten', kennzahl: evakuierungKennzahl(data.bezirke) };
-  }, [bereit, aktiv, isError, error, isSuccess, data]);
+  }, [bereit, aktiv, isFehler, error, data]);
 }

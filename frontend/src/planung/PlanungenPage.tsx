@@ -2,7 +2,7 @@ import { Button, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { listPlanungen } from '../api/planungen';
 import { globalKeys } from '../api/queryKeys';
 import type { PlanungListeneintrag } from '../api/types';
@@ -18,7 +18,7 @@ import KatalogTabelle, {
 import { nachText, nachZahl } from '../components/katalogVergleich';
 import { KennungsLink } from '../components/kennungsLink';
 import { useListenGedaechtnis } from '../components/listenGedaechtnis';
-import { SeitenFehler } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { useViewport } from '../components/useViewport';
 import { EINSATZART_LABELS } from '../einsatz/einsatzart';
 import { planungPfad } from '../routing/deeplinks';
@@ -149,9 +149,17 @@ export default function PlanungenPage() {
           Planung anlegen
         </Button>
       }
+      hinweis={
+        query.isError && !isNichtGeladen(query) ? (
+          <SeitenStandVeraltet
+            deckt={[globalKeys.planungen()]}
+            onWiederholen={() => void query.refetch()}
+          />
+        ) : undefined
+      }
     >
       {/* Ohne Netz angehalten zeigt den Ladefehler statt „Noch keine Planungen“ (LLH-2376). */}
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Planungen konnten nicht geladen werden"
           ursache={query.error}

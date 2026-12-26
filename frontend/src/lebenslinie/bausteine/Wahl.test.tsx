@@ -57,6 +57,59 @@ describe('Wahl', () => {
     expect(option('Nord')).not.toBeChecked();
   });
 
+  test('ein Druck auf das Gewählte wählt nur mit `erneutWaehlbar`', async () => {
+    const wahl = vi.fn();
+    const seite = (erneutWaehlbar: boolean) => (
+      <Wahl
+        name="Abschnitt"
+        wert="nord"
+        erneutWaehlbar={erneutWaehlbar}
+        optionen={RAEUME}
+        onWahl={wahl}
+      />
+    );
+    const { rerender } = render(seite(false));
+    await userEvent.click(option('Nord'));
+    expect(wahl).not.toHaveBeenCalled();
+    rerender(seite(true));
+    expect(option('Nord')).toBeChecked();
+    await userEvent.click(option('Nord'));
+    expect(wahl).toHaveBeenCalledExactlyOnceWith('nord');
+  });
+
+  test('solange gespeichert wird, wählt nichts; der Grund steht nur beim Vorlesen, nichts rückt', async () => {
+    const wahl = vi.fn();
+    const seite = (laeuft: boolean) => (
+      <LebenslinieWurzel>
+        <Wahl
+          name="Abschnitt"
+          wert="nord"
+          erneutWaehlbar
+          laeuft={laeuft}
+          optionen={RAEUME}
+          onWahl={wahl}
+        />
+      </LebenslinieWurzel>
+    );
+    const { rerender } = render(seite(false));
+    const mass = () => {
+      const { padding, borderWidth } = getComputedStyle(option('Süd'));
+      return [padding, borderWidth];
+    };
+    const vorher = mass();
+    await userEvent.tab();
+    rerender(seite(true));
+    expect(option('Nord')).toHaveFocus();
+    expect(option('Süd')).toHaveAttribute('aria-disabled', 'true');
+    expect(option('Süd')).toHaveAccessibleDescription('Wird gespeichert');
+    expect(option('Mitte')).toHaveAccessibleDescription('voll');
+    expect(screen.getByText('Wird gespeichert')).not.toBeVisible();
+    expect(mass()).toEqual(vorher);
+    await userEvent.click(option('Süd'));
+    await userEvent.keyboard('{Enter} ');
+    expect(wahl).not.toHaveBeenCalled();
+  });
+
   test('am Ende geht es vorn weiter, Pos1 und Ende springen', async () => {
     render(<Probe onWahl={vi.fn()} />);
     await userEvent.tab();

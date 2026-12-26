@@ -8375,6 +8375,41 @@ export interface components {
          * @enum {string}
          */
         OnlineStyleTyp: "vektor" | "raster";
+        /** @description Ein offener Alarm zu einer Sache. */
+        OpenAlarm: {
+            /**
+             * @description Ob er mit „Gesehen“ endet ([`alarm::ends_when_seen`]). Sonst bleibt er offen, bis seine Ursache
+             *     weg ist, auch wenn ihn niemand übernehmen kann.
+             */
+            ends_when_seen: boolean;
+            /** @description Die jüngste Zeile der Sache. */
+            notification: components["schemas"]["BenachrichtigungAnzeige"];
+            /** @description Ungesehene frühere Zeilen derselben Sache: „Gesehen“ quittiert sie mit. */
+            older_unseen_ids: number[];
+            /**
+             * @description Was sich dazu übernehmen lässt (`POST …/takeovers`); leer, wenn niemand übernehmen kann.
+             *     Ein gebündelter Alarm „Ablösung fällig“ nennt jede laufende Schicht seines Zeitpunkts.
+             */
+            takeover_references: components["schemas"]["TakeoverReference"][];
+        };
+        /**
+         * @description Die offenen Alarme einer Person in einem Einsatz (Spec Lebenslinie, Regel 22), auch die schon
+         *     gesehenen, ohne Zeitfenster; je Sache einer.
+         */
+        OpenAlarms: {
+            /** @description Ungesehene zuerst, darin jüngste zuerst; höchstens [`repo::OFFENE_ALARME_MAX`]. */
+            entries: components["schemas"]["OpenAlarm"][];
+            /**
+             * Format: int64
+             * @description Alle offenen Alarme, auch die über der Obergrenze.
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Die ungesehenen darunter.
+             */
+            unseen: number;
+        };
         /** @description API-Darstellung der Org-Einstellungen (flach, alle Felder serialisiert). */
         OrgEinstellungenAnzeige: {
             /**
@@ -10861,6 +10896,12 @@ export interface components {
          * @enum {string}
          */
         SystemRolle: "admin" | "keiner";
+        /** @description Verweis auf eine Sache, die sich übernehmen lässt. */
+        TakeoverReference: {
+            /** Format: int64 */
+            reference_id: number;
+            reference_type: components["schemas"]["UebernahmeBezugTyp"];
+        };
         /**
          * @description Ein Anhang eines Tieres. `id` ist die **Linker-id** (`einsatz_tier_anhang.id`), nicht
          *     `anhang.id`: die Datei ist nur über die Tier-Route ladbar.
@@ -12395,6 +12436,14 @@ export interface components {
         WetterAnzeige: {
             aktuell: components["schemas"]["WetterAktuellTeil"];
             ort?: components["schemas"]["WetterOrt"] | null;
+            /**
+             * @description Seit wann der Einsatzort so steht, für den die Antwort gilt (UTC, `JJJJ-MM-TT hh:mm:ss`): der
+             *     Zeitpunkt der letzten Änderung der Koordinate, sonst der Anlage. Steht auch bei Ausfall und
+             *     ohne Einsatzort. Ist er jünger als bei einer früheren Antwort, ist der Einsatzort seither
+             *     gesetzt, verlegt oder entfernt, und Warnungen, die sich ein Gerät gemerkt hat, gelten nicht
+             *     mehr. Der Wert hängt nicht von der Koordinate ab.
+             */
+            ort_seit?: string | null;
             vorhersage: components["schemas"]["WetterVorhersageTeil"];
             warnungen: components["schemas"]["WetterWarnungen"];
         };

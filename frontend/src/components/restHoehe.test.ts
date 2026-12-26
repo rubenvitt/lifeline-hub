@@ -28,10 +28,10 @@ describe('restHoehe', () => {
     window.scrollY = 120;
     // Die Lage zählt im Dokument, nicht im Fenster: gerollt bleibt der Wert derselbe.
     expect(restHoeheVon(ziel)).toEqual({
-      minHeight: 'calc(100dvh - 160px)',
+      minHeight: 'calc(100dvh - 160px - var(--lfh-rahmen-unten, 0px))',
       marginBottom: 'calc(-1 * var(--lfh-seiten-polsterung, 0px))',
       unten: 'var(--lfh-seiten-polsterung, 0px)',
-      kante: '0px',
+      kante: 'var(--lfh-rahmen-unten, 0px)',
       // Ein klebender Kopf hängt sich unter den klebenden Rahmen (LLH-1504).
       oben: 'var(--lfh-rahmen-oben, 0px)',
     });

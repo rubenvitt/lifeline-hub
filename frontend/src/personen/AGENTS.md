@@ -263,8 +263,9 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Verweis, nie als Vorschau. `personAnhaenge` hängt am `person`-Ereignis, das Detail (`person`)
   bleibt nicht live, und die Anhangliste steht nicht im Lagebild offline.
 - **Detail nicht live, Stand schon** (LLH-1832, Spec `storno-sperre`): jeder Detailabruf schreibt
-  eine Zeile ins Zugriffsprotokoll. Das Detail lädt deshalb weder live noch beim Fensterwechsel
-  neu (`refetchOnWindowFocus: false`, kein Retry). Ob die Person inzwischen storniert ist, sagt der
+  eine Zeile ins Zugriffsprotokoll. Das Detail lädt deshalb weder live noch beim Fenster- oder
+  Netzwechsel noch nach einer Störung neu (`refetchOnWindowFocus: false`, kein Retry;
+  `offline/AGENTS.md`, „Was nur die Person auslöst“). Ob die Person inzwischen storniert ist, sagt der
   protokollfreie Stand (`GET …/persons/{pid}/state`, `einsatzKeys.personStand`), live über das
   `person`-Ereignis; beim Öffnen trägt das Detail ihn schon (`initialData`). Meldet er einen
   Storno, führt die Seite ihn mit dem Detail zusammen; eine Notiz in Arbeit bleibt lesbar.

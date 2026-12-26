@@ -294,19 +294,50 @@ describe('useAktiveWarnung', () => {
       expect(abrufe.anzahl).toBe(1);
     });
 
-    it('Folgeabruf scheitert → die alte Unwetterwarnung trägt nicht mehr bei', async () => {
-      // Query behält die alten Daten neben dem Fehler; der Modulzähler zeigt dann nichts mehr
-      // (`isSuccess`), also darf auch die Sperre nicht ohne sichtbaren Beleg weiter greifen.
-      wetter([{ stufe: 'schwer', beginn: -STUNDE, ende: STUNDE }]);
-      const client = neuerQueryClient();
-      const freigaben = freigabenFixture();
-      const { result } = renderHook(() => useAktiveWarnung({ einsatzId: 7, freigaben }), {
-        wrapper: wrapper(client),
+    describe('ein Folgeabruf kommt nicht durch', () => {
+      /** Geladene Unwetterwarnung; Sperre und Zähler wie im Rahmen am selben Client. */
+      async function geladen(ende = STUNDE) {
+        wetter([{ stufe: 'schwer', beginn: -STUNDE, ende }]);
+        const client = neuerQueryClient();
+        const freigaben = freigabenFixture();
+        const { result } = renderHook(
+          () => ({
+            warnung: useAktiveWarnung({ einsatzId: 7, freigaben }),
+            zaehler: useModulZaehler({ einsatzId: 7, freigaben })['wetter-pegel']?.wert,
+          }),
+          { wrapper: wrapper(client) },
+        );
+        await waitFor(() => expect(result.current).toEqual({ warnung: true, zaehler: 1 }));
+        return { client, result };
+      }
+      const scheitern = async (client: QueryClient, antwort: () => Response) => {
+        server.use(http.get(WETTER, antwort));
+        await act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
+        expect(client.getQueryState(einsatzKeys.wetter(7))?.status).toBe('error');
+      };
+
+      it.each([
+        ['ohne Verbindung', () => HttpResponse.error()],
+        ['am Gateway', () => new HttpResponse('<html>', { status: 502 })],
+      ])('%s → die gültige Warnung bleibt, Sperre und Zähler gemeinsam', async (_fall, antwort) => {
+        const { client, result } = await geladen();
+        await scheitern(client, antwort);
+        await takt();
+        expect(result.current).toEqual({ warnung: true, zaehler: 1 });
       });
-      await waitFor(() => expect(result.current).toBe(true));
-      server.use(http.get(WETTER, () => HttpResponse.json({ error: 'weg' }, { status: 500 })));
-      await act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
-      await waitFor(() => expect(result.current).toBe(false));
+
+      it('und die Warnung läuft ab → Sperre und Zähler enden ohne neuen Abruf', async () => {
+        const { client, result } = await geladen(1500);
+        await scheitern(client, () => HttpResponse.error());
+        await waitFor(() => expect(result.current.warnung).toBe(false), { timeout: 3000 });
+        expect(result.current.zaehler ?? 0).toBe(0);
+      });
+
+      it('der Server lehnt ab → Sperre und Zähler enden gemeinsam, keine Sperre ohne Beleg', async () => {
+        const { client, result } = await geladen();
+        await scheitern(client, () => HttpResponse.json({ error: 'weg' }, { status: 500 }));
+        await waitFor(() => expect(result.current).toEqual({ warnung: false, zaehler: undefined }));
+      });
     });
 
     it('Modul während der Sitzung ausgeblendet → ein noch gefüllter Cache zählt nicht', async () => {

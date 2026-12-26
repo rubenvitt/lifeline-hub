@@ -1220,31 +1220,36 @@ describe('Einzeln quittierter Eingang in der Offline-Queue (LLH-1477)', () => {
     daten: { benachrichtigung_id: 42 },
   };
 
-  it('quittiert nach der Rückkehr und lädt den Verlauf neu, bevor die Zeile verschwindet', async () => {
-    const { client, Wrapper } = wrapperFuer();
-    const key = einsatzKeys.benachrichtigungVerlauf(7);
-    client.setQueryData(key, { eintraege: [], ungelesen: 0 });
-    vi.mocked(quittiereBenachrichtigung).mockResolvedValue(undefined);
-    await schreibaktionEinreihen(BENUTZER_A, 7, quittiert);
-    const beimEntfernen: (boolean | undefined)[] = [];
-    const merke = () => beimEntfernen.push(client.getQueryState(key)?.isInvalidated);
-    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
-    try {
-      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
-      await waitFor(async () =>
-        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
-          ausstehend: 0,
-          abgelehnt: 0,
-        }),
-      );
-    } finally {
-      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
-    }
-    expect(quittiereBenachrichtigung).toHaveBeenCalledExactlyOnceWith(42, {
-      offlineQueueBenutzerId: BENUTZER_A,
-    });
-    expect(beimEntfernen[0]).toBe(true);
-  });
+  it.each([
+    ['den Verlauf', einsatzKeys.benachrichtigungVerlauf(7), { eintraege: [], ungelesen: 0 }],
+    ['die offenen Alarme', einsatzKeys.alarme(7), { entries: [], total: 0, unseen: 0 }],
+  ])(
+    'quittiert nach der Rückkehr und lädt %s neu, bevor die Zeile verschwindet',
+    async (_, key, leer) => {
+      const { client, Wrapper } = wrapperFuer();
+      client.setQueryData<unknown>(key, leer);
+      vi.mocked(quittiereBenachrichtigung).mockResolvedValue(undefined);
+      await schreibaktionEinreihen(BENUTZER_A, 7, quittiert);
+      const beimEntfernen: (boolean | undefined)[] = [];
+      const merke = () => beimEntfernen.push(client.getQueryState(key)?.isInvalidated);
+      window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+      try {
+        renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+        await waitFor(async () =>
+          expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+            ausstehend: 0,
+            abgelehnt: 0,
+          }),
+        );
+      } finally {
+        window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+      }
+      expect(quittiereBenachrichtigung).toHaveBeenCalledExactlyOnceWith(42, {
+        offlineQueueBenutzerId: BENUTZER_A,
+      });
+      expect(beimEntfernen[0]).toBe(true);
+    },
+  );
 
   it('bleibt bei einem Leitungsfehler stehen und geht beim nächsten Versuch genau einmal', async () => {
     vi.mocked(quittiereBenachrichtigung)
@@ -1290,12 +1295,14 @@ describe('Einzeln quittierter Eingang in der Offline-Queue (LLH-1477)', () => {
     const { client, Wrapper } = wrapperFuer();
     const key = einsatzKeys.benachrichtigungVerlauf(7);
     client.setQueryData(key, { eintraege: [], ungelesen: 0 });
+    client.setQueryData(einsatzKeys.alarme(7), { entries: [], total: 0, unseen: 0 });
     gedaechtnis.add(42);
     vi.mocked(quittiereBenachrichtigung).mockRejectedValue(new ApiError(403, 'Keine Berechtigung'));
     await schreibaktionEinreihen(BENUTZER_A, 7, quittiert);
     renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
     await waitFor(() => expect(gedaechtnis.has(42)).toBe(false));
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(einsatzKeys.alarme(7))?.isInvalidated).toBe(true);
   });
 });
 

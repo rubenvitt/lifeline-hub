@@ -333,7 +333,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
     ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
     Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
-    „Arbeitsmodus“.
+    „Arbeitsmodus“. Im neuen Rahmen (`lebenslinie/AGENTS.md`) gibt es ihn nicht.
+  - **Klebt etwas am unteren Rand**, ist sein `bottom` `RAHMEN_UNTEN` (`components/rahmenUnten.ts`),
+    nie `0`: Im neuen Rahmen stehen dort unter 1366 px die Bereiche.
   - **Sprunglink zum Inhalt** (WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder
     Rahmen markiert sein Ziel mit `sprungzielInhalt` (`data-lfh="sprungziel-inhalt"`,
@@ -344,7 +346,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     den Fokusabständen in `index.css` ausgenommen). Die Gerätehülle hat keinen. Nachweis
     `e2e/sprung-zum-inhalt.spec.ts`.
   - **Jede Rahmenebene hat eine Fehlergrenze** („Fehlergrenze je Rahmen“ und „Letztes Netz an der Wurzel“, Change `a12ms7g9-seitenzustaende`
-    D1/D2): unter `EinsatzLayout`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
+    D1/D2): unter `EinsatzRahmenWahl`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
     `GeraetEinsatzRahmen` genau eine pfadlose Kindroute mit
     `errorElement={<Fehlergrenze rahmen="…" />}` (`components/Fehlergrenze.tsx`), die alle Seiten
     des Rahmens umschließt; nie ein `errorElement` am Layout selbst, es ersetzte den Rahmen. Die

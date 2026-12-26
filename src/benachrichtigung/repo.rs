@@ -35,6 +35,10 @@ pub const VERLAUF_STUNDEN: i64 = 24;
 /// bleiben weit darunter; die Grenze schützt den Server, nicht die Fachlichkeit.
 pub const LISTE_MAX: i64 = 200;
 
+/// Höchstzahl der offenen Alarme (je Sache einer) einer Antwort; die Antwort nennt daneben die
+/// ganze Zahl.
+pub const OFFENE_ALARME_MAX: usize = 100;
+
 /// Eine gespeicherte Benachrichtigung.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Zeile {
@@ -236,6 +240,27 @@ pub async fn verlauf(
         .bind(benutzer_id)
         .bind(einsatz_id)
         .bind(LISTE_MAX)
+        .fetch_all(pool)
+        .await?;
+    Ok(roh.into_iter().filter_map(aus_roh).collect())
+}
+
+/// Die nicht erledigten Alarmzeilen des Nutzers im Einsatz, jüngste zuerst, gesehen oder nicht, ohne
+/// Zeitfenster und Obergrenze: [`anlegen`] hält je Sache höchstens eine offen. Welche davon schon mit
+/// „Gesehen“ enden, sagt [`super::alarm::ends_when_seen`].
+pub async fn nicht_erledigte_alarme(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    einsatz_id: i64,
+) -> Result<Vec<Zeile>, AppError> {
+    let sql = format!(
+        "SELECT {SPALTEN} FROM benachrichtigung \
+         WHERE benutzer_id = ? AND einsatz_id = ? AND stufe = 'alarm' AND erledigt_at IS NULL \
+         ORDER BY erstellt_at DESC, id DESC"
+    );
+    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
+        .bind(benutzer_id)
+        .bind(einsatz_id)
         .fetch_all(pool)
         .await?;
     Ok(roh.into_iter().filter_map(aus_roh).collect())

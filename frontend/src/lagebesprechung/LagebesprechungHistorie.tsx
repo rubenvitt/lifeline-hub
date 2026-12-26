@@ -105,7 +105,12 @@ export default function LagebesprechungHistorie({ einsatzId }: { einsatzId: numb
 
   return (
     <>
-      {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void query.refetch()} />}
+      {standVeraltet && (
+        <SeitenStandVeraltet
+          deckt={[einsatzKeys.lagebesprechungen(einsatzId)]}
+          onWiederholen={() => void query.refetch()}
+        />
+      )}
       {/* Einbauort ist das Paneel „Verlauf“ (h2): jede Lagebesprechung ein Gegenstand mit
           Entschluss und Termin darunter, ihr Titel h3 (LFH-826). */}
       <Liste

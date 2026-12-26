@@ -334,9 +334,9 @@ Kategorie-Gedächtnis, Rundgang und Warnsperre, unverändert. `EinsatzRahmenWahl
 Route und lädt `lebenslinie/rahmen/Rahmen` per `lazy`.
 `isNeueOberflaeche(benutzer, einsatz): boolean` = Schalter an **und** `isUebung(einsatz)`.
 
-- [ ] Zuerst nur verschieben, eigener `refactor`-Commit; `EinsatzLayout`-Tests und e2e `kopfzeile-schmal`,
+- [x] Zuerst nur verschieben, eigener `refactor`-Commit; `EinsatzLayout`-Tests und e2e `kopfzeile-schmal`,
   `rahmen-stehen-bleiben`, `rahmen-cls-dichte` ohne Änderung grün.
-- [ ] Tests der Wahl: Schalter aus → alt; an im echten Einsatz → alt; an in Übung → neu; Einsatz lädt noch →
+- [x] Tests der Wahl: Schalter aus → alt; an im echten Einsatz → alt; an in Übung → neu; Einsatz lädt noch →
   weder alt noch neu, sondern das Gerippe; Wert wechselt im Betrieb → bleibt bis zum nächsten Seitenaufruf.
   Bündelprüfung: der Startchunk enthält kein `lebenslinie/rahmen`. Rot, umsetzen, grün, Commit.
 
@@ -348,7 +348,7 @@ Route und lädt `lebenslinie/rahmen/Rahmen` per `lazy`.
 **Liefert:** `useUmstaende(): { licht, hand, helligkeit, setLicht, setHand, setHelligkeit }`. Nacht setzt das
 Theme auf `dark` und merkt `lifeline-hub.nacht = '1'`. `isAlteSeite` macht aus Nacht Dämmerung.
 
-- [ ] Tests: Zuordnung nach F3 in beide Richtungen; auf einer alten Seite zeigt der Rahmen Dämmerung und das
+- [x] Tests: Zuordnung nach F3 in beide Richtungen; auf einer alten Seite zeigt der Rahmen Dämmerung und das
   Blatt sagt „Nacht gilt hier noch nicht“; Tasten im Blatt sind in jeder Hand 72 px; Helligkeit in Stufen
   20 bis 100, bei offenem Alarm mindestens 80. Rot, umsetzen, grün, Commit.
 
@@ -364,10 +364,10 @@ heute; „Zugang und Einrichtung“ liegt unter „Mehr“ des Bereichs Führung
 `useRahmenObenStapel`, damit alte klebende Köpfe darunter stehen. Suche, Benutzermenü und Verbindung sind die
 alten Teile (Liste `UEBERGANG`).
 
-- [ ] Tests: Kopf zeigt in jeder Breite Einsatz, ÜBUNG, Verbindung, Alarme, Uhr, gekürzt wird nur der Name;
+- [x] Tests: Kopf zeigt in jeder Breite Einsatz, ÜBUNG, Verbindung, Alarme, Uhr, gekürzt wird nur der Name;
   Module alle oder keins (Container zu schmal → Titel mit ▾); gesperrtes Modul mit Grund; zweiter Klick auf den
   Bereich öffnet das Blatt; unter 1366 px Bereiche unten; Handy mit Handschuh: „Überblick“ und „Bereiche“.
-- [ ] e2e bei 1440×900 Maus, 1280×800 Handschuh, 390×844 Hand und Handschuh: kein Querrollen, Festes ≤ 25 % der
+- [x] e2e bei 1440×900 Maus, 1280×800 Handschuh, 390×844 Hand und Handschuh: kein Querrollen, Festes ≤ 25 % der
   Höhe; eine alte Seite mit klebendem Kopf (`etb`) und ein altes Fenster (`auftraege`, anlegen) sind ganz sichtbar;
   der Rückweg des Browsers stimmt. Rot, umsetzen, grün, Commit je Teil.
 
@@ -380,7 +380,7 @@ alten Teile (Liste `UEBERGANG`).
 uebernahme?: { stelle, seit, bis, meine } }`. Offen heißt `erledigt_at` leer. Gesehen läuft über das vorhandene
 `useQuittiereNachNutzer`, also auch ohne Netz.
 
-- [ ] Tests: zwei offene, einer gesehen → Kopf zählt 2 und ist gefüllt, die Zeile zeigt den ungesehenen;
+- [x] Tests: zwei offene, einer gesehen → Kopf zählt 2 und ist gefüllt, die Zeile zeigt den ungesehenen;
   übernommen → umrandet mit „S3 seit 1902“; Übernehmen verliert gegen einen anderen → dessen Stelle und Zeit
   stehen an der Taste; „Noch dran“ bietet 15, 30, 60; kein „Übernehmen“ bei Unwetter (F5); nach „Gesehen“
   nimmt die nachgerückte Taste 400 ms nichts an; nicht abrufbar ist nie „Kein Alarm“; am Spiegel gesperrt mit
@@ -394,7 +394,7 @@ uebernahme?: { stelle, seit, bis, meine } }`. Offen heißt `erledigt_at` leer. G
 Rechts die vorhandenen `naechsteMarken` aus `pages/fuehrung/ueberblickDaten.ts` (Kern vorher nach
 `frontend/src/fuehrung/` verschieben, eigener Commit). Flach 48 px, Handy eine Zeile, Tablet mit Handschuh keine.
 
-- [ ] Tests: Einträge werden Balken, keine Kurve; Marken unter 8 px Abstand werden eine mit Zahl; Überfälliges
+- [x] Tests: Einträge werden Balken, keine Kurve; Marken unter 8 px Abstand werden eine mit Zahl; Überfälliges
   rot, Zukunft gestrichelt; der Vorlesetext lautet „Zuletzt 1855. Jetzt 1858. Als Nächstes 1918 Lagebesprechung.“;
   ein Halt mit Tab, Pfeile von Marke zu Marke; ohne Netz endet sie bei „Stand 1432“; kein Personenname, auch nicht
   bei einer Erinnerung mit Namen im Text (dann „Erinnerung“). Rot, umsetzen, grün, Commit.
@@ -406,7 +406,7 @@ Rechts die vorhandenen `naechsteMarken` aus `pages/fuehrung/ueberblickDaten.ts` 
 **Liefert:** Zeit, Art, Von oder An, Text; schreibt mit `useEtbErfassung` und `baueEintrag`, Entwurf mit
 `useEtbEntwuerfe`. Sie ist der Ort von `QuittungProvider`.
 
-- [ ] Tests: Enter trägt nur mit Fokus in der Zeile ein; mit Text wird „Eintragen“ blau und die Taste der Seite
+- [x] Tests: Enter trägt nur mit Fokus in der Zeile ein; mit Text wird „Eintragen“ blau und die Taste der Seite
   ruhig, es ist nie mehr als eine blau; ohne Netz „vorgemerkt“; abgelehnt: der Text bleibt, der Grund steht dort;
   der Entwurf übersteht Seitenwechsel und Neuladen; zu auf `personen`, `chat`, `infotelefon`, fehlt ohne
   Schreibrecht; auf der alten ETB-Seite fehlt sie, dort steht die alte. Rot, umsetzen, grün, Commit.
@@ -421,10 +421,10 @@ an seiner Stelle mit „‹ zurück“; per Container Query. `messeSeite` nutzt 
 `kontrast-kern`, `fokus-kern`, `cls-kern` und prüft Ziele, Abstände, Überlauf, Kontrast, verdeckten Fokus,
 Verschiebung.
 
-- [ ] Tests: der Platz steht in der Adresse, Zurück schließt; nie zwei zugleich, Alarme ersetzen die Akte und geben
+- [x] Tests: der Platz steht in der Adresse, Zurück schließt; nie zwei zugleich, Alarme ersetzen die Akte und geben
   sie danach zurück; Entwurf in der Akte überlebt das Schließen. `messeSeite` über den Rahmen bei 390, 1280 und
   1440 px, drei Hände, drei Lichter, als Admin und als Führungskraft.
-- [ ] Mutationsprobe: ein Ziel auf 35 px gesetzt macht die Messung rot. Grün, Kapitel 5 und 8, Commit. PR 3.
+- [x] Mutationsprobe: ein Ziel auf 35 px gesetzt macht die Messung rot. Grün, Kapitel 5 und 8, Commit. PR 3.
 
 ---
 

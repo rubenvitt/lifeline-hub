@@ -65,6 +65,8 @@ interface AbloesungsMarke {
   text: string;
   /** Anzahl der Einheiten der Gruppe. */
   einheiten: number;
+  /** Die Schichten der Gruppe. */
+  ids: number[];
 }
 
 /**
@@ -89,6 +91,12 @@ export function abloesungsMarken(abloesungen: readonly Abloesung[]): AbloesungsM
       liste.length === 1
         ? `Ablösung ${frueheste.einheit_name}`
         : `Ablösung ${frueheste.abschnitt_name ?? 'Abschnitt'}, ${liste.length} Einheiten`;
-    return { key, zeit: frueheste.faellig_at, text, einheiten: liste.length };
+    return {
+      key,
+      zeit: frueheste.faellig_at,
+      text,
+      einheiten: liste.length,
+      ids: liste.map((a) => a.id),
+    };
   });
 }

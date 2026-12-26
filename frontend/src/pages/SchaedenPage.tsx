@@ -367,7 +367,7 @@ export default function SchaedenPage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="schaeden" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -516,7 +516,10 @@ export default function SchaedenPage() {
       ) : (
         <>
           {standVeraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void schaedenQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[seitenKey]}
+              onWiederholen={() => void schaedenQuery.refetch()}
+            />
           )}
 
           <Datensicht

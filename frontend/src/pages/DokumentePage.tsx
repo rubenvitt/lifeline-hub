@@ -384,7 +384,7 @@ export default function DokumentePage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="dokumente" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -497,7 +497,10 @@ export default function DokumentePage() {
           {darfSchreiben && <EingangFlaeche einsatzId={einsatzId} eingaenge={offeneEingaenge} />}
           {legtInDenEingang && <MeineEingaenge eingaenge={eingaenge} />}
           {standVeraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void dokumenteQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.dokumente(einsatzId)]}
+              onWiederholen={() => void dokumenteQuery.refetch()}
+            />
           )}
           <Datensicht
             bezeichnung="Dokumente"

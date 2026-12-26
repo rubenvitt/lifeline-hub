@@ -36,9 +36,16 @@ export type RahmenEbene = 'kopf' | 'seitenkopf';
 /**
  * Die Ränge der klebenden Quellen der Ebene `kopf`, von oben nach unten (LLH-1728, design.md D2,
  * ADR-0056). Eine Quelle klebt unter allen mit kleinerem Rang; ihre Reihenfolge im DOM muss dazu
- * passen. Der Seitenkopf (Ebene `seitenkopf`) steht unter allen und nimmt `--lfh-kopf-oben`.
+ * passen. `kopfUnterBand` ist der Kopf der Lebenslinie: dort steht das Übungsband ganz oben, in einem
+ * Rahmen gibt es immer nur einen der beiden Köpfe. Der Seitenkopf (Ebene `seitenkopf`) steht unter allen und nimmt `--lfh-kopf-oben`.
  */
-export const RAHMEN_RANG = { betriebszeile: 0, kopf: 1, uebungsband: 2, alarmzone: 3 } as const;
+export const RAHMEN_RANG = {
+  betriebszeile: 0,
+  kopf: 1,
+  uebungsband: 2,
+  kopfUnterBand: 3,
+  alarmzone: 4,
+} as const;
 
 export type RahmenRang = (typeof RAHMEN_RANG)[keyof typeof RAHMEN_RANG];
 
