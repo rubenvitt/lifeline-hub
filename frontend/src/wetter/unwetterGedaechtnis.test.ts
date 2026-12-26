@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { erkenneNeue } from './unwetter';
 import {
+  clearWarnungen,
   GEDAECHTNIS_PRAEFIX,
   ladeGedaechtnis,
+  markUnwetterGesehen,
   speichereGedaechtnis,
   vergissRueckfall,
 } from './unwetterGedaechtnis';
@@ -64,5 +67,36 @@ describe('Unwetter-Gedächtnis', () => {
     const neu = { ...EINTRAG, 'schwer|GEWITTER': { stufe: 'schwer' as const, gesehenAt: 2000 } };
     speichereGedaechtnis(7, 42, neu);
     expect(ladeGedaechtnis(7, 42)).toEqual(neu);
+  });
+});
+
+describe('nach dem Abmelden und Wiederanmelden', () => {
+  const extrem = { stufe: 'extrem' as const, ereignis: 'ORKANBÖEN' };
+  const schwer = { stufe: 'schwer' as const, ereignis: 'DAUERREGEN' };
+  const wire = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+  const MIN = 60_000;
+  const jetzt = Date.now();
+  /** „extrem“ vor 20 Minuten gerufen und gesehen, dann abgemeldet; der Ort steht seit einer Stunde. */
+  const abgemeldet = () => {
+    const { gedaechtnis } = erkenneNeue({}, [extrem], jetzt - 20 * MIN, wire(jetzt - 60 * MIN));
+    speichereGedaechtnis(7, 42, gedaechtnis);
+    markUnwetterGesehen(7, 42);
+    clearWarnungen(() => true);
+    return ladeGedaechtnis(7, 42);
+  };
+
+  it('ist „schwer“ am verlegten Ort keine Herabstufung und ruft', () => {
+    const r = erkenneNeue(abgemeldet(), [schwer], jetzt, wire(jetzt - 10 * MIN));
+    expect(r.neu).toBe(schwer);
+  });
+
+  it('ruft ohne Verlegung nichts neu, auch nicht die Herabstufung', () => {
+    const seit = wire(jetzt - 60 * MIN);
+    expect(erkenneNeue(abgemeldet(), [extrem], jetzt, seit).neu).toBeNull();
+    expect(erkenneNeue(abgemeldet(), [schwer], jetzt, seit).neu).toBeNull();
+  });
+
+  it('gilt eine Verlegung in derselben Sekunde als Verlegung: lieber ein Ruf mehr', () => {
+    expect(erkenneNeue(abgemeldet(), [schwer], jetzt, wire(jetzt - 20 * MIN)).neu).toBe(schwer);
   });
 });

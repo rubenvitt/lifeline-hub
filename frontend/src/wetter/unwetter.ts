@@ -149,6 +149,16 @@ export function leaveAltenOrt(
   );
 }
 
+/**
+ * Ob die Stufe an einem anderen Einsatzort gesehen wurde. Nach dem Abmelden fehlt ihr Ortsstand
+ * (`clearWarnungen`); dann gilt der Ort als ein anderer, wenn er erst seitdem so steht. Beide Zeiten
+ * sind die des Servers, der Ortsstand zählt ganze Sekunden: Im Zweifel ein Ruf mehr.
+ */
+function isAnderswoGesehen(e: GemerktesUnwetter, ortSeit: string | undefined): boolean {
+  if (e.ortSeit || !ortSeit) return isAmAltenOrt(e.ortSeit, { ortSeit, isOhneOrt: false });
+  return Date.parse(`${ortSeit.replace(' ', 'T')}Z`) >= Math.floor(e.gesehenAt / 1000) * 1000;
+}
+
 const beginnMs = (w: Warnung) => {
   const t = w.beginn ? Date.parse(w.beginn) : Number.NaN;
   return Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY;
@@ -176,7 +186,7 @@ export function erkenneNeue<W extends Warnung>(
   for (const [schluessel, eintrag] of Object.entries(gedaechtnis)) {
     if (jetzt - eintrag.gesehenAt > UNWETTER_FENSTER_MS) continue;
     frisch[schluessel] = { ...eintrag, warnungen: undefined };
-    if (!isAmAltenOrt(eintrag.ortSeit, { ortSeit, isOhneOrt: false }))
+    if (!isAnderswoGesehen(eintrag, ortSeit))
       hoechsterRang = Math.max(hoechsterRang, RANG[eintrag.stufe]);
     if (isUngesehen(eintrag)) offenerRuf = Math.max(offenerRuf ?? 0, eintrag.gerufenUm!);
   }
