@@ -1,3 +1,59 @@
+## [1.0.0-alpha.264](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.263...v1.0.0-alpha.264) (2026-12-26)
+
+### Wichtige Änderungen
+
+- **Alarme bleiben nach „Gesehen“ offen**, bis ihre Ursache weg ist. Der Server beendet damit nur noch Alarme, deren Ende er nie einträgt (ungültige Führung, Unwetter), und alle Alarme in abgeschlossenen Einsätzen.
+- **Neue Abfrage offener Alarme** je Einsatz (`GET /api/incidents/{id}/alarms`), auch für bereits gesehene Alarme. Die Wetterantwort nennt zusätzlich, seit wann der Einsatzort so gesetzt ist (`ort_seit`).
+- **Personendetail und Druckansichten laden nach einem Verbindungsfehler nicht mehr von selbst nach.** Der Abruf steht im Zugriffsprotokoll; ein Eintrag ohne Zutun der Person entfällt damit. „Erneut abrufen“ lädt sie weiterhin.
+
+### Neuer Einsatzrahmen (Vorschau für Übungen)
+
+- Wer den Schalter „Neue Oberfläche in Übungen“ aktiviert, erhält in Übungen den neuen Rahmen, sobald die Seite neu geladen wird. Echte Einsätze bleiben im bisherigen Rahmen. Lädt der neue Rahmen nicht, übernimmt der bisherige.
+- **Kopf, Bereiche und Ortszeile:** Der Kopf zeigt Übungsband, Einsatzname und Alarme. Unter 1366 px liegen die Bereiche am unteren Rand. Das Modulblatt erklärt ohne Netz, was gestrichelt heißt. Während die Rechte laden, wirkt ein Bereich nicht gesperrt.
+- **„Umstände“:** Licht, Hand (Maus, Finger, Handschuh) und Helligkeit stellt ein Blatt ein, neu mit Modus „Nacht“. Bei offenem Alarm gelten mindestens 80 % Helligkeit.
+- **Alarmzeile unter dem Kopf:** Sie zeigt den dringendsten ungesehenen Alarm mit „Öffnen“ und „Gesehen“. Ein Alarm ohne Bearbeiter verdrängt einen übernommenen. Sind die Alarme nicht abrufbar oder nicht aktuell, steht das dort.
+- **Alarme und Eingänge als Blatt:** Es bietet übernehmen, verlängern, abgeben, gesehen, Ton, Browserhinweise und Stummschalten je Art. Dazu kommen Eingänge und früherer Verlauf. Das Alarmzeichen bleibt gefüllt, bis jeden Alarm jemand übernommen hat. Ein unbekannter Stand heißt „unbekannt“, nie „kein Alarm“. Wo niemand übernehmen kann, nennt das Blatt, wodurch der Alarm endet.
+- **Zeitlinie am unteren Rand:** Sie zeigt, was war (Balken je fünf Minuten aus dem Einsatztagebuch) und was kommt (Fristen, Termine, gesehene Alarme), nie mit freiem Text. Fehlt eine Quelle, steht das dabei. Die Zählung wechselt nur zur vollen Stunde, und verlassene Einsätze räumt sie nach fünf Minuten.
+- **Seitenplatz für Akten:** Eine Akte öffnet sich neben dem Inhalt. Ist der Platz zu schmal, ersetzt sie ihn mit „‹ zurück“. Ein Alarm öffnet die Akte seiner Seite, ohne Filter und Rollstand der Liste zu verlieren. Während des Speicherns sind Felder gesperrt. Zurückgeholt wird nichts Gespeichertes, nicht Gespeichertes geht nicht verloren, und „Schließen“ funktioniert auch nach vielen geöffneten Akten.
+- **Bedienung mit Finger und Handschuh:** Ziele haben vollen Abstand und Mindestgrößen. Ein langer Einsatzname bleibt als gekürzter Anfang lesbar. Am Tablet bleiben mit Alarm zwei Drittel der Seite frei.
+- Der Rahmen gilt je Einsatz: Gemerkte Rufe, offene Blätter und Entwürfe wandern nicht in den nächsten Einsatz.
+
+### Einsatztagebuch
+
+- Im neuen Rahmen lässt sich auf jeder Einsatzseite ins Tagebuch eintragen, mit Entwurf, denselben Prüfungen und demselben Sendeweg wie im Tagebuch. Am Rechner steht die Schreibzeile unter der Zeitlinie, am Tablet und Handy öffnet sie auf Druck.
+- Ein begonnener oder abgelehnter Entwurf ist an „Eintragen“ erkennbar. Eine Ablehnung bleibt auch nach einem Weg über andere Seiten sichtbar.
+- Gewählte Dateien und eine unlesbare Zeit gehen beim Leeren des Texts oder Aussetzen der Zeile nicht verloren. Eine geänderte Zeit steht richtig im Feld. Dateien gehen nur im Tagebuch mit; ohne sie trägt die Zeile erst nach „Ohne Dateien eintragen“ ein.
+- Eine späte Antwort stört nicht mehr, was gerade geschrieben wird. Die Quittung verdeckt „Eintragen“ nicht.
+
+### Wetter und Unwetterwarnungen
+
+- Ein Unwetter bleibt nach „Gesehen“ offen, bis die Warnung endet.
+- Wird der Einsatzort gesetzt oder verlegt, fragt der Rahmen sofort neu. Eine Warnung am neuen Ort gilt nicht als Herabstufung einer am alten Ort gesehenen Stufe und löst den Ruf aus.
+- Gemerkte Warnungen verschwinden beim Abmelden, Benutzerwechsel und Entzug von Einsatz oder Modul. „Gesehen“ gilt sechs Stunden.
+- Fällt die Quelle aus oder scheitert der Abruf zweimal, steht „Unwetterwarnungen nicht abrufbar“ statt „keine offen“.
+- Ein verdeckter Tab fragt nach der Rückkehr des Live-Stroms sofort nach dem Wetter, auch wenn der Takt noch nicht fällig ist.
+
+### Alarme und Meldungen
+
+- Auf Spiegel-Ansichten endet ein Alarm mit seiner Ursache. Er verschwindet nicht mehr zu früh, wenn die eigene Uhr nachgeht.
+- Eine Sammelmarke nennt zuerst Rotes, dann Fälliges, dann den nächsten Termin. Wort und Farbe stimmen überein.
+- Die Alarmzeile bricht ihren Text um, statt ihn zu kürzen. Ein übernommener Alarm nennt beide Zeiten, ein Eingang aus einem anderen Einsatz seine eigene. Ein ungelesener Hinweis zur Sache eines offenen Alarms fehlt nicht mehr im Blatt.
+- Nach einer neuen Verbindung fragt jedes Fach genau einmal nach, auch im verdeckten Tab.
+
+### Arbeiten ohne Netz und bei Verbindungsproblemen
+
+- **Alter Stand wird angesagt:** Jede Einsatzseite zeigt im Kopf „Stand womöglich veraltet“ mit „Erneut abrufen“, sobald vorgehaltene Daten alt sind. Auch die Einsatz- und Planungsliste sagen es. Ein einzelner Fehlversuch der Rahmen-Abfragen löst den Hinweis nicht aus.
+- **Keine falsche Ruhe:** Die Alarmzeile meldet bei abgebrochenem Live-Strom oder altem Stand kein „Kein akuter Handlungsbedarf“. Es fehlt dann „Live-Verbindung“ oder die betroffene Quelle („Stand unvollständig …“). Das gilt für Überblick, Lagebild, Großbild und Lagemonitor. Am Handy verdrängt der Hinweis die rote Lage nicht.
+- **Lesbar nach Kaltstart ohne Server:** Ein auf dem Gerät vorgehaltener Einsatz bleibt nach dem Neuladen lesbar, statt der Fehlerseite zu weichen. Eine Übung behält dabei ihren neuen Rahmen. Unwetterwarnung, Modulzähler und die Kennzahl „Evakuiert“ bleiben nach einem Verbindungsfehler stehen. Kontakte und Karte am gekoppelten Gerät behalten ebenfalls ihren Stand.
+- **Schnellere Erholung:** Der Live-Strom verbindet nach dem ersten gelungenen Abruf neu und steht nach kurzem Schwanken spätestens nach 20 s wieder. Ein Aufbau, der nicht öffnet, gilt nach 8 s als unterbrochen. Gescheiterte Abrufe laden nach, sobald der Server antwortet.
+- Der Datenstand im Überblick nennt den ältesten Stand aller freigegebenen Quellen. Betriebszeile, Kopfleiste und Großbild sagen „wird aufgebaut“, wo es noch keine Verbindung gab.
+
+### Druck und Hilfe
+
+- Der Hinweis „Stand womöglich veraltet“ steht nie auf Papier. Eine Leerseite vor dem Kommunikationsplan im Querformat entfällt.
+- Der Willkommenstext der Hilfe stimmt für beide Rahmen.
+- Die Anwenderdokumentation beschreibt das Verhalten bei nicht erreichbarem Server. Der Schalter „Neue Oberfläche in Übungen“ ist in Dialog, Kapitel und Bild richtig erklärt.
+
 ## [1.0.0-alpha.263](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.262...v1.0.0-alpha.263) (2026-12-24)
 
 ### Wichtige Änderungen
