@@ -179,4 +179,18 @@ describe('Ortszeile', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
     expect(screen.getByRole('menuitem', { name: 'Drucken' })).toBeInTheDocument();
   });
+
+  it('füllt die Haupttaste nicht, solange im Platz ein Formular offen ist', () => {
+    renderOrtszeile({
+      aktuell: 'lage',
+      seite: {
+        titel: 'Kräfte',
+        form: 'bestand',
+        haupt: { text: 'Einheit bilden', onClick: vi.fn(), ruhig: true },
+      },
+    });
+    const taste = screen.getByRole('button', { name: 'Einheit bilden' });
+    expect(taste).not.toHaveClass('ll-taste-haupt');
+    expect(taste).not.toHaveAttribute('aria-disabled');
+  });
 });

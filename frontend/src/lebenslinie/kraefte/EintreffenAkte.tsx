@@ -1,0 +1,302 @@
+import dayjs from 'dayjs';
+import { useRef, useState } from 'react';
+import type { AbrufZustand } from '../../api/abrufZustand';
+import { fehlerText } from '../../api/client';
+import type { Nachforderung } from '../../api/types';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { useMinutenTakt } from '../../components/useMinutenTakt';
+import { istErwartet } from '../../kraefte/erwartet';
+import { useMaterialOrtKontext } from '../../kraefte/MaterialOrtAngabe';
+import { buildOrtOptions } from '../../kraefte/materialOrtWahl';
+import { ART_OPTIONEN } from '../../kraefte/materialPosten';
+import {
+  bereinigeZeilen,
+  bestehendeEinheit,
+  checkEinheiten,
+  restAnzahl,
+} from '../../nachforderungen/einheitUebernahme';
+import {
+  ALS_LABEL,
+  ALS_REIHE,
+  alsSperre,
+  eintreffenBody,
+  eintreffenVorbelegung,
+  type EintreffenWerte,
+} from '../../nachforderungen/eintreffen';
+import { nachforderungKurzname } from '../../nachforderungen/nachforderungName';
+import { useEintreffenKontext, useEintreffenMelden } from '../../nachforderungen/useEintreffen';
+import { verbleibOptionen } from '../../nachforderungen/verbleib';
+import {
+  Akte,
+  Feld,
+  Klappe,
+  Taste,
+  useAkteEntwurf,
+  useQuittung,
+  Wahl,
+  Zustandszeile,
+} from '../bausteine';
+import { eintreffenFolge } from './folge';
+import { useFormular } from './useFormular';
+import { wahlOptionen } from './wahlOptionen';
+
+interface EintreffenAkteProps {
+  einsatzId: number;
+  /** Fehlt, solange die Nachforderungen laden, und wenn es sie nicht mehr gibt. */
+  nachforderung: Nachforderung | undefined;
+  zustand: AbrufZustand;
+  gesperrt?: string;
+}
+
+const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
+
+/** Das Eintreffen einer Nachforderung eintragen, im Seitenplatz neben der Tafel. */
+export function EintreffenAkte({ nachforderung, zustand, ...rest }: EintreffenAkteProps) {
+  if (nachforderung && istErwartet(nachforderung))
+    return <EintreffenFormular nachforderung={nachforderung} {...rest} />;
+  return (
+    <Akte titel={nachforderung ? titelVon(nachforderung) : 'Eintreffen'} kopf={null} fuss={null}>
+      {nachforderung || zustand === 'daten' ? (
+        <p className="ll-akte-satz">
+          {!nachforderung
+            ? 'Diese Nachforderung gibt es nicht mehr.'
+            : nachforderung.status === 'eingetroffen'
+              ? 'Das Eintreffen ist schon eingetragen.'
+              : 'Diese Nachforderung wird nicht erwartet.'}
+        </p>
+      ) : (
+        <Zustandszeile zustand={ZUSTAND[zustand]} text="Nachforderungen" />
+      )}
+    </Akte>
+  );
+}
+
+const titelVon = (n: Nachforderung) => `Eintreffen: ${nachforderungKurzname(n)}`;
+
+/** Was jemand geändert hat. Das Übrige folgt der Vorbelegung, auch wenn sie erst danach lädt. */
+type Getippt = Partial<Omit<EintreffenWerte, 'einheiten' | 'menge'>> & {
+  /** Je Zeile eine, auch mit Komma getrennt. */
+  einheiten?: string;
+  menge?: string;
+};
+
+function EintreffenFormular({
+  einsatzId,
+  nachforderung: n,
+  gesperrt,
+}: Omit<EintreffenAkteProps, 'nachforderung' | 'zustand'> & { nachforderung: Nachforderung }) {
+  const melde = useQuittung();
+  const { verwerfen } = useAkteEntwurf();
+  const { konventionen } = useAnzeigeKonventionen();
+  const jetzt = dayjs(useMinutenTakt());
+  const { kontext, isBereit } = useEintreffenKontext(einsatzId, true);
+  const { quellen } = useMaterialOrtKontext(einsatzId, true).kontext;
+
+  const [getippt, setGetippt] = useState<Getippt>({});
+  const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
+  /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
+  const unterwegs = useRef(false);
+  const { flaeche, meldeAblehnung } = useFormular({ hasFehler: fehlt !== null });
+
+  const mutation = useEintreffenMelden(einsatzId, {
+    onGemeldet: () => {
+      melde({ text: `Eintreffen eingetragen: ${nachforderungKurzname(n)}` });
+      verwerfen();
+    },
+  });
+
+  const change = (neu: Getippt) => {
+    setGetippt((alt) => ({ ...alt, ...neu }));
+    setFehlt(null);
+    if (mutation.isError) mutation.reset();
+  };
+
+  const vorbelegt = eintreffenVorbelegung(n, kontext);
+  const einheitenText = getippt.einheiten ?? vorbelegt.einheiten.join('\n');
+  const mengeText = getippt.menge ?? String(vorbelegt.menge);
+  const werte: EintreffenWerte = {
+    ...vorbelegt,
+    ...getippt,
+    einheiten: einheitenText.split(/[\n,]/),
+    menge: Number(mengeText),
+  };
+  const einheiten = bereinigeZeilen(werte.einheiten);
+  const verknuepft = einheiten.filter((z) => bestehendeEinheit(z, kontext.einheiten) !== null);
+  const isGeraet = werte.art === 'geraet';
+
+  const submit = async () => {
+    if (unterwegs.current || gesperrt || !isBereit) return;
+    if (werte.als === 'einheiten') {
+      const grund = checkEinheiten(werte.einheiten, restAnzahl(n));
+      if (grund) return setFehlt({ feld: 'einheiten', grund });
+    }
+    if (werte.als === 'material' && !isGeraet && !/^\s*[1-9]\d*\s*$/.test(mengeText))
+      return setFehlt({ feld: 'menge', grund: 'Menge ist eine ganze Zahl ab 1' });
+    setFehlt(null);
+    unterwegs.current = true;
+    try {
+      await mutation.mutateAsync({ id: n.id, eingabe: eintreffenBody(werte, kontext.einheiten) });
+    } catch (e) {
+      meldeAblehnung(`${titelVon(n)} nicht eingetragen: ${fehlerText(e)}`);
+    } finally {
+      unterwegs.current = false;
+    }
+  };
+
+  const typen = [
+    { value: null, label: 'ohne Typ' },
+    ...kontext.typen.map((t) => ({ value: t.id, label: t.label })),
+  ];
+  const verbleibe = verbleibOptionen(
+    kontext.raeume,
+    kontext.abschnitte,
+    kontext.raeumeFrei,
+    kontext.abschnitteFrei,
+  );
+  const laeuft = mutation.isPending;
+  const kopf = [
+    n.bezeichnung?.trim(),
+    n.eintreffen_erwartet_at && `erwartet ${zeitKurz(n.eintreffen_erwartet_at, konventionen)}`,
+  ].filter(Boolean);
+  return (
+    <Akte
+      titel={titelVon(n)}
+      kopf={kopf.join(', ')}
+      fuss={
+        <>
+          {mutation.isError && (
+            <p className="ll-akte-folge ll-akte-ablehnung" role="alert">
+              Nicht eingetragen: {fehlerText(mutation.error)}
+            </p>
+          )}
+          {isBereit && (
+            <p className="ll-akte-folge">
+              {eintreffenFolge({
+                als: werte.als,
+                einheiten: einheiten.length,
+                zeit: zeitKurz(jetzt, konventionen, jetzt),
+              })}
+            </p>
+          )}
+          <Taste
+            haupt
+            gesperrt={gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch')}
+            laeuft={laeuft}
+            laeuftText="Wird gespeichert"
+            kuerzel="Strg+Enter"
+            onClick={() => void submit()}
+          >
+            Eintreffen eintragen
+          </Taste>
+        </>
+      }
+    >
+      {isBereit && (
+        <div ref={flaeche} className="ll-formular">
+          <Wahl
+            name="Als"
+            wert={werte.als}
+            optionen={ALS_REIHE.map((als) => ({
+              wert: als,
+              text: ALS_LABEL[als],
+              gesperrt: alsSperre(als, n, kontext) ?? undefined,
+            }))}
+            laeuft={laeuft}
+            onWahl={(als) => change({ als })}
+          />
+          {werte.als === 'einheiten' && (
+            <>
+              <Feld
+                name="Einheiten, je Zeile eine"
+                mehrzeilig
+                wert={einheitenText}
+                onWert={(neu) => change({ einheiten: neu })}
+                onUebernehmen={() => void submit()}
+                laeuft={laeuft}
+                fehler={fehlt?.feld === 'einheiten' ? fehlt.grund : undefined}
+              />
+              {verknuepft.length > 0 && (
+                <p className="ll-akte-satz">
+                  Schon im Einsatz, wird verknüpft: {verknuepft.join(', ')}
+                </p>
+              )}
+              <Auswahl
+                titel="Verbleib"
+                name="Eingeteilt in"
+                optionen={verbleibe}
+                wert={werte.verbleib}
+                laeuft={laeuft}
+                onWahl={(verbleib) => change({ verbleib })}
+              />
+              <Auswahl
+                titel="Typ"
+                name="Einheitstyp"
+                optionen={typen}
+                wert={werte.typ_id}
+                laeuft={laeuft}
+                onWahl={(typ_id) => change({ typ_id })}
+              />
+            </>
+          )}
+          {werte.als === 'material' && (
+            <>
+              <Wahl
+                name="Art"
+                wert={werte.art}
+                optionen={ART_OPTIONEN.map(({ wert, label }) => ({ wert, text: label }))}
+                laeuft={laeuft}
+                onWahl={(art) => change({ art })}
+              />
+              {isGeraet ? (
+                <p className="ll-akte-satz">Menge 1. Ein Gerät steht je Stück im Einsatz.</p>
+              ) : (
+                <Feld
+                  name="Menge"
+                  art="zahl"
+                  wert={mengeText}
+                  onWert={(menge) => change({ menge })}
+                  onUebernehmen={() => void submit()}
+                  laeuft={laeuft}
+                  fehler={fehlt?.feld === 'menge' ? fehlt.grund : undefined}
+                />
+              )}
+              <Auswahl
+                titel="Ort"
+                name="Liegt bei"
+                optionen={buildOrtOptions(quellen)}
+                wert={werte.ort}
+                laeuft={laeuft}
+                onWahl={(ort) => change({ ort })}
+              />
+            </>
+          )}
+        </div>
+      )}
+    </Akte>
+  );
+}
+
+/** Eine Wahl, deren Möglichkeiten zu viele sind, um offen dazustehen. Der Stand steht am Titel. */
+function Auswahl<T>({
+  titel,
+  name,
+  optionen,
+  wert,
+  laeuft,
+  onWahl,
+}: {
+  titel: string;
+  name: string;
+  optionen: Parameters<typeof wahlOptionen<T>>[0];
+  wert: T;
+  laeuft: boolean;
+  onWahl: (wert: T) => void;
+}) {
+  const liste = wahlOptionen(optionen);
+  return (
+    <Klappe titel={titel} zusatz={liste.find((o) => o.wert === wert)?.text}>
+      <Wahl name={name} wert={wert} optionen={liste} laeuft={laeuft} onWahl={onWahl} />
+    </Klappe>
+  );
+}

@@ -91,10 +91,22 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Rot steht nur, was fällig ist.** Gedämpft wird mit der Farbe `neben`, nie mit Deckkraft.
   - **Ab acht Einheiten je Spalte sind die Blöcke kurz**; was zu tun gibt (`hasHandlungsbedarf`), steht
     immer ganz da, auch am Handy: alles, was die alte Seite rot oder gelb zeigte. Namen der Besatzung
-    stehen nur in der Akte.
+    stehen nur in der Akte und an einem Treffer der Suche.
+  - **Die Zeilen oben und die Fragen zählen dasselbe:** beide aus `werteFragen`
+    (`kraefte/tafel/fragen.ts`), nie neu gerechnet. `!` und Rot trägt nur, was jetzt fällig ist;
+    Erwartetes steht ruhig darunter, bis seine Zeit verstrichen ist (`zuerstZeilen.ts`).
+  - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe, nichts klappt auf.
+    Was in einer zugeklappten Untereinheit passt, steht als Zahl da („1 passt“). „ohne Auftrag“ gibt es
+    nur hier, nicht auf der alten Seite (`useFrageAdresse({ ohneAuftrag: true })`).
+  - **Die Suche rahmt und springt, sie blendet nichts aus** und steht nicht in der Adresse
+    (`useTafelSuche`). Nur sie klappt Untereinheiten auf. `Strg+F` bleibt dem Browser.
+  - **Rückmeldung und Eintreffen sind Formulare im Platz** (`?rueckmeldung=<Einheit>`,
+    `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
+    was daraus wird (`folge.ts`); ein ETB-Eintrag wird nur zugesagt, wenn die Einstellung bekannt ist.
+    Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
   - **Der Funkrufname steht nur kurz („83-1“), wenn er eine Ziffernform hat und auf der ganzen Tafel
     einmal vorkommt** (`buildKurznamen`), in der Akte immer ganz.
-  - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Fenster zu ihr offen ist
+  - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Formular zu ihr offen ist
     (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“. Neue
     erwartete Kräfte warten mit. Ein Fokus, der nur zeigt, wo man ist (Spalte der Tafel), hält nichts
     an; er trägt `data-fokus-frei`.
@@ -119,6 +131,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - `verwerfen(() => open(pfad))` öffnet eine andere Akte; steht danach dasselbe Ding im Platz,
     beginnt es leer („Speichern und noch eine“).
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
+- **Ist im Platz ein Formular offen, tritt die Haupttaste der Seite zurück** (`haupt.ruhig` in
+  `SeiteContext.ts`): Gefüllt ist nur die Taste des Formulars.
 - **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
   `laeuft` an `Feld`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
   Gesendete nicht: Was bis zur Antwort dazukommt, nähme `verwerfen()` mit, und ein zweiter Druck

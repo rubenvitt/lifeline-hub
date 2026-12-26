@@ -15,11 +15,7 @@ import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import { useDrucken } from '../../components/druck/useDrucken';
 import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
-import {
-  darfErfassungBeantragen,
-  darfImEinsatzSchreiben,
-  nurErfassen,
-} from '../../einsatz/schreibrecht';
+import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
 import EinheitBildenDialog from '../../kraefte/EinheitBildenDialog';
 import FahrzeugeDisponierenModal from '../../kraefte/FahrzeugeDisponierenModal';
@@ -28,9 +24,6 @@ import { abschnittDerEinheit } from '../../kraefte/kraeftebaumKern';
 import { verdichte } from '../../kraefte/kraeftebild';
 import { toTafelAdresse } from '../../kraefte/kraefteWeiche';
 import { OHNE_EINHEIT_SCHLUESSEL, einheitZeilen } from '../../kraefte/meldebildRaster';
-import RueckmeldungDialog, {
-  type RueckmeldungEinheit,
-} from '../../kraefte/meldebild/RueckmeldungDialog';
 import { aktiveTreffer } from '../../kraefte/tafel/fragen';
 import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
 import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
@@ -39,8 +32,8 @@ import { useKraefteLage, type KraefteFreigaben } from '../../kraefte/tafel/useKr
 import { useBeendete } from '../../kraefte/useBeendete';
 import { useLageberichtUebernahme } from '../../kraefte/useLageberichtUebernahme';
 import { seitEintreffenJeEinheit } from '../../meldungen/rueckmeldung';
-import EintreffenModal from '../../nachforderungen/EintreffenModal';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
+import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
 import { kraefteuebersichtPfad, parseRouteId } from '../../routing/deeplinks';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
 import { Seite, Taste, Zustandszeile } from '../bausteine';
@@ -48,13 +41,15 @@ import type { SeitenAngaben } from '../rahmen/SeiteContext';
 import { Beendete } from './Beendete';
 import { EinheitAkte } from './EinheitAkte';
 import { passtNichtEingeteilt, type BlockLage } from './EinheitBlock';
+import { EintreffenAkte } from './EintreffenAkte';
 import { KraefteDruck } from './KraefteDruck';
 import { KraefteFragen } from './KraefteFragen';
 import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
 import { KraefteStart } from './KraefteStart';
 import { KraefteTafel } from './KraefteTafel';
 import { KraefteZuerst } from './KraefteZuerst';
-import { buildKurznamen, imEinsatzUndVorOrt } from './kraefteText';
+import { buildKurznamen, imEinsatzUndVorOrt, rueckmeldungText } from './kraefteText';
+import { RueckmeldungAkte } from './RueckmeldungAkte';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
@@ -69,7 +64,8 @@ import './KraefteSeite.css';
  * Adresse einer Einheit (`/einheiten/6`), dann mit deren Akte.
  *
  * Personen, Verlauf und die volle Seite einer Einheit sind noch die alten
- * (`kraefte/kraefteWeiche.ts`), ebenso die Fenster, die etwas eintragen.
+ * (`kraefte/kraefteWeiche.ts`), ebenso die Fenster „Einheit bilden“ und zum Disponieren. Rückmeldung und
+ * Eintreffen sind Formulare im Seitenplatz.
  */
 export default function KraefteSeite() {
   const einsatzId = Number(useParams().id);
@@ -80,8 +76,15 @@ export default function KraefteSeite() {
   return einsatz ? <KraefteSeiteMitEinsatz einsatz={einsatz} /> : <KraefteGerippe />;
 }
 
-/** Was die Adresse über den Filter hinaus trägt: die offene Einheit und einmalige Sprünge. */
-const OHNE_FILTER = ['einheit', 'erwartet', 'filter_abschnitt', 'ansicht'];
+/** Was die Adresse über den Filter hinaus trägt: die offene Akte und einmalige Sprünge. */
+const OHNE_FILTER = [
+  'einheit',
+  'rueckmeldung',
+  'eintreffen',
+  'erwartet',
+  'filter_abschnitt',
+  'ansicht',
+];
 
 function useTafelAdresse(einsatzId: number) {
   const { search } = useLocation();
@@ -92,10 +95,7 @@ function useTafelAdresse(einsatzId: number) {
   return { ...platz, openAkte: (pfad: string) => platz.openAkte(toTafelAdresse(pfad)) };
 }
 
-type Fenster =
-  | { art: 'bilden' | 'personal' | 'fahrzeuge' }
-  | { art: 'rueckmeldung'; einheit: RueckmeldungEinheit }
-  | { art: 'eintreffen'; id: number };
+type Fenster = 'bilden' | 'personal' | 'fahrzeuge';
 
 const ZUSTAND = { fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
 
@@ -127,7 +127,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
 
   const [suche] = useSearchParams();
   const { einheitId } = useParams();
-  const gewaehlt = parseRouteId(einheitId ?? suche.get('einheit') ?? undefined) ?? null;
+  const idAus = (name: string) => parseRouteId(suche.get(name) ?? undefined) ?? null;
+  // Eine Akte zur Zeit, das Formular vor der Einheit.
+  const rueckmeldungVon = idAus('rueckmeldung');
+  const eintreffenVon = rueckmeldungVon === null ? idAus('eintreffen') : null;
+  const isFormular = rueckmeldungVon !== null || eintreffenVon !== null;
+  const gewaehlt = isFormular ? null : (parseRouteId(einheitId) ?? idAus('einheit'));
+  /** Zu welchem Block die Akte gehört. */
+  const markiert = rueckmeldungVon ?? gewaehlt;
   const adresse = useTafelAdresse(einsatzId);
   const [frage, setFrage] = useFrageAdresse({ ohneAuftrag: true });
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
@@ -207,7 +214,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     fristen,
     treffer,
     gefunden: isLadend ? null : sucheTafel.gefunden,
-    gewaehlt,
+    gewaehlt: markiert,
     onOpen: (id) => adresse.open(`?einheit=${id}`),
   };
 
@@ -231,6 +238,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       : darfImEinsatzSchreiben(einsatz, modul)
         ? undefined
         : einsatzRechteGrund(einsatz, modul);
+  const isOffline = useOhneVerbindung();
   const bildenGrund = schreibGrund('einheiten');
 
   const uebernahme = useLageberichtUebernahme(einsatzId, roh, beendete);
@@ -265,13 +273,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ...KRAEFTE_SEITE,
     haupt: {
       text: 'Einheit bilden',
-      onClick: () => setFenster({ art: 'bilden' }),
+      onClick: () => setFenster('bilden'),
       gesperrt: bildenGrund,
+      ruhig: isFormular,
     },
     mehr: [
       {
         text: 'Personal holen',
-        onWahl: () => setFenster({ art: 'personal' }),
+        onWahl: () => setFenster('personal'),
         gesperrt: schreibGrund('personal'),
       },
       {
@@ -323,7 +332,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   );
 
   const alleEinheiten = einheitZeilen(raster).filter((z) => z.einheitId !== null);
-  const offene = alleEinheiten.find((z) => z.einheitId === gewaehlt);
+  const offene = alleEinheiten.find((z) => z.einheitId === markiert);
   const isAufgeloesteBekannt = beendete.einheiten.data !== undefined;
   const akteZustand: AbrufZustand =
     einheitenZustand === 'daten' && !isAufgeloesteBekannt
@@ -334,14 +343,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     : darfErfassungBeantragen(einsatz, 'meldungen')
       ? undefined
       : einsatzRechteGrund(einsatz, 'meldungen', 'record');
-  const openRueckmeldung = (id: number) => {
-    const einheit = alleEinheiten.find((z) => z.einheitId === id);
-    if (!einheit) return;
-    const { bezeichnung, funkrufname } = einheit;
-    setFenster({ art: 'rueckmeldung', einheit: { einheitId: id, bezeichnung, funkrufname } });
-  };
-  const openEintreffen = (id: number) => setFenster({ art: 'eintreffen', id });
-  const eintreffenGrund = schreibGrund('nachforderungen');
+  const openRueckmeldung = (id: number) => adresse.open(`?rueckmeldung=${id}`);
+  const openEintreffen = (id: number) => adresse.open(`?eintreffen=${id}`);
+  // Das Eintreffen wird ohne Netz nicht vorgemerkt, anders als die Rückmeldung.
+  const eintreffenGrund =
+    schreibGrund('nachforderungen') ?? (isOffline ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined);
 
   const eineFrage = frage.size === 1 ? [...frage][0] : null;
   const frageErgebnis =
@@ -437,7 +443,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
           lage={blockLage}
           frage={frage.size > 0 ? { ergebnis: frageErgebnis, onAlle: () => setFrage(null) } : null}
-          halten={fenster?.art === 'rueckmeldung' || fenster?.art === 'eintreffen'}
+          halten={isFormular}
         />
       )}
       {isOhneEinheit && (
@@ -446,9 +452,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           frei={frei}
           lage={lage}
           beendete={beendete}
-          onBilden={() => setFenster({ art: 'bilden' })}
-          onPersonal={() => setFenster({ art: 'personal' })}
-          onFahrzeuge={() => setFenster({ art: 'fahrzeuge' })}
+          onBilden={() => setFenster('bilden')}
+          onPersonal={() => setFenster('personal')}
+          onFahrzeuge={() => setFenster('fahrzeuge')}
         />
       )}
       {!isLadend && <Beendete einsatzId={einsatzId} beendete={beendete} zeit={zeit} />}
@@ -460,25 +466,56 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       <Seite
         {...angaben}
         adresse={adresse}
-        zeile={gewaehlt === null ? undefined : einheitZeileId(gewaehlt)}
+        zeile={markiert === null ? undefined : einheitZeileId(markiert)}
         inhalt={inhalt}
         platz={
-          gewaehlt !== null && (
-            <EinheitAkte
-              key={`einheit-${gewaehlt}`}
-              einsatzId={einsatzId}
-              einheitId={gewaehlt}
+          rueckmeldungVon !== null ? (
+            <RueckmeldungAkte
+              key={`rueckmeldung-${rueckmeldungVon}`}
+              einsatz={einsatz}
               zeile={offene}
-              aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)?.name}
-              abschnitt={abschnittJe.get(gewaehlt)?.name ?? null}
-              zustand={akteZustand}
-              lage={blockLage}
-              onRueckmeldung={
-                offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund
-                  ? () => openRueckmeldung(gewaehlt)
-                  : undefined
+              zustand={einheitenZustand}
+              frist={
+                offene
+                  ? rueckmeldungText(
+                      lage.rueckmeldungJeZeile.get(offene.key),
+                      fristen.get(rueckmeldungVon)?.faellig_at,
+                      lage.rueckmeldungZustand,
+                      zeit,
+                    ).text
+                  : ''
               }
+              letzte={lage.rueckmeldungenQuery.data?.einheiten.find(
+                (r) => r.bezug_id === rueckmeldungVon,
+              )}
+              gesperrt={rueckmeldungGrund}
             />
+          ) : eintreffenVon !== null ? (
+            <EintreffenAkte
+              key={`eintreffen-${eintreffenVon}`}
+              einsatzId={einsatzId}
+              nachforderung={lage.nachforderungenDaten?.find((n) => n.id === eintreffenVon)}
+              zustand={lage.erwartetZustand}
+              gesperrt={eintreffenGrund}
+            />
+          ) : (
+            gewaehlt !== null && (
+              <EinheitAkte
+                key={`einheit-${gewaehlt}`}
+                einsatzId={einsatzId}
+                einheitId={gewaehlt}
+                zeile={offene}
+                aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)?.name}
+                abschnitt={abschnittJe.get(gewaehlt)?.name ?? null}
+                zustand={akteZustand}
+                lage={blockLage}
+                onRueckmeldung={
+                  offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund
+                    ? () => openRueckmeldung(gewaehlt)
+                    : undefined
+                }
+              />
+            )
           )
         }
       />
@@ -490,26 +527,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         standMs={standMs}
         zeit={zeit}
       />
-      <RueckmeldungDialog
-        einsatzId={einsatzId}
-        einheit={fenster?.art === 'rueckmeldung' ? fenster.einheit : null}
-        einheiten={roh.einheiten}
-        abschnitte={roh.abschnitte}
-        ohneLagemeldungsart={nurErfassen(einsatz, 'meldungen')}
-        onSchliessen={closeFenster}
-      />
-      <EintreffenModal
-        einsatzId={einsatzId}
-        nachforderung={
-          (fenster?.art === 'eintreffen' &&
-            lage.nachforderungenDaten?.find((n) => n.id === fenster.id)) ||
-          null
-        }
-        onSchliessen={closeFenster}
-      />
       {frei.personal === true && (
         <PersonalDisponierenModal
-          offen={fenster?.art === 'personal'}
+          offen={fenster === 'personal'}
           einsatzId={einsatzId}
           einsatz={einsatz}
           onSchliessen={closeFenster}
@@ -517,7 +537,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       )}
       {frei.fahrzeuge === true && (
         <FahrzeugeDisponierenModal
-          offen={fenster?.art === 'fahrzeuge'}
+          offen={fenster === 'fahrzeuge'}
           einsatzId={einsatzId}
           einsatz={einsatz}
           onSchliessen={closeFenster}
@@ -527,7 +547,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         <EinheitBildenDialog
           einsatzId={einsatzId}
           einsatz={einsatz}
-          offen={fenster?.art === 'bilden'}
+          offen={fenster === 'bilden'}
           onSchliessen={closeFenster}
         />
       )}

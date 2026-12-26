@@ -495,6 +495,63 @@ for (const u of [
     await expect(page).toHaveURL(/kraefteuebersicht$/);
   });
 
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'nacht' },
+  { breite: 390, hand: 'handschuh', licht: 'tag' },
+  { breite: 1280, hand: 'handschuh', licht: 'daemmerung' },
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+] satisfies Umstaende[])
+  test(`Rückmeldung und Eintreffen stehen neben der Tafel, ihre Taste ganz im Bild: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    const akte = page.locator('[data-vorn] .ll-akte');
+    const gefuellt = page.locator(
+      ".ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt:visible",
+    );
+    await ladeInUmstaenden(page, kraefte(einsatzId), u);
+    await waitForTafel(page);
+    await page.locator('.ll-zuerst').getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+    await expect(akte.getByText(/^wird Meldung und ETB-Eintrag, über Funk, \d{4}$/)).toBeVisible();
+    await expectGanzImBild(akte.getByRole('button', { name: 'Rückmeldung eintragen' }));
+    await expect(gefuellt).toHaveCount(1);
+    // Mit dem Finger verdeckte die Bildschirmtastatur „Lage unverändert“.
+    const wortlaut = akte.getByRole('textbox', { name: 'Wortlaut' });
+    if (u.hand === 'maus') await expect(wortlaut).toBeFocused();
+    else await expect(wortlaut).not.toBeFocused();
+    await messeStand(page, u, 'Rückmeldung');
+    await page.keyboard.press('Escape');
+
+    const zuerst = page.locator('.ll-zuerst');
+    const weitere = zuerst.getByRole('button', { name: /weitere$/ });
+    if (await weitere.isVisible()) await weitere.click();
+    await zuerst.getByRole('button', { name: 'Eintreffen eintragen' }).click();
+    await expect(
+      akte.getByText(/^wird 2 Einheiten im Einsatz und ETB-Eintrag, \d{4}$/),
+    ).toBeVisible();
+    await akte.getByText('Verbleib').click();
+    await expectGanzImBild(akte.getByRole('button', { name: 'Eintreffen eintragen' }));
+    await expect(gefuellt).toHaveCount(1);
+    await messeStand(page, u, 'Eintreffen');
+  });
+
+test('Eine Rückmeldung geht hinaus, wird quittiert, und das Formular ist weg', async ({ page }) => {
+  await ladeInUmstaenden(page, kraefte(live), { breite: 1440, hand: 'maus', licht: 'tag' });
+  await waitForTafel(page);
+  await page.locator('.ll-zuerst').getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  const akte = page.getByRole('complementary', { name: 'Rückmeldung Trupp 1' });
+  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await expect(page.getByText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/)).toBeVisible();
+  await expect(akte).toHaveCount(0);
+  const { inhalt, einheit_id } = await page.request
+    .get(`/api/incidents/${live}/reports`)
+    .then(async (r) => ((await r.json()) as { inhalt: string; einheit_id: number }[])[0]);
+  expect({ inhalt, einheit_id }).toEqual({
+    inhalt: 'Lage unverändert',
+    einheit_id: ueberfaellig.get(live),
+  });
+});
+
 test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 1440, hand: 'maus', licht: 'nacht' });
   await waitForTafel(page);

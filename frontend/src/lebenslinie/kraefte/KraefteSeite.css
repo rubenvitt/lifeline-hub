@@ -43,6 +43,30 @@
   margin: 0;
 }
 
+.ll-formular {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+}
+
+/* Was die Taste daneben auslöst, steht in eigener Zeile über ihr. */
+.ll-akte-folge {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-ablehnung {
+  font-weight: 600;
+}
+
+/* Am queren Handy zählt jede Zeile: dort neben ihr. */
+@media (max-height: 500px) {
+  .ll-akte-folge {
+    flex-basis: 14em;
+    align-self: center;
+  }
+}
+
 .ll-unterabschnitt {
   margin: 0;
   padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);

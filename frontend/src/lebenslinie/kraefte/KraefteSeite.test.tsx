@@ -3,13 +3,14 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listeOffeneAuftraege } from '../../api/auftraege';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
 import { ApiError } from '../../api/client';
-import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
+import { ladeEinsatz, ladeEinstellungen, ladeModulFreigaben } from '../../api/einsaetze';
 import { listEinsatzMaterial, listEntlassenesMaterial } from '../../api/einsatzMaterial';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../../api/einsatzPersonal';
 import {
@@ -24,7 +25,7 @@ import {
 } from '../../api/kraefteZeitachse';
 import { legeLageberichtAn } from '../../api/lageberichte';
 import { holeRueckmeldungen } from '../../api/meldungen';
-import { listeNachforderungen } from '../../api/nachforderungen';
+import { listeNachforderungen, meldeEintreffen } from '../../api/nachforderungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   EinsatzAnzeige,
@@ -33,13 +34,16 @@ import type {
   Einheit,
   EinheitPerioden,
   Einsatzabschnitt,
+  EinsatzEinstellungen,
   Nachforderung,
   PersonPerioden,
   Rueckmeldungen,
 } from '../../api/types';
-import { freigabenFixture } from '../../test/fixtures';
+import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
+import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
-import { renderMitProviders } from '../../test/utils';
+import { server } from '../../test/server';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { QuittungPlatz, QuittungProvider } from '../bausteine';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
@@ -47,7 +51,15 @@ import KraefteSeite from './KraefteSeite';
 
 dayjs.extend(utc);
 
-vi.mock('../../api/einsaetze', () => ({ ladeEinsatz: vi.fn(), ladeModulFreigaben: vi.fn() }));
+vi.mock('../../api/einsaetze', () => ({
+  ladeEinsatz: vi.fn(),
+  ladeModulFreigaben: vi.fn(),
+  ladeEinstellungen: vi.fn(),
+}));
+vi.mock('../../api/einheitTypen', () => ({ listeEinheitTypen: vi.fn(async () => []) }));
+vi.mock('../../api/einsatzBereitstellungsraum', () => ({ listeBr: vi.fn(async () => []) }));
+vi.mock('../../api/einsatzUhs', () => ({ listeUhs: vi.fn(async () => []) }));
+vi.mock('../../offline/schreiben', () => ({ erfasseMeldungOfflineFaehig: vi.fn() }));
 vi.mock('../../api/einheiten', () => ({
   listeEinheiten: vi.fn(),
   listAufgeloesteEinheiten: vi.fn(),
@@ -74,7 +86,10 @@ vi.mock('../../api/kraefteZeitachse', () => ({
   listePersonalPerioden: vi.fn(),
   ladeZeitachseGrenzwerte: vi.fn(),
 }));
-vi.mock('../../api/nachforderungen', () => ({ listeNachforderungen: vi.fn() }));
+vi.mock('../../api/nachforderungen', () => ({
+  listeNachforderungen: vi.fn(),
+  meldeEintreffen: vi.fn(),
+}));
 vi.mock('../../api/personal', () => ({
   listePersonal: vi.fn(async () =>
     [1, 2, 3].map((id) => ({ id, name: `Stamm ${id}`, qualifikationen: [] })),
@@ -89,14 +104,6 @@ vi.mock('../../api/lageberichte', () => ({ legeLageberichtAn: vi.fn(async () => 
 vi.mock('../../kraefte/EinheitBildenDialog', () => ({
   default: ({ offen }: { offen: boolean }) =>
     offen ? <div role="dialog" aria-label="Einheit bilden" /> : null,
-}));
-vi.mock('../../kraefte/meldebild/RueckmeldungDialog', () => ({
-  default: ({ einheit }: { einheit: { bezeichnung: string } | null }) =>
-    einheit ? <div role="dialog" aria-label={`Rückmeldung ${einheit.bezeichnung}`} /> : null,
-}));
-vi.mock('../../nachforderungen/EintreffenModal', () => ({
-  default: ({ nachforderung }: { nachforderung: { id: number } | null }) =>
-    nachforderung ? <div role="dialog" aria-label={`Eintreffen ${nachforderung.id}`} /> : null,
 }));
 // Hier stünde sonst jeder Name zweimal. Das Blatt prüft `KraefteDruck.test.tsx`, den Druck der Seite
 // `e2e/lebenslinie-kraefte.spec.ts`.
@@ -178,8 +185,19 @@ const nachforderung = (teil: Partial<Nachforderung> = {}) =>
 
 let client: QueryClient;
 
+afterEach(() => setzeOnline(true));
+
 beforeEach(() => {
   localStorage.clear();
+  server.use(
+    http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
+    http.get('/api/user-settings', () => HttpResponse.json({ eintraege: {} })),
+  );
+  vi.mocked(ladeEinstellungen).mockResolvedValue({
+    auto_etb_eintraege: 1,
+  } as EinsatzEinstellungen);
+  vi.mocked(erfasseMeldungOfflineFaehig).mockReset();
+  vi.mocked(meldeEintreffen).mockReset();
   vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ);
   vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
   vi.mocked(listeEinheiten).mockResolvedValue([
@@ -222,6 +240,7 @@ function Umgebung() {
       <h1>{seite?.titel}</h1>
       <button onClick={seite?.haupt?.onClick}>{seite?.haupt?.text}</button>
       <p data-testid="haupt-grund">{seite?.haupt?.gesperrt}</p>
+      <p data-testid="haupt-ruhig">{String(seite?.haupt?.ruhig ?? false)}</p>
       {seite?.mehr?.map((m) => (
         <button key={m.text} onClick={m.onWahl} title={m.gesperrt}>
           {m.text}
@@ -391,7 +410,8 @@ describe('Tafel', () => {
     expect(block).toHaveClass('ll-erwartet');
     expect(block).toHaveTextContent(/kommt \d{4}|kommt \d\d:\d\d/);
     await userEvent.click(within(block).getByRole('button', { name: 'Eintreffen eintragen' }));
-    expect(screen.getByRole('dialog', { name: 'Eintreffen 4' })).toBeInTheDocument();
+    expect(await akte('Eintreffen: 1× Betreuungsgruppe')).toBeInTheDocument();
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?eintreffen=4');
   });
 
   it('kürzt ab 8 Einheiten im Abschnitt, was nichts braucht', async () => {
@@ -587,7 +607,8 @@ describe('Akte und Adresse', () => {
     await userEvent.click(
       within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
     );
-    expect(screen.getByRole('dialog', { name: 'Rückmeldung San-Zug' })).toBeInTheDocument();
+    expect(await akte('Rückmeldung San-Zug')).toBeInTheDocument();
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?rueckmeldung=1');
   });
 
   it('nennt eine aufgelöste und eine unbekannte Einheit beim Namen', async () => {
@@ -715,6 +736,262 @@ describe('Offenes', () => {
     const taste = await screen.findByRole('button', { name: 'Rückmeldung eintragen' });
     expect(taste).toHaveAttribute('aria-disabled', 'true');
     expect(taste).toHaveAccessibleDescription(/.+/);
+  });
+});
+
+describe('Rückmeldung im Seitenplatz', () => {
+  const route = 'kraefteuebersicht?rueckmeldung=1';
+  const oeffne = async () => within(await akte('Rückmeldung San-Zug'));
+  const eintragen = (form: ReturnType<typeof within>) =>
+    form.getByRole('button', { name: 'Rückmeldung eintragen' });
+  const wortlaut = (form: ReturnType<typeof within>) =>
+    form.getByRole('textbox', { name: 'Wortlaut' });
+  const gespeichert = {
+    zustand: 'gesendet',
+    daten: { lfd_nr: 12 },
+  } as unknown as Awaited<ReturnType<typeof erfasseMeldungOfflineFaehig>>;
+
+  it('sagt vor dem Senden, was daraus wird, und quittiert ohne „Zurücknehmen“', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite(route);
+    const form = await oeffne();
+    expect(screen.getByTestId('haupt-ruhig')).toHaveTextContent('true');
+    expect(
+      await form.findByText(/^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d$/),
+    ).toBeInTheDocument();
+    await userEvent.click(form.getByRole('button', { name: 'Lage unverändert' }));
+    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+    expect(wortlaut(form)).toHaveValue('Lage unverändert');
+    await userEvent.click(eintragen(form));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledExactlyOnceWith(
+      1,
+      7,
+      expect.objectContaining({
+        einheit_id: 1,
+        absender: 'San-Zug',
+        inhalt: 'Lage unverändert',
+        meldeweg: 'funk',
+        meldungsart: 'rueckmeldung',
+        bestaetigung_pflicht: false,
+      }),
+    );
+    expect(await screen.findByText('Rückmeldung San-Zug eingetragen, Meldung 12')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(screen.getByTestId('haupt-ruhig')).toHaveTextContent('false');
+  });
+
+  it('sperrt beim Speichern, sendet nicht doppelt und leert erst nach dem Erfolg', async () => {
+    let lehneAb = () => {};
+    vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
+      new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'Einsatz ist beendet')))),
+    );
+    renderSeite(route);
+    let form = await oeffne();
+    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    await userEvent.keyboard('{Control>}{Enter}{Enter}{/Control}');
+    await userEvent.click(eintragen(form));
+    expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
+    expect(eintragen(form)).toHaveAttribute('aria-busy', 'true');
+    expect(wortlaut(form)).toHaveAttribute('readonly');
+    expect(form.getByRole('textbox', { name: 'Zeit' })).toHaveAttribute('readonly');
+    expect(form.getByRole('radio', { name: 'Telefon' })).toHaveAttribute('aria-disabled', 'true');
+
+    act(() => lehneAb());
+    expect(await form.findByText('Nicht eingetragen: Einsatz ist beendet')).toBeInTheDocument();
+    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    expect(wortlaut(form)).not.toHaveAttribute('readonly');
+
+    // Geschlossen ist nichts verworfen, erst gespeichert.
+    fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    const wieder = async () => {
+      await userEvent.click(await name('San-Zug'));
+      await userEvent.click(
+        within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
+      );
+      return oeffne();
+    };
+    form = await wieder();
+    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    fireEvent.click(eintragen(form));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    const [erster, zweiter] = vi.mocked(erfasseMeldungOfflineFaehig).mock.calls;
+    expect(zweiter[2].client_id).toBe(erster[2].client_id);
+    form = await wieder();
+    expect(wortlaut(form)).toHaveValue('');
+  });
+
+  it('sagt eine Ablehnung auch dem, der die Akte schon geschlossen hat', async () => {
+    let lehneAb = () => {};
+    vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
+      new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'Einsatz ist beendet')))),
+    );
+    renderSeite(route);
+    const form = await oeffne();
+    await userEvent.type(wortlaut(form), 'ok');
+    await userEvent.click(eintragen(form));
+    fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    act(() => lehneAb());
+    expect(
+      await screen.findByText('Rückmeldung San-Zug nicht eingetragen: Einsatz ist beendet'),
+    ).toBeInTheDocument();
+  });
+
+  it('fragt bei einer Zeit in der Zukunft einmal nach', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite(route);
+    const form = await oeffne();
+    await userEvent.type(wortlaut(form), 'ok');
+    const zeit = form.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, dayjs.utc().add(3, 'day').format('DD.MM.YYYY HH:mm'));
+    fireEvent.click(eintragen(form));
+    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+    expect(form.getByText(/in der Zukunft/)).toBeInTheDocument();
+    await waitFor(() => {
+      fireEvent.click(form.getByRole('button', { name: 'Trotzdem eintragen' }));
+      expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('sagt „nur Meldung“, wenn das ETB nicht von selbst mitschreibt', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue({
+      auto_etb_eintraege: null,
+      org_defaults: { auto_etb_eintraege: 0 },
+    } as EinsatzEinstellungen);
+    renderSeite(route);
+    expect(await (await oeffne()).findByText(/^wird nur Meldung, über Funk/)).toBeInTheDocument();
+  });
+
+  it('merkt ohne Netz vor und sagt es vorher und nachher', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue({
+      zustand: 'vorgemerkt',
+      client_id: 'x',
+      grund: 'offline',
+    });
+    renderSeite(route);
+    const form = await oeffne();
+    act(() => setzeOnline(false));
+    expect(form.getByText(/^wird vorgemerkt und später gesendet/)).toBeInTheDocument();
+    await userEvent.click(form.getByRole('button', { name: 'Lage unverändert' }));
+    await userEvent.click(eintragen(form));
+    expect(
+      await screen.findByText('Offline vorgemerkt: Rückmeldung von San-Zug'),
+    ).toBeInTheDocument();
+  });
+
+  it('hält an, was fehlt oder sich nicht lesen lässt', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite(route);
+    const form = await oeffne();
+    await userEvent.click(eintragen(form));
+    expect(form.getByText('Text fehlt')).toBeInTheDocument();
+    await userEvent.type(wortlaut(form), 'ok');
+    const zeit = form.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, 'gleich');
+    fireEvent.click(eintragen(form));
+    expect(form.getByText('Zeit nicht lesbar. Beispiel: 1405')).toBeInTheDocument();
+    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+  });
+});
+
+describe('Eintreffen im Seitenplatz', () => {
+  const route = 'kraefteuebersicht?eintreffen=4';
+  const oeffne = async () => within(await akte('Eintreffen: 1× Betreuungsgruppe'));
+  const eintragen = (form: ReturnType<typeof within>) =>
+    form.getByRole('button', { name: 'Eintreffen eintragen' });
+  const einheiten = (form: ReturnType<typeof within>) =>
+    form.getByRole('textbox', { name: 'Einheiten, je Zeile eine' });
+
+  beforeEach(() => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([
+      nachforderung({ zusage_rufnamen: ['Rotkreuz 2/20-1'] }),
+    ]);
+  });
+
+  it('ist mit der Zusage ausgefüllt und sagt, was daraus wird', async () => {
+    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    expect(
+      form.getByText(/^wird 1 Einheit im Einsatz und ETB-Eintrag, \d\d:?\d\d$/),
+    ).toBeInTheDocument();
+    await userEvent.click(form.getByText('Verbleib'));
+    await userEvent.click(form.getByRole('radio', { name: 'Betreuung' }));
+    await userEvent.click(eintragen(form));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    expect(meldeEintreffen).toHaveBeenCalledExactlyOnceWith(7, 4, {
+      als: 'einheiten',
+      einheiten: [{ name: 'Rotkreuz 2/20-1' }],
+      abschnitt_id: 11,
+    });
+    expect(
+      await screen.findByText('Eintreffen eingetragen: 1× Betreuungsgruppe'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+  });
+
+  it('sperrt beim Speichern, sendet nicht doppelt und leert erst nach dem Erfolg', async () => {
+    let lehneAb = () => {};
+    vi.mocked(meldeEintreffen).mockReturnValueOnce(
+      new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'Raum ist geschlossen')))),
+    );
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.clear(einheiten(form));
+    await userEvent.type(einheiten(form), 'Rotkreuz 9');
+    await userEvent.keyboard('{Control>}{Enter}{Enter}{/Control}');
+    await userEvent.click(eintragen(form));
+    expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+    expect(eintragen(form)).toHaveAttribute('aria-busy', 'true');
+    expect(einheiten(form)).toHaveAttribute('readonly');
+    expect(form.getByRole('radio', { name: 'Material' })).toHaveAttribute('aria-disabled', 'true');
+    act(() => lehneAb());
+    expect(await form.findByText('Nicht eingetragen: Raum ist geschlossen')).toBeInTheDocument();
+    expect(einheiten(form)).toHaveValue('Rotkreuz 9');
+    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    fireEvent.click(eintragen(form));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    await userEvent.click(within(offenes()).getByRole('button', { name: 'Eintreffen eintragen' }));
+    expect(einheiten(await oeffne())).toHaveValue('Rotkreuz 2/20-1');
+  });
+
+  it('hält zu viele Einheiten an', async () => {
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.type(einheiten(form), '{Enter}Rotkreuz 9');
+    await userEvent.click(eintragen(form));
+    expect(form.getByText('Höchstens eine weitere Einheit')).toBeInTheDocument();
+    expect(meldeEintreffen).not.toHaveBeenCalled();
+  });
+
+  it('ist ohne Netz gesperrt, mit Grund an jeder Taste', async () => {
+    renderSeite(route);
+    const form = await oeffne();
+    act(() => setzeOnline(false));
+    const tasten = screen.getAllByRole('button', { name: 'Eintreffen eintragen' });
+    expect(tasten).toHaveLength(3);
+    for (const taste of tasten) {
+      expect(taste).toHaveAttribute('aria-disabled', 'true');
+      expect(taste).toHaveAccessibleDescription('Ohne Verbindung nicht änderbar');
+    }
+    await userEvent.type(einheiten(form), '{Control>}{Enter}{/Control}');
+    expect(meldeEintreffen).not.toHaveBeenCalled();
+  });
+
+  it('sagt, wenn das Eintreffen schon eingetragen ist', async () => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ status: 'eingetroffen' })]);
+    renderSeite(route);
+    expect(
+      await (await oeffne()).findByText('Das Eintreffen ist schon eingetragen.'),
+    ).toBeInTheDocument();
   });
 });
 

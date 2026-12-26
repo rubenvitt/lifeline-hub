@@ -1,0 +1,55 @@
+import type { MeldungMeldeweg } from '../../api/types';
+import type { EintreffenAls } from '../../nachforderungen/eintreffen';
+
+export const WEG: Record<MeldungMeldeweg, string> = {
+  funk: 'über Funk',
+  telefon: 'über Telefon',
+  persoenlich: 'persönlich',
+  sonstige: 'auf anderem Weg',
+};
+
+/**
+ * Was aus der Rückmeldung wird. Sie lässt sich nicht zurücknehmen, darum steht das vor dem Senden da.
+ */
+export function rueckmeldungFolge({
+  isSpiegel,
+  isOffline,
+  autoEtb,
+  weg,
+  zeit,
+}: {
+  isSpiegel: boolean;
+  isOffline: boolean;
+  /** Schreibt das ETB von selbst mit? `undefined`, solange die Einstellung nicht bekannt ist. */
+  autoEtb: boolean | undefined;
+  weg: MeldungMeldeweg;
+  /** Fertig für die Anzeige; `null`, wenn sich das Getippte nicht lesen lässt. */
+  zeit: string | null;
+}): string {
+  const wird = isOffline
+    ? 'wird vorgemerkt und später gesendet'
+    : isSpiegel
+      ? 'wird beantragt'
+      : autoEtb === undefined
+        ? 'wird Meldung, ETB-Eintrag je nach Einstellung'
+        : autoEtb
+          ? 'wird Meldung und ETB-Eintrag'
+          : 'wird nur Meldung';
+  return [wird, WEG[weg], zeit].filter(Boolean).join(', ');
+}
+
+/** Was aus dem Eintreffen wird. In das ETB kommt es immer, auch ohne automatische Einträge. */
+export function eintreffenFolge({
+  als,
+  einheiten,
+  zeit,
+}: {
+  als: EintreffenAls;
+  einheiten: number;
+  zeit: string;
+}): string {
+  if (als === 'melden') return `wird nur ETB-Eintrag, ${zeit}`;
+  const was =
+    als === 'material' ? 'Material' : `${einheiten} ${einheiten === 1 ? 'Einheit' : 'Einheiten'}`;
+  return `wird ${was} im Einsatz und ETB-Eintrag, ${zeit}`;
+}

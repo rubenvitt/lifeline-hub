@@ -121,7 +121,7 @@ export function Ortszeile({
           {seite?.haupt && (
             <span ref={haupt} className="ll-ort-haupt">
               <Taste
-                haupt
+                haupt={!seite.haupt.ruhig}
                 gesperrt={seite.haupt.gesperrt}
                 laeuft={seite.haupt.laeuft}
                 onClick={seite.haupt.onClick}
