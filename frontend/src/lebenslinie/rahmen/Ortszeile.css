@@ -102,8 +102,11 @@
   color: inherit;
 }
 
-.ll-ort-knopf > svg {
+.ll-ort-knopf > .lfh-icon {
   flex: none;
+}
+
+.ll-ort-knopf > .lfh-icon svg {
   width: 0.8em;
   height: 0.8em;
 }

@@ -47,7 +47,7 @@
   outline-offset: -2px;
 }
 
-.ll-kopf-taste > svg {
+.ll-kopf-taste > .lfh-icon {
   flex: none;
 }
 
@@ -145,7 +145,7 @@
    ihm der Name am Benutzermenü, sonst schöbe er die Bereiche über die Übungsmarke. */
 .ll-kopf[data-hand='handschuh']:has(> .ll-eintragen-kopf)
   [data-lfh='benutzermenue']
-  :is([title], [title] + svg) {
+  :is([title], [title] + .lfh-icon) {
   display: none !important;
 }
 
@@ -154,7 +154,7 @@
 }
 
 .ll-kopf[data-hand='handschuh'] > .ll-eintragen-kopf {
-  padding-inline: calc(var(--ll-b) * 0.2);
+  padding-inline: calc(var(--ll-b) * 0.35);
 }
 
 /* Rechner: die Bereiche stehen im Kopf. */

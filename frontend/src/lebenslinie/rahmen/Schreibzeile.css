@@ -213,10 +213,16 @@
   outline-offset: -2px;
 }
 
-/* Ein begonnener oder abgelehnter Entwurf, wo kein Wort dafür Platz hat; abgelehnt mit Dreieck. */
-.ll-eintragen[data-stand] > svg {
+/* Ein begonnener oder abgelehnter Entwurf, wo kein Wort dafür Platz hat; abgelehnt mit Dreieck und in
+   der Farbe der Störung. */
+.ll-eintragen[data-stand] > .lfh-icon svg {
   outline: 2px solid var(--ll-text);
   outline-offset: 2px;
+}
+
+.ll-eintragen[data-stand='abgelehnt'] > .lfh-icon svg {
+  outline-color: var(--ll-rottext);
+  color: var(--ll-rottext);
 }
 
 .ll-eintragen-linie,
@@ -243,7 +249,7 @@
   line-height: 1;
 }
 
-.ll-eintragen-leiste > svg {
+.ll-eintragen-leiste > .lfh-icon svg {
   width: 23px;
   height: 23px;
 }

@@ -34,6 +34,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
   Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
   Kennungen in `var(--ll-schrift-kennung)`.
+- **Ein Icon des Satzes trifft CSS über `.lfh-icon`** (`> .lfh-icon`, für Größe und Farbe
+  `> .lfh-icon svg`), nie als `> svg`: Es liegt in einer Hülle, und die Regel griffe still nicht
+  (Wächter `iconHuelle.guard.test.ts`).
 - **Ziele haben echte Höhe:** `min-height: var(--ll-ziel)` am bedienbaren Element selbst, nie eine
   überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
   `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
@@ -184,8 +187,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     und Antwort des Servers kann er längst woanders arbeiten: Eine Antwort bewegt ihn nur, wenn er noch
     in der Zeile oder nirgends steht (`isFokusFrei`). Die eigene Prüfung vor dem Senden darf ihn setzen.
   - **Eine Antwort schließt nur das eigene Blatt**, nie eines, das inzwischen aufging.
-  - **Eine Ablehnung steht, wo die Zeile zu ist, an der Taste** (Dreieck, „Entwurf nicht eingetragen“),
-    bis jemand den Eintrag ändert oder noch einmal sendet. Die Quittung mit dem Grund geht nach zehn
+  - **Eine Ablehnung steht, wo die Zeile zu ist, an der Taste** (Dreieck und Rahmen in
+    `rottext`, Name „Entwurf nicht eingetragen“; ein begonnener Entwurf hat den Rahmen in `text`), bis jemand den Eintrag ändert oder noch einmal sendet. Die Quittung mit dem Grund geht nach zehn
     Sekunden; danach sagte sonst niemand, dass er nicht ankam.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr

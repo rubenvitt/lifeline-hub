@@ -96,7 +96,7 @@
   height: 23px;
 }
 
-.ll-bereiche-unten .ll-bereich-text > svg {
+.ll-bereiche-unten .ll-bereich-text > .lfh-icon svg {
   width: 1em;
   height: 1em;
 }

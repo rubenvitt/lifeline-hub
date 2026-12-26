@@ -201,6 +201,28 @@ const readLage = (page: Page) =>
     fuss: document.documentElement.style.getPropertyValue('--lfh-rahmen-unten'),
   }));
 
+/** Ein Entwurf ist an der Taste zu sehen: am Rahmen um das Zeichen, abgelehnt in der Störungsfarbe. */
+const readMarke = (page: Page) =>
+  oeffner(page).evaluate((taste) => {
+    const lies = (rolle: string) => {
+      const probe = document.createElement('i');
+      taste.append(probe);
+      probe.style.color = `var(${rolle})`;
+      const farbe = getComputedStyle(probe).color;
+      probe.remove();
+      return farbe;
+    };
+    const bild = taste.querySelector('.lfh-icon svg')!;
+    const { outlineStyle, outlineColor, color } = getComputedStyle(bild);
+    const { width, height } = bild.getBoundingClientRect();
+    return {
+      rahmen: outlineStyle,
+      isStoerung: [outlineColor, color].every((f) => f === lies('--ll-rottext')),
+      isText: outlineColor === lies('--ll-text'),
+      zeichen: [width, height],
+    };
+  });
+
 /** Jeder Bereich nimmt den Druck selbst an: Der Weg in ein anderes Modul ist frei. */
 const expectBereicheFrei = (page: Page) =>
   expect
@@ -310,6 +332,7 @@ for (const fall of FAELLE)
     }
 
     if (fall.form !== 'zeile') {
+      expect.soft((await readMarke(page)).rahmen, 'ohne Entwurf').toBe('none');
       const taste = await box(oeffner(page));
       expect.soft(taste.height, 'Höhe').toBeGreaterThanOrEqual(ZIEL[fall.dichte]);
       expect.soft(taste.width, 'Breite').toBeGreaterThanOrEqual(ZIEL[fall.dichte]);
@@ -397,9 +420,17 @@ for (const fall of FAELLE.filter((f) =>
     expect(await measureFestes(page)).toBe(ruhig);
     expect(await readLage(page)).toEqual(vorher);
     await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
+    expect.soft(await readMarke(page)).toMatchObject({ rahmen: 'solid', isStoerung: true });
     await oeffner(page).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
-    await text(page).fill('');
+    // Geändert ist er wieder ein begonnener, auch zugeklappt zu sehen.
+    await text(page).fill('Noch einmal');
+    await page.keyboard.press('Escape');
+    await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    const marke = await readMarke(page);
+    expect.soft(marke).toMatchObject({ rahmen: 'solid', isText: true, isStoerung: false });
+    // Unter den Bereichen ist es so groß wie deren Zeichen, neben Linie und Suche wie die Schrift.
+    if (!fall.linie && fall.width < 1366) expect.soft(marke.zeichen, 'Zeichen').toEqual([23, 23]);
   });
 
 test('ohne Netz vorgemerkt, nach der Rückkehr einmal im ETB', async ({ page, context }) => {
