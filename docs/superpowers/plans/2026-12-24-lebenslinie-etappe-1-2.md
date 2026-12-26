@@ -448,7 +448,7 @@ Verschiebung.
 
 ### Aufgabe 19: Offenes und Fragen
 
-- [ ] Tests, dann `KraefteZuerst.tsx` und die Fragenleiste mit `werteFragen` und `useFrageAdresse`: überfällige
+- [x] Tests, dann `KraefteZuerst.tsx` und die Fragenleiste mit `werteFragen` und `useFrageAdresse`: überfällige
   Rückmeldung → „Rückmeldung eintragen“, erwartetes Eintreffen → „Eintreffen eintragen“, Ausfall gelb → „Ansehen“;
   Reihenfolge überfällig vor bald; „ohne Auftrag“ nur mit Leserecht an Aufträgen, sonst gesperrt; eine Frage dämpft
   die anderen und sagt „Zeigt 1 von 11, alle zeigen“, nichts springt; die Suche findet Einheit, Fahrzeug, Person
