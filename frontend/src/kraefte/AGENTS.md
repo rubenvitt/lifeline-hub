@@ -322,6 +322,8 @@ eine Wahl oder Rückgängig bewirkt, rechnet nur `tafel/umgliedernKern.ts` (`Sch
 Eine Person wechselt Einheit und Fahrzeug in einem Schritt über
 `PUT /api/incidents/{id}/personnel/{ep}/placement` (Feld-CAS über `expected`, 409 `veraltet`),
 nie in zwei Aufrufen. Abschnitt und Obereinheit gehen über `PATCH` der Einheit mit `expected`.
+Ein 409 trägt nur die eigene Zeile frisch ein, und die bleibt stehen: Daneben kann ein zweiter
+Schritt laufen.
 Rückgängig ist der Gegenschritt mit `expected` = Stand nach dem Schritt; ein 409 fragt nicht,
 sondern sagt „Zwischenzeitlich geändert“. Die Quittung steht 10 Minuten (`QUITTUNG_MS`) schwebend
 am Fuß der Tafel und verschiebt keine Karte (Prüfliste 12). Nach einem eigenen Schritt nimmt die

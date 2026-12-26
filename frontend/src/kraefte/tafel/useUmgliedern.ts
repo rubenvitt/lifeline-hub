@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fehlerText, istKonflikt } from '../../api/client';
 import { listeEinheiten, nimmEinheitEntlassungZurueck, patcheEinheit } from '../../api/einheiten';
@@ -114,9 +114,12 @@ export function useUmgliederSchritt(
     void invalidiere().then(() => setVersion((v) => v + 1));
   }, [invalidiere]);
 
-  /** Setzt die Anzeige auf den Schritt; die Rückgabe stellt den Stand davor wieder her. */
+  /**
+   * Setzt die Anzeige auf den Schritt; die Rückgabe stellt den Stand davor wieder her, außer der
+   * Server hat die Zeile inzwischen frisch genannt (`isFrisch`): Dann gilt sie.
+   */
   const wendeAn = useCallback(
-    (s: Schritt): (() => void) => {
+    (s: Schritt): ((isFrisch: boolean) => void) => {
       const key =
         s.art === 'person' ? einsatzKeys.personal(einsatzId) : einsatzKeys.einheiten(einsatzId);
       void qc.cancelQueries({ queryKey: key });
@@ -128,11 +131,9 @@ export function useUmgliederSchritt(
         qc.setQueryData<Einheit[]>(key, (alt) => alt && wendeEinheitAn(alt, s, namenRef.current));
       }
       setVersion((v) => v + 1);
-      return () => {
+      return (isFrisch) => {
         // Nur die eigene Zeile: Inzwischen kann ein zweiter Schritt an einer anderen stehen.
-        qc.setQueryData<{ id: number }[]>(key, (alt) =>
-          alt?.map((z) => (z.id === id && vorher ? vorher : z)),
-        );
+        if (vorher && !isFrisch) replaceZeile(qc, key, vorher);
         setVersion((v) => v + 1);
       };
     },
@@ -159,15 +160,16 @@ export function useUmgliederSchritt(
   const laufende = useRef(0);
   /** Setzt `s` sofort in die Anzeige und nimmt ihn zurück, wenn `save` ihn nicht speichert. */
   const runMit = useCallback(
-    async (s: Schritt, save: () => Promise<Ergebnis>): Promise<Ergebnis> => {
+    async (s: Schritt, save: (onFrisch: () => void) => Promise<Ergebnis>): Promise<Ergebnis> => {
       const zurueck = wendeAn(s);
+      let isFrisch = false;
       laufende.current += 1;
       try {
-        const ergebnis = await save();
-        if (ergebnis === 'verfallen') zurueck();
+        const ergebnis = await save(() => (isFrisch = true));
+        if (ergebnis === 'verfallen') zurueck(isFrisch);
         return ergebnis;
       } catch (e) {
-        zurueck();
+        zurueck(isFrisch);
         throw e;
       } finally {
         laufende.current -= 1;
@@ -181,10 +183,10 @@ export function useUmgliederSchritt(
   /** Speichert mit Feld-CAS; ein Konflikt fragt. Lehnt mit dem Fehler der Anfrage ab. */
   const run = useCallback(
     (s: Schritt) =>
-      runMit(s, async () => {
+      runMit(s, async (onFrisch) => {
         const eigene = frageRef.current;
         const r = await konflikt({
-          ...auftrag(s, einsatzId, qc, namenRef.current, sende, eigene !== undefined),
+          ...auftrag(s, einsatzId, qc, namenRef.current, sende, onFrisch, eigene !== undefined),
           frage: eigene && ((fremd) => eigene(fremd, s)),
         });
         return r === VERWORFEN || r === OFFEN_LASSEN ? 'verfallen' : 'gespeichert';
@@ -390,33 +392,47 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
   );
 }
 
+/** Trägt eine Zeile in die Liste ein; die übrigen bleiben, wie sie dastehen. */
+const replaceZeile = <T extends { id: number }>(qc: QueryClient, key: QueryKey, zeile: T) =>
+  qc.setQueryData<T[]>(key, (alt) => alt?.map((z) => (z.id === zeile.id ? zeile : z)));
+
 const feldVon = (s: Schritt) => (s.art === 'abschnitt' ? 'abschnitt_id' : 'ueber_einheit_id');
 
 function auftrag(
   s: Schritt,
   einsatzId: number,
-  qc: ReturnType<typeof useQueryClient>,
+  qc: QueryClient,
   namen: Namen,
   sende: (s: Schritt, erwartet: boolean) => Promise<unknown>,
+  /** Die eigene Zeile steht so da, wie der Server sie jetzt führt. */
+  onFrisch: () => void,
   /** Wer und wann. Das Fenster der alten Seiten nennt es nicht. */
   mitVermerk: boolean,
 ): FeldKonfliktAuftrag<unknown, unknown> {
   const speichern = async (erwartet: unknown) => {
     await sende(s, erwartet !== undefined);
   };
+  // Am Query-Cache vorbei, und nur die eigene Zeile: Ein zweiter Schritt bricht jeden laufenden Abruf
+  // der Liste ab, und die ganze Liste nähme ihn wieder aus der Anzeige.
+  const ladeZeile = async <T extends { id: number }>(
+    key: QueryKey,
+    liste: Promise<T[]>,
+    id: number,
+  ) => {
+    const frisch = (await liste).find((z) => z.id === id);
+    if (frisch) {
+      replaceZeile(qc, key, frisch);
+      onFrisch();
+    }
+    return frisch;
+  };
   if (s.art === 'person') {
     const a: FeldKonfliktAuftrag<Platzierung, EinsatzPersonal | undefined> = {
       etikett: `Platz von „${s.name}“`,
       erwartet: s.von,
       speichern,
-      ladeFrisch: async () =>
-        (
-          await qc.fetchQuery({
-            queryKey: einsatzKeys.personal(einsatzId),
-            queryFn: () => listeEinsatzPersonal(einsatzId),
-            staleTime: 0,
-          })
-        ).find((p) => p.id === s.epId),
+      ladeFrisch: () =>
+        ladeZeile(einsatzKeys.personal(einsatzId), listeEinsatzPersonal(einsatzId), s.epId),
       aktuell: (p) => {
         if (!p) return undefined;
         const wert = { unit_id: p.einheit_id ?? null, vehicle_id: p.fahrzeug_id ?? null };
@@ -432,14 +448,7 @@ function auftrag(
     etikett: abschnitt ? `Abschnitt von „${s.name}“` : `Obereinheit von „${s.name}“`,
     erwartet: s.von,
     speichern,
-    ladeFrisch: async () =>
-      (
-        await qc.fetchQuery({
-          queryKey: einsatzKeys.einheiten(einsatzId),
-          queryFn: () => listeEinheiten(einsatzId),
-          staleTime: 0,
-        })
-      ).find((x) => x.id === s.eid),
+    ladeFrisch: () => ladeZeile(einsatzKeys.einheiten(einsatzId), listeEinheiten(einsatzId), s.eid),
     aktuell: (x) =>
       x && {
         wert: (abschnitt ? x.abschnitt_id : x.ueber_einheit_id) ?? null,

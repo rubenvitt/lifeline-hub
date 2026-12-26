@@ -1,4 +1,4 @@
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -138,6 +138,47 @@ describe('useUmgliedern (LLH-2541)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Zwischenzeitlich geändert');
     expect(dialog).toHaveTextContent('Platz von „Tim Exempel“ inzwischen: „Betreuungsgruppe“');
+  });
+
+  it('ein 409 trägt nur die eigene Einheit frisch ein, und so bleibt sie stehen', async () => {
+    let weiter!: () => void;
+    const gehalten = new Promise<void>((r) => (weiter = r));
+    // Ein anderer hat die Betreuungsgruppe herausgenommen.
+    const stand = [{ ...EINHEITEN[0], abschnitt_id: null }, EINHEITEN[1]];
+    server.use(
+      http.patch('/api/incidents/1/units/2', () =>
+        HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 }),
+      ),
+      http.patch('/api/incidents/1/units/3', async () => {
+        await gehalten;
+        stand[1] = { ...stand[1], abschnitt_id: 10 };
+        return HttpResponse.json(stand[1]);
+      }),
+      http.get('/api/incidents/1/units', () => HttpResponse.json(stand)),
+    );
+    const { client, result } = setup();
+    const plaetze = () =>
+      client.getQueryData<Einheit[]>(einsatzKeys.einheiten(1))?.map((e) => e.abschnitt_id);
+    act(() =>
+      result.current.fuehreAus({ art: 'abschnitt', eid: 3, name: 'Logistik', von: null, nach: 10 }),
+    );
+    act(() =>
+      result.current.fuehreAus({
+        art: 'abschnitt',
+        eid: 2,
+        name: 'Betreuungsgruppe',
+        von: 10,
+        nach: 11,
+      }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveTextContent('inzwischen: ohne Angabe');
+    expect(plaetze()).toEqual([null, 10]);
+    fireEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() => expect(result.current.quittung).toBeNull());
+    expect(plaetze()).toEqual([null, 10]);
+    weiter();
+    await waitFor(() => expect(client.isMutating() + client.isFetching()).toBe(0));
+    expect(plaetze()).toEqual([null, 10]);
   });
 
   it('schickt beim Rückgängig den Gegenschritt mit dem gesetzten Stand', async () => {

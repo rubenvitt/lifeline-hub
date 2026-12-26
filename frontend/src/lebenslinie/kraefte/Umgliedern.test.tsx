@@ -561,6 +561,34 @@ describe('Gezogen', () => {
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Bereitstellung'));
     expect(imRahmen()).toBe('');
   });
+
+  it('war an der einen ein anderer schneller, steht sie bei ihm und die laufende andere bleibt', async () => {
+    renderSeite('');
+    await screen.findByRole('button', { name: 'Logistiktrupp' });
+    let weiter!: () => void;
+    const gehalten = new Promise<void>((r) => (weiter = r));
+    server.use(
+      http.patch(`${API}/units/3`, async () => {
+        await gehalten;
+        einheiten = einheiten.map((e) => (e.id === 3 ? { ...e, abschnitt_id: 13 } : e));
+        return HttpResponse.json(einheiten.find((e) => e.id === 3));
+      }),
+    );
+    await ziehe('Logistiktrupp', 'Bereitstellung');
+    change();
+    await ziehe('San-Zug', 'Bereitstellung');
+    await waitFor(() => expect(imRahmen()).toMatch(/^San-Zug nicht verschoben: .*geändert: Nord/));
+    const steht = () => {
+      expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+      expect(
+        within(spalte('Bereitstellung')).getByRole('button', { name: 'Logistiktrupp' }),
+      ).toBeVisible();
+    };
+    steht();
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung'));
+    steht();
+  });
 });
 
 describe('Ein Rückweg, dessen Ergebnis nicht mehr gilt', () => {
