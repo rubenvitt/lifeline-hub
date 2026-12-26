@@ -120,7 +120,8 @@ export function useUmgliederSchritt(
       const key =
         s.art === 'person' ? einsatzKeys.personal(einsatzId) : einsatzKeys.einheiten(einsatzId);
       void qc.cancelQueries({ queryKey: key });
-      const vorher = qc.getQueryData(key);
+      const id = s.art === 'person' ? s.epId : s.eid;
+      const vorher = qc.getQueryData<{ id: number }[]>(key)?.find((z) => z.id === id);
       if (s.art === 'person') {
         qc.setQueryData<EinsatzPersonal[]>(key, (alt) => alt && wendePersonAn(alt, s));
       } else {
@@ -128,7 +129,10 @@ export function useUmgliederSchritt(
       }
       setVersion((v) => v + 1);
       return () => {
-        qc.setQueryData(key, vorher);
+        // Nur die eigene Zeile: Inzwischen kann ein zweiter Schritt an einer anderen stehen.
+        qc.setQueryData<{ id: number }[]>(key, (alt) =>
+          alt?.map((z) => (z.id === id && vorher ? vorher : z)),
+        );
         setVersion((v) => v + 1);
       };
     },
@@ -151,10 +155,13 @@ export function useUmgliederSchritt(
     [einsatzId],
   );
 
+  /** So viele Schritte sind unterwegs. */
+  const laufende = useRef(0);
   /** Setzt `s` sofort in die Anzeige und nimmt ihn zurück, wenn `save` ihn nicht speichert. */
   const runMit = useCallback(
     async (s: Schritt, save: () => Promise<Ergebnis>): Promise<Ergebnis> => {
       const zurueck = wendeAn(s);
+      laufende.current += 1;
       try {
         const ergebnis = await save();
         if (ergebnis === 'verfallen') zurueck();
@@ -163,7 +170,9 @@ export function useUmgliederSchritt(
         zurueck();
         throw e;
       } finally {
-        void invalidiere();
+        laufende.current -= 1;
+        // Erst nach dem letzten: Ein Abruf davor nähme dessen Schritt wieder aus der Anzeige.
+        if (laufende.current === 0) void invalidiere();
       }
     },
     [wendeAn, invalidiere],

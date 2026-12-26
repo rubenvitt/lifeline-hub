@@ -8,7 +8,13 @@ export { Kennung } from './Kennung';
 export { Klappe } from './Klappe';
 export { Menue } from './Menue';
 export { AblehnungPlatz, useAblehnungen } from './Ablehnung';
-export { QuittungPlatz, QuittungProvider, useDismissQuittung, useQuittung } from './Quittung';
+export {
+  QuittungPlatz,
+  QuittungProvider,
+  useDismissQuittung,
+  useQuittung,
+  useWithdrawQuittung,
+} from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Seite } from './Seite';
 export { Stand } from './Stand';

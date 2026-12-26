@@ -178,7 +178,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 var(--ll-a);
+  gap: var(--ll-a);
   padding-block: calc(var(--ll-a) / 2);
   overflow-wrap: anywhere;
 }

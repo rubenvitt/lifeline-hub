@@ -364,14 +364,19 @@ export function gibFahrzeugFrei(einsatzId: number, eid: number, efId: number): P
  * Handstatus einer Einheit OHNE Fahrzeug setzen oder löschen (`null`, LFH-609). Mit
  * Fahrzeugen führen diese den Status — der Server antwortet dann 422. Bei einem echten Wechsel
  * trägt die Antwort den Beleg `status_ruecknahme` für „Rückgängig“ (LLH-1986).
+ *
+ * `gesehen` ist der Status beim Öffnen (`null` = keiner): Hat ihn inzwischen jemand gewechselt,
+ * antwortet der Server 409 `veraltet`. Ohne ihn wird nicht verglichen.
  */
 export function setzeEinheitStatus(
   einsatzId: number,
   eid: number,
   statusId: number | null,
+  gesehen?: number | null,
 ): Promise<EinheitStatusAntwort> {
   return apiSend<EinheitStatusAntwort>(`/api/incidents/${einsatzId}/units/${eid}/status`, 'PUT', {
     status_id: statusId,
+    ...(gesehen === undefined ? {} : { erwartet: { status_id: gesehen } }),
   });
 }
 

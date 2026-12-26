@@ -18,6 +18,8 @@ interface AkteProps {
   kopf: ReactNode;
   /** Fehlt es, schließt die `Seite`, in deren Platz die Akte steht. */
   onSchliessen?: () => void;
+  /** Was die Taste oben sagt, wenn `onSchliessen` nicht die Akte schließt: „Abbrechen“. */
+  schliessenText?: string;
   children: ReactNode;
   /** Die Tasten unten, die Haupttaste zuerst; `null` ohne Fuß. */
   fuss: ReactNode;
@@ -34,7 +36,15 @@ interface AkteProps {
  * anderes Ding braucht die Akte einen anderen `key`, sonst gilt der alte Auslöser weiter. Was in ihr
  * Esc selbst braucht, hält das Ereignis an.
  */
-export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: AkteProps) {
+export function Akte({
+  titel,
+  kopf,
+  onSchliessen,
+  schliessenText,
+  children,
+  fuss,
+  ausloeser,
+}: AkteProps) {
   const id = useId();
   const flaeche = useRef<HTMLElement>(null);
   const ziel = useRef<Element | null>(null);
@@ -85,13 +95,14 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss, ausloeser }: A
         </div>
         {close && (
           <Taste onClick={close}>
-            {lage.isStatt ? (
-              <>
-                <span aria-hidden="true">‹</span> zurück
-              </>
-            ) : (
-              'Schließen'
-            )}
+            {schliessenText ??
+              (lage.isStatt ? (
+                <>
+                  <span aria-hidden="true">‹</span> zurück
+                </>
+              ) : (
+                'Schließen'
+              ))}
           </Taste>
         )}
       </header>

@@ -1,10 +1,22 @@
 import { useContext, useEffect, useRef } from 'react';
-import { useAblehnungen } from '../bausteine';
+import { fehlerText, isVeraltet } from '../../api/client';
+import { AngabeKonflikt, useAblehnungen } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
 /** So lange braucht jemand mindestens, um eine Ablehnung im Formular zu lesen. */
 const LESEZEIT_MS = 1000;
+
+interface Sendung {
+  /** Einer von mehreren Schreibwegen der Akte: „status-20“. */
+  vorgang: string;
+  send: () => Promise<void>;
+  /** Was im Rahmen steht, wenn die Akte es nicht mehr zeigen kann; dort fehlt, worum es geht. */
+  ablehnung: (grund: string) => string;
+}
+
+/** Ein Schreibweg der Akte. Lehnt mit dem Fehler ab: Ihn zeigt auch, wer sendet. */
+export type Senden = (sendung: Sendung) => Promise<void>;
 
 /**
  * Was die Formulare im Seitenplatz teilen: wohin der Fokus geht, und wo eine Ablehnung steht. `flaeche`
@@ -31,18 +43,22 @@ export function useFormular({
   const isOffen = useRef(false);
   const { isHinten = false } = useContext(PlatzLageContext);
   const isZuSehen = useRef(false);
-  /** Kam im offenen Formular an und steht dort. `gelesen` in ms, gezählt bis `um`. */
-  const letzte = useRef<{ text: string; gelesen: number; um: number } | null>(null);
+  /** Je Vorgang, was im offenen Formular ankam und dort steht. `gelesen` in ms, gezählt bis `um`. */
+  const letzte = useRef(
+    new Map<string | undefined, { text: string; gelesen: number; um: number }>(),
+  );
   const zaehleLesezeit = () => {
-    if (!letzte.current) return;
     const jetzt = performance.now();
-    if (isZuSehen.current) letzte.current.gelesen += jetzt - letzte.current.um;
-    letzte.current.um = jetzt;
+    for (const eine of letzte.current.values()) {
+      if (isZuSehen.current) eine.gelesen += jetzt - eine.um;
+      eine.um = jetzt;
+    }
   };
 
   const isTippenZuerst = isTippbereit && hand === 'maus';
   useEffect(() => {
     isOffen.current = true;
+    const angekommen = letzte.current;
     raeume(ziel);
     // Nach der `Akte`, die den Fokus beim Öffnen selbst nimmt. Hat sie ihn nicht, steht etwas vor ihr.
     if (isTippenZuerst && document.activeElement?.matches('.ll-akte'))
@@ -51,9 +67,10 @@ export function useFormular({
       isOffen.current = false;
       // Kam sie, als jemand gerade schloss, oder nur hinter den Alarmen, hat sie niemand gelesen.
       zaehleLesezeit();
-      if (letzte.current && letzte.current.gelesen < LESEZEIT_MS)
-        melde({ text: letzte.current.text, ziel });
-      letzte.current = null;
+      angekommen.forEach(({ text, gelesen }, vorgang) => {
+        if (gelesen < LESEZEIT_MS) melde({ text, ziel, vorgang });
+      });
+      angekommen.clear();
     };
     // Nur beim Öffnen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,18 +94,29 @@ export function useFormular({
         ?.focus({ preventScroll: false });
   }, [hasFehler]);
 
-  return {
-    flaeche,
-    /** Vor jedem Senden: Ab jetzt zählt nur dessen Antwort, nicht die Ablehnung davor. */
-    beginSenden: () => {
-      letzte.current = null;
-    },
-    /** Es ist eingetragen: Auch im Rahmen steht nicht länger das Gegenteil. */
-    meldeErfolg: () => raeume(ziel),
-    /** Wer die Akte geschlossen hat, sähe die Ablehnung in ihr nicht: Sie steht dann im Rahmen. */
-    meldeAblehnung: (text: string) => {
-      if (isOffen.current) letzte.current = { text, gelesen: 0, um: performance.now() };
-      else melde({ text, ziel });
-    },
+  // `vorgang` nennt, wer in der Akte schreibt, wenn sie mehr als einen Weg hat.
+  /** Vor jedem Senden: Ab jetzt zählt nur dessen Antwort, nicht die Ablehnung davor. */
+  const beginSenden = (vorgang?: string) => {
+    letzte.current.delete(vorgang);
   };
+  /** Es ist eingetragen: Auch im Rahmen steht nicht länger das Gegenteil. */
+  const meldeErfolg = (vorgang?: string) => raeume(ziel, vorgang);
+  /** Wer die Akte geschlossen hat, sähe die Ablehnung in ihr nicht: Sie steht dann im Rahmen. */
+  const meldeAblehnung = (text: string, vorgang?: string) => {
+    if (isOffen.current) letzte.current.set(vorgang, { text, gelesen: 0, um: performance.now() });
+    else melde({ text, ziel, vorgang });
+  };
+  const senden: Senden = async ({ vorgang, send, ablehnung }) => {
+    beginSenden(vorgang);
+    try {
+      await send();
+      meldeErfolg(vorgang);
+    } catch (e) {
+      // Bei einem Konflikt steht in der Akte, wer was gesetzt hat; dorthin führt „Öffnen“.
+      const isFremd = e instanceof AngabeKonflikt || isVeraltet(e);
+      meldeAblehnung(ablehnung(isFremd ? 'inzwischen geändert' : fehlerText(e)), vorgang);
+      throw e;
+    }
+  };
+  return { flaeche, beginSenden, meldeErfolg, meldeAblehnung, senden };
 }

@@ -37,6 +37,7 @@ interface Stand extends QuittungAngaben {
 const MeldeContext = createContext<{
   melde: (quittung: QuittungAngaben) => void;
   end: () => void;
+  withdraw: (quittung: QuittungAngaben) => void;
 } | null>(null);
 const StandContext = createContext<{
   stand: Stand | null;
@@ -76,6 +77,12 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
           return s.zuruecknehmen && !isVerdeckend ? s : null;
         });
       },
+      withdraw: ({ zuruecknehmen }: QuittungAngaben) =>
+        setStand((s) => {
+          if (!s || s.zuruecknehmen !== zuruecknehmen) return s;
+          // Ein Scheitern bleibt, bis es jemand schließt, nur ohne den Weg, den es nicht mehr gibt.
+          return s.phase === 'gescheitert' ? { ...s, zuruecknehmen: undefined } : null;
+        }),
     }),
     [],
   );
@@ -122,6 +129,17 @@ const nichts = () => undefined;
  */
 export function useEndQuittung(): () => void {
   return useContext(MeldeContext)?.end ?? nichts;
+}
+
+/**
+ * Was die Quittung sagt, gilt nicht mehr: Ein anderer hat inzwischen weiter geändert. Ohne neue
+ * Meldung; steht schon eine andere da, bleibt sie. Erkannt wird sie an ihrem `zuruecknehmen`.
+ */
+export function useWithdrawQuittung(): (quittung: QuittungAngaben) => void {
+  const kontext = useContext(MeldeContext);
+  if (!kontext)
+    throw new Error('useWithdrawQuittung muss innerhalb von <QuittungProvider> verwendet werden');
+  return kontext.withdraw;
 }
 
 /**

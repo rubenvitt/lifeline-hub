@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Einheit, EinsatzFahrzeug, Fahrzeug, FahrzeugStatus } from '../../api/types';
+import type { Einheit, EinsatzFahrzeug, FahrzeugStatus } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import {
   setzeUngewoehnlichSperre,
@@ -44,10 +44,26 @@ const fahrzeug = (id: number, funkrufname: string, einheit_id: number, status_id
     status_kategorie: KATALOG.find((s) => s.id === status_id)?.kategorie ?? null,
   }) as unknown as EinsatzFahrzeug;
 
+/** Die Einheit mit eigenem Stand, gesetzt um 1412. */
+const mitStand = (e: Einheit, status_id: number | null) => {
+  const s = KATALOG.find((k) => k.id === status_id);
+  return {
+    ...e,
+    status: s
+      ? {
+          kategorie: s.kategorie,
+          quelle: 'hand',
+          status: { ...s, status_id },
+          seit: '2026-01-01 14:12:00',
+          verteilung: [],
+        }
+      : { kategorie: 'verfuegbar', quelle: 'ohne', verteilung: [] },
+  } as unknown as Einheit;
+};
+
 let einheiten: Einheit[];
 let aufgeloeste: Einheit[];
 let fahrzeuge: EinsatzFahrzeug[];
-let bestand: Pick<Fahrzeug, 'id' | 'dienststatus'>[];
 let einsatz: typeof EINSATZ;
 /** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
 let gesendet: [string, unknown][];
@@ -87,10 +103,6 @@ beforeEach(() => {
   ];
   aufgeloeste = [];
   fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 2), fahrzeug(21, 'Musterstadt 83-2', 1, 4)];
-  bestand = [
-    { id: 120, dienststatus: 'in_dienst' },
-    { id: 121, dienststatus: 'in_dienst' },
-  ];
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get('/api/user-settings', () => HttpResponse.json({ eintraege: {} })),
@@ -119,7 +131,8 @@ beforeEach(() => {
       HttpResponse.json({ max_dienst_minuten: 720, min_ruhe_minuten: 480 }),
     ),
     http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)),
-    http.get('/api/vehicles', () => HttpResponse.json(bestand)),
+    // Der Bestand gehört einem anderen Modul: Wer hier umgliedert, darf ihn oft nicht lesen.
+    http.get('/api/vehicles', () => HttpResponse.json({ error: 'verboten' }, { status: 403 })),
     http.patch(`${API}/units/:eid`, async ({ request, params }) => {
       const { erwartet, ...patch } = await note(request);
       const e = einheiten.find((x) => x.id === Number(params.eid))!;
@@ -147,6 +160,18 @@ beforeEach(() => {
       fahrzeuge = fahrzeuge.map((x) => (x === f ? neu : x));
       return HttpResponse.json(neu);
     }),
+    http.put(`${API}/units/:eid/status`, async ({ request, params }) => {
+      const { status_id, erwartet } = await note(request);
+      const e = einheiten.find((x) => x.id === Number(params.eid))!;
+      const vorher = e.status?.status?.status_id ?? null;
+      if (erwartet && erwartet.status_id !== vorher) return veraltet();
+      const neu = mitStand(e, status_id);
+      einheiten = einheiten.map((x) => (x === e ? neu : x));
+      return HttpResponse.json({
+        ...neu,
+        status_ruecknahme: { status_id, vorher_status_id: vorher, gesetzt_at: 'x' },
+      });
+    }),
     // Was die Tafel sonst noch liest, ist leer.
     http.get('/api/*', () => HttpResponse.json([])),
   );
@@ -154,12 +179,14 @@ beforeEach(() => {
 afterEach(() => {
   setzeOnline(true);
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function Umgebung() {
   client = useQueryClient();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  geh = navigate;
   return (
     <>
       <p data-testid="adresse">{pathname + search}</p>
@@ -169,6 +196,7 @@ function Umgebung() {
   );
 }
 let client: QueryClient;
+let geh: (pfad: string) => void;
 const renderSeite = (suche = '?einheit=1') =>
   renderMitProviders(
     <ThemeModeProvider>
@@ -177,6 +205,7 @@ const renderSeite = (suche = '?einheit=1') =>
           <Umgebung />
           <Routes>
             <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+            <Route path="/weg" element={<p>woanders</p>} />
           </Routes>
         </QuittungProvider>
       </SeiteProvider>
@@ -198,6 +227,66 @@ const waehleZiel = async (titel = 'San-Zug') => {
 };
 const ziel = (a: HTMLElement, name: string) => within(a).getByRole('radio', { name });
 const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Was im Rahmen steht, weil die Akte es nicht mehr zeigen konnte. */
+const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung')?.textContent ?? '';
+const neuLaden = () => act(() => client.invalidateQueries());
+
+/** Meyer setzt San-Zug nach Nord, während hier die alte Tafel steht. */
+const change = () => {
+  einheiten = einheiten.map((e) =>
+    e.id === 1
+      ? {
+          ...e,
+          abschnitt_id: 12,
+          vermerke: { abschnitt_id: { at: '2026-01-01 14:12:00', von: 'Meyer' } },
+        }
+      : e,
+  );
+};
+
+const box = (x: number, y: number, width: number, height: number) =>
+  ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height }) as DOMRect;
+/** jsdom misst nichts: Je Spalte steht eine Ablage, ein Unterabschnitt liegt in seiner Spalte. */
+const flaecheVon = (el: Element): DOMRect => {
+  const i = [...document.querySelectorAll('.ll-tafel section')].indexOf(el.closest('section')!);
+  if (i >= 0 && el.matches('.ll-ablage'))
+    return el.closest('.ll-gruppe') ? box(i * 300 + 10, 200, 280, 100) : box(i * 300, 0, 290, 400);
+  if (i >= 0 && el.matches('.ll-einheit-name')) return box(i * 300 + 20, 210, 100, 30);
+  return box(0, 0, 0, 0);
+};
+/** Zieht eine Einheit mit der Maus auf eine Spalte oder den Unterabschnitt in ihr. */
+const ziehe = async (name: string, nach: string, wo: 'spalte' | 'gruppe' = 'spalte') => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return flaecheVon(this);
+  });
+  const block = await screen.findByRole('button', { name });
+  const von = flaecheVon(block);
+  const zeige = async (typ: string, x: number, y: number, el: EventTarget = document) => {
+    await act(async () => {
+      el.dispatchEvent(
+        new PointerEvent(typ, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          buttons: 1,
+          isPrimary: true,
+          pointerType: 'mouse',
+        }),
+      );
+      // dnd-kit misst die Ziele nach dem nächsten Bild.
+      await new Promise((r) => setTimeout(r, 60));
+    });
+  };
+  await zeige('pointerdown', von.x + 5, von.y + 5, block);
+  await zeige('pointermove', von.x + 25, von.y + 15);
+  const ablage = spalte(nach).querySelector(
+    wo === 'gruppe' ? '.ll-gruppe .ll-ablage' : '.ll-ablage',
+  )!;
+  const auf = flaecheVon(ablage);
+  await zeige('pointermove', auf.x + 50, auf.y + 50);
+  await zeige('pointerup', auf.x + 50, auf.y + 50);
+};
 
 describe('Eine Einheit verschieben', () => {
   it('Verschieben, Ziel antippen, fertig: Sie steht sofort dort, und der Rückweg steht am Eintrag', async () => {
@@ -382,24 +471,148 @@ describe('Eine Einheit verschieben', () => {
     expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
       'Nicht zurückgenommen: inzwischen geändert',
     );
+    // Steht der neue Stand da, führt kein Weg mehr zurück; der Grund bleibt.
+    await waitFor(async () =>
+      expect(within(await akte()).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull(),
+    );
+    expect(await akte()).toHaveTextContent('Nicht zurückgenommen: inzwischen geändert');
+    expect(await akte()).not.toHaveTextContent('→');
+  });
+
+  it('während der Zielwahl heißt die Taste oben „Abbrechen“ und bricht nur sie ab', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    expect(within(wahl).queryByRole('button', { name: 'Schließen' })).toBeNull();
+    await druecke('Abbrechen', wahl);
+    expect(await knopf('Schließen')).toBeVisible();
+    expect(gesendet).toEqual([]);
+  });
+
+  it('mit der Tastatur zurückgenommen, steht der Fokus wieder auf „Verschieben“', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    (await knopf('Zurücknehmen')).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    await waitFor(async () => expect(await knopf('Verschieben')).toHaveFocus());
+  });
+});
+
+describe('Gezogen', () => {
+  it('auf den eigenen Unterabschnitt ändert nichts, daneben schon', async () => {
+    einheiten = einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 12 } : e));
+    renderSeite('');
+    await ziehe('San-Zug', 'Betreuung', 'gruppe');
+    expect(gesendet).toEqual([]);
+    await ziehe('San-Zug', 'Betreuung');
+    await waitFor(() =>
+      expect(gesendet).toEqual([
+        ['PATCH units/1', { abschnitt_id: 11, erwartet: { abschnitt_id: 12 } }],
+      ]),
+    );
+  });
+
+  it('zwei Einheiten kurz nacheinander: Beide gehen hinaus und haben ihren Rückweg', async () => {
+    renderSeite('');
+    await screen.findByRole('button', { name: 'San-Zug' });
+    const weiter = stop();
+    await ziehe('San-Zug', 'Bereitstellung');
+    await ziehe('Logistiktrupp', 'Bereitstellung');
+    expect(gesendet.map(([was]) => was)).toEqual(['PATCH units/1', 'PATCH units/3']);
+    weiter();
+    for (const name of ['San-Zug', 'Logistiktrupp']) {
+      await userEvent.click(within(spalte('Bereitstellung')).getByRole('button', { name }));
+      expect(await akte(name)).toHaveTextContent(`${name} → Bereitstellung`);
+    }
+  });
+
+  it('wird die eine abgelehnt, bleibt die andere, wo sie hingezogen wurde', async () => {
+    renderSeite('');
+    await screen.findByRole('button', { name: 'San-Zug' });
+    let lehneAb!: () => void;
+    const gehalten = new Promise<void>((r) => (lehneAb = r));
+    server.use(
+      http.patch(`${API}/units/1`, async () => {
+        await gehalten;
+        return HttpResponse.json({ error: 'Abschnitt ist aufgelöst' }, { status: 422 });
+      }),
+    );
+    await ziehe('San-Zug', 'Bereitstellung');
+    const weiter = stop();
+    await ziehe('Logistiktrupp', 'Bereitstellung');
+    lehneAb();
+    await waitFor(() => expect(imRahmen()).toContain('San-Zug: Nicht verschoben'));
+    expect(within(spalte('Sanitätsdienst')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+    expect(
+      within(spalte('Bereitstellung')).getByRole('button', { name: 'Logistiktrupp' }),
+    ).toBeVisible();
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung'));
+  });
+
+  it('gelingt es beim zweiten Mal, steht nicht länger, dass es nicht ging', async () => {
+    renderSeite('');
+    await screen.findByRole('button', { name: 'San-Zug' });
+    change();
+    await ziehe('San-Zug', 'Bereitstellung');
+    await waitFor(() => expect(imRahmen()).toContain('San-Zug nicht verschoben: Von Meyer'));
+    await within(spalte('Betreuung')).findByRole('button', { name: 'San-Zug' });
+    await ziehe('San-Zug', 'Bereitstellung');
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Bereitstellung'));
+    expect(imRahmen()).toBe('');
+  });
+});
+
+describe('Ein Rückweg, dessen Ergebnis nicht mehr gilt', () => {
+  const ohneRueckweg = async (titel = 'San-Zug') => {
+    await waitFor(() => expect(quittung()).toBeEmptyDOMElement());
+    const a = await akte(titel);
+    expect(a).not.toHaveTextContent('→');
+    expect(within(a).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(imRahmen()).toBe('');
+  };
+
+  it('geht mit seiner Quittung, wenn jemand die Einheit weiterschiebt', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await neuLaden();
+    expect(await knopf('Zurücknehmen')).toBeVisible();
+    change();
+    await neuLaden();
+    await ohneRueckweg();
+  });
+
+  it('auch am Fahrzeug, wenn jemand den Status weitersetzt', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    await neuLaden();
+    expect(await knopf('Zurücknehmen')).toBeVisible();
+    fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 4), fahrzeuge[1]];
+    await neuLaden();
+    await ohneRueckweg();
+  });
+
+  it('und eine andere Quittung bleibt dabei stehen', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung'));
+    change();
+    await neuLaden();
+    await within(spalte('Betreuung')).findByRole('button', { name: 'San-Zug' });
+    await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
+    expect(await akte()).not.toHaveTextContent('→');
+    expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung');
   });
 });
 
 describe('Ein anderer war schneller', () => {
   beforeEach(() => setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS));
-  /** Meyer setzt San-Zug nach Nord, während hier die alte Tafel steht. */
-  const change = () => {
-    einheiten = einheiten.map((e) =>
-      e.id === 1
-        ? {
-            ...e,
-            abschnitt_id: 12,
-            vermerke: { abschnitt_id: { at: '2026-01-01 14:12:00', von: 'Meyer' } },
-          }
-        : e,
-    );
-  };
-
   it('fragt in der Akte, wer wann was gesetzt hat, und überschreibt nur mit der zweiten Handlung', async () => {
     renderSeite();
     const wahl = await waehleZiel();
@@ -409,10 +622,10 @@ describe('Ein anderer war schneller', () => {
     expect(frage).toHaveTextContent(/^Von Meyer um .*geändert: Nord/);
     expect(gesendet).toHaveLength(1);
     // 400 ms lang nimmt die Frage nichts an: Ein zweiter Druck auf das Ziel überschriebe sonst.
-    await druecke('Trotzdem verschieben');
+    await druecke('Trotzdem nach Bereitstellung');
     expect(gesendet).toHaveLength(1);
     await waitFor(async () => {
-      await druecke('Trotzdem verschieben');
+      await druecke('Trotzdem nach Bereitstellung');
       expect(gesendet).toHaveLength(2);
     });
     // Ersetzt wird genau der gezeigte Stand, kein dritter.
@@ -465,8 +678,83 @@ describe('Ein anderer war schneller', () => {
     weiter();
     expect(await screen.findByText(/^San-Zug nicht verschoben: Von Meyer um/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
-    expect(await knopf('Trotzdem verschieben')).toBeVisible();
+    expect(await knopf('Trotzdem nach Bereitstellung')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull();
+  });
+
+  it('mit der Tastatur steht der Fokus erst auf „So lassen“, danach auf „Verschieben“', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    ziel(wahl, 'Bereitstellung').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(async () => expect(await knopf('So lassen')).toHaveFocus());
+    await waitFor(async () => {
+      await userEvent.keyboard('{Enter}');
+      expect(within(await akte()).queryByRole('alert')).toBeNull();
+    });
+    expect(await knopf('Verschieben')).toHaveFocus();
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('wer die Seite verlassen hat, erfährt es im Rahmen', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    const weiter = stop();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    act(() => geh('/weg'));
+    expect(await screen.findByText('woanders')).toBeVisible();
+    weiter();
+    await waitFor(() => expect(imRahmen()).toContain('San-Zug nicht verschoben: Von Meyer um'));
+  });
+
+  it('die Frage zu einer Einheit bleibt, wenn jemand eine andere verschiebt', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await within(await akte()).findByRole('alert');
+    // Kurz nach dem Ziel öffnet die Tafel nichts.
+    const open = (name: string, id: number) =>
+      waitFor(async () => {
+        await userEvent.click(screen.getByRole('button', { name }));
+        expect(screen.getByTestId('adresse')).toHaveTextContent(`einheit=${id}`);
+      });
+    await open('Logistiktrupp', 3);
+    await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung'));
+    await open('San-Zug', 1);
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent('geändert: Nord');
+  });
+
+  it('auch an einer Einheit, die inzwischen aufgelöst ist, steht der Grund', async () => {
+    server.use(
+      http.patch(`${API}/units/1`, () => {
+        aufgeloeste = [einheiten[0]];
+        einheiten = einheiten.filter((e) => e.id !== 1);
+        return HttpResponse.json({ error: 'Einheit ist aufgelöst' }, { status: 409 });
+      }),
+    );
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    expect(within(await akte()).getByRole('alert')).toHaveTextContent('Einheit ist aufgelöst');
+  });
+
+  it('scheitert „Zurücknehmen“ erst nach dem Schließen, steht es im Rahmen', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    change();
+    const weiter = stop();
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await druecke('Schließen');
+    weiter();
+    await waitFor(() =>
+      expect(imRahmen()).toContain('San-Zug → Betreuung nicht zurückgenommen: inzwischen geändert'),
+    );
   });
 
   it('eine Ablehnung des Servers steht in der Akte, und die Einheit steht wieder, wo sie war', async () => {
@@ -601,7 +889,7 @@ describe('Der Stand', () => {
   });
 
   it('ist bei einem Fahrzeug außer Dienst gesperrt, das andere geht', async () => {
-    bestand = [{ id: 120, dienststatus: 'ausser_dienst' }, bestand[1]];
+    fahrzeuge = [{ ...fahrzeuge[0], ausser_dienst: true }, fahrzeuge[1]];
     renderSeite();
     await waitFor(async () =>
       expect(await knopf(/83-1/)).toHaveAccessibleDescription('außer Dienst'),
@@ -612,25 +900,6 @@ describe('Der Stand', () => {
   });
 
   it('gehört der Einheit nur ohne Fahrzeuge', async () => {
-    server.use(
-      http.put(`${API}/units/3/status`, async ({ request }) => {
-        const { status_id } = await note(request);
-        const e = {
-          ...einheiten[2],
-          status: {
-            kategorie: 'verfuegbar',
-            quelle: 'hand',
-            status: { ...KATALOG[0], status_id },
-            verteilung: [],
-          },
-        } as unknown as Einheit;
-        einheiten = einheiten.map((x) => (x.id === 3 ? e : x));
-        return HttpResponse.json({
-          ...e,
-          status_ruecknahme: { status_id, vorher_status_id: null, gesetzt_at: 'x' },
-        });
-      }),
-    );
     einheiten = einheiten.map((e) =>
       e.id === 1
         ? ({
@@ -644,11 +913,74 @@ describe('Der Stand', () => {
     await druecke(/^Stand/, await akte('Logistiktrupp'));
     await waitFor(async () => {
       await userEvent.click(ziel(await akte('Logistiktrupp'), 'S2 Frei auf Wache'));
-      expect(gesendet).toEqual([['PUT units/3/status', { status_id: 2 }]]);
+      expect(gesendet).toEqual([
+        ['PUT units/3/status', { status_id: 2, erwartet: { status_id: null } }],
+      ]);
     });
     await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp: — → S2'));
     await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
     expect(within(await akte()).queryByRole('button', { name: /^Stand/ })).toBeNull();
+  });
+
+  it('einer Einheit fragt bei einem fremden Wechsel wie der eines Fahrzeugs', async () => {
+    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    renderSeite('?einheit=3');
+    await druecke(/^Stand/, await akte('Logistiktrupp'));
+    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 4) : e));
+    await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
+    expect(await within(await akte('Logistiktrupp')).findByRole('alert')).toHaveTextContent(
+      /^Um .* geändert: S4 Am Einsatzort$/,
+    );
+    await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp: S4 → S3'));
+    expect(gesendet.map(([, body]) => body)).toEqual([
+      { status_id: 3, erwartet: { status_id: 2 } },
+      { status_id: 3, erwartet: { status_id: 4 } },
+    ]);
+  });
+
+  it('einer Einheit fragt nicht, wenn der andere dasselbe gesetzt hat', async () => {
+    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    renderSeite('?einheit=3');
+    await druecke(/^Stand/, await akte('Logistiktrupp'));
+    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 3) : e));
+    await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
+    expect(await knopf(/^Stand S3 Auf Anfahrt/, await akte('Logistiktrupp'))).toBeVisible();
+    expect(within(await akte('Logistiktrupp')).queryByRole('alert')).toBeNull();
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('mit der Tastatur zurückgenommen, steht der Fokus wieder am Fahrzeug', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    (await knopf('Zurücknehmen')).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(async () => expect(await knopf(/83-1 S2 Frei auf Wache/)).toHaveFocus());
+  });
+
+  it('eine Ablehnung am einen Fahrzeug bleibt stehen, wenn es am anderen gelingt', async () => {
+    let lehneAb!: () => void;
+    const gehalten = new Promise<void>((r) => (lehneAb = r));
+    server.use(
+      http.patch(`${API}/vehicles/20`, async () => {
+        await gehalten;
+        return HttpResponse.json({ error: 'Einsatz ist beendet' }, { status: 422 });
+      }),
+    );
+    renderSeite();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    await druecke(/83-2/);
+    const weiter = stop();
+    const zweites = within(await akte()).getByRole('radiogroup', { name: /83-2/ });
+    await userEvent.click(ziel(zweites, 'S3 Auf Anfahrt'));
+    await druecke('Schließen');
+    lehneAb();
+    await waitFor(() => expect(imRahmen()).toContain('83-1: Einsatz ist beendet'));
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('83-2: S4 → S3'));
+    expect(imRahmen()).toContain('83-1: Einsatz ist beendet');
   });
 });
 
@@ -669,8 +1001,7 @@ describe('Eine Einheit entlassen', () => {
       http.get(`${API}/units/1/stand-down`, () => HttpResponse.json(folge)),
       http.post(`${API}/units/1/stand-down`, async ({ request }) => {
         const { expected } = await note(request);
-        if (expected.personal.length !== 2 || (folge as { neu?: true }).neu)
-          return HttpResponse.json({ error: 'Inzwischen anders' }, { status: 409 });
+        if (expected.personal.length !== 2 || (folge as { neu?: true }).neu) return veraltet();
         aufgeloeste = [einheiten[0]];
         einheiten = einheiten.filter((e) => e.id !== 1 && e.id !== 4);
         return HttpResponse.json({ ruecknahme_bis: '2026-01-01 00:00:00' });
@@ -737,5 +1068,42 @@ describe('Eine Einheit entlassen', () => {
     expect(await within(a).findByText(/3 Personen/)).toBeVisible();
     expect(a).toHaveTextContent('Inzwischen geändert, nichts entlassen.');
     expect(screen.getByRole('button', { name: 'San-Zug' })).toBeVisible();
+  });
+
+  it('erst nach dem Schließen abgelehnt, steht es im Rahmen', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await within(a).findByText(/2 Personen/);
+    folge = { ...folge, neu: true };
+    const weiter = stop();
+    await waitFor(async () => {
+      await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+      expect(gesendet).toHaveLength(1);
+    });
+    await druecke('Schließen');
+    weiter();
+    await waitFor(() =>
+      expect(imRahmen()).toContain('San-Zug nicht entlassen: inzwischen geändert'),
+    );
+    expect(quittung()).toBeEmptyDOMElement();
+  });
+
+  it('nimmt ein anderer es zurück, geht auch hier der Rückweg', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await within(a).findByText(/2 Personen/);
+    await waitFor(async () => {
+      await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+      expect(gesendet).toHaveLength(1);
+    });
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    expect(await knopf('Zurücknehmen')).toBeVisible();
+    einheiten = [...aufgeloeste, ...einheiten];
+    aufgeloeste = [];
+    await neuLaden();
+    await waitFor(() => expect(quittung()).toBeEmptyDOMElement());
+    expect(await akte()).not.toHaveTextContent('Zurücknehmen');
   });
 });

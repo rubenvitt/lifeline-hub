@@ -50,16 +50,17 @@ function Ablage({
 }) {
   const ziel = ziele?.get(id);
   const isFrei = ziel !== undefined && !ziel.grund && !ziel.tafelGrund;
+  // Auch ein gesperrtes nimmt den Zug an: Sonst fiele er auf die Spalte darunter.
   const { ref, darueber } = useZiel(
-    isFrei ? { art: 'abschnitt', abschnittId: id } : null,
-    ziel?.text ?? '',
+    ziel ? { art: 'abschnitt', abschnittId: id } : null,
+    [ziel?.text, ziel?.grund ?? ziel?.tafelGrund].filter(Boolean).join(', '),
   );
   return (
     <div
       ref={ref}
       className="ll-ablage"
       data-frei={isFrei ? '' : undefined}
-      data-darueber={darueber}
+      data-darueber={isFrei ? darueber : undefined}
     />
   );
 }

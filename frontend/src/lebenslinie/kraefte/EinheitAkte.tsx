@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Einheit, EinheitEntlassungVorschau, EinsatzFahrzeug } from '../../api/types';
-import { fehlerText } from '../../api/client';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import { einheitDetailPfad } from '../../routing/deeplinks';
-import { Akte, AngabeKonflikt, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { Akte, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { Auftrag, Faellig, Fahrzeuge, type BlockLage } from './EinheitBlock';
 import { EinheitEntlassen } from './EinheitEntlassen';
 import { EinheitZiel } from './EinheitZiel';
@@ -17,7 +16,13 @@ import { hinweisTexte, rueckmeldungText, standText } from './kraefteText';
 import { RueckwegZeile } from './RueckwegZeile';
 import { useFormular } from './useFormular';
 import type { Rueckwege } from './useRueckwege';
-import { ablehnungText, einheitWeg, type VerschiebeFrage } from './useVerschieben';
+import {
+  ablehnungText,
+  einheitWeg,
+  VERSCHIEBEN,
+  wohinText,
+  type VerschiebeFrage,
+} from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
 
 /** Was sich an der Einheit ändern lässt. `undefined` heißt, die Person darf es nicht. */
@@ -28,7 +33,7 @@ interface EinheitHandlungen {
   namen: Namen;
   verschieben?: {
     laeuft: boolean;
-    frage: VerschiebeFrage | null;
+    frage?: VerschiebeFrage;
     onFrageZu: () => void;
     onMove: (schritt: VerschiebeSchritt) => void;
     onBeginn: () => void;
@@ -79,12 +84,17 @@ export function EinheitAkte({
 }: EinheitAkteProps) {
   const { verschieben, wege, ohneNetz } = handlungen;
   const isZielwahl = lage.zielwahl !== null;
-  const frage = verschieben?.frage?.einheitId === einheitId ? verschieben.frage : null;
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
+  const frage = verschieben?.frage;
+  const { flaeche, beginSenden, meldeAblehnung, senden } = useFormular({
     ziel: adresse,
     hasFehler: false,
   });
-  const fuss = useRef<HTMLDivElement>(null);
+  /** Auf die erste Taste im Fuß: „Verschieben“ oder „So lassen“. Ohne Fuß auf die Akte. */
+  const focusFuss = () => {
+    const akte = flaeche.current?.closest<HTMLElement>('.ll-akte');
+    akte?.querySelector<HTMLElement>('.ll-akte-fuss button')?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) akte?.focus({ preventScroll: true });
+  };
 
   // Wer ein Ziel gewählt oder abgebrochen hat, steht wieder auf der Taste, mit der es begann. Auf der
   // Tafel verschwindet die Taste unter dem Fokus; blieb dort eine stehen, bleibt er bei ihr.
@@ -93,18 +103,28 @@ export function EinheitAkte({
   useLayoutEffect(() => {
     if (warZielwahl.current === isZielwahl) return;
     flaeche.current?.parentElement?.scrollTo?.({ top: 0 });
-    if (warZielwahl.current && !isZielwahl && document.activeElement === document.body)
-      fuss.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (warZielwahl.current && !isZielwahl && document.activeElement === document.body) focusFuss();
     warZielwahl.current = isZielwahl;
-  }, [isZielwahl, flaeche]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isZielwahl]);
+
+  // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich
+  // auf oder kommt zurück: Der Fokus geht dabei nicht verloren.
+  const isDa = zeile !== undefined;
+  const bild = useRef({ frage, isDa });
+  useLayoutEffect(() => {
+    if (bild.current.frage === frage && bild.current.isDa === isDa) return;
+    bild.current = { frage, isDa };
+    if (document.activeElement === document.body) focusFuss();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frage, isDa]);
 
   const melde = useRef({ beginSenden, meldeAblehnung });
   melde.current = { beginSenden, meldeAblehnung };
-  const { namen } = handlungen;
-  const text = frage && ablehnungText(frage, namen);
+  const text = frage && ablehnungText(frage);
   useEffect(() => {
-    if (text) melde.current.meldeAblehnung(text);
-    else melde.current.beginSenden();
+    if (text) melde.current.meldeAblehnung(text, VERSCHIEBEN);
+    else melde.current.beginSenden(VERSCHIEBEN);
   }, [text]);
 
   const oeffnen = (
@@ -112,20 +132,28 @@ export function EinheitAkte({
       Einheit öffnen
     </Verweis>
   );
-  const weg = wege.get(einheitWeg(einheitId));
-  const rueckweg = weg && <RueckwegZeile weg={weg} />;
+  const rueckweg = (
+    <RueckwegZeile weg={wege.get(einheitWeg(einheitId))} onSenden={senden} onVerlust={focusFuss} />
+  );
 
   if (!zeile)
     return (
       <Akte titel={aufgeloest ?? 'Einheit'} kopf={aufgeloest && 'aufgelöst'} fuss={null}>
-        {rueckweg}
-        {aufgeloest ? (
-          oeffnen
-        ) : zustand === 'daten' ? (
-          <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
-        ) : (
-          <Zustandszeile zustand={ZUSTAND[zustand]} text="Einheiten" />
-        )}
+        <div ref={flaeche} className="ll-formular">
+          {rueckweg}
+          {frage && (
+            <p role="alert" className="ll-akte-satz ll-akte-ablehnung">
+              {frage.text}
+            </p>
+          )}
+          {aufgeloest ? (
+            oeffnen
+          ) : zustand === 'daten' ? (
+            <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
+          ) : (
+            <Zustandszeile zustand={ZUSTAND[zustand]} text="Einheiten" />
+          )}
+        </div>
       </Akte>
     );
 
@@ -140,21 +168,8 @@ export function EinheitAkte({
     gesperrt: ohneNetz,
     zeit: lage.zeit,
     wege,
-    onSenden: async (name: string, send: () => Promise<void>) => {
-      beginSenden();
-      try {
-        await send();
-        meldeErfolg();
-      } catch (e) {
-        // Bei einem Konflikt steht am Feld, wer was gesetzt hat; dorthin führt „Öffnen“.
-        const grund =
-          e instanceof AngabeKonflikt
-            ? 'inzwischen geändert'
-            : fehlerText(e, 'Status nicht geändert');
-        meldeAblehnung(`${zeile.bezeichnung}, ${name}: ${grund}`);
-        throw e;
-      }
-    },
+    einheit: zeile.bezeichnung,
+    onSenden: senden,
   };
 
   const renderFuss = (): ReactNode => {
@@ -168,6 +183,7 @@ export function EinheitAkte({
         <VerschiebeKonflikt
           key={frage.text}
           text={frage.text}
+          wohin={wohinText(trotzdem, handlungen.namen)}
           gesperrt={ohneNetz}
           onLassen={verschieben!.onFrageZu}
           onTrotzdem={() => verschieben!.onMove(trotzdem)}
@@ -183,11 +199,9 @@ export function EinheitAkte({
             </p>
           )}
           {verschieben && (
-            <span ref={fuss}>
-              <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
-                Verschieben
-              </Taste>
-            </span>
+            <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
+              Verschieben
+            </Taste>
           )}
           {onRueckmeldung && <Taste onClick={onRueckmeldung}>Rückmeldung eintragen</Taste>}
         </>
@@ -200,12 +214,13 @@ export function EinheitAkte({
       titel={isZielwahl ? `${zeile.bezeichnung} verschieben` : zeile.bezeichnung}
       kopf={[abschnitt, staerke].filter(Boolean).join(', ')}
       onSchliessen={isZielwahl ? verschieben?.onAbbruch : undefined}
+      schliessenText={isZielwahl ? 'Abbrechen' : undefined}
       fuss={renderFuss()}
     >
       {lage.zielwahl && <EinheitZiel ziele={lage.zielwahl.ziele} onZiel={lage.zielwahl.onZiel} />}
       <div ref={flaeche} className="ll-formular" hidden={isZielwahl}>
         {rueckweg}
-        {handStand && <EinheitStatus {...status} einheit={handStand} />}
+        {handStand && <EinheitStatus {...status} stelle={handStand} />}
         <dl className="ll-einheit-angaben">
           {!handStand && (
             <>
@@ -262,7 +277,13 @@ export function EinheitAkte({
               einheitId={einheitId}
               name={zeile.bezeichnung}
               gesperrt={ohneNetz}
-              onEntlassen={onEntlassen}
+              onEntlassen={(vorschau) =>
+                senden({
+                  vorgang: 'entlassen',
+                  send: () => onEntlassen(vorschau),
+                  ablehnung: (grund) => `${zeile.bezeichnung} nicht entlassen: ${grund}`,
+                })
+              }
             />
           </div>
         )}

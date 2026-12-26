@@ -69,8 +69,12 @@
   border-block-start: 1px solid var(--ll-fuge);
 }
 
-/* Solange der Inhalt fragt, weicht der Fuß: Die Folge braucht seinen Platz, und nur sie ist dran. */
-.ll-akte:has(> .ll-akte-inhalt .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler)) > .ll-akte-fuss {
+/* Solange der Inhalt fragt oder eine Angabe offen ist, weicht der Fuß: Folge und Auswahl brauchen
+   seinen Platz, und nur sie sind dran. Fragt oder meldet er selbst etwas, bleibt er. */
+.ll-akte:has(
+    > .ll-akte-inhalt :is(.ll-angabe-offen, .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler))
+  )
+  > .ll-akte-fuss:not(:has([role='alert'])) {
   display: none;
 }
 

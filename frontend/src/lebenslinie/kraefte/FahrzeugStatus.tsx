@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, type ReactNode } from 'react';
-import { listeFahrzeuge } from '../../api/fahrzeuge';
+import { useRef, type ComponentProps, type ReactNode } from 'react';
+import { isVeraltet } from '../../api/client';
 import { listeFahrzeugStatus } from '../../api/fahrzeugStatus';
-import { setzeEinheitStatus } from '../../api/einheiten';
+import { listeEinheiten, setzeEinheitStatus } from '../../api/einheiten';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import type { Einheit, EinsatzFahrzeug } from '../../api/types';
 import {
@@ -21,21 +21,36 @@ import {
 } from '../../kraefte/useStatusQuittung';
 import { Angabe, AngabeKonflikt } from '../bausteine';
 import { RueckwegZeile } from './RueckwegZeile';
+import type { Senden } from './useFormular';
 import type { Rueckwege } from './useRueckwege';
 
 interface StatusProps {
   einsatzId: number;
+  /** Name der Einheit, für eine Ablehnung, die ohne ihre Akte steht. */
+  einheit: string;
   /** Warum niemand den Status setzen kann, für alle zugleich. */
   gesperrt?: string;
   zeit: (utc: string) => string;
   wege: Rueckwege;
   /** Jeder Versuch beginnt und endet hier, damit auch eine geschlossene Akte es meldet. */
-  onSenden: (name: string, send: () => Promise<void>) => Promise<void>;
+  onSenden: Senden;
 }
 
 const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
 const handWeg = (einheitId: number) => `stand-${einheitId}`;
 const toWert = (id: number | null | undefined) => (id == null ? null : String(id));
+const toId = (wert: string | null) => (wert === null ? null : Number(wert));
+
+/** Was ein anderer inzwischen gesetzt hat, für die Zeile, an der die Person gerade wählt. */
+const toKonflikt = (
+  { wert, vermerk }: { wert: unknown; vermerk?: { at: string; von?: string | null } },
+  zeit: StatusProps['zeit'],
+) =>
+  new AngabeKonflikt({
+    wert: toWert(wert as number | null),
+    von: vermerk?.von ?? undefined,
+    um: vermerk && zeit(vermerk.at),
+  });
 
 function useKatalog() {
   const { data, isError } = useQuery({
@@ -44,6 +59,29 @@ function useKatalog() {
   });
   const grund = data ? undefined : isError ? 'Status nicht geladen' : 'Status laden';
   return { katalog: data, grund };
+}
+
+/** Eine Angabe und darunter, was sich an ihr zurücknehmen lässt. */
+function StandZeile({
+  weg,
+  onSenden,
+  children,
+}: Pick<ComponentProps<typeof RueckwegZeile>, 'weg' | 'onSenden'> & { children: ReactNode }) {
+  const zeile = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={zeile}>
+      {children}
+      <RueckwegZeile
+        weg={weg}
+        onSenden={onSenden}
+        onVerlust={() =>
+          zeile.current
+            ?.querySelector<HTMLElement>('.ll-angabe-wert')
+            ?.focus({ preventScroll: true })
+        }
+      />
+    </div>
+  );
 }
 
 /** Was steht, steht auch zur Wahl da, selbst wenn der Katalog es nicht mehr führt. */
@@ -64,6 +102,7 @@ const mitAktuellem = (
  */
 export function FahrzeugStatus({
   einsatzId,
+  einheit,
   fahrzeuge,
   gesperrt,
   zeit,
@@ -72,14 +111,6 @@ export function FahrzeugStatus({
 }: StatusProps & { fahrzeuge: readonly EinsatzFahrzeug[] }): ReactNode {
   const queryClient = useQueryClient();
   const { katalog, grund } = useKatalog();
-  const bestand = useQuery({
-    queryKey: globalKeys.fahrzeugeListe('alle'),
-    queryFn: () => listeFahrzeuge(),
-    enabled: !gesperrt,
-  });
-  const ausserDienst = new Set(
-    bestand.data?.filter((f) => f.dienststatus === 'ausser_dienst').map((f) => f.id),
-  );
   /** Warum der letzte Versuch je Fahrzeug scheiterte; `setzeStatus` selbst lehnt nie ab. */
   const gruende = useRef(new Map<number, unknown>());
   const { setzeStatus } = useFahrzeugStatusWechsel(
@@ -91,78 +122,62 @@ export function FahrzeugStatus({
     },
     {
       frage: (fremd, id) => {
-        gruende.current.set(
-          id,
-          new AngabeKonflikt({
-            wert: toWert(fremd.wert as number | null),
-            von: fremd.vermerk?.von ?? undefined,
-            um: fremd.vermerk && zeit(fremd.vermerk.at),
-          }),
-        );
+        gruende.current.set(id, toKonflikt(fremd, zeit));
         return 'offen';
       },
       quittiere: (antwort) => {
         const q = buildFahrzeugQuittung(antwort, katalog);
         if (q)
-          wege.add(
-            fahrzeugWeg(q.id),
-            buildStatusRuecknahme(q, fahrzeugStatusRueckweg(einsatzId), queryClient),
-          );
+          wege.add(fahrzeugWeg(q.id), {
+            ...buildStatusRuecknahme(q, fahrzeugStatusRueckweg(einsatzId), queryClient),
+            gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(q.id)?.status_id === q.beleg.status_id,
+          });
       },
     },
   );
   const optionen = fmsStatusOptionen(katalog ?? []);
 
-  return fahrzeuge.map((f) => {
-    const weg = wege.get(fahrzeugWeg(f.id));
-    return (
-      <div key={f.id}>
-        <Angabe
-          name={f.funkrufname}
-          wert={toWert(f.status_id)}
-          optionen={mitAktuellem(optionen, f.status_id, f.status_label)}
-          gesperrt={
-            gesperrt ??
-            (f.fahrzeug_id != null && ausserDienst.has(f.fahrzeug_id) ? 'außer Dienst' : grund)
-          }
-          onUebernehmen={(neu, gesehen) =>
-            onSenden(f.funkrufname, async () => {
-              await setzeStatus(f, Number(neu), gesehen === null ? null : Number(gesehen));
+  return fahrzeuge.map((f) => (
+    <StandZeile key={f.id} weg={wege.get(fahrzeugWeg(f.id))} onSenden={onSenden}>
+      <Angabe
+        name={f.funkrufname}
+        wert={toWert(f.status_id)}
+        optionen={mitAktuellem(optionen, f.status_id, f.status_label)}
+        gesperrt={gesperrt ?? (f.ausser_dienst ? 'außer Dienst' : grund)}
+        onUebernehmen={(neu, gesehen) =>
+          onSenden({
+            vorgang: fahrzeugWeg(f.id),
+            send: async () => {
+              await setzeStatus(f, Number(neu), toId(gesehen));
               const fehler = gruende.current.get(f.id);
               gruende.current.delete(f.id);
               if (fehler) throw fehler;
-            })
-          }
-        />
-        {weg && <RueckwegZeile weg={weg} />}
-      </div>
-    );
-  });
+            },
+            ablehnung: (warum) => `${einheit}, ${f.funkrufname}: ${warum}`,
+          })
+        }
+      />
+    </StandZeile>
+  ));
 }
 
-/**
- * Der eigene Stand einer Einheit ohne Fahrzeuge. Der Server vergleicht hier nicht, was die Person
- * gesehen hat; der letzte gilt.
- */
+/** Der eigene Stand einer Einheit ohne Fahrzeuge. */
 export function EinheitStatus({
   einsatzId,
-  einheit,
+  einheit: name,
+  stelle: einheit,
   gesperrt,
+  zeit,
   wege,
   onSenden,
-}: Omit<StatusProps, 'zeit'> & { einheit: Einheit }) {
+}: StatusProps & { stelle: Einheit }) {
   const queryClient = useQueryClient();
   const { katalog, grund } = useKatalog();
   const stand = einheit.status?.status;
-  const weg = wege.get(handWeg(einheit.id));
   const optionen = handStatusOptionen(katalog ?? []);
 
-  const send = async (neu: number) => {
-    const antwort = await setzeEinheitStatus(
-      einsatzId,
-      einheit.id,
-      neu === KEIN_HANDSTATUS ? null : neu,
-    );
+  const save = async (neu: number | null, erwartet: number | null) => {
+    const antwort = await setzeEinheitStatus(einsatzId, einheit.id, neu, erwartet);
     queryClient.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
       alt?.map((e) => (e.id === antwort.id ? ohneBeleg(antwort) : e)),
     );
@@ -170,14 +185,36 @@ export function EinheitStatus({
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
     const q = buildEinheitQuittung(antwort, katalog);
     if (q)
-      wege.add(
-        handWeg(einheit.id),
-        buildStatusRuecknahme(q, einheitStatusRueckweg(einsatzId), queryClient),
-      );
+      wege.add(handWeg(einheit.id), {
+        ...buildStatusRuecknahme(q, einheitStatusRueckweg(einsatzId), queryClient),
+        gilt: (gezeigt) =>
+          (gezeigt.einheit(q.id)?.status?.status?.status_id ?? null) ===
+          (q.beleg.status_id ?? null),
+      });
+  };
+  const send = async (neu: number | null, gesehen: number | null) => {
+    try {
+      await save(neu, gesehen);
+    } catch (e) {
+      if (!isVeraltet(e)) throw e;
+      const frisch = (
+        await queryClient.fetchQuery({
+          queryKey: einsatzKeys.einheiten(einsatzId),
+          queryFn: () => listeEinheiten(einsatzId),
+          staleTime: 0,
+        })
+      ).find((einer) => einer.id === einheit.id);
+      if (!frisch) throw e;
+      const wert = frisch.status?.status?.status_id ?? null;
+      // Steht schon da, was die Person wollte, gibt es nichts zu entscheiden.
+      if (wert === neu) return;
+      const seit = frisch.status?.seit;
+      throw toKonflikt({ wert, vermerk: seit ? { at: seit } : undefined }, zeit);
+    }
   };
 
   return (
-    <div>
+    <StandZeile weg={wege.get(handWeg(einheit.id))} onSenden={onSenden}>
       <Angabe
         name="Stand"
         wert={toWert(stand?.status_id)}
@@ -187,9 +224,15 @@ export function EinheitStatus({
           stand?.label,
         )}
         gesperrt={gesperrt ?? grund}
-        onUebernehmen={(neu) => onSenden('Stand', () => send(Number(neu)))}
+        onUebernehmen={(wert, gesehen) => {
+          const neu = Number(wert);
+          return onSenden({
+            vorgang: handWeg(einheit.id),
+            send: () => send(neu === KEIN_HANDSTATUS ? null : neu, toId(gesehen)),
+            ablehnung: (warum) => `${name}, Stand: ${warum}`,
+          });
+        }}
       />
-      {weg && <RueckwegZeile weg={weg} />}
-    </div>
+    </StandZeile>
   );
 }

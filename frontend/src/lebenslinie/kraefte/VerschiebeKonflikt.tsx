@@ -5,6 +5,8 @@ import { Taste } from '../bausteine';
 interface VerschiebeKonfliktProps {
   /** „Von Meyer um 1412 geändert: Nord“ */
   text: string;
+  /** Wohin es trotzdem ginge: „nach Nord“, „ohne Abschnitt“. */
+  wohin: string;
   gesperrt?: string;
   onLassen: () => void;
   onTrotzdem: () => void;
@@ -17,6 +19,7 @@ interface VerschiebeKonfliktProps {
  */
 export function VerschiebeKonflikt({
   text,
+  wohin,
   gesperrt,
   onLassen,
   onTrotzdem,
@@ -37,7 +40,7 @@ export function VerschiebeKonflikt({
       </p>
       <Taste onClick={decide(onLassen)}>So lassen</Taste>
       <Taste gesperrt={gesperrt} onClick={decide(onTrotzdem)}>
-        Trotzdem verschieben
+        Trotzdem {wohin}
       </Taste>
     </>
   );

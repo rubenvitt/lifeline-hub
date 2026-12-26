@@ -125,12 +125,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     der Akte, mit einem Tipp auf der Tafel oder gezogen; was wohin geht und warum nicht, sagt nur
     `verschiebeZiele.ts`. Während der Zielwahl steht die Liste im Platz der Akte, daneben sind alle Köpfe
     und Einheiten Ziele; Pfeile bewegen nur den Fokus. Geschickt wird der Platz, den die Person sah
-    (gehaltener Stand), damit ein fremder Umzug fragt statt überschrieben zu werden.
+    (gehaltener Stand), damit ein fremder Umzug fragt statt überschrieben zu werden. Gesperrt ist je
+    Einheit, nie die ganze Tafel, und ein Schritt räumt nur Frage und Ablehnung der eigenen Einheit. Auch
+    ein gesperrtes Ziel nimmt den Zug an und tut nichts; sonst fiele er auf die Spalte darunter.
   - **Der Stand gehört dem Fahrzeug**; einen eigenen hat nur eine Einheit ohne Fahrzeuge
-    (`FahrzeugStatus.tsx`). Er gilt mit dem Antippen.
+    (`FahrzeugStatus.tsx`). Er gilt mit dem Antippen und schickt bei beiden den gesehenen Stand
+    (`erwartet`). „außer Dienst“ steht am Einsatzfahrzeug (`ausser_dienst`): Den Bestand dürfen viele
+    nicht lesen.
+  - **Jeder Schreibweg der Akte sendet über `senden`** (`useFormular.ts`), mit einem `vorgang` je Sache:
+    Ist die Akte oder die Seite schon zu, steht die Ablehnung im Rahmen.
   - **Was sich zurücknehmen lässt, geht über `useRueckwege`**: Quittung und eine Zeile am Eintrag, zehn
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
+    Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Zeigt die Seite einen anderen Stand,
+    geht er samt Quittung, ohne neue Meldung.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden
@@ -151,8 +159,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
   liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
   zeigt „‹ zurück“ selbst.
-- **Fragt der Inhalt einer Akte (`Rueckfrage`), weicht ihr Fuß**, und die Folge rückt ins Bild: Mit
-  Handschuh stünde sonst nur „Behalten“ da. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
+- **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
+  Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt
+  der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
   Ausführen, und jede neue Folge beginnt wieder mit 400 ms.
 - **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
   dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite

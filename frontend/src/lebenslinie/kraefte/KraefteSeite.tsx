@@ -240,6 +240,28 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const e = gehalten.einheiten.find((x) => x.id === einheitId);
     return e ? buildZiele(e, gehalten.einheiten, hasAbschnitte ? roh.abschnitte : null) : null;
   };
+  // Was jemand noch zurücknehmen kann, richtet sich nach dem Stand, den er vor sich hat: in der Akte
+  // dem von jetzt, sonst dem der Tafel.
+  const akteVon = zielwahlVon === null ? gewaehlt : null;
+  const { check } = wege;
+  useEffect(() => {
+    if (einheitenZustand !== 'daten') return;
+    const jetzt = new Map(roh.einheiten.map((e) => [e.id, e]));
+    const aufTafel = new Map(gehalten.einheiten.map((e) => [e.id, e]));
+    const fahrzeuge = new Map(roh.fahrzeuge.map((f) => [f.id, f]));
+    check({
+      einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id),
+      fahrzeug: lage.fahrzeugeZustand === 'daten' ? (id) => fahrzeuge.get(id) : null,
+    });
+  }, [
+    check,
+    einheitenZustand,
+    roh.einheiten,
+    gehalten.einheiten,
+    roh.fahrzeuge,
+    lage.fahrzeugeZustand,
+    akteVon,
+  ]);
   const zielwahlZiele = zieleVon(zielwahlVon);
   const zugZiele = zieleVon(gezogen)?.abschnitte ?? null;
   const setZiel = (schritt: VerschiebeSchritt) => {
@@ -548,7 +570,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           onZug={(zug, ziel) => {
             if (zug.art !== 'karte' || ziel.art !== 'abschnitt') return;
             const hier = zieleVon(zug.eid)?.abschnitte.get(ziel.abschnittId);
-            if (hier && !hier.grund) setZiel(hier.schritt);
+            if (hier && !hier.grund && !hier.tafelGrund) setZiel(hier.schritt);
           }}
           marke={(name) => <span className="ll-zugmarke">{name}</span>}
         >
@@ -656,9 +678,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   verschieben: bildenGrund
                     ? undefined
                     : {
-                        laeuft: verschieben.laeuft,
-                        frage: verschieben.frage,
-                        onFrageZu: verschieben.closeFrage,
+                        laeuft: verschieben.laufende.has(gewaehlt),
+                        frage: verschieben.fragen.get(gewaehlt),
+                        onFrageZu: () => verschieben.closeFrage(gewaehlt),
                         onMove: (schritt) => void verschieben.move(schritt),
                         onBeginn: () => setZielwahlVon(gewaehlt),
                         onAbbruch: () => setZielwahlVon(null),
