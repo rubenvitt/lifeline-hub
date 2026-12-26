@@ -13,6 +13,7 @@ import type { Einheit, Einsatzabschnitt, NeueMeldung } from '../../api/types';
 import type { Speicherung } from '../../components/Erfassung';
 import { useStandardRufname } from '../../etb/useStandardRufname';
 import MeldungFormular, { type MeldungFormWerte } from '../../meldungen/MeldungFormular';
+import { RUECKMELDUNG_INHALT } from '../../meldungen/rueckmeldung';
 import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
 import { vorgemerktDauer, vorgemerktText } from '../../offline/vorgemerktText';
 
@@ -21,9 +22,6 @@ export interface RueckmeldungEinheit {
   bezeichnung: string;
   funkrufname: string | null;
 }
-
-/** Inhalt für den häufigsten Fall: die Einheit meldet sich, es hat sich nichts geändert. */
-export const RUECKMELDUNG_INHALT = 'Lage unverändert';
 
 /** Startwerte des Formulars: die Einheit als Absender, Art Rückmeldung, über Funk. */
 export function rueckmeldungVorbelegung(e: RueckmeldungEinheit): Partial<MeldungFormWerte> {
