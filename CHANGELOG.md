@@ -1,3 +1,20 @@
+## [1.0.0-alpha.265](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.264...v1.0.0-alpha.265) (2026-12-26)
+
+### Wichtige Änderungen
+
+- **Lagebild-Schnittstelle:** Im Lagebild für Externe und in `GET /api/v1/situation` gibt `belegt` bei Unfallhilfsstellen jetzt nur noch Personen auf Plätzen an. Bisher waren Wartende mitgezählt, der Wert war damit zu hoch. Neu ist das Feld `wartend` mit der Zahl der Wartenden. Wer die Schnittstelle auswertet, sollte prüfen, ob die geänderten Werte und das neue Feld berücksichtigt werden.
+
+### Lagemonitor und Lagekarte
+
+- Der Lagemonitor zählt Wartende nicht mehr als belegte Plätze der Unfallhilfsstellen. Bei fünf freien Plätzen und acht Wartenden stand dort bisher „8/5“ und „überbelegt“. Jetzt steht dort „0/5 · 8 wartend“.
+- Der Hinweis „überbelegt“ erscheint nur noch, wenn mehr Personen auf Plätzen sind, als Plätze vorhanden sind.
+- Die Karte zeigt dieselbe Darstellung mit getrennter Anzeige von belegten Plätzen und Wartenden.
+- In den Kacheln steht „+n weitere“ jetzt in der Titelzeile. Zwei Reihen mit langen Namen und Wartenden passen so ohne Abschneiden hinein.
+
+### Betroffene
+
+- Die Belegung einer Unfallhilfsstelle wird im Lagemonitor und auf der Seite der Hilfsstelle nach derselben Regel gezählt. Beide Ansichten zeigen daher dieselben Zahlen.
+
 ## [1.0.0-alpha.264](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.263...v1.0.0-alpha.264) (2026-12-26)
 
 ### Wichtige Änderungen
