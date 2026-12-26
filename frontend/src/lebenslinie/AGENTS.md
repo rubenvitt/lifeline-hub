@@ -127,7 +127,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     und Einheiten Ziele; Pfeile bewegen nur den Fokus. Geschickt wird der Platz, den die Person sah
     (gehaltener Stand), damit ein fremder Umzug fragt statt überschrieben zu werden. Gesperrt ist je
     Einheit, nie die ganze Tafel, und ein Schritt räumt nur Frage und Ablehnung der eigenen Einheit. Auch
-    ein gesperrtes Ziel nimmt den Zug an und tut nichts; sonst fiele er auf die Spalte darunter.
+    ein gesperrtes Ziel nimmt den Zug an und tut nichts; sonst fiele er auf die Spalte darunter. Solange
+    ihr Schritt läuft, lässt sich eine Einheit nicht ziehen.
   - **Der Stand gehört dem Fahrzeug**; einen eigenen hat nur eine Einheit ohne Fahrzeuge
     (`FahrzeugStatus.tsx`). Er gilt mit dem Antippen und schickt bei beiden den gesehenen Stand
     (`erwartet`). „außer Dienst“ steht am Einsatzfahrzeug (`ausser_dienst`): Den Bestand dürfen viele

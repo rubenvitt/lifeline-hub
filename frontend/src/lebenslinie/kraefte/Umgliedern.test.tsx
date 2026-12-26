@@ -589,6 +589,20 @@ describe('Gezogen', () => {
     await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp → Bereitstellung'));
     steht();
   });
+
+  it('lässt sich eine Einheit nicht noch einmal, solange ihr Schritt läuft', async () => {
+    renderSeite('');
+    const block = () => screen.getByRole('button', { name: 'San-Zug' });
+    await waitFor(() => expect(block()).toHaveAttribute('data-ziehbar'));
+    const weiter = stop();
+    await ziehe('San-Zug', 'Bereitstellung');
+    expect(block()).not.toHaveAttribute('data-ziehbar');
+    expect(screen.getByRole('button', { name: 'Logistiktrupp' })).toHaveAttribute('data-ziehbar');
+    weiter();
+    await waitFor(() => expect(block()).toHaveAttribute('data-ziehbar'));
+    await ziehe('San-Zug', 'Betreuung');
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+  });
 });
 
 describe('Ein Rückweg, dessen Ergebnis nicht mehr gilt', () => {

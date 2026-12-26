@@ -273,14 +273,18 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     zielRiegel.angefragt();
     setZiel(schritt);
   };
+  const { laufende } = verschieben;
   const ziehbar = useMemo(
     () =>
       new Map(
         bildenGrund || ohneNetz || !hasAbschnitte
           ? []
-          : roh.einheiten.map((e) => [e.id, e.abschnitt_id ?? null]),
+          : roh.einheiten
+              // Je Einheit läuft ein Schritt: Ein zweiter Zug fiele wortlos ins Leere.
+              .filter((e) => !laufende.has(e.id))
+              .map((e) => [e.id, e.abschnitt_id ?? null]),
       ),
-    [bildenGrund, ohneNetz, hasAbschnitte, roh.einheiten],
+    [bildenGrund, ohneNetz, hasAbschnitte, roh.einheiten, laufende],
   );
   const handleEscape = (e: KeyboardEvent) => {
     if (zielwahlVon === null || e.key !== 'Escape' || e.defaultPrevented) return;
