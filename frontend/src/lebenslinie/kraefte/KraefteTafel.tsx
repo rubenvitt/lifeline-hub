@@ -1,4 +1,4 @@
-import { useMemo, useRef, type Key } from 'react';
+import { useMemo, useRef, type Key, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Nachforderung } from '../../api/types';
@@ -38,6 +38,8 @@ interface KraefteTafelProps {
     staerke: string;
   };
   lage: BlockLage;
+  /** Die gestellte Frage: was sie zeigt, und wie sie wieder geht. */
+  frage: { ergebnis: ReactNode; onAlle: () => void } | null;
   /** Ein Fenster zu einer Einheit ist offen: Auch dann rückt nichts. */
   halten: boolean;
 }
@@ -71,6 +73,7 @@ export function KraefteTafel({
   einteilenZiel,
   zahlen,
   lage,
+  frage,
   halten,
 }: KraefteTafelProps) {
   const wurzel = useRef<HTMLDivElement>(null);
@@ -156,7 +159,11 @@ export function KraefteTafel({
 
   return (
     <div ref={wurzel} {...bereich} className="ll-kraefte-tafel" aria-busy={isLadend || undefined}>
-      <div className="ll-kraefte-kopf" data-wartend={wartend > 0 ? '' : undefined}>
+      <div
+        className="ll-kraefte-kopf"
+        data-wartend={wartend > 0 ? '' : undefined}
+        data-frage={frage ? '' : undefined}
+      >
         <span className="ll-kraefte-zahlen">
           <Zahl wert={zahlen.imEinsatz} einheit="im Einsatz" />,{' '}
           <Zahl wert={zahlen.vorOrt} einheit="vor Ort" />
@@ -167,6 +174,12 @@ export function KraefteTafel({
           )}
         </span>
         <span className="ll-kraefte-staerke">Stärke {zahlen.staerke}</span>
+        {frage && (
+          <>
+            <span className="ll-kraefte-frage">{frage.ergebnis}</span>
+            <Taste onClick={frage.onAlle}>Alle zeigen</Taste>
+          </>
+        )}
         {wartend > 0 && (
           <Taste onClick={zufluss.nachBenutzeraktion}>
             {wartend === 1 ? '1 Änderung' : `${wartend} Änderungen`} übernehmen
@@ -177,7 +190,8 @@ export function KraefteTafel({
         <Tafel
           spalten={[
             {
-              key: 'ohne',
+              // Das Gerippe ist eine Spalte über die ganze Breite; die erste der Tafel ist eine neue.
+              key: isLadend ? 'laedt' : 'ohne',
               // Fehlen die Abschnitte, ist nicht bekannt, welche Einheit einen hat.
               titel:
                 abschnitte === 'daten' || abschnitte === 'laden'

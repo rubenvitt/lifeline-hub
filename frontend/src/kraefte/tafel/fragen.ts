@@ -141,13 +141,14 @@ function ersterUndRest(namen: readonly string[], anhang = ''): string | null {
   return `${namen[0]}${anhang}${rest}`;
 }
 
-const DIENST: ReadonlySet<Hinweis['art']> = new Set(['dienst_zu_lang', 'ruhe_zu_kurz']);
+/** Hinweise, die die Frage „Ablösung fällig“ zählt. */
+export const DIENST: ReadonlySet<Hinweis['art']> = new Set(['dienst_zu_lang', 'ruhe_zu_kurz']);
 /**
  * Hinweise, die die Frage „Ausfall“ zählt: Fahrzeuge, Personen und Material (LLH-2609). Der
  * Material-Hinweis entsteht nur bei Ausfall (`hinweiseDerEinheit`), einer je Posten, wie der
  * Überblick „n Ausfall Material“ zählt (`materialAusfall`).
  */
-const AUSFALL: ReadonlySet<Hinweis['art']> = new Set([
+export const AUSFALL: ReadonlySet<Hinweis['art']> = new Set([
   'ausfall_fahrzeug',
   'ausfall_person',
   'material',

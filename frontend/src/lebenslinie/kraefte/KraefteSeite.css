@@ -1,7 +1,7 @@
 .ll-kraefte,
 .ll-kraefte-tafel {
   display: grid;
-  gap: calc(var(--ll-b) * 0.6);
+  gap: max(var(--ll-a), var(--ll-b) * 0.6);
   min-width: 0;
 }
 
@@ -92,10 +92,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Am schmalen Schirm nimmt die Taste den Platz der Zahlen, statt darunter eine Zeile aufzumachen. */
+/* Am schmalen Schirm nehmen Taste und Ergebnis der Frage den Platz der Zahlen, statt darunter eine
+   Zeile aufzumachen. */
 @container ll-seite (max-width: 559.98px) {
-  .ll-kraefte-kopf[data-wartend] > .ll-kraefte-staerke,
-  .ll-kraefte-kopf[data-wartend] > .ll-kraefte-zahlen {
+  .ll-kraefte-kopf:is([data-wartend], [data-frage]) > .ll-kraefte-staerke,
+  .ll-kraefte-kopf:is([data-wartend], [data-frage]) > .ll-kraefte-zahlen {
     display: none;
   }
 }

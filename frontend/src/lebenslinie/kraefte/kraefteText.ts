@@ -21,7 +21,7 @@ export interface FaelligText {
   isFaellig: boolean;
 }
 
-const UNBEKANNT: Record<Exclude<AbrufZustand, 'daten'>, string> = {
+export const UNBEKANNT: Record<Exclude<AbrufZustand, 'daten'>, string> = {
   laden: 'lädt',
   fehler: 'nicht geladen',
   gesperrt: 'keine Freigabe',
@@ -107,6 +107,18 @@ export function hinweisTexte(
   hinweise: readonly Hinweis[],
   kurznamen: ReadonlyMap<string, string> = new Map(),
 ): string[] {
+  const texte = mitSprechwunsch(zeile).map(
+    (f) => `${kurznamen.get(f.key) ?? f.bezeichnung} ${f.status!.wort}`,
+  );
+  return [...texte, ...mangelTexte(zeile, hinweise, kurznamen)];
+}
+
+/** Die Hinweise der Einheit als Text, Personen nur als Zahl. */
+export function mangelTexte(
+  zeile: RasterZeile,
+  hinweise: readonly Hinweis[],
+  kurznamen: ReadonlyMap<string, string>,
+): string[] {
   const personen = hinweise.filter((h) => h.art === 'ausfall_person').length;
   const ausfall = (h: Hinweis): string => {
     const fahrzeug = eigeneFahrzeuge(zeile).find((f) => f.key === h.mittelKey);
@@ -115,9 +127,7 @@ export function hinweisTexte(
     const typ = kurz && fahrzeug.zusatz ? `${fahrzeug.zusatz} ` : '';
     return `${typ}${kurz ?? fahrzeug.bezeichnung} nicht einsatzbereit`;
   };
-  const texte = mitSprechwunsch(zeile).map(
-    (f) => `${kurznamen.get(f.key) ?? f.bezeichnung} ${f.status!.wort}`,
-  );
+  const texte: string[] = [];
   for (const h of hinweise) {
     if (isRueckmeldung(h)) continue;
     const text =

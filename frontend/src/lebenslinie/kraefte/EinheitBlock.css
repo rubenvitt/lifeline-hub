@@ -26,6 +26,11 @@
   border: 0;
 }
 
+/* Bis zum Namen der nächsten Einheit bleibt der Abstand der Hand. */
+.ll-einheit-unter {
+  padding-block-end: calc(var(--ll-a) / 4);
+}
+
 .ll-einheit .ll-klappe-inhalt {
   padding: 0;
 }
@@ -135,15 +140,27 @@
   overflow-wrap: anywhere;
 }
 
-/* Passt nicht zur Frage: nur die Farbe tritt zurück, damit alles lesbar bleibt. */
+/* Passt nicht zur Frage: nur die Farbe tritt zurück, damit alles lesbar bleibt und keine Zeile anders
+   umbricht. */
 .ll-einheit-zeilen[data-gedaempft],
-.ll-einheit-zeilen[data-gedaempft] :is(.ll-einheit-name, .ll-einheit-fahrzeug) {
+.ll-einheit-zeilen[data-gedaempft] :is(.ll-einheit-name, .ll-einheit-fahrzeug),
+.ll-einheit-unter[data-gedaempft] > .ll-klappe > .ll-klappe-kopf {
   color: var(--ll-neben);
-  font-weight: 400;
 }
 
-.ll-einheit-zeilen[data-gedaempft] .ll-einheit-staerke {
-  font-weight: 400;
+/* Treffer der Suche: ein Rahmen, der keinen Platz nimmt. Der gezeigte ist stark. */
+.ll-einheit-zeilen[data-gefunden] {
+  outline: 1px solid var(--ll-rand);
+  outline-offset: -1px;
+}
+
+.ll-einheit-zeilen[data-gefunden='aktuell'] {
+  outline: 3px solid var(--ll-text);
+  outline-offset: -3px;
+}
+
+.ll-einheit-gefunden {
+  font-weight: 700;
 }
 
 /* Gestrichelt heißt „noch nicht da“. */

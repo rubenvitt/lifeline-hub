@@ -1,5 +1,6 @@
 import { modulName } from '../../einsatz/modulRegistry';
-import { Seite, Zahl } from '../bausteine';
+import { Seite, Zahl, Zuerst } from '../bausteine';
+import { KraefteFragen } from './KraefteFragen';
 import { TafelGerippe } from './TafelGerippe';
 import { useAnsichten } from './useAnsichten';
 
@@ -19,6 +20,8 @@ export function KraefteGerippe() {
       mehr={[personen, verlauf]}
       inhalt={
         <div className="ll-kraefte" aria-busy="true">
+          <Zuerst zeilen={[]} laedt />
+          <KraefteFragen />
           <div className="ll-kraefte-kopf">
             <span className="ll-kraefte-zahlen">
               <Zahl wert={null} einheit="im Einsatz" />, <Zahl wert={null} einheit="vor Ort" />

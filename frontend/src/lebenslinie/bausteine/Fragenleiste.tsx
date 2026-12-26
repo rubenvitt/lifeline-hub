@@ -29,6 +29,8 @@ interface FragenleisteProps {
     /** Enter in der Suche, etwa um zum nächsten Treffer zu gehen. */
     onUebernehmen?: () => void;
     gesperrt?: string;
+    /** Noch gibt es nichts zu durchsuchen. Nur vorgelesen, damit die Leiste so hoch ist wie danach. */
+    laedt?: boolean;
     /** Steht neben dem Feld: „3 von 5“. Leer hält es nur den Platz, damit nichts rückt. */
     ergebnis?: string;
   };
@@ -43,7 +45,7 @@ export function Fragenleiste({
   fragen,
   aktiv,
   onFrage,
-  suche: { ergebnis, ...suche },
+  suche: { ergebnis, laedt: isSucheLadend, ...suche },
 }: FragenleisteProps) {
   const id = useId();
   const [alle, setAlle] = useState(false);
@@ -114,7 +116,7 @@ export function Fragenleiste({
           </span>
         )}
         <div className="ll-fragen-suche">
-          <Feld {...suche} />
+          <Feld {...suche} {...(isSucheLadend && { gesperrt: 'lädt', grundDaneben: true })} />
           {ergebnis !== undefined && (
             <span className="ll-fragen-ergebnis" role="status">
               {ergebnis}

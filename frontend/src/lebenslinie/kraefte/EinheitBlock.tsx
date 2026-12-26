@@ -19,7 +19,7 @@ import {
   unbekanntText,
   untereinheiten,
 } from './kraefteText';
-import { einheitZeileId } from './sprungziele';
+import { blockId, einheitZeileId } from './sprungziele';
 import '../bausteine/NurVorlesen.css';
 import './EinheitBlock.css';
 
@@ -40,6 +40,11 @@ export interface BlockLage {
   fristen: ReadonlyMap<number, { faellig_at: string }>;
   /** Was zur Frage passt; `null` ohne Frage. */
   treffer: FrageTreffer | null;
+  /**
+   * Was die Suche fand: je Schlüssel des Blocks, wer oder was darin passt, und der Treffer, bei dem
+   * sie gerade steht; `null` ohne Suche.
+   */
+  gefunden: { namen: ReadonlyMap<string, readonly string[]>; aktuell: string | null } | null;
   /** Die Einheit im Seitenplatz. */
   gewaehlt: number | null;
   onOpen: (einheitId: number) => void;
@@ -89,14 +94,49 @@ export function Fahrzeuge({
   ));
 }
 
-/** Kommt etwas, das zur Frage passt oder offen im Seitenplatz steht, unter dieser Einheit vor? */
+/**
+ * Steht unter dieser Einheit, was offen im Seitenplatz ist oder wo die Suche gerade steht? Eine Frage
+ * klappt nichts auf: Auf der Tafel rückte sonst alles darunter.
+ */
 const hasGesuchtes = (zeile: RasterZeile, lage: BlockLage): boolean =>
   untereinheiten(zeile).some(
     (z) =>
-      z.einheitId === lage.gewaehlt ||
-      lage.treffer?.einheitIds.has(z.einheitId!) ||
-      hasGesuchtes(z, lage),
+      z.einheitId === lage.gewaehlt || z.key === lage.gefunden?.aktuell || hasGesuchtes(z, lage),
   );
+
+const zaehlePassende = (zeile: RasterZeile, treffer: FrageTreffer): number =>
+  untereinheiten(zeile).reduce(
+    (n, z) => n + (treffer.einheitIds.has(z.einheitId!) ? 1 : 0) + zaehlePassende(z, treffer),
+    0,
+  );
+
+/** So viele Namen nennt ein Treffer, der Rest als Zahl. */
+const NAMEN = 3;
+
+/** Was die Zeilen eines Blocks tragen, damit Suche und Frage ihn finden, rahmen und dämpfen. */
+const blockAngaben = (key: string, lage: BlockLage, isGedaempft: boolean) => ({
+  id: blockId(key),
+  className: 'll-einheit-zeilen',
+  'data-gedaempft': isGedaempft ? '' : undefined,
+  'data-gefunden': lage.gefunden?.namen.has(key)
+    ? lage.gefunden.aktuell === key
+      ? 'aktuell'
+      : ''
+    : undefined,
+});
+
+/** Wer oder was in diesem Block zur Suche passt. */
+function Gefunden({ blockKey, lage }: { blockKey: string; lage: BlockLage }) {
+  const namen = lage.gefunden?.namen.get(blockKey) ?? [];
+  if (namen.length === 0) return null;
+  const rest = namen.length - NAMEN;
+  return (
+    <div className="ll-einheit-gefunden">
+      {namen.slice(0, NAMEN).join('; ')}
+      {rest > 0 && ` und ${rest} weitere`}
+    </div>
+  );
+}
 
 interface EinheitBlockProps {
   zeile: RasterZeile;
@@ -112,6 +152,8 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
   const unter = untereinheiten(zeile);
   const hinweise = hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? [], lage.kurznamen);
   const isGedaempft = lage.treffer !== null && !lage.treffer.einheitIds.has(einheitId);
+  /** Wie viele darunter zur Frage passen; `null` ohne Frage. */
+  const passende = lage.treffer && zaehlePassende(zeile, lage.treffer);
   const rueckmeldung = rueckmeldungText(
     lage.rueckmeldung.get(zeile.key),
     lage.fristen.get(einheitId)?.faellig_at,
@@ -128,7 +170,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
 
   return (
     <li className="ll-einheit">
-      <div className="ll-einheit-zeilen" data-gedaempft={isGedaempft ? '' : undefined}>
+      <div {...blockAngaben(zeile.key, lage, isGedaempft)}>
         <div className="ll-einheit-kopf">
           <button
             type="button"
@@ -145,6 +187,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
             {lage.isStaerkeBekannt ? (zeile.staerke?.gesamt ?? 0) : '—'}
           </span>
         </div>
+        <Gefunden blockKey={zeile.key} lage={lage} />
         <div className="ll-einheit-stand">
           <span>
             {standText(zeile.einheitStatus)}
@@ -187,9 +230,16 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
         )}
       </div>
       {isKurz && liste ? (
-        <Klappe titel="Untereinheiten" zahl={unter.length} offen={hasGesuchtes(zeile, lage)}>
-          {liste}
-        </Klappe>
+        <div className="ll-einheit-unter" data-gedaempft={passende === 0 ? '' : undefined}>
+          <Klappe
+            titel="Untereinheiten"
+            zahl={unter.length}
+            zusatz={passende ? `${passende} ${passende === 1 ? 'passt' : 'passen'}` : undefined}
+            offen={hasGesuchtes(zeile, lage)}
+          >
+            {liste}
+          </Klappe>
+        </div>
       ) : (
         liste
       )}
@@ -211,7 +261,7 @@ export function ErwartetBlock({ zeile, lage, onEintreffen, gesperrt }: ErwartetB
   const isGedaempft = lage.treffer !== null && !lage.treffer.nachforderungIds.has(id);
   return (
     <li className="ll-erwartet">
-      <div className="ll-einheit-zeilen" data-gedaempft={isGedaempft ? '' : undefined}>
+      <div {...blockAngaben(zeile.schluessel, lage, isGedaempft)}>
         <div>
           <Faellig {...erwartetText(zeile, lage.zeit)} />
         </div>
@@ -225,6 +275,14 @@ export function ErwartetBlock({ zeile, lage, onEintreffen, gesperrt }: ErwartetB
   );
 }
 
+/** Trifft die Frage jemanden oder etwas ohne Einheit? */
+export const passtNichtEingeteilt = (zeile: RasterZeile, treffer: FrageTreffer): boolean =>
+  nachfahren(zeile).some(
+    (z) =>
+      treffer.mittelKeys.has(z.key) ||
+      (z.art === 'person' && z.mittelId !== null && treffer.personalIds.has(z.mittelId)),
+  );
+
 /** Personen, Fahrzeuge und Material ohne Einheit; `ziel` führt dorthin, wo sie eingeteilt werden. */
 export function NichtEingeteiltBlock({
   zeile,
@@ -236,15 +294,17 @@ export function NichtEingeteiltBlock({
   ziel: string | null;
 }): ReactNode {
   const { treffer } = lage;
-  const passt = nachfahren(zeile).some(
-    (z) =>
-      treffer?.mittelKeys.has(z.key) ||
-      (z.art === 'person' && z.mittelId !== null && treffer?.personalIds.has(z.mittelId)),
-  );
   return (
     <li className="ll-einheit">
-      <div className="ll-einheit-zeilen" data-gedaempft={treffer && !passt ? '' : undefined}>
+      <div
+        {...blockAngaben(
+          zeile.key,
+          lage,
+          treffer !== null && !passtNichtEingeteilt(zeile, treffer),
+        )}
+      >
         <strong className="ll-erwartet-titel">Nicht eingeteilt</strong>
+        <Gefunden blockKey={zeile.key} lage={lage} />
         <div>{mittelText(zeile)}</div>
         {hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? [], lage.kurznamen).map((text) => (
           <div key={text}>

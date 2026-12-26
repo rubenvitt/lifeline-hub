@@ -100,6 +100,11 @@
     display: inline;
   }
 
+  /* Zwei Zeilen Satz, seine Taste und „2 weitere“: So steht es hier meistens da. */
+  .ll-zuerst-laedt {
+    min-height: calc(2 * var(--ll-ziel) + 2.5 * var(--ll-a) + 2lh + 1px);
+  }
+
   /* Stand und Satz oben, die Taste darunter. */
   .ll-zuerst-liste {
     grid-template-columns: auto minmax(0, 1fr);

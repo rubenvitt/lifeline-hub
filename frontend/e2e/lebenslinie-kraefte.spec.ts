@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
+  expectGanzImBild,
   ladeInUmstaenden,
   messeSeite,
   messeStand,
@@ -288,14 +289,15 @@ for (const [u, hasAkte] of [
     await messeStand(page, u, 'Kräftetafel mit Taste am Rand');
 
     // Der Fokus geht mit: Die nächste Taste liegt im ersten neuen Abschnitt.
+    await weiter.scrollIntoViewIfNeeded();
     const oben = await page.evaluate(() => window.scrollY);
     await weiter.click();
     await expect.poll(sichtbar).toEqual(['Abschnitt 3', 'Abschnitt 4', 'Abschnitt 5']);
     await expect(spalte(page, 'Abschnitt 3')).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(oben);
     await expect(weiter).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expect(einheit(page, 'Trupp 3')).toBeFocused();
-    expect(await page.evaluate(() => window.scrollY)).toBe(oben);
 
     await expect(zurueck).toHaveText('zurück zu Neu / ohne Abschnitt');
     await zurueck.click();
@@ -443,6 +445,56 @@ test('Aufgeklappte Untereinheiten bleiben offen, der Fokus kehrt zu der angetipp
   await expect(name).toBeFocused();
 });
 
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'nacht' },
+  { breite: 1280, hand: 'handschuh', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'daemmerung' },
+] satisfies Umstaende[])
+  test(`Eine Frage dämpft und lässt alles stehen, die Suche führt hin: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(voll), u);
+    await waitForTafel(page);
+    const alleFragen = page.getByRole('button', { name: 'Alle Fragen' });
+    if (await alleFragen.isVisible()) await alleFragen.click();
+    const lage = () =>
+      page
+        .locator('.ll-einheit, .ll-kraefte-kopf, .ll-fragen')
+        .evaluateAll((alle) =>
+          alle.map((e) => [e.getBoundingClientRect().top + window.scrollY, e.clientHeight]),
+        );
+    const vorher = await lage();
+    await page.getByRole('button', { name: /^ohne Rückmeldung/ }).click();
+    await expect(page.getByText('Zeigt 1 von 61', { exact: true })).toBeVisible();
+    await expect(page.locator('.ll-einheit-zeilen:not([data-gedaempft])')).toHaveCount(1);
+    expect(await lage()).toEqual(vorher);
+    await messeStand(page, u, 'Kräftetafel mit Frage');
+    await page.getByRole('button', { name: 'Alle zeigen' }).click();
+    await expect(page.locator('[data-gedaempft]')).toHaveCount(0);
+
+    const suche = page.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    await suche.pressSequentially('einheit 5');
+    await expect(page.getByText('1 von 15', { exact: true })).toBeVisible();
+    await expect(suche).toBeInViewport();
+    const aktuell = page.locator("[data-gefunden='aktuell']");
+    const gezeigt: string[] = [];
+    for (let nr = 0; nr < 4; nr += 1) {
+      await suche.press('Enter');
+      await expectGanzImBild(aktuell, 1);
+      gezeigt.push((await aktuell.locator('.ll-einheit-name').textContent())!);
+    }
+    expect(new Set(gezeigt).size).toBeGreaterThan(2);
+    await expect(suche).toBeFocused();
+    await messeStand(page, u, 'Kräftetafel mit Treffern');
+
+    // Auch in einer zugeklappten Untereinheit.
+    await suche.fill('trupp 5a');
+    await suche.press('Enter');
+    await expect(einheit(page, 'Trupp 5a')).toBeVisible();
+    await expectGanzImBild(aktuell, 1);
+    await expect(page).toHaveURL(/kraefteuebersicht$/);
+  });
+
 test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 1440, hand: 'maus', licht: 'nacht' });
   await waitForTafel(page);
@@ -528,7 +580,7 @@ test.describe('Links der alten Seiten', () => {
     page,
   }) => {
     await ladeInUmstaenden(page, kraefte(einsatzId, 'kraefteuebersicht?frage=rueckmeldung'), u);
-    await expect(page.getByText(/zeigt 1 von 4/)).toBeVisible();
+    await expect(page.getByText('Zeigt 1 von 4', { exact: true })).toBeVisible();
     await expect(page.locator('.ll-einheit-zeilen[data-gedaempft]').first()).toBeVisible();
     await page.getByRole('button', { name: 'Alle zeigen' }).click();
     await expect(page.locator('[data-gedaempft]')).toHaveCount(0);

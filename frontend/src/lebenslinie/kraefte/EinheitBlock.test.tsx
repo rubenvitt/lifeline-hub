@@ -62,6 +62,13 @@ const rueckmeldung = (zustand: RueckmeldungAnzeige['zustand']): RueckmeldungAnze
   } as RueckmeldungAnzeige['letzte'],
 });
 
+const KEIN_TREFFER = {
+  einheitIds: new Set<number>(),
+  personalIds: new Set<number>(),
+  nachforderungIds: new Set<number>(),
+  mittelKeys: new Set<string>(),
+};
+
 const lage = (teil: Partial<BlockLage> = {}): BlockLage => ({
   zeit: (wert) => dayjs.utc(wert).format('HHmm'),
   auftraege: 'daten',
@@ -73,6 +80,7 @@ const lage = (teil: Partial<BlockLage> = {}): BlockLage => ({
   hinweise: new Map(),
   kurznamen: buildKurznamen([einheit(1, 'San-Zug')]),
   treffer: null,
+  gefunden: null,
   gewaehlt: null,
   onOpen: vi.fn(),
   ...teil,
@@ -242,19 +250,58 @@ describe('EinheitBlock', () => {
       expect(block('San-Zug')).not.toHaveTextContent('Rückmeldung');
     });
 
-    it('klappt auf, was gewählt ist oder zur Frage passt', () => {
-      renderBlock(zug, lage({ gewaehlt: 3 }), true);
-      expect(screen.getByText(/^Untereinheiten/).closest('details')).toHaveAttribute('open');
+    const klappe = () => screen.getByText(/^Untereinheiten/).closest('details')!;
+
+    it('klappt auf, was gewählt ist oder die Suche gerade zeigt', () => {
+      const { unmount } = renderBlock(zug, lage({ gewaehlt: 3 }), true);
+      expect(klappe()).toHaveAttribute('open');
+      unmount();
+      const namen = new Map([
+        ['eh-2', []],
+        ['eh-3', []],
+      ]);
+      const { unmount: weg } = renderBlock(
+        zug,
+        lage({ gefunden: { namen, aktuell: 'eh-3' } }),
+        true,
+      );
+      expect(klappe()).toHaveAttribute('open');
+      weg();
+      renderBlock(zug, lage({ gefunden: { namen, aktuell: 'eh-9' } }), true);
+      expect(klappe()).not.toHaveAttribute('open');
+    });
+
+    it('bleibt bei einer Frage kurz und zu und sagt, wie viele darunter passen', () => {
+      const treffer = { ...KEIN_TREFFER, einheitIds: new Set([3]) };
+      renderBlock(zug, lage({ treffer }), true);
+      expect(block('San-Zug').querySelectorAll(':scope > .ll-einheit-zeilen > *')).toHaveLength(2);
+      expect(klappe()).not.toHaveAttribute('open');
+      expect(klappe()).toHaveTextContent('Untereinheiten 2, 1 passt');
+      expect(klappe().parentElement).not.toHaveAttribute('data-gedaempft');
+    });
+
+    it('dämpft auch die Klappe, unter der nichts passt', () => {
+      renderBlock(zug, lage({ treffer: KEIN_TREFFER }), true);
+      expect(klappe().parentElement).toHaveAttribute('data-gedaempft');
     });
   });
 
+  it('rahmt, was die Suche findet, und nennt nur dort jemanden beim Namen', () => {
+    const namen = new Map([['eh-1', ['Beispiel, Kim', 'Muster, Alex', 'Probe, Jo', 'Test, Ira']]]);
+    renderBlock(
+      einheit(1, 'San-Zug', { children: [einheit(2, 'Staffel 1')] }),
+      lage({ gefunden: { namen, aktuell: 'eh-1' } }),
+    );
+    const zeilen = (name: string) => block(name).querySelector(':scope > .ll-einheit-zeilen');
+    expect(zeilen('San-Zug')).toHaveAttribute('data-gefunden', 'aktuell');
+    expect(zeilen('San-Zug')).toHaveTextContent(
+      'Beispiel, Kim; Muster, Alex; Probe, Jo und 1 weitere',
+    );
+    expect(zeilen('Staffel 1')).not.toHaveAttribute('data-gefunden');
+  });
+
   it('dämpft, was nicht zur Frage passt, und nur das', () => {
-    const treffer = {
-      einheitIds: new Set([2]),
-      personalIds: new Set<number>(),
-      nachforderungIds: new Set<number>(),
-      mittelKeys: new Set<string>(),
-    };
+    const treffer = { ...KEIN_TREFFER, einheitIds: new Set([2]) };
     renderBlock(einheit(1, 'San-Zug', { children: [einheit(2, 'Staffel 1')] }), lage({ treffer }));
     const zeilen = (name: string) => block(name).querySelector(':scope > .ll-einheit-zeilen');
     expect(zeilen('San-Zug')).toHaveAttribute('data-gedaempft');

@@ -31,6 +31,7 @@ import type {
   EinsatzFahrzeug,
   EinsatzPersonal,
   Einheit,
+  EinheitPerioden,
   Einsatzabschnitt,
   Nachforderung,
   PersonPerioden,
@@ -83,6 +84,7 @@ vi.mock('../../api/fahrzeuge', () => ({ listeFahrzeuge: vi.fn(async () => []) })
 vi.mock('../../api/einheitVorlagen', () => ({
   loadEinheitVorlagen: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
 }));
+vi.mock('../../api/abloesungen', () => ({ listeAbloesungen: vi.fn(async () => []) }));
 vi.mock('../../api/lageberichte', () => ({ legeLageberichtAn: vi.fn(async () => ({ id: 99 })) }));
 vi.mock('../../kraefte/EinheitBildenDialog', () => ({
   default: ({ offen }: { offen: boolean }) =>
@@ -257,11 +259,24 @@ function renderSeite(route = 'kraefteuebersicht') {
   );
 }
 const spalte = (name: string) => screen.getByRole('region', { name });
-const spalten = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+const spalten = () => [...document.querySelectorAll('.ll-tafel h3')].map((h) => h.textContent);
 const adresse = () => screen.getByTestId('adresse').textContent;
 const name = (text: string) => screen.findByRole('button', { name: text });
 const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
 const kopf = () => document.querySelector('.ll-kraefte-kopf')!;
+const offenes = () => document.querySelector<HTMLElement>('.ll-zuerst')!;
+const offeneZeilen = () =>
+  within(offenes())
+    .getAllByRole('listitem')
+    .map((z) => z.textContent);
+const zeilenVon = async (text: string) => (await name(text)).closest('.ll-einheit-zeilen')!;
+/** San-Zug ist seit dem 1. Januar überfällig. */
+const UEBERFAELLIG: Rueckmeldungen = {
+  ...KEINE_RUECKMELDUNGEN,
+  seit_eintreffen: [
+    { einheit_id: 1, eintreffen_at: '2026-01-01 08:00:00', faellig_at: '2026-01-01 09:00:00' },
+  ],
+};
 /** Über der Tafel, nicht je Einheit. */
 const zustandszeilen = () =>
   [...document.querySelectorAll('.ll-zustandszeile')].map((z) => z.textContent);
@@ -504,7 +519,8 @@ describe('Fremde Änderungen', () => {
       [...document.querySelectorAll('.ll-erwartet-titel')].map((e) => e.textContent);
     renderSeite();
     await waitFor(() => expect(erwartete()).toEqual(['1× Betreuungsgruppe', '1× KTW']));
-    act(() => screen.getAllByRole('button', { name: 'Eintreffen eintragen' })[0].focus());
+    const block = document.querySelector<HTMLElement>('.ll-erwartet')!;
+    act(() => within(block).getByRole('button', { name: 'Eintreffen eintragen' }).focus());
     act(() =>
       client.setQueryData(einsatzKeys.nachforderungen(7), [
         alt[0],
@@ -607,7 +623,11 @@ describe('Akte und Adresse', () => {
       ],
     });
     renderSeite('kraefteuebersicht?frage=rueckmeldung');
-    expect(await screen.findByText('Ohne Rückmeldung: zeigt 1 von 3')).toBeInTheDocument();
+    expect(await screen.findByText('Zeigt 1 von 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ohne Rückmeldung 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     const zeilen = async (text: string) => (await name(text)).closest('.ll-einheit-zeilen');
     expect(await zeilen('San-Zug')).not.toHaveAttribute('data-gedaempft');
     expect(await zeilen('Logistiktrupp')).toHaveAttribute('data-gedaempft');
@@ -621,10 +641,135 @@ describe('Akte und Adresse', () => {
       freigabenFixture({ meldungen: { zugriff: false } }),
     );
     renderSeite('kraefteuebersicht?frage=rueckmeldung');
-    expect(await screen.findByText('Ohne Rückmeldung: keine Freigabe')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Rückmeldung: keine Freigabe')).toBeInTheDocument();
     expect((await name('San-Zug')).closest('.ll-einheit-zeilen')).not.toHaveAttribute(
       'data-gedaempft',
     );
+  });
+});
+
+describe('Offenes', () => {
+  it('steht über der Tafel: überfällig vor Ausfall vor Erwartetem, je mit seinem Ausweg', async () => {
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(UEBERFAELLIG);
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      {
+        id: 30,
+        funkrufname: 'RK 85-2',
+        einheit_id: 2,
+        status_kategorie: 'nicht_verfuegbar',
+      } as EinsatzFahrzeug,
+    ]);
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung()]);
+    renderSeite();
+    await waitFor(() => expect(offenes()).toHaveTextContent('Offen 3'));
+    expect(offeneZeilen()).toEqual([
+      expect.stringMatching(
+        /^überfälligSan-Zug hat sich noch nicht gemeldet, fällig seit .*Rückmeldung eintragen$/,
+      ),
+      expect.stringMatching(/^AusfallBetreuungsgruppe: .*85-2 nicht einsatzbereitAnsehen$/),
+      expect.stringMatching(/^erwartet1× Betreuungsgruppe, um .*Eintreffen eintragen$/),
+    ]);
+    await userEvent.click(within(offenes()).getByRole('button', { name: 'Ansehen' }));
+    expect(await akte('Betreuungsgruppe')).toBeInTheDocument();
+  });
+
+  it('führt bei fälliger Ablösung auf die Schicht der Einheit', async () => {
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue([
+      {
+        einheit_id: 2,
+        perioden: [
+          {
+            beginn_at: '2026-01-01 10:00:00',
+            anker: 'eintreffen',
+            eintreffen_at: '2026-01-01 10:00:00',
+            ende_at: null,
+          },
+        ],
+      } as unknown as EinheitPerioden,
+    ]);
+    renderSeite();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung planen' }));
+    expect(adresse()).toBe('/einsaetze/7/abloesung?ansicht=ohne-schicht');
+  });
+
+  it('fehlt, wenn nichts offen ist, und sagt bis dahin nur, dass es lädt', async () => {
+    let antworte = () => {};
+    vi.mocked(holeRueckmeldungen).mockReturnValue(
+      new Promise((r) => (antworte = () => r(KEINE_RUECKMELDUNGEN))),
+    );
+    renderSeite();
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz'));
+    expect(offenes()).toHaveTextContent('Offen —lädt');
+    act(() => antworte());
+    await name('San-Zug');
+    expect(offenes()).toBeNull();
+  });
+
+  it('nennt den Grund, wo niemand etwas eintragen darf', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rechte: rechteFuer('beobachter'),
+    } as EinsatzAnzeige);
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(UEBERFAELLIG);
+    renderSeite();
+    const taste = await screen.findByRole('button', { name: 'Rückmeldung eintragen' });
+    expect(taste).toHaveAttribute('aria-disabled', 'true');
+    expect(taste).toHaveAccessibleDescription(/.+/);
+  });
+});
+
+describe('Fragen und Suche', () => {
+  const frage = (text: string | RegExp) => screen.findByRole('button', { name: text });
+  const suche = () => screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+
+  it('ein Druck dämpft die anderen, ein zweiter nicht mehr; beides steht in der Adresse', async () => {
+    renderSeite();
+    await userEvent.click(await frage('ohne Auftrag 3'));
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=ohne_auftrag');
+    expect(kopf()).toHaveTextContent('Zeigt 3 von 3');
+    await userEvent.click(await frage('ohne Auftrag 3'));
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht');
+    expect(kopf()).not.toHaveTextContent('Zeigt');
+  });
+
+  it('sperrt „ohne Auftrag“ ohne Leserecht an Aufträgen', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ auftraege: { zugriff: false } }),
+    );
+    renderSeite();
+    await waitFor(async () =>
+      expect(await frage('ohne Auftrag')).toHaveAccessibleDescription('keine Freigabe'),
+    );
+  });
+
+  it('gilt auch aus dem alten Link', async () => {
+    renderSeite('kraefteuebersicht?ohne_auftrag=1');
+    expect(await screen.findByText('Zeigt 3 von 3')).toBeInTheDocument();
+  });
+
+  it('die Suche rahmt, was passt, nennt dort den Namen und blendet nichts aus', async () => {
+    renderSeite();
+    await name('San-Zug');
+    expect(document.body).not.toHaveTextContent('Person 2');
+    await userEvent.type(suche(), 'person');
+    expect(await zeilenVon('San-Zug')).toHaveAttribute('data-gefunden', 'aktuell');
+    expect(await zeilenVon('San-Zug')).toHaveTextContent('Person 1; Person 2');
+    expect(await zeilenVon('Betreuungsgruppe')).toHaveAttribute('data-gefunden', '');
+    expect(await zeilenVon('Logistiktrupp')).not.toHaveAttribute('data-gefunden');
+    expect(screen.getByText('1 von 2')).toBeInTheDocument();
+    await userEvent.type(suche(), '{Enter}');
+    expect(screen.getByText('2 von 2')).toBeInTheDocument();
+    expect(await zeilenVon('Betreuungsgruppe')).toHaveAttribute('data-gefunden', 'aktuell');
+    await userEvent.type(suche(), '{Enter}');
+    expect(screen.getByText('1 von 2')).toBeInTheDocument();
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht');
+  });
+
+  it('sagt, wenn nichts passt', async () => {
+    renderSeite();
+    await name('San-Zug');
+    await userEvent.type(suche(), 'Hubschrauber');
+    expect(screen.getByText('kein Treffer')).toBeInTheDocument();
   });
 });
 

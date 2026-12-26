@@ -31,7 +31,7 @@ import { OHNE_EINHEIT_SCHLUESSEL, einheitZeilen } from '../../kraefte/meldebildR
 import RueckmeldungDialog, {
   type RueckmeldungEinheit,
 } from '../../kraefte/meldebild/RueckmeldungDialog';
-import { aktiveTreffer, FRAGE_WORT } from '../../kraefte/tafel/fragen';
+import { aktiveTreffer } from '../../kraefte/tafel/fragen';
 import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
 import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
 import { frageZiel, useFrageAdresse } from '../../kraefte/tafel/useFrageAdresse';
@@ -47,16 +47,21 @@ import { Seite, Taste, Zustandszeile } from '../bausteine';
 import type { SeitenAngaben } from '../rahmen/SeiteContext';
 import { Beendete } from './Beendete';
 import { EinheitAkte } from './EinheitAkte';
-import type { BlockLage } from './EinheitBlock';
+import { passtNichtEingeteilt, type BlockLage } from './EinheitBlock';
 import { KraefteDruck } from './KraefteDruck';
+import { KraefteFragen } from './KraefteFragen';
 import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
 import { KraefteStart } from './KraefteStart';
 import { KraefteTafel } from './KraefteTafel';
+import { KraefteZuerst } from './KraefteZuerst';
 import { buildKurznamen, imEinsatzUndVorOrt } from './kraefteText';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
+import { buildFragen, FRAGE_TEXT, zeigtText } from './tafelFragen';
 import { useSprung } from './useSprung';
+import { showBlock, useTafelSuche } from './useTafelSuche';
+import { zuerstZeilen } from './zuerstZeilen';
 import './KraefteSeite.css';
 
 /**
@@ -124,17 +129,27 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { einheitId } = useParams();
   const gewaehlt = parseRouteId(einheitId ?? suche.get('einheit') ?? undefined) ?? null;
   const adresse = useTafelAdresse(einsatzId);
-  const [frage, setFrage] = useFrageAdresse();
+  const [frage, setFrage] = useFrageAdresse({ ohneAuftrag: true });
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
   useEntlassenQuittung(einsatzId);
 
-  // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und die Erwarteten schöben
-  // am Handy alles unter sich weg. Ohne Netz lädt nichts, dann stehen die Einheiten sofort da.
-  const isLadend = [einheitenZustand, lage.abschnitteZustand, lage.erwartetZustand].includes(
-    'laden',
-  );
+  const mittel = [
+    ['Fahrzeuge', lage.fahrzeugeZustand],
+    ['Personal', lage.personalZustand],
+    ['Material', lage.materialZustand],
+  ] as const;
+  // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
+  // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
+  const isLadend = [
+    einheitenZustand,
+    lage.abschnitteZustand,
+    lage.erwartetZustand,
+    lage.rueckmeldungZustand,
+    lage.dienstZustand,
+    ...mittel.map(([, z]) => z),
+  ].includes('laden');
   const abschnittJe = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
   const tafel = useMemo(
     () => baueTafel(raster, roh.abschnitte, (eid) => abschnittJe.get(eid)?.id ?? null),
@@ -156,6 +171,30 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     [lage.rueckmeldungenQuery.data],
   );
   const kurznamen = useMemo(() => buildKurznamen(raster), [raster]);
+  const sucheTafel = useTafelSuche(tafel, erwartetZeilen);
+  const offen = useMemo(
+    () =>
+      zuerstZeilen({
+        fragen,
+        raster,
+        rueckmeldung: lage.rueckmeldungJeZeile,
+        fristen,
+        hinweise: lage.hinweiseJeKey,
+        kurznamen,
+        erwartet: erwartetZeilen,
+        zeit,
+      }),
+    [
+      fragen,
+      raster,
+      lage.rueckmeldungJeZeile,
+      fristen,
+      lage.hinweiseJeKey,
+      kurznamen,
+      erwartetZeilen,
+      zeit,
+    ],
+  );
   const blockLage: BlockLage = {
     zeit,
     auftraege: lage.auftraegeZustand,
@@ -167,6 +206,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     kurznamen,
     fristen,
     treffer,
+    gefunden: isLadend ? null : sucheTafel.gefunden,
     gewaehlt,
     onOpen: (id) => adresse.open(`?einheit=${id}`),
   };
@@ -289,8 +329,41 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     einheitenZustand === 'daten' && !isAufgeloesteBekannt
       ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
       : einheitenZustand;
-  const isRueckmeldungOffen =
-    lage.rueckmeldungZustand === 'daten' && darfErfassungBeantragen(einsatz, 'meldungen');
+  const rueckmeldungGrund = sprungGesperrt('meldungen')
+    ? KEINE_BERECHTIGUNG
+    : darfErfassungBeantragen(einsatz, 'meldungen')
+      ? undefined
+      : einsatzRechteGrund(einsatz, 'meldungen', 'record');
+  const openRueckmeldung = (id: number) => {
+    const einheit = alleEinheiten.find((z) => z.einheitId === id);
+    if (!einheit) return;
+    const { bezeichnung, funkrufname } = einheit;
+    setFenster({ art: 'rueckmeldung', einheit: { einheitId: id, bezeichnung, funkrufname } });
+  };
+  const openEintreffen = (id: number) => setFenster({ art: 'eintreffen', id });
+  const eintreffenGrund = schreibGrund('nachforderungen');
+
+  const eineFrage = frage.size === 1 ? [...frage][0] : null;
+  const frageErgebnis =
+    treffer && !isLadend ? (
+      <span role="status">
+        {zeigtText(frage, treffer, {
+          einheiten: alleEinheiten.length,
+          erwartet: erwartetZeilen.length,
+          hasNichtEingeteilt: tafel.ohne.nichtEingeteilt !== null,
+          isNichtEingeteilt:
+            tafel.ohne.nichtEingeteilt !== null &&
+            passtNichtEingeteilt(tafel.ohne.nichtEingeteilt, treffer),
+        })}
+      </span>
+    ) : (
+      <Zustandszeile
+        zustand={
+          isLadend || !frageZustand || frageZustand === 'laden' ? 'laedt' : ZUSTAND[frageZustand]
+        }
+        text={eineFrage ? FRAGE_TEXT[eineFrage] : 'Mit Hinweisen'}
+      />
+    );
 
   const inhalt = (
     <div className="ll-kraefte">
@@ -314,16 +387,32 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
         </div>
       )}
-      {frage.size > 0 && !isLadend && (
-        <FrageZeile
-          text={frage.size === 1 ? FRAGE_WORT[[...frage][0]] : 'Mit Hinweisen'}
-          zustand={frageZustand ?? 'daten'}
-          zahl={
-            frage.has('erwartet')
-              ? [treffer?.nachforderungIds.size ?? 0, erwartetZeilen.length]
-              : [treffer?.einheitIds.size ?? 0, alleEinheiten.length]
+      <KraefteZuerst
+        einsatzId={einsatzId}
+        offen={offen}
+        laedt={isLadend}
+        abloesungFrei={freiVon('abloesung')}
+        isFreigabeGescheitert={gescheitert}
+        onRueckmeldung={openRueckmeldung}
+        rueckmeldungGesperrt={rueckmeldungGrund}
+        onEintreffen={openEintreffen}
+        eintreffenGesperrt={eintreffenGrund}
+        onAnsehen={(id) =>
+          id === null ? showBlock(OHNE_EINHEIT_SCHLUESSEL) : adresse.open(`?einheit=${id}`)
+        }
+      />
+      {!isOhneEinheit && (
+        <KraefteFragen
+          geladen={
+            isLadend
+              ? undefined
+              : {
+                  fragen: buildFragen(fragen, eineFrage, mittel),
+                  aktiv: eineFrage,
+                  onFrage: setFrage,
+                  suche: sucheTafel,
+                }
           }
-          onAlle={() => setFrage(null)}
         />
       )}
       {(einheitenZustand === 'daten' || einheitenZustand === 'laden') && (
@@ -337,8 +426,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
             !ohneBelegt(tafel.ohne, erwartetZeilen.length)
           }
           erwartet={erwartetZeilen}
-          onEintreffen={(id) => setFenster({ art: 'eintreffen', id })}
-          eintreffenGesperrt={schreibGrund('nachforderungen')}
+          onEintreffen={openEintreffen}
+          eintreffenGesperrt={eintreffenGrund}
           einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {
             einheiten: sprungGesperrt('einheiten'),
             personal: sprungGesperrt('personal'),
@@ -347,6 +436,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           })}
           zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
           lage={blockLage}
+          frage={frage.size > 0 ? { ergebnis: frageErgebnis, onAlle: () => setFrage(null) } : null}
           halten={fenster?.art === 'rueckmeldung' || fenster?.art === 'eintreffen'}
         />
       )}
@@ -384,16 +474,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               zustand={akteZustand}
               lage={blockLage}
               onRueckmeldung={
-                offene && isRueckmeldungOffen
-                  ? () =>
-                      setFenster({
-                        art: 'rueckmeldung',
-                        einheit: {
-                          einheitId: gewaehlt,
-                          bezeichnung: offene.bezeichnung,
-                          funkrufname: offene.funkrufname ?? null,
-                        },
-                      })
+                offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund
+                  ? () => openRueckmeldung(gewaehlt)
                   : undefined
               }
             />
@@ -450,33 +532,5 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         />
       )}
     </>
-  );
-}
-
-const FRAGE_ZUSTAND = { laden: 'laedt', ...ZUSTAND } as const;
-
-/** Die Frage aus der Adresse, solange es keine Leiste gibt, die sie stellt. */
-function FrageZeile({
-  text,
-  zustand,
-  zahl: [passend, alle],
-  onAlle,
-}: {
-  text: string;
-  zustand: AbrufZustand;
-  zahl: [number, number];
-  onAlle: () => void;
-}) {
-  return (
-    <div className="ll-kraefte-zeile">
-      {zustand === 'daten' ? (
-        <span>
-          {text}: zeigt {passend} von {alle}
-        </span>
-      ) : (
-        <Zustandszeile zustand={FRAGE_ZUSTAND[zustand]} text={text} />
-      )}
-      <Taste onClick={onAlle}>Alle zeigen</Taste>
-    </div>
   );
 }

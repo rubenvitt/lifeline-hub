@@ -102,14 +102,16 @@ describe('Fragenleiste', () => {
         fragen={[{ key: 'frei', text: 'frei', zahl: null, laedt: true }]}
         aktiv={null}
         onFrage={onFrage}
-        suche={{ name: 'Suche', wert: '', onWert: vi.fn(), gesperrt: 'lädt' }}
+        suche={{ name: 'Suche', wert: '', onWert: vi.fn(), laedt: true }}
       />,
     );
     expect(frage('frei —')).toHaveAttribute('aria-disabled', 'true');
     expect(frage('frei —')).toHaveAccessibleDescription('lädt');
     await userEvent.click(frage('frei —'));
     expect(onFrage).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Suche' })).toHaveAttribute('readonly');
+    const suche = screen.getByRole('textbox', { name: 'Suche' });
+    expect(suche).toHaveAttribute('readonly');
+    expect(suche).toHaveAccessibleDescription('lädt');
   });
 
   test('das Ergebnis der Suche steht daneben, sein Platz auch ohne', () => {

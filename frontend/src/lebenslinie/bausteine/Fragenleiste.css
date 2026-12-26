@@ -107,8 +107,10 @@
     display: none;
   }
 
+  /* Immer am Rand: Passt es nicht mehr neben die Fragen, rückt es nur nach unten. */
   .ll-fragen-alle {
     display: block;
+    margin-inline-start: auto;
   }
 
   .ll-fragen-suche {
