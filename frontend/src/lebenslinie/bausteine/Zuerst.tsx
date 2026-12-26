@@ -14,6 +14,8 @@ interface ZuerstProps {
     /** Der Ausweg (Regel 13): eine `Taste`. */
     taste: ReactNode;
   }[];
+  /** Noch ist nicht alles da: Eine Zeile hält den Platz, damit der Inhalt darunter kaum rückt. */
+  laedt?: boolean;
 }
 
 /** So viele Zeilen stehen ohne Druck; am Handy und mit Handschuh eine (`Zuerst.css`). */
@@ -25,9 +27,18 @@ const HOECHSTENS = 3;
  * Wie viele Zeilen passen, entscheidet das CSS aus Hand und Breite. Darum stehen beide Restzahlen
  * im Baum, sichtbar ist immer eine.
  */
-export function Zuerst({ zeilen }: ZuerstProps) {
+export function Zuerst({ zeilen, laedt = false }: ZuerstProps) {
   const id = useId();
   const [alle, setAlle] = useState(false);
+  if (laedt)
+    return (
+      <section className="ll-zuerst" aria-labelledby={id} aria-busy="true">
+        <h3 id={id} className="ll-zuerst-titel">
+          Offen —
+        </h3>
+        <p className="ll-zuerst-laedt">lädt</p>
+      </section>
+    );
   if (zeilen.length === 0) return null;
   const rest = zeilen.length - HOECHSTENS;
 

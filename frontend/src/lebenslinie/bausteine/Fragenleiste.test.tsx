@@ -95,6 +95,38 @@ describe('Fragenleiste', () => {
     expect(uebernehmen).toHaveBeenCalledTimes(1);
   });
 
+  test('was noch lädt, ist „—“ und lässt sich nicht stellen', async () => {
+    const onFrage = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={[{ key: 'frei', text: 'frei', zahl: null, laedt: true }]}
+        aktiv={null}
+        onFrage={onFrage}
+        suche={{ name: 'Suche', wert: '', onWert: vi.fn(), gesperrt: 'lädt' }}
+      />,
+    );
+    expect(frage('frei —')).toHaveAttribute('aria-disabled', 'true');
+    expect(frage('frei —')).toHaveAccessibleDescription('lädt');
+    await userEvent.click(frage('frei —'));
+    expect(onFrage).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Suche' })).toHaveAttribute('readonly');
+  });
+
+  test('das Ergebnis der Suche steht daneben, sein Platz auch ohne', () => {
+    const leiste = (ergebnis: string) => (
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv={null}
+        onFrage={vi.fn()}
+        suche={{ name: 'Suche', wert: 'San', onWert: vi.fn(), ergebnis }}
+      />
+    );
+    const { rerender } = render(leiste(''));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    rerender(leiste('3 von 5'));
+    expect(screen.getByRole('status')).toHaveTextContent('3 von 5');
+  });
+
   test('„Alle Fragen“ klappt auf und wieder zu', async () => {
     render(<Probe />);
     await userEvent.click(frage('Alle Fragen'));

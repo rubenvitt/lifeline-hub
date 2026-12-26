@@ -74,4 +74,15 @@ describe('Zuerst', () => {
     const { container } = render(<Zuerst zeilen={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  test('solange es lädt, steht das da und behauptet keine Zahl', () => {
+    render(
+      <LebenslinieWurzel>
+        <Zuerst zeilen={[]} laedt />
+      </LebenslinieWurzel>,
+    );
+    expect(screen.getByRole('heading', { name: 'Offen —' })).toBeVisible();
+    expect(screen.getByText('lädt')).toBeVisible();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
 });

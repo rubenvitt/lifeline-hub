@@ -31,6 +31,17 @@
   border-block-end: 1px solid var(--ll-fuge);
 }
 
+/* So hoch wie eine Zeile mit ihrer Taste. */
+.ll-zuerst-laedt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--ll-ziel) + var(--ll-a) + 1px);
+  margin: 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  color: var(--ll-neben);
+}
+
 .ll-zuerst-text {
   min-width: 0;
   font-weight: 600;

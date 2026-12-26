@@ -69,14 +69,37 @@
   cursor: not-allowed;
 }
 
+/* Lädt: schon mit Rand und in der späteren Größe, damit die Reihe nicht umbricht. */
+.ll-fragen-platz:not([data-gesperrt]) > .ll-fragen-frage[aria-disabled='true'] {
+  padding-inline: calc(var(--ll-b) * 0.7);
+  border-color: var(--ll-fuge);
+  color: var(--ll-neben);
+}
+
 .ll-fragen-alle {
   display: none;
 }
 
 .ll-fragen-suche {
-  flex: 1 1 12em;
+  display: flex;
+  flex: 1 1 18em;
+  align-items: flex-end;
+  gap: 0.6em;
   min-width: 0;
-  max-width: 22em;
+  max-width: 28em;
+}
+
+.ll-fragen-suche > .ll-feld {
+  flex: 1;
+}
+
+/* „kein Treffer“ passt hinein, und so hoch wie das Feld steht es auf dessen Mitte. */
+.ll-fragen-ergebnis {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 6.2em;
+  min-height: var(--ll-ziel);
 }
 
 @container (max-width: 559.98px) {

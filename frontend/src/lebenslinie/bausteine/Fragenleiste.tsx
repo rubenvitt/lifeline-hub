@@ -15,6 +15,8 @@ interface FragenleisteProps {
     zahl: number | null;
     /** Der Grund, wenn sie sich nicht stellen lässt. Vorgabe ohne Zahl: „nicht geladen“. */
     gesperrt?: string;
+    /** Die Daten sind unterwegs: Sie steht schon so groß da wie danach. */
+    laedt?: boolean;
   }[];
   /** `key` der gestellten Frage. */
   aktiv: string | null;
@@ -24,8 +26,11 @@ interface FragenleisteProps {
     name: string;
     wert: string;
     onWert: (wert: string) => void;
-    /** Enter in der Suche, etwa um den ersten Treffer zu öffnen. */
+    /** Enter in der Suche, etwa um zum nächsten Treffer zu gehen. */
     onUebernehmen?: () => void;
+    gesperrt?: string;
+    /** Steht neben dem Feld: „3 von 5“. Leer hält es nur den Platz, damit nichts rückt. */
+    ergebnis?: string;
   };
 }
 
@@ -34,7 +39,12 @@ interface FragenleisteProps {
  * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen zwei und „Alle Fragen“
  * (`Fragenleiste.css`).
  */
-export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProps) {
+export function Fragenleiste({
+  fragen,
+  aktiv,
+  onFrage,
+  suche: { ergebnis, ...suche },
+}: FragenleisteProps) {
   const id = useId();
   const [alle, setAlle] = useState(false);
   const riegel = useBestaetigungsRiegel();
@@ -52,8 +62,10 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
     <div className="ll-fragen">
       <div className="ll-fragen-reihe">
         <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
-          {fragen.map(({ key, text, zahl, gesperrt }, i) => {
-            const grund = gesperrt ?? (zahl === null ? 'nicht geladen' : undefined);
+          {fragen.map(({ key, text, zahl, gesperrt, laedt }, i) => {
+            const grund = laedt
+              ? 'lädt'
+              : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
             const isAktiv = key === aktiv;
             // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
             const isGesperrt = grund !== undefined && !isAktiv;
@@ -61,7 +73,7 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
               <span
                 key={key}
                 className="ll-fragen-platz"
-                data-gesperrt={isGesperrt ? '' : undefined}
+                data-gesperrt={isGesperrt && !laedt ? '' : undefined}
                 data-weitere={fragen.length > 3 && i > 1 && !isAktiv && !alle ? '' : undefined}
               >
                 <button
@@ -74,18 +86,22 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
                     if (!isGesperrt) press(key);
                   }}
                 >
-                  {isGesperrt && <IconSchloss />}
+                  {isGesperrt && !laedt && <IconSchloss />}
                   <span>
                     {text}
-                    {grund === undefined && zahl !== null && (
+                    {(laedt || (grund === undefined && zahl !== null)) && (
                       <>
                         {' '}
-                        <strong>{zahlText(zahl)}</strong>
+                        <strong>{laedt || zahl === null ? '—' : zahlText(zahl)}</strong>
                       </>
                     )}
                   </span>
                 </button>
-                {grund && <span id={`${id}-${i}`}>{grund}</span>}
+                {grund && (
+                  <span id={`${id}-${i}`} hidden={laedt}>
+                    {grund}
+                  </span>
+                )}
               </span>
             );
           })}
@@ -99,6 +115,11 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
         )}
         <div className="ll-fragen-suche">
           <Feld {...suche} />
+          {ergebnis !== undefined && (
+            <span className="ll-fragen-ergebnis" role="status">
+              {ergebnis}
+            </span>
+          )}
         </div>
       </div>
     </div>
