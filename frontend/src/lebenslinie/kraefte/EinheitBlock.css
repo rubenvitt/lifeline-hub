@@ -183,7 +183,7 @@
     flex: 0 1 auto;
   }
 
-  .ll-einheit-stand > .ll-einheit-auftrag,
+  .ll-einheit-stand > .ll-einheit-auftrag:not([data-faellig]),
   .ll-einheit-zeilen > .ll-einheit-fahrzeuge {
     display: none;
   }

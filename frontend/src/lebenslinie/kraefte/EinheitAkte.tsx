@@ -3,8 +3,8 @@ import type { AbrufZustand } from '../../api/abrufZustand';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import { einheitDetailPfad } from '../../routing/deeplinks';
 import { Akte, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
-import { Faellig, Fahrzeuge, type BlockLage } from './EinheitBlock';
-import { auftragText, hinweisTexte, rueckmeldungText, standText } from './kraefteText';
+import { Auftrag, Faellig, Fahrzeuge, type BlockLage } from './EinheitBlock';
+import { hinweisTexte, rueckmeldungText, standText } from './kraefteText';
 
 interface EinheitAkteProps {
   einsatzId: number;
@@ -53,7 +53,7 @@ export function EinheitAkte({
   const staerke = `Stärke ${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`;
   const hinweise = [
     ...(zeile.isNichtUebernommen ? ['noch nicht übernommen'] : []),
-    ...hinweisTexte(lage.hinweise.get(zeile.key) ?? []),
+    ...hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? []),
   ];
   return (
     <Akte
@@ -65,7 +65,9 @@ export function EinheitAkte({
         <dt>Stand</dt>
         <dd>{standText(zeile.einheitStatus)}</dd>
         <dt>Auftrag</dt>
-        <dd>{auftragText(zeile.auftrag, lage.auftraege)}</dd>
+        <dd>
+          <Auftrag zeile={zeile} zustand={lage.auftraege} />
+        </dd>
         <dt>Fahrzeuge</dt>
         <dd className="ll-einheit-fahrzeuge">
           <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} />

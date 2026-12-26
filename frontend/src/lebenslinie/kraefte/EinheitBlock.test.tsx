@@ -7,7 +7,9 @@ import type { EinheitStatus, Nachforderung } from '../../api/types';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import { renderMitProviders } from '../../test/utils';
+import { EinheitAkte } from './EinheitAkte';
 import { EinheitBlock, ErwartetBlock, type BlockLage } from './EinheitBlock';
+import { buildKurznamen } from './kraefteText';
 
 dayjs.extend(utc);
 
@@ -69,6 +71,7 @@ const lage = (teil: Partial<BlockLage> = {}): BlockLage => ({
   rueckmeldung: new Map([['eh-1', rueckmeldung('aktuell')]]),
   fristen: new Map(),
   hinweise: new Map(),
+  kurznamen: buildKurznamen([einheit(1, 'San-Zug')]),
   treffer: null,
   gewaehlt: null,
   onOpen: vi.fn(),
@@ -97,10 +100,21 @@ describe('EinheitBlock', () => {
     ]);
   });
 
-  it('spart die Zeile, wo niemand eine Rückmeldung erwartet', () => {
-    renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung: new Map() }));
-    expect(block('San-Zug').querySelectorAll('.ll-einheit-zeilen > *')).toHaveLength(3);
-    expect(block('San-Zug')).not.toHaveTextContent('Rückmeldung');
+  it('sagt, wo niemand eine Rückmeldung erwartet, und wann die letzte kam', () => {
+    const { unmount } = renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung: new Map() }));
+    expect(screen.getByText('Rückmeldung nicht erwartet')).toBeInTheDocument();
+    unmount();
+    const ruht = rueckmeldung('aktuell');
+    ruht.letzte!.ruht = true;
+    renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung: new Map([['eh-1', ruht]]) }));
+    expect(screen.getByText('Rückmeldung nicht erwartet, zuletzt 1815')).toBeInTheDocument();
+  });
+
+  it('hebt einen überfälligen Auftrag mit Zeichen hervor, davor den Text', () => {
+    const auftrag = einheit(1, 'San-Zug').auftrag!;
+    renderBlock(einheit(1, 'San-Zug', { auftrag: { ...auftrag, ueberfaellig: true } }));
+    expect(screen.getByText('überfällig')).toHaveAttribute('data-art', 'handeln');
+    expect(block('San-Zug')).toHaveTextContent('überfällig Nr. 5 Erkundung Turnhalle');
   });
 
   it('öffnet die Akte über den Namen und zeigt, welche Einheit offen ist', async () => {
@@ -154,7 +168,7 @@ describe('EinheitBlock', () => {
               {
                 art: 'ausfall_fahrzeug',
                 rolle: 'alarm',
-                text: 'KTW 85-2 nicht einsatzbereit',
+                text: '11-1 nicht einsatzbereit',
                 mittelKey: 'ef-1',
               },
             ],
@@ -162,10 +176,7 @@ describe('EinheitBlock', () => {
         ]),
       }),
     );
-    expect(screen.getByText('KTW 85-2 nicht einsatzbereit')).toHaveAttribute(
-      'data-art',
-      'beachten',
-    );
+    expect(screen.getByText('11-1 nicht einsatzbereit')).toHaveAttribute('data-art', 'beachten');
   });
 
   it('stellt Untereinheiten unter ihre Einheit', () => {
@@ -207,6 +218,30 @@ describe('EinheitBlock', () => {
       expect(zeilen('Staffel 2')).toBe(4);
     });
 
+    it('bleibt mit überfälligem Auftrag oder zu langem Dienst ganz und sagt, warum', () => {
+      const auftrag = einheit(1, 'San-Zug').auftrag!;
+      const { unmount } = renderBlock(
+        einheit(1, 'San-Zug', { auftrag: { ...auftrag, ueberfaellig: true } }),
+        lage(),
+        true,
+      );
+      expect(block('San-Zug').querySelectorAll('.ll-einheit-zeilen > *')).toHaveLength(4);
+      unmount();
+      const dienst = {
+        art: 'dienst_zu_lang',
+        rolle: 'achtung',
+        text: 'Dienst zu lang, 13 h',
+        mittelKey: null,
+      } as const;
+      renderBlock(einheit(1, 'San-Zug'), lage({ hinweise: new Map([['eh-1', [dienst]]]) }), true);
+      expect(screen.getByText('Dienst zu lang, 13 h')).toHaveAttribute('data-art', 'beachten');
+    });
+
+    it('behauptet kurz nichts über die Rückmeldung', () => {
+      renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung: new Map() }), true);
+      expect(block('San-Zug')).not.toHaveTextContent('Rückmeldung');
+    });
+
     it('klappt auf, was gewählt ist oder zur Frage passt', () => {
       renderBlock(zug, lage({ gewaehlt: 3 }), true);
       expect(screen.getByText(/^Untereinheiten/).closest('details')).toHaveAttribute('open');
@@ -224,6 +259,40 @@ describe('EinheitBlock', () => {
     const zeilen = (name: string) => block(name).querySelector(':scope > .ll-einheit-zeilen');
     expect(zeilen('San-Zug')).toHaveAttribute('data-gedaempft');
     expect(zeilen('Staffel 1')).not.toHaveAttribute('data-gedaempft');
+  });
+});
+
+describe('EinheitAkte', () => {
+  const renderAkte = (zeile: RasterZeile, l = lage()) =>
+    renderMitProviders(
+      <EinheitAkte
+        einsatzId={7}
+        einheitId={1}
+        zeile={zeile}
+        abschnitt={null}
+        zustand="daten"
+        lage={l}
+      />,
+    );
+
+  it('nennt den ganzen Funkrufnamen, auch im Hinweis', () => {
+    const f = { ...fahrzeug(1, 'Rotkreuz Musterstadt 11-1', 'S5') };
+    f.status = { ton: 'achtung', wort: 'Sprechwunsch', code: 'S5' };
+    renderAkte(einheit(1, 'San-Zug', { children: [f] }));
+    expect(screen.getByText('Rotkreuz Musterstadt 11-1')).toBeInTheDocument();
+    expect(screen.getByText('Rotkreuz Musterstadt 11-1 Sprechwunsch')).toBeInTheDocument();
+  });
+
+  it('trägt den überfälligen Auftrag wie die Tafel und die letzte Rückmeldung einer ruhenden', () => {
+    const ruht = rueckmeldung('aktuell');
+    ruht.letzte!.ruht = true;
+    const auftrag = einheit(1, 'San-Zug').auftrag!;
+    renderAkte(
+      einheit(1, 'San-Zug', { auftrag: { ...auftrag, ueberfaellig: true } }),
+      lage({ rueckmeldung: new Map([['eh-1', ruht]]) }),
+    );
+    expect(screen.getByText('überfällig')).toHaveAttribute('data-art', 'handeln');
+    expect(screen.getByText('Rückmeldung nicht erwartet, zuletzt 1815')).toBeInTheDocument();
   });
 });
 

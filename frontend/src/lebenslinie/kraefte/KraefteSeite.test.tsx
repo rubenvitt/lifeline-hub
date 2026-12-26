@@ -5,8 +5,10 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { listeOffeneAuftraege } from '../../api/auftraege';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
+import { ApiError } from '../../api/client';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
 import { listEinsatzMaterial, listEntlassenesMaterial } from '../../api/einsatzMaterial';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../../api/einsatzPersonal';
@@ -20,6 +22,7 @@ import {
   listeEinheitenPerioden,
   listePersonalPerioden,
 } from '../../api/kraefteZeitachse';
+import { legeLageberichtAn } from '../../api/lageberichte';
 import { holeRueckmeldungen } from '../../api/meldungen';
 import { listeNachforderungen } from '../../api/nachforderungen';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -93,7 +96,8 @@ vi.mock('../../nachforderungen/EintreffenModal', () => ({
   default: ({ nachforderung }: { nachforderung: { id: number } | null }) =>
     nachforderung ? <div role="dialog" aria-label={`Eintreffen ${nachforderung.id}`} /> : null,
 }));
-// Das Blatt auf Papier prüft sein eigener Test; hier stünde sonst jeder Name zweimal.
+// Hier stünde sonst jeder Name zweimal. Das Blatt prüft `KraefteDruck.test.tsx`, den Druck der Seite
+// `e2e/lebenslinie-kraefte.spec.ts`.
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 
 const EINSATZ = {
@@ -258,6 +262,9 @@ const adresse = () => screen.getByTestId('adresse').textContent;
 const name = (text: string) => screen.findByRole('button', { name: text });
 const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
 const kopf = () => document.querySelector('.ll-kraefte-kopf')!;
+/** Über der Tafel, nicht je Einheit. */
+const zustandszeilen = () =>
+  [...document.querySelectorAll('.ll-zustandszeile')].map((z) => z.textContent);
 
 describe('Kopf', () => {
   it('nennt im Einsatz, vor Ort und die Stärke', async () => {
@@ -267,11 +274,18 @@ describe('Kopf', () => {
     expect(kopf()).toHaveTextContent('0/0/3//3');
   });
 
+  it('sagt, bei wie vielen die Zeitachse fehlt', async () => {
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, 2 vor Ort, 1 ohne Angabe'));
+  });
+
   it('kennt ohne Zeitachse niemanden vor Ort', async () => {
     vi.mocked(listePersonalPerioden).mockResolvedValue([]);
     renderSeite();
     await name('San-Zug');
     await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, — vor Ort'));
+    expect(kopf()).not.toHaveTextContent('ohne Angabe');
   });
 
   it('zeigt beim Laden nirgends eine 0, die Spalten stehen schon', async () => {
@@ -413,6 +427,47 @@ describe('Tafel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Noch einmal laden' }));
     expect(await name('San-Zug')).toBeInTheDocument();
   });
+
+  // Am Handy sind die Zeilen für Auftrag und Fahrzeuge verborgen, ihr Ausfall stünde sonst nirgends.
+  it('nennt auch fehlende Fahrzeuge, Aufträge und Rückmeldungen und lädt sie neu', async () => {
+    const weg = new Error('weg');
+    vi.mocked(listeEinsatzFahrzeuge).mockRejectedValueOnce(weg);
+    vi.mocked(listeOffeneAuftraege).mockRejectedValueOnce(weg);
+    vi.mocked(holeRueckmeldungen).mockRejectedValueOnce(weg);
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() =>
+      expect(zustandszeilen()).toEqual([
+        'Fahrzeuge: nicht geladen',
+        'Aufträge: nicht geladen',
+        'Rückmeldungen: nicht geladen',
+      ]),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Noch einmal laden' }));
+    await waitFor(() => expect(zustandszeilen()).toEqual([]));
+    expect((await name('San-Zug')).closest('li')).toHaveTextContent('ohne Auftrag');
+  });
+
+  it('fragt beim Neuladen nichts ab, wofür die Freigabe fehlt', async () => {
+    vi.mocked(listeOffeneAuftraege).mockClear();
+    vi.mocked(holeRueckmeldungen).mockClear();
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ auftraege: { zugriff: false }, meldungen: { zugriff: false } }),
+    );
+    vi.mocked(listeEinsatzFahrzeuge).mockRejectedValueOnce(new Error('weg'));
+    renderSeite();
+    await waitFor(() =>
+      expect(zustandszeilen()).toEqual([
+        'Fahrzeuge: nicht geladen',
+        'Aufträge: keine Freigabe',
+        'Rückmeldungen: keine Freigabe',
+      ]),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Noch einmal laden' }));
+    await waitFor(() => expect(listeEinsatzFahrzeuge).toHaveBeenCalledTimes(2));
+    expect(listeOffeneAuftraege).not.toHaveBeenCalled();
+    expect(holeRueckmeldungen).not.toHaveBeenCalled();
+  });
 });
 
 describe('Fremde Änderungen', () => {
@@ -435,6 +490,31 @@ describe('Fremde Änderungen', () => {
     expect(spalte('Betreuung')).toContainElement(await name('San-Zug'));
     expect(spalte('Betreuung')).toContainElement(await name('Hundestaffel'));
     expect(screen.queryByRole('button', { name: /Änderungen? übernehmen/ })).toBeNull();
+  });
+
+  // Sonst rückte „Eintreffen eintragen“ unter dem Zeiger weg, und der Druck träfe die falsche.
+  it('warten auch bei den Erwarteten: Keine rückt über die andere, wer wegfällt, geht sofort', async () => {
+    const in2h = dayjs.utc().add(2, 'hour').format('YYYY-MM-DD HH:mm:ss');
+    const alt = [
+      nachforderung({ eintreffen_erwartet_at: in2h }),
+      nachforderung({ id: 5, art: 'KTW', eintreffen_erwartet_at: in2h }),
+    ];
+    vi.mocked(listeNachforderungen).mockResolvedValue(alt);
+    const erwartete = () =>
+      [...document.querySelectorAll('.ll-erwartet-titel')].map((e) => e.textContent);
+    renderSeite();
+    await waitFor(() => expect(erwartete()).toEqual(['1× Betreuungsgruppe', '1× KTW']));
+    act(() => screen.getAllByRole('button', { name: 'Eintreffen eintragen' })[0].focus());
+    act(() =>
+      client.setQueryData(einsatzKeys.nachforderungen(7), [
+        alt[0],
+        nachforderung({ id: 6, art: 'RTW' }),
+      ]),
+    );
+    const taste = await screen.findByRole('button', { name: '1 Änderung übernehmen' });
+    expect(erwartete()).toEqual(['1× Betreuungsgruppe']);
+    await userEvent.click(taste);
+    expect(erwartete()).toEqual(['1× RTW', '1× Betreuungsgruppe']);
   });
 
   it('gelten sofort, wenn niemand auf der Tafel ist', async () => {
@@ -562,6 +642,50 @@ describe('Wege der Seite', () => {
       'title',
       'Modul Material gesperrt',
     );
+  });
+
+  const uebernehmen = async () => {
+    const taste = screen.getByRole('button', { name: 'In Lagebericht übernehmen' });
+    await waitFor(() => expect(taste).not.toHaveAttribute('title'));
+    await userEvent.click(taste);
+  };
+
+  it('schreibt die Kräfte samt Entlassenen in einen neuen Lagebericht und öffnet ihn', async () => {
+    vi.mocked(legeLageberichtAn).mockClear();
+    vi.mocked(listEntlassenesPersonal).mockResolvedValue([
+      {
+        ...person(9, null),
+        name: 'Kim Beispiel',
+        beendet_at: '2026-01-01 12:00:00',
+        beendet_als: 'entlassen',
+      },
+    ]);
+    renderSeite();
+    await screen.findByText(/^Entlassen/);
+    await uebernehmen();
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/lageberichte/99'));
+    expect(legeLageberichtAn).toHaveBeenCalledExactlyOnceWith(7, {
+      vorlage: 'freitext',
+      titel: expect.stringMatching(/^Kräfteübersicht /),
+      abschnitte: [{ schluessel: 'text', text: expect.stringContaining('San-Zug') }],
+    });
+    const { abschnitte } = vi.mocked(legeLageberichtAn).mock.calls[0][1];
+    expect(abschnitte![0].text).toContain('Kim Beispiel');
+  });
+
+  it('sagt an der Seite, warum die Übernahme scheiterte, und versucht es noch einmal', async () => {
+    vi.mocked(legeLageberichtAn).mockRejectedValueOnce(
+      new ApiError(422, 'Einsatz ist abgeschlossen'),
+    );
+    renderSeite();
+    await name('San-Zug');
+    await uebernehmen();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nicht in den Lagebericht übernommen: Einsatz ist abgeschlossen',
+    );
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht');
+    await userEvent.click(screen.getByRole('button', { name: 'Noch einmal' }));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/lageberichte/99'));
   });
 
   it('zeigt darunter, wer entlassen und was aufgelöst ist', async () => {

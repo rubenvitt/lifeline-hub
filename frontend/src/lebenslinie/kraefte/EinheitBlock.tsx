@@ -3,7 +3,6 @@ import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Nachforderung } from '../../api/types';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import EinheitZeichen from '../../kraefte/EinheitZeichen';
-import { funkrufKurz } from '../../kraefte/meldebild/einheitenliste';
 import type { Hinweis } from '../../kraefte/meldebild/hinweise';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import type { FrageTreffer } from '../../kraefte/tafel/fragen';
@@ -15,7 +14,6 @@ import {
   hinweisTexte,
   mittelText,
   nachfahren,
-  NICHT_ERWARTET,
   rueckmeldungText,
   standText,
   unbekanntText,
@@ -36,6 +34,8 @@ export interface BlockLage {
   /** Je Schlüssel der Zeile (`eh-6`). */
   rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>;
   hinweise: ReadonlyMap<string, readonly Hinweis[]>;
+  /** Kurze Kennung je Fahrzeug, wo sie genügt (`buildKurznamen`). */
+  kurznamen: ReadonlyMap<string, string>;
   /** Frist der ersten Rückmeldung je Einheit, ab dem Eintreffen. */
   fristen: ReadonlyMap<number, { faellig_at: string }>;
   /** Was zur Frage passt; `null` ohne Frage. */
@@ -53,15 +53,38 @@ export function Faellig({ text, isFaellig }: { text: string; isFaellig: boolean 
   return isFaellig ? <Stand art="handeln">{text}</Stand> : <>{text}</>;
 }
 
+/** Der Auftrag; ist er überfällig, steht das mit Zeichen davor. */
+export function Auftrag({ zeile, zustand }: { zeile: RasterZeile; zustand: AbrufZustand }) {
+  return (
+    <>
+      {zeile.auftrag?.ueberfaellig && (
+        <>
+          <Stand art="handeln">überfällig</Stand>{' '}
+        </>
+      )}
+      {auftragText(zeile.auftrag, zustand)}
+    </>
+  );
+}
+
 /** „S4 11-1  S3 83-2“; ohne Freigabe oder Daten der Grund, nie „ohne Fahrzeug“. */
-export function Fahrzeuge({ zeile, zustand }: { zeile: RasterZeile; zustand: AbrufZustand }) {
+export function Fahrzeuge({
+  zeile,
+  zustand,
+  kurznamen,
+}: {
+  zeile: RasterZeile;
+  zustand: AbrufZustand;
+  /** Nur für die Tafel; ohne sie steht jeder Funkrufname ganz. */
+  kurznamen?: ReadonlyMap<string, string>;
+}) {
   if (zustand !== 'daten') return <>{unbekanntText('Fahrzeuge', zustand)}</>;
   const fahrzeuge = (zeile.children ?? []).filter((z) => z.art === 'fahrzeug');
   if (fahrzeuge.length === 0) return <>ohne Fahrzeug</>;
   return fahrzeuge.map(({ key, bezeichnung, status }) => (
     <span key={key} className="ll-einheit-fahrzeug">
       {(status && 'code' in status && status.code) || status?.wort || 'ohne Status'}{' '}
-      <Kennung>{funkrufKurz(bezeichnung)}</Kennung>
+      <Kennung>{kurznamen?.get(key) ?? bezeichnung}</Kennung>
     </span>
   ));
 }
@@ -87,7 +110,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
   const einheitId = zeile.einheitId!;
   const isKurz = isVoll && !hasHandlungsbedarf(zeile, lage);
   const unter = untereinheiten(zeile);
-  const hinweise = hinweisTexte(lage.hinweise.get(zeile.key) ?? []);
+  const hinweise = hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? [], lage.kurznamen);
   const isGedaempft = lage.treffer !== null && !lage.treffer.einheitIds.has(einheitId);
   const rueckmeldung = rueckmeldungText(
     lage.rueckmeldung.get(zeile.key),
@@ -127,18 +150,21 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
             {standText(zeile.einheitStatus)}
             {zeile.abgestelltAus && `, abgestellt aus ${zeile.abgestelltAus}`}
           </span>
-          <span className="ll-einheit-auftrag">{auftragText(zeile.auftrag, lage.auftraege)}</span>
+          <span
+            className="ll-einheit-auftrag"
+            data-faellig={zeile.auftrag?.ueberfaellig ? '' : undefined}
+          >
+            <Auftrag zeile={zeile} zustand={lage.auftraege} />
+          </span>
         </div>
         {!isKurz && (
           <>
             <div className="ll-einheit-fahrzeuge">
-              <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} />
+              <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} kurznamen={lage.kurznamen} />
             </div>
-            {rueckmeldung.text !== NICHT_ERWARTET && (
-              <div className="ll-einheit-rueckmeldung">
-                <Faellig {...rueckmeldung} />
-              </div>
-            )}
+            <div className="ll-einheit-rueckmeldung">
+              <Faellig {...rueckmeldung} />
+            </div>
           </>
         )}
         {zeile.isNichtUebernommen && (
@@ -220,7 +246,7 @@ export function NichtEingeteiltBlock({
       <div className="ll-einheit-zeilen" data-gedaempft={treffer && !passt ? '' : undefined}>
         <strong className="ll-erwartet-titel">Nicht eingeteilt</strong>
         <div>{mittelText(zeile)}</div>
-        {hinweisTexte(lage.hinweise.get(zeile.key) ?? []).map((text) => (
+        {hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? [], lage.kurznamen).map((text) => (
           <div key={text}>
             <Stand art="beachten">{text}</Stand>
           </div>

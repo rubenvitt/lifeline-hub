@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type Key } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Nachforderung } from '../../api/types';
@@ -10,7 +10,6 @@ import {
   ohneBelegt,
   tafelKarten,
   type Tafel as TafelStand,
-  type TafelKarteImPlatz,
 } from '../../kraefte/tafel/tafelKern';
 import { abschnittLagezustand } from '../../theme/statusFarben';
 import { Tafel, Taste, Zahl } from '../bausteine';
@@ -32,14 +31,33 @@ interface KraefteTafelProps {
   onEintreffen: (nachforderungId: number) => void;
   eintreffenGesperrt?: string;
   einteilenZiel: string | null;
-  zahlen: { imEinsatz: number | null; vorOrt: number | null; staerke: string };
+  zahlen: {
+    imEinsatz: number | null;
+    vorOrt: number | null;
+    ohneAngabe: number;
+    staerke: string;
+  };
   lage: BlockLage;
   /** Ein Fenster zu einer Einheit ist offen: Auch dann rückt nichts. */
   halten: boolean;
 }
 
-const karteKey = (k: TafelKarteImPlatz) => k.zeile.key;
-const kartePlatz = (k: TafelKarteImPlatz) => k.platz;
+type Erwartete = KraefteTafelProps['erwartet'];
+
+/** Was auf der Tafel wartet, solange hier jemand zielt: Einheiten und Erwartete. */
+interface TafelZeile {
+  key: string;
+  platz: string;
+}
+const zeileKey = (z: TafelZeile) => z.key;
+const zeilePlatz = (z: TafelZeile) => z.platz;
+
+/** Die Erwarteten in der gehaltenen Folge. Was wegfällt, geht sofort, was dazukam, wartet. */
+function holdErwartete(frisch: Erwartete, folge: readonly Key[]) {
+  const jeKey = new Map<Key, Erwartete[number]>(frisch.map((z) => [z.schluessel, z]));
+  const zeilen = folge.flatMap((key) => jeKey.get(key) ?? []);
+  return { zeilen, neu: frisch.length - zeilen.length };
+}
 
 /** Kopfzeile und Tafel. Was andere ändern, wartet, solange hier jemand zielt oder wählt. */
 export function KraefteTafel({
@@ -47,7 +65,7 @@ export function KraefteTafel({
   abschnitte,
   isLadend,
   isLeer,
-  erwartet,
+  erwartet: erwartetFrisch,
   onEintreffen,
   eintreffenGesperrt,
   einteilenZiel,
@@ -56,13 +74,19 @@ export function KraefteTafel({
   halten,
 }: KraefteTafelProps) {
   const wurzel = useRef<HTMLDivElement>(null);
-  const zufluss = useZuflussSteuerung<TafelKarteImPlatz>();
-  const karten = useMemo(() => tafelKarten(frisch), [frisch]);
+  const zufluss = useZuflussSteuerung<TafelZeile>();
+  const zeilen = useMemo(
+    () => [
+      ...tafelKarten(frisch).map((k) => ({ key: k.zeile.key, platz: k.platz })),
+      ...erwartetFrisch.map((z) => ({ key: z.schluessel, platz: 'erwartet' })),
+    ],
+    [frisch, erwartetFrisch],
+  );
   const bereich = useZuflussSchleuse(zufluss, {
-    zeilen: karten,
-    schluessel: karteKey,
+    zeilen,
+    schluessel: zeileKey,
     aktiv: true,
-    gruppeVon: kartePlatz,
+    gruppeVon: zeilePlatz,
     mitGerippe: false,
     wurzel,
     halten,
@@ -72,8 +96,13 @@ export function KraefteTafel({
     () => (stand.art === 'gefroren' ? halteTafel(frisch, stand.folge, stand.gruppeVon) : null),
     [frisch, stand],
   );
+  const erwartete = useMemo(
+    () => (stand.art === 'gefroren' ? holdErwartete(erwartetFrisch, stand.folge) : null),
+    [erwartetFrisch, stand],
+  );
   const { ohne, spalten } = gehalten?.tafel ?? frisch;
-  const wartend = gehalten ? gehalten.neu + gehalten.umgehaengt : 0;
+  const erwartet = erwartete?.zeilen ?? erwartetFrisch;
+  const wartend = (gehalten ? gehalten.neu + gehalten.umgehaengt : 0) + (erwartete?.neu ?? 0);
 
   const summe = (s: TafelStand['ohne']['staerke'], isBelegt: boolean) =>
     isLadend || !lage.isStaerkeBekannt ? '—' : isBelegt ? staerkeText(s) : 'keine';
@@ -131,6 +160,11 @@ export function KraefteTafel({
         <span className="ll-kraefte-zahlen">
           <Zahl wert={zahlen.imEinsatz} einheit="im Einsatz" />,{' '}
           <Zahl wert={zahlen.vorOrt} einheit="vor Ort" />
+          {zahlen.ohneAngabe > 0 && (
+            <>
+              , <Zahl wert={zahlen.ohneAngabe} einheit="ohne Angabe" />
+            </>
+          )}
         </span>
         <span className="ll-kraefte-staerke">Stärke {zahlen.staerke}</span>
         {wartend > 0 && (

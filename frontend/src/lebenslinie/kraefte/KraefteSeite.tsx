@@ -36,6 +36,8 @@ import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
 import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
 import { frageZiel, useFrageAdresse } from '../../kraefte/tafel/useFrageAdresse';
 import { useKraefteLage, type KraefteFreigaben } from '../../kraefte/tafel/useKraefteLage';
+import { useBeendete } from '../../kraefte/useBeendete';
+import { useLageberichtUebernahme } from '../../kraefte/useLageberichtUebernahme';
 import { seitEintreffenJeEinheit } from '../../meldungen/rueckmeldung';
 import EintreffenModal from '../../nachforderungen/EintreffenModal';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
@@ -50,12 +52,10 @@ import { KraefteDruck } from './KraefteDruck';
 import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
 import { KraefteStart } from './KraefteStart';
 import { KraefteTafel } from './KraefteTafel';
-import { imEinsatzUndVorOrt } from './kraefteText';
+import { buildKurznamen, imEinsatzUndVorOrt } from './kraefteText';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
-import { useBeendete } from '../../kraefte/useBeendete';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
-import { useLageberichtUebernahme } from '../../kraefte/useLageberichtUebernahme';
 import { useSprung } from './useSprung';
 import './KraefteSeite.css';
 
@@ -155,6 +155,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     () => seitEintreffenJeEinheit(lage.rueckmeldungenQuery.data),
     [lage.rueckmeldungenQuery.data],
   );
+  const kurznamen = useMemo(() => buildKurznamen(raster), [raster]);
   const blockLage: BlockLage = {
     zeit,
     auftraege: lage.auftraegeZustand,
@@ -163,6 +164,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     isStaerkeBekannt: lage.personalBekannt,
     rueckmeldung: lage.rueckmeldungJeZeile,
     hinweise: lage.hinweiseJeKey,
+    kurznamen,
     fristen,
     treffer,
     gewaehlt,
@@ -261,14 +263,19 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     if (frei.fahrzeuge) void lage.fahrzeugeQuery.refetch();
     if (frei.material) void lage.materialQuery.refetch();
     if (frei.abschnitte) void lage.abschnitteQuery.refetch();
+    if (frei.auftraege) void lage.auftraegeQuery.refetch();
+    if (frei.meldungen) void lage.rueckmeldungenQuery.refetch();
     if (frei.nachforderungen) void lage.nachforderungenQuery.refetch();
   };
   const fehlend = (
     [
       ['Einheiten', einheitenZustand],
       ['Personal', lage.personalZustand],
+      ['Fahrzeuge', lage.fahrzeugeZustand],
       ['Material', lage.materialZustand],
       ['Einsatzabschnitte', lage.abschnitteZustand],
+      ['Aufträge', lage.auftraegeZustand],
+      ['Rückmeldungen', lage.rueckmeldungZustand],
       ['Nachforderungen', lage.erwartetZustand],
     ] as const
   ).filter(
