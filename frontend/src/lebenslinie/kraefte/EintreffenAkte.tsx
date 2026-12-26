@@ -38,7 +38,9 @@ import {
   Zustandszeile,
 } from '../bausteine';
 import { eintreffenFolge } from './folge';
+import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
+import { useLetzterStand } from './useLetzterStand';
 import { wahlOptionen } from './wahlOptionen';
 
 interface EintreffenAkteProps {
@@ -52,16 +54,34 @@ interface EintreffenAkteProps {
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
 
 /** Das Eintreffen einer Nachforderung eintragen, im Seitenplatz neben der Tafel. */
-export function EintreffenAkte({ nachforderung, zustand, ...rest }: EintreffenAkteProps) {
-  if (nachforderung && istErwartet(nachforderung))
-    return <EintreffenFormular nachforderung={nachforderung} {...rest} />;
+export function EintreffenAkte({ nachforderung, zustand, gesperrt, ...rest }: EintreffenAkteProps) {
+  const { ding, fehlt } = useLetzterStand(
+    nachforderung && istErwartet(nachforderung) ? nachforderung : undefined,
+  );
+  const isEingetragen = nachforderung?.status === 'eingetroffen';
+  if (ding)
+    return (
+      <EintreffenFormular
+        nachforderung={ding}
+        gesperrt={
+          !fehlt
+            ? gesperrt
+            : isEingetragen
+              ? 'schon eingetragen'
+              : zustand === 'daten'
+                ? 'wird nicht mehr erwartet'
+                : unbekanntText('Nachforderungen', zustand)
+        }
+        {...rest}
+      />
+    );
   return (
     <Akte titel={nachforderung ? titelVon(nachforderung) : 'Eintreffen'} kopf={null} fuss={null}>
       {nachforderung || zustand === 'daten' ? (
         <p className="ll-akte-satz">
           {!nachforderung
             ? 'Diese Nachforderung gibt es nicht mehr.'
-            : nachforderung.status === 'eingetroffen'
+            : isEingetragen
               ? 'Das Eintreffen ist schon eingetragen.'
               : 'Diese Nachforderung wird nicht erwartet.'}
         </p>
@@ -87,7 +107,7 @@ function EintreffenFormular({
   gesperrt,
 }: Omit<EintreffenAkteProps, 'nachforderung' | 'zustand'> & { nachforderung: Nachforderung }) {
   const melde = useQuittung();
-  const { verwerfen } = useAkteEntwurf();
+  const { begin, verwerfen } = useAkteEntwurf();
   const { konventionen } = useAnzeigeKonventionen();
   const jetzt = dayjs(useMinutenTakt());
   const { kontext, isBereit } = useEintreffenKontext(einsatzId, true);
@@ -134,6 +154,9 @@ function EintreffenFormular({
     if (werte.als === 'material' && !isGeraet && !/^\s*[1-9]\d*\s*$/.test(mengeText))
       return setFehlt({ feld: 'menge', grund: 'Menge ist eine ganze Zahl ab 1' });
     setFehlt(null);
+    // Unverändert vorbelegt hat noch kein Feld eine Eingabe gemeldet: Geschlossen verließe die Akte den
+    // Baum samt ihrer Sperre, und wieder geöffnet ginge dasselbe noch einmal hinaus.
+    begin();
     unterwegs.current = true;
     try {
       await mutation.mutateAsync({ id: n.id, eingabe: eintreffenBody(werte, kontext.einheiten) });
@@ -181,7 +204,9 @@ function EintreffenFormular({
           )}
           <Taste
             haupt
-            gesperrt={gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch')}
+            gesperrt={
+              laeuft ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
+            }
             laeuft={laeuft}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"

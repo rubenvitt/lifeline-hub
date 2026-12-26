@@ -32,11 +32,13 @@ import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { rueckmeldungFolge, WEG } from './folge';
+import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
+import { useLetzterStand } from './useLetzterStand';
 
 interface RueckmeldungAkteProps {
   einsatz: EinsatzAnzeige;
-  /** Fehlt, solange die Einheiten laden, und wenn es sie nicht mehr gibt. */
+  /** Fehlt, solange die Einheiten laden, und wenn es sie nicht mehr gibt; ein begonnenes Formular bleibt. */
   zeile: RasterZeile | undefined;
   zustand: AbrufZustand;
   /** „1815, fällig 2015“ */
@@ -48,8 +50,22 @@ interface RueckmeldungAkteProps {
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
 
 /** Eine Rückmeldung der Einheit eintragen, im Seitenplatz neben der Tafel. */
-export function RueckmeldungAkte({ zeile, zustand, ...rest }: RueckmeldungAkteProps) {
-  if (zeile) return <RueckmeldungFormular zeile={zeile} {...rest} />;
+export function RueckmeldungAkte({ zeile, zustand, gesperrt, ...rest }: RueckmeldungAkteProps) {
+  const { ding, fehlt } = useLetzterStand(zeile);
+  if (ding)
+    return (
+      <RueckmeldungFormular
+        zeile={ding}
+        gesperrt={
+          !fehlt
+            ? gesperrt
+            : zustand === 'daten'
+              ? 'Einheit wurde aufgelöst'
+              : unbekanntText('Einheiten', zustand)
+        }
+        {...rest}
+      />
+    );
   return (
     <Akte titel="Rückmeldung" kopf={null} fuss={null}>
       {zustand === 'daten' ? (
@@ -217,7 +233,8 @@ function RueckmeldungFormular({
           </p>
           <Taste
             haupt
-            gesperrt={gesperrt}
+            // Den eigenen Weg über den Server sperrt schon `laeuft`.
+            gesperrt={laeuft ? undefined : gesperrt}
             laeuft={laeuft}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"

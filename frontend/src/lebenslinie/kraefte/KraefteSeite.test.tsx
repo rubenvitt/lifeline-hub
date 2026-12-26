@@ -847,6 +847,19 @@ describe('Rückmeldung im Seitenplatz', () => {
     ).toBeInTheDocument();
   });
 
+  it('behält den Wortlaut, wenn die Einheit beim Tippen aufgelöst wird, und nennt den Grund', async () => {
+    renderSeite(route);
+    const form = await oeffne();
+    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    act(() => client.setQueryData(einsatzKeys.einheiten(7), [einheit(2, 'Betreuungsgruppe', 11)]));
+    await waitFor(() =>
+      expect(eintragen(form)).toHaveAccessibleDescription('Einheit wurde aufgelöst'),
+    );
+    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    fireEvent.keyDown(wortlaut(form), { key: 'Enter', ctrlKey: true });
+    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+  });
+
   it('fragt bei einer Zeit in der Zukunft einmal nach', async () => {
     vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
     renderSeite(route);
@@ -967,6 +980,63 @@ describe('Eintreffen im Seitenplatz', () => {
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     await userEvent.click(within(offenes()).getByRole('button', { name: 'Eintreffen eintragen' }));
     expect(einheiten(await oeffne())).toHaveValue('Rotkreuz 2/20-1');
+  });
+
+  // Vorbelegt und unverändert hat noch kein Feld eine Eingabe gemeldet.
+  it('sendet auch unverändert nur einmal, wenn jemand schließt und wieder öffnet', async () => {
+    vi.mocked(meldeEintreffen).mockReturnValue(new Promise(() => undefined));
+    renderSeite(route);
+    let form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.click(eintragen(form));
+    fireEvent.keyDown(einheiten(form), { key: 'Escape' });
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    await userEvent.click(within(offenes()).getByRole('button', { name: 'Eintreffen eintragen' }));
+    form = await oeffne();
+    expect(eintragen(form)).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(eintragen(form));
+    fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
+    expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+  });
+
+  it('behält das Getippte, wenn die Nachforderungen nicht mehr laden, und geht danach weiter', async () => {
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.clear(einheiten(form));
+    await userEvent.type(einheiten(form), 'Rotkreuz 9');
+    vi.mocked(meldeEintreffen).mockRejectedValueOnce(new ApiError(500, 'Datenbank gesperrt'));
+    const liste = vi.mocked(listeNachforderungen).getMockImplementation()!;
+    vi.mocked(listeNachforderungen).mockRejectedValue(new ApiError(500, 'weg'));
+    await userEvent.click(eintragen(form));
+    await waitFor(() =>
+      expect(eintragen(form)).toHaveAccessibleDescription('Nachforderungen: nicht geladen'),
+    );
+    expect(einheiten(form)).toHaveValue('Rotkreuz 9');
+    expect(form.getByText('Nicht eingetragen: Datenbank gesperrt')).toBeInTheDocument();
+    fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
+    expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+
+    vi.mocked(listeNachforderungen).mockImplementation(liste);
+    await userEvent.click(screen.getByRole('button', { name: 'Noch einmal laden' }));
+    await waitFor(() => expect(eintragen(form)).not.toHaveAttribute('aria-disabled'));
+    expect(einheiten(form)).toHaveValue('Rotkreuz 9');
+  });
+
+  it('behält das Getippte, wenn jemand anders das Eintreffen einträgt, und nennt den Grund', async () => {
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.type(einheiten(form), ' neu');
+    act(() =>
+      client.setQueryData(einsatzKeys.nachforderungen(7), [
+        nachforderung({ status: 'eingetroffen' }),
+      ]),
+    );
+    await waitFor(() => expect(eintragen(form)).toHaveAccessibleDescription('schon eingetragen'));
+    expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1 neu');
+    fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
+    expect(meldeEintreffen).not.toHaveBeenCalled();
   });
 
   it('hält zu viele Einheiten an', async () => {
