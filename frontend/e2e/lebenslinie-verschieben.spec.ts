@@ -25,6 +25,9 @@ import {
 //  • die Akte bleibt nach der Zielwahl gerollt → „Zurücknehmen“ 0 im Bild (390 und 1280 mit Handschuh)
 //  • ohne die schmaleren Ränder am Handy quer (`Akte.css`) → „Zurücknehmen“ 0,84 im Bild
 //  • Tasten am Rand der Tafel ohne `wiederholbar` → der zweite schnelle Druck führt nicht weiter
+//  • Fuß weicht der offenen Angabe nicht (`Akte.css`) → „Verschieben“ steht noch da
+//  • `gap: 0 …` an `.ll-rueckweg` → „Zurücknehmen“ hält 1,2 statt 16 px Abstand (390, Handschuh)
+//  • Fuß weicht auch mit einer Meldung → die Konfliktfrage ist verborgen
 //  • Loslassen ruft nichts → keine Quittung; mit dem Riegel der Zielwahl → der Klick danach öffnet nichts
 
 let admin: Page;
@@ -144,6 +147,8 @@ for (const u of UMSTAENDE)
     await taste(/83-1/).click();
     await expect(akte.getByRole('radio').first()).toBeVisible();
     await messeStand(page, u, 'Status');
+    await taste('Abbrechen').scrollIntoViewIfNeeded();
+    await expectTreffbar(taste('Abbrechen'));
     await taste('Abbrechen').click();
     await taste('Trupp 1 entlassen').click();
     await expect(akte.getByRole('alert')).toContainText('83-1 verlässt den Einsatz');
@@ -170,6 +175,82 @@ for (const { height, ...u } of [
     await expectTreffbar(taste('Rückmeldung eintragen'));
     await taste('Zurücknehmen').click();
     await expectVerschobenZurueck(page);
+  });
+
+/** Am Handy quer und mit Handschuh am Rechner bleibt dem Inhalt der Akte am wenigsten. */
+const ENG = [
+  { breite: 844, hand: 'hand', licht: 'tag', height: 390, ganz: 1 },
+  { breite: 1280, hand: 'handschuh', licht: 'tag', height: 720, ganz: 3 },
+] satisfies (Umstaende & { height: number; ganz: number })[];
+
+for (const { height, ganz, ...u } of ENG)
+  test(`Offene Statuswahl: Der Fuß macht ihr Platz, „Abbrechen“ bleibt erreichbar: ${u.breite}×${height}`, async ({
+    page,
+  }) => {
+    const { akte, taste } = await oeffne(page, u);
+    await page.setViewportSize({ width: u.breite, height });
+    await taste(/83-1/).click();
+    await expect(akte.getByRole('radio').first()).toBeVisible();
+    await expect(taste('Verschieben')).toBeHidden();
+    // Ohne zu rollen: so viele Reihen ganz, und auch am Handy quer beginnt eine zweite.
+    const reihen = await akte.getByRole('radio').evaluateAll((alle) => {
+      const { top, bottom } = alle[0].closest('.ll-akte-inhalt')!.getBoundingClientRect();
+      const count = (isDrin: (r: DOMRect) => boolean) =>
+        new Set(
+          alle
+            .map((a) => a.getBoundingClientRect())
+            .filter((r) => r.top >= top && isDrin(r))
+            .map((r) => Math.round(r.top)),
+        ).size;
+      return { ganz: count((r) => r.bottom <= bottom), begonnen: count((r) => r.top + 8 < bottom) };
+    });
+    expect(reihen.ganz).toBeGreaterThanOrEqual(ganz);
+    expect(reihen.begonnen).toBeGreaterThanOrEqual(2);
+    await taste('Abbrechen').click();
+    await expectTreffbar(taste('Verschieben'));
+  });
+
+for (const u of UMSTAENDE)
+  test(`„Zurücknehmen“ hält Abstand, und die Konfliktfrage steht auch bei offener Statuswahl da: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    const { akte, taste } = await oeffne(page, u);
+    await taste('Verschieben').click();
+    await akte.getByRole('radio', { name: 'Abschnitt 5' }).click();
+    await expect(taste('Zurücknehmen')).toBeVisible();
+    const abstand = await taste('Zurücknehmen').evaluate((knopf) => {
+      const zeile = knopf.closest('.ll-rueckweg')!;
+      const text = document.createRange();
+      text.selectNodeContents(zeile.firstElementChild!);
+      const a = text.getBoundingClientRect();
+      const b = knopf.getBoundingClientRect();
+      const soll = Number.parseFloat(getComputedStyle(zeile).columnGap);
+      return { ist: Math.max(b.left - a.right, b.top - a.bottom), soll };
+    });
+    expect(abstand.soll).toBeGreaterThan(0);
+    expect(abstand.ist).toBeGreaterThanOrEqual(abstand.soll - 0.5);
+
+    // Jemand anderes war schneller, und die Person wählt gerade einen Status.
+    await page.route(`**/api/incidents/${einsatz}/units/${trupp}`, async (route) => {
+      const sektoren = await admin.request.get(`/api/incidents/${einsatz}/sectors`);
+      const drei = ((await sektoren.json()) as { id: number; name: string }[]).find(
+        (s) => s.name === 'Abschnitt 3',
+      )!;
+      await admin.request.patch(`/api/incidents/${einsatz}/units/${trupp}`, {
+        data: { abschnitt_id: drei.id },
+      });
+      await route.continue();
+    });
+    await taste('Verschieben').click();
+    await akte.getByRole('radio', { name: 'Abschnitt 2' }).click();
+    await expect(akte.getByRole('alert')).toContainText('geändert: Abschnitt 3');
+    // Der Rückweg galt für „Abschnitt 5“; dort steht der Trupp nicht mehr.
+    await expect(taste('Zurücknehmen')).toHaveCount(0);
+    await taste(/83-1/).click();
+    await expect(akte.getByRole('radio').first()).toBeVisible();
+    await expect(akte.getByRole('alert')).toBeVisible();
+    await expectTreffbar(taste('So lassen'));
+    await expectTreffbar(taste('Trotzdem nach Abschnitt 2'));
   });
 
 const expectVerschobenZurueck = async (page: Page) => {
