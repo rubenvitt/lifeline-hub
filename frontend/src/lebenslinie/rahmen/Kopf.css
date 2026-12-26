@@ -7,6 +7,9 @@
   min-height: calc(var(--ll-ziel) + 10px);
   padding-inline: calc(var(--ll-b) * 0.6);
   background: var(--ll-rahmen);
+
+  /* Neben Suche und Benutzermenü, auch an der Maus: Sie gehören zu keiner Gruppe. */
+  --ll-kopf-luecke-alt: var(--ll-kopf-luecke, var(--ll-a));
 }
 
 /* Zwischen den Bereichen und zwischen Alarmen und Eingängen, an der Maus stoßen sie aneinander
@@ -15,23 +18,36 @@
   --ll-kopf-luecke: clamp(0px, 100vw - 374px, var(--ll-a));
 }
 
-/* Mit Handschuh und den Bereichen im Kopf ist es eng: Von „Umstände“ bleibt das Zeichen, vorgelesen
-   wird das Wort. „ÜBUNG“ und „Kopie“ stehen übereinander wie am Handy, sonst lägen sie auf „Führung“.
-   Unter 1440 px reicht auch das nicht für die ganzen Lücken. */
+/* Mit Handschuh und den Bereichen im Kopf ist es eng, mit dem Finger erst, wenn am niedrigen Schirm auch
+   „Eintragen“ dort steht: Von „Umstände“ bleibt das Zeichen, vorgelesen wird das Wort, und der Name
+   steht ohne Pfeil wie am Handy. Mit Handschuh stehen „ÜBUNG“ und „Kopie“ auch übereinander, sonst
+   lägen sie auf „Führung“. Unter 1440 px reicht auch das nicht für die ganzen Lücken. */
 @media (min-width: 1366px) and (max-width: 1599.98px) {
   .ll-kopf[data-hand='handschuh'] {
     --ll-kopf-luecke: clamp(0px, 100vw - 1424px, var(--ll-a));
   }
 
-  .ll-kopf[data-hand='handschuh'] .ll-kopf-umstaende-wort {
+  .ll-kopf:is([data-hand='handschuh'], [data-hand='hand']:has(> .ll-eintragen-kopf))
+    .ll-kopf-umstaende-wort {
     position: absolute;
     clip-path: inset(50%);
+  }
+
+  .ll-kopf:is([data-hand='handschuh'], [data-hand='hand']:has(> .ll-eintragen-kopf))
+    .ll-kopf-name
+    > .lfh-icon {
+    display: none !important;
   }
 
   .ll-kopf[data-hand='handschuh'] .ll-kopf-marken {
     flex-direction: column;
     gap: 2px;
     text-align: center;
+  }
+
+  /* Steht am niedrigen Schirm auch „Eintragen“ im Kopf, läge „Kopie“ sonst unter „Führung“. */
+  .ll-kopf:not([data-hand='maus']):has(> .ll-eintragen-kopf) {
+    --ll-kopf-luecke-alt: 0px;
   }
 }
 
@@ -129,7 +145,7 @@
   align-items: center;
   min-width: max(48px, var(--ll-ziel));
   max-width: 15em;
-  margin-inline: calc(var(--ll-b) * 0.5);
+  margin-inline: max(var(--ll-b) * 0.5, var(--ll-kopf-luecke-alt));
   container: kopfsuche / inline-size;
 }
 
@@ -165,6 +181,7 @@
 .ll-kopf-umstaende {
   flex: none;
   min-width: max(72px, var(--ll-ziel));
+  margin-inline-end: var(--ll-kopf-luecke-alt);
 }
 
 /* „Eintragen“ steht nur im Kopf, wenn der Schirm für die Zeile zu niedrig ist. Mit Handschuh weicht
@@ -197,6 +214,10 @@
 
   .ll-kopf-suche {
     margin-inline-start: auto;
+  }
+
+  .ll-bereiche-kopf {
+    margin-inline-end: var(--ll-kopf-luecke-alt);
   }
 }
 

@@ -42,14 +42,21 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
   `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
   in dichten Zeilen steht und der Zeiger genau trifft.
-- **Nur an der Maus stößt aneinander, was zusammengehört** (Regel 7): Punkte einer Liste, Bereiche,
-  Module, Alarme und Eingänge. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen (10 und 16 px,
-  Regel 23). Übereinander liegende Streifen des Rahmens (Kopf und Alarmzeile, Eintragen und Bereiche)
-  stoßen immer an, sonst nähme Festes mehr als ein Viertel. Im Kopf steht der Abstand in
-  `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name oder die Marken verschwänden:
-  unter 390 px und mit Handschuh zwischen 1366 und 1440 px.
+- **Nur an der Maus stößt aneinander, was zusammengehört** (Regel 7): Punkte einer Liste oder eines
+  Menüs, Bereiche, Module, Alarme und Eingänge, die Möglichkeiten einer `Wahl` oder `Fragenleiste`.
+  Zwei gerahmte Tasten halten auch dort 8 px. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen
+  (10 und 16 px, Regel 23), auch neben alten Teilen (Suche, Benutzermenü). Ausgenommen ist nur:
+  - Übereinander liegende Streifen des Rahmens (Kopf und Alarmzeile; Zeitlinie, Schreibzeile oder
+    „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als ein Viertel. Was mitrollt
+    oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile oben, der Fuß einer `Akte`
+    unten.
+  - Im Kopf steht der Abstand in `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name
+    oder die Marken verschwänden: unter 390 px und mit Handschuh zwischen 1366 und 1440 px. Neben Suche
+    und Benutzermenü (`--ll-kopf-luecke-alt`) fehlt er unter 1600 px mit Finger und Handschuh auch, wo
+    am niedrigen Rechner „Eintragen“ im Kopf steht, zwischen Suche und „Eintragen“ mit Handschuh immer.
 - **Jede neue Seite misst `messeSeite`** (`e2e/lebenslinie-kern.ts`, Aufruf in `e2e/AGENTS.md`), dazu
-  `messeStand` mit offener Akte. Es misst nur, was in `.ll` steht.
+  `messeStand` mit offener Akte. Es misst nur, was in `.ll` steht. Eine neue Ausnahme von Regel 7 oder
+  25 steht hier mit Grund und im Kern, nie nur dort.
 - **„Umstände“ hat keinen eigenen Speicher:** Licht, Hand und Helligkeit kommen nur aus
   `rahmen/useUmstaende.ts`, das Darstellung, Dichte und Helligkeit des `ThemeModeProvider` übersetzt;
   altes und neues Menü zeigen so dasselbe. Ein Druck auf das Gewählte schreibt auch, denn die Hand
@@ -148,7 +155,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   alles ab der Zeitlinie kleben, die ersten beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten
   Viertelstunde klebt dort auch „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein
   Viertel der Höhe, mit Alarm am Tablet
-  höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Deshalb ist das Übungsband hier
+  höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Am Handy quer (bis 500 px hoch) geht
+  das nicht auf: Übungsband, Kopf und Bereiche brauchen bei 390 px Höhe schon 132 px, mit Handschuh
+  168, die Alarmzeile macht daraus 190 und 240. Dort gilt stattdessen, dass keiner dieser Streifen höher
+  ist als sein Ziel oder die Bereiche mit 60 px; kleinere Ziele oder ein wegrollender Alarm wären
+  schlechter. Deshalb ist das Übungsband hier
   `flach` (24 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
   72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
   Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei

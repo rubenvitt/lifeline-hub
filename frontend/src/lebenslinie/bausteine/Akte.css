@@ -59,7 +59,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--ll-a);
-  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  /* Unten der Abstand der Hand: Darunter beginnen Zeitlinie, Schreibzeile oder Bereiche. Was er mehr
+     nimmt, gibt der Rand oben her; so hoch rechnet `Rahmen.css` mit ihm. */
+  --ll-fuss-unten: max(var(--ll-b) * 0.5, var(--ll-a));
+
+  padding: calc(var(--ll-b) - var(--ll-fuss-unten)) calc(var(--ll-b) * 0.9) var(--ll-fuss-unten);
   border-block-start: 1px solid var(--ll-fuge);
 }
 

@@ -10,9 +10,17 @@
   align-items: center;
   gap: var(--ll-a) 0;
   box-sizing: border-box;
-  padding: calc(var(--ll-b) * 0.25) calc(var(--ll-b) * 1.05);
+  /* Oben der Abstand der Hand: Die Tasten von Kopf und Alarmzeile reichen bis an ihren Rand. Die Zeile
+     rollt mit, Festes wird davon nicht höher. */
+  padding: var(--ll-a) calc(var(--ll-b) * 1.05) calc(var(--ll-b) * 0.25);
   border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-raum);
+}
+
+/* Hier beginnt an der Maus das Blatt „Umstände“: Steht die Zeile höher, rückt es beim Wechsel der Hand
+   unter dem Zeiger weg. */
+.ll-ort[data-hand='maus'] {
+  padding-block-end: 1px;
 }
 
 /* Breit wie der längste Titel: So beginnen die Module in jedem Bereich an derselben Stelle. */

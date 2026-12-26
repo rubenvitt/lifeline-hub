@@ -5,8 +5,12 @@
   min-width: max(var(--ll-ziel), 3.4em);
 }
 
-:is(.ll-eintragen-kopf, .ll-alarmzeichen) + .ll-alarmzeichen {
+.ll-alarmzeichen + .ll-alarmzeichen {
   margin-inline-start: var(--ll-kopf-luecke, 0px);
+}
+
+.ll-eintragen-kopf + .ll-alarmzeichen {
+  margin-inline-start: max(var(--ll-kopf-luecke, 0px), var(--ll-kopf-luecke-alt));
 }
 
 .ll-kopf-taste.ll-alarmzeichen[data-stand='offen'] {
