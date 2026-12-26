@@ -326,16 +326,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
 
   const zustandsreihe = useRef<HTMLDivElement>(null);
   /** Was „Noch einmal laden“ angestoßen hat. Seine Zeilen bleiben stehen, damit die Tafel nicht rückt. */
-  const [nachgeladen, setNachgeladen] = useState<{ namen: string[]; hoehe: number } | null>(null);
+  const [nachgeladen, setNachgeladen] = useState<string[]>([]);
   const ladeNeu = () => {
-    setNachgeladen(
-      hatTafel
-        ? {
-            namen: fehlend.map(([text]) => text),
-            hoehe: zustandsreihe.current?.getBoundingClientRect().height ?? 0,
-          }
-        : null,
-    );
+    const reihe = zustandsreihe.current;
+    if (reihe) reihe.style.minHeight = `${reihe.getBoundingClientRect().height}px`;
+    setNachgeladen(hatTafel ? fehlend.map(([text]) => text) : []);
     if (gescheitert) wiederholen();
     // Nur, was frei ist: `refetch` fragt auch eine abgeschaltete Liste ab.
     if (frei.einheiten) void lage.einheitenQuery.refetch();
@@ -360,8 +355,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       ['Nachforderungen', lage.erwartetZustand],
     ] as const
   ).filter(
-    ([text, z]) =>
-      z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen?.namen.includes(text)),
+    ([text, z]) => z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen.includes(text)),
   );
 
   const offene =
@@ -449,11 +443,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         />
       )}
       {fehlend.length > 0 && (
-        <div
-          ref={zustandsreihe}
-          className="ll-kraefte-zeile"
-          style={hatTafel && nachgeladen ? { minHeight: nachgeladen.hoehe } : undefined}
-        >
+        <div ref={zustandsreihe} className="ll-kraefte-zeile">
           {fehlend.map(([text, zustand]) => (
             <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
           ))}
