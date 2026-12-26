@@ -6,14 +6,19 @@ const WARTEN_MS = 2000;
 /**
  * Steht die Tafel da? Kommen die Listen fast zusammen, steht alles auf einmal, und nichts rückt. Hängt
  * eine, steht die Tafel nach zwei Sekunden trotzdem: Wer Einheiten sucht, wartet nie auf eine
- * Nachforderung. Was einmal steht, geht nicht wieder ins Gerippe zurück.
+ * Nachforderung. Was steht, geht nur dann ins Gerippe zurück, wenn auch die Einheiten wieder fehlen,
+ * etwa nach einem Fehler: Eine Tafel ohne sie sagte überall „keine“.
  */
 export function useTafelSteht(hasEinheiten: boolean, isAllesDa: boolean) {
   const [steht, setSteht] = useState(false);
   /** Es fehlte noch etwas, als die Tafel schon stand. */
   const [isSpaet, setIsSpaet] = useState(false);
+  if (steht && !hasEinheiten) {
+    setSteht(false);
+    setIsSpaet(false);
+  }
   if (!steht && hasEinheiten && isAllesDa) setSteht(true);
-  if (steht && !isAllesDa && !isSpaet) setIsSpaet(true);
+  if (steht && hasEinheiten && !isAllesDa && !isSpaet) setIsSpaet(true);
 
   useEffect(() => {
     if (steht || !hasEinheiten) return;

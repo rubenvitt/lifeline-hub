@@ -409,6 +409,69 @@ describe('Eine Abfrage hängt', () => {
     await waitFor(() => expect(offenes()).toHaveTextContent('Offen 1'));
     expect(offenes()).toHaveAttribute('data-platz');
   });
+
+  // Ohne Einheiten sähe es aus, als stünde nirgends jemand.
+  describe('und die Einheiten laden nach einem Fehler neu', () => {
+    const nochEinmal = async () =>
+      userEvent.click(await screen.findByRole('button', { name: 'Noch einmal laden' }));
+    const expectGerippe = async () => {
+      await waitFor(() =>
+        expect(document.querySelector('.ll-kraefte-tafel')).toHaveAttribute('aria-busy', 'true'),
+      );
+      const tafel = document.querySelector('.ll-tafel')!;
+      expect(tafel).not.toHaveTextContent(/keine|Nicht eingeteilt|\d\/\d/);
+    };
+
+    it('steht das Gerippe da, danach die Tafel mit allen Abschnitten zugleich', async () => {
+      const einheiten = await listeEinheiten(7);
+      const abschnitte = await listeAbschnitte(7);
+      vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(500, 'weg'));
+      vi.mocked(listeAbschnitte).mockRejectedValue(new ApiError(500, 'weg'));
+      renderSeite();
+      const antworte = { einheiten: () => {}, abschnitte: () => {} };
+      await screen.findByRole('button', { name: 'Noch einmal laden' });
+      vi.mocked(listeEinheiten).mockReturnValue(
+        new Promise((r) => (antworte.einheiten = () => r(einheiten))),
+      );
+      vi.mocked(listeAbschnitte).mockReturnValue(
+        new Promise((r) => (antworte.abschnitte = () => r(abschnitte))),
+      );
+      await nochEinmal();
+      await expectGerippe();
+      await act(async () => antworte.einheiten());
+      await expectGerippe();
+      await act(async () => antworte.abschnitte());
+      const block = await name('San-Zug');
+      expect(spalte('Sanitätsdienst')).toContainElement(block);
+    });
+
+    it('auch nach gescheiterten Freigaben', async () => {
+      vi.mocked(ladeModulFreigaben).mockRejectedValue(new ApiError(500, 'weg'));
+      renderSeite();
+      await screen.findByRole('button', { name: 'Noch einmal laden' });
+      vi.mocked(ladeModulFreigaben).mockImplementation(nie);
+      await nochEinmal();
+      await expectGerippe();
+      vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
+      vi.mocked(listeEinheiten).mockImplementation(nie);
+      await act(async () => {
+        await client.cancelQueries();
+        void client.refetchQueries({ type: 'active' });
+      });
+      await waitFor(() => expect(listeEinheiten).toHaveBeenCalled());
+      await expectGerippe();
+    });
+
+    it('bleibt die Tafel stehen, wenn sie nur im Hintergrund neu laden', async () => {
+      renderSeite();
+      await name('San-Zug');
+      vi.mocked(listeEinheiten).mockImplementation(nie);
+      act(() => void client.refetchQueries({ queryKey: einsatzKeys.einheiten(7) }));
+      await waitFor(() => expect(client.isFetching()).toBeGreaterThan(0));
+      expect(document.querySelector('.ll-kraefte-tafel')).not.toHaveAttribute('aria-busy');
+      expect(await name('San-Zug')).toBeInTheDocument();
+    });
+  });
 });
 
 describe('Tafel', () => {
