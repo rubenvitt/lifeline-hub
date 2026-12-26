@@ -50,6 +50,25 @@ describe('Fragenleiste', () => {
     expect(frage('Ausfall 0')).not.toHaveAttribute('aria-disabled');
   });
 
+  test('eine unvollständige Zahl sagt es und nennt den Grund; stellen lässt sich die Frage', async () => {
+    const onFrage = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={[
+          { key: 'aus', text: 'Ausfall', zahl: 2, unvollstaendig: 'Material: keine Freigabe' },
+        ]}
+        aktiv={null}
+        onFrage={onFrage}
+        suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+      />,
+    );
+    const ausfall = frage('Ausfall mind. 2');
+    expect(ausfall).toHaveAccessibleDescription('Material: keine Freigabe');
+    expect(ausfall).toHaveAttribute('title', 'Material: keine Freigabe');
+    await userEvent.click(ausfall);
+    expect(onFrage).toHaveBeenCalledWith('aus');
+  });
+
   test('ein Druck fragt, ein zweiter nimmt die Frage weg', async () => {
     render(<Probe />);
     await userEvent.click(frage('frei 1.200'));

@@ -41,6 +41,9 @@ interface MitZeit {
 const nachZeit = (a: MitZeit, b: MitZeit) =>
   a.um === b.um ? 0 : a.um === null ? 1 : b.um === null ? -1 : a.um < b.um ? -1 : 1;
 
+/** Bis so viele ausgefallene Fahrzeuge nennt die Zeile mit Namen; danach stehen sie nur im Block. */
+const NAMEN_BIS = 3;
+
 /**
  * Was offen ist, in der Folge, in der es drängt: überfällig, dann Ablösung und Ausfall, dann was noch
  * kommt. Wer betroffen ist, kommt allein aus den Fragen, damit Zeilen und Zahlen dasselbe sagen.
@@ -62,12 +65,25 @@ export function zuerstZeilen({
         ? [{ zeile: z, id: z.einheitId }]
         : [],
     );
-  const texte = (zeile: RasterZeile, arten: ReadonlySet<Hinweis['art']>) =>
+  const mangel = (zeile: RasterZeile, passt: (art: Hinweis['art']) => boolean) =>
     mangelTexte(
       zeile,
-      (hinweise.get(zeile.key) ?? []).filter((h) => arten.has(h.art)),
+      (hinweise.get(zeile.key) ?? []).filter((h) => passt(h.art)),
       kurznamen,
-    ).join(', ');
+    );
+  // Die Frage zählt die Einheit einmal; wie viel an ihr fehlt, steht hier.
+  const ausfallText = (zeile: RasterZeile): string => {
+    const fahrzeuge = mangel(zeile, (art) => art === 'ausfall_fahrzeug');
+    const uebrige = mangel(zeile, (art) => AUSFALL.has(art) && art !== 'ausfall_fahrzeug');
+    const namen = fahrzeuge.map((text) => text.replace(/ nicht einsatzbereit$/, '')).join(', ');
+    const menge = `${fahrzeuge.length} Fahrzeuge ausgefallen`;
+    return [
+      ...(fahrzeuge.length < 2
+        ? fahrzeuge
+        : [fahrzeuge.length > NAMEN_BIS ? menge : `${menge} (${namen})`]),
+      ...uebrige,
+    ].join(', ');
+  };
 
   const meldungen = betroffene('rueckmeldung').map(({ zeile, id }): MitZeit => {
     const r = rueckmeldung.get(zeile.key);
@@ -102,7 +118,7 @@ export function zuerstZeilen({
     id,
     stand: 'beachten',
     wort: 'Ablösung fällig',
-    text: `${zeile.bezeichnung}: ${texte(zeile, DIENST)}`,
+    text: `${zeile.bezeichnung}: ${mangel(zeile, (art) => DIENST.has(art)).join(', ')}`,
   }));
 
   const ausfall = (id: number | null, name: string, mittel: string): OffeneSache => ({
@@ -113,11 +129,11 @@ export function zuerstZeilen({
     text: mittel ? `${name}: ${mittel}` : `${name} nicht einsatzbereit`,
   });
   const ausfaelle = betroffene('ausfall').map(({ zeile, id }) =>
-    ausfall(id, zeile.bezeichnung, texte(zeile, AUSFALL)),
+    ausfall(id, zeile.bezeichnung, ausfallText(zeile)),
   );
   const ohneEinheit = alle.find((z) => z.key === OHNE_EINHEIT_SCHLUESSEL);
   if (ohneEinheit && fragen.ausfall.mittelKeys.size > 0)
-    ausfaelle.push(ausfall(null, 'Nicht eingeteilt', texte(ohneEinheit, AUSFALL)));
+    ausfaelle.push(ausfall(null, 'Nicht eingeteilt', ausfallText(ohneEinheit)));
 
   const zeitliche = [...kommende, ...meldungen].sort(nachZeit).map((z) => z.sache);
   const nachStand = (stand: OffeneSache['stand']) => zeitliche.filter((s) => s.stand === stand);

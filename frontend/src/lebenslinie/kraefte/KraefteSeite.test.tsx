@@ -1096,6 +1096,44 @@ describe('Fragen und Suche', () => {
     );
   });
 
+  it('sagt ohne Leserecht an Fahrzeugen und Personal weder „frei 0“ noch „Ausfall 0“ und dämpft nichts', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ fahrzeuge: { zugriff: false }, personal: { zugriff: false } }),
+    );
+    renderSeite('kraefteuebersicht?frage=frei');
+    for (const text of ['frei', 'Ausfall'])
+      await waitFor(async () =>
+        expect(await frage(text)).toHaveAccessibleDescription('Fahrzeuge: keine Freigabe'),
+      );
+    expect(document.querySelector('[data-gedaempft]')).toBeNull();
+    expect(kopf()).not.toHaveTextContent('Zeigt');
+  });
+
+  // Zwei Fahrzeuge einer Einheit und drei erwartete Gruppen sind je eine Zeile und ein Block.
+  it('zählt in der Frage, unter „Offen“ und in „Zeigt“ dasselbe', async () => {
+    const aus = (id: number, einheit_id: number | null) =>
+      ({
+        id,
+        funkrufname: `RK 85-${id}`,
+        einheit_id,
+        status_kategorie: 'nicht_verfuegbar',
+      }) as EinsatzFahrzeug;
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([aus(1, 2), aus(2, 2), aus(3, null)]);
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ anzahl: 3 })]);
+    renderSeite();
+    await userEvent.click(await frage('Ausfall 2'));
+    expect(kopf()).toHaveTextContent('Zeigt 2 von 4');
+    expect(offeneZeilen().filter((z) => z!.startsWith('Ausfall'))).toEqual([
+      expect.stringContaining('Betreuungsgruppe: 2 Fahrzeuge ausgefallen (85-1, 85-2)'),
+      expect.stringContaining('Nicht eingeteilt: 85-3 nicht einsatzbereit'),
+    ]);
+    await userEvent.click(await frage('erwartet 1'));
+    expect(kopf()).toHaveTextContent('Zeigt 1 von 1');
+    expect(offeneZeilen().filter((z) => z!.startsWith('erwartet'))).toEqual([
+      expect.stringContaining('3× Betreuungsgruppe'),
+    ]);
+  });
+
   it('gilt auch aus dem alten Link', async () => {
     renderSeite('kraefteuebersicht?ohne_auftrag=1');
     expect(await screen.findByText('Zeigt 3 von 3')).toBeInTheDocument();

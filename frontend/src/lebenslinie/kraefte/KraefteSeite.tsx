@@ -24,7 +24,7 @@ import { abschnittDerEinheit } from '../../kraefte/kraeftebaumKern';
 import { verdichte } from '../../kraefte/kraeftebild';
 import { toTafelAdresse } from '../../kraefte/kraefteWeiche';
 import { OHNE_EINHEIT_SCHLUESSEL, einheitZeilen } from '../../kraefte/meldebildRaster';
-import { aktiveTreffer } from '../../kraefte/tafel/fragen';
+import { aktiveTreffer, type FrageTreffer } from '../../kraefte/tafel/fragen';
 import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
 import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
 import { frageZiel, useFrageAdresse } from '../../kraefte/tafel/useFrageAdresse';
@@ -53,7 +53,13 @@ import { RueckmeldungAkte } from './RueckmeldungAkte';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
-import { buildFragen, FRAGE_TEXT, zeigtText } from './tafelFragen';
+import {
+  buildFragen,
+  buildFrageStaende,
+  FRAGE_TEXT,
+  zeigtText,
+  type MittelStand,
+} from './tafelFragen';
 import { useSprung } from './useSprung';
 import { showBlock, useTafelSuche } from './useTafelSuche';
 import { zuerstZeilen } from './zuerstZeilen';
@@ -142,11 +148,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const closeFenster = () => setFenster(null);
   useEntlassenQuittung(einsatzId);
 
-  const mittel = [
-    ['Fahrzeuge', lage.fahrzeugeZustand],
-    ['Personal', lage.personalZustand],
-    ['Material', lage.materialZustand],
-  ] as const;
+  const mittel: MittelStand = {
+    Fahrzeuge: lage.fahrzeugeZustand,
+    Personal: lage.personalZustand,
+    Material: lage.materialZustand,
+  };
   // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
   // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
   const isLadend = [
@@ -155,7 +161,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     lage.erwartetZustand,
     lage.rueckmeldungZustand,
     lage.dienstZustand,
-    ...mittel.map(([, z]) => z),
+    ...Object.values(mittel),
   ].includes('laden');
   const abschnittJe = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
   const tafel = useMemo(
@@ -167,7 +173,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   useSprung(!isLadend);
 
   // Eine Frage, deren Daten fehlen, dämpft nichts: Sonst sähe es aus, als träfe sie niemanden.
-  const frageZustand = [...frage].map((f) => fragen[f].zustand).find((z) => z !== 'daten');
+  const nichtEingeteilt = tafel.ohne.nichtEingeteilt;
+  const isNichtEingeteilt = (t: FrageTreffer) =>
+    nichtEingeteilt !== null && passtNichtEingeteilt(nichtEingeteilt, t);
+  const frageStaende = buildFrageStaende(fragen, mittel, isNichtEingeteilt);
+  const frageZustand = [...frage].map((f) => frageStaende[f].zustand).find((z) => z !== 'daten');
   const treffer = useMemo(
     () => (frageZustand ? null : aktiveTreffer(fragen, frage)),
     [frageZustand, fragen, frage],
@@ -356,10 +366,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         {zeigtText(frage, treffer, {
           einheiten: alleEinheiten.length,
           erwartet: erwartetZeilen.length,
-          hasNichtEingeteilt: tafel.ohne.nichtEingeteilt !== null,
-          isNichtEingeteilt:
-            tafel.ohne.nichtEingeteilt !== null &&
-            passtNichtEingeteilt(tafel.ohne.nichtEingeteilt, treffer),
+          hasNichtEingeteilt: nichtEingeteilt !== null,
+          isNichtEingeteilt: isNichtEingeteilt(treffer),
         })}
       </span>
     ) : (
@@ -413,7 +421,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
             isLadend
               ? undefined
               : {
-                  fragen: buildFragen(fragen, eineFrage, mittel),
+                  fragen: buildFragen(frageStaende, eineFrage),
                   aktiv: eineFrage,
                   onFrage: setFrage,
                   suche: sucheTafel,

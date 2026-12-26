@@ -187,6 +187,25 @@ describe('zuerstZeilen', () => {
     ]);
   });
 
+  it('nennt mehrere Fahrzeuge einer Einheit als Menge, in einer Zeile', () => {
+    expect(
+      zeilen({
+        hinweise: [
+          [
+            'eh-3',
+            [
+              hinweis('ausfall_fahrzeug', 'KTW 85-2 nicht einsatzbereit', 'ef-8'),
+              hinweis('ausfall_fahrzeug', 'RTW 83-9 nicht einsatzbereit', 'ef-9'),
+              hinweis('material', 'Material: Trage, Desinfektion nötig', 'em-1'),
+            ],
+          ],
+        ],
+      }).map((z) => z.text),
+    ).toEqual([
+      'Hundestaffel: 2 Fahrzeuge ausgefallen (KTW 85-2, RTW 83-9), Material: Trage, Desinfektion nötig',
+    ]);
+  });
+
   it('nennt eine Einheit ohne Mittel, die als Ganzes ausfällt', () => {
     const aus = { kategorie: 'nicht_verfuegbar' } as RasterZeile['einheitStatus'];
     raster[1].einheitStatus = aus;

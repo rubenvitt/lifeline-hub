@@ -15,6 +15,8 @@ interface FragenleisteProps {
     zahl: number | null;
     /** Der Grund, wenn sie sich nicht stellen lässt. Vorgabe ohne Zahl: „nicht geladen“. */
     gesperrt?: string;
+    /** Warum die Zahl nur ein Mindestwert ist, etwa „Material: keine Freigabe“. */
+    unvollstaendig?: string;
     /** Die Daten sind unterwegs: Sie steht schon so groß da wie danach. */
     laedt?: boolean;
   }[];
@@ -64,10 +66,11 @@ export function Fragenleiste({
     <div className="ll-fragen">
       <div className="ll-fragen-reihe">
         <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
-          {fragen.map(({ key, text, zahl, gesperrt, laedt }, i) => {
+          {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
             const grund = laedt
               ? 'lädt'
               : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+            const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
             const isAktiv = key === aktiv;
             // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
             const isGesperrt = grund !== undefined && !isAktiv;
@@ -83,7 +86,8 @@ export function Fragenleiste({
                   className="ll-fragen-frage ll-waehlbar"
                   aria-pressed={isAktiv}
                   aria-disabled={isGesperrt ? true : undefined}
-                  aria-describedby={grund ? `${id}-${i}` : undefined}
+                  aria-describedby={(grund ?? mindest) ? `${id}-${i}` : undefined}
+                  title={mindest}
                   onClick={() => {
                     if (!isGesperrt) press(key);
                   }}
@@ -93,15 +97,15 @@ export function Fragenleiste({
                     {text}
                     {(laedt || (grund === undefined && zahl !== null)) && (
                       <>
-                        {' '}
+                        {mindest ? ' mind. ' : ' '}
                         <strong>{laedt || zahl === null ? '—' : zahlText(zahl)}</strong>
                       </>
                     )}
                   </span>
                 </button>
-                {grund && (
-                  <span id={`${id}-${i}`} hidden={laedt}>
-                    {grund}
+                {(grund ?? mindest) && (
+                  <span id={`${id}-${i}`} hidden={laedt || mindest !== undefined}>
+                    {grund ?? mindest}
                   </span>
                 )}
               </span>

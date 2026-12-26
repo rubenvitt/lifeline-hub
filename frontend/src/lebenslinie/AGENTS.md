@@ -92,8 +92,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Ab acht Einheiten je Spalte sind die Blöcke kurz**; was zu tun gibt (`hasHandlungsbedarf`), steht
     immer ganz da, auch am Handy: alles, was die alte Seite rot oder gelb zeigte. Namen der Besatzung
     stehen nur in der Akte und an einem Treffer der Suche.
-  - **Die Zeilen oben und die Fragen zählen dasselbe:** beide aus `werteFragen`
-    (`kraefte/tafel/fragen.ts`), nie neu gerechnet. `!` und Rot trägt nur, was jetzt fällig ist;
+  - **Die Zeilen oben und die Fragen zählen dasselbe:** wer passt, kommt aus `werteFragen`
+    (`kraefte/tafel/fragen.ts`), nie neu gerechnet. Die Zahl einer Frage sind die passenden Blöcke der
+    Tafel (`buildFrageStaende`), nicht Mittel oder Restmengen; die stehen im Text der Zeile („2 Fahrzeuge
+    ausgefallen“). Fehlt eine Liste, aus der die Antwort kommt, ist die Frage gesperrt statt 0, und eine
+    Zahl daneben heißt „mind. 2“. `!` und Rot trägt nur, was jetzt fällig ist;
     Erwartetes steht ruhig darunter, bis seine Zeit verstrichen ist (`zuerstZeilen.ts`).
   - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe, nichts klappt auf.
     Was in einer zugeklappten Untereinheit passt, steht als Zahl da („1 passt“). „ohne Auftrag“ gibt es

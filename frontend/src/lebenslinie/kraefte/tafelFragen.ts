@@ -27,6 +27,7 @@ interface TafelFrage {
   text: string;
   zahl: number | null;
   gesperrt?: string;
+  unvollstaendig?: string;
   laedt?: boolean;
 }
 
@@ -38,29 +39,87 @@ export const FRAGEN_LADEN: readonly TafelFrage[] = TAFEL_FRAGEN.map((key) => ({
   laedt: true,
 }));
 
+/** Die Listen der Mittel, aus denen „frei“ und „Ausfall“ kommen. */
+type Mittel = 'Fahrzeuge' | 'Personal' | 'Material';
+export type MittelStand = Record<Mittel, AbrufZustand>;
+
+const BRAUCHT: Partial<Record<FrageSchluessel, readonly Mittel[]>> = {
+  frei: ['Fahrzeuge', 'Personal'],
+  ausfall: ['Fahrzeuge', 'Personal', 'Material'],
+};
+
+type Unbekannt = Exclude<AbrufZustand, 'daten'>;
+
+type FrageStand =
+  | { zustand: 'daten'; zahl: number; unvollstaendig?: string }
+  | { zustand: Unbekannt; zahl: null; grund: string };
+
 /**
- * Die Fragen mit ihrer Zahl aus `werteFragen`. „da“ trifft alle und steht nur, wenn ein Link sie
- * stellt. `mittel` nennt den Stand der Listen, aus denen ein Ausfall kommt: Fehlt eine, ist „0“ nicht
- * bekannt.
+ * Was eine Frage gerade weiß. Ihre Zahl sind die Blöcke der Tafel, die passen: so viele Zeilen stehen
+ * unter „Offen“, und so viele zeigt sie. `werteFragen` zählt für die alte Seite Mittel und Restmengen,
+ * hier stehen die im Text der Zeile.
+ *
+ * Fehlt eine Liste, aus der die Antwort kommt, ist „0“ nicht bekannt und jede andere Zahl nur ein
+ * Mindestwert.
  */
-export function buildFragen(
+function getFrageStand(
+  key: FrageSchluessel,
+  wert: FrageWert,
+  mittel: MittelStand,
+  passtNichtEingeteilt: (treffer: FrageTreffer) => boolean,
+): FrageStand {
+  if (wert.zustand !== 'daten')
+    return { zustand: wert.zustand, zahl: null, grund: UNBEKANNT[wert.zustand] };
+  const zahl =
+    key === 'erwartet'
+      ? wert.nachforderungIds.size
+      : wert.einheitIds.size + (passtNichtEingeteilt(wert) ? 1 : 0);
+  const listen = BRAUCHT[key] ?? [];
+  if (listen.some((name) => mittel[name] === 'laden'))
+    return { zustand: 'laden', zahl: null, grund: UNBEKANNT.laden };
+  for (const name of listen) {
+    const zustand = mittel[name];
+    if (zustand === 'daten') continue;
+    const grund = unbekanntText(name, zustand);
+    return zahl === 0
+      ? { zustand, zahl: null, grund }
+      : { zustand: 'daten', zahl, unvollstaendig: grund };
+  }
+  return { zustand: 'daten', zahl };
+}
+
+/** Was jede Frage gerade weiß, siehe `getFrageStand`. */
+export function buildFrageStaende(
   werte: Record<FrageSchluessel, FrageWert>,
+  mittel: MittelStand,
+  passtNichtEingeteilt: (treffer: FrageTreffer) => boolean,
+): Record<FrageSchluessel, FrageStand> {
+  const stand = (key: FrageSchluessel) =>
+    getFrageStand(key, werte[key], mittel, passtNichtEingeteilt);
+  return {
+    da: stand('da'),
+    frei: stand('frei'),
+    ohne_auftrag: stand('ohne_auftrag'),
+    rueckmeldung: stand('rueckmeldung'),
+    abloesung: stand('abloesung'),
+    ausfall: stand('ausfall'),
+    erwartet: stand('erwartet'),
+  };
+}
+
+/** Die Fragen mit ihrer Zahl. „da“ trifft alle und steht nur, wenn ein Link sie stellt. */
+export function buildFragen(
+  staende: Record<FrageSchluessel, FrageStand>,
   aktiv: FrageSchluessel | null,
-  mittel: readonly (readonly [string, AbrufZustand])[],
 ): TafelFrage[] {
   const keys = aktiv === 'da' ? [...TAFEL_FRAGEN, aktiv] : TAFEL_FRAGEN;
   return keys.map((key) => {
-    const { zustand, zahl } = werte[key];
-    const frage = { key, text: FRAGE_TEXT[key], zahl };
-    if (zustand !== 'daten')
-      return zustand === 'laden'
-        ? { ...frage, zahl: null, laedt: true }
-        : { ...frage, zahl: null, gesperrt: UNBEKANNT[zustand] };
-    if (key !== 'ausfall' || zahl !== 0) return frage;
-    const fehlt = mittel.find(([, z]) => z === 'gesperrt' || z === 'fehler');
-    if (fehlt && fehlt[1] !== 'daten')
-      return { ...frage, zahl: null, gesperrt: unbekanntText(fehlt[0], fehlt[1]) };
-    return mittel.some(([, z]) => z === 'laden') ? { ...frage, zahl: null, laedt: true } : frage;
+    const stand = staende[key];
+    const frage = { key, text: FRAGE_TEXT[key], zahl: stand.zahl };
+    if (stand.zustand === 'daten') return { ...frage, unvollstaendig: stand.unvollstaendig };
+    return stand.zustand === 'laden'
+      ? { ...frage, laedt: true }
+      : { ...frage, gesperrt: stand.grund };
   });
 }
 
