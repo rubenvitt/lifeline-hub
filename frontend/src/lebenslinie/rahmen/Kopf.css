@@ -157,6 +157,11 @@
   padding-inline: calc(var(--ll-b) * 0.35);
 }
 
+/* Bei so wenig Rand läge der Rahmen am Entwurf sonst auf dem Fokusrahmen der Taste. */
+.ll-kopf[data-hand='handschuh'] > .ll-eintragen-kopf > .lfh-icon svg {
+  outline-offset: 0;
+}
+
 /* Rechner: die Bereiche stehen im Kopf. */
 @media (min-width: 1366px) {
   .ll-kopf-kennung {

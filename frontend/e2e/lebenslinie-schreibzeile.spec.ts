@@ -26,6 +26,7 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • Entwurf ohne seinen Einsatz → „der Entwurf bleibt bei seinem Einsatz“
 //  • `TastenRuheContext` immer aus → „höchstens eine Taste blau“
 //  • `.ll-schreibfeld-stapel` im Fluss → „ein langer Text wächst nach oben“
+//  • `outline-offset: 2px` auch im Kopf mit Handschuh (`Kopf.css`) → „frei vom Fokusrahmen“
 //  • Bereiche bleiben mit `data-tastatur` → „über der Bildschirmtastatur“
 
 interface Fall {
@@ -213,9 +214,12 @@ const readMarke = (page: Page) =>
       return farbe;
     };
     const bild = taste.querySelector('.lfh-icon svg')!;
-    const { outlineStyle, outlineColor, color } = getComputedStyle(bild);
-    const { width, height } = bild.getBoundingClientRect();
+    const { outlineStyle, outlineColor, color, outlineWidth, outlineOffset } =
+      getComputedStyle(bild);
+    const { width, height, left } = bild.getBoundingClientRect();
+    const ring = parseFloat(outlineWidth) + parseFloat(outlineOffset);
     return {
+      zumRand: left - ring - taste.getBoundingClientRect().left,
       rahmen: outlineStyle,
       isStoerung: [outlineColor, color].every((f) => f === lies('--ll-rottext')),
       isText: outlineColor === lies('--ll-text'),
@@ -456,6 +460,20 @@ for (const fall of FAELLE.filter((f) =>
     // Unter den Bereichen ist es so groß wie deren Zeichen, neben Linie und Suche wie die Schrift.
     if (!fall.linie && fall.width < 1366) expect.soft(marke.zeichen, 'Zeichen').toEqual([23, 23]);
   });
+
+test('im Kopf steht der Rahmen am begonnenen Entwurf frei vom Fokusrahmen der Taste', async ({
+  page,
+}) => {
+  for (const fall of FAELLE.filter((f) => /^(Rechner, Handschuh, )?sehr niedrig/.test(f.name))) {
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await text(page).fill('Begonnen');
+    await page.keyboard.press('Escape');
+    await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    // Der Fokusrahmen liegt innen und ist 2 px breit.
+    expect.soft((await readMarke(page)).zumRand, fall.name).toBeGreaterThanOrEqual(4);
+  }
+});
 
 test('abgelehnt, während das ETB offen ist: Danach steht es an der Taste', async ({ page }) => {
   await open(page, 'einsatzdaten', TABLET);
