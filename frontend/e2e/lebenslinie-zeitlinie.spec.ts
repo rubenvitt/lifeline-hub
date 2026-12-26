@@ -20,6 +20,8 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • der rechte Hinweis nur, wo er am Rand frei ist → „was fehlt“
 //  • `.ll-zeitlinie-zu-zweit` ohne `flex-direction` → „am Handy steht ganz da“
 //  • Wort ohne `z-index` → „ein Druck auf ein Wort“
+//  • `HANDY_SATZ` 48 → „am Handy mit 360 px“
+//  • „Stand“ ohne Rücksicht auf den linken Satz → „ohne Einträge und seit Stunden ohne Netz“
 
 interface Fall {
   name: string;
@@ -295,7 +297,7 @@ test('drei Aufträge im Abstand von 4 min sind an der Maus eine Marke mit ganzem
 const checkTexte = async (page: Page, breite: number) => {
   const texte: Awaited<ReturnType<typeof box>>[] = [];
   const alle = linie(page).locator(
-    '.ll-marke-wort, .ll-zeitlinie-jetzt-text, .ll-zeitlinie-hinweis text, text.ll-zeitlinie-hinweis',
+    '.ll-marke-wort, .ll-zeitlinie-jetzt-text, .ll-zeitlinie-hinweis text, text.ll-zeitlinie-hinweis, .ll-zeitlinie-stand',
   );
   for (const text of await alle.all()) texte.push(await box(text));
   texte.sort((a, b) => a.x - b.x);
@@ -331,6 +333,31 @@ for (const fall of [
       );
       await checkTexte(page, fall.width);
     }
+  });
+
+for (const { hasPlatz, ...fall } of [
+  { ...RECHNER, hasPlatz: true },
+  { ...TABLET, hasPlatz: true },
+  // Hier ist nur in der zweiten Hälfte einer Stunde Platz für beides.
+  { ...TABLET, name: 'Tablet, klein', width: 1024, height: 768, hasPlatz: false },
+])
+  test(`ohne Einträge und seit Stunden ohne Netz überdeckt nichts den Stand: ${fall.name}`, async ({
+    page,
+  }) => {
+    await page.route(`**/api/incidents/${einsatzId}/etb/timeline*`, async (route) => {
+      const r = await route.fetch();
+      const zaehlung = (await r.json()) as { counts: number[] };
+      await route.fulfill({ json: { ...zaehlung, counts: zaehlung.counts.map(() => 0) } });
+    });
+    await page.clock.install();
+    await openMitLinie(page, 'einsatzdaten', fall);
+    const satz = linie(page).locator('text.ll-zeitlinie-hinweis');
+    await expect(satz).toHaveText('Noch nichts eingetragen');
+    await page.context().setOffline(true);
+    await page.clock.fastForward('05:00:00');
+    await expect(linie(page).locator('.ll-zeitlinie-stand')).toHaveText(/^Stand (\d\d)?\d{4}$/);
+    if (hasPlatz) await expect(satz).toHaveText('Noch nichts eingetragen');
+    await checkTexte(page, fall.width);
   });
 
 for (const breite of [390, 360])
@@ -390,6 +417,32 @@ for (const breite of [390, 360])
     expect.soft(s.rechts).toBeLessThanOrEqual((await box(linie(page))).rechts);
     expect.soft(await satz.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
+
+test('am Handy mit 360 px schneidet kein Satz über Fehlendes seine dritte Zeile ab', async ({
+  page,
+}) => {
+  await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ json: { ...(await r.json()), naechste_lagebesprechung_at: null } });
+  });
+  await mockAuftraege(page, []);
+  let quellen: string[] = [];
+  await page.route(
+    (url) => quellen.some((q) => url.pathname === `/api/incidents/${einsatzId}/${q}`),
+    (route) => route.fulfill({ status: 500, json: { error: 'x' } }),
+  );
+  for (quellen of [
+    ['reminders', 'agenda-items'],
+    ['reminders', 'weather', 'gauges'],
+    ['reminders', 'reliefs', 'gauges'],
+  ]) {
+    await open(page, 'einsatzdaten', { ...HANDY, width: 360 });
+    const satz = linie(page).locator('.ll-zeitlinie-satz');
+    await expect(satz).toHaveText(/^(Nicht abrufbar: Erinnerungen, .*|Termine unvollständig)\.$/);
+    const isGanz = await satz.evaluate((e) => e.scrollHeight <= e.clientHeight);
+    expect.soft(isGanz, quellen.join()).toBe(true);
+  }
+});
 
 /** Ab `height` steht die Linie, einen Pixel darunter nicht mehr. */
 const SCHWELLEN = [

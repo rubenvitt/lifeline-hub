@@ -532,8 +532,8 @@ function Markenblatt({
   );
 }
 
-/** So lang darf der Satz über das Fehlende am Handy sein: Zwei Zeilen neben „Eintragen“. */
-const HANDY_SATZ = 48;
+/** So lang darf der Satz über das Fehlende am Handy sein: zwei Zeilen neben „Eintragen“ bei 360 px. */
+const HANDY_SATZ = 42;
 
 /** Am Handy eine Zeile: das Nächste, darunter, wie viel überfällig ist und ob etwas fehlt. */
 function Handyzeile({ einsatz, freigaben, isGescheitert, onNavigate }: InnenProps) {

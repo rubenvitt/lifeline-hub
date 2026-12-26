@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { angehaltenOhneStand, isNichtGeladen, zustandNachFreigabe } from '../../api/abrufZustand';
 import { loadEtbTimeline } from '../../api/etb';
 import { FRAME_QUERY } from '../../api/frameQuery';
+import { ETB_FREI_GC_MS } from '../../api/queryClient';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { EinsatzAnzeige, EtbTimeline, ModulFreigaben } from '../../api/types';
 import { freigabeVon, istSprungGesperrt } from '../../einsatz/modulRegistry';
@@ -59,6 +60,30 @@ function useRaeumeAlte(einsatzId: number, isDa: boolean, von: string) {
       predicate: (q) => q.queryKey[2] === art && q !== vorige && q.getObserversCount() === 0,
     });
   }, [qc, einsatzId, isDa, von]);
+}
+
+/** Zählungen verlassener Einsätze, die noch weg müssen. */
+const verlassene = new WeakMap<QueryClient, Map<number, ReturnType<typeof setTimeout>>>();
+
+/**
+ * Für den Rahmen, nicht für die Linie: Solange er steht, bleibt die Zählung, auch auf einer Seite ohne
+ * Linie. Wer den Einsatz verlässt, braucht sie höchstens noch so lange wie jedes andere Ergebnis des
+ * Tagebuchs. Ihre eigene Liegezeit (`gcTime`) lässt sich nachträglich nicht kürzen.
+ */
+export function useRaeumeVerlassene(einsatzId: number) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const fristen = verlassene.get(qc) ?? new Map<number, ReturnType<typeof setTimeout>>();
+    verlassene.set(qc, fristen);
+    clearTimeout(fristen.get(einsatzId));
+    return () => {
+      const raeumen = () => {
+        fristen.delete(einsatzId);
+        qc.removeQueries({ queryKey: einsatzKeys.etbTimelines(einsatzId), type: 'inactive' });
+      };
+      fristen.set(einsatzId, setTimeout(raeumen, ETB_FREI_GC_MS));
+    };
+  }, [qc, einsatzId]);
 }
 
 /** Einträge je fünf Minuten von `von` bis `bis`. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
+import type { TakeoverReference } from '../../api/types';
 import type { Marke } from '../../fuehrung/naechsteMarken';
 import {
   MASSE,
@@ -280,6 +281,36 @@ describe('baueZeitlinie: Marken', () => {
   });
 });
 
+/** Alles, was oben in der Zeile steht, ohne Überlappung und in der Linie. */
+const pruefe = (over: Partial<ZeitlinieEingabe>) => {
+  const { striche, hinweise, jetzt, stand } = linie(over);
+  const kaesten = [
+    ...striche.flatMap((s) => s.wort ?? []),
+    hinweise.links,
+    hinweise.rechts,
+    jetzt,
+    stand,
+  ]
+    .filter((w) => !!w)
+    .sort((a, b) => a.x - b.x);
+  kaesten.forEach((k, i) => {
+    expect(k.x).toBeGreaterThanOrEqual(0);
+    expect(k.x + k.breite).toBeLessThanOrEqual((kaesten[i + 1]?.x ?? over.breite!) + 0.001);
+  });
+  return { hinweis: hinweise.rechts?.text, striche, stand };
+};
+
+/** Breite der Linie: Fenster ohne ihren Rand. */
+const SCHIRME = [
+  ['1440 px, Maus', 1405, MASSE.maus],
+  ['1366 px, Hand', 1326, MASSE.hand],
+  ['1280 px, Hand', 1240, MASSE.hand],
+  ['1024 px, Maus', 989, MASSE.maus],
+  ['1024 px, Hand', 984, MASSE.hand],
+  ['768 px, Hand', 728, MASSE.hand],
+  ['1366 px, Handschuh', 1322, MASSE.handschuh],
+] as const;
+
 describe('baueZeitlinie: alter Stand und Ränder', () => {
   it('endet bei „Stand 1432“, dahinter bleibt es bis jetzt leer', () => {
     const { stand, bekanntX, jetztX } = linie({ stand: utc('2026-09-21 15:32:00') });
@@ -287,6 +318,32 @@ describe('baueZeitlinie: alter Stand und Ränder', () => {
     expect(bekanntX).toBe(304);
     expect(stand!.x + stand!.breite).toBeCloseTo(bekanntX);
     expect(bekanntX).toBeLessThan(jetztX);
+  });
+
+  it.each(SCHIRME)(
+    '%s: „Stand“ und „nichts eingetragen“ überdecken sich nie',
+    (_, breite, masse) => {
+      const voll = utc('2026-09-21 16:00:00');
+      for (const jetzt of [voll, voll + 30 * MIN, voll + 59 * MIN])
+        for (const alter of [0, 20 * MIN, H, 3 * H, 5 * H, 20 * H])
+          for (const links of ['Noch nichts eingetragen', 'Seit 1900 nichts eingetragen']) {
+            const fenster = computeFenster({ jetzt, konventionen: BERLIN });
+            const over = { ...fenster, ...masse, breite, jetzt, hinweise: { links } };
+            const { stand } = pruefe({ ...over, stand: jetzt - alter });
+            // Von wann der Stand ist, steht immer da.
+            expect(stand?.text).toMatch(/^Stand /);
+          }
+    },
+  );
+
+  it('ist Platz, stehen beide da, „Stand“ rückt hinter den Satz', () => {
+    const { stand, hinweise } = linie({
+      stand: JETZT - 5 * H,
+      hinweise: { links: 'Noch nichts eingetragen' },
+    });
+    expect(hinweise.links).toMatchObject({ x: 0, text: 'Noch nichts eingetragen' });
+    expect(stand).toMatchObject({ text: 'Stand 1358' });
+    expect(stand!.x).toBeGreaterThanOrEqual(hinweise.links!.breite);
   });
 
   it('ohne alten Stand reicht das Bekannte bis jetzt', () => {
@@ -306,35 +363,6 @@ describe('baueZeitlinie: was rechts fehlt, steht immer da', () => {
     { name: 'Aufträge', grund: 'nichtFrei' },
     { name: 'Erinnerungen', grund: 'nichtFrei' },
   ]);
-  /** Alles, was oben in der Zeile steht, ohne Überlappung und in der Linie. */
-  const pruefe = (over: Partial<ZeitlinieEingabe>) => {
-    const { striche, hinweise, jetzt, stand } = linie(over);
-    const kaesten = [
-      ...striche.flatMap((s) => s.wort ?? []),
-      hinweise.links,
-      hinweise.rechts,
-      jetzt,
-      stand,
-    ]
-      .filter((w) => !!w)
-      .sort((a, b) => a.x - b.x);
-    kaesten.forEach((k, i) => {
-      expect(k.x).toBeGreaterThanOrEqual(0);
-      expect(k.x + k.breite).toBeLessThanOrEqual((kaesten[i + 1]?.x ?? over.breite!) + 0.001);
-    });
-    return { hinweis: hinweise.rechts?.text, striche };
-  };
-
-  /** Breite der Linie: Fenster ohne ihren Rand. */
-  const SCHIRME = [
-    ['1440 px, Maus', 1405, MASSE.maus],
-    ['1366 px, Hand', 1326, MASSE.hand],
-    ['1280 px, Hand', 1240, MASSE.hand],
-    ['1024 px, Maus', 989, MASSE.maus],
-    ['1024 px, Hand', 984, MASSE.hand],
-    ['768 px, Hand', 728, MASSE.hand],
-    ['1366 px, Handschuh', 1322, MASSE.handschuh],
-  ] as const;
   const TERMINE = [
     ['in 5 min', 5 * MIN],
     ['in 1 h', H],
@@ -573,6 +601,7 @@ describe('linienMarken', () => {
       isGesehen,
       seit: '2026-09-21 15:00:00',
       pfad: `/a/${id}`,
+      bezuege: [],
     });
     const gebaut = bauen([], [alarm('person-4', true), alarm('meldung-9', false)]);
     expect(gebaut).toEqual([
@@ -586,23 +615,40 @@ describe('linienMarken', () => {
     ]);
   });
 
-  it('dieselbe Sache steht nicht als Frist und als Alarm', () => {
-    const alarm = { id: 'auftrag-1', isGesehen: true, seit: '2026-09-21 15:00:00', pfad: '/a' };
-    const frist = m({ art: 'auftrag', id: 1, zeit: '2026-09-21 15:00:00' });
-    expect(bauen([frist], [alarm])).toHaveLength(1);
-    expect(bauen([{ ...frist, id: 2 }], [alarm])).toHaveLength(2);
+  /** Ein gesehener Alarm zu diesen Sachen. */
+  const alarm = (id: string, typ: TakeoverReference['reference_type'], sachen: number[]) => ({
+    id,
+    isGesehen: true,
+    seit: '2026-09-21 15:00:00',
+    pfad: '/a',
+    bezuege: sachen.map((reference_id) => ({ reference_type: typ, reference_id })),
+  });
+
+  it.each([
+    ['auftrag', 'auftrag'],
+    ['bestaetigung', 'meldung'],
+  ] as const)('dieselbe Sache steht nicht als Frist und als Alarm: %s', (art, typ) => {
+    const frist = m({ art, id: 1, zeit: '2026-09-21 15:00:00' });
+    expect(bauen([frist], [alarm(`${typ}-1`, typ, [1])])).toHaveLength(1);
+    expect(bauen([{ ...frist, id: 2 }], [alarm(`${typ}-1`, typ, [1])])).toHaveLength(2);
+    // Dieselbe Nummer, eine andere Sache.
+    expect(bauen([frist], [alarm('person-1', 'person', [1])])).toHaveLength(2);
   });
 
   it('auch eine Ablösung nicht, einzeln, je Abschnitt und gebündelt zum Schichtwechsel', () => {
     const zeit = '2026-09-21 15:00:00';
-    const alarm = (id: string) => ({ id, isGesehen: true, seit: zeit, pfad: '/a' });
     const abloesung = m({ art: 'abloesung', id: null, bezugIds: [4, 5], zeit, ton: 'alarm' });
-    const worte = (id: string) => bauen([abloesung], [alarm(id)]).map((g) => g.wort);
-    expect(worte('abloesung-4')).toEqual(['Ablösung']);
-    expect(worte('abloesung-5')).toEqual(['Ablösung']);
-    expect(worte(`schichtplan_wechsel-${utc(zeit) / MIN}`)).toEqual(['Ablösung']);
-    expect(worte('abloesung-6')).toEqual(['Alarm', 'Ablösung']);
-    expect(worte(`schichtplan_wechsel-${utc(zeit) / MIN + 60}`)).toEqual(['Alarm', 'Ablösung']);
+    const worte = (id: string, sachen: number[]) =>
+      bauen([abloesung], [alarm(id, 'abloesung', sachen)]).map((g) => g.wort);
+    expect(worte('abloesung-4', [4])).toEqual(['Ablösung']);
+    expect(worte('abloesung-5', [5])).toEqual(['Ablösung']);
+    expect(worte('abloesung-6', [6])).toEqual(['Alarm', 'Ablösung']);
+    const minute = utc(zeit) / MIN;
+    expect(worte(`schichtplan_wechsel-${minute}`, [4, 5])).toEqual(['Ablösung']);
+    // Der Server nennt das Ende des Vorblocks, fällig ist die Schicht erst zum Beginn des nächsten.
+    expect(worte(`schichtplan_wechsel-${minute - 10}`, [4, 5])).toEqual(['Ablösung']);
+    // Zur selben Minute, aber eine andere Schicht.
+    expect(worte(`schichtplan_wechsel-${minute}`, [8])).toEqual(['Alarm', 'Ablösung']);
   });
 });
 

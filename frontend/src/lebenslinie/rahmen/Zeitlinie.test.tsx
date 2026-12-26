@@ -1,9 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { zoneSetzen, zoneZuruecksetzenFuerTests } from '../../alarm/alarmZoneSpeicher';
+import { drawNummer } from '../../alarm/reihenfolge';
 import { erzeugeQueryClient } from '../../api/queryClient';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Auftrag, EinsatzAnzeige, Erinnerung, ModulFreigaben } from '../../api/types';
@@ -101,8 +103,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+let navigate: NavigateFunction;
 function Ort() {
   const { pathname, search } = useLocation();
+  navigate = useNavigate();
   return <div data-testid="ort">{pathname + search}</div>;
 }
 interface Wo {
@@ -129,6 +133,8 @@ async function renderRahmen({
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
             <Route path="*" element={<Ort />} />
           </Route>
+          {/* Die Einsatzliste steht außerhalb des Rahmens. */}
+          <Route path="/einsaetze" element={<Ort />} />
         </Routes>
       </CommandPaletteProvider>
     </ThemeModeProvider>,
@@ -375,12 +381,37 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
   });
 
   it('auch auf einer Seite ohne Linie geht er nicht verloren', async () => {
-    const { unmount } = await renderRahmen({ client });
+    await renderRahmen({ client });
     await waitForSatz(SATZ);
     act(() => setzeOnline(false));
-    unmount();
-    await vergehe(10);
+    act(() => void navigate('/einsaetze/7/einstellungen'));
+    expect(linie()).toBeNull();
+    await vergehe(3 * 60);
     expect(zaehlungen()).toHaveLength(1);
+    act(() => void navigate('/einsaetze/7/etb'));
+    expect(satz()).toMatch(/^Zuletzt 1855\. Stand 1858\. Jetzt 2158\./);
+  });
+
+  it('wer den Einsatz verlässt, behält seine Zählung nur so lange wie andere Ergebnisse', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    act(() => void navigate('/einsaetze'));
+    await vergehe(4);
+    expect(zaehlungen()).toHaveLength(1);
+    // Kommt niemand zurück, geht sie, auch ohne eine Zählung, die sie ablöst.
+    await vergehe(2);
+    expect(zaehlungen()).toEqual([]);
+  });
+
+  it('wer vorher zurückkommt, behält sie, auch ohne Netz über die volle Stunde', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    act(() => setzeOnline(false));
+    act(() => void navigate('/einsaetze'));
+    await vergehe(4);
+    act(() => void navigate('/einsaetze/7/etb'));
+    await vergehe(60);
+    expect(satz()).toMatch(/^Zuletzt 1855\. Stand 1858\. Jetzt 2002\./);
   });
 
   it('ohne Live-Strom steht der Stand der vorigen Stunde auch da, während die neue lädt', async () => {
@@ -410,6 +441,118 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
     unmount();
     await lagebildLoeschen(client);
     expect(zaehlungen()).toEqual([]);
+  });
+});
+
+describe('Nach einer neuen Live-Verbindung', () => {
+  /** Die Alarme, ihre Übernahmen und alles, woraus die Zeitlinie entsteht. */
+  const FAECHER = [
+    'alarms',
+    'takeovers',
+    'etb/timeline',
+    'agenda-items',
+    'tasks',
+    'reminders',
+    'reliefs',
+    'gauges',
+    'weather',
+  ];
+  const JE_EINMAL = Object.fromEntries(FAECHER.map((f) => [f, 1]));
+  const count = () =>
+    Object.fromEntries(FAECHER.map((f) => [f, fragen.filter((g) => g === f).length]));
+  const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const setSichtbarkeit = (wert: DocumentVisibilityState) =>
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => wert });
+  let client: QueryClient;
+  let ms: number;
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      now: JETZT,
+      shouldAdvanceTime: true,
+    });
+    client = erzeugeQueryClient();
+    ms = 0;
+    // Jede Antwort braucht `ms`; danach gelten die Antworten von oben.
+    server.use(
+      http.all('/api/incidents/7/*', async () => {
+        if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+      }),
+    );
+  });
+  afterEach(() => {
+    // Zuerst der Rahmen: Mit geleertem Cache fragte er noch einmal, in den nächsten Test hinein.
+    cleanup();
+    client.clear();
+    setSichtbarkeit('visible');
+    zoneZuruecksetzenFuerTests();
+  });
+
+  /** Drei Herzschläge bleiben aus: Der Tab baut eine neue Verbindung auf, ohne `Last-Event-ID`. */
+  async function reconnect() {
+    const alte = FakeEventSource.instanzen.length;
+    await vergehe(46_000);
+    expect(FakeEventSource.instanzen).toHaveLength(alte + 1);
+    fragen = [];
+    act(() => FakeEventSource.instanzen[alte].onopen?.());
+  }
+
+  it.each([50, 500])('fragt jedes Fach genau einmal, Antwort nach %i ms', async (dauer) => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    ms = dauer;
+    await reconnect();
+    expect(satz()).toMatch(/Stand 1858/);
+    // Die Alarme kommen spätestens mit dem Sammelfenster.
+    await vergehe(320);
+    expect(count()).toMatchObject({ alarms: 1, takeovers: 1 });
+    await vergehe(5000);
+    expect(count()).toEqual(JE_EINMAL);
+    // Danach gilt jeder Stand wieder.
+    await waitForSatz(/^Zuletzt 1855\. Jetzt 1858\. Als Nächstes 1918 Lagebesprechung\.$/);
+  });
+
+  it('fragt im verdeckten Tab nichts, beim Zeigen jedes Fach genau einmal', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    ms = 50;
+    setSichtbarkeit('hidden');
+    await reconnect();
+    await vergehe(5000);
+    expect(count()).toEqual(Object.fromEntries(FAECHER.map((f) => [f, 0])));
+    expect(satz()).toMatch(/Stand 1858/);
+    setSichtbarkeit('visible');
+    act(() => void window.dispatchEvent(new Event('visibilitychange')));
+    await vergehe(5000);
+    expect(count()).toEqual(JE_EINMAL);
+  });
+
+  it('auch ein verpasster Alarm kostet keine zweite Frage nach den Alarmen', async () => {
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    ms = 50;
+    await reconnect();
+    // Die Zentrale reicht ihn nach, bevor die Liste ihn nennt.
+    act(() =>
+      zoneSetzen(Symbol('t'), [
+        {
+          schluessel: 'b-9',
+          einsatzId: 7,
+          benachrichtigungId: 9,
+          nummer: drawNummer(),
+          stufe: 'alarm',
+          name: 'Sofortmeldung',
+          titel: 'Sofortmeldung',
+          seit: '2026-09-21 16:57:00',
+          pfad: '/einsaetze/7/meldungen/9',
+          oeffnen: vi.fn(),
+          ausblenden: vi.fn(),
+        },
+      ]),
+    );
+    await vergehe(5000);
+    expect(count()).toEqual(JE_EINMAL);
   });
 });
 
@@ -479,6 +622,21 @@ describe('Zeitlinie: am Handy eine Zeile', () => {
       ),
     );
     await renderRahmen({ breite: 390, hand: 'hand' });
+    await waitFor(() => expect(linie()).toHaveTextContent(/^Termine unvollständig\.$/));
+  });
+
+  it.each([
+    ['Erinnerungen, Programmpunkte', ['reminders', 'agenda-items']],
+    ['Erinnerungen, Unwetter, Pegel', ['reminders', 'weather', 'gauges']],
+    ['Erinnerungen, Ablösungen, Pegel', ['reminders', 'reliefs', 'gauges']],
+  ])('auch %s: Bei 360 px wären es drei Zeilen', async (_, quellen) => {
+    einsatz = { ...einsatz, naechste_lagebesprechung_at: null };
+    server.use(
+      ...quellen.map((pfad) =>
+        http.get(`/api/incidents/7/${pfad}`, () => new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    await renderRahmen({ breite: 360, hand: 'hand' });
     await waitFor(() => expect(linie()).toHaveTextContent(/^Termine unvollständig\.$/));
   });
 

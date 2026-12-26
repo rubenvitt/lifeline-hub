@@ -45,6 +45,7 @@ import { Unten } from './Unten';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
+import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
@@ -96,6 +97,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const openAkte = useOpenAkte();
   const [schreibStand, setSchreibStand] = useState<SchreibStand>('leer');
   const [hasHelferAlarm, setHasHelferAlarm] = useState(false);
+  useRaeumeVerlassene(einsatzId);
   useEffect(() => {
     void loadLebenslinieSchrift();
   }, []);

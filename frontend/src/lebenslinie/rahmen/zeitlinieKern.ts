@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { uhrzeit, wanduhr, zeitKurz } from '../../anzeige/zeitDarstellung';
 import { alsZeitpunkt, effektiveZone, tagInZone } from '../../anzeige/zeitEingabe';
+import type { TakeoverReference } from '../../api/types';
 import { ERINNERUNG_FAELLIG } from '../../erinnerung/erinnerungZustand';
 import type { Marke, MarkenArt, MarkenTon } from '../../fuehrung/naechsteMarken';
 import type { Alarm } from './useAlarme';
@@ -65,25 +66,37 @@ const WORT: Record<MarkenArt, string> = {
   programmpunkt: 'Programmpunkt',
 };
 
-/** `id` jedes Alarms (`useAlarme.ts`), der dieselbe Sache meint wie eine Marke dieser Art. */
-const ALARM_BEZUG: Partial<Record<MarkenArt, (marke: Marke) => string[]>> = {
-  auftrag: (m) => [`auftrag-${m.id}`],
-  bestaetigung: (m) => [`meldung-${m.id}`],
-  abloesung: (m) => [
-    ...(m.bezugIds ?? []).map((id) => `abloesung-${id}`),
-    // Gebündelt meldet der Server den Zeitpunkt, in Minuten seit 1970.
-    `schichtplan_wechsel-${Math.floor(toMs(m.zeit) / 60_000)}`,
-  ],
+/**
+ * Die Sachen hinter einer Marke, wie ein Alarm sie nennt (`Alarm.bezuege`). Nie über die Zeit: Der
+ * gebündelte Schichtwechsel meldet sich zum Ende des Vorblocks, fällig ist die Schicht bis zu 15 min
+ * später (`wechselminute_sql`).
+ */
+const ALARM_BEZUG: Partial<
+  Record<
+    MarkenArt,
+    { typ: TakeoverReference['reference_type']; ids: (marke: Marke) => readonly (number | null)[] }
+  >
+> = {
+  auftrag: { typ: 'auftrag', ids: (m) => [m.id] },
+  bestaetigung: { typ: 'meldung', ids: (m) => [m.id] },
+  abloesung: { typ: 'abloesung', ids: (m) => m.bezugIds ?? [] },
 };
 
 /** Fristen, Termine und gesehene Alarme in der Folge der Zeit. */
 export function linienMarken(
   marken: readonly Marke[],
-  alarme: readonly Pick<Alarm, 'id' | 'isGesehen' | 'seit' | 'pfad'>[],
+  alarme: readonly Pick<Alarm, 'id' | 'isGesehen' | 'seit' | 'pfad' | 'bezuege'>[],
   jetzt: number,
   pfadVon: (marke: Marke) => string | undefined,
 ): LinienMarke[] {
-  const alsFrist = new Set(marken.flatMap((m) => ALARM_BEZUG[m.art]?.(m) ?? []));
+  const alsFrist = new Set(
+    marken.flatMap((m) => {
+      const bezug = ALARM_BEZUG[m.art];
+      return bezug?.ids(m).map((id) => `${bezug.typ}-${id}`) ?? [];
+    }),
+  );
+  const isFrist = ({ bezuege }: Pick<Alarm, 'bezuege'>) =>
+    bezuege.some((b) => alsFrist.has(`${b.reference_type}-${b.reference_id}`));
   return [
     ...marken.map((m): LinienMarke => {
       const zeit = toMs(m.zeit);
@@ -99,7 +112,7 @@ export function linienMarken(
       };
     }),
     ...alarme
-      .filter((a) => a.isGesehen && !alsFrist.has(a.id))
+      .filter((a) => a.isGesehen && !isFrist(a))
       .map((a): LinienMarke => ({
         key: `alarm-${a.id}`,
         zeit: toMs(a.seit),
@@ -206,7 +219,7 @@ export interface ZeitlinieEingabe {
   jetztText?: string;
   /** Von wann die Zählung ist, wenn sie nicht aktuell ist: Dort endet, was war. */
   stand?: number;
-  /** Kurze Sätze am Rand; passt der rechte nicht hin, steht dort `UNVOLLSTAENDIG`. */
+  /** Sätze am Rand. Passt der rechte nicht, steht dort `UNVOLLSTAENDIG`; der linke weicht „Stand“. */
   hinweise?: { links?: string; rechts?: string };
   von: number;
   bis: number;
@@ -277,13 +290,21 @@ export function baueZeitlinie({
   };
   const jetztWort = buildWort(jetztText, (b) => clamp(jetztX - b / 2, breite - b));
   const bekanntX = stand === undefined ? jetztX : clamp(place(stand), jetztX);
-  const standWort =
+  const vorJetzt = jetztWort.x - LUECKE;
+  let standWort =
     stand === undefined
       ? undefined
       : buildWort(`Stand ${kurz(stand, jetzt, konventionen)}`, (b) =>
-          clamp(bekanntX - b, jetztWort.x - LUECKE - b),
+          clamp(bekanntX - b, vorJetzt - b),
         );
-  const links = hinweise.links ? buildWort(hinweise.links, () => 0) : undefined;
+  let links = hinweise.links ? buildWort(hinweise.links, () => 0) : undefined;
+  if (standWort && links) {
+    // Liegt der Stand so weit links, rückt er hinter den Satz. Reicht der Platz nicht für beide, geht
+    // der Stand vor: Ohne ihn sähe die leere Linie aktuell aus.
+    const x = Math.max(standWort.x, links.breite + LUECKE);
+    if (x + standWort.breite <= vorJetzt) standWort = { ...standWort, x };
+    else links = undefined;
+  }
 
   const beginn = from ? toMs(from) : von;
   const schritte = counts
