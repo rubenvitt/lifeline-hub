@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
 
 /**
  * Ändert die geladenen Daten einer Abfrage am Gerät, ohne sie jünger zu machen: Zeit des Stands,
@@ -11,4 +11,14 @@ export function replaceDaten<T>(qc: QueryClient, queryKey: QueryKey, change: (al
   if (!query || alt === undefined) return;
   const neu = change(alt);
   if (neu !== alt) query.setState({ data: neu });
+}
+
+/**
+ * Bricht einen laufenden oder angehaltenen Abruf ab. Abbrechen stellt den Stand von vor dem Abruf
+ * wieder her und drehte dabei zurück, was {@link replaceDaten} seither geändert hat.
+ */
+export function cancelAbruf(query: Query): void {
+  const { data } = query.state;
+  void query.cancel({ revert: true });
+  if (query.state.data !== data) query.setState({ data });
 }

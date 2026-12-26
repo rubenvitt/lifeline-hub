@@ -1,9 +1,16 @@
-import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { isNichtGeladen, isStandVeraltet } from '../../api/abrufZustand';
 import { FRAME_QUERY } from '../../api/frameQuery';
 import { einsatzKeys } from '../../api/queryKeys';
+import { cancelAbruf } from '../../api/replaceDaten';
 import type {
   BenachrichtigungAnzeige,
   ModulFreigaben,
@@ -26,7 +33,7 @@ import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { naechsteMarkenKeys } from '../../fuehrung/useNaechsteMarken';
-import { acquireEinsatzSammler } from '../../live/liveInvalidierung';
+import { acquireEinsatzSammler, isRufquelle } from '../../live/liveInvalidierung';
 import { useLiveUnterbrochen } from '../../live/liveStatusStore';
 import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -177,12 +184,31 @@ function useVerbindung(qc: QueryClient) {
  * Fragt am Ende des Sammelfensters neu, zusammen mit dem Live-Strom: je Fach einmal, im verdeckten Tab
  * erst beim Zeigen. Was noch unterwegs ist, war vorher gefragt. Seine Antwort gälte nicht, und an einer
  * stummen Leitung käme sie nie; der Sammler wartete auf sie. Rückgabe: Aufräumen.
+ *
+ * Verdeckt fragt nur, woraus der Browser selbst einen Ruf erkennt. Dessen Abruf läuft weiter, bis der
+ * Sammler ihn ablöst: Seine Antwort darf rufen, und dazwischen fragte sonst niemand.
  */
 function frageNeu(qc: QueryClient, keys: readonly QueryKey[]): () => void {
   const sammler = acquireEinsatzSammler(qc);
+  const cache = qc.getQueryCache();
+  const isVerdeckt = document.visibilityState === 'hidden';
+  // Das erste Laden läuft weiter: Ohne Stand ist jede Antwort besser als keine.
+  const isVorher = ({ queryKey, state }: Query) =>
+    state.fetchStatus !== 'idle' &&
+    state.data !== undefined &&
+    !(isVerdeckt && isRufquelle(queryKey));
   for (const queryKey of keys) {
-    // Das erste Laden läuft weiter: Ohne Stand ist jede Antwort besser als keine.
-    void qc.cancelQueries({ queryKey, predicate: (q) => q.state.data !== undefined });
+    cache.findAll({ queryKey, predicate: isVorher }).forEach(cancelAbruf);
+    // Auch was daneben im selben Bereich hängt: Der Strom merkt den ganzen vor (`['etb', 7]`), und der
+    // Sammler wartete für alle darauf. Eine nächste Seite, die jemand angefordert hat, bleibt.
+    const daneben = cache.findAll({
+      queryKey: queryKey.slice(0, 2),
+      predicate: (q) => isVorher(q) && !q.state.fetchMeta?.fetchMore,
+    });
+    for (const q of daneben) {
+      cancelAbruf(q);
+      sammler.vormerken(q.queryKey);
+    }
     sammler.vormerken(queryKey);
   }
   return sammler.raeumen;

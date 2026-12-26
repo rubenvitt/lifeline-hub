@@ -1,7 +1,8 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import type { ReactNode } from 'react';
 import { Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { zoneSetzen, zoneZuruecksetzenFuerTests } from '../../alarm/alarmZoneSpeicher';
@@ -26,6 +27,11 @@ vi.mock('../../einsatz/useModulZaehler', async (original) => ({
 }));
 vi.mock('../../hilfe/HilfeSeitenleisteProvider', () => ({
   useHilfeSeitenleiste: () => ({ oeffneHilfe: vi.fn(), offen: false }),
+}));
+const ton = vi.hoisted(() => vi.fn());
+vi.mock('../../alarm/alarmTon', async (original) => ({
+  ...(await original<typeof import('../../alarm/alarmTon')>()),
+  spieleAlarmTon: ton,
 }));
 vi.mock('../schrift', () => ({ loadLebenslinieSchrift: () => Promise.resolve() }));
 
@@ -73,6 +79,7 @@ beforeEach(() => {
   erinnerungen = [];
   eintraege = ['2026-09-21 14:00:00', '2026-09-21 16:55:00'];
   fragen = [];
+  seite = null;
   server.use(
     meHandler(benutzerFixture()),
     http.get('/api/incidents', () => HttpResponse.json([einsatz])),
@@ -107,8 +114,15 @@ let navigate: NavigateFunction;
 function Ort() {
   const { pathname, search } = useLocation();
   navigate = useNavigate();
-  return <div data-testid="ort">{pathname + search}</div>;
+  return (
+    <div data-testid="ort">
+      {pathname + search}
+      {seite}
+    </div>
+  );
 }
+/** Was die Seite unter dem Rahmen selbst abfragt. */
+let seite: ReactNode;
 interface Wo {
   breite?: number;
   hand?: string;
@@ -457,6 +471,7 @@ describe('Nach einer neuen Live-Verbindung', () => {
     'gauges',
     'weather',
   ];
+  const NUR_WETTER = Object.fromEntries(FAECHER.map((f) => [f, f === 'weather' ? 1 : 0]));
   const JE_EINMAL = Object.fromEntries(FAECHER.map((f) => [f, 1]));
   const count = () =>
     Object.fromEntries(FAECHER.map((f) => [f, fragen.filter((g) => g === f).length]));
@@ -513,14 +528,14 @@ describe('Nach einer neuen Live-Verbindung', () => {
     await waitForSatz(/^Zuletzt 1855\. Jetzt 1858\. Als Nächstes 1918 Lagebesprechung\.$/);
   });
 
-  it('fragt im verdeckten Tab nichts, beim Zeigen jedes Fach genau einmal', async () => {
+  it('fragt im verdeckten Tab nur nach dem Wetter, beim Zeigen den Rest, jedes genau einmal', async () => {
     await renderRahmen({ client });
     await waitForSatz(SATZ);
     ms = 50;
     setSichtbarkeit('hidden');
     await reconnect();
     await vergehe(5000);
-    expect(count()).toEqual(Object.fromEntries(FAECHER.map((f) => [f, 0])));
+    expect(count()).toEqual(NUR_WETTER);
     expect(satz()).toMatch(/Stand 1858/);
     setSichtbarkeit('visible');
     act(() => void window.dispatchEvent(new Event('visibilitychange')));
@@ -553,6 +568,171 @@ describe('Nach einer neuen Live-Verbindung', () => {
     );
     await vergehe(5000);
     expect(count()).toEqual(JE_EINMAL);
+  });
+
+  /** Das Unwetter erkennt nur der Browser: Wer es verdeckt nicht fragt, dem sagt es niemand. */
+  describe('verdeckt, mit einer Unwetterwarnung aus der Unterbrechung', () => {
+    const um = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+    const warnung = () => ({
+      stufe: 'schwer',
+      ereignis: 'SCHWERES GEWITTER',
+      ueberschrift: 'Amtliche UNWETTERWARNUNG vor SCHWEREM GEWITTER',
+      beginn: um(-1),
+      ende: um(120),
+    });
+    const wetter = (...daten: object[]) =>
+      HttpResponse.json({
+        ort: { name: 'Ort' },
+        warnungen: { zustand: 'ok', abgerufen_at: um(0), daten },
+        vorhersage: { zustand: 'ausfall' },
+      });
+    const TAKT_MS = 5 * 60_000;
+    /** Beantwortet den n-ten Abruf seit dem Laden des Rahmens. */
+    let antworte: (n: number) => Response | Promise<Response>;
+    let abrufe: number;
+
+    beforeEach(async () => {
+      ton.mockClear();
+      abrufe = 0;
+      antworte = () => wetter();
+      server.use(http.get('/api/incidents/7/weather', () => antworte(abrufe++) as never));
+      await renderRahmen({ client });
+      await waitForSatz(SATZ);
+      expect(abrufe).toBe(1);
+      setSichtbarkeit('hidden');
+    });
+
+    /** Der Strom reißt ab und kommt erst `dauer` später zurück. */
+    async function reconnectNach(dauer: number) {
+      await vergehe(dauer);
+      fragen = [];
+      act(() => FakeEventSource.instanzen[FakeEventSource.instanzen.length - 1].onopen?.());
+    }
+
+    it('ruft sie nach dem Sammelfenster und der Antwort, die anderen Fächer bleiben still', async () => {
+      antworte = async () => {
+        await new Promise((r) => setTimeout(r, 200));
+        return wetter(warnung());
+      };
+      await reconnectNach(46_000);
+      await vergehe(250);
+      expect(ton).not.toHaveBeenCalled();
+      await vergehe(300);
+      expect(ton.mock.calls).toEqual([['alarm']]);
+      expect(screen.getAllByText(/Schweres Gewitter/).length).toBeGreaterThan(0);
+      await vergehe(5000);
+      expect(count()).toEqual(NUR_WETTER);
+    });
+
+    it('der Takt geht nach der Rückkehr nie später als vorher', async () => {
+      await reconnectNach(4.5 * 60_000);
+      await vergehe(320);
+      expect(abrufe).toBe(2);
+      await vergehe(TAKT_MS);
+      expect(abrufe).toBe(3);
+    });
+
+    it('hängt der Abruf des Takts an der alten Leitung, folgt ihm sofort genau ein neuer', async () => {
+      antworte = (n) => (n === 1 ? new Promise<never>(() => {}) : wetter(warnung()));
+      await reconnectNach(TAKT_MS + 1000);
+      expect(abrufe).toBe(2);
+      await vergehe(320);
+      expect(ton).toHaveBeenCalledTimes(1);
+      await vergehe(5000);
+      expect(count()).toEqual(NUR_WETTER);
+    });
+
+    it('kommt dessen Antwort noch, ruft sie, und gefragt wird trotzdem neu', async () => {
+      let komm = () => {};
+      antworte = async (n) => {
+        if (n === 1) await new Promise<void>((ja) => (komm = ja));
+        return wetter(warnung());
+      };
+      await reconnectNach(TAKT_MS + 1000);
+      komm();
+      await vergehe(100);
+      expect(ton).toHaveBeenCalledTimes(1);
+      expect(count().weather).toBe(0);
+      await vergehe(5000);
+      expect(ton).toHaveBeenCalledTimes(1);
+      expect(count()).toEqual(NUR_WETTER);
+    });
+
+    it('scheiterte der Abruf des Takts am Netz, wird trotzdem gefragt', async () => {
+      // TanStack hält den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt.
+      antworte = (n) => (n === 1 ? HttpResponse.error() : wetter(warnung()));
+      await vergehe(TAKT_MS + 10_000);
+      expect(client.getQueryState(einsatzKeys.wetter(7))?.fetchStatus).toBe('paused');
+      await reconnectNach(0);
+      await vergehe(320);
+      expect(ton).toHaveBeenCalledTimes(1);
+      await vergehe(5000);
+      expect(count()).toEqual(NUR_WETTER);
+    });
+  });
+
+  it('die Zählung wartet nicht auf eine Liste des Tagebuchs, die an der alten Leitung hängt', async () => {
+    let listen = 0;
+    const key = einsatzKeys.etbListe(7, { probe: true });
+    function Liste() {
+      useQuery({
+        queryKey: key,
+        queryFn: () => {
+          listen += 1;
+          return listen === 2 ? new Promise<never>(() => {}) : Promise.resolve([]);
+        },
+      });
+      return null;
+    }
+    seite = <Liste />;
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    const alte = FakeEventSource.instanzen.length;
+    await vergehe(46_000);
+    act(() => void client.invalidateQueries({ queryKey: key }));
+    await vergehe(100);
+    expect(listen).toBe(2);
+    fragen = [];
+    act(() => FakeEventSource.instanzen[alte].onopen?.());
+    await vergehe(400);
+    expect(count()).toEqual(JE_EINMAL);
+    expect(satz()).not.toMatch(/Stand/);
+    await vergehe(5000);
+    expect(count()).toEqual(JE_EINMAL);
+    // Auch sie wird neu gefragt.
+    expect(listen).toBe(3);
+  });
+
+  it('eine nächste Seite, die gerade lädt, geht dabei nicht verloren', async () => {
+    let weiter = () => {};
+    let komm = () => {};
+    let seiten = 0;
+    function Kette() {
+      const { data, fetchNextPage } = useInfiniteQuery({
+        queryKey: einsatzKeys.etbListe(7, { probe: 'kette' }),
+        queryFn: async ({ pageParam }) => {
+          if (pageParam === 1 && seiten === 1) await new Promise<void>((ja) => (komm = ja));
+          return pageParam;
+        },
+        initialPageParam: 0,
+        getNextPageParam: (seite) => seite + 1,
+      });
+      weiter = () => void fetchNextPage();
+      seiten = data?.pages.length ?? 0;
+      return null;
+    }
+    seite = <Kette />;
+    await renderRahmen({ client });
+    await waitForSatz(SATZ);
+    const alte = FakeEventSource.instanzen.length;
+    await vergehe(46_000);
+    act(() => weiter());
+    await vergehe(100);
+    act(() => FakeEventSource.instanzen[alte].onopen?.());
+    await vergehe(100);
+    act(() => komm());
+    await vergehe(1000);
+    expect(seiten).toBe(2);
   });
 });
 

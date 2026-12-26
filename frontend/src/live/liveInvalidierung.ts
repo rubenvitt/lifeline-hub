@@ -1,4 +1,6 @@
-import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { hashKey, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { EINSATZ_KEYS } from '../api/queryKeys';
+import { cancelAbruf } from '../api/replaceDaten';
 
 /**
  * Sammelfenster der Live-Invalidierung (LFH-922, design.md D1): fest ab dem ersten Vormerken,
@@ -13,6 +15,19 @@ export const LIVE_SAMMELFENSTER_MS = 300;
  * einen Zählerabruf; die Zahl folgt der Liste höchstens 1 s später.
  */
 export const ZAEHLER_SAMMELFENSTER_MS = 1000;
+
+/**
+ * Fächer, aus denen der Browser selbst einen Ruf erkennt. Jeden anderen meldet der Server, auch einem
+ * verdeckten Tab; ein Unwetter sieht nur, wer nach dem Wetter fragt (`wetter/useUnwetterHinweis.ts`).
+ */
+const RUFQUELLEN: ReadonlySet<unknown> = new Set([EINSATZ_KEYS.wetter]);
+export const isRufquelle = (queryKey: QueryKey) => RUFQUELLEN.has(queryKey[0]);
+
+/** Fragt jemand auch im verdeckten Tab im Takt? Beim Wetter heißt das: Der Unwetterhinweis ist an. */
+const isImHintergrund = (query: Query) =>
+  query.observers.some(
+    ({ options }) => options.refetchIntervalInBackground && options.enabled !== false,
+  );
 
 export interface LiveSammler {
   /** Merkt einen Query-Key für den Abgleich am Ende des laufenden Fensters vor. */
@@ -41,6 +56,9 @@ export interface LiveSammler {
  *   Markierung wieder weg. So folgt ihm genau ein Abruf, abgebrochen wird nichts.
  * - Ein verdeckter Tab markiert nur (`refetchType: 'none'`); beim Zurückwechseln holt der
  *   `focusManager` jede veraltete aktive Abfrage einmal nach. Gelesen wird am Ende des Fensters.
+ *   Ausgenommen ist, woraus nur der Browser einen Ruf erkennt (`isRufquelle`): Das fragt er auch
+ *   verdeckt und wartet dabei auf keinen laufenden Abruf, der neue löst ihn ab. Einen angehaltenen
+ *   setzt TanStack Query sonst erst beim Zeigen fort.
  */
 export function erzeugeLiveSammler(
   qc: QueryClient,
@@ -55,12 +73,23 @@ export function erzeugeLiveSammler(
   const markieren = (queryKey: QueryKey, refetchType: 'active' | 'none') =>
     void qc.invalidateQueries({ queryKey, refetchType }, { cancelRefetch: false });
 
+  /** `false`, wenn im Hintergrund niemand danach fragt. */
+  const frageVerdeckt = (queryKey: QueryKey): boolean => {
+    const filter = { queryKey, predicate: isImHintergrund };
+    const abfragen = qc.getQueryCache().findAll(filter);
+    abfragen.forEach(cancelAbruf);
+    void qc.refetchQueries(filter);
+    return abfragen.length > 0;
+  };
+
   const abgleichen = () => {
     timer = null;
-    const refetchType = document.visibilityState === 'hidden' ? 'none' : 'active';
+    const isVerdeckt = document.visibilityState === 'hidden';
+    const refetchType = isVerdeckt ? 'none' : 'active';
     const faellig = [...vorgemerkt].filter(([, queryKey]) => !isGedeckt(queryKey));
     vorgemerkt.clear();
     for (const [hash, queryKey] of faellig) {
+      if (isVerdeckt && isRufquelle(queryKey) && frageVerdeckt(queryKey)) continue;
       if (qc.isFetching({ queryKey }) > 0) vorgemerkt.set(hash, queryKey);
       else markieren(queryKey, refetchType);
     }

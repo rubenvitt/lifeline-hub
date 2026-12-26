@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -16,6 +16,8 @@ import {
   type ZonenEintrag,
 } from '../../alarm/alarmZoneSpeicher';
 import { useAlarmBetrieb } from '../../alarm/useAlarmBetrieb';
+import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
+import { useUngeleseneEingaenge } from '../../alarm/useBenachrichtigungVerlauf';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { AuthProvider, useAuth } from '../../auth/AuthContext';
 import { LIVE_SAMMELFENSTER_MS } from '../../live/liveInvalidierung';
@@ -360,6 +362,26 @@ describe('useAlarme', () => {
     act(() => setzeLiveStatusFuerTest('idle'));
   });
 
+  it('was im selben Bereich hing und abgebrochen wurde, fragt er auch ohne den Strom neu', async () => {
+    const { result, client } = await render();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+    let abrufe = 0;
+    const queryKey = einsatzKeys.erinnerungKennzahlen(7);
+    const beobachter = new QueryObserver(client, {
+      queryKey,
+      queryFn: () => (++abrufe === 2 ? new Promise<never>(() => {}) : Promise.resolve(abrufe)),
+    });
+    const weg = beobachter.subscribe(() => {});
+    await waitFor(() => expect(client.getQueryData(queryKey)).toBe(1));
+    act(() => setzeLiveStatusFuerTest('lost'));
+    act(() => void client.invalidateQueries({ queryKey }));
+    expect(abrufe).toBe(2);
+    act(() => setzeLiveStatusFuerTest('open'));
+    await waitFor(() => expect(client.getQueryData(queryKey)).toBe(3));
+    weg();
+    act(() => setzeLiveStatusFuerTest('idle'));
+  });
+
   it('„Gesehen“ an A macht die Liste nicht jünger: Ein Alarm B, den sie nicht kennt, bleibt', async () => {
     alarme = [alarm(1)];
     let isLangsam = false;
@@ -555,6 +577,58 @@ function setWetter(jeEinsatz: Record<number, object>) {
   );
 }
 const texte = (alle: readonly { text: string }[]) => alle.map((a) => a.text);
+
+it.each([
+  ['auch bis die neue Antwort da ist', false],
+  ['auch wenn sie scheitert', true],
+])(
+  'ein ohne Netz gelesener Eingang zählt nach der Rückkehr nicht wieder: %s',
+  async (_, isKaputt) => {
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/7/notifications', async () => {
+        abrufe += 1;
+        if (abrufe > 1) await new Promise((r) => setTimeout(r, 50));
+        if (abrufe > 1 && isKaputt) return HttpResponse.json({ error: 'x' }, { status: 500 });
+        const { notification } = alarm(3, { stufe: 'hinweis' });
+        return HttpResponse.json({ eintraege: [notification], ungelesen: 1 });
+      }),
+    );
+    const client = neuerQueryClient();
+    const zahlen: number[] = [];
+    const { result } = renderHook(
+      () => {
+        useAlarme(7, ohneWetter);
+        const zahl = useUngeleseneEingaenge(7);
+        if (zahlen[zahlen.length - 1] !== zahl) zahlen.push(zahl);
+        return { quittiere: useQuittiereNachNutzer(7), benutzer: useAuth().benutzer };
+      },
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>
+            <AuthProvider>{children}</AuthProvider>
+          </QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current.benutzer).not.toBeNull());
+    await waitFor(() => expect(zahlen).toEqual([0, 1]));
+    // Der Verlauf wird gerade gefragt und hält ohne Netz an.
+    act(() => setzeOnline(false));
+    const queryKey = einsatzKeys.benachrichtigungVerlauf(7);
+    act(() => void client.invalidateQueries({ queryKey }));
+    expect(client.getQueryState(queryKey)?.fetchStatus).toBe('paused');
+    act(() => result.current.quittiere(3));
+    await waitFor(() => expect(zahlen).toEqual([0, 1, 0]));
+    const vorher = abrufe;
+    act(() => setzeOnline(true));
+    await waitFor(() => expect(abrufe).toBeGreaterThan(vorher));
+    await act(() => new Promise((r) => setTimeout(r, 3 * LIVE_SAMMELFENSTER_MS)));
+    expect(client.isFetching({ queryKey })).toBe(0);
+    expect(client.getQueryState(queryKey)?.status).toBe(isKaputt ? 'error' : 'success');
+    expect(zahlen).toEqual([0, 1, 0]);
+  },
+);
 
 describe('Wechsel 7 → 8 → 7', () => {
   beforeEach(() =>

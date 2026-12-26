@@ -219,7 +219,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `erledigt_at` (`ends_when_seen`, `src/AGENTS.md`, „Offene Alarme“), beim Unwetter das Ende der
   Warnung (`wetter/offeneUnwetter.ts`). Wo „Ich übernehme das“ fehlt, sagt das Blatt, wodurch er endet.
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über
-  `api/replaceDaten.ts`, nie über `setQueryData`. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
+  `api/replaceDaten.ts`, nie über `setQueryData`; wer danach einen Abruf abbricht, nimmt `cancelAbruf`
+  von dort, sonst steht wieder der alte Wert da. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
   Antwort auf eine spätere Frage ihn kennt oder für erledigt erklärt. Was zuerst kam, sagt die laufende
   Nummer (`alarm/reihenfolge.ts`), nie die Uhr des Geräts: Sie lässt sich stellen.
 - **Je Einsatz ein eigener Rahmen:** `EinsatzRahmenWahl.tsx` gibt ihm die Einsatz-ID als `key`. Was
