@@ -299,7 +299,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Sie verdeckt nie eine Taste, die jemand gerade geöffnet hat:** Das Öffnen der nächsten Akte oder
     eines Formulars beendet sie (`useEndQuittung` in `Seite.tsx`), auch für die Alarme. Mit
     „Zurücknehmen“ bleibt sie stehen, solange sie auf dem Rand liegt; liegt sie auf der Seite, geht sie
-    auch dann, denn der Rückweg bleibt am Eintrag.
+    auch dann, denn der Rückweg bleibt am Eintrag. Kommt sie erst, wenn schon eine Akte offen ist, und
+    läge sie dort auf der Seite, wird sie nur angesagt, bis die Akte zu ist (`Rahmen.css`).
+  - **Eine Ablehnung geht nie ungelesen verloren** (`bausteine/Ablehnung.tsx`): Ist ihr Formular schon
+    zu, steht sie im Rahmen, bis jemand sie schließt oder das Formular wieder öffnet; keine Frist, keine
+    Akte und keine Quittung beendet sie. „Öffnen“ führt zum Formular mit seinem Entwurf. Weil sie bleibt,
+    nimmt sie eigenen Platz über der Zeitlinie. Es steht die neueste, nach „Schließen“ die nächste. Die
+    Schreibzeile hat ihren eigenen Weg.
   - **Sie ist eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was länger gilt
     als zehn Sekunden, steht deshalb noch an einem anderen Ort. Am Handy ist die Reihe zu schmal: Dort
     bricht der Text um und wächst nach oben über die Seite, außer er steht schon woanders ganz

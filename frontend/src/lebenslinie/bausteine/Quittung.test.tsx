@@ -191,6 +191,19 @@ describe('Quittung', () => {
       expect(status()).toHaveTextContent('Status 4 gesetzt');
     });
 
+    test('weiß, ob sie auf der Seite liegt: Vor der Taste einer Akte wird sie dort nur angesagt', async () => {
+      const lage = stelleLage(650);
+      zeige({ text: 'Rückmeldung eingetragen' });
+      await druecke('eins');
+      const quittung = document.querySelector('.ll-quittung');
+      expect(quittung).toHaveAttribute('data-auf-seite');
+      expect(status()).toHaveTextContent('Rückmeldung eingetragen');
+      lage.mockRestore();
+      stelleLage(720);
+      await druecke('zwei');
+      expect(quittung).not.toHaveAttribute('data-auf-seite');
+    });
+
     test('beendet auch ihn, wo sie auf der Seite läge', async () => {
       stelleLage(650);
       zeige({ text: 'Status 4 gesetzt', zuruecknehmen });

@@ -778,6 +778,78 @@ for (const { height, ...u } of [
     await expectTreffbar(taste);
   });
 
+/**
+ * Sendet eine Rückmeldung zu Trupp 1, schließt das Formular und öffnet Trupp 2, bevor der Server
+ * antwortet. `antworte` lässt die Antwort durch: die echte oder eine Ablehnung.
+ */
+const sendeUndOeffneNaechste = async (page: Page, u: Umstaende, height: number) => {
+  let antworte: (isAbgelehnt: boolean) => void = () => {};
+  const antwort = new Promise<boolean>((r) => (antworte = r));
+  await page.route('**/api/incidents/*/reports', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (await antwort)
+      return route.fulfill({ status: 422, json: { error: 'Einsatz ist beendet' } });
+    await route.continue();
+  });
+  await ladeInUmstaenden(
+    page,
+    kraefte(live, 'kraefteuebersicht?rueckmeldung=') + ueberfaellig.get(live),
+    u,
+  );
+  await page.setViewportSize({ width: u.breite, height });
+  const akte = page.locator('[data-vorn] .ll-akte');
+  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
+  await einheit(page, 'Trupp 2').click();
+  await expect(akte).toContainText('Trupp 2');
+  const taste = akte.getByRole('button', { name: 'Rückmeldung eintragen' });
+  await expect(taste).toBeVisible();
+  return { akte, taste, antworte };
+};
+
+for (const { height, ...u } of [
+  { breite: 390, hand: 'hand', licht: 'tag', height: 844 },
+  { breite: 844, hand: 'hand', licht: 'tag', height: 390 },
+  { breite: 1280, hand: 'maus', licht: 'daemmerung', height: 480 },
+  { breite: 1440, hand: 'maus', licht: 'tag', height: 900 },
+] satisfies (Umstaende & { height: number })[])
+  test(`Eine Ablehnung nach dem Schließen bleibt stehen und verdeckt die nächste Akte nicht: ${u.breite}×${height}`, async ({
+    page,
+  }) => {
+    const { akte, taste, antworte } = await sendeUndOeffneNaechste(page, u, height);
+    antworte(true);
+    const ablehnung = page.locator('.ll-rahmen-ablehnung');
+    await expect(ablehnung.getByRole('alert')).toHaveText(
+      'Rückmeldung Trupp 1 nicht eingetragen: Einsatz ist beendet',
+    );
+    await expectGanzImBild(ablehnung.getByRole('alert'));
+    await expectTreffbar(taste);
+    await expectTreffbar(ablehnung.getByRole('button', { name: 'Schließen' }));
+    await expectTreffbar(ablehnung.getByRole('button', { name: 'Öffnen' }));
+    await ablehnung.getByRole('button', { name: 'Öffnen' }).click();
+    await expect(akte.getByRole('textbox', { name: 'Wortlaut' })).toHaveValue('Lage unverändert');
+    await expect(ablehnung).toHaveCount(0);
+  });
+
+for (const { height, ...u } of [
+  { breite: 844, hand: 'hand', licht: 'tag', height: 390 },
+  { breite: 1280, hand: 'maus', licht: 'daemmerung', height: 480 },
+] satisfies (Umstaende & { height: number })[])
+  test(`Eine Quittung, die erst bei offener nächster Akte kommt, wird nur angesagt: ${u.breite}×${height}`, async ({
+    page,
+  }) => {
+    const { akte, taste, antworte } = await sendeUndOeffneNaechste(page, u, height);
+    antworte(false);
+    const quittung = page.getByRole('status', { name: 'Quittung' });
+    await expect(quittung).toHaveText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/);
+    await expectTreffbar(taste);
+    // Ist sie nicht mehr im Weg, steht sie da.
+    await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
+    await expect(akte).toHaveCount(0);
+    await expectTreffbar(quittung);
+  });
+
 test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 390, hand: 'hand', licht: 'nacht' });
   await waitForTafel(page);

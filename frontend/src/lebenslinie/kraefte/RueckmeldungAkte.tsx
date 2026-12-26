@@ -30,6 +30,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
+import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { rueckmeldungFolge, WEG } from './folge';
 import { unbekanntText } from './kraefteText';
@@ -118,6 +119,7 @@ function RueckmeldungFormular({
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
   const { flaeche, meldeAblehnung } = useFormular({
+    ziel: `${kraefteuebersichtPfad(einsatzId)}?rueckmeldung=${zeile.einheitId}`,
     hasFehler: fehlt !== null,
     isTippbereit: true,
   });

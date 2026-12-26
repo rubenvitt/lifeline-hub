@@ -10,6 +10,8 @@ import {
   type RefObject,
 } from 'react';
 import { fehlerText } from '../../api/client';
+import { AblehnungProvider } from './Ablehnung';
+import { useFokusZurueck } from './fokusZurueck';
 import { Taste } from './Taste';
 import './Quittung.css';
 
@@ -52,7 +54,7 @@ const isAufSeite = (ort: HTMLElement | null): boolean => {
   return !!ort && !!rand && ort.getBoundingClientRect().top < rand.getBoundingClientRect().top - 1;
 };
 
-/** Hält die eine Quittung. Gezeigt wird sie am {@link QuittungPlatz} darin. */
+/** Hält die eine Quittung und, davon getrennt, die Ablehnungen. Gezeigt wird sie am {@link QuittungPlatz}. */
 export function QuittungProvider({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<Stand | null>(null);
 
@@ -97,7 +99,7 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
       <StandContext
         value={{ stand, ort, close: () => setStand(null), retract: () => void retract() }}
       >
-        {children}
+        <AblehnungProvider>{children}</AblehnungProvider>
       </StandContext>
     </MeldeContext>
   );
@@ -139,14 +141,11 @@ export function QuittungPlatz() {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
   const { stand, ort, close, retract } = kontext;
-  /** Woher der Fokus kam; dorthin geht er zurück, wenn die Taste unter ihm verschwindet. */
-  const herkunft = useRef<HTMLElement | null>(null);
-
+  const fokus = useFokusZurueck(stand);
+  // Vor der Taste einer offenen Akte blendet `Rahmen.css` sie damit aus.
   useLayoutEffect(() => {
-    if (document.activeElement !== document.body) return;
-    herkunft.current?.focus({ preventScroll: true });
-    herkunft.current = null;
-  }, [stand]);
+    ort.current?.toggleAttribute('data-auf-seite', isAufSeite(ort.current));
+  }, [ort, stand]);
 
   return (
     <div
@@ -154,19 +153,7 @@ export function QuittungPlatz() {
       className="ll-quittung"
       data-kurz={stand?.isKurz ? '' : undefined}
       data-leer={stand ? undefined : ''}
-      onFocus={(e) => {
-        // Ohne `relatedTarget` kommt er aus einem anderen Fenster zurück oder aus dem Leeren.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
-          herkunft.current = e.relatedTarget as HTMLElement;
-      }}
-      onBlur={(e) => {
-        // Geht er in ein anderes Fenster, bleibt das Ziel `activeElement`. Verschwindet die Taste
-        // unter ihm, meldet React kein `blur`.
-        const isVerlassen = e.relatedTarget
-          ? !e.currentTarget.contains(e.relatedTarget)
-          : document.activeElement !== e.target;
-        if (isVerlassen) herkunft.current = null;
-      }}
+      {...fokus}
     >
       <span role="status" aria-label="Quittung" className="ll-quittung-text">
         {stand &&

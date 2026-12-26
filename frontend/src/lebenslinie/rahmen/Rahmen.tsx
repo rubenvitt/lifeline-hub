@@ -320,6 +320,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                   licht={licht}
                   hand={hand}
                   platz={hasReihe ? 'reihe' : isMitLinie ? 'linie' : 'eigen'}
+                  onOeffnen={openSache}
                 >
                   {isMitLinie && !(isReiheStattLinie && isEintragenOffen) && (
                     <Zeitlinie

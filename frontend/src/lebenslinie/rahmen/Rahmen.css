@@ -57,7 +57,7 @@
   background: var(--ll-raum);
 }
 
-/* Der Platz am unteren Rand, untereinander: gescheitertes Zurücknehmen, Zeitlinie, Schreibzeile,
+/* Der Platz am unteren Rand, untereinander: Ablehnung oder gescheitertes Zurücknehmen, Zeitlinie, Schreibzeile,
    Bereiche. Rechts stehen die Tasten. Seine Höhe steht in `--lfh-rahmen-unten`
    (`components/rahmenUnten.ts`). */
 .ll-rahmen-unten {
@@ -100,7 +100,8 @@
   z-index: 102; /* Ist es eng, geht das Blatt auch über den Kopf (101). */
 }
 
-.ll-rahmen-unten[data-tastatur] > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+.ll-rahmen-unten[data-tastatur]
+  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen, .ll-rahmen-ablehnung) {
   display: none;
 }
 
@@ -108,6 +109,7 @@
    „Eintragen“ frei. Wo beides fehlt, liegt sie als eine Reihe über dem Rand auf der Seite, nie auf den
    Bereichen. Nur ein gescheitertes Zurücknehmen nimmt eigenen Platz: Es bleibt stehen und deckte sonst
    Felder oder Seite zu. */
+.ll-rahmen-ablehnung,
 .ll-rahmen-quittung {
   position: relative;
   z-index: 6; /* auch über dem Text, der aus der Schreibzeile wächst */
@@ -120,6 +122,7 @@
 }
 
 /* Die Linie nimmt keine Höhe: Sonst wüchse die Zeile darunter um 1 px. */
+.ll-rahmen-ablehnung::before,
 .ll-rahmen-quittung::before {
   position: absolute;
   inset: 0 0 auto;
@@ -127,9 +130,20 @@
   content: '';
 }
 
+.ll-rahmen-ablehnung,
 .ll-rahmen-quittung,
 .ll-rahmen-quittung[data-platz]:has([role='alert']) {
   grid-area: 1 / 1 / auto / -1;
+}
+
+/* Sie bleibt länger als jede Quittung: Ihre Tasten halten Abstand zu dem, was darunter tippbar ist. */
+.ll-rahmen-ablehnung {
+  padding-block: var(--ll-a);
+}
+
+/* Beide bleiben, bis jemand sie liest, und teilen sich die Reihe: Die Ablehnung kommt danach. */
+.ll-rahmen-unten:has(> .ll-rahmen-quittung [role='alert']) > .ll-rahmen-ablehnung {
+  display: none;
 }
 
 .ll-rahmen-quittung[data-platz='eigen']:not(:has([role='alert'])) {
@@ -164,6 +178,18 @@
   inset: auto 0 calc(100% + var(--ll-ziel) + var(--ll-b) + 2px) auto;
   grid-area: auto;
   width: min(40em, 100%);
+}
+
+/* Kommt sie, während eine Akte offen ist, läge sie auf der Seite über deren Tasten. Dann wird sie nur
+   angesagt, bis die Akte zu ist. */
+.ll-rahmen:has([data-vorn] .ll-akte-fuss)
+  .ll-rahmen-quittung:has(> [data-auf-seite]:not([data-kurz])):not(:has([role='alert'])) {
+  clip-path: inset(50%);
+  pointer-events: none;
+
+  .ll-taste {
+    visibility: hidden;
+  }
 }
 
 .ll-rahmen-quittung:has(> [data-leer]) {

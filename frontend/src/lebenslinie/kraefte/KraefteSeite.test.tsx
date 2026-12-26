@@ -45,7 +45,7 @@ import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
-import { QuittungPlatz, QuittungProvider } from '../bausteine';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import KraefteSeite from './KraefteSeite';
 
@@ -257,6 +257,7 @@ function Umgebung() {
         Zurück nach dem Entlassen
       </button>
       <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>
   );
 }
@@ -1066,6 +1067,99 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(
       await screen.findByText('Rückmeldung San-Zug nicht eingetragen: Einsatz ist beendet'),
     ).toBeInTheDocument();
+  });
+
+  describe('Eine Ablehnung nach dem Schließen', () => {
+    const ablehnung = () => screen.queryByRole('alert');
+    /** Sendet aus dem Formular und schließt es; abgelehnt wird erst dann. */
+    const stelle = async () => {
+      let lehneAb = () => {};
+      vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
+        new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'Einsatz ist beendet')))),
+      );
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await userEvent.click(eintragen(form));
+      fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+      await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+      act(() => lehneAb());
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Rückmeldung San-Zug nicht eingetragen: Einsatz ist beendet',
+      );
+    };
+
+    it('steht noch, wenn die nächste Akte aufgeht und dort etwas gelingt', async () => {
+      await stelle();
+      vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+      await userEvent.click(await name('Betreuungsgruppe'));
+      await userEvent.click(
+        within(await akte('Betreuungsgruppe')).getByRole('button', {
+          name: 'Rückmeldung eintragen',
+        }),
+      );
+      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+      const form = within(await akte('Rückmeldung Betreuungsgruppe'));
+      await userEvent.type(wortlaut(form), 'ok');
+      await userEvent.click(eintragen(form));
+      expect(
+        await screen.findByText(/^Rückmeldung Betreuungsgruppe eingetragen/),
+      ).toBeInTheDocument();
+      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+    });
+
+    it('führt mit „Öffnen“ in das Formular mit seinem Wortlaut und ist dann weg', async () => {
+      await stelle();
+      await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+      const form = await oeffne();
+      expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull());
+      // Dort steht sie an ihrem eigenen Platz.
+      expect(ablehnung()).toHaveTextContent('Nicht eingetragen: Einsatz ist beendet');
+    });
+
+    it('steht auch da, wenn sie im selben Augenblick kommt, in dem jemand schließt', async () => {
+      vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValueOnce(
+        new ApiError(422, 'Einsatz ist beendet'),
+      );
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      fireEvent.click(eintragen(form));
+      expect(await form.findByRole('alert')).toHaveTextContent('Nicht eingetragen');
+      expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull();
+      fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+      expect(await screen.findByRole('button', { name: 'Öffnen' })).toBeInTheDocument();
+      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+    });
+
+    it('kommt nicht noch einmal, wenn sie im Formular zu lesen war', async () => {
+      vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValueOnce(
+        new ApiError(422, 'Einsatz ist beendet'),
+      );
+      renderSeite(route);
+      const form = await oeffne();
+      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      fireEvent.click(eintragen(form));
+      await form.findByRole('alert');
+      const jetzt = performance.now();
+      const uhr = vi.spyOn(performance, 'now').mockImplementation(() => jetzt + 5_000);
+      fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
+      await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+      uhr.mockRestore();
+      expect(ablehnung()).toBeNull();
+    });
+
+    it('geht auch, wenn jemand das Formular selbst wieder öffnet', async () => {
+      await stelle();
+      await userEvent.click(await name('San-Zug'));
+      expect(screen.getByRole('button', { name: 'Öffnen' })).toBeInTheDocument();
+      await userEvent.click(
+        within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
+      );
+      await oeffne();
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull());
+    });
   });
 
   it('behält den Wortlaut, wenn die Einheit beim Tippen aufgelöst wird, und nennt den Grund', async () => {

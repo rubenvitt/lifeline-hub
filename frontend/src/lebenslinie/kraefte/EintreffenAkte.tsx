@@ -27,6 +27,7 @@ import {
 import { nachforderungKurzname } from '../../nachforderungen/nachforderungName';
 import { useEintreffenKontext, useEintreffenMelden } from '../../nachforderungen/useEintreffen';
 import { verbleibOptionen } from '../../nachforderungen/verbleib';
+import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import {
   Akte,
   Feld,
@@ -117,7 +118,10 @@ function EintreffenFormular({
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, meldeAblehnung } = useFormular({ hasFehler: fehlt !== null });
+  const { flaeche, meldeAblehnung } = useFormular({
+    ziel: `${kraefteuebersichtPfad(einsatzId)}?eintreffen=${n.id}`,
+    hasFehler: fehlt !== null,
+  });
 
   const mutation = useEintreffenMelden(einsatzId, {
     onGemeldet: () => {
