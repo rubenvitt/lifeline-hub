@@ -421,10 +421,10 @@ an seiner Stelle mit „‹ zurück“; per Container Query. `messeSeite` nutzt 
 `kontrast-kern`, `fokus-kern`, `cls-kern` und prüft Ziele, Abstände, Überlauf, Kontrast, verdeckten Fokus,
 Verschiebung.
 
-- [ ] Tests: der Platz steht in der Adresse, Zurück schließt; nie zwei zugleich, Alarme ersetzen die Akte und geben
+- [x] Tests: der Platz steht in der Adresse, Zurück schließt; nie zwei zugleich, Alarme ersetzen die Akte und geben
   sie danach zurück; Entwurf in der Akte überlebt das Schließen. `messeSeite` über den Rahmen bei 390, 1280 und
   1440 px, drei Hände, drei Lichter, als Admin und als Führungskraft.
-- [ ] Mutationsprobe: ein Ziel auf 35 px gesetzt macht die Messung rot. Grün, Kapitel 5 und 8, Commit. PR 3.
+- [x] Mutationsprobe: ein Ziel auf 35 px gesetzt macht die Messung rot. Grün, Kapitel 5 und 8, Commit. PR 3.
 
 ---
 
