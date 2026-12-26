@@ -76,6 +76,12 @@
   color: var(--ll-neben);
 }
 
+/* So breit wie eine Ziffer: Sonst brach die Reihe im Gerippe anders um als danach. */
+.ll-fragen-ladend {
+  display: inline-block;
+  width: 1ch;
+}
+
 .ll-fragen-alle {
   display: none;
 }

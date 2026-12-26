@@ -101,7 +101,9 @@ export function Fragenleiste({
                     {(laedt || (grund === undefined && zahl !== null)) && (
                       <>
                         {mindest ? ' mind. ' : ' '}
-                        <strong>{laedt || zahl === null ? ladend : zahlText(zahl)}</strong>
+                        <strong className={ladend === '—' ? 'll-fragen-ladend' : undefined}>
+                          {laedt || zahl === null ? ladend : zahlText(zahl)}
+                        </strong>
                       </>
                     )}
                   </span>

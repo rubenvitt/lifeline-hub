@@ -116,11 +116,15 @@
     display: contents;
   }
 
-  /* Zwei Zeilen Satz, darunter seine Taste und „2 weitere“: So steht es hier meistens da. */
-  .ll-zuerst[data-platz] > .ll-zuerst-platz,
-  .ll[data-hand='handschuh'] .ll-zuerst[data-platz] > .ll-zuerst-platz {
+  /* Zwei Zeilen Satz, mit Handschuh drei, darunter seine Taste und „2 weitere“: So steht es hier
+     meistens da. */
+  .ll-zuerst[data-platz] > .ll-zuerst-platz {
     --ll-zuerst-zeile: calc(var(--ll-ziel) + 1.5 * var(--ll-a) + 2lh + 1px);
     min-height: var(--ll-zuerst-zeile);
+  }
+
+  .ll[data-hand='handschuh'] .ll-zuerst[data-platz] > .ll-zuerst-platz {
+    --ll-zuerst-zeile: calc(var(--ll-ziel) + 1.5 * var(--ll-a) + 3lh + 1px);
   }
 
   /* Stand und Satz oben, die Taste darunter. */

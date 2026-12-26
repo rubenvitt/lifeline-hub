@@ -434,12 +434,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           text={`Stand ${zeitKurz(datenstandAufServeruhr(standMs), konventionen)}`}
         />
       )}
-      {fehlend.map(([text, zustand]) => (
-        <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
-      ))}
-      {fehlend.some(([, z]) => z === 'fehler') && (
-        <div>
-          <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
+      {fehlend.length > 0 && (
+        <div className="ll-kraefte-zeile">
+          {fehlend.map(([text, zustand]) => (
+            <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
+          ))}
+          {fehlend.some(([, z]) => z === 'fehler') && (
+            <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
+          )}
         </div>
       )}
       {einheitenZustand !== 'daten' && einheitenZustand !== 'laden' ? (
