@@ -259,7 +259,7 @@ for (const breite of BREITEN)
     for (const hand of HAENDE) {
       const u: Umstaende = { breite, hand, licht: alteSeite[hand] };
       if (vorher) await wechsleZuUmstaenden(page, vorher, u);
-      else await ladeInUmstaenden(page, pfad('kraefteuebersicht'), u);
+      else await ladeInUmstaenden(page, pfad('fahrzeuge'), u);
       vorher = u;
       await messeStand(page, u, 'alte Seite');
       // Der Zweig dieser Rolle steht da: Nur sie hat diesen Punkt.

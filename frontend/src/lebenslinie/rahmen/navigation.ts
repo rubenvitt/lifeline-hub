@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { Path } from 'react-router';
 import { EINSATZ_KEYS } from '../../api/queryKeys';
 import type { ModulFreigaben } from '../../api/types';
 import { LISTEN } from '../../einsatz/gesperrteListen';
@@ -8,6 +9,7 @@ import {
   istModulSichtbar,
   kategorien,
   KEINE_BERECHTIGUNG,
+  modulAusPfad,
   modulZielRoute,
   navigationsModule,
   type Kategorie,
@@ -18,6 +20,7 @@ import {
 } from '../../einsatz/modulRegistry';
 import { modulZeilenPfad } from '../../einsatz/modulZeilenPfad';
 import type { ModulZaehlerMap } from '../../einsatz/useModulZaehler';
+import { isAlteKraefteAnsicht } from '../../kraefte/kraefteWeiche';
 import { einsatzModulPfad } from '../../routing/deeplinks';
 
 /** Die fünf Bereiche. „Einstellungen“ ist keiner: Sie liegen im Bereich Führung. */
@@ -27,7 +30,16 @@ export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
  * Module, deren Seite ein `Seite` ist. Der Rahmen kennt daran schon vor dem Laden ihr Licht; ohne den
  * Eintrag begänne sie nachts in Dämmerung. Das Paket, das eine Seite umstellt, trägt sie hier ein.
  */
-export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>();
+export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
+  'kraefteuebersicht',
+  'einheiten',
+]);
+
+/** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */
+export function isNeueSeite(ort: Pick<Path, 'pathname' | 'search'>): boolean {
+  const modul = modulAusPfad(ort.pathname);
+  return modul !== null && NEUE_MODULE.has(modul.key) && !isAlteKraefteAnsicht(ort);
+}
 
 /** Zahlen, die etwas zu tun geben. Bestandszahlen wie „ETB 167“ stehen auf ihrer Seite. */
 const ZU_TUN: ReadonlySet<ModulZaehlerQuelle> = new Set<ModulZaehlerQuelle>([

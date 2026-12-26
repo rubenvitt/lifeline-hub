@@ -1,10 +1,11 @@
 import { Breadcrumb } from 'antd';
-import { startTransition, useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { startTransition, use, useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenSkeleton } from '../components/SeitenZustand';
 import { useRahmenEinsatz, useImEinsatzRahmen } from './EinsatzRahmenKontext';
 import { modulName, type ModulEintrag } from './modulRegistry';
+import { NeuerRahmenContext } from './neuerRahmen';
 
 /**
  * Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec `seiten-zustaende`, Regel:
@@ -20,6 +21,10 @@ import { modulName, type ModulEintrag } from './modulRegistry';
  * Schlüssel ist das Modul, nicht der Pfad: Detailseiten, Unterrouten und Suchparameter desselben
  * Moduls laufen unverändert durch. Der Startwert ist das aktuelle Modul, also zeigt ein direkter
  * Aufruf oder ein Neuladen kein Gerippe vorab.
+ *
+ * Im neuen Rahmen sind „Einheiten“ und „Kräfte“ ein Schlüssel: Tafel und Akte einer Einheit sind dort
+ * eine Seite an zwei Adressen, ein Gerippe dazwischen hängte sie samt Rollstand aus. Vor einer neuen
+ * Seite steht ihr eigenes Gerippe.
  */
 export default function ModulWechselGerippe({
   modul,
@@ -28,7 +33,10 @@ export default function ModulWechselGerippe({
   modul: ModulEintrag | null;
   children: ReactNode;
 }) {
-  const key = modul?.key ?? null;
+  const neuerRahmen = use(NeuerRahmenContext);
+  const ort = useLocation();
+  const key =
+    neuerRahmen && modul?.key === 'einheiten' ? 'kraefteuebersicht' : (modul?.key ?? null);
   const [freigegeben, setFreigegeben] = useState(key);
   const wechselt = key !== null && key !== freigegeben;
 
@@ -37,7 +45,8 @@ export default function ModulWechselGerippe({
     startTransition(() => setFreigegeben(key));
   }, [key, freigegeben]);
 
-  return wechselt ? <ModulGerippeSeite modulKey={key} /> : children;
+  if (!wechselt) return children;
+  return neuerRahmen?.gerippe(ort) ?? <ModulGerippeSeite modulKey={modul!.key} />;
 }
 
 /**

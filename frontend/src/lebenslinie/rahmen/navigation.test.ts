@@ -4,7 +4,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { saveKategorieModul } from '../../einsatz/kategorieModul';
 import { modulRegistry } from '../../einsatz/modulRegistry';
 import { freigabenFixture } from '../../test/fixtures';
-import { bereichVon, buildBereiche, kurzeZahl } from './navigation';
+import { bereichVon, buildBereiche, kurzeZahl, isNeueSeite } from './navigation';
 
 const build = (mehr: Partial<Parameters<typeof buildBereiche>[0]> = {}) =>
   buildBereiche({
@@ -93,5 +93,18 @@ describe('Bereiche und Module', () => {
     expect(punkt(bereiche, 'auftraege')?.isNichtGeladen).toBe(false);
     expect(punkt(bereiche, 'material')?.isNichtGeladen).toBe(true);
     expect(punkt(build(), 'material')?.isNichtGeladen).toBe(false);
+  });
+});
+
+describe('isNeueSeite', () => {
+  it.each([
+    ['/einsaetze/7/kraefteuebersicht', '', true],
+    ['/einsaetze/7/einheiten/6', '', true],
+    ['/einsaetze/7/kraefteuebersicht', '?ansicht=personen', false],
+    ['/einsaetze/7/einheiten/6', '?ansicht=seite', false],
+    ['/einsaetze/7/material', '', false],
+    ['/einsaetze', '', false],
+  ])('%s%s: %s', (pathname, search, isNeu) => {
+    expect(isNeueSeite({ pathname, search })).toBe(isNeu);
   });
 });

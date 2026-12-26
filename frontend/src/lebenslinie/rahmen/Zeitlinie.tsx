@@ -32,6 +32,7 @@ import {
   type Strich,
   type ZeitlinieBild,
 } from './zeitlinieKern';
+import '../bausteine/NurVorlesen.css';
 import './Zeitlinie.css';
 
 interface ZeitlinieProps extends LinienFreigaben {

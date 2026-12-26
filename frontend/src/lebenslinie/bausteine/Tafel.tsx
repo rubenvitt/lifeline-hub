@@ -11,6 +11,8 @@ interface TafelProps {
     lage?: string;
     /** Schrumpft auf den Kopf und bleibt Ziel beim Verschieben. */
     leer: boolean;
+    /** Ziel eines Links, der zu dieser Spalte rollt. */
+    id?: string;
   }[];
   /** Der Inhalt einer Spalte, auch einer leeren. */
   block: (key: string) => ReactNode;
@@ -21,19 +23,20 @@ interface TafelProps {
  * In einer schmalen Fläche stehen die Spalten untereinander.
  */
 export function Tafel({ spalten, block }: TafelProps) {
-  const id = useId();
+  const tafelId = useId();
   return (
     <div className="ll-tafel">
       <div className="ll-tafel-flaeche">
-        {spalten.map(({ key, titel, summe, lage, leer }) => (
+        {spalten.map(({ key, titel, summe, lage, leer, id }) => (
           <section
             key={key}
+            id={id}
             className="ll-tafel-spalte"
-            aria-labelledby={`${id}-${key}`}
+            aria-labelledby={`${tafelId}-${key}`}
             data-leer={leer ? '' : undefined}
           >
             <header className="ll-tafel-kopf">
-              <h3 id={`${id}-${key}`} className="ll-tafel-titel">
+              <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
                 {titel}
               </h3>
               <span className="ll-tafel-summe">{summe}</span>

@@ -75,6 +75,23 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Eine neue Seite ist ein `Seite`** (`bausteine/Seite.tsx`): Es ruft `useSeite`, trägt die Wurzel
   `ll` und stellt den einen Platz neben dem Inhalt (Regel 19). Gerippe und Rückfall eines `Suspense`
   sind auch ein `Seite` mit denselben Angaben und dem Gerippe als `inhalt`.
+- **Neu oder alt entscheidet die Adresse, nicht das Modul:** Ein Modul in `NEUE_MODULE` kann alte
+  Ansichten behalten (`isNeueSeite` in `rahmen/navigation.ts`). Welche Seite eine Route zeigt, wählt
+  eine Weiche außerhalb des Ordners (`pages/KraefteWeiche.tsx`) nach dem Rahmen, der wirklich steht
+  (`NeuerRahmenContext` in `einsatz/neuerRahmen.ts`), nie nach dem Schalter: Der Rahmen bleibt bis zum
+  nächsten Laden, eine Seite des anderen darin fände ihren Platz nicht. Das Gerippe einer neuen Seite
+  kommt aus demselben Context, denn es braucht den Ordner. Was unter „Mehr“ keine Daten braucht, steht
+  schon am Gerippe; käme „Mehr“ nach, rückte die Seite.
+- **Die Kräftetafel** (`kraefte/`) steht an `/kraefteuebersicht` und, mit offener Akte, an
+  `/einheiten/<id>`. Alt bleiben Personen, Verlauf und die volle Seite einer Einheit
+  (`?ansicht=seite`, auch hinter jedem Link mit `reiter`, `feld` oder `mittel`).
+  - **Unbekannt ist nie 0 oder „ohne“:** Was lädt, ist „—“; was fehlt, nennt den Grund („Fahrzeuge:
+    keine Freigabe“). Eine Frage, deren Daten fehlen, dämpft nichts.
+  - **Rot steht nur, was fällig ist.** Gedämpft wird mit der Farbe `neben`, nie mit Deckkraft.
+  - **Ab acht Einheiten je Spalte sind die Blöcke kurz**; was zu tun gibt (`hasHandlungsbedarf`), steht
+    immer ganz da. Namen der Besatzung stehen nur in der Akte.
+  - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Fenster zu ihr offen ist
+    (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“.
 - **Daneben oder statt des Inhalts entscheidet nur die Container Query** in `Seite.css`: daneben, wenn
   dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
   liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`

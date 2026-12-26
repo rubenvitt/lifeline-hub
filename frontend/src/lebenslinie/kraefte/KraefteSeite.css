@@ -1,0 +1,108 @@
+.ll-kraefte,
+.ll-kraefte-tafel {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.6);
+  min-width: 0;
+}
+
+.ll-kraefte > *,
+.ll-kraefte-tafel > * {
+  min-width: 0;
+}
+
+/* So hoch wie „Änderungen übernehmen“: Kommt die Taste dazu, rückt die Tafel nicht. */
+.ll-kraefte-kopf,
+.ll-kraefte-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--ll-b) * 1.2);
+  min-height: var(--ll-ziel);
+}
+
+.ll-kraefte-kopf {
+  font-size: var(--ll-t3);
+}
+
+.ll-kraefte-zahlen {
+  font-weight: 700;
+}
+
+.ll-kraefte-wege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll-kraefte-start {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+}
+
+.ll-akte-satz {
+  margin: 0;
+}
+
+.ll-unterabschnitt {
+  margin: 0;
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  border-block-end: 1px solid var(--ll-rand);
+  font-size: var(--ll-t2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-unterabschnitt > .ll-tafel-lage {
+  font-weight: 400;
+}
+
+.ll-beendete {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-beendete > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--ll-b) * 0.8);
+  overflow-wrap: anywhere;
+}
+
+.ll-beendete-zeit {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-angaben {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  margin: 0;
+}
+
+.ll-einheit-angaben > dt {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-angaben > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Am schmalen Schirm nimmt die Taste den Platz der Zahlen, statt darunter eine Zeile aufzumachen. */
+@container ll-seite (max-width: 559.98px) {
+  .ll-kraefte-kopf[data-wartend] > .ll-kraefte-staerke,
+  .ll-kraefte-kopf[data-wartend] > .ll-kraefte-zahlen {
+    display: none;
+  }
+}
+
+/* Untereinander rückten die Abschnitte, sobald statt des Gerippes die Einheiten dastehen. */
+@container (max-width: 559.98px) {
+  .ll-kraefte-tafel[aria-busy] .ll-tafel-spalte:not(:first-child) {
+    display: none;
+  }
+}

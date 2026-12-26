@@ -438,13 +438,13 @@ Verschiebung.
 **Verbraucht:** `useKraefteLage`, `baueTafel`, `halteTafel`, `EinheitZeichen`, `rueckmeldungZustand`.
 `?ansicht=personen` und Verlauf bleiben die alten Seiten und stehen unter „Mehr“.
 
-- [ ] Tests: Kopf „19 im Einsatz, 11 vor Ort“, vor Ort ohne Zeitachse „—“; Block mit vier Zeilen (Name und Stärke;
+- [x] Tests: Kopf „19 im Einsatz, 11 vor Ort“, vor Ort ohne Zeitachse „—“; Block mit vier Zeilen (Name und Stärke;
   Stand und Auftrag; Fahrzeuge mit Status; „1815, fällig 2015“); „Neu / ohne Abschnitt“ zuerst; erwartete
   Nachforderung gestrichelt mit „kommt 1945“; ohne Leserecht „Fahrzeuge: keine Freigabe“, nie „ohne Fahrzeug“;
   ladend nie 0; fremde Änderung während einer Zielwahl wartet als „3 Änderungen übernehmen“; alte Adressen und
   Deeplinks (`frage`, `einheit`, `erwartet`, `filter_abschnitt`, `reiter`, `feld`) treffen; 60 Einheiten: kurze
   Blöcke, Handlungsbedürftige voll; ein Name mit 80 Zeichen läuft nicht über.
-- [ ] Rot, umsetzen, grün, Commit.
+- [x] Rot, umsetzen, grün, Commit.
 
 ### Aufgabe 19: Offenes und Fragen
 

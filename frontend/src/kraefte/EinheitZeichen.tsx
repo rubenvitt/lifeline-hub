@@ -15,18 +15,21 @@ import type { TzEinheit, TzFahrzeug } from './meldebildRaster';
  *
  * Die Einheit-Ansicht (LLH-1036, design.md D4) zeigt dasselbe Zeichen groß im Kopf (`groesse`)
  * und mit der Vorgabe der Organisation (`orgDefault`), wie die Lagekarte; das Meldebild ruft ohne
- * beide und bleibt, wie es ist.
+ * beide und bleibt, wie es ist. Die neue Tafel (`lebenslinie/kraefte/`) zeigt es `ohneRahmen`: Dort
+ * steht kein Kasten um ein Zeichen, das selbst einer ist.
  */
 export default function EinheitZeichen({
   tz,
   groesse = 26,
   orgDefault = null,
+  ohneRahmen = false,
 }: {
   tz: TzEinheit | null;
   /** Kantenlänge des Rahmens in px; das Zeichen darin ist 4 px kleiner. */
   groesse?: number;
   /** Organisations-Vorgabe aus `/api/organization`; eine eigene Organisation geht vor. */
   orgDefault?: string | null;
+  ohneRahmen?: boolean;
 }) {
   const { rollen } = useRollen();
   const theme = useZeichenTheme();
@@ -41,7 +44,7 @@ export default function EinheitZeichen({
         flex: `0 0 ${groesse}px`,
         width: groesse,
         height: groesse,
-        border: `1px solid ${rollen.linieStark}`,
+        border: ohneRahmen ? undefined : `1px solid ${rollen.linieStark}`,
       }}
     >
       {tz && (

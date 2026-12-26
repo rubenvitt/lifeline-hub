@@ -23,16 +23,6 @@
   pointer-events: none;
 }
 
-.ll-nur-vorlesen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: clip;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .ll-zeitlinie-flaeche {
   position: relative;
   height: 100%;

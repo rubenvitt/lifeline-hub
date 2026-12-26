@@ -1,0 +1,594 @@
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
+import { listeAbschnitte } from '../../api/einsatzabschnitte';
+import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
+import { listEinsatzMaterial, listEntlassenesMaterial } from '../../api/einsatzMaterial';
+import { listeEinsatzPersonal, listEntlassenesPersonal } from '../../api/einsatzPersonal';
+import {
+  listAufgeloesteEinheiten,
+  listeEinheiten,
+  nimmEinheitEntlassungZurueck,
+} from '../../api/einheiten';
+import {
+  ladeZeitachseGrenzwerte,
+  listeEinheitenPerioden,
+  listePersonalPerioden,
+} from '../../api/kraefteZeitachse';
+import { holeRueckmeldungen } from '../../api/meldungen';
+import { listeNachforderungen } from '../../api/nachforderungen';
+import { einsatzKeys } from '../../api/queryKeys';
+import type {
+  EinsatzAnzeige,
+  EinsatzFahrzeug,
+  EinsatzPersonal,
+  Einheit,
+  Einsatzabschnitt,
+  Nachforderung,
+  PersonPerioden,
+  Rueckmeldungen,
+} from '../../api/types';
+import { freigabenFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
+import { renderMitProviders } from '../../test/utils';
+import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
+import KraefteSeite from './KraefteSeite';
+
+dayjs.extend(utc);
+
+vi.mock('../../api/einsaetze', () => ({ ladeEinsatz: vi.fn(), ladeModulFreigaben: vi.fn() }));
+vi.mock('../../api/einheiten', () => ({
+  listeEinheiten: vi.fn(),
+  listAufgeloesteEinheiten: vi.fn(),
+  nimmEinheitEntlassungZurueck: vi.fn(),
+}));
+vi.mock('../../api/einsatzPersonal', () => ({
+  listeEinsatzPersonal: vi.fn(),
+  listEntlassenesPersonal: vi.fn(),
+}));
+vi.mock('../../api/einsatzFahrzeuge', () => ({
+  listeEinsatzFahrzeuge: vi.fn(),
+  listEntlasseneFahrzeuge: vi.fn(),
+}));
+vi.mock('../../api/einsatzMaterial', () => ({
+  listEinsatzMaterial: vi.fn(),
+  listEntlassenesMaterial: vi.fn(),
+}));
+vi.mock('../../api/einsatzabschnitte', () => ({ listeAbschnitte: vi.fn() }));
+vi.mock('../../api/auftraege', () => ({ listeOffeneAuftraege: vi.fn(async () => []) }));
+vi.mock('../../api/fahrzeugStatus', () => ({ listeFahrzeugStatus: vi.fn(async () => []) }));
+vi.mock('../../api/meldungen', () => ({ holeRueckmeldungen: vi.fn() }));
+vi.mock('../../api/kraefteZeitachse', () => ({
+  listeEinheitenPerioden: vi.fn(),
+  listePersonalPerioden: vi.fn(),
+  ladeZeitachseGrenzwerte: vi.fn(),
+}));
+vi.mock('../../api/nachforderungen', () => ({ listeNachforderungen: vi.fn() }));
+vi.mock('../../api/personal', () => ({
+  listePersonal: vi.fn(async () =>
+    [1, 2, 3].map((id) => ({ id, name: `Stamm ${id}`, qualifikationen: [] })),
+  ),
+}));
+vi.mock('../../api/fahrzeuge', () => ({ listeFahrzeuge: vi.fn(async () => []) }));
+vi.mock('../../api/einheitVorlagen', () => ({
+  loadEinheitVorlagen: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
+}));
+vi.mock('../../api/lageberichte', () => ({ legeLageberichtAn: vi.fn(async () => ({ id: 99 })) }));
+vi.mock('../../kraefte/EinheitBildenDialog', () => ({
+  default: ({ offen }: { offen: boolean }) =>
+    offen ? <div role="dialog" aria-label="Einheit bilden" /> : null,
+}));
+vi.mock('../../kraefte/meldebild/RueckmeldungDialog', () => ({
+  default: ({ einheit }: { einheit: { bezeichnung: string } | null }) =>
+    einheit ? <div role="dialog" aria-label={`Rückmeldung ${einheit.bezeichnung}`} /> : null,
+}));
+vi.mock('../../nachforderungen/EintreffenModal', () => ({
+  default: ({ nachforderung }: { nachforderung: { id: number } | null }) =>
+    nachforderung ? <div role="dialog" aria-label={`Eintreffen ${nachforderung.id}`} /> : null,
+}));
+// Das Blatt auf Papier prüft sein eigener Test; hier stünde sonst jeder Name zweimal.
+vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
+
+const EINSATZ = {
+  id: 7,
+  bezeichnung: 'Übung',
+  status: 'aktiv',
+  einsatzart: 'uebung',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+} as EinsatzAnzeige;
+
+const abschnitt = (id: number, name: string, teil: Partial<Einsatzabschnitt> = {}) =>
+  ({ id, einsatz_id: 7, ueber_abschnitt_id: null, name, sortier: id, ...teil }) as Einsatzabschnitt;
+const ABSCHNITT_NAMEN = new Map([
+  [10, 'Sanitätsdienst'],
+  [11, 'Betreuung'],
+]);
+const einheit = (id: number, name: string, abschnitt_id: number | null, teil = {}) =>
+  ({
+    id,
+    einsatz_id: 7,
+    name,
+    abschnitt_id,
+    abschnitt_name: ABSCHNITT_NAMEN.get(abschnitt_id ?? 0) ?? null,
+    ueber_einheit_id: null,
+    sortier: id,
+    personal_mitglieder: [],
+    fahrzeug_mitglieder: [],
+    material_mitglieder: [],
+    sprechgruppen: [],
+    verbindungen: [],
+    status: { quelle: 'ohne', verteilung: [] },
+    unangemeldet: false,
+    ...teil,
+  }) as unknown as Einheit;
+const person = (id: number, einheit_id: number | null) =>
+  ({
+    id,
+    einsatz_id: 7,
+    name: `Person ${id}`,
+    einheit_id,
+    fahrzeug_id: null,
+    staerke_position: 'mannschaft',
+    status_kategorie: 'gebunden',
+  }) as EinsatzPersonal;
+const eingetroffen = (personal_id: number) =>
+  ({
+    personal_id,
+    perioden: [
+      {
+        beginn_at: '2026-01-01 10:00:00',
+        anker: 'eintreffen',
+        eintreffen_at: '2026-01-01 10:00:00',
+        ende_at: null,
+      },
+    ],
+  }) as unknown as PersonPerioden;
+const KEINE_RUECKMELDUNGEN: Rueckmeldungen = {
+  frist_min: 60,
+  seit_eintreffen: [],
+  einheiten: [],
+  abschnitte: [],
+};
+const nachforderung = (teil: Partial<Nachforderung> = {}) =>
+  ({
+    id: 4,
+    art: 'Betreuungsgruppe',
+    anzahl: 1,
+    status: 'zugesagt',
+    eintreffen_erwartet_at: dayjs.utc().add(1, 'hour').format('YYYY-MM-DD HH:mm:ss'),
+    einheit_ids: [],
+    material_ids: [],
+    zusage_rufnamen: [],
+    ...teil,
+  }) as unknown as Nachforderung;
+
+let client: QueryClient;
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ);
+  vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
+  vi.mocked(listeEinheiten).mockResolvedValue([
+    einheit(1, 'San-Zug', 10),
+    einheit(2, 'Betreuungsgruppe', 11),
+    einheit(3, 'Logistiktrupp', null),
+  ]);
+  vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([]);
+  vi.mocked(listeEinsatzPersonal).mockResolvedValue([person(1, 1), person(2, 1), person(3, 2)]);
+  vi.mocked(listEntlassenesPersonal).mockResolvedValue([]);
+  vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([]);
+  vi.mocked(listEntlasseneFahrzeuge).mockResolvedValue([]);
+  vi.mocked(listEinsatzMaterial).mockResolvedValue([]);
+  vi.mocked(listEntlassenesMaterial).mockResolvedValue([]);
+  vi.mocked(listeAbschnitte).mockResolvedValue([
+    abschnitt(10, 'Sanitätsdienst', { lagezustand: 'angespannt' }),
+    abschnitt(11, 'Betreuung'),
+  ]);
+  vi.mocked(holeRueckmeldungen).mockResolvedValue(KEINE_RUECKMELDUNGEN);
+  vi.mocked(listeEinheitenPerioden).mockResolvedValue([]);
+  vi.mocked(listePersonalPerioden).mockResolvedValue([eingetroffen(1), eingetroffen(2)]);
+  vi.mocked(ladeZeitachseGrenzwerte).mockResolvedValue({
+    max_dienst_minuten: 720,
+    min_ruhe_minuten: 480,
+    max_dienst_eigen: false,
+    min_ruhe_eigen: false,
+  });
+  vi.mocked(listeNachforderungen).mockResolvedValue([]);
+});
+
+/** Was der Rahmen von der Seite zeigt, ohne ihn. */
+function Umgebung() {
+  client = useQueryClient();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const seite = useAngemeldeteSeite();
+  return (
+    <>
+      <p data-testid="adresse">{pathname + search}</p>
+      <h1>{seite?.titel}</h1>
+      <button onClick={seite?.haupt?.onClick}>{seite?.haupt?.text}</button>
+      <p data-testid="haupt-grund">{seite?.haupt?.gesperrt}</p>
+      {seite?.mehr?.map((m) => (
+        <button key={m.text} onClick={m.onWahl} title={m.gesperrt}>
+          {m.text}
+        </button>
+      ))}
+      <button
+        onClick={() =>
+          navigate('/einsaetze/7/kraefteuebersicht', {
+            state: { einheitEntlassen: { eid: 6, name: 'Rettungsstaffel' } },
+          })
+        }
+      >
+        Zurück nach dem Entlassen
+      </button>
+      <QuittungPlatz />
+    </>
+  );
+}
+
+function renderSeite(route = 'kraefteuebersicht') {
+  return renderMitProviders(
+    <ThemeModeProvider>
+      <SeiteProvider isNeu>
+        <QuittungProvider>
+          <Umgebung />
+          <Routes>
+            <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+            <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </QuittungProvider>
+      </SeiteProvider>
+    </ThemeModeProvider>,
+    { route: `/einsaetze/7/${route}` },
+  );
+}
+const spalte = (name: string) => screen.getByRole('region', { name });
+const spalten = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+const adresse = () => screen.getByTestId('adresse').textContent;
+const name = (text: string) => screen.findByRole('button', { name: text });
+const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
+const kopf = () => document.querySelector('.ll-kraefte-kopf')!;
+
+describe('Kopf', () => {
+  it('nennt im Einsatz, vor Ort und die Stärke', async () => {
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, 2 vor Ort'));
+    expect(kopf()).toHaveTextContent('0/0/3//3');
+  });
+
+  it('kennt ohne Zeitachse niemanden vor Ort', async () => {
+    vi.mocked(listePersonalPerioden).mockResolvedValue([]);
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, — vor Ort'));
+  });
+
+  it('zeigt beim Laden nirgends eine 0, die Spalten stehen schon', async () => {
+    const nie = () => new Promise<never>(() => undefined);
+    vi.mocked(listeEinheiten).mockImplementation(nie);
+    vi.mocked(listeEinsatzPersonal).mockImplementation(nie);
+    renderSeite();
+    await screen.findByRole('region', { name: 'Sanitätsdienst' });
+    expect(kopf()).toHaveTextContent('— im Einsatz, — vor Ort');
+    const seite = document.querySelector('.ll-seite')!;
+    expect(seite.textContent).not.toMatch(/0/);
+    expect(spalte('Sanitätsdienst')).toHaveTextContent('Sanitätsdienst—angespannt');
+  });
+
+  // Untereinander, am Handy, schöben die Erwarteten sonst jeden Abschnitt unter dem Finger weg.
+  it('zeigt die Einheiten erst, wenn auch die Erwarteten über ihnen feststehen', async () => {
+    let antworte = () => {};
+    vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));
+    renderSeite();
+    await screen.findByRole('region', { name: 'Sanitätsdienst' });
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz'));
+    expect(screen.queryByRole('button', { name: 'San-Zug' })).toBeNull();
+    act(() => antworte());
+    await name('San-Zug');
+  });
+});
+
+describe('Tafel', () => {
+  it('beginnt mit „Neu / ohne Abschnitt“ und zeigt Stärke und Lage je Abschnitt', async () => {
+    renderSeite();
+    await name('San-Zug');
+    expect(spalten()).toEqual(['Neu / ohne Abschnitt', 'Sanitätsdienst', 'Betreuung']);
+    expect(within(spalte('Neu / ohne Abschnitt')).getByText('Logistiktrupp')).toBeInTheDocument();
+    await waitFor(() => expect(spalte('Sanitätsdienst')).toHaveTextContent('0/0/2//2'));
+    expect(spalte('Sanitätsdienst')).toHaveTextContent('angespannt');
+  });
+
+  it('lässt von „Neu / ohne Abschnitt“ nur den Kopf, wenn alles eingeteilt ist', async () => {
+    vi.mocked(listeEinheiten).mockResolvedValue([einheit(1, 'San-Zug', 10)]);
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([person(1, 1)]);
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(spalte('Neu / ohne Abschnitt')).toHaveAttribute('data-leer'));
+    expect(within(spalte('Neu / ohne Abschnitt')).queryByRole('listitem')).toBeNull();
+  });
+
+  it('stellt Unterabschnitte unter ihren Abschnitt', async () => {
+    vi.mocked(listeAbschnitte).mockResolvedValue([
+      abschnitt(10, 'Sanitätsdienst'),
+      abschnitt(12, 'UHS West', { ueber_abschnitt_id: 10 }),
+    ]);
+    vi.mocked(listeEinheiten).mockResolvedValue([einheit(1, 'San-Zug', 12)]);
+    renderSeite();
+    await name('San-Zug');
+    const san = spalte('Sanitätsdienst');
+    expect(within(san).getByRole('heading', { level: 4, name: /UHS West/ })).toBeInTheDocument();
+    expect(within(san).getByRole('button', { name: 'San-Zug' })).toBeInTheDocument();
+  });
+
+  it('führt Personen ohne Einheit unter „Nicht eingeteilt“', async () => {
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([person(1, 1), person(2, null)]);
+    renderSeite();
+    const ohne = await screen.findByText('Nicht eingeteilt');
+    expect(ohne.closest('li')).toHaveTextContent('1 Person');
+    expect(screen.getByRole('link', { name: 'Einteilen' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    expect(document.body).not.toHaveTextContent('Person 2');
+  });
+
+  it('nennt ohne Freigabe der Fahrzeuge den Grund', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ fahrzeuge: { zugriff: false } }),
+    );
+    renderSeite();
+    const block = (await name('San-Zug')).closest('li');
+    expect(block).toHaveTextContent('Fahrzeuge: keine Freigabe');
+    expect(document.body).not.toHaveTextContent('ohne Fahrzeug');
+    expect(listeEinsatzFahrzeuge).not.toHaveBeenCalled();
+  });
+
+  it('zeigt eine erwartete Nachforderung und trägt ihr Eintreffen ein', async () => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung()]);
+    renderSeite();
+    const block = (await screen.findByText('1× Betreuungsgruppe')).closest('li')!;
+    expect(spalte('Neu / ohne Abschnitt')).toContainElement(block);
+    expect(block).toHaveClass('ll-erwartet');
+    expect(block).toHaveTextContent(/kommt \d{4}|kommt \d\d:\d\d/);
+    await userEvent.click(within(block).getByRole('button', { name: 'Eintreffen eintragen' }));
+    expect(screen.getByRole('dialog', { name: 'Eintreffen 4' })).toBeInTheDocument();
+  });
+
+  it('kürzt ab 8 Einheiten im Abschnitt, was nichts braucht', async () => {
+    vi.mocked(listeEinheiten).mockResolvedValue(
+      Array.from({ length: 60 }, (_, i) => einheit(i + 1, `Trupp ${i + 1}`, 10)),
+    );
+    vi.mocked(holeRueckmeldungen).mockResolvedValue({
+      ...KEINE_RUECKMELDUNGEN,
+      seit_eintreffen: [
+        { einheit_id: 5, eintreffen_at: '2026-01-01 08:00:00', faellig_at: '2026-01-01 09:00:00' },
+      ],
+    });
+    renderSeite();
+    const zeilen = async (text: string) =>
+      (await name(text)).closest('.ll-einheit-zeilen')!.children.length;
+    await waitFor(async () => expect(await zeilen('Trupp 5')).toBe(4));
+    expect(await zeilen('Trupp 4')).toBe(2);
+    expect(await zeilen('Trupp 60')).toBe(2);
+  });
+
+  it('sagt, wenn noch keine Einheit im Einsatz ist, und nennt die Wege', async () => {
+    vi.mocked(listeEinheiten).mockResolvedValue([]);
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([]);
+    vi.mocked(listeAbschnitte).mockResolvedValue([]);
+    renderSeite();
+    expect(await screen.findByText('Noch keine Einheit im Einsatz.')).toBeInTheDocument();
+    for (const weg of [
+      'Einheit aus Vorlage bilden (2)',
+      'Personal holen (3 verfügbar)',
+      'Fahrzeuge holen (0 verfügbar)',
+    ])
+      expect(await screen.findByRole('button', { name: weg })).toBeInTheDocument();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('bleibt ohne Freigabe der Einheiten nicht leer', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ einheiten: { zugriff: false } }),
+    );
+    renderSeite();
+    expect(await screen.findByText('Einheiten: keine Freigabe')).toBeInTheDocument();
+    expect(screen.getByTestId('haupt-grund')).not.toBeEmptyDOMElement();
+  });
+
+  it('lässt nach einem Fehler neu laden', async () => {
+    vi.mocked(listeEinheiten).mockRejectedValueOnce(new Error('weg'));
+    renderSeite();
+    await userEvent.click(await screen.findByRole('button', { name: 'Noch einmal laden' }));
+    expect(await name('San-Zug')).toBeInTheDocument();
+  });
+});
+
+describe('Fremde Änderungen', () => {
+  it('warten, solange jemand auf der Tafel wählt, und gelten mit einem Druck', async () => {
+    renderSeite();
+    const san = await name('San-Zug');
+    act(() => san.focus());
+    act(() =>
+      client.setQueryData(einsatzKeys.einheiten(7), [
+        einheit(1, 'San-Zug', 11),
+        einheit(2, 'Betreuungsgruppe', 11),
+        einheit(3, 'Logistiktrupp', 10),
+        einheit(4, 'Hundestaffel', 11),
+      ]),
+    );
+    const taste = await screen.findByRole('button', { name: '3 Änderungen übernehmen' });
+    expect(spalte('Sanitätsdienst')).toContainElement(await name('San-Zug'));
+    expect(screen.queryByRole('button', { name: 'Hundestaffel' })).toBeNull();
+    await userEvent.click(taste);
+    expect(spalte('Betreuung')).toContainElement(await name('San-Zug'));
+    expect(spalte('Betreuung')).toContainElement(await name('Hundestaffel'));
+    expect(screen.queryByRole('button', { name: /Änderungen? übernehmen/ })).toBeNull();
+  });
+
+  it('gelten sofort, wenn niemand auf der Tafel ist', async () => {
+    renderSeite();
+    await name('San-Zug');
+    act(() => client.setQueryData(einsatzKeys.einheiten(7), [einheit(1, 'San-Zug', 11)]));
+    await waitFor(() =>
+      expect(within(spalte('Betreuung')).getByText('San-Zug')).toBeInTheDocument(),
+    );
+  });
+});
+
+describe('Akte und Adresse', () => {
+  it('öffnet mit dem Namen die Einheit im Seitenplatz, behält die Frage und schließt zurück', async () => {
+    renderSeite('kraefteuebersicht?frage=frei');
+    await userEvent.click(await name('San-Zug'));
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=frei&einheit=1');
+    const offen = await akte('San-Zug');
+    expect(offen).toHaveTextContent('Sanitätsdienst, Stärke 0/0/2//2');
+    expect(within(offen).getByRole('link', { name: 'Einheit öffnen' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/einheiten/1?ansicht=seite',
+    );
+    expect(await name('San-Zug')).toHaveAttribute('aria-current', 'true');
+    fireEvent.keyDown(offen, { key: 'Escape' });
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=frei'));
+  });
+
+  it('zeigt an der eigenen Adresse der Einheit dieselbe Tafel mit offener Akte', async () => {
+    renderSeite('einheiten/2');
+    expect(await akte('Betreuungsgruppe')).toBeInTheDocument();
+    expect(await name('San-Zug')).toBeInTheDocument();
+    fireEvent.keyDown(await akte('Betreuungsgruppe'), { key: 'Escape' });
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+  });
+
+  it('trägt von der Akte aus eine Rückmeldung ein', async () => {
+    renderSeite('kraefteuebersicht?einheit=1');
+    await userEvent.click(
+      within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Rückmeldung San-Zug' })).toBeInTheDocument();
+  });
+
+  it('nennt eine aufgelöste und eine unbekannte Einheit beim Namen', async () => {
+    vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([einheit(8, 'Vorauskommando', null)]);
+    const { unmount } = renderSeite('einheiten/8');
+    expect(await akte('Vorauskommando')).toHaveTextContent('aufgelöst');
+    unmount();
+    renderSeite('einheiten/99');
+    expect(await screen.findByText('Diese Einheit gibt es nicht mehr.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['filter_abschnitt=11', 'abschnitt-11'],
+    ['erwartet=1', 'kraefte-erwartet'],
+  ])('rollt mit ?%s einmal zum Ziel und räumt den Auftrag', async (auftrag, id) => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung()]);
+    const ziele: string[] = [];
+    // jsdom kennt es nicht.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      ziele.push(this.id);
+    };
+    renderSeite(`kraefteuebersicht?${auftrag}&frage=da`);
+    await waitFor(() => expect(ziele).toEqual([id]));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=da'));
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it('sagt bei einer Frage, wie viele passen, und hebt sie mit einem Druck auf', async () => {
+    vi.mocked(holeRueckmeldungen).mockResolvedValue({
+      ...KEINE_RUECKMELDUNGEN,
+      seit_eintreffen: [
+        { einheit_id: 1, eintreffen_at: '2026-01-01 08:00:00', faellig_at: '2026-01-01 09:00:00' },
+      ],
+    });
+    renderSeite('kraefteuebersicht?frage=rueckmeldung');
+    expect(await screen.findByText('Ohne Rückmeldung: zeigt 1 von 3')).toBeInTheDocument();
+    const zeilen = async (text: string) => (await name(text)).closest('.ll-einheit-zeilen');
+    expect(await zeilen('San-Zug')).not.toHaveAttribute('data-gedaempft');
+    expect(await zeilen('Logistiktrupp')).toHaveAttribute('data-gedaempft');
+    await userEvent.click(screen.getByRole('button', { name: 'Alle zeigen' }));
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht');
+    expect(await zeilen('Logistiktrupp')).not.toHaveAttribute('data-gedaempft');
+  });
+
+  it('behauptet bei einer Frage ohne Freigabe keine Treffer', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ meldungen: { zugriff: false } }),
+    );
+    renderSeite('kraefteuebersicht?frage=rueckmeldung');
+    expect(await screen.findByText('Ohne Rückmeldung: keine Freigabe')).toBeInTheDocument();
+    expect((await name('San-Zug')).closest('.ll-einheit-zeilen')).not.toHaveAttribute(
+      'data-gedaempft',
+    );
+  });
+});
+
+describe('Wege der Seite', () => {
+  it('„Einheit bilden“ öffnet den Dialog; „Mehr“ nennt, was sonst geht', async () => {
+    renderSeite();
+    await name('San-Zug');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Kräfte');
+    await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
+    expect(screen.getByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    for (const text of [
+      'Personal holen',
+      'Drucken oder als PDF',
+      'In Lagebericht übernehmen',
+      'Personen',
+      'Verlauf',
+    ])
+      expect(screen.getByRole('button', { name: text })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Personen' }));
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
+  });
+
+  it('sperrt den Lagebericht mit Grund, bis alle Listen da sind', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ material: { zugriff: false } }),
+    );
+    renderSeite();
+    await name('San-Zug');
+    expect(screen.getByRole('button', { name: 'In Lagebericht übernehmen' })).toHaveAttribute(
+      'title',
+      'Modul Material gesperrt',
+    );
+  });
+
+  it('zeigt darunter, wer entlassen und was aufgelöst ist', async () => {
+    vi.mocked(listEntlassenesPersonal).mockResolvedValue([
+      { ...person(9, null), name: 'Kim Beispiel', beendet_at: '2026-01-01 12:00:00' },
+    ]);
+    vi.mocked(listEntlasseneFahrzeuge).mockResolvedValue([
+      { id: 30, funkrufname: 'RK 11-1', beendet_at: '2026-01-01 12:00:00' } as EinsatzFahrzeug,
+    ]);
+    vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([einheit(8, 'Vorauskommando', null)]);
+    renderSeite();
+    const klappe = (await screen.findByText(/^Entlassen/)).closest('details')!;
+    await waitFor(() => expect(klappe).toHaveTextContent('Entlassen 2'));
+    expect(klappe).toHaveTextContent('Kim Beispiel');
+    expect((await screen.findByText(/^Aufgelöst/)).closest('details')).toHaveTextContent(
+      'Vorauskommando',
+    );
+    expect(screen.queryByText(/^Aus dem Einsatz genommen/)).toBeNull();
+  });
+
+  it('quittiert das Entlassen von der alten Seite und nimmt es zurück', async () => {
+    vi.mocked(nimmEinheitEntlassungZurueck).mockResolvedValue({ ausgelassen: [] } as never);
+    renderSeite();
+    await name('San-Zug');
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück nach dem Entlassen' }));
+    expect(await screen.findByText('Rettungsstaffel entlassen')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Zurücknehmen/ }));
+    expect(nimmEinheitEntlassungZurueck).toHaveBeenCalledWith(7, 6);
+  });
+});

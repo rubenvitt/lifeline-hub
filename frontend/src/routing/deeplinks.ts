@@ -1232,9 +1232,15 @@ export function einheitenPfad(einsatzId: number, opts: { einheit?: number } = {}
 export function einheitDetailPfad(
   einsatzId: number,
   einheitId: number,
-  opts: { feld?: EinheitFeld; mittel?: string } = {},
+  opts: {
+    feld?: EinheitFeld;
+    mittel?: string;
+    /** `seite`: auch im neuen Rahmen die alte Vollseite statt der Akte an der Tafel. */
+    ansicht?: 'seite';
+  } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`, {
+    ansicht: opts.ansicht,
     feld: opts.feld,
     mittel: opts.mittel,
   });

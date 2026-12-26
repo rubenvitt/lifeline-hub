@@ -1,0 +1,475 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
+import { useUhr } from '../../abloesung/useUhr';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { staerkeText } from '../../anzeige/staerke';
+import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { isStandVeraltet, zustandNachFreigabe, type AbrufZustand } from '../../api/abrufZustand';
+import { fehlerText } from '../../api/client';
+import { ladeEinsatz } from '../../api/einsaetze';
+import { listePersonalPerioden } from '../../api/kraefteZeitachse';
+import { einsatzKeys } from '../../api/queryKeys';
+import type { EinsatzAnzeige } from '../../api/types';
+import { gemeinsamerDatenstand } from '../../components/Datenstand';
+import { useDrucken } from '../../components/druck/useDrucken';
+import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
+import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
+import {
+  darfErfassungBeantragen,
+  darfImEinsatzSchreiben,
+  nurErfassen,
+} from '../../einsatz/schreibrecht';
+import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
+import EinheitBildenDialog from '../../kraefte/EinheitBildenDialog';
+import FahrzeugeDisponierenModal from '../../kraefte/FahrzeugeDisponierenModal';
+import PersonalDisponierenModal from '../../kraefte/PersonalDisponierenModal';
+import { abschnittDerEinheit } from '../../kraefte/kraeftebaumKern';
+import { verdichte } from '../../kraefte/kraeftebild';
+import { toTafelAdresse } from '../../kraefte/kraefteWeiche';
+import { OHNE_EINHEIT_SCHLUESSEL, einheitZeilen } from '../../kraefte/meldebildRaster';
+import RueckmeldungDialog, {
+  type RueckmeldungEinheit,
+} from '../../kraefte/meldebild/RueckmeldungDialog';
+import { aktiveTreffer, FRAGE_WORT } from '../../kraefte/tafel/fragen';
+import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
+import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
+import { frageZiel, useFrageAdresse } from '../../kraefte/tafel/useFrageAdresse';
+import { useKraefteLage, type KraefteFreigaben } from '../../kraefte/tafel/useKraefteLage';
+import { seitEintreffenJeEinheit } from '../../meldungen/rueckmeldung';
+import EintreffenModal from '../../nachforderungen/EintreffenModal';
+import { datenstandAufServeruhr } from '../../offline/serveruhr';
+import { kraefteuebersichtPfad, parseRouteId } from '../../routing/deeplinks';
+import { usePlatzAdresse } from '../../routing/platzAdresse';
+import { Seite, Taste, Zustandszeile } from '../bausteine';
+import type { SeitenAngaben } from '../rahmen/SeiteContext';
+import { Beendete } from './Beendete';
+import { EinheitAkte } from './EinheitAkte';
+import type { BlockLage } from './EinheitBlock';
+import { KraefteDruck } from './KraefteDruck';
+import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
+import { KraefteStart } from './KraefteStart';
+import { KraefteTafel } from './KraefteTafel';
+import { imEinsatzUndVorOrt } from './kraefteText';
+import { einheitZeileId } from './sprungziele';
+import { useAnsichten } from './useAnsichten';
+import { useBeendete } from './useBeendete';
+import { useEntlassenQuittung } from './useEntlassenQuittung';
+import { useLageberichtUebernahme } from './useLageberichtUebernahme';
+import { useSprung } from './useSprung';
+import './KraefteSeite.css';
+
+/**
+ * Die Kräftetafel: wer wo steht, mit welchem Auftrag, und was fällig ist. Sie steht auch an der
+ * Adresse einer Einheit (`/einheiten/6`), dann mit deren Akte.
+ *
+ * Personen, Verlauf und die volle Seite einer Einheit sind noch die alten
+ * (`kraefte/kraefteWeiche.ts`), ebenso die Fenster, die etwas eintragen.
+ */
+export default function KraefteSeite() {
+  const einsatzId = Number(useParams().id);
+  const { data: einsatz } = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+  });
+  return einsatz ? <KraefteSeiteMitEinsatz einsatz={einsatz} /> : <KraefteGerippe />;
+}
+
+/** Was die Adresse über den Filter hinaus trägt: die offene Einheit und einmalige Sprünge. */
+const OHNE_FILTER = ['einheit', 'erwartet', 'filter_abschnitt', 'ansicht'];
+
+function useTafelAdresse(einsatzId: number) {
+  const { search } = useLocation();
+  const suche = new URLSearchParams(search);
+  for (const name of OHNE_FILTER) suche.delete(name);
+  const pathname = kraefteuebersichtPfad(einsatzId);
+  const platz = usePlatzAdresse(createPath({ pathname, search: `${suche}` }));
+  return { ...platz, openAkte: (pfad: string) => platz.openAkte(toTafelAdresse(pfad)) };
+}
+
+type Fenster =
+  | { art: 'bilden' | 'personal' | 'fahrzeuge' }
+  | { art: 'rueckmeldung'; einheit: RueckmeldungEinheit }
+  | { art: 'eintreffen'; id: number };
+
+const ZUSTAND = { fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
+
+function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
+  const { id: einsatzId } = einsatz;
+  const { konventionen } = useAnzeigeKonventionen();
+  const sprungGesperrt = useSprungSperre(einsatzId);
+  const { freigaben, gescheitert, wiederholen } = useModulFreigabenStand(einsatzId);
+  const freiVon = (modul: ModulKey) => freigabeVon(modul, freigaben);
+  const frei: KraefteFreigaben = {
+    einheiten: freiVon('einheiten'),
+    personal: freiVon('personal'),
+    fahrzeuge: freiVon('fahrzeuge'),
+    material: freiVon('material'),
+    abschnitte: freiVon('einsatzabschnitte'),
+    auftraege: freiVon('auftraege'),
+    meldungen: freiVon('meldungen'),
+    nachforderungen: freiVon('nachforderungen'),
+  };
+  const lage = useKraefteLage(einsatzId, frei, gescheitert, useUhr(), konventionen);
+  const { raster, roh, jetztMs, fragen, erwartetZeilen, einheitenZustand } = lage;
+  const beendete = useBeendete(einsatzId, frei);
+  const perioden = useQuery({
+    queryKey: einsatzKeys.kraefteZeitachsePersonal(einsatzId),
+    queryFn: () => listePersonalPerioden(einsatzId),
+    enabled: frei.personal === true,
+  });
+  const zeit = useMemo(() => (utc: string) => zeitKurz(utc, konventionen), [konventionen]);
+
+  const [suche] = useSearchParams();
+  const { einheitId } = useParams();
+  const gewaehlt = parseRouteId(einheitId ?? suche.get('einheit') ?? undefined) ?? null;
+  const adresse = useTafelAdresse(einsatzId);
+  const [frage, setFrage] = useFrageAdresse();
+  const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
+  const [fenster, setFenster] = useState<Fenster | null>(null);
+  const closeFenster = () => setFenster(null);
+  useEntlassenQuittung(einsatzId);
+
+  // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und die Erwarteten schöben
+  // am Handy alles unter sich weg. Ohne Netz lädt nichts, dann stehen die Einheiten sofort da.
+  const isLadend = [einheitenZustand, lage.abschnitteZustand, lage.erwartetZustand].includes(
+    'laden',
+  );
+  const abschnittJe = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
+  const tafel = useMemo(
+    () => baueTafel(raster, roh.abschnitte, (eid) => abschnittJe.get(eid)?.id ?? null),
+    [raster, roh.abschnitte, abschnittJe],
+  );
+  const isOhneEinheit =
+    einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
+  useSprung(!isLadend);
+
+  // Eine Frage, deren Daten fehlen, dämpft nichts: Sonst sähe es aus, als träfe sie niemanden.
+  const frageZustand = [...frage].map((f) => fragen[f].zustand).find((z) => z !== 'daten');
+  const treffer = useMemo(
+    () => (frageZustand ? null : aktiveTreffer(fragen, frage)),
+    [frageZustand, fragen, frage],
+  );
+
+  const fristen = useMemo(
+    () => seitEintreffenJeEinheit(lage.rueckmeldungenQuery.data),
+    [lage.rueckmeldungenQuery.data],
+  );
+  const blockLage: BlockLage = {
+    zeit,
+    auftraege: lage.auftraegeZustand,
+    fahrzeuge: lage.fahrzeugeZustand,
+    rueckmeldungen: lage.rueckmeldungZustand,
+    isStaerkeBekannt: lage.personalBekannt,
+    rueckmeldung: lage.rueckmeldungJeZeile,
+    hinweise: lage.hinweiseJeKey,
+    fristen,
+    treffer,
+    gewaehlt,
+    onOpen: (id) => adresse.open(`?einheit=${id}`),
+  };
+
+  const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material).staerke, [roh]);
+  const personen = imEinsatzUndVorOrt(
+    lage.personalBekannt ? roh.personal : undefined,
+    perioden.data,
+    jetztMs,
+  );
+  const standMs = gemeinsamerDatenstand(
+    lage.einheitenQuery.dataUpdatedAt,
+    lage.personalQuery.dataUpdatedAt,
+    lage.fahrzeugeQuery.dataUpdatedAt,
+    lage.materialQuery.dataUpdatedAt,
+    lage.abschnitteQuery.dataUpdatedAt,
+  );
+
+  const schreibGrund = (modul: ModulKey) =>
+    sprungGesperrt(modul)
+      ? KEINE_BERECHTIGUNG
+      : darfImEinsatzSchreiben(einsatz, modul)
+        ? undefined
+        : einsatzRechteGrund(einsatz, modul);
+  const bildenGrund = schreibGrund('einheiten');
+
+  const uebernahme = useLageberichtUebernahme(einsatzId, roh, beendete);
+  const { drucken, zustand: druck, wiederholen: ladeOrganisation } = useDrucken();
+  const alleListen = [
+    einheitenZustand,
+    lage.personalZustand,
+    lage.fahrzeugeZustand,
+    lage.materialZustand,
+    lage.abschnitteZustand,
+  ];
+  const berichtGrund =
+    schreibGrund('lageberichte') ??
+    modulSperre(
+      [
+        frei.einheiten === false && 'Einheiten',
+        frei.personal === false && 'Personal',
+        frei.fahrzeuge === false && 'Fahrzeuge',
+        frei.material === false && 'Material',
+        frei.abschnitte === false && 'Einsatzabschnitte',
+      ].filter((name) => name !== false),
+    ) ??
+    (alleListen.includes('fehler')
+      ? 'Nicht alle Listen geladen'
+      : alleListen.includes('laden')
+        ? 'Listen laden noch'
+        : uebernahme.isPending
+          ? 'Wird übernommen'
+          : undefined);
+
+  const angaben: SeitenAngaben = {
+    ...KRAEFTE_SEITE,
+    haupt: {
+      text: 'Einheit bilden',
+      onClick: () => setFenster({ art: 'bilden' }),
+      gesperrt: bildenGrund,
+    },
+    mehr: [
+      {
+        text: 'Personal holen',
+        onWahl: () => setFenster({ art: 'personal' }),
+        gesperrt: schreibGrund('personal'),
+      },
+      {
+        text: 'Drucken oder als PDF',
+        onWahl: () => drucken(),
+        gesperrt: druck === 'fehler' ? 'Organisation nicht geladen' : undefined,
+      },
+      ...(druck === 'fehler'
+        ? [{ text: 'Organisation erneut laden', onWahl: ladeOrganisation }]
+        : []),
+      {
+        text: 'In Lagebericht übernehmen',
+        onWahl: () => uebernahme.mutate(),
+        gesperrt: berichtGrund,
+      },
+      {
+        ...personenAnsicht,
+        gesperrt: modulSperre(frei.personal === false ? ['Personal'] : []) ?? undefined,
+      },
+      verlauf,
+    ],
+  };
+
+  const ladeNeu = () => {
+    if (gescheitert) wiederholen();
+    // Nur, was frei ist: `refetch` fragt auch eine abgeschaltete Liste ab.
+    if (frei.einheiten) void lage.einheitenQuery.refetch();
+    if (frei.personal) void lage.personalQuery.refetch();
+    if (frei.fahrzeuge) void lage.fahrzeugeQuery.refetch();
+    if (frei.material) void lage.materialQuery.refetch();
+    if (frei.abschnitte) void lage.abschnitteQuery.refetch();
+    if (frei.nachforderungen) void lage.nachforderungenQuery.refetch();
+  };
+  const fehlend = (
+    [
+      ['Einheiten', einheitenZustand],
+      ['Personal', lage.personalZustand],
+      ['Material', lage.materialZustand],
+      ['Einsatzabschnitte', lage.abschnitteZustand],
+      ['Nachforderungen', lage.erwartetZustand],
+    ] as const
+  ).filter(
+    (f): f is [(typeof f)[0], 'fehler' | 'gesperrt'] => f[1] === 'fehler' || f[1] === 'gesperrt',
+  );
+
+  const alleEinheiten = einheitZeilen(raster).filter((z) => z.einheitId !== null);
+  const offene = alleEinheiten.find((z) => z.einheitId === gewaehlt);
+  const isAufgeloesteBekannt = beendete.einheiten.data !== undefined;
+  const akteZustand: AbrufZustand =
+    einheitenZustand === 'daten' && !isAufgeloesteBekannt
+      ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
+      : einheitenZustand;
+  const isRueckmeldungOffen =
+    lage.rueckmeldungZustand === 'daten' && darfErfassungBeantragen(einsatz, 'meldungen');
+
+  const inhalt = (
+    <div className="ll-kraefte">
+      {uebernahme.error && (
+        <div className="ll-kraefte-zeile" role="alert">
+          <span>Nicht in den Lagebericht übernommen: {fehlerText(uebernahme.error)}</span>
+          <Taste onClick={() => uebernahme.mutate()}>Noch einmal</Taste>
+        </div>
+      )}
+      {isStandVeraltet(lage.einheitenQuery) && (
+        <Zustandszeile
+          zustand="alt"
+          text={`Stand ${zeitKurz(datenstandAufServeruhr(standMs), konventionen)}`}
+        />
+      )}
+      {fehlend.map(([text, zustand]) => (
+        <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
+      ))}
+      {fehlend.some(([, z]) => z === 'fehler') && (
+        <div>
+          <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
+        </div>
+      )}
+      {frage.size > 0 && !isLadend && (
+        <FrageZeile
+          text={frage.size === 1 ? FRAGE_WORT[[...frage][0]] : 'Mit Hinweisen'}
+          zustand={frageZustand ?? 'daten'}
+          zahl={
+            frage.has('erwartet')
+              ? [treffer?.nachforderungIds.size ?? 0, erwartetZeilen.length]
+              : [treffer?.einheitIds.size ?? 0, alleEinheiten.length]
+          }
+          onAlle={() => setFrage(null)}
+        />
+      )}
+      {(einheitenZustand === 'daten' || einheitenZustand === 'laden') && (
+        <KraefteTafel
+          frisch={tafel}
+          abschnitte={lage.abschnitteZustand}
+          isLadend={isLadend}
+          isLeer={
+            isOhneEinheit &&
+            tafel.spalten.length === 0 &&
+            !ohneBelegt(tafel.ohne, erwartetZeilen.length)
+          }
+          erwartet={erwartetZeilen}
+          onEintreffen={(id) => setFenster({ art: 'eintreffen', id })}
+          eintreffenGesperrt={schreibGrund('nachforderungen')}
+          einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {
+            einheiten: sprungGesperrt('einheiten'),
+            personal: sprungGesperrt('personal'),
+            fahrzeuge: sprungGesperrt('fahrzeuge'),
+            material: sprungGesperrt('material'),
+          })}
+          zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
+          lage={blockLage}
+          halten={fenster?.art === 'rueckmeldung' || fenster?.art === 'eintreffen'}
+        />
+      )}
+      {isOhneEinheit && (
+        <KraefteStart
+          einsatz={einsatz}
+          frei={frei}
+          lage={lage}
+          beendete={beendete}
+          onBilden={() => setFenster({ art: 'bilden' })}
+          onPersonal={() => setFenster({ art: 'personal' })}
+          onFahrzeuge={() => setFenster({ art: 'fahrzeuge' })}
+        />
+      )}
+      {!isLadend && <Beendete einsatzId={einsatzId} beendete={beendete} zeit={zeit} />}
+    </div>
+  );
+
+  return (
+    <>
+      <Seite
+        {...angaben}
+        adresse={adresse}
+        zeile={gewaehlt === null ? undefined : einheitZeileId(gewaehlt)}
+        inhalt={inhalt}
+        platz={
+          gewaehlt !== null && (
+            <EinheitAkte
+              key={`einheit-${gewaehlt}`}
+              einsatzId={einsatzId}
+              einheitId={gewaehlt}
+              zeile={offene}
+              aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)?.name}
+              abschnitt={abschnittJe.get(gewaehlt)?.name ?? null}
+              zustand={akteZustand}
+              lage={blockLage}
+              onRueckmeldung={
+                offene && isRueckmeldungOffen
+                  ? () =>
+                      setFenster({
+                        art: 'rueckmeldung',
+                        einheit: {
+                          einheitId: gewaehlt,
+                          bezeichnung: offene.bezeichnung,
+                          funkrufname: offene.funkrufname ?? null,
+                        },
+                      })
+                  : undefined
+              }
+            />
+          )
+        }
+      />
+      <KraefteDruck
+        einsatz={einsatz}
+        lage={lage}
+        zustand={einheitenZustand}
+        staerke={gesamt}
+        standMs={standMs}
+        zeit={zeit}
+      />
+      <RueckmeldungDialog
+        einsatzId={einsatzId}
+        einheit={fenster?.art === 'rueckmeldung' ? fenster.einheit : null}
+        einheiten={roh.einheiten}
+        abschnitte={roh.abschnitte}
+        ohneLagemeldungsart={nurErfassen(einsatz, 'meldungen')}
+        onSchliessen={closeFenster}
+      />
+      <EintreffenModal
+        einsatzId={einsatzId}
+        nachforderung={
+          (fenster?.art === 'eintreffen' &&
+            lage.nachforderungenDaten?.find((n) => n.id === fenster.id)) ||
+          null
+        }
+        onSchliessen={closeFenster}
+      />
+      {frei.personal === true && (
+        <PersonalDisponierenModal
+          offen={fenster?.art === 'personal'}
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          onSchliessen={closeFenster}
+        />
+      )}
+      {frei.fahrzeuge === true && (
+        <FahrzeugeDisponierenModal
+          offen={fenster?.art === 'fahrzeuge'}
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          onSchliessen={closeFenster}
+        />
+      )}
+      {!bildenGrund && (
+        <EinheitBildenDialog
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          offen={fenster?.art === 'bilden'}
+          onSchliessen={closeFenster}
+        />
+      )}
+    </>
+  );
+}
+
+const FRAGE_ZUSTAND = { laden: 'laedt', ...ZUSTAND } as const;
+
+/** Die Frage aus der Adresse, solange es keine Leiste gibt, die sie stellt. */
+function FrageZeile({
+  text,
+  zustand,
+  zahl: [passend, alle],
+  onAlle,
+}: {
+  text: string;
+  zustand: AbrufZustand;
+  zahl: [number, number];
+  onAlle: () => void;
+}) {
+  return (
+    <div className="ll-kraefte-zeile">
+      {zustand === 'daten' ? (
+        <span>
+          {text}: zeigt {passend} von {alle}
+        </span>
+      ) : (
+        <Zustandszeile zustand={FRAGE_ZUSTAND[zustand]} text={text} />
+      )}
+      <Taste onClick={onAlle}>Alle zeigen</Taste>
+    </div>
+  );
+}

@@ -162,8 +162,9 @@ export function useKraefteLage(
   );
   const personalZustand = zustandNachFreigabe(personalQuery, frei.personal, freigabenGescheitert);
   // Dienstzeiten (LLH-2501): Perioden und Grenzwerte der Einheiten.
+  const periodenZustand = zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert);
   const dienstZustand = schlechtesterZustand(
-    zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert),
+    periodenZustand,
     zustandNachFreigabe(grenzwerteQuery, frei.einheiten, freigabenGescheitert),
   );
   const erwartetZustand = zustandNachFreigabe(
@@ -291,6 +292,10 @@ export function useKraefteLage(
     rueckmeldungZustand,
     einheitenZustand,
     personalZustand,
+    fahrzeugeZustand: zustandNachFreigabe(fahrzeugeQuery, frei.fahrzeuge, freigabenGescheitert),
+    materialZustand: zustandNachFreigabe(materialQuery, frei.material, freigabenGescheitert),
+    abschnitteZustand: zustandNachFreigabe(abschnitteQuery, frei.abschnitte, freigabenGescheitert),
+    periodenZustand,
     dienstZustand,
     erwartetZustand,
     roh,
@@ -304,3 +309,5 @@ export function useKraefteLage(
     fragen,
   };
 }
+
+export type KraefteLage = ReturnType<typeof useKraefteLage>;

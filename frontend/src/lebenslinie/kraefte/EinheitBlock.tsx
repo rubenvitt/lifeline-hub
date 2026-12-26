@@ -1,0 +1,232 @@
+import type { ReactNode } from 'react';
+import type { AbrufZustand } from '../../api/abrufZustand';
+import type { Nachforderung } from '../../api/types';
+import type { ErwarteteZeile } from '../../kraefte/erwartet';
+import EinheitZeichen from '../../kraefte/EinheitZeichen';
+import { funkrufKurz } from '../../kraefte/meldebild/einheitenliste';
+import type { Hinweis } from '../../kraefte/meldebild/hinweise';
+import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
+import type { FrageTreffer } from '../../kraefte/tafel/fragen';
+import { Kennung, Klappe, Stand, Taste, Verweis } from '../bausteine';
+import {
+  auftragText,
+  erwartetText,
+  hasHandlungsbedarf,
+  hinweisTexte,
+  mittelText,
+  nachfahren,
+  NICHT_ERWARTET,
+  rueckmeldungText,
+  standText,
+  unbekanntText,
+  untereinheiten,
+} from './kraefteText';
+import { einheitZeileId } from './sprungziele';
+import '../bausteine/NurVorlesen.css';
+import './EinheitBlock.css';
+
+/** Was alle Blöcke der Tafel teilen. */
+export interface BlockLage {
+  /** Uhrzeit in der Schreibweise des Einsatzes. */
+  zeit: (utc: string) => string;
+  auftraege: AbrufZustand;
+  fahrzeuge: AbrufZustand;
+  rueckmeldungen: AbrufZustand;
+  isStaerkeBekannt: boolean;
+  /** Je Schlüssel der Zeile (`eh-6`). */
+  rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>;
+  hinweise: ReadonlyMap<string, readonly Hinweis[]>;
+  /** Frist der ersten Rückmeldung je Einheit, ab dem Eintreffen. */
+  fristen: ReadonlyMap<number, { faellig_at: string }>;
+  /** Was zur Frage passt; `null` ohne Frage. */
+  treffer: FrageTreffer | null;
+  /** Die Einheit im Seitenplatz. */
+  gewaehlt: number | null;
+  onOpen: (einheitId: number) => void;
+}
+
+/** So viele Hinweise stehen am Block, der Rest als Zahl. */
+const HINWEISE = 2;
+
+/** Ab der Fälligkeit mit Zeichen und Fläche, davor ruhig. */
+export function Faellig({ text, isFaellig }: { text: string; isFaellig: boolean }) {
+  return isFaellig ? <Stand art="handeln">{text}</Stand> : <>{text}</>;
+}
+
+/** „S4 11-1  S3 83-2“; ohne Freigabe oder Daten der Grund, nie „ohne Fahrzeug“. */
+export function Fahrzeuge({ zeile, zustand }: { zeile: RasterZeile; zustand: AbrufZustand }) {
+  if (zustand !== 'daten') return <>{unbekanntText('Fahrzeuge', zustand)}</>;
+  const fahrzeuge = (zeile.children ?? []).filter((z) => z.art === 'fahrzeug');
+  if (fahrzeuge.length === 0) return <>ohne Fahrzeug</>;
+  return fahrzeuge.map(({ key, bezeichnung, status }) => (
+    <span key={key} className="ll-einheit-fahrzeug">
+      {(status && 'code' in status && status.code) || status?.wort || 'ohne Status'}{' '}
+      <Kennung>{funkrufKurz(bezeichnung)}</Kennung>
+    </span>
+  ));
+}
+
+/** Kommt etwas, das zur Frage passt oder offen im Seitenplatz steht, unter dieser Einheit vor? */
+const hasGesuchtes = (zeile: RasterZeile, lage: BlockLage): boolean =>
+  untereinheiten(zeile).some(
+    (z) =>
+      z.einheitId === lage.gewaehlt ||
+      lage.treffer?.einheitIds.has(z.einheitId!) ||
+      hasGesuchtes(z, lage),
+  );
+
+interface EinheitBlockProps {
+  zeile: RasterZeile;
+  lage: BlockLage;
+  /** Steht in einer Spalte mit vielen Einheiten: kurz, solange hier nichts zu tun ist. */
+  isVoll?: boolean;
+}
+
+/** Eine Einheit auf der Tafel, darunter eingerückt, was ihr untersteht. */
+export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps) {
+  const einheitId = zeile.einheitId!;
+  const isKurz = isVoll && !hasHandlungsbedarf(zeile, lage);
+  const unter = untereinheiten(zeile);
+  const hinweise = hinweisTexte(lage.hinweise.get(zeile.key) ?? []);
+  const isGedaempft = lage.treffer !== null && !lage.treffer.einheitIds.has(einheitId);
+  const rueckmeldung = rueckmeldungText(
+    lage.rueckmeldung.get(zeile.key),
+    lage.fristen.get(einheitId)?.faellig_at,
+    lage.rueckmeldungen,
+    lage.zeit,
+  );
+  const liste = unter.length > 0 && (
+    <ul className="ll-einheiten">
+      {unter.map((z) => (
+        <EinheitBlock key={z.key} zeile={z} lage={lage} isVoll={isVoll} />
+      ))}
+    </ul>
+  );
+
+  return (
+    <li className="ll-einheit">
+      <div className="ll-einheit-zeilen" data-gedaempft={isGedaempft ? '' : undefined}>
+        <div className="ll-einheit-kopf">
+          <button
+            type="button"
+            id={einheitZeileId(einheitId)}
+            className="ll-einheit-name"
+            aria-current={lage.gewaehlt === einheitId ? 'true' : undefined}
+            onClick={() => lage.onOpen(einheitId)}
+          >
+            <EinheitZeichen tz={zeile.tz} ohneRahmen />
+            <span>{zeile.bezeichnung}</span>
+          </button>
+          <span className="ll-einheit-staerke">
+            <span className="ll-nur-vorlesen">Stärke </span>
+            {lage.isStaerkeBekannt ? (zeile.staerke?.gesamt ?? 0) : '—'}
+          </span>
+        </div>
+        <div className="ll-einheit-stand">
+          <span>
+            {standText(zeile.einheitStatus)}
+            {zeile.abgestelltAus && `, abgestellt aus ${zeile.abgestelltAus}`}
+          </span>
+          <span className="ll-einheit-auftrag">{auftragText(zeile.auftrag, lage.auftraege)}</span>
+        </div>
+        {!isKurz && (
+          <>
+            <div className="ll-einheit-fahrzeuge">
+              <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} />
+            </div>
+            {rueckmeldung.text !== NICHT_ERWARTET && (
+              <div className="ll-einheit-rueckmeldung">
+                <Faellig {...rueckmeldung} />
+              </div>
+            )}
+          </>
+        )}
+        {zeile.isNichtUebernommen && (
+          <div>
+            <Stand art="beachten">noch nicht übernommen</Stand>
+          </div>
+        )}
+        {!isKurz &&
+          hinweise.slice(0, HINWEISE).map((text) => (
+            <div key={text}>
+              <Stand art="beachten">{text}</Stand>
+            </div>
+          ))}
+        {!isKurz && hinweise.length > HINWEISE && (
+          <div className="ll-einheit-rueckmeldung">
+            {hinweise.length - HINWEISE === 1
+              ? '1 weiterer Hinweis'
+              : `${hinweise.length - HINWEISE} weitere Hinweise`}
+          </div>
+        )}
+      </div>
+      {isKurz && liste ? (
+        <Klappe titel="Untereinheiten" zahl={unter.length} offen={hasGesuchtes(zeile, lage)}>
+          {liste}
+        </Klappe>
+      ) : (
+        liste
+      )}
+    </li>
+  );
+}
+
+interface ErwartetBlockProps {
+  zeile: ErwarteteZeile<Nachforderung>;
+  lage: BlockLage;
+  onEintreffen: (nachforderungId: number) => void;
+  /** Warum das Eintreffen hier niemand eintragen kann. */
+  gesperrt?: string;
+}
+
+/** Was noch kommt: gestrichelt, denn es ist noch nicht da. */
+export function ErwartetBlock({ zeile, lage, onEintreffen, gesperrt }: ErwartetBlockProps) {
+  const { id } = zeile.nachforderung;
+  const isGedaempft = lage.treffer !== null && !lage.treffer.nachforderungIds.has(id);
+  return (
+    <li className="ll-erwartet">
+      <div className="ll-einheit-zeilen" data-gedaempft={isGedaempft ? '' : undefined}>
+        <div>
+          <Faellig {...erwartetText(zeile, lage.zeit)} />
+        </div>
+        <strong className="ll-erwartet-titel">{zeile.titel}</strong>
+        <div className="ll-einheit-rueckmeldung">{[...zeile.wer, zeile.stufe].join(', ')}</div>
+      </div>
+      <Taste gesperrt={gesperrt} onClick={() => onEintreffen(id)}>
+        Eintreffen eintragen
+      </Taste>
+    </li>
+  );
+}
+
+/** Personen, Fahrzeuge und Material ohne Einheit; `ziel` führt dorthin, wo sie eingeteilt werden. */
+export function NichtEingeteiltBlock({
+  zeile,
+  lage,
+  ziel,
+}: {
+  zeile: RasterZeile;
+  lage: BlockLage;
+  ziel: string | null;
+}): ReactNode {
+  const { treffer } = lage;
+  const passt = nachfahren(zeile).some(
+    (z) =>
+      treffer?.mittelKeys.has(z.key) ||
+      (z.art === 'person' && z.mittelId !== null && treffer?.personalIds.has(z.mittelId)),
+  );
+  return (
+    <li className="ll-einheit">
+      <div className="ll-einheit-zeilen" data-gedaempft={treffer && !passt ? '' : undefined}>
+        <strong className="ll-erwartet-titel">Nicht eingeteilt</strong>
+        <div>{mittelText(zeile)}</div>
+        {hinweisTexte(lage.hinweise.get(zeile.key) ?? []).map((text) => (
+          <div key={text}>
+            <Stand art="beachten">{text}</Stand>
+          </div>
+        ))}
+      </div>
+      {ziel && <Verweis ziel={ziel}>Einteilen</Verweis>}
+    </li>
+  );
+}

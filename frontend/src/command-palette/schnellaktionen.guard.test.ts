@@ -149,6 +149,8 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['unterkunftplanen', 'betreuung'],
   // Weiche der Kräfteübersicht (LLH-2543): liest `?ansicht=` für Tafel oder Personen.
   ['kraefteseite', 'kraefteuebersicht'],
+  // Im neuen Rahmen: Tafel oder eine der alten Ansichten (`isAlteKraefteAnsicht`).
+  ['kraefteweiche', 'kraefteuebersicht'],
 ]);
 
 /**

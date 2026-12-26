@@ -13,7 +13,8 @@ import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
-import { istKeyFreigegeben, modulAusPfad } from '../../einsatz/modulRegistry';
+import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
+import { NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
@@ -29,6 +30,7 @@ import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
+import { KraefteGerippe } from '../kraefte/KraefteGerippe';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
 import { Alarmzeile } from './Alarmzeile';
@@ -38,7 +40,7 @@ import { Einsatzmenue } from './Einsatzmenue';
 import { Kopf } from './Kopf';
 import { Modulblatt } from './Modulblatt';
 import { MehrAmHandy } from './MehrAmHandy';
-import { bereichVon, buildBereiche, NEUE_MODULE, type BereichKey } from './navigation';
+import { bereichVon, buildBereiche, isNeueSeite, type BereichKey } from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
@@ -55,6 +57,11 @@ import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
 
+/** Bisher ist die Kräftetafel die einzige neue Seite. */
+const NEUER_RAHMEN: NeuerRahmen = {
+  gerippe: (ort) => (isNeueSeite(ort) ? <KraefteGerippe /> : null),
+};
+
 /**
  * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Zeitlinie,
  * die Schreibzeile mit der Quittung und die Bereiche.
@@ -64,14 +71,16 @@ import './Rahmen.css';
  * (`lebenslinie/AGENTS.md`). Dasselbe gilt für die alten Bänder.
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
-  const modul = modulAusPfad(useLocation().pathname);
+  const isNeu = isNeueSeite(useLocation());
   const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
-    <SeiteProvider isNeu={modul !== null && NEUE_MODULE.has(modul.key)}>
-      <EntwurfsDateienContext value={entwurfsDateien}>
-        <RahmenMitSeite einsatzId={einsatzId} />
-      </EntwurfsDateienContext>
-    </SeiteProvider>
+    <NeuerRahmenContext value={NEUER_RAHMEN}>
+      <SeiteProvider isNeu={isNeu}>
+        <EntwurfsDateienContext value={entwurfsDateien}>
+          <RahmenMitSeite einsatzId={einsatzId} />
+        </EntwurfsDateienContext>
+      </SeiteProvider>
+    </NeuerRahmenContext>
   );
 }
 

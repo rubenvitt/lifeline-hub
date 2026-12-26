@@ -83,8 +83,28 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/nurAnsicht',
-    namen: ['spiegelGrund'],
-    grund: 'Ein Wortlaut für „hier gesperrt, dort wird geführt“, ohne Oberfläche. Bleibt.',
+    namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund'],
+    grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/useZuflussSchleuse',
+    namen: ['useZuflussSchleuse', 'useZuflussSteuerung'],
+    grund: 'Hält eine Liste an, solange jemand auf ihr zielt; ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/Datenstand',
+    namen: ['gemeinsamerDatenstand'],
+    grund: 'Der älteste Teil gilt als Stand der ganzen Seite; nur die Regel. Bleibt.',
+  },
+  {
+    pfad: 'components/druck/useDrucken',
+    namen: ['useDrucken'],
+    grund: 'Druckt erst mit geladener Organisation, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/druck/Druckkopf',
+    namen: ['default'],
+    grund: 'Ein Druckkopf für jedes Papier, am Schirm unsichtbar. Bleibt bis zum neuen Druck.',
   },
   {
     pfad: 'pages/einstellungen/HelferAlarmDialog',

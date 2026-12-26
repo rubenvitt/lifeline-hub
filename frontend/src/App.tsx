@@ -98,6 +98,7 @@ import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
+import KraefteWeiche from './pages/KraefteWeiche';
 import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -251,7 +252,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
     </Suspense>
   ),
   // Tafel (nachgeladen, mit Gerippe) oder Ansicht „Personen“ (LLH-2543): `KraefteSeite` wählt.
-  kraefteuebersicht: <KraefteSeite />,
+  // Im neuen Rahmen die Tafel der „Lebenslinie“, auch unter der Adresse einer Einheit.
+  kraefteuebersicht: <KraefteWeiche alt={<KraefteSeite />} />,
   gefahrenzonen: <GefahrenPage />,
 };
 
@@ -615,7 +617,10 @@ export const appRouten = createRoutesFromElements(
                 </DruckVorschau>
               }
             />
-            <Route path="einheiten/:einheitId" element={<EinheitDetailPage />} />
+            <Route
+              path="einheiten/:einheitId"
+              element={<KraefteWeiche alt={<EinheitDetailPage />} />}
+            />
             {/* Einheit aus Vorlage bilden (LLH-1049): Ziel des Dialogs „Einheit bilden“. */}
             <Route path="einheiten/aus-vorlage/:vorlageId" element={<EinheitAusVorlagePage />} />
             {/* Personenansicht einer Einsatzkraft (LLH-1060); `?personal=` bleibt Zeilenmarke der Liste. */}

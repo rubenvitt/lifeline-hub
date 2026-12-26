@@ -1,0 +1,190 @@
+/* Einheiten auf der Tafel: kein Kasten, nur Abstand und eine Linie dazwischen. */
+.ll-einheiten {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-einheit {
+  min-width: 0;
+}
+
+.ll-einheit + .ll-einheit {
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Was unter einer Einheit steht, ist eingerückt und bekommt keine eigene Linie. */
+.ll-einheit .ll-einheiten {
+  padding-inline-start: calc(var(--ll-b) * 1.1);
+}
+
+.ll-einheit .ll-einheiten > .ll-einheit {
+  border: 0;
+}
+
+.ll-einheit .ll-klappe {
+  border: 0;
+}
+
+.ll-einheit .ll-klappe-inhalt {
+  padding: 0;
+}
+
+.ll-einheit-zeilen {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.15);
+  min-width: 0;
+  padding: calc(var(--ll-b) * 0.2) calc(var(--ll-b) * 0.6) calc(var(--ll-b) * 0.6);
+  overflow-wrap: anywhere;
+}
+
+.ll-erwartet > .ll-einheit-zeilen {
+  padding: 0;
+}
+
+/* Das Ziel ist so hoch wie die Hand es braucht. Der Name steht unten darin: So gehört er sichtbar zu
+   seinen Zeilen, und der Abstand liegt zwischen den Einheiten. */
+.ll-einheit-kopf {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+}
+
+.ll-einheit-zeilen:has([aria-current]) {
+  background: var(--ll-wahl);
+}
+
+.ll-einheit-name {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-einheit-name > :last-child {
+  min-width: 0;
+}
+
+.ll-einheit-name > :first-child {
+  flex: none;
+}
+
+.ll-einheit-name:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ll-einheit-name:hover > :last-child {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.ll-einheit-staerke {
+  position: relative;
+  flex: none;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.ll-einheit-stand > span {
+  display: block;
+}
+
+/* Ein langer Auftrag nimmt der Tafel nicht die Übersicht; ganz steht er in der Akte. */
+.ll-einheit-stand > .ll-einheit-auftrag {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ll-einheit-auftrag,
+.ll-einheit-fahrzeuge,
+.ll-einheit-rueckmeldung {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-fahrzeug {
+  color: var(--ll-text);
+}
+
+.ll-einheit-fahrzeuge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--ll-b) * 0.8);
+}
+
+.ll-einheit-zeilen .ll-stand {
+  flex: initial;
+  overflow-wrap: anywhere;
+}
+
+/* Passt nicht zur Frage: nur die Farbe tritt zurück, damit alles lesbar bleibt. */
+.ll-einheit-zeilen[data-gedaempft],
+.ll-einheit-zeilen[data-gedaempft] :is(.ll-einheit-name, .ll-einheit-fahrzeug) {
+  color: var(--ll-neben);
+  font-weight: 400;
+}
+
+.ll-einheit-zeilen[data-gedaempft] .ll-einheit-staerke {
+  font-weight: 400;
+}
+
+/* Gestrichelt heißt „noch nicht da“. */
+.ll-erwartete {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+.ll-erwartet {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.4);
+  justify-items: start;
+  padding: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
+  border: 1px dashed var(--ll-rand);
+}
+
+.ll-einheit-gerippe {
+  height: calc(var(--ll-ziel) + var(--ll-b) * 4);
+  background: linear-gradient(var(--ll-hoch), var(--ll-hoch)) no-repeat calc(var(--ll-b) * 0.6)
+    center / 60% calc(var(--ll-b) * 0.8);
+}
+
+/* Untereinander gelesen, am Handy: Name und Stärke, darunter Stand und Fälligkeit. */
+@container (max-width: 559.98px) {
+  .ll-einheit-zeilen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--ll-b) * 0.15) calc(var(--ll-b) * 0.8);
+  }
+
+  .ll-einheit-zeilen > * {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+
+  .ll-einheit-zeilen > :is(.ll-einheit-stand, .ll-einheit-rueckmeldung) {
+    flex: 0 1 auto;
+  }
+
+  .ll-einheit-stand > .ll-einheit-auftrag,
+  .ll-einheit-zeilen > .ll-einheit-fahrzeuge {
+    display: none;
+  }
+}

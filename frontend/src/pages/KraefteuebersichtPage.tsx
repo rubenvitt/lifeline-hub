@@ -203,6 +203,7 @@ export default function KraefteuebersichtPage() {
     personalBekannt,
     auftraegeZustand,
     rueckmeldungZustand,
+    periodenZustand,
     erwartetZustand,
     roh,
     raster,
@@ -290,7 +291,6 @@ export default function KraefteuebersichtPage() {
 
   const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material), [roh]);
 
-  const periodenZustand = zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert);
   // „Im Einsatz“ je Einheit für den Druck des Meldeblatts.
   const grenzwerte = grenzwerteQuery.data;
   const imEinsatzJeEinheit = useMemo(() => {

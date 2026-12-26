@@ -1,0 +1,241 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  bereiteMessungVor,
+  ladeInUmstaenden,
+  messeSeite,
+  messeStand,
+  type Umstaende,
+} from './lebenslinie-kern';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+
+// Die Kräftetafel des neuen Rahmens (`src/lebenslinie/kraefte/`) im echten Browser: Maße in jeder
+// Hand, 60 Einheiten, ein Name mit 80 Zeichen, die Links der alten Seiten. Was in welchem Fall im
+// Block steht, prüft Vitest.
+//
+// Mutationsproben, je einmal rot gesehen:
+//  • Name in `EinheitBlock.css` 1 px niedriger → „Zielhöhe … 35 statt 36“
+//  • ohne `overflow-wrap` an `.ll-einheit-zeilen` → „Ragt hinaus“
+//  • ohne `min-width` an `.ll-ort-knopf` → „Zielbreite … „Kräfte“: 55 statt 72“
+//  • ohne `padding-block-start` am Kopf der Akte → „Abstand … „‹ zurück“: 8.6 statt 10“
+//  • ohne „Mehr“ am Gerippe → „Summe 0.11“ (Verschiebung, 390 mit Handschuh)
+
+// 80 Zeichen ohne Lücke: Nur so bricht nichts von selbst.
+const LANG = 'KatastrophenschutzbetreuungsverpflegungsunterstützungseinsatzgruppeNordrheinWest';
+const ABSCHNITTE = ['Sanitätsdienst', 'Betreuung', 'Technische Einsatzleitung und Logistik'];
+let einsatzId: string;
+let voll: string;
+let konto: { benutzername: string; passwort: string };
+let sanZug: number;
+let betreuung: number;
+/** Je Einsatz die Einheit, deren Rückmeldung überfällig ist. */
+const ueberfaellig = new Map<string, number>();
+
+const wireAb = (minuten: number) =>
+  new Date(Date.now() + minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await browser.newPage();
+  const post = async (pfad: string, data: object) => {
+    const r = await page.request.post(pfad, { data });
+    expect(r.ok(), `${pfad}: ${await r.text()}`).toBe(true);
+    return ((await r.json()) as { id: number }).id;
+  };
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const neu = await benutzerAnlegen(page, 'fuehrungskraft');
+  const addUebung = async (bezeichnung: string) => {
+    const id = String(await post('/api/incidents', { bezeichnung, einsatzart: 'uebung' }));
+    await mitgliedEintragen(page, id, neu.id, 'fuehrungspersonal');
+    const sektoren: number[] = [];
+    for (const name of ABSCHNITTE)
+      sektoren.push(await post(`/api/incidents/${id}/sectors`, { name }));
+    return { id, sektoren };
+  };
+
+  const klein = await addUebung('Übung Kräftetafel');
+  einsatzId = klein.id;
+  betreuung = klein.sektoren[1];
+  const basis = `/api/incidents/${einsatzId}`;
+  sanZug = await post(`${basis}/units`, { name: 'San-Zug 6', abschnitt_id: klein.sektoren[0] });
+  await post(`${basis}/units/${sanZug}/timeline`, {
+    art: 'eintreffen',
+    zeitpunkt_at: wireAb(-180),
+  });
+  await post(`${basis}/units`, { name: 'Trupp Süd', ueber_einheit_id: sanZug });
+  await post(`${basis}/units`, { name: LANG, abschnitt_id: betreuung });
+  await post(`${basis}/units`, { name: 'Rettungsstaffel' });
+  const wagen = await post(`${basis}/vehicles`, { adhoc: { funkrufname: '83-1' } });
+  const zugeordnet = await page.request.put(`${basis}/units/${sanZug}/vehicles/${wagen}`);
+  expect(zugeordnet.ok(), await zugeordnet.text()).toBe(true);
+  await post(`${basis}/tasks`, {
+    auftrag_text: 'Zelte aufbauen und die Verletztensammelstelle an der Halle übernehmen',
+    empfaenger: [{ empfaenger_typ: 'einheit', einheit_id: sanZug }],
+  });
+  const nf = await post(`${basis}/resource-requests`, {
+    art: 'RTW',
+    anzahl: 2,
+    adressat_kategorie: 'leitstelle',
+  });
+  await post(`${basis}/resource-requests/${nf}/commitment`, { rufnamen: ['83-7', '83-8'] });
+  ueberfaellig.set(einsatzId, sanZug);
+
+  const gross = await addUebung('Übung Kräftetafel voll');
+  voll = gross.id;
+  for (let nr = 1; nr <= 60; nr += 1) {
+    const einheit = await post(`/api/incidents/${voll}/units`, {
+      name: `Einheit ${nr}`,
+      abschnitt_id: gross.sektoren[nr % 3],
+    });
+    if (nr === 17) ueberfaellig.set(voll, einheit);
+  }
+
+  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  konto = neu;
+  await benachrichtigungenQuittieren(konto);
+  await page.close();
+});
+
+/** Rückmeldefristen entstehen mit der Zeit; hier steht je Einsatz eine abgelaufene da. */
+test.beforeEach(async ({ page }) => {
+  await bereiteMessungVor(page);
+  await page.route('**/reports/check-ins', (route) => {
+    const id = /incidents\/(\d+)\//.exec(route.request().url())![1];
+    return route.fulfill({
+      json: {
+        abschnitte: [],
+        einheiten: [
+          {
+            bezug_id: ueberfaellig.get(id),
+            meldung_id: 1,
+            lfd_nr: 1,
+            ereigniszeit: wireAb(-130),
+            faellig_at: wireAb(-10),
+            inhalt: 'Lage unverändert',
+            meldeweg: 'funk',
+            ruht: false,
+          },
+        ],
+        frist_min: 120,
+        seit_eintreffen: [],
+      },
+    });
+  });
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+});
+
+const kraefte = (id: string, rest = 'kraefteuebersicht') => `/einsaetze/${id}/${rest}`;
+const einheit = (page: Page, name: string) =>
+  page.locator('.ll-tafel').getByRole('button', { name, exact: true });
+const spalte = (page: Page, titel: string) => page.locator('.ll-tafel').getByLabel(titel);
+/** Erst mit ihr stehen alle Listen, die Verschiebung zählt sonst das Gerippe mit. */
+const waitForTafel = (page: Page) =>
+  expect(page.getByText(/\d{4}, fällig seit/).first()).toBeVisible();
+
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 390, hand: 'handschuh', licht: 'nacht' },
+  { breite: 820, hand: 'hand', licht: 'daemmerung' },
+  { breite: 1280, hand: 'handschuh', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'daemmerung' },
+] satisfies Umstaende[])
+  test(`Tafel und Akte halten ihre Maße: ${u.breite}, ${u.hand}, ${u.licht}`, async ({ page }) => {
+    await ladeInUmstaenden(page, kraefte(einsatzId), u);
+    await expect(einheit(page, 'San-Zug 6')).toBeVisible();
+    await waitForTafel(page);
+    await messeSeite(page, u, 'Kräftetafel');
+    await einheit(page, LANG).click();
+    await expect(page.locator('.ll-akte')).toContainText(LANG);
+    await messeStand(page, u, 'Kräftetafel mit Akte');
+  });
+
+test('60 Einheiten: kurz, nur die fällige ganz; keine Zahl steht vor den Daten da', async ({
+  page,
+}) => {
+  const u: Umstaende = { breite: 1440, hand: 'maus', licht: 'tag' };
+  await ladeInUmstaenden(page, kraefte(voll), u);
+  await expect(einheit(page, 'Einheit 17')).toBeVisible();
+  await waitForTafel(page);
+  await expect(page.locator('.ll-einheit')).toHaveCount(60);
+  const hoehe = async (name: string) =>
+    (await page
+      .locator('.ll-einheit')
+      .filter({ has: page.getByRole('button', { name, exact: true }) })
+      .boundingBox())!.height;
+  expect(await hoehe('Einheit 17')).toBeGreaterThan((await hoehe('Einheit 20')) + 20);
+  await messeStand(page, u, 'Kräftetafel mit 60 Einheiten');
+});
+
+test('Öffnen und Schließen der Akte lässt die Tafel stehen und gibt den Fokus zurück', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, kraefte(voll), { breite: 1440, hand: 'maus', licht: 'tag' });
+  await waitForTafel(page);
+  const name = einheit(page, 'Einheit 40');
+  await name.scrollIntoViewIfNeeded();
+  const vorher = await page.evaluate(() => window.scrollY);
+  await name.click();
+  const akte = page.locator('.ll-akte');
+  await expect(akte).toContainText('Einheit 40');
+  await akte.getByRole('button', { name: 'Schließen' }).click();
+  await expect(akte).toHaveCount(0);
+  await expect(name).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(vorher);
+});
+
+test.describe('Links der alten Seiten', () => {
+  const u: Umstaende = { breite: 390, hand: 'hand', licht: 'tag' };
+
+  test('die Adresse einer Einheit öffnet ihre Akte, „zurück“ steht auf der Tafel', async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(einsatzId, `einheiten/${sanZug}`), u);
+    const akte = page.locator('.ll-akte');
+    await expect(akte).toContainText('San-Zug 6');
+    await akte.getByRole('button', { name: /zurück/i }).click();
+    await expect(einheit(page, 'San-Zug 6')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('„Einheit öffnen“ und ein Link auf einen Reiter zeigen die alte Seite', async ({ page }) => {
+    await ladeInUmstaenden(page, kraefte(einsatzId, `kraefteuebersicht?einheit=${sanZug}`), u);
+    await page.getByRole('link', { name: 'Einheit öffnen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /San-Zug 6/ })).toBeVisible();
+    await expect(page.locator('.ll-akte')).toHaveCount(0);
+    await page.goto(kraefte(einsatzId, `einheiten/${sanZug}?reiter=material`));
+    await expect(page.getByRole('heading', { level: 1, name: /San-Zug 6/ })).toBeVisible();
+  });
+
+  test('Abschnitt und erwartete Kräfte stehen unter dem Kopf im Bild', async ({ page }) => {
+    for (const [suche, titel] of [
+      [`filter_abschnitt=${betreuung}`, 'Betreuung'],
+      ['erwartet=1', 'Neu / ohne Abschnitt'],
+    ]) {
+      await ladeInUmstaenden(page, kraefte(einsatzId, `kraefteuebersicht?${suche}`), u);
+      await expect(page).toHaveURL(/kraefteuebersicht$/);
+      const ziel = titel === 'Betreuung' ? spalte(page, titel) : page.locator('#kraefte-erwartet');
+      await expect(ziel).toBeInViewport();
+      const kopf = (await page.locator('.ll-rahmen-oben').boundingBox())!;
+      const box = (await ziel.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(kopf.y + kopf.height - 1);
+    }
+  });
+
+  test('eine Frage dämpft, was nicht zu ihr passt, und „Alle zeigen“ hebt es auf', async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(einsatzId, 'kraefteuebersicht?frage=rueckmeldung'), u);
+    await expect(page.getByText(/zeigt 1 von 4/)).toBeVisible();
+    await expect(page.locator('.ll-einheit-zeilen[data-gedaempft]').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Alle zeigen' }).click();
+    await expect(page.locator('[data-gedaempft]')).toHaveCount(0);
+    await expect(page).toHaveURL(/kraefteuebersicht$/);
+  });
+});

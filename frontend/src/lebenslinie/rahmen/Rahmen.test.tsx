@@ -76,8 +76,8 @@ function NeueSeite() {
   return <Link to="/einsaetze/7/etb">Zum ETB</Link>;
 }
 
-async function renderRahmen(route = '/einsaetze/7/etb') {
-  const ergebnis = renderMitProviders(
+const renderNur = (route: string) =>
+  renderMitProviders(
     <ThemeModeProvider>
       <CommandPaletteProvider>
         <Routes>
@@ -90,6 +90,9 @@ async function renderRahmen(route = '/einsaetze/7/etb') {
     </ThemeModeProvider>,
     { route },
   );
+
+async function renderRahmen(route = '/einsaetze/7/etb') {
+  const ergebnis = renderNur(route);
   await waitFor(() => expect(kopf()).toHaveTextContent('Starkregen'));
   await screen.findByRole('link', { name: /^Zum / });
   return ergebnis;
@@ -294,6 +297,24 @@ describe('Alte und neue Seite', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Zum ETB' }));
     expect(await screen.findByTestId('seite')).toBeInTheDocument();
     expect(kopf()).toHaveAttribute('data-licht', 'daemmerung');
+  });
+
+  it('solange die Freigaben laden, steht an der Stelle einer neuen Seite schon ihr Gerippe', async () => {
+    let answer = () => {};
+    const wait = new Promise<void>((r) => (answer = r));
+    server.use(
+      http.get('/api/incidents/7/module-access', async () => {
+        await wait;
+        return HttpResponse.json(freigabenFixture());
+      }),
+    );
+    const { unmount } = renderNur('/einsaetze/7/kraefteuebersicht');
+    // Mit Titel und Tasten: Kämen sie nach, rückte die Seite.
+    expect(await screen.findByRole('button', { name: /Einheit bilden/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mehr' })).toBeInTheDocument();
+    answer();
+    await screen.findByRole('link', { name: /^Zum / });
+    unmount();
   });
 
   it('ohne Modulfreigaben steht eine Warnung mit „Erneut abrufen“, die Module bleiben', async () => {
