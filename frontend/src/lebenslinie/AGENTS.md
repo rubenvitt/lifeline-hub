@@ -188,8 +188,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     in der Zeile oder nirgends steht (`isFokusFrei`). Die eigene Prüfung vor dem Senden darf ihn setzen.
   - **Eine Antwort schließt nur das eigene Blatt**, nie eines, das inzwischen aufging.
   - **Eine Ablehnung steht, wo die Zeile zu ist, an der Taste** (Dreieck und Rahmen in
-    `rottext`, Name „Entwurf nicht eingetragen“; ein begonnener Entwurf hat den Rahmen in `text`), bis jemand den Eintrag ändert oder noch einmal sendet. Die Quittung mit dem Grund geht nach zehn
-    Sekunden; danach sagte sonst niemand, dass er nicht ankam.
+    `rottext`, Name „Entwurf nicht eingetragen“; ein begonnener Entwurf hat den Rahmen in `text`), bis
+    jemand den Eintrag ändert oder noch einmal sendet, auch im ETB. Die Quittung mit dem Grund geht
+    nach zehn Sekunden; danach sagte sonst niemand, dass er nicht ankam. Der Rahmen hält sie je Entwurf
+    (`useAblehnungen.ts`), denn auf Seiten ohne die Zeile gibt es diese nicht. Nach einem Neuladen
+    steht der Entwurf als begonnen da.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).

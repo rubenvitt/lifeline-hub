@@ -42,6 +42,7 @@ import { useOpenAkte } from './PlatzContext';
 import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
+import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
@@ -96,6 +97,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const { blatt, toggle, close } = useBlaetter(rahmen);
   const openAkte = useOpenAkte();
   const [schreibStand, setSchreibStand] = useState<SchreibStand>('leer');
+  const ablehnungen = useAblehnungen();
   const [hasHelferAlarm, setHasHelferAlarm] = useState(false);
   useRaeumeVerlassene(einsatzId);
   useEffect(() => {
@@ -313,6 +315,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                   {einsatz && ort && (
                     <Schreibzeile
                       einsatz={einsatz}
+                      ablehnungen={ablehnungen}
                       form={hasReihe ? 'reihe' : 'blatt'}
                       isStaendig={isStaendig}
                       knopf={isEintragenOffen ? blatt.knopf : null}

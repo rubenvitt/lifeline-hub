@@ -30,6 +30,7 @@ import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
+import type { Ablehnungen } from './useAblehnungen';
 import { describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
 
 export type SchreibFeld = 'zeit' | Seite | 'text';
@@ -46,8 +47,6 @@ export const hasText = (stand: SchreibStand): boolean => stand === 'text' || sta
 interface Fehler {
   feld: SchreibFeld;
   text: string;
-  /** Vom Server. Seit dem Druck ist Zeit vergangen: Der Fokus kann längst woanders arbeiten. */
-  isAbgelehnt?: boolean;
 }
 
 const NAME: Record<Seite, string> = { von: 'Von', an: 'An' };
@@ -60,11 +59,14 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
  */
 export function useSchreibzeile({
   einsatz,
+  ablehnungen,
   felder,
   isFokusFrei,
   onEingetragen,
 }: {
   einsatz: EinsatzAnzeige;
+  /** Was der Server nicht annahm. Es überdauert die Zeile. */
+  ablehnungen: Ablehnungen;
   /** Die Eingabefelder, für den Fokus. Ohne sie ist die Zeile zu. */
   felder: RefObject<Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>>;
   /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
@@ -92,7 +94,12 @@ export function useSchreibzeile({
   const [bearbeitet, setBearbeitet] = useState<Seite | null>(null);
   /** Was beim Betreten in „Von“ oder „An“ stand: Nur ein neuer Wert gilt als verwendet. */
   const vorher = useRef<string | undefined>(undefined);
-  const [fehler, setFehler] = useState<Fehler | null>(null);
+  /** Von der eigenen Prüfung vor dem Senden. Was der Server ablehnt, steht in `ablehnungen`. */
+  const [pruefung, setPruefung] = useState<Fehler | null>(null);
+  const grund = ablehnungen.findGrund(id, werte);
+  const fehler: Fehler | null = pruefung ?? (grund === null ? null : { feld: 'text', text: grund });
+  /** Die wievielte Ablehnung in dieser Zeile, für den Fokus. */
+  const [ablehnungNr, setAblehnungNr] = useState(0);
   const [isUnterwegs, setIsUnterwegs] = useState(false);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Rendern. */
   const unterwegs = useRef(false);
@@ -110,20 +117,27 @@ export function useSchreibzeile({
   const isZeitOffen = zeitRoh !== null && zeitRoh.id === id;
 
   const focus = (feld: SchreibFeld) => felder.current[feld]?.focus({ preventScroll: true });
-  const showFehler = useEffectEvent(({ feld, isAbgelehnt }: Fehler) => {
-    if (!isAbgelehnt || isFokusFrei()) focus(feld);
-  });
+  const showPruefung = useEffectEvent(({ feld }: Fehler) => focus(feld));
   // Ein Feld kann erst mit diesem Fehler dazukommen.
   useEffect(() => {
-    if (fehler) showFehler(fehler);
-  }, [fehler]);
+    if (pruefung) showPruefung(pruefung);
+  }, [pruefung]);
+  // Seit dem Druck ist Zeit vergangen: Der Fokus kann längst woanders arbeiten.
+  const showAblehnung = useEffectEvent(() => {
+    if (isFokusFrei()) focus('text');
+  });
+  // Nur wenn sie gerade eintrifft: Von einer anderen Seite zurück nimmt die Zeile den Fokus nicht.
+  useEffect(() => {
+    if (ablehnungNr > 0) showAblehnung();
+  }, [ablehnungNr]);
 
   const change = (
     neu: Partial<Omit<EntwurfWerte, 'metadaten'>> & { metadaten?: MetadatenWerte },
   ) => {
     if (!id || unterwegs.current) return;
     dismissQuittung?.();
-    setFehler(null);
+    setPruefung(null);
+    ablehnungen.forget(id);
     entwuerfe.entwurfAktualisieren(id, {
       ...werte,
       ...neu,
@@ -170,7 +184,7 @@ export function useSchreibzeile({
     merkeZuletzt(KONTEXT_FUNKRUFNAME, vorher.current);
   };
 
-  const halt = (feld: SchreibFeld, text: string) => setFehler({ feld, text });
+  const halt = (feld: SchreibFeld, text: string) => setPruefung({ feld, text });
 
   const submit = async () => {
     if (!id || unterwegs.current) return;
@@ -215,7 +229,8 @@ export function useSchreibzeile({
     learnSeite();
     unterwegs.current = true;
     setIsUnterwegs(true);
-    setFehler(null);
+    setPruefung(null);
+    ablehnungen.forget(id);
     try {
       const eintrag = await erfassen({
         ...baueEintrag({ inhalt: inhalt.trim(), typ, metadaten: wirksam, jetztIso }),
@@ -237,10 +252,12 @@ export function useSchreibzeile({
       onEingetragen();
     } catch (e) {
       // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
-      if (e instanceof ApiError && e.status === 409) await entwuerfe.entwurfNeuAusweisen(id);
-      const grund = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
-      setFehler({ feld: 'text', text: grund, isAbgelehnt: true });
-      if (!felder.current.text) melde({ text: grund });
+      const neueId =
+        e instanceof ApiError && e.status === 409 ? await entwuerfe.entwurfNeuAusweisen(id) : null;
+      const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
+      ablehnungen.remember(neueId ?? id, werte, ablehnung);
+      setAblehnungNr((nr) => nr + 1);
+      if (!felder.current.text) melde({ text: ablehnung });
     } finally {
       unterwegs.current = false;
       setIsUnterwegs(false);
@@ -250,7 +267,7 @@ export function useSchreibzeile({
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
-  const stand: SchreibStand = fehler?.isAbgelehnt
+  const stand: SchreibStand = grund
     ? 'abgelehnt'
     : inhalt.trim()
       ? 'text'

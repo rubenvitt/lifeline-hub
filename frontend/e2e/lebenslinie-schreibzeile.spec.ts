@@ -435,6 +435,27 @@ for (const fall of FAELLE.filter((f) =>
     if (!fall.linie && fall.width < 1366) expect.soft(marke.zeichen, 'Zeichen').toEqual([23, 23]);
   });
 
+test('abgelehnt, während das ETB offen ist: Danach steht es an der Taste', async ({ page }) => {
+  await open(page, 'einsatzdaten', TABLET);
+  await openFelder(page, TABLET);
+  await von(page).fill('EA Nord');
+  await text(page).fill('Zu spät');
+  const { isGefragt, release } = await holdAblehnung(page, 'Der Einsatz ist abgeschlossen');
+  await senden(page).click();
+  await isGefragt;
+  const module = page.locator('.ll-ort');
+  await module.getByRole('link', { name: 'ETB', exact: true }).click();
+  // Dort steht derselbe Entwurf in der Erfassung des Tagebuchs.
+  await expect(page.locator('.etb-erfassung-sticky textarea').first()).toHaveValue('Zu spät');
+  release();
+  await expect(quittung(page)).toHaveText('Nicht eingetragen: Der Einsatz ist abgeschlossen');
+  await module.getByRole('link', { name: 'Einsatzdaten', exact: true }).click();
+  await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
+  await oeffner(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
+  await expect(text(page)).toHaveValue('Zu spät');
+});
+
 test('ohne Netz vorgemerkt, nach der Rückkehr einmal im ETB', async ({ page, context }) => {
   const inhalt = 'Damm hält ohne Netz';
   await open(page, 'einsatzdaten', RECHNER);

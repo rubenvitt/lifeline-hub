@@ -74,7 +74,7 @@ beforeEach(async () => {
 });
 afterEach(() => setzeOnline(true));
 
-const NAV = ['material', 'personen', 'chat', 'infotelefon', 'etb', 'einstellungen'];
+const NAV = ['einsatzdaten', 'material', 'personen', 'chat', 'infotelefon', 'etb', 'einstellungen'];
 
 function AlteSeite() {
   return (
@@ -550,6 +550,94 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     expect(blaue()).toEqual(['Eintragen']);
     await userEvent.type(await text(), '!');
     expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+  });
+
+  describe('abgelehnt und auf einer Seite ohne die Zeile gewesen', () => {
+    const NICHT = 'Eintragen, Entwurf nicht eingetragen';
+    const send = async () => {
+      setzeViewportBreite(390);
+      await renderRahmen();
+      await userEvent.click(await oeffner());
+      await userEvent.type(await von(), 'EA Nord');
+      await userEvent.type(await text(), 'Zu spät');
+      await userEvent.click(taste());
+      await waitFor(() => expect(gesendet).toHaveLength(1));
+      await userEvent.keyboard('{Escape}');
+    };
+    const away = async (modul = 'etb') => {
+      await go(modul);
+      await waitFor(() =>
+        expect(document.querySelector('[data-ll-oeffnet="eintragen"]')).toBeNull(),
+      );
+    };
+
+    it.each([
+      ['etb', 422, 'Einsatz abgeschlossen'],
+      ['einstellungen', 403, 'Keine Berechtigung'],
+      // Dabei bekommt der Entwurf eine neue Kennung.
+      ['etb', 409, 'Kennung schon vergeben'],
+    ])('trifft die Ablehnung erst dort ein (%s, %i), steht sie danach', async (modul, ...fall) => {
+      const release = holdAntwort(reject(...fall));
+      await send();
+      await away(modul);
+      await release();
+      await waitFor(() => expect(steht()).toHaveTextContent(`Nicht eingetragen: ${fall[1]}`));
+      await go('material');
+      await waitFor(async () => expect(await oeffner()).toHaveAccessibleName(NICHT));
+      await userEvent.click(await oeffner());
+      expect(screen.getByRole('alert')).toHaveTextContent(`Nicht eingetragen: ${fall[1]}`);
+      expect(await text()).toHaveValue('Zu spät');
+
+      // Geändert ist sie vergessen, auch nach dem nächsten Weg dorthin.
+      await userEvent.type(await text(), '!');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await away(modul);
+      await go('material');
+      await waitFor(async () =>
+        expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen'),
+      );
+    });
+
+    it('noch einmal gesendet, steht sie nicht mehr da', async () => {
+      antworte = (nr) => (nr === 1 ? reject(422, 'Einsatz abgeschlossen')() : undefined);
+      await send();
+      await away();
+      await go('material');
+      await waitFor(async () => expect(await oeffner()).toHaveAccessibleName(NICHT));
+      await userEvent.click(await oeffner());
+      await userEvent.click(taste());
+      await waitFor(async () =>
+        expect(await oeffner()).toHaveAccessibleName('Eintragen, neuer Eintrag'),
+      );
+    });
+
+    it('im ETB geändert, gilt sie nicht mehr', async () => {
+      antworte = reject(422, 'Einsatz abgeschlossen');
+      await send();
+      await waitFor(async () => expect(await oeffner()).toHaveAccessibleName(NICHT));
+      await away();
+      const [entwurf] = await entwuerfeLaden(1, 7);
+      await entwurfSpeichern({ ...entwurf, inhalt: 'Ganz anders' });
+      await go('material');
+      await waitFor(async () =>
+        expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen'),
+      );
+    });
+
+    it('am Rechner steht der Grund wieder an der Zeile, der Fokus bleibt', async () => {
+      antworte = reject(422, 'Einsatz abgeschlossen');
+      await renderRahmen();
+      await userEvent.type(await von(), 'EA Nord');
+      await userEvent.type(await text(), 'Zu spät{Enter}');
+      await screen.findByRole('alert');
+      await go('etb');
+      expect(screen.queryByRole('alert')).toBeNull();
+      // Wie „Zurück“: Danach steht der Fokus nirgends.
+      act(() => (document.activeElement as HTMLElement).blur());
+      fireEvent.click(screen.getByRole('link', { name: 'Nach einsatzdaten' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Einsatz abgeschlossen');
+      expect(document.body).toHaveFocus();
+    });
   });
 
   describe('spät angenommen', () => {
