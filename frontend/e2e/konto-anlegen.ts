@@ -7,7 +7,8 @@ import { expect, request, test, type APIRequestContext } from '@playwright/test'
  *
  * Der Wechsel läuft in einem eigenen API-Kontext, die Sitzung des Aufrufers (meist der Admin)
  * bleibt unberührt; die Sitzung aus dem Festlegen meldet er gleich wieder ab. Wer nur Zeilen für
- * eine Liste braucht und sich nie damit anmeldet, kommt ohne diesen Helfer aus.
+ * eine Liste braucht und sich nie damit anmeldet, kommt ohne diesen Helfer aus. Außerhalb eines Tests
+ * (Vorbereitung des Laufs) kommt `baseURL` vom Aufrufer.
  */
 export async function kontoAnlegen(
   admin: APIRequestContext,
@@ -18,6 +19,7 @@ export async function kontoAnlegen(
     system_rolle?: 'admin' | 'keiner';
     org_rolle?: 'fuehrungskraft' | 'keine';
   },
+  baseURL = test.info().project.use.baseURL,
 ): Promise<{ id: number }> {
   const start = `${daten.passwort}-start`;
   const antwort = await admin.post('/api/users', { data: { ...daten, passwort: start } });
@@ -27,7 +29,7 @@ export async function kontoAnlegen(
   ).toBe(true);
   const { id } = (await antwort.json()) as { id: number };
 
-  const person = await request.newContext({ baseURL: test.info().project.use.baseURL });
+  const person = await request.newContext({ baseURL });
   try {
     const login = await person.post('/api/auth/login', {
       data: { benutzername: daten.benutzername, passwort: start },

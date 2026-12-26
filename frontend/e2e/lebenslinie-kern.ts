@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { beobachteShifts, bericht, ruheShifts } from './cls-kern';
 import { ohneDevtoolsKnopf, pruefeFokusVerdeckung } from './fokus-kern';
 import { durchreichen } from './netz-kern';
@@ -114,6 +114,16 @@ async function checkUmstaende(page: Page, { hand, licht, breite }: Umstaende) {
   await expect(kopf).toHaveAttribute('data-hand', hand);
   await expect(kopf).toHaveAttribute('data-licht', licht);
   expect(page.viewportSize()?.width, 'Breite').toBe(breite);
+}
+
+/**
+ * Das Ziel steht ganz im Bild. Was am unteren Rand klebt, sitzt ab Chromium 161 bis zu ein halbes
+ * Pixel tiefer, weil der Bruchteil der Seitenhöhe bleibt; ein ganzes fehlendes Pixel ist ein Fehler.
+ */
+export async function expectGanzImBild(ziel: Locator) {
+  await expect(ziel).toBeVisible();
+  const { height } = (await ziel.boundingBox())!;
+  await expect(ziel).toBeInViewport({ ratio: 1 - (SUBPIXEL + 0.01) / height });
 }
 
 /**
