@@ -1,12 +1,13 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  useMemo,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { fehlerText } from '../../api/client';
 import { Taste } from './Taste';
@@ -20,6 +21,8 @@ interface QuittungAngaben {
   text: string;
   /** Nur, wenn der Server den Rückweg annimmt. Lehnt mit dem Fehler der Anfrage ab. */
   zuruecknehmen?: () => Promise<void>;
+  /** Der Text steht noch woanders ganz: Hier genügt eine Reihe, auch am Handy. */
+  isKurz?: boolean;
 }
 
 interface Stand extends QuittungAngaben {
@@ -28,12 +31,26 @@ interface Stand extends QuittungAngaben {
   grund?: string;
 }
 
-const MeldeContext = createContext<((quittung: QuittungAngaben) => void) | null>(null);
+/** Bleibt gleich, solange der Rahmen steht: Wer nur meldet oder beendet, wird nicht neu gezeichnet. */
+const MeldeContext = createContext<{
+  melde: (quittung: QuittungAngaben) => void;
+  end: () => void;
+} | null>(null);
 const StandContext = createContext<{
   stand: Stand | null;
+  ort: RefObject<HTMLDivElement | null>;
   close: () => void;
   retract: () => void;
 } | null>(null);
+
+/**
+ * Liegt sie auf der Seite statt auf dem, was am unteren Rand klebt? Gemessen, weil es an Höhe, Hand,
+ * offenem Blatt und Länge des Texts hängt.
+ */
+const isAufSeite = (ort: HTMLElement | null): boolean => {
+  const rand = ort?.closest('.ll-rahmen-unten');
+  return !!ort && !!rand && ort.getBoundingClientRect().top < rand.getBoundingClientRect().top - 1;
+};
 
 /** Hält die eine Quittung. Gezeigt wird sie am {@link QuittungPlatz} darin. */
 export function QuittungProvider({ children }: { children: ReactNode }) {
@@ -46,8 +63,18 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [stand]);
 
-  const melde = useCallback(
-    (quittung: QuittungAngaben) => setStand({ ...quittung, phase: 'steht' }),
+  const ort = useRef<HTMLDivElement>(null);
+  const meldung = useMemo(
+    () => ({
+      melde: (quittung: QuittungAngaben) => setStand({ ...quittung, phase: 'steht' }),
+      end: () => {
+        const isVerdeckend = isAufSeite(ort.current);
+        setStand((s) => {
+          if (s?.phase !== 'steht' && s?.phase !== 'zurueckgenommen') return s;
+          return s.zuruecknehmen && !isVerdeckend ? s : null;
+        });
+      },
+    }),
     [],
   );
 
@@ -66,8 +93,10 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <MeldeContext value={melde}>
-      <StandContext value={{ stand, close: () => setStand(null), retract: () => void retract() }}>
+    <MeldeContext value={meldung}>
+      <StandContext
+        value={{ stand, ort, close: () => setStand(null), retract: () => void retract() }}
+      >
         {children}
       </StandContext>
     </MeldeContext>
@@ -76,9 +105,21 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
 
 /** Meldet, was geschah. Eine zweite Quittung ersetzt die erste. */
 export function useQuittung(): (quittung: QuittungAngaben) => void {
-  const melde = useContext(MeldeContext);
-  if (!melde) throw new Error('useQuittung muss innerhalb von <QuittungProvider> verwendet werden');
-  return melde;
+  const kontext = useContext(MeldeContext);
+  if (!kontext)
+    throw new Error('useQuittung muss innerhalb von <QuittungProvider> verwendet werden');
+  return kontext.melde;
+}
+
+const nichts = () => undefined;
+
+/**
+ * Für das Öffnen der nächsten Akte: Die Quittung gehört zum vorigen Schritt und läge sonst auf deren
+ * Tasten. Mit „Zurücknehmen“ geht sie nur, wo sie wirklich auf der Seite liegt; der Rückweg bleibt am
+ * Eintrag. Ohne Rahmen tut es nichts.
+ */
+export function useEndQuittung(): () => void {
+  return useContext(MeldeContext)?.end ?? nichts;
 }
 
 /**
@@ -97,7 +138,7 @@ export function useDismissQuittung(): (() => void) | null {
 export function QuittungPlatz() {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
-  const { stand, close, retract } = kontext;
+  const { stand, ort, close, retract } = kontext;
   /** Woher der Fokus kam; dorthin geht er zurück, wenn die Taste unter ihm verschwindet. */
   const herkunft = useRef<HTMLElement | null>(null);
 
@@ -109,7 +150,9 @@ export function QuittungPlatz() {
 
   return (
     <div
+      ref={ort}
       className="ll-quittung"
+      data-kurz={stand?.isKurz ? '' : undefined}
       data-leer={stand ? undefined : ''}
       onFocus={(e) => {
         // Ohne `relatedTarget` kommt er aus einem anderen Fenster zurück oder aus dem Leeren.

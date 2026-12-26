@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { QuittungPlatz, QuittungProvider, useDismissQuittung, useQuittung } from './Quittung';
+import {
+  QuittungPlatz,
+  QuittungProvider,
+  useDismissQuittung,
+  useEndQuittung,
+  useQuittung,
+} from './Quittung';
 
 type Angaben = Parameters<ReturnType<typeof useQuittung>>[0];
 
@@ -22,13 +28,25 @@ function Weiter() {
   );
 }
 
+function NaechsteAkte() {
+  const end = useEndQuittung();
+  return (
+    <button type="button" onClick={end}>
+      nächste Akte
+    </button>
+  );
+}
+
 function zeige(erste: Angaben, zweite: Angaben = { text: 'zweite' }) {
   render(
     <QuittungProvider>
       <Ausloeser name="eins" quittung={erste} />
       <Ausloeser name="zwei" quittung={zweite} />
       <Weiter />
-      <QuittungPlatz />
+      <NaechsteAkte />
+      <div className="ll-rahmen-unten">
+        <QuittungPlatz />
+      </div>
     </QuittungProvider>,
   );
 }
@@ -44,6 +62,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('Quittung', () => {
@@ -144,6 +163,50 @@ describe('Quittung', () => {
     await druecke('Zurücknehmen');
     await druecke('weiterschreiben');
     expect(status()).toHaveTextContent('zweite');
+  });
+
+  describe('Die nächste Akte', () => {
+    /** Oberkante der Quittung; der untere Rand beginnt bei 700. */
+    const stelleLage = (oben: number) =>
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return { top: this.classList.contains('ll-quittung') ? oben : 700 } as DOMRect;
+      });
+    const zuruecknehmen = () => Promise.resolve();
+
+    test('beendet eine Quittung ohne Rückweg überall', async () => {
+      stelleLage(720);
+      zeige({ text: 'Rückmeldung eingetragen' });
+      await druecke('eins');
+      await druecke('nächste Akte');
+      expect(status()).toBeEmptyDOMElement();
+    });
+
+    test('lässt den Rückweg stehen, wo er nichts verdeckt', async () => {
+      stelleLage(720);
+      zeige({ text: 'Status 4 gesetzt', zuruecknehmen });
+      await druecke('eins');
+      await druecke('nächste Akte');
+      expect(status()).toHaveTextContent('Status 4 gesetzt');
+    });
+
+    test('beendet auch ihn, wo sie auf der Seite läge', async () => {
+      stelleLage(650);
+      zeige({ text: 'Status 4 gesetzt', zuruecknehmen });
+      await druecke('eins');
+      await druecke('nächste Akte');
+      expect(status()).toBeEmptyDOMElement();
+    });
+
+    test('lässt ein gescheitertes Zurücknehmen stehen', async () => {
+      stelleLage(650);
+      zeige({ text: 'Status 4 gesetzt', zuruecknehmen: () => Promise.reject(new Error()) });
+      await druecke('eins');
+      await druecke('Zurücknehmen');
+      await druecke('nächste Akte');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
   });
 
   describe('gibt den Fokus nur zurück, wenn er mit ihr verschwindet', () => {

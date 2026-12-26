@@ -118,6 +118,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
     was daraus wird (`folge.ts`); ein ETB-Eintrag wird nur zugesagt, wenn die Einstellung bekannt ist.
     Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
+  - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
+    von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
+    Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden
+    `begin()`, sonst verlässt ein unverändert vorbelegtes beim Schließen den Baum samt seiner Sperre.
   - **Der Funkrufname steht nur kurz („83-1“), wenn er eine Ziffernform hat und auf der ganzen Tafel
     einmal vorkommt** (`buildKurznamen`), in der Akte immer ganz.
   - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Formular zu ihr offen ist
@@ -287,9 +291,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `--lfh-rahmen-unten` bleibt, sonst rückte alles, was eine Seite auf den Rand klebt. Ein Blatt, das vom
     Kopf aus aufgeht, liegt über ihr. Ist das Blatt „Eintragen“ offen, liegt sie auf dessen Feldern, nie
     auf der Taste, die sendet.
-  - **Sie ist überall genau eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was
-    länger gilt als zehn Sekunden, steht deshalb noch an einem anderen Ort. Nur ein gescheitertes
-    Zurücknehmen bleibt stehen, zeigt seinen Grund ganz und nimmt dafür eigenen Platz.
+  - **Sie verdeckt nie eine Taste, die jemand gerade geöffnet hat:** Das Öffnen der nächsten Akte oder
+    eines Formulars beendet sie (`useEndQuittung` in `Seite.tsx`), auch für die Alarme. Mit
+    „Zurücknehmen“ bleibt sie stehen, solange sie auf dem Rand liegt; liegt sie auf der Seite, geht sie
+    auch dann, denn der Rückweg bleibt am Eintrag.
+  - **Sie ist eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was länger gilt
+    als zehn Sekunden, steht deshalb noch an einem anderen Ort. Am Handy ist die Reihe zu schmal: Dort
+    bricht der Text um und wächst nach oben über die Seite, außer er steht schon woanders ganz
+    (`isKurz`, die Ablehnung der Schreibzeile). Nur ein gescheitertes Zurücknehmen bleibt stehen, zeigt
+    seinen Grund ganz und nimmt dafür eigenen Platz.
 - **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
   Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
   `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer

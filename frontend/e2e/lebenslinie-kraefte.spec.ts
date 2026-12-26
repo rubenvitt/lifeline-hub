@@ -643,6 +643,57 @@ test('Eine Rückmeldung geht hinaus, wird quittiert, und das Formular ist weg', 
   });
 });
 
+for (const { height, ...u } of [
+  { breite: 844, hand: 'hand', licht: 'tag', height: 390 },
+  // So niedrig, dass weder Zeitlinie noch Schreibzeile unten stehen.
+  { breite: 1280, hand: 'maus', licht: 'daemmerung', height: 480 },
+] satisfies (Umstaende & { height: number })[])
+  test(`Die nächste Akte beendet die Quittung, ihre Taste ist frei: ${u.breite}×${height}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(
+      page,
+      kraefte(live, 'kraefteuebersicht?rueckmeldung=') + ueberfaellig.get(live),
+      u,
+    );
+    await page.setViewportSize({ width: u.breite, height });
+    const akte = page.locator('[data-vorn] .ll-akte');
+    await akte.getByRole('button', { name: 'Lage unverändert' }).click();
+    await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+    const quittung = page.getByRole('status', { name: 'Quittung' });
+    await expect(quittung).toHaveText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/);
+    await einheit(page, 'Trupp 2').click();
+    const taste = akte.getByRole('button', { name: 'Rückmeldung eintragen' });
+    await expect(taste).toBeVisible();
+    await expect(quittung).toHaveText('', { timeout: 1_000 });
+    await expectGanzImBild(taste);
+    const isFrei = await taste.evaluate((t) => {
+      const { left, right, top, bottom } = t.getBoundingClientRect();
+      return [top + 3, bottom - 3].every((y) =>
+        t.contains(document.elementFromPoint((left + right) / 2, y)),
+      );
+    });
+    expect(isFrei, 'Die Taste nimmt den Druck an').toBe(true);
+  });
+
+test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', async ({ page }) => {
+  await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 390, hand: 'hand', licht: 'nacht' });
+  await waitForTafel(page);
+  await einheit(page, LANG).click();
+  const akte = page.locator('[data-vorn] .ll-akte');
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  const quittung = page.getByRole('status', { name: 'Quittung' });
+  await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);
+  await expectGanzImBild(quittung);
+  expect(await quittung.evaluate((q) => q.scrollHeight - q.clientHeight)).toBeLessThanOrEqual(1);
+  // Sie wächst nach oben: Der Weg in ein anderes Modul und „Eintragen“ bleiben frei.
+  const reihe = (await page.locator('.ll-rahmen-quittung').boundingBox())!;
+  const bereiche = (await page.getByRole('navigation', { name: 'Bereiche' }).boundingBox())!;
+  expect(reihe.y + reihe.height).toBeLessThanOrEqual(bereiche.y + 1);
+});
+
 test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 1440, hand: 'maus', licht: 'nacht' });
   await waitForTafel(page);

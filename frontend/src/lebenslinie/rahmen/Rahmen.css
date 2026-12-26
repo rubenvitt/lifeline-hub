@@ -142,6 +142,16 @@
   grid-row: 2;
 }
 
+/* Am Handy bricht ein langer Text um. Darum steht sie dort unten in ihrer Reihe und wächst nach oben. */
+@media (max-width: 767.98px) {
+  .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    position: absolute;
+    inset: auto 0 0;
+    grid-row-end: 3; /* `auto` reichte hier bis unter die Bereiche */
+    min-height: 100%;
+  }
+}
+
 .ll-rahmen-quittung[data-platz='reihe'] {
   grid-area: 3 / 1;
 }

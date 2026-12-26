@@ -21,6 +21,7 @@ import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteEntwurfContext } from './akteEntwurf';
 import { letzterAusloeser } from './ausloeser';
 import { PlatzLageContext } from './platzLage';
+import { useEndQuittung } from './Quittung';
 import './Seite.css';
 
 type Platz = ReactElement | null | false;
@@ -154,10 +155,12 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
 
   // Jemand hat eine Akte geöffnet: Der Rahmen weicht, und sie bekommt den Fokus, auch wenn sie schon
   // hinter ihm stand.
+  const endQuittung = useEndQuittung();
   const gezeigt = useRef(geoeffnet);
   const ausloeser = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!geoeffnet || geoeffnet === gezeigt.current) return;
+    endQuittung();
     if (isRahmenVorn) {
       raeume();
       return;
@@ -168,7 +171,11 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
       gedrueckt instanceof HTMLElement && gedrueckt !== document.body ? gedrueckt : null;
     const akte = bahn.current?.querySelector<HTMLElement>('[data-vorn] .ll-akte');
     if (!akte?.contains(document.activeElement)) akte?.focus({ preventScroll: true });
-  }, [geoeffnet, isRahmenVorn, raeume]);
+  }, [geoeffnet, isRahmenVorn, raeume, endQuittung]);
+  // Auch die Alarme sind eine Akte in diesem Platz.
+  useEffect(() => {
+    if (isRahmenVorn) endQuittung();
+  }, [isRahmenVorn, endQuittung]);
 
   const letzteZeile = useRef(zeile);
   const warOffen = useRef(false);

@@ -283,7 +283,7 @@ export function useSchreibzeile({
       if (neueId) dateien.umhaengen(id, neueId);
       ablehnungen.remember(neueId ?? id, werte, ablehnung);
       setAblehnungNr((nr) => nr + 1);
-      if (!felder.current.text) melde({ text: ablehnung });
+      if (!felder.current.text) melde({ text: ablehnung, isKurz: true });
     } finally {
       unterwegs.current = false;
       setIsUnterwegs(false);
