@@ -93,6 +93,14 @@ test.beforeAll(async ({ browser }) => {
       abschnitt_id: gross.sektoren[nr % 3],
     });
     if (nr === 17) ueberfaellig.set(voll, einheit);
+    if (nr === 5)
+      await post(`/api/incidents/${voll}/units`, { name: 'Trupp 5a', ueber_einheit_id: einheit });
+    if (nr === 23)
+      await post(`/api/incidents/${voll}/tasks`, {
+        auftrag_text: 'Deich sichern',
+        frist_at: wireAb(-20),
+        empfaenger: [{ empfaenger_typ: 'einheit', einheit_id: einheit }],
+      });
   }
 
   const schalter = await page.request.patch(`/api/users/${neu.id}`, {
@@ -157,20 +165,21 @@ for (const u of [
     await messeStand(page, u, 'Kräftetafel mit Akte');
   });
 
-test('60 Einheiten: kurz, nur die fällige ganz; keine Zahl steht vor den Daten da', async ({
+test('60 Einheiten: kurz, nur wo etwas fällig ist ganz; keine Zahl steht vor den Daten da', async ({
   page,
 }) => {
   const u: Umstaende = { breite: 1440, hand: 'maus', licht: 'tag' };
   await ladeInUmstaenden(page, kraefte(voll), u);
   await expect(einheit(page, 'Einheit 17')).toBeVisible();
   await waitForTafel(page);
-  await expect(page.locator('.ll-einheit')).toHaveCount(60);
+  await expect(page.locator('.ll-einheit')).toHaveCount(61);
   const hoehe = async (name: string) =>
     (await page
       .locator('.ll-einheit')
       .filter({ has: page.getByRole('button', { name, exact: true }) })
       .boundingBox())!.height;
   expect(await hoehe('Einheit 17')).toBeGreaterThan((await hoehe('Einheit 20')) + 20);
+  expect(await hoehe('Einheit 23')).toBeGreaterThan((await hoehe('Einheit 20')) + 20);
   await messeStand(page, u, 'Kräftetafel mit 60 Einheiten');
 });
 
@@ -189,6 +198,66 @@ test('Öffnen und Schließen der Akte lässt die Tafel stehen und gibt den Fokus
   await expect(akte).toHaveCount(0);
   await expect(name).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(vorher);
+});
+
+test('Aufgeklappte Untereinheiten bleiben offen, der Fokus kehrt zu der angetippten zurück', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, kraefte(voll), { breite: 1440, hand: 'maus', licht: 'tag' });
+  await waitForTafel(page);
+  const name = einheit(page, 'Trupp 5a');
+  await page.locator('.ll-tafel').getByText('Untereinheiten').click();
+  await name.click();
+  const akte = page.locator('.ll-akte');
+  await expect(akte).toContainText('Trupp 5a');
+  await akte.getByRole('button', { name: 'Schließen' }).click();
+  await expect(akte).toHaveCount(0);
+  await expect(name).toBeVisible();
+  await expect(name).toBeFocused();
+});
+
+test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async ({ page }) => {
+  await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 1440, hand: 'maus', licht: 'nacht' });
+  await waitForTafel(page);
+  const blatt = page.locator('[data-lfh="meldeblatt-druck"]');
+  await expect(blatt).toBeHidden();
+  await page.evaluate(() => {
+    window.print = () => {
+      window.dispatchEvent(new Event('beforeprint'));
+      document.body.dataset.gedruckt = '';
+    };
+  });
+  await page.getByRole('button', { name: 'Mehr', exact: true }).click();
+  // Gleich nach dem Öffnen nimmt das Menü keinen Klick an (`ungewoehnlichRiegel.ts`).
+  const drucken = page.getByRole('menuitem', { name: 'Drucken oder als PDF' });
+  await expect(async () => {
+    await drucken.click({ timeout: 1000 });
+    await expect(drucken).toHaveCount(0, { timeout: 200 });
+  }).toPass();
+  await expect(page.locator('body[data-gedruckt]')).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('[data-lfh="druckkopf"]')).toContainText('4 Einheiten');
+  await expect(blatt.getByText('San-Zug 6', { exact: true })).toBeVisible();
+  await expect(blatt.locator('thead')).toBeVisible();
+  for (const teil of ['.ll-rahmen-oben', '.ll-ort', '.ll-seite', '.ll-rahmen-unten'])
+    await expect(page.locator(teil).first(), teil).toBeHidden();
+});
+
+test('Am Handy bleibt ein überfälliger Auftrag sichtbar, ein ruhiger nicht', async ({ page }) => {
+  const u: Umstaende = { breite: 390, hand: 'hand', licht: 'tag' };
+  const auftrag = (name: string) =>
+    page
+      .locator('.ll-einheit-zeilen')
+      .filter({ has: page.getByRole('button', { name, exact: true }) })
+      .locator('.ll-einheit-auftrag');
+  await ladeInUmstaenden(page, kraefte(voll), u);
+  await waitForTafel(page);
+  await expect(auftrag('Einheit 23')).toContainText('überfällig');
+  await expect(auftrag('Einheit 23')).toBeVisible();
+  await ladeInUmstaenden(page, kraefte(einsatzId), u);
+  await waitForTafel(page);
+  await expect(auftrag('San-Zug 6')).toContainText('Zelte aufbauen');
+  await expect(auftrag('San-Zug 6')).toBeHidden();
 });
 
 test.describe('Links der alten Seiten', () => {
