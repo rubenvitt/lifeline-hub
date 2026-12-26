@@ -311,7 +311,13 @@ describe('LagemonitorKarte Marken (LLH-1746)', () => {
   });
 
   it('zeigt an der UHS Belegte und Plätze, überbelegt in der Alarmrolle', async () => {
-    const uhs = (id: number, bezeichnung: string, belegt: number, plaetze: number) => ({
+    const uhs = (
+      id: number,
+      bezeichnung: string,
+      belegt: number,
+      plaetze: number,
+      wartend = 0,
+    ) => ({
       id,
       bezeichnung,
       typ: 'behandlungsplatz' as const,
@@ -320,16 +326,22 @@ describe('LagemonitorKarte Marken (LLH-1746)', () => {
       lon: 13.41,
       belegt,
       plaetze,
+      wartend,
       kraefte: 0,
     });
     renderMitProviders(
       <LagemonitorKarte
         einsatzort={{ lat: 52.52, lon: 13.405 }}
-        uhs={[uhs(1, 'Turnhalle', 8, 5), uhs(2, 'Schule', 5, 5), uhs(3, 'Zelt', 2, 0)]}
+        uhs={[
+          uhs(1, 'Turnhalle', 8, 5),
+          uhs(2, 'Schule', 5, 5),
+          uhs(3, 'Zelt', 0, 0, 2),
+          uhs(4, 'Halle', 0, 5, 8),
+        ]}
       />,
     );
-    await waitFor(() => expect(marke('monitor-uhs-marke')).toHaveLength(3));
-    const [turnhalle, schule, zelt] = marke('monitor-uhs-marke');
+    await waitFor(() => expect(marke('monitor-uhs-marke')).toHaveLength(4));
+    const [turnhalle, schule, zelt, halle] = marke('monitor-uhs-marke');
     expect(turnhalle).toHaveTextContent('Turnhalle · 8/5');
     expect(turnhalle.dataset.ueberbelegt).toBe('ja');
     expect(schule).toHaveTextContent('Schule · 5/5');
@@ -339,8 +351,12 @@ describe('LagemonitorKarte Marken (LLH-1746)', () => {
     expect(turnhalle.style.background).not.toBe(schule.style.background);
     expect(turnhalle.style.color).not.toBe(schule.style.color);
     expect(zelt.style.borderColor).toBe(schule.style.borderColor);
-    expect(zelt).toHaveTextContent('Zelt · 2');
+    expect(zelt).toHaveTextContent('Zelt · 2 wartend');
     expect(zelt.dataset.ueberbelegt).toBe('nein');
+    // LLH-2660: acht Wartende bei freien Plätzen sind keine Überbelegung.
+    expect(halle).toHaveTextContent('Halle · 0/5 · 8 wartend');
+    expect(halle.dataset.ueberbelegt).toBe('nein');
+    expect(halle.style.borderColor).toBe(schule.style.borderColor);
   });
 });
 
@@ -442,6 +458,7 @@ describe('LagemonitorKarte Platzierung der Marken (LLH-1933)', () => {
             lon: 13.405,
             belegt: 8,
             plaetze: 5,
+            wartend: 0,
             kraefte: 0,
           },
         ]}

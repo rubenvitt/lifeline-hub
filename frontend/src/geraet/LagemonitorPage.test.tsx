@@ -84,6 +84,7 @@ const lage: LagemonitorAnzeige = {
       lon: 13.4,
       belegt: 3,
       plaetze: 8,
+      wartend: 0,
       kraefte: 4,
     },
   ],
@@ -826,7 +827,7 @@ describe('Lagemonitor — offene Sofortmeldungen und neue Dringlichkeit', () => 
  * „+2 weitere“); `>=` statt `>` in `istUeberbelegt` → der dritte Fall rot.
  */
 describe('Lagemonitor — Überbelegung (LLH-1746)', () => {
-  const uhs = (id: number, bezeichnung: string, belegt: number, plaetze: number) => ({
+  const uhs = (id: number, bezeichnung: string, belegt: number, plaetze: number, wartend = 0) => ({
     id,
     bezeichnung,
     typ: 'behandlungsplatz' as const,
@@ -835,6 +836,7 @@ describe('Lagemonitor — Überbelegung (LLH-1746)', () => {
     lon: null,
     belegt,
     plaetze,
+    wartend,
     kraefte: 0,
   });
   async function belegungMit(liste: ReturnType<typeof uhs>[]) {
@@ -864,16 +866,40 @@ describe('Lagemonitor — Überbelegung (LLH-1746)', () => {
       .getAllByText(/^UHS /)
       .map((e) => e.textContent);
     expect(reihe[0]).toBe('UHS Turnhalle');
-    expect(within(kachel).getByText('+2 weitere')).toBeInTheDocument();
+    expect(within(kachel).getByText('1 überbelegt · +2')).toBeInTheDocument();
   });
 
   it('voll (5/5) und ohne Plätze sind nicht überbelegt', async () => {
-    const kachel = await belegungMit([uhs(1, 'UHS Voll', 5, 5), uhs(2, 'UHS Zelt', 2, 0)]);
+    const kachel = await belegungMit([uhs(1, 'UHS Voll', 5, 5), uhs(2, 'UHS Zelt', 0, 0, 2)]);
     expect(zahlVon(kachel, 'UHS Voll')).toHaveTextContent('5/5UHS Voll');
     expect(zahlVon(kachel, 'UHS Voll')).toHaveAttribute('data-hervorgehoben', 'nein');
-    expect(zahlVon(kachel, 'UHS Zelt')).toHaveTextContent('2UHS Zelt');
+    expect(zahlVon(kachel, 'UHS Zelt')).toHaveTextContent('2UHS Zeltwartend');
     expect(zahlVon(kachel, 'UHS Zelt')).toHaveAttribute('data-hervorgehoben', 'nein');
     expect(kachel.querySelector('[data-lfh="monitor-zusatz"]')).toBeNull();
+  });
+
+  // LLH-2660: die Turnhalle der Demo. Vorher „8/5“ in der Alarmrolle und „1 überbelegt“.
+  it('acht Wartende bei fünf freien Plätzen: „0/5“ und „8 wartend“, kein Alarm', async () => {
+    const kachel = await belegungMit([
+      uhs(1, 'UHS Turnhalle', 0, 5, 8),
+      uhs(2, 'UHS Nord', 3, 8, 0),
+    ]);
+    const turnhalle = zahlVon(kachel, 'UHS Turnhalle');
+    expect(turnhalle).toHaveTextContent('0/5UHS Turnhalle8 wartend');
+    expect(turnhalle).toHaveAttribute('data-hervorgehoben', 'nein');
+    expect(kachel.querySelector('[data-lfh="monitor-zusatz"]')).toBeNull();
+    expect(kachel).not.toHaveTextContent('überbelegt');
+    expect(zahlVon(kachel, 'UHS Nord')).toHaveTextContent(/^3\/8UHS Nord$/);
+  });
+
+  it('eine UHS mit Wartenden fällt nicht hinter leere unter „+n weitere“', async () => {
+    const leere = [2, 3, 4, 5, 6, 7].map((id) => uhs(id, `UHS ${id}`, 1, 20));
+    const kachel = await belegungMit([...leere, uhs(1, 'UHS Turnhalle', 0, 5, 8)]);
+    const reihe = within(kachel)
+      .getAllByText(/^UHS /)
+      .map((e) => e.textContent);
+    expect(reihe[0]).toBe('UHS Turnhalle');
+    expect(within(kachel).getByText('+1 weitere')).toBeInTheDocument();
   });
 });
 

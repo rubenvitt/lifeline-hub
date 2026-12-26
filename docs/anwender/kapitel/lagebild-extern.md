@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/monitorZeichen.ts, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs, src/lagebericht/aussen.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs, src/lagebericht/aussen.rs]
 ---
 
 ## Überblick
@@ -73,8 +73,9 @@ kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes i
 
 Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahl
 der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betroffenen nach
-Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
-gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Karte zeigt den Einsatzort, die
+Sichtung und die Unfallhilfsstellen mit belegten Plätzen und Plätzen, etwa „3/5“; wer dort ohne Platz
+oder im Wartebereich ist, steht als „wartend“ daneben. Ist am Einsatz die Reihe „Sanitätsdienst“
+gewählt, kommen „Kontakte“, „In Versorgung“ und „Transporte“ dazu. Die Karte zeigt den Einsatzort, die
 Gefahrenzonen, die Flächen der Einsatzabschnitte, die verorteten Unfallhilfsstellen und die
 taktischen Zeichen der Lagekarte ohne ihren Namen; Zeichen, die nur in einer eigenen
 Kartenansicht stehen, fehlen. Unter der Karte steht „Karte ohne Einheiten, Skizzen,

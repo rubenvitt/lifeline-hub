@@ -2619,12 +2619,14 @@
               "subkind",
               "belegt",
               "plaetze",
+              "wartend",
               "kind"
             ],
             "properties": {
               "belegt": {
                 "type": "integer",
-                "format": "int64"
+                "format": "int64",
+                "description": "Personen auf einem Platz, ohne Wartebereich."
               },
               "bezeichnung": {
                 "type": "string"
@@ -2641,10 +2643,16 @@
               },
               "plaetze": {
                 "type": "integer",
-                "format": "int64"
+                "format": "int64",
+                "description": "Plätze ohne Wartebereich."
               },
               "subkind": {
                 "$ref": "#/components/schemas/LageUhsKind"
+              },
+              "wartend": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Personen in der Stelle ohne Platz oder im Wartebereich."
               }
             }
           },
@@ -2845,13 +2853,14 @@
           "state",
           "belegt",
           "plaetze",
+          "wartend",
           "kraefte"
         ],
         "properties": {
           "belegt": {
             "type": "integer",
             "format": "int64",
-            "description": "Personen, die gerade dort liegen."
+            "description": "Personen auf einem Platz, ohne Wartebereich."
           },
           "bezeichnung": {
             "type": "string"
@@ -2875,6 +2884,11 @@
           },
           "state": {
             "$ref": "#/components/schemas/LageUhsState"
+          },
+          "wartend": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Personen in der Stelle ohne Platz oder im Wartebereich."
           }
         }
       },

@@ -3380,6 +3380,82 @@ async fn lagemonitor_zaehlt_hilfeleistungen_nur_in_der_reihe_sanitaetsdienst() {
     );
 }
 
+/// Belegte Plätze, Plätze und Wartende einer UHS aus der Antwort des Lagemonitors.
+fn uhs_belegung(lagebild: &Value, id: i64) -> (i64, i64, i64) {
+    let uhs = lagebild["uhs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == id)
+        .unwrap();
+    let zahl = |feld: &str| {
+        uhs[feld]
+            .as_i64()
+            .unwrap_or_else(|| panic!("{feld} fehlt: {uhs}"))
+    };
+    (zahl("belegt"), zahl("plaetze"), zahl("wartend"))
+}
+
+/// LLH-2660: acht Personen in einer UHS mit fünf Plätzen, keine liegt: null belegt, acht wartend.
+/// Vorher zählte jede Person der Stelle als belegter Platz („8 auf 5, überbelegt“).
+#[tokio::test]
+async fn lagemonitor_zaehlt_wartende_nicht_als_belegte_plaetze() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, nord, sued, _tablet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let monitor = lagemonitor(&app, &admin, einsatz).await;
+    let platz = |typ: &'static str, bezeichnung: String| {
+        let (app, admin) = (app.clone(), admin.clone());
+        async move {
+            let (s, v) = anfrage_json(
+                &app,
+                "POST",
+                &format!("/api/incidents/{einsatz}/uhs/{nord}/seats"),
+                &admin,
+                Some(&json!({"typ": typ, "bezeichnung": bezeichnung})),
+            )
+            .await;
+            assert_eq!(s, StatusCode::CREATED, "{v}");
+            v["id"].as_i64().unwrap()
+        }
+    };
+    let mut plaetze = Vec::new();
+    for i in 1..=5 {
+        plaetze.push(platz("behandlungsplatz", format!("BHP {i}")).await);
+    }
+    let wartebereich = platz("wartebereich", "Wartebereich".into()).await;
+    let mut personen = Vec::new();
+    for _ in 0..8 {
+        let p = person_in(&app, &admin, einsatz, Some(nord)).await;
+        personen.push(p["id"].as_i64().unwrap());
+    }
+    let lagebild = format!("/api/incidents/{einsatz}/situation-monitor");
+    let (s, v) = anfrage(&app, "GET", &lagebild, &monitor, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(uhs_belegung(&v, nord), (0, 5, 8), "{v}");
+    assert_eq!(uhs_belegung(&v, sued), (0, 0, 0), "{v}");
+
+    // Zwei legen sich auf einen Platz, eine steht auf dem Platz des Wartebereichs und wartet weiter.
+    for (person, platz) in [
+        (personen[0], plaetze[0]),
+        (personen[1], plaetze[1]),
+        (personen[2], wartebereich),
+    ] {
+        let (s, v) = anfrage_json(
+            &app,
+            "POST",
+            &format!("/api/incidents/{einsatz}/persons/{person}/uhs-occupancy"),
+            &admin,
+            Some(&json!({"art": "wechsel", "uhs_id": nord, "platz_id": platz})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+    let (s, v) = anfrage(&app, "GET", &lagebild, &monitor, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(uhs_belegung(&v, nord), (2, 5, 6), "{v}");
+}
+
 #[tokio::test]
 async fn lagemonitor_antwort_traegt_keine_personen() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;
@@ -3402,11 +3478,9 @@ async fn lagemonitor_antwort_traegt_keine_personen() {
 
     let (s, v) = anfrage(&app, "GET", &lagebild, &monitor, None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    // Spec `lagemonitor`, „Belegung einer UHS“: drei Personen in der UHS Nord → 3.
-    let uhs = v["uhs"].as_array().unwrap();
-    let zahl = |id: i64| uhs.iter().find(|u| u["id"] == id).unwrap()["belegt"].clone();
-    assert_eq!(zahl(nord), json!(3));
-    assert_eq!(zahl(sued), json!(0));
+    // Drei Personen in der UHS Nord, keine auf einem Platz: sie warten (LLH-2660).
+    assert_eq!(uhs_belegung(&v, nord), (0, 0, 3), "{v}");
+    assert_eq!(uhs_belegung(&v, sued), (0, 0, 0), "{v}");
     assert_eq!(v["betroffene"]["gesamt"], json!(4));
     assert_eq!(v["betroffene"]["vermisst"], json!(1));
     // Keine Namen und keine Personenkennungen in der Antwort.
