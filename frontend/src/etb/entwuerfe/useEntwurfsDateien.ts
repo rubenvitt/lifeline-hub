@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 /** Gewählte Anhänge je Entwurfs-id, nur im Speicher (LFH-117, design.md D9). */
 export interface EntwurfsDateien {
@@ -10,13 +10,25 @@ export interface EntwurfsDateien {
 }
 
 /**
- * Hält die gewählten Dateien je Entwurf. Der Aufrufer ist `EtbPage`, nicht
+ * Im Rahmen der Lebenslinie hält er die Dateien: Dort schreibt auch die Schreibzeile an denselben
+ * Entwürfen und muss wissen, was ihnen fehlt.
+ */
+export const EntwurfsDateienContext = createContext<EntwurfsDateien | null>(null);
+
+/** Die Dateien des Rahmens, ohne ihn eigene. */
+export function useEntwurfsDateien(): EntwurfsDateien {
+  const eigene = useEigeneEntwurfsDateien();
+  return useContext(EntwurfsDateienContext) ?? eigene;
+}
+
+/**
+ * Hält die gewählten Dateien je Entwurf. Ohne den Rahmen ist der Aufrufer `EtbPage`, nicht
  * `EtbEntwurfsTabs` — aus demselben Grund wie „Werte behalten": bei einer Berichtigung rendert
  * die Seite eine eigene Schnellerfassung STATT der Reiter; lägen die Dateien dort, wären sie
  * nach „Berichtigen" → „Abbrechen" still weg. NUR im Speicher: der Entwurfsspeicher
  * (IndexedDB) ist JSON, und eine Datei überlebt einen Reload ohnehin nicht als `File`.
  */
-export function useEntwurfsDateien(): EntwurfsDateien {
+export function useEigeneEntwurfsDateien(): EntwurfsDateien {
   const [je, setJe] = useState<Record<string, File[]>>({});
   const setzen = useCallback((id: string, dateien: File[]) => {
     setJe((alt) => ({ ...alt, [id]: dateien }));

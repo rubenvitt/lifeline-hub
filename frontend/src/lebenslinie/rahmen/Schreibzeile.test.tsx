@@ -22,6 +22,7 @@ import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite, setzeViewportHoehe, setzeZeigerGrob } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { Akte, Angabe, Seite, Taste } from '../bausteine';
+import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -89,6 +90,21 @@ function AlteSeite() {
   );
 }
 
+/** Wählt Dateien am Entwurf `e-1`, wie die Seite des ETB. */
+function Tagebuch() {
+  const { je, setzen } = useEntwurfsDateien();
+  const namen = (je['e-1'] ?? []).map((d) => d.name);
+  return (
+    <>
+      <button onClick={() => setzen('e-1', [new File(['a'], 'a.jpg'), new File(['b'], 'b.jpg')])}>
+        Dateien wählen
+      </button>
+      <output aria-label="Dateien">{namen.join(' ')}</output>
+      <AlteSeite />
+    </>
+  );
+}
+
 function NeueSeite() {
   return (
     <Seite
@@ -121,6 +137,7 @@ async function renderRahmen(modul = 'einsatzdaten') {
         <Routes>
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
             <Route path="material" element={<NeueSeite />} />
+            <Route path="etb" element={<Tagebuch />} />
             <Route path="*" element={<AlteSeite />} />
           </Route>
         </Routes>
@@ -311,6 +328,71 @@ describe('Schreibzeile am Rechner', () => {
     await waitFor(async () => expect(await text()).toHaveValue('Halb getippt'));
   });
 
+  it('eine unlesbare Zeit übersteht eine Seite ohne die Zeile und hält danach noch an', async () => {
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft');
+    const zeit = () => screen.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit());
+    await userEvent.type(zeit(), 'abc');
+    await go('etb');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
+    await go('material');
+    expect(await text()).toHaveValue('Pumpe läuft');
+    expect(zeit()).toHaveValue('abc');
+    await userEvent.type(await text(), '{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Zeit nicht lesbar');
+    expect(gesendet).toEqual([]);
+  });
+
+  it('hat das ETB dem Entwurf inzwischen eine Zeit gegeben, gilt sie statt der unlesbaren', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Pumpe läuft');
+    const zeit = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit());
+    await userEvent.type(zeit(), 'abc');
+    await go('etb');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
+    const [entwurf] = await entwuerfeLaden(1, 7);
+    await act(() =>
+      entwurfSpeichern({
+        ...entwurf,
+        ereigniszeit: serverJetzt().subtract(1, 'hour').toISOString(),
+      }),
+    );
+    await go('material');
+    await text();
+    await waitFor(() => expect(zeit().value).toMatch(/^\d{4,6}$/));
+  });
+
+  it('sagt, dass Dateien aus dem ETB hier fehlen, und trägt nicht still ohne sie ein', async () => {
+    await entwurfSpeichern({
+      id: 'e-1',
+      benutzer_id: 1,
+      einsatz_id: 7,
+      inhalt: 'Pegelfoto',
+      typ: 'meldung',
+      erstellt_at: '2026-05-29T09:00:00Z',
+      geaendert_at: '2026-05-29T09:00:00Z',
+    });
+    await renderRahmen('etb');
+    await userEvent.click(screen.getByRole('button', { name: 'Dateien wählen' }));
+    await go('material');
+    await waitFor(async () => expect(await text()).toHaveValue('Pegelfoto'));
+    expect(screen.getByText('2 Dateien gehen nur im Tagebuch mit')).toBeInTheDocument();
+    const ohne = screen.getByRole('button', { name: 'Ohne Dateien eintragen' });
+    // Im Tagebuch hängen sie noch am Entwurf.
+    await go('etb');
+    expect(await screen.findByLabelText('Dateien')).toHaveTextContent('a.jpg b.jpg');
+    await go('material');
+    expect(ohne).not.toBeInTheDocument();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.click(screen.getByRole('button', { name: 'Ohne Dateien eintragen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await waitFor(async () => expect(await text()).toHaveValue(''));
+    expect(taste()).toHaveTextContent('Eintragen');
+  });
+
   it.each(['personen', 'chat', 'infotelefon'])('auf „%s“ ist sie zu', async (modul) => {
     await renderRahmen(modul);
     await oeffner();
@@ -405,7 +487,10 @@ describe('Schreibzeile am Rechner', () => {
     const zeit = screen.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
     await userEvent.type(zeit, 'abc{Enter}');
-    expect(screen.getByRole('alert')).toHaveTextContent('Zeit nicht lesbar');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Zeit nicht lesbar\. Beispiel: 1405$/);
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, '2561{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Zeit: Uhrzeit gibt es nicht$/);
     await userEvent.clear(zeit);
     await userEvent.type(zeit, '+30{Enter}');
     expect(gesendet).toEqual([]);

@@ -205,6 +205,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ohne die Zeile gibt es diese nicht. Grenzen: Eine zweite Ablehnung im ETB ändert den genannten Grund
     nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
     dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
+  - **Was der Entwurf nicht speichert, hält der Rahmen:** gewählte Dateien
+    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Dateien
+    gehen nur im Tagebuch mit; die Zeile sagt es, und ihre Taste heißt dann „Ohne Dateien eintragen“.
+    Nach einem Neuladen ist beides weg, wie im ETB.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).

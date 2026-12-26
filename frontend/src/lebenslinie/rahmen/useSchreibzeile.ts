@@ -4,7 +4,7 @@ import type { EinsatzAnzeige, EtbTyp } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { relativ } from '../../anzeige/dauer';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
-import { deuteZeit } from '../../anzeige/zeitParser';
+import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
 import { useAuth } from '../../auth/AuthContext';
 import { aktuelleSpeicherKennung } from '../../auth/identitaet';
@@ -12,6 +12,7 @@ import { useUngewoehnlich } from '../../components/ungewoehnlich';
 import { darfImEinsatzErfassen, istSpiegel, nurErfassen } from '../../einsatz/schreibrecht';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { istLeer, zuWerte, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
+import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEtbEntwuerfe } from '../../etb/entwuerfe/useEtbEntwuerfe';
 import { checkEintrag, isEingangMoeglich } from '../../etb/eintragPruefung';
 import {
@@ -31,7 +32,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
 import type { Ablehnungen } from './useAblehnungen';
-import { describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
+import { describeDateien, describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
 
 export type SchreibFeld = 'zeit' | Seite | 'text';
 
@@ -43,6 +44,12 @@ export type SchreibStand = 'leer' | 'begonnen' | 'text' | 'abgelehnt';
 
 /** Steht Text zum Eintragen da? Dann ist nur ihr „Eintragen“ blau. */
 export const hasText = (stand: SchreibStand): boolean => stand === 'text' || stand === 'abgelehnt';
+
+/** Das Getippte im Feld Zeit, bis es verlassen wird; es gilt nur für diesen Entwurf. */
+export interface ZeitRoh {
+  id: string | null;
+  text: string;
+}
 
 interface Fehler {
   feld: SchreibFeld;
@@ -60,6 +67,7 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
 export function useSchreibzeile({
   einsatz,
   ablehnungen,
+  zeitRest,
   felder,
   isFokusFrei,
   onEingetragen,
@@ -67,6 +75,8 @@ export function useSchreibzeile({
   einsatz: EinsatzAnzeige;
   /** Was der Server nicht annahm. Es überdauert die Zeile. */
   ablehnungen: Ablehnungen;
+  /** Das Getippte im Feld Zeit, vom Rahmen gehalten: Der Entwurf kennt nur, was sich lesen lässt. */
+  zeitRest: RefObject<ZeitRoh | null>;
   /** Die Eingabefelder, für den Fokus. Ohne sie ist die Zeile zu. */
   felder: RefObject<Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>>;
   /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
@@ -76,6 +86,7 @@ export function useSchreibzeile({
 }) {
   const benutzerId = useAuth().benutzer?.id ?? null;
   const entwuerfe = useEtbEntwuerfe(benutzerId, einsatz.id);
+  const dateien = useEntwurfsDateien();
   const { erfassen } = useEtbErfassung(einsatz.id, benutzerId ?? undefined);
   const rufname = useStandardRufname();
   const isModulGesperrt = useSprungSperre(einsatz.id);
@@ -89,8 +100,10 @@ export function useSchreibzeile({
   const { inhalt, typ, metadaten, nurProtokollieren } = werte;
   const typen = nurErfassen(einsatz, 'etb') ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
 
-  /** Das Getippte im Feld Zeit, bis es verlassen wird; es gilt nur für diesen Entwurf. */
-  const [zeitRoh, setZeitRoh] = useState<{ id: string | null; text: string } | null>(null);
+  const [zeitRoh, setZeitRoh] = useState<ZeitRoh | null>(() => zeitRest.current);
+  useEffect(() => {
+    zeitRest.current = zeitRoh;
+  }, [zeitRoh, zeitRest]);
   const [bearbeitet, setBearbeitet] = useState<Seite | null>(null);
   /** Was beim Betreten in „Von“ oder „An“ stand: Nur ein neuer Wert gilt als verwendet. */
   const vorher = useRef<string | undefined>(undefined);
@@ -114,7 +127,9 @@ export function useSchreibzeile({
 
   const deute = (text: string) =>
     deuteZeit(text, { zone: konventionen.zeitzone, jetzt: serverJetzt(), art: 'ereignis' });
-  const isZeitOffen = zeitRoh !== null && zeitRoh.id === id;
+  // Hat der Entwurf seither eine Zeit, kam sie aus dem ETB: Unlesbares nähme sie sonst wieder weg.
+  const isZeitOffen =
+    zeitRoh !== null && zeitRoh.id === id && (!metadaten.ereigniszeit || deute(zeitRoh.text).ok);
 
   const focus = (feld: SchreibFeld) => felder.current[feld]?.focus({ preventScroll: true });
   const showPruefung = useEffectEvent(({ feld }: Fehler) => focus(feld));
@@ -215,7 +230,12 @@ export function useSchreibzeile({
       case 'zuLang':
         return halt('text', stop.grund);
       case 'zeitUnlesbar':
-        return halt(stop.angabe ? 'text' : 'zeit', `Zeit nicht lesbar: ${stop.grund}`);
+        return halt(
+          stop.angabe ? 'text' : 'zeit',
+          stop.grund === GRUND.unlesbar
+            ? 'Zeit nicht lesbar. Beispiel: 1405'
+            : `Zeit: ${stop.grund}`,
+        );
     }
     if (!zukunft.vorAbsenden(wirksam.ereigniszeit)) return;
 
@@ -249,12 +269,14 @@ export function useSchreibzeile({
       // Erst der leere: Die Zeile spränge sonst auf einen anderen Entwurf des ETB.
       entwuerfe.neuerEntwurf();
       void entwuerfe.entwurfSchliessen(id);
+      dateien.verwerfen(id);
       onEingetragen();
     } catch (e) {
       // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
       const neueId =
         e instanceof ApiError && e.status === 409 ? await entwuerfe.entwurfNeuAusweisen(id) : null;
       const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
+      if (neueId) dateien.umhaengen(id, neueId);
       ablehnungen.remember(neueId ?? id, werte, ablehnung);
       setAblehnungNr((nr) => nr + 1);
       if (!felder.current.text) melde({ text: ablehnung });
@@ -267,11 +289,12 @@ export function useSchreibzeile({
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
+  const zahlDateien = (id && dateien.je[id]?.length) || 0;
   const stand: SchreibStand = grund
     ? 'abgelehnt'
     : inhalt.trim()
       ? 'text'
-      : istLeer(werte)
+      : istLeer(werte) && zahlDateien === 0
         ? 'leer'
         : 'begonnen';
 
@@ -296,12 +319,15 @@ export function useSchreibzeile({
       nachtrag !== null && `Nachtrag, ${relativ(nachtrag, 'vor')}`,
       zukunft.grund && `Zeit ${zukunft.grund}`,
       describeWeitere({ metadaten, nurProtokollieren }),
+      describeDateien(zahlDateien),
     ].filter((h): h is string => Boolean(h)),
     tastenText: zukunft.bereit
       ? 'Trotzdem eintragen'
-      : nachtrag !== null
-        ? `Eintragen als ${zeit}`
-        : 'Eintragen',
+      : zahlDateien > 0
+        ? `Ohne ${zahlDateien === 1 ? 'Datei' : 'Dateien'} eintragen`
+        : nachtrag !== null
+          ? `Eintragen als ${zeit}`
+          : 'Eintragen',
     changeText,
     changeZeit,
     changeTyp: (neu: EtbTyp) => change({ typ: neu }),

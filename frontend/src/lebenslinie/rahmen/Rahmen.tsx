@@ -17,6 +17,10 @@ import { istKeyFreigegeben, modulAusPfad } from '../../einsatz/modulRegistry';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
+import {
+  EntwurfsDateienContext,
+  useEigeneEntwurfsDateien,
+} from '../../etb/entwuerfe/useEntwurfsDateien';
 import FuehrungHinweisband from '../../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../../instanz/IosPushHubBand';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -44,7 +48,7 @@ import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
 import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
-import { hasText, type SchreibStand } from './useSchreibzeile';
+import { hasText, type SchreibStand, type ZeitRoh } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
 import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
@@ -61,9 +65,12 @@ import './Rahmen.css';
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
   const modul = modulAusPfad(useLocation().pathname);
+  const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
     <SeiteProvider isNeu={modul !== null && NEUE_MODULE.has(modul.key)}>
-      <RahmenMitSeite einsatzId={einsatzId} />
+      <EntwurfsDateienContext value={entwurfsDateien}>
+        <RahmenMitSeite einsatzId={einsatzId} />
+      </EntwurfsDateienContext>
     </SeiteProvider>
   );
 }
@@ -98,6 +105,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const openAkte = useOpenAkte();
   const [schreibStand, setSchreibStand] = useState<SchreibStand>('leer');
   const ablehnungen = useAblehnungen();
+  const zeitRest = useRef<ZeitRoh | null>(null);
   const [hasHelferAlarm, setHasHelferAlarm] = useState(false);
   useRaeumeVerlassene(einsatzId);
   useEffect(() => {
@@ -316,6 +324,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     <Schreibzeile
                       einsatz={einsatz}
                       ablehnungen={ablehnungen}
+                      zeitRest={zeitRest}
                       form={hasReihe ? 'reihe' : 'blatt'}
                       isStaendig={isStaendig}
                       knopf={isEintragenOffen ? blatt.knopf : null}

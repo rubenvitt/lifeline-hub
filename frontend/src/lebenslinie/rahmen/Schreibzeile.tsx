@@ -19,7 +19,13 @@ import { BlattKnopf } from './BlattKnopf';
 import type { Seite } from './schreibzeileKern';
 import type { Ablehnungen } from './useAblehnungen';
 import { useBlattTasten } from './useBlattTasten';
-import { hasText, useSchreibzeile, type SchreibFeld, type SchreibStand } from './useSchreibzeile';
+import {
+  hasText,
+  useSchreibzeile,
+  type SchreibFeld,
+  type SchreibStand,
+  type ZeitRoh,
+} from './useSchreibzeile';
 import type { Hand, Licht } from './useUmstaende';
 import './Schreibzeile.css';
 
@@ -72,6 +78,8 @@ export function Eintragen({ ort, stand, isOffen, isSchliessen = false, onBlatt }
 interface SchreibzeileProps {
   einsatz: EinsatzAnzeige;
   ablehnungen: Ablehnungen;
+  /** Das Getippte im Feld Zeit. Wie die Ablehnungen überdauert es die Zeile. */
+  zeitRest: RefObject<ZeitRoh | null>;
   /** `reihe` steht am unteren Rand im Fluss, `blatt` geht darüber auf. */
   form: 'reihe' | 'blatt';
   /** Sie steht hier ständig. Sonst sind die Felder erst auf Druck da. */
@@ -91,6 +99,7 @@ interface SchreibzeileProps {
 export function Schreibzeile({
   einsatz,
   ablehnungen,
+  zeitRest,
   form,
   isStaendig,
   knopf,
@@ -130,6 +139,7 @@ export function Schreibzeile({
   const zeile = useSchreibzeile({
     einsatz,
     ablehnungen,
+    zeitRest,
     felder,
     isFokusFrei: () => document.activeElement === document.body || isFokusHier(),
     onEingetragen: () => {

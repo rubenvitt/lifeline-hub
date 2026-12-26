@@ -87,6 +87,12 @@ export function findSeiten({
   });
 }
 
+/** Dateien wählt man nur im Tagebuch; von hier gesendet, fehlten sie dem Eintrag. */
+export const describeDateien = (zahl: number): string | null =>
+  zahl === 0
+    ? null
+    : `${zahl === 1 ? '1 Datei geht' : `${zahl} Dateien gehen`} nur im Tagebuch mit`;
+
 /** Was der Entwurf mitbringt und hier kein Feld hat. */
 export function describeWeitere({
   metadaten: { meldeweg, veranlassung },
