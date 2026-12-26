@@ -445,6 +445,89 @@ test('Aufgeklappte Untereinheiten bleiben offen, der Fokus kehrt zu der angetipp
   await expect(name).toBeFocused();
 });
 
+/** Fünf überfällige Rückmeldungen: mehr, als in jeder Hand ohne Druck dastehen. */
+async function stelleFuenfOffene(page: Page) {
+  const einheiten = await page.request
+    .get(`/api/incidents/${voll}/units`)
+    .then(async (r) => (await r.json()) as { id: number }[]);
+  await page.route('**/reports/check-ins', (route) =>
+    route.fulfill({
+      json: {
+        abschnitte: [],
+        einheiten: einheiten.slice(0, 5).map(({ id }, i) => ({
+          bezug_id: id,
+          meldung_id: i + 1,
+          lfd_nr: i + 1,
+          ereigniszeit: wireAb(-130),
+          faellig_at: wireAb(-10),
+          inhalt: 'Lage unverändert',
+          meldeweg: 'funk',
+          ruht: false,
+        })),
+        frist_min: 120,
+        seit_eintreffen: [],
+      },
+    }),
+  );
+}
+
+for (const { hoechstens, ...u } of [
+  { breite: 1440, hand: 'maus', licht: 'tag', hoechstens: 360 },
+  { breite: 1280, hand: 'handschuh', licht: 'daemmerung', hoechstens: 540 },
+] satisfies (Umstaende & { hoechstens: number })[])
+  test(`Die Tafel steht im ersten Bild, auch wenn viel offen ist: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await stelleFuenfOffene(page);
+    await ladeInUmstaenden(page, kraefte(voll), u);
+    await waitForTafel(page);
+    await expect(page.getByRole('heading', { name: 'Offen 5' })).toBeVisible();
+    const tafel = page.locator('.ll-kraefte .ll-tafel');
+    const oberkante = async () => (await tafel.boundingBox())!.y;
+    const vorher = await oberkante();
+    console.log(`Oberkante der Tafel ${u.breite} ${u.hand}: ${vorher}`);
+    expect(vorher).toBeLessThanOrEqual(hoechstens);
+    // Nicht nur im Fenster, sondern über dem, was am unteren Rand steht.
+    const rand = (await page.locator('.ll-rahmen-unten').boundingBox())!.y;
+    const name = (await tafel.locator('.ll-einheit-name').first().boundingBox())!;
+    expect(name.y + name.height).toBeLessThanOrEqual(rand);
+    await page.getByRole('button', { name: /^ohne Rückmeldung/ }).click();
+    await expect(page.getByText('Zeigt 5 von 61', { exact: true })).toBeVisible();
+    await expectGanzImBild(page.getByRole('button', { name: 'Alle zeigen' }));
+    expect(await oberkante()).toBe(vorher);
+  });
+
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 1280, hand: 'handschuh', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+] satisfies Umstaende[])
+  test(`Eine hängende Abfrage verbirgt die Tafel nicht, und sie springt nicht nach: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await stelleFuenfOffene(page);
+    let antworte = () => {};
+    const frei = new Promise<void>((r) => (antworte = r));
+    await page.route('**/reports/check-ins', async (route) => {
+      await frei;
+      await route.fallback();
+    });
+    await page.route('**/resource-requests', async (route) => {
+      await frei;
+      await route.fallback();
+    });
+    await ladeInUmstaenden(page, kraefte(voll), u);
+    await expect(einheit(page, 'Einheit 1')).toBeVisible();
+    const zuerst = page.locator('.ll-zuerst');
+    await expect(zuerst).toContainText('lädt');
+    const oberkante = async () => (await page.locator('.ll-kraefte .ll-tafel').boundingBox())!.y;
+    const vorher = await oberkante();
+    antworte();
+    await expect(page.getByRole('heading', { name: 'Offen 5' })).toBeVisible();
+    // Ein langer Satz bricht am Handy anders um als das Gerippe.
+    expect(Math.abs((await oberkante()) - vorher)).toBeLessThanOrEqual(u.breite < 768 ? 24 : 1);
+  });
+
 for (const u of [
   { breite: 390, hand: 'hand', licht: 'nacht' },
   { breite: 1280, hand: 'handschuh', licht: 'tag' },

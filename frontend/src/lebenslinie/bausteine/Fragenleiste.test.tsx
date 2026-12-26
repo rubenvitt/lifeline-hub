@@ -50,6 +50,24 @@ describe('Fragenleiste', () => {
     expect(frage('Ausfall 0')).not.toHaveAttribute('aria-disabled');
   });
 
+  test('lädt nur eine Frage noch, steht es an ihr; lädt alles, nur „—“', () => {
+    const leiste = (isAllesLadend: boolean) => (
+      <Fragenleiste
+        fragen={[
+          { key: 'frei', text: 'frei', zahl: 1, laedt: isAllesLadend },
+          { key: 'erwartet', text: 'erwartet', zahl: null, laedt: true },
+        ]}
+        aktiv={null}
+        onFrage={vi.fn()}
+        suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+      />
+    );
+    const { rerender } = render(leiste(true));
+    expect(frage('erwartet —')).toBeVisible();
+    rerender(leiste(false));
+    expect(frage('erwartet lädt')).toBeVisible();
+  });
+
   test('eine unvollständige Zahl sagt es und nennt den Grund; stellen lässt sich die Frage', async () => {
     const onFrage = vi.fn();
     render(

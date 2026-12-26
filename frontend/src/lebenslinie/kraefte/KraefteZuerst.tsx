@@ -12,7 +12,11 @@ import type { OffeneSache } from './zuerstZeilen';
 interface KraefteZuerstProps {
   einsatzId: number;
   offen: readonly OffeneSache[];
+  /** Eine Liste fehlt noch, aus der Offenes kommt. */
   laedt: boolean;
+  haeltPlatz: boolean;
+  /** Der Kopf der Tafel, rechts neben „Offen“. */
+  kopf: ReactNode;
   /** Freigabe des Moduls Ablösung; `undefined`, solange unbekannt. */
   abloesungFrei: boolean | undefined;
   isFreigabeGescheitert: boolean;
@@ -29,6 +33,8 @@ export function KraefteZuerst({
   einsatzId,
   offen,
   laedt,
+  haeltPlatz,
+  kopf,
   abloesungFrei,
   isFreigabeGescheitert,
   onRueckmeldung,
@@ -80,6 +86,8 @@ export function KraefteZuerst({
   return (
     <Zuerst
       laedt={laedt}
+      haeltPlatz={haeltPlatz}
+      daneben={kopf}
       zeilen={offen.map((sache) => ({
         stand: <Stand art={sache.stand}>{sache.wort}</Stand>,
         text: sache.text,

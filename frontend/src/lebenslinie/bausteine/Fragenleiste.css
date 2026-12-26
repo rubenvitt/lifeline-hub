@@ -82,15 +82,30 @@
 
 .ll-fragen-suche {
   display: flex;
-  flex: 1 1 18em;
+  flex: 1 1 13em;
   align-items: flex-end;
   gap: 0.6em;
+  container-type: inline-size;
   min-width: 0;
-  max-width: 28em;
+  max-width: 40em;
 }
 
 .ll-fragen-suche > .ll-feld {
   flex: 1;
+}
+
+/* Über dem Feld darf das Etikett bis über das Ergebnis reichen, dort ist es leer. */
+.ll-fragen-suche .ll-feld-name {
+  white-space: nowrap;
+}
+
+/* Neben dem Feld kostet es keine Höhe. */
+@container (min-width: 26em) {
+  .ll-fragen-suche > .ll-feld {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.6em;
+  }
 }
 
 /* „kein Treffer“ passt hinein, und so hoch wie das Feld steht es auf dessen Mitte. */

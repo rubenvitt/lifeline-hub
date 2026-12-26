@@ -198,6 +198,7 @@ beforeEach(() => {
   } as EinsatzEinstellungen);
   vi.mocked(erfasseMeldungOfflineFaehig).mockReset();
   vi.mocked(meldeEintreffen).mockReset();
+  vi.mocked(listeOffeneAuftraege).mockResolvedValue([]);
   vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ);
   vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
   vi.mocked(listeEinheiten).mockResolvedValue([
@@ -283,7 +284,7 @@ const adresse = () => screen.getByTestId('adresse').textContent;
 const name = (text: string) => screen.findByRole('button', { name: text });
 const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
 const kopf = () => document.querySelector('.ll-kraefte-kopf')!;
-const offenes = () => document.querySelector<HTMLElement>('.ll-zuerst')!;
+const offenes = () => screen.queryByRole('region', { name: /^Offen/ })!;
 const offeneZeilen = () =>
   within(offenes())
     .getAllByRole('listitem')
@@ -335,7 +336,7 @@ describe('Kopf', () => {
   });
 
   // Untereinander, am Handy, schöben die Erwarteten sonst jeden Abschnitt unter dem Finger weg.
-  it('zeigt die Einheiten erst, wenn auch die Erwarteten über ihnen feststehen', async () => {
+  it('zeigt die Einheiten kurz erst, wenn auch die Erwarteten über ihnen feststehen', async () => {
     let antworte = () => {};
     vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));
     renderSeite();
@@ -344,6 +345,69 @@ describe('Kopf', () => {
     expect(screen.queryByRole('button', { name: 'San-Zug' })).toBeNull();
     act(() => antworte());
     await name('San-Zug');
+  });
+});
+
+describe('Eine Abfrage hängt', () => {
+  const nie = () => new Promise<never>(() => undefined);
+  const frage = (text: string) => screen.getByRole('button', { name: text });
+
+  it.each([
+    [
+      'die Nachforderungen',
+      () => vi.mocked(listeNachforderungen).mockImplementation(nie),
+      'erwartet',
+    ],
+    [
+      'die Rückmeldungen',
+      () => vi.mocked(holeRueckmeldungen).mockImplementation(nie),
+      'ohne Rückmeldung',
+    ],
+    [
+      'die Grenzwerte',
+      () => vi.mocked(ladeZeitachseGrenzwerte).mockImplementation(nie),
+      'Ablösung fällig',
+    ],
+    ['die Aufträge', () => vi.mocked(listeOffeneAuftraege).mockImplementation(nie), 'ohne Auftrag'],
+    ['das Personal', () => vi.mocked(listeEinsatzPersonal).mockImplementation(nie), 'frei'],
+  ])(
+    '%s: die Tafel steht trotzdem, und nur die Frage daran sagt „lädt“',
+    async (_, stelle, text) => {
+      stelle();
+      renderSeite();
+      expect(await name('San-Zug')).toBeInTheDocument();
+      expect(frage(`${text} lädt`)).toHaveAttribute('aria-disabled', 'true');
+    },
+  );
+
+  it('die Abschnitte: Die Einheiten stehen da, ohne zu behaupten, sie hätten keinen', async () => {
+    vi.mocked(listeAbschnitte).mockImplementation(nie);
+    renderSeite();
+    expect(await name('San-Zug')).toBeInTheDocument();
+    expect(spalten()).toEqual(['Einheiten']);
+  });
+
+  it('hält den Platz für Offenes frei und schließt ihn, wenn am Ende nichts offen ist', async () => {
+    let antworte = () => {};
+    vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));
+    renderSeite();
+    await name('San-Zug');
+    expect(offenes()).toHaveTextContent('Offen —');
+    expect(offenes()).toHaveAttribute('data-platz');
+    act(() => antworte());
+    await waitFor(() => expect(offenes()).toBeNull());
+  });
+
+  it('behält den Platz, wenn etwas offen ist', async () => {
+    let antworte = () => {};
+    vi.mocked(listeNachforderungen).mockReturnValue(
+      new Promise((r) => (antworte = () => r([nachforderung()]))),
+    );
+    renderSeite();
+    await name('San-Zug');
+    act(() => antworte());
+    await waitFor(() => expect(offenes()).toHaveTextContent('Offen 1'));
+    expect(offenes()).toHaveAttribute('data-platz');
   });
 });
 
@@ -685,7 +749,7 @@ describe('Offenes', () => {
     await waitFor(() => expect(offenes()).toHaveTextContent('Offen 3'));
     expect(offeneZeilen()).toEqual([
       expect.stringMatching(
-        /^überfälligSan-Zug hat sich noch nicht gemeldet, fällig seit .*Rückmeldung eintragen$/,
+        /^überfälligSan-Zug hat sich noch nicht gemeldet, fällig seit .*Rückmeldung eintragen2 weitere$/,
       ),
       expect.stringMatching(/^AusfallBetreuungsgruppe: .*85-2 nicht einsatzbereitAnsehen$/),
       expect.stringMatching(/^erwartet1× Betreuungsgruppe, um .*Eintreffen eintragen$/),
@@ -720,7 +784,8 @@ describe('Offenes', () => {
     );
     renderSeite();
     await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz'));
-    expect(offenes()).toHaveTextContent('Offen —lädt');
+    expect(offenes()).toHaveAccessibleName('Offen —');
+    expect(within(offenes()).getByText('lädt')).toBeInTheDocument();
     act(() => antworte());
     await name('San-Zug');
     expect(offenes()).toBeNull();

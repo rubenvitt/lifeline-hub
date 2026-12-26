@@ -92,6 +92,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Ab acht Einheiten je Spalte sind die Blöcke kurz**; was zu tun gibt (`hasHandlungsbedarf`), steht
     immer ganz da, auch am Handy: alles, was die alte Seite rot oder gelb zeigte. Namen der Besatzung
     stehen nur in der Akte und an einem Treffer der Suche.
+  - **Die Tafel steht im ersten Bild:** Ihre Oberkante liegt bei 1440×900 mit der Maus höchstens bei
+    360 px, bei 1280×800 mit Handschuh bei 540 px (e2e). Darum bekommt über ihr nichts eine eigene
+    Zeile, was in einer anderen Platz hat: „N weitere“ steht bei der Überschrift „Offen“ oder bei der
+    einen Taste, die Zahlen rechts daneben, die Suche neben den Fragen. Kommt im Kopf etwas dazu
+    („Zeigt 1 von 11“, „Änderungen übernehmen“), weichen die Zahlen, nie die Tafel.
+  - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
+    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Danach sagt nur die Stelle „lädt“,
+    die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
+    nichts offen ist.
   - **Die Zeilen oben und die Fragen zählen dasselbe:** wer passt, kommt aus `werteFragen`
     (`kraefte/tafel/fragen.ts`), nie neu gerechnet. Die Zahl einer Frage sind die passenden Blöcke der
     Tafel (`buildFrageStaende`), nicht Mittel oder Restmengen; die stehen im Text der Zeile („2 Fahrzeuge

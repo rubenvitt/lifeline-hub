@@ -5,12 +5,16 @@
   min-width: 0;
 }
 
+/* Über der Tafel zählt jedes Pixel: Sie gehört ins erste Bild. */
+.ll-kraefte-tafel {
+  gap: var(--ll-a);
+}
+
 .ll-kraefte > *,
 .ll-kraefte-tafel > * {
   min-width: 0;
 }
 
-/* So hoch wie „Änderungen übernehmen“: Kommt die Taste dazu, rückt die Tafel nicht. */
 .ll-kraefte-kopf,
 .ll-kraefte-zeile {
   display: flex;
@@ -24,8 +28,24 @@
   font-size: var(--ll-t3);
 }
 
+/* Kommt das Ergebnis der Frage oder „Änderungen übernehmen“ dazu, bleibt es bei einer Reihe, damit die
+   Tafel nicht rückt: Die Zahlen stehen hinten, und was nicht mehr passt, fällt aus der Reihe. */
+.ll-kraefte-kopf[data-mehr] {
+  row-gap: var(--ll-ziel);
+  height: var(--ll-ziel);
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
 .ll-kraefte-zahlen {
   font-weight: 700;
+}
+
+/* Rechts, wo Platz ist: So bleiben die Zahlen stehen, wenn links etwas dazukommt. */
+@container (min-width: 560px) {
+  .ll-kraefte-zahlen {
+    margin-inline-start: auto;
+  }
 }
 
 .ll-kraefte-wege {
@@ -116,11 +136,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Am schmalen Schirm nehmen Taste und Ergebnis der Frage den Platz der Zahlen, statt darunter eine
-   Zeile aufzumachen. */
+/* Am schmalen Schirm ist neben Taste und Ergebnis der Frage nie Platz für sie. */
 @container ll-seite (max-width: 559.98px) {
-  .ll-kraefte-kopf:is([data-wartend], [data-frage]) > .ll-kraefte-staerke,
-  .ll-kraefte-kopf:is([data-wartend], [data-frage]) > .ll-kraefte-zahlen {
+  .ll-kraefte-kopf[data-mehr] > .ll-kraefte-staerke,
+  .ll-kraefte-kopf[data-mehr] > .ll-kraefte-zahlen {
     display: none;
   }
 }

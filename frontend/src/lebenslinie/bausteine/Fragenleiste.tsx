@@ -62,6 +62,9 @@ export function Fragenleiste({
     onFrage(key === aktiv ? null : key);
   };
 
+  // Lädt alles, hält „—“ die Größe; lädt nur eine noch, sagt sie es.
+  const ladend = fragen.every((f) => f.laedt) ? '—' : 'lädt';
+
   return (
     <div className="ll-fragen">
       <div className="ll-fragen-reihe">
@@ -98,7 +101,7 @@ export function Fragenleiste({
                     {(laedt || (grund === undefined && zahl !== null)) && (
                       <>
                         {mindest ? ' mind. ' : ' '}
-                        <strong>{laedt || zahl === null ? '—' : zahlText(zahl)}</strong>
+                        <strong>{laedt || zahl === null ? ladend : zahlText(zahl)}</strong>
                       </>
                     )}
                   </span>

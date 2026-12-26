@@ -1,4 +1,4 @@
-import { useMemo, useRef, type Key, type ReactNode } from 'react';
+import { useMemo, useRef, type ComponentProps, type Key, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Nachforderung } from '../../api/types';
@@ -12,8 +12,9 @@ import {
   type Tafel as TafelStand,
 } from '../../kraefte/tafel/tafelKern';
 import { abschnittLagezustand } from '../../theme/statusFarben';
-import { Tafel, Taste, Zahl } from '../bausteine';
+import { Tafel } from '../bausteine';
 import { EinheitBlock, ErwartetBlock, NichtEingeteiltBlock, type BlockLage } from './EinheitBlock';
+import { KraefteKopf } from './KraefteKopf';
 import { abschnittId, ERWARTET_ID } from './sprungziele';
 import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
 
@@ -31,15 +32,14 @@ interface KraefteTafelProps {
   onEintreffen: (nachforderungId: number) => void;
   eintreffenGesperrt?: string;
   einteilenZiel: string | null;
-  zahlen: {
-    imEinsatz: number | null;
-    vorOrt: number | null;
-    ohneAngabe: number;
-    staerke: string;
-  };
+  zahlen: ComponentProps<typeof KraefteKopf>['zahlen'];
   lage: BlockLage;
-  /** Die gestellte Frage: was sie zeigt, und wie sie wieder geht. */
-  frage: { ergebnis: ReactNode; onAlle: () => void } | null;
+  frage: ComponentProps<typeof KraefteKopf>['frage'];
+  /**
+   * Was über der Tafel steht, um den Kopf herum. Es gehört zu ihrem Bereich: Auf dem Weg zu „Änderungen
+   * übernehmen“ führt der Zeiger darüber, und die Taste darf dabei nicht verschwinden.
+   */
+  oben: (kopf: ReactNode) => ReactNode;
   /** Ein Fenster zu einer Einheit ist offen: Auch dann rückt nichts. */
   halten: boolean;
 }
@@ -61,7 +61,7 @@ function holdErwartete(frisch: Erwartete, folge: readonly Key[]) {
   return { zeilen, neu: frisch.length - zeilen.length };
 }
 
-/** Kopfzeile und Tafel. Was andere ändern, wartet, solange hier jemand zielt oder wählt. */
+/** Die Tafel und was über ihr steht. Was andere ändern, wartet, solange hier jemand zielt oder wählt. */
 export function KraefteTafel({
   frisch,
   abschnitte,
@@ -74,6 +74,7 @@ export function KraefteTafel({
   zahlen,
   lage,
   frage,
+  oben,
   halten,
 }: KraefteTafelProps) {
   const wurzel = useRef<HTMLDivElement>(null);
@@ -159,33 +160,13 @@ export function KraefteTafel({
 
   return (
     <div ref={wurzel} {...bereich} className="ll-kraefte-tafel" aria-busy={isLadend || undefined}>
-      <div
-        className="ll-kraefte-kopf"
-        data-wartend={wartend > 0 ? '' : undefined}
-        data-frage={frage ? '' : undefined}
-      >
-        <span className="ll-kraefte-zahlen">
-          <Zahl wert={zahlen.imEinsatz} einheit="im Einsatz" />,{' '}
-          <Zahl wert={zahlen.vorOrt} einheit="vor Ort" />
-          {zahlen.ohneAngabe > 0 && (
-            <>
-              , <Zahl wert={zahlen.ohneAngabe} einheit="ohne Angabe" />
-            </>
-          )}
-        </span>
-        <span className="ll-kraefte-staerke">Stärke {zahlen.staerke}</span>
-        {frage && (
-          <>
-            <span className="ll-kraefte-frage">{frage.ergebnis}</span>
-            <Taste onClick={frage.onAlle}>Alle zeigen</Taste>
-          </>
-        )}
-        {wartend > 0 && (
-          <Taste onClick={zufluss.nachBenutzeraktion}>
-            {wartend === 1 ? '1 Änderung' : `${wartend} Änderungen`} übernehmen
-          </Taste>
-        )}
-      </div>
+      {oben(
+        <KraefteKopf
+          zahlen={zahlen}
+          frage={frage}
+          wartend={{ anzahl: wartend, onUebernehmen: zufluss.nachBenutzeraktion }}
+        />,
+      )}
       {!isLeer && (
         <Tafel
           spalten={[
@@ -193,10 +174,7 @@ export function KraefteTafel({
               // Das Gerippe ist eine Spalte über die ganze Breite; die erste der Tafel ist eine neue.
               key: isLadend ? 'laedt' : 'ohne',
               // Fehlen die Abschnitte, ist nicht bekannt, welche Einheit einen hat.
-              titel:
-                abschnitte === 'daten' || abschnitte === 'laden'
-                  ? OHNE_ABSCHNITT_TITEL
-                  : 'Einheiten',
+              titel: abschnitte === 'daten' || isLadend ? OHNE_ABSCHNITT_TITEL : 'Einheiten',
               summe: summe(ohne.staerke, ohneEinheiten.length > 0 || !!ohne.nichtEingeteilt),
               leer: !isLadend && !isOhneBelegt,
             },

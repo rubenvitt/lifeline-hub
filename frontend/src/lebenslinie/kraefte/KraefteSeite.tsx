@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -61,6 +61,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useSprung } from './useSprung';
+import { useTafelSteht } from './useTafelSteht';
 import { showBlock, useTafelSuche } from './useTafelSuche';
 import { zuerstZeilen } from './zuerstZeilen';
 import './KraefteSeite.css';
@@ -153,16 +154,20 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     Personal: lage.personalZustand,
     Material: lage.materialZustand,
   };
-  // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
-  // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
-  const isLadend = [
-    einheitenZustand,
-    lage.abschnitteZustand,
+  /** Woraus Offenes und die Fragen kommen. */
+  const isOffenesLadend = [
     lage.erwartetZustand,
     lage.rueckmeldungZustand,
     lage.dienstZustand,
     ...Object.values(mittel),
   ].includes('laden');
+  // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
+  // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
+  const { steht, isSpaet } = useTafelSteht(
+    einheitenZustand !== 'laden',
+    !isOffenesLadend && lage.abschnitteZustand !== 'laden',
+  );
+  const isLadend = !steht;
   const abschnittJe = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
   const tafel = useMemo(
     () => baueTafel(raster, roh.abschnitte, (eid) => abschnittJe.get(eid)?.id ?? null),
@@ -170,7 +175,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   );
   const isOhneEinheit =
     einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
-  useSprung(!isLadend);
+  // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
+  useSprung(steht && lage.abschnitteZustand !== 'laden' && lage.erwartetZustand !== 'laden');
 
   // Eine Frage, deren Daten fehlen, dämpft nichts: Sonst sähe es aus, als träfe sie niemanden.
   const nichtEingeteilt = tafel.ohne.nichtEingeteilt;
@@ -379,32 +385,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       />
     );
 
-  const inhalt = (
-    <div className="ll-kraefte">
-      {uebernahme.error && (
-        <div className="ll-kraefte-zeile" role="alert">
-          <span>Nicht in den Lagebericht übernommen: {fehlerText(uebernahme.error)}</span>
-          <Taste onClick={() => uebernahme.mutate()}>Noch einmal</Taste>
-        </div>
-      )}
-      {isStandVeraltet(lage.einheitenQuery) && (
-        <Zustandszeile
-          zustand="alt"
-          text={`Stand ${zeitKurz(datenstandAufServeruhr(standMs), konventionen)}`}
-        />
-      )}
-      {fehlend.map(([text, zustand]) => (
-        <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
-      ))}
-      {fehlend.some(([, z]) => z === 'fehler') && (
-        <div>
-          <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
-        </div>
-      )}
+  const renderOben = (kopf?: ReactNode) => (
+    <>
       <KraefteZuerst
         einsatzId={einsatzId}
         offen={offen}
-        laedt={isLadend}
+        laedt={isLadend || isOffenesLadend}
+        haeltPlatz={isSpaet}
+        kopf={kopf}
         abloesungFrei={freiVon('abloesung')}
         isFreigabeGescheitert={gescheitert}
         onRueckmeldung={openRueckmeldung}
@@ -429,8 +417,36 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           }
         />
       )}
-      {(einheitenZustand === 'daten' || einheitenZustand === 'laden') && (
+    </>
+  );
+
+  const inhalt = (
+    <div className="ll-kraefte">
+      {uebernahme.error && (
+        <div className="ll-kraefte-zeile" role="alert">
+          <span>Nicht in den Lagebericht übernommen: {fehlerText(uebernahme.error)}</span>
+          <Taste onClick={() => uebernahme.mutate()}>Noch einmal</Taste>
+        </div>
+      )}
+      {isStandVeraltet(lage.einheitenQuery) && (
+        <Zustandszeile
+          zustand="alt"
+          text={`Stand ${zeitKurz(datenstandAufServeruhr(standMs), konventionen)}`}
+        />
+      )}
+      {fehlend.map(([text, zustand]) => (
+        <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
+      ))}
+      {fehlend.some(([, z]) => z === 'fehler') && (
+        <div>
+          <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
+        </div>
+      )}
+      {einheitenZustand !== 'daten' && einheitenZustand !== 'laden' ? (
+        renderOben()
+      ) : (
         <KraefteTafel
+          oben={renderOben}
           frisch={tafel}
           abschnitte={lage.abschnitteZustand}
           isLadend={isLadend}

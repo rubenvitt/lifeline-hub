@@ -5,10 +5,35 @@
   min-width: 0;
 }
 
+/* Was daneben steht, bricht nie in diese Zeile um: Es hat rechts seinen Platz oder unter ihr eine
+   eigene Zeile (unten). */
+.ll-zuerst-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--ll-b) * 0.8);
+}
+
 .ll-zuerst-titel {
   margin: 0;
   font-size: var(--ll-t2);
   font-weight: 600;
+}
+
+.ll-zuerst-daneben {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* Der Abstand unter der letzten Zeile steckt schon halb in ihr. */
+.ll-zuerst-platz {
+  margin: 0 0 calc(var(--ll-a) / -2);
+}
+
+/* Der Platz beim Laden: drei Zeilen mit ihrer Taste. */
+.ll-zuerst[data-platz] > .ll-zuerst-platz {
+  --ll-zuerst-zeile: calc(var(--ll-ziel) + var(--ll-a) + 1px);
+  min-height: calc(3 * var(--ll-zuerst-zeile));
 }
 
 .ll-zuerst-liste {
@@ -31,15 +56,13 @@
   border-block-end: 1px solid var(--ll-fuge);
 }
 
-/* So hoch wie eine Zeile mit ihrer Taste. */
 .ll-zuerst-laedt {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  min-height: calc(var(--ll-ziel) + var(--ll-a) + 1px);
-  margin: 0;
-  border-block-end: 1px solid var(--ll-fuge);
   color: var(--ll-neben);
+}
+
+.ll-zuerst-laedt > .ll-zuerst-zeile {
+  box-sizing: border-box;
+  min-height: var(--ll-zuerst-zeile);
 }
 
 .ll-zuerst-text {
@@ -59,31 +82,28 @@
   gap: var(--ll-a);
 }
 
-.ll-zuerst-rest {
-  margin-block-start: var(--ll-a);
-}
-
-.ll-zuerst-rest[data-nur-eng],
 .ll-zuerst-eng {
   display: none;
 }
 
-/* Aufgeklappt braucht es den Weg zurück in jeder Breite. */
-.ll-zuerst[data-alle] .ll-zuerst-rest {
-  display: block;
-}
-
+/* Mit Handschuh und eng steht nur die erste Zeile; „N weitere“ steht bei ihrer Taste. */
 .ll[data-hand='handschuh'] .ll-zuerst:not([data-alle]) .ll-zuerst-zeile:not(:first-child),
 .ll[data-hand='handschuh'] .ll-zuerst-weit {
   display: none;
 }
 
-.ll[data-hand='handschuh'] .ll-zuerst-rest {
-  display: block;
+.ll[data-hand='handschuh'] .ll-zuerst-eng {
+  display: contents;
 }
 
-.ll[data-hand='handschuh'] .ll-zuerst-eng {
-  display: inline;
+.ll[data-hand='handschuh'] .ll-zuerst[data-platz] > .ll-zuerst-platz {
+  min-height: var(--ll-zuerst-zeile);
+}
+
+@container (min-width: 56em) {
+  .ll-zuerst-daneben {
+    flex: 1;
+  }
 }
 
 @container (max-width: 559.98px) {
@@ -92,17 +112,15 @@
     display: none;
   }
 
-  .ll-zuerst-rest[data-nur-eng] {
-    display: block;
-  }
-
   .ll-zuerst-eng {
-    display: inline;
+    display: contents;
   }
 
-  /* Zwei Zeilen Satz, seine Taste und „2 weitere“: So steht es hier meistens da. */
-  .ll-zuerst-laedt {
-    min-height: calc(2 * var(--ll-ziel) + 2.5 * var(--ll-a) + 2lh + 1px);
+  /* Zwei Zeilen Satz, darunter seine Taste und „2 weitere“: So steht es hier meistens da. */
+  .ll-zuerst[data-platz] > .ll-zuerst-platz,
+  .ll[data-hand='handschuh'] .ll-zuerst[data-platz] > .ll-zuerst-platz {
+    --ll-zuerst-zeile: calc(var(--ll-ziel) + 1.5 * var(--ll-a) + 2lh + 1px);
+    min-height: var(--ll-zuerst-zeile);
   }
 
   /* Stand und Satz oben, die Taste darunter. */
