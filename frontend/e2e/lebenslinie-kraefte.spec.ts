@@ -551,6 +551,14 @@ for (const u of [
     await expect(page.getByText('Zeigt 1 von 61', { exact: true })).toBeVisible();
     await expect(page.locator('.ll-einheit-zeilen:not([data-gedaempft])')).toHaveCount(1);
     expect(await lage()).toEqual(vorher);
+    // Der Treffer hebt sich mit der Fläche ab, nicht nur durch die Schrift der anderen.
+    const grund = (e: Locator) => e.evaluate((n) => getComputedStyle(n).backgroundColor);
+    const treffer = page.locator('.ll-einheit-zeilen[data-treffer]');
+    await expect(treffer).toHaveCount(1);
+    expect(await grund(treffer)).toBe(await grund(page.locator('.ll-tafel-kopf').first()));
+    expect(await grund(page.locator('.ll-einheit-zeilen[data-gedaempft]').first())).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
     await messeStand(page, u, 'Kräftetafel mit Frage');
     await page.getByRole('button', { name: 'Alle zeigen' }).click();
     await expect(page.locator('[data-gedaempft]')).toHaveCount(0);

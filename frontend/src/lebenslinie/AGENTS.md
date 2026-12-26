@@ -107,7 +107,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ausgefallen“). Fehlt eine Liste, aus der die Antwort kommt, ist die Frage gesperrt statt 0, und eine
     Zahl daneben heißt „mind. 2“. `!` und Rot trägt nur, was jetzt fällig ist;
     Erwartetes steht ruhig darunter, bis seine Zeit verstrichen ist (`zuerstZeilen.ts`).
-  - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe, nichts klappt auf.
+  - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe, nichts klappt auf. Was
+    passt, bekommt die Fläche des Spaltenkopfs (`hoch`); der Rahmen gehört der Suche, das Blau (`wahl`)
+    dem Gewählten.
     Was in einer zugeklappten Untereinheit passt, steht als Zahl da („1 passt“). „ohne Auftrag“ gibt es
     nur hier, nicht auf der alten Seite (`useFrageAdresse({ ohneAuftrag: true })`).
   - **Die Suche rahmt und springt, sie blendet nichts aus** und steht nicht in der Adresse

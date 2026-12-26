@@ -118,6 +118,7 @@ const blockAngaben = (key: string, lage: BlockLage, isGedaempft: boolean) => ({
   id: blockId(key),
   className: 'll-einheit-zeilen',
   'data-gedaempft': isGedaempft ? '' : undefined,
+  'data-treffer': lage.treffer && !isGedaempft ? '' : undefined,
   'data-gefunden': lage.gefunden?.namen.has(key)
     ? lage.gefunden.aktuell === key
       ? 'aktuell'
@@ -230,7 +231,11 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
         )}
       </div>
       {isKurz && liste ? (
-        <div className="ll-einheit-unter" data-gedaempft={passende === 0 ? '' : undefined}>
+        <div
+          className="ll-einheit-unter"
+          data-gedaempft={passende === 0 ? '' : undefined}
+          data-treffer={passende ? '' : undefined}
+        >
           <Klappe
             titel="Untereinheiten"
             zahl={unter.length}

@@ -307,6 +307,24 @@ describe('EinheitBlock', () => {
     expect(zeilen('San-Zug')).toHaveAttribute('data-gedaempft');
     expect(zeilen('Staffel 1')).not.toHaveAttribute('data-gedaempft');
   });
+
+  it('hebt hervor, was zur Frage passt, und ohne Frage nichts', () => {
+    const zug = einheit(1, 'San-Zug', { children: [einheit(2, 'Staffel 1')] });
+    const hervorgehoben = () =>
+      [...document.querySelectorAll('[data-treffer]')].map(
+        (e) => e.querySelector('.ll-einheit-name, .ll-klappe-kopf')!.textContent,
+      );
+    const { unmount } = renderBlock(zug, lage());
+    expect(hervorgehoben()).toEqual([]);
+    unmount();
+    const treffer = { ...KEIN_TREFFER, einheitIds: new Set([2]) };
+    const offen = renderBlock(zug, lage({ treffer }));
+    expect(hervorgehoben()).toEqual([expect.stringContaining('Staffel 1')]);
+    offen.unmount();
+    // Zugeklappt trägt es die Klappe, unter der der Treffer steht.
+    renderBlock(zug, lage({ treffer }), true);
+    expect(hervorgehoben()[0]).toContain('Untereinheiten 1, 1 passt');
+  });
 });
 
 describe('EinheitAkte', () => {

@@ -56,6 +56,12 @@
   min-width: 0;
 }
 
+/* Passt zur Frage: die ruhige Fläche des Spaltenkopfs, ohne Rand, denn der gehört der Suche. */
+.ll-einheit-zeilen[data-treffer],
+.ll-einheit-unter[data-treffer] > .ll-klappe > .ll-klappe-kopf {
+  background: var(--ll-hoch);
+}
+
 .ll-einheit-zeilen:has([aria-current]) {
   background: var(--ll-wahl);
 }
