@@ -9,6 +9,7 @@ import {
   Tafel,
   Taste,
   useAkteEntwurf,
+  useQuittung,
   Wahl,
 } from '../src/lebenslinie/bausteine';
 import { RahmenPlatz } from '../src/lebenslinie/rahmen/RahmenPlatz';
@@ -23,7 +24,8 @@ import { useAdressSchalter } from '../src/routing/useAdressWert';
  * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
  * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf. Ein Speichern in der Akte ist
  * mit `probe-gespeichert` beantwortet, mit `probe-abgelehnt` gescheitert. Mit `probe-frage` fragt
- * die Akte vor dem Verlassen nach.
+ * die Akte vor dem Verlassen nach. `probe-quittung` quittiert, wie es eine Seite nach einem späten
+ * Speichern tut.
  */
 const EINHEITEN = Array.from({ length: 40 }, (_, i) => `Einheit ${i + 1}`);
 
@@ -32,6 +34,12 @@ export default function SeiteProbe() {
   const [alarmKnopf, setAlarmKnopf] = useState<HTMLElement | null>(null);
   const { licht, hand } = useUmstaende();
   const isAlt = suche.has('alt');
+  const melde = useQuittung();
+  useEffect(() => {
+    const listener = () => melde({ text: 'Einheit 7 gespeichert' });
+    window.addEventListener('probe-quittung', listener);
+    return () => window.removeEventListener('probe-quittung', listener);
+  }, [melde]);
   return (
     <>
       {isAlt ? (

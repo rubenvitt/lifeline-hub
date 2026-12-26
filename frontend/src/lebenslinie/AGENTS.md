@@ -203,7 +203,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Bereichen**, auch wenn Festes damit kurz über dem Viertel oder Drittel liegt. Auf den Bereichen läge
     sie dem Weg in ein anderes Modul im Weg. Sie liegt dort auf der Seite, ohne Platz zu nehmen:
     `--lfh-rahmen-unten` bleibt, sonst rückte alles, was eine Seite auf den Rand klebt. Ein Blatt, das vom
-    Kopf aus aufgeht, liegt über ihr.
+    Kopf aus aufgeht, liegt über ihr. Ist das Blatt „Eintragen“ offen, liegt sie auf dessen Feldern, nie
+    auf der Taste, die sendet.
   - **Sie ist überall genau eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was
     länger gilt als zehn Sekunden, steht deshalb noch an einem anderen Ort. Nur ein gescheitertes
     Zurücknehmen bleibt stehen, zeigt seinen Grund ganz und nimmt dafür eigenen Platz.

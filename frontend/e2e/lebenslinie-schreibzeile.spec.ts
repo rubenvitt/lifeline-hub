@@ -223,6 +223,28 @@ const readMarke = (page: Page) =>
     };
   });
 
+/** Chromium zeigt hier keine Bildschirmtastatur: Sie verkleinert nur den sichtbaren Ausschnitt. */
+const mockTastatur = (page: Page) =>
+  page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0 });
+    Object.defineProperty(window, 'visualViewport', { value: vv });
+  });
+const showTastatur = (page: Page, hoehe: number) =>
+  page.evaluate((h) => {
+    const vv = window.visualViewport as unknown as { height: number } & EventTarget;
+    vv.height = innerHeight - h;
+    vv.dispatchEvent(new Event('resize'));
+  }, hoehe);
+
+/** „Material“ ist hier die Musterseite. */
+const mockSeite = (page: Page) =>
+  page.route('**/src/pages/MaterialPage.tsx*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "export { default } from '/e2e/lebenslinie-seite-probe.tsx';",
+    }),
+  );
+
 /** Jeder Bereich nimmt den Druck selbst an: Der Weg in ein anderes Modul ist frei. */
 const expectBereicheFrei = (page: Page) =>
   expect
@@ -497,12 +519,7 @@ test('der Entwurf bleibt bei seinem Einsatz, auch über Einsatzmenü, Zurück un
 });
 
 test('neben einer offenen Akte ist höchstens eine Taste blau', async ({ page }) => {
-  await page.route('**/src/pages/MaterialPage.tsx*', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "export { default } from '/e2e/lebenslinie-seite-probe.tsx';",
-    }),
-  );
+  await mockSeite(page);
   await open(page, 'material?einheit=6', RECHNER);
   const blau = () =>
     page.evaluate(() => {
@@ -564,19 +581,11 @@ for (const fall of [HANDY, TABLET])
   test(`über der Bildschirmtastatur stehen Text und „Eintragen“: ${fall.name}`, async ({
     page,
   }) => {
-    // Chromium zeigt hier keine: Sie verkleinert nur den sichtbaren Ausschnitt.
-    await page.addInitScript(() => {
-      const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0 });
-      Object.defineProperty(window, 'visualViewport', { value: vv });
-    });
+    await mockTastatur(page);
     await open(page, 'einsatzdaten', fall);
     await openFelder(page, fall);
     const tastatur = 320;
-    await page.evaluate((hoehe) => {
-      const vv = window.visualViewport as unknown as { height: number } & EventTarget;
-      vv.height = innerHeight - hoehe;
-      vv.dispatchEvent(new Event('resize'));
-    }, tastatur);
+    await showTastatur(page, tastatur);
     const frei = fall.height - tastatur;
     await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
     await expect(page.getByRole('region', { name: 'Zeitlinie' })).toBeHidden();
@@ -585,4 +594,44 @@ for (const fall of [HANDY, TABLET])
       expect(b.unten).toBeLessThanOrEqual(frei);
       expect(b.y).toBeGreaterThanOrEqual(0);
     }
+  });
+
+for (const { tastatur, ...fall } of [
+  ...FAELLE.filter((f) => f.form === 'Blatt').map((f) => ({ ...f, tastatur: 0 })),
+  { ...HANDY, name: 'Handy mit Bildschirmtastatur', tastatur: 320 },
+  {
+    ...HANDY,
+    ...OHNE_LINIE,
+    name: 'niedriges Handy mit Bildschirmtastatur',
+    height: 664,
+    tastatur: 300,
+  },
+])
+  test(`quittiert die Seite, während das Blatt offen ist, bleibt „Eintragen“ frei: ${fall.name}`, async ({
+    page,
+  }) => {
+    await mockSeite(page);
+    if (tastatur) await mockTastatur(page);
+    await open(page, 'material', fall);
+    await openFelder(page, fall);
+    if (tastatur) await showTastatur(page, tastatur);
+    const blatt = page.getByRole('complementary', { name: 'Eintragen' });
+    if (tastatur) await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
+    const vorher = await box(blatt);
+    await page.evaluate(() => window.dispatchEvent(new Event('probe-quittung')));
+    await expect(quittung(page)).toHaveText('Einheit 7 gespeichert');
+    const reihe = await box(page.locator('.ll-rahmen-quittung'));
+    expect(reihe.y).toBeGreaterThanOrEqual(0);
+    expect(reihe.unten).toBeLessThanOrEqual(fall.height - tastatur);
+    expect(await box(blatt), 'Das Blatt rückt nicht').toEqual(vorher);
+    const isFrei = await senden(page).evaluate((taste) => {
+      const { left, right, top, bottom } = taste.getBoundingClientRect();
+      return [top + 3, bottom - 3].every((y) =>
+        taste.contains(document.elementFromPoint((left + right) / 2, y)),
+      );
+    });
+    expect(isFrei, '„Eintragen“ nimmt den Druck an').toBe(true);
+    // Wer weiterschreibt, schiebt sie weg.
+    await text(page).press('P');
+    await expect(quittung(page)).toHaveText('');
   });

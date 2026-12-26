@@ -146,6 +146,16 @@
   grid-area: 3 / 1;
 }
 
+/* Quittiert die Seite, während das Blatt „Eintragen“ offen ist, liegt sie auf dessen Feldern statt auf
+   der Taste, die sendet. So hoch ist der Fuß des Blatts (`Akte.css`) samt Linien. */
+.ll-rahmen-unten:has(> .ll-blatt-fuss):is([data-tastatur], :not(:has(> .ll-zeitlinie)))
+  > .ll-rahmen-quittung:not(:has([role='alert'])) {
+  position: absolute;
+  inset: auto 0 calc(100% + var(--ll-ziel) + var(--ll-b) + 2px) auto;
+  grid-area: auto;
+  width: min(40em, 100%);
+}
+
 .ll-rahmen-quittung:has(> [data-leer]) {
   background: none;
   pointer-events: none;
