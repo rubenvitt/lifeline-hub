@@ -49,4 +49,23 @@ describe('Klappe', () => {
     rerender(klappe(true));
     expect(inhalt()).not.toBeVisible();
   });
+
+  test('bleibt offen, wenn der Verweis endet: Was jemand gerade ansieht, geht nicht zu', async () => {
+    const klappe = (offen: boolean) => (
+      <Klappe titel="Material" offen={offen}>
+        <p>Funkgerät</p>
+      </Klappe>
+    );
+    const { rerender } = render(klappe(false));
+    await userEvent.click(screen.getByText('Material'));
+    rerender(klappe(true));
+    rerender(klappe(false));
+    expect(inhalt()).toBeVisible();
+    await userEvent.click(screen.getByText('Material'));
+    expect(inhalt()).not.toBeVisible();
+    // Ein Verweis allein genügt ebenso.
+    rerender(klappe(true));
+    rerender(klappe(false));
+    expect(inhalt()).toBeVisible();
+  });
 });
