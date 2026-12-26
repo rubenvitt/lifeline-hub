@@ -310,6 +310,13 @@ describe('leaveAltenOrt', () => {
       'schwer|A': ohne(gesehen),
     });
   });
+
+  it('„kein Ort“ aus einer älteren Antwort nimmt nicht, was für einen jüngeren Ort gemerkt ist', () => {
+    const neu = { 'schwer|B': eintrag({ ortSeit: NEU }) };
+    const keinOrt = { ...am(ALT), isOhneOrt: true };
+    expect(leaveAltenOrt({ ...neu, 'schwer|C': ungesehen }, keinOrt)).toEqual(neu);
+    expect(leaveAltenOrt(neu, { ...am(undefined), isOhneOrt: true })).toEqual({});
+  });
 });
 
 describe('nach einer Verlegung', () => {

@@ -116,13 +116,15 @@ export interface Ortslage {
 
 /**
  * Ob ein Ruf oder eine gemerkte Warnung für einen Einsatzort von vor der letzten Verlegung galt. Ohne
- * Ortsstand ist das nicht zu sagen, dann bleibt sie bis zu ihrem Ende stehen.
+ * Ortsstand ist das nicht zu sagen, dann bleibt sie bis zu ihrem Ende stehen. „Kein Ort“ beendet alles
+ * bis zu diesem Stand; Jüngeres kennt eine ältere Antwort noch nicht.
  */
 export function isAmAltenOrt(
   galtFuer: string | undefined,
   { ortSeit, isOhneOrt }: Pick<Ortslage, 'ortSeit' | 'isOhneOrt'>,
 ): boolean {
-  return isOhneOrt || (!!ortSeit && !!galtFuer && galtFuer < ortSeit);
+  if (!ortSeit || !galtFuer) return isOhneOrt;
+  return galtFuer < ortSeit || (isOhneOrt && galtFuer === ortSeit);
 }
 
 /**
