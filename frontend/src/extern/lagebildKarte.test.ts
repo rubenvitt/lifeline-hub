@@ -42,6 +42,7 @@ describe('lagebildKartenDaten', () => {
             typ: 'behandlungsplatz',
             belegt: 3,
             plaetze: 8,
+            wartend: 2,
           },
         },
         {
@@ -81,6 +82,7 @@ describe('lagebildKartenDaten', () => {
       bezeichnung: 'UHS 1',
       belegt: 3,
       plaetze: 8,
+      wartend: 2,
       lat: 52.9,
       lon: 10.5,
     });

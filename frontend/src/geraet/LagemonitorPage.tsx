@@ -48,7 +48,7 @@ import LagemonitorLivebild from './LagemonitorLivebild';
 import { AlarmZeile } from '../components/instrument';
 import { alarmAusMonitor } from '../lage/alarmAusMonitor';
 import { buildAlarmZeile } from '../lage/alarmZeile';
-import { belegungText, istUeberbelegt } from './lagemonitorFlaechen';
+import { belegungText, istUeberbelegt, wartendText } from './lagemonitorFlaechen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -191,6 +191,8 @@ function Zahl({
   zeilen = 1,
   hervorgehoben,
   beschreibung,
+  notiz,
+  dicht = false,
 }: {
   wert: number | string;
   bezeichnung: string;
@@ -207,6 +209,13 @@ function Zahl({
   hervorgehoben?: boolean;
   /** Zugängliche Beschreibung des Werts, etwa die ausgeschriebene Stärke (LLH-1750). */
   beschreibung?: string;
+  /** Zweite Aussage unter der Bezeichnung, etwa „8 wartend“ einer UHS (LLH-2660). */
+  notiz?: string | null;
+  /**
+   * Engere Zeilen bei gleicher Schrift: zwei Reihen UHS mit zweizeiligem Namen und Wartenden
+   * passen sonst nicht in die Kachel (LLH-2660, gemessen in `geraet-lagemonitor.spec`).
+   */
+  dicht?: boolean;
 }) {
   const { rollen } = useRollen();
   return (
@@ -230,7 +239,7 @@ function Zahl({
           fontFamily: schrift.zahl,
           fontVariantNumeric: 'tabular-nums',
           fontSize: grossMass(GROSS_BEZUG[groesse]),
-          lineHeight: 1,
+          lineHeight: dicht ? 0.82 : 1,
           fontWeight: 600,
           color: hervorgehoben ? rollen.alarmText : (farbe ?? rollen.text),
         }}
@@ -249,7 +258,7 @@ function Zahl({
               }
             : {
                 fontSize: grossMass(GROSS_BEZUG.text),
-                lineHeight: 1.2,
+                lineHeight: dicht ? 1.15 : 1.2,
                 color: hervorgehoben ? rollen.alarmText : rollen.gedaempft,
                 display: '-webkit-box',
                 WebkitLineClamp: zeilen,
@@ -261,6 +270,19 @@ function Zahl({
       >
         {bezeichnung}
       </span>
+      {notiz && (
+        <span
+          style={{
+            fontSize: grossMass(GROSS_BEZUG.text),
+            lineHeight: dicht ? 1.15 : 1.2,
+            fontWeight: 600,
+            color: hervorgehoben ? rollen.alarmText : rollen.text,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {notiz}
+        </span>
+      )}
     </div>
   );
 }
@@ -335,8 +357,10 @@ function einheitenText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? 'Einheit' : 'Einheiten'}`;
 }
 
-/** So viele UHS passen ohne Bildlauf in die Kachel; der Rest steht als „+n weitere“. */
+/** So viele UHS passen ohne Bildlauf in die Kachel; der Rest steht als „+n weitere“ im Titel. */
 const UHS_SICHTBAR = 6;
+/** Spalten des UHS-Rasters. */
+const UHS_JE_REIHE = 3;
 
 function Kacheln({
   lage,
@@ -356,19 +380,28 @@ function Kacheln({
   const san = lage.sanitaetsdienst;
   const k = lage.kraefte;
   const s = k.staerke;
-  // Überbelegte zuerst (LLH-1746), dann die vollsten: passt nicht jede UHS in die Kachel, fehlen
-  // zuerst die leeren. Eine überbelegte fällt nur hinter „+n weitere“, wenn mehr als sechs es sind;
-  // die Titelzeile zählt dann trotzdem alle.
+  // Überbelegte zuerst (LLH-1746), dann die mit den meisten Personen, ob auf einem Platz oder wartend
+  // (LLH-2660): passt nicht jede UHS in die Kachel, fehlen zuerst die leeren. Eine überbelegte fällt
+  // nur hinter „+n weitere“, wenn mehr als sechs es sind; die Titelzeile zählt dann trotzdem alle.
   const uhsSichtbar = [...lage.uhs]
     .sort(
       (x, y) =>
         Number(istUeberbelegt(y)) - Number(istUeberbelegt(x)) ||
-        y.belegt - x.belegt ||
+        y.belegt + y.wartend - (x.belegt + x.wartend) ||
         x.bezeichnung.localeCompare(y.bezeichnung, 'de'),
     )
     .slice(0, UHS_SICHTBAR);
+  const zweiReihen = uhsSichtbar.length > UHS_JE_REIHE;
   const weitere = lage.uhs.length - uhsSichtbar.length;
   const ueberbelegt = lage.uhs.filter(istUeberbelegt).length;
+  // „+n weitere“ steht in der Titelzeile, damit unter zwei Reihen Namen und Wartende passen
+  // (LLH-2660); neben „überbelegt“ nur „+n“, sonst liefe die Zeile aus der Kachel.
+  const uhsZusatz =
+    ueberbelegt > 0
+      ? `${ueberbelegt} überbelegt${weitere > 0 ? ` · +${weitere}` : ''}`
+      : weitere > 0
+        ? `+${weitere} weitere`
+        : undefined;
   // Nur aktive UHS, wie das Lagebild (LLH-1744); die Belegung zeigt weiter alle.
   const anUhs = lage.uhs
     .filter((u) => countsKraefteAnUhs(u.status))
@@ -455,7 +488,7 @@ function Kacheln({
         >
           <Kachel
             titel="Belegung der Unfallhilfsstellen"
-            zusatz={ueberbelegt > 0 ? `${ueberbelegt} überbelegt` : undefined}
+            zusatz={uhsZusatz}
             zusatzAlarm={ueberbelegt > 0}
             style={{ flex: '1 1 0' }}
           >
@@ -467,8 +500,8 @@ function Kacheln({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: '8px 32px',
+                  gridTemplateColumns: `repeat(${UHS_JE_REIHE}, minmax(0, 1fr))`,
+                  gap: zweiReihen ? '4px 32px' : '8px 32px',
                 }}
               >
                 {uhsSichtbar.map((u) => (
@@ -477,16 +510,13 @@ function Kacheln({
                       wert={belegungText(u)}
                       bezeichnung={u.bezeichnung}
                       zeilen={2}
+                      dicht={zweiReihen}
+                      notiz={wartendText(u)}
                       hervorgehoben={istUeberbelegt(u)}
                     />
                   </div>
                 ))}
               </div>
-            )}
-            {weitere > 0 && (
-              <span style={{ fontSize: grossMass(GROSS_BEZUG.text), color: rollen.gedaempft }}>
-                +{weitere} weitere
-              </span>
             )}
           </Kachel>
         </KachelGrenze>

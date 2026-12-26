@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/einsatz/zaehler.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
 ---
 
 ## Überblick
@@ -28,7 +28,7 @@ Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Ko
 2. „Anzeige starten“ wählen. Der Monitor wechselt in den Vollbildmodus und hält den Bildschirm
    wach.
 
-   ![Lagemonitor mit der Zeile „Handlungsbedarf“ über der Lagekarte samt beschrifteten Gefahrengebieten, Abschnittsfläche und überbelegter Unfallhilfsstelle, darunter die Kachel Meldungen mit einer offenen Sofortmeldung, rechts die Kacheln Betroffene, Kräfte und Belegung der Unfallhilfsstellen mit „1 überbelegt“, unten die Statusleiste](../bilder/lagemonitor/lagemonitor.png)
+   ![Lagemonitor mit der Zeile „Handlungsbedarf“ über der Lagekarte samt beschrifteten Gefahrengebieten, Abschnittsfläche und Unfallhilfsstelle, darunter die Kachel Meldungen mit einer offenen Sofortmeldung, rechts die Kacheln Betroffene, Kräfte und Belegung der Unfallhilfsstellen mit „0/5“ und „8 wartend“, unten die Statusleiste](../bilder/lagemonitor/lagemonitor.png)
 
 Kann der Browser den Bildschirm nicht wach halten, steht über der Statusleiste: „Dieser Browser
 kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abschalten.“
@@ -54,12 +54,15 @@ kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abs
    steht, wie viele Kräfte an aktiven Unfallhilfsstellen arbeiten, gezählt wie im Lagebild. Ist
    die Stärke länger als zwölf Zeichen (etwa „3/15/120//138“), steht die Zahl der Einheiten oben
    rechts mit dabei, und die Stärke hat die Zeile für sich.
-4. „Belegung der Unfallhilfsstellen“ nennt je UHS Belegte und Plätze, etwa „8/5“, bis zu sechs;
-   der Rest steht als „+… weitere“. Überbelegte UHS (mehr Belegte als Plätze) stehen zuerst, rot
-   hinterlegt, und oben in der Kachel steht, wie viele es sind, etwa „1 überbelegt“. Danach
-   folgen die vollsten. Eine volle UHS („5/5“) gilt nicht als überbelegt.
-5. Die Lagekarte zeigt den Einsatzort, jede verortete UHS mit Belegten und Plätzen (überbelegt
-   rot), die Gefahrenzonen und die gezeichneten Flächen der Einsatzabschnitte mit ihrer
+4. „Belegung der Unfallhilfsstellen“ nennt je UHS belegte Plätze und Plätze, etwa „3/5“, bis zu
+   sechs; der Rest steht oben in der Kachel als „+… weitere“. Wer in der UHS ist, aber keinen
+   Platz hat oder im Wartebereich steht, zählt wie auf der Seite der Hilfsstelle als wartend und
+   steht darunter, etwa „8 wartend“. Hat eine UHS keine Plätze, ist die große Zahl die der Wartenden. Überbelegte
+   UHS (mehr Personen auf Plätzen als Plätze) stehen zuerst, rot hinterlegt, und oben in der
+   Kachel steht, wie viele es sind, etwa „1 überbelegt“. Danach folgen die UHS mit den meisten
+   Personen. Eine volle UHS („5/5“) gilt nicht als überbelegt, auch nicht mit Wartenden.
+5. Die Lagekarte zeigt den Einsatzort, jede verortete UHS mit belegten Plätzen, Plätzen und
+   Wartenden (überbelegt rot), die Gefahrenzonen und die gezeichneten Flächen der Einsatzabschnitte mit ihrer
    Kurzbezeichnung, ohne Kurzbezeichnung mit ihrem Namen. Ein Gefahrengebiet trägt den Namen
    seines Gebiets und die höchste Warnstufe der Gefahrenmatrix, etwa „Hangrutsch Kirchberg ·
    hoch“, und ist in deren Farbe gefärbt wie auf der [Lagekarte](lagekarte.md); solange niemand

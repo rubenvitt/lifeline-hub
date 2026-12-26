@@ -11,9 +11,10 @@ use lifeline_hub::einsatz::ausfall::{
     MittelMerkmale,
 };
 use lifeline_hub::einsatz::zaehler::{
-    count_kraefte, zaehle_auftraege, zaehle_meldungen, zaehle_nachforderungen, AuftragsMerkmale,
-    AuftragsZaehler, KraefteZaehler, KraftMerkmale, MeldungsMerkmale, MeldungsZaehler,
-    NachforderungsMerkmale, NachforderungsZaehler,
+    count_kraefte, count_uhs_belegung, zaehle_auftraege, zaehle_meldungen, zaehle_nachforderungen,
+    AuftragsMerkmale, AuftragsZaehler, KraefteZaehler, KraftMerkmale, MeldungsMerkmale,
+    MeldungsZaehler, NachforderungsMerkmale, NachforderungsZaehler, UhsBelegungMerkmale,
+    UhsBelegungZaehler,
 };
 use lifeline_hub::entlassung::BeendetAls;
 use lifeline_hub::katalog::StatusKategorie;
@@ -26,6 +27,7 @@ use lifeline_hub::person::{
     VerbleibArt, VerbleibStatus, Versorgung,
 };
 use lifeline_hub::staerke::{Staerke, StaerkePosition};
+use lifeline_hub::uhs::PlatzTyp;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -248,6 +250,49 @@ fn kraefte_zaehlen_nur_aktive_wie_das_fixture() {
         KraefteZaehler {
             personal: zahl(&e["personal"]),
             staerke: staerke(&e["staerke"]),
+        }
+    );
+}
+
+/// LLH-2660: Lagemonitor, Lagebild für Externe und API v1 zählen wie die Seite der Hilfsstelle
+/// (`uhsLage.ts`): wer keinen Platz hat oder im Wartebereich steht, wartet und belegt nichts.
+#[test]
+fn uhs_belegung_trennt_belegte_plaetze_und_wartende_wie_das_fixture() {
+    let fx = fixture();
+    let b = &fx["uhs_belegung"];
+    let platz_typ = |id: &Value| -> Option<PlatzTyp> {
+        let id = id.as_i64()?;
+        let platz = b["plaetze"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .expect("Platz im Fixture");
+        Some(PlatzTyp::parse(platz["typ"].as_str().unwrap()).expect("bekannter Platztyp"))
+    };
+    let personen = b["personen"].as_array().unwrap();
+    let merkmale = |p: &Value| UhsBelegungMerkmale {
+        platz_typ: platz_typ(&p["platz_id"]),
+        storniert: flag(p, "storniert"),
+    };
+    for p in personen {
+        assert_eq!(
+            count_uhs_belegung(&[merkmale(p)]),
+            UhsBelegungZaehler {
+                belegt: i64::from(flag(p, "belegt")),
+                wartend: i64::from(flag(p, "wartend")),
+            },
+            "{}",
+            p["name"]
+        );
+    }
+    let alle: Vec<_> = personen.iter().map(merkmale).collect();
+    let e = &b["erwartet"];
+    assert_eq!(
+        count_uhs_belegung(&alle),
+        UhsBelegungZaehler {
+            belegt: zahl(&e["belegt"]),
+            wartend: zahl(&e["wartend"]),
         }
     );
 }

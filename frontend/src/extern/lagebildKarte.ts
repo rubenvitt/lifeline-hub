@@ -84,6 +84,7 @@ export function lagebildKartenDaten(
             bezeichnung: text(p.bezeichnung) ?? '',
             belegt: zahl(p.belegt),
             plaetze: zahl(p.plaetze),
+            wartend: zahl(p.wartend),
             // Die Monitorkarte zeigt nur Bezeichnung und Belegung; Kräfte, Art und Zustand
             // trägt die Karte nicht.
             kraefte: 0,

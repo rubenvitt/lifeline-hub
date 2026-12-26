@@ -14,6 +14,7 @@ import type {
   Person,
   Sichtungskategorie,
   StatusKategorie,
+  UhsDetail,
 } from '../api/types';
 import { summiereStaerke } from '../anzeige/staerke';
 import { staerkeImRaum } from '../bereitstellungsraum/brZahlen';
@@ -27,6 +28,7 @@ import {
   istUeberfaellig,
   zaehleNachforderungen,
 } from '../nachforderungen/nachforderungStufen';
+import { uhsLage } from '../pages/uhs/uhsLage';
 import { ohneAbgeschlossene, sichtungsbild, versorgungsBilanz } from '../personen/personenBilanz';
 
 /**
@@ -148,6 +150,21 @@ interface Fixture {
       ist_kumuliert: Tripel;
     }>;
     erwartet_einheiten: Tripel;
+  };
+  uhs_belegung: {
+    plaetze: Array<{
+      id: number;
+      typ: UhsDetail['plaetze'][number]['typ'];
+      storniert: boolean;
+    }>;
+    personen: Array<{
+      name: string;
+      platz_id: number | null;
+      storniert: boolean;
+      belegt: boolean;
+      wartend: boolean;
+    }>;
+    erwartet: { belegt: number; plaetze: number; wartend: number };
   };
   ausfall: {
     faelle: Array<{
@@ -435,6 +452,57 @@ describe('Versorgung und Lagesichtung wie das Fixture', () => {
     const b = versorgungsBilanz(personen);
     expect(b.unterwegs).toBe(v.erwartet.unterwegs);
     expect(b.abgeschlossen).toBe(v.erwartet.abgeschlossen);
+  });
+});
+
+/**
+ * Belegung einer UHS (LLH-2660): Lagemonitor, Lagebild für Externe und API v1 zählen im Server
+ * (`count_uhs_belegung`), die Seite der Hilfsstelle über `uhsLage`. Stornierte Personen liefert der
+ * Server dem Browser nicht, deshalb fehlen sie hier in der Liste.
+ */
+describe('Fixture: Belegung einer UHS (LLH-2660)', () => {
+  const { plaetze, personen, erwartet } = fixture.uhs_belegung;
+  const uhs = {
+    id: 3,
+    plaetze: plaetze.map((p) => ({
+      id: p.id,
+      typ: p.typ,
+      verfuegbarkeit: 'frei',
+      storniert_at: p.storniert ? '2026-12-26 10:00:00' : null,
+    })),
+    belegungen: [],
+  } as unknown as UhsDetail;
+  const belegung = (liste: typeof personen) => {
+    const lage = uhsLage(
+      uhs,
+      liste
+        .filter((p) => !p.storniert)
+        .map(
+          (p, i) =>
+            ({
+              id: i + 1,
+              registrier_nr: i + 1,
+              aktuelle_uhs_id: uhs.id,
+              aktueller_platz_id: p.platz_id,
+              aktuelle_sichtung: null,
+              storniert_at: null,
+            }) as unknown as Person,
+        ),
+      0,
+    );
+    return { belegt: lage.plaetze.belegt, plaetze: lage.plaetze.gesamt, wartend: lage.wartend };
+  };
+
+  it.each(personen.map((p) => [p.name, p] as const))('%s', (_name, p) => {
+    expect(belegung([p])).toEqual({
+      belegt: Number(p.belegt),
+      plaetze: erwartet.plaetze,
+      wartend: Number(p.wartend),
+    });
+  });
+
+  it('Summen', () => {
+    expect(belegung(personen)).toEqual(erwartet);
   });
 });
 

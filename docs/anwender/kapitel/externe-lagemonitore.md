@@ -96,9 +96,9 @@ Die Seite „Anbindungen“ nennt an jeder Anbindung mit „Lage lesen“, „Ei
 ![Skizze: Mit der Freigabe erhält der FüKW Monitor nur das Lagebild: Bezeichnung, Stichwort, Einsatzart und Beginn, die Zahlen zu Betroffenen, Kräften und Unfallhilfsstellen samt offenen Sofortmeldungen und beim Sanitätsdienst die Hilfeleistungen, die Zusammenfassung des zuletzt freigegebenen Lagevortrags zur Information und die Karte mit dem Einsatzort als Punkt, Gefahrenzonen, Abschnitten, Unfallhilfsstellen und taktischen Zeichen ohne Beschriftung. In der App bleiben Namen, Meldungstexte, Einsatztagebuch, Entwürfe und andere Vorlagen, Lagemeldungen aus dem Modul, die Adresse des Einsatzorts und Zeichen, die nur in einer eigenen Kartenansicht stehen.](../bilder/externe-lagemonitore/skizze-inhalt.png)
 
 Der Monitor erhält Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahlen zu
-Betroffenen und Kräften, die Belegung der Unfallhilfsstellen und die Zahl der offenen
-Sofortmeldungen, also dieselben Zahlen wie der [Lagemonitor](lagemonitor.md); in der Reihe
-„Sanitätsdienst“ auch die Hilfeleistungen (Kontakte, letzte Stunde, in Versorgung, Transporte).
+Betroffenen und Kräften, die Belegung der Unfallhilfsstellen (belegte Plätze und Wartende
+getrennt) und die Zahl der offenen Sofortmeldungen, also dieselben Zahlen wie der
+[Lagemonitor](lagemonitor.md); in der Reihe „Sanitätsdienst“ auch die Hilfeleistungen (Kontakte, letzte Stunde, in Versorgung, Transporte).
 Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
 [Lageberichte](lageberichte.md)), im Lagebild für Externe unter der Überschrift „Lagebericht“; ein
 Entwurf und die anderen Vorlagen gehen nicht hinaus, Lagemeldungen aus dem Modul ebenso wenig. Die Zusammenfassung geht so

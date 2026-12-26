@@ -7302,7 +7302,7 @@ export interface components {
         LagemonitorUhs: {
             /**
              * Format: int64
-             * @description Personen, die gerade in dieser UHS liegen.
+             * @description Personen auf einem Platz, ohne Wartebereich (LLH-2660, `count_uhs_belegung`).
              */
             belegt: number;
             bezeichnung: string;
@@ -7325,10 +7325,18 @@ export interface components {
             plaetze: number;
             status: components["schemas"]["UhsStatus"];
             typ: components["schemas"]["UhsTyp"];
+            /**
+             * Format: int64
+             * @description Personen in dieser UHS ohne Platz oder im Wartebereich.
+             */
+            wartend: number;
         };
         /** @description Eine UHS in Zahlen. */
         LagemonitorUhsZahl: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Personen auf einem Platz, ohne Wartebereich.
+             */
             belegt: number;
             bezeichnung: string;
             /** Format: int64 */
@@ -7345,6 +7353,11 @@ export interface components {
             plaetze: number;
             status: components["schemas"]["UhsStatus"];
             typ: components["schemas"]["UhsTyp"];
+            /**
+             * Format: int64
+             * @description Personen in dieser UHS ohne Platz oder im Wartebereich.
+             */
+            wartend: number;
         };
         /**
          * @description Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,

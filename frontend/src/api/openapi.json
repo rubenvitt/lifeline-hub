@@ -18175,13 +18175,14 @@
           "status",
           "belegt",
           "plaetze",
+          "wartend",
           "kraefte"
         ],
         "properties": {
           "belegt": {
             "type": "integer",
             "format": "int64",
-            "description": "Personen, die gerade in dieser UHS liegen."
+            "description": "Personen auf einem Platz, ohne Wartebereich (LLH-2660, `count_uhs_belegung`)."
           },
           "bezeichnung": {
             "type": "string"
@@ -18219,6 +18220,11 @@
           },
           "typ": {
             "$ref": "#/components/schemas/UhsTyp"
+          },
+          "wartend": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Personen in dieser UHS ohne Platz oder im Wartebereich."
           }
         }
       },
@@ -18232,12 +18238,14 @@
           "status",
           "belegt",
           "plaetze",
+          "wartend",
           "kraefte"
         ],
         "properties": {
           "belegt": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Personen auf einem Platz, ohne Wartebereich."
           },
           "bezeichnung": {
             "type": "string"
@@ -18261,6 +18269,11 @@
           },
           "typ": {
             "$ref": "#/components/schemas/UhsTyp"
+          },
+          "wartend": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Personen in dieser UHS ohne Platz oder im Wartebereich."
           }
         }
       },

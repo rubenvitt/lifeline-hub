@@ -225,7 +225,7 @@ Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zug
     "uhs": [
       {
         "id": 5, "bezeichnung": "BHP Nord", "kind": "behandlungsplatz", "state": "aktiv",
-        "belegt": 3, "plaetze": 10, "kraefte": 4
+        "belegt": 3, "plaetze": 10, "wartend": 2, "kraefte": 4
       }
     ],
     "sofortmeldungen_offen": 0,
@@ -238,6 +238,9 @@ Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zug
 
 - `stand_at` ist der Zeitpunkt der Berechnung. `lagemeldung` ist die Zusammenfassung des jüngsten
   freigegebenen Lageberichts, ohne einen solchen `null`.
+- `einsatz.uhs[]`: `belegt` zählt die Personen auf einem Platz, `plaetze` die Plätze ohne
+  Wartebereich, `wartend` die Personen in der Stelle ohne Platz oder im Wartebereich. `belegt` und
+  `wartend` zusammen sind alle Personen der Stelle; für die Belegung zählt nur `belegt`.
 - `einsatz.sanitaetsdienst` (`kontakte`, `kontakte_letzte_stunde`, `in_versorgung`, `transporte`)
   kommt nur, wenn am Einsatz die Reihe „Sanitätsdienst“ gewählt ist.
 - `einsatz.spiegel` (`letzter_abgleich_at`, `abgleich_beendet`) kommt nur, wenn die Instanz den
@@ -252,7 +255,7 @@ jedes Features; unbekannte Arten überspringt ein Client.
 | `einsatzort` | keine; ein Punkt                                                                           |
 | `zone`       | `id`, `subkind`: `gefahrengebiet`, `absperrbereich`, `absperrgrenze` oder `sperrgebiet`    |
 | `abschnitt`  | `id`, `bezeichnung`, optional `kurzbezeichnung`                                            |
-| `uhs`        | `id` (wie in `einsatz.uhs`), `bezeichnung`, `subkind` (wie `uhs[].kind`), `belegt`, `plaetze` |
+| `uhs`        | `id` (wie in `einsatz.uhs`), `bezeichnung`, `subkind` (wie `uhs[].kind`), `belegt`, `plaetze`, `wartend` |
 | `zeichen`    | `id`, `zeichen_spec`: die Zeichenbeschreibung als JSON-Text, ohne Beschriftung             |
 
 Die Karte ändert sich selten und ist der größte Teil der Antwort. `karte_etag` nennt ihre

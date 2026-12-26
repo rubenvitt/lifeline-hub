@@ -436,6 +436,7 @@ pub async fn abruf(
                     status: u.status,
                     belegt: u.belegt,
                     plaetze: u.plaetze,
+                    wartend: u.wartend,
                     kraefte: u.kraefte,
                 })
                 .collect()

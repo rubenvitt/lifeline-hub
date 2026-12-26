@@ -65,6 +65,7 @@ function antwort(extra: Partial<LagebildExtern> = {}): LagebildExtern {
           status: 'aktiv',
           belegt: 3,
           plaetze: 8,
+          wartend: 2,
           kraefte: 4,
         },
       ],
@@ -136,6 +137,9 @@ describe('LagebildExternPage', () => {
     );
     expect(screen.getByRole('group', { name: 'Betroffene nach Sichtung' })).toBeInTheDocument();
     expect(screen.getByText('UHS Nord')).toBeInTheDocument();
+    // LLH-2660: belegte Plätze und Wartende getrennt.
+    expect(screen.getByText('3/8')).toBeInTheDocument();
+    expect(screen.getByText('2 wartend · 4 Kräfte')).toBeInTheDocument();
     expect(screen.getByText('Pegel steigt, Deich hält.')).toBeInTheDocument();
     // Die Zusammenfassung des freigegebenen Lagevortrags heißt „Lagebericht“, nicht
     // „Lagemeldung“: Lagemeldungen sind Meldungen aus dem Modul Lagemeldungen (LLH-2293).

@@ -77,15 +77,40 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
     data: { lat: 52.52, lon: 13.405 },
   });
   expect(verortet.ok(), await verortet.text()).toBeTruthy();
-  // LLH-1746: zwei Plätze für drei Personen — die UHS Nord ist überbelegt.
+  // LLH-2660: zwei freie Plätze, drei Personen ohne Platz: sie warten, überbelegt ist nichts.
   await anlegen(page, `/api/incidents/${e}/uhs/${nord.id}/seats/bulk`, {
     typ: 'behandlungsplatz',
     menge: 2,
   });
-  // „A …“ steht als zweite UHS sichtbar und ist zu lang für eine Zeile: der Name bricht um.
+  // „A …“ steht als zweite UHS sichtbar und ist zu lang für eine Zeile: der Name bricht um. „C …“
+  // steht in der zweiten Reihe, ebenso zweizeilig.
   const langerName = 'UHS A Sportplatz am Nordufer der Spree Ostseite';
-  for (const b of [langerName.slice(4), 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
-    await anlegen(page, `/api/incidents/${e}/uhs`, { typ: 'sonstige', bezeichnung: `UHS ${b}` });
+  const zweiteReihe = 'UHS C Turnhalle Musterstadt';
+  for (const b of [
+    langerName.slice(4),
+    'B',
+    zweiteReihe.slice(4),
+    'D',
+    'E',
+    'F',
+    'G',
+    'H',
+    'I',
+    'J',
+  ]) {
+    const weitere = await anlegen(page, `/api/incidents/${e}/uhs`, {
+      typ: 'sonstige',
+      bezeichnung: `UHS ${b}`,
+    });
+    // Je eine wartende Person in drei weiteren UHS: beide Reihen der Kachel tragen einen
+    // zweizeiligen Namen und „wartend“ und müssen damit noch hineinpassen (LLH-2660, `passtGanz`).
+    if (['A', 'B', 'C'].includes(b[0])) {
+      await anlegen(page, `/api/incidents/${e}/uhs/${weitere.id}/status`, { status: 'aktiv' });
+      await anlegen(page, `/api/incidents/${e}/persons`, {
+        name: `Wartend ${b}`,
+        uhs_id: weitere.id,
+      });
+    }
   }
   for (const name of ['Erste', 'Zweite', 'Dritte']) {
     await anlegen(page, `/api/incidents/${e}/persons`, { name, uhs_id: nord.id });
@@ -220,22 +245,22 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
 
     // Belegung der UHS Nord als Zahl; keine Namen der Betroffenen.
     const belegung = monitor.getByRole('region', { name: 'Belegung der Unfallhilfsstellen' });
-    // Die überbelegte UHS steht vorn; zehn leere passen nicht alle hinein. Drei auf zwei
-    // Plätzen: „3/2“ in der Alarmrolle, die Titelzeile nennt „1 überbelegt“ (LLH-1746).
+    // Die UHS mit Wartenden steht vorn; zehn leere passen nicht alle hinein. Drei ohne Platz bei
+    // zwei freien Plätzen: „0/2“ und „3 wartend“, keine Alarmrolle, kein „überbelegt“ (LLH-2660).
     const erste = belegung.locator('[data-lfh="monitor-uhs"]').first();
     await expect(erste).toContainText('UHS Nord');
-    await expect(erste.locator('span').first()).toHaveText('3/2');
+    await expect(erste.locator('span').first()).toHaveText('0/2');
+    await expect(erste.getByText('3 wartend', { exact: true })).toBeVisible();
     await expect(erste.locator('[data-lfh="monitor-zahl"]')).toHaveAttribute(
       'data-hervorgehoben',
-      'ja',
+      'nein',
     );
-    await expect(belegung.locator('[data-lfh="monitor-zusatz"]')).toHaveText('1 überbelegt');
+    await expect(belegung.locator('[data-lfh="monitor-zusatz"]')).toHaveText('+5 weitere');
     // Die Kräfte an den UHS als eine Zahl, ohne Namen (LFH-1045).
     await expect(
       monitor.getByRole('region', { name: 'Kräfte' }).locator('[data-lfh="monitor-zusatz"]'),
     ).toHaveText('2 an UHS');
     await expect(monitor.getByText('Kraft Eins')).toHaveCount(0);
-    await expect(belegung.getByText('+5 weitere')).toBeVisible();
     // Der lange Name reißt nicht nach einer Zeile ab: er bricht um und zeigt zwei Zeilen.
     const lang = belegung.getByText(langerName);
     await expect(lang).toBeVisible();
@@ -243,6 +268,12 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
       (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
     );
     expect(Math.round(zeilen)).toBe(2);
+    // In der zweiten Reihe ebenso, ganz und nicht gekürzt, obwohl dort jemand wartet (LLH-2660).
+    const unten = belegung.locator('[data-lfh="monitor-uhs"]').nth(3);
+    await expect(unten.getByText('wartend', { exact: true })).toBeVisible();
+    const name2 = unten.getByText(zweiteReihe);
+    await expect(name2).toBeVisible();
+    expect(await name2.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     await expect(monitor.getByText('Erste')).toHaveCount(0);
     await expect(
       monitor.getByRole('region', { name: 'Meldungen' }).locator('[data-lfh="monitor-zahl"]'),
@@ -428,9 +459,9 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
     // Die Karte steht: MapLibre zeichnet in eine Leinwand, die UHS trägt ihre Belegung.
     const karte = monitor.locator('[data-lfh="lagemonitor-karte"]');
     await expect(karte.locator('canvas')).toBeVisible();
-    const uhsMarke = karte.getByText('UHS Nord · 3/2');
+    const uhsMarke = karte.getByText('UHS Nord · 0/2 · 3 wartend');
     await expect(uhsMarke).toBeVisible();
-    await expect(uhsMarke).toHaveAttribute('data-ueberbelegt', 'ja');
+    await expect(uhsMarke).toHaveAttribute('data-ueberbelegt', 'nein');
     // Gefahrenzonen und Abschnittsfläche sind gezeichnet, Bezirk und Skizze nicht (LLH-1153).
     // Das Gefahrengebiet trägt Name und Stufe in Großbild-Schrift, die Absperrung ihr Artwort
     // (LLH-1746).

@@ -124,6 +124,30 @@
     ],
     "erwartet": { "offen": 6, "angefordert": 2, "zugesagt": 1, "unterwegs": 3, "ueberfaellig": 2 }
   },
+  "uhs_belegung": {
+    "_regel": "LLH-2660: Belegt ist ein Platz, auf dem eine Person liegt; Personen in der Stelle ohne Platz oder auf einem Platz vom Typ „Wartebereich“ warten und zählen nicht als belegt. Plätze zählen ohne Wartebereich und ohne gestrichene. Stornierte Personen zählen nirgends (die Personenliste trägt sie im Browser gar nicht erst). Der Fall ist die Turnhalle der Demo: acht Personen auf fünf Plätze zugeordnet hieß früher „überbelegt“, obwohl Plätze frei waren.",
+    "plaetze": [
+      { "id": 1, "typ": "behandlungsplatz", "storniert": false },
+      { "id": 2, "typ": "behandlungsplatz", "storniert": false },
+      { "id": 3, "typ": "bett", "storniert": false },
+      { "id": 4, "typ": "trage", "storniert": false },
+      { "id": 5, "typ": "sonstige", "storniert": false },
+      { "id": 6, "typ": "wartebereich", "storniert": false },
+      { "id": 7, "typ": "bett", "storniert": true }
+    ],
+    "personen": [
+      { "name": "auf Behandlungsplatz", "platz_id": 1, "storniert": false, "belegt": true, "wartend": false },
+      { "name": "auf Bett", "platz_id": 3, "storniert": false, "belegt": true, "wartend": false },
+      { "name": "im Wartebereich", "platz_id": 6, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "ohne Platz 1", "platz_id": null, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "ohne Platz 2", "platz_id": null, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "ohne Platz 3", "platz_id": null, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "ohne Platz 4", "platz_id": null, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "ohne Platz 5", "platz_id": null, "storniert": false, "belegt": false, "wartend": true },
+      { "name": "storniert", "platz_id": null, "storniert": true, "belegt": false, "wartend": false }
+    ],
+    "erwartet": { "belegt": 2, "plaetze": 5, "wartend": 6 }
+  },
   "ausfall": {
     "_regel": "LLH-1929: Ausfall je Einheit wie die Tönung des Meldebilds (toenungsGruende über frontend/src/lage/ausfallJeEinheit.ts; Server: einsatz::ausfall). Jede aktive Einheit zählt nur ihre EIGENEN Mittel: aktives Personal und aktive Fahrzeuge mit ihrer einheit_id in der Statuskategorie nicht_verfuegbar (entfällt, wenn der Status der Einheit selbst nicht_verfuegbar ist); Personal, dessen Status das Pause-Kennzeichen trägt (status_pause, LLH-2372), ist kein Ausfall, dazu Material mit Ort an der Einheit oder als Beladung eines eigenen aktiven Fahrzeugs im Status defekt, verbraucht oder desinfektion_noetig oder aufgebraucht (Verbrauchsgut, ausgegeben >= menge). Mittel einer unbekannten oder aufgelösten Einheit und Material ohne Ort zählen unter „Ohne Einheit“; Material an UHS oder Bereitstellungsraum, Beladung eines beendeten Fahrzeugs und herausgenommenes Material zählen nicht. Folge: sortier, dann id, „Ohne Einheit“ zuletzt. Jeder Fall steht für sich.",
     "faelle": [

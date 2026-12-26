@@ -186,8 +186,9 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Großbild-Schrift (`geraet/lagemonitorFlaechen.ts`, `zonenMarkenTeile`: Name und Stufe getrennt,
   die Stufe im Wort der Lagekarte, `stufenWort`; ein langer Name bricht um, nie gekürzt) und färbt
   Gefahrengebiete wie die Lagekarte (`gefahrengebietStil`); das Lagebild für Externe nutzt dieselbe
-  Karte ohne Zonenmarken (`zonenBeschriften={false}`); eine überbelegte UHS (`istUeberbelegt`: mehr Belegte
-  als Plätze) steht in Kachel und Kartenmarke in der Alarmrolle. Die nächsten drei
+  Karte ohne Zonenmarken (`zonenBeschriften={false}`); eine überbelegte UHS (`istUeberbelegt`: mehr Personen
+  auf Plätzen als Plätze) steht in Kachel und Kartenmarke in der Alarmrolle; Wartende zählen nie als
+  belegt und stehen als „n wartend“ daneben (`belegungText`, `wartendText`, LLH-2660). Die nächsten drei
   Programmpunkte (LLH-1570, `programm`: Bezeichnung und Zeitpunkt) kommen ebenfalls von dort,
   `/agenda-items` bleibt ihm gesperrt; die Kachel „Ablauf“ filtert verstrichene Punkte mit der
   Monitoruhr und fehlt, wenn keiner ansteht, ohne Alarm und Hervorhebung. Die Alarmzeile

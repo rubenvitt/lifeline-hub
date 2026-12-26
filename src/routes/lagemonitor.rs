@@ -19,7 +19,10 @@
 
 use crate::app::AppState;
 use crate::einsatz::kontext::EinsatzLesezugriff;
-use crate::einsatz::zaehler::{count_kraefte, KraefteZaehler, KraftMerkmale};
+use crate::einsatz::zaehler::{
+    count_kraefte, count_uhs_belegung, KraefteZaehler, KraftMerkmale, UhsBelegungMerkmale,
+    UhsBelegungZaehler,
+};
 use crate::error::AppError;
 use crate::geraet::Funktionsansicht;
 use crate::lage_zone::LageZoneTyp;
@@ -28,12 +31,13 @@ use crate::person::{
     VerbleibArt, VerbleibStatus,
 };
 use crate::staerke::{Staerke, StaerkePosition};
-use crate::uhs::{UhsStatus, UhsTyp};
+use crate::uhs::{PlatzTyp, UhsStatus, UhsTyp};
 use axum::extract::State;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 use utoipa::ToSchema;
 
 /// Betroffene in Zahlen, wie die Kopfzahl des Lage-Dashboards (`lageVerdichtung.ts`).
@@ -72,10 +76,12 @@ pub struct LagemonitorUhs {
     pub status: UhsStatus,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
-    /// Personen, die gerade in dieser UHS liegen.
+    /// Personen auf einem Platz, ohne Wartebereich (LLH-2660, `count_uhs_belegung`).
     pub belegt: i64,
     /// Plätze ohne Wartebereich.
     pub plaetze: i64,
+    /// Personen in dieser UHS ohne Platz oder im Wartebereich.
+    pub wartend: i64,
     /// Gesamtstärke der zugeordneten Kräfte (LFH-1045), nur als Zahl; wie die Stärke der UHS
     /// zählt jede aktive Kraft, auch ohne Position (LLH-1234).
     pub kraefte: i64,
@@ -842,11 +848,8 @@ async fn load_uhs(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<LagemonitorU
         Option<f64>,
         i64,
         i64,
-        i64,
     )> = sqlx::query_as(
         "SELECT u.id, u.bezeichnung, u.typ, u.status, u.lat, u.lon, \
-               (SELECT COUNT(*) FROM einsatz_person p \
-                 WHERE p.aktuelle_uhs_id = u.id AND p.storniert_at IS NULL), \
                (SELECT COUNT(*) FROM uhs_platz pl \
                  WHERE pl.uhs_id = u.id AND pl.storniert_at IS NULL \
                    AND pl.typ <> 'wartebereich'), \
@@ -859,8 +862,11 @@ async fn load_uhs(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<LagemonitorU
     .bind(einsatz_id)
     .fetch_all(pool)
     .await?;
+    let personen = load_uhs_personen(pool, einsatz_id).await?;
     let mut uhs = Vec::with_capacity(zeilen.len());
-    for (id, bezeichnung, typ, status, lat, lon, belegt, plaetze, kraefte) in zeilen {
+    for (id, bezeichnung, typ, status, lat, lon, plaetze, kraefte) in zeilen {
+        let UhsBelegungZaehler { belegt, wartend } =
+            count_uhs_belegung(personen.get(&id).into_iter().flatten());
         uhs.push(LagemonitorUhs {
             id,
             bezeichnung,
@@ -871,10 +877,39 @@ async fn load_uhs(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<LagemonitorU
             lon,
             belegt,
             plaetze,
+            wartend,
             kraefte,
         });
     }
     Ok(uhs)
+}
+
+/// Die Personen je UHS mit dem Typ ihres Platzes, für [`count_uhs_belegung`].
+async fn load_uhs_personen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<HashMap<i64, Vec<UhsBelegungMerkmale>>, AppError> {
+    let zeilen: Vec<(i64, Option<String>)> = sqlx::query_as(
+        "SELECT p.aktuelle_uhs_id, pl.typ \
+             FROM einsatz_person p \
+             LEFT JOIN uhs_platz pl ON pl.id = p.aktueller_platz_id AND pl.storniert_at IS NULL \
+             WHERE p.einsatz_id = ? AND p.aktuelle_uhs_id IS NOT NULL \
+               AND p.storniert_at IS NULL",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    let mut je_uhs: HashMap<i64, Vec<UhsBelegungMerkmale>> = HashMap::new();
+    for (uhs_id, platz_typ) in zeilen {
+        let platz_typ = platz_typ
+            .map(|t| PlatzTyp::parse(&t).ok_or_else(|| AppError::Internal(format!("Platztyp {t}"))))
+            .transpose()?;
+        je_uhs.entry(uhs_id).or_default().push(UhsBelegungMerkmale {
+            platz_typ,
+            storniert: false,
+        });
+    }
+    Ok(je_uhs)
 }
 
 /// Gefahrenzonen für die Monitorkarte.
@@ -936,9 +971,12 @@ pub struct LagemonitorUhsZahl {
     pub bezeichnung: String,
     pub typ: UhsTyp,
     pub status: UhsStatus,
+    /// Personen auf einem Platz, ohne Wartebereich.
     pub belegt: i64,
     /// Plätze ohne Wartebereich.
     pub plaetze: i64,
+    /// Personen in dieser UHS ohne Platz oder im Wartebereich.
+    pub wartend: i64,
     /// Stärke der zugeordneten Kräfte.
     pub kraefte: i64,
 }
@@ -1037,6 +1075,7 @@ pub(crate) enum KartenFeatureArt {
         typ: UhsTyp,
         belegt: i64,
         plaetze: i64,
+        wartend: i64,
     },
     /// Einsatzweites freies Zeichen, nur mit seiner Zeichenbeschreibung.
     Zeichen { id: i64, zeichen_spec: String },
@@ -1090,6 +1129,7 @@ pub(crate) async fn load_karten_features(
                     typ: uhs.typ,
                     belegt: uhs.belegt,
                     plaetze: uhs.plaetze,
+                    wartend: uhs.wartend,
                 },
             });
         }
@@ -1158,6 +1198,7 @@ pub(crate) fn karte_json(features: &[KartenFeature]) -> Value {
                     typ,
                     belegt,
                     plaetze,
+                    wartend,
                 } => json!({
                     "kind": "uhs",
                     "id": id,
@@ -1165,6 +1206,7 @@ pub(crate) fn karte_json(features: &[KartenFeature]) -> Value {
                     "typ": typ,
                     "belegt": belegt,
                     "plaetze": plaetze,
+                    "wartend": wartend,
                 }),
                 KartenFeatureArt::Zeichen { id, zeichen_spec } => {
                     json!({ "kind": "zeichen", "id": id, "zeichen_spec": zeichen_spec })
@@ -1329,6 +1371,7 @@ mod tests {
                     lon: Some(9.31),
                     belegt: 3,
                     plaetze: 10,
+                    wartend: 2,
                     kraefte: 4,
                 },
                 // Ohne Koordinate: steht in der Liste, nicht in der Karte.
@@ -1341,6 +1384,7 @@ mod tests {
                     lon: None,
                     belegt: 0,
                     plaetze: 0,
+                    wartend: 0,
                     kraefte: 0,
                 },
             ],
@@ -1380,7 +1424,7 @@ mod tests {
 
     /// Die Karte des Lagebilds für Externe, Byte für Byte (LLH-1638, design.md D7): der Umzug des
     /// Kartenbaus auf getypte Features darf weder Inhalt noch `karte_etag` ändern.
-    const KARTE_LAGEBILD: &str = r##"{"features":[{"geometry":{"coordinates":[9.3,52.1],"type":"Point"},"properties":{"kind":"einsatzort"},"type":"Feature"},{"geometry":{"coordinates":[[[9,52],[9.1,52],[9,52.1],[9,52]]],"type":"Polygon"},"properties":{"id":3,"kind":"zone","typ":"absperrbereich"},"type":"Feature"},{"geometry":{"coordinates":[[[9,52],[9.1,52],[9,52.1],[9,52]]],"type":"Polygon"},"properties":{"bezeichnung":"Abschnitt Nord","id":4,"kind":"abschnitt","kurzbezeichnung":null},"type":"Feature"},{"geometry":{"coordinates":[9.31,52.11],"type":"Point"},"properties":{"belegt":3,"bezeichnung":"BHP Nord","id":5,"kind":"uhs","plaetze":10,"typ":"behandlungsplatz"},"type":"Feature"},{"geometry":{"coordinates":[8.7,50.2],"type":"Point"},"properties":{"id":7,"kind":"zeichen","zeichen_spec":"{\"v\":1}"},"type":"Feature"}],"type":"FeatureCollection"}"##;
+    const KARTE_LAGEBILD: &str = r##"{"features":[{"geometry":{"coordinates":[9.3,52.1],"type":"Point"},"properties":{"kind":"einsatzort"},"type":"Feature"},{"geometry":{"coordinates":[[[9,52],[9.1,52],[9,52.1],[9,52]]],"type":"Polygon"},"properties":{"id":3,"kind":"zone","typ":"absperrbereich"},"type":"Feature"},{"geometry":{"coordinates":[[[9,52],[9.1,52],[9,52.1],[9,52]]],"type":"Polygon"},"properties":{"bezeichnung":"Abschnitt Nord","id":4,"kind":"abschnitt","kurzbezeichnung":null},"type":"Feature"},{"geometry":{"coordinates":[9.31,52.11],"type":"Point"},"properties":{"belegt":3,"bezeichnung":"BHP Nord","id":5,"kind":"uhs","plaetze":10,"typ":"behandlungsplatz","wartend":2},"type":"Feature"},{"geometry":{"coordinates":[8.7,50.2],"type":"Point"},"properties":{"id":7,"kind":"zeichen","zeichen_spec":"{\"v\":1}"},"type":"Feature"}],"type":"FeatureCollection"}"##;
 
     #[tokio::test]
     async fn karte_des_lagebilds_bleibt_byte_fuer_byte() {

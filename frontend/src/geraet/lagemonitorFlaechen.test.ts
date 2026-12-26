@@ -5,7 +5,9 @@ import { rollenFarbe } from '../theme/statusFarben';
 import {
   baueMonitorFlaechen,
   belegungText,
+  belegungZeile,
   istUeberbelegt,
+  wartendText,
   zonenMarkenText,
 } from './lagemonitorFlaechen';
 import { monitorAusschnitt } from './LagemonitorKarte';
@@ -185,8 +187,22 @@ describe('istUeberbelegt und belegungText (LLH-1746)', () => {
     expect(istUeberbelegt({ belegt: 5, plaetze: 5 })).toBe(false);
     expect(istUeberbelegt({ belegt: 2, plaetze: 0 })).toBe(false);
   });
-  it('„8/5“, ohne Plätze nur die Belegten', () => {
-    expect(belegungText({ belegt: 8, plaetze: 5 })).toBe('8/5');
-    expect(belegungText({ belegt: 2, plaetze: 0 })).toBe('2');
+  it('Wartende machen eine UHS nicht überbelegt (LLH-2660)', () => {
+    const turnhalle = { belegt: 0, plaetze: 5, wartend: 8 };
+    expect(istUeberbelegt(turnhalle)).toBe(false);
+  });
+  it('„0/5“ und „8 wartend“ getrennt; ohne Wartende kein zweites Wort', () => {
+    expect(belegungText({ belegt: 0, plaetze: 5, wartend: 8 })).toBe('0/5');
+    expect(wartendText({ plaetze: 5, wartend: 8 })).toBe('8 wartend');
+    expect(wartendText({ plaetze: 5, wartend: 0 })).toBeNull();
+    expect(belegungZeile({ belegt: 0, plaetze: 5, wartend: 8 })).toBe('0/5 · 8 wartend');
+    expect(belegungZeile({ belegt: 3, plaetze: 5, wartend: 0 })).toBe('3/5');
+  });
+  // Ohne Plätze gibt es keine Belegung: die Zahl sind die Wartenden, das Wort steht daneben.
+  it('ohne Plätze stehen nur die Wartenden', () => {
+    expect(belegungText({ belegt: 0, plaetze: 0, wartend: 2 })).toBe('2');
+    expect(wartendText({ plaetze: 0, wartend: 2 })).toBe('wartend');
+    expect(belegungZeile({ belegt: 0, plaetze: 0, wartend: 2 })).toBe('2 wartend');
+    expect(belegungZeile({ belegt: 0, plaetze: 0, wartend: 0 })).toBe('0');
   });
 });
