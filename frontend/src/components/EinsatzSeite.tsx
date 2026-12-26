@@ -783,8 +783,9 @@ export default function EinsatzSeite({
         )}
       </div>
       {(beschreibung || hinweis || standHinweis.veraltet) && (
-        // Haken für den Druck (LFH-893): eine Druckwurzel kann Beschreibung und Hinweis samt Hülle
-        // ausblenden — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene Seite.
+        // Haken für den Druck: `druck/druck.css` blendet Beschreibung und Hinweis samt Hülle in jeder
+        // Druckwurzel aus — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene
+        // Seite (LFH-893).
         <div data-lfh="seiten-beschreibung" style={koerperStil}>
           {beschreibung && (
             <div style={{ marginBottom: token.margin }}>

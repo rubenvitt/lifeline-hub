@@ -29,14 +29,6 @@ describe('funkplanPrint.css', () => {
     );
   });
 
-  // LFH-893 (e2e `fernmeldeskizze-druck.spec.ts`): die Beschreibung stand vor dem quer benannten
-  // Skizzenblatt und erzwang eine eigene, fast leere erste Seite im Hochformat.
-  it('blendet die Beschreibung des Seitenkopfs aus (Bildschirmhilfe, keine eigene Seite)', () => {
-    expect(regelKoerper(".funkplan-print-root [data-lfh='seiten-beschreibung']")).toMatch(
-      /display:\s*none\s*!important/,
-    );
-  });
-
   // Die Umbruchregeln der Funkplan-Tabelle (LLH-2602) gehören zur eigenen Tabelle, nicht zur
   // Mechanik: sie halten Blockkopf und erste Zeile zusammen und gelten nur unter
   // `[data-lfh='funkplan-tabelle']`.

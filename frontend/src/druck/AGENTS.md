@@ -14,11 +14,13 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   `html[data-lfh-verdeckt]`, gesetzt von `useSeiteVerdeckt`, `auth/AGENTS.md`): solange sie steht,
   druckt keine Wurzel und nichts von der App, nur der verdeckende Dialog; die Ausblende-Regel der
   Wurzel ruht dann, sonst verschwände auch er. Die Regeln dort tragen nur `display: none`. `*Print.css` tragen
-  nur Eigenheiten. Nachweis `druck/druck.test.ts` und die Specs aus `DRUCK_SPECS` (`playwright.config.ts`:
+  nur Eigenheiten. Beschreibung und Hinweis im Kopf von `EinsatzSeite` („Stand womöglich veraltet“)
+  stehen nie auf Papier; `druck.css` blendet sie samt Hülle für jede Wurzel aus. Nachweis
+  `druck/druck.test.ts` und die Specs aus `DRUCK_SPECS` (`playwright.config.ts`:
   `druck-fluss`, `etb-druck`, `fernmeldeskizze-druck`, `meldebild-druck`, `funkplan-druck`,
   `fuehrungsorganisation-druck`, `dokument-anlage-druck`, `hilfe-druck`,
   `einsatzbericht-deckel-druck`, `koerperschema-druck`, `gefahren-druck`, `schichtplan-druck`,
-  `registrierliste-druck`, `einsatzakte-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
+  `registrierliste-druck`, `einsatzakte-druck`, `kopfhinweis-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
   Druckmedium). Druck-Specs mit Lagekarte (`lagekarte-druck`) stehen in `KARTEN_DRUCK_SPECS`:
   Chromium und WebKit, denn der headless Firefox hat kein WebGL2 (LLH-1051).
   Seitenzählung und Logo belegt das Chromium-PDF (`e2e/pdf-kern.ts`). Den echten Umbruch in

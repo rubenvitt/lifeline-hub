@@ -161,6 +161,15 @@
     max-width: none !important;
   }
 
+  /* Beschreibung und Hinweis im Kopf von `EinsatzSeite` sind Bildschirmhilfe. „Stand womöglich
+     veraltet“ gilt irgendeiner Abfrage des Einsatzes, nicht dem Blatt; auf einem freigegebenen
+     Befehl zweifelte der Empfänger ihn an. Die Hülle geht mit: Vor einem benannten Blatt (quer)
+     erzwänge sie auch leer eine eigene Seite im Hochformat (LFH-893). Nachweis
+     `e2e/kopfhinweis-druck.spec.ts`. */
+  [data-lfh='druckwurzel'] [data-lfh='seiten-beschreibung'] {
+    display: none !important;
+  }
+
   /* Diagramme (ADR-0139) zeichnen in der am Bildschirm gemessenen Breite; das Drucklayout misst
      nicht neu. Ein breiteres Bild schrumpft aufs Blatt statt am Rand abgeschnitten zu werden
      (LLH-2546); viewBox hält das Seitenverhältnis. */
