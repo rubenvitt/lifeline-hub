@@ -17,8 +17,10 @@ export const LIVE_SAMMELFENSTER_MS = 300;
 export const ZAEHLER_SAMMELFENSTER_MS = 1000;
 
 /**
- * Fächer, aus denen der Browser selbst einen Ruf erkennt. Jeden anderen meldet der Server, auch einem
- * verdeckten Tab; ein Unwetter sieht nur, wer nach dem Wetter fragt (`wetter/useUnwetterHinweis.ts`).
+ * Fächer, aus denen der Browser selbst einen Ruf erkennt: Ein Unwetter sieht nur, wer nach dem Wetter
+ * fragt (`wetter/useUnwetterHinweis.ts`). Alles andere im Einsatzrahmen meldet der Server, auch einem
+ * verdeckten Tab. Nicht hier steht das Tablet des Bereitstellungsraums: Es leitet seinen Ton aus der
+ * Liste der Abrufe ab (`geraet/abrufHinweis.ts`) und holt ihn verdeckt erst beim Zeigen nach.
  */
 const RUFQUELLEN: ReadonlySet<unknown> = new Set([EINSATZ_KEYS.wetter]);
 export const isRufquelle = (queryKey: QueryKey) => RUFQUELLEN.has(queryKey[0]);
@@ -30,8 +32,11 @@ const isImHintergrund = (query: Query) =>
   );
 
 export interface LiveSammler {
-  /** Merkt einen Query-Key für den Abgleich am Ende des laufenden Fensters vor. */
-  vormerken(queryKey: QueryKey): void;
+  /**
+   * Merkt einen Query-Key für den Abgleich am Ende des laufenden Fensters vor. `beforeAbgleich` läuft
+   * davor: Wer einen alten Abruf stehen ließ, bricht ihn dort ab, sonst wartete der Abgleich auf ihn.
+   */
+  vormerken(queryKey: QueryKey, beforeAbgleich?: () => void): void;
   /**
    * Effekt-Cleanup: beendet das Fenster und markiert Vorgemerktes nur als veraltet, ohne
    * abzurufen. Wer binnen `staleTime` zurückkehrt, sieht so keinen alten Stand als frisch.
@@ -65,6 +70,7 @@ export function erzeugeLiveSammler(
   fensterMs: number = LIVE_SAMMELFENSTER_MS,
 ): LiveSammler {
   const vorgemerkt = new Map<string, QueryKey>();
+  let davor: (() => void)[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const isGedeckt = (key: QueryKey) =>
@@ -84,6 +90,8 @@ export function erzeugeLiveSammler(
 
   const abgleichen = () => {
     timer = null;
+    davor.forEach((handlung) => handlung());
+    davor = [];
     const isVerdeckt = document.visibilityState === 'hidden';
     const refetchType = isVerdeckt ? 'none' : 'active';
     const faellig = [...vorgemerkt].filter(([, queryKey]) => !isGedeckt(queryKey));
@@ -97,13 +105,15 @@ export function erzeugeLiveSammler(
   };
 
   return {
-    vormerken(queryKey) {
+    vormerken(queryKey, beforeAbgleich) {
       vorgemerkt.set(hashKey(queryKey), queryKey);
+      if (beforeAbgleich) davor.push(beforeAbgleich);
       timer ??= setTimeout(abgleichen, fensterMs);
     },
     raeumen() {
       if (timer) clearTimeout(timer);
       timer = null;
+      davor = [];
       const offen = [...vorgemerkt.values()];
       vorgemerkt.clear();
       offen.forEach((queryKey) => markieren(queryKey, 'none'));

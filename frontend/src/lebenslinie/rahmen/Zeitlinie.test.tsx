@@ -658,6 +658,18 @@ describe('Nach einer neuen Live-Verbindung', () => {
       expect(count()).toEqual(NUR_WETTER);
     });
 
+    it('auch wenn jemand den Tab zeigt, bevor das Sammelfenster endet', async () => {
+      antworte = (n) => (n === 1 ? new Promise<never>(() => {}) : wetter(warnung()));
+      await reconnectNach(TAKT_MS + 1000);
+      await vergehe(100);
+      setSichtbarkeit('visible');
+      act(() => void window.dispatchEvent(new Event('visibilitychange')));
+      await vergehe(320);
+      expect(ton).toHaveBeenCalledTimes(1);
+      await vergehe(5000);
+      expect(count().weather).toBe(1);
+    });
+
     it('scheiterte der Abruf des Takts am Netz, wird trotzdem gefragt', async () => {
       // TanStack hält den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt.
       antworte = (n) => (n === 1 ? HttpResponse.error() : wetter(warnung()));
@@ -703,13 +715,16 @@ describe('Nach einer neuen Live-Verbindung', () => {
     expect(listen).toBe(3);
   });
 
-  it('eine nächste Seite, die gerade lädt, geht dabei nicht verloren', async () => {
+  it.each([
+    ['daneben im Tagebuch', einsatzKeys.etbListe(7, { probe: 'kette' })],
+    ['bei den Aufträgen', [...einsatzKeys.auftraege(7), { probe: 'kette' }]],
+  ])('eine nächste Seite, die gerade lädt, geht %s nicht verloren', async (_, queryKey) => {
     let weiter = () => {};
     let komm = () => {};
     let seiten = 0;
     function Kette() {
       const { data, fetchNextPage } = useInfiniteQuery({
-        queryKey: einsatzKeys.etbListe(7, { probe: 'kette' }),
+        queryKey,
         queryFn: async ({ pageParam }) => {
           if (pageParam === 1 && seiten === 1) await new Promise<void>((ja) => (komm = ja));
           return pageParam;

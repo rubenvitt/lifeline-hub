@@ -185,26 +185,32 @@ function useVerbindung(qc: QueryClient) {
  * erst beim Zeigen. Was noch unterwegs ist, war vorher gefragt. Seine Antwort gälte nicht, und an einer
  * stummen Leitung käme sie nie; der Sammler wartete auf sie. Rückgabe: Aufräumen.
  *
- * Verdeckt fragt nur, woraus der Browser selbst einen Ruf erkennt. Dessen Abruf läuft weiter, bis der
- * Sammler ihn ablöst: Seine Antwort darf rufen, und dazwischen fragte sonst niemand.
+ * Verdeckt fragt nur, woraus der Browser selbst einen Ruf erkennt. Dessen Abruf läuft weiter bis zum
+ * Ende des Fensters: Seine Antwort darf rufen, und dazwischen fragte sonst niemand. Dann löst ihn ein
+ * neuer ab, auch wenn inzwischen jemand den Tab zeigt.
  */
 function frageNeu(qc: QueryClient, keys: readonly QueryKey[]): () => void {
   const sammler = acquireEinsatzSammler(qc);
   const cache = qc.getQueryCache();
   const isVerdeckt = document.visibilityState === 'hidden';
-  // Das erste Laden läuft weiter: Ohne Stand ist jede Antwort besser als keine.
-  const isVorher = ({ queryKey, state }: Query) =>
-    state.fetchStatus !== 'idle' &&
-    state.data !== undefined &&
-    !(isVerdeckt && isRufquelle(queryKey));
+  // Das erste Laden läuft weiter: Ohne Stand ist jede Antwort besser als keine. Ebenso eine nächste
+  // Seite, die jemand angefordert hat: Sie fragte sonst niemand mehr nach.
+  const isVorher = ({ state }: Query) =>
+    state.fetchStatus !== 'idle' && state.data !== undefined && !state.fetchMeta?.fetchMore;
   for (const queryKey of keys) {
-    cache.findAll({ queryKey, predicate: isVorher }).forEach(cancelAbruf);
+    const vorher = cache.findAll({ queryKey, predicate: isVorher });
+    if (isVerdeckt && isRufquelle(queryKey)) {
+      const antworten = ({ state }: Query) => state.dataUpdateCount + state.errorUpdateCount;
+      const alt = vorher.map((q) => ({ q, zahl: antworten(q) }));
+      sammler.vormerken(queryKey, () =>
+        alt.forEach(({ q, zahl }) => isVorher(q) && antworten(q) === zahl && cancelAbruf(q)),
+      );
+      continue;
+    }
+    vorher.forEach(cancelAbruf);
     // Auch was daneben im selben Bereich hängt: Der Strom merkt den ganzen vor (`['etb', 7]`), und der
-    // Sammler wartete für alle darauf. Eine nächste Seite, die jemand angefordert hat, bleibt.
-    const daneben = cache.findAll({
-      queryKey: queryKey.slice(0, 2),
-      predicate: (q) => isVorher(q) && !q.state.fetchMeta?.fetchMore,
-    });
+    // Sammler wartete für alle darauf.
+    const daneben = cache.findAll({ queryKey: queryKey.slice(0, 2), predicate: isVorher });
     for (const q of daneben) {
       cancelAbruf(q);
       sammler.vormerken(q.queryKey);

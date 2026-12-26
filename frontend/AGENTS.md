@@ -2305,8 +2305,9 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   eigener Sammler oder ein `invalidateQueries` daneben fragt dasselbe Fach zweimal ab. Ein Key unter
   einem vorgemerkten Prefix geht in ihm auf.
   **Verdeckt fragt nur, was der Browser allein erkennt** (`RUFQUELLEN` im Sammler): das Wetter,
-  solange der Unwetterhinweis an ist. Alles andere meldet der Server auch einem verdeckten Tab. Ein
-  neues Fach, aus dem erst der Browser einen Ruf ableitet, kommt dort dazu, sonst ruft es verdeckt
+  solange der Unwetterhinweis an ist. Alles andere im Einsatz meldet der Server auch einem
+  verdeckten Tab. Ausnahme: Das Tablet des Bereitstellungsraums leitet seinen Ton aus der Liste der
+  Abrufe ab (`geraet/abrufHinweis.ts`) und holt ihn verdeckt erst beim Zeigen nach. Ein neues Fach, aus dem erst der Browser einen Ruf ableitet, kommt dort dazu, sonst ruft es verdeckt
   zu spät.
 - **Gezielter Abgleich nach Payload** (LFH-931, Spec `live-abgleich`): trägt ein Ereignis seine
   Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` zu — nur das Detail bei `nur_inhalt`, nur die
