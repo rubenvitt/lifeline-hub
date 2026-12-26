@@ -138,8 +138,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was sich zurücknehmen lässt, geht über `useRueckwege`**: Quittung und eine Zeile am Eintrag, zehn
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
-    Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Zeigt die Seite einen anderen Stand,
-    geht er samt Quittung, ohne neue Meldung.
+    Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Erst wenn es weder jetzt gilt noch zu
+    sehen ist, geht er samt Quittung, ohne neue Meldung. Ein Schritt, dessen Anzeige vorauseilt, läuft
+    in `track`: Bis er zu Ende ist, bleibt der Rückweg davor, und scheitert er, gilt der weiter.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden

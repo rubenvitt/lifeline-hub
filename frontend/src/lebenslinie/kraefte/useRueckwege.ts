@@ -14,7 +14,7 @@ export interface Rueckweg {
   zuruecknehmen: () => Promise<void>;
 }
 
-/** Was die Seite gerade zeigt; `undefined`, was es darin nicht gibt. */
+/** Ein Stand, gegen den ein Rückweg geprüft wird; `undefined`, was es darin nicht gibt. */
 export interface GezeigterStand {
   einheit: (id: number) => Einheit | undefined;
   /** `null`, solange die Fahrzeuge nicht geladen sind. */
@@ -44,10 +44,15 @@ export interface Rueckwege {
   /** Quittiert, was gerade geschah, und hält den Rückweg am Eintrag `key`; der letzte zählt. */
   add: (key: string, weg: NeuerRueckweg) => void;
   /**
-   * Gegen jeden Stand, den die Seite zeigt: Hat ein anderer weiter geändert, geht der Rückweg samt
-   * seiner Quittung, ohne neue Meldung.
+   * Führt einen eigenen Schritt am Eintrag `key` aus. Bis er zu Ende ist, sagt die vorauseilende
+   * Anzeige nichts über den Rückweg davor: Er kann noch scheitern.
    */
-  check: (stand: GezeigterStand) => void;
+  track: <T>(key: string, send: () => Promise<T>) => Promise<T>;
+  /**
+   * Nach jeder Änderung, mit dem Stand von jetzt und dem, der dasteht: Steht das Ergebnis in
+   * keinem mehr, geht der Rückweg samt seiner Quittung, ohne neue Meldung.
+   */
+  check: (...staende: GezeigterStand[]) => void;
 }
 
 /**
@@ -59,6 +64,8 @@ export function useRueckwege(): Rueckwege {
   const withdraw = useWithdrawQuittung();
   const person = useAuth().benutzer?.id;
   const [wege, setWege] = useState<ReadonlyMap<string, Eintrag>>(new Map());
+  /** An welchen Einträgen eigene Schritte laufen. Als Zustand: Nach dem letzten prüft die Seite neu. */
+  const [laufende, setLaufende] = useState<readonly { key: string }[]>([]);
   const uhren = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const laufende = uhren.current;
@@ -106,17 +113,27 @@ export function useRueckwege(): Rueckwege {
     [melde, person],
   );
 
+  const track = useCallback(async <T>(key: string, send: () => Promise<T>) => {
+    const schritt = { key };
+    setLaufende((alle) => [...alle, schritt]);
+    try {
+      return await send();
+    } finally {
+      setLaufende((alle) => alle.filter((s) => s !== schritt));
+    }
+  }, []);
+
   const check = useCallback(
-    (stand: GezeigterStand) =>
-      wege.forEach((eintrag) => {
-        if (eintrag.isUnterwegs()) return;
-        if (eintrag.gilt(stand)) eintrag.isGesehen = true;
+    (...staende: GezeigterStand[]) =>
+      wege.forEach((eintrag, key) => {
+        if (eintrag.isUnterwegs() || laufende.some((s) => s.key === key)) return;
+        if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
         else if (eintrag.isGesehen) {
           eintrag.remove();
           withdraw(eintrag);
         }
       }),
-    [wege, withdraw],
+    [wege, laufende, withdraw],
   );
 
   return useMemo(
@@ -126,8 +143,9 @@ export function useRueckwege(): Rueckwege {
         return weg?.person === person ? weg : undefined;
       },
       add,
+      track,
       check,
     }),
-    [wege, person, add, check],
+    [wege, person, add, track, check],
   );
 }

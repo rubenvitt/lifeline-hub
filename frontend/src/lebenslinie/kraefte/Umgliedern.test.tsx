@@ -244,6 +244,19 @@ const change = () => {
   );
 };
 
+/** Das nächste `PATCH` an `pfad` lehnt der Server ab. */
+const lehneAb = (pfad: string, error: string) =>
+  server.use(
+    http.patch(
+      `${API}/${pfad}`,
+      async ({ request }) => {
+        await note(request);
+        return HttpResponse.json({ error }, { status: 422 });
+      },
+      { once: true },
+    ),
+  );
+
 const box = (x: number, y: number, width: number, height: number) =>
   ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height }) as DOMRect;
 /** jsdom misst nichts: Je Spalte steht eine Ablage, ein Unterabschnitt liegt in seiner Spalte. */
@@ -602,6 +615,93 @@ describe('Gezogen', () => {
     await waitFor(() => expect(block()).toHaveAttribute('data-ziehbar'));
     await ziehe('San-Zug', 'Betreuung');
     await waitFor(() => expect(gesendet).toHaveLength(2));
+  });
+});
+
+describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
+  it('bleibt und wirkt, wenn der nächste Schritt derselben Einheit scheitert', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await neuLaden();
+    lehneAb('units/1', 'Abschnitt ist aufgelöst');
+    const weiter = stop();
+    await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    // Die Anzeige eilt voraus, gespeichert ist noch der Schritt davor.
+    expect(within(spalte('Bereitstellung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+    expect(await akte()).toHaveTextContent('San-Zug → Betreuung');
+    weiter();
+    await within(await akte()).findByRole('alert');
+    expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+    expect(quittung()).toHaveTextContent('San-Zug → Betreuung');
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    expect(gesendet[2]).toEqual([
+      'PATCH units/1',
+      { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
+    ]);
+  });
+
+  it('auch am Fahrzeug', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    await neuLaden();
+    lehneAb('vehicles/20', 'Einsatz ist beendet');
+    const weiter = stop();
+    await druecke(/83-1/);
+    await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    expect(await akte()).toHaveTextContent('S2 → S3');
+    weiter();
+    await within(await akte()).findByRole('alert');
+    expect(quittung()).toHaveTextContent('S2 → S3');
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    expect(gesendet[2][0]).toBe('POST vehicles/20/status/undo');
+  });
+
+  it('gelingt der nächste Schritt, gilt nur noch dessen Rückweg', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Bereitstellung'));
+    expect(await akte()).not.toHaveTextContent('San-Zug → Betreuung');
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(gesendet).toHaveLength(3));
+    expect(gesendet[2][1]).toEqual({ abschnitt_id: 11, erwartet: { abschnitt_id: 13 } });
+  });
+
+  it('war beim nächsten Schritt ein anderer schneller, geht er', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await neuLaden();
+    change();
+    await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent('geändert: Nord');
+    await waitFor(() => expect(quittung()).toBeEmptyDOMElement());
+    expect(await akte()).not.toHaveTextContent('→');
+  });
+
+  it('bleibt am eigenen Stand, wenn der Zeiger die Tafel anhält und eine andere Akte aufgeht', async () => {
+    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    renderSeite('?einheit=3');
+    await druecke(/^Stand/, await akte('Logistiktrupp'));
+    const weiter = stop();
+    await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
+    await userEvent.hover(screen.getByRole('button', { name: 'San-Zug' }));
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    await knopf(/^Stand S3 Auf Anfahrt/, await akte('Logistiktrupp'));
+    await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
+    await akte();
+    expect(quittung()).toHaveTextContent('S2 → S3');
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    expect(await knopf('Zurücknehmen', await akte('Logistiktrupp'))).toBeVisible();
   });
 });
 
@@ -1129,6 +1229,28 @@ describe('Eine Einheit entlassen', () => {
       expect(imRahmen()).toContain('San-Zug nicht entlassen: inzwischen geändert'),
     );
     expect(quittung()).toBeEmptyDOMElement();
+  });
+
+  it('hält der Zeiger dabei die Tafel an, bleibt der Rückweg auch neben der nächsten Akte', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await within(a).findByText(/2 Personen/);
+    const weiter = stop();
+    await waitFor(async () => {
+      await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+      expect(gesendet).toHaveLength(1);
+    });
+    await userEvent.hover(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    weiter();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    expect(quittung()).toHaveTextContent('San-Zug entlassen');
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    await akte('Logistiktrupp');
+    expect(quittung()).toHaveTextContent('San-Zug entlassen');
+    act(() => geh('/einsaetze/7/kraefteuebersicht?einheit=1'));
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug wieder im Einsatz'));
   });
 
   it('nimmt ein anderer es zurück, geht auch hier der Rückweg', async () => {

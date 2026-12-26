@@ -240,8 +240,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const e = gehalten.einheiten.find((x) => x.id === einheitId);
     return e ? buildZiele(e, gehalten.einheiten, hasAbschnitte ? roh.abschnitte : null) : null;
   };
-  // Was jemand noch zurücknehmen kann, richtet sich nach dem Stand, den er vor sich hat: in der Akte
-  // dem von jetzt, sonst dem der Tafel.
+  // Ein Rückweg geht erst, wenn sein Ergebnis weder jetzt gilt noch dasteht. Die Akte zeigt den Stand
+  // von jetzt, die Tafel den gehaltenen.
   const akteVon = zielwahlVon === null ? gewaehlt : null;
   const { check } = wege;
   useEffect(() => {
@@ -249,10 +249,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const jetzt = new Map(roh.einheiten.map((e) => [e.id, e]));
     const aufTafel = new Map(gehalten.einheiten.map((e) => [e.id, e]));
     const fahrzeuge = new Map(roh.fahrzeuge.map((f) => [f.id, f]));
-    check({
-      einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id),
-      fahrzeug: lage.fahrzeugeZustand === 'daten' ? (id) => fahrzeuge.get(id) : null,
-    });
+    const fahrzeug = lage.fahrzeugeZustand === 'daten' ? (id: number) => fahrzeuge.get(id) : null;
+    check(
+      { einheit: (id) => jetzt.get(id), fahrzeug },
+      { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), fahrzeug },
+    );
   }, [
     check,
     einheitenZustand,

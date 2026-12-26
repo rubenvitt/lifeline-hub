@@ -147,12 +147,13 @@ export function FahrzeugStatus({
         onUebernehmen={(neu, gesehen) =>
           onSenden({
             vorgang: fahrzeugWeg(f.id),
-            send: async () => {
-              await setzeStatus(f, Number(neu), toId(gesehen));
-              const fehler = gruende.current.get(f.id);
-              gruende.current.delete(f.id);
-              if (fehler) throw fehler;
-            },
+            send: () =>
+              wege.track(fahrzeugWeg(f.id), async () => {
+                await setzeStatus(f, Number(neu), toId(gesehen));
+                const fehler = gruende.current.get(f.id);
+                gruende.current.delete(f.id);
+                if (fehler) throw fehler;
+              }),
             ablehnung: (warum) => `${einheit}, ${f.funkrufname}: ${warum}`,
           })
         }

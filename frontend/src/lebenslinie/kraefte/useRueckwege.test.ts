@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Einheit } from '../../api/types';
 import { useRueckwege, type GezeigterStand } from './useRueckwege';
 
 const auth = vi.hoisted(() => ({ benutzer: { id: 1 } as { id: number } | null }));
@@ -72,6 +73,45 @@ describe('useRueckwege', () => {
     expect(result.current.get('a')).toBeUndefined();
     expect(withdraw).toHaveBeenCalledTimes(1);
     expect(melde).toHaveBeenCalledTimes(1);
+  });
+
+  it('bleibt, solange sein Ergebnis im gezeigten oder im jetzigen Stand steht', () => {
+    const EINER: GezeigterStand = { ...STAND, einheit: () => ({ id: 1 }) as Einheit };
+    const { result } = renderHook(() => useRueckwege());
+    act(() =>
+      result.current.add('a', {
+        text: 'A',
+        gilt: ({ einheit }) => !einheit(1),
+        zuruecknehmen: vi.fn(),
+      }),
+    );
+    act(() => result.current.check(STAND, STAND));
+    act(() => result.current.check(STAND, EINER));
+    act(() => result.current.check(EINER, STAND));
+    expect(result.current.get('a')).toBeDefined();
+    act(() => result.current.check(EINER, EINER));
+    expect(result.current.get('a')).toBeUndefined();
+  });
+
+  it('ein eigener Schritt am selben Eintrag zählt erst, wenn er zu Ende ist', async () => {
+    let steht = true;
+    let ende!: () => void;
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt: () => steht, zuruecknehmen: vi.fn() }));
+    act(() => result.current.check(STAND));
+    let lauf!: Promise<void>;
+    act(() => {
+      lauf = result.current.track('a', () => new Promise<void>((r) => (ende = r)));
+    });
+    steht = false;
+    act(() => result.current.check(STAND));
+    expect(result.current.get('a')).toBeDefined();
+    await act(async () => {
+      ende();
+      await lauf;
+    });
+    act(() => result.current.check(STAND));
+    expect(result.current.get('a')).toBeUndefined();
   });
 
   it('das eigene Zurücknehmen ändert den Stand und lässt den Rückweg, bis es fertig ist', async () => {

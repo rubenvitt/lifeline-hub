@@ -103,7 +103,7 @@ export function useVerschieben({
     setLaufende(new Set(unterwegs.current));
     closeFrage(eid);
     try {
-      if ((await run(schritt)) === 'gespeichert') {
+      if ((await wege.track(einheitWeg(eid), () => run(schritt))) === 'gespeichert') {
         // Auch im Rahmen steht nicht länger, dass es nicht ging.
         raeume(ziel(eid), VERSCHIEBEN);
         wege.add(einheitWeg(eid), {
