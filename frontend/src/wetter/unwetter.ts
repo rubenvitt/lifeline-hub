@@ -156,7 +156,8 @@ const beginnMs = (w: Warnung) => {
  * Regel „neu" (D4). Neu ist ein Paar, das in den letzten {@link UNWETTER_FENSTER_MS} nicht
  * gesehen wurde UND dessen Stufe nicht unter der höchsten in dieser Zeit gesehenen liegt —
  * sonst ist es eine Herabstufung. Höchstens EIN Hinweis je Auswertung: die höchste neue Stufe,
- * dann der früheste Beginn; die übrigen neuen Paare zählen als `weitere`.
+ * dann der früheste Beginn; die übrigen neuen Paare zählen als `weitere`. Eine Stufe vom alten Ort
+ * zählt dabei nicht: Was am neuen gilt, ist nicht ihre Herabstufung.
  *
  * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt`, seinen Warnungen und
  * `ortSeit` und verliert alles, was älter als das Fenster ist.
@@ -173,7 +174,8 @@ export function erkenneNeue<W extends Warnung>(
   for (const [schluessel, eintrag] of Object.entries(gedaechtnis)) {
     if (jetzt - eintrag.gesehenAt > UNWETTER_FENSTER_MS) continue;
     frisch[schluessel] = { ...eintrag, warnungen: undefined };
-    hoechsterRang = Math.max(hoechsterRang, RANG[eintrag.stufe]);
+    if (!isAmAltenOrt(eintrag.ortSeit, { ortSeit, isOhneOrt: false }))
+      hoechsterRang = Math.max(hoechsterRang, RANG[eintrag.stufe]);
     if (isUngesehen(eintrag)) offenerRuf = Math.max(offenerRuf ?? 0, eintrag.gerufenUm!);
   }
 

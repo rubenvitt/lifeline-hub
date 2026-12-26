@@ -311,3 +311,44 @@ describe('leaveAltenOrt', () => {
     });
   });
 });
+
+describe('nach einer Verlegung', () => {
+  const [ALT, NEU] = ['2026-12-25 08:00:00', '2026-12-25 09:30:00'];
+  const C = warnung('extrem', 'ORKANBÖEN');
+  const D = warnung('extrem', 'EXTREM HEFTIGER STARKREGEN');
+  const A = warnung('schwer', 'DAUERREGEN');
+  /** Alles, was das Gedächtnis kennt, hat jemand gesehen. */
+  const see = (g: UnwetterGedaechtnis): UnwetterGedaechtnis =>
+    Object.fromEntries(Object.entries(g).map(([p, e]) => [p, { ...e, quittiertUm: JETZT }]));
+  const gesehenC = see(erkenneNeue({}, [C], JETZT - STUNDE, ALT).gedaechtnis);
+  const paarA = paarSchluessel(A);
+
+  it('sperrt eine gesehene Stufe des alten Orts keinen Ruf am neuen (LLH-2681)', () => {
+    // D ruft am alten Ort, A erbt den Ruf, und niemand sieht hin.
+    const mitD = erkenneNeue(gesehenC, [D], JETZT - 2 * MIN, ALT).gedaechtnis;
+    const amAlten = erkenneNeue(mitD, [D, A], JETZT - MIN, ALT).gedaechtnis;
+    expect(isUngesehen(amAlten[paarA])).toBe(true);
+    const verlegt = leaveAltenOrt(amAlten, { ortSeit: NEU, isOhneOrt: false, paare: [paarA] });
+    const r = erkenneNeue(verlegt, [A], JETZT, NEU);
+    expect(r).toMatchObject({ neu: A, weitere: 0 });
+    expect(isUngesehen(r.gedaechtnis[paarA])).toBe(true);
+  });
+
+  it('ist „schwer“ am neuen Ort keine Herabstufung von „extrem“ am alten', () => {
+    const r = erkenneNeue(gesehenC, [A], JETZT, NEU);
+    expect(r.neu).toBe(A);
+    // Einmal: Danach gilt sie als gemeldet, gesehen erst mit einem Druck.
+    expect(erkenneNeue(r.gedaechtnis, [A], JETZT + MIN, NEU).neu).toBeNull();
+  });
+
+  it('ohne Verlegung ruft weder Gesehenes noch seine Herabstufung erneut', () => {
+    expect(erkenneNeue(gesehenC, [C], JETZT, ALT).neu).toBeNull();
+    expect(erkenneNeue(gesehenC, [A], JETZT, ALT).neu).toBeNull();
+    // Ohne Ortsstand ist eine Verlegung nicht zu erkennen.
+    expect(erkenneNeue(gesehenC, [A], JETZT).neu).toBeNull();
+  });
+
+  it('dieselbe, schon gesehene Warnung ruft auch am neuen Ort nicht noch einmal', () => {
+    expect(erkenneNeue(gesehenC, [C], JETZT, NEU).neu).toBeNull();
+  });
+});
