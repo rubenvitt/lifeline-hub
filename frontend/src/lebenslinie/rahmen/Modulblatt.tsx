@@ -71,7 +71,7 @@ export function Modulblatt({
           onNavigate={onNavigate}
         />
       ))}
-      {b.punkte.length === 0 && <p className="ll-modulblatt-leer">Alle Module ausgeblendet</p>}
+      {b.punkte.length === 0 && <p className="ll-modulblatt-hinweis">Alle Module ausgeblendet</p>}
       {b.key === 'fuehrung' && (
         <a
           className="ll-punkt"
@@ -121,6 +121,9 @@ export function Modulblatt({
           })}
         </div>
       )}
+      {gezeigt.some((b) => b.punkte.some((p) => p.isNichtGeladen)) && (
+        <p className="ll-modulblatt-hinweis">Ohne Netz: Gestrichelte Module sind nicht geladen.</p>
+      )}
       <nav className="ll-modulblatt-spalten" aria-label="Alle Module">
         {gezeigt.map(spalte)}
       </nav>
@@ -158,7 +161,7 @@ function Punkt({
     <>
       {punkt.gesperrt && <IconSchloss />}
       <span className="ll-punkt-text">
-        {punkt.text}
+        <span className="ll-punkt-name">{punkt.text}</span>
         {neben && <span className="ll-punkt-neben">{neben}</span>}
       </span>
       {punkt.zahl !== undefined && (
@@ -180,6 +183,7 @@ function Punkt({
       href={punkt.pfad}
       aria-current={isAktuell ? 'page' : undefined}
       aria-description={punkt.zahl?.beschreibung}
+      data-nicht-geladen={punkt.isNichtGeladen ? '' : undefined}
       onClick={(e) => handleLinkKlick(e, () => onNavigate(punkt.pfad, punkt.key))}
     >
       {inhalt}

@@ -48,6 +48,20 @@ describe('Bereiche', () => {
     expect(onNavigate).toHaveBeenCalledOnce();
   });
 
+  it('solange die Rechte laden, trägt kein Bereich ein Schloss', () => {
+    const laedt = buildBereiche({
+      einsatzId: 7,
+      benutzerId: 1,
+      freigaben: undefined,
+      zaehler: {},
+      vorrat: null,
+    });
+    const { container } = renderBereiche({ bereiche: laedt });
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+    expect(container.querySelector('.lfh-icon')).toBeNull();
+    expect(container.querySelector('[aria-description]')).toBeNull();
+  });
+
   it('ein Doppelklick auf einen anderen Bereich öffnet dort kein Blatt', async () => {
     setzeUngewoehnlichSperre(400);
     const { rerender } = renderBereiche();

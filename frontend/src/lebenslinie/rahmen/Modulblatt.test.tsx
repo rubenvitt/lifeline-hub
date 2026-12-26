@@ -1,6 +1,8 @@
+import { QueryClient } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { einsatzKeys } from '../../api/queryKeys';
 import { freigabenFixture } from '../../test/fixtures';
 import { Modulblatt } from './Modulblatt';
 import { buildBereiche } from './navigation';
@@ -76,6 +78,29 @@ describe('Modulblatt', () => {
     expect(within(bereich('Führung')).getByRole('link', { name: /Aufträge/ })).toHaveTextContent(
       '120',
     );
+  });
+
+  it('ohne Netz sagt ein Satz, was gestrichelt heißt, aber nur, wenn etwas fehlt', () => {
+    const SATZ = 'Ohne Netz: Gestrichelte Module sind nicht geladen.';
+    const { unmount } = renderBlatt();
+    expect(screen.queryByText(SATZ)).toBeNull();
+    unmount();
+    const vorrat = new QueryClient();
+    vorrat.setQueryData(einsatzKeys.auftraege(7), []);
+    renderBlatt({
+      bereiche: buildBereiche({
+        einsatzId: 7,
+        benutzerId: 1,
+        freigaben: freigabenFixture(),
+        zaehler: {},
+        vorrat,
+      }),
+    });
+    expect(screen.getByText(SATZ)).toBeInTheDocument();
+    const link = (name: RegExp) => screen.getByRole('link', { name });
+    expect(link(/^Material/)).toHaveAttribute('data-nicht-geladen');
+    expect(link(/^Material/)).toHaveTextContent('nicht geladen');
+    expect(link(/^Aufträge/)).not.toHaveAttribute('data-nicht-geladen');
   });
 
   it('Einrichtung steht bei Führung, „Helfer alarmieren“ bei Kräfte und nur mit Recht', async () => {

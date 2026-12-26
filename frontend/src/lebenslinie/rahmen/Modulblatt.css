@@ -18,10 +18,16 @@
   line-height: 1.2;
 }
 
-.ll-modulblatt-leer {
+.ll-modulblatt-hinweis {
   margin: 0;
   padding-inline: 0.6em;
   color: var(--ll-neben);
+}
+
+/* Dieselbe Strichelung wie in der Ortszeile, der Satz darüber erklärt beide. */
+.ll-punkt[data-nicht-geladen] .ll-punkt-name {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 0.25em;
 }
 
 .ll-modulblatt-wahl {

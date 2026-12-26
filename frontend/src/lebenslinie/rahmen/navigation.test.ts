@@ -74,6 +74,18 @@ describe('Bereiche und Module', () => {
     expect(build({ freigaben: freigabenFixture(zu) })[3].pfad).toBeNull();
   });
 
+  it('solange die Rechte laden, ist kein Bereich gesperrt', () => {
+    const laedt = () => build({ freigaben: undefined }).map((b) => b.pfad);
+    expect(laedt()).not.toContain(null);
+    expect(laedt()[1]).toBe('/einsaetze/7/kraefteuebersicht');
+    saveKategorieModul(
+      1,
+      7,
+      modulRegistry.find((m) => m.key === 'material')!,
+    );
+    expect(laedt()[1]).toBe('/einsaetze/7/material');
+  });
+
   it('ohne Netz sagt ein Modul, dass es nichts vorzuzeigen hat', () => {
     const vorrat = new QueryClient();
     vorrat.setQueryData(einsatzKeys.auftraege(7), []);

@@ -67,7 +67,7 @@ export interface Bereich {
   text: string;
   icon: Kategorie['icon'];
   punkte: ModulPunkt[];
-  /** Das zuletzt benutzte Modul, sonst das erste freie; `null`, wenn keines frei ist. */
+  /** Das zuletzt benutzte Modul, sonst das erste freie; `null`, wenn sicher keines frei ist. */
   pfad: string | null;
 }
 
@@ -119,6 +119,15 @@ function modulPunkt(modul: ModulEintrag, umgebung: Umgebung): ModulPunkt {
   };
 }
 
+/**
+ * Solange die Rechte unbekannt sind, steht der Bereich offen wie jedes Modul (`istSprungGesperrt`):
+ * Ein Schloss behauptete, es fehle das Recht. Wer so früh drückt, landet im Modulwächter des Rahmens.
+ */
+function zielOhneRechte(kategorie: KategorieKey, gemerkt: string | null): ModulEintrag | null {
+  const module = navigationsModule(kategorie).filter((m) => m.status === 'fertig');
+  return module.find((m) => m.key === gemerkt) ?? module[0] ?? null;
+}
+
 /** Bereiche und Module, wie Kopf, Ortszeile und Modulblatt sie zeigen; Ausgeblendetes fehlt. */
 export function buildBereiche(umgebung: Umgebung): Bereich[] {
   const { einsatzId, benutzerId, freigaben } = umgebung;
@@ -127,7 +136,9 @@ export function buildBereiche(umgebung: Umgebung): Bereich[] {
     .map(({ key, kurz, icon }) => {
       const gemerkt =
         benutzerId === undefined ? null : loadKategorieModul(benutzerId, einsatzId, key);
-      const ziel = rueckkehrModul(key, gemerkt, freigaben);
+      const ziel = freigaben
+        ? rueckkehrModul(key, gemerkt, freigaben)
+        : zielOhneRechte(key, gemerkt);
       return {
         key,
         text: kurz,
