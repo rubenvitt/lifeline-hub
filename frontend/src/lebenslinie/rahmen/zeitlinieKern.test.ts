@@ -273,6 +273,34 @@ describe('baueZeitlinie: Marken', () => {
     expect(striche[0].wort?.text).toBe('1918 Lagebesprechung +1');
   });
 
+  describe('Wort und Farbe einer Sammelmarke meinen dieselbe Sache', () => {
+    const termin = marke(JETZT + 5 * MIN, { wort: 'Lagebesprechung' });
+    const alt = ueberfaellig(JETZT - 3 * MIN);
+    const alarm = marke(JETZT - 6 * MIN, { ton: 'alarm', wort: 'Alarm', isAlarm: true });
+    const faellig = marke(JETZT - 2 * MIN, {
+      wort: 'Erinnerung',
+      ton: 'achtung',
+      lage: 'fällig',
+      isOffen: true,
+    });
+    it.each([
+      ['Überfälliges geht vor dem nächsten Termin', [alt, termin], '1855 Auftrag +1', 'alarm'],
+      [
+        'von mehrerem Überfälligen steht die Zahl',
+        [{ ...alt, key: 'x' }, alt, termin],
+        '2 überfällig +1',
+        'alarm',
+      ],
+      ['auch ein offener Alarm', [alarm, termin], '1852 Alarm +1', 'alarm'],
+      ['Rotes geht vor Gelbem', [alarm, faellig, termin], '1852 Alarm +2', 'alarm'],
+      ['eine fällige Erinnerung', [faellig, termin], '1856 Erinnerung +1', 'achtung'],
+    ] as const)('%s', (_, marken, text, ton) => {
+      const { striche } = linie({ marken });
+      expect(striche).toHaveLength(1);
+      expect(striche[0]).toMatchObject({ ton, wort: { text } });
+    });
+  });
+
   it('ein gesehener Alarm ist rot, aber nie der nächste Termin und ohne Wort', () => {
     const alarm = marke(JETZT - 20 * MIN, { ton: 'alarm', wort: 'Alarm', isAlarm: true });
     const { striche, naechste } = linie({ marken: [alarm] });

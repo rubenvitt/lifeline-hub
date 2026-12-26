@@ -377,19 +377,29 @@ function buildGruppen(
 const nameOffen = (offen: readonly LinienMarke[]) =>
   offen.every((m) => m.lage.endsWith('überfällig')) ? 'überfällig' : 'fällig';
 
+/**
+ * Das Wort einer Marke gilt der Sache, die ihr die Farbe gibt: Rotes, dann Fälliges, dann der nächste
+ * Termin. Sonst stünde ein Termin in Rot da, bloß weil daneben etwas überfällig ist.
+ */
 function wortText(
   marken: readonly LinienMarke[],
   naechste: LinienMarke | undefined,
   jetzt: number,
   konventionen: AnzeigeKonventionen,
 ): string | undefined {
-  const nenne = (m: LinienMarke) => `${kurz(m.zeit, jetzt, konventionen)} ${m.wort}`;
-  if (naechste && marken.includes(naechste))
-    return nenne(naechste) + (marken.length > 1 ? ` +${marken.length - 1}` : '');
+  const isRot = (m: LinienMarke) => m.ton === 'alarm';
   const offen = marken.filter((m) => m.isOffen);
-  if (offen.length === 0) return undefined;
-  return marken.length === 1 ? nenne(offen[0]) : describeOffen(offen);
+  const alarm = marken.find((m) => m.isAlarm);
+  const termin = naechste && marken.includes(naechste) ? naechste : undefined;
+  // Ein gesehener Alarm für sich hat kein Wort: Er steht im Kopf.
+  if (offen.length === 0 && !termin) return undefined;
+  if (offen.length > 1 && (!alarm || offen.some(isRot)))
+    return describeOffen(offen) + weitere(marken.length - offen.length);
+  const gemeint = offen.find(isRot) ?? alarm ?? offen[0] ?? termin;
+  return `${kurz(gemeint.zeit, jetzt, konventionen)} ${gemeint.wort}${weitere(marken.length - 1)}`;
 }
+
+const weitere = (zahl: number) => (zahl > 0 ? ` +${zahl}` : '');
 
 interface WortPlatz {
   naechste: LinienMarke | undefined;

@@ -167,6 +167,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     nur, wenn jede Quelle geantwortet hat; sonst nennt der Satz, was fehlt. Ohne Netz oder Live-Strom
     endet, was war, bei „Stand 1432“; ob ein Stand alt ist, sagt `isAlt` aus `useAlarmeImRahmen`. Reicht
     der Platz nicht für „Stand“ und den Satz links, steht „Stand“ da.
+  - **Wort und Farbe einer Marke meinen dieselbe Sache** (`wortText`): In einer Sammelmarke steht
+    zuerst Rotes, dann Fälliges, erst dann der nächste Termin; der Rest ist „+2“ und steht im Blatt.
   - **Dass rechts etwas fehlt, steht immer da:** Sein Platz geht vor Überfälligem und wird mit dem Wort
     des nächsten Termins zusammen gesucht; reicht er nicht für den Satz, steht „unvollständig“ da. Am
     Handy steht es mit dem Überfälligen unter dem Termin, und dort kürzt sich nur dessen Wort.
