@@ -532,12 +532,27 @@ describe('Sofort neu verbinden beim ersten Beleg des Servers', () => {
     }
   }
 
-  it('schwankt der Server, wächst der Abstand bis zum gewöhnlichen Rückzug', async () => {
+  it('schwankt der Server, wächst der Abstand bis 20 s', async () => {
     const { schliessen } = await lange();
     const beginn = FakeEventSource.instanzen.length;
     await schwanke(300);
-    // Vorzüge nach 5, 10 und 20 s, danach gilt der Rückzug von mindestens 30 s.
-    expect(FakeEventSource.instanzen.length - beginn).toBeLessThanOrEqual(12);
+    // Vorzüge nach 5 und 10 s, danach alle 20 s statt nach den 30 s des Rückzugs.
+    expect(FakeEventSource.instanzen.length - beginn).toBeLessThanOrEqual(16);
+    schliessen();
+  });
+
+  it('nach Schwanken kommt der Strom spätestens 20 s nach dem letzten Versuch zurück', async () => {
+    const { schliessen } = await lange();
+    await schwanke(120);
+    const versuche = FakeEventSource.instanzen.length;
+    while (FakeEventSource.instanzen.length === versuche) await schwanke(1);
+    // Jetzt steht der Server wieder; der gewöhnliche Rückzug wartete noch 30 bis 45 s.
+    const vorher = FakeEventSource.instanzen.length;
+    for (let s = 0; s < 20; s += 1) {
+      meldeServerErreichbar(true);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(FakeEventSource.instanzen).toHaveLength(vorher + 1);
     schliessen();
   });
 
@@ -574,8 +589,8 @@ describe('Sofort neu verbinden beim ersten Beleg des Servers', () => {
       await schwanke(40);
       return FakeEventSource.instanzen.length - vorher;
     };
-    // Der gewöhnliche Rückzug: nach 1, 3, 10 und 30 s.
-    expect(await versucheNachOpen(false)).toBe(3);
+    // Der gewöhnliche Rückzug nach 1, 3 und 10 s, dann ein Vorzug nach 20 s.
+    expect(await versucheNachOpen(false)).toBe(4);
     // Mit Vorzügen: nach 1, 3, 5, 10 und 20 s.
     expect(await versucheNachOpen(true)).toBe(5);
     schliessen();

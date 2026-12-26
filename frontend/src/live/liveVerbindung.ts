@@ -17,14 +17,16 @@ const RECONNECT_STREUUNG = 0.5;
 /**
  * Mindestabstand zum letzten Verbindungsversuch, wenn ein Beleg des Servers den Rückzug abkürzt:
  * Ein Server, der beim Neustart schwankt, bekommt keine Versuche im Takt der Abrufe. Jeder
- * vorgezogene Versuch verdoppelt ihn, bis der gewöhnliche Rückzug früher dran ist.
+ * vorgezogene Versuch verdoppelt ihn bis {@link SOFORT_HOECHSTABSTAND_MS}: Kommt der Server nach
+ * kurzem Schwanken zurück, steht der Strom bald wieder.
  */
 export const SOFORT_MINDESTABSTAND_MS = 5000;
+const SOFORT_HOECHSTABSTAND_MS = 20_000;
 /** Kam so lange kein Beleg, war der Server weg und schwankte nicht: Der Abstand beginnt von vorn. */
 const STILLE_MS = 30_000;
 
 /**
- * Schonfrist, bevor ein Neuverbinden des Browsers als „wird wiederhergestellt“ sichtbar wird
+ * Schonfrist, bevor ein Neuverbinden des Browsers als „wird aufgebaut“ sichtbar wird
  * (LFH-922, design.md D5), ebenso ein Aufbau, der weder öffnet noch scheitert. Liegt über dem
  * längsten `retry:` des Servers (5 s, LFH-920) plus Verbindungsaufbau: das planmäßige Ende eines
  * Stroms und ein kurzer Funkabriss bleiben so unsichtbar. „Unterbrochen“ (der Browser gibt auf)
@@ -122,8 +124,9 @@ export interface LiveVerbindungOptionen {
  *   Scheitert nur der Strom, gilt danach wieder der Backoff; sonst triebe jeder Abruf einen
  *   Versuch. Den Ausfall meldet ein gescheiterter Abruf oder die eigene Probe, denn auf einer
  *   ruhigen Seite fragt sonst niemand. Der Abstand zum letzten Versuch beginnt bei
- *   {@link SOFORT_MINDESTABSTAND_MS} und wächst mit jedem Vorzug, bis ein Strom seinen ersten
- *   Herzschlag brachte oder der Server lange schwieg.
+ *   {@link SOFORT_MINDESTABSTAND_MS} und wächst mit jedem Vorzug bis
+ *   {@link SOFORT_HOECHSTABSTAND_MS}, bis ein Strom seinen ersten Herzschlag brachte oder der Server
+ *   lange schwieg.
  * - Beim Aufräumen meldet sie `idle`: die Betriebszeile bleibt global gemountet, und ohne `idle`
  *   stünde ein früheres `lost` nach dem Verlassen des Stroms weiter da.
  * - Ab dem `open` wacht {@link HEARTBEAT_TIMEOUT_MS} über die Leitung (LLH-1935): jedes Ereignis
@@ -162,7 +165,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
    */
   let beleg: 'offen' | 'gemeldet' | 'verbraucht' = 'offen';
   let letzterBeleg = -Infinity;
-  /** Vorgezogene Versuche seit dem letzten stabilen Strom; jeder verdoppelt den Mindestabstand. */
+  /** Vorgezogene Versuche seit dem letzten stabilen Strom; jeder verdoppelt den Abstand. */
   let vorzuege = 0;
   /** Hört nach einer 401 auf die Wiederherstellung der Sitzung (LLH-1770); `null` sonst. */
   let wiederherstellungAbmelden: (() => void) | null = null;
@@ -195,6 +198,8 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
         signal: AbortSignal.timeout(15_000),
       });
       if (res.status === 401) sessionGueltig = false;
+      // Auch die eigene 503 (Lastabwurf, `src/zulassung.rs`) gibt den Vorzug wieder frei. Das
+      // kostet höchstens einen Versuch mehr, und den bremst der Abstand.
       isServerWeg = GATEWAY_NICHT_ERREICHBAR.has(res.status);
     } catch {
       // Netzfehler bei der Probe → wie gültige Session behandeln und per Backoff weiter versuchen.
@@ -247,7 +252,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   /** Zieht den nächsten Versuch vor, wenn ein Beleg vorliegt und der Backoff läuft. */
   const belegEinloesen = () => {
     if (beleg !== 'gemeldet' || backoffEnde === null) return;
-    const abstand = SOFORT_MINDESTABSTAND_MS * 2 ** vorzuege;
+    const abstand = Math.min(SOFORT_MINDESTABSTAND_MS * 2 ** vorzuege, SOFORT_HOECHSTABSTAND_MS);
     const frueh = Math.max(performance.now(), letzterVersuch + abstand);
     if (frueh >= backoffEnde) {
       // Der Backoff ist ohnehin kürzer: Der Beleg bleibt für einen späteren, längeren.
