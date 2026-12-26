@@ -177,7 +177,9 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   seine Einträge weiter und führt die Quelle zugleich als fehlend (`isStandVeraltet`, gescheitert wie
   angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über
   `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
-  Seite im Kopf (`components/standHinweis.ts`); eine Seite baut ihn nur selbst ein, wenn er näher an
+  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Seiten der Organisation
+  (Einsatzliste, Planungen, Verwaltung) zählt er nicht mit: Sie setzen bei `isError` mit Daten
+  selbst `SeitenStandVeraltet`. Eine Seite des Einsatzes baut ihn nur selbst ein, wenn er näher an
   ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
   Kopf schweigt nur für diese. Bleibt eine Fläche verborgen montiert (Reiter), steht sie in
   `HinweisFlaeche` (`components/standHinweis.ts`): Ein Hinweis, den niemand sieht, deckt nichts.

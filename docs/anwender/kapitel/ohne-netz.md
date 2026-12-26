@@ -93,8 +93,9 @@ Kommt das Netz zurück, lädt die Seite von selbst nach.
 
 Ist Netz da, aber der Server antwortet nicht, bleibt der letzte Stand ebenfalls stehen. Auf den
 Seiten eines Einsatzes steht dann über dem Inhalt oder über der betroffenen Liste „Aktualisierung
-fehlgeschlagen · Stand womöglich veraltet“ mit „Erneut abrufen“. Lagekarte, Planungen und
-Lagemonitor zeigen diesen Hinweis nicht. Die Zahlen am Modulmenü bleiben ebenso stehen, eine
+fehlgeschlagen · Stand womöglich veraltet“ mit „Erneut abrufen“, ebenso über der Einsatzliste und der
+Liste der Planungen. Lagekarte, eine einzelne Planung und Lagemonitor zeigen diesen Hinweis nicht,
+und gedruckt wird er nicht. Die Zahlen am Modulmenü bleiben ebenso stehen, eine
 Unwetterwarnung, bis sie abläuft.
 
 Die Zeile „Handlungsbedarf“ zeigt ihre Einträge weiter, nennt aber „Stand unvollständig“ mit den

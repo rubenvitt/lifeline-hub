@@ -40,7 +40,7 @@ import { globalKeys } from '../api/queryKeys';
 import { einsatzPfad } from '../routing/deeplinks';
 import EinsatzSeite from '../components/EinsatzSeite';
 import SektionHeader from '../components/SektionHeader';
-import { SeitenFehler, SeitenLeer } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { flaeche } from '../theme/tokens';
 import { einsatzStatus } from '../theme/statusFarben';
 // Die Skelettform lebt als Klasse in der Gestaltungssprache. Der Import steht bewusst hier und
@@ -716,6 +716,15 @@ function EinsaetzeInhalt() {
       titel="Einsätze"
       meta={isPending ? undefined : einsaetzeMeta(aktive.length, abgeschlossene.length)}
       dataUpdatedAt={einsaetzeAktualisiertAt}
+      // Selbst gebaut: Der gemeinsame Kopfhinweis spricht nur für Abfragen eines Einsatzes.
+      hinweis={
+        einsaetzeQuery.isError ? (
+          <SeitenStandVeraltet
+            deckt={[globalKeys.einsaetze()]}
+            onWiederholen={() => void refetch()}
+          />
+        ) : undefined
+      }
     >
       {willkommenEntschieden && (
         <>
