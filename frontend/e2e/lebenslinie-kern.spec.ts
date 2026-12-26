@@ -120,6 +120,11 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
       inhalt: `<div class="ll-tafel" style="width:500px"><div class="ll-tafel-flaeche">
         <section class="ll-tafel-spalte">${breit}</section></div></div>`,
     },
+    // Aus der Seite und, weiter, aus der Spalte.
+    [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/, /^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
+  ],
+  'Überstand in einer Spalte, die mit der Tafel rollt': [
+    { inhalt: tafel(breit) },
     [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
   ],
   'Überstand im Platz': [

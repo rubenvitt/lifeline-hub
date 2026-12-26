@@ -58,9 +58,10 @@ const QUER_ERLAUBT = '.ll-tafel-flaeche';
 
 /**
  * Was für sich misst, ob etwas hinausragt. Das Raster einer `Seite` tut es nicht: Mit offenem Platz
- * reicht es über ihre Polsterung bis ans Fenster, dafür messen Inhalt und Platz je einzeln.
+ * reicht es über ihre Polsterung bis ans Fenster, dafür messen Inhalt und Platz je einzeln. Auch jede
+ * Spalte einer Tafel: Die Fläche um sie rollt quer, dort fiele nicht auf, was in die nächste ragt.
  */
-const FLAECHEN = '.ll, .ll-seite-inhalt, .ll-platz';
+const FLAECHEN = '.ll, .ll-seite-inhalt, .ll-platz, .ll-tafel-spalte';
 const OHNE_EIGENEN_RAND = '.ll-seite-raster, .ll-platz-bahn';
 
 /**
