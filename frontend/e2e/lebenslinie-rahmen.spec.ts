@@ -110,6 +110,27 @@ const isFrei = (ziel: Locator) =>
     return oben !== null && (e.contains(oben) || oben.contains(e));
   });
 
+/** Zwei offene Sofortmeldungen mit Absender und diesem Wortlaut. */
+const langerAlarm = (satz: string) => {
+  const entries = [1, 2].map((id) => ({
+    notification: {
+      id,
+      einsatz_id: Number(einsatzId),
+      art: 'sofortmeldung',
+      stufe: 'alarm',
+      bezug_typ: 'meldung',
+      bezug_id: 9000 + id,
+      erstellt_at: `2026-01-01 08:0${id}:00`,
+      titel: 'Sofortmeldung · Rettungshundegruppe',
+      detail: satz,
+      pfad: `/einsaetze/${einsatzId}/meldungen/${9000 + id}`,
+    },
+    older_unseen_ids: [],
+    takeover_references: [{ reference_type: 'meldung', reference_id: 9000 + id }],
+  }));
+  return { entries, total: 2, unseen: 2 };
+};
+
 const zeichen = (page: Page) => kopf(page).getByRole('button', { name: /^Alarme/ });
 const zeile = (page: Page) => page.locator('.ll-alarmzeile');
 
@@ -484,6 +505,38 @@ for (const fall of [...FAELLE, ...TABLETS_NIEDRIG, HANDY_360[1]])
     await page.evaluate(() => window.scrollTo(0, 300));
     await expect(zeile(page)).toBeInViewport({ ratio: 1 });
     await checkName(page, name);
+  });
+
+for (const fall of [
+  ...FAELLE,
+  ...TABLETS_NIEDRIG,
+  { name: 'Tablet hoch, Hand', width: 820, height: 1180, dichte: 'komfortabel' },
+  { name: 'Tablet hoch, Handschuh', width: 820, height: 1180, dichte: 'handschuh' },
+  { name: 'Handy quer, Hand', width: 844, height: 390, dichte: 'komfortabel' },
+])
+  test(`die Alarmzeile sagt ganz, was passiert ist: ${fall.name} ${fall.width}x${fall.height}`, async ({
+    page,
+  }) => {
+    const satz = 'Person am Wehr gefunden, nicht ansprechbar';
+    // Eine echte Sofortmeldung nennt Absender und Wortlaut (`alarm/meldungInhalt.ts`).
+    await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
+      route.fulfill({ json: langerAlarm(satz) }),
+    );
+    await open(page, 'einsatzdaten', fall);
+    const text = zeile(page).locator('.ll-alarmzeile-text');
+    await expect(text).toContainText(satz);
+    const gekuerzt = await text.evaluate((e) => ({
+      quer: e.scrollWidth - e.clientWidth,
+      // Ein Bruchteil der Zeilenhöhe rundet auf 1 px.
+      hoch: Math.max(0, e.scrollHeight - e.clientHeight - 1),
+    }));
+    expect.soft(gekuerzt, 'gekürzt').toEqual({ quer: 0, hoch: 0 });
+    for (const teil of ['.ll-alarmzeile-seit', '.ll-alarmzeile-weitere'])
+      await expect.soft(zeile(page).locator(teil)).toBeInViewport({ ratio: 1 });
+    // Regel 25; quer am Handy geht es nicht auf, dort zählt nur, dass sie so hoch bleibt wie ihre Tasten.
+    const fest = await measureFestes(page);
+    if (fall.width < 768) expect.soft(fest, 'Festes').toBeLessThan(fall.height / 2);
+    else if (fall.height > 600) expect.soft(fest, 'Festes').toBeLessThanOrEqual(fall.height / 3);
   });
 
 test('kommt ein zweiter Alarm, bleiben Text und Tasten der Zeile am Ort', async ({ page }) => {

@@ -256,7 +256,7 @@ describe('Blatt „Alarme und Eingänge“', () => {
     const [erster, zweiter] = await b.findAllByRole('listitem');
     await waitFor(() => expect(erster).toHaveTextContent('#20'));
     expect(within(erster).getByRole('button', { name: 'Öffnen' })).toHaveClass('ll-taste-haupt');
-    expect(zweiter).toHaveTextContent(`S3 seit ${gezeigt(-2)}`);
+    expect(zweiter).toHaveTextContent(`S3 übernommen ${gezeigt(-2)}`);
     expect(within(zweiter).queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
     expect(blatt()!.querySelectorAll('.ll-taste-haupt')).toHaveLength(1);
   });
@@ -297,7 +297,7 @@ describe('Blatt „Alarme und Eingänge“', () => {
     const e = await eintrag(/#10/);
     await userEvent.click(e.getByRole('button', { name: 'Ich übernehme das' }));
     expect(await e.findByRole('alert')).toHaveTextContent('S3 hat das schon übernommen, seit');
-    expect(await e.findByText(`S3 seit ${gezeigt(-2)}`)).toBeInTheDocument();
+    expect(await e.findByText(`S3 übernommen ${gezeigt(-2)}`)).toBeInTheDocument();
     expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
   });
 
@@ -453,11 +453,11 @@ describe('Blatt „Alarme und Eingänge“', () => {
     const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.uebernahmen(7) }));
     isKaputt = false;
     await laden();
-    expect(await e.findByText(`S3 seit ${gezeigt(-2)}`)).toBeInTheDocument();
+    expect(await e.findByText(`S3 übernommen ${gezeigt(-2)}`)).toBeInTheDocument();
     isKaputt = true;
     await laden();
     expect(
-      await e.findByText(`nicht abrufbar, wer es hat, zuletzt S3 seit ${gezeigt(-2)}`),
+      await e.findByText(`nicht abrufbar, wer es hat, zuletzt S3 übernommen ${gezeigt(-2)}`),
     ).toBeInTheDocument();
     expect(zeichen()).toHaveAttribute('data-stand', 'offen');
   });
@@ -606,7 +606,7 @@ describe('Blatt „Alarme und Eingänge“', () => {
     await renderRahmen();
     await openBlatt();
     e = await eintrag(/#10/);
-    expect(await e.findByText(/S1 seit/)).toBeInTheDocument();
+    expect(await e.findByText(/S1 übernommen/)).toBeInTheDocument();
     expect(e.queryByText(/Noch dran/)).toBeNull();
     expect(e.queryByRole('button', { name: 'Abgeben' })).toBeNull();
   });
@@ -789,11 +789,70 @@ describe('Blatt „Alarme und Eingänge“', () => {
     const neu = await b.findByRole('list', { name: 'Neu' });
     expect(within(neu).getAllByRole('listitem')).toHaveLength(1);
     expect(b.getByText('Früher').closest('details')).toHaveTextContent('Neuer Befehl');
-    expect(b.getByText('Alarme bleiben')).toBeInTheDocument();
+    expect(b.getByText('offene Alarme bleiben')).toBeInTheDocument();
     await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
     expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
     expect(b.queryByRole('button', { name: 'Eingänge gelesen' })).toBeNull();
     expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen');
+  });
+
+  it('ein ungelesener Hinweis bleibt unter „Neu“, auch wenn dieselbe Sache als Alarm offen ist', async () => {
+    alarme = [alarm(1)];
+    verlauf = [
+      alarme[0].notification,
+      benachrichtigung({ id: 3, stufe: 'hinweis', bezug_id: 10, titel: 'Neuer Auftrag' }),
+    ];
+    await renderRahmen();
+    await screen.findByRole('button', { name: 'Eingänge, 1 ungelesen' });
+    const b = await openBlatt();
+    const neu = await b.findByRole('list', { name: 'Neu' });
+    expect(within(neu).getAllByRole('listitem')).toHaveLength(1);
+    expect(neu).toHaveTextContent('Neuer Auftrag');
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eingänge, keine ungelesen' })).toBeInTheDocument();
+    expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen');
+  });
+
+  it('ein nie gesehener Alarm, der vorbei ist, sagt es und geht mit „Eingänge gelesen“', async () => {
+    verlauf = [
+      benachrichtigung({ id: 4, bezug_typ: 'person', bezug_id: 9, titel: 'Vermisstenmeldung' }),
+    ];
+    verlauf[0].erledigt_at = zeit(-1);
+    await renderRahmen();
+    const b = await openBlatt();
+    const neu = await b.findByRole('list', { name: 'Neu' });
+    expect(neu).toHaveTextContent('Alarm vorbei: Vermisstenmeldung');
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    await waitFor(() => expect(quittiert).toEqual([4]));
+    // Wie das Quittier-Ereignis des Servers.
+    act(() => void window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    expect(b.getByText('Früher').closest('details')).toHaveTextContent('Vermisstenmeldung');
+  });
+
+  it('ein Eingang aus einem anderen Einsatz zeigt, wann er kam, nicht wann die Seite lud', async () => {
+    server.use(
+      http.get('/api/notifications', () =>
+        HttpResponse.json([
+          benachrichtigung({
+            id: 9,
+            einsatz_id: 8,
+            art: 'einsatz_neu',
+            stufe: 'hinweis',
+            bezug_typ: 'einsatz',
+            bezug_id: 8,
+            titel: 'Neuer Einsatz',
+            detail: 'Übung Süd',
+            erstellt_at: zeit(-6),
+          }),
+        ]),
+      ),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    const link = await b.findByRole('link', { name: /Neuer Einsatz/ });
+    expect(link.querySelector('.ll-punkt-zahl')).toHaveTextContent(gezeigt(-6));
   });
 
   it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
@@ -923,7 +982,7 @@ describe('Alarmzeile unter dem Kopf', () => {
     alarme = [alarm(1)];
     uebernahmen = [uebernahme()];
     await renderRahmen();
-    await waitFor(() => expect(zeile()).toHaveTextContent(`S3 seit ${gezeigt(-2)}`));
+    await waitFor(() => expect(zeile()).toHaveTextContent(`S3 übernommen ${gezeigt(-2)}`));
     expect(zeile()).toHaveAttribute('data-stand', 'uebernommen');
     alarme = [alarm(1), alarm(2)];
     nachreichen();

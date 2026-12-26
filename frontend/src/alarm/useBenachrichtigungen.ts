@@ -230,6 +230,7 @@ function eintragVon(
     beschreibung,
     beschreibungVoll: anfang ? (opts.inhalt?.wortlaut ?? undefined) : undefined,
     pfad: a.pfad,
+    seit: a.erstellt_at,
     name: BENACHRICHTIGUNG_ARTEN[a.art]?.name ?? a.titel,
     stufe: a.stufe,
     benachrichtigungId: a.id,

@@ -1,7 +1,7 @@
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { useHinweisText } from '../../alarm/useHinweisText';
 import type { BenachrichtigungAnzeige } from '../../api/types';
-import type { Alarm } from './useAlarme';
+import type { Alarm, Uebernahme } from './useAlarme';
 
 function MitInhalt({ hinweis }: { hinweis: BenachrichtigungAnzeige }) {
   const { titel, detail } = useHinweisText(hinweis, true);
@@ -11,6 +11,15 @@ function MitInhalt({ hinweis }: { hinweis: BenachrichtigungAnzeige }) {
 /** Was los ist: „Sofortmeldung: Material kritisch“. */
 export function AlarmText({ alarm }: { alarm: Alarm }) {
   return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text;
+}
+
+/** „S3 übernommen 2104“: Daneben steht „seit“ für den Alarm selbst. */
+export function WerWann({ uebernahme }: { uebernahme: Uebernahme }) {
+  return (
+    <>
+      {uebernahme.stelle} übernommen <ZeitAnzeige wert={uebernahme.seit} rolle="kurz" />
+    </>
+  );
 }
 
 /** Wer einen Alarm hat, weiß gerade niemand: Dann gilt er als einer ohne Bearbeiter. */

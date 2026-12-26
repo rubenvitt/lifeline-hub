@@ -27,6 +27,8 @@ export type AlarmToastEintrag = {
   beschreibungVoll?: string;
   /** Ziel von „Öffnen“ und vom Klick auf die OS-Meldung. */
   pfad: string;
+  /** Wann es geschah (Zeit des Servers); ohne Angabe gilt, wann der Eintrag kommt. */
+  seit?: string;
   /** Kurzer Name für die Zählung der gebündelten Zone. */
   name: string;
   stufe: BenachrichtigungStufe;
@@ -190,7 +192,7 @@ export function useAlarmToasts(
         ...neu,
         ids: new Set(id != null ? [id] : []),
         nummer: drawNummer(),
-        seit: alsBackendZeit(serverJetzt()),
+        seit: neu.seit || alsBackendZeit(serverJetzt()),
       };
       scope.eintraege.set(neu.schluessel, eintrag);
       veroeffentlichen();

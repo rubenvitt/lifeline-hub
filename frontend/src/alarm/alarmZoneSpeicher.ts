@@ -30,7 +30,7 @@ export interface ZonenEintrag {
   einsatzId: number | null;
   /** Seine Stelle in der Reihenfolge, zum Vergleich mit der Frage nach der Alarmliste. */
   nummer: Nummer;
-  /** Wann er kam, als Zeit des Servers, zum Anzeigen. */
+  /** Wann es geschah, als Zeit des Servers, zum Anzeigen. */
   seit: string;
   /** Kurzer Name der Art für die Zählung der gebündelten Zone („2 × Auftrag überfällig“). */
   name: string;

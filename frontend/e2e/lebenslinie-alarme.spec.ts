@@ -118,7 +118,7 @@ test('Sofortmeldung: gesehen bleibt offen, übernommen sehen alle, bestätigt is
   await expect(blatt.getByRole('group', { name: 'Noch dran' })).toBeVisible();
 
   // Der zweite Schirm nennt Stelle und Zeit, auch wenn dort noch niemand hingesehen hat.
-  await expect(zeile(s2)).toContainText(/S3 seit \d{4,6}/);
+  await expect(zeile(s2)).toContainText(/S3 übernommen \d{4,6}/);
   await expect(zeile(s2)).toContainText('Material kritisch');
   await expect(zeichen(s2)).toHaveAttribute('data-stand', 'uebernommen');
 

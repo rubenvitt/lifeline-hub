@@ -38,7 +38,13 @@ import { BENACHRICHTIGUNGEN_PFAD } from '../../routing/deeplinks';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Klappe, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { useAlarmeImRahmen } from './AlarmeContext';
-import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT, WARNSTAND_UNBEKANNT } from './AlarmSatz';
+import {
+  AlarmSeit,
+  AlarmText,
+  BEARBEITER_UNBEKANNT,
+  WARNSTAND_UNBEKANNT,
+  WerWann,
+} from './AlarmSatz';
 import { RahmenPlatz } from './RahmenPlatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
@@ -93,7 +99,7 @@ export function AlarmPlatz({
     >
       <AlarmListe einsatz={einsatz} />
       <Ton />
-      <Eingaenge einsatzId={einsatzId} onNavigate={onNavigate} {...eingaenge} />
+      <Eingaenge onNavigate={onNavigate} {...eingaenge} />
       <StummJeArt />
       <div>
         <Verweis ziel={BENACHRICHTIGUNGEN_PFAD}>Einstellen, was sich meldet</Verweis>
@@ -361,13 +367,7 @@ function Eintrag({
   return (
     <li className="ll-alarm">
       <Stand art="handeln" inArbeit={!!uebernahme}>
-        {uebernahme ? (
-          <>
-            {uebernahme.stelle} seit <ZeitAnzeige wert={uebernahme.seit} rolle="kurz" />
-          </>
-        ) : (
-          'Alarm'
-        )}
+        {uebernahme ? <WerWann uebernahme={uebernahme} /> : 'Alarm'}
       </Stand>
       <p className="ll-alarm-satz">
         <AlarmText alarm={alarm} />, <AlarmSeit alarm={alarm} />
@@ -392,7 +392,7 @@ function Eintrag({
           {BEARBEITER_UNBEKANNT}
           {zuletzt && (
             <>
-              , zuletzt {zuletzt.stelle} seit <ZeitAnzeige wert={zuletzt.seit} rolle="kurz" />
+              , zuletzt <WerWann uebernahme={zuletzt} />
             </>
           )}
         </p>
@@ -461,12 +461,16 @@ function NochDran({
   );
 }
 
-/** Der Verlauf ohne das, was oben schon als offener Alarm steht. */
+/** Ein Alarm, dessen Ursache weg ist. Ungesehen steht er unter „Neu“, oben fehlt er. */
+const isVorbei = (n: BenachrichtigungAnzeige) => n.stufe === 'alarm' && !!n.erledigt_at;
+
+/** Der Verlauf ohne die Alarme, die oben offen stehen; ein Hinweis zur selben Sache bleibt. */
 function useEingaenge(einsatzId: number) {
   const { offen, hinweise } = useAlarmeImRahmen();
   const qc = useQueryClient();
   const { benutzer } = useAuth();
   const verlauf = useBenachrichtigungVerlauf(einsatzId);
+  const quittiere = useQuittiereNachNutzer(einsatzId);
   const [laeuft, setLaeuft] = useState(false);
   const [hasFehler, setHasFehler] = useState(false);
   const vorgemerkt =
@@ -474,12 +478,18 @@ function useEingaenge(einsatzId: number) {
 
   const alarme = new Set(offen.map((a) => a.id));
   const alle = verlauf.data?.eintraege ?? [];
-  const eintraege = alle.filter((n) => !alarme.has(`${n.bezug_typ}-${n.bezug_id}`));
+  const eintraege = alle.filter(
+    (n) => n.stufe !== 'alarm' || !alarme.has(`${n.bezug_typ}-${n.bezug_id}`),
+  );
   const isNeu = (n: BenachrichtigungAnzeige) => !n.quittiert_at && n.stufe !== 'still';
+  const neu = eintraege.filter(isNeu);
+  const isUngelesen = neu.some((n) => n.stufe === 'hinweis');
 
   const readAll = () => {
     hinweise.forEach((h) => (h.gelesen ?? h.ausblenden)());
-    if (!benutzer || alle.length === 0) return;
+    // „Alle gelesen“ lässt am Server jeden Alarm stehen, auch einen, der vorbei ist.
+    neu.filter(isVorbei).forEach((n) => quittiere(n.id));
+    if (!benutzer || !isUngelesen) return;
     const bis = Math.max(...alle.map((n) => n.id));
     const queryKey = einsatzKeys.benachrichtigungVerlauf(einsatzId);
     setLaeuft(true);
@@ -498,7 +508,9 @@ function useEingaenge(einsatzId: number) {
   };
   return {
     verlauf,
-    neu: eintraege.filter(isNeu),
+    neu,
+    canRead: isUngelesen || hinweise.length > 0 || neu.some(isVorbei),
+    quittiere,
     frueher: eintraege.filter((n) => !isNeu(n)),
     hinweise,
     laeuft,
@@ -509,19 +521,19 @@ function useEingaenge(einsatzId: number) {
 }
 
 function Eingaenge({
-  einsatzId,
   onNavigate,
   verlauf,
   neu,
   frueher,
   hinweise,
+  canRead,
+  quittiere,
   laeuft,
   hasFehler,
   vorgemerkt,
   readAll,
-}: ReturnType<typeof useEingaenge> & Pick<AlarmPlatzProps, 'einsatzId' | 'onNavigate'>) {
+}: ReturnType<typeof useEingaenge> & Pick<AlarmPlatzProps, 'onNavigate'>) {
   const isOhneNetz = useOhneVerbindung();
-  const quittiere = useQuittiereNachNutzer(einsatzId);
   const isUnbekannt = isNichtGeladen(verlauf);
   const isAlt = useAlarmeImRahmen().isAlt(verlauf);
   const zeile = (n: BenachrichtigungAnzeige) => (
@@ -538,12 +550,12 @@ function Eingaenge({
     <section className="ll-alarme-teil" aria-label="Eingänge">
       <h4 className="ll-alarme-titel">Neu</h4>
       {/* Hier und nicht im Fuß des Blatts: Der nähme dem ersten Alarm am niedrigen Tablet den Platz. */}
-      {neu.length + hinweise.length > 0 && (
+      {canRead && (
         <div className="ll-alarme-tasten">
           <Taste laeuft={laeuft} onClick={readAll}>
             Eingänge gelesen
           </Taste>
-          <span className="ll-alarme-neben">Alarme bleiben</span>
+          <span className="ll-alarme-neben">offene Alarme bleiben</span>
         </div>
       )}
       {vorgemerkt && <p className="ll-alarme-neben">Offline vorgemerkt</p>}
@@ -587,9 +599,15 @@ function Eingaenge({
 
 function Eingang({ eingang, onOpen }: { eingang: BenachrichtigungAnzeige; onOpen: () => void }) {
   const { titel, detail } = useHinweisText(eingang, !eingang.quittiert_at);
+  const art = eingang.stufe !== 'alarm' ? '' : isVorbei(eingang) ? 'Alarm vorbei: ' : 'Alarm: ';
   return (
     <li>
-      <EingangLink pfad={eingang.pfad} zeit={eingang.erstellt_at} titel={titel} onOpen={onOpen}>
+      <EingangLink
+        pfad={eingang.pfad}
+        zeit={eingang.erstellt_at}
+        titel={`${art}${titel}`}
+        onOpen={onOpen}
+      >
         {detail}
       </EingangLink>
     </li>

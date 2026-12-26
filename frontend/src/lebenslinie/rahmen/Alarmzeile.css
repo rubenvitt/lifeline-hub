@@ -33,17 +33,22 @@
 
 .ll-alarmzeile-satz {
   display: flex;
+  align-items: center;
+  gap: inherit;
   min-width: 0;
 }
 
-/* Lang wird nur der Text; wann es war und wie viele noch warten, steht immer da. */
+/* Lang wird nur der Text; wann es war und wie viele noch warten, steht immer da. Er bricht um, bevor
+   er endet: Was passiert ist, steht an jeder Breite. */
 .ll-alarmzeile-text {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.ll-alarmzeile-komma,
 .ll-alarmzeile-seit,
 .ll-alarmzeile-weitere {
   flex: none;
@@ -102,8 +107,48 @@
   outline-offset: -4px;
 }
 
-/* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen.
-   Mit Handschuh stehen die Tasten unter ihm, je halb. */
+/* Unter dem Rechner reicht die Breite nicht für alles in einer Reihe: Seit wann und wie viele noch
+   stehen unter dem Wort, der Text daneben hat bis zu drei Zeilen. So bleibt sie so hoch wie ihre
+   Tasten. */
+@media (min-width: 768px) and (max-width: 1365.98px) {
+  .ll-alarmzeile[data-stand] {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .ll-alarmzeile-satz {
+    display: contents;
+  }
+
+  .ll-alarmzeile[data-stand] > .ll-stand {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: start;
+  }
+
+  .ll-alarmzeile-seit {
+    grid-area: 2 / 1;
+    max-width: 14em;
+    white-space: normal;
+  }
+
+  .ll-alarmzeile-weitere {
+    grid-area: 2 / 2;
+  }
+
+  .ll-alarmzeile-text {
+    grid-area: 1 / 3 / 3 / 4;
+    -webkit-line-clamp: 3;
+    line-height: 1.15;
+  }
+
+  .ll-alarmzeile-tasten {
+    grid-area: 1 / 4 / 3 / 5;
+  }
+}
+
+/* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen,
+   mit Handschuh drei: Dort ist die Schrift größer, und die Tasten stehen unter ihm, je halb. */
 @media (max-width: 767.98px) {
   .ll-alarmzeile {
     flex-wrap: wrap;
@@ -114,19 +159,10 @@
     display: contents;
   }
 
-  .ll-alarmzeile-komma {
-    display: none;
-  }
-
   .ll-alarmzeile-text {
-    display: -webkit-box;
     flex: 1 0 100%;
     order: 1;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
     line-height: 1.25;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .ll-alarmzeile-tasten {
@@ -145,6 +181,7 @@
   }
 
   .ll-alarmzeile[data-hand='handschuh'] .ll-alarmzeile-text {
+    -webkit-line-clamp: 3;
     line-height: 1.15;
   }
 

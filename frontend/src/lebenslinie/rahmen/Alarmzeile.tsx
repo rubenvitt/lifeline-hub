@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { Stand, Taste } from '../bausteine';
 import { useAlarmeImRahmen } from './AlarmeContext';
-import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT } from './AlarmSatz';
+import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT, WerWann } from './AlarmSatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
 import './Alarmzeile.css';
@@ -72,19 +71,13 @@ export function Alarmzeile({ licht, hand, isHandy }: AlarmzeileProps) {
   const inhalt = (
     <>
       <Stand art="handeln" inArbeit={!!uebernahme}>
-        {uebernahme ? (
-          <>
-            {uebernahme.stelle} seit <ZeitAnzeige wert={uebernahme.seit} rolle="kurz" />
-          </>
-        ) : (
-          'Alarm'
-        )}
+        {uebernahme ? <WerWann uebernahme={uebernahme} /> : 'Alarm'}
       </Stand>
       <span className="ll-alarmzeile-satz" role="alert">
         <span className="ll-alarmzeile-text">
           <AlarmText alarm={alarm} />
         </span>
-        <span className="ll-alarmzeile-komma">, </span>
+        <span className="ll-nur-vorlesen">, </span>
         <span className="ll-alarmzeile-seit">
           <AlarmSeit alarm={alarm} />
           {zustand === 'alt' || zustand === 'nichtGeladen'
