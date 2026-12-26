@@ -108,7 +108,13 @@ export function useTafelSeiten() {
     const spalte = spaltenIn(flaecheIn(tafel.current!))[index];
     showSpalte(spalte);
     spalte.tabIndex = -1;
-    spalte.addEventListener('blur', () => spalte.removeAttribute('tabindex'), { once: true });
+    const listener = () => {
+      // Geht der Fokus nur in ein anderes Fenster, kommt er von dort hierher zurück.
+      if (document.activeElement === spalte) return;
+      spalte.removeAttribute('tabindex');
+      spalte.removeEventListener('blur', listener);
+    };
+    spalte.addEventListener('blur', listener);
     spalte.focus({ preventScroll: true });
   };
 
