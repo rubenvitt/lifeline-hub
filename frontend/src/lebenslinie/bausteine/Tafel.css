@@ -1,31 +1,55 @@
-/* Tafel (Regel 26): Nur die Fläche rollt quer. In einer schmalen Fläche stehen die Spalten
-   untereinander. Der Innenabstand lässt dem Fokusrahmen am Rand Platz. */
+/* Tafel (Regel 26): Nur die Fläche rollt quer, von Halt zu Halt; Breiten und Halte setzt
+   `useTafelSeiten.ts`. In einer schmalen Fläche stehen die Spalten untereinander. Der Innenabstand
+   lässt dem Fokusrahmen am Rand Platz. */
 .ll-tafel {
   container-type: inline-size;
+  display: flex;
+  align-items: flex-start;
+  gap: max(var(--ll-b) * 0.75, var(--ll-a));
   min-width: 0;
 }
 
 .ll-tafel-flaeche {
   display: flex;
+  flex: 1 1 0;
   align-items: flex-start;
-  gap: max(var(--ll-b) * 0.75, var(--ll-a));
+  gap: inherit;
+  min-width: 0;
   padding: calc(var(--ll-b) * 0.25);
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
   scroll-padding-inline: calc(var(--ll-b) * 0.25);
 }
 
 .ll-tafel-spalte {
   display: grid;
-  flex: 1 0 calc(var(--ll-b) * 15.5);
+  flex: 1 0 0;
   gap: var(--ll-a);
   align-content: start;
-  min-width: 0;
+  min-width: calc(var(--ll-b) * 15.5);
+}
+
+.ll-tafel-spalte[data-halt] {
   scroll-snap-align: start;
+}
+
+.ll-tafel-spalte:focus-visible {
+  outline: 2px solid var(--ll-bedien);
 }
 
 .ll-tafel-spalte[data-leer] {
   flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc(var(--ll-b) * 15.5);
+}
+
+/* Auf der Höhe der Köpfe: am Rand der Tafel der Weg zu dem, was nicht mehr hineinpasst. */
+.ll-tafel-wege {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ll-a);
+  padding-block: calc(var(--ll-b) * 0.25);
 }
 
 .ll-tafel-kopf {
@@ -61,7 +85,10 @@
     overflow-x: visible;
   }
 
-  .ll-tafel-spalte {
+  .ll-tafel-spalte,
+  .ll-tafel-spalte[data-leer] {
     flex: none;
+    min-width: 0;
+    max-width: none;
   }
 }

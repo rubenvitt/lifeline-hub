@@ -14,6 +14,7 @@ export { Stand } from './Stand';
 export { Tafel } from './Tafel';
 export { Taste } from './Taste';
 export { TastenRuheContext } from './tastenRuhe';
+export { showSpalte } from './useTafelSeiten';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';
 export { Zahl } from './Zahl';

@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { planTafel, wegText } from './tafelPlan';
+
+const voll = { breite: 248, isLeer: false };
+const leer = (breite: number) => ({ breite, isLeer: true });
+const plan = (breite: number, spalten: Parameters<typeof planTafel>[0]['spalten']) =>
+  planTafel({ breite, luecke: 12, rand: 136, spalten });
+
+describe('planTafel', () => {
+  it('passt alles, plant es nichts: Die Spalten füllen die Tafel von selbst', () => {
+    expect(plan(1028, [voll, voll, voll, voll])).toBeNull();
+    // Leere stehen nur so breit wie ihr Kopf da und machen Platz.
+    expect(plan(1028, [voll, voll, voll, leer(100), leer(120)])).toBeNull();
+  });
+
+  it('zeigt sonst nur ganze Spalten, die den Platz neben der Taste füllen', () => {
+    const p = plan(970, [voll, voll, voll, voll, voll])!;
+    // 970 ohne Taste und Lücke sind 822: drei Spalten zu 266.
+    expect(p.breiten).toEqual([266, 266, 266, 266, 266]);
+    // Am Ende stehen drei da, nicht zwei und eine Lücke.
+    expect(p.seiten).toEqual([
+      { von: 0, bis: 2 },
+      { von: 2, bis: 4 },
+    ]);
+    expect(p.rest).toBe(0);
+  });
+
+  it('eine leere Spalte behält ihr Maß, die anderen teilen sich den Rest', () => {
+    const p = plan(970, [voll, leer(100), voll, voll, voll, voll])!;
+    expect(p.seiten[0]).toEqual({ von: 0, bis: 2 });
+    expect(p.breiten.slice(0, 3)).toEqual([349, undefined, 349]);
+    // Die letzte Seite beginnt an einer ganzen Spalte, der Rest rechts bleibt frei.
+    const letzte = p.seiten[p.seiten.length - 1];
+    expect(letzte.bis).toBe(5);
+    const breite = [349, 100, 349, 266, 266, 266]
+      .slice(letzte.von)
+      .reduce((summe, b) => summe + b + 12, -12);
+    expect(breite + p.rest).toBeCloseTo(822);
+  });
+
+  it('jede Spalte steht auf einer Seite ganz da, auch wenn nur eine passt', () => {
+    for (const breite of [560, 700, 970, 1232])
+      for (const spalten of [
+        Array.from({ length: 9 }, () => voll),
+        [voll, leer(90), leer(200), voll, leer(248), voll, voll, leer(60), voll],
+      ]) {
+        const p = plan(breite, spalten);
+        if (!p) continue;
+        const b = (i: number) => p.breiten[i] ?? spalten[i].breite;
+        for (const { von, bis } of p.seiten) {
+          let summe = -12;
+          for (let i = von; i <= bis; i++) summe += b(i) + 12;
+          expect(summe).toBeLessThanOrEqual(breite - 148 + 0.01);
+        }
+        spalten.forEach((_, i) =>
+          expect(p.seiten.some(({ von, bis }) => von <= i && i <= bis)).toBe(true),
+        );
+        expect(p.breiten.every((x) => x === undefined || x >= 248)).toBe(true);
+      }
+  });
+});
+
+describe('wegText', () => {
+  it('nennt Zahl und Namen, bei vielen nur die ersten drei', () => {
+    expect(wegText(['Personensuche'])).toBe('noch 1 Abschnitt: Personensuche');
+    expect(wegText(['Logistik', 'Personensuche'])).toBe(
+      'noch 2 Abschnitte: Logistik, Personensuche',
+    );
+    expect(wegText(['A', 'B', 'C', 'D'])).toBe('noch 4 Abschnitte: A, B, C, D');
+    expect(wegText(['A', 'B', 'C', 'D', 'E'])).toBe('noch 5 Abschnitte: A, B, C und 2 weitere');
+  });
+});

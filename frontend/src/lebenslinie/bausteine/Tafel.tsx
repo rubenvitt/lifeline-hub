@@ -1,4 +1,7 @@
 import { useId, type ReactNode } from 'react';
+import { wegText } from './tafelPlan';
+import { Taste } from './Taste';
+import { showSpalte, useTafelSeiten } from './useTafelSeiten';
 import './Tafel.css';
 
 interface TafelProps {
@@ -19,21 +22,37 @@ interface TafelProps {
 }
 
 /**
- * Wer wo ist, in Spalten. Passen nicht alle, rollt nur diese Fläche quer, nie die Seite (Regel 26).
- * In einer schmalen Fläche stehen die Spalten untereinander.
+ * Wer wo ist, in Spalten. Passen nicht alle, rollt nur diese Fläche quer, nie die Seite (Regel 26):
+ * Keine Spalte steht dann halb da, und am Rand nennt eine Taste, was noch kommt. In einer schmalen
+ * Fläche stehen die Spalten untereinander.
  */
 export function Tafel({ spalten, block }: TafelProps) {
   const tafelId = useId();
+  const { tafel, plan, seite, open } = useTafelSeiten();
+  // Bis zur nächsten Messung kann der Plan noch eine Spalte kennen, die es nicht mehr gibt.
+  const hier = plan?.seiten[seite];
+  const verdeckt = hier ? spalten.slice(hier.bis + 1) : [];
+  const davor = plan && hier && seite > 0 ? plan.seiten[seite - 1].von : null;
   return (
-    <div className="ll-tafel">
-      <div className="ll-tafel-flaeche">
-        {spalten.map(({ key, titel, summe, lage, leer, id }) => (
+    <div ref={tafel} className="ll-tafel">
+      <div
+        className="ll-tafel-flaeche"
+        style={{
+          paddingInlineEnd: plan?.rest ? `calc(var(--ll-b) * 0.25 + ${plan.rest}px)` : undefined,
+        }}
+        // Tab führt auch in Spalten, die noch nicht dastehen.
+        onFocus={(e) => showSpalte(e.target)}
+      >
+        {spalten.map(({ key, titel, summe, lage, leer, id }, i) => (
           <section
             key={key}
             id={id}
             className="ll-tafel-spalte"
             aria-labelledby={`${tafelId}-${key}`}
             data-leer={leer ? '' : undefined}
+            data-halt={plan?.seiten.some((s) => s.von === i) ? '' : undefined}
+            style={plan?.breiten[i] ? { flex: `0 0 ${plan.breiten[i]}px` } : undefined}
+            tabIndex={-1}
           >
             <header className="ll-tafel-kopf">
               <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
@@ -46,6 +65,18 @@ export function Tafel({ spalten, block }: TafelProps) {
           </section>
         ))}
       </div>
+      {plan && hier && (
+        <div className="ll-tafel-wege" style={{ width: plan.rand }}>
+          {verdeckt.length > 0 && (
+            <Taste onClick={() => open(hier.bis + 1)}>
+              {wegText(verdeckt.map((s) => s.titel))}
+            </Taste>
+          )}
+          {davor !== null && spalten[davor] && (
+            <Taste onClick={() => open(davor)}>zurück zu {spalten[davor].titel}</Taste>
+          )}
+        </div>
+      )}
     </div>
   );
 }

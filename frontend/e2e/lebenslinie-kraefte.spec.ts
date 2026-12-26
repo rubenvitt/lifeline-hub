@@ -30,6 +30,9 @@ const LANG = 'Katastrophenschutzbetreuungsverpflegungsunterstützungseinsatzgrup
 const ABSCHNITTE = ['Sanitätsdienst', 'Betreuung', 'Technische Einsatzleitung und Logistik'];
 let einsatzId: string;
 let voll: string;
+/** Mehr Abschnitte, als nebeneinander passen; im letzten ist niemand. */
+let breit: string;
+let letzter: number;
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
 let betreuung: number;
@@ -49,11 +52,11 @@ test.beforeAll(async ({ browser }) => {
   };
   await anmeldenAlsAdmin(page, { startseite: false });
   const neu = await benutzerAnlegen(page, 'fuehrungskraft');
-  const addUebung = async (bezeichnung: string) => {
+  const addUebung = async (bezeichnung: string, abschnitte = ABSCHNITTE) => {
     const id = String(await post('/api/incidents', { bezeichnung, einsatzart: 'uebung' }));
     await mitgliedEintragen(page, id, neu.id, 'fuehrungspersonal');
     const sektoren: number[] = [];
-    for (const name of ABSCHNITTE)
+    for (const name of abschnitte)
       sektoren.push(await post(`/api/incidents/${id}/sectors`, { name }));
     return { id, sektoren };
   };
@@ -101,6 +104,20 @@ test.beforeAll(async ({ browser }) => {
         frist_at: wireAb(-20),
         empfaenger: [{ empfaenger_typ: 'einheit', einheit_id: einheit }],
       });
+  }
+
+  const viele = await addUebung(
+    'Übung Kräftetafel breit',
+    [1, 2, 3, 4, 5].map((nr) => `Abschnitt ${nr}`),
+  );
+  breit = viele.id;
+  letzter = viele.sektoren[4];
+  for (const nr of [1, 2, 3, 4]) {
+    const einheit = await post(`/api/incidents/${breit}/units`, {
+      name: `Trupp ${nr}`,
+      abschnitt_id: viele.sektoren[nr - 1],
+    });
+    if (nr === 1) ueberfaellig.set(breit, einheit);
   }
 
   const schalter = await page.request.patch(`/api/users/${neu.id}`, {
@@ -205,6 +222,81 @@ test('Öffnen und Schließen der Akte lässt die Tafel stehen und gibt den Fokus
   await expect(akte).toHaveCount(0);
   await expect(name).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(vorher);
+});
+
+for (const [u, hasAkte] of [
+  [{ breite: 1440, hand: 'maus', licht: 'tag' }, true],
+  [{ breite: 1280, hand: 'handschuh', licht: 'tag' }, false],
+] satisfies [Umstaende, boolean][])
+  test(`Kein Abschnitt ist angeschnitten, am Rand steht der Weg zu den anderen: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(breit), u);
+    await expect(einheit(page, 'Trupp 1')).toBeVisible();
+    await waitForTafel(page);
+    if (hasAkte) {
+      await einheit(page, 'Trupp 2').click();
+      await expect(page.locator('.ll-akte')).toContainText('Trupp 2');
+    }
+    const flaeche = page.locator('.ll-kraefte .ll-tafel-flaeche');
+    /** Die Köpfe, die ganz dastehen; ein angeschnittener trägt „…“. */
+    const sichtbar = () =>
+      flaeche.evaluate((f) => {
+        const platz = f.getBoundingClientRect();
+        return [...f.children].flatMap((s) => {
+          const r = s.getBoundingClientRect();
+          if (r.right <= platz.left + 1 || r.left >= platz.right - 1) return [];
+          const isGanz = r.left >= platz.left - 1 && r.right <= platz.right + 1;
+          return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
+        });
+      });
+    const weiter = page.getByRole('button', { name: /^noch \d Abschnitte?: / });
+    const zurueck = page.getByRole('button', { name: /^zurück zu / });
+    const anfang = ['Neu / ohne Abschnitt', 'Abschnitt 1', 'Abschnitt 2'];
+    await expect.poll(sichtbar).toEqual(anfang);
+    await expect(weiter).toHaveText('noch 3 Abschnitte: Abschnitt 3, Abschnitt 4, Abschnitt 5');
+    await expect(zurueck).toHaveCount(0);
+    await messeStand(page, u, 'Kräftetafel mit Taste am Rand');
+
+    // Der Fokus geht mit: Die nächste Taste liegt im ersten neuen Abschnitt.
+    const oben = await page.evaluate(() => window.scrollY);
+    await weiter.click();
+    await expect.poll(sichtbar).toEqual(['Abschnitt 3', 'Abschnitt 4', 'Abschnitt 5']);
+    await expect(spalte(page, 'Abschnitt 3')).toBeFocused();
+    await expect(weiter).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(einheit(page, 'Trupp 3')).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(oben);
+
+    await expect(zurueck).toHaveText('zurück zu Neu / ohne Abschnitt');
+    await zurueck.click();
+    await expect.poll(sichtbar).toEqual(anfang);
+    await expect(spalte(page, 'Neu / ohne Abschnitt')).toBeFocused();
+
+    // Mit der Tastatur weiter, ohne die Taste: Auch dann steht kein Abschnitt halb da.
+    await einheit(page, 'Trupp 2').focus();
+    await page.keyboard.press('Tab');
+    await expect(einheit(page, 'Trupp 3')).toBeFocused();
+    await expect.poll(sichtbar).toEqual(['Abschnitt 3', 'Abschnitt 4', 'Abschnitt 5']);
+  });
+
+test('Geht die Akte auf, bleibt der Abschnitt der Einheit ganz im Bild; ein Link führt in jeden', async ({
+  page,
+}) => {
+  const ganz = (titel: string) =>
+    spalte(page, titel).evaluate((s) => {
+      const r = s.getBoundingClientRect();
+      const platz = s.parentElement!.getBoundingClientRect();
+      return r.left >= platz.left - 1 && r.right <= platz.right + 1;
+    });
+  await ladeInUmstaenden(page, kraefte(breit), { breite: 1440, hand: 'maus', licht: 'tag' });
+  await waitForTafel(page);
+  await einheit(page, 'Trupp 4').click();
+  await expect(page.locator('.ll-akte')).toContainText('Trupp 4');
+  await expect.poll(() => ganz('Abschnitt 4')).toBe(true);
+  await page.goto(kraefte(breit, `kraefteuebersicht?filter_abschnitt=${letzter}`));
+  await expect(page).toHaveURL(/kraefteuebersicht$/);
+  await expect.poll(() => ganz('Abschnitt 5')).toBe(true);
 });
 
 test('Aufgeklappte Untereinheiten bleiben offen, der Fokus kehrt zu der angetippten zurück', async ({
