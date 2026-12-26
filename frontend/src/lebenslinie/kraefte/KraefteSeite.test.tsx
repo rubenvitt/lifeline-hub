@@ -31,10 +31,8 @@ import { einsatzKeys } from '../../api/queryKeys';
 import type {
   EinsatzAnzeige,
   EinsatzFahrzeug,
-  EinsatzPersonal,
   Einheit,
   EinheitPerioden,
-  Einsatzabschnitt,
   EinsatzEinstellungen,
   Nachforderung,
   PersonPerioden,
@@ -42,8 +40,8 @@ import type {
 } from '../../api/types';
 import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
-import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
+import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
@@ -51,6 +49,7 @@ import { useOpenAkte } from '../rahmen/PlatzContext';
 import { RahmenPlatz } from '../rahmen/RahmenPlatz';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import KraefteSeite from './KraefteSeite';
+import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
 
 dayjs.extend(utc);
 
@@ -112,49 +111,6 @@ vi.mock('../../kraefte/EinheitBildenDialog', () => ({
 // `e2e/lebenslinie-kraefte.spec.ts`.
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 
-const EINSATZ = {
-  id: 7,
-  bezeichnung: 'Übung',
-  status: 'aktiv',
-  einsatzart: 'uebung',
-  meine_rolle: 'einsatzleitung',
-  meine_rechte: rechteFuer('einsatzleitung'),
-} as EinsatzAnzeige;
-
-const abschnitt = (id: number, name: string, teil: Partial<Einsatzabschnitt> = {}) =>
-  ({ id, einsatz_id: 7, ueber_abschnitt_id: null, name, sortier: id, ...teil }) as Einsatzabschnitt;
-const ABSCHNITT_NAMEN = new Map([
-  [10, 'Sanitätsdienst'],
-  [11, 'Betreuung'],
-]);
-const einheit = (id: number, name: string, abschnitt_id: number | null, teil = {}) =>
-  ({
-    id,
-    einsatz_id: 7,
-    name,
-    abschnitt_id,
-    abschnitt_name: ABSCHNITT_NAMEN.get(abschnitt_id ?? 0) ?? null,
-    ueber_einheit_id: null,
-    sortier: id,
-    personal_mitglieder: [],
-    fahrzeug_mitglieder: [],
-    material_mitglieder: [],
-    sprechgruppen: [],
-    verbindungen: [],
-    status: { quelle: 'ohne', verteilung: [] },
-    unangemeldet: false,
-    ...teil,
-  }) as unknown as Einheit;
-const person = (id: number, einheit_id: number | null) =>
-  ({
-    id,
-    einsatz_id: 7,
-    name: `Person ${id}`,
-    einheit_id,
-    fahrzeug_id: null,
-    staerke_position: 'mannschaft',
-    status_kategorie: 'gebunden',
-  }) as EinsatzPersonal;
 const eingetroffen = (personal_id: number) =>
   ({
     personal_id,
@@ -167,12 +123,6 @@ const eingetroffen = (personal_id: number) =>
       },
     ],
   }) as unknown as PersonPerioden;
-const KEINE_RUECKMELDUNGEN: Rueckmeldungen = {
-  frist_min: 60,
-  seit_eintreffen: [],
-  einheiten: [],
-  abschnitte: [],
-};
 const nachforderung = (teil: Partial<Nachforderung> = {}) =>
   ({
     id: 4,

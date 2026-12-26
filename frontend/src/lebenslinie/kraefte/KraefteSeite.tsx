@@ -60,6 +60,7 @@ import {
   zeigtText,
   type MittelStand,
 } from './tafelFragen';
+import { useGehalteneTafel } from './useGehalteneTafel';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -178,6 +179,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     () => baueTafel(raster, roh.abschnitte, (eid) => abschnittJe.get(eid)?.id ?? null),
     [raster, roh.abschnitte, abschnittJe],
   );
+  const gehalten = useGehalteneTafel(tafel, erwartetZeilen, isFormular);
   const isOhneEinheit =
     einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
   // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
@@ -459,7 +461,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       ) : (
         <KraefteTafel
           oben={renderOben}
-          frisch={tafel}
+          gehalten={gehalten}
           abschnitte={lage.abschnitteZustand}
           isLadend={isLadend}
           isLeer={
@@ -467,7 +469,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
             tafel.spalten.length === 0 &&
             !ohneBelegt(tafel.ohne, erwartetZeilen.length)
           }
-          erwartet={erwartetZeilen}
           onEintreffen={openEintreffen}
           eintreffenGesperrt={eintreffenGrund}
           einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {
@@ -480,7 +481,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           lage={blockLage}
           frage={frage.size > 0 ? { ergebnis: renderErgebnis, onAlle: () => setFrage(null) } : null}
           suchtext={suchtext}
-          halten={isFormular}
         />
       )}
       {isOhneEinheit && (
