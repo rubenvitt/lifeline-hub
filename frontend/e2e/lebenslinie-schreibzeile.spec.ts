@@ -376,17 +376,19 @@ for (const fall of FAELLE)
   });
 
 // Jede Größe, an der Zeile oder Linie gerade noch stehen, und die üblichen.
-for (const fall of FAELLE.filter((f) => f.linie || f.form === 'zeile'))
-  test(`mit Alarm nimmt Festes ein Drittel: ${fall.name}`, async ({ page }) => {
+for (const fall of FAELLE.filter((f) => f.linie || f.form === 'zeile')) {
+  // Am Handy gilt nur die Hälfte (Regel 25), am üblichen hält auch das Drittel.
+  const isHaelfte = fall.width < 768 && fall.height < HANDY.height;
+  const teil = isHaelfte ? 'die Hälfte' : 'ein Drittel';
+  test(`mit Alarm nimmt Festes höchstens ${teil}: ${fall.name}`, async ({ page }) => {
     await mockAlarm(page);
     await open(page, 'einsatzdaten', fall);
     await expect(page.locator('.ll-alarmzeile')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Zeitlinie' })).toHaveCount(fall.linie ? 1 : 0);
     await expect(fall.form === 'zeile' ? text(page) : oeffner(page)).toBeVisible();
-    // Am Handy gilt nur die Hälfte (Regel 25), am üblichen hält auch das Drittel.
-    const teil = fall.width < 768 && fall.height < HANDY.height ? 2 : 3;
-    expect(await measureFestes(page)).toBeLessThanOrEqual(fall.height / teil);
+    expect(await measureFestes(page)).toBeLessThanOrEqual(fall.height / (isHaelfte ? 2 : 3));
   });
+}
 
 for (const fall of FAELLE.filter((f) =>
   ['Handy', 'niedriges Handy', 'Tablet, Handschuh', 'sehr niedriger Rechner'].includes(f.name),

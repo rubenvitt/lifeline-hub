@@ -149,9 +149,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
   Einsatzes, außer auf Druckansichten, Einstellungen und Zählflächen (`hasZeitlinie`), und nur, wo Festes
-  mit ihr höchstens ein Viertel der Höhe nimmt, mit Alarm ein Drittel (`minHoehe`; mit Handschuh nur am Rechner, und dort
-  mit der Schreibzeile darunter erst ab `RECHNER_AB`). Eine neue
-  Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
+  mit ihr höchstens ein Viertel der Höhe nimmt, mit Alarm ein Drittel, am Handy unter der Hälfte
+  (`minHoehe`; mit Handschuh nur am Rechner, und dort mit der Schreibzeile darunter erst ab
+  `RECHNER_AB`). Eine neue Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
   - **Nie ein freier Text:** Texte von Aufträgen, Erinnerungen und Meldungen können einen
     Personennamen tragen. Eine neue Art von Marke bekommt ein Wort in `WORT`.
   - **Unbekannt ist nicht leer:** „Noch nichts eingetragen“ und „Nichts Weiteres vorgemerkt“ stehen
