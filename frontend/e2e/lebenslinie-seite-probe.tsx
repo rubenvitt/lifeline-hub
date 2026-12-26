@@ -94,12 +94,24 @@ function Kraefte({ onAlarme }: { onAlarme: (knopf: HTMLElement) => void }) {
       zeile={nummer === null ? undefined : `einheit-${nummer}`}
       inhalt={
         <>
-          <button type="button" id="alarme" onClick={(e) => onAlarme(e.currentTarget)}>
-            Alarme öffnen
-          </button>
-          <button type="button" aria-pressed={isOffen} onClick={() => setIsOffen(!isOffen)}>
-            Nur offene
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--ll-a)' }}>
+            <button
+              type="button"
+              id="alarme"
+              className="ll-taste"
+              onClick={(e) => onAlarme(e.currentTarget)}
+            >
+              Alarme öffnen
+            </button>
+            <button
+              type="button"
+              className="ll-taste"
+              aria-pressed={isOffen}
+              onClick={() => setIsOffen(!isOffen)}
+            >
+              Nur offene
+            </button>
+          </div>
           <Tafel
             spalten={['Nord', 'Süd', 'Ost', 'West'].map((titel) => ({
               key: titel,

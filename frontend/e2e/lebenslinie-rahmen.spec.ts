@@ -9,6 +9,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
+import { measureFestes, stelleAlarme } from './lebenslinie-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 // Der neue Einsatzrahmen (Lebenslinie, ADR-0196) am Schirm: was klebt, was es verdeckt, was die
@@ -109,72 +110,39 @@ const isFrei = (ziel: Locator) =>
     return oben !== null && (e.contains(oben) || oben.contains(e));
   });
 
-/** Was am Rand steht und nie rollt: Übungsband, Kopf mit Alarmzeile, Bereiche. */
-const measureFestes = (page: Page) =>
-  page.evaluate(() =>
-    ['[data-lfh="uebung-band"]', '.ll-rahmen-oben', '.ll-rahmen-unten']
-      .map((s) => document.querySelector(s)?.getBoundingClientRect().height ?? 0)
-      .reduce((a, b) => a + b),
-  );
-
 const zeichen = (page: Page) => kopf(page).getByRole('button', { name: /^Alarme/ });
 const zeile = (page: Page) => page.locator('.ll-alarmzeile');
 
-/** Offene Alarme, so wie der Server sie nennt. Gemessen wird die Fläche, nicht der Weg dorthin. */
-async function stelleAlarme(page: Page, offen: () => number[], { isGesehen = false } = {}) {
-  await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) => {
-    const entries = offen().map((id) => ({
-      notification: {
-        id,
-        einsatz_id: Number(einsatzId),
-        art: 'sofortmeldung',
-        stufe: 'alarm',
-        bezug_typ: 'meldung',
-        bezug_id: 9000 + id,
-        erstellt_at: `2026-01-01 08:0${id}:00`,
-        titel: 'Sofortmeldung',
-        detail: `UHS Turnhalle ${id}: Material kritisch, Nachschub fehlt`,
-        pfad: `/einsaetze/${einsatzId}/meldungen/${9000 + id}`,
-        ...(isGesehen && { quittiert_at: '2026-01-01 08:30:00' }),
-      },
-      older_unseen_ids: [],
-      takeover_references: [{ reference_type: 'meldung', reference_id: 9000 + id }],
-    }));
-    return route.fulfill({
-      json: { entries, total: entries.length, unseen: isGesehen ? 0 : entries.length },
-    });
-  });
-}
-
 for (const fall of FAELLE) {
   test.describe(fall.name, () => {
-    test('nichts rollt quer, Festes nimmt höchstens ein Viertel, der Kopf bleibt eine Zeile', async ({
-      page,
-    }) => {
-      for (const modul of ['etb', 'auftraege', 'einsatzdaten']) {
+    for (const modul of ['etb', 'auftraege', 'einsatzdaten'])
+      test(`nichts rollt quer, Festes nimmt höchstens ein Viertel, der Kopf bleibt eine Zeile: ${modul}`, async ({
+        page,
+      }) => {
         await open(page, modul, fall);
         const quer = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
-        expect.soft(quer, `${modul}: rollt quer`).toBeLessThanOrEqual(0);
-        expect
-          .soft(await measureFestes(page), `${modul}: Festes`)
-          .toBeLessThanOrEqual(fall.height / 4);
-      }
-      // Jedes Teil des Kopfs liegt ganz im Fenster, keines auf einem anderen.
-      const kinder = await kopf(page).evaluate((e) =>
-        [...e.children].map((k) => k.getBoundingClientRect()).map((r) => [r.left, r.right, r.top]),
-      );
-      const k = await box(kopf(page));
-      kinder.forEach(([links, rechts, oben], i) => {
-        expect.soft(rechts, `Teil ${i} ragt hinaus`).toBeLessThanOrEqual(k.rechts + 0.5);
-        expect.soft(oben, `Teil ${i} bricht um`).toBeLessThan(k.y + k.height / 2);
-        if (i > 0)
-          expect.soft(links, `Teil ${i} überlappt`).toBeGreaterThanOrEqual(kinder[i - 1][1] - 0.5);
+        expect.soft(quer, 'rollt quer').toBeLessThanOrEqual(0);
+        expect.soft(await measureFestes(page), 'Festes').toBeLessThanOrEqual(fall.height / 4);
+        // Jedes Teil des Kopfs liegt ganz im Fenster, keines auf einem anderen.
+        const kinder = await kopf(page).evaluate((e) =>
+          [...e.children]
+            .map((k) => k.getBoundingClientRect())
+            .map((r) => [r.left, r.right, r.top]),
+        );
+        const k = await box(kopf(page));
+        kinder.forEach(([links, rechts, oben], i) => {
+          expect.soft(rechts, `Teil ${i} ragt hinaus`).toBeLessThanOrEqual(k.rechts + 0.5);
+          expect.soft(oben, `Teil ${i} bricht um`).toBeLessThan(k.y + k.height / 2);
+          if (i > 0)
+            expect
+              .soft(links, `Teil ${i} überlappt`)
+              .toBeGreaterThanOrEqual(kinder[i - 1][1] - 0.5);
+        });
+        await expect(kopf(page).getByText('ÜBUNG', { exact: true })).toBeInViewport({ ratio: 1 });
+        await expect(kopf(page).getByLabel(/^Uhrzeit/)).toBeInViewport({ ratio: 1 });
       });
-      await expect(kopf(page).getByText('ÜBUNG', { exact: true })).toBeInViewport({ ratio: 1 });
-      await expect(kopf(page).getByLabel(/^Uhrzeit/)).toBeInViewport({ ratio: 1 });
-    });
 
     test('eine alte Seite steht zwischen Kopf und Bereichen, nichts liegt darunter', async ({
       page,
@@ -315,15 +283,15 @@ test('„Umstände“ ist an der Maus groß genug für Handschuhe und rückt bei
   expect(nachher.x).toBeCloseTo(vorher.x, 0);
 });
 
-test('Tab durch die Bereiche am unteren Rand lässt die Seite stehen, auch über einem klebenden Fuß', async ({
-  page,
-}) => {
-  const rollstand = () => page.evaluate(() => Math.round(window.scrollY));
-  // Einsatzdaten ohne Fuß; der Fuß der Aufnahme klebt über den Bereichen und hält selbst Abstand.
-  for (const [seite, fuss] of [
-    ['einsatzdaten', 0],
-    ['personen/aufnahme', 1],
-  ] as const) {
+// Einsatzdaten ohne Fuß; der Fuß der Aufnahme klebt über den Bereichen und hält selbst Abstand.
+for (const [seite, fuss] of [
+  ['einsatzdaten', 0],
+  ['personen/aufnahme', 1],
+] as const)
+  test(`Tab durch die Bereiche am unteren Rand lässt die Seite stehen: ${seite}`, async ({
+    page,
+  }) => {
+    const rollstand = () => page.evaluate(() => Math.round(window.scrollY));
     await open(page, seite, NIEDRIG_MIT_MAUS);
     await expect(page.locator('[data-lfh="erfassung-fuss-seite"]')).toHaveCount(fuss);
     await page.evaluate(() => {
@@ -335,15 +303,14 @@ test('Tab durch die Bereiche am unteren Rand lässt die Seite stehen, auch über
     await page.keyboard.press('Shift+Tab');
     await expect(aktuell).not.toBeFocused();
     await page.evaluate(() => window.scrollTo(0, 300));
-    expect(await rollstand(), `${seite}: die Seite rollt nicht`).toBe(300);
+    expect(await rollstand(), 'die Seite rollt nicht').toBe(300);
     await page.keyboard.press('Tab');
     await expect(aktuell).toBeFocused();
-    expect(await rollstand(), `${seite}: Tab`).toBe(300);
+    expect(await rollstand(), 'Tab').toBe(300);
     await page.keyboard.press('ArrowRight');
     await expect(aktuell).not.toBeFocused();
-    expect(await rollstand(), `${seite}: Pfeil`).toBe(300);
-  }
-});
+    expect(await rollstand(), 'Pfeil').toBe(300);
+  });
 
 /** Bündig unter dem Kopf oder ganz unter der Ortszeile, und ganz im Fenster. */
 const checkLage = async (page: Page, art: string, name: string) => {
@@ -362,17 +329,17 @@ const checkLage = async (page: Page, art: string, name: string) => {
     .toEqual({ imKopf: false, schneidet: false, ragtHinaus: false });
 };
 
-test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Hand', async ({
-  page,
-}) => {
-  for (const fall of [
-    FAELLE[0],
-    NIEDRIG_MIT_MAUS,
-    { ...NIEDRIG_MIT_MAUS, width: 1024, height: 768 },
-    { ...NIEDRIG_MIT_MAUS, dichte: 'komfortabel' },
-    FAELLE[1],
-  ]) {
-    const name = `${fall.width}x${fall.height} ${fall.dichte}`;
+for (const fall of [
+  FAELLE[0],
+  NIEDRIG_MIT_MAUS,
+  { ...NIEDRIG_MIT_MAUS, width: 1024, height: 768 },
+  { ...NIEDRIG_MIT_MAUS, dichte: 'komfortabel' },
+  FAELLE[1],
+]) {
+  const name = `${fall.width}x${fall.height} ${fall.dichte}`;
+  test(`kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Hand: ${name}`, async ({
+    page,
+  }) => {
     await open(page, 'auftraege', fall);
     for (const [knopf, art] of [
       [page.getByRole('button', { name: /^Einsatz .*Starkregen/ }), 'einsatz'],
@@ -390,8 +357,8 @@ test('kein Blatt schneidet die Ortszeile an, auch nicht nach dem Wechsel der Han
       await expect(kopf(page)).toHaveAttribute('data-hand', HAND[hand]);
       await checkLage(page, 'umstaende', `${name}, dann ${hand}`);
     }
-  }
-});
+  });
+}
 
 test('ein offenes Blatt weicht der Ortszeile auch beim Rollen und unter einem neuen Band', async ({
   page,
@@ -467,7 +434,7 @@ for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, ...HANDY_360])
       };
       await route.fulfill({ response: antwort, json: { ...(await antwort.json()), fuehrung } });
     });
-    await stelleAlarme(page, () => [1, 2]);
+    await stelleAlarme(page, einsatzId, () => [1, 2]);
     await open(page, 'auftraege', fall);
     await expect(zeichen(page)).toHaveAccessibleName('Alarme, 2 offen');
     for (const wort of ['ÜBUNG', 'Kopie']) {
@@ -490,7 +457,7 @@ for (const fall of [...FAELLE, ...TABLETS_NIEDRIG, HANDY_360[1]])
   test(`die Alarmzeile schiebt die Seite und klebt mit dem Kopf: ${fall.name} ${fall.width}x${fall.height}`, async ({
     page,
   }) => {
-    await stelleAlarme(page, () => [1, 2]);
+    await stelleAlarme(page, einsatzId, () => [1, 2]);
     const ziel: Record<string, number> = { kompakt: 36, komfortabel: 48, handschuh: 72 };
     const name = `${fall.name} ${fall.width}x${fall.height}`;
     await open(page, 'einsatzdaten', fall);
@@ -521,7 +488,7 @@ for (const fall of [...FAELLE, ...TABLETS_NIEDRIG, HANDY_360[1]])
 
 test('kommt ein zweiter Alarm, bleiben Text und Tasten der Zeile am Ort', async ({ page }) => {
   let offen = [2];
-  await stelleAlarme(page, () => offen);
+  await stelleAlarme(page, einsatzId, () => offen);
   await open(page, 'auftraege', FAELLE[1]);
   const taste = zeile(page).getByRole('button', { name: 'Gesehen' });
   const vorher = await box(taste);
@@ -533,38 +500,40 @@ test('kommt ein zweiter Alarm, bleiben Text und Tasten der Zeile am Ort', async 
   await expect(zeile(page).locator('.ll-alarmzeile-text')).toHaveText(text!);
 });
 
-test('am Handy lässt ein Blatt die Alarmzeile frei', async ({ page }) => {
-  await stelleAlarme(page, () => [1]);
-  for (const fall of [FAELLE[2], FAELLE[3]]) {
+for (const fall of [FAELLE[2], FAELLE[3]])
+  test(`am Handy lässt ein Blatt die Alarmzeile frei: ${fall.name}`, async ({ page }) => {
+    await stelleAlarme(page, einsatzId, () => [1]);
     await open(page, 'etb', fall);
     await expect(zeile(page)).toBeVisible();
     await page.getByRole('button', { name: /^Einsatz .*Starkregen/ }).click();
     const blatt = await box(page.locator('[data-ll-blatt="einsatz"]'));
-    expect.soft(blatt.y, fall.name).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
-  }
-});
+    expect(blatt.y).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
+  });
 
-test('Alarme und Eingänge stehen neben der Seite und rollen in sich', async ({ page }) => {
-  await stelleAlarme(page, () => [1, 2, 3, 4]);
-  for (const fall of [...FAELLE, { ...FAELLE[1], height: 720 }]) {
+for (const fall of [...FAELLE, TABLETS_NIEDRIG[0]])
+  test(`Alarme und Eingänge stehen neben der Seite und rollen in sich: ${fall.name} ${fall.height}`, async ({
+    page,
+  }) => {
+    await stelleAlarme(page, einsatzId, () => [1, 2, 3, 4]);
     await open(page, 'auftraege', fall);
     await zeichen(page).click();
     const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
     await expect(platz).toBeFocused();
     const p = await box(platz);
-    expect.soft(p.y, fall.name).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
-    expect.soft(p.rechts, fall.name).toBeLessThanOrEqual(fall.width + 0.5);
+    expect
+      .soft(p.y, 'unter der Alarmzeile')
+      .toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
+    expect.soft(p.rechts, 'im Fenster').toBeLessThanOrEqual(fall.width + 0.5);
     const letzte = platz.getByRole('link', { name: 'Einstellen, was sich meldet' });
     await letzte.scrollIntoViewIfNeeded();
-    expect.soft(await isFrei(letzte), `${fall.name}: das Ende ist erreichbar`).toBe(true);
+    expect.soft(await isFrei(letzte), 'das Ende ist erreichbar').toBe(true);
     await expect(zeile(page)).toBeInViewport({ ratio: 1 });
-  }
-});
+  });
 
 test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten ganz im Bild', async ({
   page,
 }) => {
-  await stelleAlarme(page, () => [1, 2]);
+  await stelleAlarme(page, einsatzId, () => [1, 2]);
   await open(page, 'auftraege', TABLETS_NIEDRIG[0]);
   const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
   const erster = platz.getByRole('listitem').first();
@@ -597,7 +566,7 @@ test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten
       ],
     }),
   );
-  await stelleAlarme(page, () => [1], { isGesehen: true });
+  await stelleAlarme(page, einsatzId, () => [1], { isGesehen: true });
   await page.reload();
   await expect(zeichen(page)).toHaveAttribute('data-stand', 'uebernommen');
   await checkErster(['Öffnen', 'Abgeben', '15 min', '30 min', '60 min']);

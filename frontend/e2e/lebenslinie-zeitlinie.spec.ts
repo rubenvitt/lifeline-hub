@@ -7,6 +7,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
+import { measureFestes } from './lebenslinie-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 // Die flache Zeitlinie am Schirm: wo sie steht, wie viel Platz sie nimmt, was sie verdeckt. Was auf
@@ -115,14 +116,6 @@ const box = async (ziel: Locator) => {
   if (!b) throw new Error('ohne Kasten');
   return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
 };
-
-/** Was am Rand steht und nie rollt: Übungsband, Kopf mit Alarmzeile, Linie und Bereiche. */
-const measureFestes = (page: Page) =>
-  page.evaluate(() =>
-    ['[data-lfh="uebung-band"]', '.ll-rahmen-oben', '.ll-rahmen-unten']
-      .map((s) => document.querySelector(s)?.getBoundingClientRect().height ?? 0)
-      .reduce((a, b) => a + b),
-  );
 
 const mockAlarm = (page: Page) =>
   page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
@@ -485,10 +478,10 @@ test('am Handy steht eine Zeile, ganz und als Ziel', async ({ page }) => {
   await expect(zeile).toContainText(/^Als Nächstes \d{4,6} Lagebesprechung/);
   const [z, l] = [await box(zeile), await box(linie(page))];
   expect(z.height).toBe(l.height);
-  // Daneben steht „Eintragen“; zusammen füllen sie die Zeile.
+  // Daneben steht „Eintragen“; mit dem Abstand der Hand dazwischen füllen sie die Zeile.
   const eintragen = await box(page.locator('[data-ll-oeffnet="eintragen"]'));
-  expect(z.width).toBe(l.width);
-  expect(z.width + eintragen.width).toBeCloseTo(390, 0);
+  expect(l.width - z.width).toBeCloseTo(10, 1);
+  expect(l.width + eintragen.width).toBeCloseTo(390, 0);
   const isGanz = await zeile
     .locator('.ll-zeitlinie-naechste')
     .evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight);

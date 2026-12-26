@@ -311,8 +311,8 @@ for (const [breite, dichte, weg] of [
     await waitForData(page);
     await page.evaluate(() => window.scrollTo(0, 900));
     await expect.poll(() => rollstand(page)).toBe(900);
-    await einheit(page, 25).click();
-    const akte = page.getByRole('complementary', { name: 'Einheit 25' });
+    await einheit(page, 22).click();
+    const akte = page.getByRole('complementary', { name: 'Einheit 22' });
     await expect(akte).toBeFocused();
     await filter(page);
     if (weg === 'neu geladen') await page.reload();
@@ -322,14 +322,14 @@ for (const [breite, dichte, weg] of [
       await page.goBack();
     }
     await expect(inhalt(page)).toBeVisible();
-    await expect(einheit(page, 25)).toHaveCount(0);
+    await expect(einheit(page, 22)).toHaveCount(0);
     await releaseData(page);
     await expect(akte).toBeFocused();
     // Neben der Liste bräche eine frühere Taste die Wiederherstellung ab, wie auf jeder Seite.
     if (breite === 1440) await expect.poll(() => rollstand(page)).toBe(900);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/material\?offen=1$/);
-    await expect(einheit(page, 25)).toBeFocused();
+    await expect(einheit(page, 22)).toBeFocused();
     expect(await rollstand(page)).toBe(900);
   });
 }
@@ -346,8 +346,8 @@ for (const [breite, dichte] of [
       page,
     }) => {
       await open(page, breite, 844, dichte);
-      await page.evaluate(() => window.scrollTo(0, 400));
-      await expect.poll(() => rollstand(page)).toBe(400);
+      await page.evaluate(() => window.scrollTo(0, 500));
+      await expect.poll(() => rollstand(page)).toBe(500);
       await einheit(page, 15).click();
       await page.getByRole('textbox', { name: 'Bemerkung' }).fill('Funk gestört');
       await page.getByRole('button', { name: taste }).click();
@@ -375,7 +375,7 @@ for (const [breite, dichte] of [
         await expect(einheit(page, 16)).toBeFocused();
       }
       await expect(platz(page)).toBeHidden();
-      expect(await rollstand(page)).toBe(400);
+      expect(await rollstand(page)).toBe(500);
       // Das Eingetragene ist gespeichert, nicht mehr Entwurf.
       await einheit(page, 15).click();
       await expect(page.getByRole('textbox', { name: 'Bemerkung' })).toHaveValue('');

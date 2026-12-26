@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
+import { measureFestes } from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -179,20 +180,6 @@ const box = async (ziel: Locator) => {
   if (!b) throw new Error('ohne Kasten');
   return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
 };
-
-/** Was am Rand steht und nie rollt: Übungsband, Kopf mit Alarmzeile und alles unten samt Quittung. */
-const measureFestes = (page: Page) =>
-  page.evaluate(() => {
-    const kasten = (s: string) => document.querySelector(s)?.getBoundingClientRect();
-    const unten = kasten('.ll-rahmen-unten')!;
-    const quittung = kasten('.ll-rahmen-quittung:not(:has(> [data-leer]))');
-    return (
-      (kasten('[data-lfh="uebung-band"]')?.height ?? 0) +
-      kasten('.ll-rahmen-oben')!.height +
-      unten.bottom -
-      Math.min(unten.top, quittung?.top ?? unten.top)
-    );
-  });
 
 /** Was sich mit der Quittung nie bewegt: der Rand unten, die Seite und was auf den Rand klebt. */
 const readLage = (page: Page) =>

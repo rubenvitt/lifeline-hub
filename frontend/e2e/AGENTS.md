@@ -23,6 +23,19 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
 - **Eine Ladung je Dichtestufe** (LLH-1665): `ladeInDichte(page, pfad, dichte)` aus
   `e2e/trefflaeche-kern.ts` statt `goto` und danach `stelleDichte` (das lud jede Seite zweimal).
   `stelleDichte` bleibt für einen Stufenwechsel auf einer schon offenen Seite.
+- **Eine neue Seite der Lebenslinie misst `e2e/lebenslinie-kern.ts`** (Vorbild
+  `lebenslinie-messung.spec.ts`), kein eigenes Gate je Seite:
+  - `bereiteMessungVor(page)` einmal vor dem ersten `goto`, dann
+    `ladeInUmstaenden(page, pfad, { hand, licht, breite })` (390, 1280 oder 1440) statt `ladeInDichte`:
+    Es stellt auch das Licht. Nacht gibt es nur auf neuen Seiten.
+  - `messeSeite(page, umstaende, name)` misst die frisch geladene Seite ganz: Ziele, Abstände,
+    Schrift, Kontrast, Überstand, blaue Tasten, Festes, Verschiebung und den Fokus mit Tab und
+    Umschalt+Tab. Vorher auf den Inhalt warten, sonst misst es das Gerippe.
+  - `messeStand(page, umstaende, name)` misst dasselbe ohne Verschiebung und Fokus, für jeden Zustand
+    danach: offene Akte, offenes Blatt, Alarm (`stelleAlarme`). Zustände nacheinander auf einer
+    Ladung, neun Fälle aus Breite und Hand mit wechselndem Licht statt aller 27; kein Fall über 15 s.
+  - Gemessen wird nur in `.ll`. Ein Mangel wird behoben, nicht ausgenommen; was der Kern auslässt
+    (`ALTE_TEILE`, `QUER_ERLAUBT`), steht dort mit Grund.
 
 - **`toBeVisible()` ist kein Beleg für Klickbarkeit** (LFH-355) — klicken. Ein Test, der eine
   Überdeckung umgeht, testet den Nutzerzustand nicht.

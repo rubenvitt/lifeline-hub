@@ -42,6 +42,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
   `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
   in dichten Zeilen steht und der Zeiger genau trifft.
+- **Nur an der Maus stößt aneinander, was zusammengehört** (Regel 7): Punkte einer Liste, Bereiche,
+  Module, Alarme und Eingänge. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen (10 und 16 px,
+  Regel 23). Übereinander liegende Streifen des Rahmens (Kopf und Alarmzeile, Eintragen und Bereiche)
+  stoßen immer an, sonst nähme Festes mehr als ein Viertel. Im Kopf steht der Abstand in
+  `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name oder die Marken verschwänden:
+  unter 390 px und mit Handschuh zwischen 1366 und 1440 px.
+- **Jede neue Seite misst `messeSeite`** (`e2e/lebenslinie-kern.ts`, Aufruf in `e2e/AGENTS.md`), dazu
+  `messeStand` mit offener Akte. Es misst nur, was in `.ll` steht.
 - **„Umstände“ hat keinen eigenen Speicher:** Licht, Hand und Helligkeit kommen nur aus
   `rahmen/useUmstaende.ts`, das Darstellung, Dichte und Helligkeit des `ThemeModeProvider` übersetzt;
   altes und neues Menü zeigen so dasselbe. Ein Druck auf das Gewählte schreibt auch, denn die Hand

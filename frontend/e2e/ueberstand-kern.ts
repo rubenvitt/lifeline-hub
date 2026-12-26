@@ -18,7 +18,8 @@ import type { Locator } from '@playwright/test';
  * auch wo ein Vorfahr sie abschneidet. Ein bewusst gekürzter Name (antds `ellipsis`, „…“ mit
  * Tooltip) liegt so 8 px über dem Rand und ist doch im Kasten. Deshalb endet eine Textzeile am
  * rechten Rand des nächsten klippenden Vorfahren (`overflow-x` nicht `visible`) unterhalb von
- * `paneel`; ragt dieser Vorfahr selbst hinaus, meldet ihn die Elementmessung.
+ * `paneel`; ragt dieser Vorfahr selbst hinaus, meldet ihn die Elementmessung. Verborgenes
+ * (`visibility: hidden`, etwa die Messreihe der Ortszeile) zählt nicht.
  */
 
 /** Subpixel-Spielraum: Chromium liefert Fließkomma und rundet unter Last anders. */
@@ -28,10 +29,11 @@ const SUBPIXEL = 0.5;
 export function ueberstaende(paneel: Locator): Promise<string[]> {
   return paneel.evaluate((el, toleranz) => {
     const rand = el.getBoundingClientRect().right + toleranz;
+    const isSichtbar = (e: Element) => e.checkVisibility({ visibilityProperty: true });
     const befunde = [...el.querySelectorAll<HTMLElement>('*')]
       .filter((kind) => {
         const k = kind.getBoundingClientRect();
-        return k.width > 0 && k.right > rand;
+        return k.width > 0 && k.right > rand && isSichtbar(kind);
       })
       .map(
         (kind) =>
@@ -40,7 +42,7 @@ export function ueberstaende(paneel: Locator): Promise<string[]> {
     const gang = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const bereich = document.createRange();
     for (let t = gang.nextNode(); t; t = gang.nextNode()) {
-      if (!t.textContent?.trim()) continue;
+      if (!t.textContent?.trim() || !isSichtbar(t.parentElement!)) continue;
       bereich.selectNodeContents(t);
       let rechts = Math.max(...[...bereich.getClientRects()].map((r) => r.right));
       for (let v = t.parentElement; v && v !== el; v = v.parentElement) {
