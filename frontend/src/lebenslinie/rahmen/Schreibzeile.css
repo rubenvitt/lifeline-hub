@@ -213,8 +213,8 @@
   outline-offset: -2px;
 }
 
-/* Ein begonnener Entwurf, wo kein Wort dafür Platz hat. */
-.ll-eintragen[data-stand='begonnen'] > svg {
+/* Ein begonnener oder abgelehnter Entwurf, wo kein Wort dafür Platz hat; abgelehnt mit Dreieck. */
+.ll-eintragen[data-stand] > svg {
   outline: 2px solid var(--ll-text);
   outline-offset: 2px;
 }

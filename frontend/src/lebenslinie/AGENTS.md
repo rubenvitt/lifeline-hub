@@ -178,12 +178,27 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Schwellen neu (`e2e/lebenslinie-schreibzeile.spec.ts`).
   - **Zu auf Seiten mit Angaben zu Personen** (`isZu`: Personen, Chat, Infotelefon): Die Felder gehen
     erst auf Druck auf. Eine neue solche Seite gehört in `ZU`.
-  - **Sie nimmt den Fokus nie von selbst**, und Enter trägt nur ein, wenn er in ihr steht.
+  - **Sie nimmt den Fokus nie von selbst**, und Enter trägt nur ein, wenn er in ihr steht. Zwischen Druck
+    und Antwort des Servers kann er längst woanders arbeiten: Eine Antwort bewegt ihn nur, wenn er noch
+    in der Zeile oder nirgends steht (`isFokusFrei`). Die eigene Prüfung vor dem Senden darf ihn setzen.
+  - **Eine Antwort schließt nur das eigene Blatt**, nie eines, das inzwischen aufging.
+  - **Eine Ablehnung steht, wo die Zeile zu ist, an der Taste** (Dreieck, „Entwurf nicht eingetragen“),
+    bis jemand den Eintrag ändert oder noch einmal sendet. Die Quittung mit dem Grund geht nach zehn
+    Sekunden; danach sagte sonst niemand, dass er nicht ankam.
+  - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
-  Zeitlinie, so rückt nichts. Nur wo beides fehlt, nimmt sie zehn Sekunden eine eigene Zeile. Wer
-  weiterschreibt, schiebt sie weg. Am Tagebuch gibt es kein „Zurücknehmen“, nur „Berichtigen“.
+  Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
+  es kein „Zurücknehmen“, nur „Berichtigen“.
+  - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den
+    Bereichen**, auch wenn Festes damit kurz über dem Viertel oder Drittel liegt. Auf den Bereichen läge
+    sie dem Weg in ein anderes Modul im Weg. Sie liegt dort auf der Seite, ohne Platz zu nehmen:
+    `--lfh-rahmen-unten` bleibt, sonst rückte alles, was eine Seite auf den Rand klebt. Ein Blatt, das vom
+    Kopf aus aufgeht, liegt über ihr.
+  - **Sie ist überall genau eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was
+    länger gilt als zehn Sekunden, steht deshalb noch an einem anderen Ort. Nur ein gescheitertes
+    Zurücknehmen bleibt stehen, zeigt seinen Grund ganz und nimmt dafür eigenen Platz.
 - **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
   Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
   `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer

@@ -6,9 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinsatzAnzeige } from '../../api/types';
 import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
-import { entwuerfeLeerenFuerTests, entwurfSpeichern } from '../../etb/entwuerfe/entwurfStore';
+import {
+  entwuerfeLaden,
+  entwuerfeLeerenFuerTests,
+  entwurfSpeichern,
+} from '../../etb/entwuerfe/entwurfStore';
 import { queueLaden } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
+import { KONTEXT_FUNKRUFNAME, ladeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { FakeEventSource } from '../../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
@@ -130,9 +135,23 @@ async function renderRahmen(modul = 'einsatzdaten') {
   return ergebnis;
 }
 
+/** Hält die Antwort des Servers auf, bis der Test sie freigibt. */
+function holdAntwort(antwort?: () => Response) {
+  let release = () => {};
+  const warten = new Promise<void>((r) => (release = r));
+  antworte = async () => {
+    await warten;
+    return antwort?.() as Response;
+  };
+  return async () => act(async () => release());
+}
+const reject = (status: number, error: string) => () => HttpResponse.json({ error }, { status });
+
 const text = () => screen.findByRole('textbox', { name: 'Text' });
 const von = () => screen.findByRole('combobox', { name: 'Von' });
-const taste = () => screen.getByRole('button', { name: /[Ee]intragen/ });
+const taste = () => screen.getByRole('button', { name: /^(Trotzdem e|E)intragen( als \d+)?$/ });
+/** Klappt die Felder auf und zu; anders benannt als die Taste, die sendet. */
+const oeffner = () => screen.findByRole('button', { name: /^(Eintragen|Schließen), / });
 const blaue = () =>
   [...document.querySelectorAll('.ll-taste-haupt')].map(
     (e) => (e.querySelector('.ll-taste-text') ?? e).textContent,
@@ -147,6 +166,7 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(screen.getByLabelText('Feld der Seite'), 'x{Enter}');
     expect(gesendet).toEqual([]);
+    const [entwurf] = await entwuerfeLaden(1, 7);
     await userEvent.type(await text(), '{Enter}');
     await waitFor(() => expect(gesendet).toHaveLength(1));
     expect(gesendet[0]).toMatchObject({
@@ -155,6 +175,8 @@ describe('Schreibzeile am Rechner', () => {
       von: 'EA Nord',
       an: 'ELW 1',
       in_meldungseingang: true,
+      // Dieselbe wie im ETB: Dort ein zweites Mal gesendet, bleibt es ein Eintrag.
+      client_id: entwurf.id,
     });
     await waitFor(() => expect(steht()).toHaveTextContent(/^Nr\. 168 eingetragen, \d{4}$/));
     expect(await text()).toHaveValue('');
@@ -213,20 +235,63 @@ describe('Schreibzeile am Rechner', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
+  it.each([
+    [403, 'Keine Berechtigung'],
+    [409, 'Kennung schon vergeben'],
+    [422, 'Einsatz abgeschlossen'],
+  ])('spät abgelehnt (%i): Wer inzwischen woanders tippt, tippt dort weiter', async (...fall) => {
+    const release = holdAntwort(reject(...fall));
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Damm hält{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    const feld = screen.getByLabelText('Feld der Seite');
+    await userEvent.type(feld, 'Pum');
+    await release();
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Nicht eingetragen: ${fall[1]}`);
+    expect(feld).toHaveFocus();
+    await userEvent.keyboard('pe{Enter}');
+    expect(feld).toHaveValue('Pumpe');
+    expect(await text()).toHaveValue('Damm hält');
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it.each(['in der Zeile', 'nirgends'])(
+    'spät abgelehnt, der Fokus steht %s: Er geht in den Text',
+    async (wo) => {
+      const release = holdAntwort(reject(422, 'Einsatz abgeschlossen'));
+      await renderRahmen();
+      await userEvent.type(await von(), 'EA Nord');
+      await userEvent.type(await text(), 'Damm hält');
+      await userEvent.click(taste());
+      expect(taste()).toHaveFocus();
+      if (wo === 'nirgends') act(() => taste().blur());
+      await release();
+      await screen.findByRole('alert');
+      expect(await text()).toHaveFocus();
+    },
+  );
+
+  it('ein übernommenes Von steht danach unter „Zuletzt verwendet“, wie aus dem ETB', async () => {
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    expect(ladeZuletzt(KONTEXT_FUNKRUFNAME)).toEqual([]);
+    await userEvent.type(await text(), 'Pumpe läuft');
+    expect(ladeZuletzt(KONTEXT_FUNKRUFNAME)).toEqual(['EA Nord']);
+    await userEvent.type(await von(), ' 2{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(ladeZuletzt(KONTEXT_FUNKRUFNAME)).toEqual(['EA Nord 2', 'EA Nord']);
+  });
+
   it('doppelt gedrückt trägt einmal ein, solange es läuft, nimmt die Zeile nichts an', async () => {
-    let release: () => void;
-    const warten = new Promise<void>((r) => (release = r));
-    antworte = async () => {
-      await warten;
-      return undefined as unknown as Response;
-    };
+    const release = holdAntwort();
     await renderRahmen();
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Einmal{Enter}{Enter}');
     await userEvent.click(taste());
     await waitFor(() => expect(taste()).toHaveAttribute('aria-busy', 'true'));
     expect(await text()).toHaveAttribute('readonly');
-    release!();
+    await release();
     await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168'));
     expect(gesendet).toHaveLength(1);
   });
@@ -248,16 +313,16 @@ describe('Schreibzeile am Rechner', () => {
 
   it.each(['personen', 'chat', 'infotelefon'])('auf „%s“ ist sie zu', async (modul) => {
     await renderRahmen(modul);
-    await screen.findByRole('button', { name: 'Eintragen' });
+    await oeffner();
     expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
-    await userEvent.click(taste());
+    await userEvent.click(await oeffner());
     expect(await text()).toHaveFocus();
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Geöffnet und eingetragen{Enter}');
     await waitFor(() => expect(gesendet).toHaveLength(1));
     // Danach ist sie wieder zu, der Fokus steht auf der Taste.
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
-    expect(taste()).toHaveFocus();
+    expect(await oeffner()).toHaveFocus();
   });
 
   it('ein Entwurf bleibt auf einer Seite mit Personen verdeckt, blau ist dort nichts', async () => {
@@ -268,10 +333,10 @@ describe('Schreibzeile am Rechner', () => {
     expect(screen.getByText('Entwurf begonnen')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Halb getippt');
     expect(blaue()).toEqual([]);
-    await userEvent.click(taste());
+    await userEvent.click(await oeffner());
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
-    expect(taste()).toHaveFocus();
+    expect(await oeffner()).toHaveFocus();
   });
 
   it.each([
@@ -283,7 +348,7 @@ describe('Schreibzeile am Rechner', () => {
   ] as const)('fehlt %s', async (_name, anders) => {
     einsatz = { ...einsatz, ...anders };
     await renderRahmen();
-    expect(screen.queryByRole('button', { name: 'Eintragen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /eintragen/i })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
   });
 
@@ -291,7 +356,7 @@ describe('Schreibzeile am Rechner', () => {
     'fehlt auf „%s“, die Quittung hat dort ihren Platz',
     async (m) => {
       await renderRahmen(m);
-      expect(screen.queryByRole('button', { name: 'Eintragen' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /eintragen/i })).toBeNull();
       expect(steht()).toBeInTheDocument();
     },
   );
@@ -407,13 +472,13 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     setzeViewportBreite(1280);
     setzeViewportHoehe(720);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     expect(await text()).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Zeitlinie' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Eintragen' })).toBeNull();
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('region', { name: 'Zeitlinie' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Eintragen' })).toHaveFocus();
+    expect(await oeffner()).toHaveFocus();
   });
 
   it.each([
@@ -426,7 +491,7 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     setzeViewportBreite(breite);
     setzeViewportHoehe(hoehe);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     const blatt = await screen.findByRole('complementary', { name: 'Eintragen' });
     expect(await text()).toHaveFocus();
     await userEvent.type(await von(), 'EA Nord');
@@ -436,13 +501,13 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     await waitFor(() => expect(gesendet).toHaveLength(1));
     await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168 eingetragen'));
     expect(screen.queryByRole('complementary', { name: 'Eintragen' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Eintragen' })).toHaveFocus();
+    expect(await oeffner()).toHaveFocus();
   });
 
   it('ein Entwurf bleibt beim Schließen, die Taste sagt es', async () => {
     setzeViewportBreite(390);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     await userEvent.type(await text(), 'Halb');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Eintragen, Entwurf begonnen' }));
@@ -450,31 +515,95 @@ describe('Schreibzeile am Tablet und am Handy', () => {
   });
 
   it('abgelehnt, als das Blatt schon zu war: Es steht am Platz der Quittung', async () => {
-    let release: () => void;
-    const warten = new Promise<void>((r) => (release = r));
-    antworte = async () => {
-      await warten;
-      return HttpResponse.json({ error: 'Einsatz abgeschlossen' }, { status: 422 });
-    };
+    const release = holdAntwort(reject(422, 'Einsatz abgeschlossen'));
     setzeViewportBreite(390);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     const blatt = await screen.findByRole('complementary', { name: 'Eintragen' });
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Zu spät');
     await userEvent.click(within(blatt).getByRole('button', { name: 'Eintragen' }));
     await userEvent.keyboard('{Escape}');
-    release!();
+    await release();
     await waitFor(() =>
       expect(steht()).toHaveTextContent('Nicht eingetragen: Einsatz abgeschlossen'),
     );
+  });
+
+  it('danach steht es an der Taste, bis jemand den Eintrag ansieht und ändert', async () => {
+    const release = holdAntwort(reject(422, 'Einsatz abgeschlossen'));
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await userEvent.click(await oeffner());
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Zu spät');
+    await userEvent.click(taste());
+    await userEvent.keyboard('{Escape}');
+    expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    await release();
+    await waitFor(async () =>
+      expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen'),
+    );
+    expect(await oeffner()).toHaveAttribute('data-stand', 'abgelehnt');
+    await userEvent.click(await oeffner());
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht eingetragen: Einsatz abgeschlossen');
+    expect(blaue()).toEqual(['Eintragen']);
+    await userEvent.type(await text(), '!');
+    expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+  });
+
+  describe('spät angenommen', () => {
+    const send = async (breite = 390, hoehe = 844) => {
+      setzeViewportBreite(breite);
+      setzeViewportHoehe(hoehe);
+      await renderRahmen();
+      await userEvent.click(await oeffner());
+      await userEvent.type(await von(), 'EA Nord');
+      await userEvent.type(await text(), 'Vom Handy');
+      await userEvent.click(taste());
+      await waitFor(() => expect(gesendet).toHaveLength(1));
+    };
+    const isEingetragen = () =>
+      waitFor(() => expect(steht()).toHaveTextContent('Nr. 168 eingetragen'));
+
+    it.each([
+      ['Alarme', 'button', /^Alarme/, 'Alarme und Eingänge'],
+      ['Bereiche', 'link', 'Führung', 'Führung'],
+      ['Einsatzmenü', 'button', /^Einsatz Starkregen/, 'Starkregen'],
+    ] as const)('bleibt offen, was inzwischen aufging: %s', async (_name, rolle, name, titel) => {
+      const release = holdAntwort();
+      await send();
+      const oeffnet = screen.getByRole(rolle, { name });
+      await userEvent.click(oeffnet);
+      const blatt = await screen.findByRole('complementary', { name: titel });
+      const fokus = document.activeElement;
+      await release();
+      await isEingetragen();
+      expect(blatt).toBeInTheDocument();
+      expect(fokus).toHaveFocus();
+      expect(await oeffner()).toHaveAccessibleName('Eintragen, neuer Eintrag');
+    });
+
+    it('ist die Zeile schon zu, merkt sie sich keinen Rückweg für das nächste Mal', async () => {
+      const release = holdAntwort();
+      await send(1280, 720);
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
+      await release();
+      await isEingetragen();
+      await userEvent.click(await oeffner());
+      // Im Kopf neben allem: Dort nimmt nichts den Fokus.
+      await userEvent.click(document.querySelector('.ll-rahmen-oben')!);
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
+      expect(document.body).toHaveFocus();
+    });
   });
 
   it('mit grobem Zeiger bricht Enter um, gesendet wird mit der Taste', async () => {
     setzeZeigerGrob(true);
     setzeViewportBreite(390);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'eins{Enter}zwei');
     expect(await text()).toHaveValue('eins\nzwei');
@@ -487,7 +616,7 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     vi.stubGlobal('innerHeight', 844);
     setzeViewportBreite(390);
     await renderRahmen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen' }));
+    await userEvent.click(await oeffner());
     fireEvent.focusIn(await text());
     const unten = document.querySelector<HTMLElement>('.ll-rahmen-unten')!;
     expect(unten).not.toHaveAttribute('data-tastatur');

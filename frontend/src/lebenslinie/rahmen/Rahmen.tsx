@@ -43,7 +43,7 @@ import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
 import { useBlaetter } from './useBlaetter';
-import type { SchreibStand } from './useSchreibzeile';
+import { hasText, type SchreibStand } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
@@ -173,7 +173,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   return (
     <EinsatzAnzeigeProvider einsatzId={einsatzId}>
       <QuittungProvider>
-        <TastenRuheContext value={schreibStand === 'text' && (isStaendig || isEintragenOffen)}>
+        <TastenRuheContext value={hasText(schreibStand) && (isStaendig || isEintragenOffen)}>
           <AlarmeProvider
             einsatzId={einsatzId}
             freigaben={freigaben}

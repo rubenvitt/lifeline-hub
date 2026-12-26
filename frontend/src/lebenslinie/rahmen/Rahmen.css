@@ -57,7 +57,7 @@
   background: var(--ll-raum);
 }
 
-/* Der Platz am unteren Rand, untereinander: Quittung ohne anderen Ort, Zeitlinie, Schreibzeile,
+/* Der Platz am unteren Rand, untereinander: gescheitertes Zurücknehmen, Zeitlinie, Schreibzeile,
    Bereiche. Rechts stehen die Tasten. Seine Höhe steht in `--lfh-rahmen-unten`
    (`components/rahmenUnten.ts`). */
 .ll-rahmen-unten {
@@ -105,8 +105,9 @@
 }
 
 /* Die Quittung liegt über den Feldern oder der Linie, so bewegt sich nichts. Rechts von ihr bleibt
-   „Eintragen“ frei. Nur wo beides fehlt, nimmt sie eine eigene Zeile, ebenso ein gescheitertes
-   Zurücknehmen: Es bleibt stehen und deckte sonst die Felder zu. */
+   „Eintragen“ frei. Wo beides fehlt, liegt sie als eine Reihe über dem Rand auf der Seite, nie auf den
+   Bereichen. Nur ein gescheitertes Zurücknehmen nimmt eigenen Platz: Es bleibt stehen und deckte sonst
+   Felder oder Seite zu. */
 .ll-rahmen-quittung {
   position: relative;
   z-index: 6; /* auch über dem Text, der aus der Schreibzeile wächst */
@@ -129,6 +130,12 @@
 .ll-rahmen-quittung,
 .ll-rahmen-quittung[data-platz]:has([role='alert']) {
   grid-area: 1 / 1 / auto / -1;
+}
+
+.ll-rahmen-quittung[data-platz='eigen']:not(:has([role='alert'])) {
+  position: absolute;
+  inset: auto 0 100%;
+  grid-area: auto;
 }
 
 .ll-rahmen-quittung[data-platz='linie'] {

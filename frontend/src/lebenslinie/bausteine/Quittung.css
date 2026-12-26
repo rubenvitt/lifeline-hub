@@ -1,10 +1,17 @@
-/* Quittung (Regel 17): eine Zeile an einer Stelle unten, nie über der Seite. */
+/* Quittung (Regel 17): genau eine Reihe an einer Stelle unten. Ein langer Text endet mit „…“ und
+   steht ganz im Baum, für alle, die vorlesen lassen: Wüchse sie, rückte die Seite. */
 .ll-quittung {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--ll-a);
   min-width: 0;
+  height: var(--ll-ziel);
+}
+
+/* Ein gescheitertes Zurücknehmen bleibt, bis jemand es liest: Grund und beide Tasten stehen ganz da. */
+.ll-quittung:has([role='alert']) {
+  flex-wrap: wrap;
+  height: auto;
   min-height: var(--ll-ziel);
 }
 
@@ -15,7 +22,20 @@
 .ll-quittung-text {
   min-width: 0;
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+/* Zwei Zeilen Schrift passen in die Reihe, an der Maus eine. */
+.ll-quittung:not(:has([role='alert'])) > .ll-quittung-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-hand='maus'] .ll-quittung:not(:has([role='alert'])) > .ll-quittung-text {
+  -webkit-line-clamp: 1;
 }
 
 .ll-quittung-text:first-child {

@@ -7,7 +7,7 @@ import type { Hand, Licht } from './useUmstaende';
 interface UntenProps {
   licht: Licht;
   hand: Hand;
-  /** Worüber die Quittung liegt: über den Feldern der Schreibzeile, der Zeitlinie, sonst für sich. */
+  /** Worauf die Quittung liegt: auf den Feldern der Schreibzeile, der Zeitlinie, sonst über dem Rand. */
   platz: 'reihe' | 'linie' | 'eigen';
   children: ReactNode;
 }

@@ -433,7 +433,7 @@ test('am Handy steht eine Zeile, ganz und als Ziel', async ({ page }) => {
   const [z, l] = [await box(zeile), await box(linie(page))];
   expect(z.height).toBe(l.height);
   // Daneben steht „Eintragen“; zusammen füllen sie die Zeile.
-  const eintragen = await box(page.getByRole('button', { name: 'Eintragen', exact: true }));
+  const eintragen = await box(page.locator('[data-ll-oeffnet="eintragen"]'));
   expect(z.width).toBe(l.width);
   expect(z.width + eintragen.width).toBeCloseTo(390, 0);
   const isGanz = await zeile

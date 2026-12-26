@@ -11,14 +11,14 @@ import type { EinsatzAnzeige } from '../../api/types';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
 import { useViewport } from '../../components/useViewport';
 import { useFunkrufnamen } from '../../etb/funkrufnamen';
-import { IconStift } from '../../icons';
+import { IconStift, IconWarndreieck } from '../../icons';
 import { etbTyp } from '../../theme/statusFarben';
 import { Taste, TastenRuheContext, useDismissQuittung } from '../bausteine';
 import { Blatt, blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import type { Seite } from './schreibzeileKern';
 import { useBlattTasten } from './useBlattTasten';
-import { useSchreibzeile, type SchreibFeld, type SchreibStand } from './useSchreibzeile';
+import { hasText, useSchreibzeile, type SchreibFeld, type SchreibStand } from './useSchreibzeile';
 import type { Hand, Licht } from './useUmstaende';
 import './Schreibzeile.css';
 
@@ -31,22 +31,29 @@ interface EintragenProps {
   onBlatt: (art: 'eintragen', knopf: HTMLElement) => void;
 }
 
-/** „Eintragen“, wo die Zeile nicht ständig steht. Ein begonnener Entwurf ist an der Taste zu sehen. */
+/**
+ * „Eintragen“, wo die Zeile nicht ständig steht. An der Taste ist zu sehen, dass ein Entwurf begonnen
+ * ist oder der Server ihn abgelehnt hat.
+ */
 export function Eintragen({ ort, stand, isOffen, isSchliessen = false, onBlatt }: EintragenProps) {
   const dismissQuittung = useDismissQuittung();
   const text = isOffen && isSchliessen ? 'Schließen' : 'Eintragen';
-  const isBegonnen = stand !== 'leer';
+  const entwurf =
+    stand === 'leer'
+      ? null
+      : stand === 'abgelehnt'
+        ? 'Entwurf nicht eingetragen'
+        : 'Entwurf begonnen';
   return (
     <>
       {/* Füllt die Reihe bis zur Taste. Dort ist Platz, es zu sagen; der Text selbst bleibt zu. */}
-      {ort === 'reihe' && !isOffen && (
-        <span className="ll-eintragen-entwurf">{isBegonnen && 'Entwurf begonnen'}</span>
-      )}
+      {ort === 'reihe' && !isOffen && <span className="ll-eintragen-entwurf">{entwurf}</span>}
       <BlattKnopf
         art="eintragen"
         klasse={`ll-eintragen ll-eintragen-${ort}`}
-        stand={isBegonnen ? 'begonnen' : undefined}
-        name={isBegonnen ? `${text}, Entwurf begonnen` : text}
+        stand={stand === 'abgelehnt' ? 'abgelehnt' : entwurf ? 'begonnen' : undefined}
+        // Nie nur „Eintragen“: So heißt im offenen Blatt die Taste, die sendet.
+        name={`${text}, ${entwurf ?? 'neuer Eintrag'}`}
         isOffen={isOffen}
         onUmschalten={(knopf) => {
           // Sie läge sonst über den Feldern.
@@ -54,7 +61,7 @@ export function Eintragen({ ort, stand, isOffen, isSchliessen = false, onBlatt }
           onBlatt('eintragen', knopf);
         }}
       >
-        <IconStift />
+        {stand === 'abgelehnt' ? <IconWarndreieck /> : <IconStift />}
         <span>{text}</span>
       </BlattKnopf>
     </>
@@ -98,23 +105,35 @@ export function Schreibzeile({
 
   /** Wohin der Fokus geht, sobald die Felder weg sind. */
   const rueckweg = useRef<HTMLElement | null>(null);
+  /** Wie die Zeile gerade steht: Eine Antwort des Servers kann auf einen späteren Stand treffen. */
+  const jetzt = useRef({ isStaendig, knopf });
   const closeMitFokus = () => {
-    rueckweg.current = knopf?.current ?? null;
+    rueckweg.current = jetzt.current.knopf?.current ?? null;
     onSchliessen();
   };
   useLayoutEffect(() => {
+    jetzt.current = { isStaendig, knopf };
     if (knopf) return;
     // Steht er woanders, arbeitet dort jemand.
     if (document.activeElement === document.body) rueckweg.current?.focus({ preventScroll: true });
     rueckweg.current = null;
-  }, [knopf]);
+  }, [isStaendig, knopf]);
+
+  const isFokusHier = () =>
+    (reihe.current ?? document.getElementById(blattId('eintragen')))?.contains(
+      document.activeElement,
+    ) ?? false;
 
   const zeile = useSchreibzeile({
     einsatz,
     felder,
+    isFokusFrei: () => document.activeElement === document.body || isFokusHier(),
     onEingetragen: () => {
-      if (!isStaendig) closeMitFokus();
-      else if (reihe.current?.contains(document.activeElement)) zeile.focus('text');
+      if (jetzt.current.isStaendig) {
+        if (isFokusHier()) zeile.focus('text');
+      }
+      // Ist sie schon zu, steht dort vielleicht ein anderes Blatt. Es gehört dieser Antwort nicht.
+      else if (jetzt.current.knopf) closeMitFokus();
     },
   });
   const { stand, isGeladen, isUnterwegs, fehler, hinweise } = zeile;
@@ -249,7 +268,7 @@ export function Schreibzeile({
   const taste = (
     <TastenRuheContext value={false}>
       <Taste
-        haupt={stand === 'text'}
+        haupt={hasText(stand)}
         laeuft={isUnterwegs}
         laeuftText="Wird gespeichert"
         onClick={() => void zeile.submit()}

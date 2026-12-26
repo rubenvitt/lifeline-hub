@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import { ApiError, fehlerText } from '../../api/client';
 import type { EinsatzAnzeige, EtbTyp } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -28,13 +28,27 @@ import { useStandardRufname } from '../../etb/useStandardRufname';
 import { queueLaden } from '../../offline/queue';
 import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
+import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
 import { describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
 
 export type SchreibFeld = 'zeit' | Seite | 'text';
 
-/** Was in der Schreibzeile steht: nichts, ein Entwurf ohne Text, oder Text zum Eintragen. */
-export type SchreibStand = 'leer' | 'begonnen' | 'text';
+/**
+ * Was in der Schreibzeile steht: nichts, ein Entwurf ohne Text, Text zum Eintragen, oder Text, den der
+ * Server abgelehnt hat und an dem seither niemand etwas geändert hat.
+ */
+export type SchreibStand = 'leer' | 'begonnen' | 'text' | 'abgelehnt';
+
+/** Steht Text zum Eintragen da? Dann ist nur ihr „Eintragen“ blau. */
+export const hasText = (stand: SchreibStand): boolean => stand === 'text' || stand === 'abgelehnt';
+
+interface Fehler {
+  feld: SchreibFeld;
+  text: string;
+  /** Vom Server. Seit dem Druck ist Zeit vergangen: Der Fokus kann längst woanders arbeiten. */
+  isAbgelehnt?: boolean;
+}
 
 const NAME: Record<Seite, string> = { von: 'Von', an: 'An' };
 
@@ -47,11 +61,14 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
 export function useSchreibzeile({
   einsatz,
   felder,
+  isFokusFrei,
   onEingetragen,
 }: {
   einsatz: EinsatzAnzeige;
   /** Die Eingabefelder, für den Fokus. Ohne sie ist die Zeile zu. */
   felder: RefObject<Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>>;
+  /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
+  isFokusFrei: () => boolean;
   /** Der Eintrag ist angenommen oder vorgemerkt. */
   onEingetragen: () => void;
 }) {
@@ -73,7 +90,9 @@ export function useSchreibzeile({
   /** Das Getippte im Feld Zeit, bis es verlassen wird; es gilt nur für diesen Entwurf. */
   const [zeitRoh, setZeitRoh] = useState<{ id: string | null; text: string } | null>(null);
   const [bearbeitet, setBearbeitet] = useState<Seite | null>(null);
-  const [fehler, setFehler] = useState<{ feld: SchreibFeld; text: string } | null>(null);
+  /** Was beim Betreten in „Von“ oder „An“ stand: Nur ein neuer Wert gilt als verwendet. */
+  const vorher = useRef<string | undefined>(undefined);
+  const [fehler, setFehler] = useState<Fehler | null>(null);
   const [isUnterwegs, setIsUnterwegs] = useState(false);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Rendern. */
   const unterwegs = useRef(false);
@@ -91,10 +110,13 @@ export function useSchreibzeile({
   const isZeitOffen = zeitRoh !== null && zeitRoh.id === id;
 
   const focus = (feld: SchreibFeld) => felder.current[feld]?.focus({ preventScroll: true });
+  const showFehler = useEffectEvent(({ feld, isAbgelehnt }: Fehler) => {
+    if (!isAbgelehnt || isFokusFrei()) focus(feld);
+  });
   // Ein Feld kann erst mit diesem Fehler dazukommen.
   useEffect(() => {
-    if (fehler) felder.current[fehler.feld]?.focus({ preventScroll: true });
-  }, [fehler, felder]);
+    if (fehler) showFehler(fehler);
+  }, [fehler]);
 
   const change = (
     neu: Partial<Omit<EntwurfWerte, 'metadaten'>> & { metadaten?: MetadatenWerte },
@@ -141,6 +163,13 @@ export function useSchreibzeile({
       (a) => a.eintrag.client_id === kennung,
     );
 
+  /** Ein übernommenes Von oder An steht danach unter „Zuletzt verwendet“, wie aus dem ETB. */
+  const learnSeite = () => {
+    if (!bearbeitet || metadaten[bearbeitet] === vorher.current) return;
+    vorher.current = metadaten[bearbeitet];
+    merkeZuletzt(KONTEXT_FUNKRUFNAME, vorher.current);
+  };
+
   const halt = (feld: SchreibFeld, text: string) => setFehler({ feld, text });
 
   const submit = async () => {
@@ -182,6 +211,8 @@ export function useSchreibzeile({
       darfImEinsatzErfassen(einsatz, 'meldungen') &&
       auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
     const jetztIso = serverJetzt().toISOString();
+    // Strg+Enter sendet auch aus „Von“, ohne es zu verlassen.
+    learnSeite();
     unterwegs.current = true;
     setIsUnterwegs(true);
     setFehler(null);
@@ -208,7 +239,7 @@ export function useSchreibzeile({
       // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
       if (e instanceof ApiError && e.status === 409) await entwuerfe.entwurfNeuAusweisen(id);
       const grund = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
-      setFehler({ feld: 'text', text: grund });
+      setFehler({ feld: 'text', text: grund, isAbgelehnt: true });
       if (!felder.current.text) melde({ text: grund });
     } finally {
       unterwegs.current = false;
@@ -219,7 +250,13 @@ export function useSchreibzeile({
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
-  const stand: SchreibStand = inhalt.trim() ? 'text' : istLeer(werte) ? 'leer' : 'begonnen';
+  const stand: SchreibStand = fehler?.isAbgelehnt
+    ? 'abgelehnt'
+    : inhalt.trim()
+      ? 'text'
+      : istLeer(werte)
+        ? 'leer'
+        : 'begonnen';
 
   return {
     isGeladen: entwurf !== undefined,
@@ -259,9 +296,15 @@ export function useSchreibzeile({
     enter: (feld: SchreibFeld | 'art') => {
       // Im Text steht der Fokus nach dem Eintragen von selbst; dort schiebt erst das Schreiben sie weg.
       if (feld !== 'text') dismissQuittung?.();
-      if (feld === 'von' || feld === 'an') setBearbeitet(feld);
+      if (feld === 'von' || feld === 'an') {
+        setBearbeitet(feld);
+        vorher.current = metadaten[feld];
+      }
     },
-    leave: () => setBearbeitet(null),
+    leave: () => {
+      learnSeite();
+      setBearbeitet(null);
+    },
     focus,
     submit,
   };
