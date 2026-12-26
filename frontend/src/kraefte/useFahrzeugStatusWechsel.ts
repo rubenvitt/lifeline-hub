@@ -2,9 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
 import { einsatzKeys } from '../api/queryKeys';
-import type { EinsatzFahrzeug, FahrzeugStatus } from '../api/types';
+import type { EinsatzFahrzeug, FahrzeugPatchAntwort, FahrzeugStatus } from '../api/types';
 import type { StatusOption } from '../components/StatusWahl';
-import { useFeldKonflikt } from '../components/useFeldKonflikt';
+import {
+  useFeldKonflikt,
+  type FremderWert,
+  type KonfliktFrage,
+} from '../components/useFeldKonflikt';
 import type { ZeilenFehlerSpeicher } from '../components/useZeilenFehler';
 import { fmsStatusOptionen } from './fmsTableauKern';
 import { fahrzeugStatusDarstellung } from './mittelStatus';
@@ -48,9 +52,15 @@ export function useFahrzeugStatusWechsel(
   einsatzId: number,
   katalog: FahrzeugStatus[] | undefined,
   zeilen: Pick<ZeilenFehlerSpeicher<number>, 'beginne' | 'melde'>,
+  /** Rückfrage und Quittung an anderer Stelle als im Fenster und in der Meldung. */
+  eigen?: {
+    frage: (fremd: FremderWert, efId: number) => ReturnType<KonfliktFrage>;
+    quittiere: (antwort: FahrzeugPatchAntwort) => void;
+  },
 ) {
   const qc = useQueryClient();
-  const quittiereStatus = useFahrzeugStatusQuittung(einsatzId, katalog);
+  const zeigeQuittung = useFahrzeugStatusQuittung(einsatzId, katalog);
+  const quittiereStatus = eigen?.quittiere ?? zeigeQuittung;
   const konflikt = useFeldKonflikt();
   const mutation = useOptimistischesZeilenUpdate<
     EinsatzFahrzeug,
@@ -134,8 +144,11 @@ export function useFahrzeugStatusWechsel(
             optionen.find((o) => o.wert === frisch.status_id)?.label ??
             frisch.status_label ??
             undefined,
+          // Wer es war, trägt das Fahrzeug nicht. Das Fenster der alten Seiten nennt auch die Zeit nicht.
+          vermerk: eigen && frisch.status_seit ? { at: frisch.status_seit } : undefined,
         },
       text: String,
+      frage: eigen && ((fremd) => eigen.frage(fremd, ef.id)),
     })
       .catch((e: unknown) => zeilen.melde(ef.id, e, 'Status nicht geändert'))
       .finally(() => {
