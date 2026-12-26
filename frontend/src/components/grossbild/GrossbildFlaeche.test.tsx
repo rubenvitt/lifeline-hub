@@ -230,7 +230,7 @@ describe('GrossbildFlaeche (LLH-1747, Spec `grossbild-ansicht`)', () => {
     expect(verbindung()).toHaveTextContent('Verbindung getrennt');
     // Bei einem Netzfehler bleibt der Strom endlos im Aufbau, „lost“ kommt nie.
     act(() => setzeLiveStatusFuerTest('connecting'));
-    expect(verbindung()).toHaveTextContent('Verbindung wird wiederhergestellt');
+    expect(verbindung()).toHaveTextContent('Verbindung wird aufgebaut');
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       act(() => {

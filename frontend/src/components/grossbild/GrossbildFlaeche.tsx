@@ -32,7 +32,7 @@ export const GROSSBILD_EBENE = 1050;
 function verbindungsText(online: boolean, live: LiveVerbindungsStatus): string | null {
   if (!online) return 'Ohne Netz';
   if (live === 'lost') return 'Verbindung getrennt';
-  if (live === 'connecting') return 'Verbindung wird wiederhergestellt';
+  if (live === 'connecting') return 'Verbindung wird aufgebaut';
   return null;
 }
 
@@ -68,7 +68,7 @@ function countText(n: number, eins: string, viele: string): string {
  * Die Alarmzone verdeckt das Vollbild. Darum nennt die Kopfzeile ihre Einträge als Zahl, ohne Titel:
  * die Fläche steht vor allen im Raum (D6). Ebenso verdeckt sie die Verbindungsanzeige der
  * Kopfleiste: ohne Netz, bei getrenntem oder sich wieder aufbauendem Live-Kanal steht das in
- * Achtungsrolle („Ohne Netz“, „Verbindung getrennt“, „… wird wiederhergestellt“), damit
+ * Achtungsrolle („Ohne Netz“, „Verbindung getrennt“, „… wird aufgebaut“), damit
  * niemand alte Zahlen für aktuell hält (Review vor dem PR).
  */
 export default function GrossbildFlaeche({

@@ -329,8 +329,8 @@ type SyncZustand =
  * `idle` ist der Zustand VOR dem ersten Verbindungsversuch — im Einsatz „verbinde", nie
  * „getrennt", sonst meldete jeder Kaltstart Alarm. `connecting` meldet `live/liveVerbindung.ts`
  * dagegen erst nach der Schonfrist, für einen Wiederaufbau wie für einen ersten Aufbau, der nicht
- * öffnet, und bei Netzfehlern endlos: „wiederaufbau“ ist eine Störung mit Wort (Review LLH-1726), und vorgemerkte Aktionen
- * stehen beim Start vor dem wortlosen Aufbau.
+ * öffnet, und bei Netzfehlern endlos: „wiederaufbau“ ist eine Störung mit Wort (Review LLH-1726),
+ * und vorgemerkte Aktionen stehen beim Start vor dem wortlosen Aufbau.
  */
 export function syncZustand(eingabe: {
   online: boolean;
@@ -379,7 +379,7 @@ export const SYNC_DARSTELLUNG: Record<Exclude<SyncZustand, 'ruhe'>, SyncDarstell
   },
   wiederaufbau: {
     wort: 'VERBINDE',
-    satz: () => 'Live-Verbindung wird wiederhergestellt',
+    satz: () => 'Live-Verbindung wird aufgebaut',
     farbe: farbenDunkel.achtung,
     getrennt: false,
   },
