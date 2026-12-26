@@ -139,7 +139,12 @@ export const measureFestes = (page: Page) =>
     if (!oben) throw new Error('Festes: .ll-rahmen-oben fehlt oder ist leer');
     if (!unten) throw new Error('Festes: .ll-rahmen-unten fehlt');
     // Die eigene Reihe der Quittung liegt über den Bereichen und gehört nicht zu ihrer Höhe.
-    const quittung = kasten('.ll-rahmen-quittung:not(:has(> [data-leer]))');
+    // Nur angesagt, solange eine Akte offen ist (`Rahmen.css`), nimmt sie dem Bild nichts.
+    const reihe = document.querySelector('.ll-rahmen-quittung:not(:has(> [data-leer]))');
+    const quittung =
+      reihe && getComputedStyle(reihe).clipPath === 'none'
+        ? reihe.getBoundingClientRect()
+        : undefined;
     return (
       (kasten('[data-lfh="uebung-band"]')?.height ?? 0) +
       oben +
