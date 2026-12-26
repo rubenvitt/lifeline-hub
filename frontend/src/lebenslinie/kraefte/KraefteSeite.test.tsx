@@ -410,6 +410,37 @@ describe('Eine Abfrage hängt', () => {
     expect(offenes()).toHaveAttribute('data-platz');
   });
 
+  it('Nachforderungen: Der Sprung zum Abschnitt wartet nicht auf sie, der zum Erwarteten schon', async () => {
+    vi.mocked(listeNachforderungen).mockImplementation(nie);
+    const { unmount } = renderSeite('kraefteuebersicht?filter_abschnitt=11');
+    await name('San-Zug');
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    unmount();
+    renderSeite('kraefteuebersicht?erwartet=1');
+    await name('San-Zug');
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?erwartet=1');
+  });
+
+  it('beim Neuladen einer Nebenliste: „Offen“ geht nicht auf, und die Zeile bleibt stehen', async () => {
+    vi.mocked(holeRueckmeldungen).mockRejectedValue(new ApiError(500, 'weg'));
+    renderSeite();
+    await name('San-Zug');
+    const taste = await screen.findByRole('button', { name: 'Noch einmal laden' });
+    expect(zustandszeilen()).toEqual(['Rückmeldungen: nicht geladen']);
+    let antworte = () => {};
+    vi.mocked(holeRueckmeldungen).mockReturnValue(
+      new Promise((r) => (antworte = () => r(KEINE_RUECKMELDUNGEN))),
+    );
+    await userEvent.click(taste);
+    await waitFor(() => expect(zustandszeilen()).toEqual(['Rückmeldungen: lädt']));
+    expect(offenes()).toBeNull();
+    expect(taste).toHaveAttribute('aria-busy', 'true');
+    act(() => antworte());
+    expect(await screen.findByText('Rückmeldungen: geladen')).toBeInTheDocument();
+    expect(taste).not.toBeInTheDocument();
+    expect(offenes()).toBeNull();
+  });
+
   // Ohne Einheiten sähe es aus, als stünde nirgends jemand.
   describe('und die Einheiten laden nach einem Fehler neu', () => {
     const nochEinmal = async () =>
@@ -606,7 +637,13 @@ describe('Tafel', () => {
       ]),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Noch einmal laden' }));
-    await waitFor(() => expect(zustandszeilen()).toEqual([]));
+    await waitFor(() =>
+      expect(zustandszeilen()).toEqual([
+        'Fahrzeuge: geladen',
+        'Aufträge: geladen',
+        'Rückmeldungen: geladen',
+      ]),
+    );
     expect((await name('San-Zug')).closest('li')).toHaveTextContent('ohne Auftrag');
   });
 

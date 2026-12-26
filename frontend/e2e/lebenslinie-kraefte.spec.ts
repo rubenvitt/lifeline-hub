@@ -603,6 +603,41 @@ for (const u of [
   });
 
 for (const u of [
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+] satisfies Umstaende[])
+  test(`„Noch einmal laden“ für eine Nebenliste rückt die Tafel nicht: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    let isKaputt = true;
+    let antworte = () => {};
+    const frei = new Promise<void>((r) => (antworte = r));
+    await page.route('**/reports/check-ins', async (route) => {
+      if (isKaputt) return route.fulfill({ status: 500, json: {} });
+      await frei;
+      await route.fulfill({
+        json: { abschnitte: [], einheiten: [], frist_min: 120, seit_eintreffen: [] },
+      });
+    });
+    await ladeInUmstaenden(page, kraefte(breit), u);
+    await expect(einheit(page, 'Trupp 1')).toBeVisible();
+    const taste = page.getByRole('button', { name: 'Noch einmal laden' });
+    await expect(taste).toBeVisible();
+    const zeile = page.locator('.ll-kraefte-zeile .ll-zustandszeile');
+    // Es bleibt wirklich leer: Hier ist nichts offen, was Platz bräuchte.
+    await expect(page.getByRole('heading', { name: /^Offen/ })).toHaveCount(0);
+    const oberkante = async () => (await page.locator('.ll-kraefte .ll-tafel').boundingBox())!.y;
+    const vorher = await oberkante();
+    isKaputt = false;
+    await taste.click();
+    await expect(zeile).toHaveText('Rückmeldungen: lädt');
+    expect(await oberkante()).toBe(vorher);
+    antworte();
+    await expect(zeile).toHaveText('Rückmeldungen: geladen');
+    expect(await oberkante()).toBe(vorher);
+  });
+
+for (const u of [
   { breite: 390, hand: 'hand', licht: 'nacht' },
   { breite: 1280, hand: 'handschuh', licht: 'tag' },
   { breite: 1440, hand: 'maus', licht: 'daemmerung' },

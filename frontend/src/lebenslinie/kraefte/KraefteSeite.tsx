@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -104,7 +104,12 @@ function useTafelAdresse(einsatzId: number) {
 
 type Fenster = 'bilden' | 'personal' | 'fahrzeuge';
 
-const ZUSTAND = { fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
+const ZUSTAND = {
+  fehler: 'nichtGeladen',
+  gesperrt: 'keineFreigabe',
+  laden: 'laedt',
+  daten: 'geladen',
+} as const;
 
 function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { id: einsatzId } = einsatz;
@@ -163,7 +168,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   ].includes('laden');
   // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
   // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
-  const { steht, isSpaet } = useTafelSteht(
+  const { steht, isSpaet, isFertig } = useTafelSteht(
     einheitenZustand !== 'laden',
     !isOffenesLadend && lage.abschnitteZustand !== 'laden',
   );
@@ -176,7 +181,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const isOhneEinheit =
     einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
   // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
-  useSprung(steht && lage.abschnitteZustand !== 'laden' && lage.erwartetZustand !== 'laden');
+  useSprung(steht && lage.abschnitteZustand !== 'laden', lage.erwartetZustand !== 'laden');
 
   // Eine Frage, deren Daten fehlen, dämpft nichts: Sonst sähe es aus, als träfe sie niemanden.
   const nichtEingeteilt = tafel.ohne.nichtEingeteilt;
@@ -319,7 +324,18 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ],
   };
 
+  const zustandsreihe = useRef<HTMLDivElement>(null);
+  /** Was „Noch einmal laden“ angestoßen hat. Seine Zeilen bleiben stehen, damit die Tafel nicht rückt. */
+  const [nachgeladen, setNachgeladen] = useState<{ namen: string[]; hoehe: number } | null>(null);
   const ladeNeu = () => {
+    setNachgeladen(
+      hatTafel
+        ? {
+            namen: fehlend.map(([text]) => text),
+            hoehe: zustandsreihe.current?.getBoundingClientRect().height ?? 0,
+          }
+        : null,
+    );
     if (gescheitert) wiederholen();
     // Nur, was frei ist: `refetch` fragt auch eine abgeschaltete Liste ab.
     if (frei.einheiten) void lage.einheitenQuery.refetch();
@@ -331,6 +347,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     if (frei.meldungen) void lage.rueckmeldungenQuery.refetch();
     if (frei.nachforderungen) void lage.nachforderungenQuery.refetch();
   };
+  const hatTafel = steht && einheitenZustand === 'daten';
   const fehlend = (
     [
       ['Einheiten', einheitenZustand],
@@ -343,7 +360,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       ['Nachforderungen', lage.erwartetZustand],
     ] as const
   ).filter(
-    (f): f is [(typeof f)[0], 'fehler' | 'gesperrt'] => f[1] === 'fehler' || f[1] === 'gesperrt',
+    ([text, z]) =>
+      z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen?.namen.includes(text)),
   );
 
   const offene =
@@ -375,9 +393,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       </span>
     ) : (
       <Zustandszeile
-        zustand={
-          isLadend || !frageZustand || frageZustand === 'laden' ? 'laedt' : ZUSTAND[frageZustand]
-        }
+        zustand={isLadend || !frageZustand ? 'laedt' : ZUSTAND[frageZustand]}
         text={eineFrage ? FRAGE_TEXT[eineFrage] : 'Mit Hinweisen'}
       />
     );
@@ -387,7 +403,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       <KraefteZuerst
         einsatzId={einsatzId}
         offen={offen}
-        laedt={isLadend || isOffenesLadend}
+        laedt={isLadend || (isOffenesLadend && !isFertig)}
         haeltPlatz={isSpaet}
         kopf={kopf}
         abloesungFrei={freiVon('abloesung')}
@@ -433,12 +449,18 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         />
       )}
       {fehlend.length > 0 && (
-        <div className="ll-kraefte-zeile">
+        <div
+          ref={zustandsreihe}
+          className="ll-kraefte-zeile"
+          style={hatTafel && nachgeladen ? { minHeight: nachgeladen.hoehe } : undefined}
+        >
           {fehlend.map(([text, zustand]) => (
             <Zustandszeile key={text} zustand={ZUSTAND[zustand]} text={text} />
           ))}
-          {fehlend.some(([, z]) => z === 'fehler') && (
-            <Taste onClick={ladeNeu}>Noch einmal laden</Taste>
+          {fehlend.some(([, z]) => z === 'fehler' || z === 'laden') && (
+            <Taste laeuft={!fehlend.some(([, z]) => z === 'fehler')} onClick={ladeNeu}>
+              Noch einmal laden
+            </Taste>
           )}
         </div>
       )}

@@ -100,7 +100,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     zeigen“, nie die Tafel. „Änderungen übernehmen“ ist immer zu sehen und zu treffen.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
     höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Fehlen die Einheiten selbst, auch beim
-    Neuladen nach einem Fehler, steht das Gerippe. Danach sagt nur die Stelle „lädt“,
+    Neuladen nach einem Fehler, steht das Gerippe. „Noch einmal laden“ einer anderen Liste rückt nichts:
+    Ihre Zeile bleibt mit „lädt“ und „geladen“ stehen. Danach sagt nur die Stelle „lädt“,
     die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
     nichts offen ist.
   - **Die Zeilen oben und die Fragen zählen dasselbe:** wer passt, kommt aus `werteFragen`

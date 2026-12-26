@@ -13,12 +13,16 @@ export function useTafelSteht(hasEinheiten: boolean, isAllesDa: boolean) {
   const [steht, setSteht] = useState(false);
   /** Es fehlte noch etwas, als die Tafel schon stand. */
   const [isSpaet, setIsSpaet] = useState(false);
+  /** Seit sie steht, war einmal alles da. Lädt danach etwas neu, hält niemand mehr Platz dafür frei. */
+  const [isFertig, setIsFertig] = useState(false);
   if (steht && !hasEinheiten) {
     setSteht(false);
     setIsSpaet(false);
+    setIsFertig(false);
   }
   if (!steht && hasEinheiten && isAllesDa) setSteht(true);
-  if (steht && hasEinheiten && !isAllesDa && !isSpaet) setIsSpaet(true);
+  if (steht && hasEinheiten && isAllesDa && !isFertig) setIsFertig(true);
+  if (steht && hasEinheiten && !isAllesDa && !isSpaet && !isFertig) setIsSpaet(true);
 
   useEffect(() => {
     if (steht || !hasEinheiten) return;
@@ -26,5 +30,5 @@ export function useTafelSteht(hasEinheiten: boolean, isAllesDa: boolean) {
     return () => clearTimeout(uhr);
   }, [steht, hasEinheiten]);
 
-  return { steht, isSpaet };
+  return { steht, isSpaet, isFertig };
 }
