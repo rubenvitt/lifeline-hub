@@ -40,7 +40,13 @@ import { Einsatzmenue } from './Einsatzmenue';
 import { Kopf } from './Kopf';
 import { Modulblatt } from './Modulblatt';
 import { MehrAmHandy } from './MehrAmHandy';
-import { bereichVon, buildBereiche, isNeueSeite, type BereichKey } from './navigation';
+import {
+  bereichVon,
+  buildBereiche,
+  currentPunkt,
+  isNeueSeite,
+  type BereichKey,
+} from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
@@ -133,6 +139,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
     vorrat: isOhneVerbindung ? queryClient : null,
   });
   const aktuell = bereichVon(kern.bereich);
+  const punkt = currentPunkt(bereiche, modul);
   const offen = blatt?.art === 'module' ? (blatt.bereich ?? aktuell) : null;
   const isZeitlinienSeite = hasZeitlinie(pathname);
   const { isMitLinie, ort } = planeUnten({
@@ -246,7 +253,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                       bereiche={bereiche}
                       form={!istSchmal ? 'alle' : isHandschuhAmHandy ? 'wahl' : 'einer'}
                       start={offen}
-                      modul={modul?.key ?? null}
+                      modul={punkt?.key ?? null}
                       einrichtung={einrichtung}
                       onHelferAlarm={darfHelfer ? () => setHasHelferAlarm(true) : undefined}
                       onNavigate={go}
@@ -286,7 +293,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                   hand={hand}
                   bereiche={bereiche}
                   aktuell={aktuell}
-                  modul={modul && { key: modul.key, text: modul.label }}
+                  modul={punkt}
                   isBlattOffen={offen !== null}
                   onBlatt={toggleModule}
                   onNavigate={go}

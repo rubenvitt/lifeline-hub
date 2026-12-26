@@ -194,6 +194,13 @@ test('Öffnen und Schließen der Akte lässt die Tafel stehen und gibt den Fokus
   await name.click();
   const akte = page.locator('.ll-akte');
   await expect(akte).toContainText('Einheit 40');
+  // Tafel und Akte sind eine Seite an zwei Adressen: In der Ortszeile bleibt es „Kräfte“.
+  const module = page.getByRole('navigation', { name: 'Module', exact: true });
+  await expect(module.getByRole('link', { name: 'Kräfte' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(module.getByText('Einheiten')).toHaveCount(0);
   await akte.getByRole('button', { name: 'Schließen' }).click();
   await expect(akte).toHaveCount(0);
   await expect(name).toBeFocused();

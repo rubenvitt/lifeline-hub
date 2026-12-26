@@ -4,7 +4,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { saveKategorieModul } from '../../einsatz/kategorieModul';
 import { modulRegistry } from '../../einsatz/modulRegistry';
 import { freigabenFixture } from '../../test/fixtures';
-import { bereichVon, buildBereiche, kurzeZahl, isNeueSeite } from './navigation';
+import { bereichVon, buildBereiche, currentPunkt, kurzeZahl, isNeueSeite } from './navigation';
 
 const build = (mehr: Partial<Parameters<typeof buildBereiche>[0]> = {}) =>
   buildBereiche({
@@ -93,6 +93,42 @@ describe('Bereiche und Module', () => {
     expect(punkt(bereiche, 'auftraege')?.isNichtGeladen).toBe(false);
     expect(punkt(bereiche, 'material')?.isNichtGeladen).toBe(true);
     expect(punkt(build(), 'material')?.isNichtGeladen).toBe(false);
+  });
+});
+
+describe('„Einheiten“ neben „Kräfte“', () => {
+  const einheiten = { key: 'einheiten', label: 'Einheiten' };
+
+  it('fehlt, denn beide führen auf dieselbe Seite; „Kräfte“ ist dort das Modul, auf dem man steht', () => {
+    for (const freigaben of [freigabenFixture(), undefined]) {
+      const bereiche = build({ freigaben });
+      expect(punkt(bereiche, 'einheiten')).toBeUndefined();
+      expect(currentPunkt(bereiche, einheiten)).toEqual({
+        key: 'kraefteuebersicht',
+        text: 'Kräfte',
+      });
+    }
+  });
+
+  it.each([{ zugriff: false }, { sichtbar: false, zugriff: false }])(
+    'bleibt, wo „Kräfte“ nicht offen steht: %o',
+    (kraefteuebersicht) => {
+      const bereiche = build({ freigaben: freigabenFixture({ kraefteuebersicht }) });
+      expect(punkt(bereiche, 'einheiten')).toMatchObject({
+        text: 'Einheiten',
+        pfad: '/einsaetze/7/einheiten',
+        gesperrt: undefined,
+      });
+      expect(currentPunkt(bereiche, einheiten)).toEqual({ key: 'einheiten', text: 'Einheiten' });
+    },
+  );
+
+  it('jedes andere Modul bleibt es selbst', () => {
+    expect(currentPunkt(build(), { key: 'material', label: 'Material' })).toEqual({
+      key: 'material',
+      text: 'Material',
+    });
+    expect(currentPunkt(build(), null)).toBeNull();
   });
 });
 
