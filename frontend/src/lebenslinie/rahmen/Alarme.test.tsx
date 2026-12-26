@@ -47,6 +47,7 @@ vi.mock('../../alarm/alarmTon', async (original) => ({
   spieleAlarmTon,
 }));
 
+const am29um = (stunde: number, minute: number) => new Date(2026, 4, 29, stunde, minute);
 const zeit = (minuten: number) => alsBackendZeit(serverJetzt().add(minuten, 'minute'));
 /** Wie die Oberfläche es zeigt: `1902`. */
 const gezeigt = (minuten: number) => serverJetzt().add(minuten, 'minute').local().format('HHmm');
@@ -98,6 +99,8 @@ let verlauf: BenachrichtigungAnzeige[];
 let quittiert: number[];
 
 beforeEach(async () => {
+  // Ein fester Nachmittag: Um Mitternacht stünde vor jeder Uhrzeit von gestern oder morgen der Tag.
+  vi.useFakeTimers({ toFake: ['Date'], now: am29um(14, 0), shouldAdvanceTime: true });
   await queueLeerenFuerTests();
   localStorage.clear();
   sessionStorage.clear();
@@ -150,6 +153,7 @@ beforeEach(async () => {
   );
 });
 afterEach(() => {
+  vi.useRealTimers();
   setzeOnline(true);
   act(() => setzeLiveStatusFuerTest('idle'));
 });
@@ -297,7 +301,12 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
   });
 
-  it('eine eigene Übernahme bietet „Noch dran“ 15, 30, 60 und „Abgeben“', async () => {
+  it.each([
+    ['am Nachmittag', 14, 0, 'übernommen bis 1430'],
+    ['über Mitternacht mit dem Tag', 23, 45, 'übernommen bis 300015'],
+  ])('eine eigene Übernahme bietet „Noch dran“ 15, 30, 60 und „Abgeben“, %s', async (...fall) => {
+    const [, stunde, minute, bis] = fall;
+    vi.useFakeTimers({ toFake: ['Date'], now: am29um(stunde, minute) });
     const verlaengert: number[] = [];
     alarme = [alarm(1)];
     uebernahmen = [uebernahme({ mine: true, role: 'S1' })];
@@ -323,7 +332,7 @@ describe('Blatt „Alarme und Eingänge“', () => {
     ).toEqual(['15 min', '30 min', '60 min']);
     await userEvent.click(within(dran).getByRole('button', { name: '30 min' }));
     await waitFor(() => expect(verlaengert).toEqual([30]));
-    expect(await e.findByText(new RegExp(`bis ${gezeigt(30)}`))).toBeInTheDocument();
+    expect(await e.findByText(bis)).toBeInTheDocument();
     await userEvent.click(e.getByRole('button', { name: 'Abgeben' }));
     expect(await e.findByRole('button', { name: 'Ich übernehme das' })).toBeInTheDocument();
     expect(zeichen()).toHaveAttribute('data-stand', 'offen');
