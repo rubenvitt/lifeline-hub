@@ -141,8 +141,9 @@ function zielOhneRechte(kategorie: KategorieKey, gemerkt: string | null): ModulE
 }
 
 /**
- * „Einheiten“ und „Kräfte“ führen hier auf dieselbe Seite. Wer „Kräfte“ öffnen darf, sieht nur das;
- * sonst bleibt „Einheiten“ der Weg dorthin. Adresse und Suche kennen weiter beide.
+ * „Einheiten“ und „Kräfte“ führen hier auf dieselbe Seite. Wer „Kräfte“ öffnen darf, sieht nur das.
+ * Sonst bleibt „Einheiten“ stehen, führt aber über `pages/EinheitenWeiterleitung.tsx` auch nur in die
+ * Sperre von „Kräfte“. Adresse und Suche kennen weiter beide.
  */
 function isDoppelt(modul: ModulEintrag, freigaben: ModulFreigaben | undefined): boolean {
   if (modul.key !== 'einheiten') return false;

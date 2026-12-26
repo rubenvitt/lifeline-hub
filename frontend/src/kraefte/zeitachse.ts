@@ -199,7 +199,6 @@ export function buildEinstufungen(
   return m;
 }
 
-/** Das Wort der Einstufung, zweiter Kanal neben der Farbe. */
 /** „Im Einsatz“ je Einheit fürs Meldeblatt. Ohne laufende Periode fehlt die Einheit. */
 export function buildImEinsatz(
   perioden: readonly EinheitPerioden[],
@@ -214,6 +213,7 @@ export function buildImEinsatz(
   return m;
 }
 
+/** Das Wort der Einstufung, zweiter Kanal neben der Farbe. */
 export const EINSTUFUNG_WORT: Record<Einstufung['wort'], string> = {
   zu_lang: 'zu lang',
   ruhe_zu_kurz: 'Ruhe zu kurz',
