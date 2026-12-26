@@ -99,11 +99,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     („Zeigt 1 von 11“, „Änderungen übernehmen“), weichen die Zahlen, wo es eng ist auch „Alle
     zeigen“, nie die Tafel. „Änderungen übernehmen“ ist immer zu sehen und zu treffen.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
-    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Fehlen die Einheiten selbst, auch beim
-    Neuladen nach einem Fehler, steht das Gerippe. „Noch einmal laden“ einer anderen Liste rückt nichts:
-    Ihre Zeile bleibt mit „lädt“ und „geladen“ stehen. Danach sagt nur die Stelle „lädt“,
+    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Danach sagt nur die Stelle „lädt“,
     die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
-    nichts offen ist.
+    nichts offen ist. Fehlen die Einheiten selbst, auch beim Neuladen nach einem Fehler, steht das
+    Gerippe. „Noch einmal laden“ einer anderen Liste rückt nichts: Ihre Zeile bleibt mit „lädt“ und
+    „geladen“ stehen.
   - **Die Zeilen oben und die Fragen zählen dasselbe:** wer passt, kommt aus `werteFragen`
     (`kraefte/tafel/fragen.ts`), nie neu gerechnet. Die Zahl einer Frage sind die passenden Blöcke der
     Tafel (`buildFrageStaende`), nicht Mittel oder Restmengen; die stehen im Text der Zeile („2 Fahrzeuge
@@ -301,11 +301,18 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     „Zurücknehmen“ bleibt sie stehen, solange sie auf dem Rand liegt; liegt sie auf der Seite, geht sie
     auch dann, denn der Rückweg bleibt am Eintrag. Kommt sie erst, wenn schon eine Akte offen ist, und
     läge sie dort auf der Seite, wird sie nur angesagt, bis die Akte zu ist (`Rahmen.css`).
-  - **Eine Ablehnung geht nie ungelesen verloren** (`bausteine/Ablehnung.tsx`): Ist ihr Formular schon
-    zu, steht sie im Rahmen, bis jemand sie schließt oder das Formular wieder öffnet; keine Frist, keine
-    Akte und keine Quittung beendet sie. „Öffnen“ führt zum Formular mit seinem Entwurf. Weil sie bleibt,
+  - **Eine Ablehnung geht nicht ungelesen verloren, solange der Rahmen des Einsatzes steht**
+    (`bausteine/Ablehnung.tsx`): Ist ihr Formular schon zu, steht sie im Rahmen, bis jemand sie schließt,
+    das Formular wieder öffnet oder dieselbe Eingabe doch gelingt; keine Frist, keine andere Akte und
+    keine andere Quittung beendet sie. „Öffnen“ führt zum Formular mit seinem Entwurf. Weil sie bleibt,
     nimmt sie eigenen Platz über der Zeitlinie. Es steht die neueste, nach „Schließen“ die nächste. Die
     Schreibzeile hat ihren eigenen Weg.
+    - Gelesen ist sie im Formular erst nach einer Sekunde, in der es vorn stand (`useFormular`): Hinter
+      den Alarmen und im verdeckten Fenster zählt die Zeit nicht.
+    - Nie stehen „eingetragen“ und „nicht eingetragen“ für denselben Vorgang nebeneinander: Ein Formular
+      ruft `beginSenden` vor jedem Senden und `meldeErfolg` beim Gelingen.
+    - Grenze: Beim Wechsel in einen anderen Einsatz und auf dem Weg aus dem Einsatz endet jede Ablehnung
+      mit dem Rahmen, auch eine, die noch dasteht. Kommt die Antwort erst danach, sagt es niemand.
   - **Sie ist eine Reihe hoch.** Ein langer Text endet mit „…“ und wird ganz vorgelesen; was länger gilt
     als zehn Sekunden, steht deshalb noch an einem anderen Ort. Am Handy ist die Reihe zu schmal: Dort
     bricht der Text um und wächst nach oben über die Seite, außer er steht schon woanders ganz
