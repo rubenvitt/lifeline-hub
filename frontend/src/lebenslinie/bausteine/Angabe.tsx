@@ -13,6 +13,7 @@ import { IconSchloss } from '../../icons';
 import { AkteEntwurfContext, WIRD_GESPEICHERT } from './akteEntwurf';
 import { Feld } from './Feld';
 import { useIsLetzteEingabe } from './letzteEingabe';
+import { Nummern } from './Nummern';
 import { Taste } from './Taste';
 import { Wahl } from './Wahl';
 import './Angabe.css';
@@ -71,7 +72,8 @@ interface Eingabe {
 
 const OHNE_ANGABE = 'ohne Angabe';
 
-function konfliktText({ von, um }: FremderStand, wert: string): string {
+/** „Von Meyer um 1412 geändert: Nord“ */
+export function konfliktText({ von, um }: Pick<FremderStand, 'von' | 'um'>, wert: string): string {
   const teile = [von && `von ${von}`, um && `um ${um}`].filter(Boolean).join(' ');
   const satz = `${teile || 'inzwischen'} geändert: ${wert}`;
   return satz[0].toUpperCase() + satz.slice(1);
@@ -222,7 +224,7 @@ export function Angabe({
   return (
     <div ref={huelle} className="ll-angabe">
       <span id={`${id}-name`} className="ll-angabe-name">
-        {name}
+        <Nummern>{name}</Nummern>
       </span>
       <span className="ll-angabe-platz">
         <button

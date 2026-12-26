@@ -1,0 +1,741 @@
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Einheit, EinsatzFahrzeug, Fahrzeug, FahrzeugStatus } from '../../api/types';
+import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../../components/ungewoehnlichRiegel';
+import { rechteFuer } from '../../test/rechte';
+import { server } from '../../test/server';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
+import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SeiteProvider } from '../rahmen/SeiteContext';
+import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
+import KraefteSeite from './KraefteSeite';
+
+/**
+ * Was an einer Einheit gleich von der Tafel aus geht: verschieben, den Status setzen, entlassen. Der
+ * Server ist ein kleiner Stand hinter msw, damit auch zählt, was gesendet wird.
+ */
+
+vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
+
+const KATALOG = [
+  { id: 2, label: 'Frei auf Wache', fms_anker: 2, kategorie: 'verfuegbar', sortier: 1 },
+  { id: 3, label: 'Auf Anfahrt', fms_anker: 3, kategorie: 'gebunden', sortier: 2 },
+  { id: 4, label: 'Am Einsatzort', fms_anker: 4, kategorie: 'gebunden', sortier: 3 },
+] as FahrzeugStatus[];
+
+const fahrzeug = (id: number, funkrufname: string, einheit_id: number, status_id: number | null) =>
+  ({
+    id,
+    einsatz_id: 7,
+    fahrzeug_id: 100 + id,
+    funkrufname,
+    einheit_id,
+    status_id,
+    status_label: KATALOG.find((s) => s.id === status_id)?.label ?? null,
+    status_kategorie: KATALOG.find((s) => s.id === status_id)?.kategorie ?? null,
+  }) as unknown as EinsatzFahrzeug;
+
+let einheiten: Einheit[];
+let aufgeloeste: Einheit[];
+let fahrzeuge: EinsatzFahrzeug[];
+let bestand: Pick<Fahrzeug, 'id' | 'dienststatus'>[];
+let einsatz: typeof EINSATZ;
+/** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
+let gesendet: [string, unknown][];
+/** Steht das nächste Schreiben an, wartet es auf `weiter`. */
+let halt: Promise<void> | null;
+
+const API = '/api/incidents/7';
+const veraltet = () => HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 });
+const note = async (request: Request) => {
+  const text = await request.text();
+  gesendet.push([
+    `${request.method} ${new URL(request.url).pathname.slice(API.length + 1)}`,
+    text ? JSON.parse(text) : null,
+  ]);
+  if (halt) await halt;
+  return text ? JSON.parse(text) : null;
+};
+const stop = () => {
+  let weiter!: () => void;
+  halt = new Promise((r) => (weiter = r));
+  return () => {
+    halt = null;
+    weiter();
+  };
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  gesendet = [];
+  halt = null;
+  einsatz = EINSATZ;
+  einheiten = [
+    einheit(1, 'San-Zug', 10),
+    einheit(2, 'Betreuungsgruppe', 11),
+    einheit(3, 'Logistiktrupp', null),
+    einheit(4, 'Trupp Süd', null, { ueber_einheit_id: 1 }),
+  ];
+  aufgeloeste = [];
+  fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 2), fahrzeug(21, 'Musterstadt 83-2', 1, 4)];
+  bestand = [
+    { id: 120, dienststatus: 'in_dienst' },
+    { id: 121, dienststatus: 'in_dienst' },
+  ];
+  server.use(
+    http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
+    http.get('/api/user-settings', () => HttpResponse.json({ eintraege: {} })),
+    http.get(API, () => HttpResponse.json(einsatz)),
+    http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture())),
+    http.get(`${API}/settings`, () => HttpResponse.json({ auto_etb_eintraege: 1 })),
+    http.get(`${API}/sectors`, () =>
+      HttpResponse.json([
+        abschnitt(10, 'Sanitätsdienst'),
+        abschnitt(11, 'Betreuung'),
+        abschnitt(12, 'Nord', { ueber_abschnitt_id: 11 }),
+        abschnitt(13, 'Bereitstellung'),
+      ]),
+    ),
+    http.get(`${API}/units`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? aufgeloeste : einheiten),
+    ),
+    http.get(`${API}/vehicles`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? [] : fahrzeuge),
+    ),
+    http.get(`${API}/personnel`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? [] : [person(1, 1), person(2, 1)]),
+    ),
+    http.get(`${API}/reports/check-ins`, () => HttpResponse.json(KEINE_RUECKMELDUNGEN)),
+    http.get(`${API}/:segment/timeline/limits`, () =>
+      HttpResponse.json({ max_dienst_minuten: 720, min_ruhe_minuten: 480 }),
+    ),
+    http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)),
+    http.get('/api/vehicles', () => HttpResponse.json(bestand)),
+    http.patch(`${API}/units/:eid`, async ({ request, params }) => {
+      const { erwartet, ...patch } = await note(request);
+      const e = einheiten.find((x) => x.id === Number(params.eid))!;
+      const alt = e as unknown as Record<string, unknown>;
+      if (Object.entries(erwartet ?? {}).some(([k, v]) => (alt[k] ?? null) !== v))
+        return veraltet();
+      einheiten = einheiten.map((x) => (x === e ? { ...x, ...patch } : x));
+      return HttpResponse.json({ ...e, ...patch });
+    }),
+    http.patch(`${API}/vehicles/:id`, async ({ request, params }) => {
+      const { status_id, erwartet } = await note(request);
+      const f = fahrzeuge.find((x) => x.id === Number(params.id))!;
+      if (erwartet && erwartet.status_id !== (f.status_id ?? null)) return veraltet();
+      const neu = { ...fahrzeug(f.id, f.funkrufname, f.einheit_id!, status_id) };
+      fahrzeuge = fahrzeuge.map((x) => (x === f ? neu : x));
+      return HttpResponse.json({
+        ...neu,
+        status_ruecknahme: { status_id, vorher_status_id: f.status_id, gesetzt_at: 'x' },
+      });
+    }),
+    http.post(`${API}/vehicles/:id/status/undo`, async ({ request, params }) => {
+      const { vorher_status_id } = await note(request);
+      const f = fahrzeuge.find((x) => x.id === Number(params.id))!;
+      const neu = fahrzeug(f.id, f.funkrufname, f.einheit_id!, vorher_status_id);
+      fahrzeuge = fahrzeuge.map((x) => (x === f ? neu : x));
+      return HttpResponse.json(neu);
+    }),
+    // Was die Tafel sonst noch liest, ist leer.
+    http.get('/api/*', () => HttpResponse.json([])),
+  );
+});
+afterEach(() => {
+  setzeOnline(true);
+  vi.useRealTimers();
+});
+
+function Umgebung() {
+  client = useQueryClient();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p data-testid="adresse">{pathname + search}</p>
+      <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
+    </>
+  );
+}
+let client: QueryClient;
+const renderSeite = (suche = '?einheit=1') =>
+  renderMitProviders(
+    <ThemeModeProvider>
+      <SeiteProvider isNeu>
+        <QuittungProvider>
+          <Umgebung />
+          <Routes>
+            <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+          </Routes>
+        </QuittungProvider>
+      </SeiteProvider>
+    </ThemeModeProvider>,
+    { route: `/einsaetze/7/kraefteuebersicht${suche}` },
+  );
+
+const akte = (titel = 'San-Zug') => screen.findByRole('complementary', { name: titel });
+const knopf = async (name: string | RegExp, in_?: HTMLElement) =>
+  within(in_ ?? (await akte())).findByRole('button', { name });
+const spalte = (name: string) => screen.getByRole('region', { name });
+const quittung = () => screen.getByRole('status', { name: 'Quittung' });
+const druecke = async (name: string | RegExp, in_?: HTMLElement) =>
+  userEvent.click(await knopf(name, in_));
+/** Öffnet die Akte und die Wahl des Ziels. */
+const waehleZiel = async (titel = 'San-Zug') => {
+  await druecke('Verschieben', await akte(titel));
+  return akte(`${titel} verschieben`);
+};
+const ziel = (a: HTMLElement, name: string) => within(a).getByRole('radio', { name });
+const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+describe('Eine Einheit verschieben', () => {
+  it('Verschieben, Ziel antippen, fertig: Sie steht sofort dort, und der Rückweg steht am Eintrag', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    const weiter = stop();
+    await userEvent.click(ziel(wahl, 'Betreuung'));
+    expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    expect(gesendet).toEqual([
+      ['PATCH units/1', { abschnitt_id: 11, erwartet: { abschnitt_id: 10 } }],
+    ]);
+    const a = await akte();
+    expect(a).toHaveTextContent('San-Zug → Betreuung');
+    await druecke('Zurücknehmen', a);
+    await waitFor(() =>
+      expect(
+        within(spalte('Sanitätsdienst')).getByRole('button', { name: 'San-Zug' }),
+      ).toBeVisible(),
+    );
+    expect(gesendet[1]).toEqual([
+      'PATCH units/1',
+      { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
+    ]);
+    expect(a).not.toHaveTextContent('→');
+    expect(quittung()).toHaveTextContent('Zurückgenommen: San-Zug → Betreuung');
+  });
+
+  it('auf der Tafel ist jeder Kopf ein Ziel, auch der eines leeren Abschnitts und eines Unterabschnitts', async () => {
+    renderSeite();
+    await waehleZiel();
+    for (const name of ['Betreuung', 'Bereitstellung'])
+      expect(within(spalte(name)).getByRole('button', { name })).toBeEnabled();
+    expect(
+      within(spalte('Neu / ohne Abschnitt')).getByRole('button', { name: 'Neu / ohne Abschnitt' }),
+    ).toBeEnabled();
+    expect(spalte('Sanitätsdienst')).toHaveTextContent('steht schon hier');
+    expect(
+      within(spalte('Sanitätsdienst')).queryByRole('button', { name: 'Sanitätsdienst' }),
+    ).toBeNull();
+    await userEvent.click(within(spalte('Betreuung')).getByRole('button', { name: 'Nord' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0][1]).toMatchObject({ abschnitt_id: 12 });
+    // Danach sind es wieder Überschriften.
+    expect(within(spalte('Bereitstellung')).queryByRole('button')).toBeNull();
+  });
+
+  it('ein Block auf der Tafel nimmt sie unter sich', async () => {
+    renderSeite();
+    await waehleZiel();
+    await userEvent.click(
+      within(spalte('Betreuung')).getByRole('button', { name: 'Betreuungsgruppe' }),
+    );
+    await waitFor(() =>
+      expect(gesendet).toEqual([
+        ['PATCH units/1', { ueber_einheit_id: 2, erwartet: { ueber_einheit_id: null } }],
+      ]),
+    );
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → unter Betreuungsgruppe'));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('einheit=1');
+  });
+
+  it('ein Doppelklick auf die Obereinheit öffnet sie nicht auch noch', async () => {
+    renderSeite();
+    await waehleZiel();
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    await userEvent.dblClick(
+      within(spalte('Betreuung')).getByRole('button', { name: 'Betreuungsgruppe' }),
+    );
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('einheit=1');
+  });
+
+  it('mit der Tastatur bewegt der Pfeil, und Enter setzt', async () => {
+    renderSeite();
+    (await knopf('Verschieben')).focus();
+    await userEvent.keyboard('{Enter}');
+    const wahl = await akte('San-Zug verschieben');
+    // Der Fokus steht am Platz, den sie hat.
+    await waitFor(() => expect(ziel(wahl, 'Sanitätsdienst')).toHaveFocus());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(ziel(wahl, 'Betreuung')).toHaveFocus();
+    expect(gesendet).toEqual([]);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(await knopf('Verschieben')).toHaveFocus();
+  });
+
+  it('ein ungültiges Ziel nennt den Grund und sendet nichts', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    const trupp = ziel(wahl, 'Trupp Süd');
+    expect(trupp).toHaveAttribute('aria-disabled', 'true');
+    expect(trupp).toHaveAccessibleDescription('untersteht San-Zug');
+    expect(ziel(wahl, 'Sanitätsdienst')).toHaveAccessibleDescription('steht schon hier');
+    await userEvent.click(trupp);
+    const block = screen.getByRole('button', { name: 'Trupp Süd' });
+    expect(block).toHaveAccessibleDescription('untersteht San-Zug');
+    await userEvent.click(block);
+    expect(gesendet).toEqual([]);
+    expect(wahl).toBeVisible();
+  });
+
+  it('eine unterstellte Einheit kann in den Abschnitt ihrer Obereinheit zurück und aus ihr heraus', async () => {
+    einheiten = [einheiten[0], { ...einheiten[3], abschnitt_id: 11 }];
+    renderSeite('?einheit=4');
+    const wahl = await waehleZiel('Trupp Süd');
+    expect(ziel(wahl, 'Wie San-Zug')).toBeEnabled();
+    expect(ziel(wahl, 'San-Zug')).toHaveAccessibleDescription('untersteht ihr schon');
+    // Ohne Abschnitt stünde sie bei ihrer Obereinheit, nicht in dieser Spalte.
+    expect(spalte('Neu / ohne Abschnitt')).toHaveTextContent('untersteht San-Zug');
+    await userEvent.click(ziel(wahl, 'Keiner Einheit unterstellt'));
+    await waitFor(() =>
+      expect(gesendet).toEqual([
+        ['PATCH units/4', { ueber_einheit_id: null, erwartet: { ueber_einheit_id: 1 } }],
+      ]),
+    );
+  });
+
+  it.each(['in der Akte', 'auf der Tafel'])('Esc %s bricht ab', async (wo) => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    if (wo === 'auf der Tafel')
+      within(spalte('Betreuung')).getByRole('button', { name: 'Betreuung' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(wahl).toHaveAccessibleName('San-Zug');
+    expect(within(spalte('Betreuung')).queryByRole('button', { name: 'Betreuung' })).toBeNull();
+    expect(gesendet).toEqual([]);
+    await waitFor(async () => expect(await knopf('Verschieben')).toHaveFocus());
+  });
+
+  it('ein zweiter Druck sendet nicht noch einmal: „Verschieben“ wartet auf die Antwort', async () => {
+    renderSeite();
+    const weiter = stop();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    const taste = await knopf('Verschieben');
+    expect(taste).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(taste);
+    expect(await akte()).toBeVisible();
+    weiter();
+    await waitFor(() => expect(taste).not.toHaveAttribute('aria-busy'));
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('die Quittung geht nach 10 s, am Eintrag bleibt der Rückweg 10 min', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderSeite();
+    fireEvent.click(await knopf('Verschieben'));
+    fireEvent.click(ziel(await akte('San-Zug verschieben'), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    await vergehe(10_500);
+    expect(quittung()).toBeEmptyDOMElement();
+    await vergehe(9 * 60_000);
+    expect(await knopf('Zurücknehmen')).toBeVisible();
+    await vergehe(60_000);
+    expect(within(await akte()).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+  });
+
+  it('zwei verschobene Einheiten haben jede ihren Rückweg', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(gesendet).toHaveLength(3));
+    expect(gesendet[2]).toEqual([
+      'PATCH units/1',
+      { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
+    ]);
+  });
+
+  it('geht der Rückweg nicht mehr, steht der Grund daneben', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    einheiten = einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 13 } : e));
+    await druecke('Zurücknehmen');
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
+      'Nicht zurückgenommen: inzwischen geändert',
+    );
+  });
+});
+
+describe('Ein anderer war schneller', () => {
+  beforeEach(() => setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS));
+  /** Meyer setzt San-Zug nach Nord, während hier die alte Tafel steht. */
+  const change = () => {
+    einheiten = einheiten.map((e) =>
+      e.id === 1
+        ? {
+            ...e,
+            abschnitt_id: 12,
+            vermerke: { abschnitt_id: { at: '2026-01-01 14:12:00', von: 'Meyer' } },
+          }
+        : e,
+    );
+  };
+
+  it('fragt in der Akte, wer wann was gesetzt hat, und überschreibt nur mit der zweiten Handlung', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    const frage = await within(await akte()).findByRole('alert');
+    expect(frage).toHaveTextContent(/^Von Meyer um .*geändert: Nord/);
+    expect(gesendet).toHaveLength(1);
+    // 400 ms lang nimmt die Frage nichts an: Ein zweiter Druck auf das Ziel überschriebe sonst.
+    await druecke('Trotzdem verschieben');
+    expect(gesendet).toHaveLength(1);
+    await waitFor(async () => {
+      await druecke('Trotzdem verschieben');
+      expect(gesendet).toHaveLength(2);
+    });
+    // Ersetzt wird genau der gezeigte Stand, kein dritter.
+    expect(gesendet[1]).toEqual([
+      'PATCH units/1',
+      { abschnitt_id: 13, erwartet: { abschnitt_id: 12 } },
+    ]);
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Bereitstellung'));
+    expect(within(await akte()).queryByRole('alert')).toBeNull();
+  });
+
+  it('auch wenn die Änderung schon da ist und nur wartet: Geschickt wird der gesehene Platz', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    await act(() => client.invalidateQueries());
+    expect(
+      await within(wahl).findByRole('button', { name: '1 Änderung übernehmen' }),
+    ).toBeVisible();
+    expect(wahl).toHaveTextContent('Sanitätsdienst, Stärke');
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent('geändert: Nord');
+    expect(gesendet).toEqual([
+      ['PATCH units/1', { abschnitt_id: 13, erwartet: { abschnitt_id: 10 } }],
+    ]);
+  });
+
+  it('„So lassen“ sendet nichts', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await within(await akte()).findByRole('alert');
+    await waitFor(async () => {
+      const taste = within(await akte()).queryByRole('button', { name: 'So lassen' });
+      if (taste) await userEvent.click(taste);
+      expect(within(await akte()).queryByRole('alert')).toBeNull();
+    });
+    expect(gesendet).toHaveLength(1);
+    expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+  });
+
+  it('ist die Akte schon zu, steht es im Rahmen, und „Öffnen“ führt zur Frage', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    const weiter = stop();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await druecke('Schließen');
+    weiter();
+    expect(await screen.findByText(/^San-Zug nicht verschoben: Von Meyer um/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    expect(await knopf('Trotzdem verschieben')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull();
+  });
+
+  it('eine Ablehnung des Servers steht in der Akte, und die Einheit steht wieder, wo sie war', async () => {
+    server.use(
+      http.patch(`${API}/units/1`, () =>
+        HttpResponse.json({ error: 'Abschnitt ist aufgelöst' }, { status: 422 }),
+      ),
+    );
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
+      'Nicht verschoben: Abschnitt ist aufgelöst',
+    );
+    expect(within(spalte('Sanitätsdienst')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
+  });
+});
+
+describe('Während jemand ein Ziel sucht', () => {
+  it('warten fremde Änderungen, und die Akte lässt sie übernehmen', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    einheiten = [...einheiten, einheit(9, 'Tauchergruppe', 13)];
+    await act(() => client.invalidateQueries());
+    const uebernehmen = await within(wahl).findByRole('button', { name: '1 Änderung übernehmen' });
+    expect(screen.queryByRole('button', { name: 'Tauchergruppe' })).toBeNull();
+    await userEvent.click(uebernehmen);
+    expect(await screen.findByRole('button', { name: 'Tauchergruppe' })).toBeVisible();
+    expect(wahl).toHaveAccessibleName('San-Zug verschieben');
+  });
+
+  it('ohne Netz ist Verschieben, Status und Entlassen gesperrt und nennt den Grund', async () => {
+    renderSeite();
+    await akte();
+    await waitFor(async () => expect(await knopf(/83-1/)).toBeVisible());
+    act(() => setzeOnline(false));
+    for (const name of ['Verschieben', 'San-Zug entlassen', /83-1/])
+      expect(await knopf(name)).toHaveAccessibleDescription(/Verbindung/);
+    await druecke('Verschieben');
+    expect(await akte()).toBeVisible();
+  });
+
+  it('wer die Einheiten nicht ändern darf, sieht weder Verschieben noch Entlassen', async () => {
+    einsatz = { ...EINSATZ, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') };
+    renderSeite();
+    expect(await akte()).toHaveTextContent('83-1');
+    expect(within(await akte()).queryByRole('button', { name: 'Verschieben' })).toBeNull();
+    expect(within(await akte()).queryByRole('button', { name: /entlassen/ })).toBeNull();
+    expect(within(await akte()).queryByRole('button', { name: /83-1/ })).toBeNull();
+  });
+});
+
+describe('Der Stand', () => {
+  const setze = async (fahrzeugName: RegExp, text: string) => {
+    await druecke(fahrzeugName);
+    await waitFor(async () => {
+      await userEvent.click(within(await akte()).getByRole('radio', { name: text }));
+      expect(gesendet.length + (halt ? 1 : 0)).toBeGreaterThan(0);
+    });
+  };
+
+  it('eines Fahrzeugs gilt mit dem Antippen, schickt den gesehenen Wert und steht als Rückweg da', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    expect(ziel(await akte(), 'S2 Frei auf Wache')).toBeChecked();
+    await userEvent.keyboard('{Escape}');
+    await setze(/83-1/, 'S3 Auf Anfahrt');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Musterstadt 83-1: S2 → S3'));
+    expect(gesendet).toEqual([['PATCH vehicles/20', { status_id: 3, erwartet: { status_id: 2 } }]]);
+    // Kein Toast der alten Seiten.
+    expect(document.querySelector('.ant-message')).toBeNull();
+    expect(await knopf(/83-1 S3 Auf Anfahrt/)).toBeVisible();
+    await druecke('Zurücknehmen', await akte());
+    expect(await knopf(/83-1 S2 Frei auf Wache/)).toBeVisible();
+    expect(gesendet[1][0]).toBe('POST vehicles/20/status/undo');
+  });
+
+  it('zeigt bei einem fremden Wechsel, was jetzt gilt, und überschreibt erst mit dem zweiten Antippen', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    fahrzeuge = [
+      { ...fahrzeug(20, 'Musterstadt 83-1', 1, 4), status_seit: '2026-01-01 14:12:00' },
+      fahrzeuge[1],
+    ];
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(gesendet).toHaveLength(1);
+    });
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
+      /^Um .* geändert: S4 Am Einsatzort$/,
+    );
+    await waitFor(async () => {
+      const radio = within(await akte()).queryByRole('radio', { name: 'S3 Auf Anfahrt' });
+      if (radio) await userEvent.click(radio);
+      expect(gesendet).toHaveLength(2);
+    });
+    expect(gesendet[1][1]).toEqual({ status_id: 3, erwartet: { status_id: 4 } });
+  });
+
+  it('ein zweiter Druck sendet nicht noch einmal, auch nicht bei wartender Antwort', async () => {
+    renderSeite();
+    await druecke(/83-1/);
+    const weiter = stop();
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(gesendet).toHaveLength(1);
+    });
+    await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('eine Ablehnung nach dem Schließen steht im Rahmen und führt zurück', async () => {
+    server.use(
+      http.patch(`${API}/vehicles/20`, async ({ request }) => {
+        await note(request);
+        return HttpResponse.json({ error: 'Einsatz ist beendet' }, { status: 422 });
+      }),
+    );
+    renderSeite();
+    await druecke(/83-1/);
+    const weiter = stop();
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(gesendet).toHaveLength(1);
+    });
+    await druecke('Schließen');
+    weiter();
+    expect(await screen.findByText('San-Zug, Musterstadt 83-1: Einsatz ist beendet')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent('Einsatz ist beendet');
+  });
+
+  it('ist bei einem Fahrzeug außer Dienst gesperrt, das andere geht', async () => {
+    bestand = [{ id: 120, dienststatus: 'ausser_dienst' }, bestand[1]];
+    renderSeite();
+    await waitFor(async () =>
+      expect(await knopf(/83-1/)).toHaveAccessibleDescription('außer Dienst'),
+    );
+    await druecke(/83-1/);
+    expect(within(await akte()).queryByRole('radio')).toBeNull();
+    expect(await knopf(/83-2/)).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('gehört der Einheit nur ohne Fahrzeuge', async () => {
+    server.use(
+      http.put(`${API}/units/3/status`, async ({ request }) => {
+        const { status_id } = await note(request);
+        const e = {
+          ...einheiten[2],
+          status: {
+            kategorie: 'verfuegbar',
+            quelle: 'hand',
+            status: { ...KATALOG[0], status_id },
+            verteilung: [],
+          },
+        } as unknown as Einheit;
+        einheiten = einheiten.map((x) => (x.id === 3 ? e : x));
+        return HttpResponse.json({
+          ...e,
+          status_ruecknahme: { status_id, vorher_status_id: null, gesetzt_at: 'x' },
+        });
+      }),
+    );
+    einheiten = einheiten.map((e) =>
+      e.id === 1
+        ? ({
+            ...e,
+            status: { kategorie: 'gebunden', quelle: 'gemischt', verteilung: [] },
+            fahrzeug_mitglieder: [{ ef_id: 20, funkrufname: 'Musterstadt 83-1' }],
+          } as unknown as Einheit)
+        : e,
+    );
+    renderSeite('?einheit=3');
+    await druecke(/^Stand/, await akte('Logistiktrupp'));
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte('Logistiktrupp'), 'S2 Frei auf Wache'));
+      expect(gesendet).toEqual([['PUT units/3/status', { status_id: 2 }]]);
+    });
+    await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp: — → S2'));
+    await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
+    expect(within(await akte()).queryByRole('button', { name: /^Stand/ })).toBeNull();
+  });
+});
+
+describe('Eine Einheit entlassen', () => {
+  beforeEach(() => setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS));
+  let folge: object;
+  beforeEach(() => {
+    folge = {
+      einheiten: [
+        { id: 1, name: 'San-Zug' },
+        { id: 4, name: 'Trupp Süd' },
+      ],
+      personal: [1, 2],
+      fahrzeuge: [{ id: 20, funkrufname: 'Musterstadt 83-1' }],
+      material: [],
+    };
+    server.use(
+      http.get(`${API}/units/1/stand-down`, () => HttpResponse.json(folge)),
+      http.post(`${API}/units/1/stand-down`, async ({ request }) => {
+        const { expected } = await note(request);
+        if (expected.personal.length !== 2 || (folge as { neu?: true }).neu)
+          return HttpResponse.json({ error: 'Inzwischen anders' }, { status: 409 });
+        aufgeloeste = [einheiten[0]];
+        einheiten = einheiten.filter((e) => e.id !== 1 && e.id !== 4);
+        return HttpResponse.json({ ruecknahme_bis: '2026-01-01 00:00:00' });
+      }),
+      http.post(`${API}/units/1/stand-down/undo`, async ({ request }) => {
+        await note(request);
+        einheiten = [...aufgeloeste, ...einheiten];
+        aufgeloeste = [];
+        return HttpResponse.json({ ausgelassen: [{ bezeichnung: 'Person 2', grund: 'verplant' }] });
+      }),
+    );
+  });
+
+  it('nennt die Folge, braucht die zweite Handlung und lässt sich zurücknehmen', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await waitFor(() =>
+      expect(within(a).getByRole('alert')).toHaveTextContent(
+        'San-Zug entlassen? 2 Personen und 83-1 verlassen den Einsatz. «Trupp Süd» wird mit aufgelöst.',
+      ),
+    );
+    // Sofort nach der Folge nimmt die Taste nichts an.
+    await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+    expect(gesendet).toEqual([]);
+    await waitFor(async () => {
+      await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+      expect(gesendet).toHaveLength(1);
+    });
+    expect(gesendet[0]).toEqual([
+      'POST units/1/stand-down',
+      { expected: { personal: [1, 2], vehicles: [20], material: [], units: [1, 4] } },
+    ]);
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    await druecke('Zurücknehmen', await akte());
+    await waitFor(() =>
+      expect(quittung()).toHaveTextContent('San-Zug wieder im Einsatz, ohne Person 2 (verplant)'),
+    );
+    expect(await within(spalte('Sanitätsdienst')).findByRole('button', { name: 'San-Zug' }));
+  });
+
+  it('„Behalten“ sendet nichts', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    await waitFor(async () => {
+      const taste = within(await akte()).queryByRole('button', { name: /Behalten/ });
+      if (taste) await userEvent.click(taste);
+      expect(within(await akte()).queryByRole('alert')).toBeNull();
+    });
+    expect(gesendet).toEqual([]);
+  });
+
+  it('hat sich die Einheit geändert, ist niemand entlassen, und die neue Folge steht da', async () => {
+    renderSeite();
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await within(a).findByText(/2 Personen/);
+    folge = { ...folge, personal: [1, 2, 3], neu: true };
+    await waitFor(async () => {
+      await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
+      expect(gesendet).toHaveLength(1);
+    });
+    expect(await within(a).findByText(/3 Personen/)).toBeVisible();
+    expect(a).toHaveTextContent('Inzwischen geändert, nichts entlassen.');
+    expect(screen.getByRole('button', { name: 'San-Zug' })).toBeVisible();
+  });
+});

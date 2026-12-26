@@ -15,6 +15,18 @@ interface KraefteKopfProps {
   wartend?: { anzahl: number; onUebernehmen: () => void };
 }
 
+/** Zeigt, was andere geändert haben, solange hier jemand zielte. */
+export function UebernehmenTaste({
+  anzahl,
+  onUebernehmen,
+}: NonNullable<KraefteKopfProps['wartend']>) {
+  return (
+    <Taste onClick={onUebernehmen}>
+      {anzahl === 1 ? '1 Änderung' : `${anzahl} Änderungen`} übernehmen
+    </Taste>
+  );
+}
+
 /** Wie viele da sind, und was über die Tafel gerade gilt. Immer gleich hoch, damit sie nicht rückt. */
 export function KraefteKopf({ zahlen, frage, wartend }: KraefteKopfProps) {
   const hasWartend = wartend !== undefined && wartend.anzahl > 0;
@@ -30,11 +42,7 @@ export function KraefteKopf({ zahlen, frage, wartend }: KraefteKopfProps) {
               </span>
             </>
           )}
-          {hasWartend && (
-            <Taste onClick={wartend.onUebernehmen}>
-              {wartend.anzahl === 1 ? '1 Änderung' : `${wartend.anzahl} Änderungen`} übernehmen
-            </Taste>
-          )}
+          {hasWartend && <UebernehmenTaste {...wartend} />}
         </div>
       )}
       <span className="ll-kraefte-zahlen">

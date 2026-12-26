@@ -121,6 +121,16 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
     was daraus wird (`folge.ts`); ein ETB-Eintrag wird nur zugesagt, wenn die Einstellung bekannt ist.
     Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
+  - **Verschieben hat einen Weg** (`useVerschieben.ts` über `kraefte/tafel/useUmgliedern`), ob aus der Liste
+    der Akte, mit einem Tipp auf der Tafel oder gezogen; was wohin geht und warum nicht, sagt nur
+    `verschiebeZiele.ts`. Während der Zielwahl steht die Liste im Platz der Akte, daneben sind alle Köpfe
+    und Einheiten Ziele; Pfeile bewegen nur den Fokus. Geschickt wird der Platz, den die Person sah
+    (gehaltener Stand), damit ein fremder Umzug fragt statt überschrieben zu werden.
+  - **Der Stand gehört dem Fahrzeug**; einen eigenen hat nur eine Einheit ohne Fahrzeuge
+    (`FahrzeugStatus.tsx`). Er gilt mit dem Antippen.
+  - **Was sich zurücknehmen lässt, geht über `useRueckwege`**: Quittung und eine Zeile am Eintrag, zehn
+    Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
+    offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden
@@ -141,6 +151,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
   liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
   zeigt „‹ zurück“ selbst.
+- **Fragt der Inhalt einer Akte (`Rueckfrage`), weicht ihr Fuß**, und die Folge rückt ins Bild: Mit
+  Handschuh stünde sonst nur „Behalten“ da. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
+  Ausführen, und jede neue Folge beginnt wieder mit 400 ms.
 - **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
   dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
   steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`

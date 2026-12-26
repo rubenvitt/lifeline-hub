@@ -1,5 +1,5 @@
-import { useMemo, useRef, type Key, type RefObject } from 'react';
-import type { Nachforderung } from '../../api/types';
+import { useMemo, useRef, useState, type Key, type RefObject } from 'react';
+import type { Einheit, Nachforderung } from '../../api/types';
 import { useZuflussSchleuse, useZuflussSteuerung } from '../../components/useZuflussSchleuse';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import { halteTafel, tafelKarten, type Tafel } from '../../kraefte/tafel/tafelKern';
@@ -10,6 +10,8 @@ type Erwartete = readonly ErwarteteZeile<Nachforderung>[];
 export interface GehalteneTafel {
   tafel: Tafel;
   erwartet: Erwartete;
+  /** Die Einheiten, wie sie dastehen: Wer verschiebt, hat diesen Platz gesehen. */
+  einheiten: readonly Einheit[];
   /** So viele Änderungen warten. */
   wartend: number;
   /** Zeigt den Stand von jetzt und hält ihn wieder, solange noch jemand zielt. */
@@ -41,6 +43,7 @@ function holdErwartete(frisch: Erwartete, folge: readonly Key[]) {
 export function useGehalteneTafel(
   frisch: Tafel,
   erwartetFrisch: Erwartete,
+  einheiten: readonly Einheit[],
   halten: boolean,
 ): GehalteneTafel {
   const wurzel = useRef<HTMLDivElement>(null);
@@ -70,9 +73,14 @@ export function useGehalteneTafel(
     () => (stand.art === 'gefroren' ? holdErwartete(erwartetFrisch, stand.folge) : null),
     [erwartetFrisch, stand],
   );
+  // Gehalten wird mit der Tafel zusammen, und neu gelesen, sobald sie neu geordnet wird.
+  const [gesehen, setGesehen] = useState({ stand, einheiten });
+  if (gesehen.stand !== stand || (stand.art !== 'gefroren' && gesehen.einheiten !== einheiten))
+    setGesehen({ stand, einheiten });
   return {
     tafel: gehalten?.tafel ?? frisch,
     erwartet: erwartete?.zeilen ?? erwartetFrisch,
+    einheiten: gesehen.einheiten,
     wartend: (gehalten ? gehalten.neu + gehalten.umgehaengt : 0) + (erwartete?.neu ?? 0),
     uebernehmen: zufluss.nachBenutzeraktion,
     wurzel,

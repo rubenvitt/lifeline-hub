@@ -2,12 +2,14 @@ import type { ComponentProps, ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
+import { useZiel } from '../../kraefte/tafel/TafelZiehen';
 import { ohneBelegt, type Tafel as TafelStand } from '../../kraefte/tafel/tafelKern';
 import { abschnittLagezustand } from '../../theme/statusFarben';
-import { Tafel } from '../bausteine';
+import { Tafel, TafelZielName } from '../bausteine';
 import { EinheitBlock, ErwartetBlock, NichtEingeteiltBlock, type BlockLage } from './EinheitBlock';
 import { KraefteKopf } from './KraefteKopf';
 import { abschnittId, ERWARTET_ID } from './sprungziele';
+import type { Ziel } from './verschiebeZiele';
 import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
 import type { GehalteneTafel } from './useGehalteneTafel';
 import { useTafelSuche, type TafelSuche } from './useTafelSuche';
@@ -29,12 +31,38 @@ interface KraefteTafelProps {
   lage: Omit<BlockLage, 'gefunden'>;
   /** Die gestellte Frage; ihr Ergebnis zählt, was die Tafel gerade zeigt. */
   frage: { ergebnis: (gezeigt: GezeigteTafel) => ReactNode; onAlle: () => void } | null;
+  /** Wohin die Einheit kann, die gerade jemand zieht. */
+  zugZiele: ReadonlyMap<number | null, Ziel> | null;
   suchtext: Parameters<typeof useTafelSuche>[0];
   /** Was über der Tafel steht, um den Kopf herum. Wer dort zielt, hält sie nicht an. */
   oben: (kopf: ReactNode, suche: TafelSuche) => ReactNode;
 }
 
 export type GezeigteTafel = Pick<GehalteneTafel, 'tafel' | 'erwartet'>;
+
+/** Wo sich eine gezogene Einheit ablegen lässt: die Fläche um den Inhalt, erst beim Ziehen zu sehen. */
+function Ablage({
+  abschnittId: id,
+  ziele,
+}: {
+  abschnittId: number | null;
+  ziele: ReadonlyMap<number | null, Ziel> | null;
+}) {
+  const ziel = ziele?.get(id);
+  const isFrei = ziel !== undefined && !ziel.grund && !ziel.tafelGrund;
+  const { ref, darueber } = useZiel(
+    isFrei ? { art: 'abschnitt', abschnittId: id } : null,
+    ziel?.text ?? '',
+  );
+  return (
+    <div
+      ref={ref}
+      className="ll-ablage"
+      data-frei={isFrei ? '' : undefined}
+      data-darueber={darueber}
+    />
+  );
+}
 
 /** Die Tafel und was über ihr steht. Was andere ändern, wartet, solange hier jemand zielt oder wählt. */
 export function KraefteTafel({
@@ -48,6 +76,7 @@ export function KraefteTafel({
   zahlen,
   lage: lageOhneSuche,
   frage,
+  zugZiele,
   suchtext,
   oben,
 }: KraefteTafelProps) {
@@ -56,6 +85,15 @@ export function KraefteTafel({
   // Gesucht wird in dem, was dasteht: „1 von 1“ ohne Block fände niemand.
   const suche = useTafelSuche(suchtext, tafel, erwartet);
   const lage: BlockLage = { ...lageOhneSuche, gefunden: isLadend ? null : suche.gefunden };
+
+  const { zielwahl } = lage;
+  /** Der Kopf eines Abschnitts als Ziel der Einheit, die gerade jemand verschiebt. */
+  const zielVon = (id: number | null) => {
+    const ziel = zielwahl?.ziele.abschnitte.get(id);
+    return zielwahl && ziel
+      ? { onWahl: () => zielwahl.onZiel(ziel.schritt), gesperrt: ziel.grund ?? ziel.tafelGrund }
+      : undefined;
+  };
 
   const summe = (s: TafelStand['ohne']['staerke'], isBelegt: boolean) =>
     isLadend || !lage.isStaerkeBekannt ? '—' : isBelegt ? staerkeText(s) : 'keine';
@@ -66,6 +104,7 @@ export function KraefteTafel({
   const isOhneBelegt = ohneBelegt(ohne, erwartet.length);
   const renderOhne = () => (
     <>
+      <Ablage abschnittId={null} ziele={zugZiele} />
       {(ohneEinheiten.length > 0 || ohne.nichtEingeteilt) && (
         <ul className="ll-einheiten">
           {liste(ohneEinheiten, ohneEinheiten.length >= VOLL_AB)}
@@ -92,19 +131,28 @@ export function KraefteTafel({
   const renderSpalte = (key: string) => {
     const spalte = spalten.find((s) => s.key === key)!;
     const isVoll = spalte.einheiten >= VOLL_AB;
-    return spalte.gruppen.map((g) => (
-      <div key={g.key} id={g.tiefe > 0 ? abschnittId(g.abschnittId) : undefined}>
-        {g.tiefe > 0 && (
-          <h4 className="ll-unterabschnitt">
-            {g.name}
-            {g.lagezustand && (
-              <span className="ll-tafel-lage"> {abschnittLagezustand[g.lagezustand].label}</span>
-            )}
-          </h4>
-        )}
-        {g.karten.length > 0 && <ul className="ll-einheiten">{liste(g.karten, isVoll)}</ul>}
-      </div>
-    ));
+    return spalte.gruppen.map((g) => {
+      const ziel = zielVon(g.abschnittId);
+      return (
+        <div
+          key={g.key}
+          id={g.tiefe > 0 ? abschnittId(g.abschnittId) : undefined}
+          className={g.tiefe > 0 ? 'll-gruppe' : undefined}
+        >
+          <Ablage abschnittId={g.abschnittId} ziele={zugZiele} />
+          {g.tiefe > 0 && (
+            <h4 className="ll-unterabschnitt" data-ziel={ziel && !ziel.gesperrt ? '' : undefined}>
+              <TafelZielName titel={g.name} ziel={ziel} />
+              {g.lagezustand && (
+                <span className="ll-tafel-lage"> {abschnittLagezustand[g.lagezustand].label}</span>
+              )}
+              {ziel?.gesperrt && <span className="ll-tafel-lage"> {ziel.gesperrt}</span>}
+            </h4>
+          )}
+          {g.karten.length > 0 && <ul className="ll-einheiten">{liste(g.karten, isVoll)}</ul>}
+        </div>
+      );
+    });
   };
 
   return (
@@ -136,6 +184,7 @@ export function KraefteTafel({
                 titel: abschnitte === 'daten' || isLadend ? OHNE_ABSCHNITT_TITEL : 'Einheiten',
                 summe: summe(ohne.staerke, ohneEinheiten.length > 0 || !!ohne.nichtEingeteilt),
                 leer: !isLadend && !isOhneBelegt,
+                ziel: isLadend ? undefined : zielVon(null),
               },
               ...spalten.map((s) => ({
                 key: s.key,
@@ -143,6 +192,7 @@ export function KraefteTafel({
                 summe: summe(s.staerke, s.einheiten > 0),
                 lage: s.lagezustand ? abschnittLagezustand[s.lagezustand].label : undefined,
                 leer: !isLadend && s.einheiten === 0,
+                ziel: s.abschnittId === null ? undefined : zielVon(s.abschnittId),
                 id: s.abschnittId === null ? undefined : abschnittId(s.abschnittId),
               })),
             ]}

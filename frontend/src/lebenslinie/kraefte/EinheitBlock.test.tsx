@@ -5,8 +5,10 @@ import utc from 'dayjs/plugin/utc';
 import { describe, expect, it, vi } from 'vitest';
 import type { EinheitStatus, Nachforderung } from '../../api/types';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
+import { namenAus } from '../../kraefte/tafel/umgliedernKern';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import { renderMitProviders } from '../../test/utils';
+import { QuittungProvider } from '../bausteine';
 import { EinheitAkte } from './EinheitAkte';
 import { EinheitBlock, ErwartetBlock, type BlockLage } from './EinheitBlock';
 import { buildKurznamen } from './kraefteText';
@@ -83,6 +85,8 @@ const lage = (teil: Partial<BlockLage> = {}): BlockLage => ({
   gefunden: null,
   gewaehlt: null,
   onOpen: vi.fn(),
+  zielwahl: null,
+  ziehbar: new Map(),
   ...teil,
 });
 
@@ -330,14 +334,21 @@ describe('EinheitBlock', () => {
 describe('EinheitAkte', () => {
   const renderAkte = (zeile: RasterZeile, l = lage()) =>
     renderMitProviders(
-      <EinheitAkte
-        einsatzId={7}
-        einheitId={1}
-        zeile={zeile}
-        abschnitt={null}
-        zustand="daten"
-        lage={l}
-      />,
+      <QuittungProvider>
+        <EinheitAkte
+          einsatzId={7}
+          einheitId={1}
+          zeile={zeile}
+          abschnitt={null}
+          zustand="daten"
+          lage={l}
+          adresse="/einsaetze/7/kraefteuebersicht?einheit=1"
+          handlungen={{
+            wege: { get: () => undefined, add: vi.fn() },
+            namen: namenAus([], [], []),
+          }}
+        />
+      </QuittungProvider>,
     );
 
   it('nennt den ganzen Funkrufnamen, auch im Hinweis', () => {

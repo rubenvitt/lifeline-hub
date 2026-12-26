@@ -21,7 +21,7 @@ const wert = (name: string | RegExp) => screen.getByRole('button', { name });
 const feld = () => screen.getByRole('textbox', { name: 'Aufgabe' });
 const taste = (name: string) => screen.getByRole('button', { name });
 
-beforeAll(() => applyLebenslinieCss('Angabe', 'Taste'));
+beforeAll(() => applyLebenslinieCss('Angabe', 'Nummern', 'Taste'));
 afterEach(() => vi.restoreAllMocks());
 
 describe('Angabe', () => {
@@ -287,6 +287,17 @@ describe('Angabe', () => {
     expect(gefuellt()).toEqual([true, false]);
     await userEvent.type(ort, ' 2{Escape}');
     expect(gefuellt()).toEqual([true]);
+  });
+
+  test('eine Nummer im Namen bricht nicht um, lange Wörter schon', () => {
+    render(
+      <LebenslinieWurzel>
+        <Angabe name="Musterstadt 19-1" wert="S4" onUebernehmen={speichern()} />
+      </LebenslinieWurzel>,
+    );
+    expect(wert('Musterstadt 19-1 S4')).toBeVisible();
+    expect(getComputedStyle(screen.getByText('19-1')).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(screen.getByText(/Musterstadt/)).whiteSpace).not.toBe('nowrap');
   });
 
   test('zwei Angaben untereinander halten den Abstand der Hand', () => {

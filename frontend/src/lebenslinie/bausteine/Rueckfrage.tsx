@@ -1,6 +1,7 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { Nummern } from './Nummern';
 import { Taste } from './Taste';
 import { useDaneben } from './useDaneben';
 import './Rueckfrage.css';
@@ -15,6 +16,10 @@ interface RueckfrageProps {
   onJa: () => void | Promise<void>;
   /** Der Grund der Sperre, sichtbar neben der Taste. Eine offene Frage lässt nur „Behalten“ zu. */
   gesperrt?: string;
+  /** Sperrt nur das Ausführen, solange gefragt ist: „Folge wird geladen“. */
+  jaGesperrt?: string;
+  /** Jemand fragt: der Moment, die Folge frisch zu laden. */
+  onFrage?: () => void;
 }
 
 /**
@@ -25,8 +30,17 @@ interface RueckfrageProps {
  * Die umgebende Reihe muss umbrechen (`flex-wrap`) oder ein Block sein: Die Frage steht auf eigener
  * Zeile, damit „Behalten“ nicht vom Platz rückt.
  */
-export function Rueckfrage({ taste, frage, folge, onJa, gesperrt }: RueckfrageProps) {
+export function Rueckfrage({
+  taste,
+  frage,
+  folge,
+  onJa,
+  gesperrt,
+  jaGesperrt,
+  onFrage,
+}: RueckfrageProps) {
   const huelle = useRef<HTMLSpanElement>(null);
+  const frageRef = useRef<HTMLSpanElement>(null);
   const riegel = useBestaetigungsRiegel();
   // Die gestellte Frage statt eines Ja/Nein: Rückt eine andere Sache nach, gilt sie nicht mehr.
   const [gestellt, setGestellt] = useState<string | null>(null);
@@ -35,7 +49,18 @@ export function Rueckfrage({ taste, frage, folge, onJa, gesperrt }: RueckfragePr
   const [fehler, setFehler] = useState<{ frage: string; text: string }>();
   const offen = gestellt === frage;
 
+  // Steht eine andere Folge da, hat sie noch niemand gelesen: Auch sie beginnt mit der Sperre, und
+  // sie rückt ins Bild. Unter dem Fuß einer Akte sähe man sonst nur „Behalten“.
+  useLayoutEffect(() => {
+    if (!offen) return;
+    riegel.angefragt();
+    frageRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offen, folge, jaGesperrt]);
+
   const ask = () => {
+    onFrage?.();
     riegel.angefragt();
     setFehler(undefined);
     setGestellt(frage);
@@ -90,12 +115,12 @@ export function Rueckfrage({ taste, frage, folge, onJa, gesperrt }: RueckfragePr
         )}
       </Taste>
       {offen && (
-        <span className="ll-rueckfrage-frage">
+        <span ref={frageRef} className="ll-rueckfrage-frage">
           <span role="alert">
-            <strong>{frage}</strong> {folge}
+            <strong>{frage}</strong> <Nummern>{folge}</Nummern>
           </span>
           <span>
-            <Taste laeuft={laeuft} gesperrt={gesperrt} onClick={() => void confirm()}>
+            <Taste laeuft={laeuft} gesperrt={gesperrt ?? jaGesperrt} onClick={() => void confirm()}>
               {taste}
             </Taste>
           </span>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -10,8 +10,9 @@ import { fehlerText } from '../../api/client';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { listePersonalPerioden } from '../../api/kraefteZeitachse';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { EinsatzAnzeige } from '../../api/types';
+import type { Einheit, EinsatzAnzeige } from '../../api/types';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useDrucken } from '../../components/druck/useDrucken';
 import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
@@ -27,6 +28,8 @@ import { OHNE_EINHEIT_SCHLUESSEL, einheitZeilen } from '../../kraefte/meldebildR
 import { aktiveTreffer, type FrageTreffer } from '../../kraefte/tafel/fragen';
 import { baueTafel, ohneBelegt } from '../../kraefte/tafel/tafelKern';
 import { tafelZiel } from '../../kraefte/tafel/tafelZiel';
+import { TafelZiehen } from '../../kraefte/tafel/TafelZiehen';
+import { namenAus } from '../../kraefte/tafel/umgliedernKern';
 import { frageZiel, useFrageAdresse } from '../../kraefte/tafel/useFrageAdresse';
 import { useKraefteLage, type KraefteFreigaben } from '../../kraefte/tafel/useKraefteLage';
 import { useBeendete } from '../../kraefte/useBeendete';
@@ -52,6 +55,7 @@ import { buildKurznamen, imEinsatzUndVorOrt, rueckmeldungText } from './kraefteT
 import { RueckmeldungAkte } from './RueckmeldungAkte';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
+import { useEntlassen } from './useEntlassen';
 import { useEntlassenQuittung } from './useEntlassenQuittung';
 import {
   buildFragen,
@@ -61,9 +65,12 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
+import { useRueckwege } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
+import { useVerschieben } from './useVerschieben';
+import { buildZiele, type VerschiebeSchritt } from './verschiebeZiele';
 import { zuerstZeilen } from './zuerstZeilen';
 import './KraefteSeite.css';
 
@@ -102,6 +109,10 @@ function useTafelAdresse(einsatzId: number) {
   const platz = usePlatzAdresse(createPath({ pathname, search: `${suche}` }));
   return { ...platz, openAkte: (pfad: string) => platz.openAkte(toTafelAdresse(pfad)) };
 }
+
+/** Der Stand gehört dem Fahrzeug; nur eine Einheit ohne Fahrzeuge hat einen eigenen. */
+const hasEigenenStand = ({ status, fahrzeug_mitglieder }: Einheit) =>
+  fahrzeug_mitglieder.length === 0 && (status.quelle === 'hand' || status.quelle === 'ohne');
 
 type Fenster = 'bilden' | 'personal' | 'fahrzeuge';
 
@@ -149,11 +160,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   /** Zu welchem Block die Akte gehört. */
   const markiert = rueckmeldungVon ?? gewaehlt;
   const adresse = useTafelAdresse(einsatzId);
+  const einheitAdresse = (id: number) => `${kraefteuebersichtPfad(einsatzId)}?einheit=${id}`;
   const [frage, setFrage] = useFrageAdresse({ ohneAuftrag: true });
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
-  useEntlassenQuittung(einsatzId);
+  const wege = useRueckwege();
+  const { entlasse, quittiere } = useEntlassen(einsatzId, wege);
+  useEntlassenQuittung(quittiere);
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,
@@ -179,7 +193,78 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     () => baueTafel(raster, roh.abschnitte, (eid) => abschnittJe.get(eid)?.id ?? null),
     [raster, roh.abschnitte, abschnittJe],
   );
-  const gehalten = useGehalteneTafel(tafel, erwartetZeilen, isFormular);
+
+  const schreibGrund = (modul: ModulKey) =>
+    sprungGesperrt(modul)
+      ? KEINE_BERECHTIGUNG
+      : darfImEinsatzSchreiben(einsatz, modul)
+        ? undefined
+        : einsatzRechteGrund(einsatz, modul);
+  const isOffline = useOhneVerbindung();
+  const bildenGrund = schreibGrund('einheiten');
+  const ohneNetz = isOffline ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined;
+
+  /** Für diese Einheit sucht jemand ein Ziel. Es endet mit ihrer Akte. */
+  const [zielwahlVon, setZielwahlVon] = useState<number | null>(null);
+  if (zielwahlVon !== null && (zielwahlVon !== gewaehlt || ohneNetz || bildenGrund))
+    setZielwahlVon(null);
+  /** Diese Einheit hängt am Zeiger. */
+  const [gezogen, setGezogen] = useState<number | null>(null);
+  const gehalten = useGehalteneTafel(
+    tafel,
+    erwartetZeilen,
+    roh.einheiten,
+    isFormular || zielwahlVon !== null || gezogen !== null,
+  );
+  const namen = useMemo(
+    () => namenAus(roh.einheiten, roh.fahrzeuge, roh.abschnitte),
+    [roh.einheiten, roh.fahrzeuge, roh.abschnitte],
+  );
+  const verschieben = useVerschieben({
+    einsatzId,
+    namen,
+    zeit,
+    wege,
+    gewaehlt,
+    ziel: einheitAdresse,
+  });
+  // Was jemand selbst verschoben hat, steht sofort dort, auch wenn der Zeiger noch auf der Tafel ruht.
+  const { uebernehmen } = gehalten;
+  const { version } = verschieben;
+  useEffect(() => {
+    if (version > 0) uebernehmen();
+  }, [version, uebernehmen]);
+  const zielRiegel = useBestaetigungsRiegel();
+  const hasAbschnitte = lage.abschnitteZustand === 'daten';
+  const zieleVon = (einheitId: number | null) => {
+    const e = gehalten.einheiten.find((x) => x.id === einheitId);
+    return e ? buildZiele(e, gehalten.einheiten, hasAbschnitte ? roh.abschnitte : null) : null;
+  };
+  const zielwahlZiele = zieleVon(zielwahlVon);
+  const zugZiele = zieleVon(gezogen)?.abschnitte ?? null;
+  const setZiel = (schritt: VerschiebeSchritt) => {
+    setZielwahlVon(null);
+    void verschieben.move(schritt);
+  };
+  /** Der zweite Klick eines Doppelklicks öffnete sonst, was eben noch Ziel war. */
+  const tapZiel = (schritt: VerschiebeSchritt) => {
+    zielRiegel.angefragt();
+    setZiel(schritt);
+  };
+  const ziehbar = useMemo(
+    () =>
+      new Map(
+        bildenGrund || ohneNetz || !hasAbschnitte
+          ? []
+          : roh.einheiten.map((e) => [e.id, e.abschnitt_id ?? null]),
+      ),
+    [bildenGrund, ohneNetz, hasAbschnitte, roh.einheiten],
+  );
+  const handleEscape = (e: KeyboardEvent) => {
+    if (zielwahlVon === null || e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    setZielwahlVon(null);
+  };
   const isOhneEinheit =
     einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
   // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
@@ -237,7 +322,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     fristen,
     treffer,
     gewaehlt: markiert,
-    onOpen: (id) => adresse.open(`?einheit=${id}`),
+    onOpen: (id) => {
+      if (!zielRiegel.gesperrt()) adresse.open(`?einheit=${id}`);
+    },
+    zielwahl: zielwahlZiele && { ziele: zielwahlZiele, onZiel: tapZiel },
+    ziehbar,
   };
 
   const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material).staerke, [roh]);
@@ -253,15 +342,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     lage.materialQuery.dataUpdatedAt,
     lage.abschnitteQuery.dataUpdatedAt,
   );
-
-  const schreibGrund = (modul: ModulKey) =>
-    sprungGesperrt(modul)
-      ? KEINE_BERECHTIGUNG
-      : darfImEinsatzSchreiben(einsatz, modul)
-        ? undefined
-        : einsatzRechteGrund(einsatz, modul);
-  const isOffline = useOhneVerbindung();
-  const bildenGrund = schreibGrund('einheiten');
 
   const uebernahme = useLageberichtUebernahme(einsatzId, roh, beendete);
   const { drucken, zustand: druck, wiederholen: ladeOrganisation } = useDrucken();
@@ -375,8 +455,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const openRueckmeldung = (id: number) => adresse.open(`?rueckmeldung=${id}`);
   const openEintreffen = (id: number) => adresse.open(`?eintreffen=${id}`);
   // Das Eintreffen wird ohne Netz nicht vorgemerkt, anders als die Rückmeldung.
-  const eintreffenGrund =
-    schreibGrund('nachforderungen') ?? (isOffline ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined);
+  const eintreffenGrund = schreibGrund('nachforderungen') ?? ohneNetz;
 
   const eineFrage = frage.size === 1 ? [...frage][0] : null;
   const renderErgebnis = (gezeigt: GezeigteTafel) =>
@@ -431,7 +510,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   );
 
   const inhalt = (
-    <div className="ll-kraefte">
+    <div className="ll-kraefte" onKeyDown={handleEscape}>
       {uebernahme.error && (
         <div className="ll-kraefte-zeile" role="alert">
           <span>Nicht in den Lagebericht übernommen: {fehlerText(uebernahme.error)}</span>
@@ -459,29 +538,47 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       {einheitenZustand !== 'daten' && einheitenZustand !== 'laden' ? (
         renderOben()
       ) : (
-        <KraefteTafel
-          oben={renderOben}
-          gehalten={gehalten}
-          abschnitte={lage.abschnitteZustand}
-          isLadend={isLadend}
-          isLeer={
-            isOhneEinheit &&
-            tafel.spalten.length === 0 &&
-            !ohneBelegt(tafel.ohne, erwartetZeilen.length)
+        <TafelZiehen
+          // Was sich ziehen lässt, sagt `ziehbar`. Umgeschaltet änderte sich die Zahl der Sensoren.
+          aktiv
+          fahrzeugZiele={false}
+          onLaeuft={(laeuft, daten) =>
+            setGezogen(laeuft && daten?.art === 'karte' ? daten.eid : null)
           }
-          onEintreffen={openEintreffen}
-          eintreffenGesperrt={eintreffenGrund}
-          einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {
-            einheiten: sprungGesperrt('einheiten'),
-            personal: sprungGesperrt('personal'),
-            fahrzeuge: sprungGesperrt('fahrzeuge'),
-            material: sprungGesperrt('material'),
-          })}
-          zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
-          lage={blockLage}
-          frage={frage.size > 0 ? { ergebnis: renderErgebnis, onAlle: () => setFrage(null) } : null}
-          suchtext={suchtext}
-        />
+          onZug={(zug, ziel) => {
+            if (zug.art !== 'karte' || ziel.art !== 'abschnitt') return;
+            const hier = zieleVon(zug.eid)?.abschnitte.get(ziel.abschnittId);
+            if (hier && !hier.grund) setZiel(hier.schritt);
+          }}
+          marke={(name) => <span className="ll-zugmarke">{name}</span>}
+        >
+          <KraefteTafel
+            oben={renderOben}
+            gehalten={gehalten}
+            abschnitte={lage.abschnitteZustand}
+            isLadend={isLadend}
+            isLeer={
+              isOhneEinheit &&
+              tafel.spalten.length === 0 &&
+              !ohneBelegt(tafel.ohne, erwartetZeilen.length)
+            }
+            onEintreffen={openEintreffen}
+            eintreffenGesperrt={eintreffenGrund}
+            einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {
+              einheiten: sprungGesperrt('einheiten'),
+              personal: sprungGesperrt('personal'),
+              fahrzeuge: sprungGesperrt('fahrzeuge'),
+              material: sprungGesperrt('material'),
+            })}
+            zahlen={{ ...personen, staerke: lage.personalBekannt ? staerkeText(gesamt) : '—' }}
+            lage={blockLage}
+            frage={
+              frage.size > 0 ? { ergebnis: renderErgebnis, onAlle: () => setFrage(null) } : null
+            }
+            zugZiele={zugZiele}
+            suchtext={suchtext}
+          />
+        </TafelZiehen>
       )}
       {isOhneEinheit && (
         <KraefteStart
@@ -543,9 +640,42 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 einheitId={gewaehlt}
                 zeile={offene}
                 aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)?.name}
-                abschnitt={abschnittJe.get(gewaehlt)?.name ?? null}
+                abschnitt={
+                  (zielwahlVon === null
+                    ? abschnittJe
+                    : abschnittDerEinheit(gehalten.einheiten)
+                  ).get(gewaehlt)?.name ?? null
+                }
                 zustand={akteZustand}
+                adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
+                handlungen={{
+                  ohneNetz,
+                  wege,
+                  namen,
+                  verschieben: bildenGrund
+                    ? undefined
+                    : {
+                        laeuft: verschieben.laeuft,
+                        frage: verschieben.frage,
+                        onFrageZu: verschieben.closeFrage,
+                        onMove: (schritt) => void verschieben.move(schritt),
+                        onBeginn: () => setZielwahlVon(gewaehlt),
+                        onAbbruch: () => setZielwahlVon(null),
+                        wartend: { anzahl: gehalten.wartend, onUebernehmen: gehalten.uebernehmen },
+                      },
+                  fahrzeuge:
+                    schreibGrund('fahrzeuge') || lage.fahrzeugeZustand !== 'daten'
+                      ? undefined
+                      : roh.fahrzeuge.filter((f) => f.einheit_id === gewaehlt),
+                  handStand:
+                    bildenGrund || lage.fahrzeugeZustand !== 'daten'
+                      ? undefined
+                      : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
+                  onEntlassen: bildenGrund
+                    ? undefined
+                    : (vorschau) => entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
+                }}
                 onRueckmeldung={
                   offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund
                     ? () => openRueckmeldung(gewaehlt)

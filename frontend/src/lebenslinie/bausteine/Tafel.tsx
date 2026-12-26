@@ -4,6 +4,13 @@ import { Taste } from './Taste';
 import { showSpalte, useTafelSeiten } from './useTafelSeiten';
 import './Tafel.css';
 
+/** Der Kopf einer Spalte oder Gruppe als Ziel, solange jemand etwas dorthin setzt. */
+interface TafelZiel {
+  onWahl: () => void;
+  /** Warum es hier nicht geht; steht am Kopf. */
+  gesperrt?: string;
+}
+
 interface TafelProps {
   spalten: readonly {
     key: string;
@@ -16,6 +23,7 @@ interface TafelProps {
     leer: boolean;
     /** Ziel eines Links, der zu dieser Spalte rollt. */
     id?: string;
+    ziel?: TafelZiel;
   }[];
   /** Der Inhalt einer Spalte, auch einer leeren. */
   block: (key: string) => ReactNode;
@@ -44,7 +52,7 @@ export function Tafel({ spalten, block }: TafelProps) {
         // Tab führt auch in Spalten, die noch nicht dastehen.
         onFocus={(e) => showSpalte(e.target)}
       >
-        {spalten.map(({ key, titel, summe, lage, leer, id }, i) => (
+        {spalten.map(({ key, titel, summe, lage, leer, id, ziel }, i) => (
           <section
             key={key}
             id={id}
@@ -58,12 +66,13 @@ export function Tafel({ spalten, block }: TafelProps) {
             }}
             data-fokus-frei=""
           >
-            <header className="ll-tafel-kopf">
+            <header className="ll-tafel-kopf" data-ziel={ziel && !ziel.gesperrt ? '' : undefined}>
               <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
-                {titel}
+                <TafelZielName titel={titel} ziel={ziel} />
               </h3>
               <span className="ll-tafel-summe">{summe}</span>
               {lage && <span className="ll-tafel-lage">{lage}</span>}
+              {ziel?.gesperrt && <span className="ll-tafel-lage">{ziel.gesperrt}</span>}
             </header>
             {block(key)}
           </section>
@@ -72,12 +81,13 @@ export function Tafel({ spalten, block }: TafelProps) {
       {plan && hier && (
         <div className="ll-tafel-wege" style={{ width: plan.rand }}>
           {verdeckt.length > 0 && (
-            <Taste onClick={() => open(hier.bis + 1)}>
+            // Wer zum fünften Abschnitt will, drückt schnell; „zurück“ steht daneben.
+            <Taste wiederholbar onClick={() => open(hier.bis + 1)}>
               <VerdecktText titel={verdeckt.map((s) => s.titel)} />
             </Taste>
           )}
           {davor !== null && spalten[davor] && (
-            <Taste onClick={() => open(davor)}>
+            <Taste wiederholbar onClick={() => open(davor)}>
               <span className="ll-tafel-zurueck" title={spalten[davor].titel}>
                 zurück zu {spalten[davor].titel}
               </span>
@@ -86,6 +96,19 @@ export function Tafel({ spalten, block }: TafelProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Der Name im Kopf. Ist der Kopf ein gültiges Ziel, trifft die Taste seine ganze Fläche; der Kopf
+ * braucht dafür `position: relative`.
+ */
+export function TafelZielName({ titel, ziel }: { titel: string; ziel?: TafelZiel }) {
+  if (!ziel || ziel.gesperrt) return titel;
+  return (
+    <button type="button" className="ll-tafel-ziel" onClick={ziel.onWahl}>
+      {titel}
+    </button>
   );
 }
 

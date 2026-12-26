@@ -12,7 +12,8 @@
 .ll-tafel-flaeche {
   display: flex;
   flex: 1 1 0;
-  align-items: flex-start;
+  /* Gleich hoch: Auch unter einer leeren Spalte lässt sich ablegen. */
+  align-items: stretch;
   gap: inherit;
   min-width: 0;
   padding: calc(var(--ll-b) * 0.25);
@@ -22,6 +23,7 @@
 }
 
 .ll-tafel-spalte {
+  position: relative;
   display: grid;
   flex: 1 0 0;
   gap: var(--ll-a);
@@ -74,6 +76,7 @@
 }
 
 .ll-tafel-kopf {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -88,6 +91,48 @@
   font-size: var(--ll-t2);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* Solange jemand etwas verschiebt, ist der ganze Kopf eine Taste. */
+[data-ziel] {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-tafel-ziel {
+  min-width: var(--ll-ziel);
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ll-bedien);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-tafel-ziel::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ll-tafel-ziel:focus-visible {
+  outline: 0;
+}
+
+.ll-tafel-ziel:focus-visible::after {
+  outline: 2px solid var(--ll-text);
+  outline-offset: -5px;
+}
+
+@media (hover: hover) {
+  .ll-tafel-ziel:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .ll-tafel-summe {

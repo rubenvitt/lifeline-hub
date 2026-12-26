@@ -102,6 +102,10 @@
   gap: calc(var(--ll-b) * 0.8);
 }
 
+.ll-formular[hidden] {
+  display: none;
+}
+
 /* Was die Taste daneben auslöst, steht in eigener Zeile über ihr. */
 .ll-akte-folge {
   flex: 1 1 100%;
@@ -121,6 +125,11 @@
   }
 }
 
+.ll-gruppe,
+.ll-unterabschnitt {
+  position: relative;
+}
+
 .ll-unterabschnitt {
   margin: 0;
   padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
@@ -132,6 +141,64 @@
 
 .ll-unterabschnitt > .ll-tafel-lage {
   font-weight: 400;
+}
+
+/* Beim Ziehen: jede Fläche, auf der sich ablegen lässt, die unter dem Zeiger stark. */
+.ll-ablage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ll-ablage[data-frei] {
+  outline: 1px dashed var(--ll-bedien);
+  outline-offset: -1px;
+}
+
+.ll-ablage[data-darueber] {
+  outline: 3px solid var(--ll-bedien);
+  outline-offset: -3px;
+}
+
+.ll-zugmarke {
+  display: inline-block;
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  border: 2px solid var(--ll-bedien);
+  background: var(--ll-blatt);
+  color: var(--ll-text);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: grabbing;
+}
+
+/* Der Rückweg am Eintrag: was geschah, daneben die Taste. */
+.ll-rueckweg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  overflow-wrap: anywhere;
+}
+
+/* Reihe um eine `Rueckfrage`: Sie bricht um, damit die Frage darunter Platz hat. */
+.ll-akte-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+/* Am Handy und mit Handschuh ein Ziel je Zeile, so breit wie die Akte. */
+.ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz {
+  flex: 1 0 100%;
+}
+
+.ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz:not([data-gesperrt]) > .ll-wahl-taste {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: start;
 }
 
 .ll-beendete {

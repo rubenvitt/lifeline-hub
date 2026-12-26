@@ -69,6 +69,11 @@
   border-block-start: 1px solid var(--ll-fuge);
 }
 
+/* Solange der Inhalt fragt, weicht der Fuß: Die Folge braucht seinen Platz, und nur sie ist dran. */
+.ll-akte:has(> .ll-akte-inhalt .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler)) > .ll-akte-fuss {
+  display: none;
+}
+
 /* Höchstens eine Taste ist gefüllt, und sie folgt der begonnenen Eingabe (Regel 8). Eine gesperrte
    zählt auf keiner Seite: Sie hat weder Rahmen noch Fläche (Regel 9). */
 .ll-akte:has(> .ll-akte-inhalt .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt)
@@ -78,6 +83,13 @@
   border-color: var(--ll-rand);
   background: var(--ll-hoch);
   color: var(--ll-text);
+}
+
+/* Am Handy quer bleiben dem Inhalt 60 px: Eine Zeile mit ihrer Taste steht darin ganz da. */
+@media (max-height: 500px) {
+  .ll-akte-inhalt {
+    padding-block: calc(var(--ll-b) * 0.2);
+  }
 }
 
 /* Niedriger Schirm mit Handschuh: Die Taste füllt den Kopf, der Platz gehört dem Inhalt. */
