@@ -170,6 +170,24 @@
     grid-row-end: 3; /* `auto` reichte hier bis unter die Bereiche */
     min-height: 100%;
   }
+
+  /* Dort steht schon eine Ablehnung: Die Quittung legt sich über sie auf die Seite, sonst wüchse sie auf
+     ihre Tasten. */
+  .ll-rahmen-unten:has(> .ll-rahmen-ablehnung)
+    > .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    inset: auto 0 100%;
+    grid-area: auto;
+    min-height: var(--ll-reihe);
+  }
+
+  /* Bei offener Akte läge sie dort auf deren Tasten. Dann nimmt sie eigene Höhe. */
+  .ll-rahmen:has([data-vorn] .ll-akte-fuss)
+    .ll-rahmen-unten:has(> .ll-rahmen-ablehnung)
+    > .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1 / auto / 3;
+  }
 }
 
 .ll-rahmen-quittung[data-platz='reihe'] {

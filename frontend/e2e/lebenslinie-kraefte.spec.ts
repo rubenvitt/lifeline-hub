@@ -936,10 +936,16 @@ for (const { height, ...u } of [
   });
 
 /**
- * Sendet eine Rückmeldung zu Trupp 1, schließt das Formular und öffnet Trupp 2, bevor der Server
- * antwortet. `antworte` lässt die Antwort durch: die echte oder eine Ablehnung.
+ * Sendet eine Rückmeldung zu Trupp 1, schließt das Formular und öffnet die nächste Einheit, bevor der
+ * Server antwortet. `antworte` lässt die Antwort durch: die echte oder eine Ablehnung.
  */
-const sendeUndOeffneNaechste = async (page: Page, u: Umstaende, height: number) => {
+const sendeUndOeffneNaechste = async (
+  page: Page,
+  u: Umstaende,
+  height: number,
+  einsatz = live,
+  naechste = 'Trupp 2',
+) => {
   let antworte: (isAbgelehnt: boolean) => void = () => {};
   const antwort = new Promise<boolean>((r) => (antworte = r));
   await page.route('**/api/incidents/*/reports', async (route) => {
@@ -950,7 +956,7 @@ const sendeUndOeffneNaechste = async (page: Page, u: Umstaende, height: number) 
   });
   await ladeInUmstaenden(
     page,
-    kraefte(live, 'kraefteuebersicht?rueckmeldung=') + ueberfaellig.get(live),
+    kraefte(einsatz, 'kraefteuebersicht?rueckmeldung=') + ueberfaellig.get(einsatz),
     u,
   );
   await page.setViewportSize({ width: u.breite, height });
@@ -958,8 +964,8 @@ const sendeUndOeffneNaechste = async (page: Page, u: Umstaende, height: number) 
   await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
-  await einheit(page, 'Trupp 2').click();
-  await expect(akte).toContainText('Trupp 2');
+  await einheit(page, naechste).click();
+  await expect(akte).toContainText(naechste);
   const taste = akte.getByRole('button', { name: 'Rückmeldung eintragen' });
   await expect(taste).toBeVisible();
   return { akte, taste, antworte };
@@ -1023,6 +1029,31 @@ test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', as
   const reihe = (await page.locator('.ll-rahmen-quittung').boundingBox())!;
   const bereiche = (await page.getByRole('navigation', { name: 'Bereiche' }).boundingBox())!;
   expect(reihe.y + reihe.height).toBeLessThanOrEqual(bereiche.y + 1);
+});
+
+test('Am Handy deckt die Quittung die Tasten einer Ablehnung nicht zu', async ({ page }) => {
+  const u = { breite: 390, hand: 'hand', licht: 'tag' } satisfies Umstaende;
+  const { akte, antworte } = await sendeUndOeffneNaechste(page, u, 844, einsatzId, LANG);
+  antworte(true);
+  const ablehnung = page.locator('.ll-rahmen-ablehnung');
+  await expect(ablehnung).toBeVisible();
+  await page.unroute('**/api/incidents/*/reports');
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
+  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  const quittung = page.getByRole('status', { name: 'Quittung' });
+  await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);
+  await expect(akte).toHaveCount(0);
+  await expectGanzImBild(quittung);
+  await expectGanzImBild(ablehnung.getByRole('alert'));
+  // Ganz, nicht nur in der Mitte: Die Quittung wuchs von unten über ihren Rand.
+  const oben = (await ablehnung.boundingBox())!;
+  const reihe = (await page.locator('.ll-rahmen-quittung').boundingBox())!;
+  expect(Math.min(oben.y + oben.height, reihe.y + reihe.height)).toBeLessThanOrEqual(
+    Math.max(oben.y, reihe.y) + 1,
+  );
+  for (const name of ['Öffnen', 'Schließen'])
+    await expectTreffbar(ablehnung.getByRole('button', { name }));
 });
 
 test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async ({ page }) => {

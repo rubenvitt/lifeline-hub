@@ -403,6 +403,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
   es kein „Zurücknehmen“, nur „Berichtigen“.
+  - Am Handy wächst sie mit ihrem Text nach oben. Steht dort eine Ablehnung, liegt sie über ihr auf der
+    Seite, bei offener Akte in eigener Höhe darunter: Deren Tasten deckt sie nie zu.
   - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den
     Bereichen**, auch wenn Festes damit kurz über dem Viertel oder Drittel liegt. Auf den Bereichen läge
     sie dem Weg in ein anderes Modul im Weg. Sie liegt dort auf der Seite, ohne Platz zu nehmen:
