@@ -128,6 +128,12 @@ export function AkteZuordnen({
     );
   }
 
+  const gesucht =
+    alle.personal === null
+      ? 'Fahrzeug'
+      : alle.fahrzeuge === null
+        ? 'Person oder Qualifikation'
+        : 'Person, Fahrzeug oder Qualifikation';
   const treffer = findKraefte(kraefte, text);
   const gezeigt = [
     ...treffer.slice(0, anzahl),
@@ -151,7 +157,7 @@ export function AkteZuordnen({
         />
       )}
       <Feld
-        name="Person, Fahrzeug oder Qualifikation suchen"
+        name={`${gesucht} suchen`}
         wert={text}
         ohneEntwurf
         onWert={(neu) => {

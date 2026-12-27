@@ -56,6 +56,13 @@ function parseSprung(suche: URLSearchParams): AkteSprung | null {
 const BEDIENBAR = 'summary, button, a[href]';
 
 function focus(ziel: HTMLElement) {
+  // Eine große Besatzung steht zugeklappt; in ihr ist nichts zu sehen und nichts zu fokussieren.
+  for (
+    let um = ziel.parentElement?.closest('details');
+    um;
+    um = um.parentElement?.closest('details')
+  )
+    um.open = true;
   const wo = ziel.matches(`${BEDIENBAR}, [tabindex]`)
     ? ziel
     : (ziel.querySelector<HTMLElement>(BEDIENBAR) ?? ziel);

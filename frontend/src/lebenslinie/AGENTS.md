@@ -141,16 +141,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
     Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Erst wenn es weder jetzt gilt noch zu
-    sehen ist, geht er samt Quittung, ohne neue Meldung.
+    sehen ist, geht er samt Quittung, ohne neue Meldung. Er stellt den ganzen Stand davor her, auch
+    für mitgekommene Personen, und nennt je Person, was nicht zurückging. Geht das nicht (verlassener
+    Bereitstellungsraum, Personal nicht zu lesen), gibt es keinen, und vor dem Schritt steht
+    „Lässt sich nicht zurücknehmen.“ (`isEndgueltig`).
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
     der Platz einer Einheit, ihr eigener Stand und jedes Fahrzeug; Entlassen belegt alle der Einheit. Die
     Menge hält der Rahmen (`useHoldQuittung`), also gilt sie weiter, wenn jemand die Seite verlässt und
     zurückkommt; Rückmeldung und Eintreffen belegen darin ihre Adresse. Scheitert ein Schritt, gilt der
-    Rückweg davor weiter.
-  - **Was gelingt, nimmt die Ablehnung davor mit**, in der Akte und im Rahmen: Nach Zurücknehmen geht,
-    was an derselben Sache scheiterte (Verschieben: `clear` aus `useVerschieben`; Stand: `onUeberholt`
+    Rückweg davor weiter. Taste und `run` (`useHandlung`) fragen dieselben `sachen` (`laeuftAn`): Keine
+    Taste nimmt einen Druck an, den `run` ablehnte. Dazu gehört auch die Einheit, der ein Schritt jemanden
+    nimmt, ebenso am Rückweg (`sachen`).
+  - **Schreibt ein zweiter Druck noch einmal, geht dieselbe `client_id` mit**, wo der Server sie kennt
+    (Materialausgabe): Erneuert wird sie erst nach dem Erfolg, denn verloren gehen kann nur die Antwort.
+  - **Was gelingt, nimmt die Ablehnung davor mit**, in jeder Akte und im Rahmen, gleich über welchen Weg:
+    Jeder Schreibweg und jeder Rückweg nennt mit `betrifft`, um wessen Zustand es geht („person-5“). Das
+    ist nicht seine Sperre: Status und Ort eines Postens sind zwei. Verschieben räumt selbst (`clear` aus
+    `useVerschieben`). Nach Zurücknehmen geht, was an derselben Sache scheiterte (Stand: `onUeberholt`
     und `ueberholt` der `Angabe`), auch sein eigenes Scheitern davor (`onGelungen`), nach Entlassen alles
     an der Einheit. Andere Einheiten und Fahrzeuge behalten ihre.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
@@ -161,9 +170,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `Akte<Teil>.tsx`: erst Lage, Besatzung und Untereinheiten, dann Klappen (Material, Funk und Telefon,
     Zeitachse, Angaben, Weiteres). Ein neuer Teil kommt als eigene Datei dazu. Was sie nicht kann, steht
     in „Weiteres“ als Verweis, nur mit Freigabe des Ziels. Aufgelöst zeigt sie dasselbe ohne Tasten.
+  - **Jede Liste der Akte entscheidet für sich** (`Freigaben.test.tsx`): Ohne Freigabe der Fahrzeuge
+    lassen sich Personen zuordnen, und umgekehrt. Lädt eine oder scheitert sie, steht die Taste gesperrt
+    mit Grund da; kein Teil verschwindet wortlos. Ohne Freigabe Personal steht nirgends ein Name, auch
+    nicht am Einheitsführer. Wer ausfiel, nennt die Akte, die Tafel nur die Zahl.
   - **Jeder Schreibweg der Akte durchläuft `checkSchreibweg`** (`akteFaelle.tsx`): genaue Anfrage,
-    Ablehnung in der Akte, im Rahmen und nach dem Verlassen, Sperre, Fokus, ohne Netz, ohne
-    Schreibrecht. Der gesehene Wert geht mit, wo der Server ihn prüft; ein Konflikt nennt den neuen
+    Ablehnung in der Akte, im Rahmen und nach dem Verlassen, Sperre samt zweitem Druck auf die Taste, die
+    sendet (`sendeTaste`), Fokus, ohne Netz, ohne Schreibrecht. Der gesehene Wert geht mit, wo der Server ihn prüft; ein Konflikt nennt den neuen
     Stand, und steht schon da, was die Person wollte, ist es keiner.
   - **Verschwindet mit einem eigenen Schritt die Taste unter dem Fokus**, bekommt ihn ein benanntes Ziel
     im selben Teil (`useKeepFocus`), nie `body`. Was andere ändern, holt ihn nicht.

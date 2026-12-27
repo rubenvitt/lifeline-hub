@@ -8,9 +8,10 @@ import { AkteTeil } from './AkteTeil';
 interface EinheitAufgeloestProps {
   einheit: Einheit;
   zeit: (utc: string) => string;
-  /** Fehlt das Leserecht, stehen weder Namen noch Funkrufnamen da. */
+  /** Fehlt das Leserecht, stehen weder Namen noch Funkrufnamen noch Posten da. */
   isPersonalFrei: boolean;
   isFahrzeugeFrei: boolean;
+  isMaterialFrei: boolean;
 }
 
 /**
@@ -22,6 +23,7 @@ export function EinheitAufgeloest({
   zeit,
   isPersonalFrei,
   isFahrzeugeFrei,
+  isMaterialFrei,
 }: EinheitAufgeloestProps) {
   const { letzte_besetzung: letzte } = einheit;
   const angaben = [
@@ -98,11 +100,15 @@ export function EinheitAufgeloest({
       </AkteTeil>
       {letzte && letzte.material.length > 0 && (
         <AkteTeil titel="Material">
-          <ul className="ll-akte-liste">
-            {letzte.material.map((m) => (
-              <li key={m.em_id}>{`${m.bezeichnung}, ${m.menge}`}</li>
-            ))}
-          </ul>
+          {isMaterialFrei ? (
+            <ul className="ll-akte-liste">
+              {letzte.material.map((m) => (
+                <li key={m.em_id}>{`${m.bezeichnung}, ${m.menge}`}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="ll-akte-satz">Material: keine Freigabe</p>
+          )}
         </AkteTeil>
       )}
     </>

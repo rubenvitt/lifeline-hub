@@ -322,12 +322,16 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
         sachen: sachenVon.fahrzeug(f),
         betrifft: () => [fahrzeugPlatz(f.id)],
         send: async () => {
-          const vorher = besatzungVon(f.id) ?? [];
+          const vorher = besatzungVon(f.id);
           await gibFahrzeugFrei(einsatzId, einheitId, f.id);
           setFahrzeug(f.id, einheitId, null);
           void reload();
+          const text = `${f.funkrufname} → nicht eingeteilt`;
+          // Zurück nähme das Fahrzeug auch mit, wer davor zu keiner Einheit gehörte; wer das ist, weiß
+          // ohne das Personal niemand.
+          if (vorher === null) return melde({ text });
           wege.add(weg, {
-            text: `${f.funkrufname} → nicht eingeteilt`,
+            text,
             gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(f.id)?.einheit_id === null,
             sachen: sachenVon.fahrzeug(f),
             betrifft: [fahrzeugPlatz(f.id)],

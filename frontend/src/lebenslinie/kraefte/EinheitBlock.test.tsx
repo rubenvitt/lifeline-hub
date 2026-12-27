@@ -338,6 +338,7 @@ describe('AkteLage', () => {
         zeile={zeile}
         lage={l}
         dienst={{ zustand: 'laden', perioden: undefined, grenzwerte: undefined, jetztMs: 0 }}
+        isPersonalFrei={false}
       />,
     );
 

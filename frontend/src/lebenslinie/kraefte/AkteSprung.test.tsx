@@ -129,7 +129,8 @@ describe('Ein alter Link in die Einheit', () => {
     renderSeite(`?einheit=1&${suche}`);
     const a = await akte();
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?einheit=1'));
-    expect(kopf(a, 'Material')).toBeUndefined();
+    expect(a).toHaveTextContent('Material: lädt');
+    expect(a.querySelector('[data-posten]')).toBeNull();
     weiter();
     await waitFor(() => expect(wo(a)).toHaveFocus());
     expect(isOffen(a, 'Material')).toBe(true);
@@ -149,7 +150,7 @@ describe('Ein alter Link in die Einheit', () => {
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?einheit=1'));
     await userEvent.click(kopf(a, 'Angaben'));
     weiter();
-    await waitFor(() => expect(kopf(a, 'Material')).toBeDefined());
+    await waitFor(() => expect(a.querySelector('[data-posten]')).not.toBeNull());
     expect(kopf(a, 'Angaben')).toHaveFocus();
   });
 

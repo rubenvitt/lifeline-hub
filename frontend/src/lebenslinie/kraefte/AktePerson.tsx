@@ -1,6 +1,7 @@
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import type { AktiverHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
 import type { PersonImBaum } from '../../kraefte/kraeftebaumKern';
+import { istPause } from '../../kraefte/meldebildRaster';
 import type { EinsatzPersonal } from '../../api/types';
 import type { PlatzierungBody } from '../../api/einsatzPersonal';
 import { verbindungsVerweis } from '../../components/verbindungen';
@@ -46,7 +47,9 @@ function Telefon({ phone }: AktiverHelfer) {
 
 /** Wer zur Einheit gehört und was er tut. Angetippt nennt die Zeile, wohin er wechseln kann. */
 export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: AktePersonProps) {
+  const isAusgefallen = person.status_kategorie === 'nicht_verfuegbar' && !istPause(person);
   const teile = [
+    isAusgefallen && (person.status_label ?? 'ausgefallen'),
     funktionText(person),
     isFuehrer && 'führt die Einheit',
     faehrtAuf && `fährt auf ${faehrtAuf}`,
@@ -54,7 +57,7 @@ export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: Akte
   const telefon = helfer && <Telefon {...helfer} />;
   if (!ziele)
     return (
-      <li>
+      <li data-person={person.id}>
         {[person.name, ...teile].join(', ')}
         {telefon}
       </li>

@@ -1,3 +1,4 @@
+import type { AbrufZustand } from '../../api/abrufZustand';
 import { useEffect, useRef, useState } from 'react';
 import { MATERIAL_ADHOC_TEXT_MAX } from '../../api/eingabegrenzen';
 import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, MaterialArt } from '../../api/types';
@@ -19,6 +20,7 @@ import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
 import { Angabe, Feld, Klappe, Taste, Wahl } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
+import { unbekanntText } from './kraefteText';
 import { SchrittMeldung } from './SchrittMeldung';
 import type { Senden } from './useFormular';
 import { useKeepFocus } from './useKeepFocus';
@@ -29,8 +31,9 @@ import './AkteZuordnen.css';
 interface AkteMaterialProps {
   einsatzId: number;
   einheit: Einheit;
-  /** Alles Material des Einsatzes; `null`, solange es nicht geladen oder nicht zu lesen ist. */
-  material: readonly EinsatzMaterial[] | null;
+  /** Alles Material des Einsatzes; was die Liste nicht hergibt, sagt `zustand`. */
+  material: readonly EinsatzMaterial[];
+  zustand: AbrufZustand;
   /** Die Fahrzeuge der Einheit: Auch ihre Beladung steht hier. */
   fahrzeuge: readonly EinsatzFahrzeug[];
   /** Darf die Person am Material etwas ändern? */
@@ -298,7 +301,8 @@ function MaterialZuordnen({
 export function AkteMaterial({
   einsatzId,
   einheit,
-  material,
+  material: alle,
+  zustand,
   fahrzeuge,
   darf,
   gesperrt,
@@ -310,7 +314,9 @@ export function AkteMaterial({
 }: AkteMaterialProps) {
   const teil = useRef<HTMLDivElement>(null);
   const [isSuchend, setIsSuchend] = useState(false);
-  const isOffen = isSuchend && !gesperrt;
+  const material = zustand === 'daten' ? alle : null;
+  const fehlend = zustand === 'daten' ? undefined : unbekanntText('Material', zustand);
+  const isOffen = isSuchend && !gesperrt && !fehlend;
   const focusTeil = () => {
     const summary = teil.current?.querySelector('summary');
     const taste = teil.current?.querySelector<HTMLElement>(
@@ -319,6 +325,7 @@ export function AkteMaterial({
     (taste ?? summary)?.focus({ preventScroll: true });
   };
   useKeepFocus(schritte.laeuft, focusTeil);
+  // Ohne die Liste nennt die Einheit selbst, was bei ihr liegt; was auf ihren Fahrzeugen liegt, fehlt.
   const eigene: readonly GezeigterPosten[] = material
     ? filterAktive(material).filter((p) => p.einheit_id === einheit.id)
     : einheit.material_mitglieder.map((m) => ({ ...m, id: m.em_id }));
@@ -332,7 +339,8 @@ export function AkteMaterial({
   ].filter((g) => g.posten.length > 0);
   const anzahl = gruppen.reduce((n, g) => n + g.posten.length, 0);
   const isAenderbar = darf && material !== null;
-  if (anzahl === 0 && !isAenderbar) return null;
+  const hasTaste = darf && zustand !== 'gesperrt';
+  if (anzahl === 0 && !darf && material) return null;
   return (
     <div ref={teil}>
       <SchrittMeldung
@@ -343,14 +351,18 @@ export function AkteMaterial({
         onUeberholt={onUeberholt}
         onVerlust={focusTeil}
       />
-      <Klappe titel="Material" teil="material" zahl={anzahl} offen={offen}>
+      <Klappe titel="Material" teil="material" zahl={material ? anzahl : undefined} offen={offen}>
         <div className="ll-formular">
-          {isAenderbar && (
+          {hasTaste && (
             <div className="ll-material-taste">
-              <Taste gesperrt={gesperrt} onClick={() => setIsSuchend(!isOffen)}>
+              <Taste gesperrt={gesperrt ?? fehlend} onClick={() => setIsSuchend(!isOffen)}>
                 {isOffen ? 'Fertig' : 'Material zuordnen'}
               </Taste>
             </div>
+          )}
+          {/* Was die Einheit selbst nennt, steht da; „keine Freigabe“ widerspräche ihm. */}
+          {fehlend && !hasTaste && (anzahl === 0 || zustand !== 'gesperrt') && (
+            <p className="ll-akte-satz">{fehlend}</p>
           )}
           {isOffen && isAenderbar && (
             <MaterialZuordnen
@@ -388,7 +400,7 @@ export function AkteMaterial({
               </ul>
             </section>
           ))}
-          {anzahl === 0 && <p className="ll-akte-satz">Kein Material</p>}
+          {anzahl === 0 && material && <p className="ll-akte-satz">Kein Material</p>}
         </div>
       </Klappe>
     </div>

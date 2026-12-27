@@ -101,8 +101,7 @@ import './KraefteSeite.css';
  * Die Kräftetafel: wer wo steht, mit welchem Auftrag, und was fällig ist. Sie steht auch an der
  * Adresse einer Einheit (`/einheiten/6`), dann mit deren Akte.
  *
- * Personen, Verlauf und die volle Seite einer Einheit sind noch die alten
- * (`kraefte/kraefteWeiche.ts`), ebenso die Fenster „Einheit bilden“ und zum Disponieren. Rückmeldung und
+ * Personen und Verlauf sind noch die alten (`kraefte/kraefteWeiche.ts`), ebenso die Fenster „Einheit bilden“ und zum Disponieren. Rückmeldung und
  * Eintreffen sind Formulare im Seitenplatz.
  */
 export default function KraefteSeite() {

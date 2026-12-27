@@ -183,6 +183,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Jeder Hinweis steht für sich, und die Taste dagegen klebt nicht an seinem Text. */
+.ll-akte-hinweise {
+  display: grid;
+  gap: var(--ll-a);
+}
+
 /* Reihe um eine `Rueckfrage`: Sie bricht um, damit die Frage darunter Platz hat. */
 .ll-akte-reihe {
   display: flex;

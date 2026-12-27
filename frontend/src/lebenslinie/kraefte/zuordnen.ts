@@ -201,7 +201,7 @@ export const isEndgueltig = (
 /** Wen oder was die Wahl wo wegnimmt und was sich nicht zurücknehmen lässt; sonst `undefined`. */
 export function folgeText(
   kraft: Kraft,
-  { personal, namen }: Pick<KraefteQuellen, 'personal' | 'namen'>,
+  { personal, fahrzeuge, namen }: Pick<KraefteQuellen, 'personal' | 'fahrzeuge' | 'namen'>,
 ): string | undefined {
   if (kraft.herkunft === 'stamm') return 'Kommt aus dem Stamm neu in den Einsatz.';
   if (kraft.herkunft === 'neu') return 'Steht nicht im Stamm und wird für diesen Einsatz angelegt.';
@@ -210,9 +210,10 @@ export function folgeText(
   const fuehrer = einheitId === null ? null : namen.fuehrer(einheitId);
   if (kraft.art === 'person') {
     const efId = kraft.person?.fahrzeug_id;
-    if (einheit === null)
-      return efId == null ? undefined : `Steigt von ${namen.fahrzeug(efId)} ab.`;
-    const von = join([einheit, efId != null && namen.fahrzeug(efId)]);
+    // Ohne die Fahrzeuge hätte es hier nur eine Nummer.
+    const fahrzeug = efId != null && fahrzeuge !== null && namen.fahrzeug(efId);
+    if (einheit === null) return fahrzeug ? `Steigt von ${fahrzeug} ab.` : undefined;
+    const von = join([einheit, fahrzeug]);
     return `Kommt von ${von}.${kraft.id === fuehrer ? ` Die Führung von ${einheit} endet.` : ''}`;
   }
   // Wer die Einheit führt, bleibt bei ihr, auch wenn sein Fahrzeug geht; so hält es der Server.

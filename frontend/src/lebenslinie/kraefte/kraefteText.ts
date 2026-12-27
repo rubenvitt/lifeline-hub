@@ -132,26 +132,28 @@ const mitSprechwunsch = (zeile: RasterZeile): RasterZeile[] =>
   eigeneFahrzeuge(zeile).filter((f) => f.status?.ton === 'achtung');
 
 /**
- * Was der Einheit sonst fehlt, zuerst wer auf Antwort wartet. Die Rückmeldung hat ihre eigene Zeile,
- * und wer ausfiel, steht auf der Seite der Einheit: Namen der Besatzung stehen nicht auf der Tafel.
- * Ohne `kurznamen` heißt jedes Fahrzeug mit ganzem Funkrufnamen.
+ * Was der Einheit sonst fehlt, zuerst wer auf Antwort wartet. Die Rückmeldung hat ihre eigene Zeile.
+ * Ohne `kurznamen` heißt jedes Fahrzeug mit ganzem Funkrufnamen. Wer ausfiel, nennt nur die Akte
+ * (`isMitNamen`): Namen der Besatzung stehen nicht auf der Tafel.
  */
 export function hinweisTexte(
   zeile: RasterZeile,
   hinweise: readonly Hinweis[],
   kurznamen: ReadonlyMap<string, string> = new Map(),
+  isMitNamen = false,
 ): string[] {
   const texte = mitSprechwunsch(zeile).map(
     (f) => `${kurznamen.get(f.key) ?? f.bezeichnung} ${f.status!.wort}`,
   );
-  return [...texte, ...mangelTexte(zeile, hinweise, kurznamen)];
+  return [...texte, ...mangelTexte(zeile, hinweise, kurznamen, isMitNamen)];
 }
 
-/** Die Hinweise der Einheit als Text, Personen nur als Zahl. */
+/** Die Hinweise der Einheit als Text, Personen ohne `isMitNamen` nur als Zahl. */
 export function mangelTexte(
   zeile: RasterZeile,
   hinweise: readonly Hinweis[],
   kurznamen: ReadonlyMap<string, string>,
+  isMitNamen = false,
 ): string[] {
   const personen = hinweise.filter((h) => h.art === 'ausfall_person').length;
   const ausfall = (h: Hinweis): string => {
@@ -167,7 +169,7 @@ export function mangelTexte(
     const text =
       h.art === 'ausfall_fahrzeug'
         ? ausfall(h)
-        : h.art !== 'ausfall_person'
+        : h.art !== 'ausfall_person' || isMitNamen
           ? h.text
           : personen === 1
             ? '1 Person ausgefallen'

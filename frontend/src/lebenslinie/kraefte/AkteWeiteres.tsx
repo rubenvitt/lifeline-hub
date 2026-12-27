@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef } from 'react';
+import { abrufZustand } from '../../api/abrufZustand';
 import { listeAbloesungen } from '../../api/abloesungen';
 import { loeseEinheitAuf, storniereEinheit, storniereUebernahme } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -16,10 +17,11 @@ import {
   personalPfad,
 } from '../../routing/deeplinks';
 import { Klappe, Rueckfrage, Taste, useQuittung, Verweis } from '../bausteine';
+import { unbekanntText } from './kraefteText';
 import type { Senden } from './useFormular';
 import { useReload } from './useReload';
-import { ENDGUELTIG } from './zuordnen';
 import type { Rueckwege } from './useRueckwege';
+import { ENDGUELTIG } from './zuordnen';
 import './AkteWeiteres.css';
 
 /** Welche Seiten die Person öffnen darf. */
@@ -106,7 +108,8 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
     queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
     queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
     enabled: ziele.abloesung,
-  }).data;
+  });
+  const abloesungZustand = abrufZustand(abloesungen);
 
   const dorthin = [
     ziele.personal && { ziel: personalPfad(einsatzId), text: 'Personal' },
@@ -115,7 +118,15 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
       ziel: auftraegePfad(einsatzId, { empf: `einheit:${id}` }),
       text: 'Aufträge der Einheit',
     },
-    abloesungen && { ziel: abloesungZiel(einsatzId, id, abloesungen), text: 'Ablösung planen' },
+    ziele.abloesung && {
+      // Ohne die Ablösungen weiß niemand, ob es um eine laufende geht oder um eine neue.
+      ziel:
+        abloesungZustand === 'daten' ? abloesungZiel(einsatzId, id, abloesungen.data!) : undefined,
+      text:
+        abloesungZustand === 'daten'
+          ? 'Ablösung planen'
+          : unbekanntText('Ablösung planen', abloesungZustand),
+    },
     ziele.helfer && { ziel: einsatzHelferPfad(einsatzId), text: 'Helfer alarmieren' },
     ziele.geraete && {
       ziel: einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: id }),
@@ -166,7 +177,11 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
         <ul className="ll-akte-liste ll-akte-ziele">
           {dorthin.map(({ ziel, text }) => (
             <li key={text}>
-              <Verweis ziel={ziel}>{text}</Verweis>
+              {ziel ? (
+                <Verweis ziel={ziel}>{text}</Verweis>
+              ) : (
+                <span className="ll-akte-neben">{text}</span>
+              )}
             </li>
           ))}
         </ul>

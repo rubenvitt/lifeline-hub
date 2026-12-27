@@ -11,6 +11,7 @@ import { nachforderungenPfad } from '../../routing/deeplinks';
 import { Klappe, Verweis } from '../bausteine';
 import { AkteAngabe, AkteWert, type AngabenLage } from './AkteAngabe';
 import { AkteQualiSoll } from './AkteQualiSoll';
+import { UNBEKANNT } from './kraefteText';
 
 const toWert = (id: number | null | undefined) => (id == null ? null : String(id));
 const toId = (wert: string | null) => (wert === null ? null : Number(wert));
@@ -39,6 +40,8 @@ const toOptionen = (optionen: readonly { value: string; label: string }[]) =>
 
 interface AkteAngabenProps {
   lage: AngabenLage;
+  /** Darf die Person lesen, wer dazugehört? `undefined`, solange es nicht bekannt ist. */
+  isPersonalFrei: boolean | undefined;
   /** Darf die Person die Nachforderungen öffnen? */
   isHerkunftOffen: boolean;
   /** Ein Verweis führt hierher. */
@@ -46,7 +49,7 @@ interface AkteAngabenProps {
 }
 
 /** Was die Einheit ist und haben soll. Wohin sie gehört, ändert „Verschieben“. */
-export function AkteAngaben({ lage, isHerkunftOffen, offen }: AkteAngabenProps) {
+export function AkteAngaben({ lage, isPersonalFrei, isHerkunftOffen, offen }: AkteAngabenProps) {
   const { einsatzId, einheit, darf } = lage;
   const typen = useQuery({
     queryKey: globalKeys.einheitTypen(),
@@ -92,24 +95,30 @@ export function AkteAngaben({ lage, isHerkunftOffen, offen }: AkteAngabenProps) 
         )}
         save={(neu, gesehen) => patch({ typ_id: toId(neu) }, { typ_id: toId(gesehen) })}
       />
-      <AkteAngabe
-        lage={{
-          ...lage,
-          gesperrt:
-            lage.gesperrt ??
-            (einheit.personal_mitglieder.length > 0 ? undefined : 'niemand zugeordnet'),
-        }}
-        name="Einheitsführer"
-        feld="fuehrer_id"
-        valueOf={(e) => toWert(e.fuehrer_id)}
-        text={einheit.fuehrer_name}
-        optionen={mitLeer(
-          einheit.personal_mitglieder.map((p) => ({ wert: String(p.ep_id), text: p.name })),
-          einheit.fuehrer_id,
-          'ohne Einheitsführer',
-        )}
-        save={(neu, gesehen) => patch({ fuehrer_id: toId(neu) }, { fuehrer_id: toId(gesehen) })}
-      />
+      {isPersonalFrei ? (
+        <AkteAngabe
+          lage={{
+            ...lage,
+            gesperrt:
+              lage.gesperrt ??
+              (einheit.personal_mitglieder.length > 0 ? undefined : 'niemand zugeordnet'),
+          }}
+          name="Einheitsführer"
+          feld="fuehrer_id"
+          valueOf={(e) => toWert(e.fuehrer_id)}
+          text={einheit.fuehrer_name}
+          optionen={mitLeer(
+            einheit.personal_mitglieder.map((p) => ({ wert: String(p.ep_id), text: p.name })),
+            einheit.fuehrer_id,
+            'ohne Einheitsführer',
+          )}
+          save={(neu, gesehen) => patch({ fuehrer_id: toId(neu) }, { fuehrer_id: toId(gesehen) })}
+        />
+      ) : (
+        <AkteWert name="Einheitsführer">
+          {UNBEKANNT[isPersonalFrei === false ? 'gesperrt' : 'laden']}
+        </AkteWert>
+      )}
       <AkteAngabe
         lage={lage}
         name="Soll F/UF/M"

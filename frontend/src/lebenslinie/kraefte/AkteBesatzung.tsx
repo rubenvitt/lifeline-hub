@@ -23,6 +23,7 @@ import { useBesatzung } from './useBesatzung';
 import { useKeepFocus } from './useKeepFocus';
 import { besatzungWeg } from './useRueckwege';
 import type { StammRechte } from './useStamm';
+import { ENDGUELTIG } from './zuordnen';
 
 /** Ab so vielen Personen auf einem Fahrzeug steht ihre Liste zu: Sonst verschwände der Rest darunter. */
 const BESATZUNG_OFFEN = 20;
@@ -109,8 +110,17 @@ export function AkteBesatzung({
   const schritte = useBesatzung({ einsatzId, einheitId, namen, wege, onSenden });
   const teil = useRef<HTMLDivElement>(null);
   const [isSuchend, setIsSuchend] = useState(false);
-  const isBekannt = fahrzeuge === 'daten' && personal === 'daten';
-  const isOffen = isSuchend && isAenderbar && isBekannt && !gesperrt;
+  // Jede Liste entscheidet für sich: Wer eine nicht lesen darf, ordnet aus der anderen zu. Nur eine, die
+  // noch kommt oder scheiterte, hält beide auf; ohne sie fehlte in der Suche jemand, ohne dass es dasteht.
+  const isZuordenbar = isAenderbar && (personal !== 'gesperrt' || fahrzeuge !== 'gesperrt');
+  const fehlend = (
+    [
+      ['Personal', personal],
+      ['Fahrzeuge', fahrzeuge],
+    ] as const
+  ).flatMap(([was, z]) => (z === 'laden' || z === 'fehler' ? [unbekanntText(was, z)] : []));
+  const grund = gesperrt ?? fehlend[0];
+  const isOffen = isSuchend && isZuordenbar && !grund;
 
   /** Wer oder was sich gerade bewegt: Dort steht danach auch der Fokus. */
   const bewegt = useRef<number | null>(null);
@@ -125,12 +135,12 @@ export function AkteBesatzung({
   useKeepFocus(schritte.laeuft, focusTeil);
   const fahrzeugZiele = mittel.fahrzeuge.map((f) => f.fahrzeug);
   const ziele: PersonZiele | undefined =
-    isAenderbar && isBekannt
+    isAenderbar && personal === 'daten'
       ? {
           einheitId,
           fahrzeuge: fahrzeugZiele,
           fahrzeugGrund,
-          gesperrt,
+          gesperrt: grund,
           isBelegt: schritte.isBelegt.person,
           onPlatz: (person, nach) => {
             bewegt.current = person.id;
@@ -164,9 +174,8 @@ export function AkteBesatzung({
       <AkteTeil
         titel="Fahrzeuge und Besatzung"
         taste={
-          isAenderbar &&
-          isBekannt && (
-            <Taste gesperrt={gesperrt} onClick={() => setIsSuchend(!isOffen)}>
+          isZuordenbar && (
+            <Taste gesperrt={grund} onClick={() => setIsSuchend(!isOffen)}>
               {isOffen ? 'Fertig' : 'Zuordnen'}
             </Taste>
           )
@@ -183,8 +192,16 @@ export function AkteBesatzung({
         {isOffen && (
           <AkteZuordnen
             einsatzId={einsatzId}
-            quellen={{ einheitId, personal: roh.personal, fahrzeuge: roh.fahrzeuge, namen }}
-            stamm={stamm}
+            quellen={{
+              einheitId,
+              personal: personal === 'daten' ? roh.personal : null,
+              fahrzeuge: fahrzeuge === 'daten' ? roh.fahrzeuge : null,
+              namen,
+            }}
+            stamm={{
+              personal: stamm.personal && personal === 'daten',
+              fahrzeuge: stamm.fahrzeuge && fahrzeuge === 'daten',
+            }}
             ziele={fahrzeugZiele}
             fahrzeugGrund={fahrzeugGrund}
             ohneFahrzeug={ohneFahrzeug.map((p) => p.person)}
@@ -214,6 +231,7 @@ export function AkteBesatzung({
                 .join(', ')}
             </div>
             <Personen personen={f.besatzung} ziele={ziele} helfer={helfer} />
+            {isAenderbar && personal !== 'daten' && <p className="ll-akte-neben">{ENDGUELTIG}</p>}
             {isAenderbar && (
               <Taste
                 gesperrt={gesperrt}

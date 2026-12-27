@@ -16,12 +16,14 @@ interface AkteLageProps {
     grenzwerte: SchichtplanGrenzwerte | undefined;
     jetztMs: number;
   };
+  /** Darf die Person lesen, wer dazugehört? Dann nennt der Hinweis, wer ausfiel. */
+  isPersonalFrei: boolean;
   /** Was sich gegen die Hinweise gleich tun lässt. */
   abhilfe?: ReactNode;
 }
 
 /** Was die Einheit meldet, was sie tut, was ihr fehlt und wie lange sie schon da ist. */
-export function AkteLage({ zeile, lage, dienst, abhilfe }: AkteLageProps) {
+export function AkteLage({ zeile, lage, dienst, isPersonalFrei, abhilfe }: AkteLageProps) {
   const rueckmeldung = lage.rueckmeldung.get(zeile.key);
   const alle = lage.hinweise.get(zeile.key) ?? [];
   // Die Dienstzeit hat ihre eigene Zeile, wie die Rückmeldung.
@@ -31,6 +33,8 @@ export function AkteLage({ zeile, lage, dienst, abhilfe }: AkteLageProps) {
     ...hinweisTexte(
       zeile,
       alle.filter((h) => h !== zuDienst),
+      undefined,
+      isPersonalFrei,
     ),
   ];
   return (
@@ -54,7 +58,7 @@ export function AkteLage({ zeile, lage, dienst, abhilfe }: AkteLageProps) {
       {hinweise.length > 0 && (
         <>
           <dt>{hinweise.length === 1 ? 'Hinweis' : 'Hinweise'}</dt>
-          <dd>
+          <dd className="ll-akte-hinweise">
             {hinweise.map((hinweis) => (
               <div key={hinweis}>
                 <Stand art="beachten">{hinweis}</Stand>

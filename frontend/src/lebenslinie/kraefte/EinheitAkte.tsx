@@ -229,6 +229,7 @@ export function EinheitAkte({
                 zeit={lage.zeit}
                 isPersonalFrei={frei.personal === true}
                 isFahrzeugeFrei={frei.fahrzeuge === true}
+                isMaterialFrei={frei.material}
               />
               <AkteZeitachse
                 offen={sprung === 'zeitachse'}
@@ -250,10 +251,9 @@ export function EinheitAkte({
   const einheit = roh.einheiten.find((e) => e.id === einheitId);
   const mittel = mittelDerEinheit(einheitId, roh);
   const { handStand, entlassen } = handlungen;
-  // Ohne Freigabe nennt nur die Einheit selbst ihr Material.
-  const material = kraefte.materialZustand === 'daten' && frei.material ? roh.material : null;
+  const materialZustand = frei.material ? kraefte.materialZustand : 'gesperrt';
   const zuDesinfizieren = handlungen.darfMaterial
-    ? filterAktive(material ?? []).filter(
+    ? filterAktive(materialZustand === 'daten' ? roh.material : []).filter(
         (p) =>
           p.status === 'desinfektion_noetig' &&
           (p.einheit_id === einheitId ||
@@ -385,6 +385,7 @@ export function EinheitAkte({
             grenzwerte: kraefte.grenzwerteQuery.data,
             jetztMs: kraefte.jetztMs,
           }}
+          isPersonalFrei={frei.personal === true}
           abhilfe={
             zuDesinfizieren.length > 0 && (
               <div className="ll-akte-reihe">
@@ -424,7 +425,8 @@ export function EinheitAkte({
             offen={sprung === 'material'}
             einsatzId={einsatzId}
             einheit={einheit}
-            material={material}
+            material={roh.material}
+            zustand={materialZustand}
             fahrzeuge={mittel.fahrzeuge.map((f) => f.fahrzeug)}
             darf={handlungen.darfMaterial}
             gesperrt={ohneNetz}
@@ -457,6 +459,7 @@ export function EinheitAkte({
           <AkteAngaben
             offen={sprung === 'angaben'}
             lage={angaben}
+            isPersonalFrei={frei.personal}
             isHerkunftOffen={frei.nachforderungen}
           />
         )}
