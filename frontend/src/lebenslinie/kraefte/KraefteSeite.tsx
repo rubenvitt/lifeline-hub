@@ -18,6 +18,7 @@ import { fehlerText } from '../../api/client';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { listePersonalPerioden } from '../../api/kraefteZeitachse';
 import { einsatzKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { EinsatzAnzeige } from '../../api/types';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
@@ -276,12 +277,12 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   // von jetzt, die Tafel den gehaltenen.
   const akteVon = zielwahlVon === null ? gewaehlt : null;
   const { check } = wege;
-  const geladenAt = gemeinsamerDatenstand(
-    lage.einheitenQuery.dataUpdatedAt,
-    lage.personalQuery.dataUpdatedAt,
-    lage.fahrzeugeQuery.dataUpdatedAt,
-    lage.materialQuery.dataUpdatedAt,
-  );
+  const geladenAt = useServerStand([
+    einsatzKeys.einheiten(einsatzId),
+    einsatzKeys.personal(einsatzId),
+    einsatzKeys.fahrzeuge(einsatzId),
+    einsatzKeys.material(einsatzId),
+  ]);
   useEffect(() => {
     if (einheitenZustand !== 'daten') return;
     const jetzt = new Map(roh.einheiten.map((e) => [e.id, e]));
@@ -738,6 +739,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               gesperrt={bildenGrund ?? ohneNetz}
               wege={wege}
               bildungen={bildungen}
+              onNeuLaden={ladeNeu}
             />
           ) : (
             gewaehlt !== null && (

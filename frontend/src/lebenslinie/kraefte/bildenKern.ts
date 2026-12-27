@@ -19,6 +19,7 @@ import {
   isMaterialGesperrt,
   isNameVergeben,
   kommtMit,
+  LEERE_WAHL,
   materialZustandWort,
   offersUmhaengen,
   ohneFahrzeug,
@@ -39,6 +40,8 @@ export interface BildenZeile {
   name: string;
   /** Was dazu zu wissen ist, bevor jemand sie wählt. */
   neben: string;
+  /** Wo sie eingesetzt ist, wenn `neben` das schon sagt. */
+  wo?: string;
   an: boolean;
   /** Warum sie sich nicht abwählen oder nicht wählen lässt. */
   fest?: string;
@@ -113,14 +116,22 @@ export const bildenText = (
     mitkommende === null,
   );
 
-/** Der längste Text, den die Taste mit dieser Vorlage annimmt: So bleibt sie bei jeder Wahl gleich groß. */
-export const groessterText = (v: VorlageVorschau, isBesatzungOffen = false): string =>
-  buildTastenText(
-    v,
-    alleFahrzeuge(v).filter((f) => !isGesperrt('fahrzeug', f.zustand)).length,
-    allePersonen(v).filter((p) => !isGesperrt('personal', p.zustand)).length,
-    isBesatzungOffen,
-  );
+/**
+ * Der längste Text, den die Taste mit dieser Vorlage annimmt: der mit allem, was sich wählen lässt, und
+ * wer dann als Besatzung mitkommt. So bleibt sie bei jeder Wahl gleich groß.
+ */
+export const groessterText = (
+  v: VorlageVorschau,
+  personal: readonly EinsatzPersonal[] | null,
+  einheiten: readonly Einheit[],
+): string => {
+  let wahl = LEERE_WAHL;
+  for (const f of alleFahrzeuge(v))
+    if (!isGesperrt('fahrzeug', f.zustand)) wahl = setWahl(wahl, 'fahrzeug', f, true);
+  for (const p of allePersonen(v))
+    if (!isGesperrt('personal', p.zustand)) wahl = setWahl(wahl, 'personal', p, true);
+  return bildenText(v, wahl, findMitkommende(v, wahl, personal, einheiten));
+};
 
 /**
  * Wer auf einem gewählten Fahrzeug sitzt, das schon im Einsatz ist, geht mit ihm: wer zu keiner
@@ -152,6 +163,17 @@ const vonWo = (z: VorschauFahrzeug | VorschauPersonal) =>
     : 'fahrzeug_name' in z && z.fahrzeug_name
       ? `auf ${z.fahrzeug_name}`
       : 'woanders eingesetzt';
+
+const ortName = (z: VorschauFahrzeug | VorschauPersonal) =>
+  z.zustand !== 'gebunden'
+    ? undefined
+    : (z.einheit_name ?? ('fahrzeug_name' in z ? z.fahrzeug_name : undefined) ?? undefined);
+
+/** Der Grund des Servers an der Zeile. Den Ort nennt sie einmal: Steht er schon da, sagt er nur, seit wann. */
+export const zeilenGrund = (grund: string, { wo }: Pick<BildenZeile, 'wo'>): string =>
+  wo !== undefined && (grund === `in «${wo}»` || grund === `auf «${wo}»`)
+    ? 'inzwischen vergeben'
+    : grund;
 
 const zustandNeben = (z: VorschauFahrzeug | VorschauPersonal) =>
   z.zustand === 'frei'
@@ -187,6 +209,7 @@ export function buildGruppen(
           zustandNeben(f),
           f.zustand === 'gebunden' && `ist ${vonWo(f)}, würde dort fehlen`,
         ]),
+    wo: ortName(f),
     an: kommtMit(f, wahl),
     set: (alt, an) => setWahl(alt, 'fahrzeug', f, an),
   });
@@ -219,6 +242,7 @@ export function buildGruppen(
         : p.zustand === 'gebunden'
           ? `${p.einheitsfuehrer && p.einheit_name ? `führt ${p.einheit_name}` : `ist ${vonWo(p)}`}, würde dort fehlen`
           : neben([knoten, platz, zustandNeben(p)]),
+      wo: ortName(p),
       an: isFest || wahl.personal.get(p.personal_id)?.an === true,
       fest: isFest ? `kommt mit ${p.fahrzeug_name ?? 'dem Fahrzeug'} mit` : undefined,
       set: (alt, an) => setWahl(alt, 'personal', p, an),

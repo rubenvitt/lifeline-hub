@@ -58,7 +58,19 @@ describe('Was die Taste nennt', () => {
   it('hält Platz für alles, was sich wählen lässt', () => {
     const v = vorschau();
     v.knoten[1].fahrzeuge.push(vorschauFahrzeug(103, '83-2', bei2));
-    expect(groessterText(v)).toBe('Zug mit 1 Untereinheit, 3 Fahrzeugen und 2 Kräften bilden');
+    expect(groessterText(v, [], [])).toBe(
+      'Zug mit 1 Untereinheit, 3 Fahrzeugen und 2 Kräften bilden',
+    );
+  });
+
+  it('auch für die Besatzung, die mit einem Fahrzeug käme, und zählt niemanden doppelt', () => {
+    const v = vorschau();
+    v.knoten[1].fahrzeuge[0] = vorschauFahrzeug(102, '83-1', { ...bei2, ef_id: 20 });
+    v.knoten[1].personal[0] = vorschauPerson(201, 'Anna', { ...bei2, ep_id: 1, ef_id: 20 });
+    const personal = [1, 2, 3].map((id) => ({ ...person(id, 2), fahrzeug_id: 20 }));
+    // Anna und Bernd aus der Vorlage, dazu zwei Personen, die mit 83-1 kommen.
+    expect(groessterText(v, personal, [])).toContain('2 Fahrzeugen und 4 Kräften');
+    expect(groessterText(v, null, [])).toContain('2 Fahrzeugen samt Besatzung und 2 Kräften');
   });
 });
 

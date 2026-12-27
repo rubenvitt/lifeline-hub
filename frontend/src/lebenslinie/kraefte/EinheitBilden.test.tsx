@@ -1,10 +1,14 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useBlocker } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinheitTyp } from '../../api/types';
 import { erzeugeQueryClient } from '../../api/queryClient';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../../components/ungewoehnlichRiegel';
 import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import {
@@ -17,11 +21,13 @@ import {
   imRahmen,
   klappe,
   knopf,
+  ladeNichts,
   lehneAb,
   neuLaden,
   quittung,
   renderSeite as renderMitClient,
   resetStand,
+  setzeLokal,
   stand,
   stop,
   verliereAntwort,
@@ -257,7 +263,7 @@ describe('Aus einer Vorlage', () => {
     await bildeJetzt();
     await akte('Sanitätszug');
     expect((gebildete()[0][1] as { personal: unknown }).personal).toEqual([
-      { personal_id: 201, umhaengen: true, erwartet_einheit_id: 2 },
+      { personal_id: 201, umhaengen: true, erwartet_einheit_id: 2, erwartet_ef_id: null },
     ]);
   });
 
@@ -295,6 +301,57 @@ describe('Aus einer Vorlage', () => {
   });
 });
 
+describe('Ist eine Vorlage gewählt', () => {
+  const kopf = async () =>
+    [...(await formular()).querySelectorAll('summary')].find((s) =>
+      s.textContent!.startsWith('Vorlage'),
+    )!;
+  const isOffen = async () => (await kopf()).parentElement!.hasAttribute('open');
+
+  it('klappt die Auswahl zu, die Zeile nennt sie und behält den Fokus; sie geht wieder auf', async () => {
+    await mitVorlage();
+    expect(await isOffen()).toBe(false);
+    expect(await kopf()).toHaveTextContent('Vorlage, Sanitätszug');
+    expect(await kopf()).toHaveFocus();
+    await userEvent.click(await kopf());
+    expect(await isOffen()).toBe(true);
+    // Dieselbe noch einmal bestätigt sie nur: Was sonst gewählt ist, bleibt.
+    await userEvent.click(await kasten('Anna'));
+    await userEvent.click(within(await formular()).getByRole('radio', { name: 'Sanitätszug' }));
+    expect(await isOffen()).toBe(false);
+    expect(await kasten('Anna')).toBeChecked();
+    await waehle('Vorlage', 'ohne Vorlage');
+    expect(await isOffen()).toBe(false);
+    expect(await kopf()).toHaveTextContent('Vorlage, ohne Vorlage');
+  });
+
+  it('mit der Tastatur erst mit Enter, nicht beim Wandern', async () => {
+    renderSeite('?bilden=vorlage');
+    const erste = await within(await formular()).findByRole('radio', { name: 'ohne Vorlage' });
+    act(() => erste.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(within(await formular()).getByRole('radio', { name: 'Sanitätszug' })).toHaveFocus();
+    expect(await isOffen()).toBe(true);
+    expect(await kopf()).toHaveTextContent('Vorlage, ohne Vorlage');
+    await userEvent.keyboard('{Enter}');
+    expect(await isOffen()).toBe(false);
+    expect(await kopf()).toHaveTextContent('Vorlage, Sanitätszug');
+    expect(await kopf()).toHaveFocus();
+  });
+
+  it('trifft der zweite Klick eines Doppelklicks nichts, was darunter hochrückt', async () => {
+    await mitVorlage();
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    await waehle('Vorlage', 'ohne Vorlage');
+    await waehle('Vorlage', 'Sanitätszug');
+    const zeile = await kasten('83-1');
+    fireEvent.click(zeile, { detail: 2 });
+    expect(zeile).toBeChecked();
+    fireEvent.click(zeile, { detail: 1 });
+    expect(zeile).not.toBeChecked();
+  });
+});
+
 describe('Lehnt der Server ab', () => {
   it('steht der Grund an der Zeile, der Fokus dort, und nichts ist gebildet', async () => {
     await mitVorlage();
@@ -307,7 +364,7 @@ describe('Lehnt der Server ab', () => {
     await waitFor(async () => expect(await kasten('83-1')).toBeInvalid());
     await waitFor(async () => expect(await kasten('83-1')).toHaveFocus());
     expect(await kasten('83-1')).toHaveAccessibleDescription(
-      'RTW, ist bei Logistiktrupp, würde dort fehlen in «Logistiktrupp»',
+      'RTW, ist bei Logistiktrupp, würde dort fehlen inzwischen vergeben',
     );
     expect(await kasten('83-1')).not.toBeChecked();
     expect(await fuss()).toHaveTextContent('Nichts gebildet: 1 Kraft lässt sich nicht mitnehmen');
@@ -318,6 +375,48 @@ describe('Lehnt der Server ab', () => {
     expect((gebildete()[1][1] as { fahrzeuge: unknown }).fahrzeuge).toEqual([
       { fahrzeug_id: 101, umhaengen: false },
     ]);
+  });
+
+  it('steht die Zeile noch, wo sie war, nennt der Grund den Ort', async () => {
+    await mitVorlage();
+    lehneAb('units/from-template', '1 Kraft lässt sich nicht mitnehmen', 'post', {
+      zeilen: [{ art: 'fahrzeug', id: 102, grund: 'in «Logistiktrupp»' }],
+    });
+    await bildeJetzt();
+    await waitFor(async () => expect(await kasten('83-1')).toBeInvalid());
+    expect(await kasten('83-1')).toHaveAccessibleDescription('RTW in «Logistiktrupp»');
+  });
+
+  it('öffnet der Grund die Klappe seiner Zeile, auch wenn jemand sie zugeklappt hat', async () => {
+    await mitVorlage();
+    const teil = async () =>
+      [...(await formular()).querySelectorAll('details')].find((d) =>
+        d.querySelector('summary')!.textContent!.startsWith('Rettungsstaffel'),
+      )!;
+    for (const mal of [1, 2]) {
+      if ((await teil()).open) await userEvent.click((await teil()).querySelector('summary')!);
+      expect((await teil()).open).toBe(false);
+      lehneAb('units/from-template', '1 Kraft lässt sich nicht mitnehmen', 'post', {
+        zeilen: [{ art: 'fahrzeug', id: 102, grund: 'in «Logistiktrupp»' }],
+      });
+      await bildeJetzt();
+      await waitFor(() => expect(gebildete()).toHaveLength(mal));
+      await waitFor(async () => expect((await teil()).open).toBe(true));
+      await waitFor(async () => expect(await kasten('83-1')).toHaveFocus());
+    }
+  });
+
+  it('steht der Fokus auch an einer Zeile, die gar nicht mehr geht', async () => {
+    await mitVorlage();
+    stand.vorschauen = [vorschau()];
+    stand.vorschauen[0].knoten[1].fahrzeuge[0] = vorschauFahrzeug(102, '83-1', {
+      zustand: 'ausser_dienst',
+    });
+    lehneAb('units/from-template', '1 Kraft lässt sich nicht mitnehmen', 'post', {
+      zeilen: [{ art: 'fahrzeug', id: 102, grund: 'außer Dienst' }],
+    });
+    await bildeJetzt();
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('83-1, außer Dienst'));
   });
 
   it('nennt es eine geänderte Vorlage so und zeigt sie neu', async () => {
@@ -351,6 +450,22 @@ describe('Lehnt der Server ab', () => {
       ),
     );
     expect(within(a).getByRole('textbox', { name: 'Name' })).toHaveValue('Trupp Nord');
+  });
+
+  it('war sie die einzige Einheit, lässt sich „keiner Einheit“ wählen', async () => {
+    stand.einheiten = [stand.einheiten[0]];
+    renderSeite('?bilden=unter-1');
+    const titel = 'Untereinheit bilden';
+    const a = await formular(titel);
+    await userEvent.type(await within(a).findByRole('textbox', { name: 'Name' }), 'Trupp Nord');
+    stand.einheiten = [];
+    await neuLaden();
+    await waitFor(async () =>
+      expect(await haupt(titel)).toHaveAccessibleDescription('Die Obereinheit gibt es nicht mehr'),
+    );
+    await waehle('Unterstellt', 'keiner Einheit', a);
+    await bildeJetzt(titel);
+    await akte('Trupp Nord');
   });
 });
 
@@ -483,6 +598,24 @@ describe.each([
     expect(gebildete()).toHaveLength(1);
   });
 
+  it('setzt danach ein Schritt an der Tafel die Einheiten lokal, gilt das nicht als neuer Stand', async () => {
+    await fuelle();
+    verliereAntwort(pfad, 'post', buche);
+    const ladeWieder = ladeNichts();
+    await bildeJetzt();
+    const a = await formular();
+    await within(a).findByText(/ob es sie gibt, ist ungewiss\.$/);
+    await setzeLokal();
+    expect(within(a).getByText(/ob es sie gibt, ist ungewiss\.$/)).toBeVisible();
+    const schliessen = within(a).getByRole('button', { name: 'Hinweis schließen' });
+    expect(schliessen).toHaveAccessibleDescription('Erst mit neuem Stand der Einheiten');
+    await userEvent.click(schliessen);
+    ladeWieder();
+    await bildeJetzt();
+    await within(a).findByText('Nicht noch einmal gesendet: „Zug Nord“ gibt es jetzt');
+    expect(gebildete()).toHaveLength(1);
+  });
+
   it('nach dem Verlassen der Seite: Der Rahmen sagt es, und das Formular weiß es danach noch', async () => {
     await fuelle();
     verliereAntwort(pfad, 'post', buche);
@@ -526,9 +659,48 @@ describe.each([
     verliereAntwort(pfad, 'post', () => bilde('Zug Nord'));
     await bildeJetzt();
     await druecke('Ist eine andere', await formular());
+    // Ob es die eigene gibt, ist damit nicht entschieden.
+    expect(await formular()).toHaveTextContent(/ist ungewiss. Um \S+ gab es keine weitere\./);
     await bildeJetzt();
     await akte('Zug Nord');
     expect(gebildete()).toHaveLength(2);
+  });
+
+  it('sind es zwei neue dieses Namens, nimmt „Ist eine andere“ nur die eine aus', async () => {
+    await fuelle();
+    verliereAntwort(pfad, 'post', (b) => {
+      bilde('Zug Nord');
+      buche(b);
+    });
+    await bildeJetzt();
+    const a = await formular();
+    const [fremde, eigene] = stand.einheiten.filter((e) => e.name === 'Zug Nord');
+    await druecke('Ist eine andere', a);
+    expect(a).toHaveTextContent('Jetzt gibt es „Zug Nord“, vorher stand sie nicht da');
+    expect(await haupt()).toHaveAccessibleDescription('Erst klären, ob „Zug Nord“ die eigene ist');
+    await bildeJetzt();
+    expect(gebildete()).toHaveLength(1);
+    await druecke('Ist die eigene', a);
+    await akte('Zug Nord');
+    expect(stand.ort()).toContain(`einheit=${eigene.id}`);
+    expect(eigene.id).not.toBe(fremde.id);
+  });
+
+  it('kommt die eigene erst nach „Ist eine andere“ an, geht der zweite Druck nicht hinaus', async () => {
+    await fuelle();
+    let body: unknown;
+    verliereAntwort(pfad, 'post', (b) => {
+      bilde('Zug Nord');
+      body = b;
+    });
+    await bildeJetzt();
+    const a = await formular();
+    await druecke('Ist eine andere', a);
+    buche(body);
+    await bildeJetzt();
+    await within(a).findByText('Nicht noch einmal gesendet: „Zug Nord“ gibt es jetzt');
+    expect(gebildete()).toHaveLength(1);
+    expect(stand.einheiten.filter((e) => e.name === 'Zug Nord')).toHaveLength(2);
   });
 });
 
@@ -592,6 +764,27 @@ describe('Solange gespeichert wird', () => {
   });
 });
 
+it('Läuft schon eine Bildung, wartet auch das Formular an einer anderen Adresse', async () => {
+  renderSeite();
+  await tippe('Zug Nord');
+  const weiter = stop();
+  await bildeJetzt();
+  await waitFor(() => expect(gebildete()).toHaveLength(1));
+  await act(async () => stand.geh('/einsaetze/7/kraefteuebersicht?bilden=unter-1'));
+  const titel = 'Untereinheit bilden';
+  const a = await formular(titel);
+  await userEvent.type(await within(a).findByRole('textbox', { name: 'Name' }), 'Trupp Nord');
+  expect(await haupt(titel)).toHaveAttribute('aria-busy', 'true');
+  await bildeJetzt(titel);
+  expect(gebildete()).toHaveLength(1);
+  weiter();
+  await waitFor(() => expect(quittung()).toHaveTextContent('Zug Nord gebildet'));
+  await waitFor(async () => expect(await haupt(titel)).not.toHaveAttribute('aria-busy'));
+  await bildeJetzt(titel);
+  await akte('Trupp Nord');
+  expect(gebildete()).toHaveLength(2);
+});
+
 it('Lädt die neue Einheit nicht nach, schließt das Formular, statt sie für verschwunden zu erklären', async () => {
   renderSeite();
   await tippe('Zug Nord');
@@ -600,6 +793,43 @@ it('Lädt die neue Einheit nicht nach, schließt das Formular, statt sie für ve
   await waitFor(() => expect(quittung()).toHaveTextContent('Zug Nord gebildet'));
   await waitFor(() => expect(stand.ort()).toBe('/einsaetze/7/kraefteuebersicht'));
   expect(document.body).not.toHaveTextContent('gibt es nicht mehr');
+});
+
+describe('Sind die Einheiten noch nie geladen', () => {
+  it('ist Bilden gesperrt: Niemand wüsste danach, welche die eigene ist', async () => {
+    let kommt!: () => void;
+    const da = new Promise<void>((ja) => (kommt = ja));
+    server.use(
+      http.get(`${API}/units`, async () => {
+        await da;
+        return undefined;
+      }),
+    );
+    renderSeite();
+    await tippe('Zug Nord');
+    expect(await haupt()).toHaveAccessibleDescription('Einheiten laden noch');
+    await bildeJetzt();
+    expect(gebildete()).toEqual([]);
+    kommt();
+    await waitFor(async () => expect(await haupt()).not.toHaveAttribute('aria-disabled'));
+    await bildeJetzt();
+    await akte('Zug Nord');
+  });
+
+  it('scheitert der Abruf, sagt das Formular es und lädt auf Druck neu', async () => {
+    const ladeWieder = ladeNichts(500);
+    renderSeite();
+    await tippe('Zug Nord');
+    await waitFor(async () =>
+      expect(await haupt()).toHaveAccessibleDescription('Einheiten nicht geladen'),
+    );
+    await bildeJetzt();
+    expect(gebildete()).toEqual([]);
+    ladeWieder();
+    await druecke('Noch einmal laden', await formular());
+    await waitFor(async () => expect(await haupt()).not.toHaveAttribute('aria-disabled'));
+    expect(await nameFeld()).toHaveValue('Zug Nord');
+  });
 });
 
 describe('Ohne Netz', () => {

@@ -6,12 +6,12 @@ import { bildeEinheit, createEinheitAusVorlage, loadEinheitAusVorlage } from '..
 import { listeEinheitTypen } from '../../api/einheitTypen';
 import { loadEinheitVorlagen } from '../../api/einheitVorlagen';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { AusVorlageErgebnis, EinsatzAnzeige, ModulFreigaben } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { staerkeText } from '../../anzeige/staerke';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import {
-  alleFahrzeuge,
   buildAnfrage,
   deckelGrund,
   gewaehlteZeilen,
@@ -24,6 +24,7 @@ import {
   type Wahl as VorlageWahl,
 } from '../../einheit/ausVorlageKern';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import type { PlatzAdresse } from '../../routing/platzAdresse';
@@ -50,6 +51,7 @@ import {
   groessterText,
   reconcileGueltig,
   suggestName,
+  zeilenGrund,
   type BildenZeile,
 } from './bildenKern';
 import { readFrisch } from './readFrisch';
@@ -72,6 +74,8 @@ interface EinheitBildenProps {
   gesperrt?: string;
   wege: Rueckwege;
   bildungen: Bildungen;
+  /** Lädt noch einmal, was der Seite fehlt. */
+  onNeuLaden: () => void;
 }
 
 /** Was jemand geändert hat; das Übrige folgt der Vorbelegung. */
@@ -88,6 +92,8 @@ const KURZ = 6;
 const OHNE_OBEREINHEIT = 'Aus einer Vorlage nur ohne Obereinheit, danach verschieben';
 const OHNE_VORLAGE = 'Unter einer Einheit geht es nur ohne Vorlage';
 const nichts = async () => undefined;
+/** Im Einsatz läuft eine Bildung zur Zeit, gleich an welcher Adresse das Formular steht. */
+const BILDEN = 'bilden';
 
 /** Eine Einheit bilden, mit oder ohne Vorlage, im Seitenplatz neben der Tafel. */
 export function EinheitBilden({
@@ -100,6 +106,7 @@ export function EinheitBilden({
   gesperrt,
   wege,
   bildungen,
+  onNeuLaden,
 }: EinheitBildenProps) {
   const einsatzId = einsatz.id;
   const { einheiten, abschnitte } = lage.roh;
@@ -109,13 +116,17 @@ export function EinheitBilden({
   const { konventionen } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
   const { begin, verwerfen } = useAkteEntwurf();
-  const { ungewisse, findNeue, drop, bilde, isGeladen } = useBilden(einsatzId, bildungen);
+  const { ungewisse, findNeue, drop, exclude, bilde, isGeladen } = useBilden(einsatzId, bildungen);
+  /** Von wann die Einheiten vom Server sind. */
+  const geladenAt = useServerStand([einsatzKeys.einheiten(einsatzId)]);
 
   const [getippt, setGetippt] = useState<Getippt>({});
   const [vorlageId, setVorlageId] = useState<number | null>(null);
   const [rohWahl, setRohWahl] = useState<VorlageWahl>(LEERE_WAHL);
   const [nameFehler, setNameFehler] = useState<string>();
   const [gruende, setGruende] = useState<ReadonlyMap<string, string>>(new Map());
+  /** Mit jeder Ablehnung ein neuer Auftrag: Die Klappe einer Zeile mit Grund geht auf. */
+  const [oeffnen, setOeffnen] = useState({ offen: true });
   /** Namen der gesendeten Zeilen: Ein Grund nennt sie, auch wenn die Vorlage sie nicht mehr hat. */
   const [gesendet, setGesendet] = useState<ReadonlyMap<string, string>>(new Map());
   const [ablehnung, setAblehnung] = useState<string>();
@@ -127,7 +138,7 @@ export function EinheitBilden({
   const isZu = useRef(false);
 
   const pfad = kraefteuebersichtPfad(einsatzId);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
     ziel: `${pfad}?bilden=${unter === null ? 'neu' : `unter-${unter}`}`,
     hasFehler: nameFehler !== undefined || gruende.size > 0,
   });
@@ -179,7 +190,12 @@ export function EinheitBilden({
   };
   /** Der Vorschlag kommt mit der Wahl der Vorlage und ändert sich danach nicht von selbst. */
   const [vorschlag, setVorschlag] = useState('');
+  /** Danach klappt die Auswahl zu, und der zweite Klick eines Doppelklicks träfe, was darunter war. */
+  const vorlageRiegel = useBestaetigungsRiegel();
   const chooseVorlage = (neu: number | null) => {
+    vorlageRiegel.angefragt();
+    if (neu === vorlageId) return;
+    begin();
     setVorlageId(neu);
     setRohWahl(LEERE_WAHL);
     setGruende(new Map());
@@ -215,11 +231,20 @@ export function EinheitBilden({
       : []),
   ];
 
+  const isWartend = laeuft || wege.isBelegt(BILDEN);
   const isVorlageFehlt = vorlageId !== null && !vorschau;
   /** Zuerst, was jede Bildung aufhält, dann, was an dieser fehlt. */
   const neue = ungewisse.map((b) => findNeue(b, einheiten)).find(Boolean);
+  /** Ohne sie wüsste nach einer verlorenen Antwort niemand, welche dazugekommen ist. */
+  const einheitenGrund =
+    lage.einheitenQuery.data !== undefined
+      ? undefined
+      : lage.einheitenZustand === 'laden'
+        ? 'Einheiten laden noch'
+        : 'Einheiten nicht geladen';
   const grund =
     gesperrt ??
+    einheitenGrund ??
     (gebildet !== undefined
       ? `„${gebildet}“ ist gebildet`
       : neue
@@ -245,7 +270,7 @@ export function EinheitBilden({
   }, [ohneAntwort, flaeche]);
 
   const submit = async () => {
-    if (isZu.current || isUnterwegs || grund) return;
+    if (isZu.current || isWartend || grund) return;
     const neuerName = name.trim();
     if (!neuerName || neuerName.length > EINHEIT_NAME_MAX) {
       return setNameFehler(
@@ -297,12 +322,10 @@ export function EinheitBilden({
       );
     };
     try {
-      const { neu, isDa } = await track(() =>
-        wege.track(sachen, async () => {
-          const ergebnis = await bilde(neuerName, send);
-          return { neu: ergebnis, isDa: await isGeladen(ergebnis.id) };
-        }),
-      );
+      const { neu, isDa } = await wege.track([BILDEN, ...sachen], async () => {
+        const ergebnis = await bilde(neuerName, send);
+        return { neu: ergebnis, isDa: await isGeladen(ergebnis.id) };
+      });
       setGebildet(neuerName);
       meldeErfolg();
       wege.end(einheitWeg(neu.id), gebildetText(neuerName, neu.antwort));
@@ -321,6 +344,7 @@ export function EinheitBilden({
         (isAlt || (e instanceof ApiError && e.zeilen.length > 0)) && (await reloadVorschau());
       const jeZeile = gruendeJeZeile(e);
       setGruende(jeZeile);
+      setOeffnen({ offen: true });
       const text = isAlt
         ? `Die Vorlage hat inzwischen jemand geändert${isStandNeu ? ', sie steht jetzt neu da' : ''}`
         : fehlerText(e);
@@ -338,9 +362,6 @@ export function EinheitBilden({
   const typName = typen.data?.find((t) => t.id === getippt.typ)?.label;
   const ohneVorlageText = (typ?: string) =>
     `${typ ?? (ueberId === null ? 'Einheit' : 'Untereinheit')} bilden`;
-  const isWartend = laeuft || isUnterwegs;
-  const isBesatzungOffen =
-    personal === null && !!vorschau && alleFahrzeuge(vorschau).some((f) => f.ef_id != null);
   const gezeigt = new Set(
     gruppen
       ? [
@@ -363,14 +384,15 @@ export function EinheitBilden({
           an={z.an}
           gesperrt={z.fest}
           laeuft={laeuft}
-          fehler={gruende.get(z.key)}
+          fehler={gruende.has(z.key) ? zeilenGrund(gruende.get(z.key)!, z) : undefined}
           onWert={(an) => setZeile(z, an)}
         />
       ))}
     </div>
   );
   const isKurz = (zeilen: number) => hand !== 'handschuh' && zeilen <= KURZ;
-  const hasGrund = (zeilen: readonly BildenZeile[]) => zeilen.some((z) => gruende.has(z.key));
+  const stelle = (zeilen: readonly BildenZeile[]) =>
+    zeilen.some((z) => gruende.has(z.key)) ? oeffnen : undefined;
 
   return (
     <Akte
@@ -401,7 +423,7 @@ export function EinheitBilden({
             gesperrt={isWartend ? undefined : grund}
             laeuft={isWartend}
             laeuftText="Wird gespeichert"
-            platzText={vorschau && groessterText(vorschau, isBesatzungOffen)}
+            platzText={vorschau && groessterText(vorschau, personal, einheiten)}
             kuerzel="Strg+Enter"
             onClick={() => void submit()}
           >
@@ -413,6 +435,11 @@ export function EinheitBilden({
       <div
         ref={flaeche}
         className="ll-formular"
+        onClickCapture={(e) => {
+          if (e.detail < 2 || !vorlageRiegel.gesperrt()) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.repeat || e.defaultPrevented)
             return;
@@ -422,7 +449,10 @@ export function EinheitBilden({
       >
         {ungewisse.map((b) => {
           const da = findNeue(b, einheiten);
-          const isNeuGeladen = lage.einheitenQuery.dataUpdatedAt > b.seit;
+          const isNeuGeladen = geladenAt > b.seit;
+          const hasAndere = einheiten.some(
+            (e) => b.bekannt.has(e.id) && isNameVergeben(b.name, [e]),
+          );
           return (
             <UngewisserHinweis
               key={b.name}
@@ -432,7 +462,7 @@ export function EinheitBilden({
                   ? `Auf „${b.name} bilden“ kam keine Antwort. Jetzt gibt es „${da.name}“, vorher stand sie nicht da. Ist es die eigene, sind die Eingaben hier erledigt.`
                   : `Auf „${b.name} bilden“ kam keine Antwort, ob es sie gibt, ist ungewiss.${
                       isNeuGeladen
-                        ? ` Um ${zeitKurz(datenstandAufServeruhr(lage.einheitenQuery.dataUpdatedAt), konventionen)} gab es sie nicht.`
+                        ? ` Um ${zeitKurz(datenstandAufServeruhr(geladenAt), konventionen)} gab es ${hasAndere ? 'keine weitere' : 'sie nicht'}.`
                         : ''
                     }`
               }
@@ -458,7 +488,7 @@ export function EinheitBilden({
               <Taste
                 gesperrt={da || isNeuGeladen ? undefined : 'Erst mit neuem Stand der Einheiten'}
                 laeuft={isWartend}
-                onClick={() => drop((x) => x === b)}
+                onClick={() => (da ? exclude(b, da.id) : drop((x) => x === b))}
               >
                 {da ? 'Ist eine andere' : 'Hinweis schließen'}
               </Taste>
@@ -490,14 +520,7 @@ export function EinheitBilden({
             </p>
           )}
         </div>
-        {vorlageId !== null ? (
-          <Angabe
-            name="Typ"
-            wert={vorlagen.data?.find((v) => v.id === vorlageId)?.typ_label ?? ''}
-            gesperrt="Kommt aus der Vorlage"
-            onUebernehmen={nichts}
-          />
-        ) : typen.isError ? (
+        {vorlageId !== null ? null : typen.isError ? (
           <Zustandszeile zustand="nichtGeladen" text="Typen" />
         ) : (
           <Klappe titel="Typ" zusatz={typName ?? 'ohne Typ'}>
@@ -541,34 +564,33 @@ export function EinheitBilden({
             text="Einsatzabschnitte"
           />
         )}
-        {vorlageId !== null ? (
-          <Angabe
-            name="Unterstellt"
-            wert="keiner Einheit"
-            gesperrt={OHNE_OBEREINHEIT}
-            onUebernehmen={nichts}
-          />
-        ) : (
-          einheiten.length > 0 && (
-            <Klappe
-              titel="Unterstellt"
-              zusatz={ueber?.name ?? (isUeberWeg ? 'gibt es nicht mehr' : 'keiner Einheit')}
-              offen={isUeberWeg}
-            >
-              <Wahl
-                name="Obereinheit"
-                wert={ueberId}
-                optionen={wahlOptionen<number | null>([
-                  { value: null, label: 'keiner Einheit' },
-                  ...einheiten.map((e) => ({ value: e.id, label: e.name })),
-                ])}
-                laeuft={laeuft}
-                onWahl={(neu) => type({ ueber: neu })}
-              />
-            </Klappe>
-          )
+        {vorlageId === null && (einheiten.length > 0 || ueberId !== null) && (
+          <Klappe
+            titel="Unterstellt"
+            zusatz={ueber?.name ?? (isUeberWeg ? 'gibt es nicht mehr' : 'keiner Einheit')}
+            offen={isUeberWeg}
+          >
+            <Wahl
+              name="Obereinheit"
+              wert={ueberId}
+              optionen={wahlOptionen<number | null>([
+                { value: null, label: 'keiner Einheit' },
+                ...einheiten.map((e) => ({ value: e.id, label: e.name })),
+              ])}
+              laeuft={laeuft}
+              onWahl={(neu) => type({ ueber: neu })}
+            />
+          </Klappe>
         )}
 
+        {einheitenGrund && lage.einheitenZustand === 'fehler' && (
+          <div className="ll-kraefte-zeile">
+            <Zustandszeile zustand="nichtGeladen" text="Einheiten" />
+            <Taste laeuft={lage.einheitenQuery.isFetching} onClick={onNeuLaden}>
+              Noch einmal laden
+            </Taste>
+          </div>
+        )}
         {isVorlageFehlt &&
           (vorschauQuery.isError ? (
             <div className="ll-kraefte-zeile">
@@ -609,7 +631,8 @@ export function EinheitBilden({
                     key={k.id}
                     titel={k.name}
                     zusatz={zusatz}
-                    offen={hasGrund(k.zeilen) || (hand !== 'handschuh' && (i === 0 || isKlein))}
+                    offen={hand !== 'handschuh' && (i === 0 || isKlein)}
+                    stelle={stelle(k.zeilen)}
                   >
                     {renderZeilen(k.zeilen)}
                   </Klappe>
@@ -651,7 +674,8 @@ export function EinheitBilden({
                     titel="In der Vorlage"
                     zahl={gruppen.personen.length}
                     zusatz={`${gruppen.personen.filter((z) => z.an).length} dabei`}
-                    offen={hasGrund(gruppen.personen) || isKurz(gruppen.personen.length)}
+                    offen={isKurz(gruppen.personen.length)}
+                    stelle={stelle(gruppen.personen)}
                   >
                     {renderZeilen(gruppen.personen)}
                   </Klappe>
@@ -663,7 +687,8 @@ export function EinheitBilden({
                 titel="Schon woanders eingesetzt"
                 zahl={gruppen.woanders.length}
                 zusatz={`${gruppen.woanders.filter((z) => z.an).length} dabei`}
-                offen={hasGrund(gruppen.woanders) || isKurz(gruppen.woanders.length)}
+                offen={isKurz(gruppen.woanders.length)}
+                stelle={stelle(gruppen.woanders)}
               >
                 {renderZeilen(gruppen.woanders)}
               </Klappe>
@@ -672,17 +697,38 @@ export function EinheitBilden({
               <Klappe
                 titel="Geht nicht"
                 zahl={gruppen.gehtNicht.length}
-                offen={hasGrund(gruppen.gehtNicht) || isKurz(gruppen.gehtNicht.length)}
+                offen={isKurz(gruppen.gehtNicht.length)}
+                stelle={stelle(gruppen.gehtNicht)}
               >
                 <ul className="ll-akte-liste">
                   {gruppen.gehtNicht.map((z) => (
-                    <li key={z.key}>
+                    <li
+                      key={z.key}
+                      {...(gruende.has(z.key) && { 'data-fehler': '', tabIndex: -1 })}
+                    >
                       {z.name}, {z.neben}
                     </li>
                   ))}
                 </ul>
               </Klappe>
             )}
+          </>
+        )}
+        {/* Beides legt die Vorlage fest. Es ist nur Auskunft und steht der Wahl nicht im Weg. */}
+        {vorlageId !== null && (
+          <>
+            <Angabe
+              name="Typ"
+              wert={vorlagen.data?.find((v) => v.id === vorlageId)?.typ_label ?? ''}
+              gesperrt="Kommt aus der Vorlage"
+              onUebernehmen={nichts}
+            />
+            <Angabe
+              name="Unterstellt"
+              wert="keiner Einheit"
+              gesperrt={OHNE_OBEREINHEIT}
+              onUebernehmen={nichts}
+            />
           </>
         )}
       </div>
@@ -754,6 +800,7 @@ function VorlageTeil({
   onWahl: (id: number | null) => void;
 }) {
   const { data } = vorlagen;
+  const [stelle, setStelle] = useState<{ offen: boolean }>();
   if (gesperrt)
     return data?.length === 0 ? null : (
       <Angabe name="Vorlage" wert="ohne Vorlage" gesperrt={gesperrt} onUebernehmen={nichts} />
@@ -779,8 +826,25 @@ function VorlageTeil({
     })),
   ]);
   return (
-    <Klappe titel="Vorlage" zusatz={optionen.find((o) => o.wert === wert)?.text} offen={offen}>
-      <Wahl name="Aus Vorlage" wert={wert} optionen={optionen} laeuft={laeuft} onWahl={onWahl} />
+    <Klappe
+      titel="Vorlage"
+      zusatz={optionen.find((o) => o.wert === wert)?.text}
+      offen={offen}
+      stelle={stelle}
+    >
+      <Wahl
+        name="Aus Vorlage"
+        wert={wert}
+        optionen={optionen}
+        laeuft={laeuft}
+        // Auch ein Druck auf die gewählte bestätigt sie. Als Eingabe zählt nur eine andere.
+        erneutWaehlbar
+        ohneEntwurf
+        onWahl={(id) => {
+          onWahl(id);
+          setStelle({ offen: false });
+        }}
+      />
     </Klappe>
   );
 }

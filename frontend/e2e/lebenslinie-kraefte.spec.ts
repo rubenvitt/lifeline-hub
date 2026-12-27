@@ -787,6 +787,16 @@ for (const u of [
     await messeStand(page, u, 'Einheit bilden');
 
     const akte = await oeffneVorlage(page, einsatzId, u);
+    // Die Auswahl ist zu: Der Name steht im Bild, „Kommt mit“ höchstens eine Bildhöhe der Akte darunter.
+    await expect(akte.locator('summary', { hasText: vorlage.zug }).first()).toBeFocused();
+    await expect(akte.getByRole('textbox', { name: 'Name' })).toBeInViewport({ ratio: 0.99 });
+    const weg = await akte.getByRole('heading', { name: 'Kommt mit' }).evaluate((titel) => {
+      let rollt = titel.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(rollt).overflowY)) rollt = rollt.parentElement!;
+      const unten = rollt.getBoundingClientRect().bottom;
+      return (titel.getBoundingClientRect().bottom - unten) / rollt.clientHeight;
+    });
+    expect(weg).toBeLessThanOrEqual(1);
     const taste = akte.locator('.ll-akte-fuss .ll-taste-haupt');
     await expect(taste).toHaveAccessibleName(/^Zug mit 1 Untereinheit und 3 Fahrzeugen bilden$/);
     await expectTreffbar(taste);

@@ -15,9 +15,12 @@ export interface UngewisseBildung {
   /** Nur sie sieht den Hinweis, und nur ihre nächste Bildung prüft ihn. */
   person: number | undefined;
   name: string;
-  /** Welche Einheiten schon dastanden, als sie das erste Mal hinausging. */
+  /** Welche Einheiten es nicht sind: die schon dastanden, und die jemand als andere benannt hat. */
   bekannt: ReadonlySet<number>;
-  /** Ein Stand, der danach geladen ist, kennt sie, wenn der Server sie bis dahin gebildet hat. */
+  /**
+   * Ein Stand, der danach vom Server kam (`useServerStand`), kennt sie, wenn er sie bis dahin gebildet
+   * hat. Was am Gerät gesetzt ist, sagt darüber nichts.
+   */
   seit: number;
 }
 
@@ -73,13 +76,20 @@ export function useBilden(einsatzId: number, [alle, setAlle]: Bildungen) {
     ungewisse,
     findNeue,
     drop,
+    /** `id` ist eine andere. Ob es die eigene gibt, bleibt offen: Sie kann noch kommen. */
+    exclude: (b: UngewisseBildung, id: number) =>
+      setAlle((liste) =>
+        liste.map((x) => (x === b ? { ...b, bekannt: new Set([...b.bekannt, id]) } : x)),
+      ),
     /**
      * Sendet und lehnt mit {@link NichtGesendet}, {@link BildungUngewiss} oder dem Fehler des Servers
      * ab; nur mit dem letzten ist sicher nichts entstanden.
      */
     bilde: async <T>(name: string, send: () => Promise<T>): Promise<T> => {
       await checkUngewisse();
-      const davor = queryClient.getQueryData<Einheit[]>(queryKey) ?? [];
+      const davor = queryClient.getQueryData<Einheit[]>(queryKey);
+      // Ohne sie hieße nach einer verlorenen Antwort jede Einheit dieses Namens „neu“.
+      if (!davor) throw new NichtGesendet('Nicht gesendet: Die Einheiten sind nicht geladen');
       const isDiese = (b: UngewisseBildung) => vergleichsName(b.name) === vergleichsName(name);
       let ergebnis: T;
       try {
