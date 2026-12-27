@@ -26,6 +26,7 @@ import { standText, untereinheiten } from './kraefteText';
 import './EinheitAkte.css';
 import { RueckwegZeile } from './RueckwegZeile';
 import { useAkteSprung } from './useAkteSprung';
+import { VorbehaltZeile } from './VorbehaltZeile';
 import { useFormular } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
@@ -175,7 +176,7 @@ export function EinheitAkte({
   const { uebernahme, sachen } = handlungen;
   const isOffen = uebernahme !== undefined;
   const name = zeile?.bezeichnung ?? '';
-  const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name);
+  const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name, wege);
   const { run, grundVon } = useHandlung(wege, senden);
   const materialSchritte = useMaterial({
     einsatzId,
@@ -384,6 +385,11 @@ export function EinheitAkte({
       {lage.zielwahl && <EinheitZiel {...lage.zielwahl} />}
       <div ref={flaeche} className="ll-formular" hidden={isZielwahl}>
         {rueckweg}
+        <VorbehaltZeile
+          vorbehalt={wege.vorbehalt(einheitWeg(einheitId))}
+          onZu={() => wege.closeVorbehalt(einheitWeg(einheitId))}
+          onVerlust={focusFuss}
+        />
         <AkteLage
           zeile={zeile}
           lage={lage}

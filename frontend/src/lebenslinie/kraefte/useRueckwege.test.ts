@@ -13,7 +13,8 @@ const hold = vi.hoisted(() => vi.fn());
 const meldeGelungen = vi.hoisted(() => vi.fn());
 /** Woran gerade etwas läuft, wie im Rahmen. */
 const belegt = vi.hoisted(() => new Set<string>());
-vi.mock('../bausteine', () => ({
+vi.mock('../bausteine', async () => ({
+  ...(await vi.importActual('../bausteine/ohneAntwort')),
   useQuittung: () => melde,
   useWithdrawQuittung: () => withdraw,
   useHoldQuittung: () => hold,
@@ -35,7 +36,10 @@ beforeEach(() => {
 });
 
 const gilt = () => true;
+/** Ein Stand, der erst jetzt geladen ist. */
+const neu = (): GezeigterStand => ({ ...STAND, geladenAt: Date.now() + 1 });
 const STAND: GezeigterStand = {
+  geladenAt: 0,
   einheit: () => undefined,
   fuehrer: () => null,
   fahrzeug: null,
@@ -215,34 +219,82 @@ describe('useRueckwege', () => {
     expect(result.current.zurueckgenommen('b')).toBe(0);
   });
 
-  it('liest nach einer verlorenen Antwort neu; steht der alte Stand da, ist es zurückgenommen', async () => {
-    let platz = 2;
+  /** Ein Schritt von Platz 1 nach 2, dessen Zurücknehmen keine Antwort bekommt. */
+  const ohneAntwort = async (vorbehalt?: { text: string }) => {
+    const platz = { jetzt: 2 };
     const reload = vi.fn();
-    const danach = vi.fn();
-    const { result } = renderHook(() => useRueckwege(reload));
+    const { result, rerender } = renderHook(() => useRueckwege(reload));
     act(() =>
       result.current.add('a', {
         text: 'A',
-        gilt: () => platz === 2,
-        davor: () => platz === 1,
+        gilt: () => platz.jetzt === 2,
+        davor: () => platz.jetzt === 1,
+        ohneAntwort: vorbehalt,
         zuruecknehmen: () => Promise.reject(new NetzFehler()),
         betrifft: ['x'],
       }),
     );
     act(() => result.current.check(STAND));
     const weg = result.current.get('a')!;
-    await act(() => expect(weg.zuruecknehmen()).rejects.toThrow(NetzFehler));
-    weg.onGelungen(danach);
+    await act(() => expect(weg.zuruecknehmen()).rejects.toThrow('Keine Antwort'));
     expect(reload).toHaveBeenCalledTimes(1);
+    return { result, rerender, platz, weg };
+  };
+
+  it('entscheidet nach einer verlorenen Antwort am ersten neu geladenen Stand', async () => {
+    const { result, platz, weg } = await ohneAntwort();
+    const danach = vi.fn();
+    weg.onGelungen(danach);
+    // Was eben noch dastand oder halb geladen ist, entscheidet nichts.
+    platz.jetzt = 1;
     act(() => result.current.check(STAND));
     expect(result.current.get('a')).toBeDefined();
-    platz = 1;
-    act(() => result.current.check(STAND));
+    act(() => result.current.check(neu()));
     expect(result.current.get('a')).toBeUndefined();
     expect(melde).toHaveBeenLastCalledWith({ text: 'Zurückgenommen: A' });
     expect(meldeGelungen).toHaveBeenLastCalledWith(['x']);
     expect(result.current.zurueckgenommen('a')).toBe(1);
     expect(danach).toHaveBeenCalledTimes(1);
+  });
+
+  it('stellt jemand anders erst danach den alten Stand her, war es nicht mein Zurücknehmen', async () => {
+    const { result, platz } = await ohneAntwort();
+    act(() => result.current.check(neu()));
+    expect(result.current.get('a')).toBeDefined();
+    platz.jetzt = 1;
+    act(() => result.current.check(neu()));
+    expect(result.current.get('a')).toBeUndefined();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(melde).toHaveBeenCalledTimes(1);
+  });
+
+  it('hält, was dabei offenblieb, bis es jemand schließt, auch über den nächsten Schritt', async () => {
+    const { result, rerender, platz } = await ohneAntwort({ text: 'A ist da, ungewiss, ob ganz' });
+    platz.jetzt = 1;
+    act(() => result.current.check(neu()));
+    expect(melde).toHaveBeenLastCalledWith({ text: 'A ist da, ungewiss, ob ganz' });
+    expect(result.current.vorbehalt('a')?.text).toBe('A ist da, ungewiss, ob ganz');
+    act(() => result.current.add('a', { text: 'B', gilt, zuruecknehmen: vi.fn() }));
+    expect(result.current.vorbehalt('a')).toBeDefined();
+    // Eine andere Person am selben Gerät sieht ihn nicht.
+    auth.benutzer = { id: 2 };
+    rerender();
+    expect(result.current.vorbehalt('a')).toBeUndefined();
+    auth.benutzer = { id: 1 };
+    rerender();
+    expect(result.current.vorbehalt('a')).toBeDefined();
+    act(() => result.current.closeVorbehalt('a'));
+    expect(result.current.vorbehalt('a')).toBeUndefined();
+  });
+
+  it('ein Schritt ohne Rückweg löst den davor samt seiner Quittung ab, an anderen Einträgen nicht', () => {
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt, zuruecknehmen: vi.fn() }));
+    act(() => result.current.add('b', { text: 'B', gilt, zuruecknehmen: vi.fn() }));
+    act(() => result.current.end('a', 'C'));
+    expect(result.current.get('a')).toBeUndefined();
+    expect(result.current.get('b')).toBeDefined();
+    expect(melde).toHaveBeenLastCalledWith({ text: 'C' });
   });
 
   it('nach einer Ablehnung heißt der alte Stand nur, dass es nichts mehr zurückzunehmen gibt', async () => {

@@ -27,7 +27,7 @@ import {
 } from '../../kraefte/materialPosten';
 import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
-import { OhneAntwort, toOhneAntwort, useQuittung } from '../bausteine';
+import { OhneAntwort, toOhneAntwort } from '../bausteine';
 import { readFrisch } from './readFrisch';
 import type { Senden } from './useFormular';
 import { useHandlung } from './useHandlung';
@@ -78,7 +78,6 @@ export function useMaterial({
   onSenden,
 }: MaterialAngaben) {
   const queryClient = useQueryClient();
-  const melde = useQuittung();
   const reload = useReload(einsatzId);
   const { run, laeuftAn, gruende } = useHandlung(wege, onSenden);
   const weg = materialWeg(einheitId);
@@ -208,7 +207,7 @@ export function useMaterial({
       const antwort = await move(ziel, von);
       set(antwort);
       text = `${p.bezeichnung} → ${ortNach(antwort)}`;
-      if (!isDort(antwort, ziel)) return melde({ text });
+      if (!isDort(antwort, ziel)) return wege.end(weg, text);
     } catch (e) {
       await check(
         e,
@@ -258,7 +257,7 @@ export function useMaterial({
           }
           const antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)));
           set(...antwort);
-          melde({ text: `${menge} ${p.bezeichnung} → ${ortNach(antwort[1])}` });
+          wege.end(weg, `${menge} ${p.bezeichnung} → ${ortNach(antwort[1])}`);
         },
         scheitert: `${p.bezeichnung} nicht zugeordnet`,
       });
@@ -278,7 +277,7 @@ export function useMaterial({
             ort: ortPatch(ort, null) ?? undefined,
           });
           set(neu);
-          melde({ text: `${bezeichnung} → ${ortNach(neu)}` });
+          wege.end(weg, `${bezeichnung} → ${ortNach(neu)}`);
         },
         scheitert: `${bezeichnung} nicht angelegt`,
       });
@@ -308,7 +307,6 @@ export function useMaterial({
         const body = { kind, quantity: menge, client_id };
         const { material } = await bucheMaterialBewegung(einsatzId, p.id, body);
         set(material);
-        return material;
       };
       const sachen = sachenVon(p);
       const betrifft = [sacheVon(p, 'ausgabe')];
@@ -317,7 +315,7 @@ export function useMaterial({
         betrifft: () => betrifft,
         send: () =>
           wege.track(sachen, async () => {
-            const danach = await buche('issue', clientId).catch((e: unknown) => {
+            await buche('issue', clientId).catch((e: unknown) => {
               const grund = toOhneAntwort(e);
               if (grund instanceof OhneAntwort) {
                 const versuch = { menge, clientId, geladenAt: readGeladenAt() };
@@ -332,10 +330,9 @@ export function useMaterial({
               text: `${menge} ${p.bezeichnung} ausgegeben`,
               // Zurück geht eine Menge, kein Stand: Was andere dazwischen buchen, bleibt.
               gilt: ({ material }) => !material || (material(p.id)?.ausgegeben ?? 0) >= menge,
-              davor: ({ material }) => material?.(p.id)?.ausgegeben === danach.ausgegeben - menge,
               sachen,
               betrifft,
-              zuruecknehmen: async () => void (await buche('return', zurueckId)),
+              zuruecknehmen: () => buche('return', zurueckId),
             });
           }),
         ablehnung: (grund, e) =>

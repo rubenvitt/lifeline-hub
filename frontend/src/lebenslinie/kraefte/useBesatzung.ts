@@ -104,7 +104,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     const text =
       `${person.name} → ${zielText(von, nach)}` +
       (isFuehrungZuEnde ? `, Führung von ${namen.einheit(von.unit_id!)} endet` : '');
-    if (isEndgueltig) return melde({ text });
+    if (isEndgueltig) return wege.end(weg, text);
     const isDort = (personal: readonly EinsatzPersonal[], platz: PlatzierungBody) =>
       personal.some((p) => p.id === person.id && isGleich(platzOf(p), platz));
     wege.add(weg, {
@@ -171,7 +171,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       .map((p) => personWeg(p.id));
     const text = `${f.funkrufname} → ${nach === null ? 'nicht eingeteilt' : namen.einheit(nach)}`;
     if (isEndgueltig) {
-      melde({ text });
+      wege.end(weg, text);
       return mit;
     }
     const isBei = (jetzt: EinsatzFahrzeug | undefined, einheit: number | null) =>
@@ -251,7 +251,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       addFahrzeuge(neu);
     }
     const ziel = efId === null ? namen.einheit(einheitId) : namen.fahrzeug(efId);
-    melde({ text: `${kraft.name} → ${ziel}` });
+    wege.end(weg, `${kraft.name} → ${ziel}`);
     void reload();
     return [];
   };
@@ -317,7 +317,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
           }
           setPlatz(ids, nach);
           void reload();
-          melde({ text: `${ids.length} ohne Fahrzeug → ${namen.fahrzeug(efId)}` });
+          wege.end(weg, `${ids.length} ohne Fahrzeug → ${namen.fahrzeug(efId)}`);
         },
         scheitert: `Nicht auf ${namen.fahrzeug(efId)} gesetzt`,
       });

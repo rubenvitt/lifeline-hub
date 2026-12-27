@@ -85,6 +85,8 @@ const lage = (teil: Partial<BlockLage> = {}): BlockLage => ({
   gefunden: null,
   gewaehlt: null,
   onOpen: vi.fn(),
+  vorbehalt: () => undefined,
+  onVorbehaltZu: vi.fn(),
   zielwahl: null,
   ziehbar: new Map(),
   ...teil,

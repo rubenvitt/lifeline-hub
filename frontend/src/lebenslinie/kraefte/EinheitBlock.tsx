@@ -21,6 +21,8 @@ import {
   untereinheiten,
 } from './kraefteText';
 import { blockId, einheitZeileId } from './sprungziele';
+import type { Vorbehalt } from './useRueckwege';
+import { VorbehaltZeile } from './VorbehaltZeile';
 import type { VerschiebeSchritt, VerschiebeZiele } from './verschiebeZiele';
 import '../bausteine/NurVorlesen.css';
 import './EinheitBlock.css';
@@ -50,6 +52,9 @@ export interface BlockLage {
   /** Die Einheit im Seitenplatz. */
   gewaehlt: number | null;
   onOpen: (einheitId: number) => void;
+  /** Was nach dem Zurücknehmen offenblieb, wo die Akte es nicht zeigt. */
+  vorbehalt: (einheitId: number) => Vorbehalt | undefined;
+  onVorbehaltZu: (einheitId: number) => void;
   /** Solange jemand wählt, wohin eine Einheit kommt: Ein Druck auf einen Block setzt sie darunter. */
   zielwahl: {
     ziele: VerschiebeZiele;
@@ -106,13 +111,17 @@ export function Fahrzeuge({
 }
 
 /**
- * Steht unter dieser Einheit, was offen im Seitenplatz ist oder wo die Suche gerade steht? Eine Frage
+ * Steht unter dieser Einheit, was offen im Seitenplatz ist, wo die Suche gerade steht oder was nach
+ * einem Zurücknehmen offenblieb? Eine Frage
  * klappt nichts auf: Auf der Tafel rückte sonst alles darunter.
  */
 const hasGesuchtes = (zeile: RasterZeile, lage: BlockLage): boolean =>
   untereinheiten(zeile).some(
     (z) =>
-      z.einheitId === lage.gewaehlt || z.key === lage.gefunden?.aktuell || hasGesuchtes(z, lage),
+      z.einheitId === lage.gewaehlt ||
+      z.key === lage.gefunden?.aktuell ||
+      lage.vorbehalt(z.einheitId!) !== undefined ||
+      hasGesuchtes(z, lage),
   );
 
 const zaehlePassende = (zeile: RasterZeile, treffer: FrageTreffer): number =>
@@ -228,6 +237,13 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
           </div>
         )}
         <Gefunden blockKey={zeile.key} lage={lage} />
+        <VorbehaltZeile
+          vorbehalt={lage.vorbehalt(einheitId)}
+          onZu={() => lage.onVorbehaltZu(einheitId)}
+          onVerlust={() =>
+            document.getElementById(einheitZeileId(einheitId))?.focus({ preventScroll: true })
+          }
+        />
         <div className="ll-einheit-stand">
           <span>
             {standText(zeile.einheitStatus)}

@@ -268,6 +268,12 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   // von jetzt, die Tafel den gehaltenen.
   const akteVon = zielwahlVon === null ? gewaehlt : null;
   const { check } = wege;
+  const geladenAt = gemeinsamerDatenstand(
+    lage.einheitenQuery.dataUpdatedAt,
+    lage.personalQuery.dataUpdatedAt,
+    lage.fahrzeugeQuery.dataUpdatedAt,
+    lage.materialQuery.dataUpdatedAt,
+  );
   useEffect(() => {
     if (einheitenZustand !== 'daten') return;
     const jetzt = new Map(roh.einheiten.map((e) => [e.id, e]));
@@ -279,13 +285,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const material =
       frei.material && lage.materialZustand === 'daten' ? (id: number) => posten.get(id) : null;
     const fuehrer = (id: number) => jetzt.get(id)?.fuehrer_id ?? null;
-    const rest = { fuehrer, fahrzeug, personal, material };
+    const rest = { geladenAt, fuehrer, fahrzeug, personal, material };
     check(
       { einheit: (id) => jetzt.get(id), ...rest },
       { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), ...rest },
     );
   }, [
     check,
+    geladenAt,
     einheitenZustand,
     roh.einheiten,
     gehalten.einheiten,
@@ -386,6 +393,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     onOpen: (id) => {
       if (!zielRiegel.gesperrt()) adresse.open(`?einheit=${id}`);
     },
+    vorbehalt: (id) => (id === gewaehlt ? undefined : wege.vorbehalt(einheitWeg(id))),
+    onVorbehaltZu: (id) => wege.closeVorbehalt(einheitWeg(id)),
     zielwahl: zielwahlZiele && {
       ziele: zielwahlZiele,
       laeuft: zielwahlVon !== null && isBelegt(einheitWeg(zielwahlVon)),

@@ -5,6 +5,7 @@ import { hatRecht } from '../../einsatz/schreibrecht';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import type { KraefteFreigaben, KraefteLage } from '../../kraefte/tafel/useKraefteLage';
+import { etbPfad } from '../../routing/deeplinks';
 import { useAblehnungen } from '../bausteine';
 import type { EinheitAkte } from './EinheitAkte';
 import { useEntlassen } from './useEntlassen';
@@ -92,6 +93,7 @@ export function useEinheitHandlungen({
     sachenVon,
     onEntlassen: clearEinheit,
     onZurueck: clear,
+    etb: freiVon('etb') === false ? undefined : etbPfad(einsatz.id),
   });
   useEntlassenQuittung(quittiere);
 

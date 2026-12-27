@@ -16,11 +16,11 @@ import {
   materialPfad,
   personalPfad,
 } from '../../routing/deeplinks';
-import { Klappe, Rueckfrage, Taste, useQuittung, Verweis } from '../bausteine';
+import { Klappe, Rueckfrage, Taste, Verweis } from '../bausteine';
 import { unbekanntText } from './kraefteText';
 import type { Senden } from './useFormular';
 import { useReload } from './useReload';
-import type { Rueckwege } from './useRueckwege';
+import { einheitWeg, type Rueckwege } from './useRueckwege';
 import { ENDGUELTIG } from './zuordnen';
 import './AkteWeiteres.css';
 
@@ -92,7 +92,6 @@ function buildFolgen({
 /** Was die Akte nicht selbst kann und wohin es dafür geht, und wie die Einheit endet. */
 export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: AkteWeiteresProps) {
   const queryClient = useQueryClient();
-  const melde = useQuittung();
   const reload = useReload(einsatzId);
   const { id, name } = einheit;
   const bilden = useRef<HTMLDivElement>(null);
@@ -158,7 +157,7 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
         wege.track(sachen, async () => {
           await send();
           onWeg();
-          melde({ text: `${was} ${geschehen}` });
+          wege.end(einheitWeg(id), `${was} ${geschehen}`);
           void queryClient.invalidateQueries({ queryKey: einsatzKeys.nachforderungen(einsatzId) });
           void reload();
         }),

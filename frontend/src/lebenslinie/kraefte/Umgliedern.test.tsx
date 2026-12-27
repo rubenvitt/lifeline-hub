@@ -30,6 +30,7 @@ import {
   stop,
   veraltet,
   vergehe,
+  verliereAntwort,
 } from './akteUmgebung';
 import { einheit, EINSATZ } from './kraefteFixture';
 
@@ -1465,6 +1466,89 @@ describe('Eine Einheit entlassen', () => {
       expect(quittung()).toHaveTextContent('San-Zug wieder im Einsatz, ohne Person 2 (verplant)'),
     );
     expect(await within(spalte('Sanitätsdienst')).findByRole('button', { name: 'San-Zug' }));
+  });
+
+  const OHNE_PERSON_2 = 'San-Zug wieder im Einsatz, ohne Person 2 (verplant)';
+  const block = async () =>
+    (await within(spalte('Sanitätsdienst')).findByRole('button', { name: 'San-Zug' })).closest(
+      'li',
+    )!;
+  /** Der Server nimmt es zurück, aber die Antwort kommt nicht an. */
+  const verliereZurueck = (tu: () => void) =>
+    verliereAntwort('units/1/stand-down/undo', 'post', tu);
+  const wiederDa = () => {
+    stand.einheiten = [...stand.aufgeloeste, ...stand.einheiten];
+    stand.aufgeloeste = [];
+  };
+
+  it('was dabei ausgelassen ist, bleibt in der Akte und am Block stehen, bis es jemand schließt', async () => {
+    renderSeite();
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent(OHNE_PERSON_2));
+    await vergehe(11_000);
+    expect(quittung()).toBeEmptyDOMElement();
+    expect(await akte()).toHaveTextContent(OHNE_PERSON_2);
+    // Einmal genügt: Der Block nennt es, wenn die Akte zu ist.
+    expect(await block()).not.toHaveTextContent('verplant');
+    await druecke('Schließen');
+    await waitFor(async () => expect(await block()).toHaveTextContent(OHNE_PERSON_2));
+    await userEvent.click(within(await block()).getByRole('button', { name: 'Hinweis schließen' }));
+    expect(document.body).not.toHaveTextContent('verplant');
+    expect(within(await block()).getByRole('button', { name: 'San-Zug' })).toHaveFocus();
+  });
+
+  it('geht der Hinweis, wenn die Einheit noch einmal entlassen wird', async () => {
+    renderSeite();
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    await druecke('Zurücknehmen');
+    await waitFor(async () => expect(await akte()).toHaveTextContent(OHNE_PERSON_2));
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    expect(document.body).not.toHaveTextContent('verplant');
+  });
+
+  it('ohne Antwort steht nicht „Zurückgenommen“, sondern dass ungewiss ist, ob alles zurück ist', async () => {
+    renderSeite();
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    verliereZurueck(wiederDa);
+    await druecke('Zurücknehmen');
+    await waitFor(async () =>
+      expect(await akte()).toHaveTextContent(
+        'San-Zug wieder im Einsatz. Ungewiss, ob alles zurück ist: siehe Einsatztagebuch',
+      ),
+    );
+    expect(within(await akte()).getByRole('link', { name: 'Zum Einsatztagebuch' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/etb',
+    );
+    expect(document.body).not.toHaveTextContent(/zurückgenommen/i);
+    await druecke('Hinweis schließen');
+    expect(await akte()).not.toHaveTextContent('Ungewiss');
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('kam das Zurücknehmen nie an, bleibt es möglich, und nichts behauptet das Gegenteil', async () => {
+    renderSeite();
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    verliereZurueck(() => undefined);
+    await druecke('Zurücknehmen');
+    expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
+      'Ungewiss, ob zurückgenommen: Keine Antwort',
+    );
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    expect(await akte()).not.toHaveTextContent('wieder im Einsatz');
+    // Gegen einen Doppelklick nimmt die Taste kurz nichts an.
+    await waitFor(async () => {
+      await druecke('Zurücknehmen');
+      expect(stand.gesendet).toHaveLength(3);
+    });
+    await waitFor(async () => expect(await akte()).toHaveTextContent(OHNE_PERSON_2));
   });
 
   /** Entlässt San-Zug aus der offenen Akte. */

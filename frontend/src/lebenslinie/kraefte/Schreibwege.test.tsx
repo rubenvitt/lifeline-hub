@@ -355,6 +355,61 @@ describe('Geht nur die Antwort verloren', () => {
     expect(zweite).toBe(erste);
     expect(erste).not.toBe(aus);
   });
+
+  it('behauptet das Zurücknehmen einer Ausgabe nicht, wenn jemand anders dieselbe Menge zurücklegt', async () => {
+    stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, ausgegeben: 30 } : m));
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    await druecke('Übernehmen', a);
+    await knopf('Zurücknehmen', a);
+    verliere(() => andere(-20));
+    await druecke('Zurücknehmen', a);
+    expect(await within(a).findByRole('alert')).toHaveTextContent(
+      'Ungewiss, ob zurückgenommen: Keine Antwort',
+    );
+    await waitFor(() => expect(a).toHaveTextContent('20 von 50 übrig'));
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    expect(document.body).not.toHaveTextContent(/Zurückgenommen|Nicht zurückgenommen/);
+    // Dieselbe Kennung: Der zweite Druck ist ungefährlich.
+    await druecke('Zurücknehmen', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen: 20 Wolldecke'));
+    expect(ausgegeben()).toBe(10);
+  });
+
+  it('nennt, was ungewiss ist, auch wenn es danach nichts mehr zurückzunehmen gibt', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    await druecke('Übernehmen', a);
+    await knopf('Zurücknehmen', a);
+    verliere((body) => bucheBewegung(41, body));
+    await druecke('Zurücknehmen', a);
+    await waitFor(() =>
+      expect(within(a).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull(),
+    );
+    expect(within(a).getByRole('alert').parentElement).toHaveTextContent(
+      '20 Wolldecke ausgegeben. Ungewiss, ob zurückgenommen: Keine Antwort',
+    );
+  });
+
+  it('sagt auch die Quittung nur, dass es ungewiss ist', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    await druecke('Übernehmen', a);
+    await knopf('Zurücknehmen', a);
+    verliere((body) => bucheBewegung(41, body));
+    await userEvent.click(
+      within(quittung().parentElement!).getByRole('button', { name: 'Zurücknehmen' }),
+    );
+    await waitFor(() =>
+      expect(quittung().parentElement).toHaveTextContent(
+        'Ungewiss, ob zurückgenommen: Keine Antwort',
+      ),
+    );
+    expect(document.body).not.toHaveTextContent(/Nicht zurückgenommen|NICHT abgeschickt/);
+  });
 });
 
 describe('Legt die Akte jemanden an', () => {
@@ -730,6 +785,46 @@ describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
   });
 
+  it('geht mit dem nächsten Schritt, auch wenn der selbst keinen Rückweg hat', async () => {
+    renderSeite();
+    const a = await akte();
+    // Besatzung
+    await waehle(a, 'Person 1', `auf ${EINS}`);
+    await knopf('Zurücknehmen', a);
+    await sucheKraft(a, 'Meier', /als Person anlegen$/);
+    await ohne(a);
+    await ohneRueckweg('Meier → San-Zug');
+    // Material
+    await klappe('Material', a);
+    await waehle(a, 'Trage', 'defekt');
+    await knopf('Zurücknehmen', a);
+    await druecke('Material zuordnen', a);
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Material suchen' }), 'Spende');
+    await druecke(/^„Spende“ anlegen/, a);
+    await userEvent.click(await within(a).findByRole('radio', { name: 'San-Zug' }));
+    await ohneRueckweg('Spende → San-Zug');
+    // Funk
+    await klappe('Funk', a);
+    await druecke('Sprechgruppe zuordnen', a);
+    await druecke(/^TMO 311/, a);
+    await knopf('Zurücknehmen', a);
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Sprechgruppe suchen' }), '777');
+    await druecke('„TMO 777“ anlegen', a);
+    await ohneRueckweg('777 zugeordnet');
+  });
+
+  it('scheitert der nächste Schritt, bleibt er', async () => {
+    renderSeite();
+    const a = await akte();
+    await waehle(a, 'Person 1', `auf ${EINS}`);
+    await knopf('Zurücknehmen', a);
+    lehneAb('personnel', 'Einsatz ist beendet', 'post');
+    await sucheKraft(a, 'Meier', /als Person anlegen$/);
+    await ohne(a);
+    await within(a).findByRole('alert');
+    expect(await knopf('Zurücknehmen', a)).toBeVisible();
+  });
+
   it('nennt die Quittung den Ort, den der Server meldet', async () => {
     renderSeite();
     const a = await akte();
@@ -803,7 +898,9 @@ describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor 
     await knopf('Zurücknehmen', a);
     verliereAntwort('units/2/vehicles/30', 'put');
     await druecke('Zurücknehmen', a);
-    expect(await within(a).findByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
+    expect(await within(a).findByRole('alert')).toHaveTextContent(
+      'Ungewiss, ob zurückgenommen: Keine Antwort',
+    );
     await waitFor(() => expect(stand.client.isFetching()).toBe(0));
     await druecke('Zurücknehmen', a);
     await waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${FREMD}`));

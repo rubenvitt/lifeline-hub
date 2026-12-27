@@ -3,7 +3,6 @@ import { loeseEinheitSprechgruppe, ordneEinheitSprechgruppeZu } from '../../api/
 import { einsatzKeys } from '../../api/queryKeys';
 import { legeEinsatzSprechgruppeAn } from '../../api/sprechgruppen';
 import type { Betriebsart, Einheit, Sprechgruppe } from '../../api/types';
-import { useQuittung } from '../bausteine';
 import type { AngabenLage } from './AkteAngabe';
 import { useHandlung } from './useHandlung';
 import { useReload } from './useReload';
@@ -20,7 +19,6 @@ export function useSprechgruppen({
   onSenden,
 }: Pick<AngabenLage, 'einsatzId' | 'einheit' | 'wege' | 'onSenden'>) {
   const queryClient = useQueryClient();
-  const melde = useQuittung();
   const reload = useReload(einsatzId);
   const { run, gruende } = useHandlung(wege, onSenden);
   const weg = funkWeg(einheit.id);
@@ -83,7 +81,7 @@ export function useSprechgruppen({
           sache = sacheVon(neu);
           // Zurück bliebe die angelegte Sprechgruppe im Einsatz stehen.
           await set(neu, true);
-          melde({ text: `${bezeichnung} zugeordnet` });
+          wege.end(weg, `${bezeichnung} zugeordnet`);
         },
         scheitert: `${bezeichnung} nicht zugeordnet`,
       });

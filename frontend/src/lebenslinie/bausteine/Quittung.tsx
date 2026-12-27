@@ -9,10 +9,10 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { fehlerText } from '../../api/client';
 import { AblehnungProvider } from './Ablehnung';
 import { WIRD_GESPEICHERT } from './akteEntwurf';
 import { useFokusZurueck } from './fokusZurueck';
+import { ruecknahmeFehler } from './ohneAntwort';
 import { Taste } from './Taste';
 import './Quittung.css';
 
@@ -32,7 +32,7 @@ interface QuittungAngaben {
 
 interface Stand extends QuittungAngaben {
   phase: 'steht' | 'laeuft' | 'gescheitert' | 'zurueckgenommen';
-  /** Warum das Zurücknehmen scheiterte. */
+  /** Der ganze Satz, warum das Zurücknehmen nicht als gelungen dasteht. */
   grund?: string;
 }
 
@@ -119,7 +119,7 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
       // Eine neuere Quittung bleibt stehen.
       setStand((jetzt) => (jetzt === laufend ? { text, phase: 'zurueckgenommen' } : jetzt));
     } catch (e) {
-      setStand({ text, zuruecknehmen, sache, phase: 'gescheitert', grund: fehlerText(e) });
+      setStand({ text, zuruecknehmen, sache, phase: 'gescheitert', grund: ruecknahmeFehler(e) });
     }
   };
 
@@ -229,7 +229,7 @@ export function QuittungPlatz() {
       </span>
       {stand?.phase === 'gescheitert' && (
         <span role="alert" className="ll-quittung-text">
-          Nicht zurückgenommen: {stand.grund}
+          {stand.grund}
         </span>
       )}
       {stand?.zuruecknehmen && (

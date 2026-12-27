@@ -5,9 +5,10 @@ import type { Einheit } from '../../api/types';
 import { useQuittung } from '../bausteine';
 import { readFrisch } from './readFrisch';
 import { useReload } from './useReload';
+import { einheitWeg, type Rueckwege } from './useRueckwege';
 
 /** Eine unangemeldet eingetroffene Einheit übernehmen oder abweisen. */
-export function useUebernahme(einsatzId: number, einheitId: number, name: string) {
+export function useUebernahme(einsatzId: number, einheitId: number, name: string, wege: Rueckwege) {
   const queryClient = useQueryClient();
   const melde = useQuittung();
   const reload = useReload(einsatzId);
@@ -29,7 +30,7 @@ export function useUebernahme(einsatzId: number, einheitId: number, name: string
         queryClient.setQueryData<Einheit[]>(queryKey, (alt) =>
           alt?.map((e) => (e.id === einheitId ? neu : e)),
         );
-        melde({ text: `${name} übernommen` });
+        wege.end(einheitWeg(einheitId), `${name} übernommen`);
       } catch (e) {
         if (!(await isSchonUebernommen(e))) throw e;
         melde({ text: `${name} war schon übernommen` });
@@ -38,7 +39,7 @@ export function useUebernahme(einsatzId: number, einheitId: number, name: string
     },
     abweisen: async () => {
       await weiseEinheitAb(einsatzId, einheitId);
-      melde({ text: `${name} abgewiesen` });
+      wege.end(einheitWeg(einheitId), `${name} abgewiesen`);
       void reload();
     },
   };
