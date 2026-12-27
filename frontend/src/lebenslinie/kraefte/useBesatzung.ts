@@ -178,8 +178,8 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       jetzt !== undefined && (jetzt.einheit_id ?? null) === einheit;
     wege.add(weg, {
       text,
-      // Zurück ginge mit, wer inzwischen aufstieg, dablieb, wer die Einheit inzwischen führt, und einen
-      // Raum verließe es.
+      // Zurück ginge mit, wer inzwischen aufstieg, und einen Raum verließe es. Ging es von einer Einheit
+      // in die andere, bliebe da, wer die neue inzwischen führt.
       gilt: ({ fahrzeug, personal, fuehrer }) => {
         const jetzt = fahrzeug?.(f.id);
         const besatzung = personal && besatzungAuf(personal, f.id);
@@ -190,7 +190,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
               besatzung.every(
                 (p) =>
                   nachher.some((n) => n.id === p.id && isGleich(platzOf(n), platzOf(p))) &&
-                  (nach === null || fuehrer(nach) !== p.id),
+                  (von === null || nach === null || fuehrer(nach) !== p.id),
               )))
         );
       },

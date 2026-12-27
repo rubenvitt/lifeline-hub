@@ -717,6 +717,19 @@ describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
   });
 
+  it('geht weg am freien Fahrzeug, das jemand weitergibt, auch wenn der Führer der Einheit darauf sitzt', async () => {
+    setze({ fuehrer_id: 1 });
+    stand.personal = [{ ...person(1, 1), fahrzeug_id: 31 }, person(2, 1)];
+    renderSeite();
+    const a = await akte();
+    await hole(a, FREI);
+    await knopf('Zurücknehmen', a);
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    stand.fahrzeuge = stand.fahrzeuge.map((f) => (f.id === 31 ? { ...f, einheit_id: 2 } : f));
+    await neuLaden();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+  });
+
   it('geht weg am gelösten Fahrzeug, sobald es in einem Raum steht', async () => {
     renderSeite();
     const a = await akte();
