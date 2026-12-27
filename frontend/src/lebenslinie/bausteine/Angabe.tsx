@@ -219,6 +219,7 @@ export function Angabe({
                 name={name}
                 wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
                 optionen={optionen}
+                hinweis={hinweis ? `${id}-hinweis` : undefined}
                 laeuft={laeuft}
                 onWahl={(neu) => void send(neu)}
               />
@@ -242,7 +243,11 @@ export function Angabe({
             />
           )}
         </AkteEntwurfContext>
-        {hinweis && <span className="ll-angabe-grund">{hinweis}</span>}
+        {hinweis && (
+          <span id={`${id}-hinweis`} className="ll-angabe-grund">
+            {hinweis}
+          </span>
+        )}
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste

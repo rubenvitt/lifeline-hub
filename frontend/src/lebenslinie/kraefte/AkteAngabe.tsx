@@ -80,6 +80,11 @@ export function AkteAngabe({
   usePraesenzMelden(praesenz, isOffen);
   const { andere, eigenesKonto } = usePraesenzAnderer(praesenz);
   const wert = valueOf(einheit);
+  const hinweis = [
+    praesenzSatz(andere, eigenesKonto),
+    // Eine Wahl gilt mit dem Antippen; an einem Text steht der alte Wert im Feld.
+    isOffen && optionen && 'Gilt sofort. Zurück geht es nur mit einer neuen Wahl.',
+  ].filter(Boolean);
   const alle =
     optionen && wert !== null && !optionen.some((o) => o.wert === wert)
       ? [{ wert, text: text ?? wert }, ...optionen]
@@ -125,7 +130,7 @@ export function AkteAngabe({
       laeuft={wege.isBelegt(sache)}
       mehrzeilig={mehrzeilig}
       pruefe={pruefe}
-      hinweis={praesenzSatz(andere, eigenesKonto) ?? undefined}
+      hinweis={hinweis.join('. ') || undefined}
       gleichOffen={gleichOffen}
       onOffen={(offen) => {
         setIsOffen(offen);

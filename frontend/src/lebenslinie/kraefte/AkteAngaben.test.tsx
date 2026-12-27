@@ -192,6 +192,19 @@ describe('Angaben', () => {
     expect(stand.gesendet).toEqual([]);
   });
 
+  it('sagt an einer Wahl, bevor sie gilt, dass es keinen Rückweg gibt, an einem Text nicht', async () => {
+    const a = await start();
+    const satz = 'Gilt sofort. Zurück geht es nur mit einer neuen Wahl.';
+    expect(a).not.toHaveTextContent(satz);
+    await druecke(/^Typ/, a);
+    expect(within(a).getByRole('radiogroup', { name: 'Typ' })).toHaveAccessibleDescription(satz);
+    await userEvent.keyboard('{Escape}');
+    expect(a).not.toHaveTextContent(satz);
+    // Am Textfeld steht der alte Wert im Feld, und es gilt erst mit „Übernehmen“.
+    await druecke(/^Bemerkung/, a);
+    expect(a).not.toHaveTextContent(satz);
+  });
+
   it('ändert den Typ und nimmt ihn heraus', async () => {
     const a = await start();
     await waehle(a, 'Typ', 'Gruppe');

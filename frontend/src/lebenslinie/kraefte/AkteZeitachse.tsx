@@ -26,6 +26,7 @@ import { useLetzterStand } from './useLetzterStand';
 import { useReload } from './useReload';
 import { zeitWeg, type Rueckwege } from './useRueckwege';
 import { ZeitForm, type Mangel, type Werte } from './ZeitForm';
+import { ENDGUELTIG } from './zuordnen';
 import './AkteZeitachse.css';
 
 interface AkteZeitachseProps {
@@ -59,6 +60,9 @@ const herkunftText = (e: ZeitachseEreignis) =>
   e.quelle === 'einheit' && e.ursprung_einheit_name
     ? `über ${e.ursprung_einheit_name}`
     : HERKUNFT_WORT[e.quelle];
+
+/** Steht vor jedem Eintrag. */
+const FUER_ALLE = `Gilt auch für die Personen der Einheit. ${ENDGUELTIG}`;
 
 const zuLang = (feld: string, wert: string, grenze: number): Mangel | null =>
   istZuLang(wert, grenze) ? { feld, grund: `höchstens ${grenzeText(grenze)} Zeichen` } : null;
@@ -145,7 +149,7 @@ function Berichtigen({
       }
       folge={(w) => {
         const neu = w.Zeit.trim() !== start.Zeit && zeiten.gelesen(ART_WORT[ereignis.art], w.Zeit);
-        return `${neu ? `Danach ${neu}. ` : ''}Gilt auch für die Personen der Einheit.`;
+        return `${neu ? `Danach ${neu}. ` : ''}${FUER_ALLE}`;
       }}
       taste="Berichtigen"
       scheitert="Nicht berichtigt"
@@ -181,7 +185,7 @@ function Streichen({
       start={{ Grund: '' }}
       pruefe={pruefeGrund}
       folge={() =>
-        'Bleibt durchgestrichen stehen, auch bei den Personen der Einheit. Lässt sich nicht zurücknehmen.'
+        `Bleibt durchgestrichen stehen, auch bei den Personen der Einheit. ${ENDGUELTIG}`
       }
       taste="Streichen"
       scheitert="Nicht gestrichen"
@@ -269,7 +273,7 @@ function Nachtragen({
             const alle = ['Alarmierung', 'Eintreffen', 'Entlassung']
               .map((name) => zeiten.gelesen(name, w[name]))
               .filter(Boolean);
-            return `${alle.length > 0 ? `${alle.join(', ')}. ` : ''}Gilt auch für die Personen der Einheit.`;
+            return `${alle.length > 0 ? `${alle.join(', ')}. ` : ''}${FUER_ALLE}`;
           }}
           onSend={(w) =>
             send(() =>
@@ -296,7 +300,7 @@ function Nachtragen({
           folge={(w) => {
             const art = w.Ereignis as ZeitachseNachtragBody['art'] | undefined;
             const gelesen = art && zeiten.gelesen(ART_WORT[art], w.Zeit);
-            return `${gelesen ? `${gelesen}. ` : ''}Gilt auch für die Personen der Einheit.`;
+            return `${gelesen ? `${gelesen}. ` : ''}${FUER_ALLE}`;
           }}
           onSend={(w) =>
             send(() =>

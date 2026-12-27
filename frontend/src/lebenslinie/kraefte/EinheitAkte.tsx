@@ -35,6 +35,7 @@ import { useMaterial } from './useMaterial';
 import { useUebernahme } from './useUebernahme';
 import { ablehnungText, VERSCHIEBEN, wohinText, type VerschiebeFrage } from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
+import { ENDGUELTIG } from './zuordnen';
 
 /** Was sich an der Einheit ändern lässt. `undefined` heißt, die Person darf es nicht. */
 interface EinheitHandlungen {
@@ -119,7 +120,7 @@ const abweisenFolge = (fahrzeuge: readonly FahrzeugImBaum[] | null) => {
       : fahrzeuge.length > 0
         ? `Entlassen ${fahrzeuge.length === 1 ? 'wird' : 'werden'} ${fahrzeuge.map((f) => f.fahrzeug.funkrufname).join(', ')}. `
         : '';
-  return `Verlässt den Bereitstellungsraum und wird aufgelöst. ${wen}Lässt sich nicht zurücknehmen.`;
+  return `Verlässt den Bereitstellungsraum und wird aufgelöst. ${wen}${ENDGUELTIG}`;
 };
 
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
@@ -334,6 +335,7 @@ export function EinheitAkte({
               {grundVon(UEBERNEHMEN)}
             </p>
           )}
+          {uebernahme && <p className="ll-akte-folge">{`Übernehmen: ${ENDGUELTIG}`}</p>}
           {uebernahme && (
             <Taste
               haupt

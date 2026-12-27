@@ -169,15 +169,30 @@ describe('Zeitachse', () => {
     expect(stand.gesendet).toEqual([]);
   });
 
-  it('nennt vorher, was gelesen wurde und für wen es gilt', async () => {
+  it('nennt vorher, was gelesen wurde, für wen es gilt und dass es nicht zurückgeht', async () => {
     renderSeite();
     const a = await akte();
     await mitEintreffen(a, 'Zeit berichtigen', /berichtigen$/);
     await tippe(a, 'Zeit', '01.01.2026 18:30');
     expect(a).toHaveTextContent(
-      'Danach Eintreffen 011830. Gilt auch für die Personen der Einheit.',
+      'Danach Eintreffen 011830. Gilt auch für die Personen der Einheit. ' +
+        'Lässt sich nicht zurücknehmen.',
     );
   });
+
+  it.each(['Zeitpunkt', 'Zeitraum'])(
+    'sagt auch vor dem Nachtragen (%s), dass es nicht zurückgeht',
+    async (was) => {
+      renderSeite();
+      const a = await akte();
+      await open(a);
+      await druecke('Nachtragen', a);
+      await userEvent.click(within(a).getByRole('radio', { name: was }));
+      expect(within(a).getByRole('group', { name: `${was} nachtragen` })).toHaveTextContent(
+        'Gilt auch für die Personen der Einheit. Lässt sich nicht zurücknehmen.',
+      );
+    },
+  );
 
   it('behält Getipptes beim Wechsel zwischen Zeitpunkt und Zeitraum', async () => {
     renderSeite();

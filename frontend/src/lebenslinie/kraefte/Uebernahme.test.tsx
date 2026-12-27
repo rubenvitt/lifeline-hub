@@ -95,6 +95,18 @@ describe('Eine nicht übernommene Einheit', () => {
     expect(await akte()).toHaveTextContent('noch nicht übernommen');
   });
 
+  it('sagt vor dem Übernehmen, dass es nicht zurückgeht', async () => {
+    vorher();
+    renderSeite();
+    const fuss = (await knopf('Übernehmen')).closest('.ll-akte-fuss');
+    expect(fuss).toHaveTextContent('Übernehmen: Lässt sich nicht zurücknehmen.');
+    await druecke('Übernehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug übernommen'));
+    await waitFor(async () =>
+      expect(await akte()).not.toHaveTextContent('Lässt sich nicht zurücknehmen.'),
+    );
+  });
+
   it('nennt vor dem Abweisen, wer entlassen wird, und dass es nicht zurückgeht', async () => {
     vorher();
     renderSeite();
