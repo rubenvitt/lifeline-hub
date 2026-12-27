@@ -144,8 +144,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Schritt „Lässt sich nicht zurücknehmen.“ (`ENDGUELTIG`, `isFahrzeugEndgueltig` und
     `isPersonEndgueltig` in `zuordnen.ts`), danach nur die Quittung; ein halbes Zurücknehmen gibt es
     nicht. `gilt` hängt an allem, was die Rücknahme mitbewegt (Platz, Besatzung, Führung, Raum): Steht es
-    weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Kommt nur
-    die Antwort nicht an, liest die Seite neu; steht `davor` da, gilt es als zurückgenommen.
+    weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Ein Schritt
+    ohne Rückweg quittiert mit `end` am selben Eintrag und nimmt den Rückweg davor mit: „Zurücknehmen“
+    gehört immer zum letzten Schritt. Die Quittung nennt den Ort, den der Server meldet.
+  - **Ohne Antwort heißt es „ungewiss“**, nie „ausgegeben“, „zurückgenommen“ oder „nicht …“
+    (`OhneAntwort`), dazu der Stand, den der Server danach meldet; aus Zahlen folgert die Seite nichts. Ein
+    Zurücknehmen gilt nur dann als gelungen, wenn der erste danach geladene Stand `davor` zeigt; bei Mengen
+    gibt es kein `davor`. Kann der Server dabei etwas auslassen, sagt `ohneAntwort`, was offenbleibt. Was
+    er ausließ oder offenblieb (`Vorbehalt`), steht in der Akte und bei geschlossener Akte am Block, bis es
+    jemand schließt oder die Einheit wieder entlassen wird.
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
@@ -156,8 +163,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Taste nimmt einen Druck an, den `run` ablehnte. Dazu gehört auch die Einheit, der ein Schritt jemanden
     nimmt, ebenso am Rückweg (`sachen`).
   - **Schreibt ein zweiter Druck noch einmal, geht dieselbe `client_id` mit**, wo der Server sie kennt
-    (Materialausgabe): Erneuert wird sie erst nach dem Erfolg oder wenn das Feld zu ist und der Stand zeigt,
-    dass gebucht wurde, denn verloren gehen kann nur die Antwort.
+    (Materialausgabe). Ungewisses hält die Seite je Posten (`UngewisseAusgaben`), auch über eine
+    geschlossene Akte. Eine neue Kennung gilt erst nach dem Erfolg oder wenn jemand das Feld nach einem neu
+    geladenen Stand wieder öffnet und dort liest, dass die Ausgabe ungewiss ist.
   - **Die Sperre endet mit der Antwort des Schreibens**, nie mit dem Nachladen: `void reload()`, und nach
     einem Konflikt liest nur `readFrisch` nach, höchstens zwei Sekunden.
   - **Was gelingt, nimmt die Ablehnung davor mit**, in jeder Akte und im Rahmen, gleich über welchen Weg:
