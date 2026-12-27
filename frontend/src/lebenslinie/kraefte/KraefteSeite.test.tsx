@@ -1897,6 +1897,18 @@ describe('Wege der Seite', () => {
     expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
   });
 
+  it('sperrt ohne Netz mit Grund, was schriebe; Drucken und die Ansichten bleiben', async () => {
+    renderSeite();
+    await name('San-Zug');
+    const taste = (text: string) => screen.getByRole('button', { name: text });
+    await waitFor(() => expect(taste('In Lagebericht übernehmen')).not.toHaveAttribute('title'));
+    act(() => setzeOnline(false));
+    for (const text of ['Personal holen', 'In Lagebericht übernehmen'])
+      expect(taste(text)).toHaveAttribute('title', 'Ohne Verbindung nicht änderbar');
+    for (const text of ['Drucken oder als PDF', 'Personen', 'Verlauf'])
+      expect(taste(text)).not.toHaveAttribute('title');
+  });
+
   it('sperrt den Lagebericht mit Grund, bis alle Listen da sind', async () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ material: { zugriff: false } }),

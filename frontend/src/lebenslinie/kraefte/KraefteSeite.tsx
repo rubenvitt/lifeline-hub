@@ -480,6 +480,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   ];
   const berichtGrund =
     schreibGrund('lageberichte') ??
+    ohneNetz ??
     modulSperre(
       [
         frei.einheiten === false && 'Einheiten',
@@ -527,7 +528,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       {
         text: 'Personal holen',
         onWahl: () => setFenster('personal'),
-        gesperrt: schreibGrund('personal'),
+        gesperrt: schreibGrund('personal') ?? ohneNetz,
       },
       {
         text: 'Drucken oder als PDF',

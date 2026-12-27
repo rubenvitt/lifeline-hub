@@ -145,7 +145,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
     was daraus wird (`folge.ts`), am Eintreffen mit `ENDGUELTIG`; ein ETB-Eintrag wird nur zugesagt, wenn
     die Einstellung bekannt ist.
-    Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
+    Ohne Netz wird die Rückmeldung vorgemerkt; was sonst schreibt, ist auf der Seite gesperrt, mit Grund an
+    jeder Taste, auch unter „Mehr“.
   - **Bilden hat eine Fläche** (`EinheitBilden.tsx`, `?bilden=neu|vorlage|unter-<Einheit>`), mit und ohne
     Vorlage; gerechnet wird in `bildenKern.ts` und `einheit/ausVorlageKern.ts`. Nötig ist nur der Name,
     vorgewählt nur „Kommt mit“, nie eine Person und nie, wer woanders eingesetzt ist. Die Haupttaste nennt,
