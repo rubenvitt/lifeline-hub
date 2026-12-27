@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -57,6 +58,13 @@ import { EintreffenAkte } from './EintreffenAkte';
 import { KraefteDruck } from './KraefteDruck';
 import { KraefteFragen } from './KraefteFragen';
 import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
+import {
+  offenJeSpalte,
+  OHNE_KEY,
+  spalteVonAbschnitt,
+  spalteVonEinheit,
+  vorgabeOffen,
+} from './klappen';
 import { KraefteStart } from './KraefteStart';
 import { KraefteTafel, type GezeigteTafel } from './KraefteTafel';
 import { KraefteZuerst } from './KraefteZuerst';
@@ -75,6 +83,7 @@ import {
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
 import { einheitWeg } from './useRueckwege';
+import { useKlappen } from './useKlappen';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -344,9 +353,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   };
   const isOhneEinheit =
     einheitenZustand === 'daten' && roh.einheiten.length === 0 && !tafel.ohne.nichtEingeteilt;
-  // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
-  useSprung(steht && lage.abschnitteZustand !== 'laden', lage.erwartetZustand !== 'laden');
-
   // Eine Frage, deren Daten fehlen, dämpft nichts: Sonst sähe es aus, als träfe sie niemanden.
   const nichtEingeteilt = tafel.ohne.nichtEingeteilt;
   const isNichtEingeteilt = (t: FrageTreffer) =>
@@ -387,6 +393,34 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       zeit,
     ],
   );
+  const { tafel: gezeigt, erwartet: gezeigtErwartet } = gehalten;
+  const klappen = useKlappen({
+    vorgabe:
+      steht && einheitenZustand === 'daten'
+        ? vorgabeOffen(gezeigt, gezeigtErwartet.length, offenJeSpalte(gezeigt, offen))
+        : null,
+    gewaehlt: markiert === null ? null : spalteVonEinheit(gezeigt, markiert),
+  });
+  const { offen: offeneKlappen, isGesetzt: hatKlappen, open: openKlappe } = klappen;
+  const openZiel = useCallback(
+    (abschnittId: number | null) => {
+      const key = abschnittId === null ? OHNE_KEY : spalteVonAbschnitt(gezeigt, abschnittId);
+      if (!hatKlappen || key === null || offeneKlappen.has(key)) return true;
+      openKlappe(key);
+      return false;
+    },
+    [gezeigt, hatKlappen, offeneKlappen, openKlappe],
+  );
+  // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
+  useSprung(
+    steht && lage.abschnitteZustand !== 'laden',
+    lage.erwartetZustand !== 'laden',
+    openZiel,
+  );
+  const showNichtEingeteilt = () => {
+    flushSync(() => openKlappe(OHNE_KEY));
+    showBlock(OHNE_EINHEIT_SCHLUESSEL);
+  };
   const blockLage: Omit<BlockLage, 'gefunden'> = {
     zeit,
     auftraege: lage.auftraegeZustand,
@@ -581,9 +615,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         rueckmeldungGesperrt={rueckmeldungGrund}
         onEintreffen={openEintreffen}
         eintreffenGesperrt={eintreffenGrund}
-        onAnsehen={(id) =>
-          id === null ? showBlock(OHNE_EINHEIT_SCHLUESSEL) : adresse.open(`?einheit=${id}`)
-        }
+        onAnsehen={(id) => (id === null ? showNichtEingeteilt() : adresse.open(`?einheit=${id}`))}
       />
       {!isOhneEinheit && (
         <KraefteFragen
@@ -656,6 +688,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               tafel.spalten.length === 0 &&
               !ohneBelegt(tafel.ohne, erwartetZeilen.length)
             }
+            klappen={klappen}
+            offen={offen}
             onEintreffen={openEintreffen}
             eintreffenGesperrt={eintreffenGrund}
             einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {

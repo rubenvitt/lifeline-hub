@@ -75,10 +75,47 @@
   font-weight: 700;
 }
 
+/* Eng: links, wie viele da sind, rechts die Stärke. */
+.ll-kraefte-staerke {
+  margin-inline-start: auto;
+}
+
 /* Rechts, wo Platz ist: So bleiben die Zahlen stehen, wenn links etwas dazukommt. */
 @container (min-width: 560px) {
   .ll-kraefte-zahlen {
     margin-inline-start: auto;
+  }
+
+  .ll-kraefte-staerke {
+    margin-inline-start: 0;
+  }
+}
+
+@container (max-width: 559.98px) {
+  .ll-kraefte-kopf {
+    position: relative;
+    column-gap: calc(var(--ll-b) * 0.6);
+    font-size: var(--ll-t2);
+  }
+
+  /* Mit Handschuh bliebe sonst nur eine zweite Zeile; „1/4/14//19“ kennt, wer hier liest. */
+  .ll[data-hand='handschuh'] .ll-kraefte-wort {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+  }
+}
+
+/* Am schmalsten Handy auch mit der Hand. */
+@container (max-width: 349.98px) {
+  .ll-kraefte-wort {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
   }
 }
 

@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { IconChevronRechts } from '../../icons';
 import { WIRD_GESPEICHERT } from './akteEntwurf';
 import { verdecktText } from './tafelPlan';
 import { Taste } from './Taste';
@@ -27,9 +29,16 @@ interface TafelProps {
     /** Ziel eines Links, der zu dieser Spalte rollt. */
     id?: string;
     ziel?: TafelZiel;
+    /** Was im Kopf einer Klappe dazukommt: „3 Einheiten“, und als `Stand`, was dort offen ist. */
+    kurz?: { umfang: string; stand?: ReactNode };
   }[];
   /** Der Inhalt einer Spalte, auch einer leeren. */
   block: (key: string) => ReactNode;
+  /**
+   * Stehen die Spalten untereinander, sind sie damit Klappen, die leeren nicht. Nebeneinander steht
+   * immer alles da, ebenso eine Spalte, die gerade Ziel ist.
+   */
+  klappen?: { offen: ReadonlySet<string>; onUmschalten: (key: string) => void };
 }
 
 /**
@@ -37,9 +46,9 @@ interface TafelProps {
  * Keine Spalte steht dann halb da, und am Rand nennt eine Taste, was noch kommt. In einer schmalen
  * Fläche stehen die Spalten untereinander.
  */
-export function Tafel({ spalten, block }: TafelProps) {
+export function Tafel({ spalten, block, klappen }: TafelProps) {
   const tafelId = useId();
-  const { tafel, plan, seite, open } = useTafelSeiten();
+  const { tafel, plan, seite, open, isUntereinander } = useTafelSeiten();
   // Bis zur nächsten Messung kann der Plan noch eine Spalte kennen, die es nicht mehr gibt.
   const hier = plan?.seiten[seite];
   const verdeckt = hier ? spalten.slice(hier.bis + 1) : [];
@@ -55,34 +64,57 @@ export function Tafel({ spalten, block }: TafelProps) {
         // Tab führt auch in Spalten, die noch nicht dastehen.
         onFocus={(e) => showSpalte(e.target)}
       >
-        {spalten.map(({ key, titel, summe, lage, leer, id, ziel }, i) => (
-          <section
-            key={key}
-            id={id}
-            className="ll-tafel-spalte"
-            aria-labelledby={`${tafelId}-${key}`}
-            data-leer={leer ? '' : undefined}
-            data-halt={plan?.seiten.some((s) => s.von === i) ? '' : undefined}
-            style={{
-              flex: plan?.breiten[i] ? `0 0 ${plan.breiten[i]}px` : undefined,
-              marginInlineEnd: plan?.frei[i],
-            }}
-            data-fokus-frei=""
-          >
-            <header
-              className="ll-tafel-kopf"
-              data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
+        {spalten.map(({ key, titel, summe, lage, leer, id, ziel, kurz }, i) => {
+          const isKlappe = klappen !== undefined && isUntereinander && !leer && !ziel;
+          const isZu = isKlappe && !klappen.offen.has(key);
+          const zusatz = [isUntereinander && kurz?.umfang, lage].filter(Boolean).join(', ');
+          const stand = isUntereinander && kurz?.stand;
+          return (
+            <section
+              key={key}
+              id={id}
+              className="ll-tafel-spalte"
+              aria-labelledby={`${tafelId}-${key}`}
+              data-leer={leer ? '' : undefined}
+              data-halt={plan?.seiten.some((s) => s.von === i) ? '' : undefined}
+              style={{
+                flex: plan?.breiten[i] ? `0 0 ${plan.breiten[i]}px` : undefined,
+                marginInlineEnd: plan?.frei[i],
+              }}
+              data-fokus-frei=""
             >
-              <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
-                <TafelZielName titel={titel} ziel={ziel} />
-              </h3>
-              <span className="ll-tafel-summe">{summe}</span>
-              {lage && <span className="ll-tafel-lage">{lage}</span>}
-              {ziel?.gesperrt && <span className="ll-tafel-lage">{ziel.gesperrt}</span>}
-            </header>
-            {block(key)}
-          </section>
-        ))}
+              <header
+                className="ll-tafel-kopf"
+                data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
+                data-klappe={isKlappe ? (isZu ? 'zu' : 'offen') : undefined}
+              >
+                <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
+                  {isKlappe ? (
+                    <KlappTaste
+                      titel={titel}
+                      offen={!isZu}
+                      flaeche={`${tafelId}-${key}-inhalt`}
+                      onUmschalten={() => klappen.onUmschalten(key)}
+                    />
+                  ) : (
+                    <TafelZielName titel={titel} ziel={ziel} />
+                  )}
+                </h3>
+                <span className="ll-tafel-summe">{summe}</span>
+                {(zusatz || stand) && (
+                  <span className="ll-tafel-lage">
+                    {zusatz && <span>{zusatz}</span>}
+                    {stand}
+                  </span>
+                )}
+                {ziel?.gesperrt && <span className="ll-tafel-lage">{ziel.gesperrt}</span>}
+              </header>
+              <div id={`${tafelId}-${key}-inhalt`} className="ll-tafel-inhalt" hidden={isZu}>
+                {block(key)}
+              </div>
+            </section>
+          );
+        })}
       </div>
       {plan && hier && (
         <div className="ll-tafel-wege" style={{ width: plan.rand }}>
@@ -102,6 +134,38 @@ export function Tafel({ spalten, block }: TafelProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Der Name im Kopf als Taste, die ihn auf- und zuklappt; sie trifft seine ganze Fläche. */
+function KlappTaste({
+  titel,
+  offen,
+  flaeche,
+  onUmschalten,
+}: {
+  titel: string;
+  offen: boolean;
+  flaeche: string;
+  onUmschalten: () => void;
+}) {
+  const riegel = useBestaetigungsRiegel();
+  return (
+    <button
+      type="button"
+      className="ll-tafel-klappe"
+      aria-expanded={offen}
+      aria-controls={flaeche}
+      onClick={() => {
+        // Ein Doppelklick klappte sie sonst gleich wieder zu.
+        if (riegel.gesperrt()) return;
+        riegel.angefragt();
+        onUmschalten();
+      }}
+    >
+      <IconChevronRechts />
+      <span>{titel}</span>
+    </button>
   );
 }
 

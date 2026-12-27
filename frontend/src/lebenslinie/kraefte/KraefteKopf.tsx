@@ -54,7 +54,10 @@ export function KraefteKopf({ zahlen, frage, wartend }: KraefteKopfProps) {
           </>
         ) : null}
       </span>
-      <span className="ll-kraefte-staerke">Stärke {zahlen.staerke}</span>
+      <span className="ll-kraefte-staerke">
+        <span className="ll-kraefte-wort">Stärke </span>
+        {zahlen.staerke}
+      </span>
     </div>
   );
 }

@@ -99,6 +99,21 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     einen Taste, die Zahlen rechts daneben, die Suche neben den Fragen. Kommt im Kopf etwas dazu
     („Zeigt 1 von 11“, „Änderungen übernehmen“), weichen die Zahlen, wo es eng ist auch „Alle
     zeigen“, nie die Tafel. „Änderungen übernehmen“ ist immer zu sehen und zu treffen.
+  - **Am Handy** (Container unter 560 px) stehen im ersten Bild von 390×844 mit der Hand, was zu tun
+    ist, und mindestens vier Einheiten oder Abschnittsköpfe (e2e). Dafür gilt dort:
+    - **Abschnitte sind Klappen** (`klappen.ts`, `useKlappen.ts`): Offen steht zuerst, wo etwas fällig
+      ist, sonst der erste belegte; einmal bestimmt, danach öffnet nur ein Griff: die Klappe selbst, ein
+      Link, „Ansehen“, eine Akte oder die Suche (die ihren Abschnitt wieder schließt, wenn sie weiterzieht).
+      Eine Frage und fremde Änderungen klappen nichts auf. Der Kopf nennt darum auch zu, wie viele darin
+      sind, was offen ist und bei gestellter Frage, wie viele passen; er bleibt dabei gleich hoch. Wer zu
+      einem Block führt, öffnet erst seinen Abschnitt (`openZiel`).
+    - **Eine Einheit hat zwei Zeilen:** Name und Stärke, darunter Stand und „fällig 1545“ (`kurz` in
+      `kraefteText.ts`). Eine weitere bekommt nur, was zu tun ist. Der ganze Block ist das
+      Ziel, mit Handschuh in jeder Breite: Um den Namen allein stünden sonst 50 px Luft.
+    - **Suche und „Alle Fragen“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
+      gestellte Frage steht darunter.
+    - Was zu tun ist, steht am Handy, auch quer, und mit Handschuh in einer Zeile, der Rest hinter
+      „3 weitere“.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
     höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Danach sagt nur die Stelle „lädt“,
     die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
@@ -244,6 +259,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
   nennt die `id`, zu der der Fokus geht, wenn niemand auf der Seite gedrückt hat (Zurück, Neuladen,
   Link).
+- **Zurück aus einer Akte an Stelle des Inhalts steht die Zeile, wo sie im Bild stand**, auch wenn über
+  ihr inzwischen etwas dazukam (`Seite.tsx`, `readAnker`). War sie nicht im Bild oder ist sie weg, gilt
+  der alte Rollstand.
 - **Wer in einer Akte speichert oder verwirft, ruft danach `verwerfen()`** aus `useAkteEntwurf`
   (`bausteine/akteEntwurf.ts`); erst dann verlässt sie den Baum, und „Neu“ beginnt leer. Eine
   `Angabe` räumt sich selbst auf. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte`

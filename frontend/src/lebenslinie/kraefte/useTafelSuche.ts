@@ -34,6 +34,8 @@ export function useTafelSuche(
   [text, setText]: readonly [string, Dispatch<SetStateAction<string>>],
   tafel: Tafel,
   erwartet: readonly ErwarteteZeile[],
+  /** Der Abschnitt dieses Blocks soll offen stehen; `null`: keiner mehr. */
+  onTreffer: (key: string | null) => void,
 ) {
   const [key, setKey] = useState<string | null>(null);
   /** Zählt die Wechsel per Enter: Der neue Block steht erst nach dem Zeichnen da. */
@@ -42,6 +44,8 @@ export function useTafelSuche(
   const index = Math.max(treffer?.findIndex((t) => t.key === key) ?? 0, 0);
   const aktuell = treffer?.[index]?.key ?? null;
 
+  const handleTreffer = useEffectEvent(onTreffer);
+  useEffect(() => handleTreffer(aktuell), [aktuell]);
   const showAktuell = useEffectEvent((isGanz: boolean) => {
     if (aktuell === null) return;
     const block = document.getElementById(blockId(aktuell));
@@ -61,7 +65,10 @@ export function useTafelSuche(
     },
     onWeiter: () => {
       if (!treffer || aktuell === null || showBlock(aktuell)) return;
-      setKey(treffer[(index + 1) % treffer.length].key);
+      const naechster = treffer[(index + 1) % treffer.length].key;
+      setKey(naechster);
+      // Zugleich, damit der Block schon dasteht, wenn die Seite zu ihm rollt.
+      onTreffer(naechster);
       setSprung((n) => n + 1);
     },
     gefunden: useMemo(

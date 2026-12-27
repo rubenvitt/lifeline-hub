@@ -21,7 +21,7 @@ export function KraefteFragen({ geladen }: KraefteFragenProps) {
       aktiv={geladen?.aktiv ?? null}
       onFrage={(key) => geladen?.onFrage(key as FrageSchluessel | null)}
       suche={{
-        name: 'Einheit, Fahrzeug, Name',
+        beispiel: 'Einheit, Fahrzeug, Name',
         wert: geladen?.suche.text ?? '',
         onWert: geladen?.suche.onText ?? (() => undefined),
         onUebernehmen: geladen?.suche.onWeiter,

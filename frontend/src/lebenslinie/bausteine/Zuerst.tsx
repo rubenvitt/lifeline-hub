@@ -24,11 +24,11 @@ interface ZuerstProps {
    * Erst wenn nichts offen ist, schließt er sich.
    */
   haeltPlatz?: boolean;
-  /** Steht rechts in der Zeile der Überschrift, eng darunter. Bleibt auch ohne Offenes stehen. */
+  /** Steht rechts in der Zeile der Überschrift, darunter, wo es dafür zu eng ist, am Handy statt ihr. Bleibt auch ohne Offenes stehen. */
   daneben?: ReactNode;
 }
 
-/** So viele Zeilen stehen ohne Druck; am Handy und mit Handschuh eine (`Zuerst.css`). */
+/** So viele Zeilen stehen ohne Druck; am Handy, auch quer, und mit Handschuh eine (`Zuerst.css`). */
 const HOECHSTENS = 3;
 
 /**
@@ -96,6 +96,11 @@ export function Zuerst({ zeilen, laedt = false, haeltPlatz = false, daneben }: Z
                   {zeile.taste}
                   {i === 0 && zeilen.length > 1 && (
                     <span className="ll-zuerst-eng">{renderRest(zeilen.length - 1)}</span>
+                  )}
+                  {i === 0 && laedt && daneben && (
+                    <span className="ll-zuerst-schmal ll-zuerst-laedt" aria-hidden="true">
+                      lädt
+                    </span>
                   )}
                 </span>
               </li>

@@ -19,6 +19,7 @@ import {
   standText,
   unbekanntText,
   untereinheiten,
+  type FaelligText,
 } from './kraefteText';
 import { blockId, einheitZeileId } from './sprungziele';
 import type { Vorbehalt } from './useRueckwege';
@@ -69,9 +70,18 @@ export interface BlockLage {
 /** So viele Hinweise stehen am Block, der Rest als Zahl. */
 const HINWEISE = 2;
 
-/** Ab der Fälligkeit mit Zeichen und Fläche, davor ruhig. */
-export function Faellig({ text, isFaellig }: { text: string; isFaellig: boolean }) {
-  return isFaellig ? <Stand art="handeln">{text}</Stand> : <>{text}</>;
+/** Ab der Fälligkeit mit Zeichen und Fläche, davor ruhig. Am Handy steht auf der Tafel nur `kurz`. */
+export function Faellig({ text, isFaellig, kurz = text }: FaelligText) {
+  const ganz =
+    kurz === text ? (
+      text
+    ) : (
+      <span>
+        <span className="ll-einheit-weit">{text.slice(0, text.length - kurz.length)}</span>
+        {kurz}
+      </span>
+    );
+  return isFaellig ? <Stand art="handeln">{ganz}</Stand> : <>{ganz}</>;
 }
 
 /** Der Auftrag; ist er überfällig, steht das mit Zeichen davor. */
@@ -263,7 +273,10 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
             <div className="ll-einheit-fahrzeuge">
               <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} kurznamen={lage.kurznamen} />
             </div>
-            <div className="ll-einheit-rueckmeldung">
+            <div
+              className="ll-einheit-rueckmeldung"
+              data-weit={rueckmeldung.kurz === '' ? '' : undefined}
+            >
               <Faellig {...rueckmeldung} />
             </div>
           </>

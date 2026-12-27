@@ -82,8 +82,13 @@
   gap: var(--ll-a);
 }
 
-.ll-zuerst-eng {
+.ll-zuerst-eng,
+.ll-zuerst-schmal {
   display: none;
+}
+
+.ll-zuerst-schmal {
+  align-self: center;
 }
 
 /* Mit Handschuh und eng steht nur die erste Zeile; „N weitere“ steht bei ihrer Taste. */
@@ -98,6 +103,31 @@
 
 .ll[data-hand='handschuh'] .ll-zuerst[data-platz] > .ll-zuerst-platz {
   min-height: var(--ll-zuerst-zeile);
+}
+
+/* Ebenso am queren Handy: Es ist breit, aber jede Zeile kostet ein Fünftel der Liste. */
+@media (max-height: 500px) {
+  .ll-zuerst:not([data-alle]) .ll-zuerst-zeile:not(:first-child),
+  .ll-zuerst-weit {
+    display: none;
+  }
+
+  .ll-zuerst-eng {
+    display: contents;
+  }
+
+  .ll-zuerst[data-platz] > .ll-zuerst-platz {
+    min-height: var(--ll-zuerst-zeile);
+  }
+
+  /* „N weitere“ steht dort bei der Taste: Neben „Offen 4“ ist Platz für die Zahlen. */
+  .ll-zuerst-daneben {
+    flex: 1;
+  }
+
+  .ll-zuerst-platz {
+    margin-block-start: 0;
+  }
 }
 
 @container (min-width: 56em) {
@@ -119,6 +149,28 @@
 
   .ll-zuerst-eng {
     display: contents;
+  }
+
+  /* „Offen 4“ sagt dort schon die Zeile darunter mit „3 weitere“. Zu hören bleibt es. */
+  .ll-zuerst-kopf:has(> .ll-zuerst-daneben) {
+    position: relative;
+
+    > .ll-zuerst-titel {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: clip;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    > .ll-zuerst-laedt {
+      display: none;
+    }
+
+    + .ll-zuerst-platz .ll-zuerst-schmal {
+      display: block;
+    }
   }
 
   /* Zwei Zeilen Satz, mit Handschuh drei, darunter seine Taste und „2 weitere“: So steht es hier

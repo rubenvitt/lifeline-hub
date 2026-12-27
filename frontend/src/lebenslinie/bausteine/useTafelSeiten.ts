@@ -62,12 +62,16 @@ export function useTafelSeiten() {
   const tafel = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [seite, setSeite] = useState(0);
+  /** In einer schmalen Fläche (`Tafel.css`). */
+  const [isUntereinander, setIsUntereinander] = useState(false);
 
   // Nach jedem Zeichnen: Eine Spalte kann leer geworden sein, eine Überschrift länger.
   useLayoutEffect(() => {
     const measure = () => {
       const neu = measurePlan(tafel.current!);
       setPlan((alt) => (JSON.stringify(alt) === JSON.stringify(neu) ? alt : neu));
+      const { flexDirection } = getComputedStyle(flaecheIn(tafel.current!));
+      setIsUntereinander(flexDirection === 'column');
     };
     measure();
     const beobachter = new ResizeObserver(measure);
@@ -118,5 +122,5 @@ export function useTafelSeiten() {
     spalte.focus({ preventScroll: true });
   };
 
-  return { tafel, plan, seite, open };
+  return { tafel, plan, seite, open, isUntereinander };
 }

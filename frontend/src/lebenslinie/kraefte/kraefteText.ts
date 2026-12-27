@@ -27,6 +27,8 @@ type Zeit = (utc: string) => string;
 export interface FaelligText {
   text: string;
   isFaellig: boolean;
+  /** Das Ende von `text`, das am Handy genügt: „fällig 2015“, leer, wo niemand wartet. */
+  kurz?: string;
 }
 
 export const UNBEKANNT: Record<Exclude<AbrufZustand, 'daten'>, string> = {
@@ -68,13 +70,14 @@ export function rueckmeldungText(
     return { text: unbekanntText('Rückmeldungen', zustand), isFaellig: false };
   if (!r || r.zustand === 'ohne_pflicht' || r.letzte?.ruht) {
     const zuletzt = r?.letzte ? `, zuletzt ${zeit(r.letzte.ereigniszeit)}` : '';
-    return { text: `Rückmeldung nicht erwartet${zuletzt}`, isFaellig: false };
+    return { text: `Rückmeldung nicht erwartet${zuletzt}`, kurz: '', isFaellig: false };
   }
   const isFaellig = r.zustand === 'ueberfaellig';
   const frist = r.letzte?.faellig_at ?? erste;
   const letzte = r.letzte ? zeit(r.letzte.ereigniszeit) : 'noch keine Rückmeldung';
   if (!frist) return { text: letzte, isFaellig };
-  return { text: `${letzte}, fällig ${isFaellig ? 'seit ' : ''}${zeit(frist)}`, isFaellig };
+  const kurz = `fällig ${isFaellig ? 'seit ' : ''}${zeit(frist)}`;
+  return { text: `${letzte}, ${kurz}`, kurz, isFaellig };
 }
 
 /**

@@ -5,14 +5,30 @@ import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import { useZiel } from '../../kraefte/tafel/TafelZiehen';
 import { ohneBelegt, type Tafel as TafelStand } from '../../kraefte/tafel/tafelKern';
 import { abschnittLagezustand } from '../../theme/statusFarben';
-import { Tafel, TafelZielName } from '../bausteine';
-import { EinheitBlock, ErwartetBlock, NichtEingeteiltBlock, type BlockLage } from './EinheitBlock';
+import { Stand, Tafel, TafelZielName } from '../bausteine';
+import {
+  EinheitBlock,
+  ErwartetBlock,
+  NichtEingeteiltBlock,
+  passtNichtEingeteilt,
+  type BlockLage,
+} from './EinheitBlock';
 import { KraefteKopf } from './KraefteKopf';
+import {
+  offenJeSpalte,
+  offenText,
+  OHNE_KEY,
+  passtText,
+  spalteVonBlock,
+  umfangText,
+} from './klappen';
 import { abschnittId, ERWARTET_ID } from './sprungziele';
 import type { Ziel } from './verschiebeZiele';
 import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
 import type { GehalteneTafel } from './useGehalteneTafel';
+import type { Klappen } from './useKlappen';
 import { useTafelSuche, type TafelSuche } from './useTafelSuche';
+import type { OffeneSache } from './zuerstZeilen';
 
 /** Ab so vielen Einheiten im Abschnitt stehen die ruhigen kurz. */
 const VOLL_AB = 8;
@@ -24,6 +40,10 @@ interface KraefteTafelProps {
   isLadend: boolean;
   /** Ohne Einheiten und ohne Abschnitte steht nur der Kopf. */
   isLeer: boolean;
+  /** Welche Abschnitte am Handy offen stehen. */
+  klappen: Klappen;
+  /** Was über der Tafel offen steht; jeder Abschnitt nennt seinen Teil. */
+  offen: readonly OffeneSache[];
   onEintreffen: (nachforderungId: number) => void;
   eintreffenGesperrt?: string;
   einteilenZiel: string | null;
@@ -71,6 +91,8 @@ export function KraefteTafel({
   abschnitte,
   isLadend,
   isLeer,
+  klappen,
+  offen,
   onEintreffen,
   eintreffenGesperrt,
   einteilenZiel,
@@ -84,7 +106,9 @@ export function KraefteTafel({
   const { tafel, erwartet, wartend, uebernehmen, wurzel, bereich } = gehalten;
   const { ohne, spalten } = tafel;
   // Gesucht wird in dem, was dasteht: „1 von 1“ ohne Block fände niemand.
-  const suche = useTafelSuche(suchtext, tafel, erwartet);
+  const suche = useTafelSuche(suchtext, tafel, erwartet, (key) =>
+    klappen.showSuche(key === null ? null : spalteVonBlock(tafel, key)),
+  );
   const lage: BlockLage = { ...lageOhneSuche, gefunden: isLadend ? null : suche.gefunden };
 
   const { zielwahl } = lage;
@@ -98,6 +122,24 @@ export function KraefteTafel({
           laeuft: zielwahl.laeuft,
         }
       : undefined;
+  };
+
+  const offenJe = offenJeSpalte(tafel, offen);
+  const kurz = (key: string, einheiten: number, kommend = 0) => {
+    const stand = offenText(offenJe.get(key));
+    const { treffer } = lage;
+    const eigene = ohne.nichtEingeteilt;
+    return {
+      umfang: umfangText(einheiten, kommend),
+      // Eine Frage klappt nichts auf, darum steht an jedem Kopf, was sie dort trifft.
+      stand: treffer ? (
+        <strong>
+          {passtText(tafel, key, treffer, !!eigene && passtNichtEingeteilt(eigene, treffer))}
+        </strong>
+      ) : (
+        stand && <Stand art={stand.art}>{stand.text}</Stand>
+      ),
+    };
   };
 
   const summe = (s: TafelStand['ohne']['staerke'], isBelegt: boolean) =>
@@ -187,12 +229,13 @@ export function KraefteTafel({
             spalten={[
               {
                 // Das Gerippe ist eine Spalte über die ganze Breite; die erste der Tafel ist eine neue.
-                key: isLadend ? 'laedt' : 'ohne',
+                key: isLadend ? 'laedt' : OHNE_KEY,
                 // Fehlen die Abschnitte, ist nicht bekannt, welche Einheit einen hat.
                 titel: abschnitte === 'daten' || isLadend ? OHNE_ABSCHNITT_TITEL : 'Einheiten',
                 summe: summe(ohne.staerke, ohneEinheiten.length > 0 || !!ohne.nichtEingeteilt),
                 leer: !isLadend && !isOhneBelegt,
                 ziel: isLadend ? undefined : zielVon(null),
+                kurz: isLadend ? undefined : kurz(OHNE_KEY, ohneEinheiten.length, erwartet.length),
               },
               ...spalten.map((s) => ({
                 key: s.key,
@@ -202,10 +245,12 @@ export function KraefteTafel({
                 leer: !isLadend && s.einheiten === 0,
                 ziel: s.abschnittId === null ? undefined : zielVon(s.abschnittId),
                 id: s.abschnittId === null ? undefined : abschnittId(s.abschnittId),
+                kurz: isLadend ? undefined : kurz(s.key, s.einheiten),
               })),
             ]}
+            klappen={isLadend ? undefined : { offen: klappen.offen, onUmschalten: klappen.toggle }}
             block={(key) =>
-              isLadend ? <BlockGerippe /> : key === 'ohne' ? renderOhne() : renderSpalte(key)
+              isLadend ? <BlockGerippe /> : key === OHNE_KEY ? renderOhne() : renderSpalte(key)
             }
           />
         )}

@@ -26,7 +26,7 @@ function Probe({ start = null, onFrage }: { start?: string | null; onFrage?: () 
         onFrage?.();
         setAktiv(key);
       }}
-      suche={{ name: 'Einheit, Fahrzeug, Name', wert: suche, onWert: setSuche }}
+      suche={{ beispiel: 'Einheit, Fahrzeug, Name', wert: suche, onWert: setSuche }}
     />
   );
 }
@@ -59,7 +59,7 @@ describe('Fragenleiste', () => {
         ]}
         aktiv={null}
         onFrage={vi.fn()}
-        suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+        suche={{ wert: '', onWert: vi.fn() }}
       />
     );
     const { rerender } = render(leiste(true));
@@ -77,7 +77,7 @@ describe('Fragenleiste', () => {
         ]}
         aktiv={null}
         onFrage={onFrage}
-        suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+        suche={{ wert: '', onWert: vi.fn() }}
       />,
     );
     const ausfall = frage('Ausfall mind. 2');
@@ -111,9 +111,10 @@ describe('Fragenleiste', () => {
     expect(frage(/ohne Auftrag/)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('die Suche hat ein Etikett', async () => {
+  test('die Suche hat ein Etikett, und das leere Feld sagt, wonach sie sucht', async () => {
     render(<Probe />);
-    const suche = screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    const suche = screen.getByRole('textbox', { name: 'Suche' });
+    expect(suche).toHaveAttribute('placeholder', 'Einheit, Fahrzeug, Name');
     await userEvent.type(suche, 'San');
     expect(suche).toHaveValue('San');
   });
@@ -125,7 +126,7 @@ describe('Fragenleiste', () => {
         fragen={FRAGEN}
         aktiv={null}
         onFrage={vi.fn()}
-        suche={{ name: 'Suche', wert: 'San', onWert: vi.fn(), onUebernehmen: uebernehmen }}
+        suche={{ wert: 'San', onWert: vi.fn(), onUebernehmen: uebernehmen }}
       />,
     );
     await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), '{Enter}');
@@ -139,7 +140,7 @@ describe('Fragenleiste', () => {
         fragen={[{ key: 'frei', text: 'frei', zahl: null, laedt: true }]}
         aktiv={null}
         onFrage={onFrage}
-        suche={{ name: 'Suche', wert: '', onWert: vi.fn(), laedt: true }}
+        suche={{ wert: '', onWert: vi.fn(), laedt: true }}
       />,
     );
     expect(frage('frei —')).toHaveAttribute('aria-disabled', 'true');
@@ -157,13 +158,21 @@ describe('Fragenleiste', () => {
         fragen={FRAGEN}
         aktiv={null}
         onFrage={vi.fn()}
-        suche={{ name: 'Suche', wert: 'San', onWert: vi.fn(), ergebnis }}
+        suche={{ wert: 'San', onWert: vi.fn(), ergebnis }}
       />
     );
     const { rerender } = render(leiste(''));
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     rerender(leiste('3 von 5'));
     expect(screen.getByRole('status')).toHaveTextContent('3 von 5');
+  });
+
+  test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Alle Fragen“ dem Ergebnis den Platz ab', async () => {
+    render(<Probe />);
+    const reihe = document.querySelector('.ll-fragen-reihe')!;
+    expect(reihe).not.toHaveAttribute('data-sucht');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'San');
+    expect(reihe).toHaveAttribute('data-sucht');
   });
 
   test('„Alle Fragen“ klappt auf und wieder zu', async () => {

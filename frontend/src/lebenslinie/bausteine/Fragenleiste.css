@@ -91,27 +91,16 @@
   flex: 1 1 13em;
   align-items: flex-end;
   gap: 0.6em;
-  container-type: inline-size;
   min-width: 0;
   max-width: 40em;
 }
 
+/* Das Etikett steht immer neben dem Feld: Dort kostet es keine Höhe. */
 .ll-fragen-suche > .ll-feld {
   flex: 1;
-}
-
-/* Über dem Feld darf das Etikett bis über das Ergebnis reichen, dort ist es leer. */
-.ll-fragen-suche .ll-feld-name {
-  white-space: nowrap;
-}
-
-/* Neben dem Feld kostet es keine Höhe. */
-@container (min-width: 26em) {
-  .ll-fragen-suche > .ll-feld {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.6em;
-  }
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.6em;
 }
 
 /* „kein Treffer“ passt hinein, und so hoch wie das Feld steht es auf dessen Mitte. */
@@ -128,14 +117,61 @@
     display: none;
   }
 
-  /* Immer am Rand: Passt es nicht mehr neben die Fragen, rückt es nur nach unten. */
+  /* Suche und „Alle Fragen“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
+     bleibt die Taste unter dem Daumen. */
+  .ll-fragen-gruppe {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
+    display: none;
+  }
+
   .ll-fragen-alle {
     display: block;
-    margin-inline-start: auto;
   }
 
   .ll-fragen-suche {
-    flex-basis: 100%;
+    order: -1;
+    flex: 1 1 0;
     max-width: none;
+  }
+
+  /* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Alle Fragen“ steht. */
+  .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
+  .ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
+    display: none;
+  }
+}
+
+/* Am queren Handy ebenso: Es ist breit, aber zwei Reihen Fragen nähmen der Liste ihre Höhe. */
+@media (max-height: 500px) {
+  .ll-fragen-platz[data-weitere] {
+    display: none;
+  }
+
+  .ll-fragen-gruppe {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
+    display: none;
+  }
+
+  .ll-fragen-alle {
+    display: block;
+  }
+
+  .ll-fragen-suche {
+    order: -1;
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
+  .ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
+    display: none;
   }
 }

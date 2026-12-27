@@ -114,6 +114,28 @@ describe('EinheitBlock', () => {
     ]);
   });
 
+  it('am Handy steht von der Rückmeldung nur die Fälligkeit, wo niemand wartet nichts', () => {
+    const zeileMit = (rueckmeldung: BlockLage['rueckmeldung']) => {
+      const { container, unmount } = renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung }));
+      const weit = container.querySelector('.ll-einheit-rueckmeldung .ll-einheit-weit')!;
+      const zeile = weit.closest('.ll-einheit-rueckmeldung')!;
+      const ergebnis = [
+        weit.textContent,
+        zeile.textContent!.slice(weit.textContent!.length),
+        zeile.hasAttribute('data-weit'),
+      ];
+      unmount();
+      return ergebnis;
+    };
+    const { rueckmeldung } = lage();
+    expect(zeileMit(rueckmeldung)).toEqual([
+      expect.stringMatching(/^\d{4}, $/),
+      expect.stringMatching(/^fällig /),
+      false,
+    ]);
+    expect(zeileMit(new Map())).toEqual(['Rückmeldung nicht erwartet', '', true]);
+  });
+
   it('sagt, wo niemand eine Rückmeldung erwartet, und wann die letzte kam', () => {
     const { unmount } = renderBlock(einheit(1, 'San-Zug'), lage({ rueckmeldung: new Map() }));
     expect(screen.getByText('Rückmeldung nicht erwartet')).toBeInTheDocument();
@@ -168,7 +190,8 @@ describe('EinheitBlock', () => {
       einheit(1, 'San-Zug'),
       lage({ rueckmeldung: new Map([['eh-1', rueckmeldung('ueberfaellig')]]) }),
     );
-    expect(screen.getByText('1815, fällig seit 2015')).toHaveAttribute('data-art', 'handeln');
+    const stand = block('San-Zug').querySelector('[data-art="handeln"]');
+    expect(stand).toHaveTextContent('1815, fällig seit 2015');
   });
 
   it('nennt einen Ausfall in einer eigenen Zeile', () => {

@@ -25,7 +25,8 @@ interface FragenleisteProps {
   /** `null`: Die gestellte Frage wurde erneut gedrückt und gilt nicht mehr. */
   onFrage: (key: string | null) => void;
   suche: {
-    name: string;
+    /** Wonach sie sucht, im leeren Feld: „Einheit, Fahrzeug, Name“. */
+    beispiel?: string;
     wert: string;
     onWert: (wert: string) => void;
     /** Enter in der Suche, etwa um zum nächsten Treffer zu gehen. */
@@ -40,8 +41,8 @@ interface FragenleisteProps {
 
 /**
  * Fragen mit Zahl, ein Druck stellt sie, ein zweiter nimmt sie weg; dazu das Suchfeld. Die Leiste
- * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen zwei und „Alle Fragen“
- * (`Fragenleiste.css`).
+ * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und „Alle
+ * Fragen“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`).
  */
 export function Fragenleiste({
   fragen,
@@ -67,7 +68,7 @@ export function Fragenleiste({
 
   return (
     <div className="ll-fragen">
-      <div className="ll-fragen-reihe">
+      <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
         <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
           {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
             const grund = laedt
@@ -82,7 +83,7 @@ export function Fragenleiste({
                 key={key}
                 className="ll-fragen-platz"
                 data-gesperrt={isGesperrt && !laedt ? '' : undefined}
-                data-weitere={fragen.length > 3 && i > 1 && !isAktiv && !alle ? '' : undefined}
+                data-weitere={fragen.length > 3 && !isAktiv && !alle ? '' : undefined}
               >
                 <button
                   type="button"
@@ -125,7 +126,11 @@ export function Fragenleiste({
           </span>
         )}
         <div className="ll-fragen-suche">
-          <Feld {...suche} {...(isSucheLadend && { gesperrt: 'lädt', grundDaneben: true })} />
+          <Feld
+            name="Suche"
+            {...suche}
+            {...(isSucheLadend && { gesperrt: 'lädt', grundDaneben: true })}
+          />
           {ergebnis !== undefined && (
             <span className="ll-fragen-ergebnis" role="status">
               {ergebnis}

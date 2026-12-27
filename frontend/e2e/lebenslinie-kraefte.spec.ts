@@ -26,6 +26,8 @@ import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
 //  • ohne `min-width` an `.ll-ort-knopf` → „Zielbreite … „Kräfte“: 55 statt 72“
 //  • ohne `padding-block-start` am Kopf der Akte → „Abstand … „‹ zurück“: 8.6 statt 10“
 //  • ohne „Mehr“ am Gerippe → „Summe 0.11“ (Verschiebung, 390 mit Handschuh)
+//  • ohne Anker in `Seite.tsx` → „Sie steht, wo sie stand … 65.5 statt höchstens 1“ (Handy, zurück)
+//  • am Handy alle Fragen und je Einheit Auftrag und Fahrzeuge → „2 statt mindestens 4“ (erstes Bild)
 
 // 80 Zeichen ohne Lücke: Nur so bricht nichts von selbst.
 const LANG = 'KatastrophenschutzbetreuungsverpflegungsunterstützungseinsatzgruppeNordrheinWest';
@@ -41,6 +43,8 @@ let leer: string;
 let live: string;
 /** Abschnitte mit rund 100 Zeichen im Namen. */
 let lang: string;
+/** Am Handy länger als ein Bild, mit zwei belegten Abschnitten; hier kommen im Test Einheiten dazu. */
+let handy: { id: string; einheiten: number[] };
 const LANGE_ABSCHNITTE = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (nr) =>
     `Abschnitt ${nr}: Betreuung und Verpflegung der Betroffenen aus den geräumten Straßen am Hafen, Nordseite`,
@@ -145,6 +149,17 @@ test.beforeAll(async ({ browser }) => {
   for (let nr = 1; nr <= 5; nr += 1)
     await post(`/api/incidents/${lang}/units`, { name: `Einheit ${nr}` });
 
+  const schmal = await addUebung('Übung Kräftetafel Handy');
+  handy = { id: schmal.id, einheiten: [] };
+  for (let nr = 11; nr <= 25; nr += 1) {
+    const id = await post(`/api/incidents/${handy.id}/units`, {
+      name: `Einheit ${nr}`,
+      abschnitt_id: schmal.sektoren[nr < 23 ? 0 : 1],
+    });
+    handy.einheiten.push(id);
+    if (nr === 11) ueberfaellig.set(handy.id, id);
+  }
+
   leer = (
     await addUebung(
       'Übung Kräftetafel leer',
@@ -195,6 +210,18 @@ const kraefte = (id: string, rest = 'kraefteuebersicht') => `/einsaetze/${id}/${
 const einheit = (page: Page, name: string) =>
   page.locator('.ll-tafel').getByRole('button', { name, exact: true });
 const spalte = (page: Page, titel: string) => page.locator('.ll-tafel').getByLabel(titel);
+const klappe = (page: Page, titel: string) =>
+  page.locator('.ll-tafel-klappe').filter({ hasText: titel });
+/** Am Handy sind die Abschnitte Klappen: Öffnet den, in dem `name` steht. */
+const openAbschnittVon = async (page: Page, name: string) => {
+  const zeile = page.locator('.ll-einheit-name').filter({ hasText: name });
+  await expect(zeile.first()).toBeAttached();
+  const zu = page
+    .locator('.ll-tafel-spalte')
+    .filter({ has: zeile })
+    .locator(".ll-tafel-klappe[aria-expanded='false']");
+  if (await zu.count()) await zu.click();
+};
 /** Die Köpfe der Tafel, die ganz dastehen; ein angeschnittener trägt „…“. */
 const sichtbareKoepfe = (page: Page) =>
   page.locator('.ll-kraefte .ll-tafel-flaeche').evaluate((f) => {
@@ -234,6 +261,8 @@ for (const u of [
     await expect(einheit(page, 'San-Zug 6')).toBeVisible();
     await waitForTafel(page);
     await messeSeite(page, u, 'Kräftetafel');
+    await openAbschnittVon(page, LANG);
+    await messeStand(page, u, 'Kräftetafel, zwei Abschnitte offen');
     await einheit(page, LANG).click();
     await expect(page.locator('.ll-akte')).toContainText(LANG);
     await messeStand(page, u, 'Kräftetafel mit Akte');
@@ -460,6 +489,7 @@ for (const { mitAkte, ...u } of [
     await waitForTafel(page);
     // Wer eine Akte ansah, steht wieder auf ihrer Einheit; am Handy hält das die Tafel an.
     const besuche = async () => {
+      await openAbschnittVon(page, 'Trupp 2');
       await einheit(page, 'Trupp 2').click();
       const akte = page.locator('[data-vorn] .ll-akte');
       await expect(akte).toContainText('Trupp 2');
@@ -488,10 +518,13 @@ for (const { mitAkte, ...u } of [
     expect((await kopf.boundingBox())!.height, 'Die Tafel rückt nicht').toBe(hoehe);
     await messeStand(page, u, 'Kräftetafel mit Frage und wartenden Änderungen');
     await uebernehmen.click();
-    await expect(einheit(page, `Frage B ${marke}`)).toBeAttached();
+    // Am Handy kann ihr Abschnitt zugeklappt sein.
+    await expect(
+      page.locator('.ll-einheit-name').filter({ hasText: `Frage B ${marke}` }),
+    ).toBeAttached();
     await page.getByRole('button', { name: 'Alle zeigen' }).click();
 
-    const suche = page.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    const suche = page.getByRole('textbox', { name: 'Suche' });
     await suche.fill(`Suche ${marke}`);
     await expect(page.getByText('kein Treffer', { exact: true })).toBeVisible();
     await besuche();
@@ -612,7 +645,7 @@ for (const u of [
       await route.fallback();
     });
     await ladeInUmstaenden(page, kraefte(voll), u);
-    await expect(einheit(page, 'Einheit 1')).toBeVisible();
+    await expect(einheit(page, 'Einheit 3')).toBeVisible();
     const zuerst = page.locator('.ll-zuerst');
     await expect(zuerst).toContainText('lädt');
     const oberkante = async () => (await page.locator('.ll-kraefte .ll-tafel').boundingBox())!.y;
@@ -693,7 +726,7 @@ for (const u of [
     await page.getByRole('button', { name: 'Alle zeigen' }).click();
     await expect(page.locator('[data-gedaempft]')).toHaveCount(0);
 
-    const suche = page.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    const suche = page.getByRole('textbox', { name: 'Suche' });
     await suche.pressSequentially('einheit 5');
     await expect(page.getByText('1 von 15', { exact: true })).toBeVisible();
     await expect(suche).toBeInViewport();
@@ -964,6 +997,7 @@ const sendeUndOeffneNaechste = async (
   await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
+  await openAbschnittVon(page, naechste);
   await einheit(page, naechste).click();
   await expect(akte).toContainText(naechste);
   const taste = akte.getByRole('button', { name: 'Rückmeldung eintragen' });
@@ -1016,6 +1050,7 @@ for (const { height, ...u } of [
 test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 390, hand: 'hand', licht: 'nacht' });
   await waitForTafel(page);
+  await openAbschnittVon(page, LANG);
   await einheit(page, LANG).click();
   const akte = page.locator('[data-vorn] .ll-akte');
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
@@ -1083,6 +1118,70 @@ test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async (
     await expect(page.locator(teil).first(), teil).toBeHidden();
 });
 
+test('Am Handy stehen im ersten Bild, was zu tun ist, und mindestens vier Einheiten oder Abschnitte', async ({
+  page,
+}) => {
+  for (const id of [einsatzId, breit, voll, handy.id]) {
+    await ladeInUmstaenden(page, kraefte(id), { breite: 390, hand: 'hand', licht: 'tag' });
+    await waitForTafel(page);
+    await expect(page.locator('.ll-zuerst').getByRole('button').first()).toBeInViewport({
+      ratio: 1,
+    });
+    const ganz = await page.evaluate(() => {
+      const oben = document.querySelector('.ll-rahmen-oben')!.getBoundingClientRect().bottom;
+      const unten = document.querySelector('.ll-rahmen-unten')!.getBoundingClientRect().top;
+      return [...document.querySelectorAll('.ll-tafel-kopf, .ll-einheit > .ll-einheit-zeilen')]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.height > 0 && r.top >= oben && r.bottom <= unten).length;
+    });
+    expect(ganz, `Einsatz ${id}`).toBeGreaterThanOrEqual(4);
+  }
+});
+
+for (const weg of ['„zurück“', 'Browser-Zurück'] as const)
+  test(`Am Handy steht nach der Akte dieselbe Einheit an derselben Stelle, auch wenn über ihr Neues kam: ${weg}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(handy.id), { breite: 390, hand: 'hand', licht: 'tag' });
+    await waitForTafel(page);
+    await openAbschnittVon(page, 'Einheit 25');
+    const ziel = einheit(page, 'Einheit 20');
+    await ziel.evaluate((e) =>
+      window.scrollBy(0, e.getBoundingClientRect().top - window.innerHeight / 2),
+    );
+    await expect(ziel).toBeInViewport({ ratio: 1 });
+    const read = () =>
+      ziel.evaluate((e) => {
+        const { top } = e.getBoundingClientRect();
+        return { imBild: top, inListe: top + window.scrollY };
+      });
+    const vorher = await read();
+    await ziel.click();
+    const akte = page.getByRole('complementary', { name: 'Einheit 20' });
+    await expect(akte).toBeFocused();
+
+    // Über ihr bekommt eine andere Einheit eine Untereinheit.
+    const name = `Trupp ${weg}`;
+    const ueber_einheit_id = handy.einheiten[weg === 'Browser-Zurück' ? 1 : 2];
+    const neu = await page.request.post(`/api/incidents/${handy.id}/units`, {
+      data: { name, ueber_einheit_id },
+    });
+    expect(neu.ok(), await neu.text()).toBe(true);
+    await expect(page.locator('.ll-einheit-name').filter({ hasText: name })).toBeAttached();
+
+    if (weg === 'Browser-Zurück') await page.goBack();
+    else await akte.getByRole('button', { name: 'zurück', exact: true }).click();
+    await expect(akte).toBeHidden();
+    await expect(ziel).toBeFocused();
+    const nachher = await read();
+    expect(nachher.inListe - vorher.inListe, 'Die Liste ist gewachsen').toBeGreaterThan(20);
+    expect(Math.abs(nachher.imBild - vorher.imBild), 'Sie steht, wo sie stand').toBeLessThanOrEqual(
+      1,
+    );
+    for (const titel of ['Sanitätsdienst', 'Betreuung'])
+      await expect(klappe(page, titel)).toHaveAttribute('aria-expanded', 'true');
+  });
+
 test('Am Handy bleibt ein überfälliger Auftrag sichtbar, ein ruhiger nicht', async ({ page }) => {
   const u: Umstaende = { breite: 390, hand: 'hand', licht: 'tag' };
   const auftrag = (name: string) =>
@@ -1148,7 +1247,9 @@ test.describe('Links der alten Seiten', () => {
   }) => {
     await ladeInUmstaenden(page, kraefte(einsatzId, 'kraefteuebersicht?frage=rueckmeldung'), u);
     await expect(page.getByText('Zeigt 1 von 4', { exact: true })).toBeVisible();
-    await expect(page.locator('.ll-einheit-zeilen[data-gedaempft]').first()).toBeVisible();
+    await expect(
+      page.locator('.ll-einheit-zeilen[data-gedaempft]').filter({ visible: true }).first(),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Alle zeigen' }).click();
     await expect(page.locator('[data-gedaempft]')).toHaveCount(0);
     await expect(page).toHaveURL(/kraefteuebersicht$/);

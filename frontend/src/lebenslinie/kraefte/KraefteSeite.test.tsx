@@ -656,6 +656,111 @@ describe('Tafel', () => {
   });
 });
 
+describe('Am Handy: Die Abschnitte sind Klappen', () => {
+  // Untereinander stellt sie sonst eine Container Query, die jsdom nicht kennt.
+  const schmal = document.createElement('style');
+  schmal.textContent =
+    '.ll-tafel-flaeche { flex-direction: column } [hidden] { display: none !important }';
+  beforeEach(() => document.head.append(schmal));
+  afterEach(() => schmal.remove());
+
+  const kopfVon = (titel: string) => within(spalte(titel)).getByRole('button', { name: titel });
+  const isOffen = (titel: string) => kopfVon(titel).getAttribute('aria-expanded') === 'true';
+  const alle = ['Neu / ohne Abschnitt', 'Sanitätsdienst', 'Betreuung'];
+  const offeneKlappen = () => alle.filter(isOffen);
+  const steht = () => waitFor(() => expect(kopfVon('Betreuung')).toBeVisible());
+
+  it('offen steht, wo etwas fällig ist; jeder Kopf nennt Zahl, Lage und Offenes', async () => {
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(UEBERFAELLIG);
+    renderSeite();
+    await steht();
+    expect(offeneKlappen()).toEqual(['Sanitätsdienst']);
+    expect(spalte('Sanitätsdienst')).toHaveTextContent('1 Einheit, angespannt1 offen');
+    expect(spalte('Betreuung')).toHaveTextContent('1 Einheit');
+    expect(spalte('Betreuung')).not.toHaveTextContent('offen');
+  });
+
+  it('ist nichts fällig, steht der erste offen', async () => {
+    renderSeite();
+    await steht();
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+  });
+
+  it('was später fällig wird, steht am Kopf und klappt nichts auf', async () => {
+    renderSeite();
+    await steht();
+    act(() => client.setQueryData(einsatzKeys.meldungenRueckmeldungen(7), UEBERFAELLIG));
+    await waitFor(() => expect(spalte('Sanitätsdienst')).toHaveTextContent('1 offen'));
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+  });
+
+  it('nach der Akte ist offen, was offen war, dazu der Abschnitt ihrer Einheit', async () => {
+    const zeiger = userEvent.setup();
+    renderSeite();
+    await steht();
+    await zeiger.click(kopfVon('Betreuung'));
+    await zeiger.click(await name('Betreuungsgruppe'));
+    // Inzwischen verschiebt sie jemand; auf der Tafel zielt niemand mehr.
+    await zeiger.hover(await akte('Betreuungsgruppe'));
+    act(() =>
+      client.setQueryData(einsatzKeys.einheiten(7), [
+        einheit(1, 'San-Zug', 10),
+        einheit(2, 'Betreuungsgruppe', 10),
+        einheit(3, 'Logistiktrupp', 11),
+      ]),
+    );
+    await waitFor(() => expect(spalte('Sanitätsdienst')).toHaveTextContent('Betreuungsgruppe'));
+    await zeiger.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(isOffen('Betreuung')).toBe(true);
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
+    expect(await name('Betreuungsgruppe')).toHaveFocus();
+  });
+
+  it('eine Akte aus einem Link öffnet den Abschnitt ihrer Einheit', async () => {
+    renderSeite('einheiten/2');
+    await akte('Betreuungsgruppe');
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt', 'Betreuung']);
+  });
+
+  it('ein Link auf einen Abschnitt öffnet ihn', async () => {
+    renderSeite('kraefteuebersicht?filter_abschnitt=11');
+    await steht();
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    expect(isOffen('Betreuung')).toBe(true);
+  });
+
+  it('die Suche öffnet, wo ihr Treffer steht, und zieht weiter', async () => {
+    renderSeite();
+    await steht();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'person');
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(isOffen('Betreuung')).toBe(true));
+    expect(isOffen('Sanitätsdienst')).toBe(false);
+  });
+
+  it('eine Frage klappt nichts auf, der Kopf nennt, wie viele passen', async () => {
+    renderSeite();
+    await steht();
+    await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 3' }));
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+    expect(spalte('Sanitätsdienst')).toHaveTextContent('1 passt');
+  });
+
+  it('„Ansehen“ zu „Nicht eingeteilt“ öffnet, worin es steht', async () => {
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      { id: 3, funkrufname: 'RK 85-3', einheit_id: null, status_kategorie: 'nicht_verfuegbar' },
+    ] as EinsatzFahrzeug[]);
+    renderSeite();
+    await steht();
+    await userEvent.click(kopfVon('Neu / ohne Abschnitt'));
+    expect(offeneKlappen()).toEqual([]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ansehen' }));
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+  });
+});
+
 describe('Fremde Änderungen', () => {
   it('warten, solange jemand auf der Tafel wählt, und gelten mit einem Druck', async () => {
     renderSeite();
@@ -720,7 +825,7 @@ describe('Fremde Änderungen', () => {
   });
 
   describe('und was über der Tafel steht', () => {
-    const suche = () => screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    const suche = () => screen.getByRole('textbox', { name: 'Suche' });
     const uebernehmen = () => screen.queryByRole('button', { name: /Änderung(en)? übernehmen/ });
     const addHundestaffel = () =>
       act(() =>
@@ -1579,7 +1684,7 @@ describe('Eintreffen im Seitenplatz', () => {
 
 describe('Fragen und Suche', () => {
   const frage = (text: string | RegExp) => screen.findByRole('button', { name: text });
-  const suche = () => screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+  const suche = () => screen.getByRole('textbox', { name: 'Suche' });
 
   it('ein Druck dämpft die anderen, ein zweiter nicht mehr; beides steht in der Adresse', async () => {
     renderSeite();

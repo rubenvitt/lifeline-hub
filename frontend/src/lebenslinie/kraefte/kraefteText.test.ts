@@ -85,6 +85,7 @@ describe('Rückmeldung', () => {
   it('nennt die letzte und wann die nächste fällig ist', () => {
     expect(rueckmeldungText(rueckmeldung(), undefined, 'daten', zeit)).toEqual({
       text: '1815, fällig 2015',
+      kurz: 'fällig 2015',
       isFaellig: false,
     });
   });
@@ -92,7 +93,11 @@ describe('Rückmeldung', () => {
   it('trägt ab der Fälligkeit das Zeichen', () => {
     expect(
       rueckmeldungText(rueckmeldung({ zustand: 'ueberfaellig' }), undefined, 'daten', zeit),
-    ).toEqual({ text: '1815, fällig seit 2015', isFaellig: true });
+    ).toEqual({
+      text: '1815, fällig seit 2015',
+      kurz: 'fällig seit 2015',
+      isFaellig: true,
+    });
     expect(
       rueckmeldungText(
         rueckmeldung({ zustand: 'ueberfaellig', ohneLetzte: true }),
@@ -100,7 +105,11 @@ describe('Rückmeldung', () => {
         'daten',
         zeit,
       ),
-    ).toEqual({ text: 'noch keine Rückmeldung, fällig seit 1840', isFaellig: true });
+    ).toEqual({
+      text: 'noch keine Rückmeldung, fällig seit 1840',
+      kurz: 'fällig seit 1840',
+      isFaellig: true,
+    });
   });
 
   it('ist vor der ersten Frist ruhig', () => {
@@ -111,13 +120,18 @@ describe('Rückmeldung', () => {
         'daten',
         zeit,
       ),
-    ).toEqual({ text: 'noch keine Rückmeldung, fällig 2015', isFaellig: false });
+    ).toEqual({
+      text: 'noch keine Rückmeldung, fällig 2015',
+      kurz: 'fällig 2015',
+      isFaellig: false,
+    });
   });
 
   it('sagt bei ruhender Einheit und ohne Pflicht, dass niemand wartet, mit der letzten', () => {
-    const erwartet = { text: 'Rückmeldung nicht erwartet', isFaellig: false };
+    const erwartet = { text: 'Rückmeldung nicht erwartet', kurz: '', isFaellig: false };
     expect(rueckmeldungText(rueckmeldung({ ruht: true }), undefined, 'daten', zeit)).toEqual({
       text: 'Rückmeldung nicht erwartet, zuletzt 1815',
+      kurz: '',
       isFaellig: false,
     });
     expect(

@@ -23,6 +23,8 @@ interface FeldProps {
   laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
+  /** Was hineinpasst, solange nichts darin steht. Es ersetzt nie das Etikett. */
+  beispiel?: string;
   /** `id` eines Satzes, der dazu dasteht. Das Vorlesen nennt ihn mit dem Feld. */
   hinweis?: string;
   mehrzeilig?: boolean;
@@ -41,6 +43,7 @@ export function Feld({
   grundDaneben,
   laeuft,
   fehler,
+  beispiel,
   hinweis,
   mehrzeilig = false,
   ohneEntwurf,
@@ -55,6 +58,7 @@ export function Feld({
     id,
     className: 'll-feld-eingabe',
     value: wert,
+    placeholder: beispiel,
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
     'aria-describedby':
