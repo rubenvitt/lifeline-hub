@@ -120,7 +120,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`useTafelSuche`). Nur sie klappt Untereinheiten auf. `Strg+F` bleibt dem Browser.
   - **Rückmeldung und Eintreffen sind Formulare im Platz** (`?rueckmeldung=<Einheit>`,
     `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
-    was daraus wird (`folge.ts`); ein ETB-Eintrag wird nur zugesagt, wenn die Einstellung bekannt ist.
+    was daraus wird (`folge.ts`), am Eintreffen mit `ENDGUELTIG`; ein ETB-Eintrag wird nur zugesagt, wenn
+    die Einstellung bekannt ist.
     Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
   - **Verschieben hat einen Weg** (`useVerschieben.ts` über `kraefte/tafel/useUmgliedern`), ob aus der Liste
     der Akte, mit einem Tipp auf der Tafel oder gezogen; was wohin geht und warum nicht, sagt nur
@@ -140,6 +141,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was sich zurücknehmen lässt, geht über `useRueckwege`**: Quittung und eine Zeile am Eintrag, zehn
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
+    Was offen ist (Rückwege, Hinweise, ungewisse Ausgaben), hält der Rahmen (`SchritteProvider`), die
+    Seite liest es mit `useSchritte` und legt nichts daneben an: Es übersteht den Wechsel der Seite, auch
+    wenn die Antwort erst danach kommt oder ausbleibt, und endet mit Einsatzwechsel, Abmeldung und
+    Neuladen.
     **Es gibt ihn nur, wo ein einziger Aufruf den ganzen Stand davor herstellt.** Sonst steht vor dem
     Schritt „Lässt sich nicht zurücknehmen.“ (`ENDGUELTIG`, `isFahrzeugEndgueltig` und
     `isPersonEndgueltig` in `zuordnen.ts`), danach nur die Quittung; ein halbes Zurücknehmen gibt es
@@ -152,7 +157,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Zurücknehmen gilt nur dann als gelungen, wenn der erste danach geladene Stand `davor` zeigt; bei Mengen
     gibt es kein `davor`. Kann der Server dabei etwas auslassen, sagt `ohneAntwort`, was offenbleibt. Was
     er ausließ oder offenblieb (`Vorbehalt`), steht in der Akte und bei geschlossener Akte am Block, bis es
-    jemand schließt oder die Einheit wieder entlassen wird.
+    jemand schließt oder die Einheit wieder entlassen wird; während einer Zielwahl dort nur als Text, denn
+    der Block ist dann das Ziel. „Ungewiss, ob zurückgenommen“ steht am Eintrag, gleich wo jemand drückte.
+    Als neu geladen zählt nur ein Abruf, der nach dem Scheitern begann (`useReload(…)(true)`).
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
@@ -163,9 +170,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Taste nimmt einen Druck an, den `run` ablehnte. Dazu gehört auch die Einheit, der ein Schritt jemanden
     nimmt, ebenso am Rückweg (`sachen`).
   - **Schreibt ein zweiter Druck noch einmal, geht dieselbe `client_id` mit**, wo der Server sie kennt
-    (Materialausgabe). Ungewisses hält die Seite je Posten (`UngewisseAusgaben`), auch über eine
-    geschlossene Akte. Eine neue Kennung gilt erst nach dem Erfolg oder wenn jemand das Feld nach einem neu
-    geladenen Stand wieder öffnet und dort liest, dass die Ausgabe ungewiss ist.
+    (Materialausgabe). Ungewisses steht je Posten und Person in `UngewisseAusgaben`. Lehnt der Server
+    den zweiten Druck ab (409, 422), ist es entschieden (`isAbgelehnt`). Eine neue Kennung gilt erst nach
+    dem Erfolg oder wenn jemand das Feld nach einem neu geladenen Stand wieder öffnet und dort liest, dass
+    die Ausgabe ungewiss ist.
   - **Die Sperre endet mit der Antwort des Schreibens**, nie mit dem Nachladen: `void reload()`, und nach
     einem Konflikt liest nur `readFrisch` nach, höchstens zwei Sekunden.
   - **Was gelingt, nimmt die Ablehnung davor mit**, in jeder Akte und im Rahmen, gleich über welchen Weg:
