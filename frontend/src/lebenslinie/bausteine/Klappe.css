@@ -38,6 +38,7 @@
   color: var(--ll-neben);
 }
 
+/* Das Erste darin hält vom Kopf den Abstand der Hand. */
 .ll-klappe-inhalt {
-  padding-block: calc(var(--ll-b) * 0.6);
+  padding-block: max(calc(var(--ll-b) * 0.6), var(--ll-a));
 }

@@ -19,6 +19,7 @@ import { Klappe, Rueckfrage, Taste, useQuittung, Verweis } from '../bausteine';
 import type { Senden } from './useFormular';
 import { useReload } from './useReload';
 import type { Rueckwege } from './useRueckwege';
+import './AkteWeiteres.css';
 
 /** Welche Seiten die Person öffnen darf. */
 export interface WeitereZiele {
@@ -163,7 +164,7 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
   return (
     <Klappe titel="Weiteres">
       <div className="ll-formular">
-        <ul className="ll-akte-liste">
+        <ul className="ll-akte-liste ll-akte-ziele">
           {dorthin.map(({ ziel, text }) => (
             <li key={text}>
               <Verweis ziel={ziel}>{text}</Verweis>
@@ -173,7 +174,7 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
         {einzeln.length > 0 && (
           <section aria-label="Einzeln ansehen">
             <div className="ll-akte-neben">Einzeln ansehen</div>
-            <ul className="ll-akte-liste">
+            <ul className="ll-akte-liste ll-akte-ziele">
               {einzeln.map((e) => (
                 <li key={e.ziel}>
                   <Verweis ziel={e.ziel}>{e.name}</Verweis>

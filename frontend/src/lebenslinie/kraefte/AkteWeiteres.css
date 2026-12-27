@@ -1,0 +1,10 @@
+/* Verweise untereinander sind Ziele: Zwischen ihnen liegt der Abstand der Hand. */
+.ll-akte-ziele {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+/* „83-1“ allein wäre schmaler als ein Finger. */
+.ll-akte-ziele .ll-verweis {
+  min-width: var(--ll-ziel);
+}
