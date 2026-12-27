@@ -1,3 +1,13 @@
+## [1.0.0-alpha.267](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.266...v1.0.0-alpha.267) (2026-12-27)
+
+### Betrieb und Installation
+
+- Eine Sicherheitswarnung zu einer D-Bus-Komponente (Denial-of-Service bei unbekanntem Header-Feld) betrifft nur Linux und BSD. Die ausgelieferte Anwendung gibt es nur für macOS und Windows, sie ist also nicht betroffen. Die Komponente wurde trotzdem, soweit möglich, auf die korrigierte Version aktualisiert. Für eine weitere, nicht aktualisierbare Variante ist die Ausnahme in der Sicherheitsprüfung begründet dokumentiert.
+
+### Hinweis
+
+- Dieses Release enthält sonst nur interne Umbauten an der Programmstruktur. An Bedienung, Datenmodell und Konfiguration ändert sich nichts.
+
 ## [1.0.0-alpha.266](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.265...v1.0.0-alpha.266) (2026-12-27)
 
 ### Allgemein

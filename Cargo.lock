@@ -4575,7 +4575,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-desktop"
-version = "1.0.0-alpha.266"
+version = "1.0.0-alpha.267"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4605,7 +4605,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-hub"
-version = "1.0.0-alpha.266"
+version = "1.0.0-alpha.267"
 dependencies = [
  "age",
  "age-core",
@@ -4697,7 +4697,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-kern"
-version = "1.0.0-alpha.266"
+version = "1.0.0-alpha.267"
 dependencies = [
  "age",
  "age-core",
@@ -11804,6 +11804,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
+name = "zocket"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17f93525a9098423fbb5e6106aec63a65c00ef72ead7e25b8c494b68ba6ce66c"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "zopfli"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11813,16 +11823,6 @@ dependencies = [
  "crc32fast",
  "log",
  "simd-adler32",
-]
-
-[[package]]
-name = "zocket"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17f93525a9098423fbb5e6106aec63a65c00ef72ead7e25b8c494b68ba6ce66c"
-dependencies = [
- "libc",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
