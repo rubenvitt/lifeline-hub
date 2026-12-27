@@ -72,6 +72,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
+import { useReload } from './useReload';
 import { einheitWeg, useRueckwege } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
@@ -172,7 +173,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
-  const wege = useRueckwege();
+  const wege = useRueckwege(useReload(einsatzId));
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,
@@ -271,12 +272,12 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const aufTafel = new Map(gehalten.einheiten.map((e) => [e.id, e]));
     const fahrzeuge = new Map(roh.fahrzeuge.map((f) => [f.id, f]));
     const fahrzeug = lage.fahrzeugeZustand === 'daten' ? (id: number) => fahrzeuge.get(id) : null;
-    const personal = new Map(roh.personal.map((p) => [p.id, p]));
-    const person = lage.personalZustand === 'daten' ? (id: number) => personal.get(id) : null;
+    const personal = lage.personalZustand === 'daten' ? roh.personal : null;
     const posten = new Map(roh.material.map((m) => [m.id, m]));
     const material =
       frei.material && lage.materialZustand === 'daten' ? (id: number) => posten.get(id) : null;
-    const rest = { fahrzeug, person, material };
+    const fuehrer = (id: number) => jetzt.get(id)?.fuehrer_id ?? null;
+    const rest = { fuehrer, fahrzeug, personal, material };
     check(
       { einheit: (id) => jetzt.get(id), ...rest },
       { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), ...rest },

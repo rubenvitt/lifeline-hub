@@ -3,10 +3,11 @@ import { loeseEinheitSprechgruppe, ordneEinheitSprechgruppeZu } from '../../api/
 import { einsatzKeys } from '../../api/queryKeys';
 import { legeEinsatzSprechgruppeAn } from '../../api/sprechgruppen';
 import type { Betriebsart, Einheit, Sprechgruppe } from '../../api/types';
+import { useQuittung } from '../bausteine';
 import type { AngabenLage } from './AkteAngabe';
 import { useHandlung } from './useHandlung';
 import { useReload } from './useReload';
-import { funkWeg } from './useRueckwege';
+import { funkWeg, type GezeigterStand } from './useRueckwege';
 
 /**
  * Sprechgruppen der Einheit zuordnen und lösen. Jede geht für sich hinaus und ist am Server
@@ -19,6 +20,7 @@ export function useSprechgruppen({
   onSenden,
 }: Pick<AngabenLage, 'einsatzId' | 'einheit' | 'wege' | 'onSenden'>) {
   const queryClient = useQueryClient();
+  const melde = useQuittung();
   const reload = useReload(einsatzId);
   const { run, gruende } = useHandlung(wege, onSenden);
   const weg = funkWeg(einheit.id);
@@ -41,10 +43,12 @@ export function useSprechgruppen({
   };
   const tu = async (s: Sprechgruppe, soll: boolean) => {
     await set(s, soll);
+    const isAn = ({ einheit: get }: GezeigterStand) =>
+      get(einheit.id)?.sprechgruppen.some((x) => x.id === s.id);
     wege.add(weg, {
       text: soll ? `${s.bezeichnung} zugeordnet` : `${s.bezeichnung} gelöst`,
-      gilt: ({ einheit: get }) =>
-        get(einheit.id)?.sprechgruppen.some((x) => x.id === s.id) === soll,
+      gilt: (stand) => isAn(stand) === soll,
+      davor: (stand) => isAn(stand) === !soll,
       betrifft: [sacheVon(s)],
       zuruecknehmen: () => set(s, !soll),
     });
@@ -77,7 +81,9 @@ export function useSprechgruppen({
             alt ? [...alt, neu] : alt,
           );
           sache = sacheVon(neu);
-          await tu(neu, true);
+          // Zurück bliebe die angelegte Sprechgruppe im Einsatz stehen.
+          await set(neu, true);
+          melde({ text: `${bezeichnung} zugeordnet` });
         },
         scheitert: `${bezeichnung} nicht zugeordnet`,
       });

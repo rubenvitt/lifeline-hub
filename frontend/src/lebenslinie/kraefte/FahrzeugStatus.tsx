@@ -20,6 +20,7 @@ import {
   ohneBeleg,
 } from '../../kraefte/useStatusQuittung';
 import { Angabe, AngabeKonflikt } from '../bausteine';
+import { readFrisch } from './readFrisch';
 import { RueckwegZeile } from './RueckwegZeile';
 import type { Senden } from './useFormular';
 import { fahrzeugWeg, handWeg, type Rueckwege } from './useRueckwege';
@@ -40,6 +41,7 @@ interface StatusProps {
 
 const toWert = (id: number | null | undefined) => (id == null ? null : String(id));
 const toId = (wert: string | null) => (wert === null ? null : Number(wert));
+const handStand = (e: Einheit | undefined) => toWert(e?.status?.status?.status_id);
 
 /** Was ein anderer inzwischen gesetzt hat, für die Zeile, an der die Person gerade wählt. */
 const toKonflikt = (
@@ -147,6 +149,12 @@ export function FahrzeugStatus({
             onUeberholt(fahrzeugWeg(q.id));
           },
           gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(q.id)?.status_id === q.beleg.status_id,
+          davor: ({ fahrzeug }) => {
+            const jetzt = fahrzeug?.(q.id);
+            return (
+              jetzt !== undefined && toWert(jetzt.status_id) === toWert(q.beleg.vorher_status_id)
+            );
+          },
           betrifft: [fahrzeugWeg(q.id)],
         });
       },
@@ -223,8 +231,8 @@ export function EinheitStatus({
         await zuruecknehmen();
         onUeberholt(handWeg(einheit.id));
       },
-      gilt: (gezeigt) =>
-        (gezeigt.einheit(q.id)?.status?.status?.status_id ?? null) === (q.beleg.status_id ?? null),
+      gilt: (gezeigt) => handStand(gezeigt.einheit(q.id)) === toWert(q.beleg.status_id),
+      davor: (jetzt) => handStand(jetzt.einheit(q.id)) === toWert(q.beleg.vorher_status_id),
       betrifft: [handWeg(einheit.id)],
     });
   };
@@ -233,13 +241,11 @@ export function EinheitStatus({
       await save(neu, gesehen);
     } catch (e) {
       if (!isVeraltet(e)) throw e;
-      const frisch = (
-        await queryClient.fetchQuery({
-          queryKey: einsatzKeys.einheiten(einsatzId),
-          queryFn: () => listeEinheiten(einsatzId),
-          staleTime: 0,
-        })
-      ).find((einer) => einer.id === einheit.id);
+      const alle = {
+        queryKey: einsatzKeys.einheiten(einsatzId),
+        queryFn: () => listeEinheiten(einsatzId),
+      };
+      const frisch = (await readFrisch(queryClient, alle, e)).find((x) => x.id === einheit.id);
       if (!frisch) throw e;
       const wert = frisch.status?.status?.status_id ?? null;
       // Steht schon da, was die Person wollte, gibt es nichts zu entscheiden.

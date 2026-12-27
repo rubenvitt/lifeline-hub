@@ -5,6 +5,7 @@ import { listeEinsatzPersonal, type PlatzierungBody } from '../../api/einsatzPer
 import { einsatzKeys } from '../../api/queryKeys';
 import type { EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
+import { readFrisch } from './readFrisch';
 
 /** Wo eine Person steht. */
 export const platzOf = (p: EinsatzPersonal): PlatzierungBody => ({
@@ -36,7 +37,7 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
     ort: (zeile: T) => string,
   ) => {
     if (!isVeraltet(e)) throw e;
-    const frisch = await queryClient.fetchQuery({ queryKey: key, queryFn: load, staleTime: 0 });
+    const frisch = await readFrisch(queryClient, { queryKey: key, queryFn: load }, e);
     const zeile = frisch.find((z) => z.id === id);
     if (zeile && isDort(zeile)) return;
     throw new ApiError(409, zeile ? `inzwischen ${ort(zeile)}` : 'inzwischen nicht im Einsatz');
@@ -46,22 +47,10 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
       ? 'nicht eingeteilt'
       : `bei ${namen.einheit(einheitId)}, ${efId == null ? 'ohne Fahrzeug' : namen.fahrzeug(efId)}`;
 
-  const einheitVon = (efId: number) =>
-    queryClient.getQueryData<EinsatzFahrzeug[]>(fahrzeuge)?.find((f) => f.id === efId)
-      ?.einheit_id ?? null;
-
   return {
-    /**
-     * Sitzt jemand mit diesem Platz auf einem Fahrzeug, das nicht zu seiner Einheit gehört? Beides
-     * zusammen setzt der Server nicht in einem Schritt.
-     */
-    isAufFremdem: ({ unit_id, vehicle_id }: PlatzierungBody) =>
-      vehicle_id !== null && (unit_id === null || einheitVon(vehicle_id) !== unit_id),
-    /** Wer auf dem Fahrzeug sitzt; `null`, solange das Personal nicht geladen oder nicht zu lesen ist. */
-    besatzungVon: (efId: number) =>
-      queryClient
-        .getQueryData<EinsatzPersonal[]>(personal)
-        ?.filter((p) => p.fahrzeug_id === efId && p.beendet_at == null) ?? null,
+    /** Beide `null`, solange sie nicht geladen oder nicht zu lesen sind. */
+    personal: () => queryClient.getQueryData<EinsatzPersonal[]>(personal) ?? null,
+    fahrzeuge: () => queryClient.getQueryData<EinsatzFahrzeug[]>(fahrzeuge) ?? null,
     setPlatz: (ids: readonly number[], platz: PlatzierungBody) =>
       updatePersonal((p) =>
         ids.includes(p.id) ? { ...p, einheit_id: platz.unit_id, fahrzeug_id: platz.vehicle_id } : p,
@@ -99,12 +88,12 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
         (p) => isGleich(platzOf(p), nach),
         (p) => ortText(p.einheit_id, p.fahrzeug_id),
       ),
-    checkFahrzeug: (e: unknown, efId: number, nach: number) =>
+    checkFahrzeug: (e: unknown, efId: number, nach: number | null) =>
       check(
         e,
         { key: fahrzeuge, load: () => listeEinsatzFahrzeuge(einsatzId) },
         efId,
-        (f) => f.einheit_id === nach,
+        (f) => (f.einheit_id ?? null) === nach,
         (f) => (f.einheit_id == null ? 'nicht eingeteilt' : `bei ${namen.einheit(f.einheit_id)}`),
       ),
   };

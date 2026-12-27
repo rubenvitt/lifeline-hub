@@ -1,14 +1,8 @@
-import { ApiError, fehlerText, isVeraltet } from '../../api/client';
-import {
-  gibFahrzeugFrei,
-  gibPersonalFrei,
-  ordneFahrzeugZu,
-  ordnePersonalZu,
-} from '../../api/einheiten';
+import { ApiError, isVeraltet } from '../../api/client';
+import { gibFahrzeugFrei, ordneFahrzeugZu } from '../../api/einheiten';
 import {
   disponiereAdhoc as createFahrzeug,
   disponiereFahrzeugeSammel,
-  ordneBesatzungZu,
   zuordnenBesatzungMenge,
 } from '../../api/einsatzFahrzeuge';
 import {
@@ -32,7 +26,7 @@ import {
   personWeg,
   type Rueckwege,
 } from './useRueckwege';
-import { isEndgueltig, type Kraft } from './zuordnen';
+import { besatzungAuf, isFahrzeugEndgueltig, isPersonEndgueltig, type Kraft } from './zuordnen';
 
 interface BesatzungAngaben {
   einsatzId: number;
@@ -42,18 +36,9 @@ interface BesatzungAngaben {
   onSenden: Senden;
 }
 
-const grundVon = (e: unknown) => (isVeraltet(e) ? 'inzwischen geändert' : fehlerText(e));
-
-/** Wer nicht zurückkam, je Grund einmal genannt: „Anna, Ben: inzwischen geändert“. */
-function nichtText(nicht: readonly { name: string; grund: string }[]): string {
-  const gruende = new Map<string, string[]>();
-  for (const { name, grund } of nicht) gruende.set(grund, [...(gruende.get(grund) ?? []), name]);
-  return [...gruende].map(([grund, namen]) => `${namen.join(', ')}: ${grund}`).join('; ');
-}
-
 /**
  * Wer und was zur Einheit gehört: Jeder Schritt gilt gegen den Stand, der dastand, geht in einem
- * Aufruf hinaus und lässt sich danach zurücknehmen, wenn sich der alte Stand ganz herstellen lässt. An
+ * Aufruf hinaus und lässt sich danach zurücknehmen, wenn ein Aufruf den alten Stand ganz herstellt. An
  * der Besatzung einer Einheit läuft einer zur Zeit. Was nicht ging, steht in `gruende`: Die Zeile, an
  * der es begann, kann dann schon weg sein.
  */
@@ -64,7 +49,8 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
   const weg = besatzungWeg(einheitId);
 
   const stand = useBesatzungStand(einsatzId, namen);
-  const { setPlatz, setFahrzeug, addPersonal, addFahrzeuge, besatzungVon } = stand;
+  const { setPlatz, setFahrzeug, addPersonal, addFahrzeuge } = stand;
+  const besatzungVon = (efId: number) => besatzungAuf(stand.personal() ?? [], efId);
 
   // Woran ein Schritt etwas ändert, auch an der Einheit, der er jemanden nimmt.
   const einheiten = (...ids: (number | null | undefined)[]) => [
@@ -76,7 +62,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     fahrzeug: (f: EinsatzFahrzeug) => [
       ...einheiten(f.einheit_id),
       fahrzeugWeg(f.id),
-      ...(besatzungVon(f.id) ?? []).map((p) => personWeg(p.id)),
+      ...besatzungVon(f.id).map((p) => personWeg(p.id)),
     ],
     kraft: (k: Kraft) => {
       if (k.art === 'person' && k.person) return sachenVon.person(k.person);
@@ -93,11 +79,15 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     return von.unit_id === nach.unit_id ? 'ohne Fahrzeug' : namen.einheit(nach.unit_id);
   };
 
-  /** Setzt eine Person in Einheit und Fahrzeug, in einem Aufruf. */
-  const place = async (person: EinsatzPersonal, nach: PlatzierungBody) => {
+  /**
+   * Setzt eine Person in Einheit und Fahrzeug, in einem Aufruf. Ist sie eben erst angelegt (`isNeu`),
+   * führt kein Weg zu dem Stand davor.
+   */
+  const place = async (person: EinsatzPersonal, nach: PlatzierungBody, isNeu = false) => {
     const von = platzOf(person);
     if (isGleich(von, nach)) return;
-    const isVonFremdem = stand.isAufFremdem(von);
+    const quellen = { fahrzeuge: stand.fahrzeuge(), namen };
+    const isEndgueltig = isNeu || isPersonEndgueltig(person, nach.unit_id, quellen);
     try {
       await platzierePerson(einsatzId, person.id, nach, von);
     } catch (e) {
@@ -108,40 +98,29 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     }
     setPlatz([person.id], nach);
     void reload();
-    const fuehrteVon =
-      von.unit_id !== null &&
-      von.unit_id !== nach.unit_id &&
-      namen.fuehrer(von.unit_id) === person.id
-        ? von.unit_id
-        : null;
+    const isGewechselt = von.unit_id !== nach.unit_id;
+    const isFuehrungZuEnde =
+      von.unit_id !== null && isGewechselt && namen.fuehrer(von.unit_id) === person.id;
+    const text =
+      `${person.name} → ${zielText(von, nach)}` +
+      (isFuehrungZuEnde ? `, Führung von ${namen.einheit(von.unit_id!)} endet` : '');
+    if (isEndgueltig) return melde({ text });
+    const isDort = (personal: readonly EinsatzPersonal[], platz: PlatzierungBody) =>
+      personal.some((p) => p.id === person.id && isGleich(platzOf(p), platz));
     wege.add(weg, {
-      text:
-        `${person.name} → ${zielText(von, nach)}` +
-        (fuehrteVon === null ? '' : `, Führung von ${namen.einheit(fuehrteVon)} endet`),
-      gilt: ({ person: get }) => {
-        const p = get?.(person.id);
-        return !get || (p !== undefined && isGleich(platzOf(p), nach));
-      },
+      text,
+      gilt: ({ personal, fuehrer }) =>
+        !personal ||
+        (isDort(personal, nach) &&
+          // Führt sie die neue Einheit inzwischen, endete auch das.
+          !(nach.unit_id !== null && isGewechselt && fuehrer(nach.unit_id) === person.id)),
+      davor: ({ personal }) => personal !== null && isDort(personal, von),
       sachen: [...einheiten(von.unit_id, nach.unit_id), personWeg(person.id)],
       betrifft: [personWeg(person.id)],
       zuruecknehmen: async () => {
-        const zuerst = isVonFremdem ? { ...von, vehicle_id: null } : von;
-        if (!isGleich(zuerst, nach)) await platzierePerson(einsatzId, person.id, zuerst, nach);
-        setPlatz([person.id], zuerst);
-        const nicht: string[] = [];
-        if (isVonFremdem)
-          await ordneBesatzungZu(einsatzId, von.vehicle_id!, person.id, { nurWennFrei: true }).then(
-            () => setPlatz([person.id], von),
-            (e) => nicht.push(`nicht auf ${namen.fahrzeug(von.vehicle_id!)}: ${grundVon(e)}`),
-          );
-        // Die Führung endete mit dem Weggang; von selbst kommt sie nicht zurück.
-        if (fuehrteVon !== null)
-          await ordnePersonalZu(einsatzId, fuehrteVon, person.id, {
-            nurWennFrei: true,
-            alsFuehrer: true,
-          }).catch((e) => nicht.push(`führt ${namen.einheit(fuehrteVon)} nicht: ${grundVon(e)}`));
+        await platzierePerson(einsatzId, person.id, von, nach);
+        setPlatz([person.id], von);
         void reload();
-        if (nicht.length > 0) return `${person.name} zurück, ${nicht.join('; ')}`;
       },
     });
   };
@@ -156,79 +135,75 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     });
 
   /**
-   * Das Fahrzeug ist zurück: Der Server nimmt mit ihm alle mit, die zu keiner oder zur selben Einheit
-   * gehören, und lässt sie da, wenn es frei wird. Wer davor woanders war, geht einzeln dorthin; wen
-   * inzwischen jemand anders umgesetzt hat, der bleibt. Liefert, wer nicht zurückkam.
+   * Setzt ein Fahrzeug aus dem Einsatz in eine Einheit oder, mit `null`, aus seiner heraus. Hinein nimmt
+   * es seine Besatzung mit. Liefert die Sachen aller, die mitkamen.
    */
-  const restoreBesatzung = async (efId: number, vorher: readonly EinsatzPersonal[]) => {
-    const nicht: { name: string; grund: string }[] = [];
-    for (const { id, name, einheit_id } of vorher) {
-      const jetzt = besatzungVon(efId)?.find((p) => p.id === id);
-      const soll = einheit_id ?? null;
-      const ist = jetzt?.einheit_id ?? null;
-      if (!jetzt || ist === soll) continue;
-      try {
-        if (soll === null) await gibPersonalFrei(einsatzId, ist!, id);
-        else await ordnePersonalZu(einsatzId, soll, id);
-        setPlatz([id], { unit_id: soll, vehicle_id: efId });
-      } catch (e) {
-        nicht.push({ name, grund: grundVon(e) });
-      }
-    }
-    return nicht;
-  };
-
-  /**
-   * Holt ein Fahrzeug aus dem Einsatz in die Einheit, samt seiner Besatzung. Liefert, wer mitkam.
-   */
-  const holeFahrzeug = async (f: EinsatzFahrzeug): Promise<number[]> => {
+  const moveFahrzeug = async (
+    f: EinsatzFahrzeug,
+    nach: number | null,
+    isNeu = false,
+  ): Promise<string[]> => {
     const von = f.einheit_id ?? null;
     const vorher = besatzungVon(f.id);
+    const isEndgueltig = isNeu || isFahrzeugEndgueltig(f, nach, stand.personal());
+    const send = (aus: number | null, zu: number | null) =>
+      zu === null
+        ? gibFahrzeugFrei(einsatzId, aus!, f.id)
+        : ordneFahrzeugZu(
+            einsatzId,
+            zu,
+            f.id,
+            aus === null ? { nurWennFrei: true } : { gesehen: aus },
+          );
     try {
-      await ordneFahrzeugZu(
-        einsatzId,
-        einheitId,
-        f.id,
-        von === null ? { nurWennFrei: true } : { gesehen: von },
-      );
+      await send(von, nach);
     } catch (e) {
-      await stand.checkFahrzeug(e, f.id, einheitId);
+      await stand.checkFahrzeug(e, f.id, nach);
       melde({ text: `${f.funkrufname} war schon dort` });
       void reload();
       return [];
     }
-    setFahrzeug(f.id, von, einheitId);
+    setFahrzeug(f.id, von, nach);
     void reload();
-    const text = `${f.funkrufname} → ${namen.einheit(einheitId)}`;
-    const nachher = besatzungVon(f.id) ?? [];
-    const mit = nachher.filter(
-      (p) => vorher?.find((v) => v.id === p.id)?.einheit_id !== p.einheit_id,
-    );
-    if (isEndgueltig(f, vorher)) {
+    const nachher = besatzungVon(f.id);
+    const mit = nachher
+      .filter((p) => vorher.find((v) => v.id === p.id)?.einheit_id !== p.einheit_id)
+      .map((p) => personWeg(p.id));
+    const text = `${f.funkrufname} → ${nach === null ? 'nicht eingeteilt' : namen.einheit(nach)}`;
+    if (isEndgueltig) {
       melde({ text });
-      return mit.map((p) => p.id);
+      return mit;
     }
+    const isBei = (jetzt: EinsatzFahrzeug | undefined, einheit: number | null) =>
+      jetzt !== undefined && (jetzt.einheit_id ?? null) === einheit;
     wege.add(weg, {
       text,
-      gilt: ({ fahrzeug, person }) =>
-        (!fahrzeug || fahrzeug(f.id)?.einheit_id === einheitId) &&
-        (!person ||
-          mit.every((p) => {
-            const jetzt = person(p.id);
-            return jetzt !== undefined && isGleich(platzOf(jetzt), platzOf(p));
-          })),
-      sachen: [...einheiten(von), fahrzeugWeg(f.id), ...nachher.map((p) => personWeg(p.id))],
-      betrifft: [fahrzeugPlatz(f.id), ...mit.map((p) => personWeg(p.id))],
+      // Zurück ginge mit, wer inzwischen aufstieg, dablieb, wer die Einheit inzwischen führt, und einen
+      // Raum verließe es.
+      gilt: ({ fahrzeug, personal, fuehrer }) => {
+        const jetzt = fahrzeug?.(f.id);
+        const besatzung = personal && besatzungAuf(personal, f.id);
+        return (
+          (!fahrzeug || (isBei(jetzt, nach) && jetzt?.aktueller_br_id == null)) &&
+          (!besatzung ||
+            (besatzung.length === nachher.length &&
+              besatzung.every(
+                (p) =>
+                  nachher.some((n) => n.id === p.id && isGleich(platzOf(n), platzOf(p))) &&
+                  (nach === null || fuehrer(nach) !== p.id),
+              )))
+        );
+      },
+      davor: ({ fahrzeug }) => isBei(fahrzeug?.(f.id), von),
+      sachen: sachenVon.fahrzeug(f),
+      betrifft: [fahrzeugPlatz(f.id), ...mit],
       zuruecknehmen: async () => {
-        if (von === null) await gibFahrzeugFrei(einsatzId, einheitId, f.id);
-        else await ordneFahrzeugZu(einsatzId, von, f.id, { gesehen: einheitId });
-        setFahrzeug(f.id, einheitId, von);
-        const nicht = await restoreBesatzung(f.id, vorher ?? []);
+        await send(nach, von);
+        setFahrzeug(f.id, nach, von);
         void reload();
-        if (nicht.length > 0) return `${f.funkrufname} zurück, außer ${nichtText(nicht)}`;
       },
     });
-    return mit.map((p) => p.id);
+    return mit;
   };
 
   /**
@@ -251,7 +226,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
         addPersonal([neu]);
         const key = personWeg(neu.id);
         onNeu({ ...kraft, herkunft: 'frei', key, id: neu.id, person: neu });
-        await place(neu, nach);
+        await place(neu, nach, true);
         return [];
       }
       const neu = await disponierePersonalSammel(einsatzId, {
@@ -261,13 +236,13 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       }).catch((e) => Promise.reject(toKraftError(e, 'personal', kraft.id!)));
       addPersonal(neu);
     } else {
-      if (kraft.fahrzeug) return (await holeFahrzeug(kraft.fahrzeug)).map(personWeg);
+      if (kraft.fahrzeug) return moveFahrzeug(kraft.fahrzeug, einheitId);
       if (kraft.herkunft === 'neu') {
         const neu = await createFahrzeug(einsatzId, { funkrufname: kraft.name });
         addFahrzeuge([neu]);
         const key = fahrzeugWeg(neu.id);
         onNeu({ ...kraft, herkunft: 'frei', key, id: neu.id, fahrzeug: neu });
-        return (await holeFahrzeug(neu)).map(personWeg);
+        return moveFahrzeug(neu, einheitId, true);
       }
       const neu = await disponiereFahrzeugeSammel(einsatzId, {
         fahrzeug_ids: [kraft.id!],
@@ -321,29 +296,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
         vorgang: `loesen-${f.id}`,
         sachen: sachenVon.fahrzeug(f),
         betrifft: () => [fahrzeugPlatz(f.id)],
-        send: async () => {
-          const vorher = besatzungVon(f.id);
-          await gibFahrzeugFrei(einsatzId, einheitId, f.id);
-          setFahrzeug(f.id, einheitId, null);
-          void reload();
-          const text = `${f.funkrufname} → nicht eingeteilt`;
-          // Zurück nähme das Fahrzeug auch mit, wer davor zu keiner Einheit gehörte; wer das ist, weiß
-          // ohne das Personal niemand.
-          if (vorher === null) return melde({ text });
-          wege.add(weg, {
-            text,
-            gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(f.id)?.einheit_id === null,
-            sachen: sachenVon.fahrzeug(f),
-            betrifft: [fahrzeugPlatz(f.id)],
-            zuruecknehmen: async () => {
-              await ordneFahrzeugZu(einsatzId, einheitId, f.id, { nurWennFrei: true });
-              setFahrzeug(f.id, null, einheitId);
-              const nicht = await restoreBesatzung(f.id, vorher);
-              void reload();
-              if (nicht.length > 0) return `${f.funkrufname} zurück, außer ${nichtText(nicht)}`;
-            },
-          });
-        },
+        send: async () => void (await moveFahrzeug(f, null)),
         scheitert: `${f.funkrufname} nicht gelöst`,
       }),
     /** Alle ohne Fahrzeug auf eines, in einem Aufruf. */
@@ -351,10 +304,9 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       const ids = personen.map((p) => p.id);
       const von = { unit_id: einheitId, vehicle_id: null };
       const nach = { unit_id: einheitId, vehicle_id: efId };
-      const sachen = sachenVon.alle(personen);
       return run({
         vorgang: `alle-${einheitId}`,
-        sachen,
+        sachen: sachenVon.alle(personen),
         betrifft: () => ids.map(personWeg),
         send: async () => {
           try {
@@ -365,32 +317,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
           }
           setPlatz(ids, nach);
           void reload();
-          wege.add(weg, {
-            text: `${ids.length} ohne Fahrzeug → ${namen.fahrzeug(efId)}`,
-            gilt: ({ person }) =>
-              !person ||
-              ids.every((id) => {
-                const p = person(id);
-                return p !== undefined && isGleich(platzOf(p), nach);
-              }),
-            sachen,
-            betrifft: ids.map(personWeg),
-            zuruecknehmen: async () => {
-              const nicht: { name: string; grund: string }[] = [];
-              let fehler: unknown;
-              for (const p of personen)
-                await platzierePerson(einsatzId, p.id, von, nach).then(
-                  () => setPlatz([p.id], von),
-                  (e) => {
-                    fehler ??= e;
-                    nicht.push({ name: p.name, grund: grundVon(e) });
-                  },
-                );
-              void reload();
-              if (nicht.length === ids.length) throw fehler;
-              if (nicht.length > 0) return `Zurückgenommen, außer ${nichtText(nicht)}`;
-            },
-          });
+          melde({ text: `${ids.length} ohne Fahrzeug → ${namen.fahrzeug(efId)}` });
         },
         scheitert: `Nicht auf ${namen.fahrzeug(efId)} gesetzt`,
       });

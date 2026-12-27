@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
+import type { Einheit } from '../../api/types';
 import { istWirksam, quittungText, type Namen } from '../../kraefte/tafel/umgliedernKern';
 import { useUmgliederSchritt } from '../../kraefte/tafel/useUmgliedern';
 import { konfliktText, useAblehnungen } from '../bausteine';
@@ -106,18 +107,17 @@ export function useVerschieben({
     const { eid } = schritt;
     if (wege.isBelegt(einheitWeg(eid)) || !istWirksam(schritt)) return;
     closeFrage(eid);
+    const isAn = (e: Einheit | undefined, platz: number | null) =>
+      e !== undefined &&
+      ((schritt.art === 'abschnitt' ? e.abschnitt_id : e.ueber_einheit_id) ?? null) === platz;
     try {
       await wege.track(einheitWeg(eid), async () => {
         if ((await run(schritt)) !== 'gespeichert') return;
         clear(eid);
         wege.add(einheitWeg(eid), {
           text: quittungText(schritt, namen),
-          gilt: ({ einheit }) => {
-            const e = einheit(eid);
-            if (!e) return false;
-            const platz = schritt.art === 'abschnitt' ? e.abschnitt_id : e.ueber_einheit_id;
-            return (platz ?? null) === schritt.nach;
-          },
+          gilt: ({ einheit }) => isAn(einheit(eid), schritt.nach),
+          davor: ({ einheit }) => isAn(einheit(eid), schritt.von),
           zuruecknehmen: async () => {
             await runZurueck(schritt);
             clear(eid);

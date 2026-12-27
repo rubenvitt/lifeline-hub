@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { normalisiere } from '../../command-palette/fuzzy';
 import {
   EINHEIT_FUNKRUFNAME_MAX,
@@ -24,6 +24,7 @@ import { SchrittMeldung } from './SchrittMeldung';
 import { useKeepFocus } from './useKeepFocus';
 import { funkWeg } from './useRueckwege';
 import { useSprechgruppen, type SprechgruppenSchritte } from './useSprechgruppen';
+import { ENDGUELTIG } from './zuordnen';
 import './AkteFunk.css';
 import './AkteZuordnen.css';
 
@@ -51,6 +52,7 @@ function SprechgruppenSuche({
   isAnlegenFrei: boolean;
   schritte: SprechgruppenSchritte;
 }) {
+  const id = useId();
   const [text, setText] = useState('');
   const { data, isError } = useQuery({
     queryKey: einsatzKeys.sprechgruppen(einsatzId),
@@ -93,6 +95,11 @@ function SprechgruppenSuche({
             </button>
           </li>
         ))}
+        {isAnlegbar && (
+          <li id={`${id}-folge`} className="ll-akte-neben">
+            {`„${neu}“ ist neu. ${ENDGUELTIG}`}
+          </li>
+        )}
         {isAnlegbar &&
           (['TMO', 'DMO'] as const satisfies readonly Betriebsart[]).map((art) => (
             <li key={art}>
@@ -100,6 +107,7 @@ function SprechgruppenSuche({
                 type="button"
                 className="ll-zuordnen-kraft ll-waehlbar"
                 aria-disabled={schritte.laeuft || undefined}
+                aria-describedby={`${id}-folge`}
                 onClick={() => void tu(schritte.create(neu, art))}
               >
                 <span className="ll-zuordnen-name">{`„${mitBetriebsart(art, neu)}“ anlegen`}</span>

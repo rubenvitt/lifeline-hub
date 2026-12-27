@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { EinsatzPersonal } from '../../api/types';
 import { Feld, Taste, Wahl } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import type { BesatzungSchritte } from './useBesatzung';
 import { useStamm, type StammRechte } from './useStamm';
 import {
+  ENDGUELTIG,
   buildKraefte,
   findKraefte,
   folgeText,
@@ -51,6 +52,7 @@ export function AkteZuordnen({
   ohneFahrzeug,
   schritte,
 }: AkteZuordnenProps) {
+  const id = useId();
   const flaeche = useRef<HTMLDivElement>(null);
   const { hand } = useUmstaende();
   const [text, setText] = useState('');
@@ -77,9 +79,22 @@ export function AkteZuordnen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGewaehlt]);
 
+  /** Die Kraft, die gerade zur Wahl steht; verlässt sie jemand, solange es läuft, ist es keine mehr. */
+  const dran = useRef<Kraft | null>(null);
+  const waehle = (neu: Kraft | null) => {
+    dran.current = neu;
+    setGewaehlt(neu);
+  };
   const zuordnen = async (efId: number | null) => {
-    if (!kraft || !(await schritte.zuordnen(kraft, efId, setGewaehlt))) return;
-    setGewaehlt(null);
+    if (!kraft) return;
+    let diese = gewaehlt;
+    const ging = await schritte.zuordnen(kraft, efId, (neu) => {
+      if (dran.current !== diese) return;
+      diese = neu;
+      waehle(neu);
+    });
+    if (!ging || dran.current !== diese) return;
+    waehle(null);
     setText('');
     setAnzahl(TREFFER);
   };
@@ -87,7 +102,7 @@ export function AkteZuordnen({
     if (e.key !== 'Escape' || !kraft) return;
     e.preventDefault();
     e.stopPropagation();
-    setGewaehlt(null);
+    waehle(null);
   };
 
   if (kraft) {
@@ -121,7 +136,7 @@ export function AkteZuordnen({
             onClick={() => void zuordnen(null)}
           >{`${kraft.name} zuordnen`}</Taste>
         )}
-        <Taste laeuft={schritte.laeuft} onClick={() => setGewaehlt(null)}>
+        <Taste laeuft={schritte.laeuft} onClick={() => waehle(null)}>
           Zurück zur Suche
         </Taste>
       </div>
@@ -143,18 +158,24 @@ export function AkteZuordnen({
   return (
     <div ref={flaeche} className="ll-zuordnen" data-dran>
       {ohneFahrzeug.length > 0 && ziele.length > 0 && !fahrzeugGrund && (
-        <Wahl<number | null>
-          name={
-            ohneFahrzeug.length === 1
-              ? `${ohneFahrzeug[0].name} ohne Fahrzeug`
-              : `Alle ${ohneFahrzeug.length} ohne Fahrzeug`
-          }
-          wert={null}
-          ohneEntwurf
-          laeuft={schritte.isBelegt.alle(ohneFahrzeug)}
-          optionen={ziele.map((f) => ({ wert: f.id, text: `auf ${f.funkrufname}` }))}
-          onWahl={(efId) => void schritte.alleAuf(efId!, ohneFahrzeug)}
-        />
+        <div>
+          <Wahl<number | null>
+            hinweis={`${id}-alle`}
+            name={
+              ohneFahrzeug.length === 1
+                ? `${ohneFahrzeug[0].name} ohne Fahrzeug`
+                : `Alle ${ohneFahrzeug.length} ohne Fahrzeug`
+            }
+            wert={null}
+            ohneEntwurf
+            laeuft={schritte.isBelegt.alle(ohneFahrzeug)}
+            optionen={ziele.map((f) => ({ wert: f.id, text: `auf ${f.funkrufname}` }))}
+            onWahl={(efId) => void schritte.alleAuf(efId!, ohneFahrzeug)}
+          />
+          <p id={`${id}-alle`} className="ll-akte-neben">
+            {ENDGUELTIG}
+          </p>
+        </div>
       )}
       <Feld
         name={`${gesucht} suchen`}
@@ -180,7 +201,7 @@ export function AkteZuordnen({
                     <button
                       type="button"
                       className="ll-zuordnen-kraft ll-waehlbar"
-                      onClick={() => setGewaehlt(k)}
+                      onClick={() => waehle(k)}
                     >
                       <span className="ll-zuordnen-name">
                         {herkunft === 'neu'

@@ -189,22 +189,51 @@ export function neueKraefte(
 /** Steht vor jedem Schritt, nach dem die Akte keinen Rückweg anbietet. */
 export const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
 
+/** Wer auf dem Fahrzeug sitzt. */
+export const besatzungAuf = (personal: readonly EinsatzPersonal[], efId: number) =>
+  filterAktive(personal).filter((p) => p.fahrzeug_id === efId);
+
 /**
- * Ein Fahrzeug zu holen lässt sich nur zurücknehmen, wenn der alte Stand danach ganz wieder dasteht:
- * Einen Bereitstellungsraum hat es verlassen, und wer mitkam, weiß ohne die Personalliste niemand.
+ * Zurücknehmen gibt es nur, wo ein Aufruf den ganzen Stand davor herstellt. Kommt das Fahrzeug nach
+ * `nach` (`null`: aus der Einheit), kann er das nicht, wenn es einen Bereitstellungsraum verließ oder
+ * jemand darauf sitzt, den der Server auf dem Rückweg woandershin mitnähme als davor.
  */
-export const isEndgueltig = (
-  { aktueller_br_id }: EinsatzFahrzeug,
+export const isFahrzeugEndgueltig = (
+  { id, einheit_id: von, aktueller_br_id }: EinsatzFahrzeug,
+  nach: number | null,
   personal: readonly EinsatzPersonal[] | null,
-) => aktueller_br_id != null || personal === null;
+) =>
+  aktueller_br_id != null ||
+  personal === null ||
+  besatzungAuf(personal, id).some(
+    (p) => p.einheit_id == null || (von != null && p.einheit_id === nach),
+  );
+
+/**
+ * Dasselbe für eine Person: Kein einzelner Aufruf setzt sie auf ein Fahrzeug, das nicht zu ihrer
+ * Einheit gehört, und keiner gibt ihr mit dem Platz auch die Führung zurück.
+ */
+export const isPersonEndgueltig = (
+  { id, einheit_id, fahrzeug_id }: EinsatzPersonal,
+  nach: number | null,
+  { fahrzeuge, namen }: Pick<KraefteQuellen, 'fahrzeuge' | 'namen'>,
+) => {
+  const von = einheit_id ?? null;
+  const isAufFremdem =
+    fahrzeug_id != null &&
+    (von === null || fahrzeuge?.find((f) => f.id === fahrzeug_id)?.einheit_id !== von);
+  return isAufFremdem || (von !== null && von !== nach && namen.fuehrer(von) === id);
+};
 
 /** Wen oder was die Wahl wo wegnimmt und was sich nicht zurücknehmen lässt; sonst `undefined`. */
 export function folgeText(
   kraft: Kraft,
-  { personal, fahrzeuge, namen }: Pick<KraefteQuellen, 'personal' | 'fahrzeuge' | 'namen'>,
+  quellen: Pick<KraefteQuellen, 'einheitId' | 'personal' | 'fahrzeuge' | 'namen'>,
 ): string | undefined {
-  if (kraft.herkunft === 'stamm') return 'Kommt aus dem Stamm neu in den Einsatz.';
-  if (kraft.herkunft === 'neu') return 'Steht nicht im Stamm und wird für diesen Einsatz angelegt.';
+  const { einheitId: nach, personal, fahrzeuge, namen } = quellen;
+  if (kraft.herkunft === 'stamm') return `Kommt aus dem Stamm neu in den Einsatz. ${ENDGUELTIG}`;
+  if (kraft.herkunft === 'neu')
+    return `Steht nicht im Stamm und wird für diesen Einsatz angelegt. ${ENDGUELTIG}`;
   const { einheitId } = kraft;
   const einheit = einheitId === null ? null : namen.einheit(einheitId);
   const fuehrer = einheitId === null ? null : namen.fuehrer(einheitId);
@@ -212,13 +241,18 @@ export function folgeText(
     const efId = kraft.person?.fahrzeug_id;
     // Ohne die Fahrzeuge hätte es hier nur eine Nummer.
     const fahrzeug = efId != null && fahrzeuge !== null && namen.fahrzeug(efId);
-    if (einheit === null) return fahrzeug ? `Steigt von ${fahrzeug} ab.` : undefined;
-    const von = join([einheit, fahrzeug]);
-    return `Kommt von ${von}.${kraft.id === fuehrer ? ` Die Führung von ${einheit} endet.` : ''}`;
+    const teile = [
+      einheit !== null
+        ? `Kommt von ${join([einheit, fahrzeug])}.`
+        : fahrzeug && `Steigt von ${fahrzeug} ab.`,
+      einheit !== null && kraft.id === fuehrer && `Die Führung von ${einheit} endet.`,
+      kraft.person && isPersonEndgueltig(kraft.person, nach, quellen) && ENDGUELTIG,
+    ];
+    return join(teile, ' ') || undefined;
   }
   // Wer die Einheit führt, bleibt bei ihr, auch wenn sein Fahrzeug geht; so hält es der Server.
-  const besatzung = filterAktive(personal ?? []).filter(
-    (p) => p.fahrzeug_id === kraft.id && (p.einheit_id ?? einheitId) === einheitId,
+  const besatzung = besatzungAuf(personal ?? [], kraft.id!).filter(
+    (p) => (p.einheit_id ?? einheitId) === einheitId,
   );
   const bleibt = besatzung.find((p) => p.id === fuehrer);
   const mit = besatzung.filter((p) => p !== bleibt).map((p) => p.name);
@@ -229,7 +263,7 @@ export function folgeText(
     bleibt && `${bleibt.name} führt ${einheit} und bleibt dort.`,
     personal === null && 'Wer darauf sitzt, kommt mit.',
     kraft.fahrzeug?.aktueller_br_id != null && 'Verlässt den Bereitstellungsraum.',
-    kraft.fahrzeug && isEndgueltig(kraft.fahrzeug, personal) && ENDGUELTIG,
+    kraft.fahrzeug && isFahrzeugEndgueltig(kraft.fahrzeug, nach, personal) && ENDGUELTIG,
   ];
   return join(teile, ' ') || undefined;
 }

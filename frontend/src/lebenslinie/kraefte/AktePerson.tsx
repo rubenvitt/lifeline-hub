@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import type { AktiverHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
 import type { PersonImBaum } from '../../kraefte/kraeftebaumKern';
@@ -15,6 +16,8 @@ export interface PersonZiele {
   fahrzeugGrund?: string;
   gesperrt?: string;
   isBelegt: (person: EinsatzPersonal) => boolean;
+  /** Was sich an einem Wechsel nicht zurücknehmen ließe. */
+  endgueltig: (person: EinsatzPersonal) => string | undefined;
   onPlatz: (person: EinsatzPersonal, nach: PlatzierungBody) => Promise<unknown>;
 }
 
@@ -47,6 +50,7 @@ function Telefon({ phone }: AktiverHelfer) {
 
 /** Wer zur Einheit gehört und was er tut. Angetippt nennt die Zeile, wohin er wechseln kann. */
 export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: AktePersonProps) {
+  const [isOffen, setIsOffen] = useState(false);
   const isAusgefallen = person.status_kategorie === 'nicht_verfuegbar' && !istPause(person);
   const teile = [
     isAusgefallen && (person.status_label ?? 'ausgefallen'),
@@ -62,7 +66,7 @@ export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: Akte
         {telefon}
       </li>
     );
-  const { einheitId, fahrzeuge, fahrzeugGrund, gesperrt, isBelegt, onPlatz } = ziele;
+  const { einheitId, fahrzeuge, fahrzeugGrund, gesperrt, isBelegt, endgueltig, onPlatz } = ziele;
   // Wer auf einem Fahrzeug sitzt, stiege mit jeder Wahl ab.
   const abstieg = person.fahrzeug_id == null ? undefined : fahrzeugGrund;
   return (
@@ -73,6 +77,8 @@ export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: Akte
         anzeige={teile.length > 0 ? teile.join(', ') : undefined}
         gesperrt={gesperrt}
         laeuft={isBelegt(person)}
+        hinweis={isOffen ? endgueltig(person) : undefined}
+        onOffen={setIsOffen}
         optionen={[
           ...fahrzeuge.map((f) => ({
             wert: auf(f.id),

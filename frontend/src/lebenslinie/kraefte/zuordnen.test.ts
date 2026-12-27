@@ -133,7 +133,7 @@ describe('folgeText', () => {
     );
   it('nennt, wen es wo wegnimmt', () => {
     expect(text('Person 1')).toBe(
-      'Kommt von San-Zug, Rotkreuz 83-1. Die Führung von San-Zug endet.',
+      'Kommt von San-Zug, Rotkreuz 83-1. Die Führung von San-Zug endet. Lässt sich nicht zurücknehmen.',
     );
     expect(text('Rotkreuz 83-1')).toBe(
       'Kommt von San-Zug, mit Person 3. Person 1 führt San-Zug und bleibt dort.',

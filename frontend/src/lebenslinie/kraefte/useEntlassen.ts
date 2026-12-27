@@ -32,6 +32,7 @@ export function useEntlassen(
       add(einheitWeg(einheitId), {
         text: `${name} entlassen`,
         gilt: ({ einheit }) => !einheit(einheitId),
+        davor: ({ einheit }) => einheit(einheitId) !== undefined,
         zuruecknehmen: async () => {
           const { ausgelassen } = await nimmEinheitEntlassungZurueck(einsatzId, einheitId);
           void reload();

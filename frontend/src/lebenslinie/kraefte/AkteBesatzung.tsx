@@ -23,7 +23,7 @@ import { useBesatzung } from './useBesatzung';
 import { useKeepFocus } from './useKeepFocus';
 import { besatzungWeg } from './useRueckwege';
 import type { StammRechte } from './useStamm';
-import { ENDGUELTIG } from './zuordnen';
+import { ENDGUELTIG, isFahrzeugEndgueltig, isPersonEndgueltig } from './zuordnen';
 
 /** Ab so vielen Personen auf einem Fahrzeug steht ihre Liste zu: Sonst verschwände der Rest darunter. */
 const BESATZUNG_OFFEN = 20;
@@ -142,6 +142,13 @@ export function AkteBesatzung({
           fahrzeugGrund,
           gesperrt: grund,
           isBelegt: schritte.isBelegt.person,
+          endgueltig: (person) => {
+            const isImmer = isPersonEndgueltig(person, einheitId, { ...roh, namen });
+            if (isImmer) return ENDGUELTIG;
+            return isPersonEndgueltig(person, null, { ...roh, namen })
+              ? `Endet die Führung: ${ENDGUELTIG}`
+              : undefined;
+          },
           onPlatz: (person, nach) => {
             bewegt.current = person.id;
             return schritte.personNach(person, nach);
@@ -231,7 +238,12 @@ export function AkteBesatzung({
                 .join(', ')}
             </div>
             <Personen personen={f.besatzung} ziele={ziele} helfer={helfer} />
-            {isAenderbar && personal !== 'daten' && <p className="ll-akte-neben">{ENDGUELTIG}</p>}
+            {isAenderbar &&
+              isFahrzeugEndgueltig(
+                f.fahrzeug,
+                null,
+                personal === 'daten' ? roh.personal : null,
+              ) && <p className="ll-akte-neben">{ENDGUELTIG}</p>}
             {isAenderbar && (
               <Taste
                 gesperrt={gesperrt}

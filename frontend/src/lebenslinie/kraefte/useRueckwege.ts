@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, isVeraltet } from '../../api/client';
+import { ApiError, isVeraltet, NetzFehler } from '../../api/client';
 import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, EinsatzPersonal } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import {
@@ -50,19 +50,29 @@ export interface Rueckweg {
 /** Ein Stand, gegen den ein Rückweg geprüft wird; `undefined`, was es darin nicht gibt. */
 export interface GezeigterStand {
   einheit: (id: number) => Einheit | undefined;
+  /** Wer die Einheit jetzt führt, auch solange die Tafel einen älteren Stand zeigt. */
+  fuehrer: (einheitId: number) => number | null;
   /** `null`, solange die Fahrzeuge nicht geladen sind. */
   fahrzeug: ((id: number) => EinsatzFahrzeug | undefined) | null;
   /** `null`, solange das Personal nicht geladen ist. */
-  person: ((id: number) => EinsatzPersonal | undefined) | null;
+  personal: readonly EinsatzPersonal[] | null;
   /** `null`, solange das Material nicht geladen oder nicht zu lesen ist. */
   material: ((id: number) => EinsatzMaterial | undefined) | null;
 }
 
 interface NeuerRueckweg {
   text: string;
-  /** Steht noch, was der Schritt gesetzt hat? Sonst gibt es nichts mehr zurückzunehmen. */
+  /**
+   * Steht noch alles, was der Schritt gesetzt hat und das Zurücknehmen mitbewegte? Sonst gibt es nichts
+   * mehr zurückzunehmen.
+   */
   gilt: (stand: GezeigterStand) => boolean;
-  /** Liefert einen eigenen Satz, wenn nicht alles zurückkam. */
+  /** Steht wieder da, was vor dem Schritt war? Danach fragt es, wenn nur die Antwort verloren ging. */
+  davor?: (stand: GezeigterStand) => boolean;
+  /**
+   * Stellt den Stand davor in einem Aufruf her; ginge das nicht, gäbe es keinen Rückweg. Liefert einen
+   * eigenen Satz, wenn der Server etwas ausließ.
+   */
   zuruecknehmen: () => Promise<string | void>;
   /** Woran es außer am Eintrag etwas ändert, auch an der anderen Einheit. */
   sachen?: readonly string[];
@@ -74,7 +84,12 @@ interface Eintrag extends Rueckweg {
   /** Stand der Schritt schon einmal da? Gleich nach der Antwort kann noch der Stand davor kommen. */
   isGesehen: boolean;
   gilt: NeuerRueckweg['gilt'];
+  davor: NeuerRueckweg['davor'];
+  /** Ein Zurücknehmen ging hinaus, und die Antwort kam nicht an. */
+  isUngewiss: boolean;
   remove: () => void;
+  /** Es ist zurückgenommen. */
+  finish: (satz?: string | void) => void;
 }
 
 export interface Rueckwege {
@@ -95,17 +110,18 @@ export interface Rueckwege {
   /** Wie oft an `key` ein Zurücknehmen gelang. Danach ist überholt, was davor scheiterte. */
   zurueckgenommen: (key: string) => number;
   /**
-   * Nach jeder Änderung, mit dem Stand von jetzt und dem, der dasteht: Steht das Ergebnis in
-   * keinem mehr, geht der Rückweg samt seiner Quittung, ohne neue Meldung.
+   * Nach jeder Änderung, zuerst mit dem Stand von jetzt, dann mit dem, der dasteht: Steht das Ergebnis
+   * in keinem mehr, geht der Rückweg samt seiner Quittung, ohne neue Meldung.
    */
   check: (...staende: GezeigterStand[]) => void;
 }
 
 /**
  * Was sich noch zurücknehmen lässt, je Eintrag und nur für die Person, die es getan hat. Es gilt,
- * solange die Seite steht: Den Beleg nennt der Server nur einmal.
+ * solange die Seite steht: Den Beleg nennt der Server nur einmal. `reload` holt den Stand neu, wenn
+ * offenblieb, ob ein Zurücknehmen ankam.
  */
-export function useRueckwege(): Rueckwege {
+export function useRueckwege(reload?: () => unknown): Rueckwege {
   const melde = useQuittung();
   const withdraw = useWithdrawQuittung();
   const hold = useHoldQuittung();
@@ -122,7 +138,10 @@ export function useRueckwege(): Rueckwege {
   }, []);
 
   const add = useCallback(
-    (key: string, { text, gilt, zuruecknehmen, sachen = [], betrifft = [] }: NeuerRueckweg) => {
+    (
+      key: string,
+      { text, gilt, davor, zuruecknehmen, sachen = [], betrifft = [] }: NeuerRueckweg,
+    ) => {
       const gehalten = [...new Set([key, ...sachen])];
       const remove = () =>
         setWege((alle) => {
@@ -133,18 +152,24 @@ export function useRueckwege(): Rueckwege {
         });
       let lauf: Promise<void> | null = null;
       const danach = new Set<() => void>();
+      const finish: Eintrag['finish'] = (satz) => {
+        remove();
+        setErfolge((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1));
+        meldeGelungen(betrifft);
+        danach.forEach((tu) => tu());
+        // Ersetzt die Quittung mit dem Rückweg, wenn sie noch steht.
+        melde({ text: satz ?? `Zurückgenommen: ${text}` });
+      };
       const run = async () => {
         const release = hold(...gehalten);
         try {
-          const satz = await zuruecknehmen();
-          remove();
-          setErfolge((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1));
-          meldeGelungen(betrifft);
-          danach.forEach((tu) => tu());
-          // Ersetzt die Quittung mit dem Rückweg, wenn sie noch steht.
-          melde({ text: satz ?? `Zurückgenommen: ${text}` });
+          finish(await zuruecknehmen());
         } catch (e) {
           lauf = null;
+          if (e instanceof NetzFehler) {
+            eintrag.isUngewiss = true;
+            void reload?.();
+          }
           throw isVeraltet(e) ? new ApiError(409, 'inzwischen geändert') : e;
         } finally {
           release();
@@ -159,7 +184,10 @@ export function useRueckwege(): Rueckwege {
         betrifft,
         isGesehen: false,
         gilt,
+        davor,
+        isUngewiss: false,
         remove,
+        finish,
       };
       setWege((alle) => new Map(alle).set(key, eintrag));
       melde({ text, zuruecknehmen: eintrag.zuruecknehmen, sache: gehalten });
@@ -169,7 +197,7 @@ export function useRueckwege(): Rueckwege {
       }, RUECKWEG_MS);
       uhren.current.add(uhr);
     },
-    [melde, person, hold, meldeGelungen],
+    [melde, person, hold, meldeGelungen, reload],
   );
 
   const track = useCallback(
@@ -189,7 +217,8 @@ export function useRueckwege(): Rueckwege {
       wege.forEach((eintrag, key) => {
         // Auch das eigene Zurücknehmen ändert den Stand, bevor es fertig ist.
         if (isBelegt(key)) return;
-        if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
+        if (eintrag.isUngewiss && eintrag.davor?.(staende[0])) eintrag.finish();
+        else if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
         else if (eintrag.isGesehen) {
           eintrag.remove();
           withdraw(eintrag);

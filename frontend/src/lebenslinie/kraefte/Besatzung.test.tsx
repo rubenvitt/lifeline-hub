@@ -14,6 +14,7 @@ import {
   knopf,
   lehneAb,
   neuLaden,
+  quittung,
   renderSeite,
   resetStand,
   stand,
@@ -247,29 +248,21 @@ describe('Der Rückweg der Besatzung', () => {
     ]);
   });
 
-  it('gibt auch die Führung zurück, die mit dem Weggang endete', async () => {
+  it('gibt es nicht, wo mit dem Weggang die Führung endet, und das steht vorher da', async () => {
     stand.einheiten = stand.einheiten.map((e) => (e.id === 1 ? { ...e, fuehrer_id: 1 } : e));
     renderSeite();
-    await waehle(await akte(), 'Person 1', 'aus der Einheit, Führung endet');
-    await within(await block()).findByText(
-      'Person 1 → nicht eingeteilt, Führung von San-Zug endet',
-    );
-    await nimmZurueck();
-    await steht('Person 1', 'ohne Fahrzeug');
-    await waitFor(() =>
-      expect(zuletzt()).toEqual(['PUT units/1/personnel/1?nur_wenn_frei=1&als_fuehrer=1', null]),
-    );
-  });
-
-  it('sagt, wenn nur die Führung nicht zurückkam', async () => {
-    stand.einheiten = stand.einheiten.map((e) => (e.id === 1 ? { ...e, fuehrer_id: 1 } : e));
-    renderSeite();
-    await waehle(await akte(), 'Person 1', 'aus der Einheit, Führung endet');
-    lehneAb('units/1/personnel/1', 'San-Zug hat schon einen Führer', 'put');
-    await nimmZurueck();
+    const a = await akte();
+    await druecke(/^Person 1 /, a);
     expect(
-      await screen.findByText(/^Person 1 zurück, führt San-Zug nicht: San-Zug hat schon/),
-    ).toBeInTheDocument();
+      await within(a).findByText('Endet die Führung: Lässt sich nicht zurücknehmen.'),
+    ).toBeVisible();
+    await waehle(a, 'Person 1', 'aus der Einheit, Führung endet');
+    await waitFor(() =>
+      expect(quittung()).toHaveTextContent(
+        'Person 1 → nicht eingeteilt, Führung von San-Zug endet',
+      ),
+    );
+    expect(within(await block()).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
   it('gibt ein genommenes Fahrzeug der anderen Einheit zurück', async () => {
@@ -280,21 +273,6 @@ describe('Der Rückweg der Besatzung', () => {
     await nimmZurueck();
     await waitFor(() => expect(screen.queryByRole('group', { name: FREMD })).toBeNull());
     expect(zuletzt()[0]).toBe('PUT units/2/vehicles/30?expected_unit_id=1');
-  });
-
-  it('nimmt „Alle auf eines“ je Person zurück', async () => {
-    renderSeite();
-    const a = await akte();
-    await druecke('Zuordnen', a);
-    await userEvent.click(
-      within(within(a).getByRole('radiogroup', { name: /^Alle 2/ })).getByRole('radio', {
-        name: `auf ${EINS}`,
-      }),
-    );
-    await steht('Person 2', EINS);
-    await nimmZurueck();
-    await steht('Person 1', 'ohne Fahrzeug');
-    await steht('Person 2', 'ohne Fahrzeug');
   });
 
   it('geht, wenn jemand anders die Person umsetzt', async () => {
@@ -379,7 +357,7 @@ describe('Zuordnen', () => {
     await druecke(/^Person 6/, a);
     expect(
       within(a).getByText(
-        `Kommt von Betreuungsgruppe, ${FREMD}. Die Führung von Betreuungsgruppe endet.`,
+        `Kommt von Betreuungsgruppe, ${FREMD}. Die Führung von Betreuungsgruppe endet. Lässt sich nicht zurücknehmen.`,
       ),
     ).toBeInTheDocument();
     expect(stand.gesendet).toEqual([]);

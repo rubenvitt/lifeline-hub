@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetzFehler } from '../../api/client';
 import type { Einheit } from '../../api/types';
 import { useRueckwege, type GezeigterStand } from './useRueckwege';
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   auth.benutzer = { id: 1 };
   melde.mockReset();
   withdraw.mockReset();
+  meldeGelungen.mockReset();
   belegt.clear();
   release.mockReset().mockImplementation(() => belegt.clear());
   hold.mockReset().mockImplementation((...sachen: string[]) => {
@@ -35,8 +37,9 @@ beforeEach(() => {
 const gilt = () => true;
 const STAND: GezeigterStand = {
   einheit: () => undefined,
+  fuehrer: () => null,
   fahrzeug: null,
-  person: null,
+  personal: null,
   material: null,
 };
 
@@ -210,5 +213,55 @@ describe('useRueckwege', () => {
     await act(() => weg.zuruecknehmen());
     expect(result.current.zurueckgenommen('a')).toBe(1);
     expect(result.current.zurueckgenommen('b')).toBe(0);
+  });
+
+  it('liest nach einer verlorenen Antwort neu; steht der alte Stand da, ist es zurückgenommen', async () => {
+    let platz = 2;
+    const reload = vi.fn();
+    const danach = vi.fn();
+    const { result } = renderHook(() => useRueckwege(reload));
+    act(() =>
+      result.current.add('a', {
+        text: 'A',
+        gilt: () => platz === 2,
+        davor: () => platz === 1,
+        zuruecknehmen: () => Promise.reject(new NetzFehler()),
+        betrifft: ['x'],
+      }),
+    );
+    act(() => result.current.check(STAND));
+    const weg = result.current.get('a')!;
+    await act(() => expect(weg.zuruecknehmen()).rejects.toThrow(NetzFehler));
+    weg.onGelungen(danach);
+    expect(reload).toHaveBeenCalledTimes(1);
+    act(() => result.current.check(STAND));
+    expect(result.current.get('a')).toBeDefined();
+    platz = 1;
+    act(() => result.current.check(STAND));
+    expect(result.current.get('a')).toBeUndefined();
+    expect(melde).toHaveBeenLastCalledWith({ text: 'Zurückgenommen: A' });
+    expect(meldeGelungen).toHaveBeenLastCalledWith(['x']);
+    expect(result.current.zurueckgenommen('a')).toBe(1);
+    expect(danach).toHaveBeenCalledTimes(1);
+  });
+
+  it('nach einer Ablehnung heißt der alte Stand nur, dass es nichts mehr zurückzunehmen gibt', async () => {
+    let platz = 2;
+    const { result } = renderHook(() => useRueckwege());
+    act(() =>
+      result.current.add('a', {
+        text: 'A',
+        gilt: () => platz === 2,
+        davor: () => platz === 1,
+        zuruecknehmen: () => Promise.reject(new Error('voll')),
+      }),
+    );
+    act(() => result.current.check(STAND));
+    await act(() => expect(result.current.get('a')!.zuruecknehmen()).rejects.toThrow('voll'));
+    platz = 1;
+    act(() => result.current.check(STAND));
+    expect(result.current.get('a')).toBeUndefined();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(melde).toHaveBeenCalledTimes(1);
   });
 });
