@@ -347,13 +347,36 @@ it('Eine andere Person am selben Gerät sieht keine ungewisse Ausgabe und nimmt 
   expect(kennungen()[1]).not.toBe(kennungen()[0]);
 });
 
-it('Ein anderer Einsatz zeigt nichts davon, auch mit denselben Nummern', async () => {
-  // Einsatz 8 ist derselbe Stand unter anderer Nummer.
+/** Einsatz 8 ist derselbe Stand unter anderer Nummer. */
+const zeigeAuchAcht = () => {
   const ACHT = '/api/incidents/8';
   server.use(
     http.get(`${ACHT}/*`, ({ request }) => fetch(request.url.replace(ACHT, API))),
     http.get(ACHT, () => HttpResponse.json({ ...EINSATZ, id: 8 })),
   );
+};
+
+it('Bleibt die Antwort erst im anderen Einsatz aus, steht auch dann in keinem etwas davon', async () => {
+  zeigeAuchAcht();
+  renderSeite();
+  verliereAntwort('material/41/movements', 'post', (body) => bucheBewegung(41, body));
+  const weiter = stop();
+  await gibAus(await akte());
+  await waitFor(() => expect(kennungen()).toHaveLength(1));
+  await kehreZurueck(true, 8);
+  weiter();
+  await waitFor(() => expect(ausgegeben()).toBe(20));
+  for (const einsatzId of [8, 7]) {
+    const b = await kehreZurueck(true, einsatzId);
+    await klappe('Material', b);
+    await neuLaden();
+    await waitFor(() => expect(b).toHaveTextContent('80 von 100 übrig'));
+    expect(document.body).not.toHaveTextContent(/ungewiss/i);
+  }
+});
+
+it('Ein anderer Einsatz zeigt nichts davon, auch mit denselben Nummern', async () => {
+  zeigeAuchAcht();
   renderSeite();
   const a = await akte();
   await gibAus(a);
