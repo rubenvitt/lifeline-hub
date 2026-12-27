@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { Nummern } from './Nummern';
@@ -20,6 +20,8 @@ interface RueckfrageProps {
   jaGesperrt?: string;
   /** An derselben Sache läuft noch ein anderer Schritt: So lange lässt sich nur „Behalten“. */
   wartet?: boolean;
+  /** Jedes neue Objekt fragt, als hätte jemand die Taste gedrückt, etwa aus „Mehr“. */
+  auftrag?: object;
   /** Jemand fragt: der Moment, die Folge frisch zu laden. */
   onFrage?: () => void;
 }
@@ -40,6 +42,7 @@ export function Rueckfrage({
   gesperrt,
   jaGesperrt,
   wartet = false,
+  auftrag,
   onFrage,
 }: RueckfrageProps) {
   const huelle = useRef<HTMLSpanElement>(null);
@@ -58,6 +61,8 @@ export function Rueckfrage({
     if (!offen) return;
     riegel.angefragt();
     frageRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // Zuletzt der Weg zurück: Passt nicht beides ins Bild, steht er da.
+    huelle.current?.querySelector('button')?.scrollIntoView?.({ block: 'nearest' });
     // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offen, folge, jaGesperrt]);
@@ -68,6 +73,19 @@ export function Rueckfrage({
     setFehler(undefined);
     setGestellt(frage);
   };
+
+  /** Womit sie entstanden ist, gilt als erledigt. */
+  const erledigt = useRef(auftrag);
+  useEffect(() => {
+    if (auftrag === erledigt.current) return;
+    erledigt.current = auftrag;
+    if (!auftrag) return;
+    const eigene = huelle.current?.querySelector('button');
+    eigene?.focus();
+    if (!offen && !gesperrt && !wartet && !laeuft) ask();
+    // Nur der Auftrag zählt, nicht, was sich danach ändert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auftrag]);
 
   const close = () => {
     // Der Fokus geht zur Taste zurück, aber nie von einer anderen Stelle weg.

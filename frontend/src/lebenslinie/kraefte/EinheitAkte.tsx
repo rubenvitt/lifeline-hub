@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -9,7 +9,9 @@ import { filterAktive, mittelDerEinheit, type FahrzeugImBaum } from '../../kraef
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
-import { Akte, Rueckfrage, Taste, Zustandszeile } from '../bausteine';
+import { Akte, Rueckfrage, Taste, WIRD_GESPEICHERT, Zustandszeile } from '../bausteine';
+import { PlatzLageContext } from '../bausteine/platzLage';
+import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteAngaben } from './AkteAngaben';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
@@ -114,6 +116,12 @@ interface EinheitAkteProps {
 
 const UEBERNEHMEN = 'uebernehmen';
 
+/** So viele Zeichen passen am schmalsten Handy mit Handschuh in eine Zeile. */
+const ABSCHNITT_IM_KOPF = 32;
+
+const joinTeile = (teile: readonly (string | false | null | undefined)[]) =>
+  teile.filter(Boolean).join(', ');
+
 /** `null`, solange die Fahrzeuge nicht bekannt sind. */
 const abweisenFolge = (fahrzeuge: readonly FahrzeugImBaum[] | null) => {
   const wen =
@@ -148,6 +156,8 @@ export function EinheitAkte({
   ausgaben,
 }: EinheitAkteProps) {
   const { verschieben, wege, ohneNetz } = handlungen;
+  const { isHandy = false } = use(PlatzLageContext);
+  const { hand } = useUmstaende();
   const isZielwahl = lage.zielwahl !== null;
   const frage = verschieben?.frage;
   const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, dropAblehnungen, senden } =
@@ -157,6 +167,10 @@ export function EinheitAkte({
     const akte = flaeche.current?.closest<HTMLElement>('.ll-akte');
     const taste =
       akte?.querySelector<HTMLElement>('.ll-akte-verschieben button') ??
+      // Dort steht am Handy „Verschieben“, wenn der Fuß schon zwei Tasten hat.
+      (frage?.trotzdem
+        ? null
+        : akte?.querySelector<HTMLElement>('.ll-akte-kopf .ll-menue button')) ??
       akte?.querySelector<HTMLElement>('.ll-akte-fuss button');
     taste?.focus({ preventScroll: true });
     if (document.activeElement === document.body) akte?.focus({ preventScroll: true });
@@ -189,6 +203,7 @@ export function EinheitAkte({
     wege,
     onSenden: senden,
   });
+  const [entlassenAuftrag, setEntlassenAuftrag] = useState<object>();
   const helfer = useAktiveHelfer(einsatzId, frei.helfer);
 
   // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich
@@ -275,16 +290,24 @@ export function EinheitAkte({
   const isBelegt = sachen.some(wege.isBelegt);
   const eigene = roh.personal.filter((p) => p.einheit_id === einheitId).length;
   const ueber = roh.einheiten.find((e) => e.id === einheit?.ueber_einheit_id);
-  const kopf = [
-    abschnitt,
-    ueber && `unterstellt ${ueber.name}`,
-    `Stärke\u00a0${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`,
+  const staerke = `Stärke\u00a0${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`;
+  const stand = handStand ? null : standText(zeile.einheitStatus);
+  const unterstellt = ueber && `unterstellt ${ueber.name}`;
+  const zurStaerke = [
     lage.isStaerkeBekannt &&
       untereinheiten(zeile).length > 0 &&
       eigene !== zeile.staerke?.gesamt &&
       `davon eigene\u00a0${eigene}`,
     einheit?.soll && `Soll\u00a0${staerkeText(einheit.soll)}`,
   ];
+  // Am Handy hat der Kopf zwei Zeilen; was nicht hineinpasst, rollt mit dem Inhalt.
+  const isLangerAbschnitt = (abschnitt ?? '').length > ABSCHNITT_IM_KOPF;
+  const kopfZeilen = isHandy
+    ? [[staerke, stand], [!isLangerAbschnitt && abschnitt]]
+    : [[abschnitt, unterstellt, staerke, ...zurStaerke], [stand]];
+  const weitereLage = isHandy
+    ? joinTeile([isLangerAbschnitt && abschnitt, unterstellt, ...zurStaerke])
+    : '';
   const status = {
     einsatzId,
     gesperrt: ohneNetz,
@@ -304,6 +327,33 @@ export function EinheitAkte({
     wege,
     onSenden: senden,
   };
+
+  // Im Fuß stehen am Handy zwei Tasten, und mit Handschuh passen auch am Rechner nicht drei hinein.
+  const isVerschiebenImFuss = !uebernahme || (!isHandy && hand !== 'handschuh');
+  const verschiebenTaste = verschieben && (
+    <span className="ll-akte-verschieben">
+      <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
+        Verschieben
+      </Taste>
+    </span>
+  );
+  const mehr = [
+    ...(verschieben && !isVerschiebenImFuss
+      ? [
+          {
+            text: 'Verschieben',
+            onWahl: verschieben.onBeginn,
+            gesperrt: ohneNetz ?? (verschieben.laeuft ? WIRD_GESPEICHERT : undefined),
+          },
+        ]
+      : []),
+    ...(einheit && handlungen.isAenderbar
+      ? [{ text: 'Untereinheit bilden', onWahl: handlungen.onUntereinheit, gesperrt: ohneNetz }]
+      : []),
+    ...(entlassen && !uebernahme?.isAbweisbar
+      ? [{ text: `${name} entlassen`, onWahl: () => setEntlassenAuftrag({}), gesperrt: ohneNetz }]
+      : []),
+  ];
 
   const renderFuss = (): ReactNode => {
     if (isZielwahl)
@@ -361,13 +411,7 @@ export function EinheitAkte({
               Rückmeldung eintragen
             </Taste>
           )}
-          {verschieben && (
-            <span className="ll-akte-verschieben">
-              <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
-                Verschieben
-              </Taste>
-            </span>
-          )}
+          {isVerschiebenImFuss && verschiebenTaste}
         </>
       )
     );
@@ -378,10 +422,17 @@ export function EinheitAkte({
       titel={isZielwahl ? `${zeile.bezeichnung} verschieben` : zeile.bezeichnung}
       kopf={
         <>
-          <div className="ll-akte-kopfzeile">{kopf.filter(Boolean).join(', ')}</div>
-          {!handStand && <div className="ll-akte-kopfzeile">{standText(zeile.einheitStatus)}</div>}
+          {kopfZeilen
+            .map(joinTeile)
+            .filter(Boolean)
+            .map((text) => (
+              <div key={text} className="ll-akte-kopfzeile">
+                {text}
+              </div>
+            ))}
         </>
       }
+      mehr={isZielwahl ? undefined : mehr}
       onSchliessen={isZielwahl ? verschieben?.onAbbruch : undefined}
       schliessenText={isZielwahl ? 'Abbrechen' : undefined}
       fuss={renderFuss()}
@@ -394,6 +445,10 @@ export function EinheitAkte({
           onZu={() => wege.closeVorbehalt(einheitWeg(einheitId))}
           onVerlust={focusFuss}
         />
+        {!isVerschiebenImFuss && !isHandy && verschieben && (
+          <div className="ll-akte-reihe">{verschiebenTaste}</div>
+        )}
+        {weitereLage && <p className="ll-akte-satz">{weitereLage}</p>}
         <AkteLage
           zeile={zeile}
           lage={lage}
@@ -550,6 +605,7 @@ export function EinheitAkte({
                   name={name}
                   gesperrt={ohneNetz}
                   laeuft={isBelegt}
+                  auftrag={entlassenAuftrag}
                   onEntlassen={(vorschau) =>
                     senden({
                       vorgang: 'entlassen',

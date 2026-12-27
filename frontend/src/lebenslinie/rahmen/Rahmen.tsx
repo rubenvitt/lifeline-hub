@@ -51,7 +51,7 @@ import {
 import { Ortszeile } from './Ortszeile';
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
-import { useOpenAkte } from './PlatzContext';
+import { useIsPlatzStatt, useOpenAkte } from './PlatzContext';
 import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
@@ -120,6 +120,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const kopf = useKlebenderKopf();
   const { blatt, toggle, close } = useBlaetter(rahmen);
   const openAkte = useOpenAkte();
+  const isPlatzStatt = useIsPlatzStatt();
   const [schreibStand, setSchreibStand] = useState<SchreibStand>('leer');
   const ablehnungen = useAblehnungen();
   const zeitRest = useRef<ZeitRoh | null>(null);
@@ -157,6 +158,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
+  /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
+  const isPlatzHandy = isPlatzStatt && isAmHandy(viewport);
   const isEintragenOffen = blatt?.art === 'eintragen';
   const isStaendig = ort === 'reihe' && !isZu(modul?.key);
   // Am Tablet nimmt die Zeile den Platz der Linie. Ist er zu schmal oder fehlt er, geht ein Blatt auf.
@@ -330,7 +333,15 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                   <Unten
                     licht={licht}
                     hand={hand}
-                    platz={hasReihe ? 'reihe' : isMitLinie ? 'linie' : 'eigen'}
+                    platz={
+                      isPlatzHandy && !isEintragenOffen
+                        ? 'eigen'
+                        : hasReihe
+                          ? 'reihe'
+                          : isMitLinie
+                            ? 'linie'
+                            : 'eigen'
+                    }
                     onOeffnen={openSache}
                   >
                     {isMitLinie && !(isReiheStattLinie && isEintragenOffen) && (

@@ -183,6 +183,13 @@
   border: 0;
 }
 
+/* Steht am Handy eine Akte statt des Inhalts, ist deren Kopf die eine Zeile. Der Platz im Fluss bleibt,
+   damit die Liste darunter nicht rückt. Aus dem Baum gelesen, nicht aus dem Zustand: So steht die Zeile
+   im selben Bild wieder da, und die Taste, die geöffnet hat, nimmt den Fokus an. */
+.ll-rahmen:has(.ll-seite[data-handy]) > .ll-ort {
+  visibility: hidden;
+}
+
 /* Mit Handschuh reicht die Polsterung der Seite nicht als Abstand zu ihrem ersten Ziel. Eine Akte
    statt des Inhalts beginnt trotzdem gleich unter der Zeile. */
 .ll-rahmen:has(> .ll-ort[data-klebt]) .ll-seite-inhalt {
@@ -227,4 +234,9 @@
 .ll-ort[data-klebt] .ll-menue > .ll-taste {
   border-inline-end-width: 0;
   background: none;
+}
+
+/* Was die Haupttaste öffnet, steht schon da. Ihr Platz bleibt, damit „Mehr“ nicht rückt. */
+.ll-rahmen:has([data-vorn] > .ll-akte[data-ersetzt-haupt]) > .ll-ort .ll-ort-haupt {
+  visibility: hidden;
 }

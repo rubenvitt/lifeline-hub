@@ -37,6 +37,11 @@
   margin: calc(-1 * var(--lfh-seiten-polsterung, 0px));
 }
 
+/* Am Handy beginnt der Platz, wo die Ortszeile steht; wie hoch sie ist, misst `usePlatzHoehe`. */
+.ll-seite[data-handy] > .ll-seite-raster > .ll-platz-bahn {
+  margin-block-start: calc(-1 * (var(--lfh-seiten-polsterung, 0px) + var(--ll-platz-hoch, 0px)));
+}
+
 .ll-seite:not([data-offen]) .ll-platz-bahn {
   display: none;
 }
@@ -98,6 +103,14 @@
     100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-platz-tiefer, 0px)
   );
   background: var(--ll-blatt);
+}
+
+/* Über der Bildschirmtastatur (`usePlatzTastatur`) ist kein Platz für ein Mindestmaß. */
+.ll-platz-bahn[data-tastatur] > .ll-platz {
+  height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) -
+      max(var(--lfh-rahmen-unten, 0px), var(--ll-platz-tastatur, 0px)) - var(--ll-platz-tiefer, 0px)
+  );
 }
 
 .ll-platz-teil {

@@ -4,8 +4,9 @@ import { useEffectEvent, useLayoutEffect } from 'react';
  * Ruft `measure`, solange `aktiv` gilt, vor dem ersten Bild und danach, sobald sich im Rahmen etwas
  * nach oben oder unten verschiebt: Die Seite rollt, ein Band erscheint, Hand oder Fenster ändern
  * sich. Ein Band macht entweder den Rahmen höher oder die Seite niedriger, deshalb genügen beide.
+ * Ändert sich `stand`, misst er gleich neu.
  */
-export function useLage(measure: () => void, aktiv = true): void {
+export function useLage(measure: () => void, aktiv = true, stand?: unknown): void {
   const run = useEffectEvent(measure);
   useLayoutEffect(() => {
     if (!aktiv) return;
@@ -27,5 +28,5 @@ export function useLage(measure: () => void, aktiv = true): void {
       window.removeEventListener('scroll', listener);
       window.removeEventListener('resize', listener);
     };
-  }, [aktiv]);
+  }, [aktiv, stand]);
 }

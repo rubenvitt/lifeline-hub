@@ -95,20 +95,167 @@
   color: var(--ll-text);
 }
 
-/* Am Handy quer bleiben dem Inhalt 60 px: Eine Zeile mit ihrer Taste steht darin ganz da. */
+/* Am Handy steht der Kopf an der Stelle der Ortszeile und ist wie sie ein Streifen des Rahmens: Die
+   Tasten füllen seine Höhe. Darunter höchstens zwei Zeilen zur Lage. */
+.ll-akte-kopf[data-handy] {
+  display: grid;
+  grid-template-areas:
+    'weg titel mehr'
+    'lage lage lage';
+  grid-template-rows: minmax(max(52px, var(--ll-ziel)), auto) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.ll-akte-kopf[data-handy] > .ll-akte-titel {
+  grid-area: titel;
+  align-self: center;
+  padding-inline: calc(var(--ll-b) * 0.4);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* Ohne „‹ zurück“ beginnt der Titel an der Kante des Inhalts. */
+.ll-akte-kopf[data-handy] > .ll-akte-titel:first-child {
+  padding-inline-start: calc(var(--ll-b) * 0.67);
+}
+
+.ll-akte-kopf[data-handy] > .ll-akte-lage {
+  grid-area: lage;
+  padding: 0 calc(var(--ll-b) * 0.67) calc(var(--ll-b) * 0.3);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-kopf[data-handy] > .ll-menue {
+  grid-area: mehr;
+}
+
+.ll-akte-kopf[data-handy] > .ll-taste-platz > .ll-taste {
+  grid-area: weg;
+}
+
+.ll-akte-kopf[data-handy] > .ll-taste-platz > .ll-taste,
+.ll-akte-kopf[data-handy] > .ll-menue > .ll-taste {
+  height: 100%;
+  border-block-width: 0;
+  background: none;
+}
+
+.ll-akte-kopf[data-handy] > .ll-menue > .ll-taste {
+  border-inline-end-width: 0;
+}
+
+.ll-akte-kopf[data-handy] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Ein langes Menü rollt in sich: Die Seite darunter rollt am Handy nicht mit. */
+.ll-akte-kopf[data-handy] .ll-menue-liste {
+  top: 100%;
+  max-height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--ll-platz-tiefer, 0px) - max(52px, var(--ll-ziel)) -
+      8px
+  );
+  overflow-y: auto;
+}
+
+.ll-akte[data-handy] > .ll-akte-inhalt {
+  padding-block-start: max(var(--ll-b) * 0.75, var(--ll-a));
+  padding-inline: calc(var(--ll-b) * 0.67);
+}
+
+/* Zwei Tasten teilen sich die Breite. Unter dem Fuß steht nichts mehr, wovon er Abstand hielte. */
+.ll-akte[data-handy] > .ll-akte-fuss {
+  --ll-fuss-unten: calc(var(--ll-b) * 0.5);
+
+  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.67) var(--ll-fuss-unten);
+}
+
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste {
+  flex: 1 1 7em;
+}
+
+/* Beim Tippen zählen Feld, Grund und Haupttaste. */
+[data-tastatur] .ll-akte-kopf[data-handy] > .ll-akte-lage {
+  display: none;
+}
+
+/* Quer steht die Lage neben dem Titel und der Fuß neben dem Inhalt, unten rechts beim Daumen: Höhe
+   fehlt, Breite nicht. */
+@media (max-height: 500px) and (min-width: 600px) {
+  [data-tastatur] .ll-akte-kopf[data-handy],
+  [data-tastatur] .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge:not(.ll-akte-ablehnung) {
+    display: none;
+  }
+
+  .ll-akte[data-handy] {
+    grid-template-areas:
+      'kopf kopf'
+      'inhalt fuss';
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-kopf {
+    grid-area: kopf;
+    grid-template-areas: 'weg titel lage mehr';
+    grid-template-rows: minmax(max(52px, var(--ll-ziel)), auto);
+    grid-template-columns: auto fit-content(50%) minmax(0, 1fr) auto;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-kopf > .ll-akte-lage {
+    align-self: center;
+    padding-block: 0;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-inhalt {
+    grid-area: inhalt;
+    padding-block: var(--ll-a);
+  }
+
+  .ll-akte[data-handy] > .ll-akte-fuss {
+    grid-area: fuss;
+    flex-flow: column nowrap;
+    justify-content: flex-end;
+    width: 13em;
+    overflow-y: auto;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--ll-fuge);
+  }
+
+  .ll-akte[data-handy] > .ll-akte-fuss .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste,
+  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge {
+    flex: none;
+    align-self: stretch;
+  }
+
+  /* „Ansehen“ steht über der Haupttaste: Sie bleibt, wo sie war. */
+  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge {
+    order: -2;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-ansehen > .ll-taste-platz > .ll-taste {
+    order: -1;
+  }
+}
+
+/* Am niedrigen Rechner bleiben dem Inhalt 60 px: Eine Zeile mit ihrer Taste steht darin ganz da. */
 @media (max-height: 500px) {
-  .ll-akte-inhalt {
+  .ll-akte:not([data-handy]) > .ll-akte-inhalt {
     padding-block: calc(var(--ll-b) * 0.2);
   }
 }
 
 /* Niedriger Schirm mit Handschuh: Die Taste füllt den Kopf, der Platz gehört dem Inhalt. */
 @media (max-height: 760px) {
-  .ll[data-hand='handschuh'] .ll-akte-kopf {
+  .ll[data-hand='handschuh'] .ll-akte-kopf:not([data-handy]) {
     padding-block: calc(var(--ll-b) * 0.2);
   }
 
-  .ll[data-hand='handschuh'] .ll-akte-inhalt {
+  .ll[data-hand='handschuh'] .ll-akte:not([data-handy]) > .ll-akte-inhalt {
     padding-block-start: calc(var(--ll-b) * 0.2);
   }
 }

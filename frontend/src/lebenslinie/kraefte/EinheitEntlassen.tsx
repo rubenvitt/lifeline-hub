@@ -13,6 +13,8 @@ interface EinheitEntlassenProps {
   gesperrt?: string;
   /** An der Einheit läuft noch ein Schritt. */
   laeuft: boolean;
+  /** Jedes neue Objekt fragt, etwa aus „Mehr“. */
+  auftrag?: object;
   onEntlassen: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
 }
 
@@ -26,6 +28,7 @@ export function EinheitEntlassen({
   name,
   gesperrt,
   laeuft,
+  auftrag,
   onEntlassen,
 }: EinheitEntlassenProps) {
   const vorschau = useQuery({
@@ -49,6 +52,7 @@ export function EinheitEntlassen({
       }
       gesperrt={gesperrt}
       wartet={laeuft}
+      auftrag={auftrag}
       jaGesperrt={isBekannt ? (data.gesperrt ?? undefined) : isFetching ? 'lädt' : 'nicht geladen'}
       onFrage={() => void refetch()}
       onJa={async () => {

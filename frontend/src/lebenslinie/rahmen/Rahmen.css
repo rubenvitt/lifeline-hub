@@ -121,6 +121,14 @@
   display: none;
 }
 
+/* Am Handy gehört der untere Rand einer offenen Akte: Dort stehen ihre Tasten beim Daumen. Alarme,
+   Übungsband und Uhr stehen oben, eine Ablehnung und die Quittung behalten ihren Platz. */
+.ll-rahmen:has(.ll-seite[data-handy])
+  > .ll-rahmen-unten:not(:has(> .ll-blatt-fuss))
+  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+  display: none;
+}
+
 /* Die Quittung liegt über den Feldern oder der Linie, so bewegt sich nichts. Rechts von ihr bleibt
    „Eintragen“ frei. Wo beides fehlt, liegt sie als eine Reihe über dem Rand auf der Seite, nie auf den
    Bereichen. Nur ein gescheitertes Zurücknehmen nimmt eigenen Platz: Es bleibt stehen und deckte sonst

@@ -14,10 +14,13 @@ import {
 import { useLocation } from 'react-router';
 import { goOhneDruck, type PlatzAdresse } from '../../routing/platzAdresse';
 import { getRollZiel } from '../../routing/rollGedaechtnis';
+import { useViewport } from '../../components/useViewport';
 import { useSeitenPlatz } from '../rahmen/PlatzContext';
 import { useSeite, type SeitenAngaben } from '../rahmen/SeiteContext';
 import { usePlatzHoehe } from '../rahmen/usePlatzHoehe';
+import { usePlatzTastatur } from '../rahmen/usePlatzTastatur';
 import { useUmstaende } from '../rahmen/useUmstaende';
+import { isAmHandy } from '../rahmen/useWeichen';
 import { AkteEntwurfContext } from './akteEntwurf';
 import { letzterAusloeser } from './ausloeser';
 import { PlatzLageContext } from './platzLage';
@@ -125,8 +128,10 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const inhaltRef = useRef<HTMLDivElement>(null);
   const bahn = useRef<HTMLDivElement>(null);
   const isStatt = useIsStatt(inhaltRef, wurzel, isOffen);
+  const isHandy = isAmHandy(useViewport()) && isStatt;
   const { setStatt, setOpener, raeume } = rahmen;
-  usePlatzHoehe(bahn, isOffen);
+  usePlatzHoehe(bahn, isOffen, isHandy);
+  usePlatzTastatur(bahn, isOffen && isHandy);
   useLayoutEffect(() => setStatt(isStatt), [setStatt, isStatt]);
   useLayoutEffect(() => {
     setOpener(adresse?.openAkte ?? null);
@@ -266,6 +271,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
       data-licht={licht}
       data-hand={hand}
       data-offen={isOffen ? '' : undefined}
+      data-handy={isHandy ? '' : undefined}
     >
       <div className="ll-seite-raster">
         <div ref={inhaltRef} className="ll-seite-inhalt" tabIndex={-1} inert={isStatt}>
@@ -276,6 +282,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
             <PlatzLageContext
               value={{
                 isStatt,
+                isHandy,
                 onSchliessen: adresse?.close,
                 isHinten: isRahmenVorn,
                 isOhneAusloeser: geoeffnet === null && (zeile ?? adresse) !== undefined,
