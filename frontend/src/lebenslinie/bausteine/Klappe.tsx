@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { zahlText } from '../../anzeige/zahl';
 import { IconChevronRechts } from '../../icons';
 import './Klappe.css';
@@ -14,6 +14,11 @@ interface KlappeProps {
    * sie nur von Hand: Endet der Verweis, stünde sonst der Fokus in etwas Verborgenem.
    */
   offen?: boolean;
+  /**
+   * Ein Auftrag: Jedes neue Objekt stellt sie einmal so, auch gegen die Hand, danach gilt wieder die
+   * Hand. Geht sie damit zu, steht der Fokus an ihrem Kopf, denn worin er stand, ist jetzt verborgen.
+   */
+  stelle?: { offen: boolean };
   /** Kurzer Name, unter dem ein Sprung sie findet (`data-teil`). */
   teil?: string;
   /** Bleibt auch zugeklappt im Baum, damit Angefangenes erhalten bleibt. */
@@ -21,13 +26,26 @@ interface KlappeProps {
 }
 
 /** Ein Teil, der an Ort und Stelle aufklappt. */
-export function Klappe({ titel, zahl, zusatz, offen = false, teil, children }: KlappeProps) {
-  const [isOffen, setIsOffen] = useState(offen);
-  const [vorher, setVorher] = useState(offen);
-  if (offen !== vorher) {
-    setVorher(offen);
-    if (offen) setIsOffen(true);
+export function Klappe({
+  titel,
+  zahl,
+  zusatz,
+  offen = false,
+  stelle,
+  teil,
+  children,
+}: KlappeProps) {
+  const kopf = useRef<HTMLElement>(null);
+  const [isOffen, setIsOffen] = useState(stelle?.offen ?? offen);
+  const [vorher, setVorher] = useState({ offen, stelle });
+  if (offen !== vorher.offen || stelle !== vorher.stelle) {
+    setVorher({ offen, stelle });
+    if (stelle && stelle !== vorher.stelle) setIsOffen(stelle.offen);
+    else if (offen && !vorher.offen) setIsOffen(true);
   }
+  useLayoutEffect(() => {
+    if (stelle?.offen === false) kopf.current?.focus();
+  }, [stelle]);
   return (
     <details
       className="ll-klappe"
@@ -35,7 +53,14 @@ export function Klappe({ titel, zahl, zusatz, offen = false, teil, children }: K
       open={isOffen}
       onToggle={(e) => setIsOffen(e.currentTarget.open)}
     >
-      <summary className="ll-klappe-kopf">
+      <summary
+        ref={kopf}
+        className="ll-klappe-kopf"
+        onKeyDown={(e) => {
+          // Das Enter, das sie eben zugeklappt hat, öffnete sie gehalten gleich wieder.
+          if (e.key === 'Enter' && e.repeat) e.preventDefault();
+        }}
+      >
         <IconChevronRechts />
         <span>
           {titel}

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Klappe } from './Klappe';
@@ -48,6 +48,42 @@ describe('Klappe', () => {
     await userEvent.click(screen.getByText('Material'));
     rerender(klappe(true));
     expect(inhalt()).not.toBeVisible();
+  });
+
+  test('ein neuer Auftrag stellt sie, auch gegen die Hand; danach gilt wieder die Hand', async () => {
+    const klappe = (stelle?: { offen: boolean }) => (
+      <Klappe titel="Material" stelle={stelle}>
+        <p>Funkgerät</p>
+      </Klappe>
+    );
+    const { rerender } = render(klappe({ offen: true }));
+    expect(inhalt()).toBeVisible();
+    await userEvent.click(screen.getByText('Material'));
+    expect(inhalt()).not.toBeVisible();
+    const auftrag = { offen: true };
+    rerender(klappe(auftrag));
+    expect(inhalt()).toBeVisible();
+    await userEvent.click(screen.getByText('Material'));
+    rerender(klappe(auftrag));
+    expect(inhalt()).not.toBeVisible();
+    rerender(klappe(undefined));
+    expect(inhalt()).not.toBeVisible();
+  });
+
+  test('geht sie auf einen Auftrag zu, steht der Fokus am Kopf, und ein gehaltenes Enter öffnet nichts', () => {
+    const klappe = (stelle?: { offen: boolean }) => (
+      <Klappe titel="Material" offen stelle={stelle}>
+        <button type="button">Funkgerät</button>
+      </Klappe>
+    );
+    const { rerender } = render(klappe());
+    inhalt().focus();
+    rerender(klappe({ offen: false }));
+    const kopf = screen.getByText('Material').closest('summary')!;
+    expect(inhalt()).not.toBeVisible();
+    expect(kopf).toHaveFocus();
+    expect(fireEvent.keyDown(kopf, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(kopf, { key: 'Enter' })).toBe(true);
   });
 
   test('bleibt offen, wenn der Verweis endet: Was jemand gerade ansieht, geht nicht zu', async () => {
