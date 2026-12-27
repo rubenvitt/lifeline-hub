@@ -225,8 +225,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     Rang (`RAHMEN_RANG`: Betriebszeile, Kopf, Übungsband, Alarmzone; `useRahmenObenStapel`,
     LLH-1728, ADR-0056): jede Quelle klebt unter denen mit kleinerem Rang.
   - **Wer oben klebt, hängt sich unter den Rahmen:** `top: var(--lfh-rahmen-oben)` bzw.
-    rc-tables `sticky={{ offsetHeader: useRahmenOben() }}` (`components/rahmenOben.ts`, gemessen,
-    nie gerechnet), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
+    rc-tables `sticky={{ offsetHeader: TABELLENKOPF_OBEN }}` (`components/rahmenOben.ts`, gemessen,
+    nie gerechnet; die Variable statt der Zahl, sonst zeichnet jede Änderung die Tabelle neu), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
     `rahmen-oben: frei` und Grund (Guard `components/rahmenOben.guard.test.ts`). Den Fokusabstand
     trägt `scroll-padding-block-start` am Dokument (`index.css`), ausgesetzt bei Fokus im Rahmen;
     bei Fokus im Seitenkopf gilt nur die Kopfhöhe.
