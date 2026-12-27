@@ -1,0 +1,252 @@
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { vi } from 'vitest';
+import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, FahrzeugStatus } from '../../api/types';
+import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
+import { server } from '../../test/server';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
+import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SeiteProvider } from '../rahmen/SeiteContext';
+import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
+import KraefteSeite from './KraefteSeite';
+
+/**
+ * Die Kräfteseite mit einem kleinen Stand hinter msw, für die Tests ihrer Akte: So zählt auch, was
+ * gesendet wird. Wer sie nutzt, ruft `resetStand` vor und `clearStand` nach jedem Test.
+ */
+
+export const KATALOG = [
+  { id: 2, label: 'Frei auf Wache', fms_anker: 2, kategorie: 'verfuegbar', sortier: 1 },
+  { id: 3, label: 'Auf Anfahrt', fms_anker: 3, kategorie: 'gebunden', sortier: 2 },
+  { id: 4, label: 'Am Einsatzort', fms_anker: 4, kategorie: 'gebunden', sortier: 3 },
+] as FahrzeugStatus[];
+
+export const fahrzeug = (
+  id: number,
+  funkrufname: string,
+  einheit_id: number,
+  status_id: number | null,
+) =>
+  ({
+    id,
+    einsatz_id: 7,
+    fahrzeug_id: 100 + id,
+    funkrufname,
+    einheit_id,
+    status_id,
+    status_label: KATALOG.find((s) => s.id === status_id)?.label ?? null,
+    status_kategorie: KATALOG.find((s) => s.id === status_id)?.kategorie ?? null,
+  }) as unknown as EinsatzFahrzeug;
+
+/** Die Einheit mit eigenem Stand, gesetzt um 1412. */
+export const mitStand = (e: Einheit, status_id: number | null) => {
+  const s = KATALOG.find((k) => k.id === status_id);
+  return {
+    ...e,
+    status: s
+      ? {
+          kategorie: s.kategorie,
+          quelle: 'hand',
+          status: { ...s, status_id },
+          seit: '2026-01-01 14:12:00',
+          verteilung: [],
+        }
+      : { kategorie: 'verfuegbar', quelle: 'ohne', verteilung: [] },
+  } as unknown as Einheit;
+};
+
+interface Stand {
+  einheiten: Einheit[];
+  aufgeloeste: Einheit[];
+  fahrzeuge: EinsatzFahrzeug[];
+  personal: EinsatzPersonal[];
+  einsatz: typeof EINSATZ;
+  freigaben: Parameters<typeof freigabenFixture>[0];
+  /** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
+  gesendet: [string, unknown][];
+  /** Steht das nächste Schreiben an, wartet es auf `weiter`. */
+  halt: Promise<void> | null;
+  client: QueryClient;
+  geh: (pfad: string) => void;
+  gehMit: (pfad: string, state: object) => void;
+}
+/** Was hinter msw steht. Ein Test ändert es, `neuLaden` holt es. */
+export const stand = {} as Stand;
+
+export const API = '/api/incidents/7';
+export const veraltet = () =>
+  HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 });
+export const note = async (request: Request) => {
+  const text = await request.text();
+  stand.gesendet.push([
+    `${request.method} ${new URL(request.url).pathname.slice(API.length + 1)}`,
+    text ? JSON.parse(text) : null,
+  ]);
+  if (stand.halt) await stand.halt;
+  return text ? JSON.parse(text) : null;
+};
+export const stop = () => {
+  let weiter!: () => void;
+  stand.halt = new Promise((r) => (weiter = r));
+  return () => {
+    stand.halt = null;
+    weiter();
+  };
+};
+
+/** Der Stand vor jedem Test, mit allen Wegen, die liest oder schreibt, wer eine Einheit führt. */
+export const resetStand = () => {
+  localStorage.clear();
+  stand.gesendet = [];
+  stand.halt = null;
+  stand.einsatz = EINSATZ;
+  stand.einheiten = [
+    einheit(1, 'San-Zug', 10),
+    einheit(2, 'Betreuungsgruppe', 11),
+    einheit(3, 'Logistiktrupp', null),
+    einheit(4, 'Trupp Süd', null, { ueber_einheit_id: 1 }),
+  ];
+  stand.aufgeloeste = [];
+  stand.personal = [person(1, 1), person(2, 1)];
+  stand.freigaben = {};
+  stand.fahrzeuge = [
+    fahrzeug(20, 'Musterstadt 83-1', 1, 2),
+    fahrzeug(21, 'Musterstadt 83-2', 1, 4),
+  ];
+  server.use(
+    http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
+    http.get('/api/user-settings', () => HttpResponse.json({ eintraege: {} })),
+    http.get(API, () => HttpResponse.json(stand.einsatz)),
+    http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
+    http.get(`${API}/settings`, () => HttpResponse.json({ auto_etb_eintraege: 1 })),
+    http.get(`${API}/sectors`, () =>
+      HttpResponse.json([
+        abschnitt(10, 'Sanitätsdienst'),
+        abschnitt(11, 'Betreuung'),
+        abschnitt(12, 'Nord', { ueber_abschnitt_id: 11 }),
+        abschnitt(13, 'Bereitstellung'),
+      ]),
+    ),
+    http.get(`${API}/units`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? stand.aufgeloeste : stand.einheiten),
+    ),
+    http.get(`${API}/vehicles`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? [] : stand.fahrzeuge),
+    ),
+    http.get(`${API}/personnel`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? [] : stand.personal),
+    ),
+    http.get(`${API}/reports/check-ins`, () => HttpResponse.json(KEINE_RUECKMELDUNGEN)),
+    http.get(`${API}/:segment/timeline/limits`, () =>
+      HttpResponse.json({ max_dienst_minuten: 720, min_ruhe_minuten: 480 }),
+    ),
+    http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)),
+    // Der Bestand gehört einem anderen Modul: Wer hier umgliedert, darf ihn oft nicht lesen.
+    http.get('/api/vehicles', () => HttpResponse.json({ error: 'verboten' }, { status: 403 })),
+    http.patch(`${API}/units/:eid`, async ({ request, params }) => {
+      const { erwartet, ...patch } = await note(request);
+      const e = stand.einheiten.find((x) => x.id === Number(params.eid))!;
+      const alt = e as unknown as Record<string, unknown>;
+      if (Object.entries(erwartet ?? {}).some(([k, v]) => (alt[k] ?? null) !== v))
+        return veraltet();
+      stand.einheiten = stand.einheiten.map((x) => (x === e ? { ...x, ...patch } : x));
+      return HttpResponse.json({ ...e, ...patch });
+    }),
+    http.patch(`${API}/vehicles/:id`, async ({ request, params }) => {
+      const { status_id, erwartet } = await note(request);
+      const f = stand.fahrzeuge.find((x) => x.id === Number(params.id))!;
+      if (erwartet && erwartet.status_id !== (f.status_id ?? null)) return veraltet();
+      const neu = { ...fahrzeug(f.id, f.funkrufname, f.einheit_id!, status_id) };
+      stand.fahrzeuge = stand.fahrzeuge.map((x) => (x === f ? neu : x));
+      return HttpResponse.json({
+        ...neu,
+        status_ruecknahme: { status_id, vorher_status_id: f.status_id, gesetzt_at: 'x' },
+      });
+    }),
+    http.post(`${API}/vehicles/:id/status/undo`, async ({ request, params }) => {
+      const { vorher_status_id } = await note(request);
+      const f = stand.fahrzeuge.find((x) => x.id === Number(params.id))!;
+      const neu = fahrzeug(f.id, f.funkrufname, f.einheit_id!, vorher_status_id);
+      stand.fahrzeuge = stand.fahrzeuge.map((x) => (x === f ? neu : x));
+      return HttpResponse.json(neu);
+    }),
+    http.put(`${API}/units/:eid/status`, async ({ request, params }) => {
+      const { status_id, erwartet } = await note(request);
+      const e = stand.einheiten.find((x) => x.id === Number(params.eid))!;
+      const vorher = e.status?.status?.status_id ?? null;
+      if (erwartet && erwartet.status_id !== vorher) return veraltet();
+      const neu = mitStand(e, status_id);
+      stand.einheiten = stand.einheiten.map((x) => (x === e ? neu : x));
+      return HttpResponse.json({
+        ...neu,
+        status_ruecknahme: { status_id, vorher_status_id: vorher, gesetzt_at: 'x' },
+      });
+    }),
+    // Was die Tafel sonst noch liest, ist leer.
+    http.get('/api/*', () => HttpResponse.json([])),
+  );
+};
+export const clearStand = () => {
+  setzeOnline(true);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+};
+
+function Umgebung() {
+  stand.client = useQueryClient();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  stand.geh = navigate;
+  stand.gehMit = (pfad, state) => navigate(pfad, { state });
+  return (
+    <>
+      <p data-testid="adresse">{pathname + search}</p>
+      <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
+    </>
+  );
+}
+export const renderSeite = (suche = '?einheit=1') =>
+  renderMitProviders(
+    <ThemeModeProvider>
+      <SeiteProvider isNeu>
+        <QuittungProvider>
+          <Umgebung />
+          <Routes>
+            <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+            <Route path="/weg" element={<p>woanders</p>} />
+          </Routes>
+        </QuittungProvider>
+      </SeiteProvider>
+    </ThemeModeProvider>,
+    { route: `/einsaetze/7/kraefteuebersicht${suche}` },
+  );
+
+export const akte = (titel = 'San-Zug') => screen.findByRole('complementary', { name: titel });
+export const knopf = async (name: string | RegExp, in_?: HTMLElement) =>
+  within(in_ ?? (await akte())).findByRole('button', { name });
+export const spalte = (name: string) => screen.getByRole('region', { name });
+export const quittung = () => screen.getByRole('status', { name: 'Quittung' });
+export const druecke = async (name: string | RegExp, in_?: HTMLElement) =>
+  userEvent.click(await knopf(name, in_));
+export const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Was im Rahmen steht, weil die Akte es nicht mehr zeigen konnte. */
+export const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung')?.textContent ?? '';
+export const neuLaden = () => act(() => stand.client.invalidateQueries());
+
+/** Das nächste Schreiben an `pfad` lehnt der Server ab. */
+export const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' | 'post' = 'patch') =>
+  server.use(
+    http[methode](
+      `${API}/${pfad}`,
+      async ({ request }) => {
+        await note(request);
+        return HttpResponse.json({ error }, { status: 422 });
+      },
+      { once: true },
+    ),
+  );

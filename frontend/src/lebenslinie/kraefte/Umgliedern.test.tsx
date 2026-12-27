@@ -1,23 +1,37 @@
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Einheit, EinsatzFahrzeug, FahrzeugStatus } from '../../api/types';
-import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import {
   setzeUngewoehnlichSperre,
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
+import type { Einheit } from '../../api/types';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
-import { renderMitProviders, setzeOnline } from '../../test/utils';
-import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
-import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
-import { SeiteProvider } from '../rahmen/SeiteContext';
-import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
-import KraefteSeite from './KraefteSeite';
+import { setzeOnline } from '../../test/utils';
+import {
+  akte,
+  API,
+  clearStand,
+  druecke,
+  fahrzeug,
+  imRahmen,
+  knopf,
+  lehneAb,
+  mitStand,
+  neuLaden,
+  note,
+  quittung,
+  renderSeite,
+  resetStand,
+  spalte,
+  stand,
+  stop,
+  veraltet,
+  vergehe,
+} from './akteUmgebung';
+import { einheit, EINSATZ } from './kraefteFixture';
 
 /**
  * Was an einer Einheit gleich von der Tafel aus geht: verschieben, den Status setzen, entlassen. Der
@@ -26,216 +40,18 @@ import KraefteSeite from './KraefteSeite';
 
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 
-const KATALOG = [
-  { id: 2, label: 'Frei auf Wache', fms_anker: 2, kategorie: 'verfuegbar', sortier: 1 },
-  { id: 3, label: 'Auf Anfahrt', fms_anker: 3, kategorie: 'gebunden', sortier: 2 },
-  { id: 4, label: 'Am Einsatzort', fms_anker: 4, kategorie: 'gebunden', sortier: 3 },
-] as FahrzeugStatus[];
+beforeEach(resetStand);
+afterEach(clearStand);
 
-const fahrzeug = (id: number, funkrufname: string, einheit_id: number, status_id: number | null) =>
-  ({
-    id,
-    einsatz_id: 7,
-    fahrzeug_id: 100 + id,
-    funkrufname,
-    einheit_id,
-    status_id,
-    status_label: KATALOG.find((s) => s.id === status_id)?.label ?? null,
-    status_kategorie: KATALOG.find((s) => s.id === status_id)?.kategorie ?? null,
-  }) as unknown as EinsatzFahrzeug;
-
-/** Die Einheit mit eigenem Stand, gesetzt um 1412. */
-const mitStand = (e: Einheit, status_id: number | null) => {
-  const s = KATALOG.find((k) => k.id === status_id);
-  return {
-    ...e,
-    status: s
-      ? {
-          kategorie: s.kategorie,
-          quelle: 'hand',
-          status: { ...s, status_id },
-          seit: '2026-01-01 14:12:00',
-          verteilung: [],
-        }
-      : { kategorie: 'verfuegbar', quelle: 'ohne', verteilung: [] },
-  } as unknown as Einheit;
-};
-
-let einheiten: Einheit[];
-let aufgeloeste: Einheit[];
-let fahrzeuge: EinsatzFahrzeug[];
-let einsatz: typeof EINSATZ;
-/** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
-let gesendet: [string, unknown][];
-/** Steht das nächste Schreiben an, wartet es auf `weiter`. */
-let halt: Promise<void> | null;
-
-const API = '/api/incidents/7';
-const veraltet = () => HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 });
-const note = async (request: Request) => {
-  const text = await request.text();
-  gesendet.push([
-    `${request.method} ${new URL(request.url).pathname.slice(API.length + 1)}`,
-    text ? JSON.parse(text) : null,
-  ]);
-  if (halt) await halt;
-  return text ? JSON.parse(text) : null;
-};
-const stop = () => {
-  let weiter!: () => void;
-  halt = new Promise((r) => (weiter = r));
-  return () => {
-    halt = null;
-    weiter();
-  };
-};
-
-beforeEach(() => {
-  localStorage.clear();
-  gesendet = [];
-  halt = null;
-  einsatz = EINSATZ;
-  einheiten = [
-    einheit(1, 'San-Zug', 10),
-    einheit(2, 'Betreuungsgruppe', 11),
-    einheit(3, 'Logistiktrupp', null),
-    einheit(4, 'Trupp Süd', null, { ueber_einheit_id: 1 }),
-  ];
-  aufgeloeste = [];
-  fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 2), fahrzeug(21, 'Musterstadt 83-2', 1, 4)];
-  server.use(
-    http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
-    http.get('/api/user-settings', () => HttpResponse.json({ eintraege: {} })),
-    http.get(API, () => HttpResponse.json(einsatz)),
-    http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture())),
-    http.get(`${API}/settings`, () => HttpResponse.json({ auto_etb_eintraege: 1 })),
-    http.get(`${API}/sectors`, () =>
-      HttpResponse.json([
-        abschnitt(10, 'Sanitätsdienst'),
-        abschnitt(11, 'Betreuung'),
-        abschnitt(12, 'Nord', { ueber_abschnitt_id: 11 }),
-        abschnitt(13, 'Bereitstellung'),
-      ]),
-    ),
-    http.get(`${API}/units`, ({ request }) =>
-      HttpResponse.json(new URL(request.url).search ? aufgeloeste : einheiten),
-    ),
-    http.get(`${API}/vehicles`, ({ request }) =>
-      HttpResponse.json(new URL(request.url).search ? [] : fahrzeuge),
-    ),
-    http.get(`${API}/personnel`, ({ request }) =>
-      HttpResponse.json(new URL(request.url).search ? [] : [person(1, 1), person(2, 1)]),
-    ),
-    http.get(`${API}/reports/check-ins`, () => HttpResponse.json(KEINE_RUECKMELDUNGEN)),
-    http.get(`${API}/:segment/timeline/limits`, () =>
-      HttpResponse.json({ max_dienst_minuten: 720, min_ruhe_minuten: 480 }),
-    ),
-    http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)),
-    // Der Bestand gehört einem anderen Modul: Wer hier umgliedert, darf ihn oft nicht lesen.
-    http.get('/api/vehicles', () => HttpResponse.json({ error: 'verboten' }, { status: 403 })),
-    http.patch(`${API}/units/:eid`, async ({ request, params }) => {
-      const { erwartet, ...patch } = await note(request);
-      const e = einheiten.find((x) => x.id === Number(params.eid))!;
-      const alt = e as unknown as Record<string, unknown>;
-      if (Object.entries(erwartet ?? {}).some(([k, v]) => (alt[k] ?? null) !== v))
-        return veraltet();
-      einheiten = einheiten.map((x) => (x === e ? { ...x, ...patch } : x));
-      return HttpResponse.json({ ...e, ...patch });
-    }),
-    http.patch(`${API}/vehicles/:id`, async ({ request, params }) => {
-      const { status_id, erwartet } = await note(request);
-      const f = fahrzeuge.find((x) => x.id === Number(params.id))!;
-      if (erwartet && erwartet.status_id !== (f.status_id ?? null)) return veraltet();
-      const neu = { ...fahrzeug(f.id, f.funkrufname, f.einheit_id!, status_id) };
-      fahrzeuge = fahrzeuge.map((x) => (x === f ? neu : x));
-      return HttpResponse.json({
-        ...neu,
-        status_ruecknahme: { status_id, vorher_status_id: f.status_id, gesetzt_at: 'x' },
-      });
-    }),
-    http.post(`${API}/vehicles/:id/status/undo`, async ({ request, params }) => {
-      const { vorher_status_id } = await note(request);
-      const f = fahrzeuge.find((x) => x.id === Number(params.id))!;
-      const neu = fahrzeug(f.id, f.funkrufname, f.einheit_id!, vorher_status_id);
-      fahrzeuge = fahrzeuge.map((x) => (x === f ? neu : x));
-      return HttpResponse.json(neu);
-    }),
-    http.put(`${API}/units/:eid/status`, async ({ request, params }) => {
-      const { status_id, erwartet } = await note(request);
-      const e = einheiten.find((x) => x.id === Number(params.eid))!;
-      const vorher = e.status?.status?.status_id ?? null;
-      if (erwartet && erwartet.status_id !== vorher) return veraltet();
-      const neu = mitStand(e, status_id);
-      einheiten = einheiten.map((x) => (x === e ? neu : x));
-      return HttpResponse.json({
-        ...neu,
-        status_ruecknahme: { status_id, vorher_status_id: vorher, gesetzt_at: 'x' },
-      });
-    }),
-    // Was die Tafel sonst noch liest, ist leer.
-    http.get('/api/*', () => HttpResponse.json([])),
-  );
-});
-afterEach(() => {
-  setzeOnline(true);
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-function Umgebung() {
-  client = useQueryClient();
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  geh = navigate;
-  gehMit = (pfad, state) => navigate(pfad, { state });
-  return (
-    <>
-      <p data-testid="adresse">{pathname + search}</p>
-      <QuittungPlatz />
-      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
-    </>
-  );
-}
-let client: QueryClient;
-let geh: (pfad: string) => void;
-let gehMit: (pfad: string, state: object) => void;
-const renderSeite = (suche = '?einheit=1') =>
-  renderMitProviders(
-    <ThemeModeProvider>
-      <SeiteProvider isNeu>
-        <QuittungProvider>
-          <Umgebung />
-          <Routes>
-            <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
-            <Route path="/weg" element={<p>woanders</p>} />
-          </Routes>
-        </QuittungProvider>
-      </SeiteProvider>
-    </ThemeModeProvider>,
-    { route: `/einsaetze/7/kraefteuebersicht${suche}` },
-  );
-
-const akte = (titel = 'San-Zug') => screen.findByRole('complementary', { name: titel });
-const knopf = async (name: string | RegExp, in_?: HTMLElement) =>
-  within(in_ ?? (await akte())).findByRole('button', { name });
-const spalte = (name: string) => screen.getByRole('region', { name });
-const quittung = () => screen.getByRole('status', { name: 'Quittung' });
-const druecke = async (name: string | RegExp, in_?: HTMLElement) =>
-  userEvent.click(await knopf(name, in_));
 /** Öffnet die Akte und die Wahl des Ziels. */
 const waehleZiel = async (titel = 'San-Zug') => {
   await druecke('Verschieben', await akte(titel));
   return akte(`${titel} verschieben`);
 };
 const ziel = (a: HTMLElement, name: string) => within(a).getByRole('radio', { name });
-const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-/** Was im Rahmen steht, weil die Akte es nicht mehr zeigen konnte. */
-const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung')?.textContent ?? '';
-const neuLaden = () => act(() => client.invalidateQueries());
-
 /** Meyer setzt San-Zug nach Nord, während hier die alte Tafel steht. */
 const change = () => {
-  einheiten = einheiten.map((e) =>
+  stand.einheiten = stand.einheiten.map((e) =>
     e.id === 1
       ? {
           ...e,
@@ -245,19 +61,6 @@ const change = () => {
       : e,
   );
 };
-
-/** Das nächste Schreiben an `pfad` lehnt der Server ab. */
-const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' | 'post' = 'patch') =>
-  server.use(
-    http[methode](
-      `${API}/${pfad}`,
-      async ({ request }) => {
-        await note(request);
-        return HttpResponse.json({ error }, { status: 422 });
-      },
-      { once: true },
-    ),
-  );
 
 const box = (x: number, y: number, width: number, height: number) =>
   ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height }) as DOMRect;
@@ -312,7 +115,7 @@ describe('Eine Einheit verschieben', () => {
     expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
-    expect(gesendet).toEqual([
+    expect(stand.gesendet).toEqual([
       ['PATCH units/1', { abschnitt_id: 11, erwartet: { abschnitt_id: 10 } }],
     ]);
     const a = await akte();
@@ -323,7 +126,7 @@ describe('Eine Einheit verschieben', () => {
         within(spalte('Sanitätsdienst')).getByRole('button', { name: 'San-Zug' }),
       ).toBeVisible(),
     );
-    expect(gesendet[1]).toEqual([
+    expect(stand.gesendet[1]).toEqual([
       'PATCH units/1',
       { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
     ]);
@@ -344,8 +147,8 @@ describe('Eine Einheit verschieben', () => {
       within(spalte('Sanitätsdienst')).queryByRole('button', { name: 'Sanitätsdienst' }),
     ).toBeNull();
     await userEvent.click(within(spalte('Betreuung')).getByRole('button', { name: 'Nord' }));
-    await waitFor(() => expect(gesendet).toHaveLength(1));
-    expect(gesendet[0][1]).toMatchObject({ abschnitt_id: 12 });
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
+    expect(stand.gesendet[0][1]).toMatchObject({ abschnitt_id: 12 });
     // Danach sind es wieder Überschriften.
     expect(within(spalte('Bereitstellung')).queryByRole('button')).toBeNull();
   });
@@ -357,7 +160,7 @@ describe('Eine Einheit verschieben', () => {
       within(spalte('Betreuung')).getByRole('button', { name: 'Betreuungsgruppe' }),
     );
     await waitFor(() =>
-      expect(gesendet).toEqual([
+      expect(stand.gesendet).toEqual([
         ['PATCH units/1', { ueber_einheit_id: 2, erwartet: { ueber_einheit_id: null } }],
       ]),
     );
@@ -372,7 +175,7 @@ describe('Eine Einheit verschieben', () => {
     await userEvent.dblClick(
       within(spalte('Betreuung')).getByRole('button', { name: 'Betreuungsgruppe' }),
     );
-    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
     expect(screen.getByTestId('adresse')).toHaveTextContent('einheit=1');
   });
 
@@ -385,9 +188,9 @@ describe('Eine Einheit verschieben', () => {
     await waitFor(() => expect(ziel(wahl, 'Sanitätsdienst')).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}');
     expect(ziel(wahl, 'Betreuung')).toHaveFocus();
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
     expect(await knopf('Verschieben')).toHaveFocus();
   });
 
@@ -402,12 +205,12 @@ describe('Eine Einheit verschieben', () => {
     const block = screen.getByRole('button', { name: 'Trupp Süd' });
     expect(block).toHaveAccessibleDescription('untersteht San-Zug');
     await userEvent.click(block);
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
     expect(wahl).toBeVisible();
   });
 
   it('eine unterstellte Einheit kann in den Abschnitt ihrer Obereinheit zurück und aus ihr heraus', async () => {
-    einheiten = [einheiten[0], { ...einheiten[3], abschnitt_id: 11 }];
+    stand.einheiten = [stand.einheiten[0], { ...stand.einheiten[3], abschnitt_id: 11 }];
     renderSeite('?einheit=4');
     const wahl = await waehleZiel('Trupp Süd');
     expect(ziel(wahl, 'Wie San-Zug')).toBeEnabled();
@@ -416,7 +219,7 @@ describe('Eine Einheit verschieben', () => {
     expect(spalte('Neu / ohne Abschnitt')).toHaveTextContent('untersteht San-Zug');
     await userEvent.click(ziel(wahl, 'Keiner Einheit unterstellt'));
     await waitFor(() =>
-      expect(gesendet).toEqual([
+      expect(stand.gesendet).toEqual([
         ['PATCH units/4', { ueber_einheit_id: null, erwartet: { ueber_einheit_id: 1 } }],
       ]),
     );
@@ -430,7 +233,7 @@ describe('Eine Einheit verschieben', () => {
     await userEvent.keyboard('{Escape}');
     expect(wahl).toHaveAccessibleName('San-Zug');
     expect(within(spalte('Betreuung')).queryByRole('button', { name: 'Betreuung' })).toBeNull();
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
     await waitFor(async () => expect(await knopf('Verschieben')).toHaveFocus());
   });
 
@@ -444,7 +247,7 @@ describe('Eine Einheit verschieben', () => {
     expect(await akte()).toBeVisible();
     weiter();
     await waitFor(() => expect(taste).not.toHaveAttribute('aria-busy'));
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('auch nicht zwei Ziele vor dem nächsten Bild', async () => {
@@ -458,7 +261,7 @@ describe('Eine Einheit verschieben', () => {
     });
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('die Quittung geht nach 10 s, am Eintrag bleibt der Rückweg 10 min', async () => {
@@ -478,14 +281,14 @@ describe('Eine Einheit verschieben', () => {
   it('zwei verschobene Einheiten haben jede ihren Rückweg', async () => {
     renderSeite();
     await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
-    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
     await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
     await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
     await druecke('Zurücknehmen');
-    await waitFor(() => expect(gesendet).toHaveLength(3));
-    expect(gesendet[2]).toEqual([
+    await waitFor(() => expect(stand.gesendet).toHaveLength(3));
+    expect(stand.gesendet[2]).toEqual([
       'PATCH units/1',
       { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
     ]);
@@ -495,7 +298,7 @@ describe('Eine Einheit verschieben', () => {
     renderSeite();
     await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
-    einheiten = einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 13 } : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 13 } : e));
     await druecke('Zurücknehmen');
     expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
       'Nicht zurückgenommen: inzwischen geändert',
@@ -514,7 +317,7 @@ describe('Eine Einheit verschieben', () => {
     expect(within(wahl).queryByRole('button', { name: 'Schließen' })).toBeNull();
     await druecke('Abbrechen', wahl);
     expect(await knopf('Schließen')).toBeVisible();
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
   });
 
   it('mit der Tastatur zurückgenommen, steht der Fokus wieder auf „Verschieben“', async () => {
@@ -529,13 +332,13 @@ describe('Eine Einheit verschieben', () => {
 
 describe('Gezogen', () => {
   it('auf den eigenen Unterabschnitt ändert nichts, daneben schon', async () => {
-    einheiten = einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 12 } : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 1 ? { ...e, abschnitt_id: 12 } : e));
     renderSeite('');
     await ziehe('San-Zug', 'Betreuung', 'gruppe');
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
     await ziehe('San-Zug', 'Betreuung');
     await waitFor(() =>
-      expect(gesendet).toEqual([
+      expect(stand.gesendet).toEqual([
         ['PATCH units/1', { abschnitt_id: 11, erwartet: { abschnitt_id: 12 } }],
       ]),
     );
@@ -547,7 +350,7 @@ describe('Gezogen', () => {
     const weiter = stop();
     await ziehe('San-Zug', 'Bereitstellung');
     await ziehe('Logistiktrupp', 'Bereitstellung');
-    expect(gesendet.map(([was]) => was)).toEqual(['PATCH units/1', 'PATCH units/3']);
+    expect(stand.gesendet.map(([was]) => was)).toEqual(['PATCH units/1', 'PATCH units/3']);
     weiter();
     for (const name of ['San-Zug', 'Logistiktrupp']) {
       await userEvent.click(within(spalte('Bereitstellung')).getByRole('button', { name }));
@@ -599,8 +402,8 @@ describe('Gezogen', () => {
     server.use(
       http.patch(`${API}/units/3`, async () => {
         await gehalten;
-        einheiten = einheiten.map((e) => (e.id === 3 ? { ...e, abschnitt_id: 13 } : e));
-        return HttpResponse.json(einheiten.find((e) => e.id === 3));
+        stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? { ...e, abschnitt_id: 13 } : e));
+        return HttpResponse.json(stand.einheiten.find((e) => e.id === 3));
       }),
     );
     await ziehe('Logistiktrupp', 'Bereitstellung');
@@ -630,7 +433,7 @@ describe('Gezogen', () => {
     weiter();
     await waitFor(() => expect(block()).toHaveAttribute('data-ziehbar'));
     await ziehe('San-Zug', 'Betreuung');
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
   });
 });
 
@@ -643,7 +446,7 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
     lehneAb('units/1', 'Abschnitt ist aufgelöst');
     const weiter = stop();
     await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     // Die Anzeige eilt voraus, gespeichert ist noch der Schritt davor.
     expect(within(spalte('Bereitstellung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
     expect(await akte()).toHaveTextContent('San-Zug → Betreuung');
@@ -653,7 +456,7 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
     expect(quittung()).toHaveTextContent('San-Zug → Betreuung');
     await druecke('Zurücknehmen');
     await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
-    expect(gesendet[2]).toEqual([
+    expect(stand.gesendet[2]).toEqual([
       'PATCH units/1',
       { abschnitt_id: 10, erwartet: { abschnitt_id: 11 } },
     ]);
@@ -669,14 +472,14 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
     const weiter = stop();
     await druecke(/83-1/);
     await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     expect(await akte()).toHaveTextContent('S2 → S3');
     weiter();
     await within(await akte()).findByRole('alert');
     expect(quittung()).toHaveTextContent('S2 → S3');
     await druecke('Zurücknehmen');
     await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
-    expect(gesendet[2][0]).toBe('POST vehicles/20/status/undo');
+    expect(stand.gesendet[2][0]).toBe('POST vehicles/20/status/undo');
   });
 
   it('gelingt der nächste Schritt, gilt nur noch dessen Rückweg', async () => {
@@ -687,8 +490,8 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Bereitstellung'));
     expect(await akte()).not.toHaveTextContent('San-Zug → Betreuung');
     await druecke('Zurücknehmen');
-    await waitFor(() => expect(gesendet).toHaveLength(3));
-    expect(gesendet[2][1]).toEqual({ abschnitt_id: 11, erwartet: { abschnitt_id: 13 } });
+    await waitFor(() => expect(stand.gesendet).toHaveLength(3));
+    expect(stand.gesendet[2][1]).toEqual({ abschnitt_id: 11, erwartet: { abschnitt_id: 13 } });
   });
 
   it('war beim nächsten Schritt ein anderer schneller, geht er', async () => {
@@ -704,7 +507,7 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
   });
 
   it('bleibt am eigenen Stand, wenn der Zeiger die Tafel anhält und eine andere Akte aufgeht', async () => {
-    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
     renderSeite('?einheit=3');
     await druecke(/^Stand/, await akte('Logistiktrupp'));
     const weiter = stop();
@@ -759,7 +562,7 @@ const zweiSchritte = {
   },
   'eigener Stand': {
     beginn: async () => {
-      einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+      stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
       renderSeite('?einheit=3');
       await druecke(/^Stand/, await akte('Logistiktrupp'));
       await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
@@ -791,10 +594,10 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
     server.use(
       http.post(`${API}/units/:eid/status/undo`, async ({ request, params }) => {
         const { vorher_status_id } = await note(request);
-        einheiten = einheiten.map((e) =>
+        stand.einheiten = stand.einheiten.map((e) =>
           e.id === Number(params.eid) ? mitStand(e, vorher_status_id) : e,
         );
-        return HttpResponse.json(einheiten.find((e) => e.id === Number(params.eid)));
+        return HttpResponse.json(stand.einheiten.find((e) => e.id === Number(params.eid)));
       }),
     );
     await fall.beginn();
@@ -803,7 +606,7 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
   const beginZweiten = async () => {
     const weiter = stop();
     await fall.zweiter();
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     return weiter;
   };
   const zurueckgenommen = () =>
@@ -853,7 +656,7 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
     for (const taste of await rueckwege(fall.akte))
       expect(taste).not.toHaveAttribute('aria-disabled');
     expect(document.body).not.toHaveFocus();
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
   });
 
   it('scheitert er, geht es wieder', async () => {
@@ -864,14 +667,14 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
     await userEvent.keyboard('{Enter}');
     amEintrag.focus();
     await userEvent.keyboard('{Enter}');
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
     weiter();
     await waitFor(() => expect(amEintrag).not.toHaveAttribute('aria-disabled'));
     expect(inDerQuittung).not.toHaveAttribute('aria-disabled');
     expect(amEintrag).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await zurueckgenommen();
-    expect(gesendet).toHaveLength(3);
+    expect(stand.gesendet).toHaveLength(3);
   });
 
   /** „Zurücknehmen“ ist mit der Tastatur gedrückt und unterwegs. */
@@ -883,7 +686,7 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
     );
     taste.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     return weiter;
   };
   const naechste = async () => [
@@ -911,9 +714,9 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
         else await screen.findByText('Nicht zurückgenommen: Einsatz ist beendet');
         for (const taste of await naechste()) expect(taste).not.toHaveAttribute('aria-disabled');
         expect((await naechste())[0]).toHaveFocus();
-        expect(gesendet).toHaveLength(2);
+        expect(stand.gesendet).toHaveLength(2);
         await fall.zweiter();
-        await waitFor(() => expect(gesendet).toHaveLength(3));
+        await waitFor(() => expect(stand.gesendet).toHaveLength(3));
       },
     );
   });
@@ -945,10 +748,10 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
 
   it('auch wer die Seite verlässt und zurückkommt, wartet auf das Zurücknehmen', async () => {
     const { search } = new URL(screen.getByTestId('adresse').textContent!, 'http://x');
-    act(() => geh('/weg'));
+    act(() => stand.geh('/weg'));
     const weiter = stop();
     await druecke('Zurücknehmen', inQuittung());
-    act(() => geh(`/einsaetze/7/kraefteuebersicht${search}`));
+    act(() => stand.geh(`/einsaetze/7/kraefteuebersicht${search}`));
     for (const taste of await naechste()) {
       expect(taste).toHaveAttribute('aria-disabled', 'true');
       await userEvent.click(taste);
@@ -965,15 +768,15 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
   it('und auf einen Schritt, der beim Verlassen noch lief', async () => {
     const { search } = new URL(screen.getByTestId('adresse').textContent!, 'http://x');
     const weiter = await beginZweiten();
-    act(() => geh('/weg'));
-    act(() => geh(`/einsaetze/7/kraefteuebersicht${search}`));
+    act(() => stand.geh('/weg'));
+    act(() => stand.geh(`/einsaetze/7/kraefteuebersicht${search}`));
     for (const taste of await naechste()) {
       expect(taste).toHaveAttribute('aria-disabled', 'true');
       await userEvent.click(taste);
     }
     weiter();
     await waitFor(async () => expect((await naechste())[0]).not.toHaveAttribute('aria-disabled'));
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
   });
 });
 
@@ -981,7 +784,7 @@ describe('Solange „Zurücknehmen“ an einer Einheit läuft', () => {
   const beginZurueck = async () => {
     const weiter = stop();
     await druecke('Zurücknehmen', inQuittung());
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     return weiter;
   };
 
@@ -1003,14 +806,14 @@ describe('Solange „Zurücknehmen“ an einer Einheit läuft', () => {
       expect(eines).toHaveFocus();
     }
     expect(document.querySelector('[data-ziel]')).toBeNull();
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
     for (const eines of ziele()) expect(eines).not.toHaveAttribute('aria-disabled');
     expect(document.body).not.toHaveFocus();
     await userEvent.click(ziele()[2]);
     await waitFor(() =>
-      expect(gesendet[2]).toEqual([
+      expect(stand.gesendet[2]).toEqual([
         'PATCH units/1',
         { abschnitt_id: 13, erwartet: { abschnitt_id: 10 } },
       ]),
@@ -1022,14 +825,14 @@ describe('Solange „Zurücknehmen“ an einer Einheit läuft', () => {
     await druecke('Schließen');
     const weiter = await beginZurueck();
     await ziehe('San-Zug', 'Bereitstellung');
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
     await ziehe('Betreuungsgruppe', 'Bereitstellung');
-    await waitFor(() => expect(gesendet).toHaveLength(3));
-    expect(gesendet[2][0]).toBe('PATCH units/2');
+    await waitFor(() => expect(stand.gesendet).toHaveLength(3));
+    expect(stand.gesendet[2][0]).toBe('PATCH units/2');
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('Betreuungsgruppe → Bereitstellung'));
     await ziehe('San-Zug', 'Bereitstellung');
-    await waitFor(() => expect(gesendet).toHaveLength(4));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(4));
   });
 
   it('wartet auch „Trotzdem …“ einer offenen Frage', async () => {
@@ -1043,15 +846,15 @@ describe('Solange „Zurücknehmen“ an einer Einheit läuft', () => {
     lehneAb('units/1', 'Einsatz ist beendet');
     const weiter = stop();
     await druecke('Zurücknehmen');
-    await waitFor(() => expect(gesendet).toHaveLength(3));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(3));
     const trotzdem = await knopf('Trotzdem nach Bereitstellung');
     expect(trotzdem).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(trotzdem);
-    expect(gesendet).toHaveLength(3);
+    expect(stand.gesendet).toHaveLength(3);
     weiter();
     await waitFor(() => expect(trotzdem).not.toHaveAttribute('aria-disabled'));
     await userEvent.click(trotzdem);
-    await waitFor(() => expect(gesendet).toHaveLength(4));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(4));
   });
 
   it('gehen ihre Fahrzeuge und andere Einheiten weiter', async () => {
@@ -1084,7 +887,7 @@ describe('Zurücknehmen an der einen Sache', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
     const weiter = stop();
     await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     // Hier läuft nur der Schritt der anderen.
     await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
     expect(await knopf('Zurücknehmen')).not.toHaveAttribute('aria-disabled');
@@ -1119,7 +922,7 @@ describe('Zurücknehmen an der einen Sache', () => {
       change();
       const weiter = stop();
       await userEvent.click(ziel(wahl, 'Bereitstellung'));
-      await waitFor(() => expect(gesendet).toHaveLength(2));
+      await waitFor(() => expect(stand.gesendet).toHaveLength(2));
       (await knopf('Zurücknehmen', wo === 'Quittung' ? inQuittung() : undefined)).focus();
       weiter();
       await waitFor(async () => expect(await akte()).not.toHaveTextContent('→'));
@@ -1155,7 +958,7 @@ describe('Ein Rückweg, dessen Ergebnis nicht mehr gilt', () => {
     await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
     await neuLaden();
     expect(await knopf('Zurücknehmen')).toBeVisible();
-    fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 4), fahrzeuge[1]];
+    stand.fahrzeuge = [fahrzeug(20, 'Musterstadt 83-1', 1, 4), stand.fahrzeuge[1]];
     await neuLaden();
     await ohneRueckweg();
   });
@@ -1185,16 +988,16 @@ describe('Ein anderer war schneller', () => {
     await userEvent.click(ziel(wahl, 'Bereitstellung'));
     const frage = await within(await akte()).findByRole('alert');
     expect(frage).toHaveTextContent(/^Von Meyer um .*geändert: Nord/);
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
     // 400 ms lang nimmt die Frage nichts an: Ein zweiter Druck auf das Ziel überschriebe sonst.
     await druecke('Trotzdem nach Bereitstellung');
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
     await waitFor(async () => {
       await druecke('Trotzdem nach Bereitstellung');
-      expect(gesendet).toHaveLength(2);
+      expect(stand.gesendet).toHaveLength(2);
     });
     // Ersetzt wird genau der gezeigte Stand, kein dritter.
-    expect(gesendet[1]).toEqual([
+    expect(stand.gesendet[1]).toEqual([
       'PATCH units/1',
       { abschnitt_id: 13, erwartet: { abschnitt_id: 12 } },
     ]);
@@ -1206,14 +1009,14 @@ describe('Ein anderer war schneller', () => {
     renderSeite();
     const wahl = await waehleZiel();
     change();
-    await act(() => client.invalidateQueries());
+    await act(() => stand.client.invalidateQueries());
     expect(
       await within(wahl).findByRole('button', { name: '1 Änderung übernehmen' }),
     ).toBeVisible();
     expect(wahl).toHaveTextContent('Sanitätsdienst, Stärke');
     await userEvent.click(ziel(wahl, 'Bereitstellung'));
     expect(await within(await akte()).findByRole('alert')).toHaveTextContent('geändert: Nord');
-    expect(gesendet).toEqual([
+    expect(stand.gesendet).toEqual([
       ['PATCH units/1', { abschnitt_id: 13, erwartet: { abschnitt_id: 10 } }],
     ]);
   });
@@ -1229,7 +1032,7 @@ describe('Ein anderer war schneller', () => {
       if (taste) await userEvent.click(taste);
       expect(within(await akte()).queryByRole('alert')).toBeNull();
     });
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
     expect(within(spalte('Betreuung')).getByRole('button', { name: 'San-Zug' })).toBeVisible();
   });
 
@@ -1259,7 +1062,7 @@ describe('Ein anderer war schneller', () => {
       expect(within(await akte()).queryByRole('alert')).toBeNull();
     });
     expect(await knopf('Verschieben')).toHaveFocus();
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('wer die Seite verlassen hat, erfährt es im Rahmen', async () => {
@@ -1268,7 +1071,7 @@ describe('Ein anderer war schneller', () => {
     change();
     const weiter = stop();
     await userEvent.click(ziel(wahl, 'Bereitstellung'));
-    act(() => geh('/weg'));
+    act(() => stand.geh('/weg'));
     expect(await screen.findByText('woanders')).toBeVisible();
     weiter();
     await waitFor(() => expect(imRahmen()).toContain('San-Zug nicht verschoben: Von Meyer um'));
@@ -1296,8 +1099,8 @@ describe('Ein anderer war schneller', () => {
   it('auch an einer Einheit, die inzwischen aufgelöst ist, steht der Grund', async () => {
     server.use(
       http.patch(`${API}/units/1`, () => {
-        aufgeloeste = [einheiten[0]];
-        einheiten = einheiten.filter((e) => e.id !== 1);
+        stand.aufgeloeste = [stand.einheiten[0]];
+        stand.einheiten = stand.einheiten.filter((e) => e.id !== 1);
         return HttpResponse.json({ error: 'Einheit ist aufgelöst' }, { status: 409 });
       }),
     );
@@ -1314,7 +1117,7 @@ describe('Ein anderer war schneller', () => {
     change();
     const weiter = stop();
     await druecke('Zurücknehmen');
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     await druecke('Schließen');
     weiter();
     await waitFor(() =>
@@ -1341,8 +1144,8 @@ describe('Während jemand ein Ziel sucht', () => {
   it('warten fremde Änderungen, und die Akte lässt sie übernehmen', async () => {
     renderSeite();
     const wahl = await waehleZiel();
-    einheiten = [...einheiten, einheit(9, 'Tauchergruppe', 13)];
-    await act(() => client.invalidateQueries());
+    stand.einheiten = [...stand.einheiten, einheit(9, 'Tauchergruppe', 13)];
+    await act(() => stand.client.invalidateQueries());
     const uebernehmen = await within(wahl).findByRole('button', { name: '1 Änderung übernehmen' });
     expect(screen.queryByRole('button', { name: 'Tauchergruppe' })).toBeNull();
     await userEvent.click(uebernehmen);
@@ -1362,7 +1165,11 @@ describe('Während jemand ein Ziel sucht', () => {
   });
 
   it('wer die Einheiten nicht ändern darf, sieht weder Verschieben noch Entlassen', async () => {
-    einsatz = { ...EINSATZ, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') };
+    stand.einsatz = {
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderSeite();
     expect(await akte()).toHaveTextContent('83-1');
     expect(within(await akte()).queryByRole('button', { name: 'Verschieben' })).toBeNull();
@@ -1376,7 +1183,7 @@ describe('Der Stand', () => {
     await druecke(fahrzeugName);
     await waitFor(async () => {
       await userEvent.click(within(await akte()).getByRole('radio', { name: text }));
-      expect(gesendet.length + (halt ? 1 : 0)).toBeGreaterThan(0);
+      expect(stand.gesendet.length + (stand.halt ? 1 : 0)).toBeGreaterThan(0);
     });
   };
 
@@ -1387,25 +1194,27 @@ describe('Der Stand', () => {
     await userEvent.keyboard('{Escape}');
     await setze(/83-1/, 'S3 Auf Anfahrt');
     await waitFor(() => expect(quittung()).toHaveTextContent('Musterstadt 83-1: S2 → S3'));
-    expect(gesendet).toEqual([['PATCH vehicles/20', { status_id: 3, erwartet: { status_id: 2 } }]]);
+    expect(stand.gesendet).toEqual([
+      ['PATCH vehicles/20', { status_id: 3, erwartet: { status_id: 2 } }],
+    ]);
     // Kein Toast der alten Seiten.
     expect(document.querySelector('.ant-message')).toBeNull();
     expect(await knopf(/83-1 S3 Auf Anfahrt/)).toBeVisible();
     await druecke('Zurücknehmen', await akte());
     expect(await knopf(/83-1 S2 Frei auf Wache/)).toBeVisible();
-    expect(gesendet[1][0]).toBe('POST vehicles/20/status/undo');
+    expect(stand.gesendet[1][0]).toBe('POST vehicles/20/status/undo');
   });
 
   it('zeigt bei einem fremden Wechsel, was jetzt gilt, und überschreibt erst mit dem zweiten Antippen', async () => {
     renderSeite();
     await druecke(/83-1/);
-    fahrzeuge = [
+    stand.fahrzeuge = [
       { ...fahrzeug(20, 'Musterstadt 83-1', 1, 4), status_seit: '2026-01-01 14:12:00' },
-      fahrzeuge[1],
+      stand.fahrzeuge[1],
     ];
     await waitFor(async () => {
       await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     expect(await within(await akte()).findByRole('alert')).toHaveTextContent(
       /^Um .* geändert: S4 Am Einsatzort$/,
@@ -1413,9 +1222,9 @@ describe('Der Stand', () => {
     await waitFor(async () => {
       const radio = within(await akte()).queryByRole('radio', { name: 'S3 Auf Anfahrt' });
       if (radio) await userEvent.click(radio);
-      expect(gesendet).toHaveLength(2);
+      expect(stand.gesendet).toHaveLength(2);
     });
-    expect(gesendet[1][1]).toEqual({ status_id: 3, erwartet: { status_id: 4 } });
+    expect(stand.gesendet[1][1]).toEqual({ status_id: 3, erwartet: { status_id: 4 } });
   });
 
   it('ein zweiter Druck sendet nicht noch einmal, auch nicht bei wartender Antwort', async () => {
@@ -1424,12 +1233,12 @@ describe('Der Stand', () => {
     const weiter = stop();
     await waitFor(async () => {
       await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('eine Ablehnung nach dem Schließen steht im Rahmen und führt zurück', async () => {
@@ -1444,7 +1253,7 @@ describe('Der Stand', () => {
     const weiter = stop();
     await waitFor(async () => {
       await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     await druecke('Schließen');
     weiter();
@@ -1454,7 +1263,7 @@ describe('Der Stand', () => {
   });
 
   it('ist bei einem Fahrzeug außer Dienst gesperrt, das andere geht', async () => {
-    fahrzeuge = [{ ...fahrzeuge[0], ausser_dienst: true }, fahrzeuge[1]];
+    stand.fahrzeuge = [{ ...stand.fahrzeuge[0], ausser_dienst: true }, stand.fahrzeuge[1]];
     renderSeite();
     await waitFor(async () =>
       expect(await knopf(/83-1/)).toHaveAccessibleDescription('außer Dienst'),
@@ -1465,7 +1274,7 @@ describe('Der Stand', () => {
   });
 
   it('gehört der Einheit nur ohne Fahrzeuge', async () => {
-    einheiten = einheiten.map((e) =>
+    stand.einheiten = stand.einheiten.map((e) =>
       e.id === 1
         ? ({
             ...e,
@@ -1478,7 +1287,7 @@ describe('Der Stand', () => {
     await druecke(/^Stand/, await akte('Logistiktrupp'));
     await waitFor(async () => {
       await userEvent.click(ziel(await akte('Logistiktrupp'), 'S2 Frei auf Wache'));
-      expect(gesendet).toEqual([
+      expect(stand.gesendet).toEqual([
         ['PUT units/3/status', { status_id: 2, erwartet: { status_id: null } }],
       ]);
     });
@@ -1488,31 +1297,31 @@ describe('Der Stand', () => {
   });
 
   it('einer Einheit fragt bei einem fremden Wechsel wie der eines Fahrzeugs', async () => {
-    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
     renderSeite('?einheit=3');
     await druecke(/^Stand/, await akte('Logistiktrupp'));
-    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 4) : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 4) : e));
     await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
     expect(await within(await akte('Logistiktrupp')).findByRole('alert')).toHaveTextContent(
       /^Um .* geändert: S4 Am Einsatzort$/,
     );
     await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
     await waitFor(() => expect(quittung()).toHaveTextContent('Logistiktrupp: S4 → S3'));
-    expect(gesendet.map(([, body]) => body)).toEqual([
+    expect(stand.gesendet.map(([, body]) => body)).toEqual([
       { status_id: 3, erwartet: { status_id: 2 } },
       { status_id: 3, erwartet: { status_id: 4 } },
     ]);
   });
 
   it('einer Einheit fragt nicht, wenn der andere dasselbe gesetzt hat', async () => {
-    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
     renderSeite('?einheit=3');
     await druecke(/^Stand/, await akte('Logistiktrupp'));
-    einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 3) : e));
+    stand.einheiten = stand.einheiten.map((e) => (e.id === 3 ? mitStand(e, 3) : e));
     await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
     expect(await knopf(/^Stand S3 Auf Anfahrt/, await akte('Logistiktrupp'))).toBeVisible();
     expect(within(await akte('Logistiktrupp')).queryByRole('alert')).toBeNull();
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('mit der Tastatur zurückgenommen, steht der Fokus wieder am Fahrzeug', async () => {
@@ -1560,8 +1369,8 @@ describe('Zwei Ablehnungen einer Einheit', () => {
       const wahl = within(await akte()).getByRole('radiogroup', { name });
       await userEvent.click(ziel(wahl, 'S3 Auf Anfahrt'));
     }
-    await waitFor(() => expect(gesendet).toHaveLength(2));
-    act(() => geh('/weg'));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
+    act(() => stand.geh('/weg'));
     weiter();
     await waitFor(() => expect(imRahmen()).toContain('83-2: Einsatz ist beendet'));
     await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
@@ -1579,11 +1388,11 @@ describe('Zwei Ablehnungen einer Einheit', () => {
     change();
     const verschieben = stop();
     await userEvent.click(ziel(wahl, 'Bereitstellung'));
-    await waitFor(() => expect(gesendet).toHaveLength(1));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
     const status = stop();
     await druecke(/83-1/);
     await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-    await waitFor(() => expect(gesendet).toHaveLength(2));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(2));
     await druecke('Schließen');
     verschieben();
     await waitFor(() => expect(imRahmen()).toContain('San-Zug nicht verschoben'));
@@ -1613,14 +1422,14 @@ describe('Eine Einheit entlassen', () => {
       http.post(`${API}/units/1/stand-down`, async ({ request }) => {
         const { expected } = await note(request);
         if (expected.personal.length !== 2 || (folge as { neu?: true }).neu) return veraltet();
-        aufgeloeste = [einheiten[0]];
-        einheiten = einheiten.filter((e) => e.id !== 1 && e.id !== 4);
+        stand.aufgeloeste = [stand.einheiten[0]];
+        stand.einheiten = stand.einheiten.filter((e) => e.id !== 1 && e.id !== 4);
         return HttpResponse.json({ ruecknahme_bis: '2026-01-01 00:00:00' });
       }),
       http.post(`${API}/units/1/stand-down/undo`, async ({ request }) => {
         await note(request);
-        einheiten = [...aufgeloeste, ...einheiten];
-        aufgeloeste = [];
+        stand.einheiten = [...stand.aufgeloeste, ...stand.einheiten];
+        stand.aufgeloeste = [];
         return HttpResponse.json({ ausgelassen: [{ bezeichnung: 'Person 2', grund: 'verplant' }] });
       }),
     );
@@ -1637,12 +1446,12 @@ describe('Eine Einheit entlassen', () => {
     );
     // Sofort nach der Folge nimmt die Taste nichts an.
     await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
     await waitFor(async () => {
       await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
-    expect(gesendet[0]).toEqual([
+    expect(stand.gesendet[0]).toEqual([
       'POST units/1/stand-down',
       { expected: { personal: [1, 2], vehicles: [20], material: [], units: [1, 4] } },
     ]);
@@ -1660,11 +1469,11 @@ describe('Eine Einheit entlassen', () => {
     await druecke('San-Zug entlassen');
     const a = await akte();
     await within(a).findByText(/2 Personen/);
-    const vorher = gesendet.length;
+    const vorher = stand.gesendet.length;
     await waitFor(async () => {
       const [taste] = within(a).queryAllByRole('button', { name: 'San-Zug entlassen' });
       if (taste) await userEvent.click(taste);
-      expect(gesendet).toHaveLength(vorher + 1);
+      expect(stand.gesendet).toHaveLength(vorher + 1);
     });
   };
   const moveAb = async (pfad: string) => {
@@ -1712,17 +1521,19 @@ describe('Eine Einheit entlassen', () => {
     await druecke(/83-1/);
     await waitFor(async () => {
       await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-      expect(gesendet).toHaveLength(2);
+      expect(stand.gesendet).toHaveLength(2);
     });
-    act(() => geh('/einsaetze/7/kraefteuebersicht?einheit=3'));
+    act(() => stand.geh('/einsaetze/7/kraefteuebersicht?einheit=3'));
     await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
-    await waitFor(() => expect(gesendet).toHaveLength(3));
-    act(() => geh('/weg'));
+    await waitFor(() => expect(stand.gesendet).toHaveLength(3));
+    act(() => stand.geh('/weg'));
     weiter();
     await waitFor(() => expect(imRahmen()).not.toBe(''));
     // Entlassen auf der alten Seite: Sie nennt die Einheit beim Zurückkommen.
     act(() =>
-      gehMit('/einsaetze/7/kraefteuebersicht', { einheitEntlassen: { eid: 1, name: 'San-Zug' } }),
+      stand.gehMit('/einsaetze/7/kraefteuebersicht', {
+        einheitEntlassen: { eid: 1, name: 'San-Zug' },
+      }),
     );
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
     expect(imRahmen()).toContain('Logistiktrupp: Nicht verschoben');
@@ -1742,7 +1553,7 @@ describe('Eine Einheit entlassen', () => {
     }
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
-    expect(gesendet).toHaveLength(2);
+    expect(stand.gesendet).toHaveLength(2);
     expect(await knopf('Zurücknehmen', inQuittung())).not.toHaveAttribute('aria-disabled');
   });
 
@@ -1769,7 +1580,7 @@ describe('Eine Einheit entlassen', () => {
     weiter();
     await waitFor(() => expect(tasten[0]).not.toHaveAttribute('aria-disabled'));
     for (const taste of tasten) expect(taste).not.toHaveAttribute('aria-disabled');
-    expect(gesendet).toHaveLength(1);
+    expect(stand.gesendet).toHaveLength(1);
   });
 
   it('wartet auf einen Schritt an einem Fahrzeug der Einheit, der noch läuft', async () => {
@@ -1778,7 +1589,7 @@ describe('Eine Einheit entlassen', () => {
     await druecke(/83-1/);
     await waitFor(async () => {
       await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     expect(await knopf('San-Zug entlassen')).toHaveAttribute('aria-disabled', 'true');
     weiter();
@@ -1794,7 +1605,7 @@ describe('Eine Einheit entlassen', () => {
       if (taste) await userEvent.click(taste);
       expect(within(await akte()).queryByRole('alert')).toBeNull();
     });
-    expect(gesendet).toEqual([]);
+    expect(stand.gesendet).toEqual([]);
   });
 
   it('hat sich die Einheit geändert, ist niemand entlassen, und die neue Folge steht da', async () => {
@@ -1805,7 +1616,7 @@ describe('Eine Einheit entlassen', () => {
     folge = { ...folge, personal: [1, 2, 3], neu: true };
     await waitFor(async () => {
       await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     expect(await within(a).findByText(/3 Personen/)).toBeVisible();
     expect(a).toHaveTextContent('Inzwischen geändert, nichts entlassen.');
@@ -1821,7 +1632,7 @@ describe('Eine Einheit entlassen', () => {
     const weiter = stop();
     await waitFor(async () => {
       await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     await druecke('Schließen');
     weiter();
@@ -1839,7 +1650,7 @@ describe('Eine Einheit entlassen', () => {
     const weiter = stop();
     await waitFor(async () => {
       await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     await userEvent.hover(screen.getByRole('button', { name: 'Logistiktrupp' }));
     weiter();
@@ -1848,7 +1659,7 @@ describe('Eine Einheit entlassen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
     await akte('Logistiktrupp');
     expect(quittung()).toHaveTextContent('San-Zug entlassen');
-    act(() => geh('/einsaetze/7/kraefteuebersicht?einheit=1'));
+    act(() => stand.geh('/einsaetze/7/kraefteuebersicht?einheit=1'));
     await druecke('Zurücknehmen');
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug wieder im Einsatz'));
   });
@@ -1860,12 +1671,12 @@ describe('Eine Einheit entlassen', () => {
     await within(a).findByText(/2 Personen/);
     await waitFor(async () => {
       await userEvent.click(within(a).getByRole('button', { name: 'San-Zug entlassen' }));
-      expect(gesendet).toHaveLength(1);
+      expect(stand.gesendet).toHaveLength(1);
     });
     await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
     expect(await knopf('Zurücknehmen')).toBeVisible();
-    einheiten = [...aufgeloeste, ...einheiten];
-    aufgeloeste = [];
+    stand.einheiten = [...stand.aufgeloeste, ...stand.einheiten];
+    stand.aufgeloeste = [];
     await neuLaden();
     await waitFor(() => expect(quittung()).toBeEmptyDOMElement());
     expect(await akte()).not.toHaveTextContent('Zurücknehmen');
