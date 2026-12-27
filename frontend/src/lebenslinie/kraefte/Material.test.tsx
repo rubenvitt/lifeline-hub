@@ -296,6 +296,8 @@ describe('Material in der Akte', () => {
     await open(a);
     expect(await ort('in der Einheit')).toHaveTextContent('Trage, einsatzbereit');
     expect(within(a).queryByRole('button', { name: 'Material zuordnen' })).toBeNull();
+    // Daneben widerspräche der Satz dem, was dasteht.
+    expect(a).not.toHaveTextContent('Material: keine Freigabe');
   });
 
   it('steht ohne Schreibrecht zum Lesen da', async () => {
