@@ -470,7 +470,7 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 **Dateien:** neu `lebenslinie/kraefte/EinheitAkte.tsx` und je Block eine Datei; Daten aus `useArbeitsplatzLage`,
 `useArbeitsplatzPersonen`, Rechte aus `buildEinheitRechte`.
 
-- [ ] Tests: Reihenfolge Rückmeldung, Auftrag, Hinweis, Dienst, Fahrzeuge und Besatzung, Untereinheiten, dann
+- [x] Tests: Reihenfolge Rückmeldung, Auftrag, Hinweis, Dienst, Fahrzeuge und Besatzung, Untereinheiten, dann
   Klappen (Material, Funk, Zeitachse, Angaben); Haupttaste „Rückmeldung eintragen“, bei nicht übernommener Einheit
   „Übernehmen“; „Lage unverändert“ füllt nur; Angaben schicken genau ein Feld mit gesehenem Wert; Zuordnen ist ein
   Suchfeld, Person wechselt Einheit und Fahrzeug über `platzierePerson` in einem Aufruf; Stand der Einheit nur ohne

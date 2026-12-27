@@ -83,8 +83,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   kommt aus demselben Context, denn es braucht den Ordner. Was unter „Mehr“ keine Daten braucht, steht
   schon am Gerippe; käme „Mehr“ nach, rückte die Seite.
 - **Die Kräftetafel** (`kraefte/`) steht an `/kraefteuebersicht` und, mit offener Akte, an
-  `/einheiten/<id>`. Alt bleiben Personen, Verlauf und die volle Seite einer Einheit
-  (`?ansicht=seite`, auch hinter jedem Link mit `reiter`, `feld` oder `mittel`).
+  `/einheiten/<id>`. Alt bleiben Personen, Verlauf und „Einheit aus Vorlage“. Ein alter Link in die
+  Einheit (`reiter`, `feld`, `mittel`) öffnet den Teil ihrer Akte und stellt den Fokus dorthin
+  (`useAkteSprung.ts`); er gilt einmal und geht danach aus der Adresse.
   - **Unbekannt ist nie 0 oder „ohne“:** Was lädt, ist „—“; was fehlt, nennt den Grund („Fahrzeuge:
     keine Freigabe“). Eine Frage, deren Daten fehlen, dämpft nichts. Neben „vor Ort“ steht, wie viele
     keine Angabe haben; wo keine Rückmeldung erwartet wird, steht das da.
@@ -156,6 +157,16 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden
     `begin()`, sonst verlässt ein unverändert vorbelegtes beim Schließen den Baum samt seiner Sperre.
+  - **Die Akte der Einheit ist ihr ganzer Arbeitsplatz** (`EinheitAkte.tsx`), je Teil eine Datei
+    `Akte<Teil>.tsx`: erst Lage, Besatzung und Untereinheiten, dann Klappen (Material, Funk und Telefon,
+    Zeitachse, Angaben, Weiteres). Ein neuer Teil kommt als eigene Datei dazu. Was sie nicht kann, steht
+    in „Weiteres“ als Verweis, nur mit Freigabe des Ziels. Aufgelöst zeigt sie dasselbe ohne Tasten.
+  - **Jeder Schreibweg der Akte durchläuft `checkSchreibweg`** (`akteFaelle.tsx`): genaue Anfrage,
+    Ablehnung in der Akte, im Rahmen und nach dem Verlassen, Sperre, Fokus, ohne Netz, ohne
+    Schreibrecht. Der gesehene Wert geht mit, wo der Server ihn prüft; ein Konflikt nennt den neuen
+    Stand, und steht schon da, was die Person wollte, ist es keiner.
+  - **Verschwindet mit einem eigenen Schritt die Taste unter dem Fokus**, bekommt ihn ein benanntes Ziel
+    im selben Teil (`useKeepFocus`), nie `body`. Was andere ändern, holt ihn nicht.
   - **Der Funkrufname steht nur kurz („83-1“), wenn er eine Ziffernform hat und auf der ganzen Tafel
     einmal vorkommt** (`buildKurznamen`), in der Akte immer ganz.
   - **Fremde Änderungen warten, solange jemand auf der Tafel zielt** oder ein Formular zu ihr offen ist
