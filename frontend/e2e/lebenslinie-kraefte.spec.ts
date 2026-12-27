@@ -743,7 +743,9 @@ for (const u of [
     if (await weitere.isVisible()) await weitere.click();
     await zuerst.getByRole('button', { name: 'Eintreffen eintragen' }).click();
     await expect(
-      akte.getByText(/^wird 2 Einheiten im Einsatz und ETB-Eintrag, \d{4}$/),
+      akte.getByText(
+        /^wird 2 Einheiten im Einsatz und ETB-Eintrag, \d{4}\. Lässt sich nicht zurücknehmen\.$/,
+      ),
     ).toBeVisible();
     await akte.getByText('Verbleib').click();
     await expectGanzImBild(akte.getByRole('button', { name: 'Eintreffen eintragen' }));

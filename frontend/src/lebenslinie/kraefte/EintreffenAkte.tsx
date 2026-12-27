@@ -43,6 +43,7 @@ import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
 import { wahlOptionen } from './wahlOptionen';
+import { ENDGUELTIG } from './zuordnen';
 
 interface EintreffenAkteProps {
   einsatzId: number;
@@ -204,11 +205,11 @@ function EintreffenFormular({
           )}
           {isBereit && (
             <p className="ll-akte-folge">
-              {eintreffenFolge({
+              {`${eintreffenFolge({
                 als: werte.als,
                 einheiten: einheiten.length,
                 zeit: zeitKurz(jetzt, konventionen, jetzt),
-              })}
+              })}. ${ENDGUELTIG}`}
             </p>
           )}
           <Taste

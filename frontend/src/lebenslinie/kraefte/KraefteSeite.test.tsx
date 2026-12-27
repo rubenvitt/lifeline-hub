@@ -1403,7 +1403,9 @@ describe('Eintreffen im Seitenplatz', () => {
     const form = await oeffne();
     await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
     expect(
-      form.getByText(/^wird 1 Einheit im Einsatz und ETB-Eintrag, \d\d:?\d\d$/),
+      form.getByText(
+        /^wird 1 Einheit im Einsatz und ETB-Eintrag, \d\d:?\d\d\. Lässt sich nicht zurücknehmen\.$/,
+      ),
     ).toBeInTheDocument();
     await userEvent.click(form.getByText('Verbleib'));
     await userEvent.click(form.getByRole('radio', { name: 'Betreuung' }));
