@@ -2,11 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinsatzMaterial, Einheit } from '../../api/types';
+import { http } from 'msw';
+import { einsatzKeys } from '../../api/queryKeys';
 import { modulRecht } from '../../einsatz/rechte';
+import { server } from '../../test/server';
 import { rechteFuer } from '../../test/rechte';
 import { checkSchreibweg } from './akteFaelle';
 import {
   akte,
+  API,
   clearStand,
   druecke,
   klappe,
@@ -323,4 +327,19 @@ describe('Material in der Akte', () => {
     expect(await ort('in der Einheit')).toHaveTextContent('Trage, Desinfektion nötig');
     expect(within(a).queryByRole('button', { name: /^Trage/ })).toBeNull();
   });
+});
+
+it('ein eigener Schritt am Material macht den Stand der Tafel nicht jünger', async () => {
+  renderSeite();
+  const a = await akte();
+  const listenStand = () => stand.client.getQueryState(einsatzKeys.material(7))!;
+  const vorher = listenStand().dataUpdatedAt;
+  server.use(http.get(`${API}/material`, () => new Promise<never>(() => {})));
+  await waehle(a, 'Trage', 'defekt');
+  await waitFor(() =>
+    expect(listenStand().data).toContainEqual(
+      expect.objectContaining({ id: 40, status: 'defekt' }),
+    ),
+  );
+  expect(listenStand().dataUpdatedAt).toBe(vorher);
 });

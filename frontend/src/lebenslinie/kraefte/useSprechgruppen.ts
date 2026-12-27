@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { loeseEinheitSprechgruppe, ordneEinheitSprechgruppeZu } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
+import { setLokal } from '../../api/serverStand';
 import { legeEinsatzSprechgruppeAn } from '../../api/sprechgruppen';
 import type { Betriebsart, Einheit, Sprechgruppe } from '../../api/types';
 import type { AngabenLage } from './AkteAngabe';
@@ -30,8 +31,8 @@ export function useSprechgruppen({
       einheit.id,
       s.id,
     );
-    queryClient.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
-      alt?.map((e) => {
+    setLokal<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
+      alt.map((e) => {
         if (e.id !== einheit.id) return e;
         const ohne = e.sprechgruppen.filter((x) => x.id !== s.id);
         return { ...e, sprechgruppen: soll ? [...ohne, s] : ohne };
@@ -75,9 +76,10 @@ export function useSprechgruppen({
         betrifft: () => [sache],
         send: async () => {
           const neu = await legeEinsatzSprechgruppeAn(einsatzId, { bezeichnung, betriebsart });
-          queryClient.setQueryData<Sprechgruppe[]>(einsatzKeys.sprechgruppen(einsatzId), (alt) =>
-            alt ? [...alt, neu] : alt,
-          );
+          setLokal<Sprechgruppe[]>(queryClient, einsatzKeys.sprechgruppen(einsatzId), (alt) => [
+            ...alt,
+            neu,
+          ]);
           sache = sacheVon(neu);
           // Zurück bliebe die angelegte Sprechgruppe im Einsatz stehen.
           await set(neu, true);

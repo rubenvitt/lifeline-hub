@@ -4,6 +4,7 @@ import { isVeraltet } from '../../api/client';
 import { listeFahrzeugStatus } from '../../api/fahrzeugStatus';
 import { listeEinheiten, setzeEinheitStatus } from '../../api/einheiten';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import { setLokal } from '../../api/serverStand';
 import type { Einheit, EinsatzFahrzeug } from '../../api/types';
 import {
   fmsStatusOptionen,
@@ -213,8 +214,8 @@ export function EinheitStatus({
 
   const save = async (neu: number | null, erwartet: number | null) => {
     const antwort = await setzeEinheitStatus(einsatzId, einheit.id, neu, erwartet);
-    queryClient.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
-      alt?.map((e) => (e.id === antwort.id ? ohneBeleg(antwort) : e)),
+    setLokal<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
+      alt.map((e) => (e.id === antwort.id ? ohneBeleg(antwort) : e)),
     );
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });

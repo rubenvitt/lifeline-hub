@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { isVeraltet } from '../../api/client';
 import { listeEinheiten } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
+import { setLokal } from '../../api/serverStand';
 import type { Einheit } from '../../api/types';
 import { praesenzSatz, usePraesenzAnderer, type PraesenzSchluessel } from '../../live/praesenz';
 import { usePraesenzMelden } from '../../live/usePraesenzMelden';
@@ -102,8 +103,8 @@ export function AkteAngabe({
   const send = async (neu: string | null, gesehen: string | null) => {
     try {
       const antwort = await save(neu, gesehen);
-      queryClient.setQueryData<Einheit[]>(queryKey, (alt) =>
-        alt?.map((e) => (e.id === antwort.id ? antwort : e)),
+      setLokal<Einheit[]>(queryClient, queryKey, (alt) =>
+        alt.map((e) => (e.id === antwort.id ? antwort : e)),
       );
       void reload();
     } catch (e) {
