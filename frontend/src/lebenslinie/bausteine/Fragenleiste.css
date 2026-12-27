@@ -1,5 +1,6 @@
 /* Fragenleiste (Regeln 6, 7, 9 und 26): bricht um, rollt nie. Mit der Maus stoßen die Fragen
-   aneinander, sonst halten sie den Abstand der Hand. */
+   aneinander, sonst halten sie den Abstand der Hand. Grundform ist die kurze am Handy, die mit allen
+   Fragen steht am Ende. */
 .ll-fragen {
   container-type: inline-size;
   min-width: 0;
@@ -12,11 +13,20 @@
   gap: var(--ll-a);
 }
 
+/* Suche und „Alle Fragen“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
+   bleibt die Taste unter dem Daumen. */
 .ll-fragen-gruppe {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
+  order: 1;
   gap: var(--ll-a);
   min-width: 0;
+}
+
+.ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))),
+.ll-fragen-platz[data-weitere] {
+  display: none;
 }
 
 .ll[data-hand='maus'] .ll-fragen-gruppe {
@@ -82,17 +92,13 @@
   width: 1ch;
 }
 
-.ll-fragen-alle {
-  display: none;
-}
-
 .ll-fragen-suche {
   display: flex;
-  flex: 1 1 13em;
+  flex: 1 1 0;
   align-items: flex-end;
+  order: -1;
   gap: 0.6em;
   min-width: 0;
-  max-width: 40em;
 }
 
 /* Das Etikett steht immer neben dem Feld: Dort kostet es keine Höhe. */
@@ -112,66 +118,39 @@
   min-height: var(--ll-ziel);
 }
 
-@container (max-width: 559.98px) {
-  .ll-fragen-platz[data-weitere] {
-    display: none;
-  }
-
-  /* Suche und „Alle Fragen“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
-     bleibt die Taste unter dem Daumen. */
-  .ll-fragen-gruppe {
-    order: 1;
-    flex: 1 1 100%;
-  }
-
-  .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
-    display: none;
-  }
-
-  .ll-fragen-alle {
-    display: block;
-  }
-
-  .ll-fragen-suche {
-    order: -1;
-    flex: 1 1 0;
-    max-width: none;
-  }
-
-  /* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Alle Fragen“ steht. */
-  .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
-  .ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
-    display: none;
-  }
+/* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Alle Fragen“ steht. */
+.ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
+.ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
+  display: none;
 }
 
-/* Am queren Handy ebenso: Es ist breit, aber zwei Reihen Fragen nähmen der Liste ihre Höhe. */
-@media (max-height: 500px) {
-  .ll-fragen-platz[data-weitere] {
-    display: none;
-  }
+/* Alle Fragen auf einmal, wo Platz ist. Das quere Handy ist breit, aber zwei Reihen Fragen nähmen der
+   Liste dort ihre Höhe. */
+@media (min-height: 500.02px) {
+  @container (min-width: 560px) {
+    .ll-fragen-gruppe,
+    .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
+      display: flex;
+      flex: initial;
+      order: initial;
+    }
 
-  .ll-fragen-gruppe {
-    order: 1;
-    flex: 1 1 100%;
-  }
+    .ll-fragen-platz[data-weitere] {
+      display: inline-flex;
+    }
 
-  .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
-    display: none;
-  }
+    .ll-fragen-alle {
+      display: none;
+    }
 
-  .ll-fragen-alle {
-    display: block;
-  }
+    .ll-fragen-suche {
+      flex: 1 1 13em;
+      order: initial;
+      max-width: 40em;
+    }
 
-  .ll-fragen-suche {
-    order: -1;
-    flex: 1 1 0;
-    max-width: none;
-  }
-
-  .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
-  .ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
-    display: none;
+    .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis {
+      display: flex;
+    }
   }
 }
