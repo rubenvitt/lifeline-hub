@@ -358,18 +358,51 @@ const showTastatur = (page: Page, hoehe: number) =>
     vv.dispatchEvent(new Event('resize'));
   }, hoehe);
 
-for (const [s, tastatur] of [
-  [schirm(390, 844, 'hand'), 336],
-  [schirm(390, 844, 'handschuh', 'nacht'), 336],
-  [schirm(360, 640, 'hand', 'daemmerung'), 260],
-  [schirm(844, 390, 'hand'), 190],
-] as const)
-  test(`Tastatur offen: Feld, Grund und Haupttaste stehen über ihr, zu springt nichts: ${nameVon(s)}`, async ({
+const mockAlarm = (page: Page) =>
+  page.route(`**/api/incidents/${einsatz}/alarms`, (route) =>
+    route.fulfill({
+      json: {
+        entries: [
+          {
+            notification: {
+              id: 1,
+              einsatz_id: Number(einsatz),
+              art: 'sofortmeldung',
+              stufe: 'alarm',
+              bezug_typ: 'meldung',
+              bezug_id: 9001,
+              erstellt_at: '2026-01-01 08:00:00',
+              titel: 'Sofortmeldung',
+              detail: 'UHS Turnhalle: Material kritisch',
+              pfad: `/einsaetze/${einsatz}/meldungen/9001`,
+            },
+            older_unseen_ids: [],
+            takeover_references: [],
+          },
+        ],
+        total: 1,
+        unseen: 1,
+      },
+    }),
+  );
+
+for (const { s, tastatur, mitAlarm = false } of [
+  { s: schirm(390, 844, 'hand'), tastatur: 336 },
+  { s: schirm(390, 844, 'hand'), tastatur: 336, mitAlarm: true },
+  { s: schirm(390, 844, 'handschuh', 'nacht'), tastatur: 336 },
+  { s: schirm(390, 844, 'handschuh', 'nacht'), tastatur: 336, mitAlarm: true },
+  { s: schirm(360, 640, 'hand', 'daemmerung'), tastatur: 260 },
+  { s: schirm(844, 390, 'hand'), tastatur: 190 },
+])
+  test(`Tastatur offen: Feld, Grund und Haupttaste stehen über ihr, zu springt nichts: ${nameVon(s)}${mitAlarm ? ', mit Alarm' : ''}`, async ({
     page,
   }) => {
     await mockTastatur(page);
+    if (mitAlarm) await mockAlarm(page);
     await open(page, s, `?rueckmeldung=${trupp}`);
     const akte = akteVon(page);
+    const alarm = page.locator('.ll-rahmen-oben').getByText('UHS Turnhalle: Material kritisch');
+    await expect(alarm).toHaveCount(mitAlarm ? 1 : 0);
     await expect(hauptVon(page)).toBeVisible();
     await showTastatur(page, 0);
     const kante = s.hoehe - tastatur;
@@ -389,15 +422,19 @@ for (const [s, tastatur] of [
     const grund = akte.getByRole('alert').filter({ hasText: 'Zeit nicht lesbar' });
     await expect(grund).toBeVisible();
     await expect(zeit).toBeFocused();
-    const oben = (await kasten(page.locator('.ll-rahmen-oben'))).unten;
-    for (const ziel of [zeit, grund, hauptVon(page)])
+    // Feld und Grund zwischen Kopf und Fuß der Akte, die Taste über der Tastatur.
+    for (const ziel of [zeit, grund])
       await expect
         .poll(async () => {
-          const k = await kasten(ziel);
-          return k.y >= oben - 1 && k.unten <= kante + 1;
+          const [k, platz] = [await kasten(ziel), await kasten(inhalt)];
+          return k.y >= platz.y - 1 && k.unten <= platz.unten + 1;
         })
         .toBe(true);
-    await expect(page.locator('.ll-rahmen-oben')).toBeVisible();
+    expect((await kasten(inhalt)).y).toBeGreaterThanOrEqual(
+      (await kasten(page.locator('.ll-rahmen-oben'))).unten - 1,
+    );
+    expect((await kasten(hauptVon(page))).unten).toBeLessThanOrEqual(kante + 1);
+    if (mitAlarm) await expect(alarm).toBeInViewport({ ratio: 0.9 });
     // Eine Taste, die den Fokus nimmt, rückt nicht unter dem Finger weg.
     const mitTastatur = (await stand()).haupt;
     await hauptVon(page).focus();
@@ -407,6 +444,23 @@ for (const [s, tastatur] of [
     await showTastatur(page, 0);
     await expect.poll(async () => (await stand()).haupt).toEqual(vorher.haupt);
     expect((await stand()).kopf).toEqual(vorher.kopf);
+  });
+
+for (const s of [schirm(390, 844, 'handschuh'), schirm(1280, 800, 'handschuh')])
+  test(`„Weitere Qualifikation“ sagt vor der Auswahl, was sie bewirkt: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s, `?einheit=${trupp}`);
+    const akte = akteVon(page);
+    await akte.locator('summary').filter({ hasText: 'Angaben' }).click();
+    await akte.getByRole('button', { name: /^Weitere Qualifikation/ }).click();
+    const wahl = akte.getByRole('radiogroup', { name: 'Weitere Qualifikation' });
+    await expect(wahl.getByRole('radio').first()).toBeVisible();
+    const satz = akte.getByText('Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.');
+    await expect(satz).toBeInViewport({ ratio: 0.99 });
+    expect((await kasten(satz)).unten).toBeLessThanOrEqual(
+      (await kasten(wahl.getByRole('radio').first())).y,
+    );
   });
 
 test('Browser-Zurück schließt das Formular am Handy, und der Entwurf steht beim Öffnen wieder da', async ({
