@@ -98,9 +98,12 @@ describe('Rueckfrage', () => {
       await userEvent.click(taste('Nord auflösen'));
       rerender(mitFolge(FOLGE));
       rerender(mitFolge(FOLGE));
+      // Zuletzt je der Weg zurück: Passt nicht beides ins Bild, steht er da.
       expect(gerueckt).toEqual([
         'Nord auflösen? Folge wird geladen.Nord auflösen',
+        'Nord auflösenBehalten',
         `Nord auflösen? ${FOLGE}Nord auflösen`,
+        'Nord auflösenBehalten',
       ]);
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
