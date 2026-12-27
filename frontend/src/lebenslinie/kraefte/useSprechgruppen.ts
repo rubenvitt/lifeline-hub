@@ -22,6 +22,7 @@ export function useSprechgruppen({
   const reload = useReload(einsatzId);
   const { run, gruende } = useHandlung(wege, onSenden);
   const weg = funkWeg(einheit.id);
+  const sacheVon = (s: Sprechgruppe) => `${weg}-gruppe-${s.id}`;
 
   const set = async (s: Sprechgruppe, soll: boolean) => {
     await (soll ? ordneEinheitSprechgruppeZu : loeseEinheitSprechgruppe)(
@@ -44,41 +45,43 @@ export function useSprechgruppen({
       text: soll ? `${s.bezeichnung} zugeordnet` : `${s.bezeichnung} gelöst`,
       gilt: ({ einheit: get }) =>
         get(einheit.id)?.sprechgruppen.some((x) => x.id === s.id) === soll,
+      betrifft: [sacheVon(s)],
       zuruecknehmen: () => set(s, !soll),
     });
   };
 
+  const wechsle = (s: Sprechgruppe, soll: boolean) =>
+    run({
+      vorgang: sacheVon(s),
+      sachen: [weg],
+      betrifft: () => [sacheVon(s)],
+      send: () => tu(s, soll),
+      scheitert: `${s.bezeichnung} nicht ${soll ? 'zugeordnet' : 'gelöst'}`,
+    });
+
   return {
     laeuft: wege.isBelegt(weg),
     gruende,
-    add: (s: Sprechgruppe) =>
-      run({
-        vorgang: `sprechgruppe-${s.id}`,
-        sachen: [weg],
-        send: () => tu(s, true),
-        scheitert: `${s.bezeichnung} nicht zugeordnet`,
-      }),
-    remove: (s: Sprechgruppe) =>
-      run({
-        vorgang: `sprechgruppe-${s.id}`,
-        sachen: [weg],
-        send: () => tu(s, false),
-        scheitert: `${s.bezeichnung} nicht gelöst`,
-      }),
+    add: (s: Sprechgruppe) => wechsle(s, true),
+    remove: (s: Sprechgruppe) => wechsle(s, false),
     /** Legt sie im Einsatz an und ordnet sie zu. Scheitert nur das Zweite, steht sie danach zur Wahl. */
-    create: (bezeichnung: string, betriebsart: Betriebsart) =>
-      run({
-        vorgang: `sprechgruppe-neu`,
+    create: (bezeichnung: string, betriebsart: Betriebsart) => {
+      let sache = `${weg}-neu-${bezeichnung}`;
+      return run({
+        vorgang: sache,
         sachen: [weg],
+        betrifft: () => [sache],
         send: async () => {
           const neu = await legeEinsatzSprechgruppeAn(einsatzId, { bezeichnung, betriebsart });
           queryClient.setQueryData<Sprechgruppe[]>(einsatzKeys.sprechgruppen(einsatzId), (alt) =>
             alt ? [...alt, neu] : alt,
           );
+          sache = sacheVon(neu);
           await tu(neu, true);
         },
         scheitert: `${bezeichnung} nicht zugeordnet`,
-      }),
+      });
+    },
   };
 }
 

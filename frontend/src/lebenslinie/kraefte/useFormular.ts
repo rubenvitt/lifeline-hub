@@ -1,6 +1,13 @@
 import { useContext, useEffect, useRef } from 'react';
 import { fehlerText, isVeraltet } from '../../api/client';
-import { AngabeKonflikt, useAblehnungen, useHoldQuittung, useIsBelegt } from '../bausteine';
+import {
+  AngabeKonflikt,
+  isGedeckt,
+  useAblehnungen,
+  useHoldQuittung,
+  useIsBelegt,
+  type SachenMarke,
+} from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
@@ -13,7 +20,15 @@ interface Sendung {
   send: () => Promise<void>;
   /** Was im Rahmen steht, wenn die Akte es nicht mehr zeigen kann; dort fehlt, worum es geht. */
   ablehnung: (grund: string) => string;
+  /**
+   * Um wessen Zustand es geht: „person-5“. Gelingt daran etwas, ist überholt, was davor daran
+   * scheiterte, gleich an welcher Akte und über welchen Weg. Gefragt wird vor dem Senden und mit dem
+   * Ergebnis noch einmal: Dazwischen kann entstanden sein, was es davor nicht gab.
+   */
+  betrifft?: () => readonly string[];
 }
+
+const nichts = (): readonly string[] => [];
 
 /** Ein Schreibweg der Akte. Lehnt mit dem Fehler ab: Ihn zeigt auch, wer sendet. */
 export type Senden = (sendung: Sendung) => Promise<void>;
@@ -38,7 +53,7 @@ export function useFormular({
   isTippbereit?: boolean;
 }) {
   const flaeche = useRef<HTMLDivElement>(null);
-  const { melde, raeume, openForm } = useAblehnungen();
+  const { melde, raeume, openForm, merke, meldeGelungen, isUeberholt } = useAblehnungen();
   const hold = useHoldQuittung();
   const isBelegt = useIsBelegt();
   const { hand } = useUmstaende();
@@ -47,7 +62,10 @@ export function useFormular({
   const isZuSehen = useRef(false);
   /** Je Vorgang, was im offenen Formular ankam und dort steht. `gelesen` in ms, gezählt bis `um`. */
   const letzte = useRef(
-    new Map<string | undefined, { text: string; gelesen: number; um: number }>(),
+    new Map<
+      string | undefined,
+      { text: string; gelesen: number; um: number; marke: SachenMarke }
+    >(),
   );
   const zaehleLesezeit = () => {
     const jetzt = performance.now();
@@ -70,8 +88,8 @@ export function useFormular({
       closeForm();
       // Kam sie, als jemand gerade schloss, oder nur hinter den Alarmen, hat sie niemand gelesen.
       zaehleLesezeit();
-      angekommen.forEach(({ text, gelesen }, vorgang) => {
-        if (gelesen < LESEZEIT_MS) melde({ text, ziel, vorgang });
+      angekommen.forEach(({ text, gelesen, marke }, vorgang) => {
+        if (gelesen < LESEZEIT_MS && !isUeberholt(marke)) melde({ text, ziel, vorgang, marke });
       });
       angekommen.clear();
     };
@@ -99,15 +117,19 @@ export function useFormular({
 
   // `vorgang` nennt, wer in der Akte schreibt, wenn sie mehr als einen Weg hat.
   /** Vor jedem Senden: Ab jetzt zählt nur dessen Antwort, nicht die Ablehnung davor. */
-  const beginSenden = (vorgang?: string) => {
+  const beginSenden = (vorgang?: string, sachen: readonly string[] = []) => {
     letzte.current.delete(vorgang);
+    letzte.current.forEach(({ marke }, anderer) => {
+      if (isGedeckt(marke, sachen)) letzte.current.delete(anderer);
+    });
   };
   /** Es ist eingetragen: Auch im Rahmen steht nicht länger das Gegenteil. */
   const meldeErfolg = (vorgang?: string) => raeume(ziel, vorgang);
   /** Wer die Akte geschlossen hat, sähe die Ablehnung in ihr nicht: Sie steht dann im Rahmen. */
-  const meldeAblehnung = (text: string, vorgang?: string) => {
-    if (!isOffen.current) return melde({ text, ziel, vorgang });
-    letzte.current.set(vorgang, { text, gelesen: 0, um: performance.now() });
+  const meldeAblehnung = (text: string, vorgang?: string, sachen: readonly string[] = []) => {
+    const marke = merke(sachen);
+    if (!isOffen.current) return melde({ text, ziel, vorgang, marke });
+    letzte.current.set(vorgang, { text, gelesen: 0, um: performance.now(), marke });
     // Jetzt steht sie hier; im Rahmen wäre es dieselbe noch einmal oder eine überholte.
     raeume(ziel, vorgang);
   };
@@ -127,15 +149,17 @@ export function useFormular({
     }
   };
   const isUnterwegs = isBelegt(ziel);
-  const senden: Senden = async ({ vorgang, send, ablehnung }) => {
-    beginSenden(vorgang);
+  const senden: Senden = async ({ vorgang, send, ablehnung, betrifft = nichts }) => {
+    beginSenden(vorgang, betrifft());
     try {
       await send();
       meldeErfolg(vorgang);
+      meldeGelungen(betrifft());
     } catch (e) {
       // Bei einem Konflikt steht in der Akte, wer was gesetzt hat; dorthin führt „Öffnen“.
       const isFremd = e instanceof AngabeKonflikt || isVeraltet(e);
-      meldeAblehnung(ablehnung(isFremd ? 'inzwischen geändert' : fehlerText(e)), vorgang);
+      const grund = isFremd ? 'inzwischen geändert' : fehlerText(e);
+      meldeAblehnung(ablehnung(grund), vorgang, betrifft());
       throw e;
     }
   };

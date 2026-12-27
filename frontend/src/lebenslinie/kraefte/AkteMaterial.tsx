@@ -15,6 +15,7 @@ import {
   restVon,
   toOrtValue,
 } from '../../kraefte/materialPosten';
+import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
 import { Angabe, Feld, Klappe, Taste, Wahl } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
@@ -73,6 +74,18 @@ function Posten({
   schritte: MaterialSchritte;
 }) {
   const rest = restVon(p);
+  const laeuft = schritte.isBelegt(p);
+  /**
+   * Je Menge eine Kennung, bis eine Ausgabe gelingt: Ein zweiter Versuch ist dieselbe Ausgabe, auch wenn
+   * das Feld dazwischen zuging.
+   */
+  const kennungen = useRef(new Map<number, string>());
+  const issue = async (menge: number) => {
+    const clientId = kennungen.current.get(menge) ?? neueClientId();
+    kennungen.current.set(menge, clientId);
+    await schritte.issue(p, menge, clientId);
+    kennungen.current.clear();
+  };
   return (
     <li data-posten={p.id}>
       <Angabe
@@ -80,7 +93,7 @@ function Posten({
         wert={p.status}
         anzeige={standText(p)}
         gesperrt={gesperrt}
-        laeuft={schritte.laeuft}
+        laeuft={laeuft}
         optionen={[
           ...materialStatusOptionen(p.art).map((s) => ({
             wert: s as string,
@@ -99,9 +112,9 @@ function Posten({
           wert={null}
           anzeige="Menge eintragen"
           gesperrt={gesperrt}
-          laeuft={schritte.laeuft}
+          laeuft={laeuft}
           pruefe={(neu) => (toMenge(neu, rest) ? undefined : `Eine Zahl von 1 bis ${rest}`)}
-          onUebernehmen={(neu) => schritte.issue(p, toMenge(neu, rest)!)}
+          onUebernehmen={(neu) => issue(toMenge(neu, rest)!)}
         />
       )}
     </li>
@@ -125,9 +138,13 @@ function MaterialZuordnen({
   const flaeche = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
   const [alle, setAlle] = useState(false);
-  const [wahl, setWahl] = useState<{ id: number | null; menge: string; art: MaterialArt } | null>(
-    null,
-  );
+  const [wahl, setWahl] = useState<{
+    /** `null` für einen, den es noch nicht gibt. */
+    id: number | null;
+    name: string;
+    menge: string;
+    art: MaterialArt;
+  } | null>(null);
   /** Wohin es kann: überall bei der Einheit, wo es nicht schon liegt. */
   const moeglich = (p?: EinsatzMaterial) =>
     ziele.filter((z) => !p || toOrtValue(ortVon(p)) !== toOrtValue(z.ort));
@@ -151,9 +168,16 @@ function MaterialZuordnen({
   }, [isSuche]);
 
   if (wahl) {
-    const posten = material.find((p) => p.id === wahl.id);
-    const name = posten?.bezeichnung ?? text.trim();
-    const isTeilbar = posten ? hoechsteTeilmenge(posten) > 0 : wahl.art === 'verbrauchsgut';
+    const isNeu = wahl.id === null;
+    const posten = filterAktive(material).find((p) => p.id === wahl.id);
+    // Ein gewählter, der inzwischen weg ist, wird nicht zu einem neuen gleichen Namens.
+    const weg = isNeu || posten ? undefined : 'nicht mehr im Einsatz';
+    const name = posten?.bezeichnung ?? wahl.name;
+    const laeuft = posten ? schritte.isBelegt(posten) : schritte.laeuft;
+    const taste = `${name} ${isNeu ? 'anlegen' : 'zuordnen'}`;
+    const isTeilbar = posten
+      ? hoechsteTeilmenge(posten) > 0
+      : isNeu && wahl.art === 'verbrauchsgut';
     const rest = posten && posten.menge - posten.ausgegeben;
     const menge = isTeilbar ? toMenge(wahl.menge, posten?.menge) : (posten?.menge ?? 1);
     // Ausgegebenes lässt sich nicht teilen: ganz oder höchstens, was übrig ist.
@@ -161,7 +185,7 @@ function MaterialZuordnen({
       menge !== null && (!posten || menge === posten.menge || menge <= hoechsteTeilmenge(posten));
     const orte = moeglich(posten);
     const tu = async (ziel: MaterialZiel) => {
-      if (!isMoeglich) return;
+      if (!isMoeglich || weg) return;
       const ging = posten
         ? await schritte.zuordnen(posten, menge, ziel)
         : await schritte.create({ bezeichnung: name, art: wahl.art, menge }, ziel);
@@ -174,12 +198,12 @@ function MaterialZuordnen({
         {posten && ortVon(posten) && (
           <p className="ll-akte-satz">{`${name} kommt von ${wo(posten)}.`}</p>
         )}
-        {!posten && (
+        {isNeu && (
           <Wahl
             name={`Was ist ${name}?`}
             wert={wahl.art}
             ohneEntwurf
-            laeuft={schritte.laeuft}
+            laeuft={laeuft}
             optionen={ART_OPTIONEN.map((o) => ({ wert: o.wert, text: o.label }))}
             onWahl={(art) => setWahl({ ...wahl, art })}
           />
@@ -190,7 +214,7 @@ function MaterialZuordnen({
             art="zahl"
             wert={wahl.menge}
             ohneEntwurf
-            laeuft={schritte.laeuft}
+            laeuft={laeuft}
             fehler={
               isMoeglich
                 ? undefined
@@ -204,16 +228,16 @@ function MaterialZuordnen({
           />
         )}
         {orte.length === 1 ? (
-          <Taste laeuft={schritte.laeuft} onClick={() => void tu(orte[0])}>
-            {`${name} ${posten ? 'zuordnen' : 'anlegen'}`}
+          <Taste gesperrt={weg} laeuft={laeuft} onClick={() => void tu(orte[0])}>
+            {taste}
           </Taste>
         ) : (
           <Wahl<number | undefined>
-            name={`${name} ${posten ? 'zuordnen' : 'anlegen'}`}
+            name={taste}
             wert={undefined}
             ohneEntwurf
-            laeuft={schritte.laeuft}
-            optionen={orte.map((z, i) => ({ wert: i, text: z.text }))}
+            laeuft={laeuft}
+            optionen={orte.map((z, i) => ({ wert: i, text: z.text, gesperrt: weg }))}
             onWahl={(i) => void tu(orte[i!])}
           />
         )}
@@ -223,10 +247,15 @@ function MaterialZuordnen({
       </div>
     );
   }
-  const waehle = (p: EinsatzMaterial | null) =>
-    setWahl({ id: p?.id ?? null, menge: String(p?.menge ?? 1), art: p?.art ?? 'geraet' });
-  const MEHR = 8;
   const neu = text.trim().slice(0, MATERIAL_ADHOC_TEXT_MAX);
+  const waehle = (p: EinsatzMaterial | null) =>
+    setWahl({
+      id: p?.id ?? null,
+      name: p?.bezeichnung ?? neu,
+      menge: String(p?.menge ?? 1),
+      art: p?.art ?? 'geraet',
+    });
+  const MEHR = 8;
   return (
     <div ref={flaeche} className="ll-zuordnen" data-dran>
       <Feld name="Material suchen" wert={text} ohneEntwurf onWert={setText} />

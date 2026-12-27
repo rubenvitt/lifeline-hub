@@ -147,6 +147,7 @@ export function FahrzeugStatus({
             onUeberholt(fahrzeugWeg(q.id));
           },
           gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(q.id)?.status_id === q.beleg.status_id,
+          betrifft: [fahrzeugWeg(q.id)],
         });
       },
     },
@@ -178,6 +179,7 @@ export function FahrzeugStatus({
                 if (fehler) throw fehler;
               }),
             ablehnung: (warum) => `${einheit}, ${f.funkrufname}: ${warum}`,
+            betrifft: () => [fahrzeugWeg(f.id)],
           })
         }
       />
@@ -223,6 +225,7 @@ export function EinheitStatus({
       },
       gilt: (gezeigt) =>
         (gezeigt.einheit(q.id)?.status?.status?.status_id ?? null) === (q.beleg.status_id ?? null),
+      betrifft: [handWeg(einheit.id)],
     });
   };
   const send = async (neu: number | null, gesehen: number | null) => {
@@ -273,6 +276,7 @@ export function EinheitStatus({
                 send(neu === KEIN_HANDSTATUS ? null : neu, toId(gesehen)),
               ),
             ablehnung: (warum) => `${name}, Stand: ${warum}`,
+            betrifft: () => [handWeg(einheit.id)],
           });
         }}
       />

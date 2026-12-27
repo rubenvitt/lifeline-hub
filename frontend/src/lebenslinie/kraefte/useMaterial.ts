@@ -9,7 +9,12 @@ import {
   updateDisposition,
 } from '../../api/einsatzMaterial';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { EinsatzMaterial, MaterialArt, MaterialStatus } from '../../api/types';
+import type {
+  EinsatzFahrzeug,
+  EinsatzMaterial,
+  MaterialArt,
+  MaterialStatus,
+} from '../../api/types';
 import {
   ortPatch,
   ortSpalten,
@@ -49,7 +54,7 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
   const queryClient = useQueryClient();
   const melde = useQuittung();
   const reload = useReload(einsatzId);
-  const { run, gruende } = useHandlung(wege, onSenden);
+  const { run, laeuftAn, gruende } = useHandlung(wege, onSenden);
   const weg = materialWeg(einheitId);
   const key = einsatzKeys.material(einsatzId);
   /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. */
@@ -81,11 +86,37 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
     if (p && isGewollt(p)) return;
     throw new ApiError(409, p ? `inzwischen ${text(p)}` : 'inzwischen nicht im Einsatz');
   };
-  const tu = (p: { id: number }, scheitert: string, send: () => Promise<void>) =>
-    run({ vorgang: postenWeg(p.id), sachen: [weg, postenWeg(p.id)], send, scheitert });
+  /** Die Einheit, bei der ein Ort liegt; auch die Beladung ihrer Fahrzeuge gehört dazu. */
+  const einheitVon = (ort: MaterialOrtRef | null) => {
+    if (ort?.art === 'einheit') return ort.id;
+    if (ort?.art !== 'fahrzeug') return null;
+    const fahrzeuge = queryClient.getQueryData<EinsatzFahrzeug[]>(einsatzKeys.fahrzeuge(einsatzId));
+    return fahrzeuge?.find((f) => f.id === ort.id)?.einheit_id ?? null;
+  };
+  /** Woran ein Schritt am Posten etwas ändert, auch an der Einheit, der er ihn nimmt. */
+  const sachenVon = (p: EinsatzMaterial) => {
+    const von = einheitVon(ortVon(p));
+    return [weg, postenWeg(p.id), ...(von === null ? [] : [materialWeg(von)])];
+  };
+  /** Status, Ort und Ausgabe eines Postens sind drei Sachen: Eine gelingt, die andere scheiterte. */
+  const sacheVon = (p: EinsatzMaterial, was: 'status' | 'ort' | 'ausgabe') =>
+    `${postenWeg(p.id)}-${was}`;
+  const tu = (
+    p: EinsatzMaterial,
+    was: 'status' | 'ort',
+    scheitert: string,
+    send: () => Promise<void>,
+  ) =>
+    run({
+      vorgang: sacheVon(p, was),
+      sachen: sachenVon(p),
+      betrifft: () => [sacheVon(p, was)],
+      send,
+      scheitert,
+    });
 
   const setStatus = (p: EinsatzMaterial, status: MaterialStatus) =>
-    tu(p, `${p.bezeichnung}: Status nicht geändert`, async () => {
+    tu(p, 'status', `${p.bezeichnung}: Status nicht geändert`, async () => {
       try {
         const antwort = await updateDisposition(
           einsatzId,
@@ -99,10 +130,10 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         wege.add(weg, {
           text: `${p.bezeichnung}: ${materialStatus[p.status].label} → ${materialStatus[status].label}`,
           gilt: ({ material }) => !material || material(p.id)?.status === status,
-          zuruecknehmen: () =>
-            wege.track(postenWeg(p.id), async () =>
-              set(await nimmMaterialStatuswechselZurueck(einsatzId, p.id, beleg)),
-            ),
+          sachen: sachenVon(p),
+          betrifft: [sacheVon(p, 'status')],
+          zuruecknehmen: async () =>
+            set(await nimmMaterialStatuswechselZurueck(einsatzId, p.id, beleg)),
         });
       } catch (e) {
         await check(
@@ -138,18 +169,23 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         const jetzt = material?.(p.id);
         return !material || (jetzt !== undefined && isDort(jetzt, ziel));
       },
-      zuruecknehmen: () => wege.track(postenWeg(p.id), async () => set(await move(von, ziel))),
+      sachen: sachenVon(p),
+      betrifft: [sacheVon(p, 'ort')],
+      zuruecknehmen: async () => set(await move(von, ziel)),
     });
   };
   return {
+    /** Am Material dieser Einheit läuft ein Schritt. */
     laeuft: wege.isBelegt(weg),
+    /** Hält gerade etwas einen Schritt an diesem Posten auf? Damit sind seine Tasten gesperrt. */
+    isBelegt: (p: EinsatzMaterial) => laeuftAn(sachenVon(p)),
     gruende,
     setStatus,
     loese: (p: EinsatzMaterial) =>
-      tu(p, `${p.bezeichnung} nicht gelöst`, () => setOrt(p, null, 'ohne Ort')),
+      tu(p, 'ort', `${p.bezeichnung} nicht gelöst`, () => setOrt(p, null, 'ohne Ort')),
     /** Holt den Posten oder einen Teil davon an einen Ort der Einheit. */
     zuordnen: (p: EinsatzMaterial, menge: number, { ort, text }: MaterialZiel) =>
-      tu(p, `${p.bezeichnung} nicht zugeordnet`, async () => {
+      tu(p, 'ort', `${p.bezeichnung} nicht zugeordnet`, async () => {
         if (menge === p.menge) return setOrt(p, ort, text);
         set(...(await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)))));
         melde({ text: `${menge} ${p.bezeichnung} → ${text}` });
@@ -157,10 +193,12 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
     create: (
       { bezeichnung, art, menge }: { bezeichnung: string; art: MaterialArt; menge: number },
       { ort, text }: MaterialZiel,
-    ) =>
-      run({
-        vorgang: `neu-material-${einheitId}`,
+    ) => {
+      const sache = `${weg}-neu-${bezeichnung}`;
+      return run({
+        vorgang: sache,
         sachen: [weg],
+        betrifft: () => [sache],
         send: async () => {
           set(
             await disponiereAdhoc(einsatzId, { bezeichnung }, menge, {
@@ -171,30 +209,35 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
           melde({ text: `${bezeichnung} → ${text}` });
         },
         scheitert: `${bezeichnung} nicht angelegt`,
-      }),
-    /** Lehnt mit dem Grund ab: Er steht am Feld der Menge. */
-    issue: async (p: EinsatzMaterial, menge: number) => {
-      const buche = (kind: 'issue' | 'return') =>
-        bucheMaterialBewegung(einsatzId, p.id, {
-          kind,
-          quantity: menge,
-          client_id: neueClientId(),
-        });
+      });
+    },
+    /**
+     * Lehnt mit dem Grund ab: Er steht am Feld der Menge. Ging nur die Antwort verloren, bucht der
+     * zweite Druck mit derselben `clientId` nicht noch einmal; der Server erkennt sie wieder.
+     */
+    issue: async (p: EinsatzMaterial, menge: number, clientId: string) => {
+      const buche = (kind: 'issue' | 'return', client_id: string) =>
+        bucheMaterialBewegung(einsatzId, p.id, { kind, quantity: menge, client_id });
+      const sachen = sachenVon(p);
+      const betrifft = [sacheVon(p, 'ausgabe')];
       await onSenden({
-        vorgang: `ausgabe-${p.id}`,
+        vorgang: betrifft[0],
+        betrifft: () => betrifft,
         send: () =>
-          wege.track([weg, postenWeg(p.id)], async () => {
-            await buche('issue');
+          wege.track(sachen, async () => {
+            await buche('issue', clientId);
             await reload();
+            const zurueckId = neueClientId();
             wege.add(weg, {
               text: `${menge} ${p.bezeichnung} ausgegeben`,
               // Zurück geht eine Menge, kein Stand: Was andere dazwischen buchen, bleibt.
               gilt: () => true,
-              zuruecknehmen: () =>
-                wege.track(postenWeg(p.id), async () => {
-                  await buche('return');
-                  void reload();
-                }),
+              sachen,
+              betrifft,
+              zuruecknehmen: async () => {
+                await buche('return', zurueckId);
+                void reload();
+              },
             });
           }),
         ablehnung: (grund) => `${p.bezeichnung} nicht ausgegeben: ${grund}`,

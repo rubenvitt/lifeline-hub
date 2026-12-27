@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useFokusZurueck } from './fokusZurueck';
 import { Taste } from './Taste';
@@ -21,7 +22,30 @@ interface AblehnungAngaben {
    * es eine Ablehnung; was am einen gelingt, nimmt die des anderen nicht weg.
    */
   vorgang?: string;
+  /** Woran es scheiterte: Gelingt daran später etwas, gleich über welchen Weg, geht die Ablehnung. */
+  marke?: SachenMarke;
 }
+
+/**
+ * Die Sachen eines Schritts („person-5“) und wie oft an jeder schon etwas gelungen war, als er
+ * scheiterte. Überholt ist er, sobald an jeder seitdem etwas gelang.
+ */
+export type SachenMarke = ReadonlyMap<string, number>;
+
+/** Betraf der gescheiterte Schritt nichts, was nicht auch `sachen` nennt? Dann löst deren Versuch ihn ab. */
+export const isGedeckt = (marke: SachenMarke | undefined, sachen: Iterable<string>): boolean => {
+  if (!marke || marke.size === 0) return false;
+  const alle = new Set(sachen);
+  return [...marke.keys()].every((sache) => alle.has(sache));
+};
+
+type IsUeberholt = (marke: SachenMarke | undefined) => boolean;
+const buildIsUeberholt =
+  (erfolge: RefObject<SachenMarke>): IsUeberholt =>
+  (marke) =>
+    marke !== undefined &&
+    marke.size > 0 &&
+    [...marke].every(([sache, n]) => (erfolge.current.get(sache) ?? 0) > n);
 
 const MeldeContext = createContext<{
   melde: (ablehnung: AblehnungAngaben) => void;
@@ -29,7 +53,14 @@ const MeldeContext = createContext<{
   raeume: (ziel: string, vorgang?: string) => void;
   openForm: (ziel: string) => () => void;
   isFormOpen: (ziel: string) => boolean;
+  /** Für einen Schritt, der gerade an `sachen` scheiterte. */
+  merke: (sachen: readonly string[]) => SachenMarke;
+  /** An `sachen` gelang etwas: Was davor an ihnen scheiterte, ist überholt, auch in anderen Akten. */
+  meldeGelungen: (sachen: readonly string[]) => void;
+  isUeberholt: IsUeberholt;
 } | null>(null);
+/** Dasselbe `isUeberholt` für die Anzeige: eine neue Funktion, sobald etwas gelang. */
+const UeberholtContext = createContext<IsUeberholt | null>(null);
 /** Die neueste zuletzt. */
 const ListeContext = createContext<readonly AblehnungAngaben[]>([]);
 /** Gezeigt wird immer nur sie. */
@@ -41,6 +72,8 @@ export function AblehnungProvider({ children }: { children: ReactNode }) {
   const [liste, setListe] = useState<readonly AblehnungAngaben[]>([]);
   /** Was gerade dasteht. */
   const gezeigt = useRef<AblehnungAngaben>(undefined);
+  const erfolge = useRef<SachenMarke>(new Map());
+  const [isUeberholt, setIsUeberholt] = useState(() => buildIsUeberholt(erfolge));
   useLayoutEffect(() => {
     gezeigt.current = newest(liste);
   }, [liste]);
@@ -50,7 +83,19 @@ export function AblehnungProvider({ children }: { children: ReactNode }) {
       isErledigt: (a: AblehnungAngaben) => boolean,
     ) => (alle.some(isErledigt) ? alle.filter((a) => !isErledigt(a)) : alle);
     let offen: string | undefined;
+    const isErledigt = buildIsUeberholt(erfolge);
     return {
+      isUeberholt: isErledigt,
+      merke: (sachen: readonly string[]) =>
+        new Map(sachen.map((sache) => [sache, erfolge.current.get(sache) ?? 0])),
+      meldeGelungen: (sachen: readonly string[]) => {
+        if (sachen.length === 0) return;
+        const neu = new Map(erfolge.current);
+        for (const sache of new Set(sachen)) neu.set(sache, (neu.get(sache) ?? 0) + 1);
+        erfolge.current = neu;
+        setIsUeberholt(() => buildIsUeberholt(erfolge));
+        setListe((alle) => ohne(alle, (a) => isErledigt(a.marke)));
+      },
       openForm: (ziel: string) => {
         offen = ziel;
         const gelesen = gezeigt.current;
@@ -62,7 +107,12 @@ export function AblehnungProvider({ children }: { children: ReactNode }) {
       isFormOpen: (ziel: string) => offen === ziel,
       melde: (neu: AblehnungAngaben) =>
         setListe((alle) => [
-          ...ohne(alle, (a) => a.ziel === neu.ziel && a.vorgang === neu.vorgang),
+          ...ohne(
+            alle,
+            (a) =>
+              (a.ziel === neu.ziel && a.vorgang === neu.vorgang) ||
+              isGedeckt(a.marke, neu.marke?.keys() ?? []),
+          ),
           neu,
         ]),
       raeume: (ziel: string, vorgang?: string) =>
@@ -73,7 +123,9 @@ export function AblehnungProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <MeldeContext value={meldung}>
-      <ListeContext value={liste}>{children}</ListeContext>
+      <UeberholtContext value={isUeberholt}>
+        <ListeContext value={liste}>{children}</ListeContext>
+      </UeberholtContext>
     </MeldeContext>
   );
 }
@@ -89,6 +141,14 @@ export function useAblehnungen() {
   if (!kontext)
     throw new Error('useAblehnungen muss innerhalb von <QuittungProvider> verwendet werden');
   return kontext;
+}
+
+/** Ist ein gescheiterter Schritt überholt? Wer damit zeichnet, zeichnet neu, sobald etwas gelang. */
+export function useIsUeberholt(): IsUeberholt {
+  const isUeberholt = useContext(UeberholtContext);
+  if (!isUeberholt)
+    throw new Error('useIsUeberholt muss innerhalb von <QuittungProvider> verwendet werden');
+  return isUeberholt;
 }
 
 /** Die eine Stelle der Ablehnungen: die neueste, nach „Schließen“ die nächste. */

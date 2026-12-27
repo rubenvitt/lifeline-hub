@@ -174,6 +174,7 @@ describe('Funk und Telefon', () => {
     expect(within(a).queryByRole('button', { name: /anlegen$/ })).toBeNull();
     await druecke(/^TMO 777/, a);
     expect(await knopf('777 lösen', a)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('lässt sich anrufen und anschreiben', async () => {

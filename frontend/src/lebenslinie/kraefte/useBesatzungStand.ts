@@ -46,7 +46,22 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
       ? 'nicht eingeteilt'
       : `bei ${namen.einheit(einheitId)}, ${efId == null ? 'ohne Fahrzeug' : namen.fahrzeug(efId)}`;
 
+  const einheitVon = (efId: number) =>
+    queryClient.getQueryData<EinsatzFahrzeug[]>(fahrzeuge)?.find((f) => f.id === efId)
+      ?.einheit_id ?? null;
+
   return {
+    /**
+     * Sitzt jemand mit diesem Platz auf einem Fahrzeug, das nicht zu seiner Einheit gehört? Beides
+     * zusammen setzt der Server nicht in einem Schritt.
+     */
+    isAufFremdem: ({ unit_id, vehicle_id }: PlatzierungBody) =>
+      vehicle_id !== null && (unit_id === null || einheitVon(vehicle_id) !== unit_id),
+    /** Wer auf dem Fahrzeug sitzt; `null`, solange das Personal nicht geladen oder nicht zu lesen ist. */
+    besatzungVon: (efId: number) =>
+      queryClient
+        .getQueryData<EinsatzPersonal[]>(personal)
+        ?.filter((p) => p.fahrzeug_id === efId && p.beendet_at == null) ?? null,
     setPlatz: (ids: readonly number[], platz: PlatzierungBody) =>
       updatePersonal((p) =>
         ids.includes(p.id) ? { ...p, einheit_id: platz.unit_id, fahrzeug_id: platz.vehicle_id } : p,
@@ -54,7 +69,15 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
     /** Aus der Einheit gelöst, geht das Fahrzeug allein; umgehängt nimmt es seine Besatzung mit. */
     setFahrzeug: (efId: number, von: number | null, nach: number | null) => {
       update<EinsatzFahrzeug>(fahrzeuge, (alt) =>
-        alt.map((f) => (f.id === efId ? { ...f, einheit_id: nach } : f)),
+        alt.map((f) =>
+          f.id === efId
+            ? {
+                ...f,
+                einheit_id: nach,
+                aktueller_br_id: nach === null ? f.aktueller_br_id : null,
+              }
+            : f,
+        ),
       );
       if (nach === null) return;
       const bleibt = von === null ? null : namen.fuehrer(von);

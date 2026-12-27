@@ -334,6 +334,7 @@ export function EinheitAkte({
                 void run({
                   vorgang: UEBERNEHMEN,
                   sachen: [einheitWeg(einheitId)],
+                  betrifft: () => [`uebernahme-${einheitId}`],
                   send: uebernehmen,
                   scheitert: `${name} nicht übernommen`,
                 })
@@ -391,7 +392,7 @@ export function EinheitAkte({
                   <Taste
                     key={p.id}
                     gesperrt={ohneNetz}
-                    laeuft={materialSchritte.laeuft}
+                    laeuft={materialSchritte.isBelegt(p)}
                     onClick={() => void materialSchritte.setStatus(p, 'einsatzbereit')}
                   >
                     {`${p.bezeichnung} desinfiziert`}
@@ -516,6 +517,7 @@ export function EinheitAkte({
                         handlungen.onWeg();
                       }),
                     ablehnung: (grund) => `${name} nicht abgewiesen: ${grund}`,
+                    betrifft: () => [`uebernahme-${einheitId}`],
                   })
                 }
               />

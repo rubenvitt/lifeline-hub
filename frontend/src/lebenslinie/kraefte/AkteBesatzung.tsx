@@ -131,7 +131,7 @@ export function AkteBesatzung({
           fahrzeuge: fahrzeugZiele,
           fahrzeugGrund,
           gesperrt,
-          laeuft: schritte.laeuft,
+          isBelegt: schritte.isBelegt.person,
           onPlatz: (person, nach) => {
             bewegt.current = person.id;
             return schritte.personNach(person, nach);
@@ -217,7 +217,7 @@ export function AkteBesatzung({
             {isAenderbar && (
               <Taste
                 gesperrt={gesperrt}
-                laeuft={schritte.laeuft}
+                laeuft={schritte.isBelegt.fahrzeug(f.fahrzeug)}
                 onClick={() => {
                   bewegt.current = null;
                   void schritte.loeseFahrzeug(f.fahrzeug);

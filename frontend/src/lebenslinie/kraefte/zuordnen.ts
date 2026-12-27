@@ -25,8 +25,9 @@ export type Kraft = {
 export interface KraefteQuellen {
   /** Die Einheit, der zugeordnet wird. */
   einheitId: number;
-  personal: readonly EinsatzPersonal[];
-  fahrzeuge: readonly EinsatzFahrzeug[];
+  /** `null`, solange die Liste nicht geladen oder nicht zu lesen ist. */
+  personal: readonly EinsatzPersonal[] | null;
+  fahrzeuge: readonly EinsatzFahrzeug[] | null;
   /** Leer, wo sich nichts aus dem Bestand holen lässt. */
   stammPersonal: readonly Personal[];
   stammFahrzeuge: readonly Fahrzeug[];
@@ -51,8 +52,8 @@ export function buildKraefte({
 }: KraefteQuellen): Kraft[] {
   const kann = new Map(stammPersonal.map((p) => [p.id, p.qualifikationen.map((q) => q.label)]));
   const imEinsatz = {
-    personal: new Set([...vergeben.personal, ...personal.map((p) => p.personal_id)]),
-    fahrzeuge: new Set([...vergeben.fahrzeuge, ...fahrzeuge.map((f) => f.fahrzeug_id)]),
+    personal: new Set([...vergeben.personal, ...(personal ?? []).map((p) => p.personal_id)]),
+    fahrzeuge: new Set([...vergeben.fahrzeuge, ...(fahrzeuge ?? []).map((f) => f.fahrzeug_id)]),
   };
   const ort = (id: number | null | undefined) =>
     ({
@@ -62,7 +63,7 @@ export function buildKraefte({
   const wo = (id: number | null | undefined) => id != null && namen.einheit(id);
 
   const kraefte: Kraft[] = [
-    ...filterAktive(personal)
+    ...filterAktive(personal ?? [])
       .filter((p) => p.einheit_id !== einheitId)
       .map((p): Kraft => {
         const labels = (p.personal_id != null && kann.get(p.personal_id)) || [];
@@ -95,7 +96,7 @@ export function buildKraefte({
           isDemo: p.ist_demo === true,
         };
       }),
-    ...filterAktive(fahrzeuge)
+    ...filterAktive(fahrzeuge ?? [])
       .filter((f) => f.einheit_id !== einheitId)
       .map((f): Kraft => ({
         ...ort(f.einheit_id),
@@ -185,7 +186,19 @@ export function neueKraefte(
     }));
 }
 
-/** Wen oder was die Wahl wo wegnimmt; ohne etwas davon `undefined`. */
+/** Steht vor jedem Schritt, nach dem die Akte keinen Rückweg anbietet. */
+export const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
+
+/**
+ * Ein Fahrzeug zu holen lässt sich nur zurücknehmen, wenn der alte Stand danach ganz wieder dasteht:
+ * Einen Bereitstellungsraum hat es verlassen, und wer mitkam, weiß ohne die Personalliste niemand.
+ */
+export const isEndgueltig = (
+  { aktueller_br_id }: EinsatzFahrzeug,
+  personal: readonly EinsatzPersonal[] | null,
+) => aktueller_br_id != null || personal === null;
+
+/** Wen oder was die Wahl wo wegnimmt und was sich nicht zurücknehmen lässt; sonst `undefined`. */
 export function folgeText(
   kraft: Kraft,
   { personal, namen }: Pick<KraefteQuellen, 'personal' | 'namen'>,
@@ -193,24 +206,29 @@ export function folgeText(
   if (kraft.herkunft === 'stamm') return 'Kommt aus dem Stamm neu in den Einsatz.';
   if (kraft.herkunft === 'neu') return 'Steht nicht im Stamm und wird für diesen Einsatz angelegt.';
   const { einheitId } = kraft;
-  if (einheitId === null) return undefined;
-  const einheit = namen.einheit(einheitId);
-  const fuehrer = namen.fuehrer(einheitId);
+  const einheit = einheitId === null ? null : namen.einheit(einheitId);
+  const fuehrer = einheitId === null ? null : namen.fuehrer(einheitId);
   if (kraft.art === 'person') {
     const efId = kraft.person?.fahrzeug_id;
+    if (einheit === null)
+      return efId == null ? undefined : `Steigt von ${namen.fahrzeug(efId)} ab.`;
     const von = join([einheit, efId != null && namen.fahrzeug(efId)]);
     return `Kommt von ${von}.${kraft.id === fuehrer ? ` Die Führung von ${einheit} endet.` : ''}`;
   }
   // Wer die Einheit führt, bleibt bei ihr, auch wenn sein Fahrzeug geht; so hält es der Server.
-  const besatzung = filterAktive(personal).filter(
+  const besatzung = filterAktive(personal ?? []).filter(
     (p) => p.fahrzeug_id === kraft.id && (p.einheit_id ?? einheitId) === einheitId,
   );
   const bleibt = besatzung.find((p) => p.id === fuehrer);
   const mit = besatzung.filter((p) => p !== bleibt).map((p) => p.name);
-  return [
-    `Kommt von ${einheit}${mit.length > 0 ? `, mit ${mit.join(', ')}` : ''}.`,
+  const teile = [
+    einheit !== null
+      ? `Kommt von ${einheit}${mit.length > 0 ? `, mit ${mit.join(', ')}` : ''}.`
+      : mit.length > 0 && `Mit ${mit.join(', ')}.`,
     bleibt && `${bleibt.name} führt ${einheit} und bleibt dort.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+    personal === null && 'Wer darauf sitzt, kommt mit.',
+    kraft.fahrzeug?.aktueller_br_id != null && 'Verlässt den Bereitstellungsraum.',
+    kraft.fahrzeug && isEndgueltig(kraft.fahrzeug, personal) && ENDGUELTIG,
+  ];
+  return join(teile, ' ') || undefined;
 }

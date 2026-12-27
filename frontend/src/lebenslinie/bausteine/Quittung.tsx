@@ -24,8 +24,8 @@ interface QuittungAngaben {
   text: string;
   /** Nur, wenn der Server den Rückweg annimmt. Lehnt mit dem Fehler der Anfrage ab. */
   zuruecknehmen?: () => Promise<void>;
-  /** Woran es geschah: „einheit-6“. Läuft daran ein Schritt, ist der Rückweg gesperrt. */
-  sache?: string;
+  /** Woran es geschah: „einheit-6“. Läuft an einer davon ein Schritt, ist der Rückweg gesperrt. */
+  sache?: string | readonly string[];
   /** Der Text steht noch woanders ganz: Hier genügt eine Reihe, auch am Handy. */
   isKurz?: boolean;
 }
@@ -128,7 +128,7 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
       <StandContext
         value={{
           stand,
-          isGehalten: stand?.sache !== undefined && isBelegt(stand.sache),
+          isGehalten: [stand?.sache ?? []].flat().some(isBelegt),
           ort,
           close: () => setStand(null),
           retract: () => void retract(),

@@ -53,7 +53,7 @@ export function AkteWert({ name, children }: { name: string; children: ReactNode
   );
 }
 
-/** Eine Angabe der Einheit. Jede ist ihre eigene Sache: Andere bleiben frei, solange sie speichert. */
+/** Eine Angabe der Einheit. Jedes Feld ist seine eigene Sache: Andere bleiben frei, solange es speichert. */
 export function AkteAngabe({
   lage: { einsatzId, einheit, darf, gesperrt, zeit, wege, onSenden },
   name,
@@ -118,7 +118,8 @@ export function AkteAngabe({
       });
     }
   };
-  const sache = `angabe-${einheit.id}-${name}`;
+  /** Der Server vergleicht das ganze Feld: Zwei seiner Zeilen gehen nur nacheinander hinaus. */
+  const sache = `angabe-${einheit.id}-${feld}`;
   return (
     <Angabe
       name={name}
@@ -136,7 +137,7 @@ export function AkteAngabe({
       }}
       onUebernehmen={(neu, gesehen) =>
         onSenden({
-          vorgang: sache,
+          vorgang: `angabe-${einheit.id}-${name}`,
           send: () => wege.track([sache], () => send(neu, gesehen)),
           ablehnung: (grund) => `${einheit.name}, ${name}: ${grund}`,
         })

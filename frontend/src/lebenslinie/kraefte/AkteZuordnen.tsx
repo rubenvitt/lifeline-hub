@@ -68,16 +68,17 @@ export function AkteZuordnen({
     flaeche.current?.querySelector<HTMLElement>(ziel)?.focus({ preventScroll: true });
   };
   const isErste = useRef(true);
-  const key = kraft?.key;
+  // Nicht je Kraft: Ist sie angelegt, bleibt der Fokus auf der Möglichkeit, die jemand drückte.
+  const isGewaehlt = kraft !== null;
   useEffect(() => {
-    if (key) flaeche.current?.querySelector<HTMLElement>('[role="radio"], button')?.focus();
+    if (isGewaehlt) flaeche.current?.querySelector<HTMLElement>('[role="radio"], button')?.focus();
     else if (!isErste.current || hand === 'maus') focusSuche();
     isErste.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [isGewaehlt]);
 
   const zuordnen = async (efId: number | null) => {
-    if (!kraft || !(await schritte.zuordnen(kraft, efId))) return;
+    if (!kraft || !(await schritte.zuordnen(kraft, efId, setGewaehlt))) return;
     setGewaehlt(null);
     setText('');
     setAnzahl(TREFFER);
@@ -91,6 +92,7 @@ export function AkteZuordnen({
 
   if (kraft) {
     const folge = folgeText(kraft, alle);
+    const isBelegt = schritte.isBelegt.kraft(kraft);
     const abstieg =
       kraft.art === 'person' && kraft.person?.fahrzeug_id != null ? fahrzeugGrund : undefined;
     return (
@@ -101,7 +103,7 @@ export function AkteZuordnen({
             name={`${kraft.name} zuordnen`}
             wert={undefined}
             ohneEntwurf
-            laeuft={schritte.laeuft}
+            laeuft={isBelegt}
             optionen={[
               ...ziele.map((f) => ({
                 wert: f.id,
@@ -115,7 +117,7 @@ export function AkteZuordnen({
         ) : (
           <Taste
             gesperrt={abstieg}
-            laeuft={schritte.laeuft}
+            laeuft={isBelegt}
             onClick={() => void zuordnen(null)}
           >{`${kraft.name} zuordnen`}</Taste>
         )}
@@ -143,7 +145,7 @@ export function AkteZuordnen({
           }
           wert={null}
           ohneEntwurf
-          laeuft={schritte.laeuft}
+          laeuft={schritte.isBelegt.alle(ohneFahrzeug)}
           optionen={ziele.map((f) => ({ wert: f.id, text: `auf ${f.funkrufname}` }))}
           onWahl={(efId) => void schritte.alleAuf(efId!, ohneFahrzeug)}
         />

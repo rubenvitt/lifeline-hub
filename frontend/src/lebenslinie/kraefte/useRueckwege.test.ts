@@ -9,12 +9,14 @@ const melde = vi.hoisted(() => vi.fn());
 const withdraw = vi.hoisted(() => vi.fn());
 const release = vi.hoisted(() => vi.fn());
 const hold = vi.hoisted(() => vi.fn());
+const meldeGelungen = vi.hoisted(() => vi.fn());
 /** Woran gerade etwas läuft, wie im Rahmen. */
 const belegt = vi.hoisted(() => new Set<string>());
 vi.mock('../bausteine', () => ({
   useQuittung: () => melde,
   useWithdrawQuittung: () => withdraw,
   useHoldQuittung: () => hold,
+  useAblehnungen: () => ({ meldeGelungen }),
   useIsBelegt: () => (sache: string) => belegt.has(sache),
 }));
 

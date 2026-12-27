@@ -18,6 +18,7 @@ import {
 import { Klappe, Rueckfrage, Taste, useQuittung, Verweis } from '../bausteine';
 import type { Senden } from './useFormular';
 import { useReload } from './useReload';
+import { ENDGUELTIG } from './zuordnen';
 import type { Rueckwege } from './useRueckwege';
 import './AkteWeiteres.css';
 
@@ -85,8 +86,6 @@ function buildFolgen({
     'Gekoppelte Geräte enden.',
   ].filter(Boolean);
 }
-
-const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
 
 /** Was die Akte nicht selbst kann und wohin es dafür geht, und wie die Einheit endet. */
 export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: AkteWeiteresProps) {

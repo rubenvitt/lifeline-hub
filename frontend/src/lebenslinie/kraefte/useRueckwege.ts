@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, isVeraltet } from '../../api/client';
 import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, EinsatzPersonal } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { useHoldQuittung, useIsBelegt, useQuittung, useWithdrawQuittung } from '../bausteine';
+import {
+  useAblehnungen,
+  useHoldQuittung,
+  useIsBelegt,
+  useQuittung,
+  useWithdrawQuittung,
+} from '../bausteine';
 
 /** So lange steht der Rückweg am Eintrag; so lange nimmt ihn auch der Server an. */
 export const RUECKWEG_MS = 10 * 60_000;
@@ -25,6 +31,8 @@ export const funkWeg = (einheitId: number) => `funk-${einheitId}`;
 export const postenWeg = (emId: number) => `posten-${emId}`;
 /** Der Platz einer Person. */
 export const personWeg = (epId: number) => `person-${epId}`;
+/** Zu welcher Einheit ein Fahrzeug gehört, für Ablehnungen; sein Stand ist eine andere Sache. */
+export const fahrzeugPlatz = (efId: number) => `platz-fahrzeug-${efId}`;
 
 export interface Rueckweg {
   /** Was geschah: „83-1: S2 → S3“. */
@@ -33,6 +41,10 @@ export interface Rueckweg {
   zuruecknehmen: () => Promise<void>;
   /** Ruft `tu`, wenn es nach einem Fehler doch gelingt, gleich von wo. */
   onGelungen: (tu: () => void) => void;
+  /** Woran das Zurücknehmen etwas ändert: Läuft an einer davon ein Schritt, wartet es. */
+  sachen: readonly string[];
+  /** Was mit seinem Gelingen überholt ist (`useFormular`). */
+  betrifft: readonly string[];
 }
 
 /** Ein Stand, gegen den ein Rückweg geprüft wird; `undefined`, was es darin nicht gibt. */
@@ -52,6 +64,9 @@ interface NeuerRueckweg {
   gilt: (stand: GezeigterStand) => boolean;
   /** Liefert einen eigenen Satz, wenn nicht alles zurückkam. */
   zuruecknehmen: () => Promise<string | void>;
+  /** Woran es außer am Eintrag etwas ändert, auch an der anderen Einheit. */
+  sachen?: readonly string[];
+  betrifft?: readonly string[];
 }
 
 interface Eintrag extends Rueckweg {
@@ -94,6 +109,7 @@ export function useRueckwege(): Rueckwege {
   const melde = useQuittung();
   const withdraw = useWithdrawQuittung();
   const hold = useHoldQuittung();
+  const { meldeGelungen } = useAblehnungen();
   // Als neue Funktion nach jedem Schritt: Nach dem letzten prüft die Seite neu.
   const isBelegt = useIsBelegt();
   const person = useAuth().benutzer?.id;
@@ -106,7 +122,8 @@ export function useRueckwege(): Rueckwege {
   }, []);
 
   const add = useCallback(
-    (key: string, { text, gilt, zuruecknehmen }: NeuerRueckweg) => {
+    (key: string, { text, gilt, zuruecknehmen, sachen = [], betrifft = [] }: NeuerRueckweg) => {
+      const gehalten = [...new Set([key, ...sachen])];
       const remove = () =>
         setWege((alle) => {
           if (alle.get(key) !== eintrag) return alle;
@@ -117,11 +134,12 @@ export function useRueckwege(): Rueckwege {
       let lauf: Promise<void> | null = null;
       const danach = new Set<() => void>();
       const run = async () => {
-        const release = hold(key);
+        const release = hold(...gehalten);
         try {
           const satz = await zuruecknehmen();
           remove();
           setErfolge((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1));
+          meldeGelungen(betrifft);
           danach.forEach((tu) => tu());
           // Ersetzt die Quittung mit dem Rückweg, wenn sie noch steht.
           melde({ text: satz ?? `Zurückgenommen: ${text}` });
@@ -137,19 +155,21 @@ export function useRueckwege(): Rueckwege {
         person,
         zuruecknehmen: () => (lauf ??= run()),
         onGelungen: (tu) => void danach.add(tu),
+        sachen: gehalten,
+        betrifft,
         isGesehen: false,
         gilt,
         remove,
       };
       setWege((alle) => new Map(alle).set(key, eintrag));
-      melde({ text, zuruecknehmen: eintrag.zuruecknehmen, sache: key });
+      melde({ text, zuruecknehmen: eintrag.zuruecknehmen, sache: gehalten });
       const uhr = setTimeout(() => {
         uhren.current.delete(uhr);
         remove();
       }, RUECKWEG_MS);
       uhren.current.add(uhr);
     },
-    [melde, person, hold],
+    [melde, person, hold, meldeGelungen],
   );
 
   const track = useCallback(

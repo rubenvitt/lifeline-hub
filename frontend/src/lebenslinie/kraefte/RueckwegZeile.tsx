@@ -1,6 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
-import { Taste, WIRD_GESPEICHERT } from '../bausteine';
+import {
+  Taste,
+  useAblehnungen,
+  useIsUeberholt,
+  WIRD_GESPEICHERT,
+  type SachenMarke,
+} from '../bausteine';
 import type { Senden } from './useFormular';
 import type { Rueckweg, Rueckwege } from './useRueckwege';
 
@@ -25,10 +31,16 @@ export function RueckwegZeile({
 }: RueckwegZeileProps) {
   // Fehlt er, gibt es nichts zurückzunehmen; ein Grund bleibt dann noch stehen.
   const weg = wege.get(eintrag);
-  const [stand, setStand] = useState<{ weg: Rueckweg; grund?: string } | null>(null);
+  const { merke } = useAblehnungen();
+  const isUeberholt = useIsUeberholt();
+  const [stand, setStand] = useState<{
+    weg: Rueckweg;
+    grund?: string;
+    marke?: SachenMarke;
+  } | null>(null);
   // Ein neuer Schritt beginnt ohne den Grund des alten.
   if (weg && stand && stand.weg !== weg) setStand(null);
-  const jetzt = !weg || stand?.weg === weg ? stand : null;
+  const jetzt = (!weg || stand?.weg === weg) && !isUeberholt(stand?.marke) ? stand : null;
   const laeuft = jetzt !== null && jetzt.grund === undefined;
 
   const hatteWeg = useRef(weg !== undefined);
@@ -45,9 +57,10 @@ export function RueckwegZeile({
         vorgang,
         send: von.zuruecknehmen,
         ablehnung: (grund) => `${von.text} nicht zurückgenommen: ${grund}`,
+        betrifft: () => von.betrifft,
       });
     } catch (e) {
-      setStand({ weg: von, grund: fehlerText(e) });
+      setStand({ weg: von, grund: fehlerText(e), marke: merke(von.betrifft) });
       // Auch über die Quittung, und wenn diese Akte dann längst zu ist.
       von.onGelungen(() => {
         setStand((jetzt) => (jetzt?.weg === von ? null : jetzt));
@@ -62,7 +75,7 @@ export function RueckwegZeile({
         <>
           <span>{weg.text}</span>
           <Taste
-            laeuft={laeuft || wege.isBelegt(eintrag)}
+            laeuft={laeuft || weg.sachen.some(wege.isBelegt)}
             laeuftText={WIRD_GESPEICHERT}
             onClick={() => void retract(weg)}
           >

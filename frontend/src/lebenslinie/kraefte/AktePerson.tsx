@@ -9,12 +9,11 @@ import { Angabe } from '../bausteine';
 /** Wohin eine Person der Einheit gesetzt werden kann. */
 export interface PersonZiele {
   einheitId: number;
-  /** Name der Einheit, für das Ende ihrer Führung. */
   fahrzeuge: readonly { id: number; funkrufname: string }[];
   /** Warum die Person kein Fahrzeug wechseln darf; ihre Einheit wechselt sie dann nur ohne eines. */
   fahrzeugGrund?: string;
   gesperrt?: string;
-  laeuft: boolean;
+  isBelegt: (person: EinsatzPersonal) => boolean;
   onPlatz: (person: EinsatzPersonal, nach: PlatzierungBody) => Promise<unknown>;
 }
 
@@ -60,7 +59,7 @@ export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: Akte
         {telefon}
       </li>
     );
-  const { einheitId, fahrzeuge, fahrzeugGrund, gesperrt, laeuft, onPlatz } = ziele;
+  const { einheitId, fahrzeuge, fahrzeugGrund, gesperrt, isBelegt, onPlatz } = ziele;
   // Wer auf einem Fahrzeug sitzt, stiege mit jeder Wahl ab.
   const abstieg = person.fahrzeug_id == null ? undefined : fahrzeugGrund;
   return (
@@ -70,7 +69,7 @@ export function AktePerson({ person, isFuehrer, faehrtAuf, ziele, helfer }: Akte
         wert={person.fahrzeug_id == null ? OHNE : auf(person.fahrzeug_id)}
         anzeige={teile.length > 0 ? teile.join(', ') : undefined}
         gesperrt={gesperrt}
-        laeuft={laeuft}
+        laeuft={isBelegt(person)}
         optionen={[
           ...fahrzeuge.map((f) => ({
             wert: auf(f.id),

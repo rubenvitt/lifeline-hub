@@ -170,6 +170,9 @@ export const stop = () => {
   };
 };
 
+/** Ab `von` die erste Id, die noch niemand trägt. */
+const freieId = (liste: readonly { id: number }[], von: number): number =>
+  liste.some((x) => x.id === von) ? freieId(liste, von + 1) : von;
 const LEER = () => new HttpResponse(null, { status: 204 });
 const stamm = (liste: object[] | null) =>
   liste ? HttpResponse.json(liste) : HttpResponse.json({ error: 'verboten' }, { status: 403 });
@@ -242,6 +245,13 @@ export const resetStand = () => {
           expected.vehicle_id !== (p.fahrzeug_id ?? null))
       )
         return veraltet();
+      // Ein Fahrzeug nimmt der Server nur zusammen mit seiner Einheit.
+      const ziel = stand.fahrzeuge.find((f) => f.id === vehicle_id);
+      if (ziel && (unit_id === null || ziel.einheit_id !== unit_id))
+        return HttpResponse.json(
+          { error: `Das Fahrzeug «${ziel.funkrufname}» gehört nicht zur Einheit` },
+          { status: 422 },
+        );
       stand.personal = stand.personal.map((x) =>
         x === p ? { ...x, einheit_id: unit_id, fahrzeug_id: vehicle_id } : x,
       );
@@ -249,8 +259,24 @@ export const resetStand = () => {
     }),
     http.put(`${API}/units/:eid/personnel/:id`, async ({ request, params }) => {
       await note(request);
-      stand.einheiten = stand.einheiten.map((e) =>
-        e.id === Number(params.eid) ? { ...e, fuehrer_id: Number(params.id) } : e,
+      const [eid, id] = [Number(params.eid), Number(params.id)];
+      stand.personal = stand.personal.map((p) => (p.id === id ? { ...p, einheit_id: eid } : p));
+      if (new URL(request.url).searchParams.has('als_fuehrer'))
+        stand.einheiten = stand.einheiten.map((e) => (e.id === eid ? { ...e, fuehrer_id: id } : e));
+      return LEER();
+    }),
+    // Wie das Fahrzeug geht auch die Person allein: Sie bleibt, worauf sie sitzt.
+    http.delete(`${API}/units/:eid/personnel/:id`, async ({ request, params }) => {
+      await note(request);
+      stand.personal = stand.personal.map((p) =>
+        p.id === Number(params.id) ? { ...p, einheit_id: null } : p,
+      );
+      return LEER();
+    }),
+    http.put(`${API}/vehicles/:id/crew/:ep`, async ({ request, params }) => {
+      await note(request);
+      stand.personal = stand.personal.map((p) =>
+        p.id === Number(params.ep) ? { ...p, fahrzeug_id: Number(params.id) } : p,
       );
       return LEER();
     }),
@@ -260,10 +286,18 @@ export const resetStand = () => {
       const gesehen = new URL(request.url).searchParams.get('expected_unit_id');
       if (gesehen !== null && Number(gesehen) !== f.einheit_id) return veraltet();
       const eid = Number(params.eid);
+      // Mit geht, wer zu keiner oder zur bisherigen Einheit gehört, außer ihrem Führer.
+      const fuehrer = stand.einheiten.find((e) => e.id === f.einheit_id)?.fuehrer_id;
       stand.personal = stand.personal.map((p) =>
-        p.fahrzeug_id === f.id && p.einheit_id === f.einheit_id ? { ...p, einheit_id: eid } : p,
+        p.fahrzeug_id === f.id &&
+        (p.einheit_id == null || p.einheit_id === f.einheit_id) &&
+        p.id !== fuehrer
+          ? { ...p, einheit_id: eid }
+          : p,
       );
-      stand.fahrzeuge = stand.fahrzeuge.map((x) => (x === f ? { ...x, einheit_id: eid } : x));
+      stand.fahrzeuge = stand.fahrzeuge.map((x) =>
+        x === f ? { ...x, einheit_id: eid, aktueller_br_id: null } : x,
+      );
       return LEER();
     }),
     http.delete(`${API}/units/:eid/vehicles/:id`, async ({ request, params }) => {
@@ -310,13 +344,14 @@ export const resetStand = () => {
     }),
     http.post(`${API}/personnel`, async ({ request }) => {
       const { adhoc } = await note(request);
-      const neu = { ...person(92, null), name: adhoc.name };
+      const neu = { ...person(freieId(stand.personal, 92), null), name: adhoc.name };
       stand.personal = [...stand.personal, neu];
       return HttpResponse.json(neu, { status: 201 });
     }),
     http.post(`${API}/vehicles`, async ({ request }) => {
       const { adhoc } = await note(request);
-      const neu = { ...fahrzeug(93, adhoc.funkrufname, null, null), fahrzeug_id: null };
+      const id = freieId(stand.fahrzeuge, 93);
+      const neu = { ...fahrzeug(id, adhoc.funkrufname, null, null), fahrzeug_id: null };
       stand.fahrzeuge = [...stand.fahrzeuge, neu];
       return HttpResponse.json(neu, { status: 201 });
     }),
@@ -546,6 +581,24 @@ export const lehneAb = (
       async ({ request }) => {
         await note(request);
         return HttpResponse.json({ error }, { status: 422 });
+      },
+      { once: true },
+    ),
+  );
+
+/** Beim nächsten Schreiben an `pfad` geschieht `tu`, aber die Antwort kommt nicht an. */
+export const verliereAntwort = (
+  pfad: string,
+  methode: 'patch' | 'put' | 'post' | 'delete',
+  tu: () => void = () => undefined,
+) =>
+  server.use(
+    http[methode](
+      `${API}/${pfad}`,
+      async ({ request }) => {
+        await note(request);
+        tu();
+        return HttpResponse.error();
       },
       { once: true },
     ),
