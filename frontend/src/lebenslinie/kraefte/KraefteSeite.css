@@ -5,6 +5,13 @@
   min-width: 0;
 }
 
+/* Am Handy steht über der ersten Zeile nur der Abstand der Hand, auch wo die Seite mehr Rand hat. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-kraefte {
+    margin-block-start: min(0px, var(--ll-a) - var(--lfh-seiten-polsterung, 0px));
+  }
+}
+
 /* Über der Tafel zählt jedes Pixel: Sie gehört ins erste Bild. */
 .ll-kraefte-tafel {
   gap: var(--ll-a);

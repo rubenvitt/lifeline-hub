@@ -235,3 +235,11 @@
     max-width: none;
   }
 }
+
+/* Am Handy beginnen die Köpfe an der Kante der Zeilen darüber. Der Platz für den Fokusrahmen liegt dann
+   in der Polsterung der Seite. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-tafel-flaeche {
+    margin-inline: calc(var(--ll-b) * -0.25);
+  }
+}
