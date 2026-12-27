@@ -364,8 +364,8 @@ export function EinheitAkte({
       titel={isZielwahl ? `${zeile.bezeichnung} verschieben` : zeile.bezeichnung}
       kopf={
         <>
-          <div>{kopf.filter(Boolean).join(', ')}</div>
-          {!handStand && <div>{standText(zeile.einheitStatus)}</div>}
+          <div className="ll-akte-kopfzeile">{kopf.filter(Boolean).join(', ')}</div>
+          {!handStand && <div className="ll-akte-kopfzeile">{standText(zeile.einheitStatus)}</div>}
         </>
       }
       onSchliessen={isZielwahl ? verschieben?.onAbbruch : undefined}

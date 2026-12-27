@@ -52,6 +52,13 @@
   .ll-taste:hover {
     border-color: var(--ll-text);
   }
+
+  /* Keine Farbe hebt sich als Rahmen von der Füllung und vom Blatt ab; darum wie der `Verweis`. */
+  .ll-taste-haupt:hover {
+    border-color: var(--ll-taste);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .ll-taste:active {

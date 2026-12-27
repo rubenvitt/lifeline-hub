@@ -87,3 +87,14 @@
 .ll-akte-verschieben {
   display: contents;
 }
+
+/* Am Handy quer eine Zeile weniger im Kopf: Der Inhalt darunter braucht sie. */
+@media (max-height: 500px) {
+  .ll-akte-kopfzeile {
+    display: inline;
+  }
+
+  .ll-akte-kopfzeile + .ll-akte-kopfzeile::before {
+    content: ', ';
+  }
+}
