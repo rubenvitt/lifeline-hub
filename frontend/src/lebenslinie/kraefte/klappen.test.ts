@@ -2,8 +2,10 @@ import { StrictMode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { testZeile } from '../../kraefte/meldebild/testZeile';
+import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { Tafel, TafelSpalte } from '../../kraefte/tafel/tafelKern';
 import {
+  gefundenJeSpalte,
   offenJeSpalte,
   offenText,
   passtText,
@@ -16,8 +18,19 @@ import {
 import { useKlappen } from './useKlappen';
 import type { OffeneSache } from './zuerstZeilen';
 
-const eh = (id: number, children: ReturnType<typeof testZeile>[] = []) =>
-  testZeile({ key: `eh-${id}`, art: 'einheit', einheitId: id, bezeichnung: `E${id}`, children });
+const eh = (
+  id: number,
+  children: ReturnType<typeof testZeile>[] = [],
+  teil: Partial<RasterZeile> = {},
+) =>
+  testZeile({
+    key: `eh-${id}`,
+    art: 'einheit',
+    einheitId: id,
+    bezeichnung: `E${id}`,
+    children,
+    ...teil,
+  });
 
 const spalte = (id: number, ...gruppen: [number, ...ReturnType<typeof eh>[]][]): TafelSpalte =>
   ({
@@ -74,6 +87,32 @@ describe('In welchem Abschnitt etwas steht', () => {
     expect(je.get('ohne')).toHaveLength(2);
     expect(je.get('sp-13')).toBeUndefined();
   });
+
+  const auftrag = { nr: 5, text: 'Deich', ueberfaellig: true } as RasterZeile['auftrag'];
+  const ruft = testZeile({
+    key: 'ef-1',
+    art: 'fahrzeug',
+    status: { wort: 'Sprechwunsch', ton: 'achtung' } as RasterZeile['status'],
+  });
+  it.each([
+    ['ein überfälliger Auftrag', eh(6, [], { auftrag }), 'handeln'],
+    ['ein Sprechwunsch', eh(6, [ruft]), 'beachten'],
+    ['„noch nicht übernommen“', eh(6, [], { isNichtUebernommen: true }), 'beachten'],
+    ['dasselbe an einer Untereinheit', eh(7, [eh(6, [], { auftrag })]), 'handeln'],
+  ])('dazu, was nur am Block steht: %s', (_, zeile, stand) => {
+    const mit = { ...tafel, spalten: [...tafel.spalten.slice(0, 2), spalte(13, [13, zeile])] };
+    const je = offenJeSpalte(mit, []);
+    expect(offenText(je.get('sp-13'))).toEqual({ text: '1 offen', art: stand });
+    expect(vorgabeOffen(mit, 0, je)).toEqual(['sp-13']);
+    // Zusammen mit dem, was über der Tafel steht, zählt jede Sache einmal.
+    expect(offenText(offenJeSpalte(mit, [sache(6)]).get('sp-13'))?.text).toBe('2 offen');
+  });
+
+  it('auch, was nach einem Zurücknehmen offenblieb: ruhig wie am Block, und doch offen', () => {
+    const je = offenJeSpalte(tafel, [], (id) => id === 6);
+    expect(offenText(je.get('sp-13'))).toEqual({ text: '1 offen', art: 'ruhig' });
+    expect(vorgabeOffen(tafel, 0, je)).toEqual(['sp-13']);
+  });
 });
 
 describe('Was am Anfang offen steht', () => {
@@ -108,8 +147,17 @@ describe('Was der Kopf sagt', () => {
     };
     expect(passtText(tafel, 'sp-10', treffer, false)).toBe('2 passen');
     expect(passtText(tafel, 'sp-13', treffer, false)).toBe('1 passt');
-    expect(passtText(tafel, 'sp-11', treffer, false)).toBe('');
+    expect(passtText(tafel, 'sp-11', treffer, false)).toBe('0 passen');
     expect(passtText(tafel, 'ohne', treffer, true)).toBe('2 passen');
+  });
+
+  it('zählt die Treffer der Suche je Abschnitt', () => {
+    const je = gefundenJeSpalte(tafel, ['eh-1', 'nf-1', 'eh-4', 'eh-6']);
+    expect([...je]).toEqual([
+      ['ohne', 2],
+      ['sp-10', 1],
+      ['sp-13', 1],
+    ]);
   });
 
   it('nennt Offenes mit dem dringendsten Stand', () => {
@@ -120,11 +168,20 @@ describe('Was der Kopf sagt', () => {
 });
 
 describe('useKlappen', () => {
+  interface Eingabe {
+    vorgabe: string[] | null;
+    gewaehlt?: string | null;
+    isVollstaendig?: boolean;
+    hasAkte?: boolean;
+  }
+  const renderKlappen = (initialProps: Eingabe) =>
+    renderHook(
+      ({ gewaehlt = null, isVollstaendig = true, hasAkte = false, ...p }: Eingabe) =>
+        useKlappen({ ...p, gewaehlt, isVollstaendig, hasAkte }),
+      { initialProps, wrapper: StrictMode },
+    );
   const start = (vorgabe: string[] | null, gewaehlt: string | null = null) =>
-    renderHook((p: { vorgabe: string[] | null; gewaehlt: string | null }) => useKlappen(p), {
-      initialProps: { vorgabe, gewaehlt },
-      wrapper: StrictMode,
-    });
+    renderKlappen({ vorgabe, gewaehlt });
 
   it('übernimmt die Vorgabe einmal; was später fällig wird, klappt nichts auf', () => {
     const { result, rerender } = start(null);
@@ -170,5 +227,53 @@ describe('useKlappen', () => {
     rerender({ vorgabe: [], gewaehlt: 'sp-2' });
     act(() => result.current.showSuche(null));
     expect([...result.current.offen]).toEqual(['sp-2']);
+  });
+
+  describe('fehlt beim ersten Bild noch etwas', () => {
+    const spaet = () => renderKlappen({ vorgabe: ['ohne'], isVollstaendig: false });
+    const offen = ({ result }: ReturnType<typeof spaet>) => [...result.current.offen];
+
+    it('gilt die Vorgabe danach noch einmal, und nur einmal', () => {
+      const k = spaet();
+      expect(offen(k)).toEqual(['ohne']);
+      k.rerender({ vorgabe: ['sp-1'], isVollstaendig: false });
+      expect(offen(k)).toEqual(['ohne']);
+      k.rerender({ vorgabe: ['sp-2'] });
+      expect(offen(k)).toEqual(['sp-2']);
+      k.rerender({ vorgabe: ['sp-3'], isVollstaendig: false });
+      k.rerender({ vorgabe: ['sp-3'] });
+      expect(offen(k)).toEqual(['sp-2']);
+    });
+
+    it('nicht mehr, wenn inzwischen jemand gerollt hat', () => {
+      const k = spaet();
+      act(() => void window.dispatchEvent(new Event('scroll')));
+      k.rerender({ vorgabe: ['sp-2'] });
+      expect(offen(k)).toEqual(['ohne']);
+    });
+
+    it.each([
+      ['geklappt', (k: ReturnType<typeof useKlappen>) => k.toggle('sp-1'), ['ohne', 'sp-1']],
+      ['gesucht', (k: ReturnType<typeof useKlappen>) => k.showSuche('sp-1'), ['ohne', 'sp-1']],
+    ])('nicht mehr, wenn inzwischen jemand %s hat', (_, griff, soll) => {
+      const k = spaet();
+      act(() => griff(k.result.current));
+      k.rerender({ vorgabe: ['sp-2'] });
+      expect(offen(k)).toEqual(soll);
+    });
+
+    it('nicht mehr, wenn inzwischen jemand eine Akte geöffnet hat', () => {
+      const k = spaet();
+      k.rerender({ vorgabe: ['ohne'], isVollstaendig: false, hasAkte: true });
+      k.rerender({ vorgabe: ['sp-2'], hasAkte: true });
+      expect(offen(k)).toEqual(['ohne']);
+    });
+
+    it('der Abschnitt der Akte aus einem Link bleibt dabei offen', () => {
+      const link = { hasAkte: true, vorgabe: ['ohne'], gewaehlt: 'ohne' };
+      const k = renderKlappen({ ...link, isVollstaendig: false });
+      k.rerender({ ...link, vorgabe: ['sp-2'], gewaehlt: 'sp-1' });
+      expect(offen(k).sort()).toEqual(['sp-1', 'sp-2']);
+    });
   });
 });

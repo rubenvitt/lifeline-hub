@@ -45,6 +45,8 @@ let live: string;
 let lang: string;
 /** Am Handy länger als ein Bild, mit zwei belegten Abschnitten; hier kommen im Test Einheiten dazu. */
 let handy: { id: string; einheiten: number[] };
+/** Im zweiten Abschnitt ist nur ein Auftrag überfällig, im dritten weicht ein Fahrzeug ab. */
+let zuTun: string;
 const LANGE_ABSCHNITTE = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (nr) =>
     `Abschnitt ${nr}: Betreuung und Verpflegung der Betroffenen aus den geräumten Straßen am Hafen, Nordseite`,
@@ -158,6 +160,35 @@ test.beforeAll(async ({ browser }) => {
     });
     handy.einheiten.push(id);
     if (nr === 11) ueberfaellig.set(handy.id, id);
+  }
+
+  const faellig = await addUebung('Übung Kräftetafel zu tun');
+  zuTun = faellig.id;
+  const [nord, sued, mitte] = await Promise.all(
+    ['Zug Nord', 'Zug Süd', 'Zug Mitte'].map((name, i) =>
+      post(`/api/incidents/${zuTun}/units`, { name, abschnitt_id: faellig.sektoren[i] }),
+    ),
+  );
+  ueberfaellig.set(zuTun, nord);
+  await post(`/api/incidents/${zuTun}/tasks`, {
+    auftrag_text: 'Deich sichern',
+    frist_at: wireAb(-20),
+    empfaenger: [{ empfaenger_typ: 'einheit', einheit_id: sued }],
+  });
+  const katalog = (await (await page.request.get('/api/vehicle-statuses')).json()) as {
+    id: number;
+    fms_anker: number | null;
+  }[];
+  for (const [nr, fms] of [4, 4, 3, 1].entries()) {
+    const fahrzeug = `/api/incidents/${zuTun}`;
+    const id = await post(`${fahrzeug}/vehicles`, { adhoc: { funkrufname: `84-${nr + 1}` } });
+    for (const antwort of [
+      await page.request.patch(`${fahrzeug}/vehicles/${id}`, {
+        data: { status_id: katalog.find((s) => s.fms_anker === fms)!.id },
+      }),
+      await page.request.put(`${fahrzeug}/units/${mitte}/vehicles/${id}`),
+    ])
+      expect(antwort.ok(), await antwort.text()).toBe(true);
   }
 
   leer = (
@@ -645,7 +676,8 @@ for (const u of [
       await route.fallback();
     });
     await ladeInUmstaenden(page, kraefte(voll), u);
-    await expect(einheit(page, 'Einheit 3')).toBeVisible();
+    // Am Handy steht schon ihr Abschnitt offen: Ihr Auftrag ist überfällig.
+    await expect(einheit(page, 'Einheit 23')).toBeVisible();
     const zuerst = page.locator('.ll-zuerst');
     await expect(zuerst).toContainText('lädt');
     const oberkante = async () => (await page.locator('.ll-kraefte .ll-tafel').boundingBox())!.y;
@@ -1197,6 +1229,50 @@ test('Am Handy bleibt ein überfälliger Auftrag sichtbar, ein ruhiger nicht', a
   await waitForTafel(page);
   await expect(auftrag('San-Zug 6')).toContainText('Zelte aufbauen');
   await expect(auftrag('San-Zug 6')).toBeHidden();
+});
+
+for (const hand of ['hand', 'handschuh'] as const)
+  test(`Am Handy sagt der Kopf eines Abschnitts, dass ein Auftrag überfällig ist, auch zugeklappt und bei einer Frage: ${hand}`, async ({
+    page,
+  }) => {
+    const u: Umstaende = { breite: 390, hand, licht: 'tag' };
+    const auftrag = page.locator('.ll-einheit-auftrag').filter({ hasText: 'Deich sichern' });
+    await ladeInUmstaenden(page, kraefte(zuTun), u);
+    await waitForTafel(page);
+    // Nicht der erste, und doch offen: Hier ist etwas zu tun.
+    const sued = klappe(page, 'Betreuung');
+    await expect(sued).toHaveAttribute('aria-expanded', 'true');
+    await expect(auftrag).toBeVisible();
+    await expect(klappe(page, ABSCHNITTE[2])).toHaveAttribute('aria-expanded', 'false');
+
+    await sued.click();
+    await expect(auftrag).toBeHidden();
+    const kopf = page
+      .locator('.ll-tafel-kopf')
+      .filter({ has: page.getByText('Betreuung', { exact: true }) });
+    const offen = kopf.locator(".ll-stand[data-art='handeln']");
+    await expect(offen).toHaveText('1 offen');
+    await expectGanzImBild(offen);
+    await messeStand(page, u, 'Abschnitt zu, Auftrag überfällig');
+
+    await ladeInUmstaenden(page, kraefte(zuTun, 'kraefteuebersicht?frage=rueckmeldung'), u);
+    await waitForTafel(page);
+    await expect(kopf).toContainText('0 passen');
+    await expect(offen).toHaveText('1 offen');
+    await messeStand(page, u, 'Köpfe mit Frage');
+  });
+
+test('Am Handy bricht um, was von der Lage einer Einheit abweicht, statt gekürzt zu werden', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, kraefte(zuTun), { breite: 390, hand: 'hand', licht: 'tag' });
+  await waitForTafel(page);
+  await openAbschnittVon(page, 'Zug Mitte');
+  const stand = page
+    .locator('.ll-einheit-stand > span:first-child')
+    .filter({ hasText: /1 Fahrzeug \S+/ });
+  await expect(stand).toBeVisible();
+  expect(await stand.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test.describe('Links der alten Seiten', () => {

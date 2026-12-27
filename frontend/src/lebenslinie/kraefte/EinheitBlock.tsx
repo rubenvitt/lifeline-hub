@@ -4,6 +4,7 @@ import type { Nachforderung } from '../../api/types';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import EinheitZeichen from '../../kraefte/EinheitZeichen';
 import type { Hinweis } from '../../kraefte/meldebild/hinweise';
+import { lagewort } from '../../kraefte/meldebild/lagewort';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import type { FrageTreffer } from '../../kraefte/tafel/fragen';
 import { useZiehbar } from '../../kraefte/tafel/TafelZiehen';
@@ -15,6 +16,7 @@ import {
   hinweisTexte,
   mittelText,
   nachfahren,
+  passenText,
   rueckmeldungText,
   standText,
   unbekanntText,
@@ -257,7 +259,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
           }
         />
         <div className="ll-einheit-stand">
-          <span>
+          <span data-abweichend={lagewort(zeile.einheitStatus).zusatz ? '' : undefined}>
             {standText(zeile.einheitStatus)}
             {zeile.abgestelltAus && `, abgestellt aus ${zeile.abgestelltAus}`}
           </span>
@@ -309,7 +311,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
           <Klappe
             titel="Untereinheiten"
             zahl={unter.length}
-            zusatz={passende ? `${passende} ${passende === 1 ? 'passt' : 'passen'}` : undefined}
+            zusatz={passende === null ? undefined : passenText(passende)}
             offen={hasGesuchtes(zeile, lage)}
           >
             {liste}

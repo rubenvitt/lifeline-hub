@@ -1,16 +1,27 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface Stand {
   offen: ReadonlySet<string>;
   /** Nur die Suche hat ihn geöffnet: Zieht sie weiter, geht er wieder zu. */
   vonSuche: string | null;
-  /** Die Vorgabe gilt schon. */
-  isGesetzt: boolean;
+  /** `vorlaeufig`: Es fehlte noch etwas, sie darf einmal neu gelten. */
+  vorgabe: 'fehlt' | 'vorlaeufig' | 'fest';
   /** Der Abschnitt der Einheit im Seitenplatz, wie er zuletzt war. */
   gewaehlt: string | null;
+  /** Stand die Akte beim ersten Bild offen? `null`, solange es keins gab. */
+  hasAkte: boolean | null;
 }
 
-const ANFANG: Stand = { offen: new Set(), vonSuche: null, isGesetzt: false, gewaehlt: null };
+const ANFANG: Stand = {
+  offen: new Set(),
+  vonSuche: null,
+  vorgabe: 'fehlt',
+  gewaehlt: null,
+  hasAkte: null,
+};
+
+/** Ab hier hat jemand die Liste in der Hand: Die Vorgabe ändert nichts mehr. */
+const hold = (s: Stand): Stand => (s.vorgabe === 'vorlaeufig' ? { ...s, vorgabe: 'fest' } : s);
 
 /** Offen, und nicht nur für die Suche. */
 const withOffen = (s: Stand, key: string): Stand => ({
@@ -23,33 +34,61 @@ const withOffen = (s: Stand, key: string): Stand => ({
  * Welche Abschnitte am Handy offen stehen. Die Vorgabe gilt einmal, sobald sie feststeht: Was danach
  * fällig wird, sagt der Kopf, aufklappen tut es nichts, sonst rückte die Liste unter dem Daumen. Auf
  * geht einer von Hand, durch die Suche oder weil die gewählte Einheit darin steht.
+ *
+ * Steht die Tafel schon, während eine Liste noch lädt, gilt die Vorgabe noch einmal, sobald alles da
+ * ist. Rollt, klappt, sucht oder öffnet vorher jemand etwas, bleibt es, wie es ist.
  */
 export function useKlappen({
   vorgabe,
+  isVollstaendig,
   gewaehlt,
+  hasAkte,
 }: {
   /** `null`, solange die Tafel noch lädt. */
   vorgabe: readonly string[] | null;
+  /** Alles da, woraus die Vorgabe entsteht. */
+  isVollstaendig: boolean;
   /** Der Abschnitt der Einheit im Seitenplatz. */
   gewaehlt: string | null;
+  /** Im Seitenplatz steht etwas. */
+  hasAkte: boolean;
 }) {
   const [stand, setStand] = useState<Stand>(ANFANG);
 
   // Alles in einem Stand: Verwirft React ein Zeichnen, gilt die Vorgabe beim nächsten noch.
   let neu = stand;
-  if (vorgabe && !neu.isGesetzt)
-    neu = { ...neu, isGesetzt: true, offen: new Set([...vorgabe, ...neu.offen]) };
+  if (hasAkte !== neu.hasAkte) neu = { ...(neu.hasAkte === null ? neu : hold(neu)), hasAkte };
+  if (vorgabe && neu.vorgabe === 'fehlt')
+    neu = {
+      ...neu,
+      vorgabe: isVollstaendig ? 'fest' : 'vorlaeufig',
+      offen: new Set([...vorgabe, ...neu.offen]),
+    };
+  else if (vorgabe && neu.vorgabe === 'vorlaeufig' && isVollstaendig)
+    neu = {
+      ...neu,
+      vorgabe: 'fest',
+      offen: new Set(gewaehlt === null ? vorgabe : [...vorgabe, gewaehlt]),
+    };
   if (gewaehlt !== neu.gewaehlt)
     neu = { ...(gewaehlt === null ? neu : withOffen(neu, gewaehlt)), gewaehlt };
   if (neu !== stand) setStand(neu);
 
-  const open = useCallback((key: string) => setStand((s) => withOffen(s, key)), []);
+  const isVorlaeufig = neu.vorgabe === 'vorlaeufig';
+  useEffect(() => {
+    if (!isVorlaeufig) return;
+    const handleScroll = () => setStand(hold);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isVorlaeufig]);
+
+  const open = useCallback((key: string) => setStand((s) => withOffen(hold(s), key)), []);
   const toggle = useCallback(
     (key: string) =>
       setStand((s) => {
         const offen = new Set(s.offen);
         if (!offen.delete(key)) offen.add(key);
-        return { ...s, offen, vonSuche: s.vonSuche === key ? null : s.vonSuche };
+        return { ...hold(s), offen, vonSuche: s.vonSuche === key ? null : s.vonSuche };
       }),
     [],
   );
@@ -61,12 +100,12 @@ export function useKlappen({
         if (s.vonSuche !== null) offen.delete(s.vonSuche);
         const isNeu = key !== null && !offen.has(key);
         if (isNeu) offen.add(key);
-        return { ...s, offen, vonSuche: isNeu ? key : null };
+        return { ...hold(s), offen, vonSuche: isNeu ? key : null };
       }),
     [],
   );
 
-  return { offen: neu.offen, isGesetzt: neu.isGesetzt, open, toggle, showSuche };
+  return { offen: neu.offen, isGesetzt: neu.vorgabe !== 'fehlt', open, toggle, showSuche };
 }
 
 export type Klappen = ReturnType<typeof useKlappen>;

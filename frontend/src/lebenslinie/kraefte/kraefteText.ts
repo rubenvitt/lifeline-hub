@@ -183,6 +183,18 @@ export function mangelTexte(
 }
 
 /**
+ * Was an einer Einheit zu tun ist und nur an ihrem Block steht, nicht über der Tafel: je Sache der
+ * Stand, den sie dort trägt. Danach bleibt der Block ganz, und danach zählt der Kopf des Abschnitts.
+ */
+export function blockStaende(zeile: RasterZeile): ('handeln' | 'beachten')[] {
+  return [
+    ...(zeile.auftrag?.ueberfaellig ? (['handeln'] as const) : []),
+    ...(zeile.isNichtUebernommen ? (['beachten'] as const) : []),
+    ...mitSprechwunsch(zeile).map(() => 'beachten' as const),
+  ];
+}
+
+/**
  * Bleibt der Block auch in einer vollen Spalte ganz? Ja bei allem, was die alte Karte rot oder gelb
  * zeigte, auch unter der Einheit: Kurz stünde es nirgends.
  */
@@ -195,17 +207,18 @@ export function hasHandlungsbedarf(
 ): boolean {
   const rueckmeldung = lage.rueckmeldung.get(zeile.key);
   return (
-    zeile.isNichtUebernommen ||
-    zeile.auftrag?.ueberfaellig === true ||
+    blockStaende(zeile).length > 0 ||
     (rueckmeldung !== undefined && istRueckmeldungAlarm(rueckmeldung.zustand)) ||
     (lage.hinweise.get(zeile.key) ?? []).length > 0 ||
-    mitSprechwunsch(zeile).length > 0 ||
     untereinheiten(zeile).some((z) => hasHandlungsbedarf(z, lage))
   );
 }
 
 export const untereinheiten = (zeile: RasterZeile): RasterZeile[] =>
   (zeile.children ?? []).filter((z) => z.art === 'einheit');
+
+/** „2 passen“ zur gestellten Frage, auch „0 passen“. */
+export const passenText = (zahl: number): string => `${zahl} ${zahl === 1 ? 'passt' : 'passen'}`;
 
 /** Wann eine Nachforderung kommt. Erst wenn die Zeit verstrichen ist, ist etwas zu tun. */
 export function erwartetText(zeile: ErwarteteZeile, zeit: Zeit): FaelligText {

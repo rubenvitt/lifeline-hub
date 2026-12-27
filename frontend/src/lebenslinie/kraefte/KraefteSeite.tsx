@@ -207,12 +207,12 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     lage.dienstZustand,
     ...Object.values(mittel),
   ].includes('laden');
+  /** Dazu, woraus entsteht, was am Handy offen steht. */
+  const isVollstaendig =
+    !isOffenesLadend && lage.abschnitteZustand !== 'laden' && lage.auftraegeZustand !== 'laden';
   // Ohne die Abschnitte stünde jede Einheit kurz unter „ohne Abschnitt“, und Offenes und Erwartete
   // schöben alles unter sich weg. Ohne Netz lädt nichts, dann steht die Tafel sofort da.
-  const { steht, isSpaet, isFertig } = useTafelSteht(
-    einheitenZustand !== 'laden',
-    !isOffenesLadend && lage.abschnitteZustand !== 'laden',
-  );
+  const { steht, isSpaet, isFertig } = useTafelSteht(einheitenZustand !== 'laden', isVollstaendig);
   const isLadend = !steht;
   const abschnittJe = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
   const tafel = useMemo(
@@ -394,11 +394,17 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ],
   );
   const { tafel: gezeigt, erwartet: gezeigtErwartet } = gehalten;
+  /** Der Block im Seitenplatz sagt es dort selbst. */
+  const vorbehaltVon = (id: number) =>
+    id === gewaehlt ? undefined : wege.vorbehalt(einheitWeg(id));
+  const offenJe = offenJeSpalte(gezeigt, offen, (id) => vorbehaltVon(id) !== undefined);
   const klappen = useKlappen({
     vorgabe:
       steht && einheitenZustand === 'daten'
-        ? vorgabeOffen(gezeigt, gezeigtErwartet.length, offenJeSpalte(gezeigt, offen))
+        ? vorgabeOffen(gezeigt, gezeigtErwartet.length, offenJe)
         : null,
+    isVollstaendig: isVollstaendig && gehalten.wartend === 0,
+    hasAkte: isFormular || gewaehlt !== null,
     gewaehlt: markiert === null ? null : spalteVonEinheit(gezeigt, markiert),
   });
   const { offen: offeneKlappen, isGesetzt: hatKlappen, open: openKlappe } = klappen;
@@ -436,7 +442,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     onOpen: (id) => {
       if (!zielRiegel.gesperrt()) adresse.open(`?einheit=${id}`);
     },
-    vorbehalt: (id) => (id === gewaehlt ? undefined : wege.vorbehalt(einheitWeg(id))),
+    vorbehalt: vorbehaltVon,
     onVorbehaltZu: (id) => wege.closeVorbehalt(einheitWeg(id)),
     zielwahl: zielwahlZiele && {
       ziele: zielwahlZiele,
@@ -689,7 +695,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               !ohneBelegt(tafel.ohne, erwartetZeilen.length)
             }
             klappen={klappen}
-            offen={offen}
+            offenJe={offenJe}
             onEintreffen={openEintreffen}
             eintreffenGesperrt={eintreffenGrund}
             einteilenZiel={tafelZiel(einsatzId, OHNE_EINHEIT_SCHLUESSEL, null, {

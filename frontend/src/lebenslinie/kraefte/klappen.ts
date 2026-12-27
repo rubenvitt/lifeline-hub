@@ -1,7 +1,7 @@
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { FrageTreffer } from '../../kraefte/tafel/fragen';
 import type { Tafel } from '../../kraefte/tafel/tafelKern';
-import { untereinheiten } from './kraefteText';
+import { blockStaende, passenText, untereinheiten } from './kraefteText';
 import type { OffeneSache } from './zuerstZeilen';
 
 /**
@@ -12,7 +12,13 @@ import type { OffeneSache } from './zuerstZeilen';
 /** `key` der Spalte „Neu / ohne Abschnitt“ mit dem Erwarteten. */
 export const OHNE_KEY = 'ohne';
 
-type OffenJeSpalte = ReadonlyMap<string, readonly OffeneSache[]>;
+interface Offenes {
+  stand: OffeneSache['stand'];
+  /** Blieb nach einem Zurücknehmen offen: ruhig wie am Block, und doch steht sein Abschnitt offen. */
+  isVorbehalt?: boolean;
+}
+
+type OffenJeSpalte = ReadonlyMap<string, readonly Offenes[]>;
 
 function findSpalte(tafel: Tafel, passt: (z: RasterZeile) => boolean): string | null {
   const hat = (zeilen: readonly RasterZeile[]): boolean =>
@@ -31,14 +37,56 @@ export const spalteVonBlock = (tafel: Tafel, key: string): string =>
 export const spalteVonAbschnitt = (tafel: Tafel, abschnittId: number): string | null =>
   tafel.spalten.find((s) => s.gruppen.some((g) => g.abschnittId === abschnittId))?.key ?? null;
 
-export function offenJeSpalte(tafel: Tafel, offen: readonly OffeneSache[]): OffenJeSpalte {
-  const je = new Map<string, OffeneSache[]>();
+/** Die Zeilen je Spalte, ohne was ihnen untersteht. */
+const zeilenJeSpalte = ({ ohne, spalten }: Tafel): [string, RasterZeile[]][] => [
+  [
+    OHNE_KEY,
+    [
+      ...ohne.nichtUebernommen,
+      ...ohne.karten,
+      ...(ohne.nichtEingeteilt ? [ohne.nichtEingeteilt] : []),
+    ],
+  ],
+  ...spalten.map((s): [string, RasterZeile[]] => [s.key, s.gruppen.flatMap((g) => g.karten)]),
+];
+
+/** Was in jedem Abschnitt offen ist: was über der Tafel steht, und was nur an seinen Blöcken steht. */
+export function offenJeSpalte(
+  tafel: Tafel,
+  offen: readonly OffeneSache[],
+  hasVorbehalt: (einheitId: number) => boolean = () => false,
+): OffenJeSpalte {
+  const je = new Map<string, Offenes[]>();
+  const add = (key: string, sachen: Offenes[]) => {
+    if (sachen.length > 0) je.set(key, [...(je.get(key) ?? []), ...sachen]);
+  };
   for (const sache of offen) {
     const key =
       sache.art === 'eintreffen' || sache.id === null
         ? OHNE_KEY
         : spalteVonEinheit(tafel, sache.id);
-    if (key !== null) je.set(key, [...(je.get(key) ?? []), sache]);
+    if (key !== null) add(key, [sache]);
+  }
+  const amBlock = (zeile: RasterZeile): Offenes[] => [
+    ...blockStaende(zeile).map((stand) => ({ stand })),
+    ...(zeile.einheitId !== null && hasVorbehalt(zeile.einheitId)
+      ? [{ stand: 'ruhig' as const, isVorbehalt: true }]
+      : []),
+    ...untereinheiten(zeile).flatMap(amBlock),
+  ];
+  for (const [key, zeilen] of zeilenJeSpalte(tafel)) add(key, zeilen.flatMap(amBlock));
+  return je;
+}
+
+/** Wie viele Blöcke die Suche in jedem Abschnitt fand; einer ohne fehlt. */
+export function gefundenJeSpalte(
+  tafel: Tafel,
+  blockKeys: Iterable<string>,
+): ReadonlyMap<string, number> {
+  const je = new Map<string, number>();
+  for (const blockKey of blockKeys) {
+    const key = spalteVonBlock(tafel, blockKey);
+    je.set(key, (je.get(key) ?? 0) + 1);
   }
   return je;
 }
@@ -50,7 +98,9 @@ export function offenJeSpalte(tafel: Tafel, offen: readonly OffeneSache[]): Offe
 export function vorgabeOffen(tafel: Tafel, erwartet: number, je: OffenJeSpalte): string[] {
   const { ohne, spalten } = tafel;
   const keys = [OHNE_KEY, ...spalten.map((s) => s.key)];
-  const faellig = keys.filter((key) => je.get(key)?.some((s) => s.stand !== 'ruhig'));
+  const faellig = keys.filter((key) =>
+    je.get(key)?.some((s) => s.stand !== 'ruhig' || s.isVorbehalt),
+  );
   if (faellig.length > 0) return faellig;
   if (ohne.karten.length + ohne.nichtUebernommen.length + erwartet > 0 || ohne.nichtEingeteilt)
     return [OHNE_KEY];
@@ -67,7 +117,7 @@ export const umfangText = (einheiten: number, erwartet: number): string =>
     .filter(Boolean)
     .join(', ');
 
-/** „2 passen“ zur gestellten Frage; auch die Untereinheiten zählen. */
+/** „2 passen“ zur gestellten Frage, auch „0 passen“; die Untereinheiten zählen mit. */
 export function passtText(
   tafel: Tafel,
   key: string,
@@ -89,13 +139,13 @@ export function passtText(
         treffer.nachforderungIds.size +
         (passtNichtEingeteilt ? 1 : 0)
       : count(spalten.find((s) => s.key === key)?.gruppen.flatMap((g) => g.karten) ?? []);
-  return zahl === 0 ? '' : `${zahl} ${zahl === 1 ? 'passt' : 'passen'}`;
+  return passenText(zahl);
 }
 
 const DRINGEND = ['handeln', 'beachten', 'ruhig'] as const;
 
 /** „2 offen“, im Stand des Dringendsten. */
-export function offenText(sachen: readonly OffeneSache[] | undefined) {
+export function offenText(sachen: readonly Offenes[] | undefined) {
   if (!sachen?.length) return null;
   const art = DRINGEND.find((stand) => sachen.some((s) => s.stand === stand))!;
   return { text: `${sachen.length} offen`, art };

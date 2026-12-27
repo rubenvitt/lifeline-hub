@@ -9,6 +9,7 @@ import {
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import type { Tafel } from '../../kraefte/tafel/tafelKern';
 import { showSpalte } from '../bausteine';
+import { spalteVonBlock } from './klappen';
 import { blockId } from './sprungziele';
 import { findTreffer } from './tafelSuche';
 
@@ -34,8 +35,8 @@ export function useTafelSuche(
   [text, setText]: readonly [string, Dispatch<SetStateAction<string>>],
   tafel: Tafel,
   erwartet: readonly ErwarteteZeile[],
-  /** Der Abschnitt dieses Blocks soll offen stehen; `null`: keiner mehr. */
-  onTreffer: (key: string | null) => void,
+  /** Dieser Abschnitt soll offen stehen; `null`: keiner mehr. */
+  onTreffer: (abschnitt: string | null) => void,
 ) {
   const [key, setKey] = useState<string | null>(null);
   /** Zählt die Wechsel per Enter: Der neue Block steht erst nach dem Zeichnen da. */
@@ -45,7 +46,9 @@ export function useTafelSuche(
   const aktuell = treffer?.[index]?.key ?? null;
 
   const handleTreffer = useEffectEvent(onTreffer);
-  useEffect(() => handleTreffer(aktuell), [aktuell]);
+  // Auch, wenn der Treffer umzieht: Sonst stünde er danach hinter einem zugeklappten Kopf.
+  const abschnitt = aktuell === null ? null : spalteVonBlock(tafel, aktuell);
+  useEffect(() => handleTreffer(abschnitt), [aktuell, abschnitt]);
   const showAktuell = useEffectEvent((isGanz: boolean) => {
     if (aktuell === null) return;
     const block = document.getElementById(blockId(aktuell));
@@ -68,7 +71,7 @@ export function useTafelSuche(
       const naechster = treffer[(index + 1) % treffer.length].key;
       setKey(naechster);
       // Zugleich, damit der Block schon dasteht, wenn die Seite zu ihm rollt.
-      onTreffer(naechster);
+      onTreffer(spalteVonBlock(tafel, naechster));
       setSprung((n) => n + 1);
     },
     gefunden: useMemo(

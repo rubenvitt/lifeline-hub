@@ -344,7 +344,8 @@
     min-width: 0;
   }
 
-  .ll-einheit-stand > span:first-child {
+  /* Was abweicht, bricht um: Gekürzt fehlte gerade, wo das eine Fahrzeug ist. */
+  .ll-einheit-stand > span:first-child:not([data-abweichend]) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

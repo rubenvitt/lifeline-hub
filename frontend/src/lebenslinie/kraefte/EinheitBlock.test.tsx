@@ -312,6 +312,7 @@ describe('EinheitBlock', () => {
     it('dämpft auch die Klappe, unter der nichts passt', () => {
       renderBlock(zug, lage({ treffer: KEIN_TREFFER }), true);
       expect(klappe().parentElement).toHaveAttribute('data-gedaempft');
+      expect(klappe()).toHaveTextContent('Untereinheiten 2, 0 passen');
     });
   });
 

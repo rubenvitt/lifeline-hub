@@ -207,8 +207,11 @@
 /* Die zweite Zeile beginnt unter dem Namen, nicht unter dem Pfeil. */
 .ll-tafel-kopf[data-klappe] > .ll-tafel-lage {
   align-items: center;
-  justify-content: space-between;
   padding-inline-start: 1.5em;
+}
+
+.ll-tafel-kopf[data-klappe] > .ll-tafel-lage > :first-child {
+  margin-inline-end: auto;
 }
 
 /* Der Kopf ist gleich hoch, ob rechts Offenes steht, etwas zur Frage passt oder nichts. */

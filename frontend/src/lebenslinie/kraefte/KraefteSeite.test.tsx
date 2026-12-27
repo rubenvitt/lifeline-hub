@@ -694,6 +694,71 @@ describe('Am Handy: Die Abschnitte sind Klappen', () => {
     expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
   });
 
+  const ueberfaelligerAuftrag = (einheit_id: number) =>
+    [
+      {
+        id: 9,
+        lfd_nr: 5,
+        auftrag_text: 'Deich sichern',
+        bearbeitungsstatus: 'offen',
+        ist_ueberfaellig: true,
+        erteilt_at: '2026-01-01 08:00:00',
+        empfaenger: [{ einheit_id }],
+      },
+    ] as Awaited<ReturnType<typeof listeOffeneAuftraege>>;
+  /** Der Stand am Kopf und der am Block. */
+  const staende = (titel: string, wort: string) =>
+    [
+      spalte(titel).querySelector('.ll-tafel-lage .ll-stand'),
+      within(spalte(titel)).getByText(wort).closest('.ll-stand'),
+    ].map((e) => e?.getAttribute('data-art'));
+
+  it('ein überfälliger Auftrag öffnet seinen Abschnitt; der Kopf trägt den Stand des Blocks', async () => {
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue(ueberfaelligerAuftrag(2));
+    renderSeite();
+    await steht();
+    expect(offeneKlappen()).toEqual(['Betreuung']);
+    expect(spalte('Betreuung')).toHaveTextContent('1 Einheit1 offen');
+    expect(staende('Betreuung', 'überfällig')).toEqual(['handeln', 'handeln']);
+  });
+
+  it('auch „noch nicht übernommen“ steht am Kopf', async () => {
+    vi.mocked(listeEinheiten).mockResolvedValue([
+      einheit(1, 'San-Zug', 10),
+      einheit(2, 'Betreuungsgruppe', 11),
+      einheit(4, 'Hundestaffel', null, { nicht_uebernommen_seit: '2026-01-01 08:00:00' }),
+    ]);
+    renderSeite();
+    await steht();
+    expect(spalte('Neu / ohne Abschnitt')).toHaveTextContent('1 Einheit1 offen');
+    expect(staende('Neu / ohne Abschnitt', 'noch nicht übernommen')).toEqual([
+      'beachten',
+      'beachten',
+    ]);
+  });
+
+  it('wird ein Auftrag später überfällig, sagt es der Kopf, und nichts klappt auf', async () => {
+    renderSeite();
+    await steht();
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue(ueberfaelligerAuftrag(2));
+    act(() => void client.invalidateQueries({ queryKey: einsatzKeys.auftraege(7) }));
+    await waitFor(() => expect(spalte('Betreuung')).toHaveTextContent('1 offen'));
+    expect(staende('Betreuung', 'überfällig')).toEqual(['handeln', 'handeln']);
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+  });
+
+  it('kommen die Rückmeldungen erst nach der Tafel, gilt die Vorgabe noch einmal', async () => {
+    let antworte = () => {};
+    vi.mocked(holeRueckmeldungen).mockReturnValue(
+      new Promise((r) => (antworte = () => r(UEBERFAELLIG))),
+    );
+    renderSeite();
+    await waitFor(() => expect(kopfVon('Betreuung')).toBeVisible(), { timeout: 5000 });
+    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+    act(() => antworte());
+    await waitFor(() => expect(offeneKlappen()).toEqual(['Sanitätsdienst']));
+  });
+
   it('nach der Akte ist offen, was offen war, dazu der Abschnitt ihrer Einheit', async () => {
     const zeiger = userEvent.setup();
     renderSeite();
@@ -746,6 +811,41 @@ describe('Am Handy: Die Abschnitte sind Klappen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 3' }));
     expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
     expect(spalte('Sanitätsdienst')).toHaveTextContent('1 passt');
+    expect(spalte('Sanitätsdienst')).not.toHaveTextContent('offen');
+  });
+
+  it('das Offene bleibt neben der Frage stehen, auch wo nichts passt', async () => {
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue(ueberfaelligerAuftrag(2));
+    renderSeite();
+    await steht();
+    await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 2' }));
+    expect(spalte('Betreuung')).toHaveTextContent('1 Einheit0 passen1 offen');
+  });
+
+  it('zugeklappt nennt ein Kopf die Treffer der Suche', async () => {
+    renderSeite();
+    await steht();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'person');
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
+    expect(spalte('Betreuung')).toHaveTextContent('1 gefunden');
+    expect(spalte('Sanitätsdienst')).not.toHaveTextContent('gefunden');
+    expect(spalte('Neu / ohne Abschnitt')).not.toHaveTextContent('gefunden');
+  });
+
+  it('zieht der Treffer um, geht sein neuer Abschnitt auf', async () => {
+    renderSeite();
+    await steht();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'San-Zug');
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
+    act(() =>
+      client.setQueryData(einsatzKeys.einheiten(7), [
+        einheit(1, 'San-Zug', 11),
+        einheit(2, 'Betreuungsgruppe', 11),
+        einheit(4, 'Hundestaffel', 10),
+      ]),
+    );
+    await waitFor(() => expect(isOffen('Betreuung')).toBe(true));
+    expect(isOffen('Sanitätsdienst')).toBe(false);
   });
 
   it('„Ansehen“ zu „Nicht eingeteilt“ öffnet, worin es steht', async () => {

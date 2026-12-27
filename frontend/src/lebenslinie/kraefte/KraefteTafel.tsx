@@ -15,11 +15,11 @@ import {
 } from './EinheitBlock';
 import { KraefteKopf } from './KraefteKopf';
 import {
-  offenJeSpalte,
+  gefundenJeSpalte,
   offenText,
+  type offenJeSpalte,
   OHNE_KEY,
   passtText,
-  spalteVonBlock,
   umfangText,
 } from './klappen';
 import { abschnittId, ERWARTET_ID } from './sprungziele';
@@ -28,7 +28,6 @@ import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
 import type { GehalteneTafel } from './useGehalteneTafel';
 import type { Klappen } from './useKlappen';
 import { useTafelSuche, type TafelSuche } from './useTafelSuche';
-import type { OffeneSache } from './zuerstZeilen';
 
 /** Ab so vielen Einheiten im Abschnitt stehen die ruhigen kurz. */
 const VOLL_AB = 8;
@@ -42,8 +41,8 @@ interface KraefteTafelProps {
   isLeer: boolean;
   /** Welche Abschnitte am Handy offen stehen. */
   klappen: Klappen;
-  /** Was über der Tafel offen steht; jeder Abschnitt nennt seinen Teil. */
-  offen: readonly OffeneSache[];
+  /** Was in jedem Abschnitt offen ist; sein Kopf nennt es, auch zugeklappt. */
+  offenJe: ReturnType<typeof offenJeSpalte>;
   onEintreffen: (nachforderungId: number) => void;
   eintreffenGesperrt?: string;
   einteilenZiel: string | null;
@@ -92,7 +91,7 @@ export function KraefteTafel({
   isLadend,
   isLeer,
   klappen,
-  offen,
+  offenJe,
   onEintreffen,
   eintreffenGesperrt,
   einteilenZiel,
@@ -106,9 +105,7 @@ export function KraefteTafel({
   const { tafel, erwartet, wartend, uebernehmen, wurzel, bereich } = gehalten;
   const { ohne, spalten } = tafel;
   // Gesucht wird in dem, was dasteht: „1 von 1“ ohne Block fände niemand.
-  const suche = useTafelSuche(suchtext, tafel, erwartet, (key) =>
-    klappen.showSuche(key === null ? null : spalteVonBlock(tafel, key)),
-  );
+  const suche = useTafelSuche(suchtext, tafel, erwartet, klappen.showSuche);
   const lage: BlockLage = { ...lageOhneSuche, gefunden: isLadend ? null : suche.gefunden };
 
   const { zielwahl } = lage;
@@ -124,20 +121,27 @@ export function KraefteTafel({
       : undefined;
   };
 
-  const offenJe = offenJeSpalte(tafel, offen);
+  const gefundenJe = lage.gefunden && gefundenJeSpalte(tafel, lage.gefunden.namen.keys());
   const kurz = (key: string, einheiten: number, kommend = 0) => {
+    const umfang = umfangText(einheiten, kommend);
+    const eigene = key === OHNE_KEY ? ohne.nichtEingeteilt : null;
+    if (umfang === '' && !eigene) return { umfang };
     const stand = offenText(offenJe.get(key));
     const { treffer } = lage;
-    const eigene = ohne.nichtEingeteilt;
+    const gefunden = klappen.offen.has(key) ? undefined : gefundenJe?.get(key);
     return {
-      umfang: umfangText(einheiten, kommend),
-      // Eine Frage klappt nichts auf, darum steht an jedem Kopf, was sie dort trifft.
-      stand: treffer ? (
-        <strong>
-          {passtText(tafel, key, treffer, !!eigene && passtNichtEingeteilt(eigene, treffer))}
-        </strong>
-      ) : (
-        stand && <Stand art={stand.art}>{stand.text}</Stand>
+      umfang,
+      stand: (stand || treffer || gefunden !== undefined) && (
+        <>
+          {gefunden !== undefined && <strong>{gefunden} gefunden</strong>}
+          {/* Eine Frage klappt nichts auf, darum steht an jedem Kopf, was sie dort trifft. */}
+          {treffer && (
+            <strong>
+              {passtText(tafel, key, treffer, !!eigene && passtNichtEingeteilt(eigene, treffer))}
+            </strong>
+          )}
+          {stand && <Stand art={stand.art}>{stand.text}</Stand>}
+        </>
       ),
     };
   };
