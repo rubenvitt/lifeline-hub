@@ -51,7 +51,7 @@ function ms(wire: string | null | undefined): number | null {
 }
 
 /** Offen im Sinne des Überblicks: `offen` oder `in_arbeit` — dieselbe Menge wie `ist_offen()`
- *  im Modulzähler des Servers (`src/auftrag/mod.rs`). Das gemeinsame Fixture
+ *  im Modulzähler des Servers (`crates/lifeline-fachmodule/src/auftrag/mod.rs`). Das gemeinsame Fixture
  *  `tests/fixtures/verdichtung/regeln.json` hält beide gleich (LFH-550). */
 export function istOffen(a: Pick<Auftrag, 'bearbeitungsstatus'>): boolean {
   return a.bearbeitungsstatus === 'offen' || a.bearbeitungsstatus === 'in_arbeit';

@@ -9,7 +9,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 // Rückkanal vom Hub (Zunder LLH-2451, Entwurf R1–R7 in `/mnt/project-files/LLH-2451/entwurf.md`;
-// Server: `src/helfer/sichtung_stand.rs`). Verbunden holt die App den Stand ihrer eigenen Patienten
+// Server: `crates/lifeline-fachmodule/src/helfer/sichtung_stand.rs`). Verbunden holt die App den Stand ihrer eigenen Patienten
 // im Hub ab (`POST …/triage/state`): die aktuelle Sichtung im Hub, Storno und Verbleib. Gemeinsame
 // Fälle: `src-tauri/faelle/helfer-sichtung.json` („stand“); Gegenstück zu
 // `ios/HelferKern/…/SichtungStand.swift`.

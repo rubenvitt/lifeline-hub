@@ -16,9 +16,9 @@ import { INHALT_FRIST_MS, ladeMeldungInhalt, wortlautAnfang } from './meldungInh
  * Eingangsband und Verlauf (unter „Neu“) über den Text des Servers hinaus nennen.
  *
  * Titel und Freitexte sind Scrub-Werte: der Server nennt sie weder im Live-Ereignis noch im Text
- * der Benachrichtigung (`src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
+ * der Benachrichtigung (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
  * über die Abrufe, die er ohnehin hat. Der Empfänger darf das Modul des Bezugs lesen
- * (`src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
+ * (`crates/lifeline-fachmodule/src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
  * dem Key einer Seite liegt, teilt er ihren Cache.
  *
  * | Art | Abruf | zeigt |
@@ -182,7 +182,7 @@ const chat: Lader = async (e, k) => {
   if (e.bezug_typ !== 'chat_nachricht') return null;
   const kanal = zahlAusPfad(await k.pfad, 'kanal');
   if (kanal == null) return null;
-  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`src/chat/repo.rs`, absteigend).
+  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`crates/lifeline-fachmodule/src/chat/repo.rs`, absteigend).
   const seite = await listeNachrichten(e.einsatz_id, kanal, { aelter: e.bezug_id + 1 });
   const n = seite.find((x) => x.id === e.bezug_id);
   if (!n) return null;

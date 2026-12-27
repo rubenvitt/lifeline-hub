@@ -46,7 +46,7 @@ function Entschluss({ text, nr }: { text: string; nr: number }) {
  * Abschluss gesetzte Termin und der ETB-Sprung.
  *
  * „Nächste Lagebesprechung“ ist der SNAPSHOT beim Abschluss: wurde der Termin nicht angefasst,
- * übernahm der Server den geltenden (`src/lagebesprechung/repo.rs`). Auf der Stab-Seite stand der
+ * übernahm der Server den geltenden (`crates/lifeline-fachmodule/src/lagebesprechung/repo.rs`). Auf der Stab-Seite stand der
  * Verlauf über der Besetzung und war deshalb auf drei Einträge begrenzt; hier gehört die Seite
  * ihm, die Begrenzung fällt (design.md D7).
  */

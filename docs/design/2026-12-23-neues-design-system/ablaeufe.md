@@ -137,7 +137,7 @@ Die 14 Tipps sind gewollt. Jeder bestätigt etwas, das sonst liegen bliebe.
 - **Tag am Zurückgestellten.** Um 2350 „30 min später“ gedrückt, steht die Sache um 0020 an. In der Übergabe steht nur „bis 0630“ und „um 0210“. Über Mitternacht braucht jede Zeit den Tag, wie im Zeitfeld.
 - **Das gemeinsame Gerät.** Die Person ist dann „laut Angabe“ (02 §5). Wer übernommen hat, schreibt weiter unter der Anmeldung der abgelösten Person, bis diese sich abmeldet. Der Entwurf sagt nicht, dass nach „S3 übernehmen“ die Anmeldung wechseln soll.
 - **Abmelden kostet Eingaben.** Angefangenes wird dabei geräumt (16 §4). Die Warteschlange bleibt, geht aber erst hinaus, wenn sich dieselbe Person wieder anmeldet (15 §7). Wer nach Hause fährt, nimmt damit Einträge der Nacht aus dem Umlauf.
-- **Übernommenes wandert nicht.** „Ich übernehme das“ trägt Stelle und Uhrzeit (01 §1), an der Meldung aber eine Person (`src/meldung/mod.rs:150`). Nach der Übergabe steht dort noch der Name des Abgelösten.
+- **Übernommenes wandert nicht.** „Ich übernehme das“ trägt Stelle und Uhrzeit (01 §1), an der Meldung aber eine Person (`crates/lifeline-fachmodule/src/meldung/mod.rs:150`). Nach der Übergabe steht dort noch der Name des Abgelösten.
 - **Handy mit Handschuh:** Nach jedem Punkt ist die Taste zwei Sekunden gesperrt (02 §5). Bei neun Punkten sind das 18 Sekunden Warten.
 
 **Wo Entwürfe sich widersprechen**
@@ -169,7 +169,7 @@ Die 14 Tipps sind gewollt. Jeder bestätigt etwas, das sonst liegen bliebe.
 
 **Wo es hakt**
 - **„Suche anordnen“ ist eine Taste ohne Ziel.** Sie steht nur in der Tabelle in 01 (Zeile 72). Kein anderer Entwurf sagt, was sie öffnet. Der Auftragsbogen (01 §2) kennt „Ziel“, aber keine Fläche und keinen Bezug zu einer Person.
-- **Die Karte weiß nichts von der Suche.** 10 nennt das Wort „vermisst“ nicht. Es gibt weder ein Suchgebiet noch „abgesucht“ noch den Ort „zuletzt gesehen“. Im Code kommen Suchgebiete nur als Ebene aus der Drohnenquelle vor (`src/drohne/suchlage.rs`). „Westufer bis zum Wehr abgesucht“ ist im Vorführfall bloßer Text (`src/demo/szenario.rs:2499`).
+- **Die Karte weiß nichts von der Suche.** 10 nennt das Wort „vermisst“ nicht. Es gibt weder ein Suchgebiet noch „abgesucht“ noch den Ort „zuletzt gesehen“. Im Code kommen Suchgebiete nur als Ebene aus der Drohnenquelle vor (`crates/lifeline-fachmodule/src/drohne/suchlage.rs`). „Westufer bis zum Wehr abgesucht“ ist im Vorführfall bloßer Text (`crates/lifeline-fachmodule/src/demo/szenario.rs:2499`).
 - **Auch das Lagebild schweigt.** 03 erwähnt Vermisste nicht.
 - **Entscheiden darf nur, wer das Datenschutzrecht hat** (07 §6). Nachts ist diese Person vielleicht nicht da. Der offene Vorschlag steht zwar im Überblick (07 §6), aber als Aufgabe für die Entscheidung, nicht als Hinweis für die Suche. Bis dahin sucht eine Einheit nach jemandem, der schon in der Hilfsstelle liegt. Das ist der teuerste Haken in diesem Ablauf.
 - **Am Tablet der Hilfsstelle erfährt es niemand.** Die Aufnahme am Gerät vergleicht nicht, weil das Gerät nur seine Stelle kennt (07 §4).
@@ -209,7 +209,7 @@ Die 14 Tipps sind gewollt. Jeder bestätigt etwas, das sonst liegen bliebe.
 
 **Wo es hakt**
 - **Eine neue Person hängt fest.** Nachsichten, Maßnahme, Transport und Verbleib brauchen die Nummer des Servers (`offline/personEintrag.ts:77`). Eine um 1441 erfasste Person hat sie erst um 1512. 13 §2 schreibt „Aufnehmen, Sichten und Maßnahmen sind vormerkbar“ ohne diese Einschränkung. Für alle Neuen der 40 Minuten stimmt das nicht. Das ist die gefährlichste Lücke: Aus SK II wird SK I, und die App nimmt es nicht an.
-- **Die Nummern folgen der Ankunft.** Die laufende Nummer entsteht am Server (`src/etb/repo.rs:71-80`), jedes Gerät sendet für sich nach Erfassungszeit (`offline/useOfflineSync.ts:83-100`). Bei drei Schreibern mischt sich die Folge: Nr. 201 kann 1450 sein, Nr. 202 dann 1434. Das ist als Beweis in Ordnung, liest sich aber falsch. Die Ordnung nach Zeit gibt es (`src/etb/repo.rs:936-938`).
+- **Die Nummern folgen der Ankunft.** Die laufende Nummer entsteht am Server (`crates/lifeline-fachmodule/src/etb/repo.rs:71-80`), jedes Gerät sendet für sich nach Erfassungszeit (`offline/useOfflineSync.ts:83-100`). Bei drei Schreibern mischt sich die Folge: Nr. 201 kann 1450 sein, Nr. 202 dann 1434. Das ist als Beweis in Ordnung, liest sich aber falsch. Die Ordnung nach Zeit gibt es (`crates/lifeline-fachmodule/src/etb/repo.rs:936-938`).
 - **Doppelte entstehen zwischen Geräten.** `client_id` schützt nur vor doppeltem Senden desselben Eintrags.
 - **Was ausgewichen ist, geht verloren.** Der Auftrag von 1438 steht als Tagebucheintrag da. Um 1512 erinnert nichts daran, dass daraus noch ein Auftrag, eine Bestätigung und eine Nachforderung werden müssen.
 - **Rot während der Lücke.** Fristen laufen am Gerät weiter, neue Alarme kommen nicht. Der Entwurf sagt es („Neue Alarme kommen erst mit Netz“, 15 §5). Um 1512 kommt dann alles auf einmal. Eine Regel für diesen Moment fehlt.

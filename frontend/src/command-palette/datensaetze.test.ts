@@ -1016,7 +1016,7 @@ describe('baueDatensatzTreffer — Präfixmodi (LFH-391 · C3)', () => {
  */
 describe('etbVolltextMoeglich', () => {
   /**
-   * Die Wahrheitstafel von `fts_query` (src/etb/repo.rs): Tokens ohne alphanumerisches Zeichen
+   * Die Wahrheitstafel von `fts_query` (crates/lifeline-fachmodule/src/etb/repo.rs): Tokens ohne alphanumerisches Zeichen
    * fallen weg; bleibt nichts, lässt das Backend den MATCH-Filter ganz weg.
    */
   it.each(['??', '--', '...', '<>', '§$%', '🚒🚑', '  ', ''])('verneint %s', (e) => {

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Erzeugt die Verfahren der geführten Vorsichtung für die Helfer-Apps aus der einzigen Quelle:
-//   src/helfer/vorsichtung.json
+//   crates/lifeline-fachmodule/src/helfer/vorsichtung.json
 //     → ios/HelferKern/Sources/HelferKern/Vorsichtungsverfahren.swift
 //     → android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtungsverfahren.kt
-// Der Server (`src/helfer/vorsichtung.rs`) und die Oberfläche lesen die JSON direkt. Die Ausgabe ist
+// Der Server (`crates/lifeline-fachmodule/src/helfer/vorsichtung.rs`) und die Oberfläche lesen die JSON direkt. Die Ausgabe ist
 // deterministisch (Reihenfolge der JSON, keine Zeitstempel). Der Wächter
 // `scripts/check-vorsichtung-nativ.sh` (Schritt 21 von check-all.sh) erzeugt sie neu und vergleicht.
 //
@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const QUELLE = "src/helfer/vorsichtung.json";
+const QUELLE = "crates/lifeline-fachmodule/src/helfer/vorsichtung.json";
 const SWIFT = "ios/HelferKern/Sources/HelferKern/Vorsichtungsverfahren.swift";
 const KOTLIN =
   "android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtungsverfahren.kt";

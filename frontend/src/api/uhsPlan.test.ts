@@ -14,7 +14,7 @@ import { UPLOAD_MAX_GROESSE } from './upload';
 import type { UhsPlatz } from './types';
 
 function platz(i: number, over: Partial<UhsPlatz> = {}): UhsPlatz {
-  // Server-Raster: 5 Spalten, 160 × 120, Rand 10 (wie `raster` in `src/uhs/plan.rs`).
+  // Server-Raster: 5 Spalten, 160 × 120, Rand 10 (wie `raster` in `crates/lifeline-fachmodule/src/uhs/plan.rs`).
   return {
     id: i + 1,
     uhs_id: 2,

@@ -4,13 +4,13 @@ titel: Lesen ist je Modul ein Recht, die Org-Achse geht vor
 status: akzeptiert
 datum: 2026-12-08
 gilt_fuer:
-  - src/einsatz/recht.rs
-  - src/einsatz/kontext.rs
-  - src/einsatz/berechtigung.rs
+  - crates/lifeline-fachmodule/src/einsatz/recht.rs
+  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
   - src/routes/live.rs
-  - src/instanz/spiegel/liefern.rs
-  - src/instanz/spiegel/uebernehmen.rs
-  - src/instanz/fuehrung/dienst.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
+  - crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
   - frontend/src/einsatz/schreibrecht.ts
   - frontend/src/einsatz/gesperrteListen.ts
 herleitung:
@@ -43,10 +43,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'ModulLesen\(' src/einsatz/recht.rs
-verlange 'pub fn modul_person\(' src/einsatz/kontext.rs
-verlange 'fn liest_zu_wenig_fuer\(' src/instanz/spiegel/liefern.rs
-verlange 'pub const LESEN_GESPERRT' src/instanz/fuehrung/dienst.rs
+verlange 'ModulLesen\(' crates/lifeline-fachmodule/src/einsatz/recht.rs
+verlange 'pub fn modul_person\(' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'fn liest_zu_wenig_fuer\(' crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
+verlange 'pub const LESEN_GESPERRT' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
 verlange 'fn rechte_geaendert\(' src/routes/live.rs
 verlange 'export function liestModul\(' frontend/src/einsatz/schreibrecht.ts
 ```

@@ -4,13 +4,13 @@ titel: Instanzweite Routen verlangen den Betreiber, den die Startoption nennt; o
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - src/auth/betreiber.rs
-  - src/auth/session.rs
+  - crates/lifeline-fachmodule/src/auth/betreiber.rs
+  - crates/lifeline-fachmodule/src/auth/session.rs
   - src/routes/backup.rs
   - src/routes/system.rs
   - src/routes/karte.rs
   - src/routes/auth.rs
-  - src/config.rs
+  - crates/lifeline-fachmodule/src/config.rs
   - frontend/src/einsatz/schreibrecht.ts
 herleitung:
   - docs/superpowers/specs/2026-12-02-qtniitej-betreiberrolle-design.md
@@ -42,8 +42,8 @@ verbiete 'ist_admin\(\)' 'src/routes/karte.rs'
 verlange 'BetreiberUser' 'src/routes/backup.rs'
 verlange 'BetreiberUser' 'src/routes/system.rs'
 verlange 'session::BetreiberUser\(admin\)' 'src/routes/auth.rs'
-verlange 'env = "LIFELINE_BETREIBER"' 'src/config.rs'
-verlange 'betreiber\.ist_betreiber' 'src/auth/session.rs'
+verlange 'env = "LIFELINE_BETREIBER"' 'crates/lifeline-fachmodule/src/config.rs'
+verlange 'betreiber\.ist_betreiber' 'crates/lifeline-fachmodule/src/auth/session.rs'
 ```
 
 ## Kontext

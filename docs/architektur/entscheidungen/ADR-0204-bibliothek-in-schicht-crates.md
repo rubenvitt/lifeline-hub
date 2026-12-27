@@ -5,6 +5,7 @@ status: akzeptiert
 datum: 2026-12-27
 gilt_fuer:
   - crates/lifeline-kern/**
+  - crates/lifeline-fachmodule/**
   - src/lib.rs
   - quellwurzeln.txt
 herleitung:
@@ -35,6 +36,9 @@ verbiete 'lifeline_hub::' 'crates/lifeline-kern/src/**/*.rs'
 verlange '^pub use lifeline_kern::\{' 'src/lib.rs'
 verlange '^crates/lifeline-kern/src$' 'quellwurzeln.txt'
 verlange '^testhilfen = \[\]' 'crates/lifeline-kern/Cargo.toml'
+verlange '^pub use lifeline_fachmodule::\{' 'src/lib.rs'
+verlange '^crates/lifeline-fachmodule/src$' 'quellwurzeln.txt'
+verlange '^testhilfen = \[\]' 'crates/lifeline-fachmodule/Cargo.toml'
 ```
 
 ## Kontext

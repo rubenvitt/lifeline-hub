@@ -4,7 +4,7 @@ import LifelineKern
 
 /// Die Kryptografie der Push-Anmeldung in App und Extension (Entwurf „iOS-Alarme über APNs“): der
 /// Schlüssel je Kennung, das Öffnen der Nutzlast und der Nachweis zum Abmelden. Gegenstück und
-/// gemeinsamer Testvektor: `src/ios_push/krypto.rs`, `src-tauri/faelle/push-nutzlast.json`. Im Kern
+/// gemeinsamer Testvektor: `crates/lifeline-fachmodule/src/ios_push/krypto.rs`, `src-tauri/faelle/push-nutzlast.json`. Im Kern
 /// steht das nicht, weil es unter Linux kein CryptoKit gibt.
 enum Entschluesseler {
     /// Länge des GCM-Tags am Ende von `chiffrat`.

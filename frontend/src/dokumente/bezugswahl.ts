@@ -35,7 +35,7 @@ function etbNummer(suche: string): number | null {
  * Sucht ETB-Einträge für die Bezugswahl am Server (LFH-655), über den ganzen Einsatz:
  *
  * - die Volltextsuche (`q`, gedeckelt). Sie trifft Wortanfänge, aber keine Wortmitten
- *   (`fts_query` in `src/etb/repo.rs`, LFH-880); Wortmitten und Teilnummern deckt
+ *   (`fts_query` in `crates/lifeline-fachmodule/src/etb/repo.rs`, LFH-880); Wortmitten und Teilnummern deckt
  *   {@link waehleEtbEintraege} über das jüngste Fenster ab.
  * - bei einer laufenden Nummer den Eintrag mit genau dieser Nummer. Ihn holt der Cursor
  *   (`before_lfd_nr` = n + 1, `limit` 1) wie den Zahlenzweig der Sprungpalette

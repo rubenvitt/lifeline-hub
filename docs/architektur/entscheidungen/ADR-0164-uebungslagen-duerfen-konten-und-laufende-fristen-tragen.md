@@ -4,7 +4,7 @@ titel: Übungslagen dürfen Konten und laufende Fristen tragen, aber nach dem Im
 status: akzeptiert
 datum: 2026-12-05
 gilt_fuer:
-  - src/demo/**
+  - crates/lifeline-fachmodule/src/demo/**
   - src/routes/demo_daten.rs
 herleitung:
   - docs/superpowers/specs/2026-12-05-qg9dfis1-uebungslagen-erweitern-design.md
@@ -33,12 +33,12 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'fn scheduler_takt_nach_import_loest_nichts_aus' 'src/demo/import_tests.rs'
-verlange 'fn keine_alarmstufe_in_den_ersten_30_minuten' 'src/demo/import_tests.rs'
-verbiete 'crate::pegel' 'src/demo/**'
+verlange 'fn scheduler_takt_nach_import_loest_nichts_aus' 'crates/lifeline-fachmodule/src/demo/import_tests.rs'
+verlange 'fn keine_alarmstufe_in_den_ersten_30_minuten' 'crates/lifeline-fachmodule/src/demo/import_tests.rs'
+verbiete 'crate::pegel' 'crates/lifeline-fachmodule/src/demo/**'
 verlange 'fn uebungskonto_bleibt_am_hub' 'tests/instanz_stammdaten.rs'
 verlange 'fn import_mit_uebungskonten_nennt_passwoerter_nur_in_der_antwort' 'tests/demo_daten.rs'
-verbiete 'einmalpasswort' 'src/demo/**'
+verbiete 'einmalpasswort' 'crates/lifeline-fachmodule/src/demo/**'
 ```
 
 ## Kontext

@@ -2,7 +2,7 @@
 //! ablösenden Einheit“, „Planungshinweis“, „Planung entfällt“, „Plausibilität beim Planen“ und
 //! `benachrichtigungen`): über die echten Routen und den Erinnerungs-Scheduler mit fester Uhr.
 //! Geprüft wird, wer eine Zeile bekommt und wer nicht, und dass der Live-Strom sie nur den
-//! Empfängern zustellt. Die Fachlogik der Schreibpfade belegt `src/abloesung/repo/tests.rs`.
+//! Empfängern zustellt. Die Fachlogik der Schreibpfade belegt `crates/lifeline-fachmodule/src/abloesung/repo/tests.rs`.
 
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};

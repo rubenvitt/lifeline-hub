@@ -22,7 +22,7 @@ import { anmelden, expect, fotografiere, test, uhrAnhalten } from './kern';
  *                   frontend/src/pages/lagekarte/Werkzeugmenue.tsx
  *
  * Füllung (D3): die Demo-Planung „Stadtfest Musterstadt“ der Übungslage „Sanitätsdienst
- * Stadtfest“ (`src/demo/szenario_stadtfest.rs`, LLH-1585): fünf Posten, Schichten, Demo-Personal
+ * Stadtfest“ (`crates/lifeline-fachmodule/src/demo/szenario_stadtfest.rs`, LLH-1585): fünf Posten, Schichten, Demo-Personal
  * und zwei Helfer. Die Vorbereitung spielt nur die Starkregen-Lage ein; die Spec spielt die
  * Stadtfest-Lage nach, in der eigenen Temp-DB dieses Kapitels.
  */

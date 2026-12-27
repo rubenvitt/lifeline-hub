@@ -25,7 +25,7 @@ import { server } from '../test/server';
 /**
  * Was der Server zu `GET /api/notifications/{id}` liefert. Seit LLH-1209 kommen Sofortmeldung,
  * überfälliger Auftrag, Erinnerung und Ablösung nur noch als Benachrichtigung; Titel, Detailzeile
- * und Pfad bildet der Server (`src/benachrichtigung/text.rs`).
+ * und Pfad bildet der Server (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`).
  */
 const bekannt = new Map<number, BenachrichtigungAnzeige>();
 /**

@@ -23,7 +23,7 @@ import { FELD_KLASSE, Paneel, Stapel, Textstufe, useRollen } from '../../compone
 import { IconHochladen } from '../../icons';
 import { ZahlFeld } from '../../components/ZahlFeld';
 
-/** Formate, die der Server als Plan annimmt (`src/uhs/plan.rs`, D3). HEIC bleibt draußen. */
+/** Formate, die der Server als Plan annimmt (`crates/lifeline-fachmodule/src/uhs/plan.rs`, D3). HEIC bleibt draußen. */
 export const PLAN_ACCEPT = '.png,.jpg,.jpeg,.webp';
 const PLAN_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 

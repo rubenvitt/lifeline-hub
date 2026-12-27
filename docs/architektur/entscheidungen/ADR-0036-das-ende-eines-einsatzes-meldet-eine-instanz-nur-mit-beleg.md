@@ -4,12 +4,12 @@ titel: Das Ende eines Einsatzes meldet eine Instanz nur mit Beleg; für Akten oh
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - src/instanz/fuehrung/loeschvermerk.rs
-  - src/instanz/fuehrung/repo.rs
-  - src/instanz/spiegel/lebensende.rs
-  - src/instanz/spiegel/abgleich.rs
-  - src/einsatz/abraeumen.rs
-  - src/einsatz/skelett_loeschung.rs
+  - crates/lifeline-fachmodule/src/instanz/fuehrung/loeschvermerk.rs
+  - crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
+  - crates/lifeline-fachmodule/src/einsatz/abraeumen.rs
+  - crates/lifeline-fachmodule/src/einsatz/skelett_loeschung.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-h7shm5au-loeschsignal-spiegellose-akten/design.md
   - LLH-1699 (Weg mit Ruben am 12.11.2026 abgestimmt)
@@ -41,15 +41,15 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'loeschvermerk::vermerken_einsatz\(' src/einsatz/abraeumen.rs
-verlange 'loeschvermerk::vermerken_einsatz\(' src/einsatz/skelett_loeschung.rs
-verlange 'loeschvermerk::vermerken_einsatz\(' src/instanz/spiegel/lebensende.rs
-verlange 'fn geloeschte_akten\(' src/instanz/spiegel/lebensende.rs
-verlange 'fn geloeschte_akten_uebernehmen\(' src/instanz/spiegel/lebensende.rs
-verlange 'is_gegenueber_zustaendig\(' src/instanz/spiegel/lebensende.rs
-verlange 'is_kennung_nennbar\(' src/instanz/fuehrung/repo.rs
-verlange 'fn delete_ohne_spiegel\(' src/instanz/fuehrung/repo.rs
-verbiete 'DELETE FROM einsatz_fuehrung ' 'src/**' ':(exclude)src/instanz/fuehrung/repo.rs'
+verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/einsatz/abraeumen.rs
+verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/einsatz/skelett_loeschung.rs
+verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+verlange 'fn geloeschte_akten\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+verlange 'fn geloeschte_akten_uebernehmen\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+verlange 'is_gegenueber_zustaendig\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+verlange 'is_kennung_nennbar\(' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
+verlange 'fn delete_ohne_spiegel\(' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
+verbiete 'DELETE FROM einsatz_fuehrung ' 'src/**' ':(exclude)crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs'
 ```
 
 ## Kontext

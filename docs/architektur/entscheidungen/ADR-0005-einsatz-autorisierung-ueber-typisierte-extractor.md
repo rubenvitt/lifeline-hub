@@ -4,9 +4,9 @@ titel: Einsatz-Autorisierung steckt in typisierten Extractoren, nicht im Handler
 status: akzeptiert
 datum: 2026-07-11
 gilt_fuer:
-  - src/einsatz/kontext.rs
-  - src/einsatz/berechtigung.rs
-  - src/einsatz/modul.rs
+  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
+  - crates/lifeline-fachmodule/src/einsatz/modul.rs
   - src/routes/**
   - tests/einsatz_kontext_guard.rs
   - frontend/src/einsatz/schreibrecht.ts
@@ -37,9 +37,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzLesezugriff<M>' src/einsatz/kontext.rs
-verlange 'impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibzugriff<M>' src/einsatz/kontext.rs
-verlange 'berechtigung::fordere_org_zugehoerigkeit' src/einsatz/kontext.rs
+verlange 'impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzLesezugriff<M>' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibzugriff<M>' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'berechtigung::fordere_org_zugehoerigkeit' crates/lifeline-fachmodule/src/einsatz/kontext.rs
 verlange '^const SANKTIONIERTE_GATES' tests/einsatz_kontext_guard.rs
 # Die Liste der noch nicht umgestellten Module darf nur schrumpfen.
 verlange '^const DEFERRED_MODULE: &\[&str\] = &\[("(befehl|lagebericht)"(, )?)*\];$' tests/einsatz_kontext_guard.rs

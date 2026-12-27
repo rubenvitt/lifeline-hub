@@ -40,7 +40,7 @@ type Antwort<Q extends ServerZaehlerQuelle> = NonNullable<ModulZaehler[Q]>;
 
 /**
  * Serverfeld → Zahl + Bedeutung je Quelle. WAS gezählt wird, entscheidet der Server
- * (`src/einsatz/zaehler.rs`); hier steht nur, wie es heißt. Ein `Record` über die Quellen: eine
+ * (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`); hier steht nur, wie es heißt. Ein `Record` über die Quellen: eine
  * neue Quelle ohne Abbildung bricht den Typcheck.
  */
 const ABBILDUNG: { [Q in ServerZaehlerQuelle]: (z: Antwort<Q>) => ModulZaehlerWert } = {

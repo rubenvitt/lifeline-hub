@@ -1,6 +1,6 @@
 //! LFH-1194: Katalog „Externe Stellen“ über HTTP — Rechte, Statuscodes und Org-Grenze
 //! (Spec `stammdaten-externe-stellen`). Die Regeln der Markierung „zuständig“ prüfen die
-//! Repo-Tests in `src/externe_stelle/tests.rs`; hier nur ihr Statuscode.
+//! Repo-Tests in `crates/lifeline-fachmodule/src/externe_stelle/tests.rs`; hier nur ihr Statuscode.
 
 use axum::http::StatusCode;
 use serde_json::Value;

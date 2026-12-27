@@ -46,7 +46,7 @@ ignore = [
     # Warum das Risiko hier nicht trägt: 4.0.0–4.1.3 wählt das AVX-512-Backend laut Advisory
     # nur mit einem nightly-`rustc`. Alle Bauten (CI, Release, Desktop, Dockerfile) nutzen
     # `stable`, ohne `--cfg curve25519_dalek_backend` und ohne `target-cpu=native`. Zudem
-    # rechnet crypto_box (Threema, `src/adapter/threema/`) X25519 x-only, laut Advisory auch auf
+    # rechnet crypto_box (Threema, `crates/lifeline-fachmodule/src/adapter/threema/`) X25519 x-only, laut Advisory auch auf
     # AVX-512 nicht betroffen.
     #
     # Streichen, sobald crypto_box auf curve25519-dalek >= 5.1 geht (beim wöchentlichen

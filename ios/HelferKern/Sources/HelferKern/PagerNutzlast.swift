@@ -1,7 +1,7 @@
 import Foundation
 import LifelineKern
 
-/// Der entschlüsselte Klartext eines Auftrags-Push (`PagerKlartext` in src/helfer/pager.rs):
+/// Der entschlüsselte Klartext eines Auftrags-Push (`PagerKlartext` in crates/lifeline-fachmodule/src/helfer/pager.rs):
 /// `{v: 1, s, art: "auftrag", e, t, titel, text}`, bei einer Erinnerung dazu `w` (Stufe 1, 2;
 /// LLH-2157).
 public struct PagerKlartext: Equatable, Sendable {

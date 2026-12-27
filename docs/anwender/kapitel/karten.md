@@ -2,7 +2,7 @@
 titel: Karten
 gruppen: [administration]
 reihenfolge: 640
-quellen: [frontend/src/karten/OnlineQuellenVerwaltung.tsx, frontend/src/karten/OnlineQuelleFormModal.tsx, frontend/src/karten/AusKatalogModal.tsx, frontend/src/karten/OfflineKartenVerwaltung.tsx, frontend/src/karten/OfflineRegionPicker.tsx, frontend/src/karten/AutoAktualisierungZeile.tsx, frontend/src/karten/KartenOfflineSektion.tsx, src/routes/karte.rs, src/karte/auto_aktualisierung.rs, src/karte/adressindex.rs]
+quellen: [frontend/src/karten/OnlineQuellenVerwaltung.tsx, frontend/src/karten/OnlineQuelleFormModal.tsx, frontend/src/karten/AusKatalogModal.tsx, frontend/src/karten/OfflineKartenVerwaltung.tsx, frontend/src/karten/OfflineRegionPicker.tsx, frontend/src/karten/AutoAktualisierungZeile.tsx, frontend/src/karten/KartenOfflineSektion.tsx, src/routes/karte.rs, crates/lifeline-fachmodule/src/karte/auto_aktualisierung.rs, crates/lifeline-fachmodule/src/karte/adressindex.rs]
 ---
 
 ## Überblick

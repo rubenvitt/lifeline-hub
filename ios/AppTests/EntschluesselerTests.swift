@@ -4,7 +4,7 @@ import XCTest
 @testable import LifelineHub
 
 /// Entschlüsseln der Push-Nutzlast und Nachweis zum Abmelden (`ios/Gemeinsam/Entschluesseler.swift`,
-/// in App und Extension) gegen den gemeinsamen Testvektor des Servers (`src/ios_push/krypto.rs`).
+/// in App und Extension) gegen den gemeinsamen Testvektor des Servers (`crates/lifeline-fachmodule/src/ios_push/krypto.rs`).
 /// Die Datei liest der Test über `#filePath` aus dem Repo wie `GemeinsameFaelle` im Kern: der
 /// Simulator sieht das Dateisystem des Macs; auf einem echten Gerät läuft dieser Test nicht.
 final class EntschluesselerTests: XCTestCase {
@@ -62,7 +62,7 @@ final class EntschluesselerTests: XCTestCase {
         XCTAssertNil(Entschluesseler.oeffnen(fremderUmschlag, schluessel: schluessel))
     }
 
-    /// `POST /api/ios-push/unregister` prüft `nachweis` wie `src/ios_push/krypto.rs::nachweis`.
+    /// `POST /api/ios-push/unregister` prüft `nachweis` wie `crates/lifeline-fachmodule/src/ios_push/krypto.rs::nachweis`.
     func testNachweisWieDerServer() throws {
         for fall in try faelle() {
             let schluessel = try XCTUnwrap(Base64URL.decode(fall.schluessel), fall.beschreibung)

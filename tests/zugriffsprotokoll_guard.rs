@@ -62,8 +62,14 @@ const WEGE: &[(&str, &str, Aufruf)] = &[
 
 /// Die beiden Tabellen und die einzigen Dateien, die in sie schreiben dürfen.
 const TABELLEN: [(&str, &str); 2] = [
-    ("person_zugriff_audit", "src/person/audit_repo.rs"),
-    ("anhang_zugriff_audit", "src/anhang/audit_repo.rs"),
+    (
+        "person_zugriff_audit",
+        "crates/lifeline-fachmodule/src/person/audit_repo.rs",
+    ),
+    (
+        "anhang_zugriff_audit",
+        "crates/lifeline-fachmodule/src/anhang/audit_repo.rs",
+    ),
 ];
 
 /// Die schreibenden Funktionen der beiden `audit_repo`.

@@ -6,7 +6,7 @@
 # Gelesen werden die registrierten Pfade:
 #   - `src/app.rs`: `.route("/api…"` irgendwo in der Zeile (auch `router.route(…)`) und Zeilen,
 #     die mit `"/api…"` beginnen (die mehrzeilige Form), bis zur ersten Zeile `#[cfg(test)]`;
-#   - `src/public_api/**/*.rs`: `path = "/api…"` (utoipa);
+#   - `crates/lifeline-fachmodule/src/public_api/**/*.rs`: `path = "/api…"` (utoipa);
 #   - `**/*.rs` aller Quellwurzeln (`quellwurzeln.txt`): Konstanten `…_PFAD: &str = "/api…"`.
 # Jedes feste Segment (nicht `{…}`) wird im Glossar `scripts/api-routen-woerter.tsv`
 # nachgeschlagen (Spalten `segment<TAB>deutsch`).
@@ -73,11 +73,12 @@ registrierte_pfade() {
         print s
       }
     ' "$ROOT/src/app.rs"
-    if [ -d "$ROOT/src/public_api" ]; then
-      grep -rhoE 'path = "/api[^"]*"' --include='*.rs' "$ROOT/src/public_api" || true
-    fi
     local wurzel
     while IFS= read -r wurzel; do
+      # Die öffentliche API liegt seit LLH-2698 im Fach-Crate: in jeder Quellwurzel suchen.
+      if [ -d "$wurzel/public_api" ]; then
+        grep -rhoE 'path = "/api[^"]*"' --include='*.rs' "$wurzel/public_api" || true
+      fi
       grep -rhoE '_PFAD: &str = "/api[^"]*"' --include='*.rs' "$wurzel" || true
     done < <(quellwurzeln_absolut "$ROOT")
   } | sed -E 's/^[^"]*"(\/api[^"]*)"$/\1/' | sort -u

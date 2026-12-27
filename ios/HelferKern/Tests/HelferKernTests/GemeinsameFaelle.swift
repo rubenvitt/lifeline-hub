@@ -617,7 +617,7 @@ final class HelferAuftragFaelleTests: XCTestCase {
         let erwartet: Quittungstext
     }
 
-    /// Der Klartext, wie der Server ihn schreibt (`PagerKlartext` in src/helfer/pager.rs).
+    /// Der Klartext, wie der Server ihn schreibt (`PagerKlartext` in crates/lifeline-fachmodule/src/helfer/pager.rs).
     struct Klartext: Decodable {
         let v: Int
         let s: String

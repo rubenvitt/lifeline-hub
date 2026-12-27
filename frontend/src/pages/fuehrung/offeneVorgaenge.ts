@@ -35,7 +35,7 @@ dayjs.extend(utc);
  *   ein Neuabruf nichts umordnet.
  * - **Meine Stelle** (D5): Empfänger ist die eigene Funktion ODER Absender bin ich. Die eigene
  *   Funktion liest das Frontend aus dem Einsatzkopf (`meine_funktion_code`,
- *   `meine_funktion_bezeichnung`), abgeleitet in `src/einsatz/funktion.rs::ableiten`: ganzer
+ *   `meine_funktion_bezeichnung`), abgeleitet in `crates/lifeline-fachmodule/src/einsatz/funktion.rs::ableiten`: ganzer
  *   Katalog, ohne Führungsfunktion mit Rolle Einsatzleitung „el“ (Change
  *   `pkjvl5iy-eigene-stelle-alle-funktionen`, design.md D1). Bei Fachberater und
  *   Führungshilfspersonal muss die Bezeichnung passen, sobald beide Seiten eine tragen (D2).

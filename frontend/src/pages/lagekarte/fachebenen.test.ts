@@ -226,7 +226,10 @@ describe('Fachebenen-Registry', () => {
     // damit eine dort geänderte Zahl hier rot wird statt still auseinanderzulaufen.
     // Copernicus (LLH-1200) hat ein eigenes Modul neben `quellen.rs`.
     const hier = dirname(fileURLToPath(import.meta.url));
-    const quellen = ['../../../../src/karte/quellen.rs', '../../../../src/karte/copernicus.rs']
+    const quellen = [
+      '../../../../crates/lifeline-fachmodule/src/karte/quellen.rs',
+      '../../../../crates/lifeline-fachmodule/src/karte/copernicus.rs',
+    ]
       .map((pfad) => readFileSync(join(hier, pfad), 'utf8'))
       .join('\n');
     const ttlKonstante: Partial<Record<FachebeneQuelle, string>> = {
@@ -251,20 +254,29 @@ describe('Fachebenen-Registry', () => {
       const treffer = quellen.match(
         new RegExp(`const ${name}: Duration = Duration::from_secs\\(([\\d_]+)\\);`),
       );
-      expect(treffer, `${name} in src/karte/quellen.rs oder copernicus.rs`).not.toBeNull();
+      expect(
+        treffer,
+        `${name} in crates/lifeline-fachmodule/src/karte/quellen.rs oder copernicus.rs`,
+      ).not.toBeNull();
       const ttlMs = Number(treffer![1].replace(/_/g, '')) * 1000;
       expect(FACHEBENEN[k].pollMs, k).toBeLessThan(ttlMs);
     }
   });
   it('pollt die Drohnenlage nicht langsamer, als der Adapter den Stand erneuert (LLH-2106)', () => {
     // Kein Server-Cache: die Lage liegt im Arbeitsspeicher und erneuert sich im Takt des Adapters
-    // (`intervall_vorschlag_s`, `src/drohne/art.rs`). Wer langsamer fragt, zeigt ein Fluggerät
+    // (`intervall_vorschlag_s`, `crates/lifeline-fachmodule/src/drohne/art.rs`). Wer langsamer fragt, zeigt ein Fluggerät
     // von vorgestern; ein Poll ohne neuen Stand kostet ein 304. Der Takt wird aus der Quelle
     // gelesen, damit eine dort geänderte Zahl hier rot wird.
     const hier = dirname(fileURLToPath(import.meta.url));
-    const art = readFileSync(join(hier, '../../../../src/drohne/art.rs'), 'utf8');
+    const art = readFileSync(
+      join(hier, '../../../../crates/lifeline-fachmodule/src/drohne/art.rs'),
+      'utf8',
+    );
     const treffer = art.match(/fn intervall_vorschlag_s\(&self\) -> i64 \{\s*(\d+)\s*\}/);
-    expect(treffer, 'intervall_vorschlag_s in src/drohne/art.rs').not.toBeNull();
+    expect(
+      treffer,
+      'intervall_vorschlag_s in crates/lifeline-fachmodule/src/drohne/art.rs',
+    ).not.toBeNull();
     const adapterMs = Number(treffer![1]) * 1000;
     expect(FACHEBENEN.drohne.pollMs).toBe(5_000);
     expect(FACHEBENEN.drohne.pollMs).toBeLessThanOrEqual(adapterMs);
@@ -695,7 +707,10 @@ describe('Copernicus (LLH-1200)', () => {
 
   it('pinnt die Spanne gegen das Backend', () => {
     const rs = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../../src/karte/copernicus.rs'),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../../crates/lifeline-fachmodule/src/karte/copernicus.rs',
+      ),
       'utf8',
     );
     expect(rs).toMatch(/const COPERNICUS_MAX_SPANNE_GRAD: f64 = 3\.0;/);
@@ -718,7 +733,10 @@ describe('Copernicus-Satellitenbilder (LLH-2021)', () => {
 
   it('pinnt den Mindest-Zoom gegen das Backend', () => {
     const rs = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../../src/karte/cog.rs'),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../../crates/lifeline-fachmodule/src/karte/cog.rs',
+      ),
       'utf8',
     );
     const treffer = rs.match(/const MIN_ZOOM_BACKEND: u8 = (\d+);/);

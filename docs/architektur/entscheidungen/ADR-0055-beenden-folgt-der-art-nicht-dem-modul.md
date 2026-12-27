@@ -8,7 +8,7 @@ gilt_fuer:
   - frontend/src/components/BeendenAbschnitt.tsx
   - frontend/src/components/useHoldGeloest.ts
   - frontend/src/kraefte/MaterialAmOrt.tsx
-  - src/fahrzeug/disposition_repo.rs
+  - crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs
 herleitung:
   - openspec/changes/archive/2026-11-16-tfq6f4kb-loesende-aktionen/design.md
 ---
@@ -44,7 +44,7 @@ verlange 'BeendenAbschnitt' frontend/src/pages/bereitstellungsraum/BrDetailPage.
 verlange 'useHoldGeloest' frontend/src/kraefte/MaterialAmOrt.tsx
 verlange 'useHoldGeloest' frontend/src/pages/einheit/FahrzeugeBesatzung.tsx
 verlange 'nimmEntlassungZurueck' frontend/src/pages/FahrzeugePage.tsx
-verlange 'pub async fn zuruecknehmen_tx' src/fahrzeug/disposition_repo.rs
+verlange 'pub async fn zuruecknehmen_tx' crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs
 ```
 
 ## Kontext

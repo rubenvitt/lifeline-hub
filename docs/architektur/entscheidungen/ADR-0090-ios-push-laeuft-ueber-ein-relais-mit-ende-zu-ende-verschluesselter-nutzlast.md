@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
   - push-relais/**
-  - src/ios_push/**
+  - crates/lifeline-fachmodule/src/ios_push/**
   - src/routes/ios_push.rs
   - ios/Benachrichtigungsdienst/**
   - ios/Gemeinsam/**
@@ -44,17 +44,17 @@ herleitung:
 # Kein APNs-Schlüssel und kein APNs-Host außerhalb des Relais.
 verbiete 'api(\.sandbox)?\.push\.apple\.com|AuthKey|\.p8' 'src/**/*.rs' 'ios/**/*.swift' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx'
 # Der Server verschlüsselt, das Relais öffnet nichts und speichert kein Token.
-verlange 'Cipher::aes_256_gcm\(\)' src/ios_push/krypto.rs
+verlange 'Cipher::aes_256_gcm\(\)' crates/lifeline-fachmodule/src/ios_push/krypto.rs
 verbiete '(aes|Aes|AES|gcm|Gcm|GCM|decrypt)' 'push-relais/src/**/*.rs' push-relais/Cargo.toml
 verbiete 'token' 'push-relais/migrations/*.sql'
 # Opt-in, Versand im eigenen Task.
-verlange 'env = "LIFELINE_IOS_PUSH", default_value_t = false' src/config.rs
-verlange 'tokio::spawn\(async move \{ ios\.versenden_jetzt' src/ios_push/mod.rs
+verlange 'env = "LIFELINE_IOS_PUSH", default_value_t = false' crates/lifeline-fachmodule/src/config.rs
+verlange 'tokio::spawn\(async move \{ ios\.versenden_jetzt' crates/lifeline-fachmodule/src/ios_push/mod.rs
 # Die Sitzung ist an der Anmeldung nur ein Merker.
 verlange 'session_token_hash +TEXT REFERENCES session\(token_hash\) ON DELETE SET NULL' 'migrations/*.sql'
 # Kein Token, Schlüssel, Geheimnis oder Inhalt im Log (Feld oder Text in einer Zeile).
-verbiete 'tracing::[a-z]+!\(.*(token|schluessel|geheimnis|nutzlast|klartext)' 'src/ios_push/**/*.rs' src/routes/ios_push.rs 'push-relais/src/**/*.rs'
-verbiete '(token|schluessel|geheimnis|nutzlast|klartext)[[:space:]]*=[[:space:]]*[%?][A-Za-z_&(]' 'src/ios_push/**/*.rs' src/routes/ios_push.rs 'push-relais/src/**/*.rs'
+verbiete 'tracing::[a-z]+!\(.*(token|schluessel|geheimnis|nutzlast|klartext)' 'crates/lifeline-fachmodule/src/ios_push/**/*.rs' src/routes/ios_push.rs 'push-relais/src/**/*.rs'
+verbiete '(token|schluessel|geheimnis|nutzlast|klartext)[[:space:]]*=[[:space:]]*[%?][A-Za-z_&(]' 'crates/lifeline-fachmodule/src/ios_push/**/*.rs' src/routes/ios_push.rs 'push-relais/src/**/*.rs'
 # Die Extension und ihr gemeinsamer Code gehen nicht ins Netz.
 verbiete 'URLSession|URLRequest' 'ios/Benachrichtigungsdienst/**/*.swift' 'ios/Gemeinsam/**/*.swift'
 ```

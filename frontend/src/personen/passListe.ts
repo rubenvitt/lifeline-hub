@@ -3,7 +3,7 @@ import type { DruckSpalte } from '../druck/DruckTabelle';
 
 /**
  * PASS-Liste (LLH-1198, Entwurf `docs/superpowers/specs/2026-11-24-sco62ku3-pass-liste-design.md`):
- * der Server liefert je Spalte fertigen Text (`src/person/pass.rs`), hier steht nur, wie er
+ * der Server liefert je Spalte fertigen Text (`crates/lifeline-fachmodule/src/person/pass.rs`), hier steht nur, wie er
  * erscheint. Kopfwörter und Reihenfolge wie die CSV-Kopfzeile des Servers.
  */
 

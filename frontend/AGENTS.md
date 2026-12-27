@@ -1381,7 +1381,7 @@ anwendbar), „nicht geprüft" ist keins.
   des Bezirks, Standort von UHS und Bereitstellungsraum, Fundort eines Tiers und Ziel eines
   Auftrags (LLH-1114), Fundort der Personen-Aufnahme und Ort der nachgetragenen Verpflegungsausgabe
   (nur Suche, Formularwert bleibt Text; LLH-1407). **Gekoppelte Geräte erreichen weder Ortssuche
-  noch Ort-Vorschau** (Routenliste in `src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
+  noch Ort-Vorschau** (Routenliste in `crates/lifeline-fachmodule/src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
   dort kein „Ort suchen“, und `useOrtVorschau` fragt nicht, so bleibt die Ort-Zeile jeder Fläche
   leer. Masken, die am Gerät laufen und ihren Wert anders zerlegen (Fundort der Aufnahme,
   nachgetragene Ausgabe), fallen zusätzlich selbst auf ein Textfeld zurück. Strg/⌘ + Enter im Ortsfeld sucht
@@ -1503,7 +1503,7 @@ anwendbar), „nicht geprüft" ist keins.
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
   Druck; LLH-1437). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
-  (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+  (`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-fachmodule/src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
   ebenso in der Schreibweise des Ausdrucks (LLH-2434, LLH-2435). Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
@@ -1527,7 +1527,7 @@ anwendbar), „nicht geprüft" ist keins.
   mit Tagen, unter einer Minute „gerade eben“ bzw. „in < 1 min“), `vorText`, `dauerZwischen`,
   `dauerAusgeschrieben` (zugänglicher Name). Kräfte-Dauern und eingestellte Längen laufen in Stunden
   weiter, weil sie neben Stunden-Grenzwerten stehen. Der Server schreibt dieselbe Form
-  (`src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
+  (`crates/lifeline-fachmodule/src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
   `anzeige/dauer.guard.test.ts` (keine `${n} min`, `${h} h`, `{n} min</…>` und kein Stunden:Minuten mit `padStart` außerhalb von
   `anzeige/`; ausgeschriebene Einheiten in festen Sätzen sieht er nicht).
   Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in der Zone des
@@ -1714,7 +1714,7 @@ und `pages/personen/`.
     (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
     der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt, ebenso „Zeitraum
     (höchstens 14 Tage)“ der Spec `vorplanung`: gesperrt ist eine Planung erst über 366 Tagen
-    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `src/planung/mod.rs`). Ein Zeitfeld für
+    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `crates/lifeline-fachmodule/src/planung/mod.rs`). Ein Zeitfeld für
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
@@ -1914,7 +1914,7 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   und alles andere aus T + 1 h … T + 3 h: Regen als Summe, Wahrscheinlichkeit und Böen als
   Höchstwert, Wind aus der ersten Stunde. Fehlt eine Stunde, steht ein Strich, nie eine Teilsumme;
   fehlen Einträge am Ende, entfällt der Block. Das Backend holt dafür 27 h
-  (`src/wetter/abruf.rs`).
+  (`crates/lifeline-fachmodule/src/wetter/abruf.rs`).
 - **Einheit im Spaltenkopf, in der Zelle die Zahl.** Der Tag steht als Zwischenzeile („Heute
   04dez26“), nie in der Zeitspalte. Die Spalte „Warnkriterium“ ist so breit wie ihr längstes
   Wort; misst der Rahmen der Tabelle weniger als 800 px (Tablet hochkant), entfällt sie und die
@@ -1938,7 +1938,7 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   heraus, sondern steht als dritte Gruppe unter „Gilt jetzt“ und „Angekündigt“, die zuletzt
   abgelaufene zuerst, ohne Stufenfarbe, mit „abgelaufen um …“. Gezählt, im Seitenkopf, im Alarm und
   im Lagebericht nur geltende und angekündigte. Dazu kommt der Verlauf des Einsatzes vom Server
-  (`warnungen.abgelaufen`, LLH-2509, `src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
+  (`warnungen.abgelaufen`, LLH-2509, `crates/lifeline-fachmodule/src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
   hat und inzwischen abgelaufen oder aufgehoben ist, auf jedem Gerät gleich und auch bei „Stand
   unbekannt“. Eine eigene Kopie derselben Warnung (gleiche Kennung, `warnungKennung`) weicht ihm.
   Aufgehobene stehen mit „aufgehoben um …“, eine andere Warnzelle als die heutige mit „für …“.

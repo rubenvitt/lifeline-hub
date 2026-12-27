@@ -84,7 +84,7 @@ export function istSofort(m: Pick<Meldung, 'meldungsart' | 'prioritaet'>): boole
 
 /**
  * Ob die Korrektur eine Meldung erst zur Sofortmeldung macht (LLH-1380). Dann löst das Speichern
- * den Sofortalarm aus, einmal je Meldung (`src/meldung/korrektur.rs`, `Heraufstufung`); die Karte
+ * den Sofortalarm aus, einmal je Meldung (`crates/lifeline-fachmodule/src/meldung/korrektur.rs`, `Heraufstufung`); die Karte
  * sagt das vor dem Speichern.
  */
 export function wirdHeraufgestuft(

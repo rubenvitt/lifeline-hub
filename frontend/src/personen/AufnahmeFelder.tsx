@@ -169,7 +169,7 @@ const vermisstAngabeRegel: FormRule = ({ getFieldsValue }) => ({
  * Der Fundort ist ein Ortsfeld mit Suche im Einsatz und Kartenvorschau (LLH-1407): ein Treffer,
  * eine getippte Koordinate oder die Nadel liefern die Koordinate. Enter im Fundort sucht und sendet
  * nicht ab; gespeichert wird über den Knopf. Am gekoppelten Gerät gibt es keine Ortssuche (seine
- * Routenliste, `src/geraet/mod.rs`): dort ist der Fundort Text, und die Koordinate steht als
+ * Routenliste, `crates/lifeline-fachmodule/src/geraet/mod.rs`): dort ist der Fundort Text, und die Koordinate steht als
  * eigenes Feld unter „Weitere Angaben" (geprüft über `personen/koordinate.ts`).
  *
  * Unter „Weitere Angaben" liegen außerdem der Anlass der Hilfeleistung (LLH-1566, nicht an der

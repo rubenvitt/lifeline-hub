@@ -19,6 +19,9 @@ use crate::person::abgleich_repo::AbgleichAnzeige;
 use crate::person::anlass_repo::{self, AnlassAnzeige, PersonAnlass};
 use crate::person::audit_repo::ZugriffAnzeige;
 use crate::person::massnahme_repo::{self, MassnahmeAnzeige, MassnahmeArt};
+pub(crate) use crate::person::pruefung::{
+    pruefe_fahrer_angabe, pruefe_verbleib_angaben, wird_sk1, VerbleibAngaben,
+};
 use crate::person::sichtung_repo::SichtungAnzeige;
 use crate::person::transport_repo::{self, TransportAnzeige};
 use crate::person::verbleib_repo::VerbleibAnzeige;
@@ -110,14 +113,6 @@ pub(crate) fn sse_person(state: &AppState, einsatz_id: i64, person_id: i64) {
     state
         .live
         .publiziere_objekt(einsatz_id, LiveEvent::Person, "person_id", person_id);
-}
-
-/// Ob eine Sichtung die Person neu in SK I bringt (Spec `benachrichtigungen`, „Neue Person der
-/// Sichtungskategorie I“): Erfassung oder Hochstufung auf SK I ja; war sie schon SK I, oder geht
-/// es in eine andere Kategorie (auch herab), nein. `vorher` ist der Stand vor dieser Sichtung,
-/// `None` ohne bisherige Sichtung.
-pub(crate) fn wird_sk1(vorher: Option<Sichtungskategorie>, neu: Sichtungskategorie) -> bool {
-    neu == Sichtungskategorie::Sk1 && vorher != Some(Sichtungskategorie::Sk1)
 }
 
 /// Meldet nach dem Commit den Hinweis `sichtung_eins` an die Leser des Moduls Personen, ohne den
@@ -2147,7 +2142,7 @@ pub(crate) fn replay_an_person<T>(
 
 /// GET /api/incidents/{id}/persons/confirmers — Auswahl „Bestätigt von“ am Gerät (LFH-1046,
 /// Spec `geraete-kopplung`): das Personal des Einsatzes mit Name und Funktion. Nur für
-/// UHS-Geräte (Routenliste in `src/geraet/mod.rs`); eine Person bestätigt durch ihre eigene
+/// UHS-Geräte (Routenliste in `crates/lifeline-fachmodule/src/geraet/mod.rs`); eine Person bestätigt durch ihre eigene
 /// Anmeldung und bekommt 403.
 pub async fn bestaetiger(
     State(state): State<AppState>,
@@ -2630,78 +2625,6 @@ pub async fn verbleib(
     );
     sse_person(&state, einsatz_id, person_id);
     Ok((StatusCode::CREATED, Json(verbleib)))
-}
-
-/// Paarung von Art, Status, Fahrer-Angabe und Fahrzeug (LLH-1332, Spec `patienten-uebergabe`):
-/// die Fahrer-Angabe nur beim Transport, ein Eigentransport nur mit Fahrzeug, ein Fahrzeug nur
-/// beim Eigentransport, die Übergabe nur beim Eigentransport. Jeder Verstoß ist 422.
-pub(crate) fn pruefe_fahrer_angabe(
-    art: VerbleibArt,
-    status: Option<VerbleibStatus>,
-    durch: Option<TransportDurch>,
-    einsatz_fahrzeug_id: Option<i64>,
-) -> Result<(), AppError> {
-    let fehler = |text: &str| Err(AppError::UnprocessableEntity(text.into()));
-    if durch.is_some() && art != VerbleibArt::Transport {
-        return fehler("Wer fährt, gibt es nur beim Verbleib Transport");
-    }
-    let eigen = durch == Some(TransportDurch::Eigen);
-    if eigen && einsatz_fahrzeug_id.is_none() {
-        return fehler("Ein Eigentransport braucht ein Fahrzeug aus dem Einsatz");
-    }
-    if !eigen && einsatz_fahrzeug_id.is_some() {
-        return fehler("Ein Fahrzeug aus dem Einsatz gibt es nur beim Eigentransport");
-    }
-    if status == Some(VerbleibStatus::Uebergeben) && !eigen {
-        return fehler("Eine Übergabe gibt es nur beim Eigentransport");
-    }
-    Ok(())
-}
-
-/// Angaben am Verbleib aus LLH-1568, jede für sich schon geprüft (400).
-pub(crate) struct VerbleibAngaben {
-    pub(crate) einsatznummer: Option<String>,
-    pub(crate) entlassen_an: Option<crate::person::EntlassenAn>,
-    pub(crate) gegen_rat: Option<crate::person::GegenRat>,
-    pub(crate) unterschrift: Option<crate::person::Unterschrift>,
-}
-
-/// Paarung der Angaben aus LLH-1568 mit der Art (Spec `verbleib-angaben`, design.md D3): die
-/// Einsatznummer nur beim fremden Transport, „Entlassen an“ nur bei der Entlassung, „Gegen Rat“
-/// bei Entlassung und Transport, die Unterschrift nur mit „Gegen Rat“, nichts davon an einer
-/// Übergabe. Jeder Verstoß ist 422.
-pub(crate) fn pruefe_verbleib_angaben(
-    art: VerbleibArt,
-    status: Option<VerbleibStatus>,
-    durch: Option<TransportDurch>,
-    a: &VerbleibAngaben,
-) -> Result<(), AppError> {
-    let fehler = |text: &str| Err(AppError::UnprocessableEntity(text.into()));
-    let uebergabe = status == Some(VerbleibStatus::Uebergeben);
-    let hat_angabe = a.einsatznummer.is_some()
-        || a.entlassen_an.is_some()
-        || a.gegen_rat.is_some()
-        || a.unterschrift.is_some();
-    if uebergabe && hat_angabe {
-        return fehler("Eine Übergabe trägt keine weiteren Angaben zum Verbleib");
-    }
-    if a.einsatznummer.is_some()
-        && (art != VerbleibArt::Transport || durch == Some(TransportDurch::Eigen))
-    {
-        return fehler(
-            "Eine Einsatznummer der Leitstelle gibt es nur beim Transport durch ein fremdes Rettungsmittel",
-        );
-    }
-    if a.entlassen_an.is_some() && art != VerbleibArt::Entlassung {
-        return fehler("„Entlassen an“ gibt es nur bei der Entlassung");
-    }
-    if a.gegen_rat.is_some() && !matches!(art, VerbleibArt::Entlassung | VerbleibArt::Transport) {
-        return fehler("„Gegen Rat“ gibt es nur bei Entlassung und Transport");
-    }
-    if a.unterschrift.is_some() && a.gegen_rat.is_none() {
-        return fehler("Eine Unterschrift gibt es nur zu einer Ablehnung gegen Rat");
-    }
-    Ok(())
 }
 
 /// Eine Übergabe schließt den laufenden Eigentransport ab (LLH-1332, Spec `patienten-uebergabe`):

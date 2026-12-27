@@ -4,10 +4,10 @@ titel: Eine gekoppelte Instanz ist für die Zahlen ihres Einsatzkopfs nicht vert
 status: akzeptiert
 datum: 2026-11-15
 gilt_fuer:
-  - src/instanz/spiegel/uebernehmen.rs
-  - src/instanz/spiegel/nummer.rs
-  - src/einsatz/nummer.rs
-  - src/einsatz/repo.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
+  - crates/lifeline-fachmodule/src/einsatz/nummer.rs
+  - crates/lifeline-fachmodule/src/einsatz/repo.rs
 herleitung:
   - openspec/changes/archive/2026-11-15-bqz5qimz-spiegel-nummer-grenze/design.md
 ---
@@ -31,10 +31,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'limit_gelieferte_nummer\(&mut werte\)' src/instanz/spiegel/uebernehmen.rs
-verlange 'naechste_lfd\(' src/einsatz/repo.rs src/instanz/spiegel/nummer.rs
-verbiete '(lfd|neu_lfd) \+= 1' src/einsatz/repo.rs src/instanz/spiegel/nummer.rs
-verbiete 'max_lfd\.unwrap_or\(0\) \+ 1' src/einsatz/repo.rs src/instanz/spiegel/nummer.rs
+verlange 'limit_gelieferte_nummer\(&mut werte\)' crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
+verlange 'naechste_lfd\(' crates/lifeline-fachmodule/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
+verbiete '(lfd|neu_lfd) \+= 1' crates/lifeline-fachmodule/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
+verbiete 'max_lfd\.unwrap_or\(0\) \+ 1' crates/lifeline-fachmodule/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
 ```
 
 ## Kontext

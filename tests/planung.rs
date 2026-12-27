@@ -1,6 +1,6 @@
 //! Integrationstests der Vorplanung ohne Einsatz (LLH-1585, Spec `vorplanung`): Planungen der
 //! Organisation mit Posten, Schichten und Helfern, Rechte, Prüfbefunde ohne Ist, Kennzahlen der
-//! Liste und die Löschfrist. Die Kennzahlen im Einzelnen prüft `src/planung/tests.rs`.
+//! Liste und die Löschfrist. Die Kennzahlen im Einzelnen prüft `crates/lifeline-fachmodule/src/planung/tests.rs`.
 
 use axum::http::StatusCode;
 use chrono::{Duration, DurationRound, Utc};

@@ -87,8 +87,13 @@ fn app_production_code() -> String {
 /// legten eine Route ohne Eintrag an.
 #[test]
 fn v1_routen_entstehen_nur_mit_dokumenteintrag() {
-    let files = rust_files(std::path::Path::new("src/public_api"));
-    assert!(files.len() >= 2, "src/public_api nicht gefunden");
+    let files = rust_files(std::path::Path::new(
+        "crates/lifeline-fachmodule/src/public_api",
+    ));
+    assert!(
+        files.len() >= 2,
+        "crates/lifeline-fachmodule/src/public_api nicht gefunden"
+    );
     let mut violations = Vec::new();
     for path in files {
         let text = std::fs::read_to_string(&path).unwrap();

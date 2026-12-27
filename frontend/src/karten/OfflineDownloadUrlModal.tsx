@@ -17,7 +17,7 @@ const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$|\.localhost$/i;
 
 /**
  * Prüft, was früher ein Erklärkasten beschrieb (LFH-1078): eine https-Adresse. Nicht strenger
- * als der Server (`src/karte/download.rs`, `url_ist_sicher_mit`): Loopback lässt die Maske
+ * als der Server (`crates/lifeline-fachmodule/src/karte/download.rs`, `url_ist_sicher_mit`): Loopback lässt die Maske
  * durch, weil der Server sie im Dev-Betrieb annimmt; eine Dateiendung verlangt er nicht, weil
  * Download-Links oft keine tragen. Interne Adressen weist der Server ab, seine Meldung steht
  * dann in der Maske.

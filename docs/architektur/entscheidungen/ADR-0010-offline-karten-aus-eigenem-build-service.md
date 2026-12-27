@@ -7,8 +7,8 @@ gilt_fuer:
   - karten-service/**
   - karten-build/**
   - crates/karten-katalog/**
-  - src/karte/download.rs
-  - src/karte/katalog.rs
+  - crates/lifeline-fachmodule/src/karte/download.rs
+  - crates/lifeline-fachmodule/src/karte/katalog.rs
 herleitung:
   - docs/superpowers/specs/2026-07-05-karten-region-build-service-design.md
   - docs/superpowers/specs/2026-07-04-offline-region-katalog-hybrid-design.md
@@ -37,7 +37,7 @@ verbiete 'Command::new\("(docker|podman)"' 'src/**/*.rs'
 verbiete '^(lifeline-hub|karten-service) *=' Cargo.toml karten-service/Cargo.toml
 verlange '^karten-katalog = ' Cargo.toml
 verlange '^karten-katalog = ' karten-service/Cargo.toml
-verlange 'Sha256' src/karte/download.rs
+verlange 'Sha256' crates/lifeline-fachmodule/src/karte/download.rs
 test -f karten-build/Makefile
 ```
 

@@ -11,7 +11,7 @@ interface VorlageDef {
 }
 
 /**
- * Berichtsvorlagen — MUSS synchron zu src/lagebericht/mod.rs::VORLAGEN bleiben
+ * Berichtsvorlagen — MUSS synchron zu crates/lifeline-fachmodule/src/lagebericht/mod.rs::VORLAGEN bleiben
  * (Schlüssel + Reihenfolge; Labels dürfen rein kosmetisch abweichen).
  */
 export const VORLAGEN: VorlageDef[] = [

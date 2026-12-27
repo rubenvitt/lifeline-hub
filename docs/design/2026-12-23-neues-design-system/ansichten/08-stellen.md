@@ -84,7 +84,7 @@ aufgelöst (1) anzeigen
 - **Ohne Personenrecht:** Plätze und Stärke bleiben, Sichtung und Wartende heißen „nicht freigegeben“. Ob der Server heute so trennt: nicht geprüft.
 - **Zeitlinie:** Inbetriebnahme, Auflösung und Aufnahmen je Stelle, eine Spur je Stelle.
 - **Entfällt:** Spaltenfilter für Typ und Status. Die Fragen oben ersetzen den Status. Der Typ ist über die Suche der Seite erreichbar. Alte Adressen mit `/liste` leiten hierher, `?neu=1` öffnet die Erfassung. Der Rückweg aus der Personenaufnahme bleibt.
-- **Vorarbeit:** Wartende und freie Plätze je Stelle muss der Server für alle Stellen auf einmal liefern. Der Lagemonitor liefert heute nur Personen in der Stelle, Plätze und Kräfte (`src/routes/lagemonitor.rs:68-82`).
+- **Vorarbeit:** Wartende und freie Plätze je Stelle muss der Server für alle Stellen auf einmal liefern. Der Lagemonitor liefert heute nur Personen in der Stelle, Plätze und Kräfte (`crates/lifeline-fachmodule/src/lagemonitor.rs:68-82`).
 
 ---
 
@@ -99,7 +99,7 @@ aufgelöst (1) anzeigen
 - Freie Plätze sind die größten und einzigen farbigen Dinge: grün gerahmt, meist leer. Ein Kasten „Wartebereich frei“ steht neben „Wartend 6“ (Doku unfallhilfsstellen/grundriss).
 - Handlungen stecken hinter „…“ und zwei Bildzeichen ohne Wort, Namen brechen ab („SK III R-001 · M…“, dasselbe Bild).
 - Am Handy fehlen die Zahlen ganz (`pages/uhs/UhsDetailPage.tsx:334`), die Fläche rollt quer (Shot handy-nacht/08c).
-- **Zwei Wahrheiten:** Die Seite sagt „5 von 5 Plätzen frei, 8 wartend“. Der Lagemonitor zählt alle acht als belegt (`src/routes/lagemonitor.rs:850`) und nennt dieselbe Stelle überbelegt (`geraet/lagemonitorFlaechen.ts:87-94`). Der Prototyp hat diesen Fehler übernommen.
+- **Zwei Wahrheiten:** Die Seite sagt „5 von 5 Plätzen frei, 8 wartend“. Der Lagemonitor zählt alle acht als belegt (`crates/lifeline-fachmodule/src/lagemonitor.rs:850`) und nennt dieselbe Stelle überbelegt (`geraet/lagemonitorFlaechen.ts:87-94`). Der Prototyp hat diesen Fehler übernommen.
 
 **Rechner**
 
@@ -161,7 +161,7 @@ Nach dem Antippen legt sich eine Fläche über die untere Hälfte: Name, Sichtun
 **Zustände**
 - **Keine Plätze:** In der Mitte „Noch keine Plätze“ mit Typ, Menge und „Anlegen“. **Niemand wartet:** „Niemand wartet“, eine Zeile hoch.
 - **Netz weg:** Sichtung, Verbleib, Übergabe und das Erfassen einer neuen Person werden vorgemerkt. Über den Plätzen steht: „Platz geben geht nur mit Netz“. Auch zurück in den Wartebereich, zurückweisen und Verfügbarkeit sind gesperrt (`offline/queue.ts` kennt sie nicht).
-- **Zwei gleichzeitig:** Hat jemand den Platz eben belegt, lehnt der Server ab (`src/uhs/belegung_repo.rs:624`). Am Platz steht dann „seit 1852 R-005“, R-009 bleibt ausgewählt, die übrigen freien Plätze bleiben angeboten. Ist die ausgewählte Person inzwischen verlegt oder storniert, sagt es die Leiste, statt dass die Auswahl still verschwindet.
+- **Zwei gleichzeitig:** Hat jemand den Platz eben belegt, lehnt der Server ab (`crates/lifeline-fachmodule/src/uhs/belegung_repo.rs:624`). Am Platz steht dann „seit 1852 R-005“, R-009 bleibt ausgewählt, die übrigen freien Plätze bleiben angeboten. Ist die ausgewählte Person inzwischen verlegt oder storniert, sagt es die Leiste, statt dass die Auswahl still verschwindet.
 - **Kein Personenrecht:** Plätze zeigen „belegt“ ohne Person, Wartende heißen „nicht freigegeben“.
 - **Viele:** Wartende und Plätze rollen getrennt, Überschrift und Summe bleiben stehen. Freie Plätze einer Art werden ab zehn gebündelt: „Trage, 14 frei“.
 - **Auflösen:** unter „Mehr“, gesperrt mit „noch 8 Personen in der Stelle“ und Sprung zu ihnen. „Stornieren“ steht nur bei geplanten Stellen, beides mit Rückfrage.

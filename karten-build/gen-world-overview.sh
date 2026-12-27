@@ -3,7 +3,7 @@
 #
 # Ergebnis: `../assets/karten/welt/welt-uebersicht.mbtiles` — eine kleine, grob aufgelöste Welt
 # (Shortbread, z2–MAXZOOM). Ist sie eingecheckt, bettet rust-embed sie ins Backend-Binary ein
-# (`KartenAssets`, src/karte/assets.rs) und die Lagekarte zeichnet sie IMMER offline als unterste
+# (`KartenAssets`, crates/lifeline-fachmodule/src/karte/assets.rs) und die Lagekarte zeichnet sie IMMER offline als unterste
 # Basis-Ebene — Regional-Packs (z2–14) legen sich mit Straßendetail darüber. Fehlt sie, ist die App
 # voll funktionsfähig, nur ohne globale Basis.
 #

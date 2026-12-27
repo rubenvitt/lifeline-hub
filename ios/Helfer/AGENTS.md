@@ -34,7 +34,7 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   im Vordergrund, und beim Herunterziehen; „Ich bin dabei“ meldet über `…/me/incidents/{id}/join`
   mit dem Profil an. Der Geräteschlüssel geht nur als `Authorization: Bearer` und nur an
   `api/helper-devices/…` (`Serververbindung.baueAnfrage`). Ein 401 dort heißt „Freischaltung
-  entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
+  entzogen“. Profilregeln wie der Server (`crates/lifeline-fachmodule/src/helfer/anmeldung.rs`, Fälle
   `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
   und Texte wie Android: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
   `helfer-einrichtung.json` („texte“); `AnzeigeTexteTests` prüft beide Kerne dagegen (neue Konstante
@@ -79,7 +79,7 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `geltendeKategorie` (jüngere Hub-Sichtung gewinnt, mit Marke „Hub“), stornierte Patienten
   durchgestrichen und ohne Zählung; Nachsichten nur, wenn `nimmtSichtung`.
 - **Geführte Vorsichtung** (LLH-2449): mSTaRT, PRIOR und tacSTART stehen einmal in
-  `src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
+  `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
   `HelferKern/Vorsichtungsverfahren.swift` (nie von Hand ändern, Wächter in Schritt 21 von
   `check-all.sh`). Den Gang durch die Fragen, den Vorschlag und die Einstellung entscheiden
   `Vorsichtungsgang` und `Vorsichtungseinstellung` im Kern mit den Fällen

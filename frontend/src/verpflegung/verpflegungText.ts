@@ -5,7 +5,7 @@
  * Umgerechnet wird über `inZone` in der Zeitzone der Anzeige-Konventionen, damit dieselben
  * Uhrzeiten auf der Karte stehen wie im ETB-Eintrag, den der Server in der Org-Zeitzone schreibt;
  * die Schreibweise kommt aus dem Formatkern (LLH-1061, taktisch `1200`).
- * Anführungszeichen ‚…‘ wie in den ETB-Sätzen (`src/verpflegung/mod.rs`).
+ * Anführungszeichen ‚…‘ wie in den ETB-Sätzen (`crates/lifeline-fachmodule/src/verpflegung/mod.rs`).
  */
 import { DEFAULT_KONVENTIONEN, inZone, type AnzeigeKonventionen } from '../anzeige/format';
 import { tagUndUhrzeit, uhrzeit as uhrzeitRolle, zeitKurz } from '../anzeige/zeitDarstellung';

@@ -231,5 +231,5 @@ fun geraetename(hersteller: String?, modell: String?): String =
         .ifEmpty { "Android" }
         .let { name -> if (name.codePointCount(0, name.length) <= GERAETENAME_MAX) name else name.substring(0, name.offsetByCodePoints(0, GERAETENAME_MAX)).trim() }
 
-/** Längster Gerätename (`check_antrag` in src/helfer/geraet.rs). */
+/** Längster Gerätename (`check_antrag` in crates/lifeline-fachmodule/src/helfer/geraet.rs). */
 private const val GERAETENAME_MAX = 60

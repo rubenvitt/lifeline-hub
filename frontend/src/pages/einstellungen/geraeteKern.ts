@@ -201,7 +201,7 @@ export const STATUS_WORT: Record<KopplungStatus, string> = {
 
 /** Ob die Einsatzleitung an der Kopplung nichts mehr tun kann. Eine abgelaufene ist so zu Ende
  *  wie eine widerrufene: der Server lehnt Verlängern und neuen Code für beide ab
- *  (`fordere_offen` in `src/geraet/repo.rs`, LFH-1143); für das Gerät gibt es eine neue Kopplung. */
+ *  (`fordere_offen` in `crates/lifeline-fachmodule/src/geraet/repo.rs`, LFH-1143); für das Gerät gibt es eine neue Kopplung. */
 export function istBeendet(k: Pick<KopplungAnzeige, 'status'>): boolean {
   return k.status === 'widerrufen' || k.status === 'abgelaufen';
 }

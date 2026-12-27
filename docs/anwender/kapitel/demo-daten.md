@@ -2,7 +2,7 @@
 titel: Demo-Daten
 gruppen: [administration]
 reihenfolge: 670
-quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, src/demo/, src/demo/szenario.rs, src/demo/szenario_stadtfest.rs, src/demo/uebungskonten.rs, src/einsatz/archiv.rs, src/instanz/spiegel/art.rs]
+quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, crates/lifeline-fachmodule/src/demo/, crates/lifeline-fachmodule/src/demo/szenario.rs, crates/lifeline-fachmodule/src/demo/szenario_stadtfest.rs, crates/lifeline-fachmodule/src/demo/uebungskonten.rs, crates/lifeline-fachmodule/src/einsatz/archiv.rs, crates/lifeline-fachmodule/src/instanz/spiegel/art.rs]
 ---
 
 ## Überblick

@@ -6,8 +6,8 @@ datum: 2026-11-17
 gilt_fuer:
   - frontend/src/lage/ausfallJeEinheit.ts
   - frontend/src/lage/alarmAusMonitor.ts
-  - src/einsatz/ausfall.rs
-  - src/routes/lagemonitor.rs
+  - crates/lifeline-fachmodule/src/einsatz/ausfall.rs
+  - crates/lifeline-fachmodule/src/lagemonitor.rs
   - tests/fixtures/verdichtung/regeln.json
 herleitung:
   - openspec/changes/archive/2026-11-17-t31o93c2-ausfall-am-server/design.md
@@ -34,7 +34,7 @@ herleitung:
 verlange '"ausfall": \{' tests/fixtures/verdichtung/regeln.json
 verlange 'einheiten_mit_ausfall' tests/verdichtung_fixture.rs
 verlange 'einheitenMitAusfall' frontend/src/lage/verdichtungFixture.test.ts
-verlange 'load_einheiten_mit_ausfall' src/routes/lagemonitor.rs
+verlange 'load_einheiten_mit_ausfall' crates/lifeline-fachmodule/src/lagemonitor.rs
 verlange 'einheitenMitAusfall\(' frontend/src/lage/useAlarmZeile.ts
 ```
 

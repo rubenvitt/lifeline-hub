@@ -10,7 +10,7 @@ dayjs.extend(utc);
  *
  * - **Zählregel** {@link zaehleNachforderungen}: offen = angefordert + zugesagt + unterwegs, dazu
  *   die Zahl je offener Stufe. Dieselbe Regel zählt der Server für den Modulzähler
- *   (`src/einsatz/zaehler.rs:zaehle_nachforderungen`); das gemeinsame Fixture
+ *   (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs:zaehle_nachforderungen`); das gemeinsame Fixture
  *   `tests/fixtures/verdichtung/regeln.json` hält beide gleich (`lage/verdichtungFixture.test.ts`).
  *   Modulpanel, Kopfzeile, Überblick und Vorbereitung lesen den Server-Zähler; die Spaltenköpfe
  *   des Boards zählen mit dieser Regel über die Karten, die sie zeigen.

@@ -4,9 +4,9 @@ titel: Copernicus-Aktivierungen vor 2023 kommen aus einem kuratierten Katalog mi
 status: akzeptiert
 datum: 2026-11-24
 gilt_fuer:
-  - src/karte/copernicus_alt.rs
-  - src/karte/copernicus_altbestand.json
-  - src/karte/copernicus.rs
+  - crates/lifeline-fachmodule/src/karte/copernicus_alt.rs
+  - crates/lifeline-fachmodule/src/karte/copernicus_altbestand.json
+  - crates/lifeline-fachmodule/src/karte/copernicus.rs
 herleitung:
   - docs/superpowers/specs/2026-11-24-pjfe442j-copernicus-aeltere-aktivierungen-design.md
   - LLH-2022 (mit Ruben am 24.11.2026 abgestimmt)
@@ -36,12 +36,12 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'const PAKET_BASIS' 'src/karte/copernicus_alt.rs'
-verlange 'take\(PAKET_EINTRAG_MAX' 'src/karte/copernicus_alt.rs'
-verlange 'redirect\(redirect_policy\(PAKET_BASIS' 'src/karte/copernicus_alt.rs'
-verlange 'if archiv \{' 'src/karte/copernicus.rs'
-verlange 'fn filter_ausschnitt' 'src/karte/copernicus.rs'
-verlange 'p\.typ != "GRA"' 'src/karte/copernicus.rs'
+verlange 'const PAKET_BASIS' 'crates/lifeline-fachmodule/src/karte/copernicus_alt.rs'
+verlange 'take\(PAKET_EINTRAG_MAX' 'crates/lifeline-fachmodule/src/karte/copernicus_alt.rs'
+verlange 'redirect\(redirect_policy\(PAKET_BASIS' 'crates/lifeline-fachmodule/src/karte/copernicus_alt.rs'
+verlange 'if archiv \{' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
+verlange 'fn filter_ausschnitt' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
+verlange 'p\.typ != "GRA"' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
 ```
 
 ## Kontext

@@ -7,7 +7,7 @@
 
 /**
  * Körper der 202-Antwort. Handgeschrieben: der Server baut ihn ohne Schema (`antrag_antwort` in
- * `src/instanz/spiegel/antrag.rs`).
+ * `crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs`).
  */
 export interface AntragAngenommen {
   antrag: { id: number; zustand: string };

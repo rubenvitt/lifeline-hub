@@ -2,7 +2,7 @@
 //!
 //! Org-Vorgabe → Abschluss setzt `nachbereitung_bis` mit ETB-Eintrag; `PUT …/follow-up` mit
 //! den Rechten des Frist-PUT, 422 am aktiven und 409 am übergebenen Einsatz. Die Fachlogik pinnen die
-//! Repo-Tests in `src/einsatz/nachbereitung.rs`.
+//! Repo-Tests in `crates/lifeline-fachmodule/src/einsatz/nachbereitung.rs`.
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};

@@ -80,7 +80,7 @@ Organisation zu Betroffenen im Hub>`).
   nur an die Einsatzleitung, danach löschen>`.
 - **Im Hub:** als Teil des Einsatzes, mit dessen Aufbewahrung (Kapitel „Aufbewahrung“ der
   Anwenderdoku); die Schwärzung des Einsatzes erfasst auch „gesichtet von“
-  (`src/einsatz/schwaerzung_registry.rs`, `herkunft_name`).
+  (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs`, `herkunft_name`).
 - **Einsatztagebuch:** ein Eintrag je Sendung mit Zahlen, Registriernummern und, bei mehrfach
   vorkommender Nummer, der PAT-Nummer; keine Kategorie je Person, keine Notiz.
 

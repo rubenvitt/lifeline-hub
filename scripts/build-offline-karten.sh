@@ -49,4 +49,4 @@ done
 echo
 echo "Fertig. Snippet: $OUT/catalog-snippet.txt"
 echo "Nächste Schritte: Dateien auf projektkontrollierten Storage hochladen, dann BASIS-URL +"
-echo "je Eintrag sha256 in src/config.rs (default_offline_katalog) eintragen (LFH-183 Task 5)."
+echo "je Eintrag sha256 in crates/lifeline-fachmodule/src/config.rs (default_offline_katalog) eintragen (LFH-183 Task 5)."

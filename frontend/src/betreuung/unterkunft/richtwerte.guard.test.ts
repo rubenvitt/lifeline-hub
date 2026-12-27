@@ -11,7 +11,7 @@ import { RICHTWERTE_BASIS, ZELTTYPEN, mitOverrides } from './richtwerte';
  */
 const kern = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'rechnerKern.ts'), 'utf8');
 
-describe('Basis-Richtwerte (src/unterkunft/richtwerte_basis.json)', () => {
+describe('Basis-Richtwerte (crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json)', () => {
   it('jeder Schlüssel wird im Rechenkern gelesen', () => {
     const zeltSchluessel = /^zelt_(sg\d+)_(schlafplaetze|garnituren|laenge_m|breite_m)$/;
     for (const r of RICHTWERTE_BASIS) {

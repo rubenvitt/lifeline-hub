@@ -4,8 +4,8 @@ titel: Erfassen ohne Schreibrecht hat eigene Gate-Typen, die nur an einer Positi
 status: akzeptiert
 datum: 2026-11-19
 gilt_fuer:
-  - src/einsatz/kontext.rs
-  - src/einsatz/berechtigung.rs
+  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
   - tests/einsatz_kontext_guard.rs
 herleitung:
   - docs/superpowers/specs/2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit-design.md
@@ -28,9 +28,9 @@ herleitung:
 ```sh
 verlange 'EinsatzErfassungszugriff' tests/einsatz_kontext_guard.rs
 verlange 'EinsatzErfassungsfreigabe' tests/einsatz_kontext_guard.rs
-verlange 'FromRequestParts<AppState> for EinsatzErfassungszugriff<M>' src/einsatz/kontext.rs
-verlange 'FromRequestParts<AppState> for EinsatzErfassungsfreigabe<M>' src/einsatz/kontext.rs
-verlange 'pub fn fordere_erfassungsrecht' src/einsatz/berechtigung.rs
+verlange 'FromRequestParts<AppState> for EinsatzErfassungszugriff<M>' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'FromRequestParts<AppState> for EinsatzErfassungsfreigabe<M>' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'pub fn fordere_erfassungsrecht' crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
 ```
 
 ## Kontext

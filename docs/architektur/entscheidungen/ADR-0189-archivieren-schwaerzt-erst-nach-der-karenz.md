@@ -4,12 +4,12 @@ titel: Archivieren schwärzt erst nach der Karenz
 status: akzeptiert
 datum: 2026-12-20
 gilt_fuer:
-  - src/einsatz/archiv.rs
-  - src/einsatz/archiv/karenz.rs
-  - src/einsatz/archiv/loeschersuchen.rs
-  - src/einsatz/repo.rs
-  - src/einsatz/purge_scheduler.rs
-  - src/aufbewahrung/antrag.rs
+  - crates/lifeline-fachmodule/src/einsatz/archiv.rs
+  - crates/lifeline-fachmodule/src/einsatz/archiv/karenz.rs
+  - crates/lifeline-fachmodule/src/einsatz/archiv/loeschersuchen.rs
+  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs
+  - crates/lifeline-fachmodule/src/aufbewahrung/antrag.rs
 herleitung:
   - docs/superpowers/specs/2026-12-20-zskrbrey-archiv-karenz-design.md
   - Zunder LLH-2635 (Entwurf freigegeben 20.12.2026, Projektdatei LLH-2635/entwurf.md)
@@ -36,9 +36,9 @@ herleitung:
 
 ```sh
 verbiete 'schwaerze_nach_archiv_tx' 'src/**/*.rs'
-verlange 'vormerken_nach_archiv_tx' 'src/einsatz/archiv.rs'
-verlange 'ARCHIV_WARTET_AUF_ANTRAG' 'src/einsatz/repo.rs'
-verlange 'karenz::faellige_einsaetze' 'src/einsatz/purge_scheduler.rs'
+verlange 'vormerken_nach_archiv_tx' 'crates/lifeline-fachmodule/src/einsatz/archiv.rs'
+verlange 'ARCHIV_WARTET_AUF_ANTRAG' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
+verlange 'karenz::faellige_einsaetze' 'crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs'
 ```
 
 ## Kontext

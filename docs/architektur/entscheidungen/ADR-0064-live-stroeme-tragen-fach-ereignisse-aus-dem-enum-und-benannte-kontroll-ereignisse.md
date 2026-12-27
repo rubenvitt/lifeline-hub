@@ -5,9 +5,9 @@ status: akzeptiert
 datum: 2026-11-17
 ersetzt: ADR-0003
 gilt_fuer:
-  - src/live/**
+  - crates/lifeline-fachmodule/src/live/**
   - src/routes/live.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - frontend/src/live/**
   - frontend/src/api/queryKeys.ts
   - frontend/src/api/*.contract.test.ts
@@ -48,12 +48,12 @@ verbiete '^(tokio-tungstenite|tungstenite|tauri-plugin-websocket) *=|^axum = .*"
 verbiete '"(@tauri-apps/plugin-websocket|socket\.io-client|ws)":' frontend/package.json
 verbiete 'new EventSource' 'frontend/src/**' ':(exclude,glob)frontend/src/live/**'
 verbiete '\.event\("' 'src/**/*.rs'
-verbiete '^pub const [A-Z_]+_EREIGNIS: &str' 'src/**/*.rs' ':(exclude)src/routes/support.rs'
-verlange '^pub const POSITION_EREIGNIS: &str' src/routes/support.rs
-verlange '^pub const HEARTBEAT_EREIGNIS: &str' src/routes/support.rs
-verlange '^ *pub enum LiveEvent \{' src/live/mod.rs
+verbiete '^pub const [A-Z_]+_EREIGNIS: &str' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/routen_support.rs'
+verlange '^pub const POSITION_EREIGNIS: &str' crates/lifeline-fachmodule/src/routen_support.rs
+verlange '^pub const HEARTBEAT_EREIGNIS: &str' crates/lifeline-fachmodule/src/routen_support.rs
+verlange '^ *pub enum LiveEvent \{' crates/lifeline-fachmodule/src/live/mod.rs
 verlange 'LiveEvent::ALLE' tests/enum_wire_kontrakt.rs
-verlange '^ *pub enum OrgLiveEvent \{' src/live/org.rs
+verlange '^ *pub enum OrgLiveEvent \{' crates/lifeline-fachmodule/src/live/org.rs
 verlange 'EINSATZ_STREAM_EVENTS' frontend/src/api/liveEvent.contract.test.ts
 verlange 'ORG_STREAM_EVENTS' frontend/src/api/orgLiveEvent.contract.test.ts
 ```

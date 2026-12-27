@@ -55,7 +55,7 @@ gesperrtem Tagebuch, Netz weg, Handy beim Schreiben. Diese sind nur aus dem Code
  Schreibzeile (Ansicht 2)
 ```
 - Älteste oben, neueste unten bleibt. Die Zeit steht immer in derselben Flucht, nichts rückt ein.
-- Arten stehen als Wort, ohne Farbe. Anordnung und Entscheidung tragen halbfetten Text, weil andere danach handeln. Farbe hat nur, was Lage ist: eine Sofortmeldung, die niemand quittiert hat, steht rot gefüllt „Sofort“, danach umrandet „Empfang bestätigt 1712“. Dafür muss der Server Dringlichkeit und Quittung der Meldung am Eintrag mitliefern; heute fehlt beides (`src/etb/mod.rs:249-335`).
+- Arten stehen als Wort, ohne Farbe. Anordnung und Entscheidung tragen halbfetten Text, weil andere danach handeln. Farbe hat nur, was Lage ist: eine Sofortmeldung, die niemand quittiert hat, steht rot gefüllt „Sofort“, danach umrandet „Empfang bestätigt 1712“. Dafür muss der Server Dringlichkeit und Quittung der Meldung am Eintrag mitliefern; heute fehlt beides (`crates/lifeline-fachmodule/src/etb/mod.rs:249-335`).
 - Von und An stehen, wie sie gespeichert sind, auch „System“ als Absender eines Auftrags aus der Anwendung. Die Anzeige setzt nie eine Stelle ein, die nicht im Eintrag steht. Sind beide gleich, heißt es wie heute „Vermerk Einsatzleitung“. Beide brechen auf zwei Zeilen um, sie enden nie mit „…“. Der Meldeweg steht als Wort dahinter. Der Verfasser steht am geöffneten Eintrag und im Druck.
 - Lange Texte (Lagebericht, Befehl) zeigen Titel und zwei Zeilen; Öffnen zeigt alles.
 - Die Suche nimmt Wörter und versteht Eingrenzungen als Vorschlag: „Rettungsst“ bietet „von oder an Rettungsstaffel“, „2000“ bietet „seit 2000“, dazu „seit letzter Lagebesprechung“ und neu „seit letzter Übergabe“. Jede Eingrenzung steht als entfernbares Wort in der Filterzeile, mit „7 von 44, Filter aufheben“. Fundstellen sind im Text markiert.
@@ -203,7 +203,7 @@ gesperrtem Tagebuch, Netz weg, Handy beim Schreiben. Diese sind nur aus dem Code
 
 **Form:** Handlung, mit einem Beleg am Ende. **Aufgabe:** Eine Stelle (Einsatzleitung, S1 bis S7, Tagebuchführung) so weitergeben, dass nichts Offenes liegen bleibt. Haben zwei Menschen beim Schichtwechsel, meist nebeneinander, müde und in Eile.
 
-**Was heute bricht:** Es gibt sie nicht. „Ablösung“ meint Einheiten. Nur der Einsatzleiter lässt sich in den Einsatzdaten umtragen; das schreibt „Übergabe der Einsatzleitung von … an …“ (`src/einsatz/fuehrungsstelle.rs:484-503`), aber niemand sieht dort, was offen ist. Wer S3 übernimmt, liest heute Überblick, Tagebuch, Erinnerungen und Lagebesprechung nacheinander.
+**Was heute bricht:** Es gibt sie nicht. „Ablösung“ meint Einheiten. Nur der Einsatzleiter lässt sich in den Einsatzdaten umtragen; das schreibt „Übergabe der Einsatzleitung von … an …“ (`crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs:484-503`), aber niemand sieht dort, was offen ist. Wer S3 übernimmt, liest heute Überblick, Tagebuch, Erinnerungen und Lagebesprechung nacheinander.
 
 **Einstieg:** Taste an der eigenen Stelle rechts im Kopf, die Marke „0600 Übergabe S3“ auf der Zeitlinie und die Suche.
 ```

@@ -4,7 +4,7 @@
  * Die Markierung zeigt, WARUM der Server einen Eintrag geliefert hat; sie markiert deshalb genau
  * das, was die Suche trifft, nicht eine eigene Lesart des Begriffs:
  *
- * - **Phrasen wie `fts_query`** (`src/etb/repo.rs`): jedes Wort der Eingabe (Trennung an
+ * - **Phrasen wie `fts_query`** (`crates/lifeline-fachmodule/src/etb/repo.rs`): jedes Wort der Eingabe (Trennung an
  *   Leerraum) ist eine Phrase, Wörter ohne Buchstaben oder Ziffern fallen weg. Das Wort wird wie
  *   der Text zerlegt: „B-1" ist die Phrase `b 1`, und ihr LETZTES Token ist ein Wortanfang
  *   (`"B-1"*`). „Deich" trifft „Deichbruch", nicht „Hochdeich".

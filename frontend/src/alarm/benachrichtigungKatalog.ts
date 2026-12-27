@@ -44,7 +44,7 @@ import {
  *   (`wetter/useUnwetterHinweis.ts`); seit LLH-1425 ein Alarm (Warnstufe rot).
  *
  * Titel, Detailzeile und Sprungziel einer einzelnen Benachrichtigung bildet der Server
- * (`src/benachrichtigung/text.rs`); hier steht nur, was der Client ohne Text braucht.
+ * (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`); hier steht nur, was der Client ohne Text braucht.
  */
 export const BENACHRICHTIGUNG_ARTEN: Record<
   BenachrichtigungArt,

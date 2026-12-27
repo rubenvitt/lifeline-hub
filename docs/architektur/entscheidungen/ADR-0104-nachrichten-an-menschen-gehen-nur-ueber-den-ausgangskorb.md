@@ -4,10 +4,10 @@ titel: Nachrichten an Menschen gehen nur über den Ausgangskorb
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/ausgang/**
-  - src/adapter/smtp.rs
-  - src/adapter/smtp/**
-  - src/adapter/smtp_art.rs
+  - crates/lifeline-fachmodule/src/ausgang/**
+  - crates/lifeline-fachmodule/src/adapter/smtp.rs
+  - crates/lifeline-fachmodule/src/adapter/smtp/**
+  - crates/lifeline-fachmodule/src/adapter/smtp_art.rs
   - src/routes/ausgang.rs
 herleitung:
   - docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md
@@ -48,11 +48,11 @@ Die Einzelregeln mit Dateien stehen in `src/AGENTS.md`, „Ausgang an Menschen�
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'pub async fn zugang_fuer_versand' src/adapter/lauf.rs
-verbiete '\.decrypt\(' 'src/ausgang/**/*.rs' 'src/routes/ausgang.rs'
+verlange 'pub async fn zugang_fuer_versand' crates/lifeline-fachmodule/src/adapter/lauf.rs
+verbiete '\.decrypt\(' 'crates/lifeline-fachmodule/src/ausgang/**/*.rs' 'src/routes/ausgang.rs'
 verbiete 'zugang_fuer_versand' src/routes/ausgang.rs
 verbiete 'lettre::transport|AsyncSmtpTransport' 'src/**/*.rs'
-verlange 'ausgang' src/instanz/spiegel/art.rs
+verlange 'ausgang' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
 ```
 
 ## Kontext

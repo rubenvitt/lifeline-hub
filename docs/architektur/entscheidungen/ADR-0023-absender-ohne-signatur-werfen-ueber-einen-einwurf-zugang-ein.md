@@ -4,11 +4,11 @@ titel: Absender ohne Signatur werfen über einen Einwurf-Zugang ein, der nur sch
 status: akzeptiert
 datum: 2026-11-11
 gilt_fuer:
-  - src/public_api/einwurf/**
+  - crates/lifeline-fachmodule/src/public_api/einwurf/**
   - src/routes/einwurf_zugaenge.rs
   - src/app.rs
   - crates/lifeline-kern/src/extract.rs
-  - src/auth/rate_limit.rs
+  - crates/lifeline-fachmodule/src/auth/rate_limit.rs
 herleitung:
   - openspec/changes/archive/2026-11-13-s1i56dpt-einwurf-zugang/design.md
   - docs/konzepte/2026-11-11-oeffentliche-api.md
@@ -52,14 +52,14 @@ herleitung:
 
 ```sh
 verlange 'einwurf::maskiere_pfad' src/app.rs
-verlange 'SCHLUESSEL_PRAEFIX: &str = "llh_ew_"' src/public_api/einwurf/mod.rs
-verlange 'is_tls_nachgewiesen' src/public_api/einwurf/routen.rs
-verlange 'rate_limit::maschine::fehlversuch' src/public_api/einwurf/routen.rs
-verlange 'is_abgeloest' src/public_api/einwurf/routen.rs
+verlange 'SCHLUESSEL_PRAEFIX: &str = "llh_ew_"' crates/lifeline-fachmodule/src/public_api/einwurf/mod.rs
+verlange 'is_tls_nachgewiesen' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
+verlange 'rate_limit::maschine::fehlversuch' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
+verlange 'is_abgeloest' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
 # Kein Logfeld trägt Schlüssel, Hash, Pfad, Abfrage oder Inhalt (Einzeiler und umbrochen).
-verbiete 'tracing::' src/public_api/einwurf/mod.rs src/public_api/einwurf/ablage.rs
-verbiete 'tracing::[a-z]+!\(.*[%?( ](schluessel|hash|pfad|uri|abfrage|query|rohdaten|body|inhalt)[ ,=)]' src/public_api/einwurf/routen.rs
-verbiete '^ *[%?]?(schluessel|hash|pfad|uri|abfrage|query|rohdaten|body|inhalt)( =|,$)' src/public_api/einwurf/routen.rs
+verbiete 'tracing::' crates/lifeline-fachmodule/src/public_api/einwurf/mod.rs crates/lifeline-fachmodule/src/public_api/einwurf/ablage.rs
+verbiete 'tracing::[a-z]+!\(.*[%?( ](schluessel|hash|pfad|uri|abfrage|query|rohdaten|body|inhalt)[ ,=)]' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
+verbiete '^ *[%?]?(schluessel|hash|pfad|uri|abfrage|query|rohdaten|body|inhalt)( =|,$)' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
 ```
 
 ## Kontext

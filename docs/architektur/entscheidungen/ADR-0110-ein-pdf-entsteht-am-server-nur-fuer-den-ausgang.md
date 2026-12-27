@@ -4,7 +4,7 @@ titel: Ein PDF entsteht am Server nur für den Ausgang
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/ausgang/**
+  - crates/lifeline-fachmodule/src/ausgang/**
   - assets/schriften/**
   - frontend/src/druck/**
   - Dockerfile
@@ -33,8 +33,8 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'include_bytes!\("\.\./\.\./assets/schriften/Archivo' src/ausgang/pdf.rs
-verbiete 'printpdf' 'src/**/*.rs' ':!src/ausgang/pdf.rs'
+verlange 'include_bytes!\("\.\./\.\./\.\./\.\./assets/schriften/Archivo' crates/lifeline-fachmodule/src/ausgang/pdf.rs
+verbiete 'printpdf' 'src/**/*.rs' ':!crates/lifeline-fachmodule/src/ausgang/pdf.rs'
 test -f assets/schriften/OFL.txt
 verlange 'distroless' Dockerfile
 verlange 'ADR-0110' frontend/src/druck/AGENTS.md

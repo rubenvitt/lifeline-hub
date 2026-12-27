@@ -4,7 +4,7 @@ titel: Der Ausgangskorb sendet eine Fassung je Adresse einmal und begrenzt Vers√
 status: akzeptiert
 datum: 2026-11-30
 gilt_fuer:
-  - src/ausgang/grenze.rs
+  - crates/lifeline-fachmodule/src/ausgang/grenze.rs
   - src/routes/ausgang.rs
 herleitung:
   - Zunder LLH-2201 (Security-Review LLH-2165, AUSG-05; Grenzen im Auto-Modus entschieden am 30.11.2026, Epic LLH-2171)
@@ -33,9 +33,9 @@ herleitung:
 ## Pr√ºfung
 
 ```sh
-verlange 'pub const STUNDENGRENZE_NACHRICHT: usize = 60;' src/ausgang/grenze.rs
-verlange 'pub const STUNDENGRENZE_FAX: usize = 20;' src/ausgang/grenze.rs
-verlange 'pub const FENSTER_S: i64 = 3600;' src/ausgang/grenze.rs
+verlange 'pub const STUNDENGRENZE_NACHRICHT: usize = 60;' crates/lifeline-fachmodule/src/ausgang/grenze.rs
+verlange 'pub const STUNDENGRENZE_FAX: usize = 20;' crates/lifeline-fachmodule/src/ausgang/grenze.rs
+verlange 'pub const FENSTER_S: i64 = 3600;' crates/lifeline-fachmodule/src/ausgang/grenze.rs
 test "$(grep -c 'pruefe_grenzen(' src/routes/ausgang.rs)" -ge 3
 ```
 

@@ -874,6 +874,8 @@ pruefe "migrationen.yml: kein Rückfall auf die Skripte des PRs" fehlt "$m" 'eli
 pruefe "migrationen.yml: kein Skript aus dem Arbeitsbaum kopiert" fehlt "$m" 'cp scripts/'
 pruefe "migrationen.yml: API-Routen mit dem Skript des Ziel-Branches auf dem PR-Baum" \
   enthaelt "$m" '"$skript" "$GITHUB_WORKSPACE" --basis "origin/$BASIS"'
+pruefe "migrationen.yml: Bausteine der Skripte (lib/) ebenfalls vom Ziel-Branch" \
+  enthaelt "$m" 'git show "origin/$BASIS:scripts/lib/$baustein" > "$pruefung/lib/$baustein"'
 pruefe "migrationen.yml: kein Autofix mehr" fehlt "$m" "migrationen-autofix.sh"
 pruefe "migrationen.yml: schreibt keine Kommentare (pull-requests: write)" fehlt "$m" "pull-requests: write"
 # Ein Schritt eines Jobs nach Namen (ohne die Zeile davor), leer, wenn es ihn nicht gibt.

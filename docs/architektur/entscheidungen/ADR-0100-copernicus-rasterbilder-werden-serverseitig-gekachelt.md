@@ -4,8 +4,8 @@ titel: Copernicus-Rasterbilder werden serverseitig gekachelt, der Browser sieht 
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/karte/cog.rs
-  - src/karte/copernicus_bilder.rs
+  - crates/lifeline-fachmodule/src/karte/cog.rs
+  - crates/lifeline-fachmodule/src/karte/copernicus_bilder.rs
   - frontend/src/pages/lagekarte/copernicusBildLayer.ts
 herleitung:
   - docs/superpowers/specs/2026-11-24-h11vkn1p-copernicus-cog-rasterbilder-design.md
@@ -36,11 +36,11 @@ herleitung:
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
 verbiete 'rapidmapping-viewer|geotiff' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx'
-verlange 'fn kennung_gueltig' 'src/karte/copernicus_bilder.rs'
-verlange 'starts_with\(EBENEN_BASIS\)' 'src/karte/copernicus_bilder.rs'
-verlange 'copernicus::select_im_ausschnitt' 'src/karte/copernicus_bilder.rs'
-verlange 'nicht in Web-Mercator' 'src/karte/cog.rs'
-verlange 'tile_cache::schreibe_eintrag' 'src/karte/copernicus_bilder.rs'
+verlange 'fn kennung_gueltig' 'crates/lifeline-fachmodule/src/karte/copernicus_bilder.rs'
+verlange 'starts_with\(EBENEN_BASIS\)' 'crates/lifeline-fachmodule/src/karte/copernicus_bilder.rs'
+verlange 'copernicus::select_im_ausschnitt' 'crates/lifeline-fachmodule/src/karte/copernicus_bilder.rs'
+verlange 'nicht in Web-Mercator' 'crates/lifeline-fachmodule/src/karte/cog.rs'
+verlange 'tile_cache::schreibe_eintrag' 'crates/lifeline-fachmodule/src/karte/copernicus_bilder.rs'
 verlange 'COPERNICUS_KACHEL_CACHE_CONTROL: &str = "private' 'src/routes/karte.rs'
 verbiete '^proj' 'Cargo.toml'
 ```

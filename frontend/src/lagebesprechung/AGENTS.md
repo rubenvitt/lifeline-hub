@@ -16,11 +16,11 @@ design.md D8).
 Geschrieben wird sie nur über `PUT …/briefing/schedule` (Schnellwahl, freie Wahl, „kein
 Termin“, ohne ETB-Eintrag) und den Abschluss. Der Kopf-PATCH der Einsatzdaten lehnt das Feld mit
 400 ab, laut statt still. Das Kopf-Ereignis `einsatz` geht nur bei einer echten Änderung.
-Beide Wege setzen den Termin über `SQL_TERMIN_SETZEN` in `src/lagebesprechung/repo.rs`; die
+Beide Wege setzen den Termin über `SQL_TERMIN_SETZEN` in `crates/lifeline-fachmodule/src/lagebesprechung/repo.rs`; die
 Anweisung leert bei einer echten Änderung auch die Merker der Ankündigung
 (`lagebesprechung_angekuendigt_*_at`, LLH-1215). Ein neuer Schreibweg nimmt sie mit, sonst gilt
 die Ankündigung dem alten Termin. Angekündigt wird nur im Erinnerungs-Scheduler
-(`src/lagebesprechung/ankuendigung.rs`), je Termin einmal und nur im Zeitfenster, an die Nutzer
+(`crates/lifeline-fachmodule/src/lagebesprechung/ankuendigung.rs`), je Termin einmal und nur im Zeitfenster, an die Nutzer
 der Funktionen EL und S1–S7. Wer sie trägt, sagt allein die Mitgliedschaft (EL zuerst der
 Einsatzleiter der Führungsstelle; `frontend/src/fuehrung/AGENTS.md`, i6k6mzed D2), nie das Modul
 Stab.

@@ -3,7 +3,7 @@
  *
  * Reine Funktion `rechne(eingabe, richtwerte) → ergebnis`. Läuft im Browser, also auch ohne Netz.
  * Die erwarteten Ergebnisse stehen sprachneutral in `tests/fixtures/unterkunft/faelle.json`; der
- * Rust-Kern der Rechner-API (`src/unterkunft/rechner.rs`, LLH-1524) besteht dieselben Fälle. Wer
+ * Rust-Kern der Rechner-API (`crates/lifeline-fachmodule/src/unterkunft/rechner.rs`, LLH-1524) besteht dieselben Fälle. Wer
  * hier die Rechnung ändert, ändert ihn und die Fallsammlung mit.
  *
  * Grundsatz: Bedarf wird aufgerundet, eine Kapazität aus Fläche abgerundet, gerundet wird erst am

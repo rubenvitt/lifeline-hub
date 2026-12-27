@@ -2,7 +2,7 @@
 titel: Rechte im Einsatz
 gruppen: [fuehrung, administration]
 reihenfolge: 40
-quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, src/einsatz/repo.rs, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts, src/einsatz/recht.rs, frontend/src/einsatz/rollenOption.tsx]
+quellen: [crates/lifeline-fachmodule/src/einsatz/berechtigung.rs, crates/lifeline-fachmodule/src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, crates/lifeline-fachmodule/src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, crates/lifeline-fachmodule/src/einsatz/repo.rs, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, crates/lifeline-fachmodule/src/fuehrung/aufloesung.rs, crates/lifeline-fachmodule/src/benachrichtigung/aufloesung.rs, crates/lifeline-fachmodule/src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts, crates/lifeline-fachmodule/src/einsatz/recht.rs, frontend/src/einsatz/rollenOption.tsx]
 ---
 
 ## Überblick

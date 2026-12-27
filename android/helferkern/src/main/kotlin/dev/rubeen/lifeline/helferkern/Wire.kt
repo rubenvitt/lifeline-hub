@@ -13,8 +13,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs, für die Routen mit
-// Geräteschlüssel src/routes/helfer_geraet.rs und src/helfer/geraet.rs; generiert in
+// Wire-Typen der Helfer-Routen (crates/lifeline-fachmodule/src/helfer/anmeldung.rs, src/routes/helfer.rs, für die Routen mit
+// Geräteschlüssel src/routes/helfer_geraet.rs und crates/lifeline-fachmodule/src/helfer/geraet.rs; generiert in
 // frontend/src/api/types.generated.ts). Die Felder tragen die englischen Wire-Namen; gleich wie
 // `ios/Helfer/App/Dienste/Wire.swift`.
 
@@ -214,7 +214,7 @@ data class Zustand(
 }
 
 /**
- * Eine eigene Empfängerzeile eines Auftrags (`HelperTaskRecipient`, src/helfer/auftraege.rs):
+ * Eine eigene Empfängerzeile eines Auftrags (`HelperTaskRecipient`, crates/lifeline-fachmodule/src/helfer/auftraege.rs):
  * die Einheit, das Fahrzeug oder die Person dieser Kopplung, mit Quittungsstand.
  */
 @Serializable

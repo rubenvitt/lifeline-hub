@@ -520,7 +520,7 @@ fn rejection_zu_app_error(route: &str, rejection: JsonRejection) -> AppError {
 ///
 /// **Status 400, nicht 404:** eine nicht parsebare Route-ID ist ein formal ungültiger
 /// Eingabewert; axums Default ist ebenfalls 400, die Ersetzung ändert nur den Envelope (gepinnt:
-/// `tests/karte.rs::proxy_raster_nicht_numerisches_z_ist_400`). Anders `src/einsatz/kontext.rs`,
+/// `tests/karte.rs::proxy_raster_nicht_numerisches_z_ist_400`). Anders `crates/lifeline-fachmodule/src/einsatz/kontext.rs`,
 /// das die *einsatz_id* auf 404 abbildet (Existenzfrage). Die Extraktoren sind orthogonal:
 /// `EinsatzKontext` zieht die `{id}`, `PfadParam` die Sub-IDs.
 #[derive(Debug, Clone, Copy, Default)]

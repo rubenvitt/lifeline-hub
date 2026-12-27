@@ -6,7 +6,7 @@ import { ApiError } from './client';
  * antwortet der Server mit 409 und diesem Text, fordert ihn an und weckt den Abgleich. Die
  * Oberfläche zeigt dann „wird geholt“ statt eines Fehlers und versucht es nach dem nächsten
  * Abgleich erneut. Einen eigenen Fehlercode trägt die Antwort nicht; der Text ist der Vertrag
- * (`WIRD_GEHOLT` in `src/instanz/spiegel/anhang.rs`).
+ * (`WIRD_GEHOLT` in `crates/lifeline-fachmodule/src/instanz/spiegel/anhang.rs`).
  */
 export const ANHANG_WIRD_GEHOLT_TEXT = 'Der Anhang wird von der führenden Instanz geholt.';
 

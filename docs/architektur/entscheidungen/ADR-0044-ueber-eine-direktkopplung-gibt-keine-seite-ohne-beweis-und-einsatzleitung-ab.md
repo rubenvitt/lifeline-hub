@@ -5,12 +5,12 @@ status: akzeptiert
 datum: 2026-11-13
 ersetzt: ADR-0033
 gilt_fuer:
-  - src/instanz/fuehrung/**
-  - src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-fachmodule/src/instanz/fuehrung/**
+  - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
   - src/routes/fuehrung.rs
-  - src/einsatz/berechtigung.rs
-  - src/einsatz/repo.rs
-  - src/einsatz/kontext.rs
+  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
+  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
   - frontend/src/einsatz/schreibrecht.ts
   - frontend/src/instanz/fuehrungText.ts
 herleitung:
@@ -49,22 +49,22 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'spiegel::fuehrung::richte_aus' src/instanz/fuehrung/repo.rs
+verlange 'spiegel::fuehrung::richte_aus' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
 verbiete 'fuehrung_bei' 'src/**/*.rs' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx'
-verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)src/instanz/spiegel/**' ':(exclude)src/einsatz/spiegel_filter.rs'
-verlange 'fn fordere_abgeglichen' src/instanz/spiegel/fuehrung.rs
-verlange 'pub struct EinsatzFuehrungszugriff' src/einsatz/kontext.rs
-verlange 'pub fn entscheide\(' src/instanz/fuehrung/austausch.rs
-verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' src/instanz/fuehrung/mod.rs
-verlange 'pub fn ist_konflikt' src/instanz/fuehrung/austausch.rs
-verlange 'austausch::ist_konflikt' src/instanz/fuehrung/dienst.rs
-verlange 'pub fn is_gegen_mich' src/instanz/fuehrung/austausch.rs
+verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/spiegel/**' ':(exclude)crates/lifeline-fachmodule/src/einsatz/spiegel_filter.rs'
+verlange 'fn fordere_abgeglichen' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'pub fn entscheide\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
+verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fachmodule/src/instanz/fuehrung/mod.rs
+verlange 'pub fn ist_konflikt' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
+verlange 'austausch::ist_konflikt' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verlange 'pub fn is_gegen_mich' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
 verbiete 'fuehrer_alt (==|!=) ich' 'src/**/*.rs'
-verlange 'pub fn wechselregel' src/instanz/mod.rs
-verlange 'pub fn entscheide_vor_ort' src/instanz/fuehrung/austausch.rs
-verlange 'kopplung\.wechselregel\(\)' src/instanz/fuehrung/austausch.rs
-verbiete 'traegt\((crate::instanz::|super::)?Fluss::Fuehrungswechsel\)' src/instanz/fuehrung/dienst.rs src/instanz/fuehrung/austausch.rs
-verlange 'regel == Wechselregel::NachRichtung' src/instanz/fuehrung/austausch.rs
+verlange 'pub fn wechselregel' crates/lifeline-fachmodule/src/instanz/mod.rs
+verlange 'pub fn entscheide_vor_ort' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
+verlange 'kopplung\.wechselregel\(\)' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
+verbiete 'traegt\((crate::instanz::|super::)?Fluss::Fuehrungswechsel\)' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
+verlange 'regel == Wechselregel::NachRichtung' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
 ```
 
 ## Kontext

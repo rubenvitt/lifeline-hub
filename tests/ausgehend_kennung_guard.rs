@@ -21,8 +21,10 @@ const ZENTRALE: &str = "crates/lifeline-kern/src/ausgehend.rs";
 
 /// Fundstellen, die kein HTTP-Client sind, je Datei und Code (LLH-2094): der Matrix-Client des
 /// SDK baut selbst keinen, er bekommt den `reqwest::Client` aus `adapter::ziel` (`http_client`).
-const KEIN_HTTP_CLIENT: &[(&str, &str)] =
-    &[("src/adapter/matrix.rs", "matrix_sdk::Client::builder()")];
+const KEIN_HTTP_CLIENT: &[(&str, &str)] = &[(
+    "crates/lifeline-fachmodule/src/adapter/matrix.rs",
+    "matrix_sdk::Client::builder()",
+)];
 
 /// Sammelt rekursiv alle `.rs`-Dateien unter `dir`.
 fn rust_dateien(dir: &Path, aus: &mut Vec<PathBuf>) {

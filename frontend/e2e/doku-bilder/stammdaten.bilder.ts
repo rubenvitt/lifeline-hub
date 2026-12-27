@@ -24,14 +24,14 @@ import { anmelden, apiAlsAdmin, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                         frontend/src/stammdaten/EinsatzVorlageFormModal.tsx,
  *                         frontend/src/einsatz/modulRegistry.ts (Kategorien und Module)
  *   zeichenbegriffe.png   frontend/src/stammdaten/ZeichenBegriffeTab.tsx (Begriff „GW-San“ aus
- *                         den Demo-Daten, `src/demo/szenario.rs`, `ZEICHEN_BEGRIFFE`)
+ *                         den Demo-Daten, `crates/lifeline-fachmodule/src/demo/szenario.rs`, `ZEICHEN_BEGRIFFE`)
  *
  * Gespeichert werden nur der Verpflegungsplan (LLH-1058), den die Demo-Daten nicht mitbringen: vier
  * aktive Mahlzeiten und eine deaktivierte, und das Schichtmodell „Sanitätsdienst“ als Vorgabe der
  * Organisation für das Bild der Schichtmodelle; der Test löscht es danach wieder (LLH-1122). Die
  * übrigen Demo-Stammdaten bleiben unverändert. Die
  * Vorlage „Rettungsstaffel“ unter „Sanitätszug Musterstadt“ bringen die Demo-Daten mit
- * (`src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`).
+ * (`crates/lifeline-fachmodule/src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`).
  */
 
 const KAPITEL = 'stammdaten';
