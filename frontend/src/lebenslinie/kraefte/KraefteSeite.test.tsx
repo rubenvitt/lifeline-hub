@@ -1579,13 +1579,15 @@ describe('Rückmeldung im Seitenplatz', () => {
     renderSeite(route);
     const form = await oeffne();
     await userEvent.click(eintragen(form));
-    expect(form.getByText('Text fehlt')).toBeInTheDocument();
+    // Am Feld und, in einer Zeile, bei der Taste.
+    expect(wortlaut(form)).toHaveAccessibleDescription(/Text fehlt/);
+    expect(form.getAllByText('Text fehlt')).toHaveLength(2);
     await userEvent.type(wortlaut(form), 'ok');
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
     await userEvent.type(zeit, 'gleich');
     fireEvent.click(eintragen(form));
-    expect(form.getByText('Zeit nicht lesbar. Beispiel: 1405')).toBeInTheDocument();
+    expect(zeit).toHaveAccessibleDescription(/Zeit nicht lesbar\. Beispiel: 1405/);
     expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
   });
 });
@@ -1755,7 +1757,7 @@ describe('Eintreffen im Seitenplatz', () => {
     await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
     await userEvent.type(einheiten(form), '{Enter}Rotkreuz 9');
     await userEvent.click(eintragen(form));
-    expect(form.getByText('Höchstens eine weitere Einheit')).toBeInTheDocument();
+    expect(einheiten(form)).toHaveAccessibleDescription(/Höchstens eine weitere Einheit/);
     expect(meldeEintreffen).not.toHaveBeenCalled();
   });
 

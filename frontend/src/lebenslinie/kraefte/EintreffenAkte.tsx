@@ -39,6 +39,7 @@ import {
   Zustandszeile,
 } from '../bausteine';
 import { eintreffenFolge } from './folge';
+import { FormularFuss, FormularMeldung, kurzText } from './FormularFuss';
 import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
@@ -188,6 +189,7 @@ function EintreffenFormular({
   const laeuft = mutation.isPending;
   /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
   const isWartend = laeuft || isUnterwegs;
+  const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
   const kopf = [
     n.bezeichnung?.trim(),
     n.eintreffen_erwartet_at && `erwartet ${zeitKurz(n.eintreffen_erwartet_at, konventionen)}`,
@@ -197,21 +199,19 @@ function EintreffenFormular({
       titel={titelVon(n)}
       kopf={kopf.join(', ')}
       fuss={
-        <>
-          {mutation.isError && (
-            <p className="ll-akte-folge ll-akte-ablehnung" role="alert">
-              Nicht eingetragen: {fehlerText(mutation.error)}
-            </p>
-          )}
-          {isBereit && (
-            <p className="ll-akte-folge">
-              {`${eintreffenFolge({
-                als: werte.als,
-                einheiten: einheiten.length,
-                zeit: zeitKurz(jetzt, konventionen, jetzt),
-              })}. ${ENDGUELTIG}`}
-            </p>
-          )}
+        <FormularFuss
+          flaeche={flaeche}
+          meldung={ablehnung ? kurzText(ablehnung) : fehlt?.grund}
+          folge={
+            isBereit
+              ? `${eintreffenFolge({
+                  als: werte.als,
+                  einheiten: einheiten.length,
+                  zeit: zeitKurz(jetzt, konventionen, jetzt),
+                })}. ${ENDGUELTIG}`
+              : null
+          }
+        >
           <Taste
             haupt
             gesperrt={
@@ -224,11 +224,12 @@ function EintreffenFormular({
           >
             Eintreffen eintragen
           </Taste>
-        </>
+        </FormularFuss>
       }
     >
       {isBereit && (
         <div ref={flaeche} className="ll-formular">
+          <FormularMeldung ablehnung={ablehnung} />
           <Wahl
             name="Als"
             wert={werte.als}

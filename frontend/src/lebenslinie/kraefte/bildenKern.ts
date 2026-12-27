@@ -30,7 +30,6 @@ import {
   type Wahl,
   type WahlEintrag,
 } from '../../einheit/ausVorlageKern';
-import { ENDGUELTIG } from './zuordnen';
 
 /** Was das Formular „Einheit bilden“ sagt: die Taste, die Folge, die Gruppen und der Name. */
 
@@ -68,7 +67,7 @@ export interface BildenGruppen {
   gehtNicht: BildenZeile[];
 }
 
-const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+export const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
 const aufzaehlung = (teile: readonly string[]) =>
   teile.length < 2
@@ -344,11 +343,11 @@ export function reconcileGueltig(
 }
 
 /** Was außer der Einheit noch geschieht. Ohne Vorlage nur der Eintrag. */
-export function bildenFolge(
+export function bildenFolgen(
   v: VorlageVorschau | undefined,
   wahl: Wahl,
   mitkommende: readonly EinsatzPersonal[] | null,
-): string {
+): string[] {
   const saetze: string[] = [];
   if (v) {
     const g = gewaehlteZeilen(v, wahl);
@@ -372,7 +371,7 @@ export function bildenFolge(
     if (g.material.length > 0)
       saetze.push(`Dazu ${anzahl(g.material.length, 'Posten', 'Posten')} Material.`);
   }
-  return [...saetze, 'Ein ETB-Eintrag.', ENDGUELTIG].join(' ');
+  return [...saetze, 'Ein ETB-Eintrag.'];
 }
 
 /** Der Name aus der Vorlage; gibt es ihn im Einsatz schon, mit der nächsten freien Nummer. */

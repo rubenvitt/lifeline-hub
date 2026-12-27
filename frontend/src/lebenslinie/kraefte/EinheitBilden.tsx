@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError, fehlerText, isVeraltet } from '../../api/client';
 import { EINHEIT_NAME_MAX } from '../../api/eingabegrenzen';
 import { bildeEinheit, createEinheitAusVorlage, loadEinheitAusVorlage } from '../../api/einheiten';
@@ -40,10 +40,12 @@ import {
   Wahl,
   Zustandszeile,
 } from '../bausteine';
+import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteTeil } from './AkteTeil';
 import {
-  bildenFolge,
+  anzahl,
+  bildenFolgen,
   bildenText,
   buildGruppen,
   findMitkommende,
@@ -54,12 +56,14 @@ import {
   zeilenGrund,
   type BildenZeile,
 } from './bildenKern';
+import { FormularFuss, FormularMeldung, kurzText, ZWEI_ZEILEN } from './FormularFuss';
 import { readFrisch } from './readFrisch';
 import { BildungUngewiss, NichtGesendet, useBilden, type Bildungen } from './useBilden';
 import { useFormular } from './useFormular';
 import { useReload } from './useReload';
 import { besatzungWeg, einheitWeg, fahrzeugWeg, personWeg, type Rueckwege } from './useRueckwege';
 import { wahlOptionen } from './wahlOptionen';
+import { ENDGUELTIG } from './zuordnen';
 import './EinheitBilden.css';
 
 interface EinheitBildenProps {
@@ -115,6 +119,7 @@ export function EinheitBilden({
   const reload = useReload(einsatzId);
   const { konventionen } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
+  const { isHandy = false } = use(PlatzLageContext);
   const { begin, verwerfen } = useAkteEntwurf();
   const { ungewisse, findNeue, drop, exclude, bilde, isGeladen } = useBilden(einsatzId, bildungen);
   /** Von wann die Einheiten vom Server sind. */
@@ -398,30 +403,30 @@ export function EinheitBilden({
   const stelle = (zeilen: readonly BildenZeile[]) =>
     zeilen.some((z) => gruende.has(z.key)) ? oeffnen : undefined;
 
+  const folgen = isVorlageFehlt ? [] : bildenFolgen(vorschau, wahl, mitkommende);
+  const folgeText = [...folgen, ENDGUELTIG].join(' ');
+  // Neben der Tafel und mit der Maus ist Platz: Dort stehen alle Folgen bei der Taste.
+  const hatMehrFolgen = (isHandy || hand === 'handschuh') && folgeText.length > ZWEI_ZEILEN;
+  const meldung = ablehnung
+    ? gruende.size > 0
+      ? `Nichts gebildet: ${anzahl(gruende.size, 'Grund', 'Gründe')}`
+      : kurzText(ablehnung)
+    : (nameFehler ?? (verloren.length > 0 ? `Kommt nicht mehr mit: ${verloren.length}` : null));
+
   return (
     <Akte
       titel={unter === null ? 'Einheit bilden' : 'Untereinheit bilden'}
       kopf={unter === null ? null : ueber && `unter ${ueber.name}`}
+      ersetztHaupt
       fuss={
-        <>
-          {ablehnung && (
-            <p className="ll-akte-folge ll-akte-ablehnung" role="alert">
-              {ablehnung}
-              {verwaist.map(([key, warum]) => (
-                <span key={key} className="ll-bilden-verwaist">
-                  {gesendet.get(key) ?? 'Eine Zeile'} {warum}
-                </span>
-              ))}
-            </p>
-          )}
-          {verloren.length > 0 && (
-            <p className="ll-akte-folge" role="status">
-              Kommt nicht mehr mit: {verloren.join('; ')}
-            </p>
-          )}
-          {!isVorlageFehlt && (
-            <p className="ll-akte-folge">{bildenFolge(vorschau, wahl, mitkommende)}</p>
-          )}
+        <FormularFuss
+          flaeche={flaeche}
+          meldung={meldung}
+          folge={
+            isVorlageFehlt ? null : hatMehrFolgen ? `Ändert auch anderes. ${ENDGUELTIG}` : folgeText
+          }
+          hatMehrFolgen={hatMehrFolgen}
+        >
           <Taste
             haupt
             gesperrt={isWartend ? undefined : grund}
@@ -433,7 +438,7 @@ export function EinheitBilden({
           >
             {vorschau ? bildenText(vorschau, wahl, mitkommende) : ohneVorlageText(typName)}
           </Taste>
-        </>
+        </FormularFuss>
       }
     >
       <div
@@ -451,6 +456,21 @@ export function EinheitBilden({
           void submit();
         }}
       >
+        <FormularMeldung
+          ablehnung={
+            ablehnung && (
+              <>
+                {ablehnung}
+                {verwaist.map(([key, warum]) => (
+                  <span key={key} className="ll-bilden-verwaist">
+                    {gesendet.get(key) ?? 'Eine Zeile'} {warum}
+                  </span>
+                ))}
+              </>
+            )
+          }
+          hinweis={verloren.length > 0 && `Kommt nicht mehr mit: ${verloren.join('; ')}`}
+        />
         {ungewisse.map((b) => {
           const da = findNeue(b, einheiten);
           const isNeuGeladen = geladenAt > b.seit;
@@ -725,6 +745,17 @@ export function EinheitBilden({
               </Klappe>
             )}
           </>
+        )}
+        {hatMehrFolgen && (
+          <div tabIndex={-1} data-folgen="">
+            <AkteTeil titel="Was sich mit ändert">
+              {folgen.map((satz) => (
+                <p key={satz} className="ll-akte-satz">
+                  {satz}
+                </p>
+              ))}
+            </AkteTeil>
+          </div>
         )}
         {/* Beides legt die Vorlage fest. Es ist nur Auskunft und steht der Wahl nicht im Weg. */}
         {vorlageId !== null && (

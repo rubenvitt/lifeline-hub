@@ -84,8 +84,18 @@
 }
 
 /* Nur ein Halt für den Fokus: Im Fuß stehen die Tasten, als gäbe es ihn nicht. */
-.ll-akte-verschieben {
+.ll-akte-verschieben,
+.ll-akte-ansehen {
   display: contents;
+}
+
+/* Die Haupttaste behält ihre Seite und bricht lieber um, als dass „Ansehen“ eine Reihe mehr braucht. */
+.ll-akte-fuss:has(> .ll-akte-ansehen) .ll-taste-haupt {
+  flex: 1 1 9em;
+}
+
+.ll-akte-fuss > .ll-akte-ansehen > .ll-taste-platz > .ll-taste {
+  flex: 0 1 auto;
 }
 
 /* Am Handy quer eine Zeile weniger im Kopf: Der Inhalt darunter braucht sie. */

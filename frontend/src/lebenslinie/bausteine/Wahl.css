@@ -11,6 +11,10 @@
   font-weight: 600;
 }
 
+.ll-wahl-folge {
+  color: var(--ll-neben);
+}
+
 .ll-wahl-reihe {
   display: flex;
   flex-wrap: wrap;
@@ -53,6 +57,11 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.ll-wahl-zusatz {
+  color: var(--ll-neben);
+  font-weight: 400;
 }
 
 .ll-wahl-taste:active {

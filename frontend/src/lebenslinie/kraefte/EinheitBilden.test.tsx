@@ -241,6 +241,23 @@ describe('Aus einer Vorlage', () => {
     expect(await nameFeld()).toHaveValue('Zug Nord');
   });
 
+  it('mit Handschuh steht eine lange Folge im Formular, und der Fuß führt hin', async () => {
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    stand.vorschauen[0].knoten[1].personal[0] = vorschauPerson(201, 'Anna', {
+      ...bei2,
+      ep_id: 1,
+      einheitsfuehrer: true,
+    });
+    await mitVorlage();
+    await userEvent.click(await kasten('Anna'));
+    expect(await fuss()).toHaveTextContent('Ändert auch anderes. Lässt sich nicht zurücknehmen.');
+    expect(await fuss()).not.toHaveTextContent('Führung endet');
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'Ansehen' }));
+    expect(document.activeElement).toHaveTextContent(
+      'Fehlt dann bei Betreuungsgruppe: Anna (Führung endet).',
+    );
+  });
+
   it('wer woanders eingesetzt ist, ist nie vorgewählt; gewählt sagt die Folge, wem er fehlt', async () => {
     stand.vorschauen[0].knoten[1].personal[0] = vorschauPerson(201, 'Anna', {
       ...bei2,
@@ -367,7 +384,16 @@ describe('Lehnt der Server ab', () => {
       'RTW, ist bei Logistiktrupp, würde dort fehlen inzwischen vergeben',
     );
     expect(await kasten('83-1')).not.toBeChecked();
-    expect(await fuss()).toHaveTextContent('Nichts gebildet: 1 Kraft lässt sich nicht mitnehmen');
+    // Der ganze Satz steht zuoberst im Formular, bei der Taste eine Zeile, die hinführt.
+    expect(within(await formular()).getByRole('alert')).toHaveTextContent(
+      'Nichts gebildet: 1 Kraft lässt sich nicht mitnehmen',
+    );
+    expect(await fuss()).toHaveTextContent('Nichts gebildet: 1 Grund');
+    (await haupt()).focus();
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'Ansehen' }));
+    expect(await kasten('83-1')).toHaveFocus();
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'Ansehen' }));
+    expect(within(await formular()).getByRole('alert')).toHaveFocus();
     expect(stand.einheiten).toHaveLength(4);
     // Der nächste Druck nimmt es nicht still mit.
     await bildeJetzt();
@@ -425,10 +451,11 @@ describe('Lehnt der Server ab', () => {
     lehneAb('units/from-template', 'veraltet', 'post', { status: 409, grund: 'veraltet' });
     await bildeJetzt();
     await waitFor(async () =>
-      expect(await fuss()).toHaveTextContent(
+      expect(within(await formular()).getByRole('alert')).toHaveTextContent(
         'Nichts gebildet: Die Vorlage hat inzwischen jemand geändert, sie steht jetzt neu da',
       ),
     );
+    expect(await fuss()).toHaveTextContent('Nichts gebildet');
     expect(await hauptText()).toBe('Zug mit 1 Fahrzeug bilden');
     await bildeJetzt();
     await akte('Sanitätszug');
@@ -504,14 +531,15 @@ describe('Ändert jemand etwas, während das Formular offen steht', () => {
     stand.vorschauen[0].knoten[1].fahrzeuge[0] = vorschauFahrzeug(102, '83-1', bei3);
     await neuLaden();
     await waitFor(async () =>
-      expect(await fuss()).toHaveTextContent(
+      expect(await formular()).toHaveTextContent(
         'Kommt nicht mehr mit: 83-1, inzwischen bei Logistiktrupp',
       ),
     );
+    expect(await fuss()).toHaveTextContent('Kommt nicht mehr mit: 1');
     expect(await hauptText()).toBe('Zug mit 1 Untereinheit und 1 Fahrzeug bilden');
     // Wer es doch will, wählt es ausdrücklich.
     await userEvent.click(await kasten('83-1'));
-    expect(await fuss()).not.toHaveTextContent('Kommt nicht mehr mit');
+    expect(await formular()).not.toHaveTextContent('Kommt nicht mehr mit');
     await bildeJetzt();
     await akte('Sanitätszug');
     expect((gebildete()[0][1] as { fahrzeuge: unknown[] }).fahrzeuge[1]).toEqual({
@@ -530,10 +558,11 @@ it('Setzt jemand eine gewählte Person woanders ein, zählt sie nicht mehr und w
   stand.vorschauen[0].knoten[1].personal[0] = vorschauPerson(201, 'Anna', { ...bei2, ep_id: 1 });
   await neuLaden();
   await waitFor(async () =>
-    expect(await fuss()).toHaveTextContent(
+    expect(await formular()).toHaveTextContent(
       'Kommt nicht mehr mit: Anna, inzwischen bei Betreuungsgruppe',
     ),
   );
+  expect(await fuss()).toHaveTextContent('Kommt nicht mehr mit: 1');
   expect(await hauptText()).toBe('Zug mit 1 Untereinheit und 2 Fahrzeugen bilden');
   await bildeJetzt();
   await akte('Sanitätszug');

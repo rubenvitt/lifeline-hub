@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VorlageVorschau, VorschauPersonal } from '../../api/types';
 import { LEERE_WAHL, reconcileWahl, setWahl } from '../../einheit/ausVorlageKern';
 import {
-  bildenFolge,
+  bildenFolgen,
   bildenText,
   buildGruppen,
   findMitkommende,
@@ -44,7 +44,7 @@ describe('Was die Taste nennt', () => {
     const mit = findMitkommende(v, wahl, personal, []);
     expect(mit!.map((p) => p.id)).toEqual([1, 2]);
     expect(bildenText(v, wahl, mit)).toContain('2 Fahrzeugen und 2 Kräften');
-    expect(bildenFolge(v, wahl, mit)).toContain('Als Besatzung kommt mit: Person 2.');
+    expect(bildenFolgen(v, wahl, mit)).toContain('Als Besatzung kommt mit: Person 2.');
   });
 
   it('sagt „samt Besatzung“, wenn sie niemand zählen kann', () => {
@@ -184,10 +184,8 @@ describe('Was sich seit der Wahl geändert hat', () => {
 });
 
 describe('Die Folge vor dem Bilden', () => {
-  it('nennt den einen Eintrag, und dass es sich nicht zurücknehmen lässt', () => {
-    expect(bildenFolge(undefined, LEERE_WAHL, [])).toBe(
-      'Ein ETB-Eintrag. Lässt sich nicht zurücknehmen.',
-    );
+  it('nennt den einen Eintrag', () => {
+    expect(bildenFolgen(undefined, LEERE_WAHL, [])).toEqual(['Ein ETB-Eintrag.']);
   });
 
   it('nennt, wem etwas fehlt und wessen Führung endet', () => {
@@ -196,10 +194,10 @@ describe('Die Folge vor dem Bilden', () => {
     v.knoten[1].personal[0] = vorschauPerson(201, 'Anna', { ...bei2, einheitsfuehrer: true });
     let wahl = setWahl(wahlVon(v), 'fahrzeug', v.knoten[1].fahrzeuge[0], true);
     wahl = setWahl(wahl, 'personal', v.knoten[1].personal[0], true);
-    expect(bildenFolge(v, wahl, [])).toBe(
-      'Fehlt dann bei Betreuungsgruppe: 83-1, Anna (Führung endet). ' +
-        'Ein ETB-Eintrag. Lässt sich nicht zurücknehmen.',
-    );
+    expect(bildenFolgen(v, wahl, [])).toEqual([
+      'Fehlt dann bei Betreuungsgruppe: 83-1, Anna (Führung endet).',
+      'Ein ETB-Eintrag.',
+    ]);
   });
 });
 

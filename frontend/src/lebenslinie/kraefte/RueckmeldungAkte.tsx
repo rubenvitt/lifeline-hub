@@ -33,6 +33,7 @@ import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwe
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { rueckmeldungFolge, zitatText } from './folge';
+import { FormularFuss, FormularMeldung, kurzText } from './FormularFuss';
 import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
@@ -218,21 +219,17 @@ function RueckmeldungFormular({
       titel={`Rückmeldung ${name}`}
       kopf={frist}
       fuss={
-        <>
-          {ablehnung && (
-            <p className="ll-akte-folge ll-akte-ablehnung" role="alert">
-              {ablehnung}
-            </p>
-          )}
-          <p className="ll-akte-folge">
-            {rueckmeldungFolge({
-              isSpiegel: istSpiegel(einsatz),
-              isOffline,
-              autoEtb: einstellungen && auto !== 0,
-              weg,
-              zeit: deutung.ok ? zeitKurz(zeit ?? jetzt, konventionen, jetzt) : null,
-            })}
-          </p>
+        <FormularFuss
+          flaeche={flaeche}
+          meldung={ablehnung ? kurzText(ablehnung) : fehlt?.grund}
+          folge={rueckmeldungFolge({
+            isSpiegel: istSpiegel(einsatz),
+            isOffline,
+            autoEtb: einstellungen && auto !== 0,
+            weg,
+            zeit: deutung.ok ? zeitKurz(zeit ?? jetzt, konventionen, jetzt) : null,
+          })}
+        >
           <Taste
             haupt
             // Den eigenen Weg über den Server sperrt schon `laeuft`.
@@ -244,10 +241,11 @@ function RueckmeldungFormular({
           >
             {zukunft.bereit ? 'Trotzdem eintragen' : 'Rückmeldung eintragen'}
           </Taste>
-        </>
+        </FormularFuss>
       }
     >
       <div ref={flaeche} className="ll-formular">
+        <FormularMeldung ablehnung={ablehnung} />
         {/* Zuerst, weil es der häufigste Fall ist und mit Handschuh sonst darunter verschwände. */}
         <div>
           <Taste
