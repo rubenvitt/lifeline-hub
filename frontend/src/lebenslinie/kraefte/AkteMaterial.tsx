@@ -39,6 +39,8 @@ interface AkteMaterialProps {
   wege: Rueckwege;
   onSenden: Senden;
   onUeberholt: (vorgang: string) => void;
+  /** Ein Verweis führt hierher. */
+  offen?: boolean;
 }
 
 /** Ein Posten, wie ihn auch das DTO der Einheit nennt, ohne Freigabe für Material. */
@@ -275,6 +277,7 @@ export function AkteMaterial({
   wege,
   onSenden,
   onUeberholt,
+  offen,
 }: AkteMaterialProps) {
   const teil = useRef<HTMLDivElement>(null);
   const [isSuchend, setIsSuchend] = useState(false);
@@ -311,7 +314,7 @@ export function AkteMaterial({
         onUeberholt={onUeberholt}
         onVerlust={focusTeil}
       />
-      <Klappe titel="Material" zahl={anzahl}>
+      <Klappe titel="Material" teil="material" zahl={anzahl} offen={offen}>
         <div className="ll-formular">
           {isAenderbar && (
             <div className="ll-material-taste">

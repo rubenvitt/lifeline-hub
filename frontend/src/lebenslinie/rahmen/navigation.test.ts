@@ -137,7 +137,7 @@ describe('isNeueSeite', () => {
     ['/einsaetze/7/kraefteuebersicht', '', true],
     ['/einsaetze/7/einheiten/6', '', true],
     ['/einsaetze/7/kraefteuebersicht', '?ansicht=personen', false],
-    ['/einsaetze/7/einheiten/6', '?ansicht=seite', false],
+    ['/einsaetze/7/einheiten/6', '?reiter=material', true],
     ['/einsaetze/7/material', '', false],
     ['/einsaetze', '', false],
   ])('%s%s: %s', (pathname, search, isNeu) => {

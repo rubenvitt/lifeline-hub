@@ -14,12 +14,14 @@ interface KlappeProps {
    * sie nur von Hand: Endet der Verweis, stünde sonst der Fokus in etwas Verborgenem.
    */
   offen?: boolean;
+  /** Kurzer Name, unter dem ein Sprung sie findet (`data-teil`). */
+  teil?: string;
   /** Bleibt auch zugeklappt im Baum, damit Angefangenes erhalten bleibt. */
   children: ReactNode;
 }
 
 /** Ein Teil, der an Ort und Stelle aufklappt. */
-export function Klappe({ titel, zahl, zusatz, offen = false, children }: KlappeProps) {
+export function Klappe({ titel, zahl, zusatz, offen = false, teil, children }: KlappeProps) {
   const [isOffen, setIsOffen] = useState(offen);
   const [vorher, setVorher] = useState(offen);
   if (offen !== vorher) {
@@ -29,6 +31,7 @@ export function Klappe({ titel, zahl, zusatz, offen = false, children }: KlappeP
   return (
     <details
       className="ll-klappe"
+      data-teil={teil}
       open={isOffen}
       onToggle={(e) => setIsOffen(e.currentTarget.open)}
     >

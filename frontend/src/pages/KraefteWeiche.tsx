@@ -1,7 +1,7 @@
 import { lazy, Suspense, use, type ReactElement } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { NeuerRahmenContext } from '../einsatz/neuerRahmen';
-import { buildSeitenAdresse, isAlteKraefteAnsicht } from '../kraefte/kraefteWeiche';
+import { isAlteKraefteAnsicht } from '../kraefte/kraefteWeiche';
 
 const NeueKraefteSeite = lazy(() => import('../lebenslinie/kraefte/KraefteSeite'));
 
@@ -14,19 +14,11 @@ export default function KraefteWeiche({ alt }: { alt: ReactElement }) {
   const neuerRahmen = use(NeuerRahmenContext);
   const ort = useLocation();
   if (!neuerRahmen) return alt;
-  const seitenAdresse = buildSeitenAdresse(ort);
-  return (
-    <>
-      {seitenAdresse && (
-        <Navigate to={{ ...seitenAdresse, hash: ort.hash }} state={ort.state} replace />
-      )}
-      {isAlteKraefteAnsicht(ort) ? (
-        alt
-      ) : (
-        <Suspense fallback={neuerRahmen.gerippe(ort)}>
-          <NeueKraefteSeite />
-        </Suspense>
-      )}
-    </>
+  return isAlteKraefteAnsicht(ort) ? (
+    alt
+  ) : (
+    <Suspense fallback={neuerRahmen.gerippe(ort)}>
+      <NeueKraefteSeite />
+    </Suspense>
   );
 }

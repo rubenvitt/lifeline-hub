@@ -160,7 +160,7 @@ export function AkteBesatzung({
     mittel.fahrzeuge.length === 0 &&
     ohneFahrzeug.length === 0;
   return (
-    <div ref={teil}>
+    <div ref={teil} data-teil="besatzung">
       <AkteTeil
         titel="Fahrzeuge und Besatzung"
         taste={
@@ -204,6 +204,7 @@ export function AkteBesatzung({
             key={f.fahrzeug.id}
             role="group"
             aria-label={f.fahrzeug.funkrufname}
+            data-fahrzeug={f.fahrzeug.id}
             className="ll-akte-fahrzeug"
           >
             {renderStand(f)}

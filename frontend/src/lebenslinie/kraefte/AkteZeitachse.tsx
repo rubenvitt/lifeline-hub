@@ -34,6 +34,8 @@ interface AkteZeitachseProps {
   jetztMs: number;
   /** Fehlt, wo es nur zu lesen gibt: ohne Schreibrecht und an einer aufgelösten Einheit. */
   schreiben?: { gesperrt?: string; wege: Rueckwege; onSenden: Senden };
+  /** Ein Verweis führt hierher. */
+  offen?: boolean;
 }
 
 /** Wohin der Fokus nach einem Formular geht: zu einem Ereignis, sonst zu „Nachtragen“. */
@@ -396,7 +398,13 @@ function Ereignis({
 }
 
 /** Wann die Einheit alarmiert wurde, eintraf und ging, und was daran berichtigt wurde. */
-export function AkteZeitachse({ einsatzId, einheit, jetztMs, schreiben }: AkteZeitachseProps) {
+export function AkteZeitachse({
+  einsatzId,
+  einheit,
+  jetztMs,
+  schreiben,
+  offen,
+}: AkteZeitachseProps) {
   const queryClient = useQueryClient();
   const reload = useReload(einsatzId);
   const queryKey = einsatzKeys.kraefteZeitachseEinheit(einsatzId, einheit.id);
@@ -459,7 +467,12 @@ export function AkteZeitachse({ einsatzId, einheit, jetztMs, schreiben }: AkteZe
   const { gesamtMinuten } = kraftDauern(achse?.perioden, jetztMs);
   return (
     <div ref={teil}>
-      <Klappe titel="Zeitachse" zahl={ereignisse?.filter((e) => e.gestrichen_at == null).length}>
+      <Klappe
+        titel="Zeitachse"
+        teil="zeitachse"
+        offen={offen}
+        zahl={ereignisse?.filter((e) => e.gestrichen_at == null).length}
+      >
         <div className="ll-zeitachse">
           {gesamtMinuten !== null && (
             <p className="ll-akte-satz">{`Im Einsatz insgesamt ${dauer(gesamtMinuten)}`}</p>

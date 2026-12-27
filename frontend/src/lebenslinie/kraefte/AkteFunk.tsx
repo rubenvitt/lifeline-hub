@@ -32,6 +32,8 @@ interface AkteFunkProps {
   /** Darf die Person eine Sprechgruppe anlegen? Sie gehört dem Fernmeldewesen. */
   isAnlegenFrei: boolean;
   onUeberholt: (vorgang: string) => void;
+  /** Ein Verweis führt hierher. */
+  offen?: boolean;
 }
 
 const zuLang = (grenze: number) => (neu: string | null) =>
@@ -253,7 +255,7 @@ function Verbindungen({ lage }: { lage: AngabenLage }) {
 }
 
 /** Wie die Einheit zu erreichen ist: Funkrufname, Sprechgruppen, Telefon und andere Wege. */
-export function AkteFunk({ lage, isAnlegenFrei, onUeberholt }: AkteFunkProps) {
+export function AkteFunk({ lage, isAnlegenFrei, onUeberholt, offen }: AkteFunkProps) {
   const { einsatzId, einheit, darf, gesperrt, wege, onSenden } = lage;
   const teil = useRef<HTMLDivElement>(null);
   const [isSuchend, setIsSuchend] = useState(false);
@@ -277,7 +279,7 @@ export function AkteFunk({ lage, isAnlegenFrei, onUeberholt }: AkteFunkProps) {
         onUeberholt={onUeberholt}
         onVerlust={focusTeil}
       />
-      <Klappe titel="Funk und Telefon">
+      <Klappe titel="Funk und Telefon" teil="funk" offen={offen}>
         <AkteAngabe
           lage={lage}
           name="Funkrufname"

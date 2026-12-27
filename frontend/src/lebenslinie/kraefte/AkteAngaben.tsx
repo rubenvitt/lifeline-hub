@@ -64,7 +64,7 @@ export function AkteAngaben({ lage, isHerkunftOffen, offen }: AkteAngabenProps) 
   const herkunft = einheit.nachforderung_id;
 
   return (
-    <Klappe titel="Angaben" offen={offen}>
+    <Klappe titel="Angaben" teil="angaben" offen={offen}>
       <AkteAngabe
         lage={lage}
         name="Name"

@@ -25,6 +25,7 @@ import { UebernehmenTaste } from './KraefteKopf';
 import { standText, untereinheiten } from './kraefteText';
 import './EinheitAkte.css';
 import { RueckwegZeile } from './RueckwegZeile';
+import { useAkteSprung } from './useAkteSprung';
 import { useFormular } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
@@ -167,6 +168,8 @@ export function EinheitAkte({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isZielwahl]);
 
+  const sprung = useAkteSprung(flaeche, zeile !== undefined || zustand === 'daten');
+
   const { uebernahme, sachen } = handlungen;
   const isOffen = uebernahme !== undefined;
   const name = zeile?.bezeichnung ?? '';
@@ -227,7 +230,12 @@ export function EinheitAkte({
                 isPersonalFrei={frei.personal === true}
                 isFahrzeugeFrei={frei.fahrzeuge === true}
               />
-              <AkteZeitachse einsatzId={einsatzId} einheit={aufgeloest} jetztMs={kraefte.jetztMs} />
+              <AkteZeitachse
+                offen={sprung === 'zeitachse'}
+                einsatzId={einsatzId}
+                einheit={aufgeloest}
+                jetztMs={kraefte.jetztMs}
+              />
             </>
           ) : zustand === 'daten' ? (
             <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
@@ -412,6 +420,7 @@ export function EinheitAkte({
         <AkteUntereinheiten zeile={zeile} lage={lage} />
         {einheit && (
           <AkteMaterial
+            offen={sprung === 'material'}
             einsatzId={einsatzId}
             einheit={einheit}
             material={material}
@@ -426,6 +435,7 @@ export function EinheitAkte({
         )}
         {angaben && (
           <AkteFunk
+            offen={sprung === 'funk'}
             lage={angaben}
             isAnlegenFrei={handlungen.darfFernmelden}
             onUeberholt={onUeberholt}
@@ -433,6 +443,7 @@ export function EinheitAkte({
         )}
         {einheit && (
           <AkteZeitachse
+            offen={sprung === 'zeitachse'}
             einsatzId={einsatzId}
             einheit={einheit}
             jetztMs={kraefte.jetztMs}
@@ -441,7 +452,13 @@ export function EinheitAkte({
             }
           />
         )}
-        {angaben && <AkteAngaben lage={angaben} isHerkunftOffen={frei.nachforderungen} />}
+        {angaben && (
+          <AkteAngaben
+            offen={sprung === 'angaben'}
+            lage={angaben}
+            isHerkunftOffen={frei.nachforderungen}
+          />
+        )}
         {einheit && (
           <AkteWeiteres
             einsatzId={einsatzId}

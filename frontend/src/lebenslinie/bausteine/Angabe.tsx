@@ -210,7 +210,7 @@ export function Angabe({
 
   if (offen) {
     return (
-      <div ref={huelle} className="ll-angabe-offen" onKeyDown={handleEscape}>
+      <div ref={huelle} className="ll-angabe-offen" data-angabe={name} onKeyDown={handleEscape}>
         {/* Die Angabe meldet selbst: Übernommen oder abgebrochen hält sie die Akte nicht mehr. */}
         <AkteEntwurfContext value={null}>
           {optionen ? (
@@ -263,7 +263,7 @@ export function Angabe({
   }
 
   return (
-    <div ref={huelle} className="ll-angabe">
+    <div ref={huelle} className="ll-angabe" data-angabe={name}>
       <span id={`${id}-name`} className="ll-angabe-name">
         <Nummern>{name}</Nummern>
       </span>

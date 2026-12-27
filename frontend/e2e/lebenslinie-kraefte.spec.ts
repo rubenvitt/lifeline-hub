@@ -46,6 +46,7 @@ const LANGE_ABSCHNITTE = [1, 2, 3, 4, 5, 6, 7, 8].map(
 );
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
+let langeEinheit: number;
 let betreuung: number;
 /** Je Einsatz die Einheit, deren Rückmeldung überfällig ist. */
 const ueberfaellig = new Map<string, number>();
@@ -82,7 +83,7 @@ test.beforeAll(async ({ browser }) => {
     zeitpunkt_at: wireAb(-180),
   });
   await post(`${basis}/units`, { name: 'Trupp Süd', ueber_einheit_id: sanZug });
-  await post(`${basis}/units`, { name: LANG, abschnitt_id: betreuung });
+  langeEinheit = await post(`${basis}/units`, { name: LANG, abschnitt_id: betreuung });
   await post(`${basis}/units`, { name: 'Rettungsstaffel' });
   const wagen = await post(`${basis}/vehicles`, { adhoc: { funkrufname: '83-1' } });
   const zugeordnet = await page.request.put(`${basis}/units/${sanZug}/vehicles/${wagen}`);
@@ -232,6 +233,22 @@ for (const u of [
     await einheit(page, LANG).click();
     await expect(page.locator('.ll-akte')).toContainText(LANG);
     await messeStand(page, u, 'Kräftetafel mit Akte');
+
+    // Alles aufgeklappt, an einer leeren und an einer besetzten Einheit.
+    for (const name of [LANG, 'San-Zug 6']) {
+      await page.goto(
+        kraefte(einsatzId, `kraefteuebersicht?einheit=${name === LANG ? langeEinheit : sanZug}`),
+      );
+      const akte = page.getByRole('complementary', { name });
+      const zu = akte.locator('details:not([open]) > summary');
+      await expect(akte.locator('summary', { hasText: /^Material/ })).toBeVisible();
+      while ((await zu.count()) > 0) await zu.last().click();
+      expect(
+        await akte.locator('.ll-akte-inhalt').evaluate((f) => f.scrollWidth - f.clientWidth),
+        'Die Akte rollt nicht quer',
+      ).toBe(0);
+      await messeStand(page, u, `Akte ${name}, aufgeklappt`);
+    }
   });
 
 test('60 Einheiten: kurz, nur wo etwas fällig ist ganz; keine Zahl steht vor den Daten da', async ({
@@ -925,13 +942,19 @@ test.describe('Links der alten Seiten', () => {
     await expect(einheit(page, 'San-Zug 6')).toBeInViewport({ ratio: 1 });
   });
 
-  test('„Einheit öffnen“ und ein Link auf einen Reiter zeigen die alte Seite', async ({ page }) => {
-    await ladeInUmstaenden(page, kraefte(einsatzId, `kraefteuebersicht?einheit=${sanZug}`), u);
-    await page.getByRole('link', { name: 'Einheit öffnen' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /San-Zug 6/ })).toBeVisible();
-    await expect(page.locator('.ll-akte')).toHaveCount(0);
-    await page.goto(kraefte(einsatzId, `einheiten/${sanZug}?reiter=material`));
-    await expect(page.getByRole('heading', { level: 1, name: /San-Zug 6/ })).toBeVisible();
+  test('ein Link auf Reiter oder Feld öffnet den Teil der Akte und springt hin', async ({
+    page,
+  }) => {
+    const akte = page.locator('.ll-akte');
+    await ladeInUmstaenden(page, kraefte(einsatzId, `einheiten/${sanZug}?reiter=material`), u);
+    const material = akte.locator('summary').filter({ hasText: /^Material/ });
+    await expect(material).toBeFocused();
+    await expect(material).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveURL(new RegExp(`einheiten/${sanZug}$`));
+    await page.goto(kraefte(einsatzId, `einheiten/${sanZug}?feld=funkrufname`));
+    const funkrufname = akte.getByRole('button', { name: /^Funkrufname/ });
+    await expect(funkrufname).toBeFocused();
+    await expect(funkrufname).toBeInViewport({ ratio: 1 });
   });
 
   test('Abschnitt und erwartete Kräfte stehen unter dem Kopf im Bild', async ({ page }) => {

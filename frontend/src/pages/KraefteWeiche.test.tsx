@@ -30,7 +30,6 @@ function Rahmen({ isNeu }: { isNeu: boolean }) {
       <output>{pathname + search}</output>
       <Link to="/einsaetze/7/kraefteuebersicht">zur Tafel</Link>
       <Link to="/einsaetze/7/einheiten/6">zur Einheit</Link>
-      <Link to="/einsaetze/7/einheiten/6?ansicht=seite">zur Seite</Link>
       <Link to="/einsaetze/7/kraefteuebersicht?ansicht=personen">zu Personen</Link>
       <ModulWechselGerippe modul={modulAusPfad(pathname)}>
         <Outlet />
@@ -61,7 +60,7 @@ describe('KraefteWeiche', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it.each(['kraefteuebersicht?frage=frei', 'einheiten/6'])(
+  it.each(['kraefteuebersicht?frage=frei', 'einheiten/6', 'einheiten/6?feld=telefon'])(
     'zeigt im neuen Rahmen an %s die neue Tafel, beim Laden ihr Gerippe',
     async (route) => {
       renderWeiche(route);
@@ -73,16 +72,10 @@ describe('KraefteWeiche', () => {
   it.each([
     ['kraefteuebersicht?ansicht=personen', 'Alte Kräfte'],
     ['kraefteuebersicht?ansicht=verlauf', 'Alte Kräfte'],
-    ['einheiten/6?ansicht=seite', 'Alte Einheit'],
+    ['einheiten/aus-vorlage', 'Alte Einheit'],
   ])('lässt im neuen Rahmen %s alt', (route, text) => {
     renderWeiche(route);
     expect(screen.getByText(text)).toBeInTheDocument();
-  });
-
-  it('hält einen alten Link mit Feld auf der alten Seite, auch wenn diese das Feld räumt', () => {
-    renderWeiche('einheiten/6?feld=telefon');
-    expect(screen.getByText('Alte Einheit')).toBeInTheDocument();
-    expect(adresse()).toBe('/einsaetze/7/einheiten/6?feld=telefon&ansicht=seite');
   });
 
   it('behält die Tafel zwischen beiden Adressen, ohne Gerippe dazwischen', async () => {

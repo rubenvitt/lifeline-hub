@@ -90,6 +90,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'components/verbindungen',
     namen: [
       'alsEingabe',
+      'istTelefon',
       'VERBINDUNGSMITTEL_LABEL',
       'VERBINDUNGSMITTEL_OPTIONEN',
       'verbindungsVerweis',

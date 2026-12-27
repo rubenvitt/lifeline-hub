@@ -142,6 +142,7 @@ interface Stand {
   halt: Promise<void> | null;
   client: QueryClient;
   geh: (pfad: string) => void;
+  ort: () => string;
   gehMit: (pfad: string, state: object) => void;
 }
 /** Was hinter msw steht. Ein Test ändert es, `neuLaden` holt es. */
@@ -485,6 +486,7 @@ function Umgebung() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   stand.geh = navigate;
+  stand.ort = () => screen.getByTestId('adresse').textContent!;
   stand.gehMit = (pfad, state) => navigate(pfad, { state });
   return (
     <>
@@ -502,6 +504,7 @@ export const renderSeite = (suche = '?einheit=1') =>
           <Umgebung />
           <Routes>
             <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+            <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
             <Route path="/weg" element={<p>woanders</p>} />
           </Routes>
         </QuittungProvider>

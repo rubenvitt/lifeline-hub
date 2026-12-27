@@ -92,6 +92,7 @@ import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
 import { useVerschieben } from './useVerschieben';
+import { SPRUNG_ANGABEN } from './useAkteSprung';
 import { buildZiele, type VerschiebeSchritt } from './verschiebeZiele';
 import { zuerstZeilen } from './zuerstZeilen';
 import './KraefteSeite.css';
@@ -121,6 +122,7 @@ const OHNE_FILTER = [
   'erwartet',
   'filter_abschnitt',
   'ansicht',
+  ...SPRUNG_ANGABEN,
 ];
 
 function useTafelAdresse(einsatzId: number) {
