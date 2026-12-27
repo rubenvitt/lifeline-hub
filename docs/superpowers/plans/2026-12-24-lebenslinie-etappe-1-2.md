@@ -489,10 +489,10 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 
 ### Aufgabe 23: Handy, Tablet, Messung
 
-- [ ] e2e `lebenslinie-kraefte.spec.ts`: Abschnitte als Klappen am Handy, zwei Zeilen je Einheit; Akte ersetzt die
+- [x] e2e `lebenslinie-kraefte.spec.ts`: Abschnitte als Klappen am Handy, zwei Zeilen je Einheit; Akte ersetzt die
   Liste; Tafel rollt nur in sich; der nächste Schritt steht im ersten Bild bei 1440×900 Maus, 1280×800 Handschuh,
   390×844 Hand. `messeSeite` für Tafel, Akte und „Einheit bilden“ über Hände und Lichter.
-- [ ] Die Abläufe aus `kraefte-abschnitte`, `-umgliedern`, `-rueckmeldung`, `-entlassen`, `statusmenue`,
+- [x] Die Abläufe aus `kraefte-abschnitte`, `-umgliedern`, `-rueckmeldung`, `-entlassen`, `statusmenue`,
   `einheit-aus-vorlage`, `nachforderung-einheit`, `feld-konflikt` und `lagebild-offline` laufen auch mit Schalter;
   die alten Specs bleiben unverändert grün. Commit.
 
