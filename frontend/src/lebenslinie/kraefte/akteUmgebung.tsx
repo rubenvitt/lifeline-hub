@@ -17,6 +17,7 @@ import type {
   Personal,
   Rueckmeldungen,
   Sprechgruppe,
+  ZeitachseEreignis,
 } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { server } from '../../test/server';
@@ -76,6 +77,31 @@ export const mitStand = (e: Einheit, status_id: number | null) => {
 export const gruppe = (id: number, betriebsart: 'TMO' | 'DMO' = 'TMO', bezeichnung = String(id)) =>
   ({ id, bezeichnung, betriebsart, einsatz_lokal: false }) as Sprechgruppe;
 
+const achse = (eid: number) =>
+  HttpResponse.json({ ereignisse: stand.zeitachse[eid] ?? [], perioden: [] });
+const fuege = (eid: number, neue: ZeitachseEreignis[]) => {
+  stand.zeitachse[eid] = [...(stand.zeitachse[eid] ?? []), ...neue].sort((a, b) =>
+    a.zeitpunkt_at.localeCompare(b.zeitpunkt_at),
+  );
+  return achse(eid);
+};
+
+/** Ein Ereignis der Zeitachse. */
+export const ereignis = (
+  id: number,
+  art: ZeitachseEreignis['art'],
+  zeitpunkt_at: string,
+  teil: Partial<ZeitachseEreignis> = {},
+): ZeitachseEreignis => ({
+  id,
+  art,
+  zeitpunkt_at,
+  quelle: 'status',
+  erfasst_at: zeitpunkt_at,
+  erfasst_von: 1,
+  ...teil,
+});
+
 /** Ein Posten Material; `ort` nennt seine Spalte: `{ einheit_id: 1 }`. */
 export const posten = (id: number, bezeichnung: string, teil: Partial<EinsatzMaterial> = {}) =>
   ({
@@ -106,6 +132,8 @@ interface Stand {
   auftraege: Auftrag[];
   rueckmeldungen: Rueckmeldungen;
   perioden: EinheitPerioden[];
+  /** Die Zeitachse jeder Einheit, zu der es eine gibt. */
+  zeitachse: Record<number, ZeitachseEreignis[]>;
   einsatz: typeof EINSATZ;
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
@@ -165,6 +193,7 @@ export const resetStand = () => {
   stand.auftraege = [];
   stand.rueckmeldungen = KEINE_RUECKMELDUNGEN;
   stand.perioden = [];
+  stand.zeitachse = {};
   stand.freigaben = {};
   stand.fahrzeuge = [
     fahrzeug(20, 'Musterstadt 83-1', 1, 2),
@@ -289,6 +318,38 @@ export const resetStand = () => {
       const neu = { ...fahrzeug(93, adhoc.funkrufname, null, null), fahrzeug_id: null };
       stand.fahrzeuge = [...stand.fahrzeuge, neu];
       return HttpResponse.json(neu, { status: 201 });
+    }),
+    http.get(`${API}/units/:eid/timeline`, ({ params }) => achse(Number(params.eid))),
+    http.post(`${API}/units/:eid/timeline`, async ({ request, params }) => {
+      const { art, zeitpunkt_at, notiz } = await note(request);
+      return fuege(Number(params.eid), [
+        ereignis(901, art, zeitpunkt_at, { quelle: 'nachtrag', notiz }),
+      ]);
+    }),
+    http.post(`${API}/units/:eid/timeline/period`, async ({ request, params }) => {
+      const { alarmierung_at, eintreffen_at, entlassung_at, notiz } = await note(request);
+      const teil = { quelle: 'nachtrag', notiz } as const;
+      return fuege(Number(params.eid), [
+        ...(alarmierung_at ? [ereignis(902, 'alarmierung', alarmierung_at, teil)] : []),
+        ...(eintreffen_at ? [ereignis(903, 'eintreffen', eintreffen_at, teil)] : []),
+        ereignis(904, 'entlassung', entlassung_at, teil),
+      ]);
+    }),
+    http.post(`${API}/units/:eid/timeline/:id/:was`, async ({ request, params }) => {
+      const { grund, zeitpunkt_at } = await note(request);
+      const eid = Number(params.eid);
+      const alt = stand.zeitachse[eid].find((e) => e.id === Number(params.id))!;
+      stand.zeitachse[eid] = stand.zeitachse[eid].map((e) =>
+        e === alt
+          ? { ...e, gestrichen_at: zeitpunkt_at ?? e.zeitpunkt_at, streichgrund: grund }
+          : e,
+      );
+      return fuege(
+        eid,
+        params.was === 'correct'
+          ? [ereignis(900, alt.art, zeitpunkt_at, { quelle: 'nachtrag' })]
+          : [],
+      );
     }),
     http.get(`${API}/talk-groups`, () => HttpResponse.json(stand.sprechgruppen)),
     http.post(`${API}/talk-groups`, async ({ request }) => {

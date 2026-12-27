@@ -15,6 +15,7 @@ import { AkteLage } from './AkteLage';
 import { AkteFunk } from './AkteFunk';
 import { AkteMaterial } from './AkteMaterial';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
+import { AkteZeitachse } from './AkteZeitachse';
 import { EinheitAufgeloest } from './EinheitAufgeloest';
 import type { BlockLage } from './EinheitBlock';
 import { EinheitEntlassen } from './EinheitEntlassen';
@@ -226,6 +227,7 @@ export function EinheitAkte({
                 isPersonalFrei={frei.personal === true}
                 isFahrzeugeFrei={frei.fahrzeuge === true}
               />
+              <AkteZeitachse einsatzId={einsatzId} einheit={aufgeloest} jetztMs={kraefte.jetztMs} />
               {oeffnen}
             </>
           ) : zustand === 'daten' ? (
@@ -428,6 +430,16 @@ export function EinheitAkte({
             lage={angaben}
             isAnlegenFrei={handlungen.darfFernmelden}
             onUeberholt={onUeberholt}
+          />
+        )}
+        {einheit && (
+          <AkteZeitachse
+            einsatzId={einsatzId}
+            einheit={einheit}
+            jetztMs={kraefte.jetztMs}
+            schreiben={
+              handlungen.isAenderbar ? { gesperrt: ohneNetz, wege, onSenden: senden } : undefined
+            }
           />
         )}
         {angaben && <AkteAngaben lage={angaben} isHerkunftOffen={frei.nachforderungen} />}

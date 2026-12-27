@@ -86,6 +86,7 @@ import {
   materialWeg,
   personWeg,
   useRueckwege,
+  zeitWeg,
 } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
@@ -268,6 +269,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       besatzungWeg(id),
       materialWeg(id),
       funkWeg(id),
+      zeitWeg(id),
       ...roh.personal.filter((p) => p.einheit_id === id).map((p) => personWeg(p.id)),
       ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
     ],
