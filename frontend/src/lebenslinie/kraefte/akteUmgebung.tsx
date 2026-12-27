@@ -10,6 +10,8 @@ import type {
   Auftrag,
   Einheit,
   EinheitPerioden,
+  EinheitTyp,
+  EinheitVorlage,
   EinsatzFahrzeug,
   EinsatzMaterial,
   EinsatzPersonal,
@@ -18,6 +20,8 @@ import type {
   Personal,
   Rueckmeldungen,
   Sprechgruppe,
+  VorlageVorschau,
+  ZeilenGrund,
   ZeitachseEreignis,
 } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
@@ -131,6 +135,10 @@ interface Stand {
   /** Der Bestand; `null`, wo ihn niemand lesen darf. */
   stammPersonal: Personal[] | null;
   stammFahrzeuge: Fahrzeug[] | null;
+  einheitTypen: EinheitTyp[];
+  vorlagen: EinheitVorlage[];
+  /** Was die Vorschau der Vorlage liefert, deren `vorlage_id` sie trägt. */
+  vorschauen: VorlageVorschau[];
   auftraege: Auftrag[];
   rueckmeldungen: Rueckmeldungen;
   perioden: EinheitPerioden[];
@@ -145,7 +153,7 @@ interface Stand {
   /** Steht das nächste Schreiben an, wartet es auf `weiter`. */
   halt: Promise<void> | null;
   client: QueryClient;
-  geh: (pfad: string) => void;
+  geh: (pfad: string | number) => void;
   ort: () => string;
   gehMit: (pfad: string, state: object) => void;
 }
@@ -195,6 +203,23 @@ export const bucheBewegung = (
   );
 };
 
+/** Legt eine Einheit an, wie es der Server beim Bilden tut. */
+export const bilde = (name: string, teil: Partial<Einheit> = {}) => {
+  const neu = einheit(freieId(stand.einheiten, 50), name, teil.abschnitt_id ?? null, teil);
+  stand.einheiten = [...stand.einheiten, neu];
+  return neu;
+};
+/** Bildet die Einheiten der Vorlage, die oberste unter ihrem gewählten Namen. */
+export const bildeAusVorlage = (body: {
+  vorlage_id: number;
+  name: string;
+  abschnitt_id: number | null;
+}) => {
+  const [, ...unter] = stand.vorschauen.find((v) => v.vorlage_id === body.vorlage_id)!.knoten;
+  const wurzel = bilde(body.name, { abschnitt_id: body.abschnitt_id });
+  return [wurzel, ...unter.map((k) => bilde(k.name, { ueber_einheit_id: wurzel.id }))];
+};
+
 /** Der Stand vor jedem Test, mit allen Wegen, die liest oder schreibt, wer eine Einheit führt. */
 export const resetStand = () => {
   stand.gesendet = [];
@@ -213,6 +238,9 @@ export const resetStand = () => {
   stand.sprechgruppen = [gruppe(311), gruppe(312), gruppe(505, 'DMO')];
   stand.stammPersonal = null;
   stand.stammFahrzeuge = null;
+  stand.einheitTypen = [];
+  stand.vorlagen = [];
+  stand.vorschauen = [];
   stand.auftraege = [];
   stand.rueckmeldungen = KEINE_RUECKMELDUNGEN;
   stand.perioden = [];
@@ -239,6 +267,34 @@ export const resetStand = () => {
     http.get(`${API}/units`, ({ request }) =>
       HttpResponse.json(new URL(request.url).search ? stand.aufgeloeste : stand.einheiten),
     ),
+    http.get('/api/unit-types', () => HttpResponse.json(stand.einheitTypen)),
+    http.get('/api/unit-templates', () => HttpResponse.json(stand.vorlagen)),
+    http.get(`${API}/units/from-template/:id`, ({ params }) => {
+      const v = stand.vorschauen.find((x) => x.vorlage_id === Number(params.id));
+      return v
+        ? HttpResponse.json(v)
+        : HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+    }),
+    http.post(`${API}/units/from-template`, async ({ request }) => {
+      const body = await note(request);
+      const ids = bildeAusVorlage(body).map((e) => e.id);
+      return HttpResponse.json(
+        {
+          einheit_id: ids[0],
+          einheit_ids: ids,
+          fahrzeuge: body.fahrzeuge.map((f: { fahrzeug_id: number }) => f.fahrzeug_id),
+          personal: body.personal.map((p: { personal_id: number }) => p.personal_id),
+          material: body.material.map(
+            (m: { vorlage_material_id: number }) => m.vorlage_material_id,
+          ),
+        },
+        { status: 201 },
+      );
+    }),
+    http.post(`${API}/units`, async ({ request }) => {
+      const { name, ...rest } = await note(request);
+      return HttpResponse.json(bilde(name, rest), { status: 201 });
+    }),
     http.get(`${API}/vehicles`, ({ request }) =>
       HttpResponse.json(new URL(request.url).search ? [] : stand.fahrzeuge),
     ),
@@ -535,7 +591,7 @@ function Umgebung() {
   stand.client = useQueryClient();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  stand.geh = navigate;
+  stand.geh = (pfad) => (typeof pfad === 'number' ? navigate(pfad) : navigate(pfad));
   stand.ort = () => screen.getByTestId('adresse').textContent!;
   stand.gehMit = (pfad, state) => navigate(pfad, { state });
   return (
@@ -556,12 +612,14 @@ function Rahmen({ children }: { children: ReactNode }) {
     </QuittungProvider>
   );
 }
-export const renderSeite = (suche = '?einheit=1', client?: QueryClient) =>
+/** `imRouter` steht neben der Seite, etwa eine Verlassen-Rückfrage; dann läuft sie im Data Router. */
+export const renderSeite = (suche = '?einheit=1', client?: QueryClient, imRouter?: ReactNode) =>
   renderMitProviders(
     <ThemeModeProvider>
       <SeiteProvider isNeu>
         <Rahmen>
           <Umgebung />
+          {imRouter}
           <Routes>
             <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
             <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
@@ -570,7 +628,11 @@ export const renderSeite = (suche = '?einheit=1', client?: QueryClient) =>
         </Rahmen>
       </SeiteProvider>
     </ThemeModeProvider>,
-    { route: `/einsaetze/7/kraefteuebersicht${suche}`, client },
+    {
+      route: `/einsaetze/7/kraefteuebersicht${suche}`,
+      client,
+      datenRouter: imRouter !== undefined,
+    },
   );
 
 export const akte = (titel = 'San-Zug') => screen.findByRole('complementary', { name: titel });
@@ -599,13 +661,14 @@ export const lehneAb = (
   pfad: string,
   error: string,
   methode: 'patch' | 'put' | 'post' | 'delete' = 'patch',
+  { status = 422, ...rest }: { status?: number; zeilen?: ZeilenGrund[]; grund?: string } = {},
 ) =>
   server.use(
     http[methode](
       `${API}/${pfad}`,
       async ({ request }) => {
         await note(request);
-        return HttpResponse.json({ error }, { status: 422 });
+        return HttpResponse.json({ error, ...rest }, { status });
       },
       { once: true },
     ),

@@ -480,7 +480,7 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 
 ### Aufgabe 22: Einheit bilden
 
-- [ ] Tests, dann `lebenslinie/kraefte/EinheitBilden.tsx` im Seitenplatz mit `ausVorlageKern`: mit und ohne Vorlage
+- [x] Tests, dann `lebenslinie/kraefte/EinheitBilden.tsx` im Seitenplatz mit `ausVorlageKern`: mit und ohne Vorlage
   dieselbe Fläche; Gruppen „Kommt mit“, „Schon woanders eingesetzt“ (nie vorgewählt), „Geht nicht“; Personen
   ungewählt, „alle 6 übernehmen“; die Taste nennt, was entsteht („Zug mit 2 Untereinheiten, 3 Fahrzeugen und 6
   Kräften bilden“); bei Vorlage ist die Obereinheit gesperrt mit Grund, weil der Server sie dort nicht annimmt;

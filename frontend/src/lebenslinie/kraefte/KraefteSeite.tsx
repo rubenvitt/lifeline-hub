@@ -26,7 +26,6 @@ import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
 import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
-import EinheitBildenDialog from '../../kraefte/EinheitBildenDialog';
 import FahrzeugeDisponierenModal from '../../kraefte/FahrzeugeDisponierenModal';
 import PersonalDisponierenModal from '../../kraefte/PersonalDisponierenModal';
 import { abschnittDerEinheit } from '../../kraefte/kraeftebaumKern';
@@ -51,6 +50,7 @@ import { Seite, Taste, Zustandszeile } from '../bausteine';
 import type { SeitenAngaben } from '../rahmen/SeiteContext';
 import { Beendete } from './Beendete';
 import { EinheitAkte } from './EinheitAkte';
+import { EinheitBilden } from './EinheitBilden';
 import { passtNichtEingeteilt, type BlockLage } from './EinheitBlock';
 import { EintreffenAkte } from './EintreffenAkte';
 import { KraefteDruck } from './KraefteDruck';
@@ -87,8 +87,8 @@ import './KraefteSeite.css';
  * Die Kräftetafel: wer wo steht, mit welchem Auftrag, und was fällig ist. Sie steht auch an der
  * Adresse einer Einheit (`/einheiten/6`), dann mit deren Akte.
  *
- * Personen und Verlauf sind noch die alten (`kraefte/kraefteWeiche.ts`), ebenso die Fenster „Einheit bilden“ und zum Disponieren. Rückmeldung und
- * Eintreffen sind Formulare im Seitenplatz.
+ * Personen und Verlauf sind noch die alten (`kraefte/kraefteWeiche.ts`), ebenso die Fenster zum
+ * Disponieren. Rückmeldung, Eintreffen und „Einheit bilden“ sind Formulare im Seitenplatz.
  */
 export default function KraefteSeite() {
   const einsatzId = Number(useParams().id);
@@ -104,6 +104,7 @@ const OHNE_FILTER = [
   'einheit',
   'rueckmeldung',
   'eintreffen',
+  'bilden',
   'erwartet',
   'filter_abschnitt',
   'ansicht',
@@ -119,7 +120,14 @@ function useTafelAdresse(einsatzId: number) {
   return { ...platz, openAkte: (pfad: string) => platz.openAkte(toTafelAdresse(pfad)) };
 }
 
-type Fenster = 'bilden' | 'unter' | 'personal' | 'fahrzeuge';
+type Fenster = 'personal' | 'fahrzeuge';
+
+/** `?bilden=neu`, `vorlage` oder `unter-6`: unter welcher Einheit, und ob die Vorlagen offen stehen. */
+function parseBilden(wert: string | null) {
+  if (wert === null) return null;
+  const unter = parseRouteId(/^unter-(.+)$/.exec(wert)?.[1]) ?? null;
+  return { unter, isVorlageOffen: wert === 'vorlage' };
+}
 
 const ZUSTAND = {
   fehler: 'nichtGeladen',
@@ -160,7 +168,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   // Eine Akte zur Zeit, das Formular vor der Einheit.
   const rueckmeldungVon = idAus('rueckmeldung');
   const eintreffenVon = rueckmeldungVon === null ? idAus('eintreffen') : null;
-  const isFormular = rueckmeldungVon !== null || eintreffenVon !== null;
+  const bilden =
+    rueckmeldungVon === null && eintreffenVon === null ? parseBilden(suche.get('bilden')) : null;
+  const isFormular = rueckmeldungVon !== null || eintreffenVon !== null || bilden !== null;
   const gewaehlt = isFormular ? null : (parseRouteId(einheitId) ?? idAus('einheit'));
   /** Zu welchem Block die Akte gehört. */
   const markiert = rueckmeldungVon ?? gewaehlt;
@@ -173,7 +183,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
-  const { wege, ausgaben } = useSchritte();
+  const { wege, ausgaben, bildungen } = useSchritte();
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,
@@ -247,7 +257,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     adresse: einheitAdresse,
     onZielwahl: setZielwahlVon,
     wartend: { anzahl: gehalten.wartend, onUebernehmen: gehalten.uebernehmen },
-    onUntereinheit: () => setFenster('unter'),
+    onUntereinheit: (id) => adresse.open(`?bilden=unter-${id}`),
   });
   const { isBelegt } = wege;
   // Was jemand selbst verschoben hat, steht sofort dort, auch wenn der Zeiger noch auf der Tafel ruht.
@@ -445,7 +455,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
 
   const offene =
     markiert === null ? undefined : einheitZeilen(raster).find((z) => z.einheitId === markiert);
-  const gewaehlteEinheit = roh.einheiten.find((e) => e.id === gewaehlt);
   const rueckmeldungGrund = sprungGesperrt('meldungen')
     ? KEINE_BERECHTIGUNG
     : darfErfassungBeantragen(einsatz, 'meldungen')
@@ -466,8 +475,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ...KRAEFTE_SEITE,
     haupt: {
       text: 'Einheit bilden',
-      onClick: () => setFenster('bilden'),
-      gesperrt: bildenGrund,
+      onClick: () => adresse.open('?bilden=neu'),
+      gesperrt: bildenGrund ?? ohneNetz,
       ruhig: isFormular || hasAkteHaupttaste,
     },
     mehr: [
@@ -670,7 +679,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           frei={frei}
           lage={lage}
           beendete={beendete}
-          onBilden={() => setFenster('bilden')}
+          ohneNetz={ohneNetz}
+          onBilden={() => adresse.open('?bilden=neu')}
+          onVorlage={() => adresse.open('?bilden=vorlage')}
           onPersonal={() => setFenster('personal')}
           onFahrzeuge={() => setFenster('fahrzeuge')}
         />
@@ -715,6 +726,18 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               nachforderung={lage.nachforderungenDaten?.find((n) => n.id === eintreffenVon)}
               zustand={lage.erwartetZustand}
               gesperrt={eintreffenGrund}
+            />
+          ) : bilden !== null ? (
+            <EinheitBilden
+              key={`bilden-${bilden.unter ?? 'neu'}`}
+              einsatz={einsatz}
+              freigaben={freigaben}
+              lage={lage}
+              {...bilden}
+              adresse={adresse}
+              gesperrt={bildenGrund ?? ohneNetz}
+              wege={wege}
+              bildungen={bildungen}
             />
           ) : (
             gewaehlt !== null && (
@@ -763,23 +786,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           offen={fenster === 'fahrzeuge'}
           einsatzId={einsatzId}
           einsatz={einsatz}
-          onSchliessen={closeFenster}
-        />
-      )}
-      {!bildenGrund && (
-        <EinheitBildenDialog
-          einsatzId={einsatzId}
-          einsatz={einsatz}
-          offen={fenster === 'bilden' || (fenster === 'unter' && gewaehlteEinheit !== undefined)}
-          unter={
-            fenster === 'unter' && gewaehlteEinheit
-              ? {
-                  einheitId: gewaehlteEinheit.id,
-                  name: gewaehlteEinheit.name,
-                  abschnittId: gewaehlteEinheit.abschnitt_id ?? null,
-                }
-              : null
-          }
           onSchliessen={closeFenster}
         />
       )}

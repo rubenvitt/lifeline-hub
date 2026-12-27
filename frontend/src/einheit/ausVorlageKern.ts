@@ -307,7 +307,8 @@ export function deckelGrund(v: VorlageVorschau, wahl: Wahl): string | null {
   return null;
 }
 
-const vergleichsName = (s: string) => s.trim().toLocaleLowerCase('de');
+/** Woran zwei Namen als derselbe gelten: ohne Rand und Groß- und Kleinschreibung. */
+export const vergleichsName = (s: string) => s.trim().toLocaleLowerCase('de');
 
 /** Trägt eine aktive Einheit des Einsatzes schon diesen Namen (D15)? Warnt, sperrt nicht. */
 export function isNameVergeben(name: string, einheiten: readonly Einheit[]): boolean {

@@ -100,14 +100,13 @@ vi.mock('../../api/personal', () => ({
 }));
 vi.mock('../../api/fahrzeuge', () => ({ listeFahrzeuge: vi.fn(async () => []) }));
 vi.mock('../../api/einheitVorlagen', () => ({
-  loadEinheitVorlagen: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
+  loadEinheitVorlagen: vi.fn(async () => [
+    { id: 1, name: 'Zug' },
+    { id: 2, name: 'Trupp' },
+  ]),
 }));
 vi.mock('../../api/abloesungen', () => ({ listeAbloesungen: vi.fn(async () => []) }));
 vi.mock('../../api/lageberichte', () => ({ legeLageberichtAn: vi.fn(async () => ({ id: 99 })) }));
-vi.mock('../../kraefte/EinheitBildenDialog', () => ({
-  default: ({ offen }: { offen: boolean }) =>
-    offen ? <div role="dialog" aria-label="Einheit bilden" /> : null,
-}));
 // Hier stünde sonst jeder Name zweimal. Das Blatt prüft `KraefteDruck.test.tsx`, den Druck der Seite
 // `e2e/lebenslinie-kraefte.spec.ts`.
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
@@ -584,7 +583,8 @@ describe('Tafel', () => {
     renderSeite();
     expect(await screen.findByText('Noch keine Einheit im Einsatz.')).toBeInTheDocument();
     for (const weg of [
-      'Einheit aus Vorlage bilden (2)',
+      'Aus Vorlage (2)',
+      'Eigene Einheit bilden',
       'Personal holen (3 verfügbar)',
       'Fahrzeuge holen (0 verfügbar)',
     ])
@@ -1671,12 +1671,13 @@ describe('Fragen und Suche', () => {
 });
 
 describe('Wege der Seite', () => {
-  it('„Einheit bilden“ öffnet den Dialog; „Mehr“ nennt, was sonst geht', async () => {
+  it('„Einheit bilden“ öffnet das Formular daneben; „Mehr“ nennt, was sonst geht', async () => {
     renderSeite();
     await name('San-Zug');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Kräfte');
     await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
-    expect(screen.getByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    expect(await screen.findByRole('complementary', { name: 'Einheit bilden' })).toBeVisible();
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?bilden=neu');
     for (const text of [
       'Personal holen',
       'Drucken oder als PDF',

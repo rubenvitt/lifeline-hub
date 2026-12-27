@@ -15,7 +15,10 @@ interface KraefteStartProps {
   frei: KraefteFreigaben;
   lage: KraefteLage;
   beendete: BeendeteQueries;
+  ohneNetz?: string;
+  /** Eine eigene, ohne Vorlage. */
   onBilden: () => void;
+  onVorlage: () => void;
   onPersonal: () => void;
   onFahrzeuge: () => void;
 }
@@ -28,7 +31,9 @@ export function KraefteStart({
   frei,
   lage,
   beendete,
+  ohneNetz,
   onBilden,
+  onVorlage,
   onPersonal,
   onFahrzeuge,
 }: KraefteStartProps) {
@@ -37,7 +42,7 @@ export function KraefteStart({
     einsatz,
     aktiv: true,
     inhalt: 'alle',
-    onBilden,
+    onBilden: onVorlage,
   });
   // Dieselben Schlüssel wie in den Fenstern „Personal holen“ und „Fahrzeuge holen“.
   const stamm = useQuery({
@@ -58,19 +63,21 @@ export function KraefteStart({
     lage.fahrzeugeQuery.data?.map((f) => f.fahrzeug_id),
     beendete.fahrzeuge.data?.map((f) => f.fahrzeug_id),
   ]);
-  const grund = (modul: 'personal' | 'fahrzeuge') =>
-    darfImEinsatzSchreiben(einsatz, modul) ? undefined : einsatzRechteGrund(einsatz, modul);
+  const grund = (modul: 'einheiten' | 'personal' | 'fahrzeuge') =>
+    darfImEinsatzSchreiben(einsatz, modul) ? ohneNetz : einsatzRechteGrund(einsatz, modul);
 
   return (
     <div className="ll-kraefte-start">
       <p className="ll-akte-satz">Noch keine Einheit im Einsatz.</p>
       <div className="ll-kraefte-wege">
-        {vorlagen.einstiege.map(({ label, zahl, onClick, gesperrt }) => (
-          <Taste key={label} gesperrt={gesperrt ?? undefined} onClick={onClick ?? onBilden}>
-            {label}
-            {zahl != null && ` (${zahl})`}
+        {vorlagen.einstiege.map(({ zahl }) => (
+          <Taste key="vorlage" gesperrt={grund('einheiten')} onClick={onVorlage}>
+            Aus Vorlage{zahl != null && ` (${zahl})`}
           </Taste>
         ))}
+        <Taste gesperrt={grund('einheiten')} onClick={onBilden}>
+          Eigene Einheit bilden
+        </Taste>
         {frei.personal === true && (
           <Taste gesperrt={grund('personal')} onClick={onPersonal}>
             Personal holen{verfuegbar(personal)}

@@ -212,6 +212,6 @@ describe('Weiteres', () => {
   it('bildet eine Untereinheit unter dieser Einheit', async () => {
     const a = await offen();
     await druecke('Untereinheit bilden', a);
-    expect(await within(document.body).findByRole('dialog')).toHaveTextContent('San-Zug');
+    expect(await akte('Untereinheit bilden')).toHaveTextContent('unter San-Zug');
   });
 });

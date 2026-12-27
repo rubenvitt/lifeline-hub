@@ -46,7 +46,7 @@ interface Umgebung {
   /** Für diese Einheit sucht jemand ein Ziel, `null` beendet es. */
   onZielwahl: (id: number | null) => void;
   wartend: Verschieben['wartend'];
-  onUntereinheit: () => void;
+  onUntereinheit: (id: number) => void;
 }
 
 /** Was die Person in der Akte einer Einheit sehen und an ihr ändern darf. */
@@ -150,7 +150,7 @@ export function useEinheitHandlungen({
           ? (vorschau) => entlasse(id, namen.einheit(id), vorschau)
           : undefined,
         onWeg: () => clearEinheit(id),
-        onUntereinheit,
+        onUntereinheit: () => onUntereinheit(id),
         isUebernahmeStornierbar:
           isAenderbar &&
           einheit?.nachforderung_id != null &&

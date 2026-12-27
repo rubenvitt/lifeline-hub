@@ -72,6 +72,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'offline/queue.ts': { anzahl: 7, grund: 'Warteschlange: Reihenfolge und Liegezeit' },
   'offline/lagebildSitzung.ts': { anzahl: 6, grund: 'Cache-Alter des Lagebilds' },
   'offline/lagebildFilter.ts': { anzahl: 1, grund: 'Cache-Alter gegen dataUpdatedAt' },
+  'lebenslinie/kraefte/useBilden.ts': {
+    anzahl: 1,
+    grund: 'ungewisse Bildung gegen dataUpdatedAt der Einheiten, beides Geräteuhr',
+  },
   'lebenslinie/kraefte/useRueckwege.ts': {
     anzahl: 1,
     grund: 'Verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',

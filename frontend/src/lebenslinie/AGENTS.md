@@ -83,7 +83,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   kommt aus demselben Context, denn es braucht den Ordner. Was unter „Mehr“ keine Daten braucht, steht
   schon am Gerippe; käme „Mehr“ nach, rückte die Seite.
 - **Die Kräftetafel** (`kraefte/`) steht an `/kraefteuebersicht` und, mit offener Akte, an
-  `/einheiten/<id>`. Alt bleiben Personen, Verlauf und „Einheit aus Vorlage“. Ein alter Link in die
+  `/einheiten/<id>`. Alt bleiben Personen, Verlauf und der Link „Einheit aus Vorlage“. Ein alter Link in die
   Einheit (`reiter`, `feld`, `mittel`) öffnet den Teil ihrer Akte und stellt den Fokus dorthin
   (`useAkteSprung.ts`); er gilt einmal und geht danach aus der Adresse.
   - **Unbekannt ist nie 0 oder „ohne“:** Was lädt, ist „—“; was fehlt, nennt den Grund („Fahrzeuge:
@@ -123,6 +123,16 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     was daraus wird (`folge.ts`), am Eintreffen mit `ENDGUELTIG`; ein ETB-Eintrag wird nur zugesagt, wenn
     die Einstellung bekannt ist.
     Ohne Netz wird die Rückmeldung vorgemerkt, das Eintreffen ist gesperrt, mit Grund an jeder Taste.
+  - **Bilden hat eine Fläche** (`EinheitBilden.tsx`, `?bilden=neu|vorlage|unter-<Einheit>`), mit und ohne
+    Vorlage; gerechnet wird in `bildenKern.ts` und `einheit/ausVorlageKern.ts`. Nötig ist nur der Name,
+    vorgewählt nur „Kommt mit“, nie eine Person und nie, wer woanders eingesetzt ist. Die Haupttaste nennt,
+    was entsteht, und wer als Besatzung mitkommt, zählt mit. Was inzwischen vergeben ist, fällt aus der
+    Wahl und wird über der Taste genannt, nie still weggelassen oder mitgenommen.
+    Der Server nimmt eine zweite Einheit gleichen Namens an und kennt keine `client_id`. Darum hält der
+    Rahmen eine Bildung ohne Antwort (`useBilden.ts`), auch über Schließen und Seitenwechsel. Steht danach
+    eine Einheit dieses Namens da, die vorher nicht da war, bietet das Formular sie an und sendet nicht;
+    sonst liest es vor jedem weiteren Senden frisch nach, und ohne neuen Stand sendet es nicht. Der
+    Hinweis bekommt den Fokus: Er steht oben, gedrückt wird unten.
   - **Verschieben hat einen Weg** (`useVerschieben.ts` über `kraefte/tafel/useUmgliedern`), ob aus der Liste
     der Akte, mit einem Tipp auf der Tafel oder gezogen; was wohin geht und warum nicht, sagt nur
     `verschiebeZiele.ts`. Während der Zielwahl steht die Liste im Platz der Akte, daneben sind alle Köpfe
@@ -232,15 +242,18 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - `verwerfen()` schließt.
   - `verwerfen(() => open(pfad))` öffnet eine andere Akte; steht danach dasselbe Ding im Platz,
     beginnt es leer („Speichern und noch eine“).
+  - `verwerfen(() => open(pfad, { ersetzt: true }))` stellt die andere an ihre Stelle: Zurück führt zur
+    Liste, nicht in ein Formular, das erledigt ist (nach „Einheit bilden“).
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
 - **Ist im Platz ein Formular offen, tritt die Haupttaste der Seite zurück** (`haupt.ruhig` in
   `SeiteContext.ts`): Gefüllt ist nur die Taste des Formulars.
 - **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
-  `laeuft` an `Feld`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
+  `laeuft` an `Feld`, `Haekchen`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
   Gesendete nicht: Was bis zur Antwort dazukommt, nähme `verwerfen()` mit, und ein zweiter Druck
   sendete noch einmal. Der Grund steht einmal sichtbar da, an der Haupttaste mit
   `laeuftText="Wird gespeichert"`, der seinen Platz immer freihält; die Eingaben nennen ihn nur beim
-  Vorlesen. So rückt nichts unter dem Finger. `gesperrt` mit sichtbarem Grund ist für alles, was
+  Vorlesen. So rückt nichts unter dem Finger; wechselt der
+  Text einer Taste mit der Auswahl, hält `platzText` den Platz für den längsten. `gesperrt` mit sichtbarem Grund ist für alles, was
   länger dauert („Ohne Verbindung“). Schließen bleibt frei; wieder geöffnet gilt die Sperre weiter,
   nach einem Fehler ist sie weg. Ein neuer Baustein mit eigener Eingabe nimmt auch `laeuft` (Wächter
   `eingabeSperre.guard.test.ts`). Vorbild: `Einheit` in `e2e/lebenslinie-seite-probe.tsx`.
@@ -272,7 +285,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
   drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und
   nicht nach einem weiteren `await`.
-- **Dass etwas eingegeben wurde, melden die Bausteine:** `Feld` und `Wahl` beim ersten Mal, `Angabe`,
+- **Ein fester Wert im Formular ist eine gesperrte `Angabe`** mit Grund („Kommt aus der Vorlage“), kein
+  gesperrtes `Feld`: Das ist nur für Getipptes, das gerade nicht geändert werden kann.
+- **Dass etwas eingegeben wurde, melden die Bausteine:** `Feld`, `Haekchen` und `Wahl` beim ersten Mal, `Angabe`,
   solange etwas offen ist. Ein neuer Baustein mit eigener Eingabe nimmt `useBegin`, Fremdes in der
   Akte `begin()` aus `useAkteEntwurf`; ohne das geht seine Eingabe beim Schließen still verloren.
   Eine `Wahl`, die nur die Ansicht umschaltet oder sofort speichert, trägt `ohneEntwurf`.

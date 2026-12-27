@@ -14,6 +14,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
+import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
 
 // Die Kräftetafel des neuen Rahmens (`src/lebenslinie/kraefte/`) im echten Browser: Maße in jeder
 // Hand, 60 Einheiten, ein Name mit 80 Zeichen, die Links der alten Seiten. Was in welchem Fall im
@@ -44,6 +45,7 @@ const LANGE_ABSCHNITTE = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (nr) =>
     `Abschnitt ${nr}: Betreuung und Verpflegung der Betroffenen aus den geräumten Straßen am Hafen, Nordseite`,
 );
+let vorlage: GesaeteVorlage;
 let konto: { benutzername: string; passwort: string };
 let sanZug: number;
 let langeEinheit: number;
@@ -149,6 +151,8 @@ test.beforeAll(async ({ browser }) => {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((nr) => `Abschnitt ${nr}`),
     )
   ).id;
+
+  vorlage = await seedeVorlage(page, 'll-');
 
   const schalter = await page.request.patch(`/api/users/${neu.id}`, {
     data: { neue_oberflaeche: true },
@@ -756,6 +760,126 @@ for (const u of [
     await expect(gefuellt).toHaveCount(1);
     await messeStand(page, u, 'Eintreffen');
   });
+
+/** Öffnet „Einheit bilden“ und wählt die gesäte Vorlage. */
+const oeffneVorlage = async (page: Page, id: string, u: Umstaende) => {
+  await ladeInUmstaenden(page, kraefte(id, 'kraefteuebersicht?bilden=vorlage'), u);
+  const akte = page.locator('[data-vorn] .ll-akte');
+  await akte.getByRole('radio', { name: vorlage.zug, exact: true }).click();
+  await expect(akte.getByText('Wer ist wirklich dabei?')).toBeVisible();
+  return akte;
+};
+
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 390, hand: 'handschuh', licht: 'nacht' },
+  { breite: 1280, hand: 'handschuh', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'daemmerung' },
+] satisfies Umstaende[])
+  test(`„Einheit bilden“ steht im Platz, die Taste bleibt stehen, was auch gewählt ist: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, kraefte(einsatzId), u);
+    await waitForTafel(page);
+    await page.getByRole('button', { name: 'Einheit bilden', exact: true }).click();
+    const leeres = page.getByRole('complementary', { name: 'Einheit bilden' });
+    await expectGanzImBild(leeres.getByRole('button', { name: 'Einheit bilden', exact: true }));
+    await messeStand(page, u, 'Einheit bilden');
+
+    const akte = await oeffneVorlage(page, einsatzId, u);
+    const taste = akte.locator('.ll-akte-fuss .ll-taste-haupt');
+    await expect(taste).toHaveAccessibleName(/^Zug mit 1 Untereinheit und 3 Fahrzeugen bilden$/);
+    await expectTreffbar(taste);
+    const vorher = await taste.boundingBox();
+    await akte.getByRole('button', { name: 'alle 5 übernehmen' }).click();
+    await expect(taste).toHaveAccessibleName(/ 3 Fahrzeugen und 5 Kräften bilden$/);
+    expect(await taste.boundingBox()).toEqual(vorher);
+    const kommtMit = akte.getByRole('region', { name: 'Kommt mit' });
+    await kommtMit.getByRole('button', { name: 'keine' }).click();
+    await expect(taste).toHaveAccessibleName('Zug mit 1 Untereinheit und 5 Kräften bilden');
+    expect(await taste.boundingBox()).toEqual(vorher);
+    // Alles offen: So steht jede Zeile in der Messung.
+    const zu = akte.locator('details:not([open]) > summary');
+    while (await zu.count()) await zu.first().click();
+    await messeStand(page, u, 'Einheit bilden aus Vorlage');
+  });
+
+test('Vergibt jemand ein Fahrzeug, während jemand bildet, entsteht nichts, und der Fokus steht an der Zeile', async ({
+  page,
+}) => {
+  const u = { breite: 390, hand: 'hand', licht: 'tag' } satisfies Umstaende;
+  const akte = await oeffneVorlage(page, breit, u);
+  const taste = akte.locator('.ll-akte-fuss .ll-taste-haupt');
+  const units = `/api/incidents/${breit}/units`;
+  const zaehle = async () => ((await (await page.request.get(units)).json()) as object[]).length;
+  const vorher = await zaehle();
+  // Dazwischen: Die Nachricht des Servers kommt erst nach dem Druck an.
+  await page.route('**/api/incidents/*/units/from-template', async (route) => {
+    const fremd = await page.request.post(`/api/incidents/${breit}/vehicles`, {
+      data: { fahrzeug_id: vorlage.fahrzeugIds.rtw1 },
+    });
+    expect(fremd.ok(), await fremd.text()).toBe(true);
+    const { id } = (await fremd.json()) as { id: number };
+    const an = await page.request.put(`${units}/${ueberfaellig.get(breit)}/vehicles/${id}`);
+    expect(an.ok(), await an.text()).toBe(true);
+    await route.continue();
+  });
+  await taste.click();
+  const zeile = akte.getByRole('checkbox', { name: vorlage.fahrzeuge.rtw1 });
+  await expect(zeile).toBeFocused();
+  await expect(zeile).toHaveAttribute('aria-invalid', 'true');
+  await expect(zeile).toBeInViewport({ ratio: 0.9 });
+  await expect(zeile).not.toBeChecked();
+  await expect(akte.getByRole('alert').filter({ hasText: 'Nichts gebildet' })).toBeVisible();
+  expect(await zaehle()).toBe(vorher);
+  await messeStand(page, u, 'Einheit bilden, abgelehnt');
+});
+
+for (const u of [
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 1280, hand: 'handschuh', licht: 'daemmerung' },
+] satisfies Umstaende[])
+  test(`Kommt keine Antwort, steht das im Bild, auch wenn die Liste unten steht: ${u.breite}, ${u.hand}`, async ({
+    page,
+  }) => {
+    const akte = await oeffneVorlage(page, leer, u);
+    await akte.getByText('Wer ist wirklich dabei?').scrollIntoViewIfNeeded();
+    await page.route('**/api/incidents/*/units/from-template', (route) => route.abort());
+    await akte.locator('.ll-akte-fuss .ll-taste-haupt').click();
+    const hinweis = akte.getByText(/kam keine Antwort, ob es sie gibt, ist ungewiss/);
+    await expect(hinweis).toBeInViewport({ ratio: 0.99 });
+    await messeStand(page, u, 'Einheit bilden, ohne Antwort');
+  });
+
+test('Gebildet, aber die Antwort geht verloren: eine Einheit, ein Eintrag, und sie steht zum Öffnen da', async ({
+  page,
+}) => {
+  const u = { breite: 1440, hand: 'maus', licht: 'tag' } satisfies Umstaende;
+  await ladeInUmstaenden(page, kraefte(live, 'kraefteuebersicht?bilden=neu'), u);
+  const akte = page.locator('[data-vorn] .ll-akte');
+  await akte.getByRole('textbox', { name: 'Name' }).fill('Fachgruppe Licht');
+  let gesendet = 0;
+  await page.route('**/api/incidents/*/units', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    gesendet += 1;
+    const gebucht = await page.request.post(route.request().url(), {
+      data: route.request().postDataJSON() as object,
+    });
+    expect(gebucht.status(), await gebucht.text()).toBe(201);
+    await route.abort();
+  });
+  await akte.getByRole('button', { name: 'Einheit bilden', exact: true }).click();
+  await expect(akte.getByText(/kam keine Antwort. Jetzt gibt es „Fachgruppe Licht“/)).toBeVisible();
+  await expect(akte.locator('.ll-akte-fuss')).toContainText('Erst klären');
+  await messeStand(page, u, 'Einheit bilden, ungewiss');
+  await akte.getByRole('button', { name: 'Ist die eigene' }).click();
+  await expect(page.getByRole('complementary', { name: 'Fachgruppe Licht' })).toBeFocused();
+  expect(gesendet).toBe(1);
+  const etb = (await (await page.request.get(`/api/incidents/${live}/etb`)).json()) as {
+    inhalt: string;
+  }[];
+  expect(etb.filter((e) => e.inhalt.includes('Fachgruppe Licht'))).toHaveLength(1);
+});
 
 test('Eine Rückmeldung geht hinaus, wird quittiert, und das Formular ist weg', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(live), { breite: 1440, hand: 'maus', licht: 'tag' });
