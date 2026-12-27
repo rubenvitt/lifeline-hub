@@ -968,7 +968,9 @@ describe('Rückmeldung im Seitenplatz', () => {
     const form = await oeffne();
     expect(screen.getByTestId('haupt-ruhig')).toHaveTextContent('true');
     expect(
-      await form.findByText(/^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d$/),
+      await form.findByText(
+        /^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d\. Lässt sich nicht zurücknehmen\.$/,
+      ),
     ).toBeInTheDocument();
     await userEvent.click(form.getByRole('button', { name: 'Lage unverändert' }));
     expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();

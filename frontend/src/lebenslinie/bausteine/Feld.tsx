@@ -23,6 +23,8 @@ interface FeldProps {
   laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
+  /** `id` eines Satzes, der dazu dasteht. Das Vorlesen nennt ihn mit dem Feld. */
+  hinweis?: string;
   mehrzeilig?: boolean;
   /** In einer Akte ginge mit dem Getippten nichts verloren, etwa eine Suche: Es hält sie nicht. */
   ohneEntwurf?: boolean;
@@ -39,6 +41,7 @@ export function Feld({
   grundDaneben,
   laeuft,
   fehler,
+  hinweis,
   mehrzeilig = false,
   ohneEntwurf,
   art = 'text',
@@ -55,7 +58,8 @@ export function Feld({
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
     'aria-describedby':
-      [grund && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
+      [grund && `${id}-grund`, hinweis, fehler && `${id}-fehler`].filter(Boolean).join(' ') ||
+      undefined,
     readOnly: Boolean(grund),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
     onChange: (e: { target: { value: string } }) => {

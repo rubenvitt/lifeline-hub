@@ -11,30 +11,32 @@ const RUECKMELDUNG = {
 
 describe('rueckmeldungFolge', () => {
   it('sagt, was daraus wird, auf welchem Weg und für wann', () => {
-    expect(rueckmeldungFolge(RUECKMELDUNG)).toBe('wird Meldung und ETB-Eintrag, über Funk, 1902');
+    expect(rueckmeldungFolge(RUECKMELDUNG)).toBe(
+      'wird Meldung und ETB-Eintrag, über Funk, 1902. Lässt sich nicht zurücknehmen.',
+    );
     expect(rueckmeldungFolge({ ...RUECKMELDUNG, autoEtb: false, weg: 'persoenlich' })).toBe(
-      'wird nur Meldung, persönlich, 1902',
+      'wird nur Meldung, persönlich, 1902. Lässt sich nicht zurücknehmen.',
     );
   });
 
   it('behauptet keinen ETB-Eintrag, solange die Einstellung unbekannt ist', () => {
     expect(rueckmeldungFolge({ ...RUECKMELDUNG, autoEtb: undefined })).toBe(
-      'wird Meldung, ETB-Eintrag je nach Einstellung, über Funk, 1902',
+      'wird Meldung, ETB-Eintrag je nach Einstellung, über Funk, 1902. Lässt sich nicht zurücknehmen.',
     );
   });
 
   it('sagt ohne Netz und am Spiegel, dass es noch keine Meldung ist', () => {
     expect(rueckmeldungFolge({ ...RUECKMELDUNG, isOffline: true })).toBe(
-      'wird vorgemerkt und später gesendet, über Funk, 1902',
+      'wird vorgemerkt und später gesendet, über Funk, 1902. Lässt sich nicht zurücknehmen.',
     );
     expect(rueckmeldungFolge({ ...RUECKMELDUNG, isSpiegel: true, weg: 'sonstige' })).toBe(
-      'wird beantragt, auf anderem Weg, 1902',
+      'wird beantragt, auf anderem Weg, 1902. Lässt sich nicht zurücknehmen.',
     );
   });
 
   it('lässt eine Zeit weg, die sich nicht lesen lässt', () => {
     expect(rueckmeldungFolge({ ...RUECKMELDUNG, zeit: null })).toBe(
-      'wird Meldung und ETB-Eintrag, über Funk',
+      'wird Meldung und ETB-Eintrag, über Funk. Lässt sich nicht zurücknehmen.',
     );
   });
 });

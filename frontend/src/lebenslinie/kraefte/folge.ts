@@ -1,5 +1,6 @@
 import type { MeldungMeldeweg, Rueckmeldungen } from '../../api/types';
 import type { EintreffenAls } from '../../nachforderungen/eintreffen';
+import { ENDGUELTIG } from './zuordnen';
 
 export const WEG: Record<MeldungMeldeweg, string> = {
   funk: 'über Funk',
@@ -21,7 +22,8 @@ export function zitatText({
 }
 
 /**
- * Was aus der Rückmeldung wird. Sie lässt sich nicht zurücknehmen, darum steht das vor dem Senden da.
+ * Was aus der Rückmeldung wird. Sie lässt sich nicht zurücknehmen, auch vorgemerkt nicht; darum steht
+ * das vor dem Senden da.
  */
 export function rueckmeldungFolge({
   isSpiegel,
@@ -47,7 +49,7 @@ export function rueckmeldungFolge({
         : autoEtb
           ? 'wird Meldung und ETB-Eintrag'
           : 'wird nur Meldung';
-  return [wird, WEG[weg], zeit].filter(Boolean).join(', ');
+  return `${[wird, WEG[weg], zeit].filter(Boolean).join(', ')}. ${ENDGUELTIG}`;
 }
 
 /** Was aus dem Eintreffen wird. In das ETB kommt es immer, auch ohne automatische Einträge. */

@@ -239,6 +239,7 @@ export function Angabe({
               grundDaneben
               laeuft={laeuft}
               fehler={eingabe.fehler}
+              hinweis={hinweis ? `${id}-hinweis` : undefined}
               mehrzeilig={mehrzeilig}
             />
           )}

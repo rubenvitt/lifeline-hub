@@ -9,6 +9,9 @@ import { AkteAngabe, type AngabenLage } from './AkteAngabe';
 const sollOf = (einheit: Einheit, id: number) =>
   einheit.quali_soll?.find((q) => q.qualifikation_id === id);
 
+/** Ohne eine einzige Zeile gilt am Server wieder das Soll des Typs. */
+const NICHT_VOM_TYP = 'Das Soll folgt danach nicht mehr dem Typ, bis alle auf 0 stehen';
+
 /** Setzt die Zahl an ihrer Stelle, ergänzt sie hinten; ohne Zahl fällt die Zeile weg. */
 const mitAnzahl = (soll: readonly QualiSollEingabe[], id: number, anzahl: number) => {
   const zeile = { qualifikation_id: id, anzahl };
@@ -41,6 +44,7 @@ export function AkteQualiSoll({ lage }: { lage: AngabenLage }) {
       { quali_soll: mitAnzahl(alle, id, gesehen) },
     );
   };
+  const isVomTyp = !einheit.quali_soll_eigen && einheit.typ_id != null;
   const weitere = (katalog.data ?? []).filter((q) => !sollOf(einheit, q.id));
 
   return (
@@ -55,6 +59,7 @@ export function AkteQualiSoll({ lage }: { lage: AngabenLage }) {
           pruefe={(neu) =>
             neu === null || /^\s*\d{1,3}\s*$/.test(neu) ? undefined : 'Zahl, 0 nimmt sie heraus'
           }
+          folge={isVomTyp ? NICHT_VOM_TYP : undefined}
           save={(neu, gesehen) => save(id, Number(neu), Number(gesehen))}
         />
       ))}
@@ -78,9 +83,9 @@ export function AkteQualiSoll({ lage }: { lage: AngabenLage }) {
           valueOf={() => null}
           optionen={weitere.map((q) => ({ wert: String(q.id), text: q.label }))}
           folge={
-            einheit.quali_soll_eigen || einheit.typ_id == null
-              ? 'Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.'
-              : 'Gilt sofort, mit Soll 1. Das Soll folgt danach nicht mehr dem Typ. Zurück auf 0 geht es, zurück zum Typ nicht.'
+            isVomTyp
+              ? `Gilt sofort, mit Soll 1. ${NICHT_VOM_TYP}.`
+              : 'Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.'
           }
           save={(neu) => save(Number(neu), 1, 0)}
         />

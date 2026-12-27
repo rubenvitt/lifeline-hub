@@ -728,7 +728,11 @@ for (const u of [
     await ladeInUmstaenden(page, kraefte(einsatzId), u);
     await waitForTafel(page);
     await page.locator('.ll-zuerst').getByRole('button', { name: 'Rückmeldung eintragen' }).click();
-    await expect(akte.getByText(/^wird Meldung und ETB-Eintrag, über Funk, \d{4}$/)).toBeVisible();
+    await expect(
+      akte.getByText(
+        /^wird Meldung und ETB-Eintrag, über Funk, \d{4}\. Lässt sich nicht zurücknehmen\.$/,
+      ),
+    ).toBeVisible();
     await expectGanzImBild(akte.getByRole('button', { name: 'Rückmeldung eintragen' }));
     await expect(gefuellt).toHaveCount(1);
     // Mit dem Finger verdeckte die Bildschirmtastatur „Lage unverändert“.

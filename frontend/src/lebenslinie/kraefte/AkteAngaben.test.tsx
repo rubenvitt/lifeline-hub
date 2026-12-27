@@ -220,8 +220,37 @@ describe('Angaben', () => {
     expect(
       within(a).getByRole('radiogroup', { name: 'Weitere Qualifikation' }),
     ).toHaveAccessibleDescription(
-      'Gilt sofort, mit Soll 1. Das Soll folgt danach nicht mehr dem Typ. Zurück auf 0 geht es, zurück zum Typ nicht.',
+      'Gilt sofort, mit Soll 1. Das Soll folgt danach nicht mehr dem Typ, bis alle auf 0 stehen.',
     );
+  });
+
+  it('sagt an jedem Soll, dass es danach nicht mehr dem Typ folgt, solange es von ihm kommt', async () => {
+    const beschreibung = async (a: HTMLElement, feld: string) => {
+      await druecke(new RegExp(`^${feld}`), a);
+      return within(a).findByRole('textbox', { name: feld });
+    };
+    const satz = 'Das Soll folgt danach nicht mehr dem Typ, bis alle auf 0 stehen';
+    stand.einheiten = stand.einheiten.map((e) => ({ ...e, quali_soll_eigen: false }));
+    const a = await start();
+    expect(a).not.toHaveTextContent('nicht mehr dem Typ');
+    expect(await beschreibung(a, 'Soll Notarzt')).toHaveAccessibleDescription(satz);
+    // Ob diese 3 Zahlen vom Typ sind, sagt der Server nicht: Der Satz stimmt für beide.
+    expect(await beschreibung(a, 'Soll F/UF/M')).toHaveAccessibleDescription(
+      'Ein eigenes Soll folgt nicht mehr dem Typ, leer gilt wieder das des Typs',
+    );
+  });
+
+  it('sagt es nicht an einem eigenen Soll und nicht ohne Typ', async () => {
+    stand.einheiten = stand.einheiten.map((e) => ({
+      ...e,
+      typ_id: null,
+      quali_soll_eigen: true,
+    }));
+    const a = await start();
+    await druecke(/^Soll Notarzt/, a);
+    await druecke(/^Soll F\/UF\/M/, a);
+    expect(within(a).getByRole('textbox', { name: 'Soll F/UF/M' })).toBeInTheDocument();
+    expect(a).not.toHaveTextContent('nicht mehr dem Typ');
   });
 
   it('ändert den Typ und nimmt ihn heraus', async () => {

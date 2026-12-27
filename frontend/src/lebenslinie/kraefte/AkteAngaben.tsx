@@ -127,6 +127,12 @@ export function AkteAngaben({ lage, isPersonalFrei, isHerkunftOffen, offen }: Ak
         pruefe={(neu) =>
           neu === null || SOLL.test(neu) ? undefined : 'Führer/Unterführer/Mannschaft, etwa 1/2/9'
         }
+        // Ob es gerade vom Typ kommt, sagt der Server nicht: Der Satz stimmt für beide.
+        folge={
+          einheit.typ_id == null
+            ? undefined
+            : 'Ein eigenes Soll folgt nicht mehr dem Typ, leer gilt wieder das des Typs'
+        }
         save={(neu, gesehen) => patch(toSoll(neu), toSoll(gesehen))}
       />
       <AkteQualiSoll lage={lage} />
