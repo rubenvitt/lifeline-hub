@@ -459,7 +459,7 @@ Verschiebung.
 **Dateien:** neu `lebenslinie/kraefte/{EinheitZiel,FahrzeugStatus}.tsx`; `kraefte/useStatusQuittung.ts` so teilen, dass
 der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refactor`-Commit).
 
-- [ ] Tests: Block antippen, „Verschieben“, Ziel antippen, fertig, mit Tastatur ebenso (Pfeil bewegt, Enter setzt);
+- [x] Tests: Block antippen, „Verschieben“, Ziel antippen, fertig, mit Tastatur ebenso (Pfeil bewegt, Enter setzt);
   ungültiges Ziel nennt den Grund; Esc bricht ab; Quittung mit „Zurücknehmen“, danach am Eintrag noch 10 min;
   409 fragt am Block; Fahrzeugstatus gilt mit dem Antippen, schickt den gesehenen Wert (Aufgabe 6), Quittung im
   Rahmen, kein Toast; Sperre bei Fahrzeug außer Dienst; Entlassen zeigt die Folge aus `ladeEinheitEntlassung` und
