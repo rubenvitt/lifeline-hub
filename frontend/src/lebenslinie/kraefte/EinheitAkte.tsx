@@ -8,6 +8,7 @@ import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import { einheitDetailPfad } from '../../routing/deeplinks';
 import { Akte, Rueckfrage, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { AkteAngaben } from './AkteAngaben';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
@@ -29,6 +30,8 @@ import type { VerschiebeSchritt } from './verschiebeZiele';
 
 /** Was sich an der Einheit ändern lässt. `undefined` heißt, die Person darf es nicht. */
 interface EinheitHandlungen {
+  /** Darf die Person die Angaben der Einheit ändern? */
+  isAenderbar: boolean;
   /** Grund, der alles sperrt, was ohne Netz nicht geht. */
   ohneNetz?: string;
   wege: Rueckwege;
@@ -72,7 +75,11 @@ interface EinheitAkteProps {
   lage: Omit<BlockLage, 'gefunden'>;
   kraefte: KraefteLage;
   /** Darf die Person diese Listen lesen? Danach richtet sich, was von einer aufgelösten dasteht. */
-  frei: { personal: boolean | undefined; fahrzeuge: boolean | undefined };
+  frei: {
+    personal: boolean | undefined;
+    fahrzeuge: boolean | undefined;
+    nachforderungen: boolean;
+  };
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
   handlungen: EinheitHandlungen;
@@ -218,8 +225,10 @@ export function EinheitAkte({
   const { handStand, entlassen } = handlungen;
   const isBelegt = sachen.some(wege.isBelegt);
   const eigene = roh.personal.filter((p) => p.einheit_id === einheitId).length;
+  const ueber = roh.einheiten.find((e) => e.id === einheit?.ueber_einheit_id);
   const kopf = [
     abschnitt,
+    ueber && `unterstellt ${ueber.name}`,
     `Stärke\u00a0${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`,
     lage.isStaerkeBekannt &&
       untereinheiten(zeile).length > 0 &&
@@ -339,6 +348,20 @@ export function EinheitAkte({
           handStand={handStand}
         />
         <AkteUntereinheiten zeile={zeile} lage={lage} />
+        {einheit && (
+          <AkteAngaben
+            lage={{
+              einsatzId,
+              einheit,
+              darf: handlungen.isAenderbar,
+              gesperrt: ohneNetz,
+              zeit: lage.zeit,
+              wege,
+              onSenden: senden,
+            }}
+            isHerkunftOffen={frei.nachforderungen}
+          />
+        )}
         {oeffnen}
         {(entlassen || uebernahme?.isAbweisbar) && (
           <div className="ll-akte-reihe">

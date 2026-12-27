@@ -167,7 +167,11 @@ export const resetStand = () => {
       const { erwartet, ...patch } = await note(request);
       const e = stand.einheiten.find((x) => x.id === Number(params.eid))!;
       const alt = e as unknown as Record<string, unknown>;
-      if (Object.entries(erwartet ?? {}).some(([k, v]) => (alt[k] ?? null) !== v))
+      if (
+        Object.entries(erwartet ?? {}).some(
+          ([k, v]) => JSON.stringify(alt[k] ?? null) !== JSON.stringify(v),
+        )
+      )
         return veraltet();
       stand.einheiten = stand.einheiten.map((x) => (x === e ? { ...x, ...patch } : x));
       return HttpResponse.json({ ...e, ...patch });
@@ -253,6 +257,15 @@ export const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms)
 /** Was im Rahmen steht, weil die Akte es nicht mehr zeigen konnte. */
 export const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung')?.textContent ?? '';
 export const neuLaden = () => act(() => stand.client.invalidateQueries());
+
+/** Klappt einen Teil der Akte auf; steht er schon offen, bleibt er es. */
+export const klappe = async (titel: string, in_?: HTMLElement) => {
+  const kopf = [...(in_ ?? (await akte())).querySelectorAll('summary')].find((s) =>
+    s.textContent!.startsWith(titel),
+  );
+  if (!kopf) throw new Error(`Klappe „${titel}“ fehlt`);
+  if (!kopf.parentElement!.hasAttribute('open')) await userEvent.click(kopf);
+};
 
 /** Das nächste Schreiben an `pfad` lehnt der Server ab. */
 export const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' | 'post' = 'patch') =>

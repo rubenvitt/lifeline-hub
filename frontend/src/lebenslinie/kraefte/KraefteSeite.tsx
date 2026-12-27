@@ -725,8 +725,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
                 kraefte={lage}
-                frei={frei}
+                frei={{ ...frei, nachforderungen: freiVon('nachforderungen') === true }}
                 handlungen={{
+                  isAenderbar: !bildenGrund,
                   ohneNetz,
                   wege,
                   namen,

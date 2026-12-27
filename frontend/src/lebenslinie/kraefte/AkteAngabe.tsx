@@ -1,0 +1,137 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { isVeraltet } from '../../api/client';
+import { listeEinheiten } from '../../api/einheiten';
+import { einsatzKeys } from '../../api/queryKeys';
+import type { Einheit } from '../../api/types';
+import { praesenzSatz, usePraesenzAnderer, type PraesenzSchluessel } from '../../live/praesenz';
+import { usePraesenzMelden } from '../../live/usePraesenzMelden';
+import { Angabe, AngabeKonflikt } from '../bausteine';
+import type { Senden } from './useFormular';
+import { useReload } from './useReload';
+import type { Rueckwege } from './useRueckwege';
+
+/** Was alle Angaben einer Einheit gemeinsam haben. */
+export interface AngabenLage {
+  einsatzId: number;
+  einheit: Einheit;
+  /** Ohne Schreibrecht steht nur da, was eingetragen ist. */
+  darf: boolean;
+  /** Warum gerade niemand etwas ändern kann. */
+  gesperrt?: string;
+  zeit: (utc: string) => string;
+  wege: Rueckwege;
+  onSenden: Senden;
+}
+
+interface AkteAngabeProps {
+  lage: AngabenLage;
+  name: string;
+  /** Name des Felds am Server: für den Vermerk, wer es zuletzt geändert hat, und für die Präsenz. */
+  feld: string;
+  /** Der Wert dieser Zeile an einer Einheit, auch an einer frisch gelesenen. */
+  valueOf: (einheit: Einheit) => string | null;
+  /** Schickt genau dieses Feld samt dem gesehenen Wert. */
+  save: (neu: string | null, gesehen: string | null) => Promise<Einheit>;
+  optionen?: readonly { wert: string; text: string }[];
+  /** Der Text zum Wert, solange `optionen` ihn nicht nennt. */
+  text?: string | null;
+  mehrzeilig?: boolean;
+  pruefe?: (neu: string | null) => string | undefined;
+}
+
+/** Name und Wert, die niemand hier ändern kann. */
+export function AkteWert({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="ll-akte-wert">
+      <span className="ll-akte-neben">{name}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** Eine Angabe der Einheit. Jede ist ihre eigene Sache: Andere bleiben frei, solange sie speichert. */
+export function AkteAngabe({
+  lage: { einsatzId, einheit, darf, gesperrt, zeit, wege, onSenden },
+  name,
+  feld,
+  valueOf,
+  save,
+  optionen,
+  text,
+  mehrzeilig,
+  pruefe,
+}: AkteAngabeProps) {
+  const queryClient = useQueryClient();
+  const reload = useReload(einsatzId);
+  const [isOffen, setIsOffen] = useState(false);
+  const praesenz: PraesenzSchluessel = {
+    einsatzId,
+    objekt: 'einheit',
+    einheitId: einheit.id,
+    felder: [feld],
+  };
+  usePraesenzMelden(praesenz, isOffen);
+  const { andere, eigenesKonto } = usePraesenzAnderer(praesenz);
+  const wert = valueOf(einheit);
+  const alle =
+    optionen && wert !== null && !optionen.some((o) => o.wert === wert)
+      ? [{ wert, text: text ?? wert }, ...optionen]
+      : optionen;
+
+  if (!darf)
+    return wert === null ? null : (
+      <AkteWert name={name}>{alle?.find((o) => o.wert === wert)?.text ?? wert}</AkteWert>
+    );
+
+  const queryKey = einsatzKeys.einheiten(einsatzId);
+  const send = async (neu: string | null, gesehen: string | null) => {
+    try {
+      const antwort = await save(neu, gesehen);
+      queryClient.setQueryData<Einheit[]>(queryKey, (alt) =>
+        alt?.map((e) => (e.id === antwort.id ? antwort : e)),
+      );
+      void reload();
+    } catch (e) {
+      if (!isVeraltet(e)) throw e;
+      const frisch = (
+        await queryClient.fetchQuery({
+          queryKey,
+          queryFn: () => listeEinheiten(einsatzId),
+          staleTime: 0,
+        })
+      ).find((eine) => eine.id === einheit.id);
+      if (!frisch) throw e;
+      const jetzt = valueOf(frisch);
+      // Steht schon da, was die Person wollte, gibt es nichts zu entscheiden.
+      if (jetzt === neu) return;
+      const vermerk = frisch.vermerke?.[feld];
+      throw new AngabeKonflikt({
+        wert: jetzt,
+        von: vermerk?.von ?? undefined,
+        um: vermerk && zeit(vermerk.at),
+      });
+    }
+  };
+  const sache = `angabe-${einheit.id}-${name}`;
+  return (
+    <Angabe
+      name={name}
+      wert={wert}
+      optionen={alle}
+      gesperrt={gesperrt}
+      laeuft={wege.isBelegt(sache)}
+      mehrzeilig={mehrzeilig}
+      pruefe={pruefe}
+      hinweis={praesenzSatz(andere, eigenesKonto) ?? undefined}
+      onOffen={setIsOffen}
+      onUebernehmen={(neu, gesehen) =>
+        onSenden({
+          vorgang: sache,
+          send: () => wege.track([sache], () => send(neu, gesehen)),
+          ablehnung: (grund) => `${einheit.name}, ${name}: ${grund}`,
+        })
+      }
+    />
+  );
+}

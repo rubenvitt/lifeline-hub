@@ -82,6 +82,16 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/zeichenGrenze',
+    namen: ['grenzeText', 'istZuLang'],
+    grund: 'Zählt Zeichen wie der Server, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'pages/lagekarte/taktischesZeichen',
+    namen: ['FACHAUFGABE_OPTIONS', 'ORGANISATION_OPTIONS'],
+    grund: 'Eine Liste der Fachaufgaben und Organisationen für Karte und Akte. Bleibt.',
+  },
+  {
     pfad: 'components/nurAnsicht',
     namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund'],
     grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',

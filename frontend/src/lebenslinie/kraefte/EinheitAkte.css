@@ -55,6 +55,26 @@
   overflow-wrap: anywhere;
 }
 
+/* Wie eine Angabe, ohne dass sich etwas ändern lässt. */
+.ll-akte-wert {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  column-gap: var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-wert > :last-child {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+/* Am Ende einer Klappe steht schon deren Linie. */
+.ll-akte .ll-klappe-inhalt > :is(.ll-angabe, .ll-akte-wert):last-child {
+  border-block-end: 0;
+}
+
 /* Nur ein Halt für den Fokus: Im Fuß stehen die Tasten, als gäbe es ihn nicht. */
 .ll-akte-verschieben {
   display: contents;
