@@ -212,9 +212,17 @@ function readBild(page: Page): Promise<Bild> {
       };
       const handVon = (e: Element) => e.closest<HTMLElement>('.ll')!.dataset.hand as 'maus';
 
-      // Ziele. Ein Modul der Ortszeile greift mit `::before` in die Lücke neben sich.
+      // Ziele. Ein Modul der Ortszeile greift mit `::before` in die Lücke neben sich, eine Einheit am
+      // Handy und der Kopf einer Klappe mit `::after` über ihren ganzen Block.
       const griff = (e: Element) => {
-        const r = e.getBoundingClientRect();
+        const nach = getComputedStyle(e, '::after');
+        const isBlock =
+          nach.content !== 'none' &&
+          nach.position === 'absolute' &&
+          [nach.top, nach.right, nach.bottom, nach.left].every((wert) => wert === '0px') &&
+          getComputedStyle(e).position === 'static';
+        const block = isBlock ? (e as HTMLElement).offsetParent : null;
+        const r = (block ?? e).getBoundingClientRect();
         const vor = getComputedStyle(e, '::before');
         const isGriff = vor.content !== 'none' && vor.position === 'absolute';
         const [links, rechts] = isGriff
@@ -287,6 +295,18 @@ function readBild(page: Page): Promise<Bild> {
         gruppenTeile.some((teil) => a.matches(teil) && b.matches(teil));
       const bedienbar =
         'a, button, input, select, textarea, summary, [role="radio"], [role="link"], [tabindex="0"]';
+      // Beim Rollen weicht die Ortszeile am Handy unter den Kopf. Bis sie ganz dasteht, ist ihr Abstand
+      // zu ihm so zufällig wie bei Rollendem; am Anfang der Seite steht sie immer ganz da.
+      const kopfUnten = document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom;
+      const isWeichend = (e: Element) => {
+        const ort = e.closest(ortszeile);
+        return (
+          !isAmAnfang &&
+          ort !== null &&
+          kopfUnten !== undefined &&
+          ort.getBoundingClientRect().top < kopfUnten - 1
+        );
+      };
       const ziele = [...document.querySelectorAll(bedienbar)]
         // Verweis und Zahl bleiben an der Maus Text in der Zeile (`lebenslinie/AGENTS.md`).
         .filter((e) => e.closest('.ll') && isDa(e))
@@ -299,11 +319,13 @@ function readBild(page: Page): Promise<Bild> {
           isAlt: !isNeu(e),
           kanten: kantenVon(e),
           streifen: streifenVon(e),
+          isWeichend: isWeichend(e),
         }));
       const paare: Bild['paare'] = [];
       ziele.forEach((a, i) => {
         for (const b of ziele.slice(i + 1)) {
           if ((a.isAlt && b.isAlt) || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+          if (a.isWeichend !== b.isWeichend) continue;
           const nurA = a.kanten.filter((k) => !b.kanten.some((l) => l.v === k.v));
           const nurB = b.kanten.filter((k) => !a.kanten.some((l) => l.v === k.v));
           if ([...nurA, ...nurB].some((k) => k.isSchwebend)) continue;

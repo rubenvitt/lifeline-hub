@@ -38,6 +38,8 @@ interface Seite {
   kopf?: string;
   unten?: string;
   hoehe?: number;
+  /** So weit ist die Seite gerollt. */
+  gerollt?: number;
 }
 
 const wurzel = (hand: HandLL, klasse: string, inhalt: string, stil = '') =>
@@ -53,6 +55,7 @@ async function stelle(
     kopf = '',
     unten = taste('Unten'),
     hoehe = 0,
+    gerollt = 0,
   }: Seite,
 ) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -73,8 +76,28 @@ async function stelle(
       </main>
       ${unten && wurzel(hand, 'll-rahmen-unten', unten)}
     </div>`);
+  await page.evaluate((y) => window.scrollTo(0, y), gerollt);
   return (await sammle(page, { hand, licht: 'tag', breite: 1280 })).befunde;
 }
+
+/** Die Ortszeile, 40 px unter dem Kopf. */
+const weichend = wurzel(
+  'handschuh',
+  'll-ort" data-klebt="',
+  taste('Ort'),
+  'top:52px;margin-top:-40px',
+);
+
+/** Zwei Blöcke, je 48 px hoch, mit einer kleinen Taste, deren `::after` den Block füllt. */
+const bloecke = (luecke: number) =>
+  `<style>.griff::after{content:'';position:absolute;inset:0}</style>` +
+  ['Eins', 'Zwei']
+    .map(
+      (text) =>
+        `<div style="position:relative;height:48px;margin-bottom:${luecke}px">` +
+        `<button class="griff" style="all:unset;height:20px">${text}</button></div>`,
+    )
+    .join('');
 
 const FAELLE: Record<string, [Seite, RegExp[]]> = {
   'eine ruhige Seite': [{ inhalt: reihe(8, taste('Öffnen') + taste('Abgeben')) }, []],
@@ -177,9 +200,24 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
     },
     [],
   ],
+  'Handschuh: Beim Rollen weicht die Ortszeile unter den Kopf': [
+    { hand: 'handschuh', davor: weichend, hoehe: 2000, gerollt: 60 },
+    [],
+  ],
+  'Handschuh: Am Anfang der Seite steht sie ganz da': [
+    { hand: 'handschuh', davor: weichend, hoehe: 2000 },
+    [/^Abstand .*„Kopf A“ neben .*„Ort“: -\d+(\.\d+)? statt 16$/],
+  ],
   'Handschuh: Die Ortszeile rollt mit und braucht Abstand zum Kopf': [
     { hand: 'handschuh', davor: wurzel('handschuh', 'll-ort', taste('Ort'), 'padding-top:4px') },
     [/^Abstand .*„Kopf A“ neben .*„Ort“: \d+ statt 16$/],
+  ],
+
+  // Eine Einheit am Handy: Die Taste ist so klein wie ihr Name, treffen lässt sich der Block um sie.
+  'Hand: Ein Name greift über seinen ganzen Block': [{ hand: 'hand', inhalt: bloecke(10) }, []],
+  'Hand: Zwei solche Blöcke, 4 px': [
+    { hand: 'hand', inhalt: bloecke(4) },
+    [/^Abstand .*„Eins“ neben .*„Zwei“: 4 statt 10$/],
   ],
 
   // Alte Teile behalten ihre Größe, nicht den Platz neben ihnen.
