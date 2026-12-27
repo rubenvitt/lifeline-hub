@@ -315,6 +315,41 @@ for (const u of [
     }
   });
 
+// Jede Fläche frisch geladen, in jedem Licht: Verschiebung, Maße und Kontraste, Fokusweg. Und ohne zu
+// rollen steht da, was als Nächstes zu tun ist. In vier Fällen maß die Tafel schon der Test darüber.
+const TAFEL_GEMESSEN = [
+  '390 hand tag',
+  '390 handschuh nacht',
+  '1280 handschuh tag',
+  '1440 maus daemmerung',
+];
+const FLAECHEN = {
+  Kräftetafel: { suche: () => '', taste: undefined },
+  Akte: { suche: () => `?einheit=${sanZug}`, taste: 'Rückmeldung eintragen' },
+  '„Einheit bilden“': { suche: () => '?bilden=neu', taste: 'Einheit bilden' },
+} as const;
+for (const mass of [
+  { breite: 1440, hand: 'maus' },
+  { breite: 1280, hand: 'handschuh' },
+  { breite: 390, hand: 'hand' },
+  { breite: 390, hand: 'handschuh' },
+] as const)
+  for (const licht of ['tag', 'daemmerung', 'nacht'] as const)
+    for (const [name, { suche, taste }] of Object.entries(FLAECHEN))
+      test(`${name} hält frisch geladen ihre Maße, der nächste Schritt steht im Bild: ${mass.breite}, ${mass.hand}, ${licht}`, async ({
+        page,
+      }) => {
+        const u: Umstaende = { ...mass, licht };
+        await ladeInUmstaenden(page, kraefte(einsatzId, `kraefteuebersicht${suche()}`), u);
+        await expectTreffbar(
+          taste
+            ? page.locator('.ll-akte-fuss').getByRole('button', { name: taste })
+            : page.locator('.ll-zuerst').getByRole('button').first(),
+        );
+        if (taste || !TAFEL_GEMESSEN.includes(`${u.breite} ${u.hand} ${licht}`))
+          await messeSeite(page, u, name);
+      });
+
 test('60 Einheiten: kurz, nur wo etwas fällig ist ganz; keine Zahl steht vor den Daten da', async ({
   page,
 }) => {
