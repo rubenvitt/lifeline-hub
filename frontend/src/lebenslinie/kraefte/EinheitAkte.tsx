@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
+import { einsatzKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { Einheit, EinheitEntlassungVorschau } from '../../api/types';
 import { useAktiveHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
 import { filterAktive, mittelDerEinheit, type FahrzeugImBaum } from '../../kraefte/kraeftebaumKern';
@@ -182,7 +184,7 @@ export function EinheitAkte({
   const materialSchritte = useMaterial({
     einsatzId,
     einheitId,
-    geladenAt: kraefte.materialQuery.dataUpdatedAt,
+    geladenAt: useServerStand([einsatzKeys.material(einsatzId)]),
     ausgaben,
     wege,
     onSenden: senden,

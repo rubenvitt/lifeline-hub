@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { vi } from 'vitest';
+import { einsatzKeys } from '../../api/queryKeys';
 import { alsEingabe } from '../../components/verbindungen';
 import type {
   Auftrag,
@@ -646,6 +647,36 @@ export const vergehe = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms)
 /** Was im Rahmen steht, weil die Akte es nicht mehr zeigen konnte. */
 export const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung')?.textContent ?? '';
 export const neuLaden = () => act(() => stand.client.invalidateQueries());
+
+const LISTEN = {
+  units: einsatzKeys.einheiten(7),
+  personnel: einsatzKeys.personal(7),
+  vehicles: einsatzKeys.fahrzeuge(7),
+  material: einsatzKeys.material(7),
+};
+/** Die Listen der Kräfte laden nicht mehr, bis jemand das Ergebnis ruft. Ohne `status` fehlt die Verbindung. */
+export const ladeNichts = (status?: number) => {
+  let isWeg = true;
+  server.use(
+    ...Object.keys(LISTEN).map((pfad) =>
+      http.get(`${API}/${pfad}`, () => {
+        if (!isWeg) return undefined;
+        return status ? HttpResponse.json({ error: 'x' }, { status }) : HttpResponse.error();
+      }),
+    ),
+  );
+  return () => {
+    isWeg = false;
+  };
+};
+/** Setzt die Listen am Gerät, wie es ein eigener Schritt an der Tafel tut. Vom Server kommt dabei nichts. */
+export const setzeLokal = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 5));
+    for (const queryKey of Object.values(LISTEN))
+      stand.client.setQueryData<unknown[]>(queryKey, (alt) => alt && [...alt]);
+    await new Promise((r) => setTimeout(r, 5));
+  });
 
 /** Klappt einen Teil der Akte auf; steht er schon offen, bleibt er es. */
 export const klappe = async (titel: string, in_?: HTMLElement) => {

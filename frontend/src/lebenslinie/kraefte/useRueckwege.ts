@@ -61,7 +61,7 @@ export interface Vorbehalt {
 
 /** Ein Stand, gegen den ein Rückweg geprüft wird; `undefined`, was es darin nicht gibt. */
 export interface GezeigterStand {
-  /** Von wann der älteste Teil davon ist. */
+  /** Von wann der älteste Teil davon ist, gerechnet nach dem, was der Server sagte (`useServerStand`). */
   geladenAt: number;
   einheit: (id: number) => Einheit | undefined;
   /** Wer die Einheit jetzt führt, auch solange die Tafel einen älteren Stand zeigt. */

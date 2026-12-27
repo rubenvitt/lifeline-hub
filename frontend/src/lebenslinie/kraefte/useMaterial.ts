@@ -10,6 +10,7 @@ import {
   updateDisposition,
 } from '../../api/einsatzMaterial';
 import { einsatzKeys } from '../../api/queryKeys';
+import { readServerStand } from '../../api/serverStand';
 import type {
   Einheit,
   EinsatzFahrzeug,
@@ -40,8 +41,8 @@ interface UngewisseAusgabe {
   menge: number;
   /** Mit ihr bucht der Server sie nur einmal. */
   clientId: string;
-  /** Von wann das Material war, als sie scheiterte. */
-  geladenAt: number | undefined;
+  /** Von wann das Material war, als sie scheiterte (`readServerStand`). */
+  geladenAt: number;
   /** Nur sie sieht den Hinweis, und nur ihr zweiter Druck nimmt die Kennung. */
   person: number | undefined;
 }
@@ -52,7 +53,7 @@ export type UngewisseAusgaben = ReadonlyMap<number, readonly UngewisseAusgabe[]>
 export interface MaterialAngaben {
   einsatzId: number;
   einheitId: number;
-  /** Von wann das Material ist, das dasteht. */
+  /** Von wann das Material ist, das dasteht (`useServerStand`). */
   geladenAt: number;
   ausgaben: readonly [UngewisseAusgaben, Dispatch<SetStateAction<UngewisseAusgaben>>];
   wege: Rueckwege;
@@ -86,8 +87,7 @@ export function useMaterial({
   const { run, laeuftAn, gruende } = useHandlung(wege, onSenden);
   const weg = materialWeg(einheitId);
   const key = einsatzKeys.material(einsatzId);
-  const readGeladenAt = () => queryClient.getQueryState(key)?.dataUpdatedAt;
-  /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. Neu geladen ist damit nichts. */
+  /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. */
   const set = (...neu: EinsatzMaterial[]) => {
     queryClient.setQueryData<EinsatzMaterial[]>(
       key,
@@ -96,7 +96,6 @@ export function useMaterial({
           ...alt.map((p) => neu.find((n) => n.id === p.id) ?? p),
           ...neu.filter((n) => !alt.some((p) => p.id === n.id)),
         ],
-      { updatedAt: readGeladenAt() },
     );
     void reload();
   };
@@ -324,7 +323,12 @@ export function useMaterial({
             await buche('issue', clientId).catch((e: unknown) => {
               const grund = toOhneAntwort(e);
               if (grund instanceof OhneAntwort) {
-                const versuch = { menge, clientId, geladenAt: readGeladenAt(), person };
+                const versuch = {
+                  menge,
+                  clientId,
+                  geladenAt: readServerStand(queryClient, key),
+                  person,
+                };
                 setUngewiss(p.id, (liste) => [...ohneDiese(liste), versuch]);
                 void reload(true);
               } else if (isAbgelehnt(grund)) setUngewiss(p.id, ohneDiese);
