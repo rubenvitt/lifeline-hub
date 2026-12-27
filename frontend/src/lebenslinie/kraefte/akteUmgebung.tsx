@@ -442,7 +442,8 @@ export const resetStand = () => {
           ? { ...x, ausgegeben: x.ausgegeben + (kind === 'issue' ? quantity : -quantity) }
           : x,
       );
-      return HttpResponse.json({}, { status: 201 });
+      const material = stand.material.find((x) => x.id === Number(params.id));
+      return HttpResponse.json({ movement: {}, material }, { status: 201 });
     }),
     http.post(`${API}/material/:id/split`, async ({ request, params }) => {
       const { menge, ...ort } = await note(request);

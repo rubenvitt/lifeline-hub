@@ -217,6 +217,15 @@ describe('Der Rückweg am Material', () => {
     expect(zuletzt()[1]).toMatchObject({ kind: 'return', quantity: 20 });
   });
 
+  it('geht am Ort, wenn jemand anders einen Teil davon wegnimmt', async () => {
+    renderSeite();
+    await ordneZu('feld', /^Feldbett/, 'San-Zug')(await akte());
+    await knopf('Zurücknehmen');
+    stand.material = stand.material.map((p) => (p.id === 44 ? { ...p, menge: 15 } : p));
+    await neuLaden();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+  });
+
   it('geht, wenn jemand anders den Posten weglegt', async () => {
     renderSeite();
     await waehle(await akte(), 'Trage', 'defekt');

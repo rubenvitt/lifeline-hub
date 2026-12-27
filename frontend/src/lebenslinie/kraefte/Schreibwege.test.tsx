@@ -1,9 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Einheit } from '../../api/types';
+import type { Einheit, Fahrzeug } from '../../api/types';
+import { server } from '../../test/server';
 import {
   akte,
+  API,
   clearStand,
   druecke,
   fahrzeug,
@@ -19,14 +22,15 @@ import {
   resetStand,
   stand,
   stop,
+  vergehe,
   verliereAntwort,
 } from './akteUmgebung';
 import { person } from './kraefteFixture';
 
 /*
  * Was mehrere Schreibwege der Akte gemeinsam betrifft: was nach einer verlorenen Antwort geschieht,
- * wann eine Ablehnung überholt ist, ob ein Zurücknehmen den alten Stand ganz herstellt, und was
- * gesperrt ist, solange an derselben Sache etwas läuft.
+ * wann eine Ablehnung überholt ist, wo es „Zurücknehmen“ gibt, und was gesperrt ist, solange an
+ * derselben Sache etwas läuft.
  */
 
 // Das Druckblatt steht hier nicht zur Prüfung; es nennte jede Einheit ein zweites Mal.
@@ -148,6 +152,60 @@ describe('Geht nur die Antwort verloren', () => {
     expect(kennungen()[1]).toBe(kennungen()[0]);
   });
 
+  /** Der Server bucht, aber die Antwort kommt nicht an. */
+  const verliereBuchung = () =>
+    verliereAntwort('material/41/movements', 'post', () => {
+      stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, ausgegeben: 20 } : m));
+    });
+
+  it('sagt es, solange das Feld offen ist, und danach ist dieselbe Menge eine neue Ausgabe', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliereBuchung();
+    await druecke('Übernehmen', a);
+    expect(
+      await within(a).findByText('20 ausgegeben, nur die Antwort kam nicht an.'),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(a).not.toHaveTextContent('nur die Antwort kam nicht an');
+    await gibAus(a);
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(kennungen()).toHaveLength(2));
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+  });
+
+  it('bucht ein zweiter Druck im offenen Feld auch dann nicht noch einmal', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliereBuchung();
+    await druecke('Übernehmen', a);
+    await within(a).findByText(/nur die Antwort kam nicht an/);
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(kennungen()).toHaveLength(2));
+    expect(kennungen()[1]).toBe(kennungen()[0]);
+  });
+
+  it('zählt der Beleg auch, wenn er erst nach dem Schließen kommt', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliereAntwort('material/41/movements', 'post');
+    await druecke('Übernehmen', a);
+    await within(a).findByRole('alert');
+    await userEvent.keyboard('{Escape}');
+    stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, ausgegeben: 20 } : m));
+    await neuLaden();
+    await waitFor(() =>
+      expect(a.querySelector('[data-posten="41"]')).toHaveTextContent('30 von 50 übrig'),
+    );
+    await gibAus(a);
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(kennungen()).toHaveLength(2));
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+  });
+
   it('ist eine andere Menge eine andere Ausgabe', async () => {
     renderSeite();
     const a = await akte();
@@ -207,7 +265,50 @@ describe('Legt die Akte jemanden an', () => {
   });
 });
 
+describe('Wer die Wahl mit Esc verlässt, während es läuft', () => {
+  it('bekommt sie nicht zurück, und was inzwischen gesucht ist, bleibt', async () => {
+    renderSeite();
+    const a = await akte();
+    await sucheKraft(a, 'Meier', /als Person anlegen$/);
+    const weiter = stop();
+    await ohne(a);
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
+    await userEvent.keyboard('{Escape}');
+    const feld = within(a).getByRole('textbox', { name: /^Person, Fahrzeug/ });
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'person');
+    weiter();
+    await steht('Meier', 'ohne Fahrzeug');
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    expect(within(a).queryByRole('button', { name: 'Zurück zur Suche' })).toBeNull();
+    expect(within(a).getByRole('textbox', { name: /^Person, Fahrzeug/ })).toHaveValue('person');
+  });
+});
+
 describe('Eine Ablehnung ist überholt, sobald an derselben Sache etwas gelingt', () => {
+  it('ein Teil eines Postens nimmt keine andere mit', async () => {
+    stand.material = [posten(45, 'Decke', { art: 'verbrauchsgut', menge: 20 })];
+    renderSeite();
+    const teile = async (a: HTMLElement, wohin: string) => {
+      await klappe('Material', a);
+      await druecke('Material zuordnen', a);
+      await druecke(/^Decke/, a);
+      const feld = within(a).getByRole('textbox', { name: 'Menge' });
+      await userEvent.clear(feld);
+      await userEvent.type(feld, '5');
+      await userEvent.click(within(a).getByRole('radio', { name: wohin }));
+    };
+    const a = await akte();
+    lehneAb('material/45/split', 'Dienst nicht erreichbar', 'post');
+    await teile(a, 'San-Zug');
+    await within(a).findByRole('alert');
+    const zwei = await geh(2, 'Betreuungsgruppe');
+    await waitFor(() => expect(imRahmen()).toContain('Decke nicht zugeordnet'));
+    await teile(zwei, 'Betreuungsgruppe');
+    await waitFor(() => expect(quittung()).toHaveTextContent('5 Decke → Betreuungsgruppe'));
+    expect(imRahmen()).toContain('Decke nicht zugeordnet');
+  });
+
   it('auch wenn die angelegte Person danach aus der Suche kommt', async () => {
     renderSeite();
     const a = await akte();
@@ -303,69 +404,78 @@ describe('Eine Ablehnung ist überholt, sobald an derselben Sache etwas gelingt'
   });
 });
 
-describe('Das Zurücknehmen stellt den alten Stand ganz her', () => {
-  const nimmFahrzeug = async (a: HTMLElement, name: string) => {
+describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor herstellt', () => {
+  const hole = async (a: HTMLElement, name: string) => {
     await sucheKraft(a, name.slice(-4), RegExp(`^${name}`));
     await druecke(`${name} zuordnen`, a);
     await screen.findByRole('group', { name });
   };
+  /** Quittiert ist es, zurück geht es nirgends. */
+  const ohneRueckweg = async (text: string) => {
+    await waitFor(() => expect(quittung()).toHaveTextContent(text));
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+  };
 
-  it('ein freies Fahrzeug gibt auch die mitgekommene Besatzung wieder frei', async () => {
+  it('nicht am freien Fahrzeug, dessen Besatzung mitkommt', async () => {
     renderSeite();
     const a = await akte();
     await sucheKraft(a, '99-9', RegExp(`^${FREI}`));
-    expect(satz(a)).toContain('Mit Person 5.');
+    expect(satz(a)).toContain('Mit Person 5. Lässt sich nicht zurücknehmen.');
     await druecke(`${FREI} zuordnen`, a);
     await steht('Person 5', FREI);
+    await ohneRueckweg(`${FREI} → San-Zug`);
+  });
+
+  it('am freien Fahrzeug ohne Besatzung schon', async () => {
+    stand.personal = stand.personal.filter((p) => p.id !== 5);
+    renderSeite();
+    const a = await akte();
+    await sucheKraft(a, '99-9', RegExp(`^${FREI}`));
+    expect(satz(a)).not.toContain('Lässt sich nicht zurücknehmen.');
+    await druecke(`${FREI} zuordnen`, a);
     await druecke('Zurücknehmen', a);
     await waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${FREI}`));
-    expect(personJetzt(5)).toEqual([null, 31]);
     expect(stand.fahrzeuge.find((f) => f.id === 31)!.einheit_id).toBeNull();
-    expect(screen.queryByRole('group', { name: FREI })).toBeNull();
   });
 
-  it('sagt, wer nicht zurückkam und warum', async () => {
+  it.each([
+    ['ohne Einheit', null],
+    ['aus der Einheit, die es holt', 1],
+  ])('nicht am Fahrzeug einer anderen Einheit, auf dem jemand %s sitzt', async (_, einheit) => {
+    stand.personal = [...stand.personal, { ...person(7, einheit), fahrzeug_id: 30 }];
     renderSeite();
     const a = await akte();
-    await nimmFahrzeug(a, FREI);
-    lehneAb('units/1/personnel/5', 'Dienst nicht erreichbar', 'delete');
-    await druecke('Zurücknehmen', a);
-    await waitFor(() =>
-      expect(quittung()).toHaveTextContent(
-        `${FREI} zurück, außer Person 5: Dienst nicht erreichbar`,
-      ),
-    );
+    await sucheKraft(a, '41-1', RegExp(`^${FREMD}`));
+    expect(satz(a)).toContain('Lässt sich nicht zurücknehmen.');
+    await druecke(`${FREMD} zuordnen`, a);
+    await screen.findByRole('group', { name: FREMD });
+    await ohneRueckweg(`${FREMD} → San-Zug`);
   });
 
-  it('gibt am Fahrzeug einer anderen Einheit jeder Person ihre Einheit zurück', async () => {
-    stand.personal = [
-      ...stand.personal,
-      { ...person(7, null), fahrzeug_id: 30 },
-      { ...person(8, 1), fahrzeug_id: 30 },
-    ];
-    renderSeite();
-    const a = await akte();
-    await nimmFahrzeug(a, FREMD);
-    await waitFor(() => expect(personJetzt(7)).toEqual([1, 30]));
-    await druecke('Zurücknehmen', a);
-    await waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${FREMD}`));
-    expect([6, 7, 8].map(personJetzt)).toEqual([
-      [2, 30],
-      [null, 30],
-      [1, 30],
-    ]);
-  });
-
-  it('setzt eine Person wieder auf ein Fahrzeug, das zu keiner Einheit gehört', async () => {
+  it('nicht für eine Person, die von einem Fahrzeug außerhalb ihrer Einheit absteigt', async () => {
     renderSeite();
     const a = await akte();
     await sucheKraft(a, 'person 5', /^Person 5/);
-    expect(satz(a)).toContain(`Steigt von ${FREI} ab.`);
+    expect(satz(a)).toContain(`Steigt von ${FREI} ab. Lässt sich nicht zurücknehmen.`);
     await ohne(a);
     await steht('Person 5', 'ohne Fahrzeug');
-    await druecke('Zurücknehmen', a);
-    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen: Person 5'));
-    expect(personJetzt(5)).toEqual([null, 31]);
+    await ohneRueckweg('Person 5 → San-Zug');
+  });
+
+  it('auch an ihrer Zeile in der Einheit steht es vorher da', async () => {
+    stand.personal = [{ ...person(1, 1), fahrzeug_id: 30 }, person(2, 1)];
+    renderSeite();
+    const a = await akte();
+    const zeile = (await knopf(/^Person 1 /, a)).closest('li')!;
+    expect(zeile).not.toHaveTextContent('Lässt sich nicht zurücknehmen.');
+    await druecke(/^Person 1 /, a);
+    expect(a.querySelector('[data-person="1"]')).toHaveTextContent(
+      'Lässt sich nicht zurücknehmen.',
+    );
+    await waehle(a, 'Person 1', `auf ${EINS}`);
+    await steht('Person 1', EINS);
+    await ohneRueckweg(`Person 1 → ${EINS}`);
   });
 
   it('bietet es nicht an, wo ein Fahrzeug den Bereitstellungsraum verlässt, und sagt es vorher', async () => {
@@ -382,30 +492,237 @@ describe('Das Zurücknehmen stellt den alten Stand ganz her', () => {
     expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
-  it('nennt bei „Alle auf eines“ den Grund je Person', async () => {
+  it('nicht für „Alle auf eines“', async () => {
     renderSeite();
     const a = await akte();
+    await druecke('Zuordnen', a);
+    expect(
+      await within(a).findByRole('radiogroup', { name: 'Alle 2 ohne Fahrzeug' }),
+    ).toHaveAccessibleDescription('Lässt sich nicht zurücknehmen.');
     await alleAuf(a);
     await steht('Person 2', EINS);
-    lehneAb('personnel/1/placement', 'Dienst nicht erreichbar', 'put');
+    await ohneRueckweg(`2 ohne Fahrzeug → ${EINS}`);
+  });
+
+  it('nicht am gelösten Fahrzeug, auf dem jemand ohne Einheit sitzt', async () => {
+    stand.personal = [...stand.personal, { ...person(7, null), fahrzeug_id: 20 }];
+    renderSeite();
+    const a = await akte();
+    const eins = await screen.findByRole('group', { name: EINS });
+    await waitFor(() => expect(eins).toHaveTextContent('Lässt sich nicht zurücknehmen.'));
+    expect(screen.getByRole('group', { name: 'Musterstadt 83-2' })).not.toHaveTextContent(
+      'Lässt sich nicht zurücknehmen.',
+    );
+    await druecke('Fahrzeug aus der Einheit', eins);
+    await waitFor(() => expect(within(a).queryByRole('group', { name: EINS })).toBeNull());
+    await ohneRueckweg(`${EINS} → nicht eingeteilt`);
+  });
+
+  it('nicht für jemanden aus dem Stamm und nicht für neu Angelegte', async () => {
+    stand.stammFahrzeuge = [
+      { id: 60, funkrufname: 'Akkon 1', dienststatus: 'in_dienst' } as unknown as Fahrzeug,
+    ];
+    renderSeite();
+    const a = await akte();
+    await sucheKraft(a, 'Akkon', /^Akkon 1/);
+    expect(satz(a)).toContain('Lässt sich nicht zurücknehmen.');
+    await sucheKraft(a, 'Meier', /als Person anlegen$/);
+    expect(satz(a)).toContain('Lässt sich nicht zurücknehmen.');
+    await ohne(a);
+    await steht('Meier', 'ohne Fahrzeug');
+    await ohneRueckweg('Meier → San-Zug');
+  });
+
+  it('nicht für den Teil eines Postens, für den ganzen schon', async () => {
+    stand.material = [posten(45, 'Decke', { art: 'verbrauchsgut', menge: 20 })];
+    renderSeite();
+    const a = await akte();
+    await klappe('Material', a);
+    await druecke('Material zuordnen', a);
+    await druecke(/^Decke/, a);
+    expect(satz(a)).not.toContain('Lässt sich nicht zurücknehmen.');
+    const feld = within(a).getByRole('textbox', { name: 'Menge' });
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '5');
+    expect(satz(a)).toContain('Lässt sich nicht zurücknehmen.');
+  });
+
+  it('nicht für neu angelegtes Material und nicht für eine neue Sprechgruppe', async () => {
+    renderSeite();
+    const a = await akte();
+    await klappe('Material', a);
+    await druecke('Material zuordnen', a);
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Material suchen' }), 'Spende');
+    await druecke(/^„Spende“ anlegen/, a);
+    expect(satz(a)).toContain('Lässt sich nicht zurücknehmen.');
+    await druecke('Fertig', a);
+    await klappe('Funk', a);
+    await druecke('Sprechgruppe zuordnen', a);
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Sprechgruppe suchen' }), '777');
+    expect(await knopf('„TMO 777“ anlegen', a)).toHaveAccessibleDescription(
+      /Lässt sich nicht zurücknehmen\.$/,
+    );
+    await druecke('„TMO 777“ anlegen', a);
+    await knopf('777 lösen', a);
+    await ohneRueckweg('777 zugeordnet');
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'sitzt jemand anders darauf',
+      () => {
+        stand.personal = stand.personal.map((p) => (p.id === 1 ? { ...p, fahrzeug_id: 30 } : p));
+      },
+    ],
+    [
+      'ist jemand davon abgestiegen',
+      () => {
+        stand.personal = stand.personal.map((p) => (p.id === 6 ? { ...p, fahrzeug_id: null } : p));
+      },
+    ],
+    ['führt eine mitgekommene Person die Einheit', () => setze({ fuehrer_id: 6 })],
+    [
+      'steht das Fahrzeug in einem Raum',
+      () => {
+        stand.fahrzeuge = stand.fahrzeuge.map((f) =>
+          f.id === 30 ? { ...f, aktueller_br_id: 3 } : f,
+        );
+      },
+    ],
+  ])('geht weg am geholten Fahrzeug: Inzwischen %s', async (_, tu) => {
+    renderSeite();
+    const a = await akte();
+    await hole(a, FREMD);
+    await knopf('Zurücknehmen', a);
+    tu();
+    await neuLaden();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+  });
+
+  it('geht weg am gelösten Fahrzeug, sobald es in einem Raum steht', async () => {
+    renderSeite();
+    const a = await akte();
+    await druecke('Fahrzeug aus der Einheit', await screen.findByRole('group', { name: EINS }));
+    await knopf('Zurücknehmen', a);
+    stand.fahrzeuge = stand.fahrzeuge.map((f) => (f.id === 20 ? { ...f, aktueller_br_id: 3 } : f));
+    await neuLaden();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+  });
+
+  it('geht weg an der Person, sobald sie ihre neue Einheit führt', async () => {
+    renderSeite();
+    const a = await akte();
+    await sucheKraft(a, 'person 6', /^Person 6/);
+    await ohne(a);
+    await steht('Person 6', 'ohne Fahrzeug');
+    await knopf('Zurücknehmen', a);
+    setze({ fuehrer_id: 6 });
+    await neuLaden();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+  });
+
+  it('geht weg, wenn der Server den Schritt anders ausführte', async () => {
+    renderSeite();
+    const a = await akte();
+    await sucheKraft(a, '41-1', RegExp(`^${FREMD}`));
+    // Person 6 bleibt, wo sie war: Gerade macht sie jemand zum Führer der Betreuungsgruppe.
+    setze({ fuehrer_id: 6 }, 2);
+    await druecke(`${FREMD} zuordnen`, a);
+    await waitFor(() => expect(quittung()).toHaveTextContent(`${FREMD} → San-Zug`));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
+    expect(personJetzt(6)).toEqual([2, 30]);
+  });
+
+  it('gilt als zurückgenommen, wenn nur die Antwort verloren ging', async () => {
+    renderSeite();
+    const a = await akte();
+    await hole(a, FREMD);
+    await knopf('Zurücknehmen', a);
+    verliereAntwort('units/2/vehicles/30', 'put', () => {
+      stand.fahrzeuge = stand.fahrzeuge.map((f) => (f.id === 30 ? { ...f, einheit_id: 2 } : f));
+      stand.personal = stand.personal.map((p) => (p.id === 6 ? { ...p, einheit_id: 2 } : p));
+    });
     await druecke('Zurücknehmen', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${FREMD}`));
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(alarme()).toEqual([]);
+  });
+
+  it('bleibt mit dem Grund stehen, wenn der Server es nicht tat', async () => {
+    renderSeite();
+    const a = await akte();
+    await hole(a, FREMD);
+    await knopf('Zurücknehmen', a);
+    verliereAntwort('units/2/vehicles/30', 'put');
+    await druecke('Zurücknehmen', a);
+    expect(await within(a).findByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    await druecke('Zurücknehmen', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${FREMD}`));
+    expect(personJetzt(6)).toEqual([2, 30]);
+  });
+});
+
+describe('Die Sperre endet mit der Antwort, nicht mit dem Nachladen', () => {
+  const NIE = () => new Promise<never>(() => {});
+
+  it('nach einer Ausgabe', async () => {
+    renderSeite();
+    const a = await akte();
+    await klappe('Material', a);
+    await druecke(/^Wolldecke ausgeben/, a);
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Wolldecke ausgeben' }), '20');
+    server.use(http.get(`${API}/material`, NIE));
+    await druecke('Übernehmen', a);
+    expect(await knopf(/^Trage /, a)).not.toHaveAttribute('aria-disabled');
     await waitFor(() =>
-      expect(quittung()).toHaveTextContent(
-        'Zurückgenommen, außer Person 1: Dienst nicht erreichbar',
-      ),
+      expect(a.querySelector('[data-posten="41"]')).toHaveTextContent('30 von 50 übrig'),
     );
   });
 
-  it('nennt den Grund auch, wenn niemand zurückkam', async () => {
+  it.each<[string, string, string, (a: HTMLElement) => Promise<void>]>([
+    [
+      'der Besatzung',
+      'personnel',
+      'put personnel/1/placement',
+      (a) => waehle(a, 'Person 1', `auf ${EINS}`),
+    ],
+    [
+      'dem Material',
+      'material',
+      'patch material/40',
+      async (a) => {
+        await klappe('Material', a);
+        await waehle(a, 'Trage', 'defekt');
+      },
+    ],
+    [
+      'einer Angabe',
+      'units',
+      'patch units/1',
+      async (a) => {
+        await klappe('Funk', a);
+        await druecke(/^Funkrufname/, a);
+        await userEvent.type(within(a).getByRole('textbox', { name: 'Funkrufname' }), 'x{Enter}');
+      },
+    ],
+  ])('nach einem Konflikt an %s spätestens nach zwei Sekunden', async (_, liste, ziel, tu) => {
+    const [methode, pfad] = ziel.split(' ') as ['put' | 'patch', string];
     renderSeite();
     const a = await akte();
-    await alleAuf(a);
-    await steht('Person 2', EINS);
-    for (const id of [1, 2]) lehneAb(`personnel/${id}/placement`, 'Dienst nicht erreichbar', 'put');
-    await druecke('Zurücknehmen', a);
-    expect(await within(a).findByRole('alert')).toHaveTextContent(
-      'Nicht zurückgenommen: Dienst nicht erreichbar',
+    await waitFor(() => expect(stand.client.isFetching()).toBe(0));
+    server.use(
+      http[methode](`${API}/${pfad}`, () =>
+        HttpResponse.json({ error: 'anders gemeldet', grund: 'veraltet' }, { status: 409 }),
+      ),
+      http.get(`${API}/${liste}`, NIE),
     );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await tu(a);
+    expect(alarme(a)).toEqual([]);
+    await vergehe(2000);
+    expect(alarme(a)).toEqual([expect.stringContaining('anders gemeldet')]);
+    expect([...a.querySelectorAll('[aria-busy="true"]')]).toEqual([]);
   });
 });
 

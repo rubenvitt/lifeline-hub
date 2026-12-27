@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, isVeraltet } from '../../api/client';
+import { ApiError, isVeraltet, NetzFehler } from '../../api/client';
 import {
   bucheMaterialBewegung,
   disponiereAdhoc,
@@ -25,6 +25,7 @@ import {
 import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
 import { useQuittung } from '../bausteine';
+import { readFrisch } from './readFrisch';
 import type { Senden } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { useReload } from './useReload';
@@ -77,11 +78,8 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
     text: (p: EinsatzMaterial) => string,
   ) => {
     if (!isVeraltet(e)) throw e;
-    const frisch = await queryClient.fetchQuery({
-      queryKey: key,
-      queryFn: () => listEinsatzMaterial(einsatzId),
-      staleTime: 0,
-    });
+    const alle = { queryKey: key, queryFn: () => listEinsatzMaterial(einsatzId) };
+    const frisch = await readFrisch(queryClient, alle, e);
     const p = frisch.find((x) => x.id === id);
     if (p && isGewollt(p)) return;
     throw new ApiError(409, p ? `inzwischen ${text(p)}` : 'inzwischen nicht im Einsatz');
@@ -126,10 +124,11 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         );
         set(antwort);
         const beleg = antwort.status_ruecknahme;
-        if (!beleg) return;
+        if (beleg?.status !== status) return;
         wege.add(weg, {
           text: `${p.bezeichnung}: ${materialStatus[p.status].label} → ${materialStatus[status].label}`,
           gilt: ({ material }) => !material || material(p.id)?.status === status,
+          davor: ({ material }) => material?.(p.id)?.status === p.status,
           sachen: sachenVon(p),
           betrifft: [sacheVon(p, 'status')],
           zuruecknehmen: async () =>
@@ -152,8 +151,11 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
       updateDisposition(einsatzId, p.id, ortPatch(nach, gesehen) ?? {}, {
         erwartet: { ort: ortSpalten(gesehen) },
       });
+    const text = `${p.bezeichnung} → ${zielText}`;
     try {
-      set(await move(ziel, von));
+      const antwort = await move(ziel, von);
+      set(antwort);
+      if (!isDort(antwort, ziel)) return melde({ text });
     } catch (e) {
       await check(
         e,
@@ -163,12 +165,14 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
       );
       return;
     }
+    const isAn = (x: EinsatzMaterial | undefined, ort: MaterialOrtRef | null) =>
+      x !== undefined && isDort(x, ort);
     wege.add(weg, {
-      text: `${p.bezeichnung} → ${zielText}`,
-      gilt: ({ material }) => {
-        const jetzt = material?.(p.id);
-        return !material || (jetzt !== undefined && isDort(jetzt, ziel));
-      },
+      text,
+      // Nahm jemand einen Teil davon weg, käme nicht mehr alles zurück.
+      gilt: ({ material }) =>
+        !material || (isAn(material(p.id), ziel) && material(p.id)?.menge === p.menge),
+      davor: ({ material }) => isAn(material?.(p.id), von),
       sachen: sachenVon(p),
       betrifft: [sacheVon(p, 'ort')],
       zuruecknehmen: async () => set(await move(von, ziel)),
@@ -184,12 +188,27 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
     loese: (p: EinsatzMaterial) =>
       tu(p, 'ort', `${p.bezeichnung} nicht gelöst`, () => setOrt(p, null, 'ohne Ort')),
     /** Holt den Posten oder einen Teil davon an einen Ort der Einheit. */
-    zuordnen: (p: EinsatzMaterial, menge: number, { ort, text }: MaterialZiel) =>
-      tu(p, 'ort', `${p.bezeichnung} nicht zugeordnet`, async () => {
-        if (menge === p.menge) return setOrt(p, ort, text);
-        set(...(await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)))));
-        melde({ text: `${menge} ${p.bezeichnung} → ${text}` });
-      }),
+    zuordnen: (p: EinsatzMaterial, menge: number, { ort, text }: MaterialZiel) => {
+      // Ein Teil ist nicht der Posten: Was an ihm oder für eine andere Einheit scheiterte, bleibt stehen.
+      const teil = `${sacheVon(p, 'ort')}-teil-${einheitId}`;
+      const isGanz = menge === p.menge;
+      let betrifft = [isGanz ? sacheVon(p, 'ort') : teil];
+      return run({
+        vorgang: sacheVon(p, 'ort'),
+        sachen: sachenVon(p),
+        betrifft: () => betrifft,
+        send: async () => {
+          if (isGanz) {
+            await setOrt(p, ort, text);
+            betrifft = [...betrifft, teil];
+            return;
+          }
+          set(...(await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)))));
+          melde({ text: `${menge} ${p.bezeichnung} → ${text}` });
+        },
+        scheitert: `${p.bezeichnung} nicht zugeordnet`,
+      });
+    },
     create: (
       { bezeichnung, art, menge }: { bezeichnung: string; art: MaterialArt; menge: number },
       { ort, text }: MaterialZiel,
@@ -216,8 +235,12 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
      * zweite Druck mit derselben `clientId` nicht noch einmal; der Server erkennt sie wieder.
      */
     issue: async (p: EinsatzMaterial, menge: number, clientId: string) => {
-      const buche = (kind: 'issue' | 'return', client_id: string) =>
-        bucheMaterialBewegung(einsatzId, p.id, { kind, quantity: menge, client_id });
+      const buche = async (kind: 'issue' | 'return', client_id: string) => {
+        const body = { kind, quantity: menge, client_id };
+        const { material } = await bucheMaterialBewegung(einsatzId, p.id, body);
+        set(material);
+        return material;
+      };
       const sachen = sachenVon(p);
       const betrifft = [sacheVon(p, 'ausgabe')];
       await onSenden({
@@ -225,19 +248,20 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         betrifft: () => betrifft,
         send: () =>
           wege.track(sachen, async () => {
-            await buche('issue', clientId);
-            await reload();
+            const danach = await buche('issue', clientId).catch((e: unknown) => {
+              // Ob sie ankam, zeigt der neue Stand.
+              if (e instanceof NetzFehler) void reload();
+              throw e;
+            });
             const zurueckId = neueClientId();
             wege.add(weg, {
               text: `${menge} ${p.bezeichnung} ausgegeben`,
               // Zurück geht eine Menge, kein Stand: Was andere dazwischen buchen, bleibt.
-              gilt: () => true,
+              gilt: ({ material }) => !material || (material(p.id)?.ausgegeben ?? 0) >= menge,
+              davor: ({ material }) => material?.(p.id)?.ausgegeben === danach.ausgegeben - menge,
               sachen,
               betrifft,
-              zuruecknehmen: async () => {
-                await buche('return', zurueckId);
-                void reload();
-              },
+              zuruecknehmen: async () => void (await buche('return', zurueckId)),
             });
           }),
         ablehnung: (grund) => `${p.bezeichnung} nicht ausgegeben: ${grund}`,

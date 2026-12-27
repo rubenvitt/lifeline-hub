@@ -26,6 +26,7 @@ import type { Senden } from './useFormular';
 import { useKeepFocus } from './useKeepFocus';
 import type { MaterialSchritte, MaterialZiel } from './useMaterial';
 import { materialWeg, type Rueckwege } from './useRueckwege';
+import { ENDGUELTIG } from './zuordnen';
 import './AkteZuordnen.css';
 
 interface AkteMaterialProps {
@@ -78,17 +79,28 @@ function Posten({
 }) {
   const rest = restVon(p);
   const laeuft = schritte.isBelegt(p);
+  const [isOffen, setIsOffen] = useState(false);
   /**
    * Je Menge eine Kennung, bis eine Ausgabe gelingt: Ein zweiter Versuch ist dieselbe Ausgabe, auch wenn
-   * das Feld dazwischen zuging.
+   * das Feld dazwischen zuging. `davor` war ausgegeben, als der erste begann.
    */
-  const kennungen = useRef(new Map<number, string>());
+  const [versuche, setVersuche] = useState<ReadonlyMap<number, { id: string; davor: number }>>(
+    new Map(),
+  );
+  // Stieg es seither um die Menge, kam nur die Antwort nicht an. Ist das Feld zu, ist die nächste
+  // Ausgabe dann eine neue.
+  const isGebucht = ([menge, { davor }]: [number, { davor: number }]) =>
+    p.ausgegeben >= davor + menge;
+  const gebucht = laeuft ? undefined : [...versuche].find(isGebucht);
+  if (gebucht && !isOffen) setVersuche(new Map([...versuche].filter((v) => !isGebucht(v))));
   const issue = async (menge: number) => {
-    const clientId = kennungen.current.get(menge) ?? neueClientId();
-    kennungen.current.set(menge, clientId);
-    await schritte.issue(p, menge, clientId);
-    kennungen.current.clear();
+    const versuch = versuche.get(menge) ?? { id: neueClientId(), davor: p.ausgegeben };
+    setVersuche(new Map(versuche).set(menge, versuch));
+    await schritte.issue(p, menge, versuch.id);
+    setVersuche(new Map());
   };
+  const isMenge = (menge: number | null) =>
+    menge !== null && (menge <= rest || versuche.has(menge));
   return (
     <li data-posten={p.id}>
       <Angabe
@@ -109,15 +121,17 @@ function Posten({
           else await schritte.setStatus(p, neu as EinsatzMaterial['status']);
         }}
       />
-      {rest > 0 && (
+      {(rest > 0 || isOffen) && (
         <Angabe
           name={`${p.bezeichnung} ausgeben`}
           wert={null}
           anzeige="Menge eintragen"
           gesperrt={gesperrt}
           laeuft={laeuft}
-          pruefe={(neu) => (toMenge(neu, rest) ? undefined : `Eine Zahl von 1 bis ${rest}`)}
-          onUebernehmen={(neu) => issue(toMenge(neu, rest)!)}
+          hinweis={gebucht && `${gebucht[0]} ausgegeben, nur die Antwort kam nicht an.`}
+          onOffen={setIsOffen}
+          pruefe={(neu) => (isMenge(toMenge(neu)) ? undefined : `Eine Zahl von 1 bis ${rest}`)}
+          onUebernehmen={(neu) => issue(toMenge(neu)!)}
         />
       )}
     </li>
@@ -187,6 +201,13 @@ function MaterialZuordnen({
     const isMoeglich =
       menge !== null && (!posten || menge === posten.menge || menge <= hoechsteTeilmenge(posten));
     const orte = moeglich(posten);
+    const isTeil = posten !== undefined && menge !== null && menge < posten.menge;
+    const folge = [
+      posten && ortVon(posten) && `${name} kommt von ${wo(posten)}.`,
+      (isNeu || isTeil) && ENDGUELTIG,
+    ]
+      .filter(Boolean)
+      .join(' ');
     const tu = async (ziel: MaterialZiel) => {
       if (!isMoeglich || weg) return;
       const ging = posten
@@ -198,9 +219,7 @@ function MaterialZuordnen({
     };
     return (
       <div ref={flaeche} className="ll-zuordnen" data-dran>
-        {posten && ortVon(posten) && (
-          <p className="ll-akte-satz">{`${name} kommt von ${wo(posten)}.`}</p>
-        )}
+        {folge && <p className="ll-akte-satz">{folge}</p>}
         {isNeu && (
           <Wahl
             name={`Was ist ${name}?`}
