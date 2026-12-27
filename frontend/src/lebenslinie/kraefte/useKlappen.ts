@@ -23,6 +23,9 @@ const ANFANG: Stand = {
 /** Ab hier hat jemand die Liste in der Hand: Die Vorgabe ändert nichts mehr. */
 const hold = (s: Stand): Stand => (s.vorgabe === 'vorlaeufig' ? { ...s, vorgabe: 'fest' } : s);
 
+const isInTafel = (ziel: EventTarget | null) =>
+  ziel instanceof Element && ziel.closest('.ll-kraefte') !== null;
+
 /** Offen, und nicht nur für die Suche. */
 const withOffen = (s: Stand, key: string): Stand => ({
   ...s,
@@ -36,13 +39,14 @@ const withOffen = (s: Stand, key: string): Stand => ({
  * geht einer von Hand, durch die Suche oder weil die gewählte Einheit darin steht.
  *
  * Steht die Tafel schon, während eine Liste noch lädt, gilt die Vorgabe noch einmal, sobald alles da
- * ist. Rollt, klappt, sucht oder öffnet vorher jemand etwas, bleibt es, wie es ist.
+ * ist. Rollt, tippt, klappt, sucht, fragt oder öffnet vorher jemand etwas, bleibt es, wie es ist.
  */
 export function useKlappen({
   vorgabe,
   isVollstaendig,
   gewaehlt,
   hasAkte,
+  hasFrage,
 }: {
   /** `null`, solange die Tafel noch lädt. */
   vorgabe: readonly string[] | null;
@@ -52,12 +56,15 @@ export function useKlappen({
   gewaehlt: string | null;
   /** Im Seitenplatz steht etwas. */
   hasAkte: boolean;
+  /** Eine Frage ist gewählt, etwa „ohne Auftrag“. */
+  hasFrage: boolean;
 }) {
   const [stand, setStand] = useState<Stand>(ANFANG);
 
   // Alles in einem Stand: Verwirft React ein Zeichnen, gilt die Vorgabe beim nächsten noch.
   let neu = stand;
   if (hasAkte !== neu.hasAkte) neu = { ...(neu.hasAkte === null ? neu : hold(neu)), hasAkte };
+  if (hasFrage) neu = hold(neu);
   if (vorgabe && neu.vorgabe === 'fehlt')
     neu = {
       ...neu,
@@ -77,9 +84,17 @@ export function useKlappen({
   const isVorlaeufig = neu.vorgabe === 'vorlaeufig';
   useEffect(() => {
     if (!isVorlaeufig) return;
-    const handleScroll = () => setStand(hold);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const holdNow = () => setStand(hold);
+    const holdInTafel = ({ target }: Event) => isInTafel(target) && holdNow();
+    if (window.scrollY > 0 || isInTafel(document.activeElement)) return holdNow();
+    window.addEventListener('scroll', holdNow, { passive: true });
+    document.addEventListener('pointerdown', holdInTafel, { passive: true });
+    document.addEventListener('focusin', holdInTafel);
+    return () => {
+      window.removeEventListener('scroll', holdNow);
+      document.removeEventListener('pointerdown', holdInTafel);
+      document.removeEventListener('focusin', holdInTafel);
+    };
   }, [isVorlaeufig]);
 
   const open = useCallback((key: string) => setStand((s) => withOffen(hold(s), key)), []);

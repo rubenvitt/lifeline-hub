@@ -405,6 +405,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         : null,
     isVollstaendig: isVollstaendig && gehalten.wartend === 0,
     hasAkte: isFormular || gewaehlt !== null,
+    hasFrage: frage.size > 0,
     gewaehlt: markiert === null ? null : spalteVonEinheit(gezeigt, markiert),
   });
   const { offen: offeneKlappen, isGesetzt: hatKlappen, open: openKlappe } = klappen;

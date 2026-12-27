@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { testZeile } from '../../kraefte/meldebild/testZeile';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { Tafel, TafelSpalte } from '../../kraefte/tafel/tafelKern';
@@ -173,11 +173,17 @@ describe('useKlappen', () => {
     gewaehlt?: string | null;
     isVollstaendig?: boolean;
     hasAkte?: boolean;
+    hasFrage?: boolean;
   }
   const renderKlappen = (initialProps: Eingabe) =>
     renderHook(
-      ({ gewaehlt = null, isVollstaendig = true, hasAkte = false, ...p }: Eingabe) =>
-        useKlappen({ ...p, gewaehlt, isVollstaendig, hasAkte }),
+      ({
+        gewaehlt = null,
+        isVollstaendig = true,
+        hasAkte = false,
+        hasFrage = false,
+        ...p
+      }: Eingabe) => useKlappen({ ...p, gewaehlt, isVollstaendig, hasAkte, hasFrage }),
       { initialProps, wrapper: StrictMode },
     );
   const start = (vorgabe: string[] | null, gewaehlt: string | null = null) =>
@@ -260,6 +266,41 @@ describe('useKlappen', () => {
       act(() => griff(k.result.current));
       k.rerender({ vorgabe: ['sp-2'] });
       expect(offen(k)).toEqual(soll);
+    });
+
+    it('nicht mehr, wenn inzwischen ein Finger oder der Fokus auf der Tafel steht', () => {
+      document.body.innerHTML =
+        '<div class="ll-kraefte"><button>innen</button></div><button>außen</button>';
+      const [innen, aussen] = document.querySelectorAll('button');
+      const nach = (tu: () => void) => {
+        const k = spaet();
+        act(tu);
+        k.rerender({ vorgabe: ['sp-2'] });
+        k.unmount();
+        return offen(k);
+      };
+      const finger = (wo: Element) => () =>
+        void wo.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(nach(finger(innen))).toEqual(['ohne']);
+      expect(nach(() => innen.focus())).toEqual(['ohne']);
+      innen.blur();
+      expect(nach(finger(aussen))).toEqual(['sp-2']);
+      expect(nach(() => aussen.focus())).toEqual(['sp-2']);
+      // Stand er schon dort, bevor es etwas aufzuklappen gab, zählt es genauso.
+      innen.focus();
+      expect(nach(() => undefined)).toEqual(['ohne']);
+      document.body.innerHTML = '';
+    });
+
+    it('nicht mehr, wenn schon gerollt ist oder eine Frage gewählt', () => {
+      vi.stubGlobal('scrollY', 240);
+      const gerollt = spaet();
+      vi.unstubAllGlobals();
+      gerollt.rerender({ vorgabe: ['sp-2'] });
+      expect(offen(gerollt)).toEqual(['ohne']);
+      const gefragt = renderKlappen({ vorgabe: ['ohne'], isVollstaendig: false, hasFrage: true });
+      gefragt.rerender({ vorgabe: ['sp-2'] });
+      expect(offen(gefragt)).toEqual(['ohne']);
     });
 
     it('nicht mehr, wenn inzwischen jemand eine Akte geöffnet hat', () => {
