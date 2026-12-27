@@ -42,7 +42,15 @@ import { format, resolveConfig } from 'prettier';
 const frontend = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Die erzeugte Datei, relativ zu diesem Skript aufgelöst. */
-export const ZIEL = join(frontend, '..', 'src', 'freies_zeichen', 'zeichen_werte.json');
+export const ZIEL = join(
+  frontend,
+  '..',
+  'crates',
+  'lifeline-fachmodule',
+  'src',
+  'freies_zeichen',
+  'zeichen_werte.json',
+);
 
 const sortiert = (werte) => [...werte].sort();
 

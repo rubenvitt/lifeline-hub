@@ -31,6 +31,8 @@ const werteliste = JSON.parse(
       '..',
       '..',
       '..',
+      'crates',
+      'lifeline-fachmodule',
       'src',
       'freies_zeichen',
       'zeichen_werte.json',

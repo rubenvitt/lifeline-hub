@@ -17,7 +17,14 @@ import { ZUSATZ } from './fachobjektZeichen';
 const hier = dirname(fileURLToPath(import.meta.url));
 const frontend = join(hier, '..', '..');
 const repo = join(frontend, '..');
-const werteliste = join(repo, 'src', 'freies_zeichen', 'zeichen_werte.json');
+const werteliste = join(
+  repo,
+  'crates',
+  'lifeline-fachmodule',
+  'src',
+  'freies_zeichen',
+  'zeichen_werte.json',
+);
 
 type Feld = { form: string; werte?: string[]; schluessel?: string[]; marke?: string };
 type Art = { felder: Record<string, Feld>; pflicht: string[] };

@@ -118,7 +118,10 @@ describe('modulRegistry', () => {
   it('MODUL_KEYS folgt der Registry und dem Backend (`crates/lifeline-fachmodule/src/einsatz/modul.rs`)', () => {
     expect(modulRegistry.map((m) => m.key)).toEqual([...MODUL_KEYS]);
     const quelle = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../crates/lifeline-fachmodule/src/einsatz/modul.rs'),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../crates/lifeline-fachmodule/src/einsatz/modul.rs',
+      ),
       'utf8',
     );
     const block = /pub const MODUL_KEYS: \[&str; \d+\] = \[([\s\S]*?)\];/.exec(quelle);
