@@ -1,3 +1,9 @@
+## [1.0.0-alpha.266](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.265...v1.0.0-alpha.266) (2026-12-27)
+
+### Allgemein
+
+Dieses Release enthält ausschließlich interne Verbesserungen an der Qualitätssicherung. Für Bedienung, Funktionsumfang und Betrieb von Lifeline Hub ergeben sich keine Änderungen.
+
 ## [1.0.0-alpha.265](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.264...v1.0.0-alpha.265) (2026-12-26)
 
 ### Wichtige Änderungen
