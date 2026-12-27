@@ -26,6 +26,7 @@ import {
 import { blockId, einheitZeileId } from './sprungziele';
 import type { Vorbehalt } from './useRueckwege';
 import { VorbehaltZeile } from './VorbehaltZeile';
+import type { ZielAngaben } from './zielAngaben';
 import type { VerschiebeSchritt, VerschiebeZiele } from './verschiebeZiele';
 import '../bausteine/NurVorlesen.css';
 import './EinheitBlock.css';
@@ -61,6 +62,7 @@ export interface BlockLage {
   /** Solange jemand wählt, wohin eine Einheit kommt: Ein Druck auf einen Block setzt sie darunter. */
   zielwahl: {
     ziele: VerschiebeZiele;
+    angaben: ZielAngaben;
     /** An der Einheit läuft noch ein Schritt: So lange nimmt kein Ziel etwas an. */
     laeuft: boolean;
     onZiel: (schritt: VerschiebeSchritt) => void;

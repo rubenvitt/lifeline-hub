@@ -91,6 +91,7 @@ import { useVerschieben } from './useVerschieben';
 import { SPRUNG_ANGABEN } from './useAkteSprung';
 import { buildZiele, type VerschiebeSchritt } from './verschiebeZiele';
 import { zuerstZeilen } from './zuerstZeilen';
+import { buildZielAngaben } from './zielAngaben';
 import './KraefteSeite.css';
 
 /**
@@ -447,6 +448,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     onVorbehaltZu: (id) => wege.closeVorbehalt(einheitWeg(id)),
     zielwahl: zielwahlZiele && {
       ziele: zielwahlZiele,
+      angaben: buildZielAngaben(gehalten.tafel, lage.personalBekannt),
       laeuft: zielwahlVon !== null && isBelegt(einheitWeg(zielwahlVon)),
       onZiel: tapZiel,
     },

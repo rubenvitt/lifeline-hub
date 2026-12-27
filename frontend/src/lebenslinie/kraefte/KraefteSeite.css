@@ -146,6 +146,14 @@
   gap: calc(var(--ll-b) * 0.8);
 }
 
+/* Am Handy und mit Handschuh zählt die Höhe: Die Klappe darüber zieht schon die Linie, und „Kommt mit“
+   ist mit einmal Rollen da. */
+.ll-akte[data-handy] .ll-formular > .ll-klappe + .ll-akte-teil,
+.ll[data-hand='handschuh'] .ll-formular > .ll-klappe + .ll-akte-teil {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
 .ll-formular[hidden] {
   display: none;
 }
@@ -249,6 +257,36 @@
   flex: 1;
   justify-content: flex-start;
   text-align: start;
+}
+
+/* Name und Angabe untereinander, wo die Breite nicht für beide reicht. */
+.ll-einheit-ziele .ll-wahl-taste:has(> .ll-wahl-zusatz) {
+  flex-wrap: wrap;
+  gap: 0 0.8em;
+}
+
+/* Wo sie heute steht: so breit wie die übrigen, der Grund darunter. */
+.ll:not([data-hand='maus'])
+  .ll-einheit-ziele
+  .ll-wahl-platz[data-gesperrt]
+  > .ll-wahl-taste[aria-checked='true'] {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* Quer steht der Grund daneben: So sind zwei Ziele ganz zu sehen. */
+@media (max-height: 500px) {
+  .ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz[data-gesperrt] {
+    flex-wrap: nowrap;
+  }
+
+  .ll:not([data-hand='maus'])
+    .ll-einheit-ziele
+    .ll-wahl-platz[data-gesperrt]
+    > .ll-wahl-taste[aria-checked='true'] {
+    flex: 1 1 auto;
+  }
 }
 
 .ll-beendete {
