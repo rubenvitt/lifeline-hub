@@ -144,7 +144,7 @@ describe('Zeitachse', () => {
     renderSeite();
     const a = await akte();
     await open(a);
-    expect(await within(a).findByText(/^Ablösung/)).toHaveTextContent('aus Ablösung');
+    expect(await within(a).findByText(/^Ablösung(?! planen)/)).toHaveTextContent('aus Ablösung');
     expect(within(a).queryByRole('button', { name: /Ablösung/ })).toBeNull();
   });
 

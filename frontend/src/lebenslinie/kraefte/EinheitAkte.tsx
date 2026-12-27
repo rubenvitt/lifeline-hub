@@ -7,14 +7,14 @@ import { filterAktive, mittelDerEinheit, type FahrzeugImBaum } from '../../kraef
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
-import { einheitDetailPfad } from '../../routing/deeplinks';
-import { Akte, Rueckfrage, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { Akte, Rueckfrage, Taste, Zustandszeile } from '../bausteine';
 import { AkteAngaben } from './AkteAngaben';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
 import { AkteFunk } from './AkteFunk';
 import { AkteMaterial } from './AkteMaterial';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
+import { AkteWeiteres, type WeitereZiele } from './AkteWeiteres';
 import { AkteZeitachse } from './AkteZeitachse';
 import { EinheitAufgeloest } from './EinheitAufgeloest';
 import type { BlockLage } from './EinheitBlock';
@@ -67,12 +67,15 @@ interface EinheitHandlungen {
   /** Alles, woran an der Einheit etwas laufen kann. */
   sachen: readonly string[];
   entlassen?: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
+  /** Sie ist weg: Was an ihr davor scheiterte, ist überholt. */
+  onWeg: () => void;
+  /** Eine Einheit unter dieser bilden. */
+  onUntereinheit: () => void;
+  isUebernahmeStornierbar: boolean;
   /** Solange niemand die unangemeldete Einheit übernommen hat. */
   uebernahme?: {
     /** Abweisen entlässt die Fahrzeuge: Dafür braucht es auch deren Schreibrecht. */
     isAbweisbar: boolean;
-    /** Sie ist weg: Was an ihr davor scheiterte, ist überholt. */
-    onAbgewiesen: () => void;
   };
 }
 
@@ -97,6 +100,7 @@ interface EinheitAkteProps {
     /** Wer die Helfer-App gekoppelt hat, sieht nur die Leitung. */
     helfer: boolean;
   };
+  ziele: WeitereZiele;
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
   handlungen: EinheitHandlungen;
@@ -132,6 +136,7 @@ export function EinheitAkte({
   lage,
   kraefte,
   frei,
+  ziele,
   onRueckmeldung,
   handlungen,
 }: EinheitAkteProps) {
@@ -190,11 +195,6 @@ export function EinheitAkte({
     else melde.current.beginSenden(VERSCHIEBEN);
   }, [text]);
 
-  const oeffnen = (
-    <Verweis ziel={einheitDetailPfad(einsatzId, einheitId, { ansicht: 'seite' })}>
-      Einheit öffnen
-    </Verweis>
-  );
   const onUeberholt = (vorgang: string) => {
     beginSenden(vorgang);
     meldeErfolg(vorgang);
@@ -228,7 +228,6 @@ export function EinheitAkte({
                 isFahrzeugeFrei={frei.fahrzeuge === true}
               />
               <AkteZeitachse einsatzId={einsatzId} einheit={aufgeloest} jetztMs={kraefte.jetztMs} />
-              {oeffnen}
             </>
           ) : zustand === 'daten' ? (
             <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
@@ -443,7 +442,42 @@ export function EinheitAkte({
           />
         )}
         {angaben && <AkteAngaben lage={angaben} isHerkunftOffen={frei.nachforderungen} />}
-        {oeffnen}
+        {einheit && (
+          <AkteWeiteres
+            einsatzId={einsatzId}
+            einheit={einheit}
+            ziele={ziele}
+            haengt={{
+              personen: einheit.personal_mitglieder.map((p) => ({ id: p.ep_id, name: p.name })),
+              fahrzeuge: mittel.fahrzeuge.map(({ fahrzeug: f }) => ({
+                id: f.id,
+                name: f.funkrufname,
+              })),
+              material: einheit.material_mitglieder.map((m) => ({
+                id: m.em_id,
+                name: m.bezeichnung,
+              })),
+              untereinheiten: roh.einheiten.filter((e) => e.ueber_einheit_id === einheitId).length,
+            }}
+            schreiben={
+              handlungen.isAenderbar
+                ? {
+                    gesperrt: ohneNetz,
+                    isBelegt,
+                    sachen,
+                    wege,
+                    onSenden: senden,
+                    onWeg: () => {
+                      dropAblehnungen();
+                      handlungen.onWeg();
+                    },
+                    onUntereinheit: handlungen.onUntereinheit,
+                    isUebernahmeStornierbar: handlungen.isUebernahmeStornierbar,
+                  }
+                : undefined
+            }
+          />
+        )}
         {(entlassen || uebernahme?.isAbweisbar) && (
           <div className="ll-akte-reihe">
             {uebernahme?.isAbweisbar ? (
@@ -462,7 +496,7 @@ export function EinheitAkte({
                       wege.track(sachen, async () => {
                         await abweisen();
                         dropAblehnungen();
-                        uebernahme.onAbgewiesen();
+                        handlungen.onWeg();
                       }),
                     ablehnung: (grund) => `${name} nicht abgewiesen: ${grund}`,
                   })

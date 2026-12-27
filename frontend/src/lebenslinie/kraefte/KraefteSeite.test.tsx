@@ -789,10 +789,6 @@ describe('Akte und Adresse', () => {
     expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=frei&einheit=1');
     const offen = await akte('San-Zug');
     expect(offen).toHaveTextContent('Sanitätsdienst, Stärke 0/0/2//2');
-    expect(within(offen).getByRole('link', { name: 'Einheit öffnen' })).toHaveAttribute(
-      'href',
-      '/einsaetze/7/einheiten/1?ansicht=seite',
-    );
     expect(await name('San-Zug')).toHaveAttribute('aria-current', 'true');
     fireEvent.keyDown(offen, { key: 'Escape' });
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?frage=frei'));

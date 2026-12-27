@@ -136,7 +136,7 @@ function useTafelAdresse(einsatzId: number) {
 const hasEigenenStand = ({ status, fahrzeug_mitglieder }: Einheit) =>
   fahrzeug_mitglieder.length === 0 && (status.quelle === 'hand' || status.quelle === 'ohne');
 
-type Fenster = 'bilden' | 'personal' | 'fahrzeuge';
+type Fenster = 'bilden' | 'unter' | 'personal' | 'fahrzeuge';
 
 const ZUSTAND = {
   fehler: 'nichtGeladen',
@@ -467,6 +467,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
 
   const offene =
     markiert === null ? undefined : einheitZeilen(raster).find((z) => z.einheitId === markiert);
+  const gewaehlteEinheit = roh.einheiten.find((e) => e.id === gewaehlt);
   const rueckmeldungGrund = sprungGesperrt('meldungen')
     ? KEINE_BERECHTIGUNG
     : darfErfassungBeantragen(einsatz, 'meldungen')
@@ -761,6 +762,15 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   nachforderungen: freiVon('nachforderungen') === true,
                   helfer: hatRecht(einsatz, 'incident:helpers'),
                 }}
+                ziele={{
+                  personal: frei.personal === true,
+                  fahrzeuge: frei.fahrzeuge === true,
+                  material: frei.material === true,
+                  auftraege: frei.auftraege === true,
+                  abloesung: freiVon('abloesung') === true,
+                  helfer: hatRecht(einsatz, 'incident:helpers'),
+                  geraete: !bildenGrund && hatRecht(einsatz, 'incident:devices'),
+                }}
                 handlungen={{
                   isAenderbar: !bildenGrund,
                   ohneNetz,
@@ -795,11 +805,19 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   entlassen: bildenGrund
                     ? undefined
                     : (vorschau) => entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
+                  onWeg: () => clearEinheit(gewaehlt),
+                  onUntereinheit: () => setFenster('unter'),
+                  isUebernahmeStornierbar:
+                    !bildenGrund &&
+                    gewaehlteEinheit?.nachforderung_id != null &&
+                    freiVon('nachforderungen') === true &&
+                    // Trägt der Storno sie aus einem Raum aus, braucht er dessen Schreibrecht.
+                    (!gewaehlteEinheit.storno_bucht_aus_raum ||
+                      !schreibGrund('bereitstellungsraeume')),
                   uebernahme:
                     offene?.isNichtUebernommen && !bildenGrund
                       ? {
                           isAbweisbar: !schreibGrund('fahrzeuge'),
-                          onAbgewiesen: () => clearEinheit(gewaehlt),
                         }
                       : undefined,
                 }}
@@ -837,7 +855,16 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         <EinheitBildenDialog
           einsatzId={einsatzId}
           einsatz={einsatz}
-          offen={fenster === 'bilden'}
+          offen={fenster === 'bilden' || (fenster === 'unter' && gewaehlteEinheit !== undefined)}
+          unter={
+            fenster === 'unter' && gewaehlteEinheit
+              ? {
+                  einheitId: gewaehlteEinheit.id,
+                  name: gewaehlteEinheit.name,
+                  abschnittId: gewaehlteEinheit.abschnitt_id ?? null,
+                }
+              : null
+          }
           onSchliessen={closeFenster}
         />
       )}

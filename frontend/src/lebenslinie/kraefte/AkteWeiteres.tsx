@@ -1,0 +1,238 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLayoutEffect, useRef } from 'react';
+import { listeAbloesungen } from '../../api/abloesungen';
+import { loeseEinheitAuf, storniereEinheit, storniereUebernahme } from '../../api/einheiten';
+import { einsatzKeys } from '../../api/queryKeys';
+import type { Einheit } from '../../api/types';
+import { abloesungZiel } from '../../kraefte/meldebild/abloesungAusweg';
+import {
+  auftraegePfad,
+  einsatzEinstellungenPfad,
+  einsatzHelferPfad,
+  einsatzkraftPfad,
+  fahrzeugePfad,
+  kraefteuebersichtPfad,
+  materialPfad,
+  personalPfad,
+} from '../../routing/deeplinks';
+import { Klappe, Rueckfrage, Taste, useQuittung, Verweis } from '../bausteine';
+import type { Senden } from './useFormular';
+import { useReload } from './useReload';
+import type { Rueckwege } from './useRueckwege';
+
+/** Welche Seiten die Person öffnen darf. */
+export interface WeitereZiele {
+  personal: boolean;
+  fahrzeuge: boolean;
+  material: boolean;
+  auftraege: boolean;
+  abloesung: boolean;
+  /** Helfer alarmieren und Geräte koppeln darf nur, wer das Recht dazu hat. */
+  helfer: boolean;
+  geraete: boolean;
+}
+
+interface AkteWeiteresProps {
+  einsatzId: number;
+  einheit: Einheit;
+  ziele: WeitereZiele;
+  /** Wer und was an ihr hängt, mit ganzem Namen. */
+  haengt: {
+    personen: readonly { id: number; name: string }[];
+    fahrzeuge: readonly { id: number; name: string }[];
+    material: readonly { id: number; name: string }[];
+    untereinheiten: number;
+  };
+  /** Fehlt, wo es nur zu lesen gibt. */
+  schreiben?: {
+    gesperrt?: string;
+    /** An der Einheit läuft noch ein Schritt. */
+    isBelegt: boolean;
+    /** Alles, woran an der Einheit etwas laufen kann. */
+    sachen: readonly string[];
+    wege: Rueckwege;
+    onSenden: Senden;
+    /** Sie ist weg: Was an ihr davor scheiterte, ist überholt. */
+    onWeg: () => void;
+    onUntereinheit: () => void;
+    /** Darf die Person die Übernahme aus einer Nachforderung stornieren? */
+    isUebernahmeStornierbar: boolean;
+  };
+}
+
+const zahlwort = (n: number, eins: string, viele: string) =>
+  n === 1 ? `1 ${eins}` : `${n} ${viele}`;
+
+function buildFolgen({
+  personen,
+  fahrzeuge,
+  material,
+  untereinheiten,
+}: AkteWeiteresProps['haengt']) {
+  const frei = [
+    ...(personen.length > 0 ? [zahlwort(personen.length, 'Person', 'Personen')] : []),
+    ...fahrzeuge.map((f) => f.name),
+    ...(material.length > 0
+      ? [zahlwort(material.length, 'Posten Material', 'Posten Material')]
+      : []),
+  ];
+  const isEins = personen.length + fahrzeuge.length + material.length === 1;
+  return [
+    frei.length > 0 && `Frei ${isEins ? 'wird' : 'werden'} ${frei.join(', ')}.`,
+    untereinheiten > 0 &&
+      `${zahlwort(untereinheiten, 'Untereinheit rückt', 'Untereinheiten rücken')} eine Ebene hoch.`,
+    'Gekoppelte Geräte enden.',
+  ].filter(Boolean);
+}
+
+const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
+
+/** Was die Akte nicht selbst kann und wohin es dafür geht, und wie die Einheit endet. */
+export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: AkteWeiteresProps) {
+  const queryClient = useQueryClient();
+  const melde = useQuittung();
+  const reload = useReload(einsatzId);
+  const { id, name } = einheit;
+  const bilden = useRef<HTMLDivElement>(null);
+  // Mit der Übernahme geht auch ihre Taste, aber erst, wenn der neue Stand da ist.
+  const isEigenerStorno = useRef(false);
+  const isStornierbar = schreiben?.isUebernahmeStornierbar ?? false;
+  useLayoutEffect(() => {
+    if (isStornierbar || !isEigenerStorno.current) return;
+    isEigenerStorno.current = false;
+    if (document.activeElement === document.body) bilden.current?.querySelector('button')?.focus();
+  }, [isStornierbar]);
+  const abloesungen = useQuery({
+    queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
+    queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
+    enabled: ziele.abloesung,
+  }).data;
+
+  const dorthin = [
+    ziele.personal && { ziel: personalPfad(einsatzId), text: 'Personal' },
+    { ziel: kraefteuebersichtPfad(einsatzId, { ansicht: 'verlauf' }), text: 'Verlauf der Kräfte' },
+    ziele.auftraege && {
+      ziel: auftraegePfad(einsatzId, { empf: `einheit:${id}` }),
+      text: 'Aufträge der Einheit',
+    },
+    abloesungen && { ziel: abloesungZiel(einsatzId, id, abloesungen), text: 'Ablösung planen' },
+    ziele.helfer && { ziel: einsatzHelferPfad(einsatzId), text: 'Helfer alarmieren' },
+    ziele.geraete && {
+      ziel: einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: id }),
+      text: 'Gerät koppeln',
+    },
+  ].filter((v) => v !== false && v !== undefined);
+  const einzeln = [
+    ...(ziele.personal
+      ? haengt.personen.map((p) => ({ ...p, ziel: einsatzkraftPfad(einsatzId, p.id) }))
+      : []),
+    ...(ziele.fahrzeuge
+      ? haengt.fahrzeuge.map((f) => ({ ...f, ziel: fahrzeugePfad(einsatzId, { fahrzeug: f.id }) }))
+      : []),
+    ...(ziele.material
+      ? haengt.material.map((m) => ({ ...m, ziel: materialPfad(einsatzId, { material: m.id }) }))
+      : []),
+  ];
+
+  const beende = (
+    vorgang: string,
+    send: () => Promise<unknown>,
+    was: string,
+    geschehen: string,
+  ) => {
+    const { wege, sachen, onSenden, onWeg } = schreiben!;
+    return onSenden({
+      vorgang,
+      send: () =>
+        wege.track(sachen, async () => {
+          await send();
+          onWeg();
+          melde({ text: `${was} ${geschehen}` });
+          void queryClient.invalidateQueries({ queryKey: einsatzKeys.nachforderungen(einsatzId) });
+          void reload();
+        }),
+      ablehnung: (grund) => `${was} nicht ${geschehen}: ${grund}`,
+    });
+  };
+  const annulUebernahme = async () => {
+    await storniereUebernahme(einsatzId, id);
+    isEigenerStorno.current = true;
+  };
+  const frage = schreiben && { gesperrt: schreiben.gesperrt, wartet: schreiben.isBelegt };
+
+  return (
+    <Klappe titel="Weiteres">
+      <div className="ll-formular">
+        <ul className="ll-akte-liste">
+          {dorthin.map(({ ziel, text }) => (
+            <li key={text}>
+              <Verweis ziel={ziel}>{text}</Verweis>
+            </li>
+          ))}
+        </ul>
+        {einzeln.length > 0 && (
+          <section aria-label="Einzeln ansehen">
+            <div className="ll-akte-neben">Einzeln ansehen</div>
+            <ul className="ll-akte-liste">
+              {einzeln.map((e) => (
+                <li key={e.ziel}>
+                  <Verweis ziel={e.ziel}>{e.name}</Verweis>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {schreiben && (
+          <>
+            <div ref={bilden} className="ll-akte-reihe">
+              <Taste gesperrt={schreiben.gesperrt} onClick={schreiben.onUntereinheit}>
+                Untereinheit bilden
+              </Taste>
+            </div>
+
+            {isStornierbar && (
+              <div className="ll-akte-reihe">
+                <Rueckfrage
+                  {...frage}
+                  taste="Übernahme stornieren"
+                  frage={`Übernahme aus Nachforderung ${einheit.nachforderung_id} stornieren?`}
+                  folge={`Wurde ${name} dabei angelegt, verlässt sie den Raum und wird aufgelöst. War sie schon da, bleibt sie. ${ENDGUELTIG}`}
+                  onJa={() =>
+                    beende(
+                      'uebernahme-storno',
+                      annulUebernahme,
+                      `Übernahme von ${name}`,
+                      'storniert',
+                    )
+                  }
+                />
+              </div>
+            )}
+            <div className="ll-akte-reihe">
+              <Rueckfrage
+                {...frage}
+                taste={`${name} auflösen`}
+                frage={`${name} auflösen?`}
+                folge={[...buildFolgen(haengt), ENDGUELTIG].join(' ')}
+                onJa={() =>
+                  beende('aufloesen', () => loeseEinheitAuf(einsatzId, id), name, 'aufgelöst')
+                }
+              />
+            </div>
+            <div className="ll-akte-reihe">
+              <Rueckfrage
+                {...frage}
+                taste={`${name} stornieren`}
+                frage={`${name} stornieren?`}
+                folge={`Für versehentlich Angelegtes: ${name} wird gelöscht. Geht nur, solange nichts daran hängt. ${ENDGUELTIG}`}
+                onJa={() =>
+                  beende('storno', () => storniereEinheit(einsatzId, id), name, 'storniert')
+                }
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </Klappe>
+  );
+}
