@@ -1,3 +1,9 @@
+## [1.0.0-alpha.268](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.267...v1.0.0-alpha.268) (2026-12-27)
+
+### Betrieb und Installation
+
+- Dieses Release enthält ausschließlich interne Umbauarbeiten an der Struktur der Anwendung. Für Bedienung und Betrieb ergeben sich daraus keine spürbaren Änderungen.
+
 ## [1.0.0-alpha.267](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.266...v1.0.0-alpha.267) (2026-12-27)
 
 ### Betrieb und Installation
