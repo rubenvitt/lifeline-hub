@@ -324,6 +324,42 @@ describe('Geht nur die Antwort verloren', () => {
     await waitFor(() => expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss'));
   });
 
+  it.each([409, 422])('entscheidet der Server mit %i am zweiten Druck', async (status) => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere();
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss'));
+    server.use(
+      http.post(`${API}/material/41/movements`, () =>
+        HttpResponse.json({ error: 'Einsatz ist beendet' }, { status }),
+      ),
+    );
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Einsatz ist beendet'));
+    expect(zeile(a)).not.toHaveTextContent('ungewiss');
+    await druecke('Abbrechen', a);
+    expect(a).not.toHaveTextContent('ungewiss');
+  });
+
+  it('entscheidet eine Ablehnung, die nichts über die Ausgabe sagt, nichts', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere();
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss'));
+    server.use(
+      http.post(`${API}/material/41/movements`, () =>
+        HttpResponse.json({ error: 'Keine Berechtigung' }, { status: 403 }),
+      ),
+    );
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Keine Berechtigung'));
+    expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss');
+  });
+
   it('ist eine andere Menge eine andere Ausgabe', async () => {
     renderSeite();
     const a = await akte();

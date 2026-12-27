@@ -28,7 +28,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
-import { OhneAntwort, toOhneAntwort } from '../bausteine';
+import { isAbgelehnt, OhneAntwort, toOhneAntwort } from '../bausteine';
 import { readFrisch } from './readFrisch';
 import type { Senden } from './useFormular';
 import { useHandlung } from './useHandlung';
@@ -327,7 +327,7 @@ export function useMaterial({
                 const versuch = { menge, clientId, geladenAt: readGeladenAt(), person };
                 setUngewiss(p.id, (liste) => [...ohneDiese(liste), versuch]);
                 void reload(true);
-              }
+              } else if (isAbgelehnt(grund)) setUngewiss(p.id, ohneDiese);
               throw grund;
             });
             setUngewiss(p.id, ohneDiese);
