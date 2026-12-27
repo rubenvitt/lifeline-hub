@@ -23,8 +23,8 @@ import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
 // Kopf und Fuß werden, und was mit offener Bildschirmtastatur zu sehen bleibt. Maße, Abstände und
 // Kontraste misst `messeStand`; was gesendet wird, prüft Vitest.
 //
-// Mutationsproben, je einmal rot gesehen:
-//  • ohne `padding-inline: 0` an `.ll-tafel-flaeche` → „Linke Kanten …“ (390)
+// Rot gesehen: alle Tests außer der Kante quer und „Browser-Zurück“ auf dem Stand vor der Handy-Fassung
+// der Akte (fcd6f0ba34), dort mit negativem Rand an `.ll-tafel-flaeche` auch „Ragt hinaus … (+4 px)“.
 
 let einsatz: string;
 let trupp: number;
