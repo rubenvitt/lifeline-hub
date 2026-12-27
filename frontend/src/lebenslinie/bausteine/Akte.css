@@ -155,10 +155,7 @@
 /* Ein langes Menü rollt in sich: Die Seite darunter rollt am Handy nicht mit. */
 .ll-akte-kopf[data-handy] .ll-menue-liste {
   top: 100%;
-  max-height: calc(
-    100dvh - var(--lfh-kopf-oben, 0px) - var(--ll-platz-tiefer, 0px) - max(52px, var(--ll-ziel)) -
-      8px
-  );
+  max-height: calc(var(--ll-platz-sicht) - max(52px, var(--ll-ziel)) - 8px);
   overflow-y: auto;
 }
 
