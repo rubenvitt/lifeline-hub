@@ -140,11 +140,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was sich zurücknehmen lässt, geht über `useRueckwege`**: Quittung und eine Zeile am Eintrag, zehn
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
-    Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Erst wenn es weder jetzt gilt noch zu
-    sehen ist, geht er samt Quittung, ohne neue Meldung. Er stellt den ganzen Stand davor her, auch
-    für mitgekommene Personen, und nennt je Person, was nicht zurückging. Geht das nicht (verlassener
-    Bereitstellungsraum, Personal nicht zu lesen), gibt es keinen, und vor dem Schritt steht
-    „Lässt sich nicht zurücknehmen.“ (`isEndgueltig`).
+    **Es gibt ihn nur, wo ein einziger Aufruf den ganzen Stand davor herstellt.** Sonst steht vor dem
+    Schritt „Lässt sich nicht zurücknehmen.“ (`ENDGUELTIG`, `isFahrzeugEndgueltig` und
+    `isPersonEndgueltig` in `zuordnen.ts`), danach nur die Quittung; ein halbes Zurücknehmen gibt es
+    nicht. `gilt` hängt an allem, was die Rücknahme mitbewegt (Platz, Besatzung, Führung, Raum): Steht es
+    weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Kommt nur
+    die Antwort nicht an, liest die Seite neu; steht `davor` da, gilt es als zurückgenommen.
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
@@ -155,7 +156,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Taste nimmt einen Druck an, den `run` ablehnte. Dazu gehört auch die Einheit, der ein Schritt jemanden
     nimmt, ebenso am Rückweg (`sachen`).
   - **Schreibt ein zweiter Druck noch einmal, geht dieselbe `client_id` mit**, wo der Server sie kennt
-    (Materialausgabe): Erneuert wird sie erst nach dem Erfolg, denn verloren gehen kann nur die Antwort.
+    (Materialausgabe): Erneuert wird sie erst nach dem Erfolg oder wenn das Feld zu ist und der Stand zeigt,
+    dass gebucht wurde, denn verloren gehen kann nur die Antwort.
+  - **Die Sperre endet mit der Antwort des Schreibens**, nie mit dem Nachladen: `void reload()`, und nach
+    einem Konflikt liest nur `readFrisch` nach, höchstens zwei Sekunden.
   - **Was gelingt, nimmt die Ablehnung davor mit**, in jeder Akte und im Rahmen, gleich über welchen Weg:
     Jeder Schreibweg und jeder Rückweg nennt mit `betrifft`, um wessen Zustand es geht („person-5“). Das
     ist nicht seine Sperre: Status und Ort eines Postens sind zwei. Verschieben räumt selbst (`clear` aus
