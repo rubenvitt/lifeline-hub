@@ -300,7 +300,8 @@ mod tests {
 
     fn fixture_bytes() -> Vec<u8> {
         std::fs::read(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kritis/mini.osm.pbf"),
+            Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+                .join("tests/fixtures/kritis/mini.osm.pbf"),
         )
         .unwrap()
     }

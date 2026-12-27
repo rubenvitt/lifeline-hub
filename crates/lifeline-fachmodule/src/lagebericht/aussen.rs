@@ -1,6 +1,6 @@
 //! Wohin die Zusammenfassung eines Lagevortrags zur Information geht und ob sie Namen aus dem
 //! Einsatz nennt (LLH-2334). Die freigegebene Zusammenfassung liest
-//! [`crate::routes::lagemonitor::lagemeldung`] für jeden Link des Lagebilds für Externe der
+//! [`crate::lagemonitor::lagemeldung`] für jeden Link des Lagebilds für Externe der
 //! Stufe „Lagebild“ und jeden externen Lagemonitor, an dieser Instanz wie an jedem Spiegel des
 //! Einsatzes; was ein Spiegel ausgibt, nennt er mit seinem Stand im Abgleich (LLH-2586).
 

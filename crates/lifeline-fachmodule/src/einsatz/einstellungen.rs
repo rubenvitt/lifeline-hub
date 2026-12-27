@@ -165,7 +165,7 @@ pub struct EinsatzEinstellungen {
 }
 
 impl EinsatzEinstellungen {
-    pub(crate) fn leer(einsatz_id: i64) -> Self {
+    pub fn leer(einsatz_id: i64) -> Self {
         Self {
             einsatz_id,
             standard_modul: None,

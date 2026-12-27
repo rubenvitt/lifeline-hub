@@ -721,7 +721,7 @@ fn unterschied(pfad: &str, ist: &Value, soll: &Value) -> Option<String> {
 #[test]
 fn jeder_fall_der_fallsammlung_ergibt_das_erwartete_ergebnis() {
     let fixture: Value = serde_json::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
         "/tests/fixtures/unterkunft/faelle.json"
     )))
     .expect("Fallsammlung lesbar");

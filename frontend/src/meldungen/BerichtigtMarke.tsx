@@ -23,7 +23,7 @@ interface BerichtigtMarkeProps {
  * `achtung`, daneben der Sprung auf die jüngste Berichtigung (`?eintrag=`). „ETB“ steht im Text,
  * weil neben der Karte schon „#12“ der Meldung steht.
  *
- * Ein Gerät hat kein ETB (keine Ansicht trägt `GET …/etb`, `src/geraet/mod.rs`): dort fehlt die
+ * Ein Gerät hat kein ETB (keine Ansicht trägt `GET …/etb`, `crates/lifeline-fachmodule/src/geraet/mod.rs`): dort fehlt die
  * Marke ganz, wie „› Auftrag“ (design.md D4).
  */
 export default function BerichtigtMarke({

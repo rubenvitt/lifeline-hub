@@ -15,7 +15,7 @@
 //! wie oben) und zugeordnete Person frei, aber nur, was gerade gebunden ist: „nicht verfügbar“
 //! (etwa FMS 6) und schon Freies bleiben.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use sqlx::SqlitePool;
 
@@ -115,7 +115,7 @@ async fn folgen_streng(
     match (typ.as_str(), einheit_id, fahrzeug_id, person_id) {
         ("fahrzeug", _, Some(ef_id), _) => {
             if let Some(sid) = fahrzeug_status(&state.pool, org_id, richtung).await? {
-                crate::routes::einsatz_fahrzeug::status_setzen_intern(
+                crate::fahrzeug::status_setzen::status_setzen_intern(
                     state,
                     einsatz_id,
                     ef_id,
@@ -147,7 +147,7 @@ async fn folgen_streng(
                 .fetch_optional(&state.pool)
                 .await?;
                 if aufgeloest == Some(false) {
-                    crate::routes::einsatz_einheit::handstatus_setzen(
+                    crate::einheit::status_setzen::handstatus_setzen(
                         state,
                         einsatz_id,
                         eid,
@@ -159,7 +159,7 @@ async fn folgen_streng(
             } else {
                 // Jedes Fahrzeug für sich: ein Fehler an einem hält die übrigen nicht auf.
                 for ef_id in fahrzeuge {
-                    if let Err(e) = crate::routes::einsatz_fahrzeug::status_setzen_intern(
+                    if let Err(e) = crate::fahrzeug::status_setzen::status_setzen_intern(
                         state,
                         einsatz_id,
                         ef_id,
@@ -175,7 +175,7 @@ async fn folgen_streng(
         }
         ("person", _, _, Some(ep_id)) => {
             if let Some(sid) = personal_status(&state.pool, org_id, richtung).await? {
-                crate::routes::einsatz_personal::status_setzen_intern(
+                crate::personal::status_setzen::status_setzen_intern(
                     state,
                     einsatz_id,
                     ep_id,
@@ -286,7 +286,7 @@ pub async fn frei_melden(
         for (ef_id, status) in &fahrzeuge {
             if ist_gebunden(&state.pool, Katalog::Fahrzeug, *status).await? {
                 geaendert += zaehle(
-                    crate::routes::einsatz_fahrzeug::status_setzen_intern(
+                    crate::fahrzeug::status_setzen::status_setzen_intern(
                         state,
                         einsatz_id,
                         *ef_id,
@@ -316,7 +316,7 @@ pub async fn frei_melden(
             };
             if hand_gebunden {
                 geaendert += zaehle(
-                    crate::routes::einsatz_einheit::handstatus_setzen(
+                    crate::einheit::status_setzen::handstatus_setzen(
                         state,
                         einsatz_id,
                         eid,
@@ -351,7 +351,7 @@ pub async fn frei_melden(
         };
         if let Some(sid) = frei {
             geaendert += zaehle(
-                crate::routes::einsatz_personal::status_setzen_intern(
+                crate::personal::status_setzen::status_setzen_intern(
                     state,
                     einsatz_id,
                     ep_id,

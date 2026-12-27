@@ -6,9 +6,9 @@ ersetzt_durch: ADR-0127
 datum: 2026-11-30
 gilt_fuer:
   - src/app.rs
-  - src/schutzkoepfe.rs
+  - crates/lifeline-fachmodule/src/schutzkoepfe.rs
   - src/static_files.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - frontend/index.html
   - frontend/vite.config.ts
   - frontend/src/vorlauf/**
@@ -35,9 +35,9 @@ Die Regeln stehen in `src/AGENTS.md`, „Backend — Schutzköpfe“, und `front
 
 ```sh
 verbiete '<script>' 'frontend/index.html'
-verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'src/schutzkoepfe.rs'
-verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'src/schutzkoepfe.rs'
-verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'src/routes/support.rs'
+verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'crates/lifeline-fachmodule/src/routen_support.rs'
 verlange 'schutzkoepfe::api_no_store' 'src/app.rs'
 verlange 'CONTENT_SECURITY_POLICY_REPORT_ONLY' 'src/static_files.rs'
 verlange 'assets/vorlauf-' 'frontend/scripts/vorlauf-einsetzen.mjs'

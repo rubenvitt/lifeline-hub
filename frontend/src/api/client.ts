@@ -39,7 +39,7 @@ export const OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz';
 /** Kopf, mit dem jede schreibende Anfrage den Benutzer nennt, den dieser Tab anzeigt (LFH-387).
  *  Das Session-Cookie gilt originweit; meldet sich in einem anderen Tab jemand anderes an,
  *  lehnt der Server Schreibanfragen dieses Tabs mit 412 ab, statt sie still unter der fremden
- *  Sitzung auszuführen (`CurrentUser`-Extractor, `src/auth/session.rs`). */
+ *  Sitzung auszuführen (`CurrentUser`-Extractor, `crates/lifeline-fachmodule/src/auth/session.rs`). */
 export const ERWARTETER_BENUTZER_HEADER = 'X-Erwarteter-Benutzer-Id';
 
 /** Der Benutzer, den dieser Tab anzeigt. Gesetzt vom `AuthProvider`, und zwar synchron an
@@ -470,7 +470,7 @@ export async function apiDateiMitName(
 
 /**
  * So lange darf ein Download ohne neue Portion bleiben (LLH-2342). Gleich der Leerlauf-Frist des
- * Servers (`LEERLAUF_FRIST` in `src/transfer.rs`): solange der Server liefert, bricht der Client
+ * Servers (`LEERLAUF_FRIST` in `crates/lifeline-fachmodule/src/transfer.rs`): solange der Server liefert, bricht der Client
  * nicht ab; über eine schwache Funkstrecke dauern 25 MiB gut 17 min.
  */
 export const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
@@ -627,7 +627,7 @@ export interface UploadMitFortschrittOptionen extends UploadOptionen {
 
 /**
  * So lange darf ein Upload beim Senden ohne neues Byte bleiben (LLH-2221). Gleich dem
- * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `src/transfer.rs`): der Client ist nie
+ * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `crates/lifeline-fachmodule/src/transfer.rs`): der Client ist nie
  * strenger als der Server, über den Mindestdurchsatz entscheidet allein der Server (408).
  */
 export const UPLOAD_STALL_TIMEOUT_MS = 60_000;

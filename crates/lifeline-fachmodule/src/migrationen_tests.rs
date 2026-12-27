@@ -70,7 +70,7 @@ async fn migration_schreibt_fms_status_null_aus_und_laesst_umbenannte_stehen() {
         .await
         .unwrap();
     // Die Nummer wandert beim Umlegen (LFH-1014), deshalb über den Namen.
-    let alle = sqlx::migrate!("./migrations");
+    let alle = sqlx::migrate!("../../migrations");
     let nummer = alle
         .iter()
         .find(|m| m.description == "fahrzeug status null ausgeschrieben")

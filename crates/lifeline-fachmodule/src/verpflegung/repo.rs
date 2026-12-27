@@ -40,7 +40,7 @@ use super::{
     ZeitfensterAnzeige,
 };
 use crate::error::AppError;
-use crate::routes::support::{
+use crate::routen_support::{
     optional_max, optional_max_tri, pflicht_max, pflicht_max_tri, pruefe_koordinate,
 };
 

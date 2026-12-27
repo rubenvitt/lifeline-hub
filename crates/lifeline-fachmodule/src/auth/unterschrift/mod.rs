@@ -34,6 +34,9 @@ pub fn normalize_origin(origin: &str) -> String {
         .unwrap_or_else(|_| origin.to_string())
 }
 
+/// Längste Bezeichnung eines Unterschriftsschlüssels.
+pub const BEZEICHNUNG_MAX: usize = 80;
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -81,7 +81,7 @@ pub async fn tick_einmal(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>
     // Freigabe einer Anbindung abgelaufen (LLH-2337): Ende ins ETB, mit dem Zeitpunkt des Ablaufs.
     isoliert(
         "Freigabeablauf",
-        crate::routes::einsatz_anbindungen::abgelaufene_beenden(pool, live, &jetzt_s),
+        crate::public_api::freigabe_ablauf::abgelaufene_beenden(pool, live, &jetzt_s),
     )
     .await;
     let faellige = match repo::faellige_zum_ausloesen(pool, &jetzt_s).await {

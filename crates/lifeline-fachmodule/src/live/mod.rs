@@ -275,7 +275,7 @@ impl LiveEvent {
             // Einsatzleitung ([`LiveEvent::nur_leitung`], `LiveNachricht::fuer_verbindung`).
             LiveEvent::Helfer => &[],
             // Sprechgruppe (LLH-2413): gehört keinem Modul. Die Liste `GET …/talk-groups` liegt
-            // hinter `EinsatzLesezugriff` ohne Modul (`src/einsatz/modul.rs`); der Name steht in
+            // hinter `EinsatzLesezugriff` ohne Modul (`crates/lifeline-fachmodule/src/einsatz/modul.rs`); der Name steht in
             // Abschnitten, Einheiten, Führungsstelle und Kommunikationsplan.
             LiveEvent::Sprechgruppe => &[],
             // Helfer-Auftrag (ADR-0111): Gate ist die Kopplung selbst; läuft nie durch den Ring.
@@ -419,7 +419,7 @@ impl LiveNachricht {
     /// geht, oder `None`: das Modul-Gate des Events und, wo gesetzt, die Empfängerliste; ein
     /// Empfänger bekommt seine eigene Nutzlast, ein Fremder nichts (auch kein leeres Ereignis).
     /// Ein Event, das Empfänger braucht, geht ohne Liste an niemanden. Gilt für Live und Replay
-    /// (`routes::support::sse_stream_mit_replay`).
+    /// (`routen_support::sse_stream_mit_replay`).
     pub fn fuer(mut self, benutzer_id: i64, erlaubt: &HashSet<&'static str>) -> Option<Self> {
         if !self.event.sichtbar_fuer(erlaubt) || self.event.nur_leitung() {
             return None;

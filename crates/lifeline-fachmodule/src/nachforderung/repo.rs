@@ -6,7 +6,7 @@ use super::{adressat_kategorie_gueltig, prioritaet_gueltig, NachforderungAnzeige
 use crate::kommunikation::AdressatKategorie;
 
 /// Kurzname einer Nachforderung im ETB: „2× RTW“, ohne Anzahl nur die Art.
-pub(crate) fn kurzname(anzahl: Option<i64>, art: &str) -> String {
+pub fn kurzname(anzahl: Option<i64>, art: &str) -> String {
     match anzahl {
         Some(a) => format!("{a}× {art}"),
         None => art.to_string(),
@@ -65,7 +65,7 @@ async fn stufe_protokollieren_tx(
 /// Ein Systemeintrag zur Nachforderung `id` mit Verweis auf sie, in der laufenden Transaktion
 /// (LLH-1104 D6; Zusage und Bearbeiten, LLH-1097 D5/D9, nutzen denselben Weg). Liefert die
 /// Kennung des Eintrags. Die Übernahme als Einheit (LLH-1383 D6) schreibt ihren Satz ebenso.
-pub(crate) async fn protokollieren_tx(
+pub async fn protokollieren_tx(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
     erfasser_id: i64,
@@ -726,7 +726,7 @@ pub(crate) async fn update_status_tx(
 /// Zeitpunkt dann leer bleibt. Schreibt KEINEN ETB-Eintrag: der Aufrufer nennt das Eintreffen in
 /// seinem einen Satz (Dialog „Eintreffen“, Buchung am Raum). `erwartet` ist der geprüfte
 /// Bestandsstatus (optimistische Sperre); `false` = nichts geändert.
-pub(crate) async fn eintreffen_tx(
+pub async fn eintreffen_tx(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
     erwartet: &str,
@@ -778,7 +778,7 @@ pub(crate) async fn eintreffen_wenn_vollstaendig_tx(
 
 /// Der Systemeintrag „Nachforderung 2× RTW: eingetroffen“ für „Nur melden“ im Dialog
 /// „Eintreffen“ (LLH-2296), wie ihn [`update_status_tx`] schreibt.
-pub(crate) async fn eingetroffen_protokollieren_tx(
+pub async fn eingetroffen_protokollieren_tx(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
     erfasser_id: i64,

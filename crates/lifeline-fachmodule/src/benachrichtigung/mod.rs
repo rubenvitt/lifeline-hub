@@ -23,6 +23,7 @@
 
 pub mod adapter;
 pub mod alarm;
+pub mod anzeige;
 pub mod aufloesung;
 pub mod einsatzvorschlag;
 pub mod repo;

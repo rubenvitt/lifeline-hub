@@ -727,7 +727,7 @@ fn check_felder(l: &UnterschriftSchluesselLieferung) -> Result<(), String> {
     let zeichen = |t: &str| t.chars().count();
     let ok = l.credential_id.len() <= CREDENTIAL_ID_MAX
         && zeichen(&l.benutzer_name) <= NAME_MAX
-        && zeichen(&l.bezeichnung) <= crate::routes::instanz::BEZEICHNUNG_MAX
+        && zeichen(&l.bezeichnung) <= crate::auth::unterschrift::BEZEICHNUNG_MAX
         && l.schluessel.len() <= SCHLUESSEL_MAX
         && l.rp_id.len() <= RP_ID_MAX
         && l.origin.len() <= ORIGIN_MAX

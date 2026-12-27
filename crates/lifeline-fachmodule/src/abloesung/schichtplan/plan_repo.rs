@@ -36,7 +36,7 @@ pub(crate) type PostenQuery<'q> = Query<'q, Sqlite, SqliteArguments>;
 /// Was eine Planart vom Kern unterscheidet. Der Wert ist der Plan selbst (seine Kennung); alles
 /// Feste steht in Konstanten, jede Abweichung im Ablauf in einer Methode, die der Kern an
 /// derselben Stelle der Prüfreihenfolge ruft wie die Seite vorher.
-pub(crate) trait Planart: Sync {
+pub trait Planart: Sync {
     /// Der Posten eines Blocks: Einheit, UHS oder Pause im Einsatz, ein Planungsposten oder die
     /// Pause (`None`) in der Vorplanung.
     type Posten: Copy + PartialEq + Send + Sync;
@@ -162,7 +162,7 @@ pub(crate) trait Planart: Sync {
 
 /// Die Vorgaben eines Postens für neue Blöcke.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct PostenVorgabe {
+pub struct PostenVorgabe {
     pub soll_anzahl: Option<i64>,
     /// Gespeicherte Form (`personal::quali_soll::form`).
     pub quali_soll: Option<String>,
@@ -172,7 +172,7 @@ pub(crate) struct PostenVorgabe {
 }
 
 /// Was der Kern aus einer Blockzeile braucht ([`Planart::block_kern`]).
-pub(crate) struct BlockKern<'a> {
+pub struct BlockKern<'a> {
     pub id: i64,
     /// Der neutrale Schlüssel des Postens in der Prüfung.
     pub posten: Posten,
@@ -410,7 +410,7 @@ async fn load_one_helfer_tx<A: Planart>(
 
 /// Legt einen Helfer an: Qualifikationen der Organisation (422), höchstens [`PLAN_HELFER_MAX`]
 /// je Plan (422).
-pub(crate) async fn create_helfer_tx<A: Planart>(
+pub async fn create_helfer_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     benutzer_id: i64,
@@ -442,7 +442,7 @@ pub(crate) async fn create_helfer_tx<A: Planart>(
 }
 
 /// Ändert einen Helfer; fremd oder unbekannt 404, fremde Qualifikation 422.
-pub(crate) async fn update_helfer_tx<A: Planart>(
+pub async fn update_helfer_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     hid: i64,
@@ -474,7 +474,7 @@ pub(crate) async fn update_helfer_tx<A: Planart>(
 /// Löscht einen Helfer und nimmt ihn aus allen Blöcken (CASCADE); fremd oder unbekannt 404.
 /// Die Posten der Blöcke, in denen er stand ([`Planart::helfer_posten_tx`]), ziehen nach (ein
 /// Folgeblock kann dadurch leer werden, LLH-1555).
-pub(crate) async fn delete_helfer_tx<A: Planart>(
+pub async fn delete_helfer_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     hid: i64,
@@ -720,7 +720,7 @@ pub(crate) async fn insert_block_tx<A: Planart>(
 /// Legt einen Block an, nach den Prüfungen in dieser Reihenfolge: Plan schreibbar, Posten (422),
 /// Höchstzahl (422), Pause ohne Soll (422), Qualifikationssoll und Personen (422),
 /// Überschneidung (422). Kein ETB. Liefert die Kennung.
-pub(crate) async fn create_block_tx<A: Planart>(
+pub async fn create_block_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     benutzer_id: i64,
@@ -760,7 +760,7 @@ pub(crate) async fn create_block_tx<A: Planart>(
 
 /// Ändert einen Block mit CAS über `version` (409). Verschieben in die Pause löscht das Soll; ein
 /// Soll an der Pause ist 422. Kein ETB.
-pub(crate) async fn update_block_tx<A: Planart>(
+pub async fn update_block_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     bid: i64,
@@ -850,7 +850,7 @@ pub(crate) async fn update_block_tx<A: Planart>(
 }
 
 /// Löscht einen Block mit CAS über `version` (409); fremd oder unbekannt 404. Kein ETB.
-pub(crate) async fn delete_block_tx<A: Planart>(
+pub async fn delete_block_tx<A: Planart>(
     conn: &mut SqliteConnection,
     plan: &A,
     bid: i64,

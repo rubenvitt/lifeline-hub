@@ -5,7 +5,11 @@
 /// seine Joins als Unterabfrage selbst mit. `COALESCE` ist exakt, weil `fahrzeug.funkrufname`
 /// `NOT NULL` ist. Wer neu einen Funkrufnamen liest, nimmt diesen Ausdruck, nie
 /// `snap_funkrufname` allein.
-macro_rules! funkrufname_anzeige_sql {
+// Über die Crate-Grenze (LLH-2698): `#[macro_export]` legt das Makro an die Wurzel, der `pub use`
+// gibt es unter dem alten Pfad weiter.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __funkrufname_anzeige_sql {
     ($ef:literal) => {
         concat!(
             "COALESCE((SELECT fz_anz.funkrufname FROM fahrzeug fz_anz \
@@ -19,12 +23,13 @@ macro_rules! funkrufname_anzeige_sql {
         )
     };
 }
-pub(crate) use funkrufname_anzeige_sql;
+pub use crate::__funkrufname_anzeige_sql as funkrufname_anzeige_sql;
 
 pub mod besatzung_repo;
 pub mod disposition_repo;
 pub mod repo;
 pub mod status_repo;
+pub mod status_setzen;
 
 use crate::staerke::Staerke;
 use serde::{Deserialize, Serialize};

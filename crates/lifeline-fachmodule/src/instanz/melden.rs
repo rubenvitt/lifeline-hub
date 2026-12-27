@@ -2936,7 +2936,7 @@ mod tests {
         };
         let cid = "A".repeat(CREDENTIAL_ID_MAX);
         let name = "ü".repeat(unterschrift::NAME_MAX);
-        let bezeichnung = "ü".repeat(crate::routes::instanz::BEZEICHNUNG_MAX);
+        let bezeichnung = "ü".repeat(crate::auth::unterschrift::BEZEICHNUNG_MAX);
         let erklaerung = serde_json::to_string(&serde_json::json!({
             "typ": "unterschriftsschluessel-aufnahme", "org": "k".repeat(88),
             "credential_id": cid, "schluessel_hash": "h".repeat(43),

@@ -23,7 +23,7 @@ import {
  * einer Linie je Kachel. Die Lageobjekte darauf sind die des Demo-Einsatzes: Einsatzort, Zonen und
  * Betreuungsstelle bringt die Lage mit; der Lauf verortet vier Einheiten und den
  * Bereitstellungsraum dazu, nur solange sie keinen Ort haben (Koordinaten im Gebiet des
- * Szenarios, `src/demo/szenario.rs`; Regel „Daten:“ in `docs/anwender/AGENTS.md`).
+ * Szenarios, `crates/lifeline-fachmodule/src/demo/szenario.rs`; Regel „Daten:“ in `docs/anwender/AGENTS.md`).
  */
 
 const KACHEL_PRAEFIX = '/api/map/proxy/9/tile/';

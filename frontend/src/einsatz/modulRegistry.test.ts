@@ -115,10 +115,10 @@ describe('modulRegistry', () => {
     expect(modulRegistry.find((m) => m.key === 'infotelefon')?.zaehlerQuelle).toBeUndefined();
   });
 
-  it('MODUL_KEYS folgt der Registry und dem Backend (`src/einsatz/modul.rs`)', () => {
+  it('MODUL_KEYS folgt der Registry und dem Backend (`crates/lifeline-fachmodule/src/einsatz/modul.rs`)', () => {
     expect(modulRegistry.map((m) => m.key)).toEqual([...MODUL_KEYS]);
     const quelle = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../src/einsatz/modul.rs'),
+      join(dirname(fileURLToPath(import.meta.url)), '../../../crates/lifeline-fachmodule/src/einsatz/modul.rs'),
       'utf8',
     );
     const block = /pub const MODUL_KEYS: \[&str; \d+\] = \[([\s\S]*?)\];/.exec(quelle);
@@ -136,7 +136,7 @@ describe('modulRegistry', () => {
   });
 
   it('führt Evakuierung direkt vor der Betreuung, beide nach den Unfallhilfsstellen (LFH-639, LLH-1034)', () => {
-    // Reihenfolge-Pin: dieselbe Folge wie `MODUL_KEYS` im Backend (`src/einsatz/modul.rs`).
+    // Reihenfolge-Pin: dieselbe Folge wie `MODUL_KEYS` im Backend (`crates/lifeline-fachmodule/src/einsatz/modul.rs`).
     expect(moduleNachKategorie('erfassung').map((m) => m.key)).toEqual([
       'personen',
       'unfallhilfsstellen',

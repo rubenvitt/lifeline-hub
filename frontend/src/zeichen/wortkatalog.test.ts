@@ -23,7 +23,7 @@ import {
 const kuerzel = (begriff: string) => searchZeichen(begriff).map((e) => e.kuerzel);
 const eintrag = (id: string) => wortkatalog().find((e) => e.id === id)!;
 
-/** Die Werteliste des Servers (`src/freies_zeichen/zeichen_werte.json`, LFH-836). */
+/** Die Werteliste des Servers (`crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json`, LFH-836). */
 const werteliste = JSON.parse(
   readFileSync(
     join(

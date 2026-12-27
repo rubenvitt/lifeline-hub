@@ -82,7 +82,8 @@ pub mod lagebericht;
 pub mod lagebesprechung;
 pub mod lagebild_extern;
 pub mod lagekennzahl_wahl;
-pub mod lagemonitor;
+// Das Lagebild liegt seit LLH-2698 im Fach-Crate; Handler und Verdichtung bleiben hier erreichbar.
+pub use crate::lagemonitor;
 pub mod leitung_freigabe;
 pub mod live;
 pub mod material;
@@ -121,7 +122,8 @@ pub mod sprechgruppe;
 pub mod stammdaten_eingang;
 pub mod stammdaten_schnappschuss;
 pub mod stichwort;
-pub mod support;
+pub use crate::routen_support as support;
+pub(crate) use crate::routen_support::etb_verteilen;
 pub mod system;
 pub mod threema_callback;
 pub mod tier_anhang;
@@ -176,19 +178,6 @@ pub(crate) async fn etb_sprechgruppe(
             sprechgruppe_fehler = ?gruppe.err(),
             "ETB-Eintrag zur Sprechgruppe fehlgeschlagen (degradiert, nicht fatal)"
         ),
-    }
-}
-
-/// Verteilt die ETB-Einträge einer Route nach dem Commit, je ID (LLH-1976, `src/AGENTS.md`,
-/// „Backend — ETB live verteilen“). Die IDs kommen aus der `write_retry!`-Closure, nie aus
-/// einem Vec außerhalb: die Closure läuft bei `SQLITE_BUSY` erneut.
-pub(crate) fn etb_verteilen(
-    state: &AppState,
-    einsatz_id: i64,
-    etb_ids: impl IntoIterator<Item = i64>,
-) {
-    for etb_id in etb_ids {
-        state.live.publiziere(einsatz_id, etb_id);
     }
 }
 

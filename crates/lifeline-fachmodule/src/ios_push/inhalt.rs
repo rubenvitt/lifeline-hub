@@ -129,14 +129,14 @@ async fn anzeige(
     let Some(einsatz_id) = zeile.einsatz_id else {
         // Am Adapter (LLH-2026) oder Einsatzvorschlag (LLH-1192): dieselbe Anzeige wie die
         // Route, sonst 404.
-        return crate::routes::benachrichtigung::anzeige_ohne_einsatz(pool, benutzer, zeile).await;
+        return crate::benachrichtigung::anzeige::anzeige_ohne_einsatz(pool, benutzer, zeile).await;
     };
     let recht = match Leserecht::laden(pool, einsatz_id).await {
         Ok(r) => r,
         Err(AppError::NotFound) => return Ok(None),
         Err(e) => return Err(e),
     };
-    crate::routes::benachrichtigung::anzeige(pool, &recht, benutzer, einsatz_id, zeile).await
+    crate::benachrichtigung::anzeige::anzeige(pool, &recht, benutzer, einsatz_id, zeile).await
 }
 
 /// Ob der Service Worker zu dieser Art und diesem Bezug die Meldung holt (`inhaltTitelWort` in

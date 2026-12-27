@@ -3277,7 +3277,7 @@ async fn sicherung_von_vor_dem_update_rechnet_karenz_ab_fristablauf() {
     let dir = tempfile::tempdir().unwrap();
     let pfad = dir.path().join("alt.db");
     let pool = crate::db::connect(pfad.to_str().unwrap()).await.unwrap();
-    let alle: Vec<_> = sqlx::migrate!("./migrations").iter().cloned().collect();
+    let alle: Vec<_> = sqlx::migrate!("../../migrations").iter().cloned().collect();
     Migrator {
         migrations: Cow::Owned(alle.into_iter().filter(|m| m.version <= 148).collect()),
         ..Migrator::DEFAULT

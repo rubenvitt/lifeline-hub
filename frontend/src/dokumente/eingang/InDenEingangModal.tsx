@@ -14,7 +14,7 @@ interface Formular {
   hinweis?: string;
 }
 
-/** Wie der Server (`HINWEIS_MAX` in `src/dokument/eingang/mod.rs`). */
+/** Wie der Server (`HINWEIS_MAX` in `crates/lifeline-fachmodule/src/dokument/eingang/mod.rs`). */
 export const HINWEIS_MAX = 500;
 
 /**

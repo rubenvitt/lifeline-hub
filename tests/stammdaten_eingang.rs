@@ -1352,8 +1352,8 @@ fn kein_herstellername_im_code() {
         }
     }
     for rel in [
-        "src/stammdaten_eingang",
-        "src/einlesen",
+        "crates/lifeline-fachmodule/src/stammdaten_eingang",
+        "crates/lifeline-fachmodule/src/einlesen",
         "src/routes/stammdaten_eingang.rs",
     ] {
         sammle(&wurzel.join(rel), &mut dateien);

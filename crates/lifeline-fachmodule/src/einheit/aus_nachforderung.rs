@@ -13,7 +13,7 @@
 use crate::bereitstellungsraum::eintreffen::{self, normalize, Eintritt};
 use crate::error::AppError;
 use crate::nachforderung::{repo as nachforderung_repo, STATUS_EINGETROFFEN};
-use crate::routes::support::pflicht_max;
+use crate::routen_support::pflicht_max;
 use serde::Deserialize;
 use sqlx::SqliteConnection;
 

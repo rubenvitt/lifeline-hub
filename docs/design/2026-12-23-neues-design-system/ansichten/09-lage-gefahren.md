@@ -22,9 +22,9 @@
 - Eine einzige gesetzte Gefahr geht in rund 57 Strichen unter (`fuekw/046`). Das Wichtigste ist das Kleinste.
 - „–“ heißt „keine“, auch wo nie jemand hingesehen hat. Der Server kennt den Unterschied: er liefert nur angelegte Felder. Verstoß gegen SF11.
 - Am Handy sind zwei von fünf Schutzobjekten zu sehen, „Kraft“ erst nach Querrollen (`handy/046`).
-- Wer in einem schon bestätigten Gebiet ein Feld ändert, erscheint danach als Bestätiger der ganzen Beurteilung, mit neuer Uhrzeit (`src/gefahr/repo.rs:304-322`). Das ETB bekommt dafür keinen Eintrag (`src/gefahr/mod.rs:209-211`).
-- Zwei Bediener überschreiben sich still. Der Schreibweg kennt den alten Wert nicht (`src/gefahr/repo.rs:116-141`) und schickt den Erläuterungstext aus dem Zwischenspeicher mit (`pages/gefahren/GefahrenMatrix.tsx:324-325`). Verstoß gegen MP1.
-- Ein Gebiet entsteht nur durch Zeichnen auf der Karte (`src/lage_zone/repo.rs:177, 277`). Verstoß gegen NW6.
+- Wer in einem schon bestätigten Gebiet ein Feld ändert, erscheint danach als Bestätiger der ganzen Beurteilung, mit neuer Uhrzeit (`crates/lifeline-fachmodule/src/gefahr/repo.rs:304-322`). Das ETB bekommt dafür keinen Eintrag (`crates/lifeline-fachmodule/src/gefahr/mod.rs:209-211`).
+- Zwei Bediener überschreiben sich still. Der Schreibweg kennt den alten Wert nicht (`crates/lifeline-fachmodule/src/gefahr/repo.rs:116-141`) und schickt den Erläuterungstext aus dem Zwischenspeicher mit (`pages/gefahren/GefahrenMatrix.tsx:324-325`). Verstoß gegen MP1.
+- Ein Gebiet entsteht nur durch Zeichnen auf der Karte (`crates/lifeline-fachmodule/src/lage_zone/repo.rs:177, 277`). Verstoß gegen NW6.
 - Stufe im Menü, Erläuterung im Dialog, Text in einer Liste unter der Matrix: drei Orte für ein Feld. Das offene Menü verdeckt die Texte (`docs/anwender/bilder/gefahren/bewertung-waehlen.dunkel.png`).
 
 **Neuer Entwurf, Rechner (1440)**
@@ -278,9 +278,9 @@ Am Rechner rechts neben der Liste (420 px), unter 1000 px Inhaltsbreite und am H
 
 - Beim Tier sind sieben von elf Angaben „—“, alle gleich groß (`fuekw/088`).
 - Der Ort des Schadens S-002 lautet „0 m N von S-2“: er misst sich gegen sich selbst (`fuekw/089`). Das Eingabefeld schließt den eigenen Punkt aus, die Anzeige nicht (`pages/schaeden/SchadenDaten.tsx:97-101`).
-- **Wann** übergeben wurde, steht nirgends, obwohl der Server es weiß (`src/schaden/mod.rs:212-215`).
+- **Wann** übergeben wurde, steht nirgends, obwohl der Server es weiß (`crates/lifeline-fachmodule/src/schaden/mod.rs:212-215`).
 - „Bearbeiten“ macht für ein Wort die ganze Maske auf und sperrt den ganzen Datensatz.
-- Ein Schaden ist nach dem Abschluss endgültig zu (`src/schaden/mod.rs:138-151`), ein Tier nicht. Ein Fehlgriff ist nicht zu heilen (SF1).
+- Ein Schaden ist nach dem Abschluss endgültig zu (`crates/lifeline-fachmodule/src/schaden/mod.rs:138-151`), ein Tier nicht. Ein Fehlgriff ist nicht zu heilen (SF1).
 
 ```
 S-002  Infrastruktur                   ×   |  T-002  Hund, vermisst                    ×
@@ -308,7 +308,7 @@ Ohne Übergabe abschließen, Stornieren      |  Stornieren
 - **Leeres** schrumpft zu einem Satz mit „ergänzen“. „Unbekannt“ beim Geschlecht ist eine Angabe und bleibt stehen.
 - **Jedes Feld einzeln** ändern, `Enter` oder „übernehmen“. Heute prüft der Server den ganzen Datensatz (`src/routes/einsatz_schaden.rs:639-643`, `src/routes/einsatz_tier.rs:241-245`): das geht, meldet aber Konflikte auch bei fremden Feldern. Besser: alter Wert je Feld (Server nötig).
 - **Rückgängig** nach Übergabe und Abschluss. Solange der Server das beim Schaden nicht kann, brauchen beide eine zweite Handlung am selben Ort (SF2): „Endgültig an Bauhof übergeben“. Schaden später „Wieder öffnen“ wie heute beim Tier „Wieder aufnehmen“ (Server nötig).
-- **Verlauf** zeigt Übergabe und Abschluss mit Uhrzeit. Die Abschlussnotiz steht dort, statt an die Beschreibung angehängt zu werden (`src/schaden/repo.rs:622-623`; Server nötig, bis dahin bleibt sie im Text).
+- **Verlauf** zeigt Übergabe und Abschluss mit Uhrzeit. Die Abschlussnotiz steht dort, statt an die Beschreibung angehängt zu werden (`crates/lifeline-fachmodule/src/schaden/repo.rs:622-623`; Server nötig, bis dahin bleibt sie im Text).
 - **Vergleich vermisst gegen gefunden:** gleiche Tierart genügt als Hinweis. Die App zeigt beide Fotos und Merkmale nebeneinander, der Mensch entscheidet. „Ist dasselbe Tier“ trägt beim Vermissten „aufgefunden“ ein; echtes Zusammenführen ist Server nötig.
 - **Halter** steht als R-Nummer. Der Name lädt erst beim Öffnen der Personenakte (PD1).
 
@@ -374,7 +374,7 @@ Mehr angeben                             |  Mehr angeben
 1. Gefahren: alter Wert je Feld mitschicken; Feld auf „nicht beurteilt“ zurücksetzen; Bestätigung mit Stand und Zahl der beurteilten Felder, nicht mehr stillschweigend aufgefrischt; Gebiet ohne Fläche erlauben.
 2. Schäden: Übergabe und Abschluss zurücknehmen; Abschlussnotiz als eigenes Feld.
 3. Schäden und Tiere: alter Wert je Feld; zwei Tierakten zusammenführen.
-4. Schäden: Zählung je Stand und „nicht verortet“ über den ganzen Bestand; Suche auch im Empfänger; Reihenfolge nach Stand, dann Ausmaß (`src/schaden/repo.rs:92-117` kennt nur je eine Spalte).
+4. Schäden: Zählung je Stand und „nicht verortet“ über den ganzen Bestand; Suche auch im Empfänger; Reihenfolge nach Stand, dann Ausmaß (`crates/lifeline-fachmodule/src/schaden/repo.rs:92-117` kennt nur je eine Spalte).
 5. Druck mit Haltern und Geschädigten protokollieren.
 6. Tiere ohne Netz lesen und erfassen (nur mit Entscheidung zum Datenschutz auf dem Gerät).
 

@@ -90,16 +90,16 @@ kein Docker (Kopf von `compose.yml`).
 
 | Prozess | Port (Vorgabe) | Beleg |
 | --- | --- | --- |
-| `lifeline-hub` | `127.0.0.1:8080` (`--bind`, `LIFELINE_BIND`); im Abbild `0.0.0.0:8080`. `--tls` ändert den Port nicht | `src/config.rs`, `Dockerfile`, [`betrieb-tls.md`](../betrieb-tls.md) |
+| `lifeline-hub` | `127.0.0.1:8080` (`--bind`, `LIFELINE_BIND`); im Abbild `0.0.0.0:8080`. `--tls` ändert den Port nicht | `crates/lifeline-fachmodule/src/config.rs`, `Dockerfile`, [`betrieb-tls.md`](../betrieb-tls.md) |
 | `lifeline-hub` Health | `GET /api/health`: 200 mit Version, 503 ohne Datenbank | `src/routes/health.rs` |
 | `karten-service` | `0.0.0.0:8088` (`KS_BIND`), `GET /healthz`, Bearer-Token `KS_TOKEN` | `karten-service/src/config.rs`, `karten-service/src/api.rs` |
 | `push-relais` | `0.0.0.0:8089` (`PUSH_RELAIS_BIND`), `GET /v1/status`; spricht selbst kein TLS, läuft hinter einem Proxy (`PUSH_RELAIS_TRUSTED_PROXIES`, ein CDN davor in `PUSH_RELAIS_CDN_PROXIES`; für genau einen Proxy ohne CDN `PUSH_RELAIS_HINTER_PROXY`) | `push-relais/src/config.rs`, `push-relais/Dockerfile`, [`push-relais.md`](../betrieb/push-relais.md) |
 | Garage (nur Dev) | `3900` S3-API, `3902` unsignierter Lesepfad | `compose.yml` |
 
 Der Server begrenzt sich selbst: höchstens 1024 Verbindungen, Kopflesefrist 15 s, HTTP/1-Köpfe
-bis 32 KiB (`src/verbindung.rs`). Per mDNS kündigt er sich nur mit `--lan-entdeckung`
+bis 32 KiB (`crates/lifeline-fachmodule/src/verbindung.rs`). Per mDNS kündigt er sich nur mit `--lan-entdeckung`
 an, zusammen mit `--tls` und nicht auf einem Loopback-Bind, als `_lifeline-hub._tcp` über
-UDP 5353 (`src/instanz/entdeckung.rs`, LLH-1497); sonst kommt der Hostname vom Betriebssystem
+UDP 5353 (`crates/lifeline-fachmodule/src/instanz/entdeckung.rs`, LLH-1497); sonst kommt der Hostname vom Betriebssystem
 oder vom lokalen DNS ([`packaging.md`](../betrieb/packaging.md), „Lokaler Betrieb“). Beim Herunterfahren bekommen offene Verbindungen 10 s, eine laufende Sicherung bis
 45 s und das Schließen des Pools bis 10 s (`src/main.rs`).
 
@@ -107,12 +107,12 @@ oder vom lokalen DNS ([`packaging.md`](../betrieb/packaging.md), „Lokaler Betr
 
 | Ort | Inhalt | Beleg |
 | --- | --- | --- |
-| `--db-path` (Vorgabe `lifeline.db`, Abbild `/data/lifeline.db`) | Datenbank im WAL-Modus; Anhänge als BLOB in der Tabelle `anhang`, Schlüssel des Web Push, Zugang zum Push-Relais (`ios_push_relais`) | `src/config.rs`, `migrations/0052_anhang.sql`, `src/web_push/mod.rs` |
-| `<Verzeichnis von --db-path>/karten` | Offline-Karten (MBTiles), `tile-cache.db`, Welt-Übersicht, `kritis/` | `default_karten_dir` in `src/config.rs`, `src/karte/tile_cache.rs`, `src/karte/kritis/scheduler.rs` |
-| `<Verzeichnis von --db-path>/matrix` | je Matrix-Anbindung ein Unterverzeichnis `<adapter_id>/`: SQLite-Speicher des SDK (Krypto-, Zustands- und Ereignis-Speicher, Werte verschlüsselt mit der Passphrase der Anbindung aus dem Geheimnisspeicher) und `geraet.json` (Nutzer und Gerät des Tokens). **Nicht in der Sicherung**; nach Restore oder Umzug braucht der Bot ein neues Access-Token (LLH-2094) | `default_matrix_dir` in `src/config.rs`, `src/adapter/matrix.rs`, [ADR-0107](entscheidungen/ADR-0107-matrix-ist-ein-kanal-des-ausgangskorbs-verschluesselt-mit-einem-speicher-je-anbindung.md), [`backup-restore.md`](../betrieb/backup-restore.md) |
-| neben der Datenbank | `lifeline-tls-cert.pem`/`lifeline-tls-key.pem` (Zertifikat-Cache), `lifeline-download-…` (Kopie für den Sicherungs-Download) | `src/tls/mod.rs`, `src/backup/mod.rs` |
-| `--backup-verzeichnis` | automatische Sicherungen, Vorgabe alle 360 min, 7 behalten, mit `--backup-empfaenger` per age verschlüsselt | `src/config.rs`, [`backup-restore.md`](../betrieb/backup-restore.md) |
-| `LIFELINE_GEHEIMNIS_SCHLUESSEL` oder `…_DATEI` (Umgebung, Flag oder eine Datei, deren Pfad die Umgebung nennt; nie Datenbank oder Sicherung) | privater age-Schlüssel des Geheimnisspeichers der Adapter; in der Datenbank liegen nur Chiffrate mit seinem Fingerabdruck (`adapter_geheimnis`). Getrennt sichern: ohne ihn sind die Geheimnisse nach einer Wiederherstellung neu zu setzen. Für einen Wechsel zusätzlich `…_ALT` (oder `…_ALT_DATEI`) für einen Neustart; der Start schlüsselt um (LLH-2025) | `src/config.rs`, `src/adapter/geheimnis.rs`, [ADR-0077](entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md), [`backup-restore.md`](../betrieb/backup-restore.md) |
+| `--db-path` (Vorgabe `lifeline.db`, Abbild `/data/lifeline.db`) | Datenbank im WAL-Modus; Anhänge als BLOB in der Tabelle `anhang`, Schlüssel des Web Push, Zugang zum Push-Relais (`ios_push_relais`) | `crates/lifeline-fachmodule/src/config.rs`, `migrations/0052_anhang.sql`, `crates/lifeline-fachmodule/src/web_push/mod.rs` |
+| `<Verzeichnis von --db-path>/karten` | Offline-Karten (MBTiles), `tile-cache.db`, Welt-Übersicht, `kritis/` | `default_karten_dir` in `crates/lifeline-fachmodule/src/config.rs`, `crates/lifeline-fachmodule/src/karte/tile_cache.rs`, `crates/lifeline-fachmodule/src/karte/kritis/scheduler.rs` |
+| `<Verzeichnis von --db-path>/matrix` | je Matrix-Anbindung ein Unterverzeichnis `<adapter_id>/`: SQLite-Speicher des SDK (Krypto-, Zustands- und Ereignis-Speicher, Werte verschlüsselt mit der Passphrase der Anbindung aus dem Geheimnisspeicher) und `geraet.json` (Nutzer und Gerät des Tokens). **Nicht in der Sicherung**; nach Restore oder Umzug braucht der Bot ein neues Access-Token (LLH-2094) | `default_matrix_dir` in `crates/lifeline-fachmodule/src/config.rs`, `crates/lifeline-fachmodule/src/adapter/matrix.rs`, [ADR-0107](entscheidungen/ADR-0107-matrix-ist-ein-kanal-des-ausgangskorbs-verschluesselt-mit-einem-speicher-je-anbindung.md), [`backup-restore.md`](../betrieb/backup-restore.md) |
+| neben der Datenbank | `lifeline-tls-cert.pem`/`lifeline-tls-key.pem` (Zertifikat-Cache), `lifeline-download-…` (Kopie für den Sicherungs-Download) | `crates/lifeline-fachmodule/src/tls/mod.rs`, `crates/lifeline-fachmodule/src/backup/mod.rs` |
+| `--backup-verzeichnis` | automatische Sicherungen, Vorgabe alle 360 min, 7 behalten, mit `--backup-empfaenger` per age verschlüsselt | `crates/lifeline-fachmodule/src/config.rs`, [`backup-restore.md`](../betrieb/backup-restore.md) |
+| `LIFELINE_GEHEIMNIS_SCHLUESSEL` oder `…_DATEI` (Umgebung, Flag oder eine Datei, deren Pfad die Umgebung nennt; nie Datenbank oder Sicherung) | privater age-Schlüssel des Geheimnisspeichers der Adapter; in der Datenbank liegen nur Chiffrate mit seinem Fingerabdruck (`adapter_geheimnis`). Getrennt sichern: ohne ihn sind die Geheimnisse nach einer Wiederherstellung neu zu setzen. Für einen Wechsel zusätzlich `…_ALT` (oder `…_ALT_DATEI`) für einen Neustart; der Start schlüsselt um (LLH-2025) | `crates/lifeline-fachmodule/src/config.rs`, `crates/lifeline-fachmodule/src/adapter/geheimnis.rs`, [ADR-0077](entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md), [`backup-restore.md`](../betrieb/backup-restore.md) |
 | Endgerät, Browserprofil oder Webview | IndexedDB `lifeline-lagebild`, `lifeline-offline`, `lifeline-ortcache`, ETB-Entwürfe; Liste aller Orte in `GERAETESPEICHER` | `frontend/src/offline/geraetRaeumung.ts`, [`endgeraete.md`](../betrieb/endgeraete.md) |
 | Desktop-App | `verbindung.json` (Server, `bekannt`), `kanal.json` (Update-Kanal) im App-Konfigurationsverzeichnis (`app_config_dir`, Kennung `dev.rubeen.lifeline.desktop`) | `src-tauri/src/verbindung.rs`, `src-tauri/src/kanal.rs`, [`desktop-app.md`](../betrieb/desktop-app.md) |
 | iOS-App | Serverliste `server.json` und Push-Kennungen je Server `push.json` in Application Support (Verzeichnis `Lifeline/`, nicht in der Gerätesicherung, HUEL-07), Schalter „Haptik“ in `UserDefaults`, Zahl der Server in den `UserDefaults` der App Group; Schlüssel des iOS-Push im gemeinsamen Schlüsselbund von App und Extension, nur auf diesem Gerät (`…ThisDeviceOnly`); je Server ein eigener `WKWebsiteDataStore` mit der UUID des Eintrags (Cookies, IndexedDB, Cache) | `ios/LifelineKern/Sources/LifelineKern/Huellenhilfen.swift` (`Serverablage`), `ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift` (`Pushablage`), `ios/App/Datenverzeichnis.swift`, `ios/Gemeinsam/Schluesselbund.swift`, `ios/App/Webview.swift` (`Webviewfabrik`), [`ios-app.md`](../betrieb/ios-app.md) |
@@ -121,7 +121,7 @@ oder vom lokalen DNS ([`packaging.md`](../betrieb/packaging.md), „Lokaler Betr
 | `karten-service` | Volume `/opt/karten-build/out`, Ergebnis im Objektspeicher | `karten-service/Dockerfile`, `karten-service/src/storage/s3.rs` |
 
 Das Abbild legt Datenbank, `karten/` und `matrix/` auf **ein** Volume `/data`, weil Karten- und
-Matrix-Pfad aus dem Datenbankpfad folgen (`Dockerfile`, `src/config.rs`). Datenbank, Sicherungen und Swap gehören auf einen
+Matrix-Pfad aus dem Datenbankpfad folgen (`Dockerfile`, `crates/lifeline-fachmodule/src/config.rs`). Datenbank, Sicherungen und Swap gehören auf einen
 verschlüsselten Datenträger; die Anwendung verschlüsselt nicht selbst und prüft das stündlich
 ([`packaging.md`](../betrieb/packaging.md), „Datenträgerverschlüsselung ist Pflicht“).
 
@@ -129,9 +129,9 @@ verschlüsselten Datenträger; die Anwendung verschlüsselt nicht selbst und pr�
 
 | Betriebsart | Verhalten | Beleg |
 | --- | --- | --- |
-| eigenes TLS (`--tls`) | Zertifikat in der Reihenfolge eigenes Paar, Cache neben der DB, `mkcert`, selbst signiert (`rcgen`); `--bind` muss IP:Port sein; HTTP/2 per ALPN | `src/tls/mod.rs`, `src/main.rs`, [`betrieb-tls.md`](../betrieb-tls.md) |
-| hinter einem Reverse-Proxy | `X-Forwarded-Proto: https` setzt `Secure` je Anfrage; `--trusted-proxies` legt fest, wem `X-Forwarded-For` geglaubt wird, `--cdn-proxies` die Bereiche eines CDN davor, von denen einer einmal übersprungen wird (LLH-2080) | `SichererTransport` (`src/auth/session.rs`), `extract::init_vertraute_proxys`, `extract::init_cdn_proxys` (`src/main.rs`) |
-| Einwurf (`/api/v1/intake/`) | nur über TLS: `--tls`, oder `X-Forwarded-Proto: https` von einer Gegenstelle aus `--trusted-proxies`; sonst `403 tls_required`. `--einwurf-allow-http` hebt das für ein Netz auf, das selbst verschlüsselt | `is_tls_nachgewiesen` (`crates/lifeline-kern/src/extract.rs`), `check_einwurf` (`src/public_api/einwurf/routen.rs`), `RouterOptionen` (`src/app.rs`), [`betrieb-tls.md`](../betrieb-tls.md) |
+| eigenes TLS (`--tls`) | Zertifikat in der Reihenfolge eigenes Paar, Cache neben der DB, `mkcert`, selbst signiert (`rcgen`); `--bind` muss IP:Port sein; HTTP/2 per ALPN | `crates/lifeline-fachmodule/src/tls/mod.rs`, `src/main.rs`, [`betrieb-tls.md`](../betrieb-tls.md) |
+| hinter einem Reverse-Proxy | `X-Forwarded-Proto: https` setzt `Secure` je Anfrage; `--trusted-proxies` legt fest, wem `X-Forwarded-For` geglaubt wird, `--cdn-proxies` die Bereiche eines CDN davor, von denen einer einmal übersprungen wird (LLH-2080) | `SichererTransport` (`crates/lifeline-fachmodule/src/auth/session.rs`), `extract::init_vertraute_proxys`, `extract::init_cdn_proxys` (`src/main.rs`) |
+| Einwurf (`/api/v1/intake/`) | nur über TLS: `--tls`, oder `X-Forwarded-Proto: https` von einer Gegenstelle aus `--trusted-proxies`; sonst `403 tls_required`. `--einwurf-allow-http` hebt das für ein Netz auf, das selbst verschlüsselt | `is_tls_nachgewiesen` (`crates/lifeline-kern/src/extract.rs`), `check_einwurf` (`crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs`), `RouterOptionen` (`src/app.rs`), [`betrieb-tls.md`](../betrieb-tls.md) |
 | Klartext-HTTP | funktioniert, aber ohne Service Worker, PWA, Passkey, Eigenposition und Einwurf | [`packaging.md`](../betrieb/packaging.md), „Lokaler Betrieb“ |
 
 Die Desktop-App nimmt nur `https` mit Hostnamen an ([`desktop-app.md`](../betrieb/desktop-app.md),
@@ -139,14 +139,14 @@ Die Desktop-App nimmt nur `https` mit Hostnamen an ([`desktop-app.md`](../betrie
 Zertifikate wie das System ohne Ausnahme: ein Server im Einsatz-LAN braucht ein Zertifikat aus
 mkcert oder einer eigenen CA, deren Profil (iOS) bzw. CA-Zertifikat (Android, Nutzer-CAs laut
 `android/app/src/main/res/xml/network_security_config.xml`) auf dem Gerät installiert ist; das
-selbst signierte Rückfall-Zertifikat aus `src/tls/mod.rs` reicht dafür nicht
+selbst signierte Rückfall-Zertifikat aus `crates/lifeline-fachmodule/src/tls/mod.rs` reicht dafür nicht
 ([`ios-app.md`](../betrieb/ios-app.md), „CA-Profil für das Einsatz-LAN“;
 [`android-app.md`](../betrieb/android-app.md), „CA-Zertifikat für das Einsatz-LAN“). Ohne HTTP/2 teilen sich alle Tabs eines Profils etwa sechs Verbindungen je Origin; jede offene
 SSE-Verbindung belegt eine davon ([`betrieb-tls.md`](../betrieb-tls.md), LFH-264).
 
 ## 7.6 Konfiguration
 
-Der Server liest seine Konfiguration nur in `src/config.rs` aus Flags oder `LIFELINE_*`. Die
+Der Server liest seine Konfiguration nur in `crates/lifeline-fachmodule/src/config.rs` aus Flags oder `LIFELINE_*`. Die
 vollständige Liste gibt `lifeline-hub --help` aus. Welche Schalter eine Vertrauensgrenze
 verschieben, steht in [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md). Den
 `karten-service` konfigurieren `KS_*` und `AWS_*` (`karten-service/src/config.rs`,
@@ -154,7 +154,7 @@ verschieben, steht in [`docs/betrieb/env-registry.md`](../betrieb/env-registry.m
 Umgebung, sondern in der Datenbank und werden unter `/admin/karten` gepflegt
 ([`packaging.md`](../betrieb/packaging.md), „Lagekarte / Basemap“).
 
-Diese ausgehenden Verbindungen hängen an Schaltern (Vorgaben aus `src/config.rs`):
+Diese ausgehenden Verbindungen hängen an Schaltern (Vorgaben aus `crates/lifeline-fachmodule/src/config.rs`):
 
 | Ziel | Schalter, Vorgabe |
 | --- | --- |
@@ -290,7 +290,7 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
   Zeilen weg (`src/main.rs`). Request-ID, Log-Flut-Schutz, Auth-Audit, Admin-Spur und
   Zugangsprotokoll: [`docs/betrieb/observability.md`](../betrieb/observability.md).
 - Die Datenträgerprüfung meldet einen unverschlüsselten oder unbekannten Ort im Log und in einer
-  Warnleiste für System-Admins (`src/datentraeger/mod.rs`, [`packaging.md`](../betrieb/packaging.md)).
+  Warnleiste für System-Admins (`crates/lifeline-fachmodule/src/datentraeger/mod.rs`, [`packaging.md`](../betrieb/packaging.md)).
 - Sicherung im laufenden Betrieb über `VACUUM INTO`, Download unter `/api/backup`, Unterkommandos
   `backup` und `restore`: [`docs/betrieb/backup-restore.md`](../betrieb/backup-restore.md).
 - Vorgaben für Endgeräte (Verschlüsselung, Bildschirmsperre, Gemeinschaftsgeräte, Verlust):

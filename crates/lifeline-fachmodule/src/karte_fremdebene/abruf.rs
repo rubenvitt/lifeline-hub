@@ -24,7 +24,7 @@ use super::einlesen::{self, Normiert};
 use super::repo::{self, AbrufStand};
 use super::{FremdebeneFehler, FremdebeneQuelle, DATEI_MAX};
 use crate::adapter::ziel::{fetch_bedingt, fremdebene_fehler_aus_ziel, BedingteAntwort};
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::einsatz::Einsatz;
 use crate::error::AppError;
 use crate::live::LiveEvent;

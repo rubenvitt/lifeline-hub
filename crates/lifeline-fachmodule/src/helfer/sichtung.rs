@@ -67,7 +67,7 @@ pub struct SichtungEingabe {
     /// Uhrzeit des Handys (ISO-8601).
     pub at: String,
     /// Geführte Vorsichtung (LLH-2449): Kennung des Verfahrens in seiner Fassung, z. B.
-    /// `prior-2018` (`src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
+    /// `prior-2018` (`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
     /// Schritt, an dem die Checkliste endete, oder `sonst`; nur mit `method`.
@@ -163,7 +163,7 @@ fn abgewiesen(patient: &str, grund: &str) -> AppError {
 }
 
 fn client_id(roh: &str) -> Result<String, AppError> {
-    crate::routes::support::parse_client_id(Some(roh))?
+    crate::routen_support::parse_client_id(Some(roh))?
         .ok_or_else(|| AppError::Validation("client_id fehlt".into()))
 }
 
@@ -446,12 +446,12 @@ impl From<NichtZustellbar> for AppError {
     fn from(nicht: NichtZustellbar) -> Self {
         match nicht {
             NichtZustellbar::Unbekannt => AppError::NotFound,
-            NichtZustellbar::Gespiegelt => crate::routes::helfer::abgewiesen(
+            NichtZustellbar::Gespiegelt => crate::helfer::abweisung::abgewiesen(
                 axum::http::StatusCode::CONFLICT,
                 "Diesen Einsatz führt eine andere Stelle.",
                 GRUND_GESPIEGELT,
             ),
-            NichtZustellbar::PersonenAus => crate::routes::helfer::abgewiesen(
+            NichtZustellbar::PersonenAus => crate::helfer::abweisung::abgewiesen(
                 axum::http::StatusCode::CONFLICT,
                 "Der Einsatz führt keine Personen.",
                 GRUND_PERSONEN_AUS,
@@ -644,7 +644,7 @@ pub async fn uebernehmen_tx(
                     (z, Ergebnis::Matched)
                 } else {
                     let erste = &p.sichtungen[0].zeitpunkt;
-                    let erfasst_at = crate::routes::support::erfassungszeitpunkt(
+                    let erfasst_at = crate::routen_support::erfassungszeitpunkt(
                         Some(erste),
                         jetzt,
                         einsatzbeginn,
@@ -771,7 +771,7 @@ pub async fn uebernehmen_tx(
                 let danach =
                     sichtung_repo::aktuelle_kategorie_tx(conn, einsatz_id, person.id).await?;
                 if danach == Some(Sichtungskategorie::Sk1)
-                    && crate::routes::einsatz_person::wird_sk1(vorher, Sichtungskategorie::Sk1)
+                    && crate::person::pruefung::wird_sk1(vorher, Sichtungskategorie::Sk1)
                 {
                     bilanz.sk1 += 1;
                     sk1.get_or_insert(person.id);
@@ -823,7 +823,12 @@ pub async fn uebernehmen_tx(
 
 /// Meldet eine Übernahme nach dem Commit: ETB-Eintrag und berührte Personen live, höchstens
 /// ein SK-I-Hinweis je Sendung (E12). Kein Log mit Personendaten.
-pub async fn melden(state: &crate::app::AppState, einsatz_id: i64, akteur: i64, u: &Uebernahme) {
+pub async fn melden(
+    state: &crate::app_zustand::AppState,
+    einsatz_id: i64,
+    akteur: i64,
+    u: &Uebernahme,
+) {
     melden_mit(&state.pool, &state.live, einsatz_id, akteur, u).await;
 }
 
@@ -884,7 +889,7 @@ mod tests {
 
     fn faelle() -> serde_json::Value {
         let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/src-tauri/faelle/helfer-sichtung.json"
         );
         serde_json::from_str(&std::fs::read_to_string(pfad).unwrap()).unwrap()

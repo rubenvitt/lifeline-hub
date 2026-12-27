@@ -5,7 +5,7 @@ use super::error::{ApiError, ErrorCode};
 use super::machine::MachineClient;
 use super::scope::Scope;
 use super::zugang;
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, Ziel, ZugangsAngaben};
 use crate::auth::rate_limit;
 use crate::extract::PeerIp;

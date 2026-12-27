@@ -1,11 +1,11 @@
 /**
  * Basis-Richtwerte des Unterkunfts- und Zeltrechners (LLH-1520, design.md D1/D2).
  *
- * Die Basis steht genau einmal in `src/unterkunft/richtwerte_basis.json`; der Server liest dieselbe
+ * Die Basis steht genau einmal in `crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json`; der Server liest dieselbe
  * Datei (Schlüssel und Grenzen der Overrides). Org- und Einsatz-Werte kommen vom Server, der Rechner
  * nimmt nur die flache Karte Schlüssel → Wert.
  */
-import basisDatei from '../../../../src/unterkunft/richtwerte_basis.json';
+import basisDatei from '../../../../crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json';
 
 export type RichtwertGruppe =
   'schlafen' | 'sanitaer' | 'gesundheit' | 'versorgung' | 'verpflegung' | 'zelte';

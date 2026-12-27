@@ -21,7 +21,7 @@
 //! Read-/Write-/Aktiv-/Modul-Gate bleibt darum explizit im Handler — jetzt aber
 //! deklarativ über die Helfer-Methoden, ohne wiederholtes Laden/Rolle-Bestimmen.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::einsatz::modul::{ModulMarker, OhneModul};

@@ -129,13 +129,13 @@ impl Default for UploadGrenze {
 /// bestimmen, und die belegten Plätze je Konto. `Clone` teilt die Zähler.
 #[derive(Clone)]
 pub struct UploadWaechter {
-    app: crate::app::AppState,
+    app: crate::app_zustand::AppState,
     je_konto: Arc<Mutex<HashMap<i64, usize>>>,
     max_je_konto: usize,
 }
 
 impl UploadWaechter {
-    pub fn neu(app: crate::app::AppState) -> Self {
+    pub fn neu(app: crate::app_zustand::AppState) -> Self {
         Self {
             app,
             je_konto: Arc::default(),
@@ -240,13 +240,13 @@ const CODE_VOLL: &str =
 /// eines Externen steht kein Konto, das er selbst angemeldet hat.
 #[derive(Clone)]
 pub struct CodeWaechter {
-    app: crate::app::AppState,
+    app: crate::app_zustand::AppState,
     je_code: Arc<Mutex<HashMap<i64, usize>>>,
     max_je_code: usize,
 }
 
 impl CodeWaechter {
-    pub fn neu(app: crate::app::AppState) -> Self {
+    pub fn neu(app: crate::app_zustand::AppState) -> Self {
         Self {
             app,
             je_code: Arc::default(),

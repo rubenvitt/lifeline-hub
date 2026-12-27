@@ -18,7 +18,7 @@ function runde(n: number): number {
  * Ohne Einsatz (`einsatzId` `null`, LLH-1376) fragt sie die Ort-Vorschau der Organisation: nur
  * der Ortsname, keine Peilung, `exclude` entfällt.
  *
- * Am gekoppelten Gerät fragt sie nie (LLH-1483): seine Routenliste (`src/geraet/mod.rs`) kennt
+ * Am gekoppelten Gerät fragt sie nie (LLH-1483): seine Routenliste (`crates/lifeline-fachmodule/src/geraet/mod.rs`) kennt
  * keine Ort-Vorschau, und die Peilung zeigte auf Marker außerhalb seiner Ansicht. Die Ort-Zeile
  * bleibt dort leer, an jeder Fläche, die sie einbindet.
  *

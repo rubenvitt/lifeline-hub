@@ -22,7 +22,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  */
 
 const KAPITEL = 'geraete-koppeln';
-/** Verpflegungsstelle der Übungslage (`src/demo/szenario.rs`, aktiv ab Import). */
+/** Verpflegungsstelle der Übungslage (`crates/lifeline-fachmodule/src/demo/szenario.rs`, aktiv ab Import). */
 const FELDKUECHE = 'Feldküche Gesamtschule';
 
 interface Kopplung {

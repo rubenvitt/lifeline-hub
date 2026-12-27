@@ -2,7 +2,7 @@
 //! Beginnen → Vorgabe verkürzen → Vollziehen → Zurücknehmen samt ETB-Nachweis.
 //!
 //! Das Modul-Gate (403 bei ausgeblendetem Modul) deckt `tests/modul_override.rs` über
-//! `MODUL_GET_PFADE` ab; die Fachlogik der Schreibpfade `src/abloesung/repo/tests.rs`.
+//! `MODUL_GET_PFADE` ab; die Fachlogik der Schreibpfade `crates/lifeline-fachmodule/src/abloesung/repo/tests.rs`.
 
 use axum::http::StatusCode;
 

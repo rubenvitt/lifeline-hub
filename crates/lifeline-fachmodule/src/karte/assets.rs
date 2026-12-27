@@ -5,7 +5,7 @@
 //! die Beschriftungsplaketten, LFH-622); hier nur die Einbettung via rust-embed.
 
 #[derive(rust_embed::Embed)]
-#[folder = "assets/karten/"]
+#[folder = "../../assets/karten/"]
 pub struct KartenAssets;
 
 // --- Optionale eingebettete Welt-Übersicht (Low-Zoom-Basis, LFH-207) ---

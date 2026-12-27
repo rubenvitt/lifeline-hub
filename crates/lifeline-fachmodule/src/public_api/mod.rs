@@ -35,6 +35,7 @@ pub mod einwurf;
 pub mod error;
 pub mod events;
 pub mod freigabe;
+pub mod freigabe_ablauf;
 pub mod kommando;
 pub mod lage;
 pub mod machine;
@@ -108,8 +109,8 @@ const REDEEM_BODY_MAX: usize = 4 * 1024;
 
 /// Alle Routen der öffentlichen API samt Dokument. Neue Routen nur per `.routes(routes!(…))`.
 /// Die einfache Routenmethode des `OpenApiRouter` legte eine Route ohne Dokumenteintrag an
-/// (`tests/public_api.rs` verbietet sie unter `src/public_api/`).
-pub fn router() -> OpenApiRouter<crate::app::AppState> {
+/// (`tests/public_api.rs` verbietet sie unter `crates/lifeline-fachmodule/src/public_api/`).
+pub fn router() -> OpenApiRouter<crate::app_zustand::AppState> {
     use axum::Extension;
     use machine::ScopeAnforderung;
     use scope::Scope;
@@ -188,7 +189,7 @@ pub fn openapi() -> &'static utoipa::openapi::OpenApi {
 
 /// Macht aus dem v1-Router den Router, den `crate::app` einhängt (design.md D2, D3):
 ///
-/// - Body-Grenze `crate::app::PUBLIC_API_BODY_MAX` vor jedem Handler, auch einem, der den Body
+/// - Body-Grenze `crate::app_zustand::PUBLIC_API_BODY_MAX` vor jedem Handler, auch einem, der den Body
 ///   nicht oder roh liest: [`body_limit_layer`] puffert den Body, mit und ohne `Content-Length`.
 ///   `DefaultBodyLimit` stellt die Extraktoren (`JsonBody`) auf dieselbe Grenze.
 /// - [`error_code_layer`] an den Routen, also innerhalb der Antwortkompression: ein langer
@@ -202,7 +203,9 @@ where
 {
     let (router, _) = router.split_for_parts();
     router
-        .layer(DefaultBodyLimit::max(crate::app::PUBLIC_API_BODY_MAX))
+        .layer(DefaultBodyLimit::max(
+            crate::app_zustand::PUBLIC_API_BODY_MAX,
+        ))
         .layer(axum::middleware::from_fn(body_limit_layer))
         .layer(axum::middleware::from_fn(error_code_layer))
 }
@@ -233,12 +236,12 @@ pub fn is_v1(path: &str) -> bool {
 }
 
 /// Liest den Body einer v1-Anfrage ganz, bevor der Handler läuft, und lehnt einen über
-/// `crate::app::PUBLIC_API_BODY_MAX` mit 413 `payload_too_large` ab: nach `Content-Length` ohne
+/// `crate::app_zustand::PUBLIC_API_BODY_MAX` mit 413 `payload_too_large` ab: nach `Content-Length` ohne
 /// zu lesen, sonst beim Puffern (chunked, HTTP/2 ohne Länge). Ein abgebrochener oder kaputter
 /// Body ist 400 `invalid_field`. Kosten: höchstens 64 KiB je Anfrage, die ein Handler ohnehin
 /// puffert.
 pub async fn body_limit_layer(req: Request, next: Next) -> Response {
-    let max = crate::app::PUBLIC_API_BODY_MAX;
+    let max = crate::app_zustand::PUBLIC_API_BODY_MAX;
     let declared = req
         .headers()
         .get(header::CONTENT_LENGTH)

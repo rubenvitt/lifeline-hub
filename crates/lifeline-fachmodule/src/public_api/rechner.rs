@@ -27,7 +27,7 @@ use utoipa::ToSchema;
 use super::error::{ApiError, ErrorCode};
 use super::freigabe;
 use super::machine::MachineClient;
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::betreuung::MAX_PERSONEN;
 use crate::instanz::spiegel::Freigabestufe;
 use crate::unterkunft::rechner::{
@@ -71,7 +71,7 @@ wire_enum! {
     }
 }
 
-// Dieselben Werte wie `zelttypen` in `src/unterkunft/richtwerte_basis.json` (Test
+// Dieselben Werte wie `zelttypen` in `crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json` (Test
 // `zelttypen_des_vertrags_sind_die_der_basis`). Doc-Kommentare der Schemas hier stehen im
 // öffentlichen Dokument; Verweise in den Code gehören in normale Kommentare.
 wire_enum! {
@@ -977,7 +977,7 @@ async fn load_einsatz_werte(
     if !lesbar {
         return Err(einsatz_not_found());
     }
-    let stufe = crate::routes::lagebild_extern::load_freigabestufe(pool, einsatz_id).await?;
+    let stufe = crate::lagebild_extern::freigabe::load_freigabestufe(pool, einsatz_id).await?;
     if !is_einsatz_werte_vollstaendig(stufe) {
         return Err(einsatz_not_found());
     }

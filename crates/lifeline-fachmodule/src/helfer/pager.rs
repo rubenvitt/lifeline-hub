@@ -19,7 +19,7 @@
 //!
 //! Die Zustellung lässt das Erteilen nie scheitern: Fehler werden ohne Token und Nutzlast geloggt.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::helfer::auftraege::{EIGENE_ZEILE, PAGER_EMPFAENGER};
 use crate::live::LiveHub;
@@ -486,7 +486,7 @@ mod tests {
 
     fn faelle() -> serde_json::Value {
         let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/src-tauri/faelle/helfer-auftrag.json"
         );
         serde_json::from_str(&std::fs::read_to_string(pfad).unwrap()).unwrap()

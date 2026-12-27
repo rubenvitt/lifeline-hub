@@ -3,7 +3,7 @@
 //! als Maschinenzugang mit dem Scope `rechner:use`.
 //!
 //! Die Prüfung der Eingabe im Einzelnen und die Gleichheit mit dem Rechner der Oberfläche belegen
-//! die Unit-Tests in `src/public_api/rechner/tests.rs`; hier steht, was nur über die Route sichtbar
+//! die Unit-Tests in `crates/lifeline-fachmodule/src/public_api/rechner/tests.rs`; hier steht, was nur über die Route sichtbar
 //! wird: Anmeldung, Scope, Signatur, Werte der Organisation und die Fehlerform.
 
 use axum::http::StatusCode;

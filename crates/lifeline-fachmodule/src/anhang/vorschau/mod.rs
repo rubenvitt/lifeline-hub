@@ -114,7 +114,7 @@ fn unmoeglich(grund: &'static str) -> KeineVorschau {
 
 /// Erzeugt das Vorschaubild der Größe `groesse` aus den gespeicherten Bytes `daten`.
 ///
-/// Rechenintensiv: Aufrufer laufen in `spawn_blocking` (`routes::support::anhang_antwort`).
+/// Rechenintensiv: Aufrufer laufen in `spawn_blocking` (`routen_support::anhang_antwort`).
 pub fn erzeugen(daten: &[u8], groesse: Groesse) -> Result<Vec<u8>, KeineVorschau> {
     // 1. Format aus den Magic Bytes, mit fest gesetztem `ImageFormat` (kein Raten in `image`).
     let format = match metadaten::erkenne(daten) {

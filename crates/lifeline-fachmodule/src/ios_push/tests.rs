@@ -382,7 +382,7 @@ fn stumm_ist_bereinigt_und_lesbar() {
     assert!(!a.ist_stumm(BenachrichtigungArt::ALLE[0]));
 }
 
-const VEKTOR: &str = include_str!("../../src-tauri/faelle/push-nutzlast.json");
+const VEKTOR: &str = include_str!("../../../../src-tauri/faelle/push-nutzlast.json");
 
 #[derive(serde::Deserialize)]
 struct Datei {
@@ -928,8 +928,10 @@ fn klartext_passt_zu_den_gemeinsamen_faellen() {
     use super::inhalt::Klartext;
     use crate::benachrichtigung::BenachrichtigungStufe;
 
-    let datei: serde_json::Value =
-        serde_json::from_str(include_str!("../../src-tauri/faelle/push-inhalt.json")).unwrap();
+    let datei: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../src-tauri/faelle/push-inhalt.json"
+    ))
+    .unwrap();
     let faelle = datei["faelle"].as_array().unwrap();
     assert_eq!(faelle.len(), 5);
     for fall in faelle {

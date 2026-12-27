@@ -164,7 +164,10 @@ mod tests {
     use serde_json::Value;
 
     fn faelle_aus(datei: &str) -> Value {
-        let pfad = format!("{}/src-tauri/faelle/{datei}", env!("CARGO_MANIFEST_DIR"));
+        let pfad = format!(
+            "{}/src-tauri/faelle/{datei}",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../..")
+        );
         serde_json::from_str(&std::fs::read_to_string(pfad).unwrap()).unwrap()
     }
 

@@ -320,7 +320,7 @@ pub struct AuftragDetail {
 /// bei gesetzter Quittierfrist (LFH-118), ETB-Live der Anordnung, Benachrichtigung `erteilt` und
 /// Live `auftrag`. Gemeinsam für `POST …/tasks` und den Abruf aus dem Bereitstellungsraum.
 pub async fn nach_erteilung(
-    state: &crate::app::AppState,
+    state: &crate::app_zustand::AppState,
     einsatz_id: i64,
     auftrag_id: i64,
     benutzer_id: i64,

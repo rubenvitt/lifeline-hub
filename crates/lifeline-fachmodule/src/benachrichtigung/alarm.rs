@@ -64,7 +64,7 @@ pub fn ends_when_seen(art: BenachrichtigungArt, einsatz: &Einsatz) -> bool {
 /// Abweichung, mit der die Kopplung noch arbeitet. Erst eine weiter verschobene Frist beendet ihn.
 /// Grenze: Steht die Zeile dann noch da, zeigt sie der Spiegel schon bis zu [`UHR_TOLERANZ_S`] vor
 /// der neuen Fälligkeit wieder.
-pub(crate) async fn is_vorbei_am_spiegel(
+pub async fn is_vorbei_am_spiegel(
     pool: &SqlitePool,
     einsatz: &Einsatz,
     typ: BenachrichtigungBezugTyp,
@@ -311,7 +311,7 @@ async fn reconcile_wechsel_tx(
 
 /// Was sich zu einem Alarm übernehmen lässt: die Sache selbst, bei einem gebündelten Wechsel jede
 /// laufende Schicht seines Zeitpunkts.
-pub(crate) async fn load_uebernehmbar(
+pub async fn load_uebernehmbar(
     pool: &SqlitePool,
     einsatz_id: i64,
     typ: BenachrichtigungBezugTyp,

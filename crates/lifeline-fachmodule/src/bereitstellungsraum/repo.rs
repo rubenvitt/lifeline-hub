@@ -2,7 +2,7 @@ use super::{
     belegung_repo, darf_uebergehen, BrAnzeige, BrEinheitAbruf, BrListenEintrag, ObjektTyp,
 };
 use crate::error::AppError;
-use crate::routes::support::pruefe_koordinate;
+use crate::routen_support::pruefe_koordinate;
 use sqlx::{SqliteConnection, SqlitePool};
 
 const SELECT_ALLE: &str = "\

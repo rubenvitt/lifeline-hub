@@ -421,7 +421,7 @@ pub fn antwort(stand: Stand) -> axum::response::Response {
                 (StatusCode::NOT_FOUND, _) => AppError::from(NichtZustellbar::Unbekannt),
                 (_, Some(kern::GRUND_PERSONEN_AUS)) => NichtZustellbar::PersonenAus.into(),
                 (_, Some(kern::GRUND_GESPIEGELT)) => NichtZustellbar::Gespiegelt.into(),
-                (status, grund) => crate::routes::helfer::abgewiesen(
+                (status, grund) => crate::helfer::abweisung::abgewiesen(
                     status,
                     "Die führende Stelle hat die Sichtungen nicht angenommen.",
                     if grund == Some(GRUND_KOPPLUNG_BEENDET) {

@@ -3219,18 +3219,18 @@ mod tests {
                 }
                 Vorgang::Verbleib(v) => {
                     // Dieselben Paarungsregeln wie die Route (LLH-1332, LLH-1568).
-                    crate::routes::einsatz_person::pruefe_fahrer_angabe(
+                    crate::person::pruefung::pruefe_fahrer_angabe(
                         v.art,
                         v.status,
                         v.durch,
                         v.fahrzeug.map(|_| 0),
                     )
                     .unwrap_or_else(|e| panic!("{}: {e:?}", v.person));
-                    crate::routes::einsatz_person::pruefe_verbleib_angaben(
+                    crate::person::pruefung::pruefe_verbleib_angaben(
                         v.art,
                         v.status,
                         v.durch,
-                        &crate::routes::einsatz_person::VerbleibAngaben {
+                        &crate::person::pruefung::VerbleibAngaben {
                             einsatznummer: v.einsatznummer.map(str::to_string),
                             entlassen_an: v.entlassen_an,
                             gegen_rat: v.gegen_rat,

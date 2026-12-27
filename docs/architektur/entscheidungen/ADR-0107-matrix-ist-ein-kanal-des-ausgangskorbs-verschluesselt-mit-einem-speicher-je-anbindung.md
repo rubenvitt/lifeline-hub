@@ -4,10 +4,10 @@ titel: Matrix ist ein Kanal des Ausgangskorbs, verschlüsselt über matrix-sdk, 
 status: akzeptiert
 datum: 2026-11-26
 gilt_fuer:
-  - src/adapter/matrix.rs
-  - src/adapter/matrix_art.rs
-  - src/ausgang/zusteller.rs
-  - src/ausgang/zusteller/**
+  - crates/lifeline-fachmodule/src/adapter/matrix.rs
+  - crates/lifeline-fachmodule/src/adapter/matrix_art.rs
+  - crates/lifeline-fachmodule/src/ausgang/zusteller.rs
+  - crates/lifeline-fachmodule/src/ausgang/zusteller/**
 herleitung:
   - docs/superpowers/specs/2026-11-25-ntaizave-ausgang-matrix-design.md
   - https://zunder.rubeen.dev/#/aufgabe/ntaizaveziu8k9qzqu9tencu
@@ -48,15 +48,15 @@ Die Einzelregeln mit Dateien stehen in `src/AGENTS.md`, „Ausgang an Menschen�
 ## Prüfung
 
 ```sh
-verlange 'CollectStrategy::AllDevices' src/adapter/matrix.rs
-verlange 'client_builder_mit_zielschutz' src/adapter/matrix.rs
-verlange 'ausgang-\{versand_id\}-\{teil\}' src/ausgang/zusteller/matrix.rs
-verlange 'KanalArt::Matrix => self\.matrix\.zustellen' src/ausgang/zusteller.rs
-for f in $(git grep --untracked -l 'matrix_sdk' -- ':(glob)src/**/*.rs' ':(exclude)src/adapter/matrix.rs'); do verbiete 'ClientBuilder|::builder([^A-Za-z0-9_]|$)' "$f"; done
+verlange 'CollectStrategy::AllDevices' crates/lifeline-fachmodule/src/adapter/matrix.rs
+verlange 'client_builder_mit_zielschutz' crates/lifeline-fachmodule/src/adapter/matrix.rs
+verlange 'ausgang-\{versand_id\}-\{teil\}' crates/lifeline-fachmodule/src/ausgang/zusteller/matrix.rs
+verlange 'KanalArt::Matrix => self\.matrix\.zustellen' crates/lifeline-fachmodule/src/ausgang/zusteller.rs
+for f in $(git grep --untracked -l 'matrix_sdk' -- ':(glob)src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/matrix.rs'); do verbiete 'ClientBuilder|::builder([^A-Za-z0-9_]|$)' "$f"; done
 verbiete 'matrix_sdk *as |matrix_sdk::\{ *self +as |use +matrix_sdk *;|pub(\([a-z ]+\))? +use +(::)?matrix_sdk|extern +crate +matrix_sdk|type +[A-Za-z0-9_]+(<[^>]*>)? *= *(::)?matrix_sdk' 'src/**/*.rs'
-verbiete 'fn http_im_lan' src/adapter/matrix_art.rs
-verbiete 'matrix' 'src/backup/**/*.rs'
-verbiete 'ohne_zielschutz_fuer_tests' 'src/**/*.rs' ':(exclude)src/adapter/ziel.rs' ':(exclude)src/adapter/matrix.rs'
+verbiete 'fn http_im_lan' crates/lifeline-fachmodule/src/adapter/matrix_art.rs
+verbiete 'matrix' 'crates/lifeline-fachmodule/src/backup/**/*.rs'
+verbiete 'ohne_zielschutz_fuer_tests' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/ziel.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/matrix.rs'
 ```
 
 ## Kontext

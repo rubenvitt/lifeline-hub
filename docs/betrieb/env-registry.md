@@ -1,6 +1,6 @@
 # Betrieb: Umgebungsvariablen
 
-Alle Schalter des Backends laufen über die zentrale clap-`Config` (`src/config.rs`).
+Alle Schalter des Backends laufen über die zentrale clap-`Config` (`crates/lifeline-fachmodule/src/config.rs`).
 Die **vollständige, immer aktuelle Liste** liefert deshalb das Binary selbst:
 
 ```bash
@@ -13,7 +13,7 @@ Schaden angerichtet hat.
 
 ## Regel
 
-**Konfiguration wird ausschließlich in `src/config.rs` aus der Umgebung gelesen.**
+**Konfiguration wird ausschließlich in `crates/lifeline-fachmodule/src/config.rs` aus der Umgebung gelesen.**
 Kein Modul greift per `std::env::var` direkt zu — das erzwingt
 `tests/env_config_guard.rs`.
 

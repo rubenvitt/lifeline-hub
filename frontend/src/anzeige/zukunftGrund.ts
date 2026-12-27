@@ -4,7 +4,7 @@ import { dauer, relativ } from './dauer';
 /**
  * Wie weit ein Zeitpunkt vor der Serveruhr liegen darf, ohne als „in der Zukunft“ zu gelten: die
  * Toleranz, die der Server Zeitpunkten aus dem Client lässt (`ZUKUNFT_TOLERANZ_SEKUNDEN`,
- * `src/routes/support.rs`). Uhren gehen nie gleich.
+ * `crates/lifeline-fachmodule/src/routen_support.rs`). Uhren gehen nie gleich.
  */
 export const ZUKUNFT_TOLERANZ_S = 60;
 

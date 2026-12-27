@@ -1,7 +1,7 @@
 //! Struktureller Guard gegen Config am Config-System vorbei (LFH-239/F18).
 //!
 //! Erzwingt: kein Modul in `src/` liest seine Konfiguration ad-hoc per `std::env::var`.
-//! Einziger Ort, an dem Umgebungsvariablen gelesen werden dürfen, ist `src/config.rs` —
+//! Einziger Ort, an dem Umgebungsvariablen gelesen werden dürfen, ist `crates/lifeline-fachmodule/src/config.rs` —
 //! über `#[arg(long, env = "…")]`, damit jeder Schalter in `--help` auftaucht, beim Start
 //! protokolliert werden kann und einen definierten Default hat.
 //!
@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 /// `config.rs` ist die eine erlaubte Stelle: dort ist das Lesen deklarativ (clap) und
 /// damit in `--help` sichtbar. Der Test-Helfer `parse_hermetisch` liegt ebenfalls dort
 /// und räumt die Umgebung für Default-Tests bewusst leer (LFH-235).
-const ERLAUBT: &[&str] = &["src/config.rs"];
+const ERLAUBT: &[&str] = &["crates/lifeline-fachmodule/src/config.rs"];
 
 /// Sammelt alle `.rs`-Dateien unterhalb von `src/`.
 fn rust_dateien(wurzel: &Path, gesammelt: &mut Vec<PathBuf>) {
@@ -94,7 +94,7 @@ fn kein_modul_liest_konfiguration_am_config_system_vorbei() {
         verstoesse.is_empty(),
         "Diese Stellen lesen Konfiguration direkt aus der Umgebung statt über die clap-`Config` \
          (LFH-239/F18). So ein Schalter taucht weder in `--help` noch im Startup-Log auf und \
-         lässt sich ambient setzen, ohne dass es jemand merkt. Neues Feld in `src/config.rs` \
+         lässt sich ambient setzen, ohne dass es jemand merkt. Neues Feld in `crates/lifeline-fachmodule/src/config.rs` \
          anlegen und — falls der AppState nicht erreichbar ist — beim Start in einen \
          prozessweiten `OnceLock` schieben (Vorbild: `karte::init_karte_config`):\n{}",
         verstoesse.join("\n")

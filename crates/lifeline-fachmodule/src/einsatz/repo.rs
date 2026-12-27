@@ -179,7 +179,7 @@ fn aufnehmbar_in(b: &str) -> String {
 /// anlegende Person hat der Aufrufer schon abgewiesen. Lässt sich eine Person nicht aufnehmen,
 /// ist das 400; eine Person der eigenen Org nennt die Meldung beim Namen, eine fremde oder
 /// unbekannte nur mit ihrer Kennung, damit sich fremde Konten nicht ertasten lassen.
-pub(crate) async fn mitglieder_aufnehmen_tx(
+pub async fn mitglieder_aufnehmen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     mitglieder: &[(i64, RollenZuweisung)],
@@ -282,7 +282,7 @@ pub(crate) fn naechste_lfd(lfd: i64) -> Result<i64, AppError> {
 /// Der Aufrufer hält die Transaktion (`BEGIN IMMEDIATE`, sonst ist die Nummernvergabe nicht
 /// rennfrei). So kann der Demo-Import (LFH-690) den Einsatz in seiner eigenen Transaktion
 /// anlegen und sieht dabei dieselbe Vergabe wie der Betrieb.
-pub(crate) async fn anlegen_tx(
+pub async fn anlegen_tx(
     conn: &mut SqliteConnection,
     daten: &NeuerEinsatzDaten<'_>,
     ersteller_id: i64,
@@ -3150,7 +3150,7 @@ pub async fn rolle_nachfuehren_tx(
 ///
 /// 409 wie `fordere_aktiv` am Route-Gate (Lebenszyklus, src/AGENTS.md) — zwei Codes für dieselbe
 /// Tatsache, unterschieden nur durch Timing, könnte ein Client nicht auseinanderhalten.
-pub(crate) async fn fordere_aktiv_in_tx(
+pub async fn fordere_aktiv_in_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
 ) -> Result<(), AppError> {

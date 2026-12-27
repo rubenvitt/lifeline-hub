@@ -23,7 +23,7 @@ export function istAlarmiert(m: Meldung): boolean {
 
 /**
  * Offene, unbestätigte Sofortmeldung: die Regel des Zählers `sofort_offen`
- * (`src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
+ * (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
  * Gegen die Zählregel des Servers geprüft in `lage/verdichtungFixture.test.ts`.
  */
 export function isSofortOffen(m: Meldung): boolean {
@@ -40,7 +40,7 @@ export function isDringendOffen(m: Meldung): boolean {
 
 /**
  * Offen und noch von niemandem angefasst (Eingangszustand): die Kennzahl „Unbearbeitet“ am Server
- * (`kennzahlen` in `src/meldung/repo.rs`: offen und Status `neu`), die Gruppe „Neu“ der Liste und
+ * (`kennzahlen` in `crates/lifeline-fachmodule/src/meldung/repo.rs`: offen und Status `neu`), die Gruppe „Neu“ der Liste und
  * die Eingrenzung `?nur=unbearbeitet` (LLH-2463).
  */
 export function isUnbearbeitet(m: Meldung): boolean {

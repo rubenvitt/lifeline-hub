@@ -7,9 +7,9 @@ use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::geraet::{stelle, Bindungsart};
-use crate::live::LiveEvent;
 use crate::material::bewegung::{self, MaterialMovementKind, MaterialMovementResult};
 use crate::material::disposition_repo::{self, AdhocDaten, MaterialPatch};
+pub(crate) use crate::material::live::sse_material;
 use crate::material::ort::{self, MaterialOrt, OrtPatch};
 use crate::material::{
     EinsatzMaterialAnzeige, MaterialArt, MaterialEntlassungAntwort, MaterialEntlassungVorzustand,
@@ -23,15 +23,6 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
-
-/// SSE-Notify (Lage-Karte/Meldebild): Material-Disposition hat sich geändert.
-/// Wird unbedingt nach jeder Mutation gesendet — auch bei reinen Bemerkungs-/
-/// UHS-Zuordnungs-Änderungen, die keinen ETB-Eintrag schreiben (LFH-66).
-pub(super) fn sse_material(state: &AppState, einsatz_id: i64, em_id: i64) {
-    state
-        .live
-        .publiziere_objekt(einsatz_id, LiveEvent::Material, "material_id", em_id);
-}
 
 /// Live-Ereignis des Orts eines Postens (LLH-1224, Spec `material-modell`, „Ortswechsel live“):
 /// `material` erreicht die Leser von Einheit, Fahrzeug, UHS und Bereitstellungsraum ohne

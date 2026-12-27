@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn gemeinsamer_fall_ist_genau_die_ausgabe_des_generators() {
         let faelle: serde_json::Value =
-            serde_json::from_str(include_str!("../../src-tauri/faelle/kalender.json"))
+            serde_json::from_str(include_str!("../../../../src-tauri/faelle/kalender.json"))
                 .expect("kalender.json ist lesbar");
         let fall = &faelle["termin"];
         let eingabe = &fall["eingabe"];

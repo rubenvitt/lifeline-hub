@@ -1,7 +1,7 @@
 //! Integrationstests des Schichtplans (LLH-1552, Spec `kraefte-schichtplan`): Blöcke an
 //! Einheit, UHS und Pause mit Überschneidungsprüfung, Soll aus dem Posten, Prüfbefunde,
 //! „Schichten erzeugen“, Grenzwerte, Helfer, Rechte. Die Regeln der Befunde im Einzelnen prüft
-//! `src/abloesung/schichtplan/pruefung.rs`.
+//! `crates/lifeline-fachmodule/src/abloesung/schichtplan/pruefung.rs`.
 
 use axum::http::StatusCode;
 use chrono::{Duration, DurationRound, Utc};

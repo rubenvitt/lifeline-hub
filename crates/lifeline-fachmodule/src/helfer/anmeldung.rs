@@ -195,7 +195,7 @@ pub fn is_unzulaessig(c: char) -> bool {
 /// Ein Pflicht-Textfeld: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Zeichen nach
 /// [`is_unzulaessig`] (je 400).
 pub fn check_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
-    let w = crate::routes::support::pflicht_max(wert, feld, max)?;
+    let w = crate::routen_support::pflicht_max(wert, feld, max)?;
     if w.chars().any(is_unzulaessig) {
         return Err(AppError::Validation(format!(
             "{feld} darf keine Zeilenumbrüche, Steuer- oder unsichtbaren Zeichen enthalten"
@@ -350,10 +350,10 @@ pub async fn check_ziel_optional(
 /// Prüft die Häkchen „Mich orten lassen“ (`track`) und „… auch als Person“ (`track_person`)
 /// zueinander: die Person orten setzt die Ortung voraus. `track_person` ohne `track` ist eine
 /// Feld-Kombination, also 422 `{reason: "person_tracking_needs_tracking"}`
-/// ([`GRUND_PERSONENORTUNG_OHNE_ORTUNG`](crate::routes::helfer::GRUND_PERSONENORTUNG_OHNE_ORTUNG)).
+/// ([`GRUND_PERSONENORTUNG_OHNE_ORTUNG`](crate::helfer::abweisung::GRUND_PERSONENORTUNG_OHNE_ORTUNG)).
 pub fn check_ortungshaekchen(track: bool, track_person: bool) -> Result<(), AppError> {
     if track_person && !track {
-        return Err(crate::routes::helfer::personenortung_ohne_ortung());
+        return Err(crate::helfer::abweisung::personenortung_ohne_ortung());
     }
     Ok(())
 }
@@ -668,9 +668,10 @@ mod tests {
             phone: Option<String>,
         }
 
-        let datei: Datei =
-            serde_json::from_str(include_str!("../../src-tauri/faelle/helfer-profil.json"))
-                .expect("helfer-profil.json ist lesbar");
+        let datei: Datei = serde_json::from_str(include_str!(
+            "../../../../src-tauri/faelle/helfer-profil.json"
+        ))
+        .expect("helfer-profil.json ist lesbar");
         assert!(datei.faelle.len() >= 30);
         for fall in datei.faelle {
             match (check_profil(fall.eingabe), fall.ergebnis) {

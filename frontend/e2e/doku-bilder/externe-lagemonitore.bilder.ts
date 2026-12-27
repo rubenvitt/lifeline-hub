@@ -31,9 +31,9 @@ import {
  * Skizzen (Quelle `docs/anwender/skizzen/externe-lagemonitore/<name>.svg`, LLH-2388) — wer das
  * beschriebene Verhalten ändert, zieht Kapitel und Skizze nach:
  *   skizze-einsatz.png     Hintergrund „Ein Monitor, ein Einsatz“ (src/routes/einsatz_anbindungen.rs)
- *   skizze-inhalt.png      Hintergrund „Was der Monitor erhält“ (src/public_api/lage.rs)
+ *   skizze-inhalt.png      Hintergrund „Was der Monitor erhält“ (crates/lifeline-fachmodule/src/public_api/lage.rs)
  *   skizze-spiegel.png     Hintergrund „Einsatz, den eine andere Instanz führt“
- *                          (src/routes/einsatz_anbindungen.rs, src/public_api/lage.rs)
+ *                          (src/routes/einsatz_anbindungen.rs, crates/lifeline-fachmodule/src/public_api/lage.rs)
  *
  * Der Monitor ist eine Anbindung, die der Spec über die API anlegt und mit dem
  * TypeScript-Referenz-Client einlöst (wie `e2e/anbindungen.spec.ts`); ein signierter Abruf der

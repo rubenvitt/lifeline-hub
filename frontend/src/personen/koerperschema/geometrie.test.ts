@@ -46,7 +46,7 @@ const KATALOG: KoerperRegion[] = [
 ];
 
 /** Spec: `ruecken`, `wirbelsaeule`, `gesaess` nur hinten; `gesicht`, `thorax`, `abdomen`, `becken`
- *  nur vorn (`src/person/verletzung_repo.rs`, `KoerperRegion::gibt_es_in`). */
+ *  nur vorn (`crates/lifeline-fachmodule/src/person/verletzung_repo.rs`, `KoerperRegion::gibt_es_in`). */
 const NUR_HINTEN: KoerperRegion[] = ['ruecken', 'wirbelsaeule', 'gesaess'];
 const NUR_VORN: KoerperRegion[] = ['gesicht', 'thorax', 'abdomen', 'becken'];
 

@@ -231,7 +231,7 @@ impl WerteBody {
     /// anderen Typs). Wechselzeiten werden sortiert und entdoppelt.
     pub fn check(&self) -> Result<Werte, AppError> {
         let bezeichnung =
-            crate::routes::support::pflicht_max(&self.bezeichnung, "bezeichnung", BEZEICHNUNG_MAX)?;
+            crate::routen_support::pflicht_max(&self.bezeichnung, "bezeichnung", BEZEICHNUNG_MAX)?;
         let typ = SchichtmodellTyp::parse(self.typ.trim()).ok_or_else(|| {
             AppError::Validation(format!(
                 "Unbekannter Typ '{}' (erlaubt: rhythmus, wechselzeiten)",

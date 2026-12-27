@@ -16,7 +16,7 @@
 //! ```text
 //! curl -sS https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-10000.txt \
 //!   | LC_ALL=C awk '{sub(/\r$/,"")} length($0)>=8 && length($0)<=128' | tr 'A-Z' 'a-z' \
-//!   | LC_ALL=C sort -u > src/auth/haeufige_passwoerter.txt
+//!   | LC_ALL=C sort -u > crates/lifeline-fachmodule/src/auth/haeufige_passwoerter.txt
 //! ```
 
 use crate::ausgehend::Zweck;
@@ -46,8 +46,8 @@ static HAEUFIGE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| LISTE.lines(
 
 /// Die Stufe ohne Netz: 400 bei falscher Länge (`pruefe_passwort_laenge`), 422 mit
 /// [`MELDUNG_LECK`], wenn das Passwort (ohne Groß- und Kleinschreibung) in der Liste steht.
-pub(crate) fn pruefe_sofort(passwort: &str) -> Result<(), AppError> {
-    crate::routes::benutzer::pruefe_passwort_laenge(passwort)?;
+pub fn pruefe_sofort(passwort: &str) -> Result<(), AppError> {
+    crate::auth::passwort_pruefung::pruefe_passwort_laenge(passwort)?;
     if HAEUFIGE.contains(passwort.to_lowercase().as_str()) {
         return Err(AppError::UnprocessableEntity(MELDUNG_LECK.into()));
     }
@@ -128,7 +128,7 @@ impl Leckpruefung {
 
     /// 422 mit [`MELDUNG_LECK`], wenn der Dienst das Passwort kennt; sonst und bei jedem Fehler
     /// des Dienstes `Ok`.
-    pub(crate) async fn pruefe(&self, passwort: &str) -> Result<(), AppError> {
+    pub async fn pruefe(&self, passwort: &str) -> Result<(), AppError> {
         let Some(ziel) = &self.ziel else {
             return Ok(());
         };
@@ -194,6 +194,34 @@ fn ist_treffer(antwort: &str, suffix: &str) -> bool {
             s.eq_ignore_ascii_case(suffix) && anzahl.trim().parse::<u64>().is_ok_and(|n| n > 0)
         })
     })
+}
+
+/// Mindestlänge für Passwörter in Zeichen (AUTH-08: nicht in Bytes). Gilt beim Anlegen durch den
+/// Admin und beim Self-Service-Wechsel (LFH-471) — beide prüfen über [`pruefe_passwort_laenge`].
+pub const PASSWORT_MIN_LEN: usize = 8;
+
+/// Höchstlänge für neue Passwörter in Zeichen (LFH-921). Der Login nimmt höchstens 4 KiB Body an
+/// (`AUTH_START_BODY_MAX` in `src/app.rs`); ein längeres Passwort ließe sich setzen, aber nie
+/// wieder eingeben. 128 Zeichen passen auch JSON-escaped (bis 12 Byte je Zeichen) neben einen
+/// ebenso langen Namen in die Grenze.
+pub const PASSWORT_MAX_LEN: usize = 128;
+
+/// 400, wenn ein neues Passwort kürzer als [`PASSWORT_MIN_LEN`] oder länger als
+/// [`PASSWORT_MAX_LEN`] Zeichen ist. Eine Stelle für die Grenzen und ihre Meldungen, damit
+/// Anlegen und Wechsel nicht auseinanderlaufen. Selbst gewählte Passwörter (Wechsel, Festlegen)
+/// gehen zusätzlich durch `auth::passwort_pruefung` (LLH-2284), das diese Prüfung einschließt.
+pub fn pruefe_passwort_laenge(passwort: &str) -> Result<(), AppError> {
+    if passwort.chars().count() < PASSWORT_MIN_LEN {
+        return Err(AppError::Validation(format!(
+            "Passwort muss mindestens {PASSWORT_MIN_LEN} Zeichen haben"
+        )));
+    }
+    if passwort.chars().count() > PASSWORT_MAX_LEN {
+        return Err(AppError::Validation(format!(
+            "Passwort darf höchstens {PASSWORT_MAX_LEN} Zeichen haben"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

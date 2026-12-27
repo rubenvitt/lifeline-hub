@@ -16,7 +16,7 @@
 //!
 //! Eine neue Sitzung hat keine Frist; ihr altes Cookie unter TLS gilt wie keins.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::session::{self, hash_token, SESSION_COOKIE, SESSION_COOKIE_TLS};
 use axum::extract::{Request, State};
 use axum::http::header::{COOKIE, SET_COOKIE};
@@ -73,12 +73,12 @@ pub async fn cookie_uebergang(
         return antwort;
     }
     let neu = match lebensdauer {
-        Lebensdauer::Person(sekunden) => crate::routes::auth::session_cookie_fuer(
+        Lebensdauer::Person(sekunden) => crate::auth::sitzung_cookie::session_cookie_fuer(
             token,
             true,
             time::Duration::seconds(sekunden.max(0)),
         ),
-        Lebensdauer::Geraet => crate::routes::auth::geraet_session_cookie(token, true),
+        Lebensdauer::Geraet => crate::auth::sitzung_cookie::geraet_session_cookie(token, true),
     };
     let mut alt = Cookie::build((SESSION_COOKIE, "")).path("/").build();
     alt.make_removal();

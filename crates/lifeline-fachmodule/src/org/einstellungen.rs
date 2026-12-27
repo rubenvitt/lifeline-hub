@@ -191,7 +191,7 @@ impl OrgEinstellungen {
         }
     }
 
-    pub(crate) fn leer(org_id: i64) -> Self {
+    pub fn leer(org_id: i64) -> Self {
         Self {
             org_id,
             zeitzone: None,
@@ -297,7 +297,7 @@ pub struct OrgEinstellungenAnzeige {
     /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt.
     pub pzc_liste: Option<String>,
     /// Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
-    /// `src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
+    /// `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
     pub vorsichtung_verfahren: Option<String>,
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.

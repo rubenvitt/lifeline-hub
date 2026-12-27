@@ -1,6 +1,6 @@
 //! LLH-1042: Katalog „Einheiten-Vorlagen“ über HTTP — Rechte, Statuscodes, Org-Grenze und das
 //! Ereignis `stammdaten` (Spec `einheit-vorlagen`, `org-live`). Die Regeln von Baum und
-//! Zuordnungen prüfen die Repo-Tests in `src/einheit_vorlage/tests.rs`; hier ihr Statuscode.
+//! Zuordnungen prüfen die Repo-Tests in `crates/lifeline-fachmodule/src/einheit_vorlage/tests.rs`; hier ihr Statuscode.
 
 use axum::http::StatusCode;
 use lifeline_hub::live::org::{OrgLiveEvent, OrgNachricht};

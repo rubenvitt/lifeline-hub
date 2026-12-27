@@ -4,9 +4,9 @@ titel: Uploads sind je Konto, nach Mindestdurchsatz und nach freiem Platz begren
 status: akzeptiert
 datum: 2026-11-30
 gilt_fuer:
-  - src/transfer.rs
-  - src/speicher.rs
-  - src/anhang/mod.rs
+  - crates/lifeline-fachmodule/src/transfer.rs
+  - crates/lifeline-fachmodule/src/speicher.rs
+  - crates/lifeline-fachmodule/src/anhang/mod.rs
   - src/app.rs
 herleitung:
   - docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md
@@ -37,12 +37,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub const MAX_UPLOADS_JE_KONTO: usize' src/transfer.rs
-verlange 'speicher::pruefe_platz' src/transfer.rs
-verlange 'pruefe_dateiname\(dateiname\)\?' src/anhang/mod.rs
+verlange 'pub const MAX_UPLOADS_JE_KONTO: usize' crates/lifeline-fachmodule/src/transfer.rs
+verlange 'speicher::pruefe_platz' crates/lifeline-fachmodule/src/transfer.rs
+verlange 'pruefe_dateiname\(dateiname\)\?' crates/lifeline-fachmodule/src/anhang/mod.rs
 verlange 'transfer::upload_konto' src/app.rs
-verbiete 'LeerlaufBody' src/transfer.rs
-verbiete 'OnceLock' src/speicher.rs
+verbiete 'LeerlaufBody' crates/lifeline-fachmodule/src/transfer.rs
+verbiete 'OnceLock' crates/lifeline-fachmodule/src/speicher.rs
 ```
 
 ## Kontext

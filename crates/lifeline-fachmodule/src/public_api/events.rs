@@ -28,7 +28,7 @@ use utoipa::ToSchema;
 use super::machine::MachineClient;
 use super::scope::Scope;
 use super::{ApiError, ErrorCode};
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;
 

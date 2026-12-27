@@ -4,8 +4,8 @@ titel: Eine neu vergebene ID ist am Spiegel eine neue Zeile und trägt den Schl�
 status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
-  - src/instanz/spiegel/art.rs
-  - src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
   - migrations/0362_spiegel_neu_vergeben.sql
 herleitung:
   - docs/superpowers/specs/2026-11-22-k13jdo7f-spiegel-herkunft-neu-vergeben-design.md
@@ -30,11 +30,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'INTO spiegel_neu_vergeben' src/instanz/spiegel/art.rs
-verbiete 'INTO spiegel_neu_vergeben' 'src/**/*.rs' ':(exclude)src/instanz/spiegel/art.rs'
-verlange 'n\.fremder_schluessel' src/instanz/spiegel/fuehrung.rs
-verlange 'fn neu_vergeben\(' src/instanz/spiegel/fuehrung.rs
-verlange 'fn trigger_passen_zur_beschreibung' src/instanz/spiegel/art.rs
+verlange 'INTO spiegel_neu_vergeben' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
+verbiete 'INTO spiegel_neu_vergeben' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/spiegel/art.rs'
+verlange 'n\.fremder_schluessel' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+verlange 'fn neu_vergeben\(' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+verlange 'fn trigger_passen_zur_beschreibung' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
 ```
 
 ## Kontext

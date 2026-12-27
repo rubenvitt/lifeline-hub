@@ -17,7 +17,7 @@
 //! `lagemonitor_zaehlt_offene_sofortmeldungen_ohne_meldungsfelder`. Den Anstieg erkennt der
 //! Client selbst.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::einsatz::kontext::EinsatzLesezugriff;
 use crate::einsatz::zaehler::{
     count_kraefte, count_uhs_belegung, KraefteZaehler, KraftMerkmale, UhsBelegungMerkmale,
@@ -955,7 +955,7 @@ async fn load_zonen(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<Lagemonito
 // ---------------------------------------------------------------------------------------------
 
 /// `?karte=`, mit dem das Lagebild für Externe die Karte abbestellt.
-pub(crate) const KARTE_AUS: &str = "aus";
+pub const KARTE_AUS: &str = "aus";
 
 /// Abfrage des Lagebilds für Externe.
 #[derive(Debug, Deserialize)]
@@ -990,7 +990,7 @@ pub struct LagemonitorLagemeldung {
 }
 
 /// Fassung einer Karte: die ersten 16 Hex-Zeichen des SHA-256 ihrer Serialisierung.
-pub(crate) fn karte_etag<T: Serialize>(karte: &T) -> String {
+pub fn karte_etag<T: Serialize>(karte: &T) -> String {
     let text = serde_json::to_string(karte).expect("Karte ist serialisierbar");
     crate::anhang::repo::sha256_hex(text.as_bytes())[..16].to_string()
 }
@@ -1048,7 +1048,7 @@ fn punkt(lat: f64, lon: f64) -> Value {
 /// öffentliche API über `public_api::lage`. Ein Feld, das hier dazukommt, erscheint dort erst,
 /// wenn jemand es ausdrücklich aufnimmt.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct KartenFeature {
+pub struct KartenFeature {
     /// GeoJSON-Geometrie, aus [`load_karten_features`] nur mit `type` und `coordinates` (bzw.
     /// `geometries`), siehe [`sanitize_geometrie`].
     pub geometrie: Value,
@@ -1057,7 +1057,7 @@ pub(crate) struct KartenFeature {
 
 /// Was ein [`KartenFeature`] zeigt. Ohne Freitext: keine Notiz, keine Beschriftung.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum KartenFeatureArt {
+pub enum KartenFeatureArt {
     /// Die Koordinate des Einsatzorts, nicht seine Adresse.
     Einsatzort,
     /// Gefahrenzone (Gefahrengebiet, Absperrung, Sperrgebiet).
@@ -1084,7 +1084,7 @@ pub(crate) enum KartenFeatureArt {
 /// Die Features der Lagekarte: Einsatzort, Gefahrenzonen, Abschnittsflächen, UHS und die
 /// einsatzweiten freien Zeichen. Freie Zeichen nur mit ihrer Zeichenbeschreibung, ohne
 /// Beschriftung (Freitext); Zeichen einer Kartenansicht gehören zu dieser Ansicht und bleiben weg.
-pub(crate) async fn load_karten_features(
+pub async fn load_karten_features(
     pool: &SqlitePool,
     kopf: &crate::einsatz::Einsatz,
     verdichtet: &LagemonitorAnzeige,
@@ -1148,7 +1148,7 @@ pub(crate) async fn load_karten_features(
 
 /// Die einsatzweiten freien Zeichen (ohne Kartenansicht), ohne Beschriftung: eine Abfrage für die
 /// Karte des Lagebilds ([`load_karten_features`]) und den Block `zeichen` des Lagemonitors.
-pub(crate) async fn load_freie_zeichen(
+pub async fn load_freie_zeichen(
     pool: &SqlitePool,
     einsatz_id: i64,
 ) -> Result<Vec<LagemonitorZeichen>, AppError> {
@@ -1173,7 +1173,7 @@ pub(crate) async fn load_freie_zeichen(
 /// Die Karte als GeoJSON-FeatureCollection in der Form des Lagebilds für Externe (D5 von
 /// LLH-1484): `properties.kind` nennt die Art, `typ` die Zonen- oder UHS-Art. Die Form ist
 /// festgehalten (`karte_des_lagebilds_bleibt_byte_fuer_byte`), weil `karte_etag` an ihr hängt.
-pub(crate) fn karte_json(features: &[KartenFeature]) -> Value {
+pub fn karte_json(features: &[KartenFeature]) -> Value {
     let features: Vec<Value> = features
         .iter()
         .map(|f| {
@@ -1220,7 +1220,7 @@ pub(crate) fn karte_json(features: &[KartenFeature]) -> Value {
 
 /// Die Lagekarte des Lagebilds für Externe: [`load_karten_features`] in der Form von
 /// [`karte_json`].
-pub(crate) async fn build_karte(
+pub async fn build_karte(
     pool: &SqlitePool,
     kopf: &crate::einsatz::Einsatz,
     verdichtet: &LagemonitorAnzeige,
@@ -1232,7 +1232,7 @@ pub(crate) async fn build_karte(
 
 /// Abschnitt `zusammenfassung` des jüngsten freigegebenen Lageberichts der Vorlage
 /// `lagebericht` (D6 von LLH-1484). Leer oder geschwärzt: `None`.
-pub(crate) async fn lagemeldung(
+pub async fn lagemeldung(
     pool: &SqlitePool,
     einsatz_id: i64,
 ) -> Result<Option<LagemonitorLagemeldung>, AppError> {

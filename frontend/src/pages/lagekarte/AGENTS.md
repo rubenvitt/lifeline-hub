@@ -14,7 +14,7 @@ Nachweis bei 390 px: `e2e/lagekarte-smoke.spec.ts` (Überdeckung, freie Karte ü
 `e2e/lagekarte-touch.spec.ts` (Gesten, Modi). Eine neue feste Breite in der Kartenspalte bricht
 diese Zusage.
 
-- **Warnstufe trägt der TEXT** (LFH-357, Rangfolge `src/gefahr/repo.rs`): `zonenBeschriftung` (`pages/lagekarte/zonenStil.ts`),
+- **Warnstufe trägt der TEXT** (LFH-357, Rangfolge `crates/lifeline-fachmodule/src/gefahr/repo.rs`): `zonenBeschriftung` (`pages/lagekarte/zonenStil.ts`),
   „Warnstufe: <label>" nur aus `warnstufeKarte`; fehlender Nachschlag = „unbekannt" (die Farbe
   rundet vorsichtshalber auf `keine`/Alarm); „keine" = keine Stufe gesetzt. Kollision des
   `zonen-label` ist nicht abgesichert (eigene Entscheidung).
@@ -81,7 +81,7 @@ diese Zusage.
 - **Betreuung auf der Karte** (LFH-673, `openspec/changes/archive/2026-09-29-lfh-673-betreuung-auf-der-lagekarte/design.md`):
   Marker-Ebene wie UHS (`alleVerortet`, `?platzieren=betreuungsstelle:<id>`), Sperre an der
   **Datenquelle** (`pages/lagekarte/betreuungEbene.ts`);
-  Ort-Vorschau kennt keine Stellen (`src/geocoding/marker.rs`); Verortung ohne ETB, live über
+  Ort-Vorschau kennt keine Stellen (`crates/lifeline-fachmodule/src/geocoding/marker.rs`); Verortung ohne ETB, live über
   `Geschrieben::still_geaendert`; Zonentyp `evakuierungsbezirk` (`lage_zone.evakuierungsbezirk_id`).
 - **Bereitstellungsräume auf der Karte** (LLH-1107, Spec `bereitstellungsraum-lagekarte`): Muster
   der Betreuung (`alleVerortet`, Objektliste, `?platzieren=bereitstellungsraum:<id>`, Sperre
@@ -116,7 +116,7 @@ diese Zusage.
   `tierEbene.ts`), ohne bekannte Freigaben gar nicht. Gesperrt ist kein Ausfall (keine Rohdaten, kein Eintrag im
   Ausfallhinweis); fehlen die Freigaben, nennt der Ausfallhinweis „Berechtigungen“. Eine neue
   modulgebundene Quelle bekommt dasselbe Gate; der Modul-Key folgt `PFAD_KEY` in
-  `src/einsatz/modul.rs`.
+  `crates/lifeline-fachmodule/src/einsatz/modul.rs`.
 - **Objektsuche/Zeichenwahl** (LFH-716,
   `openspec/changes/archive/2026-09-29-lfh-716-lagekarte-markersuche-zeichenpicker/design.md`): die
   Objektliste (`MarkerSuche`) liest `objektEintraege` über `suchbareMarker`

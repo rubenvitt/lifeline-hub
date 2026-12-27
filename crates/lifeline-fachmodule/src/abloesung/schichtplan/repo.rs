@@ -24,7 +24,7 @@ use crate::zeitdarstellung::Zeitstil;
 /// Der Schichtplan eines Einsatzes als [`Planart`] des Kerns (`plan_repo`): Posten sind Einheit,
 /// UHS oder Pause des Einsatzes, Personen auch Ad-hoc-Kräfte, Servertexte in der Zone des
 /// Einsatzes. Nach jedem Schreibweg an Blöcken zieht die Schicht der Einheit nach (LLH-1555).
-pub(crate) struct Einsatzplan {
+pub struct Einsatzplan {
     pub einsatz_id: i64,
 }
 
@@ -268,7 +268,7 @@ impl Planart for Einsatzplan {
 // ---------------------------------------------------------------------------------------------
 
 #[derive(sqlx::FromRow)]
-pub(crate) struct BlockZeile {
+pub struct BlockZeile {
     id: i64,
     version: i64,
     posten_art: String,

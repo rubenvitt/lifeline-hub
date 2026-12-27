@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn stand_faelle_der_apps_bestehen_die_pruefung() {
         let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/src-tauri/faelle/helfer-sichtung.json"
         );
         let faelle: serde_json::Value =

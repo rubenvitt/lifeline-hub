@@ -4,11 +4,11 @@ titel: Der Hub liefert eingeworfene Positionen nur für Kennungen, die das führ
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/ortung/fern.rs
-  - src/ortung/kopplung.rs
-  - src/ortung/uebernahme.rs
-  - src/instanz/spiegel/fuehrung.rs
-  - src/instanz/spiegel/paket.rs
+  - crates/lifeline-fachmodule/src/ortung/fern.rs
+  - crates/lifeline-fachmodule/src/ortung/kopplung.rs
+  - crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-fachmodule/src/instanz/spiegel/paket.rs
 herleitung:
   - docs/superpowers/specs/2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md
 ---
@@ -45,17 +45,17 @@ ausnimmt.
 ## Prüfung
 
 ```sh
-verlange 'beende_bei_fuehrungsabgabe_tx' src/instanz/spiegel/fuehrung.rs
-verlange 'schreibe_position\(' src/ortung/uebernahme.rs
-verbiete 'UPDATE einsatz_fahrzeug' src/ortung/fern.rs
+verlange 'beende_bei_fuehrungsabgabe_tx' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+verlange 'schreibe_position\(' crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fachmodule/src/ortung/fern.rs
 # Der Hub hält keinen Zustand über die Anfragen des ELW.
-verbiete 'INSERT INTO|CREATE TABLE' src/ortung/fern.rs
+verbiete 'INSERT INTO|CREATE TABLE' crates/lifeline-fachmodule/src/ortung/fern.rs
 # Kein Logfeld trägt Kennung, Schlüssel oder Koordinaten (Einzeiler und umbrochen).
-verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' src/ortung/fern.rs
-verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' src/ortung/fern.rs
-verlange 'SammelzeileJe' src/ortung/fern.rs
+verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' crates/lifeline-fachmodule/src/ortung/fern.rs
+verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' crates/lifeline-fachmodule/src/ortung/fern.rs
+verlange 'SammelzeileJe' crates/lifeline-fachmodule/src/ortung/fern.rs
 # Keine Koordinaten in der Kandidatenliste: Felder des Typs `RemoteTrackingCandidate`.
-if awk '/pub struct RemoteTrackingCandidate \{/,/^\}/' src/instanz/spiegel/paket.rs | grep -vE '^ *//' | grep -qE '(^|[^a-z_])(lat|lon)([^a-z_]|$)'; then echo 'Koordinaten im Kandidaten' >&2; exit 1; fi
+if awk '/pub struct RemoteTrackingCandidate \{/,/^\}/' crates/lifeline-fachmodule/src/instanz/spiegel/paket.rs | grep -vE '^ *//' | grep -qE '(^|[^a-z_])(lat|lon)([^a-z_]|$)'; then echo 'Koordinaten im Kandidaten' >&2; exit 1; fi
 # Die neuen Felder tragen `serde(default)`: manuell, `tracking_*` in `SpiegelPaket`.
 ```
 

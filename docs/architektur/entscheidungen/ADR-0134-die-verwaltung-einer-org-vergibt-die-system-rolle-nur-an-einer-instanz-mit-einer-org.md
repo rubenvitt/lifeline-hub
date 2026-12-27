@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
   - src/routes/benutzer.rs
-  - src/org/mod.rs
+  - crates/lifeline-fachmodule/src/org/mod.rs
 herleitung:
   - Zunder LLH-2223 (Entwurf 02.12.2026, Entscheidung an Claude übergeben; Bestandsaufnahme LLH-2187, Epic LLH-2165)
   - docs/architektur/entscheidungen/ADR-0116-instanzweite-admin-routen-legen-ihr-verhalten-bei-mehreren-orgs-fest.md
@@ -28,7 +28,7 @@ herleitung:
 
 ```sh
 verlange 'crate::org::has_mehrere_orgs' 'src/routes/benutzer.rs'
-verlange 'COUNT\(\*\) > 1 FROM organisation' 'src/org/mod.rs'
+verlange 'COUNT\(\*\) > 1 FROM organisation' 'crates/lifeline-fachmodule/src/org/mod.rs'
 verlange 'verweigere_admin_vergabe\(&state\.pool, rolle == ROLLE_ADMIN\)' 'src/routes/benutzer.rs'
 verlange 'system_rolle == ROLLE_ADMIN && !ziel\.ist_admin\(\)' 'src/routes/benutzer.rs'
 verlange 'system_rolle = \? AND aktiv = 1 AND org_id = \?' 'src/routes/benutzer.rs'

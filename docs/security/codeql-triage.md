@@ -52,8 +52,8 @@ zu `rust/uncontrolled-allocation-size`, neu die Abschnitte zu
 
 | Alert | Query | Ort | Was geändert wurde |
 |---|---|---|---|
-| #24, #25 | `rust/cleartext-logging` | `src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
-| #11 | `rust/uncontrolled-allocation-size` | `src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
+| #24, #25 | `rust/cleartext-logging` | `crates/lifeline-fachmodule/src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
+| #11 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
 | #73 | `js/bad-tag-filter` | `frontend/src/vorlauf/vorlauf.guard.test.ts` | Der Wächter gegen Inline-Skripte suchte `<script` nur klein und hätte ein `<SCRIPT>` übersehen. Beide Muster tragen jetzt das Flag `i`; der Wächter ist damit strenger. |
 | #1 | `js/incomplete-sanitization` | `frontend/src/components/dichte.guard.test.ts` | Die Regex-Maskierung des Elementnamens kannte genau ein Metazeichen (den Punkt in `Space.Compact`). Ersetzt durch `regexMaskiert()` über die ganze Zeichenklasse. |
 
@@ -101,8 +101,8 @@ Am 14.12.2026 dazu, alle aus dem Umbau auf den `__Host-`-Namen unter TLS (LLH-23
 | #107 | `src/routes/auth.rs:82` | `session_cookie_fuer` setzt `.secure(secure)`. |
 | #108, #109 | `src/routes/auth.rs:1148`, `:1159` | `baue_oidc_state_cookie` und `raeume_oidc_state_cookie`, beide `.secure(secure)`. |
 | #88 | `src/routes/auth.rs:960` | Removal-Cookie von `PASSWORT_WECHSEL_COOKIE`, leerer Wert. |
-| #111, #112 | `src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
-| #110 | `src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
+| #111, #112 | `crates/lifeline-fachmodule/src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
+| #110 | `crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -139,9 +139,9 @@ eine Seite fällt.
 (kein `--tls`-loser Pfad mehr). Dann wird `.secure(true)` richtig und diese zwölf Alerts
 werden zu echten Funden.
 
-### #9 · `rust/request-forgery` (critical) · `src/geocoding/mod.rs:116`
+### #9 · `rust/request-forgery` (critical) · `crates/lifeline-fachmodule/src/geocoding/mod.rs:116`
 
-Seit dem Umbau steht dieselbe Zeile als **#38** (`src/geocoding/mod.rs:153`).
+Seit dem Umbau steht dieselbe Zeile als **#38** (`crates/lifeline-fachmodule/src/geocoding/mod.rs:153`).
 
 **Der konfigurierbare Geocoder ist das Feature, nicht der Fehler.** Die Basis-URL kommt aus
 `org_einstellungen.geocoder_url`, gesetzt über `PUT /api/org-settings/geocoder` (seit LLH-2183;
@@ -155,7 +155,7 @@ gerichtet: der Offline-Betrieb setzt eine Nominatim-Instanz im eigenen LAN vorau
 Vertrauensbereich ist die Org-Administration, nicht der Einsatz-Benutzer.
 
 Zum Vergleich: wo eine URL **nicht** aus der Administration stammt, fährt das Projekt sehr wohl
-SSRF-Abwehr — `src/karte/download.rs` nutzt `ssrf_redirect_policy()` plus den pinnenden
+SSRF-Abwehr — `crates/lifeline-fachmodule/src/karte/download.rs` nutzt `ssrf_redirect_policy()` plus den pinnenden
 `proxy::SichererResolver` gegen DNS-Rebinding. Die beiden Pfade sind unterschiedlich bewertet,
 nicht unterschiedlich sorgfältig.
 
@@ -174,23 +174,23 @@ Stammdaten-Verteilung von einer anderen Instanz.
 
 ### #4–#8 · `rust/path-injection` (5 Alerts)
 
-#46 (`src/karte/download.rs:271`) ist die `.part`-Zeile neben #4 in `entferne_download_dateien`,
+#46 (`crates/lifeline-fachmodule/src/karte/download.rs:271`) ist die `.part`-Zeile neben #4 in `entferne_download_dateien`,
 derselbe Aufbau aus `karten_dir` und `id: i64`.
 
 Kein Pfadsegment stammt aus einem Request.
 
 | Alert | Ort | Woraus der Pfad entsteht |
 |---|---|---|
-| #4, #5 | `src/karte/download.rs:291-292` | `karten_dir.join(format!("karte-{id}.mbtiles"))`, `id: i64` — ein `i64` trägt weder `/` noch `..`. |
+| #4, #5 | `crates/lifeline-fachmodule/src/karte/download.rs:291-292` | `karten_dir.join(format!("karte-{id}.mbtiles"))`, `id: i64` — ein `i64` trägt weder `/` noch `..`. |
 | #6 | `crates/lifeline-kern/src/cache_db.rs:99` | `daten_dir.join("nachschlage-cache.db")` — fester Dateiname. |
-| #7 | `src/karte/tile_cache.rs:132` | `karten_dir.join("tile-cache.db")` — fester Dateiname. |
+| #7 | `crates/lifeline-fachmodule/src/karte/tile_cache.rs:132` | `karten_dir.join("tile-cache.db")` — fester Dateiname. |
 | #8 | `src/routes/karte.rs:1167` | `std::fs::read_dir(karten_dir)` — nur gelesen, nichts angehängt. |
 
 `karten_dir`/`daten_dir` sind in allen fünf Fällen der Serverstart-Parameter (`AppState`), kein
 Request-Wert. CodeQL verfolgt sie bis zur CLI-Konfiguration und zählt die als „user-provided" —
 wer die Kommandozeile des Servers stellt, hat ohnehin Dateisystemzugriff.
 
-### #10 · `rust/uncontrolled-allocation-size` · `src/auftrag/eingabe.rs:282`
+### #10 · `rust/uncontrolled-allocation-size` · `crates/lifeline-fachmodule/src/auftrag/eingabe.rs:282`
 
 `Vec::with_capacity(req.empfaenger.len())` — die Kapazität ist die Länge eines **bereits
 deserialisierten** `Vec`. Der Speicher dafür steht zum Zeitpunkt des Aufrufs längst; die
@@ -207,11 +207,11 @@ abweist (Dismissal-Grund **„False positive"**):
 
 | Alert | Ort | Kapazität | Grenze davor |
 |---|---|---|---|
-| #85 | `src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
-| #86 | `src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
-| #87 | `src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
-| #114 | `src/fernmeldewesen/fassung.rs:180` | `neu.aenderungen.len()` | `AENDERUNGEN_MAX` = 50 |
-| #115 | `src/helfer/sichtung_stand.rs:194` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
+| #85 | `crates/lifeline-fachmodule/src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
+| #86 | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
+| #87 | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
+| #114 | `crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs:180` | `neu.aenderungen.len()` | `AENDERUNGEN_MAX` = 50 |
+| #115 | `crates/lifeline-fachmodule/src/helfer/sichtung_stand.rs:194` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
 
 Die Längen sind die bereits deserialisierter `Vec`s; die Allokation kann deren Speicher nicht
 übersteigen, und die Grenze davor deckelt sie zusätzlich.
@@ -261,7 +261,7 @@ Dismissal-Grund im Security-Tab: **„Won't fix"**.
 Mail-Beschreibung ohne Escaping als HTML gerendert wird (etwa eine Vorschau im Hub), oder ein
 Zunder, das rohes HTML aus Beschreibungen durchreicht.
 
-### #3 · `rust/cleartext-logging` · `src/auth/oidc/mod.rs:423`
+### #3 · `rust/cleartext-logging` · `crates/lifeline-fachmodule/src/auth/oidc/mod.rs:423`
 
 `panic!("erwartete ServiceUnavailable (Discovery-Fehler), fand {andere:?}")` in
 `unerreichbarer_idp_liefert_err_statt_panic` — ein `#[cfg(test)]`-Panic über einem
@@ -287,11 +287,11 @@ festen Wert, auch wenn es nur der Puffer ist, den die nächste Zeile füllt.
 
 | Alert | Ort | Was da steht |
 |---|---|---|
-| #65, #66 | `src/ios_push/mod.rs:90`, `src/ios_push/helfer.rs:24` | `let mut nonce = [0u8; 12];`, direkt danach `openssl::rand::rand_bytes(&mut nonce)`. |
-| #68 | `src/adapter/threema/krypto.rs:158` | Nonce aus `getrandom::fill`, der Puffer ist nur das Ziel. |
+| #65, #66 | `crates/lifeline-fachmodule/src/ios_push/mod.rs:90`, `crates/lifeline-fachmodule/src/ios_push/helfer.rs:24` | `let mut nonce = [0u8; 12];`, direkt danach `openssl::rand::rand_bytes(&mut nonce)`. |
+| #68 | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:158` | Nonce aus `getrandom::fill`, der Puffer ist nur das Ziel. |
 | #54 | `crates/lifeline-machine-client/src/lib.rs:138` | Ausgabepuffer `[0u8; 32]`, den `Hkdf::expand` füllt; ein abgeleiteter Schlüssel, kein fester. |
-| #71 | `src/adapter/threema/krypto.rs:29` | `DATEI_NONCE` `0x00…01`: die feste Nonce, die das Threema-Gateway-Protokoll für Datei-Blobs vorschreibt. `verschluessele_blob` zieht für jeden Blob einen frischen Zufallsschlüssel, ein Paar aus Schlüssel und Nonce kommt also nie zweimal vor. |
-| #69, #70 | `src/adapter/threema/krypto.rs:262`, `:351` | `[7; 24]` und `[3; 24]` in `#[cfg(test)]`, der feste Testvektor. Grund **„Used in tests"**. |
+| #71 | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:29` | `DATEI_NONCE` `0x00…01`: die feste Nonce, die das Threema-Gateway-Protokoll für Datei-Blobs vorschreibt. `verschluessele_blob` zieht für jeden Blob einen frischen Zufallsschlüssel, ein Paar aus Schlüssel und Nonce kommt also nie zweimal vor. |
+| #69, #70 | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:262`, `:351` | `[7; 24]` und `[3; 24]` in `#[cfg(test)]`, der feste Testvektor. Grund **„Used in tests"**. |
 
 **Was diesen Eintrag ungültig machen würde:** ein Puffer, der nicht gefüllt wird, bevor er in
 `encrypt` geht, oder ein fester Datei-Nonce mit einem Schlüssel, der nicht je Blob neu ist.
@@ -300,9 +300,9 @@ Am 14.12.2026 dazu:
 
 | Alert | Ort | Was da steht |
 |---|---|---|
-| #90 | `src/ios_push/helfer.rs:34` | Dieselbe Zeile wie #66, verschoben: `[0u8; 12]`, danach `rand_bytes`. Grund **„false positive"**. |
-| #94–#102 | `src/adapter/threema/callback.rs:156–192` | Im `#[cfg(test)]`-Modul (ab Zeile 127): Testformular mit festem Secret und Nonce. Grund **„Used in tests"**. |
-| #104–#106 | `src/adapter/threema/krypto.rs:389–398` | Im `#[cfg(test)]`-Modul (ab Zeile 244): fester Testvektor `[4; 24]`. Grund **„Used in tests"**. |
+| #90 | `crates/lifeline-fachmodule/src/ios_push/helfer.rs:34` | Dieselbe Zeile wie #66, verschoben: `[0u8; 12]`, danach `rand_bytes`. Grund **„false positive"**. |
+| #94–#102 | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:156–192` | Im `#[cfg(test)]`-Modul (ab Zeile 127): Testformular mit festem Secret und Nonce. Grund **„Used in tests"**. |
+| #104–#106 | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:389–398` | Im `#[cfg(test)]`-Modul (ab Zeile 244): fester Testvektor `[4; 24]`. Grund **„Used in tests"**. |
 | #91–#93, #103 | `tests/ausgang_threema_callback.rs:22`, `:154`, `:243`, `:255` | Integrationstest des Callbacks (ADR-0177), festes Secret und Nonce. Grund **„Used in tests"**. |
 
 ### #58–#64, #67 · `rust/unsafe-deserialization` (8 Alerts)
@@ -314,10 +314,10 @@ eigenen Spalten), nie als Code.
 
 | Alert | Ort | Woraus gelesen wird |
 |---|---|---|
-| #67 | `src/public_api/meldung_vorschlag.rs:114` | Request-Body in `ReportSuggestionRequest`, danach `pruefen`. |
+| #67 | `crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs:114` | Request-Body in `ReportSuggestionRequest`, danach `pruefen`. |
 | #59 | `src/routes/instanz.rs:180` | Request-Body in `CodeAusstellenBody`. |
-| #58 | `src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
-| #61 | `src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
+| #58 | `crates/lifeline-fachmodule/src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
+| #61 | `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
 | #60, #62, #63, #64 | `vorlagendokument/verteiler.rs:111`, `meldung/mod.rs:254`, `nachforderung/mod.rs:253`, `:267` | eigene JSON-Spalten der Datenbank. |
 
 Die Größe der Request-Bodys begrenzt der Body-Limit-Layer, nicht diese Zeilen.
@@ -326,8 +326,8 @@ Am 14.12.2026 dazu:
 
 | Alert | Ort | Woraus gelesen wird |
 |---|---|---|
-| #89 | `src/externe_stelle/mod.rs:142` | eigene Spalte `org_externe_stelle.fachrichtungen` in `Vec<String>`, danach je Wert `Fachrichtung::parse`. |
-| #113 | `src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
+| #89 | `crates/lifeline-fachmodule/src/externe_stelle/mod.rs:142` | eigene Spalte `org_externe_stelle.fachrichtungen` in `Vec<String>`, danach je Wert `Fachrichtung::parse`. |
+| #113 | `crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
 
 **Was diesen Eintrag ungültig machen würde:** ein Format mit Typangabe im Strom (etwa ein
 selbstbeschreibendes Binärformat mit `typetag` o. ä.) oder `serde_json::Value`, das ungeprüft

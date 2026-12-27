@@ -432,20 +432,23 @@ mod tests {
     /// ohne Beilage. Die Listen halten außerdem, was sie sagen: wer markieren soll, tut es.
     #[test]
     fn jede_zeit_in_einem_servertext_hat_eine_beilage() {
-        // Pfade unter `src/` relativ zu `src`, in anderen Quellwurzeln relativ zur Repo-Wurzel.
-        let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let src = wurzel.join("src");
+        // Pfade relativ zur Quellwurzel ihres Crates (`src`, `crates/…/src`), wie `crate::`-Pfade.
+        let wurzel = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let wurzeln: Vec<std::path::PathBuf> = lifeline_kern::quellwurzeln::liste()
+            .iter()
+            .map(|w| wurzel.join(w))
+            .collect();
         let mut dateien = Vec::new();
-        for w in lifeline_kern::quellwurzeln::liste() {
-            quellen(&wurzel.join(w), &mut dateien);
+        for w in &wurzeln {
+            quellen(w, &mut dateien);
         }
         // Ohne Testmodul, wie die Suche unten.
         let lies = |rel: &str| {
-            let pfad = if rel.starts_with("crates/") {
-                wurzel.join(rel)
-            } else {
-                src.join(rel)
-            };
+            let pfad = wurzeln
+                .iter()
+                .map(|w| w.join(rel))
+                .find(|p| p.exists())
+                .unwrap_or_else(|| panic!("{rel} in keiner Quellwurzel"));
             let t = std::fs::read_to_string(pfad).unwrap();
             t.split("#[cfg(test)]")
                 .next()
@@ -463,9 +466,9 @@ mod tests {
             // Servertexte.
             let text = text.split("#[cfg(test)]mod").next().unwrap_or_default();
             if ZEIT_SCHREIBEN.iter().any(|n| text.contains(n)) {
-                let rel = p
-                    .strip_prefix(&src)
-                    .or_else(|_| p.strip_prefix(wurzel))
+                let rel = wurzeln
+                    .iter()
+                    .find_map(|w| p.strip_prefix(w).ok())
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/");

@@ -14,6 +14,8 @@
 //! - Die Helfer-Kopplung ist eine Zeile in `geraet_kopplung` mit `ansicht = 'helfer'`
 //!   (Migration 0377); [`liste`] zeigt sie der Leitung.
 
+pub mod abmeldung;
+pub mod abweisung;
 pub mod alarm;
 pub mod anmeldung;
 pub mod auftraege;

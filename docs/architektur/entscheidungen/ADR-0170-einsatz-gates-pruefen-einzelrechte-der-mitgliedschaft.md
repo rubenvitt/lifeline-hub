@@ -4,13 +4,13 @@ titel: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollenname
 status: akzeptiert
 datum: 2026-12-08
 gilt_fuer:
-  - src/einsatz/recht.rs
-  - src/einsatz/kontext.rs
-  - src/einsatz/berechtigung.rs
-  - src/einsatzrolle/**
+  - crates/lifeline-fachmodule/src/einsatz/recht.rs
+  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
+  - crates/lifeline-fachmodule/src/einsatzrolle/**
   - src/routes/**
-  - src/benachrichtigung/aufloesung.rs
-  - src/instanz/fuehrung/dienst.rs
+  - crates/lifeline-fachmodule/src/benachrichtigung/aufloesung.rs
+  - crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
   - frontend/src/einsatz/schreibrecht.ts
 herleitung:
   - docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md
@@ -49,20 +49,20 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub rechte: Rechte,' src/einsatz/kontext.rs
-verlange 'EinsatzLeitungszugriff<R: RechtMarker' src/einsatz/kontext.rs
-verlange 'pub const KATALOG_STAND' src/einsatz/recht.rs
-verlange 'pub fn mitgeliefert\(rolle: EinsatzRolle\) -> Rechte' src/einsatz/recht.rs
+verlange 'pub rechte: Rechte,' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'EinsatzLeitungszugriff<R: RechtMarker' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'pub const KATALOG_STAND' crates/lifeline-fachmodule/src/einsatz/recht.rs
+verlange 'pub fn mitgeliefert\(rolle: EinsatzRolle\) -> Rechte' crates/lifeline-fachmodule/src/einsatz/recht.rs
 # Die alten Rollenprädikate kommen nicht zurück.
 verbiete 'fn (darf_schreiben|darf_erfassen|ist_einsatzleitung|gehoert_zur_fuehrung|ist_mitarbeit)\(&?self\)' 'src/**/*.rs'
 # Rollen-Literale in src/routes nur als Zuweisen einer mitgelieferten Rolle oder als Anzeige-Name.
 rest="$(git grep --untracked -nE 'EinsatzRolle::(Einsatzleitung|Fuehrungspersonal|Mitarbeit)' -- src/routes \
   | grep -vE 'recht::mitgeliefert\(EinsatzRolle::[A-Za-z]+\)|^[^:]+:[0-9]+: *EinsatzRolle::[A-Za-z]+ => "[^"]*",$' || true)"
 if [ -n "$rest" ]; then echo "Rollen-Literal entscheidet in src/routes: $rest" >&2; exit 1; fi
-verlange 'fordere_rollen_rechte\(' src/instanz/fuehrung/dienst.rs
-verbiete 'system_audit_tx' src/instanz/fuehrung/dienst.rs
-verlange 'pub async fn setze_mitgliedschaft_begrenzt' src/einsatz/repo.rs
-verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' src/einsatz/repo.rs
+verlange 'fordere_rollen_rechte\(' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verbiete 'system_audit_tx' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verlange 'pub async fn setze_mitgliedschaft_begrenzt' crates/lifeline-fachmodule/src/einsatz/repo.rs
+verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' crates/lifeline-fachmodule/src/einsatz/repo.rs
 verlange 'ROLLENFELD' frontend/src/einsatz/schreibrecht.guard.test.ts
 ```
 

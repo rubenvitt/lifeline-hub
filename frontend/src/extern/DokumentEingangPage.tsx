@@ -19,7 +19,7 @@ import { Bildmarke } from '../marke/Bildmarke';
 import { IconHochladen, IconKamera } from '../icons';
 import { seiteNeuLaden } from './seiteNeuLaden';
 
-/** Wie der Server (`ABSENDER_MAX`, `HINWEIS_MAX` in `src/dokument/eingang/mod.rs`). */
+/** Wie der Server (`ABSENDER_MAX`, `HINWEIS_MAX` in `crates/lifeline-fachmodule/src/dokument/eingang/mod.rs`). */
 const ABSENDER_MAX = 80;
 const HINWEIS_MAX = 500;
 

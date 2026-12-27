@@ -170,7 +170,7 @@ export function listePersonenAuswahl(einsatzId: number): Promise<PersonAuswahl[]
 
 /**
  * Ordnung der Personenliste und der Auswahl, wie `ORDER BY registrier_nr` im Server
- * (`src/person/repo.rs`); die Nummer ist je Einsatz eindeutig.
+ * (`crates/lifeline-fachmodule/src/person/repo.rs`); die Nummer ist je Einsatz eindeutig.
  */
 export function comparePersonen(
   a: { registrier_nr: number },

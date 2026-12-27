@@ -78,7 +78,7 @@ pub async fn bootstrap_admin(
 
     // AUTH-09: dieselben Grenzen wie jedes andere neue Passwort (8–128 Zeichen).
     if let Some(p) = admin_passwort {
-        crate::routes::benutzer::pruefe_passwort_laenge(p)?;
+        crate::auth::passwort_pruefung::pruefe_passwort_laenge(p)?;
     }
     let (passwort, generiert) = match admin_passwort {
         Some(p) => (p.to_string(), None),

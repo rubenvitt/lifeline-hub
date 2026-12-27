@@ -3,7 +3,7 @@
 //! ADR-0111: kein eigener Quittungsweg). Die Prüfung, ob die Zeile dem Aufrufer gehört, bleibt beim
 //! Handler.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auftrag::repo;
 use crate::error::AppError;
 use crate::live::LiveEvent;

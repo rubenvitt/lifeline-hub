@@ -8,7 +8,7 @@
 use super::belegung_repo::{self, Buchung};
 use super::{BrBelegungAnzeige, BrBelegungsArt, FahrzeugAngabe, ObjektTyp, UnangemeldetAngabe};
 use crate::error::AppError;
-use crate::routes::support::{optional_max, pflicht_max};
+use crate::routen_support::{optional_max, pflicht_max};
 use crate::staerke::Staerke;
 use crate::wire_enum::wire_enum;
 use crate::zeitachse::repo::{self as zeitachse_repo, Kraft, Neu, Schreibergebnis};

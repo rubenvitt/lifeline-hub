@@ -737,7 +737,7 @@ mod tests {
     #[test]
     fn das_frontend_kennt_den_wortlaut_von_wird_geholt() {
         let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/frontend/src/api/anhangAbruf.ts"
         );
         let ts = std::fs::read_to_string(pfad).expect("anhangAbruf.ts lesbar");

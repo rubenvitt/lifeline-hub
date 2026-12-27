@@ -113,7 +113,7 @@ pub(crate) async fn load_geplante_vorfahren_tx(
 /// und, ist es ein Vorfahr, `einheit_id` als auslösende Untereinheit (LLH-1509). Nur das erste
 /// Ereignis im Teilbaum der geplanten Einheit meldet ([`is_teilbaum_im_zustand_tx`]). Leer, wenn
 /// nichts davon geplant ist.
-pub(crate) async fn anlaesse_tx(
+pub async fn anlaesse_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     einheit_id: i64,

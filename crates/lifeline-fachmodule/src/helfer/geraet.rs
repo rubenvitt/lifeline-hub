@@ -21,7 +21,7 @@
 //!   nur das Sitzungs-Cookie (`CurrentUser`) und antwortet einem Schlüssel ohne Cookie mit 401.
 //! - Beide Tabellen sind instanzlokal und werden nicht gespiegelt.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::session::{hash_token, neuer_token};
 use crate::error::AppError;
 use crate::geraet::code;

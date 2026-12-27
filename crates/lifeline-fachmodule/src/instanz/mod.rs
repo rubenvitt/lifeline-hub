@@ -317,50 +317,78 @@ mod art_tests {
         let stellen: &[(&str, &str, usize)] = &[
             // Stammdaten: Quelle der meldenden Seite, Lieferung der erreichten Seite.
             (
-                "src/instanz/stammdaten/herkunft.rs",
+                "crates/lifeline-fachmodule/src/instanz/stammdaten/herkunft.rs",
                 "k.art = 'standard'",
                 1,
             ),
             (
-                "src/instanz/melden.rs",
+                "crates/lifeline-fachmodule/src/instanz/melden.rs",
                 "traegt(super::Fluss::Stammdaten)",
                 1,
             ),
             // Geheimnisse: „verteilend“ (Passkey-Pflicht) und „ELW verloren“.
             (
-                "src/instanz/stammdaten/geheimnis.rs",
+                "crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs",
                 "k.art = 'standard'",
                 1,
             ),
             ("src/routes/instanz.rs", "Fluss::Geheimnisse", 1),
             // Verwahrung: anbieten (meldende Seite) und annehmen (erreichte Seite).
-            ("src/instanz/spiegel/abgleich.rs", "Fluss::Verwahrung", 2),
+            (
+                "crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs",
+                "Fluss::Verwahrung",
+                2,
+            ),
             // Verwahrung auch beim Archiv am Ende der Nachbereitung: es wartet nur auf eine
             // Standardkopplung, die verwahren kann.
-            ("src/einsatz/archiv.rs", "k.art = 'standard'", 1),
+            (
+                "crates/lifeline-fachmodule/src/einsatz/archiv.rs",
+                "k.art = 'standard'",
+                1,
+            ),
             // Kein Fluss, aber dieselbe Frage (LLH-1868): Fremdsysteme sperrt nur ein Hub, eine
             // Direktkopplung vor Ort nicht (Specs `maschinenzugang`, `einwurf-zugang`).
-            ("src/public_api/zugang.rs", "k.art = 'standard'", 1),
+            (
+                "crates/lifeline-fachmodule/src/public_api/zugang.rs",
+                "k.art = 'standard'",
+                1,
+            ),
             // Kein Zurückholen nach dem Widerruf einer Direktkopplung.
-            ("src/instanz/repo.rs", "Fluss::Fuehrungswechsel", 1),
+            (
+                "crates/lifeline-fachmodule/src/instanz/repo.rs",
+                "Fluss::Fuehrungswechsel",
+                1,
+            ),
             // Führungswechsel nach der Wechselregel (LLH-1678, design.md D1): die Regel je
             // Gegenüber, die Bedienung (beide Wege zum Gegenüber und die Rolle der Seite) und der
             // Austausch der Akten.
             (
-                "src/instanz/fuehrung/repo.rs",
+                "crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs",
                 "crate::instanz::wechselregel(",
                 1,
             ),
-            ("src/instanz/fuehrung/dienst.rs", "match g.wechsel", 1),
-            ("src/instanz/fuehrung/dienst.rs", "fordere_wechsel(&g)?", 2),
-            ("src/instanz/fuehrung/dienst.rs", "wie_meldend(&g)", 3),
             (
-                "src/instanz/fuehrung/austausch.rs",
+                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "match g.wechsel",
+                1,
+            ),
+            (
+                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "fordere_wechsel(&g)?",
+                2,
+            ),
+            (
+                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "wie_meldend(&g)",
+                3,
+            ),
+            (
+                "crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs",
                 "kopplung.wechselregel()",
                 1,
             ),
         ];
-        let wurzel = env!("CARGO_MANIFEST_DIR");
+        let wurzel = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
         for (datei, nadel, mindestens) in stellen {
             let text = std::fs::read_to_string(format!("{wurzel}/{datei}")).unwrap();
             let n = text.matches(nadel).count();

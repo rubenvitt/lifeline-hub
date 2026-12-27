@@ -9,7 +9,7 @@
 //! Der Laufzustand (letzte Prüfung, ausstehende Bauten, Fehler) liegt nur im Speicher; gespeichert
 //! wird allein die Einstellung (`karte_auto_aktualisierung`, D10).
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::config::OfflineKatalogEintrag;
 use crate::error::AppError;
 use crate::karte::registry::repo::{self, OfflineKarte};
@@ -148,7 +148,7 @@ impl Lader for InPlaceLader {
         Box::pin(async move {
             let url = crate::karte::download::validiere_download_url(&eintrag.url)
                 .map_err(AppError::Validation)?;
-            crate::routes::karte::starte_in_place_reload(
+            crate::karte::in_place::starte_in_place_reload(
                 state,
                 karte,
                 url,
@@ -393,10 +393,10 @@ pub async fn tick_einmal(state: &AppState, jetzt: DateTime<Utc>) -> TickBericht 
         .collect();
     let mut faellige = Vec::new();
     for k in &karten {
-        if k.status != "bereit" || !crate::routes::karte::ist_gemanagt(k) {
+        if k.status != "bereit" || !crate::karte::in_place::ist_gemanagt(k) {
             continue;
         }
-        let eintrag = crate::routes::karte::finde_update_eintrag(
+        let eintrag = crate::karte::in_place::finde_update_eintrag(
             &k.name,
             k.quell_url.as_deref(),
             k.sha256.as_deref(),
@@ -505,7 +505,7 @@ async fn loese_bauten_auf(state: &AppState, jetzt: DateTime<Utc>) -> bool {
         return erzwingen;
     }
     let jobs: Vec<BuildJob> =
-        match crate::routes::karte::service_get_liste::<BuildJob>(state, "/builds").await {
+        match crate::karte::dienst::service_get_liste::<BuildJob>(state, "/builds").await {
             Ok(j) => j,
             Err(e) => {
                 // Dienst kurz weg: ausstehend lassen, der nächste kurze Takt fragt erneut.
@@ -1194,7 +1194,7 @@ mod tests {
         ) -> BoxFuture<'a, Result<(), AppError>> {
             Box::pin(async move {
                 let url = reqwest::Url::parse(&eintrag.url).unwrap();
-                crate::routes::karte::starte_in_place_reload(
+                crate::karte::in_place::starte_in_place_reload(
                     state,
                     karte,
                     url,

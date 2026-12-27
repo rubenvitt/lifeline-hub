@@ -4,8 +4,8 @@ titel: Unter TLS heißen Sitzungs- und OIDC-Cookie __Host-lifeline_sid und __Hos
 status: akzeptiert
 datum: 2026-12-12
 gilt_fuer:
-  - src/auth/session.rs
-  - src/auth/cookie_uebergang.rs
+  - crates/lifeline-fachmodule/src/auth/session.rs
+  - crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs
   - src/routes/auth.rs
   - migrations/0460_session_alter_cookie_name.sql
   - ios/Helfer/App/Dienste/Serververbindung.swift
@@ -37,7 +37,7 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub const SESSION_COOKIE_TLS: &str = "__Host-lifeline_sid";' 'src/auth/session.rs'
+verlange 'pub const SESSION_COOKIE_TLS: &str = "__Host-lifeline_sid";' 'crates/lifeline-fachmodule/src/auth/session.rs'
 verlange 'OIDC_STATE_COOKIE_TLS: &str = "__Host-oidc_state";' 'src/routes/auth.rs'
 verbiete 'jar\.get\(SESSION_COOKIE\)' 'src/routes/**/*.rs'
 verbiete 'Cookie::build\(\(SESSION_COOKIE,' 'src/routes/**/*.rs'

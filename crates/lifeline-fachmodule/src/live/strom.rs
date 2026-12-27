@@ -61,7 +61,7 @@ pub const RETRY_STREUUNG: Duration = Duration::from_secs(4);
 
 /// Takt des Lebenszeichens (LLH-1935, Change `l39v43md-sse-herzschlag`, design.md D1/D5): so oft
 /// sendet jeder Live-Strom das Kontroll-Ereignis
-/// [`HEARTBEAT_EREIGNIS`](crate::routes::support::HEARTBEAT_EREIGNIS), auch ohne Fach-Ereignis.
+/// [`HEARTBEAT_EREIGNIS`](crate::routen_support::HEARTBEAT_EREIGNIS), auch ohne Fach-Ereignis.
 /// Das Frontend hält eine Leitung nach drei verpassten Schlägen für stumm und baut sie neu auf
 /// (`HEARTBEAT_TIMEOUT_MS` in `frontend/src/live/liveVerbindung.ts`). Die Keep-Alive-Kommentare
 /// von axum reichen dafür nicht: eine `EventSource` meldet Kommentare keinem Listener.
@@ -258,7 +258,7 @@ where
 /// meldete eine `EventSource` das Ereignis keinem Listener.
 fn heartbeat_ereignis() -> Result<Event, Infallible> {
     Ok(Event::default()
-        .event(crate::routes::support::HEARTBEAT_EREIGNIS)
+        .event(crate::routen_support::HEARTBEAT_EREIGNIS)
         .data("{}"))
 }
 

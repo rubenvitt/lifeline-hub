@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
   - src/app.rs
-  - src/origin_check.rs
+  - crates/lifeline-fachmodule/src/origin_check.rs
   - crates/lifeline-kern/src/extract.rs
   - src/routes/backup.rs
   - src/routes/einsatz_person.rs

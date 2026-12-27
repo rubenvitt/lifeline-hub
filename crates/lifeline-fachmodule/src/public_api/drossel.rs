@@ -67,7 +67,7 @@ impl TokenBucket {
         }
     }
 
-    pub(crate) fn is_ruhend(&self, jetzt: Instant) -> bool {
+    pub fn is_ruhend(&self, jetzt: Instant) -> bool {
         jetzt.saturating_duration_since(self.zuletzt) >= RUHE
     }
 }

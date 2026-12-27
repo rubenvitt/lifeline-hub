@@ -24,7 +24,7 @@ use super::{
 use crate::error::AppError;
 use crate::etb::repo::EintragDaten;
 use crate::etb::{TYP_BERICHTIGUNG, TYP_ENTSCHEIDUNG, TYP_MELDUNG, TYP_SYSTEM};
-use crate::routes::support::{optional_max, pflicht, pflicht_max, pruefe_koordinate};
+use crate::routen_support::{optional_max, pflicht_max, pruefe_koordinate};
 
 /// Eingabe „Bezirk anlegen“. Die Route hat JSON und Enums gelesen; Bezeichnung, Plangröße
 /// und Freitexte prüft und normalisiert das Repo.

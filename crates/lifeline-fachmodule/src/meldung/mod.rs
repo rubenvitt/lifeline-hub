@@ -407,7 +407,7 @@ pub const LAGE_ORT_MAX: usize = 500;
 // Empfänger genau einmal, auch bei einem Replay.
 
 /// SSE-Notify: Meldungen des Einsatzes haben sich geändert (Tag `meldung`).
-pub(crate) fn sse(state: &crate::app::AppState, einsatz_id: i64) {
+pub fn sse(state: &crate::app_zustand::AppState, einsatz_id: i64) {
     state
         .live
         .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::Meldung);
@@ -415,7 +415,7 @@ pub(crate) fn sse(state: &crate::app::AppState, einsatz_id: i64) {
 
 /// SSE-Notify: unübersehbares Sofort-Highlight (Tag `sofortmeldung`, LFH-97). Läuft über
 /// dieselbe eine EventSource pro Einsatz; der Client löst Alarm (visuell + Ton) aus.
-fn sse_sofort(state: &crate::app::AppState, einsatz_id: i64, meldung_id: i64) {
+fn sse_sofort(state: &crate::app_zustand::AppState, einsatz_id: i64, meldung_id: i64) {
     state.live.publiziere_objekt(
         einsatz_id,
         crate::live::LiveEvent::Sofortmeldung,
@@ -426,7 +426,7 @@ fn sse_sofort(state: &crate::app::AppState, einsatz_id: i64, meldung_id: i64) {
 
 /// Leitet die Bestätigungs-Frist in Minuten ab.
 /// Fallback-Kette: Request-Override ?? effektive_meldung_frist_min(Einsatz ?? Org) ?? Konstante.
-pub(crate) fn meldung_bestaetigung_frist_min_ableiten(
+pub fn meldung_bestaetigung_frist_min_ableiten(
     e: &crate::einsatz::einstellungen::EinsatzEinstellungen,
     o: &crate::org::einstellungen::OrgEinstellungen,
     req_override: Option<i64>,
@@ -440,7 +440,7 @@ pub(crate) fn meldung_bestaetigung_frist_min_ableiten(
 /// Woher eine pflichtige Meldung kam; mit ihrer Art bestimmt das den Titel der
 /// Auto-Frist-Erinnerung ([`auto_frist_titel`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AutoFristHerkunft {
+pub enum AutoFristHerkunft {
     /// Erfasst oder korrigiert über die Meldungsroute.
     Meldung,
     /// Meldung einer unangemeldeten Kraft beim Eintreffen im Bereitstellungsraum (LLH-1075).
@@ -482,8 +482,8 @@ pub(crate) fn auto_frist_titel(meldung: &MeldungAnzeige, herkunft: AutoFristHerk
 /// Meldungsstand sicher. Dadurch repariert auch ein Replay nach verlorener/fehlgeschlagener
 /// Reminder-Anlage den abgeleiteten Datensatz, ohne geänderte Request-Felder zu übernehmen.
 /// Den Titel leitet [`auto_frist_titel`] aus Art und Herkunft der Meldung ab.
-pub(crate) async fn auto_frist_erinnerung_sicherstellen(
-    state: &crate::app::AppState,
+pub async fn auto_frist_erinnerung_sicherstellen(
+    state: &crate::app_zustand::AppState,
     meldung: &MeldungAnzeige,
     herkunft: AutoFristHerkunft,
 ) -> Result<(), crate::error::AppError> {
@@ -508,8 +508,8 @@ pub(crate) async fn auto_frist_erinnerung_sicherstellen(
 /// Empfängerfunktion ([`benachrichtigung`]). `melden` schreibt selbst, also erst nach dem
 /// Commit des Markers und nur, wenn dieser Aufruf ihn gesetzt hat: so genau einmal je Meldung,
 /// auch bei einem Replay.
-pub(crate) async fn live_publikation_sicherstellen(
-    state: &crate::app::AppState,
+pub async fn live_publikation_sicherstellen(
+    state: &crate::app_zustand::AppState,
     meldung: &MeldungAnzeige,
 ) -> Result<(), crate::error::AppError> {
     let einsatz_id = meldung.einsatz_id;
@@ -541,7 +541,7 @@ pub(crate) async fn live_publikation_sicherstellen(
 /// alle mit dem Modul Meldungen außer dem Auslöser. Beim Erfassen ist das der Erfasser, beim
 /// Heraufstufen der Korrigierende (LLH-1380).
 async fn sofortalarm_melden(
-    state: &crate::app::AppState,
+    state: &crate::app_zustand::AppState,
     meldung: &MeldungAnzeige,
     ausloeser_id: i64,
 ) {
@@ -566,8 +566,8 @@ async fn sofortalarm_melden(
 /// Sofortalarm auslöst (`korrektur::Ergebnis::sofortalarm`, LLH-1380): Sofort-Highlight mit Ton,
 /// Alarm an die Leser des Moduls und die Auto-Frist-Erinnerung, wie beim Erfassen. Einmal je
 /// Meldung trägt der Merker `sofortalarm_at`, den die Korrektur in ihrer Transaktion setzt.
-pub(crate) async fn sofortalarm_nach_heraufstufung(
-    state: &crate::app::AppState,
+pub async fn sofortalarm_nach_heraufstufung(
+    state: &crate::app_zustand::AppState,
     meldung: &MeldungAnzeige,
     ausloeser_id: i64,
 ) -> Result<(), crate::error::AppError> {

@@ -46,7 +46,7 @@ export type Standquelle = { typ: 'live' } | { typ: 'snapshot'; id: number };
  * FE-lokale, getypte Sicht auf das eingefrorene `daten`-Dokument eines Lage-Snapshots. Das Backend
  * legt rohe `*Anzeige`-DTO-Listen ab (`schema_version = 1`); im generierten Typ ist `daten`
  * `unknown`, deshalb dieser Cast-Anker. Die Felder spiegeln `SnapshotDaten` in
- * `src/lage_snapshot/repo.rs`. `org_default` und `gefahrengebiete[].hoechste_warnstufe` sind mit
+ * `crates/lifeline-fachmodule/src/lage_snapshot/repo.rs`. `org_default` und `gefahrengebiete[].hoechste_warnstufe` sind mit
  * eingefroren — im Snapshot-Modus müssen sie von hier kommen, nicht aus Live-Queries.
  */
 export interface SnapshotDaten {
@@ -85,7 +85,7 @@ export interface SnapshotDaten {
   bereitstellungsraeume?: BrListenEintrag[];
   /**
    * Offene und vermisste Tiere mit Fundort-Koordinate (LLH-1123), schmal ohne Halter und Notiz
-   * (`TierKarte` in `src/tier/mod.rs`). Optional wie `bereitstellungsraeume`.
+   * (`TierKarte` in `crates/lifeline-fachmodule/src/tier/mod.rs`). Optional wie `bereitstellungsraeume`.
    */
   tiere?: TierKartenEintrag[];
   /**

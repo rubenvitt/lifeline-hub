@@ -167,7 +167,7 @@ mod tests {
     /// Gemeinsame Fälle der Kerne (`src-tauri/faelle/helfer-vorsichtung.json`).
     fn faelle() -> serde_json::Value {
         serde_json::from_str(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/src-tauri/faelle/helfer-vorsichtung.json"
         )))
         .unwrap()

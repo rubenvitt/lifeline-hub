@@ -7,21 +7,29 @@
 /// Kennzeichen „nicht übernommen“ (LLH-1075, design.md D3) als SQL über `einsatz_einheit` mit
 /// Alias `e`: der Beginn der offenen Übernahme, nur solange sie offen ist (nicht übernommen, nicht
 /// aufgelöst). Eine Quelle für `EinheitAnzeige` und `BrEinheitKurz`.
-macro_rules! nicht_uebernommen_seit_sql {
+// Über die Crate-Grenze (LLH-2698): `#[macro_export]` legt das Makro an die Wurzel, der `pub use`
+// gibt es unter dem alten Pfad weiter.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __nicht_uebernommen_seit_sql {
     () => {
         "CASE WHEN e.uebernahme_offen_seit IS NOT NULL AND e.uebernommen_at IS NULL \
               AND e.aufgeloest_at IS NULL THEN e.uebernahme_offen_seit END"
     };
 }
-pub(crate) use nicht_uebernommen_seit_sql;
+pub use crate::__nicht_uebernommen_seit_sql as nicht_uebernommen_seit_sql;
 
 /// Herkunft „unangemeldet“ (D3): dauerhaft, auch nach der Übernahme. Alias `e` wie oben.
-macro_rules! unangemeldet_sql {
+// Über die Crate-Grenze (LLH-2698): `#[macro_export]` legt das Makro an die Wurzel, der `pub use`
+// gibt es unter dem alten Pfad weiter.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __unangemeldet_sql {
     () => {
         "(e.uebernahme_offen_seit IS NOT NULL)"
     };
 }
-pub(crate) use unangemeldet_sql;
+pub use crate::__unangemeldet_sql as unangemeldet_sql;
 
 pub mod aus_nachforderung;
 pub mod aus_vorlage;
@@ -29,6 +37,7 @@ pub mod entlassung;
 pub mod handstatus;
 pub mod mitglied_repo;
 pub mod repo;
+pub mod status_setzen;
 pub mod typ_repo;
 
 use crate::katalog::StatusKategorie;

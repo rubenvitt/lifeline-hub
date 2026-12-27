@@ -287,7 +287,7 @@ Einsatz zur Wahl stehen. Der Admin beim Einrichten, danach selten.
 **Was heute bricht.** Dieselbe Sache wird je Liste anders bedient (oben). Die Reihenfolge ist eine Zahl: 10, 20, 30, eingeklappt unter
 „Weitere Angaben“. Sie entscheidet aber mehr, als sie sagt: Der erste Status „gebunden“ ist der Anfangsstatus jeder neuen Disposition
 (`docs/anwender/kapitel/stammdaten.md`, „Was die Angaben eines Status bewirken“). Ausgeschaltete Kataloge verschwinden aus der Liste,
-der Server liefert nur aktive (`src/fahrzeug/status_repo.rs:46`, `src/einheit/typ_repo.rs:79`), ein Weg zurück fehlt in der Oberfläche.
+der Server liefert nur aktive (`crates/lifeline-fachmodule/src/fahrzeug/status_repo.rs:46`, `crates/lifeline-fachmodule/src/einheit/typ_repo.rs:79`), ein Weg zurück fehlt in der Oberfläche.
 Die Farbe ist ein Hex-Feld.
 
 ```

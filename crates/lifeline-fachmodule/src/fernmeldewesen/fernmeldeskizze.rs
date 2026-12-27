@@ -1300,22 +1300,26 @@ mod tests {
         const LOESCHPFADE: &[(&str, &str, &str)] = &[
             (
                 "einsatzabschnitt",
-                "src/einsatzabschnitt/repo.rs",
+                "crates/lifeline-fachmodule/src/einsatzabschnitt/repo.rs",
                 "aufloesen_tx",
             ),
-            ("einsatz_einheit", "src/einheit/repo.rs", "aufloesen_tx"),
+            (
+                "einsatz_einheit",
+                "crates/lifeline-fachmodule/src/einheit/repo.rs",
+                "aufloesen_tx",
+            ),
             (
                 "einsatz_kommunikation_stelle",
-                "src/fernmeldewesen/kommunikation.rs",
+                "crates/lifeline-fachmodule/src/fernmeldewesen/kommunikation.rs",
                 "stelle_entfernen",
             ),
             (
                 "fernmeldeskizze_komponente",
-                "src/fernmeldewesen/fernmeldeskizze.rs",
+                "crates/lifeline-fachmodule/src/fernmeldewesen/fernmeldeskizze.rs",
                 "komponente_entfernen",
             ),
         ];
-        let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let wurzel = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         // 1. Jeder gelistete Pfad räumt ab.
         for (tabelle, datei, funktion) in LOESCHPFADE {
             let quelle = std::fs::read_to_string(wurzel.join(datei)).unwrap();
@@ -1334,8 +1338,11 @@ mod tests {
         // 1b. Ein Element, das weich endet (LLH-1079: die aufgelöste Einheit bleibt als Zeile
         //     stehen), verschwindet ebenso aus der Skizze: der Pfad, der den Endzustand setzt,
         //     vergisst im selben Rumpf.
-        const WEICHE_ENDEN: &[(&str, &str, &str)] =
-            &[("SET aufgeloest_at", "src/einheit/repo.rs", "aufloesen_tx")];
+        const WEICHE_ENDEN: &[(&str, &str, &str)] = &[(
+            "SET aufgeloest_at",
+            "crates/lifeline-fachmodule/src/einheit/repo.rs",
+            "aufloesen_tx",
+        )];
         for (muster, datei, funktion) in WEICHE_ENDEN {
             let quelle = std::fs::read_to_string(wurzel.join(datei)).unwrap();
             let rumpf = funktionsrumpf(&quelle, funktion)

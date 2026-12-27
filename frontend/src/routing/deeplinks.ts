@@ -594,7 +594,7 @@ export function dokumentePfad(
 /**
  * Ablösungs-Modul: Schichten und fällige Ablösungen je Einheit. `?schicht=` springt zu einer
  * Schicht (LLH-1131 Teil II): die Seite wählt ihre Ansicht, rollt sie ins Bild und hebt sie kurz
- * hervor. Gebaut wie der Pfad in `src/benachrichtigung/text.rs` (Bezüge der Ablösung).
+ * hervor. Gebaut wie der Pfad in `crates/lifeline-fachmodule/src/benachrichtigung/text.rs` (Bezüge der Ablösung).
  * `?ansicht=` ist ZUSTAND wie bei {@link funkplanPfad} (LLH-1312): er bleibt in der Adresse,
  * damit Browser-Zurück und Lesezeichen die Ansicht treffen. Ohne Parameter öffnet die Seite ihre
  * Vorgabe: „laufend“, im Sanitätsdienst oder mit Schichtplan den Plan (`pages/AbloesungPage.tsx`).
@@ -1475,7 +1475,7 @@ export const MELDUNGEN_NUR_ERLAUBT: Record<MeldungenNur, true> = {
 
 /**
  * Chat; `?kanal=` wählt den Kanal (Sprung einer Erwähnung, LLH-1220). Gebaut wie der Pfad in
- * `src/benachrichtigung/text.rs` (Bezug `chat_nachricht`).
+ * `crates/lifeline-fachmodule/src/benachrichtigung/text.rs` (Bezug `chat_nachricht`).
  */
 export function chatPfad(einsatzId: number, opts: { kanal?: number } = {}): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'chat'), { kanal: opts.kanal });

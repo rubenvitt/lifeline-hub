@@ -2,7 +2,7 @@
 titel: Verwaltung
 gruppen: [administration]
 reihenfolge: 630
-quellen: [frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, frontend/src/pages/einstellungen/AnzeigeEinstellungen.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/Anmeldeverfahren.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/einsatz/schreibrecht.ts, src/einsatz/effektiv.rs, src/einsatz/berechtigung.rs, src/org/modul_einstellung.rs, src/auth/provider/registry.rs, src/routes/ort_vorschau.rs, src/org/einstellungen.rs, src/karte_fremdebene/abruf.rs]
+quellen: [frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, frontend/src/pages/einstellungen/AnzeigeEinstellungen.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/Anmeldeverfahren.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/einsatz/schreibrecht.ts, crates/lifeline-fachmodule/src/einsatz/effektiv.rs, crates/lifeline-fachmodule/src/einsatz/berechtigung.rs, crates/lifeline-fachmodule/src/org/modul_einstellung.rs, crates/lifeline-fachmodule/src/auth/provider/registry.rs, src/routes/ort_vorschau.rs, crates/lifeline-fachmodule/src/org/einstellungen.rs, crates/lifeline-fachmodule/src/karte_fremdebene/abruf.rs]
 ---
 
 ## Überblick

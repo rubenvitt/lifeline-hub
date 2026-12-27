@@ -308,7 +308,7 @@ async fn eingespielt_schreibgeschuetzt_mit_platzhaltern_und_nach_7_tagen_weg() {
     .await
     .unwrap();
     assert!(matches!(
-        crate::routes::benutzer::ziel_laden(&pool, &admin, erfasser).await,
+        crate::auth::konto::ziel_laden(&pool, &admin, erfasser).await,
         Err(AppError::NotFound)
     ));
     {

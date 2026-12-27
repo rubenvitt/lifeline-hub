@@ -32,7 +32,7 @@ public struct PushMeldung: Equatable, Sendable {
 }
 
 /// Die Nutzlast einer Push-Nachricht lesen: erst den Umschlag, nach dem Entschlüsseln den
-/// Klartext (`src/ios_push/inhalt.rs`). Die Entschlüsselung selbst gehört nicht in den Kern: unter
+/// Klartext (`crates/lifeline-fachmodule/src/ios_push/inhalt.rs`). Die Entschlüsselung selbst gehört nicht in den Kern: unter
 /// Linux gibt es kein CryptoKit; sie steht in der Extension der App.
 public enum PushNutzlast {
     /// Der verschlüsselte Teil: `kennung` der Anmeldung (zugleich AAD), `nonce` (12 Byte) und

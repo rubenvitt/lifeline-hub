@@ -30,7 +30,7 @@ pub struct SichtungAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub herkunft_name: Option<String>,
     /// Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung
-    /// (`src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
+    /// (`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verfahren: Option<String>,
     /// Schritt, an dem die Checkliste endete, oder `sonst`; den Text liest die Oberfläche aus

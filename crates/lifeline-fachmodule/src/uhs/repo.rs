@@ -34,7 +34,7 @@ pub struct NeueDaten<'a> {
     pub abschnitt_id: Option<i64>,
     pub standort: Option<&'a str>,
     pub notiz: Option<&'a str>,
-    /// Koordinate (LLH-1114), Paar vom Handler geprüft (`routes::support::pruefe_koordinate`).
+    /// Koordinate (LLH-1114), Paar vom Handler geprüft (`routen_support::pruefe_koordinate`).
     pub lat: Option<f64>,
     pub lon: Option<f64>,
 }

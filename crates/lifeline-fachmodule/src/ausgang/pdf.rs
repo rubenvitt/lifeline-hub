@@ -22,8 +22,8 @@ pub const FAX_SEITEN_MAX: usize = 30;
 /// Höchstgröße eines Fax-PDFs in Bytes (nur Fax; sipgate nimmt bis etwa 21 MB an).
 pub const FAX_BYTES_MAX: usize = 10 * 1024 * 1024;
 
-const ARCHIVO_REGULAR: &[u8] = include_bytes!("../../assets/schriften/Archivo-Regular.ttf");
-const ARCHIVO_BOLD: &[u8] = include_bytes!("../../assets/schriften/Archivo-Bold.ttf");
+const ARCHIVO_REGULAR: &[u8] = include_bytes!("../../../../assets/schriften/Archivo-Regular.ttf");
+const ARCHIVO_BOLD: &[u8] = include_bytes!("../../../../assets/schriften/Archivo-Bold.ttf");
 
 /// Was ins PDF kommt.
 pub struct PdfVorlage<'a> {

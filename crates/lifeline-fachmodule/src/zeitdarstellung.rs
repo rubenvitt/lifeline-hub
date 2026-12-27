@@ -286,9 +286,10 @@ mod tests {
     /// Client (`frontend/src/anzeige/dauer.faelle.json`). Der Server schreibt nur Längen, ohne Tage.
     #[test]
     fn dauer_text_wie_der_client() {
-        let faelle: serde_json::Value =
-            serde_json::from_str(include_str!("../frontend/src/anzeige/dauer.faelle.json"))
-                .unwrap();
+        let faelle: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../frontend/src/anzeige/dauer.faelle.json"
+        ))
+        .unwrap();
         let mut geprueft = 0;
         for fall in faelle["faelle"].as_array().unwrap() {
             if fall.get("tage").and_then(|t| t.as_bool()) == Some(true) {

@@ -1,4 +1,4 @@
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::provider::Anmeldeweg;
 use crate::auth::Benutzer;
 use crate::error::AppError;
@@ -656,7 +656,7 @@ impl<S: Send + Sync> FromRequestParts<S> for AktuelleSitzung {
 /// Schreibt „zuletzt gesehen“ fort, aber nur, wenn der Wert älter als
 /// [`ZULETZT_GESEHEN_TAKT_MINUTEN`] ist (LFH-1092, design.md D2). Scheitert das Schreiben, bleibt
 /// die Anfrage gültig: die Angabe ist Komfort, keine Prüfung.
-pub(crate) async fn sitzung_aus_token(
+pub async fn sitzung_aus_token(
     pool: &SqlitePool,
     token: &str,
 ) -> Result<
@@ -736,7 +736,7 @@ pub const ERWARTETER_BENUTZER_ID_HEADER: &str = "x-erwarteter-benutzer-id";
 /// Bindet eine schreibende Anfrage an den erwarteten Benutzer.
 ///
 /// Optional, aber strikt — dasselbe Muster wie der Queue-Besitzer aus LFH-334
-/// (`routes::support::fordere_offline_queue_benutzer`): ohne Kopf bleibt alles wie bisher
+/// (`routen_support::fordere_offline_queue_benutzer`): ohne Kopf bleibt alles wie bisher
 /// (Skripte, Tests, ältere Frontend-Stände), ein ungültiger oder abweichender Wert ist 412.
 /// Lesende Methoden sind nicht gebunden. Der Aufrufer prüft die Sitzung VORHER, damit eine tote
 /// Sitzung 401 bleibt.
@@ -1099,7 +1099,7 @@ mod tests {
     /// die Erkennung hinter dem Proxy für dieses Cookie still weg.
     #[test]
     fn cookies_nehmen_den_transport_der_anfrage() {
-        let quelle = include_str!("../routes/auth.rs");
+        let quelle = include_str!("../../../../src/routes/auth.rs");
         assert_eq!(
             quelle.matches(concat!("cookie_", "secure()")).count(),
             0,

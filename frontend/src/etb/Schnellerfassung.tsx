@@ -216,7 +216,7 @@ function fehlerGrund(e: unknown): string {
  * EINTRAG nicht erfasst ist: er entsteht erst nach allen Uploads. „NICHT abgeschickt“ wäre hier
  * falsch, eine Liste zum Prüfen gibt es nicht (der Anhang hängt noch an keinem Eintrag). Ein
  * erneutes Erfassen lädt die Datei noch einmal hoch; eine ungebundene Erstfassung räumt der
- * Server nach 24 h ab (`src/anhang/repo.rs`, `sweep_verwaiste`).
+ * Server nach 24 h ab (`crates/lifeline-fachmodule/src/anhang/repo.rs`, `sweep_verwaiste`).
  */
 function uploadFehlerHinweis(datei: File, e: unknown): string {
   if (e instanceof AusgangUnbekannt) {

@@ -42,10 +42,10 @@ use super::{
 use crate::error::AppError;
 use crate::geraet::repo::{self as geraet_repo, NeueFerneKopplung};
 use crate::geraet::GeraetKontext;
+use crate::helfer::abmeldung::{EtbBeimAbmelden, KraftBeimAbmelden};
 use crate::helfer::anmeldung::{self, HelferEndeGrund, ProfilEingabe, ZielEingabe};
 use crate::helfer::{HelferStatus, HelferZielArt};
 use crate::instanz::repo::KopplungZeile;
-use crate::routes::helfer::{EtbBeimAbmelden, KraftBeimAbmelden};
 use axum::http::{Method, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -360,7 +360,7 @@ async fn abmelden(
     meldung_id: i64,
 ) -> Result<Ergebnis, AppError> {
     let abgemeldet = crate::write_retry!(pool, |conn| {
-        let a = crate::routes::helfer::abmelden_kopplung_tx(
+        let a = crate::helfer::abmeldung::abmelden_kopplung_tx(
             conn,
             f.einsatz_id,
             f.id,
@@ -373,7 +373,7 @@ async fn abmelden(
         Ok(a)
     })?;
     if let (Some(a), Some(live)) = (&abgemeldet, crate::instanz::stammdaten::live()) {
-        crate::routes::helfer::melde_abgemeldet_live(live, a);
+        crate::helfer::abmeldung::melde_abgemeldet_live(live, a);
     }
     Ok(Ergebnis::Verarbeitet)
 }
@@ -409,7 +409,7 @@ const SCHRITTE: &[(&str, &str)] = &[
 
 /// Der Schritt einer Quittung zum Ende `ende` der Route der Helfer-App. Der Hub reiht ihn so als
 /// Meldung ein (`routes::helfer`), damit beide Seiten dieselben Namen aus [`SCHRITTE`] lesen.
-pub(crate) fn quittung_schritt(ende: &str) -> Option<&'static str> {
+pub fn quittung_schritt(ende: &str) -> Option<&'static str> {
     SCHRITTE.iter().find(|(_, e)| *e == ende).map(|(s, _)| *s)
 }
 

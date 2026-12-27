@@ -95,7 +95,7 @@ Starkregen Musterstadt  ÜBUNG   Gerät
 | Netz weg | Inhalt bleibt aus dem eigenen Stand lesbar, höchstens 24 h oder bis zum Kopplungsende. Erfassen heißt „vormerken“. Gesperrtes nennt den Grund, bevor jemand tippt. |
 | kein Recht | Die Ansicht gibt es für dieses Gerät nicht. Alte Adressen führen auf die Startseite. |
 | Modul ausgeblendet | Der Ort fehlt in der Navigation. |
-| anderes Gerät war schneller | Der Server lehnt ab, etwa „Platz ist bereits belegt“ (`src/uhs/belegung_repo.rs:624, 652`). Der Grund steht am Platz, die Person bleibt gewählt, die freien Plätze sind neu. Ebenso bei „schon quittiert 1841“ und „schon eingetroffen“. |
+| anderes Gerät war schneller | Der Server lehnt ab, etwa „Platz ist bereits belegt“ (`crates/lifeline-fachmodule/src/uhs/belegung_repo.rs:624, 652`). Der Grund steht am Platz, die Person bleibt gewählt, die freien Plätze sind neu. Ebenso bei „schon quittiert 1841“ und „schon eingetroffen“. |
 | Person oder Auftrag inzwischen storniert | Tasten sofort gesperrt mit Grund, Getipptes bleibt lesbar (MP5) |
 | Stelle aufgelöst | Seite bleibt lesbar, oben „Aufgelöst 1810. Neue Aufgabe gibt die Einsatzleitung.“ |
 | viele Einträge | Der Inhalt rollt, Kopf und Haupttaste bleiben. Neues sammelt sich hinter „2 neu“. |
@@ -486,7 +486,7 @@ Zuletzt: 1815 „Wasser steigt an der Brücke“, gesendet             [[ Senden
 
 **Was heute bricht**
 - Die Alarme stehen in einer Zeile mit „+1“. Der verdeckte ist nicht zu erfahren, denn der Monitor hat keine Bedienung (Doku `lagemonitor/livebild.dunkel.png`).
-- „8 / 5, überbelegt“ in Rot, während an derselben Stelle alle Plätze frei sind und acht warten (`src/routes/lagemonitor.rs:850`, `lagemonitorFlaechen.ts:87-94`).
+- „8 / 5, überbelegt“ in Rot, während an derselben Stelle alle Plätze frei sind und acht warten (`crates/lifeline-fachmodule/src/lagemonitor.rs:850`, `lagemonitorFlaechen.ts:87-94`).
 - SK I ist nur Rot, SK II bis IV sind farblos (`LagemonitorPage.tsx:399-409`). Die Fachfarbe fehlt, und Rot heißt zugleich Alarm.
 - „Meldungen“ hat eine eigene breite Kachel, auch bei null. Die Fußzeile der Karte ist viel kleiner als die geforderten 28 px (`LagemonitorKarte.tsx:70-73`, am Bild abgelesen).
 - Uhr und Datenstand stehen gleich groß nebeneinander und zeigen meist dieselbe Ziffernfolge.
@@ -515,9 +515,9 @@ Stand 1842, verbunden                                                    Monitor
 
 - **Kein Kasten um etwas.** Eine Fuge trennt links und rechts, Abstand ordnet den Rest. Das schafft Platz für größere Schrift.
 - **Oben links Sätze, höchstens drei**, in 40 px. Danach „und 1 weiterer Punkt“. Reihenfolge wie die Alarmzeile von Überblick und Lagebild, ein Kern für alle (ADR-0057). Ist nichts offen, steht dort „Nichts offen“ klein, und die Karte wächst nach oben.
-- **Kein Satz ohne Quelle** (SF12). Heute liefert der Server die Zahlen der offenen und überfälligen Dinge (`src/routes/lagemonitor.rs:295-316`), aber keine Wartezeit, kein Alter einer Sofortmeldung und keinen Pegelstand. Bis er Wartende liefert, heißt der erste Satz „Hilfsstelle Turnhalle: 8 vor Ort, 5 Plätze“.
+- **Kein Satz ohne Quelle** (SF12). Heute liefert der Server die Zahlen der offenen und überfälligen Dinge (`crates/lifeline-fachmodule/src/lagemonitor.rs:295-316`), aber keine Wartezeit, kein Alter einer Sofortmeldung und keinen Pegelstand. Bis er Wartende liefert, heißt der erste Satz „Hilfsstelle Turnhalle: 8 vor Ort, 5 Plätze“.
 - **Die Teile ergeben die Summe:** SK I bis IV, ungesichtet, unverletzt, tot und abgeschlossen, null fällt weg.
-- **Gefüllt heißt unquittiert, umrandet quittiert.** Den Quittungsstand je Alarm liefert der Server dem Monitor heute nach der Durchsicht von `src/routes/lagemonitor.rs` nicht; bis dahin sind alle Zeichen gefüllt.
+- **Gefüllt heißt unquittiert, umrandet quittiert.** Den Quittungsstand je Alarm liefert der Server dem Monitor heute nach der Durchsicht von `crates/lifeline-fachmodule/src/lagemonitor.rs` nicht; bis dahin sind alle Zeichen gefüllt.
 - **Karte links groß**, ohne Zeile „Karte ohne …“. Stattdessen steht in der Karte in 28 px nur, was fehlt und wichtig ist: „Zeichen nicht geladen“.
 - **Zahlen rechts** mindestens 72 px, Text mindestens 28 px (LL11). SK-Felder tragen die Fachfarben mit Wort und Ziffer und sind immer gefüllt.
 - **Belegung mit derselben Rechnung wie die Seite der Stelle:** belegte Plätze, Plätze, Wartende getrennt. „Überbelegt“ steht erst da, wenn mehr Menschen auf Plätzen liegen als es Plätze gibt. Der Server muss dafür Wartende getrennt liefern.
@@ -666,7 +666,7 @@ Die Apps `ios/Helfer` und `android/helfer` bleiben eigene Apps mit eigenem Aufba
 ## Was der Server dafür können müsste
 
 1. Lagemonitor: belegte Plätze und Wartende getrennt, längste Wartezeit, je Alarm der Quittungsstand, Zahlenereignisse für die Linie.
-2. Zeitlinie am Gerät: Ereignisse nur der eigenen Stelle, ohne Namen. Jede neue Fähigkeit braucht einen Eintrag in der Routenliste der Geräte und einen Test (`src/geraet/mod.rs`).
+2. Zeitlinie am Gerät: Ereignisse nur der eigenen Stelle, ohne Namen. Jede neue Fähigkeit braucht einen Eintrag in der Routenliste der Geräte und einen Test (`crates/lifeline-fachmodule/src/geraet/mod.rs`).
 3. Kopplung: Grund des Endes, falls er gezeigt werden soll.
 4. Helfer-Apps: Einsatzart für die Marke „ÜBUNG“.
 5. Aufträge: Quittung zurücknehmen, wie beim Befehl.

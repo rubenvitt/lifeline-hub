@@ -172,7 +172,7 @@ pub async fn check_personal_tx(
 ) -> Result<Vec<ZeilenGrund>, AppError> {
     // Liest absichtlich auch beendete Zeilen: nur so trennt die Vorprüfung „schon disponiert“
     // (aktive Zeile) von „entlassen“ (beendete Zeile). Ausnahme mit Grund in der ALLOWLIST des
-    // Wächters (`src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
+    // Wächters (`crates/lifeline-fachmodule/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
     let zeilen: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT j.value, \
                 CASE \
@@ -222,7 +222,7 @@ pub async fn check_fahrzeuge_tx(
 ) -> Result<Vec<ZeilenGrund>, AppError> {
     // Liest absichtlich auch beendete Zeilen: nur so trennt die Vorprüfung „schon disponiert“
     // (aktive Zeile) von „entlassen“ (beendete Zeile). Ausnahme mit Grund in der ALLOWLIST des
-    // Wächters (`src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
+    // Wächters (`crates/lifeline-fachmodule/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
     let zeilen: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT j.value, \
                 CASE \

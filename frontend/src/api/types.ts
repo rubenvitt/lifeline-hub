@@ -316,7 +316,7 @@ export interface OrgEinstellungenUpdate {
   /** „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). */
   ortung_personen?: boolean;
   /** Vorgabe der geführten Vorsichtung in der Helfer-App (LLH-2449): Kennung der Fassung aus
-   *  `src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
+   *  `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
   vorsichtung_verfahren: string | null;
 }
 
@@ -692,7 +692,7 @@ export type StornoStand = S['StornoStand'];
 export type RettungsmittelStand = S['RettungsmittelStand'];
 export type PersonZugriff = S['ZugriffAnzeige'];
 export type PersonZugriffArt = S['ZugriffArt'];
-/** Eine Zeile der PASS-Liste (LLH-1198, `src/person/pass.rs`): je Spalte fertiger Text. */
+/** Eine Zeile der PASS-Liste (LLH-1198, `crates/lifeline-fachmodule/src/person/pass.rs`): je Spalte fertiger Text. */
 export type PassZeile = S['PassZeile'];
 export type PersonAnhang = S['PersonAnhangAnzeige'];
 /** Anlass der Hilfeleistung (LLH-1566): Verlaufseintrag und sein Katalog. */

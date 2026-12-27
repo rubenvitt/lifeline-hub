@@ -514,10 +514,10 @@ impl Ablauf<'_> {
         v: &super::szenario::VerbleibVorlage,
         zeit: &str,
     ) -> Result<(), AppError> {
-        use crate::person::VerbleibArt;
-        use crate::routes::einsatz_person::{
+        use crate::person::pruefung::{
             pruefe_fahrer_angabe, pruefe_verbleib_angaben, VerbleibAngaben,
         };
+        use crate::person::VerbleibArt;
         let drehbuch =
             |e: AppError| AppError::Internal(format!("Demo-Drehbuch: Verbleib {}: {e}", v.person));
         let (person_id, reg) = frueher(&self.personen, "Person", v.person)?;

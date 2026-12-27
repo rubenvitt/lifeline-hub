@@ -15,7 +15,7 @@
 //!   Der Nachlauf lebt nur im Speicher; ein Neustart verliert höchstens einen, der nächste Fix
 //!   holt ihn nach.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::log_drossel::SammelzeileJe;
 use crate::ortung::{

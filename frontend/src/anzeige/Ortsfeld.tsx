@@ -224,7 +224,7 @@ const TREFFER_FRISCH_MS = 10 * 60_000;
  * (Peilung nur im Einsatz) und „Auf Karte wählen“; mit `ohneSuche` ist das Feld reiner Text.
  *
  * Am gekoppelten Gerät fragt das Feld nie den Geocoder (LLH-1483): seine
- * Routenliste (`src/geraet/mod.rs`) kennt weder Ortssuche noch Ort-Vorschau. Dort fehlen „Ort
+ * Routenliste (`crates/lifeline-fachmodule/src/geraet/mod.rs`) kennt weder Ortssuche noch Ort-Vorschau. Dort fehlen „Ort
  * suchen“ und die Ort-Zeile; Text, getippte Koordinate und Karte bleiben. So erzeugt keine Maske
  * am Gerät eine 403, auch eine, die das Gerät nicht selbst abfängt.
  */

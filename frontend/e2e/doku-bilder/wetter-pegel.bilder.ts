@@ -25,7 +25,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  * PEGELONLINE-Vorhersage kommen per `page.route` aus Literalen in der Wire-Form von
  * `api/types.generated.ts`. Sonst ginge das Backend an PEGELONLINE und Bright Sky, und jedes Bild
  * zeigte das Wetter des Lauftags. Station „MUSTERSTADT“ am „MÜHLBACH“ passt zum Demo-Szenario
- * (`src/demo/szenario.rs`); die Werte sind ausgedacht und maßvoll.
+ * (`crates/lifeline-fachmodule/src/demo/szenario.rs`); die Werte sind ausgedacht und maßvoll.
  */
 
 const KAPITEL = 'wetter-pegel';

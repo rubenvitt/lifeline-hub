@@ -56,7 +56,7 @@ static ANDRANG: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::
 
 /// Die Stellschrauben des Login-Schutzes, gebündelt, damit Tests sie deterministisch setzen
 /// können.
-pub(crate) struct Schranken {
+pub struct Schranken {
     /// Deckelt, wer überhaupt warten darf (sofortiges Abweisen).
     pub andrang: Arc<Semaphore>,
     /// Deckelt die gleichzeitig laufenden Argon2-Läufe.
@@ -67,7 +67,7 @@ pub(crate) struct Schranken {
 
 impl Schranken {
     /// Die prozessweiten Produktionsgrenzen.
-    pub(crate) fn produktiv() -> Self {
+    pub fn produktiv() -> Self {
         Self {
             andrang: ANDRANG.clone(),
             kdf: KDF_GATE.clone(),
@@ -91,7 +91,7 @@ pub async fn anmelden(
 }
 
 /// Kern von [`anmelden`] mit injizierbaren Schranken für Tests.
-pub(crate) async fn anmelden_mit_schranken(
+pub async fn anmelden_mit_schranken(
     pool: &SqlitePool,
     benutzername: &str,
     passwort: &str,

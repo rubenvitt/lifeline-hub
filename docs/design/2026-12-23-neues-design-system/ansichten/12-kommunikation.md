@@ -69,9 +69,9 @@ Im Kopf unter „Kommunikation“: Meldungen, Chat, Informationstelefon, Fernmel
 
 | Stand | Haupttaste | Wirkung |
 | --- | --- | --- |
-| Bestätigung verlangt, offen | Empfang bestätigen | hält Person und Zeit fest, gilt als gelesen (`src/meldung/repo.rs:938`) |
+| Bestätigung verlangt, offen | Empfang bestätigen | hält Person und Zeit fest, gilt als gelesen (`crates/lifeline-fachmodule/src/meldung/repo.rs:938`) |
 | neu | Gelesen, nächste | setzt „gelesen“ und zeigt die nächste neue |
-| gelesen | Ich übernehme das | „in Arbeit“ und Bearbeiter in einem Griff; wer zuerst drückt, hat sie, der Zweite liest „S2 hat 2204 übernommen“ (heute gewinnt der Letzte, `src/meldung/repo.rs:920-926`) |
+| gelesen | Ich übernehme das | „in Arbeit“ und Bearbeiter in einem Griff; wer zuerst drückt, hat sie, der Zweite liest „S2 hat 2204 übernommen“ (heute gewinnt der Letzte, `crates/lifeline-fachmodule/src/meldung/repo.rs:920-926`) |
 | in Arbeit, bei mir | Erledigt | Zeile wandert nach „Erledigt“ |
 | in Arbeit, bei anderen | keine helle Taste | „S2 bearbeitet das seit 2151“, [Von S2 übernehmen] |
 
@@ -113,7 +113,7 @@ Heute endet am Handy jede Karte mit einer eigenen Tastenreihe. Künftig trägt n
 
 **Form:** Akte; der Ausdruck ist Dokument. **Aufgabe:** Eine Meldung ganz verstehen, die Folge auslösen und später belegen, wer sie wann hatte.
 
-**Was heute bricht:** Wer eine Meldung hatte, ist über Karte, Quittungstext und Tagebuch verteilt. Einen Vierfach-Vordruck kennt die Anwendung nicht: „Nachrichtenvordruck“ steht nur in Kommentaren (`src/meldung/mod.rs:2,34`), einen Druck je Meldung gibt es nicht. Eine Meldung hat genau einen Empfänger. Die Rolle „Sichter“ im Stab wurde bewusst nicht nachgebaut (`docs/superpowers/specs/2026-09-12-lfh-46-stab-s1-s6-design.md:132,163,202`); das bleibt so.
+**Was heute bricht:** Wer eine Meldung hatte, ist über Karte, Quittungstext und Tagebuch verteilt. Einen Vierfach-Vordruck kennt die Anwendung nicht: „Nachrichtenvordruck“ steht nur in Kommentaren (`crates/lifeline-fachmodule/src/meldung/mod.rs:2,34`), einen Druck je Meldung gibt es nicht. Eine Meldung hat genau einen Empfänger. Die Rolle „Sichter“ im Stab wurde bewusst nicht nachgebaut (`docs/superpowers/specs/2026-09-12-lfh-46-stab-s1-s6-design.md:132,163,202`); das bleibt so.
 
 **Neuer Entwurf:** Die Akte liest sich wie der Vordruck, von oben nach unten.
 ```
@@ -139,7 +139,7 @@ Heute endet am Handy jede Karte mit einer eigenen Tastenreihe. Künftig trägt n
 - **Direkt bearbeitet:** Art, Dringlichkeit, innen/außen, Von-Einheit, Empfänger und Stelle, jeweils am Wort. Antippen, wählen, gilt sofort mit „Rückgängig“. Wortlaut, Absender, Weg und Zeit haben keine Unterkante. Sie ändert nur „Berichtigen“, das wie heute über das Tagebuch läuft; der alte Text bleibt lesbar darunter.
 - **Folgen klappen unter der Taste auf**, die Meldung bleibt sichtbar: Lage-Text und Ort (mit Karte daneben statt darüber), Erinnerung mit 15, 30, 60 Minuten. „Auftrag geben“ öffnet den Bogen aus Paket 01, „Patient anlegen“ und „Vermisst melden“ den aus Paket 07, vorbelegt mit dem Text und verbunden mit der Meldung. „Vermisst melden“ ist an der Meldung neu.
 - **Weitergeben an** setzt die Stelle: Einsatzleitung, S1 bis S6, S7. Neu ist nur, dass es als Schritt im Meldeweg steht.
-- **Meldeweg** ist der Durchschlag am Schirm: wer hatte sie, seit wann. Eingang, Bestätigung, Bearbeiter und Folgen gibt es im Datensatz. Wer „gelesen“, „weitergegeben“ und „erledigt“ gedrückt hat, wird heute nicht festgehalten (keine Spalte gefunden in `src/meldung`, `migrations`); das braucht den Server.
+- **Meldeweg** ist der Durchschlag am Schirm: wer hatte sie, seit wann. Eingang, Bestätigung, Bearbeiter und Folgen gibt es im Datensatz. Wer „gelesen“, „weitergegeben“ und „erledigt“ gedrückt hat, wird heute nicht festgehalten (keine Spalte gefunden in `crates/lifeline-fachmodule/src/meldung`, `migrations`); das braucht den Server.
 - **Mehr** trägt den Rest: Mit Auftrag verknüpfen, Vom Auftrag lösen, Aus der Lage nehmen (Lagemeldungen nicht, wie heute), Bearbeiter zuweisen oder freigeben, Zurück auf Neu, Im Tagebuch zeigen, Als Vordruck drucken.
 - **Unbekannte Einheit als Absender:** Zeile in der Akte „Diese Einheit ist nicht angemeldet. [Übernehmen] [Abweisen]“, wie heute.
 - **Vordruck (neu):** „Als Vordruck drucken“ öffnet die Druckansicht: hell, A5, ein Kopf mit Weg, Zeiten, Von, An, Dringlichkeit, dann Wortlaut, dann Meldeweg mit Zeichen und Uhrzeit. Leere Angaben bleiben als leere Linie, nichts wird ergänzt. Ein Feld „Anzahl Ausfertigungen“ (1 bis 4) nennt je Blatt den Empfänger: Einsatzleitung, zuständige Stelle, Tagebuch, Nachweisung. Das ist die Papierlösung für den Ausfall und die Abgabe an andere, kein zweiter Datensatz.

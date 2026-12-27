@@ -120,7 +120,7 @@ mod tests {
                 !pw.contains(['0', 'o', '1', 'l', 'i']),
                 "keine verwechselbaren Zeichen: {pw}"
             );
-            crate::routes::benutzer::pruefe_passwort_laenge(&pw)
+            crate::auth::passwort_pruefung::pruefe_passwort_laenge(&pw)
                 .expect("passt in die Grenzen eines neuen Passworts");
         }
     }

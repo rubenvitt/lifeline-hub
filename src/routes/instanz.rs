@@ -10,6 +10,7 @@ use crate::auth::session::{AdminUser, CurrentUser};
 use crate::auth::unterschrift::pruefen::{self, UnterschriftAssertion};
 use crate::auth::unterschrift::repo as unterschrift;
 use crate::auth::unterschrift::zeremonie::{self, Zeremonie};
+pub(crate) use crate::auth::unterschrift::BEZEICHNUNG_MAX;
 use crate::auth::unterschrift::{
     AufnahmeErklaerung, Gegenzeichnung, LetzterSchluesselHalter, UnterschriftSchluesselAnzeige,
     UnterschriftSchluesselLieferung, UnterschriftSchluesselZustand, TYP_AUFNAHME,
@@ -42,9 +43,6 @@ use webauthn_rs::prelude::{
 const KENNUNG_MAX: usize = 64;
 /// Längster Name einer Instanz oder Org auf der Leitung.
 const NAME_MAX: usize = 200;
-/// Längste Bezeichnung eines Unterschriftsschlüssels.
-pub const BEZEICHNUNG_MAX: usize = 80;
-
 fn identitaet_error(e: anyhow::Error) -> AppError {
     AppError::Internal(format!("Instanzidentität: {e}"))
 }

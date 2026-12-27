@@ -4,7 +4,7 @@ titel: Präsenz läuft am Replay-Ring vorbei, mit Gate je Eintrag
 status: akzeptiert
 datum: 2026-11-19
 gilt_fuer:
-  - src/live/praesenz.rs
+  - crates/lifeline-fachmodule/src/live/praesenz.rs
   - src/routes/praesenz.rs
   - frontend/src/live/praesenz.ts
 herleitung:
@@ -33,9 +33,9 @@ herleitung:
 
 ```sh
 verbiete 'publiziere\w*\([^)]*Praesenz' 'src/**/*.rs'
-verlange 'fn bezug' 'src/live/praesenz.rs'
+verlange 'fn bezug' 'crates/lifeline-fachmodule/src/live/praesenz.rs'
 verlange 'sse_praesenz_stream' 'src/routes/live.rs'
-verbiete 'sqlx' 'src/live/praesenz.rs'
+verbiete 'sqlx' 'crates/lifeline-fachmodule/src/live/praesenz.rs'
 ```
 
 ## Kontext

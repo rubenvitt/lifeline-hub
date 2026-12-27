@@ -1,6 +1,6 @@
 //! Hilfen für Migrationstests (LLH-2697): eine Datenbank bis zu einer bestimmten Migration
 //! aufbauen und mit Grundzeilen füllen. Die Migrationstests des Kerns (`db::tests`) nutzen sie
-//! ebenso wie die der Fachmodule im Hub (`src/migrationen_tests.rs`), die Fachkonstanten
+//! ebenso wie die der Fachmodule im Hub (`crates/lifeline-fachmodule/src/migrationen_tests.rs`), die Fachkonstanten
 //! brauchen; dorthin kommt sie über das Feature `testhilfen` (ADR-0204).
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};

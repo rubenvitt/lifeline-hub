@@ -5,7 +5,7 @@ status: vorgeschlagen
 datum: 2026-12-10
 gilt_fuer:
   - src/routes/threema_callback.rs
-  - src/adapter/threema/callback.rs
+  - crates/lifeline-fachmodule/src/adapter/threema/callback.rs
 herleitung:
   - docs/superpowers/specs/2026-12-10-mitzg8hv-threema-empfangsbestaetigung-design.md
   - https://zunder.rubeen.dev/#/aufgabe/mitzg8hvdbqneafqkcq96j2e
@@ -39,9 +39,9 @@ Stabilitätszusage und prüft das geteilte Secret, das das Gateway vorgibt.
 ## Prüfung
 
 ```sh
-verlange 'verify_slice' 'src/adapter/threema/callback.rs'
+verlange 'verify_slice' 'crates/lifeline-fachmodule/src/adapter/threema/callback.rs'
 verlange 'zugang_fuer_callback' 'src/routes/threema_callback.rs'
-verbiete 'noDeliveryReceipts", "1"' 'src/adapter/threema.rs'
+verbiete 'noDeliveryReceipts", "1"' 'crates/lifeline-fachmodule/src/adapter/threema.rs'
 verbiete 'threema::pubkey|threema::credits' 'src/routes/threema_callback.rs'
 ```
 

@@ -4,9 +4,9 @@ titel: Live-Aktualisierung läuft über SSE, das Enum LiveEvent ist der Kontrakt
 status: akzeptiert
 datum: 2026-05-23
 gilt_fuer:
-  - src/live/**
+  - crates/lifeline-fachmodule/src/live/**
   - src/routes/live.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - frontend/src/live/**
   - frontend/src/api/queryKeys.ts
   - frontend/src/api/*.contract.test.ts
@@ -46,9 +46,9 @@ verbiete '^(tokio-tungstenite|tungstenite|tauri-plugin-websocket) *=|^axum = .*"
 verbiete '"(@tauri-apps/plugin-websocket|socket\.io-client|ws)":' frontend/package.json
 verbiete 'new EventSource' 'frontend/src/**' ':(exclude,glob)frontend/src/live/**'
 verbiete '\.event\("' 'src/**/*.rs'
-verlange '^ *pub enum LiveEvent \{' src/live/mod.rs
+verlange '^ *pub enum LiveEvent \{' crates/lifeline-fachmodule/src/live/mod.rs
 verlange 'LiveEvent::ALLE' tests/enum_wire_kontrakt.rs
-verlange '^ *pub enum OrgLiveEvent \{' src/live/org.rs
+verlange '^ *pub enum OrgLiveEvent \{' crates/lifeline-fachmodule/src/live/org.rs
 verlange 'EINSATZ_STREAM_EVENTS' frontend/src/api/liveEvent.contract.test.ts
 verlange 'ORG_STREAM_EVENTS' frontend/src/api/orgLiveEvent.contract.test.ts
 ```

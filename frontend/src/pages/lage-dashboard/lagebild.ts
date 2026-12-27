@@ -118,7 +118,7 @@ type Lageplatz = 'A' | 'B';
  * Plätze. Konkurrieren zwei aktive Kandidaten, gewinnt der kleinere Rang. Der `Record` bricht den
  * Build bei einer neuen `Lagekennzahl`-Variante.
  *
- * „Evakuiert" ist aktiv, sobald eine Evakuierung angeordnet ist (`src/einsatz/lagekennzahl.rs`),
+ * „Evakuiert" ist aktiv, sobald eine Evakuierung angeordnet ist (`crates/lifeline-fachmodule/src/einsatz/lagekennzahl.rs`),
  * nie abhängig von der Zahl der Evakuierten. „Nachforderungen offen" ist aktiv, solange es am
  * Einsatz gewählt ist (LLH-1371, Einstellungen › Kennzahlen), nie abhängig von der Zahl; eine
  * angeordnete Evakuierung geht ihm auf Platz B vor (Rang).

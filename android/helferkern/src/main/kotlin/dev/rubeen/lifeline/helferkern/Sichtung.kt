@@ -15,7 +15,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 // Sichtung am Handy (Zunder LLH-2446, Gegenstück zu `ios/HelferKern/…/Sichtung.swift` aus LLH-2445;
-// Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156, `src/helfer/sichtung.rs`). Ersteintreffende sichten
+// Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156, `crates/lifeline-fachmodule/src/helfer/sichtung.rs`). Ersteintreffende sichten
 // ohne Server und ohne Einsatz; alles liegt nur auf diesem Handy, bis „An Hub senden“ (LLH-2447,
 // `SichtungSenden.kt`) es weitergibt. Gemeinsame Fälle: `src-tauri/faelle/helfer-sichtung.json`.
 
@@ -425,7 +425,7 @@ data class Sichtungslage(
         copy(patienten = patienten.toMutableList().also { it[i] = p })
 
     companion object {
-        /** Grenzen wie am Server (`src/helfer/sichtung.rs`, `PAT_NUMMER_MAX` in `src/person`). */
+        /** Grenzen wie am Server (`crates/lifeline-fachmodule/src/helfer/sichtung.rs`, `PAT_NUMMER_MAX` in `src/person`). */
         const val PATIENTEN_MAX = 500
         const val SICHTUNGEN_MAX = 50
         const val NOTIZ_MAX = 200

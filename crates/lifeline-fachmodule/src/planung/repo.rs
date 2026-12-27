@@ -139,7 +139,7 @@ pub type BlockPatch = plan_repo::BlockPatch<Option<i64>>;
 /// Eine Planung als [`Planart`] des Kerns (`abloesung::schichtplan::plan_repo`): Posten sind die
 /// Posten der Planung (`None` = Pause), Personen nur Stamm-Personal und Helfer, Servertexte in der
 /// Zone der Organisation, jeder Schreibweg prüft zuerst den Schreibschutz.
-pub(crate) struct Vorplanung {
+pub struct Vorplanung {
     pub org_id: i64,
     pub planung_id: i64,
 }
@@ -510,7 +510,7 @@ impl PostenZeile {
 }
 
 #[derive(sqlx::FromRow)]
-pub(crate) struct BlockZeile {
+pub struct BlockZeile {
     id: i64,
     version: i64,
     posten_id: Option<i64>,

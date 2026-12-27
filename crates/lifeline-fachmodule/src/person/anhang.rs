@@ -72,7 +72,7 @@ pub fn etb_text(registrier_nr: i64, mime: &str, vorgang: Vorgang) -> String {
 }
 
 /// Der 409 an einer stornierten Person — auch für die Vorprüfung im Handler.
-pub(crate) fn storniert() -> AppError {
+pub fn storniert() -> AppError {
     AppError::Conflict(PERSON_ABLAGE.storniert_meldung.into())
 }
 

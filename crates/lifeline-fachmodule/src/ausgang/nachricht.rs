@@ -261,7 +261,7 @@ pub async fn load_anhaenge<T: Dokumentart>(
     for a in &liste {
         let anhang_id = anlage::anhang_id_fuer_download::<T>(pool, einsatz_id, id, a.id).await?;
         // Nach außen nur die bereinigte Fassung (src/AGENTS.md, „Anhänge“, LFH-747).
-        let (_, daten) = crate::routes::support::anhang_bereinigt_kopieren(pool, anhang_id).await?;
+        let (_, daten) = crate::routen_support::anhang_bereinigt_kopieren(pool, anhang_id).await?;
         out.push((format!("anlage-{}.png", a.nummer), daten));
     }
     pruefe_anhang_groesse(&out).map_err(|_| AnhangFehler::ZuGross)?;

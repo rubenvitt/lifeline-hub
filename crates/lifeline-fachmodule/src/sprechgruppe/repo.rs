@@ -540,7 +540,7 @@ pub async fn liste_fuer_einsatz(
 /// gleichnamigen Einsatz-Sprechgruppe (409) prüft maßgeblich die Schreibtransaktion
 /// ([`zuordnen_tx`], [`ersetzen_tx`], LLH-1650): Vorab auf eigener Verbindung könnte eine
 /// gleichzeitig angelegte Einsatz-Sprechgruppe durchrutschen.
-pub(crate) async fn pruefe_zuordenbar(
+pub async fn pruefe_zuordenbar(
     pool: &SqlitePool,
     org_id: i64,
     einsatz_id: i64,
@@ -576,7 +576,7 @@ pub(crate) async fn pruefe_zuordenbar(
 /// sie eine gleichzeitig angelegte Einsatz-Sprechgruppe, oder deren Anlegen sieht danach die
 /// Nutzung. Ein Aufrufer, der vorher anderes schreibt, prüft zusätzlich vorab (Einheit-PATCH,
 /// LLH-1692; Abschnitt-PATCH, LLH-1880), damit der vorhersehbare Fall nichts halb speichert.
-pub(crate) async fn pruefe_kein_lokales_paar(
+pub async fn pruefe_kein_lokales_paar(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
     ids: &[i64],

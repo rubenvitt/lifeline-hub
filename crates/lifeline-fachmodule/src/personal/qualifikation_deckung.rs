@@ -158,7 +158,7 @@ mod tests {
 
     fn datei() -> Datei {
         serde_json::from_str(include_str!(
-            "../../tests/fixtures/quali_deckung_faelle.json"
+            "../../../../tests/fixtures/quali_deckung_faelle.json"
         ))
         .expect("Fall-Datei lesbar")
     }

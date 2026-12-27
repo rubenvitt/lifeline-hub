@@ -88,7 +88,7 @@ pub fn typ_ohne_einsatz(typ: LageZoneTyp) -> bool {
 /// Prüft einen Zonentyp ohne Einsatz: unbekannt 400 (Feld), Gefahrengebiet oder
 /// Evakuierungsbezirk 422 (gibt es nur im Einsatz).
 pub fn pruefe_typ(typ: &str) -> Result<LageZoneTyp, AppError> {
-    let t = crate::routes::support::parse_enum(
+    let t = crate::routen_support::parse_enum(
         LageZoneTyp::parse,
         typ,
         format!("Unbekannter Zonen-Typ: {typ}"),

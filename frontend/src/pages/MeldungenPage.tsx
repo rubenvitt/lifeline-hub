@@ -141,7 +141,7 @@ function istErledigt(m: Meldung): boolean {
 }
 
 /**
- * `?nur=` (LLH-2428): die Regel je Wert ist die des Modulzählers (`src/einsatz/zaehler.rs`), damit
+ * `?nur=` (LLH-2428): die Regel je Wert ist die des Modulzählers (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`), damit
  * die Liste zeigt, was die Alarmzeile zählt. Merkmal und Leertext im Wortlaut des Entwurfs.
  */
 const NUR_REGEL: Record<MeldungenNur, (m: Meldung) => boolean> = {

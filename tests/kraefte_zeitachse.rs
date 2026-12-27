@@ -1,7 +1,7 @@
 //! Integrationstests der Kräfte-Zeitachse (LFH-552): Ereignisse aus Statuswechseln über die
 //! echten Routen, Katalog-Marke, Nachtrag, Streichung, Rechte und Live-Event.
 //!
-//! Die Fachlogik (Perioden, Fan-out, Streichkette) prüft `src/zeitachse/repo/tests.rs`; hier
+//! Die Fachlogik (Perioden, Fan-out, Streichkette) prüft `crates/lifeline-fachmodule/src/zeitachse/repo/tests.rs`; hier
 //! zählt, dass die Routen sie in derselben Transaktion auslösen und die Statuscodes stimmen.
 
 use axum::http::StatusCode;

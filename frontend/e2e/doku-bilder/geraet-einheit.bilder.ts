@@ -14,7 +14,7 @@ import {
  * Bilder des Kapitels „Einheit am Gerät“ (`docs/anwender/kapitel/geraet-einheit.md`): ein Handy
  * der Einheit, Kontext Handy, eigener Browserkontext wie in `e2e/geraet-kopplung.spec.ts`. Das
  * Handy gehört dem „Erkundungstrupp Mühlbach“ der Übungslage: eine Einheit ohne Fahrzeug, deren
- * Status von Hand gesetzt wird (LLH-2316, `src/demo/szenario.rs`); status.png zeigt den Status
+ * Status von Hand gesetzt wird (LLH-2316, `crates/lifeline-fachmodule/src/demo/szenario.rs`); status.png zeigt den Status
  * der Lage. Die Spec erteilt ihm als Einsatzleitung über die API zwei Aufträge, einen davon schon
  * quittiert und in Bearbeitung, je Auftragstext nur, wenn es ihn noch nicht gibt.
  *

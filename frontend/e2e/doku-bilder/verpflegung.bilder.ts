@@ -75,10 +75,10 @@ interface Stand {
   empfaenger: { einheiten: { id: number; eintreffen_at?: string | null }[] };
 }
 
-/** Stelle und Zeitfenster des Demo-Einsatzes (`src/demo/szenario.rs`, LLH-2316). */
+/** Stelle und Zeitfenster des Demo-Einsatzes (`crates/lifeline-fachmodule/src/demo/szenario.rs`, LLH-2316). */
 const FELDKUECHE = 'Feldküche Gesamtschule';
 const MITTAG = 'Mittagessen';
-/** Untereinheit des Demo-Einsatzes (`src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`). */
+/** Untereinheit des Demo-Einsatzes (`crates/lifeline-fachmodule/src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`). */
 const STAFFEL = 'Rettungsstaffel';
 const TURNHALLE = 'Ausgabe Turnhalle Nord';
 const DEICH = 'Zuführung Deich';

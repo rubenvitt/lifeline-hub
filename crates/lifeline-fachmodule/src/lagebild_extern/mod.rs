@@ -15,7 +15,7 @@
 //!   Sammelzeile; ein Link trägt höchstens [`ABRUFE_JE_MINUTE`] Abrufe je Minute ([`drossel`]).
 //! - Freigabe und Protokoll gelten nur an dieser Instanz und werden nicht gespiegelt (D8).
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;
 use axum::extract::FromRequestParts;
@@ -49,6 +49,7 @@ pub const ABRUFE_JE_MINUTE: u32 = 120;
 pub const OEFFNUNG_WEITERE: &str = "_weitere";
 
 pub mod drossel;
+pub mod freigabe;
 
 wire_enum! {
     /// Was ein Link zeigt (design.md D4). `oeffentlich` ist eine Teilmenge von `lagebild`.

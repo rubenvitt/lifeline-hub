@@ -1424,7 +1424,7 @@ mod tests {
         use crate::instanz::code;
         use serde_json::Value;
         let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
             "/docs/api/machine-auth-testvektoren.json"
         );
         let v: Value = serde_json::from_str(&std::fs::read_to_string(pfad).unwrap()).unwrap();

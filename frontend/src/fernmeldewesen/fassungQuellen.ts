@@ -15,7 +15,7 @@ import type { NetzQuellen } from './useNetzQuellen';
  * Die eingefrorenen Quellen einer Fassung (LLH-2604, ADR-0183) als Quellen des Fernmeldenetzes.
  *
  * Der Server legt beim Ausgeben dieselben Listen ab, die die Lese-Routen liefern
- * (`src/fernmeldewesen/fassung.rs`, `FassungDaten`), Version `SCHEMA_VERSION`. Eine Fassung wird
+ * (`crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs`, `FassungDaten`), Version `SCHEMA_VERSION`. Eine Fassung wird
  * mit dem heutigen Code gezeichnet: Tabelle, Organigramm und Skizze lesen sie wie die Live-Quellen.
  *
  * - Ein Feld, dessen Modul beim Ausgeben im Einsatz ausgeblendet war (`ausgeblendet`), ist

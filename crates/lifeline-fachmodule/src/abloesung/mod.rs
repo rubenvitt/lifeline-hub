@@ -52,6 +52,7 @@ use utoipa::ToSchema;
 
 pub mod hinweis;
 pub mod kopplung;
+pub mod live;
 pub mod repo;
 pub mod schichtplan;
 

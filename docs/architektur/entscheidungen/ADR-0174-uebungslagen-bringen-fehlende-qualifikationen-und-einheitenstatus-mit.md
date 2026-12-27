@@ -4,7 +4,7 @@ titel: Übungslagen bringen fehlende Qualifikationen und Einheitenstatus mit und
 status: akzeptiert
 datum: 2026-12-09
 gilt_fuer:
-  - src/demo/**
+  - crates/lifeline-fachmodule/src/demo/**
   - migrations/0447_demo_herkunft_katalog.sql
 herleitung:
   - Zunder LLH-2533 (Rückfrage „Katalogweg“, Variante A, entschieden 09.12.2026)
@@ -31,11 +31,11 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'fn mitgebrachte_katalogeintraege_fallen_beim_entfernen' 'src/demo/entfernen_tests.rs'
-verlange 'fn mitgebrachte_qualifikation_bleibt_wenn_ein_soll_sie_nennt' 'src/demo/entfernen_tests.rs'
-verlange 'fn deaktivierter_mitgebrachter_eintrag_bricht_mit_422_ab' 'src/demo/import_tests.rs'
-verbiete 'INSERT INTO (einheit_typ|personal_status)' 'src/demo/import.rs' 'src/demo/import/**' 'src/demo/stammdaten.rs' 'src/demo/katalog.rs'
-verlange 'VALUES \(\?1, \?2, \?3, NULL' 'src/demo/stammdaten.rs'
+verlange 'fn mitgebrachte_katalogeintraege_fallen_beim_entfernen' 'crates/lifeline-fachmodule/src/demo/entfernen_tests.rs'
+verlange 'fn mitgebrachte_qualifikation_bleibt_wenn_ein_soll_sie_nennt' 'crates/lifeline-fachmodule/src/demo/entfernen_tests.rs'
+verlange 'fn deaktivierter_mitgebrachter_eintrag_bricht_mit_422_ab' 'crates/lifeline-fachmodule/src/demo/import_tests.rs'
+verbiete 'INSERT INTO (einheit_typ|personal_status)' 'crates/lifeline-fachmodule/src/demo/import.rs' 'crates/lifeline-fachmodule/src/demo/import/**' 'crates/lifeline-fachmodule/src/demo/stammdaten.rs' 'crates/lifeline-fachmodule/src/demo/katalog.rs'
+verlange 'VALUES \(\?1, \?2, \?3, NULL' 'crates/lifeline-fachmodule/src/demo/stammdaten.rs'
 ```
 
 ## Kontext

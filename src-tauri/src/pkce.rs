@@ -1,5 +1,5 @@
 //! PKCE (RFC 7636, S256) für „Im Browser anmelden“ (LFH-818): Der `verifier` bleibt in der
-//! Hülle, nur die `challenge` geht an den Browser. Gegenstück im Server: `src/auth/huelle/pkce.rs`.
+//! Hülle, nur die `challenge` geht an den Browser. Gegenstück im Server: `crates/lifeline-fachmodule/src/auth/huelle/pkce.rs`.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;

@@ -283,7 +283,7 @@ mod tests {
     use super::*;
 
     const BEISPIEL: &str =
-        include_str!("../../docs/schnittstellen/beispiele/stammdaten-abruf.json");
+        include_str!("../../../../docs/schnittstellen/beispiele/stammdaten-abruf.json");
 
     #[test]
     fn beispiel_ergibt_zwei_personen_mit_laufender_nummer() {

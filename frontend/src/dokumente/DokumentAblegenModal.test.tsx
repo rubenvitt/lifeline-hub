@@ -44,7 +44,7 @@ let abschnitte = [{ id: 3, einsatz_id: 1, name: 'EA Nord' }];
 /** Suchbegriffe, auf die der Server mit 400 antwortet. */
 let scheitertBei: string[] = [];
 
-/** Wie `fts_query` in `src/etb/repo.rs`: jedes Wort trifft Wortanfänge, keine Wortmitten
+/** Wie `fts_query` in `crates/lifeline-fachmodule/src/etb/repo.rs`: jedes Wort trifft Wortanfänge, keine Wortmitten
  *  (unicode61, Präfix-`*`, LFH-880). Ein Teilstring-Mock verdeckte, dass „kundet" am Server
  *  „erkundet" nicht trifft. */
 function ftsTrifft(inhalt: string, q: string) {

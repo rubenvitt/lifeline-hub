@@ -58,7 +58,7 @@ impl From<Abweisung> for AppError {
             ),
             Abweisung::ZielEntfernt => (StatusCode::FORBIDDEN, "Das Ziel gibt es nicht mehr"),
         };
-        crate::routes::helfer::abgewiesen(status, meldung, a.grund())
+        crate::helfer::abweisung::abgewiesen(status, meldung, a.grund())
     }
 }
 

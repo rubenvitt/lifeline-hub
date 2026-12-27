@@ -1,3 +1,4 @@
+pub mod betroffen;
 pub mod disposition_repo;
 pub mod quali_soll;
 pub mod qualifikation_deckung;
@@ -5,6 +6,7 @@ pub mod qualifikation_repo;
 pub mod repo;
 pub mod ruecknahme;
 pub mod status_repo;
+pub mod status_setzen;
 
 use crate::katalog::{
     StatusKategorie, KATEGORIE_GEBUNDEN, KATEGORIE_NICHT_VERFUEGBAR, KATEGORIE_VERFUEGBAR,

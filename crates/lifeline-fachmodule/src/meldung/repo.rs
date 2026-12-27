@@ -450,7 +450,7 @@ async fn anlegen_mit_client_id(
 /// Rumpf der Meldungsanlage auf einer offenen Verbindung/Transaktion: [`einfuegen_tx`] und —
 /// bei aktivem Auto-ETB — der gekoppelte ETB-Eintrag mit beidseitigem Backlink. Liefert die
 /// neue `meldung_id`.
-pub(crate) async fn anlegen_mit_client_id_tx(
+pub async fn anlegen_mit_client_id_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     erfasser_id: i64,

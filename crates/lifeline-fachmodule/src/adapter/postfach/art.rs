@@ -459,10 +459,7 @@ impl Uebernahme for PostfachUebernahme {
 }
 
 /// Zeitzone der Org (Zeiten ohne Versatz im Freitext).
-pub(crate) async fn org_zone(
-    conn: &mut SqliteConnection,
-    org_id: i64,
-) -> Result<chrono_tz::Tz, AppError> {
+pub async fn org_zone(conn: &mut SqliteConnection, org_id: i64) -> Result<chrono_tz::Tz, AppError> {
     let zone: Option<Option<String>> =
         sqlx::query_scalar("SELECT zeitzone FROM org_einstellungen WHERE org_id = ?")
             .bind(org_id)

@@ -9,7 +9,7 @@ use crate::auth::{session, OrgRolle, SystemRolle};
 use crate::error::AppError;
 
 /// Ein neues Konto. Der Hash entsteht vorher, außerhalb der Transaktion (`hash_gedrosselt`).
-pub(crate) struct NeuesKonto<'a> {
+pub struct NeuesKonto<'a> {
     pub org_id: i64,
     pub anzeigename: &'a str,
     /// Schon normalisiert (`auth::benutzername::normalisiere`).
@@ -21,7 +21,7 @@ pub(crate) struct NeuesKonto<'a> {
 
 /// Legt das Konto mit Änderungszwang beim ersten Anmelden an und liefert seine ID. Ein
 /// vergebener Name (auch in anderer Schreibung, Migration 0151) ist ein `Conflict`.
-pub(crate) async fn anlegen_tx(
+pub async fn anlegen_tx(
     conn: &mut SqliteConnection,
     neu: &NeuesKonto<'_>,
 ) -> Result<i64, AppError> {
@@ -50,7 +50,7 @@ pub(crate) async fn anlegen_tx(
 
 /// Was beim Deaktivieren mitging; die Aufrufer melden es nach dem Commit (Live, Spur).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct KontoDeaktiviert {
+pub struct KontoDeaktiviert {
     /// Beendete Sitzungen (`live.melde_sitzung_ende`).
     pub sitzungen: Vec<String>,
     /// Fingerabdrücke widerrufener Unterschriftsschlüssel (Spur, LLH-1490).
@@ -59,7 +59,7 @@ pub(crate) struct KontoDeaktiviert {
 
 /// Deaktiviert das Konto: `aktiv = 0`, Sitzungen und iOS-Anmeldungen enden (LLH-2040),
 /// Unterschriftsschlüssel werden widerrufen (LLH-1490).
-pub(crate) async fn deaktivieren_tx(
+pub async fn deaktivieren_tx(
     conn: &mut SqliteConnection,
     benutzer_id: i64,
     jetzt: &str,
@@ -110,6 +110,36 @@ pub(crate) async fn nach_namen_tx(
             .fetch_optional(&mut *conn)
             .await?,
     )
+}
+
+/// Das Zielkonto einer Admin-Route unter `/api/users/{id}…`: eine Person der Organisation des
+/// Admins (LFH-1123). Ein Konto einer fremden Organisation ist 404 wie ein unbekanntes, sonst
+/// sähe und änderte der Admin einer Org die Konten aller anderen. Ein Gerätekonto (LFH-892)
+/// verwaltet die Einsatzleitung über seine Kopplung, nicht der Admin: auch 404. Ebenso ein
+/// Stellvertreter eines Spiegels oder ein Platzhalter eines eingespielten Archivs
+/// (`spiegel::OHNE_STELLVERTRETER`): sie sind keine Personen dieser Instanz. Geteilt mit den
+/// Sitzungsrouten (`routes::sitzung`, LFH-1092).
+pub async fn ziel_laden(
+    pool: &sqlx::SqlitePool,
+    admin: &crate::auth::Benutzer,
+    id: i64,
+) -> Result<crate::auth::Benutzer, AppError> {
+    let ziel = sqlx::query_as::<_, crate::auth::Benutzer>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
+             FROM benutzer b WHERE id = ? AND org_id = ? AND {}",
+            crate::instanz::spiegel::OHNE_STELLVERTRETER
+        )),
+    )
+    .bind(id)
+    .bind(admin.org_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if crate::geraet::repo::ist_geraetekonto(pool, id).await? {
+        return Err(AppError::NotFound);
+    }
+    Ok(ziel)
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ pub const KOERPER_MAX: usize = 512 * 1024;
 const GLEICHZEITIG: usize = 16;
 /// Gesamtfrist eines `senden`-Aufrufs: was bis dahin nicht zugestellt ist, wird `fehler`. Klar
 /// unter der Frist, die der Lifeline-Server dem Aufruf gibt (`RELAIS_SENDEN_FRIST`, 30 s, in
-/// `src/ios_push/mod.rs`), damit er die Ergebnisse noch liest und erloschene Token löscht.
+/// `crates/lifeline-fachmodule/src/ios_push/mod.rs`), damit er die Ergebnisse noch liest und erloschene Token löscht.
 /// Ohne sie dauerte der schlimmste Fall sieben Runden zu je [`crate::apns::APNS_FRIST`].
 pub const GESAMTFRIST: Duration = Duration::from_secs(20);
 

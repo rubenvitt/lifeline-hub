@@ -5,8 +5,8 @@ status: akzeptiert
 datum: 2026-12-10
 ersetzt: ADR-0157
 gilt_fuer:
-  - src/benachrichtigung/text.rs
-  - src/benachrichtigung/adapter.rs
+  - crates/lifeline-fachmodule/src/benachrichtigung/text.rs
+  - crates/lifeline-fachmodule/src/benachrichtigung/adapter.rs
   - frontend/src/alarm/benachrichtigungKatalog.ts
 herleitung:
   - docs/superpowers/specs/2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md
@@ -45,9 +45,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub fn pfad\(einsatz_id: i64, bezug: Bezug\)' 'src/benachrichtigung/text.rs'
-verlange 'load_ausgeblendete_module' 'src/benachrichtigung/text.rs'
-verbiete 'kraefteuebersicht\?einheit=' 'src/benachrichtigung/text.rs'
+verlange 'pub fn pfad\(einsatz_id: i64, bezug: Bezug\)' 'crates/lifeline-fachmodule/src/benachrichtigung/text.rs'
+verlange 'load_ausgeblendete_module' 'crates/lifeline-fachmodule/src/benachrichtigung/text.rs'
+verbiete 'kraefteuebersicht\?einheit=' 'crates/lifeline-fachmodule/src/benachrichtigung/text.rs'
 verbiete '`/einsaetze/' 'frontend/src/alarm/benachrichtigungKatalog.ts'
 ```
 

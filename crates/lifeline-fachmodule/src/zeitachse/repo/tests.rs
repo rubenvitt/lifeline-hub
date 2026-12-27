@@ -1354,7 +1354,7 @@ async fn migration_laesst_bestand_ohne_marke() {
         .connect_with(SqliteConnectOptions::new().filename(":memory:"))
         .await
         .unwrap();
-    let alle = sqlx::migrate!("./migrations");
+    let alle = sqlx::migrate!("../../migrations");
     let vorher = Migrator {
         migrations: Cow::Owned(alle.iter().filter(|m| m.version < 130).cloned().collect()),
         ..Migrator::DEFAULT

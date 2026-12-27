@@ -217,7 +217,7 @@ test('Lagekarte: Kachel-Pfad — absolutiereProxyAnfrage läuft, der Worker holt
   expect(seitenFehler.map((f) => f.message)).toEqual([]);
 });
 
-/** Sprite-Pfad, wie ihn die Proxy-Umschreibung in den Online-Stil schreibt (`src/karte/proxy.rs`). */
+/** Sprite-Pfad, wie ihn die Proxy-Umschreibung in den Online-Stil schreibt (`crates/lifeline-fachmodule/src/karte/proxy.rs`). */
 const SPRITE_PFAD = '/api/map/proxy/9/sprite/3';
 /** Ein Bild aus `assets/karten/sprites/basemap.json`: steht es in der Karte, ist das Sprite da. */
 const SPRITE_BILD = 'icon-airfield';

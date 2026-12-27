@@ -10,7 +10,7 @@ use super::drossel;
 use super::error::{ApiError, ErrorCode};
 use super::scope::{AblehnungGrund, Scope, ZugangZustand};
 use super::zugang::{self, Zugang};
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::rate_limit;
 use crate::extract::PeerIp;
 use crate::instanz::identitaet::{self, Identitaet};
@@ -287,7 +287,7 @@ impl FromRequest<AppState> for MachineClient {
         }
 
         // 4. Body, höchstens bis zur Grenze der öffentlichen API.
-        let body = axum::body::to_bytes(body, crate::app::PUBLIC_API_BODY_MAX)
+        let body = axum::body::to_bytes(body, crate::app_zustand::PUBLIC_API_BODY_MAX)
             .await
             .map_err(|_| ApiError::from_code(ErrorCode::PayloadTooLarge).into_response())?;
 

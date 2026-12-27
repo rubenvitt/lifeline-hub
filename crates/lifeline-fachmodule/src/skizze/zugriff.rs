@@ -8,7 +8,7 @@ use axum::http::request::Parts;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::error::AppError;

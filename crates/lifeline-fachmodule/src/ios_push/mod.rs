@@ -527,7 +527,7 @@ fn umgebung(wert: &str) -> Option<Umgebung> {
 
 /// Die aktiven Personenkonten unter `ids` (ohne Gerätekonten), wie die Empfängerauflösung sie
 /// liest.
-pub(crate) async fn personen(
+pub async fn personen(
     pool: &SqlitePool,
     ids: &[i64],
 ) -> Result<HashMap<i64, Benutzer>, sqlx::Error> {

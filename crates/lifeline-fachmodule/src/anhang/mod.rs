@@ -122,7 +122,7 @@ pub fn ermittle_mime_aus(dateiname: &str, erlaubt: &[&str]) -> Result<String, Ap
 
 /// Prüft die Länge des Dateinamens gegen [`DATEINAME_MAX`]: Zeichen, nicht Bytes, und ohne
 /// Trimmen (der Name ist kein Freitext, Leerzeichen am Rand gehören zu ihm). Zu lang → 400 im
-/// Wortlaut von `routes::support::pflicht_max`. Läuft als erstes in [`ermittle_mime_aus`] und
+/// Wortlaut von `routen_support::pflicht_max`. Läuft als erstes in [`ermittle_mime_aus`] und
 /// gilt damit auf jedem Upload-Weg, der die Endung prüft.
 pub fn pruefe_dateiname(dateiname: &str) -> Result<(), AppError> {
     if dateiname.chars().count() > DATEINAME_MAX {

@@ -67,8 +67,8 @@ pub struct LokalerTreffer {
 
 impl LokalerTreffer {
     /// Ein Adress-Treffer für Tests anderer Module (Name = Kurzadresse).
-    #[cfg(test)]
-    pub(crate) fn fuer_test(lat: f64, lon: f64, name: &str) -> Self {
+    #[cfg(any(test, feature = "testhilfen"))]
+    pub fn fuer_test(lat: f64, lon: f64, name: &str) -> Self {
         LokalerTreffer {
             lat,
             lon,
@@ -401,7 +401,7 @@ mod tests {
     fn verzeichnis_mit_fixture() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
+            Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
                 .join("tests/fixtures/adressindex/testgebiet.adressen.sqlite"),
             dir.path().join("testgebiet.adressen.sqlite"),
         )

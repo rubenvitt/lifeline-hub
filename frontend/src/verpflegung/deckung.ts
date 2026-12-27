@@ -1,7 +1,7 @@
 /**
  * Verpflegung — zeitabhängige Einstufung eines Zeitfensters.
  *
- * Deckung und Fehlmenge rechnet das Backend (`src/verpflegung/deckung.rs`). Die Einstufung hängt
+ * Deckung und Fehlmenge rechnet das Backend (`crates/lifeline-fachmodule/src/verpflegung/deckung.rs`). Die Einstufung hängt
  * zusätzlich an „hat begonnen?" und damit an der Uhr; sie läuft deshalb nur hier (neu bewertet
  * über `useJetzt`) — vom Backend wäre sie zwischen zwei Abrufen veraltet.
  *

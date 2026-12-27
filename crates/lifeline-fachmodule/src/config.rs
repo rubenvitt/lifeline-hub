@@ -2434,7 +2434,7 @@ mod tests {
     /// Neustartschleife an.
     #[test]
     fn geheimnisspeicher_laedt_vor_der_datenbank() {
-        let main = include_str!("main.rs");
+        let main = include_str!("../../../src/main.rs");
         let server = &main[main.find("async fn run_server").expect("run_server")..];
         let laden = server
             .find("load_geheimnisspeicher()")

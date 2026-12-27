@@ -4,9 +4,9 @@ titel: Ein Eintrag der Zugangsspur wird nachgeholt, wenn die Datenbank beim Schr
 status: akzeptiert
 datum: 2026-12-20
 gilt_fuer:
-  - src/auth/audit.rs
-  - src/auth/admin_audit.rs
-  - src/auth/spur_nachholen.rs
+  - crates/lifeline-fachmodule/src/auth/audit.rs
+  - crates/lifeline-fachmodule/src/auth/admin_audit.rs
+  - crates/lifeline-fachmodule/src/auth/spur_nachholen.rs
 herleitung:
   - docs/superpowers/specs/2026-12-20-l5b6l8rd-zugangsspur-nachholen-design.md
 ---
@@ -29,8 +29,8 @@ herleitung:
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
 verbiete 'INSERT INTO (auth|admin)_audit' 'src/routes/**/*.rs'
-verlange 'spur_nachholen::schreiben' 'src/auth/audit.rs'
-verlange 'spur_nachholen::schreiben' 'src/auth/admin_audit.rs'
+verlange 'spur_nachholen::schreiben' 'crates/lifeline-fachmodule/src/auth/audit.rs'
+verlange 'spur_nachholen::schreiben' 'crates/lifeline-fachmodule/src/auth/admin_audit.rs'
 ```
 
 ## Kontext

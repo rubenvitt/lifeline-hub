@@ -12,7 +12,7 @@ use super::abbildung;
 use super::paket::{
     Antrag, AntragQuittung, KontoAngabe, ANTRAEGE_BYTES_MAX, ANTRAEGE_MAX, ANTRAG_DATEN_MAX,
 };
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::instanz::repo::KopplungZeile;
 use crate::instanz::stammdaten::StammdatenArt;
@@ -573,7 +573,7 @@ async fn beantragen(
     let params = axum::extract::RawPathParams::from_request_parts(&mut parts, state)
         .await
         .map_err(|_| AppError::NotFound)?;
-    let bytes = axum::body::to_bytes(body, crate::app::JSON_BODY_MAX)
+    let bytes = axum::body::to_bytes(body, crate::app_zustand::JSON_BODY_MAX)
         .await
         .map_err(|_| AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))?;
     if bytes.len() > ANTRAG_DATEN_MAX {
@@ -1919,7 +1919,7 @@ mod tests {
     /// hat eine eigene Warteschlange und heißt hier `etb`.
     #[test]
     fn jede_vormerkbare_art_ist_eingeordnet() {
-        let wurzel = env!("CARGO_MANIFEST_DIR");
+        let wurzel = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
         let queue = std::fs::read_to_string(format!("{wurzel}/frontend/src/offline/queue.ts"))
             .expect("queue.ts");
         let person =
@@ -1965,8 +1965,11 @@ mod tests {
     /// Jede Routenvorlage gibt es im Router, und ihre Pfadparameter sind abgebildet.
     #[test]
     fn jede_vorlage_steht_im_router_und_jeder_parameter_ist_abgebildet() {
-        let app = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/app.rs"))
-            .expect("app.rs");
+        let app = std::fs::read_to_string(concat!(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
+            "/src/app.rs"
+        ))
+        .expect("app.rs");
         for b in BEANTRAGBAR {
             assert!(
                 app.contains(&format!("\"{}\"", b.pfad)),

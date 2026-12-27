@@ -1857,7 +1857,7 @@ async fn rundlauf_import_entfernen_import() {
 
 /// Task 4.4 (D10, Spec „Zeitachse relativ zum Importzeitpunkt“/Scenario „Kein Alarm nach dem
 /// Import“): Der erste Takt des Erinnerungs-Schedulers nach dem Import darf nichts auslösen.
-/// Belegt als Repo-Test in `src/demo/` statt als Integrationstest:
+/// Belegt als Repo-Test in `crates/lifeline-fachmodule/src/demo/` statt als Integrationstest:
 /// `erinnerung::scheduler::tick_einmal` und `live::LiveHub` sind crate-interne Bausteine ohne
 /// HTTP-Route (die kommt erst in Block 5), und die vorhandenen Scheduler-Repo-Tests
 /// (`erinnerung/scheduler.rs`) rufen sie genauso direkt — ein Integrationstest müsste denselben

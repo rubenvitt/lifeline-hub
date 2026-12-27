@@ -1,7 +1,7 @@
 //! Integrationstests des Informationstelefons (LFH-554) unter
 //! `/api/incidents/{id}/staff/info-line`: Statuscodes, Rechte, Lebenszyklus, Live. Seit
 //! i6k6mzed (design.md D3) ist es das eigene Modul `infotelefon`; der Pfad bleibt. Die
-//! Fachlogik prüft `src/infotelefon/repo/tests.rs`.
+//! Fachlogik prüft `crates/lifeline-fachmodule/src/infotelefon/repo/tests.rs`.
 
 use axum::http::StatusCode;
 use serde_json::Value;

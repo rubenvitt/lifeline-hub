@@ -224,7 +224,7 @@ const istFachaufgabe = (m: string) => (FACHAUFGABEN as readonly string[]).includ
 /**
  * Fachaufgaben mit Zusatz: „P“ und „G“ der Dekontamination als mittiger Lauf an ihrer Marke
  * (`labels.center`, einsatzzeichen ESZ-132, LLH-1522), dieselben Buchstaben wie an den Fachobjekten
- * (`ZUSATZ`). Der Server nimmt `labels` nur in dieser Form an (`src/freies_zeichen/pruefung.rs`).
+ * (`ZUSATZ`). Der Server nimmt `labels` nur in dieser Form an (`crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs`).
  * Der Wert einer solchen Option ist `<Fähigkeit>:<Zusatz>` (`decontamination:P`).
  */
 const ZUSAETZE: Partial<Record<CapabilityId, readonly { zusatz: string; name: string }[]>> = {

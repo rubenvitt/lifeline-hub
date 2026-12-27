@@ -7,7 +7,7 @@
 
 use super::anzeige::{qr_bereit, GUELTIG};
 use super::{hash, CODE_PRAEFIX};
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auth::rate_limit::code::{self as fehlversuche, Weg};
 use crate::error::AppError;
 use axum::extract::FromRequestParts;

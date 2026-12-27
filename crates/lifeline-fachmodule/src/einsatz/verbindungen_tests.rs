@@ -210,7 +210,7 @@ async fn ueberfuehrung_erreichbarkeit_zu_verbindungen() {
         )
         .await
         .unwrap();
-    let alle = sqlx::migrate!("./migrations");
+    let alle = sqlx::migrate!("../../migrations");
     let bis = |hoechste: i64| Migrator {
         migrations: Cow::Owned(
             alle.iter()

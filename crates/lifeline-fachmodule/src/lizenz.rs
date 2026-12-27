@@ -4,7 +4,7 @@
 //! `LICENSE`.
 
 /// Der vollständige Lizenztext, wie er in `LICENSE` steht.
-pub const TEXT: &str = include_str!("../LICENSE");
+pub const TEXT: &str = include_str!("../../../LICENSE");
 
 /// Die Kurzbezeichnung: die erste nicht leere Zeile von `LICENSE`, ohne Markdown-Überschrift.
 pub fn titel() -> &'static str {

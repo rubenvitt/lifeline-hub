@@ -2,7 +2,7 @@
  * Servertexte am Schirm (LLH-2434, Entwurf LLH-2278 Runde 2): ein Text, den der Server fertig
  * schreibt (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung), steht in der
  * Schreibweise von Einsatz und Organisation. Der Server legt die Stellen seiner Zeiten bei
- * (`src/zeitstellen.rs`); hier werden sie in der wirksamen Schreibweise neu geschrieben, also auch
+ * (`crates/lifeline-fachmodule/src/zeitstellen.rs`); hier werden sie in der wirksamen Schreibweise neu geschrieben, also auch
  * in der Wahl am Gerät. Ohne Beilage (Eintrag von Hand, Alteintrag) bleibt der Text, wie er ist.
  *
  * Die Stellen zählen in UTF-16-Einheiten, wie JavaScript: `slice` schneidet direkt. Eine Stelle,

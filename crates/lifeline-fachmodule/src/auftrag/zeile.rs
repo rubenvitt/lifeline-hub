@@ -16,7 +16,7 @@
 //! ein No-op (200), damit ein Doppeltipp nichts verdoppelt. Wer die Zeile besitzt, prüft der
 //! Handler.
 
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::auftrag::repo;
 use crate::error::AppError;
 use crate::helfer::status_folgt::{self, Richtung};

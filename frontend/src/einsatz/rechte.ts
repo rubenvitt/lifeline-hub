@@ -1,5 +1,5 @@
 /**
- * Rechte-Schlüssel des Einsatzes (LLH-2282), Spiegel des Katalogs in `src/einsatz/recht.rs`
+ * Rechte-Schlüssel des Einsatzes (LLH-2282), Spiegel des Katalogs in `crates/lifeline-fachmodule/src/einsatz/recht.rs`
  * (gepinnt in `schreibrecht.test.ts`). Hier stehen nur Schlüssel: was eine Rechtemenge erlaubt,
  * entscheidet `einsatz/schreibrecht.ts`, wie ein Recht heißt, `einsatz/rollenVokabular.ts`. Ohne
  * Importe, damit das Rollen-Vokabular (das die e2e-Specs in Node laden) die Typen ziehen kann.

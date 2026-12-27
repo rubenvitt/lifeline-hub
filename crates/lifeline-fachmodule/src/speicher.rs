@@ -3,7 +3,7 @@
 //!
 //! Beides prüft die Konto-Schicht der Upload-Routen (`transfer::upload_konto`), damit jede
 //! heutige und künftige Upload-Route sie bekommt, ohne dass ihr Handler etwas tut. Die Grenzen
-//! reisen in [`crate::app::AppState`], nicht in einem prozessweiten Setzer: Tests laufen in
+//! reisen in [`crate::app_zustand::AppState`], nicht in einem prozessweiten Setzer: Tests laufen in
 //! Bündeln (`src/AGENTS.md`, „Integrationstests in Bündeln“).
 //! Entwurf: `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
 
@@ -151,14 +151,14 @@ pub const HINWEIS_ABSTAND_STUNDEN: i64 = 24;
 /// Zeile. Der Merker wird gesetzt, bevor gemeldet wird, und nur wer ihn setzt, meldet; so ergeben
 /// auch gleichzeitige Uploads einen Hinweis. Scheitert das Melden danach, kommt der nächste erst
 /// nach Ablauf des Abstands.
-pub async fn hinweis_pruefen(state: &crate::app::AppState, einsatz_id: i64) {
+pub async fn hinweis_pruefen(state: &crate::app_zustand::AppState, einsatz_id: i64) {
     if let Err(fehler) = hinweis_pruefen_mit_fehler(state, einsatz_id).await {
         tracing::warn!(einsatz_id, %fehler, "Speicherhinweis nicht geprüft");
     }
 }
 
 async fn hinweis_pruefen_mit_fehler(
-    state: &crate::app::AppState,
+    state: &crate::app_zustand::AppState,
     einsatz_id: i64,
 ) -> Result<(), sqlx::Error> {
     use crate::benachrichtigung::{

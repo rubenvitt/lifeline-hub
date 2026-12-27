@@ -248,82 +248,82 @@ mod tests {
     /// Kräfte (`beendet_at IS NULL`, `aufgeloest_at IS NULL`) oder eine Zeile per Primärschlüssel.
     const ALLOWLIST: &[(&str, usize, &str)] = &[
         (
-            "src/abloesung/schichtplan/ausgabe/repo.rs",
+            "crates/lifeline-fachmodule/src/abloesung/schichtplan/ausgabe/repo.rs",
             1,
             "Gliederung der Schichtplan-Ausgabe nimmt auch aufgelöste Einheiten: ihre Blöcke stehen noch im Plan (LLH-1557)",
         ),
         (
-            "src/abloesung/schichtplan/uebernahme/repo.rs",
+            "crates/lifeline-fachmodule/src/abloesung/schichtplan/uebernahme/repo.rs",
             1,
             "Eigener Bezug `einsatzkraft-<id>` beim Einlesen trifft auch beendete Kräfte, die noch im Plan stehen; sonst kämen sie als neue Helfer zurück (LLH-1557)",
         ),
         (
-            "src/aufbewahrung/suche.rs",
+            "crates/lifeline-fachmodule/src/aufbewahrung/suche.rs",
             1,
             "Auskunft und Schwärzung finden jede Kraft des Einsatzes, auch beendete",
         ),
         (
-            "src/bereitstellungsraum/eintreffen.rs",
+            "crates/lifeline-fachmodule/src/bereitstellungsraum/eintreffen.rs",
             1,
             "Mengenprüfung beim Verknüpfen einer am Raum eintreffenden Einheit mit ihrer Nachforderung zählt jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1387)",
         ),
         (
-            "src/demo/entfernen.rs",
+            "crates/lifeline-fachmodule/src/demo/entfernen.rs",
             1,
             "Löschsperre einer Demo-Qualifikation: auch das Soll einer aufgelösten Einheit nennt sie noch (LLH-2532)",
         ),
         (
-            "src/einheit/aus_nachforderung.rs",
+            "crates/lifeline-fachmodule/src/einheit/aus_nachforderung.rs",
             1,
             "Mengenprüfung der Übernahme aus einer Nachforderung zählt jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383)",
         ),
         (
-            "src/einheit/aus_vorlage.rs",
+            "crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs",
             2,
             "Planung der Bildung aus einer Vorlage liest auch beendete Personal- und Fahrzeugzeilen, um „entlassen“ (erneut disponieren) von „storniert“ (neu) zu unterscheiden",
         ),
         (
-            "src/einheit/repo.rs",
+            "crates/lifeline-fachmodule/src/einheit/repo.rs",
             3,
             "Spurprüfung vor dem echten Löschen zählt jede Personal-, Fahrzeug- und Materialzeile der Einheit",
         ),
         (
-            "src/einsatzabschnitt/repo.rs",
+            "crates/lifeline-fachmodule/src/einsatzabschnitt/repo.rs",
             1,
             "Träger des Abschnittsnamens melden auch aufgelöste Einheiten: ihre Liste (`?aufgeloeste`) zeigt den Abschnitt weiter (LLH-1501)",
         ),
         (
-            "src/fahrzeug/disposition_repo.rs",
+            "crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs",
             1,
             "Disponieren eines Stamm-Fahrzeugs sucht seine Zeile auch beendet, um sie wieder aufzunehmen",
         ),
         (
-            "src/kraefte_disposition.rs",
+            "crates/lifeline-fachmodule/src/kraefte_disposition.rs",
             2,
             "Vorprüfung der Sammel-Disposition (Personal und Fahrzeuge) liest auch beendete Zeilen, um „schon disponiert“ von „entlassen“ zu unterscheiden",
         ),
         (
-            "src/lagebericht/aussen.rs",
+            "crates/lifeline-fachmodule/src/lagebericht/aussen.rs",
             1,
             "Namenswarnung vor der Freigabe der Zusammenfassung prüft jede Kraft des Einsatzes, auch entlassene: ihr Name gehört ebenso wenig nach außen (LLH-2334)",
         ),
         (
-            "src/nachforderung/erwartet.rs",
+            "crates/lifeline-fachmodule/src/nachforderung/erwartet.rs",
             1,
             "Offene Menge der am Raum erwarteten Kräfte zieht jede verknüpfte Einheit ab, auch aufgelöste (sie war da, LLH-1387)",
         ),
         (
-            "src/nachforderung/repo.rs",
+            "crates/lifeline-fachmodule/src/nachforderung/repo.rs",
             11,
             "Verweis auf übernommene und am Raum verknüpfte Einheiten, Rücknahme-, Ablehnungs- und Rückzugssperre sowie Mengenuntergrenze der Nachforderung und das Eintreffen, sobald alle angeforderten Einheiten verknüpft sind, zählen jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383, LLH-1387, LLH-1445, LLH-2296)",
         ),
         (
-            "src/ortung/kopplung.rs",
+            "crates/lifeline-fachmodule/src/ortung/kopplung.rs",
             1,
             "Abschluss des Einsatzes leert die Einwurf-Position jedes Fahrzeugs des Einsatzes, auch eines schon entlassenen: nach dem Ende bleibt keine Position der Quelle `einwurf` stehen (LLH-2091, ADR-0103)",
         ),
         (
-            "src/personal/disposition_repo.rs",
+            "crates/lifeline-fachmodule/src/personal/disposition_repo.rs",
             1,
             "Disponieren einer Stamm-Person sucht ihre Zeile auch beendet, um sie wieder aufzunehmen",
         ),
@@ -337,7 +337,7 @@ mod tests {
     /// in einer gelisteten Datei auffällt und eine erledigte Ausnahme verschwindet.
     #[test]
     fn jede_abfrage_der_kraeftetabellen_prueft_den_zustand() {
-        let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let wurzel = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let mut dateien = Vec::new();
         for w in lifeline_kern::quellwurzeln::liste() {
             collect_rs(&wurzel.join(w), &mut dateien);
@@ -765,7 +765,7 @@ mod tests {
             {
                 let text = std::fs::read_to_string(&pfad).unwrap();
                 let rel = pfad
-                    .strip_prefix(env!("CARGO_MANIFEST_DIR"))
+                    .strip_prefix(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
                     .unwrap_or(&pfad)
                     .to_string_lossy()
                     .replace('\\', "/");

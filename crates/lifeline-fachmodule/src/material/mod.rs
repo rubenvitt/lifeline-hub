@@ -1,5 +1,6 @@
 pub mod bewegung;
 pub mod disposition_repo;
+pub mod live;
 pub mod ort;
 pub mod repo;
 pub mod weitergabe;
@@ -183,7 +184,7 @@ impl MaterialArt {
 
 // Non-null, manuell gemappt (`disposition_repo::zu_anzeige` aus dem internen `Row`) —
 // TryFrom<String> für `#[sqlx(try_from = "String")]` auf dem internen FromRow-Struct
-// (analog `LageZoneTyp` in `src/lage_zone/repo.rs`).
+// (analog `LageZoneTyp` in `crates/lifeline-fachmodule/src/lage_zone/repo.rs`).
 
 /// Aufgelöste Material-Dispositionszeile: Identität nach der Auflösungsregel
 /// (Live aus dem Stamm bei aktivem Einsatz + Material in Dienst, sonst Snapshot);

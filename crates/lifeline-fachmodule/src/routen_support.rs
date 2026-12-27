@@ -7,7 +7,7 @@
 //! Wrapper steht einmal, im Modul, dem das Ereignis gehört.
 
 use crate::anhang;
-use crate::app::AppState;
+use crate::app_zustand::AppState;
 use crate::einsatz::kontext::EinsatzKontext;
 use crate::error::AppError;
 use crate::live::org::{OrgAbonnent, OrgNachricht};
@@ -966,6 +966,15 @@ pub fn sse_stream_mit_replay(
         .event(POSITION_EREIGNIS)
         .data("{}")));
     tokio_stream::iter(prefix).chain(sse_event_stream(rx, fuer))
+}
+
+/// Verteilt die ETB-Einträge einer Route nach dem Commit, je ID (LLH-1976, `src/AGENTS.md`,
+/// „Backend — ETB live verteilen“). Die IDs kommen aus der `write_retry!`-Closure, nie aus
+/// einem Vec außerhalb: die Closure läuft bei `SQLITE_BUSY` erneut.
+pub fn etb_verteilen(state: &AppState, einsatz_id: i64, etb_ids: impl IntoIterator<Item = i64>) {
+    for etb_id in etb_ids {
+        state.live.publiziere(einsatz_id, etb_id);
+    }
 }
 
 #[cfg(test)]

@@ -223,7 +223,8 @@ mod tests {
     use super::*;
 
     fn fixture() -> Vec<KritisObjekt> {
-        let pfad = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kritis/mini.osm.pbf");
+        let pfad = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .join("tests/fixtures/kritis/mini.osm.pbf");
         lies_extrakt(&pfad).expect("Fixture lesbar")
     }
 

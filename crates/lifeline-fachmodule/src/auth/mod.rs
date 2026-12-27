@@ -10,7 +10,7 @@ pub mod cookie_kopf;
 pub mod cookie_uebergang;
 pub mod geraet_bezeichnung;
 pub mod huelle;
-pub(crate) mod konto;
+pub mod konto;
 pub mod notfall;
 pub mod oidc;
 pub mod password;
@@ -19,6 +19,7 @@ pub mod passwort_wechsel;
 pub mod provider;
 pub mod rate_limit;
 pub mod session;
+pub mod sitzung_cookie;
 pub mod spur;
 pub mod spur_nachholen;
 pub mod start_drossel;
@@ -67,7 +68,7 @@ pub const ANZEIGENAME_MAX: usize = 200;
 /// Kürzt einen Anzeigenamen, den kein Mensch an dieser Instanz eingibt (Stammdaten einer
 /// gekoppelten Instanz, SSO-Erstanmeldung, Stellvertreter, Unterzeichner einer Erklärung), auf
 /// seine ersten [`ANZEIGENAME_MAX`] Zeichen. Eingaben an einer Maske werden nicht gekürzt,
-/// sondern mit 400 abgelehnt (`routes::support::pflicht_max`).
+/// sondern mit 400 abgelehnt (`routen_support::pflicht_max`).
 pub fn truncate_anzeigename(name: &str) -> String {
     name.chars().take(ANZEIGENAME_MAX).collect()
 }

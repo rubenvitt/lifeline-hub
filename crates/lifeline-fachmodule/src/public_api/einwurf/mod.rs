@@ -133,7 +133,7 @@ pub fn maskiere_pfad(pfad: &str) -> Cow<'_, str> {
     Cow::Owned(maskiert.join("/"))
 }
 
-/// Wie die Instanz Anfragen entgegennimmt (`crate::app::RouterOptionen`), als `Extension` am
+/// Wie die Instanz Anfragen entgegennimmt (`app::RouterOptionen` im Paket `lifeline-hub`), als `Extension` am
 /// Router. Fehlt die Angabe, gilt die Vorgabe: kein TLS, kein Schalter, also kein Einwurf.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Transport {
