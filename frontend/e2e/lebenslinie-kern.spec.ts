@@ -89,8 +89,8 @@ const weichend = wurzel(
 );
 
 /** Zwei Blöcke, je 48 px hoch, mit einer kleinen Taste, deren `::after` den Block füllt. */
-const bloecke = (luecke: number) =>
-  `<style>.griff::after{content:'';position:absolute;inset:0}</style>` +
+const bloecke = (luecke: number, stil = '') =>
+  `<style>.griff::after{content:'';position:absolute;inset:0;${stil}}</style>` +
   ['Eins', 'Zwei']
     .map(
       (text) =>
@@ -204,6 +204,15 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
     { hand: 'handschuh', davor: weichend, hoehe: 2000, gerollt: 60 },
     [],
   ],
+  'Handschuh: Was sonst klebt, überdeckt die weichende Ortszeile nicht': [
+    {
+      hand: 'handschuh',
+      davor: weichend + wurzel('handschuh', '', taste('Band'), 'position:sticky;top:110px'),
+      hoehe: 2000,
+      gerollt: 60,
+    },
+    [/^Abstand .*„Ort“ neben .*„Band“: -\d+(\.\d+)? statt 16$/],
+  ],
   'Handschuh: Am Anfang der Seite steht sie ganz da': [
     { hand: 'handschuh', davor: weichend, hoehe: 2000 },
     [/^Abstand .*„Kopf A“ neben .*„Ort“: -\d+(\.\d+)? statt 16$/],
@@ -218,6 +227,14 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
   'Hand: Zwei solche Blöcke, 4 px': [
     { hand: 'hand', inhalt: bloecke(4) },
     [/^Abstand .*„Eins“ neben .*„Zwei“: 4 statt 10$/],
+  ],
+
+  'Hand: Eine Fläche, die kein Finger trifft, macht den Namen nicht größer': [
+    { hand: 'hand', inhalt: bloecke(10, 'pointer-events:none') },
+    ['Eins', 'Zwei'].flatMap((text) => [
+      new RegExp(`^Zielhöhe .*„${text}“: 20 statt 48$`),
+      new RegExp(`^Zielbreite .*„${text}“: \\d+(\\.\\d+)? statt 48$`),
+    ]),
   ],
 
   // Alte Teile behalten ihre Größe, nicht den Platz neben ihnen.
