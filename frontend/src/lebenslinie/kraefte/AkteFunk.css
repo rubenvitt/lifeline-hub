@@ -1,0 +1,22 @@
+/* Sprechgruppen und Verbindungen in der Akte: Tasten so breit wie ihr Text, mit Abstand zueinander. */
+.ll-funk-gruppe,
+.ll-funk-verbindungen,
+.ll-funk-verbindungen > div {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+.ll-funk-gruppe {
+  padding-block: var(--ll-a);
+}
+
+.ll-funk-gruppe > .ll-taste-platz > .ll-taste,
+.ll-funk-verbindungen .ll-verweis,
+.ll-funk-neu {
+  justify-self: start;
+}
+
+.ll-funk-gruppe > ul {
+  display: grid;
+  gap: var(--ll-a);
+}

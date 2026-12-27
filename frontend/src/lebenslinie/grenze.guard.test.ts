@@ -82,9 +82,19 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/kommunikationsmittel',
+    namen: ['mitBetriebsart'],
+    grund: 'Wie eine Sprechgruppe heißt, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/verbindungen',
-    namen: ['verbindungsVerweis'],
-    grund: 'Welche Nummer sich anrufen lässt, ohne Oberfläche. Bleibt.',
+    namen: [
+      'alsEingabe',
+      'VERBINDUNGSMITTEL_LABEL',
+      'VERBINDUNGSMITTEL_OPTIONEN',
+      'verbindungsVerweis',
+    ],
+    grund: 'Womit jemand zu erreichen ist und wie es heißt, ohne Oberfläche. Bleibt.',
   },
   {
     pfad: 'components/zeichenGrenze',

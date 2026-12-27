@@ -1,0 +1,86 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { loeseEinheitSprechgruppe, ordneEinheitSprechgruppeZu } from '../../api/einheiten';
+import { einsatzKeys } from '../../api/queryKeys';
+import { legeEinsatzSprechgruppeAn } from '../../api/sprechgruppen';
+import type { Betriebsart, Einheit, Sprechgruppe } from '../../api/types';
+import type { AngabenLage } from './AkteAngabe';
+import { useHandlung } from './useHandlung';
+import { useReload } from './useReload';
+import { funkWeg } from './useRueckwege';
+
+/**
+ * Sprechgruppen der Einheit zuordnen und lösen. Jede geht für sich hinaus und ist am Server
+ * wiederholbar: Ordnet ein anderer zugleich eine zu, bleibt sie stehen.
+ */
+export function useSprechgruppen({
+  einsatzId,
+  einheit,
+  wege,
+  onSenden,
+}: Pick<AngabenLage, 'einsatzId' | 'einheit' | 'wege' | 'onSenden'>) {
+  const queryClient = useQueryClient();
+  const reload = useReload(einsatzId);
+  const { run, gruende } = useHandlung(wege, onSenden);
+  const weg = funkWeg(einheit.id);
+
+  const set = async (s: Sprechgruppe, soll: boolean) => {
+    await (soll ? ordneEinheitSprechgruppeZu : loeseEinheitSprechgruppe)(
+      einsatzId,
+      einheit.id,
+      s.id,
+    );
+    queryClient.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
+      alt?.map((e) => {
+        if (e.id !== einheit.id) return e;
+        const ohne = e.sprechgruppen.filter((x) => x.id !== s.id);
+        return { ...e, sprechgruppen: soll ? [...ohne, s] : ohne };
+      }),
+    );
+    void reload();
+  };
+  const tu = async (s: Sprechgruppe, soll: boolean) => {
+    await set(s, soll);
+    wege.add(weg, {
+      text: soll ? `${s.bezeichnung} zugeordnet` : `${s.bezeichnung} gelöst`,
+      gilt: ({ einheit: get }) =>
+        get(einheit.id)?.sprechgruppen.some((x) => x.id === s.id) === soll,
+      zuruecknehmen: () => set(s, !soll),
+    });
+  };
+
+  return {
+    laeuft: wege.isBelegt(weg),
+    gruende,
+    add: (s: Sprechgruppe) =>
+      run({
+        vorgang: `sprechgruppe-${s.id}`,
+        sachen: [weg],
+        send: () => tu(s, true),
+        scheitert: `${s.bezeichnung} nicht zugeordnet`,
+      }),
+    remove: (s: Sprechgruppe) =>
+      run({
+        vorgang: `sprechgruppe-${s.id}`,
+        sachen: [weg],
+        send: () => tu(s, false),
+        scheitert: `${s.bezeichnung} nicht gelöst`,
+      }),
+    /** Legt sie im Einsatz an und ordnet sie zu. Scheitert nur das Zweite, steht sie danach zur Wahl. */
+    create: (bezeichnung: string, betriebsart: Betriebsart) =>
+      run({
+        vorgang: `sprechgruppe-neu`,
+        sachen: [weg],
+        send: async () => {
+          const neu = await legeEinsatzSprechgruppeAn(einsatzId, { bezeichnung, betriebsart });
+          queryClient.setQueryData<Sprechgruppe[]>(einsatzKeys.sprechgruppen(einsatzId), (alt) =>
+            alt ? [...alt, neu] : alt,
+          );
+          await tu(neu, true);
+        },
+        scheitert: `${bezeichnung} nicht zugeordnet`,
+      }),
+  };
+}
+
+/** Was {@link useSprechgruppen} tut. */
+export type SprechgruppenSchritte = ReturnType<typeof useSprechgruppen>;

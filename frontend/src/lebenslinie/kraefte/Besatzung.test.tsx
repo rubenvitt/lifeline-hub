@@ -77,7 +77,7 @@ const ordneZu = (treffer: RegExp, suche: string, option?: string) => async (a: H
   await userEvent.click(
     option
       ? await within(a).findByRole('radio', { name: option })
-      : await within(a).findByRole('button', { name: /^(?!Material).* zuordnen$/ }),
+      : await within(a).findByRole('button', { name: /^(?!Material|Sprechgruppe).* zuordnen$/ }),
   );
 };
 const gruppe = (name: string) => screen.findByRole('group', { name });

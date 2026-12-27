@@ -12,6 +12,7 @@ import { Akte, Rueckfrage, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { AkteAngaben } from './AkteAngaben';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
+import { AkteFunk } from './AkteFunk';
 import { AkteMaterial } from './AkteMaterial';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
 import { EinheitAufgeloest } from './EinheitAufgeloest';
@@ -56,6 +57,8 @@ interface EinheitHandlungen {
   handStand?: Einheit;
   /** Warum die Person an der Besatzung der Fahrzeuge nichts ändern darf. */
   fahrzeugGrund?: string;
+  /** Darf sie im Fernmeldewesen etwas anlegen? */
+  darfFernmelden: boolean;
   /** Darf sie am Material etwas ändern? */
   darfMaterial: boolean;
   /** Darf sie aus dem Bestand holen? */
@@ -271,6 +274,16 @@ export function EinheitAkte({
     onUeberholt,
   };
 
+  const angaben = einheit && {
+    einsatzId,
+    einheit,
+    darf: handlungen.isAenderbar,
+    gesperrt: ohneNetz,
+    zeit: lage.zeit,
+    wege,
+    onSenden: senden,
+  };
+
   const renderFuss = (): ReactNode => {
     if (isZielwahl)
       return verschieben && verschieben.wartend.anzahl > 0 ? (
@@ -410,20 +423,14 @@ export function EinheitAkte({
             onUeberholt={onUeberholt}
           />
         )}
-        {einheit && (
-          <AkteAngaben
-            lage={{
-              einsatzId,
-              einheit,
-              darf: handlungen.isAenderbar,
-              gesperrt: ohneNetz,
-              zeit: lage.zeit,
-              wege,
-              onSenden: senden,
-            }}
-            isHerkunftOffen={frei.nachforderungen}
+        {angaben && (
+          <AkteFunk
+            lage={angaben}
+            isAnlegenFrei={handlungen.darfFernmelden}
+            onUeberholt={onUeberholt}
           />
         )}
+        {angaben && <AkteAngaben lage={angaben} isHerkunftOffen={frei.nachforderungen} />}
         {oeffnen}
         {(entlassen || uebernahme?.isAbweisbar) && (
           <div className="ll-akte-reihe">

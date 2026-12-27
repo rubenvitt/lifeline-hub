@@ -17,6 +17,8 @@ export const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
 export const besatzungWeg = (einheitId: number) => `besatzung-${einheitId}`;
 /** Was an Material bei einer Einheit und auf ihren Fahrzeugen liegt. */
 export const materialWeg = (einheitId: number) => `material-${einheitId}`;
+/** Die Sprechgruppen einer Einheit. */
+export const funkWeg = (einheitId: number) => `funk-${einheitId}`;
 /** Ein Posten Material: sein Status, sein Ort, seine Menge. */
 export const postenWeg = (emId: number) => `posten-${emId}`;
 /** Der Platz einer Person. */

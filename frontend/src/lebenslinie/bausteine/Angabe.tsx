@@ -68,6 +68,8 @@ interface AngabeProps {
   pruefe?: (neu: string | null) => string | undefined;
   /** Eine leise Zeile dazu: „Wird gerade bearbeitet von Meyer“. */
   hinweis?: string;
+  /** Beginnt offen, wo ein Druck davor schon sagte, was eingetragen wird. */
+  gleichOffen?: boolean;
   /** Jemand beginnt oder beendet das Ändern. */
   onOffen?: (isOffen: boolean) => void;
   /**
@@ -110,13 +112,16 @@ export function Angabe({
   mehrzeilig,
   pruefe,
   hinweis,
+  gleichOffen,
   onOffen,
   ueberholt = 0,
 }: AngabeProps) {
   const id = useId();
   const huelle = useRef<HTMLDivElement>(null);
   const riegel = useBestaetigungsRiegel();
-  const [eingabe, setEingabe] = useState<Eingabe | null>(null);
+  const [eingabe, setEingabe] = useState<Eingabe | null>(
+    gleichOffen ? { entwurf: wert ?? '', gesehen: wert } : null,
+  );
   const [warUeberholt, setWarUeberholt] = useState(ueberholt);
   if (warUeberholt !== ueberholt) {
     setWarUeberholt(ueberholt);
@@ -124,7 +129,7 @@ export function Angabe({
   }
   // Ein gesperrtes Feld bleibt offen, damit das Getippte bleibt; an einer Wahl ist nichts getippt.
   const offen = eingabe !== null && !(gesperrt && optionen);
-  const warOffen = useRef(offen);
+  const warOffen = useRef(false);
   // Gesperrt lässt sie sich nicht übernehmen; dann gehört die gefüllte Taste einer anderen.
   const isZu = laeuft || Boolean(gesperrt);
   const isBegonnen = offen && !optionen && !isZu && eingabe.entwurf !== (eingabe.gesehen ?? '');

@@ -81,6 +81,7 @@ import {
   besatzungWeg,
   einheitWeg,
   fahrzeugWeg,
+  funkWeg,
   handWeg,
   materialWeg,
   personWeg,
@@ -266,6 +267,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       handWeg(id),
       besatzungWeg(id),
       materialWeg(id),
+      funkWeg(id),
       ...roh.personal.filter((p) => p.einheit_id === id).map((p) => personWeg(p.id)),
       ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
     ],
@@ -781,6 +783,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                         ? undefined
                         : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
                   fahrzeugGrund: schreibGrund('fahrzeuge'),
+                  darfFernmelden: !schreibGrund('fernmeldewesen'),
                   darfMaterial: !schreibGrund('material'),
                   stamm: {
                     personal: !schreibGrund('personal'),

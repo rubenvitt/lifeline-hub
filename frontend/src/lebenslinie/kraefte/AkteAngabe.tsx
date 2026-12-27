@@ -38,6 +38,9 @@ interface AkteAngabeProps {
   text?: string | null;
   mehrzeilig?: boolean;
   pruefe?: (neu: string | null) => string | undefined;
+  gleichOffen?: boolean;
+  /** Eingetragen oder abgebrochen. */
+  onZu?: () => void;
 }
 
 /** Name und Wert, die niemand hier ändern kann. */
@@ -61,6 +64,8 @@ export function AkteAngabe({
   text,
   mehrzeilig,
   pruefe,
+  gleichOffen,
+  onZu,
 }: AkteAngabeProps) {
   const queryClient = useQueryClient();
   const reload = useReload(einsatzId);
@@ -124,7 +129,11 @@ export function AkteAngabe({
       mehrzeilig={mehrzeilig}
       pruefe={pruefe}
       hinweis={praesenzSatz(andere, eigenesKonto) ?? undefined}
-      onOffen={setIsOffen}
+      gleichOffen={gleichOffen}
+      onOffen={(offen) => {
+        setIsOffen(offen);
+        if (!offen) onZu?.();
+      }}
       onUebernehmen={(neu, gesehen) =>
         onSenden({
           vorgang: sache,

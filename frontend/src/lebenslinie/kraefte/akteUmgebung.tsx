@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { vi } from 'vitest';
+import { alsEingabe } from '../../components/verbindungen';
 import type {
   Auftrag,
   Einheit,
@@ -15,6 +16,7 @@ import type {
   FahrzeugStatus,
   Personal,
   Rueckmeldungen,
+  Sprechgruppe,
 } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { server } from '../../test/server';
@@ -71,6 +73,9 @@ export const mitStand = (e: Einheit, status_id: number | null) => {
   } as unknown as Einheit;
 };
 
+export const gruppe = (id: number, betriebsart: 'TMO' | 'DMO' = 'TMO', bezeichnung = String(id)) =>
+  ({ id, bezeichnung, betriebsart, einsatz_lokal: false }) as Sprechgruppe;
+
 /** Ein Posten Material; `ort` nennt seine Spalte: `{ einheit_id: 1 }`. */
 export const posten = (id: number, bezeichnung: string, teil: Partial<EinsatzMaterial> = {}) =>
   ({
@@ -94,6 +99,7 @@ interface Stand {
   fahrzeuge: EinsatzFahrzeug[];
   personal: EinsatzPersonal[];
   material: EinsatzMaterial[];
+  sprechgruppen: Sprechgruppe[];
   /** Der Bestand; `null`, wo ihn niemand lesen darf. */
   stammPersonal: Personal[] | null;
   stammFahrzeuge: Fahrzeug[] | null;
@@ -153,6 +159,7 @@ export const resetStand = () => {
   stand.aufgeloeste = [];
   stand.personal = [person(1, 1), person(2, 1)];
   stand.material = [];
+  stand.sprechgruppen = [gruppe(311), gruppe(312), gruppe(505, 'DMO')];
   stand.stammPersonal = null;
   stand.stammFahrzeuge = null;
   stand.auftraege = [];
@@ -283,6 +290,26 @@ export const resetStand = () => {
       stand.fahrzeuge = [...stand.fahrzeuge, neu];
       return HttpResponse.json(neu, { status: 201 });
     }),
+    http.get(`${API}/talk-groups`, () => HttpResponse.json(stand.sprechgruppen)),
+    http.post(`${API}/talk-groups`, async ({ request }) => {
+      const { bezeichnung, betriebsart } = await note(request);
+      const neu = gruppe(900, betriebsart, bezeichnung);
+      stand.sprechgruppen = [...stand.sprechgruppen, neu];
+      return HttpResponse.json(neu, { status: 201 });
+    }),
+    ...(['put', 'delete'] as const).map((methode) =>
+      http[methode](`${API}/units/:eid/talk-groups/:id`, async ({ request, params }) => {
+        await note(request);
+        const id = Number(params.id);
+        stand.einheiten = stand.einheiten.map((e) => {
+          if (e.id !== Number(params.eid)) return e;
+          const ohne = e.sprechgruppen.filter((s) => s.id !== id);
+          const s = stand.sprechgruppen.find((x) => x.id === id)!;
+          return { ...e, sprechgruppen: methode === 'put' ? [...ohne, s] : ohne };
+        });
+        return LEER();
+      }),
+    ),
     http.get(`${API}/material`, ({ request }) =>
       HttpResponse.json(new URL(request.url).search ? [] : stand.material),
     ),
@@ -342,7 +369,10 @@ export const resetStand = () => {
       const alt = e as unknown as Record<string, unknown>;
       if (
         Object.entries(erwartet ?? {}).some(
-          ([k, v]) => JSON.stringify(alt[k] ?? null) !== JSON.stringify(v),
+          ([k, v]) =>
+            // Verbindungen vergleicht der Server ohne Id und ohne leeren Hinweis.
+            JSON.stringify(k === 'verbindungen' ? alsEingabe(e.verbindungen) : (alt[k] ?? null)) !==
+            JSON.stringify(v),
         )
       )
         return veraltet();
