@@ -48,7 +48,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (10 und 16 px, Regel 23), auch neben alten Teilen (Suche, Benutzermenü). Ausgenommen ist nur:
   - Übereinander liegende Streifen des Rahmens (Kopf, Alarmzeile und am Handy die Ortszeile;
     Zeitlinie, Schreibzeile oder „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als
-    ein Viertel. Was mitrollt oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile an
+    ein Viertel. Die weichende Ortszeile liegt nur an den Zielen des Kopfs an oder darunter; klebt
+    sonst etwas über ihr, meldet es der Kern. Was mitrollt oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile an
     Tablet und Rechner oben, der Fuß einer `Akte` unten.
   - Im Kopf steht der Abstand in `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name
     oder die Marken verschwänden: unter 390 px und mit Handschuh zwischen 1366 und 1440 px. Neben Suche
@@ -101,14 +102,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     zeigen“, nie die Tafel. „Änderungen übernehmen“ ist immer zu sehen und zu treffen.
   - **Am Handy** (Container unter 560 px) stehen im ersten Bild von 390×844 mit der Hand, was zu tun
     ist, und mindestens vier Einheiten oder Abschnittsköpfe (e2e). Dafür gilt dort:
+    - **Zuklappen spart Platz, es verschweigt nie etwas:** Was an einem Block zu tun ist, steht mit
+      derselben Stufe am Kopf seines Abschnitts. Kopf und Vorgabe lesen es aus einer Quelle
+      (`offenJeSpalte`: die Zeilen oben und `blockStaende`); was ein Block neu zeigt, kommt dorthin.
     - **Abschnitte sind Klappen** (`klappen.ts`, `useKlappen.ts`): Offen steht zuerst, wo etwas fällig
       ist, sonst der erste belegte; einmal bestimmt, danach öffnet nur ein Griff: die Klappe selbst, ein
       Link, „Ansehen“, eine Akte oder die Suche (die ihren Abschnitt wieder schließt, wenn sie weiterzieht).
-      Eine Frage und fremde Änderungen klappen nichts auf. Der Kopf nennt darum auch zu, wie viele darin
-      sind, was offen ist und bei gestellter Frage, wie viele passen; er bleibt dabei gleich hoch. Wer zu
-      einem Block führt, öffnet erst seinen Abschnitt (`openZiel`).
+      Stand die Tafel schon, ehe alles geladen war, gilt die Vorgabe einmal neu, solange niemand rollte
+      oder klappte. Eine Frage und fremde Änderungen klappen nichts auf. Der Kopf nennt darum auch zu,
+      wie viele darin sind, was offen ist, bei gestellter Frage daneben, wie viele passen („0 passen“),
+      und zu, wie viele die Suche fand; er bleibt gleich hoch, außer Frage und Suche gelten
+      zugleich. Wer zu einem Block führt, öffnet erst seinen Abschnitt (`openZiel`).
     - **Eine Einheit hat zwei Zeilen:** Name und Stärke, darunter Stand und „fällig 1545“ (`kurz` in
-      `kraefteText.ts`). Eine weitere bekommt nur, was zu tun ist. Der ganze Block ist das
+      `kraefteText.ts`). Eine weitere bekommt nur, was zu tun ist oder abweicht („1 Fahrzeug auf
+      Anfahrt“ bricht um). Der ganze Block ist das
       Ziel, mit Handschuh in jeder Breite: Um den Namen allein stünden sonst 50 px Luft.
     - **Suche und „Alle Fragen“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
       gestellte Frage steht darunter.
@@ -345,7 +352,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   162, die Alarmzeile macht daraus 184 und 234. Dort gilt stattdessen, dass keiner dieser Streifen höher
   ist als sein Ziel oder die Bereiche mit 60 px; kleinere Ziele oder ein wegrollender Alarm wären
   schlechter. Deshalb ist das Übungsband hier
-  `flach` (18 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
+  `flach` (24 px, am Handy, auch quer, 18 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
   72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
   Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei
   1280×720 ungerollt im Bild: Es hat keinen Fuß. Fokus in
@@ -353,13 +360,21 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Am Handy weicht die Ortszeile** (`rahmen/useWeichen.ts`): ein Streifen unter dem Kopf, höchstens
   56 px hoch oder so hoch wie das Ziel, mit Seitenname, „Mehr“ und Haupttaste. Sie geht so weit hinter
   den Kopf, wie die Seite nach unten rollt, und kommt um denselben Weg nach oben wieder; ihr Platz im
-  Fluss bleibt, der Inhalt springt nicht. Mit Tastaturfokus darin steht sie ganz da.
-  - Als Platz für den Inhalt zählt sie nur weggerollt. Quer mit Handschuh bleiben dem Inhalt so 40 %
-    am Anfang und 58 % gerollt, mit Alarm 22 % und 40 %. Übungsband, Alarme und Uhr weichen nie.
+  Fluss bleibt, der Inhalt springt nicht. Hält jemand auf halbem Weg an, bleibt sie dort stehen,
+  angeschnitten: Von selbst läuft nichts. Verschiebt der Browser den Rollstand, weil oben etwas wächst,
+  bleibt sie, wie sie ist. Mit Tastaturfokus darin steht sie ganz da.
+  - **Das Viertel für Festes zählt sie nicht mit** (`measureFestes`), denn sie weicht. Solange sie
+    dasteht, nimmt Festes mit ihr bei 390×844 27 % (Hand) und 28 % (Handschuh). Was dem Inhalt
+    mindestens bleibt, hält `FUER_DEN_INHALT` (`e2e/lebenslinie-rahmen.spec.ts`), am Anfang, gerollt und
+    gerollt mit Alarm: 390 Hand 72, 78, 67 %, Handschuh 71, 80, 61 %; 360 Hand 68, 76, 62 %; quer Hand
+    54, 67, 52 %, Handschuh 40, 58, 40 %. Übungsband, Alarme und Uhr weichen nie.
   - Eine gesperrte Haupttaste steht am Handy samt Grund oben unter „Mehr“, der Grund bräuchte eine
     zweite Zeile.
   - Was auf einer Seite selbst an der Kopfhöhe klebt, rechnet `--ll-ort-sicht` dazu, ein Fokusabstand
-    `--ll-ort-weg` (`Rahmen.css`, `index.css`).
+    `--ll-ort-weg` (`Rahmen.css`, `index.css`). Beide ändern sich nur, wenn sie ganz weg ist oder
+    wieder vorkommt: Je Rollschritt rechnete eine lange Tabelle den Stil der ganzen Seite neu. Auf
+    halbem Weg klebt darunter alles unter ihrer ganzen Höhe; der Seitenkopf deckt die
+    Luft dazwischen zu.
 - **Was unten klebt, steht über Zeitlinie und Bereichen:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
