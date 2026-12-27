@@ -76,9 +76,9 @@ describe('Der Platz über der Bildschirmtastatur', () => {
   it('meldet, wenn über ihr zu wenig Höhe bleibt, und nimmt es zurück', () => {
     render(<Platz />);
     focus(text());
-    show(innerHeight - 329);
+    show(innerHeight - 379);
     expect(screen.getByTestId('bahn')).toHaveAttribute('data-tastatur', 'eng');
-    show(innerHeight - 330);
+    show(innerHeight - 380);
     expect(screen.getByTestId('bahn')).toHaveAttribute('data-tastatur', '');
   });
 

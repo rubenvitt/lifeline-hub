@@ -270,6 +270,10 @@ const adresse = () => screen.getByTestId('adresse').textContent;
 const name = (text: string) => screen.findByRole('button', { name: text });
 const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
 const kopf = () => document.querySelector('.ll-kraefte-kopf')!;
+/** Der Fuß des Formulars, in dem `form` sucht. */
+const fussVon = (form: ReturnType<typeof within>) =>
+  form.getAllByRole('button').at(-1)!.closest('.ll-akte-fuss')!;
+const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
 const offenes = () => screen.queryByRole('region', { name: /^Offen/ })!;
 const offeneZeilen = () =>
   within(offenes())
@@ -1555,7 +1559,12 @@ describe('Rückmeldung im Seitenplatz', () => {
     await userEvent.type(zeit, dayjs.utc().add(3, 'day').format('DD.MM.YYYY HH:mm'));
     fireEvent.click(eintragen(form));
     expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
-    expect(form.getByText(/in der Zukunft/)).toBeInTheDocument();
+    expect(zeit).toHaveAccessibleDescription(/Zeit liegt .* in der Zukunft/);
+    // Das Feld kann außer Sicht sein: Der Grund steht auch bei der Taste, und „Ansehen“ führt hin.
+    expect(fussVon(form)).toHaveTextContent('Zeit liegt in der Zukunft');
+    expect(fussVon(form)).toHaveTextContent(ENDGUELTIG);
+    await userEvent.click(form.getByRole('button', { name: 'Ansehen' }));
+    expect(zeit).toHaveFocus();
     await waitFor(() => {
       fireEvent.click(form.getByRole('button', { name: 'Trotzdem eintragen' }));
       expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
@@ -1596,6 +1605,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     // Am Feld und, in einer Zeile, bei der Taste.
     expect(wortlaut(form)).toHaveAccessibleDescription(/Text fehlt/);
     expect(form.getAllByText('Text fehlt')).toHaveLength(2);
+    expect(fussVon(form)).toHaveTextContent(/^Text fehltwird .*Lässt sich nicht zurücknehmen\./);
     await userEvent.type(wortlaut(form), 'ok');
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
@@ -1678,6 +1688,8 @@ describe('Eintreffen im Seitenplatz', () => {
     await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
     fireEvent.click(eintragen(form));
     expect(await form.findByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
+    expect(fussVon(form)).toHaveTextContent(/^Nicht eingetragenwird 1 Einheit im Einsatz/);
+    expect(fussVon(form)).toHaveTextContent(ENDGUELTIG);
     vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
     fireEvent.click(eintragen(form));
     expect(

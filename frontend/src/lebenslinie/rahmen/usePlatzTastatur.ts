@@ -3,7 +3,7 @@ import { useEffect, type RefObject } from 'react';
 const TEXTFELD =
   'textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
 /** Darunter passen Kopf, Feld mit Grund und Fuß mit Handschuh nicht mehr übereinander. */
-const ENG = 330;
+const ENG = 380;
 
 /**
  * Am Handy schiebt sich die Bildschirmtastatur über den Platz statt der Seite: Er endet dann über ihr,

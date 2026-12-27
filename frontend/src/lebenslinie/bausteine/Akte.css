@@ -184,11 +184,38 @@
   display: none;
 }
 
+/* Meldung und Folge bleiben beide; der Rand gibt her, was dem Feld sonst fehlt. */
+[data-tastatur='eng'] .ll-akte[data-handy] > .ll-akte-fuss {
+  --ll-fuss-unten: 4px;
+
+  row-gap: 4px;
+  padding-block-start: 4px;
+}
+
+/* Mit Handschuh und Alarm reicht auch das nicht. Der Grund steht dann schon über dem Fuß, am Feld, in dem
+   jemand tippt; „Ansehen“ und die Folge bleiben. */
+.ll[data-hand='handschuh']
+  [data-tastatur='eng']
+  .ll-akte[data-handy]:has(> .ll-akte-inhalt [aria-invalid='true']:focus)
+  .ll-akte-ablehnung {
+  display: none;
+}
+
 /* Quer steht die Lage neben dem Titel und der Fuß neben dem Inhalt, unten rechts beim Daumen: Höhe
    fehlt, Breite nicht. */
 @media (max-height: 500px) and (min-width: 600px) {
-  [data-tastatur] .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge:not(.ll-akte-ablehnung) {
+  /* Über der Tastatur bleiben kaum 130 px: Von der Folge steht dort nur, dass es endgültig ist, und in
+     der breiteren Spalte braucht die Haupttaste weniger Zeilen. */
+  [data-tastatur] .ll-akte[data-handy] > .ll-akte-fuss {
+    width: 20em;
+  }
+
+  [data-tastatur] .ll-akte[data-handy] .ll-akte-folge > .ll-akte-folge-ganz {
     display: none;
+  }
+
+  [data-tastatur] .ll-akte[data-handy] .ll-akte-folge > .ll-akte-folge-kurz {
+    display: block;
   }
 
   .ll-akte[data-handy] {
@@ -218,27 +245,21 @@
 
   .ll-akte[data-handy] > .ll-akte-fuss {
     grid-area: fuss;
-    flex-flow: column nowrap;
-    justify-content: flex-end;
-    width: 13em;
+    align-content: flex-end;
+    /* „Lässt sich nicht zurücknehmen“ in einer Zeile. */
+    width: 14.5em;
     overflow-y: auto;
     border-block-start: 0;
     border-inline-start: 1px solid var(--ll-fuge);
   }
 
-  .ll-akte[data-handy] > .ll-akte-fuss .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste,
-  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge {
-    flex: none;
-    align-self: stretch;
-  }
-
-  /* „Ansehen“ steht über der Haupttaste: Sie bleibt, wo sie war. */
-  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge {
-    order: -2;
-  }
-
-  .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-ansehen > .ll-taste-platz > .ll-taste {
-    order: -1;
+  /* Neben der Haupttaste ist nur so viel Platz, wie das Wort braucht. */
+  .ll-akte[data-handy]
+    > .ll-akte-fuss
+    > .ll-akte-ansehen
+    > .ll-taste-platz:not([data-zustand='gesperrt'])
+    > .ll-taste {
+    flex: 0 0 auto;
   }
 }
 

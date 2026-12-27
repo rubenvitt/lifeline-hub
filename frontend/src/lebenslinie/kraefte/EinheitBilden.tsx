@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError, fehlerText, isVeraltet } from '../../api/client';
 import { EINHEIT_NAME_MAX } from '../../api/eingabegrenzen';
 import { bildeEinheit, createEinheitAusVorlage, loadEinheitAusVorlage } from '../../api/einheiten';
@@ -40,7 +40,6 @@ import {
   Wahl,
   Zustandszeile,
 } from '../bausteine';
-import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteTeil } from './AkteTeil';
 import {
@@ -56,7 +55,13 @@ import {
   zeilenGrund,
   type BildenZeile,
 } from './bildenKern';
-import { FormularFuss, FormularMeldung, kurzText, ZWEI_ZEILEN } from './FormularFuss';
+import {
+  FormularFuss,
+  FormularMeldung,
+  kurzText,
+  useIsFussKnapp,
+  ZWEI_ZEILEN,
+} from './FormularFuss';
 import { readFrisch } from './readFrisch';
 import { BildungUngewiss, NichtGesendet, useBilden, type Bildungen } from './useBilden';
 import { useFormular } from './useFormular';
@@ -119,7 +124,7 @@ export function EinheitBilden({
   const reload = useReload(einsatzId);
   const { konventionen } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
-  const { isHandy = false } = use(PlatzLageContext);
+  const isFussKnapp = useIsFussKnapp();
   const { begin, verwerfen } = useAkteEntwurf();
   const { ungewisse, findNeue, drop, exclude, bilde, isGeladen } = useBilden(einsatzId, bildungen);
   /** Von wann die Einheiten vom Server sind. */
@@ -175,8 +180,13 @@ export function EinheitBilden({
     ? reconcileGueltig(vorschau, reconcileWahl(rohWahl, vorschau))
     : { wahl: rohWahl, verloren: [] };
 
+  /**
+   * Jede Änderung. Die Gründe an den übrigen Zeilen bleiben, solange sich dort noch etwas entscheiden
+   * lässt; was gar nicht mehr mitkommen kann, hält auch das nächste Senden nicht auf.
+   */
   const change = () => {
     setAblehnung(undefined);
+    setGruende((alt) => new Map([...alt].filter(([key]) => waehlbar.has(key))));
     if (gebildet === undefined) return;
     setGebildet(undefined);
     isZu.current = false;
@@ -186,15 +196,15 @@ export function EinheitBilden({
     setNameFehler(undefined);
     change();
   };
-  const setZeile = (zeile: BildenZeile, an: boolean) => {
-    setRohWahl((alt) => zeile.set(alt, an));
-    setGruende((alt) => new Map([...alt].filter(([key]) => key !== zeile.key)));
+  const changeZeilen = (zeilen: readonly BildenZeile[], an: boolean) => {
+    setRohWahl((alt) => zeilen.reduce((w, z) => z.set(w, an), alt));
+    const geaendert = new Set(zeilen.filter((z) => z.an !== an).map((z) => z.key));
+    setGruende((alt) => new Map([...alt].filter(([key]) => !geaendert.has(key))));
     change();
   };
   const setZeilen = (zeilen: readonly BildenZeile[], an: boolean) => {
     begin();
-    setRohWahl((alt) => zeilen.reduce((w, z) => z.set(w, an), alt));
-    change();
+    changeZeilen(zeilen, an);
   };
   /** Der Vorschlag kommt mit der Wahl der Vorlage und ändert sich danach nicht von selbst. */
   const [vorschlag, setVorschlag] = useState('');
@@ -222,6 +232,11 @@ export function EinheitBilden({
   const personal = lage.personalZustand === 'daten' ? lage.roh.personal : null;
   const mitkommende = vorschau ? findMitkommende(vorschau, wahl, personal, einheiten) : [];
   const gruppen = vorschau && buildGruppen(vorschau, wahl, mitkommende, einheiten);
+  const waehlbareZeilen = gruppen
+    ? [...gruppen.kommtMit.flatMap((k) => k.zeilen), ...gruppen.personen, ...gruppen.woanders]
+    : [];
+  const zeilen = [...waehlbareZeilen, ...(gruppen?.gehtNicht ?? [])];
+  const waehlbar = new Set(waehlbareZeilen.map((z) => z.key));
 
   const sachen = [
     ...(ueberId === null ? [] : [einheitWeg(ueberId)]),
@@ -297,14 +312,6 @@ export function EinheitBilden({
     const eingabe =
       vorschau &&
       buildAnfrage({ vorlageId: vorlageId!, name: neuerName, abschnittId, vorschau, wahl });
-    const zeilen = gruppen
-      ? [
-          ...gruppen.kommtMit.flatMap((k) => k.zeilen),
-          ...gruppen.personen,
-          ...gruppen.woanders,
-          ...gruppen.gehtNicht,
-        ]
-      : [];
     const namen = new Map(zeilen.map((z) => [z.key, z.name]));
     setGesendet(namen);
     const send = async (): Promise<{ id: number; antwort?: AusVorlageErgebnis }> => {
@@ -371,16 +378,7 @@ export function EinheitBilden({
   const typName = typen.data?.find((t) => t.id === getippt.typ)?.label;
   const ohneVorlageText = (typ?: string) =>
     `${typ ?? (ueberId === null ? 'Einheit' : 'Untereinheit')} bilden`;
-  const gezeigt = new Set(
-    gruppen
-      ? [
-          ...gruppen.kommtMit.flatMap((k) => k.zeilen),
-          ...gruppen.personen,
-          ...gruppen.woanders,
-          ...gruppen.gehtNicht,
-        ].map((z) => z.key)
-      : [],
-  );
+  const gezeigt = new Set(zeilen.map((z) => z.key));
   const verwaist = [...gruende].filter(([key]) => !gezeigt.has(key));
 
   const renderZeilen = (zeilen: readonly BildenZeile[]) => (
@@ -394,7 +392,7 @@ export function EinheitBilden({
           gesperrt={z.fest}
           laeuft={laeuft}
           fehler={gruende.has(z.key) ? zeilenGrund(gruende.get(z.key)!, z) : undefined}
-          onWert={(an) => setZeile(z, an)}
+          onWert={(an) => changeZeilen([z], an)}
         />
       ))}
     </div>
@@ -405,13 +403,18 @@ export function EinheitBilden({
 
   const folgen = isVorlageFehlt ? [] : bildenFolgen(vorschau, wahl, mitkommende);
   const folgeText = [...folgen, ENDGUELTIG].join(' ');
-  // Neben der Tafel und mit der Maus ist Platz: Dort stehen alle Folgen bei der Taste.
-  const hatMehrFolgen = (isHandy || hand === 'handschuh') && folgeText.length > ZWEI_ZEILEN;
-  const meldung = ablehnung
-    ? gruende.size > 0
-      ? `Nichts gebildet: ${anzahl(gruende.size, 'Grund', 'Gründe')}`
-      : kurzText(ablehnung)
-    : (nameFehler ?? (verloren.length > 0 ? `Kommt nicht mehr mit: ${verloren.length}` : null));
+  // Die Meldung folgt dem, was noch offen ist, nicht der letzten Ablehnung: Deren Satz geht mit der ersten
+  // Änderung.
+  const meldung =
+    gruende.size > 0
+      ? `Nichts gebildet: ${anzahl(gruende.size + (nameFehler ? 1 : 0), 'Grund', 'Gründe')}`
+      : ablehnung
+        ? kurzText(ablehnung)
+        : (nameFehler ?? (verloren.length > 0 ? `Kommt nicht mehr mit: ${verloren.length}` : null));
+  const isFolgeLang = isFussKnapp && folgeText.length > ZWEI_ZEILEN;
+  // Neben der Tafel und mit der Maus ist Platz: Dort stehen alle Folgen bei der Taste. Der ETB-Eintrag
+  // allein, immer der letzte Satz, braucht keinen eigenen Teil.
+  const hatMehrFolgen = isFolgeLang || (isFussKnapp && meldung !== null && folgen.length > 1);
 
   return (
     <Akte
@@ -423,7 +426,7 @@ export function EinheitBilden({
           flaeche={flaeche}
           meldung={meldung}
           folge={
-            isVorlageFehlt ? null : hatMehrFolgen ? `Ändert auch anderes. ${ENDGUELTIG}` : folgeText
+            isVorlageFehlt ? null : isFolgeLang ? `Ändert auch anderes. ${ENDGUELTIG}` : folgeText
           }
           hatMehrFolgen={hatMehrFolgen}
         >

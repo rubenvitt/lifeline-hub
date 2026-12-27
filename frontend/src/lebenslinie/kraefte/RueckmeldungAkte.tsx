@@ -214,6 +214,8 @@ function RueckmeldungFormular({
   /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
   const isWartend = laeuft || isUnterwegs;
   const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
+  // Der Fokus bleibt dabei an der Taste, denn ihr zweiter Druck bestätigt. Das Feld kann außer Sicht sein.
+  const nachfrage = zukunft.bereit ? 'Zeit liegt in der Zukunft' : null;
   return (
     <Akte
       titel={`Rückmeldung ${name}`}
@@ -221,7 +223,7 @@ function RueckmeldungFormular({
       fuss={
         <FormularFuss
           flaeche={flaeche}
-          meldung={ablehnung ? kurzText(ablehnung) : fehlt?.grund}
+          meldung={ablehnung ? kurzText(ablehnung) : (fehlt?.grund ?? nachfrage)}
           folge={rueckmeldungFolge({
             isSpiegel: istSpiegel(einsatz),
             isOffline,

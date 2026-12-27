@@ -270,15 +270,19 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - `ersetztHaupt` an der `Akte` nimmt die Haupttaste der Ortszeile weg, wenn das Formular dieselbe ist
     („Einheit bilden“), in jeder Breite.
 - **Der Fuß eines Formulars nimmt höchstens ein Drittel der Akte**, auch nach einer Ablehnung und mit
-  Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung oder die Folge,
-  die Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. Der ganze Satz steht zuoberst im Formular
-  (`FormularMeldung`), jeder Grund an seiner Stelle (`aria-invalid` oder `data-fehler`); „Ansehen“ geht
-  sie der Reihe nach durch und öffnet Klappen. Eine lange Folge steht am Handy und mit Handschuh als Teil
-  im Formular, mit der Maus daneben ganz bei der Taste.
+  Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung, die Folge, die
+  Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. **Die Meldung verdrängt die Folge nie:** Solange
+  die Taste sendet, steht dort mindestens „Lässt sich nicht zurücknehmen“ (`ENDGUELTIG`), am Handy und mit
+  Handschuh neben einer Meldung nur das, mit Maus und Tablet die ganze Folge. Was der Fuß kürzt, steht als
+  Teil im Formular (`data-folgen`).
+- **Die Meldung folgt den Gründen, die noch offen sind**, nicht der letzten Ablehnung: Wer einen behebt,
+  liest einen weniger. Der ganze Satz steht zuoberst im Formular (`FormularMeldung`), jeder Grund an seiner
+  Stelle (`aria-invalid` oder `data-fehler`); „Ansehen“ geht sie der Reihe nach durch, dann den Satz,
+  zuletzt die Folgen, und öffnet Klappen.
 - **Die Bildschirmtastatur verkleinert am Handy den Platz, nicht die Seite** (`rahmen/usePlatzTastatur.ts`):
   Er endet über ihr, mit Feld, Grund und Haupttaste. Größer wird der Versatz nur, solange ein Textfeld
   den Fokus hat, kleiner immer, sonst rückte die Taste unter dem Finger weg. `data-tastatur` lässt die Lage
-  im Kopf der Akte weichen, mit dem Wert `eng` (unter 330 px: quer, oder mit Handschuh und Alarm) ihren
+  im Kopf der Akte weichen, mit dem Wert `eng` (unter 380 px: quer, oder mit Handschuh und Alarm) ihren
   ganzen Kopf. Am Tablet gilt das nicht.
 - **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
   Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt

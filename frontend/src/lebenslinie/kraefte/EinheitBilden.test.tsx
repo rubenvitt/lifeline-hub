@@ -445,6 +445,90 @@ describe('Lehnt der Server ab', () => {
     await waitFor(() => expect(document.activeElement).toHaveTextContent('83-1, außer Dienst'));
   });
 
+  const ansehen = async () =>
+    userEvent.click(within(await formular()).getByRole('button', { name: 'Ansehen' }));
+  const lehneZweiAb = () =>
+    lehneAb('units/from-template', '2 Kräfte lassen sich nicht mitnehmen', 'post', {
+      zeilen: [
+        { art: 'fahrzeug', id: 101, grund: 'in «Betreuungsgruppe»' },
+        { art: 'fahrzeug', id: 102, grund: 'in «Logistiktrupp»' },
+      ],
+    });
+
+  it.each([
+    ['unverändert ist', () => undefined],
+    [
+      'ausbleibt',
+      () =>
+        server.use(
+          http.get(`${API}/units/from-template/:id`, () =>
+            HttpResponse.json({ error: 'x' }, { status: 503 }),
+          ),
+        ),
+    ],
+  ])('folgt der Fuß den offenen Gründen, auch wenn die Vorschau %s', async (_, stelle) => {
+    await mitVorlage();
+    stelle();
+    lehneZweiAb();
+    await bildeJetzt();
+    await waitFor(async () => expect(await fuss()).toHaveTextContent('Nichts gebildet: 2 Gründe'));
+    await ansehen();
+    expect(await kasten('11-1')).toHaveFocus();
+    await userEvent.click(await kasten('11-1'));
+    expect(await fuss()).toHaveTextContent('Nichts gebildet: 1 Grund');
+    await ansehen();
+    expect(await kasten('83-1')).toHaveFocus();
+    // Was mit den Gründen nichts zu tun hat, nimmt sie nicht mit.
+    await tippe('Zug Nord');
+    expect(await fuss()).toHaveTextContent('Nichts gebildet: 1 Grund');
+    await userEvent.click(await kasten('83-1'));
+    expect(await fuss()).not.toHaveTextContent('Nichts gebildet');
+    expect(within(await formular()).queryByRole('button', { name: 'Ansehen' })).toBeNull();
+    expect(await fuss()).toHaveTextContent('Ein ETB-Eintrag. Lässt sich nicht zurücknehmen.');
+  });
+
+  it('zählt der Fuß einen fehlenden Namen zu den Gründen, und „Ansehen“ findet beide', async () => {
+    await mitVorlage();
+    lehneAb('units/from-template', '1 Kraft lässt sich nicht mitnehmen', 'post', {
+      zeilen: [{ art: 'fahrzeug', id: 102, grund: 'in «Logistiktrupp»' }],
+    });
+    await bildeJetzt();
+    await waitFor(async () => expect(await fuss()).toHaveTextContent('1 Grund'));
+    await userEvent.clear(await nameFeld());
+    await bildeJetzt();
+    expect(await fuss()).toHaveTextContent('Nichts gebildet: 2 Gründe');
+    await ansehen();
+    expect(await nameFeld()).toHaveFocus();
+    await ansehen();
+    expect(await kasten('83-1')).toHaveFocus();
+  });
+
+  it('zählt der Fuß nicht mehr, was gar nicht mehr mitkommen kann', async () => {
+    await mitVorlage();
+    stand.vorschauen = [vorschau()];
+    stand.vorschauen[0].knoten[0].fahrzeuge = [];
+    stand.vorschauen[0].knoten[1].fahrzeuge[0] = vorschauFahrzeug(102, '83-1', {
+      zustand: 'ausser_dienst',
+    });
+    lehneZweiAb();
+    await bildeJetzt();
+    await waitFor(async () => expect(await fuss()).toHaveTextContent('2 Gründe'));
+    await tippe('Zug Nord');
+    expect(await fuss()).not.toHaveTextContent('Nichts gebildet');
+    expect(await fuss()).toHaveTextContent('Kommt nicht mehr mit: 1');
+  });
+
+  it('nimmt „keine“ die Gründe der abgewählten Zeilen mit', async () => {
+    stand.vorschauen[0].knoten[1].fahrzeuge.push(vorschauFahrzeug(103, '83-2'));
+    await mitVorlage();
+    lehneZweiAb();
+    await bildeJetzt();
+    await waitFor(async () => expect(await fuss()).toHaveTextContent('2 Gründe'));
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'keine' }));
+    expect(await kasten('83-1')).not.toBeInvalid();
+    expect(await fuss()).not.toHaveTextContent('Nichts gebildet');
+  });
+
   it('nennt es eine geänderte Vorlage so und zeigt sie neu', async () => {
     await mitVorlage();
     stand.vorschauen = [vorschau({ stand: 'a2', knoten: [vorschau().knoten[0]] })];
@@ -537,6 +621,8 @@ describe('Ändert jemand etwas, während das Formular offen steht', () => {
     );
     expect(await fuss()).toHaveTextContent('Kommt nicht mehr mit: 1');
     expect(await hauptText()).toBe('Zug mit 1 Untereinheit und 1 Fahrzeug bilden');
+    // Gesendet werden kann trotzdem: Was der Druck bewirkt und dass er endgültig ist, bleibt daneben.
+    expect(await fuss()).toHaveTextContent('Ein ETB-Eintrag. Lässt sich nicht zurücknehmen.');
     // Wer es doch will, wählt es ausdrücklich.
     await userEvent.click(await kasten('83-1'));
     expect(await formular()).not.toHaveTextContent('Kommt nicht mehr mit');

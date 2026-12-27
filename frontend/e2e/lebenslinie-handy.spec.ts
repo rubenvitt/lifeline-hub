@@ -216,6 +216,15 @@ const expectFussKlein = async (page: Page, s: Schirm, name: string) => {
   if (isQuer(s)) expect.soft(mass.inhalt, name).toBeGreaterThanOrEqual(s.hoehe * 0.4);
   else expect.soft(mass.fuss, name).toBeLessThanOrEqual(mass.akte / 3);
 };
+/** Neben der Meldung: Der Druck auf die Haupttaste sendet, also steht dabei, dass er endgültig ist. */
+const expectEndgueltig = async (page: Page) => {
+  const satz = fussVon(page)
+    .getByText(/Lässt sich nicht zurücknehmen\.$/)
+    .filter({ visible: true });
+  await expect(satz).toHaveCount(1);
+  await expectGanzImBild(satz, 1);
+  await expectGanzImBild(hauptVon(page), 1);
+};
 const fussVon = (page: Page) => akteVon(page).locator('.ll-akte-fuss');
 const hauptVon = (page: Page) => fussVon(page).locator('.ll-taste-haupt');
 /** Mit allem, was die Vorlage hat, und zwei Zeilen, die der Server ablehnt. */
@@ -270,6 +279,7 @@ for (const s of FORMULARE)
     await expect(fussVon(page)).toContainText('Nichts gebildet: 2 Gründe');
     await expect(akte.getByRole('alert').first()).toContainText('Nicht alles kann mitkommen');
     await expectFussKlein(page, s, 'abgelehnt');
+    await expectEndgueltig(page);
     const zeile = (name: string) => akte.getByRole('checkbox', { name });
     const ansehen = fussVon(page).getByRole('button', { name: 'Ansehen' });
     for (const ziel of [zeile(vorlage.fahrzeuge.rtw1), zeile(vorlage.fahrzeuge.rtw2)]) {
@@ -281,6 +291,15 @@ for (const s of FORMULARE)
     await ansehen.click();
     await expect(akte.getByText('Nicht alles kann mitkommen')).toBeInViewport({ ratio: 0.9 });
     await messe(page, s, 'Einheit bilden, abgelehnt');
+
+    // Der Fuß folgt dem, was noch offen ist.
+    await zeile(vorlage.fahrzeuge.rtw1).click();
+    await expect(fussVon(page)).toContainText('Nichts gebildet: 1 Grund');
+    await ansehen.click();
+    await expect(zeile(vorlage.fahrzeuge.rtw2)).toBeFocused();
+    await zeile(vorlage.fahrzeuge.rtw2).click();
+    await expect(fussVon(page)).not.toContainText('Nichts gebildet');
+    await expectEndgueltig(page);
   });
 
 for (const s of FORMULARE)
@@ -296,6 +315,7 @@ for (const s of FORMULARE)
     const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
     await expect(wortlaut).toBeFocused();
     await expectFussKlein(page, s, 'Rückmeldung ohne Text');
+    await expectEndgueltig(page);
     await messe(page, s, 'Rückmeldung ohne Text');
 
     await open(page, s, `?einheit=${trupp}`);
@@ -434,6 +454,7 @@ for (const { s, tastatur, mitAlarm = false } of [
       (await kasten(page.locator('.ll-rahmen-oben'))).unten - 1,
     );
     expect((await kasten(hauptVon(page))).unten).toBeLessThanOrEqual(kante + 1);
+    await expectEndgueltig(page);
     if (mitAlarm) await expect(alarm).toBeInViewport({ ratio: 0.9 });
     // Eine Taste, die den Fokus nimmt, rückt nicht unter dem Finger weg.
     const mitTastatur = (await stand()).haupt;
