@@ -11,6 +11,7 @@ import {
 } from '../../api/einsatzMaterial';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
+  Einheit,
   EinsatzFahrzeug,
   EinsatzMaterial,
   MaterialArt,
@@ -19,6 +20,7 @@ import type {
 import {
   ortPatch,
   ortSpalten,
+  ortText,
   ortVon,
   toOrtValue,
   type MaterialOrtRef,
@@ -116,6 +118,18 @@ export function useMaterial({
     const fahrzeuge = queryClient.getQueryData<EinsatzFahrzeug[]>(einsatzKeys.fahrzeuge(einsatzId));
     return fahrzeuge?.find((f) => f.id === ort.id)?.einheit_id ?? null;
   };
+  /** Wo der Posten nach der Antwort des Servers liegt: Das nennt die Quittung, nicht das gewählte Ziel. */
+  const ortNach = (antwort: EinsatzMaterial) =>
+    ortText(ortVon(antwort), {
+      einheit: (id) =>
+        queryClient
+          .getQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId))
+          ?.find((e) => e.id === id)?.name,
+      fahrzeug: (id) =>
+        queryClient
+          .getQueryData<EinsatzFahrzeug[]>(einsatzKeys.fahrzeuge(einsatzId))
+          ?.find((f) => f.id === id)?.funkrufname,
+    });
   /** Woran ein Schritt am Posten etwas ändert, auch an der Einheit, der er ihn nimmt. */
   const sachenVon = (p: EinsatzMaterial) => {
     const von = einheitVon(ortVon(p));
@@ -182,17 +196,18 @@ export function useMaterial({
       }
     });
 
-  /** Legt den ganzen Posten an einen Ort; `zielText` nennt ihn in der Quittung. */
-  const setOrt = async (p: EinsatzMaterial, ziel: MaterialOrtRef | null, zielText: string) => {
+  /** Legt den ganzen Posten an einen Ort. */
+  const setOrt = async (p: EinsatzMaterial, ziel: MaterialOrtRef | null) => {
     const von = ortVon(p);
     const move = (nach: MaterialOrtRef | null, gesehen: MaterialOrtRef | null) =>
       updateDisposition(einsatzId, p.id, ortPatch(nach, gesehen) ?? {}, {
         erwartet: { ort: ortSpalten(gesehen) },
       });
-    const text = `${p.bezeichnung} → ${zielText}`;
+    let text: string;
     try {
       const antwort = await move(ziel, von);
       set(antwort);
+      text = `${p.bezeichnung} → ${ortNach(antwort)}`;
       if (!isDort(antwort, ziel)) return melde({ text });
     } catch (e) {
       await check(
@@ -224,9 +239,9 @@ export function useMaterial({
     gruende,
     setStatus,
     loese: (p: EinsatzMaterial) =>
-      tu(p, 'ort', `${p.bezeichnung} nicht gelöst`, () => setOrt(p, null, 'ohne Ort')),
+      tu(p, 'ort', `${p.bezeichnung} nicht gelöst`, () => setOrt(p, null)),
     /** Holt den Posten oder einen Teil davon an einen Ort der Einheit. */
-    zuordnen: (p: EinsatzMaterial, menge: number, { ort, text }: MaterialZiel) => {
+    zuordnen: (p: EinsatzMaterial, menge: number, { ort }: MaterialZiel) => {
       // Ein Teil ist nicht der Posten: Was an ihm oder für eine andere Einheit scheiterte, bleibt stehen.
       const teil = `${sacheVon(p, 'ort')}-teil-${einheitId}`;
       const isGanz = menge === p.menge;
@@ -237,19 +252,20 @@ export function useMaterial({
         betrifft: () => betrifft,
         send: async () => {
           if (isGanz) {
-            await setOrt(p, ort, text);
+            await setOrt(p, ort);
             betrifft = [...betrifft, teil];
             return;
           }
-          set(...(await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)))));
-          melde({ text: `${menge} ${p.bezeichnung} → ${text}` });
+          const antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)));
+          set(...antwort);
+          melde({ text: `${menge} ${p.bezeichnung} → ${ortNach(antwort[1])}` });
         },
         scheitert: `${p.bezeichnung} nicht zugeordnet`,
       });
     },
     create: (
       { bezeichnung, art, menge }: { bezeichnung: string; art: MaterialArt; menge: number },
-      { ort, text }: MaterialZiel,
+      { ort }: MaterialZiel,
     ) => {
       const sache = `${weg}-neu-${bezeichnung}`;
       return run({
@@ -257,13 +273,12 @@ export function useMaterial({
         sachen: [weg],
         betrifft: () => [sache],
         send: async () => {
-          set(
-            await disponiereAdhoc(einsatzId, { bezeichnung }, menge, {
-              art,
-              ort: ortPatch(ort, null) ?? undefined,
-            }),
-          );
-          melde({ text: `${bezeichnung} → ${text}` });
+          const neu = await disponiereAdhoc(einsatzId, { bezeichnung }, menge, {
+            art,
+            ort: ortPatch(ort, null) ?? undefined,
+          });
+          set(neu);
+          melde({ text: `${bezeichnung} → ${ortNach(neu)}` });
         },
         scheitert: `${bezeichnung} nicht angelegt`,
       });

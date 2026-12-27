@@ -730,6 +730,23 @@ describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
   });
 
+  it('nennt die Quittung den Ort, den der Server meldet', async () => {
+    renderSeite();
+    const a = await akte();
+    await klappe('Material', a);
+    await druecke('Material zuordnen', a);
+    await druecke(/^Zelt/, a);
+    server.use(
+      http.patch(`${API}/material/43`, () => {
+        stand.material = stand.material.map((m) => (m.id === 43 ? { ...m, einheit_id: 2 } : m));
+        return HttpResponse.json(stand.material.find((m) => m.id === 43));
+      }),
+    );
+    await userEvent.click(await within(a).findByRole('radio', { name: 'San-Zug' }));
+    await ohneRueckweg('Zelt → Betreuungsgruppe');
+    expect(quittung()).not.toHaveTextContent('San-Zug');
+  });
+
   it('geht weg am gelösten Fahrzeug, sobald es in einem Raum steht', async () => {
     renderSeite();
     const a = await akte();
