@@ -586,10 +586,13 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   );
 
   const isAufgeloesteBekannt = beendete.einheiten.data !== undefined;
+  // Die Akte steht mit der Tafel zugleich da, sonst rückte sie mit jeder Liste, die noch kommt.
   const akteZustand: AbrufZustand =
-    einheitenZustand === 'daten' && !isAufgeloesteBekannt
-      ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
-      : einheitenZustand;
+    isLadend && einheitenZustand === 'daten'
+      ? 'laden'
+      : einheitenZustand === 'daten' && !isAufgeloesteBekannt
+        ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
+        : einheitenZustand;
   const openRueckmeldung = (id: number) => adresse.open(`?rueckmeldung=${id}`);
   const openEintreffen = (id: number) => adresse.open(`?eintreffen=${id}`);
   // Das Eintreffen wird ohne Netz nicht vorgemerkt, anders als die Rückmeldung.
@@ -791,7 +794,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 key={`einheit-${gewaehlt}`}
                 einsatzId={einsatzId}
                 einheitId={gewaehlt}
-                zeile={offene}
+                zeile={steht ? offene : undefined}
                 aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)}
                 abschnitt={
                   (zielwahlVon === null

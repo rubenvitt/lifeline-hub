@@ -123,7 +123,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     - Was zu tun ist, steht am Handy, auch quer, und mit Handschuh in einer Zeile, der Rest hinter
       „3 weitere“.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
-    höchstens zwei Sekunden auf das, was neben den Einheiten lädt. Danach sagt nur die Stelle „lädt“,
+    höchstens zwei Sekunden auf das, was neben den Einheiten lädt, die Akte mit ihr. Danach sagt nur die Stelle „lädt“,
     die es betrifft, und Offenes hält den Platz des Gerippes; er schließt sich erst, wenn alles da und
     nichts offen ist. Fehlen die Einheiten selbst, auch beim Neuladen nach einem Fehler, steht das
     Gerippe. „Noch einmal laden“ einer anderen Liste rückt nichts: Ihre Zeile bleibt mit „lädt“ und

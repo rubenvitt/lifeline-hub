@@ -373,6 +373,20 @@ describe('Eine Abfrage hängt', () => {
     expect(spalten()).toEqual(['Einheiten']);
   });
 
+  it('Personal: Eine geöffnete Akte wartet mit der Tafel zusammen, dann steht sie trotzdem', async () => {
+    vi.mocked(listeEinsatzPersonal).mockImplementation(nie);
+    renderSeite('kraefteuebersicht?einheit=1');
+    await waitFor(() =>
+      expect(screen.getByRole('complementary')).toHaveTextContent('Einheiten: lädt'),
+    );
+    await waitFor(() => expect(client.getQueryData(einsatzKeys.einheiten(7))).toBeDefined());
+    expect(screen.queryByRole('complementary', { name: 'San-Zug' })).toBeNull();
+    expect(await screen.findByRole('complementary', { name: 'San-Zug' }, { timeout: 4000 })).toBe(
+      screen.getByRole('complementary'),
+    );
+    expect(document.querySelector('.ll-kraefte-tafel')).not.toHaveAttribute('aria-busy', 'true');
+  });
+
   it('hält den Platz für Offenes frei und schließt ihn, wenn am Ende nichts offen ist', async () => {
     let antworte = () => {};
     vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));
