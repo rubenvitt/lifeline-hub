@@ -131,8 +131,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Der Server nimmt eine zweite Einheit gleichen Namens an und kennt keine `client_id`. Darum hält der
     Rahmen eine Bildung ohne Antwort (`useBilden.ts`), auch über Schließen und Seitenwechsel. Steht danach
     eine Einheit dieses Namens da, die vorher nicht da war, bietet das Formular sie an und sendet nicht;
-    sonst liest es vor jedem weiteren Senden frisch nach, und ohne neuen Stand sendet es nicht. Der
+    sonst liest es vor jedem weiteren Senden frisch nach, und ohne neuen Stand sendet es nicht. „Ist eine
+    andere“ nimmt nur diese eine aus: Die eigene kann noch kommen, der Vorbehalt bleibt. Sind die
+    Einheiten noch nie geladen, ist Bilden gesperrt, denn dann wüsste niemand, welche „vorher nicht da
+    war“. Es läuft eine Bildung zur Zeit im Einsatz, gleich an welcher Adresse das Formular steht. Der
     Hinweis bekommt den Fokus: Er steht oben, gedrückt wird unten.
+    Wer umhängt, schickt immer mit, bei welcher Einheit und auf welchem Fahrzeug die Kraft dastand, auch
+    „bei keiner“ (`null`): Gehört sie inzwischen jemandem, lehnt der Server ab, statt sie ihm zu nehmen.
+    Die Auswahl der Vorlage klappt mit der Wahl zu und behält den Fokus, damit Name und „Kommt mit“
+    ohne langes Rollen dastehen; was die Vorlage festlegt (Typ, Unterstellt), steht deshalb ganz unten. Eine Ablehnung öffnet die Klappe ihrer Zeile (`Klappe`, `stelle`).
   - **Verschieben hat einen Weg** (`useVerschieben.ts` über `kraefte/tafel/useUmgliedern`), ob aus der Liste
     der Akte, mit einem Tipp auf der Tafel oder gezogen; was wohin geht und warum nicht, sagt nur
     `verschiebeZiele.ts`. Während der Zielwahl steht die Liste im Platz der Akte, daneben sind alle Köpfe
@@ -153,8 +160,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
     Was offen ist (Rückwege, Hinweise, ungewisse Ausgaben), hält der Rahmen (`SchritteProvider`), die
     Seite liest es mit `useSchritte` und legt nichts daneben an: Es übersteht den Wechsel der Seite, auch
-    wenn die Antwort erst danach kommt oder ausbleibt, und endet mit Einsatzwechsel, Abmeldung und
-    Neuladen.
+    wenn die Antwort erst danach kommt oder ausbleibt, und endet mit dem Verlassen des Einsatzes,
+    Abmeldung und Neuladen.
     **Es gibt ihn nur, wo ein einziger Aufruf den ganzen Stand davor herstellt.** Sonst steht vor dem
     Schritt „Lässt sich nicht zurücknehmen.“ (`ENDGUELTIG`, `isFahrzeugEndgueltig` und
     `isPersonEndgueltig` in `zuordnen.ts`), danach nur die Quittung; ein halbes Zurücknehmen gibt es
@@ -169,13 +176,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     er ausließ oder offenblieb (`Vorbehalt`), steht in der Akte und bei geschlossener Akte am Block, bis es
     jemand schließt oder die Einheit wieder entlassen wird; während einer Zielwahl dort nur als Text, denn
     der Block ist dann das Ziel. „Ungewiss, ob zurückgenommen“ steht am Eintrag, gleich wo jemand drückte.
-    Als neu geladen zählt nur ein Abruf, der nach dem Scheitern begann (`useReload(…)(true)`).
+    Als neu geladen zählt nur ein Abruf, der nach dem Scheitern begann (`useReload(…)(true)`), und von
+    wann ein Stand ist, sagt nur `useServerStand` (`api/serverStand.ts`), nie `dataUpdatedAt`: Das hebt
+    auch jeder eigene Schritt, der seine Zeile am Gerät setzt.
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
     der Platz einer Einheit, ihr eigener Stand und jedes Fahrzeug; Entlassen belegt alle der Einheit. Die
     Menge hält der Rahmen (`useHoldQuittung`), also gilt sie weiter, wenn jemand die Seite verlässt und
-    zurückkommt; Rückmeldung und Eintreffen belegen darin ihre Adresse. Scheitert ein Schritt, gilt der
+    zurückkommt; Rückmeldung und Eintreffen belegen darin ihre Adresse, Bilden belegt `bilden`. Scheitert ein Schritt, gilt der
     Rückweg davor weiter. Taste und `run` (`useHandlung`) fragen dieselben `sachen` (`laeuftAn`): Keine
     Taste nimmt einen Druck an, den `run` ablehnte. Dazu gehört auch die Einheit, der ein Schritt jemanden
     nimmt, ebenso am Rückweg (`sachen`).
@@ -403,7 +412,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Öffnen räumt nur, was dastand (`openForm`) oder die Akte selbst zeigt; eine zweite desselben
     Formulars rückt nach. Die Schreibzeile hat ihren eigenen Weg.
     - Gelesen ist sie im Formular erst nach einer Sekunde, in der es vorn stand (`useFormular`): Hinter
-      den Alarmen und im verdeckten Fenster zählt die Zeit nicht.
+      den Alarmen und im verdeckten Fenster zählt die Zeit nicht, auch nicht, wenn der Wechsel zu einer
+      anderen Seite schon bestellt ist und nur ihr Laden die alte noch im Bild hält (`useBestellterWechsel`).
     - Nie stehen „eingetragen“ und „nicht eingetragen“ für denselben Vorgang nebeneinander: Ein Formular
       ruft `beginSenden` vor jedem Senden und `meldeErfolg` beim Gelingen.
     - Grenze: Beim Wechsel in einen anderen Einsatz und auf dem Weg aus dem Einsatz endet jede Ablehnung
