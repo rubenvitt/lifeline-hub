@@ -156,8 +156,11 @@ export interface PlatzAdresse {
    * Filtern. Eine volle Adresse gilt wörtlich. Wechselt der Filter, bevor `open` läuft (nach einem
    * Speichern), gilt der neue statt des genannten. Grenze: An einer Adresse ohne Nummer (`/neu`) nur
    * für die Akte, die gerade offen ist; eine andere solche behielte den genannten.
+   *
+   * `ersetzt` stellt sie an die Stelle der offenen Akte, etwa eines erledigten Formulars: „Zurück“
+   * führt dann vor dieses, nicht in ein leeres.
    */
-  open: (pfad: string) => void;
+  open: (pfad: string, optionen?: { ersetzt?: boolean }) => void;
   /**
    * Öffnet, was der Rahmen kennt (ein Alarm), wenn es eine Akte dieser Seite ist; sonst `false`,
    * und der Rahmen geht den gewöhnlichen Weg.
@@ -245,7 +248,7 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     return ziel;
   };
 
-  const open = (pfad: string) => {
+  const open: PlatzAdresse['open'] = (pfad, { ersetzt = false } = {}) => {
     const { location: hier, seite } = aktuell.current;
     const ziel = zielVon(pfad);
     const nach = adresse(ziel);
@@ -258,6 +261,11 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     const grundadresse = adresse(seite);
     const stand = standVon(hier);
     const vorige = stand?.platzVon === grundadresse ? stand.platzTiefe : undefined;
+    if (ersetzt) {
+      const neu = platzStand(grundadresse, { herkunft: stand?.platzHerkunft, tiefe: vorige });
+      navigate(ziel, { state: neu, replace: true });
+      return;
+    }
     const tiefe = herkunft === grundadresse ? 1 : vorige && vorige + 1;
     navigate(ziel, { state: platzStand(grundadresse, { herkunft, tiefe }) });
   };
