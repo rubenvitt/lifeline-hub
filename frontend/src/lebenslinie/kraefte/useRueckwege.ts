@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, isVeraltet } from '../../api/client';
-import type { Einheit, EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
+import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, EinsatzPersonal } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { useHoldQuittung, useIsBelegt, useQuittung, useWithdrawQuittung } from '../bausteine';
 
@@ -15,6 +15,10 @@ export const handWeg = (einheitId: number) => `stand-${einheitId}`;
 export const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
 /** Wer und was zur Einheit gehört und auf welchem Fahrzeug jemand sitzt. */
 export const besatzungWeg = (einheitId: number) => `besatzung-${einheitId}`;
+/** Was an Material bei einer Einheit und auf ihren Fahrzeugen liegt. */
+export const materialWeg = (einheitId: number) => `material-${einheitId}`;
+/** Ein Posten Material: sein Status, sein Ort, seine Menge. */
+export const postenWeg = (emId: number) => `posten-${emId}`;
 /** Der Platz einer Person. */
 export const personWeg = (epId: number) => `person-${epId}`;
 
@@ -34,6 +38,8 @@ export interface GezeigterStand {
   fahrzeug: ((id: number) => EinsatzFahrzeug | undefined) | null;
   /** `null`, solange das Personal nicht geladen ist. */
   person: ((id: number) => EinsatzPersonal | undefined) | null;
+  /** `null`, solange das Material nicht geladen oder nicht zu lesen ist. */
+  material: ((id: number) => EinsatzMaterial | undefined) | null;
 }
 
 interface NeuerRueckweg {

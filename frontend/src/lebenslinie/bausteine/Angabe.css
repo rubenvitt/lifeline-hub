@@ -13,6 +13,7 @@
 .ll-angabe-name {
   color: var(--ll-neben);
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .ll-angabe-platz {

@@ -7,7 +7,7 @@
   background: var(--ll-hoch);
 }
 
-.ll-zuordnen > :is(section, .ll-feld, .ll-wahl) {
+.ll-zuordnen > :is(section, ul, .ll-feld, .ll-wahl) {
   justify-self: stretch;
   min-width: 0;
 }

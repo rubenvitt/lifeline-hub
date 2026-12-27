@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { EinheitPerioden, SchichtplanGrenzwerte } from '../../api/types';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
@@ -15,10 +16,12 @@ interface AkteLageProps {
     grenzwerte: SchichtplanGrenzwerte | undefined;
     jetztMs: number;
   };
+  /** Was sich gegen die Hinweise gleich tun lässt. */
+  abhilfe?: ReactNode;
 }
 
 /** Was die Einheit meldet, was sie tut, was ihr fehlt und wie lange sie schon da ist. */
-export function AkteLage({ zeile, lage, dienst }: AkteLageProps) {
+export function AkteLage({ zeile, lage, dienst, abhilfe }: AkteLageProps) {
   const rueckmeldung = lage.rueckmeldung.get(zeile.key);
   const alle = lage.hinweise.get(zeile.key) ?? [];
   // Die Dienstzeit hat ihre eigene Zeile, wie die Rückmeldung.
@@ -57,6 +60,7 @@ export function AkteLage({ zeile, lage, dienst }: AkteLageProps) {
                 <Stand art="beachten">{hinweis}</Stand>
               </div>
             ))}
+            {abhilfe}
           </dd>
         </>
       )}

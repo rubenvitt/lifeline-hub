@@ -9,6 +9,7 @@ import type {
   Einheit,
   EinheitPerioden,
   EinsatzFahrzeug,
+  EinsatzMaterial,
   EinsatzPersonal,
   Fahrzeug,
   FahrzeugStatus,
@@ -70,11 +71,29 @@ export const mitStand = (e: Einheit, status_id: number | null) => {
   } as unknown as Einheit;
 };
 
+/** Ein Posten Material; `ort` nennt seine Spalte: `{ einheit_id: 1 }`. */
+export const posten = (id: number, bezeichnung: string, teil: Partial<EinsatzMaterial> = {}) =>
+  ({
+    id,
+    einsatz_id: 7,
+    bezeichnung,
+    art: 'geraet',
+    menge: 1,
+    ausgegeben: 0,
+    status: 'einsatzbereit',
+    einheit_id: null,
+    einsatz_fahrzeug_id: null,
+    uhs_id: null,
+    br_id: null,
+    ...teil,
+  }) as EinsatzMaterial;
+
 interface Stand {
   einheiten: Einheit[];
   aufgeloeste: Einheit[];
   fahrzeuge: EinsatzFahrzeug[];
   personal: EinsatzPersonal[];
+  material: EinsatzMaterial[];
   /** Der Bestand; `null`, wo ihn niemand lesen darf. */
   stammPersonal: Personal[] | null;
   stammFahrzeuge: Fahrzeug[] | null;
@@ -133,6 +152,7 @@ export const resetStand = () => {
   ];
   stand.aufgeloeste = [];
   stand.personal = [person(1, 1), person(2, 1)];
+  stand.material = [];
   stand.stammPersonal = null;
   stand.stammFahrzeuge = null;
   stand.auftraege = [];
@@ -261,6 +281,59 @@ export const resetStand = () => {
       const { adhoc } = await note(request);
       const neu = { ...fahrzeug(93, adhoc.funkrufname, null, null), fahrzeug_id: null };
       stand.fahrzeuge = [...stand.fahrzeuge, neu];
+      return HttpResponse.json(neu, { status: 201 });
+    }),
+    http.get(`${API}/material`, ({ request }) =>
+      HttpResponse.json(new URL(request.url).search ? [] : stand.material),
+    ),
+    http.patch(`${API}/material/:id`, async ({ request, params }) => {
+      const { erwartet, ...patch } = await note(request);
+      const alt = stand.material.find((x) => x.id === Number(params.id))!;
+      const { ort, ...rest } = erwartet ?? {};
+      const gesehen = Object.entries({ ...ort, ...rest });
+      if (gesehen.some(([k, v]) => alt[k as keyof EinsatzMaterial] !== v)) return veraltet();
+      const ortNeu = Object.keys(patch).some((k) => k.endsWith('_id'))
+        ? { einheit_id: null, einsatz_fahrzeug_id: null, uhs_id: null, br_id: null }
+        : {};
+      const neu = { ...alt, ...ortNeu, ...patch };
+      stand.material = stand.material.map((x) => (x === alt ? neu : x));
+      return HttpResponse.json({
+        ...neu,
+        ...(patch.status && {
+          status_ruecknahme: { status: patch.status, vorher_status: alt.status, gesetzt_at: 'x' },
+        }),
+      });
+    }),
+    http.post(`${API}/material/:id/status/undo`, async ({ request, params }) => {
+      const { vorher_status } = await note(request);
+      stand.material = stand.material.map((x) =>
+        x.id === Number(params.id) ? { ...x, status: vorher_status } : x,
+      );
+      return HttpResponse.json(stand.material.find((x) => x.id === Number(params.id)));
+    }),
+    http.post(`${API}/material/:id/movements`, async ({ request, params }) => {
+      const { kind, quantity } = await note(request);
+      stand.material = stand.material.map((x) =>
+        x.id === Number(params.id)
+          ? { ...x, ausgegeben: x.ausgegeben + (kind === 'issue' ? quantity : -quantity) }
+          : x,
+      );
+      return HttpResponse.json({}, { status: 201 });
+    }),
+    http.post(`${API}/material/:id/split`, async ({ request, params }) => {
+      const { menge, ...ort } = await note(request);
+      const alt = stand.material.find((x) => x.id === Number(params.id))!;
+      const paar = [
+        { ...alt, menge: alt.menge - menge },
+        posten(94, alt.bezeichnung, { art: alt.art, menge, ...ort }),
+      ];
+      stand.material = [...stand.material.filter((x) => x !== alt), ...paar];
+      return HttpResponse.json(paar, { status: 201 });
+    }),
+    http.post(`${API}/material`, async ({ request }) => {
+      const { adhoc, ...rest } = await note(request);
+      const neu = posten(95, adhoc.bezeichnung, rest);
+      stand.material = [...stand.material, neu];
       return HttpResponse.json(neu, { status: 201 });
     }),
     http.patch(`${API}/units/:eid`, async ({ request, params }) => {

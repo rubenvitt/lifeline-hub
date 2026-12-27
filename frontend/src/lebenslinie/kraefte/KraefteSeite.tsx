@@ -82,6 +82,7 @@ import {
   einheitWeg,
   fahrzeugWeg,
   handWeg,
+  materialWeg,
   personWeg,
   useRueckwege,
 } from './useRueckwege';
@@ -264,6 +265,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       einheitWeg(id),
       handWeg(id),
       besatzungWeg(id),
+      materialWeg(id),
       ...roh.personal.filter((p) => p.einheit_id === id).map((p) => personWeg(p.id)),
       ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
     ],
@@ -299,9 +301,13 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const fahrzeug = lage.fahrzeugeZustand === 'daten' ? (id: number) => fahrzeuge.get(id) : null;
     const personal = new Map(roh.personal.map((p) => [p.id, p]));
     const person = lage.personalZustand === 'daten' ? (id: number) => personal.get(id) : null;
+    const posten = new Map(roh.material.map((m) => [m.id, m]));
+    const material =
+      frei.material && lage.materialZustand === 'daten' ? (id: number) => posten.get(id) : null;
+    const rest = { fahrzeug, person, material };
     check(
-      { einheit: (id) => jetzt.get(id), fahrzeug, person },
-      { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), fahrzeug, person },
+      { einheit: (id) => jetzt.get(id), ...rest },
+      { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), ...rest },
     );
   }, [
     check,
@@ -312,6 +318,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     lage.fahrzeugeZustand,
     roh.personal,
     lage.personalZustand,
+    roh.material,
+    lage.materialZustand,
+    frei.material,
     akteVon,
   ]);
   const zielwahlZiele = zieleVon(zielwahlVon);
@@ -744,6 +753,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 kraefte={lage}
                 frei={{
                   ...frei,
+                  material: frei.material === true,
                   nachforderungen: freiVon('nachforderungen') === true,
                   helfer: hatRecht(einsatz, 'incident:helpers'),
                 }}
@@ -771,6 +781,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                         ? undefined
                         : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
                   fahrzeugGrund: schreibGrund('fahrzeuge'),
+                  darfMaterial: !schreibGrund('material'),
                   stamm: {
                     personal: !schreibGrund('personal'),
                     fahrzeuge: !schreibGrund('fahrzeuge'),

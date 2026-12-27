@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { staerkeSumme } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Einheit, EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
@@ -18,8 +18,9 @@ import { AkteTeil } from './AkteTeil';
 import { AkteZuordnen } from './AkteZuordnen';
 import { EinheitStatus, FahrzeugStatus } from './FahrzeugStatus';
 import { unbekanntText } from './kraefteText';
-import { RueckwegZeile } from './RueckwegZeile';
+import { SchrittMeldung } from './SchrittMeldung';
 import { useBesatzung } from './useBesatzung';
+import { useKeepFocus } from './useKeepFocus';
 import { besatzungWeg } from './useRueckwege';
 import type { StammRechte } from './useStamm';
 
@@ -121,20 +122,7 @@ export function AkteBesatzung({
         )) ||
       teil.current?.querySelector<HTMLElement>('.ll-akte-teil-kopf button')
     )?.focus({ preventScroll: true });
-  // Mit dem eigenen Schritt wechselt eine Zeile die Gruppe oder geht; der Fokus geht dabei nicht verloren.
-  const { laeuft } = schritte;
-  const warLaeuft = useRef(laeuft);
-  useLayoutEffect(() => {
-    if ((laeuft || warLaeuft.current) && document.activeElement === document.body) focusTeil();
-    warLaeuft.current = laeuft;
-  }, [roh.personal, roh.fahrzeuge, laeuft]);
-  const { gruende } = schritte;
-  const grund = gruende[gruende.length - 1];
-  useLayoutEffect(() => {
-    if (grund)
-      teil.current?.querySelector('.ll-akte-ablehnung')?.scrollIntoView?.({ block: 'nearest' });
-  }, [grund]);
-
+  useKeepFocus(schritte.laeuft, focusTeil);
   const fahrzeugZiele = mittel.fahrzeuge.map((f) => f.fahrzeug);
   const ziele: PersonZiele | undefined =
     isAenderbar && isBekannt
@@ -184,18 +172,14 @@ export function AkteBesatzung({
           )
         }
       >
-        <RueckwegZeile
+        <SchrittMeldung
           wege={wege}
           eintrag={besatzungWeg(einheitId)}
+          gruende={schritte.gruende}
           onSenden={onSenden}
           onUeberholt={onUeberholt}
           onVerlust={focusTeil}
         />
-        {gruende.map((g) => (
-          <p key={g} role="alert" className="ll-akte-satz ll-akte-ablehnung">
-            {g}
-          </p>
-        ))}
         {isOffen && (
           <AkteZuordnen
             einsatzId={einsatzId}

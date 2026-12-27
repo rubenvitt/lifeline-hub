@@ -111,7 +111,7 @@ export interface MaterialPatch extends MaterialOrtPatch {
  */
 export type MaterialErwartet = Pick<
   MaterialPatch,
-  'bezeichnung' | 'kategorie' | 'bestandsnummer' | 'traegerorganisation'
+  'status' | 'bezeichnung' | 'kategorie' | 'bestandsnummer' | 'traegerorganisation'
 > & {
   bemerkung?: string | null;
   ort?: { [K in keyof MaterialOrtPatch]-?: number | null };

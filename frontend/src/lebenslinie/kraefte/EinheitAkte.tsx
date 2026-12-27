@@ -3,7 +3,7 @@ import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Einheit, EinheitEntlassungVorschau } from '../../api/types';
 import { useAktiveHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
-import { mittelDerEinheit, type FahrzeugImBaum } from '../../kraefte/kraeftebaumKern';
+import { filterAktive, mittelDerEinheit, type FahrzeugImBaum } from '../../kraefte/kraeftebaumKern';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
@@ -12,6 +12,7 @@ import { Akte, Rueckfrage, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { AkteAngaben } from './AkteAngaben';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
+import { AkteMaterial } from './AkteMaterial';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
 import { EinheitAufgeloest } from './EinheitAufgeloest';
 import type { BlockLage } from './EinheitBlock';
@@ -26,6 +27,7 @@ import { useFormular } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
 import type { StammRechte } from './useStamm';
+import { useMaterial } from './useMaterial';
 import { useUebernahme } from './useUebernahme';
 import { ablehnungText, VERSCHIEBEN, wohinText, type VerschiebeFrage } from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
@@ -54,6 +56,8 @@ interface EinheitHandlungen {
   handStand?: Einheit;
   /** Warum die Person an der Besatzung der Fahrzeuge nichts ändern darf. */
   fahrzeugGrund?: string;
+  /** Darf sie am Material etwas ändern? */
+  darfMaterial: boolean;
   /** Darf sie aus dem Bestand holen? */
   stamm: StammRechte;
   /** Alles, woran an der Einheit etwas laufen kann. */
@@ -84,6 +88,7 @@ interface EinheitAkteProps {
   frei: {
     personal: boolean | undefined;
     fahrzeuge: boolean | undefined;
+    material: boolean;
     nachforderungen: boolean;
     /** Wer die Helfer-App gekoppelt hat, sieht nur die Leitung. */
     helfer: boolean;
@@ -158,6 +163,7 @@ export function EinheitAkte({
   const name = zeile?.bezeichnung ?? '';
   const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name);
   const { run, grundVon } = useHandlung(wege, senden);
+  const materialSchritte = useMaterial({ einsatzId, einheitId, wege, onSenden: senden });
   const helfer = useAktiveHelfer(einsatzId, frei.helfer);
 
   // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich
@@ -232,6 +238,16 @@ export function EinheitAkte({
   const einheit = roh.einheiten.find((e) => e.id === einheitId);
   const mittel = mittelDerEinheit(einheitId, roh);
   const { handStand, entlassen } = handlungen;
+  // Ohne Freigabe nennt nur die Einheit selbst ihr Material.
+  const material = kraefte.materialZustand === 'daten' && frei.material ? roh.material : null;
+  const zuDesinfizieren = handlungen.darfMaterial
+    ? filterAktive(material ?? []).filter(
+        (p) =>
+          p.status === 'desinfektion_noetig' &&
+          (p.einheit_id === einheitId ||
+            mittel.fahrzeuge.some((f) => f.fahrzeug.id === p.einsatz_fahrzeug_id)),
+      )
+    : [];
   const isBelegt = sachen.some(wege.isBelegt);
   const eigene = roh.personal.filter((p) => p.einheit_id === einheitId).length;
   const ueber = roh.einheiten.find((e) => e.id === einheit?.ueber_einheit_id);
@@ -346,6 +362,22 @@ export function EinheitAkte({
             grenzwerte: kraefte.grenzwerteQuery.data,
             jetztMs: kraefte.jetztMs,
           }}
+          abhilfe={
+            zuDesinfizieren.length > 0 && (
+              <div className="ll-akte-reihe">
+                {zuDesinfizieren.map((p) => (
+                  <Taste
+                    key={p.id}
+                    gesperrt={ohneNetz}
+                    laeuft={materialSchritte.laeuft}
+                    onClick={() => void materialSchritte.setStatus(p, 'einsatzbereit')}
+                  >
+                    {`${p.bezeichnung} desinfiziert`}
+                  </Taste>
+                ))}
+              </div>
+            )
+          }
         />
         <AkteBesatzung
           zeile={zeile}
@@ -364,6 +396,20 @@ export function EinheitAkte({
           helfer={helfer}
         />
         <AkteUntereinheiten zeile={zeile} lage={lage} />
+        {einheit && (
+          <AkteMaterial
+            einsatzId={einsatzId}
+            einheit={einheit}
+            material={material}
+            fahrzeuge={mittel.fahrzeuge.map((f) => f.fahrzeug)}
+            darf={handlungen.darfMaterial}
+            gesperrt={ohneNetz}
+            schritte={materialSchritte}
+            wege={wege}
+            onSenden={senden}
+            onUeberholt={onUeberholt}
+          />
+        )}
         {einheit && (
           <AkteAngaben
             lage={{
