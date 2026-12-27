@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VorlageVorschau } from '../../api/types';
+import type { VorlageVorschau, VorschauPersonal } from '../../api/types';
 import { LEERE_WAHL, reconcileWahl, setWahl } from '../../einheit/ausVorlageKern';
 import {
   bildenFolge,
@@ -10,6 +10,7 @@ import {
   groessterText,
   reconcileGueltig,
   suggestName,
+  zeilenGrund,
 } from './bildenKern';
 import { einheit, person } from './kraefteFixture';
 import { vorschau, vorschauFahrzeug, vorschauPerson } from './vorlageFixture';
@@ -151,6 +152,34 @@ describe('Was sich seit der Wahl geändert hat', () => {
       'Anna, inzwischen außer Dienst',
     ]);
     expect(bildenText(neu, gueltig, [])).toBe('Zug mit 1 Untereinheit und 1 Fahrzeug bilden');
+  });
+
+  it('wechselt eine Person in ihrer Einheit das Fahrzeug, heißt es so und nicht „vergeben“', () => {
+    const anna = (teil: Partial<VorschauPersonal>) => {
+      const v = vorschau();
+      v.knoten[1].personal[0] = vorschauPerson(201, 'Anna', { ...bei2, ep_id: 1, ...teil });
+      return v;
+    };
+    const alt = anna({ ef_id: 20, fahrzeug_name: '83-1' });
+    const wahl = setWahl(wahlVon(alt), 'personal', alt.knoten[1].personal[0], true);
+    const steht = (neu: VorlageVorschau) => {
+      const { wahl: gueltig, verloren } = reconcileGueltig(neu, wahl);
+      const zeile = buildGruppen(neu, gueltig, [], []).woanders.find((z) => z.name === 'Anna')!;
+      return [verloren, zeilenGrund('in «Betreuungsgruppe»', zeile)];
+    };
+    expect(steht(anna({ ef_id: 21, fahrzeug_name: '83-2' }))).toEqual([
+      ['Anna, inzwischen auf 83-2'],
+      'inzwischen auf 83-2',
+    ]);
+    expect(steht(anna({ ef_id: null, fahrzeug_name: null }))).toEqual([
+      ['Anna, inzwischen ohne Fahrzeug'],
+      'inzwischen ohne Fahrzeug',
+    ]);
+    // Woanders hin ist sie vergeben, mit oder ohne Fahrzeug.
+    expect(steht(anna({ ...bei3, ef_id: 21, fahrzeug_name: '83-2' }))).toEqual([
+      ['Anna, inzwischen bei Logistiktrupp'],
+      'in «Betreuungsgruppe»',
+    ]);
   });
 });
 

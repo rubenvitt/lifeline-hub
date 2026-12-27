@@ -124,6 +124,8 @@ export function EinheitBilden({
   const [vorlageId, setVorlageId] = useState<number | null>(null);
   const [rohWahl, setRohWahl] = useState<VorlageWahl>(LEERE_WAHL);
   const [nameFehler, setNameFehler] = useState<string>();
+  /** Zählt die Drücke, an denen das Formular selbst etwas auszusetzen hatte. */
+  const [pruefung, setPruefung] = useState(0);
   const [gruende, setGruende] = useState<ReadonlyMap<string, string>>(new Map());
   /** Mit jeder Ablehnung ein neuer Auftrag: Die Klappe einer Zeile mit Grund geht auf. */
   const [oeffnen, setOeffnen] = useState({ offen: true });
@@ -141,6 +143,7 @@ export function EinheitBilden({
   const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
     ziel: `${pfad}?bilden=${unter === null ? 'neu' : `unter-${unter}`}`,
     hasFehler: nameFehler !== undefined || gruende.size > 0,
+    pruefung,
   });
 
   const typen = useQuery({ queryKey: globalKeys.einheitTypen(), queryFn: listeEinheitTypen });
@@ -273,6 +276,7 @@ export function EinheitBilden({
     if (isZu.current || isWartend || grund) return;
     const neuerName = name.trim();
     if (!neuerName || neuerName.length > EINHEIT_NAME_MAX) {
+      setPruefung((n) => n + 1);
       return setNameFehler(
         neuerName ? `Höchstens ${EINHEIT_NAME_MAX} Zeichen` : 'Ein Name ist nötig',
       );
@@ -564,10 +568,18 @@ export function EinheitBilden({
             text="Einsatzabschnitte"
           />
         )}
-        {vorlageId === null && (einheiten.length > 0 || ueberId !== null) && (
+        {/* Wer eben gewählt hat, behält die Frage, auch ohne weitere Wahl: Dort steht der Fokus. */}
+        {vorlageId === null && (einheiten.length > 0 || ueberId !== null || 'ueber' in getippt) && (
           <Klappe
             titel="Unterstellt"
-            zusatz={ueber?.name ?? (isUeberWeg ? 'gibt es nicht mehr' : 'keiner Einheit')}
+            zusatz={
+              ueber?.name ??
+              (ueberId === null
+                ? 'keiner Einheit'
+                : isUeberWeg
+                  ? 'gibt es nicht mehr'
+                  : (einheitenGrund ?? 'Einheiten nicht geladen'))
+            }
             offen={isUeberWeg}
           >
             <Wahl

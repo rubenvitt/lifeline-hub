@@ -28,6 +28,7 @@ import {
   verlaesstFahrzeug,
   zeilenSchluessel,
   type Wahl,
+  type WahlEintrag,
 } from '../../einheit/ausVorlageKern';
 import { ENDGUELTIG } from './zuordnen';
 
@@ -42,6 +43,8 @@ export interface BildenZeile {
   neben: string;
   /** Wo sie eingesetzt ist, wenn `neben` das schon sagt. */
   wo?: string;
+  /** Wo sie seit der Wahl in derselben Einheit sitzt: „auf 83-2“. */
+  umgestiegen?: string;
   an: boolean;
   /** Warum sie sich nicht abwählen oder nicht wählen lässt. */
   fest?: string;
@@ -164,15 +167,34 @@ const vonWo = (z: VorschauFahrzeug | VorschauPersonal) =>
       ? `auf ${z.fahrzeug_name}`
       : 'woanders eingesetzt';
 
+/**
+ * Wohin eine gewählte Kraft umgestiegen ist, ohne ihre Einheit zu verlassen. `undefined`, wenn sie
+ * nicht gewählt war oder jetzt woanders steht.
+ */
+const umgestiegen = (z: VorschauFahrzeug | VorschauPersonal, eintrag: WahlEintrag | undefined) =>
+  z.zustand === 'gebunden' &&
+  'personal_id' in z &&
+  eintrag?.erwartet_einheit_id !== undefined &&
+  eintrag.erwartet_einheit_id === (z.einheit_id ?? null)
+    ? z.fahrzeug_name
+      ? `auf ${z.fahrzeug_name}`
+      : 'ohne Fahrzeug'
+    : undefined;
+
 const ortName = (z: VorschauFahrzeug | VorschauPersonal) =>
   z.zustand !== 'gebunden'
     ? undefined
     : (z.einheit_name ?? ('fahrzeug_name' in z ? z.fahrzeug_name : undefined) ?? undefined);
 
 /** Der Grund des Servers an der Zeile. Den Ort nennt sie einmal: Steht er schon da, sagt er nur, seit wann. */
-export const zeilenGrund = (grund: string, { wo }: Pick<BildenZeile, 'wo'>): string =>
+export const zeilenGrund = (
+  grund: string,
+  { wo, umgestiegen: platz }: Pick<BildenZeile, 'wo' | 'umgestiegen'>,
+): string =>
   wo !== undefined && (grund === `in «${wo}»` || grund === `auf «${wo}»`)
-    ? 'inzwischen vergeben'
+    ? platz
+      ? `inzwischen ${platz}`
+      : 'inzwischen vergeben'
     : grund;
 
 const zustandNeben = (z: VorschauFahrzeug | VorschauPersonal) =>
@@ -243,6 +265,7 @@ export function buildGruppen(
           ? `${p.einheitsfuehrer && p.einheit_name ? `führt ${p.einheit_name}` : `ist ${vonWo(p)}`}, würde dort fehlen`
           : neben([knoten, platz, zustandNeben(p)]),
       wo: ortName(p),
+      umgestiegen: umgestiegen(p, wahl.personal.get(p.personal_id)),
       an: isFest || wahl.personal.get(p.personal_id)?.an === true,
       fest: isFest ? `kommt mit ${p.fahrzeug_name ?? 'dem Fahrzeug'} mit` : undefined,
       set: (alt, an) => setWahl(alt, 'personal', p, an),
@@ -304,8 +327,11 @@ export function reconcileGueltig(
     if (!eintrag?.an) return;
     const isAusserDienst = z.zustand === 'ausser_dienst';
     if (!isAusserDienst && !offersUmhaengen(z, eintrag)) return;
-    karte.set(id, { an: false, umhaengen: false });
-    verloren.push(`${name}, inzwischen ${isAusserDienst ? 'außer Dienst' : vonWo(z)}`);
+    // Wo sie beim Wählen stand, bleibt: Daran sagt die Zeile, ob sie nur umgestiegen ist.
+    karte.set(id, { ...eintrag, an: false, umhaengen: false });
+    verloren.push(
+      `${name}, inzwischen ${isAusserDienst ? 'außer Dienst' : (umgestiegen(z, eintrag) ?? vonWo(z))}`,
+    );
   };
   for (const f of alleFahrzeuge(v)) check(fahrzeuge, f.fahrzeug_id, f.funkrufname, f);
   for (const p of allePersonen(v)) check(personal, p.personal_id, p.name, p);

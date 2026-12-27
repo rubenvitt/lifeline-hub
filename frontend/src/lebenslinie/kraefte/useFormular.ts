@@ -41,12 +41,15 @@ export type Senden = (sendung: Sendung) => Promise<void>;
 export function useFormular({
   ziel,
   hasFehler,
+  pruefung,
   isTippbereit = false,
 }: {
   /** Die Adresse, unter der das Formular mit seinem Entwurf wieder aufgeht. */
   ziel: string;
   /** Steht an einem Feld ein Fehler der Prüfung? Dann geht der Fokus dorthin. */
   hasFehler: boolean;
+  /** Ändert sich mit jeder Prüfung: Fehlt noch etwas, geht der Fokus dann wieder dorthin. */
+  pruefung?: number;
   /**
    * Mit der Maus steht der Fokus gleich im ersten Textfeld. Mit Finger und Handschuh nicht: Die
    * Bildschirmtastatur verdeckte, was sich ohne Tippen wählen lässt.
@@ -120,7 +123,7 @@ export function useFormular({
       flaeche.current
         ?.querySelector<HTMLElement>('[aria-invalid], [data-fehler]')
         ?.focus({ preventScroll: false });
-  }, [hasFehler]);
+  }, [hasFehler, pruefung]);
 
   // `vorgang` nennt, wer in der Akte schreibt, wenn sie mehr als einen Weg hat.
   /** Vor jedem Senden: Ab jetzt zählt nur dessen Antwort, nicht die Ablehnung davor. */

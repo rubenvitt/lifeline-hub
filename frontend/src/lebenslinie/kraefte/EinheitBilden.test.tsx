@@ -464,8 +464,36 @@ describe('Lehnt der Server ab', () => {
       expect(await haupt(titel)).toHaveAccessibleDescription('Die Obereinheit gibt es nicht mehr'),
     );
     await waehle('Unterstellt', 'keiner Einheit', a);
+    // Es gibt nichts mehr zu wählen; die Frage bleibt trotzdem stehen, wo der Fokus ist.
+    expect(within(a).getByRole('radio', { name: 'keiner Einheit' })).toHaveFocus();
     await bildeJetzt(titel);
     await akte('Trupp Nord');
+  });
+
+  it('holt eine zurückkehrende Vorlagen-Frage den Fokus nicht nach oben', async () => {
+    renderSeite();
+    const a = await formular();
+    await within(a).findByRole('radio', { name: 'ohne Vorlage', hidden: true });
+    await waehle('Vorlage', 'ohne Vorlage', a);
+    await waehle('Unterstellt', 'San-Zug', a);
+    await waehle('Unterstellt', 'keiner Einheit', a);
+    expect(within(a).getByRole('radio', { name: 'keiner Einheit' })).toHaveFocus();
+  });
+
+  it('fehlt danach der Name, geht der Fokus dorthin, auch wenn ein Grund noch dasteht', async () => {
+    await mitVorlage();
+    lehneAb('units/from-template', '1 Kraft lässt sich nicht mitnehmen', 'post', {
+      zeilen: [{ art: 'fahrzeug', id: 102, grund: 'in «Logistiktrupp»' }],
+    });
+    await bildeJetzt();
+    await waitFor(async () => expect(await kasten('83-1')).toHaveFocus());
+    await userEvent.clear(await nameFeld());
+    const bildeOhneNamen = async () => {
+      await bildeJetzt();
+      await waitFor(async () => expect(await nameFeld()).toHaveFocus());
+    };
+    await bildeOhneNamen();
+    await bildeOhneNamen();
   });
 });
 
@@ -814,6 +842,20 @@ describe('Sind die Einheiten noch nie geladen', () => {
     await waitFor(async () => expect(await haupt()).not.toHaveAttribute('aria-disabled'));
     await bildeJetzt();
     await akte('Zug Nord');
+  });
+
+  it('behauptet eine Untereinheit nicht, sie gehöre zu keiner Einheit', async () => {
+    const ladeWieder = ladeNichts(500);
+    renderSeite('?bilden=unter-1');
+    const a = await formular('Untereinheit bilden');
+    const unterstellt = () =>
+      [...a.querySelectorAll('summary')].find((s) => s.textContent!.startsWith('Unterstellt'));
+    await waitFor(() =>
+      expect(unterstellt()).toHaveTextContent('Unterstellt, Einheiten nicht geladen'),
+    );
+    ladeWieder();
+    await druecke('Noch einmal laden', a);
+    await waitFor(() => expect(unterstellt()).toHaveTextContent('Unterstellt, San-Zug'));
   });
 
   it('scheitert der Abruf, sagt das Formular es und lädt auf Druck neu', async () => {
