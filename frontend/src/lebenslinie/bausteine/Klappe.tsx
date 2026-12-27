@@ -43,7 +43,11 @@ export function Klappe({
     if (stelle && stelle !== vorher.stelle) setIsOffen(stelle.offen);
     else if (offen && !vorher.offen) setIsOffen(true);
   }
+  /** Womit sie entstanden ist, gilt als erledigt: Sonst holte ein alter Auftrag den Fokus zu ihr. */
+  const erledigt = useRef(stelle);
   useLayoutEffect(() => {
+    if (stelle === erledigt.current) return;
+    erledigt.current = stelle;
     if (stelle?.offen === false) kopf.current?.focus();
   }, [stelle]);
   return (

@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -84,6 +85,22 @@ describe('Klappe', () => {
     expect(kopf).toHaveFocus();
     expect(fireEvent.keyDown(kopf, { key: 'Enter', repeat: true })).toBe(false);
     expect(fireEvent.keyDown(kopf, { key: 'Enter' })).toBe(true);
+  });
+
+  test('entsteht sie mit einem alten Auftrag neu, bleibt der Fokus, wo er ist', () => {
+    render(
+      <>
+        <button type="button" autoFocus>
+          keiner Einheit
+        </button>
+        <Klappe titel="Vorlage" stelle={{ offen: false }}>
+          <p>Funkgerät</p>
+        </Klappe>
+      </>,
+      { wrapper: StrictMode },
+    );
+    expect(inhalt()).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'keiner Einheit' })).toHaveFocus();
   });
 
   test('bleibt offen, wenn der Verweis endet: Was jemand gerade ansieht, geht nicht zu', async () => {
