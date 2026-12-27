@@ -183,6 +183,12 @@
   border: 0;
 }
 
+/* Mit Handschuh reicht die Polsterung der Seite nicht als Abstand zu ihrem ersten Ziel. Eine Akte
+   statt des Inhalts beginnt trotzdem gleich unter der Zeile. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) .ll-seite-inhalt {
+  padding-block-start: max(0px, var(--ll-a) - var(--lfh-seiten-polsterung));
+}
+
 /* Die Linie liegt über den Tasten statt unter ihnen: Sie füllen die ganze Höhe. */
 .ll-ort[data-klebt]::after {
   position: absolute;
@@ -219,6 +225,6 @@
 }
 
 .ll-ort[data-klebt] .ll-menue > .ll-taste {
-  border-color: transparent;
+  border-inline-end-width: 0;
   background: none;
 }

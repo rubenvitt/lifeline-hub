@@ -60,9 +60,10 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/rahmenOben',
-    namen: ['RAHMEN_RANG', 'useRahmenObenStapel'],
+    namen: ['RAHMEN_RANG', 'useRahmenObenStapel', 'setRahmenObenAnteil'],
     grund:
-      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen. ' +
+      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen, die ' +
+      'weichende Ortszeile ihren sichtbaren Teil. ' +
       'Entfällt mit der letzten alten Seite.',
   },
   {

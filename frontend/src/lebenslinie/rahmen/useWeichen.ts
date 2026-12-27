@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { setRahmenObenAnteil } from '../../components/rahmenOben';
 
 /**
- * So viel der Zeile steht gerade hinter dem Kopf, in px. Mit `--lfh-rahmen-oben` zusammen ist es
+ * So viel der Zeile steht gerade hinter dem Kopf und kommt beim Rollen nach oben hervor, in px. Mit `--lfh-rahmen-oben` zusammen ist es
  * immer die ganze Höhe: Der Fokusabstand (`index.css`) rechnet mit beidem, denn wer ein Ziel darüber
  * anspringt, rollt nach oben und holt die Zeile hervor.
  */
@@ -55,7 +55,8 @@ export function useWeichen(
       if (gezeichnet === `${jetzt}/${hoehe}`) return;
       gezeichnet = `${jetzt}/${hoehe}`;
       e.style.top = `calc(var(--lfh-kopf-oben, 0px) - ${jetzt}px)`;
-      html.style.setProperty(WEG_VAR, `${jetzt}px`);
+      // Unter einer Akte kommt sie auch beim Rollen nach oben nicht hervor.
+      html.style.setProperty(WEG_VAR, `${isStatt ? 0 : jetzt}px`);
       html.style.setProperty(SICHT_VAR, `${hoehe - jetzt}px`);
       setRahmenObenAnteil(key, hoehe - jetzt);
     };

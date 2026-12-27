@@ -109,6 +109,8 @@ describe('useWeichen', () => {
     rolle(880);
     rerender(<Zeile isStatt />);
     expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
+    // Sie kommt dort auch nicht hervor: Der Kopf der Akte gilt sonst als verdeckt, und das Fenster rollt.
+    expect(root().getPropertyValue(WEG_VAR)).toBe('0px');
     rolle(300);
     expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
     window.scrollY = 880;
