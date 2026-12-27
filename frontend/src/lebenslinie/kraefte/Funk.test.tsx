@@ -62,6 +62,7 @@ const suche = async (a: HTMLElement, text: string) => {
 checkSchreibweg('Der Funkrufname', {
   open,
   taste: /^Funkrufname /,
+  sendeTaste: 'Übernehmen',
   tu: tippe('Funkrufname', 'Rotkreuz 1'),
   sendet: ['PATCH units/1', { funkrufname: 'Rotkreuz 1', erwartet: { funkrufname: null } }],
   gelungen: async () => void (await knopf('Funkrufname Rotkreuz 1')),
@@ -72,6 +73,7 @@ checkSchreibweg('Der Funkrufname', {
 checkSchreibweg('Eine Nummer ändern', {
   open,
   taste: /^Mobil 0171/,
+  sendeTaste: 'Übernehmen',
   tu: tippe('Mobil', '0160 7'),
   sendet: [
     'PATCH units/1',
@@ -88,6 +90,7 @@ checkSchreibweg('Eine Nummer ändern', {
 checkSchreibweg('Eine Verbindung eintragen', {
   open,
   taste: 'Verbindung eintragen',
+  sendeTaste: 'Übernehmen',
   tu: async (a) => {
     await open(a);
     if (!within(a).queryByRole('textbox', { name: 'Festnetz' })) {
@@ -114,6 +117,7 @@ checkSchreibweg('Eine Verbindung eintragen', {
 checkSchreibweg('Eine Sprechgruppe zuordnen', {
   open,
   taste: 'Sprechgruppe zuordnen',
+  sendeTaste: /^DMO 505/,
   tu: async (a) => {
     await suche(a, '505');
     await druecke(/^DMO 505/, a);
@@ -126,6 +130,7 @@ checkSchreibweg('Eine Sprechgruppe zuordnen', {
 checkSchreibweg('Eine Sprechgruppe lösen', {
   open,
   taste: '311 lösen',
+  sendeTaste: '311 lösen',
   tu: (a) => druecke('311 lösen', a),
   sendet: ['DELETE units/1/talk-groups/311', null],
   gelungen: async () => void (await within(await gruppen()).findByText('ohne Sprechgruppe')),
@@ -135,6 +140,7 @@ checkSchreibweg('Eine Sprechgruppe lösen', {
 checkSchreibweg('Eine Sprechgruppe anlegen', {
   open,
   taste: 'Sprechgruppe zuordnen',
+  sendeTaste: '„TMO 777“ anlegen',
   tu: async (a) => {
     await suche(a, '777');
     await druecke('„TMO 777“ anlegen', a);

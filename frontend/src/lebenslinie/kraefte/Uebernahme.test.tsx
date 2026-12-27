@@ -59,6 +59,7 @@ const weiseAb = async (a: HTMLElement) => {
 checkSchreibweg('Übernehmen', {
   vorher,
   taste: 'Übernehmen',
+  sendeTaste: 'Übernehmen',
   tu: (a) => druecke('Übernehmen', a),
   sendet: ['POST units/1/take-over', {}],
   imRahmen: 'San-Zug nicht übernommen',
@@ -72,6 +73,7 @@ checkSchreibweg('Übernehmen', {
 checkSchreibweg('Abweisen', {
   vorher,
   taste: 'San-Zug abweisen',
+  sendeTaste: 'San-Zug abweisen',
   tu: weiseAb,
   sendet: ['POST units/1/reject', null],
   imRahmen: 'San-Zug nicht abgewiesen',

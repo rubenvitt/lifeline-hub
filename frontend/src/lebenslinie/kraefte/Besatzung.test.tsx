@@ -88,6 +88,7 @@ const block = async () =>
 
 checkSchreibweg('Eine Person auf ein Fahrzeug', {
   taste: /^Person 1 /,
+  sendeTaste: `auf ${EINS}`,
   tu: (a) => waehle(a, 'Person 1', `auf ${EINS}`),
   sendet: [
     'PUT personnel/1/placement',
@@ -104,6 +105,7 @@ checkSchreibweg('Eine Person auf ein Fahrzeug', {
 
 checkSchreibweg('Eine Person aus der Einheit', {
   taste: /^Person 1 /,
+  sendeTaste: 'aus der Einheit',
   tu: (a) => waehle(a, 'Person 1', 'aus der Einheit'),
   sendet: [
     'PUT personnel/1/placement',
@@ -118,6 +120,7 @@ checkSchreibweg('Eine Person aus der Einheit', {
 checkSchreibweg('Eine freie Person zuordnen', {
   vorher: mitFremden,
   taste: 'Zuordnen',
+  sendeTaste: `auf ${ZWEI}`,
   tu: ordneZu(/^Person 5/, 'person 5', `auf ${ZWEI}`),
   sendet: [
     'PUT personnel/5/placement',
@@ -130,6 +133,7 @@ checkSchreibweg('Eine freie Person zuordnen', {
 checkSchreibweg('Eine Person einer anderen Einheit nehmen', {
   vorher: mitFremden,
   taste: 'Zuordnen',
+  sendeTaste: 'ohne Fahrzeug',
   tu: ordneZu(/^Person 6/, 'person 6', 'ohne Fahrzeug'),
   sendet: [
     'PUT personnel/6/placement',
@@ -142,6 +146,7 @@ checkSchreibweg('Eine Person einer anderen Einheit nehmen', {
 checkSchreibweg('Ein freies Fahrzeug zuordnen', {
   vorher: mitFremden,
   taste: 'Zuordnen',
+  sendeTaste: 'Musterstadt 99-9 zuordnen',
   tu: ordneZu(/^Musterstadt 99-9/, '99-9'),
   sendet: ['PUT units/1/vehicles/31?nur_wenn_frei=1', null],
   gelungen: async () => void (await gruppe('Musterstadt 99-9')),
@@ -151,6 +156,7 @@ checkSchreibweg('Ein freies Fahrzeug zuordnen', {
 checkSchreibweg('Ein Fahrzeug einer anderen Einheit nehmen', {
   vorher: mitFremden,
   taste: 'Zuordnen',
+  sendeTaste: `${FREMD} zuordnen`,
   tu: ordneZu(/^Musterstadt 41-1/, '41-1'),
   sendet: ['PUT units/1/vehicles/30?expected_unit_id=2', null],
   gelungen: () => steht('Person 6', FREMD),
@@ -160,6 +166,7 @@ checkSchreibweg('Ein Fahrzeug einer anderen Einheit nehmen', {
 checkSchreibweg('Eine Person aus dem Stamm holen', {
   vorher: mitStamm,
   taste: 'Zuordnen',
+  sendeTaste: `auf ${EINS}`,
   tu: ordneZu(/^Zoe Stamm/, 'notarzt', `auf ${EINS}`),
   sendet: ['POST personnel/bulk', { personal_ids: [50], einheit_id: 1, fahrzeug_id: 20 }],
   gelungen: () => steht('Zoe Stamm', EINS),
@@ -169,6 +176,7 @@ checkSchreibweg('Eine Person aus dem Stamm holen', {
 checkSchreibweg('Ein Fahrzeug aus dem Stamm holen', {
   vorher: mitStamm,
   taste: 'Zuordnen',
+  sendeTaste: 'Akkon 1 zuordnen',
   tu: ordneZu(/^Akkon 1/, 'akkon'),
   sendet: ['POST vehicles/bulk', { fahrzeug_ids: [60], einheit_id: 1 }],
   gelungen: async () => void (await gruppe('Akkon 1')),
@@ -177,6 +185,7 @@ checkSchreibweg('Ein Fahrzeug aus dem Stamm holen', {
 
 checkSchreibweg('Eine Person anlegen, die es nirgends gibt', {
   taste: 'Zuordnen',
+  sendeTaste: 'ohne Fahrzeug',
   tu: ordneZu(/als Person anlegen$/, 'Meier', 'ohne Fahrzeug'),
   sendet: ['POST personnel', { adhoc: { name: 'Meier' } }],
   gelungen: () => steht('Meier', 'ohne Fahrzeug'),
@@ -185,6 +194,7 @@ checkSchreibweg('Eine Person anlegen, die es nirgends gibt', {
 
 checkSchreibweg('Ein Fahrzeug anlegen, das es nirgends gibt', {
   taste: 'Zuordnen',
+  sendeTaste: 'Florian 7 zuordnen',
   tu: ordneZu(/als Fahrzeug anlegen$/, 'Florian 7'),
   sendet: ['POST vehicles', { adhoc: { funkrufname: 'Florian 7' } }],
   gelungen: async () => void (await gruppe('Florian 7')),
@@ -197,6 +207,7 @@ const einFahrzeug = () => {
 checkSchreibweg('Ein Fahrzeug aus der Einheit lösen', {
   vorher: einFahrzeug,
   taste: 'Fahrzeug aus der Einheit',
+  sendeTaste: 'Fahrzeug aus der Einheit',
   tu: (a) => druecke('Fahrzeug aus der Einheit', a),
   sendet: ['DELETE units/1/vehicles/20', null],
   gelungen: async () => {
@@ -208,6 +219,7 @@ checkSchreibweg('Ein Fahrzeug aus der Einheit lösen', {
 
 checkSchreibweg('Alle ohne Fahrzeug auf eines', {
   taste: 'Zuordnen',
+  sendeTaste: `auf ${EINS}`,
   tu: async (a) => {
     if (!within(a).queryByRole('button', { name: 'Fertig' })) await druecke('Zuordnen', a);
     const wahl = within(a).getByRole('radiogroup', { name: 'Alle 2 ohne Fahrzeug' });

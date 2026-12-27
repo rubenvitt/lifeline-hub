@@ -68,6 +68,7 @@ const nachtrag = async (a: HTMLElement) => {
 checkSchreibweg('Eine Zeit berichtigen', {
   open: openEintreffen,
   taste: /^(Zeit b|B)erichtigen/,
+  sendeTaste: 'Berichtigen',
   tu: berichtige,
   sendet: [
     'POST units/1/timeline/2/correct',
@@ -81,6 +82,7 @@ checkSchreibweg('Eine Zeit berichtigen', {
 checkSchreibweg('Ein Ereignis streichen', {
   open: openEintreffen,
   taste: /^Streichen/,
+  sendeTaste: 'Streichen',
   tu: async (a) => {
     await mitEintreffen(a, 'Streichen', /streichen$/);
     await tippe(a, 'Grund', 'doppelt');
@@ -95,6 +97,7 @@ checkSchreibweg('Ein Ereignis streichen', {
 checkSchreibweg('Einen Zeitpunkt nachtragen', {
   open,
   taste: 'Nachtragen',
+  sendeTaste: 'Nachtragen',
   tu: nachtrag,
   sendet: [
     'POST units/1/timeline',
@@ -108,6 +111,7 @@ checkSchreibweg('Einen Zeitpunkt nachtragen', {
 checkSchreibweg('Einen Zeitraum nachtragen', {
   open,
   taste: 'Nachtragen',
+  sendeTaste: 'Nachtragen',
   tu: async (a) => {
     await open(a);
     if (!within(a).queryByRole('group', { name: 'Zeitraum nachtragen' })) {

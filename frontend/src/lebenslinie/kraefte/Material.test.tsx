@@ -73,6 +73,7 @@ const inAkte = async (text: string) => void (await within(await akte()).findByTe
 checkSchreibweg('Der Status eines Postens', {
   open,
   taste: /^Trage /,
+  sendeTaste: 'defekt',
   tu: (a) => waehle(a, 'Trage', 'defekt'),
   sendet: ['PATCH material/40', { status: 'defekt', erwartet: { status: 'einsatzbereit' } }],
   gelungen: () => inAkte('Trage: einsatzbereit → defekt'),
@@ -83,6 +84,7 @@ checkSchreibweg('Der Status eines Postens', {
 checkSchreibweg('Material aus der Einheit', {
   open,
   taste: /^Trage /,
+  sendeTaste: 'aus der Einheit',
   tu: (a) => waehle(a, 'Trage', 'aus der Einheit'),
   sendet: ['PATCH material/40', { einheit_id: null, erwartet: { ort: inEinheit(1) } }],
   gelungen: () => inAkte('Trage → ohne Ort'),
@@ -93,6 +95,7 @@ checkSchreibweg('Material aus der Einheit', {
 checkSchreibweg('Material zur Einheit', {
   open,
   taste: 'Material zuordnen',
+  sendeTaste: 'San-Zug',
   tu: ordneZu('zelt', /^Zelt/, 'San-Zug'),
   sendet: ['PATCH material/43', { einheit_id: 1, erwartet: { ort: ohneOrt } }],
   gelungen: () => steht('Zelt'),
@@ -102,6 +105,7 @@ checkSchreibweg('Material zur Einheit', {
 checkSchreibweg('Material auf ein Fahrzeug der Einheit', {
   open,
   taste: 'Material zuordnen',
+  sendeTaste: 'Musterstadt 83-1',
   tu: ordneZu('trage', /^Trage San-Zug/, 'Musterstadt 83-1'),
   sendet: ['PATCH material/40', { einsatz_fahrzeug_id: 20, erwartet: { ort: inEinheit(1) } }],
   gelungen: () => steht('Trage', 'auf Musterstadt 83-1'),
@@ -111,6 +115,7 @@ checkSchreibweg('Material auf ein Fahrzeug der Einheit', {
 checkSchreibweg('Ein Teil eines Postens', {
   open,
   taste: 'Material zuordnen',
+  sendeTaste: 'San-Zug',
   tu: ordneZu('feld', /^Feldbett/, 'San-Zug', menge('5')),
   sendet: ['POST material/44/split', { menge: 5, einheit_id: 1 }],
   gelungen: () => steht('Feldbett5, einsatzbereit'),
@@ -120,6 +125,7 @@ checkSchreibweg('Ein Teil eines Postens', {
 checkSchreibweg('Material anlegen', {
   open,
   taste: 'Material zuordnen',
+  sendeTaste: 'San-Zug',
   tu: ordneZu('Spende', /^„Spende“ anlegen/, 'San-Zug', async (a) => {
     await userEvent.click(within(a).getByRole('radio', { name: 'Verbrauchsgut' }));
     await menge('30')(a);
@@ -135,6 +141,7 @@ checkSchreibweg('Material anlegen', {
 checkSchreibweg('Verbrauchsgut ausgeben', {
   open,
   taste: /^Wolldecke ausgeben/,
+  sendeTaste: 'Übernehmen',
   tu: async (a) => {
     if (!within(a).queryByRole('textbox', { name: 'Wolldecke ausgeben' })) {
       await open(a);
@@ -158,6 +165,7 @@ const dreckig = () => {
 checkSchreibweg('Desinfektion am Hinweis erfassen', {
   vorher: dreckig,
   taste: 'Trage desinfiziert',
+  sendeTaste: 'Trage desinfiziert',
   tu: (a) => druecke('Trage desinfiziert', a),
   sendet: [
     'PATCH material/40',

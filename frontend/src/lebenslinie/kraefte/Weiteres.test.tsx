@@ -68,6 +68,7 @@ const bestaetige = (taste: string, frage: string) => async (a: HTMLElement) => {
 checkSchreibweg('Auflösen', {
   open: weiteres,
   taste: 'San-Zug auflösen',
+  sendeTaste: 'San-Zug auflösen',
   tu: bestaetige('San-Zug auflösen', 'San-Zug auflösen?'),
   sendet: ['DELETE units/1', null],
   imRahmen: 'San-Zug nicht aufgelöst',
@@ -80,6 +81,7 @@ checkSchreibweg('Auflösen', {
 checkSchreibweg('Stornieren', {
   open: weiteres,
   taste: 'San-Zug stornieren',
+  sendeTaste: 'San-Zug stornieren',
   tu: bestaetige('San-Zug stornieren', 'San-Zug stornieren?'),
   sendet: ['POST units/1/annul', null],
   imRahmen: 'San-Zug nicht storniert',
@@ -95,6 +97,7 @@ checkSchreibweg('Übernahme stornieren', {
   vorher: () => aendere({ nachforderung_id: 12 }),
   open: weiteres,
   taste: 'Übernahme stornieren',
+  sendeTaste: 'Übernahme stornieren',
   tu: bestaetige('Übernahme stornieren', 'Übernahme aus Nachforderung 12 stornieren?'),
   sendet: ['POST units/1/annul-takeover', null],
   imRahmen: 'Übernahme von San-Zug nicht storniert',

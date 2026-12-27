@@ -121,6 +121,7 @@ const steht = (name: string) => async () => {
 
 checkSchreibweg('Bemerkung', {
   taste: /^Bemerkung/,
+  sendeTaste: 'Übernehmen',
   open,
   tu: (a) => tippe(a, 'Bemerkung', 'Zufahrt Süd'),
   sendet: ['PATCH units/1', { bemerkung: 'Zufahrt Süd', erwartet: { bemerkung: 'Zufahrt Nord' } }],
@@ -131,6 +132,7 @@ checkSchreibweg('Bemerkung', {
 
 checkSchreibweg('Einheitsführer', {
   taste: /^Einheitsführer/,
+  sendeTaste: 'Person 2',
   open,
   tu: (a) => waehle(a, 'Einheitsführer', 'Person 2'),
   sendet: ['PATCH units/1', { fuehrer_id: 2, erwartet: { fuehrer_id: 1 } }],
@@ -141,6 +143,7 @@ checkSchreibweg('Einheitsführer', {
 
 checkSchreibweg('Fachaufgabe des Zeichens', {
   taste: /^Fachaufgabe/,
+  sendeTaste: 'Verpflegung',
   open,
   tu: (a) => waehle(a, 'Fachaufgabe', 'Verpflegung'),
   sendet: [

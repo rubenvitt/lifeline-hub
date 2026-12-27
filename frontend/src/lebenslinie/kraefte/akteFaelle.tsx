@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { rechteFuer } from '../../test/rechte';
@@ -19,6 +20,11 @@ export interface Schreibweg {
   tu: (akte: HTMLElement) => Promise<void>;
   /** Die Taste oder Angabe, mit der es beginnt. */
   taste: string | RegExp;
+  /**
+   * Die Taste oder Möglichkeit, deren Druck sendet. Sie steht noch da, solange es läuft: Ein zweiter
+   * Druck auf sie darf nichts senden.
+   */
+  sendeTaste: string | RegExp;
   /** Öffnet, wohinter die Taste steht; ohne Angabe ist sie gleich zu sehen. */
   open?: (akte: HTMLElement) => Promise<void>;
   /** Was hinausgeht: „POST units/1/take-over“ und sein Body mit dem gesehenen Wert. */
@@ -59,6 +65,12 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
         { once: true },
       ),
     );
+  const sendeTasten = (a: HTMLElement) =>
+    (['button', 'radio'] as const).flatMap((role) =>
+      within(a).queryAllByRole(role, { name: weg.sendeTaste }),
+    );
+  /** Erst dann heißt „fehlt“ nicht nur „lädt noch“. */
+  const geladen = () => waitFor(() => expect(stand.client.isFetching()).toBe(0));
   const anzahl = () => stand.gesendet.filter(([was]) => was === weg.sendet[0]).length;
 
   describe(name, () => {
@@ -78,6 +90,7 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       await weg.tu(a);
       await weg.gelungen();
       expect(document.body).not.toHaveTextContent(GRUND);
+      expect(screen.queryAllByRole('alert')).toEqual([]);
     });
 
     it('nennt die Ablehnung im Rahmen, wenn inzwischen eine andere Akte offen ist', async () => {
@@ -86,10 +99,12 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       const weiter = stop();
       await weg.tu(a);
       await waitFor(() => expect(anzahl()).toBe(1));
-      stand.geh('/einsaetze/7/kraefteuebersicht?einheit=2');
-      const andere = await akte('Betreuungsgruppe');
+      stand.geh('/einsaetze/7/kraefteuebersicht?einheit=3');
+      const andere = await akte('Logistiktrupp');
       // An ihr läuft nichts, also ist an ihr nichts gesperrt.
       expect(await knopf('Verschieben', andere)).not.toHaveAttribute('aria-disabled');
+      await geladen();
+      expect([...andere.querySelectorAll('[aria-busy="true"]')]).toEqual([]);
       weiter();
       await waitFor(() => expect(imRahmen()).toContain(weg.imRahmen));
       expect(imRahmen()).toContain(GRUND);
@@ -106,6 +121,7 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       await screen.findByText('woanders');
       weiter();
       await waitFor(() => expect(imRahmen()).toContain(GRUND));
+      expect(imRahmen()).toContain(weg.imRahmen);
     });
 
     it('nimmt an derselben Sache nichts an, solange es läuft', async () => {
@@ -115,6 +131,13 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       await waitFor(() => expect(anzahl()).toBe(1));
       for (const taste of within(a).queryAllByRole('button', { name: weg.taste }))
         expect(taste).toHaveAttribute('aria-disabled', 'true');
+      const tasten = sendeTasten(a);
+      expect(tasten).not.toEqual([]);
+      for (const taste of tasten) {
+        expect(taste).toHaveAttribute('aria-disabled', 'true');
+        await userEvent.click(taste);
+      }
+      expect(anzahl()).toBe(1);
       weiter();
       await weg.gelungen();
       expect(anzahl()).toBe(1);
@@ -134,6 +157,8 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       await waitFor(async () =>
         expect(await knopf(weg.taste, a)).toHaveAccessibleDescription(/^Ohne Verbindung/),
       );
+      await userEvent.click(await knopf(weg.taste, a));
+      for (const taste of sendeTasten(a)) expect(taste).toHaveAttribute('aria-disabled', 'true');
       expect(stand.gesendet).toEqual([]);
     });
 
@@ -147,7 +172,9 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
       renderSeite(`?einheit=${id}`);
       const a = await akte(titel);
       await within(a).findByRole('region', { name: 'Fahrzeuge und Besatzung' });
+      await geladen();
       await weg.open?.(a).catch(() => undefined);
+      await geladen();
       expect(within(a).queryByRole('button', { name: weg.taste })).toBeNull();
     });
   });
