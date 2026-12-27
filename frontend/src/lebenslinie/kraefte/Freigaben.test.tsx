@@ -217,7 +217,7 @@ describe('Lädt eine Liste nicht', () => {
   });
 });
 
-it('Eine aufgelöste Einheit nennt ihr Material nur mit Freigabe', async () => {
+it('Eine aufgelöste Einheit nennt ihre Posten auch ohne Freigabe Material, wie die lebende', async () => {
   ohne('material');
   const weg = stand.einheiten.find((e) => e.id === 3)!;
   stand.einheiten = stand.einheiten.filter((e) => e !== weg);
@@ -234,8 +234,8 @@ it('Eine aufgelöste Einheit nennt ihr Material nur mit Freigabe', async () => {
   ] as never;
   renderSeite('?einheit=3');
   const a = await akte('Logistiktrupp');
-  expect(await within(a).findByText('Material: keine Freigabe')).toBeVisible();
-  expect(a).not.toHaveTextContent('Rucksack');
+  expect(await within(a).findByText('Rucksack, 2')).toBeVisible();
+  expect(a).not.toHaveTextContent('keine Freigabe');
 });
 
 it('Ein Verweis auf eine Person öffnet auch die Klappe, in der sie steht', async () => {

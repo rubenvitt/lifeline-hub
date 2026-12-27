@@ -229,7 +229,6 @@ export function EinheitAkte({
                 zeit={lage.zeit}
                 isPersonalFrei={frei.personal === true}
                 isFahrzeugeFrei={frei.fahrzeuge === true}
-                isMaterialFrei={frei.material}
               />
               <AkteZeitachse
                 offen={sprung === 'zeitachse'}
