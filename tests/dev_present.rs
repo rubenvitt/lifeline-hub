@@ -80,14 +80,9 @@ mod seed {
         let pool = db::test_pool().await;
         // Reihenfolge wie in `main`: `bootstrap_admin` zuerst (mit zufälligem Passwort), dann
         // `dev_seed`.
-        bootstrap_admin(
-            &pool,
-            "Org",
-            "admin",
-            Some("zufalls-bootstrap-pw"),
-        )
-        .await
-        .unwrap();
+        bootstrap_admin(&pool, "Org", "admin", Some("zufalls-bootstrap-pw"))
+            .await
+            .unwrap();
         dev_seed(&pool, "admin").await.unwrap();
 
         // bootstrap_admin hat den FMS-Default-Katalog geseedet (10 Hauptstatus).
