@@ -124,7 +124,13 @@ async function checkHoehe(page: Page, haupttaste: string) {
       )!;
       const { left, top, width, height } = taste.getBoundingClientRect();
       const p = r('.ll-platz')!;
-      const oben = Math.max(r('.ll-rahmen-oben')!.bottom, r('.ll-ort')!.bottom);
+      // Am Handy steht der Kopf der Akte an der Stelle der Ortszeile.
+      const ort = document.querySelector('.ll-ort')!;
+      const isOrtDa = getComputedStyle(ort).visibility === 'visible';
+      const oben = Math.max(
+        r('.ll-rahmen-oben')!.bottom,
+        isOrtDa ? ort.getBoundingClientRect().bottom : 0,
+      );
       const unten = r('.ll-rahmen-unten')?.top ?? innerHeight;
       return {
         oben: Math.abs(p.top - oben) <= 1,
@@ -176,6 +182,7 @@ for (const [breite, dichte] of [
     await expect(inhalt(page)).toHaveAttribute('inert', '');
     await expect(inhalt(page)).toBeHidden();
     expect(await quer(page)).toBe(0);
+    await expect(page.locator('.ll-ort')).toBeVisible({ visible: breite >= 768 });
     await checkHoehe(page, 'Rückmeldung eintragen');
     // Der Rückweg steht vorn.
     const zurueck = page.getByRole('button', { name: 'zurück', exact: true });
@@ -523,7 +530,9 @@ for (const hasFrage of [false, true]) {
       await frage.getByRole('button', { name: 'Bleiben' }).click();
       await expect(frage).toBeHidden();
       await expectUebung(UEBUNG, einsatzId);
+      await expect(page).toHaveURL(/\?einheit=14$/);
       await expect(bemerkung).toHaveValue('Funk gestört');
+      await expect(bemerkung).toBeFocused();
       await goZurueck();
       await dialogSteht(page, 'Ungespeicherte Änderungen');
       await frage.getByRole('button', { name: 'Verwerfen' }).click();

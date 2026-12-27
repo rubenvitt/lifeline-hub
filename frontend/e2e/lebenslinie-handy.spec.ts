@@ -1,7 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
+  expectGanzImBild,
   ladeInUmstaenden,
+  messeStand,
+  sammle,
   STAFFEL_LL,
   type HandLL,
   type Umstaende,
@@ -14,16 +17,19 @@ import {
   mitgliedEintragen,
   type Konto,
 } from './rollen-kern';
+import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
 
 // Die Kräfteseite am Handy und mit Handschuh: was von Akte und Formular ohne Rollen dasteht, wie hoch
 // Kopf und Fuß werden, und was mit offener Bildschirmtastatur zu sehen bleibt. Maße, Abstände und
 // Kontraste misst `messeStand`; was gesendet wird, prüft Vitest.
 //
 // Mutationsproben, je einmal rot gesehen:
-//  • ohne `margin-inline` an `.ll-tafel-flaeche` → „Linke Kanten … 17 statt 12“ (390)
+//  • ohne `padding-inline: 0` an `.ll-tafel-flaeche` → „Linke Kanten …“ (390)
 
 let einsatz: string;
+let trupp: number;
 let konto: Konto;
+let vorlage: GesaeteVorlage;
 
 test.beforeAll(async ({ browser }) => {
   const admin = await browser.newPage();
@@ -41,12 +47,14 @@ test.beforeAll(async ({ browser }) => {
   const basis = `/api/incidents/${einsatz}`;
   for (const [i, name] of ['Sanitätsdienst', 'Betreuung', 'Logistik'].entries()) {
     const abschnitt_id = await post(`${basis}/sectors`, { name });
-    await post(`${basis}/units`, { name: `Rettungsstaffel 83-${i + 1}`, abschnitt_id });
+    const id = await post(`${basis}/units`, { name: `Rettungsstaffel 83-${i + 1}`, abschnitt_id });
+    if (i === 0) trupp = id;
   }
   const schalter = await admin.request.patch(`/api/users/${konto.id}`, {
     data: { neue_oberflaeche: true },
   });
   expect(schalter.ok(), await schalter.text()).toBe(true);
+  vorlage = await seedeVorlage(admin, 'handy-');
   await benachrichtigungenQuittieren(konto);
   await admin.close();
 });
@@ -61,12 +69,37 @@ interface Schirm extends Umstaende {
 }
 const schirm = (breite: number, hoehe: number, hand: HandLL, licht: Umstaende['licht'] = 'tag') =>
   ({ breite, hoehe, hand, licht }) satisfies Schirm;
+const isQuer = (s: Schirm) => s.hoehe < 500;
 const nameVon = (s: Schirm) => `${s.breite}×${s.hoehe}, ${s.hand}`;
 
 const open = async (page: Page, s: Schirm, rest = '') => {
   await ladeInUmstaenden(page, `/einsaetze/${einsatz}/kraefteuebersicht${rest}`, s);
   await page.setViewportSize({ width: s.breite, height: s.hoehe });
 };
+const kasten = async (ziel: Locator) => {
+  await expect(ziel).toBeVisible();
+  const b = (await ziel.boundingBox())!;
+  return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
+};
+
+/**
+ * Wie `messeStand`. Bei 360 px stoßen Alarme und Eingänge im Kopf aneinander, sonst verschwände der Name
+ * des Einsatzes (`lebenslinie/AGENTS.md`, `--ll-kopf-luecke`); dort zählt alles außer dem.
+ */
+const messe = async (page: Page, s: Schirm, name: string) => {
+  if (s.breite !== 360) return void (await messeStand(page, s, name));
+  await expect
+    .configure({ soft: true })
+    .poll(
+      async () =>
+        (await sammle(page, s)).befunde.filter(
+          (b) => !/ll-kopf-taste .* neben .*ll-kopf-taste/.test(b),
+        ),
+      { message: `${nameVon(s)}, ${name}` },
+    )
+    .toEqual([]);
+};
+
 for (const s of [schirm(390, 844, 'hand'), schirm(844, 390, 'hand')])
   test(`Kopf, Suche und Abschnitte beginnen an einer Kante, ohne Lücke darüber: ${nameVon(s)}`, async ({
     page,
@@ -74,6 +107,8 @@ for (const s of [schirm(390, 844, 'hand'), schirm(844, 390, 'hand')])
     await open(page, s);
     await expect(page.locator('.ll-tafel-kopf').first()).toBeVisible();
     await expect(page.getByText('3 Einheiten').first()).toBeAttached();
+    // Solange „Als Nächstes“ lädt, steht quer sein Titel vor den Zahlen.
+    await expect(page.locator('.ll-zuerst-laedt')).toHaveCount(0);
     const zeilen = await page.evaluate(() => {
       const text = (e: Element) => {
         const bereich = document.createRange();
@@ -98,4 +133,325 @@ for (const s of [schirm(390, 844, 'hand'), schirm(844, 390, 'hand')])
     // Die Zeile ist so hoch wie ein Ziel, darüber steht der Abstand der Hand wie zwischen allen Zeilen.
     const { ziel, abstand } = STAFFEL_LL[s.hand];
     expect(zeilen.darueber).toBeLessThanOrEqual((ziel - zeilen.hoehe) / 2 + abstand + 1);
+    await messe(page, s, 'Tafel');
+  });
+
+/** 390 und 360 hoch, 844 quer, in beiden Händen, die ein Handy kennt. */
+const HANDYS = [
+  schirm(390, 844, 'hand'),
+  schirm(390, 844, 'handschuh', 'nacht'),
+  schirm(360, 640, 'hand', 'daemmerung'),
+  schirm(844, 390, 'hand'),
+  schirm(844, 390, 'handschuh', 'nacht'),
+];
+const akteVon = (page: Page) => page.locator('[data-vorn] .ll-akte');
+/** Kopf, Inhalt und Fuß der offenen Akte zwischen Kopf und unterem Rand des Rahmens. */
+const messeAkte = (page: Page) =>
+  page.evaluate(() => {
+    const akte = document.querySelector('[data-vorn] .ll-akte')!;
+    const hoehe = (e: Element | null | undefined) => e?.getBoundingClientRect().height ?? 0;
+    const inhalt = akte.querySelector('.ll-akte-inhalt')!;
+    const oben = document.querySelector('.ll-rahmen-oben')!.getBoundingClientRect().bottom;
+    return {
+      /** Vom Kopf des Rahmens bis zum Inhalt der Akte. */
+      kopf: inhalt.getBoundingClientRect().top - oben,
+      fuss: hoehe(akte.querySelector('.ll-akte-fuss')),
+      akte: hoehe(akte),
+      inhalt: hoehe(inhalt),
+      rahmenUnten: hoehe(document.querySelector('.ll-rahmen-unten')),
+      unten: akte.getBoundingClientRect().bottom,
+    };
+  });
+
+for (const s of HANDYS)
+  test(`Die Akte am Handy: eine Zeile oben, höchstens zwei Tasten unten: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s, `?einheit=${trupp}`);
+    const akte = akteVon(page);
+    const zurueck = akte.getByRole('button', { name: 'zurück' });
+    const mehr = akte.getByRole('button', { name: 'Mehr', exact: true });
+    const titel = akte.getByRole('heading', { name: 'Rettungsstaffel 83-1' });
+    await expect(akte.getByText('Sanitätsdienst').first()).toBeVisible();
+    await expect(page.locator('.ll-ort')).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
+
+    const [z, t, m] = [await kasten(zurueck), await kasten(titel), await kasten(mehr)];
+    expect(z.rechts).toBeLessThanOrEqual(t.x + 1);
+    expect(t.rechts).toBeLessThanOrEqual(m.x + 1);
+    expect(t.y).toBeGreaterThanOrEqual(z.y - 1);
+    expect(t.unten).toBeLessThanOrEqual(z.unten + 1);
+
+    const tasten = akte.locator('.ll-akte-fuss').getByRole('button');
+    await expect(tasten).toHaveText(['Rückmeldung eintragen', 'Verschieben']);
+    await expect(akte.getByRole('button', { name: 'Rückmeldung eintragen' })).toHaveCount(1);
+    const [links, rechts] = [await kasten(tasten.first()), await kasten(tasten.last())];
+    if (!isQuer(s)) expect(links.y).toBeCloseTo(rechts.y, 0);
+
+    const mass = await messeAkte(page);
+    test.info().annotations.push({ type: nameVon(s), description: JSON.stringify(mass) });
+    expect(mass.rahmenUnten).toBe(0);
+    expect(mass.unten).toBeGreaterThanOrEqual(s.hoehe - 1);
+    expect(mass.unten).toBeLessThanOrEqual(s.hoehe + 1);
+    if (s.hand === 'hand') expect(mass.kopf, 'Festes unter dem Kopf').toBeLessThanOrEqual(104);
+    // Quer steht der Fuß neben dem Inhalt; dort zählt, was dem Inhalt bleibt.
+    if (isQuer(s)) expect(mass.inhalt).toBeGreaterThanOrEqual(s.hoehe * 0.4);
+    else expect(mass.fuss).toBeLessThanOrEqual(mass.akte / 3);
+    await messe(page, s, 'Akte');
+
+    await mehr.click();
+    const entlassen = page.getByRole('menuitem', { name: 'Rettungsstaffel 83-1 entlassen' });
+    await expectGanzImBild(entlassen);
+    await messe(page, s, 'Akte, Mehr offen');
+  });
+
+/** Die Schirme des Formulars: alle Handys und der Rechner mit Handschuh. */
+const FORMULARE = [...HANDYS, schirm(1280, 800, 'handschuh')];
+/** Der Fuß nimmt nie mehr als ein Drittel. Quer steht er daneben; dort zählt, was dem Inhalt bleibt. */
+const expectFussKlein = async (page: Page, s: Schirm, name: string) => {
+  const mass = await messeAkte(page);
+  test
+    .info()
+    .annotations.push({ type: `${nameVon(s)}, ${name}`, description: JSON.stringify(mass) });
+  if (isQuer(s)) expect.soft(mass.inhalt, name).toBeGreaterThanOrEqual(s.hoehe * 0.4);
+  else expect.soft(mass.fuss, name).toBeLessThanOrEqual(mass.akte / 3);
+};
+const fussVon = (page: Page) => akteVon(page).locator('.ll-akte-fuss');
+const hauptVon = (page: Page) => fussVon(page).locator('.ll-taste-haupt');
+/** Mit allem, was die Vorlage hat, und zwei Zeilen, die der Server ablehnt. */
+const lehneAb = (page: Page) =>
+  page.route('**/units/from-template', (route) =>
+    route.fulfill({
+      status: 422,
+      json: {
+        error: 'Nicht alles kann mitkommen',
+        zeilen: [
+          { art: 'fahrzeug', id: vorlage.fahrzeugIds.rtw1, grund: 'in «Betreuungsgruppe»' },
+          { art: 'fahrzeug', id: vorlage.fahrzeugIds.rtw2, grund: 'außer Dienst' },
+        ],
+      },
+    }),
+  );
+
+for (const s of FORMULARE)
+  test(`„Einheit bilden“: ein Titel, ein kleiner Fuß, die Gründe mit einem Griff: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page, s, '?bilden=vorlage');
+    const akte = akteVon(page);
+    await expect(page.getByRole('heading', { name: 'Einheit bilden' })).toHaveCount(1);
+    await expect(page.locator('.ll-ort-haupt')).toBeHidden();
+    await expectFussKlein(page, s, 'leer');
+
+    await akte.getByRole('radio', { name: vorlage.zug, exact: true }).click();
+    const kommtMit = akte.getByRole('heading', { name: 'Kommt mit' });
+    await expect(kommtMit).toBeVisible();
+    // Einmal gerollt, höchstens eine Sichthöhe, und „Kommt mit“ steht mit seiner ersten Zeile da.
+    await akte.locator('.ll-akte-inhalt').evaluate((f) => {
+      f.scrollTop = 0;
+    });
+    const wege = await akte.locator('.ll-akte-inhalt').evaluate((f) => {
+      const zeile = f.querySelector('[data-teil] .ll-klappe, .ll-akte-teil .ll-klappe');
+      const titel = [...f.querySelectorAll('h4')].find((h) => h.textContent === 'Kommt mit')!;
+      const ziel = zeile?.querySelector('summary') ?? titel;
+      return (
+        (ziel.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom) / f.clientHeight
+      );
+    });
+    test.info().annotations.push({ type: `${nameVon(s)}, Kommt mit`, description: String(wege) });
+    if (!isQuer(s))
+      expect.soft(wege, 'So oft rollen, bis „Kommt mit“ dasteht').toBeLessThanOrEqual(1);
+    await expectFussKlein(page, s, 'gewählt');
+    await messe(page, s, 'Einheit bilden');
+
+    await lehneAb(page);
+    await hauptVon(page).click();
+    await expect(fussVon(page)).toContainText('Nichts gebildet: 2 Gründe');
+    await expect(akte.getByRole('alert').first()).toContainText('Nicht alles kann mitkommen');
+    await expectFussKlein(page, s, 'abgelehnt');
+    const zeile = (name: string) => akte.getByRole('checkbox', { name });
+    const ansehen = fussVon(page).getByRole('button', { name: 'Ansehen' });
+    for (const ziel of [zeile(vorlage.fahrzeuge.rtw1), zeile(vorlage.fahrzeuge.rtw2)]) {
+      await ansehen.click();
+      await expect(ziel).toBeFocused();
+      await expect(ziel).toBeInViewport({ ratio: 0.9 });
+    }
+    await expect(akte.getByText('außer Dienst')).toBeInViewport({ ratio: 0.9 });
+    await ansehen.click();
+    await expect(akte.getByText('Nicht alles kann mitkommen')).toBeInViewport({ ratio: 0.9 });
+    await messe(page, s, 'Einheit bilden, abgelehnt');
+  });
+
+for (const s of FORMULARE)
+  test(`Rückmeldung und Entlassen: Fuß, Grund und „Behalten“ im Bild: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page, s, `?rueckmeldung=${trupp}`);
+    await expect(hauptVon(page)).toBeVisible();
+    await expectFussKlein(page, s, 'Rückmeldung');
+    await hauptVon(page).click();
+    await expect(fussVon(page)).toContainText('Text fehlt');
+    const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
+    await expect(wortlaut).toBeFocused();
+    await expectFussKlein(page, s, 'Rückmeldung ohne Text');
+    await messe(page, s, 'Rückmeldung ohne Text');
+
+    await open(page, s, `?einheit=${trupp}`);
+    const entlassen = akteVon(page).getByRole('button', { name: 'Rettungsstaffel 83-1 entlassen' });
+    await entlassen.click();
+    await expect(akteVon(page).getByRole('alert')).toContainText('entlassen?');
+    await expect(akteVon(page).getByText('Wer mit ihr geht, wird geladen')).toHaveCount(0);
+    await expectGanzImBild(akteVon(page).getByRole('button', { name: 'Behalten' }), 1);
+    await expect(akteVon(page).getByRole('alert')).toBeInViewport({ ratio: 0.9 });
+    await messe(page, s, 'Entlassen');
+  });
+
+for (const s of [...HANDYS, schirm(1280, 800, 'handschuh')])
+  test(`Verschieben: Ziele in voller Breite mit Stärke, das heutige gekennzeichnet: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s, `?einheit=${trupp}`);
+    await akteVon(page).getByRole('button', { name: 'Verschieben' }).click();
+    const abschnitte = akteVon(page).getByRole('radiogroup', { name: 'In einen Abschnitt' });
+    const heute = abschnitte.getByRole('radio', { name: 'Sanitätsdienst', exact: true });
+    await expect(heute).toBeChecked();
+    await expect(heute).toHaveAttribute('aria-disabled', 'true');
+    await expect(abschnitte.getByText('steht schon hier')).toBeVisible();
+    const ziel = abschnitte.getByRole('radio', { name: 'Betreuung', exact: true });
+    await expect(ziel).toHaveAccessibleDescription(/1 Einheit/);
+    const einheit = akteVon(page).getByRole('radio', { name: 'Rettungsstaffel 83-2', exact: true });
+    await expect(einheit).toHaveAccessibleDescription(/^Betreuung, /);
+    const breite = await akteVon(page)
+      .locator('.ll-akte-inhalt')
+      .evaluate((f) => {
+        const { paddingLeft, paddingRight } = getComputedStyle(f);
+        return f.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      });
+    // Quer steht am heutigen der Grund daneben.
+    for (const z of isQuer(s) ? [ziel, einheit] : [heute, ziel, einheit])
+      expect((await kasten(z)).width).toBeGreaterThanOrEqual(breite - 1);
+    // Ohne zu rollen stehen mindestens zwei ganz da.
+    await expectGanzImBild(heute, 1);
+    await expectGanzImBild(ziel, 1);
+    await messe(page, s, 'Verschieben');
+    await ziel.click();
+    await expect(page.getByRole('status', { name: 'Quittung' })).toContainText('→ Betreuung');
+    // Zurück, damit der nächste Schirm denselben Stand vorfindet.
+    await akteVon(page).getByRole('button', { name: 'Zurücknehmen' }).click();
+    await expect(akteVon(page).locator('.ll-akte-lage, .ll-akte-name').first()).toContainText(
+      'Sanitätsdienst',
+    );
+  });
+
+/** Chromium zeigt hier keine Bildschirmtastatur: Sie verkleinert nur den sichtbaren Ausschnitt. */
+const mockTastatur = (page: Page) =>
+  page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv });
+  });
+const showTastatur = (page: Page, hoehe: number) =>
+  page.evaluate((h) => {
+    const vv = window.visualViewport as unknown as { height: number } & EventTarget;
+    vv.height = innerHeight - h;
+    vv.dispatchEvent(new Event('resize'));
+  }, hoehe);
+
+for (const [s, tastatur] of [
+  [schirm(390, 844, 'hand'), 336],
+  [schirm(390, 844, 'handschuh', 'nacht'), 336],
+  [schirm(360, 640, 'hand', 'daemmerung'), 260],
+  [schirm(844, 390, 'hand'), 190],
+] as const)
+  test(`Tastatur offen: Feld, Grund und Haupttaste stehen über ihr, zu springt nichts: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await mockTastatur(page);
+    await open(page, s, `?rueckmeldung=${trupp}`);
+    const akte = akteVon(page);
+    await expect(hauptVon(page)).toBeVisible();
+    await showTastatur(page, 0);
+    const kante = s.hoehe - tastatur;
+    const zeit = akte.getByRole('textbox', { name: 'Zeit' });
+    const inhalt = akte.locator('.ll-akte-inhalt');
+    await akte.getByRole('textbox', { name: 'Wortlaut' }).fill('Lage ruhig');
+    await zeit.fill('abc');
+    const stand = async () => ({
+      haupt: await kasten(hauptVon(page)),
+      rollt: await inhalt.evaluate((f) => f.scrollTop),
+      kopf: await page.locator('.ll-rahmen-oben').boundingBox(),
+    });
+    const vorher = await stand();
+
+    await showTastatur(page, tastatur);
+    await hauptVon(page).click();
+    const grund = akte.getByRole('alert').filter({ hasText: 'Zeit nicht lesbar' });
+    await expect(grund).toBeVisible();
+    await expect(zeit).toBeFocused();
+    const oben = (await kasten(page.locator('.ll-rahmen-oben'))).unten;
+    for (const ziel of [zeit, grund, hauptVon(page)])
+      await expect
+        .poll(async () => {
+          const k = await kasten(ziel);
+          return k.y >= oben - 1 && k.unten <= kante + 1;
+        })
+        .toBe(true);
+    await expect(page.locator('.ll-rahmen-oben')).toBeVisible();
+    // Eine Taste, die den Fokus nimmt, rückt nicht unter dem Finger weg.
+    const mitTastatur = (await stand()).haupt;
+    await hauptVon(page).focus();
+    expect((await stand()).haupt).toEqual(mitTastatur);
+
+    await zeit.fill('jetzt');
+    await showTastatur(page, 0);
+    await expect.poll(async () => (await stand()).haupt).toEqual(vorher.haupt);
+    expect((await stand()).kopf).toEqual(vorher.kopf);
+  });
+
+test('Browser-Zurück schließt das Formular am Handy, und der Entwurf steht beim Öffnen wieder da', async ({
+  page,
+}) => {
+  await open(page, schirm(390, 844, 'hand'));
+  const bilden = page.locator('.ll-ort').getByRole('button', { name: 'Einheit bilden' });
+  await bilden.click();
+  const name = akteVon(page).getByRole('textbox', { name: 'Name' });
+  await name.fill('Fachgruppe Licht');
+  await page.goBack();
+  await expect(name).toBeHidden();
+  await expect(bilden).toBeFocused();
+  await bilden.click();
+  await expect(name).toHaveValue('Fachgruppe Licht');
+});
+
+test('Am Handy schließt „zurück“ zur Liste, und die Taste der Seite nimmt den Fokus wieder an', async ({
+  page,
+}) => {
+  await open(page, schirm(390, 844, 'hand'));
+  const bilden = page.locator('.ll-ort').getByRole('button', { name: 'Einheit bilden' });
+  await bilden.click();
+  const akte = akteVon(page);
+  await expect(akte.getByRole('heading', { name: 'Einheit bilden' })).toBeVisible();
+  await expect(page.locator('.ll-ort')).toBeHidden();
+  await akte.getByRole('button', { name: 'zurück' }).click();
+  await expect(akte).toHaveCount(0);
+  await expect(bilden).toBeFocused();
+});
+
+for (const s of [schirm(1280, 800, 'handschuh'), schirm(1440, 900, 'maus', 'nacht')])
+  test(`„Einheit bilden“ steht nur einmal da, solange das Formular offen ist: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s);
+    const bilden = page.locator('.ll-ort').getByRole('button', { name: 'Einheit bilden' });
+    const mehr = page.locator('.ll-ort').getByRole('button', { name: 'Mehr', exact: true });
+    const vorher = await kasten(mehr);
+    await bilden.click();
+    await expect(akteVon(page).getByRole('heading', { name: 'Einheit bilden' })).toBeVisible();
+    await expect(page.locator('.ll-ort-haupt')).toBeHidden();
+    expect(await kasten(mehr)).toEqual(vorher);
+    await akteVon(page)
+      .getByRole('button', { name: /^(Schließen|zurück)/ })
+      .click();
+    await expect(bilden).toBeFocused();
   });

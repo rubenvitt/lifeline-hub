@@ -42,6 +42,7 @@ const VERSCHIEBUNG_MAX = 0.1;
 
 /** Die gemessenen Schirme. 844 ist das Handy quer. */
 const HOEHE: Record<number, number> = {
+  360: 640,
   390: 844,
   820: 1180,
   844: 390,
@@ -273,10 +274,11 @@ function readBild(page: Page): Promise<Bild> {
         }, g);
       const isLeer = (g: Griff) => g.rechts - g.links < 1 || g.unten - g.oben < 1;
       /**
-       * Kopf und Alarmzeile, am Handy die Ortszeile, Zeitlinie, Schreibzeile und Bereiche: die
-       * Streifen des Rahmens.
+       * Kopf und Alarmzeile, am Handy die Ortszeile oder an ihrer Stelle der Kopf der offenen Akte,
+       * Zeitlinie, Schreibzeile und Bereiche: die Streifen des Rahmens.
        */
-      const ortszeile = '.ll-ort[data-klebt]';
+      const weichende = '.ll-ort[data-klebt]';
+      const ortszeile = `:is(${weichende}, .ll-akte-kopf[data-handy])`;
       const streifenVon = (e: Element) => {
         let v: Element | null = e;
         while (v && !v.matches(`:is(.ll-rahmen-oben, .ll-rahmen-unten) > *, ${ortszeile}`))
@@ -302,7 +304,7 @@ function readBild(page: Page): Promise<Bild> {
       // Klebt sonst etwas über ihr, ist das ein Befund.
       const kopfUnten = document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom;
       const isWeichend = (e: Element) => {
-        const ort = e.closest(ortszeile);
+        const ort = e.closest(weichende);
         return (
           !isAmAnfang &&
           ort !== null &&

@@ -88,6 +88,15 @@ const weichend = wurzel(
   'top:52px;margin-top:-40px',
 );
 
+/** Der Kopf einer Akte gleich unter dem Kopf der Seite. */
+const akteKopf = (attribut: string, stil = '') =>
+  wurzel(
+    'handschuh',
+    '',
+    `<div class="ll-akte-kopf" style="padding:4px 0 0"${attribut}>${taste('zurück')}</div>`,
+    stil,
+  );
+
 /** Zwei Blöcke, je 48 px hoch, mit einer kleinen Taste, deren `::after` den Block füllt. */
 const bloecke = (luecke: number, stil = '') =>
   `<style>.griff::after{content:'';position:absolute;inset:0;${stil}}</style>` +
@@ -220,6 +229,24 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
   'Handschuh: Die Ortszeile rollt mit und braucht Abstand zum Kopf': [
     { hand: 'handschuh', davor: wurzel('handschuh', 'll-ort', taste('Ort'), 'padding-top:4px') },
     [/^Abstand .*„Kopf A“ neben .*„Ort“: \d+ statt 16$/],
+  ],
+  // Am Handy steht der Kopf der offenen Akte an der Stelle der Ortszeile. Er weicht nie.
+  'Handschuh: Der Kopf der Akte stößt am Handy an den Kopf': [
+    { hand: 'handschuh', davor: akteKopf(' data-handy=""') },
+    [],
+  ],
+  'Handschuh: Anderswo hält der Kopf der Akte Abstand': [
+    { hand: 'handschuh', davor: akteKopf('') },
+    [/^Abstand .*„Kopf A“ neben .*„zurück“: \d+ statt 16$/],
+  ],
+  'Handschuh: Der Kopf der Akte liegt auch gerollt nicht unter dem Kopf': [
+    {
+      hand: 'handschuh',
+      davor: akteKopf(' data-handy=""', 'position:sticky;top:52px;margin-top:-40px'),
+      hoehe: 2000,
+      gerollt: 60,
+    },
+    [/^Abstand .*„Kopf A“ neben .*„zurück“: -\d+(\.\d+)? statt 16$/],
   ],
 
   // Eine Einheit am Handy: Die Taste ist so klein wie ihr Name, treffen lässt sich der Block um sie.
