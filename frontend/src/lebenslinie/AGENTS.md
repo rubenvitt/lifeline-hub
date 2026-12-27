@@ -128,7 +128,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (gehaltener Stand), damit ein fremder Umzug fragt statt überschrieben zu werden. Gesperrt ist je
     Einheit, nie die ganze Tafel, und ein Schritt räumt nur Frage und Ablehnung der eigenen Einheit. Auch
     ein gesperrtes Ziel nimmt den Zug an und tut nichts; sonst fiele er auf die Spalte darunter. Solange
-    ihr Schritt läuft, lässt sich eine Einheit nicht ziehen.
+    an ihr ein Schritt läuft, lässt sich eine Einheit nicht ziehen, und eine offene Zielwahl nimmt nichts
+    an.
   - **Der Stand gehört dem Fahrzeug**; einen eigenen hat nur eine Einheit ohne Fahrzeuge
     (`FahrzeugStatus.tsx`). Er gilt mit dem Antippen und schickt bei beiden den gesehenen Stand
     (`erwartet`). „außer Dienst“ steht am Einsatzfahrzeug (`ausser_dienst`): Den Bestand dürfen viele
@@ -139,13 +140,18 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
     Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Erst wenn es weder jetzt gilt noch zu
-    sehen ist, geht er samt Quittung, ohne neue Meldung. Jeder eigene Schritt an
-    einem Eintrag läuft in `track`: Bis er zu Ende ist, bleibt der Rückweg davor, am Eintrag und in der
-    Quittung gesperrt („Wird gespeichert“); scheitert er, gilt der weiter.
+    sehen ist, geht er samt Quittung, ohne neue Meldung.
+  - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
+    in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
+    `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
+    der Platz einer Einheit, ihr eigener Stand und jedes Fahrzeug; Entlassen belegt alle der Einheit. Die
+    Menge hält der Rahmen (`useHoldQuittung`), also gilt sie weiter, wenn jemand die Seite verlässt und
+    zurückkommt; Rückmeldung und Eintreffen belegen darin ihre Adresse. Scheitert ein Schritt, gilt der
+    Rückweg davor weiter.
   - **Was gelingt, nimmt die Ablehnung davor mit**, in der Akte und im Rahmen: Nach Zurücknehmen geht,
     was an derselben Sache scheiterte (Verschieben: `clear` aus `useVerschieben`; Stand: `onUeberholt`
-    und `ueberholt` der `Angabe`), nach Entlassen alles an der Einheit. Andere Einheiten und Fahrzeuge
-    behalten ihre.
+    und `ueberholt` der `Angabe`), auch sein eigenes Scheitern davor (`onGelungen`), nach Entlassen alles
+    an der Einheit. Andere Einheiten und Fahrzeuge behalten ihre.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden

@@ -7,7 +7,7 @@ import type { Hinweis } from '../../kraefte/meldebild/hinweise';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import type { FrageTreffer } from '../../kraefte/tafel/fragen';
 import { useZiehbar } from '../../kraefte/tafel/TafelZiehen';
-import { Kennung, Klappe, Stand, Taste, Verweis } from '../bausteine';
+import { Kennung, Klappe, Stand, Taste, Verweis, WIRD_GESPEICHERT } from '../bausteine';
 import {
   auftragText,
   erwartetText,
@@ -51,7 +51,12 @@ export interface BlockLage {
   gewaehlt: number | null;
   onOpen: (einheitId: number) => void;
   /** Solange jemand wählt, wohin eine Einheit kommt: Ein Druck auf einen Block setzt sie darunter. */
-  zielwahl: { ziele: VerschiebeZiele; onZiel: (schritt: VerschiebeSchritt) => void } | null;
+  zielwahl: {
+    ziele: VerschiebeZiele;
+    /** An der Einheit läuft noch ein Schritt: So lange nimmt kein Ziel etwas an. */
+    laeuft: boolean;
+    onZiel: (schritt: VerschiebeSchritt) => void;
+  } | null;
   /** Der Abschnitt jeder Einheit, die sich mit der Maus ziehen lässt. */
   ziehbar: ReadonlyMap<number, number | null>;
 }
@@ -179,6 +184,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
   const ziel = zielwahl?.ziele.einheiten.get(einheitId);
   // Kein Ziel ist nur, was verschoben wird.
   const zielGrund = zielwahl && (ziel ? ziel.grund : 'wird verschoben');
+  const isWartend = zielwahl?.laeuft && !zielGrund;
   const grundId = useId();
   const von = lage.ziehbar.get(einheitId);
   const { ref, griff } = useZiehbar(
@@ -189,7 +195,7 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
     <li className="ll-einheit">
       <div
         {...blockAngaben(zeile.key, lage, isGedaempft)}
-        data-ziel={zielwahl && !zielGrund ? '' : undefined}
+        data-ziel={zielwahl && !zielGrund && !isWartend ? '' : undefined}
       >
         <div className="ll-einheit-kopf">
           <button
@@ -199,12 +205,13 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
             className="ll-einheit-name"
             data-ziehbar={von === undefined ? undefined : ''}
             aria-current={lage.gewaehlt === einheitId ? 'true' : undefined}
-            aria-disabled={zielGrund ? true : undefined}
+            aria-disabled={zielGrund || isWartend ? true : undefined}
+            aria-description={isWartend ? WIRD_GESPEICHERT : undefined}
             aria-describedby={zielGrund ? grundId : undefined}
             onPointerDown={griff.onPointerDown}
             onClick={() => {
               if (!zielwahl) lage.onOpen(einheitId);
-              else if (ziel && !ziel.grund) zielwahl.onZiel(ziel.schritt);
+              else if (ziel && !ziel.grund && !zielwahl.laeuft) zielwahl.onZiel(ziel.schritt);
             }}
           >
             <EinheitZeichen tz={zeile.tz} ohneRahmen />

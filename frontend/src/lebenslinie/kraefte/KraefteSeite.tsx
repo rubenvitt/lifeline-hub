@@ -73,7 +73,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
-import { useRueckwege } from './useRueckwege';
+import { einheitWeg, fahrzeugWeg, handWeg, useRueckwege } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -247,7 +247,20 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     },
     [clear, raeume, einheitAdresse],
   );
-  const { entlasse, quittiere } = useEntlassen(einsatzId, wege, clearEinheit);
+  const { isBelegt } = wege;
+  const sachenVon = useCallback(
+    (id: number) => [
+      einheitWeg(id),
+      handWeg(id),
+      ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
+    ],
+    [roh.fahrzeuge],
+  );
+  const { entlasse, quittiere } = useEntlassen(einsatzId, wege, {
+    sachenVon,
+    onEntlassen: clearEinheit,
+    onZurueck: clear,
+  });
   useEntlassenQuittung(quittiere);
   // Was jemand selbst verschoben hat, steht sofort dort, auch wenn der Zeiger noch auf der Tafel ruht.
   const { uebernehmen } = gehalten;
@@ -295,7 +308,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     zielRiegel.angefragt();
     setZiel(schritt);
   };
-  const { laufende } = verschieben;
   const ziehbar = useMemo(
     () =>
       new Map(
@@ -303,10 +315,10 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           ? []
           : roh.einheiten
               // Je Einheit läuft ein Schritt: Ein zweiter Zug fiele wortlos ins Leere.
-              .filter((e) => !laufende.has(e.id))
+              .filter((e) => !isBelegt(einheitWeg(e.id)))
               .map((e) => [e.id, e.abschnitt_id ?? null]),
       ),
-    [bildenGrund, ohneNetz, hasAbschnitte, roh.einheiten, laufende],
+    [bildenGrund, ohneNetz, hasAbschnitte, roh.einheiten, isBelegt],
   );
   const handleEscape = (e: KeyboardEvent) => {
     if (zielwahlVon === null || e.key !== 'Escape' || e.defaultPrevented) return;
@@ -373,7 +385,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     onOpen: (id) => {
       if (!zielRiegel.gesperrt()) adresse.open(`?einheit=${id}`);
     },
-    zielwahl: zielwahlZiele && { ziele: zielwahlZiele, onZiel: tapZiel },
+    zielwahl: zielwahlZiele && {
+      ziele: zielwahlZiele,
+      laeuft: zielwahlVon !== null && isBelegt(einheitWeg(zielwahlVon)),
+      onZiel: tapZiel,
+    },
     ziehbar,
   };
 
@@ -704,7 +720,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   verschieben: bildenGrund
                     ? undefined
                     : {
-                        laeuft: verschieben.laufende.has(gewaehlt),
+                        laeuft: isBelegt(einheitWeg(gewaehlt)),
                         frage: verschieben.fragen.get(gewaehlt),
                         onFrageZu: () => verschieben.closeFrage(gewaehlt),
                         onMove: (schritt) => void verschieben.move(schritt),
@@ -720,9 +736,13 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                     bildenGrund || lage.fahrzeugeZustand !== 'daten'
                       ? undefined
                       : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
-                  onEntlassen: bildenGrund
+                  entlassen: bildenGrund
                     ? undefined
-                    : (vorschau) => entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
+                    : {
+                        laeuft: sachenVon(gewaehlt).some(isBelegt),
+                        onEntlassen: (vorschau) =>
+                          entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
+                      },
                 }}
                 onRueckmeldung={
                   offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund

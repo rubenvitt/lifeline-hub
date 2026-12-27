@@ -118,7 +118,7 @@ function EintreffenFormular({
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
     ziel: `${kraefteuebersichtPfad(einsatzId)}?eintreffen=${n.id}`,
     hasFehler: fehlt !== null,
   });
@@ -151,7 +151,7 @@ function EintreffenFormular({
   const isGeraet = werte.art === 'geraet';
 
   const submit = async () => {
-    if (unterwegs.current || gesperrt || !isBereit) return;
+    if (unterwegs.current || isUnterwegs || gesperrt || !isBereit) return;
     if (werte.als === 'einheiten') {
       const grund = checkEinheiten(werte.einheiten, restAnzahl(n));
       if (grund) return setFehlt({ feld: 'einheiten', grund });
@@ -165,7 +165,8 @@ function EintreffenFormular({
     unterwegs.current = true;
     beginSenden();
     try {
-      await mutation.mutateAsync({ id: n.id, eingabe: eintreffenBody(werte, kontext.einheiten) });
+      const eingabe = eintreffenBody(werte, kontext.einheiten);
+      await track(() => mutation.mutateAsync({ id: n.id, eingabe }));
     } catch (e) {
       meldeAblehnung(`${titelVon(n)} nicht eingetragen: ${fehlerText(e)}`);
     } finally {
@@ -184,6 +185,8 @@ function EintreffenFormular({
     kontext.abschnitteFrei,
   );
   const laeuft = mutation.isPending;
+  /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
+  const isWartend = laeuft || isUnterwegs;
   const kopf = [
     n.bezeichnung?.trim(),
     n.eintreffen_erwartet_at && `erwartet ${zeitKurz(n.eintreffen_erwartet_at, konventionen)}`,
@@ -211,9 +214,9 @@ function EintreffenFormular({
           <Taste
             haupt
             gesperrt={
-              laeuft ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
+              isWartend ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
             }
-            laeuft={laeuft}
+            laeuft={isWartend}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"
             onClick={() => void submit()}

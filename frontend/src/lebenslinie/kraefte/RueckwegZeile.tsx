@@ -9,12 +9,20 @@ interface RueckwegZeileProps {
   /** Der Eintrag, an dem der Rückweg steht. */
   eintrag: string;
   onSenden: Senden;
+  /** Was unter `vorgang` scheiterte, steht nirgends mehr. */
+  onUeberholt: (vorgang: string) => void;
   /** „Zurücknehmen“ verschwand unter dem Fokus: Setzt ihn neu. */
   onVerlust: () => void;
 }
 
 /** Was zuletzt an diesem Eintrag geschah, und der Rückweg, wenn die Quittung schon weg ist. */
-export function RueckwegZeile({ wege, eintrag, onSenden, onVerlust }: RueckwegZeileProps) {
+export function RueckwegZeile({
+  wege,
+  eintrag,
+  onSenden,
+  onUeberholt,
+  onVerlust,
+}: RueckwegZeileProps) {
   // Fehlt er, gibt es nichts zurückzunehmen; ein Grund bleibt dann noch stehen.
   const weg = wege.get(eintrag);
   const [stand, setStand] = useState<{ weg: Rueckweg; grund?: string } | null>(null);
@@ -30,15 +38,21 @@ export function RueckwegZeile({ wege, eintrag, onSenden, onVerlust }: RueckwegZe
   }, [weg, onVerlust]);
 
   const retract = async (von: Rueckweg) => {
+    const vorgang = `zurueck ${von.text}`;
     setStand({ weg: von });
     try {
       await onSenden({
-        vorgang: `zurueck ${von.text}`,
+        vorgang,
         send: von.zuruecknehmen,
         ablehnung: (grund) => `${von.text} nicht zurückgenommen: ${grund}`,
       });
     } catch (e) {
       setStand({ weg: von, grund: fehlerText(e) });
+      // Auch über die Quittung, und wenn diese Akte dann längst zu ist.
+      von.onGelungen(() => {
+        setStand((jetzt) => (jetzt?.weg === von ? null : jetzt));
+        onUeberholt(vorgang);
+      });
     }
   };
   if (!weg && !jetzt?.grund) return null;

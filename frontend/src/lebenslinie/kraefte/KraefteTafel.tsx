@@ -92,7 +92,11 @@ export function KraefteTafel({
   const zielVon = (id: number | null) => {
     const ziel = zielwahl?.ziele.abschnitte.get(id);
     return zielwahl && ziel
-      ? { onWahl: () => zielwahl.onZiel(ziel.schritt), gesperrt: ziel.grund ?? ziel.tafelGrund }
+      ? {
+          onWahl: () => zielwahl.onZiel(ziel.schritt),
+          gesperrt: ziel.grund ?? ziel.tafelGrund,
+          laeuft: zielwahl.laeuft,
+        }
       : undefined;
   };
 
@@ -142,7 +146,10 @@ export function KraefteTafel({
         >
           <Ablage abschnittId={g.abschnittId} ziele={zugZiele} />
           {g.tiefe > 0 && (
-            <h4 className="ll-unterabschnitt" data-ziel={ziel && !ziel.gesperrt ? '' : undefined}>
+            <h4
+              className="ll-unterabschnitt"
+              data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
+            >
               <TafelZielName titel={g.name} ziel={ziel} />
               {g.lagezustand && (
                 <span className="ll-tafel-lage"> {abschnittLagezustand[g.lagezustand].label}</span>

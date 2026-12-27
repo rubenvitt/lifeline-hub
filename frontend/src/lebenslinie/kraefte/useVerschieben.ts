@@ -3,7 +3,7 @@ import { fehlerText } from '../../api/client';
 import { istWirksam, quittungText, type Namen } from '../../kraefte/tafel/umgliedernKern';
 import { useUmgliederSchritt } from '../../kraefte/tafel/useUmgliedern';
 import { konfliktText, useAblehnungen } from '../bausteine';
-import type { Rueckwege } from './useRueckwege';
+import { einheitWeg, type Rueckwege } from './useRueckwege';
 import type { VerschiebeSchritt } from './verschiebeZiele';
 
 /** Eine Einheit ließ sich nicht verschieben. Mit `trotzdem` war ein anderer schneller. */
@@ -14,8 +14,6 @@ export interface VerschiebeFrage {
   /** Der Schritt gegen genau den Stand, den `text` nennt. */
   trotzdem?: VerschiebeSchritt;
 }
-
-export const einheitWeg = (einheitId: number) => `einheit-${einheitId}`;
 
 /** Unter diesem Vorgang meldet auch die offene Akte, was nicht ging (`useFormular`). */
 export const VERSCHIEBEN = 'verschieben';
@@ -34,7 +32,7 @@ interface VerschiebenAngaben {
 /**
  * Verschiebt eine Einheit, aus der Akte, von der Tafel oder gezogen: ein Weg
  * (`kraefte/tafel/useUmgliedern.ts`), eine Quittung, ein Rückweg am Eintrag. Je Einheit läuft ein
- * Schritt; zwei verschiedene gehen nebeneinander hinaus.
+ * Schritt, auch ihr Zurücknehmen und Entlassen zählen; zwei verschiedene gehen nebeneinander hinaus.
  */
 export function useVerschieben({
   einsatzId,
@@ -45,9 +43,6 @@ export function useVerschieben({
   ziel,
 }: VerschiebenAngaben) {
   const [fragen, setFragen] = useState<ReadonlyMap<number, VerschiebeFrage>>(new Map());
-  const [laufende, setLaufende] = useState<ReadonlySet<number>>(new Set());
-  /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
-  const unterwegs = useRef(new Set<number>());
   const { melde, raeume } = useAblehnungen();
 
   /** Die offene Akte; ist die Seite verlassen, ist es keine mehr. */
@@ -109,9 +104,7 @@ export function useVerschieben({
 
   const move = async (schritt: VerschiebeSchritt) => {
     const { eid } = schritt;
-    if (unterwegs.current.has(eid) || !istWirksam(schritt)) return;
-    unterwegs.current.add(eid);
-    setLaufende(new Set(unterwegs.current));
+    if (wege.isBelegt(einheitWeg(eid)) || !istWirksam(schritt)) return;
     closeFrage(eid);
     try {
       await wege.track(einheitWeg(eid), async () => {
@@ -133,13 +126,10 @@ export function useVerschieben({
       });
     } catch (e) {
       ask({ einheitId: eid, name: schritt.name, text: `Nicht verschoben: ${fehlerText(e)}` });
-    } finally {
-      unterwegs.current.delete(eid);
-      setLaufende(new Set(unterwegs.current));
     }
   };
 
-  return { move, fragen, closeFrage, clear, laufende, version };
+  return { move, fragen, closeFrage, clear, version };
 }
 
 /** Im Rahmen, wo die Einheit nicht danebensteht: „San-Zug nicht verschoben: Von Meyer um …“. */

@@ -4,6 +4,8 @@ import type { VerschiebeSchritt, VerschiebeZiele, Ziel } from './verschiebeZiele
 
 interface EinheitZielProps {
   ziele: VerschiebeZiele;
+  /** An der Einheit läuft noch ein Schritt. */
+  laeuft: boolean;
   onZiel: (schritt: VerschiebeSchritt) => void;
 }
 
@@ -11,7 +13,7 @@ interface EinheitZielProps {
  * Wohin mit der Einheit: dieselben Ziele wie auf der Tafel daneben, als Liste. Hier stehen sie alle,
  * auch die in Spalten, die nicht mehr nebeneinander passen, und am Handy, wo die Tafel verdeckt ist.
  */
-export function EinheitZiel({ ziele, onZiel }: EinheitZielProps) {
+export function EinheitZiel({ ziele, laeuft, onZiel }: EinheitZielProps) {
   const flaeche = useRef<HTMLDivElement>(null);
   useEffect(() => {
     flaeche.current
@@ -26,6 +28,7 @@ export function EinheitZiel({ ziele, onZiel }: EinheitZielProps) {
           name={name}
           wert={optionen.find((z) => z.isHier) ?? null}
           ohneEntwurf
+          laeuft={laeuft}
           optionen={optionen.map((z) => ({ wert: z, text: z.text, gesperrt: z.grund }))}
           onWahl={(z) => onZiel(z.schritt)}
         />

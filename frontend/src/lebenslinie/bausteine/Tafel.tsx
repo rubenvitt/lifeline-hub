@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { WIRD_GESPEICHERT } from './akteEntwurf';
 import { verdecktText } from './tafelPlan';
 import { Taste } from './Taste';
 import { showSpalte, useTafelSeiten } from './useTafelSeiten';
@@ -9,6 +10,8 @@ interface TafelZiel {
   onWahl: () => void;
   /** Warum es hier nicht geht; steht am Kopf. */
   gesperrt?: string;
+  /** Was dorthin soll, wird gerade noch gespeichert: Der Kopf bleibt Taste, nimmt aber nichts an. */
+  laeuft?: boolean;
 }
 
 interface TafelProps {
@@ -66,7 +69,10 @@ export function Tafel({ spalten, block }: TafelProps) {
             }}
             data-fokus-frei=""
           >
-            <header className="ll-tafel-kopf" data-ziel={ziel && !ziel.gesperrt ? '' : undefined}>
+            <header
+              className="ll-tafel-kopf"
+              data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
+            >
               <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
                 <TafelZielName titel={titel} ziel={ziel} />
               </h3>
@@ -106,7 +112,15 @@ export function Tafel({ spalten, block }: TafelProps) {
 export function TafelZielName({ titel, ziel }: { titel: string; ziel?: TafelZiel }) {
   if (!ziel || ziel.gesperrt) return titel;
   return (
-    <button type="button" className="ll-tafel-ziel" onClick={ziel.onWahl}>
+    <button
+      type="button"
+      className="ll-tafel-ziel"
+      aria-disabled={ziel.laeuft ? true : undefined}
+      aria-description={ziel.laeuft ? WIRD_GESPEICHERT : undefined}
+      onClick={() => {
+        if (!ziel.laeuft) ziel.onWahl();
+      }}
+    >
       {titel}
     </button>
   );

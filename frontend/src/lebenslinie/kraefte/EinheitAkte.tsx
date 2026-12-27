@@ -15,14 +15,8 @@ import { UebernehmenTaste } from './KraefteKopf';
 import { hinweisTexte, rueckmeldungText, standText } from './kraefteText';
 import { RueckwegZeile } from './RueckwegZeile';
 import { useFormular } from './useFormular';
-import type { Rueckwege } from './useRueckwege';
-import {
-  ablehnungText,
-  einheitWeg,
-  VERSCHIEBEN,
-  wohinText,
-  type VerschiebeFrage,
-} from './useVerschieben';
+import { einheitWeg, type Rueckwege } from './useRueckwege';
+import { ablehnungText, VERSCHIEBEN, wohinText, type VerschiebeFrage } from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
 
 /** Was sich an der Einheit ändern lässt. `undefined` heißt, die Person darf es nicht. */
@@ -45,7 +39,11 @@ interface EinheitHandlungen {
   fahrzeuge?: readonly EinsatzFahrzeug[];
   /** Die Einheit, wenn sie ohne Fahrzeuge ist und die Person ihren Stand setzen darf. */
   handStand?: Einheit;
-  onEntlassen?: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
+  entlassen?: {
+    /** An der Einheit läuft noch ein Schritt. */
+    laeuft: boolean;
+    onEntlassen: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
+  };
 }
 
 interface EinheitAkteProps {
@@ -130,11 +128,16 @@ export function EinheitAkte({
       Einheit öffnen
     </Verweis>
   );
+  const onUeberholt = (vorgang: string) => {
+    beginSenden(vorgang);
+    meldeErfolg(vorgang);
+  };
   const rueckweg = (
     <RueckwegZeile
       wege={wege}
       eintrag={einheitWeg(einheitId)}
       onSenden={senden}
+      onUeberholt={onUeberholt}
       onVerlust={focusFuss}
     />
   );
@@ -165,7 +168,7 @@ export function EinheitAkte({
     ...(zeile.isNichtUebernommen ? ['noch nicht übernommen'] : []),
     ...hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? []),
   ];
-  const { fahrzeuge, handStand, onEntlassen } = handlungen;
+  const { fahrzeuge, handStand, entlassen } = handlungen;
   const status = {
     einsatzId,
     gesperrt: ohneNetz,
@@ -173,10 +176,7 @@ export function EinheitAkte({
     wege,
     einheit: zeile.bezeichnung,
     onSenden: senden,
-    onUeberholt: (vorgang: string) => {
-      beginSenden(vorgang);
-      meldeErfolg(vorgang);
-    },
+    onUeberholt,
   };
 
   const renderFuss = (): ReactNode => {
@@ -192,6 +192,7 @@ export function EinheitAkte({
           text={frage.text}
           wohin={wohinText(trotzdem, handlungen.namen)}
           gesperrt={ohneNetz}
+          laeuft={verschieben!.laeuft}
           onLassen={verschieben!.onFrageZu}
           onTrotzdem={() => verschieben!.onMove(trotzdem)}
         />
@@ -224,7 +225,7 @@ export function EinheitAkte({
       schliessenText={isZielwahl ? 'Abbrechen' : undefined}
       fuss={renderFuss()}
     >
-      {lage.zielwahl && <EinheitZiel ziele={lage.zielwahl.ziele} onZiel={lage.zielwahl.onZiel} />}
+      {lage.zielwahl && <EinheitZiel {...lage.zielwahl} />}
       <div ref={flaeche} className="ll-formular" hidden={isZielwahl}>
         {rueckweg}
         {handStand && <EinheitStatus {...status} stelle={handStand} />}
@@ -277,18 +278,19 @@ export function EinheitAkte({
           </div>
         )}
         {oeffnen}
-        {onEntlassen && (
+        {entlassen && (
           <div className="ll-akte-reihe">
             <EinheitEntlassen
               einsatzId={einsatzId}
               einheitId={einheitId}
               name={zeile.bezeichnung}
               gesperrt={ohneNetz}
+              laeuft={entlassen.laeuft}
               onEntlassen={(vorschau) =>
                 senden({
                   vorgang: 'entlassen',
                   send: async () => {
-                    await onEntlassen(vorschau);
+                    await entlassen.onEntlassen(vorschau);
                     dropAblehnungen();
                   },
                   ablehnung: (grund) => `${zeile.bezeichnung} nicht entlassen: ${grund}`,

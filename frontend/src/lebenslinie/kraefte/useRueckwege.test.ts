@@ -9,18 +9,25 @@ const melde = vi.hoisted(() => vi.fn());
 const withdraw = vi.hoisted(() => vi.fn());
 const release = vi.hoisted(() => vi.fn());
 const hold = vi.hoisted(() => vi.fn());
+/** Woran gerade etwas läuft, wie im Rahmen. */
+const belegt = vi.hoisted(() => new Set<string>());
 vi.mock('../bausteine', () => ({
   useQuittung: () => melde,
   useWithdrawQuittung: () => withdraw,
   useHoldQuittung: () => hold,
+  useIsBelegt: () => (sache: string) => belegt.has(sache),
 }));
 
 beforeEach(() => {
   auth.benutzer = { id: 1 };
   melde.mockReset();
   withdraw.mockReset();
-  release.mockReset();
-  hold.mockReset().mockReturnValue(release);
+  belegt.clear();
+  release.mockReset().mockImplementation(() => belegt.clear());
+  hold.mockReset().mockImplementation((...sachen: string[]) => {
+    sachen.forEach((sache) => belegt.add(sache));
+    return release;
+  });
 });
 
 const gilt = () => true;
@@ -155,6 +162,32 @@ describe('useRueckwege', () => {
     });
     expect(result.current.isBelegt('a')).toBe(false);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('belegt seine Sache auch beim Zurücknehmen und ruft danach, was auf das Gelingen wartet', async () => {
+    let entscheide!: { ok: () => void; nein: (e: Error) => void };
+    const zuruecknehmen = () =>
+      new Promise<void>((ok, nein) => (entscheide = { ok: () => ok(), nein }));
+    const danach = vi.fn();
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt, zuruecknehmen }));
+    const weg = result.current.get('a')!;
+    weg.onGelungen(danach);
+    let lauf = weg.zuruecknehmen();
+    expect(result.current.isBelegt('a')).toBe(true);
+    await act(async () => {
+      entscheide.nein(new Error('weg'));
+      await expect(lauf).rejects.toThrow('weg');
+    });
+    expect(result.current.isBelegt('a')).toBe(false);
+    expect(danach).not.toHaveBeenCalled();
+    await act(async () => {
+      lauf = weg.zuruecknehmen();
+      entscheide.ok();
+      await lauf;
+    });
+    expect(danach).toHaveBeenCalledTimes(1);
+    expect(result.current.isBelegt('a')).toBe(false);
   });
 
   it('zählt je Sache, was gelungen zurückgenommen ist', async () => {

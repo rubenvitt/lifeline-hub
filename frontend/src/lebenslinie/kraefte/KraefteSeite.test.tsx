@@ -137,6 +137,7 @@ const nachforderung = (teil: Partial<Nachforderung> = {}) =>
   }) as unknown as Nachforderung;
 
 let client: QueryClient;
+let geh: (pfad: string) => void;
 
 afterEach(() => setzeOnline(true));
 
@@ -213,6 +214,7 @@ function Umgebung() {
   client = useQueryClient();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  geh = navigate;
   const seite = useAngemeldeteSeite();
   return (
     <>
@@ -1050,6 +1052,32 @@ describe('Rückmeldung im Seitenplatz', () => {
     ).toBeInTheDocument();
   });
 
+  it('wer die Seite verlässt und zurückkommt, trägt erst weiter ein, wenn die erste durch ist', async () => {
+    let weiter = () => {};
+    vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
+      new Promise((ok) => (weiter = () => ok(gespeichert))),
+    );
+    renderSeite(route);
+    let form = await oeffne();
+    await userEvent.type(wortlaut(form), 'ok');
+    await userEvent.click(eintragen(form));
+    await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
+    act(() => geh(`/einsaetze/7/${route}`));
+    form = await oeffne();
+    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    expect(eintragen(form)).toHaveAccessibleDescription('Wird gespeichert');
+    fireEvent.click(eintragen(form));
+    sendeZweimal(wortlaut(form));
+    expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
+    act(() => weiter());
+    await waitFor(() => expect(eintragen(form)).not.toHaveAttribute('aria-disabled'));
+    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    // Was jetzt scheitert, nimmt die erste nicht mehr mit.
+    vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValue(new ApiError(422, 'beendet'));
+    await userEvent.click(eintragen(form));
+    expect(await form.findByRole('alert')).toHaveTextContent('Nicht eingetragen: beendet');
+  });
+
   describe('Eine Ablehnung nach dem Schließen', () => {
     const ablehnung = () => screen.queryByRole('alert');
     /** Sendet aus dem Formular und schließt es; abgelehnt wird erst dann. */
@@ -1447,6 +1475,27 @@ describe('Eintreffen im Seitenplatz', () => {
     fireEvent.click(eintragen(form));
     fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
     expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+  });
+
+  it('auch nicht, wenn jemand die Seite verlässt und zurückkommt; danach geht es wieder', async () => {
+    let lehneAb = () => {};
+    vi.mocked(meldeEintreffen).mockReturnValueOnce(
+      new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'beendet')))),
+    );
+    renderSeite(route);
+    let form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.click(eintragen(form));
+    await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
+    act(() => geh(`/einsaetze/7/${route}`));
+    form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    expect(eintragen(form)).toHaveAccessibleDescription('Wird gespeichert');
+    fireEvent.click(eintragen(form));
+    fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
+    expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+    act(() => lehneAb());
+    await waitFor(() => expect(eintragen(form)).not.toHaveAttribute('aria-disabled'));
   });
 
   it('behält das Getippte, wenn die Nachforderungen nicht mehr laden, und geht danach weiter', async () => {

@@ -8,6 +8,8 @@ interface VerschiebeKonfliktProps {
   /** Wohin es trotzdem ginge: „nach Nord“, „ohne Abschnitt“. */
   wohin: string;
   gesperrt?: string;
+  /** An der Einheit läuft noch ein Schritt. */
+  laeuft: boolean;
   onLassen: () => void;
   onTrotzdem: () => void;
 }
@@ -21,6 +23,7 @@ export function VerschiebeKonflikt({
   text,
   wohin,
   gesperrt,
+  laeuft,
   onLassen,
   onTrotzdem,
 }: VerschiebeKonfliktProps) {
@@ -39,7 +42,7 @@ export function VerschiebeKonflikt({
         {text}
       </p>
       <Taste onClick={decide(onLassen)}>So lassen</Taste>
-      <Taste gesperrt={gesperrt} onClick={decide(onTrotzdem)}>
+      <Taste gesperrt={gesperrt} laeuft={laeuft} onClick={decide(onTrotzdem)}>
         Trotzdem {wohin}
       </Taste>
     </>

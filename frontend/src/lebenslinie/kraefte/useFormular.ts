@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from 'react';
 import { fehlerText, isVeraltet } from '../../api/client';
-import { AngabeKonflikt, useAblehnungen } from '../bausteine';
+import { AngabeKonflikt, useAblehnungen, useHoldQuittung, useIsBelegt } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
@@ -39,6 +39,8 @@ export function useFormular({
 }) {
   const flaeche = useRef<HTMLDivElement>(null);
   const { melde, raeume, openForm } = useAblehnungen();
+  const hold = useHoldQuittung();
+  const isBelegt = useIsBelegt();
   const { hand } = useUmstaende();
   const isOffen = useRef(false);
   const { isHinten = false } = useContext(PlatzLageContext);
@@ -111,6 +113,20 @@ export function useFormular({
   };
   /** Was in der Akte noch als Ablehnung steht, ist überholt: Beim Schließen ginge es sonst in den Rahmen. */
   const dropAblehnungen = () => letzte.current.clear();
+  /**
+   * Führt das Senden eines Formulars aus, das nur einen Schreibweg hat. Bis es zu Ende ist, gilt
+   * `isUnterwegs`, auch in einem neuen, wenn jemand die Seite dazwischen verlassen hat: Gelänge das
+   * erste erst nach der Ablehnung des zweiten, nähme es sie mit.
+   */
+  const track = async <T>(send: () => Promise<T>): Promise<T> => {
+    const release = hold(ziel);
+    try {
+      return await send();
+    } finally {
+      release();
+    }
+  };
+  const isUnterwegs = isBelegt(ziel);
   const senden: Senden = async ({ vorgang, send, ablehnung }) => {
     beginSenden(vorgang);
     try {
@@ -123,5 +139,14 @@ export function useFormular({
       throw e;
     }
   };
-  return { flaeche, beginSenden, meldeErfolg, meldeAblehnung, dropAblehnungen, senden };
+  return {
+    flaeche,
+    beginSenden,
+    meldeErfolg,
+    meldeAblehnung,
+    dropAblehnungen,
+    track,
+    isUnterwegs,
+    senden,
+  };
 }

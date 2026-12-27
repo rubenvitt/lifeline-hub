@@ -247,7 +247,7 @@ const change = () => {
 };
 
 /** Das nächste Schreiben an `pfad` lehnt der Server ab. */
-const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' = 'patch') =>
+const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' | 'post' = 'patch') =>
   server.use(
     http[methode](
       `${API}/${pfad}`,
@@ -444,6 +444,20 @@ describe('Eine Einheit verschieben', () => {
     expect(await akte()).toBeVisible();
     weiter();
     await waitFor(() => expect(taste).not.toHaveAttribute('aria-busy'));
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('auch nicht zwei Ziele vor dem nächsten Bild', async () => {
+    renderSeite();
+    const weiter = stop();
+    const wahl = await waehleZiel();
+    const [erstes, zweites] = [ziel(wahl, 'Betreuung'), ziel(wahl, 'Bereitstellung')];
+    act(() => {
+      fireEvent.click(erstes);
+      fireEvent.click(zweites);
+    });
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
     expect(gesendet).toHaveLength(1);
   });
 
@@ -717,6 +731,8 @@ const zweiSchritte = {
     },
     zweiter: async () => userEvent.click(ziel(await waehleZiel(), 'Bereitstellung')),
     scheitert: () => lehneAb('units/1', 'Abschnitt ist aufgelöst'),
+    zurueckScheitert: () => lehneAb('units/1', 'Einsatz ist beendet'),
+    beginnTaste: 'Verschieben',
     akte: 'San-Zug',
     grund: 'Abschnitt ist aufgelöst',
     alt: 'San-Zug → Betreuung',
@@ -734,6 +750,8 @@ const zweiSchritte = {
       await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
     },
     scheitert: () => lehneAb('vehicles/20', 'Einsatz ist beendet'),
+    zurueckScheitert: () => lehneAb('vehicles/20/status/undo', 'Einsatz ist beendet', 'post'),
+    beginnTaste: /83-1/,
     akte: 'San-Zug',
     grund: 'Einsatz ist beendet',
     alt: 'Musterstadt 83-1: S2 → S3',
@@ -752,6 +770,8 @@ const zweiSchritte = {
       await userEvent.click(ziel(await akte('Logistiktrupp'), 'S4 Am Einsatzort'));
     },
     scheitert: () => lehneAb('units/3/status', 'Einsatz ist beendet', 'put'),
+    zurueckScheitert: () => lehneAb('units/3/status/undo', 'Einsatz ist beendet', 'post'),
+    beginnTaste: /^Stand/,
     akte: 'Logistiktrupp',
     grund: 'Einsatz ist beendet',
     alt: 'Logistiktrupp: S2 → S3',
@@ -852,6 +872,208 @@ describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: 
     await userEvent.keyboard('{Enter}');
     await zurueckgenommen();
     expect(gesendet).toHaveLength(3);
+  });
+
+  /** „Zurücknehmen“ ist mit der Tastatur gedrückt und unterwegs. */
+  const beginZurueck = async (wo: string) => {
+    const weiter = stop();
+    const taste = await knopf(
+      'Zurücknehmen',
+      wo === 'Quittung' ? inQuittung() : await akte(fall.akte),
+    );
+    taste.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    return weiter;
+  };
+  const naechste = async () => [
+    await knopf(fall.beginnTaste, await akte(fall.akte)),
+    await knopf(`${fall.akte} entlassen`, await akte(fall.akte)),
+  ];
+
+  describe.each(['Eintrag', 'Quittung'])('solange es läuft, gedrückt an: %s', (wo) => {
+    it.each(['gelingt', 'scheitert'])(
+      'warten der nächste Schritt und „Entlassen“, danach gehen sie: es %s',
+      async (ausgang) => {
+        if (ausgang === 'scheitert') fall.zurueckScheitert();
+        const weiter = await beginZurueck(wo);
+        for (const taste of await naechste()) {
+          expect(taste).toHaveAttribute('aria-disabled', 'true');
+          await userEvent.click(taste);
+        }
+        expect(screen.queryByRole('radio')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Behalten' })).toBeNull();
+        for (const taste of await rueckwege(fall.akte))
+          expect(taste).toHaveAccessibleDescription('Wird gespeichert');
+        (await naechste())[0].focus();
+        weiter();
+        if (ausgang === 'gelingt') await zurueckgenommen();
+        else await screen.findByText('Nicht zurückgenommen: Einsatz ist beendet');
+        for (const taste of await naechste()) expect(taste).not.toHaveAttribute('aria-disabled');
+        expect((await naechste())[0]).toHaveFocus();
+        expect(gesendet).toHaveLength(2);
+        await fall.zweiter();
+        await waitFor(() => expect(gesendet).toHaveLength(3));
+      },
+    );
+  });
+
+  it('gescheitert am Eintrag und dann über die Quittung gelungen: Der Grund steht nirgends mehr', async () => {
+    fall.zurueckScheitert();
+    await druecke('Zurücknehmen', await akte(fall.akte));
+    expect(await within(await akte(fall.akte)).findByRole('alert')).toHaveTextContent(
+      'Nicht zurückgenommen: Einsatz ist beendet',
+    );
+    await druecke('Zurücknehmen', inQuittung());
+    await zurueckgenommen();
+    expect(within(await akte(fall.akte)).queryByRole('alert')).toBeNull();
+    // Auch nicht beim Schließen: Dann ginge in den Rahmen, was niemand lesen konnte.
+    await druecke('Schließen', await akte(fall.akte));
+    expect(imRahmen()).toBe('');
+  });
+
+  it('gescheitert nach dem Schließen und dann über die Quittung gelungen: auch nicht im Rahmen', async () => {
+    fall.zurueckScheitert();
+    const weiter = await beginZurueck('Eintrag');
+    await druecke('Schließen', await akte(fall.akte));
+    weiter();
+    await waitFor(() => expect(imRahmen()).toContain('nicht zurückgenommen: Einsatz ist beendet'));
+    await druecke('Zurücknehmen', inQuittung());
+    await zurueckgenommen();
+    expect(imRahmen()).toBe('');
+  });
+
+  it('auch wer die Seite verlässt und zurückkommt, wartet auf das Zurücknehmen', async () => {
+    const { search } = new URL(screen.getByTestId('adresse').textContent!, 'http://x');
+    act(() => geh('/weg'));
+    const weiter = stop();
+    await druecke('Zurücknehmen', inQuittung());
+    act(() => geh(`/einsaetze/7/kraefteuebersicht${search}`));
+    for (const taste of await naechste()) {
+      expect(taste).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(taste);
+    }
+    weiter();
+    await zurueckgenommen();
+    for (const taste of await naechste()) expect(taste).not.toHaveAttribute('aria-disabled');
+    // Was jetzt scheitert, kommt nach dem Zurücknehmen und bleibt.
+    fall.scheitert();
+    await fall.zweiter();
+    expect(await within(await akte(fall.akte)).findByRole('alert')).toHaveTextContent(fall.grund);
+  });
+
+  it('und auf einen Schritt, der beim Verlassen noch lief', async () => {
+    const { search } = new URL(screen.getByTestId('adresse').textContent!, 'http://x');
+    const weiter = await beginZweiten();
+    act(() => geh('/weg'));
+    act(() => geh(`/einsaetze/7/kraefteuebersicht${search}`));
+    for (const taste of await naechste()) {
+      expect(taste).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(taste);
+    }
+    weiter();
+    await waitFor(async () => expect((await naechste())[0]).not.toHaveAttribute('aria-disabled'));
+    expect(gesendet).toHaveLength(2);
+  });
+});
+
+describe('Solange „Zurücknehmen“ an einer Einheit läuft', () => {
+  const beginZurueck = async () => {
+    const weiter = stop();
+    await druecke('Zurücknehmen', inQuittung());
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    return weiter;
+  };
+
+  it('nimmt eine offene Zielwahl nichts an, in der Akte und auf der Tafel, und danach wieder', async () => {
+    await zweiSchritte.Verschieben.beginn();
+    const wahl = await waehleZiel();
+    const weiter = await beginZurueck();
+    const ziele = () => [
+      ziel(wahl, 'Bereitstellung'),
+      ziel(wahl, 'Logistiktrupp'),
+      within(spalte('Bereitstellung')).getByRole('button', { name: 'Bereitstellung' }),
+      within(spalte('Neu / ohne Abschnitt')).getByRole('button', { name: 'Logistiktrupp' }),
+    ];
+    for (const eines of ziele()) {
+      expect(eines).toHaveAttribute('aria-disabled', 'true');
+      expect(eines).toHaveAccessibleDescription('Wird gespeichert');
+      eines.focus();
+      await userEvent.click(eines);
+      expect(eines).toHaveFocus();
+    }
+    expect(document.querySelector('[data-ziel]')).toBeNull();
+    expect(gesendet).toHaveLength(2);
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    for (const eines of ziele()) expect(eines).not.toHaveAttribute('aria-disabled');
+    expect(document.body).not.toHaveFocus();
+    await userEvent.click(ziele()[2]);
+    await waitFor(() =>
+      expect(gesendet[2]).toEqual([
+        'PATCH units/1',
+        { abschnitt_id: 13, erwartet: { abschnitt_id: 10 } },
+      ]),
+    );
+  });
+
+  it('lässt sie sich nicht ziehen, eine andere schon', async () => {
+    await zweiSchritte.Verschieben.beginn();
+    await druecke('Schließen');
+    const weiter = await beginZurueck();
+    await ziehe('San-Zug', 'Bereitstellung');
+    expect(gesendet).toHaveLength(2);
+    await ziehe('Betreuungsgruppe', 'Bereitstellung');
+    await waitFor(() => expect(gesendet).toHaveLength(3));
+    expect(gesendet[2][0]).toBe('PATCH units/2');
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Betreuungsgruppe → Bereitstellung'));
+    await ziehe('San-Zug', 'Bereitstellung');
+    await waitFor(() => expect(gesendet).toHaveLength(4));
+  });
+
+  it('wartet auch „Trotzdem …“ einer offenen Frage', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuungsgruppe'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug'));
+    const wahl = await waehleZiel();
+    change();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await knopf('Trotzdem nach Bereitstellung');
+    lehneAb('units/1', 'Einsatz ist beendet');
+    const weiter = stop();
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(gesendet).toHaveLength(3));
+    const trotzdem = await knopf('Trotzdem nach Bereitstellung');
+    expect(trotzdem).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(trotzdem);
+    expect(gesendet).toHaveLength(3);
+    weiter();
+    await waitFor(() => expect(trotzdem).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(gesendet).toHaveLength(4));
+  });
+
+  it('gehen ihre Fahrzeuge und andere Einheiten weiter', async () => {
+    await zweiSchritte.Verschieben.beginn();
+    const weiter = await beginZurueck();
+    expect(await knopf(/83-1/)).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    const a = await akte('Logistiktrupp');
+    expect(await knopf('Verschieben', a)).not.toHaveAttribute('aria-disabled');
+    expect(await knopf('Logistiktrupp entlassen', a)).not.toHaveAttribute('aria-disabled');
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+  });
+
+  it('und an einem Fahrzeug gehen das andere und „Verschieben“ weiter', async () => {
+    await zweiSchritte.Fahrzeugstatus.beginn();
+    const weiter = await beginZurueck();
+    expect(await knopf(/83-1/)).toHaveAttribute('aria-disabled', 'true');
+    expect(await knopf(/83-2/)).not.toHaveAttribute('aria-disabled');
+    expect(await knopf('Verschieben')).not.toHaveAttribute('aria-disabled');
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
   });
 });
 
@@ -1522,6 +1744,46 @@ describe('Eine Einheit entlassen', () => {
     await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
     expect(gesendet).toHaveLength(2);
     expect(await knopf('Zurücknehmen', inQuittung())).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('solange es läuft, warten Verschieben und Status; scheitert es, gehen sie wieder', async () => {
+    renderSeite();
+    server.use(
+      http.post(
+        `${API}/units/1/stand-down`,
+        async ({ request }) => {
+          await note(request);
+          return HttpResponse.json({ error: 'Einsatz ist beendet' }, { status: 422 });
+        },
+        { once: true },
+      ),
+    );
+    const weiter = stop();
+    await dismiss();
+    const tasten = [await knopf('Verschieben'), await knopf(/83-1/), await knopf(/83-2/)];
+    for (const taste of tasten) {
+      expect(taste).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(taste);
+    }
+    expect(screen.queryByRole('radio')).toBeNull();
+    weiter();
+    await waitFor(() => expect(tasten[0]).not.toHaveAttribute('aria-disabled'));
+    for (const taste of tasten) expect(taste).not.toHaveAttribute('aria-disabled');
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it('wartet auf einen Schritt an einem Fahrzeug der Einheit, der noch läuft', async () => {
+    renderSeite();
+    const weiter = stop();
+    await druecke(/83-1/);
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(gesendet).toHaveLength(1);
+    });
+    expect(await knopf('San-Zug entlassen')).toHaveAttribute('aria-disabled', 'true');
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    expect(await knopf('San-Zug entlassen')).not.toHaveAttribute('aria-disabled');
   });
 
   it('„Behalten“ sendet nichts', async () => {

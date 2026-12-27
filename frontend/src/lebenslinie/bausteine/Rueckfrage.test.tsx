@@ -195,6 +195,29 @@ describe('Rueckfrage', () => {
     expect(isZu()).toBe(true);
   });
 
+  test('läuft an derselben Sache noch etwas, wartet die Taste, und bei offener Frage das Ausführen', async () => {
+    const ja = vi.fn();
+    const frage = (wartet: boolean) => (
+      <Rueckfrage
+        taste="Nord auflösen"
+        frage="Abschnitt Nord auflösen?"
+        folge={FOLGE}
+        wartet={wartet}
+        onJa={ja}
+      />
+    );
+    const { rerender } = render(frage(true));
+    await userEvent.click(taste('Nord auflösen'));
+    expect(isZu()).toBe(true);
+    rerender(frage(false));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(frage(true));
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).not.toHaveBeenCalled();
+    await userEvent.click(taste('Behalten'));
+    expect(isZu()).toBe(true);
+  });
+
   test('kommt die Sperre bei offener Frage, bleibt nur „Behalten“', async () => {
     const ja = vi.fn();
     const { rerender } = render(probe(ja));

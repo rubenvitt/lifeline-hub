@@ -22,7 +22,7 @@ import {
 import { Angabe, AngabeKonflikt } from '../bausteine';
 import { RueckwegZeile } from './RueckwegZeile';
 import type { Senden } from './useFormular';
-import type { Rueckwege } from './useRueckwege';
+import { fahrzeugWeg, handWeg, type Rueckwege } from './useRueckwege';
 
 interface StatusProps {
   einsatzId: number;
@@ -38,8 +38,6 @@ interface StatusProps {
   onUeberholt: (vorgang: string) => void;
 }
 
-const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
-const handWeg = (einheitId: number) => `stand-${einheitId}`;
 const toWert = (id: number | null | undefined) => (id == null ? null : String(id));
 const toId = (wert: string | null) => (wert === null ? null : Number(wert));
 
@@ -68,8 +66,9 @@ function StandZeile({
   wege,
   eintrag,
   onSenden,
+  onUeberholt,
   children,
-}: Pick<ComponentProps<typeof RueckwegZeile>, 'wege' | 'eintrag' | 'onSenden'> & {
+}: Pick<ComponentProps<typeof RueckwegZeile>, 'wege' | 'eintrag' | 'onSenden' | 'onUeberholt'> & {
   children: ReactNode;
 }) {
   const zeile = useRef<HTMLDivElement>(null);
@@ -80,6 +79,7 @@ function StandZeile({
         wege={wege}
         eintrag={eintrag}
         onSenden={onSenden}
+        onUeberholt={onUeberholt}
         onVerlust={() =>
           zeile.current
             ?.querySelector<HTMLElement>('.ll-angabe-wert')
@@ -154,12 +154,19 @@ export function FahrzeugStatus({
   const optionen = fmsStatusOptionen(katalog ?? []);
 
   return fahrzeuge.map((f) => (
-    <StandZeile key={f.id} wege={wege} eintrag={fahrzeugWeg(f.id)} onSenden={onSenden}>
+    <StandZeile
+      key={f.id}
+      wege={wege}
+      eintrag={fahrzeugWeg(f.id)}
+      onSenden={onSenden}
+      onUeberholt={onUeberholt}
+    >
       <Angabe
         name={f.funkrufname}
         wert={toWert(f.status_id)}
         optionen={mitAktuellem(optionen, f.status_id, f.status_label)}
         gesperrt={gesperrt ?? (f.ausser_dienst ? 'außer Dienst' : grund)}
+        laeuft={wege.isBelegt(fahrzeugWeg(f.id))}
         ueberholt={wege.zurueckgenommen(fahrzeugWeg(f.id))}
         onUebernehmen={(neu, gesehen) =>
           onSenden({
@@ -241,7 +248,12 @@ export function EinheitStatus({
   };
 
   return (
-    <StandZeile wege={wege} eintrag={handWeg(einheit.id)} onSenden={onSenden}>
+    <StandZeile
+      wege={wege}
+      eintrag={handWeg(einheit.id)}
+      onSenden={onSenden}
+      onUeberholt={onUeberholt}
+    >
       <Angabe
         name="Stand"
         wert={toWert(stand?.status_id)}
@@ -251,6 +263,7 @@ export function EinheitStatus({
           stand?.label,
         )}
         gesperrt={gesperrt ?? grund}
+        laeuft={wege.isBelegt(handWeg(einheit.id))}
         ueberholt={wege.zurueckgenommen(handWeg(einheit.id))}
         onUebernehmen={(wert, gesehen) => {
           const neu = Number(wert);

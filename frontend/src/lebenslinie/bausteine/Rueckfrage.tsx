@@ -18,6 +18,8 @@ interface RueckfrageProps {
   gesperrt?: string;
   /** Sperrt nur das Ausführen, solange gefragt ist: „Folge wird geladen“. */
   jaGesperrt?: string;
+  /** An derselben Sache läuft noch ein anderer Schritt: So lange lässt sich nur „Behalten“. */
+  wartet?: boolean;
   /** Jemand fragt: der Moment, die Folge frisch zu laden. */
   onFrage?: () => void;
 }
@@ -37,6 +39,7 @@ export function Rueckfrage({
   onJa,
   gesperrt,
   jaGesperrt,
+  wartet = false,
   onFrage,
 }: RueckfrageProps) {
   const huelle = useRef<HTMLSpanElement>(null);
@@ -104,7 +107,11 @@ export function Rueckfrage({
 
   return (
     <span ref={huelle} className="ll-rueckfrage" onKeyDown={handleEscape}>
-      <Taste laeuft={laeuft} gesperrt={offen ? undefined : gesperrt} onClick={offen ? keep : ask}>
+      <Taste
+        laeuft={laeuft || (wartet && !offen)}
+        gesperrt={offen ? undefined : gesperrt}
+        onClick={offen ? keep : ask}
+      >
         {offen ? (
           <span className="ll-rueckfrage-platz">
             <span aria-hidden="true">{taste}</span>
@@ -120,7 +127,11 @@ export function Rueckfrage({
             <strong>{frage}</strong> <Nummern>{folge}</Nummern>
           </span>
           <span>
-            <Taste laeuft={laeuft} gesperrt={gesperrt ?? jaGesperrt} onClick={() => void confirm()}>
+            <Taste
+              laeuft={laeuft || wartet}
+              gesperrt={gesperrt ?? jaGesperrt}
+              onClick={() => void confirm()}
+            >
               {taste}
             </Taste>
           </span>

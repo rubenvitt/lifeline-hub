@@ -13,6 +13,7 @@ export {
   QuittungProvider,
   useDismissQuittung,
   useHoldQuittung,
+  useIsBelegt,
   useQuittung,
   useWithdrawQuittung,
 } from './Quittung';

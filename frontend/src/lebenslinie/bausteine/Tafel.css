@@ -119,6 +119,11 @@
   content: '';
 }
 
+.ll-tafel-ziel[aria-disabled='true'] {
+  color: inherit;
+  cursor: not-allowed;
+}
+
 .ll-tafel-ziel:focus-visible {
   outline: 0;
 }
@@ -129,7 +134,7 @@
 }
 
 @media (hover: hover) {
-  .ll-tafel-ziel:hover {
+  .ll-tafel-ziel:not([aria-disabled='true']):hover {
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }

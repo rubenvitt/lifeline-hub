@@ -41,8 +41,10 @@ const MeldeContext = createContext<{
   melde: (quittung: QuittungAngaben) => void;
   end: () => void;
   withdraw: (quittung: QuittungAngaben) => void;
-  hold: (sache: string) => () => void;
+  hold: (...sachen: string[]) => () => void;
 } | null>(null);
+/** Ob an einer Sache gerade ein Schritt läuft; eine neue Funktion, sobald sich daran etwas ändert. */
+const BelegtContext = createContext<((sache: string) => boolean) | null>(null);
 const StandContext = createContext<{
   stand: Stand | null;
   isGehalten: boolean;
@@ -60,11 +62,16 @@ const isAufSeite = (ort: HTMLElement | null): boolean => {
   return !!ort && !!rand && ort.getBoundingClientRect().top < rand.getBoundingClientRect().top - 1;
 };
 
+/** Liest immer, was jetzt läuft: Ein zweiter Druck kann noch vor dem nächsten Bild kommen. */
+const buildIsBelegt = (laufende: RefObject<readonly (readonly string[])[]>) => (sache: string) =>
+  laufende.current.some((sachen) => sachen.includes(sache));
+
 /** Hält die eine Quittung und, davon getrennt, die Ablehnungen. Gezeigt wird sie am {@link QuittungPlatz}. */
 export function QuittungProvider({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<Stand | null>(null);
   /** Woran gerade Schritte laufen, je Schritt einmal. Nicht im `stand`: Dessen Zeit begänne neu. */
-  const [laufende, setLaufende] = useState<readonly { sache: string }[]>([]);
+  const laufende = useRef<readonly (readonly string[])[]>([]);
+  const [isBelegt, setIsBelegt] = useState(() => buildIsBelegt(laufende));
 
   useEffect(() => {
     // Ein laufendes Zurücknehmen und sein Scheitern verschwinden nicht von selbst (Regel 17).
@@ -90,10 +97,13 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
           // Ein Scheitern bleibt, bis es jemand schließt, nur ohne den Weg, den es nicht mehr gibt.
           return s.phase === 'gescheitert' ? { ...s, zuruecknehmen: undefined } : null;
         }),
-      hold: (sache: string) => {
-        const schritt = { sache };
-        setLaufende((alle) => [...alle, schritt]);
-        return () => setLaufende((alle) => alle.filter((s) => s !== schritt));
+      hold: (...sachen: string[]) => {
+        const change = (neu: typeof laufende.current) => {
+          laufende.current = neu;
+          setIsBelegt(() => buildIsBelegt(laufende));
+        };
+        change([...laufende.current, sachen]);
+        return () => change(laufende.current.filter((s) => s !== sachen));
       },
     }),
     [],
@@ -118,13 +128,15 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
       <StandContext
         value={{
           stand,
-          isGehalten: laufende.some((s) => s.sache === stand?.sache),
+          isGehalten: stand?.sache !== undefined && isBelegt(stand.sache),
           ort,
           close: () => setStand(null),
           retract: () => void retract(),
         }}
       >
-        <AblehnungProvider>{children}</AblehnungProvider>
+        <BelegtContext value={isBelegt}>
+          <AblehnungProvider>{children}</AblehnungProvider>
+        </BelegtContext>
       </StandContext>
     </MeldeContext>
   );
@@ -161,14 +173,23 @@ export function useWithdrawQuittung(): (quittung: QuittungAngaben) => void {
 }
 
 /**
- * Sperrt „Zurücknehmen“ einer Quittung zu `sache`, bis das Ergebnis gerufen wird: Solange dort der
- * nächste Schritt läuft, ist offen, was es zurücknähme. Gilt auch, wenn die Seite schon verlassen ist.
+ * Belegt `sachen`, bis das Ergebnis gerufen wird: „Zurücknehmen“ einer Quittung dazu ist so lange
+ * gesperrt, und wer dort schreibt, fragt {@link useIsBelegt}. Schritte an derselben Sache laufen so
+ * nacheinander, auch wenn jemand die Seite dazwischen verlässt.
  */
-export function useHoldQuittung(): (sache: string) => () => void {
+export function useHoldQuittung(): (...sachen: string[]) => () => void {
   const kontext = useContext(MeldeContext);
   if (!kontext)
     throw new Error('useHoldQuittung muss innerhalb von <QuittungProvider> verwendet werden');
   return kontext.hold;
+}
+
+/** Ob an einer Sache gerade ein Schritt läuft ({@link useHoldQuittung}). */
+export function useIsBelegt(): (sache: string) => boolean {
+  const isBelegt = useContext(BelegtContext);
+  if (!isBelegt)
+    throw new Error('useIsBelegt muss innerhalb von <QuittungProvider> verwendet werden');
+  return isBelegt;
 }
 
 /**

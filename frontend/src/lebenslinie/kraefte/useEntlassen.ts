@@ -3,15 +3,24 @@ import { useCallback } from 'react';
 import { entlasseEinheit, nimmEinheitEntlassungZurueck } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { EinheitEntlassungVorschau } from '../../api/types';
-import type { Rueckwege } from './useRueckwege';
-import { einheitWeg } from './useVerschieben';
+import { einheitWeg, type Rueckwege } from './useRueckwege';
 
 /** Entlässt eine Einheit samt allem, was die Vorschau nennt, und hält den Rückweg. */
 export function useEntlassen(
   einsatzId: number,
   wege: Rueckwege,
-  /** Entlassen oder zurückgenommen: Was an der Einheit davor scheiterte, ist überholt. */
-  onGelungen: (einheitId: number) => void,
+  {
+    sachenVon,
+    onEntlassen,
+    onZurueck,
+  }: {
+    /** Alles, woran an der Einheit etwas laufen kann. Entlassen räumt es ab und belegt es darum. */
+    sachenVon: (einheitId: number) => string[];
+    /** Was an der Einheit davor scheiterte, ist überholt. */
+    onEntlassen: (einheitId: number) => void;
+    /** Nur, was am selben Eintrag davor scheiterte: Fahrzeuge und Stand sind dabei nicht belegt. */
+    onZurueck: (einheitId: number) => void;
+  },
 ) {
   const queryClient = useQueryClient();
   const { add, track } = wege;
@@ -34,14 +43,14 @@ export function useEntlassen(
   const quittiere = useCallback(
     (einheitId: number, name: string) => {
       void reload();
-      onGelungen(einheitId);
+      onEntlassen(einheitId);
       add(einheitWeg(einheitId), {
         text: `${name} entlassen`,
         gilt: ({ einheit }) => !einheit(einheitId),
         zuruecknehmen: async () => {
           const { ausgelassen } = await nimmEinheitEntlassungZurueck(einsatzId, einheitId);
           void reload();
-          onGelungen(einheitId);
+          onZurueck(einheitId);
           return ausgelassen.length > 0
             ? `${name} wieder im Einsatz, ohne ${ausgelassen
                 .map((a) => `${a.bezeichnung} (${a.grund})`)
@@ -50,16 +59,16 @@ export function useEntlassen(
         },
       });
     },
-    [add, einsatzId, reload, onGelungen],
+    [add, einsatzId, reload, onEntlassen, onZurueck],
   );
 
   const entlasse = useCallback(
     (einheitId: number, name: string, vorschau: EinheitEntlassungVorschau) =>
-      track(einheitWeg(einheitId), async () => {
+      track(sachenVon(einheitId), async () => {
         await entlasseEinheit(einsatzId, einheitId, vorschau);
         quittiere(einheitId, name);
       }),
-    [einsatzId, quittiere, track],
+    [einsatzId, quittiere, track, sachenVon],
   );
 
   return { entlasse, quittiere };

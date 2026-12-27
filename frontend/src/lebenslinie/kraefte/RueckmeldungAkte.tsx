@@ -118,7 +118,7 @@ function RueckmeldungFormular({
   const [clientId, setClientId] = useState(neueClientId);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
     ziel: `${kraefteuebersichtPfad(einsatzId)}?rueckmeldung=${zeile.einheitId}`,
     hasFehler: fehlt !== null,
     isTippbereit: true,
@@ -144,7 +144,7 @@ function RueckmeldungFormular({
     networkMode: 'always',
     mutationFn: (daten: NeueMeldung) => {
       if (!benutzer) throw new Error('Nicht angemeldet');
-      return erfasseMeldungOfflineFaehig(benutzer.id, einsatzId, daten);
+      return track(() => erfasseMeldungOfflineFaehig(benutzer.id, einsatzId, daten));
     },
     onSuccess: (ergebnis, daten) => {
       meldeErfolg();
@@ -177,7 +177,7 @@ function RueckmeldungFormular({
     if (mutation.isError) mutation.reset();
   };
   const submit = () => {
-    if (unterwegs.current || gesperrt) return;
+    if (unterwegs.current || isUnterwegs || gesperrt) return;
     const inhalt = text.trim();
     if (!inhalt) return setFehlt({ feld: 'text', grund: 'Text fehlt' });
     if (inhalt.length > ETB_INHALT_MAX)
@@ -214,6 +214,8 @@ function RueckmeldungFormular({
     ? (einstellungen.auto_etb_eintraege ?? einstellungen.org_defaults?.auto_etb_eintraege)
     : undefined;
   const laeuft = mutation.isPending;
+  /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
+  const isWartend = laeuft || isUnterwegs;
   const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
   return (
     <Akte
@@ -238,8 +240,8 @@ function RueckmeldungFormular({
           <Taste
             haupt
             // Den eigenen Weg über den Server sperrt schon `laeuft`.
-            gesperrt={laeuft ? undefined : gesperrt}
-            laeuft={laeuft}
+            gesperrt={isWartend ? undefined : gesperrt}
+            laeuft={isWartend}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"
             onClick={submit}
