@@ -1,7 +1,7 @@
 //! Vertragstest: JEDE Fehlerantwort der API folgt dem `{error}`-JSON-Kontrakt (LFH-267/F22).
 //!
 //! Motivation: `AppError` beantwortet Fehler einheitlich als `{"error": "<Meldung>"}`
-//! (src/error.rs), aber die axum-Extractor-Rejections laufen daran vorbei — sie antworten
+//! (crates/lifeline-kern/src/error.rs), aber die axum-Extractor-Rejections laufen daran vorbei — sie antworten
 //! mit `text/plain`. Das Frontend (`frontend/src/api/client.ts`) liest die Servermeldung aus
 //! dem JSON-Body; bei `text/plain` fällt es auf ein generisches „Serverfehler (status)" zurück,
 //! und die Einsatzkraft sieht statt einer deutschen Fachmeldung eine Nullaussage.
@@ -198,7 +198,7 @@ async fn nicht_numerische_route_id_liefert_400_im_fehler_envelope() {
 }
 
 /// Meldung, mit der `JsonBody` einen Body über der Grenze abweist (413, LFH-1074, s.
-/// `src/extract.rs`).
+/// `crates/lifeline-kern/src/extract.rs`).
 const BODY_ZU_GROSS: &str = "Anfrage ist zu groß.";
 
 /// Öffentliche Anmelde-Starts begrenzen den Body auf 4 KiB (LFH-921): ohne eigene Grenze gälte

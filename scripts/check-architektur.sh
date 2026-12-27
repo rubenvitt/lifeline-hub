@@ -32,6 +32,8 @@ ROOT="${1:-$(cd "$SKRIPTE/.." && pwd)}"
 ROOT="$(cd "$ROOT" && pwd)"
 # shellcheck source=lib/adr.sh
 . "$SKRIPTE/lib/adr.sh"
+# shellcheck source=lib/quellwurzeln.sh
+. "$SKRIPTE/lib/quellwurzeln.sh"
 
 DOKU="$ROOT/docs/architektur"
 fehler=0
@@ -53,12 +55,21 @@ done
 # ── Bausteinsicht vollständig ───────────────────────────────────────────────────────
 kap5="$(find "$DOKU" -maxdepth 1 -name '05-*.md' | head -1)"
 if [ -n "$kap5" ]; then
-  # Erwartete Pfade: Module direkt unter src/, Verzeichnisse direkt unter frontend/src/,
-  # Crates, Teilprojekte, Teile der iOS-Hülle (Swift-Paket und App-Target) und der
-  # Android-Hülle (Kern, App, Gradle-Katalog).
-  erwartet="$(printf '%s\n' "$dateien" | awk -F/ '
+  # Erwartete Pfade: Module direkt unter src/ und unter jeder Crate-Quellwurzel aus
+  # quellwurzeln.txt (ADR-0204), Verzeichnisse direkt unter frontend/src/, Crates,
+  # Teilprojekte, Teile der iOS-Hülle (Swift-Paket und App-Target) und der Android-Hülle (Kern,
+  # App, Gradle-Katalog).
+  schichtwurzeln="$(quellwurzeln "$ROOT" | { grep -v '^src$' || true; } | tr '\n' ' ')"
+  erwartet="$(printf '%s\n' "$dateien" | awk -F/ -v schichten="$schichtwurzeln" '
+    BEGIN { n = split(schichten, sw, " ") }
     $1 == "src" && NF == 2 && $2 ~ /\.rs$/ { print "src/" $2 }
     $1 == "src" && NF > 2 { print "src/" $2 }
+    $1 == "crates" && $3 == "src" && NF > 3 {
+      for (i = 1; i <= n; i++) if (sw[i] == $1 "/" $2 "/" $3) {
+        if (NF == 4 && $4 ~ /\.rs$/ && $4 != "lib.rs") print sw[i] "/" $4
+        if (NF > 4) print sw[i] "/" $4
+      }
+    }
     $1 == "frontend" && $2 == "src" && NF > 3 { print "frontend/src/" $3 }
     $1 == "crates" && NF > 2 { print "crates/" $2 }
     ($1 == "src-tauri" || $1 == "karten-service" || $1 == "karten-build" || $1 == "website") && NF > 1 { print $1 }

@@ -736,7 +736,7 @@ pub(crate) async fn pruefe_eigenes_passwort(
 /// in dieselbe Sperre je Quelle, sonst wäre dieser Endpunkt ein ungebremster Rateweg für jeden,
 /// der ein Cookie hat.
 ///
-/// **Statuscodes** (Konvention `src/error.rs`): leeres Alt-Passwort oder zu kurzes neues → 400;
+/// **Statuscodes** (Konvention `crates/lifeline-kern/src/error.rs`): leeres Alt-Passwort oder zu kurzes neues → 400;
 /// falsches Alt-Passwort → 422 (Zustand, wie „Code ungültig" bei TOTP) — ausdrücklich nicht 401,
 /// denn die Sitzung ist gültig, und ein 401 ließe die Sitzungswache des Frontends abmelden.
 /// Abgeschalteter Passwort-Provider → 403, dieselbe Durchsetzung wie beim Login. Ein SSO-only-

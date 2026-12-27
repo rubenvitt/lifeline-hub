@@ -163,7 +163,7 @@ pub struct AbschlussErgebnis {
 /// Das ist **keine** Redundanz zu `fordere_aktiv` auf der Route, und der Zweig ist **sehr
 /// wohl über die Route erreichbar** — eine frühere Fassung dieses Kommentars behauptete das
 /// Gegenteil und lag falsch: `fordere_aktiv` liest im Extractor einen Stand von VOR der
-/// Transaktion, und `write_retry!` (`src/tx.rs`) wartet bei BUSY am `BEGIN IMMEDIATE` mit
+/// Transaktion, und `write_retry!` (`crates/lifeline-kern/src/tx.rs`) wartet bei BUSY am `BEGIN IMMEDIATE` mit
 /// Backoff. Hält ein konkurrierendes „Einsatz abschliessen" gerade den Schreib-Lock, wartet
 /// dieser Aufruf also absichtlich, bis jenes committet hat — der Retry-Pfad VERBREITERT das
 /// Fenster, statt es zu schliessen. Genau deshalb ist der Riegel unbedingt und nicht an den

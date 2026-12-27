@@ -9,7 +9,7 @@ werden hier nicht wiederholt.
 
 | Nr. | Szenario | Tragende Bausteine |
 | --- | --- | --- |
-| 6.1 | Start des Servers | `src/main.rs`, `src/config.rs`, `src/db.rs` |
+| 6.1 | Start des Servers | `src/main.rs`, `src/config.rs`, `crates/lifeline-kern/src/db.rs` |
 | 6.2 | Anmeldung und Sitzung | `src/auth`, `frontend/src/auth`, `src-tauri` |
 | 6.3 | ETB-Eintrag schreiben, Live-Ereignis verteilen | `src/etb`, `src/live`, `frontend/src/live` |
 | 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `src/live` (`praesenz.rs`), `frontend/src/live` |
@@ -72,7 +72,7 @@ sequenceDiagram
   es ein erzeugtes Passwort ins Log. Das Startpasswort gilt nur für die erste Anmeldung: der
   Admin steht unter Änderungszwang und legt über `POST /api/auth/password/set` ein eigenes fest
   (AUTH-09); die Dev-Seeds heben den Zwang wieder auf.
-- `db::connect` (`src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
+- `db::connect` (`crates/lifeline-kern/src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
   Verbindungen. Neue Migrationen: [`migrations/AGENTS.md`](../../migrations/AGENTS.md), „Migrationsvergabe“.
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,
   `src/live/mod.rs`), Erinnerungen (30 s, `src/erinnerung/scheduler.rs`), Purge und Schwärzung
@@ -626,7 +626,7 @@ sequenceDiagram
 ```
 
 - Die Reihenfolge der Prüfungen steht an einer Stelle (`check_einwurf` in
-  `src/public_api/einwurf/routen.rs`): Der TLS-Nachweis (`is_tls_nachgewiesen`, `src/extract.rs`) kommt
+  `src/public_api/einwurf/routen.rs`): Der TLS-Nachweis (`is_tls_nachgewiesen`, `crates/lifeline-kern/src/extract.rs`) kommt
   vor der Suche, damit eine Klartext-Anfrage kein Orakel für Schlüssel ist.
 - Eine Alarmmeldung wird nicht gedeutet. Mit `message_id` ist sie dauerhaft idempotent, mit
   `external_id` allein bei gleichem Inhalt; ohne Kennung gilt gleicher Inhalt desselben Zugangs

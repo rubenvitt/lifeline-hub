@@ -176,7 +176,7 @@ pub async fn anlegen_katalog(
     org_id: i64,
     daten: KatalogDaten<'_>,
 ) -> Result<Sprechgruppe, AppError> {
-    // Schreiben und Namensprüfung in EINER Schreibtransaktion (`src/tx.rs`).
+    // Schreiben und Namensprüfung in EINER Schreibtransaktion (`crates/lifeline-kern/src/tx.rs`).
     let id = crate::write_retry!(pool, |conn| {
         let ergebnis = sqlx::query_scalar::<_, i64>(
             "INSERT INTO sprechgruppe \
@@ -303,7 +303,7 @@ pub async fn anlegen_einsatz_lokal(
     betriebsart: &str,
     zusatz: Zusatz<'_>,
 ) -> Result<(Sprechgruppe, bool), AppError> {
-    // Prüfung und Einfügen in EINER Schreibtransaktion (`src/tx.rs`).
+    // Prüfung und Einfügen in EINER Schreibtransaktion (`crates/lifeline-kern/src/tx.rs`).
     crate::write_retry!(pool, |conn| {
         if katalog_gleichen_namens(conn, org_id, einsatz_id, bezeichnung, betriebsart)
             .await?

@@ -7,7 +7,7 @@ gilt_fuer:
   - frontend/src/pages/PersonenDetailPage.tsx
   - frontend/src/api/queryKeys.ts
   - src/routes/einsatz_person.rs
-  - src/storno.rs
+  - crates/lifeline-kern/src/storno.rs
 herleitung:
   - openspec/changes/archive/2026-11-18-qm3orral-storno-sperrt-offene-seiten/design.md
 ---
@@ -35,7 +35,7 @@ herleitung:
 verlange '^  EINSATZ_KEYS\.person,$' 'frontend/src/api/queryKeys.ts'
 verlange 'key\(einsatzKeys\.personStand\(e, pid\)\)' 'frontend/src/api/queryKeys.ts'
 verlange 'refetchOnWindowFocus: false' 'frontend/src/pages/PersonenDetailPage.tsx'
-verlange 'pub struct StornoStand' 'src/storno.rs'
+verlange 'pub struct StornoStand' 'crates/lifeline-kern/src/storno.rs'
 verlange 'pub async fn stand\(' 'src/routes/einsatz_person.rs'
 ```
 

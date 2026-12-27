@@ -8,7 +8,7 @@ gilt_fuer:
   - src/routes/system.rs
   - src/routes/karte.rs
   - src/routes/auth.rs
-  - src/extract.rs
+  - crates/lifeline-kern/src/extract.rs
 herleitung:
   - docs/superpowers/specs/2026-11-30-vxpej34y-sicherung-download-absichern-design.md
 ---

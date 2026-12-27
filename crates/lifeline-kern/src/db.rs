@@ -51,7 +51,7 @@ pub const WAL_GRENZE_BYTES: i64 = 64 * 1024 * 1024;
 ///
 /// Lesefrist (LLH-2226, ADR-0125): jede Verbindung bricht eine nur lesende Anweisung nach
 /// [`LESE_FRIST`] ab, damit eine abgebrochene Anfrage ihren Platz im Pool sofort freigibt
-/// (`src/db/lesefrist.rs`).
+/// (`crates/lifeline-kern/src/db/lesefrist.rs`).
 pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
     connect_with_frist(db_path, LESE_FRIST).await
 }
@@ -76,7 +76,7 @@ pub(crate) async fn connect_with_frist(
 /// Nicht kürzer: `write_retry!` checkt ERST eine Verbindung aus und wartet DANN bis zu
 /// `busy_timeout` (5 s) am BEGIN. Unter Schreib-Contention können alle Slots legitim in dieser
 /// Phase stehen; jeder Wert < 5 s wiese nebenläufige Leser ab, obwohl der Pool nicht erschöpft
-/// ist. Den Worst Case eines Schreibers (4 × 5 s, s. `src/tx.rs`) deckt der Wert bewusst nicht
+/// ist. Den Worst Case eines Schreibers (4 × 5 s, s. `crates/lifeline-kern/src/tx.rs`) deckt der Wert bewusst nicht
 /// ab — ein Leser soll dann 503 sehen.
 const POOL_FRIST: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -105,7 +105,7 @@ where
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         // `busy_timeout` explizit (entspricht der sqlx-Vorgabe): darauf baut die Writer-Disziplin
-        // (`BEGIN IMMEDIATE` + Busy-Retry in `src/tx.rs`). Beim Lock-Upgrade greift er nicht —
+        // (`BEGIN IMMEDIATE` + Busy-Retry in `crates/lifeline-kern/src/tx.rs`). Beim Lock-Upgrade greift er nicht —
         // dafür
         // `BEGIN IMMEDIATE`.
         .busy_timeout(std::time::Duration::from_secs(5))

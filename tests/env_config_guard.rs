@@ -68,7 +68,9 @@ fn env_zugriffe(quelle: &str) -> Vec<(usize, String)> {
 #[test]
 fn kein_modul_liest_konfiguration_am_config_system_vorbei() {
     let mut dateien = Vec::new();
-    rust_dateien(Path::new("src"), &mut dateien);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rust_dateien(Path::new(&w), &mut dateien);
+    }
 
     assert!(
         dateien.len() > 50,

@@ -4,7 +4,7 @@
 //! `person_verletzung` ist anhängend: wo (Ansicht, Region, Lage), was (Art, Schwere) und wann.
 //! Eine Verletzung wird nie geändert, nur genau einmal aufgehoben: das bedingte UPDATE
 //! ([`aufheben_tx`]) trifft bei einem zweiten, auch einem gleichzeitigen Aufheben keine Zeile
-//! mehr (409, Muster `src/storno.rs`).
+//! mehr (409, Muster `crates/lifeline-kern/src/storno.rs`).
 
 use crate::error::AppError;
 use crate::geraet::bestaetigung::Bestaetigung;

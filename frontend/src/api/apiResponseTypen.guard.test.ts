@@ -42,7 +42,7 @@ const AUSNAHMEN: Record<string, string> = {
     'FE-lokale Transportoptionen des Uploads mit Fortschritt (Timeout, Rückruf, LFH-654) — ' +
     'weder Request- noch Response-Wire-DTO.',
   'client.ts#BetroffenerEinsatz':
-    'Zusatzfeld `incidents` der 409-Umschläge `letzte_einsatzleitung` (`src/error.rs`, LLH-2198) ' +
+    'Zusatzfeld `incidents` der 409-Umschläge `letzte_einsatzleitung` (`crates/lifeline-kern/src/error.rs`, LLH-2198) ' +
     'und `rolle_vergeben` (LLH-2528); Fehlerumschläge haben kein generiertes Schema, ' +
     '`letzteEinsatzleitungVon` und `rolleVergebenVon` prüfen die Form zur Laufzeit.',
   'antragEreignis.ts#AntragAngenommen':

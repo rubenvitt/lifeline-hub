@@ -153,7 +153,7 @@ bereiche_von() {
     # (src/test/huelle.ts) und prüft ihre Symbole (marke.guard.test.ts). e2e fährt den Server.
     src-tauri/*)
       echo "rust frontend" ;;
-    src/* | tests/* | migrations/* | crates/* | .cargo/* | Cargo.toml | Cargo.lock | build.rs)
+    src/* | tests/* | migrations/* | crates/* | .cargo/* | Cargo.toml | Cargo.lock | build.rs | quellwurzeln.txt)
       echo "rust e2e" ;;
     # Die iOS-Hülle (LLH-1978): `swift test` des Kerns (Schritt `ios` von check-all.sh); das
     # App-Target baut nur der macOS-Lauf `ios-pruefung.yml`.

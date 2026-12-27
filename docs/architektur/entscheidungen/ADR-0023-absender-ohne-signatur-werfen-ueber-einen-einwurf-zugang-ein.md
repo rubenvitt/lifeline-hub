@@ -7,7 +7,7 @@ gilt_fuer:
   - src/public_api/einwurf/**
   - src/routes/einwurf_zugaenge.rs
   - src/app.rs
-  - src/extract.rs
+  - crates/lifeline-kern/src/extract.rs
   - src/auth/rate_limit.rs
 herleitung:
   - openspec/changes/archive/2026-11-13-s1i56dpt-einwurf-zugang/design.md

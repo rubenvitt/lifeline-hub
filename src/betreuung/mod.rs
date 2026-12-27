@@ -221,7 +221,7 @@ pub const BEZIRK_SAMMELSTELLE_MAX: usize = 500;
 pub const BEZIRK_NOTIZ_MAX: usize = 2_000;
 
 /// Liest einen Enum-Wert aus einer Eingabe. Ein unbekannter Wert scheitert am Feld für sich
-/// und ist deshalb **400** (src/AGENTS.md „Statuscode-Konvention“, `src/error.rs`), nicht 422.
+/// und ist deshalb **400** (src/AGENTS.md „Statuscode-Konvention“, `crates/lifeline-kern/src/error.rs`), nicht 422.
 pub fn enum_wert<T: TryFrom<String, Error = String>>(s: &str) -> Result<T, AppError> {
     T::try_from(s.to_string()).map_err(AppError::Validation)
 }

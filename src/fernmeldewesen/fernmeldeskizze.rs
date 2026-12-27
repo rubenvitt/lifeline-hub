@@ -1352,7 +1352,9 @@ mod tests {
         }
         // 2. Es gibt keinen weiteren Lösch- oder Endpfad im Produktivcode.
         let mut funde = Vec::new();
-        sammle(&wurzel.join("src"), &mut funde);
+        for w in lifeline_kern::quellwurzeln::liste() {
+            sammle(&wurzel.join(w), &mut funde);
+        }
         for (pfad, quelle) in funde {
             let produktiv = quelle.split("#[cfg(test)]").next().unwrap_or("");
             for (muster, datei, _) in WEICHE_ENDEN {

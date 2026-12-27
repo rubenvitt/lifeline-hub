@@ -6,7 +6,7 @@
 //! Kennungen und die ETB-Einträge. Zeitfenster und ETB-Eintrag entstehen damit in EINER
 //! Transaktion; ein Fehler mitten im Ablauf lässt nichts zurück.
 //!
-//! **Statuscodes (design.md D4, `src/error.rs`):** 400 für das Feld allein (leere Bezeichnung,
+//! **Statuscodes (design.md D4, `crates/lifeline-kern/src/error.rs`):** 400 für das Feld allein (leere Bezeichnung,
 //! negativer Bedarfsteil, negative Kostform, Menge ≤ 0, unlesbarer Zeitpunkt); 422 für den
 //! Zusammenhang (Ende nicht nach Beginn, Sonderkost über Gesamtbedarf bzw. Menge — beim Ändern
 //! gegen den EFFEKTIVZUSTAND aus Bestand und Änderung —, Löschen mit gültiger Ausgabe, zweite

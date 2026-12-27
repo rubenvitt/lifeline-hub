@@ -777,7 +777,7 @@ async fn bezugsperson_einer_fremden_stelle_bleibt_dem_geraet_verborgen() {
 
 /// Druck der Registrierliste (LLH-1616): liest und protokolliert in EINER Schreibtransaktion
 /// (`BEGIN IMMEDIATE`). Hält ein anderer gerade den Schreib-Lock (Registrieren am Tablet), wartet
-/// der Druck, statt beim ersten Protokolleintrag mit `SQLITE_BUSY` zu scheitern (`src/tx.rs`).
+/// der Druck, statt beim ersten Protokolleintrag mit `SQLITE_BUSY` zu scheitern (`crates/lifeline-kern/src/tx.rs`).
 #[tokio::test]
 async fn druck_wartet_auf_einen_fremden_schreiber() {
     let (_dir, pool) = crate::db::test_pool_datei().await;

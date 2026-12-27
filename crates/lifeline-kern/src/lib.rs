@@ -14,6 +14,8 @@ pub mod http_begrenzt;
 pub mod katalog;
 pub mod log_drossel;
 pub mod owner_only;
+#[cfg(any(test, feature = "testhilfen"))]
+pub mod quellwurzeln;
 pub mod storno;
 #[cfg(any(test, feature = "testhilfen"))]
 pub mod test_log;

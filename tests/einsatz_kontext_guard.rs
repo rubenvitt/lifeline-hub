@@ -792,7 +792,9 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
 #[test]
 fn kein_alias_oder_wrapper_eines_gate_typs() {
     let mut pfade = Vec::new();
-    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rs_dateien(std::path::Path::new(&w), &mut pfade);
+    }
     let mut verstoesse = Vec::new();
     for pfad in pfade {
         let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
@@ -873,7 +875,9 @@ fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
 #[test]
 fn freigabe_ohne_recht_nur_auf_lesewegen() {
     let mut pfade = Vec::new();
-    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rs_dateien(std::path::Path::new(&w), &mut pfade);
+    }
     let mut ohne = Vec::new();
     for pfad in pfade {
         let rel = pfad.to_string_lossy().replace('\\', "/");

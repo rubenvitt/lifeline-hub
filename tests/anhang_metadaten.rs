@@ -697,7 +697,14 @@ fn verbotene_aufrufer(wurzel: &std::path::Path) -> Vec<String> {
         "src/routes/karte_hintergrundbild.rs",
     ];
     let mut dateien = Vec::new();
-    rs_dateien(&wurzel.join("src"), &mut dateien);
+    // Der Selbsttest unten baut nur `src/` nach; dass jede Wurzel da ist, prüft der Kern
+    // (`quellwurzeln::tests::liste_deckt_die_fassade`).
+    for w in lifeline_kern::quellwurzeln::liste() {
+        let d = wurzel.join(w);
+        if d.is_dir() {
+            rs_dateien(&d, &mut dateien);
+        }
+    }
     let mut treffer = Vec::new();
     for d in dateien {
         let rel = d

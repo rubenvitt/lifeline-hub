@@ -36,7 +36,7 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
   - Selbstsperre: ab 200 Meldungen in 24 Stunden mit mindestens 90 % `token_ungueltig`; der
     Zähler lebt nur im Speicher.
 - **Client-IP kommt nur aus `client_ip::client_ip`** (LLH-2080), Zwilling von
-  `src/extract.rs::client_ip` im Hauptpaket; beide gleich halten. Mit Liste
+  `crates/lifeline-kern/src/extract.rs::client_ip` im Hauptpaket; beide gleich halten. Mit Liste
   (`PUSH_RELAIS_TRUSTED_PROXIES`) gilt `X-Forwarded-For` nur, wenn die Gegenstelle darin liegt,
   dann von rechts: Proxy-Einträge werden übersprungen, ein Eintrag aus `PUSH_RELAIS_CDN_PROXIES`
   genau einmal, der nächste ist der Client. Mit dem Schalter (`PUSH_RELAIS_HINTER_PROXY`) genau

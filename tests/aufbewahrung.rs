@@ -750,7 +750,9 @@ fn weitere_quellen() -> Vec<(String, String)> {
         }
     }
     let mut aus = Vec::new();
-    sammeln(std::path::Path::new("src"), &mut aus);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        sammeln(std::path::Path::new(&w), &mut aus);
+    }
     aus
 }
 

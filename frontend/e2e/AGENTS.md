@@ -185,7 +185,7 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   Werte, stellt er sie selbst über `page.route` auf `/api/incidents/{id}/weather`
   (`e2e/wetter-pegel.spec.ts`, `wetterStub` in `e2e/gate1-ueberlauf.spec.ts`).
 - **Der e2e-Server geht nicht nach draußen** (LLH-2616): `playwright.config.ts` startet ihn mit
-  `--ohne-aussennetz` (nur Debug-Build, `src/ausgehend.rs`). Jeder Abruf des Servers an ein
+  `--ohne-aussennetz` (nur Debug-Build, `crates/lifeline-kern/src/ausgehend.rs`). Jeder Abruf des Servers an ein
   nicht-lokales Ziel scheitert sofort wie ohne Netz, Loopback bleibt erreichbar (zweite Instanz,
   Attrappen auf `127.0.0.1`). Gemessen am 19.12.2026 ging ein Lauf sonst an Pegelonline
   (Zeitreihen, sobald ein Spec Pegel über die echte API festlegt) und je Start an das

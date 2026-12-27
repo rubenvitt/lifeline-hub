@@ -106,7 +106,7 @@ pub struct PaketQualiSoll {
 pub struct PaketBlock {
     /// Schlüssel des Postens.
     pub posten: String,
-    /// Kanonisches UTC-Format (`src/zeit.rs`), Raster und Länge schon geprüft.
+    /// Kanonisches UTC-Format (`crates/lifeline-kern/src/zeit.rs`), Raster und Länge schon geprüft.
     pub von: String,
     pub bis: String,
     /// Fehlt = Vorgabe des Postens.

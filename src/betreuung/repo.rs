@@ -6,7 +6,7 @@
 //! Objekt-ID und die ETB-Einträge. Objekt, Meldung, Zeiger und ETB-Eintrag entstehen damit
 //! in EINER Transaktion; ein Fehler mitten im Ablauf lässt nichts zurück.
 //!
-//! **Statuscodes (design.md D3, `src/error.rs`):** 400 für das Feld allein (leere
+//! **Statuscodes (design.md D3, `crates/lifeline-kern/src/error.rs`):** 400 für das Feld allein (leere
 //! Bezeichnung, Plangröße/Kapazität < 1, Anzahl < 0, unlesbarer Zeitpunkt); 404 für fremde
 //! Objekte und Abschnitte; 409 nur aus dem Lebenszyklus (storniert) und für die doppelte
 //! Bezeichnung; 422 für umkehrbare Zustände (belegte Stelle schließen, geschlossene Stelle

@@ -39,12 +39,12 @@ Weitere Befunde:
     Menschen im Browser, mit Ablauf und IP-Sperre.
 - **OpenAPI** (`src/api_doc.rs`) kennt nur `components/schemas` (LFH-120). Kein Handler trägt
   `#[utoipa::path]`, `frontend/src/api/openapi.json` enthält `"paths": {}`.
-- **Fehler** haben die Form `{"error": "<Text>"}` (`src/error.rs`), ohne maschinenlesbaren Code.
+- **Fehler** haben die Form `{"error": "<Text>"}` (`crates/lifeline-kern/src/error.rs`), ohne maschinenlesbaren Code.
   CORS gibt es nicht. Jeder Body ist auf 256 KiB begrenzt (`JSON_BODY_MAX`, `src/app.rs`).
 - **Zeitpunkte** reisen als UTC im Format `zeit::FORMAT` ohne Zonenkennung (ADR-0012).
 - **Hinaus** gibt es nur die zwei SSE-Ströme der eigenen Oberfläche (ADR-0003). Sie senden nach dem
   Commit (`src/live/org.rs`). Es gibt keine Outbox und keine Webhook-Zustellung.
-  - Ausgehende Abrufe laufen über `src/ausgehend.rs` und `src/http_begrenzt.rs`.
+  - Ausgehende Abrufe laufen über `crates/lifeline-kern/src/ausgehend.rs` und `crates/lifeline-kern/src/http_begrenzt.rs`.
   - Den Schutz vor internen Zielen kennen nur Kartenabruf und Web Push
     (`karte::download::ip_ist_intern`, `src/AGENTS.md`).
 - **Abrufprotokolle** gibt es nur einzeln: `lagebild_abruf`, `person_zugriff_audit`,
@@ -412,8 +412,8 @@ Authorization: Machine …
 - **Schutz vor internen Zielen:**
   - Die Zieladresse wird aufgelöst, und interne Adressen werden abgelehnt
     (`karte::download::ip_ist_intern`, mit festgehaltener Auflösung wie im Kartenabruf).
-  - Weiterleitungen folgt der Lauf nicht. Ausgehend geht es über `src/ausgehend.rs` und
-    `src/http_begrenzt.rs`.
+  - Weiterleitungen folgt der Lauf nicht. Ausgehend geht es über `crates/lifeline-kern/src/ausgehend.rs` und
+    `crates/lifeline-kern/src/http_begrenzt.rs`.
   - Ein Ziel im LAN gibt es nur als bewusste Ausnahme am Abo, wie im Adapter-Rahmen (LLH-1632).
 - **Abgrenzung:** Der Ausgang an Menschen (E-Mail, Fax, Matrix; LLH-1197) ist ein anderer Weg.
 
@@ -452,7 +452,7 @@ GET https://hub.example/api/v1/einwurf/llh_ew_Q2x…/alarmmeldung?ric={RIC}&subr
 - **Nur über TLS:**
   - Der Einwurf nimmt Aufrufe nur an, wenn sie verschlüsselt ankommen: direkt mit `--tls` oder
     über `X-Forwarded-Proto: https`. Den Kopf zählt der Server nur, wenn die Gegenstelle in
-    `--trusted-proxies` steht, wie bei `PeerIp` (`src/extract.rs`, LFH-604). `weitergeleitet_als_https`
+    `--trusted-proxies` steht, wie bei `PeerIp` (`crates/lifeline-kern/src/extract.rs`, LFH-604). `weitergeleitet_als_https`
     (`src/auth/session.rs`) prüft allein den Kopf und reicht dafür nicht. Sonst antwortet der
     Einwurf `403` mit dem Code `tls_required`.
   - Reines HTTP gibt es nur mit einem ausdrücklichen Schalter des Betreibers für ein Tailnet, das

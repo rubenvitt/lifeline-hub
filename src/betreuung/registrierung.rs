@@ -967,7 +967,7 @@ pub async fn liste(
 /// Server. Scheitert ein Eintrag, bleibt keiner stehen und keine Person geht hinaus.
 /// `write_retry!` öffnet mit `BEGIN IMMEDIATE`: ein deferred `BEGIN` mit Lesen vor dem ersten
 /// Eintrag scheiterte beim Lock-Upgrade sofort, sobald gleichzeitig registriert wird
-/// (`src/tx.rs`). Ohne `has_unvertraeglichkeiten` fehlt die Gesundheitsangabe in der Antwort
+/// (`crates/lifeline-kern/src/tx.rs`). Ohne `has_unvertraeglichkeiten` fehlt die Gesundheitsangabe in der Antwort
 /// (Spec „Gesundheitsangaben nur auf Wunsch“).
 pub async fn liste_for_druck(
     pool: &SqlitePool,

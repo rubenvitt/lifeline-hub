@@ -3,7 +3,7 @@
 //!
 //! `person_massnahme` ist anhängend. Eine Maßnahme wird nie geändert, nur genau einmal
 //! aufgehoben: das bedingte UPDATE ([`aufheben_tx`]) trifft bei einem zweiten, auch einem
-//! gleichzeitigen Aufheben keine Zeile mehr (409, Muster `src/storno.rs`). Die App leitet aus
+//! gleichzeitigen Aufheben keine Zeile mehr (409, Muster `crates/lifeline-kern/src/storno.rs`). Die App leitet aus
 //! Maßnahmen nichts ab.
 
 use crate::error::AppError;
