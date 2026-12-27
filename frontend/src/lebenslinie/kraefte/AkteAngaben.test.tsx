@@ -213,6 +213,17 @@ describe('Angaben', () => {
     ).toHaveAccessibleDescription('Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.');
   });
 
+  it('sagt dort auch, dass das Soll danach nicht mehr dem Typ folgt, wenn es von ihm kommt', async () => {
+    stand.einheiten = stand.einheiten.map((e) => ({ ...e, quali_soll_eigen: false }));
+    const a = await start();
+    await druecke(/^Weitere Qualifikation/, a);
+    expect(
+      within(a).getByRole('radiogroup', { name: 'Weitere Qualifikation' }),
+    ).toHaveAccessibleDescription(
+      'Gilt sofort, mit Soll 1. Das Soll folgt danach nicht mehr dem Typ. Zurück auf 0 geht es, zurück zum Typ nicht.',
+    );
+  });
+
   it('ändert den Typ und nimmt ihn heraus', async () => {
     const a = await start();
     await waehle(a, 'Typ', 'Gruppe');

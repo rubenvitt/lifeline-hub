@@ -77,7 +77,11 @@ export function AkteQualiSoll({ lage }: { lage: AngabenLage }) {
           feld="quali_soll"
           valueOf={() => null}
           optionen={weitere.map((q) => ({ wert: String(q.id), text: q.label }))}
-          folge="Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0."
+          folge={
+            einheit.quali_soll_eigen || einheit.typ_id == null
+              ? 'Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.'
+              : 'Gilt sofort, mit Soll 1. Das Soll folgt danach nicht mehr dem Typ. Zurück auf 0 geht es, zurück zum Typ nicht.'
+          }
           save={(neu) => save(Number(neu), 1, 0)}
         />
       )}
