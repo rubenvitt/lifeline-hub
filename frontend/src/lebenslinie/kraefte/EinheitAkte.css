@@ -1,0 +1,46 @@
+/* Teile der Akte: eine Linie über jedem, kein Kasten. */
+.ll-akte-teil {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+  padding-block-start: calc(var(--ll-b) * 0.7);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+.ll-akte-teil-titel {
+  margin: 0;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+}
+
+.ll-akte-fahrzeug {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-fahrzeug-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--ll-b) * 0.5);
+  font-weight: 600;
+}
+
+.ll-akte-neben {
+  color: var(--ll-neben);
+}
+
+.ll-akte-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-akte-liste > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Nur ein Halt für den Fokus: Im Fuß stehen die Tasten, als gäbe es ihn nicht. */
+.ll-akte-verschieben {
+  display: contents;
+}

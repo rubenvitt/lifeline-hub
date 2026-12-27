@@ -1,4 +1,4 @@
-import type { MeldungMeldeweg } from '../../api/types';
+import type { MeldungMeldeweg, Rueckmeldungen } from '../../api/types';
 import type { EintreffenAls } from '../../nachforderungen/eintreffen';
 
 export const WEG: Record<MeldungMeldeweg, string> = {
@@ -7,6 +7,18 @@ export const WEG: Record<MeldungMeldeweg, string> = {
   persoenlich: 'persönlich',
   sonstige: 'auf anderem Weg',
 };
+
+/** Reicht, um die Meldung wiederzuerkennen; der ganze Wortlaut steht im ETB. */
+const ZITAT_MAX = 120;
+
+/** „über Funk: „Turnhalle belegt““ */
+export function zitatText({
+  meldeweg,
+  inhalt,
+}: Pick<Rueckmeldungen['einheiten'][number], 'meldeweg' | 'inhalt'>): string {
+  const kurz = inhalt.length > ZITAT_MAX ? `${inhalt.slice(0, ZITAT_MAX).trimEnd()}…` : inhalt;
+  return `${WEG[meldeweg]}: „${kurz}“`;
+}
 
 /**
  * Was aus der Rückmeldung wird. Sie lässt sich nicht zurücknehmen, darum steht das vor dem Senden da.

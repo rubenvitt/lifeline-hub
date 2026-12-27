@@ -818,7 +818,7 @@ describe('Akte und Adresse', () => {
   it('nennt eine aufgelöste und eine unbekannte Einheit beim Namen', async () => {
     vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([einheit(8, 'Vorauskommando', null)]);
     const { unmount } = renderSeite('einheiten/8');
-    expect(await akte('Vorauskommando')).toHaveTextContent('aufgelöst');
+    expect(await akte('Vorauskommando')).toHaveTextContent('Aufgelöst');
     unmount();
     renderSeite('einheiten/99');
     expect(await screen.findByText('Diese Einheit gibt es nicht mehr.')).toBeInTheDocument();

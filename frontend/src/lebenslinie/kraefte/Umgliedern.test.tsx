@@ -40,7 +40,10 @@ import { einheit, EINSATZ } from './kraefteFixture';
 
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 
-beforeEach(resetStand);
+beforeEach(() => {
+  localStorage.clear();
+  resetStand();
+});
 afterEach(clearStand);
 
 /** Öffnet die Akte und die Wahl des Ziels. */

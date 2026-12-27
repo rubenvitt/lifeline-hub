@@ -32,7 +32,7 @@ import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
-import { rueckmeldungFolge, WEG } from './folge';
+import { rueckmeldungFolge, zitatText } from './folge';
 import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
@@ -82,10 +82,6 @@ const WEGE = (Object.keys(MELDEWEG_WORT) as MeldungMeldeweg[]).map((wert) => ({
   wert,
   text: MELDEWEG_WORT[wert],
 }));
-/** Reicht, um die Meldung wiederzuerkennen; der ganze Wortlaut steht im ETB. */
-const ZITAT_MAX = 120;
-const zitat = (text: string) =>
-  text.length > ZITAT_MAX ? `${text.slice(0, ZITAT_MAX).trimEnd()}…` : text;
 
 const isJetzt = (text: string) => /^\s*(j|jetzt)?\s*$/i.test(text);
 
@@ -297,11 +293,7 @@ function RueckmeldungFormular({
                 : undefined
           }
         />
-        {letzte && (
-          <p className="ll-akte-satz">
-            Zuletzt {WEG[letzte.meldeweg]}: „{zitat(letzte.inhalt)}“
-          </p>
-        )}
+        {letzte && <p className="ll-akte-satz">Zuletzt {zitatText(letzte)}</p>}
       </div>
     </Akte>
   );

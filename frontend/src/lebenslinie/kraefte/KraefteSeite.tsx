@@ -435,13 +435,28 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
           ? 'Wird übernommen'
           : undefined);
 
+  const offene =
+    markiert === null ? undefined : einheitZeilen(raster).find((z) => z.einheitId === markiert);
+  const rueckmeldungGrund = sprungGesperrt('meldungen')
+    ? KEINE_BERECHTIGUNG
+    : darfErfassungBeantragen(einsatz, 'meldungen')
+      ? undefined
+      : einsatzRechteGrund(einsatz, 'meldungen', 'record');
+  /** Dann trägt die Akte die Haupttaste. */
+  const isRueckmeldungOffen =
+    gewaehlt !== null &&
+    zielwahlVon === null &&
+    offene !== undefined &&
+    lage.rueckmeldungZustand === 'daten' &&
+    !rueckmeldungGrund;
+
   const angaben: SeitenAngaben = {
     ...KRAEFTE_SEITE,
     haupt: {
       text: 'Einheit bilden',
       onClick: () => setFenster('bilden'),
       gesperrt: bildenGrund,
-      ruhig: isFormular,
+      ruhig: isFormular || isRueckmeldungOffen,
     },
     mehr: [
       {
@@ -504,18 +519,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ([text, z]) => z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen.includes(text)),
   );
 
-  const offene =
-    markiert === null ? undefined : einheitZeilen(raster).find((z) => z.einheitId === markiert);
   const isAufgeloesteBekannt = beendete.einheiten.data !== undefined;
   const akteZustand: AbrufZustand =
     einheitenZustand === 'daten' && !isAufgeloesteBekannt
       ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
       : einheitenZustand;
-  const rueckmeldungGrund = sprungGesperrt('meldungen')
-    ? KEINE_BERECHTIGUNG
-    : darfErfassungBeantragen(einsatz, 'meldungen')
-      ? undefined
-      : einsatzRechteGrund(einsatz, 'meldungen', 'record');
   const openRueckmeldung = (id: number) => adresse.open(`?rueckmeldung=${id}`);
   const openEintreffen = (id: number) => adresse.open(`?eintreffen=${id}`);
   // Das Eintreffen wird ohne Netz nicht vorgemerkt, anders als die Rückmeldung.
@@ -703,7 +711,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 einsatzId={einsatzId}
                 einheitId={gewaehlt}
                 zeile={offene}
-                aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)?.name}
+                aufgeloest={beendete.einheiten.data?.find((e) => e.id === gewaehlt)}
                 abschnitt={
                   (zielwahlVon === null
                     ? abschnittJe
@@ -713,6 +721,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 zustand={akteZustand}
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
+                kraefte={lage}
+                frei={frei}
                 handlungen={{
                   ohneNetz,
                   wege,
@@ -728,14 +738,13 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                         onAbbruch: () => setZielwahlVon(null),
                         wartend: { anzahl: gehalten.wartend, onUebernehmen: gehalten.uebernehmen },
                       },
-                  fahrzeuge:
-                    schreibGrund('fahrzeuge') || lage.fahrzeugeZustand !== 'daten'
-                      ? undefined
-                      : roh.fahrzeuge.filter((f) => f.einheit_id === gewaehlt),
+                  isStatusOffen: !schreibGrund('fahrzeuge'),
                   handStand:
                     bildenGrund || lage.fahrzeugeZustand !== 'daten'
                       ? undefined
-                      : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
+                      : roh.fahrzeuge.some((f) => f.einheit_id === gewaehlt)
+                        ? undefined
+                        : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
                   entlassen: bildenGrund
                     ? undefined
                     : {
@@ -744,11 +753,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                           entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
                       },
                 }}
-                onRueckmeldung={
-                  offene && lage.rueckmeldungZustand === 'daten' && !rueckmeldungGrund
-                    ? () => openRueckmeldung(gewaehlt)
-                    : undefined
-                }
+                onRueckmeldung={isRueckmeldungOffen ? () => openRueckmeldung(gewaehlt) : undefined}
               />
             )
           )

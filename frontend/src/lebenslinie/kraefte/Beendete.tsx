@@ -45,11 +45,7 @@ export function Beendete({ einsatzId, beendete, zeit }: BeendeteProps) {
       isUnvollstaendig: isNichtGeladen(einheiten),
       zeilen: (einheiten.data ?? []).map((e) => ({
         key: `e-${e.id}`,
-        name: (
-          <Verweis ziel={einheitDetailPfad(einsatzId, e.id, { ansicht: 'seite' })}>
-            {e.name}
-          </Verweis>
-        ),
+        name: <Verweis ziel={einheitDetailPfad(einsatzId, e.id)}>{e.name}</Verweis>,
         um: e.aufgeloest_at,
       })),
     },

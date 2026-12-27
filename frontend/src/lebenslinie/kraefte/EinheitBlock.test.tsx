@@ -5,11 +5,9 @@ import utc from 'dayjs/plugin/utc';
 import { describe, expect, it, vi } from 'vitest';
 import type { EinheitStatus, Nachforderung } from '../../api/types';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
-import { namenAus } from '../../kraefte/tafel/umgliedernKern';
 import type { RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
 import { renderMitProviders } from '../../test/utils';
-import { QuittungProvider } from '../bausteine';
-import { EinheitAkte } from './EinheitAkte';
+import { AkteLage } from './AkteLage';
 import { EinheitBlock, ErwartetBlock, type BlockLage } from './EinheitBlock';
 import { buildKurznamen } from './kraefteText';
 
@@ -61,6 +59,8 @@ const rueckmeldung = (zustand: RueckmeldungAnzeige['zustand']): RueckmeldungAnze
     ereigniszeit: '2026-12-26 18:15:00',
     faellig_at: '2026-12-26 20:15:00',
     ruht: false,
+    meldeweg: 'funk',
+    inhalt: 'Turnhalle belegt',
   } as RueckmeldungAnzeige['letzte'],
 });
 
@@ -331,38 +331,20 @@ describe('EinheitBlock', () => {
   });
 });
 
-describe('EinheitAkte', () => {
-  const renderAkte = (zeile: RasterZeile, l = lage()) =>
+describe('AkteLage', () => {
+  const renderLage = (zeile: RasterZeile, l = lage()) =>
     renderMitProviders(
-      <QuittungProvider>
-        <EinheitAkte
-          einsatzId={7}
-          einheitId={1}
-          zeile={zeile}
-          abschnitt={null}
-          zustand="daten"
-          lage={l}
-          adresse="/einsaetze/7/kraefteuebersicht?einheit=1"
-          handlungen={{
-            wege: {
-              get: () => undefined,
-              add: vi.fn(),
-              track: vi.fn(),
-              isBelegt: () => false,
-              zurueckgenommen: () => 0,
-              check: vi.fn(),
-            },
-            namen: namenAus([], [], []),
-          }}
-        />
-      </QuittungProvider>,
+      <AkteLage
+        zeile={zeile}
+        lage={l}
+        dienst={{ zustand: 'laden', perioden: undefined, grenzwerte: undefined, jetztMs: 0 }}
+      />,
     );
 
-  it('nennt den ganzen Funkrufnamen, auch im Hinweis', () => {
+  it('nennt im Hinweis den ganzen Funkrufnamen', () => {
     const f = { ...fahrzeug(1, 'Rotkreuz Musterstadt 11-1', 'S5') };
     f.status = { ton: 'achtung', wort: 'Sprechwunsch', code: 'S5' };
-    renderAkte(einheit(1, 'San-Zug', { children: [f] }));
-    expect(screen.getByText('Rotkreuz Musterstadt 11-1')).toBeInTheDocument();
+    renderLage(einheit(1, 'San-Zug', { children: [f] }));
     expect(screen.getByText('Rotkreuz Musterstadt 11-1 Sprechwunsch')).toBeInTheDocument();
   });
 
@@ -370,12 +352,13 @@ describe('EinheitAkte', () => {
     const ruht = rueckmeldung('aktuell');
     ruht.letzte!.ruht = true;
     const auftrag = einheit(1, 'San-Zug').auftrag!;
-    renderAkte(
+    renderLage(
       einheit(1, 'San-Zug', { auftrag: { ...auftrag, ueberfaellig: true } }),
       lage({ rueckmeldung: new Map([['eh-1', ruht]]) }),
     );
     expect(screen.getByText('überfällig')).toHaveAttribute('data-art', 'handeln');
     expect(screen.getByText('Rückmeldung nicht erwartet, zuletzt 1815')).toBeInTheDocument();
+    expect(screen.getByText('über Funk: „Turnhalle belegt“')).toBeInTheDocument();
   });
 });
 

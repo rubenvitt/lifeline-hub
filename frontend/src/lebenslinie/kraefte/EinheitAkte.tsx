@@ -1,18 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import type { Einheit, EinheitEntlassungVorschau, EinsatzFahrzeug } from '../../api/types';
+import type { Einheit, EinheitEntlassungVorschau } from '../../api/types';
+import { mittelDerEinheit } from '../../kraefte/kraeftebaumKern';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
+import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import { einheitDetailPfad } from '../../routing/deeplinks';
-import { Akte, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
-import { Auftrag, Faellig, Fahrzeuge, type BlockLage } from './EinheitBlock';
+import { Akte, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { AkteBesatzung } from './AkteBesatzung';
+import { AkteLage } from './AkteLage';
+import { AkteUntereinheiten } from './AkteUntereinheiten';
+import { EinheitAufgeloest } from './EinheitAufgeloest';
+import type { BlockLage } from './EinheitBlock';
 import { EinheitEntlassen } from './EinheitEntlassen';
 import { EinheitZiel } from './EinheitZiel';
 import { VerschiebeKonflikt } from './VerschiebeKonflikt';
-import { EinheitStatus, FahrzeugStatus } from './FahrzeugStatus';
 import { UebernehmenTaste } from './KraefteKopf';
-import { hinweisTexte, rueckmeldungText, standText } from './kraefteText';
+import { standText, untereinheiten } from './kraefteText';
+import './EinheitAkte.css';
 import { RueckwegZeile } from './RueckwegZeile';
 import { useFormular } from './useFormular';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
@@ -35,8 +41,8 @@ interface EinheitHandlungen {
     /** Fremde Änderungen, die warten, solange hier jemand ein Ziel sucht. */
     wartend: { anzahl: number; onUebernehmen: () => void };
   };
-  /** Die Fahrzeuge der Einheit, wenn die Person ihren Status setzen darf. */
-  fahrzeuge?: readonly EinsatzFahrzeug[];
+  /** Darf die Person den Stand der Fahrzeuge setzen? */
+  isStatusOffen: boolean;
   /** Die Einheit, wenn sie ohne Fahrzeuge ist und die Person ihren Stand setzen darf. */
   handStand?: Einheit;
   entlassen?: {
@@ -52,11 +58,14 @@ interface EinheitAkteProps {
   /** Die Adresse dieser Akte, für eine Ablehnung, die erst nach dem Schließen kommt. */
   adresse: string;
   zeile: RasterZeile | undefined;
-  /** Name, wenn die Einheit aufgelöst ist. */
-  aufgeloest?: string;
+  /** Die Einheit, wenn sie aufgelöst ist. */
+  aufgeloest?: Einheit;
   abschnitt: string | null;
   zustand: AbrufZustand;
   lage: Omit<BlockLage, 'gefunden'>;
+  kraefte: KraefteLage;
+  /** Darf die Person diese Listen lesen? Danach richtet sich, was von einer aufgelösten dasteht. */
+  frei: { personal: boolean | undefined; fahrzeuge: boolean | undefined };
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
   handlungen: EinheitHandlungen;
@@ -65,8 +74,8 @@ interface EinheitAkteProps {
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
 
 /**
- * Die Einheit neben der Tafel: ihr Stand, und was sich gleich hier ändern lässt. Alles Weitere steht
- * auf „Einheit öffnen“.
+ * Die Einheit neben der Tafel, von oben nach unten: was die Lage ist, wer dabei ist, was ihr
+ * untersteht, und was sich an ihr ändern lässt.
  */
 export function EinheitAkte({
   einsatzId,
@@ -77,6 +86,8 @@ export function EinheitAkte({
   abschnitt,
   zustand,
   lage,
+  kraefte,
+  frei,
   onRueckmeldung,
   handlungen,
 }: EinheitAkteProps) {
@@ -85,10 +96,13 @@ export function EinheitAkte({
   const frage = verschieben?.frage;
   const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, dropAblehnungen, senden } =
     useFormular({ ziel: adresse, hasFehler: false });
-  /** Auf die erste Taste im Fuß: „Verschieben“ oder „So lassen“. Ohne Fuß auf die Akte. */
+  /** Auf „Verschieben“ oder, solange gefragt wird, „So lassen“. Ohne beide auf die Akte. */
   const focusFuss = () => {
     const akte = flaeche.current?.closest<HTMLElement>('.ll-akte');
-    akte?.querySelector<HTMLElement>('.ll-akte-fuss button')?.focus({ preventScroll: true });
+    const taste =
+      akte?.querySelector<HTMLElement>('.ll-akte-verschieben button') ??
+      akte?.querySelector<HTMLElement>('.ll-akte-fuss button');
+    taste?.focus({ preventScroll: true });
     if (document.activeElement === document.body) akte?.focus({ preventScroll: true });
   };
 
@@ -144,7 +158,7 @@ export function EinheitAkte({
 
   if (!zeile)
     return (
-      <Akte titel={aufgeloest ?? 'Einheit'} kopf={aufgeloest && 'aufgelöst'} fuss={null}>
+      <Akte titel={aufgeloest?.name ?? 'Einheit'} kopf={aufgeloest?.abschnitt_name} fuss={null}>
         <div ref={flaeche} className="ll-formular">
           {rueckweg}
           {frage && (
@@ -153,7 +167,15 @@ export function EinheitAkte({
             </p>
           )}
           {aufgeloest ? (
-            oeffnen
+            <>
+              <EinheitAufgeloest
+                einheit={aufgeloest}
+                zeit={lage.zeit}
+                isPersonalFrei={frei.personal === true}
+                isFahrzeugeFrei={frei.fahrzeuge === true}
+              />
+              {oeffnen}
+            </>
           ) : zustand === 'daten' ? (
             <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
           ) : (
@@ -163,12 +185,21 @@ export function EinheitAkte({
       </Akte>
     );
 
-  const staerke = `Stärke ${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`;
-  const hinweise = [
-    ...(zeile.isNichtUebernommen ? ['noch nicht übernommen'] : []),
-    ...hinweisTexte(zeile, lage.hinweise.get(zeile.key) ?? []),
+  const { roh } = kraefte;
+  const einheit = roh.einheiten.find((e) => e.id === einheitId);
+  const mittel = mittelDerEinheit(einheitId, roh);
+  const { handStand, entlassen } = handlungen;
+  const eigene = roh.personal.filter((p) => p.einheit_id === einheitId).length;
+  const kopf = [
+    abschnitt,
+    `Stärke ${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`,
+    lage.isStaerkeBekannt &&
+      untereinheiten(zeile).length > 0 &&
+      eigene !== zeile.staerke?.gesamt &&
+      `davon eigene ${eigene}`,
+    einheit?.soll && `Soll ${staerkeText(einheit.soll)}`,
+    !handStand && standText(zeile.einheitStatus),
   ];
-  const { fahrzeuge, handStand, entlassen } = handlungen;
   const status = {
     einsatzId,
     gesperrt: ohneNetz,
@@ -206,12 +237,18 @@ export function EinheitAkte({
               {frage.text}
             </p>
           )}
-          {verschieben && (
-            <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
-              Verschieben
+          {onRueckmeldung && (
+            <Taste haupt onClick={onRueckmeldung}>
+              Rückmeldung eintragen
             </Taste>
           )}
-          {onRueckmeldung && <Taste onClick={onRueckmeldung}>Rückmeldung eintragen</Taste>}
+          {verschieben && (
+            <span className="ll-akte-verschieben">
+              <Taste laeuft={verschieben.laeuft} gesperrt={ohneNetz} onClick={verschieben.onBeginn}>
+                Verschieben
+              </Taste>
+            </span>
+          )}
         </>
       )
     );
@@ -220,7 +257,7 @@ export function EinheitAkte({
   return (
     <Akte
       titel={isZielwahl ? `${zeile.bezeichnung} verschieben` : zeile.bezeichnung}
-      kopf={[abschnitt, staerke].filter(Boolean).join(', ')}
+      kopf={kopf.filter(Boolean).join(', ')}
       onSchliessen={isZielwahl ? verschieben?.onAbbruch : undefined}
       schliessenText={isZielwahl ? 'Abbrechen' : undefined}
       fuss={renderFuss()}
@@ -228,55 +265,26 @@ export function EinheitAkte({
       {lage.zielwahl && <EinheitZiel {...lage.zielwahl} />}
       <div ref={flaeche} className="ll-formular" hidden={isZielwahl}>
         {rueckweg}
-        {handStand && <EinheitStatus {...status} stelle={handStand} />}
-        <dl className="ll-einheit-angaben">
-          {!handStand && (
-            <>
-              <dt>Stand</dt>
-              <dd>{standText(zeile.einheitStatus)}</dd>
-            </>
-          )}
-          <dt>Auftrag</dt>
-          <dd>
-            <Auftrag zeile={zeile} zustand={lage.auftraege} />
-          </dd>
-          {!fahrzeuge?.length && (
-            <>
-              <dt>Fahrzeuge</dt>
-              <dd className="ll-einheit-fahrzeuge">
-                <Fahrzeuge zeile={zeile} zustand={lage.fahrzeuge} />
-              </dd>
-            </>
-          )}
-          <dt>Rückmeldung</dt>
-          <dd>
-            <Faellig
-              {...rueckmeldungText(
-                lage.rueckmeldung.get(zeile.key),
-                lage.fristen.get(einheitId)?.faellig_at,
-                lage.rueckmeldungen,
-                lage.zeit,
-              )}
-            />
-          </dd>
-          {hinweise.length > 0 && (
-            <>
-              <dt>Hinweise</dt>
-              <dd>
-                {hinweise.map((hinweis) => (
-                  <div key={hinweis}>
-                    <Stand art="beachten">{hinweis}</Stand>
-                  </div>
-                ))}
-              </dd>
-            </>
-          )}
-        </dl>
-        {fahrzeuge && fahrzeuge.length > 0 && (
-          <div>
-            <FahrzeugStatus {...status} fahrzeuge={fahrzeuge} />
-          </div>
-        )}
+        <AkteLage
+          zeile={zeile}
+          lage={lage}
+          dienst={{
+            zustand: kraefte.dienstZustand,
+            perioden: kraefte.periodenQuery.data?.find((p) => p.einheit_id === einheitId)?.perioden,
+            grenzwerte: kraefte.grenzwerteQuery.data,
+            jetztMs: kraefte.jetztMs,
+          }}
+        />
+        <AkteBesatzung
+          zeile={zeile}
+          mittel={mittel}
+          fahrzeuge={kraefte.fahrzeugeZustand}
+          personal={kraefte.personalZustand}
+          status={status}
+          isStatusOffen={handlungen.isStatusOffen}
+          handStand={handStand}
+        />
+        <AkteUntereinheiten zeile={zeile} lage={lage} />
         {oeffnen}
         {entlassen && (
           <div className="ll-akte-reihe">

@@ -103,19 +103,19 @@ const mitAktuellem = (
 ];
 
 /**
- * Der Stand jedes Fahrzeugs der Einheit, änderbar mit dem Antippen. Er gehört dem Fahrzeug; die
+ * Der Stand eines Fahrzeugs der Einheit, änderbar mit dem Antippen. Er gehört dem Fahrzeug; die
  * Einheit hat nur ohne Fahrzeuge einen eigenen ({@link EinheitStatus}).
  */
 export function FahrzeugStatus({
   einsatzId,
   einheit,
-  fahrzeuge,
+  fahrzeug: f,
   gesperrt,
   zeit,
   wege,
   onSenden,
   onUeberholt,
-}: StatusProps & { fahrzeuge: readonly EinsatzFahrzeug[] }): ReactNode {
+}: StatusProps & { fahrzeug: EinsatzFahrzeug }) {
   const queryClient = useQueryClient();
   const { katalog, grund } = useKatalog();
   /** Warum der letzte Versuch je Fahrzeug scheiterte; `setzeStatus` selbst lehnt nie ab. */
@@ -153,9 +153,8 @@ export function FahrzeugStatus({
   );
   const optionen = fmsStatusOptionen(katalog ?? []);
 
-  return fahrzeuge.map((f) => (
+  return (
     <StandZeile
-      key={f.id}
       wege={wege}
       eintrag={fahrzeugWeg(f.id)}
       onSenden={onSenden}
@@ -183,7 +182,7 @@ export function FahrzeugStatus({
         }
       />
     </StandZeile>
-  ));
+  );
 }
 
 /** Der eigene Stand einer Einheit ohne Fahrzeuge. */

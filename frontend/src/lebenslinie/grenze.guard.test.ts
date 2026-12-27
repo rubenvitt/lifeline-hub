@@ -107,6 +107,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Druckkopf für jedes Papier, am Schirm unsichtbar. Bleibt bis zum neuen Druck.',
   },
   {
+    pfad: 'pages/einheit/einheitAnsichtKern',
+    namen: ['groupLetzteBesetzung'],
+    grund: 'Reine Regeln der Einheit, ohne Oberfläche. Ziehen um, wenn die alte Seite geht.',
+  },
+  {
     pfad: 'pages/einstellungen/HelferAlarmDialog',
     namen: ['default'],
     grund: 'Der Dialog „Helfer alarmieren“, bis die Seite der Helfer neu gebaut ist.',

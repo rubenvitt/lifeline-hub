@@ -1,11 +1,19 @@
+import { dauer } from '../../anzeige/dauer';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import type { EinheitStatus, EinsatzPersonal, PersonPerioden } from '../../api/types';
+import type {
+  EinheitStatus,
+  EinsatzPersonal,
+  Einsatzperiode,
+  PersonPerioden,
+  SchichtplanGrenzwerte,
+} from '../../api/types';
 import { kraefteBilanz } from '../../kraefte/kraefteBilanz';
 import type { ErwarteteZeile } from '../../kraefte/erwartet';
 import { funkrufKurz } from '../../kraefte/meldebild/einheitenliste';
 import type { Hinweis } from '../../kraefte/meldebild/hinweise';
 import { lagewort } from '../../kraefte/meldebild/lagewort';
 import type { AuftragKurz, RasterZeile, RueckmeldungAnzeige } from '../../kraefte/meldebildRaster';
+import { dienststrecke, kraftDauern } from '../../kraefte/zeitachse';
 import { istRueckmeldungAlarm } from '../../meldungen/rueckmeldung';
 
 /**
@@ -67,6 +75,32 @@ export function rueckmeldungText(
   const letzte = r.letzte ? zeit(r.letzte.ereigniszeit) : 'noch keine Rückmeldung';
   if (!frist) return { text: letzte, isFaellig };
   return { text: `${letzte}, fällig ${isFaellig ? 'seit ' : ''}${zeit(frist)}`, isFaellig };
+}
+
+/**
+ * „seit 1413, 4 h 47 min von 12 h“: die Strecke, gegen die der Höchstdienst zählt, nicht die letzte
+ * Periode. Ist sie zu lang, sagt es der Hinweis daneben.
+ */
+export function dienstText(
+  {
+    zustand,
+    perioden,
+    grenzwerte,
+    jetztMs,
+  }: {
+    zustand: AbrufZustand;
+    perioden: readonly Einsatzperiode[] | undefined;
+    grenzwerte: SchichtplanGrenzwerte | undefined;
+    jetztMs: number;
+  },
+  zeit: Zeit,
+): string {
+  if (zustand !== 'daten') return unbekanntText('Dienstzeiten', zustand);
+  const strecke = dienststrecke(perioden, grenzwerte, jetztMs);
+  if (strecke)
+    return `seit ${zeit(strecke.streckeBeginnAt)}, ${dauer(strecke.streckeMinuten)} von ${dauer(grenzwerte!.max_dienst_minuten)}`;
+  const { ruheMinuten } = kraftDauern(perioden, jetztMs);
+  return ruheMinuten === null ? 'ohne Zeitangabe' : `in Ruhe seit ${dauer(ruheMinuten)}`;
 }
 
 const isRueckmeldung = (h: Hinweis) => h.art.startsWith('rueckmeldung');

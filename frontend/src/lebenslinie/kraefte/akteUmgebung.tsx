@@ -4,7 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { vi } from 'vitest';
-import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, FahrzeugStatus } from '../../api/types';
+import type {
+  Auftrag,
+  Einheit,
+  EinheitPerioden,
+  EinsatzFahrzeug,
+  EinsatzPersonal,
+  FahrzeugStatus,
+  Rueckmeldungen,
+} from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
@@ -16,7 +24,8 @@ import KraefteSeite from './KraefteSeite';
 
 /**
  * Die Kräfteseite mit einem kleinen Stand hinter msw, für die Tests ihrer Akte: So zählt auch, was
- * gesendet wird. Wer sie nutzt, ruft `resetStand` vor und `clearStand` nach jedem Test.
+ * gesendet wird. Wer sie nutzt, leert den
+ * Browserspeicher, ruft `resetStand` vor und `clearStand` nach jedem Test.
  */
 
 export const KATALOG = [
@@ -64,6 +73,9 @@ interface Stand {
   aufgeloeste: Einheit[];
   fahrzeuge: EinsatzFahrzeug[];
   personal: EinsatzPersonal[];
+  auftraege: Auftrag[];
+  rueckmeldungen: Rueckmeldungen;
+  perioden: EinheitPerioden[];
   einsatz: typeof EINSATZ;
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
@@ -100,7 +112,6 @@ export const stop = () => {
 
 /** Der Stand vor jedem Test, mit allen Wegen, die liest oder schreibt, wer eine Einheit führt. */
 export const resetStand = () => {
-  localStorage.clear();
   stand.gesendet = [];
   stand.halt = null;
   stand.einsatz = EINSATZ;
@@ -112,6 +123,9 @@ export const resetStand = () => {
   ];
   stand.aufgeloeste = [];
   stand.personal = [person(1, 1), person(2, 1)];
+  stand.auftraege = [];
+  stand.rueckmeldungen = KEINE_RUECKMELDUNGEN;
+  stand.perioden = [];
   stand.freigaben = {};
   stand.fahrzeuge = [
     fahrzeug(20, 'Musterstadt 83-1', 1, 2),
@@ -140,7 +154,9 @@ export const resetStand = () => {
     http.get(`${API}/personnel`, ({ request }) =>
       HttpResponse.json(new URL(request.url).search ? [] : stand.personal),
     ),
-    http.get(`${API}/reports/check-ins`, () => HttpResponse.json(KEINE_RUECKMELDUNGEN)),
+    http.get(`${API}/reports/check-ins`, () => HttpResponse.json(stand.rueckmeldungen)),
+    http.get(`${API}/tasks`, () => HttpResponse.json(stand.auftraege)),
+    http.get(`${API}/units/timeline`, () => HttpResponse.json(stand.perioden)),
     http.get(`${API}/:segment/timeline/limits`, () =>
       HttpResponse.json({ max_dienst_minuten: 720, min_ruhe_minuten: 480 }),
     ),
