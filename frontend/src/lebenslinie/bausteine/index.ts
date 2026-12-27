@@ -4,6 +4,7 @@ export { Angabe, AngabeKonflikt, konfliktText } from './Angabe';
 export { Aufklapper } from './Aufklapper';
 export { Feld } from './Feld';
 export { Fragenleiste } from './Fragenleiste';
+export { Haekchen } from './Haekchen';
 export { Kennung } from './Kennung';
 export { Klappe } from './Klappe';
 export { Menue } from './Menue';

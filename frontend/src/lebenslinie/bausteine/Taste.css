@@ -84,7 +84,8 @@
   min-width: 0;
 }
 
-.ll-taste-laeufttext {
+.ll-taste-laeufttext,
+.ll-taste-platztext {
   visibility: hidden;
 }
 
@@ -108,6 +109,8 @@
 
 /* Kürzel nur an der Maus: Am Tablet und im Handschuh gibt es keine Tastatur. */
 .ll-taste-kuerzel {
+  flex: none;
+  white-space: nowrap;
   color: var(--ll-neben);
   font: inherit;
   font-size: var(--ll-t1);
