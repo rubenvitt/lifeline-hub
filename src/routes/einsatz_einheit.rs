@@ -1688,6 +1688,15 @@ pub async fn personal_freigeben(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Abfrage beim Zuordnen eines Fahrzeugs: `nur_wenn_frei` wie [`ZuruecknahmeParams`];
+/// `expected_unit_id` nennt die Einheit, der es weggenommen wird, wie sie dastand. Steht es
+/// inzwischen woanders, 409 `veraltet`. Ohne sie wird nicht verglichen.
+#[derive(Debug, Default, Deserialize)]
+pub struct FahrzeugZuordnenParams {
+    nur_wenn_frei: Option<String>,
+    expected_unit_id: Option<i64>,
+}
+
 /// PUT .../units/{eid}/vehicles/{ef_id} — Fahrzeug zuordnen oder umhängen. ETB-Eintrag mit
 /// dem aufgelösten Funkrufnamen, der beim Umhängen die vorige Einheit nennt; die Besatzung kommt
 /// mit und steht im selben Eintrag (LLH-1238). Beide Einheiten, das Fahrzeug und die
@@ -1697,7 +1706,7 @@ pub async fn fahrzeug_zuordnen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid, ef_id)): PfadParam<(i64, i64, i64)>,
-    Query(params): Query<ZuruecknahmeParams>,
+    Query(params): Query<FahrzeugZuordnenParams>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let nur_wenn_frei = parse_flag(params.nur_wenn_frei.as_deref(), "nur_wenn_frei")?;
@@ -1708,6 +1717,9 @@ pub async fn fahrzeug_zuordnen(
     let (zuordnung, etb_id) = crate::write_retry!(&state.pool, |conn| {
         if nur_wenn_frei {
             mitglied_repo::require_fahrzeug_frei_tx(conn, einsatz_id, eid, ef_id).await?;
+        }
+        if let Some(gesehen) = params.expected_unit_id {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, gesehen, ef_id).await?;
         }
         let z = mitglied_repo::zuordnen_fahrzeug_tx(conn, einsatz_id, eid, ef_id, ctx.benutzer.id)
             .await?;

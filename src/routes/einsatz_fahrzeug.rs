@@ -1125,6 +1125,10 @@ pub async fn besatzung_zuordnen(
 pub struct BesatzungBody {
     /// Personen des Einsatzes (`einsatz_personal.id`); höchstens `SAMMEL_MAX`, entdoppelt.
     pub ep_ids: Vec<i64>,
+    /// Wo jede von ihnen beim Auslösen stand; steht eine woanders, 409 `veraltet` für alle. Fehlt
+    /// es, wird ohne Vergleich geschrieben.
+    #[serde(default)]
+    pub expected: Option<super::einsatz_personal::PlatzierungErwartet>,
 }
 
 /// Die Personenliste beim Übernehmen: leer oder mehr als `SAMMEL_MAX` (gezählt vor dem
@@ -1157,11 +1161,15 @@ pub async fn besatzung_uebernehmen(
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let ep_ids = check_ep_ids(&body.ep_ids)?;
+    let erwartet = body.expected.map(|e| e.platzierung()).transpose()?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (neu, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let fahrzeug = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
         disposition_repo::require_aktiv_tx(conn, einsatz_id, ef_id).await?;
         let personen = besatzung_repo::check_besatzung_menge_tx(conn, einsatz_id, &ep_ids).await?;
+        if let Some(platz) = erwartet {
+            besatzung_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz).await?;
+        }
         let neu: Vec<besatzung_repo::PersonDerMenge> = personen
             .into_iter()
             .filter(|p| p.vorher != Some(ef_id))

@@ -105,6 +105,32 @@ pub struct PersonDerMenge {
     pub vorher: Option<i64>,
 }
 
+/// Vorbedingung mit gesehenem Platz: Steht eine der Personen inzwischen in einer anderen Einheit
+/// oder auf einem anderen Fahrzeug als `platz`, `Veraltet`. `ep_ids` ist entdoppelt.
+pub async fn require_platz_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ep_ids: &[i64],
+    platz: crate::einheit::mitglied_repo::Platzierung,
+) -> Result<(), AppError> {
+    let dort: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM einsatz_personal \
+         WHERE id IN (SELECT value FROM json_each(?)) AND einsatz_id = ? \
+         AND einheit_id IS ? AND fahrzeug_id IS ?",
+    )
+    .bind(crate::kraefte_disposition::ids_json(ep_ids))
+    .bind(einsatz_id)
+    .bind(platz.einheit_id)
+    .bind(platz.fahrzeug_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if dort == ep_ids.len() as i64 {
+        Ok(())
+    } else {
+        Err(AppError::Veraltet)
+    }
+}
+
 /// Vorprüfung der Personen beim Übernehmen der Besatzung (LLH-1073, design.md D12) in **einer**
 /// Abfrage über `json_each`: unbekannt oder aus einem anderen Einsatz, beendet (`entlassen`,
 /// `storniert`). Lehnt mit [`AppError::Zeilen`] (422, `art = personal`, `einsatz_personal.id`)

@@ -2827,6 +2827,45 @@ async fn fahrzeug_zuruecknehmen_nur_wenn_frei() {
     assert_eq!(s, StatusCode::NO_CONTENT);
 }
 
+/// Wer ein Fahrzeug einer anderen Einheit wegnimmt, hat vorher gelesen, welcher: Mit
+/// `?expected_unit_id=` gilt das Umhängen nur, solange es dort steht, sonst 409 `veraltet` ohne
+/// Schreiben.
+#[tokio::test]
+async fn fahrzeug_umhaengen_vergleicht_die_gesehene_einheit() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let a = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let b = einheit_bilden(&app, &admin, einsatz, "Zug 2").await;
+    let c = einheit_bilden(&app, &admin, einsatz, "Zug 3").await;
+    let ef = fahrzeug_anlegen(&app, &admin, einsatz, "83-1").await;
+    fahrzeug_zuordnen(&app, &admin, einsatz, a, ef).await;
+    let pfad = |e: i64, gesehen: &str| {
+        format!("/api/incidents/{einsatz}/units/{e}/vehicles/{ef}?expected_unit_id={gesehen}")
+    };
+
+    let (s, j) = anfrage(&app, "PUT", &pfad(b, &a.to_string()), &admin, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{j}");
+
+    let anzahl = system_etb_anzahl(&app, &admin, einsatz).await;
+    let (s, j) = anfrage(&app, "PUT", &pfad(c, &a.to_string()), &admin, None).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j}");
+    assert_eq!(j["grund"], "veraltet");
+    assert_eq!(system_etb_anzahl(&app, &admin, einsatz).await, anzahl);
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/vehicles"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(liste[0]["einheit_id"], b, "bleibt in Zug 2");
+
+    let (s, _) = anfrage(&app, "PUT", &pfad(c, "x"), &admin, None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
 /// LLH-1722: Rückgängig nach „Aus Einheit lösen“ beim Einheitsführer stellt Mitgliedschaft und
 /// Führung in einem Schritt her (`?nur_wenn_frei=1&als_fuehrer=1`); hat die Einheit inzwischen
 /// einen anderen Führer, ist es 409 und nichts geschrieben.

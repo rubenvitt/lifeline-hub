@@ -561,6 +561,29 @@ pub async fn require_fahrzeug_frei_tx(
     }
 }
 
+/// Vorbedingung des Umhängens mit gesehener Einheit: Steht das Fahrzeug nicht mehr in
+/// `einheit_id`, `Veraltet`. Ein unbekanntes Fahrzeug → `NotFound`.
+pub async fn require_fahrzeug_in_einheit_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    einheit_id: i64,
+    ef_id: i64,
+) -> Result<(), AppError> {
+    let jetzt: Option<i64> = sqlx::query_scalar(
+        "SELECT einheit_id FROM einsatz_fahrzeug WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(ef_id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if jetzt == Some(einheit_id) {
+        Ok(())
+    } else {
+        Err(AppError::Veraltet)
+    }
+}
+
 /// Wie [`require_fahrzeug_frei_tx`] für eine Person (LLH-1722).
 pub async fn require_personal_frei_tx(
     conn: &mut SqliteConnection,

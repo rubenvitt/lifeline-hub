@@ -1816,6 +1816,58 @@ async fn fahrzeug_der_person(pool: &sqlx::SqlitePool, ep: i64) -> Option<i64> {
         .unwrap()
 }
 
+/// „Alle ohne Fahrzeug auf 83-1“: Mit `expected` gilt es nur, solange jede genannte Person noch
+/// dort steht, wo sie stand. Sonst 409 `veraltet`, und keine sitzt auf.
+#[tokio::test]
+async fn besatzung_uebernehmen_vergleicht_den_gesehenen_platz() {
+    let (app, pool, _) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let rtw = adhoc_disponieren(&app, &admin, einsatz, "RTW 1").await;
+    let ktw = adhoc_disponieren(&app, &admin, einsatz, "KTW 1").await;
+    let anna = adhoc_kraft(&app, &admin, einsatz, "Anna").await;
+    let berta = adhoc_kraft(&app, &admin, einsatz, "Berta").await;
+    let pfad = format!("/api/incidents/{einsatz}/vehicles/{rtw}/crew");
+    let body = serde_json::json!({
+        "ep_ids": [anna, berta],
+        "expected": { "unit_id": null, "vehicle_id": null },
+    })
+    .to_string();
+
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/vehicles/{ktw}/crew/{berta}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    assert_eq!(json["grund"], "veraltet");
+    assert_eq!(fahrzeug_der_person(&pool, anna).await, None);
+    assert_eq!(fahrzeug_der_person(&pool, berta).await, Some(ktw));
+
+    let (s, _) = anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/incidents/{einsatz}/vehicles/{ktw}/crew/{berta}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{json}");
+    assert_eq!(fahrzeug_der_person(&pool, anna).await, Some(rtw));
+    assert_eq!(fahrzeug_der_person(&pool, berta).await, Some(rtw));
+
+    let halb = serde_json::json!({ "ep_ids": [anna], "expected": { "unit_id": null } }).to_string();
+    let (s, _) = anfrage(&app, "POST", &pfad, &admin, Some(&halb)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
 /// Spec `fahrzeug-bearbeitung`, „Besatzung in einem Schritt übernehmen“, und `eingabegrenzen`,
 /// „Dubletten“ (design.md D12): drei Personen in einer Anfrage, eine davon zweimal genannt und
 /// vorher auf einem anderen Fahrzeug. Alle sitzen danach auf dem Ziel, genau ein ETB-Eintrag nennt
