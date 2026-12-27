@@ -53,4 +53,27 @@ ignore = [
     # Dependabot-Bündel prüfen). Neu bewerten, wenn ein Bau auf nightly,
     # `--cfg curve25519_dalek_backend` oder `target-cpu=native` umgestellt wird.
     "RUSTSEC-2026-0620",
+
+    # RUSTSEC-2026-0724 (LLH-2702, 27.12.2026) — `zbus` hört auf, von der D-Bus-Verbindung zu
+    # lesen, sobald ein Header ein Feld mit unbekanntem Code trägt (GHSA-pw6x-mf6v-82h4, CVSS 5.5,
+    # nur Verfügbarkeit). Ein Teilnehmer am Bus schneidet das Programm damit vom Bus ab.
+    # Gefixt nur ab zbus 6.9.0. Die 6er-Linie (notify-rust ← tauri-plugin-notification) ist auf
+    # 6.9.0 gehoben (Sicherheits-Update, einen Tag alt: Ausnahme von der Karenzzeit nach
+    # scripts/AGENTS.md; transitiv, daher kein Pin im Cargo.toml). Offen bleibt nur 5.19.0.
+    #
+    # Kein Upgrade möglich: zbus 5.19.0 ← tauri-plugin-notification 2.8.1, tauri-plugin-opener
+    # 2.7.3, tauri-plugin-single-instance 2.5.5 ← lifeline-desktop (`src-tauri`). Alle verlangen
+    # `zbus ^5` (auch die neuesten 3.0.0-alpha.3), eine gefixte 5.x gibt es nicht.
+    #
+    # Warum das Risiko hier nicht trägt: zbus ist in allen drei Plugins eine Abhängigkeit NUR für
+    # Linux/BSD-Ziele. Die Hülle wird nur für macOS und Windows gebaut und ausgeliefert
+    # (`.github/workflows/desktop.yml`, `bundle.targets` app/dmg/nsis in `tauri.conf.json`); dort
+    # steckt zbus gar nicht im Binary. Server, karten-service und push-relais ziehen kein zbus.
+    # Selbst ein Linux-Bau spräche nur mit dem Session-Bus des eigenen Nutzers (Einzelinstanz,
+    # Meldungen, Datei zeigen); ein Angreifer bräuchte dafür schon Code unter diesem Nutzer.
+    #
+    # Streichen, sobald die tauri-Plugins auf zbus >= 6.9 gehen (beim wöchentlichen
+    # Dependabot-Bündel prüfen). Neu bewerten, wenn die Hülle für Linux gebaut oder ausgeliefert
+    # wird oder anderer Code zbus 5 über den System-Bus nutzt.
+    "RUSTSEC-2026-0724",
 ]
