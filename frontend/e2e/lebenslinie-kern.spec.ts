@@ -169,6 +169,18 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
     { hand: 'handschuh', unten: `<div>${taste('Oben')}</div><div>${taste('Darunter')}</div>` },
     [],
   ],
+  // Am Handy klebt sie am Kopf und ist sein nächster Streifen; sonst rollt sie mit der Seite.
+  'Handschuh: Die Ortszeile stößt an den Kopf, wenn sie klebt': [
+    {
+      hand: 'handschuh',
+      davor: wurzel('handschuh', 'll-ort" data-klebt="', taste('Ort'), 'top:92px'),
+    },
+    [],
+  ],
+  'Handschuh: Die Ortszeile rollt mit und braucht Abstand zum Kopf': [
+    { hand: 'handschuh', davor: wurzel('handschuh', 'll-ort', taste('Ort'), 'padding-top:4px') },
+    [/^Abstand .*„Kopf A“ neben .*„Ort“: \d+ statt 16$/],
+  ],
 
   // Alte Teile behalten ihre Größe, nicht den Platz neben ihnen.
   'Handschuh: alt neben neu': [

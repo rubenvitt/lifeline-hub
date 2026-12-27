@@ -66,6 +66,9 @@ const KOPF_HOEHE_ERLAUBT = [
   'index.css',
   // Blätter der Lebenslinie hängen am Kopf und füllen höchstens, was unter ihm bleibt.
   'lebenslinie/rahmen/Blatt.css',
+  // Die Ortszeile klebt am Handy am Kopf und ist selbst Quelle der Rahmenhöhe.
+  'lebenslinie/rahmen/useWeichen.ts',
+  'lebenslinie/rahmen/Rahmen.css',
   // Der Seitenplatz steht neben dem Inhalt oder an seiner Stelle, nie unter dessen Seitenkopf.
   'lebenslinie/bausteine/Seite.css',
 ];

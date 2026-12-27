@@ -45,6 +45,12 @@
   padding: var(--lfh-seiten-polsterung);
 }
 
+/* Klebt am Handy quer der Seitenkopf einer alten Seite, hängt er unter dem sichtbaren Teil der
+   Ortszeile. Sein `top` steht am Element (`components/seitenkopfKleben.ts`), darum `!important`. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) [data-lfh='seitenkopf'] {
+  top: calc(var(--lfh-kopf-oben, 0px) + var(--ll-ort-sicht, 0px)) !important;
+}
+
 /* Unter einer neuen Seite liegt der Grund ihres Lichts, sonst bliebe nachts der hellere alte. */
 .ll-rahmen-inhalt:has(> .ll-rahmen-grund) {
   isolation: isolate;

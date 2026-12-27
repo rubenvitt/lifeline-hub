@@ -159,7 +159,7 @@ export const measureFestes = (page: Page) =>
  * keiner höher als sein Ziel oder die Bereiche mit 60 px (`lebenslinie/AGENTS.md`).
  */
 const maxFestes = ({ hand, breite }: Umstaende, hoehe: number, hasAlarm: boolean) => {
-  if (hoehe <= 500) return 24 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
+  if (hoehe <= 500) return 18 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
   if (!hasAlarm) return hoehe / 4;
   return breite < 768 ? hoehe / 2 - 1 : hoehe / 3;
 };
@@ -262,15 +262,23 @@ function readBild(page: Page): Promise<Bild> {
           };
         }, g);
       const isLeer = (g: Griff) => g.rechts - g.links < 1 || g.unten - g.oben < 1;
-      /** Kopf und Alarmzeile, Zeitlinie, Schreibzeile und Bereiche: die Streifen des Rahmens. */
+      /**
+       * Kopf und Alarmzeile, am Handy die Ortszeile, Zeitlinie, Schreibzeile und Bereiche: die
+       * Streifen des Rahmens.
+       */
+      const ortszeile = '.ll-ort[data-klebt]';
       const streifenVon = (e: Element) => {
         let v: Element | null = e;
-        while (v && !v.parentElement?.matches('.ll-rahmen-oben, .ll-rahmen-unten'))
+        while (v && !v.matches(`:is(.ll-rahmen-oben, .ll-rahmen-unten) > *, ${ortszeile}`))
           v = v.parentElement;
         return v;
       };
+      const stapelVon = (streifen: Element) =>
+        streifen.matches(ortszeile) || streifen.parentElement!.matches('.ll-rahmen-oben')
+          ? 'oben'
+          : 'unten';
       const isUebereinander = (a: Element | null, b: Element | null) =>
-        a !== null && b !== null && a !== b && a.parentElement === b.parentElement;
+        a !== null && b !== null && a !== b && stapelVon(a) === stapelVon(b);
       const behaelterVon = (e: Element) =>
         e.closest('nav, section, ul, [role="group"], [role="radiogroup"], [role="menu"], .ll-kopf');
       const isGruppe = (a: Element, b: Element) =>

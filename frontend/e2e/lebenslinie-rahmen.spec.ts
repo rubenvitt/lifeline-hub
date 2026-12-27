@@ -26,6 +26,10 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `<Alarmzeile>` außerhalb von `.ll-rahmen-oben` → „die Alarmzeile schiebt“
 //  • ohne `useGezeigter` (immer der erste) → „kommt ein zweiter Alarm“
 //  • `max-height: 86dvh` an `.ll-blatt` am Handy → „am Handy lässt ein Blatt“
+//  • ohne `nach - von` in `nextWeg` (`useWeichen.ts`) → „Die Ortszeile weicht“
+//  • `focusin` weg in `useWeichen.ts` → „Die Ortszeile weicht“ (Tastatur)
+//  • `.ll-ort[data-klebt] :focus` aus der Ausnahme in `index.css` → ebenda (die Seite rollt)
+//  • `--ll-ort-weg` weg aus `scroll-padding-block-start` → „Rückwärts mit Tab“
 
 interface Fall {
   name: string;
@@ -408,6 +412,137 @@ test('ein offenes Blatt weicht der Ortszeile auch beim Rollen und unter einem ne
     document.querySelector('.ll-ort')!.before(band);
   });
   await checkLage(page, 'umstaende', 'neues Band');
+});
+
+const HANDYS: Fall[] = [
+  FAELLE[2],
+  FAELLE[3],
+  { ...FAELLE[2], width: 360, height: 640 },
+  { name: 'Handy quer, Hand', width: 844, height: 390, dichte: 'komfortabel' },
+  { name: 'Handy quer, Handschuh', width: 844, height: 390, dichte: 'handschuh' },
+];
+const ort = (page: Page) => page.locator('.ll-ort');
+
+/** Kopf, Ortszeile und unterer Rand, und wie viel dazwischen für den Inhalt bleibt. */
+const measureLeisten = (page: Page) =>
+  page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const [oben, zeile, unten] = ['.ll-rahmen-oben', '.ll-ort', '.ll-rahmen-unten'].map(r);
+    const ortSicht = Math.max(0, zeile.bottom - oben.bottom);
+    return {
+      ortHoehe: zeile.height,
+      ortSicht,
+      unten: unten.height,
+      inhalt: (unten.top - oben.bottom - ortSicht) / innerHeight,
+      rolle: window.scrollY,
+    };
+  });
+
+/** Rollt mit dem Rad und wartet, bis die Seite steht. */
+async function rolleUm(page: Page, um: number) {
+  const vorher = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, um);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(vorher + um);
+}
+
+/** `ohne` Alarm am Anfang der Seite, gerollt, gerollt mit Alarm: so viel bleibt dem Inhalt. */
+const FUER_DEN_INHALT: Record<string, [number, number, number]> = {
+  'Handy, Hand 390': [0.72, 0.78, 0.67],
+  'Handy, Handschuh 390': [0.71, 0.8, 0.61],
+  'Handy, Hand 360': [0.68, 0.76, 0.62],
+  'Handy quer, Hand 844': [0.54, 0.67, 0.52],
+  'Handy quer, Handschuh 844': [0.4, 0.58, 0.4],
+};
+
+for (const fall of HANDYS) {
+  const name = `${fall.name} ${fall.width}`;
+  test(`Die Ortszeile weicht beim Rollen nach unten und kommt nach oben wieder: ${name}`, async ({
+    page,
+  }) => {
+    const alarme = { offen: [] as number[] };
+    await stelleAlarme(page, einsatzId, () => alarme.offen);
+    for (const modul of ['kraefteuebersicht', 'einsatzdaten']) {
+      await open(page, modul, fall);
+      await expect(page.locator('main').getByRole('button').first()).toBeVisible();
+      // Eine leere Tafel rollt nicht.
+      await page.evaluate(() => {
+        const lang = document.createElement('div');
+        lang.style.height = '2000px';
+        document.querySelector('.ll-rahmen-inhalt')!.append(lang);
+      });
+      const [amAnfang, gerollt, mitAlarm] = FUER_DEN_INHALT[name];
+      const anfang = await measureLeisten(page);
+      // Eine Zeile: Seitenname und Tasten auf einer Höhe, jedes Ziel füllt sie.
+      const hoechstens = fall.dichte === 'handschuh' ? 72 : 56;
+      expect.soft(anfang.ortHoehe, `${modul}: Höhe`).toBeLessThanOrEqual(hoechstens);
+      for (const taste of await ort(page).getByRole('button').all())
+        expect.soft((await box(taste)).height, `${modul}: Ziel`).toBe(anfang.ortHoehe);
+      expect.soft(anfang.unten, `${modul}: unten`).toBeLessThanOrEqual(112);
+      expect.soft(anfang.inhalt, `${modul}: am Anfang`).toBeGreaterThanOrEqual(amAnfang);
+
+      await page.mouse.move(fall.width / 2, fall.height / 2);
+      await rolleUm(page, 400);
+      await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(0);
+      expect
+        .soft((await measureLeisten(page)).inhalt, `${modul}: gerollt`)
+        .toBeGreaterThanOrEqual(gerollt);
+      // Ein Stück nach oben bringt dasselbe Stück der Zeile, mehr nicht.
+      await rolleUm(page, -20);
+      await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(20);
+      await rolleUm(page, -100);
+      await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(anfang.ortHoehe);
+      expect(await isFrei(ort(page).getByRole('button').first()), 'liegt oben').toBe(true);
+
+      // Mit der Tastatur: Sie steht ganz da, und die Seite rollt dafür nicht.
+      await rolleUm(page, 300);
+      const vorher = (await measureLeisten(page)).rolle;
+      await kopf(page).getByRole('button').last().focus();
+      await page.keyboard.press('Tab');
+      await expect(ort(page).locator(':focus')).toBeVisible();
+      await expect
+        .poll(() => measureLeisten(page))
+        .toMatchObject({ ortSicht: anfang.ortHoehe, rolle: vorher });
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+      alarme.offen = [1, 2];
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen'));
+      });
+      await expect(zeile(page)).toBeVisible();
+      await rolleUm(page, 200);
+      await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(0);
+      expect
+        .soft((await measureLeisten(page)).inhalt, `${modul}: mit Alarm`)
+        .toBeGreaterThanOrEqual(mitAlarm);
+      for (const bleibt of ['[data-lfh="uebung-band"]', '.ll-alarmzeile', '.ll-kopf-uhr'])
+        await expect(page.locator(bleibt).first(), bleibt).toBeInViewport({ ratio: 1 });
+      alarme.offen = [];
+    }
+  });
+}
+
+test('Rückwärts mit Tab liegt am Handy kein Ziel unter der wiederkommenden Ortszeile', async ({
+  page,
+}) => {
+  await open(page, 'einsatzdaten', FAELLE[2]);
+  const ziele = page.locator('main').locator('button, a, input').filter({ visible: true });
+  await expect.poll(() => ziele.count()).toBeGreaterThan(8);
+  await ziele.last().focus();
+  for (let i = 0; i < 25; i += 1) {
+    await page.keyboard.press('Shift+Tab');
+    const lage = () =>
+      page.evaluate(() => {
+        const e = document.activeElement!;
+        if (!e.closest('main')) return 'draußen';
+        const r = e.getBoundingClientRect();
+        const kante = document.querySelector('.ll-ort')!.getBoundingClientRect().bottom;
+        return r.top >= kante - 1 || r.height > 300
+          ? 'frei'
+          : `verdeckt: ${e.outerHTML.slice(0, 80)}`;
+      });
+    await expect.poll(lage).toMatch(/^(frei|draußen)$/);
+    if ((await lage()) === 'draußen') break;
+  }
 });
 
 /** Der Name beginnt lesbar mit seinem Anfang; fehlt etwas, sagt es ein Auslassungszeichen. */

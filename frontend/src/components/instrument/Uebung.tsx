@@ -87,8 +87,11 @@ export const UNBEKANNT = 'Einsatzart nicht geladen';
 /** Takt, in dem eine Hülle ohne Einsatzkopf ihn erneut lädt (Gerät, Lagemonitor). */
 export const EINSATZKOPF_REFETCH_MS = 30_000;
 
-/** Höhe des flachen Bands in jeder Dichte: Wort und beide Kanten, sonst nichts. */
-const BAND_FLACH = 24;
+/**
+ * Höhe des flachen Bands in jeder Dichte: Wort und beide Kanten, sonst nichts. Mehr nähme der Seite am
+ * Handy quer mit Handschuh und Alarm ihre zwei Fünftel.
+ */
+const BAND_FLACH = 18;
 
 /** Schriftgröße des Worts im Band: eine Stufe über dem Lauftext, damit es aus dem Augenwinkel trägt. */
 const BAND_SCHRIFT = 13;

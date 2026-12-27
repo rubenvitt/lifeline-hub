@@ -91,6 +91,17 @@ function recompute(): void {
   for (const h of hoerer) h();
 }
 
+/**
+ * Für eine klebende Quelle, von der nur ein Teil zu sehen ist: Sie rechnet ihn selbst und meldet ihn
+ * auf der Ebene `seitenkopf`, `null` meldet sie ab. Die Ortszeile der Lebenslinie weicht so beim
+ * Rollen hinter den Kopf (`lebenslinie/rahmen/useWeichen.ts`), und was unter ihr klebt, geht mit.
+ */
+export function setRahmenObenAnteil(key: symbol, hoehe: number | null): void {
+  if (hoehe === null) anteile.delete(key);
+  else anteile.set(key, { ebene: 'seitenkopf', rang: RAHMEN_RANG.betriebszeile, hoehe });
+  recompute();
+}
+
 /** Die Summe der Quellen der Ebene `kopf` mit kleinerem Rang: das `top` dieses Rangs. */
 function sumAbove(rang: RahmenRang): number {
   let oben = 0;

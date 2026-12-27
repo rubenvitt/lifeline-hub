@@ -46,10 +46,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Menüs, Bereiche, Module, Alarme und Eingänge, die Möglichkeiten einer `Wahl` oder `Fragenleiste`.
   Zwei gerahmte Tasten halten auch dort 8 px. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen
   (10 und 16 px, Regel 23), auch neben alten Teilen (Suche, Benutzermenü). Ausgenommen ist nur:
-  - Übereinander liegende Streifen des Rahmens (Kopf und Alarmzeile; Zeitlinie, Schreibzeile oder
-    „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als ein Viertel. Was mitrollt
-    oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile oben, der Fuß einer `Akte`
-    unten.
+  - Übereinander liegende Streifen des Rahmens (Kopf, Alarmzeile und am Handy die Ortszeile;
+    Zeitlinie, Schreibzeile oder „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als
+    ein Viertel. Was mitrollt oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile an
+    Tablet und Rechner oben, der Fuß einer `Akte` unten.
   - Im Kopf steht der Abstand in `--ll-kopf-luecke` (`Kopf.css`); er ist kleiner, wo sonst der Name
     oder die Marken verschwänden: unter 390 px und mit Handschuh zwischen 1366 und 1440 px. Neben Suche
     und Benutzermenü (`--ll-kopf-luecke-alt`) fehlt er unter 1600 px mit Finger und Handschuh auch, wo
@@ -323,15 +323,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Viertelstunde klebt dort auch „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein
   Viertel der Höhe, mit Alarm am Tablet
   höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Am Handy quer (bis 500 px hoch) geht
-  das nicht auf: Übungsband, Kopf und Bereiche brauchen bei 390 px Höhe schon 132 px, mit Handschuh
-  168, die Alarmzeile macht daraus 190 und 240. Dort gilt stattdessen, dass keiner dieser Streifen höher
+  das nicht auf: Übungsband, Kopf und Bereiche brauchen bei 390 px Höhe schon 126 px, mit Handschuh
+  162, die Alarmzeile macht daraus 184 und 234. Dort gilt stattdessen, dass keiner dieser Streifen höher
   ist als sein Ziel oder die Bereiche mit 60 px; kleinere Ziele oder ein wegrollender Alarm wären
   schlechter. Deshalb ist das Übungsband hier
-  `flach` (24 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
+  `flach` (18 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
   72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
   Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei
   1280×720 ungerollt im Bild: Es hat keinen Fuß. Fokus in
   Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
+- **Am Handy weicht die Ortszeile** (`rahmen/useWeichen.ts`): ein Streifen unter dem Kopf, höchstens
+  56 px hoch oder so hoch wie das Ziel, mit Seitenname, „Mehr“ und Haupttaste. Sie geht so weit hinter
+  den Kopf, wie die Seite nach unten rollt, und kommt um denselben Weg nach oben wieder; ihr Platz im
+  Fluss bleibt, der Inhalt springt nicht. Mit Tastaturfokus darin steht sie ganz da.
+  - Als Platz für den Inhalt zählt sie nur weggerollt. Quer mit Handschuh bleiben dem Inhalt so 40 %
+    am Anfang und 58 % gerollt, mit Alarm 22 % und 40 %. Übungsband, Alarme und Uhr weichen nie.
+  - Eine gesperrte Haupttaste steht am Handy samt Grund oben unter „Mehr“, der Grund bräuchte eine
+    zweite Zeile.
+  - Was auf einer Seite selbst an der Kopfhöhe klebt, rechnet `--ll-ort-sicht` dazu, ein Fokusabstand
+    `--ll-ort-weg` (`Rahmen.css`, `index.css`).
 - **Was unten klebt, steht über Zeitlinie und Bereichen:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des

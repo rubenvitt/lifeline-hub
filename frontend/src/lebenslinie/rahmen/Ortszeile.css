@@ -11,7 +11,7 @@
   gap: var(--ll-a) 0;
   box-sizing: border-box;
   /* Oben der Abstand der Hand: Die Tasten von Kopf und Alarmzeile reichen bis an ihren Rand. Die Zeile
-     rollt mit, Festes wird davon nicht höher. */
+     rollt hier mit, Festes wird davon nicht höher. */
   padding: var(--ll-a) calc(var(--ll-b) * 1.05) calc(var(--ll-b) * 0.25);
   border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-raum);
@@ -167,4 +167,58 @@
 .ll-ort-messung > div:first-child {
   box-sizing: border-box;
   padding-inline: calc(var(--ll-b) * 1.05);
+}
+
+/* Am Handy, auch quer, ein Streifen des Rahmens wie Kopf und Bereiche: eine Zeile, die Ziele so hoch
+   wie sie, darum ohne Luft dazwischen. `top` setzt `useWeichen.ts`. Sie liegt unter den Blättern und
+   dem unteren Rand und über allem, was auf einer alten Seite klebt. */
+.ll-ort[data-klebt] {
+  position: sticky; /* rahmen-oben: frei */
+  z-index: 99;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  min-height: max(52px, var(--ll-ziel));
+  padding: 0;
+  border: 0;
+}
+
+/* Die Linie liegt über den Tasten statt unter ihnen: Sie füllen die ganze Höhe. */
+.ll-ort[data-klebt]::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-ort[data-klebt] > .ll-ort-titel {
+  display: flex;
+  align-items: center;
+  padding-inline: calc(var(--ll-b) * 0.67) var(--ll-a);
+}
+
+.ll-ort[data-klebt] .ll-ort-knopf {
+  min-height: 100%;
+}
+
+.ll-ort[data-klebt] .ll-ort-knopf:focus-visible,
+.ll-ort[data-klebt] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
+.ll-ort[data-klebt] > .ll-ort-tasten {
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding: 0;
+}
+
+.ll-ort[data-klebt] .ll-taste {
+  height: 100%;
+  border-block-width: 0;
+}
+
+.ll-ort[data-klebt] .ll-menue > .ll-taste {
+  border-color: transparent;
+  background: none;
 }
