@@ -1149,7 +1149,8 @@ fn check_ep_ids(ids: &[i64]) -> Result<Vec<i64>, AppError> {
 /// POST /api/incidents/{id}/vehicles/{ef_id}/crew — mehrere Personen in einem Schritt als
 /// Besatzung zuordnen („Personal der Einheit übernehmen“, LLH-1073, design.md D12). Alles oder
 /// nichts: Fahrzeug beendet → 409, unbekannt → 404; Vorprüfung der Personen in einer Abfrage
-/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Additiv und
+/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Mit `expected` muss
+/// das Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`). Additiv und
 /// exklusiv wie der Einzelweg. Genau ein ETB-Eintrag für alle, die neu aufsitzen; wer schon auf
 /// dem Fahrzeug sitzt, ändert nichts. Ereignisse für das Ziel, jedes verlassene Fahrzeug und jede
 /// Person.
@@ -1169,6 +1170,14 @@ pub async fn besatzung_uebernehmen(
         let personen = besatzung_repo::check_besatzung_menge_tx(conn, einsatz_id, &ep_ids).await?;
         if let Some(platz) = erwartet {
             besatzung_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz).await?;
+            // Umgesetzt wird innerhalb der gesehenen Einheit; ist das Fahrzeug inzwischen woanders,
+            // säßen die Personen sonst auf dem einer fremden.
+            if fahrzeug.einheit_id != platz.einheit_id {
+                return Err(AppError::UnprocessableEntity(format!(
+                    "Das Fahrzeug «{}» gehört nicht zur Einheit der Personen",
+                    fahrzeug.funkrufname
+                )));
+            }
         }
         let neu: Vec<besatzung_repo::PersonDerMenge> = personen
             .into_iter()

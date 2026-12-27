@@ -1868,6 +1868,32 @@ async fn besatzung_uebernehmen_vergleicht_den_gesehenen_platz() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
+/// Wer den gesehenen Platz schickt, setzt innerhalb dieser Einheit um: Ein Fahrzeug, das inzwischen
+/// woanders ist, nimmt niemanden mit (422 wie `…/placement`). Ohne `expected` gilt das nicht.
+#[tokio::test]
+async fn besatzung_uebernehmen_auf_ein_fahrzeug_einer_anderen_einheit_ist_422() {
+    let (app, pool, _) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let rtw = adhoc_disponieren(&app, &admin, einsatz, "RTW 1").await;
+    let anna = adhoc_kraft(&app, &admin, einsatz, "Anna").await;
+    in_einheit(&app, &admin, einsatz, rtw).await;
+    let pfad = format!("/api/incidents/{einsatz}/vehicles/{rtw}/crew");
+    let body = serde_json::json!({
+        "ep_ids": [anna],
+        "expected": { "unit_id": null, "vehicle_id": null },
+    })
+    .to_string();
+
+    let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(fahrzeug_der_person(&pool, anna).await, None);
+
+    let (s, json) = besatzung_uebernehmen(&app, &admin, einsatz, rtw, &[anna]).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{json}");
+    assert_eq!(fahrzeug_der_person(&pool, anna).await, Some(rtw));
+}
+
 /// Spec `fahrzeug-bearbeitung`, „Besatzung in einem Schritt übernehmen“, und `eingabegrenzen`,
 /// „Dubletten“ (design.md D12): drei Personen in einer Anfrage, eine davon zweimal genannt und
 /// vorher auf einem anderen Fahrzeug. Alle sitzen danach auf dem Ziel, genau ein ETB-Eintrag nennt

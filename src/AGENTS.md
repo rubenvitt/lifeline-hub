@@ -72,7 +72,8 @@ Handler (`JsonBody`, LFH-1074).
   Helfer-App) schreiben ohne Vergleich.
   Wer wo steht, vergleichen die Platzwege: `expected` mit `unit_id` und `vehicle_id` an
   `PUT …/personnel/{ep_id}/placement` und für alle Genannten an `POST …/vehicles/{ef_id}/crew`, die
-  Query `expected_unit_id` an `PUT …/units/{eid}/vehicles/{ef_id}`. Fehlt es, wird nicht verglichen.
+  Query `expected_unit_id` an `PUT …/units/{eid}/vehicles/{ef_id}`. Fehlt es, wird nicht verglichen;
+  steht es an `…/crew`, muss das Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`).
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und
