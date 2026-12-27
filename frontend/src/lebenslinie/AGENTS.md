@@ -277,7 +277,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Die Bildschirmtastatur verkleinert am Handy den Platz, nicht die Seite** (`rahmen/usePlatzTastatur.ts`):
   Er endet über ihr, mit Feld, Grund und Haupttaste. Größer wird der Versatz nur, solange ein Textfeld
   den Fokus hat, kleiner immer, sonst rückte die Taste unter dem Finger weg. `data-tastatur` lässt die Lage
-  im Kopf der Akte weichen, quer ihren ganzen Kopf. Am Tablet gilt das nicht.
+  im Kopf der Akte weichen, mit dem Wert `eng` (unter 330 px: quer, oder mit Handschuh und Alarm) ihren
+  ganzen Kopf. Am Tablet gilt das nicht.
 - **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
   Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das

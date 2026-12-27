@@ -159,7 +159,9 @@
   overflow-y: auto;
 }
 
+/* Die Reihen gelten auch, wenn der Kopf beim Tippen weicht. */
 .ll-akte[data-handy] > .ll-akte-inhalt {
+  grid-row: 2;
   padding-block-start: max(var(--ll-b) * 0.75, var(--ll-a));
   padding-inline: calc(var(--ll-b) * 0.67);
 }
@@ -168,6 +170,7 @@
 .ll-akte[data-handy] > .ll-akte-fuss {
   --ll-fuss-unten: calc(var(--ll-b) * 0.5);
 
+  grid-row: 3;
   padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.67) var(--ll-fuss-unten);
 }
 
@@ -176,6 +179,7 @@
 }
 
 /* Beim Tippen zählen Feld, Grund und Haupttaste. */
+[data-tastatur='eng'] .ll-akte-kopf[data-handy],
 [data-tastatur] .ll-akte-kopf[data-handy] > .ll-akte-lage {
   display: none;
 }
@@ -183,7 +187,6 @@
 /* Quer steht die Lage neben dem Titel und der Fuß neben dem Inhalt, unten rechts beim Daumen: Höhe
    fehlt, Breite nicht. */
 @media (max-height: 500px) and (min-width: 600px) {
-  [data-tastatur] .ll-akte-kopf[data-handy],
   [data-tastatur] .ll-akte[data-handy] > .ll-akte-fuss > .ll-akte-folge:not(.ll-akte-ablehnung) {
     display: none;
   }
