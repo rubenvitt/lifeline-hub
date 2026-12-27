@@ -6,6 +6,7 @@ import {
   messeStand,
   type Umstaende,
 } from './lebenslinie-kern';
+import { durchreichen } from './netz-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -312,4 +313,48 @@ test('Ziehen mit der Maus verschiebt, ein kurzer Klick öffnet nur', async ({ pa
   await expect(page.locator('[data-vorn] .ll-akte')).toHaveCount(0);
   await block(page).click();
   await expect(page.locator('[data-vorn] .ll-akte')).toContainText('Abschnitt 2');
+});
+
+test('Eine Ausgabe ohne Antwort bleibt ungewiss, auch wenn jemand vor der Antwort die Seite wechselt', async ({
+  page,
+}) => {
+  const posten = await post(`/api/incidents/${einsatz}/material`, {
+    adhoc: { bezeichnung: 'Wolldecke' },
+    menge: 50,
+    art: 'verbrauchsgut',
+    einheit_id: trupp,
+  });
+  // Der Server bucht; die Antwort geht verloren, sobald die Seite verlassen ist.
+  let verlassen!: () => void;
+  const isVerlassen = new Promise<void>((r) => (verlassen = r));
+  await page.route(
+    `**/material/${posten}/movements`,
+    async (route) => {
+      expect((await durchreichen(route)).ok()).toBe(true);
+      await isVerlassen;
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+  const { akte, taste } = await oeffne(page, { breite: 1440, hand: 'maus', licht: 'tag' });
+  await akte
+    .locator('summary')
+    .filter({ hasText: /^Material/ })
+    .click();
+  await taste(/^Wolldecke ausgeben/).click();
+  await akte.getByRole('textbox', { name: 'Wolldecke ausgeben' }).fill('20');
+  const gebucht = page.waitForRequest(`**/material/${posten}/movements`);
+  await taste('Übernehmen').click();
+  await gebucht;
+  await page.getByRole('link', { name: 'Material', exact: true }).click();
+  await expect(page).toHaveURL(/\/material$/);
+  verlassen();
+  await expect(page.locator('.ll-rahmen-ablehnung')).toContainText('Ausgabe von 20 ungewiss');
+  await page.goBack();
+  await expect(taste(/83-1/)).toBeVisible();
+  await akte
+    .locator('summary')
+    .filter({ hasText: /^Material/ })
+    .click();
+  await expect(akte).toContainText('Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben');
 });

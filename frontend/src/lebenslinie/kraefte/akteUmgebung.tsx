@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import type { ReactNode } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { vi } from 'vitest';
 import { alsEingabe } from '../../components/verbindungen';
@@ -27,6 +28,7 @@ import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
 import { SeiteProvider } from '../rahmen/SeiteContext';
 import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
 import KraefteSeite from './KraefteSeite';
+import { SchritteProvider } from './SchritteContext';
 
 /**
  * Die Kräfteseite mit einem kleinen Stand hinter msw, für die Tests ihrer Akte: So zählt auch, was
@@ -544,21 +546,31 @@ function Umgebung() {
     </>
   );
 }
-export const renderSeite = (suche = '?einheit=1') =>
+/** Wie der Rahmen: Er bleibt beim Wechsel der Seite stehen, je Einsatz ein eigener. */
+function Rahmen({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const einsatzId = Number(/^\/einsaetze\/(\d+)/.exec(pathname)?.[1] ?? 7);
+  return (
+    <QuittungProvider key={einsatzId}>
+      <SchritteProvider einsatzId={einsatzId}>{children}</SchritteProvider>
+    </QuittungProvider>
+  );
+}
+export const renderSeite = (suche = '?einheit=1', client?: QueryClient) =>
   renderMitProviders(
     <ThemeModeProvider>
       <SeiteProvider isNeu>
-        <QuittungProvider>
+        <Rahmen>
           <Umgebung />
           <Routes>
             <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
             <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
             <Route path="/weg" element={<p>woanders</p>} />
           </Routes>
-        </QuittungProvider>
+        </Rahmen>
       </SeiteProvider>
     </ThemeModeProvider>,
-    { route: `/einsaetze/7/kraefteuebersicht${suche}` },
+    { route: `/einsaetze/7/kraefteuebersicht${suche}`, client },
   );
 
 export const akte = (titel = 'San-Zug') => screen.findByRole('complementary', { name: titel });

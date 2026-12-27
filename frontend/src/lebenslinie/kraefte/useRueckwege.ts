@@ -3,13 +3,16 @@ import { ApiError, isVeraltet } from '../../api/client';
 import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, EinsatzPersonal } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import {
+  isAbgelehnt,
   OhneAntwort,
   toOhneAntwort,
   useAblehnungen,
   useHoldQuittung,
   useIsBelegt,
+  useIsUeberholt,
   useQuittung,
   useWithdrawQuittung,
+  type SachenMarke,
 } from '../bausteine';
 
 /** So lange steht der Rückweg am Eintrag; so lange nimmt ihn auch der Server an. */
@@ -104,9 +107,19 @@ interface Eintrag extends Rueckweg {
   ohneAntwort: NeuerRueckweg['ohneAntwort'];
   /** Seit wann offen ist, ob ein Zurücknehmen ankam. Der erste Stand, der danach kommt, entscheidet. */
   ungewissSeit: number | null;
+  /** Die zehn Minuten sind um. Er wartet nur noch auf den Stand, der entscheidet, ob es ankam. */
+  isAbgelaufen: boolean;
   remove: () => void;
   /** Es ist zurückgenommen. */
   finish: (vorbehalt?: Vorbehalt | void) => void;
+}
+
+/** Ein Zurücknehmen, auf das keine Antwort kam. */
+interface Ungewiss {
+  /** Der Schritt: „83-1: S2 → S3“. */
+  text: string;
+  marke: SachenMarke;
+  person: number | undefined;
 }
 
 export interface Rueckwege {
@@ -120,6 +133,12 @@ export interface Rueckwege {
   /** Was nach dem Zurücknehmen an `key` offenblieb, bis es jemand schließt. */
   vorbehalt: (key: string) => Vorbehalt | undefined;
   closeVorbehalt: (key: string) => void;
+  /**
+   * An welchem Schritt an `key` ungewiss ist, ob er zurückgenommen ist, gleich von wo jemand drückte.
+   * Bleibt auch ohne Rückweg stehen, bis ihn der nächste Schritt, der Server oder jemand beendet.
+   */
+  ungewiss: (key: string) => string | undefined;
+  closeUngewiss: (key: string) => void;
   /**
    * Führt einen eigenen Schritt an einem oder mehreren Einträgen aus. Bis er zu Ende ist, sagt die
    * vorauseilende Anzeige nichts über den Rückweg davor: Er kann noch scheitern. So lange ist der
@@ -148,15 +167,17 @@ const without = <T>(alle: ReadonlyMap<string, T>, key: string): ReadonlyMap<stri
 };
 
 /**
- * Was sich noch zurücknehmen lässt, je Eintrag und nur für die Person, die es getan hat. Es gilt,
- * solange die Seite steht: Den Beleg nennt der Server nur einmal. `reload` holt den Stand neu, wenn
- * offenblieb, ob ein Zurücknehmen ankam.
+ * Was sich noch zurücknehmen lässt, je Eintrag und nur für die Person, die es getan hat. Der Rahmen
+ * ruft es einmal (`SchritteProvider`), eine Seite nie: So gilt es auch nach ihrem Wechsel, bis zum
+ * Neuladen, denn den Beleg nennt der Server nur einmal. `reload` holt den Stand neu, wenn offenblieb,
+ * ob ein Zurücknehmen ankam.
  */
-export function useRueckwege(reload?: () => unknown): Rueckwege {
+export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege {
   const melde = useQuittung();
   const withdraw = useWithdrawQuittung();
   const hold = useHoldQuittung();
-  const { meldeGelungen } = useAblehnungen();
+  const { meldeGelungen, merke } = useAblehnungen();
+  const isUeberholt = useIsUeberholt();
   // Als neue Funktion nach jedem Schritt: Nach dem letzten prüft die Seite neu.
   const isBelegt = useIsBelegt();
   const person = useAuth().benutzer?.id;
@@ -166,15 +187,23 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
   const [vorbehalte, setVorbehalte] = useState<
     ReadonlyMap<string, Vorbehalt & { person: number | undefined }>
   >(new Map());
+  const [ungewisse, setUngewisse] = useState<ReadonlyMap<string, Ungewiss>>(new Map());
   const uhren = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const laufende = uhren.current;
     return () => laufende.forEach(clearTimeout);
   }, []);
 
-  const countSchritt = useCallback(
-    (key: string) => setSchritte((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1)),
+  const closeUngewiss = useCallback(
+    (key: string) => setUngewisse((alle) => without(alle, key)),
     [],
+  );
+  const countSchritt = useCallback(
+    (key: string) => {
+      setSchritte((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1));
+      closeUngewiss(key);
+    },
+    [closeUngewiss],
   );
   const end = useCallback(
     (key: string, text: string) => {
@@ -201,6 +230,7 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
       const danach = new Set<() => void>();
       const finish: Eintrag['finish'] = (vorbehalt) => {
         remove();
+        closeUngewiss(key);
         setErfolge((alle) => new Map(alle).set(key, (alle.get(key) ?? 0) + 1));
         meldeGelungen(betrifft);
         danach.forEach((tu) => tu());
@@ -217,8 +247,14 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
           const e = toOhneAntwort(fehler);
           if (e instanceof OhneAntwort) {
             eintrag.ungewissSeit = Date.now();
-            void reload?.();
+            setUngewisse((alle) =>
+              new Map(alle).set(key, { text, marke: merke(betrifft), person }),
+            );
+            void reload?.(true);
           }
+          // Eine Menge bucht mit derselben Kennung: Die Ablehnung gilt auch dem Versuch davor. Sonst
+          // kann sie gerade daher kommen, dass er gelang; das entscheidet der neue Stand (`davor`).
+          else if (!davor && isAbgelehnt(e)) closeUngewiss(key);
           throw isVeraltet(e) ? new ApiError(409, 'inzwischen geändert') : e;
         } finally {
           release();
@@ -236,6 +272,7 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
         davor,
         ohneAntwort,
         ungewissSeit: null,
+        isAbgelaufen: false,
         remove,
         finish,
       };
@@ -244,11 +281,13 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
       melde({ text, zuruecknehmen: eintrag.zuruecknehmen, sache: gehalten });
       const uhr = setTimeout(() => {
         uhren.current.delete(uhr);
-        remove();
+        if (eintrag.ungewissSeit === null) return remove();
+        eintrag.isAbgelaufen = true;
+        setWege((alle) => new Map(alle));
       }, RUECKWEG_MS);
       uhren.current.add(uhr);
     },
-    [melde, person, hold, meldeGelungen, reload, countSchritt],
+    [melde, person, hold, meldeGelungen, merke, reload, countSchritt, closeUngewiss],
   );
 
   const track = useCallback(
@@ -267,26 +306,27 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
     (...staende: GezeigterStand[]) =>
       wege.forEach((eintrag, key) => {
         // Auch das eigene Zurücknehmen ändert den Stand, bevor es fertig ist.
-        if (isBelegt(key)) return;
+        if (isBelegt(key) || eintrag.person !== person) return;
         const { ungewissSeit } = eintrag;
         if (ungewissSeit !== null && staende[0].geladenAt <= ungewissSeit) return;
         eintrag.ungewissSeit = null;
         if (ungewissSeit !== null && eintrag.davor?.(staende[0]))
           eintrag.finish(eintrag.ohneAntwort);
+        else if (eintrag.isAbgelaufen) eintrag.remove();
         else if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
         else if (eintrag.isGesehen) {
           eintrag.remove();
           withdraw(eintrag);
         }
       }),
-    [wege, isBelegt, withdraw],
+    [wege, isBelegt, person, withdraw],
   );
 
   return useMemo(
     () => ({
       get: (key) => {
         const weg = wege.get(key);
-        return weg?.person === person ? weg : undefined;
+        return weg && weg.person === person && !weg.isAbgelaufen ? weg : undefined;
       },
       add,
       end,
@@ -296,11 +336,33 @@ export function useRueckwege(reload?: () => unknown): Rueckwege {
         return vorbehalt?.person === person ? vorbehalt : undefined;
       },
       closeVorbehalt,
+      ungewiss: (key) => {
+        const eines = ungewisse.get(key);
+        return eines && eines.person === person && !isUeberholt(eines.marke)
+          ? eines.text
+          : undefined;
+      },
+      closeUngewiss,
       track,
       isBelegt,
       zurueckgenommen: (key) => erfolge.get(key) ?? 0,
       check,
     }),
-    [wege, schritte, vorbehalte, person, isBelegt, erfolge, add, end, closeVorbehalt, track, check],
+    [
+      wege,
+      schritte,
+      vorbehalte,
+      ungewisse,
+      person,
+      isBelegt,
+      isUeberholt,
+      erfolge,
+      add,
+      end,
+      closeVorbehalt,
+      closeUngewiss,
+      track,
+      check,
+    ],
   );
 }

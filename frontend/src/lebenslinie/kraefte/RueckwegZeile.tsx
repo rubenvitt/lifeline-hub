@@ -32,13 +32,13 @@ export function RueckwegZeile({
 }: RueckwegZeileProps) {
   // Fehlt er, gibt es nichts zurückzunehmen; ein Grund bleibt dann noch stehen.
   const weg = wege.get(eintrag);
+  const ungewiss = wege.ungewiss(eintrag);
   const { merke } = useAblehnungen();
   const isUeberholt = useIsUeberholt();
   const [stand, setStand] = useState<{
     weg: Rueckweg;
     schritt: number;
     grund?: string;
-    isUngewiss?: boolean;
     marke?: SachenMarke;
   } | null>(null);
   // Ein neuer Schritt beginnt ohne den Grund des alten.
@@ -71,7 +71,6 @@ export function RueckwegZeile({
         weg: von,
         schritt,
         grund: ruecknahmeFehler(e),
-        isUngewiss: e instanceof OhneAntwort,
         marke: merke(von.betrifft),
       });
       // Auch über die Quittung, und wenn diese Akte dann längst zu ist.
@@ -81,7 +80,8 @@ export function RueckwegZeile({
       });
     }
   };
-  if (!weg && !jetzt?.grund) return null;
+  const grund = jetzt?.grund ?? (ungewiss && ruecknahmeFehler(new OhneAntwort()));
+  if (!weg && !grund) return null;
   return (
     <div className="ll-rueckweg">
       {weg && <span>{weg.text}</span>}
@@ -94,12 +94,24 @@ export function RueckwegZeile({
           Zurücknehmen
         </Taste>
       )}
-      {jetzt?.grund && (
-        <span role="alert" className="ll-akte-ablehnung">
+      {grund && (
+        // Ausgerufen wird es nur, wenn hier gedrückt wurde; sonst steht es schon in der Quittung.
+        <span role={jetzt?.grund ? 'alert' : undefined} className="ll-akte-ablehnung">
           {/* Ohne die Zeile darüber fehlte, worum es geht. */}
-          {!weg && jetzt.isUngewiss && `${jetzt.weg.text}. `}
-          {jetzt.grund}
+          {!weg && ungewiss && `${ungewiss}. `}
+          {grund}
         </span>
+      )}
+      {!weg && ungewiss && (
+        <Taste
+          onClick={() => {
+            onVerlust();
+            setStand(null);
+            wege.closeUngewiss(eintrag);
+          }}
+        >
+          Hinweis schließen
+        </Taste>
       )}
     </div>
   );

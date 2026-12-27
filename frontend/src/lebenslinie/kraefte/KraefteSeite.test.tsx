@@ -49,6 +49,7 @@ import { useOpenAkte } from '../rahmen/PlatzContext';
 import { RahmenPlatz } from '../rahmen/RahmenPlatz';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import KraefteSeite from './KraefteSeite';
+import { SchritteProvider } from './SchritteContext';
 import { abschnitt, einheit, EINSATZ, KEINE_RUECKMELDUNGEN, person } from './kraefteFixture';
 
 dayjs.extend(utc);
@@ -250,12 +251,14 @@ function renderSeite(route = 'kraefteuebersicht') {
     <ThemeModeProvider>
       <SeiteProvider isNeu>
         <QuittungProvider>
-          <Umgebung />
-          <Routes>
-            <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
-            <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
-            <Route path="*" element={null} />
-          </Routes>
+          <SchritteProvider einsatzId={7}>
+            <Umgebung />
+            <Routes>
+              <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteSeite />} />
+              <Route path="/einsaetze/:id/einheiten/:einheitId" element={<KraefteSeite />} />
+              <Route path="*" element={null} />
+            </Routes>
+          </SchritteProvider>
         </QuittungProvider>
       </SeiteProvider>
     </ThemeModeProvider>,

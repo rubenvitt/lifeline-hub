@@ -13,6 +13,13 @@ export class OhneAntwort extends ApiError {
 export const toOhneAntwort = (e: unknown): unknown =>
   istVerbindungsfehler(e) ? new OhneAntwort() : e;
 
+/**
+ * Hat der Server entschieden, dass es nicht geschah? Mit derselben `client_id` sucht er zuerst, ob es
+ * schon gebucht ist: Lehnt er danach ab, war es auch der Versuch davor nicht.
+ */
+export const isAbgelehnt = (e: unknown): boolean =>
+  e instanceof ApiError && (e.status === 409 || e.status === 422);
+
 /** Warum ein Zurücknehmen nicht als gelungen dasteht. Ohne Antwort sagt niemand, dass es scheiterte. */
 export const ruecknahmeFehler = (e: unknown): string =>
   `${e instanceof OhneAntwort ? 'Ungewiss, ob zurückgenommen' : 'Nicht zurückgenommen'}: ${fehlerText(e)}`;

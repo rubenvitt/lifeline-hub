@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NetzFehler } from '../../api/client';
+import { ApiError, NetzFehler } from '../../api/client';
 import type { Einheit } from '../../api/types';
-import { useRueckwege, type GezeigterStand } from './useRueckwege';
+import { RUECKWEG_MS, useRueckwege, type GezeigterStand } from './useRueckwege';
 
 const auth = vi.hoisted(() => ({ benutzer: { id: 1 } as { id: number } | null }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }));
@@ -11,6 +11,7 @@ const withdraw = vi.hoisted(() => vi.fn());
 const release = vi.hoisted(() => vi.fn());
 const hold = vi.hoisted(() => vi.fn());
 const meldeGelungen = vi.hoisted(() => vi.fn());
+const isUeberholt = vi.hoisted(() => vi.fn());
 /** Woran gerade etwas läuft, wie im Rahmen. */
 const belegt = vi.hoisted(() => new Set<string>());
 vi.mock('../bausteine', async () => ({
@@ -18,7 +19,8 @@ vi.mock('../bausteine', async () => ({
   useQuittung: () => melde,
   useWithdrawQuittung: () => withdraw,
   useHoldQuittung: () => hold,
-  useAblehnungen: () => ({ meldeGelungen }),
+  useAblehnungen: () => ({ meldeGelungen, merke: () => new Map() }),
+  useIsUeberholt: () => isUeberholt,
   useIsBelegt: () => (sache: string) => belegt.has(sache),
 }));
 
@@ -27,6 +29,7 @@ beforeEach(() => {
   melde.mockReset();
   withdraw.mockReset();
   meldeGelungen.mockReset();
+  isUeberholt.mockReset().mockReturnValue(false);
   belegt.clear();
   release.mockReset().mockImplementation(() => belegt.clear());
   hold.mockReset().mockImplementation((...sachen: string[]) => {
@@ -255,6 +258,74 @@ describe('useRueckwege', () => {
     expect(meldeGelungen).toHaveBeenLastCalledWith(['x']);
     expect(result.current.zurueckgenommen('a')).toBe(1);
     expect(danach).toHaveBeenCalledTimes(1);
+  });
+
+  it('nennt am Eintrag, was ungewiss ist, bis es entschieden ist, der nächste Schritt kommt oder jemand schließt', async () => {
+    const { result, rerender, platz } = await ohneAntwort();
+    expect(result.current.ungewiss('a')).toBe('A');
+    auth.benutzer = { id: 2 };
+    rerender();
+    expect(result.current.ungewiss('a')).toBeUndefined();
+    platz.jetzt = 1;
+    // Für eine andere Person entscheidet sich auch nichts.
+    act(() => result.current.check(neu()));
+    expect(melde).toHaveBeenCalledTimes(1);
+    auth.benutzer = { id: 1 };
+    rerender();
+    isUeberholt.mockReturnValue(true);
+    rerender();
+    expect(result.current.ungewiss('a')).toBeUndefined();
+    isUeberholt.mockReturnValue(false);
+    act(() => result.current.check(neu()));
+    expect(result.current.ungewiss('a')).toBeUndefined();
+
+    const zweiter = await ohneAntwort();
+    act(() => zweiter.result.current.end('a', 'B'));
+    expect(zweiter.result.current.ungewiss('a')).toBeUndefined();
+
+    const dritter = await ohneAntwort();
+    act(() => dritter.result.current.closeUngewiss('a'));
+    expect(dritter.result.current.ungewiss('a')).toBeUndefined();
+  });
+
+  it.each([
+    ['es kam an', 1, undefined, 'Zurückgenommen: A'],
+    ['es kam nicht an', 2, 'A', 'A'],
+  ])(
+    'nach zehn Minuten gibt es keinen Rückweg mehr, entschieden wird es trotzdem: %s',
+    async (_, jetzt, ungewiss, gemeldet) => {
+      vi.useFakeTimers();
+      try {
+        const { result, platz } = await ohneAntwort();
+        act(() => vi.advanceTimersByTime(RUECKWEG_MS));
+        expect(result.current.get('a')).toBeUndefined();
+        expect(result.current.ungewiss('a')).toBe('A');
+        platz.jetzt = jetzt;
+        act(() => result.current.check(neu()));
+        expect(result.current.ungewiss('a')).toBe(ungewiss);
+        expect(melde.mock.lastCall![0].text).toBe(gemeldet);
+        expect(result.current.get('a')).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    ['eine Menge bucht mit derselben Kennung, der Server hat entschieden', undefined, undefined],
+    ['sonst kann der erste Druck gelungen sein, der neue Stand entscheidet', () => false, 'A'],
+  ])('lehnt der Server den zweiten Druck ab: %s', async (_, davor, ungewiss) => {
+    const zuruecknehmen = vi
+      .fn()
+      .mockRejectedValueOnce(new NetzFehler())
+      .mockRejectedValueOnce(new ApiError(409, 'Einsatz ist beendet'));
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt, davor, zuruecknehmen }));
+    const druecke = () => act(() => Promise.allSettled([result.current.get('a')!.zuruecknehmen()]));
+    await druecke();
+    expect(result.current.ungewiss('a')).toBe('A');
+    await druecke();
+    expect(result.current.ungewiss('a')).toBe(ungewiss);
   });
 
   it('stellt jemand anders erst danach den alten Stand her, war es nicht mein Zurücknehmen', async () => {

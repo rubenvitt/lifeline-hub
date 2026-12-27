@@ -25,6 +25,7 @@ import {
   toOrtValue,
   type MaterialOrtRef,
 } from '../../kraefte/materialPosten';
+import { useAuth } from '../../auth/AuthContext';
 import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
 import { OhneAntwort, toOhneAntwort } from '../bausteine';
@@ -41,12 +42,14 @@ interface UngewisseAusgabe {
   clientId: string;
   /** Von wann das Material war, als sie scheiterte. */
   geladenAt: number | undefined;
+  /** Nur sie sieht den Hinweis, und nur ihr zweiter Druck nimmt die Kennung. */
+  person: number | undefined;
 }
 
-/** Je Posten, was ungewiss ist. Es gehört der Seite, denn eine Akte ohne Entwurf vergisst alles. */
+/** Je Posten, was ungewiss ist. Der Rahmen hält es (`SchritteProvider`). */
 export type UngewisseAusgaben = ReadonlyMap<number, readonly UngewisseAusgabe[]>;
 
-interface MaterialAngaben {
+export interface MaterialAngaben {
   einsatzId: number;
   einheitId: number;
   /** Von wann das Material ist, das dasteht. */
@@ -79,6 +82,7 @@ export function useMaterial({
 }: MaterialAngaben) {
   const queryClient = useQueryClient();
   const reload = useReload(einsatzId);
+  const person = useAuth().benutzer?.id;
   const { run, laeuftAn, gruende } = useHandlung(wege, onSenden);
   const weg = materialWeg(einheitId);
   const key = einsatzKeys.material(einsatzId);
@@ -151,6 +155,9 @@ export function useMaterial({
       scheitert,
     });
 
+  /** Was für diese Person am Posten ungewiss ist. */
+  const ungewisseAn = (emId: number) =>
+    (ausgaben.get(emId) ?? []).filter((v) => v.person === person);
   /** Setzt, was am Posten ungewiss ist, aus dem, was es war. */
   const setUngewiss = (
     emId: number,
@@ -284,25 +291,24 @@ export function useMaterial({
     },
     /** Welche Mengen am Posten ungewiss sind, und ob der Stand seither neu geladen ist. */
     ungewiss: (p: EinsatzMaterial) => {
-      const liste = ausgaben.get(p.id);
-      return (
-        liste && {
-          mengen: liste.map((v) => v.menge),
-          isNeuGeladen: liste.every((v) => v.geladenAt !== geladenAt),
-        }
-      );
+      const liste = ungewisseAn(p.id);
+      if (liste.length === 0) return undefined;
+      return {
+        mengen: liste.map((v) => v.menge),
+        isNeuGeladen: liste.every((v) => v.geladenAt !== geladenAt),
+      };
     },
     /** Jemand hat es gelesen: Was jetzt ausgegeben wird, ist eine neue Ausgabe. */
-    dropUngewisse: (p: EinsatzMaterial) => setUngewiss(p.id, () => []),
+    dropUngewisse: (p: EinsatzMaterial) =>
+      setUngewiss(p.id, (liste) => liste.filter((v) => v.person !== person)),
     /**
      * Lehnt mit dem Grund ab: Er steht am Feld der Menge. Kommt keine Antwort, bleibt die Ausgabe
      * ungewiss, und der zweite Druck bucht mit derselben `clientId` nicht noch einmal.
      */
     issue: async (p: EinsatzMaterial, menge: number) => {
-      const clientId =
-        ausgaben.get(p.id)?.find((v) => v.menge === menge)?.clientId ?? neueClientId();
+      const clientId = ungewisseAn(p.id).find((v) => v.menge === menge)?.clientId ?? neueClientId();
       const ohneDiese = (liste: readonly UngewisseAusgabe[]) =>
-        liste.filter((v) => v.menge !== menge);
+        liste.filter((v) => v.menge !== menge || v.person !== person);
       const buche = async (kind: 'issue' | 'return', client_id: string) => {
         const body = { kind, quantity: menge, client_id };
         const { material } = await bucheMaterialBewegung(einsatzId, p.id, body);
@@ -318,9 +324,9 @@ export function useMaterial({
             await buche('issue', clientId).catch((e: unknown) => {
               const grund = toOhneAntwort(e);
               if (grund instanceof OhneAntwort) {
-                const versuch = { menge, clientId, geladenAt: readGeladenAt() };
+                const versuch = { menge, clientId, geladenAt: readGeladenAt(), person };
                 setUngewiss(p.id, (liste) => [...ohneDiese(liste), versuch]);
-                void reload();
+                void reload(true);
               }
               throw grund;
             });

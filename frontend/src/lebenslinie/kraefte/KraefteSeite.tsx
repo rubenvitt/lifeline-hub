@@ -61,6 +61,7 @@ import { KraefteTafel, type GezeigteTafel } from './KraefteTafel';
 import { KraefteZuerst } from './KraefteZuerst';
 import { buildKurznamen, imEinsatzUndVorOrt, rueckmeldungText } from './kraefteText';
 import { RueckmeldungAkte } from './RueckmeldungAkte';
+import { useSchritte } from './SchritteContext';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
 import { useEinheitHandlungen } from './useEinheitHandlungen';
@@ -72,9 +73,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
-import type { UngewisseAusgaben } from './useMaterial';
-import { useReload } from './useReload';
-import { einheitWeg, useRueckwege } from './useRueckwege';
+import { einheitWeg } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -174,8 +173,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
-  const wege = useRueckwege(useReload(einsatzId));
-  const ausgaben = useState<UngewisseAusgaben>(new Map());
+  const { wege, ausgaben } = useSchritte();
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,

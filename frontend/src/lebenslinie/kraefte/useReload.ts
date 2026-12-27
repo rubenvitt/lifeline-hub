@@ -2,11 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { EINSATZ_KEYS, einsatzKeys } from '../../api/queryKeys';
 
-/** Holt neu, was ein Schritt an einer Einheit ändern kann: ihre Kräfte, ihren Raum, das ETB. */
+/**
+ * Holt neu, was ein Schritt an einer Einheit ändern kann: ihre Kräfte, ihren Raum, das ETB.
+ *
+ * `isUngewiss`, wenn der neue Stand entscheidet, ob ein Schritt ankam: Dann gilt auch ein Abruf nicht
+ * mehr, der schon läuft und den Stand davor bringt. Was eine offene Seite zeigt, bricht
+ * `invalidateQueries` selbst ab; ist sie verlassen, liefe er weiter und zählte als neu geladen.
+ */
 export function useReload(einsatzId: number) {
   const queryClient = useQueryClient();
   return useCallback(
-    () =>
+    (isUngewiss = false) =>
       Promise.all(
         [
           einsatzKeys.einheiten(einsatzId),
@@ -18,7 +24,10 @@ export function useReload(einsatzId: number) {
           [EINSATZ_KEYS.brDetail, einsatzId],
           einsatzKeys.etb(einsatzId),
           einsatzKeys.kraefteZeitachse(einsatzId),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        ].map((queryKey) => {
+          if (isUngewiss) void queryClient.cancelQueries({ queryKey, type: 'inactive' });
+          return queryClient.invalidateQueries({ queryKey });
+        }),
       ),
     [einsatzId, queryClient],
   );
