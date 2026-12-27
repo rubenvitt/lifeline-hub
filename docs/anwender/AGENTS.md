@@ -20,7 +20,7 @@ Design unter `/mnt/project-files/lfh-1127/design.md`, D1–D8).
   titel: Gerät verloren
   gruppen: [alle, administration]
   reihenfolge: 30
-  quellen: [src/auth/session.rs, frontend/src/offline/]
+  quellen: [crates/lifeline-fachmodule/src/auth/session.rs, frontend/src/offline/]
   ---
   ```
 

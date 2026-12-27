@@ -790,7 +790,7 @@ export function dwdKriteriumFrost(celsius: number | null | undefined): StatusDar
 
 /**
  * CAP-Schwere (`SEVERITY` des DWD-WFS) → DWD-Stufe, wie `stufe_aus_severity` im Backend
- * (`src/wetter/quelle.rs`). Anders als dort wird Unbekanntes NICHT auf `gering` gerundet: der
+ * (`crates/lifeline-fachmodule/src/wetter/quelle.rs`). Anders als dort wird Unbekanntes NICHT auf `gering` gerundet: der
  * Inspector zeigt das Objekt selbst, und ein erfundenes Wort wäre eine Aussage, die die Quelle
  * nicht macht (LFH-662, design.md D5). Unbekannt → `null`.
  */

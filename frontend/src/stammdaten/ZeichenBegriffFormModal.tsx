@@ -17,7 +17,7 @@ import { ZeichenAufPlatte } from '../pages/lagekarte/zeichenKachel';
 import { freiesZeichen } from '../zeichen/freiesZeichen';
 import { eintragZuId, orgSpec, searchZeichen, wortkatalog } from '../zeichen/wortkatalog';
 
-/** Grenzen wie am Server (`src/zeichen_begriff/mod.rs`). */
+/** Grenzen wie am Server (`crates/lifeline-fachmodule/src/zeichen_begriff/mod.rs`). */
 export const KUERZEL_MAX = 20;
 export const NAME_MAX = 100;
 export const BESCHREIBUNG_MAX = 100;

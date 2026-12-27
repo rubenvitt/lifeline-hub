@@ -16,8 +16,8 @@ Am 11.11.2026 hat Ruben D2 bis D4 und D9 entschieden; für D1 hat er die Richtun
 
 ## Ausgangslage im Code
 
-**Anmeldung für Maschinen** gibt es nur für Instanzen (`src/instanz/signatur.rs`,
-`src/instanz/extractor.rs`). Für Fremdsysteme lässt sie sich nicht unmittelbar übernehmen:
+**Anmeldung für Maschinen** gibt es nur für Instanzen (`crates/lifeline-fachmodule/src/instanz/signatur.rs`,
+`crates/lifeline-fachmodule/src/instanz/extractor.rs`). Für Fremdsysteme lässt sie sich nicht unmittelbar übernehmen:
 
 - Die `typ`-Werte heißen `lifeline-instanz…`.
 - `pv` ist an das Kopplungsprotokoll gebunden.
@@ -30,26 +30,26 @@ Weitere Befunde:
 
 - **Signierte Routen sind nicht gedrosselt.** Ein unbekannter `kid` kostet einen DB-Zugriff und
   ergibt 401.
-- **Die IP-Sperre gehört der Anmeldung** (`src/auth/rate_limit.rs`, LFH-249): 10 Fehlversuche in
+- **Die IP-Sperre gehört der Anmeldung** (`crates/lifeline-fachmodule/src/auth/rate_limit.rs`, LFH-249): 10 Fehlversuche in
   5 Minuten je Quelle. Hinter einer NAT-IP sitzt oft eine ganze Wache.
 - **Zwei Lesewege von außen nutzen Bearer:**
   - `GET /api/lagemonitor/v1/lage` mit `llh_lm_…` (`src/lagemonitor_zugang/mod.rs`): ohne Ablauf
     und ohne Drosselung.
-  - `GET /api/extern/v1/lagebild` mit `llh_lb_…` (`src/lagebild_extern/mod.rs`): ein Link für
+  - `GET /api/extern/v1/lagebild` mit `llh_lb_…` (`crates/lifeline-fachmodule/src/lagebild_extern/mod.rs`): ein Link für
     Menschen im Browser, mit Ablauf und IP-Sperre.
 - **OpenAPI** (`src/api_doc.rs`) kennt nur `components/schemas` (LFH-120). Kein Handler trägt
   `#[utoipa::path]`, `frontend/src/api/openapi.json` enthält `"paths": {}`.
-- **Fehler** haben die Form `{"error": "<Text>"}` (`src/error.rs`), ohne maschinenlesbaren Code.
+- **Fehler** haben die Form `{"error": "<Text>"}` (`crates/lifeline-kern/src/error.rs`), ohne maschinenlesbaren Code.
   CORS gibt es nicht. Jeder Body ist auf 256 KiB begrenzt (`JSON_BODY_MAX`, `src/app.rs`).
 - **Zeitpunkte** reisen als UTC im Format `zeit::FORMAT` ohne Zonenkennung (ADR-0012).
 - **Hinaus** gibt es nur die zwei SSE-Ströme der eigenen Oberfläche (ADR-0003). Sie senden nach dem
-  Commit (`src/live/org.rs`). Es gibt keine Outbox und keine Webhook-Zustellung.
-  - Ausgehende Abrufe laufen über `src/ausgehend.rs` und `src/http_begrenzt.rs`.
+  Commit (`crates/lifeline-fachmodule/src/live/org.rs`). Es gibt keine Outbox und keine Webhook-Zustellung.
+  - Ausgehende Abrufe laufen über `crates/lifeline-kern/src/ausgehend.rs` und `crates/lifeline-kern/src/http_begrenzt.rs`.
   - Den Schutz vor internen Zielen kennen nur Kartenabruf und Web Push
     (`karte::download::ip_ist_intern`, `src/AGENTS.md`).
 - **Abrufprotokolle** gibt es nur einzeln: `lagebild_abruf`, `person_zugriff_audit`,
   `anhang_zugriff_audit` und beim Lagemonitor `zuletzt_genutzt_at`.
-- **Eine öffentliche Basis-URL** kennt die Konfiguration nicht (`src/config.rs`).
+- **Eine öffentliche Basis-URL** kennt die Konfiguration nicht (`crates/lifeline-fachmodule/src/config.rs`).
 
 ## Entscheidungen
 
@@ -129,7 +129,7 @@ Geprüft wird in einem Extractor nach `FromRequest`, weil `bh` den Body braucht.
    Er bekommt einen Einmal-Code mit 16 Zeichen, 15 Minuten gültig, nur einmal einlösbar.
 2. Das Fremdsystem erzeugt sein Ed25519-Paar und löst den Code mit `POST /api/v1/zugang/redeem`
    ein. Es schickt den Suchwert, seinen öffentlichen Schlüssel (JWK) und einen Prüfwert über
-   beides. Die Ableitung entspricht `src/instanz/code.rs`, nur mit eigenem Salt
+   beides. Die Ableitung entspricht `crates/lifeline-fachmodule/src/instanz/code.rs`, nur mit eigenem Salt
    `lifeline-machine-client/1`. Der Code selbst geht nie über die Leitung.
 3. Die Antwort enthält `zugang_id` (= `kid`), die Instanz-UUID (= `aud`), den öffentlichen
    Schlüssel der Instanz und deren Prüfwert. Der Client legt diesen Schlüssel fest ab. Der Admin
@@ -250,7 +250,7 @@ eine eigene ADR und kommt erst, wenn ein konkretes Fremdsystem nur OAuth kann.
 - Antworten tragen `Cache-Control: no-store`.
 - Kein CORS, also keine Browser-Clients von fremden Seiten.
 - Die v1-Routen unterliegen der Zulassung wie jede Route. Der Long-Poll liegt mit 25 s unter
-  `REQUEST_BUDGET` (`src/zulassung.rs`) und braucht keine Ausnahme.
+  `REQUEST_BUDGET` (`crates/lifeline-fachmodule/src/zulassung.rs`) und braucht keine Ausnahme.
 
 ## Richtung herein (Beispiel: generische Alarmmeldung)
 
@@ -382,7 +382,7 @@ Authorization: Machine …
 - `wait` hält den Abruf höchstens 25 s offen, bis etwas Neues da ist. Das ist ein Long-Poll, kein
   dritter Strom.
 - **Begrenzung der wartenden Abrufe:** Jeder wartende Abruf belegt einen Platz der Zulassung
-  (`MAX_GLEICHZEITIGE_REQUESTS`, `src/zulassung.rs`).
+  (`MAX_GLEICHZEITIGE_REQUESTS`, `crates/lifeline-fachmodule/src/zulassung.rs`).
   - Höchstens 32 Abrufe warten gleichzeitig, je Zugang höchstens einer.
   - Darüber antwortet der Abruf sofort, ohne zu warten, und setzt `Retry-After: 10`. Der Client
     wartet so lange vor dem nächsten Abruf und läuft nicht in seine Drosselung. Schreibanfragen
@@ -412,8 +412,8 @@ Authorization: Machine …
 - **Schutz vor internen Zielen:**
   - Die Zieladresse wird aufgelöst, und interne Adressen werden abgelehnt
     (`karte::download::ip_ist_intern`, mit festgehaltener Auflösung wie im Kartenabruf).
-  - Weiterleitungen folgt der Lauf nicht. Ausgehend geht es über `src/ausgehend.rs` und
-    `src/http_begrenzt.rs`.
+  - Weiterleitungen folgt der Lauf nicht. Ausgehend geht es über `crates/lifeline-kern/src/ausgehend.rs` und
+    `crates/lifeline-kern/src/http_begrenzt.rs`.
   - Ein Ziel im LAN gibt es nur als bewusste Ausnahme am Abo, wie im Adapter-Rahmen (LLH-1632).
 - **Abgrenzung:** Der Ausgang an Menschen (E-Mail, Fax, Matrix; LLH-1197) ist ein anderer Weg.
 
@@ -452,8 +452,8 @@ GET https://hub.example/api/v1/einwurf/llh_ew_Q2x…/alarmmeldung?ric={RIC}&subr
 - **Nur über TLS:**
   - Der Einwurf nimmt Aufrufe nur an, wenn sie verschlüsselt ankommen: direkt mit `--tls` oder
     über `X-Forwarded-Proto: https`. Den Kopf zählt der Server nur, wenn die Gegenstelle in
-    `--trusted-proxies` steht, wie bei `PeerIp` (`src/extract.rs`, LFH-604). `weitergeleitet_als_https`
-    (`src/auth/session.rs`) prüft allein den Kopf und reicht dafür nicht. Sonst antwortet der
+    `--trusted-proxies` steht, wie bei `PeerIp` (`crates/lifeline-kern/src/extract.rs`, LFH-604). `weitergeleitet_als_https`
+    (`crates/lifeline-fachmodule/src/auth/session.rs`) prüft allein den Kopf und reicht dafür nicht. Sonst antwortet der
     Einwurf `403` mit dem Code `tls_required`.
   - Reines HTTP gibt es nur mit einem ausdrücklichen Schalter des Betreibers für ein Tailnet, das
     selbst verschlüsselt. Dann warnt der Admin-Bereich.

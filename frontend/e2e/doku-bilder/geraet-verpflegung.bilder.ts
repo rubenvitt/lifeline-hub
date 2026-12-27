@@ -37,9 +37,9 @@ import {
 const KAPITEL = 'geraet-verpflegung';
 const MITTAG = 'Mittagessen';
 const ABEND = 'Abendessen';
-/** Stelle und Zeitfenster des Demo-Einsatzes (`src/demo/szenario.rs`, LLH-2316). */
+/** Stelle und Zeitfenster des Demo-Einsatzes (`crates/lifeline-fachmodule/src/demo/szenario.rs`, LLH-2316). */
 const STELLE = 'Feldküche Gesamtschule';
-/** Untereinheit des Demo-Einsatzes (`src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`). */
+/** Untereinheit des Demo-Einsatzes (`crates/lifeline-fachmodule/src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`). */
 const STAFFEL = 'Rettungsstaffel';
 const TURNHALLE = 'Ausgabe Turnhalle Nord';
 

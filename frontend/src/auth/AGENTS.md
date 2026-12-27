@@ -72,13 +72,13 @@ Herleitung: `docs/superpowers/specs/2026-11-20-fwmtnftn-sitzung-beendet-dialog-d
 
 Herleitung: `/mnt/project-files/lfh-1092/design.md`. Eine Sitzung trägt eine öffentliche
 `kennung` (nie den Token-Hash), die grobe Gerätebezeichnung (Backend
-`src/auth/geraet_bezeichnung.rs`, der rohe `User-Agent` wird nie gespeichert) und „zuletzt gesehen“
+`crates/lifeline-fachmodule/src/auth/geraet_bezeichnung.rs`, der rohe `User-Agent` wird nie gespeichert) und „zuletzt gesehen“
 im 5-min-Takt.
 
 - **Jeder Weg, der Sitzungszeilen löscht, meldet ihre Kennungen an `live.melde_sitzung_ende`**
   (Logout, Passwort, Deaktivieren, Zweitfaktor-Reset, Einmalpasswort, Neuanmeldung, Beenden): offene Live-Ströme
   enden dann sofort, und das Gerät räumt über `/me` → 401 sein Lagebild. Die Löschfunktionen im
-  Backend-Modul `src/auth/session.rs` liefern die Kennungen dafür. Nachweis `tests/sitzungen.rs`,
+  Backend-Modul `crates/lifeline-fachmodule/src/auth/session.rs` liefern die Kennungen dafür. Nachweis `tests/sitzungen.rs`,
   `e2e/sitzung-beenden.spec.ts`.
 - Beenden lässt Konto, Passwort und Zweitfaktor unberührt; Sitzungen gekoppelter Geräte
   (`kopplung_id`) stehen weder in der Liste noch werden sie beendet. Admin-Routen

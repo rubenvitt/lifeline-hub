@@ -44,7 +44,7 @@ Betriebsvereinbarung vorliegt; der Server speichert, wer es wann bestätigt hat.
 orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorher die Vorlage
 `docs/datenschutz/dsfa-vorlage-ortung.md` durcharbeiten. Ausschalten geht ohne Rückfrage und nimmt
 „Auch Personen orten“ mit; die Positionen der Personen laufender Helfer verschwinden dabei von der
-Karte (`src/org/einstellungen.rs`, `speichern`).
+Karte (`crates/lifeline-fachmodule/src/org/einstellungen.rs`, `speichern`).
 
 ## Heimat, Org-QR und Helfergerät
 
@@ -81,7 +81,7 @@ wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
   geteiltes Gerät ist.
   Öffentlich, gedrosselt wie das Einlösen einer Helfer-Einladung. Die App erhält einmal den
   **Geräteschlüssel** `llh_hg_…` (Bearer); der Server speichert nur den Hash. Der Schlüssel öffnet
-  nur die Routen aus `HELFERGERAET_ROUTEN` (`src/helfer/geraet.rs`): eigener Stand, Liste der
+  nur die Routen aus `HELFERGERAET_ROUTEN` (`crates/lifeline-fachmodule/src/helfer/geraet.rs`): eigener Stand, Liste der
   Einsätze, Ziele, „Ich bin dabei“ und das Senden einer Sichtung (siehe „Sichtung am Handy“). Er
   ist kein Konto und keine Sitzung.
 - **Freischalten:** der Admin unter „Helfergeräte“ („Freischalten“, „Ablehnen“, „Sperren“,
@@ -105,12 +105,12 @@ Einsätze, die die Liste nicht anbietet, und für einen anderen Server als die H
 LLH-2392, ADR-0153 (Nachtrag). Führt ein ELW den Einsatz und hält der Hub nur den Spiegel, meldet
 sich das Handy trotzdem an seiner Heimat, dem Hub, an. Der Hub legt dort eine vermittelte
 Helfer-Kopplung an und reicht Anmeldung, Zieländerung, Pause, „Ich bin raus“, Abmeldung und
-Quittungen über die Instanzkopplung an das ELW weiter (`src/helfer/vermittlung/`); Bestätigung,
+Quittungen über die Instanzkopplung an das ELW weiter (`crates/lifeline-fachmodule/src/helfer/vermittlung/`); Bestätigung,
 Ablehnung, Aufträge und Ende schickt das ELW im selben Abgleich zurück. Positionen puffert der Hub
 nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
 
 - **Fähigkeit `helfer_vermittlung`:** Das ELW nennt sie in jeder Meldung (`MeldenAnfrage`,
-  `src/instanz/melden.rs`); der Hub speichert sie an der Kopplung
+  `crates/lifeline-fachmodule/src/instanz/melden.rs`); der Hub speichert sie an der Kopplung
   (`instanz_kopplung.gegenueber_helfer_vermittlung`). Jede Instanz dieser Fassung nennt sie
   immer; es gibt keinen Schalter. Ein ELW älterer Fassung nennt sie nicht, dann zeigt die App am
   Einsatz „Nur vor Ort per QR“.
@@ -161,7 +161,7 @@ liest dieselbe Datei.
   Verlauf und ohne Dienst; ohne Standortfreigabe kein Fundort.
 - **Senden:** an die Heimat mit dem Geräteschlüssel (`GET /api/helper-devices/me/triage/incidents`
   für die Liste, `POST /api/helper-devices/me/incidents/{id}/triage`) oder über eine bestätigte
-  Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `src/geraet/mod.rs`).
+  Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `crates/lifeline-fachmodule/src/geraet/mod.rs`).
   Ziel ist ein aktiver Einsatz der Organisation mit Modul „Personen“. Führt ihn ein ELW, reicht
   der Hub die Sendung weiter (nächster Abschnitt); ohne diesen Weg antwortet ein Spiegel 409
   `relayed_incident`. Einen eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
@@ -177,13 +177,13 @@ liest dieselbe Datei.
   unter denselben Bedingungen wie das Weiterreichen (nächster Abschnitt; eine Kopplung nur, wenn
   sie an diese Instanzkopplung vermittelt ist). Hat sich das ELW länger als 60 Sekunden nicht
   gemeldet, antwortet er 202 `{status: "relayed"}`, und die App behält ihren letzten Stand.
-- **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
+- **Am Server** (`crates/lifeline-fachmodule/src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
   `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
   je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein
   Gerätekonto ohne Rolle, nie die Person, die das Gerät freigeschaltet hat. Der Name „gesichtet
   von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
-  (`src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
-- **Weiterreichen an das ELW** (LLH-2450, `src/helfer/vermittlung/sichtung.rs`, Migration
+  (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
+- **Weiterreichen an das ELW** (LLH-2450, `crates/lifeline-fachmodule/src/helfer/vermittlung/sichtung.rs`, Migration
   `0473_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
   Fähigkeiten `helfer_vermittlung` und `helfer_sichtung` nennt; die Liste zeigt den Einsatz dann
   mit `relayable` (und `reachable`, ob sich das ELW in den letzten 180 Sekunden gemeldet hat).
@@ -346,7 +346,7 @@ desselben Servers bestätigt weiter nur die Einsatzverwaltung. Der Review-Einsat
 Hub gespiegelt.
 
 1. Einen Code wählen: acht Zeichen aus dem Alphabet der Einladungscodes (Ziffern und
-   Großbuchstaben ohne `I`, `L`, `O`, `U`; `src/geraet/code.rs`), frei gewählt und sonst nirgends
+   Großbuchstaben ohne `I`, `L`, `O`, `U`; `crates/lifeline-fachmodule/src/geraet/code.rs`), frei gewählt und sonst nirgends
    benutzt.
 2. Am Testserver `LIFELINE_REVIEW_ZUGANG_CODE=<Code>` setzen und neu starten. Der Server meldet
    beim Start „Review-Zugang aktiv“ und legt Einsatz, Einheit und Einladung an; er braucht dafür

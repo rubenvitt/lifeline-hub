@@ -32,7 +32,7 @@ herleitung:
 verbiete 'tracing_subscriber::fmt\(\)' 'src/main.rs' 'karten-service/src/main.rs'
 verlange 'lifeline_telemetry::init' 'src/main.rs'
 verlange 'lifeline_telemetry::init' 'karten-service/src/main.rs'
-verbiete 'propagation_headers' 'src/adapter/**' 'src/public_api/**' 'src/geocoding/**'
+verbiete 'propagation_headers' 'crates/lifeline-fachmodule/src/adapter/**' 'crates/lifeline-fachmodule/src/public_api/**' 'crates/lifeline-fachmodule/src/geocoding/**'
 ```
 
 ## Kontext

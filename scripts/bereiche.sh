@@ -37,10 +37,10 @@ bereiche_von() {
     docs/schnittstellen/stammdaten-datei.md)
       echo "rust" ;;
     # Rust liest das Beispiel des Vertrags „Stammdaten-Abruf“ (`include_str!` in
-    # src/stammdaten_eingang/json.rs, LLH-1194).
+    # crates/lifeline-fachmodule/src/stammdaten_eingang/json.rs, LLH-1194).
     docs/schnittstellen/beispiele/stammdaten-abruf.json)
       echo "rust" ;;
-    # Rust liest die gemeinsamen Fälle der Dauerform (`include_str!` in src/zeitdarstellung.rs,
+    # Rust liest die gemeinsamen Fälle der Dauerform (`include_str!` in crates/lifeline-fachmodule/src/zeitdarstellung.rs,
     # LLH-1750); der Kern im Frontend liest sie ebenso.
     frontend/src/anzeige/dauer.faelle.json)
       echo "rust frontend e2e" ;;
@@ -56,9 +56,9 @@ bereiche_von() {
     docs/api/clients/typescript/*)
       echo "frontend e2e" ;;
     # Rust liest: das öffentliche Dokument (Drift-Test tests/public_api_spec_aktuell.rs) und
-    # dessen Beschreibung (`include_str!` in src/public_api, LLH-1653). Steht vor der
+    # dessen Beschreibung (`include_str!` in crates/lifeline-fachmodule/src/public_api, LLH-1653). Steht vor der
     # Doku-Regel, die `docs/` und Markdown sonst ausnimmt.
-    docs/api/* | src/public_api/*.md)
+    docs/api/* | crates/lifeline-fachmodule/src/public_api/*.md)
       echo "rust" ;;
     # Vitest liest: die Fachebenen-Quellen (fachebenen.test.ts), das gemeinsame Fixture der
     # Zählregeln (verdichtungFixture.test.ts) und die Werteliste der Zeichenbeschreibung
@@ -71,10 +71,10 @@ bereiche_von() {
     # Mindest-Zoom der Copernicus-Bilder (`MIN_ZOOM_BACKEND`, fachebenen.test.ts, LLH-2021), dazu
     # Rechtekatalog und Modulschlüssel des Backends (`recht.rs` in schreibrecht.test.ts, `modul.rs`
     # in modulRegistry.test.ts, LLH-2282).
-    src/karte/quellen.rs | src/karte/copernicus.rs | src/drohne/art.rs | src/karte/cog.rs | tests/fixtures/verdichtung/* | src/freies_zeichen/zeichen_werte.json \
-      | tests/fixtures/unterkunft/* | src/unterkunft/richtwerte_basis.json \
-      | tests/fixtures/quali_deckung_faelle.json | src/einsatz/berechtigung.rs \
-      | src/einsatz/recht.rs | src/einsatz/modul.rs)
+    crates/lifeline-fachmodule/src/karte/quellen.rs | crates/lifeline-fachmodule/src/karte/copernicus.rs | crates/lifeline-fachmodule/src/drohne/art.rs | crates/lifeline-fachmodule/src/karte/cog.rs | tests/fixtures/verdichtung/* | crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json \
+      | tests/fixtures/unterkunft/* | crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json \
+      | tests/fixtures/quali_deckung_faelle.json | crates/lifeline-fachmodule/src/einsatz/berechtigung.rs \
+      | crates/lifeline-fachmodule/src/einsatz/recht.rs | crates/lifeline-fachmodule/src/einsatz/modul.rs)
       echo "rust frontend e2e" ;;
     # Das Frontend bindet die CHANGELOG.md als Neuigkeiten ein (vite.config.ts, neuigkeiten/);
     # e2e liest sie für den Versionshinweis (e2e/neuigkeiten.spec.ts). Steht vor `*.md` unten.
@@ -93,9 +93,9 @@ bereiche_von() {
     scripts/design/tokens-nativ.mjs | scripts/check-design-tokens-nativ.sh)
       echo "ios android" ;;
     # Die Verfahren der geführten Vorsichtung (LLH-2449): der Server bindet sie ein
-    # (src/helfer/vorsichtung.rs), das Frontend liest sie (personen/vorsichtung.ts), der Swift-Kern
+    # (crates/lifeline-fachmodule/src/helfer/vorsichtung.rs), das Frontend liest sie (personen/vorsichtung.ts), der Swift-Kern
     # prüft sie in seinen Tests, beide Kerne übersetzen die daraus erzeugten Dateien (Schritt 21).
-    src/helfer/vorsichtung.json)
+    crates/lifeline-fachmodule/src/helfer/vorsichtung.json)
       echo "rust frontend ios android" ;;
     # Ihr Erzeuger und Wächter: die Ausgabe ist Quelltext beider Helfer-Kerne.
     scripts/vorsichtung-nativ.mjs | scripts/check-vorsichtung-nativ.sh)
@@ -153,7 +153,7 @@ bereiche_von() {
     # (src/test/huelle.ts) und prüft ihre Symbole (marke.guard.test.ts). e2e fährt den Server.
     src-tauri/*)
       echo "rust frontend" ;;
-    src/* | tests/* | migrations/* | crates/* | .cargo/* | Cargo.toml | Cargo.lock | build.rs)
+    src/* | tests/* | migrations/* | crates/* | .cargo/* | Cargo.toml | Cargo.lock | build.rs | quellwurzeln.txt)
       echo "rust e2e" ;;
     # Die iOS-Hülle (LLH-1978): `swift test` des Kerns (Schritt `ios` von check-all.sh); das
     # App-Target baut nur der macOS-Lauf `ios-pruefung.yml`.

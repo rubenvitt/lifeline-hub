@@ -369,7 +369,7 @@ Zwei getrennte Anker, beide server-side in lifeline-hub, keiner davon im Browser
 
 ### 5.1 Trigger/Status-Anker (Laufzeit-Config)
 
-`src/config.rs` (lifeline-hub-Hauptbinary):
+`crates/lifeline-fachmodule/src/config.rs` (lifeline-hub-Hauptbinary):
 
 | CLI-Flag | Env-Var | Typ |
 |---|---|---|
@@ -400,7 +400,7 @@ reines Ops (Werte setzen + Service erreichbar machen), kein Code.
 
 ### 5.2 Manifest-Anker — **kompiliert, kein Env-Var**
 
-`src/karte/katalog.rs`:
+`crates/lifeline-fachmodule/src/karte/katalog.rs`:
 
 ```rust
 pub const KARTEN_BASIS_URL: &str = "https://karten.rubeen.dev";

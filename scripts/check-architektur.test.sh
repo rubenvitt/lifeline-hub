@@ -112,6 +112,13 @@ fall 'Namenszusatz zählt nicht (src/etb nennt src/etb_baustein nicht)' rot 'sch
 fall 'Frontend-Pfad zählt nicht fürs Backend' rot 'schreibe src/offline/mod.rs x' 'nennt `src/offline` nicht'
 fall 'neues Frontend-Verzeichnis ohne Zeile' rot 'schreibe frontend/src/druck/a.ts x' 'nennt `frontend/src/druck` nicht'
 fall 'neues Crate ohne Zeile' rot 'schreibe crates/neu/Cargo.toml x' 'nennt `crates/neu` nicht'
+# Ein Schicht-Crate aus quellwurzeln.txt (ADR-0204): seine Module brauchen je eine Zeile wie unter
+# src/, `lib.rs` nicht; ein Crate ohne Eintrag in der Liste nur seine eine Zeile.
+SCHICHT='schreibe quellwurzeln.txt "src
+crates/katalog/src"; schreibe crates/katalog/src/lib.rs x; schreibe crates/katalog/src/db/mod.rs x; schreibe crates/katalog/src/zeit.rs x'
+fall 'Modul eines Schicht-Crates ohne Zeile' rot "$SCHICHT" 'nennt `crates/katalog/src/db` nicht' 'nennt `crates/katalog/src/zeit.rs` nicht'
+fall 'Schicht-Crate mit Zeilen' gruen "$SCHICHT; printf '%s\n' '| \`crates/katalog/src/db\`, \`crates/katalog/src/zeit.rs\` | Kern |' >> docs/architektur/05-bausteinsicht.md"
+fall 'Crate ohne Quellwurzel braucht keine Modulzeilen' gruen 'schreibe crates/katalog/src/zeit.rs x'
 fall 'Teilprojekt ohne Zeile' rot 'schreibe karten-service/Cargo.toml x' 'nennt `karten-service` nicht'
 # Die iOS-Hülle (LLH-1978): das Teilprojekt `ios` und seine Teile `ios/<teil>` je mit Zeile.
 fall 'iOS-Hülle ohne Zeile' rot 'schreibe ios/project.yml x' 'nennt `ios` nicht'

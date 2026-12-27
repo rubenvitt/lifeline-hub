@@ -6,7 +6,7 @@ ersetzt: ADR-0085
 datum: 2026-11-23
 gilt_fuer:
   - src/app.rs
-  - src/public_api/**
+  - crates/lifeline-fachmodule/src/public_api/**
   - src/routes/shell.rs
   - src-tauri/src/vertrag.rs
   - android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/LifelineKern.kt

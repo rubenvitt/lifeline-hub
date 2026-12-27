@@ -10,7 +10,7 @@ import { anmeldenPerApi } from './anmelde-kern';
  * Verweis wählt in der Auftragsliste seinen Auftrag aus, und der Überblick zählt „2 Aufträge".
  *
  * Alles über die Oberfläche, nichts gesät: die Lücke war der Weg im Browser, nicht das
- * Wire-Feld (das belegen `src/etb/repo.rs` und der Routentest).
+ * Wire-Feld (das belegen `crates/lifeline-fachmodule/src/etb/repo.rs` und der Routentest).
  */
 
 const ADMIN = 'admin';

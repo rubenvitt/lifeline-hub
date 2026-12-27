@@ -4,10 +4,10 @@ import type { AlarmMeldungArt, AlarmOrt, PostfachProfil } from '../../api/types'
 // `docs/superpowers/specs/2026-12-24-h102pt2t-postfach-alarme-design.md`): Wörter und reine
 // Helfer für Einstellungen und „Beispielmail prüfen“.
 
-/** Code der Art, wie `src/adapter/postfach/art.rs` `CODE`. */
+/** Code der Art, wie `crates/lifeline-fachmodule/src/adapter/postfach/art.rs` `CODE`. */
 export const POSTFACH = 'postfach';
 
-/** Größte Mail, wie `src/adapter/postfach/mail.rs` `MAIL_MAX` (2 MiB). */
+/** Größte Mail, wie `crates/lifeline-fachmodule/src/adapter/postfach/mail.rs` `MAIL_MAX` (2 MiB). */
 export const POSTFACH_MAIL_MAX = 2 * 1024 * 1024;
 
 /** Wortgleich mit der Server-Absage (`routes::adapter_postfach`). */

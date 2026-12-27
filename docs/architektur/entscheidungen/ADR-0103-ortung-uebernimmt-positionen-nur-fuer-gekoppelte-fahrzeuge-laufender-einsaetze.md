@@ -4,10 +4,10 @@ titel: Die Ortung übernimmt eingeworfene Positionen nur für gekoppelte Fahrzeu
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/ortung/kopplung.rs
-  - src/ortung/uebernahme.rs
+  - crates/lifeline-fachmodule/src/ortung/kopplung.rs
+  - crates/lifeline-fachmodule/src/ortung/uebernahme.rs
   - src/routes/ortung.rs
-  - src/public_api/einwurf/routen.rs
+  - crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
 herleitung:
   - docs/superpowers/specs/2026-11-24-fjftaovq-fahrzeugortung-design.md
   - docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md
@@ -43,21 +43,21 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'apply_position\(&state' src/public_api/einwurf/routen.rs
-verlange "e.status = 'aktiv' AND e.spiegel = 0" src/ortung/uebernahme.rs
-verlange 'o.ortung_im_einsatz = 1' src/ortung/uebernahme.rs
-verlange 'schreibe_position\(' src/ortung/uebernahme.rs
-verlange 'klemme_zeitpunkt\(' src/ortung/uebernahme.rs
-verbiete 'UPDATE einsatz_fahrzeug' src/ortung/uebernahme.rs src/ortung/kopplung.rs
-verlange 'is_schalter_an_tx' src/ortung/kopplung.rs
-verlange 'beende_im_einsatz_tx' src/einsatz/repo.rs
-verlange 'delete_kopplung_tx' src/fahrzeug/disposition_repo.rs src/routes/ortung.rs
+verlange 'apply_position\(&state' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
+verlange "e.status = 'aktiv' AND e.spiegel = 0" crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verlange 'o.ortung_im_einsatz = 1' crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verlange 'schreibe_position\(' crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verlange 'klemme_zeitpunkt\(' crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fachmodule/src/ortung/uebernahme.rs crates/lifeline-fachmodule/src/ortung/kopplung.rs
+verlange 'is_schalter_an_tx' crates/lifeline-fachmodule/src/ortung/kopplung.rs
+verlange 'beende_im_einsatz_tx' crates/lifeline-fachmodule/src/einsatz/repo.rs
+verlange 'delete_kopplung_tx' crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs src/routes/ortung.rs
 verbiete 'EinsatzLesezugriff' src/routes/ortung.rs
 verbiete '\b(lat|lon)\b' src/routes/ortung.rs
 # Kein Logfeld trägt Kennung, Schlüssel oder Koordinaten (Einzeiler und umbrochen).
-verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' src/ortung src/routes/ortung.rs
-verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' src/ortung src/routes/ortung.rs
-verbiete 'tracing::' src/ortung/kopplung.rs src/routes/ortung.rs
+verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' crates/lifeline-fachmodule/src/ortung src/routes/ortung.rs
+verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' crates/lifeline-fachmodule/src/ortung src/routes/ortung.rs
+verbiete 'tracing::' crates/lifeline-fachmodule/src/ortung/kopplung.rs src/routes/ortung.rs
 # Kein Verlauf: manuell, `keine_tabelle_haelt_einen_positionsverlauf` in tests/ortung.rs.
 ```
 

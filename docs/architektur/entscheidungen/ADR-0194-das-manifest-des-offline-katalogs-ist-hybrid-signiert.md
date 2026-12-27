@@ -7,8 +7,8 @@ gilt_fuer:
   - crates/karten-katalog/**
   - karten-service/src/manifest.rs
   - karten-service/src/build/mod.rs
-  - src/karte/katalog.rs
-  - src/karte/mbtiles.rs
+  - crates/lifeline-fachmodule/src/karte/katalog.rs
+  - crates/lifeline-fachmodule/src/karte/mbtiles.rs
 ersetzt: ADR-0121
 herleitung:
   - Zunder LLH-2655, Entwurf E7 in docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md
@@ -50,11 +50,11 @@ verlange 'pub const HUELLE_HYBRID_DATEI' crates/karten-katalog/src/signatur.rs
 verlange 'HybridVerlangt' crates/karten-katalog/src/signatur.rs
 verlange 'verify_strict' crates/karten-katalog/src/signatur.rs
 verlange 'cfg!\(debug_assertions\) && host_ist_loopback_http' crates/karten-katalog/src/lib.rs
-verlange 'h\.pruefe\(vertraut\)' src/karte/katalog.rs
-verlange 'verlangt_hybrid\(vertraut\)' src/karte/katalog.rs
+verlange 'h\.pruefe\(vertraut\)' crates/lifeline-fachmodule/src/karte/katalog.rs
+verlange 'verlangt_hybrid\(vertraut\)' crates/lifeline-fachmodule/src/karte/katalog.rs
 verlange 'HUELLE_HYBRID_DATEI' karten-service/src/manifest.rs
-verlange 'pragma\("trusted_schema", "OFF"\)' src/karte/mbtiles.rs
-verlange 'optionen_fremde_datei' src/geocoding/offline.rs
+verlange 'pragma\("trusted_schema", "OFF"\)' crates/lifeline-fachmodule/src/karte/mbtiles.rs
+verlange 'optionen_fremde_datei' crates/lifeline-fachmodule/src/geocoding/offline.rs
 verlange 'ct_eq' karten-service/src/api.rs
 ```
 

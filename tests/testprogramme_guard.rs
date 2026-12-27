@@ -178,7 +178,9 @@ fn jeder_setzer_existiert_in_src() {
         }
     }
     let mut src = String::new();
-    sammle(&wurzel().join("src"), &mut src);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        sammle(&wurzel().join(w), &mut src);
+    }
     let fehlend: Vec<_> = SETZER
         .iter()
         .filter(|s| !src.contains(&format!("pub fn {s}(")))

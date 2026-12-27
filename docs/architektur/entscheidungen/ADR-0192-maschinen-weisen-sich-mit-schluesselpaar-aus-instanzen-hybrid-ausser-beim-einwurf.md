@@ -5,10 +5,10 @@ status: akzeptiert
 datum: 2026-12-23
 ersetzt: ADR-0034
 gilt_fuer:
-  - src/instanz/**
+  - crates/lifeline-fachmodule/src/instanz/**
   - src/routes/instanz.rs
-  - src/auth/unterschrift/**
-  - src/public_api/einwurf/**
+  - crates/lifeline-fachmodule/src/auth/unterschrift/**
+  - crates/lifeline-fachmodule/src/public_api/einwurf/**
 herleitung:
   - docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md
   - openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md
@@ -47,13 +47,13 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'kopf\.alg != ALG_EDDSA && kopf\.alg != ALG_HYBRID' src/instanz/signatur.rs
-verlange 'Pruefschluessel::Hybrid\(\.\.\), false' src/instanz/signatur.rs
-verlange 'LEBENSDAUER_S: i64 = 60' src/instanz/signatur.rs
-verlange 'remember_jti' src/instanz/extractor.rs
-verlange 'impl FromRequest<AppState> for GekoppelteInstanz' src/instanz/extractor.rs
-verbiete '[Bb]earer' 'src/instanz/**' src/routes/instanz.rs
-verbiete 'AUTHORIZATION|[Bb]earer' 'src/public_api/einwurf/**'
+verlange 'kopf\.alg != ALG_EDDSA && kopf\.alg != ALG_HYBRID' crates/lifeline-fachmodule/src/instanz/signatur.rs
+verlange 'Pruefschluessel::Hybrid\(\.\.\), false' crates/lifeline-fachmodule/src/instanz/signatur.rs
+verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fachmodule/src/instanz/signatur.rs
+verlange 'remember_jti' crates/lifeline-fachmodule/src/instanz/extractor.rs
+verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fachmodule/src/instanz/extractor.rs
+verbiete '[Bb]earer' 'crates/lifeline-fachmodule/src/instanz/**' src/routes/instanz.rs
+verbiete 'AUTHORIZATION|[Bb]earer' 'crates/lifeline-fachmodule/src/public_api/einwurf/**'
 ```
 
 ## Kontext

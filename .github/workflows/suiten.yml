@@ -168,12 +168,15 @@ jobs:
           echo $! > "$RUNNER_TEMP/waechter-melder.pid"
       - name: Rust-Suite
         # Platte und Speicher jede Minute ins Log, dazu die drei größten Prozesse. Ein Wächter
-        # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Knapper Speicher
-        # zählt auch bei freier Auslagerung: Wer dann weiter auslagert, lässt den Runner
-        # verhungern. Der Runner selbst ist vom OOM-Killer ausgenommen. Schwelle 1000 MB
-        # (LLH-2164): Unter 400 MB griff der Wächter nicht mehr rechtzeitig, der Runner starb im
-        # ersten Versuch von #1754 ohne Treffer. Seit Bibliothek und Unit-Tests nacheinander bauen,
-        # bleiben auch kalt rund 4 GB frei; unter 1 GB stimmt also etwas nicht.
+        # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Der Runner selbst ist
+        # vom OOM-Killer ausgenommen. Speicher zählt mit der freien Auslagerung (LLH-2692): Abbruch
+        # erst, wenn freies RAM plus freie Auslagerung zweimal hintereinander unter 1500 MB liegen.
+        # Bis dahin lagert rustc aus und wird langsamer, der Runner verhungert nicht. Zuvor brach
+        # der Wächter schon unter 1000 MB freiem RAM ab, bei 10 GB freier Auslagerung, und hielt
+        # so den Release auf (seeds, 26.12.). Unter 400 MB Gesamtreserve griff er nicht mehr
+        # rechtzeitig, der Runner starb im ersten Versuch von #1754 ohne Treffer (LLH-2164).
+        # Damit das Wachstum des Baus auffällt, bevor es rot wird, warnt er einmal je Job, sobald
+        # das freie RAM unter 2000 MB fällt (Maß aus LLH-2164: jeder Job behält 2 GB frei).
         # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
@@ -198,20 +201,26 @@ jobs:
             printf '%s' "$1" > "$RUNNER_TEMP/waechter-stand.neu" \
               && mv "$RUNNER_TEMP/waechter-stand.neu" "$RUNNER_TEMP/waechter-stand" || true
           }
-          ( takt=0 knapp=0
+          ( takt=0 knapp=0 gewarnt=0
             while sleep 15; do
               platte="$(df -BG --output=avail / | tail -1 | tr -dc '0-9')"
               speicher="$(free -m | awk '/^Mem:/ {print $7}')"
+              auslagerung_frei="$(free -m | awk '/^Swap:/ {print $4}')"
+              reserve=$((speicher + auslagerung_frei))
               if [ $((takt++ % 4)) -eq 0 ]; then
                 echo "Stand $(date +%H:%M) Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung $(free -m | awk '/^Swap:/ {print $3}') MB belegt;" \
                   "$(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %d MB; ", $2, $1/1024}')"
                 letzte="$(sed 's/\x1b\[[0-9;]*m//g' "$ausgabe" | grep -v '^\s*$' | tail -1 | tr -s ' ')"
                 melden "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
               fi
-              if [ "$speicher" -lt 1000 ]; then knapp=$((knapp + 1)); else knapp=0; fi
+              if [ "$speicher" -lt 2000 ] && [ "$gewarnt" -eq 0 ]; then
+                echo "::warning::Wächter: nur ${speicher} MB RAM frei (Auslagerung ${auslagerung_frei} MB frei). Jeder Rust-Job soll 2 GB frei behalten (LLH-2692)."
+                gewarnt=1
+              fi
+              if [ "$reserve" -lt 1500 ]; then knapp=$((knapp + 1)); else knapp=0; fi
               if [ "$platte" -lt 5 ] || [ "$knapp" -ge 2 ]; then
-                echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
-                melden "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB"
+                echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung ${auslagerung_frei} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
+                melden "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB, Auslagerung frei ${auslagerung_frei} MB"
                 free -m
                 ps -eo rss=,args= --sort=-rss | head -15 | cut -c1-200
                 du -sh "${CARGO_TARGET_DIR:-target}" 2> /dev/null || true

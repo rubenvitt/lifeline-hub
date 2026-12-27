@@ -5,10 +5,10 @@ status: akzeptiert
 datum: 2026-05-23
 gilt_fuer:
   - Cargo.toml
-  - src/db.rs
-  - src/db/**
-  - src/cache_db.rs
-  - src/tx.rs
+  - crates/lifeline-kern/src/db.rs
+  - crates/lifeline-kern/src/db/**
+  - crates/lifeline-kern/src/cache_db.rs
+  - crates/lifeline-kern/src/tx.rs
   - migrations/**
 herleitung:
   - docs/superpowers/specs/2026-05-23-fundament-etb-kern-design.md
@@ -39,7 +39,7 @@ verlange '^libsqlite3-sys = .*"bundled"' Cargo.toml
 verlange '^sqlx = .*"sqlite"' Cargo.toml
 verbiete '^sqlx = .*"(postgres|mysql|any)"' Cargo.toml karten-service/Cargo.toml src-tauri/Cargo.toml
 verbiete '^(diesel|rusqlite|sea-orm|tokio-postgres|postgres|mysql_async|mongodb|redis) *=' Cargo.toml karten-service/Cargo.toml src-tauri/Cargo.toml
-verlange 'sqlx::migrate!\("\./migrations"\)' src/db.rs
+verlange 'sqlx::migrate!\("\.\./\.\./migrations"\)' crates/lifeline-kern/src/db.rs
 test -f tests/sqlite_version.rs
 ```
 

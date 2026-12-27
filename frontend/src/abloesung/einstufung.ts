@@ -1,7 +1,7 @@
 /**
  * Ablösung — reine Ableitungen: Einstufung, Modulzähler, Überblick-Marken.
  *
- * Die Einstufung rechnet das Backend beim Lesen (`src/abloesung/mod.rs::einstufung`); das
+ * Die Einstufung rechnet das Backend beim Lesen (`crates/lifeline-fachmodule/src/abloesung/mod.rs::einstufung`); das
  * Frontend rechnet sie NACH, weil die Uhr im Client weitertickt, ohne dass ein neuer Abruf
  * käme. Deshalb dieselbe Regel mit denselben Grenzfällen (genau fällig ⇒ überfällig, genau
  * die Vorwarnzeit ⇒ Vorwarnung), gepinnt wie in den Rust-Tests `einstufung_grenzfaelle` und

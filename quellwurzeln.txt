@@ -1,0 +1,8 @@
+# Quellwurzeln der Bibliothek lifeline-hub (LLH-2692, ADR-0204): das Paket selbst und jedes
+# Crate, das `src/lib.rs` per `pub use` weitergibt. Wächter unter `tests/`, Unit-Tests, die den
+# Quelltext durchsuchen, und Skripte lesen diese Liste, damit kein Modul durch einen Umzug aus
+# ihrem Blick fällt. Ein Pfad je Zeile, relativ zur Repo-Wurzel; `#` beginnt einen Kommentar.
+# Wächter der Liste: `lifeline_kern::quellwurzeln` (Unit-Test `liste_deckt_die_fassade`).
+src
+crates/lifeline-kern/src
+crates/lifeline-fachmodule/src

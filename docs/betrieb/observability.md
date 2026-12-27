@@ -7,7 +7,7 @@ Damit ist jede Logzeile, die während der Bearbeitung entsteht, dem Endpunkt und
 konkreten Aufruf zuzuordnen — vorher war ein „Datenbankfehler" im Log eine Meldung ohne
 Absender.
 
-Der Gewinn steckt genau darin, dass `src/error.rs` **nicht** angefasst werden musste: die
+Der Gewinn steckt genau darin, dass `crates/lifeline-kern/src/error.rs` **nicht** angefasst werden musste: die
 dortigen `tracing::error!`-Zeilen erben den Kontext vom Span, in dem sie laufen.
 
 Die Request-ID (`x-request-id`) wird gesetzt, wenn der Client keine mitschickt, und in die

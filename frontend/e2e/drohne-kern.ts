@@ -9,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
  * ETB-Eintrag. Simuliert ist nur, was sonst aus Suchlage käme und im Arbeitsspeicher des Servers
  * läge (`drohne::Store`): Missionsname und Videokennung der Quellenliste, die Fachebene, das
  * Livebild und die Fotovorschau, per `page.route`. Ein echter Abruf geht hier nicht: der
- * Adapter-Client ruft nur `https` ab und nie Loopback (`src/adapter/ziel.rs`).
+ * Adapter-Client ruft nur `https` ab und nie Loopback (`crates/lifeline-fachmodule/src/adapter/ziel.rs`).
  *
  * Livebild: HLS mit VP9 in fMP4 aus `e2e/drohne-fixture/`, weil das Chromium von Playwright kein
  * H.264 abspielt. Erzeugt mit ffmpeg (synthetisches Wärmebild, 4 s, 10 fps):

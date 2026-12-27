@@ -1,6 +1,6 @@
 # Migrationen — Regeln
 
-Gilt für `migrations/` und jeden Code, der Migrationen einspielt (`src/db/`), ergänzt die
+Gilt für `migrations/` und jeden Code, der Migrationen einspielt (`crates/lifeline-kern/src/db/`), ergänzt die
 Wurzel-`AGENTS.md`. Aus der Wurzel hierher verschoben (LLH-1978), damit sie unter 200 Zeilen
 bleibt.
 
@@ -39,7 +39,7 @@ bleibt.
   0208, 0324). Wächter: `db::migrationslauf::tests::neue_marker_migration_schaltet_fremdschluessel_aus`.
 - **Atomar trotz Marker:** `db::migrate` rahmt jede Marker-Migration ohne eigenes `COMMIT` in
   eine Transaktion und schaltet die Fremdschlüssel bei Bedarf davor aus und danach wieder ein
-  (`src/db/migrationslauf.rs`). Ein eigenes `BEGIN … COMMIT` ist nicht nötig; wer es schreibt
+  (`crates/lifeline-kern/src/db/migrationslauf.rs`). Ein eigenes `BEGIN … COMMIT` ist nicht nötig; wer es schreibt
   (0325), läuft ohne äußere Transaktion.
 - Tests, die Migrationen über einen eigenen `Migrator { … }` einspielen, laufen an diesem
   Rahmen vorbei; ein Umbau mit Marker ist dort nicht atomar.

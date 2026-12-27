@@ -1,7 +1,7 @@
 //! Einheit aus Vorlage bilden (LLH-1049, Spec `kraefte-disposition`, „Einheit aus Vorlage
 //! bilden“, und `einheit-vorlagen`, „Vorschau im Einsatz“): `GET …/units/from-template/{id}`
 //! und `POST …/units/from-template`. Die Regeln der Planung prüfen die Repo-Tests in
-//! `src/einheit/aus_vorlage/tests.rs`; hier Statuscodes, Rechte, ETB und Ereignisse.
+//! `crates/lifeline-fachmodule/src/einheit/aus_vorlage/tests.rs`; hier Statuscodes, Rechte, ETB und Ereignisse.
 
 use axum::http::StatusCode;
 use lifeline_hub::einheit_vorlage::repo::{self as vrepo, NewVorlage};

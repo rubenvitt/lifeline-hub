@@ -2,7 +2,7 @@
 //!
 //! `PUT /api/incidents/{id}/retention-period/{kategorie}`: Rechte und je Antwort ein Fall,
 //! jeder Fehlerfall ohne Änderung an Kategorie-Zeile und ETB. Die Fachlogik (Karenz,
-//! Wiederherstellen, Zustand) pinnen die Repo-Tests in `src/einsatz/aufbewahrung_kategorie.rs`.
+//! Wiederherstellen, Zustand) pinnen die Repo-Tests in `crates/lifeline-fachmodule/src/einsatz/aufbewahrung_kategorie.rs`.
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};

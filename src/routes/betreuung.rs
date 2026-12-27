@@ -10,7 +10,7 @@
 //! der Einsatz lesbar ist (Lese-Gate im Extractor, LFH-769).
 //! Bodies nur über `JsonBody`, Sub-IDs nur über `PfadParam`.
 //!
-//! **Statuscodes** nach der Konvention in `src/error.rs` (src/AGENTS.md „Statuscode-Konvention“,
+//! **Statuscodes** nach der Konvention in `crates/lifeline-kern/src/error.rs` (src/AGENTS.md „Statuscode-Konvention“,
 //! design.md D3):
 //! - **400** — das Feld für sich: fehlendes Pflichtfeld, unbekannter Enum-Wert, leere
 //!   Bezeichnung, Plangröße/Kapazität < 1, Anzahl < 0, Zeitpunkt unlesbar oder mehr als

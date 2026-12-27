@@ -20,7 +20,7 @@
 //! befriedigt worden (ungenutzte Importe sind hier nur eine Warnung, kein Fehler). Nebenbei
 //! löst das die Namenskollision `schaden::AbschlussGrund` vs. `tier::AbschlussGrund` ohne Alias.
 //!
-//! Seit `wire_enum!` (`src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
+//! Seit `wire_enum!` (`crates/lifeline-kern/src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
 //! so gebauten Enums dasselbe Literal; Wire == `as_str()` gilt dort per Bau. Die Datei trägt
 //! deshalb vor allem die Vollständigkeit (beide Ebenen oben), die Literal-Pins in `enum_wire!`
 //! und den Vergleich für die handgeschriebenen Enums. Wo ein Enum schon per `enum_wire!`
@@ -30,7 +30,7 @@
 //! ohne Produktivcode-Änderung, gesamter Zwang in dieser einen Testdatei. `strum::EnumIter`
 //! wäre eine neue direkte Dependency (heute nur transitiv via `croner`) samt
 //! `scripts/check-deps.sh`-Exposure und `#[derive]` an 62 Produktiv-Enums; ein handgepflegtes
-//! `const ALLE` je Enum (Muster `src/live/mod.rs`) erzwingt nichts, weil es selbst vergessen
+//! `const ALLE` je Enum (Muster `crates/lifeline-fachmodule/src/live/mod.rs`) erzwingt nichts, weil es selbst vergessen
 //! werden kann.
 
 /// Enums **mit** `as_str()`: prüft `serde`-Wire == `as_str()` je Variante und erzwingt per
@@ -63,7 +63,7 @@ macro_rules! enum_wire_as_str {
 /// Zweite Form `… } in <PFAD>::ALLE)`: zusätzlich wird belegt, dass jede Variante in dem
 /// handgepflegten `ALLE`-Slice steht **und** dass `ALLE` genau so viele Einträge hat wie
 /// Varianten gelistet sind (fängt zusätzlich eine Dublette in `ALLE`). Gebraucht für
-/// `LiveEvent`, dessen `ALLE` die Iterationsbasis der SSE-Gate-Tests in `src/live/mod.rs` ist:
+/// `LiveEvent`, dessen `ALLE` die Iterationsbasis der SSE-Gate-Tests in `crates/lifeline-fachmodule/src/live/mod.rs` ist:
 /// eine dort vergessene Variante liefe ungegatet an der Modul-Registry vorbei.
 macro_rules! enum_wire {
     ($ty:path { $($var:ident => $wire:expr),+ $(,)? } in $alle:path) => {{
@@ -1911,7 +1911,7 @@ fn betreuung_betreuungsstelle_status_wire() {
 /// geändertes Literal nicht auf).
 ///
 /// Zusätzlich (LFH-312): jede Variante muss in `LiveEvent::ALLE` stehen — dem Slice, über das
-/// die SSE-Gate-Tests in `src/live/mod.rs` iterieren.
+/// die SSE-Gate-Tests in `crates/lifeline-fachmodule/src/live/mod.rs` iterieren.
 #[test]
 fn live_event_wire() {
     enum_wire!(lifeline_hub::live::LiveEvent {
@@ -1978,7 +1978,7 @@ fn android_push_ereignis_wire() {
 
 /// Org-Ereignisse (LFH-734): eigene Familie neben `LiveEvent`, auf derselben Verbindung. Das
 /// Frontend pinnt dieselbe Menge gegen `ORG_STREAM_EVENTS` (`orgLiveEvent.contract.test.ts`);
-/// die Disjunktheit zu `LiveEvent` prüft `src/live/org.rs`.
+/// die Disjunktheit zu `LiveEvent` prüft `crates/lifeline-fachmodule/src/live/org.rs`.
 #[test]
 fn org_live_event_wire() {
     enum_wire!(lifeline_hub::live::org::OrgLiveEvent {

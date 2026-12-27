@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verfahren der geführten Vorsichtung (LLH-2449, Schritt 21 von check-all.sh): erzeugt
-# `Vorsichtungsverfahren.swift` und `Vorsichtungsverfahren.kt` aus src/helfer/vorsichtung.json neu
+# `Vorsichtungsverfahren.swift` und `Vorsichtungsverfahren.kt` aus crates/lifeline-fachmodule/src/helfer/vorsichtung.json neu
 # (scripts/vorsichtung-nativ.mjs) und vergleicht sie Byte für Byte mit dem Stand im Repo.
 # Rot, wenn eine Datei fehlt oder abweicht: dann `mise exec -- node scripts/vorsichtung-nativ.mjs`
 # laufen lassen und beide Dateien mitcommitten.
@@ -26,7 +26,7 @@ for datei in "${DATEIEN[@]}"; do
     echo "FEHLER: $datei fehlt." >&2
     rot=1
   elif ! cmp -s "$TMP/$datei" "$datei"; then
-    echo "FEHLER: $datei weicht von src/helfer/vorsichtung.json ab:" >&2
+    echo "FEHLER: $datei weicht von crates/lifeline-fachmodule/src/helfer/vorsichtung.json ab:" >&2
     diff -u "$datei" "$TMP/$datei" | head -40 >&2 || true
     rot=1
   else

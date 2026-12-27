@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 /**
  * Das Lauf-Verzeichnis der Playwright-Läufe (LLH-1666, Spec `e2e-lauf-aufraeumen`): DB und
- * `karten/` des Backends (`default_karten_dir` in `src/config.rs`) liegen je Lauf in einem
+ * `karten/` des Backends (`default_karten_dir` in `crates/lifeline-fachmodule/src/config.rs`) liegen je Lauf in einem
  * eigenen Temp-Verzeichnis. Auf den Wegwerf-Runnern von GitHub war ein vergessenes Verzeichnis
  * egal; auf dem eigenen Runner und auf jedem Laptop füllte es mit jedem Lauf die Platte.
  *

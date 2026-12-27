@@ -35,7 +35,9 @@ const AUSNAHMEN: &[(&str, &str)] = &[];
 #[test]
 fn keine_erste_organisation_heuristik_in_produktivem_code() {
     let mut dateien = Vec::new();
-    rust_dateien(Path::new("src"), &mut dateien);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rust_dateien(Path::new(&w), &mut dateien);
+    }
     assert!(!dateien.is_empty(), "src/ muss Rust-Dateien enthalten");
 
     let mut verstoesse = Vec::new();

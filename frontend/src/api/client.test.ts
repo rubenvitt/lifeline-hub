@@ -819,7 +819,7 @@ describe('apiUploadMitFortschritt (LFH-654)', () => {
 /**
  * LLH-2221: Der Client bricht einen Upload nicht nach fester Gesamtdauer ab, sondern beim
  * Senden erst nach {@link UPLOAD_STALL_TIMEOUT_MS} ohne neues Byte (wie das Durchsatzfenster
- * des Servers, `src/transfer.rs`) und nach dem letzten Byte nach `timeoutMs` ohne Antwort.
+ * des Servers, `crates/lifeline-fachmodule/src/transfer.rs`) und nach dem letzten Byte nach `timeoutMs` ohne Antwort.
  */
 describe('apiUploadMitFortschritt: Fristen nach Fortschritt (LLH-2221)', () => {
   beforeEach(() => {
@@ -955,7 +955,7 @@ describe('AusgangUnbekannt (LFH-654)', () => {
 /**
  * LLH-2342: Ein Download hat keine feste Gesamtdauer. Bis zur Antwort gilt `kopfFristMs`, danach
  * bricht er erst nach {@link DOWNLOAD_STALL_TIMEOUT_MS} ohne neue Portion ab — wie die
- * Leerlauf-Frist des Servers (`LEERLAUF_FRIST` in `src/transfer.rs`).
+ * Leerlauf-Frist des Servers (`LEERLAUF_FRIST` in `crates/lifeline-fachmodule/src/transfer.rs`).
  */
 describe('ladeBlob: Frist nach Fortschritt (LLH-2342)', () => {
   beforeEach(() => {

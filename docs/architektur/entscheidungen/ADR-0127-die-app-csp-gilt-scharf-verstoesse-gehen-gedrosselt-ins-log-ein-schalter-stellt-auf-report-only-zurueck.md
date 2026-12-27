@@ -6,9 +6,9 @@ datum: 2026-12-01
 ersetzt: ADR-0117
 gilt_fuer:
   - src/app.rs
-  - src/schutzkoepfe.rs
+  - crates/lifeline-fachmodule/src/schutzkoepfe.rs
   - src/static_files.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - src/routes/csp_reports.rs
   - src/routes/karte.rs
   - frontend/index.html
@@ -49,17 +49,17 @@ Die Regeln stehen in `src/AGENTS.md`, „Backend — Schutzköpfe“, und `front
 
 ```sh
 verbiete '<script>' 'frontend/index.html'
-verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'src/schutzkoepfe.rs'
-verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'src/schutzkoepfe.rs'
-verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'src/routes/support.rs'
+verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'crates/lifeline-fachmodule/src/routen_support.rs'
 verlange 'schutzkoepfe::api_no_store' 'src/app.rs'
-verlange 'pub const FRONTEND_CSP: &str' 'src/schutzkoepfe.rs'
-verlange 'report-uri /api/csp-reports' 'src/schutzkoepfe.rs'
-verbiete "script-src[^;]*'unsafe-eval'" 'src/schutzkoepfe.rs'
+verlange 'pub const FRONTEND_CSP: &str' 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange 'report-uri /api/csp-reports' 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verbiete "script-src[^;]*'unsafe-eval'" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
 verbiete 'FRONTEND_CSP_REPORT_ONLY' 'src/**/*.rs'
 verlange 'set_frontend_csp' 'src/static_files.rs'
 verlange 'sw_fuer_modus' 'src/static_files.rs'
-verlange 'csp_nur_bericht' 'src/config.rs'
+verlange 'csp_nur_bericht' 'crates/lifeline-fachmodule/src/config.rs'
 verlange 'pruefe_direkte_url' 'src/routes/karte.rs'
 verlange 'securitypolicyviolation' 'frontend/e2e/csp-prod-bundle.spec.ts'
 verlange 'assets/vorlauf-' 'frontend/scripts/vorlauf-einsetzen.mjs'

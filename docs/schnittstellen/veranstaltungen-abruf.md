@@ -7,7 +7,7 @@ kennt nur diesen Vertrag, keine Anwendung beim Namen; jede, die ihn anbietet, is
 liefert ihn die IUK-Suite (Modul Veranstaltungen).
 
 Design-Doc: [`2026-11-25-w36lkuqp-veranstaltungen-abruf-design.md`](../superpowers/specs/2026-11-25-w36lkuqp-veranstaltungen-abruf-design.md)
-(LLH-2097). Code: `src/veranstaltung_extern/` (`vertrag.rs` prüft, `art.rs` ruft ab, `repo.rs`
+(LLH-2097). Code: `crates/lifeline-fachmodule/src/veranstaltung_extern/` (`vertrag.rs` prüft, `art.rs` ruft ab, `repo.rs`
 legt ab).
 
 ## Abruf
@@ -92,6 +92,6 @@ Accept: application/json
 - Gelöscht wird eine Veranstaltung 14 Tage nach ihrem Ende (Purge-Lauf) oder mit ihrem Adapter.
 - Ein Fehlschlag erscheint als Zustand des Adapters, nie als Text der liefernden Anwendung:
   `abgelehnt` (401/403), `antwort_ungueltig`, `version_unbekannt`, `zu_gross` und die Netzfehler
-  des Adapter-Rahmens (`src/adapter/zustand.rs`).
+  des Adapter-Rahmens (`crates/lifeline-fachmodule/src/adapter/zustand.rs`).
 - „Verbindung prüfen“ ruft einmal ab, prüft die Antwort und meldet die Zahl der Veranstaltungen,
   ohne etwas abzulegen.

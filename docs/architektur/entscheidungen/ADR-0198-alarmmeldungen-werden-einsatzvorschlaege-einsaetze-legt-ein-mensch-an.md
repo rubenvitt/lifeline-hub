@@ -4,9 +4,9 @@ titel: Alarmmeldungen werden Einsatzvorschläge, einen Einsatz legt immer ein Me
 status: akzeptiert
 datum: 2026-12-24
 gilt_fuer:
-  - src/alarmuebernahme/**
-  - src/public_api/alarme.rs
-  - src/public_api/einwurf/**
+  - crates/lifeline-fachmodule/src/alarmuebernahme/**
+  - crates/lifeline-fachmodule/src/public_api/alarme.rs
+  - crates/lifeline-fachmodule/src/public_api/einwurf/**
   - src/routes/einsatzvorschlag.rs
 herleitung:
   - docs/superpowers/specs/2026-12-24-sbpvrbkj-alarmuebernahme-design.md
@@ -38,10 +38,10 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verbiete 'anlegen_mit_mitgliedern|einsatz::repo::anlegen_tx' 'src/alarmuebernahme/**/*.rs' 'src/public_api/alarme.rs' 'src/public_api/einwurf/**/*.rs'
-verbiete 'location_name|"patient"' 'src/alarmuebernahme/repo.rs' 'src/alarmuebernahme/normalform.rs'
-verlange 'fn ohne_geheimnis' 'src/alarmuebernahme/profil.rs'
-verlange 'freigabe.is_some\(\)' 'src/public_api/einwurf/routen.rs'
+verbiete 'anlegen_mit_mitgliedern|einsatz::repo::anlegen_tx' 'crates/lifeline-fachmodule/src/alarmuebernahme/**/*.rs' 'crates/lifeline-fachmodule/src/public_api/alarme.rs' 'crates/lifeline-fachmodule/src/public_api/einwurf/**/*.rs'
+verbiete 'location_name|"patient"' 'crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs' 'crates/lifeline-fachmodule/src/alarmuebernahme/normalform.rs'
+verlange 'fn ohne_geheimnis' 'crates/lifeline-fachmodule/src/alarmuebernahme/profil.rs'
+verlange 'freigabe.is_some\(\)' 'crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs'
 ```
 
 ## Kontext

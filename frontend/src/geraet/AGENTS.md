@@ -7,8 +7,8 @@ relativ zu `frontend/src/` bzw. zur Wurzel. Specs: `geraete-kopplung`, `funktion
 `openspec/changes/archive/2026-10-05-lfh-892-funktionsansichten-geraete/`.
 
 - **Die Schranke steht beim Server, die Oberfläche verengt nur.** Je Ansicht eine Routenliste in
-  `src/geraet/mod.rs` (was fehlt, ist verboten; anderer Einsatz 404), die Stellenbindung in
-  `src/geraet/stelle.rs` (fremde Stelle oder Person 404, Buchung in eine fremde Stelle 403). Im
+  `crates/lifeline-fachmodule/src/geraet/mod.rs` (was fehlt, ist verboten; anderer Einsatz 404), die Stellenbindung in
+  `crates/lifeline-fachmodule/src/geraet/stelle.rs` (fremde Stelle oder Person 404, Buchung in eine fremde Stelle 403). Im
   Client blendet `geraetDarf`/`useGeraetDarf` (`geraet/geraetSicht.ts`) nur aus, was der Server
   ablehnt. Eine neue Fähigkeit beginnt mit Listeneintrag und Test in `tests/geraet_kopplung.rs`,
   erst dann `geraetDarf`.
@@ -26,7 +26,7 @@ relativ zu `frontend/src/` bzw. zur Wurzel. Specs: `geraete-kopplung`, `funktion
   das Gerät einsatzweit. Ihre Handler fragen `sicht_wahlweise` / `ziel_stelle_wahlweise`, nie die
   strenge `sicht`; eine neue wahlweise Ansicht braucht dieselbe Entscheidung in jedem Handler.
 - **Abschnittsansicht** (LFH-1043): der Bereich ist der Teilbaum des gebundenen Abschnitts samt
-  seiner Einheiten (`src/geraet/abschnitt.rs`, je Anfrage neu berechnet). Seine Einheiten sind, wer
+  seiner Einheiten (`crates/lifeline-fachmodule/src/geraet/abschnitt.rs`, je Anfrage neu berechnet). Seine Einheiten sind, wer
   im Teilbaum steht (LLH-1744): aktive Einheiten mit wirksamem Abschnitt im Teilbaum, also auch eine
   Untereinheit ohne eigenen Abschnitt unter einer Einheit dort; sie gilt für Liste, Stärke, Absender
   und Quittung wie ihre Obereinheit. Die Liste der Startseite ordnet und beschriftet nach dem
@@ -101,7 +101,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   `geraet/geraetMarke.ts` (in `GERAETESPEICHER`) auf „Kopplung beendet“, nie auf die Anmeldung.
 - **Bediener am Gerät** (LFH-1046, Spec `geraete-kopplung`): Sichtung, Erst-Sichtung, Verbleib,
   Transport, Maßnahme und Verletzung nehmen am UHS-Gerät optional `bestaetigt_personal_id` aus dem
-  Einsatzpersonal an (`src/geraet/bestaetigung.rs`; Aufheben nicht). Die Angabe ist ein
+  Einsatzpersonal an (`crates/lifeline-fachmodule/src/geraet/bestaetigung.rs`; Aufheben nicht). Die Angabe ist ein
   Datenfeld, keine Anmeldung: keine Sitzung, keine Rechte über die Ansicht hinaus; eine Person
   schickt sie nie (422). Geprüft wird zur Erfassungszeit des Eintrags (Change
   `y18v58dt-pat-kern`, D7): eine danach entlassene Kraft bestätigt einen vorgemerkten Eintrag
@@ -171,7 +171,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   zeigt ohne Strom „Kein Livebild“ ohne Alarm; mit ihr steht unter der Karte eine Zeile aus
   Livebild und Meldungen über dem nächsten Programmpunkt, der Rest als „+n weitere“ (Entwurf
   `docs/design/2026-11-25-lagemonitor-livebild/`).
-  Seine Zahlen kommen nur aus `GET /api/incidents/{id}/situation-monitor` (`src/routes/lagemonitor.rs`,
+  Seine Zahlen kommen nur aus `GET /api/incidents/{id}/situation-monitor` (`crates/lifeline-fachmodule/src/lagemonitor.rs`,
   nur für diese Ansicht), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
   `gebiet`: Bezeichnung, höchste Warnstufe und Bestätigung des Gebiets, LLH-1746) und
   Abschnittsflächen (Bezeichnung und Fläche) für die Karte (LLH-1153), die taktischen Zeichen
@@ -267,7 +267,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   liest das Gerät nie; Einheiten-Vorlagen findet es nur über die Projektion
   `…/staging-areas/{bid}/master-data-matches` (LLH-1300, ab drei Zeichen, höchstens zehn, nur Namen
   und Funkrufnamen), und „Eintreffen“ an einem solchen Treffer bildet die Einheit mit ihren freien
-  Stamm-Fahrzeugen, ohne Besatzung und Material (`src/bereitstellungsraum/stamm_treffer.rs`).
+  Stamm-Fahrzeugen, ohne Besatzung und Material (`crates/lifeline-fachmodule/src/bereitstellungsraum/stamm_treffer.rs`).
   Erwartete Kräfte aus Nachforderungen mit Ziel = eigener Raum (LLH-1387, Gruppe „Aus
   Nachforderungen“) liest das Gerät nur über `…/staging-areas/{bid}/expected` (Projektion `nachforderung::erwartet`, von den Freitexten
   nur Art und Rufnamen); `GET …/resource-requests` und `nachforderungen` in den Lese-Modulen bleiben

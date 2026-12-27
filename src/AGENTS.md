@@ -7,9 +7,34 @@ Verpflegung in `frontend/src/betreuung/AGENTS.md`, Sitzung über mehrere Tabs (4
 `frontend/src/auth/AGENTS.md`. Migrationsvergabe und Tabellenumbau (auch für `db/migrationslauf.rs`)
 stehen in `migrations/AGENTS.md`.
 
+## Backend — Bibliothek in Schicht-Crates (LLH-2692, ADR-0204)
+
+Drei Schichten: der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) in
+`crates/lifeline-kern/src/`, die Fachmodule (`einsatz`, `person`, `karte`, `public_api`, `demo`,
+`lagemonitor` …) in `crates/lifeline-fachmodule/src/` und darüber Web in `src/`: `routes`, `app`,
+`api_doc`, `dev`, `static_files`, `main.rs`. Modulpfade in dieser Datei wie `db/migrationslauf.rs`
+oder `schaden/repo.rs` meinen die Wurzel ihres Crates. `src/lib.rs` gibt beide Crates per
+`pub use` weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
+- **Neuer Grundbaustein ohne Fachwissen** gehört in den Kern, ein neues Fachmodul ins Fach-Crate;
+  in `src/` kommen nur Handler, Router und Auslieferung. Der Kern verweist nie nach oben: ein
+  Fachfehler kommt per `impl From<FachTyp> for AppError` im eigenen Modul zum Fehler (Vorbild
+  `karte_fremdebene`).
+- **Fach verweist nie nach Web** (`routes`, `app`; Cargo setzt das durch). Was ein Fachmodul und
+  eine Route teilen, liegt im Fach-Crate: `AppState` in `app_zustand.rs`, Routen-Helfer in
+  `routen_support.rs` (unter `routes::support` weitergegeben), Live-Meldungen eines Moduls in
+  dessen `live.rs` oder `status_setzen.rs`. Die Route behält dafür ein `pub(crate) use`.
+- **Was ein Crate darüber braucht, ist `pub`**; Testhilfen hinter
+  `#[cfg(any(test, feature = "testhilfen"))]`, das Feature nur als Dev-Abhängigkeit.
+- **Wer Quelltext durchsucht** (Wächter in `tests/`, Unit-Tests, Skripte), läuft über alle Wurzeln
+  aus `quellwurzeln.txt` (`lifeline_kern::quellwurzeln::liste()`, `scripts/lib/quellwurzeln.sh`),
+  nie nur über `src`. Ein neues Crate kommt dort und mit seinen Modulen in Kapitel 5.
+- **Migrationstests**, die Fachkonstanten brauchen, stehen in
+  `crates/lifeline-fachmodule/src/migrationen_tests.rs`, die übrigen in
+  `crates/lifeline-kern/src/db/tests.rs` (Hilfen in `db/migrationstest.rs`).
+
 ## Backend — Statuscode-Konvention (LFH-267/F22)
 
-Verbindlich nach `src/error.rs`, in jeder Schicht, für Neues und Angefasstes:
+Verbindlich nach `crates/lifeline-kern/src/error.rs`, in jeder Schicht, für Neues und Angefasstes:
 **400** `Validation` — das Feld für sich (kaputtes JSON, falscher Typ, **unbekannter Enum-Wert**,
 fehlendes oder **leeres** Pflichtfeld) · **422** `UnprocessableEntity` — der Zusammenhang
 (Feld-Kombination, **Status-Übergang**, Zustand) · **409** `Conflict` — Nebenläufigkeit (CAS) oder
@@ -21,7 +46,7 @@ Handler (`JsonBody`, LFH-1074).
   `leere_zeichenform_ist_400`, `altes_format_ist_400`; seit LLH-1160 gibt es dort keinen 422 mehr).
 - **409 hat zwei Quellen:** CAS (Zeilen-CAS `basis_geaendert_at` in `schaden/repo.rs`,
   `tier/repo.rs`, `verpflegung/repo.rs` für Zeitfenster; Feld-CAS `erwartet` über den Baustein
-  `src/feld_cas.rs` in `person/repo.rs`, am Einsatzkopf, an der Einheit und an der eigenen
+  `crates/lifeline-kern/src/feld_cas.rs` in `person/repo.rs`, am Einsatzkopf, an der Einheit und an der eigenen
   Führungsstelle (LLH-1831), an Abschnitt, Gefahrengebiet, Programmpunkt, Dispositionen,
   Betreuungsstelle und den Positionswegen der Lage (LLH-1945); Rückfrage „Zwischenzeitlich geändert“ mit „Meine Änderung
   übernehmen“) und Lebenszyklus (kein Dialog). Das Frontend trennt nur
@@ -90,7 +115,7 @@ Handler (`JsonBody`, LFH-1074).
 - **Extractor-Vertrag:** Bodies nur über `crate::extract::JsonBody`, Route-IDs nur über
   `crate::extract::PfadParam` (`tests/json_extractor_guard.rs`, `tests/path_extractor_guard.rs`,
   `tests/fehler_vertrag.rs`), damit Rejections im `{error}`-Format ankommen. `PfadParam` → 400,
-  `EinsatzKontext` → 404 (`src/einsatz/kontext.rs`); beide sind orthogonal.
+  `EinsatzKontext` → 404 (`crates/lifeline-fachmodule/src/einsatz/kontext.rs`); beide sind orthogonal.
 
 ## Backend — Eingabegrenzen (LFH-937, LFH-1074)
 
@@ -169,7 +194,7 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
 
 ADR-0125, Herleitung `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
 - **Jede Verbindung des Hauptpools bricht eine Anweisung nach `db::LESE_FRIST` (5 s) ab**, außer
-  sie hält eine Schreibtransaktion (`src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
+  sie hält eine Schreibtransaktion (`crates/lifeline-kern/src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
   Zeitbudgets; im Log steht „Leseanweisung nach Frist abgebrochen“. Eine Leseabfrage, die dort
   auftaucht, wird schneller (Index, Grenze), nicht ausgenommen.
 - **`db::OHNE_FRIST` am Anfang des SQL nimmt eine Leseanweisung aus**, nur für einen Lesestream,
@@ -207,8 +232,8 @@ Gilt für Backend (`proptest`) und Frontend (`fast-check`).
   gilt: Hin und zurück (formatieren/lesen, schreiben/parsen), Idempotenz (zweimal wie einmal),
   Invarianten (liegt nach `jetzt`, sitzt auf dem Raster, Textfolge gleich Zeitfolge), Gleichwertigkeit
   (schnell gegen einfach). Beispieltests bleiben daneben; die Eigenschaft ersetzt sie nicht.
-- **Form:** Rust in `mod eigenschaften` im Testmodul der Datei (`src/zeit.rs`,
-  `src/erinnerung/faelligkeit.rs`), Testname als Satz. Frontend als
+- **Form:** Rust in `mod eigenschaften` im Testmodul der Datei (`crates/lifeline-kern/src/zeit.rs`,
+  `crates/lifeline-fachmodule/src/erinnerung/faelligkeit.rs`), Testname als Satz. Frontend als
   `<name>.eigenschaften.test.ts` neben dem Beispieltest
   (`frontend/src/routing/listenZustand.eigenschaften.test.ts`). Vorgabe der Fallzahl (256 bzw. 100)
   nicht senken, um Laufzeit zu sparen; ein langsamer Generator wird enger, nicht seltener.
@@ -357,7 +382,7 @@ Spec `webhook-zustellung`, Herleitung
 
 ## Backend — Adapter (LLH-2017)
 
-Anbindungen, die Lifeline Hub selbst abruft (Divera, HiOrg, Postfach …): `src/adapter/`
+Anbindungen, die Lifeline Hub selbst abruft (Divera, HiOrg, Postfach …): `crates/lifeline-fachmodule/src/adapter/`
 ([ADR-0077](../docs/architektur/entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md),
 Design-Doc `docs/superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md`):
 - **Eine neue Anbindung ist eine Art** (`adapter::art::AdapterArt`) im Verzeichnis
@@ -581,7 +606,7 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Die App-CSP (`FRONTEND_CSP` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  Die App-CSP (`FRONTEND_CSP` in `crates/lifeline-fachmodule/src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
   dafür `img-src blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder, `frontend/src/heic/`) sowie
   `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107, hls.js hängt die Segmente über MSE
   als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie dort mit Begründung.
@@ -600,7 +625,7 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 ## Ausgang an Menschen (LLH-2093, Fax LLH-2095, Matrix LLH-2094, Threema LLH-2096)
 
 Nachrichten an Menschen (E-Mail, Fax, Matrix-Räume und Threema-IDs Externer Stellen):
-`src/ausgang/`, Anbindungen `src/adapter/smtp.rs`, `smtp_art.rs`, `sipgate.rs`,
+`crates/lifeline-fachmodule/src/ausgang/`, Anbindungen `crates/lifeline-fachmodule/src/adapter/smtp.rs`, `smtp_art.rs`, `sipgate.rs`,
 `sipgate_fax_art.rs`, `matrix.rs`, `matrix_art.rs`, `threema.rs` und `threema_art.rs`, Routen
 `src/routes/ausgang.rs`
 ([ADR-0104](../docs/architektur/entscheidungen/ADR-0104-nachrichten-an-menschen-gehen-nur-ueber-den-ausgangskorb.md),
@@ -759,7 +784,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
 
 ## Backend — Schutzköpfe (LFH-797, LLH-2191, LLH-2234)
 
-Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `src/schutzkoepfe.rs`.
+Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `crates/lifeline-fachmodule/src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
@@ -801,14 +826,14 @@ Entscheidung: ADR-0141; Herleitung
 `docs/superpowers/specs/2026-11-30-d5bnd6rj-herkunftspruefung-design.md`.
 
 - **Schreibende Methoden** (POST, PUT, PATCH, DELETE) prüft die Schicht `origin_check`
-  (`src/origin_check.rs`) vor dem Routing, auch ohne Sitzung. Durch kommt `Sec-Fetch-Site`
+  (`crates/lifeline-fachmodule/src/origin_check.rs`) vor dem Routing, auch ohne Sitzung. Durch kommt `Sec-Fetch-Site`
   `same-origin` oder `none`; ohne ihn ein `Origin`, dessen Host und Port dem `Host` gleichen
   (Schema egal); eine Anfrage ohne beide Köpfe (Helfer-Apps, iOS-Hülle nativ, API v1, Skripte,
   Tests). Sonst 403 „Anfrage einer fremden Seite abgelehnt.“. **Keine Route umgeht die
   Schicht**, auch kein eigener Router-Zweig; ihr Platz in `app.rs` liegt außerhalb von
   Zulassung und Spiegel-Anträgen, innerhalb von `no-store`, Request-ID und Schutzköpfen.
 - **Jede GET-Route mit Wirkung** (Eintrag im Zugriffsprotokoll, in der Admin-Spur oder im ETB,
-  belegter Bauplatz, Kopie in Datenbankgröße) zieht `SameOriginRequest` (`src/extract.rs`).
+  belegter Bauplatz, Kopie in Datenbankgröße) zieht `SameOriginRequest` (`crates/lifeline-kern/src/extract.rs`).
   Er prüft `Sec-Fetch-Site` wie die Schicht und dazu `Sec-Fetch-Dest` (`empty` oder
   `document`), damit kein `<img>` oder `<script>` einer anderen Seite die Wirkung auslöst.
   Fehlen beide Köpfe, läuft die Anfrage (Android-Download, `curl`).
@@ -817,7 +842,7 @@ Entscheidung: ADR-0141; Herleitung
   Wirkung. Lädt die eigene Oberfläche die Route als `<img>` (Vorschau von Personen- und
   UHS-Anhängen mit Lese-Audit), prüft er dort nur die Site (`pruefe_herkunft(.., false)`).
 - Eine abgelehnte Anfrage loggt die Schicht als Sammelzeile ohne Wert aus der Anfrage
-  (`src/log_drossel.rs`); je Anfrage höchstens `debug`.
+  (`crates/lifeline-kern/src/log_drossel.rs`); je Anfrage höchstens `debug`.
 - Der `Origin`-Rückfall vergleicht mit dem `Host`-Kopf (`X-Forwarded-Host` bewusst nicht). Ein
   Reverse-Proxy muss `Host` deshalb unverändert durchreichen (nginx: `proxy_set_header Host
   $host`), sonst enden Schreibanfragen von Browsern ohne Fetch Metadata (HTTP im LAN, alte
@@ -828,7 +853,7 @@ Entscheidung: ADR-0141; Herleitung
 
 ## Backend — Cookie-Kopf (LLH-2590)
 
-- Den `Cookie`-Kopf liest nur `src/auth/cookie_kopf.rs`: ein Paar mit einem Byte außerhalb
+- Den `Cookie`-Kopf liest nur `crates/lifeline-fachmodule/src/auth/cookie_kopf.rs`: ein Paar mit einem Byte außerhalb
   sichtbaren ASCII fällt weg, die übrigen bleiben. `axum_extra` verwürfe sonst den ganzen Kopf,
   und ein zugeworfenes Cookie einer Nachbar-Subdomain meldete die Person ab (R61).
 - Die Schicht `cookie_kopf::schicht` säubert den Kopf vor allem, was Cookies liest; der
@@ -908,7 +933,7 @@ Spec `passwort-anmeldung`, Herleitung
 - Der Eintrag schlägt nie nach außen durch (wie `audit::schreibe`); scheitert er, holt
   `auth::spur_nachholen` ihn mit dem Zeitpunkt der Aktion nach (LLH-2629, ADR-0188). Neue
   Schreibwege beider Spuren außerhalb einer Transaktion gehen über `spur_nachholen::schreiben`,
-  Nachweis `src/auth/spur_nachholen/tests.rs`. Ausnahme „Archiv eingespielt“
+  Nachweis `crates/lifeline-fachmodule/src/auth/spur_nachholen/tests.rs`. Ausnahme „Archiv eingespielt“
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.
@@ -933,7 +958,7 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
 [ADR-0153](../docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md).
 
 - **Der Geräteschlüssel (`llh_hg_…`, Bearer) öffnet nur die Routen aus `HELFERGERAET_ROUTEN` in
-  `src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
+  `crates/lifeline-fachmodule/src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
   an jeder anderen Route (und mit Cookie an diesen) ist er 401.
 - **Eine Schlüsselroute nimmt `helfer::geraet::HelferGeraetZugriff`** (nur `freigeschaltet`, sonst
   401 ohne Grund). `HelferGeraetSelbst` lässt jeden Zustand durch und gehört allein zu
@@ -956,7 +981,7 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   der Admin der Freischaltung. An einen Spiegel geht eine Sendung nur über
   `helfer::vermittlung::sichtung` (202 `relayed`, die Wiederholung holt die Quittung des ELW);
   eine neue Prüfung in `sichtung::pruefe` gilt dort auch für `pruefe_vermittelt`.
-- **Verfahren der geführten Vorsichtung stehen nur in `src/helfer/vorsichtung.json`** (LLH-2449):
+- **Verfahren der geführten Vorsichtung stehen nur in `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`** (LLH-2449):
   Server (`helfer::vorsichtung`), Kerne der Helfer-Apps (erzeugt, `scripts/vorsichtung-nativ.mjs`)
   und Frontend (`frontend/src/personen/vorsichtung.ts`) lesen dieselbe Datei. Eine Sichtung nimmt
   `method`/`reason`/`bleeding_controlled` nur als Ganzes und nur mit einem Grund des Verfahrens
@@ -968,7 +993,7 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
 
 ## Backend — Review-Zugang der Helfer-App (LLH-2405, ADR-0158)
 
-Startschalter `--review-zugang-code` eines Testservers; mit ihm hält `src/helfer/review_zugang.rs`
+Startschalter `--review-zugang-code` eines Testservers; mit ihm hält `crates/lifeline-fachmodule/src/helfer/review_zugang.rs`
 Review-Einsatz, Einheit und Einladung und bestätigt Kopplungen dieser Einladung selbst. Regeln und
 Prüfung:
 [ADR-0158](../docs/architektur/entscheidungen/ADR-0158-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md);
@@ -989,8 +1014,8 @@ Die Leitung ruft freigeschaltete Helfergeräte ganzer Gruppen in einen Einsatz. 
 [ADR-0176](../docs/architektur/entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md);
 Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 
-- **Alarmieren steht nur in `src/helfer/alarm.rs`, Routen in `src/routes/helfer_alarm.rs`, Gruppen
-  in `src/helfer/gruppe.rs`.** Ausgelöst nur von einem Menschen mit `incident:helpers`
+- **Alarmieren steht nur in `crates/lifeline-fachmodule/src/helfer/alarm.rs`, Routen in `src/routes/helfer_alarm.rs`, Gruppen
+  in `crates/lifeline-fachmodule/src/helfer/gruppe.rs`.** Ausgelöst nur von einem Menschen mit `incident:helpers`
   (`HelferVerwalten`) auf der führenden Instanz (`incident_not_led_here`), nie von Einwurf, Webhook
   oder Lauf. Die Empfänger kommen allein aus `EMPFAENGER_SQL`; wer sie anders bestimmt, verliert
   die Ausschlüsse (Org, `freigeschaltet`, Kopplung am Einsatz, offener Alarm).
@@ -1231,7 +1256,7 @@ Herleitung in
     `client_id`, Ergebnis) oder in `NICHT_BEANTRAGBAR` mit Grund. Wächter
     `antrag::tests::jede_vormerkbare_art_ist_eingeordnet` und
     `antrag::tests::jede_vorlage_steht_im_router_und_jeder_parameter_ist_abgebildet`.
-  - **Am Spiegel sperrt der Schutz-Trigger** (`einsatz_ist_spiegel` → 409, `src/error.rs`); eine
+  - **Am Spiegel sperrt der Schutz-Trigger** (`einsatz_ist_spiegel` → 409, `crates/lifeline-kern/src/error.rs`); eine
     Route braucht keine eigene Prüfung. Nur die Übernahme setzt den Merker `spiegel_uebernahme`
     in ihrer Transaktion.
   - **Ein Hintergrundlauf, der an Einsätzen schreibt, lässt Spiegel aus**
@@ -1463,7 +1488,7 @@ Modul abwählen. Regeln in
 ## Backend — Stammdaten lesen (LLH-2380)
 
 Org-weite Stammdaten liest nicht jedes angemeldete Konto. Eine Leseroute nimmt einen der zwei
-Extraktoren aus `src/auth/session.rs`, nie `CurrentUser` allein:
+Extraktoren aus `crates/lifeline-fachmodule/src/auth/session.rs`, nie `CurrentUser` allein:
 - **`PersonalLeser`** für Personendaten mit Kontakt (heute `GET /api/personnel`): Admin oder
   Führungskraft (`darf_admin_bereich`), sonst ein Mitglied eines laufenden Einsatzes der eigenen
   Org mit `module:personal:write` (LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal,
@@ -1496,7 +1521,7 @@ Entwurf `docs/superpowers/specs/2026-11-19-efvk5rbs-verwaltung-uebersicht-mitgli
 
 ## Backend — Org-Ereignisse (LFH-734)
 
-Spec `org-live`; `src/live/org.rs`, `src/routes/live.rs`. Ereignisse `einsatzliste` und
+Spec `org-live`; `crates/lifeline-fachmodule/src/live/org.rs`, `src/routes/live.rs`. Ereignisse `einsatzliste` und
 `stammdaten` (`OrgLiveEvent`), Nutzlast `{}`, ohne `id:` und nie im Ring eines Einsatzes. Dazu
 `org_benachrichtigung` (LLH-1207) mit Kennungen als Nutzlast, nur an ihren Empfänger
 (`OrgEmpfaenger::Benutzer`, ohne Admin-Ausnahme), s. „Benachrichtigungen“.
@@ -1513,7 +1538,7 @@ Spec `org-live`; `src/live/org.rs`, `src/routes/live.rs`. Ereignisse `einsatzlis
 ## Backend — ETB live verteilen (LLH-1976)
 
 Herleitung: `docs/superpowers/specs/2026-11-19-ywhuzag7-etb-system-live-verteilen-design.md`;
-`src/etb/nachlauf.rs`.
+`crates/lifeline-fachmodule/src/etb/nachlauf.rs`.
 - **Jeder ETB-Eintrag, den eine Route oder ein Hintergrundlauf schreibt, geht nach dem Commit per
   `LiveHub::publiziere(einsatz_id, etb_id)` hinaus**, je ID, außerhalb der `write_retry!`-Closure,
   mit den IDs, die die Closure zurückgibt (Routen: `routes::etb_verteilen`). Ein
@@ -1531,7 +1556,7 @@ Herleitung: `docs/superpowers/specs/2026-11-19-ywhuzag7-etb-system-live-verteile
 ## Backend — Präsenz an Einzelangaben (LLH-1946)
 
 Herleitung: `docs/superpowers/specs/2026-11-19-errkrb6m-praesenzanzeige-design.md`, ADR-0074;
-`src/live/praesenz.rs`, `src/routes/praesenz.rs`.
+`crates/lifeline-fachmodule/src/live/praesenz.rs`, `src/routes/praesenz.rs`.
 - **Flüchtiger Zustand geht am Replay-Ring vorbei**: Präsenz lebt nur im Speicher des `LiveHub`
   (Ablauf 45 s) und läuft als eigener Teilstrom ohne `id:` in den Einsatzstrom, nie über
   `publiziere_*`. Ein Verbindungsaufbau bekommt den Stand nur, wenn er etwas zeigt; der Client
@@ -1545,7 +1570,7 @@ Herleitung: `docs/superpowers/specs/2026-11-19-errkrb6m-praesenzanzeige-design.m
 ## Backend — Benachrichtigungen (LLH-1207)
 
 Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjecn9e-benachrichtigungskonzept/design.md`
-(D1–D4, D6); `src/benachrichtigung/`, `src/routes/benachrichtigung.rs`.
+(D1–D4, D6); `crates/lifeline-fachmodule/src/benachrichtigung/`, `src/routes/benachrichtigung.rs`.
 - **Ein Schreibweg oder Scheduler meldet nach dem Commit nur über `benachrichtigung::melden`**
   mit einem `Anlass` (Art, Bezug, Auslöser per `von`, Adressaten per `an`). Wer etwas bekommt,
   entscheidet allein `aufloesung::empfaenger`: dort stehen alle Ausschlüsse (Auslöser,
@@ -1712,7 +1737,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
 
 Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-laeuft-ueber-ein-relais-mit-ende-zu-ende-verschluesselter-nutzlast.md)
 (Relais, Verschlüsselung, Opt-in, Bindung an Konto und Gerät), Design-Doc
-`docs/superpowers/specs/2026-11-22-mbbk7iwo-ios-apns-alarme-design.md`; `src/ios_push/`,
+`docs/superpowers/specs/2026-11-22-mbbk7iwo-ios-apns-alarme-design.md`; `crates/lifeline-fachmodule/src/ios_push/`,
 `src/routes/ios_push.rs`. Das Relais selbst: `push-relais/AGENTS.md`, Betrieb
 `docs/betrieb/push-relais.md`.
 - **Versand nur aus `benachrichtigung::ausliefern`, neben Web Push:** dieselben Ereignisse an
@@ -1867,8 +1892,8 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 ## Backend — Bereitstellungsraum (LLH-1085, LLH-1107)
 
 Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
-`src/bereitstellungsraum/abruf.rs`, `src/bereitstellungsraum/belegung_repo.rs`,
-`src/bereitstellungsraum/repo.rs`, `src/routes/einsatz_bereitstellungsraum.rs`.
+`crates/lifeline-fachmodule/src/bereitstellungsraum/abruf.rs`, `crates/lifeline-fachmodule/src/bereitstellungsraum/belegung_repo.rs`,
+`crates/lifeline-fachmodule/src/bereitstellungsraum/repo.rs`, `src/routes/einsatz_bereitstellungsraum.rs`.
 - **`abruf_tx` schreibt kein ETB.** Der Aufrufer schreibt genau einen Satz
   (`AbrufErgebnis::etb_text`) per `etb::system_audit_tx` in derselben Transaktion; der Auftrag
   entsteht über `auftrag::repo::anlegen_tx` darin, die Folgen nach dem Commit über
@@ -1893,13 +1918,13 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
 
 ## Backend — Demo-Daten zur Laufzeit (LFH-690)
 
-`src/demo/`, `src/routes/demo_daten.rs`; Schalter `--demo-daten`/`LIFELINE_DEMO_DATEN=true`
+`crates/lifeline-fachmodule/src/demo/`, `src/routes/demo_daten.rs`; Schalter `--demo-daten`/`LIFELINE_DEMO_DATEN=true`
 (Vorgabe aus). Herleitung: `openspec/changes/archive/2026-09-29-lfh-690-demo-daten-laufzeit-import/`.
 - 404 ohne Schalter kommt aus der Registrierung (`RouterOptionen { demo_daten }`,
   `build_router_mit`); das Frontend liest nur `GET /api/demo-data` (`admin/useDemoDaten.ts`).
 - **Lagen** (LLH-1576): `DemoLage` ist Pfadsegment (`/api/demo-data/{lage}`, `/reimport`) und
   `demo_import.szenario`; je Org und Lage höchstens ein aktiver Kopf (Index in 0290). Eine neue
-  Lage = `Szenario` in eigener Datei (`src/demo/szenario_*.rs`) mit eigenen Stammdaten-Kennungen
+  Lage = `Szenario` in eigener Datei (`crates/lifeline-fachmodule/src/demo/szenario_*.rs`) mit eigenen Stammdaten-Kennungen
   (`demo_herkunft` ist je Datensatz eindeutig) und ein Wert in `DemoLage`; GET liefert immer alle
   Lagen.
 - **Was eine Lage tragen darf:** ADR-0164 (Konten nur mit Wahl, kein Alarm in den ersten 30
@@ -1911,7 +1936,7 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
 - **Löschen erreicht strukturell nur Demo-Daten** (Einsatz-ID aus `demo_import`, `org_id` in jedem
   WHERE, Stammdaten je Zeile im `SAVEPOINT`). Voraussetzung: FKs auf
   `fahrzeug`/`personal`/`material` `NO ACTION`/`RESTRICT`, nie `DEFERRABLE`
-  (`src/demo/schema_tests.rs`).
+  (`crates/lifeline-fachmodule/src/demo/schema_tests.rs`).
 - Einsatz-IDs werden nie wiederverwendet (`einsatz::repo::anlegen_tx`, über `demo_import` und
   `aufbewahrung_loeschprotokoll`). Die Szenariouhr setzt
   `received_at = ereigniszeit` nur am Demo-Einsatz; nie eine FTS-Spalte per UPDATE ändern.
@@ -1921,7 +1946,7 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
   und Zeichen“. Herleitung: `openspec/changes/archive/2026-10-01-lfh-733-demo-marke-stammdaten/design.md`.
 - **Übungskonten** (LLH-2316, ADR-0164): nur mit `{"uebungskonten": true}` und nur bei aktiver
   Anmeldung mit Passwort (sonst 403). Einmalpasswort und Hash entstehen in der Route VOR
-  `write_retry!`; `src/demo` sieht nur Hashes. Das Passwort steht nur in der Antwort
+  `write_retry!`; `crates/lifeline-fachmodule/src/demo` sieht nur Hashes. Das Passwort steht nur in der Antwort
   (`no-store`), nie im Bericht, in der Spur oder im Log. Entfernen **deaktiviert** ein
   Übungskonto (Sitzungen enden, Schlüssel widerrufen) und lässt die Marke `konto` stehen; der
   nächste Import mit Häkchen nimmt es wieder. Ein fremdes Konto gleichen Namens ist 409. Stammdaten-
@@ -2069,8 +2094,8 @@ Herleitung: `openspec/changes/archive/2026-09-29-lfh-23-retention-rest/design.md
 
 ## Backend — ClamAV-Upload-Scan (Default-AN, LFH-114/LFH-224)
 
-Scan in `src/anhang/mod.rs` hinter Feature `clamav` (Default an). Keine `--clamav-addr` → No-op;
+Scan in `crates/lifeline-fachmodule/src/anhang/mod.rs` hinter Feature `clamav` (Default an). Keine `--clamav-addr` → No-op;
 clamd erreichbar → Scan (Fund 422); clamd weg → **503 fail-closed** (oder `--clamav-fail-open`).
-Wer `src/anhang/mod.rs`/`clamd_scan` anfasst, fährt auch `cargo test --no-default-features`.
+Wer `crates/lifeline-fachmodule/src/anhang/mod.rs`/`clamd_scan` anfasst, fährt auch `cargo test --no-default-features`.
 `tests/karte_hintergrundbild_scan.rs` prüft 503 gegen `127.0.0.1:1`. `clamd_verbinden` hat zwei
 cfg-Varianten (`unix:` nur unter `#[cfg(unix)]`; Windows → `ScannerNichtErreichbar`).

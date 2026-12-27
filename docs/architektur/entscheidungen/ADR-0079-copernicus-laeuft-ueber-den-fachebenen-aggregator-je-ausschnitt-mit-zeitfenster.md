@@ -4,7 +4,7 @@ titel: Copernicus EMS läuft als Fachebene je Kartenausschnitt über den Aggrega
 status: akzeptiert
 datum: 2026-11-21
 gilt_fuer:
-  - src/karte/copernicus.rs
+  - crates/lifeline-fachmodule/src/karte/copernicus.rs
   - frontend/src/pages/lagekarte/useFachebenen.ts
   - frontend/src/pages/lagekarte/useKartenAnsicht.ts
 herleitung:
@@ -32,10 +32,10 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'quellen::hole_json' 'src/karte/copernicus.rs'
-verlange 'const ZEITFENSTER_TAGE: i64 = 30;' 'src/karte/copernicus.rs'
-verlange 'fn gebiet_feature' 'src/karte/copernicus.rs'
-verbiete '"modelledEvent"' 'src/karte/copernicus.rs'
+verlange 'quellen::hole_json' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
+verlange 'const ZEITFENSTER_TAGE: i64 = 30;' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
+verlange 'fn gebiet_feature' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
+verbiete '"modelledEvent"' 'crates/lifeline-fachmodule/src/karte/copernicus.rs'
 verbiete 'copernicusArchiv|archiv' 'frontend/src/pages/lagekarte/useKartenAnsicht.ts'
 verbiete 'localStorage|sessionStorage' 'frontend/src/pages/lagekarte/useFachebenen.ts'
 ```

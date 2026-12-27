@@ -4,7 +4,7 @@
 //! - **Rechte:** Lesen über `EinsatzLesezugriff<Unfallhilfsstellen>` (auch Beobachter und an
 //!   einer stornierten UHS), Schreiben über `EinsatzSchreibzugriff<Unfallhilfsstellen>`. Geräte
 //!   bindet `stelle::fordere_uhs` an die eigene UHS; welches Gerät schreiben darf, steht in den
-//!   Routenlisten (`src/geraet/mod.rs`: das UHS-Tablet sieht, der UHS-Laptop ändert).
+//!   Routenlisten (`crates/lifeline-fachmodule/src/geraet/mod.rs`: das UHS-Tablet sieht, der UHS-Laptop ändert).
 //! - **Kein Lese-Audit, kein ETB** beim Abruf des Bildes ([`bild`]). Nur die Übernahme aus
 //!   einem UHS-Anhang ([`uebernehmen`]) ist ein Abruf dieser Datei und schreibt genau eine Zeile
 //!   ins Lese-Audit, VOR dem Lesen der Bytes (fail-closed).

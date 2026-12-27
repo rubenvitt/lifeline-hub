@@ -4,8 +4,8 @@ titel: Adapter rufen für ihre eigenen Routen auch außerhalb des Laufs ab, mit 
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/adapter/live.rs
-  - src/adapter/lauf.rs
+  - crates/lifeline-fachmodule/src/adapter/live.rs
+  - crates/lifeline-fachmodule/src/adapter/lauf.rs
   - src/routes/**/*.rs
 herleitung:
   - docs/superpowers/specs/2026-11-24-incls23v-drohnenbild-suchlage-design.md
@@ -40,14 +40,14 @@ Nachtrag zu ADR-0077: dort entschlüsselt nur der Lauf (`adapter::lauf`) Geheimn
 ## Prüfung
 
 ```sh
-verlange 'pub async fn live_kontext\(' src/adapter/live.rs
-verlange 'load_in_org' src/adapter/live.rs
-verlange 'is_org_am_hub' src/adapter/live.rs
-verlange 'braucht_eingriff' src/adapter/live.rs
-verlange 'lauf::prepare' src/adapter/live.rs
-verlange 'a\.art == art' src/adapter/live.rs
+verlange 'pub async fn live_kontext\(' crates/lifeline-fachmodule/src/adapter/live.rs
+verlange 'load_in_org' crates/lifeline-fachmodule/src/adapter/live.rs
+verlange 'is_org_am_hub' crates/lifeline-fachmodule/src/adapter/live.rs
+verlange 'braucht_eingriff' crates/lifeline-fachmodule/src/adapter/live.rs
+verlange 'lauf::prepare' crates/lifeline-fachmodule/src/adapter/live.rs
+verlange 'a\.art == art' crates/lifeline-fachmodule/src/adapter/live.rs
 verbiete 'static .*LiveKontext|Cache.*LiveKontext|LiveKontext.*Cache' 'src/**/*.rs'
-verbiete 'tracing::[a-z]+!\(.*(wert|geheimnis|secret|token)' src/adapter/live.rs
+verbiete 'tracing::[a-z]+!\(.*(wert|geheimnis|secret|token)' crates/lifeline-fachmodule/src/adapter/live.rs
 ```
 
 ## Kontext

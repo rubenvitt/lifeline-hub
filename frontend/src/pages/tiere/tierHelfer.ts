@@ -17,7 +17,7 @@ export const SPEZIES_META: Record<Spezies, string> = {
  * Verbleib eines Tiers in Handlungsform (LLH-1092): was mit dem Tier geschah, als es die Obhut der
  * Einsatzkräfte verließ — Dialog, Detailseite, Liste und Druck. Der Drahtwert heißt weiter
  * `abschluss_grund` (`freilauf` bleibt `freilauf`); dieselben Wörter nennt das ETB
- * (`AbschlussGrund::etb_label` in `src/tier/mod.rs`).
+ * (`AbschlussGrund::etb_label` in `crates/lifeline-fachmodule/src/tier/mod.rs`).
  */
 export const TIER_VERBLEIB: Record<AbschlussGrund, string> = {
   uebergabe_halter: 'an Halter übergeben',

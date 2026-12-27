@@ -4,7 +4,7 @@ titel: Die Stammdaten-Übernahme nimmt einer Org nie ihren letzten aktiven Admin
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - src/instanz/stammdaten/uebernehmen.rs
+  - crates/lifeline-fachmodule/src/instanz/stammdaten/uebernehmen.rs
 herleitung:
   - docs/architektur/entscheidungen/ADR-0116-instanzweite-admin-routen-legen-ihr-verhalten-bei-mehreren-orgs-fest.md
 ---
@@ -27,8 +27,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fn ist_letzter_aktiver_admin' 'src/instanz/stammdaten/uebernehmen.rs'
-verlange 'ist_letzter_aktiver_admin\(conn' 'src/instanz/stammdaten/uebernehmen.rs'
+verlange 'fn ist_letzter_aktiver_admin' 'crates/lifeline-fachmodule/src/instanz/stammdaten/uebernehmen.rs'
+verlange 'ist_letzter_aktiver_admin\(conn' 'crates/lifeline-fachmodule/src/instanz/stammdaten/uebernehmen.rs'
 ```
 
 ## Kontext

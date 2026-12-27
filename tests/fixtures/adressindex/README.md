@@ -15,7 +15,7 @@ osmium cat tests/fixtures/adressindex/testgebiet.osm -o tests/fixtures/adressind
 (gleichwertig mit pyosmium: `osmium.SimpleWriter` über `osmium.FileProcessor`.)
 
 `testgebiet.adressen.sqlite` ist der Index, den der karten-service daraus baut; ihn lesen die
-Hub-Tests (`src/geocoding/offline.rs`) und die e2e-Spec `lagekarte-offline-adresssuche.spec.ts`:
+Hub-Tests (`crates/lifeline-fachmodule/src/geocoding/offline.rs`) und die e2e-Spec `lagekarte-offline-adresssuche.spec.ts`:
 
 ```bash
 cargo run -p karten-service -- adressindex \

@@ -36,7 +36,7 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
   - Selbstsperre: ab 200 Meldungen in 24 Stunden mit mindestens 90 % `token_ungueltig`; der
     Zähler lebt nur im Speicher.
 - **Client-IP kommt nur aus `client_ip::client_ip`** (LLH-2080), Zwilling von
-  `src/extract.rs::client_ip` im Hauptpaket; beide gleich halten. Mit Liste
+  `crates/lifeline-kern/src/extract.rs::client_ip` im Hauptpaket; beide gleich halten. Mit Liste
   (`PUSH_RELAIS_TRUSTED_PROXIES`) gilt `X-Forwarded-For` nur, wenn die Gegenstelle darin liegt,
   dann von rechts: Proxy-Einträge werden übersprungen, ein Eintrag aus `PUSH_RELAIS_CDN_PROXIES`
   genau einmal, der nächste ist der Client. Mit dem Schalter (`PUSH_RELAIS_HINTER_PROXY`) genau
@@ -45,7 +45,7 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
   Cloudflare-Bereiche im Code: sie stehen in `docs/betrieb/push-relais.md`.
 - **`senden` blockiert nie auf eine einzelne Nachricht:** nebenläufig über die HTTP/2-Verbindung,
   Frist je Anfrage an Apple und Gesamtfrist je Aufruf klar unter der Frist des Servers
-  (`RELAIS_SENDEN_FRIST` in `src/ios_push/mod.rs`); die Ergebnisse in Eingabe-Reihenfolge.
+  (`RELAIS_SENDEN_FRIST` in `crates/lifeline-fachmodule/src/ios_push/mod.rs`); die Ergebnisse in Eingabe-Reihenfolge.
 - **Thema je Nachricht** (ADR-0111): `thema` (optional) wird `apns-topic`; ohne `thema` gilt
   `PUSH_RELAIS_BUNDLE_ID`. Erlaubt sind nur das Hauptbundle und `PUSH_RELAIS_WEITERE_BUNDLE_IDS`;
   ein fremdes Thema weist der Aufruf mit 422 ab, ohne Apple zu fragen.

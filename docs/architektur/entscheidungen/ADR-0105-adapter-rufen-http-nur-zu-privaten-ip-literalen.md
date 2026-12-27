@@ -4,8 +4,8 @@ titel: Adapter rufen http nur zu einem privaten IP-Literal, nur mit LAN-Ausnahme
 status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
-  - src/adapter/ziel.rs
-  - src/adapter/art.rs
+  - crates/lifeline-fachmodule/src/adapter/ziel.rs
+  - crates/lifeline-fachmodule/src/adapter/art.rs
 herleitung:
   - docs/superpowers/specs/2026-11-25-l13zu34o-drohne-hls-profil-design.md
   - https://zunder.rubeen.dev/#/aufgabe/l13zu34ormzjup8syaxj7ttj
@@ -30,11 +30,11 @@ Präzisiert ADR-0077 („nur `https`“) für Medienserver im LAN.
 ## Prüfung
 
 ```sh
-verlange 'pub fn check_adapter_url' 'src/adapter/ziel.rs'
-verlange 'check_adapter_url\(url, self\.lan_erlaubt, self\.http_im_lan\)' 'src/adapter/ziel.rs'
-verlange 'check_adapter_url\(text, lan_erlaubt, art\.http_im_lan\(\)\)' 'src/adapter/art.rs'
-verlange 'if url\.scheme\(\) == "http" \{' 'src/adapter/ziel.rs'
-verbiete 'client_http_lan\(\)' 'src/routes/**/*.rs' 'src/drohne/**/*.rs'
+verlange 'pub fn check_adapter_url' 'crates/lifeline-fachmodule/src/adapter/ziel.rs'
+verlange 'check_adapter_url\(url, self\.lan_erlaubt, self\.http_im_lan\)' 'crates/lifeline-fachmodule/src/adapter/ziel.rs'
+verlange 'check_adapter_url\(text, lan_erlaubt, art\.http_im_lan\(\)\)' 'crates/lifeline-fachmodule/src/adapter/art.rs'
+verlange 'if url\.scheme\(\) == "http" \{' 'crates/lifeline-fachmodule/src/adapter/ziel.rs'
+verbiete 'client_http_lan\(\)' 'src/routes/**/*.rs' 'crates/lifeline-fachmodule/src/drohne/**/*.rs'
 ```
 
 ## Kontext

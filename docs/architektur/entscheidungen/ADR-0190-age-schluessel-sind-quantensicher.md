@@ -4,15 +4,15 @@ titel: age-Schlüssel sind quantensicher (age-pq), klassische nur im Übergang b
 status: akzeptiert
 datum: 2026-12-23
 gilt_fuer:
-  - src/age_schluessel.rs
-  - src/backup/verschluesselung.rs
-  - src/config.rs
+  - crates/lifeline-kern/src/age_schluessel.rs
+  - crates/lifeline-fachmodule/src/backup/verschluesselung.rs
+  - crates/lifeline-fachmodule/src/config.rs
   - src/main.rs
-  - src/adapter/geheimnis.rs
-  - src/org/archiv_empfaenger.rs
-  - src/einsatz/archiv/umschluesseln.rs
-  - src/instanz/melden.rs
-  - src/instanz/stammdaten/geheimnis.rs
+  - crates/lifeline-fachmodule/src/adapter/geheimnis.rs
+  - crates/lifeline-fachmodule/src/org/archiv_empfaenger.rs
+  - crates/lifeline-fachmodule/src/einsatz/archiv/umschluesseln.rs
+  - crates/lifeline-fachmodule/src/instanz/melden.rs
+  - crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
   - src-tauri/src/main.rs
 herleitung:
   - Zunder LLH-2638 (Entwurf und vier Antworten Rubens 23.12.2026, Projektdatei LLH-2638/entwurf.md)
@@ -42,11 +42,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-test -z "$(git grep -n -E 'age::(x25519|pq)::' -- 'src/**/*.rs' 'tests/**/*.rs' ':!src/age_schluessel.rs' || true)"
-verlange 'fn einheitlich' 'src/age_schluessel.rs'
+test -z "$(git grep -n -E 'age::(x25519|pq)::' -- 'src/**/*.rs' 'tests/**/*.rs' ':!crates/lifeline-kern/src/age_schluessel.rs' || true)"
+verlange 'fn einheitlich' 'crates/lifeline-kern/src/age_schluessel.rs'
 verlange 'pruefe_backup_empfaenger' 'src/main.rs'
-verlange 'fn age_ziel' 'src/instanz/melden.rs'
-verlange 'PQ_PRAEFIX' 'src/org/archiv_empfaenger.rs'
+verlange 'fn age_ziel' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
+verlange 'PQ_PRAEFIX' 'crates/lifeline-fachmodule/src/org/archiv_empfaenger.rs'
 verlange 'legacy' 'Cargo.toml'
 verlange 'aws_lc_rs::default_provider' 'src-tauri/src/main.rs'
 ```

@@ -4,10 +4,10 @@ titel: Threema ist ein Kanal des Ausgangskorbs, nur Ende-zu-Ende verschlüsselt 
 status: akzeptiert
 datum: 2026-11-28
 gilt_fuer:
-  - src/adapter/threema.rs
-  - src/adapter/threema/**
-  - src/adapter/threema_art.rs
-  - src/ausgang/zusteller/threema.rs
+  - crates/lifeline-fachmodule/src/adapter/threema.rs
+  - crates/lifeline-fachmodule/src/adapter/threema/**
+  - crates/lifeline-fachmodule/src/adapter/threema_art.rs
+  - crates/lifeline-fachmodule/src/ausgang/zusteller/threema.rs
 herleitung:
   - docs/superpowers/specs/2026-11-28-gq6qs7tg-ausgang-threema-design.md
   - https://zunder.rubeen.dev/#/aufgabe/gq6qs7tgguzqhfg3za8nfigo
@@ -37,8 +37,8 @@ Präzisiert ADR-0104 und ADR-0107 (kanalneutraler Zusteller) für das Threema Ga
 
 ```sh
 verbiete 'send_simple' 'src/**/*.rs'
-verlange 'pub const API: &str = "https://msgapi.threema.ch";' 'src/adapter/threema.rs'
-verlange 'ON CONFLICT \(org_id, threema_id\) DO NOTHING' 'src/ausgang/repo.rs'
+verlange 'pub const API: &str = "https://msgapi.threema.ch";' 'crates/lifeline-fachmodule/src/adapter/threema.rs'
+verlange 'ON CONFLICT \(org_id, threema_id\) DO NOTHING' 'crates/lifeline-fachmodule/src/ausgang/repo.rs'
 ```
 
 ## Kontext

@@ -39,7 +39,7 @@ import {
  * 90 min nach dem Import, geplante Ablösung die nachgeforderte „Sanitätsgruppe 2“, LLH-2512) und
  * die Folgeschicht des „Erkundungstrupp Mühlbach“ (8 h eigen) nach der vollzogenen Ablösung des
  * Logistiktrupps
- * (`src/demo/szenario.rs`). Die Spec nutzt beide und ergänzt je Name nur, was fehlt: am Abschnitt
+ * (`crates/lifeline-fachmodule/src/demo/szenario.rs`). Die Spec nutzt beide und ergänzt je Name nur, was fehlt: am Abschnitt
  * „Sanitätsdienst“ die Vorgabe 6 h, eine überfällige Schicht des Sanitätszugs mit der neu
  * gebildeten „2. Rettungsstaffel“ als Ablöser und eine Schicht der Sanitätsgruppe UHS in der
  * Vorwarnzeit.
@@ -82,7 +82,7 @@ interface Raum {
   einheit_ids: number[];
 }
 
-/** Bereitstellungsraum der Übungslage (`src/demo/szenario.rs`, `BrVorlage`), aktiv ab Import. */
+/** Bereitstellungsraum der Übungslage (`crates/lifeline-fachmodule/src/demo/szenario.rs`, `BrVorlage`), aktiv ab Import. */
 const DEMO_BR = 'Parkplatz Stadion Nord';
 
 /** Drahtformat des Servers: UTC ohne Zonenkennung. */

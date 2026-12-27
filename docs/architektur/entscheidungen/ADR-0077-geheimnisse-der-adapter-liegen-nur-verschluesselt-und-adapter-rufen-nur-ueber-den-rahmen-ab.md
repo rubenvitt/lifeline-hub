@@ -4,7 +4,7 @@ titel: Geheimnisse der Adapter liegen nur verschlüsselt, Adapter rufen nur übe
 status: akzeptiert
 datum: 2026-11-21
 gilt_fuer:
-  - src/adapter/**
+  - crates/lifeline-fachmodule/src/adapter/**
   - src/routes/adapter.rs
 herleitung:
   - docs/superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md
@@ -45,16 +45,16 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'age::encrypt\(' src/adapter/geheimnis.rs
-verlange 'fn umschluesseln\(' src/adapter/lauf.rs
+verlange 'age::encrypt\(' crates/lifeline-fachmodule/src/adapter/geheimnis.rs
+verlange 'fn umschluesseln\(' crates/lifeline-fachmodule/src/adapter/lauf.rs
 verlange 'has_neues_ziel\(' src/routes/adapter.rs
 verbiete 'load_chiffrate|\.decrypt\(' 'src/routes/**/*.rs'
-verbiete 'Zweck::Adapter' 'src/**/*.rs' ':(exclude)src/adapter/ziel.rs' ':(exclude)src/ausgehend.rs'
-verlange 'redirect::Policy::none\(\)' src/adapter/ziel.rs
-verlange '\.no_proxy\(\)' src/adapter/ziel.rs
-verlange 'dns_resolver\(Arc::new\(WebhookResolver' src/adapter/ziel.rs
-verlange 'check_adapter_url\(url, self\.lan_erlaubt' src/adapter/ziel.rs
-verbiete 'tracing::[a-z]+!\(.*(wert|geheimnis|secret)' 'src/adapter/**/*.rs' src/routes/adapter.rs
+verbiete 'Zweck::Adapter' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/ziel.rs' ':(exclude)crates/lifeline-kern/src/ausgehend.rs'
+verlange 'redirect::Policy::none\(\)' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verlange '\.no_proxy\(\)' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verlange 'dns_resolver\(Arc::new\(WebhookResolver' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verlange 'check_adapter_url\(url, self\.lan_erlaubt' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verbiete 'tracing::[a-z]+!\(.*(wert|geheimnis|secret)' 'crates/lifeline-fachmodule/src/adapter/**/*.rs' src/routes/adapter.rs
 ```
 
 ## Kontext

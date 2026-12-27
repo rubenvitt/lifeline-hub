@@ -1,7 +1,7 @@
 import Foundation
 
 /// Ein offener Alarm an dieses Gerät, wie `GET /api/helper-devices/me/alarms` ihn liefert
-/// (`HelferGeraetAlarm` in src/helfer/alarm.rs, ADR-0176). Felder als Wire-Namen in camelCase;
+/// (`HelferGeraetAlarm` in crates/lifeline-fachmodule/src/helfer/alarm.rs, ADR-0176). Felder als Wire-Namen in camelCase;
 /// `HelferAlarm.decoder` übersetzt aus snake_case. Alarme liegen nur im Speicher.
 public struct HelferAlarm: Codable, Equatable, Hashable, Sendable, Identifiable {
     public let id: Int64

@@ -65,7 +65,7 @@ Aus 1215 Zeilen und rund 12 300 Wörtern (gemessen mit `wc`) werden 50 nummerier
 | A2 Was je Standort verschieden ist, gilt am Gerät (F:1958-1959) | bleibt | Größen, die mit der Person springen, kosten Treffer (HH5). | Licht, Größe und Helligkeit gelten für das Gerät. |
 | A3 Startmodul gilt je Einsatz (F:1960-1961) | bleibt | Alle beginnen am selben Ort; Paket 03 behält es als „Einstiegsmodul“. | |
 | A4 Fläche für einen Arbeitsplatz nur über Einstieg mit Adresse (F:1955-1958) | fällt | Geht in D2 auf: jedes Ding hat eine Adresse. | |
-| A5 Liste der je Person gespeicherten Werte (F:1961-1965) | wandert → Code | Der Text nennt zwei Schlüssel, der Code führt sieben (`src/benutzer_einstellungen/mod.rs:66-74`). | |
+| A5 Liste der je Person gespeicherten Werte (F:1961-1965) | wandert → Code | Der Text nennt zwei Schlüssel, der Code führt sieben (`crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs:66-74`). | |
 | A6 Rechte kommen nur vom Server (F:1966-1968) | bleibt | Verstecken ist kein Schutz (MP8). | Rechte setzt der Server; die Oberfläche begründet oder blendet aus. |
 | A7 Einstieg prüft die Freigabe seines Ziels, gesperrt sichtbar (F:1968-1970) | wandert → Adresse | Kennt der Sprung sein Ziel, sperrt er sich selbst und nennt den Grund. | |
 | A8 Rahmen fängt gesperrte Adressen ab und wartet beim Start auf die Freigaben (F:1970-1975) | wandert → Rahmen, Zustand | Muss an einer Stelle sitzen, sonst vergisst es eine Seite. | |

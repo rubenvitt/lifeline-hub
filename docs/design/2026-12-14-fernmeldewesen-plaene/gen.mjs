@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Erzeugt die Zeichenflächen des Entwurfs LLH-2309 (Funkplan, Fernmeldeskizze, Kommunikationsplan)
 // als .dc.html. Farben aus ../design-system/project/tokens.json (Nacht/Tag). Daten sind die der
-// Übungslage Starkregen Musterstadt (src/demo/szenario.rs), ergänzt, wo das Bild eine Lücke zeigt.
+// Übungslage Starkregen Musterstadt (crates/lifeline-fachmodule/src/demo/szenario.rs), ergänzt, wo das Bild eine Lücke zeigt.
 // Aufruf: node gen.mjs  (schreibt nach project/).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

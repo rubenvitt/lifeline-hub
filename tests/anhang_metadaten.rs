@@ -3,7 +3,7 @@
 //! ausgeliefert; das Original bleibt gespeichert und ist nur für Einsatzleitung und System-Admin
 //! der Einsatz-Org abrufbar, jeweils mit ETB-Vermerk. Dazu der Guard, dass nur `routes/support.rs` Anhang-Bytes ausliefert.
 //!
-//! Die Bereinigung je Format prüfen die Unit-Tests in `src/anhang/metadaten/`; hier steht, dass
+//! Die Bereinigung je Format prüfen die Unit-Tests in `crates/lifeline-fachmodule/src/anhang/metadaten/`; hier steht, dass
 //! die Routen sie anwenden.
 
 use axum::body::{to_bytes, Body};
@@ -688,16 +688,23 @@ fn rs_dateien(verzeichnis: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) 
 }
 
 /// Erlaubte Stellen für `laden_bytes`: die Definition samt Tests (`anhang/repo.rs`), der eine
-/// Aufrufer (`routes/support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo.
+/// Aufrufer (`routen_support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo.
 fn verbotene_aufrufer(wurzel: &std::path::Path) -> Vec<String> {
     let erlaubt = [
-        "src/anhang/repo.rs",
-        "src/routes/support.rs",
-        "src/karte_hintergrundbild/repo.rs",
+        "crates/lifeline-fachmodule/src/anhang/repo.rs",
+        "crates/lifeline-fachmodule/src/routen_support.rs",
+        "crates/lifeline-fachmodule/src/karte_hintergrundbild/repo.rs",
         "src/routes/karte_hintergrundbild.rs",
     ];
     let mut dateien = Vec::new();
-    rs_dateien(&wurzel.join("src"), &mut dateien);
+    // Der Selbsttest unten baut nur einen Teil der Wurzeln nach; dass jede da ist, prüft der Kern
+    // (`quellwurzeln::tests::liste_deckt_die_fassade`).
+    for w in lifeline_kern::quellwurzeln::liste() {
+        let d = wurzel.join(w);
+        if d.is_dir() {
+            rs_dateien(&d, &mut dateien);
+        }
+    }
     let mut treffer = Vec::new();
     for d in dateien {
         let rel = d
@@ -741,8 +748,10 @@ fn guard_wird_bei_einem_zweiten_aufrufer_rot() {
         "let (_, _, d) = crate::anhang::repo::laden_bytes(&pool, id).await?;\n",
     )
     .unwrap();
+    let fach = tmp.path().join("crates/lifeline-fachmodule/src");
+    std::fs::create_dir_all(&fach).unwrap();
     std::fs::write(
-        src.join("support.rs"),
+        fach.join("routen_support.rs"),
         "anhang::repo::laden_bytes(pool, id)\n",
     )
     .unwrap();

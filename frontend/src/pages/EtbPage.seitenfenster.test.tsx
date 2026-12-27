@@ -25,7 +25,7 @@ vi.mock('../components/Markdown', () => ({
  * Das Seitenfenster der ETB-Zeitachse (LFH-947, Spec `etb-zeitachse-fenster`).
  *
  * Der Server ist ein Tagebuch mit {@link GESAMT} Einträgen; Kennung = laufende Nummer. Er
- * beantwortet beide Cursor wie `src/etb/repo.rs::abfrage`. Ziel `?eintrag=50` liegt 12 Seiten
+ * beantwortet beide Cursor wie `crates/lifeline-fachmodule/src/etb/repo.rs::abfrage`. Ziel `?eintrag=50` liegt 12 Seiten
  * tief, mehr als das Fenster hält.
  */
 const GESAMT = 1200;

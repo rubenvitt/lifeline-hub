@@ -17,12 +17,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Die eine Stelle, an der ein Client gebaut und die Kennung gesetzt wird.
-const ZENTRALE: &str = "src/ausgehend.rs";
+const ZENTRALE: &str = "crates/lifeline-kern/src/ausgehend.rs";
 
 /// Fundstellen, die kein HTTP-Client sind, je Datei und Code (LLH-2094): der Matrix-Client des
 /// SDK baut selbst keinen, er bekommt den `reqwest::Client` aus `adapter::ziel` (`http_client`).
-const KEIN_HTTP_CLIENT: &[(&str, &str)] =
-    &[("src/adapter/matrix.rs", "matrix_sdk::Client::builder()")];
+const KEIN_HTTP_CLIENT: &[(&str, &str)] = &[(
+    "crates/lifeline-fachmodule/src/adapter/matrix.rs",
+    "matrix_sdk::Client::builder()",
+)];
 
 /// Sammelt rekursiv alle `.rs`-Dateien unter `dir`.
 fn rust_dateien(dir: &Path, aus: &mut Vec<PathBuf>) {
@@ -124,7 +126,9 @@ fn zeichenliteral_ende(quelle: &str, pos: usize) -> usize {
 fn src_dateien() -> Vec<(String, String)> {
     let wurzel = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut dateien = Vec::new();
-    rust_dateien(&wurzel.join("src"), &mut dateien);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rust_dateien(&wurzel.join(w), &mut dateien);
+    }
     dateien.sort();
     assert!(dateien.len() > 100, "src/ nicht gefunden");
     dateien
@@ -222,7 +226,7 @@ fn no_proxy_nimmt_die_aussennetz_sperre_wieder_auf() {
 #[test]
 fn zentrale_setzt_die_kennung() {
     let quelle = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(ZENTRALE))
-        .expect("src/ausgehend.rs lesbar");
+        .expect("crates/lifeline-kern/src/ausgehend.rs lesbar");
     let produktiv = ohne_testmodule(&quelle);
     assert!(
         produktiv.contains("reqwest::Client::builder().user_agent(user_agent(zweck))"),

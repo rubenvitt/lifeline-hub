@@ -668,12 +668,10 @@ schritt_15() {
   # Paketzuschnitt wie Schritt 4, NICHT `-p lifeline-hub`: Cargo vereinigt die Features der
   # Abhängigkeiten über die gewählten Pakete; ohne die übrigen Mitglieder baute es rund 120
   # Abhängigkeiten ein zweites Mal. So baut es nur das eigene Crate neu.
-  # Erst bauen, dann zwei Läufe: der Filter `dev::` gälte sonst auch für `dev_present`, dessen
-  # Testnamen ihn nicht tragen. Ein Test hinter `dev-seeds` gehört deshalb nach `src/dev/` oder
-  # `tests/dev_present.rs`. Gebaut wird in zwei Aufrufen, erst Bibliothek, Binary und
-  # `dev_present`, dann die Unit-Tests: In einem Aufruf liefen Bibliothek (bis 7 GB) und
-  # Unit-Test-Bau (bis 11 GB) parallel, in der CI blieben so unter 900 MB Speicher frei
-  # (LLH-2164, wie Schritt 4).
+  # Gebaut werden nur Bibliothek, Binary und `dev_present`, nicht die Unit-Tests der Bibliothek:
+  # Deren Bau ist ein einziger rustc-Prozess und stieg in der CI bis 14,9 GB (LLH-2692), für
+  # zwölf Tests unter `src/dev/`. Die stehen deshalb in `tests/dev_present.rs` (Modul `seed`),
+  # und `src/dev/` hat keine Unit-Tests: Schritt 4 baut ohne Feature und sähe sie nie.
   bauziel_pruefen "$ROOT"
   # Der Bau für `dev_present` legt das Backend-Binary MIT Feature nach `target/debug/lifeline-hub`,
   # wo Schritt 7 und ein alleinstehendes `pnpm e2e` es suchen. Dieses Binary seedet beim Start
@@ -683,17 +681,23 @@ schritt_15() {
   # Falle gilt der Subshell, in der lib/schritte.sh jeden Schritt fährt.
   trap 'ohne_dev_env cargo test --workspace --exclude lifeline-desktop --test dev_absent --no-run' EXIT
   local auswahl=(--workspace --exclude lifeline-desktop --features lifeline-hub/dev-seeds)
-  ohne_dev_env cargo test "${auswahl[@]}" --test dev_present --bin lifeline-hub --no-run
-  ohne_dev_env cargo test "${auswahl[@]}" --lib --no-run
-  # Ein Filter, der nichts trifft, meldet grün: nach einem Umbenennen von `src/dev/` liefe der
-  # Schritt mit null Tests weiter. Deshalb vorher zählen.
-  local anzahl
-  anzahl="$(ohne_dev_env cargo test "${auswahl[@]}" --lib dev:: -- --list 2> /dev/null | grep -c ': test$' || true)"
-  if [ "$anzahl" -lt 1 ]; then
-    echo "FEHLER: Der Filter 'dev::' trifft in der Bibliothek keinen Test (Dev-Seed verschoben?)." >&2
+  local unit_tests
+  unit_tests="$(grep -rlE '#\[(cfg\(test\)|test\]|tokio::test)' "$ROOT/src/dev" 2> /dev/null || true)"
+  if [ -n "$unit_tests" ]; then
+    echo "FEHLER: Unit-Tests unter src/dev/ laufen nie (Schritt 4 baut ohne dev-seeds, Schritt 15" >&2
+    echo "        baut keine Unit-Tests). Bitte nach tests/dev_present.rs verschieben:" >&2
+    sed 's/^/        /' <<< "$unit_tests" >&2
     return 1
   fi
-  ohne_dev_env cargo test "${auswahl[@]}" --lib dev::
+  ohne_dev_env cargo test "${auswahl[@]}" --test dev_present --bin lifeline-hub --no-run
+  # Läuft `dev_present` mit null Tests (Feature umbenannt, `#![cfg]` falsch), meldete er grün.
+  # Deshalb vorher die Seed-Tests zählen.
+  local anzahl
+  anzahl="$(ohne_dev_env cargo test "${auswahl[@]}" --test dev_present -- --list 2> /dev/null | grep -c '^seed::.*: test$' || true)"
+  if [ "$anzahl" -lt 1 ]; then
+    echo "FEHLER: tests/dev_present.rs enthält mit dev-seeds keinen Test im Modul seed." >&2
+    return 1
+  fi
   ohne_dev_env cargo test "${auswahl[@]}" --test dev_present --bin lifeline-hub
 }
 
@@ -813,7 +817,7 @@ schritt_21() {
   # Erzeugt beide Dateien neu und vergleicht sie mit dem Repo (scripts/design/tokens-nativ.mjs):
   # ein geänderter Token der Oberfläche, dessen native Ausgabe niemand nachzieht, wird rot.
   "$ROOT/scripts/check-design-tokens-nativ.sh"
-  # Die Verfahren der geführten Vorsichtung (LLH-2449) aus src/helfer/vorsichtung.json, gleiches Muster.
+  # Die Verfahren der geführten Vorsichtung (LLH-2449) aus crates/lifeline-fachmodule/src/helfer/vorsichtung.json, gleiches Muster.
   "$ROOT/scripts/check-vorsichtung-nativ.sh"
 }
 

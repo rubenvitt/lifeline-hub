@@ -4,8 +4,8 @@ titel: Eine Instanz signiert ihre Adressen in der LAN-Ankündigung, das Neuaufl�
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - src/instanz/entdeckung.rs
-  - src/instanz/melden.rs
+  - crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+  - crates/lifeline-fachmodule/src/instanz/melden.rs
 herleitung:
   - docs/superpowers/specs/2026-12-02-4r61una7-lan-ankuendigung-signiert-design.md
   - LLH-2341 (Entwurf mit Ruben am 02.12.2026 abgestimmt)
@@ -34,13 +34,13 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'const NACHRICHT_PRAEFIX: &str = "lifeline-ankuendigung/1"' src/instanz/entdeckung.rs
-verlange 'pub fn txt_signiert' src/instanz/entdeckung.rs
-verlange 'fn naechster_zeitpunkt' src/instanz/entdeckung.rs
-verlange 'signiert\.retain\(\|\(_, g\)\| &g\.pk == schluessel\)' src/instanz/entdeckung.rs
-verlange 'let Some\(g\) = bekannt\.nimm\(g, vorrang\)' src/instanz/entdeckung.rs
-verlange 'suche_kennung\(' src/instanz/melden.rs
-verbiete 'UHR_TOLERANZ_S' src/instanz/entdeckung.rs
+verlange 'const NACHRICHT_PRAEFIX: &str = "lifeline-ankuendigung/1"' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'pub fn txt_signiert' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'fn naechster_zeitpunkt' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'signiert\.retain\(\|\(_, g\)\| &g\.pk == schluessel\)' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'let Some\(g\) = bekannt\.nimm\(g, vorrang\)' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'suche_kennung\(' crates/lifeline-fachmodule/src/instanz/melden.rs
+verbiete 'UHR_TOLERANZ_S' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
 ```
 
 ## Kontext

@@ -4,8 +4,8 @@ titel: Ein Helfergerät sendet Sichtungen auch an einen Einsatz, den ein ELW fü
 status: akzeptiert
 datum: 2026-12-17
 gilt_fuer:
-  - src/helfer/sichtung.rs
-  - src/helfer/vermittlung/sichtung.rs
+  - crates/lifeline-fachmodule/src/helfer/sichtung.rs
+  - crates/lifeline-fachmodule/src/helfer/vermittlung/sichtung.rs
   - src/routes/helfer_geraet.rs
   - src/routes/helfer.rs
   - migrations/0422_helfer_sichtung.sql
@@ -52,12 +52,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub async fn uebernehmen_tx' 'src/helfer/sichtung.rs'
-verlange 'pub fn pruefe_vermittelt' 'src/helfer/sichtung.rs'
-verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'src/helfer/geraet.rs'
-verlange 'scrub\("herkunft_name"' 'src/einsatz/schwaerzung_registry.rs'
-verlange 'helfer_sichtung_ausgang' 'src/instanz/spiegel/art.rs'
-verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon|kennung)' 'src/helfer/sichtung.rs' 'src/helfer/vermittlung/sichtung.rs'
+verlange 'pub async fn uebernehmen_tx' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
+verlange 'pub fn pruefe_vermittelt' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
+verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'crates/lifeline-fachmodule/src/helfer/geraet.rs'
+verlange 'scrub\("herkunft_name"' 'crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs'
+verlange 'helfer_sichtung_ausgang' 'crates/lifeline-fachmodule/src/instanz/spiegel/art.rs'
+verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon|kennung)' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs' 'crates/lifeline-fachmodule/src/helfer/vermittlung/sichtung.rs'
 ```
 
 ## Kontext

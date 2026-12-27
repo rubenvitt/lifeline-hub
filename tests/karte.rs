@@ -2873,7 +2873,7 @@ async fn kachel(app: &axum::Router, uri: &str) -> (StatusCode, Vec<u8>) {
 
 // Zwei bereite Regionen, verschränkt abgefragt wie MapLibre mit zwei Vector-Sources: jede liefert
 // ihre eigene Kachel. (Dass jede Datei dabei nur einmal geöffnet wird, belegt der Unit-Test
-// `abwechselnder_abruf_oeffnet_jede_datei_einmal` in `src/karte/mbtiles.rs`.)
+// `abwechselnder_abruf_oeffnet_jede_datei_einmal` in `crates/lifeline-fachmodule/src/karte/mbtiles.rs`.)
 #[tokio::test]
 async fn zwei_regionen_verschraenkt_liefern_je_ihre_kachel() {
     let pool = pool().await;

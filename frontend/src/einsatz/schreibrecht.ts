@@ -41,7 +41,7 @@ import { modulRecht, type EinsatzRecht, type RechtSchluessel } from './rechte';
  * Norm: `aktiv && !spiegel && Recht`. Die System-Rolle Admin schreibt in Modulen nur mit Recht aus
  * einer Mitgliedschaft, wie der Server (`EinsatzSchreibzugriff`, LFH-1118); ohne sie bleiben ihm
  * nur die Verwaltungswege der eigenen Org (`darfEinsatzVerwalten`, `darfModuleVerwalten`). Reine
- * UI-Schranke; die verbindliche Autorisierung erzwingt das Backend (`src/einsatz/kontext.rs`).
+ * UI-Schranke; die verbindliche Autorisierung erzwingt das Backend (`crates/lifeline-fachmodule/src/einsatz/kontext.rs`).
  */
 
 /** Nur die Rechte des Einsatzkopfs. `meine_rechte` darf fehlen (ein älterer Einsatzkopf aus dem
@@ -292,7 +292,7 @@ export function darfModuleVerwalten(
 
 /**
  * Frist zum Wiederöffnen in Stunden (LLH-1814, Spec `einsatz-abschluss`): gleich der Schonfrist
- * des Servers (`NACHLAUF_STUNDEN` in `src/einsatz/berechtigung.rs`, gepinnt in
+ * des Servers (`NACHLAUF_STUNDEN` in `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs`, gepinnt in
  * `schreibrecht.test.ts`). Der Server bleibt die Wahrheit; die Zahl lässt nur den Knopf rechtzeitig
  * verschwinden.
  */

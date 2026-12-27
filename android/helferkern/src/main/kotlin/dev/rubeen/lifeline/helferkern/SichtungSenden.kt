@@ -14,7 +14,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 // „An Hub senden“ (Zunder LLH-2447, Entwurf LLH-2443 E6, E8, E9, E13–E16; Server: ADR-0156,
-// `src/helfer/sichtung.rs`; an einen Einsatz, den ein ELW führt, über den Hub: LLH-2450, ADR-0184).
+// `crates/lifeline-fachmodule/src/helfer/sichtung.rs`; an einen Einsatz, den ein ELW führt, über den Hub: LLH-2450, ADR-0184).
 // Die Sichtungslage merkt sich den Einsatz, an den sie geht, und je
 // Patient die Quittung des Hubs; gesendet werden nur offene Patienten. Gemeinsame Fälle:
 // `src-tauri/faelle/helfer-sichtung.json` (`sendung`, `antwort_sendung`, `frist_verbunden`, `ziele`);

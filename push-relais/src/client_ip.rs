@@ -29,7 +29,7 @@ const X_FORWARDED_FOR: &str = "x-forwarded-for";
 ///   anhängt; alles links davon kann der Client selbst mitschicken. Mehrere Headerzeilen gelten
 ///   als eine Liste, der Eintrag ist also der letzte der letzten Zeile (HAProxy, LLH-2209).
 ///   Fehlt er oder ist er unlesbar, die Gegenstelle.
-/// - [`ClientIpSource::TrustedProxies`]: wie `src/extract.rs::client_ip` im Hauptpaket
+/// - [`ClientIpSource::TrustedProxies`]: wie `crates/lifeline-kern/src/extract.rs::client_ip` im Hauptpaket
 ///   (LFH-604, Zwilling; beide gleich halten). Liegt die Gegenstelle nicht in `proxies`, gilt
 ///   sie selbst. Sonst wird `X-Forwarded-For` von rechts gelesen: jeder Proxy hängt an, von wem
 ///   er die Anfrage bekam. Einträge aus `proxies` werden übersprungen, solange kein CDN-Eintrag

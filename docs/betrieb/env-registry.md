@@ -1,6 +1,6 @@
 # Betrieb: Umgebungsvariablen
 
-Alle Schalter des Backends laufen über die zentrale clap-`Config` (`src/config.rs`).
+Alle Schalter des Backends laufen über die zentrale clap-`Config` (`crates/lifeline-fachmodule/src/config.rs`).
 Die **vollständige, immer aktuelle Liste** liefert deshalb das Binary selbst:
 
 ```bash
@@ -13,7 +13,7 @@ Schaden angerichtet hat.
 
 ## Regel
 
-**Konfiguration wird ausschließlich in `src/config.rs` aus der Umgebung gelesen.**
+**Konfiguration wird ausschließlich in `crates/lifeline-fachmodule/src/config.rs` aus der Umgebung gelesen.**
 Kein Modul greift per `std::env::var` direkt zu — das erzwingt
 `tests/env_config_guard.rs`.
 
@@ -69,7 +69,7 @@ Was der Server nach draußen über sich sagt:
 
 | Variable | Flag | Wirkung |
 |---|---|---|
-| `LIFELINE_BETREIBER_KONTAKT` | `--betreiber-kontakt` | Kontakt des Betreibers (z. B. `betrieb@example.org`), angehängt an die Kennung jedes ausgehenden Abrufs: `LifelineHub-Geocoder/<Version> (+https://github.com/rubenvitt/lifeline-hub; betrieb@example.org)` (LLH-1547, `src/ausgehend.rs`). **Empfohlen, sobald die Ortssuche den öffentlichen Nominatim nutzt** (keine eigene Geocoder-URL der Organisation; mit dem Beta-Geocoder des Projekts, [`geocoder.md`](geocoder.md), nicht nötig): dessen Nutzungsregeln verlangen eine erreichbare Kennung, und ohne Kontakt teilen sich alle Installationen eine, sodass eine Sperre alle trifft. Der Kontakt geht an jeden angefragten Dienst (Kartenquellen, Fachebenen, OIDC, Push-Dienste, gekoppelte Instanzen, Leckdienst für Passwörter); darum eine Funktionsadresse, keine persönliche. Ohne Angabe nur Projektadresse und Softwarestand; ASCII ohne Klammern und Semikolon, höchstens 200 Zeichen, sonst bricht der Start ab. |
+| `LIFELINE_BETREIBER_KONTAKT` | `--betreiber-kontakt` | Kontakt des Betreibers (z. B. `betrieb@example.org`), angehängt an die Kennung jedes ausgehenden Abrufs: `LifelineHub-Geocoder/<Version> (+https://github.com/rubenvitt/lifeline-hub; betrieb@example.org)` (LLH-1547, `crates/lifeline-kern/src/ausgehend.rs`). **Empfohlen, sobald die Ortssuche den öffentlichen Nominatim nutzt** (keine eigene Geocoder-URL der Organisation; mit dem Beta-Geocoder des Projekts, [`geocoder.md`](geocoder.md), nicht nötig): dessen Nutzungsregeln verlangen eine erreichbare Kennung, und ohne Kontakt teilen sich alle Installationen eine, sodass eine Sperre alle trifft. Der Kontakt geht an jeden angefragten Dienst (Kartenquellen, Fachebenen, OIDC, Push-Dienste, gekoppelte Instanzen, Leckdienst für Passwörter); darum eine Funktionsadresse, keine persönliche. Ohne Angabe nur Projektadresse und Softwarestand; ASCII ohne Klammern und Semikolon, höchstens 200 Zeichen, sonst bricht der Start ab. |
 
 Geheimnisse, die nie ins Log dürfen (im `Debug` maskiert):
 `LIFELINE_ADMIN_PASSWORD`, `LIFELINE_KARTEN_SERVICE_TOKEN`,

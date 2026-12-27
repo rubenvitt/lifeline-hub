@@ -39,7 +39,7 @@ export const OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz';
 /** Kopf, mit dem jede schreibende Anfrage den Benutzer nennt, den dieser Tab anzeigt (LFH-387).
  *  Das Session-Cookie gilt originweit; meldet sich in einem anderen Tab jemand anderes an,
  *  lehnt der Server Schreibanfragen dieses Tabs mit 412 ab, statt sie still unter der fremden
- *  Sitzung auszuführen (`CurrentUser`-Extractor, `src/auth/session.rs`). */
+ *  Sitzung auszuführen (`CurrentUser`-Extractor, `crates/lifeline-fachmodule/src/auth/session.rs`). */
 export const ERWARTETER_BENUTZER_HEADER = 'X-Erwarteter-Benutzer-Id';
 
 /** Der Benutzer, den dieser Tab anzeigt. Gesetzt vom `AuthProvider`, und zwar synchron an
@@ -146,7 +146,7 @@ export class ApiError extends Error {
 }
 
 /** `grund` des 404 der Zeilen-Route: die Person steht in keiner Liste dieser Sitzung
- *  (`src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
+ *  (`crates/lifeline-kern/src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
 export const GRUND_NICHT_IN_LISTE = 'nicht_in_liste';
 
 /** Jede Art des Wire-Enums `ZeilenArt`; der `Record` macht eine neue Art hier zur Pflicht. */
@@ -235,7 +235,7 @@ export function istKonflikt(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409;
 }
 
-/** `grund` der Einsatz-Lesesperre (403, `src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
+/** `grund` der Einsatz-Lesesperre (403, `crates/lifeline-kern/src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
  *  noch höhere Berechtigung. Ein 403 ohne `grund` gilt im Client wie dieser. */
 export const GRUND_KEIN_MITGLIED = 'kein_mitglied';
 /** `grund` der Einsatz-Lesesperre: Mitglied ohne Einsatzleitung nach der Nachlauffrist. */
@@ -243,12 +243,12 @@ export const GRUND_NACHLAUF_ABGELAUFEN = 'nachlauf_abgelaufen';
 /** `grund` der Einsatz-Lesesperre: Löschvermerk oder abgelaufene Aufbewahrungsfrist. */
 export const GRUND_NICHT_MEHR_LESBAR = 'nicht_mehr_lesbar';
 
-/** `grund` des Sperrkonflikts (409, `src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
+/** `grund` des Sperrkonflikts (409, `crates/lifeline-kern/src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
 export const GRUND_VERALTET = 'veraltet';
 
 /**
  * `grund` des 409 beim Deaktivieren eines Kontos, das als letzte aktive Person laufender Einsätze
- * den Zugriff verwalten darf (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
+ * den Zugriff verwalten darf (`crates/lifeline-kern/src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
  * nach dem Recht `incident:members`, der Wire-Name bleibt).
  */
 export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
@@ -282,7 +282,7 @@ function betroffeneEinsaetze(roh: unknown): BetroffenerEinsatz[] {
 
 /**
  * `grund` des 409 beim Löschen einer eigenen Einsatzrolle, die in laufenden Einsätzen vergeben ist
- * (`src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
+ * (`crates/lifeline-kern/src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
  */
 export const GRUND_ROLLE_VERGEBEN = 'rolle_vergeben';
 
@@ -470,7 +470,7 @@ export async function apiDateiMitName(
 
 /**
  * So lange darf ein Download ohne neue Portion bleiben (LLH-2342). Gleich der Leerlauf-Frist des
- * Servers (`LEERLAUF_FRIST` in `src/transfer.rs`): solange der Server liefert, bricht der Client
+ * Servers (`LEERLAUF_FRIST` in `crates/lifeline-fachmodule/src/transfer.rs`): solange der Server liefert, bricht der Client
  * nicht ab; über eine schwache Funkstrecke dauern 25 MiB gut 17 min.
  */
 export const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
@@ -627,7 +627,7 @@ export interface UploadMitFortschrittOptionen extends UploadOptionen {
 
 /**
  * So lange darf ein Upload beim Senden ohne neues Byte bleiben (LLH-2221). Gleich dem
- * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `src/transfer.rs`): der Client ist nie
+ * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `crates/lifeline-fachmodule/src/transfer.rs`): der Client ist nie
  * strenger als der Server, über den Mindestdurchsatz entscheidet allein der Server (408).
  */
 export const UPLOAD_STALL_TIMEOUT_MS = 60_000;

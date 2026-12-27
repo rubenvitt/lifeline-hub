@@ -2,7 +2,7 @@
 titel: Zeiten und Kürzel
 gruppen: [alle]
 reihenfolge: 90
-quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx, frontend/src/fuehrung/sachgebiete.ts, frontend/src/components/schreibweiseVarianten.ts, src/zeitstellen.rs, src/ausgang/nachricht.rs]
+quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx, frontend/src/fuehrung/sachgebiete.ts, frontend/src/components/schreibweiseVarianten.ts, crates/lifeline-fachmodule/src/zeitstellen.rs, crates/lifeline-fachmodule/src/ausgang/nachricht.rs]
 ---
 
 ## Überblick

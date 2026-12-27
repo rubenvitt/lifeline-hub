@@ -37,6 +37,7 @@ use super::lagemonitor::{
 use super::leitung_freigabe::{
     etb_vermerken, fordere_freigabe_moeglich, im_tx_aktiv, SpiegelEintrag,
 };
+pub(crate) use crate::lagebild_extern::freigabe::load_freigabestufe;
 
 /// Version des Drahtformats (`/v1`). Neue Felder kommen nur hinzu; wer eines entfernt oder
 /// umdeutet, erhöht die Version.
@@ -320,23 +321,6 @@ fn uebertragen(stufe: Option<Freigabestufe>, feld: &str) -> bool {
         None => false,
         Some(s) => kategorien(feld).into_iter().all(|k| s.liefert(k)),
     }
-}
-
-/// Die Freigabestufe, mit der diese Instanz den Einsatz hält. Sie gilt nur am Spiegel; geführt
-/// liegt hier alles (design.md D5). `None`: eine Stufe, die diese Fassung nicht kennt.
-pub(crate) async fn load_freigabestufe(
-    pool: &sqlx::SqlitePool,
-    einsatz_id: i64,
-) -> Result<Option<Freigabestufe>, AppError> {
-    let stufe_spiegel: Option<String> =
-        sqlx::query_scalar("SELECT freigabestufe FROM einsatz_spiegel WHERE einsatz_id = ?")
-            .bind(einsatz_id)
-            .fetch_optional(pool)
-            .await?;
-    Ok(match &stufe_spiegel {
-        Some(s) => Freigabestufe::parse(s),
-        None => Some(Freigabestufe::Alles),
-    })
 }
 
 /// GET /api/external/v1/situation-picture — das Lagebild des Links. Ohne wirksamen Schlüssel 401.

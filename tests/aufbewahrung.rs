@@ -719,7 +719,7 @@ fn fremde_archivpfade(app_rs: &str, erkannt: usize, weitere: &[(String, String)]
         // Die Ausnahmeliste der Zulassung nennt Pfade, sie legt keine Route an (LLH-1494:
         // Archiv-Download mit Download-Grenze); `tests/zulassung_guard.rs` gleicht sie mit den
         // Routen ab.
-        if datei.ends_with("src/zulassung.rs") {
+        if datei.ends_with("crates/lifeline-fachmodule/src/zulassung.rs") {
             continue;
         }
         if literale(inhalt) > 0 {
@@ -750,7 +750,9 @@ fn weitere_quellen() -> Vec<(String, String)> {
         }
     }
     let mut aus = Vec::new();
-    sammeln(std::path::Path::new("src"), &mut aus);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        sammeln(std::path::Path::new(&w), &mut aus);
+    }
     aus
 }
 
@@ -860,7 +862,8 @@ fn pruefe_suche_liest_nur(routen_rs: &str, suche_rs: &str) -> Vec<String> {
 fn archiv_namensraum_nur_lesend_und_admin() {
     let app_rs = std::fs::read_to_string("src/app.rs").unwrap();
     let routen_rs = std::fs::read_to_string("src/routes/aufbewahrung.rs").unwrap();
-    let suche_rs = std::fs::read_to_string("src/aufbewahrung/suche.rs").unwrap();
+    let suche_rs =
+        std::fs::read_to_string("crates/lifeline-fachmodule/src/aufbewahrung/suche.rs").unwrap();
     let routen = archivrouten(&app_rs);
     assert_eq!(routen.len(), 8, "acht Archivpfade erwartet: {routen:?}");
     assert_eq!(
@@ -904,7 +907,8 @@ fn guard_erkennt_zusaetzlichen_schreibweg_und_current_user() {
     );
 
     // LFH-751: eine schreibende Suche fällt auf.
-    let suche_rs = std::fs::read_to_string("src/aufbewahrung/suche.rs").unwrap();
+    let suche_rs =
+        std::fs::read_to_string("crates/lifeline-fachmodule/src/aufbewahrung/suche.rs").unwrap();
     assert!(pruefe_suche_liest_nur(&routen_rs, &suche_rs).is_empty());
     let schreibend = suche_rs.replacen(
         "pub async fn personensuche(",

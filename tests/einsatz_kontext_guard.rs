@@ -32,7 +32,7 @@ use std::fs;
 const DEFERRED_MODULE: &[&str] = &[];
 
 /// Extractor-Typen, die ein Gate strukturell erzwingen (LFH-230). Sie entscheiden seit LLH-2282
-/// über Einzelrechte (`src/einsatz/recht.rs`), nie über den Rollennamen. Neue Variante
+/// über Einzelrechte (`crates/lifeline-fachmodule/src/einsatz/recht.rs`), nie über den Rollennamen. Neue Variante
 /// (z. B. `EinsatzEinsatzleitung`) beim Einführen hier ergänzen.
 const SANKTIONIERTE_GATES: &[&str] = &[
     "EinsatzLesezugriff",
@@ -143,7 +143,7 @@ const ERFASSUNGS_HANDLER: &[(&str, &str)] = &[
 /// Die Gate-Typen des Erfassens; nur an [`ERFASSUNGS_HANDLER`].
 const ERFASSUNGS_GATES: &[&str] = &["EinsatzErfassungszugriff", "EinsatzErfassungsfreigabe"];
 
-/// Die Recht-Marker (`RechtMarker`) aus `src/einsatz/recht.rs` (LLH-2282, Entwurf §5): der erste
+/// Die Recht-Marker (`RechtMarker`) aus `crates/lifeline-fachmodule/src/einsatz/recht.rs` (LLH-2282, Entwurf §5): der erste
 /// Typparameter von `EinsatzLeitungszugriff<R, M>` muss einer dieser Namen sein, der zweite ist der
 /// Modul-Marker (ohne ihn `OhneModul`).
 const RECHT_MARKER: &[(&str, EinsatzRecht)] = lifeline_hub::einsatz::recht::RECHT_MARKER;
@@ -419,7 +419,10 @@ fn argumente_ab(quelle: &str, open: usize) -> &str {
 /// Liest die Argumentliste von `fn {handler}(` in `src/routes/{modul}.rs` und
 /// klassifiziert das Einsatz-Gate.
 fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
+    // Ein Routenmodul, das das Fach-Crate weitergibt (`routes::lagemonitor`, LLH-2698), liegt
+    // dort an der Wurzel.
     let quelle = fs::read_to_string(format!("src/routes/{modul}.rs"))
+        .or_else(|_| fs::read_to_string(format!("crates/lifeline-fachmodule/src/{modul}.rs")))
         .unwrap_or_else(|_| panic!("src/routes/{modul}.rs lesbar"));
     let nadel = format!("fn {handler}(");
     let pos = quelle
@@ -792,7 +795,9 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
 #[test]
 fn kein_alias_oder_wrapper_eines_gate_typs() {
     let mut pfade = Vec::new();
-    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rs_dateien(std::path::Path::new(&w), &mut pfade);
+    }
     let mut verstoesse = Vec::new();
     for pfad in pfade {
         let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
@@ -866,18 +871,22 @@ fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
 /// LLH-2282: Ein Querweg, der in einem anderen Modul schreibt oder erfasst, verlangt dort das
 /// Recht seines Wegs (`fordere_schreibzugriff`, `fordere_erfassungszugriff`,
 /// `fordere_zielmodul_schreiben`, `fordere_zielmodul_erfassen`). Die Aufrufe, die nur die
-/// Freigabe prüfen, stehen außerhalb von `src/einsatz/kontext.rs` (dort bauen sie die Gates)
-/// und `src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
+/// Freigabe prüfen, stehen außerhalb von `crates/lifeline-fachmodule/src/einsatz/kontext.rs` (dort bauen sie die Gates)
+/// und `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
 /// darüber. Ein neuer Aufruf ohne den Kommentar bricht den Test: erst entscheiden, ob der Weg
 /// liest, erfasst oder schreibt.
 #[test]
 fn freigabe_ohne_recht_nur_auf_lesewegen() {
     let mut pfade = Vec::new();
-    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rs_dateien(std::path::Path::new(&w), &mut pfade);
+    }
     let mut ohne = Vec::new();
     for pfad in pfade {
         let rel = pfad.to_string_lossy().replace('\\', "/");
-        if rel == "src/einsatz/kontext.rs" || rel == "src/einsatz/berechtigung.rs" {
+        if rel == "crates/lifeline-fachmodule/src/einsatz/kontext.rs"
+            || rel == "crates/lifeline-fachmodule/src/einsatz/berechtigung.rs"
+        {
             continue;
         }
         let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");

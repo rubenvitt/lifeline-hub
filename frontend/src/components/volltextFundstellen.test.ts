@@ -8,7 +8,7 @@ function markiert(text: string, suche: string): string[] {
 
 /**
  * LFH-1056: Die Markierung zeigt, was der Server gefunden hat. Die Phrasenbildung spiegelt
- * `fts_query` (`src/etb/repo.rs`), die Faltung den FTS5-Tokenizer `unicode61`.
+ * `fts_query` (`crates/lifeline-fachmodule/src/etb/repo.rs`), die Faltung den FTS5-Tokenizer `unicode61`.
  */
 describe('suchphrasen spiegelt fts_query (fts_query_setzt_praefix_je_wort)', () => {
   it('jedes Wort wird eine Phrase', () => {

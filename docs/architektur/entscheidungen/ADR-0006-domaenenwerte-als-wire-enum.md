@@ -32,8 +32,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^macro_rules! wire_enum' src/wire_enum.rs
-verbiete 'fn as_str\(' 'src/**/*.rs' ':(exclude)src/wire_enum.rs'
+verlange '^macro_rules! __wire_enum' crates/lifeline-kern/src/wire_enum.rs
+verbiete 'fn as_str\(' 'src/**/*.rs' ':(exclude)crates/lifeline-kern/src/wire_enum.rs'
 verlange 'Inventar-Guard' tests/enum_wire_kontrakt.rs
 # Bestand ohne Makro darf nur schrumpfen.
 # Gezählt werden nur Enums: ein Struct mit `rename_all` (etwa für fremdes JSON) bleibt erlaubt.

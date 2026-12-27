@@ -17,7 +17,7 @@ enum class Grund(val wire: String, val titel: String, val text: String) {
     FUEHRUNG_GEWECHSELT("lead_changed", Anzeige.ENDE_FUEHRUNG_GEWECHSELT, Anzeige.ENDE_FUEHRUNG_GEWECHSELT_TEXT);
 
     companion object {
-        /** Grund aus `reason` des Servers (`HelferEndeGrund` in `src/helfer/anmeldung.rs`); `null` für einen unbekannten Wert. */
+        /** Grund aus `reason` des Servers (`HelferEndeGrund` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`); `null` für einen unbekannten Wert. */
         fun ausWire(wire: String): Grund? = entries.firstOrNull { it.wire == wire }
     }
 }

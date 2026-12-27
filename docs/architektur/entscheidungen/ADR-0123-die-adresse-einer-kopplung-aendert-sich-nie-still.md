@@ -4,9 +4,9 @@ titel: Die Adresse einer Kopplung ändert sich nie still, und keine Ankündigung
 status: akzeptiert
 datum: 2026-11-30
 gilt_fuer:
-  - src/instanz/repo.rs
-  - src/instanz/entdeckung.rs
-  - src/instanz/melden.rs
+  - crates/lifeline-fachmodule/src/instanz/repo.rs
+  - crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+  - crates/lifeline-fachmodule/src/instanz/melden.rs
   - src/routes/instanz.rs
   - frontend/src/instanz/InstanzkopplungSeite.tsx
 herleitung:
@@ -36,12 +36,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'Die Adresse ändert sich nur' src/instanz/repo.rs
+verlange 'Die Adresse ändert sich nur' crates/lifeline-fachmodule/src/instanz/repo.rs
 verlange 'fn spur_adresse_geaendert' src/routes/instanz.rs
-verlange 'a\.quelle == g\.quelle' src/instanz/entdeckung.rs
-verlange '\.filter\(\|a\| is_erlaubt\(a, &netze\)\)' src/instanz/entdeckung.rs
-verlange 'fn start_aufloesen' src/instanz/melden.rs
-verlange 'finde_neue_adresse\(&pool, &identitaet, &kopplung\)' src/instanz/melden.rs
+verlange 'a\.quelle == g\.quelle' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange '\.filter\(\|a\| is_erlaubt\(a, &netze\)\)' crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+verlange 'fn start_aufloesen' crates/lifeline-fachmodule/src/instanz/melden.rs
+verlange 'finde_neue_adresse\(&pool, &identitaet, &kopplung\)' crates/lifeline-fachmodule/src/instanz/melden.rs
 verbiete 'adressen\[0\]' frontend/src/instanz/InstanzkopplungSeite.tsx
 ```
 

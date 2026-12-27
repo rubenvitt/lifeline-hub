@@ -4,7 +4,7 @@ titel: Mitglieder kommen beim Anlegen in derselben Transaktion und aus derselben
 status: akzeptiert
 datum: 2026-11-19
 gilt_fuer:
-  - src/einsatz/repo.rs
+  - crates/lifeline-fachmodule/src/einsatz/repo.rs
   - src/routes/einsatz.rs
 herleitung:
   - docs/superpowers/specs/2026-11-19-efvk5rbs-verwaltung-uebersicht-mitglieder-design.md
@@ -28,8 +28,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^pub async fn anlegen_mit_mitgliedern' 'src/einsatz/repo.rs'
-verlange '^fn auswahl_sql' 'src/einsatz/repo.rs'
+verlange '^pub async fn anlegen_mit_mitgliedern' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
+verlange '^fn auswahl_sql' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
 verlange 'repo::anlegen_mit_mitgliedern' 'src/routes/einsatz.rs'
 ```
 

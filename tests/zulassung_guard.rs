@@ -280,7 +280,8 @@ fn traegt_upload_grenze(block: &str) -> bool {
 #[test]
 fn jede_grosse_body_grenze_ist_ausgenommen_und_traegt_die_upload_grenze() {
     let app = fs::read_to_string("src/app.rs").expect("src/app.rs lesbar");
-    let transfer = fs::read_to_string("src/transfer.rs").expect("src/transfer.rs lesbar");
+    let transfer = fs::read_to_string("crates/lifeline-fachmodule/src/transfer.rs")
+        .expect("crates/lifeline-fachmodule/src/transfer.rs lesbar");
     let quellen = [app.as_str(), transfer.as_str()];
     let mut verstoesse = Vec::new();
     let mut gefunden = 0;
@@ -292,7 +293,7 @@ fn jede_grosse_body_grenze_ist_ausgenommen_und_traegt_die_upload_grenze() {
                 Err(ausdruck) => {
                     verstoesse.push(format!(
                         "{pfad}: Body-Grenze `{ausdruck}` nicht auswertbar — Zahl oder \
-                         `const …: usize` in src/app.rs bzw. src/transfer.rs verwenden"
+                         `const …: usize` in src/app.rs bzw. crates/lifeline-fachmodule/src/transfer.rs verwenden"
                     ));
                     continue;
                 }

@@ -9,9 +9,9 @@ gilt_fuer:
   - frontend/src/pages/fuehrung/UeberblickPage.tsx
   - frontend/src/pages/lage-dashboard/LageDashboardPage.tsx
   - frontend/src/geraet/LagemonitorPage.tsx
-  - src/routes/lagemonitor.rs
+  - crates/lifeline-fachmodule/src/lagemonitor.rs
   - src/routes/live.rs
-  - src/live/mod.rs
+  - crates/lifeline-fachmodule/src/live/mod.rs
 herleitung:
   - openspec/changes/archive/2026-11-16-t9jjrajy-alarmzeile-was-brennt/design.md
   - Zunder LLH-1743 (Seitenrollen, Schwelle, Monitor und Form abgestimmt mit Ruben am 16.11.2026)
@@ -42,8 +42,8 @@ verlange 'useAlarmZeile\(' frontend/src/pages/lage-dashboard/LageDashboardPage.t
 verlange 'alarmAusMonitor\(' frontend/src/geraet/LagemonitorPage.tsx
 verbiete "from '[./]*lage/alarmZeile'" 'frontend/src/pages/**/*.tsx'
 verlange 'fuer_verbindung\(' src/routes/live.rs
-verlange 'data: "\{\}"\.into\(\)' src/live/mod.rs
-verbiete 'alarm: Some' src/routes/lagemonitor.rs
+verlange 'data: "\{\}"\.into\(\)' crates/lifeline-fachmodule/src/live/mod.rs
+verbiete 'alarm: Some' crates/lifeline-fachmodule/src/lagemonitor.rs
 ```
 
 ## Kontext

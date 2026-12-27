@@ -4,9 +4,9 @@ titel: Eine Direktkopplung vor Ort beglaubigt das TLS-Zertifikat per signierter 
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - src/instanz/zertifikat.rs
-  - src/instanz/melden.rs
-  - src/instanz/entdeckung.rs
+  - crates/lifeline-fachmodule/src/instanz/zertifikat.rs
+  - crates/lifeline-fachmodule/src/instanz/melden.rs
+  - crates/lifeline-fachmodule/src/instanz/entdeckung.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-t10a7luh-elw-lan-direktkopplung/design.md
   - docs/architektur/entscheidungen/ADR-0014-maschinen-weisen-sich-mit-schluesselpaar-und-signierten-anfragen-aus.md
@@ -34,14 +34,14 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fn verify_tls13_signature' src/instanz/zertifikat.rs
-verlange 'Some\(_\) => Err\(rustls::Error::General\(PASST_NICHT' src/instanz/zertifikat.rs
-verlange 'super::zertifikat::client\(pin\)' src/instanz/melden.rs
-verlange 'match bestaetige_zertifikat\(identitaet, &k\)' src/instanz/melden.rs
-verlange 'pub const ZERTIFIKAT_PFAD' src/instanz/melden.rs
+verlange 'fn verify_tls13_signature' crates/lifeline-fachmodule/src/instanz/zertifikat.rs
+verlange 'Some\(_\) => Err\(rustls::Error::General\(PASST_NICHT' crates/lifeline-fachmodule/src/instanz/zertifikat.rs
+verlange 'super::zertifikat::client\(pin\)' crates/lifeline-fachmodule/src/instanz/melden.rs
+verlange 'match bestaetige_zertifikat\(identitaet, &k\)' crates/lifeline-fachmodule/src/instanz/melden.rs
+verlange 'pub const ZERTIFIKAT_PFAD' crates/lifeline-fachmodule/src/instanz/melden.rs
 verbiete 'danger_accept_invalid_certs' 'src/**/*.rs'
-verlange 'pub fn traegt\(self, fluss: Fluss\)' src/instanz/mod.rs
-verlange 'fn jeder_fluss_hat_seine_pruefstellen' src/instanz/mod.rs
+verlange 'pub fn traegt\(self, fluss: Fluss\)' crates/lifeline-fachmodule/src/instanz/mod.rs
+verlange 'fn jeder_fluss_hat_seine_pruefstellen' crates/lifeline-fachmodule/src/instanz/mod.rs
 ```
 
 ## Kontext

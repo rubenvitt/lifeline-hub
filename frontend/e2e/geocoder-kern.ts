@@ -5,7 +5,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
  *
  * Port 9 (discard) auf Loopback: niemand antwortet, die Verbindung wird sofort verweigert. Beide
  * globalen Vorbereitungen lenken den Geocoder hierher, damit kein Lauf eine Koordinate oder einen
- * Suchtext an den öffentlichen Nominatim schickt (`NOMINATIM_DEFAULT`, `src/geocoding/mod.rs`)
+ * Suchtext an den öffentlichen Nominatim schickt (`NOMINATIM_DEFAULT`, `crates/lifeline-fachmodule/src/geocoding/mod.rs`)
  * und die Ort-Vorschau nie einen Ortsnamen trägt, der vom Netz des Laufs abhängt.
  */
 export const GEOCODER_LOOPBACK = 'http://127.0.0.1:9';

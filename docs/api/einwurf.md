@@ -6,7 +6,7 @@ signieren kann, nimmt den [Maschinenzugang](maschinenzugang.md). Der Vertrag ste
 OpenAPI-Dokument (`docs/api/public-v1.json`, `GET /api/v1/openapi.json`); Entscheidung:
 [ADR-0023](../architektur/entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md).
 
-Code: `src/public_api/einwurf/` (Schlüssel, Routen, Ablage), Verwaltung
+Code: `crates/lifeline-fachmodule/src/public_api/einwurf/` (Schlüssel, Routen, Ablage), Verwaltung
 `src/routes/einwurf_zugaenge.rs`, Tests `tests/einwurf.rs`.
 
 ## Zugang und Adresse
