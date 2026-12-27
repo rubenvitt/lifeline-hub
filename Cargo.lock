@@ -4641,6 +4641,7 @@ dependencies = [
  "karten-katalog",
  "lettre",
  "libsqlite3-sys",
+ "lifeline-kern",
  "lifeline-machine-client",
  "lifeline-telemetry",
  "mail-parser",
@@ -4692,6 +4693,34 @@ dependencies = [
  "weezl 0.2.1",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "lifeline-kern"
+version = "1.0.0-alpha.266"
+dependencies = [
+ "age",
+ "age-core",
+ "axum",
+ "chrono",
+ "flate2",
+ "futures",
+ "ipnet",
+ "libsqlite3-sys",
+ "proptest",
+ "reqwest",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sha2 0.11.3",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
 ]
 
 [[package]]

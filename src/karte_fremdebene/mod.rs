@@ -132,6 +132,22 @@ impl FremdebeneFehler {
     }
 }
 
+/// Abgelehnte Fremdebene als `{error, grund}` (LLH-2099): 413 bei `zu_gross`, sonst 400. Liegt
+/// hier und nicht im Kern, weil der Kern keine Fachtypen kennt (ADR-0204).
+impl From<FremdebeneFehler> for crate::error::AppError {
+    fn from(fehler: FremdebeneFehler) -> Self {
+        let status = match fehler {
+            FremdebeneFehler::ZuGross => axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            _ => axum::http::StatusCode::BAD_REQUEST,
+        };
+        crate::error::AppError::AbgelehntMitGrund {
+            status,
+            meldung: fehler.meldung(),
+            grund: fehler.as_str(),
+        }
+    }
+}
+
 /// Eine Fremdebene, wie die Liste sie zeigt (ohne Inhalt). Wire-Felder englisch.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct FremdebeneAnzeige {
@@ -189,6 +205,32 @@ pub fn url_host(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// LLH-2099: eine abgelehnte Fremdebene nennt ihren Code als `grund`; eine zu große Datei
+    /// ist 413, alles andere 400 (bis LLH-2697 in `error::tests`).
+    #[tokio::test]
+    async fn fremdebene_ist_400_mit_grund_und_413_bei_zu_gross() {
+        use axum::body::to_bytes;
+        use axum::http::StatusCode;
+        use axum::response::IntoResponse;
+
+        let resp = crate::error::AppError::from(FremdebeneFehler::Koordinaten).into_response();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            json["error"],
+            "Die Koordinaten liegen außerhalb der Erde. Ist die Datei in WGS84?"
+        );
+        assert_eq!(json["grund"], "koordinaten");
+
+        let resp = crate::error::AppError::from(FremdebeneFehler::ZuGross).into_response();
+        assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["error"], "Die Datei ist zu groß (höchstens 10 MB).");
+        assert_eq!(json["grund"], "zu_gross");
+    }
 
     #[test]
     fn leser_sieht_nur_den_host() {

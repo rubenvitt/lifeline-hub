@@ -1,4 +1,3 @@
-use crate::karte_fremdebene::FremdebeneFehler;
 use crate::log_drossel::Sammelzeile;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -129,9 +128,16 @@ pub enum AppError {
     /// löschen (409, LLH-2528): `{error, grund: "rolle_vergeben", incidents: [{id, name}]}` wie
     /// [`AppError::LetzteEinsatzleitung`]. Der Löschen-Dialog nennt die Einsätze als Verweise.
     RolleVergeben(Vec<BetroffenerEinsatz>),
-    /// Eine Fremdebene der Lagekarte ist abgelehnt (LLH-2099): `{error, grund}` mit dem Code aus
-    /// [`FremdebeneFehler`], 413 bei `zu_gross`, sonst 400. Der Client zeigt den Text zum Code.
-    Fremdebene(FremdebeneFehler),
+    /// Abgelehnt mit festem Code (`{error, grund}`), Status und Text gibt der Aufrufer mit. So
+    /// meldet etwa eine Fremdebene der Lagekarte ihren Ablehnungsgrund (LLH-2099,
+    /// `karte_fremdebene::FremdebeneFehler`: 413 bei `zu_gross`, sonst 400); der Client zeigt den
+    /// Text zum Code. Ein eigener Fachtyp gehört nicht in den Kern (ADR-0204), deshalb tragen
+    /// Fachmodule ihren Fehler über `From` hierher.
+    AbgelehntMitGrund {
+        status: StatusCode,
+        meldung: &'static str,
+        grund: &'static str,
+    },
 }
 
 /// Wert von `grund` im Umschlag von [`AppError::NichtInListe`]; der Client vergleicht ihn
@@ -259,7 +265,7 @@ impl std::fmt::Display for AppError {
             AppError::PayloadTooLarge(m) => write!(f, "{m}"),
             AppError::UpgradeRequired(m) => write!(f, "{m}"),
             AppError::Zeilen { meldung, .. } => write!(f, "{meldung}"),
-            AppError::Fremdebene(fehler) => write!(f, "{}", fehler.meldung()),
+            AppError::AbgelehntMitGrund { meldung, .. } => write!(f, "{meldung}"),
             AppError::LetzteEinsatzleitung(_) => write!(
                 f,
                 "Danach verwaltet in laufenden Einsätzen niemand mehr den Zugriff"
@@ -273,17 +279,10 @@ impl std::fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
-impl From<FremdebeneFehler> for AppError {
-    fn from(fehler: FremdebeneFehler) -> Self {
-        AppError::Fremdebene(fehler)
-    }
-}
-
 /// Antwort, wenn eine Anfrage zu lange gebraucht hat: das Zeitbudget der Zulassung
 /// (`crate::zulassung`) oder die Lesefrist einer Datenbankanweisung (`crate::db::LESE_FRIST`,
 /// LLH-2226). Ein Retry hilft hier meist nicht.
-pub(crate) const ZEIT_UEBERSCHRITTEN: &str =
-    "Die Anfrage hat das Zeitbudget des Servers überschritten.";
+pub const ZEIT_UEBERSCHRITTEN: &str = "Die Anfrage hat das Zeitbudget des Servers überschritten.";
 
 impl From<sqlx::Error> for AppError {
     fn from(err: sqlx::Error) -> Self {
@@ -343,8 +342,7 @@ impl AppError {
             AppError::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             AppError::UpgradeRequired(_) => StatusCode::UPGRADE_REQUIRED,
             AppError::Zeilen { .. } => StatusCode::UNPROCESSABLE_ENTITY,
-            AppError::Fremdebene(FremdebeneFehler::ZuGross) => StatusCode::PAYLOAD_TOO_LARGE,
-            AppError::Fremdebene(_) => StatusCode::BAD_REQUEST,
+            AppError::AbgelehntMitGrund { status, .. } => *status,
         }
     }
 
@@ -369,16 +367,13 @@ impl AppError {
         };
         // Schreibschutz übernommener Stammdaten (LLH-1493, `migrations/0306`): der Trigger
         // bricht mit dieser Nachricht ab.
-        if db
-            .message()
-            .contains(crate::instanz::stammdaten::SCHUTZ_NACHRICHT)
-        {
+        if db.message().contains(crate::db::schutz::STAMMDATEN_VOM_HUB) {
             return Some((StatusCode::CONFLICT, "Wird am Hub gepflegt."));
         }
         // Schreibschutz eines Spiegels (LLH-1492, `migrations/0314`, design.md D10).
         if db
             .message()
-            .contains(crate::instanz::spiegel::SCHUTZ_NACHRICHT)
+            .contains(crate::db::schutz::EINSATZ_IST_SPIEGEL)
         {
             return Some((
                 StatusCode::CONFLICT,
@@ -409,8 +404,8 @@ impl AppError {
 impl AppError {
     /// Der Text, den der Client sieht. Server-Fehler werden hier geloggt und generisch
     /// beantwortet, damit keine internen Details (SQL, Pfade) nach außen gelangen. Auch die
-    /// öffentliche API (`crate::public_api::ApiError`) nimmt ihren Text von hier.
-    pub(crate) fn public_message(&self) -> String {
+    /// öffentliche API (`public_api::ApiError` im Hub) nimmt ihren Text von hier.
+    pub fn public_message(&self) -> String {
         match self {
             AppError::Database(e) => {
                 if crate::db::is_fristabbruch(e) {
@@ -558,12 +553,8 @@ impl IntoResponse for AppError {
             )
                 .into_response();
         }
-        if let AppError::Fremdebene(fehler) = self {
-            return (
-                status,
-                Json(json!({ "error": fehler.meldung(), "grund": fehler.as_str() })),
-            )
-                .into_response();
+        if let AppError::AbgelehntMitGrund { meldung, grund, .. } = self {
+            return (status, Json(json!({ "error": meldung, "grund": grund }))).into_response();
         }
         if let AppError::NichtInListe = self {
             let message = self.public_message();
@@ -620,25 +611,20 @@ mod tests {
         assert_eq!(json["grund"], GRUND_VERALTET);
     }
 
-    /// LLH-2099: eine abgelehnte Fremdebene nennt ihren Code als `grund`; eine zu große Datei
-    /// ist 413, alles andere 400.
+    /// LLH-2099: eine Ablehnung mit festem Code nennt ihn als `grund`, mit Status und Text des
+    /// Aufrufers (die Fremdebene prüft ihre Codes in `karte_fremdebene`).
     #[tokio::test]
-    async fn fremdebene_ist_400_mit_grund_und_413_bei_zu_gross() {
-        let resp = AppError::Fremdebene(FremdebeneFehler::Koordinaten).into_response();
-        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
-        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
-        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(
-            json["error"],
-            "Die Koordinaten liegen außerhalb der Erde. Ist die Datei in WGS84?"
-        );
-        assert_eq!(json["grund"], "koordinaten");
-
-        let resp = AppError::Fremdebene(FremdebeneFehler::ZuGross).into_response();
+    async fn abgelehnt_mit_grund_traegt_status_text_und_grund() {
+        let resp = AppError::AbgelehntMitGrund {
+            status: StatusCode::PAYLOAD_TOO_LARGE,
+            meldung: "Zu groß.",
+            grund: "zu_gross",
+        }
+        .into_response();
         assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
         let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(json["error"], "Die Datei ist zu groß (höchstens 10 MB).");
+        assert_eq!(json["error"], "Zu groß.");
         assert_eq!(json["grund"], "zu_gross");
     }
 

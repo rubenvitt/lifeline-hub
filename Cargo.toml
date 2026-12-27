@@ -10,6 +10,9 @@ license-file = "LICENSE"
 autotests = false
 
 [dependencies]
+# Kern der Bibliothek (LLH-2692, ADR-0204): Fehler, Datenbank, Zeit, Grundbausteine; `src/lib.rs`
+# gibt die Module unter ihrem alten Namen weiter.
+lifeline-kern = { path = "crates/lifeline-kern" }
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 # `sqlite-deserialize` nur für `db::test_pool`: das migrierte Schema wird je Testprozess einmal
@@ -241,6 +244,8 @@ printpdf = { version = "0.13", default-features = false, features = ["png"] }
 rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
+# Testhilfen des Kerns (`test_log`, ADR-0204) für die Unit-Tests der Bibliothek.
+lifeline-kern = { path = "crates/lifeline-kern", features = ["testhilfen"] }
 # "danger-credential-internals" schaltet `From<Credential> for Passkey` frei, damit Tests aus
 # einer synthetischen `Credential` einen ECHTEN `Passkey` bauen, ohne Authenticator-Zeremonie.
 # `webauthn-rs-core` direkt, weil `webauthn_rs::prelude` nicht alle nötigen Typen reexportiert.
@@ -483,7 +488,7 @@ clamav = ["dep:clamav-client"]
 version = "1.0.0-alpha.266"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

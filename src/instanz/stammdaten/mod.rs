@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 /// Nachricht, mit der die Schutz-Trigger abbrechen; `AppError` macht daraus 409.
-pub const SCHUTZ_NACHRICHT: &str = "stammdaten_vom_hub";
+pub const SCHUTZ_NACHRICHT: &str = crate::db::schutz::STAMMDATEN_VOM_HUB;
 
 /// Höchstzahl Zeilen je Antwort über alle Orgs (D2), ohne die mitgelieferten Abhängigkeiten.
 pub const STAMMDATEN_MAX: usize = 200;
