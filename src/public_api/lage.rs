@@ -212,10 +212,12 @@ pub struct LageUhs {
     pub bezeichnung: String,
     pub kind: LageUhsKind,
     pub state: LageUhsState,
-    /// Personen, die gerade dort liegen.
+    /// Personen auf einem Platz, ohne Wartebereich.
     pub belegt: i64,
     /// Plätze ohne Wartebereich.
     pub plaetze: i64,
+    /// Personen in der Stelle ohne Platz oder im Wartebereich.
+    pub wartend: i64,
     /// Stärke der zugeordneten Kräfte.
     pub kraefte: i64,
 }
@@ -292,8 +294,12 @@ pub enum LageKarteProperties {
         id: i64,
         bezeichnung: String,
         subkind: LageUhsKind,
+        /// Personen auf einem Platz, ohne Wartebereich.
         belegt: i64,
+        /// Plätze ohne Wartebereich.
         plaetze: i64,
+        /// Personen in der Stelle ohne Platz oder im Wartebereich.
+        wartend: i64,
     },
     /// Freies taktisches Zeichen; `zeichen_spec` ist seine Zeichenbeschreibung als JSON-Text,
     /// ohne Beschriftung.
@@ -366,12 +372,14 @@ fn lage_karte(features: Vec<KartenFeature>) -> LageKarte {
                     typ,
                     belegt,
                     plaetze,
+                    wartend,
                 } => LageKarteProperties::Uhs {
                     id,
                     bezeichnung,
                     subkind: typ.into(),
                     belegt,
                     plaetze,
+                    wartend,
                 },
                 KartenFeatureArt::Zeichen { id, zeichen_spec } => {
                     LageKarteProperties::Zeichen { id, zeichen_spec }
@@ -440,6 +448,7 @@ fn lage_einsatz(
                 state: u.status.into(),
                 belegt: u.belegt,
                 plaetze: u.plaetze,
+                wartend: u.wartend,
                 kraefte: u.kraefte,
             })
             .collect(),
@@ -609,6 +618,7 @@ mod tests {
                 typ: UhsTyp::Behandlungsplatz,
                 belegt: 3,
                 plaetze: 10,
+                wartend: 2,
             }),
             feature(KartenFeatureArt::Zeichen {
                 id: 7,
@@ -635,7 +645,7 @@ mod tests {
                 json!({ "kind": "abschnitt", "id": 4, "bezeichnung": "Abschnitt Nord" }),
                 json!({
                     "kind": "uhs", "id": 5, "bezeichnung": "BHP Nord",
-                    "subkind": "behandlungsplatz", "belegt": 3, "plaetze": 10,
+                    "subkind": "behandlungsplatz", "belegt": 3, "plaetze": 10, "wartend": 2,
                 }),
                 json!({ "kind": "zeichen", "id": 7, "zeichen_spec": "{\"v\":1}" }),
             ]

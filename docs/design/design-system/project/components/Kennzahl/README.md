@@ -122,7 +122,9 @@ Regeln dazu:
   des Servers (Liste, Detail und Lagekarte), Stärke im Raum nur über `staerkeImRaum`
   (`bereitstellungsraum/brZahlen.ts`; nur Einheiten im Raum mit ihrer eigenen Stärke); „noch n belegt“ vor dem Auflösen zählt wie
   `aktive_belegungen_tx` (Einheiten und einheitenlose Fahrzeuge). Lage einer UHS (In der Stelle, Plätze frei, Wartend, Unterwegs) nur über `pages/uhs/uhsLage.ts`, aus denselben
-  Mengen wie der Grundriss. Einheiten ohne Schicht (Seite Ablösung, Sprung im Überblick) nur
+  Mengen wie der Grundriss; der Server zählt belegte Plätze und Wartende für Lagemonitor, Lagebild für
+  Externe und API v1 nur über `count_uhs_belegung` (`einsatz/zaehler.rs`), dasselbe
+  Fixture. Einheiten ohne Schicht (Seite Ablösung, Sprung im Überblick) nur
   über `abloesung/ohneSchicht.ts:findOhneSchicht`, aus denselben Fächern. Dashboard und Vorbereitung der Lagebesprechung teilen `useLagebild` +
   `baueLagebild`. Regeln beider Sprachen pinnt `tests/fixtures/verdichtung/regeln.json`
   (`tests/verdichtung_fixture.rs`).

@@ -163,7 +163,9 @@ async fn freigegebener_einsatz_traegt_kopf_zahlen_uhs_und_lagemeldung() {
     assert_eq!(u["bezeichnung"], "BHP Nord");
     assert_eq!(u["kind"], "behandlungsplatz");
     assert_eq!(u["state"], "aktiv");
-    assert_eq!(u["belegt"], json!(3));
+    // Drei Personen in der Stelle, keine auf einem Platz: sie warten (LLH-2660).
+    assert_eq!(u["belegt"], json!(0));
+    assert_eq!(u["wartend"], json!(3));
     let uhs_felder = u.as_object().unwrap();
     assert!(
         !uhs_felder.contains_key("typ") && !uhs_felder.contains_key("status"),

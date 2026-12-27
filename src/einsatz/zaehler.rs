@@ -32,6 +32,7 @@ use crate::error::AppError;
 use crate::meldung::MeldungStatus;
 use crate::nachforderung::NachforderungStatus;
 use crate::staerke::{Staerke, StaerkePosition};
+use crate::uhs::PlatzTyp;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use std::collections::HashSet;
@@ -294,6 +295,46 @@ pub fn count_kraefte(kraefte: &[KraftMerkmale]) -> KraefteZaehler {
         personal: aktiv().count() as i64,
         staerke: Staerke::from_positions(aktiv().map(|k| k.staerke_position)),
     }
+}
+
+/// Was an einer Person in einer UHS gezählt wird (LLH-2660): der Typ ihres Platzes und ob sie
+/// storniert ist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UhsBelegungMerkmale {
+    /// `None` = in der Stelle ohne Platz.
+    pub platz_typ: Option<PlatzTyp>,
+    pub storniert: bool,
+}
+
+/// Belegung einer UHS in Zahlen: wer auf einem Platz liegt und wer wartet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UhsBelegungZaehler {
+    pub belegt: i64,
+    pub wartend: i64,
+}
+
+/// Zählregel der UHS-Belegung (Fixture `regeln.json`, Abschnitt `uhs_belegung`): belegt ist ein
+/// Platz, auf dem eine Person liegt; ohne Platz oder auf einem Platz vom Typ „Wartebereich“ wartet
+/// sie. Dieselbe Regel rechnet die Seite der Hilfsstelle (`frontend/src/pages/uhs/uhsLage.ts`).
+pub fn count_uhs_belegung<'a>(
+    personen: impl IntoIterator<Item = &'a UhsBelegungMerkmale>,
+) -> UhsBelegungZaehler {
+    let mut z = UhsBelegungZaehler::default();
+    for p in personen {
+        match p.platz_typ {
+            _ if p.storniert => {}
+            None | Some(PlatzTyp::Wartebereich) => z.wartend += 1,
+            Some(
+                PlatzTyp::Behandlungsplatz
+                | PlatzTyp::Bett
+                | PlatzTyp::Intensivplatz
+                | PlatzTyp::Trage
+                | PlatzTyp::TransportBereitstellung
+                | PlatzTyp::Sonstige,
+            ) => z.belegt += 1,
+        }
+    }
+    z
 }
 
 /// Erinnerungen: fällig und noch offen.
