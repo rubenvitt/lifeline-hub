@@ -1152,6 +1152,62 @@ describe('Platz an Stelle des Inhalts', () => {
     expect(taste('San-Zug')).toHaveFocus();
   });
 
+  describe('nach dem Schließen steht die Zeile, wo sie stand', () => {
+    /** Wo die Zeile im Dokument liegt; jsdom ordnet nichts an. */
+    let lage: number;
+    let rollstand: number;
+    beforeEach(() => {
+      lage = 1000;
+      rollstand = 700;
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => rollstand);
+      vi.spyOn(window, 'scrollTo').mockImplementation(((_x: number, y: number) => {
+        rollstand = y;
+      }) as typeof window.scrollTo);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return this.id === 'zeile-0' && lage > 0
+          ? new DOMRect(0, lage - rollstand, 300, 48)
+          : new DOMRect();
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    test.each([
+      ['mit „zurück“', 'zurück'],
+      ['mit Browser-Zurück', 'Browser zurück'],
+    ])('%s, auch wenn über ihr inzwischen etwas dazukam', async (_, weg) => {
+      renderSeite();
+      await userEvent.click(taste('San-Zug'));
+      await waitFor(() => expect(akte('San-Zug')).toHaveFocus());
+      lage = 1240;
+      rollstand = 0; // unter der Akte rollt das Fenster weiter
+      fireEvent.click(taste(weg)); // Browser-Zurück nimmt keinen Fokus
+      await waitFor(() => expect(akte('San-Zug')).toBeNull());
+      expect(rollstand).toBe(940);
+      expect(taste('San-Zug')).toHaveFocus();
+    });
+
+    test('war sie nicht im Bild oder ist sie weg, gilt der alte Rollstand', async () => {
+      renderSeite();
+      lage = 5000;
+      await userEvent.click(taste('San-Zug'));
+      await waitFor(() => expect(akte('San-Zug')).toHaveFocus());
+      lage = 5240;
+      rollstand = 0;
+      await userEvent.click(taste('zurück'));
+      expect(rollstand).toBe(700);
+
+      lage = 1000;
+      await userEvent.click(taste('San-Zug'));
+      await waitFor(() => expect(akte('San-Zug')).toHaveFocus());
+      lage = 0;
+      rollstand = 0;
+      await userEvent.click(taste('zurück'));
+      expect(rollstand).toBe(700);
+    });
+  });
+
   test('wird es erst später schmal, geht der Fokus aus dem Inhalt in die Akte', async () => {
     schmal.remove();
     const beobachter: (() => void)[] = [];

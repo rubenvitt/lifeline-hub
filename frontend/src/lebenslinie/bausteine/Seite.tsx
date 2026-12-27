@@ -135,15 +135,32 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
 
   // Unter dem ersetzten Inhalt rollt das Fenster weiter, ohne dass es jemand sieht. Nach Zurück oder
   // Neuladen rollt `RollWiederherstellung` erst, wenn die Daten da sind; bis dahin gilt ihr Ziel.
-  const rollstand = useRef<number | null>(null);
+  // Zurück im Inhalt zählt die Zeile vor der Zahl: Kam über ihr etwas dazu, steht sie wieder, wo sie
+  // im Bild stand.
+  const rollstand = useRef<Rollstand | null>(null);
+  const zeileJetzt = useRef(zeile);
+  useLayoutEffect(() => {
+    zeileJetzt.current = zeile;
+  });
   useEffect(() => {
-    rollstand.current = isStatt ? (getRollZiel() ?? window.scrollY) : null;
+    if (!isStatt) {
+      rollstand.current = null;
+      return;
+    }
+    const ziel = getRollZiel();
+    rollstand.current = {
+      y: ziel ?? window.scrollY,
+      anker: ziel === undefined ? readAnker(zeileJetzt.current) : null,
+    };
   }, [isStatt]);
   useLayoutEffect(() => {
     if (!isStatt) return;
     return () => {
-      const y = rollstand.current;
-      if (y !== null && window.scrollY !== y) window.scrollTo(0, y);
+      if (!rollstand.current) return;
+      const { y, anker } = rollstand.current;
+      const jetzt = anker && getRect(anker.id);
+      const ziel = jetzt ? window.scrollY + jetzt.top - anker.oben : y;
+      if (window.scrollY !== ziel) window.scrollTo(0, ziel);
     };
   }, [isStatt]);
 
@@ -317,6 +334,24 @@ function Entwurf({
     [nr, melde, verwerfen],
   );
   return <AkteEntwurfContext value={entwurf}>{children}</AkteEntwurfContext>;
+}
+
+interface Rollstand {
+  y: number;
+  /** Die Zeile der Akte, wenn sie beim Öffnen im Bild stand, und wie weit unter dessen Oberkante. */
+  anker: { id: string; oben: number } | null;
+}
+
+/** Wo ein Element steht; `null`, wenn es weg oder zugeklappt ist. */
+function getRect(id: string): DOMRect | null {
+  const rect = document.getElementById(id)?.getBoundingClientRect();
+  return rect && rect.height > 0 ? rect : null;
+}
+
+function readAnker(id: string | undefined): Rollstand['anker'] {
+  const rect = id ? getRect(id) : null;
+  if (!id || !rect || rect.bottom <= 0 || rect.top >= window.innerHeight) return null;
+  return { id, oben: rect.top };
 }
 
 /** Der Fokus steht nirgends oder in `flaeche`, die gerade verschwunden ist. */
