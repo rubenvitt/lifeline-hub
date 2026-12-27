@@ -35,6 +35,8 @@ interface AkteAngabeProps {
   /** Schickt genau dieses Feld samt dem gesehenen Wert. */
   save: (neu: string | null, gesehen: string | null) => Promise<Einheit>;
   optionen?: readonly { wert: string; text: string }[];
+  /** Steht an der offenen Wahl: Sie gilt mit dem Antippen, und wie es zurückgeht. */
+  folge?: string;
   /** Der Text zum Wert, solange `optionen` ihn nicht nennt. */
   text?: string | null;
   mehrzeilig?: boolean;
@@ -62,6 +64,7 @@ export function AkteAngabe({
   valueOf,
   save,
   optionen,
+  folge = 'Gilt sofort. Zurück geht es nur mit einer neuen Wahl.',
   text,
   mehrzeilig,
   pruefe,
@@ -82,8 +85,8 @@ export function AkteAngabe({
   const wert = valueOf(einheit);
   const hinweis = [
     praesenzSatz(andere, eigenesKonto),
-    // Eine Wahl gilt mit dem Antippen; an einem Text steht der alte Wert im Feld.
-    isOffen && optionen && 'Gilt sofort. Zurück geht es nur mit einer neuen Wahl.',
+    // An einem Text steht der alte Wert im Feld.
+    isOffen && optionen && folge,
   ].filter(Boolean);
   const alle =
     optionen && wert !== null && !optionen.some((o) => o.wert === wert)

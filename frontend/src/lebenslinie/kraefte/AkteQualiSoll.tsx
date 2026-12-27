@@ -77,6 +77,7 @@ export function AkteQualiSoll({ lage }: { lage: AngabenLage }) {
           feld="quali_soll"
           valueOf={() => null}
           optionen={weitere.map((q) => ({ wert: String(q.id), text: q.label }))}
+          folge="Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0."
           save={(neu) => save(Number(neu), 1, 0)}
         />
       )}

@@ -205,6 +205,14 @@ describe('Angaben', () => {
     expect(a).not.toHaveTextContent(satz);
   });
 
+  it('sagt an „Weitere Qualifikation“, wie es dort zurückgeht: mit 0 im Soll', async () => {
+    const a = await start();
+    await druecke(/^Weitere Qualifikation/, a);
+    expect(
+      within(a).getByRole('radiogroup', { name: 'Weitere Qualifikation' }),
+    ).toHaveAccessibleDescription('Gilt sofort, mit Soll 1. Zurück geht es mit Soll 0.');
+  });
+
   it('ändert den Typ und nimmt ihn heraus', async () => {
     const a = await start();
     await waehle(a, 'Typ', 'Gruppe');
