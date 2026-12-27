@@ -442,7 +442,6 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     : darfErfassungBeantragen(einsatz, 'meldungen')
       ? undefined
       : einsatzRechteGrund(einsatz, 'meldungen', 'record');
-  /** Dann trägt die Akte die Haupttaste. */
   const isRueckmeldungOffen =
     gewaehlt !== null &&
     zielwahlVon === null &&
@@ -450,13 +449,17 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     lage.rueckmeldungZustand === 'daten' &&
     !rueckmeldungGrund;
 
+  const hasAkteHaupttaste =
+    isRueckmeldungOffen ||
+    (zielwahlVon === null && offene?.isNichtUebernommen === true && !bildenGrund);
+
   const angaben: SeitenAngaben = {
     ...KRAEFTE_SEITE,
     haupt: {
       text: 'Einheit bilden',
       onClick: () => setFenster('bilden'),
       gesperrt: bildenGrund,
-      ruhig: isFormular || isRueckmeldungOffen,
+      ruhig: isFormular || hasAkteHaupttaste,
     },
     mehr: [
       {
@@ -745,13 +748,17 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                       : roh.fahrzeuge.some((f) => f.einheit_id === gewaehlt)
                         ? undefined
                         : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
+                  sachen: sachenVon(gewaehlt),
                   entlassen: bildenGrund
                     ? undefined
-                    : {
-                        laeuft: sachenVon(gewaehlt).some(isBelegt),
-                        onEntlassen: (vorschau) =>
-                          entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
-                      },
+                    : (vorschau) => entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
+                  uebernahme:
+                    offene?.isNichtUebernommen && !bildenGrund
+                      ? {
+                          isAbweisbar: !schreibGrund('fahrzeuge'),
+                          onAbgewiesen: () => clearEinheit(gewaehlt),
+                        }
+                      : undefined,
                 }}
                 onRueckmeldung={isRueckmeldungOffen ? () => openRueckmeldung(gewaehlt) : undefined}
               />

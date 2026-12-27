@@ -1,8 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { entlasseEinheit, nimmEinheitEntlassungZurueck } from '../../api/einheiten';
-import { einsatzKeys } from '../../api/queryKeys';
 import type { EinheitEntlassungVorschau } from '../../api/types';
+import { useReload } from './useReload';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
 
 /** Entlässt eine Einheit samt allem, was die Vorschau nennt, und hält den Rückweg. */
@@ -22,22 +21,8 @@ export function useEntlassen(
     onZurueck: (einheitId: number) => void;
   },
 ) {
-  const queryClient = useQueryClient();
+  const reload = useReload(einsatzId);
   const { add, track } = wege;
-
-  const reload = useCallback(
-    () =>
-      Promise.all(
-        [
-          einsatzKeys.einheiten(einsatzId),
-          einsatzKeys.personal(einsatzId),
-          einsatzKeys.fahrzeuge(einsatzId),
-          einsatzKeys.material(einsatzId),
-          einsatzKeys.etb(einsatzId),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
-    [einsatzId, queryClient],
-  );
 
   /** Quittiert eine Entlassung, auch eine von der alten Seite. */
   const quittiere = useCallback(

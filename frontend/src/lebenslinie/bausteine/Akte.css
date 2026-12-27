@@ -69,6 +69,11 @@
   border-block-start: 1px solid var(--ll-fuge);
 }
 
+/* Mit Handschuh gehört die Breite den Tasten: So stehen Haupttaste und zweite in einer Reihe. */
+.ll[data-hand='handschuh'] .ll-akte-fuss {
+  padding-inline: calc(var(--ll-b) * 0.6);
+}
+
 /* Solange der Inhalt fragt oder eine Angabe offen ist, weicht der Fuß: Folge und Auswahl brauchen
    seinen Platz, und nur sie sind dran. Fragt oder meldet er selbst etwas, bleibt er. */
 .ll-akte:has(

@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Einheit, EinheitEntlassungVorschau } from '../../api/types';
-import { mittelDerEinheit } from '../../kraefte/kraeftebaumKern';
+import { mittelDerEinheit, type FahrzeugImBaum } from '../../kraefte/kraeftebaumKern';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import { einheitDetailPfad } from '../../routing/deeplinks';
-import { Akte, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { Akte, Rueckfrage, Taste, Verweis, Zustandszeile } from '../bausteine';
 import { AkteBesatzung } from './AkteBesatzung';
 import { AkteLage } from './AkteLage';
 import { AkteUntereinheiten } from './AkteUntereinheiten';
@@ -21,7 +21,9 @@ import { standText, untereinheiten } from './kraefteText';
 import './EinheitAkte.css';
 import { RueckwegZeile } from './RueckwegZeile';
 import { useFormular } from './useFormular';
+import { useHandlung } from './useHandlung';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
+import { useUebernahme } from './useUebernahme';
 import { ablehnungText, VERSCHIEBEN, wohinText, type VerschiebeFrage } from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
 
@@ -45,10 +47,15 @@ interface EinheitHandlungen {
   isStatusOffen: boolean;
   /** Die Einheit, wenn sie ohne Fahrzeuge ist und die Person ihren Stand setzen darf. */
   handStand?: Einheit;
-  entlassen?: {
-    /** An der Einheit läuft noch ein Schritt. */
-    laeuft: boolean;
-    onEntlassen: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
+  /** Alles, woran an der Einheit etwas laufen kann. */
+  sachen: readonly string[];
+  entlassen?: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
+  /** Solange niemand die unangemeldete Einheit übernommen hat. */
+  uebernahme?: {
+    /** Abweisen entlässt die Fahrzeuge: Dafür braucht es auch deren Schreibrecht. */
+    isAbweisbar: boolean;
+    /** Sie ist weg: Was an ihr davor scheiterte, ist überholt. */
+    onAbgewiesen: () => void;
   };
 }
 
@@ -70,6 +77,19 @@ interface EinheitAkteProps {
   onRueckmeldung?: () => void;
   handlungen: EinheitHandlungen;
 }
+
+const UEBERNEHMEN = 'uebernehmen';
+
+/** `null`, solange die Fahrzeuge nicht bekannt sind. */
+const abweisenFolge = (fahrzeuge: readonly FahrzeugImBaum[] | null) => {
+  const wen =
+    fahrzeuge === null
+      ? 'Alle Fahrzeuge werden entlassen. '
+      : fahrzeuge.length > 0
+        ? `Entlassen ${fahrzeuge.length === 1 ? 'wird' : 'werden'} ${fahrzeuge.map((f) => f.fahrzeug.funkrufname).join(', ')}. `
+        : '';
+  return `Verlässt den Bereitstellungsraum und wird aufgelöst. ${wen}Lässt sich nicht zurücknehmen.`;
+};
 
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
 
@@ -118,16 +138,23 @@ export function EinheitAkte({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isZielwahl]);
 
+  const { uebernahme, sachen } = handlungen;
+  const isOffen = uebernahme !== undefined;
+  const name = zeile?.bezeichnung ?? '';
+  const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name);
+  const { run, grundVon } = useHandlung(wege, senden);
+
   // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich
-  // auf oder kommt zurück: Der Fokus geht dabei nicht verloren.
+  // auf oder kommt zurück; „Übernehmen“ geht mit seinem Erfolg: Der Fokus geht dabei nicht verloren.
   const isDa = zeile !== undefined;
-  const bild = useRef({ frage, isDa });
+  const bild = useRef({ frage, isDa, isOffen });
   useLayoutEffect(() => {
-    if (bild.current.frage === frage && bild.current.isDa === isDa) return;
-    bild.current = { frage, isDa };
+    const war = bild.current;
+    if (war.frage === frage && war.isDa === isDa && war.isOffen === isOffen) return;
+    bild.current = { frage, isDa, isOffen };
     if (document.activeElement === document.body) focusFuss();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frage, isDa]);
+  }, [frage, isDa, isOffen]);
 
   const melde = useRef({ beginSenden, meldeAblehnung });
   melde.current = { beginSenden, meldeAblehnung };
@@ -189,16 +216,16 @@ export function EinheitAkte({
   const einheit = roh.einheiten.find((e) => e.id === einheitId);
   const mittel = mittelDerEinheit(einheitId, roh);
   const { handStand, entlassen } = handlungen;
+  const isBelegt = sachen.some(wege.isBelegt);
   const eigene = roh.personal.filter((p) => p.einheit_id === einheitId).length;
   const kopf = [
     abschnitt,
-    `Stärke ${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`,
+    `Stärke\u00a0${lage.isStaerkeBekannt ? staerkeText(zeile.staerke) : '—'}`,
     lage.isStaerkeBekannt &&
       untereinheiten(zeile).length > 0 &&
       eigene !== zeile.staerke?.gesamt &&
-      `davon eigene ${eigene}`,
-    einheit?.soll && `Soll ${staerkeText(einheit.soll)}`,
-    !handStand && standText(zeile.einheitStatus),
+      `davon eigene\u00a0${eigene}`,
+    einheit?.soll && `Soll\u00a0${staerkeText(einheit.soll)}`,
   ];
   const status = {
     einsatzId,
@@ -230,15 +257,37 @@ export function EinheitAkte({
       );
     }
     return (
-      (verschieben || onRueckmeldung) && (
+      (verschieben || onRueckmeldung || uebernahme) && (
         <>
           {frage && (
             <p role="alert" className="ll-akte-folge ll-akte-ablehnung">
               {frage.text}
             </p>
           )}
+          {grundVon(UEBERNEHMEN) && (
+            <p role="alert" className="ll-akte-folge ll-akte-ablehnung">
+              {grundVon(UEBERNEHMEN)}
+            </p>
+          )}
+          {uebernahme && (
+            <Taste
+              haupt
+              gesperrt={ohneNetz}
+              laeuft={wege.isBelegt(einheitWeg(einheitId))}
+              onClick={() =>
+                void run({
+                  vorgang: UEBERNEHMEN,
+                  sachen: [einheitWeg(einheitId)],
+                  send: uebernehmen,
+                  scheitert: `${name} nicht übernommen`,
+                })
+              }
+            >
+              Übernehmen
+            </Taste>
+          )}
           {onRueckmeldung && (
-            <Taste haupt onClick={onRueckmeldung}>
+            <Taste haupt={!uebernahme} onClick={onRueckmeldung}>
               Rückmeldung eintragen
             </Taste>
           )}
@@ -257,7 +306,12 @@ export function EinheitAkte({
   return (
     <Akte
       titel={isZielwahl ? `${zeile.bezeichnung} verschieben` : zeile.bezeichnung}
-      kopf={kopf.filter(Boolean).join(', ')}
+      kopf={
+        <>
+          <div>{kopf.filter(Boolean).join(', ')}</div>
+          {!handStand && <div>{standText(zeile.einheitStatus)}</div>}
+        </>
+      }
       onSchliessen={isZielwahl ? verschieben?.onAbbruch : undefined}
       schliessenText={isZielwahl ? 'Abbrechen' : undefined}
       fuss={renderFuss()}
@@ -286,25 +340,51 @@ export function EinheitAkte({
         />
         <AkteUntereinheiten zeile={zeile} lage={lage} />
         {oeffnen}
-        {entlassen && (
+        {(entlassen || uebernahme?.isAbweisbar) && (
           <div className="ll-akte-reihe">
-            <EinheitEntlassen
-              einsatzId={einsatzId}
-              einheitId={einheitId}
-              name={zeile.bezeichnung}
-              gesperrt={ohneNetz}
-              laeuft={entlassen.laeuft}
-              onEntlassen={(vorschau) =>
-                senden({
-                  vorgang: 'entlassen',
-                  send: async () => {
-                    await entlassen.onEntlassen(vorschau);
-                    dropAblehnungen();
-                  },
-                  ablehnung: (grund) => `${zeile.bezeichnung} nicht entlassen: ${grund}`,
-                })
-              }
-            />
+            {uebernahme?.isAbweisbar ? (
+              <Rueckfrage
+                taste={`${name} abweisen`}
+                frage={`${name} abweisen?`}
+                folge={abweisenFolge(
+                  kraefte.fahrzeugeZustand === 'daten' ? mittel.fahrzeuge : null,
+                )}
+                gesperrt={ohneNetz}
+                wartet={isBelegt}
+                onJa={() =>
+                  senden({
+                    vorgang: 'abweisen',
+                    send: () =>
+                      wege.track(sachen, async () => {
+                        await abweisen();
+                        dropAblehnungen();
+                        uebernahme.onAbgewiesen();
+                      }),
+                    ablehnung: (grund) => `${name} nicht abgewiesen: ${grund}`,
+                  })
+                }
+              />
+            ) : (
+              entlassen && (
+                <EinheitEntlassen
+                  einsatzId={einsatzId}
+                  einheitId={einheitId}
+                  name={name}
+                  gesperrt={ohneNetz}
+                  laeuft={isBelegt}
+                  onEntlassen={(vorschau) =>
+                    senden({
+                      vorgang: 'entlassen',
+                      send: async () => {
+                        await entlassen(vorschau);
+                        dropAblehnungen();
+                      },
+                      ablehnung: (grund) => `${name} nicht entlassen: ${grund}`,
+                    })
+                  }
+                />
+              )
+            )}
           </div>
         )}
       </div>

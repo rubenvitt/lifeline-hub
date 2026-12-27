@@ -18,6 +18,21 @@
   overflow-wrap: anywhere;
 }
 
+.ll-akte-fahrzeug + .ll-akte-fahrzeug {
+  padding-block-start: calc(var(--ll-b) * 0.3);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Die Linie trennt Fahrzeuge, nicht ein Fahrzeug von seiner Besatzung. */
+.ll-akte-fahrzeug .ll-angabe {
+  border-block-end: 0;
+}
+
+.ll-akte-fahrzeug .ll-angabe-name {
+  color: var(--ll-text);
+  font-weight: 600;
+}
+
 .ll-akte-fahrzeug-kopf {
   display: flex;
   flex-wrap: wrap;
