@@ -7,6 +7,7 @@ import type { Einheit } from '../../api/types';
 import { praesenzSatz, usePraesenzAnderer, type PraesenzSchluessel } from '../../live/praesenz';
 import { usePraesenzMelden } from '../../live/usePraesenzMelden';
 import { Angabe, AngabeKonflikt } from '../bausteine';
+import { readFrisch } from './readFrisch';
 import type { Senden } from './useFormular';
 import { useReload } from './useReload';
 import type { Rueckwege } from './useRueckwege';
@@ -99,13 +100,8 @@ export function AkteAngabe({
       void reload();
     } catch (e) {
       if (!isVeraltet(e)) throw e;
-      const frisch = (
-        await queryClient.fetchQuery({
-          queryKey,
-          queryFn: () => listeEinheiten(einsatzId),
-          staleTime: 0,
-        })
-      ).find((eine) => eine.id === einheit.id);
+      const alle = { queryKey, queryFn: () => listeEinheiten(einsatzId) };
+      const frisch = (await readFrisch(queryClient, alle, e)).find((x) => x.id === einheit.id);
       if (!frisch) throw e;
       const jetzt = valueOf(frisch);
       // Steht schon da, was die Person wollte, gibt es nichts zu entscheiden.

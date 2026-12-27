@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-/** So lange wartet die Tafel auf das, was neben den Einheiten noch lädt. */
-const WARTEN_MS = 2000;
+/** So lange wartet die Tafel auf das, was neben den Einheiten noch lädt, und die Akte nach einem Konflikt. */
+export const WARTEN_MS = 2000;
 
 /**
  * Steht die Tafel da? Kommen die Listen fast zusammen, steht alles auf einmal, und nichts rückt. Hängt

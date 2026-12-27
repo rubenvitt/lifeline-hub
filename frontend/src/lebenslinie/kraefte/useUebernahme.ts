@@ -3,6 +3,7 @@ import { listeEinheiten, uebernehmeEinheit, weiseEinheitAb } from '../../api/ein
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Einheit } from '../../api/types';
 import { useQuittung } from '../bausteine';
+import { readFrisch } from './readFrisch';
 import { useReload } from './useReload';
 
 /** Eine unangemeldet eingetroffene Einheit übernehmen oder abweisen. */
@@ -13,12 +14,9 @@ export function useUebernahme(einsatzId: number, einheitId: number, name: string
   const queryKey = einsatzKeys.einheiten(einsatzId);
 
   /** Hat ein anderer sie gerade übernommen, ist geschehen, was die Person wollte. */
-  const isSchonUebernommen = async () => {
-    const frisch = await queryClient.fetchQuery({
-      queryKey,
-      queryFn: () => listeEinheiten(einsatzId),
-      staleTime: 0,
-    });
+  const isSchonUebernommen = async (e: unknown) => {
+    const alle = { queryKey, queryFn: () => listeEinheiten(einsatzId) };
+    const frisch = await readFrisch(queryClient, alle, e);
     const einheit = frisch.find((e) => e.id === einheitId);
     return einheit !== undefined && einheit.nicht_uebernommen_seit == null;
   };
@@ -33,7 +31,7 @@ export function useUebernahme(einsatzId: number, einheitId: number, name: string
         );
         melde({ text: `${name} übernommen` });
       } catch (e) {
-        if (!(await isSchonUebernommen().catch(() => false))) throw e;
+        if (!(await isSchonUebernommen(e))) throw e;
         melde({ text: `${name} war schon übernommen` });
       }
       void reload();
