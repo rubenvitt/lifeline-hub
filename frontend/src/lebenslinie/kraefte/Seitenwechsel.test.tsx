@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { use } from 'react';
+import { useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   setzeUngewoehnlichSperre,
   UNGEWOEHNLICH_SPERRE_MS,
@@ -17,11 +19,13 @@ import {
   imRahmen,
   klappe,
   knopf,
+  ladeNichts,
   neuLaden,
   posten,
   quittung,
   renderSeite as renderMitClient,
   resetStand,
+  setzeLokal,
   spalte,
   stand,
   stop,
@@ -173,6 +177,74 @@ it('Ein Abruf von vor dem Scheitern zählt auch dann nicht als neu geladen, wenn
   expect(zeile(b)).toHaveTextContent(`Ausgabe von 20 ungewiss. ${NICHT_DOPPELT}`);
 });
 
+describe('Ist der Wechsel bestellt, die neue Seite aber noch nicht da', () => {
+  /** Die neue Seite lädt, bis der Test es sagt; so lange bleibt die alte im Bild. */
+  const renderMitHalt = () => {
+    let kommt!: () => void;
+    const da = new Promise<void>((ja) => (kommt = ja));
+    const Zielseite = () => {
+      if (useLocation().pathname === '/weg') use(da);
+      return null;
+    };
+    renderMitClient(undefined, erzeugeQueryClient({ queries: { retry: false } }), <Zielseite />);
+    return () => act(async () => kommt());
+  };
+  /** Verstellt die Uhr der Lesezeit, ohne zu warten. */
+  const stelleUhr = () => {
+    const start = performance.now();
+    let vergangen = 0;
+    const uhr = vi.spyOn(performance, 'now').mockImplementation(() => start + vergangen);
+    onTestFinished(() => uhr.mockRestore());
+    return (ms: number) => (vergangen += ms);
+  };
+
+  it('ist in der alten Akte nichts mehr gelesen: Die Meldung steht danach im Rahmen', async () => {
+    const zeichne = renderMitHalt();
+    const a = await akte();
+    verliereAntwort('material/41/movements', 'post');
+    const weiter = stop();
+    await gibAus(a);
+    await waitFor(() => expect(kennungen()).toHaveLength(1));
+    await verlasse();
+    expect(a).toBeVisible();
+    const vergehe = stelleUhr();
+    weiter();
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('ungewiss'));
+    vergehe(5_000);
+    await zeichne();
+    await screen.findByText('woanders');
+    expect(imRahmen()).toContain('Ausgabe von 20 ungewiss: Keine Antwort');
+  });
+
+  it('bleibt gelesen, was davor lange genug dastand', async () => {
+    const zeichne = renderMitHalt();
+    const a = await akte();
+    verliereAntwort('material/41/movements', 'post');
+    const vergehe = stelleUhr();
+    await gibAus(a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('ungewiss'));
+    vergehe(1_500);
+    await verlasse();
+    vergehe(5_000);
+    await zeichne();
+    await screen.findByText('woanders');
+    expect(imRahmen()).toBe('');
+  });
+});
+
+it('Setzt danach ein eigener Schritt das Material am Gerät, ist damit nichts neu geladen', async () => {
+  renderSeite();
+  const a = await akte();
+  verliereAntwort('material/41/movements', 'post', (body) => bucheBewegung(41, body));
+  await oeffneFeld(a);
+  ladeNichts();
+  await userEvent.type(within(a).getByRole('textbox', { name: 'Wolldecke ausgeben' }), '20');
+  await druecke('Übernehmen', a);
+  await waitFor(() => expect(zeile(a)).toHaveTextContent('ungewiss'));
+  await setzeLokal();
+  expect(zeile(a)).toHaveTextContent(`Ausgabe von 20 ungewiss. ${NICHT_DOPPELT}`);
+});
+
 it('Gelingt die Ausgabe erst nach dem Verlassen, steht ihr Rückweg danach an der Einheit', async () => {
   renderSeite();
   const weiter = stop();
@@ -316,6 +388,19 @@ describe('Eine Entlassung zurückgenommen', () => {
     const a = await kehreZurueck();
     await waitFor(async () => expect(await akte()).toHaveTextContent(satz));
     expect(a).not.toHaveTextContent(/Zurückgenommen/);
+  });
+
+  it('ohne Antwort und ohne neuen Abruf entscheidet nichts, was am Gerät gesetzt ist', async () => {
+    await entlasse();
+    verliereAntwort('units/1/stand-down/undo', 'post', wiederDa);
+    const ladeWieder = ladeNichts();
+    await druecke('Zurücknehmen', inQuittung());
+    await waitFor(() => expect(inQuittung()).toHaveTextContent('Ungewiss, ob zurückgenommen'));
+    await setzeLokal();
+    ladeWieder();
+    await neuLaden();
+    // Erst dieser Stand sagt es: Die Einheit ist wieder da.
+    await waitFor(async () => expect(await akte()).toHaveTextContent(UNGEWISS));
   });
 
   it('eine andere Person am selben Gerät sieht den Hinweis nicht', async () => {

@@ -9,6 +9,7 @@ import {
   type SachenMarke,
 } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
+import { useBestellterWechsel } from '../../routing/platzAdresse';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
 /** So lange braucht jemand mindestens, um eine Ablehnung im Formular zu lesen. */
@@ -59,6 +60,7 @@ export function useFormular({
   const { hand } = useUmstaende();
   const isOffen = useRef(false);
   const { isHinten = false } = useContext(PlatzLageContext);
+  const wechsel = useBestellterWechsel();
   const isZuSehen = useRef(false);
   /** Je Vorgang, was im offenen Formular ankam und dort steht. `gelesen` in ms, gezählt bis `um`. */
   const letzte = useRef(
@@ -97,21 +99,26 @@ export function useFormular({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hinter den Alarmen und in einem verdeckten Fenster liest niemand.
+  // Hinter den Alarmen und in einem verdeckten Fenster liest niemand, und wer schon weitergegangen ist,
+  // auch nicht mehr: Bis die nächste Seite geladen ist, steht diese nur noch da.
   useEffect(() => {
     const update = () => {
       zaehleLesezeit();
-      isZuSehen.current = !isHinten && !document.hidden;
+      isZuSehen.current = !isHinten && !document.hidden && !wechsel.isBestellt();
     };
     update();
+    const unsubscribe = wechsel.subscribe(update);
     document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, [isHinten]);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [isHinten, wechsel]);
 
   useEffect(() => {
     if (hasFehler)
       flaeche.current
-        ?.querySelector<HTMLElement>('[aria-invalid]')
+        ?.querySelector<HTMLElement>('[aria-invalid], [data-fehler]')
         ?.focus({ preventScroll: false });
   }, [hasFehler]);
 

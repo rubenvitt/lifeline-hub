@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   createPath,
   resolvePath,
@@ -147,6 +147,23 @@ function hasFilter(ziel: Path, filter: string): boolean {
   const suche = new URLSearchParams(ziel.search);
   return [...new URLSearchParams(filter)].every(([name, wert]) =>
     suche.getAll(name).includes(wert),
+  );
+}
+
+/**
+ * Ist ein Wechsel der Adresse bestellt, aber noch nicht gezeichnet? Lädt die nächste Seite, bleibt die
+ * alte so lange im Bild (Übergang), und die öffentlichen Haken nennen nur den gezeichneten Ort.
+ * `subscribe` meldet jede Änderung daran. Ohne Data Router (Tests) ist nie etwas bestellt.
+ */
+export function useBestellterWechsel() {
+  const { key } = useLocation();
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  return useMemo(
+    () => ({
+      isBestellt: () => router !== undefined && router.state.location.key !== key,
+      subscribe: (melde: () => void) => router?.subscribe(() => melde()) ?? (() => {}),
+    }),
+    [router, key],
   );
 }
 
