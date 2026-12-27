@@ -7,15 +7,20 @@ const auth = vi.hoisted(() => ({ benutzer: { id: 1 } as { id: number } | null })
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }));
 const melde = vi.hoisted(() => vi.fn());
 const withdraw = vi.hoisted(() => vi.fn());
+const release = vi.hoisted(() => vi.fn());
+const hold = vi.hoisted(() => vi.fn());
 vi.mock('../bausteine', () => ({
   useQuittung: () => melde,
   useWithdrawQuittung: () => withdraw,
+  useHoldQuittung: () => hold,
 }));
 
 beforeEach(() => {
   auth.benutzer = { id: 1 };
   melde.mockReset();
   withdraw.mockReset();
+  release.mockReset();
+  hold.mockReset().mockReturnValue(release);
 });
 
 const gilt = () => true;
@@ -131,5 +136,39 @@ describe('useRueckwege', () => {
     act(() => result.current.check(STAND));
     expect(result.current.get('a')).toBeDefined();
     expect(withdraw).not.toHaveBeenCalled();
+  });
+
+  it('belegt seine Sache und ihre Quittung, solange ein Schritt läuft, auch wenn er scheitert', async () => {
+    let lehneAb!: (e: Error) => void;
+    const { result } = renderHook(() => useRueckwege());
+    let lauf!: Promise<void>;
+    act(() => {
+      lauf = result.current.track('a', () => new Promise<void>((_, nein) => (lehneAb = nein)));
+    });
+    expect(result.current.isBelegt('a')).toBe(true);
+    expect(result.current.isBelegt('b')).toBe(false);
+    expect(hold).toHaveBeenCalledExactlyOnceWith('a');
+    expect(release).not.toHaveBeenCalled();
+    await act(async () => {
+      lehneAb(new Error('weg'));
+      await expect(lauf).rejects.toThrow('weg');
+    });
+    expect(result.current.isBelegt('a')).toBe(false);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('zählt je Sache, was gelungen zurückgenommen ist', async () => {
+    const zuruecknehmen = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('weg'))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt, zuruecknehmen }));
+    const weg = result.current.get('a')!;
+    await act(() => expect(weg.zuruecknehmen()).rejects.toThrow('weg'));
+    expect(result.current.zurueckgenommen('a')).toBe(0);
+    await act(() => weg.zuruecknehmen());
+    expect(result.current.zurueckgenommen('a')).toBe(1);
+    expect(result.current.zurueckgenommen('b')).toBe(0);
   });
 });

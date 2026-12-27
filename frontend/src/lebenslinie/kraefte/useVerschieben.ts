@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
 import { istWirksam, quittungText, type Namen } from '../../kraefte/tafel/umgliedernKern';
 import { useUmgliederSchritt } from '../../kraefte/tafel/useUmgliedern';
@@ -27,7 +27,7 @@ interface VerschiebenAngaben {
   wege: Rueckwege;
   /** Die Einheit im Seitenplatz: Dort steht, was nicht ging, sonst im Rahmen. */
   gewaehlt: number | null;
-  /** Adresse ihrer Akte. */
+  /** Adresse ihrer Akte; bleibt über die Bilder dieselbe Funktion. */
   ziel: (einheitId: number) => string;
 }
 
@@ -59,13 +59,24 @@ export function useVerschieben({
     };
   }, [gewaehlt]);
 
-  const closeFrage = (einheitId: number) =>
-    setFragen((alle) => {
-      if (!alle.has(einheitId)) return alle;
-      const ohne = new Map(alle);
-      ohne.delete(einheitId);
-      return ohne;
-    });
+  const closeFrage = useCallback(
+    (einheitId: number) =>
+      setFragen((alle) => {
+        if (!alle.has(einheitId)) return alle;
+        const ohne = new Map(alle);
+        ohne.delete(einheitId);
+        return ohne;
+      }),
+    [],
+  );
+  /** Ein späterer Schritt gelang: Weder in der Akte noch im Rahmen steht, dass es nicht ging. */
+  const clear = useCallback(
+    (einheitId: number) => {
+      closeFrage(einheitId);
+      raeume(ziel(einheitId), VERSCHIEBEN);
+    },
+    [closeFrage, raeume, ziel],
+  );
 
   /** Offen meldet es die Akte selbst (`useFormular`), sonst sähe es niemand. */
   const ask = (frage: VerschiebeFrage) => {
@@ -103,9 +114,9 @@ export function useVerschieben({
     setLaufende(new Set(unterwegs.current));
     closeFrage(eid);
     try {
-      if ((await wege.track(einheitWeg(eid), () => run(schritt))) === 'gespeichert') {
-        // Auch im Rahmen steht nicht länger, dass es nicht ging.
-        raeume(ziel(eid), VERSCHIEBEN);
+      await wege.track(einheitWeg(eid), async () => {
+        if ((await run(schritt)) !== 'gespeichert') return;
+        clear(eid);
         wege.add(einheitWeg(eid), {
           text: quittungText(schritt, namen),
           gilt: ({ einheit }) => {
@@ -116,9 +127,10 @@ export function useVerschieben({
           },
           zuruecknehmen: async () => {
             await runZurueck(schritt);
+            clear(eid);
           },
         });
-      }
+      });
     } catch (e) {
       ask({ einheitId: eid, name: schritt.name, text: `Nicht verschoben: ${fehlerText(e)}` });
     } finally {
@@ -127,7 +139,7 @@ export function useVerschieben({
     }
   };
 
-  return { move, fragen, closeFrage, laufende, version };
+  return { move, fragen, closeFrage, clear, laufende, version };
 }
 
 /** Im Rahmen, wo die Einheit nicht danebensteht: „San-Zug nicht verschoben: Von Meyer um …“. */

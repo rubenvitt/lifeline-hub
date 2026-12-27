@@ -1,19 +1,22 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
-import { Taste } from '../bausteine';
+import { Taste, WIRD_GESPEICHERT } from '../bausteine';
 import type { Senden } from './useFormular';
-import type { Rueckweg } from './useRueckwege';
+import type { Rueckweg, Rueckwege } from './useRueckwege';
 
 interface RueckwegZeileProps {
-  /** Fehlt, wenn es nichts zurückzunehmen gibt; ein Grund bleibt dann noch stehen. */
-  weg: Rueckweg | undefined;
+  wege: Rueckwege;
+  /** Der Eintrag, an dem der Rückweg steht. */
+  eintrag: string;
   onSenden: Senden;
   /** „Zurücknehmen“ verschwand unter dem Fokus: Setzt ihn neu. */
   onVerlust: () => void;
 }
 
 /** Was zuletzt an diesem Eintrag geschah, und der Rückweg, wenn die Quittung schon weg ist. */
-export function RueckwegZeile({ weg, onSenden, onVerlust }: RueckwegZeileProps) {
+export function RueckwegZeile({ wege, eintrag, onSenden, onVerlust }: RueckwegZeileProps) {
+  // Fehlt er, gibt es nichts zurückzunehmen; ein Grund bleibt dann noch stehen.
+  const weg = wege.get(eintrag);
   const [stand, setStand] = useState<{ weg: Rueckweg; grund?: string } | null>(null);
   // Ein neuer Schritt beginnt ohne den Grund des alten.
   if (weg && stand && stand.weg !== weg) setStand(null);
@@ -44,7 +47,11 @@ export function RueckwegZeile({ weg, onSenden, onVerlust }: RueckwegZeileProps) 
       {weg && (
         <>
           <span>{weg.text}</span>
-          <Taste laeuft={laeuft} onClick={() => void retract(weg)}>
+          <Taste
+            laeuft={laeuft || wege.isBelegt(eintrag)}
+            laeuftText={WIRD_GESPEICHERT}
+            onClick={() => void retract(weg)}
+          >
             Zurücknehmen
           </Taste>
         </>

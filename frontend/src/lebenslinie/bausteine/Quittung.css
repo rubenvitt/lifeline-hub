@@ -55,4 +55,12 @@
     display: block;
     overflow: visible;
   }
+  /* „Wird gespeichert“ steht in zwei Zeilen auf „Zurücknehmen“ und zählt nicht zu dessen Maß: Breiter
+     nähme die Taste dem Text die Wörter, höher rückte die Reihe. */
+  .ll-quittung .ll-taste-laeufttext {
+    display: grid;
+    align-self: stretch;
+    place-content: center;
+    contain: size;
+  }
 }

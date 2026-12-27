@@ -34,6 +34,8 @@ interface StatusProps {
   wege: Rueckwege;
   /** Jeder Versuch beginnt und endet hier, damit auch eine geschlossene Akte es meldet. */
   onSenden: Senden;
+  /** Zurückgenommen: Was unter `vorgang` davor scheiterte, steht nirgends mehr. */
+  onUeberholt: (vorgang: string) => void;
 }
 
 const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
@@ -63,16 +65,20 @@ function useKatalog() {
 
 /** Eine Angabe und darunter, was sich an ihr zurücknehmen lässt. */
 function StandZeile({
-  weg,
+  wege,
+  eintrag,
   onSenden,
   children,
-}: Pick<ComponentProps<typeof RueckwegZeile>, 'weg' | 'onSenden'> & { children: ReactNode }) {
+}: Pick<ComponentProps<typeof RueckwegZeile>, 'wege' | 'eintrag' | 'onSenden'> & {
+  children: ReactNode;
+}) {
   const zeile = useRef<HTMLDivElement>(null);
   return (
     <div ref={zeile}>
       {children}
       <RueckwegZeile
-        weg={weg}
+        wege={wege}
+        eintrag={eintrag}
         onSenden={onSenden}
         onVerlust={() =>
           zeile.current
@@ -108,6 +114,7 @@ export function FahrzeugStatus({
   zeit,
   wege,
   onSenden,
+  onUeberholt,
 }: StatusProps & { fahrzeuge: readonly EinsatzFahrzeug[] }): ReactNode {
   const queryClient = useQueryClient();
   const { katalog, grund } = useKatalog();
@@ -127,23 +134,33 @@ export function FahrzeugStatus({
       },
       quittiere: (antwort) => {
         const q = buildFahrzeugQuittung(antwort, katalog);
-        if (q)
-          wege.add(fahrzeugWeg(q.id), {
-            ...buildStatusRuecknahme(q, fahrzeugStatusRueckweg(einsatzId), queryClient),
-            gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(q.id)?.status_id === q.beleg.status_id,
-          });
+        if (!q) return;
+        const { text, zuruecknehmen } = buildStatusRuecknahme(
+          q,
+          fahrzeugStatusRueckweg(einsatzId),
+          queryClient,
+        );
+        wege.add(fahrzeugWeg(q.id), {
+          text,
+          zuruecknehmen: async () => {
+            await zuruecknehmen();
+            onUeberholt(fahrzeugWeg(q.id));
+          },
+          gilt: ({ fahrzeug }) => !fahrzeug || fahrzeug(q.id)?.status_id === q.beleg.status_id,
+        });
       },
     },
   );
   const optionen = fmsStatusOptionen(katalog ?? []);
 
   return fahrzeuge.map((f) => (
-    <StandZeile key={f.id} weg={wege.get(fahrzeugWeg(f.id))} onSenden={onSenden}>
+    <StandZeile key={f.id} wege={wege} eintrag={fahrzeugWeg(f.id)} onSenden={onSenden}>
       <Angabe
         name={f.funkrufname}
         wert={toWert(f.status_id)}
         optionen={mitAktuellem(optionen, f.status_id, f.status_label)}
         gesperrt={gesperrt ?? (f.ausser_dienst ? 'außer Dienst' : grund)}
+        ueberholt={wege.zurueckgenommen(fahrzeugWeg(f.id))}
         onUebernehmen={(neu, gesehen) =>
           onSenden({
             vorgang: fahrzeugWeg(f.id),
@@ -171,6 +188,7 @@ export function EinheitStatus({
   zeit,
   wege,
   onSenden,
+  onUeberholt,
 }: StatusProps & { stelle: Einheit }) {
   const queryClient = useQueryClient();
   const { katalog, grund } = useKatalog();
@@ -185,13 +203,21 @@ export function EinheitStatus({
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
     const q = buildEinheitQuittung(antwort, katalog);
-    if (q)
-      wege.add(handWeg(einheit.id), {
-        ...buildStatusRuecknahme(q, einheitStatusRueckweg(einsatzId), queryClient),
-        gilt: (gezeigt) =>
-          (gezeigt.einheit(q.id)?.status?.status?.status_id ?? null) ===
-          (q.beleg.status_id ?? null),
-      });
+    if (!q) return;
+    const { text, zuruecknehmen } = buildStatusRuecknahme(
+      q,
+      einheitStatusRueckweg(einsatzId),
+      queryClient,
+    );
+    wege.add(handWeg(einheit.id), {
+      text,
+      zuruecknehmen: async () => {
+        await zuruecknehmen();
+        onUeberholt(handWeg(einheit.id));
+      },
+      gilt: (gezeigt) =>
+        (gezeigt.einheit(q.id)?.status?.status?.status_id ?? null) === (q.beleg.status_id ?? null),
+    });
   };
   const send = async (neu: number | null, gesehen: number | null) => {
     try {
@@ -215,7 +241,7 @@ export function EinheitStatus({
   };
 
   return (
-    <StandZeile weg={wege.get(handWeg(einheit.id))} onSenden={onSenden}>
+    <StandZeile wege={wege} eintrag={handWeg(einheit.id)} onSenden={onSenden}>
       <Angabe
         name="Stand"
         wert={toWert(stand?.status_id)}
@@ -225,11 +251,15 @@ export function EinheitStatus({
           stand?.label,
         )}
         gesperrt={gesperrt ?? grund}
+        ueberholt={wege.zurueckgenommen(handWeg(einheit.id))}
         onUebernehmen={(wert, gesehen) => {
           const neu = Number(wert);
           return onSenden({
             vorgang: handWeg(einheit.id),
-            send: () => send(neu === KEIN_HANDSTATUS ? null : neu, toId(gesehen)),
+            send: () =>
+              wege.track(handWeg(einheit.id), () =>
+                send(neu === KEIN_HANDSTATUS ? null : neu, toId(gesehen)),
+              ),
             ablehnung: (warum) => `${name}, Stand: ${warum}`,
           });
         }}

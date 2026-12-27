@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { createPath, useLocation, useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -39,7 +47,7 @@ import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
 import { kraefteuebersichtPfad, parseRouteId } from '../../routing/deeplinks';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
-import { Seite, Taste, Zustandszeile } from '../bausteine';
+import { Seite, Taste, useAblehnungen, Zustandszeile } from '../bausteine';
 import type { SeitenAngaben } from '../rahmen/SeiteContext';
 import { Beendete } from './Beendete';
 import { EinheitAkte } from './EinheitAkte';
@@ -160,14 +168,15 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   /** Zu welchem Block die Akte gehört. */
   const markiert = rueckmeldungVon ?? gewaehlt;
   const adresse = useTafelAdresse(einsatzId);
-  const einheitAdresse = (id: number) => `${kraefteuebersichtPfad(einsatzId)}?einheit=${id}`;
+  const einheitAdresse = useCallback(
+    (id: number) => `${kraefteuebersichtPfad(einsatzId)}?einheit=${id}`,
+    [einsatzId],
+  );
   const [frage, setFrage] = useFrageAdresse({ ohneAuftrag: true });
   const { personen: personenAnsicht, verlauf } = useAnsichten(frageZiel(frage));
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
   const wege = useRueckwege();
-  const { entlasse, quittiere } = useEntlassen(einsatzId, wege);
-  useEntlassenQuittung(quittiere);
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,
@@ -228,6 +237,18 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     gewaehlt,
     ziel: einheitAdresse,
   });
+  const { clear } = verschieben;
+  const { raeume } = useAblehnungen();
+  const clearEinheit = useCallback(
+    (id: number) => {
+      clear(id);
+      // Auch, was an ihrem Stand und an ihren Fahrzeugen nicht ging.
+      raeume(einheitAdresse(id));
+    },
+    [clear, raeume, einheitAdresse],
+  );
+  const { entlasse, quittiere } = useEntlassen(einsatzId, wege, clearEinheit);
+  useEntlassenQuittung(quittiere);
   // Was jemand selbst verschoben hat, steht sofort dort, auch wenn der Zeiger noch auf der Tafel ruht.
   const { uebernehmen } = gehalten;
   const { version } = verschieben;

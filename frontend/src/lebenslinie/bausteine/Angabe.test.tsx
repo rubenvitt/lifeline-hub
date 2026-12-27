@@ -181,6 +181,37 @@ describe('Angabe', () => {
     expect(uebernehmen).toHaveBeenLastCalledWith('1', '2');
   });
 
+  test('ist der letzte Versuch überholt, geht die Ablehnung samt offener Wahl, eine laufende bleibt', async () => {
+    let lehneAb!: (e: Error) => void;
+    const uebernehmen = speichern()
+      .mockRejectedValueOnce(new Error('intern'))
+      .mockImplementationOnce(() => new Promise<void>((_, nein) => (lehneAb = nein)));
+    const angabe = (ueberholt: number) => (
+      <Angabe
+        name="Abschnitt"
+        wert="1"
+        optionen={ABSCHNITTE}
+        ueberholt={ueberholt}
+        onUebernehmen={uebernehmen}
+      />
+    );
+    const { rerender } = render(angabe(0));
+    await userEvent.click(wert('Abschnitt Nord'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aktion fehlgeschlagen');
+    rerender(angabe(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(wert('Abschnitt Nord')).toHaveFocus();
+
+    await userEvent.click(wert('Abschnitt Nord'));
+    rerender(angabe(2));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    rerender(angabe(3));
+    expect(screen.getByRole('radio', { name: 'Logistik' })).toBeChecked();
+    lehneAb(new Error('intern'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aktion fehlgeschlagen');
+  });
+
   test('gesperrt nennt den Grund, bleibt mit Tab erreichbar und öffnet nicht', async () => {
     render(
       <Angabe name="Aufgabe" wert={null} gesperrt="Ohne Verbindung" onUebernehmen={speichern()} />,

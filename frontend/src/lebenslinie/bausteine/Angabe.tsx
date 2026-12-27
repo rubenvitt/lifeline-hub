@@ -60,6 +60,11 @@ interface AngabeProps {
   onUebernehmen: (neu: string | null, gesehen: string | null) => Promise<void>;
   /** Feste Möglichkeiten; eine gilt mit dem Antippen (Regel 14). */
   optionen?: readonly { wert: string; text: string; gesperrt?: string }[];
+  /**
+   * Zählt hoch, wenn der letzte Versuch überholt ist, etwa weil der Schritt davor zurückgenommen wurde:
+   * An einer Wahl geht dann die Ablehnung samt den Möglichkeiten. Was läuft, bleibt.
+   */
+  ueberholt?: number;
 }
 
 interface Eingabe {
@@ -91,11 +96,17 @@ export function Angabe({
   laeuft = false,
   onUebernehmen,
   optionen,
+  ueberholt = 0,
 }: AngabeProps) {
   const id = useId();
   const huelle = useRef<HTMLDivElement>(null);
   const riegel = useBestaetigungsRiegel();
   const [eingabe, setEingabe] = useState<Eingabe | null>(null);
+  const [warUeberholt, setWarUeberholt] = useState(ueberholt);
+  if (warUeberholt !== ueberholt) {
+    setWarUeberholt(ueberholt);
+    if (optionen && eingabe?.fehler) setEingabe(null);
+  }
   // Ein gesperrtes Feld bleibt offen, damit das Getippte bleibt; an einer Wahl ist nichts getippt.
   const offen = eingabe !== null && !(gesperrt && optionen);
   const warOffen = useRef(offen);

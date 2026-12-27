@@ -7,9 +7,14 @@ import type { Rueckwege } from './useRueckwege';
 import { einheitWeg } from './useVerschieben';
 
 /** Entlässt eine Einheit samt allem, was die Vorschau nennt, und hält den Rückweg. */
-export function useEntlassen(einsatzId: number, wege: Rueckwege) {
+export function useEntlassen(
+  einsatzId: number,
+  wege: Rueckwege,
+  /** Entlassen oder zurückgenommen: Was an der Einheit davor scheiterte, ist überholt. */
+  onGelungen: (einheitId: number) => void,
+) {
   const queryClient = useQueryClient();
-  const { add } = wege;
+  const { add, track } = wege;
 
   const reload = useCallback(
     () =>
@@ -29,12 +34,14 @@ export function useEntlassen(einsatzId: number, wege: Rueckwege) {
   const quittiere = useCallback(
     (einheitId: number, name: string) => {
       void reload();
+      onGelungen(einheitId);
       add(einheitWeg(einheitId), {
         text: `${name} entlassen`,
         gilt: ({ einheit }) => !einheit(einheitId),
         zuruecknehmen: async () => {
           const { ausgelassen } = await nimmEinheitEntlassungZurueck(einsatzId, einheitId);
           void reload();
+          onGelungen(einheitId);
           return ausgelassen.length > 0
             ? `${name} wieder im Einsatz, ohne ${ausgelassen
                 .map((a) => `${a.bezeichnung} (${a.grund})`)
@@ -43,15 +50,16 @@ export function useEntlassen(einsatzId: number, wege: Rueckwege) {
         },
       });
     },
-    [add, einsatzId, reload],
+    [add, einsatzId, reload, onGelungen],
   );
 
   const entlasse = useCallback(
-    async (einheitId: number, name: string, vorschau: EinheitEntlassungVorschau) => {
-      await entlasseEinheit(einsatzId, einheitId, vorschau);
-      quittiere(einheitId, name);
-    },
-    [einsatzId, quittiere],
+    (einheitId: number, name: string, vorschau: EinheitEntlassungVorschau) =>
+      track(einheitWeg(einheitId), async () => {
+        await entlasseEinheit(einsatzId, einheitId, vorschau);
+        quittiere(einheitId, name);
+      }),
+    [einsatzId, quittiere, track],
   );
 
   return { entlasse, quittiere };

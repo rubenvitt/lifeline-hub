@@ -1,5 +1,5 @@
 export { Akte } from './Akte';
-export { useAkteEntwurf } from './akteEntwurf';
+export { useAkteEntwurf, WIRD_GESPEICHERT } from './akteEntwurf';
 export { Angabe, AngabeKonflikt, konfliktText } from './Angabe';
 export { Aufklapper } from './Aufklapper';
 export { Feld } from './Feld';
@@ -12,6 +12,7 @@ export {
   QuittungPlatz,
   QuittungProvider,
   useDismissQuittung,
+  useHoldQuittung,
   useQuittung,
   useWithdrawQuittung,
 } from './Quittung';

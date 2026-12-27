@@ -1,3 +1,4 @@
+import { Fragment, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
@@ -5,6 +6,7 @@ import {
   QuittungProvider,
   useDismissQuittung,
   useEndQuittung,
+  useHoldQuittung,
   useQuittung,
 } from './Quittung';
 
@@ -37,6 +39,22 @@ function NaechsteAkte() {
   );
 }
 
+/** Ein eigener Schritt an der Sache „a“ und einer an „b“. */
+function Schritte() {
+  const hold = useHoldQuittung();
+  const enden = useRef(new Map<string, () => void>());
+  return ['a', 'b'].map((sache) => (
+    <Fragment key={sache}>
+      <button type="button" onClick={() => enden.current.set(sache, hold(sache))}>
+        {sache} beginnt
+      </button>
+      <button type="button" onClick={() => enden.current.get(sache)?.()}>
+        {sache} endet
+      </button>
+    </Fragment>
+  ));
+}
+
 function zeige(erste: Angaben, zweite: Angaben = { text: 'zweite' }) {
   render(
     <QuittungProvider>
@@ -44,6 +62,7 @@ function zeige(erste: Angaben, zweite: Angaben = { text: 'zweite' }) {
       <Ausloeser name="zwei" quittung={zweite} />
       <Weiter />
       <NaechsteAkte />
+      <Schritte />
       <div className="ll-rahmen-unten">
         <QuittungPlatz />
       </div>
@@ -129,6 +148,28 @@ describe('Quittung', () => {
     expect(status()).toHaveTextContent('Status 4 gesetzt');
     await act(async () => fertig());
     expect(status()).toHaveTextContent('Zurückgenommen');
+  });
+
+  test('läuft an derselben Sache ein Schritt, ist Zurücknehmen so lange gesperrt, mit Grund', async () => {
+    const zuruecknehmen = vi.fn(() => Promise.resolve());
+    zeige({ text: 'San-Zug → Nord', sache: 'a', zuruecknehmen });
+    await druecke('eins');
+    await druecke('b beginnt');
+    const taste = screen.getByRole('button', { name: 'Zurücknehmen' });
+    expect(taste).not.toHaveAttribute('aria-disabled');
+    await warte(6_000);
+    await druecke('a beginnt');
+    await druecke('b endet');
+    await druecke('Zurücknehmen');
+    expect(zuruecknehmen).not.toHaveBeenCalled();
+    expect(taste).toHaveAccessibleDescription('Wird gespeichert');
+    await druecke('a endet');
+    expect(taste).not.toHaveAttribute('aria-disabled');
+    // Ihre zehn Sekunden zählen dabei weiter.
+    await warte(3_999);
+    expect(status()).toHaveTextContent('San-Zug → Nord');
+    await warte(1);
+    expect(status()).toBeEmptyDOMElement();
   });
 
   test('ein spätes Gelingen überschreibt keine neuere Quittung, ein Scheitern schon', async () => {

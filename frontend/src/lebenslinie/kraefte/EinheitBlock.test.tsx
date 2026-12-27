@@ -344,7 +344,14 @@ describe('EinheitAkte', () => {
           lage={l}
           adresse="/einsaetze/7/kraefteuebersicht?einheit=1"
           handlungen={{
-            wege: { get: () => undefined, add: vi.fn(), track: vi.fn(), check: vi.fn() },
+            wege: {
+              get: () => undefined,
+              add: vi.fn(),
+              track: vi.fn(),
+              isBelegt: () => false,
+              zurueckgenommen: () => 0,
+              check: vi.fn(),
+            },
             namen: namenAus([], [], []),
           }}
         />

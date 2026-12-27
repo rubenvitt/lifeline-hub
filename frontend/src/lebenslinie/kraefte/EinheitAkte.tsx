@@ -85,10 +85,8 @@ export function EinheitAkte({
   const { verschieben, wege, ohneNetz } = handlungen;
   const isZielwahl = lage.zielwahl !== null;
   const frage = verschieben?.frage;
-  const { flaeche, beginSenden, meldeAblehnung, senden } = useFormular({
-    ziel: adresse,
-    hasFehler: false,
-  });
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, dropAblehnungen, senden } =
+    useFormular({ ziel: adresse, hasFehler: false });
   /** Auf die erste Taste im Fuß: „Verschieben“ oder „So lassen“. Ohne Fuß auf die Akte. */
   const focusFuss = () => {
     const akte = flaeche.current?.closest<HTMLElement>('.ll-akte');
@@ -133,7 +131,12 @@ export function EinheitAkte({
     </Verweis>
   );
   const rueckweg = (
-    <RueckwegZeile weg={wege.get(einheitWeg(einheitId))} onSenden={senden} onVerlust={focusFuss} />
+    <RueckwegZeile
+      wege={wege}
+      eintrag={einheitWeg(einheitId)}
+      onSenden={senden}
+      onVerlust={focusFuss}
+    />
   );
 
   if (!zeile)
@@ -170,6 +173,10 @@ export function EinheitAkte({
     wege,
     einheit: zeile.bezeichnung,
     onSenden: senden,
+    onUeberholt: (vorgang: string) => {
+      beginSenden(vorgang);
+      meldeErfolg(vorgang);
+    },
   };
 
   const renderFuss = (): ReactNode => {
@@ -280,7 +287,10 @@ export function EinheitAkte({
               onEntlassen={(vorschau) =>
                 senden({
                   vorgang: 'entlassen',
-                  send: () => onEntlassen(vorschau),
+                  send: async () => {
+                    await onEntlassen(vorschau);
+                    dropAblehnungen();
+                  },
                   ablehnung: (grund) => `${zeile.bezeichnung} nicht entlassen: ${grund}`,
                 })
               }

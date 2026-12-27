@@ -109,6 +109,8 @@ export function useFormular({
     // Jetzt steht sie hier; im Rahmen wäre es dieselbe noch einmal oder eine überholte.
     raeume(ziel, vorgang);
   };
+  /** Was in der Akte noch als Ablehnung steht, ist überholt: Beim Schließen ginge es sonst in den Rahmen. */
+  const dropAblehnungen = () => letzte.current.clear();
   const senden: Senden = async ({ vorgang, send, ablehnung }) => {
     beginSenden(vorgang);
     try {
@@ -121,5 +123,5 @@ export function useFormular({
       throw e;
     }
   };
-  return { flaeche, beginSenden, meldeErfolg, meldeAblehnung, senden };
+  return { flaeche, beginSenden, meldeErfolg, meldeAblehnung, dropAblehnungen, senden };
 }

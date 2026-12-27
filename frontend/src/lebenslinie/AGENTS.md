@@ -139,8 +139,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Minuten, nur für die Person, die es tat. Die Akte zeigt sie zuoberst, denn die Quittung wird bei
     offener Akte oft nur angesagt. Den Beleg nennt der Server einmal: Nach einem Neuladen ist er weg.
     Jeder Rückweg sagt mit `gilt`, ob sein Ergebnis noch dasteht. Erst wenn es weder jetzt gilt noch zu
-    sehen ist, geht er samt Quittung, ohne neue Meldung. Ein Schritt, dessen Anzeige vorauseilt, läuft
-    in `track`: Bis er zu Ende ist, bleibt der Rückweg davor, und scheitert er, gilt der weiter.
+    sehen ist, geht er samt Quittung, ohne neue Meldung. Jeder eigene Schritt an
+    einem Eintrag läuft in `track`: Bis er zu Ende ist, bleibt der Rückweg davor, am Eintrag und in der
+    Quittung gesperrt („Wird gespeichert“); scheitert er, gilt der weiter.
+  - **Was gelingt, nimmt die Ablehnung davor mit**, in der Akte und im Rahmen: Nach Zurücknehmen geht,
+    was an derselben Sache scheiterte (Verschieben: `clear` aus `useVerschieben`; Stand: `onUeberholt`
+    und `ueberholt` der `Angabe`), nach Entlassen alles an der Einheit. Andere Einheiten und Fahrzeuge
+    behalten ihre.
   - **Verschwindet das Ding eines offenen Formulars, bleibt das Formular** (`useLetzterStand`): aufgelöst,
     von anderen erledigt oder nicht geladen. Es zeigt den letzten Stand mit allem Getippten, und seine
     Taste ist gesperrt, mit Grund. Jedes neue Formular im Platz nimmt diesen Haken und ruft beim Senden

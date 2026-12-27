@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { fehlerText } from '../../api/client';
 import { AblehnungProvider } from './Ablehnung';
+import { WIRD_GESPEICHERT } from './akteEntwurf';
 import { useFokusZurueck } from './fokusZurueck';
 import { Taste } from './Taste';
 import './Quittung.css';
@@ -23,6 +24,8 @@ interface QuittungAngaben {
   text: string;
   /** Nur, wenn der Server den Rückweg annimmt. Lehnt mit dem Fehler der Anfrage ab. */
   zuruecknehmen?: () => Promise<void>;
+  /** Woran es geschah: „einheit-6“. Läuft daran ein Schritt, ist der Rückweg gesperrt. */
+  sache?: string;
   /** Der Text steht noch woanders ganz: Hier genügt eine Reihe, auch am Handy. */
   isKurz?: boolean;
 }
@@ -38,9 +41,11 @@ const MeldeContext = createContext<{
   melde: (quittung: QuittungAngaben) => void;
   end: () => void;
   withdraw: (quittung: QuittungAngaben) => void;
+  hold: (sache: string) => () => void;
 } | null>(null);
 const StandContext = createContext<{
   stand: Stand | null;
+  isGehalten: boolean;
   ort: RefObject<HTMLDivElement | null>;
   close: () => void;
   retract: () => void;
@@ -58,6 +63,8 @@ const isAufSeite = (ort: HTMLElement | null): boolean => {
 /** Hält die eine Quittung und, davon getrennt, die Ablehnungen. Gezeigt wird sie am {@link QuittungPlatz}. */
 export function QuittungProvider({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<Stand | null>(null);
+  /** Woran gerade Schritte laufen, je Schritt einmal. Nicht im `stand`: Dessen Zeit begänne neu. */
+  const [laufende, setLaufende] = useState<readonly { sache: string }[]>([]);
 
   useEffect(() => {
     // Ein laufendes Zurücknehmen und sein Scheitern verschwinden nicht von selbst (Regel 17).
@@ -83,28 +90,39 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
           // Ein Scheitern bleibt, bis es jemand schließt, nur ohne den Weg, den es nicht mehr gibt.
           return s.phase === 'gescheitert' ? { ...s, zuruecknehmen: undefined } : null;
         }),
+      hold: (sache: string) => {
+        const schritt = { sache };
+        setLaufende((alle) => [...alle, schritt]);
+        return () => setLaufende((alle) => alle.filter((s) => s !== schritt));
+      },
     }),
     [],
   );
 
   const retract = async () => {
     if (!stand?.zuruecknehmen || stand.phase === 'laeuft') return;
-    const { text, zuruecknehmen } = stand;
-    const laufend: Stand = { text, zuruecknehmen, phase: 'laeuft' };
+    const { text, zuruecknehmen, sache } = stand;
+    const laufend: Stand = { text, zuruecknehmen, sache, phase: 'laeuft' };
     setStand(laufend);
     try {
       await zuruecknehmen();
       // Eine neuere Quittung bleibt stehen.
       setStand((jetzt) => (jetzt === laufend ? { text, phase: 'zurueckgenommen' } : jetzt));
     } catch (e) {
-      setStand({ text, zuruecknehmen, phase: 'gescheitert', grund: fehlerText(e) });
+      setStand({ text, zuruecknehmen, sache, phase: 'gescheitert', grund: fehlerText(e) });
     }
   };
 
   return (
     <MeldeContext value={meldung}>
       <StandContext
-        value={{ stand, ort, close: () => setStand(null), retract: () => void retract() }}
+        value={{
+          stand,
+          isGehalten: laufende.some((s) => s.sache === stand?.sache),
+          ort,
+          close: () => setStand(null),
+          retract: () => void retract(),
+        }}
       >
         <AblehnungProvider>{children}</AblehnungProvider>
       </StandContext>
@@ -143,6 +161,17 @@ export function useWithdrawQuittung(): (quittung: QuittungAngaben) => void {
 }
 
 /**
+ * Sperrt „Zurücknehmen“ einer Quittung zu `sache`, bis das Ergebnis gerufen wird: Solange dort der
+ * nächste Schritt läuft, ist offen, was es zurücknähme. Gilt auch, wenn die Seite schon verlassen ist.
+ */
+export function useHoldQuittung(): (sache: string) => () => void {
+  const kontext = useContext(MeldeContext);
+  if (!kontext)
+    throw new Error('useHoldQuittung muss innerhalb von <QuittungProvider> verwendet werden');
+  return kontext.hold;
+}
+
+/**
  * Für die Zeile, über der die Quittung liegt: Wer dort weiterschreibt, schiebt sie weg. `null` ohne
  * Quittung und solange ein Zurücknehmen läuft oder gescheitert ist, denn das bleibt stehen.
  */
@@ -158,7 +187,7 @@ export function useDismissQuittung(): (() => void) | null {
 export function QuittungPlatz() {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
-  const { stand, ort, close, retract } = kontext;
+  const { stand, isGehalten, ort, close, retract } = kontext;
   const fokus = useFokusZurueck(stand);
   // Vor der Taste einer offenen Akte blendet `Rahmen.css` sie damit aus.
   useLayoutEffect(() => {
@@ -183,7 +212,11 @@ export function QuittungPlatz() {
         </span>
       )}
       {stand?.zuruecknehmen && (
-        <Taste laeuft={stand.phase === 'laeuft'} onClick={retract}>
+        <Taste
+          laeuft={stand.phase === 'laeuft' || isGehalten}
+          laeuftText={WIRD_GESPEICHERT}
+          onClick={retract}
+        >
           Zurücknehmen
         </Taste>
       )}

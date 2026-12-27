@@ -187,6 +187,7 @@ function Umgebung() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   geh = navigate;
+  gehMit = (pfad, state) => navigate(pfad, { state });
   return (
     <>
       <p data-testid="adresse">{pathname + search}</p>
@@ -197,6 +198,7 @@ function Umgebung() {
 }
 let client: QueryClient;
 let geh: (pfad: string) => void;
+let gehMit: (pfad: string, state: object) => void;
 const renderSeite = (suche = '?einheit=1') =>
   renderMitProviders(
     <ThemeModeProvider>
@@ -244,10 +246,10 @@ const change = () => {
   );
 };
 
-/** Das nächste `PATCH` an `pfad` lehnt der Server ab. */
-const lehneAb = (pfad: string, error: string) =>
+/** Das nächste Schreiben an `pfad` lehnt der Server ab. */
+const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' = 'patch') =>
   server.use(
-    http.patch(
+    http[methode](
       `${API}/${pfad}`,
       async ({ request }) => {
         await note(request);
@@ -703,6 +705,205 @@ describe('Ein Rückweg, dessen Ergebnis noch gilt', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
     expect(await knopf('Zurücknehmen', await akte('Logistiktrupp'))).toBeVisible();
   });
+});
+
+/** Der erste Schritt gelang, der zweite läuft noch und wird gleich entschieden. */
+const zweiSchritte = {
+  Verschieben: {
+    beginn: async () => {
+      renderSeite();
+      await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+      await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    },
+    zweiter: async () => userEvent.click(ziel(await waehleZiel(), 'Bereitstellung')),
+    scheitert: () => lehneAb('units/1', 'Abschnitt ist aufgelöst'),
+    akte: 'San-Zug',
+    grund: 'Abschnitt ist aufgelöst',
+    alt: 'San-Zug → Betreuung',
+    neu: 'San-Zug → Bereitstellung',
+  },
+  Fahrzeugstatus: {
+    beginn: async () => {
+      renderSeite();
+      await druecke(/83-1/);
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    },
+    zweiter: async () => {
+      await druecke(/83-1/);
+      await userEvent.click(ziel(await akte(), 'S4 Am Einsatzort'));
+    },
+    scheitert: () => lehneAb('vehicles/20', 'Einsatz ist beendet'),
+    akte: 'San-Zug',
+    grund: 'Einsatz ist beendet',
+    alt: 'Musterstadt 83-1: S2 → S3',
+    neu: 'Musterstadt 83-1: S3 → S4',
+  },
+  'eigener Stand': {
+    beginn: async () => {
+      einheiten = einheiten.map((e) => (e.id === 3 ? mitStand(e, 2) : e));
+      renderSeite('?einheit=3');
+      await druecke(/^Stand/, await akte('Logistiktrupp'));
+      await userEvent.click(ziel(await akte('Logistiktrupp'), 'S3 Auf Anfahrt'));
+      await waitFor(() => expect(quittung()).toHaveTextContent('S2 → S3'));
+    },
+    zweiter: async () => {
+      await druecke(/^Stand/, await akte('Logistiktrupp'));
+      await userEvent.click(ziel(await akte('Logistiktrupp'), 'S4 Am Einsatzort'));
+    },
+    scheitert: () => lehneAb('units/3/status', 'Einsatz ist beendet', 'put'),
+    akte: 'Logistiktrupp',
+    grund: 'Einsatz ist beendet',
+    alt: 'Logistiktrupp: S2 → S3',
+    neu: 'Logistiktrupp: S3 → S4',
+  },
+};
+const inQuittung = () => quittung().parentElement!;
+/** Beide Tasten, die denselben Schritt zurücknehmen. */
+const rueckwege = async (titel: string) => [
+  await knopf('Zurücknehmen', await akte(titel)),
+  await knopf('Zurücknehmen', inQuittung()),
+];
+
+describe.each(Object.entries(zweiSchritte))('Zurücknehmen nach zwei Schritten: %s', (_, fall) => {
+  beforeEach(async () => {
+    // Den eigenen Stand nimmt der Server wie den eines Fahrzeugs zurück.
+    server.use(
+      http.post(`${API}/units/:eid/status/undo`, async ({ request, params }) => {
+        const { vorher_status_id } = await note(request);
+        einheiten = einheiten.map((e) =>
+          e.id === Number(params.eid) ? mitStand(e, vorher_status_id) : e,
+        );
+        return HttpResponse.json(einheiten.find((e) => e.id === Number(params.eid)));
+      }),
+    );
+    await fall.beginn();
+  });
+  /** Der zweite Schritt ist unterwegs; die Rückgabe lässt den Server antworten. */
+  const beginZweiten = async () => {
+    const weiter = stop();
+    await fall.zweiter();
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    return weiter;
+  };
+  const zurueckgenommen = () =>
+    waitFor(() => expect(quittung()).toHaveTextContent(`Zurückgenommen: ${fall.alt}`));
+
+  it('gelungen, steht die Ablehnung des zweiten nicht mehr in der Akte', async () => {
+    fall.scheitert();
+    (await beginZweiten())();
+    expect(await within(await akte(fall.akte)).findByRole('alert')).toHaveTextContent(fall.grund);
+    (await knopf('Zurücknehmen', await akte(fall.akte))).focus();
+    await userEvent.keyboard('{Enter}');
+    await zurueckgenommen();
+    expect(within(await akte(fall.akte)).queryByRole('alert')).toBeNull();
+    expect(await akte(fall.akte)).not.toHaveTextContent(fall.grund);
+    expect(document.body).not.toHaveFocus();
+    // Auch nicht beim Schließen: Dann ginge in den Rahmen, was niemand lesen konnte.
+    await druecke('Schließen', await akte(fall.akte));
+    expect(imRahmen()).toBe('');
+  });
+
+  it('gelungen bei geschlossener Akte, steht sie nicht mehr im Rahmen und in der Akte', async () => {
+    fall.scheitert();
+    const weiter = await beginZweiten();
+    await druecke('Schließen', await akte(fall.akte));
+    weiter();
+    await waitFor(() => expect(imRahmen()).toContain(fall.grund));
+    await druecke('Zurücknehmen', inQuittung());
+    await zurueckgenommen();
+    expect(imRahmen()).toBe('');
+    await userEvent.click(screen.getByRole('button', { name: fall.akte }));
+    expect(within(await akte(fall.akte)).queryByRole('alert')).toBeNull();
+    expect(await akte(fall.akte)).not.toHaveTextContent(fall.grund);
+  });
+
+  it('gesperrt mit Grund, solange der zweite läuft; gelingt er, gilt nur noch dessen Rückweg', async () => {
+    const weiter = await beginZweiten();
+    for (const taste of await rueckwege(fall.akte)) {
+      expect(taste).toHaveAttribute('aria-disabled', 'true');
+      expect(taste).toHaveAccessibleDescription('Wird gespeichert');
+      expect(within(taste).getByText('Wird gespeichert')).toBeVisible();
+      await userEvent.click(taste);
+    }
+    (await knopf('Zurücknehmen', await akte(fall.akte))).focus();
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent(fall.neu));
+    expect(await akte(fall.akte)).not.toHaveTextContent(fall.alt);
+    for (const taste of await rueckwege(fall.akte))
+      expect(taste).not.toHaveAttribute('aria-disabled');
+    expect(document.body).not.toHaveFocus();
+    expect(gesendet).toHaveLength(2);
+  });
+
+  it('scheitert er, geht es wieder', async () => {
+    fall.scheitert();
+    const weiter = await beginZweiten();
+    const [amEintrag, inDerQuittung] = await rueckwege(fall.akte);
+    inDerQuittung.focus();
+    await userEvent.keyboard('{Enter}');
+    amEintrag.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(gesendet).toHaveLength(2);
+    weiter();
+    await waitFor(() => expect(amEintrag).not.toHaveAttribute('aria-disabled'));
+    expect(inDerQuittung).not.toHaveAttribute('aria-disabled');
+    expect(amEintrag).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await zurueckgenommen();
+    expect(gesendet).toHaveLength(3);
+  });
+});
+
+describe('Zurücknehmen an der einen Sache', () => {
+  it('lässt die Ablehnung einer anderen Einheit stehen', async () => {
+    await zweiSchritte.Verschieben.beginn();
+    lehneAb('units/3', 'Einheit ist gesperrt');
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    const weiter = stop();
+    await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    // Hier läuft nur der Schritt der anderen.
+    await userEvent.click(screen.getByRole('button', { name: 'San-Zug' }));
+    expect(await knopf('Zurücknehmen')).not.toHaveAttribute('aria-disabled');
+    weiter();
+    await waitFor(() => expect(imRahmen()).toContain('Logistiktrupp: Nicht verschoben'));
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    expect(imRahmen()).toContain('Logistiktrupp: Nicht verschoben');
+    await userEvent.click(screen.getByRole('button', { name: 'Logistiktrupp' }));
+    expect(await within(await akte('Logistiktrupp')).findByRole('alert')).toHaveTextContent(
+      'Einheit ist gesperrt',
+    );
+  });
+
+  it('lässt die Ablehnung eines anderen Fahrzeugs stehen', async () => {
+    await zweiSchritte.Fahrzeugstatus.beginn();
+    lehneAb('vehicles/21', 'Einsatz ist beendet');
+    await druecke(/83-2/);
+    await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+    await within(await akte()).findByRole('alert');
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Zurückgenommen'));
+    expect(within(await akte()).getByRole('alert')).toHaveTextContent('Einsatz ist beendet');
+  });
+
+  it.each(['Eintrag', 'Quittung'])(
+    'war beim zweiten Schritt ein anderer schneller, geht der Fokus vom Rückweg zur Frage: %s',
+    async (wo) => {
+      await zweiSchritte.Verschieben.beginn();
+      await neuLaden();
+      const wahl = await waehleZiel();
+      change();
+      const weiter = stop();
+      await userEvent.click(ziel(wahl, 'Bereitstellung'));
+      await waitFor(() => expect(gesendet).toHaveLength(2));
+      (await knopf('Zurücknehmen', wo === 'Quittung' ? inQuittung() : undefined)).focus();
+      weiter();
+      await waitFor(async () => expect(await akte()).not.toHaveTextContent('→'));
+      await waitFor(async () => expect(await knopf('So lassen')).toHaveFocus());
+    },
+  );
 });
 
 describe('Ein Rückweg, dessen Ergebnis nicht mehr gilt', () => {
@@ -1230,6 +1431,97 @@ describe('Eine Einheit entlassen', () => {
       expect(quittung()).toHaveTextContent('San-Zug wieder im Einsatz, ohne Person 2 (verplant)'),
     );
     expect(await within(spalte('Sanitätsdienst')).findByRole('button', { name: 'San-Zug' }));
+  });
+
+  /** Entlässt San-Zug aus der offenen Akte. */
+  const dismiss = async () => {
+    await druecke('San-Zug entlassen');
+    const a = await akte();
+    await within(a).findByText(/2 Personen/);
+    const vorher = gesendet.length;
+    await waitFor(async () => {
+      const [taste] = within(a).queryAllByRole('button', { name: 'San-Zug entlassen' });
+      if (taste) await userEvent.click(taste);
+      expect(gesendet).toHaveLength(vorher + 1);
+    });
+  };
+  const moveAb = async (pfad: string) => {
+    lehneAb(pfad, 'Abschnitt ist aufgelöst');
+    await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
+    await within(await akte()).findByRole('alert');
+  };
+
+  it('danach steht keine Ablehnung des Verschiebens und des Status mehr da', async () => {
+    renderSeite();
+    lehneAb('vehicles/20', 'Einsatz ist beendet');
+    await moveAb('units/1');
+    await druecke(/83-1/);
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(await akte()).toHaveTextContent('Einsatz ist beendet');
+    });
+    await dismiss();
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    expect(within(await akte()).queryByRole('alert')).toBeNull();
+    await druecke('Schließen');
+    expect(imRahmen()).toBe('');
+  });
+
+  it('danach steht auch keine Konfliktfrage mehr da', async () => {
+    renderSeite();
+    const wahl = await waehleZiel();
+    change();
+    await userEvent.click(ziel(wahl, 'Bereitstellung'));
+    await knopf('Trotzdem nach Bereitstellung');
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('San-Zug entlassen'));
+    expect(await akte()).not.toHaveTextContent('Von Meyer');
+  });
+
+  it('danach steht auch im Rahmen nur noch, was andere Einheiten betrifft', async () => {
+    renderSeite();
+    // Beide scheitern erst, wenn niemand mehr ihre Akte sieht.
+    lehneAb('units/3', 'Einheit ist gesperrt');
+    lehneAb('units/1', 'Abschnitt ist aufgelöst');
+    lehneAb('vehicles/20', 'Einsatz ist beendet');
+    const weiter = stop();
+    await userEvent.click(ziel(await waehleZiel(), 'Bereitstellung'));
+    await druecke(/83-1/);
+    await waitFor(async () => {
+      await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      expect(gesendet).toHaveLength(2);
+    });
+    act(() => geh('/einsaetze/7/kraefteuebersicht?einheit=3'));
+    await userEvent.click(ziel(await waehleZiel('Logistiktrupp'), 'Bereitstellung'));
+    await waitFor(() => expect(gesendet).toHaveLength(3));
+    act(() => geh('/weg'));
+    weiter();
+    await waitFor(() => expect(imRahmen()).not.toBe(''));
+    // Entlassen auf der alten Seite: Sie nennt die Einheit beim Zurückkommen.
+    act(() =>
+      gehMit('/einsaetze/7/kraefteuebersicht', { einheitEntlassen: { eid: 1, name: 'San-Zug' } }),
+    );
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
+    expect(imRahmen()).toContain('Logistiktrupp: Nicht verschoben');
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(imRahmen()).toBe('');
+  });
+
+  it('solange es läuft, ist „Zurücknehmen“ des Verschiebens gesperrt', async () => {
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug → Betreuung'));
+    const weiter = stop();
+    await dismiss();
+    for (const taste of await rueckwege('San-Zug')) {
+      expect(taste).toHaveAccessibleDescription('Wird gespeichert');
+      await userEvent.click(taste);
+    }
+    weiter();
+    await waitFor(() => expect(quittung()).toHaveTextContent('San-Zug entlassen'));
+    expect(gesendet).toHaveLength(2);
+    expect(await knopf('Zurücknehmen', inQuittung())).not.toHaveAttribute('aria-disabled');
   });
 
   it('„Behalten“ sendet nichts', async () => {
