@@ -18,17 +18,13 @@ import { fehlerText } from '../../api/client';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { listePersonalPerioden } from '../../api/kraefteZeitachse';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { Einheit, EinsatzAnzeige } from '../../api/types';
+import type { EinsatzAnzeige } from '../../api/types';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useDrucken } from '../../components/druck/useDrucken';
 import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
-import {
-  darfErfassungBeantragen,
-  darfImEinsatzSchreiben,
-  hatRecht,
-} from '../../einsatz/schreibrecht';
+import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
 import EinheitBildenDialog from '../../kraefte/EinheitBildenDialog';
 import FahrzeugeDisponierenModal from '../../kraefte/FahrzeugeDisponierenModal';
@@ -51,7 +47,7 @@ import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
 import { kraefteuebersichtPfad, parseRouteId } from '../../routing/deeplinks';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
-import { Seite, Taste, useAblehnungen, Zustandszeile } from '../bausteine';
+import { Seite, Taste, Zustandszeile } from '../bausteine';
 import type { SeitenAngaben } from '../rahmen/SeiteContext';
 import { Beendete } from './Beendete';
 import { EinheitAkte } from './EinheitAkte';
@@ -67,8 +63,7 @@ import { buildKurznamen, imEinsatzUndVorOrt, rueckmeldungText } from './kraefteT
 import { RueckmeldungAkte } from './RueckmeldungAkte';
 import { einheitZeileId } from './sprungziele';
 import { useAnsichten } from './useAnsichten';
-import { useEntlassen } from './useEntlassen';
-import { useEntlassenQuittung } from './useEntlassenQuittung';
+import { useEinheitHandlungen } from './useEinheitHandlungen';
 import {
   buildFragen,
   buildFrageStaende,
@@ -77,17 +72,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
-import {
-  besatzungWeg,
-  einheitWeg,
-  fahrzeugWeg,
-  funkWeg,
-  handWeg,
-  materialWeg,
-  personWeg,
-  useRueckwege,
-  zeitWeg,
-} from './useRueckwege';
+import { einheitWeg, useRueckwege } from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -132,10 +117,6 @@ function useTafelAdresse(einsatzId: number) {
   const platz = usePlatzAdresse(createPath({ pathname, search: `${suche}` }));
   return { ...platz, openAkte: (pfad: string) => platz.openAkte(toTafelAdresse(pfad)) };
 }
-
-/** Der Stand gehört dem Fahrzeug; nur eine Einheit ohne Fahrzeuge hat einen eigenen. */
-const hasEigenenStand = ({ status, fahrzeug_mitglieder }: Einheit) =>
-  fahrzeug_mitglieder.length === 0 && (status.quelle === 'hand' || status.quelle === 'ohne');
 
 type Fenster = 'bilden' | 'unter' | 'personal' | 'fahrzeuge';
 
@@ -252,36 +233,22 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     gewaehlt,
     ziel: einheitAdresse,
   });
-  const { clear } = verschieben;
-  const { raeume } = useAblehnungen();
-  const clearEinheit = useCallback(
-    (id: number) => {
-      clear(id);
-      // Auch, was an ihrem Stand und an ihren Fahrzeugen nicht ging.
-      raeume(einheitAdresse(id));
-    },
-    [clear, raeume, einheitAdresse],
-  );
-  const { isBelegt } = wege;
-  const sachenVon = useCallback(
-    (id: number) => [
-      einheitWeg(id),
-      handWeg(id),
-      besatzungWeg(id),
-      materialWeg(id),
-      funkWeg(id),
-      zeitWeg(id),
-      ...roh.personal.filter((p) => p.einheit_id === id).map((p) => personWeg(p.id)),
-      ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
-    ],
-    [roh.fahrzeuge, roh.personal],
-  );
-  const { entlasse, quittiere } = useEntlassen(einsatzId, wege, {
-    sachenVon,
-    onEntlassen: clearEinheit,
-    onZurueck: clear,
+  const rechteVon = useEinheitHandlungen({
+    einsatz,
+    lage,
+    frei,
+    freiVon,
+    schreibGrund,
+    ohneNetz,
+    wege,
+    namen,
+    verschieben,
+    adresse: einheitAdresse,
+    onZielwahl: setZielwahlVon,
+    wartend: { anzahl: gehalten.wartend, onUebernehmen: gehalten.uebernehmen },
+    onUntereinheit: () => setFenster('unter'),
   });
-  useEntlassenQuittung(quittiere);
+  const { isBelegt } = wege;
   // Was jemand selbst verschoben hat, steht sofort dort, auch wenn der Zeiger noch auf der Tafel ruht.
   const { uebernehmen } = gehalten;
   const { version } = verschieben;
@@ -757,71 +724,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
                 kraefte={lage}
-                frei={{
-                  ...frei,
-                  material: frei.material === true,
-                  nachforderungen: freiVon('nachforderungen') === true,
-                  helfer: hatRecht(einsatz, 'incident:helpers'),
-                }}
-                ziele={{
-                  personal: frei.personal === true,
-                  fahrzeuge: frei.fahrzeuge === true,
-                  material: frei.material === true,
-                  auftraege: frei.auftraege === true,
-                  abloesung: freiVon('abloesung') === true,
-                  helfer: hatRecht(einsatz, 'incident:helpers'),
-                  geraete: !bildenGrund && hatRecht(einsatz, 'incident:devices'),
-                }}
-                handlungen={{
-                  isAenderbar: !bildenGrund,
-                  ohneNetz,
-                  wege,
-                  namen,
-                  verschieben: bildenGrund
-                    ? undefined
-                    : {
-                        laeuft: isBelegt(einheitWeg(gewaehlt)),
-                        frage: verschieben.fragen.get(gewaehlt),
-                        onFrageZu: () => verschieben.closeFrage(gewaehlt),
-                        onMove: (schritt) => void verschieben.move(schritt),
-                        onBeginn: () => setZielwahlVon(gewaehlt),
-                        onAbbruch: () => setZielwahlVon(null),
-                        wartend: { anzahl: gehalten.wartend, onUebernehmen: gehalten.uebernehmen },
-                      },
-                  isStatusOffen: !schreibGrund('fahrzeuge'),
-                  handStand:
-                    bildenGrund || lage.fahrzeugeZustand !== 'daten'
-                      ? undefined
-                      : roh.fahrzeuge.some((f) => f.einheit_id === gewaehlt)
-                        ? undefined
-                        : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
-                  fahrzeugGrund: schreibGrund('fahrzeuge'),
-                  darfFernmelden: !schreibGrund('fernmeldewesen'),
-                  darfMaterial: !schreibGrund('material'),
-                  stamm: {
-                    personal: !schreibGrund('personal'),
-                    fahrzeuge: !schreibGrund('fahrzeuge'),
-                  },
-                  sachen: sachenVon(gewaehlt),
-                  entlassen: bildenGrund
-                    ? undefined
-                    : (vorschau) => entlasse(gewaehlt, namen.einheit(gewaehlt), vorschau),
-                  onWeg: () => clearEinheit(gewaehlt),
-                  onUntereinheit: () => setFenster('unter'),
-                  isUebernahmeStornierbar:
-                    !bildenGrund &&
-                    gewaehlteEinheit?.nachforderung_id != null &&
-                    freiVon('nachforderungen') === true &&
-                    // Trägt der Storno sie aus einem Raum aus, braucht er dessen Schreibrecht.
-                    (!gewaehlteEinheit.storno_bucht_aus_raum ||
-                      !schreibGrund('bereitstellungsraeume')),
-                  uebernahme:
-                    offene?.isNichtUebernommen && !bildenGrund
-                      ? {
-                          isAbweisbar: !schreibGrund('fahrzeuge'),
-                        }
-                      : undefined,
-                }}
+                {...rechteVon(gewaehlt, offene)}
                 onRueckmeldung={isRueckmeldungOffen ? () => openRueckmeldung(gewaehlt) : undefined}
               />
             )
