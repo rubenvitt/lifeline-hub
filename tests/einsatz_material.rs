@@ -4256,6 +4256,33 @@ fn ort_leer() -> Value {
     serde_json::json!({"einheit_id": null, "einsatz_fahrzeug_id": null, "uhs_id": null, "br_id": null})
 }
 
+/// Der Status am Ort der Handlung: Mit `erwartet.status` gilt der Wechsel nur gegen den gesehenen.
+#[tokio::test]
+async fn status_mit_ueberholtem_altwert_ist_409_und_schreibt_nichts() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Trage", 1).await;
+    let gegen = |neu: &str, gesehen: &str| {
+        serde_json::json!({"status": neu, "erwartet": {"status": gesehen}}).to_string()
+    };
+    let body = gegen("im_einsatz", "einsatzbereit");
+    let (s, j) = material_patch(&app, &admin, einsatz, em, &body).await;
+    assert_eq!(s, StatusCode::OK, "{j:?}");
+    let body = gegen("defekt", "einsatzbereit");
+    let (s, j) = material_patch(&app, &admin, einsatz, em, &body).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j:?}");
+    assert_eq!(j["grund"], "veraltet", "{j:?}");
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["status"],
+        "im_einsatz"
+    );
+    // Ein Altwert ohne Änderung derselben Angabe ist ein Fehler des Aufrufers.
+    let body = r#"{"bemerkung":"Tor 3","erwartet":{"status":"im_einsatz"}}"#;
+    let (s, _) = material_patch(&app, &admin, einsatz, em, body).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 #[tokio::test]
 async fn bemerkung_mit_ueberholtem_altwert_ist_409_und_schreibt_nichts() {
     let app = setup().await;

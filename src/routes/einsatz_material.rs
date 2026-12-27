@@ -438,6 +438,7 @@ pub struct DispoPatchBody {
 /// sie gehen über Dialoge und Handlungen mit eigenem ETB-Eintrag, nicht über eine Einzelangabe.
 #[derive(Debug, Default, Deserialize)]
 pub struct DispoErwartet {
+    pub status: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub bemerkung: Option<Option<String>>,
     pub ort: Option<OrtErwartet>,
@@ -558,6 +559,7 @@ pub async fn update(
                 bemerkung.is_some(),
             ),
             ("ort", erwartet.ort.is_some(), !ort_patch.is_empty()),
+            ("status", erwartet.status.is_some(), status.is_some()),
             (
                 "bezeichnung",
                 erwartet.bezeichnung.is_some(),
@@ -593,6 +595,7 @@ pub async fn update(
         }
         let mut w = crate::feld_cas::ExpectedValues::new();
         w.push("bemerkung", text(&erwartet_bemerkung));
+        w.push("status", erwartet.status.as_deref().map(|s| Text(Some(s))));
         if let Some(o) = &erwartet.ort {
             w.push("einheit_id", Some(Integer(o.einheit_id)));
             w.push("einsatz_fahrzeug_id", Some(Integer(o.einsatz_fahrzeug_id)));
