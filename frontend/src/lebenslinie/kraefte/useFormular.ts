@@ -19,7 +19,7 @@ interface Sendung {
   vorgang: string;
   send: () => Promise<void>;
   /** Was im Rahmen steht, wenn die Akte es nicht mehr zeigen kann; dort fehlt, worum es geht. */
-  ablehnung: (grund: string) => string;
+  ablehnung: (grund: string, e: unknown) => string;
   /**
    * Um wessen Zustand es geht: „person-5“. Gelingt daran etwas, ist überholt, was davor daran
    * scheiterte, gleich an welcher Akte und über welchen Weg. Gefragt wird vor dem Senden und mit dem
@@ -159,7 +159,7 @@ export function useFormular({
       // Bei einem Konflikt steht in der Akte, wer was gesetzt hat; dorthin führt „Öffnen“.
       const isFremd = e instanceof AngabeKonflikt || isVeraltet(e);
       const grund = isFremd ? 'inzwischen geändert' : fehlerText(e);
-      meldeAblehnung(ablehnung(grund), vorgang, betrifft());
+      meldeAblehnung(ablehnung(grund, e), vorgang, betrifft());
       throw e;
     }
   };

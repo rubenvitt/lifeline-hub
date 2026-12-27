@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, isVeraltet, NetzFehler } from '../../api/client';
+import type { Dispatch, SetStateAction } from 'react';
+import { ApiError, isVeraltet } from '../../api/client';
 import {
   bucheMaterialBewegung,
   disponiereAdhoc,
@@ -24,16 +25,31 @@ import {
 } from '../../kraefte/materialPosten';
 import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
-import { useQuittung } from '../bausteine';
+import { OhneAntwort, toOhneAntwort, useQuittung } from '../bausteine';
 import { readFrisch } from './readFrisch';
 import type { Senden } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { useReload } from './useReload';
 import { materialWeg, postenWeg, type Rueckwege } from './useRueckwege';
 
+/** Eine Ausgabe, auf die keine Antwort kam. */
+interface UngewisseAusgabe {
+  menge: number;
+  /** Mit ihr bucht der Server sie nur einmal. */
+  clientId: string;
+  /** Von wann das Material war, als sie scheiterte. */
+  geladenAt: number | undefined;
+}
+
+/** Je Posten, was ungewiss ist. Es gehört der Seite, denn eine Akte ohne Entwurf vergisst alles. */
+export type UngewisseAusgaben = ReadonlyMap<number, readonly UngewisseAusgabe[]>;
+
 interface MaterialAngaben {
   einsatzId: number;
   einheitId: number;
+  /** Von wann das Material ist, das dasteht. */
+  geladenAt: number;
+  ausgaben: readonly [UngewisseAusgaben, Dispatch<SetStateAction<UngewisseAusgaben>>];
   wege: Rueckwege;
   onSenden: Senden;
 }
@@ -51,14 +67,22 @@ const isDort = (p: EinsatzMaterial, ort: MaterialOrtRef | null) =>
  * Was sich am Material einer Einheit tun lässt. Wie an der Besatzung läuft je Einheit ein Schritt zur
  * Zeit, jeder gilt gegen den gesehenen Stand, und was nicht ging, steht in `gruende`.
  */
-export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAngaben) {
+export function useMaterial({
+  einsatzId,
+  einheitId,
+  geladenAt,
+  ausgaben: [ausgaben, setAusgaben],
+  wege,
+  onSenden,
+}: MaterialAngaben) {
   const queryClient = useQueryClient();
   const melde = useQuittung();
   const reload = useReload(einsatzId);
   const { run, laeuftAn, gruende } = useHandlung(wege, onSenden);
   const weg = materialWeg(einheitId);
   const key = einsatzKeys.material(einsatzId);
-  /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. */
+  const readGeladenAt = () => queryClient.getQueryState(key)?.dataUpdatedAt;
+  /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. Neu geladen ist damit nichts. */
   const set = (...neu: EinsatzMaterial[]) => {
     queryClient.setQueryData<EinsatzMaterial[]>(
       key,
@@ -67,6 +91,7 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
           ...alt.map((p) => neu.find((n) => n.id === p.id) ?? p),
           ...neu.filter((n) => !alt.some((p) => p.id === n.id)),
         ],
+      { updatedAt: readGeladenAt() },
     );
     void reload();
   };
@@ -111,6 +136,19 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
       betrifft: () => [sacheVon(p, was)],
       send,
       scheitert,
+    });
+
+  /** Setzt, was am Posten ungewiss ist, aus dem, was es war. */
+  const setUngewiss = (
+    emId: number,
+    change: (alt: readonly UngewisseAusgabe[]) => readonly UngewisseAusgabe[],
+  ) =>
+    setAusgaben((alle) => {
+      const neu = new Map(alle);
+      const liste = change(alle.get(emId) ?? []);
+      if (liste.length > 0) neu.set(emId, liste);
+      else neu.delete(emId);
+      return neu;
     });
 
   const setStatus = (p: EinsatzMaterial, status: MaterialStatus) =>
@@ -230,11 +268,27 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         scheitert: `${bezeichnung} nicht angelegt`,
       });
     },
+    /** Welche Mengen am Posten ungewiss sind, und ob der Stand seither neu geladen ist. */
+    ungewiss: (p: EinsatzMaterial) => {
+      const liste = ausgaben.get(p.id);
+      return (
+        liste && {
+          mengen: liste.map((v) => v.menge),
+          isNeuGeladen: liste.every((v) => v.geladenAt !== geladenAt),
+        }
+      );
+    },
+    /** Jemand hat es gelesen: Was jetzt ausgegeben wird, ist eine neue Ausgabe. */
+    dropUngewisse: (p: EinsatzMaterial) => setUngewiss(p.id, () => []),
     /**
-     * Lehnt mit dem Grund ab: Er steht am Feld der Menge. Ging nur die Antwort verloren, bucht der
-     * zweite Druck mit derselben `clientId` nicht noch einmal; der Server erkennt sie wieder.
+     * Lehnt mit dem Grund ab: Er steht am Feld der Menge. Kommt keine Antwort, bleibt die Ausgabe
+     * ungewiss, und der zweite Druck bucht mit derselben `clientId` nicht noch einmal.
      */
-    issue: async (p: EinsatzMaterial, menge: number, clientId: string) => {
+    issue: async (p: EinsatzMaterial, menge: number) => {
+      const clientId =
+        ausgaben.get(p.id)?.find((v) => v.menge === menge)?.clientId ?? neueClientId();
+      const ohneDiese = (liste: readonly UngewisseAusgabe[]) =>
+        liste.filter((v) => v.menge !== menge);
       const buche = async (kind: 'issue' | 'return', client_id: string) => {
         const body = { kind, quantity: menge, client_id };
         const { material } = await bucheMaterialBewegung(einsatzId, p.id, body);
@@ -249,10 +303,15 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
         send: () =>
           wege.track(sachen, async () => {
             const danach = await buche('issue', clientId).catch((e: unknown) => {
-              // Ob sie ankam, zeigt der neue Stand.
-              if (e instanceof NetzFehler) void reload();
-              throw e;
+              const grund = toOhneAntwort(e);
+              if (grund instanceof OhneAntwort) {
+                const versuch = { menge, clientId, geladenAt: readGeladenAt() };
+                setUngewiss(p.id, (liste) => [...ohneDiese(liste), versuch]);
+                void reload();
+              }
+              throw grund;
             });
+            setUngewiss(p.id, ohneDiese);
             const zurueckId = neueClientId();
             wege.add(weg, {
               text: `${menge} ${p.bezeichnung} ausgegeben`,
@@ -264,7 +323,10 @@ export function useMaterial({ einsatzId, einheitId, wege, onSenden }: MaterialAn
               zuruecknehmen: async () => void (await buche('return', zurueckId)),
             });
           }),
-        ablehnung: (grund) => `${p.bezeichnung} nicht ausgegeben: ${grund}`,
+        ablehnung: (grund, e) =>
+          e instanceof OhneAntwort
+            ? `${p.bezeichnung}: Ausgabe von ${menge} ungewiss: ${grund}`
+            : `${p.bezeichnung} nicht ausgegeben: ${grund}`,
       });
     },
   };

@@ -72,6 +72,7 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
+import type { UngewisseAusgaben } from './useMaterial';
 import { useReload } from './useReload';
 import { einheitWeg, useRueckwege } from './useRueckwege';
 import { useSprung } from './useSprung';
@@ -174,6 +175,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const [fenster, setFenster] = useState<Fenster | null>(null);
   const closeFenster = () => setFenster(null);
   const wege = useRueckwege(useReload(einsatzId));
+  const ausgaben = useState<UngewisseAusgaben>(new Map());
 
   const mittel: MittelStand = {
     Fahrzeuge: lage.fahrzeugeZustand,
@@ -725,6 +727,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
                 kraefte={lage}
+                ausgaben={ausgaben}
                 {...rechteVon(gewaehlt, offene)}
                 onRueckmeldung={isRueckmeldungOffen ? () => openRueckmeldung(gewaehlt) : undefined}
               />

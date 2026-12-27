@@ -138,6 +138,8 @@ interface Stand {
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Was geschrieben wurde: „PATCH units/1“ mit dem Body. */
   gesendet: [string, unknown][];
+  /** Welche Bewegungen des Materials gebucht sind, an ihrer `client_id`. */
+  bewegungen: Set<string>;
   /** Steht das nächste Schreiben an, wartet es auf `weiter`. */
   halt: Promise<void> | null;
   client: QueryClient;
@@ -177,9 +179,24 @@ const LEER = () => new HttpResponse(null, { status: 204 });
 const stamm = (liste: object[] | null) =>
   liste ? HttpResponse.json(liste) : HttpResponse.json({ error: 'verboten' }, { status: 403 });
 
+/** Bucht eine Bewegung des Materials; dieselbe `client_id` wie der Server nur einmal. */
+export const bucheBewegung = (
+  id: number,
+  { kind, quantity, client_id }: { kind: string; quantity: number; client_id: string },
+) => {
+  if (stand.bewegungen.has(client_id)) return;
+  stand.bewegungen.add(client_id);
+  stand.material = stand.material.map((x) =>
+    x.id === id
+      ? { ...x, ausgegeben: x.ausgegeben + (kind === 'issue' ? quantity : -quantity) }
+      : x,
+  );
+};
+
 /** Der Stand vor jedem Test, mit allen Wegen, die liest oder schreibt, wer eine Einheit führt. */
 export const resetStand = () => {
   stand.gesendet = [];
+  stand.bewegungen = new Set();
   stand.halt = null;
   stand.einsatz = EINSATZ;
   stand.einheiten = [
@@ -436,12 +453,7 @@ export const resetStand = () => {
       return HttpResponse.json(stand.material.find((x) => x.id === Number(params.id)));
     }),
     http.post(`${API}/material/:id/movements`, async ({ request, params }) => {
-      const { kind, quantity } = await note(request);
-      stand.material = stand.material.map((x) =>
-        x.id === Number(params.id)
-          ? { ...x, ausgegeben: x.ausgegeben + (kind === 'issue' ? quantity : -quantity) }
-          : x,
-      );
+      bucheBewegung(Number(params.id), await note(request));
       const material = stand.material.find((x) => x.id === Number(params.id));
       return HttpResponse.json({ movement: {}, material }, { status: 201 });
     }),
@@ -591,14 +603,14 @@ export const lehneAb = (
 export const verliereAntwort = (
   pfad: string,
   methode: 'patch' | 'put' | 'post' | 'delete',
-  tu: () => void = () => undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- wie `note`: der Body, wie er kam
+  tu: (body: any) => void = () => undefined,
 ) =>
   server.use(
     http[methode](
       `${API}/${pfad}`,
       async ({ request }) => {
-        await note(request);
-        tu();
+        tu(await note(request));
         return HttpResponse.error();
       },
       { once: true },

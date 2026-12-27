@@ -105,6 +105,7 @@ interface EinheitAkteProps {
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
   handlungen: EinheitHandlungen;
+  ausgaben: Parameters<typeof useMaterial>[0]['ausgaben'];
 }
 
 const UEBERNEHMEN = 'uebernehmen';
@@ -140,6 +141,7 @@ export function EinheitAkte({
   ziele,
   onRueckmeldung,
   handlungen,
+  ausgaben,
 }: EinheitAkteProps) {
   const { verschieben, wege, ohneNetz } = handlungen;
   const isZielwahl = lage.zielwahl !== null;
@@ -175,7 +177,14 @@ export function EinheitAkte({
   const name = zeile?.bezeichnung ?? '';
   const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name);
   const { run, grundVon } = useHandlung(wege, senden);
-  const materialSchritte = useMaterial({ einsatzId, einheitId, wege, onSenden: senden });
+  const materialSchritte = useMaterial({
+    einsatzId,
+    einheitId,
+    geladenAt: kraefte.materialQuery.dataUpdatedAt,
+    ausgaben,
+    wege,
+    onSenden: senden,
+  });
   const helfer = useAktiveHelfer(einsatzId, frei.helfer);
 
   // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich

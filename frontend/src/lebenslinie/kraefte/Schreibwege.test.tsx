@@ -7,6 +7,7 @@ import { server } from '../../test/server';
 import {
   akte,
   API,
+  bucheBewegung,
   clearStand,
   druecke,
   fahrzeug,
@@ -138,72 +139,189 @@ describe('Geht nur die Antwort verloren', () => {
     expect(dritte).not.toBe(erste);
   });
 
-  it('ist sie dieselbe Ausgabe, auch wenn das Feld dazwischen zuging', async () => {
+  const zeile = (a: HTMLElement) => a.querySelector('[data-angabe="Wolldecke ausgeben"]');
+  const ausgegeben = () => stand.material.find((m) => m.id === 41)!.ausgegeben;
+  /** Jemand anders gibt aus oder legt zurück; die Seite weiß es erst nach dem nächsten Laden. */
+  const andere = (menge: number) => {
+    stand.material = stand.material.map((m) =>
+      m.id === 41 ? { ...m, ausgegeben: m.ausgegeben + menge } : m,
+    );
+  };
+  const verliere = (tu?: (body: Parameters<typeof bucheBewegung>[1]) => void) =>
+    verliereAntwort('material/41/movements', 'post', tu);
+  const NIE = () => new Promise<never>(() => {});
+  const NICHT_DOPPELT = 'Dieselbe Menge noch einmal übernehmen bucht nicht doppelt.';
+
+  it('steht am offenen Feld nur, dass die Ausgabe ungewiss ist, und was jetzt ausgegeben ist', async () => {
     renderSeite();
     const a = await akte();
     await gibAus(a);
-    verliereAntwort('material/41/movements', 'post');
+    // Meine 20 kommen nie an, jemand anders gibt 30 aus.
+    verliere(() => andere(30));
     await druecke('Übernehmen', a);
-    await within(a).findByRole('alert');
-    await userEvent.keyboard('{Escape}');
-    await gibAus(a);
+    await waitFor(() =>
+      expect(zeile(a)).toHaveTextContent(
+        `Ausgabe von 20 ungewiss, inzwischen 30 ausgegeben. ${NICHT_DOPPELT}`,
+      ),
+    );
+    expect(zeile(a)).toHaveTextContent('Keine Antwort');
+    expect(document.body).not.toHaveTextContent(/20 ausgegeben|NICHT abgeschickt/);
+    // „Wer es glaubt, bricht ab“: Der zweite Druck holt die fehlenden 20 nach.
     await druecke('Übernehmen', a);
-    await waitFor(() => expect(kennungen()).toHaveLength(2));
-    expect(kennungen()[1]).toBe(kennungen()[0]);
+    await waitFor(() => expect(ausgegeben()).toBe(50));
+    await waitFor(() => expect(a).not.toHaveTextContent('ungewiss'));
   });
 
-  /** Der Server bucht, aber die Antwort kommt nicht an. */
-  const verliereBuchung = () =>
-    verliereAntwort('material/41/movements', 'post', () => {
-      stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, ausgegeben: 20 } : m));
+  it('bucht ein zweiter Druck im offenen Feld nicht doppelt', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere((body) => bucheBewegung(41, body));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('inzwischen 20 ausgegeben'));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent('20 Wolldecke ausgegeben'));
+    expect(kennungen()[1]).toBe(kennungen()[0]);
+    expect(ausgegeben()).toBe(20);
+  });
+
+  it('auch nicht, wenn jemand anders zugleich dieselbe Menge ausgibt', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere((body) => {
+      bucheBewegung(41, body);
+      andere(20);
     });
-
-  it('sagt es, solange das Feld offen ist, und danach ist dieselbe Menge eine neue Ausgabe', async () => {
-    renderSeite();
-    const a = await akte();
-    await gibAus(a);
-    verliereBuchung();
     await druecke('Übernehmen', a);
-    expect(
-      await within(a).findByText('20 ausgegeben, nur die Antwort kam nicht an.'),
-    ).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    expect(a).not.toHaveTextContent('nur die Antwort kam nicht an');
-    await gibAus(a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('inzwischen 40 ausgegeben'));
     await druecke('Übernehmen', a);
-    await waitFor(() => expect(kennungen()).toHaveLength(2));
-    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+    await waitFor(() => expect(quittung()).toHaveTextContent('20 Wolldecke ausgegeben'));
+    expect(ausgegeben()).toBe(40);
   });
 
-  it('bucht ein zweiter Druck im offenen Feld auch dann nicht noch einmal', async () => {
+  it('gibt jemand anders dieselbe Menge aus und meine kam nie an, fehlt sie danach nicht', async () => {
     renderSeite();
     const a = await akte();
     await gibAus(a);
-    verliereBuchung();
+    verliere(() => andere(20));
     await druecke('Übernehmen', a);
-    await within(a).findByText(/nur die Antwort kam nicht an/);
+    await waitFor(() =>
+      expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben'),
+    );
     await druecke('Übernehmen', a);
-    await waitFor(() => expect(kennungen()).toHaveLength(2));
-    expect(kennungen()[1]).toBe(kennungen()[0]);
+    await waitFor(() => expect(ausgegeben()).toBe(40));
   });
 
-  it('zählt der Beleg auch, wenn er erst nach dem Schließen kommt', async () => {
+  it('bleibt der Hinweis am geschlossenen Feld und steht beim Öffnen da, bevor jemand drückt', async () => {
     renderSeite();
     const a = await akte();
     await gibAus(a);
-    verliereAntwort('material/41/movements', 'post');
+    // Gebucht, das Feld geht zu, und erst dann kommt der Stand.
+    verliere((body) => bucheBewegung(41, body));
+    server.use(http.get(`${API}/material`, NIE, { once: true }));
     await druecke('Übernehmen', a);
-    await within(a).findByRole('alert');
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss'));
+    // Neu geladen ist noch nichts: Der alte Stand steht nicht als „inzwischen“ da.
+    expect(zeile(a)).not.toHaveTextContent('inzwischen');
     await userEvent.keyboard('{Escape}');
-    stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, ausgegeben: 20 } : m));
+    expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss');
     await neuLaden();
     await waitFor(() =>
-      expect(a.querySelector('[data-posten="41"]')).toHaveTextContent('30 von 50 übrig'),
+      expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben'),
     );
+    await druecke(/^Wolldecke ausgeben/, a);
+    expect(zeile(a)).toHaveTextContent(
+      'Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben. Übernehmen bucht eine neue Ausgabe.',
+    );
+    expect(kennungen()).toHaveLength(1);
+    // Wer das gelesen hat und trotzdem ausgibt, meint eine neue.
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Wolldecke ausgeben' }), '20');
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(ausgegeben()).toBe(40));
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+    await waitFor(() => expect(zeile(a)).not.toHaveTextContent('ungewiss'));
+  });
+
+  it('geht der Hinweis, wenn jemand ihn im Feld gelesen und es wieder geschlossen hat', async () => {
+    renderSeite();
+    const a = await akte();
     await gibAus(a);
+    verliere((body) => bucheBewegung(41, body));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('inzwischen 20 ausgegeben'));
+    await userEvent.keyboard('{Escape}');
+    expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben');
+    await druecke(/^Wolldecke ausgeben/, a);
+    await userEvent.keyboard('{Escape}');
+    expect(zeile(a)).not.toHaveTextContent('ungewiss');
+  });
+
+  it('ist es ohne neuen Stand auch nach dem Schließen noch dieselbe Ausgabe', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere();
+    server.use(http.get(`${API}/material`, NIE, { once: true }));
+    await druecke('Übernehmen', a);
+    await within(a).findByRole('alert');
+    await userEvent.keyboard('{Escape}');
+    // Ein eigener anderer Schritt ändert die Liste, geladen ist sie damit nicht.
+    server.use(http.get(`${API}/material`, NIE));
+    await waehle(a, 'Trage', 'defekt');
+    await waitFor(() => expect(quittung()).toHaveTextContent('Trage: einsatzbereit → defekt'));
+    await gibAus(a);
+    expect(zeile(a)).toHaveTextContent(`Ausgabe von 20 ungewiss. ${NICHT_DOPPELT}`);
     await druecke('Übernehmen', a);
     await waitFor(() => expect(kennungen()).toHaveLength(2));
-    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+    expect(kennungen()[1]).toBe(kennungen()[0]);
+  });
+
+  it('übersteht der Hinweis, dass die Akte zuging', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    const weiter = stop();
+    verliere((body) => bucheBewegung(41, body));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(kennungen()).toHaveLength(1));
+    await geh(3, 'Logistiktrupp');
+    weiter();
+    await waitFor(() =>
+      expect(imRahmen()).toContain('Wolldecke: Ausgabe von 20 ungewiss: Keine Antwort'),
+    );
+    const b = await geh(1, 'San-Zug');
+    await klappe('Material', b);
+    await waitFor(() =>
+      expect(b).toHaveTextContent('Ausgabe von 20 ungewiss, inzwischen 20 ausgegeben'),
+    );
+  });
+
+  it('steht der Hinweis auch da, wenn nichts mehr übrig ist, und derselbe Druck geht noch', async () => {
+    stand.material = stand.material.map((m) => (m.id === 41 ? { ...m, menge: 20 } : m));
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    verliere((body) => bucheBewegung(41, body));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('inzwischen 20 ausgegeben'));
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent('20 Wolldecke ausgegeben'));
+    expect(ausgegeben()).toBe(20);
+    expect(zeile(a)).toBeNull();
+  });
+
+  it('zählt auch die Fehlerseite eines Gateways als verlorene Antwort', async () => {
+    renderSeite();
+    const a = await akte();
+    await gibAus(a);
+    server.use(
+      http.post(`${API}/material/41/movements`, () => new HttpResponse('Bad', { status: 504 }), {
+        once: true,
+      }),
+    );
+    await druecke('Übernehmen', a);
+    await waitFor(() => expect(zeile(a)).toHaveTextContent('Ausgabe von 20 ungewiss'));
   });
 
   it('ist eine andere Menge eine andere Ausgabe', async () => {

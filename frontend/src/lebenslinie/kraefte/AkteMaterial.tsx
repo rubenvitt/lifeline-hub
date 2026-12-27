@@ -16,7 +16,6 @@ import {
   restVon,
   toOrtValue,
 } from '../../kraefte/materialPosten';
-import { neueClientId } from '../../offline/clientId';
 import { materialStatus } from '../../theme/statusFarben';
 import { Angabe, Feld, Klappe, Taste, Wahl } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
@@ -80,27 +79,30 @@ function Posten({
   const rest = restVon(p);
   const laeuft = schritte.isBelegt(p);
   const [isOffen, setIsOffen] = useState(false);
-  /**
-   * Je Menge eine Kennung, bis eine Ausgabe gelingt: Ein zweiter Versuch ist dieselbe Ausgabe, auch wenn
-   * das Feld dazwischen zuging. `davor` war ausgegeben, als der erste begann.
-   */
-  const [versuche, setVersuche] = useState<ReadonlyMap<number, { id: string; davor: number }>>(
-    new Map(),
-  );
-  // Stieg es seither um die Menge, kam nur die Antwort nicht an. Ist das Feld zu, ist die nächste
-  // Ausgabe dann eine neue.
-  const isGebucht = ([menge, { davor }]: [number, { davor: number }]) =>
-    p.ausgegeben >= davor + menge;
-  const gebucht = laeuft ? undefined : [...versuche].find(isGebucht);
-  if (gebucht && !isOffen) setVersuche(new Map([...versuche].filter((v) => !isGebucht(v))));
-  const issue = async (menge: number) => {
-    const versuch = versuche.get(menge) ?? { id: neueClientId(), davor: p.ausgegeben };
-    setVersuche(new Map(versuche).set(menge, versuch));
-    await schritte.issue(p, menge, versuch.id);
-    setVersuche(new Map());
+  /** Welche ungewissen Mengen jemand am offenen Feld liest, für die schon eine neue Kennung gilt. */
+  const [gelesen, setGelesen] = useState<readonly number[] | null>(null);
+  const ungewiss = schritte.ungewiss(p);
+  const mengen = ungewiss?.mengen ?? gelesen;
+  /** Nur was der Server sagte: dass keine Antwort kam, und der Stand, der seither geladen ist. */
+  const hinweis = mengen && [
+    `Ausgabe von ${mengen.join(' und ')} ungewiss` +
+      (!ungewiss || ungewiss.isNeuGeladen ? `, inzwischen ${p.ausgegeben} ausgegeben` : ''),
+    ...(isOffen
+      ? [
+          ungewiss
+            ? 'Dieselbe Menge noch einmal übernehmen bucht nicht doppelt.'
+            : 'Übernehmen bucht eine neue Ausgabe.',
+        ]
+      : []),
+  ];
+  const handleOffen = (offen: boolean) => {
+    setIsOffen(offen);
+    const isGelesen = offen && ungewiss?.isNeuGeladen;
+    setGelesen(isGelesen ? ungewiss.mengen : null);
+    if (isGelesen) schritte.dropUngewisse(p);
   };
   const isMenge = (menge: number | null) =>
-    menge !== null && (menge <= rest || versuche.has(menge));
+    menge !== null && (menge <= rest || ungewiss?.mengen.includes(menge));
   return (
     <li data-posten={p.id}>
       <Angabe
@@ -121,17 +123,23 @@ function Posten({
           else await schritte.setStatus(p, neu as EinsatzMaterial['status']);
         }}
       />
-      {(rest > 0 || isOffen) && (
+      {(rest > 0 || isOffen || ungewiss) && (
         <Angabe
           name={`${p.bezeichnung} ausgeben`}
           wert={null}
           anzeige="Menge eintragen"
           gesperrt={gesperrt}
           laeuft={laeuft}
-          hinweis={gebucht && `${gebucht[0]} ausgegeben, nur die Antwort kam nicht an.`}
-          onOffen={setIsOffen}
-          pruefe={(neu) => (isMenge(toMenge(neu)) ? undefined : `Eine Zahl von 1 bis ${rest}`)}
-          onUebernehmen={(neu) => issue(toMenge(neu)!)}
+          hinweis={hinweis?.join('. ')}
+          onOffen={handleOffen}
+          pruefe={(neu) =>
+            isMenge(toMenge(neu))
+              ? undefined
+              : rest > 0
+                ? `Eine Zahl von 1 bis ${rest}`
+                : 'Nichts mehr übrig'
+          }
+          onUebernehmen={(neu) => schritte.issue(p, toMenge(neu)!)}
         />
       )}
     </li>
