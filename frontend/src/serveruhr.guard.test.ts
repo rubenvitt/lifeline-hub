@@ -72,6 +72,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'offline/queue.ts': { anzahl: 7, grund: 'Warteschlange: Reihenfolge und Liegezeit' },
   'offline/lagebildSitzung.ts': { anzahl: 6, grund: 'Cache-Alter des Lagebilds' },
   'offline/lagebildFilter.ts': { anzahl: 1, grund: 'Cache-Alter gegen dataUpdatedAt' },
+  'lebenslinie/kraefte/useRueckwege.ts': {
+    anzahl: 1,
+    grund: 'Verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',
+  },
   'offline/geraetRaeumung.ts': { anzahl: 1, grund: 'Räumung lokaler Daten' },
   'anzeige/ortCache.ts': { anzahl: 2, grund: 'Cache-Alter' },
   'einsatz/letzterOrt.ts': { anzahl: 2, grund: 'lokales Gedächtnis mit Ablauf' },
