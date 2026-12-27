@@ -44,8 +44,10 @@
   cursor: pointer;
 }
 
+/* Absätze aus einem mehrzeiligen Feld bleiben stehen. */
 .ll-angabe-wert > :last-child {
   min-width: 0;
+  white-space: pre-wrap;
 }
 
 @media (hover: hover) {

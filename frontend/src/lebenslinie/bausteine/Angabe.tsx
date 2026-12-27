@@ -60,6 +60,14 @@ interface AngabeProps {
   onUebernehmen: (neu: string | null, gesehen: string | null) => Promise<void>;
   /** Feste Möglichkeiten; eine gilt mit dem Antippen (Regel 14). */
   optionen?: readonly { wert: string; text: string; gesperrt?: string }[];
+  /** Text mit Absätzen: Dann bricht Enter um, Strg+Enter übernimmt. */
+  mehrzeilig?: boolean;
+  /** Warum das Getippte nicht gilt und was hilft; dann geht nichts hinaus. */
+  pruefe?: (neu: string | null) => string | undefined;
+  /** Eine leise Zeile dazu: „Wird gerade bearbeitet von Meyer“. */
+  hinweis?: string;
+  /** Jemand beginnt oder beendet das Ändern. */
+  onOffen?: (isOffen: boolean) => void;
   /**
    * Zählt hoch, wenn der letzte Versuch überholt ist, etwa weil der Schritt davor zurückgenommen wurde:
    * An einer Wahl geht dann die Ablehnung samt den Möglichkeiten. Was läuft, bleibt.
@@ -96,6 +104,10 @@ export function Angabe({
   laeuft = false,
   onUebernehmen,
   optionen,
+  mehrzeilig,
+  pruefe,
+  hinweis,
+  onOffen,
   ueberholt = 0,
 }: AngabeProps) {
   const id = useId();
@@ -125,11 +137,14 @@ export function Angabe({
   useLayoutEffect(() => {
     if (offen === warOffen.current) return;
     warOffen.current = offen;
+    onOffen?.(offen);
     const ziel = offen ? 'input, textarea, [role="radio"][tabindex="0"]' : '.ll-angabe-wert';
     // Nur wenn der Fokus mit dem Umbau verloren ging, nie von einer anderen Stelle weg.
     if (document.activeElement === document.body)
       huelle.current?.querySelector<HTMLElement>(ziel)?.focus();
-  }, [offen]);
+    // Der Fokus holt nur das Feld ins Bild, nicht die Tasten darunter.
+    if (offen) huelle.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [offen, onOffen]);
 
   const textOf = (w: string | null) =>
     w ? (optionen?.find((o) => o.wert === w)?.text ?? w) : undefined;
@@ -150,6 +165,11 @@ export function Angabe({
     const neu = entwurf.trim() === '' ? null : entwurf;
     if ((neu ?? '') === (eingabe.gesehen ?? '')) {
       close();
+      return;
+    }
+    const fehler = pruefe?.(neu);
+    if (fehler) {
+      setEingabe({ entwurf, gesehen: eingabe.gesehen, fehler });
       return;
     }
     setEingabe({ entwurf, gesehen: eingabe.gesehen, laeuft: true });
@@ -210,9 +230,11 @@ export function Angabe({
               grundDaneben
               laeuft={laeuft}
               fehler={eingabe.fehler}
+              mehrzeilig={mehrzeilig}
             />
           )}
         </AkteEntwurfContext>
+        {hinweis && <span className="ll-angabe-grund">{hinweis}</span>}
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste
@@ -243,7 +265,10 @@ export function Angabe({
           className="ll-angabe-wert"
           aria-labelledby={`${id}-name ${id}-wert`}
           aria-disabled={isZu ? true : undefined}
-          aria-describedby={isZu ? `${id}-grund` : undefined}
+          aria-describedby={
+            [isZu && `${id}-grund`, hinweis && `${id}-hinweis`].filter(Boolean).join(' ') ||
+            undefined
+          }
           onClick={open}
         >
           {gesperrt && <IconSchloss />}
@@ -252,6 +277,11 @@ export function Angabe({
         {isZu && (
           <span id={`${id}-grund`} className="ll-angabe-grund" hidden={!gesperrt}>
             {gesperrt || WIRD_GESPEICHERT}
+          </span>
+        )}
+        {hinweis && (
+          <span id={`${id}-hinweis`} className="ll-angabe-grund">
+            {hinweis}
           </span>
         )}
       </span>

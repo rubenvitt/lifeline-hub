@@ -341,3 +341,54 @@ describe('Angabe', () => {
     expect([zeile.paddingTop, zeile.paddingBottom]).toEqual(['8px', '8px']);
   });
 });
+
+describe('Angabe mit Prüfung, Absatz und Hinweis', () => {
+  test('was nicht gilt, geht nicht hinaus; der Grund steht am Feld, das Getippte bleibt', async () => {
+    const uebernehmen = speichern();
+    render(
+      <Angabe
+        name="Aufgabe"
+        wert="Betreuung"
+        pruefe={(neu) => (neu === null ? 'Aufgabe fehlt' : undefined)}
+        onUebernehmen={uebernehmen}
+      />,
+    );
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    await userEvent.clear(feld());
+    await userEvent.type(feld(), '{Enter}');
+    expect(uebernehmen).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Aufgabe fehlt');
+    expect(feld()).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.type(feld(), 'Suche{Enter}');
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('Suche', 'Betreuung');
+  });
+
+  test('mehrzeilig bricht Enter um, Strg+Enter übernimmt', async () => {
+    const uebernehmen = speichern();
+    render(<Angabe name="Aufgabe" wert={null} mehrzeilig onUebernehmen={uebernehmen} />);
+    await userEvent.click(wert('Aufgabe eintragen'));
+    await userEvent.type(feld(), 'eins{Enter}zwei');
+    expect(uebernehmen).not.toHaveBeenCalled();
+    await userEvent.type(feld(), '{Control>}{Enter}{/Control}');
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('eins\nzwei', null);
+  });
+
+  test('meldet Öffnen und Schließen und zeigt einen Hinweis, offen wie geschlossen', async () => {
+    const offen = vi.fn<(isOffen: boolean) => void>();
+    render(
+      <Angabe
+        name="Aufgabe"
+        wert="Betreuung"
+        hinweis="Wird gerade bearbeitet von Meyer"
+        onOffen={offen}
+        onUebernehmen={speichern()}
+      />,
+    );
+    expect(wert('Aufgabe Betreuung')).toHaveAccessibleDescription(/von Meyer/);
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    expect(offen).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText(/von Meyer/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(offen).toHaveBeenLastCalledWith(false);
+  });
+});
