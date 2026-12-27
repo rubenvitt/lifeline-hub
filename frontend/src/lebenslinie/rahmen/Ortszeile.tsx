@@ -10,7 +10,7 @@ import { useIsPlatzStatt } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
-import { useWeichen } from './useWeichen';
+import { isAmHandy, useWeichen } from './useWeichen';
 import './Ortszeile.css';
 
 interface OrtszeileProps {
@@ -52,9 +52,8 @@ export function Ortszeile({
   const mehrMass = useRef<HTMLDivElement>(null);
   const haupt = useRef<HTMLSpanElement>(null);
   const [hasModule, setHasModule] = useState(true);
-  const { istSchmal, istNiedrigerAls } = useViewport();
-  const isAmHandy = istSchmal || istNiedrigerAls(500);
-  useWeichen(zeile, isAmHandy, useIsPlatzStatt());
+  const isHandy = isAmHandy(useViewport());
+  useWeichen(zeile, isHandy, useIsPlatzStatt());
 
   useLayoutEffect(() => {
     const measure = () =>
@@ -72,7 +71,7 @@ export function Ortszeile({
   });
 
   const punkte = bereiche.find((b) => b.key === aktuell)!.punkte;
-  const gesperrteHaupt = isAmHandy && seite?.haupt?.gesperrt ? seite.haupt : null;
+  const gesperrteHaupt = isHandy && seite?.haupt?.gesperrt ? seite.haupt : null;
   const hauptTaste = gesperrteHaupt ? undefined : seite?.haupt;
   const mehr = [
     ...(gesperrteHaupt
@@ -98,7 +97,7 @@ export function Ortszeile({
       data-lfh="ll-ortszeile"
       data-licht={licht}
       data-hand={hand}
-      data-klebt={isAmHandy ? '' : undefined}
+      data-klebt={isHandy ? '' : undefined}
     >
       {hasModule ? (
         seite && <h2 className="ll-ort-titel">{seite.titel}</h2>

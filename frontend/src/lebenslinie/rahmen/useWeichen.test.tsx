@@ -2,8 +2,8 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RAHMEN_OBEN_VAR } from '../../components/rahmenOben';
-import { nextWeg, useWeichen, WEG_VAR } from './useWeichen';
+import { RAHMEN_OBEN_VAR, useRahmenOben } from '../../components/rahmenOben';
+import { nextWeg, SICHT_VAR, useWeichen, WEG_VAR } from './useWeichen';
 
 describe('nextWeg', () => {
   it.each([
@@ -61,23 +61,90 @@ describe('useWeichen', () => {
     expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 32px)');
   });
 
-  it('was unter ihr klebt, hängt an ihrem sichtbaren Teil; der Fokusabstand rechnet sie immer ganz', () => {
+  const hoehen = () =>
+    [RAHMEN_OBEN_VAR, SICHT_VAR, WEG_VAR].map((name) => root().getPropertyValue(name));
+
+  it('was unter ihr klebt, steht unter ihr, solange etwas von ihr zu sehen ist; der Fokusabstand rechnet sie immer ganz', () => {
     const { unmount } = render(<Zeile />);
+    rolle(30);
+    expect(hoehen()).toEqual(['52px', '52px', '0px']);
     rolle(900);
-    expect([root().getPropertyValue(RAHMEN_OBEN_VAR), root().getPropertyValue(WEG_VAR)]).toEqual([
-      '0px',
-      '52px',
-    ]);
+    expect(hoehen()).toEqual(['0px', '0px', '52px']);
     rolle(880);
-    expect([root().getPropertyValue(RAHMEN_OBEN_VAR), root().getPropertyValue(WEG_VAR)]).toEqual([
-      '20px',
-      '32px',
-    ]);
+    expect(hoehen()).toEqual(['52px', '52px', '0px']);
     unmount();
-    expect([root().getPropertyValue(RAHMEN_OBEN_VAR), root().getPropertyValue(WEG_VAR)]).toEqual([
-      '0px',
-      '',
-    ]);
+    expect(hoehen()).toEqual(['0px', '', '']);
+  });
+
+  it('meldet nur, wenn sie ganz weg ist oder wieder vorkommt, nicht je Rollschritt', () => {
+    let gezeichnet = 0;
+    const Leser = () => {
+      useRahmenOben();
+      gezeichnet += 1;
+      return null;
+    };
+    render(
+      <>
+        <Zeile />
+        <Leser />
+      </>,
+    );
+    const start = gezeichnet;
+    const setProperty = vi.spyOn(root(), 'setProperty');
+    for (const y of [10, 20, 30, 40, 50]) rolle(y);
+    expect([gezeichnet - start, setProperty.mock.calls.length]).toEqual([0, 0]);
+    for (const y of [60, 70, 80]) rolle(y);
+    expect(gezeichnet - start).toBe(1);
+    for (const y of [70, 60, 50]) rolle(y);
+    expect(gezeichnet - start).toBe(2);
+  });
+
+  it('verschiebt der Browser den Rollstand, weil darüber etwas wächst, bleibt sie, wie sie ist', () => {
+    const beobachtet = new Map<Element, () => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly melde: () => void;
+        constructor(melde: () => void) {
+          this.melde = melde;
+        }
+        observe(e: Element) {
+          beobachtet.set(e, this.melde);
+        }
+        disconnect() {}
+      },
+    );
+    render(<Zeile />);
+    rolle(900);
+    rolle(880);
+    // Erst rechnet der Browser den Rollstand nach, dann melden sich die Beobachter, dann das Rollen.
+    const verschiebe = (y: number) => {
+      window.scrollY = y;
+      act(() => beobachtet.get(zeile().parentElement!)?.());
+      rolle(y);
+    };
+    verschiebe(1180);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 32px)');
+    verschiebe(1000);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 32px)');
+    rolle(1010);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 42px)');
+    vi.unstubAllGlobals();
+  });
+
+  it('auch wenn das Rollen vor den Beobachtern ankommt: Er rollt genau um so viel, wie die Seite wuchs', () => {
+    const seite = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000);
+    render(<Zeile />);
+    rolle(900);
+    seite.mockReturnValue(4900);
+    rolle(800);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
+    rolle(780);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 32px)');
+    // Wächst sie anderswo, etwa im Zeilenfenster einer langen Tabelle, zählt das Rollen.
+    seite.mockReturnValue(4937);
+    rolle(770);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 22px)');
   });
 
   it('mit der Tastatur erreicht, steht sie ganz da und bleibt, solange der Fokus in ihr steht', async () => {

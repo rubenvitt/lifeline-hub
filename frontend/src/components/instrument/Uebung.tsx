@@ -88,10 +88,10 @@ export const UNBEKANNT = 'Einsatzart nicht geladen';
 export const EINSATZKOPF_REFETCH_MS = 30_000;
 
 /**
- * Höhe des flachen Bands in jeder Dichte: Wort und beide Kanten, sonst nichts. Mehr nähme der Seite am
- * Handy quer mit Handschuh und Alarm ihre zwei Fünftel.
+ * Höhe des flachen Bands in jeder Dichte. Am Handy Wort und beide Kanten, sonst nichts: Mehr nähme der
+ * Seite quer mit Handschuh und Alarm ihre zwei Fünftel.
  */
-const BAND_FLACH = 18;
+const BAND_FLACH = { handy: 18, breit: 24 } as const;
 
 /** Schriftgröße des Worts im Band: eine Stufe über dem Lauftext, damit es aus dem Augenwinkel trägt. */
 const BAND_SCHRIFT = 13;
@@ -102,8 +102,8 @@ const BAND_SCHRIFT = 13;
  * (Gerätehülle, D7): dort steht es im Fluss, und eine gemeldete Höhe versetzte stehende
  * Tabellenköpfe im inneren Scrollbereich.
  *
- * `flach`: in jeder Dichte gleich niedrig. Der neue Einsatzrahmen lässt der Seite auch mit Handschuh
- * drei Viertel der Höhe, mit Alarm zwei Drittel (`lebenslinie/AGENTS.md`).
+ * `flach`: in jeder Dichte gleich niedrig, am Handy noch etwas niedriger. Der neue Einsatzrahmen lässt
+ * der Seite auch mit Handschuh drei Viertel der Höhe, mit Alarm zwei Drittel (`lebenslinie/AGENTS.md`).
  *
  * `unbekannt`: der Einsatzkopf ließ sich nicht laden (Gerätehülle, Server startet neu). Dann steht
  * statt nichts ein neutraler Hinweis „Einsatzart nicht geladen“, denn ohne ihn sähe eine Übung
@@ -112,12 +112,12 @@ const BAND_SCHRIFT = 13;
 export function UebungsBand({
   einsatz,
   klebend = true,
-  flach = false,
+  flach,
   unbekannt = false,
 }: {
   einsatz: MitArt;
   klebend?: boolean;
-  flach?: boolean;
+  flach?: keyof typeof BAND_FLACH;
   unbekannt?: boolean;
 }) {
   const aktiv = isUebung(einsatz);
@@ -160,7 +160,7 @@ export function UebungsBand({
         justifyContent: 'center',
         gap: '0.75em',
         ...(flach
-          ? { boxSizing: 'border-box' as const, height: BAND_FLACH }
+          ? { boxSizing: 'border-box' as const, height: BAND_FLACH[flach] }
           : { paddingBlock: token.paddingXS }),
         paddingInline: 'var(--lfh-seiten-polsterung)',
         background: `repeating-linear-gradient(135deg, ${rollen.uebungFuellung} 0 12px, ${rollen.uebungSchraffur} 12px 24px)`,

@@ -8,7 +8,7 @@ import {
   benutzerAnlegen,
   mitgliedEintragen,
 } from './rollen-kern';
-import { measureFestes, stelleAlarme, stelleKopie } from './lebenslinie-kern';
+import { measureFestes, sammle, stelleAlarme, stelleKopie } from './lebenslinie-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 // Der neue Einsatzrahmen (Lebenslinie, ADR-0196) am Schirm: was klebt, was es verdeckt, was die
@@ -29,6 +29,8 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • ohne `nach - von` in `nextWeg` (`useWeichen.ts`) → „Die Ortszeile weicht“
 //  • `focusin` weg in `useWeichen.ts` → „Die Ortszeile weicht“ (Tastatur)
 //  • `.ll-ort[data-klebt] :focus` aus der Ausnahme in `index.css` → ebenda (die Seite rollt)
+//  • die Regel für `[data-lfh='seitenkopf']` in `Rahmen.css` → „Am queren Handy klebt der Kopf“
+//  • ohne `inhalt` in `useWeichen.ts` → „Hält der Browser das Bild ruhig“
 //  • `--ll-ort-weg` weg aus `scroll-padding-block-start` → „Rückwärts mit Tab“
 
 interface Fall {
@@ -422,6 +424,21 @@ const HANDYS: Fall[] = [
   { name: 'Handy quer, Handschuh', width: 844, height: 390, dichte: 'handschuh' },
 ];
 const ort = (page: Page) => page.locator('.ll-ort');
+const band = (page: Page) => page.locator('[data-lfh="uebung-band"]');
+
+test('Das Übungsband ist nur am Handy flacher, auch quer', async ({ page }) => {
+  for (const [fall, hoehe] of [
+    [FAELLE[0], 24],
+    [FAELLE[1], 24],
+    [HANDYS[0], 18],
+    [HANDYS[3], 18],
+  ] as const) {
+    await open(page, 'einsatzdaten', fall);
+    await expect
+      .poll(async () => (await box(band(page))).height, `${fall.name} ${fall.width}`)
+      .toBe(hoehe);
+  }
+});
 
 /** Kopf, Ortszeile und unterer Rand, und wie viel dazwischen für den Inhalt bleibt. */
 const measureLeisten = (page: Page) =>
@@ -520,6 +537,92 @@ for (const fall of HANDYS) {
     }
   });
 }
+
+test('Am queren Handy klebt der Kopf einer alten Seite unter der Ortszeile, wie weit sie auch weicht', async ({
+  page,
+}) => {
+  const fall = HANDYS[3];
+  await open(page, 'einsatzdaten', fall);
+  const seitenkopf = page.locator('[data-lfh="seitenkopf"]');
+  await expect(seitenkopf).toHaveCSS('position', 'sticky');
+  await expect(seitenkopf.getByRole('button').first()).toBeVisible();
+  await page.mouse.move(fall.width / 2, fall.height / 2);
+  for (const [um, sicht] of [
+    [400, 0],
+    [-26, 26],
+    [-100, 52],
+    [30, 22],
+    [100, 0],
+  ]) {
+    await rolleUm(page, um);
+    await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(sicht);
+    const grenze = (await box(page.locator('.ll-rahmen-oben'))).unten + sicht;
+    // Er klebt: höchstens die Höhe der Ortszeile Luft, und nichts von ihm liegt unter ihr.
+    await expect
+      .poll(async () => (await box(seitenkopf)).y, `${sicht} px Ortszeile`)
+      .toBeGreaterThanOrEqual(grenze - 0.5);
+    const { x, y } = await box(seitenkopf);
+    expect(y).toBeLessThanOrEqual(grenze + 52);
+    // Dazwischen scheint nichts von der Seite durch.
+    if (sicht > 0 && y - grenze > 1)
+      expect(
+        await seitenkopf.evaluate(
+          (e, [links, mitte]) =>
+            [0.1, 0.5, 0.9].every((teil) =>
+              e.contains(document.elementFromPoint(links + e.clientWidth * teil, mitte)),
+            ),
+          [x, (grenze + y) / 2],
+        ),
+        `${sicht} px Ortszeile: Luft über dem Kopf`,
+      ).toBe(true);
+    for (const taste of await seitenkopf.getByRole('button').all())
+      expect(await isFrei(taste), `${sicht} px Ortszeile`).toBe(true);
+    const { befunde } = await sammle(page, { hand: 'hand', licht: 'tag', breite: fall.width });
+    expect(
+      befunde.filter((b) => b.startsWith('Abstand')),
+      `${sicht} px Ortszeile`,
+    ).toEqual([]);
+  }
+});
+
+test('Hält der Browser das Bild ruhig, während oben etwas wächst oder geht, bleibt die Ortszeile, wie sie steht', async ({
+  page,
+}) => {
+  const fall = HANDYS[0];
+  await open(page, 'einsatzdaten', fall);
+  await expect(page.locator('main').getByRole('button').first()).toBeVisible();
+  await page.mouse.move(fall.width / 2, fall.height / 2);
+  /** Ein Streifen am Anfang der Seite kommt oder geht; der Browser verschiebt dafür den Rollstand. */
+  const verschiebe = async (hoehe: number) => {
+    const { rolle } = await measureLeisten(page);
+    const vorher = await page.evaluate((h) => {
+      const alt = document.querySelector<HTMLElement>('[data-probe]');
+      const e = alt ?? document.createElement('div');
+      const war = alt?.offsetHeight ?? 0;
+      e.dataset.probe = '';
+      e.style.height = `${h}px`;
+      if (!alt) document.querySelector('.ll-rahmen-inhalt')!.prepend(e);
+      return war;
+    }, hoehe);
+    await expect.poll(async () => (await measureLeisten(page)).rolle).toBe(rolle + hoehe - vorher);
+    // Das Ereignis dazu kommt erst im nächsten Bild.
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    );
+  };
+  await rolleUm(page, 600);
+  await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(0);
+  await verschiebe(100);
+  expect((await measureLeisten(page)).ortSicht, 'weg, oben wächst etwas').toBe(0);
+  await verschiebe(0);
+  expect((await measureLeisten(page)).ortSicht, 'weg, oben geht etwas').toBe(0);
+  await rolleUm(page, -20);
+  await expect.poll(async () => (await measureLeisten(page)).ortSicht).toBe(20);
+  await verschiebe(100);
+  expect((await measureLeisten(page)).ortSicht, 'halb, oben wächst etwas').toBe(20);
+  await verschiebe(0);
+  expect((await measureLeisten(page)).ortSicht, 'halb, oben geht etwas').toBe(20);
+});
 
 test('Rückwärts mit Tab liegt am Handy kein Ziel unter der wiederkommenden Ortszeile', async ({
   page,

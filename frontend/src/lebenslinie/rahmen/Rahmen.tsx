@@ -59,6 +59,7 @@ import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand, type ZeitRoh } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
+import { isAmHandy } from './useWeichen';
 import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
@@ -216,7 +217,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 freigaben={freigaben}
               >
                 <div ref={rahmen} className="ll-rahmen">
-                  <UebungsBand einsatz={einsatz} flach />
+                  <UebungsBand einsatz={einsatz} flach={isAmHandy(viewport) ? 'handy' : 'breit'} />
                   <div ref={kopf} className="ll-rahmen-oben">
                     <Kopf
                       einsatzId={einsatzId}
