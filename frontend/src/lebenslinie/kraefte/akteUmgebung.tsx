@@ -10,7 +10,9 @@ import type {
   EinheitPerioden,
   EinsatzFahrzeug,
   EinsatzPersonal,
+  Fahrzeug,
   FahrzeugStatus,
+  Personal,
   Rueckmeldungen,
 } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
@@ -37,7 +39,7 @@ export const KATALOG = [
 export const fahrzeug = (
   id: number,
   funkrufname: string,
-  einheit_id: number,
+  einheit_id: number | null,
   status_id: number | null,
 ) =>
   ({
@@ -73,6 +75,9 @@ interface Stand {
   aufgeloeste: Einheit[];
   fahrzeuge: EinsatzFahrzeug[];
   personal: EinsatzPersonal[];
+  /** Der Bestand; `null`, wo ihn niemand lesen darf. */
+  stammPersonal: Personal[] | null;
+  stammFahrzeuge: Fahrzeug[] | null;
   auftraege: Auftrag[];
   rueckmeldungen: Rueckmeldungen;
   perioden: EinheitPerioden[];
@@ -94,8 +99,9 @@ export const veraltet = () =>
   HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 });
 export const note = async (request: Request) => {
   const text = await request.text();
+  const { pathname, search } = new URL(request.url);
   stand.gesendet.push([
-    `${request.method} ${new URL(request.url).pathname.slice(API.length + 1)}`,
+    `${request.method} ${pathname.slice(API.length + 1)}${search}`,
     text ? JSON.parse(text) : null,
   ]);
   if (stand.halt) await stand.halt;
@@ -110,6 +116,10 @@ export const stop = () => {
   };
 };
 
+const LEER = () => new HttpResponse(null, { status: 204 });
+const stamm = (liste: object[] | null) =>
+  liste ? HttpResponse.json(liste) : HttpResponse.json({ error: 'verboten' }, { status: 403 });
+
 /** Der Stand vor jedem Test, mit allen Wegen, die liest oder schreibt, wer eine Einheit führt. */
 export const resetStand = () => {
   stand.gesendet = [];
@@ -123,6 +133,8 @@ export const resetStand = () => {
   ];
   stand.aufgeloeste = [];
   stand.personal = [person(1, 1), person(2, 1)];
+  stand.stammPersonal = null;
+  stand.stammFahrzeuge = null;
   stand.auftraege = [];
   stand.rueckmeldungen = KEINE_RUECKMELDUNGEN;
   stand.perioden = [];
@@ -162,7 +174,95 @@ export const resetStand = () => {
     ),
     http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)),
     // Der Bestand gehört einem anderen Modul: Wer hier umgliedert, darf ihn oft nicht lesen.
-    http.get('/api/vehicles', () => HttpResponse.json({ error: 'verboten' }, { status: 403 })),
+    http.get('/api/vehicles', () => stamm(stand.stammFahrzeuge)),
+    http.get('/api/personnel', () => stamm(stand.stammPersonal)),
+    http.put(`${API}/personnel/:id/placement`, async ({ request, params }) => {
+      const { unit_id, vehicle_id, expected } = await note(request);
+      const p = stand.personal.find((x) => x.id === Number(params.id))!;
+      if (
+        expected &&
+        (expected.unit_id !== (p.einheit_id ?? null) ||
+          expected.vehicle_id !== (p.fahrzeug_id ?? null))
+      )
+        return veraltet();
+      stand.personal = stand.personal.map((x) =>
+        x === p ? { ...x, einheit_id: unit_id, fahrzeug_id: vehicle_id } : x,
+      );
+      return LEER();
+    }),
+    http.put(`${API}/units/:eid/personnel/:id`, async ({ request, params }) => {
+      await note(request);
+      stand.einheiten = stand.einheiten.map((e) =>
+        e.id === Number(params.eid) ? { ...e, fuehrer_id: Number(params.id) } : e,
+      );
+      return LEER();
+    }),
+    http.put(`${API}/units/:eid/vehicles/:id`, async ({ request, params }) => {
+      await note(request);
+      const f = stand.fahrzeuge.find((x) => x.id === Number(params.id))!;
+      const gesehen = new URL(request.url).searchParams.get('expected_unit_id');
+      if (gesehen !== null && Number(gesehen) !== f.einheit_id) return veraltet();
+      const eid = Number(params.eid);
+      stand.personal = stand.personal.map((p) =>
+        p.fahrzeug_id === f.id && p.einheit_id === f.einheit_id ? { ...p, einheit_id: eid } : p,
+      );
+      stand.fahrzeuge = stand.fahrzeuge.map((x) => (x === f ? { ...x, einheit_id: eid } : x));
+      return LEER();
+    }),
+    http.delete(`${API}/units/:eid/vehicles/:id`, async ({ request, params }) => {
+      await note(request);
+      stand.fahrzeuge = stand.fahrzeuge.map((x) =>
+        x.id === Number(params.id) ? { ...x, einheit_id: null } : x,
+      );
+      return LEER();
+    }),
+    http.post(`${API}/vehicles/:id/crew`, async ({ request, params }) => {
+      const { ep_ids, expected } = await note(request);
+      const wen = stand.personal.filter((p) => ep_ids.includes(p.id));
+      if (
+        expected &&
+        wen.some(
+          (p) =>
+            (p.einheit_id ?? null) !== expected.unit_id ||
+            (p.fahrzeug_id ?? null) !== expected.vehicle_id,
+        )
+      )
+        return veraltet();
+      stand.personal = stand.personal.map((p) =>
+        wen.includes(p) ? { ...p, fahrzeug_id: Number(params.id) } : p,
+      );
+      return LEER();
+    }),
+    http.post(`${API}/personnel/bulk`, async ({ request }) => {
+      const { personal_ids, einheit_id, fahrzeug_id } = await note(request);
+      const neu = {
+        ...person(90, einheit_id),
+        personal_id: personal_ids[0],
+        fahrzeug_id,
+        name: stand.stammPersonal!.find((p) => p.id === personal_ids[0])!.name,
+      };
+      stand.personal = [...stand.personal, neu];
+      return HttpResponse.json([neu], { status: 201 });
+    }),
+    http.post(`${API}/vehicles/bulk`, async ({ request }) => {
+      const { fahrzeug_ids, einheit_id } = await note(request);
+      const { funkrufname } = stand.stammFahrzeuge!.find((f) => f.id === fahrzeug_ids[0])!;
+      const neu = { ...fahrzeug(91, funkrufname, einheit_id, null), fahrzeug_id: fahrzeug_ids[0] };
+      stand.fahrzeuge = [...stand.fahrzeuge, neu];
+      return HttpResponse.json([neu], { status: 201 });
+    }),
+    http.post(`${API}/personnel`, async ({ request }) => {
+      const { adhoc } = await note(request);
+      const neu = { ...person(92, null), name: adhoc.name };
+      stand.personal = [...stand.personal, neu];
+      return HttpResponse.json(neu, { status: 201 });
+    }),
+    http.post(`${API}/vehicles`, async ({ request }) => {
+      const { adhoc } = await note(request);
+      const neu = { ...fahrzeug(93, adhoc.funkrufname, null, null), fahrzeug_id: null };
+      stand.fahrzeuge = [...stand.fahrzeuge, neu];
+      return HttpResponse.json(neu, { status: 201 });
+    }),
     http.patch(`${API}/units/:eid`, async ({ request, params }) => {
       const { erwartet, ...patch } = await note(request);
       const e = stand.einheiten.find((x) => x.id === Number(params.eid))!;
@@ -268,7 +368,11 @@ export const klappe = async (titel: string, in_?: HTMLElement) => {
 };
 
 /** Das nächste Schreiben an `pfad` lehnt der Server ab. */
-export const lehneAb = (pfad: string, error: string, methode: 'patch' | 'put' | 'post' = 'patch') =>
+export const lehneAb = (
+  pfad: string,
+  error: string,
+  methode: 'patch' | 'put' | 'post' | 'delete' = 'patch',
+) =>
   server.use(
     http[methode](
       `${API}/${pfad}`,

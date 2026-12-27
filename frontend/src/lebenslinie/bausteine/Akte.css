@@ -74,10 +74,11 @@
   padding-inline: calc(var(--ll-b) * 0.6);
 }
 
-/* Solange der Inhalt fragt oder eine Angabe offen ist, weicht der Fuß: Folge und Auswahl brauchen
-   seinen Platz, und nur sie sind dran. Fragt oder meldet er selbst etwas, bleibt er. */
+/* Solange der Inhalt fragt, eine Angabe offen ist oder ein Teil sagt, dass er dran ist, weicht der
+   Fuß: Folge und Auswahl brauchen seinen Platz. Fragt oder meldet er selbst etwas, bleibt er. */
 .ll-akte:has(
-    > .ll-akte-inhalt :is(.ll-angabe-offen, .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler))
+    > .ll-akte-inhalt
+      :is(.ll-angabe-offen, .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler), [data-dran])
   )
   > .ll-akte-fuss:not(:has([role='alert'])) {
   display: none;

@@ -111,9 +111,9 @@ describe('Die Akte einer Einheit', () => {
     const block = await teil('Fahrzeuge und Besatzung');
     const elw = await within(block).findByRole('group', { name: 'Musterstadt 83-1' });
     expect(elw).toHaveTextContent('ELW 1, 3 von 3, davon 1 aus Betreuungsgruppe');
-    expect(within(elw).getByText(/^Person 1/)).toHaveTextContent(
-      'Person 1, Zugführer, führt die Einheit',
-    );
+    expect(
+      within(elw).getByRole('button', { name: 'Person 1 Zugführer, führt die Einheit' }),
+    ).toBeInTheDocument();
     const ohne = within(block).getByRole('group', { name: 'ohne Fahrzeug' });
     expect(ohne).toHaveTextContent('Person 3');
     expect(ohne).not.toHaveTextContent('Person 1');

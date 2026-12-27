@@ -36,6 +36,22 @@ describe('Angabe', () => {
     await waitFor(() => expect(wert(/^Aufgabe/)).toHaveFocus());
   });
 
+  test('zeigt geschlossen die Anzeige, schickt aber den gesehenen Wert', async () => {
+    const uebernehmen = speichern();
+    render(
+      <Angabe
+        name="Abschnitt"
+        wert="1"
+        anzeige="Nord, führt ihn"
+        optionen={ABSCHNITTE}
+        onUebernehmen={uebernehmen}
+      />,
+    );
+    await userEvent.click(wert('Abschnitt Nord, führt ihn'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('2', '1');
+  });
+
   test('gesehen ist der Wert beim Öffnen, auch wenn sich die Sache darunter ändert', async () => {
     const uebernehmen = speichern();
     const { rerender } = render(

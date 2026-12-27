@@ -24,7 +24,11 @@ import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useDrucken } from '../../components/druck/useDrucken';
 import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { freigabeVon, KEINE_BERECHTIGUNG, type ModulKey } from '../../einsatz/modulRegistry';
-import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
+import {
+  darfErfassungBeantragen,
+  darfImEinsatzSchreiben,
+  hatRecht,
+} from '../../einsatz/schreibrecht';
 import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
 import EinheitBildenDialog from '../../kraefte/EinheitBildenDialog';
 import FahrzeugeDisponierenModal from '../../kraefte/FahrzeugeDisponierenModal';
@@ -73,7 +77,14 @@ import {
   type MittelStand,
 } from './tafelFragen';
 import { useGehalteneTafel } from './useGehalteneTafel';
-import { einheitWeg, fahrzeugWeg, handWeg, useRueckwege } from './useRueckwege';
+import {
+  besatzungWeg,
+  einheitWeg,
+  fahrzeugWeg,
+  handWeg,
+  personWeg,
+  useRueckwege,
+} from './useRueckwege';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -252,9 +263,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     (id: number) => [
       einheitWeg(id),
       handWeg(id),
+      besatzungWeg(id),
+      ...roh.personal.filter((p) => p.einheit_id === id).map((p) => personWeg(p.id)),
       ...roh.fahrzeuge.filter((f) => f.einheit_id === id).map((f) => fahrzeugWeg(f.id)),
     ],
-    [roh.fahrzeuge],
+    [roh.fahrzeuge, roh.personal],
   );
   const { entlasse, quittiere } = useEntlassen(einsatzId, wege, {
     sachenVon,
@@ -284,9 +297,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     const aufTafel = new Map(gehalten.einheiten.map((e) => [e.id, e]));
     const fahrzeuge = new Map(roh.fahrzeuge.map((f) => [f.id, f]));
     const fahrzeug = lage.fahrzeugeZustand === 'daten' ? (id: number) => fahrzeuge.get(id) : null;
+    const personal = new Map(roh.personal.map((p) => [p.id, p]));
+    const person = lage.personalZustand === 'daten' ? (id: number) => personal.get(id) : null;
     check(
-      { einheit: (id) => jetzt.get(id), fahrzeug },
-      { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), fahrzeug },
+      { einheit: (id) => jetzt.get(id), fahrzeug, person },
+      { einheit: (id) => (id === akteVon ? jetzt : aufTafel).get(id), fahrzeug, person },
     );
   }, [
     check,
@@ -295,6 +310,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     gehalten.einheiten,
     roh.fahrzeuge,
     lage.fahrzeugeZustand,
+    roh.personal,
+    lage.personalZustand,
     akteVon,
   ]);
   const zielwahlZiele = zieleVon(zielwahlVon);
@@ -725,7 +742,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
                 kraefte={lage}
-                frei={{ ...frei, nachforderungen: freiVon('nachforderungen') === true }}
+                frei={{
+                  ...frei,
+                  nachforderungen: freiVon('nachforderungen') === true,
+                  helfer: hatRecht(einsatz, 'incident:helpers'),
+                }}
                 handlungen={{
                   isAenderbar: !bildenGrund,
                   ohneNetz,
@@ -749,6 +770,11 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                       : roh.fahrzeuge.some((f) => f.einheit_id === gewaehlt)
                         ? undefined
                         : roh.einheiten.find((e) => e.id === gewaehlt && hasEigenenStand(e)),
+                  fahrzeugGrund: schreibGrund('fahrzeuge'),
+                  stamm: {
+                    personal: !schreibGrund('personal'),
+                    fahrzeuge: !schreibGrund('fahrzeuge'),
+                  },
                   sachen: sachenVon(gewaehlt),
                   entlassen: bildenGrund
                     ? undefined

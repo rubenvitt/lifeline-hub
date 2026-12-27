@@ -17,6 +17,7 @@ export function useReload(einsatzId: number) {
           einsatzKeys.br(einsatzId),
           [EINSATZ_KEYS.brDetail, einsatzId],
           einsatzKeys.etb(einsatzId),
+          einsatzKeys.kraefteZeitachse(einsatzId),
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       ),
     [einsatzId, queryClient],

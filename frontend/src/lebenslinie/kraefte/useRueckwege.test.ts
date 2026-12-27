@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 const gilt = () => true;
-const STAND: GezeigterStand = { einheit: () => undefined, fahrzeug: null };
+const STAND: GezeigterStand = { einheit: () => undefined, fahrzeug: null, person: null };
 
 describe('useRueckwege', () => {
   it('hält den Rückweg nur für die Person, die es getan hat', () => {

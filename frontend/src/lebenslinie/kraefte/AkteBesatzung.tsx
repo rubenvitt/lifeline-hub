@@ -1,8 +1,8 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { staerkeSumme } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import type { Einheit } from '../../api/types';
-import { funktionText } from '../../kraefte/einsatzfunktionKern';
+import type { Einheit, EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
+import type { AktiverHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
 import {
   fremdText,
   type FahrzeugImBaum,
@@ -10,10 +10,18 @@ import {
   type PersonImBaum,
 } from '../../kraefte/kraeftebaumKern';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
-import { Kennung, Klappe } from '../bausteine';
+import type { Namen } from '../../kraefte/tafel/umgliedernKern';
+import { Kennung, Klappe, Taste } from '../bausteine';
+import { AkteKann } from './AkteKann';
+import { AktePerson, type PersonZiele } from './AktePerson';
 import { AkteTeil } from './AkteTeil';
+import { AkteZuordnen } from './AkteZuordnen';
 import { EinheitStatus, FahrzeugStatus } from './FahrzeugStatus';
 import { unbekanntText } from './kraefteText';
+import { RueckwegZeile } from './RueckwegZeile';
+import { useBesatzung } from './useBesatzung';
+import { besatzungWeg } from './useRueckwege';
+import type { StammRechte } from './useStamm';
 
 /** Ab so vielen Personen auf einem Fahrzeug steht ihre Liste zu: Sonst verschwände der Rest darunter. */
 const BESATZUNG_OFFEN = 20;
@@ -29,6 +37,20 @@ interface AkteBesatzungProps {
   isStatusOffen: boolean;
   /** Die Einheit, wenn sie ohne Fahrzeuge ist und die Person ihren Stand setzen darf. */
   handStand?: Einheit;
+  /** Fehlt, solange die Einheit nicht geladen ist. */
+  einheit: Einheit | undefined;
+  roh: {
+    einheiten: readonly Einheit[];
+    personal: readonly EinsatzPersonal[];
+    fahrzeuge: readonly EinsatzFahrzeug[];
+  };
+  namen: Namen;
+  /** Darf die Person sagen, wer zur Einheit gehört? */
+  isAenderbar: boolean;
+  /** Warum sie an der Besatzung der Fahrzeuge nichts ändern darf. */
+  fahrzeugGrund?: string;
+  stamm: StammRechte;
+  helfer: ReadonlyMap<number, AktiverHelfer>;
 }
 
 /** „2 von 3“; ohne Soll nur, wie viele es sind. Zu wenige sind kein Alarm. */
@@ -37,27 +59,20 @@ export function besatzungZahl({ ist, soll }: Pick<FahrzeugImBaum, 'ist' | 'soll'
   return soll ? `${n} von ${staerkeSumme(soll)}` : `${n} ${n === 1 ? 'Person' : 'Personen'}`;
 }
 
-function PersonZeile({ person, isFuehrer, faehrtAuf }: PersonImBaum) {
-  return (
-    <li>
-      {[
-        person.name,
-        funktionText(person),
-        isFuehrer && 'führt die Einheit',
-        faehrtAuf && `fährt auf ${faehrtAuf}`,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-    </li>
-  );
-}
-
-function Personen({ personen }: { personen: readonly PersonImBaum[] }) {
+function Personen({
+  personen,
+  ziele,
+  helfer,
+}: {
+  personen: readonly PersonImBaum[];
+  ziele?: PersonZiele;
+  helfer: ReadonlyMap<number, AktiverHelfer>;
+}) {
   if (personen.length === 0) return null;
   const liste = (
     <ul className="ll-akte-liste">
       {personen.map((p) => (
-        <PersonZeile key={p.person.id} {...p} />
+        <AktePerson key={p.person.id} {...p} ziele={ziele} helfer={helfer.get(p.person.id)} />
       ))}
     </ul>
   );
@@ -79,8 +94,62 @@ export function AkteBesatzung({
   status,
   isStatusOffen,
   handStand,
+  einheit,
+  roh,
+  namen,
+  isAenderbar,
+  fahrzeugGrund,
+  stamm,
+  helfer,
 }: AkteBesatzungProps) {
   const { ohneFahrzeug } = mittel;
+  const { einsatzId, wege, gesperrt, onSenden, onUeberholt } = status;
+  const einheitId = zeile.einheitId!;
+  const schritte = useBesatzung({ einsatzId, einheitId, namen, wege, onSenden });
+  const teil = useRef<HTMLDivElement>(null);
+  const [isSuchend, setIsSuchend] = useState(false);
+  const isBekannt = fahrzeuge === 'daten' && personal === 'daten';
+  const isOffen = isSuchend && isAenderbar && isBekannt && !gesperrt;
+
+  /** Wer oder was sich gerade bewegt: Dort steht danach auch der Fokus. */
+  const bewegt = useRef<number | null>(null);
+  const focusTeil = () =>
+    (
+      (bewegt.current !== null &&
+        teil.current?.querySelector<HTMLElement>(
+          `[data-person="${bewegt.current}"] .ll-angabe-wert`,
+        )) ||
+      teil.current?.querySelector<HTMLElement>('.ll-akte-teil-kopf button')
+    )?.focus({ preventScroll: true });
+  // Mit dem eigenen Schritt wechselt eine Zeile die Gruppe oder geht; der Fokus geht dabei nicht verloren.
+  const { laeuft } = schritte;
+  const warLaeuft = useRef(laeuft);
+  useLayoutEffect(() => {
+    if ((laeuft || warLaeuft.current) && document.activeElement === document.body) focusTeil();
+    warLaeuft.current = laeuft;
+  }, [roh.personal, roh.fahrzeuge, laeuft]);
+  const { gruende } = schritte;
+  const grund = gruende[gruende.length - 1];
+  useLayoutEffect(() => {
+    if (grund)
+      teil.current?.querySelector('.ll-akte-ablehnung')?.scrollIntoView?.({ block: 'nearest' });
+  }, [grund]);
+
+  const fahrzeugZiele = mittel.fahrzeuge.map((f) => f.fahrzeug);
+  const ziele: PersonZiele | undefined =
+    isAenderbar && isBekannt
+      ? {
+          einheitId,
+          fahrzeuge: fahrzeugZiele,
+          fahrzeugGrund,
+          gesperrt,
+          laeuft: schritte.laeuft,
+          onPlatz: (person, nach) => {
+            bewegt.current = person.id;
+            return schritte.personNach(person, nach);
+          },
+        }
+      : undefined;
   // Ohne die Fahrzeuge weiß niemand, ob jemand auf einem sitzt.
   const ohneName = fahrzeuge === 'daten' ? 'ohne Fahrzeug' : 'Personen';
   const raster = new Map((zeile.children ?? []).map((z) => [z.key, z]));
@@ -103,37 +172,92 @@ export function AkteBesatzung({
     mittel.fahrzeuge.length === 0 &&
     ohneFahrzeug.length === 0;
   return (
-    <AkteTeil titel="Fahrzeuge und Besatzung">
-      {handStand && <EinheitStatus {...status} stelle={handStand} />}
-      {fahrzeuge !== 'daten' && (
-        <p className="ll-akte-satz">{unbekanntText('Fahrzeuge', fahrzeuge)}</p>
-      )}
-      {personal !== 'daten' && (
-        <p className="ll-akte-satz">{unbekanntText('Personal', personal)}</p>
-      )}
-      {isLeer && <p className="ll-akte-satz">Noch keine Kräfte</p>}
-      {mittel.fahrzeuge.map((f) => (
-        <div
-          key={f.fahrzeug.id}
-          role="group"
-          aria-label={f.fahrzeug.funkrufname}
-          className="ll-akte-fahrzeug"
-        >
-          {renderStand(f)}
-          <div className="ll-akte-neben">
-            {[f.fahrzeug.fahrzeugtyp, personal === 'daten' && besatzungZahl(f), fremdText(f)]
-              .filter(Boolean)
-              .join(', ')}
+    <div ref={teil}>
+      <AkteTeil
+        titel="Fahrzeuge und Besatzung"
+        taste={
+          isAenderbar &&
+          isBekannt && (
+            <Taste gesperrt={gesperrt} onClick={() => setIsSuchend(!isOffen)}>
+              {isOffen ? 'Fertig' : 'Zuordnen'}
+            </Taste>
+          )
+        }
+      >
+        <RueckwegZeile
+          wege={wege}
+          eintrag={besatzungWeg(einheitId)}
+          onSenden={onSenden}
+          onUeberholt={onUeberholt}
+          onVerlust={focusTeil}
+        />
+        {gruende.map((g) => (
+          <p key={g} role="alert" className="ll-akte-satz ll-akte-ablehnung">
+            {g}
+          </p>
+        ))}
+        {isOffen && (
+          <AkteZuordnen
+            einsatzId={einsatzId}
+            quellen={{ einheitId, personal: roh.personal, fahrzeuge: roh.fahrzeuge, namen }}
+            stamm={stamm}
+            ziele={fahrzeugZiele}
+            fahrzeugGrund={fahrzeugGrund}
+            ohneFahrzeug={ohneFahrzeug.map((p) => p.person)}
+            schritte={schritte}
+          />
+        )}
+        {handStand && <EinheitStatus {...status} stelle={handStand} />}
+        {fahrzeuge !== 'daten' && (
+          <p className="ll-akte-satz">{unbekanntText('Fahrzeuge', fahrzeuge)}</p>
+        )}
+        {personal !== 'daten' && (
+          <p className="ll-akte-satz">{unbekanntText('Personal', personal)}</p>
+        )}
+        {isLeer && <p className="ll-akte-satz">Noch keine Kräfte</p>}
+        {mittel.fahrzeuge.map((f) => (
+          <div
+            key={f.fahrzeug.id}
+            role="group"
+            aria-label={f.fahrzeug.funkrufname}
+            className="ll-akte-fahrzeug"
+          >
+            {renderStand(f)}
+            <div className="ll-akte-neben">
+              {[f.fahrzeug.fahrzeugtyp, personal === 'daten' && besatzungZahl(f), fremdText(f)]
+                .filter(Boolean)
+                .join(', ')}
+            </div>
+            <Personen personen={f.besatzung} ziele={ziele} helfer={helfer} />
+            {isAenderbar && (
+              <Taste
+                gesperrt={gesperrt}
+                laeuft={schritte.laeuft}
+                onClick={() => {
+                  bewegt.current = null;
+                  void schritte.loeseFahrzeug(f.fahrzeug);
+                }}
+              >
+                Fahrzeug aus der Einheit
+              </Taste>
+            )}
           </div>
-          <Personen personen={f.besatzung} />
-        </div>
-      ))}
-      {ohneFahrzeug.length > 0 && (
-        <div role="group" aria-label={ohneName} className="ll-akte-fahrzeug">
-          {mittel.fahrzeuge.length > 0 && <div className="ll-akte-neben">{ohneName}</div>}
-          <Personen personen={ohneFahrzeug} />
-        </div>
-      )}
-    </AkteTeil>
+        ))}
+        {ohneFahrzeug.length > 0 && (
+          <div role="group" aria-label={ohneName} className="ll-akte-fahrzeug">
+            {mittel.fahrzeuge.length > 0 && <div className="ll-akte-neben">{ohneName}</div>}
+            <Personen personen={ohneFahrzeug} ziele={ziele} helfer={helfer} />
+          </div>
+        )}
+        {einheit && personal === 'daten' && (
+          <AkteKann
+            einheit={einheit}
+            einheiten={roh.einheiten}
+            personal={roh.personal}
+            darf={stamm.personal}
+          />
+        )}
+      </AkteTeil>
+    </div>
   );
 }

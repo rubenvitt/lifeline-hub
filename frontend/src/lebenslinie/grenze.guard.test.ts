@@ -82,6 +82,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/verbindungen',
+    namen: ['verbindungsVerweis'],
+    grund: 'Welche Nummer sich anrufen lässt, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/zeichenGrenze',
     namen: ['grenzeText', 'istZuLang'],
     grund: 'Zählt Zeichen wie der Server, ohne Oberfläche. Bleibt.',
@@ -118,7 +123,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'pages/einheit/einheitAnsichtKern',
-    namen: ['groupLetzteBesetzung'],
+    namen: ['groupLetzteBesetzung', 'toKraftError'],
     grund: 'Reine Regeln der Einheit, ohne Oberfläche. Ziehen um, wenn die alte Seite geht.',
   },
   {

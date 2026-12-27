@@ -42,5 +42,10 @@ export function useHandlung(wege: Rueckwege, onSenden: Senden) {
       return false;
     }
   };
-  return { run, grundVon: (vorgang: string) => gruende.get(vorgang) };
+  return {
+    run,
+    grundVon: (vorgang: string) => gruende.get(vorgang),
+    /** Alle, in der Folge, in der sie kamen. */
+    gruende: [...gruende.values()],
+  };
 }

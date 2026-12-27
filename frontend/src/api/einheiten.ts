@@ -344,16 +344,19 @@ export function gibPersonalFrei(einsatzId: number, eid: number, epId: number): P
   return apiSend<void>(`/api/incidents/${einsatzId}/units/${eid}/personnel/${epId}`, 'DELETE');
 }
 
+/**
+ * Ordnet ein Fahrzeug zu oder hängt es um; seine Besatzung kommt mit. `gesehen` ist die Einheit, der
+ * es genommen wird: Steht es inzwischen woanders, antwortet der Server 409 `veraltet`.
+ */
 export function ordneFahrzeugZu(
   einsatzId: number,
   eid: number,
   efId: number,
-  optionen?: Pick<ZuruecknahmeFilter, 'nurWennFrei'>,
+  { gesehen, ...optionen }: Pick<ZuruecknahmeFilter, 'nurWennFrei'> & { gesehen?: number } = {},
 ): Promise<void> {
-  return apiSend<void>(
-    `/api/incidents/${einsatzId}/units/${eid}/vehicles/${efId}${zuruecknahmeQuery(optionen)}`,
-    'PUT',
-  );
+  const query =
+    gesehen === undefined ? zuruecknahmeQuery(optionen) : `?expected_unit_id=${gesehen}`;
+  return apiSend<void>(`/api/incidents/${einsatzId}/units/${eid}/vehicles/${efId}${query}`, 'PUT');
 }
 
 export function gibFahrzeugFrei(einsatzId: number, eid: number, efId: number): Promise<void> {

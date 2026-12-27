@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Einheit, EinheitEntlassungVorschau } from '../../api/types';
+import { useAktiveHelfer } from '../../kraefte/arbeitsplatz/helferAnzeige';
 import { mittelDerEinheit, type FahrzeugImBaum } from '../../kraefte/kraeftebaumKern';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import type { KraefteLage } from '../../kraefte/tafel/useKraefteLage';
@@ -24,6 +25,7 @@ import { RueckwegZeile } from './RueckwegZeile';
 import { useFormular } from './useFormular';
 import { useHandlung } from './useHandlung';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
+import type { StammRechte } from './useStamm';
 import { useUebernahme } from './useUebernahme';
 import { ablehnungText, VERSCHIEBEN, wohinText, type VerschiebeFrage } from './useVerschieben';
 import type { VerschiebeSchritt } from './verschiebeZiele';
@@ -50,6 +52,10 @@ interface EinheitHandlungen {
   isStatusOffen: boolean;
   /** Die Einheit, wenn sie ohne Fahrzeuge ist und die Person ihren Stand setzen darf. */
   handStand?: Einheit;
+  /** Warum die Person an der Besatzung der Fahrzeuge nichts ändern darf. */
+  fahrzeugGrund?: string;
+  /** Darf sie aus dem Bestand holen? */
+  stamm: StammRechte;
   /** Alles, woran an der Einheit etwas laufen kann. */
   sachen: readonly string[];
   entlassen?: (vorschau: EinheitEntlassungVorschau) => Promise<void>;
@@ -79,6 +85,8 @@ interface EinheitAkteProps {
     personal: boolean | undefined;
     fahrzeuge: boolean | undefined;
     nachforderungen: boolean;
+    /** Wer die Helfer-App gekoppelt hat, sieht nur die Leitung. */
+    helfer: boolean;
   };
   /** Fehlt, wo niemand eine Rückmeldung eintragen kann. */
   onRueckmeldung?: () => void;
@@ -150,6 +158,7 @@ export function EinheitAkte({
   const name = zeile?.bezeichnung ?? '';
   const { uebernehmen, abweisen } = useUebernahme(einsatzId, einheitId, name);
   const { run, grundVon } = useHandlung(wege, senden);
+  const helfer = useAktiveHelfer(einsatzId, frei.helfer);
 
   // Die Frage kommt und geht ungerufen an der Stelle von „Verschieben“, und eine Einheit löst sich
   // auf oder kommt zurück; „Übernehmen“ geht mit seinem Erfolg: Der Fokus geht dabei nicht verloren.
@@ -346,6 +355,13 @@ export function EinheitAkte({
           status={status}
           isStatusOffen={handlungen.isStatusOffen}
           handStand={handStand}
+          einheit={einheit}
+          roh={roh}
+          namen={handlungen.namen}
+          isAenderbar={handlungen.isAenderbar}
+          fahrzeugGrund={handlungen.fahrzeugGrund}
+          stamm={handlungen.stamm}
+          helfer={helfer}
         />
         <AkteUntereinheiten zeile={zeile} lage={lage} />
         {einheit && (

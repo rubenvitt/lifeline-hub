@@ -24,6 +24,8 @@ interface FeldProps {
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
   mehrzeilig?: boolean;
+  /** In einer Akte ginge mit dem Getippten nichts verloren, etwa eine Suche: Es hält sie nicht. */
+  ohneEntwurf?: boolean;
   art?: 'text' | 'zahl' | 'zeit';
 }
 
@@ -38,6 +40,7 @@ export function Feld({
   laeuft,
   fehler,
   mehrzeilig = false,
+  ohneEntwurf,
   art = 'text',
 }: FeldProps) {
   const id = useId();
@@ -56,7 +59,7 @@ export function Feld({
     readOnly: Boolean(grund),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
     onChange: (e: { target: { value: string } }) => {
-      begin();
+      if (!ohneEntwurf) begin();
       onWert(e.target.value);
     },
     onKeyDown: (e: KeyboardEvent) => {

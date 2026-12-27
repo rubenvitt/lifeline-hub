@@ -46,6 +46,8 @@ interface AngabeProps {
   name: string;
   /** Der geltende Wert; `null`, wenn nichts eingetragen ist. Mit `optionen` deren `wert`. */
   wert: string | null;
+  /** Was geschlossen statt des Werts dasteht, wenn die Zeile mehr sagt als ihn. */
+  anzeige?: string;
   /** Der Grund der Sperre, sichtbar am Wert. */
   gesperrt?: string;
   /**
@@ -100,6 +102,7 @@ export function konfliktText({ von, um }: Pick<FremderStand, 'von' | 'um'>, wert
 export function Angabe({
   name,
   wert,
+  anzeige,
   gesperrt,
   laeuft = false,
   onUebernehmen,
@@ -272,7 +275,9 @@ export function Angabe({
           onClick={open}
         >
           {gesperrt && <IconSchloss />}
-          <span id={`${id}-wert`}>{textOf(wert) ?? (gesperrt ? OHNE_ANGABE : 'eintragen')}</span>
+          <span id={`${id}-wert`}>
+            {anzeige ?? textOf(wert) ?? (gesperrt ? OHNE_ANGABE : 'eintragen')}
+          </span>
         </button>
         {isZu && (
           <span id={`${id}-grund`} className="ll-angabe-grund" hidden={!gesperrt}>

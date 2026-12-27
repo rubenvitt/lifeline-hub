@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, isVeraltet } from '../../api/client';
-import type { Einheit, EinsatzFahrzeug } from '../../api/types';
+import type { Einheit, EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { useHoldQuittung, useIsBelegt, useQuittung, useWithdrawQuittung } from '../bausteine';
 
@@ -13,6 +13,10 @@ export const einheitWeg = (einheitId: number) => `einheit-${einheitId}`;
 export const handWeg = (einheitId: number) => `stand-${einheitId}`;
 /** Der Stand eines Fahrzeugs. */
 export const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
+/** Wer und was zur Einheit gehört und auf welchem Fahrzeug jemand sitzt. */
+export const besatzungWeg = (einheitId: number) => `besatzung-${einheitId}`;
+/** Der Platz einer Person. */
+export const personWeg = (epId: number) => `person-${epId}`;
 
 export interface Rueckweg {
   /** Was geschah: „83-1: S2 → S3“. */
@@ -28,6 +32,8 @@ export interface GezeigterStand {
   einheit: (id: number) => Einheit | undefined;
   /** `null`, solange die Fahrzeuge nicht geladen sind. */
   fahrzeug: ((id: number) => EinsatzFahrzeug | undefined) | null;
+  /** `null`, solange das Personal nicht geladen ist. */
+  person: ((id: number) => EinsatzPersonal | undefined) | null;
 }
 
 interface NeuerRueckweg {

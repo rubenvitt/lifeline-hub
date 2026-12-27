@@ -51,7 +51,7 @@ export function checkSchreibweg(name: string, weg: Schreibweg) {
   const lehneAb = () =>
     server.use(
       http[methode.toLowerCase() as 'post'](
-        `${API}/${pfad}`,
+        `${API}/${pfad.split('?')[0]}`,
         async ({ request }) => {
           await note(request);
           return HttpResponse.json({ error: GRUND }, { status: 422 });
