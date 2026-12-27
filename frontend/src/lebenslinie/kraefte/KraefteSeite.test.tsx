@@ -1188,9 +1188,10 @@ describe('Rückmeldung im Seitenplatz', () => {
       await userEvent.type(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await erster.scheitert();
-      expect(form.getByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
+      expect(await form.findByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
       const zweiter = halteAntwort();
       sende(form);
+      await waitFor(() => expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(2));
       await zweiter.gelingt();
       expect(await screen.findByText(/^Rückmeldung San-Zug eingetragen/)).toBeInTheDocument();
       await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
@@ -1204,8 +1205,10 @@ describe('Rückmeldung im Seitenplatz', () => {
       await userEvent.type(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await erster.scheitert();
+      await form.findByRole('alert');
       const zweiter = halteAntwort();
       sende(form);
+      await waitFor(() => expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(2));
       fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
       await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
       expect(ablehnung()).toBeNull();
