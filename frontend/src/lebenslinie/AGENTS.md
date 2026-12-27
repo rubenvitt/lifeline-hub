@@ -46,7 +46,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Menüs, Bereiche, Module, Alarme und Eingänge, die Möglichkeiten einer `Wahl` oder `Fragenleiste`.
   Zwei gerahmte Tasten halten auch dort 8 px. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen
   (10 und 16 px, Regel 23), auch neben alten Teilen (Suche, Benutzermenü). Ausgenommen ist nur:
-  - Übereinander liegende Streifen des Rahmens (Kopf, Alarmzeile und am Handy die Ortszeile;
+  - Übereinander liegende Streifen des Rahmens (Kopf, Alarmzeile und am Handy die Ortszeile oder an
+    ihrer Stelle der Kopf der offenen Akte;
     Zeitlinie, Schreibzeile oder „Eintragen“ und Bereiche) stoßen immer an, sonst nähme Festes mehr als
     ein Viertel. Die weichende Ortszeile liegt nur an den Zielen des Kopfs an oder darunter; klebt
     sonst etwas über ihr, meldet es der Kern. Was mitrollt oder in sich rollt, hält den Abstand zu ihnen selbst: die Ortszeile an
@@ -149,7 +150,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Vorlage; gerechnet wird in `bildenKern.ts` und `einheit/ausVorlageKern.ts`. Nötig ist nur der Name,
     vorgewählt nur „Kommt mit“, nie eine Person und nie, wer woanders eingesetzt ist. Die Haupttaste nennt,
     was entsteht, und wer als Besatzung mitkommt, zählt mit. Was inzwischen vergeben ist, fällt aus der
-    Wahl und wird über der Taste genannt, nie still weggelassen oder mitgenommen.
+    Wahl und wird genannt, nie still weggelassen oder mitgenommen.
     Der Server nimmt eine zweite Einheit gleichen Namens an und kennt keine `client_id`. Darum hält der
     Rahmen eine Bildung ohne Antwort (`useBilden.ts`), auch über Schließen und Seitenwechsel. Steht danach
     eine Einheit dieses Namens da, die vorher nicht da war, bietet das Formular sie an und sendet nicht;
@@ -257,10 +258,36 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   dem Inhalt 580 px bleiben. Der ersetzte Inhalt bleibt im Baum, verborgen und `inert`; `Seite.tsx`
   liest das an `visibility` ab. Kein `useViewport` für diese Frage, kein eigener Rückweg: Die `Akte`
   zeigt „‹ zurück“ selbst.
+- **Am Handy füllt die offene Akte den Schirm** (`isAmHandy` und statt des Inhalts, `isHandy` in
+  `platzLage.ts`): Ortszeile, Zeitlinie, „Eintragen“ und Bereiche weichen, Übungsband, Kopf mit Uhr und
+  Alarme nie. Ein Blatt, das schon offen ist („Eintragen“), bleibt.
+  - Oben steht eine Zeile (zurück, Name, „Mehr“) und darunter höchstens zwei mit der Lage, bei 390×844
+    mit der Hand zusammen höchstens 104 px. Was dort nicht hinpasst, steht ungekürzt zuoberst im Inhalt.
+  - Unten stehen höchstens zwei Tasten nebeneinander; die weiteren gibt die Seite der `Akte` als `mehr`.
+    Dieselbe Handlung steht nicht oben und unten. Quer liegt der Fuß als Spalte rechts, damit dem Inhalt
+    mindestens 40 % der Höhe bleiben.
+  - `ersetztHaupt` an der `Akte` nimmt die Haupttaste der Ortszeile weg, wenn das Formular dieselbe ist
+    („Einheit bilden“), in jeder Breite.
+- **Der Fuß eines Formulars nimmt höchstens ein Drittel der Akte**, auch nach einer Ablehnung und mit
+  Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung oder die Folge,
+  die Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. Der ganze Satz steht zuoberst im Formular
+  (`FormularMeldung`), jeder Grund an seiner Stelle (`aria-invalid` oder `data-fehler`); „Ansehen“ geht
+  sie der Reihe nach durch und öffnet Klappen. Eine lange Folge steht am Handy und mit Handschuh als Teil
+  im Formular, mit der Maus daneben ganz bei der Taste.
+- **Die Bildschirmtastatur verkleinert am Handy den Platz, nicht die Seite** (`rahmen/usePlatzTastatur.ts`):
+  Er endet über ihr, mit Feld, Grund und Haupttaste. Größer wird der Versatz nur, solange ein Textfeld
+  den Fokus hat, kleiner immer, sonst rückte die Taste unter dem Finger weg. `data-tastatur` lässt die Lage
+  im Kopf der Akte weichen, quer ihren ganzen Kopf. Am Tablet gilt das nicht.
 - **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
   Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
-  Ausführen, und jede neue Folge beginnt wieder mit 400 ms.
+  Ausführen, und jede neue Folge beginnt wieder mit 400 ms. Eine Frage, die über „Mehr“ gestellt wird,
+  bekommt mit `auftrag` je Griff ein neues Objekt; „Behalten“ steht danach ganz im Bild.
+- **Mit Finger und Handschuh sagt jedes Ziel der Zielwahl, wer schon dort ist** (`zielAngaben.ts`:
+  Abschnitt mit Stärke, Zahl der Einheiten und Lage, Einheit mit Abschnitt, Stärke und Stand). Es geht als
+  `zusatz` in die Option der `Wahl`: sichtbar in der Taste, vorgelesen als Beschreibung, nicht im Namen.
+  Ziele sind so breit wie die Akte, das heutige ist gewählt, gesperrt und nennt den Grund. Quer sind
+  mindestens zwei ganz zu sehen. Was für alle Möglichkeiten gilt, steht als `folge` vor ihnen, nie danach.
 - **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
   dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
   steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
