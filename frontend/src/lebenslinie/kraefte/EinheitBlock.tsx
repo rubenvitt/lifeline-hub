@@ -239,6 +239,8 @@ export function EinheitBlock({ zeile, lage, isVoll = false }: EinheitBlockProps)
         <Gefunden blockKey={zeile.key} lage={lage} />
         <VorbehaltZeile
           vorbehalt={lage.vorbehalt(einheitId)}
+          // Der ganze Block ist dann das Ziel und liegt über ihnen.
+          isNurText={zielwahl != null}
           onZu={() => lage.onVorbehaltZu(einheitId)}
           onVerlust={() =>
             document.getElementById(einheitZeileId(einheitId))?.focus({ preventScroll: true })

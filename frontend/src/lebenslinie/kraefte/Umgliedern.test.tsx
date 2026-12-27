@@ -1500,6 +1500,22 @@ describe('Eine Einheit entlassen', () => {
     expect(within(await block()).getByRole('button', { name: 'San-Zug' })).toHaveFocus();
   });
 
+  it('hat der Hinweis am Block keine Tasten, solange jemand ein Ziel wählt', async () => {
+    renderSeite();
+    await dismiss();
+    await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    await druecke('Zurücknehmen');
+    await waitFor(() => expect(quittung()).toHaveTextContent(OHNE_PERSON_2));
+    stand.geh('/einsaetze/7/kraefteuebersicht?einheit=3');
+    await waehleZiel('Logistiktrupp');
+    const b = within(await block());
+    expect(await block()).toHaveTextContent(OHNE_PERSON_2);
+    expect(b.queryByRole('button', { name: 'Hinweis schließen' })).toBeNull();
+    expect(b.queryByRole('link')).toBeNull();
+    await druecke('Abbrechen', await akte('Logistiktrupp verschieben'));
+    expect(within(await block()).getByRole('button', { name: 'Hinweis schließen' })).toBeVisible();
+  });
+
   it('geht der Hinweis, wenn die Einheit noch einmal entlassen wird', async () => {
     renderSeite();
     await dismiss();
