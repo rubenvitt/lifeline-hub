@@ -135,8 +135,8 @@ pub async fn lies_text_begrenzt(
 
 /// Test-Fixtures für begrenzte Abrufe, auch für die Tests der Aufrufer (Geocoder, Fachebenen,
 /// OIDC).
-#[cfg(test)]
-pub(crate) mod fixture {
+#[cfg(any(test, feature = "testhilfen"))]
+pub mod fixture {
     use axum::body::Body;
     use axum::http::header;
     use std::io::Write;

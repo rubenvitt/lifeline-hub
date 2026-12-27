@@ -7,9 +7,25 @@ Verpflegung in `frontend/src/betreuung/AGENTS.md`, Sitzung über mehrere Tabs (4
 `frontend/src/auth/AGENTS.md`. Migrationsvergabe und Tabellenumbau (auch für `db/migrationslauf.rs`)
 stehen in `migrations/AGENTS.md`.
 
+## Backend — Bibliothek in Schicht-Crates (LLH-2692, ADR-0204)
+
+Der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) liegt in
+`crates/lifeline-kern/src/`; Pfade wie `db/migrationslauf.rs` meinen dort. `src/lib.rs` gibt ihn
+per `pub use` weiter, `crate::db` und `lifeline_hub::error` bleiben gültig.
+- **Neuer Grundbaustein ohne Fachwissen** gehört in den Kern; was ein Fachmodul kennt, bleibt in
+  `src/`. Der Kern verweist nie nach oben: ein Fachfehler kommt per
+  `impl From<FachTyp> for AppError` im eigenen Modul zum Fehler (Vorbild `karte_fremdebene`).
+- **Was ein Crate darüber braucht, ist `pub`**; Testhilfen hinter
+  `#[cfg(any(test, feature = "testhilfen"))]`, das Feature nur als Dev-Abhängigkeit.
+- **Wer Quelltext durchsucht** (Wächter in `tests/`, Unit-Tests, Skripte), läuft über alle Wurzeln
+  aus `quellwurzeln.txt` (`lifeline_kern::quellwurzeln::liste()`, `scripts/lib/quellwurzeln.sh`),
+  nie nur über `src`. Ein neues Crate kommt dort und mit seinen Modulen in Kapitel 5.
+- **Migrationstests**, die Fachkonstanten brauchen, stehen in `src/migrationen_tests.rs`, die
+  übrigen in `crates/lifeline-kern/src/db/tests.rs` (Hilfen in `db/migrationstest.rs`).
+
 ## Backend — Statuscode-Konvention (LFH-267/F22)
 
-Verbindlich nach `src/error.rs`, in jeder Schicht, für Neues und Angefasstes:
+Verbindlich nach `crates/lifeline-kern/src/error.rs`, in jeder Schicht, für Neues und Angefasstes:
 **400** `Validation` — das Feld für sich (kaputtes JSON, falscher Typ, **unbekannter Enum-Wert**,
 fehlendes oder **leeres** Pflichtfeld) · **422** `UnprocessableEntity` — der Zusammenhang
 (Feld-Kombination, **Status-Übergang**, Zustand) · **409** `Conflict` — Nebenläufigkeit (CAS) oder
@@ -21,7 +37,7 @@ Handler (`JsonBody`, LFH-1074).
   `leere_zeichenform_ist_400`, `altes_format_ist_400`; seit LLH-1160 gibt es dort keinen 422 mehr).
 - **409 hat zwei Quellen:** CAS (Zeilen-CAS `basis_geaendert_at` in `schaden/repo.rs`,
   `tier/repo.rs`, `verpflegung/repo.rs` für Zeitfenster; Feld-CAS `erwartet` über den Baustein
-  `src/feld_cas.rs` in `person/repo.rs`, am Einsatzkopf, an der Einheit und an der eigenen
+  `crates/lifeline-kern/src/feld_cas.rs` in `person/repo.rs`, am Einsatzkopf, an der Einheit und an der eigenen
   Führungsstelle (LLH-1831), an Abschnitt, Gefahrengebiet, Programmpunkt, Dispositionen,
   Betreuungsstelle und den Positionswegen der Lage (LLH-1945); Rückfrage „Zwischenzeitlich geändert“ mit „Meine Änderung
   übernehmen“) und Lebenszyklus (kein Dialog). Das Frontend trennt nur
@@ -164,7 +180,7 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
 
 ADR-0125, Herleitung `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
 - **Jede Verbindung des Hauptpools bricht eine Anweisung nach `db::LESE_FRIST` (5 s) ab**, außer
-  sie hält eine Schreibtransaktion (`src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
+  sie hält eine Schreibtransaktion (`crates/lifeline-kern/src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
   Zeitbudgets; im Log steht „Leseanweisung nach Frist abgebrochen“. Eine Leseabfrage, die dort
   auftaucht, wird schneller (Index, Grenze), nicht ausgenommen.
 - **`db::OHNE_FRIST` am Anfang des SQL nimmt eine Leseanweisung aus**, nur für einen Lesestream,
@@ -202,7 +218,7 @@ Gilt für Backend (`proptest`) und Frontend (`fast-check`).
   gilt: Hin und zurück (formatieren/lesen, schreiben/parsen), Idempotenz (zweimal wie einmal),
   Invarianten (liegt nach `jetzt`, sitzt auf dem Raster, Textfolge gleich Zeitfolge), Gleichwertigkeit
   (schnell gegen einfach). Beispieltests bleiben daneben; die Eigenschaft ersetzt sie nicht.
-- **Form:** Rust in `mod eigenschaften` im Testmodul der Datei (`src/zeit.rs`,
+- **Form:** Rust in `mod eigenschaften` im Testmodul der Datei (`crates/lifeline-kern/src/zeit.rs`,
   `src/erinnerung/faelligkeit.rs`), Testname als Satz. Frontend als
   `<name>.eigenschaften.test.ts` neben dem Beispieltest
   (`frontend/src/routing/listenZustand.eigenschaften.test.ts`). Vorgabe der Fallzahl (256 bzw. 100)
@@ -803,7 +819,7 @@ Entscheidung: ADR-0141; Herleitung
   Schicht**, auch kein eigener Router-Zweig; ihr Platz in `app.rs` liegt außerhalb von
   Zulassung und Spiegel-Anträgen, innerhalb von `no-store`, Request-ID und Schutzköpfen.
 - **Jede GET-Route mit Wirkung** (Eintrag im Zugriffsprotokoll, in der Admin-Spur oder im ETB,
-  belegter Bauplatz, Kopie in Datenbankgröße) zieht `SameOriginRequest` (`src/extract.rs`).
+  belegter Bauplatz, Kopie in Datenbankgröße) zieht `SameOriginRequest` (`crates/lifeline-kern/src/extract.rs`).
   Er prüft `Sec-Fetch-Site` wie die Schicht und dazu `Sec-Fetch-Dest` (`empty` oder
   `document`), damit kein `<img>` oder `<script>` einer anderen Seite die Wirkung auslöst.
   Fehlen beide Köpfe, läuft die Anfrage (Android-Download, `curl`).
@@ -812,7 +828,7 @@ Entscheidung: ADR-0141; Herleitung
   Wirkung. Lädt die eigene Oberfläche die Route als `<img>` (Vorschau von Personen- und
   UHS-Anhängen mit Lese-Audit), prüft er dort nur die Site (`pruefe_herkunft(.., false)`).
 - Eine abgelehnte Anfrage loggt die Schicht als Sammelzeile ohne Wert aus der Anfrage
-  (`src/log_drossel.rs`); je Anfrage höchstens `debug`.
+  (`crates/lifeline-kern/src/log_drossel.rs`); je Anfrage höchstens `debug`.
 - Der `Origin`-Rückfall vergleicht mit dem `Host`-Kopf (`X-Forwarded-Host` bewusst nicht). Ein
   Reverse-Proxy muss `Host` deshalb unverändert durchreichen (nginx: `proxy_set_header Host
   $host`), sonst enden Schreibanfragen von Browsern ohne Fetch Metadata (HTTP im LAN, alte
@@ -1226,7 +1242,7 @@ Herleitung in
     `client_id`, Ergebnis) oder in `NICHT_BEANTRAGBAR` mit Grund. Wächter
     `antrag::tests::jede_vormerkbare_art_ist_eingeordnet` und
     `antrag::tests::jede_vorlage_steht_im_router_und_jeder_parameter_ist_abgebildet`.
-  - **Am Spiegel sperrt der Schutz-Trigger** (`einsatz_ist_spiegel` → 409, `src/error.rs`); eine
+  - **Am Spiegel sperrt der Schutz-Trigger** (`einsatz_ist_spiegel` → 409, `crates/lifeline-kern/src/error.rs`); eine
     Route braucht keine eigene Prüfung. Nur die Übernahme setzt den Merker `spiegel_uebernahme`
     in ihrer Transaktion.
   - **Ein Hintergrundlauf, der an Einsätzen schreibt, lässt Spiegel aus**

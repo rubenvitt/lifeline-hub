@@ -85,7 +85,7 @@ pub async fn origin_check(req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
-/// Eine gedrosselte Zeile ohne Wert aus der Anfrage (`src/log_drossel.rs`).
+/// Eine gedrosselte Zeile ohne Wert aus der Anfrage (`crates/lifeline-kern/src/log_drossel.rs`).
 fn abgelehnt_melden() {
     match ABGELEHNT.zaehlen() {
         Some(Faellig { anzahl, seit_s }) => tracing::warn!(

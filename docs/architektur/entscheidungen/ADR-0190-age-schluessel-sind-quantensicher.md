@@ -4,7 +4,7 @@ titel: age-Schlüssel sind quantensicher (age-pq), klassische nur im Übergang b
 status: akzeptiert
 datum: 2026-12-23
 gilt_fuer:
-  - src/age_schluessel.rs
+  - crates/lifeline-kern/src/age_schluessel.rs
   - src/backup/verschluesselung.rs
   - src/config.rs
   - src/main.rs
@@ -42,8 +42,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-test -z "$(git grep -n -E 'age::(x25519|pq)::' -- 'src/**/*.rs' 'tests/**/*.rs' ':!src/age_schluessel.rs' || true)"
-verlange 'fn einheitlich' 'src/age_schluessel.rs'
+test -z "$(git grep -n -E 'age::(x25519|pq)::' -- 'src/**/*.rs' 'tests/**/*.rs' ':!crates/lifeline-kern/src/age_schluessel.rs' || true)"
+verlange 'fn einheitlich' 'crates/lifeline-kern/src/age_schluessel.rs'
 verlange 'pruefe_backup_empfaenger' 'src/main.rs'
 verlange 'fn age_ziel' 'src/instanz/melden.rs'
 verlange 'PQ_PRAEFIX' 'src/org/archiv_empfaenger.rs'

@@ -53,8 +53,8 @@ Abschnitt „Instanzkopplung“). Herleitung:
 
 ## 8.3 Fehlervertrag und Statuscodes
 
-Jeder Fehler geht als `AppError` (`src/error.rs`) hinaus und wird einheitlich als JSON
-`{ "error": "<Meldung>" }` beantwortet; `JsonBody` in `src/extract.rs` hält diesen Vertrag auch
+Jeder Fehler geht als `AppError` (`crates/lifeline-kern/src/error.rs`) hinaus und wird einheitlich als JSON
+`{ "error": "<Meldung>" }` beantwortet; `JsonBody` in `crates/lifeline-kern/src/extract.rs` hält diesen Vertrag auch
 für Extractor-Ablehnungen. Welcher Fall 400, 409, 413 oder 422 ist, steht verbindlich in
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Statuscode-Konvention“. Nachweis des
 Vertrags: `tests/fehler_vertrag.rs`.
@@ -113,13 +113,13 @@ in der [Laufzeitsicht](06-laufzeitsicht.md), 6.6f.
 
 ## 8.7 Persistenz
 
-Der Server hält alles in einer SQLite-Datei über sqlx (`src/db.rs`: WAL, Fremdschlüssel,
+Der Server hält alles in einer SQLite-Datei über sqlx (`crates/lifeline-kern/src/db.rs`: WAL, Fremdschlüssel,
 `secure_delete = ON`, `busy_timeout` 5 s). Nachschlage-Caches (Geocoding, Fachebenen) liegen in
-einer eigenen Datei, damit sie nicht um den Schreiber konkurrieren (`src/cache_db.rs`). Das
+einer eigenen Datei, damit sie nicht um den Schreiber konkurrieren (`crates/lifeline-kern/src/cache_db.rs`). Das
 Schema wächst nur über Migrationen in `migrations/`, eingespielt beim Start
-(`sqlx::migrate!` in `src/db.rs`). Wie sie nummeriert werden und dass sie unveränderlich sind,
+(`sqlx::migrate!` in `crates/lifeline-kern/src/db.rs`). Wie sie nummeriert werden und dass sie unveränderlich sind,
 regelt die [`migrations/AGENTS.md`](../../migrations/AGENTS.md), Abschnitt „Migrationsvergabe“.
-Eine nur lesende Anweisung rechnet höchstens fünf Sekunden (`src/db/lesefrist.rs`,
+Eine nur lesende Anweisung rechnet höchstens fünf Sekunden (`crates/lifeline-kern/src/db/lesefrist.rs`,
 [ADR-0125](entscheidungen/ADR-0125-eine-nur-lesende-datenbankanweisung-rechnet-hoechstens-fuenf-sekunden.md)):
 eine abgebrochene Anfrage gibt ihre Verbindung so sofort an den Pool zurück.
 
@@ -127,7 +127,7 @@ Zwei Regeln sitzen als SQLite-Trigger in der Datenbank statt im Code, damit kein
 umgeht (LLH-1493, `migrations/0306_stammdaten_verteilung.sql`): Jede Änderung an einer
 verteilten Stammdatentabelle schreibt ihren Stand ins Änderungslog `stammdaten_aenderung`, und
 an einer Instanz, die Stammdaten aus einer Kopplung übernimmt, bricht jeder Schreibversuch auf
-eine übernommene Zeile mit `stammdaten_vom_hub` ab (409 „Wird am Hub gepflegt.“, `src/error.rs`).
+eine übernommene Zeile mit `stammdaten_vom_hub` ab (409 „Wird am Hub gepflegt.“, `crates/lifeline-kern/src/error.rs`).
 Nur die Übernahme selbst und die Befehle am Server zur Admin-Rolle
 ([ADR-0140](entscheidungen/ADR-0140-ein-befehl-am-server-vergibt-die-admin-rolle-und-haelt-sie-gegen-lieferungen-vom-hub.md))
 setzen den Merker `stammdaten_uebernahme`, jeweils für ihre eigene Transaktion.
@@ -142,7 +142,7 @@ An jeder Einsatztabelle aus `instanz::spiegel::art::GESPIEGELT` schreiben
 `<tabelle>_spiegellog_i/_u/_d` den Stand der Zeile nach `einsatz_aenderung`, und
 `<tabelle>_spiegelschutz_i/_u/_d` brechen an einem Spiegel mit `einsatz_ist_spiegel` ab (409
 „Dieser Einsatz ist ein Spiegel; ändern geht nur als Antrag an die führende Instanz.“,
-`src/error.rs`), außer unter dem Merker `spiegel_uebernahme`. Routen und Repos prüfen deshalb
+`crates/lifeline-kern/src/error.rs`), außer unter dem Merker `spiegel_uebernahme`. Routen und Repos prüfen deshalb
 nicht selbst, ob ein Einsatz ein Spiegel ist; Hintergrundläufe lassen Spiegel über
 `einsatz::spiegel_filter::nicht_gespiegelt` aus. Die Trigger erzeugt `spiegel::art::trigger_sql`,
 und Tests vergleichen sie mit dem Schema ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
@@ -151,9 +151,9 @@ und Tests vergleichen sie mit dem Schema ([`src/AGENTS.md`](../../src/AGENTS.md)
 ## 8.8 Nebenläufigkeit und Transaktionen
 
 Schreibende Transaktionen holen den Schreib-Lock am Beginn (`BEGIN IMMEDIATE`) und wiederholen
-sich bei `SQLITE_BUSY` über das Makro `write_retry!` (`src/tx.rs`, `MAX_VERSUCHE`); danach endet
+sich bei `SQLITE_BUSY` über das Makro `write_retry!` (`crates/lifeline-kern/src/tx.rs`, `MAX_VERSUCHE`); danach endet
 der Aufruf mit 503. Der Body darf nur Datenbankarbeit tun; Live-Ereignisse und Benachrichtigungen
-folgen nach dem Commit (Modul-Doku in `src/tx.rs`). Gegen gleichzeitige Bearbeitung derselben
+folgen nach dem Commit (Modul-Doku in `crates/lifeline-kern/src/tx.rs`). Gegen gleichzeitige Bearbeitung derselben
 Zeile prüfen die Repos einen Vergleichswert (Zeilen-CAS `basis_geaendert_at`, Feld-CAS
 `erwartet`) und antworten mit 409; die Regeln samt Client-Spiegel stehen in
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Statuscode-Konvention“. Offline erfasste
@@ -163,8 +163,8 @@ Einträge tragen eine `client_id`, die den Replay idempotent macht (`tests/etb.r
 ## 8.9 Zeit und Zeitzonen
 
 Datenbank und Wire kennen ein Zeitformat: UTC ohne Zonenkennung, sekundengenau
-(`zeit::FORMAT` in `src/zeit.rs`). Eine Wanduhrzeit ohne Datum (etwa der Beginn einer Mahlzeit)
-ist ein eigener Typ `Uhrzeit` (`src/uhrzeit.rs`). Gezeigt wird in der Anzeigezone: Einsatz vor
+(`zeit::FORMAT` in `crates/lifeline-kern/src/zeit.rs`). Eine Wanduhrzeit ohne Datum (etwa der Beginn einer Mahlzeit)
+ist ein eigener Typ `Uhrzeit` (`crates/lifeline-kern/src/uhrzeit.rs`). Gezeigt wird in der Anzeigezone: Einsatz vor
 Organisation vor Gerätezeit (`frontend/src/anzeige/AnzeigeKonventionenContext.tsx`, Wandlung in
 `frontend/src/anzeige/zeitEingabe.ts`). Die Schreibweise (taktische DTG oder Datum und Uhrzeit)
 legt Spec [`zeitdarstellung`](../../openspec/specs/zeitdarstellung/spec.md) fest, die Eingabe
@@ -222,7 +222,7 @@ Ein abgeschlossener Einsatz bleibt eine Schonfrist lang für alle Mitglieder les
 er für jeden gesperrt, auch für den System-Admin (`einsatz::berechtigung::darf_lesen`). Fällige
 Einsätze schwärzt der Purge-Lauf (`src/einsatz/purge_scheduler.rs`); danach liest sie nur noch
 das Archiv `/api/retention` (`src/aufbewahrung/`). Personendaten werden geschwärzt (`src/einsatz/schwaerzung_*.rs`) und physisch überschrieben (`secure_delete`
-in `src/db.rs`, `src/db/physisch.rs`). Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
+in `crates/lifeline-kern/src/db.rs`, `crates/lifeline-kern/src/db/physisch.rs`). Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
 „Aufbewahrung“; Specs [`aufbewahrung`](../../openspec/specs/aufbewahrung/spec.md),
 [`aufbewahrung-archiv`](../../openspec/specs/aufbewahrung-archiv/spec.md),
 [`aufbewahrung-kategorien`](../../openspec/specs/aufbewahrung-kategorien/spec.md) und
@@ -249,7 +249,7 @@ zur Admin-Spur: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Spur�
 ## 8.16 Logging und Observability
 
 Der Server loggt über `tracing`; jeder Request läuft in einem Span mit Methode, Pfad und
-Request-ID (`x-request-id`). Gegen Log-Flut fasst `src/log_drossel.rs` Ereignisse, die ein Fremder je Anfrage auslösen kann,
+Request-ID (`x-request-id`). Gegen Log-Flut fasst `crates/lifeline-kern/src/log_drossel.rs` Ereignisse, die ein Fremder je Anfrage auslösen kann,
 zu Sammelzeilen zusammen, und
 HTTP/1-Köpfe über `HTTP1_MAX_KOPF` weist `src/verbindung.rs` mit 431 ab. Abstürze im Browser
 kommen als gedrosselte Warnzeile an (Abschnitt 8.30).

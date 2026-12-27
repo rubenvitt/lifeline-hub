@@ -44,7 +44,7 @@ Präfix nimmt der Server unter TLS nicht an.
 Der Schlüssel eines Einwurf-Zugangs steht in der URL (`/api/v1/intake/<schlüssel>/…`,
 `docs/api/einwurf.md`). Der Server nimmt einen Einwurf deshalb nur an, wenn er
 verschlüsselt ankam, sonst antwortet er mit `403 tls_required`
-(`src/public_api/einwurf/routen.rs`, `is_tls_nachgewiesen` in `src/extract.rs`):
+(`src/public_api/einwurf/routen.rs`, `is_tls_nachgewiesen` in `crates/lifeline-kern/src/extract.rs`):
 
 - **Eigenes TLS:** mit `--tls` gilt jede Anfrage als verschlüsselt.
 - **Hinter einem Reverse-Proxy:** `X-Forwarded-Proto: https` zählt nur, wenn die

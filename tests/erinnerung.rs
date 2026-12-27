@@ -73,7 +73,7 @@ async fn anlegen_lehnt_leeren_titel_ab() {
         Some(r#"{"titel":"  ","faellig_at":"2026-06-11 10:00"}"#),
     )
     .await;
-    // Leerer Titel → AppError::Validation → 400 (Konvention, vgl. src/error.rs + tests/chat.rs).
+    // Leerer Titel → AppError::Validation → 400 (Konvention, vgl. crates/lifeline-kern/src/error.rs + tests/chat.rs).
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 

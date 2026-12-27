@@ -127,7 +127,7 @@ Die englischen Namen der Fachbegriffe in API-Routen stehen im Glossar
 | Replay-Ring | Puffer der letzten Live-Nachrichten je Einsatz für die Nachlieferung über `Last-Event-ID`. | `REPLAY_KAPAZITAET` in `src/live/mod.rs` |
 | Sammel-Gate | `scripts/check-all.sh`, die eine Prüfung vor dem Merge. | [`scripts/AGENTS.md`](../../scripts/AGENTS.md) |
 | Schuldmenge | Liste bekannter Altverstöße in einem Wächter, die nur schrumpfen darf. | etwa Spec [`zeitdarstellung`](../../openspec/specs/zeitdarstellung/spec.md), „Eine Formatstelle“ |
-| Schwärzung | Unumkehrbares Entfernen personenbezogener Werte, physisch überschrieben. | `src/einsatz/schwaerzung_*.rs`, `src/db/physisch.rs` |
+| Schwärzung | Unumkehrbares Entfernen personenbezogener Werte, physisch überschrieben. | `src/einsatz/schwaerzung_*.rs`, `crates/lifeline-kern/src/db/physisch.rs` |
 | Spec | Fähigkeits-Spec unter `openspec/specs/<name>/spec.md` mit SHALL/MUST und Szenarien. | [Wurzel-`AGENTS.md`](../../AGENTS.md), Abschnitt „Planung und Ausführung“ |
 | Spiegel | Lesekopie eines Einsatzes an einer gekoppelten Instanz, die ihn nicht führt, in denselben Tabellen; erkennbar an einer Zeile in `einsatz_spiegel`, nachgeholt über den Stand im Änderungslog `einsatz_aenderung`. | [ADR-0018](entscheidungen/ADR-0018-ein-einsatz-wird-als-spiegel-in-denselben-tabellen-gehalten.md), `src/instanz/spiegel/` |
 | Sprungpalette | Tastaturgesteuerte Suche über Module und Datensätze. | [`frontend/src/command-palette/AGENTS.md`](../../frontend/src/command-palette/AGENTS.md), Spec [`sprungpalette`](../../openspec/specs/sprungpalette/spec.md) |
@@ -139,6 +139,6 @@ Die englischen Namen der Fachbegriffe in API-Routen stehen im Glossar
 | Vermittlung (Helfer) | Der Hub reicht Anmeldung und Schritte eines Helfergeräts an das ELW weiter, das den Einsatz führt, und dessen Entscheide zurück; im Abgleich des Spiegels, nur mit der Fähigkeit `helfer_vermittlung`. | `src/helfer/vermittlung/`, ADR-0153 (Nachtrag LLH-2392) |
 | Verwahrung | Übergabe eines eigenen, abgeschlossenen Einsatzes nach der Nachbereitung von der meldenden an die erreichte Instanz; dort wird aus dem Spiegel ein eigener Einsatz. | `verwahrung_annehmen` in `src/instanz/spiegel/lebensende.rs`, `einsatz_verwahrung` in `migrations/0322_nachbereitung_lebensende.sql` |
 | Wächter | Test oder Skript, das eine Regel im Code durchsetzt (`*.guard.test.ts`, `tests/*_guard.rs`, `scripts/check-*.sh`). | [Querschnitt 8.27](08-querschnittliche-konzepte.md) |
-| Wire-Enum | Enum, dessen Wire-Werte aus einer Liste `Variante => "wire"` entstehen. | `wire_enum!` in `src/wire_enum.rs`, `tests/enum_wire_kontrakt.rs` |
+| Wire-Enum | Enum, dessen Wire-Werte aus einer Liste `Variante => "wire"` entstehen. | `wire_enum!` in `crates/lifeline-kern/src/wire_enum.rs`, `tests/enum_wire_kontrakt.rs` |
 | Zugestellt (Fax) | Endstand eines Faxes im Ausgangskorb, wenn sipgate auf Nachfrage `SENT` meldet; `uebergeben` heißt beim Fax nur „angenommen“. | `src/ausgang/lauf.rs` (`abfragen_one`), `src/adapter/sipgate.rs` |
 | Zunder | Aufgabenverwaltung des Projekts; alte Kennungen `LFH-<n>` bleiben gültig. | [Wurzel-`AGENTS.md`](../../AGENTS.md), Abschnitt „Zunder“ |

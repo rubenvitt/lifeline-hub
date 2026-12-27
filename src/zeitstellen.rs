@@ -432,12 +432,21 @@ mod tests {
     /// ohne Beilage. Die Listen halten außerdem, was sie sagen: wer markieren soll, tut es.
     #[test]
     fn jede_zeit_in_einem_servertext_hat_eine_beilage() {
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        // Pfade unter `src/` relativ zu `src`, in anderen Quellwurzeln relativ zur Repo-Wurzel.
+        let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let src = wurzel.join("src");
         let mut dateien = Vec::new();
-        quellen(&src, &mut dateien);
+        for w in lifeline_kern::quellwurzeln::liste() {
+            quellen(&wurzel.join(w), &mut dateien);
+        }
         // Ohne Testmodul, wie die Suche unten.
         let lies = |rel: &str| {
-            let t = std::fs::read_to_string(src.join(rel)).unwrap();
+            let pfad = if rel.starts_with("crates/") {
+                wurzel.join(rel)
+            } else {
+                src.join(rel)
+            };
+            let t = std::fs::read_to_string(pfad).unwrap();
             t.split("#[cfg(test)]")
                 .next()
                 .unwrap_or_default()
@@ -456,6 +465,7 @@ mod tests {
             if ZEIT_SCHREIBEN.iter().any(|n| text.contains(n)) {
                 let rel = p
                     .strip_prefix(&src)
+                    .or_else(|_| p.strip_prefix(wurzel))
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/");

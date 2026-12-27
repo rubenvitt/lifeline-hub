@@ -339,7 +339,9 @@ mod tests {
     fn jede_abfrage_der_kraeftetabellen_prueft_den_zustand() {
         let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut dateien = Vec::new();
-        collect_rs(&wurzel.join("src"), &mut dateien);
+        for w in lifeline_kern::quellwurzeln::liste() {
+            collect_rs(&wurzel.join(w), &mut dateien);
+        }
         let mut fehler = Vec::new();
         let gezaehlt = scan(&dateien);
         for (datei, stellen) in &gezaehlt {

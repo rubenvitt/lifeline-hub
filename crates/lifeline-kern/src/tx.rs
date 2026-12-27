@@ -19,11 +19,11 @@ use std::time::Duration;
 /// Höchstzahl der Versuche bei `SQLITE_BUSY`. Deckelt zugleich die Worst-Case-Latenz: jeder
 /// Versuch kann am `BEGIN IMMEDIATE` bis zum `busy_timeout` (5 s) warten, ein Handler hängt also
 /// bis zu ~20 s. Im Normalbetrieb löst sich Contention in Millisekunden.
-pub(crate) const MAX_VERSUCHE: u32 = 4;
+pub const MAX_VERSUCHE: u32 = 4;
 
 /// `true` für die `SQLITE_BUSY`-Familie (Primärcode 5: BUSY, BUSY_SNAPSHOT, BUSY_RECOVERY,
 /// BUSY_TIMEOUT). sqlx liefert den *extended* Code als Dezimalstring, daher `(code & 0xFF) == 5`.
-pub(crate) fn ist_busy(err: &sqlx::Error) -> bool {
+pub fn ist_busy(err: &sqlx::Error) -> bool {
     let sqlx::Error::Database(db) = err else {
         return false;
     };
@@ -34,7 +34,7 @@ pub(crate) fn ist_busy(err: &sqlx::Error) -> bool {
 
 /// Kurzer linearer Backoff (2 ms je Versuch, gedeckelt); der Writer-Konflikt löst sich in
 /// Millisekunden.
-pub(crate) async fn backoff(versuch: u32) {
+pub async fn backoff(versuch: u32) {
     let ms = u64::from(versuch).saturating_mul(2).min(20);
     tokio::time::sleep(Duration::from_millis(ms)).await;
 }
@@ -104,8 +104,8 @@ macro_rules! write_retry {
 /// die per deferred `BEGIN` erst liest und dann schreibt, scheitert in dieser Zeit sofort mit
 /// `SQLITE_BUSY`; eine unter `write_retry!` wartet und gelingt. Braucht den Datei-Pool
 /// (`db::test_pool_datei`) und eine Zeile `organisation` mit `id = 1`.
-#[cfg(test)]
-pub(crate) async fn hold_write_lock(
+#[cfg(any(test, feature = "testhilfen"))]
+pub async fn hold_write_lock(
     pool: &sqlx::SqlitePool,
     dauer: Duration,
 ) -> tokio::task::JoinHandle<()> {

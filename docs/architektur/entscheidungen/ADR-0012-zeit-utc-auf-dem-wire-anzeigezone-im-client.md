@@ -4,8 +4,8 @@ titel: Zeitpunkte reisen in UTC, angezeigt und eingegeben werden sie in der Anze
 status: akzeptiert
 datum: 2026-10-01
 gilt_fuer:
-  - src/zeit.rs
-  - src/uhrzeit.rs
+  - crates/lifeline-kern/src/zeit.rs
+  - crates/lifeline-kern/src/uhrzeit.rs
   - src/**/*.rs
   - frontend/src/anzeige/**
 herleitung:
@@ -34,7 +34,7 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^pub const FORMAT: &str = "%Y-%m-%d %H:%M:%S";' src/zeit.rs
+verlange '^pub const FORMAT: &str = "%Y-%m-%d %H:%M:%S";' crates/lifeline-kern/src/zeit.rs
 verbiete 'Local::now|chrono::Local|chrono::\{([^}]*[ ,])?Local[ ,}]|DateTime<Local>' 'src/**/*.rs' ':(exclude)src/routes/backup.rs'
 verbiete '\.local\(\)' 'frontend/src/**' ':(exclude,glob)frontend/src/anzeige/**' ':(exclude,glob)frontend/src/test/**' ':(exclude,glob)frontend/src/**/*.test.ts' ':(exclude,glob)frontend/src/**/*.test.tsx'
 test -f frontend/src/anzeige/zeitDarstellung.guard.test.ts

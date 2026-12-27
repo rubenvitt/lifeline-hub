@@ -239,7 +239,7 @@ export function stunde(wert: Zeitwert, konv: AnzeigeKonventionen): string {
   return d.format('HH');
 }
 
-/** `HH:MM` am Anfang einer Wanduhrzeit vom Server (`src/uhrzeit.rs`). */
+/** `HH:MM` am Anfang einer Wanduhrzeit vom Server (`crates/lifeline-kern/src/uhrzeit.rs`). */
 const WANDUHRZEIT = /^(\d{2}):(\d{2})/;
 
 /**

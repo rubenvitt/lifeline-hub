@@ -109,7 +109,7 @@ diese nur unter `/api/v1/`.
 | Webhook | Server → Fremdsystem | HTTPS POST, ein Ereignis je Anfrage, signiert mit dem Instanzschlüssel im Kopf `Lifeline-Signature` (`typ lifeline-event+jwt`); keine Weiterleitung, kein Proxy, Ziel aufgelöst und geprüft, LAN nur als Ausnahme am Webhook ([ADR-0046](entscheidungen/ADR-0046-webhooks-sind-mit-dem-instanzschluessel-signiert-und-gehen-nur-an-gepruefte-adressen.md)) | `src/public_api/webhook/`, Verwaltung `src/routes/anbindungen_webhook.rs`; [`docs/api/maschinenzugang.md`](../api/maschinenzugang.md), „Webhooks empfangen“ |
 | Live-Kanal | Server → Gerät (vom Gerät geöffnet) | Server-Sent Events, Ereignisnamen als `LiveEvent` | `src/live/`, `frontend/src/live/` |
 | TLS am Server (optional) | Gerät → Server | rustls; eigenes Zertifikat oder selbstsigniertes per `rcgen` | `src/tls/`, `--tls`; [`docs/betrieb-tls.md`](../betrieb-tls.md) |
-| Reverse-Proxy davor (optional) | Proxy → Server | HTTP mit `X-Forwarded-For`/`-Proto`; für den Einwurf zählt `X-Forwarded-Proto` nur von einem Proxy aus `--trusted-proxies`, und der Proxy protokolliert unter `/api/v1/intake/` nichts | `--trusted-proxies` in `src/config.rs`, `is_tls_nachgewiesen` in `src/extract.rs`; [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md), [`docs/betrieb-tls.md`](../betrieb-tls.md) |
+| Reverse-Proxy davor (optional) | Proxy → Server | HTTP mit `X-Forwarded-For`/`-Proto`; für den Einwurf zählt `X-Forwarded-Proto` nur von einem Proxy aus `--trusted-proxies`, und der Proxy protokolliert unter `/api/v1/intake/` nichts | `--trusted-proxies` in `src/config.rs`, `is_tls_nachgewiesen` in `crates/lifeline-kern/src/extract.rs`; [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md), [`docs/betrieb-tls.md`](../betrieb-tls.md) |
 | Desktop-Hülle | Hülle → Server | Webview lädt die https-Adresse; Anmeldung im Systembrowser über `POST /api/auth/app-code` | [`src-tauri/AGENTS.md`](../../src-tauri/AGENTS.md) |
 | iOS-Hülle | Hülle → Server | Webview lädt die https-Adresse; nativ nur `GET /api/shell` und beim Entfernen eines Servers `POST /api/ios-push/unregister` | [`ios/AGENTS.md`](../../ios/AGENTS.md) |
 | Update der Desktop-Hülle | Hülle → GitHub | HTTPS, `latest.json` am Release (stabil) bzw. Tag `desktop-alpha` | `src-tauri/tauri.conf.json` (`plugins.updater`), `src-tauri/src/update.rs` |
@@ -132,8 +132,8 @@ diese nur unter `/api/v1/`.
 | Sicherung | Server → lokales Verzeichnis | Datei, optional mit `age` verschlüsselt | `src/backup/`; [`docs/betrieb/backup-restore.md`](../betrieb/backup-restore.md) |
 
 Jede ausgehende Antwort, die der Server ganz einliest, läuft über eine Größenobergrenze
-(`src/http_begrenzt.rs`). Jeder ausgehende Abruf nennt sich im `User-Agent` mit Zweck,
+(`crates/lifeline-kern/src/http_begrenzt.rs`). Jeder ausgehende Abruf nennt sich im `User-Agent` mit Zweck,
 Softwarestand und Projektadresse, mit `--betreiber-kontakt` auch mit dem Kontakt des Betreibers
-(`src/ausgehend.rs`); die Nutzungsregeln des öffentlichen Nominatim verlangen das. Wie Ports, Prozesse und Speicherorte verteilt sind, steht in
+(`crates/lifeline-kern/src/ausgehend.rs`); die Nutzungsregeln des öffentlichen Nominatim verlangen das. Wie Ports, Prozesse und Speicherorte verteilt sind, steht in
 [Kapitel 7](07-verteilungssicht.md), die Abläufe über diese Schnittstellen in
 [Kapitel 6](06-laufzeitsicht.md).

@@ -72,8 +72,8 @@ pub async fn bereinige_altbestand_einmalig(pool: &SqlitePool) -> Result<bool, sq
 }
 
 /// Kommt `nadel` als Bytefolge in der Datenbankdatei oder ihrem WAL vor?
-#[cfg(test)]
-pub(crate) fn datei_oder_wal_enthaelt(db: &std::path::Path, nadel: &[u8]) -> bool {
+#[cfg(any(test, feature = "testhilfen"))]
+pub fn datei_oder_wal_enthaelt(db: &std::path::Path, nadel: &[u8]) -> bool {
     let mut wal = db.as_os_str().to_owned();
     wal.push("-wal");
     [db.to_path_buf(), std::path::PathBuf::from(wal)]

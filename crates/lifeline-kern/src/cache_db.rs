@@ -1,7 +1,7 @@
 //! Prozessweiter Cache-Pool für externe Nachschlage-Caches (Reverse-Geocoding, Fachebenen,
 //! KRITIS), getrennt von der operativen DB: die häufigen, nie fatalen Cache-Writes sollen nicht
 //! um den operativen Writer konkurrieren. Per Pfad memoisiert, eigene DB-Datei, kein
-//! AppState-Feld (wie [`crate::karte::tile_cache`]).
+//! AppState-Feld (wie `karte::tile_cache` im Hub).
 //!
 //! Die operativen Migrationen legen `geocoding_cache`/`fachebenen_cache` weiterhin an (für die
 //! Repo-Unit-Tests); in Produktion nutzen die Handler DIESEN Pool, mit Rückfall auf den

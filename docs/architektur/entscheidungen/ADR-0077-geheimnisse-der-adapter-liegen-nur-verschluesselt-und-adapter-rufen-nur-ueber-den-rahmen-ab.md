@@ -49,7 +49,7 @@ verlange 'age::encrypt\(' src/adapter/geheimnis.rs
 verlange 'fn umschluesseln\(' src/adapter/lauf.rs
 verlange 'has_neues_ziel\(' src/routes/adapter.rs
 verbiete 'load_chiffrate|\.decrypt\(' 'src/routes/**/*.rs'
-verbiete 'Zweck::Adapter' 'src/**/*.rs' ':(exclude)src/adapter/ziel.rs' ':(exclude)src/ausgehend.rs'
+verbiete 'Zweck::Adapter' 'src/**/*.rs' ':(exclude)src/adapter/ziel.rs' ':(exclude)crates/lifeline-kern/src/ausgehend.rs'
 verlange 'redirect::Policy::none\(\)' src/adapter/ziel.rs
 verlange '\.no_proxy\(\)' src/adapter/ziel.rs
 verlange 'dns_resolver\(Arc::new\(WebhookResolver' src/adapter/ziel.rs

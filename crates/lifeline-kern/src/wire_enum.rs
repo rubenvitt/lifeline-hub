@@ -32,7 +32,13 @@
 //! `macro_rules!` als unsichtbare Gruppe an die Derives weiter. serde liest das `rename` dann
 //! noch, utoipa nicht — `openapi.json` fiel gemessen auf die Variantennamen zurück.
 
-macro_rules! wire_enum {
+// Über Crate-Grenzen hinweg (LLH-2697): `#[macro_export]` legt das Makro an die Wurzel des
+// Kerns, der `pub use` unten gibt es unter dem alten Pfad `wire_enum::wire_enum!` weiter.
+// Innen ruft es sich über `$crate::wire_enum::wire_enum!` selbst; `sqlx` und die Derives löst
+// der Aufrufer auf.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __wire_enum {
     (
         #[wire(ohne_serde)]
         $(#[$meta:meta])*
@@ -123,10 +129,12 @@ macro_rules! wire_enum {
     };
 }
 
-pub(crate) use wire_enum;
+pub use crate::__wire_enum as wire_enum;
 
 #[cfg(test)]
 mod tests {
+    use super::wire_enum;
+
     wire_enum! {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
         pub enum Probe {

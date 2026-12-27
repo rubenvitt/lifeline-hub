@@ -15,7 +15,7 @@ ADRs in [Kapitel 9](09-architekturentscheidungen.md), die Bausteine in
 | --- | --- | --- |
 | Ein Serverprozess statt verteilter Dienste | Das Backend `lifeline-hub` (Rust, `axum`, `tokio`) bedient API, Live-Kanal und Oberfläche aus einem Prozess. Nur der Kartenbau ist als eigener Dienst `karten-service` ausgelagert, weil er schwer und selten ist. | [`Cargo.toml`](../../Cargo.toml); `src/main.rs`, `src/app.rs`; `karten-service/src/main.rs` |
 | Oberfläche im Binary | Das Frontend (`frontend`, React, antd, Vite) wird als `frontend/dist` per `rust-embed` eingebettet; `scripts/build-release.sh` erzwingt, dass es neu gebaut und eingebettet wird. Glyphs und Sprites der Offline-Karte liegen ebenso im Binary. | `src/static_files.rs`, `src/karte/assets.rs`; [`README.md`](../../README.md), Abschnitt „Bauen“ |
-| Eingebettete Datenbank | SQLite im WAL-Modus, ins Binary kompiliert; Schema über angehängte `sqlx`-Migrationen. Nachschlage-Caches (Geocoding, Fachebenen, KRITIS) und der Tile-Cache liegen in eigenen Dateien, damit sie nicht um den einzigen Schreiber der Haupt-DB konkurrieren. | `src/db.rs`, `migrations/`; Köpfe von `src/cache_db.rs` und `src/karte/tile_cache.rs` |
+| Eingebettete Datenbank | SQLite im WAL-Modus, ins Binary kompiliert; Schema über angehängte `sqlx`-Migrationen. Nachschlage-Caches (Geocoding, Fachebenen, KRITIS) und der Tile-Cache liegen in eigenen Dateien, damit sie nicht um den einzigen Schreiber der Haupt-DB konkurrieren. | `crates/lifeline-kern/src/db.rs`, `migrations/`; Köpfe von `crates/lifeline-kern/src/cache_db.rs` und `src/karte/tile_cache.rs` |
 | Desktop als dünne Hülle | `src-tauri` (Tauri 2) lädt die Adresse des Servers in einen Webview und ergänzt nur, was der Webview nicht kann (Druck, native Meldung, Anmeldung im Systembrowser). | [`src-tauri/AGENTS.md`](../../src-tauri/AGENTS.md) |
 | Ein Vertrag zwischen Server und Client | Das Backend beschreibt seine Antworten per `utoipa` als OpenAPI; daraus entstehen die TypeScript-Typen des Frontends. Ein Gate-Schritt erkennt Drift. | `src/api_doc.rs`, `frontend/src/api/types.generated.ts`; `src/AGENTS.md`, Abschnitt „Backend↔Frontend — Typ-Codegen“ |
 | Geteilte Kartentypen | Der Katalogtyp der Offline-Karten liegt im Crate `crates/karten-katalog`, das Server und `karten-service` teilen. | [`Cargo.toml`](../../Cargo.toml) (Kommentar am Eintrag `karten-katalog`) |
@@ -40,7 +40,7 @@ ADRs in [Kapitel 9](09-architekturentscheidungen.md), die Bausteine in
 | Schreiben ohne Verbindung | Offline-fähige Erfassungen gehen in eine Warteschlange mit `client_id` und Erfassungszeit nach der Serveruhr und werden beim Wiederverbinden gesendet. | [`frontend/src/offline/AGENTS.md`](../../frontend/src/offline/AGENTS.md), Abschnitt „Schreiben ohne Netz“; `frontend/src/offline/queue.ts` |
 | Aktuelles Lagebild mit Verbindung | Der Server sendet Live-Ereignisse per Server-Sent Events; der Client ruft daraufhin gezielt neu ab und gleicht nach einem Wiederaufbau ab. | `src/live/`; Spec [`live-abgleich`](../../openspec/specs/live-abgleich/spec.md) |
 | Fremdquellen fallen aus, die Arbeit nicht | Stale-While-Revalidate mit Cache, Status `offline` statt 5xx, Obergrenzen für Warnungen; ein Ausfall des Identitätsanbieters legt die lokale Anmeldung nicht lahm. | [`docs/fachebenen-quellen.md`](../fachebenen-quellen.md); Köpfe von `src/wetter/abruf.rs`, `src/pegel/abruf.rs`, `src/auth/oidc/mod.rs` |
-| Kleine Rechner im Feld überleben fremde Antworten | Jede ausgehende Antwort wird nur bis zu einer Obergrenze eingelesen, auch entpackt. | Kopf von `src/http_begrenzt.rs` |
+| Kleine Rechner im Feld überleben fremde Antworten | Jede ausgehende Antwort wird nur bis zu einer Obergrenze eingelesen, auch entpackt. | Kopf von `crates/lifeline-kern/src/http_begrenzt.rs` |
 
 ### Q3 Datenschutz und Sicherheit
 
@@ -57,7 +57,7 @@ ADRs in [Kapitel 9](09-architekturentscheidungen.md), die Bausteine in
 
 | Ziel | Ansatz | Beleg |
 | --- | --- | --- |
-| Kein `SQLITE_BUSY` beim Lock-Upgrade | Schreibtransaktionen beginnen mit `BEGIN IMMEDIATE`, eine zentrale Schicht wiederholt bei Belegung und endet mit 503. | Kopf von `src/tx.rs` |
+| Kein `SQLITE_BUSY` beim Lock-Upgrade | Schreibtransaktionen beginnen mit `BEGIN IMMEDIATE`, eine zentrale Schicht wiederholt bei Belegung und endet mit 503. | Kopf von `crates/lifeline-kern/src/tx.rs` |
 | Kein stilles Überschreiben | Zeilen- und Feld-CAS mit 409 bei zwischenzeitlicher Änderung. | [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Backend — Statuscode-Konvention“ |
 | Kein doppelter Eintrag beim Wiederholen | Unique-Index auf `(einsatz_id, client_id)` und idempotentes Anlegen. | `anlegen_idempotent` in `src/etb/repo.rs`; `migrations/0088_etb_client_id.sql` |
 | Dokumentation bleibt Dokumentation | ETB-Einträge werden nicht geändert, nur berichtigt. | Spec [`etb-berichtigung`](../../openspec/specs/etb-berichtigung/spec.md) |

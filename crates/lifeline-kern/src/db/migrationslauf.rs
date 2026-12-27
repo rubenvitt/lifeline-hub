@@ -166,7 +166,7 @@ mod tests {
     const BESTAND_BIS: i64 = 325;
 
     fn versionen(filter: impl Fn(Rahmen) -> bool) -> Vec<i64> {
-        sqlx::migrate!("./migrations")
+        sqlx::migrate!("../../migrations")
             .iter()
             .filter(|m| m.version <= BESTAND_BIS && filter(rahmen(m)))
             .map(|m| m.version)
@@ -198,7 +198,7 @@ mod tests {
     /// Ein Blatt-Umbau läuft ohne Marker in der Transaktion von sqlx (Muster 0208, 0324).
     #[test]
     fn neue_marker_migration_schaltet_fremdschluessel_aus() {
-        let verstoesse: Vec<String> = sqlx::migrate!("./migrations")
+        let verstoesse: Vec<String> = sqlx::migrate!("../../migrations")
             .iter()
             .filter(|m| m.version > BESTAND_BIS && m.no_tx)
             .filter(|m| !schaltet_fk_aus(&ohne_kommentare(m.sql.as_str())))
@@ -213,7 +213,10 @@ mod tests {
 
     #[test]
     fn umgeleitete_migration_behaelt_ihre_pruefsumme() {
-        for m in sqlx::migrate!("./migrations").iter().filter(|m| m.no_tx) {
+        for m in sqlx::migrate!("../../migrations")
+            .iter()
+            .filter(|m| m.no_tx)
+        {
             let neu = Migration::new(
                 m.version,
                 m.description.clone(),
@@ -490,9 +493,12 @@ ALTER TABLE kind_neu RENAME TO kind;
         }
 
         let bisher = super::super::leerer_test_pool().await;
-        sqlx::migrate!("./migrations").run(&bisher).await.unwrap();
+        sqlx::migrate!("../../migrations")
+            .run(&bisher)
+            .await
+            .unwrap();
         let neu = super::super::leerer_test_pool().await;
-        einspielen(sqlx::migrate!("./migrations"), &neu)
+        einspielen(sqlx::migrate!("../../migrations"), &neu)
             .await
             .unwrap();
 

@@ -6,7 +6,7 @@ datum: 2026-12-02
 gilt_fuer:
   - src/app.rs
   - src/origin_check.rs
-  - src/extract.rs
+  - crates/lifeline-kern/src/extract.rs
   - src/routes/backup.rs
   - src/routes/einsatz_person.rs
   - src/routes/betreuung_registrierung.rs
@@ -48,7 +48,7 @@ herleitung:
 
 ```sh
 verlange 'origin_check::origin_check' 'src/app.rs'
-verlange 'Sec-Fetch-Dest|sec-fetch-dest' 'src/extract.rs'
+verlange 'Sec-Fetch-Dest|sec-fetch-dest' 'crates/lifeline-kern/src/extract.rs'
 # `verlange` mit mehreren Pfaden genügt ein Treffer; deshalb je Datei.
 for datei in backup einsatz_person betreuung_registrierung einsatzakte aufbewahrung; do
   verlange 'SameOriginRequest' "src/routes/$datei.rs"

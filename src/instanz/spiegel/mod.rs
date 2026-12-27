@@ -161,7 +161,7 @@ pub async fn loeschen_unter_merker(
 }
 
 /// Nachricht, mit der die Schutz-Trigger abbrechen; `AppError` macht daraus 409 (D10).
-pub const SCHUTZ_NACHRICHT: &str = "einsatz_ist_spiegel";
+pub const SCHUTZ_NACHRICHT: &str = crate::db::schutz::EINSATZ_IST_SPIEGEL;
 
 wire_enum! {
     /// Kategorie einer gespiegelten Zeile (Spec `einsatz-spiegel`, „Kategorie je Zeile“). Auf der

@@ -182,7 +182,7 @@ Kein Pfadsegment stammt aus einem Request.
 | Alert | Ort | Woraus der Pfad entsteht |
 |---|---|---|
 | #4, #5 | `src/karte/download.rs:291-292` | `karten_dir.join(format!("karte-{id}.mbtiles"))`, `id: i64` — ein `i64` trägt weder `/` noch `..`. |
-| #6 | `src/cache_db.rs:99` | `daten_dir.join("nachschlage-cache.db")` — fester Dateiname. |
+| #6 | `crates/lifeline-kern/src/cache_db.rs:99` | `daten_dir.join("nachschlage-cache.db")` — fester Dateiname. |
 | #7 | `src/karte/tile_cache.rs:132` | `karten_dir.join("tile-cache.db")` — fester Dateiname. |
 | #8 | `src/routes/karte.rs:1167` | `std::fs::read_dir(karten_dir)` — nur gelesen, nichts angehängt. |
 
@@ -272,7 +272,7 @@ Anders als bei #24/#25 wird hier **nichts geändert**: dort stand ein echtes Sec
 Meldung, hier steht der Fehlerwert, den der Test gerade diagnostizieren soll. Ihn zu entfernen
 nähme dem Test seine Diagnose, ohne irgendetwas zu schützen.
 
-### #118, #119 · `rust/non-https-url` · `src/ausgehend.rs:220`, `:248`
+### #118, #119 · `rust/non-https-url` · `crates/lifeline-kern/src/ausgehend.rs:220`, `:248`
 
 `client.get("http://192.0.2.1/")` in den Tests `gesperrt_scheitert_draussen_sofort` und
 `sperre_nach_no_proxy_wieder_gesetzt` im `#[cfg(test)]`-Modul. Die Adresse liegt in TEST-NET-1

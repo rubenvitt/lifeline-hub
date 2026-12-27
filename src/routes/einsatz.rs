@@ -81,7 +81,7 @@ pub struct NeuerEinsatz {
     pub stichwort: Option<String>,
     /// Einsatzart. Absent → DB-Default `'realeinsatz'`. Ein unbekannter Wert ist
     /// **400**, nicht 422: das Feld scheitert für sich, nicht am Zusammenhang
-    /// (Statuscode-Konvention, `src/error.rs`) — dieselbe Linie wie im PATCH.
+    /// (Statuscode-Konvention, `crates/lifeline-kern/src/error.rs`) — dieselbe Linie wie im PATCH.
     pub einsatzart: Option<String>,
     /// Alarmzeit. Absent → DB-Default `datetime('now')`.
     pub begonnen_at: Option<String>,

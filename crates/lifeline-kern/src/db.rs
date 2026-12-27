@@ -5,12 +5,26 @@ use sqlx::{SqliteConnection, SqlitePool};
 mod erstverbindung;
 mod lesefrist;
 mod migrationslauf;
+#[cfg(any(test, feature = "testhilfen"))]
+pub mod migrationstest;
 mod physisch;
 pub mod suche;
 pub use lesefrist::{is_fristabbruch, LESE_FRIST, OHNE_FRIST};
-#[cfg(test)]
-pub(crate) use physisch::datei_oder_wal_enthaelt;
+#[cfg(any(test, feature = "testhilfen"))]
+pub use physisch::datei_oder_wal_enthaelt;
 pub use physisch::{bereinige_altbestand_einmalig, wal_zurueckschreiben};
+
+/// Nachrichten, mit denen Schutz-Trigger der Migrationen abbrechen; `AppError` macht daraus 409.
+/// Liegen hier, weil Trigger und Fehlerabbildung im Kern zusammenkommen (LLH-2697); die
+/// Fachmodule nennen sie unter ihrem alten Namen weiter.
+pub mod schutz {
+    /// Schreibschutz übernommener Stammdaten (LLH-1493, `migrations/0306`,
+    /// `instanz::stammdaten::SCHUTZ_NACHRICHT`).
+    pub const STAMMDATEN_VOM_HUB: &str = "stammdaten_vom_hub";
+    /// Schreibschutz eines Spiegels (LLH-1492, `migrations/0314`, design.md D10,
+    /// `instanz::spiegel::SCHUTZ_NACHRICHT`).
+    pub const EINSATZ_IST_SPIEGEL: &str = "einsatz_ist_spiegel";
+}
 
 /// Größe, auf die SQLite die WAL-Datei nach einem zurücksetzenden Checkpoint stutzt (64 MiB,
 /// `PRAGMA journal_size_limit`, s. [`connect`]).
@@ -37,7 +51,7 @@ pub const WAL_GRENZE_BYTES: i64 = 64 * 1024 * 1024;
 ///
 /// Lesefrist (LLH-2226, ADR-0125): jede Verbindung bricht eine nur lesende Anweisung nach
 /// [`LESE_FRIST`] ab, damit eine abgebrochene Anfrage ihren Platz im Pool sofort freigibt
-/// (`src/db/lesefrist.rs`).
+/// (`crates/lifeline-kern/src/db/lesefrist.rs`).
 pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
     connect_with_frist(db_path, LESE_FRIST).await
 }
@@ -62,7 +76,7 @@ pub(crate) async fn connect_with_frist(
 /// Nicht kürzer: `write_retry!` checkt ERST eine Verbindung aus und wartet DANN bis zu
 /// `busy_timeout` (5 s) am BEGIN. Unter Schreib-Contention können alle Slots legitim in dieser
 /// Phase stehen; jeder Wert < 5 s wiese nebenläufige Leser ab, obwohl der Pool nicht erschöpft
-/// ist. Den Worst Case eines Schreibers (4 × 5 s, s. `src/tx.rs`) deckt der Wert bewusst nicht
+/// ist. Den Worst Case eines Schreibers (4 × 5 s, s. `crates/lifeline-kern/src/tx.rs`) deckt der Wert bewusst nicht
 /// ab — ein Leser soll dann 503 sehen.
 const POOL_FRIST: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -91,7 +105,7 @@ where
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         // `busy_timeout` explizit (entspricht der sqlx-Vorgabe): darauf baut die Writer-Disziplin
-        // (`BEGIN IMMEDIATE` + Busy-Retry in `src/tx.rs`). Beim Lock-Upgrade greift er nicht —
+        // (`BEGIN IMMEDIATE` + Busy-Retry in `crates/lifeline-kern/src/tx.rs`). Beim Lock-Upgrade greift er nicht —
         // dafür
         // `BEGIN IMMEDIATE`.
         .busy_timeout(std::time::Duration::from_secs(5))
@@ -119,7 +133,7 @@ where
 /// nicht, und abhängige Zeilen blieben verwaist stehen; aufgeschoben käme ein Fehler erst beim
 /// COMMIT. Beides ist heute ausgeschlossen — die Prüfung hält es zur Laufzeit fest, statt es
 /// anzunehmen. `zweck` steht in der Fehlermeldung (Demo-Daten entfernen, endgültige Löschung).
-pub(crate) async fn fk_pruefung_sicherstellen(
+pub async fn fk_pruefung_sicherstellen(
     conn: &mut sqlx::SqliteConnection,
     zweck: &str,
 ) -> Result<(), crate::error::AppError> {
@@ -140,7 +154,7 @@ pub(crate) async fn fk_pruefung_sicherstellen(
 /// Spielt alle eingebetteten Migrationen aus `./migrations` ein. Eine Migration mit
 /// `-- no-transaction` läuft dabei trotzdem ganz oder gar nicht (LLH-1659, [`migrationslauf`]).
 pub async fn migrate(pool: &SqlitePool) -> Result<(), sqlx::migrate::MigrateError> {
-    migrationslauf::einspielen(sqlx::migrate!("./migrations"), pool).await
+    migrationslauf::einspielen(sqlx::migrate!("../../migrations"), pool).await
 }
 
 /// Ob die Datenbank genau auf dem Stand dieser Version ist: alle eingebetteten Migrationen
@@ -151,7 +165,7 @@ pub async fn stand_abweichung(pool: &SqlitePool) -> Result<Option<String>, sqlx:
         sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success ORDER BY version")
             .fetch_all(pool)
             .await?;
-    let eigene: Vec<i64> = sqlx::migrate!("./migrations")
+    let eigene: Vec<i64> = sqlx::migrate!("../../migrations")
         .iter()
         .map(|m| m.version)
         .collect();
@@ -249,7 +263,7 @@ pub async fn referenz_pool() -> Result<SqlitePool, sqlx::Error> {
 fn vorlagen_datei() -> std::path::PathBuf {
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
-    for m in sqlx::migrate!("./migrations").iter() {
+    for m in sqlx::migrate!("../../migrations").iter() {
         hash.update(m.version.to_le_bytes());
         hash.update(&m.checksum);
     }

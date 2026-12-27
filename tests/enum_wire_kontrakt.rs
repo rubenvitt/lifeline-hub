@@ -20,7 +20,7 @@
 //! befriedigt worden (ungenutzte Importe sind hier nur eine Warnung, kein Fehler). Nebenbei
 //! löst das die Namenskollision `schaden::AbschlussGrund` vs. `tier::AbschlussGrund` ohne Alias.
 //!
-//! Seit `wire_enum!` (`src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
+//! Seit `wire_enum!` (`crates/lifeline-kern/src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
 //! so gebauten Enums dasselbe Literal; Wire == `as_str()` gilt dort per Bau. Die Datei trägt
 //! deshalb vor allem die Vollständigkeit (beide Ebenen oben), die Literal-Pins in `enum_wire!`
 //! und den Vergleich für die handgeschriebenen Enums. Wo ein Enum schon per `enum_wire!`

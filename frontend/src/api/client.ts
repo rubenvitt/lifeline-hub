@@ -146,7 +146,7 @@ export class ApiError extends Error {
 }
 
 /** `grund` des 404 der Zeilen-Route: die Person steht in keiner Liste dieser Sitzung
- *  (`src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
+ *  (`crates/lifeline-kern/src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
 export const GRUND_NICHT_IN_LISTE = 'nicht_in_liste';
 
 /** Jede Art des Wire-Enums `ZeilenArt`; der `Record` macht eine neue Art hier zur Pflicht. */
@@ -235,7 +235,7 @@ export function istKonflikt(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409;
 }
 
-/** `grund` der Einsatz-Lesesperre (403, `src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
+/** `grund` der Einsatz-Lesesperre (403, `crates/lifeline-kern/src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
  *  noch höhere Berechtigung. Ein 403 ohne `grund` gilt im Client wie dieser. */
 export const GRUND_KEIN_MITGLIED = 'kein_mitglied';
 /** `grund` der Einsatz-Lesesperre: Mitglied ohne Einsatzleitung nach der Nachlauffrist. */
@@ -243,12 +243,12 @@ export const GRUND_NACHLAUF_ABGELAUFEN = 'nachlauf_abgelaufen';
 /** `grund` der Einsatz-Lesesperre: Löschvermerk oder abgelaufene Aufbewahrungsfrist. */
 export const GRUND_NICHT_MEHR_LESBAR = 'nicht_mehr_lesbar';
 
-/** `grund` des Sperrkonflikts (409, `src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
+/** `grund` des Sperrkonflikts (409, `crates/lifeline-kern/src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
 export const GRUND_VERALTET = 'veraltet';
 
 /**
  * `grund` des 409 beim Deaktivieren eines Kontos, das als letzte aktive Person laufender Einsätze
- * den Zugriff verwalten darf (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
+ * den Zugriff verwalten darf (`crates/lifeline-kern/src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
  * nach dem Recht `incident:members`, der Wire-Name bleibt).
  */
 export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
@@ -282,7 +282,7 @@ function betroffeneEinsaetze(roh: unknown): BetroffenerEinsatz[] {
 
 /**
  * `grund` des 409 beim Löschen einer eigenen Einsatzrolle, die in laufenden Einsätzen vergeben ist
- * (`src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
+ * (`crates/lifeline-kern/src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
  */
 export const GRUND_ROLLE_VERGEBEN = 'rolle_vergeben';
 

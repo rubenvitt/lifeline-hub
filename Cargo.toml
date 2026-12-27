@@ -10,6 +10,9 @@ license-file = "LICENSE"
 autotests = false
 
 [dependencies]
+# Kern der Bibliothek (LLH-2692, ADR-0204): Fehler, Datenbank, Zeit, Grundbausteine; `src/lib.rs`
+# gibt die Module unter ihrem alten Namen weiter.
+lifeline-kern = { path = "crates/lifeline-kern" }
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 # `sqlite-deserialize` nur für `db::test_pool`: das migrierte Schema wird je Testprozess einmal
@@ -83,14 +86,14 @@ time = "0.3"
 ipnet = "2"
 tokio-stream = { version = "0.1", features = ["sync"] }
 tempfile = "3"
-# Verschlüsselte Sicherungen, Archive und Geheimnisse (LFH-1002, `src/age_schluessel.rs`): an
+# Verschlüsselte Sicherungen, Archive und Geheimnisse (LFH-1002, `crates/lifeline-kern/src/age_schluessel.rs`): an
 # öffentliche Schlüssel, der private liegt offline. Reines Rust, ohne Vorgabe-Features (kein SSH,
 # keine Plugins). Neue Schlüssel sind pq (`age::pq`, ML-KEM-768 + X25519, LLH-2638, ADR-0190);
 # `legacy` hält klassische X25519-Schlüssel bis zur 1.0.0 zum Verschlüsseln offen, danach nur noch
 # `legacy-decrypt` (alte Sicherungen und Archive bleiben lesbar).
 age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
 # Typen der Schnittstellen `age::Recipient`/`age::Identity` (`FileKey`, `Stanza`), die age nicht
-# selbst ausführt; dieselbe Version, die age mitbringt (`src/age_schluessel.rs`, LLH-2638).
+# selbst ausführt; dieselbe Version, die age mitbringt (`crates/lifeline-kern/src/age_schluessel.rs`, LLH-2638).
 age-core = "0.13"
 # Ende-zu-Ende-Verschlüsselung für das Threema Gateway (LLH-2096, `adapter::threema::krypto`):
 # NaCl `crypto_box` (X25519, XSalsa20-Poly1305) für Nachrichten, `crypto_secretbox` für Dateiblobs.
@@ -127,7 +130,7 @@ rust_xlsxwriter = { version = "0.105", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff"] }
 # COG-Kacheln entpacken (LLH-2021, `src/karte/cog.rs`): Deflate und LZW. Beide liegen über
 # `osmpbf` bzw. `image`/`tiff` ohnehin im Lockfile; `flate2` baut auch die gzip-Bomben der
-# Deckel-Tests ausgehender Abrufe (LFH-923, `src/http_begrenzt.rs`); entpackt auch die KML einer
+# Deckel-Tests ausgehender Abrufe (LFH-923, `crates/lifeline-kern/src/http_begrenzt.rs`); entpackt auch die KML einer
 # KMZ (`src/karte_fremdebene/einlesen/kmz.rs`), gedeckelt beim Lesen.
 flate2 = "1"
 weezl = "0.2"
@@ -236,11 +239,13 @@ matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
 
 [target.'cfg(unix)'.dependencies]
-# Nur für `umask` beim Start (LLH-2189, `src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
+# Nur für `umask` beim Start (LLH-2189, `crates/lifeline-kern/src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
 # um `libc::umask`; dieselbe Hauptversion zieht `tempfile` ohnehin.
 rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
+# Testhilfen des Kerns (`test_log`, ADR-0204) für die Unit-Tests der Bibliothek.
+lifeline-kern = { path = "crates/lifeline-kern", features = ["testhilfen"] }
 # "danger-credential-internals" schaltet `From<Credential> for Passkey` frei, damit Tests aus
 # einer synthetischen `Credential` einen ECHTEN `Passkey` bauen, ohne Authenticator-Zeremonie.
 # `webauthn-rs-core` direkt, weil `webauthn_rs::prelude` nicht alle nötigen Typen reexportiert.
@@ -483,7 +488,7 @@ clamav = ["dep:clamav-client"]
 version = "1.0.0-alpha.266"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

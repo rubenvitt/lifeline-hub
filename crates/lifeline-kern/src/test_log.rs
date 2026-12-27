@@ -16,10 +16,10 @@ thread_local! {
 
 /// Puffer der eingefangenen Logzeilen eines Tests.
 #[derive(Clone, Default)]
-pub(crate) struct LogPuffer(Arc<Mutex<Vec<u8>>>);
+pub struct LogPuffer(Arc<Mutex<Vec<u8>>>);
 
 /// Hebt das Einfangen beim Verlassen des Tests auf.
-pub(crate) struct LogWaechter;
+pub struct LogWaechter;
 
 impl Drop for LogWaechter {
     fn drop(&mut self) {
@@ -28,7 +28,7 @@ impl Drop for LogWaechter {
 }
 
 impl LogPuffer {
-    pub(crate) fn einfangen() -> (Self, LogWaechter) {
+    pub fn einfangen() -> (Self, LogWaechter) {
         static GLOBAL: std::sync::Once = std::sync::Once::new();
         GLOBAL.call_once(|| {
             let _ = tracing::subscriber::set_global_default(
@@ -47,13 +47,13 @@ impl LogPuffer {
         (puffer, LogWaechter)
     }
 
-    pub(crate) fn text(&self) -> String {
+    pub fn text(&self) -> String {
         String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
     }
 }
 
 /// Wert eines Zahlenfelds `name=…` in einer eingefangenen Logzeile.
-pub(crate) fn feld(zeile: &str, name: &str) -> Option<u64> {
+pub fn feld(zeile: &str, name: &str) -> Option<u64> {
     zeile
         .split_whitespace()
         .find_map(|teil| teil.strip_prefix(name)?.strip_prefix('='))?

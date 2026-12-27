@@ -111,21 +111,9 @@ pub fn read_schluesseldatei(pfad: &Path) -> Result<GeheimnisSchluessel, Schluess
     parse_schluesseldatei(&inhalt)
 }
 
-/// Der Modus einer Schlüsseldatei, wenn Gruppe oder andere darauf zugreifen dürfen (Unix);
-/// sonst `None`. Folgt Symlinks wie das Lesen selbst.
-pub fn offener_modus(pfad: &Path) -> Option<u32> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let modus = std::fs::metadata(pfad).ok()?.permissions().mode() & 0o777;
-        (modus & 0o077 != 0).then_some(modus)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = pfad;
-        None
-    }
-}
+/// Der Modus einer Schlüsseldatei, wenn Gruppe oder andere darauf zugreifen dürfen; liegt seit
+/// LLH-2697 in [`crate::owner_only::offener_modus`].
+pub use crate::owner_only::offener_modus;
 
 /// Fingerabdruck eines Empfängers: die ersten 16 Hex-Zeichen von SHA-256 über `age1…`.
 pub fn fingerabdruck_von(empfaenger: &crate::age_schluessel::Empfaenger) -> String {

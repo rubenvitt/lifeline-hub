@@ -212,7 +212,9 @@ fn sammle_rs(verzeichnis: &Path, ziel: &mut Vec<PathBuf>) {
 
 fn quellen() -> Vec<(String, String)> {
     let mut dateien = Vec::new();
-    sammle_rs(Path::new("src"), &mut dateien);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        sammle_rs(Path::new(&w), &mut dateien);
+    }
     dateien.sort();
     dateien
         .into_iter()

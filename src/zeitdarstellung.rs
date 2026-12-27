@@ -127,7 +127,7 @@ pub fn schreibweise_lesen(wert: Option<&str>) -> Result<Option<Zeitdarstellung>,
 }
 
 /// Rolle „Uhrzeit“ für eine Wanduhrzeit ohne Datum (Wechselzeit eines Schichtmodells,
-/// LLH-1469): `0600` bzw. `06:00`. Sie ist kein Zeitpunkt (`src/uhrzeit.rs`) und braucht daher
+/// LLH-1469): `0600` bzw. `06:00`. Sie ist kein Zeitpunkt (`crates/lifeline-kern/src/uhrzeit.rs`) und braucht daher
 /// keine Zone, nur die Darstellung.
 pub fn wanduhrzeit(darstellung: Zeitdarstellung, u: Uhrzeit) -> String {
     match darstellung {

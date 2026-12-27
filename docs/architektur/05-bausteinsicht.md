@@ -1,6 +1,6 @@
 # 5. Bausteinsicht
 
-Stand: 26.12.2026 („Ich übernehme das“ in `src/uebernahme`, LLH-2662; Meldungen der Android-App bei geschlossener App in `src/android_push`, LLH-2633, ADR-0197; Design System Lebenslinie in `frontend/src/lebenslinie`, LLH-2661, ADR-0196; Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; eigene Einsatzrollen der Organisation in `src/einsatzrolle`, LLH-2282; Log und Traces über `crates/lifeline-telemetry`, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App in `src/helfer/review_zugang.rs`, LLH-2405; Heimat, Selbstanmeldung und Vermittlung Hub → ELW der Helfer-App in `src/helfer/geraet.rs` und `src/helfer/vermittlung`, LLH-2391 bis LLH-2396; Herkunftsprüfung schreibender Browseranfragen in `src/origin_check.rs`, LLH-2190; Push-Relais sieht Geräte-Token, LLH-2272; Ausgang per Threema Gateway, `adapter::threema` und `zusteller::threema`, LLH-2096; Ortung über eine Direktkopplung zweier ELW in `src/ortung/fern.rs`, LLH-2144; Meldungsvorschläge in `src/meldung`, LLH-2112; Ortung über den Hub in `src/ortung/fern.rs`, LLH-2119; Fax über sipgate und PDF des Ausgangs, LLH-2095; Aufträge an die Helfer-App, LLH-2111; Ausgang per Matrix, `adapter::matrix` und kanalneutraler Zusteller, LLH-2094; Ausgangskorb `src/ausgang` und Anbindung E-Mail, LLH-2093; Fahrzeugortung über den Positionsbaustein `src/ortung`, LLH-2091; Fremdebenen `src/karte_fremdebene`, LLH-2099; iOS-Helfer-App `ios/Helfer` mit Live-Aktivität, ADR-0101; Veranstaltungen-Abruf `src/veranstaltung_extern`, LLH-2097; iOS-Push `src/ios_push` und Push-Relais `push-relais`, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle `android`, LLH-1989; Adapter-Rahmen `src/adapter`, LLH-2017; iOS-Hülle `ios`, LLH-1978; Absturzbericht des Clients, LLH-1822; Einwurf-Zugang, LLH-1654; Lage für Maschinenzugänge, LLH-1638, mit dem entfallenen Lesezugang der Lagemonitore).
+Stand: 27.12.2026 (Kern der Bibliothek in `crates/lifeline-kern`, LLH-2697, ADR-0204; „Ich übernehme das“ in `src/uebernahme`, LLH-2662; Meldungen der Android-App bei geschlossener App in `src/android_push`, LLH-2633, ADR-0197; Design System Lebenslinie in `frontend/src/lebenslinie`, LLH-2661, ADR-0196; Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; eigene Einsatzrollen der Organisation in `src/einsatzrolle`, LLH-2282; Log und Traces über `crates/lifeline-telemetry`, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App in `src/helfer/review_zugang.rs`, LLH-2405; Heimat, Selbstanmeldung und Vermittlung Hub → ELW der Helfer-App in `src/helfer/geraet.rs` und `src/helfer/vermittlung`, LLH-2391 bis LLH-2396; Herkunftsprüfung schreibender Browseranfragen in `src/origin_check.rs`, LLH-2190; Push-Relais sieht Geräte-Token, LLH-2272; Ausgang per Threema Gateway, `adapter::threema` und `zusteller::threema`, LLH-2096; Ortung über eine Direktkopplung zweier ELW in `src/ortung/fern.rs`, LLH-2144; Meldungsvorschläge in `src/meldung`, LLH-2112; Ortung über den Hub in `src/ortung/fern.rs`, LLH-2119; Fax über sipgate und PDF des Ausgangs, LLH-2095; Aufträge an die Helfer-App, LLH-2111; Ausgang per Matrix, `adapter::matrix` und kanalneutraler Zusteller, LLH-2094; Ausgangskorb `src/ausgang` und Anbindung E-Mail, LLH-2093; Fahrzeugortung über den Positionsbaustein `src/ortung`, LLH-2091; Fremdebenen `src/karte_fremdebene`, LLH-2099; iOS-Helfer-App `ios/Helfer` mit Live-Aktivität, ADR-0101; Veranstaltungen-Abruf `src/veranstaltung_extern`, LLH-2097; iOS-Push `src/ios_push` und Push-Relais `push-relais`, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle `android`, LLH-1989; Adapter-Rahmen `src/adapter`, LLH-2017; iOS-Hülle `ios`, LLH-1978; Absturzbericht des Clients, LLH-1822; Einwurf-Zugang, LLH-1654; Lage für Maschinenzugänge, LLH-1638, mit dem entfallenen Lesezugang der Lagemonitore).
 
 Dieses Kapitel nennt jeden Baustein des Repos mit einem Satz Zweck und seinen Schnittstellen.
 Der Wächter `scripts/check-architektur.sh` verlangt, dass jedes Modul unter `src/`, jedes
@@ -21,6 +21,7 @@ flowchart LR
   android["android<br/>(Android-Hülle)"]
   subgraph bin["Binary lifeline-hub"]
     hub["lifeline-hub<br/>(axum + SQLite)"]
+    kern["crates/lifeline-kern<br/>(Kern der Bibliothek)"]
     fe["frontend<br/>(eingebettet aus frontend/dist)"]
   end
   katalog["crates/karten-katalog"]
@@ -43,6 +44,7 @@ flowchart LR
   android -- "WebView lädt Server-Adresse,<br/>GET /api/shell" --> hub
   android -.-|gemeinsame Fälle| tauri
   hub -- "liefert aus" --> fe
+  hub -- "pub use (Fassade)" --> kern
   hub -- "HTTP + Bearer-Token<br/>(Region-Bau)" --> ks
   ks -- "make tiles" --> kb
   ks -- "MBTiles + Manifest" --> s3
@@ -66,6 +68,7 @@ flowchart LR
 | `karten-service` | Zentraler Dienst, der Offline-Kartenregionen baut und in S3 ablegt | `/regions`, `/builds`, `/builds/{id}`, `/zeitplan`, `/healthz` (`karten-service/src/api.rs`) | `karten-service/` |
 | `push-relais` | Eigener Dienst, den das Projekt betreibt: hält den APNs-Schlüssel und reicht verschlüsselte Pushes der Lifeline-Server an Apple weiter; liest keine Inhalte, sieht je Nachricht Geräte-Token und Stufe, speichert und protokolliert sie aber nicht (`push-relais/src/apns.rs`, `Nachricht`; [ADR-0090](entscheidungen/ADR-0090-ios-push-laeuft-ueber-ein-relais-mit-ende-zu-ende-verschluesselter-nutzlast.md)) | `POST /v1/server`, `POST /v1/senden`, `GET /v1/status` (`push-relais/src/api.rs`), Unterbefehle `sperren`/`entsperren` (`push-relais/src/main.rs`) | `push-relais/` ([AGENTS.md](../../push-relais/AGENTS.md)) |
 | `karten-build` | Bau-zeitiges Erzeugen der Shortbread-MBTiles mit Planetiler, nie zur Laufzeit der App | `make tiles AREA=…`, `make validate` (`karten-build/README.md`) | `karten-build/` |
+| `crates/lifeline-kern` | Kern der Bibliothek (LLH-2697, [ADR-0204](entscheidungen/ADR-0204-bibliothek-in-schicht-crates.md)): Fehler, Datenbank und Migrationen, Transaktionen, Zeit, Extractors, ausgehende Abrufe und die übrigen Grundbausteine ohne Fachwissen | Lib-Crate; `src/lib.rs` gibt jedes Modul unter altem Namen weiter (`crate::error`, `lifeline_hub::db`); Feature `testhilfen` nur als Dev-Abhängigkeit | `crates/lifeline-kern/src/lib.rs` |
 | `crates/karten-katalog` | Geteilte Wire-Typen des Offline-Kartenkatalogs und der Bau-Jobs | Lib-Crate, Feature `schema` für den Typ-Codegen (`crates/karten-katalog/Cargo.toml`) | `crates/karten-katalog/src/lib.rs` |
 | `crates/lifeline-machine-client` | Referenz-Client des Maschinenzugangs: Code einlösen, Anfragen signieren, Antworten prüfen; absichtlich unabhängig vom Server | Lib-Crate, Feature `http` (`crates/lifeline-machine-client/Cargo.toml`); genutzt vom Kommando `lifeline-hub zugang` | `crates/lifeline-machine-client/src/lib.rs` |
 | `crates/lifeline-telemetry` | Log (Text oder JSON) und, nur mit `OTEL_EXPORTER_OTLP_ENDPOINT`, Traces per OTLP für `lifeline-hub` und `karten-service` | Lib-Crate: `init`, `set_parent_from_headers`, `propagation_headers`, `record_http_status` (`crates/lifeline-telemetry/src/lib.rs`) | `crates/lifeline-telemetry/src/lib.rs` |
@@ -75,8 +78,8 @@ flowchart LR
 Belege: Der Release-Build bettet `frontend/dist` per `rust-embed` ein, der Debug-Build liest vom
 Dateisystem (`src/static_files.rs`); unbekannte Pfade ohne Dateiendung fallen auf `index.html`
 zurück, eingehängt als Router-Fallback in `src/app.rs`. Der Workspace umfasst `.`,
-`crates/karten-katalog`, `crates/lifeline-machine-client`, `crates/lifeline-telemetry`,
-`crates/updater-signatur`, `karten-service`, `push-relais` und `src-tauri` (`Cargo.toml`). Die Kopplung an den
+`crates/karten-katalog`, `crates/lifeline-kern`, `crates/lifeline-machine-client`,
+`crates/lifeline-telemetry`, `crates/updater-signatur`, `karten-service`, `push-relais` und `src-tauri` (`Cargo.toml`). Die Kopplung an den
 `karten-service` ist optional: ohne `LIFELINE_KARTEN_SERVICE_URL` und
 `LIFELINE_KARTEN_SERVICE_TOKEN` ist der Region-Bau aus (`src/config.rs`); die Proxy-Routen
 `/api/map/offline-maps/build|buildable-regions|build-status` stehen in `src/app.rs`. Der
@@ -94,13 +97,13 @@ Typ-Codegen, Anhänge, Schutzköpfe, Org-Ereignisse, Benachrichtigungen, Aufbewa
 flowchart TB
   v["src/verbindung.rs<br/>Header-Timeout, unter dem Router"] --> a["src/app.rs<br/>Router, Layer: Body-Limit, Zulassung, Request-ID, Panik-Fang"]
   a --> r["src/routes/*<br/>Handler je Fachmodul"]
-  r --> x["Extractors<br/>src/extract.rs, auth::session::CurrentUser,<br/>einsatz::kontext::EinsatzLesezugriff/Schreibzugriff"]
+  r --> x["Extractors<br/>crates/lifeline-kern/src/extract.rs, auth::session::CurrentUser,<br/>einsatz::kontext::EinsatzLesezugriff/Schreibzugriff"]
   r --> f["Fachmodul src/&lt;modul&gt;/<br/>mod.rs (Typen, Regeln) + repo.rs (SQL)"]
-  f --> t["src/tx.rs<br/>write_retry!: BEGIN IMMEDIATE + Busy-Retry"]
-  t --> d[("src/db.rs<br/>SQLite-Pool, WAL, Migrationen")]
+  f --> t["crates/lifeline-kern/src/tx.rs<br/>write_retry!: BEGIN IMMEDIATE + Busy-Retry"]
+  t --> d[("crates/lifeline-kern/src/db.rs<br/>SQLite-Pool, WAL, Migrationen")]
   f --> l["src/live<br/>LiveHub: Einsatz- und Org-Kanal"]
   l --> s["src/routes/live.rs<br/>SSE"]
-  r -.-> e["src/error.rs<br/>AppError → {error}-JSON"]
+  r -.-> e["crates/lifeline-kern/src/error.rs<br/>AppError → {error}-JSON"]
 ```
 
 - **Router:** Alle Routen stehen flach in `build_router_mit` (`src/app.rs`), die Handler in
@@ -111,7 +114,7 @@ flowchart TB
   immer die Org-Zugehörigkeit (`src/einsatz/kontext.rs`). Gerätesitzungen begrenzt
   `CurrentUser` auf eine Routenliste (`src/geraet/mod.rs`, `darf_route`).
 - **Schreiben:** `write_retry!` holt den Schreib-Lock am `BEGIN` und wiederholt bis
-  `MAX_VERSUCHE` = 4, danach 503 (`src/tx.rs`).
+  `MAX_VERSUCHE` = 4, danach 503 (`crates/lifeline-kern/src/tx.rs`).
 - **Live:** `LiveEvent` (Einsatz-Kanal, gefiltert nach Modulrecht über `modul_keys`) und
   `OrgLiveEvent` (`einsatzliste`, `stammdaten`, `org_benachrichtigung`) in `src/live/mod.rs` und
   `src/live/org.rs`; `stammdaten` sendet eine Middleware nach jedem erfolgreichen Schreiben auf
@@ -143,7 +146,7 @@ aus `src/live/mod.rs`. `{id}` ist die Einsatz-ID.
 
 | Pfad | Zweck | Schnittstellen |
 | --- | --- | --- |
-| `src/karte` | Fachebenen-Aggregator (NINA, DWD, PEGELONLINE, KRITIS u. a.), Style-/Tile-Proxy mit SSRF-Schutz, MBTiles, Offline-Karten-Registry und -Download | `/api/map/…`; ruft `karten-service`; Cache in `src/cache_db.rs` |
+| `src/karte` | Fachebenen-Aggregator (NINA, DWD, PEGELONLINE, KRITIS u. a.), Style-/Tile-Proxy mit SSRF-Schutz, MBTiles, Offline-Karten-Registry und -Download | `/api/map/…`; ruft `karten-service`; Cache in `crates/lifeline-kern/src/cache_db.rs` |
 | `src/karte_hintergrundbild` | Hochgeladene Hintergrundbilder (PNG/JPEG) mit vier Eckkoordinaten | `…/{id}/map/background-images`; Live `karte_bild` |
 | `src/karte_fremdebene` | Fremdebenen der Lagekarte (GeoJSON, KML, KMZ aus Datei oder https-Adresse): liest fremde Dateien ohne DTD und ohne Nachladen ein (`einlesen/`), speichert nur normiertes GeoJSON je Ebene (`repo.rs`) und holt eine URL-Ebene beim Lesen höchstens einmal je 60 s nach (`abruf.rs`, über `adapter::ziel`; [ADR-0102](entscheidungen/ADR-0102-geodaten-verlassen-das-system-aus-dem-client-fremde-nur-gepruef-ueber-den-server.md)) | `…/{id}/map/foreign-layers` (Liste, Anlegen, `…/{ebeneId}/data`, PATCH, DELETE); Live `karte_fremdebene`; Org-Schalter `fremdebenen_lan_erlaubt` je Instanz über `PUT /api/org-settings/foreign-layers/lan` (`src/org/einstellungen.rs`, [ADR-0114](entscheidungen/ADR-0114-der-lan-schalter-der-fremdebenen-gilt-je-instanz.md)) |
 | `src/karten_ansicht` | Einsatzweit geteilte, benannte Kartenkonfiguration | `…/{id}/map-views`; Live `karten_ansicht` |
@@ -181,7 +184,7 @@ Regeln: [frontend/src/kraefte/AGENTS.md](../../frontend/src/kraefte/AGENTS.md) (
 | `src/planung` | Vorplanung ohne Einsatz: Planungen der Organisation mit Posten, Blöcken und Helfern, Befunde und Kennzahlen über die Schichtplan-Prüfung, Löschfrist 90 Tage (LLH-1585); Programmpunkte der Planung (LLH-1583); Übernahme in einen neuen oder laufenden Einsatz über den Übernahme-Kern des Schichtplans, danach schreibgeschützt (LLH-1587), mit den Programmpunkten | `/api/plans`; Org-Live `planung`; `abloesung::schichtplan::uebernahme`, `einsatz::repo::anlegen_tx` |
 | `src/bereitstellungsraum` | Bereitstellungsräume mit Statusmaschine, Belegung, Eintreffen und Abruf | `…/{id}/staging-areas`; Live `bereitstellungsraum` |
 | `src/staerke.rs` | Taktische Stärke Führer/Unterführer/Mannschaft, Summe berechnet | genutzt u. a. von Fahrzeug, Einheiten-Vorlage, UHS, Verpflegung |
-| `src/katalog.rs` | Geteilte Grundlagen der Status-Kataloge (Dienststatus, Semantik-Kategorie, TETRA-Betriebsart) | genutzt u. a. von Fahrzeug, Personal, Material, Sprechgruppe, Einheit |
+| `crates/lifeline-kern/src/katalog.rs` | Geteilte Grundlagen der Status-Kataloge (Dienststatus, Semantik-Kategorie, TETRA-Betriebsart) | genutzt u. a. von Fahrzeug, Personal, Material, Sprechgruppe, Einheit |
 
 ### Betroffene & Betreuung
 
@@ -251,7 +254,7 @@ Regeln: [frontend/src/geraet/AGENTS.md](../../frontend/src/geraet/AGENTS.md).
 | `src/alarmuebernahme` | Alarmübernahme (LLH-1192, [ADR-0198](entscheidungen/ADR-0198-alarmmeldungen-werden-einsatzvorschlaege-einsaetze-legt-ein-mensch-an.md)): Alarmmeldungen aus Einwurf und signierter Route werden Einsatzvorschläge, über die ein Mensch entscheidet. Normalform (`normalform`, streng für die signierte Route, nachsichtig für den Einwurf), Profile der Absender BOSWatch, Fireboard und FE2 samt XML-Lesen und Entfernen des FE2-Geheimnisses (`profil`), Umrechnung von UTM und Gauß-Krüger nach WGS 84 (`koordinate`), Vorschläge mit Nachtrag, Ende, Reihenfolge, Hinweis auf frühere Meldungen, Annehmen, Verknüpfen, Verwerfen, Probealarm und Löschlauf (`repo`), zugesagte Veranstaltungen eines Adapters als Vorschläge (`veranstaltung`); Deutung je Meldung in `alarmmeldung.deutung`, Hinweis `einsatzvorschlag` und Live-Ereignis `einsatzvorschlaege` nach dem Commit | `POST /api/v1/alarms` (`src/public_api/alarme.rs`), Einwurf `…/intake/{schluessel}/alarm`; `/api/incident-suggestions`, `…/{id}`, `…/{id}/link`, `…/{id}/discard` (`src/routes/einsatzvorschlag.rs`); Annehmen über `POST /api/incidents` mit `einsatzvorschlag_id`; `PATCH /api/admin/intake-credentials/{id}` (Profil, Freigabe), `…/{id}/test-alarm` |
 | `src/public_api` | Öffentliche API für Fremdsysteme unter `/api/v1/` (LLH-1653, [ADR-0193](entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md)): Router und OpenAPI-Dokument entstehen zusammen (`utoipa-axum`), Fehler `{error, code}` mit stabilem Code (`ApiError`, `ErrorCode`), Schichten für `code` und `no-store`, Body-Grenze 64 KiB vor jedem Handler. Maschinenzugang (LLH-1652): Extractor `MachineClient` (Signatur, Widerruf, Ablauf, Drosselung, Scope), Repo der Zugänge, Codes, `jti` und Abrufe, Kommando `lifeline-hub zugang`. Lage für Fremdsysteme (LLH-1638, [ADR-0113](entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md)): `lage` baut das Lagebild aus der Verdichtung des Lagemonitors in eigenen v1-Schemas, `freigabe` hält, welchen Einsatz ein Zugang liest oder beschickt (höchstens einen, nicht gespiegelt). Meldungsvorschläge (LLH-2112): `meldung_vorschlag` nimmt `POST /api/v1/report-suggestions` mit Scope `meldungen:write` an; als einziger Zugang gilt er auch an einer bei einem Hub gemeldeten Instanz. Einwurf für Absender ohne Signatur (LLH-1654, [ADR-0023](entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md), `src/public_api/einwurf/`): Schlüssel `llh_ew_` im Pfad, Prüfreihenfolge in `einwurf/routen.rs`, Ablage der Alarmmeldungen (roh, mit Doppelerkennung) und der letzten Position je Kennung in `einwurf/ablage.rs`, Maskierung des Protokollpfads. Webhooks (LLH-1656, [ADR-0046](entscheidungen/ADR-0046-webhooks-sind-mit-dem-instanzschluessel-signiert-und-gehen-nur-an-gepruefte-adressen.md), `src/public_api/webhook/`): zweiter Leser der Outbox, ein Hintergrundlauf (`lauf`) stellt je Webhook der Reihe nach zu, `ziel` prüft Adressen und hält die Auflösung fest, `zustand` rechnet Backoff und Anhalten, `repo` hält Cursor, Störung und Verlauf. Rechner-API Unterkunft und Zelte (LLH-1524, `rechner`): eigene Wire-Formen, strenge Prüfung der Anfrage (400 je Feld, 422 im Zusammenhang), Richtwerte Anfrage vor Einsatz vor Organisation vor Basis, der Einsatz nur über `freigabe` (LLH-1856) | `GET /api/v1/openapi.json`, versioniert als `docs/api/public-v1.json`; `POST /api/v1/access/redeem`, `GET /api/v1/me`, `GET /api/v1/instance/jwks.json`, `GET /api/v1/situation`; `POST /api/v1/report-suggestions`; `POST /api/v1/alarms` (Alarmübernahme, `src/alarmuebernahme`); `POST /api/v1/calculators/accommodation`, `GET /api/v1/calculators/accommodation/reference-values` (Scope `rechner:use`, optional `einsatz_id`); `GET`/`POST /api/v1/intake/{schluessel}/alarm` und `…/position`; Verwaltung über `/api/admin/integrations` (`src/routes/anbindungen.rs`, Webhook `…/{id}/webhook` in `src/routes/anbindungen_webhook.rs`) und `/api/admin/intake-credentials` (`src/routes/einwurf_zugaenge.rs`), Freigabe durch die Einsatzverwaltung über `…/{id}/anbindungen` (`src/routes/einsatz_anbindungen.rs`) |
 | `src/adapter` | Adapter-Rahmen (LLH-2017, [ADR-0077](entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md)): Anbindungen, die Lifeline Hub selbst abruft. `geheimnis` verschlüsselt Geheimnisse mit age an den Schlüssel aus Umgebung oder Datei und liest während eines Schlüsselwechsels auch mit dem alten, `art` beschreibt eine Adapterart (Plätze, Felder, Abruf in zwei Phasen) und das Verzeichnis der Arten, `ziel` ist der einzige Weg nach draußen (Zielschutz der Webhooks, keine Weiterleitung, Deckel), `lauf` ruft im Hintergrund ab und schlüsselt beim Start auf den neuen Schlüssel um, `live` gibt den Zugang eines Adapters für einen einzelnen Abruf außerhalb des Laufs heraus ([ADR-0098](entscheidungen/ADR-0098-adapter-rufen-fuer-ihre-eigenen-routen-auch-ausserhalb-des-laufs-ab.md)), `zustand` rechnet Wartezeit und Anhalten, `repo` hält Adapter, Geheimnisse und Verlauf. `smtp` ist ein kleiner SMTP-Client (tokio-rustls, Zielschutz), `smtp_art` die Art `smtp` (LLH-2093) als erste mit Versandweg (`lauf::zugang_fuer_versand`), `sipgate` der Client für die REST-API von sipgate (Fax senden, Stand abfragen, Zugang prüfen) und `sipgate_fax_art` die Art `sipgate_fax` (LLH-2095). `matrix` hält je Anbindung einen `matrix_sdk::Client` mit verschlüsseltem Schlüsselspeicher unter `matrix/` (E2EE, gepatchtes `vendor/matrix-sdk-sqlite`, [ADR-0108](entscheidungen/ADR-0108-rusqlite-nur-transitiv-fuer-den-speicher-des-matrix-sdk.md)), `matrix_art` die Art `matrix` (LLH-2094), deren Lauf nur die Verbindung prüft, `threema` den schlanken Client des Threema Gateway mit eigener E2E-Verschlüsselung (`threema::krypto`, LLH-2096) und dem Lesen seines Callbacks (`threema::callback`, MAC und Zustellbestätigung, LLH-2159) und `threema_art` die Art `threema`, deren Lauf Zugang, Schlüssel und Guthaben prüft. `sprachmodell` ruft ein OpenAI-kompatibles Sprachmodell für eine Route über `live` (Naht `Weg` im Rahmen), `sprachmodell_art` die Art `sprachmodell`, deren Lauf nur die Modelliste abfragt (LLH-2308, [ADR-0178](entscheidungen/ADR-0178-ein-sprachmodell-formuliert-lageberichtsabschnitte-nur-aus-dem-faktenblatt-und-nur-als-gekennzeichneten-entwurf.md)). Produktive Arten: `suchlage` und `hls_adresse` (`src/drohne`), `veranstaltungen_abruf` (`src/veranstaltung_extern`), `smtp`, `sipgate_fax`, `matrix`, `threema`, `sprachmodell` | Verwaltung über `/api/admin/adapter` (`src/routes/adapter.rs`); Konfiguration `LIFELINE_GEHEIMNIS_SCHLUESSEL`, `…_DATEI`, `…_ALT`, `…_ALT_DATEI` |
-| `src/age_schluessel.rs` | Eine Stelle für die klassischen X25519-Schlüssel von age (LLH-2637): `Empfaenger` und `neue_identitaet()` kapseln die in age 0.13 als veraltet markierten Typen hinter Feature `legacy`, damit ein Umstieg auf Post-Quanten-Empfänger (LLH-2638) an einer Stelle beginnt | genutzt von `src/adapter`, `src/backup`, `src/config`, `src/einsatz/archiv`, `src/instanz/stammdaten` und `src/org/archiv_empfaenger` |
+| `crates/lifeline-kern/src/age_schluessel.rs` | Eine Stelle für die klassischen X25519-Schlüssel von age (LLH-2637): `Empfaenger` und `neue_identitaet()` kapseln die in age 0.13 als veraltet markierten Typen hinter Feature `legacy`, damit ein Umstieg auf Post-Quanten-Empfänger (LLH-2638) an einer Stelle beginnt | genutzt von `src/adapter`, `src/backup`, `src/config`, `src/einsatz/archiv`, `src/instanz/stammdaten` und `src/org/archiv_empfaenger` |
 | `src/drohne` | Drohnenbild über Suchlage (LLH-2116): neutraler Vertrag einer Drohnenquelle (`vertrag`: Fluggeräte, Karte, Videos, Fotos mit eigenen Kennungen ohne Seriennummern), Übersetzung aus Suchlage `lagemonitor/v1` (`suchlage`), reines Livebild aus einer HLS-Adresse etwa eines MediaMTX im LAN (`hls`, LLH-2110, [ADR-0105](entscheidungen/ADR-0105-adapter-rufen-http-nur-zu-privaten-ip-literalen.md)), Playlist-Umschreibung und Bündel des Livebilds (`video`). Hält nichts in der Datenbank außer der Zuschaltung je Einsatz | genutzt von den Adapterarten „suchlage“ und „hls_adresse“ (`src/adapter`) |
 | `src/veranstaltung_extern` | Veranstaltungen aus einer Fremdanwendung (LLH-2097): Adapterart `veranstaltungen_abruf` (`art`) ruft den neutralen Vertrag „Veranstaltungen-Abruf v1“ ab, `vertrag` prüft ihn mit seinen Grenzen (alles oder nichts), `repo` hält je Adapter jede Veranstaltung mit ihrem letzten Stand in `veranstaltung_extern` (Fingerabdruck, `entfernt` für Verschwundene, Löschung 14 Tage nach dem Ende). Kennt keine liefernde Anwendung beim Namen | `GET <basis_url>/api/abruf` ausgehend über `src/adapter` ([`docs/schnittstellen/veranstaltungen-abruf.md`](../schnittstellen/veranstaltungen-abruf.md)); Löschung im Purge-Lauf (`src/einsatz/purge_scheduler.rs`) |
 | `src/instanz` | Instanzkopplung (LLH-1490): Identität und Ed25519-Schlüssel der Instanz, Kopplungscode, signierte Anfragen und Antworten, Extractor `GekoppelteInstanz`, Melden im Hintergrund, Widerruf ([ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md)); `src/instanz/stammdaten` verteilt die Stammdaten einer Org von der erreichten zur meldenden Instanz (LLH-1493: Änderungslog und Schreibschutz per Trigger, Nachlieferung mit jeder Meldung, Kontogeheimnisse mit age); `src/instanz/fuehrung` hält je Einsatz die führende Instanz mit Epoche, tauscht die Akten in der Meldung und richtet den Spiegel danach aus: wer nicht führt, hält den Einsatz als Spiegel (LLH-1491, LLH-1641, LLH-1678, [ADR-0044](entscheidungen/ADR-0044-ueber-eine-direktkopplung-gibt-keine-seite-ohne-beweis-und-einsatzleitung-ab.md)); `src/instanz/spiegel` hält Einsätze einer gekoppelten Instanz als Spiegel in denselben Tabellen (LLH-1492, [ADR-0018](entscheidungen/ADR-0018-ein-einsatz-wird-als-spiegel-in-denselben-tabellen-gehalten.md)): Beschreibung der Tabellen und Trigger-Generator (`art`, `schema`), Liefern und Übernehmen über den Stand im Änderungslog `einsatz_aenderung`, Anhänge auf Abruf (`anhang`), Anträge am Spiegel und Ausführen beim Führer (`antrag`), eigener Takt (`takt`); Direktkopplung vor Ort (LLH-1497, [ADR-0029](entscheidungen/ADR-0029-eine-direktkopplung-beglaubigt-das-tls-zertifikat-per-signierter-aussage.md)): Art der Kopplung und ihre Flüsse (`InstanzKopplungArt::traegt`), Regel des Führungswechsels (`wechselregel`), beglaubigtes TLS-Zertifikat (`zertifikat`), LAN-Entdeckung per mDNS (`entdeckung`), Ursprungskennung der Stammdaten (`stammdaten::herkunft`, `spiegel::abbildung`) | `/api/admin/instance/…`, `/api/incidents/{id}/command/…`, `GET /api/instance/master-data/origin`, `POST /api/instance/pair`, `POST /api/instance/check-in`, `POST /api/instance/mirror`, `POST /api/instance/certificate` (signiert); `GET /api/admin/instance/lan`; `GET /api/incidents/{id}/requests`, `DELETE …/antraege/{antrag_id}`, `GET /api/requests/rejected`, `DELETE /api/requests/rejected/{antrag_id}` (LLH-1648, nach der Verwahrung); Unterschriftsschlüssel in `src/auth/unterschrift` |
@@ -274,50 +277,51 @@ Regeln: [frontend/src/auth/AGENTS.md](../../frontend/src/auth/AGENTS.md) (Client
 | `src/dokument` | Dokumentenablage eines Einsatzes mit Kategorie und Bezug, Bytes in `anhang` | `…/{id}/dokumente`; Live `dokument` |
 | `src/aufbewahrung` | Lesender Archivpfad des Org-Admins: Übersicht, pseudonyme Archivakte, Wiederherstellen, Schwärzungsantrag, Download des verschlüsselten Archivs | `/api/retention` |
 | `src/backup` | Konsistente Sicherung (auch verschlüsselt mit `age`), Download, Restore, Scheduler | `GET /api/backup`, CLI `backup`/`restore` |
-| `src/storno.rs` | Soft-Delete einer Zeile genau einmal, mit 404/409-Semantik | von den Fachmodulen genutzt |
-| `src/feld_cas.rs` | Feldvergleich beim Speichern (`erwartet`): Altwerte je Feld gegen den Stand prüfen, 409 bei fremder Änderung, 422 bei unvollständigem Paar | genutzt von Einsatzkopf, Einheit, Führungsstelle, Personendaten |
+| `crates/lifeline-kern/src/storno.rs` | Soft-Delete einer Zeile genau einmal, mit 404/409-Semantik | von den Fachmodulen genutzt |
+| `crates/lifeline-kern/src/feld_cas.rs` | Feldvergleich beim Speichern (`erwartet`): Altwerte je Feld gegen den Stand prüfen, 409 bei fremder Änderung, 422 bei unvollständigem Paar | genutzt von Einsatzkopf, Einheit, Führungsstelle, Personendaten |
 
 ### Plattform & Infrastruktur
 
 | Pfad | Zweck | Schnittstellen |
 | --- | --- | --- |
 | `src/main.rs` | Start: Konfiguration, DB, Migrationen, Scheduler, TLS, Server, Herunterfahren | Binary `lifeline-hub` |
-| `src/lib.rs` | Modulbaum des Crates | — |
+| `src/lib.rs` | Modulbaum des Crates; Fassade, die die Module von `crates/lifeline-kern` unter ihrem alten Namen weitergibt | — |
+| `src/migrationen_tests.rs` | Migrationstests, die Fachkonstanten brauchen; die übrigen stehen im Kern (`crates/lifeline-kern/src/db/tests.rs`) | nur `cfg(test)` |
 | `src/config.rs` | CLI- und ENV-Konfiguration (`clap`), maskierte Geheimnisse, Subkommandos | `LIFELINE_*`-Variablen |
 | `src/lizenz.rs` | Lizenztext aus `LICENSE`, eingebettet; Hinweis bei `--help` und jedem Start, Volltext beim ersten Start | Subkommando `lifeline-hub lizenz` |
 | `src/app.rs` | `AppState`, Router mit allen Routen und Layern, statischer Fallback | `build_router`, `build_router_mit` |
 | `src/routes` | HTTP-Handler je Ressource, gemeinsame Helfer in `support.rs`; `client_fehler.rs` nimmt den Absturzbericht des Clients an und schreibt ihn nur gedrosselt ins Log ([Kapitel 8](08-querschnittliche-konzepte.md), Abschnitt 8.30); `threema_callback.rs` nimmt Empfangs- und Lesebestätigungen des Threema Gateways ohne Sitzung an, geprüft per MAC (LLH-2159, [ADR-0177](entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md)) | alle `/api`-Routen, darunter `POST /api/client-errors` und `POST /api/integrations/{adapter_id}/threema-callback` |
-| `src/extract.rs` | Extractors mit `{error}`-Vertrag (`JsonBody`, `PfadParam`) und Quell-IP hinter vertrauten Proxys | von allen Handlern genutzt |
-| `src/error.rs` | `AppError` → JSON `{ "error": … }` mit Statuscode, Zeilenfehler (422) | Statuscode-Konvention in `src/AGENTS.md` |
-| `src/db.rs` | SQLite-Pool (WAL, Foreign Keys, `secure_delete`), Migrationen, Test-Pools | `connect`, `migrate` |
-| `src/db` | Physisches Überschreiben geschwärzter Werte, LIKE-Suche der Listen | `db::suche::like_muster` |
-| `src/tx.rs` | Schreibtransaktion mit `BEGIN IMMEDIATE` und Busy-Retry | Makro `write_retry!` |
+| `crates/lifeline-kern/src/extract.rs` | Extractors mit `{error}`-Vertrag (`JsonBody`, `PfadParam`) und Quell-IP hinter vertrauten Proxys | von allen Handlern genutzt |
+| `crates/lifeline-kern/src/error.rs` | `AppError` → JSON `{ "error": … }` mit Statuscode, Zeilenfehler (422) | Statuscode-Konvention in `src/AGENTS.md` |
+| `crates/lifeline-kern/src/db.rs` | SQLite-Pool (WAL, Foreign Keys, `secure_delete`), Migrationen, Test-Pools | `connect`, `migrate` |
+| `crates/lifeline-kern/src/db` | Physisches Überschreiben geschwärzter Werte, LIKE-Suche der Listen | `db::suche::like_muster` |
+| `crates/lifeline-kern/src/tx.rs` | Schreibtransaktion mit `BEGIN IMMEDIATE` und Busy-Retry | Makro `write_retry!` |
 | `src/live` | Broadcast je Einsatz mit Replay-Ring, Org-Kanal, Stromgrenzen | `LiveHub`, `LiveEvent`, `OrgLiveEvent` |
 | `src/api_doc.rs` | OpenAPI-Schemas als Quelle der Frontend-Typen | `frontend/src/api/types.generated.ts`, `scripts/check-typ-codegen.sh` |
 | `src/static_files.rs` | Eingebettetes Frontend, MIME, Cache-Header, App-CSP je Modus, `sw.js` im Notausgang, SPA-Fallback | Router-Fallback |
 | `src/schutzkoepfe.rs` | Werte der Schutzköpfe (Rahmenschutz, Referrer-Policy, HSTS, App-CSP und ihr Modus) und die Schicht `no-store` für `/api/` (LLH-2191, LLH-2234, [ADR-0127](entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md)) | Schichten in `src/app.rs`, `src/static_files.rs` |
 | `src/origin_check.rs` | Herkunftsprüfung: schreibende Browseranfragen einer anderen Seite enden vor dem Routing mit 403 (Fetch Metadata, Rückfall `Origin` gegen `Host`; LLH-2190, [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)) | Schicht in `src/app.rs`; GET-Routen mit Wirkung über `extract::SameOriginRequest` |
-| `src/cache_db.rs` | Eigene SQLite-Datei für Nachschlage-Caches, getrennt vom operativen Writer | genutzt von `src/karte`, `src/routes/pegel.rs`, `wetter.rs`, `ort_vorschau.rs` |
-| `src/owner_only.rs` | Dateien und Verzeichnisse nur für das Konto des Servers (0600/0700), Warnung bei offenen Rechten, umask beim Start (LLH-2189) | Datenbank, Sicherungen, Akte-ZIP, TLS-Schlüssel |
+| `crates/lifeline-kern/src/cache_db.rs` | Eigene SQLite-Datei für Nachschlage-Caches, getrennt vom operativen Writer | genutzt von `src/karte`, `src/routes/pegel.rs`, `wetter.rs`, `ort_vorschau.rs` |
+| `crates/lifeline-kern/src/owner_only.rs` | Dateien und Verzeichnisse nur für das Konto des Servers (0600/0700), Warnung bei offenen Rechten, umask beim Start (LLH-2189) | Datenbank, Sicherungen, Akte-ZIP, TLS-Schlüssel |
 | `src/tls` | HTTPS-Zertifikat in Präzedenz BYO → Cache → mkcert → rcgen | Start in `src/main.rs` |
 | `src/verbindung.rs` | Schutz unter dem Router: Header-Lese-Timeout gegen Slow Loris | hyper-Ebene |
 | `src/zulassung.rs` | Zeitbudget und Höchstzahl gleichzeitiger Requests, Lastabwurf | Layer in `src/app.rs` |
 | `src/transfer.rs` | Upload- und Download-Grenzen für große Transfers: Konto-Schicht (höchstens zwei Uploads je Konto → 429, Mindestplatz → 503 mit Grund, Speicherhinweis je Einsatz), gemeinsame Upload-Grenze (voll → 503 mit `Retry-After`), Mindestdurchsatz (→ 408) | `UploadWaechter`, `UploadGrenze`, `DownloadGrenze` |
 | `src/speicher.rs` | Speicher bei Uploads: Mindestplatz im Datenbankverzeichnis, Bytes je Einsatz, Hinweis „Viel Speicher belegt“ an die Einsatzverwaltung | `AppState::speicher`, `transfer::upload_konto` |
 | `src/speicher_belegung.rs` | Belegung eines Einsatzes nach Ablagen und größten Dateien, mit Namen nur bei Leserecht; Ziel des Hinweises „Viel Speicher belegt“ | `/api/incidents/{id}/storage`, Sektion Einstellungen › Speicher |
-| `src/http_begrenzt.rs` | Begrenztes Einlesen fremder HTTP-Antworten | Geocoder, Fachebenen, OIDC |
-| `src/ausgehend.rs` | Einziger Bau der HTTP-Clients: Kennung im `User-Agent` mit Zweck, Softwarestand, Projektadresse und `--betreiber-kontakt` | `client_builder`, `tests/ausgehend_kennung_guard.rs` |
-| `src/log_drossel.rs` | Sammelzeilen für fremdausgelöste Logereignisse | Lastabwurf, Pool, 503 |
-| `src/zeit.rs` | Ein Zeitformat für DB und Wire: UTC, sekundengenau | überall |
+| `crates/lifeline-kern/src/http_begrenzt.rs` | Begrenztes Einlesen fremder HTTP-Antworten | Geocoder, Fachebenen, OIDC |
+| `crates/lifeline-kern/src/ausgehend.rs` | Einziger Bau der HTTP-Clients: Kennung im `User-Agent` mit Zweck, Softwarestand, Projektadresse und `--betreiber-kontakt` | `client_builder`, `tests/ausgehend_kennung_guard.rs` |
+| `crates/lifeline-kern/src/log_drossel.rs` | Sammelzeilen für fremdausgelöste Logereignisse | Lastabwurf, Pool, 503 |
+| `crates/lifeline-kern/src/zeit.rs` | Ein Zeitformat für DB und Wire: UTC, sekundengenau | überall |
 | `src/zeitdarstellung.rs` | Zeitpunkte in fertigen Servertexten (ETB-Sätze, Hinweise) in der Darstellung von Einsatz bzw. Organisation, Vorgabe taktisch | Gegenstück `frontend/src/anzeige/zeitDarstellung.ts` |
 | `src/zeitstellen.rs` | Beilage der Zeiten eines Servertexts (LLH-2434): `Zeitstil::mit_stellen()` markiert, die Senke (`ziehen`) liefert den sauberen Text und die Stellen in UTF-16-Einheiten; Spalte `etb_eintrag.zeitstellen`, Feld `detail_zeitstellen` der Benachrichtigung | Gegenstück `frontend/src/anzeige/serverText.ts`, Wächter `jede_zeit_in_einem_servertext_hat_eine_beilage` |
-| `src/uhrzeit.rs` | Wanduhrzeit `HH:MM` ohne Datum und Zone | Verpflegungsplan |
-| `src/wire_enum.rs` | Makro `wire_enum!`: Enum, Serde, Schema und `as_str()` aus einer Liste | Live-Ereignisse, Domänen-Enums |
+| `crates/lifeline-kern/src/uhrzeit.rs` | Wanduhrzeit `HH:MM` ohne Datum und Zone | Verpflegungsplan |
+| `crates/lifeline-kern/src/wire_enum.rs` | Makro `wire_enum!`: Enum, Serde, Schema und `as_str()` aus einer Liste | Live-Ereignisse, Domänen-Enums |
 | `src/datentraeger` | Prüfung der Datenträgerverschlüsselung beim Start und stündlich | `GET /api/system/storage` |
 | `src/versionsstand` | Versionsstand der Instanz, Versionswechsel erkennen | `/api/release-notes` |
 | `src/demo` | Übungseinsatz samt Stammdaten einspielen und entfernen, nur mit `--demo-daten` | `/api/demo-data` |
 | `src/dev` | Seed-Benutzer für die Entwicklung, nur mit Feature `dev-seeds` (`src/lib.rs`) | `/api/dev/users` |
-| `src/test_log.rs` | Fängt Log-Ausgabe in Tests ein, nur unter `cfg(test)` | Tests |
+| `crates/lifeline-kern/src/test_log.rs` | Fängt Log-Ausgabe in Tests ein, nur unter `cfg(test)` | Tests |
 
 ## 5.3 Ebene 2: `frontend`
 
@@ -370,7 +374,7 @@ flowchart TB
 | `frontend/src/lebenslinie` | Neues Design System „Lebenslinie“, Seite für Seite neben dem alten (ADR-0196): `grund.css` als eine Quelle für Farbe, Schrift und Maß; der neue Einsatzrahmen in `rahmen/` (Kopf mit Alarmzeile, fünf Bereiche, Ortszeile, Zeitlinie, Schreibzeile, Blätter für Module, Einsatz, Umstände und Alarme) kommt nur nachgeladen, trägt neue und alte Seiten, gewählt von `frontend/src/einsatz/EinsatzRahmenWahl.tsx`; eine neue Seite steht in `bausteine/Seite.tsx` mit einem Platz neben dem Inhalt, den sie mit einer Akte oder der Rahmen mit den Alarmen belegt ([AGENTS.md](../../frontend/src/lebenslinie/AGENTS.md)) | — |
 | `frontend/src/vorlauf` | Vorlauf-Skript: setzt Farbschema und Helligkeit vor dem React-Mount, statt Inline-Skript in `index.html` (LLH-2191, ADR-0127); das Vite-Plugin `vorlaufSkript()` gibt es gehasht unter `assets/` aus | `frontend/src/theme` |
 | `frontend/src/icons` | Einziger Importort für Icons (generiert aus `scripts/icons/`) | — |
-| `frontend/src/anzeige` | Anzeige-Konventionen: Zeit, Koordinaten, Stärke, Ortsfelder, Zeitpunkteingabe | `src/zeit.rs`, `src/staerke.rs` |
+| `frontend/src/anzeige` | Anzeige-Konventionen: Zeit, Koordinaten, Stärke, Ortsfelder, Zeitpunkteingabe | `crates/lifeline-kern/src/zeit.rs`, `src/staerke.rs` |
 | `frontend/src/assets` | Schriftdateien (`fonts/`) | — |
 | `frontend/src/marke` | Bildmarke „Lebenslinie“ und PWA-Manifest | — |
 | `frontend/src/huelle` | Einzige Stelle, die die Kennung der Hüllen liest (`__LIFELINE_HUELLE__`) | `src-tauri`, `ios`, `android` |
@@ -547,6 +551,22 @@ Eigenes Binary im Workspace (`karten-service/Cargo.toml`, Abbild `karten-service
 Bauten mit Warteschlangengrenze, `build/` den `MakeRunner` (ruft `make tiles` in `karten-build`)
 und die Validierung, `storage/s3.rs` die Ablage, `manifest.rs` den veröffentlichten Bestand. Lokal
 dient Garage als S3-Speicher (`compose.yml`).
+
+### `crates/lifeline-kern`
+
+Unterste Schicht der Bibliothek (LLH-2692, LLH-2697,
+[ADR-0204](entscheidungen/ADR-0204-bibliothek-in-schicht-crates.md)): `error`, `db` (samt
+Migrationen aus `migrations/` und Migrationstests), `tx`, `zeit`, `uhrzeit`, `wire_enum`,
+`extract`, `log_drossel`, `http_begrenzt`, `ausgehend`, `feld_cas`, `storno`, `katalog`,
+`cache_db`, `owner_only`, `age_schluessel`, `test_log`. Kein Modul hier kennt ein Fachmodul;
+Cargo erzwingt die Richtung. Fachmodule tragen ihre Fehler über `From` in `AppError` (etwa
+`karte_fremdebene::FremdebeneFehler` als `AppError::AbgelehntMitGrund`). `src/lib.rs` gibt jedes
+Modul per `pub use` weiter, deshalb gelten `crate::error` in den Fachmodulen und
+`lifeline_hub::db` in `tests/` unverändert. Hilfen für die Unit-Tests der Crates darüber stehen
+hinter dem Feature `testhilfen` (`db::migrationstest`, `http_begrenzt::fixture`,
+`tx::hold_write_lock`, `test_log`, `quellwurzeln`). Wächter unter `tests/`, Unit-Tests, die den
+Quelltext durchsuchen, und Skripte lesen alle Quellwurzeln aus `quellwurzeln.txt`, in Rust über
+`crates/lifeline-kern/src/quellwurzeln.rs`, in Skripten über `scripts/lib/quellwurzeln.sh`.
 
 ### `crates/karten-katalog`
 

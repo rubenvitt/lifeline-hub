@@ -84,10 +84,26 @@ pub fn replace(pfad: &Path, inhalt: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Der Modus einer Datei, wenn Gruppe oder andere darauf zugreifen dürfen (Unix); sonst `None`.
+/// Folgt Symlinks wie das Lesen selbst.
+pub fn offener_modus(pfad: &Path) -> Option<u32> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let modus = std::fs::metadata(pfad).ok()?.permissions().mode() & 0o777;
+        (modus & 0o077 != 0).then_some(modus)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pfad;
+        None
+    }
+}
+
 /// Eine Warnung für das Start-Log, wenn Gruppe oder andere auf `pfad` zugreifen dürfen (Unix);
 /// sonst `None`, auch wenn es die Datei nicht gibt. `was` nennt die Datei für Menschen.
 pub fn open_mode_warning(pfad: &Path, was: &str) -> Option<String> {
-    let modus = crate::adapter::geheimnis::offener_modus(pfad)?;
+    let modus = offener_modus(pfad)?;
     Some(format!(
         "{was} {} ist für Gruppe oder andere zugänglich (Modus {modus:o}): chmod 600",
         pfad.display()
