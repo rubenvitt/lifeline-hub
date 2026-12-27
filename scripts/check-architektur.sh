@@ -80,8 +80,8 @@ if [ -n "$kap5" ]; then
   ' | sort -u)"
   while IFS= read -r pfad; do
     [ -n "$pfad" ] || continue
-    # Grenzen: davor kein Pfadzeichen (sonst träfe `frontend/src/etb` auch `crates/lifeline-fachmodule/src/etb`), danach
-    # kein Namenszeichen (sonst träfe `crates/lifeline-fachmodule/src/etb_baustein` auch `crates/lifeline-fachmodule/src/etb`).
+    # Grenzen: davor kein Pfadzeichen (sonst träfe `frontend/src/etb` auch `src/etb`), danach
+    # kein Namenszeichen (sonst träfe `src/etb_baustein` auch `src/etb`).
     muster="$(printf '%s' "$pfad" | sed 's/[.[\*^$]/\\&/g')"
     if ! grep -qE "(^|[^A-Za-z0-9_./-])$muster([^A-Za-z0-9_-]|$)" "$kap5"; then
       melde "${kap5#"$ROOT"/} nennt \`$pfad\` nicht. Neuer oder umbenannter Baustein: eine Zeile in die Bausteinsicht (docs/architektur/AGENTS.md, Mitänderungsregel)."

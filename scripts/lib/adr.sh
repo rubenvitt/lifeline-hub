@@ -69,7 +69,7 @@ adr_manuell() { # <datei>
   ' "$1"
 }
 
-# Trifft ein Git-Pfadmuster (`crates/lifeline-fachmodule/src/live/**`, `frontend/src/**/*.ts`) den Pfad? Für Pfade, die
+# Trifft ein Git-Pfadmuster (`src/live/**`, `frontend/src/**/*.ts`) den Pfad? Für Pfade, die
 # Git noch nicht kennt; der Wächter fragt versionierte Dateien über `git ls-files ':(glob)…'`.
 # Semantik wie dort: `*` und `?` bleiben in einem Pfadteil, `**/` steht für null oder mehr
 # Verzeichnisse, ein abschließendes `/**` für alles darunter. Ein Muster ohne Platzhalter trifft
