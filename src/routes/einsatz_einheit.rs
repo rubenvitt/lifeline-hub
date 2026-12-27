@@ -483,8 +483,10 @@ pub struct AusVorlageFahrzeug {
     /// Ausdrücklich aus einer anderen Einheit umhängen (D3); ohne wird ein gebundenes abgelehnt.
     #[serde(default)]
     pub umhaengen: bool,
-    /// Die Einheit, bei der es beim Wählen stand; steht es inzwischen woanders, 422 an der Zeile.
-    pub erwartet_einheit_id: Option<i64>,
+    /// Die Einheit, bei der es beim Wählen stand, `null` = bei keiner; steht es inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
 }
 
 /// Eine Person der Vorlage im Body des Bildens.
@@ -495,10 +497,13 @@ pub struct AusVorlagePerson {
     /// Ausdrücklich aus einer anderen Einheit oder von einem anderen Fahrzeug umhängen (D3).
     #[serde(default)]
     pub umhaengen: bool,
-    /// Die Einheit, bei der sie beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile.
-    pub erwartet_einheit_id: Option<i64>,
+    /// Die Einheit, bei der sie beim Wählen stand, `null` = bei keiner; steht sie inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
     /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), auf dem sie saß.
-    pub erwartet_ef_id: Option<i64>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_ef_id: Option<Option<i64>>,
 }
 
 /// Eine Material-Position der Vorlage im Body des Bildens (LLH-1261).

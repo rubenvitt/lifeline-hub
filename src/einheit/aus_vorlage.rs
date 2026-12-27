@@ -676,18 +676,19 @@ pub fn vorschau(plan: &Plan, gesperrt: Lesen) -> VorlageVorschau {
 pub struct Wahl {
     pub id: i64,
     pub umhaengen: bool,
-    /// Die Einheit, aus der umgehängt wird, wie die Person sie sah; `None` = nicht geprüft.
-    pub erwartet_einheit_id: Option<i64>,
+    /// Die Einheit, aus der umgehängt wird, wie die Person sie sah; `Some(None)` = ohne Einheit
+    /// gesehen, `None` = nicht mitgeschickt und deshalb nicht geprüft.
+    pub erwartet_einheit_id: Option<Option<i64>>,
     /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), von dem eine Person kommt.
-    pub erwartet_ef_id: Option<i64>,
+    pub erwartet_ef_id: Option<Option<i64>>,
 }
 
 impl Wahl {
     /// Darf die gebundene Kraft umgehängt werden? Nur ausdrücklich und nur von dort, wo sie
     /// gesehen wurde: sonst nähme der Server sie einer Einheit weg, die niemand genannt hat.
     fn is_umhaengbar(&self, einheit: Option<&Bezug>, fahrzeug: Option<&Bezug>) -> bool {
-        let is_dort = |erwartet: Option<i64>, jetzt: Option<&Bezug>| {
-            erwartet.is_none_or(|id| jetzt.is_some_and(|b| b.id == id))
+        let is_dort = |erwartet: Option<Option<i64>>, jetzt: Option<&Bezug>| {
+            erwartet.is_none_or(|gesehen| jetzt.map(|b| b.id) == gesehen)
         };
         self.umhaengen
             && is_dort(self.erwartet_einheit_id, einheit)

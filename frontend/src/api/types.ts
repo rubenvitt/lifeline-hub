@@ -523,13 +523,14 @@ export interface AusVorlageEingabe {
   /** Name der obersten Einheit; fehlt er, gilt der Name der Vorlage. */
   name?: string | null;
   abschnitt_id?: number | null;
-  /** `erwartet_…`: wo die Kraft beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile. */
-  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean; erwartet_einheit_id?: number }[];
+  /** `erwartet_…`: wo die Kraft beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile.
+   *  `null` heißt „ohne Einheit“ bzw. „ohne Fahrzeug“, ein fehlendes Feld prüft nichts. */
+  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean; erwartet_einheit_id?: number | null }[];
   personal: {
     personal_id: number;
     umhaengen: boolean;
-    erwartet_einheit_id?: number;
-    erwartet_ef_id?: number;
+    erwartet_einheit_id?: number | null;
+    erwartet_ef_id?: number | null;
   }[];
   /** Gewählte Material-Positionen der Vorlage (LLH-1261); ohne „umhängen“. */
   material: { vorlage_material_id: number }[];

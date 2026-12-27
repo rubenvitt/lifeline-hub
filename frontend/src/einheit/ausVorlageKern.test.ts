@@ -203,12 +203,18 @@ describe('Wahl je Stamm-ID über Abgleiche hinweg (D14)', () => {
   });
 
   it('bietet an einer gebunden gewordenen, angehakten Kraft „umhängen“ an; ein Klick setzt es (LLH-1237)', () => {
-    const gebunden = sanitaetszug({ 21: { zustand: 'gebunden', einheit_name: '2. Zug' } });
+    const gebunden = sanitaetszug({
+      21: { zustand: 'gebunden', einheit_id: 2, einheit_name: '2. Zug' },
+    });
     const f = gebunden.knoten[1].fahrzeuge[1];
     const danach = reconcileWahl(reconcileWahl(LEERE_WAHL, sanitaetszug()), gebunden);
     expect(offersUmhaengen(f, danach.fahrzeuge.get(21))).toBe(true);
     const umgehaengt = setWahl(danach, 'fahrzeug', f, true);
-    expect(umgehaengt.fahrzeuge.get(21)).toEqual({ an: true, umhaengen: true });
+    expect(umgehaengt.fahrzeuge.get(21)).toEqual({
+      an: true,
+      umhaengen: true,
+      erwartet_einheit_id: 2,
+    });
     expect(offersUmhaengen(f, umgehaengt.fahrzeuge.get(21))).toBe(false);
     expect(showsUmhaengen(f, umgehaengt.fahrzeuge.get(21))).toBe(true);
     // Nicht angehakt trägt das Kästchen selbst „umhängen“; eine freie Kraft braucht keinen Griff.
@@ -218,12 +224,17 @@ describe('Wahl je Stamm-ID über Abgleiche hinweg (D14)', () => {
   });
 
   it('ein Häkchen an einer gebundenen Kraft heißt umhängen', () => {
-    const f = fz(21, 'RTW 2', { zustand: 'gebunden', einheit_name: '2. Zug' });
-    const p = ps(202, 'Cleo', { zustand: 'gebunden', fahrzeug_name: '83-4' });
+    const f = fz(21, 'RTW 2', { zustand: 'gebunden', einheit_id: 2, einheit_name: '2. Zug' });
+    const p = ps(202, 'Cleo', { zustand: 'gebunden', ef_id: 9, fahrzeug_name: '83-4' });
     let wahl = setWahl(LEERE_WAHL, 'fahrzeug', f, true);
     wahl = setWahl(wahl, 'personal', p, true);
-    expect(wahl.fahrzeuge.get(21)).toEqual({ an: true, umhaengen: true });
-    expect(wahl.personal.get(202)).toEqual({ an: true, umhaengen: true });
+    expect(wahl.fahrzeuge.get(21)).toEqual({ an: true, umhaengen: true, erwartet_einheit_id: 2 });
+    expect(wahl.personal.get(202)).toEqual({
+      an: true,
+      umhaengen: true,
+      erwartet_einheit_id: null,
+      erwartet_ef_id: 9,
+    });
     expect(showsUmhaengen(f, wahl.fahrzeuge.get(21))).toBe(true);
     expect(showsUmhaengen(f, undefined)).toBe(true);
     expect(umhaengenText('fahrzeug', f)).toBe('umhängen aus «2. Zug»');
@@ -355,8 +366,27 @@ describe('Umhängen nur von dort, wo es gewählt wurde', () => {
       { fahrzeug_id: 21, umhaengen: true, erwartet_einheit_id: 2 },
     ]);
     expect(body(v, wahl).personal).toEqual([
-      { personal_id: 202, umhaengen: true, erwartet_einheit_id: 2 },
-      { personal_id: 203, umhaengen: true, erwartet_ef_id: 9 },
+      { personal_id: 202, umhaengen: true, erwartet_einheit_id: 2, erwartet_ef_id: 9 },
+      { personal_id: 203, umhaengen: true, erwartet_einheit_id: null, erwartet_ef_id: 9 },
+    ]);
+  });
+
+  it('gehört ihr Fahrzeug inzwischen einer Einheit, kommt eine Person erst nach neuer Wahl mit', () => {
+    const frei: Partial<VorschauPersonal> = {
+      zustand: 'gebunden',
+      ef_id: 9,
+      fahrzeug_name: '83-9',
+    };
+    const wahl = setWahl(
+      LEERE_WAHL,
+      'personal',
+      sanitaetszug({}, { 203: frei }).knoten[1].personal[3],
+      true,
+    );
+    const vergeben = sanitaetszug({}, { 203: { ...frei, ...in2 } });
+    expect(offersUmhaengen(vergeben.knoten[1].personal[3], wahl.personal.get(203))).toBe(true);
+    expect(body(vergeben, wahl).personal).toEqual([
+      { personal_id: 203, umhaengen: true, erwartet_einheit_id: null, erwartet_ef_id: 9 },
     ]);
   });
 
@@ -381,7 +411,9 @@ describe('Umhängen nur von dort, wo es gewählt wurde', () => {
 
 describe('Anfrage und Gründe (D3, D6)', () => {
   it('schickt nur gewählte Zeilen der Vorschau, den getrimmten Namen und nichts aus gesperrten Modulen', () => {
-    const v = sanitaetszug({ 21: { zustand: 'gebunden', einheit_name: '2. Zug' } });
+    const v = sanitaetszug({
+      21: { zustand: 'gebunden', einheit_id: 2, einheit_name: '2. Zug' },
+    });
     let wahl = reconcileWahl(LEERE_WAHL, v);
     wahl = setWahl(wahl, 'fahrzeug', v.knoten[1].fahrzeuge[1], true);
     wahl = setWahl(wahl, 'personal', v.knoten[1].personal[3], true);
@@ -397,7 +429,7 @@ describe('Anfrage und Gründe (D3, D6)', () => {
       fahrzeuge: [
         { fahrzeug_id: 10, umhaengen: false },
         { fahrzeug_id: 20, umhaengen: false },
-        { fahrzeug_id: 21, umhaengen: true },
+        { fahrzeug_id: 21, umhaengen: true, erwartet_einheit_id: 2 },
       ],
       personal: [{ personal_id: 203, umhaengen: false }],
       material: [],

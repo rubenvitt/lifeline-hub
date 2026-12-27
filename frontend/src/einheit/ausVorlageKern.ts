@@ -43,11 +43,11 @@ export interface WahlEintrag {
    */
   umhaengen: boolean;
   /**
-   * Mit `umhaengen`: die Einheit, sonst das Fahrzeug, bei dem die Kraft beim Wählen stand. Zieht sie
-   * danach um, gilt die Wahl nicht mehr, und der Server nimmt sie keiner dritten Einheit weg.
+   * Mit `umhaengen`: Einheit und bei Personen Fahrzeug, bei denen die Kraft beim Wählen stand, `null`
+   * für keines. Zieht sie danach um, gilt die Wahl nicht mehr, und der Server nimmt sie niemandem weg.
    */
-  erwartet_einheit_id?: number;
-  erwartet_ef_id?: number;
+  erwartet_einheit_id?: number | null;
+  erwartet_ef_id?: number | null;
 }
 
 /**
@@ -138,12 +138,15 @@ function idVon(art: ZeilenArt, z: Zeile): number {
     : (z as VorschauPersonal).personal_id;
 }
 
-/** Woher die Kraft käme: ihre Einheit; eine Person ohne Einheit kommt von ihrem Fahrzeug. */
-function herkunftVon(
-  zeile: Zeile,
-): Pick<WahlEintrag, 'erwartet_einheit_id' | 'erwartet_ef_id'> | undefined {
-  if (zeile.einheit_id != null) return { erwartet_einheit_id: zeile.einheit_id };
-  return zeile.ef_id != null ? { erwartet_ef_id: zeile.ef_id } : undefined;
+/**
+ * Woher die Kraft käme, wie sie dasteht: immer die Einheit, bei Personen auch das Fahrzeug. `null` heißt
+ * „ohne“: Der Server lehnt dann ab, wenn sie inzwischen zu einer Einheit gehört.
+ */
+function herkunftVon(zeile: Zeile): Pick<WahlEintrag, 'erwartet_einheit_id' | 'erwartet_ef_id'> {
+  return {
+    erwartet_einheit_id: zeile.einheit_id ?? null,
+    ...('personal_id' in zeile && { erwartet_ef_id: zeile.ef_id ?? null }),
+  };
 }
 
 /** Ist die Kraft umzuhängen, und zwar von dort, wo sie beim Wählen stand? */
@@ -151,8 +154,8 @@ function isUmgehaengt(zeile: Zeile, eintrag: WahlEintrag): boolean {
   if (!eintrag.umhaengen) return false;
   const jetzt = herkunftVon(zeile);
   return (
-    eintrag.erwartet_einheit_id === jetzt?.erwartet_einheit_id &&
-    eintrag.erwartet_ef_id === jetzt?.erwartet_ef_id
+    eintrag.erwartet_einheit_id === jetzt.erwartet_einheit_id &&
+    eintrag.erwartet_ef_id === jetzt.erwartet_ef_id
   );
 }
 
