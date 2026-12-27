@@ -11916,6 +11916,11 @@ export interface components {
             material_gesperrt: boolean;
             /** @description Das Modul Personal ist für die Rolle nicht freigegeben: keine Personenzeilen. */
             personal_gesperrt: boolean;
+            /**
+             * @description Kennung dessen, was die Vorlage gerade enthält. Als `erwartet_stand` mitgeschickt, bildet
+             *     der Server nichts anderes, als hier stand.
+             */
+            stand: string;
             /** Format: int64 */
             vorlage_id: number;
         };

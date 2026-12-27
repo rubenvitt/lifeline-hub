@@ -31,6 +31,7 @@ import {
   showsUmhaengen,
   zeilenSchluessel,
   zusammenfassung,
+  type Wahl,
   zustandWort,
   ohneGesperrteTeile,
   vorlageSperren,
@@ -83,6 +84,7 @@ function sanitaetszug(
 ): VorlageVorschau {
   return {
     vorlage_id: 1,
+    stand: 'a1',
     fahrzeuge_gesperrt: false,
     personal_gesperrt: false,
     material_gesperrt: false,
@@ -307,6 +309,7 @@ describe('Deckel (D7)', () => {
     const viele = Array.from({ length: 51 }, (_, i) => ps(1000 + i, `P${i}`));
     const v: VorlageVorschau = {
       vorlage_id: 1,
+      stand: 'a1',
       fahrzeuge_gesperrt: false,
       personal_gesperrt: false,
       material_gesperrt: false,
@@ -332,6 +335,50 @@ describe('Namenswarnung (D15)', () => {
   });
 });
 
+describe('Umhängen nur von dort, wo es gewählt wurde', () => {
+  const in2 = { zustand: 'gebunden', einheit_id: 2, einheit_name: '2. Zug' } as const;
+  const in3 = { zustand: 'gebunden', einheit_id: 3, einheit_name: '3. Zug' } as const;
+  const body = (vorschau: VorlageVorschau, wahl: Wahl) =>
+    buildAnfrage({ vorlageId: 1, name: 'Zug', abschnittId: null, vorschau, wahl });
+
+  it('schickt mit, wo Fahrzeug und Person beim Wählen standen', () => {
+    const v = sanitaetszug(
+      { 21: in2 },
+      {
+        202: { ...in2, ef_id: 9, fahrzeug_name: '83-9' },
+        203: { zustand: 'gebunden', ef_id: 9, fahrzeug_name: '83-9' },
+      },
+    );
+    let wahl = setWahl(LEERE_WAHL, 'fahrzeug', v.knoten[1].fahrzeuge[1], true);
+    for (const nr of [2, 3]) wahl = setWahl(wahl, 'personal', v.knoten[1].personal[nr], true);
+    expect(body(v, wahl).fahrzeuge).toEqual([
+      { fahrzeug_id: 21, umhaengen: true, erwartet_einheit_id: 2 },
+    ]);
+    expect(body(v, wahl).personal).toEqual([
+      { personal_id: 202, umhaengen: true, erwartet_einheit_id: 2 },
+      { personal_id: 203, umhaengen: true, erwartet_ef_id: 9 },
+    ]);
+  });
+
+  it('nimmt es keiner dritten Einheit: Zieht es um, kommt es erst nach neuer Wahl mit', () => {
+    const f2 = fz(21, 'RTW 2', in2);
+    const f3 = fz(21, 'RTW 2', in3);
+    const wahl = setWahl(LEERE_WAHL, 'fahrzeug', f2, true);
+    expect(kommtMit(f2, wahl)).toBe(true);
+    expect(kommtMit(f3, wahl)).toBe(false);
+    expect(offersUmhaengen(f3, wahl.fahrzeuge.get(21))).toBe(true);
+    expect(showsUmhaengen(f3, wahl.fahrzeuge.get(21))).toBe(false);
+    // Der Server hört weiter, was gesehen wurde, und lehnt es ab.
+    expect(body(sanitaetszug({ 21: in3 }), wahl).fahrzeuge).toEqual([
+      { fahrzeug_id: 21, umhaengen: true, erwartet_einheit_id: 2 },
+    ]);
+    const neu = setWahl(wahl, 'fahrzeug', f3, true);
+    expect(kommtMit(f3, neu)).toBe(true);
+    // Inzwischen frei: Es wird niemandem genommen.
+    expect(kommtMit(fz(21, 'RTW 2', { zustand: 'frei' }), wahl)).toBe(true);
+  });
+});
+
 describe('Anfrage und Gründe (D3, D6)', () => {
   it('schickt nur gewählte Zeilen der Vorschau, den getrimmten Namen und nichts aus gesperrten Modulen', () => {
     const v = sanitaetszug({ 21: { zustand: 'gebunden', einheit_name: '2. Zug' } });
@@ -344,6 +391,7 @@ describe('Anfrage und Gründe (D3, D6)', () => {
       buildAnfrage({ vorlageId: 1, name: ' 1. Zug ', abschnittId: 4, vorschau: v, wahl }),
     ).toEqual({
       vorlage_id: 1,
+      erwartet_stand: 'a1',
       name: '1. Zug',
       abschnitt_id: 4,
       fahrzeuge: [

@@ -97,6 +97,7 @@ pub fn mitkommende_fahrzeuge(plan: &Plan) -> Vec<Wahl> {
             wahl.push(Wahl {
                 id: f.fahrzeug_id,
                 umhaengen: false,
+                ..Default::default()
             });
         }
     }
@@ -219,6 +220,7 @@ pub async fn vorlage_tx(
         fahrzeuge: &wahl,
         personal: &[],
         material: &[],
+        erwartet_stand: None,
     };
     let gebildet = aus_vorlage::bilde_tx(conn, kontext, &plan, &anfrage).await?;
     let (spitze, unter) = gebildet

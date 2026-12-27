@@ -483,6 +483,8 @@ pub struct AusVorlageFahrzeug {
     /// Ausdrücklich aus einer anderen Einheit umhängen (D3); ohne wird ein gebundenes abgelehnt.
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der es beim Wählen stand; steht es inzwischen woanders, 422 an der Zeile.
+    pub erwartet_einheit_id: Option<i64>,
 }
 
 /// Eine Person der Vorlage im Body des Bildens.
@@ -493,6 +495,10 @@ pub struct AusVorlagePerson {
     /// Ausdrücklich aus einer anderen Einheit oder von einem anderen Fahrzeug umhängen (D3).
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der sie beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile.
+    pub erwartet_einheit_id: Option<i64>,
+    /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), auf dem sie saß.
+    pub erwartet_ef_id: Option<i64>,
 }
 
 /// Eine Material-Position der Vorlage im Body des Bildens (LLH-1261).
@@ -506,6 +512,9 @@ pub struct AusVorlageMaterial {
 #[derive(Debug, Deserialize)]
 pub struct AusVorlageBody {
     pub vorlage_id: i64,
+    /// `stand` der Vorschau, nach der gewählt wurde. Hat jemand die Vorlage seither geändert, 409
+    /// mit `grund: "veraltet"`; fehlt er, wird nicht verglichen.
+    pub erwartet_stand: Option<String>,
     /// Name der obersten Einheit; fehlt er, gilt der Name der Vorlage.
     pub name: Option<String>,
     /// Abschnitt der obersten Einheit; Untereinheiten erben ihn.
@@ -554,6 +563,8 @@ pub async fn aus_vorlage_bilden(
             .map(|f| aus_vorlage::Wahl {
                 id: f.fahrzeug_id,
                 umhaengen: f.umhaengen,
+                erwartet_einheit_id: f.erwartet_einheit_id,
+                ..Default::default()
             })
             .collect(),
         "Fahrzeuge",
@@ -564,6 +575,8 @@ pub async fn aus_vorlage_bilden(
             .map(|p| aus_vorlage::Wahl {
                 id: p.personal_id,
                 umhaengen: p.umhaengen,
+                erwartet_einheit_id: p.erwartet_einheit_id,
+                erwartet_ef_id: p.erwartet_ef_id,
             })
             .collect(),
         "Personen",
@@ -574,7 +587,7 @@ pub async fn aus_vorlage_bilden(
             .iter()
             .map(|m| aus_vorlage::Wahl {
                 id: m.vorlage_material_id,
-                umhaengen: false,
+                ..Default::default()
             })
             .collect(),
         "Material-Positionen",
@@ -616,6 +629,7 @@ pub async fn aus_vorlage_bilden(
         fahrzeuge: &fahrzeuge,
         personal: &personal,
         material: &material,
+        erwartet_stand: body.erwartet_stand.as_deref(),
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (gebildet, etb_id) = crate::write_retry!(&state.pool, |conn| {

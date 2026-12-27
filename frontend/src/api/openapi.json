@@ -29607,6 +29607,7 @@
         "description": "Vorschau einer Vorlage im Einsatz (D2): der Baum mit dem Zustand jeder Kraft. Schreibt nichts.",
         "required": [
           "vorlage_id",
+          "stand",
           "knoten",
           "fahrzeuge_gesperrt",
           "personal_gesperrt",
@@ -29631,6 +29632,10 @@
           "personal_gesperrt": {
             "type": "boolean",
             "description": "Das Modul Personal ist für die Rolle nicht freigegeben: keine Personenzeilen."
+          },
+          "stand": {
+            "type": "string",
+            "description": "Kennung dessen, was die Vorlage gerade enthält. Als `erwartet_stand` mitgeschickt, bildet\nder Server nichts anderes, als hier stand."
           },
           "vorlage_id": {
             "type": "integer",
