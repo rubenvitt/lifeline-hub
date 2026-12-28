@@ -61,8 +61,8 @@ rustls-platform-verifier = "0.7"
 # TLS-Strom zur geprüften IP (wie `adapter::smtp`), nur mit Tokio, ohne async-std.
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
 # MIME, Zeichensätze und Anhänge der Depeschen (LLH-1195). Fest gepinnt auf die jüngste Version,
-# die am 24.12.2026 die 14 Tage Karenzzeit hinter sich hat (1.0.4 vom 03.12.2026).
-mail-parser = { version = "=1.0.4", default-features = false }
+# die am 28.12.2026 die 14 Tage Karenzzeit hinter sich hat (1.0.5 vom 13.12.2026).
+mail-parser = { version = "=1.0.5", default-features = false }
 futures = "0.3"
 tracing = "0.1"
 # Nicht blockierendes Log auf stdout (LFH-925, `src/main.rs`).
@@ -123,7 +123,7 @@ quick-xml = { version = "0.42", default-features = false }
 # Schichtplan als Excel-Mappe (LLH-1557, `crates/lifeline-fachmodule/src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
 # XLSX, reines Rust (MIT oder Apache-2.0), ohne Vorgabe-Features; Zeiten stehen als Text, darum
 # ohne `chrono`.
-rust_xlsxwriter = { version = "0.105", default-features = false }
+rust_xlsxwriter = { version = "0.106", default-features = false }
 # Vorschaubilder der Anhänge (LFH-759, `crates/lifeline-einsatz/src/anhang/vorschau/`): nur die Decoder für JPEG, PNG,
 # GIF, WebP und TIFF plus den JPEG-Encoder. Alle reines Rust (zune-jpeg, png, gif, image-webp,
 # tiff), kein `-sys`-Crate, damit das Single-Binary ohne C-Bibliothek bleibt; ohne `rayon`, die
@@ -168,7 +168,11 @@ axum-server = { version = "0.9", features = ["tls-rustls"] }
 rcgen = "0.14"
 # Nur für `TokioTimer`: hyper braucht einen Timer, bevor `header_read_timeout` gesetzt werden
 # darf (sonst Panik beim Verbindungsaufbau).
-hyper-util = { version = "0.1", features = ["tokio"] }
+# Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
+# `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
+# 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
+# heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
 # Body-Hüllen der Transfer-Grenzen (LFH-938, `crates/lifeline-fachmodule/src/transfer.rs`): Leerlauf-Frist am Upload,
 # Download-Platz im Response-Body.
 http-body = "1"
@@ -254,7 +258,7 @@ lifeline-fachmodule = { path = "crates/lifeline-fachmodule", features = ["testhi
 # Resolver v2 unifiziert Dev-Dep-Features nicht in `cargo build` — die Produktions-Binary
 # bekommt das Feature nicht.
 webauthn-rs = { version = "0.6", features = ["danger-credential-internals"] }
-webauthn-rs-core = "=0.6.2"
+webauthn-rs-core = "=0.6.3"
 # SSE-Body eines OFFENEN Streams frameweise lesen: `to_bytes` wartet auf ein Stream-Ende, das
 # bei einem Live-Feed nie kommt.
 http-body-util = "0.1"

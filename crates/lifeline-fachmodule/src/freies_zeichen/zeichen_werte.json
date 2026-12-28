@@ -1,6 +1,6 @@
 {
   "_erzeugt": "frontend/scripts/zeichen-werte.mjs aus @einsatzzeichen (LFH-836) — nicht von Hand ändern, neu erzeugen mit: mise exec -- pnpm -C frontend zeichen-werte",
-  "bibliothek": "7.3.0",
+  "bibliothek": "7.7.0",
   "formatVersion": 1,
   "freestanding": {
     "animal-state": {
@@ -490,6 +490,7 @@
           "formation-solid-cap-3.7mm-three-hole-row",
           "formation-solid-cap-3mm",
           "formation-solid-cap-4mm-three-hole-row",
+          "formation-two-high-waves-diamond",
           "formation-two-waves-diamond",
           "formation-water-rescue-compact",
           "formation-water-rescue-lower-zone",
@@ -505,6 +506,7 @@
           "inset-hull-wheel-pair",
           "intensive-care",
           "land-horizontal-blade-bent-upright",
+          "land-solid-cap-4.25mm",
           "lifting-clearing",
           "lifting-loads-persons",
           "lighting",
@@ -576,12 +578,14 @@
         ],
         "werte": [
           "centered-large-tongs",
+          "raised-small-tongs",
           "raised-wave-3mm-arrow-3mm",
           "shifted-left-1mm",
           "shifted-left-4mm",
           "shifted-left-7mm-jib-5mm",
           "shifted-right-6.5mm",
-          "shifted-right-6.5mm-ladder-raised-1mm"
+          "shifted-right-6.5mm-ladder-raised-1mm",
+          "tongs-only"
         ]
       },
       "bodyMarks": {
@@ -641,6 +645,7 @@
           "formation-solid-cap-3.7mm-three-hole-row",
           "formation-solid-cap-3mm",
           "formation-solid-cap-4mm-three-hole-row",
+          "formation-two-high-waves-diamond",
           "formation-two-waves-diamond",
           "formation-water-rescue-compact",
           "formation-water-rescue-lower-zone",
@@ -656,6 +661,7 @@
           "inset-hull-wheel-pair",
           "intensive-care",
           "land-horizontal-blade-bent-upright",
+          "land-solid-cap-4.25mm",
           "lifting-clearing",
           "lifting-loads-persons",
           "lighting",
@@ -1052,9 +1058,20 @@
           { "bottomRight": "THW", "center": "Tiefl" },
           { "bottomRight": "THW", "center": "UL" },
           { "bottomRight": "THW", "center": "VOST" },
+          {
+            "center": "ATF",
+            "centerBaselineFromBodyBottomMm": 2,
+            "inBodyInk": "koerperlauf-kontrast"
+          },
           { "center": "ELW 1" },
           { "center": "ELW 2" },
           { "center": "ENT" },
+          {
+            "center": "FZ-",
+            "centerAnchorFromBodyLeftMm": 6,
+            "centerBaselineFromBodyBottomMm": 8,
+            "inBodyInk": "koerperlauf-kontrast"
+          },
           { "center": "FmKW" },
           { "center": "Fü" },
           { "center": "FüKW" },
@@ -1118,11 +1135,41 @@
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "120" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "18/12" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "23/12" },
+          {
+            "inBodyInk": "koerperlauf-kontrast",
+            "topLeft": "ELW 1",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.529336,
+              "baselineFromBodyTopMm": 8.75,
+              "capHeightMm": 2.919225
+            }
+          },
+          {
+            "inBodyInk": "koerperlauf-kontrast",
+            "topLeft": "ELW 2",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.529336,
+              "baselineFromBodyTopMm": 8.75,
+              "capHeightMm": 2.919225
+            }
+          },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "FD" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "FwK 30" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "GW-G" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "GW-L1" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "GW-L2" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "HAB" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "KLAF" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "KLF" },
+          {
+            "inBodyInk": "koerperlauf-kontrast",
+            "topLeft": "KdoW",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.529336,
+              "baselineFromBodyTopMm": 8.75,
+              "capHeightMm": 2.919225
+            }
+          },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF 16-TS" },
           { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF 16/12" },
           {

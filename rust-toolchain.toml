@@ -14,6 +14,6 @@
 # Ziele (Cross-Builds) und llvm-tools fügen nur die Jobs hinzu, die sie brauchen
 # (`rustup target add`, `rustup component add`), sonst lüde jeder Job sie mit.
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
