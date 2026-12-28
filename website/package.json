@@ -6,7 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "scripts": {
     "dev": "astro dev",
@@ -14,7 +14,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "astro": "7.5.2",
+    "astro": "7.5.3",
     "mermaid": "13.0.0",
     "qrcode": "1.5.4"
   }

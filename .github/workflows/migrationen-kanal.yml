@@ -235,7 +235,7 @@ jobs:
           echo "bereit=$(wc -l < bereit.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
       # Erst jetzt ein Token, nur wenn es etwas zu pushen gibt, nur für Push und Kommentar. Die
       # Grenzen des Pushs stehen in migrationen-autofix.sh und seinem Selbsttest.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: pruef-token
         if: steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0'
         with:
@@ -277,7 +277,7 @@ jobs:
           done < bereit.txt
           echo "Per Autofix umnummeriert: $(wc -l < umnummeriert.txt | tr -d ' ')" >> "$GITHUB_STEP_SUMMARY"
       # Ein eigenes Token nur für Check-Runs, getrennt vom Push-Token.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: pruef-checks-token
         if: ${{ !cancelled() && steps.pruefen.outcome == 'success' }}
         with:
