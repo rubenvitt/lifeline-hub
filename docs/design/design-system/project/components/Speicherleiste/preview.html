@@ -807,10 +807,19 @@ mark.lfh-fundstelle {
 .ant-input-out-of-range.ant-input-out-of-range .ant-input-data-count {
   color: var(--lfh-alarm-text);
 }
-:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn,
-:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn,
-:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn {
+:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn {
   margin-inline-start: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns,
+:root .ant-popconfirm .ant-popconfirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn,
+:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn {
+  margin-inline-start: 0;
 }
 :root .ant-btn.ant-btn-color-dangerous.ant-btn-variant-outlined {
   --ant-btn-bg-color-container: var(--lfh-alarm-flaeche);
