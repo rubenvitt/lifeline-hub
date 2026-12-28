@@ -58,5 +58,14 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   im Einsatzrahmen), bedienbar nur „Vollbild“ und „Wand schließen“. `useEinsatzFolgt` führt sie
   auf die Wand des neuen Einsatzes; Abmelden in einem anderen Fenster schließt sie. Geöffnet wird
   sie per `oeffneWand` (Einsatzmenü des neuen Rahmens) als benanntes Fenster.
+- **Auf anderem Schirm öffnen** (LLH-2732, `andererSchirm.ts`, nur Browser): `oeffneWand` und
+  `oeffneNeuesFenster` gehen über `oeffneAufAnderemSchirm`. Mit `getScreenDetails`,
+  `screen.isExtended` und Freigabe `window-management` liegt das Fenster auf einem anderen Schirm
+  (Wand: der größte, Nebenfenster: der nächste, bei drei nie der größte), so groß wie dessen
+  nutzbare Fläche. Sonst sofort und mit denselben Merkmalen wie vorher, ohne Hinweis in der
+  Oberfläche; in einer Hülle (`inHuelle()`) nie, dort legt die Desktop-App (LLH-2731, erkennt die
+  Wand am Pfad). Eine offene Freigabe-Frage wartet höchstens `ANTWORT_FRIST_MS`, damit das Fenster
+  noch in der Nutzeraktivierung öffnet. e2e `arbeitsplatz-anderer-schirm.spec.ts` (Chromium mit
+  `--screen-info`, Freigabe per CDP).
 - **Desktop-App:** Dass Kanal, Web Locks und `storage` zwischen zwei Fenstern der Tauri-App
   ankommen, ist am Gerät zu prüfen (Probe in LLH-2733).
