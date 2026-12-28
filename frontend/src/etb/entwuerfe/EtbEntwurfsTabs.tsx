@@ -1,16 +1,16 @@
 import { Alert, Modal, Spin, Tabs, Typography, theme } from 'antd';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { NeuerEintrag } from '../../api/etb';
 import type { EinsatzAnzeige, EtbBaustein } from '../../api/types';
 import Schnellerfassung, { nurUebernahme, VERSAND_RUHE, type Versand } from '../Schnellerfassung';
 import type { MetadatenWerte } from '../schnellerfassungModell';
-import { entwurfLabel, istLeer, zuWerte } from './entwurfModell';
+import { entwurfLabel, istLeer, zuWerte, type EntwurfWerte } from './entwurfModell';
 import type { StandardRufnameZugriff } from '../useStandardRufname';
 import { useEtbEntwuerfe } from './useEtbEntwuerfe';
 import { useEntwurfsDateien, type EntwurfsDateien } from './useEntwurfsDateien';
 import { useEntwurfsVersand, type EntwurfsVersand } from './useEntwurfsVersand';
-import { IconKreuz } from '../../icons';
+import { IconKreuz, IconWarndreieck } from '../../icons';
 import { useAuth } from '../../auth/AuthContext';
 
 interface EtbEntwurfsTabsProps {
@@ -84,6 +84,24 @@ export function entfernenStil(token: { controlHeightSM: number }) {
   } as const;
 }
 
+/**
+ * Ein Folgeentwurf ohne Eigenes: kein Text, und was an Angaben steht, kam aus dem gesendeten
+ * (Werte behalten). Ihn zu schließen verliert nichts (LLH-2685).
+ */
+function nichtsEigenes(w: EntwurfWerte, gesendet: EntwurfWerte): boolean {
+  const m = w.metadaten;
+  const g = gesendet.metadaten;
+  return (
+    w.inhalt.trim() === '' &&
+    !m.veranlassung &&
+    !m.ereigniszeit &&
+    (!m.von || m.von === g.von) &&
+    (!m.an || m.an === g.an) &&
+    (!m.meldeweg || m.meldeweg === g.meldeweg) &&
+    (w.typ === 'meldung' || w.typ === gesendet.typ)
+  );
+}
+
 export default function EtbEntwurfsTabs({
   einsatzId,
   erfassen,
@@ -155,6 +173,30 @@ export default function EtbEntwurfsTabs({
       versandSetzen(umgezogen.current.get(idAlt) ?? idAlt, aenderung),
     [versandSetzen],
   );
+  /**
+   * Nach dem Absenden schreibt man gleich im nächsten Entwurf weiter (LLH-2685). Der gesendete
+   * bleibt bis zur Antwort im Gerätespeicher, aber ohne Reiter: Sonst erschiene bei jedem Eintrag
+   * kurz die Reiterleiste. Lehnt der Server ab, steht er wieder als Reiter da.
+   */
+  const [abgegeben, setAbgegeben] = useState<ReadonlySet<string>>(() => new Set());
+  const sichtbar = entwuerfe.filter((e) => e.id === aktiverId || !abgegeben.has(e.id));
+  /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
+  const kette = useRef<Promise<unknown>>(Promise.resolve());
+  /** Was gerade offen ist, für eine Antwort, die später kommt. */
+  const aktiverEntwurfJetzt = entwuerfe.find((e) => e.id === aktiverId);
+  const jetzt = useRef<{
+    aktiverId: string | null;
+    werte: EntwurfWerte | null;
+    hatDateien: boolean;
+  }>({ aktiverId: null, werte: null, hatDateien: false });
+  useLayoutEffect(() => {
+    jetzt.current = {
+      aktiverId,
+      werte: aktiverEntwurfJetzt ? zuWerte(aktiverEntwurfJetzt) : null,
+      hatDateien: (dateien.je[aktiverId ?? '']?.length ?? 0) > 0,
+    };
+  });
+
   // Nur über die eigenen Entwürfe: der gehobene Zustand überlebt den Einsatzwechsel (`EtbPage`
   // montiert dabei nicht neu), ein noch sendender Entwurf des alten Einsatzes sperrte sonst hier.
   const irgendeinerSendet = entwuerfe.some((e) => versandJe[e.id]?.sendet);
@@ -204,15 +246,22 @@ export default function EtbEntwurfsTabs({
   const aktiverEntwurf = entwuerfe.find((e) => e.id === aktiverId);
   const eingeklappt =
     einklappbar &&
-    entwuerfe.length === 1 &&
+    sichtbar.length === 1 &&
     aktiverEntwurf != null &&
     istLeer(zuWerte(aktiverEntwurf)) &&
     (dateien.je[aktiverEntwurf.id]?.length ?? 0) === 0 &&
     istRuhe(versandJe[aktiverEntwurf.id] ?? VERSAND_RUHE);
 
-  const items = entwuerfe.map((e) => ({
+  const items = sichtbar.map((e) => ({
     key: e.id,
-    label: entwurfLabel(e),
+    label: versandJe[e.id]?.ablehnung ? (
+      // Abgelehnt, während schon der nächste offen war: Der Reiter sagt es.
+      <span aria-label={`${entwurfLabel(e)}, nicht erfasst`}>
+        <IconWarndreieck /> {entwurfLabel(e)}
+      </span>
+    ) : (
+      entwurfLabel(e)
+    ),
     // Solange er sendet, lässt sich ein Entwurf nicht schließen: der Versand liefe trotzdem
     // durch, und ein verworfener Entwurf stünde danach als Eintrag im Tagebuch.
     closable: !versandJe[e.id]?.sendet,
@@ -221,45 +270,75 @@ export default function EtbEntwurfsTabs({
         <Schnellerfassung
           key={e.id}
           erfassen={async (eintrag) => {
-            try {
-              await erfassen(eintrag); // wirft bei fachlicher Ablehnung → Entwurf bleibt
-            } catch (err) {
-              // 409: die Entwurfs-id steht als client_id schon für einen anderen Eintrag (ein zweiter
-              // Browser-Tab hat diesen Entwurf gesendet). Wortlaut und Dateien bleiben, der Entwurf bekommt
-              // eine neue id. Den Grund setzt die Schnellerfassung an die Erfassung.
-              if (err instanceof ApiError && err.status === 409) {
-                const neu = await entwurfNeuAusweisen(e.id);
-                if (neu) {
-                  umgezogen.current.set(e.id, neu);
-                  dateien.umhaengen(e.id, neu);
-                  versandUmhaengen(e.id, neu);
-                }
-              }
-              throw err;
-            }
-            // Übernahme VOR dem Schliessen setzen: `entwurfSchliessen` montiert die
-            // Schnellerfassung neu, und `initialWerte` wird nur beim Mount gelesen.
-            // Bei ausgeschaltetem Schalter wird geleert statt nur nicht angewandt —
-            // sonst tauchten alte Werte beim Wiedereinschalten wieder auf.
-            // Nur Ausdrückliches aus dem Entwurf, nie die Vorgabe des Typs aus dem gesendeten
-            // Eintrag: sonst stünde sie im Folgeentwurf fest (Regel „Standard lebt nie im
-            // Entwurf“, Review E2).
+            // Übernahme gleich beim Absenden: Der nächste Entwurf beginnt jetzt, nicht erst mit der
+            // Antwort. Bei ausgeschaltetem Schalter wird geleert statt nur nicht angewandt —
+            // sonst tauchten alte Werte beim Wiedereinschalten wieder auf. Nur Ausdrückliches aus
+            // dem Entwurf, nie die Vorgabe des Typs aus dem gesendeten Eintrag: sonst stünde sie
+            // im Folgeentwurf fest (Regel „Standard lebt nie im Entwurf“, Review E2).
             const naechsteMetadaten = werteBehalten ? nurUebernahme(zuWerte(e).metadaten) : {};
-            setUebernahme(naechsteMetadaten);
-            // Die Dateien sind jetzt am Eintrag — sie gehen mit dem Entwurf.
-            dateienVerwerfen(e.id);
-            // Nur ein NEUER Folgeentwurf erhält die Übernahme. Ein bestehender Entwurf
-            // bleibt auch mit bewusst leerem An maßgeblich (LFH-461).
-            // Der Eintrag steht schon: scheitert nur das Räumen des Entwurfs (Plattenfehler), ist
-            // das kein Sendefehler. `entwurfSchliessen` wirft dann nicht, der Grund steht an der
-            // Leiste statt als Ablehnung an der Erfassung (LFH-1139).
             // Mit „Werte behalten“ beginnt der Folgeentwurf im selben Typ (LLH-1112): eine Serie
             // von Anordnungen bleibt eine. Ohne Schalter wieder als Meldung.
-            await entwurfSchliessen(
-              e.id,
-              naechsteMetadaten,
-              werteBehalten ? eintrag.typ : 'meldung',
-            );
+            const naechsterTyp = werteBehalten ? eintrag.typ : 'meldung';
+            setUebernahme(naechsteMetadaten);
+            // Gleich weiter (LLH-2685): in einem anderen offenen Entwurf wie bisher nach dem
+            // Schließen, sonst in einem neuen. Nur ein NEUER Folgeentwurf erhält die Übernahme; ein
+            // bestehender bleibt auch mit bewusst leerem An maßgeblich (LFH-461).
+            const andere = sichtbar.filter((x) => x.id !== e.id);
+            if (andere.length > 0) aktivenSetzen(andere[andere.length - 1].id);
+            else neuerEntwurf(naechsteMetadaten, naechsterTyp);
+
+            const gesendet = zuWerte(e);
+            setAbgegeben((alt) => new Set(alt).add(e.id));
+            const vorher = kette.current;
+            const lauf = (async () => {
+              await vorher;
+              try {
+                await erfassen(eintrag); // wirft bei fachlicher Ablehnung → Entwurf bleibt
+              } catch (err) {
+                // 409: die Entwurfs-id steht als client_id schon für einen anderen Eintrag (ein
+                // zweiter Browser-Tab hat diesen Entwurf gesendet). Wortlaut und Dateien bleiben,
+                // der Entwurf bekommt eine neue id. Den Grund setzt die Schnellerfassung an die
+                // Erfassung.
+                let abgelehnt = e.id;
+                if (err instanceof ApiError && err.status === 409) {
+                  const neu = await entwurfNeuAusweisen(e.id);
+                  if (neu) {
+                    umgezogen.current.set(e.id, neu);
+                    dateien.umhaengen(e.id, neu);
+                    versandUmhaengen(e.id, neu);
+                    abgelehnt = neu;
+                  }
+                }
+                // Steht im offenen Entwurf noch nichts Eigenes, kommt der abgelehnte zurück; sonst
+                // steht er als eigener Reiter daneben.
+                const { aktiverId: offen, werte, hatDateien } = jetzt.current;
+                if (
+                  offen &&
+                  offen !== abgelehnt &&
+                  werte &&
+                  !hatDateien &&
+                  nichtsEigenes(werte, gesendet)
+                ) {
+                  aktivenSetzen(abgelehnt);
+                  void entwurfSchliessen(offen);
+                }
+                throw err;
+              } finally {
+                setAbgegeben((alt) => {
+                  const rest = new Set(alt);
+                  rest.delete(e.id);
+                  return rest;
+                });
+              }
+              // Die Dateien sind jetzt am Eintrag — sie gehen mit dem Entwurf.
+              dateienVerwerfen(e.id);
+              // Der Eintrag steht schon: scheitert nur das Räumen des Entwurfs (Plattenfehler), ist
+              // das kein Sendefehler. `entwurfSchliessen` wirft dann nicht, der Grund steht an der
+              // Leiste statt als Ablehnung an der Erfassung (LFH-1139).
+              await entwurfSchliessen(e.id, naechsteMetadaten, naechsterTyp);
+            })();
+            kette.current = lauf.catch(() => undefined);
+            await lauf;
           }}
           berichtigungZu={null}
           onBerichtigungAbbrechen={() => {}}
@@ -323,7 +402,7 @@ export default function EtbEntwurfsTabs({
         // Die Reiter erst ab dem zweiten Entwurf (Spec „Entwurfsreiter und Vorschau nur bei
         // Bedarf“); „+ weiterer Entwurf“ steht in der Fußzeile der Erfassung. Ausgeblendet, nicht
         // abgehängt: das Feld darunter behält beim Aufklappen seinen Fokus.
-        tabBarStyle={eingeklappt || entwuerfe.length < 2 ? { display: 'none' } : undefined}
+        tabBarStyle={eingeklappt || sichtbar.length < 2 ? { display: 'none' } : undefined}
       />
       {/* Kontrolliertes `<Modal>` statt `Popconfirm`: am × lässt sich keine Blase verankern, und
          der Tastaturweg (Entf) hat gar kein Ziel dafür. */}

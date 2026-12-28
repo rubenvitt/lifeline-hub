@@ -16,7 +16,14 @@ const readInhalt = (werte: EntwurfWerte) => JSON.stringify(werteZuPatch(werte));
  */
 export function useAblehnungen() {
   const [alle, setAlle] = useState<ReadonlyMap<string, Ablehnung>>(new Map());
+  /**
+   * Der Entwurf, an dem jemand schrieb, als er einen abgelehnten hervorholte. Er kommt zurück, sobald
+   * der abgelehnte hinausgeht, und ist bis dahin über „Zeigen“ zu erreichen.
+   */
+  const [wartend, setWartend] = useState<string | null>(null);
   return {
+    wartend,
+    setWartend,
     findGrund: (id: string | null, werte: EntwurfWerte): string | null => {
       const ablehnung = id === null ? undefined : alle.get(id);
       return ablehnung?.inhalt === readInhalt(werte) ? ablehnung.grund : null;
