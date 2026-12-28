@@ -76,7 +76,11 @@ karten-katalog = { path = "../karten-katalog", features = ["schema"] }
 clamav-client = { version = "2.2", optional = true, default-features = false, features = ["tokio"] }
 axum-server = { version = "0.9", features = ["tls-rustls"] }
 rcgen = "0.14"
-hyper-util = { version = "0.1", features = ["tokio"] }
+# Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
+# `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
+# 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
+# heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
 http-body = "1"
 socket2 = "0.6"
 openidconnect = { version = "4", default-features = false }

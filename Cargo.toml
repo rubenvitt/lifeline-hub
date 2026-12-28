@@ -168,7 +168,11 @@ axum-server = { version = "0.9", features = ["tls-rustls"] }
 rcgen = "0.14"
 # Nur für `TokioTimer`: hyper braucht einen Timer, bevor `header_read_timeout` gesetzt werden
 # darf (sonst Panik beim Verbindungsaufbau).
-hyper-util = { version = "0.1", features = ["tokio"] }
+# Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
+# `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
+# 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
+# heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
 # Body-Hüllen der Transfer-Grenzen (LFH-938, `crates/lifeline-fachmodule/src/transfer.rs`): Leerlauf-Frist am Upload,
 # Download-Platz im Response-Body.
 http-body = "1"
