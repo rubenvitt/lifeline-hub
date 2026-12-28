@@ -32,7 +32,7 @@ vi.mock('./useBefehle', () => ({
 vi.mock('./useDatensaetze', () => ({ useDatensatzTreffer: () => [] }));
 vi.mock('./Vorschau', () => ({ Vorschau: () => <div>Vorschau-Inhalt</div> }));
 // Der ECHTE `koordinatenBefehl` am ECHTEN `navigate` des Hosts, nur ohne Rechte- und
-// Formatabfragen: Zeile → `ausfuehren('neuerTab')` → `gehZu` → `window.open`.
+// Formatabfragen: Zeile → `ausfuehren('anderesFenster')` → `gehZu` → `window.open`.
 vi.mock('./useKoordinatenSprung', () => ({
   useKoordinatenSprung:
     ({ navigate }: { navigate: (pfad: string, o?: Oeffnung) => void }) =>
@@ -74,7 +74,7 @@ function app(children: React.ReactNode = null) {
 }
 
 describe('CommandPaletteProvider · Öffnungswege (LFH-645)', () => {
-  it('Strg+↵ öffnet das Ziel per window.open im neuen Tab — die Route bleibt stehen', async () => {
+  it('Strg+↵ öffnet ohne anderes Fenster ein neues (window.open, Fenster statt Tab) — die Route bleibt stehen', async () => {
     const u = userEvent.setup();
     const oeffne = vi.spyOn(window, 'open').mockReturnValue(null);
     app();
@@ -88,7 +88,7 @@ describe('CommandPaletteProvider · Öffnungswege (LFH-645)', () => {
     const [url, ziel, merkmale] = oeffne.mock.calls[0];
     expect(String(url)).toMatch(/^\/einsaetze\/5\/lagekarte\?/);
     expect(ziel).toBe('_blank');
-    expect(merkmale).toBe('noopener');
+    expect(merkmale).toMatch(/^popup,noopener/);
     expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/5/etb');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });

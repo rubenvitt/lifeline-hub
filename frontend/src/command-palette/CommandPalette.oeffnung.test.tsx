@@ -1,4 +1,4 @@
-// Öffnungswege der Sprungpalette: Strg/⌘+↵ öffnet das Ziel in einem neuen Tab, → zeigt eine
+// Öffnungswege der Sprungpalette: Strg/⌘+↵ öffnet das Ziel im anderen Fenster (LLH-2729), → zeigt eine
 // Vorschau IN der Palette (Szenarien aus
 // `openspec/changes/archive/2026-09-29-lfh-645-palette-vorschau-neuer-tab/specs/sprungpalette/spec.md`).
 import { describe, it, expect, vi } from 'vitest';
@@ -60,12 +60,12 @@ const vorschauZiel = (zeile: string) =>
     .getByRole('option', { name: zeile })
     .querySelector<HTMLElement>('[data-lfh="palette-vorschau-ziel"]');
 
-describe('CommandPalette · Strg/⌘+↵ neuer Tab (LFH-645)', () => {
-  it('öffnet eine Zeile mit Ziel im neuen Tab und schliesst', () => {
+describe('CommandPalette · Strg/⌘+↵ anderes Fenster (LFH-645, LLH-2729)', () => {
+  it('öffnet eine Zeile mit Ziel im anderen Fenster und schliesst', () => {
     const aus = vi.fn();
     const { schliesse, feld } = palette([person(aus)]);
     fireEvent.keyDown(feld, { key: 'Enter', ctrlKey: true });
-    expect(aus).toHaveBeenCalledWith('neuerTab');
+    expect(aus).toHaveBeenCalledWith('anderesFenster');
     expect(schliesse).toHaveBeenCalledTimes(1);
   });
 
@@ -73,7 +73,7 @@ describe('CommandPalette · Strg/⌘+↵ neuer Tab (LFH-645)', () => {
     const aus = vi.fn();
     const { feld } = palette([person(aus)], { userAgent: MAC });
     fireEvent.keyDown(feld, { key: 'Enter', metaKey: true });
-    expect(aus).toHaveBeenCalledWith('neuerTab');
+    expect(aus).toHaveBeenCalledWith('anderesFenster');
   });
 
   it('bleibt auf einer Zeile OHNE Ziel wirkungslos — kein Rückfall auf ↵', () => {
@@ -91,7 +91,7 @@ describe('CommandPalette · Strg/⌘+↵ neuer Tab (LFH-645)', () => {
     const { feld } = palette([person(aus)]);
     fireEvent.keyDown(feld, { key: 'Enter' });
     expect(aus).toHaveBeenCalledTimes(1);
-    expect(aus).not.toHaveBeenCalledWith('neuerTab');
+    expect(aus).not.toHaveBeenCalledWith('anderesFenster');
   });
 
   it('tut während einer IME-Komposition nichts', () => {
@@ -102,11 +102,11 @@ describe('CommandPalette · Strg/⌘+↵ neuer Tab (LFH-645)', () => {
     expect(schliesse).not.toHaveBeenCalled();
   });
 
-  it('Strg/⌘+Klick auf eine Zeile öffnet ebenfalls im neuen Tab', () => {
+  it('Strg/⌘+Klick auf eine Zeile öffnet ebenfalls im anderen Fenster', () => {
     const aus = vi.fn();
     palette([person(aus)]);
     fireEvent.click(screen.getByRole('option', { name: 'Florian Mustermann' }), { ctrlKey: true });
-    expect(aus).toHaveBeenCalledWith('neuerTab');
+    expect(aus).toHaveBeenCalledWith('anderesFenster');
   });
 
   it('ein gewöhnlicher Klick öffnet im aktuellen Tab', () => {
@@ -114,7 +114,7 @@ describe('CommandPalette · Strg/⌘+↵ neuer Tab (LFH-645)', () => {
     palette([person(aus)]);
     fireEvent.click(screen.getByRole('option', { name: 'Florian Mustermann' }));
     expect(aus).toHaveBeenCalledTimes(1);
-    expect(aus).not.toHaveBeenCalledWith('neuerTab');
+    expect(aus).not.toHaveBeenCalledWith('anderesFenster');
   });
 });
 
@@ -250,17 +250,17 @@ describe('CommandPalette · → Vorschau (LFH-645)', () => {
     expect(vorschauRegion()).not.toBeNull();
     await u.keyboard('{Enter}');
     expect(aus).toHaveBeenCalledTimes(1);
-    expect(aus).not.toHaveBeenCalledWith('neuerTab');
+    expect(aus).not.toHaveBeenCalledWith('anderesFenster');
     expect(schliesse).toHaveBeenCalledTimes(1);
   });
 
-  it('Strg+↵ öffnet den gezeigten Datensatz im neuen Tab', async () => {
+  it('Strg+↵ öffnet den gezeigten Datensatz im anderen Fenster', async () => {
     const u = userEvent.setup();
     const aus = vi.fn();
     const { feld } = palette([person(aus)]);
     await u.keyboard('{ArrowRight}');
     fireEvent.keyDown(feld, { key: 'Enter', ctrlKey: true });
-    expect(aus).toHaveBeenCalledWith('neuerTab');
+    expect(aus).toHaveBeenCalledWith('anderesFenster');
   });
 
   it('Weitertippen verlässt die Vorschau und zeigt die Treffer zum neuen Begriff', async () => {
@@ -286,9 +286,9 @@ describe('CommandPalette · → Vorschau (LFH-645)', () => {
 });
 
 describe('CommandPalette · Fußzeile und Zeilenmarke (LFH-645)', () => {
-  it('nennt den neuen Tab mit dem Kürzel der Plattform', () => {
+  it('nennt das andere Fenster mit dem Kürzel der Plattform', () => {
     palette([modul()]);
-    expect(fuss()).toHaveTextContent('neuer Tab');
+    expect(fuss()).toHaveTextContent('anderes Fenster');
     expect(screen.getByText('Strg ↵', { selector: 'kbd' })).toBeInTheDocument();
   });
 
@@ -341,7 +341,7 @@ describe('CommandPalette · Fußzeile und Zeilenmarke (LFH-645)', () => {
     palette([person()], { vorschauVerfuegbar: true });
     await u.keyboard('{ArrowRight}');
     expect(fuss()).toHaveTextContent('öffnen');
-    expect(fuss()).toHaveTextContent('neuer Tab');
+    expect(fuss()).toHaveTextContent('anderes Fenster');
     expect(fuss()).toHaveTextContent('zurück');
     // Die Präfixlegende gilt in der Vorschau nicht — sie hat dort keine Liste zu filtern.
     expect(fuss()).not.toHaveTextContent('Personen & Kräfte');
@@ -396,7 +396,7 @@ describe('CommandPalette · Tippziel für die Vorschau (LFH-665)', () => {
     expect(aus).not.toHaveBeenCalled();
   });
 
-  it('ein Strg/⌘-Klick aufs Ziel bleibt die Vorschau, kein neuer Tab', () => {
+  it('ein Strg/⌘-Klick aufs Ziel bleibt die Vorschau, kein anderes Fenster', () => {
     const aus = vi.fn();
     palette([person(aus)]);
     fireEvent.click(vorschauZiel('Florian Mustermann')!, { ctrlKey: true });

@@ -117,7 +117,7 @@ Zeile geht über „Verwerfen“ und die Rückfrage aus der Liste.
 
 Ist das Modul im anderen Einsatz nicht freigegeben (ausgeblendet durch die Vorlage oder für die
 eigene Rolle gesperrt), öffnet er ohne Hinweis sein Standardmodul. Der Einsatzwechsel in der
-Sprungpalette führt ebenso in dasselbe Modul, auch mit **Strg+↵** im neuen Tab. Die Ankunft
+Sprungpalette führt ebenso in dasselbe Modul, auch mit **Strg+↵** im anderen Fenster. Die Ankunft
 zählt nicht als Besuch: „Zuletzt besucht“ in der Palette bleibt dabei unverändert.
 
 ### Ein Modul öffnen
@@ -153,8 +153,8 @@ Auf schmalen Schirmen (Tablet hochkant, Telefon) stehen Kategorien und Module hi
    ![Sprungpalette mit der Eingabe „betr“, oben die Treffer „Betreuung“ und „Betroffene“, unten die Tastenhinweise](../bilder/einsatz-oberflaeche/sprungpalette.png)
 
 3. Mit den Pfeiltasten einen Treffer wählen und mit **↵** öffnen; **Strg+↵** (am Mac **⌘↵**)
-   öffnet ihn in einem neuen Tab. **→** am Ende der Eingabe zeigt eine Vorschau, **Esc**
-   schließt die Palette.
+   öffnet ihn im anderen Fenster derselben Anmeldung, gibt es keins, in einem neuen Fenster.
+   **→** am Ende der Eingabe zeigt eine Vorschau, **Esc** schließt die Palette.
 
 „Erinnerung anlegen“ in der Palette springt nicht, sondern öffnet „Neue Erinnerung“ über der
 Seite; daneben steht sein Kürzel **Strg+Shift+E** (am Mac **⌘⇧E**).

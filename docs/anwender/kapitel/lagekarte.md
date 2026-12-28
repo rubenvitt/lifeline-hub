@@ -421,7 +421,7 @@ Für die Einsatzverwaltung in einem laufenden Einsatz. Voraussetzung ist eine An
 ### Im Arbeitsmodus bearbeiten
 
 1. Im Seitenkopf „Arbeitsmodus“ wählen (ab Tablet quer). Oder in der Sprungpalette „Lagekarte im
-   Arbeitsmodus“ öffnen; Strg+↵ öffnet die Lagekarte so in einem neuen Tab, etwa für einen zweiten Bildschirm.
+   Arbeitsmodus“ öffnen; Strg+↵ öffnet die Lagekarte so im anderen Fenster, etwa auf einem zweiten Bildschirm.
 2. Modulleiste, Modulmenü, Suchfeld, Hilfe, Benutzermenü und Ortspfad sind ausgeblendet. Einsatzname,
    Übungsmarke, Alarmzentrale, Verbindung und Uhr im Kopf, das Übungsband und die Alarmzone bleiben
    stehen. Die Sprungpalette öffnet weiter mit Strg+K.

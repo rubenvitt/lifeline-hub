@@ -49,7 +49,7 @@ describe('CommandPaletteProvider · Adresszeile (LFH-638)', () => {
     );
   });
 
-  it('Strg+↵ öffnet die Adresssuche im neuen Tab — die Route bleibt stehen', async () => {
+  it('Strg+↵ öffnet die Adresssuche im anderen Fenster — die Route bleibt stehen', async () => {
     const u = userEvent.setup();
     const oeffne = vi.spyOn(window, 'open').mockReturnValue(null);
     app();

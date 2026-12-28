@@ -8,10 +8,11 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   `BroadcastChannel` oder ohne persönliche Anmeldung (gekoppeltes Gerät, Benutzerkonflikt) gibt es
   keinen Kanal, und jedes Fenster verhält sich wie heute.
 - **Kein Weg über den Server.** Der Kanal trägt nur Kennungen und Pfade, nie Personen- oder
-  Einsatzdaten. Eine neue Nachrichtenart steht in `kanal.ts` im Typ und in `bereinigt`, sonst fällt
+  Einsatzdaten; einzig die Ortwahl trägt den gewählten Kartenpunkt. Eine neue Nachrichtenart steht in `kanal.ts` im Typ und in `bereinigt`, sonst fällt
   sie beim Empfang weg.
-- **Ein Kern, zwei Rahmen.** `ArbeitsplatzProvider` und `useEinsatzFolgt` hängen genau einmal in
-  `App.tsx` (`SitzungsLayout`), unter altem und neuem Rahmen.
+- **Ein Kern, zwei Rahmen.** `ArbeitsplatzProvider` hängt genau einmal in `App.tsx` über der
+  Sprungpalette (`Arbeitsplatz`), `useEinsatzFolgt` und `useFensterAuftraege` je einmal in
+  `SitzungsLayout`, unter altem und neuem Rahmen.
 - **Der Einsatz folgt immer** (Ruben 28.12.2026): Ein bedienter Wechsel in einen anderen Einsatz
   zieht die Fenster nach, die in einem Einsatz stehen; sie behalten ihr Modul. Das erste Laden und
   ein gefolgter Wechsel melden nichts. Ein Fenster mit offener, ungespeicherter Eingabe folgt erst
@@ -19,6 +20,16 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   `components/VerlassenRueckfrage.tsx`). Wer einen neuen Pfadwechsel-Schutz baut, meldet ihn dort an.
 - **Licht, Hand und Helligkeit** folgen über das `storage`-Ereignis im `ThemeModeProvider`, nicht
   über diesen Kanal; die Warnsperre bleibt je Fenster.
+- **Zeigen und Öffnen im anderen Fenster** (LLH-2729, `fensterZiele.ts`, in beiden Rahmen): Ziel
+  ist nur ein Fenster, das zu sehen ist (`FensterStand.sichtbar`), bei mehreren das zuletzt
+  bediente. „Auf Karte zeigen“ (Lagekarte mit nur zeigenden Parametern, `ZEIGE_SCHLUESSEL`) geht an
+  die Karte desselben Einsatzes nebenan; ein `<a href>` fängt `useFensterAuftraege` selbst ab, wer
+  per `navigate` zeigt, ruft `useAndereFenster().zeigeNebenan`. Was auf der Karte etwas setzt
+  (`platzieren`, `zeichnen`), bleibt im eigenen Fenster. „Im anderen Fenster öffnen“ (Kontextmenü
+  der `Datensicht`, Strg/⌘+↵ der Sprungpalette) nimmt `imAnderenFenster`; ohne anderes Fenster
+  entsteht ein neues. Das Ortsfeld wählt über `ortWahl.ts` auf der Karte nebenan.
+- **Die Wand ist nie Ziel** (LLH-2730): Ein Fenster, das weder zeigen noch öffnen soll, darf in
+  `zuletztBedient` nicht passen.
 - **Entwürfe bleiben am Fenster.** Kein Abgleich halber Eingaben über den Kanal.
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser

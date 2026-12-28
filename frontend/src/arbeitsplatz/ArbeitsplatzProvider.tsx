@@ -32,11 +32,14 @@ import {
  *   Liste der anderen ist leer, und alles verhält sich wie mit einem Fenster.
  *
  * Teil 1 zeigt davon nichts an; Teil 2 (Alarmzeile im zuletzt bedienten Fenster) und Teil 3
- * (Karte nebenan) lesen {@link useArbeitsplatz}.
+ * (Karte nebenan, `fensterZiele.ts`) lesen {@link useArbeitsplatz}. Der Stand sagt auch, ob das
+ * Fenster zu sehen ist (`visibilitychange`).
  */
 
 export interface ArbeitsplatzWert {
   fensterId: string;
+  /** Ein Kanal steht (persönliche Anmeldung, `BroadcastChannel` da); sonst gibt es keine anderen. */
+  verbunden: boolean;
   /** Die anderen Fenster des Arbeitsplatzes nach Kennung. */
   andere: ReadonlyMap<string, FensterStand>;
   sende: (nachricht: ArbeitsplatzSendung) => void;
@@ -55,6 +58,10 @@ export function useArbeitsplatz(): ArbeitsplatzWert | null {
 const BEDIENT_TAKT_MS = 1000;
 
 const LEER: ReadonlyMap<string, FensterStand> = new Map();
+
+function istSichtbar(): boolean {
+  return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+}
 
 function locks(): LockManager | null {
   return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : null;
@@ -82,6 +89,7 @@ export function ArbeitsplatzProvider({
     pfad: pathname,
     einsatzId: einsatzIdAusPfad(pathname),
     bedientAm: typeof document !== 'undefined' && document.hasFocus() ? Date.now() : 0,
+    sichtbar: istSichtbar(),
   });
 
   useEffect(() => {
@@ -189,6 +197,19 @@ export function ArbeitsplatzProvider({
     };
   }, [kanal]);
 
+  // Zu sehen oder verdeckt (LLH-2729): ein verdecktes Fenster ist kein Ziel.
+  useEffect(() => {
+    if (!kanal) return;
+    const sichtwechsel = () => {
+      const sichtbar = istSichtbar();
+      if (sichtbar === standRef.current.sichtbar) return;
+      standRef.current = { ...standRef.current, sichtbar };
+      kanal.sende({ art: 'stand', stand: standRef.current });
+    };
+    document.addEventListener('visibilitychange', sichtwechsel);
+    return () => document.removeEventListener('visibilitychange', sichtwechsel);
+  }, [kanal]);
+
   // Eigene Kennung je Kanal, nicht je Fensterliste: wer abonniert, soll nicht bei jedem `stand`
   // eines anderen Fensters neu abonnieren.
   const sende = useCallback<ArbeitsplatzWert['sende']>((n) => kanal?.sende(n), [kanal]);
@@ -196,9 +217,10 @@ export function ArbeitsplatzProvider({
     (beiNachricht) => (kanal ? kanal.abonniere(beiNachricht) : () => {}),
     [kanal],
   );
+  const verbunden = kanal !== null;
   const wert = useMemo<ArbeitsplatzWert>(
-    () => ({ fensterId, andere, sende, abonniere }),
-    [fensterId, andere, sende, abonniere],
+    () => ({ fensterId, verbunden, andere, sende, abonniere }),
+    [fensterId, verbunden, andere, sende, abonniere],
   );
 
   return <ArbeitsplatzContext.Provider value={wert}>{children}</ArbeitsplatzContext.Provider>;

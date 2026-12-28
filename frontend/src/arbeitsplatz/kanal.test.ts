@@ -17,7 +17,7 @@ async function warteAuf(bedingung: () => boolean): Promise<void> {
 
 const ruhe = () => new Promise((r) => setTimeout(r, 30));
 
-const STAND = { pfad: '/einsaetze/5/lagekarte', einsatzId: 5, bedientAm: 1 };
+const STAND = { pfad: '/einsaetze/5/lagekarte', einsatzId: 5, bedientAm: 1, sichtbar: true };
 
 describe('Arbeitsplatz-Kanal (LLH-2727)', () => {
   it('stellt Nachrichten an das andere Fenster derselben Anmeldung zu, nicht an sich selbst', async () => {
