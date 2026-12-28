@@ -46,6 +46,7 @@ import {
   AlarmSeit,
   AlarmText,
   BEARBEITER_UNBEKANNT,
+  UNWETTER_ABGESCHALTET,
   WARNSTAND_UNBEKANNT,
   WerWann,
 } from './AlarmSatz';
@@ -214,7 +215,7 @@ function gruppenZusatz(alarme: readonly Alarm[]): string {
 }
 
 function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
-  const { offen, zahl, zustand, standUm, reload } = useAlarmeImRahmen();
+  const { offen, zahl, zustand, standUm, isUnwetterAbgeschaltet, reload } = useAlarmeImRahmen();
   const isOhneNetz = useOhneVerbindung();
   const { zeitKurz } = useAnzeigeKonventionen();
   const alarme = useFesteReihe(offen);
@@ -297,6 +298,12 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
       )}
       {zahl > alarme.length && (
         <p className="ll-alarme-neben">{zahl - alarme.length} weitere stehen hier nicht.</p>
+      )}
+      {/* Ohne Internet (LLH-2680): kein Zeichen an der Zahl, aber das Blatt sagt es. */}
+      {isUnwetterAbgeschaltet && (
+        <p className="ll-alarme-neben" data-lfh="unwetter-abgeschaltet">
+          {UNWETTER_ABGESCHALTET}
+        </p>
       )}
     </section>
   );

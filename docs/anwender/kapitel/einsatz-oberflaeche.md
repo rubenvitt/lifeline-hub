@@ -510,7 +510,9 @@ nutzt, arbeitet mit allen anderen zusammen.
 - **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
   der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
-  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“.
+  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“. Läuft der Server bewusst
+  ohne Internet, steht kein „?“; das Blatt sagt dann ruhig „Unwetterwarnungen: hier nicht
+  verfügbar.“
 - **Umstände** im Kopf (am Handy unter dem Namen der Seite) sind die einzige Stelle für Licht, Hand und
   Helligkeit; das Benutzermenü trägt sie hier nicht, und die Einsatz-Einstellungen haben keinen
   Reiter „Umstände“. Es sind dieselben Einstellungen wie in der bisherigen Oberfläche, sie gelten

@@ -1504,6 +1504,7 @@ fn wetter_teil_zustand_wire() {
         Ok,
         KeinOrt,
         Ausfall,
+        Abgeschaltet,
     });
 }
 

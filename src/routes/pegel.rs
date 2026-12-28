@@ -149,6 +149,7 @@ async fn anzeige(
             name: z.name,
             gewaesser: z.gewaesser,
             reihenfolge: z.reihenfolge,
+            abgeschaltet: state.fachebenen.ohne_internet,
         })
         .collect())
 }
@@ -321,6 +322,10 @@ pub async fn vorhersage_lesen(
     let station = repo::station_von(&state.pool, ctx.einsatz.id, pegel_id)
         .await?
         .ok_or(AppError::NotFound)?;
+    // LLH-2680: Ohne Internet gibt es keine Vorhersage der Quelle.
+    if state.fachebenen.ohne_internet {
+        return Err(AppError::NotFound);
+    }
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
     let reihe = vorhersage::reihe(&state.fachebenen, cache_pool, &station)

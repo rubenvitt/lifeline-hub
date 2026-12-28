@@ -8692,6 +8692,11 @@ export interface components {
         };
         /** @description Ein festgelegter Pegel eines Einsatzes. */
         PegelAnzeige: {
+            /**
+             * @description Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das
+             *     ist kein Ausfall. Fehlt sonst.
+             */
+            abgeschaltet?: boolean;
             gewaesser?: string | null;
             /** Format: int64 */
             id: number;
@@ -12595,7 +12600,7 @@ export interface components {
          * @description Zustand eines Teils der Wetter-Antwort. Wire == `as_str()`.
          * @enum {string}
          */
-        WetterTeilZustand: "ok" | "kein_ort" | "ausfall";
+        WetterTeilZustand: "ok" | "kein_ort" | "ausfall" | "abgeschaltet";
         /** @description Eine festgehaltene Fassung im Verlauf (LLH-2621). */
         WetterVerlaufEintrag: {
             /**

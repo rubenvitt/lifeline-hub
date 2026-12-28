@@ -96,6 +96,10 @@ pub struct FachebenenState {
     /// `--nina false`). Die Route antwortet für sie 404, bevor ein Cache oder eine Quelle
     /// gefragt wird; `GET /api/map/config` meldet sie, damit die Lagekarte sie ausblendet.
     pub abgeschaltet: Arc<[&'static str]>,
+    /// Server ohne Internet (`--internet false`, LLH-2680): Wetter und Pegel fragen keine Quelle
+    /// und melden `abgeschaltet`; die Fachebenen aus dem Netz stehen in [`Self::abgeschaltet`].
+    /// Nur über [`FachebenenState::ohne_internet`].
+    pub ohne_internet: bool,
     /// Plätze für kalte Abrufe je Ausschnitt (bbox-Schlüssel: Energie-OSM, Copernicus,
     /// Copernicus-Bilderliste), über alle Schlüssel zusammen (LLH-2200). Der Platz gehört der
     /// abgelösten Task, gilt also auch nach dem Ende des Handlers. Ist keiner frei, startet kein
@@ -113,6 +117,22 @@ pub const MAX_GLEICHZEITIGE_BBOX_ABRUFE: usize = 4;
 pub const PEGELONLINE_BASIS_URL: &str = "https://www.pegelonline.wsv.de/webservices/rest-api/v2";
 
 /// Produktive Basis-URL der NINA-API des BBK (MoWaS-Warnungen).
+/// Fachebenen der Lagekarte, die je Anfrage aus dem Netz kommen (LLH-2680). Ohne Internet
+/// schaltet [`FachebenenState::ohne_internet`] sie ab. Jede neue Quelle der Route
+/// `GET /api/map/overlays/{quelle}` gehört hierher oder sagt, warum nicht (KRITIS: eigener Bestand).
+pub const FACHEBENEN_AUS_DEM_NETZ: &[&str] = &[
+    "dwd",
+    "pegelonline",
+    "nina",
+    "hochwasser",
+    "autobahn",
+    "autobahn_parken",
+    "luftqualitaet",
+    "odl",
+    "energie",
+    "copernicus",
+];
+
 pub const NINA_BASIS_URL: &str = "https://warnung.bund.de/api31";
 
 /// Produktive Basis-URL von Bright Sky (freie JSON-API auf DWD-Open-Data, ohne Schlüssel).
@@ -142,6 +162,7 @@ impl FachebenenState {
             wetter_fehlschlag: Arc::new(Mutex::new(HashMap::new())),
             nina_basis_url: Arc::from(NINA_BASIS_URL),
             abgeschaltet: Arc::from([]),
+            ohne_internet: false,
             bbox_abrufe: Arc::new(tokio::sync::Semaphore::new(MAX_GLEICHZEITIGE_BBOX_ABRUFE)),
         }
     }
@@ -178,6 +199,21 @@ impl FachebenenState {
     /// Schaltet die genannten Fachebenen ab (LLH-2104).
     pub fn mit_abgeschaltet(mut self, quellen: &[&'static str]) -> Self {
         self.abgeschaltet = Arc::from(quellen);
+        self
+    }
+
+    /// Server ohne Internet (LLH-2680): schaltet alle Fachebenen ab, die je Anfrage aus dem Netz
+    /// kommen ([`FACHEBENEN_AUS_DEM_NETZ`]), zusätzlich zu den schon abgeschalteten, und Wetter
+    /// und Pegel fragen keine Quelle mehr. KRITIS bleibt: Sie kommt aus dem eigenen Bestand.
+    pub fn ohne_internet(mut self) -> Self {
+        let mut quellen: Vec<&'static str> = self.abgeschaltet.to_vec();
+        for q in FACHEBENEN_AUS_DEM_NETZ {
+            if !quellen.contains(q) {
+                quellen.push(q);
+            }
+        }
+        self.abgeschaltet = Arc::from(quellen);
+        self.ohne_internet = true;
         self
     }
 

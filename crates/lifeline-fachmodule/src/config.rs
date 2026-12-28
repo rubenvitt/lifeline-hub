@@ -1,4 +1,5 @@
-use clap::{Parser, Subcommand};
+use clap::parser::ValueSource;
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
@@ -520,6 +521,30 @@ pub struct Config {
         action = clap::ArgAction::Set
     )]
     pub nina: bool,
+
+    /// Server ohne Internet (LLH-2680). **Vorgabe an.** Mit `--internet false` bzw.
+    /// `LIFELINE_INTERNET=false` ruft der Server keinen öffentlichen Dienst ab, den die Software
+    /// von sich aus nutzt: kein Wetter am Einsatzort (Bright Sky), keine Pegel (Pegelonline),
+    /// keine Fachebenen der Lagekarte aus dem Netz (DWD, Pegel, NINA, Hochwasser, Autobahn,
+    /// Luftqualität, ODL, Energie, Copernicus). Die Oberfläche sagt dann „hier nicht verfügbar“
+    /// statt eine Störung zu zeigen. Eingerichtete Ziele (OIDC, Adapter, Webhooks,
+    /// Instanzkopplung, eigener karten-service) bleiben, sie können im eigenen Netz liegen.
+    /// Zusammen mit einem eingeschalteten Internetdienst (`--kritis-extrakt true`, `--web-push`,
+    /// `--ios-push`, `--passwort-leckpruefung`) startet der Server nicht. Die Umgebungsvariable
+    /// nimmt nur `true`/`false`.
+    #[arg(
+        long,
+        env = "LIFELINE_INTERNET",
+        default_value_t = true,
+        action = clap::ArgAction::Set
+    )]
+    pub internet: bool,
+
+    /// Internetdienste mit Vorgabe an, die beim Start ausdrücklich eingeschaltet wurden (Flag
+    /// oder Umgebung), als Schalter geschrieben (LLH-2680). Füllt [`Config::lesen`]; ein
+    /// Widerspruch zu `--internet false` bricht den Start ab.
+    #[arg(skip)]
+    pub ausdruecklich_an: Vec<&'static str>,
 
     /// Vorgabe der automatischen Aktualisierung der Offline-Karten (LFH-993): lädt neuere
     /// Katalog-Stände heruntergeladener Karten ohne Klick. **Vorgabe, solange in der
@@ -1179,6 +1204,61 @@ impl Config {
             .collect())
     }
 
+    /// Liest die Konfiguration wie `Config::parse()` und merkt dazu, welche Internetdienste mit
+    /// Vorgabe an ausdrücklich eingeschaltet sind ([`Self::ausdruecklich_an`], LLH-2680).
+    pub fn lesen() -> Self {
+        Self::aus_matches(Self::command().get_matches())
+    }
+
+    fn aus_matches(matches: clap::ArgMatches) -> Self {
+        let mut config = Self::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
+        let ausdruecklich = |id: &str| {
+            matches!(
+                matches.value_source(id),
+                Some(ValueSource::CommandLine | ValueSource::EnvVariable)
+            )
+        };
+        config.ausdruecklich_an = [
+            (config.nina && ausdruecklich("nina"), "--nina"),
+            (
+                config.karten_auto_aktualisierung && ausdruecklich("karten_auto_aktualisierung"),
+                "--karten-auto-aktualisierung",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(an, name)| an.then_some(name))
+        .collect();
+        config
+    }
+
+    /// Ohne Internet (`--internet false`, LLH-2680) darf kein Dienst eingeschaltet sein, der nur
+    /// über das Internet geht. Ein Widerspruch bricht den Start ab; die Meldung nennt die Schalter.
+    /// NINA und die Karten-Aktualisierung (Vorgabe an) folgen dem Schalter, solange sie niemand
+    /// ausdrücklich einschaltet.
+    pub fn pruefe_ohne_internet(&self) -> anyhow::Result<()> {
+        if self.internet {
+            return Ok(());
+        }
+        let an: Vec<&str> = [
+            (self.kritis_extrakt, "--kritis-extrakt"),
+            (self.web_push, "--web-push"),
+            (self.ios_push, "--ios-push"),
+            (self.passwort_leckpruefung, "--passwort-leckpruefung"),
+        ]
+        .into_iter()
+        .filter_map(|(an, name)| an.then_some(name))
+        .chain(self.ausdruecklich_an.iter().copied())
+        .collect();
+        if an.is_empty() {
+            return Ok(());
+        }
+        anyhow::bail!(
+            "--internet false (LIFELINE_INTERNET) verträgt sich nicht mit {}: Diese Dienste gehen nur \
+             über das Internet.",
+            an.join(", ")
+        )
+    }
+
     pub fn betreiber_kontakt(&self) -> anyhow::Result<Option<String>> {
         match self.betreiber_kontakt.as_deref().map(str::trim) {
             None | Some("") => Ok(None),
@@ -1454,7 +1534,7 @@ mod tests {
         for (k, _) in &gesichert {
             std::env::remove_var(k);
         }
-        let config = Config::parse_from(args);
+        let config = Config::aus_matches(Config::command().get_matches_from(args));
         for (k, v) in gesichert {
             std::env::set_var(k, v);
         }
@@ -1471,7 +1551,7 @@ mod tests {
             std::env::remove_var(k);
         }
         std::env::set_var(k, v);
-        let config = Config::parse_from(args);
+        let config = Config::aus_matches(Config::command().get_matches_from(args));
         std::env::remove_var(k);
         for (k, v) in gesichert {
             std::env::set_var(k, v);
@@ -1511,6 +1591,9 @@ mod tests {
         let direkt = tests.matches(concat!("Config::", "parse_from(")).count()
             + tests
                 .matches(concat!("Config::", "try_parse_from("))
+                .count()
+            + tests
+                .matches(concat!("command().", "get_matches_from("))
                 .count();
         assert_eq!(
             direkt, 3,
@@ -1526,6 +1609,59 @@ mod tests {
         assert!(!parse_hermetisch(["lifeline-hub", "--nina", "false"]).nina);
         assert!(!parse_mit_env("LIFELINE_NINA", "false", &["lifeline-hub"]).nina);
         assert!(parse_mit_env("LIFELINE_NINA", "true", &["lifeline-hub"]).nina);
+    }
+
+    /// Server ohne Internet (LLH-2680): Vorgabe an, per Flag oder Umgebung abschaltbar.
+    #[test]
+    fn internet_ist_vorgabe_an_und_abschaltbar() {
+        assert!(parse_hermetisch(["lifeline-hub"]).internet);
+        assert!(!parse_hermetisch(["lifeline-hub", "--internet", "false"]).internet);
+        assert!(!parse_mit_env("LIFELINE_INTERNET", "false", &["lifeline-hub"]).internet);
+        assert!(parse_mit_env("LIFELINE_INTERNET", "true", &["lifeline-hub"]).internet);
+    }
+
+    /// Ohne Internet startet kein Dienst, der nur über das Internet geht (LLH-2680); NINA und die
+    /// Karten-Aktualisierung (Vorgabe an) folgen dem Schalter und stören nur, wenn sie jemand
+    /// ausdrücklich einschaltet.
+    #[test]
+    fn ohne_internet_verweigert_internetdienste() {
+        assert!(parse_hermetisch(["lifeline-hub", "--internet", "false"])
+            .pruefe_ohne_internet()
+            .is_ok());
+        assert!(parse_hermetisch(["lifeline-hub", "--web-push"])
+            .pruefe_ohne_internet()
+            .is_ok());
+        for schalter in [
+            &["--kritis-extrakt", "true"][..],
+            &["--web-push"][..],
+            &["--ios-push"][..],
+            &["--passwort-leckpruefung"][..],
+            &["--nina", "true"][..],
+            &["--karten-auto-aktualisierung", "true"][..],
+        ] {
+            let mut args = vec!["lifeline-hub", "--internet", "false"];
+            args.extend_from_slice(schalter);
+            let fehler = parse_hermetisch(args)
+                .pruefe_ohne_internet()
+                .expect_err("Widerspruch bricht ab")
+                .to_string();
+            assert!(fehler.contains(schalter[0]), "{fehler}");
+        }
+        let fehler = parse_mit_env(
+            "LIFELINE_NINA",
+            "true",
+            &["lifeline-hub", "--internet", "false"],
+        )
+        .pruefe_ohne_internet()
+        .expect_err("auch aus der Umgebung");
+        assert!(fehler.to_string().contains("--nina"), "{fehler}");
+        assert!(parse_mit_env(
+            "LIFELINE_NINA",
+            "false",
+            &["lifeline-hub", "--internet", "false"]
+        )
+        .pruefe_ohne_internet()
+        .is_ok());
     }
 
     /// Instanzkopplung (LLH-1490): ohne Angabe meldet sich eine Instanz alle 60 s; unter zehn

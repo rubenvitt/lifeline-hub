@@ -28,6 +28,9 @@ export const BEARBEITER_UNBEKANNT = 'nicht abrufbar, wer es hat';
 /** Ob ein Unwetter gilt, weiß gerade niemand: Das ist keine Ruhe. */
 export const WARNSTAND_UNBEKANNT = 'Unwetterwarnungen nicht abrufbar';
 
+/** Der Server läuft ohne Internet (LLH-2680): keine Störung, aber auch keine Warnungen. */
+export const UNWETTER_ABGESCHALTET = 'Unwetterwarnungen: hier nicht verfügbar.';
+
 /** „seit 2104“, ob er wieder ruft, und ob sein Stand noch gilt. */
 export function AlarmSeit({ alarm }: { alarm: Alarm }) {
   return (

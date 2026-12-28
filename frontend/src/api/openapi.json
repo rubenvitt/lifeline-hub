@@ -21278,6 +21278,10 @@
           "reihenfolge"
         ],
         "properties": {
+          "abgeschaltet": {
+            "type": "boolean",
+            "description": "Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das\nist kein Ausfall. Fehlt sonst."
+          },
           "gewaesser": {
             "type": [
               "string",
@@ -31465,7 +31469,8 @@
         "enum": [
           "ok",
           "kein_ort",
-          "ausfall"
+          "ausfall",
+          "abgeschaltet"
         ]
       },
       "WetterVerlaufEintrag": {
