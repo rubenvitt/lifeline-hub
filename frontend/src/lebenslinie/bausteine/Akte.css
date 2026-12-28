@@ -186,10 +186,10 @@
 
 /* Meldung und Folge bleiben beide; der Rand gibt her, was dem Feld sonst fehlt. */
 [data-tastatur='eng'] .ll-akte[data-handy] > .ll-akte-fuss {
-  --ll-fuss-unten: 4px;
+  --ll-fuss-unten: calc(var(--ll-b) * 0.2);
 
-  row-gap: 4px;
-  padding-block-start: 4px;
+  row-gap: var(--ll-fuss-unten);
+  padding-block-start: var(--ll-fuss-unten);
 }
 
 /* Mit Handschuh und Alarm reicht auch das nicht. Der Grund steht dann schon über dem Fuß, am Feld, in dem
