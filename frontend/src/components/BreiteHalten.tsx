@@ -13,20 +13,30 @@ const ZELLE: CSSProperties = { gridArea: '1 / 1' };
  * (`visibility: hidden`, `aria-hidden`), sie zählt weder zum Namen des Knopfs noch zur
  * Lesefolge. Zahlen laufen in Tabellenziffern, damit eine `0` in der Reserve so breit ist wie
  * jede andere Ziffer (Muster `metaPlatzhalter`).
+ *
+ * `ausrichtung: 'start'` für Text im Fluss, etwa eine Notiz im Seitenkopf (LLH-2684): Sie steht
+ * linksbündig, die freie Reserve liegt hinter ihr.
  */
 export default function BreiteHalten({
   children,
   reserve,
+  ausrichtung = 'center',
 }: {
-  /** Der sichtbare Wortlaut. */
-  children: ReactNode;
+  /** Der sichtbare Wortlaut; leer, solange er lädt. */
+  children?: ReactNode;
   /** Die übrigen Formen, deren Breite gehalten wird; Zahlen als `0`. */
   reserve: readonly string[];
+  /** Lage des sichtbaren Wortlauts in der Zelle (Vorgabe `center`, für Knöpfe). */
+  ausrichtung?: 'start' | 'center';
 }) {
   return (
     <span
       data-lfh="breite-halten"
-      style={{ display: 'inline-grid', justifyItems: 'center', fontVariantNumeric: 'tabular-nums' }}
+      style={{
+        display: 'inline-grid',
+        justifyItems: ausrichtung,
+        fontVariantNumeric: 'tabular-nums',
+      }}
     >
       <span style={ZELLE}>{children}</span>
       {reserve.map((form) => (
