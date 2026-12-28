@@ -4,8 +4,12 @@ import { useId } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { useMarkNichtGefunden } from '../einsatz/nichtGefundenContext';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { istNachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
-import { flaeche } from '../theme/tokens';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
+import { flaeche, schrift } from '../theme/tokens';
+import { formatiereDatenstand } from './Datenstand';
 import type { PlatzhalterRueckweg } from './Platzhalter';
 import Paneel from './instrument/Paneel';
 import { useRollen } from './instrument/rollenwerte';
@@ -385,18 +389,55 @@ export function SeitenStandVeraltet({ deckt, onWiederholen }: SeitenStandVeralte
   return <StandVeraltetBalken onWiederholen={onWiederholen} />;
 }
 
-/** Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. */
+/** Wortlaut, wenn der Server antwortet, aber nicht mit den Daten (LLH-2673). */
+export const SERVER_ANTWORTET_NICHT = 'Server antwortet nicht richtig';
+
+/**
+ * Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. Mit `serverStand`
+ * (500, eigene 503 bei Überlast, LLH-2673) sagt er, dass der Server gestört ist, und nennt den
+ * Stand: Der Datenstand im Kopf sagt dort nichts, denn „offline“ ist die App nicht.
+ */
 export function StandVeraltetBalken({
   onWiederholen,
-}: Pick<SeitenStandVeraltetProps, 'onWiederholen'>) {
+  serverStand,
+}: Pick<SeitenStandVeraltetProps, 'onWiederholen'> & {
+  /** `dataUpdatedAt` des ältesten betroffenen Stands (Geräteuhr); gesetzt = Serverfall. */
+  serverStand?: number;
+}) {
   return (
     <Alert
       type="warning"
       showIcon
       banner
-      title={STAND_VERALTET_GANZ}
+      data-lfh={serverStand != null ? 'stand-server' : undefined}
+      title={serverStand != null ? <ServerStand stand={serverStand} /> : STAND_VERALTET_GANZ}
       action={<Button onClick={onWiederholen}>Erneut abrufen</Button>}
     />
+  );
+}
+
+function ServerStand({ stand }: { stand: number }) {
+  const { konventionen } = useAnzeigeKonventionen();
+  const versatz = useServeruhrVersatz();
+  const uhrzeit =
+    stand > 0 && Number.isFinite(stand)
+      ? formatiereDatenstand(aufServeruhr(stand, versatz), konventionen)
+      : null;
+  return (
+    <>
+      {SERVER_ANTWORTET_NICHT}
+      {uhrzeit && (
+        <>
+          {' · '}
+          <span
+            data-stand={stand}
+            style={{ fontFamily: schrift.zahl, fontVariantNumeric: 'tabular-nums' }}
+          >
+            {`Stand ${uhrzeit}`}
+          </span>
+        </>
+      )}
+    </>
   );
 }
 

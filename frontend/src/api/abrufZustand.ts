@@ -1,5 +1,4 @@
 import type { FetchStatus } from '@tanstack/react-query';
-import { istVerbindungsfehler } from '../offline/verbindung';
 import { ApiError } from './client';
 
 /**
@@ -48,16 +47,29 @@ export function ohneStand(q: {
   return q.data === undefined && (q.isError || angehaltenOhneStand(q));
 }
 
+/** Antworten, mit denen der Server sagt: Diese Daten gibt es für dich nicht (mehr). */
+const ABLEHNUNG: ReadonlySet<number> = new Set([401, 403, 404]);
+
+/**
+ * Hat der Server die Daten abgelehnt (401, 403, 404)? Nur dann gilt ein vorgehaltener Stand nicht
+ * mehr (LLH-2673). Ein Serverfehler (500, eigene 503 bei Überlast, 429 …) sagt über die Daten so
+ * wenig wie ein Verbindungsfehler.
+ */
+export function istAblehnung(fehler: unknown): boolean {
+  return fehler instanceof ApiError && ABLEHNUNG.has(fehler.status);
+}
+
 /**
  * Tritt der Ladefehler an die Stelle des Inhalts? Ohne Stand, sobald nichts mehr lädt. Mit Stand
- * nur nach einer Antwort des Servers: Ein Verbindungsfehler sagt nichts über die Daten auf dem
- * Gerät, und ob der Browser den Abruf anhält oder scheitern lässt, ist Zufall (`offline/AGENTS.md`,
- * „Ein Fehler mit Daten ist ein Stand“). Die Seite zeigt sie weiter, `Datenstand` sagt „offline“.
- * Nach 403 und 404 hält der Cache nichts mehr (`raeumeNachRechteentzug`).
+ * nur nach einer Ablehnung (`istAblehnung`): Ein Verbindungsfehler sagt nichts über die Daten auf
+ * dem Gerät, und ob der Browser den Abruf anhält oder scheitern lässt, ist Zufall; ein
+ * überlasteter oder gestörter Server ebenso wenig (LLH-2673, `offline/AGENTS.md`, „Ein Fehler mit
+ * Daten ist ein Stand“). Die Seite zeigt sie weiter, der Kopf sagt, warum der Stand alt ist. Nach
+ * 403 und 404 hält der Cache nichts mehr (`raeumeNachRechteentzug`).
  */
 export function isNichtGeladen(q: AbrufFelder): boolean {
   if (angehaltenOhneStand(q)) return true;
-  return q.isError && (q.data === undefined || !istVerbindungsfehler(q.error));
+  return q.isError && (q.data === undefined || istAblehnung(q.error));
 }
 
 /**
@@ -70,8 +82,8 @@ export function geladeneDaten<T>(q: AbrufFelder & { data: T | undefined }): T | 
 }
 
 /**
- * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: am Verbindungsfehler
- * gescheitert oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
+ * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: an der Verbindung oder am
+ * Server gescheitert, oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
  * behaupten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“). Während eines neuen
  * Versuchs bleibt die Antwort stehen, bis er gelingt.
  */

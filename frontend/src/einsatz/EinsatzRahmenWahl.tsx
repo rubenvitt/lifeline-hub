@@ -139,7 +139,8 @@ const onlyEcht = (einsatz: EinsatzAnzeige | undefined): EinsatzAnzeige | undefin
  * angehalten), nach dem ersten Fehlversuch an der Leitung oder wenn der Abruf 3 s hängt. Sonst
  * verlöre die Übung bei jedem Laden ohne Server ihren Rahmen. Ist der Einsatz inzwischen echt,
  * steht er so bis zum nächsten Laden im neuen; ein stehender Rahmen wechselt nie. Eine Ablehnung
- * des Servers (etwa 500) entscheidet nichts.
+ * des Servers (etwa 500) entscheidet nichts; solange nichts gewählt ist, steht dann die Sackgasse
+ * mit „Erneut“, obwohl ein Serverfehler den Stand sonst stehen lässt (LLH-2673).
  *
  * Der Kern (`useEinsatzRahmen`) läuft nur im gewählten Rahmen, nie schon hier.
  */
@@ -184,7 +185,9 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   // Je Einsatz ein eigener Rahmen, auch im alten: Zurück und Vor zwischen derselben Seite zweier
   // Einsätze hängten sonst nichts aus, und eine begonnene Eingabe ginge samt Formular mit.
   if (neu === false) return <EinsatzLayout key={einsatzId} />;
-  if (neu === undefined && isNichtGeladen(einsatzQuery)) {
+  // Ein Serverfehler lässt den vorgehaltenen Einsatz sonst stehen (LLH-2673); hier entscheidet er
+  // nichts, und ohne Wahl gäbe es keinen Rahmen, der ihn zeigt: dann „Erneut“ statt Gerippe.
+  if (neu === undefined && (isNichtGeladen(einsatzQuery) || abgelehnt)) {
     return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
   // Je Einsatz ein eigener Rahmen: Sonst gingen gemerkte Alarme, offene Blätter und der Entwurf einer
