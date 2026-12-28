@@ -40,16 +40,6 @@ Für System-Admins:
 
 Der Benutzername lässt sich nicht ändern.
 
-### Die neue Oberfläche in Übungen einschalten
-
-Für System-Admins:
-
-1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Bearbeiten“ wählen.
-2. Im Dialog „Benutzer bearbeiten“ den Schalter „Neue Oberfläche in Übungen“ ein- oder
-   ausschalten. Er wird sofort gespeichert, ohne „Speichern“, und wirkt bei der Person, sobald sie
-   die Seite neu lädt.
-3. Den Dialog schließen.
-
 ### Ein Einmalpasswort vergeben
 
 Hat eine Person ihr Passwort vergessen:
@@ -248,14 +238,8 @@ einrichten“: ohne Passkey kommt sein Passwort nicht am ELW an.
 
 ### Neue Oberfläche in Übungen
 
-Der Schalter gibt einer Person in Übungen den neuen Rahmen: Oben stehen Einsatz, Alarme, Uhrzeit
-und „Umstände“, dazu fünf Bereiche mit ihren Modulen. Die Seiten darin sehen noch aus wie bisher.
-In echten Einsätzen bleibt es beim alten Rahmen, an gekoppelten Geräten auch in Übungen. Hat die
-Person eine Übung gerade offen, wechselt der Rahmen erst, wenn sie die Seite neu lädt; so geht kein
-angefangener Text verloren.
-
-Vorgabe ist „aus“. Der Wert gehört dieser Instanz: An gekoppelte Instanzen wird er nicht verteilt,
-und das Zugangsprotokoll führt ihn nicht.
+Den Schalter „Neue Oberfläche in Übungen“ im Dialog „Benutzer bearbeiten“ und was er bewirkt,
+beschreibt das Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md).
 
 ### Nachvollziehbarkeit
 

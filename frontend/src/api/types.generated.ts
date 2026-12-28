@@ -3435,6 +3435,11 @@ export interface components {
              * @description BR‑1: aktuell bereitgestellter Bereitstellungsraum (NULL = in keinem BR).
              */
             aktueller_br_id?: number | null;
+            /**
+             * @description Steht das Stamm-Fahrzeug außer Dienst? Live aus dem Stamm, damit die Oberfläche den Status
+             *     sperren kann, ohne den Bestand zu lesen (dafür fehlt vielen das Recht); Ad-hoc nie.
+             */
+            ausser_dienst: boolean;
             beendet_als?: components["schemas"]["BeendetAls"] | null;
             /**
              * @description Ende der Disposition (LLH-1079, Spec `kraefte-entlassung`); fehlt bei aktiven Fahrzeugen.
@@ -11911,6 +11916,11 @@ export interface components {
             material_gesperrt: boolean;
             /** @description Das Modul Personal ist für die Rolle nicht freigegeben: keine Personenzeilen. */
             personal_gesperrt: boolean;
+            /**
+             * @description Kennung dessen, was die Vorlage gerade enthält. Als `erwartet_stand` mitgeschickt, bildet
+             *     der Server nichts anderes, als hier stand.
+             */
+            stand: string;
             /** Format: int64 */
             vorlage_id: number;
         };

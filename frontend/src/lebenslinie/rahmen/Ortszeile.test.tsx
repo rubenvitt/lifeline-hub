@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { freigabenFixture } from '../../test/fixtures';
 import { neuerQueryClient } from '../../test/utils';
+import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
 import { buildBereiche } from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { SeiteProvider, useSeite, type SeitenAngaben } from './SeiteContext';
@@ -178,5 +179,57 @@ describe('Ortszeile', () => {
     expect(onClick).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
     expect(screen.getByRole('menuitem', { name: 'Drucken' })).toBeInTheDocument();
+  });
+
+  it('füllt die Haupttaste nicht, solange im Platz ein Formular offen ist', () => {
+    renderOrtszeile({
+      aktuell: 'lage',
+      seite: {
+        titel: 'Kräfte',
+        form: 'bestand',
+        haupt: { text: 'Einheit bilden', onClick: vi.fn(), ruhig: true },
+      },
+    });
+    const taste = screen.getByRole('button', { name: 'Einheit bilden' });
+    expect(taste).not.toHaveClass('ll-taste-haupt');
+    expect(taste).not.toHaveAttribute('aria-disabled');
+  });
+
+  describe('am Handy', () => {
+    const seite = {
+      titel: 'Kräfte',
+      form: 'tafel',
+      haupt: { text: 'Einheit bilden', onClick: vi.fn() },
+      mehr: [{ text: 'Personal holen', onWahl: vi.fn() }],
+    } as const;
+    beforeEach(() => mockBreite(390));
+
+    it.each([
+      ['hoch', 390, 844, true],
+      ['quer', 844, 390, true],
+      ['Tablet', 1280, 800, false],
+    ])('%s: klebt und weicht nur dort', (_, breite, hoehe, klebt) => {
+      setzeViewportBreite(breite);
+      setzeViewportHoehe(hoehe);
+      renderOrtszeile({ seite });
+      const zeile = document.querySelector<HTMLElement>('.ll-ort')!;
+      expect(zeile.hasAttribute('data-klebt')).toBe(klebt);
+      expect(zeile.style.top !== '').toBe(klebt);
+    });
+
+    it('eine gesperrte Haupttaste steht samt Grund oben unter „Mehr“, die Zeile bleibt eine', async () => {
+      setzeViewportBreite(390);
+      setzeViewportHoehe(844);
+      renderOrtszeile({ seite: { ...seite, haupt: { ...seite.haupt, gesperrt: 'Ohne Netz' } } });
+      expect(screen.queryByRole('button', { name: 'Einheit bilden' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+      const punkte = screen.getAllByRole('menuitem');
+      expect(punkte.map((p) => p.textContent)).toEqual([
+        'Einheit bildenOhne Netz',
+        'Personal holen',
+        'Zugang und Einrichtung',
+      ]);
+      expect(punkte[0]).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 });

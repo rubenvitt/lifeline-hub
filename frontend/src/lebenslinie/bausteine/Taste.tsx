@@ -16,6 +16,8 @@ interface TasteProps {
    * ist immer frei gehalten: Die Taste ist so groß wie der längere der beiden Texte und wächst nicht.
    */
   laeuftText?: string;
+  /** Der längste Text, den sie je nach Eingabe annimmt. Sie ist gleich so groß und wächst nie. */
+  platzText?: string;
   /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
   kuerzel?: string;
   /**
@@ -53,6 +55,7 @@ export function Taste({
   gesperrt,
   laeuft,
   laeuftText,
+  platzText,
   kuerzel,
   wiederholbar,
   onClick,
@@ -86,12 +89,17 @@ export function Taste({
         onClick={press}
       >
         {gesperrt && <IconSchloss />}
-        {laeuftText ? (
+        {laeuftText || platzText ? (
           <span className="ll-taste-texte">
             <span className="ll-taste-text">{children}</span>
             <span className="ll-taste-laeufttext" aria-hidden="true">
               {laeuftText}
             </span>
+            {platzText && (
+              <span className="ll-taste-platztext" aria-hidden="true">
+                {platzText}
+              </span>
+            )}
           </span>
         ) : (
           children

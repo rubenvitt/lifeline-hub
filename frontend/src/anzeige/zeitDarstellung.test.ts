@@ -15,6 +15,7 @@ import {
   uhrzeitOhneDatum,
   wirksameZeitdarstellung,
   zeitKurz,
+  zeitMitTagwort,
   zeitpunkt,
   zeitraumVonBis,
   ueberMonatsgrenze,
@@ -285,5 +286,33 @@ describe('zeitKurz ohne `jetzt` nach der Serveruhr (LLH-2417)', () => {
   it('„heute“ ist der Tag der Serveruhr, nicht der des Geräts', () => {
     expect(zeitKurz('2026-10-10 21:50:00', taktisch)).toBe('2350');
     expect(zeitKurz('2026-10-10 21:50:00', datumUhrzeit)).toBe('23:50');
+  });
+});
+
+describe('zeitMitTagwort: an der Taste, die einen Zeitpunkt einträgt (LLH-2691)', () => {
+  mitProzessZone('UTC');
+  const jetzt = dayjs.utc('2026-12-28 03:35:00');
+
+  it('nennt den Tag, sobald es nicht der heutige der Anzeigezone ist', () => {
+    const faelle = [
+      ['2026-12-28 03:00:00', '0400', '04:00'],
+      // 0010 in Berlin, in UTC noch der Tag davor.
+      ['2026-12-27 23:10:00', '0010', '00:10'],
+      ['2026-12-27 05:00:00', 'gestern 0600', 'gestern 06:00'],
+      ['2026-12-28 23:10:00', 'morgen 0010', 'morgen 00:10'],
+      ['2026-12-26 05:00:00', '260600dez26', '26.12.26 06:00'],
+      ['2025-12-28 05:00:00', '280600dez25', '28.12.25 06:00'],
+    ];
+    for (const [wert, kurz, lang] of faelle) {
+      expect(zeitMitTagwort(wert, taktisch, jetzt)).toBe(kurz);
+      expect(zeitMitTagwort(wert, datumUhrzeit, jetzt)).toBe(lang);
+    }
+    expect(zeitMitTagwort(null, taktisch, jetzt)).toBe('');
+  });
+
+  it('kennt „gestern“ auch über den Jahreswechsel', () => {
+    expect(zeitMitTagwort('2026-12-31 22:50:00', taktisch, dayjs.utc('2026-12-31 23:35:00'))).toBe(
+      'gestern 2350',
+    );
   });
 });

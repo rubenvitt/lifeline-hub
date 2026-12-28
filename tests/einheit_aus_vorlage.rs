@@ -484,6 +484,219 @@ async fn gebundenes_fahrzeug_nur_mit_umhaengen() {
     );
 }
 
+/// Wer umhängt, sagt mit, woher: Hat inzwischen jemand Fahrzeug oder Person einer dritten Einheit
+/// gegeben, nimmt der Server sie dieser nicht still weg.
+#[tokio::test]
+async fn umhaengen_nimmt_nur_von_dort_wo_es_gesehen_wurde() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let v = vorlage(&pool, org).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let zweiter = einheit_bilden(&app, &admin, einsatz, "2. Zug").await;
+    let dritter = einheit_bilden(&app, &admin, einsatz, "3. Zug").await;
+    fahrzeug_im_einsatz(&app, &admin, einsatz, v.rtw2, Some(dritter)).await;
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/bulk"),
+        &admin,
+        Some(&json!({"personal_ids": [v.rettsan2], "einheit_id": dritter}).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+
+    let vorher = bestand(&app, &admin, einsatz).await;
+    let body = |einheit: i64| {
+        json!({
+            "vorlage_id": v.zug,
+            "fahrzeuge": [
+                {"fahrzeug_id": v.rtw2, "umhaengen": true, "erwartet_einheit_id": einheit},
+            ],
+            "personal": [
+                {"personal_id": v.rettsan2, "umhaengen": true, "erwartet_einheit_id": einheit},
+            ],
+        })
+    };
+    let (s, json) = bilden(&app, &admin, einsatz, &body(zweiter)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(
+        json["zeilen"],
+        json!([
+            {"art": "fahrzeug", "id": v.rtw2, "grund": "in «3. Zug»"},
+            {"art": "personal", "id": v.rettsan2, "grund": "in «3. Zug»"},
+        ])
+    );
+    assert_eq!(
+        bestand(&app, &admin, einsatz).await,
+        vorher,
+        "nichts angelegt"
+    );
+
+    let (s, json) = bilden(&app, &admin, einsatz, &body(dritter)).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+}
+
+/// Sitzt die Person ohne Einheit auf einem Fahrzeug, nennt die Anfrage das Fahrzeug.
+#[tokio::test]
+async fn umhaengen_vom_fahrzeug_prueft_das_gesehene_fahrzeug() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let v = vorlage(&pool, org).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let fremd = fahrzeug(&pool, org, "MTW 9").await;
+    let ef = fahrzeug_im_einsatz(&app, &admin, einsatz, fremd, None).await;
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/bulk"),
+        &admin,
+        Some(&json!({"personal_ids": [v.funker], "fahrzeug_id": ef}).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let body = |ef_id: i64| {
+        json!({
+            "vorlage_id": v.zug,
+            "personal": [
+                {"personal_id": v.funker, "umhaengen": true, "erwartet_ef_id": ef_id},
+            ],
+        })
+    };
+    let (s, json) = bilden(&app, &admin, einsatz, &body(ef + 1)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(json["zeilen"][0]["grund"], "auf «MTW 9»", "{json}");
+    let (s, json) = bilden(&app, &admin, einsatz, &body(ef)).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+}
+
+/// „Keine Einheit“ ist auch eine Angabe: Wer die Besatzung eines freien Fahrzeugs umhängt, schickt
+/// `null` für die Einheit. Gehört das Fahrzeug inzwischen einer, nimmt der Server sie ihr nicht weg.
+/// Ein Client, der das Feld nicht kennt, wird wie bisher nicht geprüft.
+#[tokio::test]
+async fn umhaengen_ohne_gesehene_einheit_nimmt_sie_keiner_inzwischen_zugeteilten() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let v = vorlage(&pool, org).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let fremd = fahrzeug(&pool, org, "MTW 9").await;
+    let ef = fahrzeug_im_einsatz(&app, &admin, einsatz, fremd, None).await;
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/bulk"),
+        &admin,
+        Some(&json!({"personal_ids": [v.funker], "fahrzeug_id": ef}).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let zweiter = einheit_bilden(&app, &admin, einsatz, "2. Zug").await;
+    let (s, json) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/units/{zweiter}/vehicles/{ef}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert!(s.is_success(), "{s} {json}");
+
+    let vorher = bestand(&app, &admin, einsatz).await;
+    let body = |zeile: serde_json::Value| json!({"vorlage_id": v.zug, "personal": [zeile]});
+    let gesehen = json!({
+        "personal_id": v.funker, "umhaengen": true,
+        "erwartet_einheit_id": null, "erwartet_ef_id": ef,
+    });
+    let (s, json) = bilden(&app, &admin, einsatz, &body(gesehen)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(
+        json["zeilen"],
+        json!([{"art": "personal", "id": v.funker, "grund": "in «2. Zug»"}])
+    );
+    // Ebenso das Fahrzeug: Gesehen wurde die Person ohne, jetzt sitzt sie auf einem.
+    let ohne_fahrzeug = json!({
+        "personal_id": v.funker, "umhaengen": true,
+        "erwartet_einheit_id": zweiter, "erwartet_ef_id": null,
+    });
+    let (s, json) = bilden(&app, &admin, einsatz, &body(ohne_fahrzeug)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(
+        bestand(&app, &admin, einsatz).await,
+        vorher,
+        "nichts angelegt"
+    );
+
+    let alter_client = json!({"personal_id": v.funker, "umhaengen": true, "erwartet_ef_id": ef});
+    let (s, json) = bilden(&app, &admin, einsatz, &body(alter_client)).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+}
+
+/// Ebenso ein Fahrzeug, das ohne Einheit gesehen wurde und inzwischen einer gehört.
+#[tokio::test]
+async fn fahrzeug_ohne_gesehene_einheit_bleibt_bei_der_inzwischen_zugeteilten() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let v = vorlage(&pool, org).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let zweiter = einheit_bilden(&app, &admin, einsatz, "2. Zug").await;
+    fahrzeug_im_einsatz(&app, &admin, einsatz, v.rtw2, Some(zweiter)).await;
+    let body = json!({
+        "vorlage_id": v.zug,
+        "fahrzeuge": [{"fahrzeug_id": v.rtw2, "umhaengen": true, "erwartet_einheit_id": null}],
+    });
+    let (s, json) = bilden(&app, &admin, einsatz, &body).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert_eq!(json["zeilen"][0]["grund"], "in «2. Zug»", "{json}");
+}
+
+/// Die Vorschau trägt den Stand der Vorlage. Wer ihn mitschickt, bildet nicht aus einer Vorlage,
+/// die inzwischen jemand geändert hat; ohne ihn bleibt es wie bisher.
+#[tokio::test]
+async fn geaenderte_vorlage_ist_409_wenn_der_gesehene_stand_dabei_ist() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let v = vorlage(&pool, org).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, gesehen) = vorschau(&app, &admin, einsatz, v.zug).await;
+    let stand = gesehen["stand"].as_str().expect("Stand").to_string();
+    // Eine Kraft im Einsatz ändert die Vorlage nicht.
+    fahrzeug_im_einsatz(&app, &admin, einsatz, v.rtw1, None).await;
+    let (_, json) = vorschau(&app, &admin, einsatz, v.zug).await;
+    assert_eq!(json["stand"], stand);
+
+    let (s, json) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/unit-templates/{}", v.staffel),
+        &admin,
+        Some(r#"{"name":"Betreuungsstaffel"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    let body = json!({"vorlage_id": v.zug, "erwartet_stand": stand});
+    let vorher = bestand(&app, &admin, einsatz).await;
+    let (s, json) = bilden(&app, &admin, einsatz, &body).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    assert_eq!(json["grund"], "veraltet");
+    assert_eq!(
+        bestand(&app, &admin, einsatz).await,
+        vorher,
+        "nichts angelegt"
+    );
+
+    let (_, frisch) = vorschau(&app, &admin, einsatz, v.zug).await;
+    assert_ne!(frisch["stand"], stand);
+    let body = json!({"vorlage_id": v.zug, "erwartet_stand": frisch["stand"]});
+    let (s, json) = bilden(&app, &admin, einsatz, &body).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let (s, json) = bilden(&app, &admin, einsatz, &json!({"vorlage_id": v.zug})).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+}
+
 const ZIELE: &[(&str, &str)] = &[
     ("personal", "personal_id"),
     ("einheit", "einheit_id"),

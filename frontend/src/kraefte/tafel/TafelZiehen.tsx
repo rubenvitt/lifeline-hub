@@ -95,13 +95,16 @@ export function TafelZiehen({
   fahrzeugZiele,
   onZug,
   onLaeuft,
+  marke,
   children,
 }: {
   aktiv: boolean;
   fahrzeugZiele: boolean;
   onZug: (z: ZiehDaten, ziel: ZielDaten) => void;
-  /** Ein Zug läuft: die Tafel hält (Schleuse). */
-  onLaeuft: (laeuft: boolean) => void;
+  /** Ein Zug läuft: die Tafel hält (Schleuse). `daten` nennt beim Beginn, was gezogen wird. */
+  onLaeuft: (laeuft: boolean, daten?: ZiehDaten) => void;
+  /** Was am Zeiger hängt, statt der Vorgabe. */
+  marke?: (name: string) => ReactNode;
   children: ReactNode;
 }) {
   const { token, rollen } = useRollen();
@@ -111,8 +114,9 @@ export function TafelZiehen({
   const [gezogen, setGezogen] = useState<ZiehDaten | null>(null);
   const start = useCallback(
     (e: DragStartEvent) => {
-      setGezogen((e.active.data.current as Zug | undefined)?.daten ?? null);
-      onLaeuft(true);
+      const daten = (e.active.data.current as Zug | undefined)?.daten;
+      setGezogen(daten ?? null);
+      onLaeuft(true, daten);
     },
     [onLaeuft],
   );
@@ -143,7 +147,8 @@ export function TafelZiehen({
       >
         {children}
         <DragOverlay dropAnimation={null}>
-          {gezogen && (
+          {gezogen && marke?.(gezogen.name)}
+          {gezogen && !marke && (
             <span
               data-lfh="tafel-zug"
               style={{

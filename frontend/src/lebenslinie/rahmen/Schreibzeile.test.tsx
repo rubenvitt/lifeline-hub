@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -166,7 +167,8 @@ const reject = (status: number, error: string) => () => HttpResponse.json({ erro
 
 const text = () => screen.findByRole('textbox', { name: 'Text' });
 const von = () => screen.findByRole('combobox', { name: 'Von' });
-const taste = () => screen.getByRole('button', { name: /^(Trotzdem e|E)intragen( als \d+)?$/ });
+const taste = () =>
+  screen.getByRole('button', { name: /^(Trotzdem e|E)intragen( als (gestern )?\w+)?$/ });
 /** Klappt die Felder auf und zu; anders benannt als die Taste, die sendet. */
 const oeffner = () => screen.findByRole('button', { name: /^(Eintragen|Schließen), / });
 const blaue = () =>
@@ -532,6 +534,28 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.type(zeit, '+30{Enter}');
     expect(gesendet).toEqual([]);
     expect(screen.getByText(/liegt 30 min in der Zukunft/)).toBeInTheDocument();
+    expect(taste()).toHaveTextContent(/^Trotzdem eintragen/);
+    await userEvent.type(zeit, '{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+  });
+
+  it('die Taste nennt den Tag einer Zeit von gestern, ein anderes Jahr fragt einmal nach', async () => {
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft');
+    const zeit = screen.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, dayjs().subtract(1, 'day').format('DD.MM.YYYY HH:mm'));
+    expect(taste()).toHaveTextContent(/^Eintragen als gestern \d\d:?\d\d/);
+    const vorjahr = dayjs().subtract(1, 'year').subtract(2, 'day');
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, vorjahr.format('DD.MM.YYYY HH:mm'));
+    expect(taste()).toHaveTextContent(
+      new RegExp(`^Eintragen als \\d{6}[a-z]{3}${vorjahr.format('YY')}`),
+    );
+    await userEvent.type(zeit, '{Enter}');
+    expect(gesendet).toEqual([]);
+    expect(screen.getByText(`Zeit liegt im Jahr ${vorjahr.year()}`)).toBeInTheDocument();
     expect(taste()).toHaveTextContent(/^Trotzdem eintragen/);
     await userEvent.type(zeit, '{Enter}');
     await waitFor(() => expect(gesendet).toHaveLength(1));

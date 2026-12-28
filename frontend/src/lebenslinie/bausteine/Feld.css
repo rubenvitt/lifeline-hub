@@ -43,6 +43,15 @@ textarea.ll-feld-eingabe {
   resize: vertical;
 }
 
+.ll-feld-eingabe:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
+.ll-feld-eingabe::placeholder {
+  color: var(--ll-neben);
+  opacity: 1;
+}
+
 /* Der Rahmen bleibt als Platz: Während eines Speicherns rückt nichts. */
 .ll-feld-eingabe:read-only {
   border-color: transparent;

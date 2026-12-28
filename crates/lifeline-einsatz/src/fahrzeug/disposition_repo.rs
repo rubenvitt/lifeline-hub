@@ -1,6 +1,6 @@
 use super::{
-    status_repo, EinsatzFahrzeugAnzeige, StatusKategorie, DIENSTSTATUS_IN_DIENST,
-    KATEGORIE_GEBUNDEN,
+    status_repo, EinsatzFahrzeugAnzeige, StatusKategorie, DIENSTSTATUS_AUSSER_DIENST,
+    DIENSTSTATUS_IN_DIENST, KATEGORIE_GEBUNDEN,
 };
 use crate::entlassung::{BeendetAls, Disponiert};
 use crate::error::AppError;
@@ -111,6 +111,8 @@ fn zu_anzeige(row: Row, einsatz_aktiv: bool) -> EinsatzFahrzeugAnzeige {
         fahrzeug_id: row.fahrzeug_id,
         einheit_id: row.einheit_id,
         ist_adhoc: row.fahrzeug_id.is_none(),
+        ausser_dienst: row.fahrzeug_id.is_some()
+            && row.live_dienststatus.as_deref() == Some(DIENSTSTATUS_AUSSER_DIENST),
         funkrufname,
         kennzeichen,
         fahrzeugtyp,

@@ -1,5 +1,5 @@
-/* Wahl (Regeln 6, 7 und 9): Mit der Maus stoßen die Möglichkeiten aneinander, mit Finger und
-   Handschuh halten sie den Abstand der Hand. */
+/* Wahl (Regeln 6, 7 und 9): Mit der Maus stoßen die Möglichkeiten einer Zeile aneinander, sonst halten
+   sie den Abstand der Hand. */
 .ll-wahl {
   display: grid;
   gap: 0.3em;
@@ -11,6 +11,10 @@
   font-weight: 600;
 }
 
+.ll-wahl-folge {
+  color: var(--ll-neben);
+}
+
 .ll-wahl-reihe {
   display: flex;
   flex-wrap: wrap;
@@ -18,7 +22,7 @@
 }
 
 .ll[data-hand='maus'] .ll-wahl-reihe {
-  gap: calc(var(--ll-b) * 0.25) 0;
+  gap: var(--ll-a) 0;
 }
 
 .ll-wahl-platz {
@@ -53,6 +57,11 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.ll-wahl-zusatz {
+  color: var(--ll-neben);
+  font-weight: 400;
 }
 
 .ll-wahl-taste:active {

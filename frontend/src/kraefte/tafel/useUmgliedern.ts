@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fehlerText, istKonflikt } from '../../api/client';
 import { listeEinheiten, nimmEinheitEntlassungZurueck, patcheEinheit } from '../../api/einheiten';
@@ -10,7 +10,10 @@ import {
   useFeldKonflikt,
   VERWORFEN,
   type FeldKonfliktAuftrag,
+  type FremderWert,
+  type KonfliktFrage,
 } from '../../components/useFeldKonflikt';
+import { ALS_GELADEN, type DatenWeg } from '../datenWeg';
 import {
   gegenschritt,
   istWirksam,
@@ -68,30 +71,29 @@ export interface UmgliedernApi {
   version: number;
 }
 
+/** `verfallen`: Ein anderer war schneller, und der Schritt wurde nicht gegen ihn gesetzt. */
 type Ergebnis = 'gespeichert' | 'verfallen';
 
-export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
+/**
+ * Der eine Schreibweg eines Umgliederungsschritts, ohne Quittung: Die Anzeige zieht sofort nach, der
+ * Server bekommt den Stand beim Auslösen als `erwartet`, und was nicht gespeichert wurde, steht wieder
+ * wie zuvor. Darauf bauen {@link useUmgliedern} und die neue Kräfteseite.
+ */
+export function useUmgliederSchritt(
+  einsatzId: number,
+  namen: Namen,
+  /** Fragt bei einem 409 statt des Fensters (`useFeldKonflikt`). */
+  frage?: (fremd: FremderWert, s: Schritt) => ReturnType<KonfliktFrage>,
+  /** Was der Schritt am Stand der Liste ändert; dieselbe Konstante bei jedem Bild. */
+  datenWeg: DatenWeg = ALS_GELADEN,
+) {
   const qc = useQueryClient();
   const konflikt = useFeldKonflikt();
-  const [stand, setStand] = useState<Stand | null>(null);
   const [version, setVersion] = useState(0);
-  const lauf = useRef(0);
-  const uhr = useRef<ReturnType<typeof setTimeout> | null>(null);
   const namenRef = useRef(namen);
   namenRef.current = namen;
-
-  const stoppeUhr = useCallback(() => {
-    if (uhr.current != null) clearTimeout(uhr.current);
-    uhr.current = null;
-  }, []);
-
-  // Ein Einsatzwechsel nimmt die Quittung mit; späte Antworten zählen nicht mehr.
-  useEffect(() => {
-    lauf.current += 1;
-    setStand(null);
-    stoppeUhr();
-  }, [einsatzId, stoppeUhr]);
-  useEffect(() => stoppeUhr, [stoppeUhr]);
+  const frageRef = useRef(frage);
+  frageRef.current = frage;
 
   const invalidiere = useCallback(
     () =>
@@ -115,25 +117,30 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
     void invalidiere().then(() => setVersion((v) => v + 1));
   }, [invalidiere]);
 
-  /** Setzt die Anzeige auf den Schritt; die Rückgabe stellt den Stand davor wieder her. */
+  /**
+   * Setzt die Anzeige auf den Schritt; die Rückgabe stellt den Stand davor wieder her, außer der
+   * Server hat die Zeile inzwischen frisch genannt (`isFrisch`): Dann gilt sie.
+   */
   const wendeAn = useCallback(
-    (s: Schritt): (() => void) => {
+    (s: Schritt): ((isFrisch: boolean) => void) => {
       const key =
         s.art === 'person' ? einsatzKeys.personal(einsatzId) : einsatzKeys.einheiten(einsatzId);
-      void qc.cancelQueries({ queryKey: key });
-      const vorher = qc.getQueryData(key);
+      void datenWeg.cancel(qc, key);
+      const id = s.art === 'person' ? s.epId : s.eid;
+      const vorher = qc.getQueryData<{ id: number }[]>(key)?.find((z) => z.id === id);
       if (s.art === 'person') {
-        qc.setQueryData<EinsatzPersonal[]>(key, (alt) => alt && wendePersonAn(alt, s));
+        datenWeg.update<EinsatzPersonal[]>(qc, key, (alt) => wendePersonAn(alt, s));
       } else {
-        qc.setQueryData<Einheit[]>(key, (alt) => alt && wendeEinheitAn(alt, s, namenRef.current));
+        datenWeg.update<Einheit[]>(qc, key, (alt) => wendeEinheitAn(alt, s, namenRef.current));
       }
       setVersion((v) => v + 1);
-      return () => {
-        qc.setQueryData(key, vorher);
+      return (isFrisch) => {
+        // Nur die eigene Zeile: Inzwischen kann ein zweiter Schritt an einer anderen stehen.
+        if (vorher && !isFrisch) replaceZeile(qc, datenWeg, key, vorher);
         setVersion((v) => v + 1);
       };
     },
-    [qc, einsatzId],
+    [qc, einsatzId, datenWeg],
   );
 
   const sende = useCallback(
@@ -141,7 +148,7 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
       if (s.art === 'person') {
         return platzierePerson(einsatzId, s.epId, s.nach, erwartet ? s.von : undefined);
       }
-      const feld = s.art === 'abschnitt' ? 'abschnitt_id' : 'ueber_einheit_id';
+      const feld = feldVon(s);
       return patcheEinheit(
         einsatzId,
         s.eid,
@@ -152,21 +159,96 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
     [einsatzId],
   );
 
-  /** Speichert mit Feld-CAS; ein Konflikt fragt („Zwischenzeitlich geändert“). */
-  const speichere = useCallback(
-    async (s: Schritt): Promise<Ergebnis> => {
-      const r = await konflikt(auftrag(s, einsatzId, qc, namenRef.current, sende));
-      return r === VERWORFEN || r === OFFEN_LASSEN ? 'verfallen' : 'gespeichert';
+  /** So viele Schritte sind unterwegs. */
+  const laufende = useRef(0);
+  /** Setzt `s` sofort in die Anzeige und nimmt ihn zurück, wenn `save` ihn nicht speichert. */
+  const runMit = useCallback(
+    async (s: Schritt, save: (onFrisch: () => void) => Promise<Ergebnis>): Promise<Ergebnis> => {
+      const zurueck = wendeAn(s);
+      let isFrisch = false;
+      laufende.current += 1;
+      try {
+        const ergebnis = await save(() => (isFrisch = true));
+        if (ergebnis === 'verfallen') zurueck(isFrisch);
+        return ergebnis;
+      } catch (e) {
+        zurueck(isFrisch);
+        throw e;
+      } finally {
+        laufende.current -= 1;
+        // Erst nach dem letzten: Ein Abruf davor nähme dessen Schritt wieder aus der Anzeige.
+        if (laufende.current === 0) void invalidiere();
+      }
     },
-    [konflikt, einsatzId, qc, sende],
+    [wendeAn, invalidiere],
   );
+
+  /** Speichert mit Feld-CAS; ein Konflikt fragt. Lehnt mit dem Fehler der Anfrage ab. */
+  const run = useCallback(
+    (s: Schritt) =>
+      runMit(s, async (onFrisch) => {
+        const eigene = frageRef.current;
+        const r = await konflikt({
+          ...auftrag(
+            s,
+            einsatzId,
+            { qc, datenWeg },
+            namenRef.current,
+            sende,
+            onFrisch,
+            eigene !== undefined,
+          ),
+          frage: eigene && ((fremd) => eigene(fremd, s)),
+        });
+        return r === VERWORFEN || r === OFFEN_LASSEN ? 'verfallen' : 'gespeichert';
+      }),
+    [runMit, konflikt, einsatzId, qc, sende, datenWeg],
+  );
+
+  /** Nimmt den gespeicherten Schritt zurück. Ein Konflikt fragt nicht, er lehnt ab. */
+  const runZurueck = useCallback(
+    (s: Schritt) => {
+      const g = gegenschritt(s);
+      return runMit(g, async () => {
+        await sende(g, true);
+        return 'gespeichert';
+      });
+    },
+    [runMit, sende],
+  );
+
+  return { run, runZurueck, invalidiere, ordneNachLaden, version };
+}
+
+export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
+  const { run, runZurueck, invalidiere, ordneNachLaden, version } = useUmgliederSchritt(
+    einsatzId,
+    namen,
+  );
+  const [stand, setStand] = useState<Stand | null>(null);
+  const lauf = useRef(0);
+  const uhr = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const namenRef = useRef(namen);
+  namenRef.current = namen;
+
+  const stoppeUhr = useCallback(() => {
+    if (uhr.current != null) clearTimeout(uhr.current);
+    uhr.current = null;
+  }, []);
+
+  // Ein Einsatzwechsel nimmt die Quittung mit; späte Antworten zählen nicht mehr.
+  useEffect(() => {
+    lauf.current += 1;
+    setStand(null);
+    stoppeUhr();
+  }, [einsatzId, stoppeUhr]);
+  useEffect(() => stoppeUhr, [stoppeUhr]);
 
   const fuehreAus = useCallback(
     (s: Schritt) => {
       if (!istWirksam(s)) return;
       const mein = ++lauf.current;
       stoppeUhr();
-      const zurueck = wendeAn(s);
       const text = quittungText(s, namenRef.current);
       setStand({
         vorgang: { art: 'schritt', schritt: s },
@@ -175,10 +257,8 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
         laeuft: true,
         richtung: 'vor',
       });
-      speichere(s).then(
+      run(s).then(
         (ergebnis) => {
-          if (ergebnis === 'verfallen') zurueck();
-          void invalidiere();
           if (mein !== lauf.current) return;
           if (ergebnis === 'verfallen') {
             setStand(null);
@@ -196,8 +276,6 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
           }, QUITTUNG_MS);
         },
         (e: unknown) => {
-          zurueck();
-          void invalidiere();
           if (mein !== lauf.current) return;
           setStand({
             vorgang: { art: 'schritt', schritt: s },
@@ -209,7 +287,7 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
         },
       );
     },
-    [stoppeUhr, wendeAn, speichere, invalidiere],
+    [stoppeUhr, run],
   );
 
   const zeigeEntlassung = useCallback(
@@ -273,18 +351,14 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
     }
     const mein = ++lauf.current;
     stoppeUhr();
-    const g = gegenschritt(stand.vorgang.schritt);
-    const zurueck = wendeAn(g);
     const alt = stand;
+    const { schritt } = stand.vorgang;
     setStand({ ...alt, laeuft: true, fehler: null, richtung: 'zurueck' });
-    sende(g, true).then(
+    runZurueck(schritt).then(
       () => {
-        void invalidiere();
         if (mein === lauf.current) setStand(null);
       },
       (e: unknown) => {
-        zurueck();
-        void invalidiere();
         if (mein !== lauf.current) return;
         setStand({
           ...alt,
@@ -294,7 +368,7 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
         });
       },
     );
-  }, [stand, stoppeUhr, wendeAn, sende, invalidiere, nimmEntlassungZurueck]);
+  }, [stand, stoppeUhr, runZurueck, nimmEntlassungZurueck]);
 
   const schliesse = useCallback(() => {
     lauf.current += 1;
@@ -329,29 +403,51 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
   );
 }
 
+/** Trägt eine Zeile in die Liste ein; die übrigen bleiben, wie sie dastehen. */
+const replaceZeile = <T extends { id: number }>(
+  qc: QueryClient,
+  datenWeg: DatenWeg,
+  key: QueryKey,
+  zeile: T,
+) => datenWeg.update<T[]>(qc, key, (alt) => alt.map((z) => (z.id === zeile.id ? zeile : z)));
+
+const feldVon = (s: Schritt) => (s.art === 'abschnitt' ? 'abschnitt_id' : 'ueber_einheit_id');
+
 function auftrag(
   s: Schritt,
   einsatzId: number,
-  qc: ReturnType<typeof useQueryClient>,
+  { qc, datenWeg }: { qc: QueryClient; datenWeg: DatenWeg },
   namen: Namen,
   sende: (s: Schritt, erwartet: boolean) => Promise<unknown>,
+  /** Die eigene Zeile steht so da, wie der Server sie jetzt führt. */
+  onFrisch: () => void,
+  /** Wer und wann. Das Fenster der alten Seiten nennt es nicht. */
+  mitVermerk: boolean,
 ): FeldKonfliktAuftrag<unknown, unknown> {
   const speichern = async (erwartet: unknown) => {
     await sende(s, erwartet !== undefined);
+  };
+  // Am Query-Cache vorbei, und nur die eigene Zeile: Ein zweiter Schritt bricht jeden laufenden Abruf
+  // der Liste ab, und die ganze Liste nähme ihn wieder aus der Anzeige.
+  const ladeZeile = async <T extends { id: number }>(
+    key: QueryKey,
+    liste: Promise<T[]>,
+    id: number,
+  ) => {
+    const frisch = (await liste).find((z) => z.id === id);
+    if (frisch) {
+      replaceZeile(qc, datenWeg, key, frisch);
+      onFrisch();
+    }
+    return frisch;
   };
   if (s.art === 'person') {
     const a: FeldKonfliktAuftrag<Platzierung, EinsatzPersonal | undefined> = {
       etikett: `Platz von „${s.name}“`,
       erwartet: s.von,
       speichern,
-      ladeFrisch: async () =>
-        (
-          await qc.fetchQuery({
-            queryKey: einsatzKeys.personal(einsatzId),
-            queryFn: () => listeEinsatzPersonal(einsatzId),
-            staleTime: 0,
-          })
-        ).find((p) => p.id === s.epId),
+      ladeFrisch: () =>
+        ladeZeile(einsatzKeys.personal(einsatzId), listeEinsatzPersonal(einsatzId), s.epId),
       aktuell: (p) => {
         if (!p) return undefined;
         const wert = { unit_id: p.einheit_id ?? null, vehicle_id: p.fahrzeug_id ?? null };
@@ -367,17 +463,11 @@ function auftrag(
     etikett: abschnitt ? `Abschnitt von „${s.name}“` : `Obereinheit von „${s.name}“`,
     erwartet: s.von,
     speichern,
-    ladeFrisch: async () =>
-      (
-        await qc.fetchQuery({
-          queryKey: einsatzKeys.einheiten(einsatzId),
-          queryFn: () => listeEinheiten(einsatzId),
-          staleTime: 0,
-        })
-      ).find((x) => x.id === s.eid),
+    ladeFrisch: () => ladeZeile(einsatzKeys.einheiten(einsatzId), listeEinheiten(einsatzId), s.eid),
     aktuell: (x) =>
       x && {
         wert: (abschnitt ? x.abschnitt_id : x.ueber_einheit_id) ?? null,
+        vermerk: mitVermerk ? x.vermerke?.[feldVon(s)] : undefined,
       },
     text: (w) => (w == null ? '' : abschnitt ? namen.abschnitt(w) : namen.einheit(w)),
   };

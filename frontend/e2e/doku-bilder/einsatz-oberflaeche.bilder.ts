@@ -1,5 +1,14 @@
 import { einsatzDialogOeffnen } from '../einsatz-kern';
-import { KONTEXTE, anmelden, demoEinsatz, expect, fotografiere, test, uhrAnhalten } from './kern';
+import {
+  KONTEXTE,
+  anmelden,
+  demoEinsatz,
+  expect,
+  fotografiere,
+  mitNeuerOberflaeche,
+  test,
+  uhrAnhalten,
+} from './kern';
 
 /**
  * Bilder des Kapitels „Einsatz auswählen und Oberfläche“
@@ -13,6 +22,8 @@ import { KONTEXTE, anmelden, demoEinsatz, expect, fotografiere, test, uhrAnhalte
  *                       einsatz/AlarmZentrale.tsx, pages/lage-dashboard/
  *   sprungpalette.png   frontend/src/command-palette/CommandPalette.tsx
  *   darstellung.png     frontend/src/components/BenutzerMenu.tsx
+ *   neue-oberflaeche.png frontend/src/lebenslinie/rahmen/ (Kopf.tsx, Ortszeile.tsx, Umstaende.tsx,
+ *                       Zeitlinie.tsx, Schreibzeile.tsx) über frontend/src/lebenslinie/kraefte/
  */
 
 const KAPITEL = 'einsatz-oberflaeche';
@@ -161,5 +172,22 @@ test.describe(KAPITEL, () => {
     // Zurück auf 100 %, damit spätere Bilder hell bleiben (die Wahl liegt im Speicher des Geräts).
     await helligkeit.getByRole('radio', { name: '100 %', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-helligkeit', '100');
+  });
+
+  test('Neue Oberfläche mit „Umstände“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await mitNeuerOberflaeche(page, async () => {
+      await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+      await expect(page.locator('.ll-einheit-name').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Alarme, keiner offen' })).toBeVisible();
+      await page.getByRole('button', { name: /Umstände/ }).click();
+      const blatt = page.getByRole('complementary', { name: 'Umstände' });
+      for (const name of ['Tag', 'Dämmerung', 'Nacht', 'Maus', 'Finger', 'Handschuh'])
+        await expect(blatt.getByRole('radio', { name, exact: true })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await fotografiere(page, KAPITEL, 'neue-oberflaeche');
+    });
   });
 });

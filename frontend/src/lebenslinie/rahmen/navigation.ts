@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { Path } from 'react-router';
 import { EINSATZ_KEYS } from '../../api/queryKeys';
 import type { ModulFreigaben } from '../../api/types';
 import { LISTEN } from '../../einsatz/gesperrteListen';
@@ -8,6 +9,7 @@ import {
   istModulSichtbar,
   kategorien,
   KEINE_BERECHTIGUNG,
+  modulAusPfad,
   modulZielRoute,
   navigationsModule,
   type Kategorie,
@@ -18,6 +20,7 @@ import {
 } from '../../einsatz/modulRegistry';
 import { modulZeilenPfad } from '../../einsatz/modulZeilenPfad';
 import type { ModulZaehlerMap } from '../../einsatz/useModulZaehler';
+import { isAlteKraefteAnsicht } from '../../kraefte/kraefteWeiche';
 import { einsatzModulPfad } from '../../routing/deeplinks';
 
 /** Die fünf Bereiche. „Einstellungen“ ist keiner: Sie liegen im Bereich Führung. */
@@ -27,7 +30,16 @@ export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
  * Module, deren Seite ein `Seite` ist. Der Rahmen kennt daran schon vor dem Laden ihr Licht; ohne den
  * Eintrag begänne sie nachts in Dämmerung. Das Paket, das eine Seite umstellt, trägt sie hier ein.
  */
-export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>();
+export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
+  'kraefteuebersicht',
+  'einheiten',
+]);
+
+/** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */
+export function isNeueSeite(ort: Pick<Path, 'pathname' | 'search'>): boolean {
+  const modul = modulAusPfad(ort.pathname);
+  return modul !== null && NEUE_MODULE.has(modul.key) && !isAlteKraefteAnsicht(ort);
+}
 
 /** Zahlen, die etwas zu tun geben. Bestandszahlen wie „ETB 167“ stehen auf ihrer Seite. */
 const ZU_TUN: ReadonlySet<ModulZaehlerQuelle> = new Set<ModulZaehlerQuelle>([
@@ -128,6 +140,17 @@ function zielOhneRechte(kategorie: KategorieKey, gemerkt: string | null): ModulE
   return module.find((m) => m.key === gemerkt) ?? module[0] ?? null;
 }
 
+/**
+ * „Einheiten“ und „Kräfte“ führen hier auf dieselbe Seite. Wer „Kräfte“ öffnen darf, sieht nur das.
+ * Sonst bleibt „Einheiten“ stehen, führt aber über `pages/EinheitenWeiterleitung.tsx` auch nur in die
+ * Sperre von „Kräfte“. Adresse und Suche kennen weiter beide.
+ */
+function isDoppelt(modul: ModulEintrag, freigaben: ModulFreigaben | undefined): boolean {
+  if (modul.key !== 'einheiten') return false;
+  const kraefte = navigationsModule(modul.kategorie).find((m) => m.key === 'kraefteuebersicht')!;
+  return istModulSichtbar(kraefte, freigaben) && !istModulGesperrt(kraefte, freigaben);
+}
+
 /** Bereiche und Module, wie Kopf, Ortszeile und Modulblatt sie zeigen; Ausgeblendetes fehlt. */
 export function buildBereiche(umgebung: Umgebung): Bereich[] {
   const { einsatzId, benutzerId, freigaben } = umgebung;
@@ -144,11 +167,24 @@ export function buildBereiche(umgebung: Umgebung): Bereich[] {
         text: kurz,
         icon,
         punkte: navigationsModule(key)
-          .filter((m) => istModulSichtbar(m, freigaben))
+          .filter((m) => istModulSichtbar(m, freigaben) && !isDoppelt(m, freigaben))
           .map((m) => modulPunkt(m, umgebung)),
         pfad: ziel && einsatzModulPfad(einsatzId, modulZielRoute(ziel)),
       };
     });
+}
+
+/** Der Punkt, auf dem man steht: das Modul der Adresse, an einer Einheit „Kräfte“, wo „Einheiten“ fehlt. */
+export function currentPunkt(
+  bereiche: readonly Bereich[],
+  modul: Pick<ModulEintrag, 'key' | 'label'> | null,
+): Pick<ModulPunkt, 'key' | 'text'> | null {
+  if (!modul) return null;
+  const punkte = bereiche.flatMap((b) => b.punkte);
+  const kraefte = punkte.find((p) => p.key === 'kraefteuebersicht');
+  if (modul.key === 'einheiten' && kraefte && !punkte.some((p) => p.key === modul.key))
+    return { key: kraefte.key, text: kraefte.text };
+  return { key: modul.key, text: modul.label };
 }
 
 /** Der Bereich zu einer Kategorie der Adresse; Einstellungen und Unbekanntes gehören zur Führung. */

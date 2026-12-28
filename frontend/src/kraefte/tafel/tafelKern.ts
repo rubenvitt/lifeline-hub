@@ -81,10 +81,10 @@ function summe(karten: readonly RasterZeile[]): StaerkeSumme | null {
 }
 
 /** Einheiten einer Karte samt Untereinheiten. */
-function einheitenIn(z: RasterZeile): number {
+export function countEinheiten(z: RasterZeile): number {
   return (
     (z.einheitId != null ? 1 : 0) +
-    (z.children ?? []).filter((k) => k.art === 'einheit').reduce((n, k) => n + einheitenIn(k), 0)
+    (z.children ?? []).filter((k) => k.art === 'einheit').reduce((n, k) => n + countEinheiten(k), 0)
   );
 }
 
@@ -172,7 +172,7 @@ export function baueTafel(
       lagezustand: a.lagezustand ?? null,
       gruppen,
       staerke: summe(karten),
-      einheiten: karten.reduce((n, k) => n + einheitenIn(k), 0),
+      einheiten: karten.reduce((n, k) => n + countEinheiten(k), 0),
     });
   };
   for (const a of [...oberste].sort(ordne)) spalteAus(a);
@@ -242,7 +242,7 @@ export function halteTafel(
       ...s,
       gruppen,
       staerke: summe(alle),
-      einheiten: alle.reduce((n, k) => n + einheitenIn(k), 0),
+      einheiten: alle.reduce((n, k) => n + countEinheiten(k), 0),
     };
   });
   const ohne: OhneAbschnitt = {

@@ -19,8 +19,9 @@ import { useAdressSchalter } from '../src/routing/useAdressWert';
 
 /**
  * Musterseite für `lebenslinie-seite.spec.ts`: eine Tafel mit Akte im Seitenplatz, wie sie eine neue
- * Seite baut. Solange keine Seite der App `Seite` benutzt, liefert die Spec sie anstelle von
- * „Material“ aus; Rahmen, Router und CSS sind die der App. Mit `?alt` steht dort Inhalt ohne
+ * Seite baut. Die Spec liefert sie anstelle von „Material“ aus; Rahmen, Router und CSS sind die der App.
+ * Sie bleibt neben der Kräfteseite nötig: Hier bestimmt der Test, wann Daten und Antworten kommen,
+ * „Eintragen und nächste“ und eine Verlassen-Rückfrage in der Akte hat noch keine echte Seite. Mit `?alt` steht dort Inhalt ohne
  * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
  * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf. Ein Speichern in der Akte ist
  * mit `probe-gespeichert` beantwortet, mit `probe-abgelehnt` gescheitert. Mit `probe-frage` fragt

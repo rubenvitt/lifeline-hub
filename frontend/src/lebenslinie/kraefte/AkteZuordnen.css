@@ -1,0 +1,39 @@
+/* Zuordnen steht auf eigener Fläche, wie eine offene Angabe. */
+.ll-zuordnen {
+  display: grid;
+  gap: var(--ll-a);
+  justify-items: start;
+  padding: calc(var(--ll-b) * 0.7);
+  background: var(--ll-hoch);
+}
+
+.ll-zuordnen > :is(section, ul, .ll-feld, .ll-wahl) {
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.ll-zuordnen-kraft {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6em;
+  width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.15em 0;
+  border: 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-zuordnen-name {
+  color: var(--ll-bedien);
+  font-weight: 600;
+}

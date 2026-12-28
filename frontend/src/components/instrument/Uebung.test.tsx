@@ -59,6 +59,15 @@ describe('UebungsBand (LLH-1725, Spec `uebungsmarke`)', () => {
     expect(document.querySelector('[data-lfh="uebung-band"]')).toBeNull();
   });
 
+  it('im neuen Rahmen steht es in jeder Dichte gleich hoch, am Handy flacher', () => {
+    const hoehe = () =>
+      document.querySelector<HTMLElement>('[data-lfh="uebung-band"]')!.style.height;
+    const { rerender } = render(<UebungsBand einsatz={UEBUNG} flach="breit" />);
+    expect(hoehe()).toBe('24px');
+    rerender(<UebungsBand einsatz={UEBUNG} flach="handy" />);
+    expect(hoehe()).toBe('18px');
+  });
+
   it('mit bekannter Art zählt die Art, nicht der Merker „unbekannt“', () => {
     render(<UebungsBand einsatz={REAL} unbekannt klebend={false} />);
     expect(document.querySelector('[data-lfh="uebung-unbekannt"]')).toBeNull();

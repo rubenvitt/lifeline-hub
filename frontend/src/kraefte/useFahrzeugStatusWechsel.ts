@@ -2,10 +2,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
 import { einsatzKeys } from '../api/queryKeys';
-import type { EinsatzFahrzeug, FahrzeugStatus } from '../api/types';
+import type { EinsatzFahrzeug, FahrzeugPatchAntwort, FahrzeugStatus } from '../api/types';
 import type { StatusOption } from '../components/StatusWahl';
-import { useFeldKonflikt } from '../components/useFeldKonflikt';
+import {
+  useFeldKonflikt,
+  type FremderWert,
+  type KonfliktFrage,
+} from '../components/useFeldKonflikt';
 import type { ZeilenFehlerSpeicher } from '../components/useZeilenFehler';
+import { ALS_GELADEN, type DatenWeg } from './datenWeg';
 import { fmsStatusOptionen } from './fmsTableauKern';
 import { fahrzeugStatusDarstellung } from './mittelStatus';
 import {
@@ -48,14 +53,26 @@ export function useFahrzeugStatusWechsel(
   einsatzId: number,
   katalog: FahrzeugStatus[] | undefined,
   zeilen: Pick<ZeilenFehlerSpeicher<number>, 'beginne' | 'melde'>,
+  /**
+   * Rückfrage und Quittung an anderer Stelle als im Fenster und in der Meldung, und was der Wechsel am
+   * Stand der Liste ändert.
+   */
+  eigen?: {
+    frage: (fremd: FremderWert, efId: number) => ReturnType<KonfliktFrage>;
+    quittiere: (antwort: FahrzeugPatchAntwort) => void;
+    datenWeg: DatenWeg;
+  },
 ) {
   const qc = useQueryClient();
-  const quittiereStatus = useFahrzeugStatusQuittung(einsatzId, katalog);
+  const zeigeQuittung = useFahrzeugStatusQuittung(einsatzId, katalog);
+  const quittiereStatus = eigen?.quittiere ?? zeigeQuittung;
+  const datenWeg = eigen?.datenWeg ?? ALS_GELADEN;
   const konflikt = useFeldKonflikt();
   const mutation = useOptimistischesZeilenUpdate<
     EinsatzFahrzeug,
     { efId: number; statusId: number; erwartet: number | null | undefined }
   >({
+    datenWeg,
     queryKey: einsatzKeys.fahrzeuge(einsatzId),
     // Den Beleg merken, die Zeile ohne ihn in den Cache: kein späterer Leser findet einen
     // veralteten Beleg an der Zeile.
@@ -120,8 +137,8 @@ export function useFahrzeugStatusWechsel(
       ladeFrisch: async () => {
         const frisch = (await listeEinsatzFahrzeuge(einsatzId)).find((f) => f.id === ef.id);
         if (frisch) {
-          qc.setQueryData<EinsatzFahrzeug[]>(einsatzKeys.fahrzeuge(einsatzId), (alt) =>
-            alt?.map((f) => (f.id === ef.id ? frisch : f)),
+          datenWeg.update<EinsatzFahrzeug[]>(qc, einsatzKeys.fahrzeuge(einsatzId), (alt) =>
+            alt.map((f) => (f.id === ef.id ? frisch : f)),
           );
         }
         return frisch;
@@ -134,8 +151,11 @@ export function useFahrzeugStatusWechsel(
             optionen.find((o) => o.wert === frisch.status_id)?.label ??
             frisch.status_label ??
             undefined,
+          // Wer es war, trägt das Fahrzeug nicht. Das Fenster der alten Seiten nennt auch die Zeit nicht.
+          vermerk: eigen && frisch.status_seit ? { at: frisch.status_seit } : undefined,
         },
       text: String,
+      frage: eigen && ((fremd) => eigen.frage(fremd, ef.id)),
     })
       .catch((e: unknown) => zeilen.melde(ef.id, e, 'Status nicht geändert'))
       .finally(() => {
@@ -155,7 +175,7 @@ export function useFahrzeugStatusWechsel(
 
   /**
    * `aktuell` zeigt während der Mutation den angefragten Wert: der Zeilendatensatz trägt ihn durch
-   * das optimistische `setQueryData` schon, der Riegel hält die Anzeige aber auch stabil, wenn ein
+   * die optimistische Anzeige schon, der Riegel hält die Anzeige aber auch stabil, wenn ein
    * Refetch dazwischenfunkt.
    */
   const bedienungVon = (ef: EinsatzFahrzeug): FahrzeugStatusBedienung => {

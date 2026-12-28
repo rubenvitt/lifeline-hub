@@ -329,8 +329,10 @@ main:has([data-lfh='zaehltasten']) {
    Alarmzone (LLH-1735) klebt mit im Rahmen und gehört deshalb dazu, ebenso der Sprunglink zum
    Inhalt (nufmon70 D4): er liegt mit Fokus fest über dem Kopf, sein Fokus rollt nichts. Der
    Browser rechnet den Stil mit dem neuen Fokus, bevor er das Ziel ins Bild rollt. */
+/* `--ll-ort-weg`: Die Ortszeile der Lebenslinie weicht am Handy hinter den Kopf und kommt wieder, sobald
+   ein Fokus die Seite nach oben rollt (`lebenslinie/rahmen/useWeichen.ts`). Sonst ist es 0. */
 :root {
-  scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);
+  scroll-padding-block-start: calc(var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px));
 }
 /* Der klebende Seitenkopf zählt zur Rahmenhöhe (zjt7c073 D2/D6); steht der Fokus in ihm selbst,
    gilt nur die Kopfleiste darüber, sonst rollte jeder Tab durch die Seitenaktionen die Seite.
@@ -348,6 +350,7 @@ main:has([data-lfh='zaehltasten']) {
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
   .ll-rahmen-oben :focus,
+  .ll-ort[data-klebt] :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus
@@ -365,7 +368,7 @@ main:has([data-lfh='zaehltasten']) {
    beide Regeln über die Spezifität. */
 :root:has([data-lfh='etb-kopf-klebt']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
       var(--lfh-etb-spaltenkopf-hoehe, 0px)
   );
 }
@@ -380,7 +383,8 @@ main:has([data-lfh='zaehltasten']) {
    Fokusziel; die Ausnahme für den Fokus im Rahmen (darüber) schlägt diese Regel. */
 :root:has([data-lfh='ausgabe-kurzzeile']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) +
+      var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
   );
 }
 main:has([data-lfh='ausgabe-kurzzeile']) {

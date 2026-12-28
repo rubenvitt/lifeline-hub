@@ -13,7 +13,8 @@ import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
-import { istKeyFreigegeben, modulAusPfad } from '../../einsatz/modulRegistry';
+import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
+import { NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
@@ -29,6 +30,8 @@ import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
+import { KraefteGerippe } from '../kraefte/KraefteGerippe';
+import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
 import { Alarmzeile } from './Alarmzeile';
@@ -38,11 +41,17 @@ import { Einsatzmenue } from './Einsatzmenue';
 import { Kopf } from './Kopf';
 import { Modulblatt } from './Modulblatt';
 import { MehrAmHandy } from './MehrAmHandy';
-import { bereichVon, buildBereiche, NEUE_MODULE, type BereichKey } from './navigation';
+import {
+  bereichVon,
+  buildBereiche,
+  currentPunkt,
+  isNeueSeite,
+  type BereichKey,
+} from './navigation';
 import { Ortszeile } from './Ortszeile';
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
-import { useOpenAkte } from './PlatzContext';
+import { useIsPlatzStatt, useOpenAkte } from './PlatzContext';
 import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
@@ -50,10 +59,16 @@ import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand, type ZeitRoh } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
+import { isAmHandy } from './useWeichen';
 import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
+
+/** Bisher ist die Kräftetafel die einzige neue Seite. */
+const NEUER_RAHMEN: NeuerRahmen = {
+  gerippe: (ort) => (isNeueSeite(ort) ? <KraefteGerippe /> : null),
+};
 
 /**
  * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Zeitlinie,
@@ -64,14 +79,16 @@ import './Rahmen.css';
  * (`lebenslinie/AGENTS.md`). Dasselbe gilt für die alten Bänder.
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
-  const modul = modulAusPfad(useLocation().pathname);
+  const isNeu = isNeueSeite(useLocation());
   const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
-    <SeiteProvider isNeu={modul !== null && NEUE_MODULE.has(modul.key)}>
-      <EntwurfsDateienContext value={entwurfsDateien}>
-        <RahmenMitSeite einsatzId={einsatzId} />
-      </EntwurfsDateienContext>
-    </SeiteProvider>
+    <NeuerRahmenContext value={NEUER_RAHMEN}>
+      <SeiteProvider isNeu={isNeu}>
+        <EntwurfsDateienContext value={entwurfsDateien}>
+          <RahmenMitSeite einsatzId={einsatzId} />
+        </EntwurfsDateienContext>
+      </SeiteProvider>
+    </NeuerRahmenContext>
   );
 }
 
@@ -103,6 +120,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const kopf = useKlebenderKopf();
   const { blatt, toggle, close } = useBlaetter(rahmen);
   const openAkte = useOpenAkte();
+  const isPlatzStatt = useIsPlatzStatt();
   const [schreibStand, setSchreibStand] = useState<SchreibStand>('leer');
   const ablehnungen = useAblehnungen();
   const zeitRest = useRef<ZeitRoh | null>(null);
@@ -124,6 +142,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
     vorrat: isOhneVerbindung ? queryClient : null,
   });
   const aktuell = bereichVon(kern.bereich);
+  const punkt = currentPunkt(bereiche, modul);
   const offen = blatt?.art === 'module' ? (blatt.bereich ?? aktuell) : null;
   const isZeitlinienSeite = hasZeitlinie(pathname);
   const { isMitLinie, ort } = planeUnten({
@@ -139,6 +158,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
+  /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
+  const isPlatzHandy = isPlatzStatt && isAmHandy(viewport);
   const isEintragenOffen = blatt?.art === 'eintragen';
   const isStaendig = ort === 'reihe' && !isZu(modul?.key);
   // Am Tablet nimmt die Zeile den Platz der Linie. Ist er zu schmal oder fehlt er, geht ein Blatt auf.
@@ -185,191 +206,210 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   return (
     <EinsatzAnzeigeProvider einsatzId={einsatzId}>
       <QuittungProvider>
-        <TastenRuheContext value={hasText(schreibStand) && (isStaendig || isEintragenOffen)}>
-          <AlarmeProvider
-            einsatzId={einsatzId}
-            freigaben={freigaben}
-            onNavigate={openSache}
-            onBlatt={showAlarme}
-          >
-            <ErinnerungAnlegenProvider
+        <SchritteProvider einsatzId={einsatzId}>
+          <TastenRuheContext value={hasText(schreibStand) && (isStaendig || isEintragenOffen)}>
+            <AlarmeProvider
               einsatzId={einsatzId}
-              einsatz={einsatz}
               freigaben={freigaben}
+              onNavigate={openSache}
+              onBlatt={showAlarme}
             >
-              <div ref={rahmen} className="ll-rahmen">
-                <UebungsBand einsatz={einsatz} flach />
-                <div ref={kopf} className="ll-rahmen-oben">
-                  <Kopf
-                    einsatzId={einsatzId}
-                    kern={kern}
+              <ErinnerungAnlegenProvider
+                einsatzId={einsatzId}
+                einsatz={einsatz}
+                freigaben={freigaben}
+              >
+                <div ref={rahmen} className="ll-rahmen">
+                  <UebungsBand einsatz={einsatz} flach={isAmHandy(viewport) ? 'handy' : 'breit'} />
+                  <div ref={kopf} className="ll-rahmen-oben">
+                    <Kopf
+                      einsatzId={einsatzId}
+                      kern={kern}
+                      licht={licht}
+                      hand={hand}
+                      isHandy={istSchmal}
+                      offen={blatt?.art ?? null}
+                      onBlatt={toggle}
+                      eintragen={eintragen('kopf')}
+                    >
+                      {istRechner && <Bereiche ort="kopf" {...bereicheProps} />}
+                    </Kopf>
+                    <Alarmzeile licht={licht} hand={hand} isHandy={istSchmal} />
+                    <AnmeldungEndet ort="kopf" licht={licht} hand={hand} />
+                    {blatt?.art === 'umstaende' && (
+                      <Umstaende
+                        knopf={blatt.knopf}
+                        isAlteSeite={isAlteSeite}
+                        onSchliessen={close}
+                      />
+                    )}
+                    {blatt?.art === 'einsatz' && einsatz && (
+                      <Einsatzmenue
+                        knopf={blatt.knopf}
+                        licht={licht}
+                        hand={hand}
+                        einsatz={einsatz}
+                        modul={modul?.key ?? null}
+                        onNavigate={go}
+                        onSchliessen={close}
+                      />
+                    )}
+                    {blatt && offen && (
+                      <Modulblatt
+                        key={offen}
+                        knopf={blatt.knopf}
+                        licht={licht}
+                        hand={hand}
+                        bereiche={bereiche}
+                        form={!istSchmal ? 'alle' : isHandschuhAmHandy ? 'wahl' : 'einer'}
+                        start={offen}
+                        modul={punkt?.key ?? null}
+                        einrichtung={einrichtung}
+                        onHelferAlarm={darfHelfer ? () => setHasHelferAlarm(true) : undefined}
+                        onNavigate={go}
+                        onSchliessen={close}
+                      >
+                        {istSchmal && (
+                          <MehrAmHandy
+                            licht={licht}
+                            funktion={einsatz?.meine_funktion}
+                            onSuche={() => {
+                              const knopf = blatt.knopf.current;
+                              close();
+                              palette.oeffne(knopf);
+                            }}
+                            onUmstaende={() => toggle('umstaende', blatt.knopf.current!)}
+                            onSchliessen={close}
+                          />
+                        )}
+                      </Modulblatt>
+                    )}
+                  </div>
+                  {einsatz?.fuehrung?.offen && <FuehrungHinweisband einsatz={einsatz} />}
+                  {einsatz?.ios_push_hub_gesperrt?.length ? (
+                    <IosPushHubBand einsatz={einsatz} />
+                  ) : null}
+                  {einsatz && <HelferWartenBand einsatz={einsatz} />}
+                  <AnmeldungEndet ort="seite" licht={licht} hand={hand} />
+                  {ohneStand(freigabenQuery) && (
+                    <div className="ll ll-rahmen-freigaben" data-licht={licht} data-hand={hand}>
+                      <Zustandszeile zustand="nichtGeladen" text="Modulfreigaben" />
+                      <Taste onClick={() => void freigabenQuery.refetch()}>Erneut abrufen</Taste>
+                    </div>
+                  )}
+                  <SpiegelBand einsatz={einsatz} />
+                  <Ortszeile
                     licht={licht}
                     hand={hand}
-                    isHandy={istSchmal}
-                    offen={blatt?.art ?? null}
-                    onBlatt={toggle}
-                    eintragen={eintragen('kopf')}
-                  >
-                    {istRechner && <Bereiche ort="kopf" {...bereicheProps} />}
-                  </Kopf>
-                  <Alarmzeile licht={licht} hand={hand} isHandy={istSchmal} />
-                  <AnmeldungEndet ort="kopf" licht={licht} hand={hand} />
-                  {blatt?.art === 'umstaende' && (
-                    <Umstaende knopf={blatt.knopf} isAlteSeite={isAlteSeite} onSchliessen={close} />
-                  )}
-                  {blatt?.art === 'einsatz' && einsatz && (
-                    <Einsatzmenue
-                      knopf={blatt.knopf}
-                      licht={licht}
-                      hand={hand}
-                      einsatz={einsatz}
-                      modul={modul?.key ?? null}
-                      onNavigate={go}
-                      onSchliessen={close}
-                    />
-                  )}
-                  {blatt && offen && (
-                    <Modulblatt
-                      key={offen}
-                      knopf={blatt.knopf}
-                      licht={licht}
-                      hand={hand}
-                      bereiche={bereiche}
-                      form={!istSchmal ? 'alle' : isHandschuhAmHandy ? 'wahl' : 'einer'}
-                      start={offen}
-                      modul={modul?.key ?? null}
-                      einrichtung={einrichtung}
-                      onHelferAlarm={darfHelfer ? () => setHasHelferAlarm(true) : undefined}
-                      onNavigate={go}
-                      onSchliessen={close}
-                    >
-                      {istSchmal && (
-                        <MehrAmHandy
-                          licht={licht}
-                          funktion={einsatz?.meine_funktion}
-                          onSuche={() => {
-                            const knopf = blatt.knopf.current;
-                            close();
-                            palette.oeffne(knopf);
-                          }}
-                          onUmstaende={() => toggle('umstaende', blatt.knopf.current!)}
-                          onSchliessen={close}
-                        />
-                      )}
-                    </Modulblatt>
-                  )}
-                </div>
-                {einsatz?.fuehrung?.offen && <FuehrungHinweisband einsatz={einsatz} />}
-                {einsatz?.ios_push_hub_gesperrt?.length ? (
-                  <IosPushHubBand einsatz={einsatz} />
-                ) : null}
-                {einsatz && <HelferWartenBand einsatz={einsatz} />}
-                <AnmeldungEndet ort="seite" licht={licht} hand={hand} />
-                {ohneStand(freigabenQuery) && (
-                  <div className="ll ll-rahmen-freigaben" data-licht={licht} data-hand={hand}>
-                    <Zustandszeile zustand="nichtGeladen" text="Modulfreigaben" />
-                    <Taste onClick={() => void freigabenQuery.refetch()}>Erneut abrufen</Taste>
-                  </div>
-                )}
-                <SpiegelBand einsatz={einsatz} />
-                <Ortszeile
-                  licht={licht}
-                  hand={hand}
-                  bereiche={bereiche}
-                  aktuell={aktuell}
-                  modul={modul && { key: modul.key, text: modul.label }}
-                  isBlattOffen={offen !== null}
-                  onBlatt={toggleModule}
-                  onNavigate={go}
-                  einrichtung={einrichtung}
-                />
-                <main {...sprungzielInhalt} className="ll-rahmen-inhalt">
-                  {!isAlteSeite && (
-                    <div className="ll ll-rahmen-grund" data-licht={licht} data-hand={hand} />
-                  )}
-                  <EinsatzInhalt einsatzId={einsatzId} kern={kern} nachSeite={<SeitenAnkunft />} />
-                  {blatt?.art === 'alarme' && (
-                    <AlarmPlatz
+                    bereiche={bereiche}
+                    aktuell={aktuell}
+                    modul={punkt}
+                    isBlattOffen={offen !== null}
+                    onBlatt={toggleModule}
+                    onNavigate={go}
+                    einrichtung={einrichtung}
+                  />
+                  <main {...sprungzielInhalt} className="ll-rahmen-inhalt">
+                    {!isAlteSeite && (
+                      <div className="ll ll-rahmen-grund" data-licht={licht} data-hand={hand} />
+                    )}
+                    <EinsatzInhalt
                       einsatzId={einsatzId}
-                      einsatz={einsatz}
-                      knopf={blatt.knopf}
-                      licht={licht}
-                      hand={hand}
-                      onNavigate={openSache}
-                      onSchliessen={close}
+                      kern={kern}
+                      nachSeite={<SeitenAnkunft />}
                     />
-                  )}
-                </main>
-                <Unten
-                  licht={licht}
-                  hand={hand}
-                  platz={hasReihe ? 'reihe' : isMitLinie ? 'linie' : 'eigen'}
-                >
-                  {isMitLinie && !(isReiheStattLinie && isEintragenOffen) && (
-                    <Zeitlinie
-                      einsatz={einsatz}
-                      freigaben={freigaben}
-                      isGescheitert={ohneStand(freigabenQuery)}
-                      isHandy={istSchmal}
-                      licht={licht}
-                      hand={hand}
-                      blatt={blatt}
-                      onBlatt={toggle}
-                      onNavigate={openSache}
-                      onSchliessen={close}
-                    />
-                  )}
-                  {eintragen('linie')}
-                  {einsatz && ort && (
-                    <Schreibzeile
-                      einsatz={einsatz}
-                      ablehnungen={ablehnungen}
-                      zeitRest={zeitRest}
-                      form={hasReihe ? 'reihe' : 'blatt'}
-                      isStaendig={isStaendig}
-                      knopf={isEintragenOffen ? blatt.knopf : null}
-                      licht={licht}
-                      hand={hand}
-                      onStand={setSchreibStand}
-                      onSchliessen={close}
-                    />
-                  )}
-                  {eintragen('reihe')}
-                  {istRechner ? null : isHandschuhAmHandy ? (
-                    <BereicheAmHandschuh
-                      ueberblick={
-                        ueberblick && !ueberblick.gesperrt
-                          ? { pfad: ueberblick.pfad, isAktuell: modul?.key === 'ueberblick' }
-                          : null
-                      }
-                      bereiche={bereiche}
-                      aktuell={aktuell}
-                      isOffen={offen !== null}
-                      onNavigate={(pfad) => go(pfad, 'ueberblick')}
-                      onBlatt={toggleModule}
-                    >
-                      {eintragen('leiste')}
-                    </BereicheAmHandschuh>
-                  ) : (
-                    <>
-                      <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
-                      {eintragen('leiste')}
-                    </>
-                  )}
-                </Unten>
-              </div>
-              {einsatz && <HelferAlarmLinkAuftrag einsatz={einsatz} />}
-              {/* Am Rahmen, nicht im Blatt: Schließt das Blatt, bleibt der Dialog. */}
-              {darfHelfer && (
-                <HelferAlarmDialog
-                  einsatzId={einsatzId}
-                  offen={hasHelferAlarm}
-                  onSchliessen={() => setHasHelferAlarm(false)}
-                />
-              )}
-            </ErinnerungAnlegenProvider>
-          </AlarmeProvider>
-        </TastenRuheContext>
+                    {blatt?.art === 'alarme' && (
+                      <AlarmPlatz
+                        einsatzId={einsatzId}
+                        einsatz={einsatz}
+                        knopf={blatt.knopf}
+                        licht={licht}
+                        hand={hand}
+                        onNavigate={openSache}
+                        onSchliessen={close}
+                      />
+                    )}
+                  </main>
+                  <Unten
+                    licht={licht}
+                    hand={hand}
+                    platz={
+                      isPlatzHandy && !isEintragenOffen
+                        ? 'eigen'
+                        : hasReihe
+                          ? 'reihe'
+                          : isMitLinie
+                            ? 'linie'
+                            : 'eigen'
+                    }
+                    onOeffnen={openSache}
+                  >
+                    {isMitLinie && !(isReiheStattLinie && isEintragenOffen) && (
+                      <Zeitlinie
+                        einsatz={einsatz}
+                        freigaben={freigaben}
+                        isGescheitert={ohneStand(freigabenQuery)}
+                        isHandy={istSchmal}
+                        licht={licht}
+                        hand={hand}
+                        blatt={blatt}
+                        onBlatt={toggle}
+                        onNavigate={openSache}
+                        onSchliessen={close}
+                      />
+                    )}
+                    {eintragen('linie')}
+                    {einsatz && ort && (
+                      <Schreibzeile
+                        einsatz={einsatz}
+                        ablehnungen={ablehnungen}
+                        zeitRest={zeitRest}
+                        form={hasReihe ? 'reihe' : 'blatt'}
+                        isStaendig={isStaendig}
+                        knopf={isEintragenOffen ? blatt.knopf : null}
+                        licht={licht}
+                        hand={hand}
+                        onStand={setSchreibStand}
+                        onSchliessen={close}
+                      />
+                    )}
+                    {eintragen('reihe')}
+                    {istRechner ? null : isHandschuhAmHandy ? (
+                      <BereicheAmHandschuh
+                        ueberblick={
+                          ueberblick && !ueberblick.gesperrt
+                            ? { pfad: ueberblick.pfad, isAktuell: modul?.key === 'ueberblick' }
+                            : null
+                        }
+                        bereiche={bereiche}
+                        aktuell={aktuell}
+                        isOffen={offen !== null}
+                        onNavigate={(pfad) => go(pfad, 'ueberblick')}
+                        onBlatt={toggleModule}
+                      >
+                        {eintragen('leiste')}
+                      </BereicheAmHandschuh>
+                    ) : (
+                      <>
+                        <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
+                        {eintragen('leiste')}
+                      </>
+                    )}
+                  </Unten>
+                </div>
+                {einsatz && <HelferAlarmLinkAuftrag einsatz={einsatz} />}
+                {/* Am Rahmen, nicht im Blatt: Schließt das Blatt, bleibt der Dialog. */}
+                {darfHelfer && (
+                  <HelferAlarmDialog
+                    einsatzId={einsatzId}
+                    offen={hasHelferAlarm}
+                    onSchliessen={() => setHasHelferAlarm(false)}
+                  />
+                )}
+              </ErinnerungAnlegenProvider>
+            </AlarmeProvider>
+          </TastenRuheContext>
+        </SchritteProvider>
       </QuittungProvider>
     </EinsatzAnzeigeProvider>
   );

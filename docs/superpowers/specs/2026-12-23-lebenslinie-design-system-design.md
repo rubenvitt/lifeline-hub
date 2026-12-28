@@ -233,7 +233,7 @@ Gilt vor `ansichten/`, `regeln/` und `bausteine.md`.
 | Sperre nach dem Druck 400 ms, 1 s, 2 s | 400 ms; 2 s nur, wo dieselbe Taste danach etwas anderes bedeutet |
 | Aufnahme: „und nächster“ als zweite Taste (13) | eine Taste; das Formular leert sich und bleibt offen |
 | Ziele nur per Ziehen | Antippen, „Verschieben“, Ziel antippen ist der erste Weg, Ziehen der zweite |
-| Fragenreihe rollt am Handy quer (09) | bricht um; ab vier Fragen zwei und „Alle Fragen“ |
+| Fragenreihe rollt am Handy quer (09) | bricht um; ab vier Fragen zwei und „Alle Fragen“. Nachtrag 28.12.2026: gebaut ist am Handy nur Suche und „Alle Fragen“, denn Fälliges steht schon oben unter „Offen“ |
 | Mahlzeit läuft (Gelb), Ausfall Status 6 (Rot), Sprechwunsch (Gelb) | Mahlzeit farblos, Ausfall und unterbesetzt gelb, Sprechwunsch rot. Siehe Frage 2 |
 | Wahl gilt sofort (Regelpaket B) oder mit „Übernehmen“ (Regelpaket D) | sofort mit Zurücknehmen; zwei Griffe nur, wenn andere benachrichtigt werden, Regel 14 |
 | Alarm nach „Gesehen“ umrandet (15) | nein, erst wenn jemand übernimmt, Regel 22 |

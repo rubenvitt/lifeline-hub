@@ -5,6 +5,22 @@ import type { FeldVermerk } from '../api/types';
 import { vermerkKurz } from './feldVermerk';
 import { OFFEN_LASSEN } from './InlineAngabe';
 
+/** Was inzwischen gilt, wenn ein anderer die Angabe geändert hat. */
+export interface FremderWert {
+  /** Name der Angabe, wie die Zeile ihn zeigt. */
+  etikett: string;
+  /** In Wire-Form: der Altwert, mit dem ein zweiter Versuch genau diesen Stand ersetzt. */
+  wert: unknown;
+  /** Lesbar; `null` heißt ohne Angabe. */
+  anzeige: string | null;
+  vermerk?: FeldVermerk;
+}
+
+type KonfliktEntscheidung = 'uebernehmen' | 'verwerfen' | 'offen';
+export type KonfliktFrage = (
+  fremd: FremderWert,
+) => KonfliktEntscheidung | Promise<KonfliktEntscheidung>;
+
 /**
  * Der eine Ablauf „Zwischenzeitlich geändert“ für eine Einzelangabe (LLH-1831, Change
  * `nvhnqynd-konflikt-und-aenderungsvermerk`, design.md D6; Spec `formularseiten`, „Einheitlicher
@@ -46,6 +62,12 @@ export interface FeldKonfliktAuftrag<W, D> {
   leer?: (wert: W) => boolean;
   /** Wertgleichheit in Wire-Form. Vorgabe: Vergleich der JSON-Form (auch für Listen). */
   gleich?: (a: W, b: W) => boolean;
+  /**
+   * Stellt die Rückfrage an anderer Stelle als im Fenster, etwa als Zeile in der Akte. Antwortet sie
+   * gleich mit `offen`, endet der Ablauf ohne zu speichern, und „Trotzdem“ ist ein neuer Versuch mit
+   * dem fremden Wert als Altwert.
+   */
+  frage?: KonfliktFrage;
 }
 
 /** Rückgabe nach „Verwerfen und neu laden“: nichts gesendet, die Angabe schließt (keine Meldung). */
@@ -58,6 +80,35 @@ const vorgabeLeer = (w: unknown) => w == null || w === '' || (Array.isArray(w) &
 export function useFeldKonflikt() {
   const { modal } = App.useApp();
   const { zeitKurz } = useAnzeigeKonventionen();
+
+  const askImFenster = ({ etikett, anzeige, vermerk }: FremderWert) => {
+    const wer = vermerk ? ` (${vermerkKurz(vermerk, zeitKurz)})` : '';
+    return new Promise<KonfliktEntscheidung>((fertig) => {
+      const rueckfrage = modal.confirm({
+        title: 'Zwischenzeitlich geändert',
+        content: `${etikett} inzwischen: ${anzeige === null ? 'ohne Angabe' : `„${anzeige}“`}${wer}`,
+        okText: 'Meine Änderung übernehmen',
+        okButtonProps: { danger: true },
+        onOk: () => fertig('uebernehmen'),
+        // Escape und Schließen entscheiden nichts. Darum ist „Verwerfen“ ein eigener Knopf
+        // statt antds Abbrechen (das auch Escape auslöst).
+        onCancel: () => fertig('offen'),
+        footer: (_, { OkBtn }) => (
+          <>
+            <Button
+              onClick={() => {
+                fertig('verwerfen');
+                rueckfrage.destroy();
+              }}
+            >
+              Verwerfen und neu laden
+            </Button>
+            <OkBtn />
+          </>
+        ),
+      });
+    });
+  };
 
   return async function speichereMitKonflikt<W, D>(
     a: FeldKonfliktAuftrag<W, D>,
@@ -85,33 +136,11 @@ export function useFeldKonflikt() {
       if (!stand || gleich(stand.wert, a.erwartet)) throw e;
       const { wert, vermerk, anzeige } = stand;
       if (a.gewuenscht !== undefined && gleich(wert, a.gewuenscht)) return;
-      const wer = vermerk ? ` (${vermerkKurz(vermerk, zeitKurz)})` : '';
-      const entscheidung = await new Promise<'uebernehmen' | 'verwerfen' | 'offen'>((fertig) => {
-        const rueckfrage = modal.confirm({
-          title: 'Zwischenzeitlich geändert',
-          content: `${a.etikett} inzwischen: ${
-            leer(wert) ? 'ohne Angabe' : `„${anzeige ?? a.text(wert)}“`
-          }${wer}`,
-          okText: 'Meine Änderung übernehmen',
-          okButtonProps: { danger: true },
-          onOk: () => fertig('uebernehmen'),
-          // Escape und Schließen entscheiden nichts. Darum ist „Verwerfen“ ein eigener Knopf
-          // statt antds Abbrechen (das auch Escape auslöst).
-          onCancel: () => fertig('offen'),
-          footer: (_, { OkBtn }) => (
-            <>
-              <Button
-                onClick={() => {
-                  fertig('verwerfen');
-                  rueckfrage.destroy();
-                }}
-              >
-                Verwerfen und neu laden
-              </Button>
-              <OkBtn />
-            </>
-          ),
-        });
+      const entscheidung = await (a.frage ?? askImFenster)({
+        etikett: a.etikett,
+        wert,
+        anzeige: leer(wert) ? null : (anzeige ?? a.text(wert)),
+        vermerk,
       });
       if (entscheidung === 'offen') return OFFEN_LASSEN;
       if (entscheidung === 'verwerfen') return VERWORFEN;

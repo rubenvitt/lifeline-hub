@@ -306,18 +306,20 @@ for (const fall of [
   TABLET,
   { ...TABLET, name: 'Tablet, klein', width: 1024, height: 768 },
 ])
-  test(`was fehlt, steht neben jedem nächsten Termin: ${fall.name}`, async ({ page }) => {
-    let naechste = 60;
-    await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
-      const r = await route.fetch();
-      const einsatz = { ...(await r.json()), naechste_lagebesprechung_at: wireAb(naechste) };
-      await route.fulfill({ response: r, json: einsatz });
-    });
-    for (const quelle of ['tasks', 'reminders'])
-      await page.route(`**/api/incidents/${einsatzId}/${quelle}*`, (route) =>
-        route.fulfill({ status: 403, json: { error: 'Keine Freigabe' } }),
-      );
-    for (naechste of [60, 180, 300, 45 * 60]) {
+  // Je Termin ein eigener Test: Zusammen luden sie die Seite viermal und liefen an die Zeitgrenze.
+  for (const naechste of [60, 180, 300, 45 * 60])
+    test(`was fehlt, steht neben jedem nächsten Termin: ${fall.name}, in ${naechste} min`, async ({
+      page,
+    }) => {
+      await page.route(`**/api/incidents/${einsatzId}`, async (route) => {
+        const r = await route.fetch();
+        const einsatz = { ...(await r.json()), naechste_lagebesprechung_at: wireAb(naechste) };
+        await route.fulfill({ response: r, json: einsatz });
+      });
+      for (const quelle of ['tasks', 'reminders'])
+        await page.route(`**/api/incidents/${einsatzId}/${quelle}*`, (route) =>
+          route.fulfill({ status: 403, json: { error: 'Keine Freigabe' } }),
+        );
       await openMitLinie(page, 'einsatzdaten', fall);
       await expect(linie(page).locator('.ll-marke-wort')).toContainText('Lagebesprechung');
       const hinweis = linie(page).locator('g.ll-zeitlinie-hinweis');
@@ -325,8 +327,7 @@ for (const fall of [
         /^(Nicht freigegeben: Aufträge, Erinnerungen\.|unvollständig)$/,
       );
       await checkTexte(page, fall.width);
-    }
-  });
+    });
 
 for (const { hasPlatz, ...fall } of [
   { ...RECHNER, hasPlatz: true },

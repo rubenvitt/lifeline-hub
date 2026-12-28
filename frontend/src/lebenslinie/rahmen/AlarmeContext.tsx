@@ -2,7 +2,10 @@ import { createContext, use, useEffect, useEffectEvent, type ReactNode } from 'r
 import { useAlarmZone, type ZonenEintrag } from '../../alarm/alarmZoneSpeicher';
 import { EINGAENGE_OEFFNEN_EVENT } from '../../alarm/eingaenge';
 import { useAlarmBetrieb } from '../../alarm/useAlarmBetrieb';
-import { useVerlaufAbgleich } from '../../alarm/useBenachrichtigungVerlauf';
+import {
+  useBenachrichtigungVerlauf,
+  useVerlaufAbgleich,
+} from '../../alarm/useBenachrichtigungVerlauf';
 import type { ModulFreigaben } from '../../api/types';
 import { useWarnsperre } from '../../theme/ThemeModeProvider';
 import { useAlarme, useAlarmHandlungen, type Alarm, type Alarme } from './useAlarme';
@@ -11,7 +14,7 @@ type Betrieb = ReturnType<typeof useAlarmBetrieb>;
 
 export interface AlarmeImRahmen
   extends Alarme, Pick<Betrieb, 'ton' | 'desktop'>, ReturnType<typeof useAlarmHandlungen> {
-  /** Hinweise der Organisation. Sie stehen nur in diesem Tab und zählen zu den Eingängen. */
+  /** Hinweise der Organisation, die der Verlauf nicht kennt. Sie zählen zu den Eingängen. */
   hinweise: readonly ZonenEintrag[];
   /** Zur Sache; das gilt als gesehen. */
   open: (alarm: Alarm) => void;
@@ -56,8 +59,13 @@ export function AlarmeProvider({
   useVerlaufAbgleich(einsatzId);
   const alarme = useAlarme(einsatzId, freigaben);
   const handlungen = useAlarmHandlungen(einsatzId);
+  // „Aufgenommen in …“ gehört zur Organisation und zu diesem Einsatz, steht also auch im Verlauf.
+  const imVerlauf = new Set(useBenachrichtigungVerlauf(einsatzId).data?.eintraege.map((n) => n.id));
   const hinweise = useAlarmZone().eintraege.filter(
-    (e) => e.stufe !== 'alarm' && e.einsatzId === einsatzId,
+    (e) =>
+      e.stufe !== 'alarm' &&
+      e.einsatzId === einsatzId &&
+      !(e.benachrichtigungId !== undefined && imVerlauf.has(e.benachrichtigungId)),
   );
   useWarnsperre(alarme.zahl > 0);
 

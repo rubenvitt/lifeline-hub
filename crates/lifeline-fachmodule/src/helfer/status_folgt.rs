@@ -17,6 +17,7 @@
 
 use crate::app_zustand::AppState;
 use crate::error::AppError;
+use crate::feld_cas::ExpectedValues;
 use sqlx::SqlitePool;
 
 /// Wohin der Status geht.
@@ -152,6 +153,7 @@ async fn folgen_streng(
                         einsatz_id,
                         eid,
                         Some(sid),
+                        &ExpectedValues::new(),
                         benutzer_id,
                     )
                     .await?;
@@ -321,6 +323,7 @@ pub async fn frei_melden(
                         einsatz_id,
                         eid,
                         Some(sid),
+                        &ExpectedValues::new(),
                         benutzer_id,
                     )
                     .await

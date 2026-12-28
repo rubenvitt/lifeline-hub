@@ -205,7 +205,7 @@ describe('Wahl', () => {
           fragen={[{ key: 'frei', text: 'frei', zahl: 3 }]}
           aktiv="frei"
           onFrage={vi.fn()}
-          suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+          suche={{ wert: '', onWert: vi.fn() }}
         />
       </LebenslinieWurzel>,
     );

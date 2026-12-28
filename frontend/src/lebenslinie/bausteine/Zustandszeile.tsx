@@ -2,7 +2,8 @@ import { IconSchloss } from '../../icons';
 import { Stand } from './Stand';
 import './Zustandszeile.css';
 
-type Zustand = 'laedt' | 'leer' | 'gefiltertLeer' | 'nichtGeladen' | 'keineFreigabe' | 'alt';
+type Zustand =
+  'laedt' | 'geladen' | 'leer' | 'gefiltertLeer' | 'nichtGeladen' | 'keineFreigabe' | 'alt';
 
 interface ZustandszeileProps {
   zustand: Zustand;
@@ -13,6 +14,8 @@ interface ZustandszeileProps {
 /** Das Wort je Zustand. Es steht hier und nicht beim Aufrufer, damit keine Seite sie vermischt. */
 const WORT: Record<Zustand, string> = {
   laedt: 'lädt',
+  // Nur nach „Noch einmal laden“, wo die Zeile stehen bleibt, damit nichts rückt.
+  geladen: 'geladen',
   leer: 'keine',
   gefiltertLeer: 'keine Treffer',
   nichtGeladen: 'nicht geladen',

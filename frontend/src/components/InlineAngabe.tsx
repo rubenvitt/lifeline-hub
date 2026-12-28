@@ -26,15 +26,8 @@ import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { FeldVermerk } from '../api/types';
 import { vermerkKurz } from './feldVermerk';
 import { PraesenzZeile } from './FeldVermerkAnzeige';
-import { useOhneVerbindung } from '../offline/verbindung';
-import {
-  beendePraesenz,
-  meldePraesenz,
-  PRAESENZ_TAKT_MS,
-  praesenzSatz,
-  usePraesenzAnderer,
-  type PraesenzSchluessel,
-} from '../live/praesenz';
+import { praesenzSatz, usePraesenzAnderer, type PraesenzSchluessel } from '../live/praesenz';
+import { usePraesenzMelden } from '../live/usePraesenzMelden';
 
 /**
  * Inline bearbeitbare Angabe mit BELIEBIGER Eingabe (LFH-472) — Text, Textfeld, Zahl, Auswahl,
@@ -578,33 +571,8 @@ export function InlineAngabe<T>({
     [],
   );
 
-  // Präsenz (LLH-1946, Entwurf D5): Lebenszeichen solange offen, Ende beim Schließen, Aushängen und
-  // Verlassen der Seite (`keepalive`). Der Schlüssel als Text, damit ein neues Objekt gleichen
-  // Inhalts den Takt nicht neu startet.
-  const ohneNetz = useOhneVerbindung();
-  const praesenzText = praesenz ? JSON.stringify(praesenz) : null;
-  useEffect(() => {
-    if (!bearbeitet || praesenzText === null || ohneNetz) return;
-    const s = JSON.parse(praesenzText) as PraesenzSchluessel;
-    // Lehnt der Server die Meldung ab (412, 403, 404), hört der Takt auf (Entwurf D5).
-    const melden = () =>
-      void meldePraesenz(s).then((weiter) => {
-        if (!weiter) window.clearInterval(takt);
-      });
-    const takt = window.setInterval(melden, PRAESENZ_TAKT_MS);
-    melden();
-    let beendet = false;
-    const verlassen = () => {
-      beendet = true;
-      beendePraesenz(s, true);
-    };
-    window.addEventListener('pagehide', verlassen);
-    return () => {
-      window.clearInterval(takt);
-      window.removeEventListener('pagehide', verlassen);
-      if (!beendet) beendePraesenz(s);
-    };
-  }, [bearbeitet, praesenzText, ohneNetz]);
+  // Präsenz (LLH-1946, Entwurf D5): Lebenszeichen solange offen.
+  usePraesenzMelden(praesenz, bearbeitet);
   const praesenzId = useId();
   const praesenzZeile = <PraesenzZeile id={praesenzId} praesenz={praesenz} />;
   const { andere: praesenzAndere, eigenesKonto: praesenzEigenesKonto } =

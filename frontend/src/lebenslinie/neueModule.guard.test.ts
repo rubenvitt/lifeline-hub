@@ -60,6 +60,13 @@ function findNeueModule(dateien: Record<string, string>): Set<string> {
   };
   const neue = new Set(Object.keys(dateien).filter(isNeueSeite));
   if (neue.size === 0) return new Set();
+  // Fast jedes Modul erreicht dieselben Dateien: jede nur einmal zerlegen.
+  const gelesen = new Map<string, Set<string>>();
+  const readZiele = (pfad: string) => {
+    const ziele = gelesen.get(pfad) ?? readDatei(dateien, pfad).ziele;
+    gelesen.set(pfad, ziele);
+    return ziele;
+  };
 
   const module = new Set<string>();
   for (const { modul, datei } of readRouten(dateien)) {
@@ -67,7 +74,7 @@ function findNeueModule(dateien: Record<string, string>): Set<string> {
     const besucht = new Set(offen);
     for (let pfad = offen.pop(); pfad; pfad = offen.pop()) {
       if (neue.has(pfad)) module.add(modul);
-      for (const ziel of readDatei(dateien, pfad).ziele)
+      for (const ziel of readZiele(pfad))
         if (!besucht.has(ziel) && !ziel.startsWith(BAUSTEINE)) {
           besucht.add(ziel);
           offen.push(ziel);

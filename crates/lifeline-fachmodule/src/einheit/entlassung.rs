@@ -15,8 +15,11 @@
 //! Einheit wird nicht reaktiviert“ (LLH-1079), nur für dieses Entlassen. Sie nimmt die Einheiten
 //! von oben nach unten wieder auf, dann Fahrzeuge → Material → Personal je über die Rücknahme der
 //! Einzelroute, damit Führung, Sitz auf dem Fahrzeug und Beladung zurückkommen. Was davon nicht
-//! geht, steht in `ausgelassen`; der Rest kommt trotzdem zurück. Bereitstellungsraum, laufende
-//! Schicht, gekoppelte Geräte und Skizzenbezüge kommen nicht zurück und stehen dann ebenso dort.
+//! geht, steht in `ausgelassen`; der Rest kommt trotzdem zurück. Auch die Schicht, die genau dieses
+//! Entlassen beendet hat, läuft wieder, an jeder Einheit des Teilbaums: Sonst erwartete niemand
+//! mehr eine Rückmeldung von ihr (`meldung::rueckmeldung`). Bereitstellungsraum, Einträge als
+//! ablösende Einheit, gekoppelte Geräte und Skizzenbezüge kommen nicht zurück und stehen dann
+//! ebenso dort.
 
 use crate::entlassung::{RuecknahmeAusgelassen, VorzustandTabelle};
 use crate::error::AppError;
@@ -133,9 +136,9 @@ pub struct EinheitEntlassungVorzustand {
     /// Eine Einheit hat einen Bereitstellungsraum verlassen.
     #[serde(default)]
     pub br: bool,
-    /// Eine laufende Schicht endete (oder ein Verweis der Ablösung wurde geleert).
+    /// Eine Einheit war als ablösende eingetragen.
     #[serde(default)]
-    pub schicht: bool,
+    pub abloeser: bool,
     /// Gekoppelte Geräte einer Einheit wurden widerrufen.
     #[serde(default)]
     pub geraete: bool,
@@ -478,7 +481,7 @@ pub async fn entlassen_tx(
         )
         .await?;
         vorzustand.br |= a.br.is_some();
-        vorzustand.schicht |= a.abloesung;
+        vorzustand.abloeser |= a.is_abloeser_entfernt;
         vorzustand.geraete |= !a.geraete.is_empty();
         ergebnis.aufgeloest.push((*id, a));
     }
@@ -562,6 +565,8 @@ pub struct Ruecknahme {
     pub name: String,
     /// Wieder aufgenommene Einheiten, Wurzel zuerst.
     pub einheiten: Vec<i64>,
+    /// Mindestens eine Schicht läuft wieder.
+    pub is_schicht_wieder_offen: bool,
     pub fahrzeuge: Vec<(i64, crate::fahrzeug::disposition_repo::Ruecknahme)>,
     pub material: Vec<(i64, crate::material::disposition_repo::Ruecknahme)>,
     pub personal: Vec<(i64, crate::personal::ruecknahme::Ruecknahme)>,
@@ -687,7 +692,17 @@ pub async fn zuruecknehmen_tx(
         ..Ruecknahme::default()
     };
     for (i, e) in v.einheiten.iter().enumerate() {
-        reaktiviere_einheit_tx(conn, einsatz_id, e, i == 0, benutzer_id, &v, &mut ergebnis).await?;
+        reaktiviere_einheit_tx(
+            conn,
+            einsatz_id,
+            e,
+            i == 0,
+            benutzer_id,
+            jetzt,
+            &v,
+            &mut ergebnis,
+        )
+        .await?;
     }
 
     // Fahrzeuge zuerst: Personen setzen sich auf sie, Material wird auf sie geladen.
@@ -880,7 +895,11 @@ pub async fn zuruecknehmen_tx(
 
     for (betroffen, bezeichnung, grund) in [
         (v.br, "Bereitstellungsraum", "bleibt verlassen"),
-        (v.schicht, "laufende Schicht", "bleibt beendet"),
+        (
+            v.abloeser,
+            "Eintrag als ablösende Einheit",
+            "bleibt entfernt",
+        ),
         (v.geraete, "gekoppelte Geräte", "bleiben widerrufen"),
         (v.skizze, "Fernmeldeskizze", "Bezüge bleiben gelöst"),
     ] {
@@ -929,15 +948,18 @@ async fn savepoint_ende_tx(conn: &mut SqliteConnection, behalten: bool) -> Resul
 
 /// Nimmt eine Einheit des Teilbaums wieder auf: aktiv, ohne festgehaltene letzte Besetzung, an
 /// ihrer Über-Einheit, mit ihren Sprechgruppen; die Entlassung in ihrer Zeitachse wird mit
-/// [`crate::entlassung::GRUND_RUECKNAHME`] gestrichen. Eine Einheit, die nicht mehr mit diesem
-/// Zeitpunkt aufgelöst ist, bleibt, wie sie ist, und steht in `ausgelassen`. Hängt die Wurzel an
-/// einer inzwischen aufgelösten Über-Einheit, kommt sie ohne Über-Einheit zurück.
+/// [`crate::entlassung::GRUND_RUECKNAHME`] gestrichen, und ihre dabei beendete Schicht läuft
+/// wieder. Eine Einheit, die nicht mehr mit diesem Zeitpunkt aufgelöst ist, bleibt, wie sie ist,
+/// und steht in `ausgelassen`. Hängt die Wurzel an einer inzwischen aufgelösten Über-Einheit, kommt
+/// sie ohne Über-Einheit zurück.
+#[allow(clippy::too_many_arguments)]
 async fn reaktiviere_einheit_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     e: &EinheitVorzustand,
     ist_wurzel: bool,
     benutzer_id: i64,
+    jetzt: &str,
     v: &EinheitEntlassungVorzustand,
     ergebnis: &mut Ruecknahme,
 ) -> Result<(), AppError> {
@@ -1068,6 +1090,16 @@ async fn reaktiviere_einheit_tx(
             x => x,
         })?;
     }
+    // Nach dem Streichen: Erst ohne Entlassung ist ihre Periode wieder offen.
+    ergebnis.is_schicht_wieder_offen |= crate::abloesung::repo::reopen_nach_aufloesung_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        e.id,
+        &v.entlassen_at,
+        jetzt,
+    )
+    .await?;
     ergebnis.einheiten.push(e.id);
     Ok(())
 }

@@ -1232,7 +1232,10 @@ export function einheitenPfad(einsatzId: number, opts: { einheit?: number } = {}
 export function einheitDetailPfad(
   einsatzId: number,
   einheitId: number,
-  opts: { feld?: EinheitFeld; mittel?: string } = {},
+  opts: {
+    feld?: EinheitFeld;
+    mittel?: string;
+  } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`, {
     feld: opts.feld,

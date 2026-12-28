@@ -19,6 +19,8 @@ interface WahlProps<T> {
    * gehört sie in eine `Angabe`.
    */
   ohneEntwurf?: boolean;
+  /** Was sie bewirkt. Steht vor den Möglichkeiten: Sie gilt schon mit dem Antippen. */
+  folge?: string;
   /** `id` eines Satzes neben der Wahl, der zu ihr gehört. */
   hinweis?: string;
   /**
@@ -26,8 +28,11 @@ interface WahlProps<T> {
    * Speichertaste (`laeuftText`), damit nichts rückt; hier nennt es nur das Vorlesen.
    */
   laeuft?: boolean;
-  /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
-  optionen: readonly { wert: T; text: string; gesperrt?: string }[];
+  /**
+   * `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit, `zusatz` steht in ihrer Taste und
+   * gehört nicht zum Namen. Jeder `text` kommt einmal vor.
+   */
+  optionen: readonly { wert: T; text: string; zusatz?: string; gesperrt?: string }[];
   onWahl: (wert: T) => void;
 }
 
@@ -42,6 +47,7 @@ export function Wahl<T>({
   wert,
   erneutWaehlbar,
   ohneEntwurf,
+  folge,
   hinweis,
   laeuft,
   optionen,
@@ -82,11 +88,16 @@ export function Wahl<T>({
       <span id={`${id}-name`} className="ll-wahl-name">
         {name}
       </span>
+      {folge && (
+        <span id={`${id}-folge`} className="ll-wahl-folge">
+          {folge}
+        </span>
+      )}
       <div
         className="ll-wahl-reihe"
         role="radiogroup"
         aria-labelledby={`${id}-name`}
-        aria-describedby={hinweis}
+        aria-describedby={[folge && `${id}-folge`, hinweis].filter(Boolean).join(' ') || undefined}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setFokus(null);
         }}
@@ -106,8 +117,14 @@ export function Wahl<T>({
               className="ll-wahl-taste ll-waehlbar"
               aria-checked={i === gewaehlt}
               aria-disabled={laeuft || option.gesperrt ? true : undefined}
+              aria-labelledby={option.zusatz ? `${id}-text-${i}` : undefined}
               aria-describedby={
-                option.gesperrt ? `${id}-grund-${i}` : laeuft ? `${id}-laeuft` : undefined
+                [
+                  option.zusatz && `${id}-zusatz-${i}`,
+                  option.gesperrt ? `${id}-grund-${i}` : laeuft && `${id}-laeuft`,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
               }
               tabIndex={i === halt ? 0 : -1}
               onFocus={() => setFokus(i)}
@@ -115,7 +132,16 @@ export function Wahl<T>({
               onClick={() => choose(option)}
             >
               {option.gesperrt && <IconSchloss />}
-              {option.text}
+              {option.zusatz ? (
+                <>
+                  <span id={`${id}-text-${i}`}>{option.text}</span>
+                  <span id={`${id}-zusatz-${i}`} className="ll-wahl-zusatz">
+                    {option.zusatz}
+                  </span>
+                </>
+              ) : (
+                option.text
+              )}
             </button>
             {option.gesperrt && <span id={`${id}-grund-${i}`}>{option.gesperrt}</span>}
           </span>

@@ -8613,6 +8613,7 @@
           "id",
           "einsatz_id",
           "ist_adhoc",
+          "ausser_dienst",
           "funkrufname",
           "ortung_gekoppelt",
           "disponiert_at",
@@ -8626,6 +8627,10 @@
             ],
             "format": "int64",
             "description": "BR‑1: aktuell bereitgestellter Bereitstellungsraum (NULL = in keinem BR)."
+          },
+          "ausser_dienst": {
+            "type": "boolean",
+            "description": "Steht das Stamm-Fahrzeug außer Dienst? Live aus dem Stamm, damit die Oberfläche den Status\nsperren kann, ohne den Bestand zu lesen (dafür fehlt vielen das Recht); Ad-hoc nie."
           },
           "beendet_als": {
             "oneOf": [
@@ -29602,6 +29607,7 @@
         "description": "Vorschau einer Vorlage im Einsatz (D2): der Baum mit dem Zustand jeder Kraft. Schreibt nichts.",
         "required": [
           "vorlage_id",
+          "stand",
           "knoten",
           "fahrzeuge_gesperrt",
           "personal_gesperrt",
@@ -29626,6 +29632,10 @@
           "personal_gesperrt": {
             "type": "boolean",
             "description": "Das Modul Personal ist für die Rolle nicht freigegeben: keine Personenzeilen."
+          },
+          "stand": {
+            "type": "string",
+            "description": "Kennung dessen, was die Vorlage gerade enthält. Als `erwartet_stand` mitgeschickt, bildet\nder Server nichts anderes, als hier stand."
           },
           "vorlage_id": {
             "type": "integer",

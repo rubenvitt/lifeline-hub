@@ -1,13 +1,13 @@
 import { Form, Typography } from 'antd';
 import type { Rule } from 'antd/es/form';
 import { useEffect, useMemo, useRef } from 'react';
-import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import type { Einheit, EinheitTyp, Nachforderung } from '../api/types';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import {
   bereinigeZeilen,
   bestehendeEinheit,
+  checkEinheiten,
   einheitenVorbelegung,
   einheitVorschlaege,
   isWeitereEinheit,
@@ -63,19 +63,8 @@ function einheitenRegeln(rest: number): Rule[] {
   return [
     {
       validator: (_r, wert: string[] | undefined) => {
-        const zeilen = bereinigeZeilen(wert);
-        if (zeilen.length === 0) return Promise.reject(new Error('Mindestens eine Einheit'));
-        if (zeilen.some((z) => z.length > EINHEIT_NAME_MAX)) {
-          return Promise.reject(new Error(`Höchstens ${EINHEIT_NAME_MAX} Zeichen je Eintrag`));
-        }
-        if (zeilen.length > rest) {
-          return Promise.reject(
-            new Error(
-              rest === 1 ? 'Höchstens eine weitere Einheit' : `Höchstens ${rest} Einheiten`,
-            ),
-          );
-        }
-        return Promise.resolve();
+        const fehler = checkEinheiten(wert, rest);
+        return fehler ? Promise.reject(new Error(fehler)) : Promise.resolve();
       },
     },
   ];

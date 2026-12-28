@@ -13,6 +13,7 @@ import { IconSchloss } from '../../icons';
 import { AkteEntwurfContext, WIRD_GESPEICHERT } from './akteEntwurf';
 import { Feld } from './Feld';
 import { useIsLetzteEingabe } from './letzteEingabe';
+import { Nummern } from './Nummern';
 import { Taste } from './Taste';
 import { Wahl } from './Wahl';
 import './Angabe.css';
@@ -20,6 +21,8 @@ import './Angabe.css';
 interface FremderStand {
   /** Der Wert, der jetzt gilt. */
   wert: string | null;
+  /** Was statt des Werts dasteht, wenn nicht er sich geändert hat, sondern wozu er gehört. */
+  text?: string;
   /** Wer ihn gesetzt hat, soweit bekannt. */
   von?: string;
   /** Uhrzeit, fertig für die Anzeige: „1412“. */
@@ -45,6 +48,8 @@ interface AngabeProps {
   name: string;
   /** Der geltende Wert; `null`, wenn nichts eingetragen ist. Mit `optionen` deren `wert`. */
   wert: string | null;
+  /** Was geschlossen statt des Werts dasteht, wenn die Zeile mehr sagt als ihn. */
+  anzeige?: string;
   /** Der Grund der Sperre, sichtbar am Wert. */
   gesperrt?: string;
   /**
@@ -59,6 +64,21 @@ interface AngabeProps {
   onUebernehmen: (neu: string | null, gesehen: string | null) => Promise<void>;
   /** Feste Möglichkeiten; eine gilt mit dem Antippen (Regel 14). */
   optionen?: readonly { wert: string; text: string; gesperrt?: string }[];
+  /** Text mit Absätzen: Dann bricht Enter um, Strg+Enter übernimmt. */
+  mehrzeilig?: boolean;
+  /** Warum das Getippte nicht gilt und was hilft; dann geht nichts hinaus. */
+  pruefe?: (neu: string | null) => string | undefined;
+  /** Eine leise Zeile dazu: „Wird gerade bearbeitet von Meyer“. */
+  hinweis?: string;
+  /** Beginnt offen, wo ein Druck davor schon sagte, was eingetragen wird. */
+  gleichOffen?: boolean;
+  /** Jemand beginnt oder beendet das Ändern. */
+  onOffen?: (isOffen: boolean) => void;
+  /**
+   * Zählt hoch, wenn der letzte Versuch überholt ist, etwa weil der Schritt davor zurückgenommen wurde:
+   * An einer Wahl geht dann die Ablehnung samt den Möglichkeiten. Was läuft, bleibt.
+   */
+  ueberholt?: number;
 }
 
 interface Eingabe {
@@ -71,7 +91,8 @@ interface Eingabe {
 
 const OHNE_ANGABE = 'ohne Angabe';
 
-function konfliktText({ von, um }: FremderStand, wert: string): string {
+/** „Von Meyer um 1412 geändert: Nord“ */
+export function konfliktText({ von, um }: Pick<FremderStand, 'von' | 'um'>, wert: string): string {
   const teile = [von && `von ${von}`, um && `um ${um}`].filter(Boolean).join(' ');
   const satz = `${teile || 'inzwischen'} geändert: ${wert}`;
   return satz[0].toUpperCase() + satz.slice(1);
@@ -85,18 +106,32 @@ function konfliktText({ von, um }: FremderStand, wert: string): string {
 export function Angabe({
   name,
   wert,
+  anzeige,
   gesperrt,
   laeuft = false,
   onUebernehmen,
   optionen,
+  mehrzeilig,
+  pruefe,
+  hinweis,
+  gleichOffen,
+  onOffen,
+  ueberholt = 0,
 }: AngabeProps) {
   const id = useId();
   const huelle = useRef<HTMLDivElement>(null);
   const riegel = useBestaetigungsRiegel();
-  const [eingabe, setEingabe] = useState<Eingabe | null>(null);
+  const [eingabe, setEingabe] = useState<Eingabe | null>(
+    gleichOffen ? { entwurf: wert ?? '', gesehen: wert } : null,
+  );
+  const [warUeberholt, setWarUeberholt] = useState(ueberholt);
+  if (warUeberholt !== ueberholt) {
+    setWarUeberholt(ueberholt);
+    if (optionen && eingabe?.fehler) setEingabe(null);
+  }
   // Ein gesperrtes Feld bleibt offen, damit das Getippte bleibt; an einer Wahl ist nichts getippt.
   const offen = eingabe !== null && !(gesperrt && optionen);
-  const warOffen = useRef(offen);
+  const warOffen = useRef(false);
   // Gesperrt lässt sie sich nicht übernehmen; dann gehört die gefüllte Taste einer anderen.
   const isZu = laeuft || Boolean(gesperrt);
   const isBegonnen = offen && !optionen && !isZu && eingabe.entwurf !== (eingabe.gesehen ?? '');
@@ -112,11 +147,14 @@ export function Angabe({
   useLayoutEffect(() => {
     if (offen === warOffen.current) return;
     warOffen.current = offen;
+    onOffen?.(offen);
     const ziel = offen ? 'input, textarea, [role="radio"][tabindex="0"]' : '.ll-angabe-wert';
     // Nur wenn der Fokus mit dem Umbau verloren ging, nie von einer anderen Stelle weg.
     if (document.activeElement === document.body)
       huelle.current?.querySelector<HTMLElement>(ziel)?.focus();
-  }, [offen]);
+    // Der Fokus holt nur das Feld ins Bild, nicht die Tasten darunter.
+    if (offen) huelle.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [offen, onOffen]);
 
   const textOf = (w: string | null) =>
     w ? (optionen?.find((o) => o.wert === w)?.text ?? w) : undefined;
@@ -139,6 +177,11 @@ export function Angabe({
       close();
       return;
     }
+    const fehler = pruefe?.(neu);
+    if (fehler) {
+      setEingabe({ entwurf, gesehen: eingabe.gesehen, fehler });
+      return;
+    }
     setEingabe({ entwurf, gesehen: eingabe.gesehen, laeuft: true });
     try {
       await onUebernehmen(neu, eingabe.gesehen);
@@ -153,7 +196,9 @@ export function Angabe({
           alt && {
             entwurf: alt.entwurf,
             gesehen: fremd ? fremd.wert : alt.gesehen,
-            fehler: fremd ? konfliktText(fremd, textOf(fremd.wert) ?? OHNE_ANGABE) : fehlerText(e),
+            fehler: fremd
+              ? konfliktText(fremd, fremd.text ?? textOf(fremd.wert) ?? OHNE_ANGABE)
+              : fehlerText(e),
             isKonflikt: fremd !== undefined,
           },
       );
@@ -169,7 +214,7 @@ export function Angabe({
 
   if (offen) {
     return (
-      <div ref={huelle} className="ll-angabe-offen" onKeyDown={handleEscape}>
+      <div ref={huelle} className="ll-angabe-offen" data-angabe={name} onKeyDown={handleEscape}>
         {/* Die Angabe meldet selbst: Übernommen oder abgebrochen hält sie die Akte nicht mehr. */}
         <AkteEntwurfContext value={null}>
           {optionen ? (
@@ -178,6 +223,7 @@ export function Angabe({
                 name={name}
                 wert={eingabe.laeuft ? eingabe.entwurf : eingabe.gesehen}
                 optionen={optionen}
+                folge={hinweis}
                 laeuft={laeuft}
                 onWahl={(neu) => void send(neu)}
               />
@@ -197,9 +243,16 @@ export function Angabe({
               grundDaneben
               laeuft={laeuft}
               fehler={eingabe.fehler}
+              hinweis={hinweis ? `${id}-hinweis` : undefined}
+              mehrzeilig={mehrzeilig}
             />
           )}
         </AkteEntwurfContext>
+        {hinweis && !optionen && (
+          <span id={`${id}-hinweis`} className="ll-angabe-grund">
+            {hinweis}
+          </span>
+        )}
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste
@@ -220,9 +273,9 @@ export function Angabe({
   }
 
   return (
-    <div ref={huelle} className="ll-angabe">
+    <div ref={huelle} className="ll-angabe" data-angabe={name}>
       <span id={`${id}-name`} className="ll-angabe-name">
-        {name}
+        <Nummern>{name}</Nummern>
       </span>
       <span className="ll-angabe-platz">
         <button
@@ -230,15 +283,25 @@ export function Angabe({
           className="ll-angabe-wert"
           aria-labelledby={`${id}-name ${id}-wert`}
           aria-disabled={isZu ? true : undefined}
-          aria-describedby={isZu ? `${id}-grund` : undefined}
+          aria-describedby={
+            [isZu && `${id}-grund`, hinweis && `${id}-hinweis`].filter(Boolean).join(' ') ||
+            undefined
+          }
           onClick={open}
         >
           {gesperrt && <IconSchloss />}
-          <span id={`${id}-wert`}>{textOf(wert) ?? (gesperrt ? OHNE_ANGABE : 'eintragen')}</span>
+          <span id={`${id}-wert`}>
+            {anzeige ?? textOf(wert) ?? (gesperrt ? OHNE_ANGABE : 'eintragen')}
+          </span>
         </button>
         {isZu && (
           <span id={`${id}-grund`} className="ll-angabe-grund" hidden={!gesperrt}>
             {gesperrt || WIRD_GESPEICHERT}
+          </span>
+        )}
+        {hinweis && (
+          <span id={`${id}-hinweis`} className="ll-angabe-grund">
+            {hinweis}
           </span>
         )}
       </span>
