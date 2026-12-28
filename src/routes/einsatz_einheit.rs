@@ -1706,12 +1706,15 @@ pub async fn personal_freigeben(
 }
 
 /// Abfrage beim Zuordnen eines Fahrzeugs: `nur_wenn_frei` wie [`ZuruecknahmeParams`];
-/// `expected_unit_id` nennt die Einheit, der es weggenommen wird, wie sie dastand. Steht es
-/// inzwischen woanders, 409 `veraltet`. Ohne sie wird nicht verglichen.
+/// `expected_unit_id` nennt die Einheit, der es weggenommen wird, wie sie dastand,
+/// `expected_unassigned=1` sagt, dass es bei keiner stand. Steht es inzwischen woanders, 409
+/// `veraltet`, auch wenn es schon in dieser Einheit steht: Das war dann jemand anders. Ohne beide
+/// wird nicht verglichen.
 #[derive(Debug, Default, Deserialize)]
 pub struct FahrzeugZuordnenParams {
     nur_wenn_frei: Option<String>,
     expected_unit_id: Option<i64>,
+    expected_unassigned: Option<String>,
 }
 
 /// PUT .../units/{eid}/vehicles/{ef_id} — Fahrzeug zuordnen oder umhängen. ETB-Eintrag mit
@@ -1727,6 +1730,7 @@ pub async fn fahrzeug_zuordnen(
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let nur_wenn_frei = parse_flag(params.nur_wenn_frei.as_deref(), "nur_wenn_frei")?;
+    let is_ohne_gesehen = parse_flag(params.expected_unassigned.as_deref(), "expected_unassigned")?;
     let einheit = einheit_name(&state, einsatz_id, eid).await?;
     // F06/LFH-244 Tier-A: Zuordnung + System-ETB-Eintrag atomar. Das Rückgängig nach „Aus Einheit
     // lösen“ (LLH-1722) nimmt das Fahrzeug keiner anderen Einheit still weg.
@@ -1736,7 +1740,11 @@ pub async fn fahrzeug_zuordnen(
             mitglied_repo::require_fahrzeug_frei_tx(conn, einsatz_id, eid, ef_id).await?;
         }
         if let Some(gesehen) = params.expected_unit_id {
-            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, gesehen, ef_id).await?;
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, Some(gesehen), ef_id)
+                .await?;
+        }
+        if is_ohne_gesehen {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, None, ef_id).await?;
         }
         let z = mitglied_repo::zuordnen_fahrzeug_tx(conn, einsatz_id, eid, ef_id, ctx.benutzer.id)
             .await?;

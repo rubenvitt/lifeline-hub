@@ -92,13 +92,15 @@ Handler (`JsonBody`, LFH-1074).
   `ohne_treffer` zu 409 `Veraltet` oder 404). Die Stärke-Position vergleicht den wirksamen Wert,
   der Material-Ort ist eine Gruppe aller vier Spalten. Kein Eintrag in `einsatz_feld_vermerk`.
   Am Fahrzeug gilt das auch für den **Status** (`erwartet.status_id`, `null` = kein Status
-  gesehen), ebenso für den Handstatus einer Einheit (`PUT …/units/{eid}/status`); Personal und
-  Material vergleichen ihn nicht. Wege ohne gesehenen Status (`einsatz_fahrzeug::status_setzen_intern`,
-  Helfer-App) schreiben ohne Vergleich.
+  gesehen), am Material (`erwartet.status`) und für den Handstatus einer Einheit
+  (`PUT …/units/{eid}/status`); Personal vergleicht ihn nicht. Wege ohne gesehenen Status
+  (`einsatz_fahrzeug::status_setzen_intern`, Helfer-App) schreiben ohne Vergleich.
   Wer wo steht, vergleichen die Platzwege: `expected` mit `unit_id` und `vehicle_id` an
   `PUT …/personnel/{ep_id}/placement` und für alle Genannten an `POST …/vehicles/{ef_id}/crew`, die
-  Query `expected_unit_id` an `PUT …/units/{eid}/vehicles/{ef_id}`. Fehlt es, wird nicht verglichen;
-  steht es an `…/crew`, muss das Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`).
+  Query `expected_unit_id` (stand es bei keiner: `expected_unassigned=1`) an
+  `PUT …/units/{eid}/vehicles/{ef_id}`, `expected` mit den vier Ortsspalten an
+  `POST …/material/{em_id}/split`. Fehlt es, wird nicht verglichen; steht es an `…/crew`, muss das
+  Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`).
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und

@@ -258,7 +258,19 @@ export function useMaterial({
             betrifft = [...betrifft, teil];
             return;
           }
-          const antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, ortVon(p)));
+          const von = ortVon(p);
+          let antwort: Awaited<ReturnType<typeof teileAuf>>;
+          try {
+            antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, von), ortSpalten(von));
+          } catch (e) {
+            // Ging der Posten im Ganzen anderswohin, ist auch am Ziel nicht geschehen, was gewollt war.
+            return check(
+              e,
+              p.id,
+              () => false,
+              () => 'woanders',
+            );
+          }
           set(...antwort);
           wege.end(weg, `${menge} ${p.bezeichnung} → ${ortNach(antwort[1])}`);
         },

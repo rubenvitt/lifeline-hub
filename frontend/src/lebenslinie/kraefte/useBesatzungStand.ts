@@ -36,8 +36,9 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
     id: number,
     isDort: (zeile: T) => boolean,
     ort: (zeile: T) => string,
+    isWeg = false,
   ) => {
-    if (!isVeraltet(e)) throw e;
+    if (!isVeraltet(e) && !isWeg) throw e;
     const frisch = await readFrisch(queryClient, { queryKey: key, queryFn: load }, e);
     const zeile = frisch.find((z) => z.id === id);
     if (zeile && isDort(zeile)) return;
@@ -96,6 +97,8 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
         efId,
         (f) => (f.einheit_id ?? null) === nach,
         (f) => (f.einheit_id == null ? 'nicht eingeteilt' : `bei ${namen.einheit(f.einheit_id)}`),
+        // So antwortet das Lösen, wenn das Fahrzeug nicht mehr in der Einheit steht.
+        nach === null && e instanceof ApiError && e.status === 404,
       ),
   };
 }

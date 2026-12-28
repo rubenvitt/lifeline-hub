@@ -2866,6 +2866,31 @@ async fn fahrzeug_umhaengen_vergleicht_die_gesehene_einheit() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
+/// Wer ein freies Fahrzeug nimmt, sah es ohne Einheit: Mit `?expected_unassigned=1` ist jede
+/// Zuordnung dazwischen 409 `veraltet`, auch eine in dieselbe Einheit. Sonst hielte die Oberfläche
+/// die fremde Zuordnung für die eigene und böte an, sie zurückzunehmen.
+#[tokio::test]
+async fn fahrzeug_zuordnen_vergleicht_ohne_einheit_gesehen() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let a = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let b = einheit_bilden(&app, &admin, einsatz, "Zug 2").await;
+    let ef = fahrzeug_anlegen(&app, &admin, einsatz, "83-1").await;
+    let pfad =
+        |e: i64| format!("/api/incidents/{einsatz}/units/{e}/vehicles/{ef}?expected_unassigned=1");
+
+    let (s, j) = anfrage(&app, "PUT", &pfad(a), &admin, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{j}");
+    let anzahl = system_etb_anzahl(&app, &admin, einsatz).await;
+    for ziel in [a, b] {
+        let (s, j) = anfrage(&app, "PUT", &pfad(ziel), &admin, None).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{j}");
+        assert_eq!(j["grund"], "veraltet");
+    }
+    assert_eq!(system_etb_anzahl(&app, &admin, einsatz).await, anzahl);
+}
+
 /// LLH-1722: Rückgängig nach „Aus Einheit lösen“ beim Einheitsführer stellt Mitgliedschaft und
 /// Führung in einem Schritt her (`?nur_wenn_frei=1&als_fuehrer=1`); hat die Einheit inzwischen
 /// einen anderen Führer, ist es 409 und nichts geschrieben.

@@ -359,8 +359,10 @@ export const resetStand = () => {
     http.put(`${API}/units/:eid/vehicles/:id`, async ({ request, params }) => {
       await note(request);
       const f = stand.fahrzeuge.find((x) => x.id === Number(params.id))!;
-      const gesehen = new URL(request.url).searchParams.get('expected_unit_id');
+      const abfrage = new URL(request.url).searchParams;
+      const gesehen = abfrage.get('expected_unit_id');
       if (gesehen !== null && Number(gesehen) !== f.einheit_id) return veraltet();
+      if (abfrage.has('expected_unassigned') && f.einheit_id != null) return veraltet();
       const eid = Number(params.eid);
       // Mit geht, wer zu keiner oder zur bisherigen Einheit gehört, außer ihrem Führer.
       const fuehrer = stand.einheiten.find((e) => e.id === f.einheit_id)?.fuehrer_id;
@@ -378,6 +380,9 @@ export const resetStand = () => {
     }),
     http.delete(`${API}/units/:eid/vehicles/:id`, async ({ request, params }) => {
       await note(request);
+      const f = stand.fahrzeuge.find((x) => x.id === Number(params.id));
+      if (f?.einheit_id !== Number(params.eid))
+        return HttpResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
       stand.fahrzeuge = stand.fahrzeuge.map((x) =>
         x.id === Number(params.id) ? { ...x, einheit_id: null } : x,
       );
@@ -517,8 +522,10 @@ export const resetStand = () => {
       return HttpResponse.json({ movement: {}, material }, { status: 201 });
     }),
     http.post(`${API}/material/:id/split`, async ({ request, params }) => {
-      const { menge, ...ort } = await note(request);
+      const { menge, expected, ...ort } = await note(request);
       const alt = stand.material.find((x) => x.id === Number(params.id))!;
+      if (Object.entries(expected ?? {}).some(([k, v]) => alt[k as keyof EinsatzMaterial] !== v))
+        return veraltet();
       const paar = [
         { ...alt, menge: alt.menge - menge },
         posten(94, alt.bezeichnung, { art: alt.art, menge, ...ort }),

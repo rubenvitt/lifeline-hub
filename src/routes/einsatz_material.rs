@@ -425,8 +425,9 @@ pub struct DispoPatchBody {
 
 /// Altwerte des Postens, dreiwertig wie [`DispoPatchBody`]. Der Ort ist EINE Angabe und wird als
 /// Ganzes verglichen (alle vier Spalten, fehlend = leer): ein Wechsel nennt im Patch nur das neue
-/// Ziel, gesehen hat die Oberfläche den ganzen Ort. Menge, Ausgabe, Status und Art tragen keinen:
-/// sie gehen über Dialoge und Handlungen mit eigenem ETB-Eintrag, nicht über eine Einzelangabe.
+/// Ziel, gesehen hat die Oberfläche den ganzen Ort. Der Status wird mit einem Antippen gesetzt und
+/// vergleicht deshalb den gesehenen. Menge, Ausgabe und Art tragen keinen: sie gehen über Dialoge
+/// und Handlungen mit eigenem ETB-Eintrag, nicht über eine Einzelangabe.
 #[derive(Debug, Default, Deserialize)]
 pub struct DispoErwartet {
     pub status: Option<String>,
@@ -453,6 +454,16 @@ pub struct OrtErwartet {
     pub uhs_id: Option<i64>,
     #[serde(default)]
     pub br_id: Option<i64>,
+}
+
+impl OrtErwartet {
+    /// Liegt der Posten noch, wo er gesehen wurde?
+    fn matches(&self, posten: &EinsatzMaterialAnzeige) -> bool {
+        self.einheit_id == posten.einheit_id
+            && self.einsatz_fahrzeug_id == posten.einsatz_fahrzeug_id
+            && self.uhs_id == posten.uhs_id
+            && self.br_id == posten.br_id
+    }
 }
 
 /// PATCH /api/incidents/{id}/material/{em_id} — Menge, Ausgabe, Status, Art, Bemerkung, der eine
@@ -955,6 +966,9 @@ pub struct AufteilenBody {
     pub uhs_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub br_id: Option<Option<i64>>,
+    /// Der Ort des Postens, wie er dastand; fehlt = kein Vergleich. Liegt er inzwischen woanders,
+    /// 409 `veraltet`, wie am ganzen Posten (`erwartet.ort` im PATCH).
+    pub expected: Option<OrtErwartet>,
 }
 
 /// POST /api/incidents/{id}/material/{em_id}/split — einen Posten auf zwei Zeilen aufteilen
@@ -963,8 +977,8 @@ pub struct AufteilenBody {
 /// ohne Ausgabe (LLH-1224 D14). Nennt der Body einen Ort, steht die neue Zeile dort (t1hvaqzu,
 /// design.md D1/D2). Ein ETB-Eintrag in derselben Transaktion, bei einem Ortswechsel mit altem und
 /// neuem Ort (D3). Reihenfolge: 400 (`menge` < 1) → 422 (zwei Orte) → 404 (Zeile) → 409
-/// (beendet) → 422 (Gerät, `menge` ab der Menge, über dem Rest) → 404/409/422 (Ziel); jede
-/// Ablehnung schreibt nichts. Liefert 201 mit `[Ausgang, neu]`.
+/// (`expected`, beendet) → 422 (Gerät, `menge` ab der Menge, über dem Rest) → 404/409/422 (Ziel);
+/// jede Ablehnung schreibt nichts. Liefert 201 mit `[Ausgang, neu]`.
 pub async fn aufteilen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Material>,
@@ -989,6 +1003,9 @@ pub async fn aufteilen(
     // dem Commit.
     let (ausgang, neu, wechsel, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        if body.expected.as_ref().is_some_and(|o| !o.matches(&vorher)) {
+            return Err(AppError::Veraltet);
+        }
         let (neu_id, wechsel) =
             disposition_repo::teile_auf_tx(conn, einsatz_id, em_id, body.menge, ort_patch).await?;
         let ortswechsel = if wechsel.is_changed() {

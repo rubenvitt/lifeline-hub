@@ -210,18 +210,21 @@ export function nimmMaterialStatuswechselZurueck(
  * Angaben, demselben Ort und Status ab, die Ausgangszeile behält den Rest. Antwort `[Ausgang, neu]`.
  * `ort` setzt den Ort der neuen Zeile im selben Request (t1hvaqzu, design.md D1): die Felder wie im
  * PATCH, bezogen auf den Ort der Ausgangszeile (`ortPatch(ziel, ortVon(posten))`); ohne sie bleibt
- * der Ort der Ausgangszeile.
+ * der Ort der Ausgangszeile. `gesehen` ist der Ort des Postens, wie er dastand (alle vier Spalten,
+ * `ortSpalten`): Liegt er inzwischen woanders, antwortet der Server 409 `veraltet`. Ohne ihn wird
+ * nicht verglichen.
  */
 export function teileAuf(
   einsatzId: number,
   emId: number,
   menge: number,
   ort?: MaterialOrtPatch | null,
+  gesehen?: MaterialOrtPatch,
 ): Promise<[EinsatzMaterial, EinsatzMaterial]> {
   return apiSend<[EinsatzMaterial, EinsatzMaterial]>(
     `/api/incidents/${einsatzId}/material/${emId}/split`,
     'POST',
-    { menge, ...ort },
+    { menge, ...ort, ...(gesehen && { expected: gesehen }) },
   );
 }
 

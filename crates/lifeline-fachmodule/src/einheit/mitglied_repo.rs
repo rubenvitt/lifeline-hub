@@ -561,12 +561,12 @@ pub async fn require_fahrzeug_frei_tx(
     }
 }
 
-/// Vorbedingung des Umhängens mit gesehener Einheit: Steht das Fahrzeug nicht mehr in
-/// `einheit_id`, `Veraltet`. Ein unbekanntes Fahrzeug → `NotFound`.
+/// Vorbedingung des Zuordnens mit gesehener Einheit: Steht das Fahrzeug nicht mehr in
+/// `einheit_id` (`None` = in keiner), `Veraltet`. Ein unbekanntes Fahrzeug → `NotFound`.
 pub async fn require_fahrzeug_in_einheit_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
-    einheit_id: i64,
+    einheit_id: Option<i64>,
     ef_id: i64,
 ) -> Result<(), AppError> {
     let jetzt: Option<i64> = sqlx::query_scalar(
@@ -577,7 +577,7 @@ pub async fn require_fahrzeug_in_einheit_tx(
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(AppError::NotFound)?;
-    if jetzt == Some(einheit_id) {
+    if jetzt == einheit_id {
         Ok(())
     } else {
         Err(AppError::Veraltet)

@@ -146,17 +146,16 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
     const von = f.einheit_id ?? null;
     const vorher = besatzungVon(f.id);
     const isEndgueltig = isNeu || isFahrzeugEndgueltig(f, nach, stand.personal());
-    const send = (aus: number | null, zu: number | null) =>
+    const send = (
+      aus: number | null,
+      zu: number | null,
+      ausKeiner: { nurWennFrei: true } | { gesehen: null },
+    ) =>
       zu === null
         ? gibFahrzeugFrei(einsatzId, aus!, f.id)
-        : ordneFahrzeugZu(
-            einsatzId,
-            zu,
-            f.id,
-            aus === null ? { nurWennFrei: true } : { gesehen: aus },
-          );
+        : ordneFahrzeugZu(einsatzId, zu, f.id, aus === null ? ausKeiner : { gesehen: aus });
     try {
-      await send(von, nach);
+      await send(von, nach, { gesehen: null });
     } catch (e) {
       await stand.checkFahrzeug(e, f.id, nach);
       melde({ text: `${f.funkrufname} war schon dort` });
@@ -198,7 +197,7 @@ export function useBesatzung({ einsatzId, einheitId, namen, wege, onSenden }: Be
       sachen: sachenVon.fahrzeug(f),
       betrifft: [fahrzeugPlatz(f.id), ...mit],
       zuruecknehmen: async () => {
-        await send(nach, von);
+        await send(nach, von, { nurWennFrei: true });
         setFahrzeug(f.id, nach, von);
         void reload();
       },

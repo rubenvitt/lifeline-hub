@@ -149,7 +149,7 @@ checkSchreibweg('Ein freies Fahrzeug zuordnen', {
   taste: 'Zuordnen',
   sendeTaste: 'Musterstadt 99-9 zuordnen',
   tu: ordneZu(/^Musterstadt 99-9/, '99-9'),
-  sendet: ['PUT units/1/vehicles/31?nur_wenn_frei=1', null],
+  sendet: ['PUT units/1/vehicles/31?expected_unassigned=1', null],
   gelungen: async () => void (await gruppe('Musterstadt 99-9')),
   imRahmen: 'Musterstadt 99-9 nicht zugeordnet',
 });
@@ -316,6 +316,51 @@ describe('War jemand schneller', () => {
     await waehle(a, 'Person 1', `auf ${EINS}`);
     await steht('Person 1', EINS);
     expect(within(a).queryByRole('alert')).toBeNull();
+  });
+
+  /** Ein anderer hängt ein Fahrzeug um, und diese Seite weiß es noch nicht. */
+  const fremdesFahrzeug = (id: number, einheit_id: number | null) => {
+    stand.fahrzeuge = stand.fahrzeuge.map((f) => (f.id === id ? { ...f, einheit_id } : f));
+  };
+
+  it('nimmt nicht zurück, was ein anderer zuordnete', async () => {
+    mitFremden();
+    renderSeite();
+    const a = await akte();
+    await druecke('Zuordnen', a);
+    await knopf(/^Musterstadt 99-9/, a);
+    fremdesFahrzeug(31, 1);
+    await ordneZu(/^Musterstadt 99-9/, '99-9')(a);
+    await waitFor(() => expect(quittung()).toHaveTextContent('Musterstadt 99-9 war schon dort'));
+    await gruppe('Musterstadt 99-9');
+    expect(within(await block()).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(within(a).queryByRole('alert')).toBeNull();
+  });
+
+  it('sagt beim Lösen, dass das Fahrzeug schon gelöst ist', async () => {
+    einFahrzeug();
+    renderSeite();
+    const a = await akte();
+    await knopf('Fahrzeug aus der Einheit', a);
+    fremdesFahrzeug(20, null);
+    await druecke('Fahrzeug aus der Einheit', a);
+    await waitFor(() => expect(quittung()).toHaveTextContent(`${EINS} war schon dort`));
+    expect(within(await block()).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(within(a).queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('group', { name: EINS })).toBeNull();
+  });
+
+  it('sagt beim Lösen, bei wem das Fahrzeug inzwischen steht', async () => {
+    einFahrzeug();
+    renderSeite();
+    const a = await akte();
+    await knopf('Fahrzeug aus der Einheit', a);
+    fremdesFahrzeug(20, 2);
+    await druecke('Fahrzeug aus der Einheit', a);
+    expect(await within(a).findByRole('alert')).toHaveTextContent(
+      `${EINS} nicht gelöst: inzwischen bei Betreuungsgruppe`,
+    );
+    expect(screen.queryByRole('group', { name: EINS })).toBeNull();
   });
 
   it('nimmt der zweite Versuch in der Suche den neuen Stand', async () => {

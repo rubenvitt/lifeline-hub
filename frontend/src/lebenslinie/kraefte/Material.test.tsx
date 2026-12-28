@@ -121,7 +121,7 @@ checkSchreibweg('Ein Teil eines Postens', {
   taste: 'Material zuordnen',
   sendeTaste: 'San-Zug',
   tu: ordneZu('feld', /^Feldbett/, 'San-Zug', menge('5')),
-  sendet: ['POST material/44/split', { menge: 5, einheit_id: 1 }],
+  sendet: ['POST material/44/split', { menge: 5, einheit_id: 1, expected: inEinheit(2) }],
   gelungen: () => steht('Feldbett5, einsatzbereit'),
   imRahmen: 'Feldbett nicht zugeordnet',
 });
@@ -266,6 +266,19 @@ describe('Material in der Akte', () => {
     await waehle(a, 'Trage', 'defekt');
     expect(await knopf('Trage defekt', a)).toBeInTheDocument();
     expect(within(a).queryByRole('alert')).toBeNull();
+  });
+
+  it('nimmt keinen Teil von einem Ort, an dem der Posten nicht mehr liegt', async () => {
+    renderSeite();
+    const a = await akte();
+    await suche(a, 'feld', /^Feldbett/);
+    await menge('5')(a);
+    stand.material = stand.material.map((p) => (p.id === 44 ? { ...p, einheit_id: 3 } : p));
+    await userEvent.click(await within(a).findByRole('radio', { name: 'San-Zug' }));
+    expect(await within(a).findByRole('alert')).toHaveTextContent(
+      'Feldbett nicht zugeordnet: inzwischen woanders',
+    );
+    expect(stand.material.find((p) => p.id === 44)).toMatchObject({ menge: 20, einheit_id: 3 });
   });
 
   it('schickt keine Menge, die es nicht gibt', async () => {

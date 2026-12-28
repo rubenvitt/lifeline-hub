@@ -2028,6 +2028,51 @@ async fn aufteilen_mit_zielort_grenzen() {
     assert_eq!(system_etb_anzahl(&app, &admin, einsatz).await, etb);
 }
 
+/// Wer einen Teil nimmt, sah, wo der Posten steht: Mit `expected` gilt das Aufteilen nur, solange
+/// er dort steht, sonst 409 `veraltet` ohne Schreiben. Ohne das Feld wird nicht verglichen.
+#[tokio::test]
+async fn aufteilen_vergleicht_den_gesehenen_ort() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Decke", 100).await;
+    let gruppe = einheit_bilden(&app, &admin, einsatz, "Betreuungsgruppe").await;
+    let zug = einheit_bilden(&app, &admin, einsatz, "San-Zug").await;
+    let teil = |expected: Value| {
+        serde_json::json!({"menge": 20, "einheit_id": zug, "expected": expected}).to_string()
+    };
+    let (s, json) = material_patch(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        &format!(r#"{{"einheit_id":{gruppe}}}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    let etb = system_etb_anzahl(&app, &admin, einsatz).await;
+
+    let ohne_ort = serde_json::json!({
+        "einheit_id": null, "einsatz_fahrzeug_id": null, "uhs_id": null, "br_id": null
+    });
+    let (s, json) = aufteilen(&app, &admin, einsatz, em, &teil(ohne_ort)).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    assert_eq!(json["grund"], "veraltet");
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["menge"],
+        100
+    );
+    assert_eq!(bezeichnungen(&app, &admin, einsatz, "").await.len(), 1);
+    assert_eq!(system_etb_anzahl(&app, &admin, einsatz).await, etb);
+
+    // Eine fehlende Spalte heißt leer, wie am ganzen Posten.
+    let gesehen = serde_json::json!({"einheit_id": gruppe});
+    let (s, json) = aufteilen(&app, &admin, einsatz, em, &teil(gesehen)).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    assert_eq!(json[0]["menge"], 80);
+    assert_eq!(json[1]["einheit_id"], zug);
+}
+
 /// Ohne Schreibrecht am Material kein Aufteilen (Modul `material` über `PFAD_KEY`).
 #[tokio::test]
 async fn aufteilen_braucht_schreibrecht() {
