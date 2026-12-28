@@ -20,6 +20,12 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   über die Anmeldeseite an (`anmeldenImFormular`): die API-Anmeldung meldet nichts an andere Tabs.
   Einen Einsatz, dessen Dialog der Fall nicht prüft, legt `einsatzPerApi` aus `e2e/einsatz-kern.ts`
   an.
+- **Wenige Ladungen je Test** (LLH-2734): ein voller Seitenaufruf kostet im CI 4–8 s
+  (Vite-Dev-Server, drei Worker). Eine Schleife über Breiten, Stufen oder Datensätze mit je eigenem
+  `goto` wird ein Test je Fall (`for (…) test(…)`), statt am Budget entlangzulaufen; Vorbild
+  `datensicht-schmal.spec.ts` (LFH-464) und `etb-chronologie.spec.ts` (S4). `test.setTimeout` nie
+  unter die CI-Vorgabe von 90 s setzen: `test.setTimeout(60_000)` hebt lokal die 30 s an, KÜRZT
+  aber unter `CI` das Budget.
 - **Eine Ladung je Dichtestufe** (LLH-1665): `ladeInDichte(page, pfad, dichte)` aus
   `e2e/trefflaeche-kern.ts` statt `goto` und danach `stelleDichte` (das lud jede Seite zweimal).
   `stelleDichte` bleibt für einen Stufenwechsel auf einer schon offenen Seite.
