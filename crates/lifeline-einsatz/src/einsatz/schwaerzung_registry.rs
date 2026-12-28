@@ -208,6 +208,9 @@ const G_EINSATZROLLE: &str =
 const G_SPIEGEL: &str =
     "Verwaltung des Spiegels einer gekoppelten Instanz (LLH-1492): Kennungen, Stände, \
      Tabellennamen, kein Inhalt";
+const G_DREHBUCH: &str =
+    "Erfundener Übungstext aus dem Drehbuch des Trainingsmodus (LLH-2716): Rollen, Einlagen, \
+     Regie-Notizen; der Editor verlangt erfundene Orte, Namen und Funkrufnamen";
 
 /// Die vollständige Registry aller einsatz-scoped Tabellen (Menge S). Reihenfolge =
 /// Ausführungsreihenfolge des Scrubs (Korrektheit ist reihenfolgeunabhängig).
@@ -2324,6 +2327,50 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("angelegt_von", G_FK),
             retain("angelegt_at", G_ZEIT),
             retain("geaendert_at", G_ZEIT),
+            retain("drehbuch", G_DREHBUCH),
+        ],
+    },
+    // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.
+    TabellenRegel {
+        tabelle: "uebung_rolle",
+        scoping: Scoping::UeberParent {
+            fk: "uebung_id",
+            parent: "uebung",
+        },
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("uebung_id", G_FK),
+            retain("nr", G_ZAEHLER),
+            retain("rolle", G_DREHBUCH),
+            retain("art", G_ENUM),
+            retain("uhs_id", G_FK),
+            retain("einheit_id", G_FK),
+        ],
+    },
+    // Einlagen des Drehbuchs einer Übung (LLH-2716): erfundener Übungstext.
+    TabellenRegel {
+        tabelle: "uebung_einlage",
+        scoping: Scoping::UeberParent {
+            fk: "uebung_id",
+            parent: "uebung",
+        },
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("uebung_id", G_FK),
+            retain("nr", G_ZAEHLER),
+            retain("zeit_ms", G_ZAEHLER),
+            retain("weg", G_ENUM),
+            retain("absender_rolle", G_DREHBUCH),
+            retain("absender_name", G_DREHBUCH),
+            retain("empfaenger", G_DREHBUCH),
+            retain("wortlaut", G_DREHBUCH),
+            retain("erwartet", G_ENUM),
+            retain("erwartet_notiz", G_DREHBUCH),
+            retain("notiz", G_DREHBUCH),
         ],
     },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.
@@ -4986,6 +5033,9 @@ mod tests {
             // Eigene Zeichenbegriffe (LLH-2579): Org-Stammdatum; ein gesetztes Zeichen speichert
             // sein Zeichen selbst und kennt den Begriff nicht.
             "zeichen_begriff",
+            // Drehbücher des Trainingsmodus (LLH-2716): Org-Stammdatum; die Übung hält eine
+            // Abschrift und verweist nicht darauf.
+            "uebung_drehbuch",
             "karte_registry",
             // Logo der Organisation: hängt an der Org, nicht am Einsatz. Ein späterer FK Richtung
             // Einsatz

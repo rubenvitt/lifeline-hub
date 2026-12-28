@@ -587,6 +587,22 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
         exklusiv: None,
         unterlisten: &[],
     },
+    // Drehbücher des Trainingsmodus (LLH-2716): ein JSON-Dokument je Zeile; eine Übung hält eine
+    // Abschrift und verweist nicht darauf, also gelöscht statt stillgelegt. Der Titel ist je Org
+    // eindeutig (NOCASE) und der Abgleich.
+    ArtBeschreibung {
+        art: StammdatenArt::UebungDrehbuch,
+        tabelle: "uebung_drehbuch",
+        schluessel: Schluessel::Id,
+        spalten: &["bezeichnung", "inhalt"],
+        verweise: &[],
+        quali_soll: None,
+        natuerlich: &["bezeichnung"],
+        stilllegen: None,
+        bereich: None,
+        exklusiv: None,
+        unterlisten: &[],
+    },
 ];
 
 /// Die Beschreibung einer Art.

@@ -1019,6 +1019,7 @@ pub const STADTFEST: Szenario = Szenario {
     qualifikationen: &[],
     einheitenstatus: &[],
     zeichen_begriffe: &super::szenario::ZEICHEN_BEGRIFFE,
+    uebung_drehbuch: Some(include_str!("drehbuch_stadtfest.json")),
     schichtmodell: None,
     planung: Some(&PLANUNG),
     einsatzort: None,

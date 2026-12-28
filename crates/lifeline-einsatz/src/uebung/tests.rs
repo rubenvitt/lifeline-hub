@@ -141,10 +141,10 @@ async fn uebergaenge_und_uhr() {
         repo::starten(&mut conn, &m, t0()).await,
         Err(AppError::UnprocessableEntity(_))
     ));
-    let v = repo::vorbereiten(&mut conn, &m, None).await.unwrap();
+    let v = repo::vorbereiten(&mut conn, &m, None, None).await.unwrap();
     assert_eq!(v.state, UebungZustand::Vorbereitet);
     assert!(matches!(
-        repo::vorbereiten(&mut conn, &m, None).await,
+        repo::vorbereiten(&mut conn, &m, None, None).await,
         Err(AppError::Conflict(_))
     ));
     // Vorbereitet: kein Anhalten, Fortsetzen, Springen.
@@ -237,7 +237,7 @@ async fn uebergaenge_und_uhr() {
             .await
             .unwrap();
     assert_eq!((grund.as_str(), stand), ("manuell", 905_000));
-    repo::vorbereiten(&mut conn, &m, None).await.unwrap();
+    repo::vorbereiten(&mut conn, &m, None, None).await.unwrap();
 }
 
 #[tokio::test]
@@ -246,7 +246,7 @@ async fn beenden_einer_laufenden_uebung_schreibt_den_stand_fest() {
     let id = einsatz(&pool, "uebung").await;
     let m = merkmal(&pool, id).await.unwrap();
     let mut conn = pool.acquire().await.unwrap();
-    repo::vorbereiten(&mut conn, &m, None).await.unwrap();
+    repo::vorbereiten(&mut conn, &m, None, None).await.unwrap();
     repo::starten(&mut conn, &m, t0()).await.unwrap();
     assert!(repo::beenden(
         &mut conn,

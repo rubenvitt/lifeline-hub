@@ -135,6 +135,8 @@ async fn jede_neue_art_ist_am_elw_nur_lesbar() {
         "INSERT INTO etb_baustein (org_id, label, typ, inhalt) VALUES (1, 'Sperre Baustein', 'lage', 'Text')",
         "INSERT INTO org_externe_stelle (org_id, bezeichnung, art) VALUES (1, 'Sperre Stelle', 'polizei')",
         "INSERT INTO org_unterkunft_richtwert (org_id, schluessel, wert, geaendert_at) VALUES (1, 'flaeche_je_person_m2', 5, '2026-11-09T10:00:00Z')",
+        // Drehbuch des Trainingsmodus (LLH-2716).
+        r#"INSERT INTO uebung_drehbuch (org_id, bezeichnung, inhalt) VALUES (1, 'Sperre Drehbuch', '{"format":"lifeline-hub/drehbuch","version":1,"title":"Sperre Drehbuch","cast":[],"injects":[]}')"#,
     ] {
         exec(&hub.pool, sql).await;
     }
@@ -173,6 +175,12 @@ async fn jede_neue_art_ist_am_elw_nur_lesbar() {
         ),
         ("etb_baustein", "label", "Sperre Baustein", "inhalt = 'y'"),
         (
+            "uebung_drehbuch",
+            "bezeichnung",
+            "Sperre Drehbuch",
+            "geaendert_at = 'x'",
+        ),
+        (
             "org_externe_stelle",
             "bezeichnung",
             "Sperre Stelle",
@@ -206,6 +214,16 @@ async fn jede_neue_art_ist_am_elw_nur_lesbar() {
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(v["error"], "Wird am Hub gepflegt.");
+    let drehbuch = lokale_id(&elw, "uebung_drehbuch", "bezeichnung", "Sperre Drehbuch").await;
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "DELETE",
+        &format!("/api/exercise-scripts/{drehbuch}"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
 
     // Unterkunft-Richtwerte je Schlüssel: der vom Hub gesperrt, ein anderer setzbar.
     assert_eq!(

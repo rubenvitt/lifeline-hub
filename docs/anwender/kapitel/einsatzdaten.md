@@ -135,7 +135,12 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 In einem laufenden Einsatz mit der Einsatzart „Übung“ und mit dem Recht „Übung leiten“
 (mitgeliefert: die Einsatzverwaltung):
 
-1. Im Paneel „Übung“ „Übung vorbereiten“ wählen. Das Paneel zeigt „Vorbereitet“.
+1. Im Paneel „Übung“ nach Bedarf unter „Drehbuch“ ein Drehbuch wählen und jeder Rolle unter
+   „Zuordnung“ eine UHS oder Einheit des Einsatzes zuordnen; die Leitstelle spielt die Regie.
+   Gleicht der Name einer Stelle dem Vorschlag oder der Rolle, ist sie vorgewählt.
+   „Übung vorbereiten“ wählen (mit gewähltem Drehbuch geht auch „Ohne Drehbuch vorbereiten“).
+   Das Paneel zeigt „Vorbereitet“, dazu Drehbuch und Zuordnung; solange die Übung vorbereitet
+   ist, ändert „Zuordnung ändern“ sie.
 2. „Starten“ wählen. Die Übungszeit läuft ab T+0:00; das Band „ÜBUNG“ zeigt sie allen im Einsatz.
 3. „Anhalten“ hält die Übungszeit an, „Fortsetzen“ lässt sie weiterlaufen.
 4. Um vorzuspulen, unter „Springen auf“ Stunden und Minuten eintragen und „Springen“ wählen. Die

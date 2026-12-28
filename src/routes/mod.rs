@@ -129,6 +129,7 @@ pub mod threema_callback;
 pub mod tier_anhang;
 pub mod uebernahme;
 pub mod uebung;
+pub mod uebung_drehbuch;
 pub mod uhs_anhang;
 pub mod uhs_plan;
 pub mod unterkunft_richtwerte;

@@ -16,6 +16,8 @@ use crate::einsatz::recht::UebungLeiten;
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::routes::einsatz::kopf_geaendert;
+use crate::uebung::besetzung::{self, RollenZuordnung, UebungBesetzung};
+use crate::uebung::drehbuch::{repo as drehbuch_repo, DrehbuchKopf};
 use crate::uebung::{self, repo, UebungAnzeige, UebungEnde};
 
 /// Höchste Übungszeit, auf die gesprungen werden darf: 30 Tage.
@@ -28,16 +30,50 @@ pub struct ExerciseJump {
     pub exercise_time_ms: i64,
 }
 
-/// POST /api/incidents/{id}/exercise — Übung vorbereiten (Uhr bei T+0, steht).
+/// Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
+/// Rollen zu den Stellen des Einsatzes. Ohne Body eine Übung ohne Drehbuch.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExercisePrepare {
+    pub script_id: i64,
+    #[serde(default)]
+    pub cast: Vec<RollenZuordnung>,
+}
+
+/// Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExerciseCast {
+    pub cast: Vec<RollenZuordnung>,
+}
+
+/// POST /api/incidents/{id}/exercise — Übung vorbereiten (Uhr bei T+0, steht), optional mit
+/// Drehbuch und Zuordnung (LLH-2716).
 pub async fn vorbereiten(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    body: Option<JsonBody<ExercisePrepare>>,
 ) -> Result<(StatusCode, Json<UebungAnzeige>), AppError> {
     let id = ctx.einsatz.id;
     let benutzer_id = ctx.benutzer.id;
+    // Das Drehbuch gehört der Org des Einsatzes; ein fremdes ist unbekannt (422, nicht 404, weil
+    // der Einsatz selbst gefunden ist).
+    let drehbuch = match &body {
+        Some(JsonBody(b)) => {
+            match drehbuch_repo::laden(&state.pool, ctx.einsatz.org_id, b.script_id).await {
+                Ok(d) => Some((d.script, b.cast.clone())),
+                Err(AppError::NotFound) => {
+                    return Err(AppError::UnprocessableEntity("Unbekanntes Drehbuch".into()))
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        None => None,
+    };
     let anzeige = crate::write_retry!(&state.pool, |conn| {
         let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
-        repo::vorbereiten(conn, &merkmal, Some(benutzer_id)).await
+        let mit = drehbuch.as_ref().map(|(d, z)| (d, z.as_slice()));
+        repo::vorbereiten(conn, &merkmal, Some(benutzer_id), mit).await
     })?;
     kopf_geaendert(&state, id).await;
     Ok((StatusCode::CREATED, Json(anzeige)))
@@ -129,4 +165,45 @@ pub async fn beenden(
     }
     kopf_geaendert(&state, id).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// GET /api/incidents/{id}/exercise/scripts — Auswahl der Drehbücher der Org beim Vorbereiten
+/// (LLH-2716): nur Kopf, Rollen und Zähler, keine Einlagen.
+pub async fn drehbuecher(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+) -> Result<Json<Vec<DrehbuchKopf>>, AppError> {
+    Ok(Json(
+        drehbuch_repo::liste(&state.pool, ctx.einsatz.org_id).await?,
+    ))
+}
+
+/// GET /api/incidents/{id}/exercise/cast — Drehbuch und Besetzung der offenen Übung (LLH-2716);
+/// 404 ohne offene Übung.
+pub async fn besetzung_lesen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+) -> Result<Json<UebungBesetzung>, AppError> {
+    let mut conn = state.pool.acquire().await?;
+    besetzung::laden(&mut conn, ctx.einsatz.id)
+        .await?
+        .map(Json)
+        .ok_or(AppError::NotFound)
+}
+
+/// PUT /api/incidents/{id}/exercise/cast — Zuordnung der Rollen ändern, solange die Übung
+/// vorbereitet ist (LLH-2716).
+pub async fn besetzung_aendern(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    JsonBody(body): JsonBody<ExerciseCast>,
+) -> Result<Json<UebungBesetzung>, AppError> {
+    let id = ctx.einsatz.id;
+    let b = crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        besetzung::zuordnung_aendern(conn, &merkmal, &body.cast).await
+    })?;
+    // Wer die Übung sonst noch leitet, sieht die neue Zuordnung über den Kopf (`einsatz`).
+    kopf_geaendert(&state, id).await;
+    Ok(Json(b))
 }
