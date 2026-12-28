@@ -70,7 +70,7 @@ import {
   istNichtGefunden,
 } from '../components/SeitenZustand';
 import { FACHZEILE } from './fachzeile';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { angehaltenOhneStand, isNichtGeladen } from '../api/abrufZustand';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import ZumKopfKnopf from '../components/ZumKopfKnopf';
 import {
@@ -785,7 +785,7 @@ export default function AuftraegeListe({
             vorauswahl={deeplinkHinweis.unbekannt == null && ansichtZiel === null}
             ladend={listenQuery.isPending && !listeAngehalten}
             fehler={
-              listenQuery.isError || listeAngehalten
+              isNichtGeladen(listenQuery)
                 ? {
                     text: 'Aufträge konnten nicht geladen werden',
                     ursache: listenQuery.error,

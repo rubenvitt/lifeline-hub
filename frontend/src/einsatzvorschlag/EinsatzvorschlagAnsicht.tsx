@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { formatiere } from '../anzeige/koordinaten';
 import { Button, Drawer, Spin } from 'antd';
@@ -97,7 +98,7 @@ export default function EinsatzvorschlagAnsicht({
         <Spin />
       ) : nichtDa ? (
         <Textstufe ton="gedaempft">Einsatzvorschlag nicht mehr vorhanden</Textstufe>
-      ) : query.isError ? (
+      ) : isNichtGeladen(query) ? (
         <SeitenFehler
           text="Einsatzvorschlag nicht ladbar"
           ursache={query.error}

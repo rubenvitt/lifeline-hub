@@ -7,6 +7,7 @@ import { freigabenFixture } from '../test/fixtures';
 import { renderMitProviders } from '../test/utils';
 import { listeVon, oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import { ApiError } from '../api/client';
+import { einsatzKeys } from '../api/queryKeys';
 import type { Einheit, Einsatzabschnitt, ModulFreigaben } from '../api/types';
 import MaterialOrtAngabe, {
   type MaterialOrtKontext,
@@ -265,5 +266,52 @@ describe('Einheiten der Ort-Auswahl nach Abschnittsrang (LLH-1277)', () => {
       ]),
     );
     expect(abschnittAbrufe).toEqual([]);
+  });
+});
+
+/** Die Ort-Zelle einer Einheit, lesend, mit dem Kontext der Seite. */
+function GeladenerOrt() {
+  const { kontext } = useMaterialOrtKontext(1, true);
+  return (
+    <MaterialOrtAngabe
+      kennung="Wolldecke"
+      ort={{ art: 'einheit', id: 3 }}
+      kontext={kontext}
+      darfSchreiben={false}
+      onSpeichern={vi.fn()}
+    />
+  );
+}
+
+describe('Ortsnamen nach einem Ladefehler (LLH-2674)', () => {
+  function routen(einheitenAntwort: () => Response) {
+    server.use(
+      http.get('/api/incidents/1/module-access', () => HttpResponse.json(freigabenFixture())),
+      http.get('/api/incidents/1/units', einheitenAntwort),
+      http.get('/api/incidents/1/sectors', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/staging-areas', () => HttpResponse.json([])),
+    );
+  }
+
+  it('der vorgehaltene Stand nennt den Namen nach einem Verbindungsfehler weiter', async () => {
+    routen(() => HttpResponse.json(einheiten));
+    const { client } = renderMitProviders(<GeladenerOrt />);
+    expect(await screen.findByText('Rettungsstaffel')).toBeInTheDocument();
+
+    server.use(http.get('/api/incidents/1/units', () => HttpResponse.error()));
+    await client.refetchQueries({ queryKey: einsatzKeys.einheiten(1) });
+
+    expect(client.getQueryState(einsatzKeys.einheiten(1))?.status).toBe('error');
+    expect(screen.getByText('Rettungsstaffel')).toBeInTheDocument();
+    expect(screen.queryByText('zugeordnet')).toBeNull();
+  });
+
+  it('nie geladen: „zugeordnet“ statt eines Namens', async () => {
+    routen(() => new HttpResponse(null, { status: 500 }));
+    renderMitProviders(<GeladenerOrt />);
+    expect(await screen.findByText('zugeordnet')).toBeInTheDocument();
+    expect(screen.queryByText('Rettungsstaffel')).toBeNull();
   });
 });

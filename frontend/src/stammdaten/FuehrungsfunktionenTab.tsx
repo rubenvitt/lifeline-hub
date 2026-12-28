@@ -7,7 +7,7 @@ import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { mitVorgabe } from '../components/vorgabeText';
 import { monoStil, schriftStil } from '../components/instrument';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeFuehrungsfunktionen, setzeFuehrungsfunktion } from '../api/fuehrungsfunktionen';
 import { globalKeys } from '../api/queryKeys';
 import type { FuehrungsfunktionEintrag, FuehrungsfunktionUpdate } from '../api/types';
@@ -95,9 +95,7 @@ export default function FuehrungsfunktionenTab() {
         dataSource={katalog.data ? verwaltungsZeilen(katalog.data) : []}
         rowKey={(z) => z.eintrag.funktion}
         // Ohne Netz angehalten ist der Katalog nicht geladen, nicht leer (LLH-2376).
-        emptyText={
-          katalog.isError || angehaltenOhneStand(katalog) ? 'Katalog nicht ladbar' : undefined
-        }
+        emptyText={isNichtGeladen(katalog) ? 'Katalog nicht ladbar' : undefined}
         renderItem={({ eintrag, aktiv }) => {
           const kennung = eintrag.kuerzel ?? ART_TEXT[eintrag.art];
           // Vom Hub übernommen (LLH-1493): hier nur lesbar.

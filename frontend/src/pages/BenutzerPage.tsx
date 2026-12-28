@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Alert, App, Button, Collapse, Form, Input, Modal, Switch, Typography } from 'antd';
 import KatalogTabelle, {
   KENNUNG_SCHMAL_BREITE,
@@ -527,7 +528,7 @@ export default function BenutzerPage() {
           führt den Kartenzweig an `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne
           diese Weiche behauptete „Noch keine Benutzer" einen leeren Katalog, wenn bloß die
           Verbindung abgerissen ist. */}
-      {benutzerQuery.isError ? (
+      {isNichtGeladen(benutzerQuery) ? (
         <SeitenFehler
           text="Benutzer konnten nicht geladen werden"
           ursache={benutzerQuery.error}

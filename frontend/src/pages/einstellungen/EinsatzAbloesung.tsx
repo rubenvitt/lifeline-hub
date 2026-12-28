@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { dauer } from '../../anzeige/dauer';
 import { App, Button, Flex, Typography } from 'antd';
 import { useId, useState } from 'react';
@@ -111,7 +112,7 @@ export default function EinsatzAbloesung() {
   }
   // Ohne Freigaben wüsste die Sektion nicht, ob das Modul gesperrt ist: kein „nicht freigegeben“
   // auf Verdacht.
-  if (freigabenQ.isError) {
+  if (isNichtGeladen(freigabenQ)) {
     return (
       <SeitenFehler
         text="Modulfreigaben nicht ladbar"
@@ -129,7 +130,7 @@ export default function EinsatzAbloesung() {
       </Formularpaneel>
     );
   }
-  if (vorgabeQ.isError || !vorgabeQ.data) {
+  if (isNichtGeladen(vorgabeQ) || !vorgabeQ.data) {
     return (
       <SeitenFehler
         text="Vorgabe des Einsatzes nicht ladbar"

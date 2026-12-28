@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { App, Button, Typography } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ export default function EinsatzSchichtlaengen({
   return (
     <>
       <Formularpaneel titel="Schichtlänge je Abschnitt" dataUpdatedAt={vorgabenQ.dataUpdatedAt}>
-        {vorgabenQ.isError ? (
+        {isNichtGeladen(vorgabenQ) ? (
           <SeitenHinweise
             fehler={vorgabenQ.error}
             fehlerTitel="Schichtlängen nicht geladen"

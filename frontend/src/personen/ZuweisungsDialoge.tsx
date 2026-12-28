@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Form, Input } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -123,7 +124,7 @@ export function UhsZuweisenDialog({
   });
   // Ein Ladefehler sagt es am Feld, statt still „keine UHS“ oder nur den Wartebereich zu zeigen
   // (Review LLH-2414): sonst legte man eine vorhandene UHS ein zweites Mal an.
-  const platzHinweis = detailQuery.isError
+  const platzHinweis = isNichtGeladen(detailQuery)
     ? 'Plätze nicht geladen: nur der Wartebereich ist wählbar.'
     : personenZustand === 'fehler'
       ? 'Belegung nicht geladen: ein Platz kann schon belegt sein.'
@@ -253,7 +254,7 @@ export function UhsZuweisenDialog({
           notFoundContent={
             uhsQuery.isLoading
               ? '…'
-              : uhsQuery.isError
+              : isNichtGeladen(uhsQuery)
                 ? 'UHS nicht geladen'
                 : 'keine aktive oder geplante UHS'
           }

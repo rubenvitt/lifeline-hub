@@ -5,6 +5,7 @@ import { useBemerkungMitAltwert } from '../components/useBemerkungMitAltwert';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import {
   darfImEinsatzSchreiben,
@@ -1064,20 +1065,16 @@ function FahrzeugeInhalt() {
   };
 
   /**
-   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im Zwischenspeicher
+   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Stand (`isNichtGeladen`)
    * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch keine Fahrzeuge
-   * disponiert" eine leere Disposition. Mit Zeilen bleiben sie stehen und bekommen ein Banner:
-   * echt, nur womöglich alt.
-   *
-   * Gemessen an `efs`, der ungefilterten Menge: Suche, Trägerfilter und Gruppenachse leben im
-   * Primitiv; an ihrer Restmenge gemessen kippte die Seite bei jedem engen Filter in den
-   * Fehlerzweig und nähme die Schalter, um ihn wieder aufzumachen.
+   * disponiert" eine leere Disposition. Mit Stand bleiben die Zeilen stehen und bekommen ein
+   * Banner: echt, nur womöglich alt. Das gilt auch für einen Stand ohne Zeilen (LLH-2674).
    *
    * Nicht zu verwechseln mit dem Statuskatalog-Banner weiter unten: das steht zusätzlich über der
    * Tabelle und tauscht nichts aus.
    */
-  const listeGescheitert = (efQuery.isError && efs.length === 0) || efFehler.gescheitert;
-  const standVeraltet = efQuery.isError && efs.length > 0;
+  const listeGescheitert = isNichtGeladen(efQuery) || efFehler.gescheitert;
+  const standVeraltet = efQuery.isError && !listeGescheitert;
 
   /*
    * Die Wege, die die leere Liste im Einsatz füllen (LLH-2640, Variante A), in Liste und Tableau

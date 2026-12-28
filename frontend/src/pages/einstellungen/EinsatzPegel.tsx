@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { IconMuelleimer, IconPfeilHoch, IconPfeilRunter, IconStift } from '../../icons';
 import { useId, useMemo, useState } from 'react';
 import { Alert, App, Button, Typography } from 'antd';
@@ -294,7 +295,7 @@ export default function EinsatzPegel() {
    * Ohne Bestand kein Bearbeiten: ein gescheiterter Abruf fiele sonst in die leere Liste, und der
    * nächste Pfeil schickte diese erfundene Leere als Vollersatz-PUT.
    */
-  if (pegelQ.isError || !pegelQ.data) {
+  if (isNichtGeladen(pegelQ) || !pegelQ.data) {
     return (
       <SeitenFehler
         text="Pegel nicht ladbar — ohne den Bestand kann hier nichts geändert werden"

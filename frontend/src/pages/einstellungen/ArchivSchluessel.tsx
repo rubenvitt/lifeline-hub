@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useState } from 'react';
 import { Alert, App, Button, Form, Input, Modal, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -198,7 +199,7 @@ export default function ArchivSchluessel() {
       >
         {!istAdmin ? null : liste.isLoading ? (
           <Spin />
-        ) : liste.isError ? (
+        ) : isNichtGeladen(liste) ? (
           <Alert type="error" title="Archiv-Schlüssel nicht ladbar" showIcon />
         ) : (
           <Liste<ArchivEmpfaengerAnzeige>

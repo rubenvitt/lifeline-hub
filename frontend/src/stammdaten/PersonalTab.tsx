@@ -14,7 +14,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   ladePersonalVorschlaege,
   listePersonal,
@@ -214,7 +214,7 @@ export default function PersonalTab() {
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          kein Personal" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {personalQuery.isError || angehaltenOhneStand(personalQuery) ? (
+      {isNichtGeladen(personalQuery) ? (
         <SeitenFehler
           text="Personal konnte nicht geladen werden"
           ursache={personalQuery.error}

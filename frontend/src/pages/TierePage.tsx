@@ -4,7 +4,7 @@ import { Select } from '../components/Select';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben, isEinsatzGesperrt } from '../einsatz/schreibrecht';
 import {
@@ -395,18 +395,15 @@ export default function TierePage() {
   /**
    * Listenzustand — an der Stelle der Liste entschieden, nie als Frühausstieg.
    *
-   * Gemessen an `alle`, nicht an `tiere`: die gefilterte Menge ist bei Reiter oder Spezies-Filter
-   * regelmäßig leer, während Zeilen im Zwischenspeicher stehen.
-   *
-   * Ohne Zeilen tritt der Fehler an die Stelle der Sicht, sonst behauptete „Keine Tiere in dieser
-   * Sicht" eine leere Menge. Mit Zeilen bleiben sie stehen und bekommen ein Banner. Der Ladezweig
-   * liegt am Primitiv (`ladend`).
+   * Ohne Stand (`isNichtGeladen`) tritt der Fehler an die Stelle der Sicht, sonst behauptete „Keine
+   * Tiere in dieser Sicht" eine leere Menge. Mit Stand bleiben die Zeilen stehen und bekommen ein
+   * Banner, auch wenn der Stand „keine“ ist (LLH-2674). `alle.length` zählt die eben angelegten
+   * mit: Sie stehen auch ohne Stand der Liste. Der Ladezweig liegt am Primitiv (`ladend`).
    */
   // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
-  const listeGescheitert =
-    (tiereQuery.isError || angehaltenOhneStand(tiereQuery)) && alle.length === 0;
+  const listeGescheitert = isNichtGeladen(tiereQuery) && alle.length === 0;
   const druckPfad = tiereDruckPfad(einsatzId, { sicht, spezies: speziesFilter });
-  const standVeraltet = tiereQuery.isError && alle.length > 0;
+  const standVeraltet = tiereQuery.isError && !listeGescheitert;
 
   /*
    * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): die zwei Wege des Kopfes. Gemessen

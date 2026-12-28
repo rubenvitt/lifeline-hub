@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import type { CSSProperties } from 'react';
 import { Alert, Spin, Switch, theme } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,7 +87,7 @@ export default function Anmeldeverfahren() {
       >
         {providerQuery.isLoading ? (
           <Spin />
-        ) : providerQuery.isError ? (
+        ) : isNichtGeladen(providerQuery) ? (
           <Alert type="error" title="Anmeldeverfahren nicht ladbar" showIcon />
         ) : (
           <div style={{ maxWidth: 360 }}>

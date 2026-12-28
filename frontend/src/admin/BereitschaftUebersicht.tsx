@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { useViewport } from '../components/useViewport';
@@ -55,9 +56,7 @@ export default function BereitschaftUebersicht() {
   const navigate = useNavigate();
 
   let inhalt;
-  if (abfrage.isPending) {
-    inhalt = <SeitenSkeleton zeilen={5} />;
-  } else if (abfrage.isError) {
+  if (isNichtGeladen(abfrage)) {
     inhalt = (
       <SeitenFehler
         text="Der Bestand ließ sich nicht laden."
@@ -66,6 +65,8 @@ export default function BereitschaftUebersicht() {
         laedt={abfrage.isFetching}
       />
     );
+  } else if (abfrage.data === undefined) {
+    inhalt = <SeitenSkeleton zeilen={5} />;
   } else {
     const wertung = bewerteBereitschaft(abfrage.data);
     const zelle = {

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Alert, Drawer } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { ladePersonenListenzugriffe } from '../api/einsatzPerson';
@@ -35,7 +36,7 @@ export default function ListenzugriffeDrawer({
 
   return (
     <Drawer open={offen} size={460} title="Listenzugriffe" onClose={onClose}>
-      {query.isError ? (
+      {isNichtGeladen(query) ? (
         <Alert type="error" showIcon title="Listenzugriffe konnten nicht geladen werden" />
       ) : (
         <KatalogTabelle<PersonZugriff>

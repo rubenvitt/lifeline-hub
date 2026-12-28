@@ -119,7 +119,7 @@ import { ListenRueckweg } from '../components/ListenRueckweg';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import Segmentleiste from '../components/instrument/Segmentleiste';
 import { useAdressWert } from '../routing/useAdressWert';
-import { zustandNachFreigabe } from '../api/abrufZustand';
+import { isNichtGeladen, zustandNachFreigabe } from '../api/abrufZustand';
 import { listeAbloesungen } from '../api/abloesungen';
 import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
 import { lagewort } from '../kraefte/meldebild/lagewort';
@@ -405,7 +405,7 @@ function EinheitAnsicht({
   const besatzungPersonal = rechte.hasBesatzung ? personalQuery.data : undefined;
   const besatzungFahrzeuge = rechte.hasBesatzung ? fahrzeugeQuery.data : undefined;
   const besatzungListState =
-    personalQuery.isError || fahrzeugeQuery.isError
+    isNichtGeladen(personalQuery) || isNichtGeladen(fahrzeugeQuery)
       ? 'fehler'
       : personalQuery.data && fahrzeugeQuery.data
         ? 'daten'

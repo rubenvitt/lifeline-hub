@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError, fehlerText, isVeraltet } from '../../api/client';
@@ -588,7 +589,7 @@ export function EinheitBilden({
             </p>
           )}
         </div>
-        {vorlageId !== null ? null : typen.isError ? (
+        {vorlageId !== null ? null : isNichtGeladen(typen) ? (
           <Zustandszeile zustand="nichtGeladen" text="Typen" />
         ) : (
           <Klappe titel="Typ" zusatz={typName ?? 'ohne Typ'}>

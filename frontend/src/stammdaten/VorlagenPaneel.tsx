@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -86,8 +87,10 @@ function VorlagenRahmen<T extends VorlagenVerweis>({
   );
 }
 
-function zustandAus(q: { isLoading: boolean; isError: boolean }): 'laden' | 'fehler' | 'daten' {
-  if (q.isError) return 'fehler';
+function zustandAus(
+  q: Parameters<typeof isNichtGeladen>[0] & { isLoading: boolean },
+): 'laden' | 'fehler' | 'daten' {
+  if (isNichtGeladen(q)) return 'fehler';
   return q.isLoading ? 'laden' : 'daten';
 }
 
