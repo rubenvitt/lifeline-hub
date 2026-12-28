@@ -302,6 +302,7 @@ fn wahl(ids: &[i64]) -> Vec<Wahl> {
         .map(|&id| Wahl {
             id,
             umhaengen: false,
+            ..Default::default()
         })
         .collect()
 }
@@ -321,6 +322,7 @@ fn anfrage<'a>(fahrzeuge: &'a [Wahl], personal: &'a [Wahl]) -> Anfrage<'a> {
         fahrzeuge,
         personal,
         material: &[],
+        erwartet_stand: None,
     }
 }
 
@@ -715,48 +717,59 @@ fn abgleich_nennt_je_zeile_den_grund_fahrzeuge_vor_personen() {
         Wahl {
             id: 1,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 2,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 3,
             umhaengen: true,
+            ..Default::default()
         },
         Wahl {
             id: 4,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 5,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 77,
             umhaengen: false,
+            ..Default::default()
         },
     ];
     let personal = [
         Wahl {
             id: 6,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 2,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 3,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 4,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: 1,
             umhaengen: false,
+            ..Default::default()
         },
     ];
     let gruende: Vec<(ZeilenArt, i64, String)> =
@@ -781,6 +794,7 @@ fn abgleich_nennt_je_zeile_den_grund_fahrzeuge_vor_personen() {
     let umhaengen = [Wahl {
         id: 2,
         umhaengen: true,
+        ..Default::default()
     }];
     assert!(check_against_plan(&plan, &umhaengen, &umhaengen, &[]).is_empty());
 }
@@ -899,6 +913,7 @@ async fn einheitenbaum_mit_kopfdaten_der_vorlage() {
             fahrzeuge: &[],
             personal: &[],
             material: &[],
+            erwartet_stand: None,
         },
     )
     .await
@@ -1148,14 +1163,17 @@ async fn fahrzeuge_neu_disponiert_frei_zugeordnet_gebunden_umgehaengt() {
         Wahl {
             id: z.rtw2,
             umhaengen: true,
+            ..Default::default()
         },
         Wahl {
             id: z.rtw1,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.elw,
             umhaengen: false,
+            ..Default::default()
         },
     ];
     let g = bilde(&pool, &z, &anfrage(&fahrzeuge, &[])).await.unwrap();
@@ -1205,10 +1223,12 @@ async fn umgehaengtes_fahrzeug_nimmt_die_besatzung_mit() {
     let fahrzeuge = [Wahl {
         id: z.rtw2,
         umhaengen: true,
+        ..Default::default()
     }];
     let personal = [Wahl {
         id: z.rettsan1,
         umhaengen: true,
+        ..Default::default()
     }];
     let g = bilde(&pool, &z, &anfrage(&fahrzeuge, &personal))
         .await
@@ -1272,18 +1292,22 @@ async fn personen_nach_vorlage_mit_position_und_besatzung() {
         Wahl {
             id: z.zugfuehrer,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.funker,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.notsan,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.rettsan1,
             umhaengen: true,
+            ..Default::default()
         },
     ];
     let g = bilde(&pool, &z, &anfrage(&fahrzeuge, &personal))
@@ -1406,10 +1430,12 @@ async fn besatzung_wechselt_aufs_vorlagenfahrzeug() {
         Wahl {
             id: z.notarzt,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.notsan,
             umhaengen: true,
+            ..Default::default()
         },
     ];
     let g = bilde(&pool, &z, &anfrage(&wahl(&[z.rtw1]), &personal))
@@ -1526,14 +1552,17 @@ async fn etb_text_aus_dem_ergebnis() {
         Wahl {
             id: z.elw,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.rtw1,
             umhaengen: false,
+            ..Default::default()
         },
         Wahl {
             id: z.rtw2,
             umhaengen: true,
+            ..Default::default()
         },
     ];
     let personal = wahl(&[z.rettsan1, z.rettsan2]);
@@ -1588,6 +1617,7 @@ async fn umgehaengter_einheitsfuehrer_gibt_die_fuehrung_ab() {
     let personal = [Wahl {
         id: z.rettsan1,
         umhaengen: true,
+        ..Default::default()
     }];
     let g = bilde(&pool, &z, &anfrage(&[], &personal)).await.unwrap();
     assert_eq!(

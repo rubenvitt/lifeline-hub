@@ -88,6 +88,9 @@ wire_enum! {
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct VorlageVorschau {
     pub vorlage_id: i64,
+    /// Kennung dessen, was die Vorlage gerade enthält. Als `erwartet_stand` mitgeschickt, bildet
+    /// der Server nichts anderes, als hier stand.
+    pub stand: String,
     /// Die Einheiten des Baums, die Wurzel vorn, Eltern vor ihren Kindern.
     pub knoten: Vec<VorschauKnoten>,
     /// Das Modul Fahrzeuge ist für die Rolle nicht freigegeben: keine Fahrzeugzeilen.
@@ -660,6 +663,7 @@ pub fn vorschau(plan: &Plan, gesperrt: Lesen) -> VorlageVorschau {
         .collect();
     VorlageVorschau {
         vorlage_id: plan.knoten[0].id,
+        stand: stand(&plan.knoten),
         knoten,
         fahrzeuge_gesperrt: gesperrt.fahrzeuge,
         personal_gesperrt: gesperrt.personal,
@@ -668,10 +672,65 @@ pub fn vorschau(plan: &Plan, gesperrt: Lesen) -> VorlageVorschau {
 }
 
 /// Eine gewählte Kraft der Anfrage: Stamm-ID und der ausdrückliche Wunsch, sie umzuhängen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Wahl {
     pub id: i64,
     pub umhaengen: bool,
+    /// Die Einheit, aus der umgehängt wird, wie die Person sie sah; `Some(None)` = ohne Einheit
+    /// gesehen, `None` = nicht mitgeschickt und deshalb nicht geprüft.
+    pub erwartet_einheit_id: Option<Option<i64>>,
+    /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), von dem eine Person kommt.
+    pub erwartet_ef_id: Option<Option<i64>>,
+}
+
+impl Wahl {
+    /// Darf die gebundene Kraft umgehängt werden? Nur ausdrücklich und nur von dort, wo sie
+    /// gesehen wurde: sonst nähme der Server sie einer Einheit weg, die niemand genannt hat.
+    fn is_umhaengbar(&self, einheit: Option<&Bezug>, fahrzeug: Option<&Bezug>) -> bool {
+        let is_dort = |erwartet: Option<Option<i64>>, jetzt: Option<&Bezug>| {
+            erwartet.is_none_or(|gesehen| jetzt.map(|b| b.id) == gesehen)
+        };
+        self.umhaengen
+            && is_dort(self.erwartet_einheit_id, einheit)
+            && is_dort(self.erwartet_ef_id, fahrzeug)
+    }
+}
+
+/// Der Stand einer Vorlage: ändert sich, sobald beim Bilden etwas anderes entstünde (Einheiten,
+/// Namen, Typen, Soll, Kräfte, Material). Wo die Kräfte im Einsatz gerade sind, zählt nicht dazu;
+/// das prüft jede Zeile für sich.
+pub fn stand(knoten: &[EinheitVorlage]) -> String {
+    let inhalt: Vec<serde_json::Value> = knoten
+        .iter()
+        .map(|k| {
+            serde_json::json!([
+                [k.id, k.ueber_vorlage_id, k.typ_id],
+                [
+                    &k.name,
+                    &k.funkrufname,
+                    &k.tz_fachaufgabe,
+                    &k.tz_organisation
+                ],
+                [
+                    k.soll_eigen.then_some(&k.soll),
+                    k.quali_soll_eigen.then_some(&k.quali_soll)
+                ],
+                k.fahrzeuge
+                    .iter()
+                    .map(|f| f.fahrzeug_id)
+                    .collect::<Vec<_>>(),
+                k.personal
+                    .iter()
+                    .map(|p| (p.personal_id, p.fahrzeug_id, p.staerke_position))
+                    .collect::<Vec<_>>(),
+                k.material
+                    .iter()
+                    .map(|m| (m.id, m.material_id, wirksame_menge(m), m.fahrzeug_id))
+                    .collect::<Vec<_>>(),
+            ])
+        })
+        .collect();
+    crate::anhang::repo::sha256_hex(serde_json::Value::Array(inhalt).to_string().as_bytes())
 }
 
 /// Grund an einer gebundenen Kraft ohne „umhängen“: „in «2. Zug»“, sonst „auf «83-4»“.
@@ -703,7 +762,7 @@ pub fn check_against_plan(
                 VorschauZustand::AusserDienst => {
                     Some(kraefte_disposition::GRUND_AUSSER_DIENST.to_string())
                 }
-                VorschauZustand::Gebunden if !w.umhaengen => {
+                VorschauZustand::Gebunden if !w.is_umhaengbar(l.einheit.as_ref(), None) => {
                     Some(grund_gebunden(l.einheit.as_ref(), None))
                 }
                 _ => None,
@@ -720,7 +779,9 @@ pub fn check_against_plan(
                 VorschauZustand::AusserDienst => {
                     Some(kraefte_disposition::GRUND_AUSSER_DIENST.to_string())
                 }
-                VorschauZustand::Gebunden if !w.umhaengen => {
+                VorschauZustand::Gebunden
+                    if !w.is_umhaengbar(l.einheit.as_ref(), l.fahrzeug.as_ref()) =>
+                {
                     Some(grund_gebunden(l.einheit.as_ref(), l.fahrzeug.as_ref()))
                 }
                 _ => None,
@@ -807,6 +868,8 @@ pub struct Anfrage<'a> {
     pub personal: &'a [Wahl],
     /// Gewählte Material-Positionen (`einheit_vorlage_material.id`), LLH-1261.
     pub material: &'a [i64],
+    /// Der gesehene [`stand`] der Vorlage; `None` = nicht geprüft.
+    pub erwartet_stand: Option<&'a str>,
 }
 
 fn push_unique(list: &mut Vec<i64>, id: i64) {
@@ -816,8 +879,8 @@ fn push_unique(list: &mut Vec<i64>, id: i64) {
 }
 
 /// Bildet die Einheit aus dem Plan in der Transaktion des Aufrufers (D6, Schritte 2–5): Abgleich
-/// (422 mit Gründen je Zeile, nichts geschrieben), Einheiten top-down mit den Kopfdaten der
-/// Vorlage (D9), Fahrzeuge vor Personen (neu und entlassen über den Baustein je Einheit, Bestand
+/// (422 mit Gründen je Zeile, 409 bei geänderter Vorlage, nichts geschrieben), Einheiten top-down
+/// mit den Kopfdaten der Vorlage (D9), Fahrzeuge vor Personen (neu und entlassen über den Baustein je Einheit, Bestand
 /// zugeordnet), Besatzung nach der Vorlage, danach das Material (LLH-1261). Schreibt kein ETB,
 /// sendet nichts; ein Fehler mitten darin rollt der Aufrufer mit der ganzen Transaktion zurück.
 pub async fn bilde_tx(
@@ -832,6 +895,13 @@ pub async fn bilde_tx(
             meldung: MELDUNG_ZEILEN.into(),
             zeilen,
         });
+    }
+    // Nach den Zeilen: Deren Gründe sagen mehr als „inzwischen geändert“.
+    if anfrage
+        .erwartet_stand
+        .is_some_and(|s| s != stand(&plan.knoten))
+    {
+        return Err(AppError::Veraltet);
     }
     let einsatz_id = kontext.einsatz_id;
     let mut gebildet = Gebildet::default();

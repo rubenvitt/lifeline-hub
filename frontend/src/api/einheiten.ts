@@ -344,16 +344,27 @@ export function gibPersonalFrei(einsatzId: number, eid: number, epId: number): P
   return apiSend<void>(`/api/incidents/${einsatzId}/units/${eid}/personnel/${epId}`, 'DELETE');
 }
 
+/**
+ * Ordnet ein Fahrzeug zu oder hängt es um; seine Besatzung kommt mit. `gesehen` ist die Einheit, der
+ * es genommen wird, `null`, wenn es bei keiner stand: Steht es inzwischen woanders, auch schon in
+ * dieser, antwortet der Server 409 `veraltet`.
+ */
 export function ordneFahrzeugZu(
   einsatzId: number,
   eid: number,
   efId: number,
-  optionen?: Pick<ZuruecknahmeFilter, 'nurWennFrei'>,
+  {
+    gesehen,
+    ...optionen
+  }: Pick<ZuruecknahmeFilter, 'nurWennFrei'> & { gesehen?: number | null } = {},
 ): Promise<void> {
-  return apiSend<void>(
-    `/api/incidents/${einsatzId}/units/${eid}/vehicles/${efId}${zuruecknahmeQuery(optionen)}`,
-    'PUT',
-  );
+  const query =
+    gesehen === undefined
+      ? zuruecknahmeQuery(optionen)
+      : gesehen === null
+        ? '?expected_unassigned=1'
+        : `?expected_unit_id=${gesehen}`;
+  return apiSend<void>(`/api/incidents/${einsatzId}/units/${eid}/vehicles/${efId}${query}`, 'PUT');
 }
 
 export function gibFahrzeugFrei(einsatzId: number, eid: number, efId: number): Promise<void> {
@@ -364,14 +375,19 @@ export function gibFahrzeugFrei(einsatzId: number, eid: number, efId: number): P
  * Handstatus einer Einheit OHNE Fahrzeug setzen oder löschen (`null`, LFH-609). Mit
  * Fahrzeugen führen diese den Status — der Server antwortet dann 422. Bei einem echten Wechsel
  * trägt die Antwort den Beleg `status_ruecknahme` für „Rückgängig“ (LLH-1986).
+ *
+ * `gesehen` ist der Status beim Öffnen (`null` = keiner): Hat ihn inzwischen jemand gewechselt,
+ * antwortet der Server 409 `veraltet`. Ohne ihn wird nicht verglichen.
  */
 export function setzeEinheitStatus(
   einsatzId: number,
   eid: number,
   statusId: number | null,
+  gesehen?: number | null,
 ): Promise<EinheitStatusAntwort> {
   return apiSend<EinheitStatusAntwort>(`/api/incidents/${einsatzId}/units/${eid}/status`, 'PUT', {
     status_id: statusId,
+    ...(gesehen === undefined ? {} : { erwartet: { status_id: gesehen } }),
   });
 }
 

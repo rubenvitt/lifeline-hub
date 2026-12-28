@@ -21,7 +21,7 @@ const wert = (name: string | RegExp) => screen.getByRole('button', { name });
 const feld = () => screen.getByRole('textbox', { name: 'Aufgabe' });
 const taste = (name: string) => screen.getByRole('button', { name });
 
-beforeAll(() => applyLebenslinieCss('Angabe', 'Taste'));
+beforeAll(() => applyLebenslinieCss('Angabe', 'Nummern', 'Taste'));
 afterEach(() => vi.restoreAllMocks());
 
 describe('Angabe', () => {
@@ -34,6 +34,22 @@ describe('Angabe', () => {
     await userEvent.type(feld(), 'Suche{Enter}');
     expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('Suche', 'Betreuung');
     await waitFor(() => expect(wert(/^Aufgabe/)).toHaveFocus());
+  });
+
+  test('zeigt geschlossen die Anzeige, schickt aber den gesehenen Wert', async () => {
+    const uebernehmen = speichern();
+    render(
+      <Angabe
+        name="Abschnitt"
+        wert="1"
+        anzeige="Nord, führt ihn"
+        optionen={ABSCHNITTE}
+        onUebernehmen={uebernehmen}
+      />,
+    );
+    await userEvent.click(wert('Abschnitt Nord, führt ihn'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('2', '1');
   });
 
   test('gesehen ist der Wert beim Öffnen, auch wenn sich die Sache darunter ändert', async () => {
@@ -181,6 +197,37 @@ describe('Angabe', () => {
     expect(uebernehmen).toHaveBeenLastCalledWith('1', '2');
   });
 
+  test('ist der letzte Versuch überholt, geht die Ablehnung samt offener Wahl, eine laufende bleibt', async () => {
+    let lehneAb!: (e: Error) => void;
+    const uebernehmen = speichern()
+      .mockRejectedValueOnce(new Error('intern'))
+      .mockImplementationOnce(() => new Promise<void>((_, nein) => (lehneAb = nein)));
+    const angabe = (ueberholt: number) => (
+      <Angabe
+        name="Abschnitt"
+        wert="1"
+        optionen={ABSCHNITTE}
+        ueberholt={ueberholt}
+        onUebernehmen={uebernehmen}
+      />
+    );
+    const { rerender } = render(angabe(0));
+    await userEvent.click(wert('Abschnitt Nord'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aktion fehlgeschlagen');
+    rerender(angabe(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(wert('Abschnitt Nord')).toHaveFocus();
+
+    await userEvent.click(wert('Abschnitt Nord'));
+    rerender(angabe(2));
+    await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+    rerender(angabe(3));
+    expect(screen.getByRole('radio', { name: 'Logistik' })).toBeChecked();
+    lehneAb(new Error('intern'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aktion fehlgeschlagen');
+  });
+
   test('gesperrt nennt den Grund, bleibt mit Tab erreichbar und öffnet nicht', async () => {
     render(
       <Angabe name="Aufgabe" wert={null} gesperrt="Ohne Verbindung" onUebernehmen={speichern()} />,
@@ -289,6 +336,17 @@ describe('Angabe', () => {
     expect(gefuellt()).toEqual([true]);
   });
 
+  test('eine Nummer im Namen bricht nicht um, lange Wörter schon', () => {
+    render(
+      <LebenslinieWurzel>
+        <Angabe name="Musterstadt 19-1" wert="S4" onUebernehmen={speichern()} />
+      </LebenslinieWurzel>,
+    );
+    expect(wert('Musterstadt 19-1 S4')).toBeVisible();
+    expect(getComputedStyle(screen.getByText('19-1')).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(screen.getByText(/Musterstadt/)).whiteSpace).not.toBe('nowrap');
+  });
+
   test('zwei Angaben untereinander halten den Abstand der Hand', () => {
     render(
       <LebenslinieWurzel hand="handschuh">
@@ -297,5 +355,56 @@ describe('Angabe', () => {
     );
     const zeile = getComputedStyle(wert('Aufgabe Betreuung').closest('.ll-angabe')!);
     expect([zeile.paddingTop, zeile.paddingBottom]).toEqual(['8px', '8px']);
+  });
+});
+
+describe('Angabe mit Prüfung, Absatz und Hinweis', () => {
+  test('was nicht gilt, geht nicht hinaus; der Grund steht am Feld, das Getippte bleibt', async () => {
+    const uebernehmen = speichern();
+    render(
+      <Angabe
+        name="Aufgabe"
+        wert="Betreuung"
+        pruefe={(neu) => (neu === null ? 'Aufgabe fehlt' : undefined)}
+        onUebernehmen={uebernehmen}
+      />,
+    );
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    await userEvent.clear(feld());
+    await userEvent.type(feld(), '{Enter}');
+    expect(uebernehmen).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Aufgabe fehlt');
+    expect(feld()).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.type(feld(), 'Suche{Enter}');
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('Suche', 'Betreuung');
+  });
+
+  test('mehrzeilig bricht Enter um, Strg+Enter übernimmt', async () => {
+    const uebernehmen = speichern();
+    render(<Angabe name="Aufgabe" wert={null} mehrzeilig onUebernehmen={uebernehmen} />);
+    await userEvent.click(wert('Aufgabe eintragen'));
+    await userEvent.type(feld(), 'eins{Enter}zwei');
+    expect(uebernehmen).not.toHaveBeenCalled();
+    await userEvent.type(feld(), '{Control>}{Enter}{/Control}');
+    expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('eins\nzwei', null);
+  });
+
+  test('meldet Öffnen und Schließen und zeigt einen Hinweis, offen wie geschlossen', async () => {
+    const offen = vi.fn<(isOffen: boolean) => void>();
+    render(
+      <Angabe
+        name="Aufgabe"
+        wert="Betreuung"
+        hinweis="Wird gerade bearbeitet von Meyer"
+        onOffen={offen}
+        onUebernehmen={speichern()}
+      />,
+    );
+    expect(wert('Aufgabe Betreuung')).toHaveAccessibleDescription(/von Meyer/);
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    expect(offen).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText(/von Meyer/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(offen).toHaveBeenLastCalledWith(false);
   });
 });

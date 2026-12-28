@@ -1,13 +1,16 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { useViewport } from '../../components/useViewport';
 import { IconChevronRunter, IconSchloss } from '../../icons';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Menue, Taste } from '../bausteine';
 import { blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { kurzeZahl, type Bereich, type BereichKey, type ModulPunkt } from './navigation';
+import { useIsPlatzStatt } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
+import { isAmHandy, useWeichen } from './useWeichen';
 import './Ortszeile.css';
 
 interface OrtszeileProps {
@@ -25,7 +28,10 @@ interface OrtszeileProps {
 }
 
 /**
- * Titel der Seite, Module des Bereichs, Tasten der Seite; rollt mit dem Inhalt. Für die Module gilt
+ * Titel der Seite, Module des Bereichs, Tasten der Seite. Sie rollt mit dem Inhalt; am Handy, auch
+ * quer, ist sie ein Streifen des Rahmens, klebt am Kopf und weicht beim Rollen nach unten
+ * (`useWeichen.ts`). Dort steht nur eine Haupttaste, die gerade geht: Mit dem Grund ihrer Sperre
+ * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Für die Module gilt
  * „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
  * Titel öffnet das Modulblatt. Eine alte Seite hat ihren Titel selbst, dort stehen nur die Module.
  */
@@ -46,6 +52,8 @@ export function Ortszeile({
   const mehrMass = useRef<HTMLDivElement>(null);
   const haupt = useRef<HTMLSpanElement>(null);
   const [hasModule, setHasModule] = useState(true);
+  const isHandy = isAmHandy(useViewport());
+  useWeichen(zeile, isHandy, useIsPlatzStatt());
 
   useLayoutEffect(() => {
     const measure = () =>
@@ -63,7 +71,18 @@ export function Ortszeile({
   });
 
   const punkte = bereiche.find((b) => b.key === aktuell)!.punkte;
+  const gesperrteHaupt = isHandy && seite?.haupt?.gesperrt ? seite.haupt : null;
+  const hauptTaste = gesperrteHaupt ? undefined : seite?.haupt;
   const mehr = [
+    ...(gesperrteHaupt
+      ? [
+          {
+            text: gesperrteHaupt.text,
+            onWahl: gesperrteHaupt.onClick,
+            gesperrt: gesperrteHaupt.gesperrt,
+          },
+        ]
+      : []),
     ...(seite?.mehr ?? []),
     ...(aktuell === 'fuehrung'
       ? [{ text: 'Zugang und Einrichtung', onWahl: () => onNavigate(einrichtung) }]
@@ -78,6 +97,7 @@ export function Ortszeile({
       data-lfh="ll-ortszeile"
       data-licht={licht}
       data-hand={hand}
+      data-klebt={isHandy ? '' : undefined}
     >
       {hasModule ? (
         seite && <h2 className="ll-ort-titel">{seite.titel}</h2>
@@ -115,18 +135,18 @@ export function Ortszeile({
           onNavigate={onNavigate}
         />
       )}
-      {(mehr.length > 0 || seite?.haupt) && (
+      {(mehr.length > 0 || hauptTaste) && (
         <div className="ll-ort-tasten">
           {mehr.length > 0 && <Menue punkte={mehr} />}
-          {seite?.haupt && (
+          {hauptTaste && (
             <span ref={haupt} className="ll-ort-haupt">
               <Taste
-                haupt
-                gesperrt={seite.haupt.gesperrt}
-                laeuft={seite.haupt.laeuft}
-                onClick={seite.haupt.onClick}
+                haupt={!hauptTaste.ruhig}
+                gesperrt={hauptTaste.gesperrt}
+                laeuft={hauptTaste.laeuft}
+                onClick={hauptTaste.onClick}
               >
-                {seite.haupt.text}
+                {hauptTaste.text}
               </Taste>
             </span>
           )}
@@ -150,7 +170,7 @@ export function Ortszeile({
         {/* „Mehr“ zählt auch, wo es fehlt: Sonst kippten die Module beim Wechsel des Bereichs. */}
         <div ref={mehrMass} className="ll-ort-tasten ll-ort-mehr">
           <span className="ll-taste">Mehr</span>
-          {seite?.haupt && <span />}
+          {hauptTaste && <span />}
         </div>
       </div>
     </div>

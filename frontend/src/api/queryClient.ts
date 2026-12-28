@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { ApiError, NetzFehler } from './client';
 import { trackFailures } from './frameQuery';
+import { trackServerStand } from './serverStand';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
 import {
   EINSATZ_KEYS,
@@ -182,6 +183,7 @@ export function erzeugeQueryClient(
   });
   // Vor jedem Beobachter der Oberfläche, damit der Zähler steht, wenn sie ihn liest.
   trackFailures(client.getQueryCache());
+  trackServerStand(client);
   // Ein Fetch-Erfolg hebt die Sperrmarke seines Bereichs wieder auf (design.md D6) und belegt,
   // dass der Server antwortet (design.md D7).
   fetchErfolgeVerfolgen(client, (key) => {

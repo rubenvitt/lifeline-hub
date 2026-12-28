@@ -1257,6 +1257,38 @@ describe('Datensicht · Startfläche der leeren Gesamtmenge (LLH-2640)', () => {
     expect(screen.getByText('Keine Treffer für die gewählten Filter')).toBeInTheDocument();
     expect(screen.queryByText('Startfläche')).toBeNull();
   });
+
+  /**
+   * Die erste Zeile montiert `vorDenZeilen` nicht neu: die Kurzeingabe der Betroffenen gibt den
+   * Fokus im nächsten Bild zurück, und kam die Liste erst danach, stand er auf `body` (e2e S7,
+   * LLH-2734). Derselbe Knoten, derselbe Fokus.
+   */
+  it.each([390, 1366])(
+    'die erste Zeile lässt `vorDenZeilen` stehen, samt Fokus — %i px',
+    (breite) => {
+      setzeViewportBreite(breite);
+      const eingabe = <input aria-label="Kurzeingabe" />;
+      const props = { anfang, vorDenZeilen: eingabe, suche: { platzhalter: 'Suche' } };
+      const { rerender } = rendere({ ...props, daten: [] });
+      const feld = screen.getByRole('textbox', { name: 'Kurzeingabe' });
+      feld.focus();
+      expect(feld).toHaveFocus();
+
+      rerender(
+        <Datensicht<Fahrzeug, FahrzeugKey>
+          bezeichnung="Fahrzeuge im Einsatz"
+          spalten={spalten}
+          daten={[F(1, 'Florian 1')]}
+          zeilenSchluessel="id"
+          karte={karte}
+          {...props}
+        />,
+      );
+      expect(screen.queryByText('Startfläche')).toBeNull();
+      expect(screen.getByRole('textbox', { name: 'Kurzeingabe' })).toBe(feld);
+      expect(feld).toHaveFocus();
+    },
+  );
 });
 
 describe('Datensicht · Aufklappbereich (LFH-676)', () => {

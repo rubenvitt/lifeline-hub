@@ -36,11 +36,11 @@ import {
 //  • Bereiche unten 84 statt 60 px hoch → „Festes: 202 px, höchstens 200“
 //  • `scroll-padding-block-start` weg oder `-end` auf 0 → „vollständig hinter“ (Fokus)
 //  • an der Maus 7 oder 1 px zwischen „Ich übernehme das“ und „Gesehen“ → „Abstand … statt 8“
-//  • Ortszeile oben 5 px → „Gesehen neben Einheit bilden: 5 statt 16“
+//  • Ortszeile oben 5 px (Tablet) → „Gesehen neben Einheit bilden: 5 statt 16“
 //  • `--ll-kopf-luecke-alt: 0px` → „Kommunikation neben Suchen: 0 statt 16“
 //  • Taste im Fuß der Akte 460 px breit → „Ragt hinaus“, neben einer Tafel
 //  • „Eintragen“ fehlt am Tablet → der Klick scheitert
-//  • Alarmzeile mit Handschuh 74 px hoch, Handy quer → „Festes: 242 px, höchstens 240“
+//  • Alarmzeile mit Handschuh 74 px hoch, Handy quer → „Festes: 236 px, höchstens 234“
 //  • 400 px schieben sich 700 ms nach dem Laden ein → „Summe 0.25“ (Verschiebung)
 
 const BREITEN = [390, 1280, 1440];
@@ -254,7 +254,7 @@ for (const breite of BREITEN)
     for (const hand of HAENDE) {
       const u: Umstaende = { breite, hand, licht: alteSeite[hand] };
       if (vorher) await wechsleZuUmstaenden(page, vorher, u);
-      else await ladeInUmstaenden(page, pfad('kraefteuebersicht'), u);
+      else await ladeInUmstaenden(page, pfad('fahrzeuge'), u);
       vorher = u;
       await messeStand(page, u, 'alte Seite');
       // Der Zweig dieser Rolle steht da: Nur sie hat diesen Punkt.

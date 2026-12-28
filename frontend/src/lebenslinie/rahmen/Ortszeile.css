@@ -11,7 +11,7 @@
   gap: var(--ll-a) 0;
   box-sizing: border-box;
   /* Oben der Abstand der Hand: Die Tasten von Kopf und Alarmzeile reichen bis an ihren Rand. Die Zeile
-     rollt mit, Festes wird davon nicht höher. */
+     rollt hier mit, Festes wird davon nicht höher. */
   padding: var(--ll-a) calc(var(--ll-b) * 1.05) calc(var(--ll-b) * 0.25);
   border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-raum);
@@ -34,8 +34,9 @@
   line-height: 1.1;
 }
 
+/* Passt neben die Tasten kein ganzes Wort, stehen sie darunter; ein Titel zerfällt nicht in Silben. */
 .ll-ort-titel-allein {
-  flex: 1 1 0;
+  flex: 1 1 min-content;
   min-width: 0;
 }
 
@@ -112,6 +113,7 @@
 }
 
 .ll-ort-knopf {
+  min-width: var(--ll-ziel);
   max-width: 100%;
   color: inherit;
 }
@@ -127,7 +129,7 @@
 
 .ll-ort-name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ll-ort-tasten {
@@ -136,6 +138,11 @@
   gap: var(--ll-a);
   margin-inline-start: auto;
   padding-inline-start: calc(var(--ll-b) * 1.3);
+}
+
+/* Der Titel hält schon Abstand. */
+.ll-ort-titel-allein + .ll-ort-tasten {
+  padding-inline-start: 0;
 }
 
 .ll-ort-messung {
@@ -160,4 +167,76 @@
 .ll-ort-messung > div:first-child {
   box-sizing: border-box;
   padding-inline: calc(var(--ll-b) * 1.05);
+}
+
+/* Am Handy, auch quer, ein Streifen des Rahmens wie Kopf und Bereiche: eine Zeile, die Ziele so hoch
+   wie sie, darum ohne Luft dazwischen. `top` setzt `useWeichen.ts`. Sie liegt unter den Blättern und
+   dem unteren Rand und über allem, was auf einer alten Seite klebt. */
+.ll-ort[data-klebt] {
+  position: sticky; /* rahmen-oben: frei */
+  z-index: 99;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  min-height: max(52px, var(--ll-ziel));
+  padding: 0;
+  border: 0;
+}
+
+/* Steht am Handy eine Akte statt des Inhalts, ist deren Kopf die eine Zeile. Der Platz im Fluss bleibt,
+   damit die Liste darunter nicht rückt. Aus dem Baum gelesen, nicht aus dem Zustand: So steht die Zeile
+   im selben Bild wieder da, und die Taste, die geöffnet hat, nimmt den Fokus an. */
+.ll-rahmen:has(.ll-seite[data-handy]) > .ll-ort {
+  visibility: hidden;
+}
+
+/* Mit Handschuh reicht die Polsterung der Seite nicht als Abstand zu ihrem ersten Ziel. Eine Akte
+   statt des Inhalts beginnt trotzdem gleich unter der Zeile. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) .ll-seite-inhalt {
+  padding-block-start: max(0px, var(--ll-a) - var(--lfh-seiten-polsterung));
+}
+
+/* Die Linie liegt über den Tasten statt unter ihnen: Sie füllen die ganze Höhe. */
+.ll-ort[data-klebt]::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-ort[data-klebt] > .ll-ort-titel {
+  display: flex;
+  align-items: center;
+  padding-inline: calc(var(--ll-b) * 0.67) var(--ll-a);
+}
+
+.ll-ort[data-klebt] .ll-ort-knopf {
+  min-height: 100%;
+}
+
+.ll-ort[data-klebt] .ll-ort-knopf:focus-visible,
+.ll-ort[data-klebt] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
+.ll-ort[data-klebt] > .ll-ort-tasten {
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding: 0;
+}
+
+.ll-ort[data-klebt] .ll-taste {
+  height: 100%;
+  border-block-width: 0;
+}
+
+.ll-ort[data-klebt] .ll-menue > .ll-taste {
+  border-inline-end-width: 0;
+  background: none;
+}
+
+/* Was die Haupttaste öffnet, steht schon da. Ihr Platz bleibt, damit „Mehr“ nicht rückt. */
+.ll-rahmen:has([data-vorn] > .ll-akte[data-ersetzt-haupt]) > .ll-ort .ll-ort-haupt {
+  visibility: hidden;
 }

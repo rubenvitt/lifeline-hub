@@ -116,7 +116,7 @@ Jede Tabelle nennt nur, was vom gemeinsamen Rahmen abweicht oder ihn füllt.
 | Tablet, Handschuh | Zeilen 72 px, zwei Textzeilen; Akte daneben, wenn sie passt, sonst an Stelle der Liste |
 | Handy | zwei Textzeilen je Ding, Suchfeld und Fragen in einer Zeile; Akte ist eine eigene Fläche |
 | Zeitlinie | flach |
-| Regel | Die Fragenleiste rollt nie quer. Passt sie nicht, zeigt sie zwei Fragen und „Alle Fragen“ |
+| Regel | Die Fragenleiste rollt nie quer. Passt sie nicht, zeigt sie zwei Fragen und „Alle Fragen“, am Handy nur Suche und „Alle Fragen“ (Nachtrag 28.12.2026) |
 
 Spielarten: **Gruppen nach fehlendem Schritt** (Aufträge, Nachforderungen), **Baum** (Einheiten-Vorlage), **Reihenfolge am Griff** (Listen der Verwaltung), **mit Vorschau** (Dokumente).
 
@@ -721,7 +721,7 @@ Alle: Form Dokument, links die Wahl, Mitte das Blatt, keine Zeitlinie. Wortlaut 
 | 9 | „Rückgängig“ gilt 6 Sekunden, 10 Sekunden, 10 Minuten | so lange, wie der Server es annimmt; die Zeile nennt das Ende. Danach steht es in der Akte |
 | 10 | Personendruck: `07` lädt beim Öffnen, `17` erst beim Griff | erst beim Griff, denn jeder Abruf wird protokolliert |
 | 11 | Sperre nach dem Druck: 400 ms (`ungewoehnlichRiegel.ts:12`) gegen 2 Sekunden (`01`, `13`) | 400 ms bei der Rückfrage; 2 Sekunden nur, wenn dieselbe Taste danach etwas anderes bedeutet |
-| 12 | Fragenreihe am Handy rollt quer (`09`, Zeile 254), HH8 verbietet das | zwei Fragen und „Alle Fragen“ |
+| 12 | Fragenreihe am Handy rollt quer (`09`, Zeile 254), HH8 verbietet das | zwei Fragen und „Alle Fragen“; gebaut nur Suche und „Alle Fragen“ (Nachtrag 28.12.2026) |
 | 13 | Gefahr „niedrig“ ist in `09` farblos, auf der Karte gelb | auf der Karte gelb mit Wort, in der Liste farblos mit Wort. Farblos heißt auf der Karte „Absperrung“ |
 | 14 | Wörter für Kenntnisnahme: gesehen, gelesen, bestätigt, quittiert, übernommen | „Gesehen“ für die Person am Alarm, „Empfang bestätigen“ an der Meldung, „Quittieren“ an Auftrag und Befehl, „Ich übernehme das“ für Zuständigkeit. „Gelesen“ nur für den eigenen Lesestand |
 | 15 | Benutzer deaktivieren: `14` sofort, `16` mit Rückfrage | Rückfrage, weil Sitzungen enden und das nicht zurückgeht |

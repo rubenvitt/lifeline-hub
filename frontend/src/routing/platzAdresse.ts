@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   createPath,
   resolvePath,
@@ -150,14 +150,34 @@ function hasFilter(ziel: Path, filter: string): boolean {
   );
 }
 
+/**
+ * Ist ein Wechsel der Adresse bestellt, aber noch nicht gezeichnet? Lädt die nächste Seite, bleibt die
+ * alte so lange im Bild (Übergang), und die öffentlichen Haken nennen nur den gezeichneten Ort.
+ * `subscribe` meldet jede Änderung daran. Ohne Data Router (Tests) ist nie etwas bestellt.
+ */
+export function useBestellterWechsel() {
+  const { key } = useLocation();
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  return useMemo(
+    () => ({
+      isBestellt: () => router !== undefined && router.state.location.key !== key,
+      subscribe: (melde: () => void) => router?.subscribe(() => melde()) ?? (() => {}),
+    }),
+    [router, key],
+  );
+}
+
 export interface PlatzAdresse {
   /**
    * Nennt `pfad` nur eine Angabe (`?einheit=6`), gilt sie an der Adresse der Seite, mit deren
    * Filtern. Eine volle Adresse gilt wörtlich. Wechselt der Filter, bevor `open` läuft (nach einem
    * Speichern), gilt der neue statt des genannten. Grenze: An einer Adresse ohne Nummer (`/neu`) nur
    * für die Akte, die gerade offen ist; eine andere solche behielte den genannten.
+   *
+   * `ersetzt` stellt sie an die Stelle der offenen Akte, etwa eines erledigten Formulars: „Zurück“
+   * führt dann vor dieses, nicht in ein leeres.
    */
-  open: (pfad: string) => void;
+  open: (pfad: string, optionen?: { ersetzt?: boolean }) => void;
   /**
    * Öffnet, was der Rahmen kennt (ein Alarm), wenn es eine Akte dieser Seite ist; sonst `false`,
    * und der Rahmen geht den gewöhnlichen Weg.
@@ -245,7 +265,7 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     return ziel;
   };
 
-  const open = (pfad: string) => {
+  const open: PlatzAdresse['open'] = (pfad, { ersetzt = false } = {}) => {
     const { location: hier, seite } = aktuell.current;
     const ziel = zielVon(pfad);
     const nach = adresse(ziel);
@@ -258,6 +278,11 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     const grundadresse = adresse(seite);
     const stand = standVon(hier);
     const vorige = stand?.platzVon === grundadresse ? stand.platzTiefe : undefined;
+    if (ersetzt) {
+      const neu = platzStand(grundadresse, { herkunft: stand?.platzHerkunft, tiefe: vorige });
+      navigate(ziel, { state: neu, replace: true });
+      return;
+    }
     const tiefe = herkunft === grundadresse ? 1 : vorige && vorige + 1;
     navigate(ziel, { state: platzStand(grundadresse, { herkunft, tiefe }) });
   };

@@ -607,3 +607,69 @@ describe('Bewegung reduzieren macht antds Einblendungen sofort (LLH-2439)', () =
     expect(bewegung()).toBe(SOFORT);
   });
 });
+
+/**
+ * Umstände für alle Fenster des Arbeitsplatzes (LLH-2727): Ein anderes Fenster schreibt den
+ * Speicher, das `storage`-Ereignis kommt hier an. Gestellt wie im Browser: erst der Speicher, dann
+ * das Ereignis.
+ */
+describe('Licht, Hand und Helligkeit folgen dem anderen Fenster (LLH-2727)', () => {
+  function UmstaendeSonde() {
+    const { effektiv, nacht, dichte, helligkeit } = useThemeMode();
+    return (
+      <output data-testid="umstaende">{`${effektiv}/${nacht ? 'nacht' : '-'}/${dichte}/${helligkeit}`}</output>
+    );
+  }
+  const umstaende = () => screen.getByTestId('umstaende').textContent;
+  function imAnderenFenster(schluessel: string, wert: string | null) {
+    if (wert === null) localStorage.removeItem(schluessel);
+    else localStorage.setItem(schluessel, wert);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: schluessel, newValue: wert, storageArea: localStorage }),
+      );
+    });
+  }
+
+  it('übernimmt Nacht, Hand und Helligkeit ohne Neuladen', () => {
+    localStorage.setItem('lifeline-hub.theme', 'light');
+    render(
+      <ThemeModeProvider>
+        <UmstaendeSonde />
+      </ThemeModeProvider>,
+    );
+    expect(umstaende()).toBe('light/-/kompakt/100');
+
+    // „Nacht“ schreibt zwei Schlüssel; das Ereignis des ersten liest beide.
+    localStorage.setItem('lifeline-hub.theme', 'dark');
+    imAnderenFenster('lifeline-hub.nacht', '1');
+    expect(umstaende()).toBe('dark/nacht/kompakt/100');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    imAnderenFenster('lifeline-hub.dichte', 'handschuh');
+    expect(umstaende()).toBe('dark/nacht/handschuh/100');
+    expect(document.documentElement.dataset.dichte).toBe('handschuh');
+
+    imAnderenFenster('lifeline-hub.helligkeit', '60');
+    expect(umstaende()).toBe('dark/nacht/handschuh/60');
+
+    // Tag im alten Menü macht die Nacht aus.
+    localStorage.removeItem('lifeline-hub.nacht');
+    imAnderenFenster('lifeline-hub.theme', 'light');
+    expect(umstaende()).toBe('light/-/handschuh/60');
+  });
+
+  it('fremde Schlüssel ändern nichts', () => {
+    render(
+      <ThemeModeProvider>
+        <UmstaendeSonde />
+      </ThemeModeProvider>,
+    );
+    const vorher = umstaende();
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etwas-anderes', newValue: 'x' }));
+    });
+    expect(umstaende()).toBe(vorher);
+  });
+});

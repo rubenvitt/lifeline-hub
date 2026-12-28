@@ -974,6 +974,10 @@ pub async fn besatzung_zuordnen(
 pub struct BesatzungBody {
     /// Personen des Einsatzes (`einsatz_personal.id`); höchstens `SAMMEL_MAX`, entdoppelt.
     pub ep_ids: Vec<i64>,
+    /// Wo jede von ihnen beim Auslösen stand; steht eine woanders, 409 `veraltet` für alle. Fehlt
+    /// es, wird ohne Vergleich geschrieben.
+    #[serde(default)]
+    pub expected: Option<super::einsatz_personal::PlatzierungErwartet>,
 }
 
 /// Die Personenliste beim Übernehmen: leer oder mehr als `SAMMEL_MAX` (gezählt vor dem
@@ -994,7 +998,8 @@ fn check_ep_ids(ids: &[i64]) -> Result<Vec<i64>, AppError> {
 /// POST /api/incidents/{id}/vehicles/{ef_id}/crew — mehrere Personen in einem Schritt als
 /// Besatzung zuordnen („Personal der Einheit übernehmen“, LLH-1073, design.md D12). Alles oder
 /// nichts: Fahrzeug beendet → 409, unbekannt → 404; Vorprüfung der Personen in einer Abfrage
-/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Additiv und
+/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Mit `expected` muss
+/// das Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`). Additiv und
 /// exklusiv wie der Einzelweg. Genau ein ETB-Eintrag für alle, die neu aufsitzen; wer schon auf
 /// dem Fahrzeug sitzt, ändert nichts. Ereignisse für das Ziel, jedes verlassene Fahrzeug und jede
 /// Person.
@@ -1006,11 +1011,24 @@ pub async fn besatzung_uebernehmen(
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let ep_ids = check_ep_ids(&body.ep_ids)?;
+    let erwartet = body.expected.map(|e| e.platzierung()).transpose()?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (neu, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let fahrzeug = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
         disposition_repo::require_aktiv_tx(conn, einsatz_id, ef_id).await?;
         let personen = besatzung_repo::check_besatzung_menge_tx(conn, einsatz_id, &ep_ids).await?;
+        if let Some(platz) = erwartet {
+            crate::einheit::mitglied_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz)
+                .await?;
+            // Umgesetzt wird innerhalb der gesehenen Einheit; ist das Fahrzeug inzwischen woanders,
+            // säßen die Personen sonst auf dem einer fremden.
+            if fahrzeug.einheit_id != platz.einheit_id {
+                return Err(AppError::UnprocessableEntity(format!(
+                    "Das Fahrzeug «{}» gehört nicht zur Einheit der Personen",
+                    fahrzeug.funkrufname
+                )));
+            }
+        }
         let neu: Vec<besatzung_repo::PersonDerMenge> = personen
             .into_iter()
             .filter(|p| p.vorher != Some(ef_id))

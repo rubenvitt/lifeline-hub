@@ -29,6 +29,13 @@ import {
 
 export type EintreffenAls = NachforderungEintreffenEingabe['als'];
 
+export const ALS_LABEL: Record<EintreffenAls, string> = {
+  einheiten: 'Einheiten',
+  material: 'Material',
+  melden: 'Nur melden',
+};
+export const ALS_REIHE = Object.keys(ALS_LABEL) as EintreffenAls[];
+
 /** Was der Dialog trägt; je nach `als` zählen nur die passenden Felder. */
 export interface EintreffenWerte {
   als: EintreffenAls;

@@ -1,0 +1,9 @@
+/* Zeilen zum Ankreuzen halten den Abstand der Hand. */
+.ll-bilden-zeilen {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+.ll-bilden-verwaist {
+  display: block;
+}

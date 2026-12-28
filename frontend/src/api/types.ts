@@ -523,11 +523,20 @@ export type AusVorlageErgebnis = S['AusVorlageErgebnis'];
  *  Backend-Schema, FE-lokal. Jede Zeile trägt ihr „umhängen“ (design.md D3). */
 export interface AusVorlageEingabe {
   vorlage_id: number;
+  /** `stand` der Vorschau; hat jemand die Vorlage seither geändert, 409 `veraltet`. */
+  erwartet_stand?: string;
   /** Name der obersten Einheit; fehlt er, gilt der Name der Vorlage. */
   name?: string | null;
   abschnitt_id?: number | null;
-  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean }[];
-  personal: { personal_id: number; umhaengen: boolean }[];
+  /** `erwartet_…`: wo die Kraft beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile.
+   *  `null` heißt „ohne Einheit“ bzw. „ohne Fahrzeug“, ein fehlendes Feld prüft nichts. */
+  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean; erwartet_einheit_id?: number | null }[];
+  personal: {
+    personal_id: number;
+    umhaengen: boolean;
+    erwartet_einheit_id?: number | null;
+    erwartet_ef_id?: number | null;
+  }[];
   /** Gewählte Material-Positionen der Vorlage (LLH-1261); ohne „umhängen“. */
   material: { vorlage_material_id: number }[];
 }

@@ -3,9 +3,11 @@ import { useEffectEvent, useLayoutEffect } from 'react';
 /**
  * Ruft `measure`, solange `aktiv` gilt, vor dem ersten Bild und danach, sobald sich im Rahmen etwas
  * nach oben oder unten verschiebt: Die Seite rollt, ein Band erscheint, Hand oder Fenster ändern
- * sich. Ein Band macht entweder den Rahmen höher oder die Seite niedriger, deshalb genügen beide.
+ * sich. Ein Band im Rahmen macht ihn höher oder die Seite niedriger, die Betriebszeile steht darüber
+ * und macht nur das Dokument höher.
+ * Ändert sich `stand`, misst er gleich neu.
  */
-export function useLage(measure: () => void, aktiv = true): void {
+export function useLage(measure: () => void, aktiv = true, stand?: unknown): void {
   const run = useEffectEvent(measure);
   useLayoutEffect(() => {
     if (!aktiv) return;
@@ -17,7 +19,7 @@ export function useLage(measure: () => void, aktiv = true): void {
       cancelAnimationFrame(bild);
       bild = requestAnimationFrame(listener);
     });
-    for (const e of document.querySelectorAll('.ll-rahmen, .ll-rahmen-inhalt, .ll-ort'))
+    for (const e of document.querySelectorAll('body, .ll-rahmen, .ll-rahmen-inhalt, .ll-ort'))
       beobachter.observe(e);
     window.addEventListener('scroll', listener, { passive: true });
     window.addEventListener('resize', listener);
@@ -27,5 +29,5 @@ export function useLage(measure: () => void, aktiv = true): void {
       window.removeEventListener('scroll', listener);
       window.removeEventListener('resize', listener);
     };
-  }, [aktiv]);
+  }, [aktiv, stand]);
 }

@@ -5,6 +5,7 @@ use crate::app_zustand::AppState;
 use crate::benachrichtigung::{BenachrichtigungBezugTyp, Bezug};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::error::AppError;
+use crate::feld_cas::{self, ExpectedValues};
 use crate::live::LiveEvent;
 use crate::personal::status_setzen::sse_personal;
 use crate::status_ruecknahme::HandStatusRuecknahmeBeleg;
@@ -19,12 +20,14 @@ pub fn sse_einheit(state: &AppState, einsatz_id: i64, einheit_id: i64) {
 /// Setzt den Handstatus einer Einheit ohne Fahrzeug (Prüfungen von Einsatz, Einheit und Katalog
 /// beim Aufrufer): System-ETB, Zeitachse, Live-Meldungen und „wieder verfügbar“. Geteilt von
 /// [`status_setzen`] und der Statusfolge der Helfer-App (LLH-2154, `helfer::status_folgt`).
+/// `erwartet` prüft den gesehenen Status in derselben Transaktion; wer keinen sah, lässt es leer.
 /// Liefert den Beleg für „Rückgängig“ bei einem echten Wechsel.
 pub async fn handstatus_setzen(
     state: &AppState,
     einsatz_id: i64,
     eid: i64,
     status_id: Option<i64>,
+    erwartet: &ExpectedValues<'_>,
     benutzer_id: i64,
 ) -> Result<Option<HandStatusRuecknahmeBeleg>, AppError> {
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -35,6 +38,7 @@ pub async fn handstatus_setzen(
         etb_id,
         beleg,
     } = crate::write_retry!(&state.pool, |conn| {
+        feld_cas::check_zeile_tx(conn, "einsatz_einheit", einsatz_id, eid, erwartet).await?;
         crate::einheit::handstatus::setzen_tx(
             conn,
             einsatz_id,

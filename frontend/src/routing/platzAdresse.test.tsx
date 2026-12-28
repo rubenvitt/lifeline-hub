@@ -25,6 +25,8 @@ function start(eintraege: string[] = ['/vorher', '/kraefte?frage=offen']) {
     router,
     hier: () => router.state.location.pathname + router.state.location.search,
     open: (pfad: string) => act(async () => stand.platz!.open(pfad)),
+    ersetze: (pfad: string) =>
+      act(async () => void goOhneDruck(() => stand.platz!.open(pfad, { ersetzt: true }))),
     close: () => act(async () => stand.platz!.close()),
     geoeffnet: () => stand.platz!.geoeffnet,
     closeRoh: () => stand.platz!.close(),
@@ -81,6 +83,31 @@ describe('Der offene Platz in der Adresse', () => {
     expect(s.hier()).toBe('/kraefte?frage=offen');
     await s.zurueck();
     expect(s.hier()).toBe('/vorher');
+  });
+
+  it('tritt eine Akte an die Stelle der offenen, führt Zurück davor, und Schließen zählt richtig', async () => {
+    const s = start();
+    await s.open('/einheiten/5');
+    await s.open('/kraefte?neu');
+    await s.ersetze('/einheiten/6');
+    expect(s.hier()).toBe('/einheiten/6');
+    await s.zurueck();
+    expect(s.hier()).toBe('/einheiten/5');
+    await s.vor();
+    await s.close();
+    expect(s.hier()).toBe('/kraefte?frage=offen');
+    await s.zurueck();
+    expect(s.hier()).toBe('/vorher');
+  });
+
+  it('auch an die Stelle einer direkt geöffneten', async () => {
+    const s = start(['/vorher', '/kraefte?neu']);
+    await s.ersetze('/einheiten/6');
+    await s.zurueck();
+    expect(s.hier()).toBe('/vorher');
+    await s.vor();
+    await s.close();
+    expect(s.hier()).toBe('/kraefte?frage=offen');
   });
 
   it('direkt geöffnet ersetzt Schließen den Eintrag, statt die App zu verlassen', async () => {

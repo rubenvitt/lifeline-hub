@@ -60,6 +60,9 @@ export const RUECKMELDUNG_WORT: Record<RueckmeldungZustand, string> = {
   ohne_pflicht: 'keine Rückmeldung erwartet',
 };
 
+/** Inhalt für den häufigsten Fall: die Einheit meldet sich, es hat sich nichts geändert. */
+export const RUECKMELDUNG_INHALT = 'Lage unverändert';
+
 export const MELDEWEG_WORT: Record<MeldungMeldeweg, string> = {
   funk: 'Funk',
   telefon: 'Telefon',

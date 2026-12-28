@@ -98,6 +98,7 @@ import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
+import KraefteWeiche from './pages/KraefteWeiche';
 import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -177,6 +178,8 @@ import LiveStatusBanner from './live/LiveStatusBanner';
 import { useOrgLiveStream } from './live/useOrgLiveStream';
 import { abgleichFuer, useOfflineSync } from './offline/useOfflineSync';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { ArbeitsplatzProvider } from './arbeitsplatz/ArbeitsplatzProvider';
+import { useEinsatzFolgt } from './arbeitsplatz/useEinsatzFolgt';
 import { CommandPaletteProvider } from './command-palette/CommandPaletteProvider';
 import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
 import { RundgangProvider } from './hilfe/rundgang/RundgangProvider';
@@ -251,7 +254,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
     </Suspense>
   ),
   // Tafel (nachgeladen, mit Gerippe) oder Ansicht „Personen“ (LLH-2543): `KraefteSeite` wählt.
-  kraefteuebersicht: <KraefteSeite />,
+  // Im neuen Rahmen die Tafel der „Lebenslinie“, auch unter der Adresse einer Einheit.
+  kraefteuebersicht: <KraefteWeiche alt={<KraefteSeite />} />,
   gefahrenzonen: <GefahrenPage />,
 };
 
@@ -327,8 +331,13 @@ function App() {
 
 function SitzungsLayout() {
   useSitzungsWache();
+  const { benutzer, geraet, konflikt } = useAuth();
+  // Arbeitsplatz (LLH-2727): Fenster derselben persönlichen Anmeldung kennen sich. Ein gekoppeltes
+  // Gerät und ein Tab im Benutzerkonflikt bleiben ein Fenster für sich.
+  const arbeitsplatzBenutzer = benutzer && !geraet && !konflikt ? benutzer.id : null;
   return (
-    <>
+    <ArbeitsplatzProvider benutzerId={arbeitsplatzBenutzer}>
+      <EinsatzFolgt />
       <Outlet />
       {/* Benutzerwechsel in einem anderen Tab (LFH-387) — neben der Wache, über jeder Route. */}
       <BenutzerKonfliktDialog />
@@ -336,8 +345,15 @@ function SitzungsLayout() {
       <SitzungBeendetDialog />
       {/* Vor der Höchstdauer (LLH-2322): Hinweis und Erneuern über der sichtbaren Seite. */}
       <SitzungErneuernDialog />
-    </>
+    </ArbeitsplatzProvider>
   );
+}
+
+/** Der Einsatz folgt dem anderen Fenster (LLH-2727); ein Bauteil für sich, damit sein Folgen
+ *  nicht den ganzen Rahmen neu zeichnet. */
+function EinsatzFolgt() {
+  useEinsatzFolgt();
+  return null;
 }
 
 /** Eine Routenquelle für Browser und Integrationstests; keine nachgelagerten Routes. */
@@ -615,7 +631,10 @@ export const appRouten = createRoutesFromElements(
                 </DruckVorschau>
               }
             />
-            <Route path="einheiten/:einheitId" element={<EinheitDetailPage />} />
+            <Route
+              path="einheiten/:einheitId"
+              element={<KraefteWeiche alt={<EinheitDetailPage />} />}
+            />
             {/* Einheit aus Vorlage bilden (LLH-1049): Ziel des Dialogs „Einheit bilden“. */}
             <Route path="einheiten/aus-vorlage/:vorlageId" element={<EinheitAusVorlagePage />} />
             {/* Personenansicht einer Einsatzkraft (LLH-1060); `?personal=` bleibt Zeilenmarke der Liste. */}

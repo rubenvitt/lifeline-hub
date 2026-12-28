@@ -10,10 +10,13 @@ function mitAdresse(url: string) {
   );
 }
 
-function lauf(url: string, behalte?: readonly string[]) {
+function lauf(url: string, behalte?: readonly string[], ohneAuftrag = false) {
   return renderHook(
     () => {
-      const [aktiv, setze] = useFrageAdresse(behalte ? { behalte } : {});
+      const [aktiv, setze] = useFrageAdresse({
+        ...(behalte ? { behalte } : {}),
+        ohneAuftrag,
+      });
       const ort = useLocation();
       return { aktiv, setze, suche: ort.search };
     },
@@ -49,6 +52,17 @@ describe('useFrageAdresse (LLH-2540)', () => {
     const { result } = lauf('/k?ansicht=personen&q=M%C3%BCller&sicht=frei', ['q']);
     act(() => result.current.setze('rueckmeldung'));
     expect(result.current.suche).toBe('?ansicht=personen&q=M%C3%BCller&frage=rueckmeldung');
+  });
+
+  it('kennt „ohne Auftrag“ nur, wo die Seite sie anbietet, auch aus dem alten Link', () => {
+    for (const url of ['/k?frage=ohne_auftrag', '/k?ohne_auftrag=1']) {
+      expect([...lauf(url).result.current.aktiv]).toEqual([]);
+      expect([...lauf(url, undefined, true).result.current.aktiv]).toEqual(['ohne_auftrag']);
+    }
+    expect([...lauf('/k?frage=da', undefined, true).result.current.aktiv]).toEqual(['da']);
+    const { result } = lauf('/k?ohne_auftrag=1', undefined, true);
+    act(() => result.current.setze(null));
+    expect(result.current.suche).toBe('');
   });
 });
 

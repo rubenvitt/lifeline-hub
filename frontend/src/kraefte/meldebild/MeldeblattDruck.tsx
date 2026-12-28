@@ -38,6 +38,8 @@ import {
   type ToenungsGrund,
 } from '../meldebildRaster';
 import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
+// Hier und nicht nur an der Seite: Auch die neue Tafel (`lebenslinie/kraefte/`) druckt dieses Blatt.
+import '../../pages/kraefteuebersichtPrint.css';
 
 /**
  * Das Meldeblatt der Kräfteübersicht (LLH-2241, design.md D9): der bisherige Kräftebaum mit acht

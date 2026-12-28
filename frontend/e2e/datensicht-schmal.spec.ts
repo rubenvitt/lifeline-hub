@@ -122,22 +122,26 @@ async function seedeKraft(page: Page, einsatzId: string) {
   );
 }
 
-test('LFH-464: Personal behält md auch im Bereich des neuen ETB-Umbruchs', async ({ page }) => {
-  // Acht volle Seitenaufrufe: unter Volllast (drei Worker) reichte das Vorgabebudget zweimal nicht,
-  // der Abbruch fiel mitten in ein `goto` (LLH-2543).
-  test.setTimeout(60_000);
-  await anmelden(page, { startseite: false });
-  const einsatzId = await einsatzPerApi(page, `E2E Default-Umbruch ${Date.now()}`);
-  await seedeKraft(page, einsatzId);
-  for (const breite of [767, 768, 991, 992, 1024, 1199, 1200, 1280]) {
+/*
+ * Ein Test je Breite, eine Ladung je Test: als Schleife waren es acht volle Seitenaufrufe zu je
+ * 5–8 s im CI (Vite-Dev-Server, drei Worker), und der Test lief an seinem Budget entlang
+ * (38–63 s gegen 60 s, LLH-2734).
+ */
+for (const breite of [767, 768, 991, 992, 1024, 1199, 1200, 1280]) {
+  test(`LFH-464: Personal behält md auch im Bereich des neuen ETB-Umbruchs (${breite} px)`, async ({
+    page,
+  }) => {
+    await anmelden(page, { startseite: false });
+    const einsatzId = await einsatzPerApi(page, `E2E Default-Umbruch ${breite} ${Date.now()}`);
+    await seedeKraft(page, einsatzId);
     await page.setViewportSize({ width: breite, height: 900 });
     await page.goto(personenPfad(einsatzId));
     const sicht = page.getByRole('region', { name: 'Personen im Einsatz' });
     await expect(sicht.getByText(KRAFT, { exact: true })).toHaveCount(1);
     await expect(sicht.locator('.ant-table')).toHaveCount(breite >= 768 ? 1 : 0);
     await expect(sicht.locator('[data-lfh="datensicht-karte"]')).toHaveCount(breite >= 768 ? 0 : 1);
-  }
-});
+  });
+}
 
 test('Personalseite: bei 390 px Karten und kein Tabellenelement, bei 1366 px Tabelle — Gegenprobe in beide Richtungen', async ({
   page,

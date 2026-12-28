@@ -6,6 +6,7 @@ import type {
   EntlassungRuecknahmeAntwort,
 } from './types';
 import { apiGet, apiSend } from './client';
+import type { PlatzierungBody } from './einsatzPersonal';
 import { zuruecknahmeQuery, type PositionPatch, type ZuruecknahmeFilter } from './einheiten';
 
 export interface AdhocEingabe {
@@ -184,14 +185,17 @@ export function ordneBesatzungZu(
  * Mehrere Kräfte (`einsatz_personal.id`) in einem Schritt als Besatzung zuordnen („Personal der
  * Einheit übernehmen“, LLH-1073, design.md D12): alles oder nichts, ein ETB-Eintrag. Eine
  * unbekannte oder entlassene Kraft lehnt der Server mit Grund je Person in `ApiError.zeilen` ab.
+ * `erwartet` ist der Platz, an dem sie alle standen; steht eine woanders, 409 `veraltet`.
  */
 export function zuordnenBesatzungMenge(
   einsatzId: number,
   efId: number,
   epIds: number[],
+  erwartet?: PlatzierungBody,
 ): Promise<void> {
   return apiSend<void>(`/api/incidents/${einsatzId}/vehicles/${efId}/crew`, 'POST', {
     ep_ids: epIds,
+    ...(erwartet ? { expected: erwartet } : {}),
   });
 }
 

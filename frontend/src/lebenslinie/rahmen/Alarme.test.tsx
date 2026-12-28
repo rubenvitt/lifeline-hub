@@ -855,6 +855,107 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(link.querySelector('.ll-punkt-zahl')).toHaveTextContent(gezeigt(-6));
   });
 
+  it('„Aufgenommen in …“ kommt mit dem Verlauf und als Hinweis der Organisation: ein Eingang, nicht zwei', async () => {
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [aufnahme];
+    // Den anderen Einsatz führt nur die Organisation; er steht zuletzt an und zeigt, dass beide da sind.
+    const anderer = benachrichtigung({
+      id: 9,
+      einsatz_id: 8,
+      art: 'einsatz_neu',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 8,
+      titel: 'Neuer Einsatz',
+    });
+    server.use(http.get('/api/notifications', () => HttpResponse.json([aufnahme, anderer])));
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Neuer Einsatz/ });
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    expect(within(b.getByRole('list', { name: 'Neu' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Eingänge, 2 ungelesen' })).toBeInTheDocument();
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+  });
+
+  it('„Eingänge gelesen“ quittiert „Aufgenommen in …“ einzeln, sonst steht es in anderen Fenstern weiter', async () => {
+    // „Alle gelesen“ meldet der Server mit einem Ereignis nur für den jüngsten Eingang (id 5). Die
+    // Alarmzone eines anderen Fensters nimmt einen Hinweis der Organisation nur einzeln weg.
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [
+      aufnahme,
+      benachrichtigung({ id: 5, stufe: 'hinweis', bezug_id: 10, titel: 'Neuer Auftrag' }),
+    ];
+    const anfragen: string[] = [];
+    server.use(
+      http.get('/api/notifications', () => HttpResponse.json([aufnahme])),
+      http.post('/api/notifications/:id/acknowledge', ({ params }) => {
+        anfragen.push(`einzeln ${params.id}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post('/api/incidents/7/notifications/read', () => {
+        anfragen.push('alle');
+        verlauf = verlauf.map((n) => ({ ...n, quittiert_at: zeit(0) }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    await waitFor(() => expect(anfragen).toEqual(['einzeln 3', 'alle']));
+  });
+
+  it('„Eingänge gelesen“ sagt es, wenn „Aufgenommen in …“ nicht angenommen wird, und geht noch einmal', async () => {
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [aufnahme];
+    let isAbgelehnt = true;
+    server.use(
+      http.get('/api/notifications', () => HttpResponse.json([aufnahme])),
+      http.post('/api/notifications/:id/acknowledge', () =>
+        isAbgelehnt
+          ? HttpResponse.json({ error: 'Nicht erlaubt' }, { status: 403 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+      http.post('/api/incidents/7/notifications/read', () => {
+        verlauf = verlauf.map((n) => ({ ...n, quittiert_at: zeit(0) }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByRole('alert')).toHaveTextContent('Nicht gespeichert, bitte noch einmal.');
+    isAbgelehnt = false;
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    expect(b.queryByRole('alert')).toBeNull();
+  });
+
   it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
     verlauf = [
       benachrichtigung({

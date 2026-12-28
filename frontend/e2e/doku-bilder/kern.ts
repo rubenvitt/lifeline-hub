@@ -267,6 +267,31 @@ export async function fuelle<T = unknown>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/**
+ * Zeigt den Demo-Einsatz in der neuen Oberfläche: Schalter am angemeldeten Konto an, `aufnehmen`,
+ * Schalter wieder aus, auch nach einem Fehler, denn alle übrigen Bilder zeigen die bisherige. Das
+ * Wetter kommt ohne Warnung aus der Attrappe; ohne sie stünde „?“ an der Glocke.
+ */
+export async function mitNeuerOberflaeche(page: Page, aufnehmen: () => Promise<void>) {
+  const { id } = (await (await page.request.get('/api/auth/me')).json()) as { id: number };
+  await page.route('**/api/incidents/*/weather', (route) =>
+    route.fulfill({
+      json: {
+        ort: { name: 'Musterstadt', kreis: 'Landkreis Musterland', land: 'Niedersachsen' },
+        warnungen: { zustand: 'ok', abgerufen_at: new Date().toISOString(), daten: [] },
+        vorhersage: { zustand: 'kein_ort' },
+        aktuell: { zustand: 'kein_ort' },
+      },
+    }),
+  );
+  await fuelle(page, 'patch', `/api/users/${id}`, { neue_oberflaeche: true });
+  try {
+    await aufnehmen();
+  } finally {
+    await fuelle(page, 'patch', `/api/users/${id}`, { neue_oberflaeche: false });
+  }
+}
+
 /** Einsatzort der Übungslage Starkregen als (lon, lat), wie in `crates/lifeline-fachmodule/src/demo/szenario.rs` (LLH-2316). */
 const DEMO_EINSATZORT: [number, number] = [10.246, 50.954];
 

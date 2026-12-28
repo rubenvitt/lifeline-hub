@@ -1,4 +1,9 @@
-import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  type QueryKey,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { App } from 'antd';
 import { useCallback } from 'react';
 import { fehlerText, isVeraltet } from '../api/client';
@@ -16,7 +21,11 @@ import type {
   PersonalPatchAntwort,
   PersonalStatus,
 } from '../api/types';
-import { type StatusArt, zeigeStatusQuittung } from '../kommunikation/rueckgaengig';
+import {
+  type StatusArt,
+  statusQuittungText,
+  zeigeStatusQuittung,
+} from '../kommunikation/rueckgaengig';
 import { materialStatus } from '../theme/statusFarben';
 
 /** Der kurze Name eines Status für die Quittung: „S4“ mit FMS-Anker, sonst das Label. */
@@ -59,27 +68,47 @@ export function ohneBeleg<T extends { status_ruecknahme?: unknown }>(
 /** Eine Quittung: wer, von was nach was, und der Beleg für den Rückweg. */
 export type StatusQuittung<B> = { id: number; name: string; vorher: string; neu: string; beleg: B };
 
+/** Wohin der Beleg eines Wechsels geht, und was danach neu zu laden ist. */
+export interface StatusRueckweg<B> {
+  zuruecknehmen: (id: number, beleg: B) => Promise<unknown>;
+  neuLaden: readonly QueryKey[];
+}
+
+/**
+ * Der Text einer Quittung und ihr Rückweg, ohne Oberfläche: Die alten Seiten zeigen beides in einer
+ * Meldung ({@link useStatusQuittung}), die neue Kräfteseite in ihrer eigenen Quittung.
+ * `zuruecknehmen` lehnt mit dem Fehler der Anfrage ab.
+ */
+export function buildStatusRuecknahme<B>(
+  q: StatusQuittung<B>,
+  { zuruecknehmen, neuLaden }: StatusRueckweg<B>,
+  qc: QueryClient,
+): { text: string; zuruecknehmen: () => Promise<void> } {
+  return {
+    text: statusQuittungText(q),
+    zuruecknehmen: async () => {
+      try {
+        await zuruecknehmen(q.id, q.beleg);
+      } finally {
+        for (const queryKey of neuLaden) void qc.invalidateQueries({ queryKey });
+      }
+    },
+  };
+}
+
 /**
  * Quittung nach einem Statuswechsel mit echtem Rückweg (LLH-1781, LLH-1986; Regel
  * `kraefte/AGENTS.md`, „Quittung und Rücknahme eines Statuswechsels“): „<Name>: <alt> → <neu> ·
  * Rückgängig“. „Rückgängig“ schickt den Beleg an den Rückweg der Art; nicht mehr möglich → ein
  * Hinweis mit dem Grund. Danach lädt der Hook die Abfragen `neuLaden` neu.
  */
-export function useStatusQuittung<B>(opts: {
-  art: StatusArt;
-  zuruecknehmen: (id: number, beleg: B) => Promise<unknown>;
-  neuLaden: readonly QueryKey[];
-}) {
-  const { art, zuruecknehmen, neuLaden } = opts;
+export function useStatusQuittung<B>({ art, ...weg }: { art: StatusArt } & StatusRueckweg<B>) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { mutate } = useMutation({
-    mutationFn: (v: StatusQuittung<B>) => zuruecknehmen(v.id, v.beleg),
-    onError: (e, v) => {
-      message.warning(ruecknahmeFehlerText(v.name, e));
-    },
-    onSettled: () => {
-      for (const key of neuLaden) void qc.invalidateQueries({ queryKey: key });
+    mutationFn: (q: StatusQuittung<B>) => buildStatusRuecknahme(q, weg, qc).zuruecknehmen(),
+    onError: (e, q) => {
+      message.warning(ruecknahmeFehlerText(q.name, e));
     },
   });
   return useCallback(
@@ -90,33 +119,74 @@ export function useStatusQuittung<B>(opts: {
   );
 }
 
-/** Quittung nach dem FMS-Wechsel eines Fahrzeugs; nimmt die Antwort des Status-PATCH. */
-export function useFahrzeugStatusQuittung(
-  einsatzId: number,
+type FahrzeugBeleg = NonNullable<FahrzeugPatchAntwort['status_ruecknahme']>;
+type EinheitBeleg = NonNullable<EinheitStatusAntwort['status_ruecknahme']>;
+
+/** Der Rückweg nach dem FMS-Wechsel eines Fahrzeugs. */
+export const fahrzeugStatusRueckweg = (einsatzId: number): StatusRueckweg<FahrzeugBeleg> => ({
+  zuruecknehmen: (id, beleg) => nimmStatuswechselZurueck(einsatzId, id, beleg),
+  neuLaden: [
+    einsatzKeys.fahrzeuge(einsatzId),
+    einsatzKeys.einheiten(einsatzId),
+    einsatzKeys.personal(einsatzId),
+    einsatzKeys.etb(einsatzId),
+  ],
+});
+
+/** Die Quittung zur Antwort des Status-PATCH; `null`, wenn sich nichts geändert hat. */
+export function buildFahrzeugQuittung(
+  antwort: FahrzeugPatchAntwort,
   katalog: readonly FahrzeugStatus[] | undefined,
-) {
-  const quittiere = useStatusQuittung({
-    art: 'fahrzeug',
-    zuruecknehmen: (id, beleg: NonNullable<FahrzeugPatchAntwort['status_ruecknahme']>) =>
-      nimmStatuswechselZurueck(einsatzId, id, beleg),
-    neuLaden: [
-      einsatzKeys.fahrzeuge(einsatzId),
-      einsatzKeys.einheiten(einsatzId),
-      einsatzKeys.personal(einsatzId),
-      einsatzKeys.etb(einsatzId),
-    ],
-  });
-  return useCallback(
-    (antwort: FahrzeugPatchAntwort) => {
-      const beleg = antwort.status_ruecknahme;
-      if (!beleg) return;
-      quittiere({
+): StatusQuittung<FahrzeugBeleg> | null {
+  const beleg = antwort.status_ruecknahme;
+  return beleg
+    ? {
         id: antwort.id,
         name: antwort.funkrufname,
         vorher: statusKurz(katalog, beleg.vorher_status_id),
         neu: statusKurz(katalog, beleg.status_id),
         beleg,
-      });
+      }
+    : null;
+}
+
+/** Der Rückweg nach dem Wechsel des Handstatus einer Einheit. */
+export const einheitStatusRueckweg = (einsatzId: number): StatusRueckweg<EinheitBeleg> => ({
+  zuruecknehmen: (id, beleg) => nimmEinheitStatuswechselZurueck(einsatzId, id, beleg),
+  neuLaden: [
+    einsatzKeys.einheiten(einsatzId),
+    einsatzKeys.personal(einsatzId),
+    einsatzKeys.etb(einsatzId),
+  ],
+});
+
+/** Die Quittung zur Antwort des Handstatus-PUT; `null`, wenn sich nichts geändert hat. */
+export function buildEinheitQuittung(
+  antwort: EinheitStatusAntwort,
+  katalog: readonly FahrzeugStatus[] | undefined,
+): StatusQuittung<EinheitBeleg> | null {
+  const beleg = antwort.status_ruecknahme;
+  return beleg
+    ? {
+        id: antwort.id,
+        name: einheitQuittungName(antwort),
+        vorher: statusKurz(katalog, beleg.vorher_status_id),
+        neu: statusKurz(katalog, beleg.status_id),
+        beleg,
+      }
+    : null;
+}
+
+/** Quittung nach dem FMS-Wechsel eines Fahrzeugs; nimmt die Antwort des Status-PATCH. */
+export function useFahrzeugStatusQuittung(
+  einsatzId: number,
+  katalog: readonly FahrzeugStatus[] | undefined,
+) {
+  const quittiere = useStatusQuittung({ art: 'fahrzeug', ...fahrzeugStatusRueckweg(einsatzId) });
+  return useCallback(
+    (antwort: FahrzeugPatchAntwort) => {
+      const quittung = buildFahrzeugQuittung(antwort, katalog);
+      if (quittung) quittiere(quittung);
     },
     [quittiere, katalog],
   );
@@ -182,27 +252,11 @@ export function useEinheitStatusQuittung(
   einsatzId: number,
   katalog: readonly FahrzeugStatus[] | undefined,
 ) {
-  const quittiere = useStatusQuittung({
-    art: 'einheit',
-    zuruecknehmen: (id, beleg: NonNullable<EinheitStatusAntwort['status_ruecknahme']>) =>
-      nimmEinheitStatuswechselZurueck(einsatzId, id, beleg),
-    neuLaden: [
-      einsatzKeys.einheiten(einsatzId),
-      einsatzKeys.personal(einsatzId),
-      einsatzKeys.etb(einsatzId),
-    ],
-  });
+  const quittiere = useStatusQuittung({ art: 'einheit', ...einheitStatusRueckweg(einsatzId) });
   return useCallback(
     (antwort: EinheitStatusAntwort) => {
-      const beleg = antwort.status_ruecknahme;
-      if (!beleg) return;
-      quittiere({
-        id: antwort.id,
-        name: einheitQuittungName(antwort),
-        vorher: statusKurz(katalog, beleg.vorher_status_id),
-        neu: statusKurz(katalog, beleg.status_id),
-        beleg,
-      });
+      const quittung = buildEinheitQuittung(antwort, katalog);
+      if (quittung) quittiere(quittung);
     },
     [quittiere, katalog],
   );

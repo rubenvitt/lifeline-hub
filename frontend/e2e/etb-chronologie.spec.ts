@@ -127,17 +127,27 @@ test.describe('LFH-463: Terminpflege und Wiedervorlage', () => {
  */
 test.describe('Neuentwurf S4: Zeitachse auf allen Breiten', () => {
   test.use({ hasTouch: true });
+  /*
+   * Ein Test je Dichte UND Breite, eine Ladung je Test: als Schleife über neun Breiten lief der
+   * Test im CI an seinem Budget entlang (44–95 s gegen 90 s, LLH-2734). Der
+   * Einsatz kommt über die API: den Anlegedialog prüft dieser Fall nicht.
+   */
   for (const dichte of ['kompakt', 'komfortabel', 'handschuh']) {
-    test(`keine Tabelle, kein Überlauf, Platz für den Text (${dichte})`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize(FUEKW);
-      await anmelden(page);
-      const einsatzId = await einsatzAnlegen(page, `E2E ETB Zeitachse ${dichte} ${Date.now()}`);
-      await seedeEintrag(page, einsatzId);
-      await page.evaluate((wert) => localStorage.setItem('lifeline-hub.dichte', wert), dichte);
-      const messungen = [];
-      for (const breite of [390, 767, 768, 1024, 1199, 1200, 1280, 1366, 1600]) {
+    for (const breite of [390, 767, 768, 1024, 1199, 1200, 1280, 1366, 1600]) {
+      test(`keine Tabelle, kein Überlauf, Platz für den Text (${dichte}, ${breite} px)`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize(FUEKW);
+        await anmelden(page, { startseite: false });
+        const einsatzId = await einsatzPerApi(
+          page,
+          `E2E ETB Zeitachse ${dichte} ${breite} ${Date.now()}`,
+        );
+        await seedeEintrag(page, einsatzId);
+        await page.addInitScript(
+          (wert) => localStorage.setItem('lifeline-hub.dichte', wert),
+          dichte,
+        );
         await page.setViewportSize({ width: breite, height: 900 });
         await page.goto(`/einsaetze/${einsatzId}/etb`);
         await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
@@ -193,13 +203,12 @@ test.describe('Neuentwurf S4: Zeitachse auf allen Breiten', () => {
           expect(mass.textLinks, `Textanfang bei ${wo}`).toBeLessThanOrEqual(16);
           expect(mass.text, `Textbreite bei ${wo}`).toBeGreaterThanOrEqual(HANDSCHIRM_TEXT);
         }
-        messungen.push({ breite, dichte, ...mass });
-      }
-      await testInfo.attach('zeitachse-messung.json', {
-        body: JSON.stringify(messungen, null, 2),
-        contentType: 'application/json',
+        await testInfo.attach('zeitachse-messung.json', {
+          body: JSON.stringify({ breite, dichte, ...mass }, null, 2),
+          contentType: 'application/json',
+        });
       });
-    });
+    }
   }
 });
 

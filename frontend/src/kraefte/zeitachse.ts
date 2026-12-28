@@ -199,6 +199,20 @@ export function buildEinstufungen(
   return m;
 }
 
+/** „Im Einsatz“ je Einheit fürs Meldeblatt. Ohne laufende Periode fehlt die Einheit. */
+export function buildImEinsatz(
+  perioden: readonly EinheitPerioden[],
+  einstufungen: ReadonlyMap<number, Einstufung> | null,
+  jetztMs: number,
+): Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }> {
+  const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
+  for (const e of perioden) {
+    const dauer = kraftDauern(e.perioden, jetztMs).laufend;
+    if (dauer) m.set(e.einheit_id, { dauer, einstufung: einstufungen?.get(e.einheit_id) ?? null });
+  }
+  return m;
+}
+
 /** Das Wort der Einstufung, zweiter Kanal neben der Farbe. */
 export const EINSTUFUNG_WORT: Record<Einstufung['wort'], string> = {
   zu_lang: 'zu lang',

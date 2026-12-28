@@ -74,4 +74,35 @@ describe('Zuerst', () => {
     const { container } = render(<Zuerst zeilen={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  test('solange es lädt, steht das da und behauptet keine Zahl', () => {
+    render(
+      <LebenslinieWurzel>
+        <Zuerst zeilen={[]} laedt />
+      </LebenslinieWurzel>,
+    );
+    expect(screen.getByRole('heading', { name: 'Offen —' })).toBeVisible();
+    expect(screen.getByText('lädt')).toBeVisible();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  test('zeigt beim Laden, was schon bekannt ist, als Mindestwert', () => {
+    render(
+      <LebenslinieWurzel>
+        <Zuerst zeilen={zeilen(2)} laedt />
+      </LebenslinieWurzel>,
+    );
+    expect(screen.getByRole('heading', { name: 'Offen mind. 2' })).toBeVisible();
+    expect(screen.getByText('lädt')).toBeVisible();
+    expect(sichtbar()).toBe('Gruppe 1, Gruppe 2');
+  });
+
+  test('was daneben steht, bleibt auch ohne Offenes dasselbe', () => {
+    const { rerender } = render(<Zuerst zeilen={zeilen(1)} daneben={<button>Zahlen</button>} />);
+    const daneben = screen.getByRole('button', { name: 'Zahlen' });
+    rerender(<Zuerst zeilen={[]} daneben={<button>Zahlen</button>} />);
+    expect(screen.getByRole('button', { name: 'Zahlen' })).toBe(daneben);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
 });

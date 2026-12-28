@@ -617,6 +617,55 @@ pub(crate) async fn reopen_nach_entlassung_tx(
     entlassung_at: &str,
     jetzt: &str,
 ) -> Result<Option<(i64, String)>, AppError> {
+    let grund = BeendetGrund::Entlassung;
+    reopen_beendete_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        einheit_id,
+        grund,
+        entlassung_at,
+        jetzt,
+    )
+    .await
+}
+
+/// Öffnet die Schicht wieder, die das Entlassen der ganzen Einheit beendet hat, wenn es
+/// zurückgenommen wird (LLH-2541): Grund `aufloesung`, Ende = Zeitpunkt des Entlassens. Eine früher
+/// beendete bleibt beendet, eine inzwischen begonnene läuft allein weiter. Ablöser, die seither
+/// aufgelöst sind, stehen danach nicht mehr daran. Die Einheit muss schon wieder aktiv sein.
+/// Liefert, ob eine Schicht wieder läuft.
+pub(crate) async fn reopen_nach_aufloesung_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    einheit_id: i64,
+    aufgeloest_at: &str,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    let grund = BeendetGrund::Aufloesung;
+    let schicht = reopen_beendete_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        einheit_id,
+        grund,
+        aufgeloest_at,
+        jetzt,
+    )
+    .await?;
+    Ok(schicht.is_some())
+}
+
+async fn reopen_beendete_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    einheit_id: i64,
+    grund: BeendetGrund,
+    beendet_at: &str,
+    jetzt: &str,
+) -> Result<Option<(i64, String)>, AppError> {
     let id: Option<i64> = sqlx::query_scalar(
         "SELECT id FROM einsatz_abloesung \
          WHERE einsatz_id = ? AND einheit_id = ? AND status = 'beendet' \
@@ -625,8 +674,8 @@ pub(crate) async fn reopen_nach_entlassung_tx(
     )
     .bind(einsatz_id)
     .bind(einheit_id)
-    .bind(BeendetGrund::Entlassung.as_str())
-    .bind(entlassung_at)
+    .bind(grund.as_str())
+    .bind(beendet_at)
     .fetch_optional(&mut *conn)
     .await?;
     let Some(id) = id else {
@@ -634,6 +683,18 @@ pub(crate) async fn reopen_nach_entlassung_tx(
     };
     if has_laufende_tx(conn, einheit_id).await? {
         return Ok(None);
+    }
+    if grund == BeendetGrund::Aufloesung {
+        // Mit dem Teilbaum gelöste Verweise kommen aus der Liste zurück (`sync_spiegel_tx`).
+        sqlx::query(
+            "DELETE FROM einsatz_abloesung_abloeser WHERE abloesung_id = ? AND einheit_id IN \
+                (SELECT id FROM einsatz_einheit WHERE einsatz_id = ? AND aufgeloest_at IS NOT NULL)",
+        )
+        .bind(id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await?;
+        sync_spiegel_tx(conn, id).await?;
     }
     let roh = roh_tx(conn, einsatz_id, id).await?;
     let (name, _) = einheit_tx(conn, einsatz_id, einheit_id).await?;
