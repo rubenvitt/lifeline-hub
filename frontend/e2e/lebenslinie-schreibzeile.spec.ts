@@ -29,6 +29,10 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • `.ll-schreibfeld-stapel` im Fluss → „ein langer Text wächst nach oben“
 //  • `outline-offset: 2px` auch im Kopf mit Handschuh (`Kopf.css`) → „frei vom Fokusrahmen“
 //  • Bereiche bleiben mit `data-tastatur` → „über der Bildschirmtastatur“
+//  • ohne `isFlach` (Taste im Fuß) → „flaches Fenster“ (zwei Zeilen Text fehlen)
+//  • Bereiche mit `display: none` statt `visibility: hidden` → „flaches Fenster“ (der Rand rückt)
+//  • Namen mit Handschuh über den Feldern → „flaches Fenster, Handschuh“ (Zeit rollt weg)
+//  • die Reihe Zeit bis An bricht um → „flaches Fenster“ (Zeit rollt weg)
 
 interface Fall {
   name: string;
@@ -113,6 +117,8 @@ const ZIEL = { kompakt: 36, komfortabel: 48, handschuh: 72 };
 let einsatzId: string;
 let andereId: string;
 let konto: { benutzername: string; passwort: string };
+/** Ohne eigenen Rufnamen: Die Zeile fragt Von und An. */
+let ohneRufname: { benutzername: string; passwort: string };
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
@@ -127,14 +133,20 @@ test.beforeAll(async ({ browser }) => {
     await mitgliedEintragen(page, id, neu.id, 'fuehrungspersonal');
     return id;
   };
+  const zweiter = await benutzerAnlegen(page, 'fuehrungspersonal');
   einsatzId = await addUebung('Übung Schreibzeile');
   andereId = await addUebung('Übung nebenan');
-  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
-    data: { neue_oberflaeche: true },
-  });
-  expect(schalter.ok(), await schalter.text()).toBe(true);
+  await mitgliedEintragen(page, einsatzId, zweiter.id, 'fuehrungspersonal');
+  for (const { id } of [neu, zweiter]) {
+    const schalter = await page.request.patch(`/api/users/${id}`, {
+      data: { neue_oberflaeche: true },
+    });
+    expect(schalter.ok(), await schalter.text()).toBe(true);
+  }
   konto = neu;
+  ohneRufname = zweiter;
   await benachrichtigungenQuittieren(konto);
+  await benachrichtigungenQuittieren(ohneRufname);
   await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
   const rufname = await page.request.put('/api/user-settings/etb_standard_rufname', {
     data: { wert: JSON.stringify(E2E_STANDARD_RUFNAME) },
@@ -640,4 +652,82 @@ for (const { tastatur, ...fall } of [
     // Wer weiterschreibt, schiebt sie weg.
     await text(page).press('P');
     await expect(quittung(page)).toHaveText('');
+  });
+
+// Flach heißt unter 500 px (`istNiedrigerAls(500)`): 200 % Zoom auf 1280×720, Handy quer, 720×450.
+// Das Blatt reicht dort über die Bereiche, die Sendetaste steht neben „Schließen“, der Text füllt den
+// Rest. Jedes Feld steht mit seinem Namen da, ohne dass jemand rollt (LLH-2687).
+for (const fall of [
+  {
+    ...HANDY,
+    ...OHNE_LINIE,
+    name: 'flaches Fenster, Maus',
+    width: 640,
+    height: 360,
+    dichte: 'kompakt',
+  },
+  { ...HANDY, ...OHNE_LINIE, name: 'flaches Fenster, Hand', width: 640, height: 360 },
+  { ...HANDY, ...OHNE_LINIE, name: 'flaches Fenster, Handy quer', width: 844, height: 390 },
+  {
+    ...HANDY,
+    ...OHNE_LINIE,
+    name: 'flaches Fenster, Handschuh',
+    width: 844,
+    height: 390,
+    dichte: 'handschuh',
+  },
+  { ...HANDY, ...OHNE_LINIE, name: 'flaches Fenster, 720×450', width: 720, height: 450 },
+] satisfies Fall[])
+  test(`${fall.name}: Text mit zwei Zeilen, alle Namen und „Eintragen“ im Bild`, async ({
+    page,
+  }) => {
+    // Ohne eigenen Rufnamen stehen Von und An da, die meisten Felder.
+    await anmeldenAls(page, ohneRufname.benutzername, ohneRufname.passwort, { startseite: false });
+    await open(page, 'ueberblick', fall);
+    // Die Seite darunter darf beim Öffnen rollen, der Rand nicht.
+    const readRand = async () => {
+      const { unten, fuss } = await readLage(page);
+      return { unten, fuss };
+    };
+    const rand = await readRand();
+    await openFelder(page, fall);
+    const blatt = page.getByRole('complementary', { name: 'Eintragen' });
+    // Was dasteht, nimmt den Druck an: nicht weggerollt, nicht verdeckt.
+    const readFrei = () =>
+      blatt.evaluate((el) =>
+        [...el.querySelectorAll('.ll-schreibfeld > :is(span, label), .ll-feld-eingabe, .ll-taste')]
+          .filter((ziel) => {
+            const { left, right, top, bottom } = ziel.getBoundingClientRect();
+            return ![top + 3, bottom - 3].every((y) =>
+              ziel.contains(document.elementFromPoint((left + right) / 2, y)),
+            );
+          })
+          .map((ziel) => ziel.textContent || ziel.getAttribute('aria-label') || ziel.tagName),
+      );
+    expect(await readFrei()).toEqual([]);
+    await expect(blatt.locator('.ll-schreibfeld > :is(span, label)')).toHaveText([
+      'Zeit',
+      'Art',
+      'Von',
+      'An',
+      'Text',
+    ]);
+    const zeilen = await text(page).evaluate((feld) => {
+      const stil = getComputedStyle(feld);
+      const innen =
+        feld.clientHeight - parseFloat(stil.paddingBlockStart) - parseFloat(stil.paddingBlockEnd);
+      return innen / parseFloat(stil.lineHeight);
+    });
+    expect(zeilen, 'Zeilen Text').toBeGreaterThanOrEqual(2);
+    await expectGanzImBild(senden(page));
+    await expect(blatt.getByRole('button', { name: 'Schließen' })).toBeVisible();
+    // Die Bereiche liegen unter dem Blatt, ihr Platz bleibt: Beim Schließen rückt nichts.
+    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();
+    expect(await readRand()).toEqual(rand);
+
+    await blatt.getByRole('button', { name: 'Schließen' }).click();
+    await expect(blatt).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+    expect(await readRand()).toEqual(rand);
+    await expect(oeffner(page)).toBeFocused();
   });

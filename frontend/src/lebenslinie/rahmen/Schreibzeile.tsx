@@ -112,7 +112,9 @@ export function Schreibzeile({
   const felder = useRef<Felder>({});
   const reihe = useRef<HTMLDivElement>(null);
   const isOffen = isStaendig || knopf !== null;
-  const { istBeruehrung } = useViewport();
+  const { istBeruehrung, istNiedrigerAls } = useViewport();
+  /** Flaches Fenster: Die Sendetaste steht oben neben „Schließen“, der Text bekommt die Zeile. */
+  const isFlach = istNiedrigerAls(500);
   const funkrufnamen = useFunkrufnamen(einsatz.id);
 
   /** Wohin der Fokus geht, sobald die Felder weg sind. */
@@ -234,41 +236,44 @@ export function Schreibzeile({
   );
   const eingaben = (
     <>
-      <label className="ll-schreibfeld ll-schreibfeld-zeit">
-        <span>Zeit</span>
-        <input
-          {...feld('zeit')}
-          type="text"
-          enterKeyHint="send"
-          value={zeile.zeitText}
-          onFocus={(e) => {
-            zeile.enter('zeit');
-            e.target.select();
-          }}
-          onBlur={zeile.leaveZeit}
-          onChange={(e) => zeile.changeZeit(e.target.value)}
-        />
-      </label>
-      <label className="ll-schreibfeld ll-schreibfeld-art">
-        <span>Art</span>
-        <select
-          className="ll-feld-eingabe"
-          value={zeile.typ}
-          onFocus={() => zeile.enter('art')}
-          onChange={(e) => {
-            const typ = zeile.typen.find((t) => t === e.target.value);
-            if (typ) zeile.changeTyp(typ);
-          }}
-        >
-          {/* Ein Entwurf kann eine Art tragen, die hier nicht mehr zur Wahl steht. */}
-          {[...new Set([...zeile.typen, zeile.typ])].map((t) => (
-            <option key={t} value={t}>
-              {etbTyp[t].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {zeile.seiten.map((seite) => partei(seite, seite === 'von' ? 'Von' : 'An'))}
+      {/* Im Blatt eine Reihe über dem Text, in der Zeile ohne eigenen Kasten. */}
+      <div className="ll-schreibfelder">
+        <label className="ll-schreibfeld ll-schreibfeld-zeit">
+          <span>Zeit</span>
+          <input
+            {...feld('zeit')}
+            type="text"
+            enterKeyHint="send"
+            value={zeile.zeitText}
+            onFocus={(e) => {
+              zeile.enter('zeit');
+              e.target.select();
+            }}
+            onBlur={zeile.leaveZeit}
+            onChange={(e) => zeile.changeZeit(e.target.value)}
+          />
+        </label>
+        <label className="ll-schreibfeld ll-schreibfeld-art">
+          <span>Art</span>
+          <select
+            className="ll-feld-eingabe"
+            value={zeile.typ}
+            onFocus={() => zeile.enter('art')}
+            onChange={(e) => {
+              const typ = zeile.typen.find((t) => t === e.target.value);
+              if (typ) zeile.changeTyp(typ);
+            }}
+          >
+            {/* Ein Entwurf kann eine Art tragen, die hier nicht mehr zur Wahl steht. */}
+            {[...new Set([...zeile.typen, zeile.typ])].map((t) => (
+              <option key={t} value={t}>
+                {etbTyp[t].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {zeile.seiten.map((seite) => partei(seite, seite === 'von' ? 'Von' : 'An'))}
+      </div>
       <div className="ll-schreibfeld ll-schreibfeld-text">
         <label htmlFor={`${id}-text`}>Text</label>
         <div className="ll-schreibfeld-platz">
@@ -308,9 +313,10 @@ export function Schreibzeile({
           knopf={knopf!}
           lage="fuss"
           titel="Eintragen"
+          kopf={isFlach ? taste : undefined}
           licht={licht}
           hand={hand}
-          fuss={taste}
+          fuss={isFlach ? null : taste}
           onSchliessen={onSchliessen}
         >
           <div className="ll-schreibblatt" onKeyDown={handleKeyDown}>
