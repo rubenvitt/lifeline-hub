@@ -102,6 +102,8 @@ interface Eintrag extends Rueckweg {
   person: number | undefined;
   /** Stand der Schritt schon einmal da? Gleich nach der Antwort kann noch der Stand davor kommen. */
   isGesehen: boolean;
+  /** Wann der Schritt fertig war. Was danach neu geladen ist, zeigt ihn, oder es gab ihn so nicht. */
+  seit: number;
   gilt: NeuerRueckweg['gilt'];
   davor: NeuerRueckweg['davor'];
   ohneAntwort: NeuerRueckweg['ohneAntwort'];
@@ -268,6 +270,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
         sachen: gehalten,
         betrifft,
         isGesehen: false,
+        seit: Date.now(),
         gilt,
         davor,
         ohneAntwort,
@@ -314,7 +317,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
           eintrag.finish(eintrag.ohneAntwort);
         else if (eintrag.isAbgelaufen) eintrag.remove();
         else if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
-        else if (eintrag.isGesehen) {
+        else if (eintrag.isGesehen || staende[0].geladenAt > eintrag.seit) {
           eintrag.remove();
           withdraw(eintrag);
         }

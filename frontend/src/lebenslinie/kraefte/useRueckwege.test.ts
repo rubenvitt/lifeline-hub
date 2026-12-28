@@ -104,6 +104,15 @@ describe('useRueckwege', () => {
     expect(melde).toHaveBeenCalledTimes(1);
   });
 
+  it('geht auch, wenn schon der erste neu geladene Stand sein Ergebnis nicht zeigt', () => {
+    const { result } = renderHook(() => useRueckwege());
+    act(() => result.current.add('a', { text: 'A', gilt: () => false, zuruecknehmen: vi.fn() }));
+    // Der Server führte den Schritt anders aus, und das Neuladen war schneller als die Anzeige.
+    act(() => result.current.check(neu(), STAND));
+    expect(result.current.get('a')).toBeUndefined();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+  });
+
   it('bleibt, solange sein Ergebnis im gezeigten oder im jetzigen Stand steht', () => {
     const EINER: GezeigterStand = { ...STAND, einheit: () => ({ id: 1 }) as Einheit };
     const { result } = renderHook(() => useRueckwege());
