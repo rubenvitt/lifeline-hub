@@ -257,6 +257,10 @@ Verworfen:
   Zeilenanfang wird zu U+00A0 (kein Codeblock), und der Rückfall ohne Markdown ist der
   HTML-maskierte Klartext (`src/ausgang/zusteller/matrix.rs`, Regel in `src/AGENTS.md`,
   „Ausgang an Menschen“).
+  *Berichtigt 28.12.2026 (LLH-2665):* Das galt für jeden Inhalt und machte `##` und `**` des
+  Lageberichts im Raum sichtbar. Lagebericht und Befehl sind Markdown und gehen seither über
+  `ausgang::darstellung` (gefiltertes HTML ohne Link, Bild und Roh-HTML; `body` ohne
+  Markdown-Zeichen); nur die Nachforderung, reiner Text, geht noch den maskierten Weg.
 - Anlagen: `anlage-{n}.png` als `m.image` mit Größe und Abmessungen.
 
 ### 8. Oberfläche

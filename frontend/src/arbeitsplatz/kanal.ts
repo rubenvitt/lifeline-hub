@@ -11,11 +11,15 @@
  * Personen- oder Einsatzdaten außer Kennungen und dem Pfad. Ohne `BroadcastChannel` gibt es keinen
  * Kanal: dann verhält sich jedes Fenster wie heute. Kein Weg über den Server.
  *
- * Spätere Teile des Epics hängen eigene Arten an (`zeige-auf-karte`): in
+ * Spätere Teile des Epics hängen eigene Arten an (`gesehen`, `zeige`): in
  * {@link ArbeitsplatzNachricht} und in {@link bereinigt}, sonst fallen sie beim Empfang weg.
+ *
+ * Eine Nachricht mit `an` gilt einem Fenster (LLH-2729); die anderen lassen sie schon im Kanal
+ * fallen. Außer Kennungen und Pfaden trägt nur die Ortwahl einen Kartenpunkt.
  */
 
 import { neueClientId } from '../offline/clientId';
+import { istWandPfad } from '../routing/deeplinks';
 
 const PRAEFIX = 'lfh-arbeitsplatz:';
 
@@ -27,6 +31,11 @@ export interface FensterStand {
   einsatzId: number | null;
   /** Zuletzt bedient (Fokus, Zeiger, Taste), ms seit Epoche. Teil 2 setzt danach die Alarmzeile. */
   bedientAm: number;
+  /**
+   * Ist das Fenster zu sehen (`document.visibilityState`)? Ein verdeckter Tab ist nie Ziel von
+   * „Zeigen“ und „Öffnen“ (LLH-2729): dort sähe niemand, dass etwas geschieht.
+   */
+  sichtbar: boolean;
 }
 
 export type ArbeitsplatzNachricht =
@@ -36,6 +45,16 @@ export type ArbeitsplatzNachricht =
   | { art: 'tschuess'; von: string }
   /** Das Fenster `von` ist durch Bedienung in diesen Einsatz gewechselt. */
   | { art: 'einsatz'; von: string; einsatzId: number }
+  /** Die Lagekarte des Fensters `an` zeigt, was der Pfad (`lagekartePfad` mit `zentrum` …) nennt. */
+  | { art: 'zeige'; von: string; an: string; pfad: string }
+  /** Das Fenster `an` öffnet den Pfad („Im anderen Fenster öffnen“). */
+  | { art: 'oeffne'; von: string; an: string; pfad: string }
+  /** Das Ortsfeld in `von` bittet die Lagekarte in `an` um einen Punkt. */
+  | { art: 'ort-waehlen'; von: string; an: string; auftrag: string; einsatzId: number }
+  /** Die Lagekarte in `von` liefert den Punkt; das Wählen ist damit zu Ende. */
+  | { art: 'ort-gewaehlt'; von: string; an: string; auftrag: string; lat: number; lon: number }
+  /** Eine Seite bricht das Wählen ab (Abbrechen, Formular zu, Fenster weg). */
+  | { art: 'ort-ende'; von: string; an: string; auftrag: string }
   /**
    * Das Fenster `von` hat diese Benachrichtigungen gesehen oder quittiert (LLH-2728); `einsatzId`
    * `null` für die Org-Zentrale.
@@ -88,6 +107,15 @@ function istId(wert: unknown): wert is number {
   return typeof wert === 'number' && Number.isSafeInteger(wert) && wert > 0;
 }
 
+/** Ein Pfad dieser App: beginnt mit genau einem `/` (`//host` wäre eine fremde Adresse). */
+function istPfad(wert: unknown): wert is string {
+  return istText(wert) && wert.startsWith('/') && !wert.startsWith('//');
+}
+
+function istGrad(wert: unknown, grenze: number): wert is number {
+  return typeof wert === 'number' && Number.isFinite(wert) && Math.abs(wert) <= grenze;
+}
+
 /** Mehr Kennungen trägt eine Nachricht nicht; „Gesehen“ betrifft einen Alarm mit seinen Zeilen. */
 const MAX_IDS = 200;
 
@@ -98,11 +126,12 @@ function bereinigteIds(daten: unknown): number[] | null {
 
 function bereinigterStand(daten: unknown): FensterStand | null {
   if (typeof daten !== 'object' || daten === null) return null;
-  const { pfad, einsatzId, bedientAm } = daten as Record<string, unknown>;
-  if (!istText(pfad) || !pfad.startsWith('/')) return null;
+  const { pfad, einsatzId, bedientAm, sichtbar } = daten as Record<string, unknown>;
+  if (!istPfad(pfad)) return null;
   if (einsatzId !== null && !istId(einsatzId)) return null;
   if (typeof bedientAm !== 'number' || !Number.isFinite(bedientAm)) return null;
-  return { pfad, einsatzId, bedientAm };
+  // Ein Fenster eines älteren Stands kennt `sichtbar` nicht: es ist dann kein Ziel.
+  return { pfad, einsatzId, bedientAm, sichtbar: sichtbar === true };
 }
 
 /** Nur bekannte Arten und Felder; alles andere fällt weg. */
@@ -132,17 +161,34 @@ export function bereinigt(daten: unknown): ArbeitsplatzNachricht | null {
         ? { art: 'gelesen', von, einsatzId: roh.einsatzId, bis: roh.bis }
         : null;
     default:
-      return null;
+      return bereinigterAuftrag(roh, von);
   }
 }
 
-/**
- * Die Wand (LLH-2730, `/einsaetze/<id>/wand`) zeigt weder Alarmzeile noch spielt sie Ton: Ein Klick
- * auf den Fernseher darf beides nicht an sich ziehen. Wer zuerst nach LLH-2730 merged, nimmt hier
- * `istWandPfad` aus `routing/deeplinks.ts`.
- */
-function istWand(pfad: string): boolean {
-  return /^\/einsaetze\/\d+\/wand(?:\/|$)/.test(pfad);
+/** Die Arten an ein Fenster (LLH-2729): alle tragen `an`. */
+function bereinigterAuftrag(
+  roh: Record<string, unknown>,
+  von: string,
+): ArbeitsplatzNachricht | null {
+  const an = roh.an;
+  if (!istText(an, 100)) return null;
+  switch (roh.art) {
+    case 'zeige':
+    case 'oeffne':
+      return istPfad(roh.pfad) ? { art: roh.art, von, an, pfad: roh.pfad } : null;
+    case 'ort-waehlen':
+      return istText(roh.auftrag, 100) && istId(roh.einsatzId)
+        ? { art: 'ort-waehlen', von, an, auftrag: roh.auftrag, einsatzId: roh.einsatzId }
+        : null;
+    case 'ort-gewaehlt':
+      return istText(roh.auftrag, 100) && istGrad(roh.lat, 90) && istGrad(roh.lon, 180)
+        ? { art: 'ort-gewaehlt', von, an, auftrag: roh.auftrag, lat: roh.lat, lon: roh.lon }
+        : null;
+    case 'ort-ende':
+      return istText(roh.auftrag, 100) ? { art: 'ort-ende', von, an, auftrag: roh.auftrag } : null;
+    default:
+      return null;
+  }
 }
 
 /**
@@ -157,7 +203,8 @@ export function istZuletztBedient(
 ): boolean {
   for (const [id, stand] of andere) {
     if (einsatzId !== undefined && stand.einsatzId !== einsatzId) continue;
-    if (istWand(stand.pfad)) continue;
+    // Die Wand zeigt weder Alarmzeile noch spielt sie Ton: ein Klick dort zieht nichts an sich.
+    if (istWandPfad(stand.pfad)) continue;
     if (stand.bedientAm > eigen.bedientAm) return false;
     if (stand.bedientAm === eigen.bedientAm && id < eigen.fensterId) return false;
   }
@@ -179,8 +226,9 @@ export function oeffneArbeitsplatzKanal(
   let offen = true;
   kanal.onmessage = (ereignis: MessageEvent<unknown>) => {
     const nachricht = bereinigt(ereignis.data);
-    // Eine eigene Kennung von außen ist kein anderes Fenster.
+    // Eine eigene Kennung von außen ist kein anderes Fenster; was einem anderen gilt, nicht uns.
     if (!nachricht || nachricht.von === fensterId) return;
+    if ('an' in nachricht && nachricht.an !== fensterId) return;
     for (const h of [...hoerer]) h(nachricht);
   };
   return {

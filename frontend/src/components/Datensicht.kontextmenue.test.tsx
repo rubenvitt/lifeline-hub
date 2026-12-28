@@ -9,7 +9,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { renderMitProviders as renderMitBasisProviders } from '../test/utils';
-import { setzeViewportBreite } from '../test/viewport';
+import { setzeViewportBreite, setzeZeigerGrob } from '../test/viewport';
+import { ArbeitsplatzProvider } from '../arbeitsplatz/ArbeitsplatzProvider';
 import Datensicht, { spaltenFuer, type Kartenplan } from './Datensicht';
 import { LANGDRUCK_MS } from './useKontextMenue';
 
@@ -291,5 +292,51 @@ describe('Datensicht · offenes Kontextmenü (4.3)', () => {
     await waitFor(() => expect(offenesMenue()).not.toBeNull());
     rerender(sicht(karte, [DREI[0], DREI[2]]));
     await waitFor(() => expect(kontextAnker()).toBeNull());
+  });
+});
+
+describe('Datensicht · Im anderen Fenster öffnen (LLH-2729)', () => {
+  afterEach(() => {
+    setzeZeigerGrob(false);
+    vi.restoreAllMocks();
+  });
+
+  function mitArbeitsplatz(ui: ReactElement) {
+    return renderMitProviders(
+      <ArbeitsplatzProvider benutzerId={7} fensterId="links">
+        {ui}
+      </ArbeitsplatzProvider>,
+    );
+  }
+
+  it('steht vor den gefährlichen Einträgen und öffnet das Titelziel in einem neuen Fenster', async () => {
+    setzeViewportBreite(1200);
+    const neu = vi.spyOn(window, 'open').mockReturnValue(null);
+    const onWahl = vi.fn();
+    mitArbeitsplatz(sicht(plan(vi.fn(), onWahl)));
+
+    fireEvent.contextMenu(within(zeileVon('Rotkreuz 2')).getByText('LF'), { button: 2 });
+    const menue = await waitFor(() => offenesMenue()!);
+    expect(
+      within(menue)
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual(['Melden', 'Bearbeiten', 'Im anderen Fenster öffnen', 'Stornieren']);
+
+    await userEvent.click(
+      within(menue).getByRole('menuitem', { name: 'Im anderen Fenster öffnen' }),
+    );
+    expect(neu).toHaveBeenCalledWith('/fahrzeuge/2', '_blank', expect.stringMatching(/^popup/));
+    expect(onWahl).not.toHaveBeenCalled();
+  });
+
+  it('am Touchgerät ohne zweites Fenster fehlt der Eintrag', async () => {
+    setzeViewportBreite(1200);
+    setzeZeigerGrob(true);
+    mitArbeitsplatz(sicht(plan()));
+
+    fireEvent.contextMenu(within(zeileVon('Rotkreuz 2')).getByText('LF'), { button: 2 });
+    const menue = await waitFor(() => offenesMenue()!);
+    expect(within(menue).queryByRole('menuitem', { name: 'Im anderen Fenster öffnen' })).toBeNull();
   });
 });

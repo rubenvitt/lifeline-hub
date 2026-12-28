@@ -590,6 +590,59 @@ describe('Wechsel zwischen zwei Übungen', () => {
   });
 });
 
+describe('Wechsel zwischen zwei Einsätzen im alten Rahmen (LLH-2679)', () => {
+  /** Der Name des Einsatzes im alten Kopf, als Knopf des Wechslers. */
+  const name = () => document.querySelector<HTMLElement>('[data-lfh="kopf-einsatzname"] button');
+
+  it('derselbe Weg wie Zurück und Vor: Angefangenes geht nicht in den anderen Einsatz', async () => {
+    prepare(false, 'realeinsatz');
+    renderWahl(erzeugeQueryClient());
+    await erwarteAlt();
+    await click('Zu 8');
+    await waitFor(() => expect(name()).toHaveTextContent('Einsatz 8'));
+    await click('Zu 7');
+    await waitFor(() => expect(name()).toHaveTextContent('Einsatz 7'));
+    // Beide sind jetzt geladen: Kein Laden trennt sie mehr, nur der eigene Rahmen.
+    await userEvent.type(screen.getByLabelText('Text'), 'aus 7');
+    await click('Zu 8');
+    await waitFor(() => expect(name()).toHaveTextContent('Einsatz 8'));
+    expect(screen.getByLabelText('Text')).toHaveValue('');
+  });
+
+  it.each([
+    { fall: 'schon geladen', zoegern: false },
+    { fall: 'der Server zögert', zoegern: true },
+  ])('wer im Menü wählt, steht danach am Namen des Einsatzes: $fall', async ({ zoegern }) => {
+    prepare(false, 'realeinsatz');
+    let freigeben = () => {};
+    if (zoegern) {
+      const gehalten = new Promise<void>((weiter) => (freigeben = weiter));
+      server.use(
+        http.get('/api/incidents/8', async () => {
+          await gehalten;
+          return HttpResponse.json(einsaetze[8]);
+        }),
+      );
+    }
+    renderWahl(erzeugeQueryClient());
+    await erwarteAlt();
+    if (!zoegern) {
+      await click('Zu 8');
+      await waitFor(() => expect(name()).toHaveTextContent('Einsatz 8'));
+      await click('Zu 7');
+    }
+    await waitFor(() => expect(name()).toHaveTextContent('Einsatz 7'));
+    await userEvent.click(name()!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Einsatz 8/ }));
+    if (zoegern) {
+      await waitFor(() => expect(name()).toBeNull());
+      freigeben();
+    }
+    await waitFor(() => expect(name()).toHaveTextContent('Einsatz 8'));
+    await waitFor(() => expect(name()).toHaveFocus());
+  });
+});
+
 describe('Der Kern läuft genau einmal', () => {
   it.each<[string, Einsatzart]>([
     ['neu', 'uebung'],

@@ -8,6 +8,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Breadcrumb, Button } from 'antd';
 import type { Dayjs } from 'dayjs';
+import BreiteHalten from '../../components/BreiteHalten';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import {
@@ -76,7 +77,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { ladeModulZaehler } from '../../api/modulZaehler';
 import { UNBESTAETIGT } from '../gefahren/beurteilung';
 import {
-  PEGEL_NOTIZ_PLATZHALTER,
+  PEGEL_NOTIZ_RESERVE,
   PEGEL_STAND_UNBEKANNT,
   pegelNotizKurz,
 } from '../../pegel/pegelKennzahl';
@@ -689,8 +690,8 @@ export default function UeberblickPage() {
     zWarnstufe === 'daten' && warnstufe.nichtBeurteilt > 0
       ? `${warnstufe.nichtBeurteilt} ${UNBESTAETIGT}`
       : null;
-  // Platz für die Pegel-Notiz, solange sie lädt (LLH-2085): Kam sie als erste Lage-Angabe in den
-  // Kopf, brach er mit langem Einsatznamen bei 1024 px um (CLS 0,40). Ob ein Pegel festgelegt
+  // Platz für die Pegel-Notiz schon, solange sie lädt (LLH-2085): Kam sie als erste Lage-Angabe in
+  // den Kopf, brach er mit langem Einsatznamen bei 1024 px um (CLS 0,40). Ob ein Pegel festgelegt
   // ist, sagt der Einsatz vorher; ohne Pegel bleibt keine Lücke.
   const pegelErwartet =
     pegelNotiz == null && pegelQ.isPending && einsatz?.lagekennzahlen.includes('pegel') === true;
@@ -711,23 +712,18 @@ export default function UeberblickPage() {
             {nichtBeurteilt}
           </span>
         )}
-        {/* Platzhalter und Notiz sind zwei Knoten (`key`): ein neuer Knoten erscheint, statt zu
-            rücken (`components/EinsatzSeite.tsx`, Meta und Datenstand). */}
-        {pegelNotiz ? (
-          <span key="pegel" data-lfh="kopf-pegel">
-            {pegelNotiz}
-          </span>
-        ) : (
-          pegelErwartet && (
-            <span
-              key="pegel-platzhalter"
-              data-lfh="kopf-pegel-platzhalter"
-              aria-hidden="true"
-              style={{ visibility: 'hidden' }}
-            >
-              {PEGEL_NOTIZ_PLATZHALTER}
-            </span>
-          )
+        {/* Der Platz der Notiz ist so breit wie ihre breiteste Form, beim Laden und danach
+            (LLH-2684): Je nach Wortlaut kam sie schmaler oder breiter an als ein Platzhalter,
+            und an der Umbruchkante sprang der Kopf. Die Notiz ist ein eigener Knoten, der in
+            der gehaltenen Zelle erscheint, statt zu rücken. */}
+        {(pegelNotiz || pegelErwartet) && (
+          <BreiteHalten reserve={[PEGEL_NOTIZ_RESERVE]} ausrichtung="start">
+            {pegelNotiz && (
+              <span key="pegel" data-lfh="kopf-pegel">
+                {pegelNotiz}
+              </span>
+            )}
+          </BreiteHalten>
         )}
       </span>
     ) : undefined;

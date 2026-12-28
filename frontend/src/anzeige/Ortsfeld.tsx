@@ -12,6 +12,7 @@ import {
   type Ref,
 } from 'react';
 import type { OrtSucheAntwort, OrtTreffer } from '../api/karteOrtSuche';
+import { useOrtWahlNebenan } from '../arbeitsplatz/ortWahl';
 import { useAuthOptional } from '../auth/AuthContext';
 import { Stapel, useRollen } from '../components/instrument';
 import { useOnline } from '../offline/useOnline';
@@ -415,6 +416,12 @@ function OrtsfeldVorschau({
   useLayoutEffect(() => {
     aktuell.current = { value, onChange };
   });
+  // Karte nebenan (LLH-2729): Zeigt ein anderes Fenster die Lagekarte dieses Einsatzes, wählt ein
+  // Tipp dort den Punkt statt des Dialogs. Er kommt später, wie der Standort.
+  const nebenan = useOrtWahlNebenan(karte.einsatzId, (p) => {
+    const { value: jetzt, onChange: melden } = aktuell.current;
+    melden?.(nachKartenpunkt(jetzt, p, formatKoordinate));
+  });
   // Der zuletzt geholte Standort: solange der Punkt er ist, merkt die Ort-Vorschau sich nichts.
   const [eigenerPunkt, setEigenerPunkt] = useState<LatLon | null>(null);
   const istEigenerPunkt =
@@ -484,7 +491,16 @@ function OrtsfeldVorschau({
       )}
       <Stapel richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {!punkt && <span style={{ color: rollen.text2 }}>Nicht verortet</span>}
-        <Button onClick={() => setWaehlen(true)}>Auf Karte wählen</Button>
+        <Button
+          aria-pressed={nebenan.laeuft || undefined}
+          type={nebenan.laeuft ? 'primary' : 'default'}
+          onClick={() => {
+            if (!nebenan.starte()) setWaehlen(true);
+          }}
+        >
+          Auf Karte wählen
+        </Button>
+        {nebenan.laeuft && <Button onClick={nebenan.abbrechen}>Abbrechen</Button>}
         {karte.eigenePosition &&
           (sperrGrund == null ? (
             <Button

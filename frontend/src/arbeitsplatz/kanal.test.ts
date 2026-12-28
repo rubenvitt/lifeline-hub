@@ -18,7 +18,7 @@ async function warteAuf(bedingung: () => boolean): Promise<void> {
 
 const ruhe = () => new Promise((r) => setTimeout(r, 30));
 
-const STAND = { pfad: '/einsaetze/5/lagekarte', einsatzId: 5, bedientAm: 1 };
+const STAND = { pfad: '/einsaetze/5/lagekarte', einsatzId: 5, bedientAm: 1, sichtbar: true };
 
 describe('Arbeitsplatz-Kanal (LLH-2727)', () => {
   it('stellt Nachrichten an das andere Fenster derselben Anmeldung zu, nicht an sich selbst', async () => {
@@ -167,6 +167,7 @@ describe('istZuletztBedient (LLH-2728)', () => {
     pfad: einsatzId ? `/einsaetze/${einsatzId}/etb` : '/einsaetze',
     einsatzId,
     bedientAm,
+    sichtbar: true,
   });
 
   it('später bedient gewinnt, gleich spät die kleinere Kennung', () => {
@@ -190,7 +191,9 @@ describe('istZuletztBedient (LLH-2728)', () => {
   });
 
   it('übergeht die Wand: ein Klick auf den Fernseher zieht keine Alarmzeile an sich', () => {
-    const andere = new Map([['w', { pfad: '/einsaetze/5/wand', einsatzId: 5, bedientAm: 99 }]]);
+    const andere = new Map([
+      ['w', { pfad: '/einsaetze/5/wand', einsatzId: 5, bedientAm: 99, sichtbar: true }],
+    ]);
     expect(istZuletztBedient({ fensterId: 'a', bedientAm: 10 }, andere, 5)).toBe(true);
   });
 });

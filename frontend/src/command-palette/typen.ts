@@ -97,11 +97,11 @@ export interface Befehl {
 }
 
 /**
- * Wie eine Zeile mit Ziel geöffnet wird: im aktuellen Tab (↵) oder in einem neuen Browser-Tab
- * (Strg/⌘+↵). Ein Argument an `ausfuehren` statt eines zweiten Callbacks, sonst stünde jede
+ * Wie eine Zeile mit Ziel geöffnet wird: hier (↵) oder im anderen Fenster des Arbeitsplatzes
+ * (Strg/⌘+↵, LLH-2729; ohne eins entsteht ein neues). Ein Argument an `ausfuehren` statt eines zweiten Callbacks, sonst stünde jede
  * Nebenwirkung doppelt.
  */
-export type Oeffnung = 'hier' | 'neuerTab';
+export type Oeffnung = 'hier' | 'anderesFenster';
 
 /**
  * Was die Vorschau zeigt. Eine DISKRIMINIERTE Union als Datum: `Vorschau.tsx` bildet `art`
@@ -148,7 +148,7 @@ export function sprungZu(
     ziel,
     ausfuehren: (oeffnung) => {
       vorher?.();
-      if (oeffnung === 'neuerTab') navigate(ziel, oeffnung);
+      if (oeffnung === 'anderesFenster') navigate(ziel, oeffnung);
       else navigate(ziel);
     },
   };

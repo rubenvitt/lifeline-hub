@@ -534,7 +534,7 @@ export default function Sidebar(props: SidebarProps) {
           ]}
         />
       </div>
-      {props.darfSchreiben && (
+      {(props.darfSchreiben || modus?.art === 'ort') && (
         <ModusBand
           key={bandSchluessel}
           modus={modus}
