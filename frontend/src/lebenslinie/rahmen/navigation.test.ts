@@ -110,18 +110,27 @@ describe('„Einheiten“ neben „Kräfte“', () => {
     }
   });
 
-  it.each([{ zugriff: false }, { sichtbar: false, zugriff: false }])(
-    'bleibt, wo „Kräfte“ nicht offen steht: %o',
-    (kraefteuebersicht) => {
-      const bereiche = build({ freigaben: freigabenFixture({ kraefteuebersicht }) });
-      expect(punkt(bereiche, 'einheiten')).toMatchObject({
-        text: 'Einheiten',
-        pfad: '/einsaetze/7/einheiten',
-        gesperrt: undefined,
-      });
-      expect(currentPunkt(bereiche, einheiten)).toEqual({ key: 'einheiten', text: 'Einheiten' });
-    },
-  );
+  // `{ sichtbar: false, zugriff: true }` meldet der Server für ein ausgeblendetes oder nicht
+  // lesbares „Kräfte“, wenn „Einheiten“ offen ist (LLH-2689): „Einheiten“ führt dann auf die Tafel.
+  it.each([
+    { zugriff: false },
+    { sichtbar: false, zugriff: false },
+    { sichtbar: false, zugriff: true },
+  ])('bleibt, wo „Kräfte“ nicht offen steht: %o', (kraefteuebersicht) => {
+    const bereiche = build({ freigaben: freigabenFixture({ kraefteuebersicht }) });
+    expect(punkt(bereiche, 'einheiten')).toMatchObject({
+      text: 'Einheiten',
+      pfad: '/einsaetze/7/einheiten',
+      gesperrt: undefined,
+    });
+    expect(currentPunkt(bereiche, einheiten)).toEqual({ key: 'einheiten', text: 'Einheiten' });
+    // Auf der Tafel steht man dann bei „Einheiten“, wo „Kräfte“ fehlt.
+    expect(currentPunkt(bereiche, { key: 'kraefteuebersicht', label: 'Kräfte' })).toEqual(
+      kraefteuebersicht.sichtbar === false
+        ? { key: 'einheiten', text: 'Einheiten' }
+        : { key: 'kraefteuebersicht', text: 'Kräfte' },
+    );
+  });
 
   it('jedes andere Modul bleibt es selbst', () => {
     expect(currentPunkt(build(), { key: 'material', label: 'Material' })).toEqual({

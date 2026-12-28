@@ -5,7 +5,7 @@ import { Alert, App, Breadcrumb, Button, Input, Modal, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
 import { listeEinheiten, uebernehmeAusNachforderung } from '../api/einheiten';
 import { listeEinheitTypen } from '../api/einheitTypen';
@@ -1205,7 +1205,7 @@ export default function NachforderungenPage() {
         </Paneel>
       )}
 
-      {(nfQuery.isError || angehaltenOhneStand(nfQuery)) && (
+      {isNichtGeladen(nfQuery) && (
         <Alert
           type="error"
           showIcon

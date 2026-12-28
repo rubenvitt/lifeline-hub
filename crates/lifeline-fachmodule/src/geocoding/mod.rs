@@ -50,6 +50,10 @@ pub struct Geocoder {
     bucket: Arc<Mutex<TokenBucket>>,
     inflight: Arc<Mutex<HashSet<String>>>,
     suche_cache: Arc<Mutex<suche::SuchCache>>,
+    /// Server ohne Internet (`--internet false`, LLH-2680): der öffentliche Nominatim
+    /// ([`NOMINATIM_DEFAULT`]) wird nie gefragt. Eine eigene Geocoder-URL der Organisation gilt
+    /// weiter, sie kann im eigenen Netz liegen.
+    ohne_internet: bool,
 }
 
 impl Default for Geocoder {
@@ -59,11 +63,23 @@ impl Default for Geocoder {
             bucket: Arc::new(Mutex::new(TokenBucket::neu(1.0, 1.0))),
             inflight: Arc::new(Mutex::new(HashSet::new())),
             suche_cache: Arc::new(Mutex::new(suche::SuchCache::default())),
+            ohne_internet: false,
         }
     }
 }
 
 impl Geocoder {
+    /// Fragt den öffentlichen Nominatim nie (LLH-2680): Suche meldet sofort `NichtErreichbar`,
+    /// Reverse sofort `None`, statt auf die Zeitschranke zu warten.
+    pub fn ohne_internet(mut self) -> Self {
+        self.ohne_internet = true;
+        self
+    }
+
+    fn gesperrt(&self, base_url: &str) -> bool {
+        self.ohne_internet && base_url.trim_end_matches('/') == NOMINATIM_DEFAULT
+    }
+
     /// Reverse-Geocoding über Client und Token-Bucket dieser Anwendung.
     pub async fn reverse(
         &self,
@@ -72,6 +88,9 @@ impl Geocoder {
         lat: f64,
         lon: f64,
     ) -> Option<String> {
+        if self.gesperrt(base_url) {
+            return None;
+        }
         reverse_mit(
             &self.client,
             &self.bucket,
@@ -92,6 +111,9 @@ impl Geocoder {
         q: &str,
         ausschnitt: Option<suche::Ausschnitt>,
     ) -> suche::SuchErgebnis {
+        if self.gesperrt(base_url) {
+            return suche::SuchErgebnis::NichtErreichbar;
+        }
         suche::suche_mit(
             &self.client,
             &self.bucket,
@@ -285,6 +307,23 @@ mod tests {
         assert!(nimm(&a));
         assert!(!nimm(&a.clone()), "Klon teilt den Bucket");
         assert!(nimm(&b), "andere Anwendung hat ihr eigenes Token");
+    }
+
+    /// LLH-2680: Ohne Internet fragt der Geocoder den öffentlichen Nominatim nie und wartet auf
+    /// nichts; eine eigene Adresse (etwa im eigenen Netz) bleibt erlaubt.
+    #[tokio::test]
+    async fn ohne_internet_nie_der_oeffentliche_nominatim() {
+        let g = Geocoder::default().ohne_internet();
+        assert!(g.gesperrt(NOMINATIM_DEFAULT));
+        assert!(g.gesperrt(&format!("{NOMINATIM_DEFAULT}/")));
+        assert!(!g.gesperrt("http://geocoder.intern:8080"));
+        assert!(!Geocoder::default().gesperrt(NOMINATIM_DEFAULT));
+        assert!(matches!(
+            g.suche(NOMINATIM_DEFAULT, "Musterstadt", None).await,
+            suche::SuchErgebnis::NichtErreichbar
+        ));
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        assert_eq!(g.reverse(&pool, NOMINATIM_DEFAULT, 52.0, 9.0).await, None);
     }
 
     #[test]

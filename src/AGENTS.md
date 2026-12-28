@@ -1712,6 +1712,12 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
   `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
   meldet.
+- **Der Alarm einer Schicht folgt ihrem Bezug** (LLH-2671): Wechselt eine fällige Schicht zwischen
+  „laut Plan“ (`schichtplan_wechsel/<minute>`) und eigener Frist (`abloesung/<id>`), hängt
+  `alarm::reconcile_tx` ihre offenen Alarmzeilen um, mit „Gesehen“ und ohne Ereignis; laufen am
+  Zeitpunkt noch andere Schichten, bekommt sie eine Kopie. Ein Weg, der `faellig_laut_plan` bei
+  gleicher Fälligkeit kippt, setzt keine Fristen neu (sonst riefe die ausgelöste noch einmal),
+  sondern ruft `fristen::folge_bezug_tx`.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm

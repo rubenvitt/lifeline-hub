@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Breadcrumb, Button, Checkbox, Form, Input, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -276,7 +277,7 @@ function EinheitAusVorlage({
       />
     );
   }
-  if (vorschauQuery.isError || !vorschau) {
+  if (isNichtGeladen(vorschauQuery) || !vorschau) {
     return (
       <EinsatzSeite breadcrumb={breadcrumb} titel={titel} breite="schmal">
         <SeitenFehler

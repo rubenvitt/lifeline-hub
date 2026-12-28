@@ -154,9 +154,29 @@ pub(crate) async fn nachziehen_plan_tx(
                 jetzt,
             )
             .await?;
+            folge_bezug_tx(conn, einsatz_id, id, jetzt).await?;
         }
     }
     Ok(())
+}
+
+/// Kippt bei gleicher Fälligkeit nur „laut Plan“, bleiben die Fristen: eine schon ausgelöste
+/// meldete sonst noch einmal, und jeder hörte den Alarm ein zweites Mal. Der Alarm folgt dem
+/// Bezug, unter dem sich die Schicht jetzt meldet (LLH-2671).
+pub(super) async fn folge_bezug_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    crate::benachrichtigung::alarm::reconcile_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+        jetzt,
+    )
+    .await
 }
 
 /// Wie der Takt einer Schicht im ETB heißt: bei Wechselzeiten aus der Einsatzvorgabe deren

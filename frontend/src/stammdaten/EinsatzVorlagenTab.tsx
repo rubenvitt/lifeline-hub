@@ -2,7 +2,7 @@ import { Button, Popconfirm, Space } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { listeEinsatzVorlagen, loescheEinsatzVorlage } from '../api/einsatzVorlagen';
 import { globalKeys } from '../api/queryKeys';
 import { fetchSchichtmodelle } from '../api/schichtmodelle';
@@ -191,7 +191,7 @@ export default function EinsatzVorlagenTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): sonst behauptete der Leerzustand einen
          leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Einsatz-Vorlagen konnten nicht geladen werden"
           ursache={query.error}

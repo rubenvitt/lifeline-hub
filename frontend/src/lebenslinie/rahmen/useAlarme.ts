@@ -107,6 +107,8 @@ const WARNSTAND_ZUSTAND = {
   laedt: 'laedt',
   unbekannt: 'warnstandUnbekannt',
   bekannt: 'aktuell',
+  // Ohne Internet (LLH-2680) kein Dauerzeichen: Das Blatt sagt es (`isUnwetterAbgeschaltet`).
+  abgeschaltet: 'aktuell',
 } as const satisfies Record<Warnstand, AlarmZustand>;
 
 export interface Alarme {
@@ -123,6 +125,8 @@ export interface Alarme {
   zustand: AlarmZustand;
   /** Wann die Liste zuletzt kam (Geräteuhr), 0 ohne Stand. */
   standUm: number;
+  /** Der Server läuft ohne Internet und bekommt keine Unwetterwarnungen (LLH-2680). */
+  isUnwetterAbgeschaltet: boolean;
   /** Dieselbe Weiche für jede andere Abfrage des Rahmens, etwa die Eingänge. */
   isAlt: (abfrage: AbfrageStand) => boolean;
   reload: () => void;
@@ -385,6 +389,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
     zahl,
     zustand,
     standUm: daten ? liste.dataUpdatedAt : 0,
+    isUnwetterAbgeschaltet: warnstand === 'abgeschaltet',
     isAlt,
     reload: () => {
       void liste.refetch();

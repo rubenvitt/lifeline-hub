@@ -7,7 +7,7 @@ import { Select } from '../components/Select';
 import { SeitenFehler, SeitenLeer, SeitenSkeleton } from '../components/SeitenZustand';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   aktualisierePerson,
   ladePersonalVorschlaege,
@@ -102,7 +102,7 @@ export default function PersonalDetailPage() {
 
   if (id == null) return <Navigate to={personalListePfad()} replace />;
   // Ohne Netz angehalten ist der Datensatz nicht geladen, nicht „nicht gefunden“ (LLH-2376).
-  if (personalQuery.isError || angehaltenOhneStand(personalQuery)) {
+  if (isNichtGeladen(personalQuery)) {
     return (
       <AdminPage titel="Person">
         <SeitenFehler

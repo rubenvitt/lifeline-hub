@@ -138,7 +138,10 @@ export function TafelZiehen({
   return (
     <ZiehenAn.Provider value={{ aktiv, fahrzeugZiele }}>
       <DndContext
-        sensors={aktiv ? sensoren : []}
+        // Immer dieselbe Liste: dnd-kit hängt die Sensoren als Abhängigkeiten an einen Effekt, eine
+        // wechselnde Länge meldet React als Fehler (LLH-2682). Ob gezogen wird, sagen die
+        // Ziehbaren und Ziele über `disabled` (`useZiehbar`, `useZiel`).
+        sensors={sensoren}
         collisionDetection={innerstes}
         accessibility={{ announcements: ANSAGEN }}
         onDragStart={start}

@@ -24,7 +24,7 @@ import {
   legeLagebildFreigabeAn,
   widerrufeLagebildFreigabe,
 } from '../../api/lagebildExtern';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   LagebildDauer,
@@ -130,7 +130,7 @@ export default function EinsatzLagebildExtern({
   });
 
   // Ohne Netz angehalten ebenso: „Noch kein Link ausgegeben“ wäre eine Behauptung (LLH-2376).
-  if (freigabenQ.isError || angehaltenOhneStand(freigabenQ)) {
+  if (isNichtGeladen(freigabenQ)) {
     return <Alert type="error" title="Lagebild für Externe nicht ladbar" showIcon />;
   }
   const freigaben = freigabenQ.data ?? [];

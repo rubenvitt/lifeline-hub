@@ -456,6 +456,85 @@ async fn messung_aus_dem_cache_mit_trend() {
     );
 }
 
+/// Ohne Internet (LLH-2680): auch ein Cache-Stand zählt nicht, jede Station trägt
+/// `abgeschaltet`, und Verlauf und Vorhersage fragen die Quelle nicht.
+#[tokio::test]
+async fn ohne_internet_keine_messung_und_abgeschaltet() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _pool) = setup_mit_state(|s| {
+        s.karten_dir = dir.path().to_path_buf();
+        s.fachebenen = lifeline_hub::karte::FachebenenState::neu()
+            .mit_pegel_basis_url("http://127.0.0.1:1")
+            .ohne_internet();
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let cache_pool = lifeline_hub::cache_db::cache_pool(dir.path())
+        .await
+        .unwrap();
+    assert!(cache::setze_wert(&cache_pool, &format!("pegel:{A}"), &steigende_reihe()).await);
+    anfrage(
+        &app,
+        "PUT",
+        &pfad(einsatz),
+        &admin,
+        Some(&liste(&[(A, "Köln")])),
+    )
+    .await;
+
+    let (status, json) = anfrage(&app, "GET", &pfad(einsatz), &admin, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json[0]["abgeschaltet"], true);
+    assert!(
+        !json[0].as_object().unwrap().contains_key("messung"),
+        "{json}"
+    );
+    let pegel_id = json[0]["id"].as_i64().expect("id");
+
+    let (status, json) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/gauges/history"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json[0]["punkte"], serde_json::json!([]), "{json}");
+
+    let (status, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/gauges/{pegel_id}/prediction"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Mit Internet trägt keine Station `abgeschaltet` (das Feld fehlt).
+#[tokio::test]
+async fn mit_internet_fehlt_abgeschaltet() {
+    let u = setup_pegel().await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    anfrage(
+        &u.app,
+        "PUT",
+        &pfad(einsatz),
+        &admin,
+        Some(&liste(&[(A, "Köln")])),
+    )
+    .await;
+    let (_, json) = anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await;
+    assert!(
+        !json[0].as_object().unwrap().contains_key("abgeschaltet"),
+        "{json}"
+    );
+}
+
 /// Abgelaufener Eintrag bei hängender Quelle: GET liefert den alten Stand SOFORT
 /// (Stale-while-revalidate) und wartet nicht die 8-s-Frist des Abrufs ab. Mutationsprobe:
 /// wartet `reihe_fuer` wieder auf den Abruf, reißt die Zeitschranke.

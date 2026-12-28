@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Button, Input } from 'antd';
 import { useId, useState } from 'react';
 import { Augenbraue, FeldFehler, SegmentFeld, Stapel, Textstufe } from '../components/instrument';
@@ -150,8 +151,8 @@ export default function ExterneStelleKanaele({ stelle }: { stelle: ExterneStelle
     <section aria-label="Erreichbar per">
       <Stapel abstand="sm">
         <Augenbraue als="h3">Erreichbar per</Augenbraue>
-        {abfrage.isError && <SpeicherFehler fehler={abfrage.error} titel="Nicht geladen" />}
-        {kanaele.length === 0 && !abfrage.isLoading && !abfrage.isError && (
+        {isNichtGeladen(abfrage) && <SpeicherFehler fehler={abfrage.error} titel="Nicht geladen" />}
+        {kanaele.length === 0 && !abfrage.isLoading && !isNichtGeladen(abfrage) && (
           <Textstufe stufe="textKlein" ton="gedaempft">
             Noch keine Adresse hinterlegt.
           </Textstufe>
