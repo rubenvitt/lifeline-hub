@@ -4,7 +4,6 @@ import {
   expectGanzImBild,
   ladeInUmstaenden,
   messeStand,
-  sammle,
   STAFFEL_LL,
   type HandLL,
   type Umstaende,
@@ -84,21 +83,18 @@ const kasten = async (ziel: Locator) => {
 
 /**
  * Wie `messeStand`. Bei 360 px stoßen Alarme und Eingänge im Kopf aneinander, sonst verschwände der Name
- * des Einsatzes (`lebenslinie/AGENTS.md`, `--ll-kopf-luecke`); dort zählt alles außer dem.
+ * des Einsatzes (`lebenslinie/AGENTS.md`, `--ll-kopf-luecke`). Nur dieses Paar, und nur genau aneinander:
+ * Lägen sie übereinander, stünde dort eine Zahl unter 0.
  */
-const messe = async (page: Page, s: Schirm, name: string) => {
-  if (s.breite !== 360) return void (await messeStand(page, s, name));
-  await expect
-    .configure({ soft: true })
-    .poll(
-      async () =>
-        (await sammle(page, s)).befunde.filter(
-          (b) => !/ll-kopf-taste .* neben .*ll-kopf-taste/.test(b),
-        ),
-      { message: `${nameVon(s)}, ${name}` },
-    )
-    .toEqual([]);
-};
+const messe = (page: Page, s: Schirm, name: string) =>
+  messeStand(
+    page,
+    s,
+    name,
+    s.breite === 360
+      ? /^Abstand button\.ll-kopf-taste „Alarme[^“]*“ neben button\.ll-kopf-taste „[^“]*Eingänge[^“]*“: 0 statt 10$/
+      : undefined,
+  );
 
 for (const s of [schirm(390, 844, 'hand'), schirm(844, 390, 'hand')])
   test(`Kopf, Suche und Abschnitte beginnen an einer Kante, ohne Lücke darüber: ${nameVon(s)}`, async ({

@@ -234,8 +234,19 @@ for (const u of [RECHNER, HANDY])
       await entlasse(wieder);
       await page.goto(seite('kraefteuebersicht'));
       await showEinheit(page, '1. Zug');
-      await expect(block(page, 'Trupp Logistik')).toHaveCount(0);
-      await expectImTagebuch(page, /Trupp Logistik[^.]* entlassen/);
+      // Am Handy ist ihr Abschnitt zugeklappt, sein Inhalt aber im Dokument: So zählt auch, was nur
+      // verborgen ist.
+      await expect(
+        page.locator('.ll-einheit-name').filter({ hasText: 'Trupp Logistik' }),
+      ).toHaveCount(0);
+      await expectImTagebuch(page);
+      // Der erste Eintrag gehört zur zurückgenommenen Entlassung.
+      await expect(
+        page
+          .getByRole('region', { name: 'Einsatztagebuch' })
+          .getByTestId('etb-ereigniszeile')
+          .filter({ hasText: /Trupp Logistik[^.]* entlassen/ }),
+      ).toHaveCount(2);
     });
 
     test('Einheit aus Vorlage: Personen anhaken, Material kommt mit, ein Eintrag im Tagebuch', async ({

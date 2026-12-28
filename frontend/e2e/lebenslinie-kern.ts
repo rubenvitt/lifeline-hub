@@ -571,11 +571,13 @@ export async function sammle(page: Page, umstaende: Umstaende) {
 /**
  * Misst, was gerade dasteht: Ziele, Abstände, Schrift, Kontrast, blaue Tasten, Querrollen, Festes.
  * Kommt noch etwas nach, wird wieder gemessen; was bleibt, ist ein Befund. `name` sagt, was offen ist.
+ * `erlaubt` nennt genau den Befund, den die Regeln an dieser Breite zulassen.
  */
 export async function messeStand(
   page: Page,
   umstaende: Umstaende,
   name = 'Seite',
+  erlaubt?: RegExp,
 ): Promise<Messwerte> {
   await checkUmstaende(page, umstaende);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -586,7 +588,7 @@ export async function messeStand(
       async () => {
         const stand = await sammle(page, umstaende);
         werte = stand.werte;
-        return stand.befunde;
+        return stand.befunde.filter((b) => !erlaubt?.test(b));
       },
       { message: `${umstaende.breite} ${umstaende.hand} ${umstaende.licht}, ${name}` },
     )
