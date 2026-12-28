@@ -16776,14 +16776,15 @@ async fn migration_0491_zeichen_kopfmarke_zu_verband() {
         "skizze_zeichen",
         "zeichen_begriff",
     ] {
-        let zeilen: Vec<(Option<String>, i64)> = sqlx::query_as(&format!(
+        let sql = format!(
             "SELECT json_extract(zeichen_spec, '$.spec.unitGrouping'), \
                     json_type(zeichen_spec, '$.spec.technicalHeadMark') IS NOT NULL \
              FROM {tabelle} ORDER BY id"
-        ))
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+        );
+        let zeilen: Vec<(Option<String>, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .fetch_all(&pool)
+            .await
+            .unwrap();
         let gliederung: Vec<Option<String>> = zeilen.iter().map(|z| z.0.clone()).collect();
         assert_eq!(gliederung, erwartet, "{tabelle}: Kopfmarke wird Gliederung");
         assert!(
