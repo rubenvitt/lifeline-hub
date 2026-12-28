@@ -8417,6 +8417,17 @@
             ],
             "format": "double"
           },
+          "exercise": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UebungAnzeige",
+                "description": "Die nicht beendete Übung dieses Einsatzes mit ihrer Uhr (LLH-2715, ADR-0205); fehlt ohne\noffene Übung. In Liste und Detail dieselbe Aussage; der Lage-Snapshot friert sie nicht ein."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fuehrung": {
             "oneOf": [
               {
@@ -11685,6 +11696,20 @@
           "einsatz.closed",
           "lage.changed"
         ]
+      },
+      "ExerciseJump": {
+        "type": "object",
+        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts.",
+        "required": [
+          "exercise_time_ms"
+        ],
+        "properties": {
+          "exercise_time_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
       },
       "ExterneStelle": {
         "type": "object",
@@ -20547,7 +20572,8 @@
           "aufbewahrung_kategorien",
           "fremdebenen_lan_erlaubt",
           "ortung_im_einsatz",
-          "ortung_personen"
+          "ortung_personen",
+          "trainingsmodus"
         ],
         "properties": {
           "aufbewahrung_kategorien": {
@@ -20710,6 +20736,10 @@
             "format": "int64",
             "description": "Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt."
           },
+          "trainingsmodus": {
+            "type": "boolean",
+            "description": "Trainingsmodus (LLH-2715); Vorgabe an."
+          },
           "vorsichtung_verfahren": {
             "type": [
               "string",
@@ -20739,7 +20769,8 @@
         "type": "object",
         "description": "Schlanke API-Darstellung für den Einsatz-Endpoint: nur Konventions-Felder,\nKEIN `geaendert_at`, KEIN `geaendert_von` — Audit-Schutz für Non-Admin-Mitglieder.",
         "required": [
-          "org_id"
+          "org_id",
+          "trainingsmodus"
         ],
         "properties": {
           "auftrag_nummer_praefix": {
@@ -20834,6 +20865,10 @@
             ],
             "format": "int64",
             "description": "Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe."
+          },
+          "trainingsmodus": {
+            "type": "boolean",
+            "description": "Trainingsmodus (LLH-2715): ob Übungen in diesem Einsatz gesteuert werden dürfen."
           },
           "zeitdarstellung": {
             "oneOf": [
@@ -27866,6 +27901,46 @@
             "format": "int64"
           }
         }
+      },
+      "UebungAnzeige": {
+        "type": "object",
+        "description": "Die nicht beendete Übung eines Einsatzes, wie sie der Einsatzkopf trägt. Die Oberfläche\nrechnet die Übungszeit selbst: `exercise_time_ms` plus (Serverzeit − `running_since`),\nsolange `running_since` gesetzt ist.",
+        "required": [
+          "id",
+          "state",
+          "exercise_time_ms"
+        ],
+        "properties": {
+          "exercise_time_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit beim letzten Wechsel in Millisekunden."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "running_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Serverzeitpunkt (UTC, RFC 3339 mit Millisekunden), seit dem die Uhr läuft; nur im\nZustand `laeuft`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/UebungZustand"
+          }
+        }
+      },
+      "UebungZustand": {
+        "type": "string",
+        "description": "Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung\nvorbereitet werden.",
+        "enum": [
+          "vorbereitet",
+          "laeuft",
+          "pausiert",
+          "beendet"
+        ]
       },
       "UebungskontoRolle": {
         "type": "string",

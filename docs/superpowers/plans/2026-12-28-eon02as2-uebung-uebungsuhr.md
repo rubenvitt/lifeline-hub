@@ -75,11 +75,11 @@
   - `wire_enum! UebungZustand { Vorbereitet => "vorbereitet", Laeuft => "laeuft", Pausiert => "pausiert", Beendet => "beendet" }`, `UebungEnde { Manuell, Einsatzart, EinsatzAbgeschlossen }`.
   - `pub struct UebungAnzeige { id, state: UebungZustand, exercise_time_ms: i64, running_since: Option<String> }` (`ToSchema`).
   - `pub fn uebungszeit_ms(stand_ms: i64, laeuft_seit: Option<DateTime<Utc>>, jetzt: DateTime<Utc>) -> i64`.
-  - `pub struct Uebungseinsatz { einsatz_id: i64 }` (Felder privat), `pub async fn pruefe_uebungseinsatz(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<Uebungseinsatz, AppError>`.
+  - `pub struct Uebungseinsatz { einsatz_id: i64 }` (Felder privat), `pub async fn check_uebungseinsatz(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<Uebungseinsatz, AppError>`.
   - `repo::vorbereiten(conn, &Uebungseinsatz, benutzer_id) -> Result<i64>`, `starten`, `anhalten`, `fortsetzen`, `springen(conn, &Uebungseinsatz, ziel_ms)`, jeweils `-> Result<(), AppError>`; `repo::beenden(conn, einsatz_id, UebungEnde) -> Result<bool, AppError>` (kein Merkmal, `true` wenn eine beendet wurde); `repo::offene(conn, einsatz_id) -> Result<Option<UebungAnzeige>>`.
   - `EinsatzAnzeige.exercise: Option<UebungAnzeige>` (`skip_serializing_if = None`): die nicht beendete Übung.
 
-- [ ] Unit-Tests: `uebungszeit_ms` (läuft, pausiert, Uhr rückwärts → nie kleiner als Stand); Übergänge (alle erlaubten, je ein verbotener 422); Sprung rückwärts 422; Sprung im Lauf zählt ab Sprung; `pruefe_uebungseinsatz` für Realeinsatz 422, abgeschlossen 422 (wie `fordere_aktiv`), Schalter aus 403, Spiegel 409.
+- [ ] Unit-Tests: `uebungszeit_ms` (läuft, pausiert, Uhr rückwärts → nie kleiner als Stand); Übergänge (alle erlaubten, je ein verbotener 422); Sprung rückwärts 422; Sprung im Lauf zählt ab Sprung; `check_uebungseinsatz` für Realeinsatz 422, abgeschlossen 422 (wie `fordere_aktiv`), Schalter aus 403, Spiegel 409.
 - [ ] Umsetzen; Übergänge als `UPDATE … WHERE id = ? AND zustand = ?` (0 Zeilen → 422).
 - [ ] Kopf: Makro `uebung_spalten!()` (korreliert, `uebung_id`, `uebung_zustand`, `uebung_zeit_ms`, `uebung_laeuft_seit`), flatten `UebungSpalten`, in beiden Abfragen; Snapshot o. Ä. setzen `None`, wo der Compiler es verlangt.
 - [ ] `cargo test -p lifeline-einsatz uebung` grün; Commit.
@@ -95,7 +95,7 @@
 - Produces: `POST /api/incidents/{id}/exercise`, `…/exercise/start`, `…/pause`, `…/resume`, `…/jump` (`{ "exercise_time_ms": i64 }`), `…/end`; Antwort jeweils `UebungAnzeige` (bei `end` 204); nach jedem Wechsel `kopf_geaendert`.
 
 - [ ] Integrationstests (`tests/uebung.rs`): `realeinsatz_weist_jeden_schreibweg_ab` (422, keine Zeile), `neustart_mitten_in_der_uebung_laesst_die_uhr_weiterlaufen` (Router neu auf demselben Pool, `exercise_time_ms` ≥ Stand + vergangene Zeit; pausiert unverändert), `ohne_recht_403`, `geraet_darf_nicht_steuern`, `schalter_aus_403_beenden_geht`, `artwechsel_beendet_die_uebung`, `abschluss_beendet_die_uebung`, `zweite_offene_uebung_409`, `sprung_rueckwaerts_422`, `kopf_traegt_die_uhr`.
-- [ ] Routen und Gate `EinsatzLeitungszugriff<UebungLeiten>`; `end` ohne `pruefe_uebungseinsatz`, aber mit Spiegelschutz.
+- [ ] Routen und Gate `EinsatzLeitungszugriff<UebungLeiten>`; `end` ohne `check_uebungseinsatz`, aber mit Spiegelschutz.
 - [ ] PATCH: bei Art-Wechsel weg von `uebung` `repo::beenden(…, Einsatzart)` in der Transaktion von `patche_kopf` (oder unmittelbar danach in derselben Verbindung); Abschluss ebenso.
 - [ ] `scripts/check-api-routen.sh`, `scripts/check-typ-codegen.sh` (OpenAPI + Typen neu), Tests grün; Commit.
 

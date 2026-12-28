@@ -271,6 +271,8 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("programmpunkt", K::Fuehrung),
     g("benachrichtigung_vorgabe", K::Fuehrung),
     g("uebernahme", K::Fuehrung),
+    // Übung und Übungsuhr (LLH-2715): die andere Seite sieht die Uhr.
+    g("uebung", K::Fuehrung),
     // ETB
     g("etb_eintrag", K::Etb),
     g("etb_eintrag_einheit", K::Etb),

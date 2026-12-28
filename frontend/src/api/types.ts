@@ -190,6 +190,9 @@ export type Lagekennzahl = S['Lagekennzahl'];
 /** Antwort der Wahl der Lagekennzahlen (LLH-1371, `PUT …/situation-metric-selection`). */
 export type LagekennzahlWahl = S['LagekennzahlWahl'];
 export type EinsatzAnzeige = S['EinsatzAnzeige'];
+/** Die offene Übung eines Einsatzes mit ihrer Uhr (LLH-2715), im Kopf als `exercise`. */
+export type UebungAnzeige = S['UebungAnzeige'];
+export type UebungZustand = S['UebungZustand'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
 export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];
@@ -315,6 +318,8 @@ export interface OrgEinstellungenUpdate {
   ortung_im_einsatz?: boolean;
   /** „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). */
   ortung_personen?: boolean;
+  /** Org-Schalter „Trainingsmodus“ (LLH-2715): aus sperrt alle Schreibwege einer Übung außer Beenden. */
+  trainingsmodus?: boolean;
   /** Vorgabe der geführten Vorsichtung in der Helfer-App (LLH-2449): Kennung der Fassung aus
    *  `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
   vorsichtung_verfahren: string | null;

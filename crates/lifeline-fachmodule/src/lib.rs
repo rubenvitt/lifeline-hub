@@ -15,7 +15,7 @@ pub use lifeline_kern::{
 pub use lifeline_einsatz::{
     android_push, anhang, aufbewahrung, auth, backup, benachrichtigung, benutzer_einstellungen,
     einsatz_vorlage, einsatzrolle, entlassung, etb, etb_baustein, fuehrung, gefahr, kommunikation,
-    live, org, schaden, staerke, tier, uebernahme, verbindung, web_push, zeitdarstellung,
+    live, org, schaden, staerke, tier, uebernahme, uebung, verbindung, web_push, zeitdarstellung,
     zeitstellen, zulassung,
 };
 

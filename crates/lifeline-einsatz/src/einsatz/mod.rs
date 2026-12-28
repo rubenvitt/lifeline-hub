@@ -261,6 +261,9 @@ pub struct Einsatz {
     /// Spiegel-Angaben (LLH-1492).
     #[sqlx(flatten)]
     pub spiegel: crate::einsatz::spiegel_bausteine::SpiegelSpalten,
+    /// Die nicht beendete Übung (LLH-2715), über `uebung_spalten!` in `repo`.
+    #[sqlx(flatten)]
+    pub uebung: crate::uebung::UebungSpalten,
     /// Gesperrte Hubs für iOS-Push (LLH-2074), über `ios_push_hub_gesperrt_spalte!` in `repo`.
     pub ios_push_hub_gesperrt: sqlx::types::Json<Vec<IosPushHubSperre>>,
 }
@@ -351,6 +354,7 @@ impl Einsatz {
             spiegel: self.spiegel.anzeige(),
             bruchstelle_offen: self.spiegel.bruchstelle_ohne_spiegel(),
             ios_push_hub_gesperrt: self.ios_push_hub_gesperrt.0.clone(),
+            exercise: self.uebung.anzeige(),
             vermerke: Default::default(),
         }
     }
@@ -493,6 +497,10 @@ pub struct EinsatzAnzeige {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub ios_push_hub_gesperrt: Vec<IosPushHubSperre>,
+    /// Die nicht beendete Übung dieses Einsatzes mit ihrer Uhr (LLH-2715, ADR-0205); fehlt ohne
+    /// offene Übung. In Liste und Detail dieselbe Aussage; der Lage-Snapshot friert sie nicht ein.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise: Option<crate::uebung::UebungAnzeige>,
     /// Wer welche Kopfangabe zuletzt geändert hat, je Wire-Feldname (LLH-1834, Spec
     /// `aenderungsvermerk`). Nur das Detail und die Antwort des Kopf-PATCH füllen es; es fehlt
     /// in der Liste, an Gerätesitzungen und ohne Änderung seit dem Anlegen.
@@ -664,6 +672,7 @@ mod tests {
             einsatzleiter: Default::default(),
             fuehrung: Default::default(),
             spiegel: Default::default(),
+            uebung: Default::default(),
             ios_push_hub_gesperrt: Default::default(),
         };
         assert!(e.ist_aktiv());

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import faelle from './dauer.faelle.json';
-import { dauer, dauerAusgeschrieben, dauerZwischen, relativ, restMinSek, vorText } from './dauer';
+import {
+  dauer,
+  dauerAusgeschrieben,
+  dauerZwischen,
+  relativ,
+  restMinSek,
+  uebungszeit,
+  vorText,
+} from './dauer';
 
 const MIN = 60_000;
 
@@ -90,5 +98,16 @@ describe('Restzeit eines Takts (QR-Anzeige, LLH-2292)', () => {
     expect(restMinSek(432)).toBe('7:12');
     expect(restMinSek(5)).toBe('0:05');
     expect(restMinSek(-3)).toBe('0:00');
+  });
+});
+
+describe('Übungszeit (LLH-2715)', () => {
+  it('schreibt T+ mit Minuten, ab einer Stunde mit Stunden', () => {
+    expect(uebungszeit(0)).toBe('T+0:00');
+    expect(uebungszeit(754_000)).toBe('T+12:34');
+    expect(uebungszeit(754_999)).toBe('T+12:34');
+    expect(uebungszeit(3_723_000)).toBe('T+1:02:03');
+    expect(uebungszeit(90_000_000)).toBe('T+25:00:00');
+    expect(uebungszeit(-5)).toBe('T+0:00');
   });
 });

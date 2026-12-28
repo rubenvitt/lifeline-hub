@@ -16606,3 +16606,83 @@ async fn migration_0485_oeffnet_einsatzvorschlag_fuer_adapter() {
     .unwrap();
     assert_eq!(fk, vec![("benutzer".to_string(), "SET NULL".to_string())]);
 }
+
+/// LLH-2715: Übung je Einsatz. Zustand aus dem Katalog, `laeuft_seit` genau bei `laeuft`,
+/// höchstens eine nicht beendete Übung je Einsatz, nach dem Ende eine neue; die Zeilen gehen mit
+/// dem Einsatz. Der Org-Schalter `trainingsmodus` steht nach der Migration auf an.
+#[tokio::test]
+async fn migration_0490_uebung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 490;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    sqlx::query("INSERT INTO org_einstellungen (org_id) VALUES (1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let schalter: i64 =
+        sqlx::query_scalar("SELECT trainingsmodus FROM org_einstellungen WHERE org_id = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(schalter, 1, "Trainingsmodus ist von Haus aus an");
+
+    let einfuegen = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).bind(e).execute(&pool).await }
+    };
+    einfuegen("INSERT INTO uebung (einsatz_id, zustand) VALUES (?, 'gestoppt')")
+        .await
+        .expect_err("Zustand aus dem Katalog");
+    einfuegen("INSERT INTO uebung (einsatz_id, zustand) VALUES (?, 'laeuft')")
+        .await
+        .expect_err("läuft nur mit laeuft_seit");
+    einfuegen(
+        "INSERT INTO uebung (einsatz_id, zustand, laeuft_seit) \
+         VALUES (?, 'pausiert', '2026-12-28 12:00:00')",
+    )
+    .await
+    .expect_err("laeuft_seit nur bei läuft");
+    einfuegen("INSERT INTO uebung (einsatz_id, zustand) VALUES (?, 'beendet')")
+        .await
+        .expect_err("beendet nur mit Zeitpunkt und Grund");
+    einfuegen("INSERT INTO uebung (einsatz_id) VALUES (?)")
+        .await
+        .expect("vorbereitete Übung");
+    einfuegen("INSERT INTO uebung (einsatz_id) VALUES (?)")
+        .await
+        .expect_err("höchstens eine nicht beendete Übung je Einsatz");
+    sqlx::query(
+        "UPDATE uebung SET zustand = 'beendet', beendet_at = '2026-12-28 13:00:00', \
+         beendet_grund = 'manuell' WHERE einsatz_id = ?",
+    )
+    .bind(e)
+    .execute(&pool)
+    .await
+    .unwrap();
+    einfuegen("INSERT INTO uebung (einsatz_id) VALUES (?)")
+        .await
+        .expect("nach dem Ende ein zweiter Durchgang");
+
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM einsatz WHERE id = ?")
+        .bind(e)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM uebung")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rest, 0, "geht mit dem Einsatz");
+}

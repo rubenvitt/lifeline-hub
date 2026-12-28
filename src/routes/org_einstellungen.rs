@@ -84,6 +84,10 @@ pub struct OrgEinstellungenUpdate {
     /// „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). Fehlt das Feld,
     /// bleibt der Wert, außer die Ortung geht aus: dann geht er mit aus.
     pub ortung_personen: Option<bool>,
+    /// Trainingsmodus (LLH-2715, ADR-0205): `false` schaltet ihn für die Organisation ab. Fehlt
+    /// das Feld, bleibt er, wie er ist (ein älterer Client schaltet ihn nicht still ab).
+    #[serde(default)]
+    pub trainingsmodus: Option<bool>,
 }
 
 /// GET /api/org-settings — Org-weite Einstellungen lesen.
@@ -279,6 +283,7 @@ pub async fn setzen(
             auto_etb_eintraege: req.auto_etb_eintraege.map(i64::from),
             ortung_im_einsatz,
             ortung_personen,
+            trainingsmodus: req.trainingsmodus,
             aufbewahrung_kategorien: kategorien.as_deref(),
         },
     )

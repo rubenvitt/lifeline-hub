@@ -23,7 +23,7 @@ pub use lifeline_fachmodule::{
     lizenz, material, meldung, nachforderung, org, origin_check, ortung, pegel, person, personal,
     planung, programmpunkt, public_api, routen_support, schaden, schichtmodell, schutzkoepfe,
     skizze, speicher, speicher_belegung, sprechgruppe, staerke, stammdaten_eingang,
-    status_ruecknahme, stichwort, tier, tls, transfer, uebernahme, uhs, unterkunft,
+    status_ruecknahme, stichwort, tier, tls, transfer, uebernahme, uebung, uhs, unterkunft,
     veranstaltung_extern, verbindung, verpflegung, versionsstand, vorlagendokument, web_push,
     wetter, zeichen_begriff, zeichnung, zeitachse, zeitdarstellung, zeitstellen, zulassung,
 };

@@ -83,7 +83,7 @@ vorbereitet/läuft/pausiert → beendet. Sprung in läuft oder pausiert, nur vor
 
 ### Der eine Prüfpunkt
 
-`uebung::pruefe_uebungseinsatz(tx, einsatz_id)` prüft in der Schreibtransaktion: Einsatz aktiv,
+`uebung::check_uebungseinsatz(tx, einsatz_id)` prüft in der Schreibtransaktion: Einsatz aktiv,
 an dieser Instanz geführt (kein Spiegel), Einsatzart `uebung`, Org-Schalter an. Sie gibt ein
 Merkmal `Uebungseinsatz` zurück, das nur sie bauen kann. **Jede schreibende Funktion des Moduls
 nimmt `&Uebungseinsatz`**; so ist der Prüfpunkt im Typ festgehalten, auch für die späteren Teile
