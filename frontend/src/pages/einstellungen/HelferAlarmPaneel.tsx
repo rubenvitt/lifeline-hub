@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useState } from 'react';
 import { Button, Popconfirm } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -70,7 +71,7 @@ export default function HelferAlarmPaneel({ einsatzId, darf, spiegel }: Props) {
       koerperPolster
       style={{ marginBlockEnd: token.margin }}
     >
-      {alarmeQ.isError ? (
+      {isNichtGeladen(alarmeQ) ? (
         <SeitenFehler
           text="Alarme nicht ladbar"
           ursache={alarmeQ.error}

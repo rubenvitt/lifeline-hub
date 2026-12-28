@@ -302,6 +302,26 @@ describe('Zeitlinie: was unbekannt ist', () => {
     expect(within(linie()!).getByText('Nicht abrufbar: Aufträge.')).toBeInTheDocument();
   });
 
+  it('fällt der Wetterdienst aus, nennt sie das Unwetter; ohne Internet abgeschaltet nicht (LLH-2680)', async () => {
+    const wetter = (zustand: string) =>
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          ort: { name: 'Ort' },
+          warnungen: { zustand },
+          vorhersage: { zustand },
+          aktuell: { zustand },
+        }),
+      );
+    server.use(wetter('ausfall'));
+    const { unmount } = await renderRahmen();
+    await waitForSatz(`${SATZ} Nicht abrufbar: Unwetter.`);
+    unmount();
+    server.use(wetter('abgeschaltet'));
+    await renderRahmen();
+    await waitForSatz(SATZ);
+    expect(within(linie()!).queryByText(/Unwetter/)).toBeNull();
+  });
+
   it('passt der Satz dazu nicht hin, steht „unvollständig“ mit Zeichen da; vorgelesen wird alles', async () => {
     const kaputt = () => new HttpResponse(null, { status: 500 });
     server.use(
@@ -618,7 +638,7 @@ describe('Nach einer neuen Live-Verbindung', () => {
       await vergehe(250);
       expect(ton).not.toHaveBeenCalled();
       await vergehe(300);
-      expect(ton.mock.calls).toEqual([['alarm']]);
+      expect(ton.mock.calls).toEqual([['alarm', expect.any(String)]]);
       expect(screen.getAllByText(/Schweres Gewitter/).length).toBeGreaterThan(0);
       await vergehe(5000);
       expect(count()).toEqual(NUR_WETTER);
@@ -671,10 +691,11 @@ describe('Nach einer neuen Live-Verbindung', () => {
     });
 
     it('scheiterte der Abruf des Takts am Netz, wird trotzdem gefragt', async () => {
-      // TanStack hält den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt.
+      // TanStack hielte den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt; der Wächter
+      // des Unwetterhinweises bricht ihn ab (LLH-2683), der Takt bleibt frei.
       antworte = (n) => (n === 1 ? HttpResponse.error() : wetter(warnung()));
       await vergehe(TAKT_MS + 10_000);
-      expect(client.getQueryState(einsatzKeys.wetter(7))?.fetchStatus).toBe('paused');
+      expect(client.getQueryState(einsatzKeys.wetter(7))?.fetchStatus).toBe('idle');
       await reconnectNach(0);
       await vergehe(320);
       expect(ton).toHaveBeenCalledTimes(1);

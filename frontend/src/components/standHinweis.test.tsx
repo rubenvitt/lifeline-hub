@@ -15,6 +15,7 @@ import { SeitenStandVeraltet, StandVeraltetHinweis } from './SeitenZustand';
 
 const PFAD = '/api/incidents/7/persons';
 const VERALTET = /Stand womöglich veraltet/;
+const SERVER = /Server antwortet nicht richtig/;
 
 const DECKT = [einsatzKeys.personen(7)];
 
@@ -37,7 +38,7 @@ async function geladen(eigener?: ReactNode) {
     server.use(http.get(PFAD, antwort));
     return act(() => client.refetchQueries({ queryKey: einsatzKeys.personen(7) }));
   };
-  return { abrufen };
+  return { abrufen, client };
 }
 
 describe('Hinweis über altem Stand', () => {
@@ -85,9 +86,32 @@ describe('Hinweis über altem Stand', () => {
 
   it('nach einer Ablehnung des Servers steht kein „Stand veraltet“', async () => {
     const { abrufen } = await geladen();
-    await abrufen(() => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
+    await abrufen(() => HttpResponse.json({ error: 'nein' }, { status: 403 }));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(VERALTET)).toBeNull();
+    expect(screen.queryByText(SERVER)).toBeNull();
+  });
+
+  // LLH-2673: Der Server antwortet, aber nicht mit den Daten. Der Stand bleibt, der Kopf sagt es
+  // und nennt ihn, denn der Datenstand sagt hier nicht „offline“.
+  it.each([
+    ['500', () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })],
+    ['eigene 503 bei Überlast', () => HttpResponse.json({ error: 'überlastet' }, { status: 503 })],
+  ])('nach %s steht „Server antwortet nicht richtig“ mit dem Stand', async (_fall, antwort) => {
+    const { abrufen, client } = await geladen();
+    const stand = client.getQueryState(einsatzKeys.personen(7))?.dataUpdatedAt;
+    await abrufen(antwort);
+    const hinweis = await screen.findByText(SERVER);
+    expect(screen.getByText('alter Stand')).toBeVisible();
+    expect(screen.queryByText(VERALTET)).toBeNull();
+    const zeit = hinweis.closest('[data-lfh="stand-server"]')?.querySelector('[data-stand]');
+    expect(zeit?.getAttribute('data-stand')).toBe(String(stand));
+    expect(zeit?.textContent).toMatch(/^Stand \d{4}$/);
+
+    server.use(http.get(PFAD, () => HttpResponse.json(['neuer Stand'])));
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
+    expect(await screen.findByText('neuer Stand')).toBeVisible();
+    await waitFor(() => expect(screen.queryByText(SERVER)).toBeNull());
   });
 });
 

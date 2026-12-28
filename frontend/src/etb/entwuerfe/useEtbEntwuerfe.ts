@@ -115,9 +115,10 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
   );
 
   const neuerEntwurf = useCallback(
-    (metadaten: MetadatenWerte = {}) => {
+    /** `typ`: mit „Werte behalten“ der eben gesendete (LLH-1112), sonst „Meldung“. */
+    (metadaten: MetadatenWerte = {}, typ: EtbTyp = 'meldung') => {
       if (benutzerId === null) return;
-      const leer = leererEntwurf(benutzerId, einsatzId, metadaten);
+      const leer = leererEntwurf(benutzerId, einsatzId, metadaten, typ);
       setEntwuerfe((prev) => [...prev, leer]);
       aktivenSetzen(leer.id);
     },

@@ -128,7 +128,7 @@ pub struct LagemonitorAbschnitt {
 
 /// Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,
 /// ohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext
-/// (`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).
+/// (`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).
 /// Zeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct LagemonitorZeichen {
@@ -371,23 +371,39 @@ pub struct LagemonitorDrohne {
     pub stand_at: String,
 }
 
-/// GET /api/incidents/{id}/situation-monitor — nur für einen gekoppelten Lagemonitor; eine Person und
-/// jede andere Ansicht bekommen 403 (die Zahlen umgingen sonst das Modul `personen`).
+/// GET /api/incidents/{id}/situation-monitor — für einen gekoppelten Lagemonitor und für die Wand
+/// einer Person (LLH-2730, Epic LLH-2726). Jede andere Geräteansicht bekommt 403.
+///
+/// Die Wand bekommt genau die Antwort des Monitors, nie mehr, auch wenn die Person mehr sehen darf:
+/// auf dem Fernseher liest der ganze Raum mit. Sie braucht das Leserecht auf das Lagebild
+/// (`lage-dashboard`), und Module, die sie nicht lesen darf, fehlen wie im Einsatz ausgeblendete
+/// (die Zahlen umgingen sonst etwa das Modul `personen`). Die Antwort trägt keinen Personenbezug,
+/// also auch keinen Eintrag im Zugriffsprotokoll, wie beim Monitor.
 pub async fn lagebild(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<LagemonitorAnzeige>, AppError> {
-    if ctx.geraet.as_ref().map(|g| g.ansicht) != Some(Funktionsansicht::Lagemonitor) {
-        return Err(AppError::Forbidden);
-    }
+    let wand = match ctx.geraet.as_ref().map(|g| g.ansicht) {
+        Some(Funktionsansicht::Lagemonitor) => false,
+        Some(_) => return Err(AppError::Forbidden),
+        None => {
+            // Leseweg: die Wand zeigt einen Ausschnitt des Lagebilds (LLH-2730).
+            ctx.fordere_modul_zugriff(&state.pool, "lage-dashboard")
+                .await?;
+            true
+        }
+    };
     // Module, die im Einsatz ausgeblendet sind, lassen Kacheln und Alarmzeile gleich weg
     // (LLH-1964, LLH-2072; Regel: `frontend/src/geraet/AGENTS.md`, Lagemonitor).
-    let aus = crate::einsatz::berechtigung::load_ausgeblendete_module(
+    let mut aus = crate::einsatz::berechtigung::load_ausgeblendete_module(
         &state.pool,
         ctx.einsatz.id,
         ctx.einsatz.org_id,
     )
     .await?;
+    if wand {
+        aus.extend(wand_ohne_recht(&state.pool, &ctx).await?);
+    }
     let mut anzeige = load_anzeige(&state.pool, ctx.einsatz.id, &aus).await?;
     let alarm = alarm(
         &state.pool,
@@ -410,6 +426,27 @@ pub async fn lagebild(
         anzeige.zeichen = Some(load_freie_zeichen(&state.pool, ctx.einsatz.id).await?);
     }
     Ok(Json(anzeige))
+}
+
+/// Die Module, die die Person hinter der Wand nicht lesen darf (LLH-2730): Für die Antwort zählen
+/// sie wie ausgeblendete, ihre Kacheln und Quellen der Alarmzeile fehlen.
+async fn wand_ohne_recht(
+    pool: &SqlitePool,
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+) -> Result<std::collections::HashSet<&'static str>, AppError> {
+    let erlaubt = crate::einsatz::berechtigung::erlaubte_module(
+        pool,
+        ctx.einsatz.id,
+        ctx.einsatz.org_id,
+        &ctx.benutzer,
+        ctx.modul_person(),
+    )
+    .await?;
+    Ok(crate::einsatz::modul::MODUL_KEYS
+        .iter()
+        .copied()
+        .filter(|m| !erlaubt.contains(m))
+        .collect())
 }
 
 /// Der Block `drohne` für den Lagemonitor (LLH-2109), aus der Zuschaltung mit eingeschaltetem

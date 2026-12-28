@@ -26,9 +26,10 @@ welche Eingänge für welche Funktion still bleiben. Den Reiter „Aufbewahrung�
 Pegeln und zu gekoppelten Geräten, den Reiter „Zugriff“ (wer im Einsatz mit welcher Rolle
 arbeitet) das Kapitel [Rechte im Einsatz](rechte-im-einsatz.md). Der Reiter „Speicher“ zeigt, wie
 viel Platz die Dateien des Einsatzes auf dem Server belegen und wo sie liegen; er ändert nichts
-und steht jedem offen, der den Einsatz lesen darf. Der letzte Reiter „Anzeige“
-ist keine Einstellung des Einsatzes: Er trägt Darstellung, Bediendichte und Helligkeit dieses
-Geräts, wie im Benutzermenü (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+und steht jedem offen, der den Einsatz lesen darf. Der letzte Reiter „Umstände“
+ist keine Einstellung des Einsatzes: Er trägt Licht, Hand und Helligkeit dieses Geräts, wie im
+Benutzermenü (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). In der neuen
+Oberfläche fehlt er; dort stehen sie unter „Umstände“ im Kopf.
 
 ## Abläufe
 
@@ -49,11 +50,11 @@ Geräts, wie im Benutzermenü (Kapitel [Einsatz auswählen und Oberfläche](eins
 Ein Feld mit dem Zusatz „(Vorgabe)“ ist nicht gesetzt und folgt der Organisation. Wer ein Feld
 leert, stellt es auf die Vorgabe zurück.
 
-### Darstellung, Bediendichte und Helligkeit dieses Geräts wählen
+### Licht, Hand und Helligkeit dieses Geräts wählen
 
-1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Anzeige“ wählen.
-2. Unter „Anzeige auf diesem Gerät“ in den Leisten „Darstellung“, „Bediendichte“ und
-   „Helligkeit in %“ den Wert wählen. Jede Wahl gilt sofort, ein Speichern gibt es nicht.
+1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Umstände“ wählen.
+2. Unter „Umstände dieses Geräts“ in den Leisten „Licht“, „Hand“ und „Helligkeit“ den Wert
+   wählen. Jede Wahl gilt sofort, ein Speichern gibt es nicht.
 
 ### Nummern, Fristen und automatische ETB-Einträge einstellen
 

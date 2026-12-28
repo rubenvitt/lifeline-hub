@@ -239,6 +239,14 @@ describe('Blätter', () => {
     expect(knopf()).toHaveFocus();
   });
 
+  it('Licht und Hand stehen nur unter „Umstände“, nicht im Benutzermenü (LLH-2688)', async () => {
+    await renderRahmen();
+    await userEvent.click(within(kopf()).getByRole('button', { name: 'Benutzermenü' }));
+    await screen.findByRole('menuitem', { name: 'Abmelden' });
+    expect(screen.queryByRole('group', { name: 'Umstände' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Licht' })).toBeNull();
+  });
+
   it('am Handy schließt „Hilfe zu dieser Seite“ das Modulblatt', async () => {
     setzeViewportBreite(390);
     await renderRahmen();

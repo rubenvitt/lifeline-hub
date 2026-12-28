@@ -109,6 +109,34 @@ async fn has_ursache_tx(
     }
 }
 
+/// SQL-Bedingung „zum Zeitpunkt des gebündelten Alarms läuft noch eine Schicht laut Plan“, ohne die
+/// Schicht `?3`, im Einsatz `?2`. Der Zeitpunkt steht im Bezug: eine verschobene Schicht gehört zu
+/// einem anderen. `$zusatz` schränkt die Schicht `a` weiter ein.
+macro_rules! wechsel_besteht_sql {
+    ($zusatz:expr) => {
+        concat!(
+            "EXISTS (SELECT 1 FROM einsatz_abloesung a \
+                     WHERE a.einsatz_id = ?2 AND a.status = 'laufend' \
+                       AND a.faellig_laut_plan = 1 AND a.id IS NOT ?3 AND ",
+            crate::abloesung::schichtplan::kopplung::wechselminute_sql!(),
+            " = benachrichtigung.bezug_id",
+            $zusatz,
+            ")"
+        )
+    };
+}
+
+/// SQL-Bedingung „die Fälligkeit der Schicht `a` hat schon ausgelöst“. Eine Rücknahme öffnet die
+/// alte Frist samt Auslösung wieder; eine neue oder verschobene Schicht hat noch keine.
+macro_rules! faelligkeit_ausgeloest_sql {
+    () => {
+        " AND (SELECT f.zuletzt_ausgeloest_at FROM erinnerung f \
+               WHERE f.einsatz_id = a.einsatz_id AND f.quelle = 'auto_frist' \
+                 AND f.bezug_typ = 'abloesung' AND f.bezug_id = a.id \
+               ORDER BY f.status = 'offen' DESC, f.id DESC LIMIT 1) IS NOT NULL"
+    };
+}
+
 /// Gleicht die Alarme zum Bezug mit dem Stand der Transaktion ab: ist ihre Ursache weg, sind sie
 /// für alle erledigt, auch die schon gesehenen; besteht sie, ist der jüngste jedes Empfängers
 /// offen. „Gesehen“ bleibt, wie es ist, und es ruft nichts.
@@ -122,6 +150,8 @@ pub async fn reconcile_tx(
     // Alarme von davor gehören nicht zu dieser Sache.
     let mut seit = Some(String::new());
     if typ == UebernahmeBezugTyp::Abloesung {
+        // Vor dem Abgleich der gebündelten: der folgt dem Bezug, den die Schicht jetzt hat.
+        follow_bezug_tx(conn, einsatz_id, bezug_id, jetzt).await?;
         // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
         reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
         seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
@@ -132,6 +162,13 @@ pub async fn reconcile_tx(
         return settle_bezug_tx(conn, einsatz_id, typ, bezug_id, jetzt).await;
     }
     let Some(seit) = seit else {
+        // Laut Plan: der Alarm steht am Zeitpunkt.
+        if let Some(minute) =
+            crate::abloesung::repo::load_wechselminute(&mut *conn, bezug_id).await?
+        {
+            let wechsel = BenachrichtigungBezugTyp::SchichtplanWechsel;
+            one_per_empfaenger_tx(conn, einsatz_id, wechsel, minute, jetzt).await?;
+        }
         return Ok(());
     };
     sqlx::query(
@@ -147,6 +184,147 @@ pub async fn reconcile_tx(
     .bind(bezug_id)
     .execute(&mut *conn)
     .await?;
+    if typ == BenachrichtigungBezugTyp::Abloesung {
+        one_per_empfaenger_tx(conn, einsatz_id, typ, bezug_id, jetzt).await?;
+    }
+    Ok(())
+}
+
+/// Hängt die offenen Alarme einer laufenden, fälligen Schicht an den Bezug, unter dem sie sich
+/// jetzt meldet (LLH-2671): Wechselt sie bei gleicher Fälligkeit zwischen „laut Plan“ und eigener
+/// Frist, hat ihre Frist schon ausgelöst und meldet nichts mehr, der Alarm stünde am alten Bezug.
+///
+/// Die Zeilen wandern mit „Gesehen“ und letztem Ruf; es entsteht kein Ereignis, also ruft nichts.
+/// Laut Plan gehen die eigenen an den Zeitpunkt. Mit eigener Frist kommen die des Zeitpunkts an die
+/// Schicht, als Kopie, solange dort noch andere Schichten laut Plan laufen. Gab es laut Plan keinen,
+/// weil nach der Vorwarnung die Fälligkeit schwieg, löst sie einmal nach (Ruben 28.12.). Doppelte
+/// Zeilen eines Empfängers räumt [`one_per_empfaenger_tx`] nach dem Abgleich ab.
+async fn follow_bezug_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    let Some(stand) = crate::abloesung::repo::load_alarm_stand_tx(conn, id, jetzt).await? else {
+        return Ok(());
+    };
+    if let Some(minute) = stand.wechselminute {
+        sqlx::query(
+            "UPDATE benachrichtigung SET bezug_typ = 'schichtplan_wechsel', bezug_id = ? \
+             WHERE einsatz_id = ? AND bezug_typ = 'abloesung' AND bezug_id = ? \
+               AND stufe = 'alarm' AND erledigt_at IS NULL AND erstellt_at >= ?",
+        )
+        .bind(minute)
+        .bind(einsatz_id)
+        .bind(id)
+        .bind(&stand.angelegt_at)
+        .execute(&mut *conn)
+        .await?;
+        return Ok(());
+    }
+    // Hat die Schicht schon einen eigenen, erledigt oder nicht, gilt der: den öffnet der Abgleich.
+    let eigene: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM benachrichtigung \
+                        WHERE einsatz_id = ? AND bezug_typ = 'abloesung' AND bezug_id = ? \
+                          AND stufe = 'alarm' AND erstellt_at >= ?)",
+    )
+    .bind(einsatz_id)
+    .bind(id)
+    .bind(&stand.angelegt_at)
+    .fetch_one(&mut *conn)
+    .await?;
+    if eigene {
+        return Ok(());
+    }
+    // Der Zeitpunkt, zu dem sie laut Plan gehörte: ihre Fälligkeit oder bis zur Toleranz davor
+    // (`wechselminute_sql!`).
+    let toleranz = crate::abloesung::schichtplan::kopplung::WECHSEL_TOLERANZ_MINUTEN;
+    let minuten: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT bezug_id FROM benachrichtigung \
+         WHERE einsatz_id = ? AND bezug_typ = 'schichtplan_wechsel' AND bezug_id BETWEEN ? AND ? \
+           AND stufe = 'alarm' AND erledigt_at IS NULL AND erstellt_at >= ? ORDER BY bezug_id",
+    )
+    .bind(einsatz_id)
+    .bind(stand.faellig_minute - toleranz)
+    .bind(stand.faellig_minute)
+    .bind(&stand.angelegt_at)
+    .fetch_all(&mut *conn)
+    .await?;
+    if minuten.is_empty() {
+        if stand.ausgeloest {
+            crate::abloesung::repo::melde_faelligkeit_neu_tx(conn, id).await?;
+        }
+        return Ok(());
+    }
+    for minute in minuten {
+        let andere: bool = sqlx::query_scalar(concat!(
+            "SELECT ",
+            wechsel_besteht_sql!(""),
+            " FROM (SELECT ?4 AS bezug_id) AS benachrichtigung"
+        ))
+        .bind(jetzt)
+        .bind(einsatz_id)
+        .bind(id)
+        .bind(minute)
+        .fetch_one(&mut *conn)
+        .await?;
+        let sql = if andere {
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, ausloeser_id, erstellt_at, quittiert_at, einheit_id, durch_einheit_id, \
+                 gerufen_at) \
+             SELECT einsatz_id, benutzer_id, art, stufe, 'abloesung', ?3, ausloeser_id, \
+                    erstellt_at, quittiert_at, einheit_id, durch_einheit_id, gerufen_at \
+             FROM benachrichtigung \
+             WHERE einsatz_id = ?1 AND bezug_typ = 'schichtplan_wechsel' AND bezug_id = ?2 \
+               AND stufe = 'alarm' AND erledigt_at IS NULL"
+        } else {
+            "UPDATE benachrichtigung SET bezug_typ = 'abloesung', bezug_id = ?3 \
+             WHERE einsatz_id = ?1 AND bezug_typ = 'schichtplan_wechsel' AND bezug_id = ?2 \
+               AND stufe = 'alarm' AND erledigt_at IS NULL"
+        };
+        sqlx::query(sql)
+            .bind(einsatz_id)
+            .bind(minute)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Je Empfänger höchstens eine offene Alarmzeile zum Bezug, wie nach [`repo::anlegen`]: Bleibt die
+/// jüngste; war eine der übrigen ungesehen, ist sie es auch. Nötig nur, wo Zeilen den Bezug
+/// wechseln ([`follow_bezug_tx`]).
+async fn one_per_empfaenger_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    for sql in [
+        "UPDATE benachrichtigung SET quittiert_at = NULL \
+         WHERE id IN (SELECT MAX(id) FROM benachrichtigung \
+                      WHERE einsatz_id = ?2 AND bezug_typ = ?3 AND bezug_id = ?4 \
+                        AND stufe = 'alarm' AND erledigt_at IS NULL \
+                      GROUP BY benutzer_id \
+                      HAVING COUNT(*) > 1 AND SUM(quittiert_at IS NULL) > 0)",
+        "UPDATE benachrichtigung SET erledigt_at = ?1 \
+         WHERE einsatz_id = ?2 AND bezug_typ = ?3 AND bezug_id = ?4 \
+           AND stufe = 'alarm' AND erledigt_at IS NULL \
+           AND id NOT IN (SELECT MAX(id) FROM benachrichtigung \
+                          WHERE einsatz_id = ?2 AND bezug_typ = ?3 AND bezug_id = ?4 \
+                            AND stufe = 'alarm' AND erledigt_at IS NULL \
+                          GROUP BY benutzer_id)",
+    ] {
+        sqlx::query(sql)
+            .bind(jetzt)
+            .bind(einsatz_id)
+            .bind(typ.as_str())
+            .bind(bezug_id)
+            .execute(&mut *conn)
+            .await?;
+    }
     Ok(())
 }
 
@@ -241,34 +419,6 @@ async fn settle_bezug_tx(
     .execute(&mut *conn)
     .await?;
     Ok(())
-}
-
-/// SQL-Bedingung „zum Zeitpunkt des gebündelten Alarms läuft noch eine Schicht laut Plan“, ohne die
-/// Schicht `?3`, im Einsatz `?2`. Der Zeitpunkt steht im Bezug: eine verschobene Schicht gehört zu
-/// einem anderen. `$zusatz` schränkt die Schicht `a` weiter ein.
-macro_rules! wechsel_besteht_sql {
-    ($zusatz:expr) => {
-        concat!(
-            "EXISTS (SELECT 1 FROM einsatz_abloesung a \
-                     WHERE a.einsatz_id = ?2 AND a.status = 'laufend' \
-                       AND a.faellig_laut_plan = 1 AND a.id IS NOT ?3 AND ",
-            crate::abloesung::schichtplan::kopplung::wechselminute_sql!(),
-            " = benachrichtigung.bezug_id",
-            $zusatz,
-            ")"
-        )
-    };
-}
-
-/// SQL-Bedingung „die Fälligkeit der Schicht `a` hat schon ausgelöst“. Eine Rücknahme öffnet die
-/// alte Frist samt Auslösung wieder; eine neue oder verschobene Schicht hat noch keine.
-macro_rules! faelligkeit_ausgeloest_sql {
-    () => {
-        " AND (SELECT f.zuletzt_ausgeloest_at FROM erinnerung f \
-               WHERE f.einsatz_id = a.einsatz_id AND f.quelle = 'auto_frist' \
-                 AND f.bezug_typ = 'abloesung' AND f.bezug_id = a.id \
-               ORDER BY f.status = 'offen' DESC, f.id DESC LIMIT 1) IS NOT NULL"
-    };
 }
 
 /// Wie [`reconcile_tx`] für alle gebündelten Alarme des Einsatzes. Die Schicht `ohne` zählt nicht

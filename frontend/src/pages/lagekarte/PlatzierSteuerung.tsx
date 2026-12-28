@@ -67,6 +67,14 @@ export type PlatzierModus =
       griffModus: GriffModus;
       onGriffModus: (modus: GriffModus) => void;
       onFertig: () => void;
+    }
+  | {
+      /**
+       * Ein Ortsfeld in einem anderen Fenster wartet auf einen Punkt (LLH-2729): der nächste Tipp
+       * füllt es. Schreibt nichts auf die Karte, gilt also auch ohne Schreibrecht hier.
+       */
+      art: 'ort';
+      onAbbrechen: () => void;
     };
 
 /** Titel eines laufenden Leistenmodus — im Fuß-Band und im Modus-Band der Leiste derselbe. */
@@ -75,7 +83,9 @@ export function modusTitel(modus: Exclude<PlatzierModus, { art: 'verortet' }>): 
     ? `Platzieren · ${modus.objekt}`
     : modus.art === 'zeichen'
       ? `Stempel · ${modus.name}`
-      : `Bild einpassen · ${modus.name}`;
+      : modus.art === 'ort'
+        ? 'Ort wählen'
+        : `Bild einpassen · ${modus.name}`;
 }
 
 /**
@@ -103,7 +113,7 @@ export function ModusBedienung({
     <Stapel abstand="sm">
       <Typography.Text strong>{modusTitel(modus)}</Typography.Text>
       {zusatz}
-      {bedienung && modus.art === 'platzieren' && (
+      {bedienung && (modus.art === 'platzieren' || modus.art === 'ort') && (
         <div>
           <Button onClick={modus.onAbbrechen}>Abbrechen</Button>
         </div>

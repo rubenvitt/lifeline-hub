@@ -764,11 +764,20 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   keine Anlagen (eigener Grund). Fehlercodes dazu: `kein_zutritt`, `verschluesselung`; das ETB
   nennt höchstens den Matrix-`errcode`, `smtp_status` bleibt leer.
 - **Matrix-Text:** Betreff fett, dann der Inhalt des Schnappschusses, als `text_html` mit
-  Klartext in `body`. `text_markdown` des SDK maskiert HTML **nicht**; `matrix_text` maskiert
-  deshalb jedes ASCII-Satzzeichen selbst mit einem CommonMark-Backslash (`maskiere`), ein Einzug am
+  Klartext in `body`. **Lagebericht und Befehl sind Markdown** (LLH-2665,
+  `ausgang::darstellung`, `ist_markdown` nach `quelle_art`): das HTML entsteht mit
+  `pulldown-cmark` aus gefilterten Ereignissen, nur mit der Auszeichnung des Markdowns selbst
+  (Überschrift, Fett, Kursiv, Liste, Tabelle, Code …). Roh-HTML steht als Text da, ein Bild als
+  „Bild: Alt-Text“, ein Link als „Text (Adresse)“: kein `<a>`, kein `<img>`, kein Tag aus dem
+  Text. `body` ist derselbe Inhalt ohne Markdown-Zeichen (`darstellung::klartext`). Der Fuß
+  (`nachricht::ohne_fuss`) ist nie Markdown, Zeilen bleiben Zeilen. **Die Nachforderung ist
+  reiner Text** und geht über `text_rein`: `text_markdown` des SDK maskiert HTML **nicht**, also
+  jedes ASCII-Satzzeichen selbst mit einem CommonMark-Backslash (`maskiere`), ein Einzug am
   Zeilenanfang wird zu U+00A0 (`einzug_fest`, sonst ein Codeblock mit sichtbaren Escapes), und
-  erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`,
-  `html_maskiert`), nie die Quelle. Kein Link und kein Bild aus Fremdinhalt.
+  erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`), nie
+  die Quelle. **Mail und Threema** bekommen denselben Klartext (`darstellung::klartext`); der
+  gespeicherte Schnappschuss bleibt Markdown (Doppelversand-Vergleich, PDF). Wer Threema-Teile
+  zählt (`lauf`), zählt am Klartext.
 - **Bekannte Grenzen (Matrix):** Wird ein Raum zwischen Sync und Senden verschlüsselt, bleibt ein
   kleines Fenster, in dem das SDK den alten Zustand kennt. Ein Absturz mitten im Senden schließt
   `schliesse_unterbrochen` als `ungewiss` ab, ohne die schon gesendeten Teile zu merken; „Erneut
@@ -1708,6 +1717,12 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
   `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
   meldet.
+- **Der Alarm einer Schicht folgt ihrem Bezug** (LLH-2671): Wechselt eine fällige Schicht zwischen
+  „laut Plan“ (`schichtplan_wechsel/<minute>`) und eigener Frist (`abloesung/<id>`), hängt
+  `alarm::reconcile_tx` ihre offenen Alarmzeilen um, mit „Gesehen“ und ohne Ereignis; laufen am
+  Zeitpunkt noch andere Schichten, bekommt sie eine Kopie. Ein Weg, der `faellig_laut_plan` bei
+  gleicher Fälligkeit kippt, setzt keine Fristen neu (sonst riefe die ausgelöste noch einmal),
+  sondern ruft `fristen::folge_bezug_tx`.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm

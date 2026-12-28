@@ -354,23 +354,23 @@ export const SCHNELLAKTION_IDS: readonly string[] = [
 ];
 
 const THEME_BEFEHLE: { id: string; label: string; modus: ThemeModus; icon: Icon }[] = [
-  { id: 'theme:system', label: 'Darstellung: System', modus: 'system', icon: IconMonitor },
-  { id: 'theme:light', label: 'Darstellung: Hell', modus: 'light', icon: IconSonne },
-  { id: 'theme:dark', label: 'Darstellung: Dunkel', modus: 'dark', icon: IconMond },
+  { id: 'theme:system', label: 'Licht: Gerät', modus: 'system', icon: IconMonitor },
+  { id: 'theme:light', label: 'Licht: Tag', modus: 'light', icon: IconSonne },
+  { id: 'theme:dark', label: 'Licht: Dämmerung', modus: 'dark', icon: IconMond },
 ];
 
-/** Bediendichte über die Palette, die schnelle Abkürzung neben der Leiste „Bediendichte“ im
- *  Benutzermenü (Gruppe „Anzeige“, LLH-1642). Kein Ersatz: ein `Befehl` trägt kein Zustandsfeld, die Palette zeigt die
+/** Die Hand (Bediendichte) über die Palette, die schnelle Abkürzung neben der Leiste „Hand“ im
+ *  Benutzermenü (Gruppe „Umstände“, LLH-1642, Wörter LLH-2688). Kein Ersatz: ein `Befehl` trägt kein Zustandsfeld, die Palette zeigt die
  *  aktive Stufe nicht an. */
 const DICHTE_BEFEHLE: { id: string; label: string; stufe: Dichte; icon: Icon }[] = [
-  { id: 'dichte:kompakt', label: 'Dichte: Kompakt', stufe: 'kompakt', icon: IconPfeileEinwaerts },
+  { id: 'dichte:kompakt', label: 'Hand: Maus', stufe: 'kompakt', icon: IconPfeileEinwaerts },
   {
     id: 'dichte:komfortabel',
-    label: 'Dichte: Komfortabel',
+    label: 'Hand: Finger',
     stufe: 'komfortabel',
     icon: IconPfeileAuswaerts,
   },
-  { id: 'dichte:handschuh', label: 'Dichte: Handschuh', stufe: 'handschuh', icon: IconHandStopp },
+  { id: 'dichte:handschuh', label: 'Hand: Handschuh', stufe: 'handschuh', icon: IconHandStopp },
 ];
 
 const KOORD_BEFEHLE: { format: Koordinatenformat; label: string }[] = [
@@ -483,7 +483,7 @@ export function kuerzelFuerTastaturAktion(id: TastaturAktionId, userAgent: strin
 }
 
 /**
- * EINE Plattformweiche für alle sichtbaren Kürzel (auch „⌘ ↵ / Strg + ↵ neuer Tab“), damit ein
+ * EINE Plattformweiche für alle sichtbaren Kürzel (auch „⌘ ↵ / Strg + ↵ anderes Fenster“), damit ein
  * iPad mit Tastatur nicht einmal ⌘ und einmal Strg angezeigt bekommt.
  */
 export function istApplePlattform(userAgent: string): boolean {
@@ -598,7 +598,7 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
     }
 
     // 3c. Arbeitsmodus (LLH-2305): je Modul mit Registry-Merkmal eine Zeile, angeboten bei
-    //     Leserecht (eine Ansicht, kein Schreibweg); Strg/⌘+↵ legt sie in einen neuen Tab.
+    //     Leserecht (eine Ansicht, kein Schreibweg); Strg/⌘+↵ legt sie ins andere Fenster.
     for (const modul of modulRegistry) {
       if (!modul.arbeitsmodus || !istModulFreigegeben(modul, k.freigaben)) continue;
       befehle.push({
@@ -700,7 +700,8 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
       gruppe: 'einstellungen',
       label: t.label,
       icon: t.icon,
-      schlagworte: ['theme', 'hell', 'dunkel'],
+      // Die alten Wörter finden weiter (LLH-2688): „Darstellung“, „hell“, „dunkel“, „System“.
+      schlagworte: ['theme', 'darstellung', 'hell', 'dunkel', 'system', 'licht'],
       ausfuehren: () => k.setThemeModus(t.modus),
     });
   }
@@ -710,7 +711,16 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
       gruppe: 'einstellungen',
       label: d.label,
       icon: d.icon,
-      schlagworte: ['dichte', 'treffflaeche', 'handschuh', 'tablet', 'bedienung'],
+      schlagworte: [
+        'dichte',
+        'bediendichte',
+        'kompakt',
+        'komfortabel',
+        'treffflaeche',
+        'handschuh',
+        'tablet',
+        'bedienung',
+      ],
       ausfuehren: () => k.setDichte(d.stufe),
     });
   }

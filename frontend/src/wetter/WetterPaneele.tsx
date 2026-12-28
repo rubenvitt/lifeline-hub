@@ -49,6 +49,7 @@ import { dwdWarnstufe } from '../theme/statusFarben';
 import VorhersageTabelle from './VorhersageTabelle';
 import { vorhersageBloecke, vorhersageSumme } from './vorhersageBloecke';
 import {
+  ABGESCHALTET,
   STAND_UNBEKANNT,
   VERALTET,
   himmelsrichtung,
@@ -118,6 +119,16 @@ function StandHinweis({
       <div data-lfh="wetter-paneel-ohne-ort" style={polster}>
         <Textstufe stufe="textKlein" ton="text2">
           {KEIN_ORT_TEXT}
+        </Textstufe>
+      </div>
+    );
+  }
+  if (stand.art === 'abgeschaltet') {
+    // Ohne Internet (LLH-2680): ein Zustand, keine Störung.
+    return (
+      <div data-lfh="wetter-paneel-abgeschaltet" style={polster}>
+        <Textstufe stufe="textKlein" ton="text2">
+          {ABGESCHALTET}
         </Textstufe>
       </div>
     );

@@ -156,6 +156,12 @@ Die Pflicht-Attribution aktiver, nicht-offline Fachebenen wird in der Karten-Att
   Lagekarte zeigt die Ebene gar nicht (nicht als offline). Eine gespeicherte Sichtbarkeit bleibt
   stehen und gilt wieder, sobald die Ebene eingeschaltet ist. Belegt durch
   `abgeschaltete_nina_ist_404_ohne_abruf` in `tests/karte.rs` (Attrappe zählt 0 Anfragen).
+- **Ohne Internet (LLH-2680).** Mit `--internet false` bzw. `LIFELINE_INTERNET=false` gelten alle
+  Ebenen aus dem Netz als abgeschaltet wie NINA oben (`FACHEBENEN_AUS_DEM_NETZ` in
+  `karte/mod.rs`: DWD, PEGELONLINE, NINA, Hochwasser, Autobahn, Parken, Luftqualität, ODL,
+  Energie, Copernicus). KRITIS bleibt, weil sie aus dem eigenen Extrakt-Bestand kommt; nur der
+  Import ist dann aus. Belegt durch `ohne_internet_schaltet_die_fachebenen_aus_dem_netz_ab` in
+  `tests/karte.rs`. Betrieb: `docs/betrieb/ohne-internet.md`.
 - **NINA** ist die einzige Quelle mit einem zweistufigen Abruf (Übersichtsliste ohne
   Geometrie → Einzel-Geometrie je Warnung). Der Aggregator lädt die Geometrien parallel und
   toleriert einzelne fehlschlagende Geometrie-Abrufe (geloggt, übrige Warnungen bleiben).

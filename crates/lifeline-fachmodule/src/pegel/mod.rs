@@ -74,6 +74,10 @@ pub struct PegelAnzeige {
     /// Erwarteter Höchststand (LFH-628); fehlt, wenn keiner gepflegt ist.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prognose: Option<PegelPrognose>,
+    /// Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das
+    /// ist kein Ausfall. Fehlt sonst.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub abgeschaltet: bool,
 }
 
 /// Vorschlag aus der PEGELONLINE-Vorhersage-Reihe `WV` (LFH-628): der höchste Wert der

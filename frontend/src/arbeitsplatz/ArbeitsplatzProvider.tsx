@@ -12,6 +12,7 @@ import { useLocation } from 'react-router';
 import {
   FENSTER_ID,
   einsatzIdAusPfad,
+  istZuletztBedient,
   oeffneArbeitsplatzKanal,
   type ArbeitsplatzKanal,
   type ArbeitsplatzNachricht,
@@ -31,14 +32,26 @@ import {
  *   `BroadcastChannel` gibt es keinen Kanal: `sende` und `abonniere` sind dann stille No-ops, die
  *   Liste der anderen ist leer, und alles verhält sich wie mit einem Fenster.
  *
- * Teil 1 zeigt davon nichts an; Teil 2 (Alarmzeile im zuletzt bedienten Fenster) und Teil 3
- * (Karte nebenan) lesen {@link useArbeitsplatz}.
+ * Teil 1 zeigt davon nichts an; Teil 2 (Alarmzeile im zuletzt bedienten Fenster, LLH-2728) liest
+ * {@link useZuletztBedient}, Teil 3 (Karte nebenan, `fensterZiele.ts`) {@link useArbeitsplatz}.
+ * Der Stand sagt auch, ob das Fenster zu sehen ist (`visibilitychange`).
  */
 
 export interface ArbeitsplatzWert {
   fensterId: string;
+  /** Ein Kanal steht (persönliche Anmeldung, `BroadcastChannel` da); sonst gibt es keine anderen. */
+  verbunden: boolean;
+  /** Name des offenen Kanals, Präfix der Web-Lock-Sperren; `null` ohne Kanal. */
+  kanalName: string | null;
   /** Die anderen Fenster des Arbeitsplatzes nach Kennung. */
   andere: ReadonlyMap<string, FensterStand>;
+  /** Wann dieses Fenster zuletzt bedient wurde (ms seit Epoche, 0: noch nie). */
+  bedientAm: number;
+  /**
+   * {@link istZuletztBedient} zum jetzigen Stand, ohne neu zu zeichnen; für Wege außerhalb von
+   * React (Ton). Gleich bleibend je Kanal.
+   */
+  istVorn: (einsatzId?: number | null) => boolean;
   sende: (nachricht: ArbeitsplatzSendung) => void;
   /** Hört auf Nachrichten anderer Fenster; liefert die Abbestellung. */
   abonniere: (beiNachricht: (nachricht: ArbeitsplatzNachricht) => void) => () => void;
@@ -51,10 +64,24 @@ export function useArbeitsplatz(): ArbeitsplatzWert | null {
   return useContext(ArbeitsplatzContext);
 }
 
+/**
+ * Steht die Alarmzeile in diesem Fenster (LLH-2728)? Ja, wenn kein anderes Fenster im Einsatz
+ * `einsatzId` später bedient wurde; ohne Arbeitsplatz immer.
+ */
+export function useZuletztBedient(einsatzId: number): boolean {
+  const wert = useContext(ArbeitsplatzContext);
+  if (!wert) return true;
+  return istZuletztBedient(wert, wert.andere, einsatzId);
+}
+
 /** Bedienen meldet höchstens so oft. */
 const BEDIENT_TAKT_MS = 1000;
 
 const LEER: ReadonlyMap<string, FensterStand> = new Map();
+
+function istSichtbar(): boolean {
+  return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+}
 
 function locks(): LockManager | null {
   return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : null;
@@ -82,7 +109,13 @@ export function ArbeitsplatzProvider({
     pfad: pathname,
     einsatzId: einsatzIdAusPfad(pathname),
     bedientAm: typeof document !== 'undefined' && document.hasFocus() ? Date.now() : 0,
+    sichtbar: istSichtbar(),
   });
+  const [bedientAm, setBedientAm] = useState(standRef.current.bedientAm);
+  const andereRef = useRef(andere);
+  useEffect(() => {
+    andereRef.current = andere;
+  }, [andere]);
 
   useEffect(() => {
     if (benutzerId === null) return;
@@ -176,6 +209,7 @@ export function ArbeitsplatzProvider({
       const jetzt = Date.now();
       if (jetzt - standRef.current.bedientAm < BEDIENT_TAKT_MS) return;
       standRef.current = { ...standRef.current, bedientAm: jetzt };
+      setBedientAm(jetzt);
       kanal.sende({ art: 'stand', stand: standRef.current });
     };
     const optionen = { capture: true, passive: true } as const;
@@ -189,6 +223,19 @@ export function ArbeitsplatzProvider({
     };
   }, [kanal]);
 
+  // Zu sehen oder verdeckt (LLH-2729): ein verdecktes Fenster ist kein Ziel.
+  useEffect(() => {
+    if (!kanal) return;
+    const sichtwechsel = () => {
+      const sichtbar = istSichtbar();
+      if (sichtbar === standRef.current.sichtbar) return;
+      standRef.current = { ...standRef.current, sichtbar };
+      kanal.sende({ art: 'stand', stand: standRef.current });
+    };
+    document.addEventListener('visibilitychange', sichtwechsel);
+    return () => document.removeEventListener('visibilitychange', sichtwechsel);
+  }, [kanal]);
+
   // Eigene Kennung je Kanal, nicht je Fensterliste: wer abonniert, soll nicht bei jedem `stand`
   // eines anderen Fensters neu abonnieren.
   const sende = useCallback<ArbeitsplatzWert['sende']>((n) => kanal?.sende(n), [kanal]);
@@ -196,9 +243,20 @@ export function ArbeitsplatzProvider({
     (beiNachricht) => (kanal ? kanal.abonniere(beiNachricht) : () => {}),
     [kanal],
   );
+  const istVorn = useCallback<ArbeitsplatzWert['istVorn']>(
+    (einsatzId) =>
+      istZuletztBedient(
+        { fensterId, bedientAm: standRef.current.bedientAm },
+        andereRef.current,
+        einsatzId,
+      ),
+    [fensterId],
+  );
+  const kanalName = kanal?.name ?? null;
+  const verbunden = kanal !== null;
   const wert = useMemo<ArbeitsplatzWert>(
-    () => ({ fensterId, andere, sende, abonniere }),
-    [fensterId, andere, sende, abonniere],
+    () => ({ fensterId, verbunden, kanalName, andere, bedientAm, istVorn, sende, abonniere }),
+    [fensterId, verbunden, kanalName, andere, bedientAm, istVorn, sende, abonniere],
   );
 
   return <ArbeitsplatzContext.Provider value={wert}>{children}</ArbeitsplatzContext.Provider>;

@@ -1625,3 +1625,194 @@ async fn storno_einer_belegten_person_verlaengert_nicht() {
     .unwrap();
     assert_eq!(austritte, 1);
 }
+
+/// LLH-2671: Eine Schicht von vier Stunden, deren Block im Schichtplan zur selben Zeit endet:
+/// nach Rangfolge wie laut Plan zu `faellig` fällig. Liefert Schicht und Einheit.
+async fn schicht_mit_gleicher_frist(w: &Welt, einheit: &str, faellig: DateTime<Utc>) -> (i64, i64) {
+    let e = einheit_bilden(&w.app, &w.admin, w.einsatz, einheit).await;
+    let von = zeit::formatiere_utc(faellig - Duration::hours(4));
+    let schicht = json!({"einheit_id": e, "beginn_at": von, "rhythmus_minuten": 240});
+    (id(&w.anlegen(w.einsatz, "reliefs", schicht).await), e)
+}
+
+async fn block_anlegen(w: &Welt, einheit: i64, faellig: DateTime<Utc>) {
+    let block = json!({
+        "posten": {"art": "einheit", "einheit_id": einheit},
+        "von": zeit::formatiere_utc(faellig - Duration::hours(4)),
+        "bis": zeit::formatiere_utc(faellig),
+        "personen": [],
+    });
+    w.anlegen(w.einsatz, "reliefs/shift-plan/blocks", block)
+        .await;
+}
+
+async fn block_loeschen(w: &Welt, einheit: i64) {
+    let (bid, version): (i64, i64) =
+        sqlx::query_as("SELECT id, version FROM einsatz_planschicht WHERE einheit_id = ?")
+            .bind(einheit)
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+    let rest = format!("reliefs/shift-plan/blocks/{bid}?version={version}");
+    senden(w, "Block löschen", "DELETE", &rest, None).await;
+}
+
+async fn laut_plan(w: &Welt, schicht: i64) -> bool {
+    sqlx::query_scalar("SELECT faellig_laut_plan FROM einsatz_abloesung WHERE id = ?")
+        .bind(schicht)
+        .fetch_one(&w.pool)
+        .await
+        .unwrap()
+}
+
+/// Offene Alarmzeilen zu einem Bezug: (Empfänger, gesehen).
+async fn offene_zu(w: &Welt, bezug_typ: &str, bezug_id: i64) -> Vec<(i64, bool)> {
+    sqlx::query_as(
+        "SELECT benutzer_id, quittiert_at IS NOT NULL FROM benachrichtigung \
+         WHERE stufe = 'alarm' AND bezug_typ = ? AND bezug_id = ? AND erledigt_at IS NULL \
+         ORDER BY benutzer_id",
+    )
+    .bind(bezug_typ)
+    .bind(bezug_id)
+    .fetch_all(&w.pool)
+    .await
+    .unwrap()
+}
+
+/// LLH-2671: Wechselt eine schon gemeldete Schicht bei gleicher Fälligkeit von „laut Plan“ zur
+/// eigenen Frist, steht ihr offener Alarm danach an ihr. Gesehen bleibt gesehen, und niemand hört
+/// ihn noch einmal.
+#[tokio::test]
+async fn alarm_folgt_vom_plan_zur_eigenen_frist() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let minute = faellig.timestamp() / 60;
+    let (s, e) = schicht_mit_gleicher_frist(&w, "Florian 1", faellig).await;
+    block_anlegen(&w, e, faellig).await;
+    assert!(laut_plan(&w, s).await);
+    takt(&w, Utc::now()).await;
+    let vorher = offene_zu(&w, "schichtplan_wechsel", minute).await;
+    assert!(!vorher.is_empty());
+    let annas = alarm_von(&w, "abloesung_faellig", minute, w.anna).await.0;
+    gesehen(&w, &w.anna_cookie, annas).await;
+
+    let mut rx = w.live.abonniere(w.einsatz);
+    block_loeschen(&w, e).await;
+    assert!(!laut_plan(&w, s).await);
+    takt(&w, Utc::now()).await;
+    assert_eq!(gerufen(&mut rx), Vec::new(), "niemand hört ihn noch einmal");
+    let nachher = offene_zu(&w, "abloesung", s).await;
+    let erwartet: Vec<(i64, bool)> = vorher.iter().map(|(b, _)| (*b, *b == w.anna)).collect();
+    assert_eq!(nachher, erwartet, "der Alarm steht an der Schicht");
+    assert!(offene_zu(&w, "schichtplan_wechsel", minute)
+        .await
+        .is_empty());
+}
+
+/// LLH-2671: umgekehrt, von der eigenen Frist zu „laut Plan“: der Alarm steht danach am Zeitpunkt.
+#[tokio::test]
+async fn alarm_folgt_von_der_eigenen_frist_zum_plan() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let minute = faellig.timestamp() / 60;
+    let (s, e) = schicht_mit_gleicher_frist(&w, "Florian 1", faellig).await;
+    assert!(!laut_plan(&w, s).await);
+    takt(&w, Utc::now()).await;
+    let vorher = offene_zu(&w, "abloesung", s).await;
+    assert!(!vorher.is_empty());
+    let annas = alarm_von(&w, "abloesung_faellig", s, w.anna).await.0;
+    gesehen(&w, &w.anna_cookie, annas).await;
+
+    let mut rx = w.live.abonniere(w.einsatz);
+    block_anlegen(&w, e, faellig).await;
+    assert!(laut_plan(&w, s).await);
+    takt(&w, Utc::now()).await;
+    assert_eq!(gerufen(&mut rx), Vec::new(), "niemand hört ihn noch einmal");
+    let nachher = offene_zu(&w, "schichtplan_wechsel", minute).await;
+    let erwartet: Vec<(i64, bool)> = vorher.iter().map(|(b, _)| (*b, *b == w.anna)).collect();
+    assert_eq!(nachher, erwartet, "der Alarm steht am Zeitpunkt");
+    assert!(offene_zu(&w, "abloesung", s).await.is_empty());
+}
+
+/// LLH-2671: Läuft zum Zeitpunkt noch eine andere Schicht laut Plan, bleibt ihr gebündelter Alarm
+/// stehen, und die Schicht mit eigener Frist bekommt eine Kopie mit demselben „Gesehen“.
+#[tokio::test]
+async fn alarm_zur_eigenen_frist_laesst_den_zeitpunkt_den_uebrigen() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let minute = faellig.timestamp() / 60;
+    let (_, e1) = schicht_mit_gleicher_frist(&w, "Florian 1", faellig).await;
+    let (s2, e2) = schicht_mit_gleicher_frist(&w, "Florian 2", faellig).await;
+    block_anlegen(&w, e1, faellig).await;
+    block_anlegen(&w, e2, faellig).await;
+    takt(&w, Utc::now()).await;
+    let annas = alarm_von(&w, "abloesung_faellig", minute, w.anna).await.0;
+    gesehen(&w, &w.anna_cookie, annas).await;
+    let vorher = offene_zu(&w, "schichtplan_wechsel", minute).await;
+
+    let mut rx = w.live.abonniere(w.einsatz);
+    block_loeschen(&w, e2).await;
+    takt(&w, Utc::now()).await;
+    assert_eq!(gerufen(&mut rx), Vec::new());
+    assert_eq!(offene_zu(&w, "schichtplan_wechsel", minute).await, vorher);
+    assert_eq!(offene_zu(&w, "abloesung", s2).await, vorher);
+}
+
+/// LLH-2671: Hat eine Schicht laut Plan schon die Vorwarnung, schweigt ihre Fälligkeit. Wechselt
+/// sie danach zur eigenen Frist, alarmiert sie einmal (Ruben 28.12.), dann nicht noch einmal.
+#[tokio::test]
+async fn schicht_ohne_alarm_meldet_nach_dem_wechsel_einmal() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let (s, e) = schicht_mit_gleicher_frist(&w, "Florian 1", faellig).await;
+    block_anlegen(&w, e, faellig).await;
+    takt(&w, Utc::now()).await;
+    // Wie nach einer ausgelösten Vorwarnung: die Fälligkeit hat ausgelöst und nichts gemeldet.
+    sqlx::query("DELETE FROM benachrichtigung")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+
+    let mut rx = w.live.abonniere(w.einsatz);
+    block_loeschen(&w, e).await;
+    takt(&w, Utc::now()).await;
+    let gerufene: Vec<i64> = gerufen(&mut rx).into_iter().map(|(b, _)| b).collect();
+    let offen: Vec<i64> = offene_zu(&w, "abloesung", s)
+        .await
+        .into_iter()
+        .map(|(b, gesehen)| {
+            assert!(!gesehen);
+            b
+        })
+        .collect();
+    assert!(!offen.is_empty());
+    assert_eq!(gerufene, offen);
+    takt(&w, Utc::now()).await;
+    assert_eq!(gerufen(&mut rx), Vec::new(), "einmal");
+}
+
+/// LLH-2671: Kommt die Schicht zu einem Zeitpunkt, dessen gebündelter Alarm schon steht, hat danach
+/// jeder Empfänger dort eine Zeile; ungesehen bleibt, wer eine davon noch nicht gesehen hat.
+#[tokio::test]
+async fn alarm_zum_plan_fuehrt_zum_bestehenden_zusammen() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let minute = faellig.timestamp() / 60;
+    let (_, e1) = schicht_mit_gleicher_frist(&w, "Florian 1", faellig).await;
+    let (s2, e2) = schicht_mit_gleicher_frist(&w, "Florian 2", faellig).await;
+    block_anlegen(&w, e1, faellig).await;
+    takt(&w, Utc::now()).await;
+    let wechsel = alarm_von(&w, "abloesung_faellig", minute, w.anna).await.0;
+    gesehen(&w, &w.anna_cookie, wechsel).await;
+    let eigene = offene_zu(&w, "abloesung", s2).await;
+    assert!(!eigene.is_empty());
+
+    let mut rx = w.live.abonniere(w.einsatz);
+    block_anlegen(&w, e2, faellig).await;
+    assert!(laut_plan(&w, s2).await);
+    takt(&w, Utc::now()).await;
+    assert_eq!(gerufen(&mut rx), Vec::new());
+    let erwartet: Vec<(i64, bool)> = eigene.iter().map(|(b, _)| (*b, false)).collect();
+    assert_eq!(offene_zu(&w, "schichtplan_wechsel", minute).await, erwartet);
+    assert!(offene_zu(&w, "abloesung", s2).await.is_empty());
+}

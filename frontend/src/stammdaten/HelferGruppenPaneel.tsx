@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useState } from 'react';
 import { Button, Input, Modal } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -93,7 +94,7 @@ export default function HelferGruppenPaneel({
         <Textstufe als="p" stufe="textKlein" ton="schwach">
           Alarmiert wird je Gruppe. Ein Gerät ohne Gruppe wird nie alarmiert.
         </Textstufe>
-        {abfrage.isError ? (
+        {isNichtGeladen(abfrage) ? (
           <SeitenFehler
             text="Gruppen nicht ladbar"
             ursache={abfrage.error}

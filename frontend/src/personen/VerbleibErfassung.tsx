@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Collapse, Form, Input, type FormInstance } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
@@ -186,7 +187,7 @@ export function useVerbleibFelder(
           // der Quelle und sagt sich.
           extra={
             stelleGrund ??
-            (betreuungQuery.isError
+            (isNichtGeladen(betreuungQuery)
               ? 'Stellen konnten nicht geladen werden — Ziel als Freitext eintragen.'
               : undefined)
           }

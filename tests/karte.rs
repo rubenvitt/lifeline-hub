@@ -3382,6 +3382,46 @@ async fn config_meldet_abgeschaltete_fachebenen() {
     assert_eq!(v["fachebenen_abgeschaltet"], serde_json::json!([]));
 }
 
+/// Ohne Internet (LLH-2680): alle Fachebenen aus dem Netz sind abgeschaltet, ohne Abruf, und die
+/// Config meldet sie; KRITIS (eigener Bestand) bleibt, eine schon abgeschaltete NINA zählt einmal.
+#[tokio::test]
+async fn ohne_internet_schaltet_die_fachebenen_aus_dem_netz_ab() {
+    let (basis, zaehler) = nina_attrappe().await;
+    let (app, cookie) = nina_app(
+        lifeline_hub::karte::FachebenenState::neu()
+            .mit_nina_basis_url(&basis)
+            .mit_abgeschaltet(&["nina"])
+            .ohne_internet(),
+    )
+    .await;
+    let v = json(anfrage(&app, "GET", "/api/map/config", Some(&cookie), None).await).await;
+    let mut gemeldet: Vec<String> =
+        serde_json::from_value(v["fachebenen_abgeschaltet"].clone()).unwrap();
+    gemeldet.sort();
+    let mut erwartet: Vec<String> = lifeline_hub::karte::FACHEBENEN_AUS_DEM_NETZ
+        .iter()
+        .map(|q| q.to_string())
+        .collect();
+    erwartet.sort();
+    assert_eq!(gemeldet, erwartet);
+    assert!(!gemeldet.contains(&"kritis".to_string()));
+    for quelle in lifeline_hub::karte::FACHEBENEN_AUS_DEM_NETZ {
+        let pfad = format!("/api/map/overlays/{quelle}?bbox=8.7,53.0,8.9,53.1");
+        let res = anfrage(&app, "GET", &pfad, Some(&cookie), None).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{quelle}");
+    }
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/copernicus/images?bbox=8.7,53.0,8.9,53.1",
+        Some(&cookie),
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(zaehler.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
 /// Die Parken-Ebene (LLH-1637) ist eine bekannte Quelle und liefert ihren Cache-Stand,
 /// hermetisch wie `fachebenen_autobahn_liefert_gecachte_antwort`.
 #[tokio::test]

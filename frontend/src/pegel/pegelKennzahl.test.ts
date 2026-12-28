@@ -3,7 +3,7 @@ import type { PegelAnzeige } from '../api/types';
 import { uhrzeit } from '../anzeige/zeitDarstellung';
 import {
   messEpoche,
-  PEGEL_NOTIZ_PLATZHALTER,
+  PEGEL_NOTIZ_RESERVE,
   pegelKennzahl,
   pegelNotizKurz,
   pegelZeile,
@@ -213,6 +213,19 @@ describe('pegelKennzahl', () => {
     const ausfall = pegelKennzahl([pegel({ messung: null }), pegel({ id: 2 })], JETZT, BERLIN);
     expect(ausfall.notiz).toBe('WESER · Stand unbekannt · +1 weitere');
   });
+
+  it('ohne Internet: kein Wert, ruhig, „Auf diesem Server abgeschaltet“ (LLH-2680)', () => {
+    const k = pegelKennzahl([pegel({ messung: null, abgeschaltet: true })], JETZT, BERLIN);
+    expect(k).toMatchObject({
+      fall: 'ausfall',
+      wert: '—',
+      ton: 'neutral',
+      notiz: 'WESER · Auf diesem Server abgeschaltet',
+    });
+    expect(pegelNotizKurz([pegel({ messung: null, abgeschaltet: true })], JETZT)).toBe(
+      'Pegel: abgeschaltet',
+    );
+  });
 });
 
 describe('pegelNotizKurz (Überblick)', () => {
@@ -242,9 +255,27 @@ describe('pegelNotizKurz (Überblick)', () => {
     }
   });
 
-  it('veraltet ist nie länger als der Platzhalter, den der Kopf beim Laden hält', () => {
-    const notiz = pegelNotizKurz([pegel()], JETZT + 2 * 3_600_000)!;
-    expect(notiz.length).toBeLessThanOrEqual(PEGEL_NOTIZ_PLATZHALTER.length);
+  // LLH-2684: Der Kopf hält den Platz der breitesten Form; keine Form darf länger sein.
+  it('keine Form der Notiz ist länger als die Reserve, die der Kopf hält', () => {
+    const formen = [
+      ...[9, -4, 0, null].flatMap((trend_cm_pro_h) =>
+        [684, 1234, -42, 0].map((wasserstand_cm) =>
+          pegelNotizKurz(
+            [pegel({ messung: { ...pegel().messung!, wasserstand_cm, trend_cm_pro_h } })],
+            JETZT,
+          ),
+        ),
+      ),
+      pegelNotizKurz(
+        [pegel({ messung: { ...pegel().messung!, wasserstand_cm: 1234 } })],
+        JETZT + 2 * 3_600_000,
+      ),
+      pegelNotizKurz([pegel({ messung: null })], JETZT),
+    ];
+    expect(formen).toContain('Pegel 12,34 m gleichbleibend');
+    for (const notiz of formen) {
+      expect(notiz!.length, notiz!).toBeLessThanOrEqual(PEGEL_NOTIZ_RESERVE.length);
+    }
   });
 });
 

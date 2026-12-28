@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { normalisiere } from '../../command-palette/fuzzy';
@@ -54,10 +55,11 @@ function SprechgruppenSuche({
 }) {
   const id = useId();
   const [text, setText] = useState('');
-  const { data, isError } = useQuery({
+  const abfrage = useQuery({
     queryKey: einsatzKeys.sprechgruppen(einsatzId),
     queryFn: () => listeEinsatzSprechgruppen(einsatzId),
   });
+  const { data } = abfrage;
   const suche = normalisiere(text.trim());
   const da = new Set(einheit.sprechgruppen.map((s) => s.id));
   const treffer = (data ?? []).filter(
@@ -75,7 +77,7 @@ function SprechgruppenSuche({
   return (
     <div className="ll-zuordnen" data-dran>
       <Feld name="Sprechgruppe suchen" wert={text} ohneEntwurf onWert={setText} />
-      {isError && <p className="ll-akte-satz">Sprechgruppen nicht geladen</p>}
+      {isNichtGeladen(abfrage) && <p className="ll-akte-satz">Sprechgruppen nicht geladen</p>}
       {data && treffer.length === 0 && !isAnlegbar && (
         <p className="ll-akte-satz">{neu ? 'Kein Treffer' : 'Keine andere Sprechgruppe'}</p>
       )}

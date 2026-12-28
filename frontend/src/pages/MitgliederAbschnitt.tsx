@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Alert, Button, Form, Modal, Popconfirm, Space } from 'antd';
 import { Select } from '../components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -659,7 +660,7 @@ export default function MitgliederAbschnitt({
               // „Keine weitere Person“ nur, wenn wirklich niemand übrig ist; eine Suche ohne
               // Treffer behält den Leerhinweis von antd.
               notFoundContent={
-                auswahlQuery.isError
+                isNichtGeladen(auswahlQuery)
                   ? 'Personenauswahl nicht verfügbar'
                   : auswahlQuery.isSuccess && verfuegbar.length === 0
                     ? 'Keine weitere Person der Organisation'

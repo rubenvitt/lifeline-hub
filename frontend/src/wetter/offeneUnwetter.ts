@@ -41,7 +41,10 @@ export interface OffenesUnwetter {
 export interface Unwetterstand {
   /** `null`: keine Warnung bekannt. Ruhe heißt das nur bei `bekannt`. */
   unwetter: OffenesUnwetter | null;
-  /** `bekannt` ist auch, wo es keine Warnungen gibt: ohne Einsatzort und ohne das Modul. */
+  /**
+   * `bekannt` ist auch, wo es keine Warnungen gibt: ohne Einsatzort und ohne das Modul.
+   * `abgeschaltet`: Der Server bekommt keine (LLH-2680).
+   */
   warnstand: Warnstand;
   reload: () => void;
 }
@@ -85,7 +88,8 @@ export function useOffenesUnwetter(
       ? 'gescheitert'
       : 'laedt';
   const warnstand = readWarnstand({ modul, teil, isGescheitert }, jetzt);
-  if (modul === 'gesperrt' || teil?.zustand === 'kein_ort')
+  // Ohne Internet (LLH-2680) kommt keine Warnung mehr; auch eine gemerkte endet nie von selbst.
+  if (modul === 'gesperrt' || teil?.zustand === 'kein_ort' || warnstand === 'abgeschaltet')
     return { unwetter: null, warnstand, reload };
 
   // Auch nach einem Fehlversuch: Der Stand trägt seine eigene Zeit und gilt höchstens sechs Stunden.

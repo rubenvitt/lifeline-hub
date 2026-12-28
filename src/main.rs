@@ -1,4 +1,3 @@
-use clap::Parser;
 use lifeline_hub::app::{build_router_mit, AppState, RouterOptionen};
 use lifeline_hub::backup;
 use lifeline_hub::config::{ArchivBefehl, Command, Config};
@@ -21,7 +20,7 @@ async fn main() -> anyhow::Result<()> {
     // Die Config zuerst: sie trägt Log-Format und Collector (LLH-2522). Ohne
     // `OTEL_EXPORTER_OTLP_ENDPOINT` ist es dasselbe Log wie bisher, ohne Traces. Der Wächter
     // schickt offene Spans beim Ende von `main`, vor dem Log-Wächter.
-    let config = Config::parse();
+    let config = Config::lesen();
     let _telemetrie = lifeline_telemetry::init(
         &lifeline_telemetry::Settings {
             otlp_endpoint: config.otel_exporter_otlp_endpoint.clone(),
@@ -36,6 +35,8 @@ async fn main() -> anyhow::Result<()> {
     lifeline_hub::owner_only::restrict_umask();
     // Kennung ausgehender Abrufe (LLH-1547): vor dem ersten HTTP-Client setzen.
     lifeline_hub::ausgehend::set_betreiber_kontakt(config.betreiber_kontakt()?);
+    // LLH-2680: Ohne Internet verträgt sich kein Dienst, der nur über das Internet geht.
+    config.pruefe_ohne_internet()?;
     // Sicherungsschlüssel einer Sorte (LLH-2638): ein Mischfall bricht vor jedem Befehl ab.
     for warnung in config.pruefe_backup_empfaenger()? {
         tracing::warn!("{warnung}");
@@ -774,7 +775,8 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     // LFH-993: Wächter der Offline-Karten; die Vorgabe gilt, solange in der Verwaltung nichts
     // gespeichert ist.
     let auto_vorgabe = lifeline_hub::karte::auto_aktualisierung::Einstellung {
-        automatisch: config.karten_auto_aktualisierung,
+        // LLH-2680: Ohne Internet folgt die Vorgabe dem Schalter.
+        automatisch: config.karten_auto_aktualisierung && config.internet,
         intervall_stunden: config.karten_auto_aktualisierung_intervall_stunden,
     };
     tracing::info!(
@@ -789,6 +791,15 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         fachebenen = fachebenen.mit_abgeschaltet(&["nina"]);
         tracing::info!(
             "Fachebene NINA abgeschaltet (--nina false): kein Abruf bei warnung.bund.de"
+        );
+    }
+    if !config.internet {
+        // LLH-2680: Server ohne Internet; Wetter, Pegel und die Fachebenen aus dem Netz fragen
+        // keine Quelle.
+        fachebenen = fachebenen.ohne_internet();
+        tracing::info!(
+            "Ohne Internet (--internet false): kein Abruf von Wetter, Pegel und Fachebenen aus \
+             dem Netz"
         );
     }
     // LLH-2523: nur die e2e-Suite schaltet das Wetter-Doppel zu; ein Release-Binary startet damit
@@ -867,7 +878,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             config.upload_mindestplatz_mib,
             config.einsatz_speicher_hinweis_mib,
         ),
-        geocoder: Default::default(),
+        geocoder: if config.internet {
+            Default::default()
+        } else {
+            lifeline_hub::geocoding::Geocoder::default().ohne_internet()
+        },
         betreiber,
         review_zugang,
         passwort_leckpruefung,

@@ -139,7 +139,8 @@ const onlyEcht = (einsatz: EinsatzAnzeige | undefined): EinsatzAnzeige | undefin
  * angehalten), nach dem ersten Fehlversuch an der Leitung oder wenn der Abruf 3 s hängt. Sonst
  * verlöre die Übung bei jedem Laden ohne Server ihren Rahmen. Ist der Einsatz inzwischen echt,
  * steht er so bis zum nächsten Laden im neuen; ein stehender Rahmen wechselt nie. Eine Ablehnung
- * des Servers (etwa 500) entscheidet nichts.
+ * des Servers (etwa 500) entscheidet nichts; solange nichts gewählt ist, steht dann die Sackgasse
+ * mit „Erneut“, obwohl ein Serverfehler den Stand sonst stehen lässt (LLH-2673).
  *
  * Der Kern (`useEinsatzRahmen`) läuft nur im gewählten Rahmen, nie schon hier.
  */
@@ -181,8 +182,12 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   const NeuerRahmen = useNeuerRahmen(neu === true);
   useFokusNachWechsel(einsatzId);
 
-  if (neu === false) return <EinsatzLayout />;
-  if (neu === undefined && isNichtGeladen(einsatzQuery)) {
+  // Je Einsatz ein eigener Rahmen, auch im alten: Zurück und Vor zwischen derselben Seite zweier
+  // Einsätze hängten sonst nichts aus, und eine begonnene Eingabe ginge samt Formular mit.
+  if (neu === false) return <EinsatzLayout key={einsatzId} />;
+  // Ein Serverfehler lässt den vorgehaltenen Einsatz sonst stehen (LLH-2673); hier entscheidet er
+  // nichts, und ohne Wahl gäbe es keinen Rahmen, der ihn zeigt: dann „Erneut“ statt Gerippe.
+  if (neu === undefined && (isNichtGeladen(einsatzQuery) || abgelehnt)) {
     return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
   // Je Einsatz ein eigener Rahmen: Sonst gingen gemerkte Alarme, offene Blätter und der Entwurf einer
@@ -194,24 +199,39 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   );
 }
 
+/** Der Name des Einsatzes im Kopf, im neuen wie im alten Rahmen. */
+const NAME_IM_KOPF = [
+  '[data-lfh="ll-rahmen-kopf"] [data-ll-oeffnet="einsatz"]',
+  '[data-lfh="rahmen-kopf"] [data-lfh="kopf-einsatzname"] button',
+].join(', ');
+
 /**
  * Mit dem Rahmen des vorigen Einsatzes geht der Knopf, der den Fokus hatte. Wer gewählt hat, steht
  * danach wieder am Namen des Einsatzes; nach „Zurück“ bleibt der Fokus, wo der Browser ihn lässt.
+ * Lädt der Einsatz noch, steht im alten Kopf statt des Namens ein Kreisel: Dann holt ihn das
+ * nächste Zeichnen, solange niemand den Fokus woanders hingesetzt hat.
  */
 function useFokusNachWechsel(einsatzId: number) {
   const isZurueck = useNavigationType() === 'POP';
   const vorher = useRef(einsatzId);
+  const isOffen = useRef(false);
   const focusName = useEffectEvent(() => {
-    if (isZurueck || document.activeElement !== document.body) return;
-    document
-      .querySelector<HTMLElement>('[data-lfh="ll-rahmen-kopf"] [data-ll-oeffnet="einsatz"]')
-      ?.focus({ preventScroll: true });
+    if (!isOffen.current) return;
+    if (isZurueck || document.activeElement !== document.body) {
+      isOffen.current = false;
+      return;
+    }
+    const name = document.querySelector<HTMLElement>(NAME_IM_KOPF);
+    if (!name) return;
+    isOffen.current = false;
+    name.focus({ preventScroll: true });
   });
   useEffect(() => {
     if (vorher.current === einsatzId) return;
     vorher.current = einsatzId;
-    focusName();
+    isOffen.current = true;
   }, [einsatzId]);
+  useEffect(() => focusName());
 }
 
 /** Läuft der Abruf dieses Einsatzes schon länger als {@link SERVER_FRIST_MS}? */

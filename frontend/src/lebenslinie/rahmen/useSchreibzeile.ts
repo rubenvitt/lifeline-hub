@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { ApiError, fehlerText } from '../../api/client';
 import type { EinsatzAnzeige, EtbTyp } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -57,9 +64,20 @@ interface Fehler {
   text: string;
 }
 
+/** Ein Hinweis mit seinem Ausweg: Er holt einen anderen Entwurf in die Zeile. */
+export interface Verweis {
+  text: string;
+  /** Ein abgelehnter Eintrag ist ein Fehler, ein wartender Entwurf nur ein Hinweis. */
+  isFehler: boolean;
+  onZeigen: () => void;
+}
+
 const NAME: Record<Seite, string> = { von: 'Von', an: 'An' };
 
 const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
+
+/** Ab hier gilt eine Antwort als langsam, und „Wird gespeichert“ steht da. */
+const LANGSAM_MS = 300;
 
 /**
  * Der Eintrag, der in der Schreibzeile entsteht: derselbe Entwurf wie auf der Seite des ETB, nach
@@ -82,8 +100,11 @@ export function useSchreibzeile({
   felder: RefObject<Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>>;
   /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
   isFokusFrei: () => boolean;
-  /** Der Eintrag ist angenommen oder vorgemerkt. */
-  onEingetragen: () => void;
+  /**
+   * Der Eintrag ist angenommen oder vorgemerkt. `isWeiter`: In der Zeile steht inzwischen schon der
+   * nächste; dann bleibt sie, wie sie ist.
+   */
+  onEingetragen: (isWeiter: boolean) => void;
 }) {
   const benutzerId = useAuth().benutzer?.id ?? null;
   const entwuerfe = useEtbEntwuerfe(benutzerId, einsatz.id);
@@ -119,9 +140,32 @@ export function useSchreibzeile({
   const fehler: Fehler | null = pruefung ?? (grund === null ? null : { feld: 'text', text: grund });
   /** Die wievielte Ablehnung in dieser Zeile, für den Fokus. */
   const [ablehnungNr, setAblehnungNr] = useState(0);
-  const [isUnterwegs, setIsUnterwegs] = useState(false);
-  /** Hält auch zwischen zwei Drücken vor dem nächsten Rendern. */
-  const unterwegs = useRef(false);
+  /**
+   * Die Entwürfe, die gerade hinausgehen. Die Zeile steht dann schon auf dem nächsten; der gesendete
+   * bleibt im Gerätespeicher, bis der Server geantwortet hat. Hält auch zwischen zwei Drücken vor dem
+   * nächsten Rendern.
+   */
+  const unterwegs = useRef(new Set<string>());
+  const [zahlUnterwegs, setZahlUnterwegs] = useState(0);
+  /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
+  const kette = useRef<Promise<unknown>>(Promise.resolve());
+  const isUnterwegs = zahlUnterwegs > 0;
+  /** Erst wenn es dauert, steht es da; sonst blitzte der Hinweis bei jedem Eintrag auf. */
+  const [isLangsam, setIsLangsam] = useState(false);
+  useEffect(() => {
+    if (!isUnterwegs) return;
+    const uhr = setTimeout(() => setIsLangsam(true), LANGSAM_MS);
+    return () => {
+      clearTimeout(uhr);
+      setIsLangsam(false);
+    };
+  }, [isUnterwegs]);
+  /** Was jetzt in der Zeile steht, für eine Antwort, die später kommt. */
+  const jetzt = useRef<{ id: string | null; isLeer: boolean; isMontiert: boolean }>({
+    id: null,
+    isLeer: true,
+    isMontiert: true,
+  });
 
   const ungewoehnlich = useUngewoehnlich(
     metadaten.ereigniszeit,
@@ -154,7 +198,7 @@ export function useSchreibzeile({
   const change = (
     neu: Partial<Omit<EntwurfWerte, 'metadaten'>> & { metadaten?: MetadatenWerte },
   ) => {
-    if (!id || unterwegs.current) return;
+    if (!id || unterwegs.current.has(id)) return;
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(id);
@@ -179,7 +223,7 @@ export function useSchreibzeile({
   };
 
   const changeZeit = (text: string) => {
-    if (unterwegs.current) return;
+    if (id && unterwegs.current.has(id)) return;
     setZeitRoh({ id, text });
     const deutung = deute(text);
     const isJetzt = /^\s*(j|jetzt)?\s*$/i.test(text);
@@ -207,8 +251,15 @@ export function useSchreibzeile({
 
   const halt = (feld: SchreibFeld, text: string) => setPruefung({ feld, text });
 
+  /** Holt `ziel` in die Zeile. Ein leerer Entwurf, der dort stand, entfällt. */
+  const show = (ziel: string) => {
+    const { id: hier, isLeer } = jetzt.current;
+    entwuerfe.aktivenSetzen(ziel);
+    if (hier && hier !== ziel && isLeer) void entwuerfe.entwurfSchliessen(hier);
+  };
+
   const submit = async () => {
-    if (!id || unterwegs.current) return;
+    if (!id || unterwegs.current.has(id)) return;
     dismissQuittung?.();
     const zeitDeutung = isZeitOffen ? deute(zeitRoh.text) : null;
     const stop = checkEintrag({
@@ -220,8 +271,10 @@ export function useSchreibzeile({
     });
     switch (stop?.art) {
       case 'leer':
-        // Gleich nach einem Eintrag gilt der Druck der Quittung.
-        return dismissQuittung ? focus('text') : halt('text', 'Text fehlt');
+        // Gleich nach einem Eintrag gilt der Druck der Quittung, oder dem, der noch hinausgeht.
+        return dismissQuittung || unterwegs.current.size > 0
+          ? focus('text')
+          : halt('text', 'Text fehlt');
       case 'zeit':
         setZeitRoh(null);
         return change({ inhalt: stop.rest, metadaten: { ereigniszeit: stop.zeitpunkt } });
@@ -250,59 +303,128 @@ export function useSchreibzeile({
       !isModulGesperrt('meldungen') &&
       darfImEinsatzErfassen(einsatz, 'meldungen') &&
       auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
-    const jetztIso = serverJetzt().toISOString();
+    // Die Zeit gilt ab dem Druck, auch wenn der Eintrag hinter einem anderen wartet.
+    const neu = {
+      ...baueEintrag({
+        inhalt: inhalt.trim(),
+        typ,
+        metadaten: wirksam,
+        jetztIso: serverJetzt().toISOString(),
+      }),
+      client_id: id,
+      in_meldungseingang: inMeldungseingang,
+    };
+    const gesendet = werte;
     // Strg+Enter sendet auch aus „Von“, ohne es zu verlassen.
     learnSeite();
-    unterwegs.current = true;
-    setIsUnterwegs(true);
+    unterwegs.current.add(id);
+    setZahlUnterwegs(unterwegs.current.size);
     setPruefung(null);
     ablehnungen.forget(id);
-    try {
-      const eintrag = await erfassen({
-        ...baueEintrag({ inhalt: inhalt.trim(), typ, metadaten: wirksam, jetztIso }),
-        client_id: id,
-        in_meldungseingang: inMeldungseingang,
-      });
-      melde({
-        text: eintrag
-          ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`
-          : (await isBeantragt(id))
-            ? 'Beantragt, noch ohne Nummer'
-            : 'Vorgemerkt, noch nicht gesendet',
-      });
-      setZeitRoh(null);
-      ungewoehnlich.zuruecksetzen();
-      // Erst der leere: Die Zeile spränge sonst auf einen anderen Entwurf des ETB.
-      entwuerfe.neuerEntwurf();
-      void entwuerfe.entwurfSchliessen(id);
-      dateien.verwerfen(id);
-      onEingetragen();
-    } catch (e) {
-      // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
-      const neueId =
-        e instanceof ApiError && e.status === 409 ? await entwuerfe.entwurfNeuAusweisen(id) : null;
-      const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
-      if (neueId) dateien.umhaengen(id, neueId);
-      ablehnungen.remember(neueId ?? id, werte, ablehnung);
-      setAblehnungNr((nr) => nr + 1);
-      if (!felder.current.text) melde({ text: ablehnung, isKurz: true });
-    } finally {
-      unterwegs.current = false;
-      setIsUnterwegs(false);
-    }
+    setZeitRoh(null);
+    ungewoehnlich.zuruecksetzen();
+    // Gleich weiter: Wer zu einem abgelehnten zurückging, schreibt am alten weiter, sonst am leeren.
+    const wartend = ablehnungen.wartend;
+    if (wartend && wartend !== id && entwuerfe.entwuerfe.some((e) => e.id === wartend)) {
+      entwuerfe.aktivenSetzen(wartend);
+      ablehnungen.setWartend(null);
+    } else entwuerfe.neuerEntwurf();
+
+    const vorher = kette.current;
+    const lauf = (async () => {
+      await vorher;
+      try {
+        const eintrag = await erfassen(neu);
+        melde({
+          text: eintrag
+            ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`
+            : (await isBeantragt(id))
+              ? 'Beantragt, noch ohne Nummer'
+              : 'Vorgemerkt, noch nicht gesendet',
+        });
+        void entwuerfe.entwurfSchliessen(id);
+        dateien.verwerfen(id);
+        onEingetragen(!jetzt.current.isLeer);
+      } catch (e) {
+        // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
+        const neueId =
+          e instanceof ApiError && e.status === 409
+            ? await entwuerfe.entwurfNeuAusweisen(id)
+            : null;
+        const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
+        const abgelehnt = neueId ?? id;
+        if (neueId) dateien.umhaengen(id, neueId);
+        ablehnungen.remember(abgelehnt, gesendet, ablehnung);
+        // Steht noch nichts Neues da, kommt er zurück; sonst wartet er, bis jemand ihn zeigt.
+        if (jetzt.current.isMontiert && jetzt.current.isLeer) {
+          show(abgelehnt);
+          setAblehnungNr((nr) => nr + 1);
+        }
+        if (!felder.current.text) melde({ text: ablehnung, isKurz: true });
+      } finally {
+        unterwegs.current.delete(id);
+        setZahlUnterwegs(unterwegs.current.size);
+      }
+    })();
+    kette.current = lauf;
+    await lauf;
   };
 
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
   const zahlDateien = (id && dateien.je[id]?.length) || 0;
-  const stand: SchreibStand = grund
-    ? 'abgelehnt'
-    : inhalt.trim()
-      ? 'text'
-      : istLeer(werte) && zahlDateien === 0
-        ? 'leer'
-        : 'begonnen';
+  const isLeer = istLeer(werte) && zahlDateien === 0;
+  useLayoutEffect(() => {
+    jetzt.current = { id, isLeer, isMontiert: true };
+  });
+  useEffect(
+    () => () => {
+      jetzt.current.isMontiert = false;
+    },
+    [],
+  );
+
+  // Abgelehnt, während hier schon der nächste stand: Er wartet neben der Zeile.
+  const verdeckt = entwuerfe.entwuerfe
+    .filter((e) => e.id !== id)
+    .map((e) => ({ id: e.id, grund: ablehnungen.findGrund(e.id, zuWerte(e)) }))
+    .find((a): a is { id: string; grund: string } => a.grund !== null);
+  const wartend =
+    ablehnungen.wartend !== null &&
+    ablehnungen.wartend !== id &&
+    entwuerfe.entwuerfe.some((e) => e.id === ablehnungen.wartend)
+      ? ablehnungen.wartend
+      : null;
+  const verweise: Verweis[] = [];
+  if (verdeckt)
+    verweise.push({
+      text: verdeckt.grund.replace(/^Nicht eingetragen/, 'Vorheriger Eintrag nicht eingetragen'),
+      isFehler: true,
+      onZeigen: () => {
+        // Was hier begonnen ist, wartet; ein leerer Entwurf entfällt.
+        if (id && !isLeer) ablehnungen.setWartend(id);
+        show(verdeckt.id);
+      },
+    });
+  if (wartend)
+    verweise.push({
+      text: 'Begonnener Eintrag wartet',
+      isFehler: false,
+      onZeigen: () => {
+        ablehnungen.setWartend(null);
+        show(wartend);
+      },
+    });
+
+  const stand: SchreibStand =
+    grund || verdeckt
+      ? 'abgelehnt'
+      : inhalt.trim()
+        ? 'text'
+        : isLeer && !verdeckt
+          ? 'leer'
+          : 'begonnen';
 
   return {
     isGeladen: entwurf !== undefined,
@@ -319,9 +441,10 @@ export function useSchreibzeile({
       isEntschieden: rufname.entschieden ?? rufname.geladen,
       bearbeitet,
     }),
-    isUnterwegs,
     fehler,
+    verweise,
     hinweise: [
+      isUnterwegs && isLangsam && 'Wird gespeichert',
       nachtrag !== null && `Nachtrag, ${relativ(nachtrag, 'vor')}`,
       ungewoehnlich.grund && `Zeit ${ungewoehnlich.grund}`,
       describeWeitere({ metadaten, nurProtokollieren }),

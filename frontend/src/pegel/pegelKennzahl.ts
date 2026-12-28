@@ -32,6 +32,9 @@ const PEGEL_VERALTET_MS = 60 * 60_000;
 
 export const KEIN_PEGEL = 'kein Pegel festgelegt';
 export const PEGEL_STAND_UNBEKANNT = 'Stand unbekannt';
+
+/** Der Server läuft ohne Internet (LLH-2680): keine Messung, und das ist kein Ausfall. */
+export const PEGEL_ABGESCHALTET = 'Auf diesem Server abgeschaltet';
 const TREND_UNBEKANNT = 'Trend unbekannt';
 export const VERALTET = 'veraltet';
 
@@ -184,6 +187,19 @@ export function pegelZeile(
     prognose: prognoseTeil(p, jetzt, konv)[0] ?? null,
   };
   const m = leitmessung(p, jetzt);
+  if (!m && p.abgeschaltet) {
+    // Ohne Internet (LLH-2680): wie ein Ausfall ohne Wert, aber ohne Achtung.
+    return {
+      ...kopf,
+      fall: 'ausfall',
+      wert: '—',
+      trend: null,
+      richtung: null,
+      stand: PEGEL_ABGESCHALTET,
+      veraltet: false,
+      ton: 'neutral',
+    };
+  }
   if (!m) {
     return {
       ...kopf,
@@ -250,12 +266,14 @@ export function pegelKennzahl(
 }
 
 /**
- * Form der kurzen Notiz, solange der Pegel lädt (LLH-2085, Ziffern als `0` wie bei
- * `metaPlatzhalter`). Der Überblick hält damit ihre Stelle im Seitenkopf, sonst bräche der Kopf
- * beim Eintreffen um. Die veraltete Form „Pegel 6,84 m veraltet“ ist nicht breiter (LLH-2102),
- * gemessen in `e2e/pegel-pruefliste.spec.ts`.
+ * Breiteste Form der kurzen Notiz (Ziffern als `0` wie bei `metaPlatzhalter`): zweistellige Meter
+ * und das längste Trendwort. Der Überblick hält ihren Platz im Seitenkopf, solange der Pegel lädt
+ * (LLH-2085), und danach (LLH-2684): Eine Notiz, die schmaler oder breiter ankam als der frühere
+ * Platzhalter „Pegel 0,00 m steigend“, ließ den Kopf an der Umbruchkante springen („veraltet“ und
+ * „fallend“ zogen ihn zusammen, „gleichbleibend“ und „Stand unbekannt“ brachen ihn um). Jede Form
+ * von {@link pegelNotizKurz} ist höchstens so lang, gemessen in `e2e/pegel-pruefliste.spec.ts`.
  */
-export const PEGEL_NOTIZ_PLATZHALTER = 'Pegel 0,00 m steigend';
+export const PEGEL_NOTIZ_RESERVE = 'Pegel 00,00 m gleichbleibend';
 
 /**
  * Kurze Notiz für die Warnstufen-Kennzahl des Überblicks: „Pegel 6,84 m steigend". Ohne Pegel
@@ -264,7 +282,7 @@ export const PEGEL_NOTIZ_PLATZHALTER = 'Pegel 0,00 m steigend';
  *
  * Veraltet steht es an der Stelle des Trends („Pegel 6,84 m veraltet", LLH-2102): Der Trend
  * einer Messung von vor über einer Stunde sagt nichts über jetzt, und die Notiz bleibt so nie
- * breiter als {@link PEGEL_NOTIZ_PLATZHALTER}. Mit angehängtem „· veraltet" brach der Kopf bei
+ * breiter als {@link PEGEL_NOTIZ_RESERVE}. Mit angehängtem „· veraltet" brach der Kopf bei
  * 768 px beim Eintreffen um. Trend und Stand des veralteten Pegels zeigen Lagebild und „Wetter &
  * Pegel". Rein.
  */
@@ -272,7 +290,7 @@ export function pegelNotizKurz(pegel: readonly PegelAnzeige[], jetzt: number): s
   const leit = pegel[0];
   if (!leit) return null;
   const m = leitmessung(leit, jetzt);
-  if (!m) return `Pegel: ${PEGEL_STAND_UNBEKANNT}`;
+  if (!m) return `Pegel: ${leit.abgeschaltet ? 'abgeschaltet' : PEGEL_STAND_UNBEKANNT}`;
   const zusatz = m.veraltet ? VERALTET : trendRichtung(m.trend);
   return `Pegel ${m.meter} m${zusatz ? ` ${zusatz}` : ''}`;
 }

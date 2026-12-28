@@ -24,7 +24,6 @@ import { isNichtGeladen, isStandVeraltet } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   EinsatzAnzeige,
-  GeraetAnzeige,
   LagemonitorAnzeige,
   LagemonitorKachel,
   LagemonitorSanitaetsdienst,
@@ -682,7 +681,7 @@ function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
                 Neu laden
               </button>
             </div>
-            <div role="group" aria-label="Darstellung" style={{ display: 'flex', gap: 16 }}>
+            <div role="group" aria-label="Licht" style={{ display: 'flex', gap: 16 }}>
               {DARSTELLUNG_OPTIONEN.map((m) => (
                 <button
                   key={m.wert}
@@ -731,21 +730,26 @@ const VERBINDUNG_TEXT = {
 } as const;
 
 function Statusleiste({
-  geraet,
+  bezeichnung,
   einsatz,
   einsatzUnbekannt,
   einsatzName,
   standMs,
   jetzt,
   onMenue,
+  aktionen,
 }: {
-  geraet: GeraetAnzeige;
+  /** Gerät, bzw. „Wand“ (LLH-2730). */
+  bezeichnung: string;
   einsatz: EinsatzAnzeige | undefined;
   einsatzUnbekannt: boolean;
   einsatzName: string | undefined;
   standMs: number;
   jetzt: number;
-  onMenue: () => void;
+  /** Nach 3 s Drücken: das Gerätemenü. Die Wand hat keins. */
+  onMenue?: () => void;
+  /** Tasten am Ende der Leiste (Wand: „Vollbild“, „Wand schließen“). */
+  aktionen?: ReactNode;
 }) {
   const { rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -756,7 +760,7 @@ function Statusleiste({
   const loslassen = () => window.clearTimeout(druck.current);
   const druecken = () => {
     loslassen();
-    druck.current = window.setTimeout(onMenue, LANG_DRUECKEN_MS);
+    if (onMenue) druck.current = window.setTimeout(onMenue, LANG_DRUECKEN_MS);
   };
   useEffect(() => loslassen, []);
   const veraltet = istVeraltet(standMs, jetzt);
@@ -797,7 +801,7 @@ function Statusleiste({
       >
         {einsatzName ?? 'Lagemonitor'}
       </strong>
-      <span>{geraet.bezeichnung}</span>
+      <span>{bezeichnung}</span>
       <span data-lfh="monitor-verbindung" data-zustand={verbindung}>
         {VERBINDUNG_TEXT[verbindung]}
       </span>
@@ -820,6 +824,7 @@ function Statusleiste({
       <span data-lfh="monitor-uhr" style={{ fontFamily: schrift.zahl }}>
         {formatiereUhr(jetzt, uhrArt)}
       </span>
+      {aktionen}
     </footer>
   );
 }
@@ -925,10 +930,49 @@ function AblaufKachel({
 
 export default function LagemonitorPage() {
   const { geraet } = useAuth();
-  const { rollen } = useRollen();
-  const einsatzId = geraet?.einsatz_id ?? 0;
   const [gestartet, setGestartet] = useState(false);
   const [menueOffen, setMenueOffen] = useState(false);
+  const schliesseMenue = useCallback(() => setMenueOffen(false), []);
+  if (!geraet) return null;
+  return (
+    <LagemonitorFlaeche
+      einsatzId={geraet.einsatz_id}
+      bezeichnung={geraet.bezeichnung}
+      gestartet={gestartet}
+      onStart={() => setGestartet(true)}
+      onMenue={() => setMenueOffen(true)}
+    >
+      {menueOffen && <Geraetemenue onSchliessen={schliesseMenue} />}
+    </LagemonitorFlaeche>
+  );
+}
+
+/**
+ * Die Fläche des Lagemonitors: Kacheln, Karte und Statusleiste aus `situation-monitor`. Der
+ * gekoppelte Monitor (`LagemonitorPage`) und die Wand einer Person (LLH-2730,
+ * `arbeitsplatz/WandPage.tsx`) zeigen dieselbe Fläche aus derselben Antwort; sie unterscheiden sich
+ * nur in der Statusleiste und in dem, was darüber liegt (`children`).
+ */
+export function LagemonitorFlaeche({
+  einsatzId,
+  bezeichnung,
+  gestartet,
+  onStart,
+  onMenue,
+  aktionen,
+  children,
+}: {
+  einsatzId: number;
+  bezeichnung: string;
+  /** „Anzeige starten“ ist gedrückt (oder entfällt, wie an der Wand): Bildschirm bleibt an. */
+  gestartet: boolean;
+  /** Ohne: kein Knopf „Anzeige starten“. */
+  onStart?: () => void;
+  onMenue?: () => void;
+  aktionen?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { rollen } = useRollen();
   // Bildschirm bleibt an (Spec `lagemonitor`): nach „Anzeige starten“; ohne `navigator.wakeLock`
   // steht der Hinweis zum Bildschirmschoner.
   const wach = useBildschirmWach(gestartet);
@@ -939,14 +983,14 @@ export default function LagemonitorPage() {
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
-    enabled: geraet != null,
+    enabled: einsatzId > 0,
     // Ohne Kopf keine Übungsmarke: bis er da ist, nachfragen (LLH-1725, wie die Gerätehülle).
     refetchInterval: (q) => (q.state.data ? false : EINSATZKOPF_REFETCH_MS),
   });
   const lageQuery = useQuery({
     queryKey: einsatzKeys.lagemonitor(einsatzId),
     queryFn: () => ladeLagemonitor(einsatzId),
-    enabled: geraet != null,
+    enabled: einsatzId > 0,
     refetchInterval: ABRUF_TAKT_MS,
     refetchIntervalInBackground: true,
   });
@@ -964,7 +1008,6 @@ export default function LagemonitorPage() {
   const sofortNeu = useAnstieg(aus.has('meldungen') ? undefined : lage?.sofortmeldungen_offen);
   const sk1Neu = useAnstieg(aus.has('betroffene') ? undefined : lage?.betroffene.sk1);
   const ablauf = anstehendeProgrammpunkte(lage?.programm ?? [], dayjs(jetzt), ABLAUF_SICHTBAR);
-  const schliesseMenue = useCallback(() => setMenueOffen(false), []);
   // Livebild der Drohne (LLH-2109): nur mit Block `drohne`, also bei eingeschaltetem Schalter.
   const drohne = lage?.drohne;
   const { konventionen } = useAnzeigeKonventionen();
@@ -972,7 +1015,6 @@ export default function LagemonitorPage() {
   const nebenspalte = !aus.has('meldungen') || ablauf.length > 0;
   const livebildFlex = nebenspalte ? `0 0 ${LIVEBILD_BREITE_PX}px` : '1 1 0';
 
-  if (!geraet) return null;
   const einsatzort =
     einsatz?.einsatzort_lat != null && einsatz?.einsatzort_lon != null
       ? { lat: einsatz.einsatzort_lat, lon: einsatz.einsatzort_lon }
@@ -1167,15 +1209,16 @@ export default function LagemonitorPage() {
         </div>
       )}
       <Statusleiste
-        geraet={geraet}
+        bezeichnung={bezeichnung}
         einsatz={einsatz}
         einsatzUnbekannt={isNichtGeladen(einsatzQuery) && !einsatz}
         einsatzName={einsatz?.bezeichnung}
         standMs={aufServeruhr(lageQuery.dataUpdatedAt, versatz)}
         jetzt={jetzt}
-        onMenue={() => setMenueOffen(true)}
+        onMenue={onMenue}
+        aktionen={aktionen}
       />
-      {!gestartet && (
+      {!gestartet && onStart && (
         <div
           style={{
             position: 'fixed',
@@ -1190,7 +1233,7 @@ export default function LagemonitorPage() {
             type="button"
             onClick={() => {
               void document.documentElement.requestFullscreen?.().catch(() => undefined);
-              setGestartet(true);
+              onStart();
             }}
             style={{
               fontSize: grossMass(GROSS_BEZUG.titel),
@@ -1207,7 +1250,7 @@ export default function LagemonitorPage() {
           </button>
         </div>
       )}
-      {menueOffen && <Geraetemenue onSchliessen={schliesseMenue} />}
+      {children}
     </div>
   );
 }

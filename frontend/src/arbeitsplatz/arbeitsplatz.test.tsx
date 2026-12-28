@@ -118,6 +118,18 @@ describe('Einsatz folgt (LLH-2727)', () => {
     expect(ort('links')).toBe('/einsaetze/9/etb');
   });
 
+  it('die Wand folgt und bleibt Wand (LLH-2730)', async () => {
+    render(<Fenster id="links" start="/einsaetze/5/etb" />);
+    render(<Fenster id="wand" start="/einsaetze/5/wand" />);
+    await waitFor(() => expect(andere('links')).not.toBe(''));
+
+    await geheZu('links', '/einsaetze/9/etb');
+    await waitFor(() => expect(ort('wand')).toBe('/einsaetze/9/wand'));
+    // Der gefolgte Wechsel der Wand zieht niemanden nach.
+    await ruhe();
+    expect(ort('links')).toBe('/einsaetze/9/etb');
+  });
+
   it('folgt auch aus der Einsatzliste heraus', async () => {
     render(<Fenster id="links" start="/einsaetze" />);
     render(<Fenster id="rechts" start="/einsaetze/5/lagekarte" />);

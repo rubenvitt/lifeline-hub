@@ -178,7 +178,7 @@ for (const breite of [1366, 1024, 390]) {
     // LLH-1337).
     await page.evaluate(() => window.scrollTo(0, 0));
     // Am Handy steht das Benutzermenü im Einsatz in der Navigation (LLH-1728, D3).
-    await waehleAnzeige(page, await benutzermenueAusloeser(page), 'Bediendichte', 'Kompakt');
+    await waehleAnzeige(page, await benutzermenueAusloeser(page), 'Hand', 'Maus');
     if (await page.locator('.ant-drawer-open').count()) await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('data-dichte', 'kompakt');
     await fuelltArbeitsflaeche(page);

@@ -18564,7 +18564,7 @@
       },
       "LagemonitorZeichen": {
         "type": "object",
-        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
+        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
         "required": [
           "id",
           "lat",
@@ -21533,6 +21533,10 @@
           "reihenfolge"
         ],
         "properties": {
+          "abgeschaltet": {
+            "type": "boolean",
+            "description": "Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das\nist kein Ausfall. Fehlt sonst."
+          },
           "gewaesser": {
             "type": [
               "string",
@@ -31860,7 +31864,8 @@
         "enum": [
           "ok",
           "kein_ort",
-          "ausfall"
+          "ausfall",
+          "abgeschaltet"
         ]
       },
       "WetterVerlaufEintrag": {

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { Alert, App, Button, Form } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -77,7 +78,7 @@ export default function PegelPrognoseModal({
   const vorhersage = vorhersageQ.data?.vorhersage;
   const hinweis = vorhersageQ.isLoading ? (
     <Alert type="info" title="PEGELONLINE-Vorhersage wird abgerufen …" />
-  ) : vorhersageQ.isError ? (
+  ) : isNichtGeladen(vorhersageQ) ? (
     <Alert type="warning" showIcon title="PEGELONLINE-Vorhersage nicht erreichbar" />
   ) : vorhersage ? (
     <Alert

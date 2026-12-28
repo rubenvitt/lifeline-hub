@@ -18,6 +18,7 @@ import { ort, Ortsfuehler } from '../test/ortsfuehler';
 import { setzeViewportBreite } from '../test/viewport';
 import { einheitVorlageFixture } from '../test/einheitVorlagen';
 import { einheitVorlageDetailPath, fahrzeugDetailPfad } from './stammdatenDetail';
+import { globalKeys } from '../api/queryKeys';
 
 const admin = adminFixture();
 const nichtAdmin = adminFixture({ system_rolle: 'keiner' });
@@ -484,5 +485,17 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     render(admin);
     expect(await screen.findByText('Material konnte nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Noch kein Material')).toBeNull();
+  });
+
+  it('ein vorgehaltener leerer Katalog bleibt nach einem Verbindungsfehler „Noch kein Material“ (LLH-2674)', async () => {
+    const { client } = render(admin, []);
+    await screen.findByText('Noch kein Material');
+
+    server.use(http.get('/api/material', () => HttpResponse.error()));
+    await client.refetchQueries({ queryKey: globalKeys.materialListe('alle') });
+
+    expect(client.getQueryState(globalKeys.materialListe('alle'))?.status).toBe('error');
+    expect(screen.getByText('Noch kein Material')).toBeInTheDocument();
+    expect(screen.queryByText('Material konnte nicht geladen werden')).toBeNull();
   });
 });

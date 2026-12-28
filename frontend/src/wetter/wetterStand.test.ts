@@ -126,6 +126,12 @@ describe('teilStand', () => {
       art: 'kein_ort',
       stand: null,
     });
+    // Ohne Internet (LLH-2680): ein Zustand ohne Stand, kein „Stand unbekannt“.
+    expect(teilStand({ zustand: 'abgeschaltet' }, 'vorhersage', JETZT, BERLIN)).toEqual({
+      art: 'abgeschaltet',
+      stand: null,
+    });
+    expect(messStand({ zustand: 'abgeschaltet' }, JETZT, BERLIN).art).toBe('abgeschaltet');
   });
 });
 

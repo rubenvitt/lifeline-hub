@@ -20,7 +20,7 @@ const GERAET = {
 } as unknown as GeraetAnzeige;
 
 describe('GeraetAbschnittKarte', () => {
-  it('ein Verbindungsfehler verdrängt die gezeichnete Karte nicht, ein 500 schon', async () => {
+  it('ein Verbindungsfehler verdrängt die gezeichnete Karte nicht, eine Ablehnung schon', async () => {
     server.use(
       meHandler({ ...benutzerFixture({ id: 60 }), geraet: GERAET }),
       http.get('/api/map/config', () =>
@@ -47,9 +47,19 @@ describe('GeraetAbschnittKarte', () => {
     expect(await screen.findByText(/Stand womöglich veraltet/)).toBeInTheDocument();
     expect(karte()).not.toBeNull();
 
+    // Ein Serverfehler lässt sie ebenso stehen (LLH-2673), erst eine Ablehnung nimmt sie weg.
     server.use(
       http.get('/api/incidents/7/sectors', () =>
         HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+      ),
+    );
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.abschnitte(7) }));
+    expect(await screen.findByText(/Server antwortet nicht richtig/)).toBeInTheDocument();
+    expect(karte()).not.toBeNull();
+
+    server.use(
+      http.get('/api/incidents/7/sectors', () =>
+        HttpResponse.json({ error: 'weg' }, { status: 404 }),
       ),
     );
     await act(() => client.refetchQueries({ queryKey: einsatzKeys.abschnitte(7) }));

@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { Route, Routes } from 'react-router';
+import { NeuerRahmenContext } from '../einsatz/neuerRahmen';
 import { renderMitProviders } from '../test/utils';
 import EinsatzEinstellungenPage from './EinsatzEinstellungenPage';
 import EinsatzAllgemein from './einstellungen/EinsatzAllgemein';
@@ -55,8 +56,8 @@ const EINSTELLUNGEN = {
 };
 
 /** Rendert das Layout unter einer Sektionsroute; das Kind ist eine Attrappe für den Outlet. */
-function rendern(route = '/einsaetze/1/einstellungen/allgemein') {
-  return renderMitProviders(
+function rendern(route = '/einsaetze/1/einstellungen/allgemein', isNeuerRahmen = false) {
+  const routen = (
     <Routes>
       <Route path="/einsaetze/:id/einstellungen" element={<EinsatzEinstellungenPage />}>
         <Route path="allgemein" element={<div>Sektionsinhalt Allgemein</div>} />
@@ -64,9 +65,16 @@ function rendern(route = '/einsaetze/1/einstellungen/allgemein') {
         <Route path="aufbewahrung" element={<div>Sektionsinhalt Aufbewahrung</div>} />
         <Route path="module" element={<div>Sektionsinhalt Module</div>} />
         <Route path="pegel" element={<div>Sektionsinhalt Pegel</div>} />
-        <Route path="anzeige" element={<div>Sektionsinhalt Anzeige</div>} />
+        <Route path="anzeige" element={<div>Sektionsinhalt Umstände</div>} />
       </Route>
-    </Routes>,
+    </Routes>
+  );
+  return renderMitProviders(
+    isNeuerRahmen ? (
+      <NeuerRahmenContext value={{ gerippe: () => null }}>{routen}</NeuerRahmenContext>
+    ) : (
+      routen
+    ),
     { route },
   );
 }
@@ -145,15 +153,25 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
     expect(container.querySelector('[data-lfh="seiten-beschreibung"]')).toBeNull();
   });
 
-  it('führt „Anzeige“ als letzten Reiter, „Allgemein“ bleibt der erste (LLH-1730)', async () => {
+  it('führt „Umstände“ als letzten Reiter, „Allgemein“ bleibt der erste (LLH-1730)', async () => {
     rendern();
 
     const reiter = await screen.findAllByRole('tab');
     expect(reiter[0]).toHaveAccessibleName('Allgemein');
-    expect(reiter[reiter.length - 1]).toHaveAccessibleName('Anzeige');
+    expect(reiter[reiter.length - 1]).toHaveAccessibleName('Umstände');
   });
 
-  it('nennt im Reiter „Anzeige“ keine „Nur Ansicht“ — die Wahl gilt dem Gerät (LLH-1730)', async () => {
+  it('im neuen Rahmen ohne Reiter „Umstände“, seine Adresse führt auf „Allgemein“ (LLH-2688)', async () => {
+    rendern('/einsaetze/1/einstellungen/anzeige', true);
+
+    await screen.findByText('Sektionsinhalt Allgemein');
+    expect(screen.queryByText('Sektionsinhalt Umstände')).toBeNull();
+    const reiter = screen.getAllByRole('tab');
+    expect(reiter.map((r) => r.textContent)).not.toContain('Umstände');
+    expect(reiter[reiter.length - 1]).toHaveAccessibleName('Speicher');
+  });
+
+  it('nennt im Reiter „Umstände“ keine „Nur Ansicht“ — die Wahl gilt dem Gerät (LLH-1730)', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       id: 1,
       bezeichnung: 'Lage',
@@ -164,7 +182,7 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
 
     const { container } = rendern('/einsaetze/1/einstellungen/anzeige');
 
-    await screen.findByText('Sektionsinhalt Anzeige');
+    await screen.findByText('Sektionsinhalt Umstände');
     expect(container.querySelector('[data-lfh="rechte-hinweis"]')).toBeNull();
   });
 

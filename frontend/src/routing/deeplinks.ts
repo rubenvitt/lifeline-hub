@@ -103,6 +103,20 @@ export function einsatzPfad(
 }
 
 /**
+ * Die Wand (LLH-2730, Epic LLH-2726): die Fläche des Lagemonitors in einem Fenster ohne Rahmen für
+ * den Fernseher am Arbeitsplatz (`arbeitsplatz/WandPage.tsx`). Liegt unter `/einsaetze/<id>`,
+ * damit das Fenster als eines im Einsatz gilt und dem Einsatz des Arbeitsplatzes folgt.
+ */
+export function wandPfad(einsatzId: number): string {
+  return `/einsaetze/${einsatzId}/wand`;
+}
+
+/** Steht `pfad` (ohne Suchteil) auf der Wand eines Einsatzes? */
+export function istWandPfad(pfad: string): boolean {
+  return /^\/einsaetze\/\d+\/wand\/?$/.test(pfad);
+}
+
+/**
  * Link-Auftrag „Helfer alarmieren“ (LLH-2580): Der Rahmen des Einsatzes öffnet damit den Dialog
  * „Helfer alarmieren“, wenn man dort Helfer alarmieren darf, und räumt den Parameter weg
  * (`einsatz/HelferAlarmLinkAuftrag.tsx`). Er öffnet nur den Dialog; ausgelöst wird per Klick
@@ -2036,9 +2050,10 @@ export const EINSTELLUNGEN_SEKTIONEN: readonly { key: EinstellungenSektion; labe
   // Belegung der Dateien des Einsatzes (LLH-2459): Ziel des Hinweises „Viel Speicher belegt“;
   // nur lesend, aufgeräumt wird am Ort der Ablage. Vor „Anzeige“, die gerätebezogen zuletzt steht.
   { key: 'speicher', label: 'Speicher' },
-  // Darstellung, Bediendichte, Helligkeit dieses Geräts (LLH-1730): dort, wo man Einstellungen
-  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt.
-  { key: 'anzeige', label: 'Anzeige' },
+  // Licht, Hand, Helligkeit dieses Geräts (LLH-1730, Wörter LLH-2688): dort, wo man Einstellungen
+  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt. Im neuen Rahmen fehlt
+  // der Reiter (`EinsatzEinstellungenPage`), dort stehen sie unter „Umstände“ im Kopf.
+  { key: 'anzeige', label: 'Umstände' },
 ];
 
 /**

@@ -28,7 +28,7 @@ import {
   type AnbindungEingabe,
 } from '../../api/anbindungen';
 import { ANBINDUNG_NAME_MAX } from '../../api/eingabegrenzen';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { globalKeys } from '../../api/queryKeys';
 import type { AnbindungAnzeige, AnbindungCode, Scope } from '../../api/types';
 import { CodeDialog, RechteAuswahl, RechteText, WiderrufDialog } from './AnbindungDialoge';
@@ -196,7 +196,7 @@ export default function Anbindungen() {
       <Paneel titel="Zugänge" meta={listeQ.isSuccess ? zugaenge.length : undefined} koerperPolster>
         {liste == null ? (
           // Ohne Netz angehalten drehte das Rad sonst bis zum nächsten Netz (LLH-2376).
-          listeQ.isError || angehaltenOhneStand(listeQ) ? (
+          isNichtGeladen(listeQ) ? (
             <SeitenFehler
               text="Anbindungen nicht ladbar"
               ursache={listeQ.error}

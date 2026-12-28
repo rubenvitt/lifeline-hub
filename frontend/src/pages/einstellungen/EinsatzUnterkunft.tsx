@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -32,7 +33,7 @@ export default function EinsatzUnterkunft() {
   });
 
   if (daten.laedt || query.isLoading) return <SeitenSkeleton />;
-  if (query.isError || !query.data) {
+  if (isNichtGeladen(query) || !query.data) {
     return (
       <SeitenFehler
         text="Richtwerte nicht ladbar"

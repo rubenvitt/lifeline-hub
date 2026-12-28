@@ -1,5 +1,5 @@
 /**
- * Reiter „Anzeige“ der Einsatz-Einstellungen (LLH-1730, Spec `benutzermenue`, „Anzeige auch in
+ * Reiter „Umstände“ der Einsatz-Einstellungen (LLH-1730, Spec `benutzermenue`, „Anzeige auch in
  * den Einsatz-Einstellungen und im Profil“; `bedien-dichte`, „Handschuh nur auf ausdrückliche
  * Wahl“). Eine Geräteeinstellung: kein Formular, kein Recht, sofort wirksam.
  */
@@ -24,21 +24,21 @@ function zeige() {
 }
 
 describe('EinsatzAnzeige', () => {
-  it('Paneel „Anzeige auf diesem Gerät“ mit Hinweis und den drei Leisten', () => {
+  it('Paneel „Umstände dieses Geräts“ mit Hinweis und den drei Leisten', () => {
     zeige();
-    expect(screen.getByRole('heading', { name: 'Anzeige auf diesem Gerät' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Umstände dieses Geräts' })).toBeInTheDocument();
     expect(
       screen.getByText('Gilt nur auf diesem Gerät, nicht für den Einsatz.'),
     ).toBeInTheDocument();
-    const gruppe = screen.getByRole('group', { name: 'Anzeige' });
-    for (const name of ['Darstellung', 'Bediendichte', 'Helligkeit in %']) {
+    const gruppe = screen.getByRole('group', { name: 'Umstände' });
+    for (const name of ['Licht', 'Hand', 'Helligkeit']) {
       expect(within(gruppe).getByRole('radiogroup', { name })).toBeInTheDocument();
     }
   });
 
   it('„Handschuh“ wirkt sofort und bleibt nach dem Neuladen', async () => {
     zeige();
-    const dichte = within(screen.getByRole('radiogroup', { name: 'Bediendichte' }));
+    const dichte = within(screen.getByRole('radiogroup', { name: 'Hand' }));
     await userEvent.click(dichte.getByRole('radio', { name: 'Handschuh' }));
     expect(document.documentElement.dataset.dichte).toBe('handschuh');
     expect(localStorage.getItem('lifeline-hub.dichte')).toBe('handschuh');

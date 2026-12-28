@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Form, Input, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -59,7 +60,7 @@ export function SkizzenAbschnitt() {
       onUmschalten={() => setOffen((o) => !o)}
       polster={false}
     >
-      {query.isError ? (
+      {isNichtGeladen(query) ? (
         <div style={{ padding: `${token.paddingSM}px ${token.padding}px` }}>
           <Textstufe stufe="textKlein" ton="gedaempft">
             Skizzen nicht geladen

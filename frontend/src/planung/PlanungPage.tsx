@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Alert, Button, Flex, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
@@ -121,7 +122,7 @@ export default function PlanungPage() {
   if (!planung) {
     return (
       <AdminPage titel="Planung" pfad={pfad}>
-        {query.isError ? (
+        {isNichtGeladen(query) ? (
           <SeitenFehler
             text="Planung konnte nicht geladen werden"
             ursache={query.error}

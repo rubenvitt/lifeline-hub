@@ -781,7 +781,8 @@ export const NICHT_LIVE_KEYS = [
  * jeden Abruf ins Zugriffsprotokoll, oder die Antwort ist ein Schnappschuss zum Drucken. Der
  * QueryClient setzt ihnen `meta.manualOnly` und schaltet das selbsttätige Neuladen ab
  * (`api/queryClient.ts`); die Erholung lässt sie aus (`offline/AGENTS.md`, „Erholung nach einem
- * Verbindungsfehler“). Wächter: `api/manualOnly.guard.test.ts` und
+ * Verbindungsfehler“), und nach einer Schwärzung werden sie geleert statt neu geladen
+ * (LLH-2675, `offline/schwaerzungsWaechter.ts`). Wächter: `api/manualOnly.guard.test.ts` und
  * `tests/zugriffsprotokoll_guard.rs`.
  */
 export const MANUAL_ONLY_KEYS = [
