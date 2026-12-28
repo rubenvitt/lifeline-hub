@@ -51,15 +51,15 @@ pub(crate) async fn load_laufende_tx(
 /// Löschen, Entscheidung vom 15.10.2026), ihre Fristen geschlossen; abgelöste bleiben mit ihrem
 /// Vollzug. Plant eine laufende Schicht sie als ablösende, entfällt die Planung mit Hinweis und
 /// ETB ([`drop_planungen_tx`], LLH-1131), bevor ein FK `SET NULL` sie still leeren könnte;
-/// Verweise abgelöster Schichten werden still geleert. Liefert, ob sich die Ablösung geändert
-/// hat, und die Wirkung der entfallenen Planungen.
+/// Verweise anderer Schichten werden still geleert. Das Schichtende nimmt nur die Rücknahme des
+/// Entlassens zurück ([`reopen_nach_aufloesung_tx`]).
 pub async fn release_einheit_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     einheit_id: i64,
     benutzer_id: i64,
     jetzt: &str,
-) -> Result<(bool, Wirkung), AppError> {
+) -> Result<Freigabe, AppError> {
     let wirkung = drop_planungen_tx(
         conn,
         einsatz_id,
@@ -82,15 +82,34 @@ pub async fn release_einheit_tx(
         )
         .await?;
     }
-    let geleert = sqlx::query(
-        "UPDATE einsatz_abloesung SET abloesende_einheit_id = NULL WHERE abloesende_einheit_id = ?",
+    let geleert: Vec<String> = sqlx::query_scalar(
+        "UPDATE einsatz_abloesung SET abloesende_einheit_id = NULL \
+         WHERE abloesende_einheit_id = ? RETURNING status",
     )
     .bind(einheit_id)
-    .execute(&mut *conn)
-    .await?
-    .rows_affected();
-    let geaendert = laufend.is_some() || geleert > 0 || !wirkung.is_empty();
-    Ok((geaendert, wirkung))
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(Freigabe {
+        is_changed: laufend.is_some() || !geleert.is_empty() || !wirkung.is_empty(),
+        is_abloeser_entfernt: !wirkung.is_empty()
+            || geleert
+                .iter()
+                .any(|s| s == AbloesungStatus::Abgeloest.as_str()),
+        wirkung,
+    })
+}
+
+/// Was [`release_einheit_tx`] geändert hat.
+#[derive(Debug, Default)]
+pub struct Freigabe {
+    /// Die Ablösung hat sich überhaupt geändert (Live-Meldung).
+    pub is_changed: bool,
+    /// Die Einheit stand als ablösende an einer laufenden oder abgelösten Schicht und steht dort
+    /// nicht mehr. An einer beendeten zählt das nicht: Läuft sie wieder, kommt ihr Verweis aus der
+    /// Liste der Ablöser zurück.
+    pub is_abloeser_entfernt: bool,
+    /// Die entfallenen Planungen: ETB-Einträge und Hinweise.
+    pub wirkung: Wirkung,
 }
 
 /// Hebt jede Planung auf, mit der eine laufende Schicht `einheit_id` als ablösende Einheit

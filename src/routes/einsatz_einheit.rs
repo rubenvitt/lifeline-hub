@@ -1550,6 +1550,11 @@ pub async fn entlassung_zuruecknehmen(
     for id in &ergebnis.einheiten {
         sse_einheit(&state, einsatz_id, *id);
     }
+    if ergebnis.is_schicht_wieder_offen {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::Abloesung);
+    }
     for (ef_id, r) in &ergebnis.fahrzeuge {
         super::einsatz_fahrzeug::melde_ruecknahme(&state, einsatz_id, *ef_id, r).await;
     }

@@ -336,6 +336,9 @@ nicht wieder ein, die Quittung sagt es vorher. Eine ganze Einheit entlassen (E1)
 `api/einheiten.ts` (`ladeEinheitEntlassung` → `entlasseEinheit` mit der Vorschau als `expected` →
 `nimmEinheitEntlassungZurueck`), die Rückfrage ist `tafel/EinheitEntlassen.tsx` auf Tafel und
 Arbeitsplatz; ihre Folge kommt aus der Vorschau des Servers (ganzer Teilbaum), nie aus der Karte.
+Die Rücknahme öffnet auch die Schichten wieder, die genau dieses Entlassen beendet hat
+(`reopen_nach_aufloesung_tx`), sonst erwartete niemand mehr eine Rückmeldung dieser Einheiten; was
+nicht zurückkommt, nennt der Server in `ausgelassen`.
 Die Quittung zeigt `useUmgliedern().zeigeEntlassung`; der Arbeitsplatz reicht sie über den
 Navigationszustand `TafelRueckkehr` an die Tafel weiter.
 

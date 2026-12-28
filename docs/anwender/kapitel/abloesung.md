@@ -776,6 +776,8 @@ entlassen“ und der Uhrzeit. Wird diese Entlassung in der Kräfte-Zeitachse wie
 die Schicht weiter wie zuvor. Wird ihre Zeit berichtigt, endet die Schicht zur neuen Zeit; das
 Einsatztagebuch hält dazu „läuft wieder“ und „mit der Entlassung beendet“ fest. Wird eine Einheit
 aufgelöst, endet ihre Schicht ebenso („beendet · aufgelöst“); sie bleibt als Nachweis erhalten.
+Nur wer eine ganze Einheit über „Entlassen“ aus dem Einsatz nimmt und das zurücknimmt, bekommt
+auch ihre Schicht zurück.
 
 Endet die Schicht eines Verbands mit seiner Entlassung, laufen seine Untereinheiten nicht mehr in
 ihr mit. Sind sie selbst noch im Einsatz, stehen sie danach unter „Ohne Schicht“.
