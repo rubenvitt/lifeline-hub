@@ -173,7 +173,9 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Verbindungsfehler und ein gestörter Server (500, eigene 503 bei Überlast, 429 …) lassen den Stand
   stehen (LLH-2673, Entscheidung Ruben 28.12.2026). Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
   andere fängt der Rahmen (`einsatz/einsatzStand.guard.test.ts`). Ein Hinweis „Stand womöglich
-  veraltet“ ÜBER den Daten darf an `isError` hängen.
+  veraltet“ ÜBER den Daten darf an `isError` hängen. Auch eine leere Liste ist ein Stand: Sie
+  bleibt nach einem Verbindungsfehler „keine“ mit Stand und „offline“, nie „konnten nicht geladen
+  werden“ (LLH-2674, Wächter `api/nichtGeladen.guard.test.ts`).
 - **Alter Stand bleibt lesbar, täuscht aber nie Ruhe oder Aktualität vor.** Die Alarmzeile zeigt
   seine Einträge weiter und führt die Quelle zugleich als fehlend (`isStandVeraltet`, gescheitert wie
   angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über

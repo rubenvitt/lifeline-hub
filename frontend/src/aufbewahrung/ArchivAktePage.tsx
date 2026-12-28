@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Button, Flex, theme } from 'antd';
 import { EinsatzAnzeigeProvider, OrgAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -389,7 +390,7 @@ function ArchivEtb({ einsatzId }: { einsatzId: number }) {
 
   let inhalt: ReactNode;
   if (abfrage.isLoading) inhalt = <SeitenSkeleton />;
-  else if (abfrage.isError && eintraege.length === 0) {
+  else if (verworfen || isNichtGeladen(abfrage)) {
     inhalt = (
       <SeitenFehler
         text="Einsatztagebuch nicht ladbar"

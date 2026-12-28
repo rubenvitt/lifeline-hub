@@ -7,7 +7,7 @@ import { useZeilenFehler } from '../components/useZeilenFehler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeKarteConfig } from '../api/karte';
 import {
   brecheOfflineDownloadAb,
@@ -428,7 +428,7 @@ export default function OfflineKartenVerwaltung() {
       {/* Wiederholt wird GENAU diese Query, nicht der ganze Karten-Zweig: `invalidiereKarte` zöge
          Karten-Config und Bau-Status mit, die nicht gescheitert sind. */}
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {kartenQuery.isError || angehaltenOhneStand(kartenQuery) ? (
+      {isNichtGeladen(kartenQuery) ? (
         <SeitenFehler
           text="Offline-Karten konnten nicht geladen werden"
           ursache={kartenQuery.error}

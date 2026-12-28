@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Button, Flex, Form, Input, Modal, Typography, theme } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -169,7 +170,7 @@ export default function KategorieFristen({ einsatzId, status, darf }: Props) {
     });
 
   if (query.isLoading) return null;
-  if (query.isError || !query.data) {
+  if (isNichtGeladen(query) || !query.data) {
     return <SpeicherFehler fehler={query.error ?? new Error('nicht ladbar')} />;
   }
 

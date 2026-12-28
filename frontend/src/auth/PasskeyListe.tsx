@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Button, Checkbox, Flex, Modal } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
@@ -80,10 +81,10 @@ export default function PasskeyListe({
   });
 
   const passkeys = abfrage.data ?? [];
-  const zustand = abfrage.isPending
-    ? 'laden'
-    : abfrage.isError
-      ? 'fehler'
+  const zustand = isNichtGeladen(abfrage)
+    ? 'fehler'
+    : abfrage.isPending
+      ? 'laden'
       : passkeys.length === 0
         ? 'leer'
         : 'daten';

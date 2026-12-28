@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useQuery } from '@tanstack/react-query';
 import { listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listEntlassenesPersonal } from '../../api/einsatzPersonal';
@@ -24,7 +25,7 @@ export function useStammPersonal(darf: boolean) {
     queryFn: listeQualifikationen,
     enabled: darf,
   });
-  return { personal: personal.data, katalog: katalog.data, isFehler: personal.isError };
+  return { personal: personal.data, katalog: katalog.data, isFehler: isNichtGeladen(personal) };
 }
 
 /** Was sich dazuholen lässt; die Entlassenen des Einsatzes nimmt der Server so nicht wieder an. */
@@ -57,8 +58,8 @@ export function useStamm(einsatzId: number, darf: StammRechte) {
     },
     /** Was sich nicht laden ließ; die Suche geht trotzdem. */
     fehlt: [
-      (isFehler || entlassene.isError) && 'Personal',
-      (fahrzeuge.isError || weg.isError) && 'Fahrzeuge',
+      (isFehler || isNichtGeladen(entlassene)) && 'Personal',
+      (isNichtGeladen(fahrzeuge) || isNichtGeladen(weg)) && 'Fahrzeuge',
     ].filter((x): x is string => x !== false),
   };
 }

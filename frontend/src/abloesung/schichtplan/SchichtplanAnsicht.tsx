@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { Alert, Button } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -390,7 +391,7 @@ export default function SchichtplanAnsicht({
       ) : undefined,
     header: (
       <>
-        {planQuery.isError && (
+        {isNichtGeladen(planQuery) && (
           <Alert
             type="error"
             showIcon

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Breadcrumb, Checkbox, ConfigProvider, Form, Typography } from 'antd';
 import type { FormInstance } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -217,7 +218,7 @@ function TagAusVorlageInhalt({
   const vorhanden = fenster.filter((f) => f.vorhanden).length;
 
   let inhalt;
-  if (planQuery.isError || verpflegungQuery.isError) {
+  if (isNichtGeladen(planQuery) || isNichtGeladen(verpflegungQuery)) {
     inhalt = (
       <SeitenFehler
         text="Verpflegungsplan nicht geladen"

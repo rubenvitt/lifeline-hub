@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Button, Form, Input, Popconfirm } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -102,10 +103,10 @@ export default function AblaufPaneel({
     <AblaufListe
       punkte={punkte}
       zustand={
-        query.isPending
-          ? 'laden'
-          : query.isError
-            ? 'fehler'
+        isNichtGeladen(query)
+          ? 'fehler'
+          : query.isPending
+            ? 'laden'
             : punkte.length === 0
               ? 'leer'
               : 'daten'

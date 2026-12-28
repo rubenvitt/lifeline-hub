@@ -106,9 +106,9 @@ import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listeFahrzeuge } from '../api/fahrzeuge';
 import {
   abrufZustand,
+  type AbrufZustand,
   angehaltenOhneStand,
   isNichtGeladen,
-  type AbrufZustand,
 } from '../api/abrufZustand';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
@@ -964,7 +964,7 @@ function FuehrungsstellePaneel({
         meta={<PaneelVermerk vermerk={juengsterVermerk(fs?.vermerke, FUEHRUNGSSTELLE_FELDER)} />}
       >
         <PaneelZustand
-          zustand={query.isError || angehalten ? 'fehler' : query.isPending ? 'laden' : 'daten'}
+          zustand={isNichtGeladen(query) ? 'fehler' : query.isPending ? 'laden' : 'daten'}
           titel="Eigene Führungsstelle"
           leerText=""
           onNeuladen={() => void query.refetch()}

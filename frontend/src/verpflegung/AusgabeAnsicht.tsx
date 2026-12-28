@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Alert, Breadcrumb, Button, Collapse, Flex, Form, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
@@ -457,7 +458,7 @@ export default function AusgabeAnsicht() {
       />
     );
 
-  const nichtGeladen = verpflegungQuery.isError || angehalten(verpflegungQuery);
+  const nichtGeladen = isNichtGeladen(verpflegungQuery);
   if (zf == null) {
     return (
       <EinsatzSeite titel="Ausgabe" breadcrumb={ortspfad('Ausgabe')}>
