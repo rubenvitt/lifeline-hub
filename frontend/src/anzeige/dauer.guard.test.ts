@@ -40,7 +40,7 @@ const EINHEIT_IN_JSX = /\{[^{}]+\}\s?(?:min|h)\s*</;
 
 /** Bewertete Treffer, die keine Dauer für Menschen sind: Pfad → Ausschnitt der Zeile. */
 const AUSNAHMEN: Record<string, string[]> = {
-  // Wechselzeit `HH:MM` an den Server (Maschinenformat, `crates/lifeline-fachmodule/src/schichtmodell/mod.rs`).
+  // Wechselzeit `HH:MM` an den Server (Maschinenformat, `crates/lifeline-fuehrung/src/schichtmodell/mod.rs`).
   '/src/abloesung/dauer.ts': [
     "return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`",
   ],

@@ -7,12 +7,12 @@ datum: 2026-11-30
 gilt_fuer:
   - crates/lifeline-einsatz/src/auth/**
   - src/routes/auth.rs
-  - crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
-  - crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/geheimnis.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/liefern.rs
   - src/routes/geraet.rs
   - src/routes/helfer.rs
   - src/routes/instanz.rs
-  - crates/lifeline-fachmodule/src/lagebild_extern/mod.rs
+  - crates/lifeline-fuehrung/src/lagebild_extern/mod.rs
 herleitung:
   - docs/superpowers/specs/2026-07-14-auth-provider-system-design.md
   - openspec/changes/archive/2026-11-09-ca8v0psv-stammdaten-verteilung/design.md
@@ -60,12 +60,12 @@ verbiete 'INSERT INTO session' 'src/routes/**'
 verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
 verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-einsatz/src/auth/provider/mod.rs
 verlange 'check_passkey_pflicht\(&state\.pool, &benutzer\)' src/routes/auth.rs
-verlange 'hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv\(conn\)' crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
+verlange 'hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv\(conn\)' crates/lifeline-fuehrung/src/instanz/stammdaten/liefern.rs
 verlange 'is_passkey_pflichtig\(&state\.pool, &ziel\)' src/routes/benutzer.rs
 verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' crates/lifeline-einsatz/src/auth/notfall.rs
-verlange 'registry::is_aktiviert\(pool, crate::auth::provider::ID_WEBAUTHN\)' crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
+verlange 'registry::is_aktiviert\(pool, crate::auth::provider::ID_WEBAUTHN\)' crates/lifeline-fuehrung/src/instanz/stammdaten/geheimnis.rs
 verlange 'has_passkey_pflichtigen_admin\(pool\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
-verbiete 'rate_limit::(ist_gesperrt|fehlversuch)\(' src/routes/geraet.rs src/routes/helfer.rs src/routes/instanz.rs crates/lifeline-fachmodule/src/lagebild_extern/mod.rs
+verbiete 'rate_limit::(ist_gesperrt|fehlversuch)\(' src/routes/geraet.rs src/routes/helfer.rs src/routes/instanz.rs crates/lifeline-fuehrung/src/lagebild_extern/mod.rs
 verlange 'system_rolle, passwort_wechsel_pflicht\)' crates/lifeline-einsatz/src/auth/bootstrap.rs
 ```
 

@@ -524,10 +524,14 @@ pub async fn bestaetige(state: &AppState, kopplung_id: i64) -> Result<bool, AppE
     state.live.publiziere(einsatz_id, etb_id);
     state.live.publiziere_helfer(einsatz_id, kopplung_id);
     if let Some(pid) = alte_person {
-        crate::ortung::publiziere(state, einsatz_id, crate::ortung::Ortungsziel::Person(pid));
+        crate::ortung::publiziere(
+            &state.live,
+            einsatz_id,
+            crate::ortung::Ortungsziel::Person(pid),
+        );
     }
     if let Some(k) = kraft {
-        crate::personal::status_setzen::sse_personal(state, einsatz_id, k.ep_id);
+        crate::personal::status_setzen::sse_personal(&state.live, einsatz_id, k.ep_id);
         if let Some(eid) = k.einheit_id {
             crate::einheit::status_setzen::sse_einheit(state, einsatz_id, eid);
         }

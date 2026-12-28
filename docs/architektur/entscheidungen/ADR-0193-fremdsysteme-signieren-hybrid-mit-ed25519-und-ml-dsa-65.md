@@ -9,7 +9,7 @@ gilt_fuer:
   - crates/lifeline-fachmodule/src/public_api/**
   - src/routes/anbindungen.rs
   - crates/lifeline-machine-client/**
-  - crates/lifeline-fachmodule/src/instanz/signatur.rs
+  - crates/lifeline-fuehrung/src/instanz/signatur.rs
 ersetzt: ADR-0096
 herleitung:
   - docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md

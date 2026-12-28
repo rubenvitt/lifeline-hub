@@ -1,8 +1,8 @@
 import Foundation
 import HelferKern
 
-// Wire-Typen der Helfer-Routen (crates/lifeline-fachmodule/src/helfer/anmeldung.rs, src/routes/helfer.rs; Routen mit
-// Geräteschlüssel: src/routes/helfer_geraet.rs, crates/lifeline-fachmodule/src/helfer/geraet.rs; generiert in
+// Wire-Typen der Helfer-Routen (crates/lifeline-fuehrung/src/helfer/anmeldung.rs, src/routes/helfer.rs; Routen mit
+// Geräteschlüssel: src/routes/helfer_geraet.rs, crates/lifeline-fuehrung/src/helfer/geraet.rs; generiert in
 // frontend/src/api/types.generated.ts). Die Felder sind die englischen Wire-Namen in camelCase;
 // `Wire.decoder` und `Wire.encoder` übersetzen nach snake_case.
 

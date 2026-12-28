@@ -1,6 +1,5 @@
-//! `erinnerung` über Fach A (LLH-2699, ADR-0204): gibt das Modul aus `lifeline-einsatz` weiter
+//! `erinnerung` über Fach B (LLH-2700, ADR-0204): gibt das Modul aus `lifeline-fuehrung` weiter
 //! (`pub use`) und ergänzt, was Module darüber braucht.
 
-pub use lifeline_einsatz::erinnerung::*;
-pub mod benachrichtigung;
+pub use lifeline_fuehrung::erinnerung::*;
 pub mod scheduler;

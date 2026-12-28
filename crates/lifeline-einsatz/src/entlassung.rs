@@ -248,12 +248,12 @@ mod tests {
     /// Kräfte (`beendet_at IS NULL`, `aufgeloest_at IS NULL`) oder eine Zeile per Primärschlüssel.
     const ALLOWLIST: &[(&str, usize, &str)] = &[
         (
-            "crates/lifeline-fachmodule/src/abloesung/schichtplan/ausgabe/repo.rs",
+            "crates/lifeline-fuehrung/src/abloesung/schichtplan/ausgabe/repo.rs",
             1,
             "Gliederung der Schichtplan-Ausgabe nimmt auch aufgelöste Einheiten: ihre Blöcke stehen noch im Plan (LLH-1557)",
         ),
         (
-            "crates/lifeline-fachmodule/src/abloesung/schichtplan/uebernahme/repo.rs",
+            "crates/lifeline-fuehrung/src/abloesung/schichtplan/uebernahme/repo.rs",
             1,
             "Eigener Bezug `einsatzkraft-<id>` beim Einlesen trifft auch beendete Kräfte, die noch im Plan stehen; sonst kämen sie als neue Helfer zurück (LLH-1557)",
         ),
@@ -283,12 +283,12 @@ mod tests {
             "Planung der Bildung aus einer Vorlage liest auch beendete Personal- und Fahrzeugzeilen, um „entlassen“ (erneut disponieren) von „storniert“ (neu) zu unterscheiden",
         ),
         (
-            "crates/lifeline-fachmodule/src/einheit/repo.rs",
+            "crates/lifeline-fuehrung/src/einheit/repo.rs",
             3,
             "Spurprüfung vor dem echten Löschen zählt jede Personal-, Fahrzeug- und Materialzeile der Einheit",
         ),
         (
-            "crates/lifeline-fachmodule/src/einsatzabschnitt/repo.rs",
+            "crates/lifeline-fuehrung/src/einsatzabschnitt/repo.rs",
             1,
             "Träger des Abschnittsnamens melden auch aufgelöste Einheiten: ihre Liste (`?aufgeloeste`) zeigt den Abschnitt weiter (LLH-1501)",
         ),
@@ -303,7 +303,7 @@ mod tests {
             "Vorprüfung der Sammel-Disposition (Personal und Fahrzeuge) liest auch beendete Zeilen, um „schon disponiert“ von „entlassen“ zu unterscheiden",
         ),
         (
-            "crates/lifeline-fachmodule/src/lagebericht/aussen.rs",
+            "crates/lifeline-fuehrung/src/lagebericht/aussen.rs",
             1,
             "Namenswarnung vor der Freigabe der Zusammenfassung prüft jede Kraft des Einsatzes, auch entlassene: ihr Name gehört ebenso wenig nach außen (LLH-2334)",
         ),
@@ -323,7 +323,7 @@ mod tests {
             "Abschluss des Einsatzes leert die Einwurf-Position jedes Fahrzeugs des Einsatzes, auch eines schon entlassenen: nach dem Ende bleibt keine Position der Quelle `einwurf` stehen (LLH-2091, ADR-0103)",
         ),
         (
-            "crates/lifeline-fachmodule/src/personal/disposition_repo.rs",
+            "crates/lifeline-fuehrung/src/personal/disposition_repo.rs",
             1,
             "Disponieren einer Stamm-Person sucht ihre Zeile auch beendet, um sie wieder aufzunehmen",
         ),

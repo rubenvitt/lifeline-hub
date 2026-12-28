@@ -4,7 +4,7 @@ titel: Eine Erklärung, die das Gegenüber ablehnen würde, lehnt der Sender ab,
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/**
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/**
   - src/routes/fuehrung.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-a13nxa2k-notuebernahme-erklaerung-begrenzen/design.md
@@ -32,10 +32,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub fn erklaerung_text' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
-verlange 'pub\(super\) const ERKLAERUNG_MAX' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
-verlange 'unterzeichner: crate::auth::truncate_anzeigename' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
-verbiete '(^|[^a-z_])e\.to_text\(\)' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs src/routes/fuehrung.rs
+verlange 'pub fn erklaerung_text' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
+verlange 'pub\(super\) const ERKLAERUNG_MAX' crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+verlange 'unterzeichner: crate::auth::truncate_anzeigename' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
+verbiete '(^|[^a-z_])e\.to_text\(\)' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs src/routes/fuehrung.rs
 ```
 
 ## Kontext

@@ -182,7 +182,7 @@ const chat: Lader = async (e, k) => {
   if (e.bezug_typ !== 'chat_nachricht') return null;
   const kanal = zahlAusPfad(await k.pfad, 'kanal');
   if (kanal == null) return null;
-  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`crates/lifeline-fachmodule/src/chat/repo.rs`, absteigend).
+  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`crates/lifeline-fuehrung/src/chat/repo.rs`, absteigend).
   const seite = await listeNachrichten(e.einsatz_id, kanal, { aelter: e.bezug_id + 1 });
   const n = seite.find((x) => x.id === e.bezug_id);
   if (!n) return null;

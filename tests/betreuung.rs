@@ -4,7 +4,7 @@
 //! Schritt, die Rechte (Beobachter, ausgeblendetes Modul, fremde Organisation) und die
 //! Live-Verteilung nur an Leser mit Modulrecht.
 //!
-//! Die Fachlogik der Schreibpfade prüfen `crates/lifeline-fachmodule/src/betreuung/repo/tests.rs`; hier geht es um das,
+//! Die Fachlogik der Schreibpfade prüfen `crates/lifeline-fuehrung/src/betreuung/repo/tests.rs`; hier geht es um das,
 //! was erst die Route leistet: Body-Extraktion, Enum- und Zeit-Parsing, Gates, Live.
 
 use axum::http::StatusCode;

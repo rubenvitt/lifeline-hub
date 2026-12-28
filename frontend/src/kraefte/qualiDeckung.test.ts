@@ -11,7 +11,7 @@ import {
 const katalog = einschluesseAus(datei.katalog);
 
 describe('qualiDeckung (LLH-1553)', () => {
-  // Dieselben Fälle wie `crates/lifeline-fachmodule/src/personal/qualifikation_deckung.rs` (Gleichlauf).
+  // Dieselben Fälle wie `crates/lifeline-fuehrung/src/personal/qualifikation_deckung.rs` (Gleichlauf).
   it.each(datei.faelle.map((f) => [f.name, f] as const))('%s', (_, fall) => {
     expect(offeneAnforderungen(katalog, fall.soll, fall.personen)).toEqual(fall.offen);
   });

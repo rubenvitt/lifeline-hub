@@ -257,7 +257,7 @@ pub async fn bilden(
         sse_fahrzeug(&state, einsatz_id, f.ef_id);
     }
     for (ep_id, _) in &besatzung {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Ein Fahrzeug ohne Einheit verlässt beim Bilden seinen Raum (LLH-1288).
     for br_id in raeume {
@@ -371,7 +371,7 @@ pub(crate) async fn notify_aus_nachforderung(
         super::einsatz_bereitstellungsraum::sse_br(state, einsatz_id, *br_id);
     }
     for ep_id in &ergebnis.personen {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     if !ergebnis.abschnitt_einheit_ids.is_empty() {
         super::einsatz_person::sse_versorgte_personen(
@@ -381,8 +381,14 @@ pub(crate) async fn notify_aus_nachforderung(
         )
         .await;
     }
-    super::abloesung::publish_kopplung(state, einsatz_id, &ergebnis.abloesung, &ergebnis.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &ergebnis.abloesung,
+        &ergebnis.hinweise,
+    )
+    .await;
 }
 
 /// POST /api/incidents/{id}/units/{eid}/annul-takeover — eine Fehlübernahme aus einer
@@ -668,7 +674,7 @@ pub async fn aus_vorlage_bilden(
         sse_fahrzeug(&state, einsatz_id, *alt);
     }
     for p in &gebildet.personal {
-        sse_personal(&state, einsatz_id, p.id);
+        sse_personal(&state.live, einsatz_id, p.id);
     }
     for em in &gebildet.material {
         super::einsatz_material::sse_material(&state, einsatz_id, *em);
@@ -1296,7 +1302,7 @@ pub async fn abweisen(
     for (ef_id, _, e) in &ergebnis.entlassen {
         sse_fahrzeug(&state, einsatz_id, *ef_id);
         for ep_id in &e.besatzung {
-            sse_personal(&state, einsatz_id, *ep_id);
+            sse_personal(&state.live, einsatz_id, *ep_id);
         }
         for em_id in &e.material {
             sse_material(&state, einsatz_id, *em_id);
@@ -1365,7 +1371,7 @@ async fn notify_aufgeloest(
         sse_einheit(state, einsatz_id, *kind);
     }
     for ep_id in &ergebnis.personal {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     for ef_id in &ergebnis.fahrzeuge {
         sse_fahrzeug(state, einsatz_id, *ef_id);
@@ -1391,7 +1397,8 @@ async fn notify_aufgeloest(
         super::helfer::melde_helfer_ende(state, einsatz_id, g.kopplung_id).await;
     }
     super::abloesung::publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &ergebnis.abloesung_wirkung.etb,
         &ergebnis.abloesung_wirkung.anlaesse,
@@ -1665,7 +1672,7 @@ pub async fn personal_zuordnen(
         for e in einheiten {
             sse_einheit(&state, einsatz_id, e);
         }
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1701,7 +1708,7 @@ pub async fn personal_freigeben(
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_einheit(&state, einsatz_id, eid);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1774,7 +1781,7 @@ pub async fn fahrzeug_zuordnen(
         }
         sse_fahrzeug(&state, einsatz_id, ef_id);
         for (ep_id, _) in &zuordnung.besatzung {
-            sse_personal(&state, einsatz_id, *ep_id);
+            sse_personal(&state.live, einsatz_id, *ep_id);
         }
         // Das Detail eines Bereitstellungsraums zeigt die Fahrzeuge seiner Einheiten: der Raum
         // der neuen und der vorigen Einheit (LLH-1095, D7), dazu der Raum, aus dem das Fahrzeug
@@ -2009,10 +2016,16 @@ pub async fn status_zuruecknehmen(
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_einheit(&state, einsatz_id, eid);
     for ep_id in &beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
     Ok(Json(
         einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
     ))

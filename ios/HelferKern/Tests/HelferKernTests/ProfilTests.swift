@@ -3,7 +3,7 @@ import XCTest
 @testable import HelferKern
 
 /// Profilprüfung (Spec Helfer-App eigenes Handy, „Die Helfer-App“, „Profil“): Grenzen und Sätze
-/// wie `check_profil` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`; die Fälle selbst stehen in
+/// wie `check_profil` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`; die Fälle selbst stehen in
 /// `helfer-profil.json`. Gegenstück `ProfilTest.kt` in `android/helferkern`.
 final class ProfilTests: XCTestCase {
     func fehler(_ profil: Profil, file: StaticString = #filePath, line: UInt = #line) -> (Profilfeld, String)? {

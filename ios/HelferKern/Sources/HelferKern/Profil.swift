@@ -1,6 +1,6 @@
 /// Profil der Kraft (Spec Helfer-App eigenes Handy, „Begriffe“ und „Ablauf: eigenes Handy“,
 /// Schritt 3): liegt nur auf dem Handy und geht mit jeder Anmeldung an die Einsatzleitung.
-/// `pruefe()` prüft wie der Server (`check_profil` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`; gemeinsame Fälle
+/// `pruefe()` prüft wie der Server (`check_profil` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`; gemeinsame Fälle
 /// `src-tauri/faelle/helfer-profil.json`; Gegenstück `Profil` in `android/helferkern`).
 ///
 /// Alles läuft über Unicode-Skalarwerte (`unicodeScalars`), nie über `Character`: der Server zählt
@@ -94,7 +94,7 @@ public enum Profilfeld: String, Equatable, Sendable, CaseIterable {
     public var wire: String { rawValue }
 }
 
-/// Grenzen wie der Server (`crates/lifeline-fachmodule/src/helfer/anmeldung.rs`); Längen in Unicode-Skalarwerten.
+/// Grenzen wie der Server (`crates/lifeline-fuehrung/src/helfer/anmeldung.rs`); Längen in Unicode-Skalarwerten.
 public enum Profilgrenzen {
     public static let nameMax = 60
     public static let qualifikationenMax = 10
@@ -152,7 +152,7 @@ func istUnzulaessig(_ zeichen: Unicode.Scalar) -> Bool {
     return unzulaessig.contains { $0.contains(zeichen.value) }
 }
 
-/// Die Bereiche aus `is_unzulaessig` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`, in derselben Reihenfolge.
+/// Die Bereiche aus `is_unzulaessig` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`, in derselben Reihenfolge.
 private let unzulaessig: [ClosedRange<UInt32>] = [
     // Formatzeichen (Cf)
     0x00AD...0x00AD,

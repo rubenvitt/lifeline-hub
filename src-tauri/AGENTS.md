@@ -67,7 +67,7 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   Kerne `ios/HelferKern` und `android/helferkern` lesen sie, die Desktop-Hülle hat keine Helfer-App;
   `bereiche.sh` ordnet sie nur iOS und Android zu. Ausnahme `kalender.json` (LLH-2127): die Kerne
   `ios/LifelineKern` und `android/kern` lesen sie, dazu der Backend-Test in
-  `crates/lifeline-fachmodule/src/lagebesprechung/ics.rs`, nicht die Desktop-Hülle; `bereiche.sh` ordnet sie wie die übrigen
+  `crates/lifeline-fuehrung/src/lagebesprechung/ics.rs`, nicht die Desktop-Hülle; `bereiche.sh` ordnet sie wie die übrigen
   allen drei Prüfungen zu (`rust` umfasst das Backend). Ausnahme `freigaben.json` (LLH-2207,
   Freigaben je Server): nur die Kerne `ios/LifelineKern` und `android/kern` lesen sie, die
   Desktop-Hülle gibt Rechte nicht je Server frei; `bereiche.sh` ordnet sie nur iOS und Android

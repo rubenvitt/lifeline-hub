@@ -16,8 +16,8 @@ Am 11.11.2026 hat Ruben D2 bis D4 und D9 entschieden; für D1 hat er die Richtun
 
 ## Ausgangslage im Code
 
-**Anmeldung für Maschinen** gibt es nur für Instanzen (`crates/lifeline-fachmodule/src/instanz/signatur.rs`,
-`crates/lifeline-fachmodule/src/instanz/extractor.rs`). Für Fremdsysteme lässt sie sich nicht unmittelbar übernehmen:
+**Anmeldung für Maschinen** gibt es nur für Instanzen (`crates/lifeline-fuehrung/src/instanz/signatur.rs`,
+`crates/lifeline-fuehrung/src/instanz/extractor.rs`). Für Fremdsysteme lässt sie sich nicht unmittelbar übernehmen:
 
 - Die `typ`-Werte heißen `lifeline-instanz…`.
 - `pv` ist an das Kopplungsprotokoll gebunden.
@@ -35,7 +35,7 @@ Weitere Befunde:
 - **Zwei Lesewege von außen nutzen Bearer:**
   - `GET /api/lagemonitor/v1/lage` mit `llh_lm_…` (`src/lagemonitor_zugang/mod.rs`): ohne Ablauf
     und ohne Drosselung.
-  - `GET /api/extern/v1/lagebild` mit `llh_lb_…` (`crates/lifeline-fachmodule/src/lagebild_extern/mod.rs`): ein Link für
+  - `GET /api/extern/v1/lagebild` mit `llh_lb_…` (`crates/lifeline-fuehrung/src/lagebild_extern/mod.rs`): ein Link für
     Menschen im Browser, mit Ablauf und IP-Sperre.
 - **OpenAPI** (`src/api_doc.rs`) kennt nur `components/schemas` (LFH-120). Kein Handler trägt
   `#[utoipa::path]`, `frontend/src/api/openapi.json` enthält `"paths": {}`.
@@ -129,7 +129,7 @@ Geprüft wird in einem Extractor nach `FromRequest`, weil `bh` den Body braucht.
    Er bekommt einen Einmal-Code mit 16 Zeichen, 15 Minuten gültig, nur einmal einlösbar.
 2. Das Fremdsystem erzeugt sein Ed25519-Paar und löst den Code mit `POST /api/v1/zugang/redeem`
    ein. Es schickt den Suchwert, seinen öffentlichen Schlüssel (JWK) und einen Prüfwert über
-   beides. Die Ableitung entspricht `crates/lifeline-fachmodule/src/instanz/code.rs`, nur mit eigenem Salt
+   beides. Die Ableitung entspricht `crates/lifeline-fuehrung/src/instanz/code.rs`, nur mit eigenem Salt
    `lifeline-machine-client/1`. Der Code selbst geht nie über die Leitung.
 3. Die Antwort enthält `zugang_id` (= `kid`), die Instanz-UUID (= `aud`), den öffentlichen
    Schlüssel der Instanz und deren Prüfwert. Der Client legt diesen Schlüssel fest ab. Der Admin

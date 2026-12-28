@@ -694,7 +694,7 @@ fn verbotene_aufrufer(wurzel: &std::path::Path) -> Vec<String> {
     let erlaubt = [
         "crates/lifeline-einsatz/src/anhang/repo.rs",
         "crates/lifeline-fachmodule/src/routen_support.rs",
-        "crates/lifeline-fachmodule/src/karte_hintergrundbild/repo.rs",
+        "crates/lifeline-fuehrung/src/karte_hintergrundbild/repo.rs",
         "crates/lifeline-einsatz/src/karte_hintergrundbild/repo.rs",
         "src/routes/karte_hintergrundbild.rs",
     ];

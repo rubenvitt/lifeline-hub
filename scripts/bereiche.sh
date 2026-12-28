@@ -71,7 +71,7 @@ bereiche_von() {
     # Mindest-Zoom der Copernicus-Bilder (`MIN_ZOOM_BACKEND`, fachebenen.test.ts, LLH-2021), dazu
     # Rechtekatalog und Modulschlüssel des Backends (`recht.rs` in schreibrecht.test.ts, `modul.rs`
     # in modulRegistry.test.ts, LLH-2282).
-    crates/lifeline-fachmodule/src/karte/quellen.rs | crates/lifeline-fachmodule/src/karte/copernicus.rs | crates/lifeline-fachmodule/src/drohne/art.rs | crates/lifeline-fachmodule/src/karte/cog.rs | tests/fixtures/verdichtung/* | crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json \
+    crates/lifeline-fachmodule/src/karte/quellen.rs | crates/lifeline-fachmodule/src/karte/copernicus.rs | crates/lifeline-fachmodule/src/drohne/art.rs | crates/lifeline-fachmodule/src/karte/cog.rs | tests/fixtures/verdichtung/* | crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json \
       | tests/fixtures/unterkunft/* | crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json \
       | tests/fixtures/quali_deckung_faelle.json | crates/lifeline-einsatz/src/einsatz/berechtigung.rs \
       | crates/lifeline-einsatz/src/einsatz/recht.rs | crates/lifeline-einsatz/src/einsatz/modul.rs)

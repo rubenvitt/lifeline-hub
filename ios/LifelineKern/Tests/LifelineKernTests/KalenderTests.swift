@@ -56,7 +56,7 @@ final class KalenderTests: XCTestCase {
         }
     }
 
-    /// Was der Server erzeugt, liest der Kern; `crates/lifeline-fachmodule/src/lagebesprechung/ics.rs` hält die Datei fest.
+    /// Was der Server erzeugt, liest der Kern; `crates/lifeline-fuehrung/src/lagebesprechung/ics.rs` hält die Datei fest.
     func testDerServerFallWirdGelesen() throws {
         let fall = try GemeinsameFaelle.load("kalender.json", as: Datei.self).termin
         XCTAssertEqual(IcsTermin.lies(fall.ics), try termin(fall.erwartet), fall.beschreibung)

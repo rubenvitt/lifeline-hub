@@ -132,7 +132,7 @@ Nur die Übernahme selbst und die Befehle am Server zur Admin-Rolle
 ([ADR-0140](entscheidungen/ADR-0140-ein-befehl-am-server-vergibt-die-admin-rolle-und-haelt-sie-gegen-lieferungen-vom-hub.md))
 setzen den Merker `stammdaten_uebernahme`, jeweils für ihre eigene Transaktion.
 Wer eine solche Tabelle neu baut, legt ihre Trigger wieder an; ein Test vergleicht sie mit
-`crates/lifeline-fachmodule/src/instanz/stammdaten/art.rs` ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
+`crates/lifeline-fuehrung/src/instanz/stammdaten/art.rs` ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
 „Instanzkopplung“).
 
 Ebenso sitzen Änderungslog und Schreibschutz gespiegelter Einsätze in Triggern (LLH-1492,
@@ -269,7 +269,7 @@ kann; Sitzungen von vor dem Wechsel schreibt `crates/lifeline-einsatz/src/auth/c
 ([ADR-0180](entscheidungen/ADR-0180-unter-tls-heissen-sitzungs-und-oidc-cookie-host.md)); den `Cookie`-Kopf liest `crates/lifeline-einsatz/src/auth/cookie_kopf.rs` paarweise, ein Paar mit Nicht-ASCII verliert nur sich selbst (LLH-2590). Fehlversuche begrenzt `crates/lifeline-einsatz/src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
 (Gerät und Instanz koppeln, Helfer-Einladung, App-Code, Lagebild-Link) zählen je Weg in einem
 eigenen Zähler (`rate_limit::code`), nie in der Anmeldesperre (AUTH-12). HTTPS kann der
-Server selbst terminieren (`crates/lifeline-fachmodule/src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
+Server selbst terminieren (`crates/lifeline-fuehrung/src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
 selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmenschutz
 (`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
 `no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
@@ -277,7 +277,7 @@ scharf; Verstöße meldet der Browser gedrosselt ins Server-Log, `--csp-nur-beri
 Notausgang ([ADR-0127](entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md);
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Schreibende Browseranfragen
 einer anderen Seite und eingebettete Abrufe von GET-Routen mit Wirkung enden mit 403
-(`crates/lifeline-fachmodule/src/origin_check.rs`, `extract::SameOriginRequest`;
+(`crates/lifeline-fuehrung/src/origin_check.rs`, `extract::SameOriginRequest`;
 [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md),
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Herkunftsprüfung“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
@@ -292,7 +292,7 @@ Sitzung an, sondern weisen jede Anfrage mit einem eigenen Schlüssel aus (Instan
 Ed25519 und ML-DSA-65 nach [ADR-0191](entscheidungen/ADR-0191-signaturen-sind-hybrid-ed25519-und-ml-dsa-65.md), Fremdsysteme ebenso, Altzugänge bis 1.0.0 Ed25519): kompaktes JWS
 mit Wiederholschutz in der DB, Antwort ebenso signiert, Einstieg per Einmal-Code eines Org-Admins
 ([ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md),
-`crates/lifeline-fachmodule/src/instanz/`, [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Instanzkopplung“). Fremdsysteme
+`crates/lifeline-fuehrung/src/instanz/`, [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Instanzkopplung“). Fremdsysteme
 nutzen dasselbe Verfahren mit eigenem Profil (`lifeline-machine+jwt`, Kopf
 `Authorization: Machine`), eigenen Tabellen und festen Scopes je Zugang, nur unter `/api/v1/`
 ([ADR-0193](entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
@@ -314,8 +314,8 @@ letzten vier Zeichen des Fingerabdrucks beim Inhaber erfragt (LLH-1605).
 Eine Direktkopplung zweier Instanzen vor Ort (LLH-1497) vertraut nicht dem Betriebssystem, sondern
 einer signierten Aussage der Gegenstelle über ihr TLS-Zertifikat und pinnt es
 ([ADR-0029](entscheidungen/ADR-0029-eine-direktkopplung-beglaubigt-das-tls-zertifikat-per-signierter-aussage.md),
-`crates/lifeline-fachmodule/src/instanz/zertifikat.rs`). Konten und Stammdaten erkennen zwei Instanzen derselben Quelle an
-ihrer Ursprungskennung `<instanzkennung>/<schlüssel>` (`crates/lifeline-fachmodule/src/instanz/stammdaten/herkunft.rs`,
+`crates/lifeline-fuehrung/src/instanz/zertifikat.rs`). Konten und Stammdaten erkennen zwei Instanzen derselben Quelle an
+ihrer Ursprungskennung `<instanzkennung>/<schlüssel>` (`crates/lifeline-fuehrung/src/instanz/stammdaten/herkunft.rs`,
 Spec `stammdaten-verteilung`); sie erweitert das Vertrauen in eine gekoppelte Instanz nicht.
 
 Gekoppelte ELW bekommen Konten samt Passwort-Hash und TOTP-Geheimnis, damit die Anmeldung ohne
@@ -569,7 +569,7 @@ Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Adapter“.
 
 ## 8.33 Ortung von Fahrzeugen
 
-Positionen von Einsatzfahrzeugen sind personenbezogen. Die Ortung aus dem Einwurf (`crates/lifeline-fachmodule/src/ortung/`,
+Positionen von Einsatzfahrzeugen sind personenbezogen. Die Ortung aus dem Einwurf (`crates/lifeline-fuehrung/src/ortung/`,
 LLH-2091,
 [ADR-0103](entscheidungen/ADR-0103-ortung-uebernimmt-positionen-nur-fuer-gekoppelte-fahrzeuge-laufender-einsaetze.md),
 Design-Doc [`2026-11-24-fjftaovq-fahrzeugortung-design.md`](../superpowers/specs/2026-11-24-fjftaovq-fahrzeugortung-design.md))
@@ -601,7 +601,7 @@ Helfer-App (ADR-0101, Spec
 - **Über den Hub (LLH-2119, [ADR-0109](entscheidungen/ADR-0109-hub-liefert-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md)):** Koordinaten verlassen den Hub nur im Spiegelabgleich, nur für
   Kennungen, die das führende ELW gekoppelt hat und in der Anfrage nennt, nur für eine abgebildete
   Org, einen gültigen Zugang mit `positionen:write` und bei eingeschaltetem Schalter
-  (`crates/lifeline-fachmodule/src/ortung/fern.rs`). Die Kandidatenliste trägt keine Koordinaten, der Hub hält keinen Zustand
+  (`crates/lifeline-fuehrung/src/ortung/fern.rs`). Die Kandidatenliste trägt keine Koordinaten, der Hub hält keinen Zustand
   dazu, und kein Protokoll trägt Kennung, Schlüssel oder Koordinaten. Gibt ein Einsatz die
   Führung ab, enden seine Kopplungen still (`beende_bei_fuehrungsabgabe_tx`, Ablauf 6.6e2). Design-Doc
   [`2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md`](../superpowers/specs/2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md).
@@ -611,7 +611,7 @@ Helfer-App (ADR-0101, Spec
   Einsatz“ muss an beiden ELW an sein, weil über `vor_ort` keine Stammdaten fließen. Geliefert
   wird nur aus dem eigenen Einwurf (`position_letzte`); eine übernommene Position geht nie weiter. Die
   Anfragen des Gegenübers liegen höchstens 30 s im Speicher (`ANFRAGEN_DAUER` in
-  `crates/lifeline-fachmodule/src/ortung/fern.rs`), nie in der Datenbank (Ablauf 6.6e2). Design-Doc
+  `crates/lifeline-fuehrung/src/ortung/fern.rs`), nie in der Datenbank (Ablauf 6.6e2). Design-Doc
   [`2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`](../superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md).
 - **Anwender:** DSFA-Vorlage und Einrichtung im Kapitel [Anbindungen](../anwender/kapitel/anbindungen.md).
 
@@ -649,7 +649,7 @@ LLH-2094; Threema-ID, LLH-2096), geht nur über die Tabelle `ausgang` und den La
   ([ADR-0110](entscheidungen/ADR-0110-ein-pdf-entsteht-am-server-nur-fuer-den-ausgang.md)) und
   auch der Mail anhängt. Ein Fax gilt erst als `zugestellt`, wenn sipgate es auf Nachfrage
   bestätigt; das ETB folgt dem Endstand.
-- **Spiegel und Schwärzung:** `ausgang` ist vom Spiegel ausgenommen (`crates/lifeline-fachmodule/src/instanz/spiegel/art.rs`),
+- **Spiegel und Schwärzung:** `ausgang` ist vom Spiegel ausgenommen (`crates/lifeline-fuehrung/src/instanz/spiegel/art.rs`),
   am Spiegel wird nicht angelegt und nicht zugestellt; die Tabelle steht in der Schwärzung.
 
 Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Ausgang an Menschen“.

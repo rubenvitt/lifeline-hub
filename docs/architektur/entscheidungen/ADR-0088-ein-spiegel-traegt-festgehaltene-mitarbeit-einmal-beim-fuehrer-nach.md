@@ -4,7 +4,7 @@ titel: Ein Spiegel trägt festgehaltene Mitarbeit einmal beim Führer nach, der 
 status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/spiegel/nachtrag.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/nachtrag.rs
   - migrations/0366_mitarbeit_nachtrag.sql
 herleitung:
   - docs/superpowers/specs/2026-11-22-s110uic4-mitarbeit-nachtrag-fuehrer-design.md
@@ -33,9 +33,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'mitarbeit_grenze_stand' 'crates/lifeline-fachmodule/src/instanz/spiegel/nachtrag.rs'
-verlange 'herkunft_kopplung_id' 'crates/lifeline-fachmodule/src/instanz/spiegel/nachtrag.rs'
-verlange 'nachtrag::queue_nachtraege' 'crates/lifeline-fachmodule/src/instanz/repo.rs'
+verlange 'mitarbeit_grenze_stand' 'crates/lifeline-fuehrung/src/instanz/spiegel/nachtrag.rs'
+verlange 'herkunft_kopplung_id' 'crates/lifeline-fuehrung/src/instanz/spiegel/nachtrag.rs'
+verlange 'nachtrag::queue_nachtraege' 'crates/lifeline-fuehrung/src/instanz/repo.rs'
 ```
 
 ## Kontext

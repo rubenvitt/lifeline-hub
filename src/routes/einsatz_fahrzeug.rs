@@ -485,12 +485,18 @@ pub async fn update(
     // Der Fan-out hat die Zeitachse dieser Personen geschrieben; ihre Leser mit nur
     // Personalrecht erreicht weder `fahrzeug` noch `einheit` (LLH-1185).
     for ep_id in &beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Eintreffen oder Entlassung der Einheit hat ihre Schicht berührt (LLH-1128), Alarmierung
     // oder Eintreffen einer geplanten ablösenden Einheit ist ein Hinweis (LLH-1131).
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
     // Vor- und Nachzustand stammen aus der Transaktion: ein wiederholter Patch mit demselben
     // Status meldet nicht noch einmal.
     if StatusKategorie::wird_wieder_verfuegbar(vorher.status_kategorie, nachher.status_kategorie) {
@@ -564,10 +570,11 @@ pub async fn status_zuruecknehmen(
         super::einsatz_einheit::sse_einheit(&state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     super::abloesung::publish_kopplung(
-        &state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &ergebnis.beruehrt.abloesung,
         &ergebnis.beruehrt.hinweise,
@@ -787,7 +794,7 @@ pub(super) async fn melde_entlassen(
         super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.besatzung {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Die Beladung steht jetzt ohne Ort (LLH-1224 D13): Live je Posten.
     for em_id in &ergebnis.material {
@@ -818,7 +825,7 @@ pub(super) async fn melde_ruecknahme(
         super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.besatzung {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     for em_id in &ergebnis.beladung {
         super::einsatz_material::sse_material(state, einsatz_id, *em_id);
@@ -964,7 +971,7 @@ pub async fn besatzung_zuordnen(
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
         sse_fahrzeug(&state, einsatz_id, ef_id);
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1060,7 +1067,7 @@ pub async fn besatzung_uebernehmen(
         sse_fahrzeug(&state, einsatz_id, alt);
     }
     for p in &neu {
-        sse_personal(&state, einsatz_id, p.ep_id);
+        sse_personal(&state.live, einsatz_id, p.ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1095,7 +1102,7 @@ pub async fn besatzung_freigeben(
     })?;
     state.live.publiziere(einsatz_id, etb_id);
     sse_fahrzeug(&state, einsatz_id, ef_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -46,6 +46,7 @@ pub mod kraefte_disposition;
 pub mod lage_zone;
 pub mod lagebild_extern;
 pub mod live;
+pub mod material;
 pub mod meldung;
 pub mod nachforderung;
 pub mod org;

@@ -4,8 +4,8 @@ titel: Ein am Push-Relais gesperrter Hub wird am ELW angezeigt, nicht durch eige
 status: akzeptiert
 datum: 2026-11-23
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/melden.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
+  - crates/lifeline-fuehrung/src/instanz/melden.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs
   - crates/lifeline-einsatz/src/einsatz/repo.rs
   - frontend/src/instanz/IosPushHubBand.tsx
 herleitung:
@@ -30,10 +30,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'ios_push_gesperrt_seit' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
-verlange 'fn sperrzeit_uebernehmen' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
+verlange 'ios_push_gesperrt_seit' 'crates/lifeline-fuehrung/src/instanz/melden.rs'
+verlange 'fn sperrzeit_uebernehmen' 'crates/lifeline-fuehrung/src/instanz/melden.rs'
 verlange 'macro_rules! ios_push_hub_gesperrt_spalte' 'crates/lifeline-einsatz/src/einsatz/repo.rs'
-verlange 'pub async fn sperre_melden' 'crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs'
+verlange 'pub async fn sperre_melden' 'crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs'
 ```
 
 ## Kontext

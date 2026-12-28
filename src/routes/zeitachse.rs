@@ -196,14 +196,20 @@ async fn publiziere(
                 .publiziere_objekt(einsatz_id, LiveEvent::Einheit, "einheit_id", id)
         }
         Kraft::Person(id) => {
-            super::einsatz_personal::sse_personal(state, einsatz_id, id);
+            super::einsatz_personal::sse_personal(&state.live, einsatz_id, id);
         }
     }
     for p in &beruehrt.personen {
-        super::einsatz_personal::sse_personal(state, einsatz_id, *p);
+        super::einsatz_personal::sse_personal(&state.live, einsatz_id, *p);
     }
-    super::abloesung::publish_kopplung(state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
 }
 
 /// Nachtrag und Streichung sind Schreibwege an der Kraft: an einer stornierten Person und an

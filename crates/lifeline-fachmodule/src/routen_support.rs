@@ -131,56 +131,6 @@ fn pruefe_offline_queue_instanz(
     }
 }
 
-/// Toleranz für Uhrenversatz zwischen Erfassungsgerät und Server (LFH-675, design.md D2). Ein
-/// Zeitpunkt, der weiter in der Zukunft liegt, ist für sich unbrauchbar → 400. Gilt für jede
-/// offline vormerkbare Erfassung mit Erfassungszeitpunkt (Betreuung, Eintreffen am
-/// Bereitstellungsraum).
-pub const ZUKUNFT_TOLERANZ_SEKUNDEN: i64 = 60;
-
-/// Meldezeitpunkt: fehlt/leer → `jetzt`, sonst normalisiert (400 bei Unlesbarem) und höchstens
-/// [`ZUKUNFT_TOLERANZ_SEKUNDEN`] nach `jetzt` (sonst 400). Gespeichert wird `min(zeitpunkt,
-/// jetzt)` (LFH-680, design.md D2): die Toleranz fängt Uhrenversatz ab, übernimmt ihn aber
-/// nicht — sonst wäre eine Meldung sofort „aktuell“ und fehlte bis zu 60 s in der Kopfzahl
-/// „jetzt“. `jetzt` ist injiziert, damit die Grenze ohne Uhr prüfbar ist.
-pub fn meldezeitpunkt(
-    eingabe: Option<&str>,
-    jetzt: chrono::DateTime<chrono::Utc>,
-) -> Result<String, AppError> {
-    let zeit = match eingabe.map(str::trim) {
-        Some(s) if !s.is_empty() => crate::etb::normalisiere_zeit(s)?,
-        _ => return Ok(crate::zeit::formatiere_utc(jetzt)),
-    };
-    let t = crate::zeit::parse(&zeit)
-        .ok_or_else(|| AppError::Validation(format!("Ungültiger Zeitpunkt '{zeit}'")))?
-        .and_utc();
-    if (t - jetzt).num_seconds() > ZUKUNFT_TOLERANZ_SEKUNDEN {
-        return Err(AppError::Validation(format!(
-            "Zeitpunkt {zeit} liegt in der Zukunft (Toleranz {ZUKUNFT_TOLERANZ_SEKUNDEN} s)"
-        )));
-    }
-    Ok(crate::zeit::formatiere_utc(t.min(jetzt)))
-}
-
-/// Erfassungszeitpunkt eines medizinischen Eintrags einer Person (Sichtung, Verbleib, Notiz;
-/// Spec `personen-verlauf`, design.md D5): wie [`meldezeitpunkt`], zusätzlich nach unten
-/// gekappt auf `untergrenze`, das Anlegen der Person (`einsatz_person.erfasst_at`). Eine
-/// nachgehende Gerätuhr verliert so keine dokumentierte Sichtung; abgewiesen wird nur die
-/// Zukunft. Ohne Angabe gilt `jetzt`.
-pub fn erfassungszeitpunkt(
-    eingabe: Option<&str>,
-    jetzt: chrono::DateTime<chrono::Utc>,
-    untergrenze: &str,
-) -> Result<String, AppError> {
-    let gekappt = meldezeitpunkt(eingabe, jetzt)?;
-    match (
-        crate::zeit::parse(&gekappt),
-        crate::zeit::parse(untergrenze),
-    ) {
-        (Some(t), Some(grenze)) if t < grenze => Ok(crate::zeit::formatiere(grenze)),
-        _ => Ok(gekappt),
-    }
-}
-
 /// Durchführungszeit einer Maßnahme (Spec `personen-massnahmen`, Entscheidung zu Review D2): wie
 /// [`meldezeitpunkt`] nach oben, aber ohne Kappung auf die Registrierung — ein Tourniquet am
 /// Fundort liegt vor ihr. Bewusst **keine Untergrenze** (LLH-2423): Der Einsatz wird oft später
@@ -193,20 +143,6 @@ pub fn durchfuehrungszeitpunkt(
     jetzt: chrono::DateTime<chrono::Utc>,
 ) -> Result<String, AppError> {
     meldezeitpunkt(eingabe, jetzt)
-}
-
-/// Höchstlänge einer `client_id` — wie bei Meldung und Person (`routes/meldung.rs`).
-pub const CLIENT_ID_MAX: usize = 64;
-
-/// Idempotenzschlüssel der Offline-Queue (LFH-675): getrimmt, leer heißt fehlend, zu lang ist
-/// für sich unbrauchbar → 400.
-pub fn parse_client_id(roh: Option<&str>) -> Result<Option<String>, AppError> {
-    match roh.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(cid) if cid.len() > CLIENT_ID_MAX => Err(AppError::Validation(format!(
-            "client_id zu lang (max. {CLIENT_ID_MAX} Zeichen)"
-        ))),
-        cid => Ok(cid.map(str::to_owned)),
-    }
 }
 
 /// Starker ETag aus dem sha256-Hex (gequotet).

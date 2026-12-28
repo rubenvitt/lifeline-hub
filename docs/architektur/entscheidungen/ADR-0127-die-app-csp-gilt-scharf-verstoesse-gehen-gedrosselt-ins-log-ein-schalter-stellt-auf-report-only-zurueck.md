@@ -6,7 +6,7 @@ datum: 2026-12-01
 ersetzt: ADR-0117
 gilt_fuer:
   - src/app.rs
-  - crates/lifeline-fachmodule/src/schutzkoepfe.rs
+  - crates/lifeline-fuehrung/src/schutzkoepfe.rs
   - src/static_files.rs
   - crates/lifeline-fachmodule/src/routen_support.rs
   - src/routes/csp_reports.rs
@@ -49,13 +49,13 @@ Die Regeln stehen in `src/AGENTS.md`, „Backend — Schutzköpfe“, und `front
 
 ```sh
 verbiete '<script>' 'frontend/index.html'
-verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
-verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange "FRAME_ANCESTORS_CSP: &str = \"frame-ancestors 'none'\"" 'crates/lifeline-fuehrung/src/schutzkoepfe.rs'
+verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'crates/lifeline-fuehrung/src/schutzkoepfe.rs'
 verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'crates/lifeline-fachmodule/src/routen_support.rs'
 verlange 'schutzkoepfe::api_no_store' 'src/app.rs'
-verlange 'pub const FRONTEND_CSP: &str' 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
-verlange 'report-uri /api/csp-reports' 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
-verbiete "script-src[^;]*'unsafe-eval'" 'crates/lifeline-fachmodule/src/schutzkoepfe.rs'
+verlange 'pub const FRONTEND_CSP: &str' 'crates/lifeline-fuehrung/src/schutzkoepfe.rs'
+verlange 'report-uri /api/csp-reports' 'crates/lifeline-fuehrung/src/schutzkoepfe.rs'
+verbiete "script-src[^;]*'unsafe-eval'" 'crates/lifeline-fuehrung/src/schutzkoepfe.rs'
 verbiete 'FRONTEND_CSP_REPORT_ONLY' 'src/**/*.rs'
 verlange 'set_frontend_csp' 'src/static_files.rs'
 verlange 'sw_fuer_modus' 'src/static_files.rs'

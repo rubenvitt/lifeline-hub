@@ -7,7 +7,7 @@ datum: 2026-11-13
 gilt_fuer:
   - src/routes/archiv_einspielen.rs
   - crates/lifeline-fachmodule/src/einsatz/archiv/einspielen.rs
-  - crates/lifeline-fachmodule/src/instanz/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/repo.rs
 herleitung:
   - openspec/changes/archive/2026-11-14-yftpw99d-archiv-einspielen-verwaltung/design.md
   - LLH-1711 (Weg mit Ruben am 13.11.2026 abgestimmt)
@@ -35,8 +35,8 @@ herleitung:
 
 ```sh
 verlange 'fordere_keinen_hub\(&state\)\.await\?' src/routes/archiv_einspielen.rs
-verlange 'pub async fn wird_erreicht\(' crates/lifeline-fachmodule/src/instanz/repo.rs
-verlange "zustand IN \('angebahnt', 'aktiv'\)" crates/lifeline-fachmodule/src/instanz/repo.rs
+verlange 'pub async fn wird_erreicht\(' crates/lifeline-fuehrung/src/instanz/repo.rs
+verlange "zustand IN \('angebahnt', 'aktiv'\)" crates/lifeline-fuehrung/src/instanz/repo.rs
 verlange 'Ziel::EigeneOrg\(benutzer\.org_id\)' src/routes/archiv_einspielen.rs
 verlange 'SecretBox' src/routes/archiv_einspielen.rs
 verbiete 'from_utf8_lossy' src/routes/archiv_einspielen.rs

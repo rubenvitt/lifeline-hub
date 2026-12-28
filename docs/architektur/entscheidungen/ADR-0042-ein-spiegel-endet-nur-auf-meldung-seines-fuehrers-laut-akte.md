@@ -4,9 +4,9 @@ titel: Ein Spiegel endet nur auf Meldung seines Führers laut Akte, mit demselbe
 status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs
 herleitung:
   - openspec/changes/archive/2026-11-13-r11nl4cv-geloescht-fremdes-praefix/design.md
   - LLH-1852 (Weg mit Ruben am 13.11.2026 abgestimmt)
@@ -30,10 +30,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verbiete 'fn ist_geloescht\(' 'crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs'
-verlange 'is_fuehrer_des_spiegels\(' 'crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs'
-verlange 'pub async fn is_fuehrer_des_spiegels\(' 'crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs'
-verbiete 'starts_with\(&praefix\)' 'crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs'
+verbiete 'fn ist_geloescht\(' 'crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs'
+verlange 'is_fuehrer_des_spiegels\(' 'crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs'
+verlange 'pub async fn is_fuehrer_des_spiegels\(' 'crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs'
+verbiete 'starts_with\(&praefix\)' 'crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs'
 ```
 
 ## Kontext

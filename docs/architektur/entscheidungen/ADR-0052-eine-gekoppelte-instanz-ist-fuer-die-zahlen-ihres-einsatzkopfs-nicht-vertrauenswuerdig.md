@@ -4,8 +4,8 @@ titel: Eine gekoppelte Instanz ist für die Zahlen ihres Einsatzkopfs nicht vert
 status: akzeptiert
 datum: 2026-11-15
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/nummer.rs
   - crates/lifeline-einsatz/src/einsatz/nummer.rs
   - crates/lifeline-einsatz/src/einsatz/repo.rs
 herleitung:
@@ -31,10 +31,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'limit_gelieferte_nummer\(&mut werte\)' crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
-verlange 'naechste_lfd\(' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
-verbiete '(lfd|neu_lfd) \+= 1' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
-verbiete 'max_lfd\.unwrap_or\(0\) \+ 1' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fachmodule/src/instanz/spiegel/nummer.rs
+verlange 'limit_gelieferte_nummer\(&mut werte\)' crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs
+verlange 'naechste_lfd\(' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fuehrung/src/instanz/spiegel/nummer.rs
+verbiete '(lfd|neu_lfd) \+= 1' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fuehrung/src/instanz/spiegel/nummer.rs
+verbiete 'max_lfd\.unwrap_or\(0\) \+ 1' crates/lifeline-einsatz/src/einsatz/repo.rs crates/lifeline-fuehrung/src/instanz/spiegel/nummer.rs
 ```
 
 ## Kontext

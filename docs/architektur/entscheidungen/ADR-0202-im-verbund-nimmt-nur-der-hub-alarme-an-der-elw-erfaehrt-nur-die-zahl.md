@@ -4,8 +4,9 @@ titel: Im Verbund nimmt nur der Hub Alarme an, der ELW erfährt nur die Zahl
 status: akzeptiert
 datum: 2026-12-24
 gilt_fuer:
+  - crates/lifeline-einsatz/src/alarmuebernahme/repo.rs
   - crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs
-  - crates/lifeline-fachmodule/src/instanz/melden.rs
+  - crates/lifeline-fuehrung/src/instanz/melden.rs
   - src/routes/einwurf_zugaenge.rs
   - src/routes/einsatzvorschlag.rs
   - frontend/src/einsatzvorschlag/**
@@ -36,11 +37,11 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'traegt\(super::Fluss::Alarme\)' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
-verlange 'fn zahl_offen' 'crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs'
+verlange 'traegt\(super::Fluss::Alarme\)' 'crates/lifeline-fuehrung/src/instanz/melden.rs'
+verlange 'fn zahl_offen' 'crates/lifeline-einsatz/src/alarmuebernahme/repo.rs'
 verlange 'etb_beantragen_tx' 'crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs'
 verlange 'gesperrt_grund' 'src/routes/einwurf_zugaenge.rs'
-verbiete 'alarmuebernahme::repo::(offene|laden|verlauf)' 'crates/lifeline-fachmodule/src/instanz/**/*.rs'
+verbiete 'alarmuebernahme::repo::(offene|laden|verlauf)' 'crates/lifeline-fuehrung/src/instanz/**/*.rs'
 ```
 
 ## Kontext

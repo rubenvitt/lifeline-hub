@@ -307,7 +307,7 @@ pub async fn setzen(
     }
     for (einsatz_id, person_id) in gespeichert.personen_geloescht {
         crate::ortung::publiziere(
-            &state,
+            &state.live,
             einsatz_id,
             crate::ortung::Ortungsziel::Person(person_id),
         );
