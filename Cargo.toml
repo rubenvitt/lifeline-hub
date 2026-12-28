@@ -485,8 +485,9 @@ path = "tests/public_api_spec_aktuell.rs"
 # `--clamav-addr` ist der Seam ein No-op.
 default = ["clamav"]
 
-# Dev-only: Seed-Testdaten und /api/dev/users. Niemals im Release-Build aktivieren.
-dev-seeds = ["lifeline-fachmodule/dev-seeds"]
+# Dev-only: Seed-Testdaten und /api/dev/users. Niemals im Release-Build aktivieren. Lebt nur im Hub
+# (LLH-2701): Fach A liest den Dev-Provider über einen Schalter, den `app::build_router_mit` setzt.
+dev-seeds = []
 
 # Echter clamd-Upload-Scan; ohne dieses Feature (`--no-default-features`) ein No-op.
 clamav = ["dep:clamav-client", "lifeline-fachmodule/clamav"]

@@ -52,6 +52,37 @@ async fn dev_users_liefert_aktive_benutzer_mit_klartext_passwort() {
 /// Tests von `dev::seed` (LLH-2692): Sie stehen hier statt als `#[cfg(test)]` unter
 /// `src/dev/`. So baut Schritt 15 von `scripts/check-all.sh` nur Bibliothek, Binary und
 /// dieses Testprogramm, nicht alle Unit-Tests der Bibliothek noch einmal mit `dev-seeds`.
+/// Die Kennungen der öffentlichen Anbieterliste (`GET /api/auth/providers`).
+async fn anbieter_ids(app: axum::Router) -> Vec<String> {
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/auth/providers")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    json.as_array()
+        .expect("Array erwartet")
+        .iter()
+        .map(|p| p["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Mit Feature steht der Dev-Provider in der Liste. Das Feature lebt nur im Hub; Fach A liest
+/// den Schalter, den der Bau des Routers setzt (LLH-2701).
+#[tokio::test]
+async fn dev_provider_steht_mit_feature_in_der_liste() {
+    let ids = anbieter_ids(setup().await).await;
+    assert!(ids.iter().any(|id| id == "dev"), "{ids:?}");
+}
+
 mod seed {
     use lifeline_hub::auth::bootstrap::bootstrap_admin;
     use lifeline_hub::auth::password;

@@ -121,6 +121,9 @@ pub const CSP_REPORTS_BODY_MAX: usize = 16 * 1024;
 
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
+    // Ob der Dev-Provider in der Anbieterliste steht: Das Feature lebt nur im Hub (LLH-2701), die
+    // Liste in Fach A liest den Schalter.
+    crate::auth::provider::registry::set_dev_verfuegbar(cfg!(feature = "dev-seeds"));
     let hsts_wert = opt
         .hsts
         .then(|| axum::http::HeaderValue::from_static(crate::schutzkoepfe::HSTS));

@@ -121,7 +121,5 @@ matrix-sdk-test = "=0.20.1"
 [features]
 # Echter clamd-Upload-Scan (`anhang`); der Hub schaltet es per Vorgabe ein.
 clamav = ["dep:clamav-client", "lifeline-einsatz/clamav"]
-# Dev-only: Seed-Testdaten. Niemals im Release-Build aktivieren.
-dev-seeds = ["lifeline-einsatz/dev-seeds"]
 # Testhilfen für die Unit-Tests der Crates darüber (ADR-0204). Nur als Dev-Abhängigkeit.
 testhilfen = ["lifeline-einsatz/testhilfen", "lifeline-fuehrung/testhilfen"]

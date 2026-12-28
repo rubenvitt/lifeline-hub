@@ -39,6 +39,7 @@ herleitung:
   braucht, wandert ins obere Crate.
 - MUST: Testhilfen eines Crates stehen hinter `cfg(any(test, feature = "testhilfen"))`; das
   Feature schaltet nur eine Dev-Abhängigkeit ein.
+- MUST: `dev-seeds` steht nur im Hub; Fach-Crates lesen `registry::set_dev_verfuegbar`.
 
 ## Prüfung
 
@@ -60,17 +61,16 @@ verlange '^pub use lifeline_fuehrung::\{' 'crates/lifeline-fachmodule/src/lib.rs
 verlange '^crates/lifeline-fuehrung/src$' 'quellwurzeln.txt'
 verbiete 'lifeline_(fachmodule|hub)::' 'crates/lifeline-fuehrung/src/**/*.rs'
 verbiete '[&<]AppState|app_zustand::' 'crates/lifeline-fuehrung/src/**/*.rs'
+verbiete '^dev-seeds' 'crates/*/Cargo.toml'
 ```
 
 ## Kontext
 
-Der Bau der Unit-Tests einer Bibliothek von über 500 000 Zeilen brauchte je rustc bis 16 GB und
-wuchs um etwa 2,5 GB im Monat (LLH-2692). Ein rustc baut ein Crate; nur ein Schnitt in Crates
-senkt die Spitze. 110 von 122 Modulen hängen in einem Zyklus, also wird in Schichten geschnitten:
-erst der Kern, dann Web von Fach, dann Fach in drei Crates. Fach A (`crates/lifeline-einsatz`,
-LLH-2699) trägt den Einsatz und was ihn hält: Konten, ETB, Personen, Kräfte, Live-Kanal und
-Benachrichtigung; Fach B (`crates/lifeline-fuehrung`, LLH-2700) Kopplung, Helfer, Ortung,
-Ablösung und Lage. `AppState`, öffentliche API, Übungslagen und Karte bleiben darüber.
+Der Unit-Test-Bau der Bibliothek (über 500 000 Zeilen) brauchte je rustc bis 16 GB, mit 2,5 GB
+mehr je Monat (LLH-2692); nur ein Crate-Schnitt senkt die Spitze. Wegen eines Zyklus über 110 von
+122 Modulen in Schichten: Kern, Web, Fach A (`lifeline-einsatz`: Einsatz, Konten, ETB, Personen,
+Kräfte), Fach B (`lifeline-fuehrung`: Kopplung, Helfer, Ortung, Ablösung, Lage), darüber
+`AppState`, API, Übungslagen, Karte. Die CI testet in Dritteln statt je Crate (LLH-2701).
 
 ## Konsequenzen
 

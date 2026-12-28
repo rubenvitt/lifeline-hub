@@ -119,5 +119,3 @@ matrix-sdk-test = "=0.20.1"
 clamav = ["dep:clamav-client"]
 # Testhilfen für die Unit-Tests der Crates darüber (ADR-0204). Nur als Dev-Abhängigkeit.
 testhilfen = []
-# Dev-only: Seed-Testdaten und Dev-Anmeldung. Niemals im Release-Build aktivieren.
-dev-seeds = []

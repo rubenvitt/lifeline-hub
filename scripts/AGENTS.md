@@ -412,10 +412,12 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - **Der Dev-Seed läuft mit seinem Feature** (LFH-912, Schritt 15, Bündel `rust`): Schritt 4
   baut ohne Features und sieht `src/dev/`, `/api/dev/users`, `tests/dev_present.rs` und den
   Seed-Aufruf in `src/main.rs` nicht. Schritt 15 baut sie mit `dev-seeds` und fährt nur
-  `dev_present` und die Tests des Binarys. Die Unit-Tests der Bibliothek baut er nicht (ein
-  rustc-Prozess bis 14,9 GB, LLH-2692): ein Test hinter dem Feature gehört nach
-  `tests/dev_present.rs` (die Seed-Tests im Modul `seed`), `#[cfg(test)]` unter `src/dev/` ist
-  rot. Er
+  `dev_present` und die Tests des Binarys. Das Feature lebt nur im Hub (LLH-2701): Fach A liest
+  den Dev-Provider über einen Schalter, den `app::build_router_mit` setzt, also baut Schritt 15
+  nur den Hub neu, nicht die Fach-Crates. Die Unit-Tests der Bibliothek baut er nicht (bis
+  LLH-2692 ein rustc-Prozess bis 14,9 GB, heute ein zweiter Hub-Test-Bau ohne einen Test mehr):
+  ein Test hinter dem Feature gehört nach `tests/dev_present.rs` (die Seed-Tests im Modul
+  `seed`), `#[cfg(test)]` unter `src/dev/` ist rot. Er
   wählt dieselben Pakete wie Schritt 4, nie `-p lifeline-hub`, sonst baut Cargo die
   Abhängigkeiten mit anderen Features ein zweites Mal. Beim Verlassen legt er das Binary ohne
   Feature nach `target/debug/lifeline-hub` zurück: das Dev-Binary seedet beim Start und bräche
