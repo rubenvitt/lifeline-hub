@@ -84,7 +84,7 @@ async function seedKraefte() {
   return { trupp };
 }
 
-const akteVon = (page: Page, name: string) => page.getByRole('complementary', { name });
+const akteVon = (page: Page, name: string | RegExp) => page.getByRole('complementary', { name });
 const quittung = (page: Page) => page.getByRole('status', { name: 'Quittung' });
 const block = (page: Page, name: string) =>
   page.locator('.ll-tafel').getByRole('button', { name, exact: true });
@@ -292,6 +292,65 @@ for (const u of [RECHNER, HANDY])
       ).toHaveCount(1);
     });
   });
+
+/** Sechs Abschnitte: Der letzte steht am Rechner neben der Tafel, am Handy ist er zugeklappt. */
+async function seedAbschnitte() {
+  let letzter = 0;
+  for (const n of [1, 2, 3, 4, 5, 6]) letzter = await post(api('sectors'), { name: `Ort ${n}` });
+  return letzter;
+}
+/** Was andere tun, steht gleich auf der Tafel, ohne dass jemand es übernimmt. */
+async function expectNichtAngehalten(page: Page) {
+  await post(api('units'), { name: 'Fremder Trupp' });
+  await expect(page.locator('.ll-einheit-name', { hasText: 'Fremder Trupp' })).toBeAttached();
+  await expect(page.getByRole('button', { name: /übernehmen$/ })).toHaveCount(0);
+}
+
+for (const u of [RECHNER, { ...HANDY, breite: 820 }, HANDY] satisfies Umstaende[]) {
+  test(`Eintreffen auf der Tafel: Die Einheit steht sofort im Bild und hält danach nichts fest: ${u.breite}`, async ({
+    page,
+  }) => {
+    await post(api('units'), { name: '1. Zug' });
+    await seedNachforderung(await seedAbschnitte());
+    await ladeInUmstaenden(page, seite('kraefteuebersicht'), u);
+    await showEinheit(page, '1. Zug');
+    await page
+      .locator('.ll-erwartet')
+      .getByRole('button', { name: 'Eintreffen eintragen' })
+      .click();
+    const akte = akteVon(page, /^Eintreffen/);
+    await akte.getByRole('button', { name: 'Eintreffen eintragen' }).click();
+    await expect(quittung(page)).toContainText('Eintreffen eingetragen');
+
+    await expectGanzImBild(block(page, '83-1'));
+    await expect(page.locator('.ll-erwartet')).toHaveCount(0);
+    await expect(page.locator('.ll-einheit-zeilen').filter({ hasText: '83-1' })).toBeFocused();
+    await expectNichtAngehalten(page);
+  });
+
+  test(`Bilden: Die neue Einheit steht im Bild: ${u.breite}`, async ({ page }) => {
+    await post(api('units'), { name: '1. Zug' });
+    await seedAbschnitte();
+    await ladeInUmstaenden(page, seite('kraefteuebersicht'), u);
+    await showEinheit(page, '1. Zug');
+    await page.locator('.ll-ort').getByRole('button', { name: 'Einheit bilden' }).click();
+    const formular = akteVon(page, 'Einheit bilden');
+    await formular.getByRole('textbox', { name: 'Name' }).fill('Trupp Neu');
+    await formular.locator('summary', { hasText: /^Abschnitt/ }).click();
+    await formular.getByRole('radio', { name: 'Ort 6' }).click();
+    const vorher = await page.evaluate(() => window.scrollY);
+    await formular.getByRole('button', { name: 'Einheit bilden' }).click();
+    const akte = akteVon(page, 'Trupp Neu');
+    await expect(akte).toBeVisible();
+    if (u.breite === 1440) {
+      await expectGanzImBild(block(page, 'Trupp Neu'));
+      expect(await page.evaluate(() => window.scrollY), 'Die Seite rückt nicht').toBe(vorher);
+      return;
+    }
+    await akte.getByRole('button', { name: 'zurück', exact: true }).click();
+    await expectGanzImBild(block(page, 'Trupp Neu'));
+  });
+}
 
 test('Fahrzeugstatus: in der Akte gesetzt und zurückgenommen, nach dem Neuladen steht der alte', async ({
   page,
@@ -563,8 +622,11 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
   });
 });
 
-/** „2× RTW“ mit den Rufnamen 83-1 und 83-2, unterwegs in den Bereitstellungsraum Nord. */
-async function seedNachforderung() {
+/**
+ * „2× RTW“ mit den Rufnamen 83-1 und 83-2, unterwegs in den Bereitstellungsraum Nord oder in den
+ * genannten Abschnitt.
+ */
+async function seedNachforderung(abschnitt?: number) {
   const typen = (await (await admin.request.get('/api/unit-types')).json()) as { label: string }[];
   if (!typen.some((t) => t.label === 'RTW'))
     await post('/api/unit-types', { label: 'RTW', sortier: 90 });
@@ -574,7 +636,7 @@ async function seedNachforderung() {
     art: 'RTW',
     anzahl: 2,
     adressat_kategorie: 'leitstelle',
-    ziel_br_id: raum,
+    ...(abschnitt ? { ziel_abschnitt_id: abschnitt } : { ziel_br_id: raum }),
   });
   await post(api(`resource-requests/${nf}/commitment`), { rufnamen: ['83-1', '83-2'] });
   await post(api(`resource-requests/${nf}/status`), { status: 'unterwegs' });

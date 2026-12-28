@@ -249,8 +249,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`useZuflussSchleuse`, `halteTafel`), und kommen mit „3 Änderungen übernehmen“. Neue
     erwartete Kräfte warten mit. Gezielt wird nur auf der Tafel selbst: Zeiger und Fokus auf Fragen,
     Suche oder Offenem halten nichts an. Die Suche und „Zeigt 1 von 11“ rechnen auf dem, was dasteht
-    (`GezeigteTafel`); wer in der Suche tippt, bekommt dabei den Stand von jetzt. Ein Fokus, der nur zeigt, wo man ist (Spalte der Tafel), hält nichts
-    an; er trägt `data-fokus-frei`.
+    (`GezeigteTafel`); wer in der Suche tippt, bekommt dabei den Stand von jetzt. Ein Fokus, der nur zeigt, wo man ist (Spalte der Tafel, eben gekommene Einheit), hält nichts
+    an; er trägt `data-fokus-frei` (`focusStelle`).
+  - **Was jemand selbst bildet oder als eingetroffen meldet, steht sofort da und im Bild**
+    (`useNeueEinheit`): auch wenn die Tafel gerade wartet, samt Klappe und Spalte. Der Fokus geht nur mit,
+    wenn er sonst auf `body` läge.
 - **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten**, auch wo alle leer sind
   (`tafelPlan.ts`), und nennt am Rand, was noch kommt. Sie rollt von Halt zu Halt; wer zu einer Spalte
   oder einem Block darin führt, ruft `showSpalte`, nie nur `scrollIntoView`: Das endet zwischen zwei

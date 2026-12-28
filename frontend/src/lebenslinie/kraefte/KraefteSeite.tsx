@@ -84,6 +84,7 @@ import {
 import { useGehalteneTafel } from './useGehalteneTafel';
 import { einheitWeg } from './useRueckwege';
 import { useKlappen } from './useKlappen';
+import { useNeueEinheit } from './useNeueEinheit';
 import { useSprung } from './useSprung';
 import { useTafelSteht } from './useTafelSteht';
 import { showBlock, type TafelSuche } from './useTafelSuche';
@@ -419,6 +420,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     },
     [gezeigt, hatKlappen, offeneKlappen, openKlappe],
   );
+  const showNeue = useNeueEinheit({
+    einheiten: roh.einheiten,
+    tafel: gezeigt,
+    offen: isFormular ? 'formular' : gewaehlt,
+    wurzel: gehalten.wurzel,
+    uebernehmen,
+    openKlappe,
+  });
   // Das Ziel eines Sprungs ist ein Abschnitt oder das Erwartete.
   useSprung(
     steht && lage.abschnitteZustand !== 'laden',
@@ -779,6 +788,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               nachforderung={lage.nachforderungenDaten?.find((n) => n.id === eintreffenVon)}
               zustand={lage.erwartetZustand}
               gesperrt={eintreffenGrund}
+              onEingetroffen={showNeue}
             />
           ) : bilden !== null ? (
             <EinheitBilden
@@ -792,6 +802,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
               wege={wege}
               bildungen={bildungen}
               onNeuLaden={ladeNeu}
+              onGebildet={showNeue}
             />
           ) : (
             gewaehlt !== null && (

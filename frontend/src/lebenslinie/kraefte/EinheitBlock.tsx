@@ -151,6 +151,8 @@ const NAMEN = 3;
 const blockAngaben = (key: string, lage: BlockLage, isGedaempft: boolean) => ({
   id: blockId(key),
   className: 'll-einheit-zeilen',
+  // Den Fokus bekommt der Block nur, um zu zeigen, wo man ist (`useNeueEinheit`).
+  'data-fokus-frei': '',
   'data-gedaempft': isGedaempft ? '' : undefined,
   'data-treffer': lage.treffer && !isGedaempft ? '' : undefined,
   'data-gefunden': lage.gefunden?.namen.has(key)

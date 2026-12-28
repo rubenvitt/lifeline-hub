@@ -86,6 +86,8 @@ interface EinheitBildenProps {
   bildungen: Bildungen;
   /** Lädt noch einmal, was der Seite fehlt. */
   onNeuLaden: () => void;
+  /** Die neue Einheit steht im geladenen Stand. */
+  onGebildet?: (einheitId: number) => void;
 }
 
 /** Was jemand geändert hat; das Übrige folgt der Vorbelegung. */
@@ -117,6 +119,7 @@ export function EinheitBilden({
   wege,
   bildungen,
   onNeuLaden,
+  onGebildet,
 }: EinheitBildenProps) {
   const einsatzId = einsatz.id;
   const { einheiten, abschnitte } = lage.roh;
@@ -346,6 +349,7 @@ export function EinheitBilden({
       setGebildet(neuerName);
       meldeErfolg();
       wege.end(einheitWeg(neu.id), gebildetText(neuerName, neu.antwort));
+      if (isDa) onGebildet?.(neu.id);
       verwerfen(isDa ? () => adresse.open(`?einheit=${neu.id}`, { ersetzt: true }) : undefined);
     } catch (e) {
       isZu.current = false;

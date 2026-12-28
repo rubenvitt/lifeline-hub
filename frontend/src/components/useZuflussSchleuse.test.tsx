@@ -157,6 +157,27 @@ describe('useZuflussSchleuse', () => {
     expect(namen()).toBe('Charlie,Alpha,Bravo');
   });
 
+  // Der Browser meldet das Entfernen eines fokussierten Ziels nicht als `blur`.
+  it('Verschwindet das Ziel unter dem Fokus, gibt die Liste frei', () => {
+    const { rerender } = render(<Liste zeilen={[A, B]} />);
+    screen.getByRole('button', { name: 'Alpha' }).focus();
+    rerender(<Liste zeilen={[B, C]} />);
+    expect(namen()).toBe('Bravo,Charlie');
+    rerender(<Liste zeilen={[A, B, C]} />);
+    expect(namen()).toBe('Alpha,Bravo,Charlie');
+  });
+
+  it('Verschwindet das Ziel unter dem Fokus, hält der Zeiger über der Liste weiter', () => {
+    const { rerender } = render(<Liste zeilen={[A, B]} />);
+    const liste = screen.getByRole('list', { name: 'Liste' });
+    fireEvent.pointerMove(liste, { pointerType: 'mouse' });
+    screen.getByRole('button', { name: 'Alpha' }).focus();
+    rerender(<Liste zeilen={[B, C]} />);
+    expect(namen()).toBe('Bravo');
+    fireEvent.pointerLeave(liste, { pointerType: 'mouse' });
+    expect(namen()).toBe('Bravo,Charlie');
+  });
+
   // LLH-2420: die Kurzeingabe der Betroffenen steht im Rahmen der Liste; wer dort erfasst, soll die
   // neue Zeile sehen, nicht den Sammelbanner.
   it('Fokus und Zeiger im Freiraum (`data-zufluss-frei`) halten nicht', () => {

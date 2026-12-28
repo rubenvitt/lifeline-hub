@@ -706,7 +706,8 @@ AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten.
 - **Zufluss der `Datensicht`** (LFH-1020, Spec `datensicht-zufluss`): Fokus ODER Maus-/Stiftzeiger
   (nicht Touch) in der Sicht hält Menge und Folge der Zeilen, im Baum auf jeder Ebene über
   `organigramm/baumSchleuse.ts` (keine zweite Baumlogik); Inhalt fließt, Entfallenes fällt sofort
-  weg, der Sammelbanner nennt Neues, Umgehängtes und Umsortiertes. `zufluss="sofort"` nur für
+  weg, der Sammelbanner nennt Neues, Umgehängtes und Umsortiertes. Verschwindet die fokussierte
+  Zeile selbst, hält sie nichts mehr. `zufluss="sofort"` nur für
   Flächen ohne Bedienziel in den Zeilen. Ein offenes Popover, Menü oder Dialog einer Zeile hält
   wie Fokus, auch ohne ihn (Touch): die Seite meldet es über `halten`
   (`components/useHalteQuellen.ts`), `MenueAusloeser` über `onOffenAenderung`; Menüs des

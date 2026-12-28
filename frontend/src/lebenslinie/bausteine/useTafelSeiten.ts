@@ -34,6 +34,23 @@ export function showSpalte(element: Element): void {
   if (left < platz.left - 1 || right > platz.right + 1) rollTo(spalte);
 }
 
+/**
+ * Setzt den Fokus auf eine Stelle, die ihn sonst nicht annimmt; Tab führt von dort weiter. Er zeigt nur,
+ * wo man ist: Auf der Kräftetafel trägt sie `data-fokus-frei`, sonst hielte er sie an. Bliebe der
+ * `tabindex`, setzte ihn auch jeder Tipp auf Text in ihr.
+ */
+export function focusStelle(stelle: HTMLElement): void {
+  stelle.tabIndex = -1;
+  const listener = () => {
+    // Geht der Fokus nur in ein anderes Fenster, kommt er von dort hierher zurück.
+    if (document.activeElement === stelle) return;
+    stelle.removeAttribute('tabindex');
+    stelle.removeEventListener('blur', listener);
+  };
+  stelle.addEventListener('blur', listener);
+  stelle.focus({ preventScroll: true });
+}
+
 function measurePlan(tafel: HTMLElement): Plan | null {
   const flaeche = flaecheIn(tafel);
   const stil = getComputedStyle(flaeche);
@@ -104,22 +121,11 @@ export function useTafelSeiten() {
     return () => flaeche.removeEventListener('scroll', read);
   }, [plan]);
 
-  /**
-   * Der Fokus geht mit: Tab führt danach in die erste neue Spalte. Nur dafür nimmt sie ihn an; bliebe
-   * der `tabindex`, setzte ihn auch jeder Tipp auf Text in ihr.
-   */
+  /** Der Fokus geht mit: Tab führt danach in die erste neue Spalte. */
   const open = (index: number) => {
     const spalte = spaltenIn(flaecheIn(tafel.current!))[index];
     showSpalte(spalte);
-    spalte.tabIndex = -1;
-    const listener = () => {
-      // Geht der Fokus nur in ein anderes Fenster, kommt er von dort hierher zurück.
-      if (document.activeElement === spalte) return;
-      spalte.removeAttribute('tabindex');
-      spalte.removeEventListener('blur', listener);
-    };
-    spalte.addEventListener('blur', listener);
-    spalte.focus({ preventScroll: true });
+    focusStelle(spalte);
   };
 
   return { tafel, plan, seite, open, isUntereinander };

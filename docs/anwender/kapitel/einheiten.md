@@ -638,7 +638,8 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
   Dazu gehören Rückmeldung, Eintreffen und „Einheit bilden“.
 - **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
   oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
-  „3 Änderungen übernehmen“.
+  „3 Änderungen übernehmen“. Eine Einheit, die man selbst bildet oder als eingetroffen einträgt, steht
+  sofort da, und die Tafel blättert zu ihr.
 - **Ohne Netz** bleibt der zuletzt geladene Stand lesbar. Eine Rückmeldung wird vorgemerkt und
   gesendet, sobald die Verbindung steht. Alles andere ist gesperrt, mit dem Grund „Ohne Verbindung
   nicht änderbar“.

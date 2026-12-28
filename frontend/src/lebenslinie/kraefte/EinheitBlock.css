@@ -130,6 +130,7 @@
   flex: none;
 }
 
+.ll-einheit-zeilen:focus-visible,
 .ll-einheit-name:focus-visible {
   outline: 2px solid var(--ll-bedien);
   outline-offset: 2px;

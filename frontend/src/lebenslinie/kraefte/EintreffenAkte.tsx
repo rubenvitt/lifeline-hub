@@ -58,6 +58,8 @@ interface EintreffenAkteProps {
   nachforderung: Nachforderung | undefined;
   zustand: AbrufZustand;
   gesperrt?: string;
+  /** Der neue Stand ist geladen: die erste Einheit, die damit kam, `null`, wenn es keine war. */
+  onEingetroffen?: (einheitId: number | null) => void;
 }
 
 const ZUSTAND = { laden: 'laedt', fehler: 'nichtGeladen', gesperrt: 'keineFreigabe' } as const;
@@ -114,6 +116,7 @@ function EintreffenFormular({
   einsatzId,
   nachforderung: n,
   gesperrt,
+  onEingetroffen,
 }: Omit<EintreffenAkteProps, 'nachforderung' | 'zustand'> & { nachforderung: Nachforderung }) {
   const melde = useQuittung();
   const { begin, verwerfen } = useAkteEntwurf();
@@ -138,6 +141,8 @@ function EintreffenFormular({
       melde({ text: `Eintreffen eingetragen: ${nachforderungKurzname(n)}` });
       verwerfen();
     },
+    onGeladen: (neu) =>
+      onEingetroffen?.(neu.einheit_ids.find((id) => !n.einheit_ids.includes(id)) ?? null),
   });
 
   const change = (neu: Getippt) => {

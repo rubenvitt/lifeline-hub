@@ -103,6 +103,15 @@ export function imFreiraum(ziel: EventTarget | null): boolean {
 const isFokusFrei = (ziel: EventTarget | null) =>
   imFreiraum(ziel) || (ziel instanceof Element && ziel.hasAttribute('data-fokus-frei'));
 
+/**
+ * Liegt `ziel` in einem Menü, einer Auswahl oder einer schwebenden Bearbeitung (`InlineAngabe` im
+ * `Popover`, LLH-1795)? Sie liegen in einem PORTAL an `document.body` und gehören keinem Knoten der
+ * Sicht, deshalb über antds Overlay-Klassen.
+ */
+const isInOverlay = (ziel: EventTarget | null): boolean =>
+  ziel instanceof Element &&
+  ziel.closest('.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-popover') != null;
+
 /** Die Handler des Bereichs, den die Schleuse beobachtet (Sicht bzw. Liste). */
 export interface ZuflussBereich {
   onFocus: (e: ReactFocusEvent) => void;
@@ -210,6 +219,8 @@ export function useZuflussSchleuse<T>(
     else checkOffen();
   }, [halten, schliessen, checkOffen]);
 
+  /** Was den Fokus zuletzt bekam, solange er hält, und das Element darum. */
+  const fokusZiel = useRef<{ ziel: Element; stelle: Element | null } | null>(null);
   const betreten = useCallback(
     (e: ReactFocusEvent) => {
       // Fokus in einem Freiraum (Erfassungszeile über den Zeilen, LLH-2420) hält nicht: dort
@@ -220,10 +231,27 @@ export function useZuflussSchleuse<T>(
         return;
       }
       bedingung.current.fokus = true;
+      fokusZiel.current = { ziel: e.target, stelle: e.target.parentElement };
       schliessen();
     },
     [schliessen, checkOffen],
   );
+
+  /**
+   * Verlässt das Ziel den Baum, meldet es niemand als `blur`: Die Schleuse bliebe zu, obwohl der Fokus
+   * nirgends mehr oder längst woanders steht. Darum nach jedem Zeichnen. Fehlt nur das Ziel und die
+   * Stelle steht noch, hat dort eine Taste die andere abgelöst (nach dem Speichern einer Angabe): Dann
+   * hält sie, bis der Fokus irgendwo ankommt.
+   */
+  useLayoutEffect(() => {
+    if (!bedingung.current.fokus || !fokusZiel.current || fokusZiel.current.ziel.isConnected)
+      return;
+    const jetzt = document.activeElement;
+    if (wurzel.current?.contains(jetzt) || isInOverlay(jetzt)) return;
+    if (jetzt === document.body && fokusZiel.current.stelle?.isConnected) return;
+    bedingung.current.fokus = false;
+    checkOffen();
+  });
 
   /**
    * ERST DIE BEWEGUNG ZÄHLT, nicht `pointerenter`: Chromium meldet das Betreten auch, wenn Inhalt
@@ -277,20 +305,10 @@ export function useZuflussSchleuse<T>(
        *
        * In jsdom bleibt der Fokus beim Öffnen auf dem Auslöser: ein Test, der nur ein Menü öffnet,
        * ist auch ohne diesen Zweig grün. Geprüft wird der Handler direkt, mit `relatedTarget` im
-       * Portal. Erkennung über antds Overlay-Klassen, weil die Overlays keinem Knoten dieser Sicht
-       * gehören. (Für den Zeiger gilt das von selbst: Reacts `pointerleave` folgt dem React-Baum,
+       * Portal. (Für den Zeiger gilt das von selbst: Reacts `pointerleave` folgt dem React-Baum,
        * das Portal unter der Zeile liegt darin.)
        */
-      // Die schwebende Bearbeitung einer Tabellenzelle (`InlineAngabe` im `Popover`, LLH-1795)
-      // gehört ebenso zur Sicht: ihr Fokus friert die Folge weiter ein.
-      if (
-        ziel instanceof Node &&
-        (ziel as Element).closest?.(
-          '.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-popover',
-        )
-      ) {
-        return;
-      }
+      if (isInOverlay(ziel)) return;
       bedingung.current.fokus = false;
       checkOffen();
     },
