@@ -881,7 +881,7 @@ pub struct PlatzierungErwartet {
 }
 
 impl PlatzierungErwartet {
-    fn platzierung(self) -> Result<Platzierung, AppError> {
+    pub fn platzierung(self) -> Result<Platzierung, AppError> {
         match (self.unit_id, self.vehicle_id) {
             (Some(einheit_id), Some(fahrzeug_id)) => Ok(Platzierung {
                 einheit_id,

@@ -1,57 +1,36 @@
 import { App, Form, Typography } from 'antd';
 import type { Rule } from 'antd/es/form';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
-import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
-import { listeEinheiten } from '../api/einheiten';
-import { listeEinheitTypen } from '../api/einheitTypen';
-import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
-import { listeAbschnitte } from '../api/einsatzabschnitte';
-import { listeBr } from '../api/einsatzBereitstellungsraum';
-import { meldeEintreffen } from '../api/nachforderungen';
-import { einsatzKeys, globalKeys } from '../api/queryKeys';
-import type { Einheit, EinheitTyp, Nachforderung } from '../api/types';
+import type { Nachforderung } from '../api/types';
 import { ErfassungsModal } from '../components/Erfassung';
 import { MengenFeld } from '../components/MengenFeld';
 import { Select } from '../components/Select';
 import { Feld, Segmentleiste } from '../components/instrument';
 import type { SegmentOption } from '../components/instrument/Segmentleiste';
 import { pflicht } from '../components/pflichtRegel';
-import type { ModulKey } from '../einsatz/modulRegistry';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
-import { hatModulrecht } from '../einsatz/schreibrecht';
 import {
   bereinigeZeilen,
   bestehendeEinheit,
+  checkEinheiten,
   einheitVorschlaege,
   restAnzahl,
   typVorbelegung,
 } from './einheitUebernahme';
 import {
+  ALS_LABEL,
+  ALS_REIHE,
   alsSperre,
   alsVorbelegung,
   eintreffenBody,
   eintreffenVorbelegung,
   type EintreffenAls,
-  type EintreffenKontext,
   type EintreffenWerte,
 } from './eintreffen';
 import { ortVorbelegung, verbleibVorbelegung } from './verbleib';
 import { ArtFeld, OrtFeld } from './MaterialFelder';
 import { nachforderungKurzname } from './nachforderungName';
+import { useEintreffenKontext, useEintreffenMelden } from './useEintreffen';
 import VerbleibFeld from './VerbleibFeld';
-
-const KEINE_EINHEITEN: readonly Einheit[] = [];
-const KEINE_TYPEN: readonly EinheitTyp[] = [];
-const KEINE_RAEUME: EintreffenKontext['raeume'] = [];
-const KEINE_ABSCHNITTE: EintreffenKontext['abschnitte'] = [];
-
-const ALS_LABEL: Record<EintreffenAls, string> = {
-  einheiten: 'Einheiten',
-  material: 'Material',
-  melden: 'Nur melden',
-};
-const ALS_REIHE = Object.keys(ALS_LABEL) as EintreffenAls[];
 
 export interface EintreffenModalProps {
   einsatzId: number;
@@ -67,19 +46,8 @@ function einheitenRegeln(rest: number): Rule[] {
   return [
     {
       validator: (_r, wert: string[] | undefined) => {
-        const zeilen = bereinigeZeilen(wert);
-        if (zeilen.length === 0) return Promise.reject(new Error('Mindestens eine Einheit'));
-        if (zeilen.some((z) => z.length > EINHEIT_NAME_MAX)) {
-          return Promise.reject(new Error(`Höchstens ${EINHEIT_NAME_MAX} Zeichen je Eintrag`));
-        }
-        if (zeilen.length > rest) {
-          return Promise.reject(
-            new Error(
-              rest === 1 ? 'Höchstens eine weitere Einheit' : `Höchstens ${rest} Einheiten`,
-            ),
-          );
-        }
-        return Promise.resolve();
+        const fehler = checkEinheiten(wert, rest);
+        return fehler ? Promise.reject(new Error(fehler)) : Promise.resolve();
       },
     },
   ];
@@ -102,74 +70,10 @@ export default function EintreffenModal({
   onErledigt,
 }: EintreffenModalProps) {
   const { message } = App.useApp();
-  const qc = useQueryClient();
   const [form] = Form.useForm<EintreffenWerte>();
   const offen = nachforderung != null;
 
-  const freigabenQuery = useQuery({
-    queryKey: einsatzKeys.modulFreigaben(einsatzId),
-    queryFn: () => ladeModulFreigaben(einsatzId),
-    enabled: offen,
-  });
-  const freigaben = freigabenQuery.data;
-  // Die Rechte des Einsatzes, wie die öffnende Seite sie geladen hat: nur aus dem Cache (Muster
-  // `SprechgruppenPicker`), kein eigener Abruf.
-  const einsatzQuery = useQuery({
-    queryKey: einsatzKeys.einsatz(einsatzId),
-    queryFn: () => ladeEinsatz(einsatzId),
-    enabled: false,
-  });
-  const einsatz = einsatzQuery.data;
-  // Jede Handlung schreibt in ihr Zielmodul: Freigabe und Schreibrecht dort (LLH-2525, Server
-  // `nachforderung::eintreffen`). Solange der Einsatz lädt, gilt das Recht als offen.
-  const frei = (modul: ModulKey) =>
-    istKeyFreigegeben(modul, freigaben) && (einsatz == null || hatModulrecht(einsatz, modul));
-  const einheitenFrei = frei('einheiten');
-  const materialFrei = frei('material');
-  const raeumeFrei = frei('bereitstellungsraeume');
-  const abschnitteFrei = frei('einsatzabschnitte');
-  const einheitenQuery = useQuery({
-    queryKey: einsatzKeys.einheiten(einsatzId),
-    queryFn: () => listeEinheiten(einsatzId),
-    enabled: offen && einheitenFrei,
-  });
-  const typenQuery = useQuery({
-    queryKey: globalKeys.einheitTypen(),
-    queryFn: listeEinheitTypen,
-    enabled: offen && einheitenFrei,
-  });
-  const raeumeQuery = useQuery({
-    queryKey: einsatzKeys.br(einsatzId),
-    queryFn: () => listeBr(einsatzId),
-    enabled: offen && raeumeFrei,
-  });
-  const abschnitteQuery = useQuery({
-    queryKey: einsatzKeys.abschnitte(einsatzId),
-    queryFn: () => listeAbschnitte(einsatzId),
-    enabled: offen && abschnitteFrei,
-  });
-  const kontext = useMemo<EintreffenKontext>(
-    () => ({
-      einheitenFrei,
-      materialFrei,
-      raeumeFrei,
-      abschnitteFrei,
-      einheiten: (einheitenFrei && einheitenQuery.data) || KEINE_EINHEITEN,
-      typen: (einheitenFrei && typenQuery.data) || KEINE_TYPEN,
-      raeume: (raeumeFrei && raeumeQuery.data) || KEINE_RAEUME,
-      abschnitte: (abschnitteFrei && abschnitteQuery.data) || KEINE_ABSCHNITTE,
-    }),
-    [
-      einheitenFrei,
-      materialFrei,
-      raeumeFrei,
-      abschnitteFrei,
-      einheitenQuery.data,
-      typenQuery.data,
-      raeumeQuery.data,
-      abschnitteQuery.data,
-    ],
-  );
+  const { kontext, isBereit: freigabenDa } = useEintreffenKontext(einsatzId, offen);
 
   // Stand in einer Ref: der Vorbeleg-Effekt hängt nur am Öffnen (Muster `EinheitUebernahmeModal`).
   const stand = useRef({ nachforderung, kontext });
@@ -177,7 +81,6 @@ export default function EintreffenModal({
     stand.current = { nachforderung, kontext };
   }, [nachforderung, kontext]);
   const offenId = nachforderung?.id ?? null;
-  const freigabenDa = freigaben != null;
   useEffect(() => {
     const n = stand.current.nachforderung;
     if (offenId == null || !n || !freigabenDa) return;
@@ -197,26 +100,9 @@ export default function EintreffenModal({
     nachtragen('ort', ortVorbelegung(n, kontext));
   }, [offenId, freigabenDa, kontext, form]);
 
-  const mutation = useMutation({
-    mutationFn: ({ n, werte }: { n: Nachforderung; werte: EintreffenWerte }) =>
-      meldeEintreffen(einsatzId, n.id, eintreffenBody(werte, stand.current.kontext.einheiten)),
-    onSuccess: async (neu) => {
-      message.success('Eintreffen gemeldet');
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: einsatzKeys.nachforderungen(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.modulZaehler(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.br(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.material(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) }),
-      ]);
-      onErledigt?.(neu);
-    },
-    onError: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: einsatzKeys.nachforderungen(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
-      ]),
+  const mutation = useEintreffenMelden(einsatzId, {
+    onGemeldet: () => message.success('Eintreffen gemeldet'),
+    onGeladen: onErledigt,
   });
   // Ein neues Öffnen räumt den Grund einer früheren Ablehnung.
   const mutationRef = useRef(mutation);
@@ -266,7 +152,12 @@ export default function EintreffenModal({
       speicherFehlerTitel="Eintreffen nicht gemeldet"
       speicherFehlerFallback="Eintreffen melden fehlgeschlagen"
       onErfassen={(werte) =>
-        nachforderung ? mutation.mutateAsync({ n: nachforderung, werte }) : Promise.resolve()
+        nachforderung
+          ? mutation.mutateAsync({
+              id: nachforderung.id,
+              eingabe: eintreffenBody(werte, kontext.einheiten),
+            })
+          : Promise.resolve()
       }
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
@@ -304,8 +195,8 @@ export default function EintreffenModal({
             <VerbleibFeld
               raeume={kontext.raeume}
               abschnitte={kontext.abschnitte}
-              raeumeFrei={raeumeFrei}
-              abschnitteFrei={abschnitteFrei}
+              raeumeFrei={kontext.raeumeFrei}
+              abschnitteFrei={kontext.abschnitteFrei}
             />
           </Feld>
         </>

@@ -152,10 +152,12 @@ da.
    „Aufgelöst“.
 4. Am Fuß der Tafel steht etwa „Betreuungsgruppe entlassen“ mit „Rückgängig“. Zehn Minuten
    lang holt „Rückgängig“ die Einheiten mit ihren Kräften, Fahrzeugen, Material, Führung und
-   Sprechgruppen zurück; das kann nur, wer entlassen hat.
+   Sprechgruppen zurück; das kann nur, wer entlassen hat. Eine Schicht, die mit dem Entlassen
+   endete, läuft dann weiter, und Rückmeldungen werden wieder erwartet.
 
-Nicht zurück kommen ein Platz im Bereitstellungsraum, eine laufende Schicht und gekoppelte Geräte;
-die Zeile nennt sie, ebenso Kräfte, die inzwischen anders gebunden sind. Fehlt das Schreibrecht für
+Nicht zurück kommen ein Platz im Bereitstellungsraum, der Eintrag als ablösende Einheit an einer
+anderen Schicht und gekoppelte Geräte; die Zeile nennt sie, ebenso Kräfte, die inzwischen anders
+gebunden sind. Fehlt das Schreibrecht für
 Personal, Fahrzeuge oder Material der Einheit, ist „Entlassen“ gesperrt und die Rückfrage nennt den
 Grund.
 

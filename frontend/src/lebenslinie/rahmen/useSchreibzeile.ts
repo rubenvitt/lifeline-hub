@@ -3,7 +3,8 @@ import { ApiError, fehlerText } from '../../api/client';
 import type { EinsatzAnzeige, EtbTyp } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { relativ } from '../../anzeige/dauer';
-import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
+import { zeitKurz, zeitMitTagwort } from '../../anzeige/zeitDarstellung';
 import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
 import { useAuth } from '../../auth/AuthContext';
@@ -122,9 +123,10 @@ export function useSchreibzeile({
   /** Hält auch zwischen zwei Drücken vor dem nächsten Rendern. */
   const unterwegs = useRef(false);
 
-  const zukunft = useUngewoehnlich(
+  const ungewoehnlich = useUngewoehnlich(
     metadaten.ereigniszeit,
-    (zeit) => zukunftGrund(zeit, serverJetzt()),
+    (zeit) =>
+      zukunftGrund(zeit, serverJetzt()) ?? anderesJahrGrund(zeit, konventionen, serverJetzt()),
     (a, b) => a?.valueOf() === b?.valueOf(),
   );
   const wirksam = wirksameMetadaten(metadaten, rufname.standard, typ);
@@ -241,7 +243,7 @@ export function useSchreibzeile({
             : `Zeit: ${stop.grund}`,
         );
     }
-    if (!zukunft.vorAbsenden(wirksam.ereigniszeit)) return;
+    if (!ungewoehnlich.vorAbsenden(wirksam.ereigniszeit)) return;
 
     const inMeldungseingang =
       isEingangMoeglich(typ, einsatz) &&
@@ -263,13 +265,13 @@ export function useSchreibzeile({
       });
       melde({
         text: eintrag
-          ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitKurz(eintrag.ereigniszeit, konventionen, serverJetzt())}`
+          ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`
           : (await isBeantragt(id))
             ? 'Beantragt, noch ohne Nummer'
             : 'Vorgemerkt, noch nicht gesendet',
       });
       setZeitRoh(null);
-      zukunft.zuruecksetzen();
+      ungewoehnlich.zuruecksetzen();
       // Erst der leere: Die Zeile spränge sonst auf einen anderen Entwurf des ETB.
       entwuerfe.neuerEntwurf();
       void entwuerfe.entwurfSchliessen(id);
@@ -283,7 +285,7 @@ export function useSchreibzeile({
       if (neueId) dateien.umhaengen(id, neueId);
       ablehnungen.remember(neueId ?? id, werte, ablehnung);
       setAblehnungNr((nr) => nr + 1);
-      if (!felder.current.text) melde({ text: ablehnung });
+      if (!felder.current.text) melde({ text: ablehnung, isKurz: true });
     } finally {
       unterwegs.current = false;
       setIsUnterwegs(false);
@@ -321,16 +323,16 @@ export function useSchreibzeile({
     fehler,
     hinweise: [
       nachtrag !== null && `Nachtrag, ${relativ(nachtrag, 'vor')}`,
-      zukunft.grund && `Zeit ${zukunft.grund}`,
+      ungewoehnlich.grund && `Zeit ${ungewoehnlich.grund}`,
       describeWeitere({ metadaten, nurProtokollieren }),
       describeDateien(zahlDateien),
     ].filter((h): h is string => Boolean(h)),
-    tastenText: zukunft.bereit
+    tastenText: ungewoehnlich.bereit
       ? 'Trotzdem eintragen'
       : zahlDateien > 0
         ? `Ohne ${zahlDateien === 1 ? 'Datei' : 'Dateien'} eintragen`
         : nachtrag !== null
-          ? `Eintragen als ${zeit}`
+          ? `Eintragen als ${zeitMitTagwort(metadaten.ereigniszeit, konventionen, serverJetzt())}`
           : 'Eintragen',
     changeText,
     changeZeit,

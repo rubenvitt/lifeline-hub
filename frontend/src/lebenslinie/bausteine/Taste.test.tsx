@@ -126,6 +126,20 @@ describe('Taste', () => {
     expect(klick).not.toHaveBeenCalled();
   });
 
+  test('`platzText` hält Platz und gehört nicht zu ihrem Namen', () => {
+    render(
+      <LebenslinieWurzel>
+        <Taste platzText="Zug mit 3 Fahrzeugen bilden" onClick={vi.fn()}>
+          Zug bilden
+        </Taste>
+      </LebenslinieWurzel>,
+    );
+    expect(screen.getByRole('button', { name: 'Zug bilden' })).toBeInTheDocument();
+    const platz = screen.getByText('Zug mit 3 Fahrzeugen bilden');
+    expect(platz).not.toBeVisible();
+    expect(getComputedStyle(platz).display).not.toBe('none');
+  });
+
   test('wird die Taste gesperrt, behält sie den Fokus', async () => {
     const { rerender } = render(<Taste onClick={vi.fn()}>Verschieben</Taste>);
     await userEvent.tab();

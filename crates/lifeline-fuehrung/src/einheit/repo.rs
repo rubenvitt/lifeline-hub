@@ -185,6 +185,8 @@ pub struct Aufgeloest {
     pub br: Option<i64>,
     /// Laufende Schicht beendet oder ein fremder Verweis auf sie geleert.
     pub abloesung: bool,
+    /// Sie ist nirgends mehr als ablösende eingetragen, war es aber.
+    pub is_abloeser_entfernt: bool,
     /// Entfallene Planungen als ablösende Einheit (LLH-1131): ETB-Einträge und Hinweise, nach
     /// dem Commit über `routes::abloesung::publish_kopplung`.
     pub abloesung_wirkung: crate::abloesung::hinweis::Wirkung,
@@ -317,9 +319,12 @@ pub async fn aufloesen_tx(
         .bind(id)
         .execute(&mut *conn)
         .await?;
-    (ergebnis.abloesung, ergebnis.abloesung_wirkung) =
+    let freigabe =
         crate::abloesung::repo::release_einheit_tx(conn, einsatz_id, id, benutzer_id, jetzt)
             .await?;
+    ergebnis.abloesung = freigabe.is_changed;
+    ergebnis.is_abloeser_entfernt = freigabe.is_abloeser_entfernt;
+    ergebnis.abloesung_wirkung = freigabe.wirkung;
     ergebnis.br = crate::bereitstellungsraum::belegung_repo::austritt_bei_aufloesung_tx(
         conn,
         einsatz_id,

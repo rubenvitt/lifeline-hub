@@ -9,6 +9,7 @@ import { useBelegung } from './PlatzContext';
 import { useBlattTasten } from './useBlattTasten';
 import { usePlatzHoehe } from './usePlatzHoehe';
 import type { Hand, Licht } from './useUmstaende';
+import { isAmHandy } from './useWeichen';
 
 interface RahmenPlatzProps {
   art: BlattArt;
@@ -42,11 +43,16 @@ export function RahmenPlatz({
   children,
 }: RahmenPlatzProps) {
   const { ort, isStatt, isBelegt } = useBelegung(onSchliessen);
-  const { istSchmal } = useViewport();
+  const viewport = useViewport();
   if (!isBelegt) return null;
 
   const akte = (
-    <PlatzLageContext value={{ isStatt: ort ? isStatt : istSchmal }}>
+    <PlatzLageContext
+      value={{
+        isStatt: ort ? isStatt : viewport.istSchmal,
+        isHandy: ort !== null && isStatt && isAmHandy(viewport),
+      }}
+    >
       <Flaeche art={art} knopf={knopf} isUeberInhalt={!ort} onSchliessen={onSchliessen}>
         <Akte titel={titel} kopf={kopf} fuss={fuss} ausloeser={knopf} onSchliessen={onSchliessen}>
           {children}

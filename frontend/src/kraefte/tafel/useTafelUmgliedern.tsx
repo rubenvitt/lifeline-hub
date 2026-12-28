@@ -8,7 +8,7 @@ import { Knopfreihe } from '../../components/instrument';
 import type { MenueEintrag } from '../../components/MenueAusloeser';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useNewGesture } from '../../pages/einsatzabschnitte/useNewGesture';
-import { abschnittRang } from '../kraeftebaumKern';
+import { ordneAbschnitte } from '../kraeftebaumKern';
 import type { RasterZeile } from '../meldebildRaster';
 import {
   aufloesenFolge,
@@ -98,13 +98,7 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
     [personal],
   );
 
-  /** Abschnitte in der Folge der Tafel: Sortierung, Unterabschnitte unter ihrem Abschnitt. */
-  const abschnittFolge = useMemo(() => {
-    if (!abschnitte) return [];
-    const sortiert = [...abschnitte].sort((a, b) => a.sortier - b.sortier || a.id - b.id);
-    const rang = abschnittRang(sortiert);
-    return sortiert.sort((a, b) => (rang.get(a.id) ?? 0) - (rang.get(b.id) ?? 0));
-  }, [abschnitte]);
+  const abschnittFolge = useMemo(() => ordneAbschnitte(abschnitte ?? []), [abschnitte]);
 
   const kartenEintraege = useCallback(
     (z: RasterZeile): readonly MenueEintrag[] => {

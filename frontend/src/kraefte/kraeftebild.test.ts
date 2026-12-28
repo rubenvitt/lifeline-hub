@@ -103,6 +103,7 @@ const fz = (
   id,
   einsatz_id: 1,
   ortung_gekoppelt: false,
+  ausser_dienst: false,
   fahrzeug_id: null,
   einheit_id,
   ist_adhoc: false,

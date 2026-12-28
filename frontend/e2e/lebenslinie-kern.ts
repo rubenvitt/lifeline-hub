@@ -42,6 +42,7 @@ const VERSCHIEBUNG_MAX = 0.1;
 
 /** Die gemessenen Schirme. 844 ist das Handy quer. */
 const HOEHE: Record<number, number> = {
+  360: 640,
   390: 844,
   820: 1180,
   844: 390,
@@ -58,9 +59,10 @@ const QUER_ERLAUBT = '.ll-tafel-flaeche';
 
 /**
  * Was für sich misst, ob etwas hinausragt. Das Raster einer `Seite` tut es nicht: Mit offenem Platz
- * reicht es über ihre Polsterung bis ans Fenster, dafür messen Inhalt und Platz je einzeln.
+ * reicht es über ihre Polsterung bis ans Fenster, dafür messen Inhalt und Platz je einzeln. Auch jede
+ * Spalte einer Tafel: Die Fläche um sie rollt quer, dort fiele nicht auf, was in die nächste ragt.
  */
-const FLAECHEN = '.ll, .ll-seite-inhalt, .ll-platz';
+const FLAECHEN = '.ll, .ll-seite-inhalt, .ll-platz, .ll-tafel-spalte';
 const OHNE_EIGENEN_RAND = '.ll-seite-raster, .ll-platz-bahn';
 
 /**
@@ -118,11 +120,29 @@ async function checkUmstaende(page: Page, { hand, licht, breite }: Umstaende) {
 /**
  * Das Ziel steht ganz im Bild. Was am unteren Rand klebt, sitzt ab Chromium 161 bis zu ein halbes
  * Pixel tiefer, weil der Bruchteil der Seitenhöhe bleibt; ein ganzes fehlendes Pixel ist ein Fehler.
+ * In einer Fläche, die rollt, darf `spiel` bis 1 gehen: Der Browser rollt nur ganze Pixel.
  */
-export async function expectGanzImBild(ziel: Locator) {
+export async function expectGanzImBild(ziel: Locator, spiel = SUBPIXEL) {
   await expect(ziel).toBeVisible();
   const { height } = (await ziel.boundingBox())!;
-  await expect(ziel).toBeInViewport({ ratio: 1 - (SUBPIXEL + 0.01) / height });
+  await expect(ziel).toBeInViewport({ ratio: 1 - (spiel + 0.01) / height });
+}
+
+/**
+ * Trägt im offenen Formular ein. Eben geöffnet nimmt es 400 ms lang nichts an, damit ein Doppeltipp
+ * nichts einträgt (`useFormular.ts`): Gedrückt wird, bis es läuft oder das Formular weg ist.
+ */
+export async function trageEin(formular: Locator, name: string) {
+  const taste = formular.getByRole('button', { name });
+  await expect(taste).toBeVisible();
+  const laeuft = taste.and(formular.page().locator('[aria-busy="true"]'));
+  await expect(async () => {
+    if ((await formular.count()) === 0) return;
+    if (!(await laeuft.count())) await taste.click({ timeout: 1_000 });
+    await expect
+      .poll(async () => (await laeuft.count()) || !(await formular.count()), { timeout: 500 })
+      .toBeTruthy();
+  }).toPass();
 }
 
 /**
@@ -137,7 +157,12 @@ export const measureFestes = (page: Page) =>
     if (!oben) throw new Error('Festes: .ll-rahmen-oben fehlt oder ist leer');
     if (!unten) throw new Error('Festes: .ll-rahmen-unten fehlt');
     // Die eigene Reihe der Quittung liegt über den Bereichen und gehört nicht zu ihrer Höhe.
-    const quittung = kasten('.ll-rahmen-quittung:not(:has(> [data-leer]))');
+    // Nur angesagt, solange eine Akte offen ist (`Rahmen.css`), nimmt sie dem Bild nichts.
+    const reihe = document.querySelector('.ll-rahmen-quittung:not(:has(> [data-leer]))');
+    const quittung =
+      reihe && getComputedStyle(reihe).clipPath === 'none'
+        ? reihe.getBoundingClientRect()
+        : undefined;
     return (
       (kasten('[data-lfh="uebung-band"]')?.height ?? 0) +
       oben +
@@ -152,7 +177,7 @@ export const measureFestes = (page: Page) =>
  * keiner höher als sein Ziel oder die Bereiche mit 60 px (`lebenslinie/AGENTS.md`).
  */
 const maxFestes = ({ hand, breite }: Umstaende, hoehe: number, hasAlarm: boolean) => {
-  if (hoehe <= 500) return 24 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
+  if (hoehe <= 500) return 18 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
   if (!hasAlarm) return hoehe / 4;
   return breite < 768 ? hoehe / 2 - 1 : hoehe / 3;
 };
@@ -205,9 +230,19 @@ function readBild(page: Page): Promise<Bild> {
       };
       const handVon = (e: Element) => e.closest<HTMLElement>('.ll')!.dataset.hand as 'maus';
 
-      // Ziele. Ein Modul der Ortszeile greift mit `::before` in die Lücke neben sich.
+      // Ziele. Ein Modul der Ortszeile greift mit `::before` in die Lücke neben sich, eine Einheit am
+      // Handy und der Kopf einer Klappe mit `::after` über ihren ganzen Block.
       const griff = (e: Element) => {
-        const r = e.getBoundingClientRect();
+        const nach = getComputedStyle(e, '::after');
+        const isBlock =
+          nach.content !== 'none' &&
+          nach.position === 'absolute' &&
+          // Sonst trifft der Finger, was darunter liegt.
+          nach.pointerEvents !== 'none' &&
+          [nach.top, nach.right, nach.bottom, nach.left].every((wert) => wert === '0px') &&
+          getComputedStyle(e).position === 'static';
+        const block = isBlock ? (e as HTMLElement).offsetParent : null;
+        const r = (block ?? e).getBoundingClientRect();
         const vor = getComputedStyle(e, '::before');
         const isGriff = vor.content !== 'none' && vor.position === 'absolute';
         const [links, rechts] = isGriff
@@ -255,15 +290,24 @@ function readBild(page: Page): Promise<Bild> {
           };
         }, g);
       const isLeer = (g: Griff) => g.rechts - g.links < 1 || g.unten - g.oben < 1;
-      /** Kopf und Alarmzeile, Zeitlinie, Schreibzeile und Bereiche: die Streifen des Rahmens. */
+      /**
+       * Kopf und Alarmzeile, am Handy die Ortszeile oder an ihrer Stelle der Kopf der offenen Akte,
+       * Zeitlinie, Schreibzeile und Bereiche: die Streifen des Rahmens.
+       */
+      const weichende = '.ll-ort[data-klebt]';
+      const ortszeile = `:is(${weichende}, .ll-akte-kopf[data-handy])`;
       const streifenVon = (e: Element) => {
         let v: Element | null = e;
-        while (v && !v.parentElement?.matches('.ll-rahmen-oben, .ll-rahmen-unten'))
+        while (v && !v.matches(`:is(.ll-rahmen-oben, .ll-rahmen-unten) > *, ${ortszeile}`))
           v = v.parentElement;
         return v;
       };
+      const stapelVon = (streifen: Element) =>
+        streifen.matches(ortszeile) || streifen.parentElement!.matches('.ll-rahmen-oben')
+          ? 'oben'
+          : 'unten';
       const isUebereinander = (a: Element | null, b: Element | null) =>
-        a !== null && b !== null && a !== b && a.parentElement === b.parentElement;
+        a !== null && b !== null && a !== b && stapelVon(a) === stapelVon(b);
       const behaelterVon = (e: Element) =>
         e.closest('nav, section, ul, [role="group"], [role="radiogroup"], [role="menu"], .ll-kopf');
       const isGruppe = (a: Element, b: Element) =>
@@ -272,6 +316,19 @@ function readBild(page: Page): Promise<Bild> {
         gruppenTeile.some((teil) => a.matches(teil) && b.matches(teil));
       const bedienbar =
         'a, button, input, select, textarea, summary, [role="radio"], [role="link"], [tabindex="0"]';
+      // Beim Rollen weicht die Ortszeile am Handy unter den Kopf. Bis sie ganz dasteht, ist ihr Abstand
+      // zu ihm so zufällig wie bei Rollendem; am Anfang der Seite steht sie immer ganz da. Nur zu ihm:
+      // Klebt sonst etwas über ihr, ist das ein Befund.
+      const kopfUnten = document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom;
+      const isWeichend = (e: Element) => {
+        const ort = e.closest(weichende);
+        return (
+          !isAmAnfang &&
+          ort !== null &&
+          kopfUnten !== undefined &&
+          ort.getBoundingClientRect().top < kopfUnten - 1
+        );
+      };
       const ziele = [...document.querySelectorAll(bedienbar)]
         // Verweis und Zahl bleiben an der Maus Text in der Zeile (`lebenslinie/AGENTS.md`).
         .filter((e) => e.closest('.ll') && isDa(e))
@@ -284,11 +341,14 @@ function readBild(page: Page): Promise<Bild> {
           isAlt: !isNeu(e),
           kanten: kantenVon(e),
           streifen: streifenVon(e),
+          isWeichend: isWeichend(e),
+          isImKopf: e.closest('.ll-rahmen-oben') !== null,
         }));
       const paare: Bild['paare'] = [];
       ziele.forEach((a, i) => {
         for (const b of ziele.slice(i + 1)) {
           if ((a.isAlt && b.isAlt) || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+          if ((a.isWeichend && b.isImKopf) || (b.isWeichend && a.isImKopf)) continue;
           const nurA = a.kanten.filter((k) => !b.kanten.some((l) => l.v === k.v));
           const nurB = b.kanten.filter((k) => !a.kanten.some((l) => l.v === k.v));
           if ([...nurA, ...nurB].some((k) => k.isSchwebend)) continue;
@@ -528,11 +588,13 @@ export async function sammle(page: Page, umstaende: Umstaende) {
 /**
  * Misst, was gerade dasteht: Ziele, Abstände, Schrift, Kontrast, blaue Tasten, Querrollen, Festes.
  * Kommt noch etwas nach, wird wieder gemessen; was bleibt, ist ein Befund. `name` sagt, was offen ist.
+ * `erlaubt` nennt genau den Befund, den die Regeln an dieser Breite zulassen.
  */
 export async function messeStand(
   page: Page,
   umstaende: Umstaende,
   name = 'Seite',
+  erlaubt?: RegExp,
 ): Promise<Messwerte> {
   await checkUmstaende(page, umstaende);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -543,7 +605,7 @@ export async function messeStand(
       async () => {
         const stand = await sammle(page, umstaende);
         werte = stand.werte;
-        return stand.befunde;
+        return stand.befunde.filter((b) => !erlaubt?.test(b));
       },
       { message: `${umstaende.breite} ${umstaende.hand} ${umstaende.licht}, ${name}` },
     )

@@ -60,9 +60,10 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/rahmenOben',
-    namen: ['RAHMEN_RANG', 'useRahmenObenStapel'],
+    namen: ['RAHMEN_RANG', 'useRahmenObenStapel', 'setRahmenObenAnteil'],
     grund:
-      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen. ' +
+      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen, die ' +
+      'weichende Ortszeile ihren sichtbaren Teil. ' +
       'Entfällt mit der letzten alten Seite.',
   },
   {
@@ -82,9 +83,60 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/kommunikationsmittel',
+    namen: ['mitBetriebsart'],
+    grund: 'Wie eine Sprechgruppe heißt, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/verbindungen',
+    namen: [
+      'alsEingabe',
+      'istTelefon',
+      'VERBINDUNGSMITTEL_LABEL',
+      'VERBINDUNGSMITTEL_OPTIONEN',
+      'verbindungsVerweis',
+    ],
+    grund: 'Womit jemand zu erreichen ist und wie es heißt, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/zeichenGrenze',
+    namen: ['grenzeText', 'istZuLang'],
+    grund: 'Zählt Zeichen wie der Server, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'pages/lagekarte/taktischesZeichen',
+    namen: ['FACHAUFGABE_OPTIONS', 'ORGANISATION_OPTIONS'],
+    grund: 'Eine Liste der Fachaufgaben und Organisationen für Karte und Akte. Bleibt.',
+  },
+  {
     pfad: 'components/nurAnsicht',
-    namen: ['spiegelGrund'],
-    grund: 'Ein Wortlaut für „hier gesperrt, dort wird geführt“, ohne Oberfläche. Bleibt.',
+    namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund'],
+    grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/useZuflussSchleuse',
+    namen: ['useZuflussSchleuse', 'useZuflussSteuerung'],
+    grund: 'Hält eine Liste an, solange jemand auf ihr zielt; ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/Datenstand',
+    namen: ['gemeinsamerDatenstand'],
+    grund: 'Der älteste Teil gilt als Stand der ganzen Seite; nur die Regel. Bleibt.',
+  },
+  {
+    pfad: 'components/druck/useDrucken',
+    namen: ['useDrucken'],
+    grund: 'Druckt erst mit geladener Organisation, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/druck/Druckkopf',
+    namen: ['default'],
+    grund: 'Ein Druckkopf für jedes Papier, am Schirm unsichtbar. Bleibt bis zum neuen Druck.',
+  },
+  {
+    pfad: 'pages/einheit/einheitAnsichtKern',
+    namen: ['groupLetzteBesetzung', 'toKraftError'],
+    grund: 'Reine Regeln der Einheit, ohne Oberfläche. Ziehen um, wenn die alte Seite geht.',
   },
   {
     pfad: 'pages/einstellungen/HelferAlarmDialog',

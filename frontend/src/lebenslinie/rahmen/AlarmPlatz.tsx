@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { entsperreAlarmTon, spieleAlarmTon } from '../../alarm/alarmTon';
-import { BENACHRICHTIGUNG_ARTEN } from '../../alarm/benachrichtigungKatalog';
+import { BENACHRICHTIGUNG_ARTEN, istOrgArt } from '../../alarm/benachrichtigungKatalog';
 import { EINGANG_ARTEN, setzeStumm, useStummeArten } from '../../alarm/eingaengeStumm';
 import { pushKanal } from '../../alarm/pushKanal';
 import type { DesktopZustand } from '../../alarm/useAlarmBetrieb';
@@ -30,7 +30,10 @@ import { spiegelGrund } from '../../components/nurAnsicht';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import type { ModulKey } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben, hatModulrecht } from '../../einsatz/schreibrecht';
-import { saveEingaengeGelesenOfflineCapable } from '../../offline/schreiben';
+import {
+  saveBenachrichtigungQuittiertOfflineCapable,
+  saveEingaengeGelesenOfflineCapable,
+} from '../../offline/schreiben';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useVorgemerkteSchreibaktionen } from '../../offline/useVorgemerkteSchreibaktionen';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -494,7 +497,19 @@ function useEingaenge(einsatzId: number) {
     const queryKey = einsatzKeys.benachrichtigungVerlauf(einsatzId);
     setLaeuft(true);
     setHasFehler(false);
-    saveEingaengeGelesenOfflineCapable(benutzer.id, einsatzId, bis)
+    // Der Server meldet damit nur den jüngsten Eingang, und einen schon gelesenen meldet er nicht mehr.
+    // „Aufgenommen in …“ geht deshalb einzeln voraus: Die Alarmzone anderer Fenster behielte es sonst.
+    Promise.allSettled(
+      neu
+        .filter((n) => istOrgArt(n.art))
+        .map((n) => saveBenachrichtigungQuittiertOfflineCapable(benutzer.id, einsatzId, n.id)),
+    )
+      .then((einzelne) => {
+        // Danach gälte auch der abgelehnte als gelesen, und niemand könnte es noch einmal versuchen.
+        const abgelehnt = einzelne.find((e) => e.status === 'rejected');
+        if (abgelehnt) throw abgelehnt.reason;
+        return saveEingaengeGelesenOfflineCapable(benutzer.id, einsatzId, bis);
+      })
       .then(
         (zustand) => {
           if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey });

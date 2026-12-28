@@ -1,5 +1,6 @@
-/* Quittung (Regel 17): genau eine Reihe an einer Stelle unten. Ein langer Text endet mit „…“ und
-   steht ganz im Baum, für alle, die vorlesen lassen: Wüchse sie, rückte die Seite. */
+/* Quittung (Regel 17): eine Reihe an einer Stelle unten. Ein langer Text endet mit „…“ und steht ganz
+   im Baum, für alle, die vorlesen lassen: Wüchse sie, rückte die Seite. Am Handy bricht er um
+   (unten). */
 .ll-quittung {
   display: flex;
   align-items: center;
@@ -40,4 +41,26 @@
 
 .ll-quittung-text:first-child {
   flex: 1 1 auto;
+}
+
+/* Am Handy ist die Reihe so schmal, dass die Nummer der Meldung nicht mehr hineinpasste. Sie wächst
+   dort nach oben über die Seite (`rahmen/Rahmen.css`), nichts rückt. */
+@media (max-width: 767.98px) {
+  .ll-quittung:not([data-leer], [data-kurz]) {
+    height: auto;
+    min-height: var(--ll-ziel);
+  }
+
+  .ll-quittung:not([data-kurz], :has([role='alert'])) > .ll-quittung-text {
+    display: block;
+    overflow: visible;
+  }
+  /* „Wird gespeichert“ steht in zwei Zeilen auf „Zurücknehmen“ und zählt nicht zu dessen Maß: Breiter
+     nähme die Taste dem Text die Wörter, höher rückte die Reihe. */
+  .ll-quittung .ll-taste-laeufttext {
+    display: grid;
+    align-self: stretch;
+    place-content: center;
+    contain: size;
+  }
 }

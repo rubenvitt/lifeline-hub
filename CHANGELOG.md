@@ -1,3 +1,14 @@
+## [1.0.0-alpha.271](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.270...v1.0.0-alpha.271) (2026-12-28)
+
+### Führung
+
+- **Mehrere Fenster am Führungsplatz:** Fenster, die mit derselben persönlichen Anmeldung geöffnet sind, erkennen sich jetzt gegenseitig. Das ist die Grundlage für die Arbeit an mehreren Bildschirmen.
+- **Einsatzwechsel wird übernommen:** Wechselt man in einem Fenster bewusst in einen anderen Einsatz, ziehen die übrigen Fenster dieser Anmeldung nach. Das jeweils geöffnete Modul bleibt erhalten. Das erste Laden einer Seite und ein übernommener Wechsel lösen selbst keinen weiteren Wechsel aus.
+- **Offene Eingaben bleiben geschützt:** Hat ein Fenster noch eine ungespeicherte Eingabe, folgt es dem Einsatzwechsel erst, nachdem die Eingabe gespeichert oder verworfen wurde.
+- **Darstellung gilt für alle Fenster:** Licht- bzw. Dunkelmodus, Händigkeit und Helligkeit werden auf alle Fenster derselben Anmeldung übertragen. Die Warnsperre gilt weiterhin nur für das jeweilige Fenster.
+- **Geschlossene oder abgestürzte Fenster:** Sie werden automatisch nicht mehr berücksichtigt.
+- **Einschränkungen:** Die Fensterabstimmung entfällt, wenn der Browser sie nicht unterstützt, bei gekoppelten Geräten und bei einem Benutzerkonflikt.
+
 ## [1.0.0-alpha.270](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.269...v1.0.0-alpha.270) (2026-12-28)
 
 ### Betroffene

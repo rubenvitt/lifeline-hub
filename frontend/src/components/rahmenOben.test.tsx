@@ -141,7 +141,7 @@ describe('rahmenOben', () => {
         </div>
       </>,
     );
-    expect(screen.getByTestId('dokument').textContent).toBe('52');
+    expect(screen.getByTestId('dokument').textContent).toBe(`var(${RAHMEN_OBEN_VAR}, 0px)`);
     expect(screen.getByTestId('drawer').textContent).toBe('0');
     expect(screen.getByTestId('modal').textContent).toBe('0');
   });
@@ -179,7 +179,7 @@ describe('rahmenOben', () => {
     );
     expect(screen.getByTestId('bereich').textContent).toBe('0');
     expect(screen.getByTestId('scroll').textContent).toBe('0');
-    expect(screen.getByTestId('ohne-ueberlauf').textContent).toBe('52');
+    expect(screen.getByTestId('ohne-ueberlauf').textContent).toBe(`var(${RAHMEN_OBEN_VAR}, 0px)`);
   });
 
   /**

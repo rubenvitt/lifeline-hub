@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent } from 'react';
+import { useId, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
 import { IconSchloss } from '../../icons';
 import { useBegin, WIRD_GESPEICHERT } from './akteEntwurf';
@@ -23,7 +23,20 @@ interface FeldProps {
   laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
+  /** Der Fuß der Akte nennt gerade denselben Grund: Fehlt dort der Platz, genügt er hier (`Akte.css`). */
+  grundImFuss?: boolean;
+  /** Was hineinpasst, solange nichts darin steht. Es ersetzt nie das Etikett. */
+  beispiel?: string;
+  /**
+   * Womit das Feld vorbelegt ist. Steht es noch unverändert da, wählt der Weg ins Feld es aus: Tippen
+   * ersetzt es, ein zweiter Klick setzt die Schreibmarke, um es zu ergänzen.
+   */
+  vorschlag?: string;
+  /** `id` eines Satzes, der dazu dasteht. Das Vorlesen nennt ihn mit dem Feld. */
+  hinweis?: string;
   mehrzeilig?: boolean;
+  /** In einer Akte ginge mit dem Getippten nichts verloren, etwa eine Suche: Es hält sie nicht. */
+  ohneEntwurf?: boolean;
   art?: 'text' | 'zahl' | 'zeit';
 }
 
@@ -37,11 +50,20 @@ export function Feld({
   grundDaneben,
   laeuft,
   fehler,
+  grundImFuss,
+  beispiel,
+  vorschlag,
+  hinweis,
   mehrzeilig = false,
+  ohneEntwurf,
   art = 'text',
 }: FeldProps) {
   const id = useId();
   const begin = useBegin();
+  const isNeuImFeld = useRef(false);
+  const selectVorschlag = (feld: HTMLInputElement | HTMLTextAreaElement) => {
+    if (vorschlag && wert === vorschlag) feld.select();
+  };
   const grund = gesperrt || (laeuft ? WIRD_GESPEICHERT : undefined);
   const isGrundSichtbar = Boolean(gesperrt) && !grundDaneben;
   const enter = { mehrzeilig, inZeile: false, istBeruehrung: false };
@@ -49,14 +71,26 @@ export function Feld({
     id,
     className: 'll-feld-eingabe',
     value: wert,
+    placeholder: beispiel,
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
+    'data-grund-im-fuss': fehler && grundImFuss ? '' : undefined,
     'aria-describedby':
-      [grund && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
+      [grund && `${id}-grund`, hinweis, fehler && `${id}-fehler`].filter(Boolean).join(' ') ||
+      undefined,
     readOnly: Boolean(grund),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
+    onFocus: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => selectVorschlag(e.target),
+    // Der Browser setzt die Schreibmarke erst nach dem Fokus und höbe die Auswahl damit auf.
+    onPointerDown: (e: MouseEvent) => {
+      isNeuImFeld.current = document.activeElement !== e.currentTarget;
+    },
+    onClick: (e: MouseEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (isNeuImFeld.current) selectVorschlag(e.currentTarget);
+      isNeuImFeld.current = false;
+    },
     onChange: (e: { target: { value: string } }) => {
-      begin();
+      if (!ohneEntwurf) begin();
       onWert(e.target.value);
     },
     onKeyDown: (e: KeyboardEvent) => {

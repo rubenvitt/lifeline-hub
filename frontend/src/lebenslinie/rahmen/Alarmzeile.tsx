@@ -6,6 +6,7 @@ import { useAlarmeImRahmen } from './AlarmeContext';
 import { AlarmSeit, AlarmText, BEARBEITER_UNBEKANNT, WerWann } from './AlarmSatz';
 import type { Alarm } from './useAlarme';
 import type { Hand, Licht } from './useUmstaende';
+import '../bausteine/NurVorlesen.css';
 import './Alarmzeile.css';
 
 /**

@@ -18,6 +18,7 @@ use crate::einsatz::verbindungen::{self, VerbindungBody};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
+use crate::feld_cas::{ExpectedValue, ExpectedValues};
 use crate::live::LiveEvent;
 use crate::personal::quali_soll::{self, QualiSollEingabe};
 use crate::routes::support::{
@@ -481,6 +482,10 @@ pub struct AusVorlageFahrzeug {
     /// Ausdrücklich aus einer anderen Einheit umhängen (D3); ohne wird ein gebundenes abgelehnt.
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der es beim Wählen stand, `null` = bei keiner; steht es inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
 }
 
 /// Eine Person der Vorlage im Body des Bildens.
@@ -491,6 +496,13 @@ pub struct AusVorlagePerson {
     /// Ausdrücklich aus einer anderen Einheit oder von einem anderen Fahrzeug umhängen (D3).
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der sie beim Wählen stand, `null` = bei keiner; steht sie inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
+    /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), auf dem sie saß.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_ef_id: Option<Option<i64>>,
 }
 
 /// Eine Material-Position der Vorlage im Body des Bildens (LLH-1261).
@@ -504,6 +516,9 @@ pub struct AusVorlageMaterial {
 #[derive(Debug, Deserialize)]
 pub struct AusVorlageBody {
     pub vorlage_id: i64,
+    /// `stand` der Vorschau, nach der gewählt wurde. Hat jemand die Vorlage seither geändert, 409
+    /// mit `grund: "veraltet"`; fehlt er, wird nicht verglichen.
+    pub erwartet_stand: Option<String>,
     /// Name der obersten Einheit; fehlt er, gilt der Name der Vorlage.
     pub name: Option<String>,
     /// Abschnitt der obersten Einheit; Untereinheiten erben ihn.
@@ -552,6 +567,8 @@ pub async fn aus_vorlage_bilden(
             .map(|f| aus_vorlage::Wahl {
                 id: f.fahrzeug_id,
                 umhaengen: f.umhaengen,
+                erwartet_einheit_id: f.erwartet_einheit_id,
+                ..Default::default()
             })
             .collect(),
         "Fahrzeuge",
@@ -562,6 +579,8 @@ pub async fn aus_vorlage_bilden(
             .map(|p| aus_vorlage::Wahl {
                 id: p.personal_id,
                 umhaengen: p.umhaengen,
+                erwartet_einheit_id: p.erwartet_einheit_id,
+                erwartet_ef_id: p.erwartet_ef_id,
             })
             .collect(),
         "Personen",
@@ -572,7 +591,7 @@ pub async fn aus_vorlage_bilden(
             .iter()
             .map(|m| aus_vorlage::Wahl {
                 id: m.vorlage_material_id,
-                umhaengen: false,
+                ..Default::default()
             })
             .collect(),
         "Material-Positionen",
@@ -614,6 +633,7 @@ pub async fn aus_vorlage_bilden(
         fahrzeuge: &fahrzeuge,
         personal: &personal,
         material: &material,
+        erwartet_stand: body.erwartet_stand.as_deref(),
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (gebildet, etb_id) = crate::write_retry!(&state.pool, |conn| {
@@ -1537,6 +1557,11 @@ pub async fn entlassung_zuruecknehmen(
     for id in &ergebnis.einheiten {
         sse_einheit(&state, einsatz_id, *id);
     }
+    if ergebnis.is_schicht_wieder_offen {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::Abloesung);
+    }
     for (ef_id, r) in &ergebnis.fahrzeuge {
         super::einsatz_fahrzeug::melde_ruecknahme(&state, einsatz_id, *ef_id, r).await;
     }
@@ -1687,6 +1712,18 @@ pub async fn personal_freigeben(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Abfrage beim Zuordnen eines Fahrzeugs: `nur_wenn_frei` wie [`ZuruecknahmeParams`];
+/// `expected_unit_id` nennt die Einheit, der es weggenommen wird, wie sie dastand,
+/// `expected_unassigned=1` sagt, dass es bei keiner stand. Steht es inzwischen woanders, 409
+/// `veraltet`, auch wenn es schon in dieser Einheit steht: Das war dann jemand anders. Ohne beide
+/// wird nicht verglichen.
+#[derive(Debug, Default, Deserialize)]
+pub struct FahrzeugZuordnenParams {
+    nur_wenn_frei: Option<String>,
+    expected_unit_id: Option<i64>,
+    expected_unassigned: Option<String>,
+}
+
 /// PUT .../units/{eid}/vehicles/{ef_id} — Fahrzeug zuordnen oder umhängen. ETB-Eintrag mit
 /// dem aufgelösten Funkrufnamen, der beim Umhängen die vorige Einheit nennt; die Besatzung kommt
 /// mit und steht im selben Eintrag (LLH-1238). Beide Einheiten, das Fahrzeug und die
@@ -1696,10 +1733,11 @@ pub async fn fahrzeug_zuordnen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid, ef_id)): PfadParam<(i64, i64, i64)>,
-    Query(params): Query<ZuruecknahmeParams>,
+    Query(params): Query<FahrzeugZuordnenParams>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let nur_wenn_frei = parse_flag(params.nur_wenn_frei.as_deref(), "nur_wenn_frei")?;
+    let is_ohne_gesehen = parse_flag(params.expected_unassigned.as_deref(), "expected_unassigned")?;
     let einheit = einheit_name(&state, einsatz_id, eid).await?;
     // F06/LFH-244 Tier-A: Zuordnung + System-ETB-Eintrag atomar. Das Rückgängig nach „Aus Einheit
     // lösen“ (LLH-1722) nimmt das Fahrzeug keiner anderen Einheit still weg.
@@ -1707,6 +1745,13 @@ pub async fn fahrzeug_zuordnen(
     let (zuordnung, etb_id) = crate::write_retry!(&state.pool, |conn| {
         if nur_wenn_frei {
             mitglied_repo::require_fahrzeug_frei_tx(conn, einsatz_id, eid, ef_id).await?;
+        }
+        if let Some(gesehen) = params.expected_unit_id {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, Some(gesehen), ef_id)
+                .await?;
+        }
+        if is_ohne_gesehen {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, None, ef_id).await?;
         }
         let z = mitglied_repo::zuordnen_fahrzeug_tx(conn, einsatz_id, eid, ef_id, ctx.benutzer.id)
             .await?;
@@ -1842,6 +1887,16 @@ pub async fn position(
 pub struct StatusBody {
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub status_id: Option<Option<i64>>,
+    /// Feld-CAS wie am Fahrzeug (`einsatz_fahrzeug::DispoErwartet`): der gesehene Status; fehlt =
+    /// kein Vergleich, `null` = kein Status gesehen.
+    pub erwartet: Option<StatusErwartet>,
+}
+
+/// Altwert zum [`StatusBody`]: hat den Status inzwischen jemand gewechselt, 409 `veraltet`.
+#[derive(Debug, Default, Deserialize)]
+pub struct StatusErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub status_id: Option<Option<i64>>,
 }
 
 /// PUT /api/incidents/{id}/units/{eid}/status — Handstatus einer Einheit OHNE
@@ -1873,7 +1928,22 @@ pub async fn status_setzen(
             return Err(AppError::Validation("Unbekannter Status".into()));
         }
     }
-    let beleg = handstatus_setzen(&state, einsatz_id, eid, status_id, ctx.benutzer.id).await?;
+    let mut erwartet = ExpectedValues::new();
+    erwartet.push(
+        "status_id",
+        body.erwartet
+            .and_then(|e| e.status_id)
+            .map(ExpectedValue::Integer),
+    );
+    let beleg = handstatus_setzen(
+        &state,
+        einsatz_id,
+        eid,
+        status_id,
+        &erwartet,
+        ctx.benutzer.id,
+    )
+    .await?;
     Ok(Json(EinheitStatusAntwort {
         einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
         status_ruecknahme: beleg,

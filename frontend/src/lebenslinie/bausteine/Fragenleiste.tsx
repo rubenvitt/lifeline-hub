@@ -15,26 +15,41 @@ interface FragenleisteProps {
     zahl: number | null;
     /** Der Grund, wenn sie sich nicht stellen lässt. Vorgabe ohne Zahl: „nicht geladen“. */
     gesperrt?: string;
+    /** Warum die Zahl nur ein Mindestwert ist, etwa „Material: keine Freigabe“. */
+    unvollstaendig?: string;
+    /** Die Daten sind unterwegs: Sie steht schon so groß da wie danach. */
+    laedt?: boolean;
   }[];
   /** `key` der gestellten Frage. */
   aktiv: string | null;
   /** `null`: Die gestellte Frage wurde erneut gedrückt und gilt nicht mehr. */
   onFrage: (key: string | null) => void;
   suche: {
-    name: string;
+    /** Wonach sie sucht, im leeren Feld: „Einheit, Fahrzeug, Name“. */
+    beispiel?: string;
     wert: string;
     onWert: (wert: string) => void;
-    /** Enter in der Suche, etwa um den ersten Treffer zu öffnen. */
+    /** Enter in der Suche, etwa um zum nächsten Treffer zu gehen. */
     onUebernehmen?: () => void;
+    gesperrt?: string;
+    /** Noch gibt es nichts zu durchsuchen. Nur vorgelesen, damit die Leiste so hoch ist wie danach. */
+    laedt?: boolean;
+    /** Steht neben dem Feld: „3 von 5“. Leer hält es nur den Platz, damit nichts rückt. */
+    ergebnis?: string;
   };
 }
 
 /**
  * Fragen mit Zahl, ein Druck stellt sie, ein zweiter nimmt sie weg; dazu das Suchfeld. Die Leiste
- * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen zwei und „Alle Fragen“
- * (`Fragenleiste.css`).
+ * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und „Alle
+ * Fragen“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`).
  */
-export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProps) {
+export function Fragenleiste({
+  fragen,
+  aktiv,
+  onFrage,
+  suche: { ergebnis, laedt: isSucheLadend, ...suche },
+}: FragenleisteProps) {
   const id = useId();
   const [alle, setAlle] = useState(false);
   const riegel = useBestaetigungsRiegel();
@@ -48,12 +63,18 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
     onFrage(key === aktiv ? null : key);
   };
 
+  // Lädt alles, hält „—“ die Größe; lädt nur eine noch, sagt sie es.
+  const ladend = fragen.every((f) => f.laedt) ? '—' : 'lädt';
+
   return (
     <div className="ll-fragen">
-      <div className="ll-fragen-reihe">
+      <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
         <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
-          {fragen.map(({ key, text, zahl, gesperrt }, i) => {
-            const grund = gesperrt ?? (zahl === null ? 'nicht geladen' : undefined);
+          {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
+            const grund = laedt
+              ? 'lädt'
+              : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+            const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
             const isAktiv = key === aktiv;
             // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
             const isGesperrt = grund !== undefined && !isAktiv;
@@ -61,31 +82,38 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
               <span
                 key={key}
                 className="ll-fragen-platz"
-                data-gesperrt={isGesperrt ? '' : undefined}
-                data-weitere={fragen.length > 3 && i > 1 && !isAktiv && !alle ? '' : undefined}
+                data-gesperrt={isGesperrt && !laedt ? '' : undefined}
+                data-weitere={fragen.length > 3 && !isAktiv && !alle ? '' : undefined}
               >
                 <button
                   type="button"
                   className="ll-fragen-frage ll-waehlbar"
                   aria-pressed={isAktiv}
                   aria-disabled={isGesperrt ? true : undefined}
-                  aria-describedby={grund ? `${id}-${i}` : undefined}
+                  aria-describedby={(grund ?? mindest) ? `${id}-${i}` : undefined}
+                  title={mindest}
                   onClick={() => {
                     if (!isGesperrt) press(key);
                   }}
                 >
-                  {isGesperrt && <IconSchloss />}
+                  {isGesperrt && !laedt && <IconSchloss />}
                   <span>
                     {text}
-                    {grund === undefined && zahl !== null && (
+                    {(laedt || (grund === undefined && zahl !== null)) && (
                       <>
-                        {' '}
-                        <strong>{zahlText(zahl)}</strong>
+                        {mindest ? ' mind. ' : ' '}
+                        <strong className={ladend === '—' ? 'll-fragen-ladend' : undefined}>
+                          {laedt || zahl === null ? ladend : zahlText(zahl)}
+                        </strong>
                       </>
                     )}
                   </span>
                 </button>
-                {grund && <span id={`${id}-${i}`}>{grund}</span>}
+                {(grund ?? mindest) && (
+                  <span id={`${id}-${i}`} hidden={laedt || mindest !== undefined}>
+                    {grund ?? mindest}
+                  </span>
+                )}
               </span>
             );
           })}
@@ -98,7 +126,16 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
           </span>
         )}
         <div className="ll-fragen-suche">
-          <Feld {...suche} />
+          <Feld
+            name="Suche"
+            {...suche}
+            {...(isSucheLadend && { gesperrt: 'lädt', grundDaneben: true })}
+          />
+          {ergebnis !== undefined && (
+            <span className="ll-fragen-ergebnis" role="status">
+              {ergebnis}
+            </span>
+          )}
         </div>
       </div>
     </div>

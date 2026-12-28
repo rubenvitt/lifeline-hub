@@ -32,6 +32,11 @@ export interface SeitenTaste {
   onClick: () => void;
   gesperrt?: string;
   laeuft?: boolean;
+  /**
+   * Tritt zurück, solange im Platz ein Formular offen ist: Dessen Taste ist dann die eine gefüllte
+   * (Regel 8).
+   */
+  ruhig?: boolean;
 }
 
 export interface SeitenAngaben {

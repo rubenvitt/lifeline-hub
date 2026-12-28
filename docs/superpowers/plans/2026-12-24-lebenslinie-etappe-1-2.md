@@ -438,17 +438,17 @@ Verschiebung.
 **Verbraucht:** `useKraefteLage`, `baueTafel`, `halteTafel`, `EinheitZeichen`, `rueckmeldungZustand`.
 `?ansicht=personen` und Verlauf bleiben die alten Seiten und stehen unter „Mehr“.
 
-- [ ] Tests: Kopf „19 im Einsatz, 11 vor Ort“, vor Ort ohne Zeitachse „—“; Block mit vier Zeilen (Name und Stärke;
+- [x] Tests: Kopf „19 im Einsatz, 11 vor Ort“, vor Ort ohne Zeitachse „—“; Block mit vier Zeilen (Name und Stärke;
   Stand und Auftrag; Fahrzeuge mit Status; „1815, fällig 2015“); „Neu / ohne Abschnitt“ zuerst; erwartete
   Nachforderung gestrichelt mit „kommt 1945“; ohne Leserecht „Fahrzeuge: keine Freigabe“, nie „ohne Fahrzeug“;
   ladend nie 0; fremde Änderung während einer Zielwahl wartet als „3 Änderungen übernehmen“; alte Adressen und
   Deeplinks (`frage`, `einheit`, `erwartet`, `filter_abschnitt`, `reiter`, `feld`) treffen; 60 Einheiten: kurze
   Blöcke, Handlungsbedürftige voll; ein Name mit 80 Zeichen läuft nicht über.
-- [ ] Rot, umsetzen, grün, Commit.
+- [x] Rot, umsetzen, grün, Commit.
 
 ### Aufgabe 19: Offenes und Fragen
 
-- [ ] Tests, dann `KraefteZuerst.tsx` und die Fragenleiste mit `werteFragen` und `useFrageAdresse`: überfällige
+- [x] Tests, dann `KraefteZuerst.tsx` und die Fragenleiste mit `werteFragen` und `useFrageAdresse`: überfällige
   Rückmeldung → „Rückmeldung eintragen“, erwartetes Eintreffen → „Eintreffen eintragen“, Ausfall gelb → „Ansehen“;
   Reihenfolge überfällig vor bald; „ohne Auftrag“ nur mit Leserecht an Aufträgen, sonst gesperrt; eine Frage dämpft
   die anderen und sagt „Zeigt 1 von 11, alle zeigen“, nichts springt; die Suche findet Einheit, Fahrzeug, Person
@@ -459,7 +459,7 @@ Verschiebung.
 **Dateien:** neu `lebenslinie/kraefte/{EinheitZiel,FahrzeugStatus}.tsx`; `kraefte/useStatusQuittung.ts` so teilen, dass
 der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refactor`-Commit).
 
-- [ ] Tests: Block antippen, „Verschieben“, Ziel antippen, fertig, mit Tastatur ebenso (Pfeil bewegt, Enter setzt);
+- [x] Tests: Block antippen, „Verschieben“, Ziel antippen, fertig, mit Tastatur ebenso (Pfeil bewegt, Enter setzt);
   ungültiges Ziel nennt den Grund; Esc bricht ab; Quittung mit „Zurücknehmen“, danach am Eintrag noch 10 min;
   409 fragt am Block; Fahrzeugstatus gilt mit dem Antippen, schickt den gesehenen Wert (Aufgabe 6), Quittung im
   Rahmen, kein Toast; Sperre bei Fahrzeug außer Dienst; Entlassen zeigt die Folge aus `ladeEinheitEntlassung` und
@@ -470,7 +470,7 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 **Dateien:** neu `lebenslinie/kraefte/EinheitAkte.tsx` und je Block eine Datei; Daten aus `useArbeitsplatzLage`,
 `useArbeitsplatzPersonen`, Rechte aus `buildEinheitRechte`.
 
-- [ ] Tests: Reihenfolge Rückmeldung, Auftrag, Hinweis, Dienst, Fahrzeuge und Besatzung, Untereinheiten, dann
+- [x] Tests: Reihenfolge Rückmeldung, Auftrag, Hinweis, Dienst, Fahrzeuge und Besatzung, Untereinheiten, dann
   Klappen (Material, Funk, Zeitachse, Angaben); Haupttaste „Rückmeldung eintragen“, bei nicht übernommener Einheit
   „Übernehmen“; „Lage unverändert“ füllt nur; Angaben schicken genau ein Feld mit gesehenem Wert; Zuordnen ist ein
   Suchfeld, Person wechselt Einheit und Fahrzeug über `platzierePerson` in einem Aufruf; Stand der Einheit nur ohne
@@ -480,7 +480,7 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 
 ### Aufgabe 22: Einheit bilden
 
-- [ ] Tests, dann `lebenslinie/kraefte/EinheitBilden.tsx` im Seitenplatz mit `ausVorlageKern`: mit und ohne Vorlage
+- [x] Tests, dann `lebenslinie/kraefte/EinheitBilden.tsx` im Seitenplatz mit `ausVorlageKern`: mit und ohne Vorlage
   dieselbe Fläche; Gruppen „Kommt mit“, „Schon woanders eingesetzt“ (nie vorgewählt), „Geht nicht“; Personen
   ungewählt, „alle 6 übernehmen“; die Taste nennt, was entsteht („Zug mit 2 Untereinheiten, 3 Fahrzeugen und 6
   Kräften bilden“); bei Vorlage ist die Obereinheit gesperrt mit Grund, weil der Server sie dort nicht annimmt;
@@ -489,23 +489,23 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 
 ### Aufgabe 23: Handy, Tablet, Messung
 
-- [ ] e2e `lebenslinie-kraefte.spec.ts`: Abschnitte als Klappen am Handy, zwei Zeilen je Einheit; Akte ersetzt die
+- [x] e2e `lebenslinie-kraefte.spec.ts`: Abschnitte als Klappen am Handy, zwei Zeilen je Einheit; Akte ersetzt die
   Liste; Tafel rollt nur in sich; der nächste Schritt steht im ersten Bild bei 1440×900 Maus, 1280×800 Handschuh,
   390×844 Hand. `messeSeite` für Tafel, Akte und „Einheit bilden“ über Hände und Lichter.
-- [ ] Die Abläufe aus `kraefte-abschnitte`, `-umgliedern`, `-rueckmeldung`, `-entlassen`, `statusmenue`,
+- [x] Die Abläufe aus `kraefte-abschnitte`, `-umgliedern`, `-rueckmeldung`, `-entlassen`, `statusmenue`,
   `einheit-aus-vorlage`, `nachforderung-einheit`, `feld-konflikt` und `lagebild-offline` laufen auch mit Schalter;
   die alten Specs bleiben unverändert grün. Commit.
 
 ### Aufgabe 24: Abnahme vorbereiten
 
-- [ ] Anwenderkapitel `einsatz-oberflaeche.md`, `einheiten.md`, `fahrzeuge.md`: je ein Abschnitt „Mit neuer
+- [x] Anwenderkapitel `einsatz-oberflaeche.md`, `einheiten.md`, `fahrzeuge.md`: je ein Abschnitt „Mit neuer
   Oberfläche“, Bilder der Vorgabe bleiben. Architektur Kapitel 6 und 12.
-- [ ] `docs/anwender/` bekommt keinen Probebogen; er liegt unter
+- [x] `docs/anwender/` bekommt keinen Probebogen; er liegt unter
   `docs/design/2026-12-23-neues-design-system/probe-etappe-2.md`: fünf Aufgaben (überfällige Rückmeldung eintragen;
   Einheit in anderen Abschnitt; Status eines Fahrzeugs ändern und zurücknehmen; Zug aus Vorlage bilden; Alarm
   übernehmen und verlängern), je Griffe heute und neu, einmal mit Handschuh, einmal im Dunkeln. Maßstab: alle fünf
   ohne Hilfe, keine mit mehr Griffen als heute.
-- [ ] `/verify` mit Bildern alt und neu in den PR. PR 4. **Danach entscheidet Ruben, ob es trägt.** Etappe 3 bekommt
+- [x] `/verify` mit Bildern alt und neu in den PR. PR 4. **Danach entscheidet Ruben, ob es trägt.** Etappe 3 bekommt
   einen eigenen Plan und beginnt nicht vorher.
 
 ## Nicht in diesem Plan

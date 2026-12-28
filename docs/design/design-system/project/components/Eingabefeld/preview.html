@@ -902,7 +902,7 @@ main:has([data-lfh='zaehltasten']) {
   scroll-padding-block-end: 0px;
 }
 :root {
-  scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);
+  scroll-padding-block-start: calc(var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px));
 }
 :root:has(
   [data-lfh='seitenkopf'] :focus,
@@ -915,6 +915,7 @@ main:has([data-lfh='zaehltasten']) {
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
   .ll-rahmen-oben :focus,
+  .ll-ort[data-klebt] :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus
@@ -923,7 +924,7 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has([data-lfh='etb-kopf-klebt']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
       var(--lfh-etb-spaltenkopf-hoehe, 0px)
   );
 }
@@ -932,7 +933,8 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has([data-lfh='ausgabe-kurzzeile']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) +
+      var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
   );
 }
 main:has([data-lfh='ausgabe-kurzzeile']) {

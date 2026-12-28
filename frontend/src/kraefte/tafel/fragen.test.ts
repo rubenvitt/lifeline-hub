@@ -11,6 +11,7 @@ import {
 } from '../meldebildRaster';
 import {
   aktiveTreffer,
+  FRAGEN,
   personenTreffer,
   werteFragen,
   type FragenEingabe,
@@ -65,12 +66,36 @@ function eingabe(teil: Partial<FragenEingabe> = {}): FragenEingabe {
     hinweise: new Map(),
     dienstZustand: 'daten',
     erwartet: { zustand: 'daten', zeilen: [] },
+    auftraegeZustand: 'daten',
     zeit: (utc) => `Z${utc}`,
     ...teil,
   };
 }
 
 describe('werteFragen (LLH-2540)', () => {
+  it('„Ohne Auftrag“ nennt die Einheiten ohne laufenden Auftrag', () => {
+    const auftrag = { id: 7 } as unknown as RasterZeile['auftrag'];
+    const w = werteFragen(eingabe({ raster: [eh(1, { auftrag }), eh(2), eh(3)] }));
+    expect(w.ohne_auftrag.zahl).toBe(2);
+    expect([...w.ohne_auftrag.einheitIds]).toEqual([2, 3]);
+    expect(w.ohne_auftrag.zusatz).toBe('E2 +1');
+    expect(w.ohne_auftrag.ton).toBe('neutral');
+  });
+
+  it.each<[AbrufZustand, string | null]>([
+    ['gesperrt', 'Aufträge nicht freigegeben'],
+    ['laden', null],
+    ['fehler', null],
+  ])('„Ohne Auftrag“ behauptet ohne lesbare Aufträge nichts (%s)', (zustand, grund) => {
+    const w = werteFragen(eingabe({ auftraegeZustand: zustand }));
+    expect(w.ohne_auftrag).toMatchObject({ zustand, grund, zahl: null });
+    expect(w.ohne_auftrag.einheitIds.size).toBe(0);
+  });
+
+  it('„Ohne Auftrag“ gehört nicht zur alten Fragezeile', () => {
+    expect(FRAGEN).not.toContain('ohne_auftrag');
+  });
+
   it('„Wer ist da“ zählt Personen in Einheiten; ohne Personal die Einheiten', () => {
     const w = werteFragen(eingabe());
     expect(w.da.zahl).toBe(3);

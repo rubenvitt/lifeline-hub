@@ -181,4 +181,37 @@ describe('Feld', () => {
     );
     expect(getComputedStyle(feld()).minHeight).toBe('72px');
   });
+
+  describe('mit einem Vorschlag', () => {
+    const Vorbelegt = () => {
+      const [wert, setWert] = useState('Lage unverändert');
+      return (
+        <Feld name="Auftrag" mehrzeilig wert={wert} onWert={setWert} vorschlag="Lage unverändert" />
+      );
+    };
+
+    test('ersetzt Tippen ihn, gleich wie der Fokus hineinkam', async () => {
+      const { unmount } = render(<Vorbelegt />);
+      await userEvent.tab();
+      await userEvent.keyboard('Neu');
+      expect(feld()).toHaveValue('Neu');
+      unmount();
+      render(<Vorbelegt />);
+      await userEvent.click(feld());
+      await userEvent.keyboard('Neu');
+      expect(feld()).toHaveValue('Neu');
+    });
+
+    test('ergänzt ihn, wer im Feld noch einmal hineinklickt, und Eigenes bleibt beim Tippen stehen', async () => {
+      render(<Vorbelegt />);
+      await userEvent.click(feld());
+      await userEvent.click(feld());
+      await userEvent.keyboard(', Wasser');
+      expect(feld()).toHaveValue('Lage unverändert, Wasser');
+      await userEvent.tab();
+      await userEvent.click(feld());
+      await userEvent.keyboard(' da');
+      expect(feld()).toHaveValue('Lage unverändert, Wasser da');
+    });
+  });
 });

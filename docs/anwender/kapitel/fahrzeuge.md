@@ -2,7 +2,7 @@
 titel: Fahrzeuge und FMS
 gruppen: [fuehrung]
 reihenfolge: 230
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, crates/lifeline-fuehrung/src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs, crates/lifeline-einsatz/src/fahrzeug/besatzung_repo.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, crates/lifeline-einsatz/src/entlassung.rs, crates/lifeline-fuehrung/src/bereitstellungsraum/belegung_repo.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, crates/lifeline-einsatz/src/ortung/kopplung.rs, crates/lifeline-fuehrung/src/ortung/uebernahme.rs, crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs, crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
+quellen: [frontend/src/lebenslinie/kraefte/EinheitAkte.tsx, frontend/src/lebenslinie/kraefte/AkteBesatzung.tsx, frontend/src/lebenslinie/kraefte/FahrzeugStatus.tsx, frontend/src/lebenslinie/kraefte/useRueckwege.ts, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, crates/lifeline-fuehrung/src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs, crates/lifeline-einsatz/src/fahrzeug/besatzung_repo.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, crates/lifeline-einsatz/src/entlassung.rs, crates/lifeline-fuehrung/src/bereitstellungsraum/belegung_repo.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, crates/lifeline-einsatz/src/ortung/kopplung.rs, crates/lifeline-fuehrung/src/ortung/uebernahme.rs, crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs, crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -171,6 +171,26 @@ Für Einsatzverwaltung und Führungspersonal:
 In der Liste und in der Einheit setzt die Spalte „Status“ den Status auf dieselbe Weise, mit
 derselben Rückmeldung. Wer den Status ändern darf, sieht ihn als Knopf mit Rahmen und Pfeil; ohne
 dieses Recht steht er ohne Rahmen da.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Status und Besatzung eines Fahrzeugs
+stehen dann auch in der Akte seiner Einheit. Für Einsatzverwaltung und Führungspersonal:
+
+1. Unter „Kräfte“ die Einheit des Fahrzeugs wählen. Unter „Fahrzeuge und Besatzung“ steht jedes
+   Fahrzeug mit Status, Typ und Besatzung.
+2. Den Status am Fahrzeug wählen, etwa „S3 Auf Anfahrt“, und in der Auswahl den neuen antippen. Er
+   gilt sofort.
+
+   ![Akte der Rettungsstaffel mit geöffneter Statuswahl für Musterstadt 83-2: alle Status als Tasten, „S3 Auf Anfahrt“ ist gewählt](../bilder/fahrzeuge/neue-oberflaeche.png)
+
+3. War es der falsche, „Zurücknehmen“ wählen. Es steht am Fahrzeug und unten am Rand.
+4. „Zuordnen“ öffnet die Suche nach Personen und Fahrzeugen für die Einheit, „Fertig“ schließt sie.
+   „Fahrzeug aus der Einheit“ nimmt das Fahrzeug heraus.
+
+Disponieren, FMS-Tableau, Ortung und Entlassen eines Fahrzeugs stehen weiter unter „Fahrzeuge“, wie in
+den anderen Abläufen beschrieben.
 
 ### Die Besatzung eines Fahrzeugs zuordnen
 
@@ -496,6 +516,13 @@ Abschluss bewirken; nur die Führungsabgabe trennt ohne Eintrag (Abschnitt „Or
 Einheit und Funkrufnamen. Ebenso steht „Personal der Einheit übernehmen“ als ein Eintrag mit Zahl
 und Namen der Kräfte. Ein Fahrzeug als eigene Einheit zu führen schreibt drei Einträge: die
 gebildete Einheit, das zugeordnete Fahrzeug und, wenn Personen mitkommen, die mitgekommenen Kräfte.
+
+### Neue Oberfläche
+
+Der Status gehört dem Fahrzeug; einen eigenen hat nur eine Einheit ohne Fahrzeuge. Hat jemand anderes
+den Status inzwischen geändert, fragt die App, statt ihn zu überschreiben. Zurücknehmen kann nur, wer
+ihn gesetzt hat, zehn Minuten lang und nur, bis die Seite neu geladen oder der Einsatz verlassen wird. Ohne Netz ist der Status
+gesperrt.
 
 ### Rechte und ohne Netz
 

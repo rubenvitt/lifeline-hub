@@ -92,6 +92,12 @@ export function useSeitenPlatz() {
  */
 export const useOpenAkte = (): ((pfad: string) => boolean) => useSpeicher().openAkte;
 
+/** Für die Ortszeile: Steht gerade etwas statt des Inhalts? */
+export function useIsPlatzStatt(): boolean {
+  const speicher = useSpeicher();
+  return useSyncExternalStore(speicher.subscribe, () => speicher.getStand().isStatt);
+}
+
 /**
  * Für den Rahmen: belegt den Platz, solange die Komponente steht. `isBelegt` ist erst nach dem
  * ersten Zeichnen wahr, zusammen mit der Seite, die dafür Platz macht; vorher ginge der Fokus in

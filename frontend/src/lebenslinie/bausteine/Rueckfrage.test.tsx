@@ -54,6 +54,62 @@ describe('Rueckfrage', () => {
     expect(ja).not.toHaveBeenCalled();
   });
 
+  test('kommt die Folge erst nach der Frage, sperrt sie das Ausführen, und jede neue 400 ms', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const uhr = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const ja = vi.fn();
+    const onFrage = vi.fn();
+    const mitFolge = (folge: string, jaGesperrt?: string) => (
+      <Rueckfrage
+        taste="Nord auflösen"
+        frage="Abschnitt Nord auflösen?"
+        folge={folge}
+        jaGesperrt={jaGesperrt}
+        onFrage={onFrage}
+        onJa={ja}
+      />
+    );
+    const { rerender } = render(mitFolge('Wird geladen.', 'lädt'));
+    expect(screen.queryByText('lädt')).toBeNull();
+    await userEvent.click(taste('Nord auflösen'));
+    expect(onFrage).toHaveBeenCalledTimes(1);
+    uhr.mockReturnValue(9000);
+    expect(taste('Nord auflösen')).toHaveAccessibleDescription('lädt');
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(mitFolge(FOLGE));
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).not.toHaveBeenCalled();
+    uhr.mockReturnValue(9000 + 2 * UNGEWOEHNLICH_SPERRE_MS);
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).toHaveBeenCalledTimes(1);
+  });
+
+  test('rückt Frage und Folge ins Bild, auch eine nachgereichte', async () => {
+    const gerueckt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      gerueckt.push(this.textContent ?? '');
+    };
+    try {
+      const mitFolge = (folge: string) => (
+        <Rueckfrage taste="Nord auflösen" frage="Nord auflösen?" folge={folge} onJa={vi.fn()} />
+      );
+      const { rerender } = render(mitFolge('Folge wird geladen.'));
+      expect(gerueckt).toEqual([]);
+      await userEvent.click(taste('Nord auflösen'));
+      rerender(mitFolge(FOLGE));
+      rerender(mitFolge(FOLGE));
+      // Zuletzt je der Weg zurück: Passt nicht beides ins Bild, steht er da.
+      expect(gerueckt).toEqual([
+        'Nord auflösen? Folge wird geladen.Nord auflösen',
+        'Nord auflösenBehalten',
+        `Nord auflösen? ${FOLGE}Nord auflösen`,
+        'Nord auflösenBehalten',
+      ]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   test('gehaltenes Enter fragt nur', async () => {
     const ja = vi.fn();
     render(probe(ja));
@@ -139,6 +195,29 @@ describe('Rueckfrage', () => {
     render(probe(vi.fn(), undefined, 'Kein Schreibrecht'));
     expect(taste('Nord auflösen')).toHaveAccessibleDescription('Kein Schreibrecht');
     await userEvent.click(taste('Nord auflösen'));
+    expect(isZu()).toBe(true);
+  });
+
+  test('läuft an derselben Sache noch etwas, wartet die Taste, und bei offener Frage das Ausführen', async () => {
+    const ja = vi.fn();
+    const frage = (wartet: boolean) => (
+      <Rueckfrage
+        taste="Nord auflösen"
+        frage="Abschnitt Nord auflösen?"
+        folge={FOLGE}
+        wartet={wartet}
+        onJa={ja}
+      />
+    );
+    const { rerender } = render(frage(true));
+    await userEvent.click(taste('Nord auflösen'));
+    expect(isZu()).toBe(true);
+    rerender(frage(false));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(frage(true));
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).not.toHaveBeenCalled();
+    await userEvent.click(taste('Behalten'));
     expect(isZu()).toBe(true);
   });
 

@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { Outlet } from 'react-router';
+import { use, type ReactNode } from 'react';
+import { Outlet, useLocation } from 'react-router';
 import { NetzFehler } from '../api/client';
 import { ladeEinstellungen, ladeMitglieder } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
@@ -24,6 +24,7 @@ import {
   type ModulEintrag,
 } from './modulRegistry';
 import ModulWechselGerippe from './ModulWechselGerippe';
+import { NeuerRahmenContext } from './neuerRahmen';
 import { NichtGefundenProvider } from './nichtGefundenContext';
 import { sackgasseBeiFehler } from './sackgasse';
 import {
@@ -58,6 +59,9 @@ export default function EinsatzInhalt({
     arbeitsmodus,
     nichtGefundenMarke,
   } = kern;
+  const ort = useLocation();
+  // Eine neue Seite steht schon jetzt mit Titel und Tasten da; kämen sie nach, rückte sie.
+  const neuesGerippe = use(NeuerRahmenContext)?.gerippe(ort);
   return (
     <EinsatzAnzeigeProvider einsatzId={einsatzId}>
       <EinsatzRahmenProvider value={einsatz}>
@@ -84,9 +88,11 @@ export default function EinsatzInhalt({
               {aktuellesModul &&
               istModulAusblendbar(aktuellesModul.key) &&
               modulFreigabenQuery.isLoading ? (
-                <div data-testid="modulwaechter-laedt">
-                  <SeitenSkeleton />
-                </div>
+                (neuesGerippe ?? (
+                  <div data-testid="modulwaechter-laedt">
+                    <SeitenSkeleton />
+                  </div>
+                ))
               ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
                 <>
                   <GesperrtesModul

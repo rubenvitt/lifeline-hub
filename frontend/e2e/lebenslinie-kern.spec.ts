@@ -38,6 +38,8 @@ interface Seite {
   kopf?: string;
   unten?: string;
   hoehe?: number;
+  /** So weit ist die Seite gerollt. */
+  gerollt?: number;
 }
 
 const wurzel = (hand: HandLL, klasse: string, inhalt: string, stil = '') =>
@@ -53,6 +55,7 @@ async function stelle(
     kopf = '',
     unten = taste('Unten'),
     hoehe = 0,
+    gerollt = 0,
   }: Seite,
 ) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -73,8 +76,37 @@ async function stelle(
       </main>
       ${unten && wurzel(hand, 'll-rahmen-unten', unten)}
     </div>`);
+  await page.evaluate((y) => window.scrollTo(0, y), gerollt);
   return (await sammle(page, { hand, licht: 'tag', breite: 1280 })).befunde;
 }
+
+/** Die Ortszeile, 40 px unter dem Kopf. */
+const weichend = wurzel(
+  'handschuh',
+  'll-ort" data-klebt="',
+  taste('Ort'),
+  'top:52px;margin-top:-40px',
+);
+
+/** Der Kopf einer Akte gleich unter dem Kopf der Seite. */
+const akteKopf = (attribut: string, stil = '') =>
+  wurzel(
+    'handschuh',
+    '',
+    `<div class="ll-akte-kopf" style="padding:4px 0 0"${attribut}>${taste('zurück')}</div>`,
+    stil,
+  );
+
+/** Zwei Blöcke, je 48 px hoch, mit einer kleinen Taste, deren `::after` den Block füllt. */
+const bloecke = (luecke: number, stil = '') =>
+  `<style>.griff::after{content:'';position:absolute;inset:0;${stil}}</style>` +
+  ['Eins', 'Zwei']
+    .map(
+      (text) =>
+        `<div style="position:relative;height:48px;margin-bottom:${luecke}px">` +
+        `<button class="griff" style="all:unset;height:20px">${text}</button></div>`,
+    )
+    .join('');
 
 const FAELLE: Record<string, [Seite, RegExp[]]> = {
   'eine ruhige Seite': [{ inhalt: reihe(8, taste('Öffnen') + taste('Abgeben')) }, []],
@@ -120,6 +152,11 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
       inhalt: `<div class="ll-tafel" style="width:500px"><div class="ll-tafel-flaeche">
         <section class="ll-tafel-spalte">${breit}</section></div></div>`,
     },
+    // Aus der Seite und, weiter, aus der Spalte.
+    [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/, /^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
+  ],
+  'Überstand in einer Spalte, die mit der Tafel rollt': [
+    { inhalt: tafel(breit) },
     [/^Ragt hinaus: Ragt hinaus \(\+\d+ px\)$/],
   ],
   'Überstand im Platz': [
@@ -163,6 +200,68 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
   'Handschuh: Streifen des Rahmens stoßen an': [
     { hand: 'handschuh', unten: `<div>${taste('Oben')}</div><div>${taste('Darunter')}</div>` },
     [],
+  ],
+  // Am Handy klebt sie am Kopf und ist sein nächster Streifen; sonst rollt sie mit der Seite.
+  'Handschuh: Die Ortszeile stößt an den Kopf, wenn sie klebt': [
+    {
+      hand: 'handschuh',
+      davor: wurzel('handschuh', 'll-ort" data-klebt="', taste('Ort'), 'top:92px'),
+    },
+    [],
+  ],
+  'Handschuh: Beim Rollen weicht die Ortszeile unter den Kopf': [
+    { hand: 'handschuh', davor: weichend, hoehe: 2000, gerollt: 60 },
+    [],
+  ],
+  'Handschuh: Was sonst klebt, überdeckt die weichende Ortszeile nicht': [
+    {
+      hand: 'handschuh',
+      davor: weichend + wurzel('handschuh', '', taste('Band'), 'position:sticky;top:110px'),
+      hoehe: 2000,
+      gerollt: 60,
+    },
+    [/^Abstand .*„Ort“ neben .*„Band“: -\d+(\.\d+)? statt 16$/],
+  ],
+  'Handschuh: Am Anfang der Seite steht sie ganz da': [
+    { hand: 'handschuh', davor: weichend, hoehe: 2000 },
+    [/^Abstand .*„Kopf A“ neben .*„Ort“: -\d+(\.\d+)? statt 16$/],
+  ],
+  'Handschuh: Die Ortszeile rollt mit und braucht Abstand zum Kopf': [
+    { hand: 'handschuh', davor: wurzel('handschuh', 'll-ort', taste('Ort'), 'padding-top:4px') },
+    [/^Abstand .*„Kopf A“ neben .*„Ort“: \d+ statt 16$/],
+  ],
+  // Am Handy steht der Kopf der offenen Akte an der Stelle der Ortszeile. Er weicht nie.
+  'Handschuh: Der Kopf der Akte stößt am Handy an den Kopf': [
+    { hand: 'handschuh', davor: akteKopf(' data-handy=""') },
+    [],
+  ],
+  'Handschuh: Anderswo hält der Kopf der Akte Abstand': [
+    { hand: 'handschuh', davor: akteKopf('') },
+    [/^Abstand .*„Kopf A“ neben .*„zurück“: \d+ statt 16$/],
+  ],
+  'Handschuh: Der Kopf der Akte liegt auch gerollt nicht unter dem Kopf': [
+    {
+      hand: 'handschuh',
+      davor: akteKopf(' data-handy=""', 'position:sticky;top:52px;margin-top:-40px'),
+      hoehe: 2000,
+      gerollt: 60,
+    },
+    [/^Abstand .*„Kopf A“ neben .*„zurück“: -\d+(\.\d+)? statt 16$/],
+  ],
+
+  // Eine Einheit am Handy: Die Taste ist so klein wie ihr Name, treffen lässt sich der Block um sie.
+  'Hand: Ein Name greift über seinen ganzen Block': [{ hand: 'hand', inhalt: bloecke(10) }, []],
+  'Hand: Zwei solche Blöcke, 4 px': [
+    { hand: 'hand', inhalt: bloecke(4) },
+    [/^Abstand .*„Eins“ neben .*„Zwei“: 4 statt 10$/],
+  ],
+
+  'Hand: Eine Fläche, die kein Finger trifft, macht den Namen nicht größer': [
+    { hand: 'hand', inhalt: bloecke(10, 'pointer-events:none') },
+    ['Eins', 'Zwei'].flatMap((text) => [
+      new RegExp(`^Zielhöhe .*„${text}“: 20 statt 48$`),
+      new RegExp(`^Zielbreite .*„${text}“: \\d+(\\.\\d+)? statt 48$`),
+    ]),
   ],
 
   // Alte Teile behalten ihre Größe, nicht den Platz neben ihnen.

@@ -6,9 +6,16 @@ import { useDaneben } from './useDaneben';
 import './Taste.css';
 import './Menue.css';
 
+/** `gesperrt` nennt den Grund am Punkt. */
+export interface MenuePunkt {
+  text: string;
+  onWahl: () => void;
+  gesperrt?: string;
+}
+
 interface MenueProps {
-  /** Seltenes, nie der einzige Weg zu etwas Eiligem. `gesperrt` nennt den Grund am Punkt. */
-  punkte: readonly { text: string; onWahl: () => void; gesperrt?: string }[];
+  /** Seltenes, nie der einzige Weg zu etwas Eiligem. */
+  punkte: readonly MenuePunkt[];
 }
 
 /** Was vom Fenster übrig bleibt, wenn jede Fläche ringsum abschneidet, die rollt (Tafel, Akte). */

@@ -45,6 +45,22 @@
   padding: var(--lfh-seiten-polsterung);
 }
 
+/* Klebt am Handy quer der Seitenkopf einer alten Seite, hängt er unter der Ortszeile, solange etwas
+   von ihr zu sehen ist. Sein `top` steht am Element (`components/seitenkopfKleben.ts`), darum
+   `!important`. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) [data-lfh='seitenkopf'] {
+  top: calc(var(--lfh-kopf-oben, 0px) + var(--ll-ort-sicht, 0px)) !important;
+}
+
+/* Auf halbem Weg steht er unter ihrer ganzen Höhe. Was sie davon schon frei gibt, deckt er selbst zu. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) [data-lfh='seitenkopf'][style*='sticky']::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--ll-ort-sicht, 0px);
+  background: inherit;
+  content: '';
+}
+
 /* Unter einer neuen Seite liegt der Grund ihres Lichts, sonst bliebe nachts der hellere alte. */
 .ll-rahmen-inhalt:has(> .ll-rahmen-grund) {
   isolation: isolate;
@@ -57,7 +73,7 @@
   background: var(--ll-raum);
 }
 
-/* Der Platz am unteren Rand, untereinander: gescheitertes Zurücknehmen, Zeitlinie, Schreibzeile,
+/* Der Platz am unteren Rand, untereinander: Ablehnung oder gescheitertes Zurücknehmen, Zeitlinie, Schreibzeile,
    Bereiche. Rechts stehen die Tasten. Seine Höhe steht in `--lfh-rahmen-unten`
    (`components/rahmenUnten.ts`). */
 .ll-rahmen-unten {
@@ -100,7 +116,16 @@
   z-index: 102; /* Ist es eng, geht das Blatt auch über den Kopf (101). */
 }
 
-.ll-rahmen-unten[data-tastatur] > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+.ll-rahmen-unten[data-tastatur]
+  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen, .ll-rahmen-ablehnung) {
+  display: none;
+}
+
+/* Am Handy gehört der untere Rand einer offenen Akte: Dort stehen ihre Tasten beim Daumen. Alarme,
+   Übungsband und Uhr stehen oben, eine Ablehnung und die Quittung behalten ihren Platz. */
+.ll-rahmen:has(.ll-seite[data-handy])
+  > .ll-rahmen-unten:not(:has(> .ll-blatt-fuss))
+  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
   display: none;
 }
 
@@ -108,6 +133,7 @@
    „Eintragen“ frei. Wo beides fehlt, liegt sie als eine Reihe über dem Rand auf der Seite, nie auf den
    Bereichen. Nur ein gescheitertes Zurücknehmen nimmt eigenen Platz: Es bleibt stehen und deckte sonst
    Felder oder Seite zu. */
+.ll-rahmen-ablehnung,
 .ll-rahmen-quittung {
   position: relative;
   z-index: 6; /* auch über dem Text, der aus der Schreibzeile wächst */
@@ -120,6 +146,7 @@
 }
 
 /* Die Linie nimmt keine Höhe: Sonst wüchse die Zeile darunter um 1 px. */
+.ll-rahmen-ablehnung::before,
 .ll-rahmen-quittung::before {
   position: absolute;
   inset: 0 0 auto;
@@ -127,9 +154,20 @@
   content: '';
 }
 
+.ll-rahmen-ablehnung,
 .ll-rahmen-quittung,
 .ll-rahmen-quittung[data-platz]:has([role='alert']) {
   grid-area: 1 / 1 / auto / -1;
+}
+
+/* Sie bleibt länger als jede Quittung: Ihre Tasten halten Abstand zu dem, was darunter tippbar ist. */
+.ll-rahmen-ablehnung {
+  padding-block: var(--ll-a);
+}
+
+/* Beide bleiben, bis jemand sie liest, und teilen sich die Reihe: Die Ablehnung kommt danach. */
+.ll-rahmen-unten:has(> .ll-rahmen-quittung [role='alert']) > .ll-rahmen-ablehnung {
+  display: none;
 }
 
 .ll-rahmen-quittung[data-platz='eigen']:not(:has([role='alert'])) {
@@ -140,6 +178,34 @@
 
 .ll-rahmen-quittung[data-platz='linie'] {
   grid-row: 2;
+}
+
+/* Am Handy bricht ein langer Text um. Darum steht sie dort unten in ihrer Reihe und wächst nach oben. */
+@media (max-width: 767.98px) {
+  .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    position: absolute;
+    inset: auto 0 0;
+    grid-row-end: 3; /* `auto` reichte hier bis unter die Bereiche */
+    min-height: 100%;
+  }
+
+  /* Dort steht schon eine Ablehnung: Die Quittung legt sich über sie auf die Seite, sonst wüchse sie auf
+     ihre Tasten. */
+  .ll-rahmen-unten:has(> .ll-rahmen-ablehnung)
+    > .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    inset: auto 0 100%;
+    grid-area: auto;
+    min-height: var(--ll-reihe);
+  }
+
+  /* Bei offener Akte läge sie dort auf deren Tasten. Dann nimmt sie eigene Höhe. */
+  .ll-rahmen:has([data-vorn] .ll-akte-fuss)
+    .ll-rahmen-unten:has(> .ll-rahmen-ablehnung)
+    > .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1 / auto / 3;
+  }
 }
 
 .ll-rahmen-quittung[data-platz='reihe'] {
@@ -154,6 +220,18 @@
   inset: auto 0 calc(100% + var(--ll-ziel) + var(--ll-b) + 2px) auto;
   grid-area: auto;
   width: min(40em, 100%);
+}
+
+/* Kommt sie, während eine Akte offen ist, läge sie auf der Seite über deren Tasten. Dann wird sie nur
+   angesagt, bis die Akte zu ist. */
+.ll-rahmen:has([data-vorn] .ll-akte-fuss)
+  .ll-rahmen-quittung:has(> [data-auf-seite]:not([data-kurz])):not(:has([role='alert'])) {
+  clip-path: inset(50%);
+  pointer-events: none;
+
+  .ll-taste {
+    visibility: hidden;
+  }
 }
 
 .ll-rahmen-quittung:has(> [data-leer]) {

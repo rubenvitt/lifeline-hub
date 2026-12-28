@@ -1,4 +1,4 @@
-import { NACHFORDERUNG_UEBERNAHME_EINHEITEN_MAX } from '../api/eingabegrenzen';
+import { EINHEIT_NAME_MAX, NACHFORDERUNG_UEBERNAHME_EINHEITEN_MAX } from '../api/eingabegrenzen';
 import type {
   Einheit,
   EinheitenAusNachforderungEingabe,
@@ -179,4 +179,18 @@ export function einheitenBody(
     ...(w.typ_id != null ? { typ_id: w.typ_id } : {}),
     ...verbleibFelder(w.verbleib),
   };
+}
+
+/** Warum die Zeilen nicht gelten: keine, zu lang oder mehr, als noch übernommen werden dürfen (D4). */
+export function checkEinheiten(
+  zeilen: readonly string[] | null | undefined,
+  rest: number,
+): string | null {
+  const einheiten = bereinigeZeilen(zeilen);
+  if (einheiten.length === 0) return 'Mindestens eine Einheit';
+  if (einheiten.some((z) => z.length > EINHEIT_NAME_MAX))
+    return `Höchstens ${EINHEIT_NAME_MAX} Zeichen je Eintrag`;
+  if (einheiten.length > rest)
+    return rest === 1 ? 'Höchstens eine weitere Einheit' : `Höchstens ${rest} Einheiten`;
+  return null;
 }
