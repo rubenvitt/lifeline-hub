@@ -221,6 +221,7 @@ export default function UnfallhilfsstellenPage() {
           Neu
         </Button>
       }
+      isHauptImKopf={schreibgeschuetzt}
       // Zweiter Bedienweg auf die Primäraktion („Neue Zeile" in der Palette) — mit demselben
       // Rechte-Riegel wie der Knopf (dort `disabled`).
       neueZeile={schreibgeschuetzt ? undefined : () => setAnlegen(true)}

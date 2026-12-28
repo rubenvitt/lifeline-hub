@@ -330,6 +330,7 @@ export default function BereitstellungsraeumePage() {
           Neu
         </Button>
       }
+      isHauptImKopf={schreibgeschuetzt}
       // Zweiter Bedienweg auf die Primäraktion, mit demselben Rechte-Riegel wie der Knopf.
       neueZeile={schreibgeschuetzt ? undefined : () => setAnlegen(true)}
     >

@@ -233,6 +233,7 @@ function Inhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }
       }
       aktionen={buildAktionen}
       haupt={uebernehmen}
+      isHauptImKopf={!darfSchreiben}
       hinweis={
         <SeitenHinweise
           rechteFehlt={!darfSchreiben}

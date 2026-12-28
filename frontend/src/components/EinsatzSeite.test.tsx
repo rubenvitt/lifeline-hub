@@ -992,6 +992,31 @@ describe('`haupt` am Handy im neuen Einsatzrahmen', () => {
     expect(taste()).toHaveClass('ant-btn-loading');
   });
 
+  it('dauerhaft gesperrt bleibt sie im Kopf beim Grund, unten bleibt „Als Nächstes“', () => {
+    const seite = (isHauptImKopf: boolean) => (
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Dokumente"
+          haupt={
+            <Button type="primary" disabled>
+              Ablegen
+            </Button>
+          }
+          isHauptImKopf={isHauptImKopf}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite(true));
+    expect(platz()).toBeEmptyDOMElement();
+    expect(kopfTasten()).toEqual(['Ablegen']);
+    // Lädt noch etwas, ist sie nur vorübergehend gesperrt.
+    rerender(seite(false));
+    expect(platz()).toHaveTextContent(/^Ablegen$/);
+    expect(kopfTasten()).toEqual([]);
+  });
+
   it('ohne Haupttaste oder ohne Schreibrecht bleibt der Platz leer', () => {
     const { rerender } = renderMitProviders(
       <HandyRahmen>

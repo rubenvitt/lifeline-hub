@@ -428,6 +428,7 @@ function UhsDetailInhalt() {
           )
         )
       }
+      isHauptImKopf={uhs.status === 'aktiv' && personenGesperrt}
       aktionen={(haupt) => (
         <>
           {haupt}

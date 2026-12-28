@@ -320,6 +320,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
           Betreuungsstelle anlegen
         </Button>
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben ? oeffneStelleAnlegen : undefined}
       hinweis={
         <SeitenHinweise

@@ -478,6 +478,7 @@ export default function DokumentePage() {
           </Button>
         )
       }
+      isHauptImKopf={!darfSchreiben && !legtInDenEingang}
       neueZeile={darfSchreiben ? () => setAblegenOffen(true) : undefined}
       hinweis={
         <SeitenHinweise

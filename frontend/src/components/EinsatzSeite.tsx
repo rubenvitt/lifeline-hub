@@ -468,12 +468,18 @@ interface EinsatzSeiteProps {
    * Varianten). Sie steht hinter `aktionen`; steht sie davor, dazwischen oder in einer Hülle, setzt
    * `aktionen` sie als Funktion selbst.
    *
-   * Sie wird wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
+   * Sie wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
    * `htmlType="submit"` tragen, er submittete nichts. Verdrahtung: Seite hält `Form.useForm()`,
    * gibt `<Button type="primary" onClick={() => form.submit()}>` hier hinein und legt
    * `<Form form={form}>` in `children`.
    */
   haupt?: ReactNode;
+  /**
+   * Am Handy im neuen Rahmen bleibt `haupt` im Kopf, unten steht „Als Nächstes“. Für eine Taste, die
+   * mangels Recht oder Modul auf Dauer gesperrt ist: Sie steht dann beim Grund. Lädt etwas oder sperrt
+   * ein Zustand sie vorübergehend, gehört das nicht hierher, sie spränge.
+   */
+  isHauptImKopf?: boolean;
   /**
    * Rechter Header-Slot ohne die Primäraktion. Als Funktion bekommt er sie als `haupt` und stellt
    * sie an ihren Platz; `haupt` ist leer, wo sie nicht im Kopf steht (am Handy im neuen Rahmen,
@@ -603,6 +609,7 @@ export default function EinsatzSeite({
   metaZusatz,
   aktionen,
   haupt,
+  isHauptImKopf = false,
   weitere,
   neueZeile,
   hinweis,
@@ -677,7 +684,8 @@ export default function EinsatzSeite({
     nurMitFokus: true,
   });
 
-  const hauptImKopf = handy ? null : haupt;
+  const isHauptUnten = handy !== null && !isHauptImKopf;
+  const hauptImKopf = isHauptUnten ? null : haupt;
   const aktionenImKopf =
     typeof aktionen === 'function' ? (
       aktionen(hauptImKopf)
@@ -865,7 +873,7 @@ export default function EinsatzSeite({
         )}
         {fuss}
       </div>
-      {handy && <HauptPlatz>{haupt}</HauptPlatz>}
+      {isHauptUnten && <HauptPlatz>{haupt}</HauptPlatz>}
     </EigenerHinweisProvider>
   );
 }

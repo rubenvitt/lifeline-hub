@@ -949,6 +949,7 @@ export default function AbloesungPage() {
           </Button>
         )
       }
+      isHauptImKopf={!darfSchreiben || einheitenGesperrt}
       neueZeile={
         darfSchreiben && einheitenFrei && wirksam !== 'plan' ? () => oeffneBeginnen() : undefined
       }

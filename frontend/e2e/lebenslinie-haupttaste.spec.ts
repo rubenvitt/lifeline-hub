@@ -8,7 +8,7 @@ import {
   type Seite,
 } from './handy-seiten-kern';
 import { ohneDevtoolsKnopf } from './fokus-kern';
-import { anmeldenAls } from './rollen-kern';
+import { anmeldenAls, anmeldenAlsAdmin, benutzerAnlegen, mitgliedEintragen } from './rollen-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 /**
@@ -163,6 +163,41 @@ test('auf einer Seite ohne Haupttaste ist der Platz leer und „Als Nächstes“
   await expect(platz(page)).toBeHidden();
   await expect(platz(page)).toBeEmpty();
   await expect(linie(page)).toBeVisible();
+});
+
+/** Ohne Schreibrecht bleibt die Taste dort gesperrt stehen; die übrigen Seiten blenden sie aus. */
+const GESPERRT = [
+  ['Lagebesprechung', 'Lagebesprechung abschließen'],
+  ['Dokumente', 'Dokument ablegen'],
+  ['Verpflegung', 'Zeitfenster anlegen'],
+  ['Ablösung', 'Schicht beginnen'],
+  ['Evakuierung', 'Evakuierungsbezirk anlegen'],
+  ['Betreuung', 'Betreuungsstelle anlegen'],
+  ['Lageberichte', 'Neuer Lagevortrag'],
+] as const;
+
+test('ohne Schreibrecht bleibt die gesperrte Taste im Kopf, unten steht „Als Nächstes“', async ({
+  page,
+}) => {
+  test.slow();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const leser = await benutzerAnlegen(page, 'fuehrungspersonal');
+  await mitgliedEintragen(page, lage.einsatzId, leser.id, 'beobachter');
+  const schalter = await page.request.patch(`/api/users/${leser.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  await anmeldenAls(page, leser.benutzername, leser.passwort, { startseite: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [name, taste] of GESPERRT)
+    await test.step(name, async () => {
+      await open(page, name);
+      await expect(
+        page.locator('[data-lfh="seitenkopf"]').getByRole('button', { name: taste }),
+      ).toBeDisabled();
+      await expect(platz(page)).toBeEmpty();
+      await expect(linie(page)).toBeVisible();
+    });
 });
 
 test('über den Alarmen weicht sie, danach steht sie wieder da', async ({ page }) => {

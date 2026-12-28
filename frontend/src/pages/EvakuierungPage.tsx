@@ -119,6 +119,7 @@ export default function EvakuierungPage() {
           Evakuierungsbezirk anlegen
         </Button>
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben ? handlungen.oeffneAnlegen : undefined}
       hinweis={
         <SeitenHinweise

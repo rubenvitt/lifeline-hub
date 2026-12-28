@@ -540,6 +540,7 @@ export default function VerpflegungPage() {
           </Button>
         )
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben && planen ? oeffneAnlegen : undefined}
       // Nebenweg „Tag aus Vorlage anlegen“ (LLH-1058): öffnet die Seite des Tages; ohne
       // Schreibrecht gesperrt mit Grund, am Gerät (kein Planen) gar nicht.

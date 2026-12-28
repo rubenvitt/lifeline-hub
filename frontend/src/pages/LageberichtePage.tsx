@@ -249,6 +249,7 @@ export default function LageberichtePage() {
           gesperrt={!darfSchreiben || fortschreibenMutation.isPending}
         />
       }
+      isHauptImKopf={!darfSchreiben}
       hinweis={
         <SeitenHinweise
           fehler={anlegenFehler ?? fortschreibenFehler}

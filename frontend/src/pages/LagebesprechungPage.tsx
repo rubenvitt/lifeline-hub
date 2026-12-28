@@ -154,6 +154,7 @@ export default function LagebesprechungPage() {
           Lagebesprechung abschließen
         </Button>
       }
+      isHauptImKopf={!darfSchreiben}
       // Derselbe Riegel wie am Knopf — die Palette ist ein zweiter Weg auf dieselbe Aktion.
       neueZeile={canAbschliessen ? openAbschluss : undefined}
       hinweis={

@@ -773,6 +773,7 @@ export default function KraefteuebersichtPage() {
             </Button>
           )
         }
+        isHauptImKopf={einheitenGesperrt}
       >
         {/* ── Druckkopf ── Einsatz und Stand; am Schirm verborgen. */}
         <Druckkopf
