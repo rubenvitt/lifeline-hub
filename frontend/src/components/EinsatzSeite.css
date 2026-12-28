@@ -74,6 +74,25 @@
   }
 }
 
+/* Am queren Handy kürzt auch der verlinkte Einsatzname (Detailseiten: „Einsätze › Einsatz ›
+   Unfallhilfsstellen › Name“). Ungekürzt lief der Pfad unter den Titel (nj8658vv,
+   `e2e/handy-ueberlauf.spec.ts`). Gekürzt wird im Link, nicht am Eintrag: So bleibt seine
+   Trefffläche ganz. Der Einsatz ist das dritte Kind, antd zählt die Trenner mit. */
+@media (min-width: 768px) and (max-height: 499.98px) {
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child):has(a) {
+    flex-shrink: 1;
+    min-width: min(max-content, 6em);
+  }
+  :root .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child) a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    word-break: break-all;
+  }
+}
+
 /* Meta und Datenstand auf schmalem Schirm auf eigener Zeile (LFH-373, gemessen bei 390 px).
    In der Titelzeile schob die spät eintreffende Meta („8 Einträge") den Stand in eine neue
    Zeile, und alles darunter rückte 22 px. Die eigene Zeile hält der unsichtbare Platzhalter

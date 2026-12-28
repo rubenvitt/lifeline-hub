@@ -163,8 +163,11 @@ function buildBaum(
     return {
       key: a.id,
       title: ziehbar ? (
-        <DropKnoten abschnitt={a} abschnitte={abschnitte}>
-          <DragHandle daten={{ art: 'abschnitt', id: a.id, name: a.name }} />
+        <DropKnoten
+          abschnitt={a}
+          abschnitte={abschnitte}
+          griff={<DragHandle daten={{ art: 'abschnitt', id: a.id, name: a.name }} />}
+        >
           {inhalt}
         </DropKnoten>
       ) : (

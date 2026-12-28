@@ -1067,6 +1067,20 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
     min-width: min(max-content, 6em);
   }
 }
+@media (min-width: 768px) and (max-height: 499.98px) {
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child):has(a) {
+    flex-shrink: 1;
+    min-width: min(max-content, 6em);
+  }
+  :root .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child) a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    word-break: break-all;
+  }
+}
 @media (max-width: 767.98px) {
   .lfh-seitenkopf__meta {
     flex-basis: 100%;

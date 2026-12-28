@@ -670,6 +670,9 @@ test.describe('Handy mit Touch, komfortabel (390×700)', () => {
           return [r.left, r.top, r.width, r.height, z.left, z.width].map(Math.round);
         }),
       );
+    // Von oben: Steht der Schirm schon in der Liste, hält der Browser deren Zeilen fest, und die
+    // Tasten wandern mit der neuen Zeile aus dem Bild, ohne dass sich an ihnen etwas änderte.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const vorher = await lagen();
     await anlegen(page, `/api/incidents/${e}/catering/time-slots/${zf}/distributions`, {
       menge: 100,

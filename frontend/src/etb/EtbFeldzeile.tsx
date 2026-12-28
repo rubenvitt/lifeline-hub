@@ -14,6 +14,7 @@ import { serverJetzt } from '../offline/serveruhr';
 import { etbTyp, etbTypFarbe } from '../theme/statusFarben';
 import BuchstabierHilfe from './BuchstabierHilfe';
 import { MELDEWEG_OPTIONEN, TYP_BEFEHLE, type MetadatenWerte } from './schnellerfassungModell';
+import './etbFeldzeile.css';
 
 /*
  * Feldzeile der ETB-Erfassung (Change `kwc2yszv-etb-neuentwurf`, design.md D2; Spec
@@ -451,6 +452,7 @@ export default function EtbFeldzeile({
     return (
       <div
         data-lfh="etb-feldzeile"
+        data-einzeilig="ja"
         style={{
           display: 'flex',
           flexWrap: 'nowrap',

@@ -22,6 +22,10 @@ import { monoStil, schriftStil, useRollen } from './rollenwerte';
  * 72-px-Ziele die Zeile am Handy 185 px hoch, nebeneinander passen sie nicht, und in der
  * Kopfzeile ließen sie dem Text am Handy keine Breite (LLH-2311, e2e `leisten-flaeche.spec.ts`).
  *
+ * AM HANDY (nj8658vv; unter `md` oder unter 500 px Höhe) stehen die Aktionen in einer eigenen
+ * Reihe unter dem Text, mit ihnen das Zeilenmenü: 40 % von 360 px sind schmaler als „Als gesehen
+ * markieren“, die Taste lag über dem Text. Verfasser und Weg bleiben rechts oben.
+ *
  * TYP ALS KANTE + WORT, NICHT ALS ETIKETT. Die Farbe kommt aus `etbTypFarbe`
  * (`theme/statusFarben.ts`): Kante und Wort sind zwei Werte, weil sie verschiedene Böden haben
  * (Dekoration gegen Text). Der zweite Kanal ist das TYPWORT; es ist Pflicht und kommt vom
@@ -98,7 +102,7 @@ interface ZeitachseneintragProps extends Hueller {
   verfasser?: ReactNode;
   weg?: ReactNode;
   toenung?: Zeilentoenung;
-  /** Text-Aktionen rechts („Zurücknehmen“, „Erneut senden“), in jeder Dichte in der Spalte. */
+  /** Text-Aktionen („Zurücknehmen“, „Erneut senden“) in der Spalte rechts, am Handy unter dem Text. */
   aktionen?: ReactNode;
   /** Dreipunkt-Menü der Zeile (LFH-365); in `kompakt` am Ende der Kopfzeile, sonst rechts. */
   menue?: ReactNode;
@@ -133,7 +137,7 @@ export default function Zeitachseneintrag({
   ...rest
 }: ZeitachseneintragProps) {
   const { token, rollen } = useRollen();
-  const { istSchmal } = useViewport();
+  const { istSchmal, istNiedrigerAls } = useViewport();
   const rinne = zeitachsenRinne(token, istSchmal);
   const farbe: EtbTypFarbe =
     farben ?? (typ ? etbTypFarbe(typ, token) : { kante: rollen.schwach, wort: rollen.gedaempft });
@@ -144,7 +148,9 @@ export default function Zeitachseneintrag({
   // hochzöge; er bleibt mit dem Weg in der Spalte.
   const metaImKopf = einzeilig && (verfasser == null || typeof verfasser === 'string');
   const menueImKopf = einzeilig && menue != null;
-  const menueUnterZeit = !einzeilig && menue != null && aktionen != null;
+  const aktionenUnten = aktionen != null && (istSchmal || istNiedrigerAls(500));
+  const menueUnterZeit = !einzeilig && menue != null && aktionen != null && !aktionenUnten;
+  const menueUnten = aktionenUnten && !menueImKopf && menue != null;
   const trenner = (
     <span aria-hidden="true" style={{ ...schriftStil('meta'), color: rollen.schwach }}>
       ·
@@ -159,6 +165,7 @@ export default function Zeitachseneintrag({
       data-leise={leise || undefined}
       style={{
         display: 'flex',
+        flexWrap: aktionenUnten ? 'wrap' : undefined,
         alignItems: 'stretch',
         borderBlockEnd: `1px solid ${rollen.flaeche2}`,
         background: zeilenGrund(rollen, toenung),
@@ -196,7 +203,8 @@ export default function Zeitachseneintrag({
       <div
         style={{
           ...spalte,
-          flex: '1 1 auto',
+          // Basis 0, sonst bräche ein langer Text samt Spalte in eine eigene Zeile.
+          flex: aktionenUnten ? '1 1 0' : '1 1 auto',
           minWidth: 0,
           paddingInline: rinne,
           display: 'flex',
@@ -277,8 +285,8 @@ export default function Zeitachseneintrag({
         )}
       </div>
       {((!metaImKopf && (verfasser != null || weg != null)) ||
-        aktionen != null ||
-        (!menueImKopf && !menueUnterZeit && menue != null)) && (
+        (aktionen != null && !aktionenUnten) ||
+        (!menueImKopf && !menueUnterZeit && !menueUnten && menue != null)) && (
         <div
           data-lfh="metaspalte"
           style={{
@@ -312,8 +320,26 @@ export default function Zeitachseneintrag({
           {!metaImKopf && weg != null && (
             <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
           )}
+          {!aktionenUnten && aktionen}
+          {!menueImKopf && !menueUnterZeit && !menueUnten && menue}
+        </div>
+      )}
+      {aktionenUnten && (
+        <div
+          data-lfh="aktionen-unter-text"
+          style={{
+            flex: '0 0 100%',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: token.marginXS,
+            paddingInline: rinne,
+            paddingBlockEnd: token.paddingSM,
+          }}
+        >
           {aktionen}
-          {!menueImKopf && !menueUnterZeit && menue}
+          {menueUnten && menue}
         </div>
       )}
     </Element>

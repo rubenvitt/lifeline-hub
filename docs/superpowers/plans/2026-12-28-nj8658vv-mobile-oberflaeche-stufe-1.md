@@ -36,10 +36,10 @@
 
 **Interfaces:** Produces `e2e/handy-ueberlauf.spec.ts` mit der Liste `SEITEN`, die Task 8 weiterbenutzt.
 
-- [ ] **Step 1:** `handy-ueberlauf.spec.ts`: je Seite bei 360 und 390 px in alter und neuer Oberfläche `scrollWidth - clientWidth <= 0`; dazu „keine Taste liegt über dem Meldungstext“ (Rechtecke schneiden sich nicht) für Lagemeldungen; quer 844 × 390 dasselbe für Art, Zeit und Haken im Tagebuch und für Pfad und Name der Hilfsstelle.
-- [ ] **Step 2:** Lauf: rot an genau den gemessenen Stellen (Bereitstellungsräume, Meldungen 360, Chat, Lagemeldungen, Tagebuch quer, Hilfsstelle quer).
-- [ ] **Step 3:** Jede Ursache einzeln beheben. Lagemeldungen: `aktionen` stehen in `Zeitachseneintrag` am Handy unter dem Text in voller Breite; Verfasser und Weg bleiben rechts oben. `useForm is not connected` in der Tierakte an der Ursache beheben.
-- [ ] **Step 4:** Lauf grün; Vitest der berührten Ordner grün. Commit `fix(handy): …`.
+- [x] **Step 1:** `handy-ueberlauf.spec.ts`: je Seite bei 360 und 390 px in alter und neuer Oberfläche `scrollWidth - clientWidth <= 0`; dazu „keine Taste liegt über dem Meldungstext“ (Rechtecke schneiden sich nicht) für Lagemeldungen; quer 844 × 390 dasselbe für Art, Zeit und Haken im Tagebuch und für Pfad und Name der Hilfsstelle.
+- [x] **Step 2:** Lauf: rot an genau den gemessenen Stellen (Bereitstellungsräume, Meldungen 360, Chat, Lagemeldungen, Tagebuch quer, Hilfsstelle quer).
+- [x] **Step 3:** Jede Ursache einzeln beheben. Lagemeldungen: `aktionen` stehen in `Zeitachseneintrag` am Handy unter dem Text in voller Breite; Verfasser und Weg bleiben rechts oben. `useForm is not connected` in der Tierakte an der Ursache beheben.
+- [x] **Step 4:** Lauf grün; Vitest der berührten Ordner grün. Commit `fix(handy): …`.
 
 ### Task 2: Haupttaste unten beim Daumen
 

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderMitProviders } from '../../test/utils';
+import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
 import {
   antdToken,
   etbTypFarbenDunkel,
@@ -275,6 +276,55 @@ describe('Zeitachseneintrag: Aufbau je Dichte (LFH-958)', () => {
       expect(screen.getByText('14:06').parentElement).toContainElement(menue);
     },
   );
+
+  describe('am Handy (nj8658vv)', () => {
+    const aktion = <button type="button">Als gesehen markieren</button>;
+
+    it.each([
+      ['hochkant', 390, 844],
+      ['quer', 844, 390],
+    ])('%s: Aktionen und Menü stehen unter dem Text, nicht in der Metaspalte', (_, b, h) => {
+      setzeViewportBreite(b);
+      setzeViewportHoehe(h);
+      const { container } = renderMitProviders(
+        <ConfigProvider theme={{ token: { controlHeight: 48 } }}>
+          {zeile({ aktionen: aktion })}
+        </ConfigProvider>,
+      );
+      const reihe = container.querySelector('[data-lfh="aktionen-unter-text"]')!;
+      expect(reihe).toContainElement(screen.getByRole('button', { name: 'Als gesehen markieren' }));
+      expect(reihe).toContainElement(
+        screen.getByRole('button', { name: 'Aktionen zu Eintrag 409' }),
+      );
+      const spalte = container.querySelector('[data-lfh="metaspalte"]')!;
+      expect(spalte).toContainElement(screen.getByText(VERFASSER));
+      expect(spalte).toContainElement(screen.getByText('Funk'));
+      expect(spalte).not.toContainElement(
+        screen.getByRole('button', { name: 'Als gesehen markieren' }),
+      );
+    });
+
+    it('ohne Verfasser und Weg bleibt keine leere Metaspalte', () => {
+      setzeViewportBreite(390);
+      const { container } = renderMitProviders(
+        <Zeitachseneintrag zeit="14:06" typwort="Meldung" aktionen={aktion}>
+          Pegel steigt.
+        </Zeitachseneintrag>,
+      );
+      expect(container.querySelector('[data-lfh="aktionen-unter-text"]')).not.toBeNull();
+      expect(container.querySelector('[data-lfh="metaspalte"]')).toBeNull();
+    });
+
+    it('ab 768 × 500 px bleiben die Aktionen rechts', () => {
+      setzeViewportBreite(768);
+      setzeViewportHoehe(500);
+      const { container } = renderMitProviders(zeile({ aktionen: aktion }));
+      expect(container.querySelector('[data-lfh="aktionen-unter-text"]')).toBeNull();
+      expect(container.querySelector('[data-lfh="metaspalte"]')).toContainElement(
+        screen.getByRole('button', { name: 'Als gesehen markieren' }),
+      );
+    });
+  });
 });
 
 function hexZuRgb(hex: string): string {
