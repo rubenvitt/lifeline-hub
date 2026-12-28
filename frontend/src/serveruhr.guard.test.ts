@@ -42,6 +42,10 @@ const GERAETEUHR_LESEN = /\bDate\.now\(\)|\bdayjs\(\)|\bnew Date\(\)/g;
  */
 const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'offline/serveruhr.ts': { anzahl: 4, grund: 'die Uhr selbst: misst den Versatz' },
+  'arbeitsplatz/ArbeitsplatzProvider.tsx': {
+    anzahl: 2,
+    grund: '„zuletzt bedient“: verglichen nur zwischen Fenstern desselben Geräts (LLH-2727)',
+  },
   'components/useMinutenTakt.ts': {
     anzahl: 4,
     grund: 'Takt-Hook: Geräteuhr plus Versatz',

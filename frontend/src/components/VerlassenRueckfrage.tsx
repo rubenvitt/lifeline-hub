@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useBlocker } from 'react-router';
+import { useOffeneEingabeMelden } from '../arbeitsplatz/offeneEingabe';
 import { istSitzungGesperrt } from '../auth/sitzungsSperre';
 import { SpeicherFehler } from './SpeicherHinweis';
 import Knopfreihe from './instrument/Knopfreihe';
@@ -53,6 +54,9 @@ export default function VerlassenRueckfrage({
   // (Frist, „Abmelden“) bliebe sonst unsichtbar unter der Abdeckung hängen. Die Sperre steht
   // genau so lange wie die Unterbrechung (`AuthContext`, `setzeUnterbrechung`); sie wird beim
   // Navigieren gelesen, nicht beim Rendern, und braucht deshalb keinen Auth-Kontext.
+  // Ein anderes Fenster des Arbeitsplatzes zieht dieses erst nach, wenn nichts mehr offen ist
+  // (LLH-2727, `arbeitsplatz/offeneEingabe.ts`).
+  useOffeneEingabeMelden(ungespeichert);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       ungespeichert && !istSitzungGesperrt() && currentLocation.pathname !== nextLocation.pathname,
