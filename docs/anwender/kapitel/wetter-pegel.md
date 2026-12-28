@@ -174,6 +174,9 @@ steht er über den aktuellen Bedingungen.
   Bright Sky“ und, sobald Pegel gezeigt werden, „Wasserstände: PEGELONLINE“.
 - Jeder Teil nennt seinen Stand. Ein veralteter Stand bleibt mit seiner Zeit sichtbar; ist eine
   Quelle ausgefallen, steht „Stand unbekannt“ statt einer Liste.
+- Läuft der Server bewusst ohne Internet, stehen bei den Wetterteilen und den Pegeln „Auf diesem
+  Server abgeschaltet“ statt eines Stands. Das ist keine Störung: Wetter, Warnungen und
+  Wasserstände kommen dort nicht an, und es gibt auch keinen Unwetteralarm.
 
 ### Der Unwetteralarm
 

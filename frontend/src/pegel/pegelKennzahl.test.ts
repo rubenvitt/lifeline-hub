@@ -213,6 +213,19 @@ describe('pegelKennzahl', () => {
     const ausfall = pegelKennzahl([pegel({ messung: null }), pegel({ id: 2 })], JETZT, BERLIN);
     expect(ausfall.notiz).toBe('WESER · Stand unbekannt · +1 weitere');
   });
+
+  it('ohne Internet: kein Wert, ruhig, „Auf diesem Server abgeschaltet“ (LLH-2680)', () => {
+    const k = pegelKennzahl([pegel({ messung: null, abgeschaltet: true })], JETZT, BERLIN);
+    expect(k).toMatchObject({
+      fall: 'ausfall',
+      wert: '—',
+      ton: 'neutral',
+      notiz: 'WESER · Auf diesem Server abgeschaltet',
+    });
+    expect(pegelNotizKurz([pegel({ messung: null, abgeschaltet: true })], JETZT)).toBe(
+      'Pegel: abgeschaltet',
+    );
+  });
 });
 
 describe('pegelNotizKurz (Überblick)', () => {

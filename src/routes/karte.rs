@@ -655,6 +655,10 @@ pub async fn copernicus_bilder(
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
+    // LLH-2680: Ohne Internet ist die Ebene abgeschaltet, auch ihre Bilder.
+    if state.fachebenen.is_abgeschaltet("copernicus") {
+        return Err(AppError::NotFound);
+    }
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
     let archiv = params.get("archiv").is_some_and(|a| a == "1");
@@ -686,6 +690,9 @@ pub async fn copernicus_bild_kachel(
     use crate::karte::copernicus_bilder::{
         hole_bereich_s3, liefere_kachel, KachelAntwort, KachelFehler,
     };
+    if state.fachebenen.is_abgeschaltet("copernicus") {
+        return Err(AppError::NotFound);
+    }
     let cache = crate::karte::tile_cache::cache_oeffnen(&state.karten_dir)
         .await
         .map_err(|e| AppError::ServiceUnavailable(format!("Kachel-Cache nicht verfügbar: {e}")))?;

@@ -13,6 +13,7 @@ import { Select } from '../../components/Select';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { ApiError } from '../../api/client';
 import { ladeFachebene } from '../../api/fachebenen';
 import {
   PEGEL_MAX,
@@ -28,6 +29,7 @@ import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import type { PegelAnzeige } from '../../api/types';
 import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
 import {
+  PEGEL_ABGESCHALTET,
   PEGEL_STAND_UNBEKANNT,
   prognoseOffen,
   prognoseText,
@@ -315,11 +317,14 @@ export default function EinsatzPegel() {
   // nutzbar, auch wenn die Quelle `offline` meldet.
   const stationenFehlen = stationenQ.isError || (stationenQ.data != null && stationen.length === 0);
   const quelleOffline = stationenQ.isError || stationenQ.data?.status === 'offline';
+  // Ohne Internet ist die Ebene am Server abgeschaltet (404, LLH-2680): ein Zustand, keine Störung.
+  const quelleAbgeschaltet =
+    stationenQ.error instanceof ApiError && stationenQ.error.status === 404;
   const gewaehlt = stationen.find((s) => s.uuid === auswahl) ?? null;
 
   const messText = (p: PegelAnzeige): string => {
     const m = p.messung;
-    if (!m) return PEGEL_STAND_UNBEKANNT;
+    if (!m) return p.abgeschaltet ? PEGEL_ABGESCHALTET : PEGEL_STAND_UNBEKANNT;
     return [
       `${wasserstandMeter(m.wasserstand_cm)} m`,
       trendText(m.trend_cm_pro_h),
@@ -472,18 +477,27 @@ export default function EinsatzPegel() {
           </Typography.Paragraph>
         )}
 
-        {stationenFehlen && (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBlockStart: token.marginSM }}
-            title={
-              quelleOffline
-                ? 'Die Stationsliste von PEGELONLINE ist gerade nicht erreichbar.'
-                : 'PEGELONLINE liefert gerade keine wählbare Station.'
-            }
-            action={<Button onClick={() => void stationenQ.refetch()}>Erneut abrufen</Button>}
-          />
+        {quelleAbgeschaltet ? (
+          <Typography.Paragraph
+            data-lfh="pegel-stationen-abgeschaltet"
+            style={{ marginBlockStart: token.marginSM, marginBlockEnd: 0, color: rollen.gedaempft }}
+          >
+            Stationsliste: auf diesem Server abgeschaltet
+          </Typography.Paragraph>
+        ) : (
+          stationenFehlen && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBlockStart: token.marginSM }}
+              title={
+                quelleOffline
+                  ? 'Die Stationsliste von PEGELONLINE ist gerade nicht erreichbar.'
+                  : 'PEGELONLINE liefert gerade keine wählbare Station.'
+              }
+              action={<Button onClick={() => void stationenQ.refetch()}>Erneut abrufen</Button>}
+            />
+          )
         )}
       </Formularpaneel>
       {prognoseFuer && (

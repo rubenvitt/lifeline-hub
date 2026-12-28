@@ -132,6 +132,8 @@ function wetterZeilen(w: WetterAnzeige, jetzt: number, dtg: (iso: string) => str
   const ws = teilStand(w.warnungen, 'warnungen', jetzt);
   const as = messStand(w.aktuell, jetzt);
   if (ws.art === 'kein_ort' && as.art === 'kein_ort') return ['- kein Einsatzort'];
+  // Ohne Internet (LLH-2680) sind alle Teile abgeschaltet: eine Zeile.
+  if (ws.art === 'abgeschaltet') return ['- Wetter: auf diesem Server abgeschaltet'];
 
   const ort = w.ort?.name?.trim() ? ` für ${md(w.ort.name.trim())}` : '';
   const warnungen = ((): string[] => {
@@ -151,6 +153,7 @@ function wetterZeilen(w: WetterAnzeige, jetzt: number, dtg: (iso: string) => str
 
   const aktuell = ((): string => {
     if (as.art === 'kein_ort') return '- Aktuell: kein Einsatzort';
+    if (as.art === 'abgeschaltet') return '- Aktuell: auf diesem Server abgeschaltet';
     const a = w.aktuell.daten;
     if (as.art === 'unbekannt' || !a) return `- Aktuell: ${AUSFALL}`;
     const werte = [

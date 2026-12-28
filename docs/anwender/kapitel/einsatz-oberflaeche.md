@@ -502,7 +502,9 @@ nutzt, arbeitet mit allen anderen zusammen.
 - **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
   der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
-  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“.
+  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“. Läuft der Server bewusst
+  ohne Internet, steht kein „?“; das Blatt sagt dann ruhig „Unwetterwarnungen: hier nicht
+  verfügbar.“
 - **Umstände** gelten für das Gerät, auch wenn sich jemand anderes anmeldet. „Finger“ entspricht der
   Bediendichte „Komfortabel“, „Dämmerung“ der dunklen Darstellung. „Nacht“ gilt nur auf der neuen
   Seite „Kräfte“, auf den anderen Seiten steht so lange die Dämmerung.

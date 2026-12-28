@@ -32,6 +32,9 @@ const PEGEL_VERALTET_MS = 60 * 60_000;
 
 export const KEIN_PEGEL = 'kein Pegel festgelegt';
 export const PEGEL_STAND_UNBEKANNT = 'Stand unbekannt';
+
+/** Der Server läuft ohne Internet (LLH-2680): keine Messung, und das ist kein Ausfall. */
+export const PEGEL_ABGESCHALTET = 'Auf diesem Server abgeschaltet';
 const TREND_UNBEKANNT = 'Trend unbekannt';
 export const VERALTET = 'veraltet';
 
@@ -184,6 +187,19 @@ export function pegelZeile(
     prognose: prognoseTeil(p, jetzt, konv)[0] ?? null,
   };
   const m = leitmessung(p, jetzt);
+  if (!m && p.abgeschaltet) {
+    // Ohne Internet (LLH-2680): wie ein Ausfall ohne Wert, aber ohne Achtung.
+    return {
+      ...kopf,
+      fall: 'ausfall',
+      wert: '—',
+      trend: null,
+      richtung: null,
+      stand: PEGEL_ABGESCHALTET,
+      veraltet: false,
+      ton: 'neutral',
+    };
+  }
   if (!m) {
     return {
       ...kopf,
@@ -272,7 +288,7 @@ export function pegelNotizKurz(pegel: readonly PegelAnzeige[], jetzt: number): s
   const leit = pegel[0];
   if (!leit) return null;
   const m = leitmessung(leit, jetzt);
-  if (!m) return `Pegel: ${PEGEL_STAND_UNBEKANNT}`;
+  if (!m) return `Pegel: ${leit.abgeschaltet ? 'abgeschaltet' : PEGEL_STAND_UNBEKANNT}`;
   const zusatz = m.veraltet ? VERALTET : trendRichtung(m.trend);
   return `Pegel ${m.meter} m${zusatz ? ` ${zusatz}` : ''}`;
 }

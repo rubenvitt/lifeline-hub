@@ -206,6 +206,10 @@ pub async fn reihen(
     station_uuids: &[&str],
     modus: Modus,
 ) -> HashMap<String, Vec<Messpunkt>> {
+    // LLH-2680: Ohne Internet fragt niemand die Quelle, und ein alter Stand zählt nicht.
+    if fachebenen.ohne_internet {
+        return HashMap::new();
+    }
     let ergebnisse = join_all(station_uuids.iter().map(|uuid| async move {
         let reihe = reihe_fuer(fachebenen, pool, uuid, modus).await;
         (uuid.to_string(), reihe)

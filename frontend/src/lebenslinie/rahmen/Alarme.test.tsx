@@ -500,6 +500,40 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen');
   });
 
+  it('ohne Internet steht kein „?“ an der Zahl, aber das Blatt sagt es (LLH-2680)', async () => {
+    const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+    // Auch eine gemerkte Warnung zählt dann nicht: Ihr Ende käme nie an.
+    speichereGedaechtnis(31, 7, {
+      'extrem|ORKANBÖEN': {
+        stufe: 'extrem',
+        gesehenAt: Date.now(),
+        gerufenUm: Date.now() - 60_000,
+        warnungen: [{ ereignis: 'ORKANBÖEN', beginn: um(-60_000), ende: um(3_600_000) }],
+      },
+    });
+    server.use(
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          warnungen: { zustand: 'abgeschaltet' },
+          vorhersage: { zustand: 'abgeschaltet' },
+          aktuell: { zustand: 'abgeschaltet' },
+        }),
+      ),
+    );
+    const { client } = await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    expect(zeichen()).not.toHaveTextContent('?');
+    const b = await openBlatt();
+    expect(b.getByText('Kein Alarm.')).toBeInTheDocument();
+    expect(b.getByText('Unwetterwarnungen: hier nicht verfügbar.')).toBeInTheDocument();
+    expect(b.queryByRole('button', { name: 'Erneut abrufen' })).toBeNull();
+    // Mit anderen Alarmen steht ihre Zahl ohne Fragezeichen.
+    alarme = [alarm(1)];
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.alarme(7) }));
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen'));
+    expect(zeichen()).not.toHaveTextContent('?');
+  });
+
   it('ein gemerktes Unwetter bleibt nach dem Neuladen offen, wenn die Quelle ausfällt', async () => {
     const um = (ms: number) => new Date(Date.now() + ms).toISOString();
     speichereGedaechtnis(31, 7, {

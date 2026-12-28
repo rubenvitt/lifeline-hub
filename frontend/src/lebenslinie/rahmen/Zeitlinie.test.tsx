@@ -302,6 +302,26 @@ describe('Zeitlinie: was unbekannt ist', () => {
     expect(within(linie()!).getByText('Nicht abrufbar: Aufträge.')).toBeInTheDocument();
   });
 
+  it('fällt der Wetterdienst aus, nennt sie das Unwetter; ohne Internet abgeschaltet nicht (LLH-2680)', async () => {
+    const wetter = (zustand: string) =>
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          ort: { name: 'Ort' },
+          warnungen: { zustand },
+          vorhersage: { zustand },
+          aktuell: { zustand },
+        }),
+      );
+    server.use(wetter('ausfall'));
+    const { unmount } = await renderRahmen();
+    await waitForSatz(`${SATZ} Nicht abrufbar: Unwetter.`);
+    unmount();
+    server.use(wetter('abgeschaltet'));
+    await renderRahmen();
+    await waitForSatz(SATZ);
+    expect(within(linie()!).queryByText(/Unwetter/)).toBeNull();
+  });
+
   it('passt der Satz dazu nicht hin, steht „unvollständig“ mit Zeichen da; vorgelesen wird alles', async () => {
     const kaputt = () => new HttpResponse(null, { status: 500 });
     server.use(
