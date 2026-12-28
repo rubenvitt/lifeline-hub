@@ -4,7 +4,9 @@ import type { EinsatzAnzeige } from '../../api/types';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { einsatzKennung } from '../../einsatz/einsatzKennung';
 import { fuehrungBeiKurz } from '../../instanz/fuehrungText';
-import { einsaetzePfad, einsatzEinstellungenPfad } from '../../routing/deeplinks';
+import { oeffneWand, WAND_FENSTER } from '../../arbeitsplatz/wand';
+import { useModulFreigaben } from '../../einsatz/useSprungSperre';
+import { einsaetzePfad, einsatzEinstellungenPfad, wandPfad } from '../../routing/deeplinks';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { einsatzStatus } from '../../theme/statusFarben';
 import { Blatt } from './Blatt';
@@ -39,6 +41,8 @@ export function Einsatzmenue({
   const dauer = dauerZwischen(einsatz.begonnen_at, einsatz.abgeschlossen_at, jetzt);
   const nummer = einsatzKennung(einsatz);
   const kopie = kopieVon(einsatz);
+  // Die Wand zeigt einen Ausschnitt des Lagebilds (LLH-2730): nur mit dessen Leserecht.
+  const wand = useModulFreigaben(einsatz.id)?.['lage-dashboard']?.zugriff === true;
 
   const punkt = (text: ReactNode, pfad: string, neben?: string | null, isAktuell = false) => (
     <a
@@ -105,6 +109,20 @@ export function Einsatzmenue({
         <h4 className="ll-einsatzmenue-titel">Dieser Einsatz</h4>
         {punkt('Zugang zum Einsatz', einsatzEinstellungenPfad(einsatz.id, 'zugriff'))}
         {punkt('Einstellungen', einsatzEinstellungenPfad(einsatz.id))}
+        {wand && (
+          <a
+            className="ll-punkt"
+            href={wandPfad(einsatz.id)}
+            target={WAND_FENSTER}
+            onClick={(e) => {
+              e.preventDefault();
+              oeffneWand(einsatz.id);
+              onSchliessen();
+            }}
+          >
+            <span className="ll-punkt-text">Wand öffnen</span>
+          </a>
+        )}
       </nav>
     </Blatt>
   );
