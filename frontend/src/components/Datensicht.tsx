@@ -433,6 +433,9 @@ export type Kartenplan<T, K extends string> =
 /** Wert des Eintrags „wie geliefert“ der Sortierauswahl; ohne `:`, also nie `<spalte>:<richtung>`. */
 const WIE_GELIEFERT = 'wie-geliefert';
 
+/** Schlüssel des Freiraums über den Zeilen: Anfangsfläche und Liste teilen ihn (Fokus bleibt). */
+const VOR_DEN_ZEILEN = 'vor-den-zeilen';
+
 /** Klasse des Filterfelds im Kartenzweig: eine Zeile, erster Wert gekürzt (`Datensicht.css`, LLH-2505). */
 export const KARTENFILTER_KLASSE = 'lfh-kartenfilter';
 /** Rest der Kartenfilter-Werte: knapp „+2“ statt antds „+ 2 ...“, das am Handy keinen Platz hat. */
@@ -3140,19 +3143,14 @@ export default function Datensicht<T extends object, const K extends string>(
     </div>
   );
 
-  // Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). Mit eigenem `key`,
-  // weil er über der Startfläche und über den Zeilen an anderer Stelle steht: Sonst entstünde das Feld
-  // mit der ersten Zeile neu und verlöre den Fokus.
-  const feldBereich = vorDenZeilen != null && vorDenZeilen !== false && (
-    <div key="vor-den-zeilen" data-zufluss-frei="">
-      {vorDenZeilen}
-    </div>
-  );
-
   // Die leere Gesamtmenge zeigt ihren Anfang (LLH-2640). Im Klientmodus ist `daten` die ganze
   // Menge: ist sie leer, schneidet auch eine gemerkte Suche nichts. Im Servermodus ist `daten` die
   // eingeschränkte Menge, leer heißt dort nur ohne Einschränkung „nichts da“. Freiraum: ein Fokus
   // auf einer Kachel hält den Zufluss nicht an, die erste Zeile soll sofort stehen.
+  //
+  // `vorDenZeilen` steht in BEIDEN Zweigen im selben verschlüsselten Freiraum (`VOR_DEN_ZEILEN`):
+  // sonst montierte die erste Zeile die Kurzeingabe neu, und kam der Fokus der Eingabe vor diesem
+  // Commit zurück, stand er danach auf `body` (Betroffene, e2e S7, LLH-2734).
   if (
     anfang != null &&
     anfang !== false &&
@@ -3162,8 +3160,10 @@ export default function Datensicht<T extends object, const K extends string>(
   ) {
     return (
       <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
-        {feldBereich}
-        <div data-zufluss-frei="">{anfang}</div>
+        <div key={VOR_DEN_ZEILEN} data-zufluss-frei="">
+          {vorDenZeilen != null && vorDenZeilen !== false && vorDenZeilen}
+          {anfang}
+        </div>
       </section>
     );
   }
@@ -3206,7 +3206,12 @@ export default function Datensicht<T extends object, const K extends string>(
         </div>
       )}
       {verdeckteFehlerBlock}
-      {feldBereich}
+      {/* Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). */}
+      {vorDenZeilen != null && vorDenZeilen !== false && (
+        <div key={VOR_DEN_ZEILEN} data-zufluss-frei="">
+          {vorDenZeilen}
+        </div>
+      )}
       {/* GENAU EIN Zweig im Baum, kein Umschalten per verborgener Fläche. */}
       {alsTabelle ? tabelle : kartenZweig}
       {kontext.menue}
