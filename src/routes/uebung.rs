@@ -28,12 +28,10 @@ pub struct ExerciseJump {
     pub exercise_time_ms: i64,
 }
 
-type Leitung = EinsatzLeitungszugriff<UebungLeiten>;
-
 /// POST /api/incidents/{id}/exercise — Übung vorbereiten (Uhr bei T+0, steht).
 pub async fn vorbereiten(
     State(state): State<AppState>,
-    ctx: Leitung,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
 ) -> Result<(StatusCode, Json<UebungAnzeige>), AppError> {
     let id = ctx.einsatz.id;
     let benutzer_id = ctx.benutzer.id;
@@ -48,7 +46,7 @@ pub async fn vorbereiten(
 /// POST /api/incidents/{id}/exercise/start — die vorbereitete Übung starten.
 pub async fn starten(
     State(state): State<AppState>,
-    ctx: Leitung,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
 ) -> Result<Json<UebungAnzeige>, AppError> {
     let id = ctx.einsatz.id;
     let anzeige = crate::write_retry!(&state.pool, |conn| {
@@ -62,7 +60,7 @@ pub async fn starten(
 /// POST /api/incidents/{id}/exercise/pause — die Uhr anhalten.
 pub async fn anhalten(
     State(state): State<AppState>,
-    ctx: Leitung,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
 ) -> Result<Json<UebungAnzeige>, AppError> {
     let id = ctx.einsatz.id;
     let anzeige = crate::write_retry!(&state.pool, |conn| {
@@ -76,7 +74,7 @@ pub async fn anhalten(
 /// POST /api/incidents/{id}/exercise/resume — die angehaltene Uhr fortsetzen.
 pub async fn fortsetzen(
     State(state): State<AppState>,
-    ctx: Leitung,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
 ) -> Result<Json<UebungAnzeige>, AppError> {
     let id = ctx.einsatz.id;
     let anzeige = crate::write_retry!(&state.pool, |conn| {
@@ -90,7 +88,7 @@ pub async fn fortsetzen(
 /// POST /api/incidents/{id}/exercise/jump — auf eine Übungszeit springen (nur vorwärts).
 pub async fn springen(
     State(state): State<AppState>,
-    ctx: Leitung,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
     JsonBody(body): JsonBody<ExerciseJump>,
 ) -> Result<Json<UebungAnzeige>, AppError> {
     if !(0..=UEBUNGSZEIT_MAX_MS).contains(&body.exercise_time_ms) {
@@ -111,7 +109,10 @@ pub async fn springen(
 /// POST /api/incidents/{id}/exercise/end — die offene Übung beenden. Geht ohne Prüfpunkt, auch
 /// bei ausgeschaltetem Trainingsmodus oder geänderter Einsatzart; am Spiegel 409 wie jeder
 /// Schreibweg dort. Ohne offene Übung 422.
-pub async fn beenden(State(state): State<AppState>, ctx: Leitung) -> Result<StatusCode, AppError> {
+pub async fn beenden(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+) -> Result<StatusCode, AppError> {
     let id = ctx.einsatz.id;
     if ctx.einsatz.spiegel.spiegel_ist {
         return Err(AppError::Conflict(

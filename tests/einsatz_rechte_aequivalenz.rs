@@ -28,8 +28,8 @@ fn eingefrorene_tabelle_der_alten_antworten() {
         }
     }
     assert_eq!(geprueft, ERWARTET.len());
-    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 4 record + 12 Einsatzrechte.
-    assert_eq!(ERWARTET.len(), 4 * 48);
+    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 4 record + 13 Einsatzrechte.
+    assert_eq!(ERWARTET.len(), 4 * 49);
 }
 
 /// Vor LLH-2526 las jede Rolle jedes Modul, ohne dass es ein Recht war; jede mitgelieferte Rolle

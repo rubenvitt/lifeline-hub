@@ -45,11 +45,11 @@
 **Interfaces:**
 - Produces: Tabelle `uebung(id, einsatz_id, zustand, uebungszeit_ms, laeuft_seit, gestartet_at, beendet_at, beendet_grund, angelegt_von, angelegt_at, geaendert_at)`; Spalte `org_einstellungen.trainingsmodus INTEGER NOT NULL DEFAULT 1 CHECK (IN (0,1))`; Wire `OrgEinstellungenAnzeige.trainingsmodus: bool`, `OrgEinstellungenUpdate.trainingsmodus: Option<bool>`, `OrgEinstellungenHinweis.trainingsmodus: bool`.
 
-- [ ] Test `migration_0490_uebung`: Zustand aus Katalog (CHECK), `laeuft_seit` nur bei `laeuft` (CHECK `(zustand = 'laeuft') = (laeuft_seit IS NOT NULL)`), zweite nicht beendete Übung je Einsatz verletzt den Teilindex, nach `beendet` geht eine neue, Zeilen gehen mit dem Einsatz, `trainingsmodus` steht nach Migration auf 1.
-- [ ] Migration schreiben: Tabelle, Teilindex `uebung_offen_je_einsatz ON uebung(einsatz_id) WHERE zustand <> 'beendet'`, Spiegel-Trigger (Text aus 0476 mit Tabellennamen `uebung`), Spalte `trainingsmodus`, Schutz-Trigger `org_einstellungen_schutz_u` wie 0469 plus `OR OLD.trainingsmodus IS NOT NEW.trainingsmodus`.
-- [ ] Register: Spiegel `K::Fuehrung`, Schwärzung (`retain` je Spalte, `angelegt_von` als `G_FK`); `trigger_passen_zur_beschreibung` und `schutz_der_org_einstellungen_vergleicht_jede_verteilte_spalte` grün.
-- [ ] Org-Einstellungen: Struct, Upsert, Route (bool auf dem Draht), Hinweis für Mitglieder, verteilte Spalte, Prüfung `is_gueltiger_verteilter_wert` (`schalter()`), Beispielwert `json!(1)`.
-- [ ] `cargo test -p lifeline-kern migration_0490` und betroffene Unit-Tests grün; Commit.
+- [x] Test `migration_0490_uebung`: Zustand aus Katalog (CHECK), `laeuft_seit` nur bei `laeuft` (CHECK `(zustand = 'laeuft') = (laeuft_seit IS NOT NULL)`), zweite nicht beendete Übung je Einsatz verletzt den Teilindex, nach `beendet` geht eine neue, Zeilen gehen mit dem Einsatz, `trainingsmodus` steht nach Migration auf 1.
+- [x] Migration schreiben: Tabelle, Teilindex `uebung_offen_je_einsatz ON uebung(einsatz_id) WHERE zustand <> 'beendet'`, Spiegel-Trigger (Text aus 0476 mit Tabellennamen `uebung`), Spalte `trainingsmodus`, Schutz-Trigger `org_einstellungen_schutz_u` wie 0469 plus `OR OLD.trainingsmodus IS NOT NEW.trainingsmodus`.
+- [x] Register: Spiegel `K::Fuehrung`, Schwärzung (`retain` je Spalte, `angelegt_von` als `G_FK`); `trigger_passen_zur_beschreibung` und `schutz_der_org_einstellungen_vergleicht_jede_verteilte_spalte` grün.
+- [x] Org-Einstellungen: Struct, Upsert, Route (bool auf dem Draht), Hinweis für Mitglieder, verteilte Spalte, Prüfung `is_gueltiger_verteilter_wert` (`schalter()`), Beispielwert `json!(1)`.
+- [x] `cargo test -p lifeline-kern migration_0490` und betroffene Unit-Tests grün; Commit.
 
 ### Task 2: Recht „Übung leiten“
 
@@ -60,9 +60,9 @@
 **Interfaces:**
 - Produces: `EinsatzRecht::Exercise => "incident:exercise"`, Marker `UebungLeiten`, `KATALOG_STAND = 4`, `NEUE_RECHTE` + `(4, "incident:exercise")`.
 
-- [ ] Test `stand_4_bringt_uebung_leiten`: Einsatzleitung hat das Recht, Führungspersonal/Fachberater nicht, Geräte-Ansichten nicht, `neue_rechte` einer eigenen Rolle mit Stand 3 nennt es.
-- [ ] Umsetzen (Gruppe im `katalog()` wie `incident:command`), Label „Übung leiten“ im Frontend.
-- [ ] Rust-Unit-Tests `recht::`, Vitest `schreibrecht`/`rollenVokabular` grün; Commit.
+- [x] Test `stand_4_bringt_uebung_leiten`: Einsatzleitung hat das Recht, Führungspersonal/Fachberater nicht, Geräte-Ansichten nicht, `neue_rechte` einer eigenen Rolle mit Stand 3 nennt es.
+- [x] Umsetzen (Gruppe im `katalog()` wie `incident:command`), Label „Übung leiten“ im Frontend.
+- [x] Rust-Unit-Tests `recht::`, Vitest `schreibrecht`/`rollenVokabular` grün; Commit.
 
 ### Task 3: Kern `uebung` (Zustand, Uhr, Prüfpunkt, Kopf)
 
@@ -79,10 +79,10 @@
   - `repo::vorbereiten(conn, &Uebungseinsatz, benutzer_id) -> Result<i64>`, `starten`, `anhalten`, `fortsetzen`, `springen(conn, &Uebungseinsatz, ziel_ms)`, jeweils `-> Result<(), AppError>`; `repo::beenden(conn, einsatz_id, UebungEnde) -> Result<bool, AppError>` (kein Merkmal, `true` wenn eine beendet wurde); `repo::offene(conn, einsatz_id) -> Result<Option<UebungAnzeige>>`.
   - `EinsatzAnzeige.exercise: Option<UebungAnzeige>` (`skip_serializing_if = None`): die nicht beendete Übung.
 
-- [ ] Unit-Tests: `uebungszeit_ms` (läuft, pausiert, Uhr rückwärts → nie kleiner als Stand); Übergänge (alle erlaubten, je ein verbotener 422); Sprung rückwärts 422; Sprung im Lauf zählt ab Sprung; `check_uebungseinsatz` für Realeinsatz 422, abgeschlossen 422 (wie `fordere_aktiv`), Schalter aus 403, Spiegel 409.
-- [ ] Umsetzen; Übergänge als `UPDATE … WHERE id = ? AND zustand = ?` (0 Zeilen → 422).
-- [ ] Kopf: Makro `uebung_spalten!()` (korreliert, `uebung_id`, `uebung_zustand`, `uebung_zeit_ms`, `uebung_laeuft_seit`), flatten `UebungSpalten`, in beiden Abfragen; Snapshot o. Ä. setzen `None`, wo der Compiler es verlangt.
-- [ ] `cargo test -p lifeline-einsatz uebung` grün; Commit.
+- [x] Unit-Tests: `uebungszeit_ms` (läuft, pausiert, Uhr rückwärts → nie kleiner als Stand); Übergänge (alle erlaubten, je ein verbotener 422); Sprung rückwärts 422; Sprung im Lauf zählt ab Sprung; `check_uebungseinsatz` für Realeinsatz 422, abgeschlossen 422 (wie `fordere_aktiv`), Schalter aus 403, Spiegel 409.
+- [x] Umsetzen; Übergänge als `UPDATE … WHERE id = ? AND zustand = ?` (0 Zeilen → 422).
+- [x] Kopf: Makro `uebung_spalten!()` (korreliert, `uebung_id`, `uebung_zustand`, `uebung_zeit_ms`, `uebung_laeuft_seit`), flatten `UebungSpalten`, in beiden Abfragen; Snapshot o. Ä. setzen `None`, wo der Compiler es verlangt.
+- [x] `cargo test -p lifeline-einsatz uebung` grün; Commit.
 
 ### Task 4: Routen, Artwechsel, Abschluss
 
@@ -94,10 +94,10 @@
 - Consumes: Task 2 Marker `UebungLeiten`, Task 3 Repo.
 - Produces: `POST /api/incidents/{id}/exercise`, `…/exercise/start`, `…/pause`, `…/resume`, `…/jump` (`{ "exercise_time_ms": i64 }`), `…/end`; Antwort jeweils `UebungAnzeige` (bei `end` 204); nach jedem Wechsel `kopf_geaendert`.
 
-- [ ] Integrationstests (`tests/uebung.rs`): `realeinsatz_weist_jeden_schreibweg_ab` (422, keine Zeile), `neustart_mitten_in_der_uebung_laesst_die_uhr_weiterlaufen` (Router neu auf demselben Pool, `exercise_time_ms` ≥ Stand + vergangene Zeit; pausiert unverändert), `ohne_recht_403`, `geraet_darf_nicht_steuern`, `schalter_aus_403_beenden_geht`, `artwechsel_beendet_die_uebung`, `abschluss_beendet_die_uebung`, `zweite_offene_uebung_409`, `sprung_rueckwaerts_422`, `kopf_traegt_die_uhr`.
-- [ ] Routen und Gate `EinsatzLeitungszugriff<UebungLeiten>`; `end` ohne `check_uebungseinsatz`, aber mit Spiegelschutz.
-- [ ] PATCH: bei Art-Wechsel weg von `uebung` `repo::beenden(…, Einsatzart)` in der Transaktion von `patche_kopf` (oder unmittelbar danach in derselben Verbindung); Abschluss ebenso.
-- [ ] `scripts/check-api-routen.sh`, `scripts/check-typ-codegen.sh` (OpenAPI + Typen neu), Tests grün; Commit.
+- [x] Integrationstests (`tests/uebung.rs`): `realeinsatz_weist_jeden_schreibweg_ab` (422, keine Zeile), `neustart_mitten_in_der_uebung_laesst_die_uhr_weiterlaufen` (Router neu auf demselben Pool, `exercise_time_ms` ≥ Stand + vergangene Zeit; pausiert unverändert), `ohne_recht_403`, `geraet_darf_nicht_steuern`, `schalter_aus_403_beenden_geht`, `artwechsel_beendet_die_uebung`, `abschluss_beendet_die_uebung`, `zweite_offene_uebung_409`, `sprung_rueckwaerts_422`, `kopf_traegt_die_uhr`.
+- [x] Routen und Gate `EinsatzLeitungszugriff<UebungLeiten>`; `end` ohne `check_uebungseinsatz`, aber mit Spiegelschutz.
+- [x] PATCH: bei Art-Wechsel weg von `uebung` `repo::beenden(…, Einsatzart)` in der Transaktion von `patche_kopf` (oder unmittelbar danach in derselben Verbindung); Abschluss ebenso.
+- [x] `scripts/check-api-routen.sh`, `scripts/check-typ-codegen.sh` (OpenAPI + Typen neu), Tests grün; Commit.
 
 ### Task 5: ADR-0205 und Regeln
 
@@ -105,8 +105,8 @@
 - Create: `docs/architektur/entscheidungen/ADR-0205-uebungsregie-im-server.md`
 - Modify: `src/AGENTS.md` (Abschnitt „Trainingsmodus“), Wurzel-`AGENTS.md`-Tabelle (Stichwort), `docs/architektur/05-bausteinsicht.md` (Modul `uebung`), `docs/architektur/12-glossar.md` (Übungszeit, gespielte Stelle)
 
-- [ ] ADR (status vorgeschlagen, unter 80 Zeilen) mit Regeln: Schreibwege nur über `Uebungseinsatz`; keine Takt-Uhr; gespielte Stelle schreibt nur über Routen ihrer Funktionsansicht; Leitstelle nur Stand der Nachforderung; Marke „gespielt“ an jedem erzeugten Datensatz. Prüfung: `verlange 'pub struct Uebungseinsatz' 'crates/lifeline-einsatz/src/uebung/**'`.
-- [ ] `scripts/check-architektur.sh`, `scripts/check-adr-nummern.sh` grün; Commit.
+- [x] ADR (status vorgeschlagen, unter 80 Zeilen) mit Regeln: Schreibwege nur über `Uebungseinsatz`; keine Takt-Uhr; gespielte Stelle schreibt nur über Routen ihrer Funktionsansicht; Leitstelle nur Stand der Nachforderung; Marke „gespielt“ an jedem erzeugten Datensatz. Prüfung: `verlange 'pub struct Uebungseinsatz' 'crates/lifeline-einsatz/src/uebung/**'`.
+- [x] `scripts/check-architektur.sh`, `scripts/check-adr-nummern.sh` grün; Commit.
 
 ### Task 6: Frontend
 
@@ -120,14 +120,14 @@
 **Interfaces:**
 - Consumes: Task 4 Routen, generiertes `UebungAnzeige`.
 
-- [ ] Tests: `uebungszeit(0)` „T+0:00“, `754_000` „T+12:34“, `3_723_000` „T+1:02:03“, `90_000_000` „T+25:00:00“; Band zeigt je Zustand den Text aus den Constraints; Paneel ohne Recht „Nur Ansicht“, mit Recht die passenden Knöpfe je Zustand; Schalter wird gesendet.
-- [ ] Umsetzen; Wächter (`serveruhr.guard`, `dauer.guard`, `schriftgroesse.guard`, `queryKeys.guard`, `mono-ohne-worte`) beachten.
-- [ ] Vitest der berührten Dateien, `pnpm lint`, `tsc` grün; Commit.
+- [x] Tests: `uebungszeit(0)` „T+0:00“, `754_000` „T+12:34“, `3_723_000` „T+1:02:03“, `90_000_000` „T+25:00:00“; Band zeigt je Zustand den Text aus den Constraints; Paneel ohne Recht „Nur Ansicht“, mit Recht die passenden Knöpfe je Zustand; Schalter wird gesendet.
+- [x] Umsetzen; Wächter (`serveruhr.guard`, `dauer.guard`, `schriftgroesse.guard`, `queryKeys.guard`, `mono-ohne-worte`) beachten.
+- [x] Vitest der berührten Dateien, `pnpm lint`, `tsc` grün; Commit.
 
 ### Task 7: Anwenderdoku, Gates, Bilder, PR
 
-- [ ] `docs/anwender/kapitel/einsatz-oberflaeche.md` („Übung oder Realeinsatz“: Übungsuhr), Kapitel Einstellungen (Schalter), Rechte-Kapitel („Übung leiten“); keine neuen Bilder nötig (Demo ohne laufende Übung), Wächter grün.
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e`; Ergebnis in den PR.
-- [ ] Bilder per Wegwerf-Spec: Band läuft/angehalten (alter und neuer Rahmen, hell/dunkel), Paneel, Schalter.
-- [ ] Review nach Ermessen (Anlass: Rechte, Migration, Spiegel) als ein Agent.
-- [ ] PR gegen `alpha`, Zunder `review`.
+- [x] `docs/anwender/kapitel/einsatz-oberflaeche.md` („Übung oder Realeinsatz“: Übungsuhr), Kapitel Einstellungen (Schalter), Rechte-Kapitel („Übung leiten“); keine neuen Bilder nötig (Demo ohne laufende Übung), Wächter grün.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e`; Ergebnis in den PR.
+- [x] Bilder per Wegwerf-Spec: Band läuft/angehalten (alter und neuer Rahmen, hell/dunkel), Paneel, Schalter.
+- [x] Review nach Ermessen (Anlass: Rechte, Migration, Spiegel) als ein Agent.
+- [x] PR gegen `alpha`, Zunder `review`.
