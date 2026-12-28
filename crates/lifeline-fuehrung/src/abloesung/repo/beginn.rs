@@ -444,6 +444,9 @@ pub async fn aendern_tx(
             jetzt,
         )
         .await?;
+        if laut_plan != roh.faellig_laut_plan {
+            folge_bezug_tx(conn, einsatz_id, id, jetzt).await?;
+        }
     }
     let etb_id = crate::etb::system_audit_tx(
         conn,
