@@ -133,7 +133,11 @@ for (const modus of ['light', 'dark'] as const) {
     }
   });
 
-  test(`${modus}: alle Personen- und Schadensstatus in Liste und Detail`, async ({ page }) => {
+  /*
+   * Je Modul ein Test: zusammen waren es zehn volle Seitenaufrufe, und der Test lief im CI an
+   * seinem Budget entlang (52–89 s gegen 90 s, LLH-2734).
+   */
+  test(`${modus}: alle Personenstatus in Liste und Detail`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 1000 });
     const basis = await vorbereiten(page, modus);
@@ -149,6 +153,13 @@ for (const modus of ['light', 'dark'] as const) {
       if (status !== 'erfasst') await post(page, `${basis}/persons/${p.id}/status`, { status });
       personen.push({ id: p.id, label });
     }
+    await pruefeStatusSeiten(page, basis, 'personen', personen, minimum, modus);
+  });
+
+  test(`${modus}: alle Schadensstatus in Liste und Detail`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const basis = await vorbereiten(page, modus);
     const schaeden = [];
     for (const label of ['offen', 'übergeben', 'abgeschlossen']) {
       const s = await post(page, `${basis}/damages`, {
@@ -162,41 +173,48 @@ for (const modus of ['light', 'dark'] as const) {
         await post(page, `${basis}/damages/${s.id}/close`, { abschluss_grund: 'behoben' });
       schaeden.push({ id: s.id, label });
     }
-    for (const [modul, saetze] of [
-      ['personen', personen],
-      ['schaeden', schaeden],
-    ] as const) {
-      await page.goto(`${basis}/${modul}`);
-      // Schäden filtern über eine Segmentleiste (`radio`), Personen ggf. über Reiter — der
-      // Griff nimmt beide Rollen.
-      await page
-        .getByRole('tab', { name: 'Alle', exact: true })
-        .or(page.getByRole('radio', { name: 'Alle', exact: true }))
-        .click();
-      await expect(page.locator('.ant-table-row')).toHaveCount(saetze.length);
-      for (const { id, label } of saetze) {
-        const tag = page
-          .locator(`.ant-table-row[data-row-key="${id}"] :is([data-lfh="status"],[data-marke])`)
-          .filter({ hasText: new RegExp(`^${label}(?: \\(Teststelle\\))?$`) });
-        // In der Betroffenenliste steht der Status nur als Marke am Namen, wenn er nicht der
-        // Regelfall ist (LLH-2420, B3): „betroffen“ trägt dort keine.
-        if (modul === 'personen' && label === 'betroffen') {
-          await expect(tag).toHaveCount(0);
-          continue;
-        }
-        await expect(tag).toHaveCount(1);
-        await pruefe(tag, minimum, `${modus}/${modul}/${label}/Liste`);
-      }
-      for (const { id, label } of saetze) {
-        await page.goto(`${basis}/${modul}/${id}`);
-        const tag = page
-          .locator(':is([data-lfh="status"],[data-marke])')
-          .filter({ hasText: new RegExp(`^${label}$`) });
-        await expect(tag).toHaveCount(1);
-        await pruefe(tag, minimum, `${modus}/${modul}/${label}/Detail`);
-      }
-    }
+    await pruefeStatusSeiten(page, basis, 'schaeden', schaeden, minimum, modus);
   });
+}
+
+/** Status je Satz in der Liste und auf der Detailseite: Text gegen den Boden des Modus. */
+async function pruefeStatusSeiten(
+  page: Page,
+  basis: string,
+  modul: 'personen' | 'schaeden',
+  saetze: readonly { id: number; label: string }[],
+  minimum: number,
+  modus: string,
+) {
+  await page.goto(`${basis}/${modul}`);
+  // Schäden filtern über eine Segmentleiste (`radio`), Personen ggf. über Reiter — der
+  // Griff nimmt beide Rollen.
+  await page
+    .getByRole('tab', { name: 'Alle', exact: true })
+    .or(page.getByRole('radio', { name: 'Alle', exact: true }))
+    .click();
+  await expect(page.locator('.ant-table-row')).toHaveCount(saetze.length);
+  for (const { id, label } of saetze) {
+    const tag = page
+      .locator(`.ant-table-row[data-row-key="${id}"] :is([data-lfh="status"],[data-marke])`)
+      .filter({ hasText: new RegExp(`^${label}(?: \\(Teststelle\\))?$`) });
+    // In der Betroffenenliste steht der Status nur als Marke am Namen, wenn er nicht der
+    // Regelfall ist (LLH-2420, B3): „betroffen“ trägt dort keine.
+    if (modul === 'personen' && label === 'betroffen') {
+      await expect(tag).toHaveCount(0);
+      continue;
+    }
+    await expect(tag).toHaveCount(1);
+    await pruefe(tag, minimum, `${modus}/${modul}/${label}/Liste`);
+  }
+  for (const { id, label } of saetze) {
+    await page.goto(`${basis}/${modul}/${id}`);
+    const tag = page
+      .locator(':is([data-lfh="status"],[data-marke])')
+      .filter({ hasText: new RegExp(`^${label}$`) });
+    await expect(tag).toHaveCount(1);
+    await pruefe(tag, minimum, `${modus}/${modul}/${label}/Detail`);
+  }
 }
 
 // ─── Weitere Betroffenen-Flächen ─────────────────────────────────────────────────────

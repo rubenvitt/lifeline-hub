@@ -433,6 +433,9 @@ export type Kartenplan<T, K extends string> =
 /** Wert des Eintrags „wie geliefert“ der Sortierauswahl; ohne `:`, also nie `<spalte>:<richtung>`. */
 const WIE_GELIEFERT = 'wie-geliefert';
 
+/** Schlüssel des Freiraums über den Zeilen: Anfangsfläche und Liste teilen ihn (Fokus bleibt). */
+const VOR_DEN_ZEILEN = 'vor-den-zeilen';
+
 /** Klasse des Filterfelds im Kartenzweig: eine Zeile, erster Wert gekürzt (`Datensicht.css`, LLH-2505). */
 export const KARTENFILTER_KLASSE = 'lfh-kartenfilter';
 /** Rest der Kartenfilter-Werte: knapp „+2“ statt antds „+ 2 ...“, das am Handy keinen Platz hat. */
@@ -3144,6 +3147,10 @@ export default function Datensicht<T extends object, const K extends string>(
   // Menge: ist sie leer, schneidet auch eine gemerkte Suche nichts. Im Servermodus ist `daten` die
   // eingeschränkte Menge, leer heißt dort nur ohne Einschränkung „nichts da“. Freiraum: ein Fokus
   // auf einer Kachel hält den Zufluss nicht an, die erste Zeile soll sofort stehen.
+  //
+  // `vorDenZeilen` steht in BEIDEN Zweigen im selben verschlüsselten Freiraum (`VOR_DEN_ZEILEN`):
+  // sonst montierte die erste Zeile die Kurzeingabe neu, und kam der Fokus der Eingabe vor diesem
+  // Commit zurück, stand er danach auf `body` (Betroffene, e2e S7, LLH-2734).
   if (
     anfang != null &&
     anfang !== false &&
@@ -3153,7 +3160,7 @@ export default function Datensicht<T extends object, const K extends string>(
   ) {
     return (
       <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
-        <div data-zufluss-frei="">
+        <div key={VOR_DEN_ZEILEN} data-zufluss-frei="">
           {vorDenZeilen != null && vorDenZeilen !== false && vorDenZeilen}
           {anfang}
         </div>
@@ -3201,7 +3208,9 @@ export default function Datensicht<T extends object, const K extends string>(
       {verdeckteFehlerBlock}
       {/* Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). */}
       {vorDenZeilen != null && vorDenZeilen !== false && (
-        <div data-zufluss-frei="">{vorDenZeilen}</div>
+        <div key={VOR_DEN_ZEILEN} data-zufluss-frei="">
+          {vorDenZeilen}
+        </div>
       )}
       {/* GENAU EIN Zweig im Baum, kein Umschalten per verborgener Fläche. */}
       {alsTabelle ? tabelle : kartenZweig}
