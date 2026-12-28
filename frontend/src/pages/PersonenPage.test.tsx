@@ -465,14 +465,15 @@ describe('PersonenPage', () => {
         return HttpResponse.json(vermisst, { status: 201 });
       }),
     );
-    render(einsatzAktiv, [person]);
     // Ein Filter, der die neue Person verbirgt: er muss auf „Alle" zurückfallen, sonst stünde die
-    // Hervorhebung an einer unsichtbaren Zeile.
-    await userEvent.click(await screen.findByRole('tab', { name: 'Erfasst' }));
+    // Hervorhebung an einer unsichtbaren Zeile. Er kommt aus der Adresse (LLH-1826): der Klick auf
+    // den Reiter kostete unter Last Zeit, ohne hier etwas zu belegen (LLH-2737).
+    render(einsatzAktiv, [person], '/einsaetze/1/personen?filter=erfasst');
+    expect(await screen.findByRole('tab', { name: 'Erfasst', selected: true })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Vermisst melden' }));
-    // Der Name liegt unter „Weitere Angaben" — hier genügt der Fundort, die Maske hat keine
-    // Pflichtfelder.
-    await userEvent.type(screen.getByLabelText('Fundort'), 'Brücke');
+    // Eine Vermisstmeldung braucht mindestens eine Angabe; der Fundort steht vorn. Er geht in einem
+    // Zug hinein: Tippen rendert die Maske je Zeichen neu, und der Wortlaut ist hier nicht Thema.
+    fireEvent.change(screen.getByLabelText('Fundort'), { target: { value: 'Brücke' } });
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Erfassen' }),
     );
