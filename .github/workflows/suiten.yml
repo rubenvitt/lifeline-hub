@@ -129,7 +129,9 @@ jobs:
       # SPEICHER: 4 Kerne, 15 GB. Kalt gebaut (ohne Cache-Treffer) lief der Speicher am 26.11.
       # nach drei Minuten voll, die vorhandene Auslagerung (rund 3 GB) auch, und der Runner starb
       # mit „shutdown signal“ (Stand-Log im Rust-Job, f90df2a1). 12 GB Auslagerung, auf /mnt,
-      # wenn das eine eigene Platte ist, sonst auf / (kostet dann 12 GB Platz).
+      # wenn das eine eigene Platte ist, sonst auf / (kostet dann 12 GB Platz). Seit dem
+      # Crate-Schnitt (LLH-2692, Stand 28.12.) bleiben in jedem Rust-Job mindestens 5,3 GB RAM
+      # frei, belegt sind höchstens 1 GB ruhender Seiten; die Auslagerung bleibt als Netz (0,2 s).
       - name: Auslagerung vergrößern
         run: |
           ort=/swapfile
@@ -177,6 +179,8 @@ jobs:
         # rechtzeitig, der Runner starb im ersten Versuch von #1754 ohne Treffer (LLH-2164).
         # Damit das Wachstum des Baus auffällt, bevor es rot wird, warnt er einmal je Job, sobald
         # das freie RAM unter 2000 MB fällt (Maß aus LLH-2164: jeder Job behält 2 GB frei).
+        # Nachgemessen nach dem Crate-Schnitt (LLH-2701, 28.12.): Bibliothek 5,3–5,5 GB frei,
+        # rustc höchstens 5,1 GB; rest und seeds 8,9 GB frei; Integration über 10 GB.
         # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
