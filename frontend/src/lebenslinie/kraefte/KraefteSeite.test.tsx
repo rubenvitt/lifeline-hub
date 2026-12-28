@@ -411,6 +411,18 @@ describe('Eine Abfrage hängt', () => {
     },
   );
 
+  it('Rückmeldungen hängen: Ohne Recht zeigt die Akte keine Taste „Rückmeldung eintragen“', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rechte: rechteFuer('beobachter'),
+    } as EinsatzAnzeige);
+    vi.mocked(holeRueckmeldungen).mockImplementation(nie);
+    renderSeite('kraefteuebersicht?einheit=1');
+    const san = await screen.findByRole('complementary', { name: 'San-Zug' }, { timeout: 4000 });
+    expect(within(san).getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+    expect(within(san).queryByRole('button', { name: 'Rückmeldung eintragen' })).toBeNull();
+  });
+
   it('hält den Platz für Offenes frei und schließt ihn, wenn am Ende nichts offen ist', async () => {
     let antworte = () => {};
     vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));
