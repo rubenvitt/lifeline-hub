@@ -101,6 +101,41 @@ async function vorgehalteneKeys(page: Page): Promise<string[] | null> {
   );
 }
 
+/** Die Daten aller vorgehaltenen Queries mit diesem ersten Key-Element, als JSON (leer = keine). */
+async function vorgehaltenerInhalt(page: Page, prefix: string): Promise<string> {
+  return page.evaluate(
+    (gesucht) =>
+      new Promise<string>((fertig) => {
+        const anfrage = indexedDB.open('lifeline-lagebild');
+        anfrage.onerror = () => fertig('');
+        anfrage.onsuccess = () => {
+          const db = anfrage.result;
+          if (!db.objectStoreNames.contains('stand')) {
+            db.close();
+            fertig('');
+            return;
+          }
+          const lesen = db.transaction('stand').objectStore('stand').get('client');
+          lesen.onsuccess = () => {
+            const satz = lesen.result as
+              | { clientState: { queries: { queryKey: unknown[]; state: { data: unknown } }[] } }
+              | undefined;
+            db.close();
+            const daten = (satz?.clientState.queries ?? [])
+              .filter((q) => String(q.queryKey[0]) === gesucht)
+              .map((q) => q.state.data);
+            fertig(daten.length > 0 ? JSON.stringify(daten) : '');
+          };
+          lesen.onerror = () => {
+            db.close();
+            fertig('');
+          };
+        };
+      }),
+    prefix,
+  );
+}
+
 /** Zahl der Einträge der Offline-Queue (ETB) — die Beweissicherung, die nie mitgelöscht wird. */
 async function queueEintraege(page: Page): Promise<number> {
   return page.evaluate(
@@ -471,9 +506,15 @@ test.describe('Kaltstart ohne Server (LFH-780)', () => {
     await expect(page.getByText('Kaltstart-Probe Auftrag').first()).toBeVisible();
     await navigateInApp(page, `/einsaetze/${einsatzId}/kraefteuebersicht`);
     await expect(page.getByText('Kaltstart-Probe Zug').first()).toBeVisible();
+    // Der Inhalt, nicht nur der Schlüssel: die Einheiten liegen schon seit dem ETB auf der Platte,
+    // als leere Liste von vor dem Anlegen (LLH-2704). Ihr neuer Stand folgt erst mit dem nächsten
+    // gedrosselten Schreiben, und das entfiele mit dem Kaltstart.
     await expect
-      .poll(async () => (await vorgehalteneKeys(page)) ?? [], { timeout: 20_000 })
-      .toEqual(expect.arrayContaining(['einsatz-einheiten', 'einsatz-auftraege']));
+      .poll(() => vorgehaltenerInhalt(page, 'einsatz-einheiten'), { timeout: 20_000 })
+      .toContain('Kaltstart-Probe Zug');
+    await expect
+      .poll(() => vorgehaltenerInhalt(page, 'einsatz-auftraege'), { timeout: 20_000 })
+      .toContain('Kaltstart-Probe Auftrag');
 
     const { app, gescheitert } = await kaltstartNachPause(page, einsatzId);
     // Bedienen statt nur ansehen: Kräfte, Überblick und zurück, alle lesen denselben Einsatz.
