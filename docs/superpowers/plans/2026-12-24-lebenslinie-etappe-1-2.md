@@ -498,14 +498,14 @@ der Rückweg ohne antd-Toast nutzbar ist (`buildStatusRuecknahme`, eigener `refa
 
 ### Aufgabe 24: Abnahme vorbereiten
 
-- [ ] Anwenderkapitel `einsatz-oberflaeche.md`, `einheiten.md`, `fahrzeuge.md`: je ein Abschnitt „Mit neuer
+- [x] Anwenderkapitel `einsatz-oberflaeche.md`, `einheiten.md`, `fahrzeuge.md`: je ein Abschnitt „Mit neuer
   Oberfläche“, Bilder der Vorgabe bleiben. Architektur Kapitel 6 und 12.
-- [ ] `docs/anwender/` bekommt keinen Probebogen; er liegt unter
+- [x] `docs/anwender/` bekommt keinen Probebogen; er liegt unter
   `docs/design/2026-12-23-neues-design-system/probe-etappe-2.md`: fünf Aufgaben (überfällige Rückmeldung eintragen;
   Einheit in anderen Abschnitt; Status eines Fahrzeugs ändern und zurücknehmen; Zug aus Vorlage bilden; Alarm
   übernehmen und verlängern), je Griffe heute und neu, einmal mit Handschuh, einmal im Dunkeln. Maßstab: alle fünf
   ohne Hilfe, keine mit mehr Griffen als heute.
-- [ ] `/verify` mit Bildern alt und neu in den PR. PR 4. **Danach entscheidet Ruben, ob es trägt.** Etappe 3 bekommt
+- [x] `/verify` mit Bildern alt und neu in den PR. PR 4. **Danach entscheidet Ruben, ob es trägt.** Etappe 3 bekommt
   einen eigenen Plan und beginnt nicht vorher.
 
 ## Nicht in diesem Plan
