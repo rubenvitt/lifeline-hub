@@ -291,3 +291,10 @@
     display: none;
   }
 }
+
+/* Ein abgelehnter oder wartender Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
+.ll-schreibzeile-verweis {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ll-a);
+}

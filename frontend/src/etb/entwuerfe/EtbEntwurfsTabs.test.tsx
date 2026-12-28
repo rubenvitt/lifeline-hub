@@ -556,23 +556,25 @@ describe('EtbEntwurfsTabs', () => {
     expect(erfassen.mock.calls[0][0]).toMatchObject({ inhalt: 'Foto', anhang_ids: [41] });
   });
 
-  it('LFH-117: auch ohne Anhang sendet die Rückkehr in den Tab kein zweites Mal', async () => {
+  it('LFH-117/LLH-2685: ohne Anhang geht es gleich im anderen Entwurf weiter, der gesendete hat keinen Reiter mehr', async () => {
     const erfassen = vi
       .fn<(e: NeuerEintrag) => Promise<void>>()
       .mockImplementation(() => new Promise<void>(() => {}));
     renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
-    const { ersterTab, zweiterTab } = await zweiEntwuerfe();
+    const { zweiterTab } = await zweiEntwuerfe();
     const entwurfsId = aktiveEntwurfsId();
+    const zweiteId = zweiterTab.closest('[data-node-key]')?.getAttribute('data-node-key');
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Meldung{Enter}');
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(zweiterTab);
-    await waitFor(() => expect(aktiveEntwurfsId()).not.toBe(entwurfsId));
-    await userEvent.click(ersterTab);
-    const feld = await screen.findByPlaceholderText(/Inhalt/);
-    expect(feld).toHaveAttribute('readonly');
+    // Der Server hat noch nicht geantwortet: Offen ist schon der andere Entwurf, beschreibbar.
+    await waitFor(() => expect(aktiveEntwurfsId()).toBe(zweiteId));
+    const feld = screen.getByPlaceholderText(/Inhalt/);
+    expect(feld).not.toHaveAttribute('readonly');
+    expect(feld).toHaveValue('');
+    // Zurück in den sendenden geht es nicht: Er hat keinen Reiter, also auch kein zweites Senden.
+    expect(screen.getAllByRole('tab', { hidden: true })).toHaveLength(1);
     await userEvent.type(feld, '{Enter}');
-    fireEvent.click(screen.getByRole('button', { name: /Erfassen$/ }));
     expect(erfassen).toHaveBeenCalledTimes(1);
     expect(erfassen.mock.calls[0][0].client_id).toBe(entwurfsId);
   });
@@ -768,6 +770,108 @@ describe('EtbEntwurfsTabs', () => {
       expect((await entwuerfeLaden(ich.id, 7)).map((e) => [e.id, e.inhalt])).toEqual([
         [neueId, 'Wortlaut aus Tab 2'],
       ]),
+    );
+  });
+});
+
+/**
+ * Nach dem Absenden schreibt man gleich im nächsten Entwurf weiter (LLH-2685): Die Antwort des
+ * Servers kann dauern, getippte Zeichen gehen dabei nicht verloren.
+ */
+describe('Weiterschreiben nach dem Absenden (LLH-2685)', () => {
+  /** Ein `erfassen`, das jede Antwort hält, bis der Test sie gibt. */
+  function gehaltenesErfassen() {
+    const antworten: { gut: () => void; ablehnen: (e: Error) => void }[] = [];
+    const erfassen = vi.fn<(e: NeuerEintrag) => Promise<void>>().mockImplementation(
+      () =>
+        new Promise<void>((gut, ablehnen) => {
+          antworten.push({ gut, ablehnen });
+        }),
+    );
+    return { erfassen, antworten };
+  }
+
+  function aktiveId(): string | null {
+    return document.querySelector('.ant-tabs-tab-active')?.getAttribute('data-node-key') ?? null;
+  }
+
+  it('was nach Enter getippt wird, steht nach der Antwort noch im Feld', async () => {
+    const { erfassen, antworten } = gehaltenesErfassen();
+    renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
+    await screen.findByPlaceholderText(/Inhalt/);
+    const erste = aktiveId();
+    await setzeVon();
+    await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Damm hält{Enter}Pumpe 2 läuft');
+    await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
+    expect(erfassen.mock.calls[0][0]).toMatchObject({ inhalt: 'Damm hält', client_id: erste });
+    expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Pumpe 2 läuft');
+    // „Werte behalten“ trägt Von schon jetzt in den neuen Entwurf, nicht erst mit der Antwort.
+    expect(feldWert('Von')).toBe('Florian 3');
+
+    await act(async () => antworten[0].gut());
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(ich.id, 7)).map((e) => e.inhalt)).toEqual(['Pumpe 2 läuft']),
+    );
+    expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Pumpe 2 läuft');
+    expect(screen.getByPlaceholderText(/Inhalt/)).toHaveFocus();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+  });
+
+  it('ein zweites Enter wartet auf die Antwort des ersten, die Reihenfolge bleibt', async () => {
+    const { erfassen, antworten } = gehaltenesErfassen();
+    renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
+    await screen.findByPlaceholderText(/Inhalt/);
+    await setzeVon();
+    await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Erster{Enter}Zweiter{Enter}');
+    await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue(''));
+    expect(erfassen).toHaveBeenCalledTimes(1);
+
+    await act(async () => antworten[0].gut());
+    await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(2));
+    await act(async () => antworten[1].gut());
+    const [a, b] = erfassen.mock.calls.map((c) => c[0]);
+    expect([a.inhalt, b.inhalt]).toEqual(['Erster', 'Zweiter']);
+    expect(a.client_id).not.toBe(b.client_id);
+    await waitFor(async () => expect(await entwuerfeLaden(ich.id, 7)).toHaveLength(0));
+  });
+
+  it('abgelehnt, als schon Neues dastand: Das Neue bleibt offen, der abgelehnte steht als Reiter daneben', async () => {
+    const { erfassen, antworten } = gehaltenesErfassen();
+    renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
+    await screen.findByPlaceholderText(/Inhalt/);
+    const erste = aktiveId();
+    await setzeVon();
+    await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Damm hält{Enter}Pumpe');
+    await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
+    const zweite = aktiveId();
+
+    await act(async () => antworten[0].ablehnen(new ApiError(409, 'Einsatz abgeschlossen')));
+    const reiter = await screen.findByRole('tab', { name: /nicht erfasst/ });
+    expect(aktiveId()).toBe(zweite);
+    expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Pumpe');
+
+    await userEvent.click(reiter);
+    await waitFor(() => expect(aktiveId()).not.toBe(zweite));
+    expect(aktiveId()).not.toBe(erste); // 409: neue id, damit der nächste Versuch durchgeht
+    expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Damm hält');
+    expect(await screen.findByText(/Einsatz abgeschlossen/)).toBeInTheDocument();
+  });
+
+  it('abgelehnt, solange der nächste Entwurf noch leer ist: Der Text kommt zurück ins Feld', async () => {
+    const { erfassen, antworten } = gehaltenesErfassen();
+    renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
+    await screen.findByPlaceholderText(/Inhalt/);
+    await setzeVon();
+    await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Damm hält{Enter}');
+    await waitFor(() => expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue(''));
+
+    await act(async () => antworten[0].ablehnen(new ApiError(403, 'Keine Berechtigung')));
+    await waitFor(() => expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Damm hält'));
+    expect(await screen.findByText(/Keine Berechtigung/)).toBeInTheDocument();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(ich.id, 7)).map((e) => e.inhalt)).toEqual(['Damm hält']),
     );
   });
 });

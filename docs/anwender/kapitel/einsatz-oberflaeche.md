@@ -260,7 +260,11 @@ Für System-Admins, je Person:
    Schreibrecht im Modul der Sache. Dauert es länger, unter „Noch dran“ „15 min“, „30 min“ oder
    „60 min“ wählen; „Abgeben“ macht den Alarm wieder frei.
 6. Unten in der Schreibzeile „Von“ und „Text“ ausfüllen und „Eintragen“ wählen: Der Eintrag steht im
-   Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder.
+   Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder. Gleich
+   nach Enter ist die Zeile frei für den nächsten Eintrag, auch wenn der Server noch nicht
+   geantwortet hat; dauert es länger, steht „Wird gespeichert“. Wird ein Eintrag abgelehnt, während
+   schon der nächste dasteht, bleibt der neue Text, und daneben steht „Vorheriger Eintrag nicht
+   eingetragen“ mit dem Grund; „Zeigen“ holt ihn, „Begonnener Eintrag wartet“ führt zurück.
 
 ### Eine Zeit eintragen
 

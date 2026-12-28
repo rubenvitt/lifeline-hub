@@ -124,7 +124,10 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit:
 4. Den Inhalt in das Feld „Inhalt …“ schreiben und „Erfassen“ wählen oder Enter drücken. Auf einem
    Touch-Gerät erfasst erst Strg+Enter (⌘+Enter am Mac); Enter allein beginnt dort eine neue Zeile.
    Hat der Inhalt mehrere Zeilen (Umschalt+Enter), erfasst ebenfalls erst Strg+Enter; die Taste
-   steht dann am Knopf „Erfassen“. Enter im leeren Feld tut nichts.
+   steht dann am Knopf „Erfassen“. Enter im leeren Feld tut nichts. Gleich danach lässt sich der
+   nächste Eintrag schreiben, auch wenn der Server noch nicht geantwortet hat. Lehnt er einen
+   Eintrag ab, kommt dieser mit dem Grund zurück ins Feld; steht dort schon Neues, erscheint er als
+   eigener Reiter mit Warnzeichen. Während Anhänge hochgeladen werden, bleibt das Feld gesperrt.
 
 Beim Öffnen steht der Cursor im ersten leeren Pflichtfeld, bei einer Meldung also in „Von“, sonst
 im Inhalt; nach dem Erfassen ebenso. Inhalt, „Von“ und „An“ sind Pflicht: fehlt eine Seite, nennt
