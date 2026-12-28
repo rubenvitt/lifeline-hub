@@ -76,6 +76,10 @@ describe('Ziele im Arbeitsplatz (LLH-2729)', () => {
     expect(kartenfensterNebenan(andere, 7)).toBeNull();
     expect(anderesFenster(andere)).toBe('liste');
     expect(anderesFenster(new Map([['verdeckt', stand('/x', 1, false)]]))).toBeNull();
+    // Die Wand (LLH-2730) ist nie Ziel, auch zuletzt bedient.
+    expect(anderesFenster(new Map([...andere, ['wand', stand('/einsaetze/5/wand', 99)]]))).toBe(
+      'liste',
+    );
   });
 });
 

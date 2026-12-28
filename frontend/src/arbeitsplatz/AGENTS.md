@@ -28,8 +28,8 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   (`platzieren`, `zeichnen`), bleibt im eigenen Fenster. „Im anderen Fenster öffnen“ (Kontextmenü
   der `Datensicht`, Strg/⌘+↵ der Sprungpalette) nimmt `imAnderenFenster`; ohne anderes Fenster
   entsteht ein neues. Das Ortsfeld wählt über `ortWahl.ts` auf der Karte nebenan.
-- **Die Wand ist nie Ziel** (LLH-2730): Ein Fenster, das weder zeigen noch öffnen soll, darf in
-  `zuletztBedient` nicht passen.
+- **Die Wand ist nie Ziel** (LLH-2730): `zuletztBedient` überspringt Fenster auf
+  `/einsaetze/<id>/wand`, erkannt am Pfad (künftig `istWandPfad` aus `routing/deeplinks`).
 - **Entwürfe bleiben am Fenster.** Kein Abgleich halber Eingaben über den Kanal.
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser

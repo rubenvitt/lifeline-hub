@@ -84,6 +84,10 @@ export function zeigeZiel(
   return { pathname: url.pathname, search: text ? `?${text}` : '' };
 }
 
+/** Die Wand (LLH-2730, `/einsaetze/<id>/wand`) ist nie Ziel. Bis `istWandPfad` aus
+ *  `routing/deeplinks` auf alpha liegt, hier am Pfad erkannt. */
+const WAND_PFAD = /^\/einsaetze\/\d+\/wand\/?$/;
+
 function zuletztBedient(
   andere: ReadonlyMap<string, FensterStand>,
   passt: (stand: FensterStand) => boolean,
@@ -91,7 +95,7 @@ function zuletztBedient(
   let ziel: string | null = null;
   let am = -Infinity;
   for (const [id, stand] of andere) {
-    if (!stand.sichtbar || !passt(stand)) continue;
+    if (!stand.sichtbar || WAND_PFAD.test(stand.pfad) || !passt(stand)) continue;
     if (stand.bedientAm > am) {
       ziel = id;
       am = stand.bedientAm;
