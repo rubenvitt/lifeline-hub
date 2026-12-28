@@ -19,7 +19,7 @@ import {
   Textstufe,
   monoStil,
 } from '../components/instrument';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   ladeDrehbuch,
   ladeDrehbuchDatei,
@@ -70,7 +70,7 @@ export default function DrehbuchEditorPage() {
 
   if (!neu && id == null) return <Navigate to={drehbuchListePfad()} replace />;
   if (neu) return <Editor key="neu" id={null} start={LEER} />;
-  if (query.isError || angehaltenOhneStand(query)) {
+  if (isNichtGeladen(query)) {
     const fehlt =
       query.error instanceof Error && 'status' in query.error && query.error.status === 404;
     return (

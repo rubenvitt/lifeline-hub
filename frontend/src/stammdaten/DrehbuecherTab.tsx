@@ -10,7 +10,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { speichereDatei } from '../components/dateiSpeichern';
 import { Feld, Knopfreihe, Stapel, monoStil } from '../components/instrument';
 import { HerkunftAbzeichen, VomHubGesperrt, useStammdatenHerkunft } from '../instanz/herkunft';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ApiError } from '../api/client';
 import {
   ladeDrehbuchDatei,
@@ -186,7 +186,7 @@ export default function DrehbuecherTab() {
       }
     >
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Drehbücher konnten nicht geladen werden"
           ursache={query.error}
