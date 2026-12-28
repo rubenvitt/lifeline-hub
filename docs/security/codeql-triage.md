@@ -45,6 +45,66 @@ Nachgetragen 14.12.2026 (Wochenlauf, LLH-2597): 26 neue Alerts, keiner ein echte
 Nachgetragen 21.12.2026 (Wochenlauf, LLH-2639): 6 neue Alerts, keiner ein echter Fund. #114/#115
 zu `rust/uncontrolled-allocation-size`, neu die Abschnitte zu
 `js/incomplete-multi-character-sanitization` (#116/#117) und `rust/non-https-url` (#118/#119).
+Nachgetragen 28.12.2026 (Wochenlauf, LLH-2713): 46 offene Alerts. 41 davon sind schon begründete
+Alerts unter neuer Nummer, weil der Code in die Crates umgezogen ist (Abschnitt „Umzug in die
+Crates“). Neu sind fünf, keiner ein echter Fund: #136 zu `rust/unsafe-deserialization`, #147 zu
+`rust/insecure-cookie`, #120 zu `js/incomplete-multi-character-sanitization`, neu der Abschnitt
+zu `js/incomplete-sanitization` (#121, #123).
+
+## Umzug in die Crates (28.12.2026)
+
+Mit LLH-2697 und LLH-2698 (27.12.2026) zog der Code aus `src/` nach `crates/lifeline-kern/` und
+`crates/lifeline-fachmodule/`. CodeQL bildet den Fingerabdruck auch über den Pfad und legte
+deshalb für jede schon begründete Stelle einen neuen Alert an. Die folgenden 41 haben dieselbe
+Regel, dieselbe Datei unter `src/` und dieselbe Zeile wie der alte Alert, der Code ist unverändert.
+Es gilt die Begründung des alten Alerts weiter unten, mit demselben Dismissal-Grund.
+
+| Neu | Alt | Query | Ort | Grund |
+|---|---|---|---|---|
+| #124 | #118 | `rust/non-https-url` | `crates/lifeline-kern/src/ausgehend.rs:220` | used in tests |
+| #125 | #119 | `rust/non-https-url` | `crates/lifeline-kern/src/ausgehend.rs:248` | used in tests |
+| #126 | #4 | `rust/path-injection` | `crates/lifeline-fachmodule/src/karte/download.rs:270` | won't fix |
+| #127 | #46 | `rust/path-injection` | `crates/lifeline-fachmodule/src/karte/download.rs:271` | won't fix |
+| #128 | #114 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs:180` | false positive |
+| #129 | #85 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/anmeldung.rs:247` | false positive |
+| #130 | #86 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:201` | false positive |
+| #131 | #87 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:253` | false positive |
+| #132 | #115 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung_stand.rs:194` | false positive |
+| #133 | #38 | `rust/request-forgery` | `crates/lifeline-fachmodule/src/geocoding/mod.rs:176` | won't fix |
+| #134 | #67 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs:114` | false positive |
+| #135 | #58 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/instanz/extractor.rs:397` | false positive |
+| #137 | #61 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs:95` | false positive |
+| #138 | #60 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/vorlagendokument/verteiler.rs:111` | false positive |
+| #139 | #89 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/externe_stelle/mod.rs:142` | false positive |
+| #140 | #113 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs:88` | false positive |
+| #141 | #62 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/meldung/mod.rs:257` | false positive |
+| #142 | #63 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/nachforderung/mod.rs:253` | false positive |
+| #143 | #64 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/nachforderung/mod.rs:267` | false positive |
+| #144 | #26 | `rust/cleartext-transmission` | `crates/lifeline-fachmodule/src/karte/quellen.rs:123` | false positive |
+| #145 | #110 | `rust/insecure-cookie` | `crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs:83` | won't fix |
+| #146 | #111 | `rust/insecure-cookie` | `crates/lifeline-fachmodule/src/auth/session.rs:62` | won't fix |
+| #148 | #112 | `rust/insecure-cookie` | `crates/lifeline-fachmodule/src/auth/session.rs:68` | won't fix |
+| #149 | #94 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:156` | used in tests |
+| #150 | #95 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:157` | used in tests |
+| #151 | #96 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:158` | used in tests |
+| #152 | #97 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:166` | used in tests |
+| #153 | #98 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:168` | used in tests |
+| #154 | #99 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:170` | used in tests |
+| #155 | #100 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:185` | used in tests |
+| #156 | #101 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:189` | used in tests |
+| #157 | #102 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/callback.rs:192` | used in tests |
+| #158 | #68 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:158` | false positive |
+| #159 | #69 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:287` | used in tests |
+| #160 | #104 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:389` | used in tests |
+| #161 | #105 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:392` | used in tests |
+| #162 | #106 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:398` | used in tests |
+| #163 | #70 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:408` | used in tests |
+| #164 | #90 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/ios_push/helfer.rs:34` | false positive |
+| #165 | #65 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/ios_push/mod.rs:95` | false positive |
+| #166 | #71 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:29` | false positive |
+
+**Was diesen Eintrag ungültig machen würde:** ein neuer Alert an einer Stelle, deren Code sich
+gegenüber dem alten Alert geändert hat. Dann gilt er als neuer Fund.
 
 ---
 
@@ -103,6 +163,7 @@ Am 14.12.2026 dazu, alle aus dem Umbau auf den `__Host-`-Namen unter TLS (LLH-23
 | #88 | `src/routes/auth.rs:960` | Removal-Cookie von `PASSWORT_WECHSEL_COOKIE`, leerer Wert. |
 | #111, #112 | `crates/lifeline-fachmodule/src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
 | #110 | `crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
+| #147 | `crates/lifeline-fachmodule/src/auth/sitzung_cookie.rs:42` | Am 28.12.2026: `session_cookie_fuer`, aus `src/routes/auth.rs` (#107) in die Fach-Crate verschoben, setzt weiter `.secure(secure)`. Neue Datei, darum nicht im Abschnitt „Umzug in die Crates“. |
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -261,6 +322,31 @@ Dismissal-Grund im Security-Tab: **„Won't fix"**.
 Mail-Beschreibung ohne Escaping als HTML gerendert wird (etwa eine Vorschau im Hub), oder ein
 Zunder, das rohes HTML aus Beschreibungen durchreicht.
 
+### #120 · `js/incomplete-multi-character-sanitization` · `scripts/ios/testflight-verteilen.mjs:119`
+
+`klartext()` macht aus den Release-Notizen den Text für „Was testen“ in TestFlight und streicht
+dabei die HTML-Kommentare, mit denen `scripts/release/beta-vorspann.mjs` den Beta-Vorspann
+markiert. CodeQL liest das als Bereiniger, den ein verschachteltes `<!--` überlistet. **Es ist
+keiner:** die Eingabe sind unsere eigenen Release-Notizen aus dem Repo, und das Ergebnis geht als
+Klartext (`whatsNew`) an App Store Connect, das ihn ohne HTML anzeigt. Ein übrig gebliebenes
+`<!--` wäre dort sichtbarer Text, kein Markup. Dismissal-Grund: **„Won't fix"**.
+
+**Was diesen Eintrag ungültig machen würde:** Release-Notizen aus fremder Hand (etwa Texte aus
+Issues oder PRs von außen ungeprüft im Vorspann) oder ein Ziel, das den Text als HTML zeigt.
+
+### #121, #123 · `js/incomplete-sanitization` (2 Alerts)
+
+`String.replace` mit einer Zeichenkette ersetzt nur den ersten Treffer. An beiden Stellen ist
+genau das gemeint:
+
+| Alert | Ort | Was da steht | Grund |
+|---|---|---|---|
+| #121 | `docs/design/2026-12-23-neues-design-system/proto/teile.js:96` | Ein Spaltenkopf, der mit `>` beginnt, wird rechtsbündig (`k.startsWith('>')`); `k.replace('>', '')` streicht diese eine Marke, der Kopf geht danach durch `esc()`. Prototyp in der Doku, nicht in der App. | False positive |
+| #123 | `frontend/src/lebenslinie/iconHuelle.guard.test.ts:25` | `zeile.replace('{', '')` nimmt die öffnende Klammer einer Selektorzeile, um sie mit der Ausnahmeliste zu vergleichen. Wächtertest, kein Bereiniger. | Used in tests |
+
+**Was diesen Eintrag ungültig machen würde:** ein Ergebnis, das ungeschützt in HTML landet, oder
+eine Eingabe, in der das Zeichen mehrfach vorkommen soll.
+
 ### #3 · `rust/cleartext-logging` · `crates/lifeline-fachmodule/src/auth/oidc/mod.rs:423`
 
 `panic!("erwartete ServiceUnavailable (Discovery-Fehler), fand {andere:?}")` in
@@ -327,6 +413,7 @@ Am 14.12.2026 dazu:
 | Alert | Ort | Woraus gelesen wird |
 |---|---|---|
 | #89 | `crates/lifeline-fachmodule/src/externe_stelle/mod.rs:142` | eigene Spalte `org_externe_stelle.fachrichtungen` in `Vec<String>`, danach je Wert `Fachrichtung::parse`. |
+| #136 | `crates/lifeline-fachmodule/src/public_api/alarme.rs:166` | Am 28.12.2026: Body von `POST /api/v1/alarms` (Alarmübernahme der öffentlichen API) in `serde_json::Value`. **Nicht ungeprüft:** der Body kommt erst hier an, wenn `MachineClient` den Zugang angemeldet und die Signatur über genau diesen Body geprüft hat, zu große Bodys weist der Weg mit 413 ab. Danach liest `normalform::aus_json(…, Modus::Streng)` nur bekannte Felder mit Längengrenzen und weist sonst mit 422 ab. Derselbe Alert stand am 24.12. als #122 unter `src/public_api/alarme.rs` und ging mit dem Umzug auf „behoben“. |
 | #113 | `crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
 
 **Was diesen Eintrag ungültig machen würde:** ein Format mit Typangabe im Strom (etwa ein
