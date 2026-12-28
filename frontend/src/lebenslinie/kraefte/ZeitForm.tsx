@@ -1,5 +1,6 @@
 import { use, useEffect, useId, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
+import { useUngewoehnlich } from '../../components/ungewoehnlich';
 import { Feld, Taste, Wahl } from '../bausteine';
 import { AkteEntwurfContext } from '../bausteine/akteEntwurf';
 
@@ -23,6 +24,8 @@ interface ZeitFormProps {
   }[];
   start: Werte;
   pruefe: (werte: Werte) => Mangel | null;
+  /** Geht, ist aber vermutlich ein Versehen: Der erste Druck fragt, der zweite sendet. */
+  ungewoehnlich?: (werte: Werte) => Mangel | null;
   /** Was daraus wird, mit der gelesenen Zeit. */
   folge?: (werte: Werte) => string;
   taste: string;
@@ -41,6 +44,7 @@ export function ZeitForm({
   felder,
   start,
   pruefe,
+  ungewoehnlich,
   folge,
   taste,
   gesperrt,
@@ -54,6 +58,10 @@ export function ZeitForm({
   const akte = use(AkteEntwurfContext);
   const [werte, setWerte] = useState(start);
   const [mangel, setMangel] = useState<Mangel | null>(null);
+  const auffaellig = ungewoehnlich?.(werte) ?? null;
+  const zeiten = felder.filter(({ art }) => art === 'zeit').map(({ name }) => werte[name] ?? '');
+  // Gefragt ist nach diesen Zeiten; ein anderer Grund oder eine Notiz fragt nicht noch einmal.
+  const frage = useUngewoehnlich(zeiten.join('\n'), () => auffaellig?.grund ?? null);
   const isBegonnen = Object.entries(werte).some(([name, wert]) => wert !== (start[name] ?? ''));
   useEffect(() => akte?.melde(id, isBegonnen), [akte, id, isBegonnen]);
   useEffect(() => {
@@ -74,7 +82,7 @@ export function ZeitForm({
     if (laeuft || gesperrt) return;
     const neu = pruefe(werte);
     setMangel(neu);
-    if (neu) return;
+    if (neu || !frage.vorAbsenden()) return;
     try {
       await onSend(werte);
       close();
@@ -116,7 +124,7 @@ export function ZeitForm({
             wert={werte[name] ?? ''}
             ohneEntwurf
             laeuft={laeuft}
-            fehler={mangel?.feld === name ? mangel.grund : undefined}
+            fehler={[mangel, auffaellig].find((m) => m?.feld === name)?.grund}
             onWert={change(name)}
             onUebernehmen={() => void submit()}
           />
@@ -136,7 +144,7 @@ export function ZeitForm({
           laeuftText="Wird gespeichert"
           onClick={() => void submit()}
         >
-          {taste}
+          {frage.bereit ? `Trotzdem ${taste.toLowerCase()}` : taste}
         </Taste>
         <Taste laeuft={laeuft} onClick={close}>
           Abbrechen

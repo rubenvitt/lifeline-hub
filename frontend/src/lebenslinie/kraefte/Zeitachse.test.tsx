@@ -26,11 +26,16 @@ const ALARM = utc('2026-01-01T17:40');
 const DA = utc('2026-01-01T18:10');
 
 beforeEach(() => {
+  // Die Zeiten unten tragen das Jahr 2026: In einem anderen fragte jedes Formular erst nach.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00') });
   localStorage.clear();
   resetStand();
   stand.zeitachse[1] = [ereignis(1, 'alarmierung', ALARM), ereignis(2, 'eintreffen', DA)];
 });
-afterEach(clearStand);
+afterEach(() => {
+  clearStand();
+  vi.useRealTimers();
+});
 
 const open = (a: HTMLElement) => klappe('Zeitachse', a);
 const tippe = async (a: HTMLElement, name: string, text: string) => {
@@ -175,9 +180,35 @@ describe('Zeitachse', () => {
     await mitEintreffen(a, 'Zeit berichtigen', /berichtigen$/);
     await tippe(a, 'Zeit', '01.01.2026 18:30');
     expect(a).toHaveTextContent(
-      'Danach Eintreffen 011830. Gilt auch für die Personen der Einheit. ' +
+      'Danach Eintreffen 011830jan26. Gilt auch für die Personen der Einheit. ' +
         'Lässt sich nicht zurücknehmen.',
     );
+  });
+
+  it('nennt „gestern“, und ein anderes Jahr geht erst mit dem zweiten Druck hinaus', async () => {
+    renderSeite();
+    const a = await akte();
+    await openEintreffen(a);
+    await druecke('Zeit berichtigen', a);
+    const form = within(a).getByRole('group', { name: /berichtigen$/ });
+    // Um 1200 ist 1500 noch nicht gewesen.
+    await tippe(a, 'Zeit', '1500');
+    expect(form).toHaveTextContent('Danach Eintreffen gestern 1500.');
+    await tippe(a, 'Zeit', '01.06. 1500');
+    await tippe(a, 'Grund', 'Uhr ging nach');
+    expect(form).toHaveTextContent('Danach Eintreffen 011500jun25.');
+    await druecke('Berichtigen', a);
+    expect(stand.gesendet).toEqual([]);
+    expect(within(a).getByRole('textbox', { name: 'Zeit' })).toHaveAccessibleDescription(
+      'Zeit liegt im Jahr 2025',
+    );
+    // Ein anderer Grund ändert an der Zeit nichts.
+    await tippe(a, 'Grund', 'Falsch gehört');
+    await waitFor(async () => {
+      await druecke('Trotzdem berichtigen', a);
+      expect(stand.gesendet).toHaveLength(1);
+    });
+    expect(stand.gesendet[0][1]).toMatchObject({ zeitpunkt_at: utc('2025-06-01T15:00') });
   });
 
   it.each(['Zeitpunkt', 'Zeitraum'])(

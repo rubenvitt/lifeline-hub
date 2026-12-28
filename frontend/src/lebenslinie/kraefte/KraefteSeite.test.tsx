@@ -1603,6 +1603,34 @@ describe('Rückmeldung im Seitenplatz', () => {
     });
   });
 
+  it('sagt an der Taste, dass die Zeit gestern liegt, und fragt bei einem anderen Jahr einmal nach', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite(route);
+    const form = await oeffne();
+    await userEvent.type(wortlaut(form), 'ok');
+    const zeit = form.getByRole('textbox', { name: 'Zeit' });
+    const setzeZeit = async (z: dayjs.Dayjs) => {
+      await userEvent.clear(zeit);
+      await userEvent.type(zeit, z.format('DD.MM.YYYY HH:mm'));
+    };
+    await setzeZeit(dayjs().subtract(1, 'day'));
+    expect(fussVon(form)).toHaveTextContent(/über Funk, gestern \d\d:?\d\d\./);
+    const vorjahr = dayjs().subtract(1, 'year').subtract(2, 'day');
+    await setzeZeit(vorjahr);
+    expect(fussVon(form)).toHaveTextContent(
+      new RegExp(`über Funk, \\d{6}[a-z]{3}${vorjahr.format('YY')}\\.`),
+    );
+    fireEvent.click(eintragen(form));
+    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+    const grund = `Zeit liegt im Jahr ${vorjahr.year()}`;
+    expect(zeit).toHaveAccessibleDescription(new RegExp(grund));
+    expect(fussVon(form)).toHaveTextContent(grund);
+    await waitFor(() => {
+      fireEvent.click(form.getByRole('button', { name: 'Trotzdem eintragen' }));
+      expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('sagt „nur Meldung“, wenn das ETB nicht von selbst mitschreibt', async () => {
     vi.mocked(ladeEinstellungen).mockResolvedValue({
       auto_etb_eintraege: null,
@@ -1709,7 +1737,7 @@ describe('Eintreffen im Seitenplatz', () => {
   });
 
   it('ist mit der Zusage ausgefüllt und sagt, was daraus wird', async () => {
-    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);
     renderSeite(route);
     const form = await oeffne();
     await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
@@ -1752,7 +1780,7 @@ describe('Eintreffen im Seitenplatz', () => {
     act(() => lehneAb());
     expect(await form.findByText('Nicht eingetragen: Raum ist geschlossen')).toBeInTheDocument();
     expect(einheiten(form)).toHaveValue('Rotkreuz 9');
-    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);
     fireEvent.click(eintragen(form));
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     await userEvent.click(within(offenes()).getByRole('button', { name: 'Eintreffen eintragen' }));
@@ -1768,7 +1796,7 @@ describe('Eintreffen im Seitenplatz', () => {
     expect(await form.findByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
     expect(fussVon(form)).toHaveTextContent(/^Nicht eingetragenwird 1 Einheit im Einsatz/);
     expect(fussVon(form)).toHaveTextContent(ENDGUELTIG);
-    vi.mocked(meldeEintreffen).mockResolvedValue({} as Nachforderung);
+    vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);
     fireEvent.click(eintragen(form));
     expect(
       await screen.findByText('Eintreffen eingetragen: 1× Betreuungsgruppe'),

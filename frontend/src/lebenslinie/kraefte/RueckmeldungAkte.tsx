@@ -13,7 +13,8 @@ import type {
   NeueMeldung,
 } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
-import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
+import { zeitMitTagwort } from '../../anzeige/zeitDarstellung';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
@@ -136,9 +137,9 @@ function RueckmeldungFormular({
         art: 'ereignis',
       });
   const zeit = deutung.ok ? deutung.zeitpunkt : null;
-  const zukunft = useUngewoehnlich(
+  const ungewoehnlich = useUngewoehnlich(
     zeit,
-    (z) => zukunftGrund(z, serverJetzt()),
+    (z) => zukunftGrund(z, serverJetzt()) ?? anderesJahrGrund(z, konventionen, serverJetzt()),
     (a, b) => a?.valueOf() === b?.valueOf(),
   );
 
@@ -195,7 +196,7 @@ function RueckmeldungFormular({
         grund:
           deutung.grund === GRUND.unlesbar ? 'Zeit nicht lesbar. Beispiel: 1405' : deutung.grund,
       });
-    if (!zukunft.vorAbsenden(zeit)) return;
+    if (!ungewoehnlich.vorAbsenden(zeit)) return;
     setFehlt(null);
     unterwegs.current = true;
     beginSenden();
@@ -222,7 +223,11 @@ function RueckmeldungFormular({
   const isWartend = laeuft || isUnterwegs;
   const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
   // Der Fokus bleibt dabei an der Taste, denn ihr zweiter Druck bestätigt. Das Feld kann außer Sicht sein.
-  const nachfrage = zukunft.bereit ? 'Zeit liegt in der Zukunft' : null;
+  const nachfrage = !ungewoehnlich.bereit
+    ? null
+    : zukunftGrund(zeit, serverJetzt())
+      ? 'Zeit liegt in der Zukunft'
+      : `Zeit ${ungewoehnlich.grund}`;
   const meldung = ablehnung ? kurzText(ablehnung) : (fehlt?.grund ?? nachfrage);
   const zeitGrund = fehlt?.feld === 'zeit' ? fehlt.grund : nachfrage;
   const folge = rueckmeldungFolge({
@@ -230,7 +235,7 @@ function RueckmeldungFormular({
     isOffline,
     autoEtb: einstellungen && auto !== 0,
     weg,
-    zeit: deutung.ok ? zeitKurz(zeit ?? jetzt, konventionen, jetzt) : null,
+    zeit: deutung.ok ? zeitMitTagwort(zeit ?? jetzt, konventionen, jetzt) : null,
   });
   return (
     <Akte
@@ -247,7 +252,7 @@ function RueckmeldungFormular({
             kuerzel="Strg+Enter"
             onClick={submit}
           >
-            {zukunft.bereit ? 'Trotzdem eintragen' : 'Rückmeldung eintragen'}
+            {ungewoehnlich.bereit ? 'Trotzdem eintragen' : 'Rückmeldung eintragen'}
           </Taste>
         </FormularFuss>
       }
@@ -295,8 +300,8 @@ function RueckmeldungFormular({
           fehler={
             fehlt?.feld === 'zeit'
               ? fehlt.grund
-              : zukunft.grund
-                ? `Zeit ${zukunft.grund}`
+              : ungewoehnlich.grund
+                ? `Zeit ${ungewoehnlich.grund}`
                 : undefined
           }
           grundImFuss={zeitGrund !== null && meldung === zeitGrund}

@@ -3,7 +3,8 @@ import type { Dayjs } from 'dayjs';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { dauer } from '../../anzeige/dauer';
-import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
+import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
+import { zeitKurz, zeitMitTagwort, zeitpunkt } from '../../anzeige/zeitDarstellung';
 import { alsBackendZeit, alsZeitpunkt, tagInZone } from '../../anzeige/zeitEingabe';
 import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { isNichtGeladen } from '../../api/abrufZustand';
@@ -112,8 +113,19 @@ function useZeiten() {
     gelesen: (feld: string, text: string | undefined) => {
       const deutung = deute(text);
       return deutung.ok && deutung.zeitpunkt
-        ? `${feld} ${zeitKurz(deutung.zeitpunkt, konventionen)}`
+        ? `${feld} ${zeitMitTagwort(deutung.zeitpunkt, konventionen)}`
         : null;
+    },
+    /** Das erste dieser Felder, dessen Zeit in einem anderen Jahr liegt. */
+    ungewoehnlichAn: (werte: Werte, felder: readonly string[]): Mangel | null => {
+      for (const feld of felder) {
+        const deutung = deute(werte[feld]);
+        const grund = deutung.ok
+          ? anderesJahrGrund(deutung.zeitpunkt, konventionen, serverJetzt())
+          : null;
+        if (grund) return { feld, grund: `Zeit ${grund}` };
+      }
+      return null;
     },
   };
 }
@@ -146,6 +158,9 @@ function Berichtigen({
         zeiten.mangelAn('Zeit', w.Zeit) ??
         (w.Zeit.trim() === start.Zeit ? { feld: 'Zeit', grund: 'steht schon so da' } : null) ??
         pruefeGrund(w)
+      }
+      ungewoehnlich={(w) =>
+        w.Zeit.trim() === start.Zeit ? null : zeiten.ungewoehnlichAn(w, ['Zeit'])
       }
       folge={(w) => {
         const neu = w.Zeit.trim() !== start.Zeit && zeiten.gelesen(ART_WORT[ereignis.art], w.Zeit);
@@ -269,6 +284,9 @@ function Nachtragen({
             zeiten.mangelAn('Entlassung', w.Entlassung) ??
             zuLang('Notiz', w.Notiz ?? '', ZEITACHSE_NOTIZ_MAX)
           }
+          ungewoehnlich={(w) =>
+            zeiten.ungewoehnlichAn(w, ['Alarmierung', 'Eintreffen', 'Entlassung'])
+          }
           folge={(w) => {
             const alle = ['Alarmierung', 'Eintreffen', 'Entlassung']
               .map((name) => zeiten.gelesen(name, w[name]))
@@ -297,6 +315,7 @@ function Nachtragen({
             zeiten.mangelAn('Zeit', w.Zeit) ??
             zuLang('Notiz', w.Notiz ?? '', ZEITACHSE_NOTIZ_MAX)
           }
+          ungewoehnlich={(w) => zeiten.ungewoehnlichAn(w, ['Zeit'])}
           folge={(w) => {
             const art = w.Ereignis as ZeitachseNachtragBody['art'] | undefined;
             const gelesen = art && zeiten.gelesen(ART_WORT[art], w.Zeit);
