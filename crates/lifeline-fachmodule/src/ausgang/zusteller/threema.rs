@@ -302,7 +302,8 @@ async fn senden(
         None => *neu.lock().unwrap() = Some(krypto::hex_encode(&schluessel)),
     }
     let kein_krypto = |_| (Zustellfehler::Verschluesselung, NICHT_VERSCHLUESSELBAR);
-    for (nr, teil) in threema_teile(auftrag.betreff, auftrag.inhalt, auftrag.anhaenge.len())
+    let inhalt = crate::ausgang::darstellung::klartext(auftrag.quelle, auftrag.inhalt);
+    for (nr, teil) in threema_teile(auftrag.betreff, &inhalt, auftrag.anhaenge.len())
         .into_iter()
         .enumerate()
     {
@@ -518,6 +519,7 @@ mod tests {
             kanal: KanalArt::Threema,
             zugang: &zugang,
             adresse: ID,
+            quelle: crate::ausgang::QuelleArt::Nachforderung,
             betreff: "Lage",
             inhalt: "Alles ruhig",
             anhaenge: &anhaenge,
@@ -684,6 +686,7 @@ mod tests {
             kanal: KanalArt::Email,
             zugang: &zugang,
             adresse: ID,
+            quelle: crate::ausgang::QuelleArt::Nachforderung,
             betreff: "",
             inhalt: "",
             anhaenge: &[],

@@ -242,6 +242,10 @@ matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-e
 # wieder ausführt; dieselbe Version, die matrix-sdk ohnehin zieht, ohne Features.
 matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
+# Markdown des Schnappschusses (Lagebericht, Befehl) als sicheres HTML für Matrix und als
+# Klartext für Mail und Threema (LLH-2665, `ausgang::darstellung`). Dieselbe Version, die
+# matrix-sdk über ruma ohnehin zieht (Feature `markdown`).
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [target.'cfg(unix)'.dependencies]
 # Nur für `umask` beim Start (LLH-2189, `crates/lifeline-kern/src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
