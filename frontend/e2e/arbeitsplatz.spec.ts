@@ -31,14 +31,14 @@ test('Einsatz, Licht und Helligkeit folgen dem anderen Fenster', async ({ page }
   await page.goto('/einsaetze');
   const menue = await oeffneMenue(page, page.getByRole('button', { name: 'Benutzermenü' }));
   await menue
-    .getByRole('radiogroup', { name: 'Darstellung', exact: true })
-    .getByRole('radio', { name: 'Hell' })
+    .getByRole('radiogroup', { name: 'Licht', exact: true })
+    .getByRole('radio', { name: 'Tag' })
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(rechts.locator('html')).toHaveAttribute('data-theme', 'light');
 
   await menue
-    .getByRole('radiogroup', { name: 'Helligkeit in %' })
+    .getByRole('radiogroup', { name: 'Helligkeit' })
     .getByRole('radio', { name: '60 %' })
     .click();
   await expect(rechts.locator('html')).toHaveAttribute('data-helligkeit', '60');

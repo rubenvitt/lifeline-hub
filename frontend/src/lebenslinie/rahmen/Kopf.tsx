@@ -107,6 +107,7 @@ export function Kopf({
               <BenutzerMenu
                 funktion={einsatz?.meine_funktion}
                 hasFixedWidth
+                hasUmstaende={false}
                 hilfeDaneben
                 hilfeZurSeite
               />

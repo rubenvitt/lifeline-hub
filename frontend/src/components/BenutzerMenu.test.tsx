@@ -5,8 +5,8 @@
  *
  * 1. BREITENABHÄNGIG ist nur der TRIGGER — schmal schrumpft er auf die Initialen (kein Name,
  *    kein Chevron). Das tragen die Blöcke je Breite.
- * 2. BREITENUNABHÄNGIG sind die drei Leisten der Gruppe „Anzeige“ im Dropdown (LLH-1642): der
- *    EINZIGE sichtbare Bedienweg für Farbschema, Bediendichte und Helligkeit mit aktivem Wert.
+ * 2. BREITENUNABHÄNGIG sind die drei Leisten der Gruppe „Umstände“ im Dropdown (LLH-1642): der
+ *    EINZIGE sichtbare Bedienweg für Licht, Hand und Helligkeit mit aktivem Wert.
  *    Sie stehen im über beide Breiten parametrisierten Block unten.
  *
  * Die Leisten sind nicht verzichtbar: A1 weist Tablet und Handschirm `komfortabel` und
@@ -188,7 +188,7 @@ describe('BenutzerMenu — unter lg', () => {
 });
 
 /**
- * LLH-1730 (Spec `benutzermenue`): „Profil“ direkt unter dem Kopf, danach die Gruppe „Anzeige“,
+ * LLH-1730 (Spec `benutzermenue`): „Profil“ direkt unter dem Kopf, danach die Gruppe „Umstände“,
  * Benachrichtigungen, Neuigkeiten, Hilfe und als LETZTER Eintrag „Abmelden“. Rückmeldung und
  * Lizenzen stehen auf der Hilfe-Seite. Die Lage im Fenster misst `e2e/benutzermenue.spec.ts`, hier
  * die Reihenfolge.
@@ -196,7 +196,7 @@ describe('BenutzerMenu — unter lg', () => {
 describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
   beforeEach(() => setzeViewportBreite(390));
 
-  it('Einträge in Reihenfolge, „Karte“ neben Profil, danach „Anzeige“, „Abmelden“ zuletzt', async () => {
+  it('Einträge in Reihenfolge, „Karte“ neben Profil, danach „Umstände“, „Abmelden“ zuletzt', async () => {
     zeige();
     await oeffne();
     const eintraege = await screen.findAllByRole('menuitem');
@@ -208,7 +208,7 @@ describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
       'Hilfe',
       'Abmelden',
     ]);
-    const anzeige = screen.getByRole('group', { name: 'Anzeige' });
+    const anzeige = screen.getByRole('group', { name: 'Umstände' });
     const vor = (a: Element, b: Element) =>
       (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(vor(eintraege[1]!, anzeige)).toBe(true);
@@ -219,6 +219,31 @@ describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
     // Rot steht nur „Abmelden“.
     const rot = eintraege.filter((e) => e.classList.contains('ant-dropdown-menu-item-danger'));
     expect(rot.map((e) => e.textContent)).toEqual(['Abmelden']);
+  });
+
+  it('im neuen Rahmen ohne die Gruppe „Umstände“, sie steht dort im Kopf (LLH-2688)', async () => {
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    setzeViewportBreite(1024);
+    server.use(meHandler(benutzer));
+    renderMitProviders(
+      <ThemeModeProvider>
+        <BenutzerMenu hasUmstaende={false} />
+      </ThemeModeProvider>,
+    );
+    await oeffne();
+    const eintraege = await screen.findAllByRole('menuitem');
+    expect(eintraege.map((e) => e.textContent)).toEqual([
+      'Profil',
+      'Karte',
+      'Benachrichtigungen',
+      'Neuigkeiten',
+      'Hilfe',
+      'Abmelden',
+    ]);
+    expect(screen.queryByRole('group', { name: 'Umstände' })).toBeNull();
+    expect(screen.queryAllByRole('radiogroup')).toEqual([]);
+    // Die Breite für fünf Helligkeitsstufen mit Handschuh braucht es ohne die Gruppe nicht.
+    expect(screen.getByRole('menu').style.width).toBe(cssForm('width', '320px'));
   });
 
   it.each([
@@ -488,7 +513,7 @@ describe('Abmelden', () => {
 });
 
 /**
- * Die drei Leisten der Gruppe „Anzeige“ hängen an KEINER Breite (LFH-392, LLH-1642). Die
+ * Die drei Leisten der Gruppe „Umstände“ hängen an KEINER Breite (LFH-392, LLH-1642). Die
  * Parametrisierung schreibt die Abwesenheit einer Breitenregel hin.
  *
  * Die Breite steht als LITERAL da (1024 = Vitest-Vorgabe, 390 = Handschirm); aus `useViewport`
@@ -508,20 +533,20 @@ describe.each([
     zeige();
     await oeffne();
     // Ohne gespeicherte Wahl: Nachtbetrieb, `kompakt` (jsdom hat keinen groben Zeiger), 100 %.
-    await screen.findByRole('radiogroup', { name: 'Darstellung' });
+    await screen.findByRole('radiogroup', { name: 'Licht' });
     expect(
-      leiste('Darstellung')
+      leiste('Licht')
         .getAllByRole('radio')
         .map((r) => r.textContent),
-    ).toEqual(['Hell', 'Dunkel', 'System']);
-    expect(leiste('Darstellung').getByRole('radio', { name: 'Dunkel' })).toBeChecked();
+    ).toEqual(['Tag', 'Dämmerung', 'Gerät']);
+    expect(leiste('Licht').getByRole('radio', { name: 'Dämmerung' })).toBeChecked();
     expect(
-      leiste('Bediendichte')
+      leiste('Hand')
         .getAllByRole('radio')
         .map((r) => r.textContent),
-    ).toEqual(['Kompakt', 'Komfortabel', 'Handschuh']);
-    expect(leiste('Bediendichte').getByRole('radio', { name: 'Kompakt' })).toBeChecked();
-    expect(leiste('Helligkeit in %').getByRole('radio', { name: '100 %' })).toBeChecked();
+    ).toEqual(['Maus', 'Finger', 'Handschuh']);
+    expect(leiste('Hand').getByRole('radio', { name: 'Maus' })).toBeChecked();
+    expect(leiste('Helligkeit').getByRole('radio', { name: '100 %' })).toBeChecked();
     // Genau ein gewählter Wert je Leiste.
     expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(3);
   });
@@ -531,16 +556,16 @@ describe.each([
     // ließe das CSS auf der Ausgangsstufe stehen.
     zeige();
     await oeffne();
-    // Gewählt wird der NICHT aktive Modus: ein Klick auf „Dunkel“ (Vorgabe) bewiese nichts.
-    await screen.findByRole('radiogroup', { name: 'Darstellung' });
-    await userEvent.click(leiste('Darstellung').getByRole('radio', { name: 'Hell' }));
+    // Gewählt wird der NICHT aktive Modus: ein Klick auf „Dämmerung“ (Vorgabe) bewiese nichts.
+    await screen.findByRole('radiogroup', { name: 'Licht' });
+    await userEvent.click(leiste('Licht').getByRole('radio', { name: 'Tag' }));
     expect(document.documentElement.dataset.theme).toBe('light');
     // Das Menü schließt nicht: dieselbe Leiste zeigt die neue Wahl.
-    expect(leiste('Darstellung').getByRole('radio', { name: 'Hell' })).toBeChecked();
+    expect(leiste('Licht').getByRole('radio', { name: 'Tag' })).toBeChecked();
 
-    await userEvent.click(leiste('Bediendichte').getByRole('radio', { name: 'Handschuh' }));
+    await userEvent.click(leiste('Hand').getByRole('radio', { name: 'Handschuh' }));
     expect(document.documentElement.dataset.dichte).toBe('handschuh');
-    expect(leiste('Bediendichte').getByRole('radio', { name: 'Handschuh' })).toBeChecked();
+    expect(leiste('Hand').getByRole('radio', { name: 'Handschuh' })).toBeChecked();
     // DIE ACHSEN SIND UNABHÄNGIG — der Dichte-Klick setzt das Farbschema nicht mit.
     expect(document.documentElement.dataset.theme).toBe('light');
   });
@@ -555,21 +580,21 @@ describe.each([
     zeige();
     await oeffne();
     const dunkel = (
-      await screen.findByRole('radiogroup', { name: 'Darstellung' })
+      await screen.findByRole('radiogroup', { name: 'Licht' })
     ).querySelector<HTMLButtonElement>('[aria-checked="true"]')!;
     dunkel.focus();
     fireEvent.keyDown(dunkel, { key: 'ArrowRight', keyCode: 39 });
-    const system = leiste('Darstellung').getByRole('radio', { name: 'System' });
+    const system = leiste('Licht').getByRole('radio', { name: 'Gerät' });
     expect(system).toBeChecked();
     expect(system).toHaveFocus();
     fireEvent.keyDown(system, { key: 'Home', keyCode: 36 });
-    expect(leiste('Darstellung').getByRole('radio', { name: 'Hell' })).toHaveFocus();
+    expect(leiste('Licht').getByRole('radio', { name: 'Tag' })).toHaveFocus();
   });
 
   it('Tab führt vom Menü in die Leisten und von Leiste zu Leiste, Umschalt+Tab zurück', async () => {
     zeige();
     await oeffne();
-    await screen.findByRole('radiogroup', { name: 'Darstellung' });
+    await screen.findByRole('radiogroup', { name: 'Licht' });
     const tab = (shiftKey = false) =>
       fireEvent.keyDown(document.activeElement!, { key: 'Tab', keyCode: 9, shiftKey });
     // Der Fokus steht am Auslöser; der erste Tab gehört `rc-dropdown`: Fokus ins Menü, im Browser
@@ -579,13 +604,13 @@ describe.each([
     expect(screen.getByRole('button', { name: 'Benutzermenü' })).toHaveFocus();
     screen.getByRole('menuitem', { name: 'Profil' }).focus();
     tab();
-    expect(leiste('Darstellung').getByRole('radio', { name: 'Dunkel' })).toHaveFocus();
+    expect(leiste('Licht').getByRole('radio', { name: 'Dämmerung' })).toHaveFocus();
     tab();
-    expect(leiste('Bediendichte').getByRole('radio', { name: 'Kompakt' })).toHaveFocus();
+    expect(leiste('Hand').getByRole('radio', { name: 'Maus' })).toHaveFocus();
     tab();
-    expect(leiste('Helligkeit in %').getByRole('radio', { name: '100 %' })).toHaveFocus();
+    expect(leiste('Helligkeit').getByRole('radio', { name: '100 %' })).toHaveFocus();
     tab(true);
-    expect(leiste('Bediendichte').getByRole('radio', { name: 'Kompakt' })).toHaveFocus();
+    expect(leiste('Hand').getByRole('radio', { name: 'Maus' })).toHaveFocus();
     // Bis hierher hält das Menü: `rc-dropdown` hat keinen Tab gesehen.
     expect(screen.getByRole('button', { name: 'Benutzermenü' })).toHaveClass('ant-dropdown-open');
     tab();
@@ -615,13 +640,13 @@ describe('BenutzerMenu — Helligkeit (LFH-397)', () => {
   }
 
   function helligkeit() {
-    return within(screen.getByRole('radiogroup', { name: 'Helligkeit in %' }));
+    return within(screen.getByRole('radiogroup', { name: 'Helligkeit' }));
   }
 
   it('fünf Stufen, die gewählte ist ausgewählt, ein Klick führt bis ans <html> durch', async () => {
     zeige();
     await oeffne();
-    await screen.findByRole('radiogroup', { name: 'Helligkeit in %' });
+    await screen.findByRole('radiogroup', { name: 'Helligkeit' });
     expect(
       helligkeit()
         .getAllByRole('radio')
@@ -637,12 +662,12 @@ describe('BenutzerMenu — Helligkeit (LFH-397)', () => {
   it('ohne Warnung ist keine Stufe gesperrt und das Etikett nennt keinen Boden', async () => {
     zeige();
     await oeffne();
-    await screen.findByRole('radiogroup', { name: 'Helligkeit in %' });
+    await screen.findByRole('radiogroup', { name: 'Helligkeit' });
     expect(helligkeit().getByRole('radio', { name: '20 %' })).not.toHaveAttribute('aria-disabled');
-    expect(screen.getByText('Helligkeit in %')).toBeInTheDocument();
+    expect(screen.getByText('Helligkeit')).toBeInTheDocument();
     expect(screen.queryByText(/Warnung aktiv/)).not.toBeInTheDocument();
     expect(screen.queryByText(/wirkt/)).not.toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Helligkeit in %' })).not.toHaveAttribute(
+    expect(screen.getByRole('radiogroup', { name: 'Helligkeit' })).not.toHaveAttribute(
       'aria-describedby',
     );
   });
@@ -658,7 +683,7 @@ describe('BenutzerMenu — Helligkeit (LFH-397)', () => {
     );
     await oeffne();
     expect(
-      await screen.findByText('Helligkeit in % · mindestens 80 % (Warnung aktiv)'),
+      await screen.findByText('Helligkeit · mindestens 80 % (Warnung aktiv)'),
     ).toBeInTheDocument();
     const vierzig = helligkeit().getByRole('radio', { name: '40 %' });
     expect(vierzig).toBeChecked();
@@ -666,7 +691,7 @@ describe('BenutzerMenu — Helligkeit (LFH-397)', () => {
     expect(vierzig).toHaveAccessibleDescription('Warnung aktiv: mindestens 80 %');
     expect(screen.getByText('Gewählt 40 %, wirkt 80 %')).toBeInTheDocument();
     // Die Leiste verweist auf den Hinweis, wie früher der Name „40 % ✓ (wirkt 80 %)“ ihn trug.
-    expect(screen.getByRole('radiogroup', { name: 'Helligkeit in %' })).toHaveAccessibleDescription(
+    expect(screen.getByRole('radiogroup', { name: 'Helligkeit' })).toHaveAccessibleDescription(
       'Gewählt 40 %, wirkt 80 %',
     );
     for (const s of ['60 %', '20 %']) {

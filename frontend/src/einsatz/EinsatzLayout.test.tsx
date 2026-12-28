@@ -524,14 +524,14 @@ describe('EinsatzLayout', () => {
 
     const menu = await screen.findByRole('menu');
     // Vorgabe: Nachtbetrieb, `kompakt`, 100 % sind gewählt.
-    const darstellung = within(within(menu).getByRole('radiogroup', { name: 'Darstellung' }));
-    expect(darstellung.getByRole('radio', { name: 'Dunkel' })).toBeChecked();
-    expect(darstellung.getByRole('radio', { name: 'System' })).not.toBeChecked();
-    const dichte = within(within(menu).getByRole('radiogroup', { name: 'Bediendichte' }));
-    expect(dichte.getByRole('radio', { name: 'Kompakt' })).toBeChecked();
+    const darstellung = within(within(menu).getByRole('radiogroup', { name: 'Licht' }));
+    expect(darstellung.getByRole('radio', { name: 'Dämmerung' })).toBeChecked();
+    expect(darstellung.getByRole('radio', { name: 'Gerät' })).not.toBeChecked();
+    const dichte = within(within(menu).getByRole('radiogroup', { name: 'Hand' }));
+    expect(dichte.getByRole('radio', { name: 'Maus' })).toBeChecked();
     expect(dichte.getByRole('radio', { name: 'Handschuh' })).not.toBeChecked();
     expect(
-      within(within(menu).getByRole('radiogroup', { name: 'Helligkeit in %' })).getByRole('radio', {
+      within(within(menu).getByRole('radiogroup', { name: 'Helligkeit' })).getByRole('radio', {
         name: '100 %',
       }),
     ).toBeChecked();

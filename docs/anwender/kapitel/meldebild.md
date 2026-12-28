@@ -96,7 +96,7 @@ bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt 
 
 ### Die Tafel am Tablet bedienen
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+Mit der Hand „Finger“ oder „Handschuh“ (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)):
 
 1. Die Tafel mit dem Finger quer rollen. Sie rastet spaltenweise ein, etwa zweieinhalb Spalten
@@ -104,7 +104,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 2. Unter der Tafel steht je Spalte ein Strich; blau sind die Spalten im Bild. Ein Tipp auf einen
    Strich holt seine Spalte nach links.
 
-   ![Tafel in der Bediendichte „Handschuh“: Fragezeile mit „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“, darunter die eingerasteten Spalten und unter der Tafel je Spalte ein Strich](../bilder/meldebild/meldebild-tablet.png)
+   ![Tafel mit der Hand „Handschuh“: Fragezeile mit „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“, darunter die eingerasteten Spalten und unter der Tafel je Spalte ein Strich](../bilder/meldebild/meldebild-tablet.png)
 
 3. In der Fragezeile stehen nur „Wer ist frei“ und „Ohne Rückmeldung“ als eigene Felder. Das
    dritte Feld „Weitere Fragen“ nennt die übrigen vier mit ihrer Zahl und öffnet sie zur Wahl;
@@ -127,7 +127,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
    wählen; „Keiner Einheit unterstellen“ hebt die Unterstellung auf.
 4. Mit der Maus geht dasselbe per Ziehen: den Namen einer Person auf eine Karte, ein Fahrzeug oder
    „Nicht eingeteilt“ ziehen, den Kopf einer Karte in die Spalte eines Abschnitts. Gültige Ziele
-   sind während des Ziehens gestrichelt umrandet. In der Bediendichte „Komfortabel“ oder
+   sind während des Ziehens gestrichelt umrandet. Mit der Hand „Finger“ oder
    „Handschuh“ rollt der Finger die Tafel; umgegliedert wird dort über die Schritte 1 bis 3.
 5. Am Fuß der Tafel steht danach, was geschehen ist, etwa „Tim Exempel → Betreuungsgruppe“, mit
    „Rückgängig“. Die Zeile bleibt zehn Minuten stehen; „Rückgängig“ stellt den Stand davor wieder
@@ -252,8 +252,8 @@ Ohne Recht ist „Rückmeldung erfassen“ gesperrt und nennt den Grund, etwa �
 
 ### Die Kräfte in den Lagebericht übernehmen oder drucken
 
-1. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und in der Bediendichte
-   „Komfortabel“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zu
+1. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und mit der Hand
+   „Finger“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zu
    den Kräften). Die App legt einen Lagebericht
    „Kräfteübersicht“ mit Datum-Zeit-Gruppe an und öffnet ihn. Er ist nach Abschnitten gegliedert,
    darin wie die Tafel: Einheit, Fahrzeuge mit Besatzung und „Beladung“, „Ohne Fahrzeug“,

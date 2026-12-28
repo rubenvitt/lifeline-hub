@@ -672,6 +672,24 @@ describe('baueBefehle — Schnelleinstellungen', () => {
     expect(k.setThemeModus).not.toHaveBeenCalled();
   });
 
+  it('Licht und Hand tragen die Wörter des neuen Rahmens, die alten finden weiter (LLH-2688)', () => {
+    const b = baueBefehle(kontext());
+    const label = (id: string) => b.find((x) => x.id === id)!.label;
+    expect(['theme:light', 'theme:dark', 'theme:system'].map(label)).toEqual([
+      'Licht: Tag',
+      'Licht: Dämmerung',
+      'Licht: Gerät',
+    ]);
+    expect(['dichte:kompakt', 'dichte:komfortabel', 'dichte:handschuh'].map(label)).toEqual([
+      'Hand: Maus',
+      'Hand: Finger',
+      'Hand: Handschuh',
+    ]);
+    const ids = (suche: string) => filtereBefehle(b, suche).map((t) => t.befehl.id);
+    expect(ids('dunkel')).toContain('theme:dark');
+    expect(ids('komfortabel')).toContain('dichte:komfortabel');
+  });
+
   it('Schnelleinstellung Helligkeit ruft setHelligkeit mit der Stufe (LFH-397)', () => {
     // Setzt die WAHL; die Warnsperre sitzt an der wirksamen Stufe im Provider und gilt
     // deshalb auch auf diesem Weg.

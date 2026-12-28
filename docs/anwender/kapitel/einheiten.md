@@ -71,7 +71,7 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 ### Den Arbeitsplatz am Tablet bedienen
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+Mit der Hand „Finger“ oder „Handschuh“ (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) steht nur die Einheit im Bild:
 
 1. „Gliederung“ über der Einheit wählen: die Gliederung öffnet sich als Blatt von links. Eine
@@ -80,7 +80,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 3. An einer Person „→ ‹Einheit›“ wählen. Das Blatt bleibt offen und nennt oben, wer zuletzt
    zugeordnet wurde, etwa „Zugeordnet: Svenja Vorlage → Trupp Logistik“.
 
-   ![Arbeitsplatz in der Bediendichte „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
+   ![Arbeitsplatz mit der Hand „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
 
 ### Eine Einheit bilden
 

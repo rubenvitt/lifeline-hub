@@ -108,7 +108,7 @@ for (const nutzer of NUTZER) {
     }
     await expect(menue.getByRole('menuitem', { name: 'Hilfe', exact: true })).toHaveCount(0);
     await expect(menue.getByRole('menuitem', { name: 'Abmelden' })).toBeInViewport({ ratio: 1 });
-    for (const leiste of ['Darstellung', 'Bediendichte', 'Helligkeit in %']) {
+    for (const leiste of ['Licht', 'Hand', 'Helligkeit']) {
       await expect(menue.getByRole('radiogroup', { name: leiste })).toBeInViewport({ ratio: 1 });
     }
     // Bedienbar, nicht nur sichtbar (`e2e/AGENTS.md`): „Hilfe zu dieser Seite“ öffnet die
@@ -130,7 +130,7 @@ for (const nutzer of NUTZER) {
     await pruefeKopf(menue, nutzer, benutzername);
     expect(await menue.evaluate((m) => m.scrollTop), 'Vorbedingung: ungerollt').toBe(0);
     await expect(menue.getByRole('menuitem', { name: 'Profil' })).toBeInViewport({ ratio: 1 });
-    const helligkeit = menue.getByRole('radiogroup', { name: 'Helligkeit in %' });
+    const helligkeit = menue.getByRole('radiogroup', { name: 'Helligkeit' });
     await expect(helligkeit).toBeInViewport({ ratio: 1 });
     // Bedienbar: eine Stufe wählen, das Menü bleibt offen und zeigt sie.
     await helligkeit.getByRole('radio', { name: '60 %' }).click();
@@ -216,10 +216,10 @@ test('Reiter „Anzeige“ am Handy im Handschuh-Betrieb, als Beobachter im abge
   const rechteHinweis = page.locator('[data-lfh="rechte-hinweis"]');
   await page.goto(`/einsaetze/${einsatzId}/einstellungen/allgemein`);
   await expect(rechteHinweis).toBeVisible();
-  await page.getByRole('tab', { name: 'Anzeige' }).click();
-  await expect(page.getByRole('tab', { name: 'Anzeige', selected: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Umstände' }).click();
+  await expect(page.getByRole('tab', { name: 'Umstände', selected: true })).toBeVisible();
   await expect(rechteHinweis).toHaveCount(0);
-  const helligkeit = page.getByRole('radiogroup', { name: 'Helligkeit in %' });
+  const helligkeit = page.getByRole('radiogroup', { name: 'Helligkeit' });
   const mass = await helligkeit.evaluate((leiste) => {
     const l = leiste.getBoundingClientRect();
     const k = [...leiste.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
@@ -254,17 +254,15 @@ for (const fenster of [HANDY, { width: 1024, height: 768 }]) {
     await page.goto('/einsaetze');
     await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');
     const menue = await oeffneMenue(page, ausloeser(page));
-    const mass = await menue
-      .getByRole('radiogroup', { name: 'Helligkeit in %' })
-      .evaluate((leiste) => {
-        const l = leiste.getBoundingClientRect();
-        const k = [...leiste.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
-        return {
-          links: l.left,
-          rechts: l.right,
-          knoepfe: k.map((r) => ({ links: r.left, rechts: r.right, oben: r.top, hoehe: r.height })),
-        };
-      });
+    const mass = await menue.getByRole('radiogroup', { name: 'Helligkeit' }).evaluate((leiste) => {
+      const l = leiste.getBoundingClientRect();
+      const k = [...leiste.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      return {
+        links: l.left,
+        rechts: l.right,
+        knoepfe: k.map((r) => ({ links: r.left, rechts: r.right, oben: r.top, hoehe: r.height })),
+      };
+    });
     expect(mass.knoepfe).toHaveLength(5);
     const oben = mass.knoepfe[0]!.oben;
     for (const [i, k] of mass.knoepfe.entries()) {
@@ -295,32 +293,32 @@ test('Tastatur: Tab führt in die Leisten, Pfeile bleiben darin, Tab hinter der 
   // Erster Tab: `rc-dropdown` holt den Fokus ins Menü; der zweite führt in die erste Leiste.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  const gewaehlt = leiste('Darstellung').locator('[aria-checked="true"]');
+  const gewaehlt = leiste('Licht').locator('[aria-checked="true"]');
   await expect(gewaehlt).toBeFocused();
   const vorher = await gewaehlt.textContent();
 
   // Pfeil rechts wählt den Nachbarn in DERSELBEN Leiste; der Menüfokus wandert nicht mit.
   await page.keyboard.press('ArrowRight');
-  const danach = leiste('Darstellung').locator('[aria-checked="true"]');
+  const danach = leiste('Licht').locator('[aria-checked="true"]');
   await expect(danach).toBeFocused();
   expect(await danach.textContent()).not.toBe(vorher);
   await expect(offenesMenue(page)).toHaveCount(1);
   // Pfeil runter und Ende sind die Tasten, mit denen `rc-menu` zwischen Einträgen wandert: sie
   // bleiben in der Leiste (Abfangen in `AnzeigeLeisten`), der Fokus springt nicht auf „Profil“.
   await page.keyboard.press('End');
-  const ende = leiste('Darstellung').getByRole('radio').last();
+  const ende = leiste('Licht').getByRole('radio').last();
   await expect(ende).toBeFocused();
   await expect(ende).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowDown');
-  await expect(leiste('Darstellung').getByRole('radio').first()).toBeFocused();
+  await expect(leiste('Licht').getByRole('radio').first()).toBeFocused();
   await expect(offenesMenue(page)).toHaveCount(1);
 
   await page.keyboard.press('Tab');
-  await expect(leiste('Bediendichte').locator('[aria-checked="true"]')).toBeFocused();
+  await expect(leiste('Hand').locator('[aria-checked="true"]')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(leiste('Helligkeit in %').locator('[aria-checked="true"]')).toBeFocused();
+  await expect(leiste('Helligkeit').locator('[aria-checked="true"]')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(leiste('Bediendichte').locator('[aria-checked="true"]')).toBeFocused();
+  await expect(leiste('Hand').locator('[aria-checked="true"]')).toBeFocused();
   await page.keyboard.press('Tab');
   // Hinter der letzten Leiste schließt Tab das Menü wie bisher.
   await page.keyboard.press('Tab');

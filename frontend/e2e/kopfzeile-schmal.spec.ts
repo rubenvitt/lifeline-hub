@@ -306,10 +306,10 @@ test('Bediendichte bleibt auf 390 px bedienbar — über das Benutzermenü', asy
   // Erst ins stehende Menü klicken: während `ant-slide-up-appear` geht der Klick unter Last
   // verloren (`menue-kern.ts`, LLH-1487). Gewählt wird in den Leisten der Gruppe „Anzeige“
   // (LLH-1642).
-  await waehleAnzeige(page, trigger, 'Bediendichte', 'Handschuh');
+  await waehleAnzeige(page, trigger, 'Hand', 'Handschuh');
   await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');
 
-  await waehleAnzeige(page, trigger, 'Darstellung', 'Hell');
+  await waehleAnzeige(page, trigger, 'Licht', 'Tag');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
@@ -328,10 +328,10 @@ test('auch ab lg stehen die Umschalter nicht im Kopf — bedienbar bleiben sie',
   const trigger = page.getByRole('button', { name: 'Benutzermenü' });
   // Erst ins stehende Menü klicken: während `ant-slide-up-appear` geht der Klick unter Last
   // verloren (`menue-kern.ts`, LLH-1487).
-  await waehleAnzeige(page, trigger, 'Bediendichte', 'Komfortabel');
+  await waehleAnzeige(page, trigger, 'Hand', 'Finger');
   await expect(page.locator('html')).toHaveAttribute('data-dichte', 'komfortabel');
 
-  await waehleAnzeige(page, trigger, 'Darstellung', 'Hell');
+  await waehleAnzeige(page, trigger, 'Licht', 'Tag');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 

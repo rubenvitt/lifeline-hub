@@ -22,12 +22,12 @@ Betrieb der Instanz anbietet.
 
    ![Profilseite mit den Abschnitten „Konto“, „Sicherheit“ mit Passwort und zweitem Faktor sowie „Anmeldungen“](../bilder/profil-sicherheit/profil.png)
 
-### Darstellung, Bediendichte und Helligkeit dieses Geräts wählen
+### Licht, Hand und Helligkeit dieses Geräts wählen
 
-1. Im Profil unter „Darstellung auf diesem Gerät“ in den Leisten „Darstellung“, „Bediendichte“
-   und „Helligkeit in %“ den Wert wählen. Jede Wahl gilt sofort.
+1. Im Profil unter „Darstellung auf diesem Gerät“ in den Leisten „Licht“, „Hand“ und
+   „Helligkeit“ den Wert wählen. Jede Wahl gilt sofort.
 
-Es sind dieselben Leisten wie im Benutzermenü unter „Anzeige“; was gilt, beschreibt das Kapitel
+Es sind dieselben Leisten wie im Benutzermenü unter „Umstände“; was gilt, beschreibt das Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md).
 
 ### Die Zeitdarstellung dieses Geräts wählen

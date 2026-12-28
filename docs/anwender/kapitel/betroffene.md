@@ -125,8 +125,8 @@ ausgetreten. Ohne Netz wird der Fall vorgemerkt und geht mit seiner Erfassungsze
 ### Eine Person mit der Kurzeingabe erfassen
 
 Die Kurzeingabe ist der schnelle Weg am Arbeitsplatz mit Tastatur: Sie steht als erste Zeile im
-Rahmen der Liste, im Sichtungsraster und in der Karte darüber, in der Bediendichte „Kompakt“ ab
-Tablet-Breite. Am Handy und in den Dichten „Komfortabel“ und „Handschuh“ gibt es nur die Maske.
+Rahmen der Liste, im Sichtungsraster und in der Karte darüber, mit der Hand „Maus“ ab
+Tablet-Breite. Am Handy und mit den Händen „Finger“ und „Handschuh“ gibt es nur die Maske.
 
 1. In das Feld „Kurzeingabe Person“ (Zeile „/person“) schreiben, etwa
    „Kowalski, Anna w 34 sk3 @Turnhalle“.
@@ -457,7 +457,7 @@ geändert, nennt der Vorschlag den Grund und bleibt offen; „Verwerfen“ räum
 Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Einsatzverwaltung):
 
 1. Für die ganze Liste: in „Betroffene“ im Kopf der Seite „Listenzugriffe“ wählen; auf schmalen
-   Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter
+   Bildschirmen und mit der Hand „Finger“ oder „Handschuh“ steht der Punkt unter
    „Weitere“. Die Tafel nennt je Zugriff „Wann“, „Wer“ und „Art“, etwa „Liste exportiert“ oder
    „PASS-Liste gedruckt“, die neuesten zuerst.
 2. Für eine Person: die Person öffnen und unten den Abschnitt „Zugriffs-Audit“ aufklappen. Er
