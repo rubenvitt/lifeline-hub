@@ -113,6 +113,21 @@ pub async fn vorgabe_setzen(
                     continue;
                 }
                 let (name, _) = einheit_tx(conn, einsatz_id, einheit_id).await?;
+                if faellig_at == vorher_at {
+                    set_planung_frist_tx(
+                        conn,
+                        einsatz_id,
+                        benutzer_id,
+                        id,
+                        &name,
+                        &faellig_at,
+                        vorgabe.planungsvorlauf(),
+                        jetzt,
+                    )
+                    .await?;
+                    folge_bezug_tx(conn, einsatz_id, id, jetzt).await?;
+                    continue;
+                }
                 set_fristen_tx(
                     conn,
                     einsatz_id,
@@ -502,6 +517,9 @@ pub async fn set_einsatz_vorgabe(
                     )
                     .await?;
                 }
+            }
+            if !faellig_geaendert && laut_plan != s.faellig_laut_plan {
+                folge_bezug_tx(conn, einsatz_id, s.id, jetzt).await?;
             }
         }
 
