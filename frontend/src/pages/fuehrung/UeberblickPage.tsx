@@ -9,6 +9,8 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Breadcrumb, Button } from 'antd';
 import type { Dayjs } from 'dayjs';
 import EinsatzSeite from '../../components/EinsatzSeite';
+import { sprungGesperrtText } from '../../components/Sprung';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import {
   istKeyFreigegeben,
@@ -233,6 +235,7 @@ export default function UeberblickPage() {
   const einsatzId = Number(id);
   const { waehle, linkFaenger } = useModulWahl();
   const { token, rollen } = useRollen();
+  const handy = useHandyRahmen();
   const { konventionen, serverText } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
@@ -734,6 +737,47 @@ export default function UeberblickPage() {
 
   const lagebildZiel = einsatzModulPfad(einsatzId, 'lage-dashboard');
   const lagebildGesperrt = istSprungGesperrt('lage-dashboard', freigaben);
+  const uebersichten = (
+    <>
+      {/* Die Übersichten verweisen aufeinander (LLH-1743, Spec `lage-verdichtung`). */}
+      <Button
+        disabled={lagebildGesperrt}
+        title={lagebildGesperrt ? KEINE_BERECHTIGUNG : undefined}
+        onClick={() => waehle(lagebildZiel)}
+      >
+        {modulName('lage-dashboard')}
+      </Button>
+      <Button
+        icon={
+          <Icon>
+            <IconBericht size={14} />
+          </Icon>
+        }
+        // Gesperrt statt versteckt, mit Grund (M16, LFH-888).
+        disabled={lageberichtGesperrt}
+        title={lageberichtGesperrt ? KEINE_BERECHTIGUNG : undefined}
+        onClick={() => waehle(lageberichtePfad(einsatzId))}
+      >
+        Lagebericht
+      </Button>
+    </>
+  );
+  // Gesperrt statt versteckt: der Hinweis im Kopf nennt den Grund.
+  const eintrag = (
+    <Button
+      type="primary"
+      disabled={!darfEtbErfassen || etbSprungGesperrt}
+      title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
+      icon={
+        <Icon>
+          <IconPlus size={14} />
+        </Icon>
+      }
+      onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
+    >
+      Eintrag
+    </Button>
+  );
 
   return (
     // Jeder Link der Seite ist eine Modulwahl für „Zuletzt besucht" (LFH-436, `useModulWahl`).
@@ -758,46 +802,34 @@ export default function UeberblickPage() {
           einsatz != null &&
           !darfSchreiben && <RechteHinweis sichtbar text={ueberblickRechteText(einsatz)} />
         }
-        aktionen={
-          <>
-            {/* Die Übersichten verweisen aufeinander (LLH-1743, Spec `lage-verdichtung`). */}
-            <Button
-              disabled={lagebildGesperrt}
-              title={lagebildGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => waehle(lagebildZiel)}
-            >
-              {modulName('lage-dashboard')}
-            </Button>
-            <Button
-              icon={
-                <Icon>
-                  <IconBericht size={14} />
-                </Icon>
+        // Im neuen Rahmen steht am Handy „Eintragen“ unten daneben, das am Ort ins ETB einträgt. Der
+        // Knopf hier führt ins ETB selbst (Meldeweg, Dateien) und bleibt deshalb im Kopf; die
+        // Übersichten machen ihm Platz.
+        aktionen={!handy && uebersichten}
+        haupt={eintrag}
+        isHauptImKopf
+        weitere={
+          handy
+            ? {
+                name: 'Weitere Wege vom Überblick',
+                eintraege: [
+                  {
+                    key: 'lagebild',
+                    label: lagebildGesperrt
+                      ? sprungGesperrtText(modulName('lage-dashboard'))
+                      : modulName('lage-dashboard'),
+                    onWahl: () => waehle(lagebildZiel),
+                    ...(lagebildGesperrt ? { gesperrt: true as const } : {}),
+                  },
+                  {
+                    key: 'lagebericht',
+                    label: lageberichtGesperrt ? sprungGesperrtText('Lagebericht') : 'Lagebericht',
+                    onWahl: () => waehle(lageberichtePfad(einsatzId)),
+                    ...(lageberichtGesperrt ? { gesperrt: true as const } : {}),
+                  },
+                ],
               }
-              // Gesperrt statt versteckt, mit Grund (M16, LFH-888).
-              disabled={lageberichtGesperrt}
-              title={lageberichtGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => waehle(lageberichtePfad(einsatzId))}
-            >
-              Lagebericht
-            </Button>
-          </>
-        }
-        // Gesperrt statt versteckt: der Hinweis darüber nennt den Grund.
-        haupt={
-          <Button
-            type="primary"
-            disabled={!darfEtbErfassen || etbSprungGesperrt}
-            title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
-            icon={
-              <Icon>
-                <IconPlus size={14} />
-              </Icon>
-            }
-            onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
-          >
-            Eintrag
-          </Button>
+            : undefined
         }
       >
         {/* Der Körper wartet auf den Einsatz (LFH-629): ob über ihm der Rechtehinweis steht und ob
