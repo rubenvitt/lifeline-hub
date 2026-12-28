@@ -20,7 +20,7 @@ Disponieren (LLH-1263, `src/routes/zeitachse.rs`): danach ist keine Periode offe
 das ETB vermerkt „berichtigt nach Entlassung“, die stornierte Person und die aufgelöste Einheit
 bleiben bei 409; der Client sperrt das Streichen der abschließenden Entlassung
 (`abschliessendeEntlassungId`). Die Rücknahme der Entlassung einer Person (LLH-1922,
-`…/personnel/{ep}/stand-down/undo`, `crates/lifeline-fachmodule/src/personal/ruecknahme.rs`) streicht genau die
+`…/personnel/{ep}/stand-down/undo`, `crates/lifeline-fuehrung/src/personal/ruecknahme.rs`) streicht genau die
 Entlassung dieses Entlassens (Quelle `disposition`, Grund „Entlassung zurückgenommen“), nachdem
 die Person wieder aktiv ist: die Periode davor ist wieder offen, eine neue entsteht nicht. Ist
 die Zeitachse der Person seit dem Entlassen berichtigt (ein Ereignis seitdem gestrichen oder
@@ -57,12 +57,12 @@ JETZT zugeordneten Personen; Fahrzeuge wirken nur über ihre Einheit (erstes Fah
 die Entlassung). Eine Ablösung, auch ihre Fan-out-Kopie und die an einer erbenden Untereinheit
 (LLH-1132), und jedes Ereignis der Quelle `abloesung` (Besatzungswechsel, LLH-1150) streicht nur
 die Rücknahme des Vollzugs.
-`schreibe_tx` koppelt an einer Einheit auch die Schicht (LLH-1128, `crates/lifeline-fachmodule/src/abloesung/kopplung.rs`):
+`schreibe_tx` koppelt an einer Einheit auch die Schicht (LLH-1128, `crates/lifeline-fuehrung/src/abloesung/kopplung.rs`):
 Eintreffen der offenen Periode beginnt sie (nur mit Vorgabe, nie bei geerbter), eine Entlassung
 ohne offene Periode danach beendet sie (`beendet`), die Streichung dieser Entlassung öffnet sie;
 in einem Savepoint, ein Fehler bricht nie den Anlass. Ihre ETB-IDs trägt `Beruehrt::abloesung`,
 die Anlässe der Hinweise zur ablösenden Einheit `Beruehrt::hinweise` (LLH-1131,
-`crates/lifeline-fachmodule/src/abloesung/hinweis.rs`); jeder Aufrufer meldet beides nach dem Commit über
+`crates/lifeline-fuehrung/src/abloesung/hinweis.rs`); jeder Aufrufer meldet beides nach dem Commit über
 `routes::abloesung::publish_kopplung`. Ein Weg, der ein Ereignis der ablösenden Einheit ohne
 Zeitachse schreibt (Abruf, Eintreffen am Bereitstellungsraum, Auflösen), bildet seine Anlässe
 in der Transaktion mit `hinweis::anlaesse_tx` und meldet sie ebenso.
@@ -81,7 +81,7 @@ Papierbreite gedeckelt, Zahlen aus demselben Kern.
 **Einstufung** (LLH-730, `openspec/changes/archive/2026-11-08-u1piomi1-zeitachse-grenzwerte-einstufen/design.md`):
 nur `zeitachse.ts:stufeEin` gegen die wirksamen `SchichtplanGrenzwerte` (Vorgaben 12 h/8 h
 eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan-Befund `dienst`
-(`crates/lifeline-fachmodule/src/abloesung/schichtplan/pruefung.rs`, `dienststrecken`; wer eine ändert, ändert beide). Gelesen
+(`crates/lifeline-fuehrung/src/abloesung/schichtplan/pruefung.rs`, `dienststrecken`; wer eine ändert, ändert beide). Gelesen
 werden die Werte über `…/{einheiten,personal}/zeitachse/grenzwerte` (Key
 `kraefteZeitachseGrenzwerte`), nie über den Schichtplan-GET (Modul Ablösung). Die Einstufung je
 Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useAlarmZeile.ts`, LLH-2277) und
@@ -106,7 +106,7 @@ Schlüssel `lfh-status-quittung-<art>-<id>`); die Antwort des Wechsels kommt ohn
 `status_ruecknahme` in den Cache (`ohneBeleg`). Server: Die Zeile hält beim Wechsel selbst fest,
 was „Rückgängig“ herstellt (`status_gesetzt_von`, `status_gesetzt_at` bzw. beim Fahrzeug
 `status_seit`, Vorzustand, Zeitachsen-Ereignis; Migrationen 0356, 0365); der Beleg trägt nur
-Prüfwerte. Riegel und Streichen nur über `crates/lifeline-fachmodule/src/status_ruecknahme.rs` (`pruefe`,
+Prüfwerte. Riegel und Streichen nur über `crates/lifeline-fuehrung/src/status_ruecknahme.rs` (`pruefe`,
 `streiche_ereignis_tx`): gleiche Person, höchstens zehn Minuten, Status und Kennung unverändert
 (sonst 409 `veraltet` bzw. 409 mit Grund). Ein Weg ohne Person (Schichtplan-Vollzug) setzt kein
 `gesetzt_von` und ist nicht zurückzunehmen; jeder andere Weg, der den gemerkten Wechsel überholt,

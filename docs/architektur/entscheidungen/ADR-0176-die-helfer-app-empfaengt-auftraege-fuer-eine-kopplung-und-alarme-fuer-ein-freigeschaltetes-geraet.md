@@ -9,6 +9,7 @@ gilt_fuer:
   - ios/HelferKern/**
   - android/helfer/**
   - android/helferkern/**
+  - crates/lifeline-fuehrung/src/helfer/**
   - crates/lifeline-fachmodule/src/helfer/**
   - src/routes/helfer*.rs
   - push-relais/src/**
@@ -59,9 +60,9 @@ verbiete 'firebase' 'android/helfer/**/*.kts' 'android/helfer/**/*.kt' 'android/
 verlange 'aps-environment' 'ios/Helfer/App/LifelineHelfer.entitlements'
 verlange 'foregroundServiceType="location[|]remoteMessaging"' 'android/helfer/src/main/AndroidManifest.xml'
 # Alarm: eigener Weg im Helfer-Modul, kein Kanal des Ausgangskorbs, nie geloggt.
-verlange 'helfer_alarm' 'crates/lifeline-fachmodule/src/helfer/alarm.rs'
-verbiete 'einwurf|webhook' 'crates/lifeline-fachmodule/src/helfer/alarm.rs'
-verbiete 'tracing::[a-z]+!\(.*(text|token|schluessel)' 'crates/lifeline-fachmodule/src/helfer/alarm.rs' 'src/routes/helfer_alarm.rs'
+verlange 'helfer_alarm' 'crates/lifeline-fuehrung/src/helfer/alarm.rs'
+verbiete 'einwurf|webhook' 'crates/lifeline-fuehrung/src/helfer/alarm.rs'
+verbiete 'tracing::[a-z]+!\(.*(text|token|schluessel)' 'crates/lifeline-fuehrung/src/helfer/alarm.rs' 'src/routes/helfer_alarm.rs'
 ```
 
 ## Kontext

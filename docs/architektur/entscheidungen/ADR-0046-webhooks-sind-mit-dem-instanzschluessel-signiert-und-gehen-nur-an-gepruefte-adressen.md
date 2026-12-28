@@ -40,7 +40,7 @@ herleitung:
 verlange '\.no_proxy\(\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
 verlange 'redirect::Policy::none\(\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
 verlange 'dns_resolver\(Arc::new\(WebhookResolver' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
-verlange 'pub const EVENT_TYP: &str = "lifeline-event\+jwt"' crates/lifeline-fachmodule/src/instanz/signatur.rs
+verlange 'pub const EVENT_TYP: &str = "lifeline-event\+jwt"' crates/lifeline-fuehrung/src/instanz/signatur.rs
 verbiete '[Hh]mac' 'crates/lifeline-fachmodule/src/public_api/webhook/**/*.rs'
 verbiete 'INSERT (OR [A-Z]+ )?INTO maschine_ereignis' 'crates/lifeline-fachmodule/src/public_api/webhook/**/*.rs'
 ```

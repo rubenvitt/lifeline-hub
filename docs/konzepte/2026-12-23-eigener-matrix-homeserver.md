@@ -55,7 +55,7 @@ einen Messenger ausrollen. Externe erreichen wir heute per Mail und über das La
 Matrix-Ausgang vom gekoppelten ELW gibt es ohnehin nicht (Geheimnisse fließen nicht dorthin,
 Nicht-Ziel von LLH-2094). Für die eigenen Leute vor Ort bliebe nur ein Chat, und den hat der Hub.
 
-**Abgrenzung zum Chat.** `crates/lifeline-fachmodule/src/chat` trägt Kanäle und Nachrichten je Einsatz, mit Erwähnungen,
+**Abgrenzung zum Chat.** `crates/lifeline-fuehrung/src/chat` trägt Kanäle und Nachrichten je Einsatz, mit Erwähnungen,
 Spiegel und ETB. Ein Homeserver für die eigenen Kräfte wäre eine Doppelung mit zweitem Konto,
 zweiter Oberfläche und zweiter Aufbewahrung.
 

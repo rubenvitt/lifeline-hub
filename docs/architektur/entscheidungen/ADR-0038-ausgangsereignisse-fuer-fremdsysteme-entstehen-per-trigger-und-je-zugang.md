@@ -48,7 +48,7 @@ verbiete 'INSERT OR REPLACE INTO maschinenzugang_freigabe' 'src/**/*.rs'
 verlange 'CREATE TRIGGER einsatz_aenderung_ereignis_i' 'migrations/*_maschine_ereignis_trigger.sql'
 verlange 'pub const KOPF_SPALTEN' crates/lifeline-fachmodule/src/public_api/einsaetze.rs
 verlange 'pub const LAGE_ARTEN' crates/lifeline-fachmodule/src/public_api/events.rs
-verlange '"maschine_ereignis"' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
+verlange '"maschine_ereignis"' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
 ```
 
 ## Kontext

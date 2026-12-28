@@ -25,17 +25,6 @@ use crate::veranstaltung_extern::vertrag::VeranstaltungsArt;
 /// So viele offene Vorschläge liefert die Liste einer Org höchstens.
 pub const LISTE_MAX: i64 = 200;
 
-/// Prädikat „Vorschlag `v` ist abgelaufen“: eine Alarmmeldung 12 Stunden nach der letzten
-/// Meldung, eine Veranstaltung mit ihrem Ende. Die Stunden stehen als Literal und müssen
-/// [`ABLAUF_STUNDEN`] gleichen (Test `ablaufpraedikat_nutzt_ablauf_stunden`).
-macro_rules! abgelaufen_sql {
-    () => {
-        "(v.zustand = 'offen' AND CASE WHEN v.ende_geplant_at IS NULL \
-         THEN v.letzte_meldung_at < datetime(?1, '-12 hours') \
-         ELSE v.ende_geplant_at < datetime(?1) END)"
-    };
-}
-
 crate::wire_enum::wire_enum! {
     /// Woher ein Vorschlag stammt.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -643,25 +632,6 @@ pub async fn offene(
         .fetch_all(pool)
         .await?;
     zeilen.iter().map(aus_zeile).collect()
-}
-
-/// Wie viele Vorschläge einer Org offen und nicht abgelaufen sind, ohne Probealarme. Der Hub
-/// nennt die Zahl gekoppelten ELW (LLH-1679, ADR-0202), nie die Vorschläge selbst.
-pub async fn zahl_offen(
-    conn: &mut SqliteConnection,
-    org_id: i64,
-    jetzt: &str,
-) -> Result<i64, AppError> {
-    let sql = format!(
-        "SELECT COUNT(*) FROM einsatzvorschlag v \
-         WHERE v.org_id = ?2 AND v.zustand = 'offen' AND v.is_test = 0 AND NOT {abgelaufen}",
-        abgelaufen = abgelaufen_sql!(),
-    );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(jetzt)
-        .bind(org_id)
-        .fetch_one(&mut *conn)
-        .await?)
 }
 
 /// Ein Vorschlag der Org, gleich in welchem Zustand; fremd oder unbekannt: `None`.

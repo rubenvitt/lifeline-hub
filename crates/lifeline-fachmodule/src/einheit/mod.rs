@@ -4,8 +4,8 @@
 //! `openspec/specs/kraefte-disposition`, „Einheit aus Vorlage bilden“, und
 //! `openspec/specs/einheit-vorlagen`, „Vorschau im Einsatz“).
 
-// Teil in Fach A (LLH-2699, ADR-0204).
-pub use lifeline_einsatz::einheit::*;
+// Teil in Fach A (LLH-2699) und Fach B (LLH-2700, ADR-0204).
+pub use lifeline_fuehrung::einheit::*;
 
 /// Kennzeichen „nicht übernommen“ (LLH-1075, design.md D3) als SQL über `einsatz_einheit` mit
 /// Alias `e`: der Beginn der offenen Übernahme, nur solange sie offen ist (nicht übernommen, nicht
@@ -49,12 +49,6 @@ use crate::staerke::Staerke;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
-
-/// Höchstlänge des Einheitsnamens nach dem Trimmen (`src/AGENTS.md`, „Eingabegrenzen“), wie
-/// `einheit_vorlage::NAME_MAX`. Gilt beim Bilden aus einer Vorlage (LLH-1049) und in
-/// `POST/PATCH …/units` (LLH-1073 design.md D8). Spiegel:
-/// `EINHEIT_NAME_MAX` in `frontend/src/api/eingabegrenzen.ts`.
-pub const NAME_MAX: usize = 200;
 
 /// Höchstlänge der Bemerkung einer Einheit nach dem Trimmen (LLH-1075 design.md D2, wie
 /// `einheit_vorlage::BEMERKUNG_MAX`). Gilt beim Erfassen einer unangemeldeten Kraft am
@@ -371,11 +365,6 @@ mod tests {
 // ── System-ETB-Wortlaute (LFH-690) ──────────────────────────────────────────────────
 // Reine Textbausteine: Handler und Demo-Import rufen dieselbe Funktion, damit ein
 // importierter Einsatz dieselben ETB-Texte trägt wie ein echter.
-
-/// System-ETB beim Bilden einer Einheit.
-pub fn etb_text_gebildet(name: &str) -> String {
-    format!("Einheit «{}» gebildet", name)
-}
 
 /// System-ETB, wenn ein disponiertes Fahrzeug einer Einheit zugeordnet wird.
 pub fn etb_text_fahrzeug_zugeordnet(einheit: &str, funkrufname: &str) -> String {

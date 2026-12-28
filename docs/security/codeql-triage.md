@@ -66,17 +66,17 @@ Es gilt die Begründung des alten Alerts weiter unten, mit demselben Dismissal-G
 | #126 | #4 | `rust/path-injection` | `crates/lifeline-fachmodule/src/karte/download.rs:270` | won't fix |
 | #127 | #46 | `rust/path-injection` | `crates/lifeline-fachmodule/src/karte/download.rs:271` | won't fix |
 | #128 | #114 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs:180` | false positive |
-| #129 | #85 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/anmeldung.rs:247` | false positive |
-| #130 | #86 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:201` | false positive |
-| #131 | #87 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:253` | false positive |
-| #132 | #115 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/helfer/sichtung_stand.rs:194` | false positive |
+| #129 | #85 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fuehrung/src/helfer/anmeldung.rs:247` | false positive |
+| #130 | #86 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fuehrung/src/helfer/sichtung.rs:201` | false positive |
+| #131 | #87 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fuehrung/src/helfer/sichtung.rs:253` | false positive |
+| #132 | #115 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fuehrung/src/helfer/sichtung_stand.rs:194` | false positive |
 | #133 | #38 | `rust/request-forgery` | `crates/lifeline-fachmodule/src/geocoding/mod.rs:176` | won't fix |
 | #134 | #67 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs:114` | false positive |
-| #135 | #58 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/instanz/extractor.rs:397` | false positive |
+| #135 | #58 | `rust/unsafe-deserialization` | `crates/lifeline-fuehrung/src/instanz/extractor.rs:397` | false positive |
 | #137 | #61 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs:95` | false positive |
-| #138 | #60 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/vorlagendokument/verteiler.rs:111` | false positive |
+| #138 | #60 | `rust/unsafe-deserialization` | `crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs:111` | false positive |
 | #139 | #89 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/externe_stelle/mod.rs:142` | false positive |
-| #140 | #113 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs:88` | false positive |
+| #140 | #113 | `rust/unsafe-deserialization` | `crates/lifeline-fuehrung/src/freies_zeichen/pruefung.rs:88` | false positive |
 | #141 | #62 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/meldung/mod.rs:257` | false positive |
 | #142 | #63 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/nachforderung/mod.rs:253` | false positive |
 | #143 | #64 | `rust/unsafe-deserialization` | `crates/lifeline-fachmodule/src/nachforderung/mod.rs:267` | false positive |
@@ -128,7 +128,7 @@ gegenüber dem alten Alert geändert hat. Dann gilt er als neuer Fund.
 | Alert | Query | Ort | Was geändert wurde |
 |---|---|---|---|
 | #24, #25 | `rust/cleartext-logging` | `crates/lifeline-einsatz/src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
-| #11 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
+| #11 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fuehrung/src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
 | #73 | `js/bad-tag-filter` | `frontend/src/vorlauf/vorlauf.guard.test.ts` | Der Wächter gegen Inline-Skripte suchte `<script` nur klein und hätte ein `<SCRIPT>` übersehen. Beide Muster tragen jetzt das Flag `i`; der Wächter ist damit strenger. |
 | #1 | `js/incomplete-sanitization` | `frontend/src/components/dichte.guard.test.ts` | Die Regex-Maskierung des Elementnamens kannte genau ein Metazeichen (den Punkt in `Space.Compact`). Ersetzt durch `regexMaskiert()` über die ganze Zeichenklasse. |
 
@@ -283,11 +283,11 @@ abweist (Dismissal-Grund **„False positive"**):
 
 | Alert | Ort | Kapazität | Grenze davor |
 |---|---|---|---|
-| #85 | `crates/lifeline-fachmodule/src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
-| #86 | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
-| #87 | `crates/lifeline-fachmodule/src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
+| #85 | `crates/lifeline-fuehrung/src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
+| #86 | `crates/lifeline-fuehrung/src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
+| #87 | `crates/lifeline-fuehrung/src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
 | #114 | `crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs:180` | `neu.aenderungen.len()` | `AENDERUNGEN_MAX` = 50 |
-| #115 | `crates/lifeline-fachmodule/src/helfer/sichtung_stand.rs:194` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
+| #115 | `crates/lifeline-fuehrung/src/helfer/sichtung_stand.rs:194` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
 
 Die Längen sind die bereits deserialisierter `Vec`s; die Allokation kann deren Speicher nicht
 übersteigen, und die Grenze davor deckelt sie zusätzlich.
@@ -417,7 +417,7 @@ eigenen Spalten), nie als Code.
 |---|---|---|
 | #67 | `crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs:114` | Request-Body in `ReportSuggestionRequest`, danach `pruefen`. |
 | #59 | `src/routes/instanz.rs:180` | Request-Body in `CodeAusstellenBody`. |
-| #58 | `crates/lifeline-fachmodule/src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
+| #58 | `crates/lifeline-fuehrung/src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
 | #61 | `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
 | #60, #62, #63, #64 | `vorlagendokument/verteiler.rs:111`, `meldung/mod.rs:254`, `nachforderung/mod.rs:253`, `:267` | eigene JSON-Spalten der Datenbank. |
 
@@ -429,7 +429,7 @@ Am 14.12.2026 dazu:
 |---|---|---|
 | #89 | `crates/lifeline-fachmodule/src/externe_stelle/mod.rs:142` | eigene Spalte `org_externe_stelle.fachrichtungen` in `Vec<String>`, danach je Wert `Fachrichtung::parse`. |
 | #136 | `crates/lifeline-fachmodule/src/public_api/alarme.rs:166` | Am 28.12.2026: Body von `POST /api/v1/alarms` (Alarmübernahme der öffentlichen API) in `serde_json::Value`. **Nicht ungeprüft:** der Body kommt erst hier an, wenn `MachineClient` den Zugang angemeldet und die Signatur über genau diesen Body geprüft hat, zu große Bodys weist der Weg mit 413 ab. Danach liest `normalform::aus_json(…, Modus::Streng)` nur bekannte Felder mit Längengrenzen und weist sonst mit 422 ab. Derselbe Alert stand am 24.12. als #122 unter `src/public_api/alarme.rs` und ging mit dem Umzug auf „behoben“. |
-| #113 | `crates/lifeline-fachmodule/src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
+| #113 | `crates/lifeline-fuehrung/src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
 
 **Was diesen Eintrag ungültig machen würde:** ein Format mit Typangabe im Strom (etwa ein
 selbstbeschreibendes Binärformat mit `typetag` o. ä.) oder `serde_json::Value`, das ungeprüft

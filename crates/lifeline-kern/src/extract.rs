@@ -244,6 +244,11 @@ fn adresse_lesen(eintrag: &str) -> Option<IpAddr> {
 
 const X_FORWARDED_FOR: &str = "x-forwarded-for";
 
+/// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
+/// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
+/// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
+pub const JSON_BODY_MAX: usize = 256 * 1024;
+
 /// Json-Body-Extractor mit deutschsprachiger Rejection im `{error}`-Format; deserialisiert
 /// exakt wie `axum::Json`. Der distinkte Name lässt `tests/json_extractor_guard.rs` Wrapper und
 /// Rohform unterscheiden.

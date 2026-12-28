@@ -4,8 +4,8 @@ titel: Die Verwahrung wechselt die Führung; einen verwahrten Einsatz gibt der H
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/**
-  - crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/**
+  - crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs
 herleitung:
   - LLH-1647 (Entwurf E1–E4, mit Ruben am 11.11.2026 abgestimmt)
   - LLH-1494 (Verwahrung am Hub, PR #1279)
@@ -27,10 +27,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fuehrung::repo::verwahren\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
-verlange 'fn verwahrung_abgelehnt\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
-verlange 'fn verwahrung_ablehnen\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
-verlange 'fn fordere_nicht_verwahrt\(' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verlange 'fuehrung::repo::verwahren\(' crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs
+verlange 'fn verwahrung_abgelehnt\(' crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs
+verlange 'fn verwahrung_ablehnen\(' crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+verlange 'fn fordere_nicht_verwahrt\(' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
 ```
 
 ## Kontext

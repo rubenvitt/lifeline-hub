@@ -197,7 +197,7 @@ pub async fn disponieren(
         crate::personal::etb_text_disponiert(&anzeige.name, anzeige.funktion_text())
     };
     super::etb_system_degradiert(&state, einsatz_id, ctx.benutzer.id, &text).await;
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok((StatusCode::CREATED, Json(anzeige)))
 }
 
@@ -279,7 +279,7 @@ pub async fn sammel_disponieren(
     // Das ETB-Ereignis gehört dazu: die Modul-Ereignisse frischen das Einsatztagebuch nicht auf.
     state.live.publiziere(einsatz_id, etb_id);
     for k in &ergebnis.kraefte {
-        sse_personal(&state, einsatz_id, k.ep_id);
+        sse_personal(&state.live, einsatz_id, k.ep_id);
     }
     if let Some(e) = &ergebnis.einheit {
         super::einsatz_einheit::sse_einheit(&state, einsatz_id, e.id);
@@ -491,9 +491,9 @@ pub async fn update(
     for etb_id in etb_ids {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     if let Some(betroffen) = &betroffen {
-        betroffen.melden(&state, einsatz_id).await;
+        betroffen.melden(&state.pool, &state.live, einsatz_id).await;
     } else if vorher.staerke_position != nachher.staerke_position {
         // Die wirksame Stärke-Position zeigt die Mitgliederliste der Einheit, und die UHS zählt
         // ihre Kräfte nach ihr (LFH-1045); `personal` erreicht deren Leser ohne Personalrecht
@@ -563,12 +563,18 @@ pub async fn status_zuruecknehmen(
         Ok((beruehrt, anzeige, etb_id))
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     for weitere in beruehrt.personen.iter().filter(|p| **p != ep_id) {
-        sse_personal(&state, einsatz_id, *weitere);
+        sse_personal(&state.live, einsatz_id, *weitere);
     }
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
     Ok(Json(anzeige))
 }
 
@@ -623,8 +629,8 @@ pub async fn entlassen(
         Ok((betroffen, anzeige, vorzustand, etb_id))
     })?;
     state.live.publiziere(einsatz_id, etb_id);
-    sse_personal(&state, einsatz_id, ep_id);
-    betroffen.melden(&state, einsatz_id).await;
+    sse_personal(&state.live, einsatz_id, ep_id);
+    betroffen.melden(&state.pool, &state.live, einsatz_id).await;
     Ok(Json(PersonalEntlassungAntwort {
         personal: anzeige,
         vorzustand,
@@ -743,7 +749,7 @@ pub(crate) async fn melde_entlassen(
     ep_id: i64,
     vorzustand: &PersonalEntlassungVorzustand,
 ) {
-    sse_personal(state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     let mut einheiten: Vec<i64> = vorzustand
         .einheit_id
         .into_iter()
@@ -759,7 +765,7 @@ pub(crate) async fn melde_entlassen(
         fahrzeug: vorzustand.fahrzeug_id,
         schaeden: Vec::new(),
     }
-    .melden(state, einsatz_id)
+    .melden(&state.pool, &state.live, einsatz_id)
     .await;
 }
 
@@ -771,7 +777,7 @@ pub(crate) async fn melde_ruecknahme(
     ep_id: i64,
     ergebnis: &crate::personal::ruecknahme::Ruecknahme,
 ) {
-    sse_personal(state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Betroffen {
         einsatzleiter: ergebnis.einsatzleiter,
         einheiten: ergebnis.einheiten.clone(),
@@ -780,7 +786,7 @@ pub(crate) async fn melde_ruecknahme(
         fahrzeug: ergebnis.fahrzeug_id,
         schaeden: Vec::new(),
     }
-    .melden(state, einsatz_id)
+    .melden(&state.pool, &state.live, einsatz_id)
     .await;
 }
 
@@ -809,7 +815,7 @@ pub async fn stornieren(
         .await
     })?;
     state.live.publiziere(einsatz_id, etb_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -846,7 +852,7 @@ pub async fn reaktivieren(
         Ok((anzeige, etb_id))
     })?;
     state.live.publiziere(einsatz_id, etb_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(Json(anzeige))
 }
 
@@ -969,7 +975,7 @@ pub async fn platzieren(
                 super::einsatz_fahrzeug::sse_fahrzeug(&state, einsatz_id, ef_id);
             }
         }
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1034,7 +1040,7 @@ pub async fn position(
         &altwerte,
     )
     .await?;
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(Json(nachher))
 }
 

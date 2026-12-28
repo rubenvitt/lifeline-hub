@@ -4,7 +4,7 @@ titel: Browserspeicher ist an Instanz und Konto gebunden, nicht an die wiederver
 status: akzeptiert
 datum: 2026-12-12
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/identitaet.rs
+  - crates/lifeline-fuehrung/src/instanz/identitaet.rs
   - src/routes/auth.rs
   - crates/lifeline-fachmodule/src/routen_support.rs
   - migrations/0458_benutzer_konto_kennung.sql
@@ -52,8 +52,8 @@ nur die Entscheidung:
 ## Prüfung
 
 ```sh
-verlange 'lifeline-speicher\\0' 'crates/lifeline-fachmodule/src/instanz/identitaet.rs'
-verlange 'pub fn speicher_kennung_konto' 'crates/lifeline-fachmodule/src/instanz/identitaet.rs'
+verlange 'lifeline-speicher\\0' 'crates/lifeline-fuehrung/src/instanz/identitaet.rs'
+verlange 'pub fn speicher_kennung_konto' 'crates/lifeline-fuehrung/src/instanz/identitaet.rs'
 verlange 'CREATE TRIGGER benutzer_konto_kennung_setzen' 'migrations/0458_benutzer_konto_kennung.sql'
 verlange 'pub speicher_kennung_instanz: String' 'src/routes/auth.rs'
 verlange 'benutzer: &crate::auth::Benutzer' 'crates/lifeline-fachmodule/src/routen_support.rs'

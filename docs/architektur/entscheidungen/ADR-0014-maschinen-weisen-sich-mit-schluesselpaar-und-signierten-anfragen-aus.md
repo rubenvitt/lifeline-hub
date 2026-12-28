@@ -5,7 +5,7 @@ status: ersetzt
 ersetzt_durch: ADR-0034
 datum: 2026-11-08
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/**
+  - crates/lifeline-fuehrung/src/instanz/**
   - src/routes/instanz.rs
   - crates/lifeline-einsatz/src/auth/unterschrift/**
 herleitung:
@@ -36,11 +36,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'kopf\.alg != "EdDSA"' crates/lifeline-fachmodule/src/instanz/signatur.rs
-verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fachmodule/src/instanz/signatur.rs
-verlange 'remember_jti' crates/lifeline-fachmodule/src/instanz/extractor.rs
-verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fachmodule/src/instanz/extractor.rs
-verbiete '[Bb]earer' 'crates/lifeline-fachmodule/src/instanz/**' src/routes/instanz.rs
+verlange 'kopf\.alg != "EdDSA"' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'remember_jti' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verbiete '[Bb]earer' 'crates/lifeline-fuehrung/src/instanz/**' src/routes/instanz.rs
 ```
 
 ## Kontext

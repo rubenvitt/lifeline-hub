@@ -2,7 +2,7 @@ import Foundation
 
 /// Ein Termin aus einer `.ics`, so weit die Hülle ihn dem Dialog „Neues Ereignis“ übergibt
 /// (LLH-2127). Gelesen wird nur, was der eigene Server für den Lagebesprechungstermin erzeugt
-/// (`crates/lifeline-fachmodule/src/lagebesprechung/ics.rs`): genau ein `VEVENT` mit Zeiten in UTC. Eine Serie, eine Zeitzone,
+/// (`crates/lifeline-fuehrung/src/lagebesprechung/ics.rs`): genau ein `VEVENT` mit Zeiten in UTC. Eine Serie, eine Zeitzone,
 /// ein ganztägiger Termin oder mehrere Termine ergeben `nil`; dann bietet die App die Datei im
 /// Teilen-Blatt an. Fälle: `src-tauri/faelle/kalender.json`.
 public struct IcsTermin: Equatable, Sendable {

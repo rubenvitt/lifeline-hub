@@ -3,7 +3,7 @@ name = "lifeline-hub"
 # Die Anwendungsversion steht EINMAL, in [workspace.package] — die Desktop-Hülle erbt sie mit.
 version.workspace = true
 edition = "2021"
-# Einzige Quelle der Lizenz (LLH-1446, `crates/lifeline-fachmodule/src/lizenz.rs`).
+# Einzige Quelle der Lizenz (LLH-1446, `crates/lifeline-fuehrung/src/lizenz.rs`).
 license-file = "LICENSE"
 # Testprogramme stehen unten als [[test]], nicht je Datei in tests/ (LLH-2150, `src/AGENTS.md`,
 # „Integrationstests in Bündeln“; Wächter: tests/testprogramme_guard.rs).
@@ -34,12 +34,12 @@ serde_path_to_error = "0.1"
 # Clients, die Bytes durchreichen oder pinnen (Kachel-Proxy, Download), setzen `.no_gzip()`.
 # Brotli bot am 01.10.2026 nur Bright Sky an — kein eigenes Feature dafür.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
-# Direktkopplung vor Ort (LLH-1497, `crates/lifeline-fachmodule/src/instanz/zertifikat.rs`): eigener Verifier, der das
+# Direktkopplung vor Ort (LLH-1497, `crates/lifeline-fuehrung/src/instanz/zertifikat.rs`): eigener Verifier, der das
 # TLS-Zertifikat der Gegenstelle an einen beglaubigten Fingerabdruck bindet. Dieselben Versionen
 # und derselbe Provider (aws-lc-rs), die reqwest mitbringt; kein zweiter Provider.
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 rustls-pki-types = { version = "1", features = ["std"] }
-# LAN-Entdeckung der Direktkopplung (LLH-1497, `crates/lifeline-fachmodule/src/instanz/entdeckung.rs`): mDNS/DNS-SD in
+# LAN-Entdeckung der Direktkopplung (LLH-1497, `crates/lifeline-fuehrung/src/instanz/entdeckung.rs`): mDNS/DNS-SD in
 # reinem Rust mit eigenem Thread, ohne Avahi/Bonjour. Ohne Vorgabe-Features (kein async über
 # flume, kein `log`); fest gepinnt, gehoben nur von Hand im Wochenbündel (0.22.1 am 21.12.2026,
 # LLH-2637, nach der Zwei-Wochen-Frist). 0.22.0 kam am 21.11.2026 (LLH-1617) auf ausdrücklichen
@@ -109,7 +109,7 @@ sha2 = "0.11"
 sha1 = "0.11"
 base64 = "0.23"
 mime_guess = "2"
-# Schichtplan-Datei einlesen (LLH-1556, `crates/lifeline-fachmodule/src/abloesung/schichtplan/uebernahme/datei.rs`): liest
+# Schichtplan-Datei einlesen (LLH-1556, `crates/lifeline-fuehrung/src/abloesung/schichtplan/uebernahme/datei.rs`): liest
 # XLSX, reines Rust (zip, quick-xml), ohne Vorgabe-Features; Datumszellen rechnet der Leser selbst
 # aus der Seriennummer, darum ohne `dates`.
 calamine = { version = "0.40", default-features = false }
@@ -120,7 +120,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 # Ereignisleser, dieselbe Version, die calamine mitbringt, ohne Vorgabe-Features; eine DTD lehnt
 # der Leser ab, Entities löst er nie auf.
 quick-xml = { version = "0.42", default-features = false }
-# Schichtplan als Excel-Mappe (LLH-1557, `crates/lifeline-fachmodule/src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
+# Schichtplan als Excel-Mappe (LLH-1557, `crates/lifeline-fuehrung/src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
 # XLSX, reines Rust (MIT oder Apache-2.0), ohne Vorgabe-Features; Zeiten stehen als Text, darum
 # ohne `chrono`.
 rust_xlsxwriter = { version = "0.106", default-features = false }
@@ -494,7 +494,7 @@ clamav = ["dep:clamav-client", "lifeline-fachmodule/clamav"]
 version = "1.0.0-alpha.272"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-einsatz", "crates/lifeline-fachmodule", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-einsatz", "crates/lifeline-fachmodule", "crates/lifeline-fuehrung", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

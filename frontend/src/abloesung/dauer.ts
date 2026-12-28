@@ -16,7 +16,7 @@ import { uhrzeitOhneDatum } from '../anzeige/zeitDarstellung';
  *   „06:00/18:00“, Rolle `uhrzeit` über `anzeige/zeitDarstellung.ts:uhrzeitOhneDatum`); das Feld
  *   steht immer taktisch ({@link uhrzeitenFeldText}), so wie man sie tippt. Die Maske liest beide
  *   Formen. An den Server gehen sie als `HH:MM`, sortiert und ohne Doppel wie dort
- *   (`crates/lifeline-fachmodule/src/schichtmodell/mod.rs`, `WerteBody::check`).
+ *   (`crates/lifeline-fuehrung/src/schichtmodell/mod.rs`, `WerteBody::check`).
  *
  * Rein; die Grenzen kommen aus `api/eingabegrenzen.ts`.
  */

@@ -56,8 +56,8 @@ herleitung:
 verlange 'fn has_einsatzbezug' crates/lifeline-einsatz/src/public_api/scope.rs
 verlange 'Scope::MeldungenWrite' crates/lifeline-einsatz/src/public_api/scope.rs
 verlange 'freigabe::freigegebener_einsatz' crates/lifeline-fachmodule/src/public_api/lage.rs
-verlange '"maschinenzugang_freigabe"' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
-verlange '"meldung_vorschlag"' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
+verlange '"maschinenzugang_freigabe"' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
+verlange '"meldung_vorschlag"' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
 verlange 'fordere_freigabe_moeglich' src/routes/einsatz_anbindungen.rs
 verbiete 'LagemonitorZugriff' 'src/**/*.rs'
 verbiete '/api/lagemonitor/v1' src/app.rs

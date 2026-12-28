@@ -1,4 +1,4 @@
-//! Fachmodule der Bibliothek (LLH-2698, ADR-0204): alles zwischen Fach A (`lifeline-einsatz`)
+//! Fachmodule der Bibliothek (LLH-2698, ADR-0204): alles zwischen Fach B (`lifeline-fuehrung`)
 //! und dem Web-Teil im Paket `lifeline-hub`. Der Kern ist hier unter seinen
 //! alten Namen erreichbar (`crate::error`, `crate::db`), das Paket gibt jedes Modul weiter.
 
@@ -19,82 +19,53 @@ pub use lifeline_einsatz::{
     zeitstellen, zulassung,
 };
 
-pub mod abloesung;
+// Fach B (LLH-2700, ADR-0204): im Crate `lifeline-fuehrung`, hier unter altem Namen.
+pub use lifeline_fuehrung::{
+    abloesung, befehl, betreuung, chat, datentraeger, einlesen, einsatzabschnitt, einsatzakte,
+    freies_zeichen, geraet, infotelefon, instanz, karte_hintergrundbild, karten_ansicht, lage_zone,
+    lagebesprechung, lagebild_extern, lizenz, origin_check, ortung, person, personal, planung,
+    programmpunkt, schichtmodell, schutzkoepfe, skizze, speicher_belegung, sprechgruppe,
+    status_ruecknahme, stichwort, tls, uhs, verpflegung, versionsstand, vorlagendokument,
+    zeichen_begriff, zeichnung, zeitachse,
+};
+
 pub mod adapter;
 pub mod alarmuebernahme;
 pub mod app_zustand;
 pub mod auftrag;
 pub mod ausgang;
-pub mod befehl;
 pub mod bereitstellungsraum;
-pub mod betreuung;
-pub mod chat;
 pub mod config;
-pub mod datentraeger;
 pub mod demo;
 pub mod dokument;
 pub mod drohne;
 pub mod einheit;
 pub mod einheit_vorlage;
-pub mod einlesen;
 pub mod einsatz;
-pub mod einsatzabschnitt;
-pub mod einsatzakte;
 pub mod erinnerung;
 pub mod externe_stelle;
 pub mod fahrzeug;
 pub mod fernmeldewesen;
-pub mod freies_zeichen;
 pub mod geocoding;
-pub mod geraet;
 pub mod helfer;
-pub mod infotelefon;
-pub mod instanz;
 pub mod ios_push;
 pub mod karte;
 pub mod karte_fremdebene;
-pub mod karte_hintergrundbild;
-pub mod karten_ansicht;
 pub mod kraefte_disposition;
 pub mod lage_snapshot;
-pub mod lage_zone;
 pub mod lagebericht;
-pub mod lagebesprechung;
-pub mod lagebild_extern;
 pub mod lagemonitor;
-pub mod lizenz;
 pub mod material;
 pub mod meldung;
 #[cfg(test)]
 mod migrationen_tests;
 pub mod nachforderung;
-pub mod origin_check;
-pub mod ortung;
 pub mod pegel;
-pub mod person;
-pub mod personal;
-pub mod planung;
-pub mod programmpunkt;
 pub mod public_api;
 pub mod routen_support;
-pub mod schichtmodell;
-pub mod schutzkoepfe;
-pub mod skizze;
 pub mod speicher;
-pub mod speicher_belegung;
-pub mod sprechgruppe;
 pub mod stammdaten_eingang;
-pub mod status_ruecknahme;
-pub mod stichwort;
-pub mod tls;
 pub mod transfer;
-pub mod uhs;
 pub mod unterkunft;
 pub mod veranstaltung_extern;
-pub mod verpflegung;
-pub mod versionsstand;
-pub mod vorlagendokument;
 pub mod wetter;
-pub mod zeichen_begriff;
-pub mod zeichnung;
-pub mod zeitachse;

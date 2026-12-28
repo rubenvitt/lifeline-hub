@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-12-01
 gilt_fuer:
   - src/routes/instanz.rs
-  - crates/lifeline-fachmodule/src/instanz/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/repo.rs
   - migrations/0408_instanz_kopplungscode_adresse.sql
   - frontend/src/instanz/InstanzkopplungSeite.tsx
 herleitung:

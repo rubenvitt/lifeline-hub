@@ -52,7 +52,7 @@ verlange 'pub async fn zugang_fuer_versand' crates/lifeline-fachmodule/src/adapt
 verbiete '\.decrypt\(' 'crates/lifeline-fachmodule/src/ausgang/**/*.rs' 'src/routes/ausgang.rs'
 verbiete 'zugang_fuer_versand' src/routes/ausgang.rs
 verbiete 'lettre::transport|AsyncSmtpTransport' 'src/**/*.rs'
-verlange 'ausgang' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
+verlange 'ausgang' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
 ```
 
 ## Kontext

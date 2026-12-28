@@ -1382,7 +1382,7 @@ anwendbar), „nicht geprüft" ist keins.
   des Bezirks, Standort von UHS und Bereitstellungsraum, Fundort eines Tiers und Ziel eines
   Auftrags (LLH-1114), Fundort der Personen-Aufnahme und Ort der nachgetragenen Verpflegungsausgabe
   (nur Suche, Formularwert bleibt Text; LLH-1407). **Gekoppelte Geräte erreichen weder Ortssuche
-  noch Ort-Vorschau** (Routenliste in `crates/lifeline-fachmodule/src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
+  noch Ort-Vorschau** (Routenliste in `crates/lifeline-fuehrung/src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
   dort kein „Ort suchen“, und `useOrtVorschau` fragt nicht, so bleibt die Ort-Zeile jeder Fläche
   leer. Masken, die am Gerät laufen und ihren Wert anders zerlegen (Fundort der Aufnahme,
   nachgetragene Ausgabe), fallen zusätzlich selbst auf ein Textfeld zurück. Strg/⌘ + Enter im Ortsfeld sucht
@@ -1715,7 +1715,7 @@ und `pages/personen/`.
     (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
     der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt, ebenso „Zeitraum
     (höchstens 14 Tage)“ der Spec `vorplanung`: gesperrt ist eine Planung erst über 366 Tagen
-    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `crates/lifeline-fachmodule/src/planung/mod.rs`). Ein Zeitfeld für
+    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `crates/lifeline-fuehrung/src/planung/mod.rs`). Ein Zeitfeld für
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).

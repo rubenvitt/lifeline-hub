@@ -7,7 +7,8 @@ gilt_fuer:
   - src/lib.rs
   - crates/lifeline-einsatz/src/einsatz/modul.rs
   - crates/lifeline-einsatz/src/fuehrung/**
-  - crates/lifeline-fachmodule/src/infotelefon/**
+  - crates/lifeline-fuehrung/src/infotelefon/**
+  - crates/lifeline-fuehrung/src/fernmeldewesen/**
   - crates/lifeline-fachmodule/src/fernmeldewesen/**
   - frontend/src/einsatz/modulRegistry.ts
   - frontend/src/fuehrung/**

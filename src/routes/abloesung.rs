@@ -36,7 +36,7 @@ fn publiziere(state: &AppState, einsatz_id: i64, etb_id: Option<i64>) {
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    sse(state, einsatz_id);
+    sse(&state.live, einsatz_id);
 }
 
 /// Vollzug und Rücknahme ändern die Zeitachse der Einheit, ihrer erbenden Untereinheiten und per
@@ -50,7 +50,8 @@ async fn publish_zeitachse(state: &AppState, einsatz_id: i64, wirkung: VollzugWi
         super::einsatz_bereitstellungsraum::sse_br(state, einsatz_id, br_id);
     }
     publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &wirkung.kopplung.etb,
         &wirkung.kopplung.anlaesse,
@@ -69,7 +70,7 @@ async fn publish_zeitachse(state: &AppState, einsatz_id: i64, wirkung: VollzugWi
         }
     }
     for ep_id in crate::kraefte_disposition::dedupe(&personen, |id| *id) {
-        super::einsatz_personal::sse_personal(state, einsatz_id, ep_id);
+        super::einsatz_personal::sse_personal(&state.live, einsatz_id, ep_id);
     }
     // Betroffene Personen, deren versorgende Einheit den Abschnitt gewechselt hat (LLH-1682).
     let gewechselt = crate::kraefte_disposition::dedupe(&wirkung.abschnitt_gewechselt, |id| *id);

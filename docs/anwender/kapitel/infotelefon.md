@@ -2,7 +2,7 @@
 titel: Informationstelefon
 gruppen: [fuehrung]
 reihenfolge: 540
-quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, crates/lifeline-fachmodule/src/infotelefon/, crates/lifeline-einsatz/src/einsatz/modul.rs, crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, migrations/0468_infotelefon_anruf_fassung.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, crates/lifeline-fuehrung/src/infotelefon/, crates/lifeline-einsatz/src/einsatz/modul.rs, crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, migrations/0468_infotelefon_anruf_fassung.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, crates/lifeline-fuehrung/src/instanz/spiegel/antrag.rs, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick

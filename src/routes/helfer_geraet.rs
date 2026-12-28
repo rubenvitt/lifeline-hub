@@ -523,7 +523,7 @@ pub async fn sichtung_senden(
         Ok(wert) => wert,
         Err(stand) => return Ok(vermittelt::antwort(stand)),
     };
-    sichtung::melden(&state, einsatz_id, akteur, &u).await;
+    sichtung::melden(&state.pool, &state.live, einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
 }
 

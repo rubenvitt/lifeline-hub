@@ -6,8 +6,8 @@ ersetzt_durch: ADR-0028
 datum: 2026-11-11
 ersetzt: ADR-0020
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/**
-  - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/**
+  - crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs
   - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
   - crates/lifeline-einsatz/src/einsatz/repo.rs
   - crates/lifeline-einsatz/src/einsatz/kontext.rs
@@ -48,13 +48,13 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'spiegel::fuehrung::richte_aus' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
+verlange 'spiegel::fuehrung::richte_aus' crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs
 verbiete 'fuehrung_bei' 'src/**/*.rs' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx'
-verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/spiegel/**' ':(exclude)crates/lifeline-einsatz/src/einsatz/spiegel_filter.rs'
-verlange 'fn fordere_abgeglichen' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
+verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)crates/lifeline-fuehrung/src/instanz/spiegel/**' ':(exclude)crates/lifeline-einsatz/src/einsatz/spiegel_filter.rs'
+verlange 'fn fordere_abgeglichen' crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs
 verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-einsatz/src/einsatz/kontext.rs
-verlange 'pub fn entscheide\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
-verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fachmodule/src/instanz/fuehrung/mod.rs
+verlange 'pub fn entscheide\(' crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fuehrung/src/instanz/fuehrung/mod.rs
 ```
 
 ## Kontext

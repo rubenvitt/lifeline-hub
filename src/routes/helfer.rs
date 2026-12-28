@@ -1120,7 +1120,7 @@ pub async fn position_senden(
             state.live.publiziere_helfer_selbst(einsatz_id, kopplung_id);
         }
         if let Some(pid) = p.person {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
         }
         return Ok(antwort(false));
     }
@@ -1170,7 +1170,7 @@ pub async fn position_senden(
     // Zugriff.
     let gesendet = ergebnis?;
     for ziel in &gesendet.geaendert {
-        ortung::publiziere(&state, einsatz_id, *ziel);
+        ortung::publiziere(&state.live, einsatz_id, *ziel);
     }
     if gesendet.gespeichert {
         state
@@ -1450,10 +1450,10 @@ pub async fn bestaetigen(
     state.live.publiziere(einsatz_id, etb_id);
     state.live.publiziere_helfer(einsatz_id, kopplung_id);
     if let Some(pid) = alte_person {
-        ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+        ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
     }
     if let Some(k) = neue_kraft {
-        crate::routes::einsatz_personal::sse_personal(&state, einsatz_id, k.ep_id);
+        crate::routes::einsatz_personal::sse_personal(&state.live, einsatz_id, k.ep_id);
         if let Some(eid) = k.einheit_id {
             crate::routes::einsatz_einheit::sse_einheit(&state, einsatz_id, eid);
         }
@@ -1519,7 +1519,7 @@ pub(crate) async fn melde_helfer_ende(state: &AppState, einsatz_id: i64, kopplun
         Ok(Some(person_id)) => {
             state.live.publiziere_helfer(einsatz_id, kopplung_id);
             if let Some(pid) = person_id {
-                ortung::publiziere(state, einsatz_id, Ortungsziel::Person(pid));
+                ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
             }
         }
         Ok(None) => {}
@@ -1531,7 +1531,7 @@ pub(crate) async fn melde_helfer_ende(state: &AppState, einsatz_id: i64, kopplun
 fn melde_geraeumt(state: &AppState, geraeumt: &[helfer::ende::Geraeumt]) {
     for g in geraeumt {
         state.live.publiziere_helfer(g.einsatz_id, g.kopplung_id);
-        ortung::publiziere(state, g.einsatz_id, Ortungsziel::Person(g.person_id));
+        ortung::publiziere(&state.live, g.einsatz_id, Ortungsziel::Person(g.person_id));
     }
 }
 
@@ -1600,8 +1600,10 @@ pub async fn raus(
     if let Some(a) = &abgemeldet {
         melde_abgemeldet(&state, a);
         if let Some((ep_id, betroffen)) = &a.entlassen {
-            crate::routes::einsatz_personal::sse_personal(&state, a.einsatz_id, *ep_id);
-            betroffen.melden(&state, a.einsatz_id).await;
+            crate::routes::einsatz_personal::sse_personal(&state.live, a.einsatz_id, *ep_id);
+            betroffen
+                .melden(&state.pool, &state.live, a.einsatz_id)
+                .await;
         }
     }
     tracing::info!(kopplung_id = g.kopplung_id, peer_ip = ?peer_ip, "Helfer: Ich bin raus");
@@ -1743,7 +1745,7 @@ pub async fn sichtung_senden(
         Ok(wert) => wert,
         Err(stand) => return Ok(vermittlung::sichtung::antwort(stand)),
     };
-    sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
+    sichtung::melden(&state.pool, &state.live, g.einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
 }
 
@@ -1831,7 +1833,7 @@ pub async fn entfernen(
         state.live.publiziere(einsatz_id, etb_id);
         state.live.publiziere_helfer(einsatz_id, kopplung_id);
         if let Some(pid) = person_id {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
         }
     }
     Ok(Json(
@@ -1879,7 +1881,7 @@ pub async fn alle_entfernen(
         state.live.melde_kopplung_ende(*id);
         state.live.publiziere_helfer(einsatz_id, *id);
         if let Some(pid) = person_id {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(*pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(*pid));
         }
     }
     if let Some(etb_id) = etb_id {

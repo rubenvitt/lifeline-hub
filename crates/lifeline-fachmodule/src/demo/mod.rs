@@ -31,6 +31,8 @@ mod entfernen_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]
+mod instanz_tests;
+#[cfg(test)]
 mod schema_tests;
 #[cfg(test)]
 mod stadtfest_tests;

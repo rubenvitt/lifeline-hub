@@ -6,7 +6,7 @@ import kotlin.test.assertIs
 
 /**
  * Profilprüfung (Spec Helfer-App eigenes Handy, „Die Helfer-App“, „Profil“): Grenzen und Sätze wie
- * `check_profil` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`; die Fälle selbst stehen in `helfer-profil.json`.
+ * `check_profil` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`; die Fälle selbst stehen in `helfer-profil.json`.
  */
 class ProfilTest {
     private fun fehler(profil: Profil): Profilpruefung.Fehler = assertIs(profil.pruefe())

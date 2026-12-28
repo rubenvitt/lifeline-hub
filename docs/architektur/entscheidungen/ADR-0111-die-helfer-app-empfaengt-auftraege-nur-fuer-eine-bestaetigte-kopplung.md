@@ -9,6 +9,7 @@ gilt_fuer:
   - ios/HelferKern/**
   - android/helfer/**
   - android/helferkern/**
+  - crates/lifeline-fuehrung/src/helfer/**
   - crates/lifeline-fachmodule/src/helfer/**
   - push-relais/src/**
 herleitung:

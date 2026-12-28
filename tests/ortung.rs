@@ -369,7 +369,7 @@ async fn publiziere_loest_das_live_ereignis_des_ziels_aus() {
         (Ortungsziel::Fahrzeug(8), "fahrzeug", "fahrzeug_id"),
         (Ortungsziel::Person(9), "personal", "personal_id"),
     ] {
-        publiziere(&state, einsatz, ziel);
+        publiziere(&state.live, einsatz, ziel);
         let n = recv_until_tag(&mut rx, tag, kurz).await;
         let id = match ziel {
             Ortungsziel::Einheit(i) | Ortungsziel::Fahrzeug(i) | Ortungsziel::Person(i) => i,
@@ -775,14 +775,14 @@ async fn gedrosselter_fix_merkt_genau_einen_nachlauf_vor() {
     let erst = vor_sekunden(10);
     f.einwerfen(48.1, 11.5, &erst, &erst).await;
     let state = test_state(&f.pool, &LiveHub::new());
-    apply_position(&state, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     assert_eq!(f.stand().await.0, Some(48.1));
     assert!(!is_nachlauf_vorgemerkt(&f.pool, f.ef));
 
     let dann = vor_sekunden(5);
     f.einwerfen(48.2, 11.6, &dann, &dann).await;
-    apply_position(&state, &f.zugang, KENNUNG).await;
-    apply_position(&state, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     assert_eq!(f.stand().await.0, Some(48.1));
     assert!(is_nachlauf_vorgemerkt(&f.pool, f.ef));
 }
@@ -1798,14 +1798,14 @@ async fn der_echte_nachlauf_schreibt_nach_der_drossel_genau_einmal_und_meldet_li
     let state = test_state(&f.pool, &live);
     let erst = vor_sekunden(10);
     f.einwerfen(48.1, 11.5, &erst, &erst).await;
-    apply_position(&state, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     assert_eq!(f.stand().await.0, Some(48.1));
 
     let mut rx = live.abonniere(f.einsatz);
     let dann = vor_sekunden(5);
     f.einwerfen(48.2, 11.6, &dann, &dann).await;
     for _ in 0..3 {
-        apply_position(&state, &f.zugang, KENNUNG).await;
+        apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     }
     assert_eq!(f.stand().await.0, Some(48.1), "gedrosselt");
     assert!(is_nachlauf_vorgemerkt(&f.pool, f.ef));
@@ -1827,10 +1827,10 @@ async fn nachlauf_uebernimmt_die_aktuelle_kopplung_nach_neukopplung() {
     let state = test_state(&f.pool, &LiveHub::new());
     let erst = vor_sekunden(10);
     f.einwerfen(48.1, 11.5, &erst, &erst).await;
-    apply_position(&state, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     let dann = vor_sekunden(5);
     f.einwerfen(48.2, 11.6, &dann, &dann).await;
-    apply_position(&state, &f.zugang, KENNUNG).await;
+    apply_position(&state.pool, &state.live, &f.zugang, KENNUNG).await;
     assert!(is_nachlauf_vorgemerkt(&f.pool, f.ef));
 
     // Neukopplung an eine andere Kennung, deren letzte Position schon in der Ablage liegt.

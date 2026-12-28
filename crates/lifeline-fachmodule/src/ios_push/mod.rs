@@ -130,11 +130,34 @@ impl crate::ios_push::IosVersand for IosPush {
     fn versenden(&self, sendungen: Vec<IosSendung>) {
         IosPush::versenden(self, sendungen);
     }
+
+    fn versenden_helfer(
+        &self,
+        auftrag_id: i64,
+        sendungen: Vec<(
+            crate::helfer::push::HelferPushAnmeldung,
+            crate::helfer::pager::PagerKlartext,
+        )>,
+    ) {
+        IosPush::versenden_helfer(self, auftrag_id, sendungen);
+    }
+
+    fn versenden_helfer_alarm(
+        &self,
+        alarm_id: i64,
+        live: crate::live::LiveHub,
+        sendungen: Vec<(
+            crate::helfer::push::HelferGeraetPush,
+            crate::helfer::pager::PagerKlartext,
+        )>,
+    ) {
+        IosPush::versenden_helfer_alarm(self, alarm_id, live, sendungen);
+    }
 }
 
 impl IosPush {
-    /// Der am Live-Hub eingerichtete Versand (`--ios-push`), falls es einen gibt. Fach A kennt ihn
-    /// nur als [`crate::ios_push::IosVersand`] (LLH-2699, ADR-0204).
+    /// Der am Live-Hub eingerichtete Versand (`--ios-push`), falls es einen gibt. Fach A und B
+    /// kennen ihn nur als [`crate::ios_push::IosVersand`] (LLH-2699, LLH-2700, ADR-0204).
     pub fn am_live(live: &crate::live::LiveHub) -> Option<&IosPush> {
         let versand: &dyn std::any::Any = live.ios_push()?;
         versand.downcast_ref::<IosPush>()

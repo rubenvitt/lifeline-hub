@@ -39,7 +39,7 @@ wire_enum! {
     }
     // Non-null, manuell gemappt (Sprechgruppe::anzeige) — TryFrom<String> für
     // `#[sqlx(try_from = "String")]` auf dem internen FromRow-Struct (analog `LageZoneTyp`
-    // in `crates/lifeline-fachmodule/src/lage_zone/repo.rs`).
+    // in `crates/lifeline-fuehrung/src/lage_zone/repo.rs`).
     try_from = |s| format!("Ungültige Betriebsart: {s}");
 }
 

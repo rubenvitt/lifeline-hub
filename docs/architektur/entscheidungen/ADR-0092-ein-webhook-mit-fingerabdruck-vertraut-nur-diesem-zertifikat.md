@@ -6,7 +6,7 @@ datum: 2026-11-22
 gilt_fuer:
   - crates/lifeline-fachmodule/src/public_api/webhook/**
   - src/routes/anbindungen_webhook.rs
-  - crates/lifeline-fachmodule/src/instanz/zertifikat.rs
+  - crates/lifeline-fuehrung/src/instanz/zertifikat.rs
 herleitung:
   - docs/superpowers/specs/2026-11-22-wx6bfsmc-webhook-zertifikat-pin-design.md
 ---
@@ -34,7 +34,7 @@ herleitung:
 verlange 'tls_backend_preconfigured\(tls\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
 verlange 'tls_config\(Some' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
 verlange 'erfasser_config' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
-verlange 'Err\(rustls::Error::General\(ERFASST' crates/lifeline-fachmodule/src/instanz/zertifikat.rs
+verlange 'Err\(rustls::Error::General\(ERFASST' crates/lifeline-fuehrung/src/instanz/zertifikat.rs
 verlange 'NEUES_ZIEL_OHNE_PIN' src/routes/anbindungen_webhook.rs
 ```
 

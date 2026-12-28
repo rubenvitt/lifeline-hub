@@ -4,8 +4,8 @@ titel: Die Belegung einer Betreuungsstelle hat eine Meldereihe, auch wenn sie na
 status: akzeptiert
 datum: 2026-11-09
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/betreuung/**
-  - crates/lifeline-fachmodule/src/person/verbleib_repo.rs
+  - crates/lifeline-fuehrung/src/betreuung/**
+  - crates/lifeline-fuehrung/src/person/verbleib_repo.rs
   - src/routes/betreuung.rs
   - src/routes/betreuung_registrierung.rs
   - migrations/0310_registrierstelle.sql
@@ -34,8 +34,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'belegung_nachfuehren_tx' crates/lifeline-fachmodule/src/person/verbleib_repo.rs src/routes/einsatz_person.rs
-verlange 'fn nicht_namentlich' crates/lifeline-fachmodule/src/betreuung/repo.rs
+verlange 'belegung_nachfuehren_tx' crates/lifeline-fuehrung/src/person/verbleib_repo.rs src/routes/einsatz_person.rs
+verlange 'fn nicht_namentlich' crates/lifeline-fuehrung/src/betreuung/repo.rs
 verlange "'registrierung'" migrations/0310_registrierstelle.sql
 verbiete 'CREATE TABLE (betreute|registrierte|betreuungsperson)' 'migrations/*.sql'
 ```
