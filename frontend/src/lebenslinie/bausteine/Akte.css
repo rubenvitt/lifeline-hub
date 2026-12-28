@@ -176,6 +176,9 @@
 
 .ll-akte[data-handy] > .ll-akte-fuss .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste {
   flex: 1 1 7em;
+  /* Kein Wort bricht: Passt es neben der anderen nicht, steht jede in ihrer Reihe. */
+  min-width: min-content;
+  overflow-wrap: break-word;
 }
 
 /* Beim Tippen zählen Feld, Grund und Haupttaste. */

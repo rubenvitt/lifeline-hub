@@ -2,6 +2,7 @@ import {
   Activity,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -127,7 +128,12 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const wurzel = useRef<HTMLDivElement>(null);
   const inhaltRef = useRef<HTMLDivElement>(null);
   const bahn = useRef<HTMLDivElement>(null);
-  const isStatt = useIsStatt(inhaltRef, wurzel, isOffen);
+  const rollstand = useRef<Rollstand | null>(null);
+  // Vor dem nächsten Bild: Mit ihm nimmt der Rahmen am Handy seine untere Leiste weg (`data-handy`), die
+  // Seite wird kürzer, und ganz unten schiebt sie der Browser.
+  const isStatt = useIsStatt(inhaltRef, wurzel, isOffen, () => {
+    rollstand.current = { y: window.scrollY, anker: readAnker(zeile) };
+  });
   const isHandy = isAmHandy(useViewport()) && isStatt;
   const { setStatt, setOpener, raeume } = rahmen;
   usePlatzHoehe(bahn, isOffen, isHandy);
@@ -142,27 +148,16 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   // Neuladen rollt `RollWiederherstellung` erst, wenn die Daten da sind; bis dahin gilt ihr Ziel.
   // Zurück im Inhalt zählt die Zeile vor der Zahl: Kam über ihr etwas dazu, steht sie wieder, wo sie
   // im Bild stand.
-  const rollstand = useRef<Rollstand | null>(null);
-  const zeileJetzt = useRef(zeile);
-  useLayoutEffect(() => {
-    zeileJetzt.current = zeile;
-  });
   useEffect(() => {
-    if (!isStatt) {
-      rollstand.current = null;
-      return;
-    }
     const ziel = getRollZiel();
-    rollstand.current = {
-      y: ziel ?? window.scrollY,
-      anker: ziel === undefined ? readAnker(zeileJetzt.current) : null,
-    };
+    if (isStatt && ziel !== undefined) rollstand.current = { y: ziel, anker: null };
   }, [isStatt]);
   useLayoutEffect(() => {
     if (!isStatt) return;
     return () => {
       if (!rollstand.current) return;
       const { y, anker } = rollstand.current;
+      rollstand.current = null;
       const jetzt = anker && getRect(anker.id);
       const ziel = jetzt ? window.scrollY + jetzt.top - anker.oben : y;
       if (window.scrollY !== ziel) window.scrollTo(0, ziel);
@@ -365,20 +360,35 @@ function readAnker(id: string | undefined): Rollstand['anker'] {
 const isFokusVerloren = (flaeche: HTMLElement | null): boolean =>
   document.activeElement === document.body || (flaeche?.contains(document.activeElement) ?? false);
 
-/** Hat die Container Query den Inhalt verborgen, weil der Platz an seiner Stelle steht? */
+/**
+ * Hat die Container Query den Inhalt verborgen, weil der Platz an seiner Stelle steht? `onVerborgen`
+ * läuft, sobald es so ist, noch bevor jemand davon weiß.
+ */
 function useIsStatt(
   inhalt: RefObject<HTMLElement | null>,
   wurzel: RefObject<HTMLElement | null>,
   isOffen: boolean,
+  onVerborgen: () => void,
 ): boolean {
   const [isVerborgen, setIsVerborgen] = useState(false);
+  const meldeVerborgen = useEffectEvent(onVerborgen);
   useLayoutEffect(() => {
     if (!isOffen) return;
-    const measure = () => setIsVerborgen(getComputedStyle(inhalt.current!).visibility === 'hidden');
+    let war = false;
+    const measure = () => {
+      const ist = getComputedStyle(inhalt.current!).visibility === 'hidden';
+      if (ist && !war) meldeVerborgen();
+      war = ist;
+      setIsVerborgen(ist);
+    };
     measure();
     const beobachter = new ResizeObserver(measure);
     beobachter.observe(wurzel.current!);
-    return () => beobachter.disconnect();
+    return () => {
+      beobachter.disconnect();
+      // Sonst gälte es beim nächsten Öffnen schon im ersten Bild, vor `onVerborgen`.
+      setIsVerborgen(false);
+    };
   }, [inhalt, wurzel, isOffen]);
   return isOffen && isVerborgen;
 }

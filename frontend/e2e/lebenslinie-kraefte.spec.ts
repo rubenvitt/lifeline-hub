@@ -679,7 +679,6 @@ for (const { hoechstens, ...u } of [
     const tafel = page.locator('.ll-kraefte .ll-tafel');
     const oberkante = async () => (await tafel.boundingBox())!.y;
     const vorher = await oberkante();
-    console.log(`Oberkante der Tafel ${u.breite} ${u.hand}: ${vorher}`);
     expect(vorher).toBeLessThanOrEqual(hoechstens);
     // Nicht nur im Fenster, sondern über dem, was am unteren Rand steht.
     const rand = (await page.locator('.ll-rahmen-unten').boundingBox())!.y;
@@ -1247,6 +1246,96 @@ for (const weg of ['„zurück“', 'Browser-Zurück'] as const)
     );
     for (const titel of ['Sanitätsdienst', 'Betreuung'])
       await expect(klappe(page, titel)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+test('Am Handy steht die Seite nach der Akte auch ganz unten, wo sie stand', async ({ page }) => {
+  await ladeInUmstaenden(page, kraefte(handy.id), { breite: 390, hand: 'hand', licht: 'tag' });
+  await waitForTafel(page);
+  await openAbschnittVon(page, 'Einheit 25');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const vorher = await page.evaluate(() => window.scrollY);
+  expect(vorher, 'Die Seite rollt').toBeGreaterThan(200);
+  const name = await page.evaluate(() => {
+    const oben = document.querySelector('.ll-rahmen-oben')!.getBoundingClientRect().bottom;
+    const unten = document.querySelector('.ll-rahmen-unten')!.getBoundingClientRect().top;
+    const ganz = [...document.querySelectorAll('.ll-einheit-name')].filter((e) => {
+      const { top, bottom } = e.getBoundingClientRect();
+      return top >= oben && bottom <= unten;
+    });
+    return ganz[ganz.length - 1].lastElementChild!.textContent!;
+  });
+  const akte = page.getByRole('complementary', { name });
+  // Beim zweiten Mal weiß die Seite schon vor dem Öffnen, dass die Akte an ihre Stelle tritt.
+  for (const wie of ['beim ersten Mal', 'beim zweiten Mal']) {
+    await einheit(page, name).click();
+    await expect(akte).toBeFocused();
+    await akte.getByRole('button', { name: 'zurück', exact: true }).click();
+    await expect(einheit(page, name)).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY), wie).toBe(vorher);
+  }
+});
+
+test('In der Akte am Handy steht die Zeit der letzten Rückmeldung ganz da, auch wenn keine erwartet wird', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(
+    page,
+    kraefte(live, 'kraefteuebersicht?einheit=') + ueberfaellig.get(live),
+    { breite: 390, hand: 'hand', licht: 'tag' },
+  );
+  const rueckmeldung = page.locator('[data-vorn] .ll-einheit-angaben dd').first();
+  // `innerText`: Verborgenes zählt nicht.
+  await expect(rueckmeldung).toHaveText(/^\d{4}, fällig seit \d{4}/, { useInnerText: true });
+  await page.locator('[data-vorn] .ll-akte').getByRole('button', { name: 'zurück' }).click();
+  await openAbschnittVon(page, 'Trupp 2');
+  await einheit(page, 'Trupp 2').click();
+  await expect(rueckmeldung).toHaveText(/^Rückmeldung nicht erwartet/, { useInnerText: true });
+});
+
+for (const { width, height, ...u } of [
+  // 1280×720 auf 200 %.
+  { breite: 1280, hand: 'maus', licht: 'tag', width: 640, height: 360 },
+  { breite: 390, hand: 'handschuh', licht: 'tag', width: 360, height: 640 },
+  { breite: 390, hand: 'handschuh', licht: 'tag', width: 640, height: 360 },
+] satisfies (Umstaende & { width: number; height: number })[])
+  test(`Auf den Tasten im Fuß einer Akte bricht kein Wort: ${width}×${height}, ${u.hand}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(
+      page,
+      kraefte(live, 'kraefteuebersicht?einheit=') + ueberfaellig.get(live),
+      u,
+    );
+    await page.setViewportSize({ width, height });
+    const fuss = page.locator('[data-vorn] .ll-akte-fuss');
+    /** Wörter, die auf mehr als einer Zeile stehen, und Tasten, die aus dem Fuß ragen. */
+    const findGetrennte = () =>
+      fuss.evaluate((e) => {
+        const rand = e.getBoundingClientRect();
+        return [...e.querySelectorAll('.ll-taste')].flatMap((taste) => {
+          const { left, right } = taste.getBoundingClientRect();
+          const texte = document.createTreeWalker(taste, NodeFilter.SHOW_TEXT);
+          const text = texte.nextNode() as Text;
+          const getrennt = [...text.data.matchAll(/[^\s-]+-?/g)].filter((wort) => {
+            const stelle = document.createRange();
+            stelle.setStart(text, wort.index);
+            stelle.setEnd(text, wort.index + wort[0].length);
+            return new Set([...stelle.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+          });
+          return [
+            ...getrennt.map((wort) => wort[0]),
+            ...(left < rand.left || right > rand.right ? [`ragt hinaus: ${text.data}`] : []),
+          ];
+        });
+      });
+    const taste = fuss.getByRole('button', { name: 'Rückmeldung eintragen' });
+    await expect(taste).toBeVisible();
+    expect(await findGetrennte()).toEqual([]);
+    await expectTreffbar(taste);
+    await taste.click();
+    await expect(page.getByRole('textbox', { name: 'Wortlaut' })).toBeVisible();
+    await expect(taste).toBeVisible();
+    expect(await findGetrennte()).toEqual([]);
   });
 
 test('Am Handy bleibt ein überfälliger Auftrag sichtbar, ein ruhiger nicht', async ({ page }) => {

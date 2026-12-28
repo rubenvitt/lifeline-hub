@@ -360,7 +360,8 @@
     flex: 0 1 auto;
   }
 
-  .ll-einheit-weit,
+  /* Nur auf der Tafel: Dieselbe Angabe in der Akte bleibt ganz. */
+  .ll-einheit-zeilen .ll-einheit-weit,
   .ll-einheit-zeilen > .ll-einheit-rueckmeldung[data-weit],
   .ll-einheit-stand > .ll-einheit-auftrag:not([data-faellig]),
   .ll-einheit-zeilen > .ll-einheit-fahrzeuge {
