@@ -352,6 +352,12 @@ pub struct ModulFreigabe {
 ///
 /// `sichtbar` hängt bewusst NICHT am Admin: ein ausgeblendetes Modul steht auch für ihn in
 /// keiner Navigation (das bisherige Client-Verhalten), erreichbar bleibt es über `zugriff`.
+///
+/// Die Seite „Kräfte“ (`kraefteuebersicht`) öffnet auch mit dem Zugriff auf „Einheiten“
+/// (LLH-2689): Sie hat keine eigenen Daten, ihre Tafel ist seit LLH-2542 die Liste der Einheiten,
+/// und der Navigationseintrag „Einheiten“ führt dorthin. `sichtbar` bleibt die eigene Angabe:
+/// Ein ausgeblendetes oder nicht lesbares „Kräfte“ steht weiter in keiner Navigation, an seiner
+/// Stelle steht „Einheiten“.
 pub fn modul_freigabe<'a>(
     overrides: &HashMap<String, EinsatzModulOverride>,
     org_defaults: &HashMap<String, OrgModulVorgabe>,
@@ -360,7 +366,46 @@ pub fn modul_freigabe<'a>(
     einsatz_org_id: i64,
     person: impl Into<ModulPerson<'a>>,
 ) -> ModulFreigabe {
-    let ModulPerson { fuehrung, lesen } = person.into();
+    let person = person.into();
+    let eigene = eigene_modul_freigabe(
+        overrides,
+        org_defaults,
+        modul_key,
+        benutzer,
+        einsatz_org_id,
+        person,
+    );
+    if modul_key == KRAEFTE && !eigene.zugriff {
+        let einheiten = eigene_modul_freigabe(
+            overrides,
+            org_defaults,
+            EINHEITEN,
+            benutzer,
+            einsatz_org_id,
+            person,
+        );
+        return ModulFreigabe {
+            sichtbar: eigene.sichtbar,
+            zugriff: einheiten.zugriff,
+        };
+    }
+    eigene
+}
+
+/// Seite „Kräfte“, die auch mit dem Zugriff auf [`EINHEITEN`] öffnet ([`modul_freigabe`]).
+const KRAEFTE: &str = "kraefteuebersicht";
+const EINHEITEN: &str = "einheiten";
+
+/// [`modul_freigabe`] eines Moduls für sich, ohne die Kopplung von „Kräfte“ an „Einheiten“.
+fn eigene_modul_freigabe(
+    overrides: &HashMap<String, EinsatzModulOverride>,
+    org_defaults: &HashMap<String, OrgModulVorgabe>,
+    modul_key: &str,
+    benutzer: &Benutzer,
+    einsatz_org_id: i64,
+    person: ModulPerson<'_>,
+) -> ModulFreigabe {
+    let ModulPerson { fuehrung, lesen } = person;
     if !ist_ausblendbar(modul_key) {
         return ModulFreigabe {
             sichtbar: true,
@@ -2486,6 +2531,103 @@ mod tests {
         org.extend(org_defaults_mit("personen", Some("admin")));
         let aus = ausgeblendete_module_from(&overrides, &org);
         assert_eq!(aus, HashSet::from(["material", "erinnerungen"]));
+    }
+
+    // --- „Kräfte“ öffnet auch mit dem Zugriff auf „Einheiten“ (LLH-2689) ---
+
+    #[test]
+    fn kraefte_oeffnet_mit_einheiten_trotz_rollenschranke() {
+        let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let ov = overrides_mit(vec![override_nur_rolle("kraefteuebersicht", Some("admin"))]);
+        let f = |m: &str| {
+            modul_freigabe(
+                &ov,
+                &leere_org_defaults(),
+                m,
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None),
+            )
+        };
+        assert_eq!(f("kraefteuebersicht"), freigabe(true, true));
+        assert_eq!(f("einheiten"), freigabe(true, true));
+    }
+
+    #[test]
+    fn ausgeblendete_kraefte_oeffnen_mit_einheiten_bleiben_aber_unsichtbar() {
+        // Die Navigation zeigt dann „Einheiten“, die Tafel darf öffnen.
+        let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let ov = overrides_mit(vec![override_zeile("kraefteuebersicht", false, None)]);
+        assert_eq!(
+            modul_freigabe(
+                &ov,
+                &leere_org_defaults(),
+                "kraefteuebersicht",
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None)
+            ),
+            freigabe(false, true)
+        );
+    }
+
+    #[test]
+    fn kraefte_ohne_lesen_oeffnen_mit_einheiten() {
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let r = liest_ohne("kraefteuebersicht");
+        let person = ModulPerson {
+            fuehrung: false,
+            lesen: Some(&r),
+        };
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "kraefteuebersicht",
+                &b,
+                EINSATZ_ORG,
+                person
+            ),
+            freigabe(false, true)
+        );
+    }
+
+    #[test]
+    fn kraefte_bleiben_zu_wenn_auch_einheiten_zu_sind() {
+        let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let ov = overrides_mit(vec![
+            override_nur_rolle("kraefteuebersicht", Some("admin")),
+            override_zeile("einheiten", false, None),
+        ]);
+        assert_eq!(
+            modul_freigabe(
+                &ov,
+                &leere_org_defaults(),
+                "kraefteuebersicht",
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None)
+            ),
+            freigabe(true, false)
+        );
+    }
+
+    #[test]
+    fn einheiten_oeffnen_nicht_mit_kraefte() {
+        // Die Kopplung geht nur in eine Richtung: Einheiten tragen Daten, Kräfte nicht.
+        let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let ov = overrides_mit(vec![override_nur_rolle("einheiten", Some("admin"))]);
+        assert_eq!(
+            modul_freigabe(
+                &ov,
+                &leere_org_defaults(),
+                "einheiten",
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None)
+            ),
+            freigabe(true, false)
+        );
     }
 
     // --- Schritt 5: Lesen je Modul (LLH-2526) ---
