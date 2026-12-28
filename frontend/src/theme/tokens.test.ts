@@ -516,7 +516,8 @@ describe('Geerbte Textfarben auf Textrollen (LFH-652)', () => {
 /**
  * Die Füße, die antd selbst baut (LFH-653): Modal-Fuß, `modal.confirm` und `Popconfirm` trennen
  * ihre Knöpfe mit `marginXS` (4 / 4 / 8 px). Eine globale Regel in `index.css` setzt den zweiten
- * Knopf auf antds `padding` (12 / 20 / 24) — die Variable löst AM KNOPF auf, wo eine
+ * Knopf auf antds `padding` (12 / 20 / 24), Rückfrage und Blase tragen sie seit LLH-2667 als
+ * `gap` einer umbrechenden Reihe — die Variable löst am Fuß auf, wo eine
  * Komponenten-Überschreibung von `marginXS` nie ankam (D4 in
  * `openspec/changes/archive/2026-10-01-lfh-653-erfassung-handschuh-klappkopf-fuge/design.md`).
  * Quelltext statt Pixel: jsdom rechnet kein Layout, die Auflösung messen
@@ -529,20 +530,35 @@ describe('Fußfuge der antd-Füße (LFH-653)', () => {
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('eine Regel trifft alle drei Füße mit var(--ant-padding)', () => {
-    const regel = /([^{}]*)\{\s*margin-inline-start:\s*var\(--ant-padding\);\s*\}/.exec(css);
-    expect(regel, 'Regel mit margin-inline-start: var(--ant-padding)').not.toBeNull();
-    const selektoren = regel![1].split(',').map((s) => s.replace(/\s+/g, ' ').trim());
+  /** Selektoren der Regel, deren Rumpf genau `rumpf` ist (Leerraum egal). */
+  const regelMit = (rumpf: RegExp) => {
+    const regel = new RegExp(`([^{}]*)\\{\\s*${rumpf.source}\\s*\\}`).exec(css);
+    return regel?.[1].split(',').map((s) => s.replace(/\s+/g, ' ').trim()) ?? null;
+  };
+
+  it('der Modal-Fuß trennt mit var(--ant-padding) am Folgeknopf', () => {
     // `:root` hebt die Regel über antds `:where(…)`-Selektoren (Modal: vier Klassen), egal in
     // welcher Reihenfolge cssinjs und `index.css` im Dokument stehen.
-    expect(
-      selektoren.filter((s) => s.startsWith(':root ')),
-      'jeder mit :root',
-    ).toHaveLength(3);
-    expect(selektoren).toEqual([
+    expect(regelMit(/margin-inline-start:\s*var\(--ant-padding\);/)).toEqual([
       ':root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn',
-      ':root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn',
-      ':root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn',
+    ]);
+  });
+
+  // LLH-2667: Passen die Knöpfe nicht nebeneinander, brechen sie um. Eine Randfuge wirkt nur
+  // waagerecht; `gap` hält dieselbe Fuge auch zwischen den Zeilen.
+  it('Rückfrage und Blase sind umbrechende Reihen mit gap var(--ant-padding)', () => {
+    expect(
+      regelMit(
+        /display:\s*flex;\s*flex-wrap:\s*wrap;\s*justify-content:\s*flex-end;\s*gap:\s*var\(--ant-padding\);/,
+      ),
+    ).toEqual([
+      ':root .ant-modal-confirm .ant-modal-confirm-btns',
+      ':root .ant-popconfirm .ant-popconfirm-buttons',
+    ]);
+    // antds Randfuge (`marginXS`, an der Blase an JEDEM Knopf) fiele sonst zu `gap` hinzu.
+    expect(regelMit(/margin-inline-start:\s*0;/)).toEqual([
+      ':root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn',
+      ':root .ant-popconfirm .ant-popconfirm-buttons .ant-btn',
     ]);
   });
 });

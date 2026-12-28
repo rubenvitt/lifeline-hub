@@ -145,12 +145,31 @@ mark.lfh-fundstelle {
    trägt die `css-var-…`-Klasse des globalen Themes und setzt dort `--ant-margin-xs` zurück, eine
    Überschreibung an Blase oder Modal kam am Knopf nie an (gemessen 7 px). `--ant-padding` löst am
    Knopf in der gewählten Stufe auf. `:root` hebt die Regel über antds `:where(…)`-Selektoren
-   (Modal-Fuß: vier Klassen), unabhängig von der Reihenfolge im Dokument. Nachweis:
+   (Modal-Fuß: vier Klassen), unabhängig von der Reihenfolge im Dokument. Rückfrage und Blase
+   tragen dieselbe Fuge seit LLH-2667 als `gap` (Regel darunter). Nachweis:
    `theme/tokens.test.ts` (Quelltext), `e2e/dokumente.spec.ts` (Messung). */
-:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn,
-:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn,
-:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn {
+:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn {
   margin-inline-start: var(--ant-padding);
+}
+/* Rückfrage und Bestätigungsblase brechen ihre Knöpfe um, sobald sie nicht nebeneinander passen
+   („Verwerfen und neu laden“ / „Meine Änderung übernehmen“ in jeder Stufe, LLH-2667). antd setzt
+   sie als Inline-Knöpfe in eine Textzeile, die Fuge oben gilt nur waagerecht: umgebrochen lagen
+   sie ohne Abstand aufeinander. Als umbrechende Reihe mit `gap` trägt dieselbe Fuge in beide
+   Richtungen; nebeneinander bleibt das Bild gleich (rechtsbündig, Fuge `--ant-padding`). Der
+   Standardfuß von `<Modal>` bleibt bei der Randfuge: eigene Füße tragen dort auch anderes als
+   Knöpfe, eine Flex-Reihe schrumpfte sie. Die Blase gibt JEDEM Knopf `marginXS` vorn; die Fuge
+   trägt jetzt allein `gap`. Nachweis: `theme/tokens.test.ts` (Quelltext),
+   `e2e/dialogfuss-dichte.spec.ts` (Messung am Konfliktdialog), `e2e/dokumente.spec.ts` (Blase). */
+:root .ant-modal-confirm .ant-modal-confirm-btns,
+:root .ant-popconfirm .ant-popconfirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn,
+:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn {
+  margin-inline-start: 0;
 }
 
 /* Umrandeter Gefahrknopf auf seiner Statusfläche (LLH-2401, Feinentwurf A „Geschärft“): antd
