@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 24.12.2026 („Ich übernehme das“ läuft ab und ruft wieder, LLH-2662; Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `crates/lifeline-fachmodule/src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 28.12.2026 (Wahl des Einsatzrahmens und Schritt auf der neuen Kräfteseite, ADR-0196; „Ich übernehme das“ läuft ab und ruft wieder, LLH-2662; Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `crates/lifeline-fachmodule/src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -13,6 +13,8 @@ werden hier nicht wiederholt.
 | 6.2 | Anmeldung und Sitzung | `crates/lifeline-fachmodule/src/auth`, `frontend/src/auth`, `src-tauri` |
 | 6.3 | ETB-Eintrag schreiben, Live-Ereignis verteilen | `crates/lifeline-fachmodule/src/etb`, `crates/lifeline-fachmodule/src/live`, `frontend/src/live` |
 | 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `crates/lifeline-fachmodule/src/live` (`praesenz.rs`), `frontend/src/live` |
+| 6.3b | Einsatz öffnen: bisheriger oder neuer Rahmen | `frontend/src/einsatz` (`EinsatzRahmenWahl.tsx`), `frontend/src/lebenslinie/rahmen` |
+| 6.3c | Neue Kräfteseite: Schritt, Quittung, Zurücknehmen | `frontend/src/lebenslinie/kraefte`, `src/routes` |
 | 6.4 | Schreiben ohne Netz und Nachsenden | `frontend/src/offline`, `src/routes` |
 | 6.5 | Lagebild ohne Netz lesen | `frontend/src/offline`, `frontend/src/auth`, Service Worker |
 | 6.6 | Gerät koppeln und Funktionsansicht | `crates/lifeline-fachmodule/src/geraet`, `frontend/src/geraet` |
@@ -205,6 +207,77 @@ sequenceDiagram
 - Der Client hält ihn in `frontend/src/live/praesenz.ts`; `InlineAngabe` zeigt „Wird gerade
   bearbeitet von …“ an Stelle der Vermerkzeile. Herleitung:
   `docs/superpowers/specs/2026-11-19-errkrb6m-praesenzanzeige-design.md`.
+
+### 6.3b Einsatz öffnen: bisheriger oder neuer Rahmen
+
+Der neue Rahmen („Lebenslinie“,
+[ADR-0196](entscheidungen/ADR-0196-lebenslinie-gilt-im-eigenen-ordner.md)) gilt je
+Person und nur in Übungen. Gewählt wird einmal je Laden der Seite.
+
+```mermaid
+sequenceDiagram
+  participant W as frontend/src/einsatz/EinsatzRahmenWahl.tsx
+  participant C as Query-Cache (Liste, Lagebild)
+  participant BE as lifeline-hub
+  participant L as EinsatzLayout (bisher)
+  participant N as frontend/src/lebenslinie/rahmen (nachgeladen)
+  alt Schalter aus oder gekoppeltes Gerät
+    W->>L: sofort, ohne Abruf
+  else Schalter an
+    W->>C: vorgehaltener Einsatz
+    alt vorgehalten als echt
+      W->>L: sofort
+    else
+      W->>BE: GET /api/incidents/{id}
+      BE-->>W: Einsatzart
+      alt Übung
+        W->>N: import(), höchstens 10 s
+        Note over W,L: lädt er nicht: bisheriger Rahmen, Meldung an den Server
+      else echt
+        W->>L: bisheriger Rahmen
+      end
+    end
+  end
+```
+
+- Antwortet der Server nicht (ohne Netz, Fehlversuch an der Leitung, 3 s Schweigen), zählt auch eine
+  nur vorgehaltene Übung.
+- Die Wahl steht bis zum nächsten Laden, auch wenn sich Schalter oder Einsatzart ändern: Ein Wechsel
+  im Betrieb baute die Seite neu auf, und ein angefangener Text wäre fort.
+- Die Routen sind in beiden Rahmen dieselben. An den Routen der Kräfte und der einzelnen Einheit wählt
+  `frontend/src/pages/KraefteWeiche.tsx` die Seite; jede andere Seite läuft unverändert im neuen Rahmen.
+- Regeln: [`frontend/src/lebenslinie/AGENTS.md`](../../frontend/src/lebenslinie/AGENTS.md).
+
+### 6.3c Neue Kräfteseite: Schritt, Quittung, Zurücknehmen
+
+Am Beispiel des Fahrzeugstatus; Verschieben, Zuordnen und Entlassen laufen ebenso.
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant K as frontend/src/lebenslinie/kraefte
+  participant R as Rahmen (SchritteProvider)
+  participant BE as lifeline-hub (src/routes)
+  P->>K: S4 am Fahrzeug
+  K->>R: Sache belegt, ihre Tasten sind gesperrt
+  K->>BE: PATCH …/vehicles/{ef_id} mit dem gesehenen Stand (erwartet)
+  alt Stand noch derselbe
+    BE-->>K: neuer Stand und Beleg (status_ruecknahme)
+    K->>R: Quittung mit „Zurücknehmen“, 10 min
+    opt „Zurücknehmen“
+      P->>R: drücken, gleich auf welcher Seite
+      R->>BE: POST …/vehicles/{ef_id}/status/undo mit dem Beleg
+    end
+  else inzwischen geändert
+    BE-->>K: 409 veraltet
+    K-->>P: Rückfrage mit dem fremden Stand
+  end
+```
+
+- Quittung und Rückweg hält der Rahmen, nicht die Seite: Sie überstehen den Wechsel der Seite und
+  enden mit Neuladen, Abmelden und Verlassen des Einsatzes. Zurücknehmen gibt es nur, wo ein Aufruf
+  den ganzen Stand davor herstellt.
+- Ohne Netz ist auf der Seite alles gesperrt außer der Rückmeldung; sie geht den Weg aus 6.4.
 
 ## 6.4 Schreiben ohne Netz und Nachsenden
 
