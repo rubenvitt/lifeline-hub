@@ -3787,8 +3787,34 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
         .layer(axum::Extension(router_platz.clone()))
         .with_state(state);
-    let _ = router_platz.0.set(router.clone());
-    router
+    // Der Platz hält den Router schwach (kein Kreis über die Extension, LLH-2701). Stark hält ihn
+    // nur der zurückgegebene äußere Router, der jede Anfrage unverändert an ihn weiterreicht: Fällt
+    // der letzte Klon, wird der innere Router samt `AppState` frei.
+    let router = Arc::new(router);
+    let _ = router_platz.0.set(Arc::downgrade(&router));
+    Router::new().fallback_service(GeteilterRouter(router))
+}
+
+/// Ein Router hinter `Arc`, als Dienst für [`build_router_mit`]: Klone teilen ihn, statt ihn zu
+/// kopieren, damit der schwache Verweis im `RouterPlatz` so lange trägt wie der Server.
+#[derive(Clone)]
+struct GeteilterRouter(Arc<Router>);
+
+impl tower::Service<axum::extract::Request> for GeteilterRouter {
+    type Response = axum::response::Response;
+    type Error = std::convert::Infallible;
+    type Future = <Router as tower::Service<axum::extract::Request>>::Future;
+
+    fn poll_ready(
+        &mut self,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), Self::Error>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, anfrage: axum::extract::Request) -> Self::Future {
+        tower::Service::call(&mut Router::clone(&self.0), anfrage)
+    }
 }
 
 /// Ab dieser Größe (Bytes) wird eine JSON-Antwort komprimiert (LFH-940); darunter kostet das
@@ -4086,6 +4112,27 @@ mod tests {
         let pfad = format!("/api/v1/intake{schluessel}/alarm");
         let verklebt = pfad_fuer_protokoll(&pfad);
         assert!(!verklebt.contains(&schluessel[7..]), "{verklebt}");
+    }
+
+    /// LLH-2701: Ein gebauter Router wird mit seinem letzten Klon frei, samt `AppState`. Bis dahin
+    /// hielt der `RouterPlatz` ihn über die Extension im Kreis, und jeder Integrationstest behielt
+    /// seinen Zustand (rund 10 MB, `buendel_einsatz` wuchs auf 12,6 GB).
+    #[tokio::test]
+    async fn router_wird_mit_dem_letzten_klon_frei() {
+        let pool = crate::db::test_pool().await;
+        let mut state = einwurf_test_state(pool);
+        let fortschritt = crate::karte::download::neue_fortschritt_map();
+        let zeuge = Arc::downgrade(&fortschritt);
+        state.download_fortschritt = fortschritt;
+        let app = build_router(state);
+        let klon = app.clone();
+        drop(app);
+        assert!(zeuge.upgrade().is_some(), "ein Klon hält den Zustand noch");
+        drop(klon);
+        assert!(
+            zeuge.upgrade().is_none(),
+            "der Router hält seinen Zustand über das Ende hinaus (Kreis über RouterPlatz?)"
+        );
     }
 
     /// Der `AppState` für Tests, die den ganzen Router brauchen.

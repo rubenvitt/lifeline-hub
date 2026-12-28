@@ -22,7 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use serde_json::{json, Value};
 use sqlx::{SqliteConnection, SqlitePool};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, Weak};
 use tower::ServiceExt;
 
 /// Ziel eines Verweises in Pfad oder Body eines Antrags.
@@ -383,12 +383,17 @@ pub use crate::auth::session::AntragAkteur;
 
 /// Platz für den fertigen Router, an jeder Anfrage als Extension (D11): Der Führer führt Anträge
 /// über ihn aus. Gesetzt in `app::build_router_mit`, sobald der Router steht.
+///
+/// Der Platz hält den Router nur schwach (LLH-2701): Der Router trägt den Platz als Extension,
+/// ein starker Verweis zurück wäre ein Kreis. Dann würde kein Router je frei, mit ihm sein
+/// `AppState` samt Pool und Datenbank (in den Integrationstests rund 10 MB je Test). Stark hält
+/// ihn der Router, den `build_router_mit` zurückgibt.
 #[derive(Debug, Clone, Default)]
-pub struct RouterPlatz(pub Arc<OnceLock<Router>>);
+pub struct RouterPlatz(pub Arc<OnceLock<Weak<Router>>>);
 
 impl RouterPlatz {
     pub fn router(&self) -> Option<Router> {
-        self.0.get().cloned()
+        self.0.get().and_then(Weak::upgrade).map(|r| (*r).clone())
     }
 }
 
