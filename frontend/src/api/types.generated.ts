@@ -2789,7 +2789,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status" | "zeichen_begriff";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status" | "zeichen_begriff" | "uebung_drehbuch";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -2916,6 +2916,47 @@ export interface components {
         /** @description Vorformulierter Text eines Abschnitts (LLH-2308). Wire englisch. */
         DraftResponse: {
             text: string;
+        };
+        /** @description Ein Drehbuch, Dateiformat Version 1. Feldreihenfolge = Reihenfolge in der Datei. */
+        Drehbuch: {
+            /** @description Fehlt sie in einer Datei, ist sie leer; ausgegeben wird sie immer. */
+            cast: components["schemas"]["Rolle"][];
+            description?: string | null;
+            /** @description Immer [`FORMAT`]. */
+            format: string;
+            injects: components["schemas"]["Einlage"][];
+            /**
+             * Format: int64
+             * @description Startwert für den Zufall der gespielten Stellen; fehlt er, setzt das Speichern einen.
+             */
+            seed?: number | null;
+            title: string;
+            /**
+             * Format: int32
+             * @description Immer [`VERSION`].
+             */
+            version: number;
+        };
+        /** @description Übersicht eines Drehbuchs ohne Einlagen: Liste in den Stammdaten und Auswahl beim Vorbereiten. */
+        DrehbuchKopf: {
+            cast: components["schemas"]["DrehbuchRolleKopf"][];
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit der letzten Einlage in Millisekunden.
+             */
+            duration_ms: number;
+            /** Format: int64 */
+            id: number;
+            /** @description Zahl der Einlagen. */
+            inject_count: number;
+            title: string;
+        };
+        /** @description Eine Rolle in der Übersicht eines Drehbuchs. */
+        DrehbuchRolleKopf: {
+            kind: components["schemas"]["Rollenart"];
+            role: string;
+            suggest?: string | null;
         };
         DroneSourceUpdate: {
             lagemonitor: boolean;
@@ -3285,6 +3326,32 @@ export interface components {
          * @enum {string}
          */
         EinheitenSystem: "metrisch" | "imperial";
+        /** @description Eine Einlage. */
+        Einlage: {
+            /**
+             * Format: int64
+             * @description Übungszeit in Millisekunden ab Start.
+             */
+            at_ms: number;
+            channel: components["schemas"]["Einlageweg"];
+            expect?: components["schemas"]["Reaktion"][];
+            expect_note?: string | null;
+            from: components["schemas"]["EinlageAbsender"];
+            /** @description Regie-Notiz, nie für Übende. */
+            note?: string | null;
+            text: string;
+            to?: string | null;
+        };
+        /** @description Absender einer Einlage: eine Rolle der Besetzung oder ein freier Name ohne Stelle. */
+        EinlageAbsender: {
+            name?: string | null;
+            role?: string | null;
+        };
+        /**
+         * @description Weg einer Einlage (LLH-2716).
+         * @enum {string}
+         */
+        Einlageweg: "funk" | "telefon" | "melder" | "fax" | "digital";
         /**
          * @description Antwort von `POST /api/users/{id}/one-time-password` (LFH-1121): das erzeugte Einmalpasswort,
          *     genau dieses eine Mal.
@@ -4690,10 +4757,23 @@ export interface components {
          * @enum {string}
          */
         EventType: "einsatz.created" | "einsatz.updated" | "einsatz.closed" | "lage.changed";
+        /** @description Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist. */
+        ExerciseCast: {
+            cast: components["schemas"]["RollenZuordnung"][];
+        };
         /** @description Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts. */
         ExerciseJump: {
             /** Format: int64 */
             exercise_time_ms: number;
+        };
+        /**
+         * @description Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
+         *     Rollen zu den Stellen des Einsatzes. Ohne Body eine Übung ohne Drehbuch.
+         */
+        ExercisePrepare: {
+            cast?: components["schemas"]["RollenZuordnung"][];
+            /** Format: int64 */
+            script_id: number;
         };
         /** @description Eine externe Stelle des Katalogs. */
         ExterneStelle: {
@@ -5430,6 +5510,12 @@ export interface components {
          * @enum {string}
          */
         Geschlecht: "maennlich" | "weiblich" | "divers" | "unbekannt";
+        /** @description Ein Drehbuch mit seiner id, wie es der Editor liest und schreibt. */
+        GespeichertesDrehbuch: {
+            /** Format: int64 */
+            id: number;
+            script: components["schemas"]["Drehbuch"];
+        };
         /** @description Antwort auf das Anlegen einer Gruppe. */
         GruppeAngelegt: {
             /** Format: int64 */
@@ -9875,6 +9961,11 @@ export interface components {
          * @enum {string}
          */
         Raeumungszustand: "angeordnet" | "laeuft" | "geraeumt" | "aufgehoben";
+        /**
+         * @description Erwartete Reaktion der Übenden auf eine Einlage (LLH-2716); Teil 10 prüft sie.
+         * @enum {string}
+         */
+        Reaktion: "etb" | "meldung" | "auftrag" | "nachforderung" | "lagekarte";
         /** @description Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse. */
         RecipientBody: {
             /** Format: int64 */
@@ -10012,6 +10103,33 @@ export interface components {
          * @enum {string}
          */
         RichtwertHerkunft: "basis" | "org" | "einsatz";
+        /** @description Eine Rolle der Besetzung. */
+        Rolle: {
+            kind: components["schemas"]["Rollenart"];
+            /** @description Werte des Ablaufmodells; dieser Teil trägt sie unverändert (Teile 5–7 legen sie fest). */
+            model?: Record<string, never>;
+            /** @description Name im Drehbuch („UHS 1“), eindeutig im Drehbuch. */
+            role: string;
+            /** @description Name der Stelle, die beim Zuordnen vorgeschlagen wird. */
+            suggest?: string | null;
+        };
+        /**
+         * @description Zuordnung einer Rolle des Drehbuchs zu einer Stelle des Einsatzes: UHS-Rollen nennen
+         *     `uhs_id`, Einheiten-Rollen `unit_id`, die Leitstelle keine.
+         */
+        RollenZuordnung: {
+            role: string;
+            /** Format: int64 */
+            uhs_id?: number | null;
+            /** Format: int64 */
+            unit_id?: number | null;
+        };
+        /**
+         * @description Art einer Stelle der Besetzung (LLH-2716): die ersten gespielten Stellen des Epics. UHS und
+         *     Einheit werden beim Vorbereiten einer Stelle des Einsatzes zugeordnet, die Leitstelle nicht.
+         * @enum {string}
+         */
+        Rollenart: "uhs" | "einheit" | "leitstelle";
         /**
          * @description Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt
          *     (LLH-2277): ab dem Eintreffen läuft die Rückmeldefrist wie ab einer Rückmeldung. Vor dem
@@ -10684,7 +10802,7 @@ export interface components {
          *     eine ältere Instanz eine neue Art überspringen kann (D2).
          * @enum {string}
          */
-        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert" | "zeichen_begriff";
+        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert" | "zeichen_begriff" | "uebung_drehbuch";
         /**
          * @description Art eines Stammdatensatzes. Wire == `as_str()`.
          * @enum {string}
@@ -11253,6 +11371,28 @@ export interface components {
              */
             running_since?: string | null;
             state: components["schemas"]["UebungZustand"];
+        };
+        /** @description Drehbuch und Besetzung der offenen Übung, für die, die sie leiten. */
+        UebungBesetzung: {
+            cast: components["schemas"]["UebungRolle"][];
+            /** Format: int64 */
+            inject_count: number;
+            /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
+            script_title?: string | null;
+        };
+        /** @description Eine Rolle der Übung mit ihrer Stelle. */
+        UebungRolle: {
+            kind: components["schemas"]["Rollenart"];
+            /** Format: int64 */
+            nr: number;
+            role: string;
+            /**
+             * Format: int64
+             * @description Zugeordnete UHS; fehlt bei UHS-Rollen, wenn die UHS inzwischen entfallen ist.
+             */
+            uhs_id?: number | null;
+            /** Format: int64 */
+            unit_id?: number | null;
         };
         /**
          * @description Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung

@@ -1076,6 +1076,11 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   ruft danach `kopf_geaendert`. Ein neuer Weg, der die Übung ändert, ebenso.
 - **Artwechsel weg von Übung (`patche_kopf`) und Abschluss beenden die offene Übung in derselben
   Transaktion.** Ein neuer Weg, der die Einsatzart ändert oder den Einsatz schließt, auch.
+- **Drehbuch (LLH-2716): eine Quelle für das Dokument.** Format, Grenzen und kanonische Form
+  liegen allein in `uebung::drehbuch::format` (`einlesen`, `datei()`); Routen, Demo-Import und
+  Verteilung gehen durch sie, damit eine ausgelesene Datei bytegleich wieder einliest. Die Übung
+  trägt eine Abschrift (`uebung.drehbuch`, `uebung_rolle`, `uebung_einlage`), keinen Verweis auf
+  die Stammdatenzeile: deren IDs unterscheiden sich zwischen gekoppelten Instanzen.
 - **Recht `incident:exercise` („Übung leiten“, Stand 4).** Geräte bekommen es nie
   (`geraet::rechte`); eine gespielte Stelle ist eine Gerätekopplung und schreibt nur über die Routen
   ihrer Funktionsansicht.

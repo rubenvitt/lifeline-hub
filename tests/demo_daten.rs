@@ -593,8 +593,9 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
-    // Neun Arten plus der Zeichenbegriff (LLH-2579), den die Lage einer frischen Org anlegt.
-    assert_eq!(je_art.len(), 10, "{importiert}");
+    // Neun Arten plus der Zeichenbegriff (LLH-2579) und das Beispiel-Drehbuch (LLH-2716), die
+    // die Lage einer frischen Org anlegt.
+    assert_eq!(je_art.len(), 11, "{importiert}");
     for zeile in je_art {
         // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
         let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
@@ -1448,6 +1449,20 @@ async fn nachbar_mit_stammdaten(app: &axum::Router, admin: &str) {
             "name": "Gerätewagen Sanität",
             "suchwoerter": [],
             "zeichen_spec": r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"bodyVariant":"plain-wheel-pair","kind":"vehicle-land","organization":"hilfsorganisation"}}"#,
+        })
+        .to_string(),
+    )
+    .await;
+    // LLH-2716: das Beispiel-Drehbuch der Übungslage gibt es schon (gleicher Titel); der Import
+    // benutzt es unverändert mit und lässt es beim Entfernen stehen.
+    post(
+        "/api/exercise-scripts".into(),
+        serde_json::json!({
+            "format": "lifeline-hub/drehbuch",
+            "version": 1,
+            "title": "Starkregen Musterstadt – Abend der Pegelspitze",
+            "cast": [{ "role": "Leitstelle", "kind": "leitstelle" }],
+            "injects": [],
         })
         .to_string(),
     )

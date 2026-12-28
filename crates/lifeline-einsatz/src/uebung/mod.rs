@@ -6,6 +6,8 @@
 //! [`check_uebungseinsatz`] baut; so ist die Sperre auf die Einsatzart Übung im Typ festgehalten.
 //! Einzige Ausnahme ist [`repo::beenden`]: Beenden geht immer.
 
+pub mod besetzung;
+pub mod drehbuch;
 pub mod repo;
 
 use chrono::{DateTime, NaiveDateTime, Utc};

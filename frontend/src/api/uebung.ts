@@ -1,5 +1,5 @@
 import { apiSend } from './client';
-import type { UebungAnzeige } from './types';
+import type { UebungAnzeige, Zuordnung } from './types';
 
 /**
  * Übung und Übungsuhr steuern (LLH-2715, ADR-0205): nur mit „Übung leiten“ und nur in Übungen.
@@ -8,8 +8,13 @@ import type { UebungAnzeige } from './types';
  */
 const path = (einsatzId: number, schritt = '') => `/api/incidents/${einsatzId}/exercise${schritt}`;
 
-export function bereiteUebungVor(einsatzId: number): Promise<UebungAnzeige> {
-  return apiSend<UebungAnzeige>(path(einsatzId), 'POST');
+/** Bereitet die Übung vor, auf Wunsch mit einem Drehbuch und der Zuordnung seiner Rollen
+ *  (LLH-2716); die Übung bekommt eine Abschrift des Drehbuchs. */
+export function bereiteUebungVor(
+  einsatzId: number,
+  drehbuch?: { script_id: number; cast: Zuordnung[] },
+): Promise<UebungAnzeige> {
+  return apiSend<UebungAnzeige>(path(einsatzId), 'POST', drehbuch);
 }
 
 export function starteUebung(einsatzId: number): Promise<UebungAnzeige> {

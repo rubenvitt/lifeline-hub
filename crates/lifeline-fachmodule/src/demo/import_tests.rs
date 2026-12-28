@@ -738,6 +738,7 @@ async fn import_legt_den_uebungseinsatz_samt_kopf_und_bericht_an() {
             zeile(DemoStammdatenArt::Qualifikation, 5),
             zeile(DemoStammdatenArt::Einheitenstatus, 2),
             zeile(DemoStammdatenArt::ZeichenBegriff, 1),
+            zeile(DemoStammdatenArt::UebungDrehbuch, 1),
         ],
     };
     assert_eq!(erg.bericht, erwartet);

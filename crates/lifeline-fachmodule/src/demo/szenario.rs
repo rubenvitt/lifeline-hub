@@ -600,6 +600,10 @@ pub struct Szenario {
     pub einheitenstatus: &'static [EinheitenstatusVorlage],
     /// Eigene Zeichenbegriffe, die die Lage mitbringt (LLH-2579); leer = keine.
     pub zeichen_begriffe: &'static [ZeichenBegriffVorlage],
+    /// Beispiel-Drehbuch für den Trainingsmodus (LLH-2716) als Datei im Format
+    /// `lifeline-hub/drehbuch`; der Import liest es über denselben Prüfweg wie jede Datei.
+    /// Nicht zu verwechseln mit [`Szenario::drehbuch`], dem Ablauf des Demo-Einsatzes.
+    pub uebung_drehbuch: Option<&'static str>,
     /// `None`: die Lage bringt kein Schichtmodell mit, und der Demo-Einsatz bekommt keins.
     pub schichtmodell: Option<SchichtmodellVorlage>,
     /// Demo-Planung ohne Einsatz (LLH-1585); `None`: die Lage bringt keine mit.
@@ -2627,6 +2631,7 @@ pub const STARKREGEN: Szenario = Szenario {
     qualifikationen: &QUALIFIKATIONEN,
     einheitenstatus: &EINHEITENSTATUS,
     zeichen_begriffe: &ZEICHEN_BEGRIFFE,
+    uebung_drehbuch: Some(include_str!("drehbuch_starkregen.json")),
     schichtmodell: Some(SchichtmodellVorlage {
         bezeichnung: SCHICHTMODELL_BEZEICHNUNG,
         werte: schichtmodell,

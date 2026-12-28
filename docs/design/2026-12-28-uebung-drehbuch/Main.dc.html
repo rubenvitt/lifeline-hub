@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stammdaten › Drehbücher</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4d94d6;text-decoration:none}a:hover{color:#7db3e8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 640px; box-sizing: border-box; background: #08090b; font-family: Archivo, system-ui, sans-serif; color: #e8ebee; padding: 24px">
+<div style="max-width: 1232px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Stammdaten</span><h1 style="margin: 0; font-size: 16px; font-weight: 600">Stammdaten</h1></div>
+<nav aria-label="Stammdaten" style="display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid #22262b">
+<span style="padding: 8px 12px; font-size: 14px; color: #9fa7b0">Fahrzeuge</span><span style="padding: 8px 12px; font-size: 14px; color: #9fa7b0">Personal</span><span style="padding: 8px 12px; font-size: 14px; color: #9fa7b0">Einheiten-Vorlagen</span><span style="padding: 8px 12px; font-size: 14px; color: #9fa7b0">Zeichenbegriffe</span><span style="padding: 8px 12px; font-size: 14px; color: #e8ebee; font-weight: 600; border-bottom: 3px solid #4d94d6">Drehbücher</span>
+</nav>
+<section style="background: #151719; border: 1px solid #2e343a">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #22262b">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Drehbücher</h2><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #9fa7b0">3</span></div>
+<div style="display: flex; gap: 8px"><button type="button" style="height: 30px; padding: 0 14px; background: #2a2e33; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600; border-radius: 0">Einlesen</button><a href="Editor.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 14px; background: #4d94d6; color: #08090b; border: 0; font-size: 14px; font-weight: 600; border-radius: 0">Neues Drehbuch</a></div>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 760px">
+<thead><tr>
+<th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Titel</th>
+<th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Besetzung</th>
+<th style="text-align: right; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Einlagen</th>
+<th style="text-align: right; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Dauer</th>
+<th style="padding: 8px 12px"><span style="position: absolute; left: -9999px">Aktionen</span></th>
+</tr></thead>
+<tbody><tr style="border-top: 1px solid #22262b">
+<td style="padding: 10px 12px; font-size: 14px"><a href="Editor.dc.html" style="color: #e8ebee; font-weight: 600">Sanitätsdienst Stadtfest – Nachmittag auf der Festmeile</a></td>
+<td style="padding: 10px 12px; font-size: 13px; color: #9fa7b0">UHS · 2 Einheiten · Leitstelle</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">12</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">58:00</td>
+<td style="padding: 6px 12px; text-align: right; white-space: nowrap"><button type="button" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Auslesen</button><a href="Editor.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a><button type="button" aria-label="Löschen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Löschen</button></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 10px 12px; font-size: 14px"><a href="Editor.dc.html" style="color: #e8ebee; font-weight: 600">Starkregen Musterstadt – Abend der Pegelspitze</a></td>
+<td style="padding: 10px 12px; font-size: 13px; color: #9fa7b0">3 Einheiten · Leitstelle</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">13</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">1:12:00</td>
+<td style="padding: 6px 12px; text-align: right; white-space: nowrap"><button type="button" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Auslesen</button><a href="Editor.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a><button type="button" aria-label="Löschen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Löschen</button></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 10px 12px; font-size: 14px"><a href="Editor.dc.html" style="color: #e8ebee; font-weight: 600">Funkübung Bereitschaft</a></td>
+<td style="padding: 10px 12px; font-size: 13px; color: #9fa7b0">2 Einheiten</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">6</td>
+<td style="padding: 10px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums">25:00</td>
+<td style="padding: 6px 12px; text-align: right; white-space: nowrap"><button type="button" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Auslesen</button><a href="Editor.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a><button type="button" aria-label="Löschen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Löschen</button></td>
+</tr></tbody>
+</table>
+</div>
+</section>
+<div role="alertdialog" aria-label="Titel vergeben" style="align-self: flex-start; width: 520px; max-width: 100%; background: #1f2123; border: 1px solid #2e343a; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Beim Einlesen: Titel schon vergeben</span>
+<div style="font-size: 14px">„Starkregen Musterstadt – Abend der Pegelspitze“ gibt es schon.</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">Titel<input value="Starkregen Musterstadt – Abend der Pegelspitze (2)" style="height: 30px; box-sizing: border-box; padding: 0 10px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></label>
+<div style="display: flex; justify-content: flex-end; gap: 8px"><button type="button" style="height: 30px; padding: 0 14px; background: #2a2e33; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600; border-radius: 0">Abbrechen</button><button type="button" style="height: 30px; padding: 0 14px; background: #4d94d6; color: #08090b; border: 0; font-size: 14px; font-weight: 600; border-radius: 0">Einlesen</button></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

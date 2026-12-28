@@ -67,6 +67,7 @@ wire_enum! {
         ExterneStelle => "externe_stelle",
         UnterkunftRichtwert => "unterkunft_richtwert",
         ZeichenBegriff => "zeichen_begriff",
+        UebungDrehbuch => "uebung_drehbuch",
     }
 }
 

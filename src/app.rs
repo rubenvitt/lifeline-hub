@@ -656,6 +656,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/end",
             post(routes::uebung::beenden),
         )
+        // LLH-2716: Drehbuch wählen und Rollen zuordnen.
+        .route(
+            "/api/incidents/{id}/exercise/scripts",
+            get(routes::uebung::drehbuecher),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/cast",
+            get(routes::uebung::besetzung_lesen).put(routes::uebung::besetzung_aendern),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",
@@ -3268,6 +3277,21 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/symbol-terms/{id}",
             put(routes::zeichen_begriff::ersetzen).delete(routes::zeichen_begriff::loeschen),
+        )
+        // Drehbücher des Trainingsmodus (LLH-2716); Admin und Führungskraft.
+        .route(
+            "/api/exercise-scripts",
+            get(routes::uebung_drehbuch::liste).post(routes::uebung_drehbuch::anlegen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}",
+            get(routes::uebung_drehbuch::laden)
+                .put(routes::uebung_drehbuch::ersetzen)
+                .delete(routes::uebung_drehbuch::loeschen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}/file",
+            get(routes::uebung_drehbuch::datei),
         )
         .route("/api/qualifications", get(routes::qualifikation::liste))
         .route("/api/qualifications", post(routes::qualifikation::anlegen))
