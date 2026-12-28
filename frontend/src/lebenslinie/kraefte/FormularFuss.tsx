@@ -2,6 +2,7 @@ import { use, useRef, type ReactNode, type RefObject } from 'react';
 import { Taste } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { useUmstaende } from '../rahmen/useUmstaende';
+import { AkteTeil } from './AkteTeil';
 import { ENDGUELTIG } from './zuordnen';
 
 /** So viele Zeichen passen am schmalsten Schirm in eine Zeile neben dem Rand. */
@@ -45,6 +46,24 @@ export function useIsFussKnapp(): boolean {
   return isHandy || hand === 'handschuh';
 }
 
+/**
+ * Alle Folgen als Teil des Formulars, solange der Fuß sie kürzt; „Ansehen“ führt zuletzt hierher. Steht
+ * am Ende der Felder, damit es keines verschiebt.
+ */
+export function FormularFolgen({ titel, saetze }: { titel: string; saetze: readonly string[] }) {
+  return (
+    <div tabIndex={-1} data-folgen="">
+      <AkteTeil titel={titel}>
+        {saetze.map((satz) => (
+          <p key={satz} className="ll-akte-satz">
+            {satz}
+          </p>
+        ))}
+      </AkteTeil>
+    </div>
+  );
+}
+
 interface FormularFussProps {
   /** Umschließt die Felder und `FormularMeldung`. */
   flaeche: RefObject<HTMLElement | null>;
@@ -52,7 +71,8 @@ interface FormularFussProps {
   meldung?: string | null;
   /**
    * Was der Druck auf die Haupttaste bewirkt, zuletzt `ENDGUELTIG`. Fehlt nur, solange sie nicht senden
-   * kann.
+   * kann. Neben einer Meldung kürzt der Fuß sie, wo er knapp ist (`useIsFussKnapp`): Dann gehört sie mit
+   * `FormularFolgen` ins Formular.
    */
   folge: string | null;
   /** Mehr Folgen, als im Fuß Platz haben, stehen im Formular: „Ansehen“ führt hin. */

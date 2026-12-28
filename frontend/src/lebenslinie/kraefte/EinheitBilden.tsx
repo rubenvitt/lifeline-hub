@@ -56,6 +56,7 @@ import {
   type BildenZeile,
 } from './bildenKern';
 import {
+  FormularFolgen,
   FormularFuss,
   FormularMeldung,
   kurzText,
@@ -539,6 +540,7 @@ export function EinheitBilden({
             onUebernehmen={() => void submit()}
             laeuft={laeuft}
             fehler={nameFehler}
+            grundImFuss={meldung === nameFehler}
             hinweis={isNameVergeben(name, einheiten) ? `${id}-name` : undefined}
           />
           {isNameVergeben(name, einheiten) && (
@@ -749,17 +751,7 @@ export function EinheitBilden({
             )}
           </>
         )}
-        {hatMehrFolgen && (
-          <div tabIndex={-1} data-folgen="">
-            <AkteTeil titel="Was sich mit ändert">
-              {folgen.map((satz) => (
-                <p key={satz} className="ll-akte-satz">
-                  {satz}
-                </p>
-              ))}
-            </AkteTeil>
-          </div>
-        )}
+        {hatMehrFolgen && <FormularFolgen titel="Was sich mit ändert" saetze={folgen} />}
         {/* Beides legt die Vorlage fest. Es ist nur Auskunft und steht der Wahl nicht im Weg. */}
         {vorlageId !== null && (
           <>

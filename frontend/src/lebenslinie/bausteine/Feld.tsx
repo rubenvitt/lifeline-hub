@@ -23,6 +23,8 @@ interface FeldProps {
   laeuft?: boolean;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
+  /** Der Fuß der Akte nennt gerade denselben Grund: Fehlt dort der Platz, genügt er hier (`Akte.css`). */
+  grundImFuss?: boolean;
   /** Was hineinpasst, solange nichts darin steht. Es ersetzt nie das Etikett. */
   beispiel?: string;
   /** `id` eines Satzes, der dazu dasteht. Das Vorlesen nennt ihn mit dem Feld. */
@@ -43,6 +45,7 @@ export function Feld({
   grundDaneben,
   laeuft,
   fehler,
+  grundImFuss,
   beispiel,
   hinweis,
   mehrzeilig = false,
@@ -61,6 +64,7 @@ export function Feld({
     placeholder: beispiel,
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
+    'data-grund-im-fuss': fehler && grundImFuss ? '' : undefined,
     'aria-describedby':
       [grund && `${id}-grund`, hinweis, fehler && `${id}-fehler`].filter(Boolean).join(' ') ||
       undefined,

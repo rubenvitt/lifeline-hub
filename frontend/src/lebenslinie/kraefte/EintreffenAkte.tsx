@@ -39,7 +39,13 @@ import {
   Zustandszeile,
 } from '../bausteine';
 import { eintreffenFolge } from './folge';
-import { FormularFuss, FormularMeldung, kurzText } from './FormularFuss';
+import {
+  FormularFolgen,
+  FormularFuss,
+  FormularMeldung,
+  kurzText,
+  useIsFussKnapp,
+} from './FormularFuss';
 import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
@@ -115,6 +121,7 @@ function EintreffenFormular({
   const jetzt = dayjs(useMinutenTakt());
   const { kontext, isBereit } = useEintreffenKontext(einsatzId, true);
   const { quellen } = useMaterialOrtKontext(einsatzId, true).kontext;
+  const isFussKnapp = useIsFussKnapp();
 
   const [getippt, setGetippt] = useState<Getippt>({});
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
@@ -190,6 +197,14 @@ function EintreffenFormular({
   /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
   const isWartend = laeuft || isUnterwegs;
   const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
+  const meldung = ablehnung ? kurzText(ablehnung) : fehlt?.grund;
+  const folge = isBereit
+    ? `${eintreffenFolge({
+        als: werte.als,
+        einheiten: einheiten.length,
+        zeit: zeitKurz(jetzt, konventionen, jetzt),
+      })}. ${ENDGUELTIG}`
+    : null;
   const kopf = [
     n.bezeichnung?.trim(),
     n.eintreffen_erwartet_at && `erwartet ${zeitKurz(n.eintreffen_erwartet_at, konventionen)}`,
@@ -199,19 +214,7 @@ function EintreffenFormular({
       titel={titelVon(n)}
       kopf={kopf.join(', ')}
       fuss={
-        <FormularFuss
-          flaeche={flaeche}
-          meldung={ablehnung ? kurzText(ablehnung) : fehlt?.grund}
-          folge={
-            isBereit
-              ? `${eintreffenFolge({
-                  als: werte.als,
-                  einheiten: einheiten.length,
-                  zeit: zeitKurz(jetzt, konventionen, jetzt),
-                })}. ${ENDGUELTIG}`
-              : null
-          }
-        >
+        <FormularFuss flaeche={flaeche} meldung={meldung} folge={folge}>
           <Taste
             haupt
             gesperrt={
@@ -251,6 +254,7 @@ function EintreffenFormular({
                 onUebernehmen={() => void submit()}
                 laeuft={laeuft}
                 fehler={fehlt?.feld === 'einheiten' ? fehlt.grund : undefined}
+                grundImFuss={meldung === fehlt?.grund}
               />
               {verknuepft.length > 0 && (
                 <p className="ll-akte-satz">
@@ -295,6 +299,7 @@ function EintreffenFormular({
                   onUebernehmen={() => void submit()}
                   laeuft={laeuft}
                   fehler={fehlt?.feld === 'menge' ? fehlt.grund : undefined}
+                  grundImFuss={meldung === fehlt?.grund}
                 />
               )}
               <Auswahl
@@ -306,6 +311,9 @@ function EintreffenFormular({
                 onWahl={(ort) => change({ ort })}
               />
             </>
+          )}
+          {isFussKnapp && meldung && folge && (
+            <FormularFolgen titel="Was daraus wird" saetze={[folge]} />
           )}
         </div>
       )}

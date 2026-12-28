@@ -192,11 +192,12 @@
   padding-block-start: var(--ll-fuss-unten);
 }
 
-/* Mit Handschuh und Alarm reicht auch das nicht. Der Grund steht dann schon über dem Fuß, am Feld, in dem
-   jemand tippt; „Ansehen“ und die Folge bleiben. */
+/* Mit Handschuh und Alarm reicht auch das nicht. Nennt der Fuß nur den Grund des Felds, in dem jemand
+   tippt, steht er dort schon; „Ansehen“ und die Folge bleiben. Sagt er anderes, bleibt es auch. */
 .ll[data-hand='handschuh']
   [data-tastatur='eng']
-  .ll-akte[data-handy]:has(> .ll-akte-inhalt [aria-invalid='true']:focus)
+  .ll-akte[data-handy]:has(> .ll-akte-inhalt [data-grund-im-fuss]:focus)
+  > .ll-akte-fuss
   .ll-akte-ablehnung {
   display: none;
 }

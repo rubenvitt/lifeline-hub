@@ -136,6 +136,7 @@ describe('Ohne Vorlage', () => {
     await bildeJetzt();
     expect(await nameFeld()).toBeInvalid();
     expect(await nameFeld()).toHaveFocus();
+    expect(await nameFeld()).toHaveAttribute('data-grund-im-fuss');
     expect(gebildete()).toEqual([]);
   });
 
@@ -499,6 +500,7 @@ describe('Lehnt der Server ab', () => {
     expect(await fuss()).toHaveTextContent('Nichts gebildet: 2 Gründe');
     await ansehen();
     expect(await nameFeld()).toHaveFocus();
+    expect(await nameFeld()).not.toHaveAttribute('data-grund-im-fuss');
     await ansehen();
     expect(await kasten('83-1')).toHaveFocus();
   });

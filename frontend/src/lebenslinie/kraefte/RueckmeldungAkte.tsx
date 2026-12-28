@@ -33,7 +33,13 @@ import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwe
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { rueckmeldungFolge, zitatText } from './folge';
-import { FormularFuss, FormularMeldung, kurzText } from './FormularFuss';
+import {
+  FormularFolgen,
+  FormularFuss,
+  FormularMeldung,
+  kurzText,
+  useIsFussKnapp,
+} from './FormularFuss';
 import { unbekanntText } from './kraefteText';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
@@ -101,6 +107,7 @@ function RueckmeldungFormular({
   const { konventionen } = useAnzeigeKonventionen();
   const eigeneStelle = useStandardRufname().standard;
   const isOffline = useOhneVerbindung();
+  const isFussKnapp = useIsFussKnapp();
   const jetzt = dayjs(useMinutenTakt());
   const einstellungen = useQuery({
     queryKey: einsatzKeys.einstellungen(einsatzId),
@@ -216,22 +223,21 @@ function RueckmeldungFormular({
   const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
   // Der Fokus bleibt dabei an der Taste, denn ihr zweiter Druck bestätigt. Das Feld kann außer Sicht sein.
   const nachfrage = zukunft.bereit ? 'Zeit liegt in der Zukunft' : null;
+  const meldung = ablehnung ? kurzText(ablehnung) : (fehlt?.grund ?? nachfrage);
+  const zeitGrund = fehlt?.feld === 'zeit' ? fehlt.grund : nachfrage;
+  const folge = rueckmeldungFolge({
+    isSpiegel: istSpiegel(einsatz),
+    isOffline,
+    autoEtb: einstellungen && auto !== 0,
+    weg,
+    zeit: deutung.ok ? zeitKurz(zeit ?? jetzt, konventionen, jetzt) : null,
+  });
   return (
     <Akte
       titel={`Rückmeldung ${name}`}
       kopf={frist}
       fuss={
-        <FormularFuss
-          flaeche={flaeche}
-          meldung={ablehnung ? kurzText(ablehnung) : (fehlt?.grund ?? nachfrage)}
-          folge={rueckmeldungFolge({
-            isSpiegel: istSpiegel(einsatz),
-            isOffline,
-            autoEtb: einstellungen && auto !== 0,
-            weg,
-            zeit: deutung.ok ? zeitKurz(zeit ?? jetzt, konventionen, jetzt) : null,
-          })}
-        >
+        <FormularFuss flaeche={flaeche} meldung={meldung} folge={folge}>
           <Taste
             haupt
             // Den eigenen Weg über den Server sperrt schon `laeuft`.
@@ -273,6 +279,7 @@ function RueckmeldungFormular({
           onUebernehmen={submit}
           laeuft={laeuft}
           fehler={fehlt?.feld === 'text' ? fehlt.grund : undefined}
+          grundImFuss={meldung === fehlt?.grund}
         />
         <Wahl name="Weg" wert={weg} optionen={WEGE} laeuft={laeuft} onWahl={setWeg} />
         <Feld
@@ -292,8 +299,10 @@ function RueckmeldungFormular({
                 ? `Zeit ${zukunft.grund}`
                 : undefined
           }
+          grundImFuss={zeitGrund !== null && meldung === zeitGrund}
         />
         {letzte && <p className="ll-akte-satz">Zuletzt {zitatText(letzte)}</p>}
+        {isFussKnapp && meldung && <FormularFolgen titel="Was daraus wird" saetze={[folge]} />}
       </div>
     </Akte>
   );

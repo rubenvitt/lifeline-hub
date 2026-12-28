@@ -1620,6 +1620,52 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(zeit).toHaveAccessibleDescription(/Zeit nicht lesbar\. Beispiel: 1405/);
     expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
   });
+
+  it('merkt am Feld nur den Grund, den der Fuß gerade nennt', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValue(new ApiError(503, 'gestört'));
+    renderSeite(route);
+    const form = await oeffne();
+    const zeit = form.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit);
+    await userEvent.type(zeit, dayjs.utc().add(3, 'day').format('DD.MM.YYYY HH:mm'));
+    fireEvent.click(eintragen(form));
+    // Der Fuß sagt „Text fehlt“. Dass auch die Zeit nicht stimmt, steht nur an ihr.
+    expect(wortlaut(form)).toHaveAttribute('data-grund-im-fuss');
+    expect(zeit).toBeInvalid();
+    expect(zeit).not.toHaveAttribute('data-grund-im-fuss');
+
+    await userEvent.type(wortlaut(form), 'ok');
+    fireEvent.click(eintragen(form));
+    expect(fussVon(form)).toHaveTextContent(/^Zeit liegt in der Zukunft/);
+    expect(zeit).toHaveAttribute('data-grund-im-fuss');
+    await waitFor(() => {
+      fireEvent.click(form.getByRole('button', { name: 'Trotzdem eintragen' }));
+      expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => expect(fussVon(form)).toHaveTextContent(/^Nicht eingetragen/));
+    expect(zeit).toBeInvalid();
+    expect(zeit).not.toHaveAttribute('data-grund-im-fuss');
+  });
+
+  it('mit Handschuh steht die Folge im Formular, sobald der Fuß sie neben einer Meldung kürzt', async () => {
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    renderSeite(route);
+    const form = await oeffne();
+    const folge = /^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d\./;
+    expect((await form.findAllByText(folge)).map((e) => e.closest('.ll-akte-fuss'))).toEqual([
+      fussVon(form),
+    ]);
+    await userEvent.click(eintragen(form));
+    expect(fussVon(form)).toHaveTextContent(/^Text fehltLässt sich nicht zurücknehmen\./);
+    const ganz = form.getByText(folge).closest('[data-folgen]');
+    expect(form.getByRole('region', { name: 'Was daraus wird' })).toBeInTheDocument();
+    await userEvent.click(form.getByRole('button', { name: 'Ansehen' }));
+    await userEvent.click(form.getByRole('button', { name: 'Ansehen' }));
+    expect(ganz).toHaveFocus();
+    await userEvent.type(wortlaut(form), 'ok');
+    expect(form.getAllByText(folge)).toHaveLength(1);
+    expect(fussVon(form)).toHaveTextContent(folge);
+  });
 });
 
 describe('Eintreffen im Seitenplatz', () => {
@@ -1703,6 +1749,23 @@ describe('Eintreffen im Seitenplatz', () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('mit Handschuh steht die Folge im Formular, sobald der Fuß sie neben einer Meldung kürzt', async () => {
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    expect(screen.queryByRole('region', { name: 'Was daraus wird' })).toBeNull();
+    await userEvent.clear(einheiten(form));
+    await userEvent.click(eintragen(form));
+    expect(einheiten(form)).toBeInvalid();
+    expect(einheiten(form)).toHaveAttribute('data-grund-im-fuss');
+    expect(fussVon(form)).toHaveTextContent(ENDGUELTIG);
+    expect(fussVon(form)).not.toHaveTextContent('ETB-Eintrag');
+    expect(form.getByRole('region', { name: 'Was daraus wird' })).toHaveTextContent(
+      /wird 0 Einheiten im Einsatz und ETB-Eintrag, \d\d:?\d\d\./,
+    );
   });
 
   // Vorbelegt und unverändert hat noch kein Feld eine Eingabe gemeldet.
