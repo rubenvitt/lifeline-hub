@@ -128,7 +128,7 @@ pub struct LagemonitorAbschnitt {
 
 /// Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,
 /// ohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext
-/// (`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).
+/// (`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).
 /// Zeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct LagemonitorZeichen {
