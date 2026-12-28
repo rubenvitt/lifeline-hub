@@ -124,7 +124,7 @@ jobs:
           cache-on-failure: true
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
       # SPEICHER: 4 Kerne, 15 GB. Kalt gebaut (ohne Cache-Treffer) lief der Speicher am 26.11.
       # nach drei Minuten voll, die vorhandene Auslagerung (rund 3 GB) auch, und der Runner starb
@@ -280,7 +280,7 @@ jobs:
       # Kein Rust, kein Chromium, kein Plattenplatz-Schritt — dieser Job braucht nur Node.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
       - name: pnpm-Store-Pfad ermitteln
         id: pnpm
@@ -392,7 +392,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
       - name: Frontend-Abhängigkeiten
         run: mise exec -- pnpm -C frontend install --frozen-lockfile

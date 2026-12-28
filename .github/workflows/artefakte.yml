@@ -186,7 +186,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
 
       # Nur einmal: der Cargo-Graph ist über alle Targets derselbe.
@@ -1010,7 +1010,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
 
       # GLEITENDER TAG (LLH-1545): `latest` für stabil, `alpha`/`beta` für die Vorabkanäle, und
@@ -1162,7 +1162,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
           cache: true
 
       - name: Fortschreiben
