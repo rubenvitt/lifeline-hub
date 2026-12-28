@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { istEingabeOffen } from '../../arbeitsplatz/offeneEingabe';
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
@@ -393,6 +394,24 @@ describe('Eingaben einer geschlossenen Akte', () => {
     await userEvent.click(taste('Status frei'));
     await userEvent.click(taste('Schließen'));
     expect(isImBaum()).toBe(false);
+  });
+
+  test('hält das Fenster beim Einsatz, bis sie erledigt oder die Seite verlassen ist', async () => {
+    const { unmount } = renderSeite();
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.click(taste('Aufgabe Betreuung'));
+    expect(istEingabeOffen()).toBe(false);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Aufgabe' }), '!');
+    expect(istEingabeOffen()).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(istEingabeOffen()).toBe(false);
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(taste('Neu'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Nord' }));
+    await userEvent.click(taste('Schließen'));
+    expect(istEingabeOffen()).toBe(true);
+    unmount();
+    expect(istEingabeOffen()).toBe(false);
   });
 
   test('eine Wahl, die nur die Ansicht umschaltet, hält sie auch nicht', async () => {

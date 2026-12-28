@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useOffeneEingabeMelden } from '../../arbeitsplatz/offeneEingabe';
 import type { Bildungen, UngewisseBildung } from './useBilden';
 import { EntwuerfeContext, type Entwuerfe } from './useEntwurf';
 import type { MaterialAngaben, UngewisseAusgaben } from './useMaterial';
@@ -33,6 +34,8 @@ export function SchritteProvider({
   const [bildungen, setBildungen] = useState<readonly UngewisseBildung[]>([]);
   // Ein eigener Kontext: Sonst zeichnete jeder Buchstabe die ganze Tafel neu.
   const entwuerfe = useState<Entwuerfe>(() => new Map());
+  // Mit dem Einsatz endeten sie: Ein anderes Fenster zieht dieses erst nach, wenn keiner mehr dasteht.
+  useOffeneEingabeMelden(entwuerfe[0].size > 0);
   const schritte = useMemo<Schritte>(
     () => ({ wege, ausgaben: [ausgaben, setAusgaben], bildungen: [bildungen, setBildungen] }),
     [wege, ausgaben, bildungen],

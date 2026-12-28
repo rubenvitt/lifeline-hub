@@ -15,6 +15,7 @@ import {
 import { useLocation } from 'react-router';
 import { goOhneDruck, type PlatzAdresse } from '../../routing/platzAdresse';
 import { getRollZiel } from '../../routing/rollGedaechtnis';
+import { useOffeneEingabeMelden } from '../../arbeitsplatz/offeneEingabe';
 import { useViewport } from '../../components/useViewport';
 import { useSeitenPlatz } from '../rahmen/PlatzContext';
 import { useSeite, type SeitenAngaben } from '../rahmen/SeiteContext';
@@ -117,6 +118,10 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const geoeffnet = adresse?.geoeffnet ?? null;
   const { key: eintrag } = useLocation();
   const [stand, setStand] = useState<Stand>(() => nextStand(LEER, platz));
+  // Ein anderes Fenster zieht dieses erst in seinen Einsatz nach, wenn hier nichts mehr verloren ginge.
+  useOffeneEingabeMelden(
+    [stand.offen, ...stand.behalten].some((t) => t !== null && t.begonnen.length > 0),
+  );
   const erledigtBei = stand.offen?.erledigtBei;
   if (erledigtBei !== undefined && erledigtBei !== eintrag) setStand(renew(stand, platz));
   else if (stand.platz !== platz) setStand(nextStand(stand, platz));

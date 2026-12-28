@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import { erzeugeQueryClient } from '../../api/queryClient';
 import type { NeueMeldung } from '../../api/types';
+import { istEingabeOffen } from '../../arbeitsplatz/offeneEingabe';
 import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
 import {
   akte,
@@ -106,6 +107,19 @@ describe('Rückmeldung', () => {
     expect(within(a).getByRole('textbox', { name: 'Zeit' })).toHaveValue('-5');
     // Kein Browserspeicher.
     expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain('Wasser');
+  });
+
+  it('hält das Fenster beim Einsatz, solange er dasteht, auch von einer anderen Seite aus', async () => {
+    renderSeite();
+    await formular();
+    expect(istEingabeOffen()).toBe(false);
+    await schreibe('Brauchen Wasser');
+    expect(istEingabeOffen()).toBe(true);
+    await verlasse();
+    expect(istEingabeOffen()).toBe(true);
+    await kehreZurueck();
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'Verwerfen' }));
+    expect(istEingabeOffen()).toBe(false);
   });
 
   it('kommt die Ablehnung erst nach dem Seitenwechsel, zeigt „Öffnen“ den Text und den Grund', async () => {

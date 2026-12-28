@@ -319,7 +319,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   über eine andere Seite oder „Öffnen“ an einem Alarm noch da, mit dem Grund einer Ablehnung und der
   Kennung, unter der sie hinausgingen. Der Entwurf endet mit dem Senden, mit „Verwerfen“ (steht mit
   „Angefangen 1420“ nur da, wo er schon beim Öffnen dastand), Einsatzwechsel, Abmelden und Neuladen;
-  gespeichert wird er nie. Was unterwegs ist, steht gesperrt da, und mit dem Gelingen geht das Formular
+  gespeichert wird er nie. Solange einer dasteht oder in einer Akte etwas begonnen ist, folgt das Fenster
+  keinem Einsatzwechsel eines anderen (`useOffeneEingabeMelden`, `arbeitsplatz/AGENTS.md`). Was unterwegs ist, steht gesperrt da, und mit dem Gelingen geht das Formular
   zu. Der nächste Entwurf bekommt eine neue Kennung. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
   nennt die `id`, zu der der Fokus geht, wenn niemand auf der Seite gedrückt hat (Zurück, Neuladen,
   Link).
