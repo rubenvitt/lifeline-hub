@@ -39,9 +39,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (Wächter `iconHuelle.guard.test.ts`; ein `<svg>`, das der Baustein selbst zeichnet, steht dort je
   Regel).
 - **Ziele haben echte Höhe:** `min-height: var(--ll-ziel)` am bedienbaren Element selbst, nie eine
-  überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
-  `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
-  in dichten Zeilen steht und der Zeiger genau trifft.
+  überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Zwei Ausnahmen:
+  - `Verweis` (und `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er
+    dort im Satz und in dichten Zeilen steht und der Zeiger genau trifft.
+  - Auf der Tafel ist der ganze Block oder Kopf das Ziel, wenn er **genau eine Taste** trägt: Ihr
+    `::after` füllt ihn (`Tafel.css`, `EinheitBlock.css`). Eine zweite Taste darin hebt die Fläche
+    auf (`:not(:has(.ll-rueckweg))`), dann trägt die erste selbst `min-height: var(--ll-ziel)`.
 - **Nur an der Maus stößt aneinander, was zusammengehört** (Regel 7): Punkte einer Liste oder eines
   Menüs, Bereiche, Module, Alarme und Eingänge, die Möglichkeiten einer `Wahl` oder `Fragenleiste`.
   Zwei gerahmte Tasten halten auch dort 8 px. Mit Finger und Handschuh stehen `var(--ll-a)` dazwischen
@@ -313,7 +316,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Link).
 - **Zurück aus einer Akte an Stelle des Inhalts steht die Zeile, wo sie im Bild stand**, auch wenn über
   ihr inzwischen etwas dazukam (`Seite.tsx`, `readAnker`). War sie nicht im Bild oder ist sie weg, gilt
-  der alte Rollstand.
+  der alte Rollstand. Gemerkt wird er, bevor am Handy die untere Leiste weicht: Danach ist die Seite
+  kürzer, und wer ganz unten stand, ist schon verschoben.
 - **Wer in einer Akte speichert oder verwirft, ruft danach `verwerfen()`** aus `useAkteEntwurf`
   (`bausteine/akteEntwurf.ts`); erst dann verlässt sie den Baum, und „Neu“ beginnt leer. Eine
   `Angabe` räumt sich selbst auf. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte`
@@ -326,6 +330,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
 - **Ist im Platz ein Formular offen, tritt die Haupttaste der Seite zurück** (`haupt.ruhig` in
   `SeiteContext.ts`): Gefüllt ist nur die Taste des Formulars.
+- **Eine getippte Zeit steht vor dem Senden so da, wie sie gelesen wurde:** heute nur die Uhrzeit, sonst
+  mit Tag, „gestern 0600“ oder ganz mit Monat und Jahr (`zeitMitTagwort`). Ein anderes Jahr ist
+  ungewöhnlich und fragt einmal nach wie die Zukunft (`anderesJahrGrund`, „Trotzdem …“); der Tag davor
+  fragt auch an Neujahr nicht.
 - **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
   `laeuft` an `Feld`, `Haekchen`, `Angabe`, `Wahl` und jeder `Taste`, die speichert. Der Baustein kennt das
   Gesendete nicht: Was bis zur Antwort dazukommt, nähme `verwerfen()` mit, und ein zweiter Druck

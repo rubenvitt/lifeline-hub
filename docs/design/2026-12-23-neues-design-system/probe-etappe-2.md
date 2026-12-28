@@ -20,7 +20,7 @@ Zeigen nicht. Gezählt ist im Browser der kürzeste gefundene Weg ab der offenen
 | 3 | In der Betreuungsgruppe 19-1 auf „S1“ setzen und das zurücknehmen. | 19-1 steht auf „S4“. | 4 | 4 | | | |
 | 4 | Einen weiteren Zug aus der Vorlage „Sanitätszug Musterstadt“ bilden. | Es gibt schon einen Zug mit diesem Namen. | 5 | 4 | | | |
 | 5 | Den Alarm übernehmen und um 30 Minuten verlängern. | Eine zweite Person erfasst vorher eine Sofortmeldung. | fehlt | 3 | | | |
-| 6 | **Am Handy:** Für diese Einheit eine Rückmeldung eintragen, zurück an dieselbe Stelle. | 1: Erkundungstrupp, 2: RH-Trupp Mantrailing, 3: Betreuungsgruppe | 2 | **4**, ganz oben 3 | | | |
+| 6 | **Am Handy:** Für diese Einheit eine Rückmeldung eintragen, zurück an dieselbe Stelle. | 1: Erkundungstrupp, 2: RH-Trupp Mantrailing, 3: Betreuungsgruppe | 2 | **3 bis 4** | | | |
 
 **Maßstab:** Alle Aufgaben gelingen ohne Hilfe, und keine braucht auf dem kürzesten Weg mehr Griffe als heute.
 
@@ -52,7 +52,6 @@ Trägt es? ☐ ja ☐ ja, wenn ______________________________ ☐ nein
 - Tastatur: auf iPhone und Android am echten Gerät ansehen, bisher nur nachgestellt. Nach dem Drehen bei offener
   Tastatur stimmt der Platz auf Android erst beim nächsten Öffnen.
 - Die Zurück-Taste schließt Alarme nicht einzeln.
-- Eine Einheit ganz unten auf der Seite liegt nach der Rückmeldung tiefer, zum Teil hinter der unteren Leiste.
 
 **Am Rechner und Tablet**
 

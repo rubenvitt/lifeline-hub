@@ -521,7 +521,7 @@ gebildete Einheit, das zugeordnete Fahrzeug und, wenn Personen mitkommen, die mi
 
 Der Status gehört dem Fahrzeug; einen eigenen hat nur eine Einheit ohne Fahrzeuge. Hat jemand anderes
 den Status inzwischen geändert, fragt die App, statt ihn zu überschreiben. Zurücknehmen kann nur, wer
-ihn gesetzt hat, zehn Minuten lang und nur, bis die Seite neu geladen wird. Ohne Netz ist der Status
+ihn gesetzt hat, zehn Minuten lang und nur, bis die Seite neu geladen oder der Einsatz verlassen wird. Ohne Netz ist der Status
 gesperrt.
 
 ### Rechte und ohne Netz

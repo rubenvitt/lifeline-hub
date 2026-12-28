@@ -633,9 +633,13 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 ### Neue Oberfläche
 
 - **Zurücknehmen** kann nur, wer den Schritt gemacht hat, zehn Minuten lang und nur, bis die Seite neu
-  geladen wird. Hat jemand anderes inzwischen dasselbe geändert, entfällt es.
+  geladen oder der Einsatz verlassen wird. Hat jemand anderes inzwischen dasselbe geändert, entfällt es.
 - **Was sich nicht zurücknehmen lässt,** steht vorher an der Taste: „Lässt sich nicht zurücknehmen.“
   Dazu gehören Rückmeldung, Eintreffen und „Einheit bilden“.
+- **Eine Zeit, die nicht heute liegt,** nennt die Taste mit dem Tag: „gestern 0600“, sonst mit Datum, Monat
+  und Jahr. Wer am frühen Morgen „28.12. 0600“ tippt, meint für die App das Vorjahr, denn heute war es noch
+  nicht 0600. Liegt die Zeit in einem anderen Jahr, sendet erst ein zweiter Druck, etwa auf „Trotzdem
+  eintragen“.
 - **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
   oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
   „3 Änderungen übernehmen“. Eine Einheit, die man selbst bildet oder als eingetroffen einträgt, steht

@@ -276,7 +276,8 @@ sequenceDiagram
 
 - Quittung und Rückweg hält der Rahmen, nicht die Seite: Sie überstehen den Wechsel der Seite und
   enden mit Neuladen, Abmelden und Verlassen des Einsatzes. Zurücknehmen gibt es nur, wo ein Aufruf
-  den ganzen Stand davor herstellt.
+  den Stand davor herstellt; nach dem Entlassen samt der Schicht. Was dabei fehlt, nennt die Antwort
+  (`ausgelassen`), und es steht dann an der Einheit.
 - Ohne Netz ist auf der Seite alles gesperrt außer der Rückmeldung; sie geht den Weg aus 6.4.
 
 ## 6.4 Schreiben ohne Netz und Nachsenden
