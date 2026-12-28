@@ -17,6 +17,7 @@ import {
   type Ortslage,
 } from './unwetter';
 import { useOrtsstand } from './useOrtsstand';
+import { laesstVerdecktNichtHaengen, unwetterTakt } from './unwetterTakt';
 import { clearWarnungen, ladeGedaechtnis, speichereGedaechtnis } from './unwetterGedaechtnis';
 import { serverJetztMs } from '../offline/serveruhr';
 
@@ -54,6 +55,8 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     ...wetterAbfrage(einsatzId),
     enabled: aktiv,
     refetchIntervalInBackground: true,
+    // Nach altem Stand oder Ausfall einmal kurz nachfragen (LLH-2683).
+    refetchInterval: unwetterTakt,
   });
   // Dasselbe Cache-Fach wie der `EinsatzAnzeigeProvider`: der Text entsteht erst, wenn Zeitzone
   // und Zeitformat des Einsatzes feststehen (oder ihr Abruf gescheitert ist).
@@ -68,6 +71,13 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
   const { teil, ortSeit, isVeraltet } = useOrtsstand(einsatzId, data);
   const isGescheitert = useFailures(einsatzKeys.wetter(einsatzId)) >= FRAME_FAILURES;
   const qc = useQueryClient();
+
+  // Verdeckt hängt der Takt sonst an einem angehaltenen Wiederholversuch (LLH-2683).
+  useEffect(() => {
+    if (!aktiv) return;
+    const queryKey = einsatzKeys.wetter(einsatzId);
+    return laesstVerdecktNichtHaengen(qc, () => qc.getQueryCache().find({ queryKey, exact: true }));
+  }, [aktiv, qc, einsatzId]);
 
   // Je Verlegung einmal: Hinkt die Antwort weiter hinterher, bleibt es beim Takt.
   useEffect(() => {
