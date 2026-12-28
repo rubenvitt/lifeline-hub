@@ -1,3 +1,22 @@
+## [1.0.0-alpha.270](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.269...v1.0.0-alpha.270) (2026-12-28)
+
+### Betroffene
+
+- Die Kurzeingabe für Betroffene behält nach der Erfassung der ersten Person zuverlässig den Fokus. Sie wird beim Wechsel von der Startfläche zur Liste nicht mehr neu aufgebaut. Dadurch sprang der Fokus zuvor in manchen Fällen aus dem Eingabefeld, und weitere Personen ließen sich nicht direkt hintereinander erfassen.
+
+## [1.0.0-alpha.269](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.268...v1.0.0-alpha.269) (2026-12-28)
+
+### Lagekarte
+
+- Die Kartenbibliotheken (Kartendarstellung, Zeichenwerkzeug, Koordinatenumrechnung) wurden auf aktuelle Wartungsstände gehoben.
+
+### Betrieb und Installation
+
+- Die Werteliste für Einsatzzeichen und das Design-System der Oberfläche wurden aktualisiert.
+- Die Entwicklungs- und Build-Umgebung wurde aktualisiert, darunter die Rust-Toolchain und Node.
+- Die Netzwerkkomponente bleibt bewusst auf dem bisherigen Stand. Ein neuerer Stand hätte die Begrenzung der Kopfgröße bei Anfragen außer Kraft gesetzt, sodass übergroße Anfragen nicht mehr abgewiesen worden wären.
+- Die Sicherheitsprüfung des Quellcodes wurde nachgeführt. Es wurde kein echter Befund festgestellt.
+
 ## [1.0.0-alpha.268](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.267...v1.0.0-alpha.268) (2026-12-27)
 
 ### Betrieb und Installation

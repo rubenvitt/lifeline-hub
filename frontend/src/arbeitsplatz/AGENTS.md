@@ -1,0 +1,27 @@
+# Arbeitsplatz — Regeln
+
+Gilt für `frontend/src/arbeitsplatz/` (LLH-2727, Epic LLH-2726 „Mehrere Bildschirme am
+Führungsplatz“). Ein Arbeitsplatz sind alle Fenster und Tabs derselben persönlichen Anmeldung in
+derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `BroadcastChannel`.
+
+- **Mit einem Fenster ändert sich nichts.** Alles hier greift erst ab dem zweiten Fenster. Ohne
+  `BroadcastChannel` oder ohne persönliche Anmeldung (gekoppeltes Gerät, Benutzerkonflikt) gibt es
+  keinen Kanal, und jedes Fenster verhält sich wie heute.
+- **Kein Weg über den Server.** Der Kanal trägt nur Kennungen und Pfade, nie Personen- oder
+  Einsatzdaten. Eine neue Nachrichtenart steht in `kanal.ts` im Typ und in `bereinigt`, sonst fällt
+  sie beim Empfang weg.
+- **Ein Kern, zwei Rahmen.** `ArbeitsplatzProvider` und `useEinsatzFolgt` hängen genau einmal in
+  `App.tsx` (`SitzungsLayout`), unter altem und neuem Rahmen.
+- **Der Einsatz folgt immer** (Ruben 28.12.2026): Ein bedienter Wechsel in einen anderen Einsatz
+  zieht die Fenster nach, die in einem Einsatz stehen; sie behalten ihr Modul. Das erste Laden und
+  ein gefolgter Wechsel melden nichts. Ein Fenster mit offener, ungespeicherter Eingabe folgt erst
+  nach Speichern oder Verwerfen; offen ist, was `useOffeneEingabeMelden` angemeldet hat (heute
+  `components/VerlassenRueckfrage.tsx`). Wer einen neuen Pfadwechsel-Schutz baut, meldet ihn dort an.
+- **Licht, Hand und Helligkeit** folgen über das `storage`-Ereignis im `ThemeModeProvider`, nicht
+  über diesen Kanal; die Warnsperre bleibt je Fenster.
+- **Entwürfe bleiben am Fenster.** Kein Abgleich halber Eingaben über den Kanal.
+- **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
+  eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser
+  `e2e/arbeitsplatz.spec.ts` mit zwei Seiten in einem Kontext.
+- **Desktop-App:** Dass Kanal, Web Locks und `storage` zwischen zwei Fenstern der Tauri-App
+  ankommen, ist am Gerät zu prüfen (Probe in LLH-2733).

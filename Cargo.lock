@@ -4563,7 +4563,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-desktop"
-version = "1.0.0-alpha.268"
+version = "1.0.0-alpha.270"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4593,7 +4593,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-einsatz"
-version = "1.0.0-alpha.268"
+version = "1.0.0-alpha.270"
 dependencies = [
  "age",
  "age-core",
@@ -4685,7 +4685,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-fachmodule"
-version = "1.0.0-alpha.268"
+version = "1.0.0-alpha.270"
 dependencies = [
  "age",
  "age-core",
@@ -4871,7 +4871,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-hub"
-version = "1.0.0-alpha.268"
+version = "1.0.0-alpha.270"
 dependencies = [
  "age",
  "age-core",
@@ -4964,7 +4964,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-kern"
-version = "1.0.0-alpha.268"
+version = "1.0.0-alpha.270"
 dependencies = [
  "age",
  "age-core",
