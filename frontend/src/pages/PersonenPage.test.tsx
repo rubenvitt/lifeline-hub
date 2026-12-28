@@ -1712,8 +1712,11 @@ describe('PersonenPage', () => {
 
     it('merkt offline vor (client_id, Sichtung in der vorgemerkten Anlage) und leert das Feld', async () => {
       render(einsatzAktiv, []);
-      const kurzeingabe = await screen.findByRole('textbox', { name: 'Kurzeingabe Person' });
-      // Online geladen, dann fällt das Netz weg: so liegt es im Einsatz.
+      // Online geladen, dann fällt das Netz weg: so liegt es im Einsatz. Geladen heißt: die leere
+      // Liste steht. Die Kurzeingabe steht schon beim Laden; wer vorher tippt, prüft das Ende des
+      // Ladens mit (LLH-2676, abgesichert in `Datensicht.test.tsx`).
+      await screen.findByRole('heading', { name: 'Noch keine Person erfasst' });
+      const kurzeingabe = screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
       setzeOnline(false);
       await userEvent.type(kurzeingabe, 'Neumann, Ilse w 84 sk2{Enter}');
       await waitFor(() => expect(feld()).toHaveValue(''));

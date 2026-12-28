@@ -15,9 +15,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { istAblehnung } from '../api/abrufZustand';
 import { isSingleFrameFailure } from '../api/frameQuery';
 import { isEinsatzKey } from '../api/queryKeys';
 import { istVerbindungsfehler } from '../offline/verbindung';
+import { gemeinsamerDatenstand } from './Datenstand';
 
 /** Query-Hashes, für die ein eigener Hinweis spricht, solange er steht. */
 type Deckung = readonly string[];
@@ -26,7 +28,8 @@ type Anmelden = (deckung: Deckung) => () => void;
 /**
  * „Stand womöglich veraltet“ für alle Seiten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein
  * Stand“): `EinsatzSeite` zeigt den Hinweis im Kopf, sobald eine beobachtete Abfrage des Einsatzes
- * ihren alten Stand nach einem Verbindungsfehler weiter trägt. Zeigt die Seite selbst einen
+ * ihren alten Stand nach einem Verbindungs- oder Serverfehler weiter trägt (nicht nach einer
+ * Ablehnung, `istAblehnung`). Zeigt die Seite selbst einen
  * (`SeitenStandVeraltet`, `StandVeraltetHinweis`), meldet der die Abfragen an, die er deckt; der im
  * Kopf spricht nur noch für die übrigen.
  *
@@ -64,18 +67,32 @@ const isVeraltet = (q: Query) =>
   isEinsatzKey(q.queryKey) &&
   q.state.status === 'error' &&
   q.state.data !== undefined &&
-  istVerbindungsfehler(q.state.error) &&
+  !istAblehnung(q.state.error) &&
   !isSingleFrameFailure(q);
 
 /**
- * Der Hinweis im Kopf: ob eine beobachtete Abfrage des Einsatzes alten Stand trägt, die kein
- * eigener Hinweis der Seite deckt, und wie genau diese neu laden.
+ * Warum der Stand alt ist: `verbindung` nach einem Leitungsfehler (der Datenstand sagt dann
+ * „offline“), `server`, wenn der Server geantwortet hat, aber nicht mit den Daten (500, eigene 503
+ * bei Überlast, LLH-2673). Schon eine gestörte Antwort macht es zum Serverfall: Der Server ist dann
+ * erreichbar, also kein „offline“.
  */
-export function useKopfStandHinweis(): {
+export type StandGrund = 'verbindung' | 'server';
+
+/** Der Kopf-Hinweis, wie `EinsatzSeite` ihn zeigt. */
+export interface KopfStandHinweis {
   anmelden: Anmelden;
-  veraltet: boolean;
+  /** `null`: Kein beobachteter Stand ist alt, der Kopf schweigt. */
+  grund: StandGrund | null;
+  /** Der älteste Stand der betroffenen Abfragen (`dataUpdatedAt`, Geräteuhr), sonst `0`. */
+  stand: number;
   nachladen: () => void;
-} {
+}
+
+/**
+ * Der Hinweis im Kopf: ob eine beobachtete Abfrage des Einsatzes alten Stand trägt, die kein
+ * eigener Hinweis der Seite deckt, warum, seit wann, und wie genau diese neu laden.
+ */
+export function useKopfStandHinweis(): KopfStandHinweis {
   const client = useQueryClient();
   const [eigene, setEigene] = useState<readonly Deckung[]>([]);
   const anmelden = useCallback((deckung: Deckung) => {
@@ -87,11 +104,27 @@ export function useKopfStandHinweis(): {
     (melden: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(melden)),
     [client],
   );
-  const veraltet = useSyncExternalStore(
+  // Ein Text als Schnappschuss: `useSyncExternalStore` vergleicht mit `Object.is`.
+  const lage = useSyncExternalStore(
     abonnieren,
-    () => client.getQueryCache().findAll({ type: 'active', predicate: ungedeckt }).length > 0,
-    () => false,
+    () => lageVon(client.getQueryCache().findAll({ type: 'active', predicate: ungedeckt })),
+    () => '',
   );
+  const [grund, stand] = lage === '' ? [null, 0] : lage.split(':');
   const nachladen = () => void client.refetchQueries({ type: 'active', predicate: ungedeckt });
-  return { anmelden, veraltet, nachladen };
+  return {
+    anmelden,
+    grund: grund as StandGrund | null,
+    stand: Number(stand),
+    nachladen,
+  };
+}
+
+/** `grund:stand` der veralteten Abfragen, leer ohne. */
+function lageVon(veraltete: readonly Query[]): string {
+  if (veraltete.length === 0) return '';
+  const grund: StandGrund = veraltete.some((q) => !istVerbindungsfehler(q.state.error))
+    ? 'server'
+    : 'verbindung';
+  return `${grund}:${gemeinsamerDatenstand(...veraltete.map((q) => q.state.dataUpdatedAt))}`;
 }

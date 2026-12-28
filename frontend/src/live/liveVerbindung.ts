@@ -35,6 +35,19 @@ const STILLE_MS = 30_000;
 export const WIEDERAUFBAU_SCHONFRIST_MS = 8000;
 
 /**
+ * Aufbaufrist (LLH-2677): Gibt ein Versuch so lange gar kein Zeichen, weder `open` noch `error`,
+ * hängt er (puffernder Proxy, zu viele Verbindungen des Browsers über HTTP/1.1). Dann wird er
+ * geschlossen und läuft über den Rückzug wie ein aufgegebener Strom. Jeder `error` startet die
+ * Frist neu: Ein Browser, der sich selbst neu verbindet, arbeitet und hängt nicht.
+ *
+ * Gegen die Schleife auf einer langsamen Leitung verdoppelt sich die Frist mit jedem Hänger in
+ * Folge bis {@link AUFBAU_FRIST_HOECHST_MS} und ist nie kürzer als das Doppelte des längsten
+ * Aufbaus, der auf dieser Seite schon glückte. Ein `open` setzt die Stufe zurück.
+ */
+export const AUFBAU_FRIST_MS = 20_000;
+export const AUFBAU_FRIST_HOECHST_MS = 120_000;
+
+/**
  * Lebenszeichen des Servers (LLH-1935): Einsatz- und Org-Strom senden es alle 15 s
  * (`HEARTBEAT_INTERVAL` in `crates/lifeline-einsatz/src/live/strom.rs`). Trifft nach dem `open` einer Verbindung so lange
  * KEIN Ereignis ein (drei verpasste Schläge), gilt die Leitung als stumm, etwa ein halboffenes
@@ -135,6 +148,10 @@ export interface LiveVerbindungOptionen {
  * - Öffnet ein Aufbau nicht innerhalb der Schonfrist, meldet er `connecting`: Ein Proxy, der puffert,
  *   oder zu viele Verbindungen des Browsers lösen weder `open` noch `error` aus, und `idle` hieße
  *   für die Alarmzeile Ruhe. `lost` bleibt dabei stehen.
+ * - Gibt ein Aufbau innerhalb der {@link AUFBAU_FRIST_MS} gar kein Zeichen, schließt sie ihn und
+ *   geht den Weg nach CLOSED (Probe, Backoff, Vorzug durch einen Beleg), ohne neuen Status
+ *   (LLH-2677). Die Frist wächst mit jedem Hänger und lernt den längsten geglückten Aufbau: eine
+ *   langsame Leitung wird nicht immer wieder abgebrochen.
  */
 export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   let isGetrennt = false;
@@ -169,6 +186,11 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   let vorzuege = 0;
   /** Hört nach einer 401 auf die Wiederherstellung der Sitzung (LLH-1770); `null` sonst. */
   let wiederherstellungAbmelden: (() => void) | null = null;
+  let aufbauTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Abgebrochene Aufbauten in Folge; jeder verdoppelt die nächste Aufbaufrist. */
+  let haenger = 0;
+  /** Längster Aufbau dieser Leitung, der glückte (ms); die Frist bleibt doppelt so lang. */
+  let laengsterAufbau = 0;
 
   const schonfristBeenden = () => {
     if (schonfristTimer) clearTimeout(schonfristTimer);
@@ -187,6 +209,16 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     if (watchdogTimer) clearTimeout(watchdogTimer);
     watchdogTimer = null;
   };
+
+  const aufbaufristBeenden = () => {
+    if (aufbauTimer) clearTimeout(aufbauTimer);
+    aufbauTimer = null;
+  };
+  const aufbaufrist = () =>
+    Math.min(
+      Math.max(AUFBAU_FRIST_MS * 2 ** haenger, 2 * laengsterAufbau),
+      AUFBAU_FRIST_HOECHST_MS,
+    );
 
   const probeUndReconnect = async (tote: EventSource) => {
     if (abgebrochen) return;
@@ -286,6 +318,26 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     backoffEnde = null;
     if (beleg === 'gemeldet') beleg = 'offen';
     if (!isGetrennt) schonfristStarten();
+    // Beginn des laufenden Aufbaus: das Anlegen oder der letzte `error` vor dem Neuaufbau des Browsers.
+    let aufbauBeginn = performance.now();
+    const aufbaufristStarten = () => {
+      aufbaufristBeenden();
+      aufbauBeginn = performance.now();
+      aufbauTimer = setTimeout(() => {
+        aufbauTimer = null;
+        if (abgebrochen || aktuelle !== quelle) return;
+        // Kein Zeichen in der Frist: schließen und über den Rückzug neu versuchen. `aktuelle` bleibt
+        // die geschlossene Quelle, damit ein Beleg des Servers den Versuch vorziehen kann. Die
+        // Anzeige bleibt, wie sie ist: „wird aufgebaut“ meldete die kürzere Schonfrist schon, ein
+        // „unterbrochen“ von vorher bleibt stehen. Gescheitert ist nichts, gestanden hat nichts.
+        haenger += 1;
+        if (ersterOpen) fehlversuchVorOpen = true;
+        schonfristBeenden();
+        trenne(quelle);
+        void probeUndReconnect(quelle);
+      }, aufbaufrist());
+    };
+    aufbaufristStarten();
     // Hat DIESE Quelle schon einmal geöffnet? Dann ist der nächste `open` ein Neuaufbau des
     // Browsers mit `Last-Event-ID`, kein neuer Strom.
     let quelleWarOffen = false;
@@ -343,6 +395,9 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     opt.listeners.forEach(([event, handler]) => quelle.addEventListener(event, handler));
     quelle.onopen = () => {
       schonfristBeenden();
+      aufbaufristBeenden();
+      laengsterAufbau = Math.max(laengsterAufbau, performance.now() - aufbauBeginn);
+      haenger = 0;
       startWatchdog();
       meldeStatus('open');
       backoffStufe = 0;
@@ -363,8 +418,10 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
       if (quelle.readyState === EventSource.CONNECTING) {
         // Browser reconnectet selbst; sichtbar erst, wenn es länger dauert.
         schonfristStarten();
+        aufbaufristStarten();
       } else if (quelle.readyState === EventSource.CLOSED) {
         schonfristBeenden();
+        aufbaufristBeenden();
         meldeStatus('lost');
         void probeUndReconnect(quelle);
       }
@@ -384,6 +441,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     const quelle = aktuelle;
     if (!quelle || quelle.readyState === EventSource.CLOSED) return null;
     schonfristBeenden();
+    aufbaufristBeenden();
     aktuelle = null;
     trenne(quelle);
     return () => {
@@ -401,6 +459,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     wiederherstellungAbmelden?.();
     if (backoffTimer) clearTimeout(backoffTimer);
     schonfristBeenden();
+    aufbaufristBeenden();
     stopWatchdog();
     if (aktuelle) trenne(aktuelle);
     meldeStatus('idle');

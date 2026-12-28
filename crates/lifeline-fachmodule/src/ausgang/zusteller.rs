@@ -36,6 +36,9 @@ pub struct Versandauftrag<'a> {
     /// Zugang der Anbindung, die diesen Kanal bedient.
     pub zugang: &'a Versandzugang,
     pub adresse: &'a str,
+    /// Dokument, aus dem der Versand stammt: entscheidet, ob `inhalt` Markdown ist
+    /// ([`super::darstellung::ist_markdown`], LLH-2665).
+    pub quelle: super::QuelleArt,
     pub betreff: &'a str,
     pub inhalt: &'a str,
     pub anhaenge: &'a [Anhang],
@@ -462,7 +465,7 @@ fn baue_smtp_mail(auftrag: &Versandauftrag<'_>) -> Result<(String, Vec<u8>), Feh
     let von = smtp_absender(auftrag.zugang).ok_or_else(anbindung_unbrauchbar)?;
     let schnappschuss = Schnappschuss {
         betreff: auftrag.betreff.to_string(),
-        inhalt: auftrag.inhalt.to_string(),
+        inhalt: super::darstellung::klartext(auftrag.quelle, auftrag.inhalt),
     };
     let mail = nachricht::baue_mail(
         &von,
@@ -590,6 +593,7 @@ mod tests {
             kanal: KanalArt::Email,
             zugang: &zugang,
             adresse: "an@example.org",
+            quelle: crate::ausgang::QuelleArt::Lagebericht,
             betreff: "Betreff",
             inhalt: "abc",
             anhaenge: &[],
@@ -622,6 +626,7 @@ mod tests {
             kanal,
             zugang,
             adresse: "#lage:example.org",
+            quelle: crate::ausgang::QuelleArt::Lagebericht,
             betreff: "Betreff",
             inhalt: "abc",
             anhaenge: &[],
@@ -646,6 +651,21 @@ mod tests {
             self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Box::pin(async { Ok(()) })
         }
+    }
+
+    #[test]
+    fn mail_eines_lageberichts_ist_klartext_ohne_markdown_zeichen() {
+        let zugang = zugang();
+        let mut a = auftrag(KanalArt::Email, &zugang);
+        a.adresse = "an@example.org";
+        a.inhalt = "## Lage\nPegel **steigt**\n- Damm\n\n-- \nSued\n";
+        let mail = String::from_utf8(baue_smtp_mail(&a).unwrap().1).unwrap();
+        assert!(mail.contains("Lage\r\n\r\nPegel steigt\r\n\r\n"), "{mail}");
+        assert!(!mail.contains("##") && !mail.contains("**"), "{mail}");
+        // Die Nachforderung ist schon Klartext und geht, wie sie ist.
+        a.quelle = crate::ausgang::QuelleArt::Nachforderung;
+        let mail = String::from_utf8(baue_smtp_mail(&a).unwrap().1).unwrap();
+        assert!(mail.contains("## Lage"), "{mail}");
     }
 
     #[tokio::test]

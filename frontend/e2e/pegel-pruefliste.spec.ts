@@ -1050,6 +1050,51 @@ for (const fall of [
   });
 }
 
+// LLH-2684: Der Platz der Notiz im Kopf ist so breit wie ihre breiteste Form, beim Laden und
+// danach. Der Fall oben fängt den Sprung nur, wenn die Umbruchkante zufällig im Band zwischen
+// zwei Breiten liegt (abhängig von Namenslänge und Schriftsetzung); die gleiche Breite vor und
+// nach dem Eintreffen gilt in jeder Umgebung und für jeden Wortlaut.
+test('ueberblick: der Platz der Pegel-Notiz im Kopf bleibt beim Eintreffen gleich breit, in jedem Wortlaut (LLH-2684)', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await anmelden(page);
+  const einsatzId = await einsatzAnlegen(page, `E2E Pegel Kopfbreite ${Date.now()}`);
+  await legePegelFest(page, einsatzId);
+  const liste = (wasserstand_cm: number, trend_cm_pro_h: number | null, alterMin = 10) => [
+    {
+      ...pegelListe(alterMin)[0],
+      messung: { ...messung(alterMin), wasserstand_cm, trend_cm_pro_h },
+    },
+  ];
+  const faelle: [string, unknown, RegExp][] = [
+    ['steigend', liste(684, 9.2), /Pegel 6,84 m steigend/],
+    ['fallend', liste(684, -4), /Pegel 6,84 m fallend/],
+    ['gleichbleibend, zweistellig', liste(1234, 0), /Pegel 12,34 m gleichbleibend/],
+    ['ohne Trend', liste(684, null), /^Pegel 6,84 m$/],
+    ['veraltet', liste(684, 9.2, 120), /Pegel 6,84 m veraltet/],
+    ['Ausfall', [{ ...pegelListe(10)[0], messung: null }], /Pegel: Stand unbekannt/],
+  ];
+  await page.setViewportSize({ width: 1024, height: 844 });
+  const platz = page.locator('[data-lfh="ueberblick-lage-kopf"] [data-lfh="breite-halten"]');
+  const werte: string[] = [];
+  for (const [name, json, wortlaut] of faelle) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    const pegel = await zurueckhalten(page, [[`**/api/incidents/${einsatzId}/gauges`, json]]);
+    await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
+    await expect(platz).toBeVisible();
+    const vorher = (await platz.boundingBox())!.width;
+    await pegel.freigeben();
+    await expect(page.locator('[data-lfh="kopf-pegel"]')).toHaveText(wortlaut);
+    const nachher = (await platz.boundingBox())!.width;
+    werte.push(`${name}: ${vorher.toFixed(2)} → ${nachher.toFixed(2)}`);
+    expect
+      .soft(Math.abs(nachher - vorher), `Breite des Pegelplatzes, ${name}`)
+      .toBeLessThanOrEqual(SUBPIXEL);
+  }
+  test.info().annotations.push({ type: 'messwert', description: werte.join(' | ') });
+});
+
 test('Einstellungssektion Pegel: das Nachladen von Liste und Stationen trägt ≤ 0,1 zur CLS bei', async ({
   page,
 }) => {

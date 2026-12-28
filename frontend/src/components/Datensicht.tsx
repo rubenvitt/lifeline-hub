@@ -67,6 +67,7 @@ import { aktiveFilter, FilterChips, filterMerkmale, kopfGefiltertStil } from './
 import { GEDAECHTNIS_ENTPRELLUNG_MS, type ListenGedaechtnis } from './listenGedaechtnis';
 import { Status } from './instrument/Status';
 import { serverJetztMs } from '../offline/serveruhr';
+import { useAndereFenster } from '../arbeitsplatz/fensterZiele';
 import './Datensicht.css';
 
 /**
@@ -143,6 +144,12 @@ import './Datensicht.css';
  */
 
 /** Einzug je Baumebene in px: antds Vorgabe (`indentSize`), seit LFH-977 selbst gezeichnet. */
+/** Eintrag des Kontextmenüs für das Ziel einer Zeile (LLH-2729); kein `weitere`-Schlüssel heißt so. */
+const IM_ANDEREN_FENSTER: MenueEintrag = {
+  key: '__anderes-fenster',
+  label: 'Im anderen Fenster öffnen',
+};
+
 const BAUM_EINZUG_PX = 15;
 /**
  * Einzug je Baumebene unter md im TABELLENZWEIG (LLH-1029, LFH-975): am Handy fräße der volle
@@ -1248,7 +1255,7 @@ export default function Datensicht<T extends object, const K extends string>(
   const { getPrefixCls, locale: antdLocale } = useContext(ConfigProvider.ConfigContext);
   const tabellenPraefix = getPrefixCls('table');
   const tabellenText = antdLocale?.Table;
-  const { abBreite, istSchmal } = useViewport();
+  const { abBreite, istSchmal, istBeruehrung } = useViewport();
   const baumEinzug = istSchmal ? BAUM_EINZUG_SCHMAL_PX : BAUM_EINZUG_PX;
   const wurzel = useRef<HTMLElement>(null);
   const werkzeugWurzel = useRef<HTMLDivElement>(null);
@@ -1699,12 +1706,29 @@ export default function Datensicht<T extends object, const K extends string>(
       ? { aktion: karte.aktion, weitere: karte.weitere }
       : null;
   const { modal } = App.useApp();
+  /**
+   * „Im anderen Fenster öffnen“ (LLH-2729): jede Zeile mit Ziel, zuletzt im Menü. Nur mit Kanal
+   * (persönliche Anmeldung); ohne Maus nur, wenn schon ein zweites Fenster offen ist.
+   */
+  const andereFenster = useAndereFenster();
+  const titelZiel = karte.art === 'plan' ? karte.titel.ziel : undefined;
+  const mitAnderemFenster =
+    andereFenster.verbunden && (andereFenster.hatAnderes || !istBeruehrung) && titelZiel != null;
   const kontext = useDatensatzKontextMenue<T>({
     finde: (k) => findeZeile(daten, k, schluessel, baum?.kinder),
     schluessel,
-    eintraege: (zeile) => (zeilenAktionen ? kontextEintraege(zeilenAktionen, zeile) : []),
-    zugaenglicherName: (zeile) => (zeilenAktionen ? kontextName(zeilenAktionen, zeile) : ''),
+    eintraege: (zeile) => {
+      const liste = zeilenAktionen ? kontextEintraege(zeilenAktionen, zeile) : [];
+      return mitAnderemFenster && titelZiel?.(zeile) ? [...liste, IM_ANDEREN_FENSTER] : liste;
+    },
+    zugaenglicherName: (zeile) =>
+      zeilenAktionen ? kontextName(zeilenAktionen, zeile) : 'Aktionen',
     onWahl: (key, zeile) => {
+      if (key === IM_ANDEREN_FENSTER.key) {
+        const ziel = titelZiel?.(zeile);
+        if (ziel) andereFenster.imAnderenFenster(ziel);
+        return;
+      }
       if (zeilenAktionen) fuehreKontextWahlAus(zeilenAktionen, zeile, key, modal);
     },
   });

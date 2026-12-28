@@ -410,26 +410,19 @@ export function wortkatalog(): readonly KatalogEintrag[] {
   return katalog;
 }
 
-/**
- * Felder, die der Server in einer Zeichenbeschreibung sperrt (`zeichen_werte.json`, Form
- * `verboten`): Ein Katalogzeichen damit ließe sich nicht speichern und fehlt in der Suche
- * (Rettungshundetrupps mit `designation`, Nachzug LLH-2666).
- */
-const VOM_SERVER_GESPERRT = ['designation'] as const;
-
 let weitere: readonly KatalogEintrag[] | null = null;
 
 /**
  * Der übrige Katalog der Bibliothek hinter der Kurzliste (LLH-2650, Entscheidung „B“), in der
  * Folge der Bibliothek: Name, Kürzel (sonst der Name) und Suchwörter von dort, als Beschreibung
- * das Sachgebiet. Ohne die Einträge der Kurzliste und ohne die, die der Server nicht annähme.
+ * das Sachgebiet. Ohne die Einträge der Kurzliste. Dass der Server jeden annimmt (Beschriftung und
+ * Bezeichnung nur aus dem Katalog, LLH-2650/LLH-2666), hält der Wächter `wortkatalog.test.ts` fest.
  */
 export function weitereEintraege(): readonly KatalogEintrag[] {
   weitere ??= (() => {
     const inKurzliste = new Set(wortkatalog().flatMap((e) => (e.katalogId ? [e.katalogId] : [])));
     return Object.values(SIGN_CATALOG).flatMap((k): KatalogEintrag[] => {
       if (inKurzliste.has(k.id)) return [];
-      if (VOM_SERVER_GESPERRT.some((feld) => feld in k.spec)) return [];
       // Ohne Zeichenprobe: knapp 500 Zeichen zu zeichnen kostete die erste Suche eine spürbare
       // Pause. Dass jedes zeichnet, hält der Wächter `wortkatalog.test.ts` je Bibliotheksstand fest.
       let zeichenSpec: string;

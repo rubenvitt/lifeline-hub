@@ -74,7 +74,7 @@ describe('useModulZaehler (LFH-612)', () => {
     expect(result.current.meldungen).toBeUndefined();
   });
 
-  it('behält die Zahlen des vorgehaltenen Stands nach einem Verbindungsfehler, nicht nach einem 500', async () => {
+  it('behält die Zahlen des vorgehaltenen Stands nach einem Verbindungs- oder Serverfehler, nicht nach einer Ablehnung', async () => {
     server.use(
       http.get('/api/incidents/7/module-counts', () =>
         HttpResponse.json({ personen: { gesamt: 248 } }),
@@ -98,7 +98,13 @@ describe('useModulZaehler (LFH-612)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(Object.keys(result.current).sort()).toEqual(QUELLEN);
 
+    // LLH-2673: Ein gestörter Server sagt über die Zahlen so wenig wie die Leitung.
     server.use(http.get('/api/incidents/7/*', () => HttpResponse.json({}, { status: 500 })));
+    await act(() => client.refetchQueries());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(Object.keys(result.current).sort()).toEqual(QUELLEN);
+
+    server.use(http.get('/api/incidents/7/*', () => HttpResponse.json({}, { status: 404 })));
     await act(() => client.refetchQueries());
     await waitFor(() => expect(result.current).toEqual({}));
   });
