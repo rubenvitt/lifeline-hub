@@ -25,7 +25,10 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   (`b-<id>-<gerufen_at>`, Nachreichen `n-<ids>`, Unwetter `unwetter-<einsatz>-<warnung>`). Je
   Schlüssel eine Web-Lock-Sperre ohne Warten; das zuletzt bediente Fenster im selben Einsatz fragt
   zuerst, ein Fenster mit gesperrtem Ton zuletzt. Ohne Schlüssel (Ton prüfen) spielt das Fenster
-  selbst, ohne Web Locks jedes.
+  selbst, ohne Web Locks jedes. **Lieber doppelt als stumm** (LLH-2678): Wer spielt, meldet es
+  (`ton`); bleibt der Ton gesperrt, gibt das Fenster die Sperre sofort frei und meldet nichts. Wer
+  die Sperre nicht bekam und binnen `TON_BESTAETIGUNG_MS` nichts hört (der Halter ist eingefroren
+  oder stumm), fragt in einer neuen Runde und spielt in der letzten selbst.
 - **Die Alarmzeile des neuen Rahmens steht nur im zuletzt bedienten Fenster** desselben Einsatzes
   (`useZuletztBedient`); die anderen zeigen die Zahl im Kopf. „Zuletzt bedient“ zählen Fokus,
   Zeiger und Taste; gleich spät gewinnt die kleinere Fensterkennung.

@@ -159,6 +159,13 @@ describe('Alarm-Nachrichten (LLH-2728)', () => {
       bis: 9,
     });
     expect(bereinigt({ art: 'gelesen', von: 'a', einsatzId: null, bis: 9 })).toBeNull();
+    expect(bereinigt({ art: 'ton', von: 'a', schluessel: 'b-4-', x: 1 })).toEqual({
+      art: 'ton',
+      von: 'a',
+      schluessel: 'b-4-',
+    });
+    expect(bereinigt({ art: 'ton', von: 'a', schluessel: '' })).toBeNull();
+    expect(bereinigt({ art: 'ton', von: 'a', schluessel: 'x'.repeat(513) })).toBeNull();
   });
 });
 

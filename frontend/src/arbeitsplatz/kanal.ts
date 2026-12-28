@@ -42,7 +42,12 @@ export type ArbeitsplatzNachricht =
    */
   | { art: 'gesehen'; von: string; einsatzId: number | null; ids: number[] }
   /** Das Fenster `von` hat die Eingänge des Einsatzes bis `bis` gelesen (LLH-2728). */
-  | { art: 'gelesen'; von: string; einsatzId: number; bis: number };
+  | { art: 'gelesen'; von: string; einsatzId: number; bis: number }
+  /**
+   * Das Fenster `von` hat den Ton zum Anlass `schluessel` gespielt (LLH-2678); wer ihn nicht hört,
+   * ruft selbst.
+   */
+  | { art: 'ton'; von: string; schluessel: string };
 
 /** Eine Nachricht ohne Absender; den setzt der Kanal. */
 export type ArbeitsplatzSendung = OhneAbsender<ArbeitsplatzNachricht>;
@@ -131,6 +136,8 @@ export function bereinigt(daten: unknown): ArbeitsplatzNachricht | null {
       return istId(roh.einsatzId) && istId(roh.bis)
         ? { art: 'gelesen', von, einsatzId: roh.einsatzId, bis: roh.bis }
         : null;
+    case 'ton':
+      return istText(roh.schluessel, 512) ? { art: 'ton', von, schluessel: roh.schluessel } : null;
     default:
       return null;
   }

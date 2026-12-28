@@ -11,6 +11,8 @@ import {
   TON_HALTEN_MS,
   TON_VORTRITT_MS,
   erstelleTonTor,
+  TON_BESTAETIGUNG_MS,
+  TON_RUNDEN,
   useMeldeImArbeitsplatz,
   useQuittungenImArbeitsplatz,
   type ArbeitsplatzMeldung,
@@ -44,12 +46,33 @@ class Sperren {
   }
 }
 
-function tor(sperren: Sperren, opts: { vorn: boolean; frei?: boolean }) {
+/** Was die Fenster über den Kanal melden: gespielte Anlässe, gemerkt wie im Hook. */
+class Kanal {
+  private gespielt = new Map<string, number>();
+  add(s: string) {
+    this.gespielt.set(s, Date.now());
+  }
+  has(s: string) {
+    const am = this.gespielt.get(s);
+    return am !== undefined && Date.now() - am <= TON_HALTEN_MS;
+  }
+}
+
+function tor(
+  sperren: Sperren,
+  opts: { vorn: boolean; frei?: boolean; kanal?: Kanal; stumm?: boolean },
+) {
+  const kanal = opts.kanal ?? new Kanal();
   return erstelleTonTor({
     kanalName: 'lfh-arbeitsplatz:7',
     istVorn: () => opts.vorn,
     istFrei: () => opts.frei ?? true,
     sperren: sperren as unknown as LockManager,
+    // `stumm`: das Fenster spielt, aber seine Meldung kommt nie an.
+    meldeGespielt: (s) => {
+      if (!opts.stumm) kanal.add(s);
+    },
+    istGespielt: (s) => kanal.has(s),
   });
 }
 
@@ -80,6 +103,80 @@ describe('Ton einmal je Arbeitsplatz', () => {
     // Wessen Ton der Browser sperrt, lässt dem anderen den Vortritt.
     expect(frei).toHaveBeenCalledTimes(1);
     expect(gesperrt).not.toHaveBeenCalled();
+  });
+
+  it('ist der Ton im zuletzt bedienten gesperrt, spielt ein freies (LLH-2678)', async () => {
+    vi.useFakeTimers();
+    const sperren = new Sperren();
+    const gesperrt = vi.fn();
+    const frei = vi.fn();
+    tor(sperren, { vorn: true, frei: false })('b-44-', gesperrt);
+    tor(sperren, { vorn: false })('b-44-', frei);
+    await vi.advanceTimersByTimeAsync(TON_VORTRITT_MS * 4);
+    // Ein bedientes Fenster, in dem der Browser den Ton sperrt, ruft nicht vor einem freien.
+    expect(frei).toHaveBeenCalledTimes(1);
+    expect(gesperrt).not.toHaveBeenCalled();
+  });
+
+  it('bleibt der Ton im rufenden Fenster gesperrt, ruft ein später fragendes trotzdem (LLH-2678)', async () => {
+    vi.useFakeTimers();
+    const sperren = new Sperren();
+    const gesperrt = vi.fn();
+    const spaet = vi.fn();
+    // Das einzige Fenster, das zuerst fragt, kann nicht spielen (Ton gesperrt).
+    tor(sperren, { vorn: true, frei: false })('b-45-', gesperrt);
+    await vi.advanceTimersByTimeAsync(TON_VORTRITT_MS * 3);
+    expect(gesperrt).toHaveBeenCalledTimes(1);
+    // Ein freies Fenster fragt erst danach (gedrosselter Hintergrund-Tab): Lieber doppelt als stumm.
+    tor(sperren, { vorn: false })('b-45-', spaet);
+    await vi.advanceTimersByTimeAsync(TON_VORTRITT_MS * 2);
+    expect(spaet).toHaveBeenCalledTimes(1);
+  });
+
+  it('hält ein eingefrorenes Fenster die Sperre, ruft das andere nach der Frist (LLH-2678)', async () => {
+    vi.useFakeTimers();
+    const sperren = new Sperren();
+    const kanal = new Kanal();
+    // Eingefroren: Die Sperre ist vergeben, ihr Rückruf läuft erst nach dem Auftauen.
+    sperren.gehalten.add('lfh-arbeitsplatz:7:ton:b-46-');
+    const wach = vi.fn();
+    tor(sperren, { vorn: false, kanal })('b-46-', wach);
+    await vi.advanceTimersByTimeAsync(TON_VORTRITT_MS + TON_BESTAETIGUNG_MS - 1);
+    expect(wach).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(TON_VORTRITT_MS + 1);
+    expect(wach).toHaveBeenCalledTimes(1);
+    // Taut das eingefrorene auf, ruft es nicht mehr: Das andere hat es gemeldet.
+    sperren.gehalten.clear();
+    const aufgetaut = vi.fn();
+    tor(sperren, { vorn: true, kanal })('b-46-', aufgetaut);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(aufgetaut).not.toHaveBeenCalled();
+  });
+
+  it('meldet das spielende Fenster sich, bleibt das andere nach der Frist still', async () => {
+    vi.useFakeTimers();
+    const sperren = new Sperren();
+    const kanal = new Kanal();
+    const vorn = vi.fn();
+    const hinten = vi.fn();
+    tor(sperren, { vorn: true, kanal })('b-47-', vorn);
+    tor(sperren, { vorn: false, kanal })('b-47-', hinten);
+    await vi.advanceTimersByTimeAsync(TON_BESTAETIGUNG_MS * TON_RUNDEN * 2);
+    expect(vorn).toHaveBeenCalledTimes(1);
+    expect(hinten).not.toHaveBeenCalled();
+  });
+
+  it('kommt keine Meldung an, ruft das andere nach Runden selbst: lieber doppelt als stumm', async () => {
+    vi.useFakeTimers();
+    const sperren = new Sperren();
+    const kanal = new Kanal();
+    const vorn = vi.fn();
+    const hinten = vi.fn();
+    tor(sperren, { vorn: true, kanal, stumm: true })('b-48-', vorn);
+    tor(sperren, { vorn: false, kanal })('b-48-', hinten);
+    await vi.advanceTimersByTimeAsync(TON_BESTAETIGUNG_MS * TON_RUNDEN * 2);
+    expect(vorn).toHaveBeenCalledTimes(1);
+    expect(hinten).toHaveBeenCalledTimes(1);
   });
 
   it('ist das Fenster mit dem Ton weg, spielt beim nächsten Alarm das verbliebene', async () => {
