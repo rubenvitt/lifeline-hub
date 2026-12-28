@@ -42,12 +42,12 @@ describe('koordinatenBefehl', () => {
 });
 
 describe('koordinatenBefehl — Öffnungsart (LFH-645)', () => {
-  it('trägt die Lagekarte als Ziel und reicht den neuen Tab durch', () => {
+  it('trägt die Lagekarte als Ziel und reicht das andere Fenster durch', () => {
     const navigate = vi.fn();
     const b = koordinatenBefehl({ einsatzId: 5, punkt: BERLIN, format: 'wgs84', navigate });
     expect(b.ziel).toMatch(/^\/einsaetze\/5\/lagekarte\?/);
-    b.ausfuehren('neuerTab');
-    expect(navigate).toHaveBeenCalledWith(b.ziel, 'neuerTab');
+    b.ausfuehren('anderesFenster');
+    expect(navigate).toHaveBeenCalledWith(b.ziel, 'anderesFenster');
     navigate.mockClear();
     b.ausfuehren();
     expect(navigate).toHaveBeenCalledWith(b.ziel);

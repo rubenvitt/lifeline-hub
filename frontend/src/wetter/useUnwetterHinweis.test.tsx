@@ -1,12 +1,15 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PEGEL_ABRUF_MS } from '../api/pegel';
 import { einsatzKeys } from '../api/queryKeys';
+import { erzeugeQueryClient } from '../api/queryClient';
 import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
+import { UNWETTER_NACHFRAGE_MS } from './unwetterTakt';
 import { useUnwetterHinweis } from './useUnwetterHinweis';
 
 const ton = vi.hoisted(() => vi.fn());
@@ -239,5 +242,112 @@ describe('useUnwetterHinweis', () => {
     await waitFor(() => expect(ereignisse).toHaveLength(1));
     const query = client.getQueryCache().find({ queryKey: einsatzKeys.wetter(7) });
     expect(query?.observers.some((o) => o.options.refetchIntervalInBackground === true)).toBe(true);
+  });
+});
+
+/**
+ * LLH-2683: Im verdeckten Tab hält TanStack einen Wiederholversuch an, bis der Tab wieder sichtbar
+ * ist, und der Takt hängt sich an ihn. Hier mit den Vorgaben der App (Wiederholung bei
+ * Leitungsfehler), nicht mit dem Testclient ohne Wiederholung.
+ */
+describe('useUnwetterHinweis im verdeckten Tab nach einem Leitungsfehler (LLH-2683)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    client = erzeugeQueryClient();
+    focusManager.setFocused(false);
+  });
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+    client.clear();
+  });
+
+  /** Erst eine ruhige Lage, dann scheitert ein Abruf an der Leitung, danach steht ein Unwetter an. */
+  function ablauf(): { anzahl: number; leitungWeg: boolean } {
+    const zustand = { anzahl: 0, leitungWeg: false };
+    let unwetter = false;
+    server.use(
+      http.get(PFAD, () => {
+        zustand.anzahl += 1;
+        if (zustand.leitungWeg) return HttpResponse.error();
+        const a = antwort(60_000);
+        const daten = unwetter ? a.warnungen.daten : [];
+        unwetter = true;
+        return HttpResponse.json({ ...a, warnungen: { ...a.warnungen, daten } });
+      }),
+    );
+    return zustand;
+  }
+
+  it('ein einzelner Leitungsfehler hält den Takt nicht an: der nächste Takt ruft', async () => {
+    const zustand = ablauf();
+    renderHook(
+      () => useUnwetterHinweis({ einsatzId: 7, benutzer, freigaben: freigabenFixture() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(zustand.anzahl).toBe(1));
+    expect(ereignisse).toHaveLength(0);
+
+    zustand.leitungWeg = true;
+    await vi.advanceTimersByTimeAsync(PEGEL_ABRUF_MS + 5_000);
+    await waitFor(() => expect(zustand.anzahl).toBe(2));
+    zustand.leitungWeg = false;
+
+    // Der Takt beginnt nach dem Abbruch des angehaltenen Versuchs (Wiederholung nach 1 s) neu.
+    await vi.advanceTimersByTimeAsync(PEGEL_ABRUF_MS + 5_000);
+    await waitFor(() => expect(ereignisse).toHaveLength(1));
+    expect(zustand.anzahl).toBe(3);
+    expect(ton).toHaveBeenCalledWith('alarm', expect.any(String));
+  });
+
+  it('Dauerausfall: höchstens ein Abruf je Takt, kein Dauerfeuer', async () => {
+    const zustand = ablauf();
+    renderHook(
+      () => useUnwetterHinweis({ einsatzId: 7, benutzer, freigaben: freigabenFixture() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(zustand.anzahl).toBe(1));
+    zustand.leitungWeg = true;
+    for (let takt = 1; takt <= 4; takt += 1) {
+      await vi.advanceTimersByTimeAsync(PEGEL_ABRUF_MS + 5_000);
+      await waitFor(() => expect(zustand.anzahl).toBe(1 + takt));
+    }
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(zustand.anzahl).toBe(5);
+  });
+
+  it('nach einem alten Warnstand fragt er einmal nach 15 s nach, danach im Takt', async () => {
+    const abrufe = liefere(10 * 60_000);
+    renderHook(
+      () => useUnwetterHinweis({ einsatzId: 7, benutzer, freigaben: freigabenFixture() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(abrufe.anzahl).toBe(1));
+    await vi.advanceTimersByTimeAsync(UNWETTER_NACHFRAGE_MS + 1_000);
+    await waitFor(() => expect(abrufe.anzahl).toBe(2));
+    await vi.advanceTimersByTimeAsync(PEGEL_ABRUF_MS - 30_000);
+    expect(abrufe.anzahl).toBe(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await waitFor(() => expect(abrufe.anzahl).toBe(3));
+  });
+
+  it('nach „ausfall“ fragt er einmal nach 15 s nach; die neue Warnung ruft dann', async () => {
+    let anzahl = 0;
+    server.use(
+      http.get(PFAD, () => {
+        anzahl += 1;
+        const a = antwort(60_000);
+        if (anzahl === 1) return HttpResponse.json({ ...a, warnungen: { zustand: 'ausfall' } });
+        return HttpResponse.json(a);
+      }),
+    );
+    renderHook(
+      () => useUnwetterHinweis({ einsatzId: 7, benutzer, freigaben: freigabenFixture() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(anzahl).toBe(1));
+    await vi.advanceTimersByTimeAsync(UNWETTER_NACHFRAGE_MS + 1_000);
+    await waitFor(() => expect(ereignisse).toHaveLength(1));
+    expect(anzahl).toBe(2);
   });
 });

@@ -32,6 +32,7 @@ use matrix_sdk::RoomState;
 use super::{kanal_nicht_bedient, Fehlschlag, Versandauftrag, Zusteller, Zustellfehler, Zustellt};
 use crate::adapter::matrix::{http_fehler, sdk_fehler, Clients, MatrixFehler};
 use crate::adapter::matrix_art::matrix_ziel;
+use crate::ausgang::{darstellung, QuelleArt};
 use crate::externe_stelle::KanalArt;
 use futures::future::BoxFuture;
 
@@ -103,7 +104,8 @@ impl Zusteller for MatrixZusteller {
             let plan = Plan {
                 versand_id: auftrag.versand_id.to_string(),
                 adresse,
-                text: offen(0).then(|| matrix_text(auftrag.betreff, auftrag.inhalt)),
+                text: offen(0)
+                    .then(|| matrix_text(auftrag.quelle, auftrag.betreff, auftrag.inhalt)),
                 anlagen: auftrag
                     .anhaenge
                     .iter()
@@ -268,11 +270,31 @@ fn nur_raum(raum: &RoomId) -> FilterDefinition {
 }
 
 /// Der Text (Spec Abschnitt 7) als `(body, formatted_body)`: der Betreff fett, dann der Inhalt
-/// des Schnappschusses samt Fuß. `body` ist der Klartext mit Markdown für den Betreff; das HTML
-/// entsteht aus eigenem Markdown, in dem jedes Satzzeichen des Inhalts maskiert ist: kein HTML,
-/// kein Link und kein Bild aus dem Inhalt (das SDK maskiert Roh-HTML nicht). Zeilen bleiben
-/// Zeilen (harter Umbruch), Leerzeilen trennen Absätze.
-fn matrix_text(betreff: &str, inhalt: &str) -> (String, String) {
+/// des Schnappschusses samt Fuß. Ein Markdown-Inhalt (Lagebericht, Befehl) geht über
+/// [`darstellung`]: `body` ohne Markdown-Zeichen, das HTML nur mit der Auszeichnung des Markdowns
+/// selbst (LLH-2665). Reiner Text (Nachforderung) über [`text_rein`].
+fn matrix_text(quelle: QuelleArt, betreff: &str, inhalt: &str) -> (String, String) {
+    if !darstellung::ist_markdown(quelle) {
+        return text_rein(betreff, inhalt);
+    }
+    let betreff = betreff.trim();
+    let klartext = format!(
+        "{betreff}\n\n{}",
+        darstellung::klartext(quelle, inhalt).trim_end()
+    );
+    let html = format!(
+        "<p><strong>{}</strong></p>\n{}",
+        darstellung::maskiert(betreff),
+        darstellung::html(inhalt)
+    );
+    (klartext, html)
+}
+
+/// Reiner Text als `(body, formatted_body)`. `body` ist der Klartext mit Markdown für den
+/// Betreff; das HTML entsteht aus eigenem Markdown, in dem jedes Satzzeichen des Inhalts maskiert
+/// ist: kein HTML, kein Link und kein Bild aus dem Inhalt (das SDK maskiert Roh-HTML nicht).
+/// Zeilen bleiben Zeilen (harter Umbruch), Leerzeilen trennen Absätze.
+fn text_rein(betreff: &str, inhalt: &str) -> (String, String) {
     let betreff = betreff.trim();
     let inhalt = inhalt.trim_end();
     let klartext = format!("**{betreff}**\n\n{inhalt}");
@@ -300,28 +322,12 @@ fn html_aus(quelle: &str, rueckfall: &str) -> String {
         || {
             rueckfall
                 .lines()
-                .map(html_maskiert)
+                .map(darstellung::maskiert)
                 .collect::<Vec<_>>()
                 .join("<br>")
         },
         |f| f.body,
     )
-}
-
-/// Maskiert die Zeichen mit Bedeutung in HTML.
-fn html_maskiert(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// Ersetzt den führenden Leerraum einer Zeile durch geschützte Leerzeichen (ein Tab zählt vier):
@@ -468,7 +474,7 @@ mod tests {
 
     #[test]
     fn text_ist_betreff_fett_und_inhalt_mit_zeilen() {
-        let (klar, html) = matrix_text(
+        let (klar, html) = text_rein(
             "Lagebericht Nr. 1",
             "Pegel steigt\nDamm hält\n\n-- \nHochwasser Süd\nErika Muster (S3)\n",
         );
@@ -487,8 +493,34 @@ mod tests {
     }
 
     #[test]
+    fn lagebericht_kommt_mit_ueberschriften_und_ohne_markdown_zeichen() {
+        let (klar, html) = matrix_text(
+            QuelleArt::Lagebericht,
+            "Lagebericht Nr. 2 – Starkregen <b>",
+            "# Lagebericht\n\n## Lageentwicklung\n**Stand:** Pegel steigt\n- Damm hält\n\n\
+             -- \nStarkregen\nS2\n",
+        );
+        assert!(
+            html.starts_with("<p><strong>Lagebericht Nr. 2 – Starkregen &lt;b&gt;</strong></p>"),
+            "{html}"
+        );
+        assert!(html.contains("<h2>Lageentwicklung</h2>"), "{html}");
+        assert!(html.contains("<strong>Stand:</strong>"), "{html}");
+        assert!(html.contains("<li>Damm hält</li>"), "{html}");
+        assert!(!html.contains("##") && !html.contains("**"), "{html}");
+        assert_eq!(
+            klar,
+            "Lagebericht Nr. 2 – Starkregen <b>\n\nLagebericht\n\nLageentwicklung\n\n\
+             Stand: Pegel steigt\n\n– Damm hält\n\n-- \nStarkregen\nS2"
+        );
+        // Die Nachforderung bleibt reiner Text.
+        let (klar, _) = matrix_text(QuelleArt::Nachforderung, "N", "**x**");
+        assert_eq!(klar, "**N**\n\n**x**");
+    }
+
+    #[test]
     fn html_links_und_bilder_im_inhalt_werden_maskiert() {
-        let (_, html) = matrix_text(
+        let (_, html) = text_rein(
             "Lage <b>",
             "<img src=x onerror=alert(1)> und <b>fett</b>\n[Klick](https://example.org) ![x](mxc://a/b)\n* keine Liste & #kein Kopf",
         );
@@ -506,7 +538,7 @@ mod tests {
 
     #[test]
     fn eingerueckte_zeilen_werden_kein_codeblock() {
-        let (klar, html) = matrix_text(
+        let (klar, html) = text_rein(
             "Lage",
             "Absatz\n\n    eingerückt: 1. Zug\n\tmit Tab (S3)\n  zwei Leerzeichen",
         );

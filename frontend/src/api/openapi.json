@@ -18309,7 +18309,7 @@
       },
       "LagemonitorZeichen": {
         "type": "object",
-        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
+        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
         "required": [
           "id",
           "lat",

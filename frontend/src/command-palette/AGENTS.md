@@ -3,11 +3,12 @@
 Gilt für `frontend/src/command-palette/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu
 `frontend/src/`.
 
-- ↵ öffnet, **Strg/⌘+↵** oder Strg/⌘+Klick im neuen Tab, **→** am Textende zeigt die
+- ↵ öffnet, **Strg/⌘+↵** oder Strg/⌘+Klick im anderen Fenster des Arbeitsplatzes (LLH-2729,
+  `arbeitsplatz/fensterZiele.ts`; ohne eins entsteht ein neues), **→** am Textende zeigt die
   Lese-Vorschau in der Palette (Esc/← zurück; Esc **muss** `preventDefault` rufen). Tippziel
   (Chevron) an jeder Zeile mit Vorschau: kein `Button`, `aria-hidden`, `mousedown` abgefangen,
   Maße aus `vorschauZielStil` (`zeilenStil.ts`).
-- `Befehl.ziel` ist die Marke, `ausfuehren(oeffnung?)` reicht `'neuerTab'` durch;
+- `Befehl.ziel` ist die Marke, `ausfuehren(oeffnung?)` reicht `'anderesFenster'` durch;
   Navigationszeilen nur über `sprungZu` (`command-palette/typen.ts`; Guards `befehle.test.ts`, `datensaetze.test.ts`). Ohne
   Ziel kein Rückfall auf ↵.
 - Neue Vorschausorte: `VorschauZiel` + Zweig in `command-palette/Vorschau.tsx` (exhaustiv), Ziel

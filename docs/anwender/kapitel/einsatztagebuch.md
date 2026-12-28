@@ -338,7 +338,7 @@ erteilen (keine Berechtigung)“ da. Wie Aufträge weiterlaufen, beschreibt das 
 ### Im Arbeitsmodus bearbeiten
 
 1. Im Seitenkopf „Arbeitsmodus“ wählen (ab Tablet quer). Oder in der Sprungpalette „ETB im
-   Arbeitsmodus“ öffnen; Strg+↵ öffnet das ETB so in einem neuen Tab, etwa für einen zweiten Bildschirm.
+   Arbeitsmodus“ öffnen; Strg+↵ öffnet das ETB so im anderen Fenster, etwa auf einem zweiten Bildschirm.
 2. Modulleiste, Modulmenü, Suchfeld, Hilfe, Benutzermenü und Ortspfad sind ausgeblendet. Einsatzname,
    Übungsmarke, Alarmzentrale, Verbindung und Uhr im Kopf, das Übungsband und die Alarmzone bleiben
    stehen. Die Sprungpalette öffnet weiter mit Strg+K.

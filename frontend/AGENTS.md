@@ -2312,6 +2312,10 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   verdeckten Tab. Ausnahme: Das Tablet des Bereitstellungsraums leitet seinen Ton aus der Liste der
   Abrufe ab (`geraet/abrufHinweis.ts`) und holt ihn verdeckt erst beim Zeigen nach. Ein neues Fach, aus dem erst der Browser einen Ruf ableitet, kommt dort dazu, sonst ruft es verdeckt
   zu spät.
+  **Verdeckt im Takt heißt: ohne angehaltene Wiederholung** (LLH-2683). Nach einem Leitungsfehler hält
+  TanStack den Wiederholversuch an, bis der Tab sichtbar ist, und `refetchInterval` hängt sich an ihn.
+  Der Unwetterhinweis bricht ihn deshalb ab (`laesstVerdecktNichtHaengen`, `wetter/unwetterTakt.ts`);
+  wer neu verdeckt im Takt nach einem Ruf fragt, braucht denselben Wächter.
 - **Gezielter Abgleich nach Payload** (LFH-931, Spec `live-abgleich`): trägt ein Ereignis seine
   Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` zu — nur das Detail bei `nur_inhalt`, nur die
   Anhangliste bei `anhang`, eine Zeile über `live/zeilenAbgleich.ts` (bis 10 Kennungen je

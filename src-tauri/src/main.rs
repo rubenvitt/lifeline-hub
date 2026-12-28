@@ -17,6 +17,7 @@ mod anmeldung;
 mod aswas;
 mod deeplink;
 mod erreichbar;
+mod fenster_merken;
 mod kanal;
 mod links;
 mod menue;
@@ -27,15 +28,15 @@ mod vertrag;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Url,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -51,6 +52,11 @@ const FENSTER: &str = "main";
 /// Kennungen weiterer Fenster: `neben-1`, `neben-2`, … (LFH-782). Die Laufzeit-Freigabe nimmt
 /// sie über das Muster `neben-*` mit, die Maske (`capabilities/lokal.json`) nicht.
 const NEBENFENSTER_PRAEFIX: &str = "neben-";
+
+/// Die Wand (LLH-2730) hat eine feste Kennung: es gibt höchstens eine, ein zweites „Wand öffnen“
+/// trifft sie (wie der Fenstername `lfh-wand` im Browser). Sie fällt unter `neben-*` und bekommt
+/// damit dieselben Rechte wie jedes Nebenfenster.
+const WAND_FENSTER: &str = "neben-wand";
 
 fn nebenfenster_label(nummer: u32) -> String {
     format!("{NEBENFENSTER_PRAEFIX}{nummer}")
@@ -208,6 +214,16 @@ struct Zustand {
     meldungen: Mutex<Vec<(String, Instant)>>,
     /// Je Fenster die Zahl fürs App-Symbol (LLH-1423); ein Fenster ohne Zahl fehlt.
     badges: Mutex<HashMap<String, u32>>,
+    /// Je Fenster, was zuletzt von ihm gemerkt wurde (LLH-2731): zeigt es gerade keine Seite des
+    /// Servers (Maske, „Verbinde…“) oder ist es abgelegt, gilt das Letzte weiter.
+    gemerkt: Mutex<HashMap<String, fenster_merken::Gemerkt>>,
+    /// Fenster, deren Schirm beim Start fehlte (LLH-2731); das Menü öffnet sie auf Wunsch. Sie
+    /// bleiben in `fenster.json`, bis sie offen sind.
+    fehlend: Mutex<Vec<fenster_merken::Fehlend>>,
+    /// Was zuletzt in `fenster.json` steht: unverändert wird nicht geschrieben.
+    fenster_datei: Mutex<Option<fenster_merken::Datei>>,
+    /// Die App endet: ab jetzt nichts mehr merken, die Fenster gehen nur noch zu.
+    beendet: AtomicBool,
 }
 
 /// Ein gestarteter Vorgang „Im Browser anmelden“. Der `verifier` verlässt die Hülle nur im
@@ -328,6 +344,13 @@ fn raeume_nebenfenster(app: &AppHandle, server: &Url) {
             let _ = nebenfenster.close();
         }
     }
+    // Fehlende Fenster eines anderen Servers kommen nicht mehr (LLH-2731).
+    app.state::<Zustand>()
+        .fehlend
+        .lock()
+        .unwrap()
+        .retain(|fehlend| links::gehoert_zum_server(server, &fehlend.ziel));
+    fehlend_anzeigen(app);
 }
 
 /// Lädt den Server ins Hauptfenster, nach bestandener Vertragsprüfung (LLH-1982).
@@ -450,7 +473,7 @@ fn anwenden(
                 app,
                 label,
                 WebviewUrl::App(SEITE_NICHT_VERTRAEGLICH.into()),
-                None,
+                Ort::Vorgabe,
             )
             .map_err(|e| e.to_string())?;
             Ok(())
@@ -468,7 +491,7 @@ fn lade(app: &AppHandle, label: &str, ziel: Url) -> Result<(), String> {
             // Die Wache vor dem Bau: eine Seite aus dem Service Worker kann ankommen, bevor
             // `build()` zurückkehrt.
             start_watch(app, label, ziel.clone());
-            baue_fenster(app, label, WebviewUrl::External(ziel), None)
+            baue_fenster(app, label, WebviewUrl::External(ziel), Ort::Vorgabe)
                 .map_err(|e| e.to_string())?;
             Ok(())
         }
@@ -569,7 +592,12 @@ pub(crate) fn zeige_maske(app: &AppHandle, adresse: Option<Url>) {
             let _ = fenster.navigate(MASKE.parse().expect("Adresse der Maske"));
             fenster
         }
-        None => match baue_fenster(app, FENSTER, WebviewUrl::App("index.html".into()), None) {
+        None => match baue_fenster(
+            app,
+            FENSTER,
+            WebviewUrl::App("index.html".into()),
+            Ort::Vorgabe,
+        ) {
             Ok(fenster) => fenster,
             Err(fehler) => {
                 log::error!("Hauptfenster für die Maske nicht gebaut: {fehler}");
@@ -691,13 +719,24 @@ fn platz_neben_front(app: &AppHandle) -> Option<Platz> {
     Some(platz_neben(position, groesse))
 }
 
+/// Wohin ein neues Fenster kommt.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Ort {
+    /// Wohin das System ein neues Fenster legt, in der Vorgabegröße.
+    Vorgabe,
+    /// Versetzt zum vorderen Fenster (LLH-1281).
+    Versetzt(Platz),
+    /// An eine gemerkte Stelle auf einem bestimmten Schirm (LLH-2731), in physischen Pixeln.
+    Gemerkt(fenster_merken::Platzierung),
+}
+
 /// Baut ein Fenster der Hülle — das Hauptfenster wie jedes Nebenfenster, damit Link-Behandlung,
 /// Drosselung und Druckweg überall gleich sind.
 fn baue_fenster(
     app: &AppHandle,
     label: &str,
     start: WebviewUrl,
-    platz: Option<Platz>,
+    ort: Ort,
 ) -> tauri::Result<WebviewWindow> {
     let (fuer_fenster, fuer_navigation) = (app.clone(), app.clone());
     let (label_fenster, label_navigation) = (label.to_string(), label.to_string());
@@ -744,11 +783,15 @@ fn baue_fenster(
         // dieselbe Kennung `__LIFELINE_HUELLE__`.
         .initialization_script(kennung_skript())
         .initialization_script(BENACHRICHTIGUNG_SKRIPT);
-    let builder = match platz {
-        Some(platz) => builder
+    let builder = match ort {
+        Ort::Versetzt(platz) => builder
             .inner_size(platz.groesse.width, platz.groesse.height)
             .position(platz.position.x, platz.position.y),
-        None => builder.inner_size(1366.0, 860.0),
+        Ort::Vorgabe => builder.inner_size(1366.0, 860.0),
+        // Erst unsichtbar bauen, dann in physischen Pixeln setzen und zeigen: Die logischen Maße
+        // des Builders rechnet jedes System mit einem anderen Skalierungsfaktor um, wenn die
+        // Schirme verschieden skalieren. So springt das Fenster auch nicht sichtbar.
+        Ort::Gemerkt(_) => builder.inner_size(1366.0, 860.0).visible(false),
     };
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -757,7 +800,28 @@ fn baue_fenster(
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .initialization_script(DRUCK_SKRIPT)
         .initialization_script(FAEHIGKEITEN_SKRIPT);
-    builder.build()
+    let fenster = builder.build()?;
+    if let Ort::Gemerkt(platz) = ort {
+        stelle_hin(&fenster, &platz);
+    }
+    Ok(fenster)
+}
+
+/// Setzt ein unsichtbar gebautes Fenster an seine gemerkte Stelle und zeigt es; maximiert oder im
+/// Vollbild erst danach, auf seinem Schirm.
+fn stelle_hin(fenster: &WebviewWindow, platz: &fenster_merken::Platzierung) {
+    let lage = PhysicalPosition::new(platz.x, platz.y);
+    let _ = fenster.set_size(PhysicalSize::new(platz.breite, platz.hoehe));
+    let _ = fenster.set_position(lage);
+    let _ = fenster.show();
+    // Unter X11 legt der Fenstermanager ein Fenster beim Zeigen selbst hin; danach noch einmal.
+    #[cfg(target_os = "linux")]
+    let _ = fenster.set_position(lage);
+    if platz.vollbild {
+        let _ = fenster.set_fullscreen(true);
+    } else if platz.maximiert {
+        let _ = fenster.maximize();
+    }
 }
 
 /// Der verbundene Server — bei jedem Aufruf frisch, er wechselt zur Laufzeit.
@@ -769,13 +833,72 @@ fn verbundener_server(app: &AppHandle) -> Option<Url> {
 /// in einem Ereignis des Webviews selbst aufrufen: ein synchroner Fensterbau darin blockiert
 /// unter Windows.
 fn open_nebenfenster(app: &AppHandle, ziel: Url) {
+    let ort = platz_neben_front(app).map_or(Ort::Vorgabe, Ort::Versetzt);
+    oeffne_fenster(app, &naechstes_nebenfenster(app), ziel, ort, true);
+}
+
+fn naechstes_nebenfenster(app: &AppHandle) -> String {
     let nummer = app
         .state::<Zustand>()
         .nebenfenster
         .fetch_add(1, Ordering::Relaxed)
         + 1;
-    let label = nebenfenster_label(nummer);
-    let platz = platz_neben_front(app);
+    nebenfenster_label(nummer)
+}
+
+/// Öffnet die Wand mit `ziel` in ihrem eigenen Fenster [`WAND_FENSTER`]: steht es schon, lädt es
+/// dort und kommt nach vorn; sonst entsteht es an der gemerkten Stelle (`gemerkt`, wenn ihr Schirm
+/// da ist), sonst auf einem Schirm ohne Fenster der App (der Fernseher, LLH-2731).
+fn oeffne_wand(app: &AppHandle, ziel: Url, gemerkt: Option<fenster_merken::Platzierung>) {
+    // Eine fehlende Wand ist mit dieser erledigt.
+    app.state::<Zustand>()
+        .fehlend
+        .lock()
+        .unwrap()
+        .retain(|fehlend| fehlend.art != fenster_merken::Art::Wand);
+    fehlend_anzeigen(app);
+    if let Some(wand) = app.get_webview_window(WAND_FENSTER) {
+        if wand.url().ok().as_ref() != Some(&ziel) {
+            server_freigeben(app, &ziel);
+            if let Err(fehler) = load_in_fenster(app, &wand, ziel) {
+                log::warn!("Wand nicht geladen: {fehler}");
+            }
+        }
+        nach_vorn(&wand);
+        return;
+    }
+    let ort = gemerkt
+        .map(Ort::Gemerkt)
+        .or_else(|| platz_auf_freiem_schirm(app).map(Ort::Gemerkt))
+        .or_else(|| platz_neben_front(app).map(Ort::Versetzt))
+        .unwrap_or(Ort::Vorgabe);
+    oeffne_fenster(app, WAND_FENSTER, ziel, ort, true);
+}
+
+/// Ein Schirm, auf dem kein Fenster der App steht, ganz ausgefüllt (maximiert).
+fn platz_auf_freiem_schirm(app: &AppHandle) -> Option<fenster_merken::Platzierung> {
+    let heute = schirme(app);
+    let belegt: Vec<fenster_merken::Schirm> = app
+        .webview_windows()
+        .values()
+        .filter_map(|fenster| fenster.current_monitor().ok().flatten())
+        .map(|monitor| schirm_von(&monitor))
+        .collect();
+    let frei = fenster_merken::freier_schirm(&heute, &belegt)?;
+    Some(fenster_merken::Platzierung {
+        x: frei.x,
+        y: frei.y,
+        breite: frei.breite,
+        hoehe: frei.hoehe,
+        maximiert: true,
+        vollbild: false,
+    })
+}
+
+/// Baut das Fenster `label` mit `ziel` an `ort` und wacht über sein Laden; prüft den Server erst,
+/// wenn er in dieser Sitzung noch nicht bestätigt ist (LLH-1982).
+fn oeffne_fenster(app: &AppHandle, label: &str, ziel: Url, ort: Ort, fokus: bool) {
+    let label = label.to_string();
     let origin = origin_von(&ziel);
     let urteil = app
         .state::<Zustand>()
@@ -812,9 +935,11 @@ fn open_nebenfenster(app: &AppHandle, ziel: Url) {
             WebviewUrl::App(SEITE_NICHT_VERTRAEGLICH.into())
         }
     };
-    match baue_fenster(app, &label, start, platz) {
+    match baue_fenster(app, &label, start, ort) {
         Ok(fenster) => {
-            let _ = fenster.set_focus();
+            if fokus {
+                let _ = fenster.set_focus();
+            }
             if let Some(ziel) = zu_pruefen {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -831,7 +956,9 @@ fn open_nebenfenster(app: &AppHandle, ziel: Url) {
 /// Was ein neues Fenster aus dem Menü zeigt (LLH-1281): die Seite des vorderen Fensters, wenn sie
 /// zum Server gehört — ein zweiter Bildschirm beginnt dort, wo man ist —, sonst die Startseite.
 fn ziel_neues_fenster(server: &Url, vorn: Option<&Url>) -> Url {
+    // Von der Wand aus beginnt ein neues Fenster auf der Startseite, nicht als zweite Wand.
     vorn.filter(|seite| links::gehoert_zum_server(server, seite))
+        .filter(|seite| !fenster_merken::ist_wand_pfad(seite.path()))
         .cloned()
         .unwrap_or_else(|| server.clone())
 }
@@ -853,6 +980,311 @@ pub(crate) fn neues_fenster_aus_menue(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { open_nebenfenster(&app, ziel) });
 }
 
+// ── Fenster merken (LLH-2731) ────────────────────────────────────────────────────────
+
+fn schirm_von(monitor: &tauri::Monitor) -> fenster_merken::Schirm {
+    fenster_merken::Schirm {
+        name: monitor.name().cloned(),
+        x: monitor.position().x,
+        y: monitor.position().y,
+        breite: monitor.size().width,
+        hoehe: monitor.size().height,
+    }
+}
+
+/// Die Schirme, die es gerade gibt.
+fn schirme(app: &AppHandle) -> Vec<fenster_merken::Schirm> {
+    app.available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(schirm_von)
+        .collect()
+}
+
+/// Die Rolle eines Fensters nach seiner Kennung; Fenster ohne Rolle (keine der Hülle) `None`.
+fn art_von(label: &str) -> Option<fenster_merken::Art> {
+    if label == FENSTER {
+        Some(fenster_merken::Art::Arbeit)
+    } else if label == WAND_FENSTER {
+        Some(fenster_merken::Art::Wand)
+    } else if label.starts_with(NEBENFENSTER_PRAEFIX) {
+        Some(fenster_merken::Art::Neben)
+    } else {
+        None
+    }
+}
+
+/// Misst ein Fenster: Schirm, Lage, Größe, maximiert, Vollbild, Seite. Zeigt es keine Seite des
+/// Servers oder ist es abgelegt, gilt dafür das zuletzt Gemerkte.
+fn erfasse(
+    app: &AppHandle,
+    fenster: &WebviewWindow,
+    server: &Url,
+) -> Option<fenster_merken::Gemerkt> {
+    let label = fenster.label();
+    let art = art_von(label)?;
+    // Eine Anzeige „nicht erreichbar“ oder „nicht verträglich“ meint die Seite, die sie laden
+    // wollte.
+    let seite = gewolltes_ziel(app, label)
+        .or_else(|| fenster.url().ok())
+        .and_then(|seite| fenster_merken::seite_von(server, &seite));
+    let abgelegt = fenster.is_minimized().unwrap_or(false);
+    let schirm = fenster
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| schirm_von(&monitor));
+    let lage = schirm.as_ref().filter(|_| !abgelegt).and_then(|schirm| {
+        let position = fenster.outer_position().ok()?;
+        let groesse = fenster.inner_size().ok()?;
+        Some(fenster_merken::Lage {
+            x: position.x - schirm.x,
+            y: position.y - schirm.y,
+            breite: groesse.width,
+            hoehe: groesse.height,
+            maximiert: fenster.is_maximized().unwrap_or(false),
+            vollbild: fenster.is_fullscreen().unwrap_or(false),
+        })
+    });
+    let zustand = app.state::<Zustand>();
+    let mut gemerkt = zustand.gemerkt.lock().unwrap();
+    let vorher = gemerkt.get(label);
+    let jetzt = fenster_merken::Gemerkt {
+        art,
+        seite: seite.or_else(|| vorher.and_then(|v| v.seite.clone())),
+        schirm: match lage {
+            Some(_) => schirm,
+            None => vorher.and_then(|v| v.schirm.clone()),
+        },
+        lage: lage.or_else(|| vorher.and_then(|v| v.lage)),
+    };
+    gemerkt.insert(label.to_string(), jetzt.clone());
+    Some(jetzt)
+}
+
+/// Schreibt die offenen Fenster (ohne `ohne`) und die fehlenden nach `fenster.json`. Ohne Server
+/// oder ohne offenes Fenster bleibt die Datei, wie sie ist: das letzte Fenster, das die App mit
+/// sich schließt, soll wiederkommen.
+fn fenster_speichern(app: &AppHandle, ohne: Option<&str>) {
+    let Some(server) = verbundener_server(app) else {
+        return;
+    };
+    let mut offen: Vec<(String, WebviewWindow)> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| Some(label.as_str()) != ohne)
+        .collect();
+    // Das Arbeitsfenster zuerst, dann die Nebenfenster in ihrer Reihenfolge, die Wand zuletzt.
+    offen.sort_by_key(|(label, _)| {
+        let rang = match art_von(label) {
+            Some(fenster_merken::Art::Arbeit) => 0,
+            Some(fenster_merken::Art::Neben) => 1,
+            Some(fenster_merken::Art::Wand) | None => 2,
+        };
+        let nummer = label
+            .strip_prefix(NEBENFENSTER_PRAEFIX)
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(u32::MAX);
+        (rang, nummer)
+    });
+    let mut fenster: Vec<fenster_merken::Gemerkt> = offen
+        .iter()
+        .filter_map(|(_, fenster)| erfasse(app, fenster, &server))
+        .collect();
+    if fenster.is_empty() {
+        return;
+    }
+    let wand_offen = fenster.iter().any(|f| f.art == fenster_merken::Art::Wand);
+    fenster.extend(
+        app.state::<Zustand>()
+            .fehlend
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|f| !(wand_offen && f.art == fenster_merken::Art::Wand))
+            .map(|f| fenster_merken::Gemerkt {
+                art: f.art,
+                ..f.gemerkt.clone()
+            }),
+    );
+    fenster.truncate(fenster_merken::MAX_FENSTER);
+    let datei = fenster_merken::Datei {
+        server: origin_von(&server),
+        fenster,
+    };
+    let zustand = app.state::<Zustand>();
+    let mut zuletzt = zustand.fenster_datei.lock().unwrap();
+    if zuletzt.as_ref() == Some(&datei) {
+        return;
+    }
+    match fenster_merken::schreiben(&konfig_dir(app), &datei) {
+        Ok(()) => *zuletzt = Some(datei),
+        Err(fehler) => log::warn!("Fenster nicht gemerkt: {fehler}"),
+    }
+}
+
+/// Alle so viele Sekunden merkt die Hülle die Fenster, damit auch ein Absturz oder ein
+/// Herunterfahren ohne geordnetes Beenden die Lage nicht verliert.
+const MERKEN_TAKT: Duration = Duration::from_secs(10);
+
+fn merke_im_takt(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(MERKEN_TAKT);
+        if app.state::<Zustand>().beendet.load(Ordering::Relaxed) {
+            break;
+        }
+        fenster_speichern(&app, None);
+    });
+}
+
+/// Stellt die gemerkten Fenster beim Start wieder her (LLH-2731): das Arbeitsfenster immer, die
+/// anderen nur auf ihrem Schirm; was fehlt, bietet das Menü an. Alle beginnen mit „Verbinde…“
+/// und prüfen den Server (LLH-1982).
+fn fenster_wiederherstellen(app: &AppHandle, server: &Url) -> tauri::Result<()> {
+    let datei = fenster_merken::lesen(&konfig_dir(app));
+    let plan = fenster_merken::plane(datei.as_ref(), server, &schirme(app));
+    *app.state::<Zustand>().fenster_datei.lock().unwrap() = datei;
+    let mut oeffnen = plan.oeffnen.into_iter();
+    let arbeit = oeffnen
+        .next()
+        .expect("der Plan hat immer ein Arbeitsfenster");
+    let ort_von =
+        |platz: Option<fenster_merken::Platzierung>| platz.map_or(Ort::Vorgabe, Ort::Gemerkt);
+    let merke = |label: &str, ziel: &Url, art| {
+        app.state::<Zustand>().gemerkt.lock().unwrap().insert(
+            label.to_string(),
+            fenster_merken::Gemerkt {
+                art,
+                seite: fenster_merken::seite_von(server, ziel),
+                schirm: None,
+                lage: None,
+            },
+        );
+    };
+    merke(FENSTER, &arbeit.ziel, fenster_merken::Art::Arbeit);
+    let haupt = baue_fenster(
+        app,
+        FENSTER,
+        WebviewUrl::App(verbinde_pfad(server).into()),
+        ort_von(arbeit.platz),
+    )?;
+    let fuer_start = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(fehler) = pruefe_und_lade(fuer_start, FENSTER.to_string(), arbeit.ziel).await {
+            log::error!("Start mit dem gespeicherten Server gescheitert: {fehler}");
+        }
+    });
+    for weiteres in oeffnen {
+        let label = match weiteres.art {
+            fenster_merken::Art::Wand => WAND_FENSTER.to_string(),
+            _ => naechstes_nebenfenster(app),
+        };
+        merke(&label, &weiteres.ziel, weiteres.art);
+        oeffne_fenster(app, &label, weiteres.ziel, ort_von(weiteres.platz), false);
+    }
+    // Das Arbeitsfenster vorn, wie bei einem Start mit einem Fenster.
+    let _ = haupt.set_focus();
+    *app.state::<Zustand>().fehlend.lock().unwrap() = plan.fehlend;
+    fehlend_anzeigen(app);
+    Ok(())
+}
+
+/// Setzt den Menüeintrag „Fehlende Fenster öffnen“ nach dem, was fehlt.
+fn fehlend_anzeigen(app: &AppHandle) {
+    let arten: Vec<fenster_merken::Art> = app
+        .state::<Zustand>()
+        .fehlend
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|fehlend| fehlend.art)
+        .collect();
+    let (text, frei) = fenster_merken::fehlend_eintrag(&arten);
+    menue::fehlend_setzen(app, &text, frei);
+}
+
+/// Menü „Fehlende Fenster öffnen“: jedes Fenster, dessen Schirm beim Start fehlte. Ist sein Schirm
+/// inzwischen da, kommt es dorthin, sonst versetzt zum vorderen.
+pub(crate) fn fehlende_oeffnen(app: &AppHandle) {
+    let fehlend = std::mem::take(&mut *app.state::<Zustand>().fehlend.lock().unwrap());
+    fehlend_anzeigen(app);
+    let heute = schirme(app);
+    for fenster in fehlend {
+        let gemerkt = fenster
+            .gemerkt
+            .schirm
+            .as_ref()
+            .zip(fenster.gemerkt.lage.as_ref())
+            .and_then(|(schirm, lage)| {
+                fenster_merken::finde_schirm(schirm, &heute)
+                    .map(|da| fenster_merken::platziere(lage, schirm, da))
+            });
+        match fenster.art {
+            fenster_merken::Art::Wand => oeffne_wand(app, fenster.ziel, gemerkt),
+            _ => {
+                let ort = gemerkt
+                    .map(Ort::Gemerkt)
+                    .or_else(|| platz_neben_front(app).map(Ort::Versetzt))
+                    .unwrap_or(Ort::Vorgabe);
+                oeffne_fenster(app, &naechstes_nebenfenster(app), fenster.ziel, ort, true);
+            }
+        }
+    }
+}
+
+/// Menü „Wand öffnen“: die offene Wand nach vorn, sonst eine fehlende, sonst die Wand des
+/// Einsatzes, in dem das vordere Fenster (oder ein anderes) steht.
+pub(crate) fn wand_aus_menue(app: &AppHandle) {
+    if let Some(wand) = app.get_webview_window(WAND_FENSTER) {
+        nach_vorn(&wand);
+        return;
+    }
+    let Some(server) = verbundener_server(app) else {
+        zeige_maske(app, None);
+        return;
+    };
+    let fehlend = app
+        .state::<Zustand>()
+        .fehlend
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|fehlend| fehlend.art == fenster_merken::Art::Wand)
+        .cloned();
+    if let Some(fehlend) = fehlend {
+        let heute = schirme(app);
+        let gemerkt = fehlend
+            .gemerkt
+            .schirm
+            .as_ref()
+            .zip(fehlend.gemerkt.lage.as_ref())
+            .and_then(|(schirm, lage)| {
+                fenster_merken::finde_schirm(schirm, &heute)
+                    .map(|da| fenster_merken::platziere(lage, schirm, da))
+            });
+        oeffne_wand(app, fehlend.ziel, gemerkt);
+        return;
+    }
+    let vorn = front_fenster(app).map(|fenster| fenster.label().to_string());
+    let mut kandidaten: Vec<(String, WebviewWindow)> = app.webview_windows().into_iter().collect();
+    kandidaten.sort_by_key(|(label, _)| Some(label) != vorn.as_ref());
+    let ziel = kandidaten.iter().find_map(|(label, fenster)| {
+        gewolltes_ziel(app, label)
+            .or_else(|| fenster.url().ok())
+            .and_then(|seite| fenster_merken::wand_ziel(&server, &seite))
+    });
+    match ziel {
+        Some(ziel) => oeffne_wand(app, ziel, None),
+        None => {
+            app.dialog()
+                .message("Kein Einsatz geöffnet.")
+                .title("Wand öffnen")
+                .kind(MessageDialogKind::Info)
+                .show(|_| {});
+        }
+    }
+}
+
 fn neues_fenster(app: &AppHandle, label: &str, ziel: Url) {
     let server = verbundener_server(app);
     match links::entscheide_neues_fenster(server.as_ref(), &ziel) {
@@ -860,7 +1292,14 @@ fn neues_fenster(app: &AppHandle, label: &str, ziel: Url) {
             // Nicht im Handler selbst bauen: der läuft im Ereignis des Webviews, und ein
             // synchroner Fensterbau darin blockiert unter Windows.
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { open_nebenfenster(&app, ziel) });
+            tauri::async_runtime::spawn(async move {
+                // „Wand öffnen“ der Seite (LLH-2730) trifft das Fenster der Wand (LLH-2731).
+                if fenster_merken::ist_wand_pfad(ziel.path()) {
+                    oeffne_wand(&app, ziel, None);
+                } else {
+                    open_nebenfenster(&app, ziel);
+                }
+            });
         }
         Ziel::Download => herunterladen(app, label, server.as_ref(), &ziel),
         Ziel::System => im_system_oeffnen(&ziel),
@@ -1452,6 +1891,18 @@ fn main() {
         // Deeplink und Serverwechsel bauen das Hauptfenster bei Bedarf neu; mit dem letzten
         // Fenster endet die App. Ein geschlossenes Fenster nimmt Wache und Anzeige mit.
         .on_window_event(|fenster, ereignis| {
+            // Wer ein Fenster schließt, will es beim nächsten Start nicht wieder (LLH-2731) —
+            // außer es ist das letzte: mit ihm endet die App, und es soll wiederkommen.
+            if matches!(ereignis, tauri::WindowEvent::CloseRequested { .. }) {
+                let app = fenster.app_handle();
+                if !app.state::<Zustand>().beendet.load(Ordering::Relaxed) {
+                    let andere = app
+                        .webview_windows()
+                        .keys()
+                        .any(|label| label != fenster.label());
+                    fenster_speichern(app, andere.then_some(fenster.label()));
+                }
+            }
             if matches!(ereignis, tauri::WindowEvent::Destroyed) {
                 let zustand = fenster.app_handle().state::<Zustand>();
                 zustand.watches.lock().unwrap().remove(fenster.label());
@@ -1476,28 +1927,20 @@ fn main() {
             }
 
             // Mit gespeichertem Server erst „Verbinde…“, dann die Vertragsprüfung (LLH-1982): das
-            // Fenster steht sofort, auch wenn der Abruf bis zum Zeitlimit hängt.
+            // Fenster steht sofort, auch wenn der Abruf bis zum Zeitlimit hängt. Die gemerkten
+            // Fenster kommen mit, jedes auf seinen Schirm und seine Seite (LLH-2731).
             match verbindung::lesen(&konfig_dir(&handle)) {
-                Some(server) => {
+                Some(server) => fenster_wiederherstellen(&handle, &server)?,
+                None => {
                     baue_fenster(
                         &handle,
                         FENSTER,
-                        WebviewUrl::App(verbinde_pfad(&server).into()),
-                        None,
+                        WebviewUrl::App("index.html".into()),
+                        Ort::Vorgabe,
                     )?;
-                    let fuer_start = handle.clone();
-                    tauri::async_runtime::spawn(async move {
-                        if let Err(fehler) =
-                            pruefe_und_lade(fuer_start, FENSTER.to_string(), server).await
-                        {
-                            log::error!("Start mit dem gespeicherten Server gescheitert: {fehler}");
-                        }
-                    });
-                }
-                None => {
-                    baue_fenster(&handle, FENSTER, WebviewUrl::App("index.html".into()), None)?;
                 }
             }
+            merke_im_takt(handle.clone());
 
             // Ein Klick auf eine native Meldung holt ihr Fenster nach vorn, auch aus dem Dock
             // (D7): macOS aktiviert die App, holt ein minimiertes Fenster aber nicht zurück. Den
@@ -1527,8 +1970,20 @@ fn main() {
             update::im_hintergrund_pruefen(handle);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Tauri-Lauf");
+        .build(tauri::generate_context!())
+        .expect("Tauri-Lauf")
+        .run(|app, ereignis| {
+            // Beenden über das Menü schließt alle Fenster auf einmal: sie kommen beim nächsten
+            // Start alle wieder (LLH-2731). Danach merkt die Hülle nichts mehr, das Schließen der
+            // einzelnen Fenster soll die Liste nicht leeren.
+            if matches!(
+                ereignis,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) && !app.state::<Zustand>().beendet.swap(true, Ordering::Relaxed)
+            {
+                fenster_speichern(app, None);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -1909,6 +2364,8 @@ mod tests {
             "tauri://localhost/index.html",
             "https://id.example.org/login",
             "https://elw.local:9443/einsaetze/4",
+            // Von der Wand aus keine zweite Wand (LLH-2731).
+            "https://elw.local:8443/einsaetze/4/wand",
         ] {
             let fremd = Url::parse(fremd).unwrap();
             assert_eq!(ziel_neues_fenster(&server, Some(&fremd)), server, "{fremd}");
