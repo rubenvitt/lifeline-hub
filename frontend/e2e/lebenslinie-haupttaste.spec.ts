@@ -99,6 +99,54 @@ for (const { width, height, dichte } of SCHIRME)
       });
   });
 
+test('mit Handschuh hochkant stehen Haupttaste, „Eintragen“ und „Bereiche“ in einer Reihe', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nav = page.getByRole('navigation', { name: 'Bereiche' });
+  const ueberblick = nav.getByRole('link', { name: 'Überblick' });
+  const measure = async () => {
+    const tasten = [
+      platz(page).locator('button').first(),
+      page.locator('[data-ll-oeffnet="eintragen"]'),
+      nav.getByRole('button', { name: /^Bereiche/ }),
+    ];
+    return Promise.all(tasten.map(async (t) => (await t.boundingBox())!));
+  };
+  for (const [name] of HAUPT)
+    await test.step(name, async () => {
+      await open(page, name, 'handschuh');
+      await expect(platz(page)).toBeVisible();
+      const [haupt, eintragen, bereiche] = await measure();
+      for (const m of [haupt, eintragen, bereiche]) {
+        expect(m.height).toBe(72);
+        expect(m.y).toBe(haupt.y);
+        expect(m.width).toBeGreaterThanOrEqual(72);
+      }
+      expect(haupt.width).toBeGreaterThan(Math.max(eintragen.width, bereiche.width) * 1.5);
+      expect(haupt.x, 'sie nimmt den Rest der Breite').toBe(0);
+      expect(eintragen.x - haupt.width).toBeLessThanOrEqual(16);
+      expect((await page.locator('.ll-rahmen-unten').boundingBox())!.height).toBe(72);
+      await expect(ueberblick).toBeHidden();
+    });
+
+  // Weicht sie, rückt nichts unter dem Finger.
+  const vorher = await measure();
+  await page.locator('[data-ll-oeffnet="alarme"]').first().click();
+  await expect(platz(page).locator('button').first()).toBeHidden();
+  expect((await measure()).slice(1)).toEqual(vorher.slice(1));
+  await expect(ueberblick).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  // Der Überblick steht so lange unter „Bereiche“.
+  await nav.getByRole('button', { name: /^Bereiche/ }).click();
+  const blatt = page.locator('[data-ll-blatt="module"]');
+  await blatt.getByRole('button', { name: 'Führung' }).click();
+  await blatt.getByRole('link', { name: 'Überblick' }).click();
+  await expect(page).toHaveURL(/\/ueberblick/);
+  await expect(ueberblick).toBeVisible();
+});
+
 test('auf einer Seite ohne Haupttaste ist der Platz leer und „Als Nächstes“ steht da', async ({
   page,
 }) => {

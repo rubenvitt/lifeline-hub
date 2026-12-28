@@ -359,6 +359,23 @@ describe('Haupttaste einer alten Seite', () => {
   const inhalt = () => document.querySelector<HTMLElement>('.ll-rahmen-inhalt')!;
   const taste = (wo: HTMLElement) => within(wo).queryByRole('button', { name: 'Schaden erfassen' });
 
+  it('mit Handschuh steht sie in der Reihe der Bereiche, der Überblick unter „Bereiche“', async () => {
+    setzeViewportBreite(390);
+    setzeViewportHoehe(844);
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    await renderRahmen('/einsaetze/7/schaeden');
+    const platz = unten().querySelector<HTMLElement>('.ll-rahmen-haupt')!;
+    expect(platz).toHaveAttribute('data-ort', 'reihe');
+    expect(taste(platz)).toBeInTheDocument();
+    expect(platz.nextElementSibling).toBe(
+      within(unten()).getByRole('navigation', { name: 'Bereiche' }),
+    );
+    await userEvent.click(within(unten()).getByRole('button', { name: /^Bereiche/ }));
+    const module = blatt('Bereiche')!;
+    await userEvent.click(within(module).getByRole('button', { name: 'Führung' }));
+    expect(within(module).getByRole('link', { name: /^Überblick/ })).toBeInTheDocument();
+  });
+
   it.each([
     ['hochkant', 390, 844],
     ['quer', 844, 390],

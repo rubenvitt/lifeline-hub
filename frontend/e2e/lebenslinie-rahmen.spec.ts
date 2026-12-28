@@ -150,15 +150,7 @@ for (const fall of FAELLE) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect.soft(quer, 'rollt quer').toBeLessThanOrEqual(0);
-        // Mit Handschuh hochkant steht die Haupttaste der Seite in eigener Reihe, sonst in vorhandener.
-        const haupt = page.locator('.ll-rahmen-haupt:not(:empty)');
-        const isEigeneReihe = fall.name === 'Handy, Handschuh' && modul === 'auftraege';
-        if (isEigeneReihe) await expect(haupt).toBeVisible();
-        const eigene = isEigeneReihe ? (await box(haupt)).height : 0;
-        expect.soft(eigene, 'Reihe der Haupttaste').toBeLessThanOrEqual(72);
-        expect
-          .soft((await measureFestes(page)) - eigene, 'Festes')
-          .toBeLessThanOrEqual(fall.height / 4);
+        expect.soft(await measureFestes(page), 'Festes').toBeLessThanOrEqual(fall.height / 4);
         // Jedes Teil des Kopfs liegt ganz im Fenster, keines auf einem anderen.
         const kinder = await kopf(page).evaluate((e) =>
           [...e.children]

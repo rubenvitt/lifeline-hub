@@ -174,18 +174,11 @@ export const measureFestes = (page: Page) =>
 /**
  * Höchstens ein Viertel, mit Alarmzeile ein Drittel, am Handy unter der Hälfte (Regel 25). Am Handy
  * quer geht das mit keinem Ziel auf: Dort sind es das Übungsband und zwei Streifen, mit Alarm drei,
- * keiner höher als sein Ziel oder die Bereiche mit 60 px (`lebenslinie/AGENTS.md`). Hochkant mit
- * Handschuh kommt die eigene Reihe der Haupttaste einer alten Seite dazu; ohne ihn steht sie an der
- * Stelle der Zeitlinie.
+ * keiner höher als sein Ziel oder die Bereiche mit 60 px (`lebenslinie/AGENTS.md`).
  */
-const maxFestes = (
-  { hand, breite }: Umstaende,
-  hoehe: number,
-  { hasAlarm, hasHauptReihe }: Pick<Bild, 'hasAlarm' | 'hasHauptReihe'>,
-) => {
+const maxFestes = ({ hand, breite }: Umstaende, hoehe: number, hasAlarm: boolean) => {
   if (hoehe <= 500) return 18 + (hasAlarm ? 3 : 2) * Math.max(60, STAFFEL_LL[hand].ziel);
-  if (!hasAlarm)
-    return hoehe / 4 + (hand === 'handschuh' && hasHauptReihe ? STAFFEL_LL[hand].ziel : 0);
+  if (!hasAlarm) return hoehe / 4;
   return breite < 768 ? hoehe / 2 - 1 : hoehe / 3;
 };
 
@@ -210,8 +203,6 @@ interface Bild {
   querRollende: string[];
   querSeite: number;
   hasAlarm: boolean;
-  /** Die Haupttaste einer alten Seite steht unten in eigener Reihe. */
-  hasHauptReihe: boolean;
 }
 
 /**
@@ -505,9 +496,6 @@ function readBild(page: Page): Promise<Bild> {
           .map((e) => `${nameVon(e)} (+${e.scrollWidth - e.clientWidth} px)`),
         querSeite: html.scrollWidth - html.clientWidth,
         hasAlarm: document.querySelector('.ll-alarmzeile') !== null,
-        hasHauptReihe: [...document.querySelectorAll('.ll-rahmen-haupt[data-ort="linie"]')].some(
-          isDa,
-        ),
       };
     },
     {
@@ -582,7 +570,7 @@ export async function sammle(page: Page, umstaende: Umstaende) {
 
   const hoehe = HOEHE[breite];
   const festes = await measureFestes(page);
-  const max = maxFestes(umstaende, hoehe, bild);
+  const max = maxFestes(umstaende, hoehe, bild.hasAlarm);
   if (festes > max) befunde.push(`Festes: ${rund(festes)} px, höchstens ${rund(max)}`);
 
   const werte: Messwerte = {

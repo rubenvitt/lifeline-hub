@@ -177,18 +177,23 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const isHandy = isAmHandy(viewport);
   /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
   const isPlatzHandy = isPlatzStatt && isHandy;
-  /** Quer ist die Höhe knapp und Breite da: Dort steht die Haupttaste neben den Bereichen. */
+  const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
+  /**
+   * Quer ist die Höhe knapp und Breite da: Dort steht die Haupttaste neben den Bereichen. Mit
+   * Handschuh steht sie vor ihnen in derselben Reihe, eine zweite nähme zu viel Höhe.
+   */
   const hauptOrt = !isHandy
     ? null
-    : viewport.istNiedrigerAls(500) && viewport.abBreite('sm')
-      ? 'leiste'
-      : 'linie';
+    : isHandschuhAmHandy
+      ? 'reihe'
+      : viewport.istNiedrigerAls(500) && viewport.abBreite('sm')
+        ? 'leiste'
+        : 'linie';
   const isEintragenOffen = blatt?.art === 'eintragen';
   const isStaendig = ort === 'reihe' && !isZu(modul?.key);
   // Am Tablet nimmt die Zeile den Platz der Linie. Ist er zu schmal oder fehlt er, geht ein Blatt auf.
   const isReiheStattLinie = ort === 'leiste' && isMitLinie && viewport.abBreite('lg');
   const hasReihe = ort === 'reihe' || (isReiheStattLinie && isEintragenOffen);
-  const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
 
   const toggleModule = (knopf: HTMLElement, bereich: BereichKey = aktuell) =>
     toggle('module', knopf, bereich);
@@ -412,6 +417,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                       />
                     )}
                     {eintragen('reihe')}
+                    {haupt('reihe')}
                     {istRechner ? null : isHandschuhAmHandy ? (
                       <BereicheAmHandschuh
                         ueberblick={

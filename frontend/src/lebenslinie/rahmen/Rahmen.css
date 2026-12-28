@@ -113,7 +113,7 @@
 }
 
 /* Am Handy die Haupttaste einer alten Seite (`components/HauptPlatz.tsx`), hochkant an der Stelle der
-   Zeitlinie, quer zwischen Bereichen und „Eintragen“. */
+   Zeitlinie, quer zwischen Bereichen und „Eintragen“, mit Handschuh hochkant vor beiden. */
 .ll-rahmen-haupt {
   position: relative;
   display: flex;
@@ -148,6 +148,28 @@
 
 .ll-rahmen-unten:has(> .ll-rahmen-haupt[data-ort='leiste']:not(:empty)) > .ll-bereiche-unten {
   grid-column-end: 2;
+}
+
+/* Mit Handschuh hochkant eine Reihe: Die Haupttaste nimmt, was „Eintragen“ und „Bereiche“ lassen. Für den
+   Überblick bleibt kein Platz, er steht im Blatt. */
+.ll-rahmen-haupt[data-ort='reihe'] {
+  grid-area: 4 / 1;
+  padding-inline: 0 var(--ll-a);
+}
+
+.ll-rahmen-haupt[data-ort='reihe']:not(:empty) + .ll-bereiche-unten {
+  grid-column-start: 2;
+  padding-inline-start: 0;
+}
+
+.ll-rahmen-haupt[data-ort='reihe']:not(:empty) + .ll-bereiche-unten > a {
+  display: none;
+}
+
+.ll-rahmen-haupt[data-ort='reihe']:not(:empty) + .ll-bereiche-unten > button {
+  flex: 0 0 auto;
+  min-width: var(--ll-ziel);
+  padding-inline: calc(var(--ll-b) * 0.2);
 }
 
 /* Die Taste füllt die Reihe, am geteilten Knopf sein erster Teil; der Grund einer Sperre steht daneben. */
