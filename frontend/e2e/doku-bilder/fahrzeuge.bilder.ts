@@ -290,6 +290,10 @@ test.describe(KAPITEL, () => {
       const akte = page.getByRole('complementary', { name: 'Rettungsstaffel' });
       await akte.getByRole('button', { name: /S3 Auf Anfahrt/ }).click();
       await expect(akte.getByRole('radio', { name: 'S3 Auf Anfahrt' })).toBeChecked();
+      // Der Klick rollt die Akte so weit, dass die Überschrift oben angeschnitten wäre.
+      await akte
+        .getByRole('region', { name: 'Fahrzeuge und Besatzung' })
+        .evaluate((teil) => teil.scrollIntoView({ block: 'start' }));
       await page.mouse.move(0, 0);
       await fotografiere(akte, KAPITEL, 'neue-oberflaeche');
     });

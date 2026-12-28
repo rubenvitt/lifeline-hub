@@ -242,9 +242,10 @@ Für System-Admins, je Person:
 
 ### Mit neuer Oberfläche
 
-1. Oben einen der fünf Bereiche „Führung“, „Kräfte“, „Betroffene“, „Lage“ oder „Kommunikation“
-   wählen, darunter das Modul. Am Handy stehen die Bereiche unten; der Name der Seite oben öffnet
-   ihre Module, dazu „Alle Bereiche“, „Suchen“ und „Umstände“.
+1. Einen der fünf Bereiche „Führung“, „Kräfte“, „Betroffene“, „Lage“ oder „Kommunikation“ wählen,
+   am Rechner oben, an Tablet und Handy unten, danach das Modul. Am Handy öffnet der Name der Seite
+   oben ihre Module, dazu „Alle Bereiche“, „Suchen“ und „Umstände“. Mit Handschuh stehen am Handy
+   unten nur „Überblick“, „Eintragen“ und „Bereiche“; „Bereiche“ öffnet die fünf.
 2. Links oben den Namen des Einsatzes wählen, um den Einsatz zu wechseln oder „Zugang zum Einsatz“
    und „Einstellungen“ zu öffnen.
 3. „Umstände“ wählen und einstellen, wie gerade gearbeitet wird: unter „Licht“ „Tag“, „Dämmerung“
@@ -253,10 +254,12 @@ Für System-Admins, je Person:
    ![Neue Oberfläche mit dem Blatt „Umstände“: Licht mit Tag, Dämmerung und Nacht, Hand mit Maus, Finger und Handschuh, darunter die Helligkeit; oben die fünf Bereiche, unten Zeitlinie und Schreibzeile](../bilder/einsatz-oberflaeche/neue-oberflaeche.png)
 
 4. Kommt ein Alarm, steht er rot unter dem Kopf: „Öffnen“ führt zur Sache, „Gesehen“ nimmt die
-   Zeile weg. Wer sich kümmert, wählt oben die Glocke und beim Alarm „Ich übernehme das“. Dauert es
-   länger, unter „Noch dran“ „15 min“, „30 min“ oder „60 min“ wählen; „Abgeben“ macht den Alarm
-   wieder frei.
-5. Unten in der Schreibzeile „Von“ und „Text“ ausfüllen und „Eintragen“ wählen: Der Eintrag steht im
+   Zeile weg. Am Handy ohne Handschuh öffnet die ganze Zeile die Sache, und „Gesehen“ steht hinter
+   der Glocke.
+5. Wer sich kümmert, wählt oben die Glocke und beim Alarm „Ich übernehme das“. Das geht mit
+   Schreibrecht im Modul der Sache. Dauert es länger, unter „Noch dran“ „15 min“, „30 min“ oder
+   „60 min“ wählen; „Abgeben“ macht den Alarm wieder frei.
+6. Unten in der Schreibzeile „Von“ und „Text“ ausfüllen und „Eintragen“ wählen: Der Eintrag steht im
    Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder.
 
 ### Eine Zeit eintragen
@@ -490,7 +493,14 @@ nutzt, arbeitet mit allen anderen zusammen.
   übernehme das“ sehen alle, mit Funktion und Uhrzeit, und das Zeichen der Glocke ist dann nur
   noch umrandet. Die Übernahme gilt 15 Minuten und verlängert sich, wenn an der Sache gearbeitet
   wird; läuft sie ab, ruft der Alarm wieder. Erledigt ist er erst mit der Sache selbst, etwa wenn die
-  Meldung bestätigt ist. Eine Unwetterwarnung lässt sich nicht übernehmen.
+  Meldung bestätigt ist.
+- **Wer übernehmen darf:** Übernehmen lassen sich Alarme zu einer Meldung, einem Auftrag, einer
+  Ablösung oder einer Person, und nur mit Schreibrecht im Modul „Meldungen“, „Aufträge“, „Ablösung“
+  oder „Personen“. „Noch dran“ und „Abgeben“ stehen nur bei der eigenen Übernahme. Alle anderen
+  Alarme, etwa Unwetterwarnung, Erinnerung oder Nachforderung, lassen sich nur öffnen und als gesehen
+  markieren.
+- **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
+  der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
   steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“.
 - **Umstände** gelten für das Gerät, auch wenn sich jemand anderes anmeldet. „Finger“ entspricht der
@@ -498,7 +508,7 @@ nutzt, arbeitet mit allen anderen zusammen.
   Seite „Kräfte“, auf den anderen Seiten steht so lange die Dämmerung.
 - **Zeitlinie:** Über der Schreibzeile stehen die letzten Stunden mit den Einträgen des
   Einsatztagebuchs und die nächsten Termine und Fristen. Am Handy steht dort nur der nächste. Reicht
-  die Höhe des Fensters nicht, entfällt sie.
+  die Höhe des Fensters nicht, entfällt sie, mit Handschuh an Tablet und Handy immer.
 
 ### Übung oder Realeinsatz
 

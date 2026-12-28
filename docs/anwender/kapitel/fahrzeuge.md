@@ -176,7 +176,7 @@ dieses Recht steht er ohne Rahmen da.
 
 In Übungen und nur, wo sie eingeschaltet ist (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Status und Besatzung eines Fahrzeugs
-stehen dann auch in der Akte seiner Einheit:
+stehen dann auch in der Akte seiner Einheit. Für Einsatzverwaltung und Führungspersonal:
 
 1. Unter „Kräfte“ die Einheit des Fahrzeugs wählen. Unter „Fahrzeuge und Besatzung“ steht jedes
    Fahrzeug mit Status, Typ und Besatzung.

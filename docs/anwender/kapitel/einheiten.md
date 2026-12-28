@@ -125,7 +125,8 @@ Für Einsatzverwaltung und Führungspersonal:
 
 In Übungen und nur, wo sie eingeschaltet ist (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Die Tafel und der Arbeitsplatz der
-Einheit stehen dann auf einer Seite:
+Einheit stehen dann auf einer Seite. Für Einsatzverwaltung und Führungspersonal; eine Rückmeldung
+trägt auch die Mitarbeit ein:
 
 1. Unter „Kräfte“ steht oben, was offen ist, mit der Taste, die es erledigt, etwa „Rückmeldung
    eintragen“ oder „Ansehen“. Darunter heben die Fragen, etwa „ohne Auftrag“, die passenden
@@ -638,8 +639,9 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 - **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
   oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
   „3 Änderungen übernehmen“.
-- **Ohne Netz** bleibt alles lesbar. Eine Rückmeldung wird vorgemerkt und gesendet, sobald die
-  Verbindung steht. Alles andere ist gesperrt, mit dem Grund „Ohne Verbindung nicht änderbar“.
+- **Ohne Netz** bleibt der zuletzt geladene Stand lesbar. Eine Rückmeldung wird vorgemerkt und
+  gesendet, sobald die Verbindung steht. Alles andere ist gesperrt, mit dem Grund „Ohne Verbindung
+  nicht änderbar“.
 - „Personal“, „Verlauf der Kräfte“, „Aufträge der Einheit“, „Ablösung planen“ und Weiteres öffnen aus
   „Weiteres“ die bisherigen Seiten.
 
@@ -657,4 +659,5 @@ auf Einheiten, sondern Schreibrecht im Einsatz und die Freigabe des Moduls Mater
 zum Material (Kapitel [Material](material.md)). Eine aufgelöste Einheit nimmt kein Material mehr
 an; „Material zuordnen …“ steht dort gesperrt mit „Einheit aufgelöst“, Lösen bleibt. Ohne Netz
 bleiben Tafel und Arbeitsplätze mit dem zuletzt geladenen Stand lesbar; ändern lässt sich nichts,
-und eine Vorlage lässt sich weder ansehen noch bilden (Kapitel [Ohne Netz](ohne-netz.md)).
+und eine Vorlage lässt sich weder ansehen noch bilden (Kapitel [Ohne Netz](ohne-netz.md)). Anders in der
+neuen Oberfläche: Dort lässt sich eine Rückmeldung vormerken (siehe oben).
