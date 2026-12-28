@@ -188,4 +188,9 @@ describe('istZuletztBedient (LLH-2728)', () => {
     expect(istZuletztBedient({ fensterId: 'a', bedientAm: 10 }, andere)).toBe(false);
     expect(istZuletztBedient({ fensterId: 'a', bedientAm: 10 }, andere, 6)).toBe(false);
   });
+
+  it('übergeht die Wand: ein Klick auf den Fernseher zieht keine Alarmzeile an sich', () => {
+    const andere = new Map([['w', { pfad: '/einsaetze/5/wand', einsatzId: 5, bedientAm: 99 }]]);
+    expect(istZuletztBedient({ fensterId: 'a', bedientAm: 10 }, andere, 5)).toBe(true);
+  });
 });
