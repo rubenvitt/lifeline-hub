@@ -263,7 +263,7 @@ jobs:
         run: |
           [ -n "$CLIENT_ID" ] || { echo "::error::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: kein Pflicht-Check gesetzt, der PR hängt (docs/betrieb/pruef-app.md)."; exit 1; }
       # Das Token nur mit dem Recht für Check-Runs, und nur der nächste Schritt bekommt es.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: pruef-token
         with:
           client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
