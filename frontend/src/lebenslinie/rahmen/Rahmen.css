@@ -121,6 +121,15 @@
   display: none;
 }
 
+/* Im flachen Fenster reicht das Blatt „Eintragen“ über die Bereiche bis an den Rand
+   (`Schreibzeile.css`); zurück geht es über „Schließen“. Sie behalten ihren Platz: Sonst rückte beim
+   Schließen alles, was eine Seite auf den Rand klebt. */
+@media (max-height: 499.98px) {
+  .ll-rahmen-unten:has(> .ll-blatt-fuss) > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+    visibility: hidden;
+  }
+}
+
 /* Am Handy gehört der untere Rand einer offenen Akte: Dort stehen ihre Tasten beim Daumen. Alarme,
    Übungsband und Uhr stehen oben, eine Ablehnung und die Quittung behalten ihren Platz. */
 .ll-rahmen:has(.ll-seite[data-handy])
@@ -220,6 +229,14 @@
   inset: auto 0 calc(100% + var(--ll-ziel) + var(--ll-b) + 2px) auto;
   grid-area: auto;
   width: min(40em, 100%);
+}
+
+/* Im flachen Fenster hat das Blatt keinen Fuß: Sie liegt unten auf dem Text. */
+@media (max-height: 499.98px) {
+  .ll-rahmen-unten:has(> .ll-blatt-fuss):is([data-tastatur], :not(:has(> .ll-zeitlinie)))
+    > .ll-rahmen-quittung:not(:has([role='alert'])) {
+    inset-block-end: 0;
+  }
 }
 
 /* Kommt sie, während eine Akte offen ist, läge sie auf der Seite über deren Tasten. Dann wird sie nur

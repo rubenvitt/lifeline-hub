@@ -503,6 +503,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).
+  - **Im flachen Fenster** (unter 500 px Höhe: 200 % Zoom, Handy quer) reicht das Blatt vom Kopf bis
+    an den Rand. Die Bereiche liegen unsichtbar darunter und behalten ihren Platz (`visibility`, nie
+    `display: none`: sonst rückt beim Schließen alles, was auf dem Rand klebt). „Eintragen“ steht im
+    Kopf vor „Schließen“ (`isFlach`), Zeit, Art, Von und An teilen sich eine Reihe, der Text bekommt
+    den Rest und mindestens zwei Zeilen; mit Handschuh stehen die Namen neben den Feldern. Kein Feld
+    steht ohne sichtbaren Namen.
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
   es kein „Zurücknehmen“, nur „Berichtigen“.

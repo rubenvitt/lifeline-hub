@@ -79,6 +79,16 @@
   max-height: calc(100dvh - var(--lfh-rahmen-unten, 0px) - var(--ll-tastatur));
 }
 
+/* Im flachen Fenster vom Kopf bis an den Rand, über den Bereichen, die ihren Platz behalten
+   (`Rahmen.css`): Unter 500 px bliebe neben ihnen kaum Platz zum Schreiben (`Schreibzeile.css`). */
+@media (max-height: 499.98px) {
+  .ll-blatt-fuss {
+    inset-block-end: var(--ll-tastatur, 0px);
+    height: calc(100dvh - var(--lfh-kopf-oben, 0px) - var(--ll-blatt-tiefer, 0px));
+    max-height: calc(100dvh - var(--ll-tastatur, 0px));
+  }
+}
+
 .ll-blatt-ganz {
   position: fixed;
   inset-block: var(--lfh-kopf-oben, 0px) var(--lfh-rahmen-unten, 0px);
