@@ -626,6 +626,7 @@ async fn run_one(
         kanal: zeile.kanal,
         zugang: &zugang,
         adresse: &zeile.adresse,
+        quelle: zeile.quelle_art,
         betreff: &zeile.betreff,
         inhalt: &zeile.inhalt,
         anhaenge: &anhaenge,
@@ -640,10 +641,11 @@ async fn run_one(
     let antwort = zusteller.mail.zustellen(&auftrag).await;
     let anlagen = anhaenge.len();
     // Threema teilt einen langen Text in mehrere Teile, die Anlagen folgen danach; sonst ist der
-    // Text Teil 0 und die Anlagen 1..=n.
+    // Text Teil 0 und die Anlagen 1..=n. Geteilt wird der Text, der hinausgeht (LLH-2665).
     let text_teile = match zeile.kanal {
         KanalArt::Threema => {
-            crate::ausgang::zusteller::threema_teile(&zeile.betreff, &zeile.inhalt, 0).len()
+            let inhalt = crate::ausgang::darstellung::klartext(zeile.quelle_art, &zeile.inhalt);
+            crate::ausgang::zusteller::threema_teile(&zeile.betreff, &inhalt, 0).len()
         }
         _ => 1,
     };
