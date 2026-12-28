@@ -252,6 +252,29 @@ for (const u of [
 
 const MAUS = { breite: 1440, hand: 'maus', licht: 'tag' } satisfies Umstaende;
 
+test('Geht das Netz bei offenem Formular weg, bleibt seine Taste über der Zeitlinie', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, kraefte(), MAUS);
+  await (await openTrupp(page)).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  const taste = akteVon(page, 'Rückmeldung Trupp Logistik')
+    .locator('.ll-akte-fuss')
+    .getByRole('button', { name: 'Rückmeldung eintragen' });
+  const readLuft = async () => {
+    const [t, unten] = await Promise.all([
+      taste.boundingBox(),
+      page.locator('.ll-rahmen-unten').boundingBox(),
+    ]);
+    return unten!.y - (t!.y + t!.height);
+  };
+  expect(await readLuft()).toBeGreaterThanOrEqual(0);
+
+  await page.context().setOffline(true);
+  // Die Betriebszeile schiebt den ganzen Rahmen tiefer.
+  await expect(page.getByText('Offline — keine Verbindung zum Server.')).toBeVisible();
+  await expect.poll(readLuft).toBeGreaterThanOrEqual(0);
+});
+
 test('Abmelden ohne Netz: Der Stand ist vom Gerät, die vorgemerkte Rückmeldung bleibt', async ({
   page,
 }) => {
