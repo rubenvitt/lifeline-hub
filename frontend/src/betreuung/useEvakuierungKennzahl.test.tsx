@@ -79,12 +79,13 @@ describe('useEvakuierungKennzahl', () => {
     expect(result.current).not.toHaveProperty('kennzahl');
   });
 
-  it('ein Fehler hat Vorrang vor Altdaten im Cache — keine Kennzahl aus einem Stand, der vielleicht nicht mehr gilt (LFH-682)', async () => {
+  it('eine Ablehnung hat Vorrang vor Altdaten im Cache — keine Kennzahl aus einem Stand, der nicht mehr gilt (LFH-682)', async () => {
     // Plain `QueryClient` statt `neuerQueryClient()`: dessen `gcTime: 0` räumte den per
     // `setQueryData` gesetzten Eintrag weg, und der Test prüfte nur den Fehlerfall ohne Cache.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(einsatzKeys.evakuierung(7), UEBERSICHT);
-    zaehleAbrufe(() => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
+    // 404, nicht 500: Ein Serverfehler lässt den Stand stehen wie ein Verbindungsfehler (LLH-2673).
+    zaehleAbrufe(() => HttpResponse.json({ error: 'weg' }, { status: 404 }));
     const { result } = renderHook(() => useEvakuierungKennzahl({ einsatzId: 7, freigaben }), {
       wrapper: wrapper(client),
     });

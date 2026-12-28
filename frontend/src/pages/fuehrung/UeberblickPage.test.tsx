@@ -1238,7 +1238,7 @@ describe('UeberblickPage', () => {
     expect(abschnittZahl('Ablösungen')).toHaveTextContent(/^0$/);
   });
 
-  it('„n ohne Schicht“ verschwindet, wenn ein Neuabruf scheitert, statt die alte Zahl zu nennen', async () => {
+  it('„n ohne Schicht“ verschwindet, wenn der Server den Neuabruf ablehnt, statt die alte Zahl zu nennen', async () => {
     stelleBereit(volleDaten, [
       http.get('/api/incidents/1/units/timeline', () =>
         HttpResponse.json([
@@ -1254,7 +1254,7 @@ describe('UeberblickPage', () => {
     await within(abschnitt('Ablösungen')).findByRole('link', { name: '1 ohne Schicht' });
     server.use(
       http.get('/api/incidents/1/units/timeline', () =>
-        HttpResponse.json({ fehler: 'kaputt' }, { status: 500 }),
+        HttpResponse.json({ fehler: 'nein' }, { status: 403 }),
       ),
     );
     await act(() => client.refetchQueries({ queryKey: einsatzKeys.kraefteZeitachseEinheiten(1) }));
@@ -1263,27 +1263,40 @@ describe('UeberblickPage', () => {
     );
   });
 
-  it('nach einem Verbindungsfehler bleibt „n ohne Schicht“ stehen, mit Hinweis im Kopf', async () => {
-    stelleBereit(volleDaten, [
-      http.get('/api/incidents/1/units/timeline', () =>
-        HttpResponse.json([
-          {
-            einheit_id: 10,
-            perioden: [{ anker: 'alarmierung', beginn_at: vor(60), eintreffen_at: vor(30) }],
-          },
-        ]),
-      ),
-    ]);
-    const { client } = rendern();
-    await waitFor(() => vorgaenge());
-    await within(abschnitt('Ablösungen')).findByRole('link', { name: '1 ohne Schicht' });
-    server.use(http.get('/api/incidents/1/units/timeline', () => HttpResponse.error()));
-    await act(() => client.refetchQueries({ queryKey: einsatzKeys.kraefteZeitachseEinheiten(1) }));
-    expect(await screen.findByText(/Stand womöglich veraltet/)).toBeVisible();
-    expect(
-      within(abschnitt('Ablösungen')).getByRole('link', { name: '1 ohne Schicht' }),
-    ).toBeVisible();
-  });
+  it.each([
+    ['einem Verbindungsfehler', () => HttpResponse.error(), /Stand womöglich veraltet/],
+    // LLH-2673: Ein gestörter Server sagt über die Daten so wenig wie die Leitung.
+    [
+      'einem Serverfehler',
+      () => HttpResponse.json({ fehler: 'kaputt' }, { status: 500 }),
+      /Server antwortet nicht richtig/,
+    ],
+  ])(
+    'nach %s bleibt „n ohne Schicht“ stehen, mit Hinweis im Kopf',
+    async (_fall, antwort, hinweis) => {
+      stelleBereit(volleDaten, [
+        http.get('/api/incidents/1/units/timeline', () =>
+          HttpResponse.json([
+            {
+              einheit_id: 10,
+              perioden: [{ anker: 'alarmierung', beginn_at: vor(60), eintreffen_at: vor(30) }],
+            },
+          ]),
+        ),
+      ]);
+      const { client } = rendern();
+      await waitFor(() => vorgaenge());
+      await within(abschnitt('Ablösungen')).findByRole('link', { name: '1 ohne Schicht' });
+      server.use(http.get('/api/incidents/1/units/timeline', antwort));
+      await act(() =>
+        client.refetchQueries({ queryKey: einsatzKeys.kraefteZeitachseEinheiten(1) }),
+      );
+      expect(await screen.findByText(hinweis)).toBeVisible();
+      expect(
+        within(abschnitt('Ablösungen')).getByRole('link', { name: '1 ohne Schicht' }),
+      ).toBeVisible();
+    },
+  );
 
   it('der Datenstand im Kopf ist der älteste seiner freien Quellen, nicht der des Einsatzes', async () => {
     stelleBereit(volleDaten, [

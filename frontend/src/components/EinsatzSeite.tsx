@@ -782,7 +782,7 @@ export default function EinsatzSeite({
           </Knopfreihe>
         )}
       </div>
-      {(beschreibung || hinweis || standHinweis.veraltet) && (
+      {(beschreibung || hinweis || standHinweis.grund) && (
         // Haken für den Druck: `druck/druck.css` blendet Beschreibung und Hinweis samt Hülle in jeder
         // Druckwurzel aus — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene
         // Seite (LFH-893).
@@ -793,9 +793,12 @@ export default function EinsatzSeite({
             </div>
           )}
           {hinweis && <div style={{ marginBottom: token.marginLG }}>{hinweis}</div>}
-          {standHinweis.veraltet && (
+          {standHinweis.grund && (
             <div style={{ marginBottom: token.marginLG }}>
-              <StandVeraltetBalken onWiederholen={standHinweis.nachladen} />
+              <StandVeraltetBalken
+                onWiederholen={standHinweis.nachladen}
+                serverStand={standHinweis.grund === 'server' ? standHinweis.stand : undefined}
+              />
             </div>
           )}
         </div>

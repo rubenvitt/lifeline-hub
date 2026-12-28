@@ -169,15 +169,19 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Ebenso nach einem Neuladen ohne Server: Der Browser hält sich für verbunden, jeder Abruf
   scheitert nach rund 3 s, statt anzuhalten. Deshalb tritt ein Ladefehler nur nach
   `isNichtGeladen` (`api/abrufZustand.ts`) an die Stelle des Inhalts, nie nach `isError`: ohne
-  Daten immer, mit Daten nur nach einer Antwort des Servers (403, 404, 500, eigene 503), nicht nach
-  einem `istVerbindungsfehler`. Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
+  Daten immer, mit Daten nur nach einer Ablehnung (401, 403, 404, `istAblehnung`). Ein
+  Verbindungsfehler und ein gestörter Server (500, eigene 503 bei Überlast, 429 …) lassen den Stand
+  stehen (LLH-2673, Entscheidung Ruben 28.12.2026). Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
   andere fängt der Rahmen (`einsatz/einsatzStand.guard.test.ts`). Ein Hinweis „Stand womöglich
   veraltet“ ÜBER den Daten darf an `isError` hängen.
 - **Alter Stand bleibt lesbar, täuscht aber nie Ruhe oder Aktualität vor.** Die Alarmzeile zeigt
   seine Einträge weiter und führt die Quelle zugleich als fehlend (`isStandVeraltet`, gescheitert wie
   angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über
   `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
-  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Seiten der Organisation
+  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Hat der Server geantwortet, aber
+  nicht mit den Daten, sagt der Kopf stattdessen „Server antwortet nicht richtig · Stand 1731“
+  (ältester betroffener Stand): Der Datenstand sagt dort kein „offline“, der Server ist erreichbar
+  (LLH-2673). Seiten der Organisation
   (Einsatzliste, Planungen, Verwaltung) zählt er nicht mit: Sie setzen bei `isError` mit Daten
   selbst `SeitenStandVeraltet`. Eine Seite des Einsatzes baut ihn nur selbst ein, wenn er näher an
   ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
