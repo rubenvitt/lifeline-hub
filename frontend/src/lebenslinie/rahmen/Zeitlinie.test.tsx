@@ -671,10 +671,11 @@ describe('Nach einer neuen Live-Verbindung', () => {
     });
 
     it('scheiterte der Abruf des Takts am Netz, wird trotzdem gefragt', async () => {
-      // TanStack hält den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt.
+      // TanStack hielte den Wiederholversuch im verdeckten Tab an, bis ihn jemand zeigt; der Wächter
+      // des Unwetterhinweises bricht ihn ab (LLH-2683), der Takt bleibt frei.
       antworte = (n) => (n === 1 ? HttpResponse.error() : wetter(warnung()));
       await vergehe(TAKT_MS + 10_000);
-      expect(client.getQueryState(einsatzKeys.wetter(7))?.fetchStatus).toBe('paused');
+      expect(client.getQueryState(einsatzKeys.wetter(7))?.fetchStatus).toBe('idle');
       await reconnectNach(0);
       await vergehe(320);
       expect(ton).toHaveBeenCalledTimes(1);
