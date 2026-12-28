@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useArbeitsplatz } from './ArbeitsplatzProvider';
 import type { FensterStand } from './kanal';
 import { istWandPfad } from '../routing/deeplinks';
+import { oeffneAufAnderemSchirm } from './andererSchirm';
 
 /**
  * Zeigen und Öffnen im anderen Fenster (LLH-2729, Teil 3 des Epics LLH-2726).
@@ -117,14 +118,15 @@ export function anderesFenster(andere: ReadonlyMap<string, FensterStand>): strin
 
 /**
  * Ein neues Fenster mit dem Pfad. `popup` macht im Browser ein Fenster statt eines Tabs, so groß
- * wie dieses; die Desktop-App baut daraus ein Nebenfenster. `noopener`: Es teilt nichts mit
- * diesem, die Sitzung liegt im Cookie.
+ * wie dieses; die Desktop-App baut daraus ein Nebenfenster. Im Browser mit zweitem Schirm und
+ * Freigabe (Chrome, Edge) liegt es gleich dort, so groß wie der Schirm (LLH-2732,
+ * `andererSchirm.ts`). `noopener`: Es teilt nichts mit diesem, die Sitzung liegt im Cookie.
  */
 export function oeffneNeuesFenster(pfad: string): void {
   const breite = Math.round(window.outerWidth || window.innerWidth);
   const hoehe = Math.round(window.outerHeight || window.innerHeight);
   const masse = breite > 0 && hoehe > 0 ? `,width=${breite},height=${hoehe}` : '';
-  window.open(pfad, '_blank', `popup,noopener${masse}`);
+  void oeffneAufAnderemSchirm(pfad, '_blank', 'neben', `popup,noopener${masse}`, ['noopener']);
 }
 
 export interface AndereFenster {
