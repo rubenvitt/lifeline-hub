@@ -442,10 +442,13 @@ export function CommandPalette({
   }
 
   const aktiverId = flach[aktiv]?.id;
+  // Taste und Wort rücken eng zusammen (`marginXXS`, in jeder Dichte 4 px): die Taste ist gerahmt
+  // und trennt sich selbst. Mit `marginXS` (8 px im Handschuh-Betrieb) brach die Fußzeile in der CI
+  // um, die Glyphen ganzzahlig breiter rechnet als manche lokale Umgebung.
   const hinweisStil = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: token.marginXS,
+    gap: token.marginXXS,
   } as const;
   // Lücke der Fußzeile ist `marginXS`; die Hinweise nach dem ersten legen auf `marginSM` auf.
   const folgeHinweisStil = {
@@ -858,7 +861,8 @@ export function CommandPalette({
          * Seitenpolsterung bleibt `padding`, damit die Zeile auf der Fuge von Suchfeld und
          * Abschnittsköpfen steht. Gespart wird am Abstand: sichtbar überall `marginSM`, auch
          * zwischen den Präfixen (vorher `margin`); vor der Präfixgruppe als Lücke nur `marginXS`,
-         * denn `auto` schiebt sie ohnehin nach rechts.
+         * denn `auto` schiebt sie ohnehin nach rechts. Taste und Wort stehen `marginXXS` auseinander.
+         * Nachmessen mit den Glyphenbreiten der CI: Chromium mit `--font-render-hinting=full`.
          */}
         {istBeruehrung ? (
           <div
