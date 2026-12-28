@@ -1,3 +1,4 @@
+import { inhalteRaeumen } from './hinweisInhaltSpeicher';
 /**
  * Was ein Tab über Benachrichtigungen weiß, modulweit statt je Zentrale: beim Wechsel zwischen
  * Org-Layout und Einsatz, zwischen zwei Einsätzen und bei einem Replay des Stroms bleibt so jede
@@ -50,12 +51,6 @@ export function merkeRuf(id: number, gerufenAt: string | null | undefined): void
 
 /** Was der Verlauf „Eingänge“ zu einer Benachrichtigung zeigt (LLH-1737). */
 export type VerlaufInhalt = { titel: string; detail?: string | null };
-/**
- * Inhalt je Benachrichtigung für den Verlauf (`EingaengeKnopf.tsx`): ein erneutes Öffnen holt ihn
- * nicht noch einmal. `null`: geholt, aber ohne Inhalt.
- */
-export const verlaufInhalt = new Map<number, VerlaufInhalt | null>();
-
 /**
  * Speicherort der ausgeblendeten Benachrichtigungen (`GERAETESPEICHER`, `jeder-ausgang`). Je Tab
  * und bis der Tab schließt: `sessionStorage` überlebt das Neuladen, nicht den nächsten Tab.
@@ -147,6 +142,6 @@ export function benachrichtigungenZuruecksetzenFuerTests(): void {
   vomServerQuittiert.clear();
   inArbeit.clear();
   gezeigt.clear();
-  verlaufInhalt.clear();
+  inhalteRaeumen();
   ausgeblendetRaeumen();
 }

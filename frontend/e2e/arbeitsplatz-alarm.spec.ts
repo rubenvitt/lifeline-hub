@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -15,12 +15,15 @@ import {
  * Vitest in `src/alarm/arbeitsplatzAlarm.test.tsx` und `src/arbeitsplatz/arbeitsplatz.test.tsx`.
  *
  * Der Ton wird gezählt, nicht gehört: Ein Ersatz für `AudioContext` zählt jeden gestarteten Ton
- * (Rechteckwelle; der stumme Einstiegstest ist eine Sinuswelle) und steht nie gesperrt.
+ * (Rechteckwelle; der stumme Einstiegstest ist eine Sinuswelle). Gesperrt steht er nur in einem
+ * Fenster mit `tonGesperrt` (LLH-2678, lieber doppelt als stumm).
  */
 
 declare global {
   interface Window {
     __lfhToene?: number[];
+    /** Ton in diesem Fenster gesperrt (Autoplay), wie ohne Bediengeste (LLH-2678). */
+    __lfhTonGesperrt?: boolean;
   }
 }
 
@@ -28,11 +31,12 @@ function zaehleToene() {
   const toene: number[] = [];
   window.__lfhToene = toene;
   class ErsatzAudio {
-    state = 'running';
+    // Gesperrt: `resume()` antwortet nie, wie Chromium ohne Bediengeste.
+    state = window.__lfhTonGesperrt ? 'suspended' : 'running';
     currentTime = 0;
     destination = {};
     resume() {
-      return Promise.resolve();
+      return window.__lfhTonGesperrt ? new Promise<void>(() => {}) : Promise.resolve();
     }
     close() {
       return Promise.resolve();
@@ -92,9 +96,38 @@ async function reportSofort(admin: Page, einsatzId: string, inhalt: string): Pro
   expect(gemeldet.ok(), await gemeldet.text()).toBe(true);
 }
 
-/** Ein Fenster des Arbeitsplatzes, mit Live-Strom. */
-async function openFenster(kontext: BrowserContext, einsatzId: string): Promise<Page> {
+/**
+ * Ein Fenster des Arbeitsplatzes, mit Live-Strom. `tonGesperrt`: Hier sperrt der Browser den Ton.
+ * `friertEin`: Bekommt es die Sperre eines Tons, friert es ein, bevor es spielt; es hält die
+ * Sperre und spielt nie. So nachgestellt, weil `Page.setWebLifecycleState` (CDP) Sperren-Rückrufe
+ * weiterlaufen lässt und damit kein echtes Einfrieren zeigt.
+ */
+async function openFenster(
+  kontext: BrowserContext,
+  einsatzId: string,
+  { tonGesperrt = false, friertEin = false } = {},
+): Promise<Page> {
   const page = await kontext.newPage();
+  if (tonGesperrt) {
+    await page.addInitScript(() => {
+      window.__lfhTonGesperrt = true;
+    });
+  }
+  if (friertEin) {
+    await page.addInitScript(() => {
+      const locks = navigator.locks;
+      const request = locks.request.bind(locks) as (...args: unknown[]) => Promise<unknown>;
+      Object.defineProperty(locks, 'request', {
+        configurable: true,
+        value: (name: string, optionen: LockOptions, rueckruf: LockGrantedCallback<unknown>) =>
+          name.includes(':ton:')
+            ? request(name, optionen, (sperre: Lock | null) =>
+                sperre ? new Promise(() => {}) : rueckruf(sperre),
+              )
+            : request(name, optionen, rueckruf),
+      });
+    });
+  }
   const strom = page.waitForResponse(
     (r) => r.url().endsWith(`/api/incidents/${einsatzId}/live`) && r.status() === 200,
   );
@@ -136,8 +169,8 @@ test('Zwei Fenster, ein Alarm: ein Ton, eine Alarmzeile; Gesehen gilt in beiden'
   // Beide haben den Alarm; einer klingt, einer zeigt die Zeile.
   await expect.poll(async () => (await toene(links)) + (await toene(rechts))).toBe(1);
   await expect(zeile(rechts)).toHaveCount(0);
-  // oxlint-disable-next-line lfh/e2e-wartezeit -- geprüft wird, dass kein zweiter Ton nachkommt
-  await rechts.waitForTimeout(1_000);
+  // oxlint-disable-next-line lfh/e2e-wartezeit -- kein zweiter Ton, auch nicht nach der Rückfall-Frist (LLH-2678)
+  await rechts.waitForTimeout(2_000);
   expect((await toene(links)) + (await toene(rechts))).toBe(1);
 
   // Rechts gesehen (im Blatt): links geht die Zeile.
@@ -157,5 +190,56 @@ test('Zwei Fenster, ein Alarm: ein Ton, eine Alarmzeile; Gesehen gilt in beiden'
   await reportSofort(admin, einsatzId, 'Sporthalle: Strom ausgefallen');
   await expect(zeile(bleibt)).toContainText('Strom ausgefallen');
   await expect.poll(() => toene(bleibt)).toBe(vorher + 1);
+  await kontext.close();
+});
+
+/** Eine angemeldete S3 mit eigenem Einsatz in einem frischen Browser, Töne gezählt. */
+async function arbeitsplatz(admin: Page, browser: Browser, bezeichnung: string) {
+  await anmeldenAlsAdmin(admin, { startseite: false });
+  const einsatzId = await addUebung(admin, `${bezeichnung} ${Date.now()}`);
+  const konto = await addS3(admin, einsatzId);
+  const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await kontext.addInitScript(zaehleToene);
+  const anmeldung = await kontext.newPage();
+  await anmeldenAls(anmeldung, konto.benutzername, konto.passwort, { startseite: false });
+  await anmeldung.close();
+  return { einsatzId, kontext };
+}
+
+// LLH-2678: Lieber doppelt als stumm. Das zuletzt bediente Fenster bekäme den Vortritt; kann es
+// nicht rufen, ruft das andere.
+test('Ton im zuletzt bedienten Fenster gesperrt: das andere ruft', async ({
+  page: admin,
+  browser,
+}) => {
+  const { einsatzId, kontext } = await arbeitsplatz(admin, browser, 'E2E Ton gesperrt');
+  const gesperrt = await openFenster(kontext, einsatzId, { tonGesperrt: true });
+  const frei = await openFenster(kontext, einsatzId);
+  await gesperrt.bringToFront();
+  await gesperrt.keyboard.press('Shift');
+
+  await reportSofort(admin, einsatzId, 'Turnhalle: Material kritisch');
+
+  await expect(zeile(gesperrt)).toContainText('Material kritisch');
+  await expect.poll(() => toene(frei)).toBe(1);
+  expect(await toene(gesperrt)).toBe(0);
+  await kontext.close();
+});
+
+test('Rufendes Fenster friert ein, bevor es spielt: das andere ruft', async ({
+  page: admin,
+  browser,
+}) => {
+  const { einsatzId, kontext } = await arbeitsplatz(admin, browser, 'E2E Fenster eingefroren');
+  const eingefroren = await openFenster(kontext, einsatzId, { friertEin: true });
+  const wach = await openFenster(kontext, einsatzId);
+  await eingefroren.bringToFront();
+  await eingefroren.keyboard.press('Shift');
+
+  await reportSofort(admin, einsatzId, 'Sporthalle: Strom ausgefallen');
+
+  await expect(zeile(eingefroren)).toContainText('Strom ausgefallen');
+  await expect.poll(() => toene(wach)).toBe(1);
+  expect(await toene(eingefroren)).toBe(0);
   await kontext.close();
 });

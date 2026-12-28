@@ -48,7 +48,13 @@ import {
   vergissAusgeblendet,
   vergissQuittiert,
 } from './benachrichtigungGedaechtnis';
-import { ladeHinweisInhalt, titelMit, type HinweisInhalt } from './hinweisInhalt';
+import {
+  holeHinweisInhalt,
+  ladeHinweisInhalt,
+  titelMit,
+  type HinweisInhalt,
+} from './hinweisInhalt';
+import { gemerkterInhalt, spaeterInhalt } from './hinweisInhaltSpeicher';
 import { markAlarmeGesehen } from './offeneAlarme';
 import type { AlarmToastEintrag, AlarmToasts } from './useAlarmToasts';
 import { markVerlaufQuittiert } from './useBenachrichtigungVerlauf';
@@ -335,6 +341,18 @@ export function useBenachrichtigungen(
       !istAusgeblendet(id) && !inArbeit.has(id) && !toasts.zeigt(id) && !eingang?.zeigt(id);
     const unbekannt = (id: number) => !quittiert.has(id) && frei(id);
 
+    // Kam der Inhalt nicht in der Frist, steht der Eintrag mit dem Text des Servers. Bringt der
+    // Abruf, der noch läuft, ihn später, zeichnet er nach (LLH-2686); ein neuer Abruf entsteht nicht.
+    const nachzeichnen = (a: BenachrichtigungAnzeige, uhrzeit: string | null) => {
+      void spaeterInhalt(a.id).then((inhalt) => {
+        if (!inhalt || !aktiv) return;
+        const konv = konvRef.current;
+        if (eingang && istEingang(a))
+          eingang.aktualisiere(eingangVon(a, { uhrzeit, inhalt, konv }));
+        else toasts.aktualisiere(eintragVon(a, { uhrzeit, desktop: false, inhalt, konv }));
+      });
+    };
+
     const beiEreignis = async (ev: Event) => {
       const e = (ev as CustomEvent<BenachrichtigungEreignis>).detail;
       if (!e) return;
@@ -366,6 +384,7 @@ export function useBenachrichtigungen(
       // wirft nie. Quittung und Erwähnung brauchen den Sprungpfad aus dem Text.
       const anzeigeZusage = ladeBenachrichtigung(id);
       const inhaltZusage = ladeHinweisInhalt(e, {
+        id,
         pfad: anzeigeZusage.then(
           (a) => a.pfad,
           () => null,
@@ -401,6 +420,7 @@ export function useBenachrichtigungen(
           }) === 'neu'
         ) {
           gezeigt.add(id);
+          if (!inhalt) nachzeichnen(anzeige, null);
         }
         return;
       }
@@ -409,6 +429,7 @@ export function useBenachrichtigungen(
       );
       if (ergebnis === 'inaktiv') return;
       gezeigt.add(id);
+      if (ergebnis === 'neu' && !inhalt) nachzeichnen(anzeige, null);
       // Je Ruf einmal im Arbeitsplatz (LLH-2728): ein wieder gerufener Alarm klingt wieder.
       if (ergebnis === 'neu')
         spieleAlarmTon(
@@ -450,10 +471,18 @@ export function useBenachrichtigungen(
           const offen = [...liste]
             .reverse()
             .filter((a) => !a.quittiert_at && passt(a, einsatzId) && unbekannt(a.id));
+          // Steht einer schon ohne Inhalt (Frist abgelaufen, Netz weg), holt das Nachreichen ihn
+          // jetzt, nach der Rückkehr des Stroms (LLH-2686). Nur was noch nie eine Antwort bekam.
+          for (const a of liste) {
+            if (a.quittiert_at || !passt(a, einsatzId) || unbekannt(a.id)) continue;
+            if (gemerkterInhalt(a.id) !== undefined) continue;
+            void holeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc: qcRef.current });
+            nachzeichnen(a, uhrzeitVon(a));
+          }
           // Die Inhalte zusammen holen, je mit Frist: ein Abruf je offenem Hinweis. Listen
           // (Erinnerungen, Nachforderungen, Zonen) teilen sich über den Cache einen Abruf.
           const inhalte = await Promise.all(
-            offen.map((a) => ladeHinweisInhalt(a, { pfad: a.pfad, qc: qcRef.current })),
+            offen.map((a) => ladeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc: qcRef.current })),
           );
           if (!aktiv) return;
           const ton: number[] = [];
@@ -471,6 +500,7 @@ export function useBenachrichtigungen(
               if (eingang.melde(e, { ton: false, desktop: false }) !== 'neu') continue;
               if (!wiederholt) eingangNeu.push(a.id);
               gezeigt.add(a.id);
+              if (!inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
               continue;
             }
             const ergebnis = toasts.melde(
@@ -483,6 +513,7 @@ export function useBenachrichtigungen(
             );
             if (ergebnis === 'inaktiv') return;
             gezeigt.add(a.id);
+            if (ergebnis === 'neu' && !inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
             if (ergebnis === 'neu' && !wiederholt) ton.push(a.id);
           }
           // Für alles zusammen höchstens EIN dezenter Ton; der Eingang zählt ihn in seine Drossel.

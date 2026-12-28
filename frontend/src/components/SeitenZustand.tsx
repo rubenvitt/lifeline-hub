@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { useMarkNichtGefunden } from '../einsatz/nichtGefundenContext';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { istNachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
 import { aufServeruhr } from '../offline/serveruhr';
 import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { flaeche, schrift } from '../theme/tokens';
@@ -218,12 +219,51 @@ interface SeitenFehlerProps {
   laedt?: boolean;
 }
 
+/** Wortlaut von {@link SeitenGeleert}. */
+export const GELEERT_TITEL = 'Stand nach einer Schwärzung geleert';
+
+interface SeitenGeleertProps {
+  onWiederholen?: () => void;
+  laedt?: boolean;
+}
+
+/**
+ * Eine Schwärzung hat den Stand einer Abfrage geleert, die nur die Person neu auslöst (LLH-2675,
+ * `offline/nachSchwaerzungGeleert.ts`). Gescheitert ist nichts: `info` wie „Kein Zugriff“, keine
+ * Alarmfarbe. Der Knopf heißt wie überall „Erneut abrufen“; erst er ruft ab, und erst dann
+ * schreibt der Server den Zugriff ins Protokoll.
+ *
+ * `SeitenFehler` zeigt ihn selbst, sobald `ursache` der Grund ist. Selbst setzen ihn nur
+ * Ansichten mit eigenem Fehler-`Alert` (Druckseiten).
+ */
+export function SeitenGeleert({ onWiederholen, laedt }: SeitenGeleertProps) {
+  return (
+    <Alert
+      type="info"
+      showIcon
+      title={GELEERT_TITEL}
+      action={
+        onWiederholen && (
+          <Button loading={laedt} onClick={onWiederholen}>
+            Erneut abrufen
+          </Button>
+        )
+      }
+    />
+  );
+}
+
 /**
  * Fehlerzustand einer Seite. Ein antd-`Alert` statt der `.lfh-fehler`-Klasse: deren
  * Wiederholen-Knopf ist ein rohes `<button>` mit eigener Pixelhöhe und umginge die
  * Dichte-Staffel. `role="alert"` liefert `Alert` selbst.
+ *
+ * Ist `ursache` eine Leerung nach einer Schwärzung, steht statt des Fehlers {@link SeitenGeleert}.
  */
 export function SeitenFehler({ text, ursache, onWiederholen, laedt }: SeitenFehlerProps) {
+  if (istNachSchwaerzungGeleert(ursache)) {
+    return <SeitenGeleert onWiederholen={onWiederholen} laedt={laedt} />;
+  }
   return (
     <Alert
       type="error"

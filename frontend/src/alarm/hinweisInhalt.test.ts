@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungArt, BenachrichtigungBezugTyp } from '../api/types';
 import { server } from '../test/server';
-import { ladeHinweisInhalt, titelMit, type HinweisInhalt } from './hinweisInhalt';
+import {
+  holeHinweisInhalt,
+  ladeHinweisInhalt,
+  titelMit,
+  type HinweisInhalt,
+} from './hinweisInhalt';
+import { gemerkterInhalt, inhalteRaeumen, spaeterInhalt } from './hinweisInhaltSpeicher';
 import { INHALT_FRIST_MS } from './meldungInhalt';
 
 /**
@@ -272,5 +278,85 @@ describe('ladeHinweisInhalt', () => {
     const zusage = ladeHinweisInhalt(quelle('befehl', 'befehl', 7));
     await vi.advanceTimersByTimeAsync(INHALT_FRIST_MS);
     expect(await zusage).toBeNull();
+  });
+});
+
+/**
+ * Ein Abruf je Benachrichtigung (LLH-2686): Mit `id` teilen sich alle Aufrufer einen Abruf, sein
+ * Ergebnis bleibt, auch nach der Frist. Gemerkt wird nur, was der Server beantwortet hat.
+ */
+describe('Speicher je Benachrichtigung (LLH-2686)', () => {
+  function befehlServer(antwort: () => Promise<Response> | Response) {
+    const abrufe = { anzahl: 0 };
+    server.use(
+      http.get('/api/incidents/:id/orders/:bid', () => {
+        abrufe.anzahl += 1;
+        return antwort();
+      }),
+    );
+    return abrufe;
+  }
+  const befehl = quelle('befehl', 'befehl', 7);
+
+  it('zwei Aufrufer zugleich und ein späterer: ein Abruf', async () => {
+    const abrufe = befehlServer(() => HttpResponse.json({ id: 7, titel: 'Räumung Nord' }));
+    const [a, b] = await Promise.all([
+      holeHinweisInhalt(befehl, { id: 70 }),
+      ladeHinweisInhalt(befehl, { id: 70 }),
+    ]);
+    expect(a?.gegenstand).toBe('Räumung Nord');
+    expect(b).toEqual(a);
+    expect((await holeHinweisInhalt(befehl, { id: 70 }))?.gegenstand).toBe('Räumung Nord');
+    expect(gemerkterInhalt(70)?.gegenstand).toBe('Räumung Nord');
+    expect(abrufe.anzahl).toBe(1);
+  });
+
+  it('nach der Frist ergibt ladeHinweisInhalt null, der Abruf läuft weiter und landet im Speicher', async () => {
+    befehlServer(async () => {
+      await delay(INHALT_FRIST_MS + 200);
+      return HttpResponse.json({ id: 7, titel: 'Räumung Nord' });
+    });
+    expect(await ladeHinweisInhalt(befehl, { id: 71 })).toBeNull();
+    expect(gemerkterInhalt(71)).toBeUndefined();
+    expect((await spaeterInhalt(71))?.gegenstand).toBe('Räumung Nord');
+    expect(gemerkterInhalt(71)?.gegenstand).toBe('Räumung Nord');
+  });
+
+  it('ein Netzfehler bleibt ungemerkt, der nächste Anlass fragt neu', async () => {
+    let netz = false;
+    const abrufe = befehlServer(() =>
+      netz ? HttpResponse.json({ id: 7, titel: 'Räumung Nord' }) : HttpResponse.error(),
+    );
+    expect(await holeHinweisInhalt(befehl, { id: 72 })).toBeNull();
+    expect(gemerkterInhalt(72)).toBeUndefined();
+    netz = true;
+    expect((await holeHinweisInhalt(befehl, { id: 72 }))?.gegenstand).toBe('Räumung Nord');
+    expect(abrufe.anzahl).toBe(2);
+  });
+
+  it('eine Ablehnung des Servers bleibt gemerkt: kein zweiter Abruf', async () => {
+    const abrufe = befehlServer(() => HttpResponse.json({ error: 'weg' }, { status: 404 }));
+    expect(await holeHinweisInhalt(befehl, { id: 73 })).toBeNull();
+    expect(gemerkterInhalt(73)).toBeNull();
+    expect(await holeHinweisInhalt(befehl, { id: 73 })).toBeNull();
+    expect(abrufe.anzahl).toBe(1);
+  });
+
+  it('ohne Sprungpfad bleibt eine Erwähnung ungemerkt', async () => {
+    expect(
+      await holeHinweisInhalt(quelle('chat_erwaehnung', 'chat_nachricht', 5), { id: 74 }),
+    ).toBeNull();
+    expect(gemerkterInhalt(74)).toBeUndefined();
+  });
+
+  it('was nach dem Räumen ankommt, bleibt nicht', async () => {
+    befehlServer(async () => {
+      await delay(50);
+      return HttpResponse.json({ id: 7, titel: 'Räumung Nord' });
+    });
+    const zusage = holeHinweisInhalt(befehl, { id: 75 });
+    inhalteRaeumen();
+    expect((await zusage)?.gegenstand).toBe('Räumung Nord');
+    expect(gemerkterInhalt(75)).toBeUndefined();
   });
 });
