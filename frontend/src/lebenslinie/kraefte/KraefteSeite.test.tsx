@@ -1956,7 +1956,8 @@ describe('Eintreffen im Seitenplatz', () => {
     await userEvent.type(einheiten(form), 'Rotkreuz 9');
     vi.mocked(meldeEintreffen).mockRejectedValueOnce(new ApiError(500, 'Datenbank gesperrt'));
     const liste = vi.mocked(listeNachforderungen).getMockImplementation()!;
-    vi.mocked(listeNachforderungen).mockRejectedValue(new ApiError(500, 'weg'));
+    // Eine Ablehnung: Nach einem Serverfehler (500) bliebe die alte Liste stehen (LLH-2673).
+    vi.mocked(listeNachforderungen).mockRejectedValue(new ApiError(404, 'weg'));
     await userEvent.click(eintragen(form));
     await waitFor(() =>
       expect(eintragen(form)).toHaveAccessibleDescription('Nachforderungen: nicht geladen'),

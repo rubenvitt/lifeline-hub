@@ -190,12 +190,7 @@ test.describe('Eigenposition', () => {
     // Eigenposition muss danach wieder stehen. Grenze: „Hell" ändert auch die Bedienfarbe, dann
     // legt schon der Farb-Effekt die Ebene neu an; welcher Weg sie zurückholt, trennt der
     // Schritt nicht.
-    await waehleAnzeige(
-      page,
-      page.getByRole('button', { name: 'Benutzermenü' }),
-      'Darstellung',
-      'Hell',
-    );
+    await waehleAnzeige(page, page.getByRole('button', { name: 'Benutzermenü' }), 'Licht', 'Tag');
     await expect.poll(quelleDa, { timeout: 10_000 }).toBe(true);
 
     // Nichts davon ging an den Server.

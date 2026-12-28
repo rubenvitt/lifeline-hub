@@ -1,8 +1,9 @@
 import { Breadcrumb, theme } from 'antd';
-import { useCallback, useId } from 'react';
+import { use, useCallback, useId } from 'react';
 import { Segmentleiste } from '../components/instrument';
 import {
   Link,
+  Navigate,
   Outlet,
   useLocation,
   useNavigate,
@@ -31,6 +32,7 @@ import {
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { modulName } from '../einsatz/modulRegistry';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { NeuerRahmenContext } from '../einsatz/neuerRahmen';
 
 /**
  * Datenkontext der Einstellungs-Sektionen.
@@ -132,6 +134,9 @@ function sektionAus(pathname: string): EinstellungenSektion {
  *
  * Die aktive Sektion kommt aus der URL, nicht aus eigenem State (Muster `AdminLayout`) — ein
  * zweiter Zustand ginge bei jedem Deeplink auseinander.
+ *
+ * Im neuen Rahmen fehlt der Reiter „Umstände“ (LLH-2688): Licht, Hand und Helligkeit stehen dort
+ * allein im Blatt „Umstände“ des Kopfs. Eine Adresse auf den Reiter führt auf die erste Sektion.
  */
 export default function EinsatzEinstellungenPage() {
   const { id } = useParams();
@@ -141,6 +146,10 @@ export default function EinsatzEinstellungenPage() {
   const { pathname } = useLocation();
   const daten = useEinstellungenDaten(einsatzId);
   const aktiv = sektionAus(pathname);
+  const isNeuerRahmen = use(NeuerRahmenContext) !== null;
+  const sektionen = isNeuerRahmen
+    ? EINSTELLUNGEN_SEKTIONEN.filter((s) => s.key !== 'anzeige')
+    : EINSTELLUNGEN_SEKTIONEN;
   const panelId = useId();
   const [suche, setSuche] = useSearchParams();
   // `setSuche` wechselt mit jeder Suche (react-router), also auch dieses Callback. Keine Schleife:
@@ -162,6 +171,9 @@ export default function EinsatzEinstellungenPage() {
     clearAuftrag,
   };
 
+  if (isNeuerRahmen && aktiv === 'anzeige') {
+    return <Navigate to={einsatzEinstellungenPfad(einsatzId, sektionen[0]!.key)} replace />;
+  }
   if (daten.laedt) return <ModulGerippeSeite modulKey="einsatz-einstellungen" />;
   if (!daten.einsatz) {
     return (
@@ -206,7 +218,7 @@ export default function EinsatzEinstellungenPage() {
         beschriftung="Einstellungsbereiche"
         wert={aktiv}
         onWechsel={(key) => navigate(einsatzEinstellungenPfad(einsatzId, key))}
-        optionen={EINSTELLUNGEN_SEKTIONEN.map((s) => ({
+        optionen={sektionen.map((s) => ({
           wert: s.key,
           label: s.label,
           steuert: panelId,

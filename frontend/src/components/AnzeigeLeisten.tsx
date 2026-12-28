@@ -50,11 +50,13 @@ const DICHTE: SegmentOption<Dichte>[] = DICHTE_OPTIONEN.map((o) => ({
 }));
 
 /**
- * Die Gruppe „Anzeige“ des Benutzermenüs (LLH-1642, Spec `benutzermenue`): Darstellung,
- * Bediendichte und Helligkeit als je eine Segmentleiste in voller Breite, statt elf Einträgen
- * unter drei Überschriften. Der gewählte Wert ist ausgewählt (`aria-checked`); eine Wahl wirkt
- * sofort, das Menü bleibt offen (die Gruppe ist Inhalt eines Gruppentitels, kein `menuitem`, und
- * löst kein `onClick` des Menüs aus).
+ * Die Gruppe „Umstände“ des Benutzermenüs (LLH-1642, Spec `benutzermenue`; bis LLH-2688 „Anzeige“):
+ * Licht, Hand und Helligkeit, mit den Wörtern des Blatts „Umstände“ im neuen Rahmen
+ * (`lebenslinie/rahmen/Umstaende.tsx`). Die Nacht bietet nur der neue Rahmen an; ist sie gewählt,
+ * steht hier „Dämmerung“. Im neuen Rahmen fehlt die Gruppe im Benutzermenü. Die drei als je eine
+ * Segmentleiste in voller Breite, statt elf Einträgen unter drei Überschriften. Der gewählte Wert
+ * ist ausgewählt (`aria-checked`); eine Wahl wirkt sofort, das Menü bleibt offen (die Gruppe ist
+ * Inhalt eines Gruppentitels, kein `menuitem`, und löst kein `onClick` des Menüs aus).
  *
  * DIE SPERRE WIRD ERKLÄRT, NICHT STUMM WEGGESCHALTET (LFH-397, M16, Spec `bedien-helligkeit`):
  * mit aktiver Warnung nennt das Etikett Boden und Grund, die Stufen darunter sind gesperrt und
@@ -63,9 +65,9 @@ const DICHTE: SegmentOption<Dichte>[] = DICHTE_OPTIONEN.map((o) => ({
  *
  * Angebunden über `useThemeMode`/`useDichte`/`useHelligkeit`, NICHT über die Kommandopalette.
  *
- * AUCH AUSSERHALB DES MENÜS (LLH-1730): im Reiter „Anzeige“ der Einsatz-Einstellungen und im
+ * AUCH AUSSERHALB DES MENÜS (LLH-1730): im Reiter „Umstände“ der Einsatz-Einstellungen und im
  * Profil. Dort trägt der Paneeltitel die Überschrift (`hasTitel={false}`); die Gruppe heißt für
- * Hilfstechnik weiter „Anzeige“. Das Abfangen der Tasten schadet dort nicht: die Leisten bedienen
+ * Hilfstechnik weiter „Umstände“. Das Abfangen der Tasten schadet dort nicht: die Leisten bedienen
  * dieselben Tasten selbst. Alle Orte lesen dieselben Hooks und zeigen denselben Wert.
  */
 export default function AnzeigeLeisten({ hasTitel = true }: { hasTitel?: boolean } = {}) {
@@ -115,7 +117,7 @@ export default function AnzeigeLeisten({ hasTitel = true }: { hasTitel?: boolean
     <div
       role="group"
       aria-labelledby={hasTitel ? titelId : undefined}
-      aria-label={hasTitel ? undefined : 'Anzeige'}
+      aria-label={hasTitel ? undefined : 'Umstände'}
       data-lfh={ANZEIGE_GRUPPE}
       onKeyDown={handleKeyDown}
       style={{
@@ -126,36 +128,36 @@ export default function AnzeigeLeisten({ hasTitel = true }: { hasTitel?: boolean
         color: token.colorText,
       }}
     >
-      {hasTitel && <Augenbraue id={titelId}>Anzeige</Augenbraue>}
+      {hasTitel && <Augenbraue id={titelId}>Umstände</Augenbraue>}
       {renderLeiste(
-        'Darstellung',
+        'Licht',
         <Segmentleiste
           optionen={DARSTELLUNG}
           wert={modus}
           onWechsel={setModus}
-          beschriftung="Darstellung"
+          beschriftung="Licht"
           hasFullWidth
         />,
       )}
       {renderLeiste(
-        'Bediendichte',
+        'Hand',
         <Segmentleiste
           optionen={DICHTE}
           wert={dichte}
           onWechsel={setDichte}
-          beschriftung="Bediendichte"
+          beschriftung="Hand"
           hasFullWidth
         />,
       )}
       {renderLeiste(
         warnungAktiv
-          ? `Helligkeit in % · mindestens ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
-          : 'Helligkeit in %',
+          ? `Helligkeit · mindestens ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
+          : 'Helligkeit',
         <Segmentleiste
           optionen={helligkeitOptionen}
           wert={helligkeit}
           onWechsel={setHelligkeit}
-          beschriftung="Helligkeit in %"
+          beschriftung="Helligkeit"
           beschreibungId={hinweis ? hinweisId : undefined}
           hasFullWidth
         />,

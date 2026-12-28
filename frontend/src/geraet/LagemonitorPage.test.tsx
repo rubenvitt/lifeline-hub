@@ -492,18 +492,18 @@ describe('Lagemonitor — Aktualität und Gerätemenü', () => {
   }
 
   // LLH-2333: dieselben Wörter wie an allen anderen Geräten (`theme/darstellungOptionen.ts`).
-  it('Darstellung heißt „Hell / Dunkel / System“; „Dunkel“ gilt auch nach einem Neuladen', async () => {
+  it('Licht heißt „Tag / Dämmerung / Gerät“; „Dämmerung“ gilt auch nach einem Neuladen', async () => {
     const { menue } = await oeffneMenue();
-    const gruppe = within(menue).getByRole('group', { name: 'Darstellung' });
+    const gruppe = within(menue).getByRole('group', { name: 'Licht' });
     expect(
       within(gruppe)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Hell', 'Dunkel', 'System']);
-    fireEvent.click(within(gruppe).getByRole('button', { name: 'Hell' }));
-    fireEvent.click(within(gruppe).getByRole('button', { name: 'Dunkel' }));
+    ).toEqual(['Tag', 'Dämmerung', 'Gerät']);
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Tag' }));
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Dämmerung' }));
     expect(localStorage.getItem('lifeline-hub.theme')).toBe('dark');
-    expect(within(gruppe).getByRole('button', { name: 'Dunkel' })).toHaveAttribute(
+    expect(within(gruppe).getByRole('button', { name: 'Dämmerung' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

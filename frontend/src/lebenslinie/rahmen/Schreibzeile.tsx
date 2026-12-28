@@ -142,7 +142,9 @@ export function Schreibzeile({
     zeitRest,
     felder,
     isFokusFrei: () => document.activeElement === document.body || isFokusHier(),
-    onEingetragen: () => {
+    onEingetragen: (isWeiter) => {
+      // Wer schon am nächsten schreibt, schreibt dort weiter.
+      if (isWeiter) return;
       if (jetzt.current.isStaendig) {
         if (isFokusHier()) zeile.focus('text');
       }
@@ -150,7 +152,7 @@ export function Schreibzeile({
       else if (jetzt.current.knopf) closeMitFokus();
     },
   });
-  const { stand, isGeladen, isUnterwegs, fehler, hinweise } = zeile;
+  const { stand, isGeladen, fehler, verweise, hinweise } = zeile;
 
   useLayoutEffect(() => {
     onStand(stand);
@@ -159,7 +161,7 @@ export function Schreibzeile({
 
   if (!isOffen || !isGeladen) return null;
 
-  const hasMeldung = fehler !== null || hinweise.length > 0;
+  const hasMeldung = fehler !== null || verweise.length > 0 || hinweise.length > 0;
   const enter = { mehrzeilig: true, inZeile: true, istBeruehrung };
   const feld = (name: SchreibFeld) => ({
     ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
@@ -167,7 +169,6 @@ export function Schreibzeile({
     },
     className: 'll-feld-eingabe',
     autoComplete: 'off',
-    readOnly: isUnterwegs,
     'aria-invalid': fehler?.feld === name ? true : undefined,
     'aria-describedby': hasMeldung ? `${id}-hinweis` : undefined,
     onFocus: () => zeile.enter(name),
@@ -200,6 +201,19 @@ export function Schreibzeile({
           {fehler.text}
         </span>
       )}
+      {verweise.map((v) => (
+        <span key={v.text} className="ll-schreibzeile-verweis">
+          <span
+            role={v.isFehler ? 'alert' : undefined}
+            className={v.isFehler ? 'll-schreibzeile-fehler' : undefined}
+          >
+            {v.text}
+          </span>
+          <TastenRuheContext value={false}>
+            <Taste onClick={v.onZeigen}>Zeigen</Taste>
+          </TastenRuheContext>
+        </span>
+      ))}
       {hinweise.map((h) => (
         <span key={h}>{h}</span>
       ))}
@@ -239,7 +253,6 @@ export function Schreibzeile({
         <span>Art</span>
         <select
           className="ll-feld-eingabe"
-          aria-disabled={isUnterwegs || undefined}
           value={zeile.typ}
           onFocus={() => zeile.enter('art')}
           onChange={(e) => {
@@ -281,12 +294,7 @@ export function Schreibzeile({
   );
   const taste = (
     <TastenRuheContext value={false}>
-      <Taste
-        haupt={hasText(stand)}
-        laeuft={isUnterwegs}
-        laeuftText="Wird gespeichert"
-        onClick={() => void zeile.submit()}
-      >
+      <Taste haupt={hasText(stand)} onClick={() => void zeile.submit()}>
         {zeile.tastenText}
       </Taste>
     </TastenRuheContext>

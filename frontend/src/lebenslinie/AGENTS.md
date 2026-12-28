@@ -470,6 +470,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
   einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
   davon selbst: eine neue Regel für Einträge gehört nach `etb/` (`etb/eintragPruefung.ts`).
+  - **Nach Enter schreibt man sofort weiter** (LLH-2685, Ausnahme von „Solange gespeichert wird …“):
+    Die Zeile steht gleich auf einem neuen Entwurf, der gesendete bleibt im Gerätespeicher, bis der
+    Server antwortet; das Gesendete kennt sie selbst. Weitere Drücke reihen sich dahinter ein
+    (`kette`), doppelt geht nichts hinaus, die Entwurfs-id ist die `client_id`. Abgelehnt und noch
+    nichts Neues da, kommt er zurück; sonst steht er als „Vorheriger Eintrag nicht eingetragen“ mit
+    „Zeigen“ daneben, und was dabei liegen bleibt, wartet in `ablehnungen.wartend`. Die Schnellerfassung
+    des ETB hält es genauso.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
     Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,

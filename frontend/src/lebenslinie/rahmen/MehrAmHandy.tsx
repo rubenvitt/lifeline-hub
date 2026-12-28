@@ -26,6 +26,7 @@ export function MehrAmHandy({
       <KopfGrundProvider value={licht === 'tag' ? 'hell' : 'dunkel'}>
         <BenutzerMenu
           funktion={funktion}
+          hasUmstaende={false}
           hilfeDaneben
           hilfeZurSeite
           inNavigation

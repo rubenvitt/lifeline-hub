@@ -144,7 +144,7 @@ Die Einsatzleitung sieht den neuen Rest sofort in ihrer Materialliste.
 3. Bei Bedarf den Inhalt ergänzen, „Art“ und „Priorität“ ändern. Vorgegeben sind „Meldung“ und
    „dringend“.
 
-   ![Seite „Nachschub melden“ am UHS-Tablet in der Bediendichte „Handschuh“: vorgeschlagen und angekreuzt das knappe Verbandpäckchen, im Inhalt „Nachschub UHS Turnhalle Musterstadt:“ mit dem Rest des Verbandpäckchens, daneben die übrigen Posten nicht angekreuzt](../bilder/geraet-uhs/material-nachschub.png)
+   ![Seite „Nachschub melden“ am UHS-Tablet mit der Hand „Handschuh“: vorgeschlagen und angekreuzt das knappe Verbandpäckchen, im Inhalt „Nachschub UHS Turnhalle Musterstadt:“ mit dem Rest des Verbandpäckchens, daneben die übrigen Posten nicht angekreuzt](../bilder/geraet-uhs/material-nachschub.png)
 
 4. „Erfassen“ wählen. Die Bestätigung lautet „Meldung #… gesendet“, danach steht wieder die Seite,
    von der aus gemeldet wurde.

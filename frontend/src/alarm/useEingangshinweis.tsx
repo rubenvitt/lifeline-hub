@@ -92,6 +92,11 @@ export type EingangErgebnis = 'neu' | 'vorhanden' | 'inaktiv' | 'stumm';
 export interface Eingangshinweis {
   /** `ton`: ein neuer Eintrag darf den (gedrosselten) Ton spielen; `desktop`: OS-Meldung. */
   melde: (eintrag: EingangEintrag, opts: { ton: boolean; desktop: boolean }) => EingangErgebnis;
+  /**
+   * Zeichnet einen stehenden Eintrag mit späterem Inhalt nach (LLH-2686), ohne Ton und ohne
+   * OS-Meldung. Steht er nicht (mehr), nichts.
+   */
+  aktualisiere: (eintrag: EingangEintrag) => void;
   /** Das Quittier-Ereignis: der Eintrag geht, ohne erneute Quittung. */
   entferneBenachrichtigung: (id: number) => void;
   /** „Alle gelesen“ (`gelesen_bis`): alle Einträge bis einschließlich `bis` gehen. */
@@ -508,11 +513,20 @@ export function useEingangshinweis(
     [desktopSchliessen, zeichnen, zustand],
   );
 
+  const aktualisiere = useCallback(
+    (eintrag: EingangEintrag) => {
+      if (!zustand.aktiv || !zustand.eintraege.has(eintrag.benachrichtigungId)) return;
+      zustand.eintraege.set(eintrag.benachrichtigungId, eintrag);
+      zeichnen();
+    },
+    [zeichnen, zustand],
+  );
+
   const zeigt = useCallback((id: number) => zustand.eintraege.has(id), [zustand]);
 
   const hinweis = useMemo(
-    () => ({ melde, entferneBenachrichtigung, entferneBis, zeigt }),
-    [entferneBenachrichtigung, entferneBis, melde, zeigt],
+    () => ({ melde, aktualisiere, entferneBenachrichtigung, entferneBis, zeigt }),
+    [aktualisiere, entferneBenachrichtigung, entferneBis, melde, zeigt],
   );
   const band = ansicht ? (
     <Eingangsband

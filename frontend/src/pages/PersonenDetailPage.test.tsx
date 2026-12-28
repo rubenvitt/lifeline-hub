@@ -233,6 +233,42 @@ describe('PersonenDetailPage — Deeplink-Robustheit (LFH-25)', () => {
  * Ein Datensatz ohne oder mit unbekanntem Status (LLH-1957): nachgestellt in der Liste, auf der
  * Detailseite rissen Statusmarke und Statusmenü (`naechsteStatus(...).map`) dieselbe Seite.
  */
+/**
+ * LLH-2675: Nach einer Schwärzung im Einsatz lädt das offene Detail nicht selbst neu (der Abruf
+ * schriebe „Detail geöffnet“ ins Zugriffsprotokoll), Geschwärztes ist trotzdem sofort weg.
+ */
+describe('PersonenDetailPage — Schwärzung im Einsatz (LLH-2675)', () => {
+  it('leert das Detail ohne Abruf und ruft erst auf „Erneut abrufen“ ab', async () => {
+    let detailAbrufe = 0;
+    const { client } = render(einsatzAktiv, detail, [
+      http.get('/api/incidents/1/persons/10', () => {
+        detailAbrufe += 1;
+        return HttpResponse.json(detail);
+      }),
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(detailAbrufe).toBe(1);
+
+    server.use(
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json({ ...einsatzAktiv, teilschwaerzungen: 1 }),
+      ),
+    );
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.einsatz(1), exact: true }));
+
+    expect(await screen.findByText('Stand nach einer Schwärzung geleert')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /R-001/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mustermann/)).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(detailAbrufe).toBe(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
+
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(detailAbrufe).toBe(2);
+  });
+});
+
 describe('PersonenDetailPage — Status fehlt (LLH-1957)', () => {
   it.each([
     ['ohne Status', undefined],

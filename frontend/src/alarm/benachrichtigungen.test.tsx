@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntApp } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -19,6 +19,7 @@ import AlarmZone from './AlarmZone';
 import { spieleAlarmTon } from './alarmTon';
 import { istAusgeblendet } from './benachrichtigungGedaechtnis';
 import { BENACHRICHTIGUNG_ARTEN } from './benachrichtigungKatalog';
+import { INHALT_FRIST_MS } from './meldungInhalt';
 import { offeneDesktopAlarme, schliesseAlleDesktopAlarme } from './desktopAlarm';
 import { setzeEingangTonZurueck } from './useEingangshinweis';
 import { schliessePushMeldungen } from './webPush';
@@ -813,6 +814,70 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
     expect(screen.getAllByText('Neuer Auftrag')).toHaveLength(1);
     expect(ton).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Der Inhalt nach der Frist (LLH-2686): Der Eintrag steht zuerst mit dem Text des Servers; bringt
+ * der Abruf, der noch läuft, den Inhalt später, zeichnen Zone und Band nach, ohne zweiten Abruf
+ * und ohne zweiten Ton.
+ */
+describe('Inhalt nach der Frist (LLH-2686)', () => {
+  function langsameMeldung(id: number, m: { absender: string; inhalt: string }) {
+    const abrufe = { anzahl: 0 };
+    server.use(
+      http.get('/api/incidents/:einsatzId/reports/:id', async () => {
+        abrufe.anzahl += 1;
+        await delay(INHALT_FRIST_MS + 400);
+        return HttpResponse.json({ id, ...m });
+      }),
+    );
+    return abrufe;
+  }
+
+  it('Alarm: die Zone nennt erst die Nummer, dann Absender und Wortlaut', async () => {
+    const sofort = benachrichtigung(48, 'sofortmeldung', 'meldung', 22, {
+      titel: 'Sofortmeldung eingegangen',
+      detail: 'Meldung #22',
+      pfad: '/einsaetze/1/meldungen?meldung=22',
+    });
+    serverMit([sofort]);
+    const abrufe = langsameMeldung(22, { absender: 'RTW 2', inhalt: 'Patient übergeben' });
+    renderZentrale();
+    live(sofort);
+
+    expect(
+      await screen.findByText('Sofortmeldung eingegangen', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      within(notice('Sofortmeldung eingegangen')).getByText('Meldung #22'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Sofortmeldung · RTW 2', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      within(notice('Sofortmeldung · RTW 2')).getByText('Patient übergeben'),
+    ).toBeInTheDocument();
+    expect(abrufe.anzahl).toBe(1);
+    expect(ton).toHaveBeenCalledOnce();
+  });
+
+  it('Eingang: das Band nennt erst die Nummer, dann Absender und Wortlaut', async () => {
+    const eingang = benachrichtigung(49, 'meldung', 'meldung', 23, {
+      titel: 'Neue Meldung',
+      detail: 'Meldung #23',
+      pfad: '/einsaetze/1/meldungen?meldung=23',
+    });
+    serverMit([eingang]);
+    const abrufe = langsameMeldung(23, { absender: 'Florian 1', inhalt: 'Lage unverändert' });
+    renderZentrale();
+    live(eingang);
+
+    await waitFor(() => expect(band()).toHaveTextContent('Meldung #23'), { timeout: 3000 });
+    await waitFor(() => expect(band()).toHaveTextContent('Lage unverändert'), { timeout: 3000 });
+    expect(band()).toHaveTextContent('Neue Meldung · Florian 1');
+    expect(abrufe.anzahl).toBe(1);
+    expect(ton).toHaveBeenCalledOnce();
   });
 });
 

@@ -98,6 +98,13 @@ Liste der Planungen. Lagekarte, eine einzelne Planung und Lagemonitor zeigen die
 und gedruckt wird er nicht. Die Zahlen am Modulmenü bleiben ebenso stehen, eine
 Unwetterwarnung, bis sie abläuft.
 
+Antwortet der Server, aber gestört, etwa weil er überlastet ist, bleibt der letzte Stand genauso
+stehen. Über den Seiten eines Einsatzes steht dann „Server antwortet nicht richtig · Stand 1731“ mit
+der Uhrzeit des gezeigten Stands und „Erneut abrufen“. Von selbst lädt die App in diesem Fall nicht
+nach, damit der Server sich erholen kann: Neu kommt der Stand mit „Erneut abrufen“ oder mit der
+nächsten Änderung im Einsatz. Nur wenn der Server den Zugriff ablehnt oder den Einsatz nicht mehr
+kennt, verschwindet der Inhalt.
+
 Die Zeile „Handlungsbedarf“ zeigt ihre Einträge weiter, nennt aber „Stand unvollständig“ mit den
 betroffenen Quellen, nie „Kein akuter Handlungsbedarf“. Ist die laufende Verbindung zum Server
 unterbrochen, mit oder ohne Netz, steht dort „Live-Verbindung“: Neues käme gerade nicht an.

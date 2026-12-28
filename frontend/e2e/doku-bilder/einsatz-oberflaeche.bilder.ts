@@ -132,7 +132,7 @@ test.describe(KAPITEL, () => {
     await expect(feld).toBeHidden();
   });
 
-  test('Benutzermenü mit Darstellung, Bediendichte und Helligkeit', async ({ page }) => {
+  test('Benutzermenü mit Licht, Hand und Helligkeit', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
@@ -147,15 +147,15 @@ test.describe(KAPITEL, () => {
     const leiste = (name: string) => menue.getByRole('radiogroup', { name, exact: true });
     // Der Lauf stellt „System“ und kompakt ein (`playwright.doku.config.ts`), damit jedes Bild
     // hell und dunkel entsteht; die Wahl ist in der Leiste ausgewählt (LLH-1642).
-    await expect(leiste('Darstellung').getByRole('radio', { name: 'System' })).toBeChecked();
-    await expect(leiste('Bediendichte').getByRole('radio', { name: 'Kompakt' })).toBeChecked();
-    await expect(leiste('Helligkeit in %').getByRole('radio', { name: '100 %' })).toBeChecked();
+    await expect(leiste('Licht').getByRole('radio', { name: 'Gerät' })).toBeChecked();
+    await expect(leiste('Hand').getByRole('radio', { name: 'Maus' })).toBeChecked();
+    await expect(leiste('Helligkeit').getByRole('radio', { name: '100 %' })).toBeChecked();
     await fotografiere(menue, KAPITEL, 'darstellung');
 
     // Nachgeklickt: eine Stufe wirkt sofort, bleibt gewählt, und das Menü bleibt offen.
-    await leiste('Helligkeit in %').getByRole('radio', { name: '60 %', exact: true }).click();
+    await leiste('Helligkeit').getByRole('radio', { name: '60 %', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-helligkeit', '60');
-    await expect(leiste('Helligkeit in %').getByRole('radio', { name: '60 %' })).toBeChecked();
+    await expect(leiste('Helligkeit').getByRole('radio', { name: '60 %' })).toBeChecked();
     await page.keyboard.press('Escape');
 
     // Im Einsatz mit Warnung: Boden 80 %, die Wahl bleibt stehen und nennt, was wirkt.
@@ -163,10 +163,8 @@ test.describe(KAPITEL, () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Überblick' })).toBeVisible();
     await page.getByRole('button', { name: 'Benutzermenü' }).click();
     const imEinsatz = page.getByRole('menu');
-    const helligkeit = imEinsatz.getByRole('radiogroup', { name: 'Helligkeit in %' });
-    await expect(
-      imEinsatz.getByText('Helligkeit in % · mindestens 80 % (Warnung aktiv)'),
-    ).toBeVisible();
+    const helligkeit = imEinsatz.getByRole('radiogroup', { name: 'Helligkeit' });
+    await expect(imEinsatz.getByText('Helligkeit · mindestens 80 % (Warnung aktiv)')).toBeVisible();
     await expect(helligkeit.getByRole('radio', { name: '60 %' })).toBeChecked();
     await expect(imEinsatz.getByText('Gewählt 60 %, wirkt 80 %')).toBeVisible();
     // Zurück auf 100 %, damit spätere Bilder hell bleiben (die Wahl liegt im Speicher des Geräts).

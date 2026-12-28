@@ -681,7 +681,7 @@ function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
                 Neu laden
               </button>
             </div>
-            <div role="group" aria-label="Darstellung" style={{ display: 'flex', gap: 16 }}>
+            <div role="group" aria-label="Licht" style={{ display: 'flex', gap: 16 }}>
               {DARSTELLUNG_OPTIONEN.map((m) => (
                 <button
                   key={m.wert}

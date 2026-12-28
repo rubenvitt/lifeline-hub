@@ -87,7 +87,7 @@ test('die Wahl gehört zum Gerät, nicht zur Person', async ({ page }) => {
   // Geklickt wird erst im stehenden Menü: ins einblendende geht der Klick unter Last verloren
   // (`menue-kern.ts`, Ursache in LFH-1058). Im Handschuh rollt es in sich (LLH-1337).
   const trigger = page.getByRole('button', { name: 'Benutzermenü' });
-  await waehleAnzeige(page, trigger, 'Bediendichte', 'Handschuh');
+  await waehleAnzeige(page, trigger, 'Hand', 'Handschuh');
   await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');
 
   // Abmelden über den Bedienweg, den eine Person am geteilten Tablet nimmt, samt Rückfrage.
