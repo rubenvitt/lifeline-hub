@@ -89,7 +89,7 @@ const AUSNAHMEN_SYSTEM_ETB: &[Ausnahme] = &[
         begruendung: "Name und Funktion ad-hoc externer Kräfte (personal_id IS NULL)",
     },
     Ausnahme {
-        datei: "crates/lifeline-fachmodule/src/person/mod.rs",
+        datei: "crates/lifeline-einsatz/src/person/mod.rs",
         funktion: "etb_text_bestaetigt",
         spalte: "einsatz_personal.snap_name",
         gruppe: Gruppe::Einsatzkraft,
