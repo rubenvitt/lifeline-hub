@@ -103,7 +103,7 @@ describe('Org-Zentrale (tasks.md 2.5)', () => {
 
     expect(await screen.findByText('Neuer Einsatz')).toBeInTheDocument();
     expect(screen.getByText('Hochwasser Elbe')).toBeInTheDocument();
-    expect(spieleAlarmTon).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(spieleAlarmTon).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
     await userEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
     expect(screen.getByTestId('route')).toHaveTextContent('/einsaetze/9');
     await waitFor(() => expect(s.quittiert).toEqual([80]));

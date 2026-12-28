@@ -108,12 +108,15 @@ function istMeldungsbezug(e: Pick<EingangEintrag, 'bezug'>): boolean {
 
 let letzterTon = Number.NEGATIVE_INFINITY;
 
-/** Spielt den dezenten Ton, wenn der letzte mindestens {@link EINGANG_TON_ABSTAND_MS} her ist. */
-export function eingangTon(): boolean {
+/**
+ * Spielt den dezenten Ton, wenn der letzte mindestens {@link EINGANG_TON_ABSTAND_MS} her ist.
+ * `einmal`: Schlüssel des Anlasses, damit er je Arbeitsplatz einmal klingt (LLH-2728).
+ */
+export function eingangTon(einmal?: string): boolean {
   const jetzt = Date.now();
   if (jetzt - letzterTon < EINGANG_TON_ABSTAND_MS) return false;
   letzterTon = jetzt;
-  spieleAlarmTon('dezent');
+  spieleAlarmTon('dezent', einmal);
   return true;
 }
 
@@ -176,8 +179,8 @@ type Zustand = {
   fehlgeschlagen: Set<number>;
   /** Während einer Eingabe eingegangen: erscheinen erst, wenn der Fokus das Feld verlässt. */
   zurueck: Set<number>;
-  /** Ein neuer Eintrag wartet auf seinen Ton. */
-  tonAusstehend: boolean;
+  /** Ein neuer Eintrag wartet auf seinen Ton: Schlüssel des jüngsten (LLH-2728), sonst `null`. */
+  tonAusstehend: string | null;
   desktopAusstehend: EingangEintrag | null;
   desktop: DesktopMeldung | null;
 };
@@ -219,7 +222,7 @@ export function useEingangshinweis(
       eintraege: new Map(),
       zurueck: new Set(),
       fehlgeschlagen: new Set(),
-      tonAusstehend: false,
+      tonAusstehend: null,
       desktopAusstehend: null,
       desktop: null,
     }),
@@ -256,7 +259,7 @@ export function useEingangshinweis(
       const ids = [...zustand.eintraege.keys()];
       zustand.eintraege.clear();
       zustand.zurueck.clear();
-      zustand.tonAusstehend = false;
+      zustand.tonAusstehend = null;
       zustand.desktopAusstehend = null;
       desktopSchliessen();
       if (durchNutzer) for (const id of ids) quittiereRef.current(id);
@@ -401,9 +404,10 @@ export function useEingangshinweis(
 
     // Ton und OS-Meldung erst, wenn auch die zurückgehaltenen Einträge stehen.
     if (zustand.zurueck.size > 0) return;
-    if (zustand.tonAusstehend) {
-      zustand.tonAusstehend = false;
-      eingangTon();
+    if (zustand.tonAusstehend !== null) {
+      const schluessel = zustand.tonAusstehend;
+      zustand.tonAusstehend = null;
+      eingangTon(schluessel);
     }
     const fuerDesktop = zustand.desktopAusstehend;
     zustand.desktopAusstehend = null;
@@ -469,7 +473,7 @@ export function useEingangshinweis(
       zustand.eintraege.set(eintrag.benachrichtigungId, eintrag);
       if (istEingabefeld(document.activeElement)) zustand.zurueck.add(eintrag.benachrichtigungId);
       if (!aufEigenerSeite(eintrag)) {
-        if (opts.ton) zustand.tonAusstehend = true;
+        if (opts.ton) zustand.tonAusstehend = `b-${eintrag.benachrichtigungId}`;
         if (opts.desktop) zustand.desktopAusstehend = eintrag;
       }
       zeichnen();

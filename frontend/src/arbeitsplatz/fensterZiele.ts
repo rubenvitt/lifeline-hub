@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useArbeitsplatz } from './ArbeitsplatzProvider';
-import type { FensterStand } from './kanal';
+import { istWand, type FensterStand } from './kanal';
 
 /**
  * Zeigen und Öffnen im anderen Fenster (LLH-2729, Teil 3 des Epics LLH-2726).
@@ -84,10 +84,7 @@ export function zeigeZiel(
   return { pathname: url.pathname, search: text ? `?${text}` : '' };
 }
 
-/** Die Wand (LLH-2730, `/einsaetze/<id>/wand`) ist nie Ziel. Bis `istWandPfad` aus
- *  `routing/deeplinks` auf alpha liegt, hier am Pfad erkannt. */
-const WAND_PFAD = /^\/einsaetze\/\d+\/wand\/?$/;
-
+/** Das zuletzt bediente sichtbare Fenster, das passt; die Wand (LLH-2730) ist nie Ziel. */
 function zuletztBedient(
   andere: ReadonlyMap<string, FensterStand>,
   passt: (stand: FensterStand) => boolean,
@@ -95,7 +92,7 @@ function zuletztBedient(
   let ziel: string | null = null;
   let am = -Infinity;
   for (const [id, stand] of andere) {
-    if (!stand.sichtbar || WAND_PFAD.test(stand.pfad) || !passt(stand)) continue;
+    if (!stand.sichtbar || istWand(stand.pfad) || !passt(stand)) continue;
     if (stand.bedientAm > am) {
       ziel = id;
       am = stand.bedientAm;

@@ -11,7 +11,7 @@
  * Personen- oder Einsatzdaten außer Kennungen und dem Pfad. Ohne `BroadcastChannel` gibt es keinen
  * Kanal: dann verhält sich jedes Fenster wie heute. Kein Weg über den Server.
  *
- * Spätere Teile des Epics hängen eigene Arten an (`alarm-gesehen`, `zeige`): in
+ * Spätere Teile des Epics hängen eigene Arten an (`gesehen`, `zeige`): in
  * {@link ArbeitsplatzNachricht} und in {@link bereinigt}, sonst fallen sie beim Empfang weg.
  *
  * Eine Nachricht mit `an` gilt einem Fenster (LLH-2729); die anderen lassen sie schon im Kanal
@@ -53,7 +53,14 @@ export type ArbeitsplatzNachricht =
   /** Die Lagekarte in `von` liefert den Punkt; das Wählen ist damit zu Ende. */
   | { art: 'ort-gewaehlt'; von: string; an: string; auftrag: string; lat: number; lon: number }
   /** Eine Seite bricht das Wählen ab (Abbrechen, Formular zu, Fenster weg). */
-  | { art: 'ort-ende'; von: string; an: string; auftrag: string };
+  | { art: 'ort-ende'; von: string; an: string; auftrag: string }
+  /**
+   * Das Fenster `von` hat diese Benachrichtigungen gesehen oder quittiert (LLH-2728); `einsatzId`
+   * `null` für die Org-Zentrale.
+   */
+  | { art: 'gesehen'; von: string; einsatzId: number | null; ids: number[] }
+  /** Das Fenster `von` hat die Eingänge des Einsatzes bis `bis` gelesen (LLH-2728). */
+  | { art: 'gelesen'; von: string; einsatzId: number; bis: number };
 
 /** Eine Nachricht ohne Absender; den setzt der Kanal. */
 export type ArbeitsplatzSendung = OhneAbsender<ArbeitsplatzNachricht>;
@@ -108,6 +115,14 @@ function istGrad(wert: unknown, grenze: number): wert is number {
   return typeof wert === 'number' && Number.isFinite(wert) && Math.abs(wert) <= grenze;
 }
 
+/** Mehr Kennungen trägt eine Nachricht nicht; „Gesehen“ betrifft einen Alarm mit seinen Zeilen. */
+const MAX_IDS = 200;
+
+function bereinigteIds(daten: unknown): number[] | null {
+  if (!Array.isArray(daten) || daten.length === 0 || daten.length > MAX_IDS) return null;
+  return daten.every(istId) ? [...daten] : null;
+}
+
 function bereinigterStand(daten: unknown): FensterStand | null {
   if (typeof daten !== 'object' || daten === null) return null;
   const { pfad, einsatzId, bedientAm, sichtbar } = daten as Record<string, unknown>;
@@ -134,6 +149,16 @@ export function bereinigt(daten: unknown): ArbeitsplatzNachricht | null {
       return { art: 'tschuess', von };
     case 'einsatz':
       return istId(roh.einsatzId) ? { art: 'einsatz', von, einsatzId: roh.einsatzId } : null;
+    case 'gesehen': {
+      const ids = bereinigteIds(roh.ids);
+      const { einsatzId } = roh;
+      if (!ids || (einsatzId !== null && !istId(einsatzId))) return null;
+      return { art: 'gesehen', von, einsatzId, ids };
+    }
+    case 'gelesen':
+      return istId(roh.einsatzId) && istId(roh.bis)
+        ? { art: 'gelesen', von, einsatzId: roh.einsatzId, bis: roh.bis }
+        : null;
     default:
       return bereinigterAuftrag(roh, von);
   }
@@ -163,6 +188,34 @@ function bereinigterAuftrag(
     default:
       return null;
   }
+}
+
+/**
+ * Die Wand (LLH-2730, `/einsaetze/<id>/wand`) zeigt weder Alarmzeile noch spielt sie Ton: Ein Klick
+ * auf den Fernseher darf beides nicht an sich ziehen. Wer zuerst nach LLH-2730 merged, nimmt hier
+ * `istWandPfad` aus `routing/deeplinks.ts`.
+ */
+export function istWand(pfad: string): boolean {
+  return /^\/einsaetze\/\d+\/wand(?:\/|$)/.test(pfad);
+}
+
+/**
+ * Ist dieses Fenster das zuletzt bediente (LLH-2728)? Gezählt werden die anderen Fenster im Einsatz
+ * `einsatzId`, ohne Angabe alle, nie die Wand. Gleich spät gewinnt die kleinere Kennung: So
+ * entscheiden zwei Fenster, die noch niemand bedient hat, beide gleich.
+ */
+export function istZuletztBedient(
+  eigen: { fensterId: string; bedientAm: number },
+  andere: ReadonlyMap<string, FensterStand>,
+  einsatzId?: number | null,
+): boolean {
+  for (const [id, stand] of andere) {
+    if (einsatzId !== undefined && stand.einsatzId !== einsatzId) continue;
+    if (istWand(stand.pfad)) continue;
+    if (stand.bedientAm > eigen.bedientAm) return false;
+    if (stand.bedientAm === eigen.bedientAm && id < eigen.fensterId) return false;
+  }
+  return true;
 }
 
 /**
