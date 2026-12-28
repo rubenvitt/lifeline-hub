@@ -785,8 +785,10 @@ export default function AuftraegeListe({
             vorauswahl={deeplinkHinweis.unbekannt == null && ansichtZiel === null}
             ladend={listenQuery.isPending && !listeAngehalten}
             fehler={
-              isNichtGeladen(listenQuery)
+              // Auch mit altem Stand: Dann spricht der Hinweis über der Liste, nicht der Kopf.
+              listenQuery.isError || isNichtGeladen(listenQuery)
                 ? {
+                    nichtGeladen: isNichtGeladen(listenQuery),
                     text: 'Aufträge konnten nicht geladen werden',
                     ursache: listenQuery.error,
                     deckt: [phasenKey(imOffenen ? 'offen' : 'abgeschlossen')],

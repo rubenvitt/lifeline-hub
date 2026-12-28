@@ -301,6 +301,7 @@ describe('ListeDetail — Zustände', () => {
       <Harness
         eintraege={[]}
         fehler={{
+          nichtGeladen: true,
           ursache: new Error('Netz weg'),
           text: 'Objekte nicht geladen',
           deckt: [],
@@ -318,6 +319,7 @@ describe('ListeDetail — Zustände', () => {
       <Harness
         eintraege={[A, B]}
         fehler={{
+          nichtGeladen: false,
           ursache: new Error('x'),
           text: 'Objekte nicht geladen',
           deckt: [],
@@ -327,6 +329,25 @@ describe('ListeDetail — Zustände', () => {
     );
     expect(screen.getByRole('button', { name: 'Objekt 1: Alpha' })).toBeInTheDocument();
     expect(screen.getByText(/Stand womöglich veraltet/)).toBeInTheDocument();
+  });
+
+  it('ein alter leerer Stand bleibt „keine“ und meldet, dass er alt ist (LLH-2674)', () => {
+    rendere(
+      <Harness
+        eintraege={[]}
+        leer={<p>Keine Objekte</p>}
+        fehler={{
+          nichtGeladen: false,
+          ursache: new Error('x'),
+          text: 'Objekte nicht geladen',
+          deckt: [],
+          onWiederholen: () => {},
+        }}
+      />,
+    );
+    expect(screen.getByText('Keine Objekte')).toBeInTheDocument();
+    expect(screen.getByText(/Stand womöglich veraltet/)).toBeInTheDocument();
+    expect(screen.queryByText('Objekte nicht geladen')).toBeNull();
   });
 });
 

@@ -284,8 +284,10 @@ export default function BefehlListe({
         vorauswahl={deeplinkHinweis.unbekannt == null && segmentZiel === null}
         ladend={befehleQuery.isPending && !befehleAngehalten}
         fehler={
-          isNichtGeladen(befehleQuery)
+          // Auch mit altem Stand: Dann spricht der Hinweis über der Liste, nicht der Kopf.
+          befehleQuery.isError || isNichtGeladen(befehleQuery)
             ? {
+                nichtGeladen: isNichtGeladen(befehleQuery),
                 text: 'Befehle konnten nicht geladen werden',
                 ursache: befehleQuery.error,
                 deckt: [einsatzKeys.befehle(einsatzId)],

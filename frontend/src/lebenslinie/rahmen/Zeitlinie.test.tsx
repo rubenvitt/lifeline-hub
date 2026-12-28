@@ -378,10 +378,12 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
     // Nur die laufende Stunde und der jüngste Vorgänger.
     expect(zaehlungen()).toHaveLength(2);
 
-    act(() => {
-      setzeOnline(true);
-      FakeEventSource.instanzen.forEach((q) => q.onopen?.());
-    });
+    // Der Aufbau von vorhin gab kein Zeichen und ist längst abgebrochen (Aufbaufrist, LLH-2677).
+    // Mit dem Netz kommt ein neuer Versuch, und der öffnet.
+    act(() => setzeOnline(true));
+    const laufende = () => FakeEventSource.instanzen.filter((q) => !q.closed && q.onopen != null);
+    await waitFor(() => expect(laufende()).toHaveLength(1));
+    act(() => laufende()[0].onopen?.());
     await waitForSatz(/^Zuletzt 1855\. Jetzt 2208\./);
     expect(zaehlungen()).toHaveLength(1);
   });

@@ -52,6 +52,12 @@ export interface ListeDetailGruppen<T> {
 }
 
 export interface ListeDetailFehler {
+  /**
+   * Kein tragender Stand (`isNichtGeladen`): Der Fehler tritt an die Stelle der Liste. Sonst steht
+   * der alte Stand da, auch ein leerer („keine“), und der Hinweis darüber sagt, dass er alt ist
+   * (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“).
+   */
+  nichtGeladen: boolean;
   text: string;
   ursache?: unknown;
   /** Schlüssel der Abfragen hinter der Liste (`SeitenStandVeraltet`). */
@@ -99,7 +105,7 @@ export interface ListeDetailProps<T> {
   gruppen?: ListeDetailGruppen<T>;
   /** Erste Lieferung läuft: Skelett, keine Aussage über die Menge. */
   ladend?: boolean;
-  /** Gescheiterter Abruf: ohne Bestand Fehlerzustand, mit Bestand Hinweis auf alten Stand. */
+  /** Gescheiterter Abruf: ohne Stand Fehlerzustand, mit Stand Hinweis auf alten Stand. */
   fehler?: ListeDetailFehler | null;
   /** Leerzustand des Aufrufers (`SeitenLeer`, mit Schreibrecht samt Erfassen-Aktion). */
   leer?: ReactNode;
@@ -503,7 +509,7 @@ export default function ListeDetail<T>({
   let listenSpalte: ReactNode;
   if (ladend && eintraege.length === 0) {
     listenSpalte = <SeitenSkeleton />;
-  } else if (fehler != null && eintraege.length === 0) {
+  } else if (fehler?.nichtGeladen) {
     listenSpalte = (
       <SeitenFehler
         text={fehler.text}
