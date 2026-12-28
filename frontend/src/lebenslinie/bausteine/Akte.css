@@ -181,6 +181,12 @@
   overflow-wrap: break-word;
 }
 
+/* Sonst zählte ihr Text dafür mit null. */
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-texte,
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-texte > * {
+  min-width: auto;
+}
+
 /* Beim Tippen zählen Feld, Grund und Haupttaste. */
 [data-tastatur='eng'] .ll-akte-kopf[data-handy],
 [data-tastatur] .ll-akte-kopf[data-handy] > .ll-akte-lage {
