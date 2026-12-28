@@ -72,7 +72,7 @@ fn abgelaufene_und_spaete_fristen() {
     );
 }
 
-pub(super) async fn leitung(pool: &SqlitePool) -> i64 {
+pub async fn leitung(pool: &SqlitePool) -> i64 {
     sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
         .execute(pool)
         .await
@@ -88,13 +88,13 @@ pub(super) async fn leitung(pool: &SqlitePool) -> i64 {
 }
 
 /// Trägt einen geprüften Archiv-Schlüssel ein und liefert den privaten.
-pub(super) async fn schluessel(pool: &SqlitePool) -> crate::age_schluessel::Identitaet {
+pub async fn schluessel(pool: &SqlitePool) -> crate::age_schluessel::Identitaet {
     schluessel_eintragen(pool, crate::age_schluessel::neue_identitaet()).await
 }
 
 /// Trägt den öffentlichen Teil von `id` als geprüften Archiv-Schlüssel ein (auch klassisch,
 /// LLH-2638).
-pub(super) async fn schluessel_eintragen(
+pub async fn schluessel_eintragen(
     pool: &SqlitePool,
     id: crate::age_schluessel::Identitaet,
 ) -> crate::age_schluessel::Identitaet {
@@ -113,7 +113,7 @@ pub(super) async fn schluessel_eintragen(
 
 /// Ein abgeschlossener Einsatz mit einer Person (Name, Herkunft, Zustand) und einem Anhang. Die
 /// Nachbereitung endete gestern, die Aufbewahrung ist unbegrenzt.
-pub(super) async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
+pub async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
     let e = anlegen(
         pool,
         NeuerEinsatzDaten {
@@ -166,7 +166,7 @@ pub(super) async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
     e.id
 }
 
-pub(super) async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
+pub async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
     sqlx::query(
         "INSERT INTO einsatz_aufbewahrung_kategorie (einsatz_id, kategorie, frist_bis, \
             rechtsgrundlage) VALUES (?, ?, datetime('now', ? || ' days'), 'Gesetz')",
@@ -180,7 +180,7 @@ pub(super) async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
 }
 
 /// Entschlüsselt einen Block und öffnet ihn als Datenbank.
-pub(super) async fn oeffne_block(
+pub async fn oeffne_block(
     inhalt: &[u8],
     schluessel: &crate::age_schluessel::Identitaet,
 ) -> (tempfile::TempDir, SqlitePool) {
@@ -201,10 +201,7 @@ pub(super) async fn oeffne_block(
     (dir, pool)
 }
 
-pub(super) async fn bloecke(
-    pool: &SqlitePool,
-    id: i64,
-) -> Vec<(i64, Option<String>, Vec<u8>, String)> {
+pub async fn bloecke(pool: &SqlitePool, id: i64) -> Vec<(i64, Option<String>, Vec<u8>, String)> {
     sqlx::query_as(
         "SELECT block, gueltig_bis, inhalt, sha256 FROM einsatz_archiv \
          WHERE einsatz_id = ? ORDER BY block",
@@ -215,9 +212,9 @@ pub(super) async fn bloecke(
     .unwrap()
 }
 
-pub(super) type Person = (Option<String>, Option<String>, Option<String>);
+pub type Person = (Option<String>, Option<String>, Option<String>);
 
-pub(super) async fn person(pool: &SqlitePool) -> Person {
+pub async fn person(pool: &SqlitePool) -> Person {
     sqlx::query_as("SELECT name, herkunft_adresse, zustand FROM einsatz_person")
         .fetch_one(pool)
         .await
@@ -347,7 +344,7 @@ async fn archiv_mit_gestaffelten_bloecken_und_klartext_bis_nach_der_karenz() {
     assert_eq!(bloecke(&pool, id).await.len(), 3);
 }
 
-pub(super) async fn letzter_etb(pool: &SqlitePool, id: i64) -> String {
+pub async fn letzter_etb(pool: &SqlitePool, id: i64) -> String {
     sqlx::query_scalar(
         "SELECT inhalt FROM etb_eintrag WHERE einsatz_id = ? ORDER BY id DESC LIMIT 1",
     )
@@ -499,34 +496,6 @@ async fn stamm_deckt_alle_verweise_und_spalten() {
         let eingeordnet: Vec<String> = spalten.iter().map(|(s, _)| s.to_string()).collect();
         assert_eq!(schema, eingeordnet, "{t}: jede Spalte in STAMM einordnen");
     }
-}
-
-/// Der Purge-Lauf archiviert (Phase N); das Skelett wartet in Phase D auf den letzten Block.
-#[tokio::test]
-async fn purge_archiviert_und_das_skelett_wartet_auf_das_archiv() {
-    let pool = crate::db::test_pool().await;
-    let leit = leitung(&pool).await;
-    schluessel(&pool).await;
-    let id = einsatz(&pool, leit).await;
-    sqlx::query(
-        "INSERT INTO org_einstellungen (org_id, skelett_dauer_tage) VALUES (1, 1) \
-         ON CONFLICT (org_id) DO UPDATE SET skelett_dauer_tage = 1",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    let live = crate::live::LiveHub::new();
-    assert!(crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, Utc::now()).await >= 1);
-    assert_eq!(bloecke(&pool, id).await.len(), 1);
-
-    let spaeter = Utc::now() + chrono::Duration::days(400);
-    crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, spaeter).await;
-    let da: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz WHERE id = ?")
-        .bind(id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(da, 1, "das Skelett bleibt, solange das Archiv gilt");
 }
 
 /// Ein Prozessabbruch lässt Zwischendateien liegen; der Start räumt nur sie weg.
@@ -775,7 +744,7 @@ async fn eine_beschaedigte_datei_ist_kein_archivblock() {
     bytes[seite..seite + 64].fill(0xA5);
     std::fs::write(&pfad, bytes).unwrap();
     let archiv = bauen::oeffnen(&pfad, false).await.unwrap();
-    let fehler = einspielen::migrieren(&archiv).await.unwrap_err();
+    let fehler = super::migrieren(&archiv).await.unwrap_err();
     assert!(fehler.to_string().contains("kein Archivblock"), "{fehler}");
     archiv.close().await;
 }

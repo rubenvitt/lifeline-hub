@@ -4,8 +4,8 @@ titel: Instanzweite Routen verlangen den Betreiber, den die Startoption nennt; o
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/auth/betreiber.rs
-  - crates/lifeline-fachmodule/src/auth/session.rs
+  - crates/lifeline-einsatz/src/auth/betreiber.rs
+  - crates/lifeline-einsatz/src/auth/session.rs
   - src/routes/backup.rs
   - src/routes/system.rs
   - src/routes/karte.rs
@@ -43,7 +43,8 @@ verlange 'BetreiberUser' 'src/routes/backup.rs'
 verlange 'BetreiberUser' 'src/routes/system.rs'
 verlange 'session::BetreiberUser\(admin\)' 'src/routes/auth.rs'
 verlange 'env = "LIFELINE_BETREIBER"' 'crates/lifeline-fachmodule/src/config.rs'
-verlange 'betreiber\.ist_betreiber' 'crates/lifeline-fachmodule/src/auth/session.rs'
+verlange 'Betreiber::from_ref\(state\)' 'crates/lifeline-einsatz/src/auth/session.rs'
+verlange '\.ist_betreiber\(&mut conn, &benutzer\)' 'crates/lifeline-einsatz/src/auth/session.rs'
 ```
 
 ## Kontext

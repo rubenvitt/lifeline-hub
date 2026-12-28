@@ -4,8 +4,8 @@ use super::{
     MitgliedAuswahl, EINSATZ_ROLLE_LEITUNG, STATUS_ABGESCHLOSSEN,
 };
 use crate::auth::{Benutzer, FremdeinsatzLesezugriff};
+use crate::benachrichtigung::hinweis_ausgang::IosPushHubSperre;
 use crate::error::AppError;
-use crate::instanz::spiegel::hinweis::IosPushHubSperre;
 use chrono::Utc;
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -123,7 +123,7 @@ pub async fn anlegen(
 ///
 /// Dünne Hülle über [`anlegen_tx`] (LFH-690, design.md D5): eigene `BEGIN IMMEDIATE`-
 /// Transaktion über `write_retry!`, danach das Laden über den Pool.
-pub(crate) async fn anlegen_zum(
+pub async fn anlegen_zum(
     pool: &SqlitePool,
     daten: NeuerEinsatzDaten<'_>,
     ersteller_id: i64,
@@ -160,7 +160,7 @@ fn aufnehmbar_bedingung() -> String {
     format!(
         "b.aktiv = 1 AND {} AND {}",
         crate::geraet::repo::OHNE_GERAETEKONTEN,
-        crate::instanz::spiegel::OHNE_STELLVERTRETER
+        crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
     )
 }
 
@@ -218,7 +218,7 @@ pub async fn mitglieder_aufnehmen_tx(
             "SELECT b.anzeigename FROM benutzer b JOIN einsatz e ON e.id = ? \
              WHERE b.id = ? AND b.org_id = e.org_id AND {} AND {}",
             crate::geraet::repo::OHNE_GERAETEKONTEN,
-            crate::instanz::spiegel::OHNE_STELLVERTRETER
+            crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
         )))
         .bind(einsatz_id)
         .bind(id)
@@ -257,7 +257,7 @@ pub async fn mitglieder_aufnehmen_tx(
 /// Löschung führt (LFH-750, design.md D5). Ohne Demo-Historie ist das `MAX(id)+1`, dieselbe
 /// Vergabe wie SQLites eigene für `INTEGER PRIMARY KEY` ohne AUTOINCREMENT. Gilt für jede
 /// Anlage, auch für einen Spiegel (LLH-1630). Der Aufrufer hält `BEGIN IMMEDIATE`.
-pub(crate) async fn naechste_id(conn: &mut SqliteConnection) -> Result<i64, sqlx::Error> {
+pub async fn naechste_id(conn: &mut SqliteConnection) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT MAX(COALESCE((SELECT MAX(id) FROM einsatz), 0), \
                     COALESCE((SELECT MAX(einsatz_id) FROM demo_import), 0), \
@@ -270,7 +270,7 @@ pub(crate) async fn naechste_id(conn: &mut SqliteConnection) -> Result<i64, sqlx
 /// Die laufende Nummer nach `lfd`. Ist sie nicht darstellbar, ist der Nummernkreis des Jahres
 /// erschöpft: 422 statt Panik oder Umlauf (Spec `einsatznummer`, „Die Vergabe läuft nicht über“;
 /// LLH-1859). Auch für die freie Nummer eines Spiegels, der eigen wird.
-pub(crate) fn naechste_lfd(lfd: i64) -> Result<i64, AppError> {
+pub fn naechste_lfd(lfd: i64) -> Result<i64, AppError> {
     lfd.checked_add(1).ok_or_else(|| {
         AppError::UnprocessableEntity("Der Nummernkreis des Jahres ist erschöpft.".into())
     })
@@ -512,7 +512,7 @@ macro_rules! fuehrung_spalten {
          ef.epoche_zaehler AS fuehrung_epoche, ef.fuehrer_name AS fuehrung_fuehrer, \
          ef.offen IS NOT NULL AS fuehrung_offen, \
          COALESCE(ef.einsatz_id IS NOT NULL AND ",
-            crate::instanz::fuehrung::repo::fuehrung_beendet_sql!(),
+            crate::einsatz::spiegel_bausteine::fuehrung_beendet_sql!(),
             ", 0) AS fuehrung_beendet"
         )
     };
@@ -528,7 +528,7 @@ macro_rules! fuehrung_joins {
 /// Spiegel-Angaben (LLH-1492): ob der Einsatz ein Spiegel ist, von wem, wann zuletzt abgeglichen,
 /// die Zahl offener und abgelehnter Anträge und der offenen Erfassungen der Bruchstelle
 /// (LLH-1646: weder nachgereicht noch verworfen, Folgezeilen zählen nicht extra; `bruchstelle_offen`).
-macro_rules! spiegel_spalten {
+macro_rules! spiegel_bausteine {
     () => {
         concat!(
             "sp.einsatz_id IS NOT NULL AS spiegel_ist, spk.gegenueber_name AS spiegel_gegenstelle, \
@@ -547,8 +547,8 @@ macro_rules! spiegel_spalten {
 }
 
 /// Die Hubs, über die die Hinweise des Einsatzes `e` reisen und deren iOS-Push das Relais sperrt
-/// (LLH-2074), als JSON-Liste von `instanz::spiegel::hinweis::IosPushHubSperre`, wortgleich in
-/// `laden` und `liste_fuer`. Die Menge ist die von `instanz::spiegel::hinweis::ziele` (aktive
+/// (LLH-2074), als JSON-Liste von `benachrichtigung::hinweis_ausgang::IosPushHubSperre`, wortgleich in
+/// `laden` und `liste_fuer`. Die Menge ist die von `benachrichtigung::hinweis_ausgang::ziele` (aktive
 /// meldende Kopplung, die Hinweise annimmt, Zuordnung nicht widerrufen, kein Spiegel-, Demo-,
 /// Review- oder abzuräumender Einsatz), dazu iOS-Push angeboten und gesperrt und mindestens ein Konto aus der
 /// Kopplung (nur ihm pusht der Hub, `konten_am_hub`; eine Direktkopplung vor Ort trägt keine).
@@ -622,7 +622,7 @@ pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Einsatz, AppErr
         ", ",
         fuehrung_spalten!(),
         ", ",
-        spiegel_spalten!(),
+        spiegel_bausteine!(),
         ", ",
         ios_push_hub_gesperrt_spalte!(),
         " FROM einsatz e",
@@ -804,9 +804,9 @@ pub async fn liste_fuer(
         #[sqlx(flatten)]
         einsatzleiter: super::fuehrungsstelle::EinsatzleiterSpalten,
         #[sqlx(flatten)]
-        fuehrung: crate::instanz::fuehrung::FuehrungSpalten,
+        fuehrung: crate::einsatz::spiegel_bausteine::FuehrungSpalten,
         #[sqlx(flatten)]
-        spiegel: crate::instanz::spiegel::SpiegelSpalten,
+        spiegel: crate::einsatz::spiegel_bausteine::SpiegelSpalten,
         ios_push_hub_gesperrt: sqlx::types::Json<Vec<IosPushHubSperre>>,
     }
 
@@ -849,7 +849,7 @@ pub async fn liste_fuer(
         ", ",
         fuehrung_spalten!(),
         ", ",
-        spiegel_spalten!(),
+        spiegel_bausteine!(),
         ", ",
         ios_push_hub_gesperrt_spalte!(),
         " FROM einsatz e",
@@ -1668,7 +1668,7 @@ pub async fn frist_setzen(
 /// die Org kommt aus `einsatz.org_id`, nie aus der Zeilenreihenfolge der Organisationen).
 /// `None`, wenn keiner auffindbar ist; dann bricht [`system_audit_tx`] die Mutation ab.
 /// Läuft auf der übergebenen tx-Verbindung.
-pub(crate) async fn ermittle_system_akteur(
+pub async fn ermittle_system_akteur(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
 ) -> Result<Option<i64>, AppError> {
@@ -2155,7 +2155,7 @@ pub async fn schwaerze_einsatz(
 }
 
 /// Der atomare Teil von [`schwaerze_einsatz`], ohne den Nachlauf der Anhänge.
-pub(crate) async fn schwaerze_einsatz_atomar(
+pub async fn schwaerze_einsatz_atomar(
     pool: &SqlitePool,
     einsatz_id: i64,
     jetzt: &str,
@@ -2714,7 +2714,7 @@ fn mitglied_guard() -> String {
         "EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
                  WHERE b.id = ?2 AND b.org_id = e.org_id AND {} AND {})",
         crate::geraet::repo::OHNE_GERAETEKONTEN,
-        crate::instanz::spiegel::OHNE_STELLVERTRETER
+        crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
     )
 }
 
@@ -2845,7 +2845,7 @@ pub async fn bestimme_einsatzleitung(
     let ziel_der_org = format!(
         "b.id = ?2 AND b.org_id = e.org_id AND {} AND {}",
         crate::geraet::repo::OHNE_GERAETEKONTEN,
-        crate::instanz::spiegel::OHNE_STELLVERTRETER
+        crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
     );
     crate::write_retry!(pool, |conn| {
         fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;

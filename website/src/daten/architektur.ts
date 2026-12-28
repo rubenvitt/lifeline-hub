@@ -9,7 +9,7 @@
  * - Relative Links werden Adressen: Kapitel → `/architektur/<datei>/`, Entscheidungen →
  *   `/architektur/entscheidungen/<datei>/`, Kapitel der Anwenderdoku → `/doku/<name>/`, alles
  *   andere im Repo → GitHub (Zweig `alpha`).
- * - Ein Pfad in Backticks (`crates/lifeline-fachmodule/src/live/mod.rs`), den es im Repo gibt, verlinkt auf GitHub.
+ * - Ein Pfad in Backticks (`crates/lifeline-einsatz/src/live/mod.rs`), den es im Repo gibt, verlinkt auf GitHub.
  * - Codeblöcke werden einfarbig (Shiki färbt fest dunkel, die Seite hat Nacht und Tag);
  *   ```` ```mermaid ```` wird eine Abbildung, die `components/ArchitekturDiagramme.astro` im
  *   Browser zeichnet. Ohne Skript bleibt der Diagrammtext lesbar stehen.

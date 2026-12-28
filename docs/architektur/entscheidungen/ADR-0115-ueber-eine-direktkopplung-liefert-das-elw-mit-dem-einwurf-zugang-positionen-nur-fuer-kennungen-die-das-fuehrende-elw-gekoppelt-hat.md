@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-11-28
 gilt_fuer:
   - crates/lifeline-fachmodule/src/ortung/fern.rs
-  - crates/lifeline-fachmodule/src/ortung/kopplung.rs
+  - crates/lifeline-einsatz/src/ortung/kopplung.rs
   - src/routes/ortung.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
   - crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs

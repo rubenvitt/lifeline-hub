@@ -6,6 +6,9 @@
 //! `helfer_geraet_push`), das sie bis zu Sperre oder Entfernen behält. Kein Verweis auf Benutzer
 //! oder Sitzung.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::helfer::push::*;
+
 use crate::error::AppError;
 use crate::ios_push::relais::Umgebung;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -209,14 +212,6 @@ async fn laden<A: HelferPush>(pool: &SqlitePool, ids: &[i64]) -> Result<Vec<A>, 
 /// Legt die Anmeldung der Kopplung an oder ersetzt sie.
 pub async fn save_registration(pool: &SqlitePool, a: &HelferPushAnmeldung) -> Result<(), AppError> {
     speichern(pool, a).await
-}
-
-/// Löscht die Anmeldung der Kopplung (Abmelden, Token ungültig, Ende der Kopplung).
-pub async fn delete_registration(
-    conn: &mut SqliteConnection,
-    kopplung_id: i64,
-) -> Result<(), AppError> {
-    loeschen::<HelferPushAnmeldung>(conn, kopplung_id, None).await
 }
 
 /// Die Anmeldungen der Kopplungen `kopplung_ids`; eine Zeile mit kaputtem Schlüssel fällt weg.

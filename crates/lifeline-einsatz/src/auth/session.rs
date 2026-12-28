@@ -1,8 +1,7 @@
-use crate::app_zustand::AppState;
 use crate::auth::provider::Anmeldeweg;
 use crate::auth::Benutzer;
 use crate::error::AppError;
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::CookieJar;
 use sqlx::SqlitePool;
@@ -620,10 +619,7 @@ pub async fn anlegen_geraet(
 }
 
 /// Löst eine gültige (nicht abgelaufene) Session zu einem aktiven Benutzer auf.
-pub(crate) async fn benutzer_aus_token(
-    pool: &SqlitePool,
-    token: &str,
-) -> Result<Benutzer, AppError> {
+pub async fn benutzer_aus_token(pool: &SqlitePool, token: &str) -> Result<Benutzer, AppError> {
     sitzung_aus_token(pool, token).await.map(|(b, _, _)| b)
 }
 
@@ -788,6 +784,25 @@ pub fn pruefe_erwartete_sitzung(
     }
 }
 
+/// Wer einen Antrag beim Führer stellt (Spiegel-Anträge, D11). Nur
+/// `instanz::spiegel::antrag::ausfuehren` legt sie an ([`AntragAkteur::neu`]); `CurrentUser`
+/// nimmt das Konto daraus statt aus dem Cookie.
+#[derive(Debug, Clone, Copy)]
+pub struct AntragAkteur {
+    benutzer_id: i64,
+}
+
+impl AntragAkteur {
+    /// Nur für `instanz::spiegel::antrag::ausfuehren`: die Extension ersetzt das Cookie.
+    pub fn neu(benutzer_id: i64) -> Self {
+        Self { benutzer_id }
+    }
+
+    pub fn benutzer_id(&self) -> i64 {
+        self.benutzer_id
+    }
+}
+
 /// Extractor: der aktuell angemeldete Benutzer (aus Session-Cookie).
 /// Liefert 401, wenn kein gültiger Session-Cookie vorliegt, und 412, wenn eine schreibende
 /// Anfrage einen anderen Benutzer erwartet ([`pruefe_erwarteten_benutzer`], LFH-387). Weil
@@ -795,27 +810,24 @@ pub fn pruefe_erwartete_sitzung(
 /// authentifizierten Schreibroute, vor dem Handler und damit vor jedem Idempotenz-Lookup.
 pub struct CurrentUser(pub Benutzer);
 
-impl FromRequestParts<AppState> for CurrentUser {
+impl<S> FromRequestParts<S> for CurrentUser
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         // Ein Antrag eines Spiegels, den diese Instanz als Führer ausführt (LLH-1492, D11): das
         // Konto steht in der Extension, die nur `instanz::spiegel::antrag::ausfuehren` setzt.
-        if let Some(akteur) = parts
-            .extensions
-            .get::<crate::instanz::spiegel::antrag::AntragAkteur>()
-            .copied()
-        {
+        if let Some(akteur) = parts.extensions.get::<AntragAkteur>().copied() {
             let benutzer = sqlx::query_as::<_, Benutzer>(
                 "SELECT b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \
                         b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.neue_oberflaeche, b.konto_kennung \
                  FROM benutzer b WHERE b.id = ? AND b.aktiv = 1",
             )
             .bind(akteur.benutzer_id())
-            .fetch_optional(&state.pool)
+            .fetch_optional(&SqlitePool::from_ref(state))
             .await?
             .ok_or(AppError::Unauthorized)?;
             return Ok(CurrentUser(benutzer));
@@ -826,7 +838,8 @@ impl FromRequestParts<AppState> for CurrentUser {
             .map(str::to_string)
             .ok_or(AppError::Unauthorized)?;
 
-        let (benutzer, geraet, kennung) = sitzung_aus_token(&state.pool, &token).await?;
+        let (benutzer, geraet, kennung) =
+            sitzung_aus_token(&SqlitePool::from_ref(state), &token).await?;
         if let Some(geraet) = geraet {
             fordere_geraeteroute(parts, state, &geraet).await?;
             parts.extensions.insert(geraet);
@@ -842,9 +855,9 @@ impl FromRequestParts<AppState> for CurrentUser {
 /// Schranke einer Gerätesitzung (LFH-892, design.md D5): die Route muss in der Routenliste der
 /// Ansicht stehen (sonst 403), und eine Einsatzroute muss den gekoppelten Einsatz meinen (sonst
 /// 404 wie ein unbekannter Einsatz). Ohne `MatchedPath` (Fallback) ist nichts erlaubt.
-async fn fordere_geraeteroute(
+async fn fordere_geraeteroute<S: Send + Sync>(
     parts: &mut Parts,
-    state: &AppState,
+    state: &S,
     geraet: &crate::geraet::GeraetKontext,
 ) -> Result<(), AppError> {
     let pfad = parts
@@ -873,13 +886,14 @@ async fn fordere_geraeteroute(
 /// Liefert 401 ohne Session, 403 bei fehlender Admin-Rolle.
 pub struct AdminUser(pub Benutzer);
 
-impl FromRequestParts<AppState> for AdminUser {
+impl<S> FromRequestParts<S> for AdminUser
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
         if benutzer.ist_admin() {
             Ok(AdminUser(benutzer))
@@ -896,16 +910,17 @@ impl FromRequestParts<AppState> for AdminUser {
 /// Einsatzleitung und Führungspersonal). 401 ohne Sitzung, sonst 403.
 pub struct PersonalLeser(pub Benutzer);
 
-impl FromRequestParts<AppState> for PersonalLeser {
+impl<S> FromRequestParts<S> for PersonalLeser
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
         if benutzer.darf_admin_bereich()
-            || disponiert_in_laufendem_einsatz(&state.pool, &benutzer).await?
+            || disponiert_in_laufendem_einsatz(&SqlitePool::from_ref(state), &benutzer).await?
         {
             Ok(PersonalLeser(benutzer))
         } else {
@@ -921,15 +936,18 @@ impl FromRequestParts<AppState> for PersonalLeser {
 /// bekommt 403.
 pub struct StammdatenLeser(pub Benutzer);
 
-impl FromRequestParts<AppState> for StammdatenLeser {
+impl<S> FromRequestParts<S> for StammdatenLeser
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
-        if benutzer.darf_admin_bereich() || ist_einsatzmitglied(&state.pool, &benutzer).await? {
+        if benutzer.darf_admin_bereich()
+            || ist_einsatzmitglied(&SqlitePool::from_ref(state), &benutzer).await?
+        {
             Ok(StammdatenLeser(benutzer))
         } else {
             Err(AppError::Forbidden)
@@ -987,16 +1005,21 @@ pub struct BetreiberUser(pub Benutzer);
 pub const NUR_BETREIBER: &str =
     "Diese Einstellung gilt für den ganzen Server und ist dem Betreiber vorbehalten.";
 
-impl FromRequestParts<AppState> for BetreiberUser {
+impl<S> FromRequestParts<S> for BetreiberUser
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+    crate::auth::betreiber::Betreiber: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let AdminUser(benutzer) = AdminUser::from_request_parts(parts, state).await?;
-        let mut conn = state.pool.acquire().await?;
-        if state.betreiber.ist_betreiber(&mut conn, &benutzer).await? {
+        let mut conn = SqlitePool::from_ref(state).acquire().await?;
+        if crate::auth::betreiber::Betreiber::from_ref(state)
+            .ist_betreiber(&mut conn, &benutzer)
+            .await?
+        {
             Ok(BetreiberUser(benutzer))
         } else {
             Err(AppError::ForbiddenMit(NUR_BETREIBER.into()))

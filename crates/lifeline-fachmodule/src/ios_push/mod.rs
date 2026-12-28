@@ -9,6 +9,9 @@
 //!   Geräts ([`krypto`]), sodass Relais und Apple nichts davon lesen.
 //! - Kein Token, kein Schlüssel und keine Nutzlast in einem Log.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::ios_push::*;
+
 pub mod helfer;
 pub mod inhalt;
 pub mod krypto;
@@ -21,7 +24,6 @@ use self::relais::{
 };
 use self::repo::{Anmeldung, RelaisZugang};
 use crate::auth::Benutzer;
-use crate::benachrichtigung::BenachrichtigungEreignis;
 use crate::log_drossel::Sammelzeile;
 use reqwest::{StatusCode, Url};
 use sha2::{Digest, Sha256};
@@ -53,16 +55,6 @@ pub const SPERRE_GILT_MINUTEN: u64 = 15;
 /// Takt, in dem [`IosPush::start_sperre_check`] prüft, ob eine Nachfrage fällig ist. Er liest nur
 /// die Zeile `ios_push_relais`; das Relais hört davon höchstens alle [`SPERRE_GILT_MINUTEN`].
 const SPERRE_CHECK_TAKT: Duration = Duration::from_secs(60);
-
-/// Eine Benachrichtigung für einen Nutzer: an jedes seiner Geräte.
-#[derive(Debug, Clone)]
-pub struct IosSendung {
-    pub benutzer_id: i64,
-    /// Das Live-Ereignis der Benachrichtigung (nur Kennungen); den Text bildet der Versand.
-    pub ereignis: BenachrichtigungEreignis,
-    /// Alarm: zeitkritisch und auch bei stummer Art; sonst Hinweis.
-    pub alarm: bool,
-}
 
 /// Kollaps-Kennung einer Benachrichtigung bei APNs: eine erneute Zustellung ersetzt die alte, ohne
 /// dass Relais oder Apple eine Kennung sehen. Erste 32 Hex-Zeichen von
@@ -134,7 +126,20 @@ async fn relais_antwort<T: serde::de::DeserializeOwned>(
         .map_err(|e| RelaisFehler::Antwort(e.to_string()))
 }
 
+impl crate::ios_push::IosVersand for IosPush {
+    fn versenden(&self, sendungen: Vec<IosSendung>) {
+        IosPush::versenden(self, sendungen);
+    }
+}
+
 impl IosPush {
+    /// Der am Live-Hub eingerichtete Versand (`--ios-push`), falls es einen gibt. Fach A kennt ihn
+    /// nur als [`crate::ios_push::IosVersand`] (LLH-2699, ADR-0204).
+    pub fn am_live(live: &crate::live::LiveHub) -> Option<&IosPush> {
+        let versand: &dyn std::any::Any = live.ios_push()?;
+        versand.downcast_ref::<IosPush>()
+    }
+
     /// Richtet den Client ein (nur `https`). `kontakt` ist der Betreiberkontakt für das Relais.
     pub fn einrichten(
         pool: SqlitePool,

@@ -151,44 +151,6 @@ async fn einsatz_antrag_in_der_karenz_schwaerzt_und_loescht_das_archiv() {
 }
 
 #[tokio::test]
-async fn phase_b_wartet_auf_ein_offenes_loeschersuchen() {
-    let pool = crate::db::test_pool().await;
-    let a = archiv_in_karenz(&pool).await;
-    sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now', '-31 days') WHERE id = ?")
-        .bind(a.einsatz)
-        .execute(&pool)
-        .await
-        .unwrap();
-    // Gestellt, noch nicht fällig: Phase B schwärzt nicht, sonst behielten die Blöcke Erika.
-    let antrag = antrag(&pool, &a, 1).await;
-    let jetzt = crate::zeit::jetzt();
-    assert!(
-        !crate::einsatz::repo::schwaerze_einsatz(&pool, a.einsatz, &jetzt)
-            .await
-            .unwrap()
-    );
-    assert!(crate::einsatz::repo::faellige_purge(&pool, 30)
-        .await
-        .unwrap()
-        .is_empty());
-    // Der Lauf nach 24 Stunden: erst das Löschersuchen in der Karenz, dann Phase B.
-    let live = crate::live::LiveHub::new();
-    let spaeter = Utc::now() + Duration::hours(25);
-    crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, spaeter).await;
-    assert!(!offen(&pool, antrag).await);
-    let geschwaerzt: Option<String> =
-        sqlx::query_scalar("SELECT geschwaerzt_at FROM einsatz WHERE id = ?")
-            .bind(a.einsatz)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert!(geschwaerzt.is_some());
-    for b in bloecke(&pool, a.einsatz).await {
-        assert!(!enthaelt(&klartext(&b.3, &a.identitaet), b"Mustermann"));
-    }
-}
-
-#[tokio::test]
 async fn wiederherstellen_verwirft_das_archiv_und_die_nachbereitung() {
     let pool = crate::db::test_pool().await;
     let a = archiv_in_karenz(&pool).await;

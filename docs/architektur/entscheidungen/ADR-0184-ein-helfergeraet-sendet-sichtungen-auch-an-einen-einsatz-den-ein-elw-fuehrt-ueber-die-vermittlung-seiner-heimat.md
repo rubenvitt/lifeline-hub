@@ -55,7 +55,7 @@ herleitung:
 verlange 'pub async fn uebernehmen_tx' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
 verlange 'pub fn pruefe_vermittelt' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
 verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'crates/lifeline-fachmodule/src/helfer/geraet.rs'
-verlange 'scrub\("herkunft_name"' 'crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs'
+verlange 'scrub\("herkunft_name"' 'crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs'
 verlange 'helfer_sichtung_ausgang' 'crates/lifeline-fachmodule/src/instanz/spiegel/art.rs'
 verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon|kennung)' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs' 'crates/lifeline-fachmodule/src/helfer/vermittlung/sichtung.rs'
 ```

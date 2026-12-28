@@ -13,7 +13,7 @@ import type { BenutzerEinstellungen } from '../api/types';
 
 /**
  * Der Schlüssel im Präferenz-Fach, byte-gleich zu `SCHLUESSEL_ZULETZT_BEFEHLE` in
- * `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs` (WHITELIST: ein Tippfehler ist ein 400).
+ * `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs` (WHITELIST: ein Tippfehler ist ein 400).
  */
 export const SCHLUESSEL_ZULETZT_BEFEHLE = 'zuletzt_befehle';
 

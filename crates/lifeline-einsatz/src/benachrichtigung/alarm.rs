@@ -14,9 +14,9 @@
 
 use super::repo::{self, Zeile};
 use super::{BenachrichtigungArt, BenachrichtigungBezugTyp, TakeoverReference};
+use crate::einsatz::spiegel_bausteine::UHR_TOLERANZ_S;
 use crate::einsatz::Einsatz;
 use crate::error::AppError;
-use crate::instanz::signatur::UHR_TOLERANZ_S;
 use crate::uebernahme::UebernahmeBezugTyp;
 use chrono::{Duration, Utc};
 use sqlx::{SqliteConnection, SqlitePool};

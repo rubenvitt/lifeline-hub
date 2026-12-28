@@ -32,7 +32,7 @@ pub mod sichtung;
 pub mod sichtung_stand;
 pub mod status_folgt;
 pub mod vermittlung;
-pub mod vorsichtung;
+pub use lifeline_einsatz::helfer::vorsichtung;
 
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;

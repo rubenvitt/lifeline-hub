@@ -16,8 +16,9 @@ mod gif;
 mod heif;
 mod jpeg;
 pub(crate) mod png;
-#[cfg(test)]
-pub(crate) mod testbau;
+#[cfg(any(test, feature = "testhilfen"))]
+#[allow(dead_code)]
+pub mod testbau;
 mod tiff;
 mod webp;
 
@@ -49,7 +50,7 @@ impl Bereinigt {
 
 /// Erkanntes Bildformat; auch die Vorschau (`anhang::vorschau`, LFH-759) wählt danach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Format {
+pub enum Format {
     Jpeg,
     Png,
     Webp,
@@ -64,7 +65,7 @@ const HEIF_MARKEN: &[&[u8; 4]] = &[
     b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1",
 ];
 
-pub(crate) fn erkenne(d: &[u8]) -> Option<Format> {
+pub fn erkenne(d: &[u8]) -> Option<Format> {
     if d.starts_with(&[0xFF, 0xD8, 0xFF]) {
         return Some(Format::Jpeg);
     }

@@ -5,7 +5,7 @@
 
 use super::{repo, UebernahmeBezugTyp};
 use crate::benachrichtigung::{self, alarm};
-use crate::erinnerung::scheduler::isoliert;
+use crate::erinnerung::isoliert;
 use crate::error::AppError;
 use crate::live::LiveHub;
 use chrono::{DateTime, Utc};

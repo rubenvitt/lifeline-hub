@@ -2,7 +2,7 @@
 titel: Gerät verloren
 gruppen: [alle, administration]
 reihenfolge: 30
-quellen: [crates/lifeline-fachmodule/src/auth/session.rs, src/routes/benutzer.rs, src/routes/geraet.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/ProfilPage.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auth/SitzungsListe.tsx, src/routes/sitzung.rs]
+quellen: [crates/lifeline-einsatz/src/auth/session.rs, src/routes/benutzer.rs, src/routes/geraet.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/ProfilPage.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auth/SitzungsListe.tsx, src/routes/sitzung.rs]
 ---
 
 ## Überblick

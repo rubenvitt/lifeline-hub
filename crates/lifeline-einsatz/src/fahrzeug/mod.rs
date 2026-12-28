@@ -29,7 +29,6 @@ pub mod besatzung_repo;
 pub mod disposition_repo;
 pub mod repo;
 pub mod status_repo;
-pub mod status_setzen;
 
 use crate::staerke::Staerke;
 use serde::{Deserialize, Serialize};

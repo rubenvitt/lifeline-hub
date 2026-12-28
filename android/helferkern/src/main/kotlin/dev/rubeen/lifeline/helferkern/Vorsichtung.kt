@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 // Geführte Vorsichtung (Zunder LLH-2449, Gegenstück zu `ios/HelferKern/…/Vorsichtung.swift`; Entwurf
 // /mnt/project-files/LLH-2449/entwurf.md E1–E10). Die Verfahren stehen einmal in
-// `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`; `Vorsichtungsverfahren.kt` ist daraus erzeugt
+// `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; `Vorsichtungsverfahren.kt` ist daraus erzeugt
 // (`scripts/vorsichtung-nativ.mjs`). Gemeinsame Fälle: `src-tauri/faelle/helfer-vorsichtung.json`.
 
 /** Art eines Schritts: eine Frage endet beim Ja mit einem Vorschlag, eine Maßnahme nicht. */

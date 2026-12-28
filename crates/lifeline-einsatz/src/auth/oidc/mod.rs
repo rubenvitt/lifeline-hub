@@ -18,7 +18,7 @@ pub mod bestaetigung;
 pub mod provisioning;
 pub mod state;
 
-use crate::config::{Config, GeheimesPasswort};
+use crate::config::GeheimesPasswort;
 use crate::error::AppError;
 use openidconnect::core::{CoreClient, CoreProviderMetadata, CoreTokenResponse};
 use openidconnect::{
@@ -39,17 +39,6 @@ pub struct OidcSettings {
     pub client_id: Option<String>,
     pub client_secret: Option<GeheimesPasswort>,
     pub redirect_url: Option<String>,
-}
-
-impl From<&Config> for OidcSettings {
-    fn from(cfg: &Config) -> Self {
-        Self {
-            issuer: cfg.oidc_issuer.clone(),
-            client_id: cfg.oidc_client_id.clone(),
-            client_secret: cfg.oidc_client_secret.clone(),
-            redirect_url: cfg.oidc_redirect_url.clone(),
-        }
-    }
 }
 
 static OIDC_SETTINGS: OnceLock<OidcSettings> = OnceLock::new();

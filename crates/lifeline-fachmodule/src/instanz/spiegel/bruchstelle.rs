@@ -2310,4 +2310,16 @@ mod tests {
         drop(conn);
         assert!(liste(&pool, e, alles).await.unwrap().is_empty());
     }
+
+    /// Das Abräumen in Fach A nennt dieselben Tabellen wie `ketten_fortsetzen` (früher an
+    /// `einsatz::abraeumen`, LLH-2699).
+    #[test]
+    fn abraeumen_folgt_den_ketten_der_bruchstelle() {
+        let liste = ketten_tabellen()
+            .iter()
+            .map(|t| format!("'{t}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert_eq!(crate::einsatz::KETTEN_TABELLEN_SQL, liste);
+    }
 }

@@ -442,18 +442,23 @@ mod tests {
         for w in &wurzeln {
             quellen(w, &mut dateien);
         }
-        // Ohne Testmodul, wie die Suche unten.
+        // Ohne Testmodul, wie die Suche unten. Ein geteiltes Modul (Teil in Fach A, Rest darüber,
+        // ADR-0204) liegt in zwei Wurzeln; es zählt beides.
         let lies = |rel: &str| {
-            let pfad = wurzeln
+            let texte: Vec<String> = wurzeln
                 .iter()
                 .map(|w| w.join(rel))
-                .find(|p| p.exists())
-                .unwrap_or_else(|| panic!("{rel} in keiner Quellwurzel"));
-            let t = std::fs::read_to_string(pfad).unwrap();
-            t.split("#[cfg(test)]")
-                .next()
-                .unwrap_or_default()
-                .to_string()
+                .filter(|p| p.exists())
+                .map(|p| {
+                    let t = std::fs::read_to_string(p).unwrap();
+                    t.split("#[cfg(test)]")
+                        .next()
+                        .unwrap_or_default()
+                        .to_string()
+                })
+                .collect();
+            assert!(!texte.is_empty(), "{rel} in keiner Quellwurzel");
+            texte.concat()
         };
         let mut gefunden = Vec::new();
         for p in &dateien {

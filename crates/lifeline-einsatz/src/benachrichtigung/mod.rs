@@ -26,6 +26,7 @@ pub mod alarm;
 pub mod anzeige;
 pub mod aufloesung;
 pub mod einsatzvorschlag;
+pub mod hinweis_ausgang;
 pub mod repo;
 pub mod text;
 pub mod vorgabe;
@@ -33,8 +34,8 @@ pub mod vorgabe;
 #[cfg(test)]
 mod tests;
 
+use crate::benachrichtigung::hinweis_ausgang::Kanal;
 use crate::fuehrung::Fuehrungsfunktion;
-use crate::instanz::spiegel::hinweis::Kanal;
 use crate::live::{LiveEvent, LiveHub, Zustellung};
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
@@ -766,10 +767,10 @@ async fn melden_mit_fehler(
 async fn hub_ziele(
     pool: &SqlitePool,
     einsatz_id: i64,
-) -> Vec<crate::instanz::spiegel::hinweis::Ziel> {
+) -> Vec<crate::benachrichtigung::hinweis_ausgang::Ziel> {
     let ziele = async {
         let mut conn = pool.acquire().await?;
-        crate::instanz::spiegel::hinweis::ziele(&mut conn, einsatz_id).await
+        crate::benachrichtigung::hinweis_ausgang::ziele(&mut conn, einsatz_id).await
     };
     match ziele.await {
         Ok(z) => z,
@@ -784,16 +785,22 @@ async fn hub_ziele(
 /// LLH-2040); ein Fehler gilt als „keine“: dann pusht diese Instanz allen selbst.
 async fn konten_am_hub(
     pool: &SqlitePool,
-    ziele: &[crate::instanz::spiegel::hinweis::Ziel],
+    ziele: &[crate::benachrichtigung::hinweis_ausgang::Ziel],
     kanal: Kanal,
     benutzer_ids: &[i64],
 ) -> HashSet<i64> {
-    if !crate::instanz::spiegel::hinweis::pusht_ueber_hub(ziele, kanal) {
+    if !crate::benachrichtigung::hinweis_ausgang::pusht_ueber_hub(ziele, kanal) {
         return HashSet::new();
     }
     let konten = async {
         let mut conn = pool.acquire().await?;
-        crate::instanz::spiegel::hinweis::konten_am_hub(&mut conn, ziele, kanal, benutzer_ids).await
+        crate::benachrichtigung::hinweis_ausgang::konten_am_hub(
+            &mut conn,
+            ziele,
+            kanal,
+            benutzer_ids,
+        )
+        .await
     };
     konten.await.unwrap_or_else(|e| {
         tracing::warn!(fehler = %e, "Konten am Hub nicht lesbar, Push von hier");
@@ -803,16 +810,16 @@ async fn konten_am_hub(
 
 async fn vormerken_fuer_hub(
     pool: &SqlitePool,
-    ziele: &[crate::instanz::spiegel::hinweis::Ziel],
+    ziele: &[crate::benachrichtigung::hinweis_ausgang::Ziel],
     anlass: &Anlass,
 ) -> Result<(), sqlx::Error> {
     if ziele.is_empty() {
         return Ok(());
     }
     let mut tx = pool.begin().await?;
-    crate::instanz::spiegel::hinweis::vormerken(&mut tx, ziele, anlass).await?;
+    crate::benachrichtigung::hinweis_ausgang::vormerken(&mut tx, ziele, anlass).await?;
     tx.commit().await?;
-    crate::instanz::spiegel::takt::wecken();
+    crate::benachrichtigung::hinweis_ausgang::wecken();
     Ok(())
 }
 
@@ -938,14 +945,14 @@ pub async fn erledigen(
     if !ziele.is_empty() {
         let vorgemerkt = async {
             let mut tx = pool.begin().await?;
-            crate::instanz::spiegel::hinweis::vormerken_erledigt(
+            crate::benachrichtigung::hinweis_ausgang::vormerken_erledigt(
                 &mut tx, &ziele, einsatz_id, art, typ, ids,
             )
             .await?;
             tx.commit().await
         };
         match vorgemerkt.await {
-            Ok(()) => crate::instanz::spiegel::takt::wecken(),
+            Ok(()) => crate::benachrichtigung::hinweis_ausgang::wecken(),
             Err(e) => {
                 tracing::warn!(einsatz_id, fehler = %e, "Erledigt für den Hub nicht vorgemerkt")
             }

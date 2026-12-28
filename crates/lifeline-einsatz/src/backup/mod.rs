@@ -266,6 +266,19 @@ pub(crate) async fn erzeuge_sicherung(pool: &SqlitePool, ziel: &Path) -> Result<
     Ok(groesse)
 }
 
+/// [`erzeuge_sicherung`] für die Tests der Crates darüber (ADR-0204); im ausgelieferten Bau gibt es
+/// diesen Weg nicht, Exporte nach außen bleiben bei [`erzeuge_sicherung_mit`] (LFH-1002).
+#[cfg(any(test, feature = "testhilfen"))]
+pub mod testhilfen {
+    use crate::error::AppError;
+    use sqlx::SqlitePool;
+    use std::path::Path;
+
+    pub async fn erzeuge_sicherung(pool: &SqlitePool, ziel: &Path) -> Result<u64, AppError> {
+        super::erzeuge_sicherung(pool, ziel).await
+    }
+}
+
 /// Wie [`erzeuge_sicherung`], aber mit gesetzten `empfaenger` verschlüsselt (LFH-1002): Jeder
 /// Export nach außen (CLI, automatische Sicherung, Download) nimmt diese Funktion.
 ///

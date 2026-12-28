@@ -266,7 +266,7 @@ async fn dateien_einzeln(pool: &SqlitePool, einsatz_id: i64) -> Result<(), AppEr
         );
         for id in ids {
             crate::write_retry!(pool, |conn| {
-                crate::instanz::spiegel::loeschen_unter_merker(conn, &sql, id).await?;
+                crate::einsatz::spiegel_bausteine::loeschen_unter_merker(conn, &sql, id).await?;
                 Ok(())
             })?;
         }
@@ -337,8 +337,7 @@ pub async fn ausfuehren(
         // Nachbereitung lebt der Einsatz beim Führer weiter; meldet der Führer ihn gelöscht,
         // vermerkt das `spiegel::lebensende::geloescht_uebernehmen`.
         if verwahrt {
-            crate::instanz::fuehrung::loeschvermerk::vermerken_einsatz(&mut *conn, einsatz_id)
-                .await?;
+            crate::einsatz::spiegel_bausteine::vermerken_einsatz(&mut *conn, einsatz_id).await?;
         }
         crate::db::fk_pruefung_sicherstellen(&mut *conn, "Abräumen").await?;
         let Some(leser) = crate::live::org::einsatzleser_lesen(&mut *conn, einsatz_id).await?
@@ -347,7 +346,7 @@ pub async fn ausfuehren(
                 "Abräumen von Einsatz {einsatz_id}: Einsatz fehlt"
             )));
         };
-        let n = crate::instanz::spiegel::loeschen_unter_merker(
+        let n = crate::einsatz::spiegel_bausteine::loeschen_unter_merker(
             conn,
             "DELETE FROM einsatz WHERE id = ?",
             einsatz_id,

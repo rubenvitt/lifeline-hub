@@ -36,7 +36,7 @@ pub(crate) fn ist_mit_geloescht(tabelle: &str) -> bool {
 ///
 /// `alias` muss eine Tabelle oder ein Alias mit Spalte `einsatz_id` sein. Der Text entsteht aus
 /// Compile-Zeit-Konstanten und dem Alias-Literal des Aufrufers.
-pub(crate) fn zur_entfernung_vorgesehen_sql(alias: &str) -> String {
+pub fn zur_entfernung_vorgesehen_sql(alias: &str) -> String {
     format!(
         "EXISTS (SELECT 1 FROM einsatz e WHERE e.id = {alias}.einsatz_id AND e.status = '{}' \
            AND (e.geschwaerzt_at IS NOT NULL \

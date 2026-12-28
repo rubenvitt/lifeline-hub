@@ -108,7 +108,7 @@ async fn im_block(
     einsatz_id: i64,
     suchtext: &str,
 ) -> Result<Vec<Treffer>, AppError> {
-    super::einspielen::migrieren(archiv).await?;
+    super::migrieren(archiv).await?;
     let mut treffer = Vec::new();
     for t in suche::personensuche(archiv, einsatz_id, suchtext).await? {
         let sql = match t.art {

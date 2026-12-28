@@ -1,3 +1,6 @@
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::lage_zone::*;
+
 pub mod repo;
 
 use crate::routen_support::parse_enum;
@@ -155,11 +158,6 @@ pub fn validiere_neu(
     }
     pruefe_geometrie_struktur(&v, "geometrie")
 }
-
-/// Bezeichnung einer Zone (`label`, LLH-1531): steht wörtlich im System-ETB („Lagezone «…»
-/// eingerichtet“) und wird beim Anlegen die Bezeichnung eines neuen Gefahrengebiets
-/// ([`crate::gefahr::GEBIET_LABEL_MAX`]). Kurz wie die übrigen Bezeichnungen.
-pub const LABEL_MAX: usize = 200;
 
 /// Notiz einer Zone (LLH-1559): steht weder im ETB noch auf der Karte, nur im Inspektor. So lang
 /// wie die übrigen Notizen. Spiegel: `ZONE_NOTIZ_MAX` in `frontend/src/api/eingabegrenzen.ts`.

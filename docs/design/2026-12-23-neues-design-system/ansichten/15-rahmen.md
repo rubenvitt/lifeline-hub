@@ -603,7 +603,7 @@ Kleiner Widerspruch: Der Prototyp setzt die Beschriftung unten auf 13 px (`app.c
 
 ## Frage an den Inhaber
 
-Soll „Gesehen“ an einem Alarm für die ganze Stelle gelten? Heute gilt es je Person (`crates/lifeline-fachmodule/src/benachrichtigung/repo.rs`). Vorschlag: Es bleibt so, aber das Blatt zeigt zusätzlich „gesehen von S2, 2106“, damit niemand doppelt nachfragt. Das wäre neu im Server.
+Soll „Gesehen“ an einem Alarm für die ganze Stelle gelten? Heute gilt es je Person (`crates/lifeline-einsatz/src/benachrichtigung/repo.rs`). Vorschlag: Es bleibt so, aber das Blatt zeigt zusätzlich „gesehen von S2, 2106“, damit niemand doppelt nachfragt. Das wäre neu im Server.
 
 ## Nicht geprüft
 

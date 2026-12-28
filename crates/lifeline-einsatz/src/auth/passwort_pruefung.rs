@@ -16,7 +16,7 @@
 //! ```text
 //! curl -sS https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-10000.txt \
 //!   | LC_ALL=C awk '{sub(/\r$/,"")} length($0)>=8 && length($0)<=128' | tr 'A-Z' 'a-z' \
-//!   | LC_ALL=C sort -u > crates/lifeline-fachmodule/src/auth/haeufige_passwoerter.txt
+//!   | LC_ALL=C sort -u > crates/lifeline-einsatz/src/auth/haeufige_passwoerter.txt
 //! ```
 
 use crate::ausgehend::Zweck;

@@ -20,6 +20,11 @@ macro_rules! ketten_tabellen {
     };
 }
 
+/// [`ketten_tabellen!`] als Konstante, für den Test an `bruchstelle::ketten_tabellen` in den
+/// Fachmodulen (LLH-2699).
+#[doc(hidden)]
+pub const KETTEN_TABELLEN_SQL: &str = ketten_tabellen!();
+
 /// Eine Kette der Bruchstelle am Einsatz `e` läuft noch (LLH-2611): Ein Eintrag an einer
 /// nachgereichten Person wartet darauf, gestellt zu werden, oder die Person hat ihre
 /// Nachreich-Notiz noch nicht (wie `bruchstelle::ketten_fortsetzen`). Nur, solange das Nachreichen
@@ -57,7 +62,6 @@ pub mod abraeumen;
 pub mod abschluss;
 pub mod archiv;
 pub mod aufbewahrung_kategorie;
-pub mod ausfall;
 pub mod berechtigung;
 pub mod effektiv;
 pub mod einstellungen;
@@ -70,7 +74,6 @@ pub mod modul;
 pub mod modul_override;
 pub mod nachbereitung;
 pub mod nummer;
-pub mod purge_scheduler;
 pub mod recht;
 pub mod repo;
 pub mod retention;
@@ -78,12 +81,13 @@ pub mod schwaerzung_nachlauf;
 pub mod schwaerzung_person;
 pub mod schwaerzung_registry;
 pub mod skelett_loeschung;
+pub mod spiegel_bausteine;
 pub mod spiegel_filter;
 pub mod verbindungen;
 pub mod zaehler;
 
+use crate::benachrichtigung::hinweis_ausgang::IosPushHubSperre;
 use crate::fuehrung::Sachgebiet;
-use crate::instanz::spiegel::hinweis::IosPushHubSperre;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -92,15 +96,30 @@ use utoipa::ToSchema;
 /// (LFH-690) und kein Review-Einsatz. Jede Abfrage, die Einsätze spiegelt, mit einer
 /// Führungsakte versieht, Hinweise über einen Hub schickt oder archiviert, nimmt diesen Baustein;
 /// eine eigene Bedingung auf `demo_import` verbietet die Prüfung der ADR. Erwartet den Alias `e`.
-macro_rules! verlaesst_instanz_sql {
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __verlaesst_instanz_sql {
     () => {
         concat!(
             "NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) AND NOT ",
-            crate::helfer::review_zugang::review_einsatz_sql!()
+            $crate::einsatz::review_einsatz_sql!()
         )
     };
 }
-pub(crate) use verlaesst_instanz_sql;
+pub use crate::__verlaesst_instanz_sql as verlaesst_instanz_sql;
+
+/// SQL-Bedingung „der Einsatz `e` ist ein Review-Einsatz“: an ihm hängt eine Einladung mit Marke,
+/// auch eine widerrufene. Literal für `concat!` ([`verlaesst_instanz_sql!`]). Die Einladungen
+/// selbst verwaltet `helfer::review_zugang` (LLH-2699, ADR-0204).
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __review_einsatz_sql {
+    () => {
+        "EXISTS (SELECT 1 FROM helfer_einladung rz \
+                 WHERE rz.einsatz_id = e.id AND rz.review_zugang = 1)"
+    };
+}
+pub use crate::__review_einsatz_sql as review_einsatz_sql;
 
 /// Höchstlänge der meldenden Stelle nach dem Trimmen (LFH-1194, `src/AGENTS.md`,
 /// „Eingabegrenzen“). Gleich [`crate::externe_stelle::BEZEICHNUNG_MAX`]: jede Stelle aus dem
@@ -238,10 +257,10 @@ pub struct Einsatz {
     /// Führung je Einsatz (LLH-1491), nur Anzeige: Führt eine andere Instanz, ist der Einsatz hier
     /// ein Spiegel, und dessen Schutz antwortet auf jeden Schreibweg mit 409 (LLH-1641).
     #[sqlx(flatten)]
-    pub fuehrung: crate::instanz::fuehrung::FuehrungSpalten,
+    pub fuehrung: crate::einsatz::spiegel_bausteine::FuehrungSpalten,
     /// Spiegel-Angaben (LLH-1492).
     #[sqlx(flatten)]
-    pub spiegel: crate::instanz::spiegel::SpiegelSpalten,
+    pub spiegel: crate::einsatz::spiegel_bausteine::SpiegelSpalten,
     /// Gesperrte Hubs für iOS-Push (LLH-2074), über `ios_push_hub_gesperrt_spalte!` in `repo`.
     pub ios_push_hub_gesperrt: sqlx::types::Json<Vec<IosPushHubSperre>>,
 }
@@ -455,12 +474,12 @@ pub struct EinsatzAnzeige {
     /// Einsatz schreibt. Fehlt, solange der Einsatz keine Führungsakte hat oder die Führung aus
     /// ist; in Liste und Detail dieselbe Aussage.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub fuehrung: Option<crate::instanz::fuehrung::EinsatzFuehrung>,
+    pub fuehrung: Option<crate::einsatz::spiegel_bausteine::EinsatzFuehrung>,
     /// Spiegel einer gekoppelten Instanz (LLH-1492, Spec `einsatz-spiegel`): wer führt, Stand,
     /// Anträge. Fehlt an einem Einsatz, den diese Instanz führt. Am Spiegel schreibt der Client
     /// nur beantragbare Erfassungen (`frontend/src/einsatz/schreibrecht.ts`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub spiegel: Option<crate::instanz::spiegel::EinsatzSpiegelAnzeige>,
+    pub spiegel: Option<crate::einsatz::spiegel_bausteine::EinsatzSpiegelAnzeige>,
     /// Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):
     /// nach der Verwahrung am Hub oder wenn diese Instanz wieder selbst führt. Sie lassen sich nur
     /// noch lesen und verwerfen (`GET …/breaks`, `…/discard`). Fehlt bei 0 und am Spiegel (dort

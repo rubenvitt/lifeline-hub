@@ -142,7 +142,7 @@ pub async fn loeschen(
 
         // Das Ende der Kennung, für Akten, die ein Gegenüber ohne Spiegel hält (LLH-1699); wie
         // die Protokollzeile nur die Kennung, kein Inhalt des Einsatzes.
-        crate::instanz::fuehrung::loeschvermerk::vermerken_einsatz(&mut *conn, einsatz_id).await?;
+        crate::einsatz::spiegel_bausteine::vermerken_einsatz(&mut *conn, einsatz_id).await?;
 
         // Die Kaskade auf `einsatz(id)` trägt die Löschung; ohne sofortige FK-Prüfung bliebe
         // jede abhängige Zeile verwaist stehen.

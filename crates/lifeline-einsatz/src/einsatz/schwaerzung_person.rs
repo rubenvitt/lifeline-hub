@@ -663,6 +663,7 @@ pub async fn scrubbe_person(
 #[path = "schwaerzung_person_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testhilfen"))]
+#[allow(dead_code)]
 #[path = "schwaerzung_person_testdaten.rs"]
-pub(crate) mod testdaten;
+pub mod testdaten;

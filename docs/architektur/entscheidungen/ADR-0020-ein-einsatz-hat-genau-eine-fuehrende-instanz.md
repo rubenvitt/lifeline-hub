@@ -6,9 +6,9 @@ ersetzt_durch: ADR-0021
 datum: 2026-11-09
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/fuehrung/**
-  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
-  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/kontext.rs
 herleitung:
   - openspec/changes/archive/2026-11-09-v6hj7xl2-fuehrung-epoche/design.md
   - docs/konzepte/2026-10-29-instanzkopplung-elw-hub.md
@@ -34,10 +34,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fuehrung_bei' crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
-verlange 'SELECT status, fuehrung_bei FROM einsatz' crates/lifeline-fachmodule/src/einsatz/repo.rs
+verlange 'fuehrung_bei' crates/lifeline-einsatz/src/einsatz/berechtigung.rs
+verlange 'SELECT status, fuehrung_bei FROM einsatz' crates/lifeline-einsatz/src/einsatz/repo.rs
 verbiete 'SET fuehrung_bei' 'src/**' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/fuehrung/**'
-verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-einsatz/src/einsatz/kontext.rs
 verlange 'pub fn entscheide\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
 verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fachmodule/src/instanz/fuehrung/mod.rs
 ```

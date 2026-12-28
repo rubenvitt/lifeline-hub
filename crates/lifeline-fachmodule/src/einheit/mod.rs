@@ -4,6 +4,9 @@
 //! `openspec/specs/kraefte-disposition`, „Einheit aus Vorlage bilden“, und
 //! `openspec/specs/einheit-vorlagen`, „Vorschau im Einsatz“).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::einheit::*;
+
 /// Kennzeichen „nicht übernommen“ (LLH-1075, design.md D3) als SQL über `einsatz_einheit` mit
 /// Alias `e`: der Beginn der offenen Übernahme, nur solange sie offen ist (nicht übernommen, nicht
 /// aufgelöst). Eine Quelle für `EinheitAnzeige` und `BrEinheitKurz`.
@@ -64,18 +67,6 @@ pub const BEMERKUNG_MAX: usize = 2_000;
 /// Bereitstellungsraum übernimmt den Funkrufnamen des ersten Fahrzeugs; die Vorlage
 /// (`einheit_vorlage::FUNKRUFNAME_MAX`) liegt darunter. Spiegel: `EINHEIT_FUNKRUFNAME_MAX`.
 pub const FUNKRUFNAME_MAX: usize = 200;
-
-/// Default-Einheitstyp-Katalog je neu angelegter Organisation
-/// (label, soll_fuehrer, soll_unterfuehrer, soll_mannschaft, sortier).
-/// **Muss mit dem Seed in `migrations/0015_einheit_typ.sql` übereinstimmen.**
-/// `None`-Soll = "alle drei leer" (z. B. Sonstige).
-pub const EINHEIT_TYP_STARTLISTE: [(&str, Option<i64>, Option<i64>, Option<i64>, i64); 5] = [
-    ("Trupp", Some(0), Some(0), Some(2), 10),
-    ("Staffel", Some(0), Some(1), Some(5), 20),
-    ("Gruppe", Some(0), Some(1), Some(8), 30),
-    ("Zug", Some(1), Some(3), Some(18), 40),
-    ("Sonstige", None, None, None, 50),
-];
 
 /// Einheitstyp-Katalog-Eintrag (org-weit), inkl. aufgelöster optionaler Soll-Stärke.
 /// `aktiv` wird nicht serialisiert (Listen-Endpunkt liefert ohnehin nur aktive).

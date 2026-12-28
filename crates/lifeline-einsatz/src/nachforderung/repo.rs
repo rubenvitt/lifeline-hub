@@ -187,7 +187,7 @@ pub struct Ziel<'a> {
 /// Name des Ziels für den ETB-Wortlaut, in der Transaktion der Anlage aus der Zeile gelesen
 /// (Raum: Bezeichnung, Abschnitt: Name, sonst der Freitext). `NotFound`, wenn der Bezug nicht zum
 /// Einsatz gehört — die Route hat das geprüft, die Transaktion sieht es ein zweites Mal.
-pub(crate) async fn ziel_name_tx(
+pub async fn ziel_name_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
     ziel: Ziel<'_>,
@@ -668,7 +668,7 @@ pub async fn update_status(
 }
 
 /// [`update_status`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316).
-pub(crate) async fn update_status_tx(
+pub async fn update_status_tx(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
     erfasser_id: i64,
@@ -752,7 +752,7 @@ pub async fn eintreffen_tx(
 /// sind“): steht die Nachforderung noch auf „Zugesagt“ oder „Unterwegs“ und tragen so viele
 /// Einheiten den Verweis, wie sie anfordert (ohne Anzahl: eine), wird sie eingetroffen. Liefert,
 /// ob sie dabei umgeschaltet hat.
-pub(crate) async fn eintreffen_wenn_vollstaendig_tx(
+pub async fn eintreffen_wenn_vollstaendig_tx(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
     zeitpunkt: &str,
@@ -907,7 +907,7 @@ pub async fn sage_zu(
 }
 
 /// [`sage_zu`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316).
-pub(crate) async fn sage_zu_tx(
+pub async fn sage_zu_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
     id: i64,

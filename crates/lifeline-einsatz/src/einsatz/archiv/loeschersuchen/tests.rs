@@ -15,16 +15,16 @@ const FOTO: &[u8] = b"FOTO-VON-ERIKA-MUSTERMANN";
 
 /// Ein archivierter Einsatz in zwei Blöcken (Personenauskunft endet nach 60 Tagen) mit der
 /// Betroffenen R-001 „Erika Mustermann“ samt Foto und dem Nachbarn R-002 „Max Nachbar“.
-pub(crate) struct Archiv {
-    pub(crate) einsatz: i64,
-    pub(crate) leit: i64,
-    pub(crate) erika: i64,
-    pub(crate) identitaet: crate::age_schluessel::Identitaet,
+pub struct Archiv {
+    pub einsatz: i64,
+    pub leit: i64,
+    pub erika: i64,
+    pub identitaet: crate::age_schluessel::Identitaet,
 }
 
 /// Wie [`archiv_in_karenz`], dazu die Karenz abgelaufen und der Klartext geschwärzt (LLH-2635):
 /// der Stand, an dem nur noch der Befehl mit dem Archiv-Schlüssel die Blöcke öffnet.
-pub(crate) async fn archiv(pool: &SqlitePool) -> Archiv {
+pub async fn archiv(pool: &SqlitePool) -> Archiv {
     let a = archiv_in_karenz(pool).await;
     sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now', '-31 days') WHERE id = ?")
         .bind(a.einsatz)
@@ -40,7 +40,7 @@ pub(crate) async fn archiv(pool: &SqlitePool) -> Archiv {
 }
 
 /// Ein eben archivierter Einsatz, vorgemerkt, mit Klartext bis zum Ende der Karenz.
-pub(crate) async fn archiv_in_karenz(pool: &SqlitePool) -> Archiv {
+pub async fn archiv_in_karenz(pool: &SqlitePool) -> Archiv {
     let leit = leitung(pool).await;
     let identitaet = schluessel(pool).await;
     let e = anlegen(
@@ -143,7 +143,7 @@ pub(crate) async fn archiv_in_karenz(pool: &SqlitePool) -> Archiv {
 }
 
 /// Ein Antrag für Erika, gestellt vor `stunden` Stunden (fällig nach 24).
-pub(crate) async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
+pub async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
     let gestellt = Utc::now() - Duration::hours(stunden);
     sqlx::query_scalar(
         "INSERT INTO schwaerzung_antrag (einsatz_id, ziel_art, ziel_id, aktenzeichen, \
@@ -160,7 +160,7 @@ pub(crate) async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
     .unwrap()
 }
 
-pub(crate) fn schluessel_von(id: &crate::age_schluessel::Identitaet) -> Schluessel {
+pub fn schluessel_von(id: &crate::age_schluessel::Identitaet) -> Schluessel {
     Schluessel::laden(
         format!("{}\n", id.to_string().expose_secret()).into_bytes(),
         None,
@@ -169,9 +169,9 @@ pub(crate) fn schluessel_von(id: &crate::age_schluessel::Identitaet) -> Schluess
     .unwrap()
 }
 
-pub(crate) type Blockzeile = (i64, Option<String>, String, Vec<u8>, String);
+pub type Blockzeile = (i64, Option<String>, String, Vec<u8>, String);
 
-pub(crate) async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
+pub async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
     sqlx::query_as(
         "SELECT block, gueltig_bis, sha256, inhalt, empfaenger_fingerabdruecke \
          FROM einsatz_archiv WHERE einsatz_id = ? ORDER BY block",
@@ -182,7 +182,7 @@ pub(crate) async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
     .unwrap()
 }
 
-pub(crate) fn klartext(inhalt: &[u8], id: &crate::age_schluessel::Identitaet) -> Vec<u8> {
+pub fn klartext(inhalt: &[u8], id: &crate::age_schluessel::Identitaet) -> Vec<u8> {
     let d = age::Decryptor::new(inhalt).unwrap();
     let mut r = d
         .decrypt(std::iter::once(id as &dyn age::Identity))
@@ -192,11 +192,11 @@ pub(crate) fn klartext(inhalt: &[u8], id: &crate::age_schluessel::Identitaet) ->
     klar
 }
 
-pub(crate) fn enthaelt(heu: &[u8], nadel: &[u8]) -> bool {
+pub fn enthaelt(heu: &[u8], nadel: &[u8]) -> bool {
     heu.windows(nadel.len()).any(|w| w == nadel)
 }
 
-pub(crate) async fn offen(pool: &SqlitePool, antrag: i64) -> bool {
+pub async fn offen(pool: &SqlitePool, antrag: i64) -> bool {
     sqlx::query_scalar(
         "SELECT vollzogen_at IS NULL AND zurueckgenommen_at IS NULL \
          FROM schwaerzung_antrag WHERE id = ?",
@@ -426,67 +426,6 @@ async fn archiv_geaendert_waehrend_des_baus_aendert_nichts() {
     assert_eq!(ablegen(&pool, bau).await.unwrap(), None);
     assert!(offen(&pool, antrag).await);
     assert_eq!(bloecke(&pool, a.einsatz).await, rest);
-}
-
-/// Ein vorher heruntergeladener Block lässt sich hier nicht mehr einspielen; eine vorher
-/// eingespielte Kopie wird zum Abräumen vorgemerkt.
-#[tokio::test]
-async fn alter_download_gesperrt_und_kopie_vorgemerkt() {
-    let pool = crate::db::test_pool().await;
-    let a = archiv(&pool).await;
-    let s = schluessel_von(&a.identitaet);
-    let (_, alt) = super::super::gueltiger_block(&pool, a.einsatz, &crate::zeit::jetzt())
-        .await
-        .unwrap()
-        .unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let datei = dir.path().join("block.age");
-    std::fs::write(&datei, &alt).unwrap();
-    let kopie = super::super::einspielen::einspielen(
-        &pool,
-        &datei,
-        schluessel_von(&a.identitaet),
-        super::super::einspielen::Ziel::AusArchiv,
-        super::super::einspielen::Akteur::Befehl,
-        Utc::now(),
-    )
-    .await
-    .unwrap();
-
-    antrag(&pool, &a, 25).await;
-    vollziehen(&pool, a.einsatz, &s, Utc::now())
-        .await
-        .unwrap()
-        .expect("vollzogen");
-
-    let vorgemerkt: Option<String> = sqlx::query_scalar(
-        "SELECT gegenstelle FROM einsatz_abraeumen WHERE einsatz_id = ? AND art = 'spiegel'",
-    )
-    .bind(kopie.einsatz_id)
-    .fetch_optional(&pool)
-    .await
-    .unwrap()
-    .flatten();
-    assert_eq!(
-        vorgemerkt.as_deref(),
-        Some(super::super::einspielen::GEGENSTELLE)
-    );
-    // Die Kopie geht, dann wird der alte Download erneut versucht.
-    crate::einsatz::abraeumen::alle_vorgemerkten(&pool, &crate::live::LiveHub::new()).await;
-    let e = super::super::einspielen::einspielen(
-        &pool,
-        &datei,
-        schluessel_von(&a.identitaet),
-        super::super::einspielen::Ziel::AusArchiv,
-        super::super::einspielen::Akteur::Befehl,
-        Utc::now(),
-    )
-    .await
-    .unwrap_err();
-    assert!(
-        matches!(e, AppError::Validation(ref m) if m.contains("nicht mehr im Archiv")),
-        "{e:?}"
-    );
 }
 
 /// ETB-Eintrag und Admin-Spur, beide ohne Namen.

@@ -759,7 +759,7 @@ async fn update_status(
 /// eine erneute Übertragung (`client_id`) nicht. An einer stornierten Person verlängert nichts mehr:
 /// ihr Austritt aus der UHS folgt dem Storno ([`crate::uhs::auto_austritt`]), und der beendet die
 /// Sache.
-pub(crate) async fn record_handlung_tx(
+pub async fn record_handlung_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     person_id: i64,
@@ -1639,74 +1639,6 @@ mod tests {
             detail.aktueller_verbleib.is_none(),
             "kein Verbleib = vor Ort"
         );
-    }
-
-    /// LFH-674, Spec-Szenario „Zählung an der Stelle“: drei mit Stelle 7, einer davon
-    /// storniert, ein vierter zuletzt entlassen → 2. Eine Stelle ohne Person fehlt.
-    #[tokio::test]
-    async fn namentlich_je_stelle_zaehlt_juengsten_verbleib_ohne_stornierte() {
-        use crate::person::verbleib_repo::{erfassen, VerbleibDaten};
-        let pool = test_pool().await;
-        let (b, e) = setup(&pool).await;
-        let stelle = |bez: &'static str| {
-            let pool = pool.clone();
-            async move {
-                sqlx::query_scalar::<_, i64>(
-                    "INSERT INTO betreuungsstelle (einsatz_id, bezeichnung, art, angelegt_von_id) \
-                     VALUES (?, ?, 'notunterkunft', ?) RETURNING id",
-                )
-                .bind(e)
-                .bind(bez)
-                .bind(b)
-                .fetch_one(&pool)
-                .await
-                .unwrap()
-            }
-        };
-        let nord = stelle("Nord").await;
-        let _leer = stelle("Leer").await;
-        let nu = |id| VerbleibDaten {
-            art: "notunterkunft",
-            betreuungsstelle_id: Some(id),
-            ..VerbleibDaten::default()
-        };
-        let mut personen = Vec::new();
-        for _ in 0..4 {
-            let p = anlegen(&pool, e, b, leere_daten()).await.unwrap();
-            erfassen(&pool, e, p.id, nu(nord), b).await.unwrap();
-            personen.push(p.id);
-        }
-        storniere(&pool, e, personen[2], b).await.unwrap();
-        erfassen(
-            &pool,
-            e,
-            personen[3],
-            VerbleibDaten {
-                art: "entlassung",
-                betreuungsstelle_id: None,
-                bestaetigung: None,
-                ..nu(nord)
-            },
-            b,
-        )
-        .await
-        .unwrap();
-
-        assert_eq!(
-            namentlich_je_stelle(&pool, e).await.unwrap(),
-            vec![(nord, 2)],
-            "stornierte und weiterverbrachte Personen zählen nicht; leere Stelle fehlt"
-        );
-        // Eine stornierte Stelle fällt ganz heraus, obwohl der Verweis stehen bleibt.
-        sqlx::query(
-            "UPDATE betreuungsstelle SET storniert_at = '2026-09-24 12:00:00' WHERE id = ?",
-        )
-        .bind(nord)
-        .execute(&pool)
-        .await
-        .unwrap();
-        assert!(namentlich_je_stelle(&pool, e).await.unwrap().is_empty());
-        assert!(namentlich_je_stelle(&pool, 999).await.unwrap().is_empty());
     }
 
     #[tokio::test]

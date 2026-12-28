@@ -5,12 +5,12 @@ status: akzeptiert
 datum: 2026-12-23
 gilt_fuer:
   - crates/lifeline-kern/src/age_schluessel.rs
-  - crates/lifeline-fachmodule/src/backup/verschluesselung.rs
+  - crates/lifeline-einsatz/src/backup/verschluesselung.rs
   - crates/lifeline-fachmodule/src/config.rs
   - src/main.rs
   - crates/lifeline-fachmodule/src/adapter/geheimnis.rs
-  - crates/lifeline-fachmodule/src/org/archiv_empfaenger.rs
-  - crates/lifeline-fachmodule/src/einsatz/archiv/umschluesseln.rs
+  - crates/lifeline-einsatz/src/org/archiv_empfaenger.rs
+  - crates/lifeline-einsatz/src/einsatz/archiv/umschluesseln.rs
   - crates/lifeline-fachmodule/src/instanz/melden.rs
   - crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
   - src-tauri/src/main.rs
@@ -46,7 +46,7 @@ test -z "$(git grep -n -E 'age::(x25519|pq)::' -- 'src/**/*.rs' 'tests/**/*.rs' 
 verlange 'fn einheitlich' 'crates/lifeline-kern/src/age_schluessel.rs'
 verlange 'pruefe_backup_empfaenger' 'src/main.rs'
 verlange 'fn age_ziel' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
-verlange 'PQ_PRAEFIX' 'crates/lifeline-fachmodule/src/org/archiv_empfaenger.rs'
+verlange 'PQ_PRAEFIX' 'crates/lifeline-einsatz/src/org/archiv_empfaenger.rs'
 verlange 'legacy' 'Cargo.toml'
 verlange 'aws_lc_rs::default_provider' 'src-tauri/src/main.rs'
 ```

@@ -41,7 +41,7 @@ herleitung:
 ```sh
 verlange 'pub async fn uebernehmen_tx' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
 verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'crates/lifeline-fachmodule/src/helfer/geraet.rs'
-verlange 'scrub\("herkunft_name"' 'crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs'
+verlange 'scrub\("herkunft_name"' 'crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs'
 verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon)' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
 ```
 

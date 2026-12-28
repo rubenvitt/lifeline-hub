@@ -21,7 +21,6 @@
 //! Read-/Write-/Aktiv-/Modul-Gate bleibt darum explizit im Handler — jetzt aber
 //! deklarativ über die Helfer-Methoden, ohne wiederholtes Laden/Rolle-Bestimmen.
 
-use crate::app_zustand::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::einsatz::modul::{ModulMarker, OhneModul};
@@ -29,7 +28,7 @@ use crate::einsatz::recht::{EinsatzRecht, RechtMarker, Rechte};
 use crate::einsatz::{berechtigung, repo as einsatz_repo, Einsatz, EinsatzRolle};
 use crate::error::AppError;
 use crate::geraet::GeraetKontext;
-use axum::extract::{FromRequestParts, Path};
+use axum::extract::{FromRef, FromRequestParts, Path};
 use axum::http::request::Parts;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -55,13 +54,14 @@ pub struct EinsatzKontext {
     pub geraet: Option<GeraetKontext>,
 }
 
-impl FromRequestParts<AppState> for EinsatzKontext {
+impl<S> FromRequestParts<S> for EinsatzKontext
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
 
         // Alle einsatz-gebundenen Routen tragen den Einsatz als `{id}` (einheitlich
@@ -77,7 +77,7 @@ impl FromRequestParts<AppState> for EinsatzKontext {
 
         // Den Einsatz eines Geräts hat `CurrentUser` schon gegen die Kopplung geprüft (sonst 404).
         let geraet = parts.extensions.get::<GeraetKontext>().cloned();
-        Self::load(&state.pool, einsatz_id, benutzer, geraet).await
+        Self::load(&SqlitePool::from_ref(state), einsatz_id, benutzer, geraet).await
     }
 }
 
@@ -355,14 +355,19 @@ fn als_antwort(pruefung: Result<(), AppError>) -> Result<bool, AppError> {
 /// nicht autorisiert → keine Verarbeitung untrusted Eingaben).
 pub struct EinsatzLesezugriff<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzLesezugriff<M> {
+impl<M: ModulMarker, S> FromRequestParts<S> for EinsatzLesezugriff<M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_lesezugriff()?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         Ok(Self(ctx, PhantomData))
     }
@@ -387,14 +392,19 @@ impl<M: ModulMarker> Deref for EinsatzLesezugriff<M> {
 /// unberechtigt/nicht-aktiv UND body-kaputt ist, antwortet jetzt 403/409 statt 400/422.
 pub struct EinsatzSchreibzugriff<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibzugriff<M> {
+impl<M: ModulMarker, S> FromRequestParts<S> for EinsatzSchreibzugriff<M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_modul_schreiben(M::KEY)?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         ctx.fordere_aktiv()?;
         Ok(Self(ctx, PhantomData))
@@ -422,14 +432,19 @@ impl<M: ModulMarker> Deref for EinsatzSchreibzugriff<M> {
 /// liest jedes Mitglied, dort ändert sich nichts.
 pub struct EinsatzSchreibfreigabe<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibfreigabe<M> {
+impl<M: ModulMarker, S> FromRequestParts<S> for EinsatzSchreibfreigabe<M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_modul_schreiben(M::KEY)?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         ctx.fordere_lesezugriff()?;
         Ok(Self(ctx, PhantomData))
@@ -450,14 +465,19 @@ impl<M: ModulMarker> Deref for EinsatzSchreibfreigabe<M> {
 /// `src/AGENTS.md`, „Erfassungs-Gate (LLH-1817)“.
 pub struct EinsatzErfassungszugriff<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzErfassungszugriff<M> {
+impl<M: ModulMarker, S> FromRequestParts<S> for EinsatzErfassungszugriff<M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_modul_erfassen(M::KEY)?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         ctx.fordere_aktiv()?;
         Ok(Self(ctx, PhantomData))
@@ -480,14 +500,19 @@ pub struct EinsatzErfassungsfreigabe<M: ModulMarker = OhneModul>(
     PhantomData<M>,
 );
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzErfassungsfreigabe<M> {
+impl<M: ModulMarker, S> FromRequestParts<S> for EinsatzErfassungsfreigabe<M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_modul_erfassen(M::KEY)?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         ctx.fordere_lesezugriff()?;
         Ok(Self(ctx, PhantomData))
@@ -513,14 +538,19 @@ pub struct EinsatzLeitungszugriff<R: RechtMarker, M: ModulMarker = OhneModul>(
     PhantomData<(R, M)>,
 );
 
-impl<R: RechtMarker, M: ModulMarker> FromRequestParts<AppState> for EinsatzLeitungszugriff<R, M> {
+impl<R: RechtMarker, M: ModulMarker, S> FromRequestParts<S> for EinsatzLeitungszugriff<R, M>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_recht(R::RECHT)?;
         if let Some(key) = M::KEY {
-            ctx.fordere_modul_zugriff(&state.pool, key).await?;
+            ctx.fordere_modul_zugriff(&SqlitePool::from_ref(state), key)
+                .await?;
         }
         ctx.fordere_aktiv()?;
         Ok(Self(ctx, PhantomData))
@@ -540,10 +570,14 @@ impl<R: RechtMarker, M: ModulMarker> Deref for EinsatzLeitungszugriff<R, M> {
 /// Org nicht, LFH-1066); ein Modul-Gate gibt es nicht.
 pub struct EinsatzVerwaltungszugriff(pub EinsatzKontext);
 
-impl FromRequestParts<AppState> for EinsatzVerwaltungszugriff {
+impl<S> FromRequestParts<S> for EinsatzVerwaltungszugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         ctx.fordere_recht_oder_admin(EinsatzRecht::Edit)?;
         ctx.fordere_aktiv()?;
@@ -564,11 +598,15 @@ impl Deref for EinsatzVerwaltungszugriff {
 /// der Einsatz abgeschlossen ist (Übergabe zur Verwahrung). Ein gekoppeltes Gerät bedient sie nie.
 pub struct EinsatzFuehrungszugriff(pub EinsatzKontext);
 
-impl FromRequestParts<AppState> for EinsatzFuehrungszugriff {
+impl<S> FromRequestParts<S> for EinsatzFuehrungszugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
-        crate::instanz::fuehrung::fordere_enabled(&state.pool).await?;
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
+        crate::einsatz::spiegel_bausteine::fordere_enabled(&SqlitePool::from_ref(state)).await?;
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         if ctx.geraet.is_some() {
             return Err(AppError::Forbidden);
@@ -598,10 +636,14 @@ pub struct EinsatzNotwegzugriff(pub EinsatzKontext);
 pub const SPIEGEL_NOTWEG: &str =
     "Dieser Einsatz ist ein Spiegel; eine Einsatzverwaltung bestimmt nur die führende Instanz.";
 
-impl FromRequestParts<AppState> for EinsatzNotwegzugriff {
+impl<S> FromRequestParts<S> for EinsatzNotwegzugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         Self::check(&ctx)?;
         Ok(Self(ctx))
@@ -643,10 +685,14 @@ impl Deref for EinsatzNotwegzugriff {
 /// Spiegel prüft der Repo-Vorgang `repo::wiedereroeffnen` in seiner Transaktion.
 pub struct EinsatzWiedereroeffnungszugriff(pub EinsatzKontext);
 
-impl FromRequestParts<AppState> for EinsatzWiedereroeffnungszugriff {
+impl<S> FromRequestParts<S> for EinsatzWiedereroeffnungszugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
         Self::check(&ctx)?;
         Ok(Self(ctx))

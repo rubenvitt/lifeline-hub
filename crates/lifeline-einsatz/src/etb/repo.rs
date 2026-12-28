@@ -357,7 +357,7 @@ async fn pruefe_anhaenge(
 /// Aufrufer. Als Netz kopiert der Baustein selbst nie eine modulgebundene Datei
 /// (`anhang::repo::MODUL_LINKER`) und nie eine aus einem anderen Einsatz. Beides ergibt 400, und
 /// der Aufrufer rollt die Transaktion zurück.
-pub(crate) async fn anhaenge_kopieren_tx(
+pub async fn anhaenge_kopieren_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     eintrag_id: i64,

@@ -166,7 +166,7 @@ async fn has_passkey_pflichtigen_admin(pool: &SqlitePool) -> Result<bool, AppErr
     .fetch_all(pool)
     .await?;
     for admin in &admins {
-        if crate::instanz::stammdaten::geheimnis::is_passkey_pflichtig(pool, admin).await? {
+        if crate::auth::passkey_pflicht::is_passkey_pflichtig(pool, admin).await? {
             return Ok(true);
         }
     }

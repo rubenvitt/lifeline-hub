@@ -171,11 +171,11 @@ pub(crate) fn verteilt(etb_id: i64) {
 /// Router-Schicht (`app::build_router_mit`, außerhalb von `CatchPanicLayer`): eine Lücke ist
 /// ein Panic, der den Test rot macht. Im Release-Build nur ein Durchreichen.
 pub async fn waechter(
-    axum::extract::State(state): axum::extract::State<crate::app_zustand::AppState>,
+    axum::extract::State(pool): axum::extract::State<sqlx::SqlitePool>,
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    let (antwort, luecken) = klammer(&state.pool, next.run(req)).await;
+    let (antwort, luecken) = klammer(&pool, next.run(req)).await;
     if !luecken.is_empty() {
         panic!("{}", melde(&luecken));
     }

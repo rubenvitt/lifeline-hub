@@ -599,17 +599,6 @@ async fn aufraeumen_schliesst_spiegel_ein() {
     assert!(ids(&pool).await.is_empty());
 }
 
-/// Der Erinnerungs-Scheduler räumt bei jedem Takt mit ab.
-#[tokio::test]
-async fn scheduler_takt_raeumt_ab() {
-    let pool = crate::db::test_pool().await;
-    let (b, e) = setup(&pool).await;
-    zeile(&pool, e, b, "2026-06-10 00:00:00", None).await;
-    crate::erinnerung::scheduler::tick_einmal(&pool, &LiveHub::new(), t("2026-06-11 12:00:00"))
-        .await;
-    assert!(ids(&pool).await.is_empty());
-}
-
 /// Die Zeilen fallen mit dem Einsatz (Purge, Skelett-Löschung): ON DELETE CASCADE.
 #[tokio::test]
 async fn zeilen_fallen_mit_dem_einsatz() {

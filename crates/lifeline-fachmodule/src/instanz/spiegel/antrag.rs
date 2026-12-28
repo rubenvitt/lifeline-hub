@@ -379,18 +379,8 @@ pub const NICHT_BEANTRAGBAR: &[(&str, &str)] = &[
     ),
 ];
 
-/// Wer einen Antrag beim Führer stellt (D11). Nur [`ausfuehren`] legt sie an; `CurrentUser`
-/// nimmt das Konto daraus statt aus dem Cookie.
-#[derive(Debug, Clone, Copy)]
-pub struct AntragAkteur {
-    benutzer_id: i64,
-}
-
-impl AntragAkteur {
-    pub fn benutzer_id(&self) -> i64 {
-        self.benutzer_id
-    }
-}
+// `AntragAkteur` liegt bei `CurrentUser` in Fach A (LLH-2699, ADR-0204).
+pub use crate::auth::session::AntragAkteur;
 
 /// Platz für den fertigen Router, an jeder Anfrage als Extension (D11): Der Führer führt Anträge
 /// über ihn aus. Gesetzt in `app::build_router_mit`, sobald der Router steht.
@@ -1371,9 +1361,7 @@ async fn ausfuehren_innen(
         .header(axum::http::header::CONTENT_TYPE, "application/json")
         .body(axum::body::Body::from(daten.to_string()))
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    anfrage
-        .extensions_mut()
-        .insert(AntragAkteur { benutzer_id: konto });
+    anfrage.extensions_mut().insert(AntragAkteur::neu(konto));
     *ausgefuehrt = Some((einsatz_id, konto));
     let antwort = router
         .clone()
@@ -1536,9 +1524,7 @@ async fn eigen_ausfuehren(
         .header(axum::http::header::CONTENT_TYPE, "application/json")
         .body(axum::body::Body::from(daten))
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    anfrage.extensions_mut().insert(AntragAkteur {
-        benutzer_id: benutzer,
-    });
+    anfrage.extensions_mut().insert(AntragAkteur::neu(benutzer));
     let antwort = router
         .clone()
         .oneshot(anfrage)

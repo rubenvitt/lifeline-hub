@@ -110,15 +110,8 @@ const ETB_ANLAGE: &str = "Review-Zugang: Diesen Einsatz hält der Server für di
      Helfer-App durch die App-Stores. Anmeldungen über seine Einladung bestätigt der Server ohne \
      Einsatzverwaltung.";
 
-/// SQL-Bedingung „der Einsatz `e` ist ein Review-Einsatz“: an ihm hängt eine Einladung mit Marke,
-/// auch eine widerrufene. Literal für `concat!` (`einsatz::verlaesst_instanz_sql!`).
-macro_rules! review_einsatz_sql {
-    () => {
-        "EXISTS (SELECT 1 FROM helfer_einladung rz \
-                 WHERE rz.einsatz_id = e.id AND rz.review_zugang = 1)"
-    };
-}
-pub(crate) use review_einsatz_sql;
+// In Fach A (LLH-2699, ADR-0204): `einsatz::verlaesst_instanz_sql!` baut darauf.
+pub(crate) use crate::einsatz::review_einsatz_sql;
 
 /// Widerruf einer Review-Einladung: `code_hash` ist über die ganze Tabelle eindeutig, auch über
 /// widerrufene Zeilen. Der Grabstein (kein SHA-256, löst nie ein) gibt den Code frei, damit er

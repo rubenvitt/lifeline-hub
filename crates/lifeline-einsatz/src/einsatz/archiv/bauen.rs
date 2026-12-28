@@ -6,7 +6,7 @@
 //!
 //! 1. Eine leere Datei neben der Datenbank (`lifeline-zwischen-…`) wird migriert.
 //! 2. Die Zeilen des Einsatzes kommen hinein: alle gespiegelten Tabellen
-//!    ([`crate::instanz::spiegel::art::GESPIEGELT`]) und die Kategorie-Fristen. Dazu kommen die
+//!    ([`crate::einsatz::spiegel_bausteine::GESPIEGELT`]) und die Kategorie-Fristen. Dazu kommen die
 //!    Stammdaten, auf die sie verweisen ([`STAMM`]), ohne Anmeldedaten und Notizen.
 //! 3. Je Block entsteht eine Kopie, auf der die Schwärzung der früher endenden Kategorien läuft
 //!    (vorhandener Code, [`crate::einsatz::aufbewahrung_kategorie::schwaerzen`]). Danach wird sie
@@ -19,8 +19,8 @@
 use crate::einsatz::aufbewahrung_kategorie as kategorie;
 use crate::einsatz::retention::Datenkategorie;
 use crate::einsatz::schwaerzung_registry::Scoping;
+use crate::einsatz::spiegel_bausteine as art;
 use crate::error::AppError;
-use crate::instanz::spiegel::art;
 use futures::TryStreamExt;
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow};
@@ -236,7 +236,7 @@ impl Drop for Zwischendatei {
 }
 
 /// Das Verzeichnis der Datenbank, sonst (In-Memory, Tests) das Temp-Verzeichnis.
-pub(super) async fn verzeichnis(pool: &SqlitePool) -> Result<PathBuf, AppError> {
+pub async fn verzeichnis(pool: &SqlitePool) -> Result<PathBuf, AppError> {
     let zeilen: Vec<(i64, String, String)> = sqlx::query_as("PRAGMA database_list")
         .fetch_all(pool)
         .await?;
@@ -253,7 +253,7 @@ pub(super) async fn verzeichnis(pool: &SqlitePool) -> Result<PathBuf, AppError> 
     )
 }
 
-pub(super) fn zwischendatei(
+pub fn zwischendatei(
     verzeichnis: &Path,
     einsatz_id: i64,
     teil: &str,
@@ -283,12 +283,12 @@ fn privat_anlegen(pfad: &Path) -> Result<std::fs::File, AppError> {
 }
 
 /// Teil im Namen der Zwischendatei des Befehls `archiv einspielen` (`einspielen.rs`).
-pub(super) const TEIL_EINSPIELEN: &str = "einspielen";
+pub const TEIL_EINSPIELEN: &str = "einspielen";
 
 /// Teil im Namen der Datei, in die die Verwaltung einen hochgeladenen Block schreibt (LLH-1711,
 /// design.md D4). Sie ist verschlüsselt, wird aber wie ein Einspielen erst alt gelöscht: ein
 /// großer Upload dauert.
-pub(super) const TEIL_HOCHGELADEN: &str = "hochgeladen";
+pub const TEIL_HOCHGELADEN: &str = "hochgeladen";
 
 /// Teil im Namen der Zwischendateien des Befehls `archiv loeschersuchen` (`loeschersuchen.rs`,
 /// LLH-1712); dahinter folgt die Nummer des Blocks.
@@ -385,7 +385,7 @@ pub(super) async fn oeffnen(pfad: &Path, fremdschluessel: bool) -> Result<Sqlite
 ///   auf das Vierfache (mindestens 64 MiB). Ein Trigger der Datei läuft beim Migrieren, bevor ihr
 ///   Schema geprüft ist; er füllt so weder den Speicher des Servers noch die Platte neben der
 ///   Hauptdatenbank.
-pub(super) async fn oeffnen_fremd(pfad: &Path, frist: &Frist) -> Result<SqlitePool, AppError> {
+pub async fn oeffnen_fremd(pfad: &Path, frist: &Frist) -> Result<SqlitePool, AppError> {
     let groesse = std::fs::metadata(pfad)
         .map_err(|e| AppError::Internal(format!("Archivdatei: {e}")))?
         .len();
@@ -395,7 +395,7 @@ pub(super) async fn oeffnen_fremd(pfad: &Path, frist: &Frist) -> Result<SqlitePo
 
 /// Längster Wert und längste Zeile in einer fremden Archivdatei (`SQLITE_LIMIT_LENGTH`): das
 /// Doppelte des größten Inhalts, den ein Spiegel überträgt.
-pub const LAENGE_MAX: i64 = 2 * crate::instanz::spiegel::anhang::INHALT_MAX;
+pub const LAENGE_MAX: i64 = 2 * crate::einsatz::spiegel_bausteine::INHALT_MAX;
 
 async fn oeffnen_mit(
     pfad: &Path,
@@ -801,7 +801,7 @@ impl<W: std::io::Write> std::io::Write for Mitzaehlen<W> {
 
 /// Schwärzt Kategorien in einer Archivdatei ohne Karenz: die Datei steht für die Zeit nach ihrem
 /// Fristende (beim Bau eines Blocks und beim Einspielen eines veralteten Blocks).
-pub(super) async fn schwaerze_ohne_karenz(
+pub async fn schwaerze_ohne_karenz(
     archiv: &SqlitePool,
     einsatz_id: i64,
     kategorien: &[Datenkategorie],

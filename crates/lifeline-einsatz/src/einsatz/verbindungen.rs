@@ -19,7 +19,41 @@ use serde::Deserialize;
 use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::error::AppError;
-use crate::fernmeldewesen::kommunikation::{KommunikationsVerbindung, Verbindungsmittel, TEXT_MAX};
+use crate::wire_enum::wire_enum;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+wire_enum! {
+    /// Mittel einer Verbindung. Wire == `as_str()`.
+    ///
+    /// Seit LLH-1134 auch die Verbindungen an Abschnitt, Einheit und Führungsstelle
+    /// (`einsatz::verbindungen`). Funk steht im Funkplan; eine ISSI oder Einzelrufnummer ist
+    /// `sonstiges` mit Hinweis.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+    pub enum Verbindungsmittel {
+        Festnetz => "festnetz",
+        Mobil => "mobil",
+        Fax => "fax",
+        Email => "email",
+        Messenger => "messenger",
+        Melder => "melder",
+        Sonstiges => "sonstiges",
+    }
+    try_from = |s| format!("Ungültiges Verbindungsmittel: {s}");
+}
+
+/// Höchstlänge von Bezeichnung, Wert und Hinweis (Zeichen, nach dem Trimmen).
+pub const TEXT_MAX: usize = 200;
+
+/// Eine Verbindung einer Stelle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct KommunikationsVerbindung {
+    pub id: i64,
+    pub mittel: Verbindungsmittel,
+    pub wert: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hinweis: Option<String>,
+}
 
 /// Höchstzahl der Verbindungen je Datensatz (`src/AGENTS.md`, „Eingabegrenzen“). Spiegel:
 /// `VERBINDUNGEN_MAX` in `frontend/src/api/eingabegrenzen.ts`.

@@ -5,7 +5,6 @@
 //! (vgl. Meldungs-Triage).
 pub mod arten;
 pub mod benachrichtigung;
-pub mod erwartet;
 pub mod repo;
 
 use crate::kommunikation::{AdressatKategorie, Prioritaet};

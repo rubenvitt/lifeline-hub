@@ -39,7 +39,7 @@ export const OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz';
 /** Kopf, mit dem jede schreibende Anfrage den Benutzer nennt, den dieser Tab anzeigt (LFH-387).
  *  Das Session-Cookie gilt originweit; meldet sich in einem anderen Tab jemand anderes an,
  *  lehnt der Server Schreibanfragen dieses Tabs mit 412 ab, statt sie still unter der fremden
- *  Sitzung auszuführen (`CurrentUser`-Extractor, `crates/lifeline-fachmodule/src/auth/session.rs`). */
+ *  Sitzung auszuführen (`CurrentUser`-Extractor, `crates/lifeline-einsatz/src/auth/session.rs`). */
 export const ERWARTETER_BENUTZER_HEADER = 'X-Erwarteter-Benutzer-Id';
 
 /** Der Benutzer, den dieser Tab anzeigt. Gesetzt vom `AuthProvider`, und zwar synchron an

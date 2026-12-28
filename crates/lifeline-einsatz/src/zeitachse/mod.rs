@@ -16,7 +16,6 @@ use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-pub mod einstufung;
 pub mod perioden;
 pub mod repo;
 

@@ -841,16 +841,10 @@ async fn haengende_oder_verworfene_kette_haelt_nicht() {
     assert!(ist_faellig(&pool, verworfen).await);
 }
 
-/// Das Abräumen nennt dieselben Tabellen wie `ketten_fortsetzen`, und die Frist im SQL ist
-/// `KETTE_HAELT_STUNDEN`.
+/// Die Frist im SQL ist `KETTE_HAELT_STUNDEN`. Dass das Abräumen dieselben Tabellen nennt wie
+/// `ketten_fortsetzen`, prüft der Test an `bruchstelle` in den Fachmodulen (LLH-2699).
 #[test]
-fn kette_laeuft_folgt_den_ketten_der_bruchstelle() {
-    let liste = crate::instanz::spiegel::bruchstelle::ketten_tabellen()
-        .iter()
-        .map(|t| format!("'{t}'"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    assert_eq!(ketten_tabellen!(), liste);
+fn kette_laeuft_folgt_der_frist_der_bruchstelle() {
     let frist = format!("'-{} hours'", crate::einsatz::KETTE_HAELT_STUNDEN);
     assert_eq!(kette_laeuft!().matches(frist.as_str()).count(), 2);
 }

@@ -275,7 +275,7 @@ impl LiveEvent {
             // Einsatzleitung ([`LiveEvent::nur_leitung`], `LiveNachricht::fuer_verbindung`).
             LiveEvent::Helfer => &[],
             // Sprechgruppe (LLH-2413): gehört keinem Modul. Die Liste `GET …/talk-groups` liegt
-            // hinter `EinsatzLesezugriff` ohne Modul (`crates/lifeline-fachmodule/src/einsatz/modul.rs`); der Name steht in
+            // hinter `EinsatzLesezugriff` ohne Modul (`crates/lifeline-einsatz/src/einsatz/modul.rs`); der Name steht in
             // Abschnitten, Einheiten, Führungsstelle und Kommunikationsplan.
             LiveEvent::Sprechgruppe => &[],
             // Helfer-Auftrag (ADR-0111): Gate ist die Kopplung selbst; läuft nie durch den Ring.
@@ -575,7 +575,7 @@ pub struct LiveHub {
     web_push: Arc<std::sync::OnceLock<crate::web_push::WebPush>>,
     /// iOS-Push über das Relais, nur mit `--ios-push` beim Start eingerichtet
     /// ([`Self::ios_push_einrichten`]); aus demselben Grund hier wie `web_push`.
-    ios_push: Arc<std::sync::OnceLock<crate::ios_push::IosPush>>,
+    ios_push: Arc<std::sync::OnceLock<Arc<dyn crate::ios_push::IosVersand>>>,
     /// Verteiler an die Dauerdienste der Android-App (LLH-2633), immer da: er braucht keinen
     /// Dienst außerhalb.
     android_push: crate::android_push::AndroidPush,
@@ -734,13 +734,14 @@ impl LiveHub {
 
     /// Richtet iOS-Push für diesen Hub ein (nur beim Start mit `--ios-push`). Ein zweiter
     /// Aufruf ändert nichts.
-    pub fn ios_push_einrichten(&self, ios_push: crate::ios_push::IosPush) {
-        let _ = self.ios_push.set(ios_push);
+    pub fn ios_push_einrichten(&self, ios_push: impl crate::ios_push::IosVersand) {
+        let _ = self.ios_push.set(Arc::new(ios_push));
     }
 
-    /// iOS-Push, falls eingerichtet.
-    pub fn ios_push(&self) -> Option<&crate::ios_push::IosPush> {
-        self.ios_push.get()
+    /// iOS-Push, falls eingerichtet. Den Versand selbst (`ios_push::IosPush`) liefert
+    /// `IosPush::am_live` in den Fachmodulen darüber.
+    pub fn ios_push(&self) -> Option<&dyn crate::ios_push::IosVersand> {
+        self.ios_push.get().map(|v| v.as_ref())
     }
 
     /// Verteiler an die Android-Geräte (LLH-2633).

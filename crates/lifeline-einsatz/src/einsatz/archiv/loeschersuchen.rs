@@ -349,7 +349,7 @@ pub(super) async fn schwaerzen(
     einsatz_id: i64,
     antraege: &[Antrag],
 ) -> Result<(), AppError> {
-    super::einspielen::migrieren(archiv).await?;
+    super::migrieren(archiv).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(archiv)
         .await?;
@@ -365,5 +365,6 @@ pub(super) async fn schwaerzen(
     Ok(())
 }
 
-#[cfg(test)]
-pub(super) mod tests;
+#[cfg(any(test, feature = "testhilfen"))]
+#[allow(dead_code, unused_imports)]
+pub mod tests;

@@ -258,7 +258,7 @@ mod tests {
             "Eigener Bezug `einsatzkraft-<id>` beim Einlesen trifft auch beendete Kräfte, die noch im Plan stehen; sonst kämen sie als neue Helfer zurück (LLH-1557)",
         ),
         (
-            "crates/lifeline-fachmodule/src/aufbewahrung/suche.rs",
+            "crates/lifeline-einsatz/src/aufbewahrung/suche.rs",
             1,
             "Auskunft und Schwärzung finden jede Kraft des Einsatzes, auch beendete",
         ),
@@ -293,7 +293,7 @@ mod tests {
             "Träger des Abschnittsnamens melden auch aufgelöste Einheiten: ihre Liste (`?aufgeloeste`) zeigt den Abschnitt weiter (LLH-1501)",
         ),
         (
-            "crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs",
+            "crates/lifeline-einsatz/src/fahrzeug/disposition_repo.rs",
             1,
             "Disponieren eines Stamm-Fahrzeugs sucht seine Zeile auch beendet, um sie wieder aufzunehmen",
         ),
@@ -313,12 +313,12 @@ mod tests {
             "Offene Menge der am Raum erwarteten Kräfte zieht jede verknüpfte Einheit ab, auch aufgelöste (sie war da, LLH-1387)",
         ),
         (
-            "crates/lifeline-fachmodule/src/nachforderung/repo.rs",
+            "crates/lifeline-einsatz/src/nachforderung/repo.rs",
             11,
             "Verweis auf übernommene und am Raum verknüpfte Einheiten, Rücknahme-, Ablehnungs- und Rückzugssperre sowie Mengenuntergrenze der Nachforderung und das Eintreffen, sobald alle angeforderten Einheiten verknüpft sind, zählen jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383, LLH-1387, LLH-1445, LLH-2296)",
         ),
         (
-            "crates/lifeline-fachmodule/src/ortung/kopplung.rs",
+            "crates/lifeline-einsatz/src/ortung/kopplung.rs",
             1,
             "Abschluss des Einsatzes leert die Einwurf-Position jedes Fahrzeugs des Einsatzes, auch eines schon entlassenen: nach dem Ende bleibt keine Position der Quelle `einwurf` stehen (LLH-2091, ADR-0103)",
         ),

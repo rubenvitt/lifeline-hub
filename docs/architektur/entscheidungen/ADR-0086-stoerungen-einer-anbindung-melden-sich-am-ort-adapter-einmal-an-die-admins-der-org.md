@@ -4,7 +4,7 @@ titel: Störungen einer Anbindung melden sich am Ort Adapter einmal an die Admin
 status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/benachrichtigung/**
+  - crates/lifeline-einsatz/src/benachrichtigung/**
   - crates/lifeline-fachmodule/src/adapter/lauf.rs
   - crates/lifeline-fachmodule/src/adapter/zustand.rs
   - src/routes/adapter.rs
@@ -34,10 +34,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'Adapter \{ org_id: i64, adapter_id: String \}' 'crates/lifeline-fachmodule/src/benachrichtigung/mod.rs'
+verlange 'Adapter \{ org_id: i64, adapter_id: String \}' 'crates/lifeline-einsatz/src/benachrichtigung/mod.rs'
 verlange 'MELDESCHWELLE_GESTOERT_S: i64 = 30 \* 60' 'crates/lifeline-fachmodule/src/adapter/zustand.rs'
 verlange 'CHECK \(\(einsatz_id IS NULL\) <> \(adapter_id IS NULL\)\)' 'migrations/*.sql'
-verbiete '"adapter", "einstellungen"' 'crates/lifeline-fachmodule/src/benachrichtigung/adapter.rs'
+verbiete '"adapter", "einstellungen"' 'crates/lifeline-einsatz/src/benachrichtigung/adapter.rs'
 ```
 
 ## Kontext

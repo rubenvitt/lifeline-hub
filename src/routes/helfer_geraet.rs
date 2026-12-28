@@ -89,7 +89,7 @@ pub struct HelferGeraetSelbstAnzeige {
     #[schema(required)]
     pub last_end_reason: Option<crate::helfer::anmeldung::HelferEndeGrund>,
     /// Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus
-    /// `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
+    /// `crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
     #[schema(required)]
     pub triage_method: Option<String>,
 }

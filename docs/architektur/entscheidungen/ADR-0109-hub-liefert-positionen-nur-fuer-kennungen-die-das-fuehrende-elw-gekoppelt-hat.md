@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
   - crates/lifeline-fachmodule/src/ortung/fern.rs
-  - crates/lifeline-fachmodule/src/ortung/kopplung.rs
+  - crates/lifeline-einsatz/src/ortung/kopplung.rs
   - crates/lifeline-fachmodule/src/ortung/uebernahme.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/paket.rs
@@ -46,7 +46,7 @@ ausnimmt.
 
 ```sh
 verlange 'beende_bei_fuehrungsabgabe_tx' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
-verlange 'schreibe_position\(' crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+verlange 'schreibe_position\(' crates/lifeline-einsatz/src/ortung/uebernahme.rs
 verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fachmodule/src/ortung/fern.rs
 # Der Hub hält keinen Zustand über die Anfragen des ELW.
 verbiete 'INSERT INTO|CREATE TABLE' crates/lifeline-fachmodule/src/ortung/fern.rs

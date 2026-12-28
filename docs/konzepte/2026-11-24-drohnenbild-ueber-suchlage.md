@@ -27,7 +27,7 @@ Player.
 ## Ausgangslage
 
 - **Lifeline Hub** hat keinen Video-Code (kein hls.js, kein WebRTC, kein `<video>`) und liest kein
-  GPS aus EXIF/XMP; `crates/lifeline-fachmodule/src/anhang/metadaten/` entfernt Metadaten nur. Der Adapter-Rahmen
+  GPS aus EXIF/XMP; `crates/lifeline-einsatz/src/anhang/metadaten/` entfernt Metadaten nur. Der Adapter-Rahmen
   (`crates/lifeline-fachmodule/src/adapter/`, Regeln `src/AGENTS.md`, LLH-1632/LLH-2017) steht, hat aber noch keinen
   produktiven Adapter (`art::Verzeichnis::produktiv()` ist leer). LLH-1635 (EXIF der
   Kartenhintergründe) ist erledigt.

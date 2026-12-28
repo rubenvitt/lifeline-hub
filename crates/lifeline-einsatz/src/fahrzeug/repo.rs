@@ -711,6 +711,38 @@ mod tests {
         );
     }
 
+    /// Markiert eine Zeile als Demo wie `demo::test_hilfen::demo_markieren` (liegt in den
+    /// Fachmodulen darüber, ADR-0204): ein aktiver Kopf je Org, dazu die Marke.
+    async fn demo_markieren(pool: &SqlitePool, org_id: i64, tabelle: &str, id: i64) {
+        let kopf: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM demo_import WHERE org_id = ? AND entfernt_at IS NULL",
+        )
+        .bind(org_id)
+        .fetch_optional(pool)
+        .await
+        .unwrap();
+        let kopf = match kopf {
+            Some(k) => k,
+            None => sqlx::query_scalar(
+                "INSERT INTO demo_import (org_id, einsatz_id, bericht) VALUES (?, 0, '{}') \
+                 RETURNING id",
+            )
+            .bind(org_id)
+            .fetch_one(pool)
+            .await
+            .unwrap(),
+        };
+        sqlx::query(
+            "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) VALUES (?, ?, ?)",
+        )
+        .bind(kopf)
+        .bind(tabelle)
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
     /// LFH-733: `ist_demo` kommt live aus `demo_herkunft`, in `liste` (beide Filter) und in
     /// `laden` — die Antworten auf Ändern und Dienststatus lesen über `laden`.
     #[tokio::test]
@@ -719,11 +751,11 @@ mod tests {
         org(&pool, 1).await;
         let demo = anlegen(&pool, 1, daten("Florian Demo")).await.unwrap();
         let echt = anlegen(&pool, 1, daten("Florian Echt")).await.unwrap();
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "fahrzeug", demo.id).await;
+        demo_markieren(&pool, 1, "fahrzeug", demo.id).await;
         // Dieselbe ID unter den anderen Tabellen markiert: ohne den Filter `dh.tabelle`
         // meldete auch echt Demo.
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "personal", echt.id).await;
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "material", echt.id).await;
+        demo_markieren(&pool, 1, "personal", echt.id).await;
+        demo_markieren(&pool, 1, "material", echt.id).await;
 
         for nur_im_dienst in [false, true] {
             let alle = liste(&pool, 1, nur_im_dienst).await.unwrap();

@@ -16,7 +16,6 @@
 //!
 //! Eine neue Sitzung hat keine Frist; ihr altes Cookie unter TLS gilt wie keins.
 
-use crate::app_zustand::AppState;
 use crate::auth::session::{self, hash_token, SESSION_COOKIE, SESSION_COOKIE_TLS};
 use axum::extract::{Request, State};
 use axum::http::header::{COOKIE, SET_COOKIE};
@@ -42,7 +41,7 @@ pub enum Lebensdauer {
 /// Middleware, s. Moduldoku. Ohne TLS, mit neuem Cookie oder ohne altes Cookie läuft die Anfrage
 /// unverändert durch.
 pub async fn cookie_uebergang(
-    State(state): State<AppState>,
+    State(pool): State<SqlitePool>,
     mut req: Request,
     next: Next,
 ) -> Response {
@@ -57,7 +56,7 @@ pub async fn cookie_uebergang(
     let Some(token) = jar.get(SESSION_COOKIE).map(|c| c.value().to_string()) else {
         return next.run(req).await;
     };
-    let lebensdauer = match annehmen(&state.pool, &token).await {
+    let lebensdauer = match annehmen(&pool, &token).await {
         Ok(Some(l)) => l,
         Ok(None) => return next.run(req).await,
         Err(e) => return crate::error::AppError::from(e).into_response(),

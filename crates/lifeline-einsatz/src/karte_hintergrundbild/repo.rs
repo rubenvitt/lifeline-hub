@@ -1,6 +1,6 @@
 //! Speicher der Karten-Hintergrundbilder. Metadaten in `karte_hintergrundbild`, die Bytes in
 //! `karte_hintergrundbild_daten` (LFH-936, Migration 0154): Liste, 304-Pfad und
-//! `MAX(reihenfolge)` lesen so keine Seite der Bilddaten. Nur [`laden_bytes`] berührt die
+//! `MAX(reihenfolge)` lesen so keine Seite der Bilddaten. Nur [`laden_bytes_ohne_abruf`] berührt die
 //! zweite Tabelle; gelöscht werden die Bytes per CASCADE mit der Metadaten-Zeile.
 
 use super::HintergrundbildAnzeige;
@@ -89,19 +89,13 @@ pub async fn meta_fuer_download(
 
 /// Bytes eines Hintergrundbilds für den Download: `(name, mime, daten)`; `name` speist
 /// `Content-Disposition`. `NotFound`, wenn das Bild nicht (zu diesem Einsatz) existiert oder zur
-/// Entfernung vorgesehen ist.
-pub async fn laden_bytes(
+/// Entfernung vorgesehen ist. Ohne den Abruf am Spiegel; den ergänzt `laden_bytes` in
+/// `lifeline-fachmodule` (LLH-2699, ADR-0204).
+pub async fn laden_bytes_ohne_abruf(
     pool: &SqlitePool,
     einsatz_id: i64,
     id: i64,
 ) -> Result<(String, String, Vec<u8>), AppError> {
-    // Am Spiegel kommt der Inhalt auf Abruf (LLH-1492, D8).
-    crate::instanz::spiegel::anhang::pruefe_vorhanden(
-        pool,
-        "karte_hintergrundbild_daten",
-        &id.to_string(),
-    )
-    .await?;
     sqlx::query_as::<_, (String, String, Vec<u8>)>(sqlx::AssertSqlSafe(format!(
         "SELECT b.name, b.mime, d.daten FROM karte_hintergrundbild b \
          JOIN karte_hintergrundbild_daten d ON d.bild_id = b.id \
@@ -281,7 +275,7 @@ mod tests {
         assert_eq!(a.opazitaet, 100);
         assert!(a.sichtbar);
 
-        let (name, mime, daten) = laden_bytes(&pool, eid, a.id).await.unwrap();
+        let (name, mime, daten) = laden_bytes_ohne_abruf(&pool, eid, a.id).await.unwrap();
         assert_eq!(name, "plan.png");
         assert_eq!(mime, "image/png");
         assert_eq!(daten, bytes);
@@ -349,7 +343,7 @@ mod tests {
         // Anderer Einsatz: alle einsatz-scoped Pfade weisen das fremde Bild ab.
         let (eid2, _) = setup(&pool).await;
         assert!(laden(&pool, eid2, a.id).await.is_err());
-        assert!(laden_bytes(&pool, eid2, a.id).await.is_err());
+        assert!(laden_bytes_ohne_abruf(&pool, eid2, a.id).await.is_err());
         assert!(aktualisiere(&pool, eid2, a.id, BildPatch::default())
             .await
             .is_err());
@@ -414,7 +408,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let (_, _, daten) = laden_bytes(&pool, eid, a.id).await.unwrap();
+        let (_, _, daten) = laden_bytes_ohne_abruf(&pool, eid, a.id).await.unwrap();
         assert_eq!(daten, bytes);
         let (_, _, sha) = meta_fuer_download(&pool, eid, a.id).await.unwrap();
         assert_eq!(sha, hex(&Sha256::digest(&daten)));

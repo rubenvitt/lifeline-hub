@@ -104,7 +104,7 @@ impl<R: Read> Read for Abbrechbar<'_, R> {
 
 /// Setzt beim Fallenlassen das Abbruch-Signal für [`verschluessele_datei`]: fällt das Future,
 /// das auf den Thread wartet (Shutdown), hört auch der Thread auf.
-pub(crate) struct AbbruchBeiDrop(pub(crate) Arc<AtomicBool>);
+pub struct AbbruchBeiDrop(pub Arc<AtomicBool>);
 
 impl Drop for AbbruchBeiDrop {
     fn drop(&mut self) {
@@ -220,11 +220,7 @@ impl Schluessel {
     /// Entschlüsselt `quelle` nach `ausgabe`. Ein falscher Schlüssel scheitert, bevor ein Byte
     /// geschrieben ist; ein beschädigter Strom mittendrin, dann hat `ausgabe` einen Teil
     /// bekommen und der Aufrufer verwirft sie.
-    pub(crate) fn entschluessele_datei<W: Write>(
-        &self,
-        quelle: &Path,
-        ausgabe: W,
-    ) -> Result<W, AppError> {
+    pub fn entschluessele_datei<W: Write>(&self, quelle: &Path, ausgabe: W) -> Result<W, AppError> {
         let eingabe = io::BufReader::new(
             std::fs::File::open(quelle)
                 .map_err(|e| AppError::Validation(format!("Sicherungsdatei nicht lesbar: {e}")))?,

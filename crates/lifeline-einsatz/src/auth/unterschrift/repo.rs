@@ -7,7 +7,7 @@ use super::{
     ALG_ES256, TYP_AUFNAHME,
 };
 use crate::error::AppError;
-use crate::instanz::basis32::{fingerabdruck, parse_b64, sha256_b64};
+use lifeline_kern::basis32::{fingerabdruck, parse_b64, sha256_b64};
 use sqlx::{SqliteConnection, SqlitePool};
 
 /// Eine Zeile, wie sie in der DB steht.

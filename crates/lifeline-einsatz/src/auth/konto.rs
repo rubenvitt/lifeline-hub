@@ -83,7 +83,7 @@ pub async fn deaktivieren_tx(
 
 /// Nimmt ein Konto mit neuem Einmalpasswort wieder in Betrieb: aktiv, neuer Hash,
 /// Änderungszwang, alle Sitzungen enden. Liefert die beendeten Sitzungen.
-pub(crate) async fn reaktivieren_tx(
+pub async fn reaktivieren_tx(
     conn: &mut SqliteConnection,
     benutzer_id: i64,
     passwort_hash: &str,
@@ -100,7 +100,7 @@ pub(crate) async fn reaktivieren_tx(
 
 /// Konto zu einem Namen, ohne Rücksicht auf die Schreibung (wie der Index aus Migration 0151):
 /// `(id, org_id)`.
-pub(crate) async fn nach_namen_tx(
+pub async fn nach_namen_tx(
     conn: &mut SqliteConnection,
     benutzername: &str,
 ) -> Result<Option<(i64, i64)>, AppError> {
@@ -128,7 +128,7 @@ pub async fn ziel_laden(
         sqlx::AssertSqlSafe(format!(
             "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
              FROM benutzer b WHERE id = ? AND org_id = ? AND {}",
-            crate::instanz::spiegel::OHNE_STELLVERTRETER
+            crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
         )),
     )
     .bind(id)

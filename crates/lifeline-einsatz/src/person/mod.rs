@@ -1,4 +1,3 @@
-pub mod abgleich_repo;
 pub mod anhang;
 pub mod anlass_repo;
 pub mod audit_repo;
@@ -9,7 +8,6 @@ pub mod pzc;
 pub mod repo;
 pub mod sichtung_repo;
 pub mod transport_repo;
-pub mod verbleib_repo;
 pub mod verlaufsnotiz_repo;
 pub mod verletzung_repo;
 
@@ -660,7 +658,7 @@ impl PersonAnzeige {
 /// Lädt eine Zeile eines Personen-Teils über ihre Client-Kennung (Offline-Idempotenz), mit dem
 /// SELECT der jeweiligen Tabelle (`SELECT_…` im Repo). Gemeinsam für Anlass, Maßnahme, Sichtung,
 /// Transport, Verbleib, Verlaufsnotiz und Verletzung (LLH-1690).
-pub(crate) async fn load_by_client_id<T>(
+pub async fn load_by_client_id<T>(
     executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     select: &str,
     einsatz_id: i64,

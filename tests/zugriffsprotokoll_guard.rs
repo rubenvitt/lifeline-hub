@@ -64,11 +64,11 @@ const WEGE: &[(&str, &str, Aufruf)] = &[
 const TABELLEN: [(&str, &str); 2] = [
     (
         "person_zugriff_audit",
-        "crates/lifeline-fachmodule/src/person/audit_repo.rs",
+        "crates/lifeline-einsatz/src/person/audit_repo.rs",
     ),
     (
         "anhang_zugriff_audit",
-        "crates/lifeline-fachmodule/src/anhang/audit_repo.rs",
+        "crates/lifeline-einsatz/src/anhang/audit_repo.rs",
     ),
 ];
 

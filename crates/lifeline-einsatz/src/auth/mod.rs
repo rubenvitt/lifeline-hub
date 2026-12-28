@@ -13,6 +13,7 @@ pub mod huelle;
 pub mod konto;
 pub mod notfall;
 pub mod oidc;
+pub mod passkey_pflicht;
 pub mod password;
 pub mod passwort_pruefung;
 pub mod passwort_wechsel;

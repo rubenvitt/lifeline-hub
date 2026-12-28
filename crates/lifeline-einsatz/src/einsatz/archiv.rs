@@ -17,7 +17,6 @@
 //! ([`abgelaufene_bloecke_loeschen`]); das Skelett wartet in Phase D auf den letzten.
 
 pub mod bauen;
-pub mod einspielen;
 pub mod karenz;
 pub mod loeschersuchen;
 pub mod personen;
@@ -346,7 +345,7 @@ pub(super) async fn kopien_vormerken_tx(
             &mut *conn,
             kopie,
             super::abraeumen::AbraeumArt::Spiegel,
-            Some(einspielen::GEGENSTELLE),
+            Some(GEGENSTELLE),
         )
         .await?;
     }
@@ -422,5 +421,43 @@ pub async fn gueltiger_block(
     .await?)
 }
 
-#[cfg(test)]
-mod tests;
+/// Name der Gegenstelle eines eingespielten Einsatzes (Band, Löschprotokoll).
+pub const GEGENSTELLE: &str = "Archiv";
+
+/// Bringt eine entschlüsselte Archivdatei auf den Stand dieser Version (auch für das
+/// Löschersuchen im Archiv, LLH-1712). Eine Datei, die kein Archivblock ist, und ein Block einer
+/// neueren Version sind 400.
+pub async fn migrieren(archiv: &SqlitePool) -> Result<(), AppError> {
+    let kein_block =
+        || AppError::Validation("Die Datei ist kein Archivblock eines Einsatzes.".into());
+    // Eine Datei, die keine SQLite-Datenbank ist, scheitert schon hier, eine beschädigte an der
+    // Prüfung der Seiten (LLH-2186).
+    let pruefung: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
+        .fetch_all(archiv)
+        .await
+        .map_err(|_| kein_block())?;
+    if pruefung != ["ok"] {
+        return Err(kein_block());
+    }
+    let tabellen: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
+    )
+    .fetch_one(archiv)
+    .await
+    .map_err(|_| kein_block())?;
+    if tabellen == 0 {
+        return Err(kein_block());
+    }
+    crate::db::migrate(archiv).await.map_err(|e| {
+        AppError::Validation(format!(
+            "Archivblock: Migration auf diese Version gescheitert ({e}). Stammt er von einer \
+             neueren Version, mit dieser einspielen."
+        ))
+    })
+}
+
+/// Hilfen der Archiv-Tests; mit Feature `testhilfen` auch für Tests darüber (`einspielen` liegt
+/// in `lifeline-fachmodule`, LLH-2699, ADR-0204).
+#[cfg(any(test, feature = "testhilfen"))]
+#[allow(dead_code, unused_imports)]
+pub mod tests;

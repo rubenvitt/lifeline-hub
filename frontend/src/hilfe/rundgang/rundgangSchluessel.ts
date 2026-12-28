@@ -6,7 +6,7 @@ export type RundgangTeil = 'liste' | 'einsatz';
 
 /**
  * Schlüssel im Benutzer-Einstellungsfach: Zeitpunkt, zu dem der Teil zum ersten Mal stand. Spiegel
- * von `SCHLUESSEL_RUNDGANG_*_GESEHEN` in `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs`; es zählt nur, ob er da
+ * von `SCHLUESSEL_RUNDGANG_*_GESEHEN` in `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs`; es zählt nur, ob er da
  * ist.
  */
 export const SCHLUESSEL_RUNDGANG: Record<RundgangTeil, string> = {

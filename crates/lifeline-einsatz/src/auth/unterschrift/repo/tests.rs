@@ -2,8 +2,6 @@
 
 use super::*;
 use crate::auth::unterschrift::pruefen::test_authenticator::SoftwarePasskey;
-use crate::instanz::repo as kopplung;
-use crate::instanz::{InstanzKopplungRichtung, InstanzKopplungZustand};
 
 const JETZT: &str = "2026-11-08 12:00:00";
 const ORIGIN: &str = "https://hub.example.org";
@@ -23,35 +21,43 @@ async fn kopplung_org(pool: &SqlitePool, richtung: InstanzKopplungRichtung) -> i
     kopplung_org_mit(pool, "hub-kennung", richtung).await
 }
 
-/// Wie [`kopplung_org`], mit einer eigenen Gegenstelle `kennung`.
+/// Richtung einer Kopplung, wie `instanz::InstanzKopplungRichtung`; die Kopplung selbst liegt in
+/// den Fachmodulen darüber (ADR-0204), die Tests hier legen sie per SQL an.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InstanzKopplungRichtung {
+    MeldetSich,
+    WirdGemeldet,
+}
+
+/// Wie [`kopplung_org`], mit einer eigenen Gegenstelle `kennung`: eine aktive Kopplung und eine
+/// bestätigte Org-Zuordnung, wie sie `instanz::repo` anlegt.
 async fn kopplung_org_mit(
     pool: &SqlitePool,
     kennung: &str,
     richtung: InstanzKopplungRichtung,
 ) -> i64 {
-    let mut conn = pool.acquire().await.unwrap();
-    let k = kopplung::create_or_renew_kopplung(
-        &mut conn,
-        &kopplung::Gegenueber {
-            kennung,
-            schluessel_b64: "AAAA",
-            name: "Hub",
-            softwarestand: "1",
-            protokoll: 1,
-            art: crate::instanz::InstanzKopplungArt::Standard,
-        },
-        richtung,
-        (richtung == InstanzKopplungRichtung::MeldetSich).then_some("https://hub.example.org"),
-        None,
-        InstanzKopplungZustand::Aktiv,
-        JETZT,
+    let meldet_sich = richtung == InstanzKopplungRichtung::MeldetSich;
+    let k: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
+         richtung, gegenueber_adresse, zustand, gegenueber_softwarestand, gegenueber_protokoll, \
+         art) VALUES (?, 'AAAA', 'Hub', ?, ?, 'aktiv', '1', 1, 'standard') RETURNING id",
     )
+    .bind(kennung)
+    .bind(if meldet_sich { "meldet_sich" } else { "wird_gemeldet" })
+    .bind(meldet_sich.then_some("https://hub.example.org"))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung_org (kopplung_id, org_id, fremde_org_kennung, \
+         fremde_org_name, angelegt_von, bestaetigt_at) \
+         VALUES (?, 1, ?, 'Hub-Org', 1, datetime('now')) RETURNING id",
+    )
+    .bind(k)
+    .bind(FREMDE_ORG)
+    .fetch_one(pool)
     .await
     .unwrap()
-    .id;
-    kopplung::create_org_zuordnung(&mut conn, k, 1, FREMDE_ORG, "Hub-Org", Some(1), true)
-        .await
-        .unwrap()
 }
 
 fn lieferung(

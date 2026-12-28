@@ -30,8 +30,8 @@ pub fn laeuft_hier(alias: &str) -> String {
 /// `spiegel_uebernahme`, denn der Eintrag in `einsatz_spiegel` setzt die Spalte `einsatz.spiegel`
 /// durch den Schutz-Trigger des Einsatzes hindurch. Die Daten des Einsatzes legt der Test vorher
 /// an; danach ist jeder Schreibversuch an ihnen geschützt.
-#[cfg(test)]
-pub(crate) async fn als_spiegel_markieren(pool: &sqlx::SqlitePool, einsatz_id: i64) {
+#[cfg(any(test, feature = "testhilfen"))]
+pub async fn als_spiegel_markieren(pool: &sqlx::SqlitePool, einsatz_id: i64) {
     let mut tx = pool.begin().await.unwrap();
     sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
         .execute(&mut *tx)
@@ -51,8 +51,8 @@ pub(crate) async fn als_spiegel_markieren(pool: &sqlx::SqlitePool, einsatz_id: i
 
 /// Führt in Tests eine Anweisung an einem Spiegel unter dem Merker `spiegel_uebernahme` aus (wie
 /// [`als_spiegel_markieren`]); `ids` werden der Reihe nach gebunden.
-#[cfg(test)]
-pub(crate) async fn unter_merker(pool: &sqlx::SqlitePool, sql: &'static str, ids: &[i64]) {
+#[cfg(any(test, feature = "testhilfen"))]
+pub async fn unter_merker(pool: &sqlx::SqlitePool, sql: &'static str, ids: &[i64]) {
     let mut tx = pool.begin().await.unwrap();
     sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
         .execute(&mut *tx)

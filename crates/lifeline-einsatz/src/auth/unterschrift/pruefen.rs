@@ -8,7 +8,7 @@
 //! `authenticatorData ‖ SHA-256(clientDataJSON)`. Der Signaturzähler bleibt ungeprüft: Passkeys
 //! melden oft 0, und eine Erklärung wird nicht wiederholt gezählt, sondern einmal gebunden.
 
-use crate::instanz::basis32::{b64, parse_b64};
+use lifeline_kern::basis32::{b64, parse_b64};
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
