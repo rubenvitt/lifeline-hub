@@ -76,6 +76,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     anzahl: 1,
     grund: 'ungewisse Bildung gegen dataUpdatedAt der Einheiten, beides Geräteuhr',
   },
+  'lebenslinie/kraefte/useNeueEinheit.ts': {
+    anzahl: 2,
+    grund: 'Frist, wie lange nach dem eigenen Druck noch hingeführt wird',
+  },
   'lebenslinie/kraefte/useRueckwege.ts': {
     anzahl: 1,
     grund: 'Verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',
