@@ -1334,7 +1334,17 @@ export default function PersonenPage() {
           ]}
         />
       }
-      aktionen={
+      // EINE Maske (LFH-963, Entscheidung 9): sie legt mit Status „erfasst" an und sagt das im
+      // Dialog. Primär, weil sie der eine Erfassungsweg des Kopfes ist; die Zeile darunter ist der
+      // schnelle Weg ohne Dialog. „Vermisst melden" bleibt ein eigener Weg.
+      haupt={
+        darfErfassen && (
+          <Button type="primary" onClick={() => setModusFuer(einsatzId, 'erfassen')}>
+            Betroffene erfassen
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
           {istSchmal ? (
             <FilterKnopf
@@ -1346,23 +1356,14 @@ export default function PersonenPage() {
           ) : (
             ansichtWahl
           )}
-          {/* EINE Maske (LFH-963, Entscheidung 9): sie legt mit Status „erfasst" an und sagt das
-              im Dialog. Primär, weil sie der eine Erfassungsweg des Kopfes ist; die Zeile darunter
-              ist der schnelle Weg ohne Dialog. „Vermisst melden" bleibt ein eigener Weg. */}
+          {haupt}
           {/* „Vermisst melden“ ab `md` daneben, darunter hinter „Weitere“: so bleibt der Kopf am
               Handy eine Zeile (LLH-2420, B1). */}
-          {darfErfassen && (
-            <>
-              <Button type="primary" onClick={() => setModusFuer(einsatzId, 'erfassen')}>
-                Betroffene erfassen
-              </Button>
-              {!istSchmal && (
-                <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
-              )}
-            </>
+          {darfErfassen && !istSchmal && (
+            <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
           )}
         </>
-      }
+      )}
       // Nebenwege: öffnen, erfassen nichts — ab `md` Knöpfe, unter `md` hinter „Weitere"
       // (`frontend/AGENTS.md`, Aktionen). CSV ohne Schreib-Riegel: der Endpunkt verlangt nur den
       // Lesezugriff, den schon die Liste braucht, und jeder Abruf ist ein `export`-Audit-Eintrag.

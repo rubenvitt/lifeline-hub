@@ -956,12 +956,14 @@ export default function EinsatzabschnittePage() {
             wert={ansicht}
             onWechsel={selectAnsicht}
           />
-          {darfSchreiben && (
-            <Button type="primary" onClick={openAnlegen}>
-              Abschnitt anlegen
-            </Button>
-          )}
         </>
+      }
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={openAnlegen}>
+            Abschnitt anlegen
+          </Button>
+        )
       }
       hinweis={
         // Nur gesetzt, wenn er Inhalt hat: ein leerer Slot hielte Abstand frei. Das Rückgängig aus

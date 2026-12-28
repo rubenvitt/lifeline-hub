@@ -1109,7 +1109,7 @@ export default function MeldungenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfMelden && (
           // Solange eine Meldung unterwegs ist, bleibt das Paneel offen: die Antwort braucht ihren
           // Ort (design.md D3).

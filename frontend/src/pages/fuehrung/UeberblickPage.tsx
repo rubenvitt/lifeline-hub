@@ -781,21 +781,23 @@ export default function UeberblickPage() {
             >
               Lagebericht
             </Button>
-            {/* Gesperrt statt versteckt: der Hinweis darüber nennt den Grund. */}
-            <Button
-              type="primary"
-              disabled={!darfEtbErfassen || etbSprungGesperrt}
-              title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              icon={
-                <Icon>
-                  <IconPlus size={14} />
-                </Icon>
-              }
-              onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
-            >
-              Eintrag
-            </Button>
           </>
+        }
+        // Gesperrt statt versteckt: der Hinweis darüber nennt den Grund.
+        haupt={
+          <Button
+            type="primary"
+            disabled={!darfEtbErfassen || etbSprungGesperrt}
+            title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
+            icon={
+              <Icon>
+                <IconPlus size={14} />
+              </Icon>
+            }
+            onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
+          >
+            Eintrag
+          </Button>
         }
       >
         {/* Der Körper wartet auf den Einsatz (LFH-629): ob über ihm der Rechtehinweis steht und ob

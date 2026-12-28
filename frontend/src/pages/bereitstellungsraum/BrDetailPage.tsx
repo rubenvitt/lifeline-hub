@@ -873,39 +873,44 @@ export default function BrDetailPage() {
           />
         )
       }
-      aktionen={
+      // „Eintreffen buchen“ führt nur im Betrieb: im Zustand „geplant“ ist „In Betrieb nehmen“ die
+      // Primäraktion.
+      haupt={
+        inBetrieb
+          ? eintreffen && (
+              <Button key="eintreffen" type="primary" onClick={() => setEintreffenOffen(true)}>
+                Eintreffen buchen
+              </Button>
+            )
+          : darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') &&
+            br.status === 'geplant' && (
+              <Button
+                key="betrieb"
+                type="primary"
+                onClick={() => setzeStatus('aktiv')}
+                loading={statusMut.isPending}
+              >
+                In Betrieb nehmen
+              </Button>
+            )
+      }
+      aktionen={(haupt) => (
         // „Stornieren“ (rot) steht im Zustand „geplant“ neben „In Betrieb nehmen“; den Abstand trägt
         // die Kopfhülle als Knopfreihe (`frontend/AGENTS.md`, „Knopfreihen über `Knopfreihe`“).
         <>
-          {darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') && br.status === 'geplant' && (
-            <Button
-              type="primary"
-              onClick={() => setzeStatus('aktiv')}
-              loading={statusMut.isPending}
-            >
-              In Betrieb nehmen
-            </Button>
-          )}
-          {/* Primär nur in Betrieb: im Zustand „geplant“ ist „In Betrieb nehmen“ die Primäraktion. */}
-          {eintreffen && (
+          {haupt}
+          {eintreffen && !inBetrieb && (
             <>
-              <Button
-                type={inBetrieb ? 'primary' : 'default'}
-                disabled={!inBetrieb}
-                aria-describedby={inBetrieb ? undefined : nichtInBetriebId}
-                onClick={() => setEintreffenOffen(true)}
-              >
+              <Button disabled aria-describedby={nichtInBetriebId}>
                 Eintreffen buchen
               </Button>
-              {!inBetrieb && (
-                <Typography.Text type="secondary" id={nichtInBetriebId}>
-                  BR nicht in Betrieb
-                </Typography.Text>
-              )}
+              <Typography.Text type="secondary" id={nichtInBetriebId}>
+                BR nicht in Betrieb
+              </Typography.Text>
             </>
           )}
         </>
-      }
+      )}
     >
       {/* „Bearbeiten“ im Paneelkopf der Raumdaten, nicht im Seitenkopf: dort stünden im Zustand
           „geplant“ drei Datensatz-Aktionen, und ab drei bündelt der Kopf (`frontend/AGENTS.md`,

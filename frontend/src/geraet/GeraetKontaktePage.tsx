@@ -271,7 +271,7 @@ export default function GeraetKontaktePage() {
     <EinsatzSeite
       titel="Kontakte"
       dataUpdatedAt={personenQuery.dataUpdatedAt}
-      aktionen={
+      haupt={
         <Button
           type="primary"
           icon={<IconPersonPlus />}

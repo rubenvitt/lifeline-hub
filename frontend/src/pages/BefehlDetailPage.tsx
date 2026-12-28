@@ -2,7 +2,7 @@ import { Breadcrumb, Button, Form, Input, Space, Spin, Typography, theme } from 
 import { useZumEtbEintrag } from '../etb/useZumEtbEintrag';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { parseRouteId, befehlDetailPfad, auftraegePfad } from '../routing/deeplinks';
@@ -288,62 +288,62 @@ function BefehlDetail() {
    * Nur Handlungen: Sprung und Drucken stehen als Nebenwege im Kopf (`weitere`, LFH-1079). Ohne
    * Schreibrecht bleibt der Block deshalb ganz weg, sonst klebte eine leere Leiste am Rand.
    */
-  const aktionen = darfSchreiben && (
-    <div
-      className="befehl-no-print"
-      data-lfh="befehl-aktionen"
-      ref={verankert ? leisteRef : undefined}
-      style={aktionsleisteStil(verankert, token)}
-    >
-      {/* Zielabstand aus der Dichte-Staffel (LFH-968): `marginSM` = 8 / 12 / 16 px, antds
-          Vorgabe `paddingXS` ließ 3 / 5 / 7 px. */}
-      <Space wrap size={token.marginSM}>
-        {!istEntwurf && (
-          <Button
-            onClick={() => fortschreibenMutation.mutate()}
-            loading={fortschreibenMutation.isPending}
-          >
-            Fortschreiben
-          </Button>
-        )}
-        {/* Nur die freigegebene Fassung geht hinaus (LLH-2093). */}
-        {!istEntwurf && (
-          <SendenAktion
-            einsatzId={einsatzId}
-            quelle={{ kind: 'befehl', id: befehlId }}
-            vorschlagNamen={externeVerteilerNamen(befehl.verteiler)}
-            vorschauText={abschnittVorschau(befehl.abschnitte)}
-          />
-        )}
-        {istEntwurf && (
-          <>
-            {/* Der sichtbare Beleg des stillen Autosave — ohne ihn wäre „gespeichert" von
-                „nicht gespeichert" nicht zu unterscheiden. */}
-            <Typography.Text type="secondary">
-              {schutz.ungespeichert
-                ? 'ungespeicherte Änderungen'
-                : schutz.zuletztGespeichert && `zuletzt gespeichert ${schutz.zuletztGespeichert}`}
-            </Typography.Text>
-            {/* `loading` nur am expliziten Pfad, nicht an `speichertGerade`: antds Ladezustand
-                hängt ein `<span role="img" aria-label="loading">` in den Knopf und benennt ihn
-                zu „loading Entwurf speichern" um — bei `speichertGerade` bei jedem stillen
-                Autosave. Der Riegel gegen den Doppel-PATCH liegt im Hook, nicht an diesem
-                `loading`. */}
-            <Button onClick={() => form.submit()} loading={freigabe.isSavePending}>
-              Entwurf speichern
-            </Button>
-            <Button
-              type="primary"
-              onClick={freigabe.confirmFreigabe}
-              loading={freigabe.isFreigabePending}
-            >
-              Freigeben
-            </Button>
-          </>
-        )}
-      </Space>
-    </div>
+  const freigeben = istEntwurf && darfSchreiben && (
+    <Button type="primary" onClick={freigabe.confirmFreigabe} loading={freigabe.isFreigabePending}>
+      Freigeben
+    </Button>
   );
+  const buildAktionen = (haupt: ReactNode) =>
+    darfSchreiben && (
+      <div
+        className="befehl-no-print"
+        data-lfh="befehl-aktionen"
+        ref={verankert ? leisteRef : undefined}
+        style={aktionsleisteStil(verankert, token)}
+      >
+        {/* Zielabstand aus der Dichte-Staffel (LFH-968): `marginSM` = 8 / 12 / 16 px, antds
+            Vorgabe `paddingXS` ließ 3 / 5 / 7 px. */}
+        <Space wrap size={token.marginSM}>
+          {!istEntwurf && (
+            <Button
+              onClick={() => fortschreibenMutation.mutate()}
+              loading={fortschreibenMutation.isPending}
+            >
+              Fortschreiben
+            </Button>
+          )}
+          {/* Nur die freigegebene Fassung geht hinaus (LLH-2093). */}
+          {!istEntwurf && (
+            <SendenAktion
+              einsatzId={einsatzId}
+              quelle={{ kind: 'befehl', id: befehlId }}
+              vorschlagNamen={externeVerteilerNamen(befehl.verteiler)}
+              vorschauText={abschnittVorschau(befehl.abschnitte)}
+            />
+          )}
+          {istEntwurf && (
+            <>
+              {/* Der sichtbare Beleg des stillen Autosave — ohne ihn wäre „gespeichert" von
+                  „nicht gespeichert" nicht zu unterscheiden. */}
+              <Typography.Text type="secondary">
+                {schutz.ungespeichert
+                  ? 'ungespeicherte Änderungen'
+                  : schutz.zuletztGespeichert && `zuletzt gespeichert ${schutz.zuletztGespeichert}`}
+              </Typography.Text>
+              {/* `loading` nur am expliziten Pfad, nicht an `speichertGerade`: antds Ladezustand
+                  hängt ein `<span role="img" aria-label="loading">` in den Knopf und benennt ihn
+                  zu „loading Entwurf speichern" um — bei `speichertGerade` bei jedem stillen
+                  Autosave. Der Riegel gegen den Doppel-PATCH liegt im Hook, nicht an diesem
+                  `loading`. */}
+              <Button onClick={() => form.submit()} loading={freigabe.isSavePending}>
+                Entwurf speichern
+              </Button>
+            </>
+          )}
+          {haupt}
+        </Space>
+      </div>
+    );
 
   return (
     <div className="befehl-print-root" data-lfh="druckwurzel">
@@ -431,7 +431,8 @@ function BefehlDetail() {
           name: 'Weitere Aktionen zum Befehl',
           eintraege: [...(etbSprung ? [etbSprung] : []), ...druckWege],
         }}
-        aktionen={!verankert && aktionen}
+        aktionen={!verankert && buildAktionen}
+        haupt={!verankert && freigeben}
       >
         {/* Der Grund eines gescheiterten Speicherns oder Fortschreibens — nicht im
             `aktionen`-Block, der je Breite zwischen Kopf und Leiste wandert; der Alert steht in
@@ -546,7 +547,7 @@ function BefehlDetail() {
         {/* Die verankerte Leiste steht nach dem Inhalt: `position: sticky; bottom: 0` klebt
             nur, solange der umgebende Block scrollt — und die Tabulatur führt vom letzten
             Abschnittsfeld direkt auf „Freigeben". */}
-        {verankert && aktionen}
+        {verankert && buildAktionen(freigeben)}
       </EinsatzSeite>
     </div>
   );

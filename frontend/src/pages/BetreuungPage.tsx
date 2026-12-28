@@ -315,7 +315,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
         />
       }
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         <Button type="primary" disabled={!darfSchreiben} onClick={oeffneStelleAnlegen}>
           Betreuungsstelle anlegen
         </Button>

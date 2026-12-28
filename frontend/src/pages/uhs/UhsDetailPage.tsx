@@ -398,34 +398,39 @@ function UhsDetailInhalt() {
           />
         )
       }
-      aktionen={
-        <>
-          {/* Die Zustände schließen sich aus; die Dev-Warnung des Primitivs zählt die
-              Primäraktionen, der Test prüft beide Zustände. */}
-          {!schreibgeschuetzt && uhs.status === 'aktiv' && (
-            /* Aufnahme ohne Modulwechsel, nur im Betrieb: eine geplante UHS nimmt niemanden auf,
-               dort steht „In Betrieb nehmen" als Primäraktion. */
+      // Die Zustände schließen sich aus: nur im Betrieb wird aufgenommen, eine geplante UHS nimmt
+      // niemanden auf, dort führt „In Betrieb nehmen“.
+      haupt={
+        !schreibgeschuetzt && uhs.status === 'aktiv' ? (
+          <Button
+            key="aufnahme"
+            type="primary"
+            icon={<IconPersonPlus />}
+            disabled={personenGesperrt}
+            title={personenGesperrt ? KEINE_BERECHTIGUNG : undefined}
+            onClick={() => navigate(pfade.aufnahme(einsatzId, { uhs: uhs.id }))}
+          >
+            {/* Gesperrt nennt der Knopf den Grund sichtbar (`components/Sprung.tsx`); der
+                `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „›“. */}
+            {personenGesperrt ? sprungGesperrtText('Patient aufnehmen') : 'Patient aufnehmen'}
+          </Button>
+        ) : (
+          verwalten &&
+          uhs.status === 'geplant' && (
             <Button
-              type="primary"
-              icon={<IconPersonPlus />}
-              disabled={personenGesperrt}
-              title={personenGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => navigate(pfade.aufnahme(einsatzId, { uhs: uhs.id }))}
-            >
-              {/* Gesperrt nennt der Knopf den Grund sichtbar (`components/Sprung.tsx`); der
-                  `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „›“. */}
-              {personenGesperrt ? sprungGesperrtText('Patient aufnehmen') : 'Patient aufnehmen'}
-            </Button>
-          )}
-          {verwalten && uhs.status === 'geplant' && (
-            <Button
+              key="betrieb"
               type="primary"
               onClick={() => setzeStatus('aktiv')}
               loading={statusMut.isPending}
             >
               In Betrieb nehmen
             </Button>
-          )}
+          )
+        )
+      }
+      aktionen={(haupt) => (
+        <>
+          {haupt}
           {/* Endgültiges steht gebündelt rot im ⋮ des Kopfs (LLH-1722, `frontend/AGENTS.md`, „Beenden:
               Verb, Ort und Sicherung je Art“): die UHS ist eine Fensterseite, unter der Arbeitsfläche
               hängt kein letzter Abschnitt. Aktiv „Auflösen“, gesperrt mit dem Grund im Eintrag,
@@ -453,7 +458,7 @@ function UhsDetailInhalt() {
             />
           )}
         </>
-      }
+      )}
       // Die Leiste gehört zum Kopf, den der Fensterrahmen misst: so steht sie bei 1440 × 900 ohne
       // Bildlauf über dem Grundriss, und jeder Bereich behält die Mindesthöhe. Ein einzelner
       // Bereich ist keine Wahl: dann steht nur die Belegung.

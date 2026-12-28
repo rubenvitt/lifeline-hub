@@ -447,14 +447,19 @@ export default function TierePage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={() => setModus({ einsatzId, wert: 'erfassen' })}>
+            Tier erfassen
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
         // Ein Fragment, kein `Space`: die Knöpfe sind Kinder der Kopfzeile und teilen sie unter
         // `md` mit dem Auslöser „Weitere“ (LFH-963).
         darfSchreiben && (
           <>
-            <Button type="primary" onClick={() => setModus({ einsatzId, wert: 'erfassen' })}>
-              Tier erfassen
-            </Button>
+            {haupt}
             <Button onClick={() => setModus({ einsatzId, wert: 'vermisst' })}>
               Vermisst melden
             </Button>

@@ -1154,7 +1154,7 @@ export default function NachforderungenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfSchreiben && (
           // Solange eine Nachforderung unterwegs ist, bleibt das Formular offen: die Antwort braucht
           // ihren Ort (design.md D3).

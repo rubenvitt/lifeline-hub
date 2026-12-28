@@ -216,7 +216,7 @@ export default function UnfallhilfsstellenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         <Button type="primary" disabled={schreibgeschuetzt} onClick={() => setAnlegen(true)}>
           Neu
         </Button>

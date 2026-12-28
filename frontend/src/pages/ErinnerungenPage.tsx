@@ -522,7 +522,7 @@ export default function ErinnerungenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfSchreiben && (
           // Solange eine Erinnerung unterwegs ist, bleibt das Paneel offen: die Antwort braucht
           // ihren Ort (design.md D3).

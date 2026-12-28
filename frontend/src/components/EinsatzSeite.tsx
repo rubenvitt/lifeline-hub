@@ -461,25 +461,32 @@ interface EinsatzSeiteProps {
    */
   metaZusatz?: ReactNode;
   /**
-   * Rechter Header-Slot — **genau eine Primäraktion**, der Rest sekundär.
+   * Die eine Primäraktion der Seite, mit allem, was zu ihr gehört (Grund einer Sperre, Winkel mit
+   * Varianten). Sie steht hinter `aktionen`; steht sie davor, dazwischen oder in einer Hülle, setzt
+   * `aktionen` sie als Funktion selbst.
    *
-   * Der Slot wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
+   * Sie wird wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
    * `htmlType="submit"` tragen, er submittete nichts. Verdrahtung: Seite hält `Form.useForm()`,
    * gibt `<Button type="primary" onClick={() => form.submit()}>` hier hinein und legt
    * `<Form form={form}>` in `children`.
    */
-  aktionen?: ReactNode;
+  haupt?: ReactNode;
+  /**
+   * Rechter Header-Slot ohne die Primäraktion. Als Funktion bekommt er sie als `haupt` und stellt
+   * sie an ihren Platz; `haupt` ist leer, wo sie nicht im Kopf steht.
+   */
+  aktionen?: ReactNode | ((haupt: ReactNode) => ReactNode);
   /**
    * Nebenwege des Kopfes (Drucken, CSV, Listenzugriffe): ab `md` als sekundäre Knöpfe hinter
    * `aktionen`, unter `md` gebündelt hinter „Weitere“ (LFH-963, `frontend/AGENTS.md`, Aktionen).
-   * In `aktionen` bleibt, was unter `md` sichtbar stehen muss: Segmentleiste und genau eine
-   * Erfassung.
+   * In `aktionen` und `haupt` bleibt, was unter `md` sichtbar stehen muss: Segmentleiste und genau
+   * eine Erfassung.
    */
   weitere?: SeitenNebenwege;
   /**
    * Anlegen-Aktion der Seite für die Kommandopalette („Neue Zeile", LFH-391 · B5).
    *
-   * Ein CALLBACK, weil sich aus dem `ReactNode` in `aktionen` kein Aufruf ziehen lässt. Die Seite
+   * Ein CALLBACK, weil sich aus dem `ReactNode` in `haupt` kein Aufruf ziehen lässt. Die Seite
    * gibt **denselben** Callback hinein wie ihrem Anlegen-Knopf, **samt Rechte-Riegel**
    * (`darfSchreiben ? cb : undefined`): die Palette ist ein zweiter Bedienweg und darf keinen
    * anderen Riegel haben.
@@ -591,6 +598,7 @@ export default function EinsatzSeite({
   metaPlatzhalter,
   metaZusatz,
   aktionen,
+  haupt,
   weitere,
   neueZeile,
   hinweis,
@@ -653,18 +661,28 @@ export default function EinsatzSeite({
     aktiv: neueZeile != null,
   });
 
-  // „Genau eine Primäraktion, rechts" — als Dev-Warnung, nicht als Typsignatur: TypeScript sieht
+  const aktionenImKopf =
+    typeof aktionen === 'function' ? (
+      aktionen(haupt)
+    ) : aktionen || haupt ? (
+      <>
+        {aktionen}
+        {haupt}
+      </>
+    ) : null;
+
+  // „Genau eine Primäraktion, rechts, in `haupt`" — als Dev-Warnung, nicht als Typsignatur: TypeScript sieht
   // durch einen `ReactNode` nicht hindurch (Tooltip-Hülle, Fragment mit zwei Knöpfen, bedingte
   // zweite Primäraktion). Geprüft wird, was im DOM steht. Kein Dep-Array: die Prüfung ist eine
   // reine Abfrage.
   useEffect(() => {
     if (!import.meta.env.DEV || !aktionenRef.current) return;
     const anzahl = primaeraktionen(aktionenRef.current);
-    if (anzahl > 1) {
+    if (anzahl > (haupt ? 1 : 0)) {
       console.warn(
         `EinsatzSeite („${typeof titel === 'string' ? titel : 'ohne Titel'}"): ${anzahl} Primäraktionen ` +
-          'im Kopf. Erlaubt ist genau eine — die weiteren als sekundäre Buttons ' +
-          'führen (LFH-328/A2).',
+          'im Kopf. Erlaubt ist genau eine, übergeben als `haupt` — die weiteren als sekundäre ' +
+          'Buttons führen (LFH-328/A2).',
       );
     }
   });
@@ -765,7 +783,7 @@ export default function EinsatzSeite({
         {/* Die Marke macht „genau eine Primäraktion IM KOPF" von außen prüfbar (LFH-340 · C5);
             global gezählt fiele eine Seite mit Formular im Inhalt zu Unrecht durch. Die
             Dev-Warnung oben zählt denselben Teilbaum. */}
-        {(aktionen || (weitere && weitere.eintraege.length > 0) || einstieg) && (
+        {(aktionenImKopf || (weitere && weitere.eintraege.length > 0) || einstieg) && (
           // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
           // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
           // Seiten reichen ihre Knöpfe deshalb als Fragment.
@@ -776,7 +794,7 @@ export default function EinsatzSeite({
                 den Aktionen. Umgestellt wird im Baum, nicht per CSS-`order`: Lese- und Tabfolge
                 bleiben die sichtbare Folge. */}
             {weitere && istSchmal && <NebenwegeImKopf {...weitere} />}
-            {aktionen}
+            {aktionenImKopf}
             {weitere && !istSchmal && <NebenwegeImKopf {...weitere} />}
             {einstieg && <ArbeitsmodusEinstieg />}
           </Knopfreihe>

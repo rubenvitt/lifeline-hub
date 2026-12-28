@@ -620,7 +620,7 @@ export default function LagemeldungenPage() {
           rechteText={rechteGrund}
         />
       }
-      aktionen={
+      haupt={
         darfErfassen && (
           <Button type="primary" icon={<IconPlus />} onClick={() => setFormOffenFuer(einsatzId)}>
             Lagemeldung erfassen

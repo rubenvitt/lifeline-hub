@@ -242,7 +242,7 @@ export default function LageberichtePage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         <NeuerLagevortragKnopf
           onAnlegen={lege}
           laeuft={anlegenMutation.isPending}

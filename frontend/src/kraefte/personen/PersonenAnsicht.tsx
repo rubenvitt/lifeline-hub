@@ -952,7 +952,7 @@ export default function PersonenAnsicht() {
           />
         }
         weitere={{ name: 'Weitere Aktionen zu den Personen', eintraege: nebenwege }}
-        aktionen={
+        aktionen={(haupt) => (
           <Knopfreihe className="kraefte-no-print">
             {/* Dieselbe Ansichtswahl wie auf der Tafel (LLH-2540): Tafel und Verlauf sind Adressen
                 der Seite, „Personen“ ist diese Ansicht. */}
@@ -975,14 +975,17 @@ export default function PersonenAnsicht() {
                 { wert: 'verlauf', label: 'Verlauf' },
               ]}
             />
-            {/* Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
-                Ad-hoc steht hinter „Weitere“ (`frontend/AGENTS.md`, „Nebenwege im Kopf“). */}
-            {darfDisponieren && (
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Personal disponieren
-              </Button>
-            )}
+            {haupt}
           </Knopfreihe>
+        )}
+        // Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
+        // Ad-hoc steht hinter „Weitere“ (`frontend/AGENTS.md`, „Nebenwege im Kopf“).
+        haupt={
+          darfDisponieren && (
+            <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+              Personal disponieren
+            </Button>
+          )
         }
         hinweis={
           nurAnsicht || ausgelassenText != null ? (

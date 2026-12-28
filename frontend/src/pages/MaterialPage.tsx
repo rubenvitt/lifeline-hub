@@ -1168,7 +1168,14 @@ function MaterialInhalt() {
        * Der Kopf ÖFFNET nur (LFH-983, `frontend/AGENTS.md`, Bedien-Leitlinie): disponiert wird im
        * Dialog mit Absende-Knopf im `<form>`. Vorher stand hier eine Maske, die direkt absendete.
        */
-      aktionen={
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+            Material disponieren
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
           {/* Gruppierung (LLH-1225 D4): eine Segmentleiste darf im Kopf stehen
               (`frontend/AGENTS.md`, „Nebenwege im Kopf“); Zustand der Adresse (LLH-1826). */}
@@ -1178,16 +1185,10 @@ function MaterialInhalt() {
             onWechsel={setzeGruppierung}
             optionen={GRUPPIERUNG_OPTIONEN}
           />
-          {darfSchreiben && (
-            <>
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Material disponieren
-              </Button>
-              <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>
-            </>
-          )}
+          {haupt}
+          {darfSchreiben && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>}
         </>
-      }
+      )}
     >
       {/* Der Status steht im `karte.status`-Slot mit der Vertragsrolle aus
           `theme/statusFarben.ts` (`materialStatus`), und `statusBedienung` macht das Etikett

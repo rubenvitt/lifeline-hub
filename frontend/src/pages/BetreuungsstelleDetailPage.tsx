@@ -1,4 +1,4 @@
-import { App, Breadcrumb, Button, Form, Input, Space, Typography } from 'antd';
+import { App, Breadcrumb, Button, Form, Input, Typography } from 'antd';
 import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
 import { ortsfeldAusGespeichert } from '../anzeige/ortsfeldFormular';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,6 +72,7 @@ import {
   Datenfeld,
   DatenfeldEingabe,
   Datenraster,
+  Knopfreihe,
   Paneel,
   PaneelLink,
   Stapel,
@@ -532,8 +533,8 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
     }
   }
 
-  const kopfAktionen = darfErfassen && !bearbeiten && (
-    <Space wrap size="middle">
+  const belegungMelden = darfErfassen && !bearbeiten && (
+    <>
       <Button
         type="primary"
         disabled={geschlossen || namentlichGefuehrt}
@@ -551,20 +552,28 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           {geschlossen ? 'Stelle geschlossen' : NAMENTLICH_SPERRE}
         </Typography.Text>
       )}
-      {darfSchreiben && (
-        <>
-          <Button loading={statusMut.isPending} onClick={statusWechsel}>
-            {handlung.text}
-          </Button>
-          <MenueAusloeser
-            eintraege={menue}
-            zugaenglicherName={`Weitere Aktionen zu Stelle ${s.bezeichnung}`}
-            onWahl={menueWahl}
-          />
-        </>
-      )}
-    </Space>
+    </>
   );
+  const buildKopfAktionen = (haupt: ReactNode) =>
+    darfErfassen &&
+    !bearbeiten &&
+    (haupt || darfSchreiben) && (
+      <Knopfreihe>
+        {haupt}
+        {darfSchreiben && (
+          <>
+            <Button loading={statusMut.isPending} onClick={statusWechsel}>
+              {handlung.text}
+            </Button>
+            <MenueAusloeser
+              eintraege={menue}
+              zugaenglicherName={`Weitere Aktionen zu Stelle ${s.bezeichnung}`}
+              onWahl={menueWahl}
+            />
+          </>
+        )}
+      </Knopfreihe>
+    );
 
   // Eine Zelle: in der Sitzung eine benannte Eingabe mit Prüffehler darunter, sonst die Anzeige.
   const zelle = (
@@ -723,7 +732,8 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           ]}
         />
       }
-      aktionen={kopfAktionen || undefined}
+      aktionen={buildKopfAktionen}
+      haupt={belegungMelden}
       hinweis={
         storniertStand ? (
           <StornoBanner stand={storniertStand} />

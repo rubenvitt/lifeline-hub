@@ -49,7 +49,7 @@ interface SchichtplanDruckInhaltProps {
   einsatz: DruckEinsatz;
   bezug?: string;
   /** Die Hülle setzt die Teile in ihren Seitenrahmen. */
-  renderPage: (teile: { actions: ReactNode; content: ReactNode }) => ReactNode;
+  renderPage: (teile: { actions: ReactNode; haupt: ReactNode; content: ReactNode }) => ReactNode;
 }
 
 /**
@@ -119,8 +119,10 @@ export default function SchichtplanDruckInhalt({
           Neu laden
         </Button>
       )}
-      {!keinZugriff && <DruckKnopf typ="primary" gesperrt={!isSuccess || isFetching || leer} />}
     </>
+  );
+  const haupt = !keinZugriff && (
+    <DruckKnopf typ="primary" gesperrt={!isSuccess || isFetching || leer} />
   );
 
   const content = (
@@ -189,5 +191,5 @@ export default function SchichtplanDruckInhalt({
     </>
   );
 
-  return renderPage({ actions, content });
+  return renderPage({ actions, haupt, content });
 }

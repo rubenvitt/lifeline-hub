@@ -202,12 +202,17 @@ export default function GeraetPatientenPage() {
       titel="Patienten"
       meta={uhs?.bezeichnung}
       dataUpdatedAt={gemeinsamerDatenstand(personenQuery.dataUpdatedAt, uhsQuery.dataUpdatedAt)}
-      aktionen={
+      haupt={
+        aufnahme && (
+          <Button type="primary" icon={<IconPersonPlus />} onClick={() => navigate(aufnahme)}>
+            Patient aufnehmen
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
         aufnahme && (
           <>
-            <Button type="primary" icon={<IconPersonPlus />} onClick={() => navigate(aufnahme)}>
-              Patient aufnehmen
-            </Button>
+            {haupt}
             {uhs && darf('person-behandlung') && (
               <Button onClick={() => setLeichterFallOffen(true)}>{LEICHTER_FALL_TITEL}</Button>
             )}

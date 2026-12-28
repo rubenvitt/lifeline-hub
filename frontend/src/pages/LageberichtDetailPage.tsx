@@ -505,7 +505,7 @@ function LageberichtDetail() {
           name: 'Weitere Aktionen zum Lagebericht',
           eintraege: [...(etbSprung ? [etbSprung] : []), ...druckWege],
         }}
-        aktionen={
+        aktionen={(haupt) => (
           <div className="lagebericht-no-print">
             <Knopfreihe>
               {!istEntwurf && darfSchreiben && (
@@ -543,17 +543,23 @@ function LageberichtDetail() {
                   <Button onClick={() => form.submit()} loading={freigabe.isSavePending}>
                     Entwurf speichern
                   </Button>
-                  <Button
-                    type="primary"
-                    onClick={freigabe.confirmFreigabe}
-                    loading={freigabe.isFreigabePending}
-                  >
-                    Freigeben
-                  </Button>
                 </>
               )}
+              {haupt}
             </Knopfreihe>
           </div>
+        )}
+        haupt={
+          istEntwurf &&
+          darfSchreiben && (
+            <Button
+              type="primary"
+              onClick={freigabe.confirmFreigabe}
+              loading={freigabe.isFreigabePending}
+            >
+              Freigeben
+            </Button>
+          )
         }
       >
         {/* Der Grund eines gescheiterten Speicherns oder Fortschreibens — Zwilling in

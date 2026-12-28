@@ -140,10 +140,13 @@ export default function RegistrierlisteDruckSeite({
               Neu laden
             </Button>
           )}
-          {!isOhneDruck && !isLeer && (
-            <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
-          )}
         </>
+      }
+      haupt={
+        !isOhneDruck &&
+        !isLeer && (
+          <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
+        )
       }
     >
       {!isOhneDruck && (

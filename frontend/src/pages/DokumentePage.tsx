@@ -448,31 +448,34 @@ export default function DokumentePage() {
       }
       // Gesperrt statt fehlend: der Rechte-Hinweis darüber nennt den Grund.
       aktionen={
-        legtInDenEingang ? (
-          <Button type="primary" onClick={() => setInDenEingangOffen(true)}>
-            In den Eingang legen
-          </Button>
-        ) : (
+        !legtInDenEingang &&
+        darfSchreiben && (
           <>
-            {darfSchreiben && eingangQuery.isSuccess && !qrBereit && (
+            {eingangQuery.isSuccess && !qrBereit && (
               // Der Grund steht sichtbar am Knopf, nicht nur im Tooltip (Touch, LFH-1078).
               <Textstufe stufe="meta" ton="gedaempft" title={OHNE_HTTPS}>
                 {OHNE_HTTPS_KURZ}
               </Textstufe>
             )}
-            {darfSchreiben && (
-              <Button
-                disabled={!qrBereit}
-                title={eingangQuery.isSuccess && !qrBereit ? OHNE_HTTPS : undefined}
-                onClick={() => setQrOffen(true)}
-              >
-                QR-Code für Externe
-              </Button>
-            )}
-            <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
-              Dokument ablegen
+            <Button
+              disabled={!qrBereit}
+              title={eingangQuery.isSuccess && !qrBereit ? OHNE_HTTPS : undefined}
+              onClick={() => setQrOffen(true)}
+            >
+              QR-Code für Externe
             </Button>
           </>
+        )
+      }
+      haupt={
+        legtInDenEingang ? (
+          <Button type="primary" onClick={() => setInDenEingangOffen(true)}>
+            In den Eingang legen
+          </Button>
+        ) : (
+          <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
+            Dokument ablegen
+          </Button>
         )
       }
       neueZeile={darfSchreiben ? () => setAblegenOffen(true) : undefined}

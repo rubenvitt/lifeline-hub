@@ -89,11 +89,16 @@ export default function PlanungDruckPage() {
         einsatzart: daten?.planung.kopf.einsatzart,
       }}
       bezug="Planung"
-      renderPage={({ actions, content }) => (
+      renderPage={({ actions, haupt, content }) => (
         <AdminPage
           titel={bezeichnung ? `${bezeichnung} – Druckansicht` : 'Planung – Druckansicht'}
           pfad={pfad}
-          aktionen={actions}
+          aktionen={
+            <>
+              {actions}
+              {haupt}
+            </>
+          }
         >
           {content}
         </AdminPage>

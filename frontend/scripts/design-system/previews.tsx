@@ -1812,7 +1812,7 @@ function SeitenkopfBeispiel() {
           }
           titel="Schäden"
           meta="12 Schäden · 3 offen"
-          aktionen={<Button type="primary">Schaden erfassen</Button>}
+          haupt={<Button type="primary">Schaden erfassen</Button>}
           weitere={{
             name: 'Weitere Aktionen zu den Schäden',
             eintraege: [{ key: 'drucken', label: 'Drucken', onWahl: nichts }],

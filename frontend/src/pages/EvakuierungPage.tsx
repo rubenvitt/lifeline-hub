@@ -114,7 +114,7 @@ export default function EvakuierungPage() {
         />
       }
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         <Button type="primary" disabled={!darfSchreiben} onClick={handlungen.oeffneAnlegen}>
           Evakuierungsbezirk anlegen
         </Button>

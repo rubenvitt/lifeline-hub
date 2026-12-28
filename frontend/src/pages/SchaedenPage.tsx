@@ -438,7 +438,7 @@ export default function SchaedenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfSchreiben && (
           <Button type="primary" onClick={() => setErfassenOffen(true)}>
             Schaden erfassen

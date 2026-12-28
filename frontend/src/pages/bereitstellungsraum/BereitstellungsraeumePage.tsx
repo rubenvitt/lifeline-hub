@@ -325,7 +325,7 @@ export default function BereitstellungsraeumePage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         <Button type="primary" disabled={schreibgeschuetzt} onClick={() => setAnlegen(true)}>
           Neu
         </Button>

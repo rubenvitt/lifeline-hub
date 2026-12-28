@@ -1496,7 +1496,14 @@ function FahrzeugeInhalt() {
             ? [{ key: 'adhoc', label: 'Ad-hoc-Fahrzeug', onWahl: () => setAdhocOffen(true) }]
             : [],
       }}
-      aktionen={
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+            Fahrzeuge disponieren
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
           {/* Der Umschalter steht auch ohne Schreibrecht: lesen kann jeder beide Ansichten. Am
               Handschirm hinter „Filter (n)“ (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig`
@@ -1511,18 +1518,14 @@ function FahrzeugeInhalt() {
           ) : (
             ansichtWahl
           )}
-          {darfSchreiben && (
-            <>
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Fahrzeuge disponieren
-              </Button>
-              {/* Am Handschirm steht genau eine Erfassung sichtbar (`frontend/AGENTS.md`,
-                  „Nebenwege im Kopf“); die zweite geht hinter „Weitere“ (LLH-1786). */}
-              {!istSchmal && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Fahrzeug</Button>}
-            </>
+          {haupt}
+          {/* Am Handschirm steht genau eine Erfassung sichtbar (`frontend/AGENTS.md`,
+              „Nebenwege im Kopf“); die zweite geht hinter „Weitere“ (LLH-1786). */}
+          {darfSchreiben && !istSchmal && (
+            <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Fahrzeug</Button>
           )}
         </>
-      }
+      )}
       hinweis={
         nurAnsicht ||
         rueckgaengigFehler != null ||

@@ -147,18 +147,20 @@ export default function EtbDruckPage() {
               Neu laden
             </Button>
           )}
-          {!keinZugriff && (
-            <DruckKnopf
-              typ="primary"
-              // Gesperrt, bis alles da ist — auch der Einheitenname für den Kopf.
-              gesperrt={
-                !druckQuery.isSuccess ||
-                druckQuery.isFetching ||
-                (filter.einheit_id != null && einheitenQuery.isLoading)
-              }
-            />
-          )}
         </>
+      }
+      haupt={
+        !keinZugriff && (
+          <DruckKnopf
+            typ="primary"
+            // Gesperrt, bis alles da ist — auch der Einheitenname für den Kopf.
+            gesperrt={
+              !druckQuery.isSuccess ||
+              druckQuery.isFetching ||
+              (filter.einheit_id != null && einheitenQuery.isLoading)
+            }
+          />
+        )
       }
     >
       {keinZugriff ? (

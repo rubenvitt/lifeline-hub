@@ -540,7 +540,18 @@ export default function TiereDetailPage() {
         </Stapel>
       }
       dataUpdatedAt={detailQuery.dataUpdatedAt}
-      aktionen={
+      haupt={
+        plan && (
+          <Button
+            type="primary"
+            loading={laeuftStatus(plan.primaer)}
+            onClick={() => fuehreAus(plan.primaer)}
+          >
+            {plan.primaer.label}
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
         /**
          * Genau eine Primäraktion je Zustand, „Bearbeiten“ sichtbar daneben (Vorbild der Bearbeitung
          * in der Ansicht, LLH-1101), alles Weitere im Menü (LLH-1105). Einen „Zurück zur
@@ -548,13 +559,7 @@ export default function TiereDetailPage() {
          */
         plan && (
           <>
-            <Button
-              type="primary"
-              loading={laeuftStatus(plan.primaer)}
-              onClick={() => fuehreAus(plan.primaer)}
-            >
-              {plan.primaer.label}
-            </Button>
+            {haupt}
             <Button onClick={starteBearbeiten}>Bearbeiten</Button>
             <MenueAusloeser
               eintraege={plan.weitere}

@@ -114,10 +114,12 @@ export default function AuftragDruckPage() {
               Neu laden
             </Button>
           )}
-          {!isOhneDruck && (
-            <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
-          )}
         </>
+      }
+      haupt={
+        !isOhneDruck && (
+          <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
+        )
       }
     >
       {status === 403 ? (

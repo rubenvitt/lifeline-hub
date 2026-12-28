@@ -533,7 +533,7 @@ export default function VerpflegungPage() {
         )
       }
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         planen && (
           <Button type="primary" disabled={!darfSchreiben} onClick={oeffneAnlegen}>
             {stellenAnsicht ? 'Stelle anlegen' : 'Zeitfenster anlegen'}

@@ -23,7 +23,6 @@ export const KNOPFREIHE_SCHULD: Readonly<Record<string, number>> = {
   'meldungen/MeldungKarte.tsx': 1,
   'meldungen/MeldungKorrektur.tsx': 1,
   'pages/BefehlDetailPage.tsx': 1,
-  'pages/BetreuungsstelleDetailPage.tsx': 1,
   'pages/FahrzeugePage.tsx': 1,
   'pages/FunkplanPage.tsx': 1,
   'pages/bereitstellungsraum/EintreffenDialog.tsx': 1,

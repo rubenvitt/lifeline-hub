@@ -488,17 +488,60 @@ describe('EinsatzSeite', () => {
     expect(warn.mock.calls[0][0]).toMatch(/Primäraktion/);
   });
 
+  it('warnt auch bei einer einzigen Primäraktion in `aktionen`: Sie gehört nach `haupt`', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderMitProviders(
+      <EinsatzSeite titel="Personen" aktionen={<Button type="primary">Anlegen</Button>}>
+        <div>x</div>
+      </EinsatzSeite>,
+    );
+    expect(warn.mock.calls[0]?.[0]).toMatch(/`haupt`/);
+  });
+
+  it('stellt `haupt` hinter `aktionen`, als Funktion dorthin, wo die Seite sie setzt', () => {
+    const haupt = <Button type="primary">Anlegen</Button>;
+    const reihe = () =>
+      [...document.querySelectorAll('[data-lfh="seitenkopf-aktionen"] button')].map(
+        (e) => e.textContent,
+      );
+    const { rerender } = renderMitProviders(
+      <EinsatzSeite titel="Personen" aktionen={<Button>Filter</Button>} haupt={haupt}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Filter', 'Anlegen']);
+    rerender(
+      <EinsatzSeite
+        titel="Personen"
+        aktionen={(h) => (
+          <>
+            {h}
+            <Button>Filter</Button>
+          </>
+        )}
+        haupt={haupt}
+      >
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Anlegen', 'Filter']);
+    rerender(
+      <EinsatzSeite titel="Personen" haupt={haupt}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Anlegen']);
+    rerender(<EinsatzSeite titel="Personen">x</EinsatzSeite>);
+    expect(document.querySelector('[data-lfh="seitenkopf-aktionen"]')).toBeNull();
+  });
+
   it('schweigt bei genau einer Primäraktion neben Nebenaktionen', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     renderMitProviders(
       <EinsatzSeite
         titel="Personen"
-        aktionen={
-          <>
-            <Button>Exportieren</Button>
-            <Button type="primary">Anlegen</Button>
-          </>
-        }
+        aktionen={<Button>Exportieren</Button>}
+        haupt={<Button type="primary">Anlegen</Button>}
       >
         {/* Ein Primär-Button IM Inhalt ist erlaubt — die Regel gilt nur für den Kopf. */}
         <Button type="primary">Speichern</Button>

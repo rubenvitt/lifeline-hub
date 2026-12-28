@@ -121,10 +121,12 @@ export default function ListenDruckSeite({
               Neu laden
             </Button>
           )}
-          {!keinZugriff && (
-            <DruckKnopf typ="primary" gesperrt={!abfrage.isSuccess || abfrage.isFetching} />
-          )}
         </>
+      }
+      haupt={
+        !keinZugriff && (
+          <DruckKnopf typ="primary" gesperrt={!abfrage.isSuccess || abfrage.isFetching} />
+        )
       }
     >
       {/* Vor dem Zustandsschalter: der Protokolleintrag entsteht beim Abruf, also schon beim Laden

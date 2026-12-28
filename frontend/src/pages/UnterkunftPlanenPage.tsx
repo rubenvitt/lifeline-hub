@@ -1,6 +1,6 @@
 import { App, Breadcrumb, Button, Space, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { aendereStelle, ladeBetreuung } from '../api/betreuung';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -174,21 +174,24 @@ function Inhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }
     alignItems: 'start',
   };
 
-  const aktionen = (
+  const uebernehmen = (
+    <Space size="small">
+      <Button
+        type="primary"
+        disabled={kapGrund != null}
+        loading={kapazitaetMut.isPending}
+        onClick={() => kapazitaetMut.mutate(ergebnis.personen)}
+      >
+        {kapGrund == null
+          ? `Kapazität übernehmen · ${menge(ergebnis.personen)} Plätze`
+          : 'Kapazität übernehmen'}
+      </Button>
+      {kapGrund && <Typography.Text type="secondary">{kapGrund}</Typography.Text>}
+    </Space>
+  );
+  const buildAktionen = (haupt: ReactNode) => (
     <Space wrap size="middle">
-      <Space size="small">
-        <Button
-          type="primary"
-          disabled={kapGrund != null}
-          loading={kapazitaetMut.isPending}
-          onClick={() => kapazitaetMut.mutate(ergebnis.personen)}
-        >
-          {kapGrund == null
-            ? `Kapazität übernehmen · ${menge(ergebnis.personen)} Plätze`
-            : 'Kapazität übernehmen'}
-        </Button>
-        {kapGrund && <Typography.Text type="secondary">{kapGrund}</Typography.Text>}
-      </Space>
+      {haupt}
       <Space size="small">
         <Button disabled={nfGrund != null} onClick={() => setDialog(true)}>
           Nachforderungen anlegen
@@ -228,7 +231,8 @@ function Inhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }
           ]}
         />
       }
-      aktionen={aktionen}
+      aktionen={buildAktionen}
+      haupt={uebernehmen}
       hinweis={
         <SeitenHinweise
           rechteFehlt={!darfSchreiben}
