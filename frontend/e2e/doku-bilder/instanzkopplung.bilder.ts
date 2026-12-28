@@ -13,7 +13,7 @@ import { anmelden, expect, fotografiere, skizze, test, uhrAnhalten } from './ker
  * Skizzen (Quelle `docs/anwender/skizzen/instanzkopplung/<name>.svg`) — wer das beschriebene
  * Verhalten ändert, zieht Kapitel und Skizze nach:
  *   skizze-wer-fuehrt-wann.png  Hintergrund „Wer führt wann“ (src/instanz/fuehrung/,
- *                          crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs, crates/lifeline-fachmodule/src/einsatz/abraeumen.rs)
+ *                          crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs, crates/lifeline-einsatz/src/einsatz/abraeumen.rs)
  *   skizze-kopplung.png    Hintergrund „Wer sich bei wem meldet“ (crates/lifeline-fachmodule/src/instanz/melden.rs)
  *   skizze-spiegel.png     Hintergrund „Spiegel“ (src/instanz/spiegel/)
  *   skizze-fuehrung.png    Hintergrund „Führung je Einsatz“ (src/instanz/fuehrung/)

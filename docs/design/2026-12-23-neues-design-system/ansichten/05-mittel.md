@@ -321,7 +321,7 @@ Material  4 Posten                  |                                    |
 
 - **Eine Zeile für jede Kraft,** ob Einheit oder einzelnes Fahrzeug: Name, Stärke, Fahrzeuge, Wartezeit. Reihenfolge: abgerufen, bereit (wer am
   längsten wartet zuerst), erwartet. Leere Abschnitte erscheinen nicht.
-- **Wartezeit** mit Strich nur gegen die eingestellte Schwelle (Vorgabe 120 min, `crates/lifeline-fachmodule/src/einsatz/effektiv.rs:36`). Darüber gelb mit „wartet lange“.
+- **Wartezeit** mit Strich nur gegen die eingestellte Schwelle (Vorgabe 120 min, `crates/lifeline-einsatz/src/einsatz/effektiv.rs:36`). Darüber gelb mit „wartet lange“.
 - **Ein Raum** füllt die Fläche: links die Kräfte, rechts seine Akte. Bis drei Räume stehen nebeneinander; ab vier werden geplante
   und leere zu schmalen Köpfen, die Seite rollt nie quer.
 - **Eintreffen buchen** öffnet ein Feld „Wer ist da?“ neben der Spalte. Ohne Eingabe stehen dort die Erwarteten, dann die Kräfte im Einsatz ohne
@@ -401,7 +401,7 @@ Alle heutigen Dialoge dieses Pakets haben einen neuen Ort. „Am Ort“ heißt: 
 3. **„Rot heißt handeln“** widerspricht zwei bewussten Regeln von heute: Ausfall (Status 6) und unterbesetztes Fahrzeug sind rot, der priorisierte
    Sprechwunsch (0) nur gelb (`theme/statusFarben.ts:239–249`, `:375`). Der Entwurf dreht das; es ist eine Frage der Sicherheit, nicht des Geschmacks.
 4. **„Ins ETB nur, was ein Mensch eingab“** trifft hier so nicht zu: Statuswechsel und Stufen schreiben Systemeinträge (`crates/lifeline-fachmodule/src/fahrzeug/mod.rs:431`,
-   `crates/lifeline-fachmodule/src/nachforderung/repo.rs:60–95`). Ein Mensch löst sie aus, also bleiben sie. Die Regel sollte „was ein Mensch auslöste“ heißen.
+   `crates/lifeline-einsatz/src/nachforderung/repo.rs:60–95`). Ein Mensch löst sie aus, also bleiben sie. Die Regel sollte „was ein Mensch auslöste“ heißen.
 5. **Bearbeiten an der Sache** braucht Netz. Nur das Eintreffen im Bereitstellungsraum ist auf diesen Seiten vormerkbar; alles andere muss seine Sperre vor dem Druck zeigen.
 
 ## Nicht geprüft

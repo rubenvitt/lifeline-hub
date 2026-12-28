@@ -55,7 +55,7 @@ verlange 'KanalArt::Matrix => self\.matrix\.zustellen' crates/lifeline-fachmodul
 for f in $(git grep --untracked -l 'matrix_sdk' -- ':(glob)src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/matrix.rs'); do verbiete 'ClientBuilder|::builder([^A-Za-z0-9_]|$)' "$f"; done
 verbiete 'matrix_sdk *as |matrix_sdk::\{ *self +as |use +matrix_sdk *;|pub(\([a-z ]+\))? +use +(::)?matrix_sdk|extern +crate +matrix_sdk|type +[A-Za-z0-9_]+(<[^>]*>)? *= *(::)?matrix_sdk' 'src/**/*.rs'
 verbiete 'fn http_im_lan' crates/lifeline-fachmodule/src/adapter/matrix_art.rs
-verbiete 'matrix' 'crates/lifeline-fachmodule/src/backup/**/*.rs'
+verbiete 'matrix' 'crates/lifeline-einsatz/src/backup/**/*.rs'
 verbiete 'ohne_zielschutz_fuer_tests' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/ziel.rs' ':(exclude)crates/lifeline-fachmodule/src/adapter/matrix.rs'
 ```
 

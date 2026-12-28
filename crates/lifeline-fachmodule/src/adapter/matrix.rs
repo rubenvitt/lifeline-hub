@@ -388,7 +388,7 @@ impl Clients {
         // Nie 0 (das hieße „nichts vorgemerkt“), auch nicht nach einem Überlauf.
         let _ = eintrag
             .verwerfen
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
                 Some(g.checked_add(1).unwrap_or(1))
             });
         eintrag.set_befund(None);

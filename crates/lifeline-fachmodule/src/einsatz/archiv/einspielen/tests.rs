@@ -284,7 +284,7 @@ async fn eingespielt_schreibgeschuetzt_mit_platzhaltern_und_nach_7_tagen_weg() {
         &pool,
         &format!(
             "SELECT COUNT(*) FROM benutzer b WHERE b.id = {erfasser} AND {}",
-            crate::instanz::spiegel::OHNE_STELLVERTRETER
+            crate::einsatz::spiegel_bausteine::OHNE_STELLVERTRETER
         ),
     )
     .await;
@@ -1068,4 +1068,72 @@ async fn eine_ablehnung_nach_der_uebernahme_hinterlaesst_keine_spur() {
         eine::<i64>(&pool, "SELECT COUNT(*) FROM einsatz WHERE spiegel = 1").await,
         vorher
     );
+}
+
+/// Aus den Tests des Löschersuchens (LLH-1712): braucht `einspielen`, das über Fach A liegt
+/// (LLH-2699, ADR-0204).
+mod loeschersuchen {
+    use crate::einsatz::archiv::loeschersuchen::tests::{antrag, archiv, schluessel_von};
+    use crate::einsatz::archiv::loeschersuchen::vollziehen;
+    use crate::error::AppError;
+    use chrono::Utc;
+
+    /// Ein vorher heruntergeladener Block lässt sich hier nicht mehr einspielen; eine vorher
+    /// eingespielte Kopie wird zum Abräumen vorgemerkt.
+    #[tokio::test]
+    async fn alter_download_gesperrt_und_kopie_vorgemerkt() {
+        let pool = crate::db::test_pool().await;
+        let a = archiv(&pool).await;
+        let s = schluessel_von(&a.identitaet);
+        let (_, alt) =
+            crate::einsatz::archiv::gueltiger_block(&pool, a.einsatz, &crate::zeit::jetzt())
+                .await
+                .unwrap()
+                .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let datei = dir.path().join("block.age");
+        std::fs::write(&datei, &alt).unwrap();
+        let kopie = super::super::einspielen(
+            &pool,
+            &datei,
+            schluessel_von(&a.identitaet),
+            super::super::Ziel::AusArchiv,
+            super::super::Akteur::Befehl,
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+
+        antrag(&pool, &a, 25).await;
+        vollziehen(&pool, a.einsatz, &s, Utc::now())
+            .await
+            .unwrap()
+            .expect("vollzogen");
+
+        let vorgemerkt: Option<String> = sqlx::query_scalar(
+            "SELECT gegenstelle FROM einsatz_abraeumen WHERE einsatz_id = ? AND art = 'spiegel'",
+        )
+        .bind(kopie.einsatz_id)
+        .fetch_optional(&pool)
+        .await
+        .unwrap()
+        .flatten();
+        assert_eq!(vorgemerkt.as_deref(), Some(super::super::GEGENSTELLE));
+        // Die Kopie geht, dann wird der alte Download erneut versucht.
+        crate::einsatz::abraeumen::alle_vorgemerkten(&pool, &crate::live::LiveHub::new()).await;
+        let e = super::super::einspielen(
+            &pool,
+            &datei,
+            schluessel_von(&a.identitaet),
+            super::super::Ziel::AusArchiv,
+            super::super::Akteur::Befehl,
+            Utc::now(),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(e, AppError::Validation(ref m) if m.contains("nicht mehr im Archiv")),
+            "{e:?}"
+        );
+    }
 }

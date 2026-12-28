@@ -5,6 +5,7 @@
 
 pub mod age_schluessel;
 pub mod ausgehend;
+pub mod basis32;
 pub mod cache_db;
 pub mod db;
 pub mod error;

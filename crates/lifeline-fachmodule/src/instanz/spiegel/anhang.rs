@@ -28,12 +28,7 @@ pub const KONTINGENT: &str = "Das Kontingent der Kopplung für Anhänge ist ersc
 /// Höchstzahl Abrufe je Paket, die nur vorab laden (ohne Anforderung).
 const VORAB_MAX: i64 = 4;
 
-/// Größter Inhalt, den ein Spiegel holt (LLH-1630): die Upload-Grenze der Anhänge
-/// (`anhang::MAX_GROESSE`, 25 MiB) mit Luft. Am Spiegel liegen alle Stücke bis zum Schluss in
-/// `spiegel_anhang_teil` und der fertige Inhalt einmal im Speicher; ohne Grenze bestimmte die
-/// Gegenseite, wie viel das ist.
-pub const INHALT_MAX: i64 = 32 * 1024 * 1024;
-
+pub use crate::einsatz::spiegel_bausteine::INHALT_MAX;
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

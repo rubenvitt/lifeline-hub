@@ -236,7 +236,7 @@ export function useLagekarteDaten({
   // (`personenEbene.ts`). Sie läuft erst, wenn die Freigaben feststehen und das Modul „Personen"
   // frei ist; ein 403 kippt danach auf „gesperrt". Der Key ist der argumentlose
   // Bestands-Accessor, dasselbe Fach wie Personenseite, Dashboard, Chat und Palette, live
-  // invalidiert vom `person`-Event (nur an Leser mit „Personen", `crates/lifeline-fachmodule/src/live/mod.rs`).
+  // invalidiert vom `person`-Event (nur an Leser mit „Personen", `crates/lifeline-einsatz/src/live/mod.rs`).
   const personenVorab = personenZugriffVon({
     istSnapshot,
     modul: PERSONEN_MODUL,

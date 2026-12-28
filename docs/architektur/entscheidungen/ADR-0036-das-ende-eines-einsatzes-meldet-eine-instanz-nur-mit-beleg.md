@@ -8,8 +8,8 @@ gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
-  - crates/lifeline-fachmodule/src/einsatz/abraeumen.rs
-  - crates/lifeline-fachmodule/src/einsatz/skelett_loeschung.rs
+  - crates/lifeline-einsatz/src/einsatz/abraeumen.rs
+  - crates/lifeline-einsatz/src/einsatz/skelett_loeschung.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-h7shm5au-loeschsignal-spiegellose-akten/design.md
   - LLH-1699 (Weg mit Ruben am 12.11.2026 abgestimmt)
@@ -41,8 +41,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/einsatz/abraeumen.rs
-verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/einsatz/skelett_loeschung.rs
+verlange 'spiegel_bausteine::vermerken_einsatz\(' crates/lifeline-einsatz/src/einsatz/abraeumen.rs
+verlange 'spiegel_bausteine::vermerken_einsatz\(' crates/lifeline-einsatz/src/einsatz/skelett_loeschung.rs
 verlange 'loeschvermerk::vermerken_einsatz\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
 verlange 'fn geloeschte_akten\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs
 verlange 'fn geloeschte_akten_uebernehmen\(' crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs

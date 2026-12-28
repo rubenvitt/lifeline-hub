@@ -7,7 +7,7 @@ ersetzt: ADR-0034
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/**
   - src/routes/instanz.rs
-  - crates/lifeline-fachmodule/src/auth/unterschrift/**
+  - crates/lifeline-einsatz/src/auth/unterschrift/**
   - crates/lifeline-fachmodule/src/public_api/einwurf/**
 herleitung:
   - docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md

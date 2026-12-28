@@ -4,30 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use utoipa::ToSchema;
 
-/// Passwort-Wert mit maskierter `Debug`-Ausgabe, damit der Klartext nicht (etwa via
-/// `{config:?}`) ins Log gelangt.
-#[derive(Clone)]
-pub struct GeheimesPasswort(pub String);
-
-impl std::str::FromStr for GeheimesPasswort {
-    type Err = std::convert::Infallible;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Ok(GeheimesPasswort(s.to_string()))
-    }
-}
-
-impl std::fmt::Debug for GeheimesPasswort {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("\"***\"")
-    }
-}
-
-impl GeheimesPasswort {
-    /// Klartext-Passwort als &str.
-    pub fn als_str(&self) -> &str {
-        &self.0
-    }
-}
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::config::GeheimesPasswort;
 
 /// Typ eines Online-Views: Vektor-Style-JSON (URL direkt an MapLibre) oder
 /// Raster-Tile-Template (`{z}/{y}/{x}`, das das Frontend in einen Raster-Style verpackt).
@@ -3073,5 +3051,18 @@ mod tests {
             .find(|a| a.get_id() == "review_zugang_code")
             .expect("Argument review_zugang_code");
         assert!(arg.is_hide_env_values_set());
+    }
+}
+
+/// OIDC-Einstellungen aus der Startkonfiguration; `OidcSettings` liegt in Fach A
+/// (`auth::oidc`), `Config` hier (LLH-2699, ADR-0204).
+impl From<&Config> for crate::auth::oidc::OidcSettings {
+    fn from(cfg: &Config) -> Self {
+        Self {
+            issuer: cfg.oidc_issuer.clone(),
+            client_id: cfg.oidc_client_id.clone(),
+            client_secret: cfg.oidc_client_secret.clone(),
+            redirect_url: cfg.oidc_redirect_url.clone(),
+        }
     }
 }

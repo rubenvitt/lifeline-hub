@@ -4,7 +4,7 @@ import XCTest
 @testable import HelferKern
 
 /// Geführte Vorsichtung (LLH-2449) gegen `src-tauri/faelle/helfer-vorsichtung.json`; der Android-Kern
-/// (`VorsichtungTest`) und der Server (`crates/lifeline-fachmodule/src/helfer/vorsichtung.rs`) prüfen dieselben Fälle.
+/// (`VorsichtungTest`) und der Server (`crates/lifeline-einsatz/src/helfer/vorsichtung.rs`) prüfen dieselben Fälle.
 final class VorsichtungTests: XCTestCase {
     struct Datei: Decodable {
         let ablauf: [Fall]

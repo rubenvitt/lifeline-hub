@@ -6,7 +6,7 @@ datum: 2026-11-23
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/melden.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
   - frontend/src/instanz/IosPushHubBand.tsx
 herleitung:
   - docs/superpowers/specs/2026-11-23-zk6c4gmb-ios-push-hub-sperre-design.md
@@ -32,7 +32,7 @@ herleitung:
 ```sh
 verlange 'ios_push_gesperrt_seit' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
 verlange 'fn sperrzeit_uebernehmen' 'crates/lifeline-fachmodule/src/instanz/melden.rs'
-verlange 'macro_rules! ios_push_hub_gesperrt_spalte' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
+verlange 'macro_rules! ios_push_hub_gesperrt_spalte' 'crates/lifeline-einsatz/src/einsatz/repo.rs'
 verlange 'pub async fn sperre_melden' 'crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs'
 ```
 

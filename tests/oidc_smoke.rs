@@ -27,7 +27,7 @@
 //!      `(oidc_issuer, oidc_subject)` — least-privilege und inaktiv: `system_rolle = keiner`,
 //!      `org_rolle = keine`, `aktiv = 0`, `passwort_hash = PASSWORT_HASH_SSO_ONLY` (kein
 //!      lokales Passwort möglich). KEIN automatisches Verlinken an ein bestehendes lokales
-//!      Konto gleichen Namens (siehe `crates/lifeline-fachmodule/src/auth/oidc/provisioning.rs`).
+//!      Konto gleichen Namens (siehe `crates/lifeline-einsatz/src/auth/oidc/provisioning.rs`).
 //! 6. Als Admin unter Benutzer das Konto „Freischalten“, bei Bedarf eine Rolle setzen.
 //! 7. Erneuter Login mit demselben PocketID-Konto → derselbe `benutzer`-Datensatz wird
 //!    wiedergefunden (kein Doppel-Insert), Session wird wie gewohnt aufgebaut.

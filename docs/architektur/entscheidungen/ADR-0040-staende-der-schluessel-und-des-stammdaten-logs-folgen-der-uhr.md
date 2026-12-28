@@ -4,7 +4,7 @@ titel: Stände der Unterschriftsschlüssel und des Stammdaten-Logs folgen der Uh
 status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/auth/unterschrift/repo.rs
+  - crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
   - crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
   - crates/lifeline-fachmodule/src/instanz/melden.rs
   - src/main.rs
@@ -33,11 +33,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'MAX\(COALESCE\(MAX\(stand\), 0\) \+ 1, \?\)' crates/lifeline-fachmodule/src/auth/unterschrift/repo.rs
-verbiete 'renew_schluessel_stand_ueber' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/auth/unterschrift/repo.rs' ':(exclude)crates/lifeline-fachmodule/src/auth/unterschrift/repo/tests.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/melden.rs'
+verlange 'MAX\(COALESCE\(MAX\(stand\), 0\) \+ 1, \?\)' crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
+verbiete 'renew_schluessel_stand_ueber' 'src/**/*.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo/tests.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/melden.rs'
 verlange 'raise_log_stand\(' src/main.rs
 verbiete 'renew_log_der_org\(' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/stammdaten/liefern/tests.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/melden.rs'
-verlange 'fremde_id = -id' crates/lifeline-fachmodule/src/auth/unterschrift/repo.rs
+verlange 'fremde_id = -id' crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
 ```
 
 ## Kontext

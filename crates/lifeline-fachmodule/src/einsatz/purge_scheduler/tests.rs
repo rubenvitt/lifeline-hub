@@ -3161,7 +3161,7 @@ async fn restore_von_vor_der_schwaerzung_wird_erneut_geschwaerzt() {
     let (dir, pfad, pool) = produktions_pool().await;
     let e = faelliger_einsatz_mit_klartext(&pool).await;
     let sicherung = dir.path().join("vorher.sqlite");
-    crate::backup::erzeuge_sicherung(&pool, &sicherung)
+    crate::backup::testhilfen::erzeuge_sicherung(&pool, &sicherung)
         .await
         .unwrap();
     assert_eq!(
@@ -3223,7 +3223,7 @@ async fn restore_von_vor_der_vormerkung_rechnet_karenz_ab_fristablauf() {
     .await
     .unwrap();
     let sicherung = dir.path().join("vor_der_vormerkung.sqlite");
-    crate::backup::erzeuge_sicherung(&pool, &sicherung)
+    crate::backup::testhilfen::erzeuge_sicherung(&pool, &sicherung)
         .await
         .unwrap();
 
@@ -3410,7 +3410,7 @@ async fn restore_von_vor_der_kategorie_vormerkung_rechnet_karenz_ab_fristablauf(
     kategorie_mit_frist(&pool, e, "personenauskunft", "2026-01-01 00:00:00").await;
     kategorie_frist_gesetzt_am(&pool, e, "personenauskunft", "2025-12-01 00:00:00").await;
     let sicherung = dir.path().join("vor_der_kategorie_vormerkung.sqlite");
-    crate::backup::erzeuge_sicherung(&pool, &sicherung)
+    crate::backup::testhilfen::erzeuge_sicherung(&pool, &sicherung)
         .await
         .unwrap();
 
@@ -3718,7 +3718,7 @@ async fn restore_von_vor_der_loeschung_wird_erneut_geloescht() {
     skelett_frist(&pool, Some(100)).await;
     tick_einmal(&pool, &LiveHub::new(), t("2026-02-01 12:00:00")).await;
     let sicherung = dir.path().join("vorher.sqlite");
-    crate::backup::erzeuge_sicherung(&pool, &sicherung)
+    crate::backup::testhilfen::erzeuge_sicherung(&pool, &sicherung)
         .await
         .unwrap();
     assert_eq!(
@@ -4305,4 +4305,82 @@ async fn vormerkung_am_rand_bringt_den_tick_nicht_in_panik() {
 async fn takt_faengt_eine_panik_ab() {
     assert!(!takt(async { panic!("Probe") }).await);
     assert!(takt(async {}).await);
+}
+
+/// Aus den Archiv-Tests in Fach A (LLH-2699): der Lauf selbst liegt hier.
+mod archiv {
+    use super::*;
+    use chrono::Duration;
+    use lifeline_einsatz::einsatz::archiv::loeschersuchen::tests::{
+        antrag, archiv_in_karenz, enthaelt, klartext, offen,
+    };
+    use lifeline_einsatz::einsatz::archiv::tests::{bloecke, einsatz, leitung, schluessel};
+
+    /// Der Purge-Lauf archiviert (Phase N); das Skelett wartet in Phase D auf den letzten Block.
+    #[tokio::test]
+    async fn purge_archiviert_und_das_skelett_wartet_auf_das_archiv() {
+        let pool = crate::db::test_pool().await;
+        let leit = leitung(&pool).await;
+        schluessel(&pool).await;
+        let id = einsatz(&pool, leit).await;
+        sqlx::query(
+            "INSERT INTO org_einstellungen (org_id, skelett_dauer_tage) VALUES (1, 1) \
+             ON CONFLICT (org_id) DO UPDATE SET skelett_dauer_tage = 1",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let live = crate::live::LiveHub::new();
+        assert!(crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, Utc::now()).await >= 1);
+        assert_eq!(bloecke(&pool, id).await.len(), 1);
+
+        let spaeter = Utc::now() + chrono::Duration::days(400);
+        crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, spaeter).await;
+        let da: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz WHERE id = ?")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(da, 1, "das Skelett bleibt, solange das Archiv gilt");
+    }
+
+    #[tokio::test]
+    async fn phase_b_wartet_auf_ein_offenes_loeschersuchen() {
+        let pool = crate::db::test_pool().await;
+        let a = archiv_in_karenz(&pool).await;
+        sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now', '-31 days') WHERE id = ?")
+            .bind(a.einsatz)
+            .execute(&pool)
+            .await
+            .unwrap();
+        // Gestellt, noch nicht fällig: Phase B schwärzt nicht, sonst behielten die Blöcke Erika.
+        let antrag = antrag(&pool, &a, 1).await;
+        let jetzt = crate::zeit::jetzt();
+        assert!(
+            !crate::einsatz::repo::schwaerze_einsatz(&pool, a.einsatz, &jetzt)
+                .await
+                .unwrap()
+        );
+        assert!(crate::einsatz::repo::faellige_purge(&pool, 30)
+            .await
+            .unwrap()
+            .is_empty());
+        // Der Lauf nach 24 Stunden: erst das Löschersuchen in der Karenz, dann Phase B.
+        let live = crate::live::LiveHub::new();
+        let spaeter = Utc::now() + Duration::hours(25);
+        crate::einsatz::purge_scheduler::tick_einmal(&pool, &live, spaeter).await;
+        assert!(!offen(&pool, antrag).await);
+        let geschwaerzt: Option<String> =
+            sqlx::query_scalar("SELECT geschwaerzt_at FROM einsatz WHERE id = ?")
+                .bind(a.einsatz)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(geschwaerzt.is_some());
+        for b in lifeline_einsatz::einsatz::archiv::loeschersuchen::tests::bloecke(&pool, a.einsatz)
+            .await
+        {
+            assert!(!enthaelt(&klartext(&b.3, &a.identitaet), b"Mustermann"));
+        }
+    }
 }

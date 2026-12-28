@@ -10,14 +10,14 @@
 //!   fällt in derselben Transaktion mit, Verweise von Einsatz-Vorlagen (LLH-1313) werden gelöst.
 //! - Fremde Organisation: 404, wie nicht vorhanden.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::schichtmodell::repo::*;
+
 use sqlx::{SqliteConnection, SqlitePool};
 
 use super::{columns, EinsatzSchichtmodell, Schichtmodell, Werte, WerteZeile};
 use crate::error::AppError;
 use crate::write_retry;
-
-const WERTE_SPALTEN: &str = "bezeichnung, typ, rhythmus_minuten, wechselzeiten, \
-     mindestdauer_minuten, vorwarnung_minuten, planungsvorlauf_minuten";
 
 const NAME_VERGEBEN: &str = "Ein Schichtmodell mit dieser Bezeichnung gibt es schon";
 
@@ -354,31 +354,6 @@ pub(crate) async fn set_einsatz_tx(
     .bind(werte.vorwarnung_minuten)
     .bind(werte.planungsvorlauf_minuten)
     .bind(benutzer_id)
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
-}
-
-/// Einsatzanlage (`einsatz::repo::anlegen_tx`): kopiert ein Modell als Vorgabe an den neuen
-/// Einsatz. Rangfolge (LLH-1313, design.md D4): das Modell der Einsatz-Vorlage (`modell_id`),
-/// sonst die Vorgabe der Organisation, sonst keins (keine erfundene Zahl). `modell_id` stammt aus
-/// einer Vorlage derselben Organisation; die Org-Bedingung bleibt trotzdem im WHERE.
-pub(crate) async fn copy_vorgabe_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    org_id: i64,
-    modell_id: Option<i64>,
-    benutzer_id: i64,
-) -> Result<(), AppError> {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO einsatz_schichtmodell (einsatz_id, {WERTE_SPALTEN}, geaendert_von_id) \
-         SELECT ?1, {WERTE_SPALTEN}, ?2 FROM schichtmodell \
-         WHERE org_id = ?3 AND (id = ?4 OR (?4 IS NULL AND ist_vorgabe = 1))"
-    )))
-    .bind(einsatz_id)
-    .bind(benutzer_id)
-    .bind(org_id)
-    .bind(modell_id)
     .execute(&mut *conn)
     .await?;
     Ok(())

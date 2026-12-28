@@ -7,7 +7,7 @@ gilt_fuer:
   - crates/lifeline-fachmodule/src/dokument/**
   - crates/lifeline-fachmodule/src/transfer.rs
   - src/app.rs
-  - crates/lifeline-fachmodule/src/auth/rate_limit.rs
+  - crates/lifeline-einsatz/src/auth/rate_limit.rs
 herleitung:
   - docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md
 ---

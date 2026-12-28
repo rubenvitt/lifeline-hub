@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::error::AppError;
+use sqlx::SqlitePool;
 
 fn t(uhr: &str) -> String {
     format!("2026-09-30 {uhr}:00")

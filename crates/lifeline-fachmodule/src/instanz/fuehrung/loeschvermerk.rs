@@ -22,42 +22,7 @@
 use crate::error::AppError;
 use sqlx::SqliteConnection;
 
-/// Hält das Ende der Kennung fest. Ein vorhandener Vermerk bekommt den neuen Zeitpunkt.
-pub async fn vermerken(
-    conn: &mut SqliteConnection,
-    kennung: &str,
-    org_id: i64,
-) -> Result<(), AppError> {
-    sqlx::query(
-        "INSERT INTO fuehrung_loeschvermerk (kennung, org_id, vermerkt_at) VALUES (?, ?, ?) \
-         ON CONFLICT (kennung) DO UPDATE SET org_id = excluded.org_id, \
-            vermerkt_at = excluded.vermerkt_at",
-    )
-    .bind(kennung)
-    .bind(org_id)
-    .bind(crate::zeit::jetzt())
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
-}
-
-/// Hält das Ende des Einsatzes fest, bevor seine Zeile gelöscht wird. Ohne Kennung (nie
-/// geliefert, keine Akte, Demo-Einsatz) entsteht kein Vermerk: Kein Gegenüber kennt ihn.
-pub async fn vermerken_einsatz(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-) -> Result<(), AppError> {
-    let kopf: Option<(Option<String>, i64)> =
-        sqlx::query_as("SELECT kennung, org_id FROM einsatz WHERE id = ?")
-            .bind(einsatz_id)
-            .fetch_optional(&mut *conn)
-            .await?;
-    if let Some((Some(kennung), org_id)) = kopf {
-        vermerken(conn, &kennung, org_id).await?;
-    }
-    Ok(())
-}
-
+pub use crate::einsatz::spiegel_bausteine::{vermerken, vermerken_einsatz};
 /// Die genannten Kennungen, deren Ende ein Vermerk belegt: Seine Org ist dieser Kopplung aktiv
 /// zugeordnet, und hier steht weder ein Einsatz noch eine Akte mit der Kennung (eine neu
 /// gelieferte Akte macht ihren alten Vermerk wirkungslos). Eine Abfrage für die ganze Liste

@@ -39,7 +39,7 @@ der Freigabe nach ADR-0113.
 ## Prüfung
 
 ```sh
-verlange 'EinsaetzeList => "einsaetze:list"' crates/lifeline-fachmodule/src/public_api/scope.rs
+verlange 'EinsaetzeList => "einsaetze:list"' crates/lifeline-einsatz/src/public_api/scope.rs
 verlange 'path = "/api/v1/organization/incidents"' crates/lifeline-fachmodule/src/public_api/einsaetze.rs
 verlange 'ScopeAnforderung::Scope\(Scope::EinsaetzeList\)' crates/lifeline-fachmodule/src/public_api/mod.rs
 verlange "status = 'aktiv' AND geloescht_at IS NULL" crates/lifeline-fachmodule/src/public_api/einsaetze.rs

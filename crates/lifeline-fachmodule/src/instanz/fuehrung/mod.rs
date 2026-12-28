@@ -94,67 +94,9 @@ impl Ord for Epoche {
     }
 }
 
-/// Die Führung im Einsatzkopf (`EinsatzAnzeige.fuehrung`): fehlt ohne Akte oder ohne Schalter.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct EinsatzFuehrung {
-    /// Diese Instanz führt den Einsatz.
-    pub fuehrend: bool,
-    /// Name der führenden Instanz.
-    pub bei: String,
-    pub epoche: i64,
-    /// Eine Notübernahme gegen diese Instanz wartet auf die Einsatzleitung.
-    pub offen: bool,
-    /// Die Kopplung zur führenden Instanz ist beendet: ein Mensch kann die Führung zurückholen
-    /// (LLH-1850, `repo::fuehrung_beendet_sql`).
-    pub beendet: bool,
-}
-
-/// Spalten der Führung am geladenen Einsatz (`einsatz::repo`, Makros `fuehrung_spalten!` und
-/// `fuehrung_joins!`). Nur Anzeige: Geschützt ist ein Einsatz, den eine andere Instanz führt, als
-/// Spiegel (LLH-1641, ADR-0018/0020).
-#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
-pub struct FuehrungSpalten {
-    /// Die Akte nennt eine andere Instanz als Führer.
-    pub fuehrung_fremd: bool,
-    pub fuehrung_epoche: Option<i64>,
-    pub fuehrung_fuehrer: Option<String>,
-    pub fuehrung_offen: bool,
-    /// Die Kopplung zur führenden Instanz ist beendet (LLH-1850).
-    pub fuehrung_beendet: bool,
-}
-
-impl FuehrungSpalten {
-    pub fn anzeige(&self) -> Option<EinsatzFuehrung> {
-        Some(EinsatzFuehrung {
-            fuehrend: !self.fuehrung_fremd,
-            bei: self.fuehrung_fuehrer.clone()?,
-            epoche: self.fuehrung_epoche?,
-            offen: self.fuehrung_offen,
-            beendet: self.fuehrung_beendet,
-        })
-    }
-}
-
-/// Ob die Führung an dieser Instanz eingeschaltet ist (`LIFELINE_FUEHRUNG`).
-pub async fn is_enabled(pool: &SqlitePool) -> Result<bool, AppError> {
-    Ok(
-        sqlx::query_scalar::<_, i64>("SELECT fuehrung_an FROM instanz_identitaet")
-            .fetch_optional(pool)
-            .await?
-            .unwrap_or(0)
-            == 1,
-    )
-}
-
-/// 404, wenn die Führung aus ist (Spec „Führung nur mit eingeschaltetem Schalter“).
-pub async fn fordere_enabled(pool: &SqlitePool) -> Result<(), AppError> {
-    if is_enabled(pool).await? {
-        Ok(())
-    } else {
-        Err(AppError::NotFound)
-    }
-}
-
+pub use crate::einsatz::spiegel_bausteine::{
+    fordere_enabled, is_enabled, EinsatzFuehrung, FuehrungSpalten,
+};
 /// Meldet nach dem Commit einen Führungswechsel an einem lokalen Einsatz: den Kopf (`einsatz`,
 /// `einsatzliste`) und einen Vollabgleich (`lagged`). Der Wechsel kann am Einsatz geschrieben haben,
 /// ohne dass der Aufrufer es erfährt: Wird ein Spiegel eigen und ist seine Nummer hier belegt,

@@ -103,6 +103,9 @@ Es gilt die Begründung des alten Alerts weiter unten, mit demselben Dismissal-G
 | #165 | #65 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/ios_push/mod.rs:95` | false positive |
 | #166 | #71 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:29` | false positive |
 
+Mit LLH-2699 (28.12.2026) zog ein Teil weiter nach `crates/lifeline-einsatz/`. Die Alerts, die
+CodeQL dafür neu anlegt, gehören nach derselben Regel hierher.
+
 **Was diesen Eintrag ungültig machen würde:** ein neuer Alert an einer Stelle, deren Code sich
 gegenüber dem alten Alert geändert hat. Dann gilt er als neuer Fund.
 
@@ -112,7 +115,7 @@ gegenüber dem alten Alert geändert hat. Dann gilt er als neuer Fund.
 
 | Alert | Query | Ort | Was geändert wurde |
 |---|---|---|---|
-| #24, #25 | `rust/cleartext-logging` | `crates/lifeline-fachmodule/src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
+| #24, #25 | `rust/cleartext-logging` | `crates/lifeline-einsatz/src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
 | #11 | `rust/uncontrolled-allocation-size` | `crates/lifeline-fachmodule/src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
 | #73 | `js/bad-tag-filter` | `frontend/src/vorlauf/vorlauf.guard.test.ts` | Der Wächter gegen Inline-Skripte suchte `<script` nur klein und hätte ein `<SCRIPT>` übersehen. Beide Muster tragen jetzt das Flag `i`; der Wächter ist damit strenger. |
 | #1 | `js/incomplete-sanitization` | `frontend/src/components/dichte.guard.test.ts` | Die Regex-Maskierung des Elementnamens kannte genau ein Metazeichen (den Punkt in `Space.Compact`). Ersetzt durch `regexMaskiert()` über die ganze Zeichenklasse. |
@@ -161,9 +164,9 @@ Am 14.12.2026 dazu, alle aus dem Umbau auf den `__Host-`-Namen unter TLS (LLH-23
 | #107 | `src/routes/auth.rs:82` | `session_cookie_fuer` setzt `.secure(secure)`. |
 | #108, #109 | `src/routes/auth.rs:1148`, `:1159` | `baue_oidc_state_cookie` und `raeume_oidc_state_cookie`, beide `.secure(secure)`. |
 | #88 | `src/routes/auth.rs:960` | Removal-Cookie von `PASSWORT_WECHSEL_COOKIE`, leerer Wert. |
-| #111, #112 | `crates/lifeline-fachmodule/src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
-| #110 | `crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
-| #147 | `crates/lifeline-fachmodule/src/auth/sitzung_cookie.rs:42` | Am 28.12.2026: `session_cookie_fuer`, aus `src/routes/auth.rs` (#107) in die Fach-Crate verschoben, setzt weiter `.secure(secure)`. Neue Datei, darum nicht im Abschnitt „Umzug in die Crates“. |
+| #111, #112 | `crates/lifeline-einsatz/src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
+| #110 | `crates/lifeline-einsatz/src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
+| #147 | `crates/lifeline-fachmodule/src/auth/sitzung_cookie.rs:42` | Am 28.12.2026: `session_cookie_fuer`, aus `src/routes/auth.rs` (#107) in die Fach-Crate verschoben (seit LLH-2699 unter `crates/lifeline-einsatz/`), setzt weiter `.secure(secure)`. Neue Datei, darum nicht im Abschnitt „Umzug in die Crates“. |
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -251,7 +254,7 @@ Kein Pfadsegment stammt aus einem Request.
 Request-Wert. CodeQL verfolgt sie bis zur CLI-Konfiguration und zählt die als „user-provided" —
 wer die Kommandozeile des Servers stellt, hat ohnehin Dateisystemzugriff.
 
-### #10 · `rust/uncontrolled-allocation-size` · `crates/lifeline-fachmodule/src/auftrag/eingabe.rs:282`
+### #10 · `rust/uncontrolled-allocation-size` · `crates/lifeline-einsatz/src/auftrag/eingabe.rs:282`
 
 `Vec::with_capacity(req.empfaenger.len())` — die Kapazität ist die Länge eines **bereits
 deserialisierten** `Vec`. Der Speicher dafür steht zum Zeitpunkt des Aufrufs längst; die
@@ -347,7 +350,7 @@ genau das gemeint:
 **Was diesen Eintrag ungültig machen würde:** ein Ergebnis, das ungeschützt in HTML landet, oder
 eine Eingabe, in der das Zeichen mehrfach vorkommen soll.
 
-### #3 · `rust/cleartext-logging` · `crates/lifeline-fachmodule/src/auth/oidc/mod.rs:423`
+### #3 · `rust/cleartext-logging` · `crates/lifeline-einsatz/src/auth/oidc/mod.rs:423`
 
 `panic!("erwartete ServiceUnavailable (Discovery-Fehler), fand {andere:?}")` in
 `unerreichbarer_idp_liefert_err_statt_panic` — ein `#[cfg(test)]`-Panic über einem
@@ -403,7 +406,7 @@ eigenen Spalten), nie als Code.
 | #67 | `crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs:114` | Request-Body in `ReportSuggestionRequest`, danach `pruefen`. |
 | #59 | `src/routes/instanz.rs:180` | Request-Body in `CodeAusstellenBody`. |
 | #58 | `crates/lifeline-fachmodule/src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
-| #61 | `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
+| #61 | `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
 | #60, #62, #63, #64 | `vorlagendokument/verteiler.rs:111`, `meldung/mod.rs:254`, `nachforderung/mod.rs:253`, `:267` | eigene JSON-Spalten der Datenbank. |
 
 Die Größe der Request-Bodys begrenzt der Body-Limit-Layer, nicht diese Zeilen.

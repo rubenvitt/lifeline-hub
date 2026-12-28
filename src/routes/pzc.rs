@@ -3,7 +3,7 @@
 //! Öffentliche Fachdaten ohne Bezug zu Org oder Person: jede angemeldete Person liest sie. Die
 //! Einstellungen „PZC-Liste“ bieten sie zur Wahl, das Transport-Paneel den Code der gültigen Liste.
 //! Wire-Felder englisch (neuer Antworttyp, Wurzel-`AGENTS.md`, „Bezeichner-Sprache“); die Dateien
-//! unter `crates/lifeline-fachmodule/src/person/pzc/listen/` behalten ihre deutschen Schlüssel.
+//! unter `crates/lifeline-einsatz/src/person/pzc/listen/` behalten ihre deutschen Schlüssel.
 
 use crate::auth::session::CurrentUser;
 use crate::error::AppError;

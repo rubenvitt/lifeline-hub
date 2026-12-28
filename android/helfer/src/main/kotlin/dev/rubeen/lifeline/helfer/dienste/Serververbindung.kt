@@ -360,10 +360,10 @@ class Serververbindung(
     }
 
     companion object {
-        /** `SESSION_COOKIE` in crates/lifeline-fachmodule/src/auth/session.rs. */
+        /** `SESSION_COOKIE` in crates/lifeline-einsatz/src/auth/session.rs. */
         const val COOKIE_NAME = "lifeline_sid"
 
-        /** `SESSION_COOKIE_TLS` in crates/lifeline-fachmodule/src/auth/session.rs: der Name unter TLS (LLH-2397). */
+        /** `SESSION_COOKIE_TLS` in crates/lifeline-einsatz/src/auth/session.rs: der Name unter TLS (LLH-2397). */
         const val COOKIE_NAME_TLS = "__Host-lifeline_sid"
 
         /**
@@ -398,7 +398,7 @@ class Serververbindung(
         /** Routen mit Geräteschlüssel (`HELFERGERAET_ROUTEN` in crates/lifeline-fachmodule/src/helfer/geraet.rs). */
         private const val GERAET_PFAD = "api/helper-devices/me"
 
-        /** Längste Stille im Live-Strom, bevor die App neu verbindet (Lebenszeichen alle 15 s, crates/lifeline-fachmodule/src/live/strom.rs). */
+        /** Längste Stille im Live-Strom, bevor die App neu verbindet (Lebenszeichen alle 15 s, crates/lifeline-einsatz/src/live/strom.rs). */
         private const val LIVE_STILLE_MS = 45_000
     }
 }

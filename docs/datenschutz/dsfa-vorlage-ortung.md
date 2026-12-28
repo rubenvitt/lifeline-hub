@@ -102,9 +102,9 @@ das Profil; nichts davon in der Gerätesicherung.
   zeigt auch die Liste „Helfer“ keins mehr (LLH-2453).
 - **Helfer-Kopplung** (Name, Qualifikationen, Ziel, Zeiten) und die aufgenommene Kraft: als Teil
   des Einsatzes, mit dessen Aufbewahrung; die Schwärzung oder Löschung des Einsatzes erfasst sie
-  (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs`, `geraet_kopplung`).
+  (`crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs`, `geraet_kopplung`).
 - **Löschersuchen einer Person:** Es erfasst die Helfer-Kopplung über die Kraft, die die
-  Einsatzverwaltung ihr zugeordnet hat (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_person.rs`). Eine Kopplung
+  Einsatzverwaltung ihr zugeordnet hat (`crates/lifeline-einsatz/src/einsatz/schwaerzung_person.rs`). Eine Kopplung
   **ohne zugeordnete Kraft** (nie bestätigt, abgelehnt oder bestätigt ohne Kraft) ist kein Ziel
   eines Löschersuchens: Im Einsatz gibt es dann keine Person, die man auswählen könnte. Ihr
   Telefon fällt mit dem Ende der Kopplung, Name und Qualifikationen mit der Schwärzung des

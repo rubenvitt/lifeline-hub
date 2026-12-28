@@ -697,31 +697,8 @@ pub async fn verwahren(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<b
 /// Grund einer Führung, die der Widerruf einer Kopplung zurückholt.
 const GRUND_WIDERRUF: &str = "Kopplung widerrufen";
 
-/// SQL-Ausdruck „Führung beendet“ über die Akte mit dem Alias `ef` (LLH-1850, Change
-/// `cdel60wv-fuehrung-rueckholen-nach-widerruf`, D2): Der Einsatz liegt hier als Spiegel, und
-/// zwar über eine widerrufene Zuordnung einer Standardkopplung zu der Instanz, die die Akte als
-/// Führer nennt; eine geltende Zuordnung der Org zu ihr gibt es nicht. So bleibt ein Spiegel
-/// stehen, wenn der Widerruf bei ausgeschaltetem Schalter kam (LLH-1704); ein Mensch holt ihn
-/// zurück ([`zurueckholen`]). An die Zuordnung des Spiegels gebunden, damit eine alte, fremde
-/// Kopplung zum Führer nicht zählt, wenn der Einsatz über einen Hub kommt (Review LLH-1850). Den
-/// Verweis lässt `spiegel::fuehrung::richte_aus` dafür stehen. Der Einsatzkopf (`einsatz::repo`,
-/// `fuehrung_spalten!`) und [`find_fuehrung_beendet`] lesen denselben Ausdruck. Eine unbekannte
-/// Art zählt nicht (wie `KopplungZeile::art`: vor Ort).
-macro_rules! fuehrung_beendet_sql {
-    () => {
-        "(ef.fuehrer_kennung <> (SELECT kennung FROM instanz_identitaet) \
-          AND EXISTS (SELECT 1 FROM einsatz_spiegel bsp \
-              JOIN instanz_kopplung_org bo ON bo.id = bsp.kopplung_org_id \
-              JOIN instanz_kopplung bk ON bk.id = bo.kopplung_id \
-              WHERE bsp.einsatz_id = ef.einsatz_id AND bk.gegenueber_kennung = ef.fuehrer_kennung \
-              AND bo.widerrufen_at IS NOT NULL AND bk.art = 'standard') \
-          AND NOT EXISTS (SELECT 1 FROM instanz_kopplung_org bo \
-              JOIN instanz_kopplung bk ON bk.id = bo.kopplung_id \
-              WHERE bo.org_id = ef.org_id AND bk.gegenueber_kennung = ef.fuehrer_kennung \
-              AND bo.widerrufen_at IS NULL))"
-    };
-}
-pub(crate) use fuehrung_beendet_sql;
+/// SQL-Ausdruck „Führung beendet“: liegt bei den Spalten des Einsatzkopfs in Fach A (LLH-2699).
+pub(crate) use crate::einsatz::spiegel_bausteine::fuehrung_beendet_sql;
 
 /// Die beendete Kopplung zur Führung einer Akte ([`fuehrung_beendet_sql`]).
 #[derive(Debug, Clone, PartialEq, Eq)]

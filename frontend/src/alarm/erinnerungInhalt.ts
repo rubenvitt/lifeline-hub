@@ -9,7 +9,7 @@ import { INHALT_FRIST_MS } from './meldungInhalt';
  * Erinnerung erreicht ihre Empfänger“, design.md D6 in `openspec/changes/archive/2026-11-15-zu9ptja2-alarmzone/`).
  *
  * Der Titel ist ein Scrub-Wert: der Server nennt ihn weder im Live-Ereignis noch im Text der
- * Benachrichtigung (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`). Einen Einzelabruf gibt es nicht; der Client
+ * Benachrichtigung (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`). Einen Einzelabruf gibt es nicht; der Client
  * nimmt ihn aus der Liste der offenen Erinnerungen, unter demselben Key wie Erinnerungsseite und
  * Überblick (`einsatzKeys.erinnerungenPhase(id, 'offen')`). Ein gefüllter Cache antwortet sofort.
  * Den Empfänger lässt der Server nur zu, wenn er das Modul lesen darf. Wie beim Inhalt einer
