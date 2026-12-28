@@ -18,6 +18,7 @@ import {
   SeitenStandVeraltet,
   ursacheText,
 } from './SeitenZustand';
+import { NachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
 
 describe('SeitenSkeleton', () => {
   it('meldet sich als beschäftigt und rendert Skelettbalken statt eines Lade-Textes', () => {
@@ -91,6 +92,24 @@ describe('SeitenFehler', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
 
+    expect(wiederholen).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt nach einer Schwärzung den neutralen Zustand statt des Fehlers (LLH-2675)', async () => {
+    const wiederholen = vi.fn();
+    const { container } = renderMitProviders(
+      <SeitenFehler
+        text="Person konnte nicht geladen werden"
+        ursache={new NachSchwaerzungGeleert()}
+        onWiederholen={wiederholen}
+      />,
+    );
+
+    expect(screen.getByText('Stand nach einer Schwärzung geleert')).toBeInTheDocument();
+    expect(screen.queryByText('Person konnte nicht geladen werden')).not.toBeInTheDocument();
+    expect(container.querySelector('.ant-alert-info')).not.toBeNull();
+    expect(container.querySelector('.ant-alert-error')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
     expect(wiederholen).toHaveBeenCalledTimes(1);
   });
 

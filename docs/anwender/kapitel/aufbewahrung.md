@@ -385,6 +385,9 @@ darunter bleiben. Daher lautet der Vorschlag für die Personenauskunft 0 Tage.
 - **Einsatz:** Alle personenbezogenen Angaben des Einsatzes werden geschwärzt; das
   Einsatztagebuch bleibt im Wortlaut.
 - Das Aktenzeichen bleibt im Einsatztagebuch stehen und darf deshalb keinen Namen enthalten.
+- Wer beim Vollzug eine Person oder eine Druckansicht des Einsatzes offen hat, sieht ihren Inhalt
+  sofort verschwinden; dort steht dann „Stand nach einer Schwärzung geleert“. Neu geladen wird
+  erst mit „Erneut abrufen“, und erst dann steht ein Zugriff im Zugriffsprotokoll der Betroffenen.
 - Möglich ist ein Löschersuchen nur an einem abgeschlossenen, noch nicht geschwärzten Einsatz.
   Ausnahme ist ein archivierter Einsatz nach der Karenz: Er ist schon geschwärzt, ein
   Löschersuchen für den ganzen Einsatz löscht sein Archiv, eines für eine Person schwärzt sie in
