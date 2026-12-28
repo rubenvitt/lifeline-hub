@@ -29,7 +29,7 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   der `Datensicht`, Strg/⌘+↵ der Sprungpalette) nimmt `imAnderenFenster`; ohne anderes Fenster
   entsteht ein neues. Das Ortsfeld wählt über `ortWahl.ts` auf der Karte nebenan.
 - **Die Wand ist nie Ziel** (LLH-2730): `zuletztBedient` überspringt Fenster auf
-  `/einsaetze/<id>/wand` (`istWand` in `kanal.ts`, wie `istZuletztBedient` aus LLH-2728).
+  `/einsaetze/<id>/wand` (`istWandPfad` aus `routing/deeplinks`, wie `istZuletztBedient`).
 - **Entwürfe bleiben am Fenster.** Kein Abgleich halber Eingaben über den Kanal.
 - **Ein Alarm klingt einmal je Arbeitsplatz** (LLH-2728, `alarm/arbeitsplatzAlarm.ts`), in beiden
   Rahmen: Wer `spieleAlarmTon` für einen Anlass ruft, gibt dessen Schlüssel mit

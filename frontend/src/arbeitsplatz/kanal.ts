@@ -19,6 +19,7 @@
  */
 
 import { neueClientId } from '../offline/clientId';
+import { istWandPfad } from '../routing/deeplinks';
 
 const PRAEFIX = 'lfh-arbeitsplatz:';
 
@@ -191,15 +192,6 @@ function bereinigterAuftrag(
 }
 
 /**
- * Die Wand (LLH-2730, `/einsaetze/<id>/wand`) zeigt weder Alarmzeile noch spielt sie Ton: Ein Klick
- * auf den Fernseher darf beides nicht an sich ziehen. Wer zuerst nach LLH-2730 merged, nimmt hier
- * `istWandPfad` aus `routing/deeplinks.ts`.
- */
-export function istWand(pfad: string): boolean {
-  return /^\/einsaetze\/\d+\/wand(?:\/|$)/.test(pfad);
-}
-
-/**
  * Ist dieses Fenster das zuletzt bediente (LLH-2728)? Gezählt werden die anderen Fenster im Einsatz
  * `einsatzId`, ohne Angabe alle, nie die Wand. Gleich spät gewinnt die kleinere Kennung: So
  * entscheiden zwei Fenster, die noch niemand bedient hat, beide gleich.
@@ -211,7 +203,8 @@ export function istZuletztBedient(
 ): boolean {
   for (const [id, stand] of andere) {
     if (einsatzId !== undefined && stand.einsatzId !== einsatzId) continue;
-    if (istWand(stand.pfad)) continue;
+    // Die Wand zeigt weder Alarmzeile noch spielt sie Ton: ein Klick dort zieht nichts an sich.
+    if (istWandPfad(stand.pfad)) continue;
     if (stand.bedientAm > eigen.bedientAm) return false;
     if (stand.bedientAm === eigen.bedientAm && id < eigen.fensterId) return false;
   }

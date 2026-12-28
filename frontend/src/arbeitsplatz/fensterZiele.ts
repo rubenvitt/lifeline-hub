@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useArbeitsplatz } from './ArbeitsplatzProvider';
-import { istWand, type FensterStand } from './kanal';
+import type { FensterStand } from './kanal';
+import { istWandPfad } from '../routing/deeplinks';
 
 /**
  * Zeigen und Öffnen im anderen Fenster (LLH-2729, Teil 3 des Epics LLH-2726).
@@ -92,7 +93,7 @@ function zuletztBedient(
   let ziel: string | null = null;
   let am = -Infinity;
   for (const [id, stand] of andere) {
-    if (!stand.sichtbar || istWand(stand.pfad) || !passt(stand)) continue;
+    if (!stand.sichtbar || istWandPfad(stand.pfad) || !passt(stand)) continue;
     if (stand.bedientAm > am) {
       ziel = id;
       am = stand.bedientAm;
