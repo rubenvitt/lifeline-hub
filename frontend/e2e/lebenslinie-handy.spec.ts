@@ -458,15 +458,25 @@ test.describe('mit dem Finger', () => {
       const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
       const quittung = page.getByRole('status', { name: 'Quittung' });
       const eingetragen = /Rückmeldung Rettungsstaffel 83-3 eingetragen/;
+      // Eben geöffnet nimmt das Formular noch nichts an. Gefragt wird es ohne Text und mit dem Kürzel: Die
+      // Taste nähme nach einem Druck selbst kurz keinen zweiten an.
+      const openAnnehmend = async () => {
+        await open(page, s, `?rueckmeldung=${meldender}`);
+        await wortlaut.fill('');
+        await expect(async () => {
+          await wortlaut.press('Control+Enter');
+          await expect(fussVon(page)).toContainText('Text fehlt', { timeout: 500 });
+        }).toPass();
+      };
 
-      await open(page, s, `?rueckmeldung=${meldender}`);
+      await openAnnehmend();
       await wortlaut.tap();
       await wortlaut.fill('Lage ruhig');
       await hauptVon(page).tap();
       await expect(quittung).toContainText(eingetragen);
 
       // Liegt der Zeiger lange auf, rückt so lange nichts.
-      await open(page, s, `?rueckmeldung=${meldender}`);
+      await openAnnehmend();
       await wortlaut.fill('Lage weiter ruhig');
       const vorher = await kasten(hauptVon(page));
       await page.mouse.move(vorher.x + vorher.width / 2, vorher.y + 4);
