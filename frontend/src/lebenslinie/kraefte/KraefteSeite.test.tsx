@@ -397,6 +397,20 @@ describe('Eine Abfrage hängt', () => {
     expect(document.querySelector('.ll-kraefte-tafel')).not.toHaveAttribute('aria-busy', 'true');
   });
 
+  it.each([
+    ['hängen', nie],
+    ['scheitern', () => Promise.reject(new ApiError(500, 'weg'))],
+  ])(
+    'Rückmeldungen %s: „Rückmeldung eintragen“ steht mit der Akte da, statt nachzuspringen',
+    async (_, antwort) => {
+      vi.mocked(holeRueckmeldungen).mockImplementation(antwort);
+      renderSeite('kraefteuebersicht?einheit=1');
+      const san = await screen.findByRole('complementary', { name: 'San-Zug' }, { timeout: 4000 });
+      await userEvent.click(within(san).getByRole('button', { name: 'Rückmeldung eintragen' }));
+      expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?rueckmeldung=1');
+    },
+  );
+
   it('hält den Platz für Offenes frei und schließt ihn, wenn am Ende nichts offen ist', async () => {
     let antworte = () => {};
     vi.mocked(listeNachforderungen).mockReturnValue(new Promise((r) => (antworte = () => r([]))));

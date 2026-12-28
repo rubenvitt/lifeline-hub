@@ -505,12 +505,10 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     : darfErfassungBeantragen(einsatz, 'meldungen')
       ? undefined
       : einsatzRechteGrund(einsatz, 'meldungen', 'record');
+  // Hängt nicht an der Liste der Rückmeldungen: Das Formular braucht sie nicht, und die Taste spränge
+  // sonst nach oder fehlte ohne Netz ganz.
   const isRueckmeldungOffen =
-    gewaehlt !== null &&
-    zielwahlVon === null &&
-    offene !== undefined &&
-    lage.rueckmeldungZustand === 'daten' &&
-    !rueckmeldungGrund;
+    gewaehlt !== null && zielwahlVon === null && offene !== undefined && !rueckmeldungGrund;
 
   const hasAkteHaupttaste =
     isRueckmeldungOffen ||
