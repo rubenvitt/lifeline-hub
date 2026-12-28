@@ -25,7 +25,7 @@ mlkit-barcode = "17.3.0"
 work = "2.12.0"
 # Gemeinsamer Updater (android/aktualisierung, LLH-2373): IntentCompat, ContextCompat, `edit`.
 # Untergrenze; Gradle hebt auf die Version, die activity-compose und Compose verlangen.
-core-ktx = "1.16.0"
+core-ktx = "1.20.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
