@@ -141,6 +141,25 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     return () => mql.removeEventListener('change', aktualisiere);
   }, []);
 
+  // Licht, Hand und Helligkeit gelten für alle Fenster des Arbeitsplatzes (LLH-2727, Ruben
+  // 28.12.2026). Die Wahl steht schon im Speicher des Servers; das `storage`-Ereignis meldet sie
+  // jedem anderen offenen Fenster desselben Origins. Gelesen wird der Speicher, nicht der Wert des
+  // Ereignisses: Nacht und Theme hängen zusammen. Kein Kanal nötig, auch nicht vor der Anmeldung.
+  // Die Warnsperre bleibt je Fenster, sie ist kein Speicher.
+  useEffect(() => {
+    const beiAenderung = (e: StorageEvent) => {
+      const alle = e.key === null;
+      if (alle || e.key === SPEICHER_SCHLUESSEL || e.key === NACHT_SCHLUESSEL) {
+        setModusState(gespeicherterModus());
+        setNachtState(gespeicherteNacht());
+      }
+      if (alle || e.key === DICHTE_SCHLUESSEL) setDichteState(gespeicherteDichte());
+      if (alle || e.key === HELLIGKEIT_SCHLUESSEL) setHelligkeitState(gespeicherteHelligkeit());
+    };
+    window.addEventListener('storage', beiAenderung);
+    return () => window.removeEventListener('storage', beiAenderung);
+  }, []);
+
   const setModus = useCallback((m: ThemeModus) => {
     // Erst der State: Scheitert das Speichern, gilt die Wahl bis zum Neuladen (LFH-942).
     setModusState(m);
