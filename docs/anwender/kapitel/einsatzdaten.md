@@ -135,7 +135,12 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 In einem laufenden Einsatz mit der Einsatzart „Übung“ und mit dem Recht „Übung leiten“
 (mitgeliefert: die Einsatzverwaltung):
 
-1. Im Paneel „Übung“ „Übung vorbereiten“ wählen. Das Paneel zeigt „Vorbereitet“.
+1. Im Paneel „Übung“ nach Bedarf unter „Drehbuch“ ein Drehbuch wählen und jeder Rolle unter
+   „Zuordnung“ eine UHS oder Einheit des Einsatzes zuordnen; die Leitstelle spielt die Regie.
+   Gleicht der Name einer Stelle dem Vorschlag oder der Rolle, ist sie vorgewählt.
+   „Übung vorbereiten“ wählen (mit gewähltem Drehbuch geht auch „Ohne Drehbuch vorbereiten“).
+   Das Paneel zeigt „Vorbereitet“, dazu Drehbuch und Zuordnung; solange die Übung vorbereitet
+   ist, ändert „Zuordnung ändern“ sie.
 2. „Starten“ wählen. Die Übungszeit läuft ab T+0:00; das Band „ÜBUNG“ zeigt sie allen im Einsatz.
 3. „Anhalten“ hält die Übungszeit an, „Fortsetzen“ lässt sie weiterlaufen.
 4. Um vorzuspulen, unter „Springen auf“ Stunden und Minuten eintragen und „Springen“ wählen. Die
@@ -275,7 +280,9 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Ort suchen“, nie beim Tippen. Für alle Nutzer zusammen geht höchstens eine Anfrage je Sekunde
   hinaus; ist die Suche gerade belegt, steht „Adresssuche ausgelastet“ am Feld, und „Erneut
   suchen“ versucht es wieder. „Adresssuche nicht erreichbar“ heißt, der Geocoder antwortet
-  nicht.
+  nicht. Läuft der Server bewusst ohne Internet und hat die Organisation keinen eigenen Geocoder,
+  sucht die App nur in den Offline-Karten; ohne Treffer steht dann „Keine Adresse zu „…“ in den
+  Offline-Karten“.
 - An den Geocoder gehen nur der Suchtext und ein grober Ausschnitt um den Einsatzort, keine
   weiteren Einsatzdaten. Die Suche in den Offline-Karten bleibt auf dem Server.
 - Den Ortsnamen unter der Koordinate nimmt die App aus derselben Offline-Karte, wenn dort eine

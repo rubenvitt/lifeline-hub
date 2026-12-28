@@ -17,7 +17,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   updateExterneStelle,
   fetchExterneStellen,
@@ -296,7 +296,7 @@ export default function ExterneStellenTab() {
       }
     >
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {stellenQuery.isError || angehaltenOhneStand(stellenQuery) ? (
+      {isNichtGeladen(stellenQuery) ? (
         <SeitenFehler
           text="Externe Stellen konnten nicht geladen werden"
           ursache={stellenQuery.error}

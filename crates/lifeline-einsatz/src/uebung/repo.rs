@@ -5,6 +5,8 @@
 use chrono::{DateTime, Utc};
 use sqlx::SqliteConnection;
 
+use super::besetzung::RollenZuordnung;
+use super::drehbuch::Drehbuch;
 use super::{
     format_ms, parse_ms, uebungszeit_ms, UebungAnzeige, UebungEnde, UebungZustand, Uebungseinsatz,
 };
@@ -139,11 +141,14 @@ async fn transition(
     })
 }
 
-/// Legt eine Übung im Zustand `vorbereitet` an; 409, wenn schon eine offen ist.
+/// Legt eine Übung im Zustand `vorbereitet` an; 409, wenn schon eine offen ist. Mit Drehbuch
+/// (LLH-2716) legt sie dessen Abschrift samt Rollen und Einlagen ab und prüft die Zuordnung der
+/// Rollen zu den Stellen des Einsatzes (422).
 pub async fn vorbereiten(
     conn: &mut SqliteConnection,
     uebungseinsatz: &Uebungseinsatz,
     benutzer_id: Option<i64>,
+    drehbuch: Option<(&Drehbuch, &[RollenZuordnung])>,
 ) -> Result<UebungAnzeige, AppError> {
     let einsatz_id = uebungseinsatz.einsatz_id();
     if load_open_row(conn, einsatz_id).await?.is_some() {
@@ -158,6 +163,9 @@ pub async fn vorbereiten(
     .bind(benutzer_id)
     .fetch_one(&mut *conn)
     .await?;
+    if let Some((drehbuch, zuordnung)) = drehbuch {
+        super::besetzung::ablegen(conn, uebungseinsatz, id, drehbuch, zuordnung).await?;
+    }
     Ok(UebungAnzeige {
         id,
         state: UebungZustand::Vorbereitet,

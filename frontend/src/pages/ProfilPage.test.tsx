@@ -141,19 +141,18 @@ describe('ProfilPage — Kopfdaten (LFH-345)', () => {
     expect(await screen.findByText('Sicherheit')).toBeInTheDocument();
   });
 
-  it('trägt Darstellung, Bediendichte und Helligkeit vor der Zeitdarstellung (LLH-1730)', async () => {
+  it('trägt Licht, Hand und Helligkeit vor der Zeitdarstellung (LLH-1730)', async () => {
     setup();
     const titel = await screen.findByRole('heading', { name: 'Darstellung auf diesem Gerät' });
     const paneel = titel.closest('section') ?? titel.parentElement!.parentElement!;
-    const gruppe = within(paneel).getByRole('group', { name: 'Anzeige' });
+    const gruppe = within(paneel).getByRole('group', { name: 'Umstände' });
     // Der aktive Wert ist ausgewählt (Vorgabe ohne gespeicherte Wahl: Helligkeit 100 %).
     expect(
-      within(within(gruppe).getByRole('radiogroup', { name: 'Helligkeit in %' })).getByRole(
-        'radio',
-        { name: '100 %' },
-      ),
+      within(within(gruppe).getByRole('radiogroup', { name: 'Helligkeit' })).getByRole('radio', {
+        name: '100 %',
+      }),
     ).toBeChecked();
-    for (const name of ['Darstellung', 'Bediendichte']) {
+    for (const name of ['Licht', 'Hand']) {
       expect(within(gruppe).getByRole('radiogroup', { name })).toBeInTheDocument();
     }
     const zeit = within(paneel).getByRole('radiogroup', {

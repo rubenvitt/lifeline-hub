@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Input, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,7 +87,7 @@ export default function HelferAlarmDialog({ einsatzId, offen, onSchliessen }: Pr
           Die Geräte der gewählten Gruppen klingeln. „Komme“ und „Komme in X min“ melden das Gerät
           unbestätigt am Einsatz an.
         </Textstufe>
-        {erreichbarQ.isError ? (
+        {isNichtGeladen(erreichbarQ) ? (
           <SeitenFehler
             text="Gruppen nicht ladbar"
             ursache={erreichbarQ.error}

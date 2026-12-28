@@ -15,6 +15,7 @@ use printpdf::{
     PdfPage, PdfSaveOptions, Point, Pt, RawImage, TextItem, XObject, XObjectId, XObjectTransform,
 };
 
+use super::darstellung::{self, BlockArt, Lauf};
 use super::zustand::QuelleArt;
 
 /// Höchstzahl Seiten eines Faxes (nur Fax, Freigabe vom 25.11.2026).
@@ -38,7 +39,10 @@ pub struct PdfVorlage<'a> {
     /// Empfänger, etwa „Leitstelle Nord (Fax +49…)“.
     pub an: &'a str,
     pub einsatz: &'a str,
-    /// Der Schnappschuss-Text, wie er als Mailtext geht.
+    /// Woher der Schnappschuss kommt: Lagebericht und Befehl sind Markdown und werden gesetzt
+    /// (LLH-2736), die Nachforderung steht Zeile für Zeile.
+    pub quelle: QuelleArt,
+    /// Der Schnappschuss-Text samt Fuß.
     pub inhalt: &'a str,
     /// PNG-Anlagen der Freigabe (Dateiname, Bytes).
     pub anlagen: &'a [(String, Vec<u8>)],
@@ -82,6 +86,8 @@ const UNTEN: f32 = RAND + 8.0 * MM;
 const FUSS_Y: f32 = 12.0 * MM;
 const TEXT_PT: f32 = 10.5;
 const ZEILE: f32 = 1.3;
+/// Einzug je Listen- oder Zitatstufe; zugleich der Platz der Listenmarke vor dem Text.
+const STUFE: f32 = 6.0 * MM;
 
 /// Eine Schrift mit ihren Breiten.
 struct Schrift {
@@ -174,6 +180,49 @@ impl<'s> Satz<'s> {
             },
             Op::EndTextSection,
         ]);
+    }
+
+    /// Eine Zeile aus Läufen in einem Textabschnitt: jeder Lauf in seiner Schrift, der Cursor
+    /// rückt von selbst weiter.
+    fn laeufe_an(&mut self, x: f32, y: f32, laeufe: &[Lauf], groesse: f32) {
+        let mut ops = vec![
+            Op::StartTextSection,
+            Op::SetTextCursor {
+                pos: Point { x: Pt(x), y: Pt(y) },
+            },
+        ];
+        for l in laeufe.iter().filter(|l| !l.text.is_empty()) {
+            let schrift = if l.fett { self.fett } else { self.normal };
+            ops.push(Op::SetFont {
+                font: PdfFontHandle::External(schrift.id.clone()),
+                size: Pt(groesse),
+            });
+            ops.push(Op::ShowText {
+                items: vec![TextItem::Text(l.text.clone())],
+            });
+        }
+        ops.push(Op::EndTextSection);
+        self.ops().extend(ops);
+    }
+
+    /// Bricht auf eine neue Seite um, wenn weniger als `hoehe` bis zum Satzspiegelende bleibt.
+    fn platz_fuer(&mut self, hoehe: f32) {
+        if self.y - hoehe < UNTEN {
+            self.neue_seite(A4_KURZ, A4_LANG);
+        }
+    }
+
+    /// Eine Zeile aus Läufen ab `x`, davor optional die Marke eines Listenpunkts bei `x_marke`.
+    fn zeile_laeufe(&mut self, x: f32, laeufe: &[Lauf], groesse: f32, marke: Option<(f32, &str)>) {
+        let hoehe = groesse * ZEILE;
+        self.platz_fuer(hoehe);
+        self.y -= hoehe;
+        if let Some((x_marke, m)) = marke {
+            self.text_an(x_marke, self.y, m, false, groesse);
+        }
+        if laeufe.iter().any(|l| !l.text.is_empty()) {
+            self.laeufe_an(x, self.y, laeufe, groesse);
+        }
     }
 
     /// Eine Zeile am linken Rand; bricht vorher auf eine neue Seite um, wenn sie nicht mehr passt.
@@ -271,6 +320,174 @@ fn umbrechen(schrift: &Schrift, text: &str, groesse: f32, max: f32) -> Vec<Strin
     zeilen
 }
 
+/// Ein Wort aus Läufen (`Keller**voll**` ist ein Wort in zwei Schriften).
+type Wort = Vec<Lauf>;
+
+/// Bricht eine Zeile aus Läufen an Wortgrenzen in Zeilen höchstens `max` pt breit; ein Wort
+/// breiter als die Zeile bricht hart um. Zeichen außerhalb der Schrift werden vorher ersetzt.
+fn umbrechen_laeufe(
+    normal: &Schrift,
+    fett: &Schrift,
+    laeufe: &[Lauf],
+    groesse: f32,
+    max: f32,
+) -> Vec<Vec<Lauf>> {
+    let schrift = |f: bool| if f { fett } else { normal };
+    let breite = |w: &[Lauf]| -> f32 {
+        w.iter()
+            .map(|l| schrift(l.fett).breite(&l.text, groesse))
+            .sum()
+    };
+    let anhaengen = |w: &mut Wort, c: char, f: bool| match w.last_mut() {
+        Some(l) if l.fett == f => l.text.push(c),
+        _ => w.push(Lauf {
+            text: c.to_string(),
+            fett: f,
+        }),
+    };
+
+    // In Wörter zerlegen; Leerzeichen trennen, Schriftwechsel nicht.
+    let mut woerter: Vec<Wort> = Vec::new();
+    let mut wort: Wort = Vec::new();
+    for l in laeufe {
+        for c in schrift(l.fett).saeubern(&l.text).chars() {
+            if c == ' ' {
+                if !wort.is_empty() {
+                    woerter.push(std::mem::take(&mut wort));
+                }
+            } else {
+                anhaengen(&mut wort, c, l.fett);
+            }
+        }
+    }
+    if !wort.is_empty() {
+        woerter.push(wort);
+    }
+
+    let leer = normal.breite(" ", groesse);
+    let mut zeilen: Vec<Vec<Wort>> = Vec::new();
+    let mut aktuell: Vec<Wort> = Vec::new();
+    let mut b_aktuell = 0.0_f32;
+    for w in woerter {
+        let b = breite(&w);
+        let mit = if aktuell.is_empty() {
+            b
+        } else {
+            b_aktuell + leer + b
+        };
+        if mit <= max {
+            aktuell.push(w);
+            b_aktuell = mit;
+            continue;
+        }
+        if !aktuell.is_empty() {
+            zeilen.push(std::mem::take(&mut aktuell));
+        }
+        if b <= max {
+            aktuell.push(w);
+            b_aktuell = b;
+            continue;
+        }
+        // Das Wort allein passt nicht: Zeichen für Zeichen teilen.
+        let mut stueck: Wort = Vec::new();
+        for l in &w {
+            for c in l.text.chars() {
+                let mut neu = stueck.clone();
+                anhaengen(&mut neu, c, l.fett);
+                if !stueck.is_empty() && breite(&neu) > max {
+                    zeilen.push(vec![std::mem::take(&mut stueck)]);
+                    anhaengen(&mut stueck, c, l.fett);
+                } else {
+                    stueck = neu;
+                }
+            }
+        }
+        b_aktuell = breite(&stueck);
+        aktuell.push(stueck);
+    }
+    zeilen.push(aktuell);
+
+    // Wörter wieder zu Läufen, das Leerzeichen in der Schrift des Worts davor.
+    zeilen
+        .into_iter()
+        .map(|ws| {
+            let mut z: Vec<Lauf> = Vec::new();
+            for (i, w) in ws.into_iter().enumerate() {
+                if i > 0 {
+                    if let Some(l) = z.last_mut() {
+                        l.text.push(' ');
+                    }
+                }
+                for l in w {
+                    match z.last_mut() {
+                        Some(v) if v.fett == l.fett => v.text.push_str(&l.text),
+                        _ => z.push(l),
+                    }
+                }
+            }
+            z
+        })
+        .collect()
+}
+
+/// Setzt Lagebericht oder Befehl aus den Blöcken von [`darstellung::bloecke`] (LLH-2736):
+/// Überschriften fett und größer, Listen mit Marke und hängendem Text, Tabellenzeilen mit fettem
+/// Kopf, Trennlinie als Linie, der Fuß als reiner Text. Nur Schwarz, keine Fläche (Fax).
+fn setze_markdown(satz: &mut Satz<'_>, inhalt: &str) {
+    let mut vorher: Option<BlockArt> = None;
+    for b in darstellung::bloecke(inhalt) {
+        let groesse = match b.art {
+            BlockArt::Ueberschrift(1) => 14.0,
+            BlockArt::Ueberschrift(2) => 12.0,
+            BlockArt::Ueberschrift(_) => 11.0,
+            _ => TEXT_PT,
+        };
+        let davor = match (&vorher, &b.art) {
+            (None, _) => 0.0,
+            (_, BlockArt::Ueberschrift(1)) => 12.0,
+            (_, BlockArt::Ueberschrift(_)) => 9.0,
+            (Some(BlockArt::Ueberschrift(_)), _) => 3.0,
+            (Some(BlockArt::Punkt { .. } | BlockArt::Absatz { .. }), BlockArt::Punkt { .. }) => 2.0,
+            (Some(BlockArt::Punkt { .. }), BlockArt::Absatz { einzug }) if *einzug > 0 => 2.0,
+            (Some(BlockArt::Tabellenzeile), BlockArt::Tabellenzeile) => 1.0,
+            (_, BlockArt::Fuss) => 12.0,
+            _ => 6.0,
+        };
+        satz.abstand(davor);
+        let breite = satz.seitenbreite() - 2.0 * RAND;
+        match &b.art {
+            BlockArt::Linie => {
+                satz.platz_fuer(8.0);
+                satz.abstand(4.0);
+                satz.linie();
+                satz.abstand(4.0);
+            }
+            art => {
+                // Eine Überschrift bleibt mit zwei Zeilen danach zusammen.
+                if matches!(art, BlockArt::Ueberschrift(_)) {
+                    satz.platz_fuer(groesse * ZEILE + 3.0 + 2.0 * TEXT_PT * ZEILE);
+                }
+                let (x, marke) = match art {
+                    BlockArt::Absatz { einzug } => (RAND + *einzug as f32 * STUFE, None),
+                    BlockArt::Punkt { einzug, marke } => {
+                        let x_marke = RAND + *einzug as f32 * STUFE;
+                        (x_marke + STUFE, Some((x_marke, marke.as_str())))
+                    }
+                    _ => (RAND, None),
+                };
+                let max = breite - (x - RAND);
+                let mut marke = marke;
+                for zeile in &b.zeilen {
+                    for z in umbrechen_laeufe(satz.normal, satz.fett, zeile, groesse, max) {
+                        satz.zeile_laeufe(x, &z, groesse, marke.take());
+                    }
+                }
+            }
+        }
+        vorher = Some(b.art);
+    }
+}
+
 /// Baut das PDF. Gleiche Vorlage, gleiche Bytes.
 pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     let normal = Schrift::laden(ARCHIVO_REGULAR, "F1")?;
@@ -315,9 +532,13 @@ pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     satz.linie();
     satz.abstand(8.0);
 
-    // Text: jede Zeile des Schnappschusses ein Absatz, Leerzeilen bleiben.
-    for z in v.inhalt.lines() {
-        satz.absatz(z, false, TEXT_PT);
+    if darstellung::ist_markdown(v.quelle) {
+        setze_markdown(&mut satz, v.inhalt);
+    } else {
+        // Reiner Text: jede Zeile des Schnappschusses ein Absatz, Leerzeilen bleiben.
+        for z in v.inhalt.lines() {
+            satz.absatz(z, false, TEXT_PT);
+        }
     }
 
     // Anlagen: je eine Seite, quer bei breiten Bildern.
@@ -414,6 +635,7 @@ pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
 
     let mut h = DefaultHasher::new();
     (v.absender, v.betreff, v.an, v.einsatz, v.inhalt, v.uebung).hash(&mut h);
+    v.quelle.as_str().hash(&mut h);
     v.erzeugt_at.timestamp().hash(&mut h);
     for (name, b) in v.anlagen {
         (name, b).hash(&mut h);
@@ -481,6 +703,7 @@ mod tests {
             betreff: "Lagebericht Nr. 3 – Hochwasser",
             an: "Leitstelle Nord (Fax +49511123456)",
             einsatz: "Hochwasser Musterstadt",
+            quelle: QuelleArt::Nachforderung,
             inhalt,
             anlagen,
         }
@@ -596,6 +819,163 @@ mod tests {
     fn zeichen_ausserhalb_der_schrift_brechen_nichts() {
         let d = baue_pdf(&vorlage("Achtung 🚒 Tab\tEnde", &[])).unwrap();
         assert!(text(&d).contains("Ende"));
+    }
+
+    /// Ein Lagebericht, wie `render_snapshot` ihn baut, mit Fuß aus `nachricht::mit_fuss`.
+    const LAGEBERICHT: &str = "# Lagebericht\n\n_Zeitstand: 28.12.2026 18:00_\n\n\
+        ## Lageentwicklung\n**Stand:** Pegel steigt\n- Damm hält\n- Keller *voll*\n\n\
+        ## Maßnahmen\n_(keine Angabe)_\n\n## Verteiler\n1. Leitstelle\n2. Stab\n\n\
+        -- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\nGesendet mit Lifeline Hub, 28.12.2026 18:05\n";
+
+    fn lagebericht<'a>(inhalt: &'a str) -> PdfVorlage<'a> {
+        let mut v = vorlage(inhalt, &[]);
+        v.quelle = QuelleArt::Lagebericht;
+        v
+    }
+
+    /// LLH-2736: Lagebericht und Befehl stehen im PDF gesetzt, ohne Markdown-Zeichen.
+    #[test]
+    fn lagebericht_steht_ohne_markdown_zeichen_im_pdf() {
+        for quelle in [QuelleArt::Lagebericht, QuelleArt::Befehl] {
+            let mut v = lagebericht(LAGEBERICHT);
+            v.quelle = quelle;
+            let t = text(&baue_pdf(&v).unwrap());
+            for zeichen in ["##", "**", "_(", "# Lage", "_Zeitstand", "\n- ", "*voll*"] {
+                assert!(!t.contains(zeichen), "{zeichen} in {t}");
+            }
+            for wort in [
+                "Lageentwicklung",
+                "Stand:",
+                "Pegel steigt",
+                "Damm hält",
+                "Keller voll",
+                "(keine Angabe)",
+                "Zeitstand: 28.12.2026 18:00",
+                "Leitstelle",
+                "\n--\n",
+                "S2 (Lage)",
+                "Gesendet mit Lifeline Hub, 28.12.2026 18:05",
+            ] {
+                assert!(t.contains(wort), "{wort} fehlt in {t}");
+            }
+            assert!(t.contains('–'), "Listenmarke fehlt in {t}");
+            assert!(
+                t.contains("1.") && t.contains("2."),
+                "Nummern fehlen in {t}"
+            );
+        }
+    }
+
+    /// Die Nachforderung ist reiner Text und steht weiter Zeile für Zeile, wie sie ist.
+    #[test]
+    fn nachforderung_bleibt_reiner_text() {
+        let t = text(&baue_pdf(&vorlage("**3** Feldbetten\n## Ort", &[])).unwrap());
+        assert!(t.contains("**3** Feldbetten"), "{t}");
+        assert!(t.contains("## Ort"), "{t}");
+    }
+
+    /// Überschriften und `**fett**` stehen in der fetten Schrift, der Rest in der normalen.
+    #[test]
+    fn ueberschrift_und_fett_in_fetter_schrift() {
+        let normal = Schrift::laden(ARCHIVO_REGULAR, "F1").unwrap();
+        let fett = Schrift::laden(ARCHIVO_BOLD, "F2").unwrap();
+        let mut satz = Satz {
+            normal: &normal,
+            fett: &fett,
+            seiten: Vec::new(),
+            y: 0.0,
+        };
+        satz.neue_seite(A4_KURZ, A4_LANG);
+        setze_markdown(&mut satz, "## Lage\n**Stand:** Pegel steigt");
+        let mut aktuell = String::new();
+        let mut gesetzt: Vec<(String, String, f32)> = Vec::new();
+        let mut groesse = 0.0;
+        for op in &satz.seiten[0].2 {
+            match op {
+                Op::SetFont { font, size } => {
+                    if let PdfFontHandle::External(id) = font {
+                        aktuell = id.0.clone();
+                    }
+                    groesse = size.0;
+                }
+                Op::ShowText { items } => {
+                    for i in items {
+                        if let TextItem::Text(t) = i {
+                            gesetzt.push((aktuell.clone(), t.clone(), groesse));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(
+            gesetzt,
+            vec![
+                ("F2".into(), "Lage".into(), 12.0),
+                ("F2".into(), "Stand: ".into(), TEXT_PT),
+                ("F1".into(), "Pegel steigt".into(), TEXT_PT),
+            ]
+        );
+    }
+
+    #[test]
+    fn umbruch_haelt_woerter_ueber_schriftwechsel_zusammen() {
+        let normal = Schrift::laden(ARCHIVO_REGULAR, "F1").unwrap();
+        let fett = Schrift::laden(ARCHIVO_BOLD, "F2").unwrap();
+        let lauf = |t: &str, f: bool| Lauf {
+            text: t.into(),
+            fett: f,
+        };
+        // „Keller“ + fett „voll“ ist ein Wort; die Zeile fasst nur eins.
+        let max = normal.breite("Keller", TEXT_PT) + fett.breite("voll", TEXT_PT) + 1.0;
+        let z = umbrechen_laeufe(
+            &normal,
+            &fett,
+            &[
+                lauf("Damm Keller", false),
+                lauf("voll", true),
+                lauf(" Ende", false),
+            ],
+            TEXT_PT,
+            max,
+        );
+        assert_eq!(
+            z,
+            vec![
+                vec![lauf("Damm", false)],
+                vec![lauf("Keller", false), lauf("voll", true)],
+                vec![lauf("Ende", false)],
+            ]
+        );
+        // Ein überlanges Wort bricht hart um, ohne Zeichen zu verlieren.
+        let wort = "q".repeat(300);
+        let z = umbrechen_laeufe(&normal, &fett, &[lauf(&wort, true)], TEXT_PT, 100.0);
+        assert!(z.len() > 1);
+        let alle: String = z.iter().flatten().map(|l| l.text.as_str()).collect();
+        assert_eq!(alle, wort);
+    }
+
+    #[test]
+    fn langer_lagebericht_macht_mehrere_seiten() {
+        let punkte = (1..=200)
+            .map(|n| format!("- Punkt {n}: Wasserstand steigt weiter, Damm wird beobachtet."))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let inhalt = format!("# Lagebericht\n\n## Lage\n{punkte}\n");
+        let d = baue_pdf(&lagebericht(&inhalt)).unwrap();
+        assert!(d.seiten > 1);
+        let t = text(&d);
+        assert!(t.contains("Punkt 200"), "{t}");
+        assert!(t.contains(&format!("Seite 2 von {}", d.seiten)), "{t}");
+    }
+
+    #[test]
+    fn gleicher_lagebericht_gleiche_bytes_andere_quelle_andere_bytes() {
+        let a = baue_pdf(&lagebericht(LAGEBERICHT)).unwrap();
+        let b = baue_pdf(&lagebericht(LAGEBERICHT)).unwrap();
+        assert!(a.bytes == b.bytes);
+        let c = baue_pdf(&vorlage(LAGEBERICHT, &[])).unwrap();
+        assert!(a.bytes != c.bytes);
     }
 
     #[test]

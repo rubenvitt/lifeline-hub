@@ -5,7 +5,8 @@ import { einheitDetailPfad, kraefteuebersichtPfad, parseRouteId } from '../routi
  * Die Route des Moduls „Einheiten“ (`/einsaetze/:id/einheiten`) seit LLH-2542: Die Gliederung
  * steht auf der Tafel der Seite „Kräfte“, jede Einheit hat ihren Arbeitsplatz
  * (`EinheitDetailPage`). Der Navigationseintrag „Einheiten“ bleibt und führt zur Tafel; das Modul
- * bleibt der Schlüssel der Freigaben und Rechte.
+ * bleibt der Schlüssel der Freigaben und Rechte. Die Tafel öffnet auch, wo „Kräfte“ selbst zu ist:
+ * Der Server gibt sie mit „Einheiten“ frei (`modul_freigabe`, LLH-2689).
  *
  * Bestands-Deeplinks `?einheit=<id>` (Lagekarte, Benachrichtigungen, alte Lesezeichen) öffnen den
  * Arbeitsplatz der Einheit. Ob es sie gibt, entscheidet dort die Seite: eine unbekannte zeigt

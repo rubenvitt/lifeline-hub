@@ -61,6 +61,9 @@ wire_enum! {
         /// als die Obergrenze (Warnungen 6 h, Vorhersage 12 h, Aktuell 3 h; bei Aktuell auch
         /// eine Messung älter als 3 h). Die Seite zeigt „Stand unbekannt“.
         Ausfall => "ausfall",
+        /// Der Server läuft ohne Internet (`--internet false`, LLH-2680) und fragt die Quelle
+        /// nie. Kein Stand, kein Fehler: Die Seite sagt „hier nicht verfügbar“.
+        Abgeschaltet => "abgeschaltet",
     }
 }
 

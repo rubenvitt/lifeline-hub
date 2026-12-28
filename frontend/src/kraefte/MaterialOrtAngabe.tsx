@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeModulFreigaben } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeBr } from '../api/einsatzBereitstellungsraum';
@@ -120,6 +121,12 @@ export function useMaterialOrtKontext(
   const uhs = uhsQuery.data;
   const fahrzeuge = fahrzeugQuery.data;
   const br = brQuery.data;
+  // Ein Verbindungsfehler nimmt die Namen nicht weg: Der vorgehaltene Stand nennt sie weiter
+  // (LLH-2674).
+  const einheitenFehlt = isNichtGeladen(einheitenQuery);
+  const fahrzeugeFehlt = isNichtGeladen(fahrzeugQuery);
+  const uhsFehlt = isNichtGeladen(uhsQuery);
+  const brFehlt = isNichtGeladen(brQuery);
   const kontext = useMemo((): MaterialOrtKontext => {
     const nachId = <T extends { id: number }>(
       liste: readonly T[] | undefined,
@@ -131,14 +138,12 @@ export function useMaterialOrtKontext(
     return {
       einsatzId,
       namen: {
-        ...(lesbar.einheit && !einheitenQuery.isError
-          ? { einheit: nachId(einheiten, (e) => e.name) }
-          : {}),
-        ...(lesbar.fahrzeug && !fahrzeugQuery.isError
+        ...(lesbar.einheit && !einheitenFehlt ? { einheit: nachId(einheiten, (e) => e.name) } : {}),
+        ...(lesbar.fahrzeug && !fahrzeugeFehlt
           ? { fahrzeug: nachId(fahrzeuge, (f) => f.funkrufname) }
           : {}),
-        ...(lesbar.uhs && !uhsQuery.isError ? { uhs: nachId(uhs, (u) => u.bezeichnung) } : {}),
-        ...(lesbar.bereitstellungsraum && !brQuery.isError
+        ...(lesbar.uhs && !uhsFehlt ? { uhs: nachId(uhs, (u) => u.bezeichnung) } : {}),
+        ...(lesbar.bereitstellungsraum && !brFehlt
           ? { bereitstellungsraum: nachId(br, (b) => b.bezeichnung) }
           : {}),
       },
@@ -157,10 +162,10 @@ export function useMaterialOrtKontext(
     lesbar.fahrzeug,
     lesbar.uhs,
     lesbar.bereitstellungsraum,
-    einheitenQuery.isError,
-    fahrzeugQuery.isError,
-    uhsQuery.isError,
-    brQuery.isError,
+    einheitenFehlt,
+    fahrzeugeFehlt,
+    uhsFehlt,
+    brFehlt,
   ]);
   return { kontext, einheitFolge: einheitOptionen };
 }

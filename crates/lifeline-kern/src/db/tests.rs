@@ -16686,3 +16686,328 @@ async fn migration_0490_uebung() {
         .unwrap();
     assert_eq!(rest, 0, "geht mit dem Einsatz");
 }
+
+// Migration 0491 (LLH-2716): Drehbücher der Org, Abschrift in der Übung, Rollen und Einlagen.
+#[tokio::test]
+async fn migration_0491_uebung_drehbuch() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 491;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    sqlx::query("INSERT INTO demo_import (id, org_id, einsatz_id, bericht) VALUES (5, 1, ?, '{}')")
+        .bind(e)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) VALUES (5, 'fahrzeug', 2)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let ausfuehren = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    // Drehbücher: Titel je Org eindeutig, Groß/klein egal; Inhalt ist JSON.
+    ausfuehren(
+        "INSERT INTO uebung_drehbuch (org_id, bezeichnung, inhalt) VALUES (1, 'Starkregen', '{}')",
+    )
+    .await
+    .expect("Drehbuch");
+    ausfuehren(
+        "INSERT INTO uebung_drehbuch (org_id, bezeichnung, inhalt) VALUES (1, 'STARKREGEN', '{}')",
+    )
+    .await
+    .expect_err("Titel je Org eindeutig");
+    ausfuehren(
+        "INSERT INTO uebung_drehbuch (org_id, bezeichnung, inhalt) VALUES (1, 'Kaputt', '{')",
+    )
+    .await
+    .expect_err("Inhalt ist JSON");
+    let geloggt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM stammdaten_aenderung WHERE art = 'uebung_drehbuch'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        geloggt, 1,
+        "der Log-Trigger meldet das Drehbuch zur Verteilung"
+    );
+
+    // Abschrift in der bestehenden Übung: von Haus aus keine.
+    let abschrift: Option<String> = sqlx::query_scalar("SELECT drehbuch FROM uebung WHERE id = ?")
+        .bind(u)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(abschrift, None, "bestehende Übungen bleiben ohne Drehbuch");
+    sqlx::query("UPDATE uebung SET drehbuch = '{' WHERE id = ?")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .expect_err("Abschrift ist JSON");
+
+    // Rollen: Art aus dem Katalog, Stelle passend zur Art, je Stelle nur eine Rolle.
+    let uhs: i64 = sqlx::query_scalar(
+        "INSERT INTO uhs (einsatz_id, typ, bezeichnung, erfasst_von, geaendert_von) \
+         VALUES (?, 'behandlungsplatz', 'UHS 1', ?, ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let rolle = |nr: i64, name: &'static str, art: &'static str, uhs_id: Option<i64>| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art, uhs_id) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(u)
+            .bind(nr)
+            .bind(name)
+            .bind(art)
+            .bind(uhs_id)
+            .execute(&pool)
+            .await
+        }
+    };
+    rolle(1, "UHS 1", "uhs", Some(uhs))
+        .await
+        .expect("Rolle mit UHS");
+    rolle(2, "Leitstelle", "leitstelle", None)
+        .await
+        .expect("Leitstelle ohne Stelle");
+    rolle(3, "UHS 2", "uhs", Some(uhs))
+        .await
+        .expect_err("eine Stelle spielt nur eine Rolle");
+    rolle(3, "Zug", "einheit", Some(uhs))
+        .await
+        .expect_err("UHS nur an einer UHS-Rolle");
+    rolle(3, "Anderes", "stab", None)
+        .await
+        .expect_err("Art aus dem Katalog");
+    rolle(3, "UHS 1", "uhs", None)
+        .await
+        .expect_err("Rollenname je Übung eindeutig");
+
+    // Einlagen: genau ein Absender, Weg aus dem Katalog.
+    let einlage =
+        |nr: i64, weg: &'static str, rolle: Option<&'static str>, name: Option<&'static str>| {
+            let pool = pool.clone();
+            async move {
+                sqlx::query(
+                    "INSERT INTO uebung_einlage (uebung_id, nr, zeit_ms, weg, absender_rolle, \
+                 absender_name, wortlaut) VALUES (?, ?, 0, ?, ?, ?, 'Text')",
+                )
+                .bind(u)
+                .bind(nr)
+                .bind(weg)
+                .bind(rolle)
+                .bind(name)
+                .execute(&pool)
+                .await
+            }
+        };
+    einlage(1, "funk", Some("UHS 1"), None)
+        .await
+        .expect("Einlage von einer Rolle");
+    einlage(2, "telefon", None, Some("Anrufer"))
+        .await
+        .expect("Einlage mit freiem Absender");
+    einlage(3, "funk", Some("UHS 1"), Some("Anrufer"))
+        .await
+        .expect_err("genau ein Absender");
+    einlage(3, "funk", None, None)
+        .await
+        .expect_err("ein Absender muss sein");
+    einlage(3, "brieftaube", None, Some("X"))
+        .await
+        .expect_err("Weg aus dem Katalog");
+
+    // Demo-Herkunft übersteht den Neubau und kennt die neue Tabelle.
+    let marken: Vec<(String, i64)> =
+        sqlx::query_as("SELECT tabelle, datensatz_id FROM demo_herkunft ORDER BY tabelle")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(marken, vec![("fahrzeug".to_owned(), 2)]);
+    ausfuehren("INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) VALUES (5, 'uebung_drehbuch', 1)")
+        .await
+        .expect("der neue CHECK nimmt uebung_drehbuch");
+
+    // UHS weg: Rolle bleibt ohne Stelle. Übung weg: Rollen und Einlagen gehen mit.
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM uhs WHERE id = ?")
+        .bind(uhs)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let stelle: Option<i64> =
+        sqlx::query_scalar("SELECT uhs_id FROM uebung_rolle WHERE uebung_id = ? AND nr = 1")
+            .bind(u)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stelle, None, "die Rolle verliert nur ihre Stelle");
+    sqlx::query("DELETE FROM uebung WHERE id = ?")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM uebung_rolle), (SELECT COUNT(*) FROM uebung_einlage)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rest, (0, 0), "Rollen und Einlagen gehen mit der Übung");
+}
+
+/// LLH-2735: @einsatzzeichen 8.0 kennt die technische Kopfmarke nicht mehr. Die Migration schreibt
+/// sie in allen Tabellen mit Zeichenbeschreibung auf die Gliederung um (gleiche Zeichnung), lässt
+/// eine vorhandene Gliederung stehen und alles ohne Kopfmarke unberührt.
+#[tokio::test]
+async fn migration_0492_zeichen_kopfmarke_zu_verband() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 492;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let planung: i64 = sqlx::query_scalar(
+        "INSERT INTO planung (org_id, bezeichnung, von, bis, angelegt_von) \
+             VALUES (1, 'Stadtfest', '2026-11-14 09:00:00', '2026-11-14 23:00:00', ?) \
+             RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let skizze: i64 = sqlx::query_scalar(
+        "INSERT INTO skizze (org_id, name, erstellt_von) VALUES (1, 'Stadtfest', ?) RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let einfach = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"single-vertical-bar"}}"#;
+    let doppelt = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"double-vertical-bar"}}"#;
+    let mit_gliederung = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"double-vertical-bar","unitGrouping":"verband-iii"}}"#;
+    let ohne = r#"{"v":1,"spec":{"kind":"unit","unitGrouping":"verband-i"}}"#;
+    let alt = r#"{"v":1,"alt":{"grundzeichen":"einheit"}}"#;
+    for (i, spec) in [einfach, doppelt, mit_gliederung, ohne, alt]
+        .iter()
+        .enumerate()
+    {
+        sqlx::query(
+            "INSERT INTO freies_zeichen (einsatz_id, lat, lon, zeichen_spec, geaendert_at) \
+             VALUES (?, 51.0, 10.0, ?, '2026-01-01 00:00:00')",
+        )
+        .bind(e)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO planung_zeichen (planung_id, lat, lon, zeichen_spec) VALUES (?, 51.0, 10.0, ?)",
+        )
+        .bind(planung)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO skizze_zeichen (skizze_id, lat, lon, zeichen_spec) VALUES (?, 51.0, 10.0, ?)",
+        )
+        .bind(skizze)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO zeichen_begriff (org_id, kuerzel, name, zeichen_spec) VALUES (1, ?, 'B', ?)",
+        )
+        .bind(format!("K{i}"))
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    migriere_bis(&pool, VERSION).await;
+
+    let erwartet = [
+        Some("verband-i".to_string()),
+        Some("verband-ii".to_string()),
+        Some("verband-iii".to_string()),
+        Some("verband-i".to_string()),
+        None,
+    ];
+    for tabelle in [
+        "freies_zeichen",
+        "planung_zeichen",
+        "skizze_zeichen",
+        "zeichen_begriff",
+    ] {
+        let sql = format!(
+            "SELECT json_extract(zeichen_spec, '$.spec.unitGrouping'), \
+                    json_type(zeichen_spec, '$.spec.technicalHeadMark') IS NOT NULL \
+             FROM {tabelle} ORDER BY id"
+        );
+        let zeilen: Vec<(Option<String>, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let gliederung: Vec<Option<String>> = zeilen.iter().map(|z| z.0.clone()).collect();
+        assert_eq!(gliederung, erwartet, "{tabelle}: Kopfmarke wird Gliederung");
+        assert!(
+            zeilen.iter().all(|z| z.1 == 0),
+            "{tabelle}: keine Kopfmarke mehr"
+        );
+    }
+    let unberuehrt: Vec<(String, String)> = sqlx::query_as(
+        "SELECT zeichen_spec, geaendert_at FROM freies_zeichen ORDER BY id LIMIT 2 OFFSET 3",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        unberuehrt,
+        vec![
+            (ohne.to_string(), "2026-01-01 00:00:00".to_string()),
+            (alt.to_string(), "2026-01-01 00:00:00".to_string()),
+        ],
+        "ohne Kopfmarke bleibt die Zeile, wie sie ist"
+    );
+    let geaendert: String =
+        sqlx::query_scalar("SELECT geaendert_at FROM freies_zeichen ORDER BY id LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_ne!(
+        geaendert, "2026-01-01 00:00:00",
+        "umgeschriebene Zeile rückt vor"
+    );
+}

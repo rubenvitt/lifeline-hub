@@ -783,7 +783,10 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`), nie
   die Quelle. **Mail und Threema** bekommen denselben Klartext (`darstellung::klartext`); der
   gespeicherte Schnappschuss bleibt Markdown (Doppelversand-Vergleich, PDF). Wer Threema-Teile
-  zählt (`lauf`), zählt am Klartext.
+  zählt (`lauf`), zählt am Klartext. **Das PDF** (Mail-Anhang, Fax) setzt Lagebericht und Befehl
+  aus `darstellung::bloecke` (LLH-2736): Überschriften und Fett in Archivo Bold, Listen mit Marke
+  und hängendem Text, Tabellenzeilen „Zelle | Zelle“, Kursiv ohne eigene Schrift, nur Schwarz.
+  Die Nachforderung steht dort weiter Zeile für Zeile.
 - **Bekannte Grenzen (Matrix):** Wird ein Raum zwischen Sync und Senden verschlüsselt, bleibt ein
   kleines Fenster, in dem das SDK den alten Zustand kennt. Ein Absturz mitten im Senden schließt
   `schliesse_unterbrochen` als `ungewiss` ab, ohne die schon gesendeten Teile zu merken; „Erneut
@@ -1091,6 +1094,11 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   ruft danach `kopf_geaendert`. Ein neuer Weg, der die Übung ändert, ebenso.
 - **Artwechsel weg von Übung (`patche_kopf`) und Abschluss beenden die offene Übung in derselben
   Transaktion.** Ein neuer Weg, der die Einsatzart ändert oder den Einsatz schließt, auch.
+- **Drehbuch (LLH-2716): eine Quelle für das Dokument.** Format, Grenzen und kanonische Form
+  liegen allein in `uebung::drehbuch::format` (`einlesen`, `datei()`); Routen, Demo-Import und
+  Verteilung gehen durch sie, damit eine ausgelesene Datei bytegleich wieder einliest. Die Übung
+  trägt eine Abschrift (`uebung.drehbuch`, `uebung_rolle`, `uebung_einlage`), keinen Verweis auf
+  die Stammdatenzeile: deren IDs unterscheiden sich zwischen gekoppelten Instanzen.
 - **Recht `incident:exercise` („Übung leiten“, Stand 4).** Geräte bekommen es nie
   (`geraet::rechte`); eine gespielte Stelle ist eine Gerätekopplung und schreibt nur über die Routen
   ihrer Funktionsansicht.
@@ -1718,6 +1726,14 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
   `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
   meldet.
+- **Der Alarm einer Schicht folgt ihrem Bezug** (LLH-2671): Wechselt eine fällige Schicht zwischen
+  „laut Plan“ (`schichtplan_wechsel/<minute>`) und eigener Frist (`abloesung/<id>`), hängt
+  `alarm::reconcile_tx` ihre offenen Alarmzeilen um, mit „Gesehen“ und ohne Ereignis; laufen am
+  Zeitpunkt noch andere Schichten, bekommt sie eine Kopie. Ein Weg, der `faellig_laut_plan` bei
+  gleicher Fälligkeit kippt, setzt keine Fristen neu (sonst riefe die ausgelöste noch einmal),
+  sondern ruft `fristen::folge_bezug_tx`. Nur dieser Weg meldet eine Fälligkeit nach, die laut Plan
+  stumm ausgelöst hat (`alarm::reconcile_nach_bezugswechsel_tx`); eine Rücknahme öffnet die alte
+  Frist samt Auslösung, ohne sie zu wiederholen.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm

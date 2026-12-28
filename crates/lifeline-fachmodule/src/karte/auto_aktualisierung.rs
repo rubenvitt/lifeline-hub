@@ -164,6 +164,11 @@ impl Lader for InPlaceLader {
 #[derive(Clone)]
 pub struct AutoAktualisierung {
     pub vorgabe: Einstellung,
+    /// Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Der Vorgabe-Katalog im Internet
+    /// ist abgeschaltet. Kein Manifest-Abruf, die Automatik läuft nie, auch wenn sie in der
+    /// Verwaltung gespeichert ist (die Einstellung bleibt). Nur über
+    /// [`AutoAktualisierung::ohne_vorgabe_katalog`].
+    pub katalog_abgeschaltet: bool,
     zustand: Arc<Mutex<WaechterZustand>>,
     wecker: Arc<Notify>,
     katalog: Arc<dyn KatalogQuelle>,
@@ -188,11 +193,19 @@ impl AutoAktualisierung {
     ) -> Self {
         Self {
             vorgabe,
+            katalog_abgeschaltet: false,
             zustand: Arc::new(Mutex::new(WaechterZustand::default())),
             wecker: Arc::new(Notify::new()),
             katalog,
             lader,
         }
+    }
+
+    /// Server ohne Internet ohne eigene Katalogadresse (LLH-2738): schaltet den Vorgabe-Katalog
+    /// ab (kein Manifest-Abruf, keine Automatik).
+    pub fn ohne_vorgabe_katalog(mut self) -> Self {
+        self.katalog_abgeschaltet = true;
+        self
     }
 
     /// Kurzer, synchroner Zugriff auf den Laufzustand (nie über ein `await` halten).
@@ -221,8 +234,12 @@ impl AutoAktualisierung {
         self.wecker.clone()
     }
 
-    /// Frischer Katalog aus der konfigurierten Quelle.
+    /// Frischer Katalog aus der konfigurierten Quelle; ohne Vorgabe-Katalog (LLH-2738) leer und
+    /// ohne Abruf.
     pub async fn katalog_frisch(&self) -> Vec<OfflineKatalogEintrag> {
+        if self.katalog_abgeschaltet {
+            return Vec::new();
+        }
         self.katalog.frisch().await
     }
 
@@ -268,8 +285,17 @@ impl AutoAktualisierung {
 
 impl AutoAktualisierung {
     /// Effektive Einstellung: gespeichert, sonst die Vorgabe (D10). Ein Lesefehler fällt auf die
-    /// Vorgabe zurück — der Wächter soll an einer gestörten DB nicht stehen bleiben.
+    /// Vorgabe zurück — der Wächter soll an einer gestörten DB nicht stehen bleiben. Ohne
+    /// Vorgabe-Katalog (LLH-2738) ist die Automatik aus, was auch gespeichert ist.
     pub async fn einstellung(&self, pool: &sqlx::SqlitePool) -> Einstellung {
+        let einst = self.gespeichert_sonst_vorgabe(pool).await;
+        Einstellung {
+            automatisch: einst.automatisch && !self.katalog_abgeschaltet,
+            ..einst
+        }
+    }
+
+    async fn gespeichert_sonst_vorgabe(&self, pool: &sqlx::SqlitePool) -> Einstellung {
         match repo::lade_auto_aktualisierung(pool).await {
             Ok(Some((automatisch, intervall_stunden))) => Einstellung {
                 automatisch,
@@ -330,8 +356,12 @@ pub struct TickBericht {
 /// holen und höchstens einen automatischen Download starten. Ohne laufenden Task testbar.
 pub async fn tick_einmal(state: &AppState, jetzt: DateTime<Utc>) -> TickBericht {
     let auto = &state.auto_aktualisierung;
-    let einst = auto.einstellung(&state.pool).await;
     let mut bericht = TickBericht::default();
+    // LLH-2738: Ohne Vorgabe-Katalog gibt es nichts zu prüfen und nichts zu laden.
+    if auto.katalog_abgeschaltet {
+        return bericht;
+    }
+    let einst = auto.einstellung(&state.pool).await;
 
     // Selbstheilung: Ein automatischer Download ohne belegten Fortschritts-Slot ist vorbei.
     {
@@ -809,6 +839,37 @@ mod tests {
                 automatisch: true,
                 intervall_stunden: 3
             }
+        );
+    }
+
+    /// LLH-2738: Ohne Vorgabe-Katalog (ohne Internet, keine eigene Katalogadresse) ist die
+    /// Automatik aus, auch wenn „an“ gespeichert ist; der Tick prüft und lädt nichts. Die
+    /// gespeicherte Einstellung bleibt.
+    #[tokio::test]
+    async fn ohne_vorgabe_katalog_laeuft_die_automatik_nie() {
+        let mut u = umgebung().await;
+        u.state.auto_aktualisierung = u.state.auto_aktualisierung.clone().ohne_vorgabe_katalog();
+        repo::speichere_auto_aktualisierung(&u.state.pool, true, 3, None)
+            .await
+            .unwrap();
+        karte(&u.state.pool, "bremen", 0).await;
+        u.katalog.setze(vec![eintrag("bremen", SHA_NEU)]);
+
+        let auto = &u.state.auto_aktualisierung;
+        assert_eq!(
+            auto.einstellung(&u.state.pool).await,
+            Einstellung {
+                automatisch: false,
+                intervall_stunden: 3
+            }
+        );
+        assert!(auto.katalog_frisch().await.is_empty(), "kein Abruf");
+        assert_eq!(tick_einmal(&u.state, jetzt()).await, TickBericht::default());
+        assert!(u.lader.starts().is_empty());
+        assert_eq!(
+            repo::lade_auto_aktualisierung(&u.state.pool).await.unwrap(),
+            Some((true, 3)),
+            "gespeichert bleibt"
         );
     }
 

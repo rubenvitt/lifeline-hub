@@ -302,17 +302,84 @@ describe('Schreibzeile am Rechner', () => {
     expect(ladeZuletzt(KONTEXT_FUNKRUFNAME)).toEqual(['EA Nord 2', 'EA Nord']);
   });
 
-  it('doppelt gedrückt trägt einmal ein, solange es läuft, nimmt die Zeile nichts an', async () => {
+  it('doppelt gedrückt trägt einmal ein, die Zeile steht schon auf dem nächsten', async () => {
     const release = holdAntwort();
     await renderRahmen();
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Einmal{Enter}{Enter}');
     await userEvent.click(taste());
-    await waitFor(() => expect(taste()).toHaveAttribute('aria-busy', 'true'));
-    expect(await text()).toHaveAttribute('readonly');
+    expect(await text()).toHaveValue('');
+    expect(await text()).not.toHaveAttribute('readonly');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByText('Wird gespeichert')).toBeVisible();
     await release();
     await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168'));
     expect(gesendet).toHaveLength(1);
+    expect(screen.queryByText('Wird gespeichert')).toBeNull();
+  });
+
+  it('nach Enter Getipptes steht nach der Antwort im Feld, auch bei langsamem Netz', async () => {
+    const release = holdAntwort();
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Damm hält{Enter}Pumpe 2 läuft');
+    await userEvent.type(await von(), 'EA Süd');
+    await release();
+    await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168'));
+    expect(gesendet).toEqual([expect.objectContaining({ inhalt: 'Damm hält', von: 'EA Nord' })]);
+    expect(await text()).toHaveValue('Pumpe 2 läuft');
+    expect(await von()).toHaveValue('EA Süd');
+    expect(await von()).toHaveFocus();
+    const offen = (await entwuerfeLaden(1, 7)).map((e) => e.inhalt);
+    expect(offen).toEqual(['Pumpe 2 läuft']);
+  });
+
+  it('ein zweites Enter wartet auf die Antwort des ersten, jeder geht einmal hinaus', async () => {
+    const release = holdAntwort();
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Erster{Enter}');
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Zweiter{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(await text()).toHaveValue('');
+    await release();
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    expect(gesendet.map((e) => e.inhalt)).toEqual(['Erster', 'Zweiter']);
+    expect(gesendet[0].client_id).not.toBe(gesendet[1].client_id);
+    await waitFor(() => expect(steht()).toHaveTextContent('Nr. 169'));
+    expect(await entwuerfeLaden(1, 7)).toEqual([]);
+  });
+
+  it('abgelehnt, als schon der nächste dastand: Beide Texte bleiben, „Zeigen“ holt ihn', async () => {
+    const release = holdAntwort(reject(422, 'Einsatz abgeschlossen'));
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Damm hält{Enter}Pumpe');
+    await release();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Vorheriger Eintrag nicht eingetragen: Einsatz abgeschlossen',
+    );
+    expect(await text()).toHaveValue('Pumpe');
+    expect(await text()).toHaveFocus();
+
+    antworte = () => undefined;
+    await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
+    expect(await text()).toHaveValue('Damm hält');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht eingetragen: Einsatz abgeschlossen');
+    expect(screen.getByText('Begonnener Eintrag wartet')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
+    expect(await text()).toHaveValue('Pumpe');
+    await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
+    expect(await text()).toHaveValue('Damm hält');
+
+    // Geht er hinaus, steht das Begonnene wieder da.
+    await userEvent.type(await text(), '{Enter}');
+    expect(await text()).toHaveValue('Pumpe');
+    await waitFor(() => expect(steht()).toHaveTextContent('Nr. 169'));
+    expect(gesendet.map((e) => e.inhalt)).toEqual(['Damm hält', 'Damm hält']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zeigen' })).toBeNull();
   });
 
   it('der Entwurf übersteht Seitenwechsel und Neuladen', async () => {
@@ -685,7 +752,8 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     await userEvent.type(await text(), 'Zu spät');
     await userEvent.click(taste());
     await userEvent.keyboard('{Escape}');
-    expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf begonnen');
+    // Er geht hinaus; der nächste ist noch leer.
+    expect(await oeffner()).toHaveAccessibleName('Eintragen, neuer Eintrag');
     await release();
     await waitFor(async () =>
       expect(await oeffner()).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen'),

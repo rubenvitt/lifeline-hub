@@ -9,7 +9,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeDokumente } from '../api/dokumente';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
@@ -1426,7 +1426,7 @@ export default function EtbPage() {
   // LLH-1463). Scheitert die Systemzählung, steht die Zahl ohne sie.
   const systemZahlWartet = !filterAktiv && !!filter.ohne_system && systemZaehlerQuery.isPending;
   /** Gescheitert, oder ohne Netz angehalten ohne Stand (LLH-2376): beides ist nicht geladen. */
-  const etbNichtGeladen = etbQuery.isError || angehaltenOhneStand(etbQuery);
+  const etbNichtGeladen = isNichtGeladen(etbQuery);
   const kopfZahl = systemZahlWartet
     ? undefined
     : kopfMeta({

@@ -1155,6 +1155,28 @@ describe('TierePage', () => {
   });
 
   /**
+   * Vorgehaltene leere Liste, dann bricht die Verbindung (LLH-2674): Der letzte Stand ist „keine“,
+   * also bleibt die Startfläche stehen, mit Stand, „offline“ und dem Hinweis auf den alten Stand.
+   * Vorher meldete die Seite „Tiere konnten nicht geladen werden“.
+   */
+  it('zeigt eine vorgehaltene leere Liste nach einem Verbindungsfehler als „keine“ mit Stand (LLH-2674)', async () => {
+    const { client } = render(einsatzAktiv, []);
+    await screen.findByText('Noch kein Tier erfasst');
+
+    // Ohne Netz scheitert jeder Abruf; eine einzige Antwort höbe „offline“ wieder auf.
+    server.use(http.all('/api/*', () => HttpResponse.error()));
+    await client.refetchQueries({ queryKey: einsatzKeys.tiere(1) });
+
+    // Der Hinweis wird beim Erscheinen einmal neu eingehängt: den stehenden prüfen, nicht den ersten.
+    await waitFor(() =>
+      expect(screen.getByText(/Aktualisierung fehlgeschlagen/)).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Noch kein Tier erfasst')).toBeInTheDocument();
+    expect(screen.getByText(/^Stand \d{4}.*· offline$/)).toBeInTheDocument();
+    expect(screen.queryByText('Tiere konnten nicht geladen werden')).not.toBeInTheDocument();
+  });
+
+  /**
    * Veralteter Stand = `isError` mit Zeilen im Zwischenspeicher — nicht `isFetching`, nicht
    * `isStale`. Der Ablauf ist der echte: geglückter Abruf, dann gescheiterte Aktualisierung; ein
    * vorbefüllter Cache ließe offen, ob TanStack nach einem Hintergrund-Fehlschlag auf `error`

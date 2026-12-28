@@ -319,6 +319,8 @@ describe('useAktiveWarnung', () => {
       it.each([
         ['ohne Verbindung', () => HttpResponse.error()],
         ['am Gateway', () => new HttpResponse('<html>', { status: 502 })],
+        // LLH-2673: Ein gestörter Server sagt über die Warnung so wenig wie die Leitung.
+        ['nach einem Serverfehler', () => HttpResponse.json({ error: 'weg' }, { status: 500 })],
       ])('%s → die gültige Warnung bleibt, Sperre und Zähler gemeinsam', async (_fall, antwort) => {
         const { client, result } = await geladen();
         await scheitern(client, antwort);
@@ -335,7 +337,7 @@ describe('useAktiveWarnung', () => {
 
       it('der Server lehnt ab → Sperre und Zähler enden gemeinsam, keine Sperre ohne Beleg', async () => {
         const { client, result } = await geladen();
-        await scheitern(client, () => HttpResponse.json({ error: 'weg' }, { status: 500 }));
+        await scheitern(client, () => HttpResponse.json({ error: 'weg' }, { status: 404 }));
         await waitFor(() => expect(result.current).toEqual({ warnung: false, zaehler: undefined }));
       });
     });

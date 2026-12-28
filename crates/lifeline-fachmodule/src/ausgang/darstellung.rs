@@ -12,6 +12,8 @@
 //!   nie hinter einem anderen Text verborgen, und kein `<a>` und kein `<img>` entsteht.
 //! - [`klartext`] für Matrix `body`, die Mail (`text/plain`) und Threema: derselbe Inhalt ohne
 //!   Markdown-Zeichen.
+//! - [`bloecke`] für das PDF (Mail-Anhang, Fax; LLH-2736): dieselbe Lesart als Blöcke mit fetten
+//!   und normalen Läufen, die `pdf` setzt.
 //!
 //! Die Nachforderung ist reiner Text, den der Hub Zeile für Zeile baut ([`ist_markdown`]); sie
 //! geht weiter, wie sie ist. Der Fuß ([`nachricht::ohne_fuss`]: Signaturtrenner, Einsatz,
@@ -273,6 +275,224 @@ fn absatz_ende(out: &mut String) {
     }
 }
 
+/// Ein Stück Text in einer Schrift (für den Satz des PDFs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lauf {
+    pub text: String,
+    pub fett: bool,
+}
+
+/// Wie ein Block im PDF steht.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BlockArt {
+    /// Überschrift der Ebene 1 bis 6.
+    Ueberschrift(u8),
+    /// Absatz, um `einzug` Stufen eingerückt (Absatz in einem Listenpunkt, Zitat).
+    Absatz { einzug: usize },
+    /// Listenpunkt mit Marke („–“ oder „3.“) auf Stufe `einzug`; der Text hängt hinter der Marke.
+    Punkt { einzug: usize, marke: String },
+    /// Eine Tabellenzeile, Zellen getrennt mit „ | “ wie im Klartext.
+    Tabellenzeile,
+    /// Trennlinie.
+    Linie,
+    /// Der Fuß des Schnappschusses: reiner Text, nie als Markdown gelesen.
+    Fuss,
+}
+
+/// Ein Block des Satzes: seine Art und seine Zeilen (harte Umbrüche), jede aus Läufen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    pub art: BlockArt,
+    pub zeilen: Vec<Vec<Lauf>>,
+}
+
+impl Block {
+    fn neu(art: BlockArt) -> Self {
+        Block {
+            art,
+            zeilen: vec![Vec::new()],
+        }
+    }
+
+    fn schreibe(&mut self, text: &str, fett: bool) {
+        if text.is_empty() {
+            return;
+        }
+        let zeile = self.zeilen.last_mut().expect("eine Zeile");
+        match zeile.last_mut() {
+            Some(l) if l.fett == fett => l.text.push_str(text),
+            _ => zeile.push(Lauf {
+                text: text.to_string(),
+                fett,
+            }),
+        }
+    }
+
+    fn ist_leer(&self) -> bool {
+        self.zeilen
+            .iter()
+            .all(|z| z.iter().all(|l| l.text.is_empty()))
+    }
+}
+
+/// Die Blöcke eines Markdown-Inhalts samt Fuß für den Satz des PDFs (LLH-2736): dieselbe Lesart
+/// wie [`html`] und [`klartext`] (Links „Text (Adresse)“, Bilder „Bild: Alt-Text“, Roh-HTML als
+/// Text), Überschriften und `**fett**` als fette Läufe, Kursiv und Durchgestrichen ohne Zeichen.
+pub fn bloecke(inhalt: &str) -> Vec<Block> {
+    let (text, fuss) = teile(inhalt);
+    let mut out: Vec<Block> = Vec::new();
+    let mut offen: Option<Block> = None;
+    let abschliessen = |out: &mut Vec<Block>, offen: &mut Option<Block>| {
+        if let Some(b) = offen.take() {
+            if !b.ist_leer() {
+                let mut b = b;
+                // Ein Umbruch am Ende eines Blocks ergäbe eine leere Zeile.
+                while b.zeilen.len() > 1 && b.zeilen.last().is_some_and(Vec::is_empty) {
+                    b.zeilen.pop();
+                }
+                out.push(b);
+            }
+        }
+    };
+    // Je offener Liste der nächste Zähler (`None`: ungeordnet).
+    let mut listen: Vec<Option<u64>> = Vec::new();
+    let mut zitate = 0_usize;
+    let mut fett = 0_usize;
+    let mut ueberschrift = false;
+    let mut tabellenkopf = false;
+    let mut erste_zelle = true;
+    // Ob der offene Block der eben begonnene Listenpunkt ist, der seinen ersten Text noch erwartet.
+    let mut punkt_wartet = false;
+    for ev in gefiltert(text) {
+        let einzug = listen.len() + zitate;
+        match ev {
+            Event::Start(Tag::Heading { level, .. }) => {
+                abschliessen(&mut out, &mut offen);
+                offen = Some(Block::neu(BlockArt::Ueberschrift(level as u8)));
+                ueberschrift = true;
+            }
+            Event::End(TagEnd::Heading(_)) => {
+                ueberschrift = false;
+                abschliessen(&mut out, &mut offen);
+            }
+            Event::Start(Tag::Paragraph | Tag::CodeBlock(_)) => {
+                if punkt_wartet {
+                    punkt_wartet = false;
+                } else {
+                    abschliessen(&mut out, &mut offen);
+                    offen = Some(Block::neu(BlockArt::Absatz { einzug }));
+                }
+            }
+            Event::End(TagEnd::Paragraph | TagEnd::CodeBlock) => abschliessen(&mut out, &mut offen),
+            Event::Start(Tag::BlockQuote(_)) => {
+                abschliessen(&mut out, &mut offen);
+                zitate += 1;
+            }
+            Event::End(TagEnd::BlockQuote(_)) => {
+                abschliessen(&mut out, &mut offen);
+                zitate = zitate.saturating_sub(1);
+            }
+            Event::Start(Tag::List(start)) => {
+                abschliessen(&mut out, &mut offen);
+                punkt_wartet = false;
+                listen.push(start);
+            }
+            Event::End(TagEnd::List(_)) => {
+                abschliessen(&mut out, &mut offen);
+                listen.pop();
+            }
+            Event::Start(Tag::Item) => {
+                abschliessen(&mut out, &mut offen);
+                let marke = match listen.last_mut() {
+                    Some(Some(n)) => {
+                        let m = format!("{n}.");
+                        *n += 1;
+                        m
+                    }
+                    _ => "–".to_string(),
+                };
+                offen = Some(Block::neu(BlockArt::Punkt {
+                    einzug: einzug.saturating_sub(1),
+                    marke,
+                }));
+                punkt_wartet = true;
+            }
+            Event::End(TagEnd::Item) => {
+                punkt_wartet = false;
+                abschliessen(&mut out, &mut offen);
+            }
+            Event::Start(Tag::Strong) => fett += 1,
+            Event::End(TagEnd::Strong) => fett = fett.saturating_sub(1),
+            Event::Start(Tag::TableHead) => {
+                abschliessen(&mut out, &mut offen);
+                tabellenkopf = true;
+                erste_zelle = true;
+                offen = Some(Block::neu(BlockArt::Tabellenzeile));
+            }
+            Event::Start(Tag::TableRow) => {
+                abschliessen(&mut out, &mut offen);
+                erste_zelle = true;
+                offen = Some(Block::neu(BlockArt::Tabellenzeile));
+            }
+            Event::Start(Tag::TableCell) => {
+                if !erste_zelle {
+                    if let Some(b) = offen.as_mut() {
+                        b.schreibe(" | ", tabellenkopf);
+                    }
+                }
+                erste_zelle = false;
+            }
+            Event::End(TagEnd::TableHead) => {
+                tabellenkopf = false;
+                abschliessen(&mut out, &mut offen);
+            }
+            Event::End(TagEnd::TableRow) => abschliessen(&mut out, &mut offen),
+            Event::Rule => {
+                abschliessen(&mut out, &mut offen);
+                out.push(Block {
+                    art: BlockArt::Linie,
+                    zeilen: Vec::new(),
+                });
+            }
+            Event::HardBreak => {
+                if let Some(b) = offen.as_mut() {
+                    b.zeilen.push(Vec::new());
+                }
+            }
+            Event::Text(t) | Event::Code(t) => {
+                punkt_wartet = false;
+                let b = offen.get_or_insert_with(|| Block::neu(BlockArt::Absatz { einzug }));
+                let dick = ueberschrift || tabellenkopf || fett > 0;
+                // Ein Codeblock bringt seine Zeilen als Text mit Zeilenende.
+                let mut teile = t.split('\n').peekable();
+                while let Some(teil) = teile.next() {
+                    b.schreibe(teil, dick);
+                    if teile.peek().is_some() {
+                        b.zeilen.push(Vec::new());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    abschliessen(&mut out, &mut offen);
+    if let Some(fuss) = fuss {
+        out.push(Block {
+            art: BlockArt::Fuss,
+            zeilen: fuss
+                .lines()
+                .map(|z| {
+                    vec![Lauf {
+                        text: z.to_string(),
+                        fett: false,
+                    }]
+                })
+                .collect(),
+        });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,6 +572,139 @@ mod tests {
             k.contains("<b>fett</b>"),
             "Roh-HTML bleibt im Klartext Text: {k}"
         );
+    }
+
+    fn lauf(text: &str, fett: bool) -> Lauf {
+        Lauf {
+            text: text.into(),
+            fett,
+        }
+    }
+
+    /// LLH-2736: die Blöcke fürs PDF.
+    #[test]
+    fn bloecke_eines_lageberichts() {
+        let b = bloecke(LAGEBERICHT);
+        let arten: Vec<&BlockArt> = b.iter().map(|b| &b.art).collect();
+        assert_eq!(
+            arten,
+            vec![
+                &BlockArt::Ueberschrift(1),
+                &BlockArt::Absatz { einzug: 0 },
+                &BlockArt::Ueberschrift(2),
+                &BlockArt::Absatz { einzug: 0 },
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+                &BlockArt::Ueberschrift(2),
+                &BlockArt::Absatz { einzug: 0 },
+                &BlockArt::Ueberschrift(2),
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+                &BlockArt::Fuss,
+            ]
+        );
+        assert_eq!(b[0].zeilen, vec![vec![lauf("Lagebericht", true)]]);
+        assert_eq!(
+            b[1].zeilen,
+            vec![vec![lauf("Zeitstand: 28.12.2026 18:00", false)]]
+        );
+        assert_eq!(
+            b[3].zeilen,
+            vec![vec![lauf("Stand:", true), lauf(" Pegel steigt", false)]]
+        );
+        assert_eq!(b[5].zeilen, vec![vec![lauf("Keller voll", false)]]);
+        assert_eq!(b[7].zeilen, vec![vec![lauf("(keine Angabe)", false)]]);
+        assert_eq!(
+            b[11].zeilen,
+            vec![
+                vec![lauf("-- ", false)],
+                vec![lauf("ÜBUNG – Starkregen Musterstadt", false)],
+                vec![lauf("S2 (Lage)", false)],
+                vec![lauf("Gesendet mit Lifeline Hub, 28.12.2026 18:05", false)],
+            ]
+        );
+    }
+
+    #[test]
+    fn bloecke_mit_nummern_verschachtelung_tabelle_und_umbruch() {
+        let md = "1. Erkunden\n2. Sichern\n   - Damm\n\n\
+                  | Einheit | Stärke |\n|---|---|\n| 1. Zug | 0/3/12 |\n\n\
+                  ---\n\nPegel steigt\nDamm hält\n\n> Zitat\n\n```\na\nb\n```\n";
+        let b = bloecke(md);
+        let arten: Vec<&BlockArt> = b.iter().map(|b| &b.art).collect();
+        assert_eq!(
+            arten,
+            vec![
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "1.".into()
+                },
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "2.".into()
+                },
+                &BlockArt::Punkt {
+                    einzug: 1,
+                    marke: "–".into()
+                },
+                &BlockArt::Tabellenzeile,
+                &BlockArt::Tabellenzeile,
+                &BlockArt::Linie,
+                &BlockArt::Absatz { einzug: 0 },
+                &BlockArt::Absatz { einzug: 1 },
+                &BlockArt::Absatz { einzug: 0 },
+            ]
+        );
+        assert_eq!(
+            b[3].zeilen,
+            vec![vec![lauf("Einheit | Stärke", true)]],
+            "Kopfzeile fett, Trenner in der Kopfschrift"
+        );
+        assert_eq!(b[4].zeilen, vec![vec![lauf("1. Zug | 0/3/12", false)]]);
+        assert_eq!(
+            b[6].zeilen,
+            vec![
+                vec![lauf("Pegel steigt", false)],
+                vec![lauf("Damm hält", false)]
+            ]
+        );
+        assert_eq!(
+            b[8].zeilen,
+            vec![vec![lauf("a", false)], vec![lauf("b", false)]]
+        );
+    }
+
+    #[test]
+    fn bloecke_lockere_liste_mit_zweitem_absatz_haengt_unter_dem_text() {
+        let b = bloecke("- Erster\n\n  Zweiter Absatz\n- Nächster\n");
+        let arten: Vec<&BlockArt> = b.iter().map(|b| &b.art).collect();
+        assert_eq!(
+            arten,
+            vec![
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+                &BlockArt::Absatz { einzug: 1 },
+                &BlockArt::Punkt {
+                    einzug: 0,
+                    marke: "–".into()
+                },
+            ]
+        );
+        assert_eq!(b[0].zeilen, vec![vec![lauf("Erster", false)]]);
     }
 
     #[test]

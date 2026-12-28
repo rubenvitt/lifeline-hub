@@ -593,6 +593,26 @@ fn serde_wire_gleich_as_str() {
         Pausiert => "pausiert",
         Beendet => "beendet",
     } in lifeline_hub::uebung::UebungZustand::ALLE);
+    // Drehbuch (LLH-2716): Werte stehen in Dateien anderer Organisationen, also gepinnt.
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Rollenart {
+        Uhs => "uhs",
+        Einheit => "einheit",
+        Leitstelle => "leitstelle",
+    });
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Einlageweg {
+        Funk => "funk",
+        Telefon => "telefon",
+        Melder => "melder",
+        Fax => "fax",
+        Digital => "digital",
+    });
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Reaktion {
+        Etb => "etb",
+        Meldung => "meldung",
+        Auftrag => "auftrag",
+        Nachforderung => "nachforderung",
+        Lagekarte => "lagekarte",
+    });
 
     // staerke
     enum_wire_as_str!(lifeline_hub::staerke::StaerkePosition {
@@ -1011,6 +1031,7 @@ fn serde_wire_gleich_as_str() {
         ExterneStelle,
         UnterkunftRichtwert,
         ZeichenBegriff,
+        UebungDrehbuch,
     });
     enum_wire_as_str!(lifeline_hub::instanz::repo::InstanzProtokoll {
         Passt,
@@ -1062,6 +1083,7 @@ fn orphan_enums_wire() {
         Ok => "ok",
         Ausgelastet => "ausgelastet",
         NichtErreichbar => "nicht_erreichbar",
+        Abgeschaltet => "abgeschaltet",
     });
     // Quelle eines Treffers der Ortssuche (LLH-1119)
     enum_wire!(lifeline_hub::routes::ort_suche::OrtTrefferQuelle {
@@ -1504,6 +1526,7 @@ fn wetter_teil_zustand_wire() {
         Ok,
         KeinOrt,
         Ausfall,
+        Abgeschaltet,
     });
 }
 
@@ -1859,6 +1882,7 @@ fn demo_bericht_enums_wire() {
         Qualifikation => "qualifikation",
         Einheitenstatus => "fahrzeug_status",
         ZeichenBegriff => "zeichen_begriff",
+        UebungDrehbuch => "uebung_drehbuch",
     });
     // LLH-1576: Die Lage steht im Pfad und als `szenario` am Import-Kopf (CHECK in 0290).
     enum_wire!(lifeline_hub::demo::DemoLage {

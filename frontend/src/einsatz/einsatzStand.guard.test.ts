@@ -1,7 +1,7 @@
 /**
  * Eine Kindseite im Einsatzrahmen ersetzt sich nur OHNE Einsatz durch ihre Fehlerseite, nie wegen
- * eines gescheiterten Neuabrufs: Den Verbindungsfehler übersteht der vorgehaltene Einsatz, jede
- * andere Antwort fängt der Rahmen (`isNichtGeladen`, `offline/AGENTS.md`, „Ein Fehler mit
+ * eines gescheiterten Neuabrufs: Verbindungs- und Serverfehler übersteht der vorgehaltene Einsatz
+ * (LLH-2673), eine Ablehnung fängt der Rahmen (`isNichtGeladen`, `offline/AGENTS.md`, „Ein Fehler mit
  * Daten ist ein Stand“). Sonst wäre nach einem Neuladen ohne Server jede Seite unlesbar.
  */
 import { describe, expect, it } from 'vitest';

@@ -388,6 +388,11 @@ pub async fn stammdaten_importieren_tx(
                 mitgebracht.z_angelegt,
                 mitgebracht.z_mitbenutzt,
             ),
+            zeile(
+                DemoStammdatenArt::UebungDrehbuch,
+                mitgebracht.d_angelegt,
+                mitgebracht.d_mitbenutzt,
+            ),
         ],
     })
 }
@@ -402,6 +407,8 @@ pub struct Mitgebracht {
     pub s_mitbenutzt: i64,
     pub z_angelegt: i64,
     pub z_mitbenutzt: i64,
+    pub d_angelegt: i64,
+    pub d_mitbenutzt: i64,
 }
 
 /// Legt die Qualifikationen und Einheitenstatus an, die die Lage mitbringt (LLH-2533, ADR-0174),
@@ -534,6 +541,26 @@ pub async fn mitgebrachte_anlegen_tx(
         .await?;
         markieren(conn, import_id, DemoStammdatenArt::ZeichenBegriff, id).await?;
         m.z_angelegt += 1;
+    }
+    // LLH-2716: Beispiel-Drehbuch für den Trainingsmodus, über denselben Prüfweg wie jede
+    // eingelesene Datei. Ein Drehbuch gleichen Titels (ohne Groß/klein) bleibt, wie es ist.
+    if let Some(datei) = sz.uebung_drehbuch {
+        let drehbuch = crate::uebung::drehbuch::format::einlesen(datei.as_bytes())?;
+        let vorhanden: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM uebung_drehbuch WHERE org_id = ? AND bezeichnung = ?",
+        )
+        .bind(org_id)
+        .bind(&drehbuch.title)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if vorhanden.is_some() {
+            m.d_mitbenutzt += 1;
+        } else {
+            let id =
+                crate::uebung::drehbuch::repo::anlegen_tx(&mut *conn, org_id, &drehbuch).await?;
+            markieren(conn, import_id, DemoStammdatenArt::UebungDrehbuch, id).await?;
+            m.d_angelegt += 1;
+        }
     }
     Ok(m)
 }

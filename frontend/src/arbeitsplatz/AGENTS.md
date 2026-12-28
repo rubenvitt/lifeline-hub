@@ -36,7 +36,10 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   (`b-<id>-<gerufen_at>`, Nachreichen `n-<ids>`, Unwetter `unwetter-<einsatz>-<warnung>`). Je
   Schlüssel eine Web-Lock-Sperre ohne Warten; das zuletzt bediente Fenster im selben Einsatz fragt
   zuerst, ein Fenster mit gesperrtem Ton zuletzt. Ohne Schlüssel (Ton prüfen) spielt das Fenster
-  selbst, ohne Web Locks jedes.
+  selbst, ohne Web Locks jedes. **Lieber doppelt als stumm** (LLH-2678): Wer spielt, meldet es
+  (`ton`); bleibt der Ton gesperrt, gibt das Fenster die Sperre sofort frei und meldet nichts. Wer
+  die Sperre nicht bekam und binnen `TON_BESTAETIGUNG_MS` nichts hört (der Halter ist eingefroren
+  oder stumm), fragt in einer neuen Runde und spielt in der letzten selbst.
 - **Die Alarmzeile des neuen Rahmens steht nur im zuletzt bedienten Fenster** desselben Einsatzes
   (`useZuletztBedient`); die anderen zeigen die Zahl im Kopf. „Zuletzt bedient“ zählen Fokus,
   Zeiger und Taste; gleich spät gewinnt die kleinere Fensterkennung.
@@ -46,7 +49,8 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   Eingangsband, offene Alarme und Verlauf, ohne selbst zum Server zu gehen.
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser
-  `e2e/arbeitsplatz.spec.ts` mit zwei Seiten in einem Kontext.
+  `e2e/arbeitsplatz*.spec.ts` mit mehreren Seiten in einem Kontext; den ganzen Aufbau mit
+  Nebenfenster und Wand prüft `e2e/arbeitsplatz-wand.spec.ts` (LLH-2733).
 - **Die Wand** (LLH-2730, `WandPage.tsx`, Route `wandPfad`): ein Fenster des Arbeitsplatzes für
   den Fernseher, ohne Rahmen und ohne Betriebszeile, mit der Fläche des Lagemonitors
   (`geraet/LagemonitorPage.tsx`, `LagemonitorFlaeche`) aus `situation-monitor`. Sie zeigt nie mehr
@@ -55,5 +59,17 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   im Einsatzrahmen), bedienbar nur „Vollbild“ und „Wand schließen“. `useEinsatzFolgt` führt sie
   auf die Wand des neuen Einsatzes; Abmelden in einem anderen Fenster schließt sie. Geöffnet wird
   sie per `oeffneWand` (Einsatzmenü des neuen Rahmens) als benanntes Fenster.
+- **Auf anderem Schirm öffnen** (LLH-2732, `andererSchirm.ts`, nur Browser): `oeffneWand` und
+  `oeffneNeuesFenster` gehen über `oeffneAufAnderemSchirm`. Mit `getScreenDetails`,
+  `screen.isExtended` und Freigabe `window-management` liegt das Fenster auf einem anderen Schirm
+  (Wand: der größte, Nebenfenster: der nächste, bei drei nie der größte), so groß wie dessen
+  nutzbare Fläche. Sonst sofort und mit denselben Merkmalen wie vorher, ohne Hinweis in der
+  Oberfläche; in einer Hülle (`inHuelle()`) nie, dort legt die Desktop-App (LLH-2731, erkennt die
+  Wand am Pfad). Eine offene Freigabe-Frage wartet höchstens `ANTWORT_FRIST_MS`, damit das Fenster
+  noch in der Nutzeraktivierung öffnet. e2e `arbeitsplatz-anderer-schirm.spec.ts` (Chromium mit
+  `--screen-info`, Freigabe per CDP).
 - **Desktop-App:** Dass Kanal, Web Locks und `storage` zwischen zwei Fenstern der Tauri-App
-  ankommen, ist am Gerät zu prüfen (Probe in LLH-2733).
+  ankommen, ist nur am Gerät zu prüfen; das trägt der Probebogen an LLH-2733 (WKWebView,
+  WebView2, echte Monitore, Fernseher).
+- **Anwenderkapitel:** `docs/anwender/kapitel/mehrere-bildschirme.md`. Wer hier eine Regel ändert,
+  zieht es nach (Mitänderungsregel in `docs/anwender/AGENTS.md`).

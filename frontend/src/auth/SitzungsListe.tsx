@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { relativ } from '../anzeige/dauer';
 import { Button, Flex } from 'antd';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
@@ -86,10 +87,10 @@ export default function SitzungsListe({
 
   const sitzungen = abfrage.data ?? [];
   const andere = sitzungen.filter((s) => !s.aktuell);
-  const zustand = abfrage.isPending
-    ? 'laden'
-    : abfrage.isError
-      ? 'fehler'
+  const zustand = isNichtGeladen(abfrage)
+    ? 'fehler'
+    : abfrage.isPending
+      ? 'laden'
       : sitzungen.length === 0
         ? 'leer'
         : 'daten';

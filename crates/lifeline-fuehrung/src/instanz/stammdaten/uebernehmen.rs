@@ -52,6 +52,7 @@ fn art_name(art: StammdatenArt) -> &'static str {
         StammdatenArt::ExterneStelle => "Externe Stelle",
         StammdatenArt::UnterkunftRichtwert => "Unterkunft-Richtwert",
         StammdatenArt::ZeichenBegriff => "Zeichenbegriff",
+        StammdatenArt::UebungDrehbuch => "Drehbuch",
     }
 }
 

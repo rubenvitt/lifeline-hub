@@ -19,6 +19,8 @@ Den Monitor koppelt die Einsatzverwaltung mit der Ansicht „Lagemonitor“ (sie
 [Gerät bedienen](geraet-bedienen.md)).
 Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Kopplung (siehe
 [Externe Lagemonitore](externe-lagemonitore.md)).
+Steht der Fernseher am Rechner eines Führungsplatzes, zeigt die **Wand** denselben Inhalt in einem
+Fenster der eigenen Anmeldung, ohne Kopplung (siehe [Mehrere Bildschirme](mehrere-bildschirme.md)).
 
 ## Abläufe
 
@@ -124,9 +126,9 @@ nicht mehr. Ist die Lagekarte im Einsatz ausgeblendet, zeigt der Monitor auch ke
 
 1. Drei Sekunden lang auf die Statusleiste drücken. Das Gerätemenü öffnet sich.
 
-   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Hell“, „Dunkel“, „System“, den Helligkeitsstufen, „Gerät abmelden …“ und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
+   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Tag“, „Dämmerung“, „Gerät“, den Helligkeitsstufen, „Gerät abmelden …“ und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
 
-2. „Vollbild“ oder „Neu laden“ wählen, die Darstellung („Hell“, „Dunkel“, „System“) oder eine
+2. „Vollbild“ oder „Neu laden“ wählen, das Licht („Tag“, „Dämmerung“, „Gerät“) oder eine
    Helligkeit von 100 % bis 20 % einstellen.
 3. „Schließen“ wählen. Ohne Bedienung schließt das Menü nach 30 Sekunden von selbst.
 

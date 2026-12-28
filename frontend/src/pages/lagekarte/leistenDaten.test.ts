@@ -791,6 +791,15 @@ describe('Kartengrundlage', () => {
     expect(optionen[2].wert).toBe('blind');
   });
 
+  it('LLH-2738: ohne Internet sagt das gesperrte Online, dass es hier abgeschaltet ist', () => {
+    const optionen = grundlageOptionen([], true, true);
+    expect(optionen.map((o) => [o.label, o.gesperrt])).toEqual([
+      ['Online', 'Online-Karte auf diesem Server abgeschaltet'],
+      ['Offline', undefined],
+      ['Ohne Karte', undefined],
+    ]);
+  });
+
   it('LFH-971: der Hinweis ohne Karte unterscheidet gewählt und nicht konfiguriert', () => {
     expect(blindHinweis(grundlageOptionen(STILE, false))).toBe('Ohne Hintergrundkarte');
     expect(blindHinweis(grundlageOptionen([], true))).toBe('Ohne Hintergrundkarte');

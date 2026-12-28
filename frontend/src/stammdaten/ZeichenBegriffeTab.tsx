@@ -9,7 +9,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { Knopfreihe, Marke, Stapel, Textstufe, monoStil } from '../components/instrument';
 import { HerkunftAbzeichen, VomHubGesperrt, useStammdatenHerkunft } from '../instanz/herkunft';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { globalKeys } from '../api/queryKeys';
 import { listeZeichenBegriffe, loescheZeichenBegriff } from '../api/zeichenBegriffe';
 import type { ZeichenBegriff } from '../api/types';
@@ -159,7 +159,7 @@ export default function ZeichenBegriffeTab() {
       }
     >
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Zeichenbegriffe konnten nicht geladen werden"
           ursache={query.error}

@@ -22,7 +22,7 @@ import { STAERKE_SCHREIBWEISE, staerkeText } from '../anzeige/staerke';
 import EinheitZeichen from '../kraefte/EinheitZeichen';
 import { FACHAUFGABE_OPTIONS, ORGANISATION_OPTIONS } from '../pages/lagekarte/taktischesZeichen';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { loadEinheitVorlagen, updateEinheitVorlage } from '../api/einheitVorlagen';
 import { listeEinheitTypen } from '../api/einheitTypen';
 import {
@@ -211,7 +211,7 @@ export default function EinheitVorlageDetailPage() {
 
   if (id == null) return <Navigate to={einheitVorlageListPath()} replace />;
   // Ohne Netz angehalten ist der Datensatz nicht geladen, nicht „nicht gefunden“ (LLH-2376).
-  if (vorlagenQuery.isError || angehaltenOhneStand(vorlagenQuery)) {
+  if (isNichtGeladen(vorlagenQuery)) {
     return (
       <AdminPage titel="Einheiten-Vorlage">
         <SeitenFehler

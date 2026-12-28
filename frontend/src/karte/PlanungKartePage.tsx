@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { ApiError } from '../api/client';
@@ -35,7 +36,7 @@ export default function PlanungKartePage() {
   if (!planung) {
     return (
       <AdminPage titel="Karte" pfad={pfad}>
-        {query.isError ? (
+        {isNichtGeladen(query) ? (
           <SeitenFehler
             text="Planung konnte nicht geladen werden"
             ursache={query.error}

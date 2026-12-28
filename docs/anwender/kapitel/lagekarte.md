@@ -895,8 +895,9 @@ Das gilt auch für die Bereitstellungsräume, die Tiere und die eigene Führungs
 
 Die Kartengrundlage ist davon getrennt: Eine Online-Karte holt der Server aus dem Internet,
 „Offline“ zeigt eine Karte, die auf dem Server selbst liegt, und kommt ohne Internet aus. Ist eine
-der beiden nicht eingerichtet, ist sie gesperrt und nennt den Grund. „Ohne Karte“ zeigt die
-Objekte ohne Kartengrund.
+der beiden nicht eingerichtet, ist sie gesperrt und nennt den Grund. Läuft der Server bewusst
+ohne Internet, ist „Online“ gesperrt mit „Online-Karte auf diesem Server abgeschaltet“. „Ohne
+Karte“ zeigt die Objekte ohne Kartengrund.
 
 ## Grundlagen und Quellen
 

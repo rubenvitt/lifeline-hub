@@ -16,7 +16,11 @@ import {
   saveStartlisteAusgeblendet,
 } from '../pages/fuehrung/startlisteSpeicher';
 import { geraetFuerBenutzerRaeumen, geraetPlatteRaeumen, geraetRaeumen } from './geraetRaeumung';
-import { verlaufInhalt } from '../alarm/benachrichtigungGedaechtnis';
+import {
+  gemerkterInhalt,
+  inhalteRaeumen,
+  merkeInhaltFuerTests,
+} from '../alarm/hinweisInhaltSpeicher';
 import {
   queueEinreihen,
   queueLeerenFuerTests,
@@ -139,7 +143,7 @@ describe('geraetRaeumen (LFH-767)', () => {
 describe('geraetPlatteRaeumen (LLH-1770)', () => {
   it('räumt Platte und localStorage, lässt sessionStorage und den Speicher des Tabs stehen', async () => {
     await geraetBefuellen();
-    verlaufInhalt.set(99, { absender: 'Florian 1' } as never);
+    merkeInhaltFuerTests(99, { absender: 'Florian 1' } as never);
 
     await geraetPlatteRaeumen();
 
@@ -154,11 +158,11 @@ describe('geraetPlatteRaeumen (LLH-1770)', () => {
     expect(liesErfassungsSitzungswert(7, 'person', 'antreff_ort')).toBe('Sammelstelle Süd');
     expect(sessionStorage.getItem('lfh:liste:personen:7')).toBe('q=Meier');
     expect(istAusgeblendet(40)).toBe(true);
-    expect(verlaufInhalt.has(99)).toBe(true);
+    expect(gemerkterInhalt(99)).toBeDefined();
     // Entwürfe und Queue wie bei jedem Sitzungsende.
     expect(await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')).toHaveLength(1);
     expect(await rohLesen('lifeline-offline', 'ausstehend')).toHaveLength(1);
-    verlaufInhalt.clear();
+    inhalteRaeumen();
   });
 });
 
