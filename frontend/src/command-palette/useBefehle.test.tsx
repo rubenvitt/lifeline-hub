@@ -163,11 +163,11 @@ describe('useBefehle', () => {
       wrapper: wrapper('/einsaetze/5/etb'),
     });
     await waitFor(() => expect(result.current.some((b) => b.id === 'modul:personen')).toBe(true));
-    result.current.find((b) => b.id === 'modul:personen')!.ausfuehren('neuerTab');
-    expect(navigate).toHaveBeenCalledWith('/einsaetze/5/personen', 'neuerTab');
+    result.current.find((b) => b.id === 'modul:personen')!.ausfuehren('anderesFenster');
+    expect(navigate).toHaveBeenCalledWith('/einsaetze/5/personen', 'anderesFenster');
     navigate.mockClear();
-    result.current.find((b) => b.id === 'nav:profil')!.ausfuehren('neuerTab');
-    expect(navigate).toHaveBeenCalledWith('/profil', 'neuerTab');
+    result.current.find((b) => b.id === 'nav:profil')!.ausfuehren('anderesFenster');
+    expect(navigate).toHaveBeenCalledWith('/profil', 'anderesFenster');
   });
 
   it('reicht die aktiven Tastaturaktionen als sichtbare Befehle durch', () => {

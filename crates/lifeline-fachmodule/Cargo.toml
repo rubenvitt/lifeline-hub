@@ -100,6 +100,7 @@ hkdf = "0.13"
 matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown"] }
 matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }

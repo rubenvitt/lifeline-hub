@@ -574,10 +574,13 @@ describe('UeberblickPage', () => {
     await delay('infinite');
     return HttpResponse.json([]);
   });
+  // Reserve der breitesten Form im Kopf (LLH-2684): beim Laden und nach dem Eintreffen.
   const platzhalter = () =>
-    document.querySelector<HTMLElement>('[data-lfh="kopf-pegel-platzhalter"]');
+    document.querySelector<HTMLElement>(
+      '[data-lfh="ueberblick-lage-kopf"] [data-lfh="breite-halten"] > [aria-hidden="true"]',
+    );
 
-  it('Pegel lädt: unsichtbarer Platzhalter „Pegel 0,00 m steigend“ hält die Stelle der Notiz (LLH-2085)', async () => {
+  it('Pegel lädt: unsichtbare Reserve „Pegel 00,00 m gleichbleibend“ hält die Stelle der Notiz (LLH-2085, LLH-2684)', async () => {
     stelleBereit(volleDaten, [
       http.get('/api/incidents/1', () =>
         HttpResponse.json({ ...einsatz, lagekennzahlen: ['pegel'] }),
@@ -586,11 +589,33 @@ describe('UeberblickPage', () => {
     ]);
     rendern();
     await koerperDa();
-    await waitFor(() => expect(platzhalter()).toHaveTextContent('Pegel 0,00 m steigend'));
-    expect(platzhalter()).toHaveAttribute('aria-hidden', 'true');
+    await waitFor(() => expect(platzhalter()).toHaveTextContent('Pegel 00,00 m gleichbleibend'));
     expect(platzhalter()).toHaveStyle({ visibility: 'hidden' });
     expect(kopfLage()).toContainElement(platzhalter());
     expect(document.querySelector('[data-lfh="kopf-pegel"]')).toBeNull();
+  });
+
+  it('Pegel da: die Notiz steht linksbündig in derselben Zelle wie die Reserve (LLH-2684)', async () => {
+    stelleBereit({
+      ...volleDaten,
+      pegel: [
+        leitpegel({
+          wasserstand_cm: 684,
+          zeitpunkt: new Date(Date.now() - 10 * 60_000).toISOString(),
+          trend_cm_pro_h: 9.2,
+        }),
+      ],
+    });
+    rendern();
+    const notiz = await waitFor(() => {
+      const n = document.querySelector<HTMLElement>('[data-lfh="kopf-pegel"]');
+      expect(n).toHaveTextContent('Pegel 6,84 m steigend');
+      return n!;
+    });
+    const zelle = notiz.closest<HTMLElement>('[data-lfh="breite-halten"]');
+    expect(zelle?.style.display).toBe('inline-grid');
+    expect(zelle?.style.justifyItems).toBe('start');
+    expect(zelle).toContainElement(platzhalter());
   });
 
   it('Einsatz ohne Pegel: kein Platzhalter im Kopf, auch während der Pegel-Abruf lädt (LLH-2085)', async () => {
@@ -2347,7 +2372,6 @@ describe('UeberblickPage ohne Netz nicht geladen ist nicht leer (LLH-2376)', () 
     expect(document.querySelector('[data-lfh="kopf-pegel"]')).toHaveTextContent(
       'Pegel: Stand unbekannt',
     );
-    expect(document.querySelector('[data-lfh="kopf-pegel-platzhalter"]')).toBeNull();
     expect(kopfLage()).not.toHaveTextContent('Warnstufe');
   });
 

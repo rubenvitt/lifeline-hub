@@ -204,6 +204,13 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
   wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Ein Aufbau, der nach
   8 s weder geöffnet hat noch gescheitert ist, zählt ebenso, auch der erste.
+- **Ein Aufbau ohne jedes Zeichen wird neu versucht** (`live/liveVerbindung.ts`, LLH-2677): Kommt
+  nach dem Anlegen oder dem letzten Fehler 20 s lang weder `open` noch `error`, schließt die Leitung
+  den Versuch und geht den Weg eines aufgegebenen Stroms (Sitzungsprobe, Rückzug, Vorzug durch einen
+  Beleg). Die Anzeige bleibt „wird aufgebaut“. Gegen die Schleife auf einer langsamen Leitung
+  verdoppelt sich die Frist je Hänger in Folge bis 120 s und ist nie kürzer als das Doppelte des
+  längsten Aufbaus, der auf der Seite schon glückte. Ein Browser, der immer wieder `error` meldet,
+  verbindet sich selbst neu und hängt nicht.
 - **Neu verbinden nach einem geschlossenen Strom** (`live/liveVerbindung.ts`): Der erste gelungene
   Abruf nach dem Ausfall zieht den Versuch vor, statt bis zu 45 s zu warten, einmal je Ausfall. Den
   Ausfall meldet ein gescheiterter Abruf oder die Sitzungsprobe der Leitung (Netzfehler, 502, 503,

@@ -68,6 +68,12 @@ enum Feld {
     Verboten {
         grund: String,
     },
+    /// Nur ein Wert aus `werte`, sonst gesperrt mit `grund`: die Bezeichnungen der benannten
+    /// Zeichen der Bibliothek (LLH-2666: „Fläche“, „Trümmer“, „Trailing“ der Rettungshundetrupps).
+    Katalog {
+        grund: String,
+        werte: BTreeSet<String>,
+    },
     /// Ein Lauf, der nur als `{"center": <wert>}` an einer bestimmten Körpermarke steht (LLH-1522),
     /// oder eine Beschriftung, die genau einem benannten Zeichen der Bibliothek gleicht (`katalog`,
     /// LLH-2650: „RTW“ oben links an DV 102 F.2.3).
@@ -406,6 +412,10 @@ fn pruefe_feld(name: &str, wert: &Value, feld: &Feld, pfad: &str) -> Ergebnis {
             }
             Ok(())
         }
+        Feld::Katalog { grund, werte } => match wert.as_str() {
+            Some(w) if werte.contains(w) => Ok(()),
+            _ => Err(verstoss(pfad, grund.clone())),
+        },
         Feld::Verlauf => pruefe_verlauf(wert, pfad),
         Feld::Flaeche => {
             let flaeche = objekt(wert, pfad, "Zeichenfläche mit width und height")?;
@@ -659,11 +669,40 @@ mod tests {
         assert!(m.contains("doppelt"), "{m}");
     }
 
+    /// Bezeichnungen benannter Zeichen der Bibliothek (LLH-2666); Ausgaben von `serializeAnySpec`
+    /// aus `@einsatzzeichen/core` 7.7.0 für `catalogEntry(id).spec`.
+    #[test]
+    fn bezeichnung_eines_katalogzeichens_wird_angenommen() {
+        for spec in [
+            // fachdienste.rettungshundetrupp-flaechensuche
+            r#"{"v":1,"spec":{"bodyMarks":["biological-location"],"designation":"Fläche","kind":"formation","organization":"hilfsorganisation","strength":"trupp"}}"#,
+            // fachdienste.rettungshundetrupp-truemmersuche
+            r#"{"v":1,"spec":{"bodyMarks":["biological-location"],"designation":"Trümmer","kind":"formation","organization":"hilfsorganisation","strength":"trupp"}}"#,
+            // fachdienste.rettungshundetrupp-mantrailing
+            r#"{"v":1,"spec":{"bodyMarks":["biological-location"],"designation":"Trailing","kind":"formation","organization":"hilfsorganisation","strength":"trupp"}}"#,
+        ] {
+            assert_eq!(pruefe_zeichen_spec(spec).unwrap(), spec);
+        }
+    }
+
+    /// Jede andere Bezeichnung ist freier Text und gehört ins Feld `label`.
     #[test]
     fn designation_ist_400_und_verweist_auf_label() {
-        let m = meldung(r#"{"v":1,"spec":{"designation":"ELW 1","kind":"vehicle-land"}}"#);
-        assert!(m.contains("$.spec.designation"), "{m}");
-        assert!(m.contains("„label“"), "{m}");
+        for designation in [
+            r#""ELW 1""#,
+            r#""fläche""#,
+            r#""Fläche 2""#,
+            r#""Trailing ""#,
+            r#""""#,
+            "1",
+            r#"["Fläche"]"#,
+        ] {
+            let m = meldung(&format!(
+                r#"{{"v":1,"spec":{{"designation":{designation},"kind":"formation"}}}}"#
+            ));
+            assert!(m.contains("$.spec.designation"), "{designation}: {m}");
+            assert!(m.contains("„label“"), "{designation}: {m}");
+        }
     }
 
     #[test]

@@ -78,6 +78,16 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   andere nimmt `front_fenster`. „Neues Fenster“ (Menü, ⌘N/Strg+N als einziges Menükürzel) baut
   ein `neben-*` über `open_nebenfenster`, versetzt zum vorderen. Gleiche native Meldungen aus
   mehreren Fenstern fasst `neu_gemeldet` zusammen (`DOPPEL_FRIST`).
+- **Fenster merken** (LLH-2731, `fenster_merken.rs`): Je Fenster Schirm (Name, Lage, Auflösung),
+  Lage relativ zum Schirm, Größe in physischen Pixeln, maximiert, Vollbild und Seite (nur Pfad) in
+  `fenster.json`; `plane` (rein, getestet) entscheidet beim Start: Arbeitsfenster `main` immer,
+  Nebenfenster und Wand nur auf ihrem Schirm, sonst unter „Fehlende Fenster öffnen“
+  (`Zustand.fehlend`, bleibt in der Datei). Die Wand hat die feste Kennung `neben-wand` (Rechte wie
+  `neben-*`), ein Wand-Pfad aus `window.open` trifft sie (`oeffne_wand`). Gemerkt wird im Takt
+  (`MERKEN_TAKT`), bei `CloseRequested` (ohne das Fenster, außer es ist das letzte) und bei
+  `ExitRequested`/`Exit`; danach nichts mehr (`Zustand.beendet`). Gemerkte Fenster entstehen
+  unsichtbar und werden in physischen Pixeln gesetzt (`stelle_hin`). Das Plugin window-state
+  deckt Fensterliste, Seite und fehlenden Schirm nicht ab.
 - **Wache über jedes Laden des Servers** (LLH-1283, `erreichbar.rs`): Wer den Server in ein
   Fenster lädt, geht über `load_in_fenster` bzw. `start_watch`, sonst bleibt das Fenster bei
   einem Ausfall auf macOS leer. Angekommen ist jede nicht-lokale Seite (auch aus dem Service

@@ -92,7 +92,7 @@ describe('CommandPalette · grober Zeiger (LFH-982)', () => {
     const { feld } = palette();
     expect(tastenmarken()).toEqual([]);
     expect(fuss()).not.toHaveTextContent('öffnen');
-    expect(fuss()).not.toHaveTextContent('neuer Tab');
+    expect(fuss()).not.toHaveTextContent('anderes Fenster');
     expect(fuss()).not.toHaveTextContent('Vorschau');
     // Gesucht: die Aktionszeile steht, ihr Kürzel nicht.
     await userEvent.setup().type(feld, 'filter');
@@ -200,7 +200,7 @@ describe('CommandPalette · feiner Zeiger (LFH-982, Gegenfall)', () => {
     expect(schliessKnopf()).toBeNull();
     expect(tastenmarken()).toContain('Esc');
     expect(fuss()).toHaveTextContent('öffnen');
-    expect(fuss()).toHaveTextContent('neuer Tab');
+    expect(fuss()).toHaveTextContent('anderes Fenster');
     expect(fuss()).toHaveTextContent('Vorschau');
     expect(screen.queryByRole('button', { name: 'Aktionen' })).toBeNull();
     await userEvent.setup().type(feld, 'filter');
@@ -214,7 +214,7 @@ describe('CommandPalette · feiner Zeiger (LFH-982, Gegenfall)', () => {
     palette();
     expect(schliessKnopf()).toBeNull();
     expect(tastenmarken()).toContain('Esc');
-    expect(fuss()).toHaveTextContent('neuer Tab');
+    expect(fuss()).toHaveTextContent('anderes Fenster');
   });
 
   it('zeigt in der Vorschau keinen Knopf „Öffnen“, sondern die Tastenwege', async () => {

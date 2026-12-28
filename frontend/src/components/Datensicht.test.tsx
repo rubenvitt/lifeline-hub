@@ -1289,6 +1289,38 @@ describe('Datensicht · Startfläche der leeren Gesamtmenge (LLH-2640)', () => {
       expect(feld).toHaveFocus();
     },
   );
+
+  /**
+   * Auch das Ende des Ladens montiert `vorDenZeilen` nicht neu: die Kurzeingabe steht schon beim
+   * Laden. Kam die leere Liste erst, während jemand tippte, landeten die übrigen Zeichen und das
+   * Enter im abgehängten Feld (Vitest PersonenPage, „merkt offline vor“, LLH-2676).
+   */
+  it.each([390, 1366])(
+    'das Ende des Ladens lässt `vorDenZeilen` stehen, samt Fokus — %i px',
+    (breite) => {
+      setzeViewportBreite(breite);
+      const eingabe = <input aria-label="Kurzeingabe" />;
+      const props = { anfang, vorDenZeilen: eingabe, suche: { platzhalter: 'Suche' } };
+      const { rerender } = rendere({ ...props, daten: [], ladend: true });
+      const feld = screen.getByRole('textbox', { name: 'Kurzeingabe' });
+      feld.focus();
+      expect(feld).toHaveFocus();
+
+      rerender(
+        <Datensicht<Fahrzeug, FahrzeugKey>
+          bezeichnung="Fahrzeuge im Einsatz"
+          spalten={spalten}
+          daten={[]}
+          zeilenSchluessel="id"
+          karte={karte}
+          {...props}
+        />,
+      );
+      expect(screen.getByText('Startfläche')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Kurzeingabe' })).toBe(feld);
+      expect(feld).toHaveFocus();
+    },
+  );
 });
 
 describe('Datensicht · Aufklappbereich (LFH-676)', () => {
