@@ -65,6 +65,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     anzahl: 1,
     grund: 'Ruheleiste bis zum Buchen der Zählung',
   },
+  'alarm/arbeitsplatzAlarm.ts': {
+    anzahl: 2,
+    grund: 'Ton schon gespielt: Merkzeit von 10 s, gesetzt und geprüft auf diesem Gerät (LLH-2678)',
+  },
   'alarm/alarmTon.ts': { anzahl: 3, grund: 'Frist eines vorgemerkten Tons' },
   'alarm/useEingangshinweis.tsx': { anzahl: 2, grund: 'Abstand zwischen zwei Tönen' },
   'entwurf/useEntwurfVerlustschutz.ts': {

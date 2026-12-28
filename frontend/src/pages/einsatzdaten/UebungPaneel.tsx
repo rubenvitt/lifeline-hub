@@ -21,6 +21,7 @@ import { isUebung } from '../../einsatz/einsatzart';
 import { ohneRecht } from '../../einsatz/rollenVokabular';
 import { darfLeitungsaktion, hatRecht } from '../../einsatz/schreibrecht';
 import { uebungszeitJetzt } from '../../einsatz/uebungUhr';
+import { DrehbuchVorbereiten, UebungBesetzungAnzeige } from './UebungDrehbuch';
 
 /** Was das Paneel über den Zustand sagt; die Zeit steht daneben in Mono. */
 const ZUSTAND: Record<UebungAnzeige['state'], string> = {
@@ -62,7 +63,10 @@ export default function UebungPaneel({ einsatz }: { einsatz: EinsatzAnzeige }) {
     },
     // Auch nach einer Ablehnung (etwa 422, weil jemand anderes schon angehalten hat) den Kopf
     // neu holen; bis er da ist, bleiben die Knöpfe gesperrt.
-    onSettled: () => qc.invalidateQueries({ queryKey: einsatzKeys.einsatz(einsatz.id) }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: einsatzKeys.uebungBesetzung(einsatz.id) });
+      return qc.invalidateQueries({ queryKey: einsatzKeys.einsatz(einsatz.id) });
+    },
   });
 
   if (!isUebung(einsatz) || einsatz.status !== 'aktiv') return null;
@@ -91,18 +95,17 @@ export default function UebungPaneel({ einsatz }: { einsatz: EinsatzAnzeige }) {
             {uebung && <Uhr uebung={uebung} />}
           </Stapel>
         </div>
-        {darf && (
+        {darf && !uebung && (
+          <DrehbuchVorbereiten
+            einsatzId={id}
+            gesperrt={!steuert}
+            laeuft={busy}
+            onVorbereiten={(drehbuch) => run(() => bereiteUebungVor(id, drehbuch))}
+          />
+        )}
+        {uebung && <UebungBesetzungAnzeige einsatzId={id} uebung={uebung} darf={darf} />}
+        {darf && uebung && (
           <Stapel richtung="zeile" abstand="sm" umbruch>
-            {!uebung && (
-              <Button
-                type="primary"
-                disabled={!steuert}
-                loading={busy}
-                onClick={() => run(() => bereiteUebungVor(id))}
-              >
-                Übung vorbereiten
-              </Button>
-            )}
             {uebung?.state === 'vorbereitet' && (
               <Button
                 type="primary"

@@ -156,8 +156,12 @@ export function useLinienMarken(
 
   const warnungen = quellen.wetter.data?.warnungen;
   // Die Antwort kam, aber die Quelle dahinter ist ausgefallen: Ob ein Unwetter kommt, weiß niemand.
+  // Ohne Internet abgeschaltet (LLH-2680) ist ein Zustand des Servers, kein Ausfall: kein Vermerk.
   const isWarnstandUnbekannt =
-    !!warnungen && warnungen.zustand !== 'kein_ort' && !unwetterLage(warnungen, jetzt);
+    !!warnungen &&
+    warnungen.zustand !== 'kein_ort' &&
+    warnungen.zustand !== 'abgeschaltet' &&
+    !unwetterLage(warnungen, jetzt);
   const zustaende = (
     [
       ['Aufträge', quellen.auftraege, 'auftraege'],

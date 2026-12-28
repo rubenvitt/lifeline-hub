@@ -10,20 +10,21 @@ const TEILE = {
   alt: { zustand: 'ok', abgerufen_at: vor(7), daten: [] },
   ausfall: { zustand: 'ausfall' },
   kein_ort: { zustand: 'kein_ort' },
+  abgeschaltet: { zustand: 'abgeschaltet' },
 } satisfies Record<string, WarnstandLage['teil']>;
 
-const [L, U, B] = ['laedt', 'unbekannt', 'bekannt'] as const;
+const [L, U, B, A] = ['laedt', 'unbekannt', 'bekannt', 'abgeschaltet'] as const;
 
 /**
  * Jede Lage genau ein Warnstand. Je Teil zwei Spalten: ohne und mit wiederholt gescheitertem Abruf.
  * Dass gerade wieder gefragt wird, ist absichtlich keine Angabe: Es ändert nichts.
  */
 const TABELLE = {
-  //           nie     frisch  alt     ausfall kein_ort
-  frei: /*  */ [L, U, /**/ B, U, /**/ U, U, /**/ U, U, /**/ B, U],
-  laedt: /* */ [L, L, /**/ L, L, /**/ L, L, /**/ L, L, /**/ L, L],
-  gescheitert: [U, U, /**/ U, U, /**/ U, U, /**/ U, U, /**/ U, U],
-  gesperrt: /**/ [B, B, /**/ B, B, /**/ B, B, /**/ B, B, /**/ B, B],
+  //           nie     frisch  alt     ausfall kein_ort abgeschaltet (LLH-2680)
+  frei: /*  */ [L, U, /**/ B, U, /**/ U, U, /**/ U, U, /**/ B, U, /**/ A, U],
+  laedt: /* */ [L, L, /**/ L, L, /**/ L, L, /**/ L, L, /**/ L, L, /**/ L, L],
+  gescheitert: [U, U, /**/ U, U, /**/ U, U, /**/ U, U, /**/ U, U, /**/ U, U],
+  gesperrt: /**/ [B, B, /**/ B, B, /**/ B, B, /**/ B, B, /**/ B, B, /**/ B, B],
 } satisfies Record<WarnstandLage['modul'], unknown>;
 
 describe('readWarnstand', () => {

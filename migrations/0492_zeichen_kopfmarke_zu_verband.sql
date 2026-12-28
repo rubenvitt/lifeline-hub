@@ -11,7 +11,7 @@
 -- nicht (freies_zeichen::pruefung), der Client serialisiert beim nächsten Speichern kanonisch.
 -- `geaendert_at` rückt vor, damit Spiegel und Verteilung die geänderte Zeile mitnehmen.
 --
--- Abgesichert von db::tests::migration_0491_zeichen_kopfmarke_zu_verband.
+-- Abgesichert von db::tests::migration_0492_zeichen_kopfmarke_zu_verband.
 
 UPDATE freies_zeichen
 SET zeichen_spec = json_remove(

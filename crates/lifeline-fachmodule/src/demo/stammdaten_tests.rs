@@ -89,6 +89,7 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         DemoStammdatenArt::Qualifikation,
         DemoStammdatenArt::Einheitenstatus,
         DemoStammdatenArt::ZeichenBegriff,
+        DemoStammdatenArt::UebungDrehbuch,
     ];
     assert_eq!(
         ergebnis.je_art.iter().map(|z| z.art).collect::<Vec<_>>(),
@@ -104,6 +105,7 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         (szenario::STARKREGEN.qualifikationen.len() as i64, 0),
         (szenario::STARKREGEN.einheitenstatus.len() as i64, 0),
         (szenario::STARKREGEN.zeichen_begriffe.len() as i64, 0),
+        (1, 0),
     ]);
     for (art, (angelegt, mitbenutzt)) in arten.into_iter().zip(erwartet) {
         assert_eq!(
@@ -328,7 +330,8 @@ async fn leere_org_legt_alles_an_und_markiert_jede_zeile() {
         + 1
         + szenario::STARKREGEN.qualifikationen.len()
         + szenario::STARKREGEN.einheitenstatus.len()
-        + szenario::STARKREGEN.zeichen_begriffe.len()) as i64;
+        + szenario::STARKREGEN.zeichen_begriffe.len()
+        + 1) as i64;
     assert_eq!(
         anzahl(
             &pool,
@@ -714,9 +717,15 @@ async fn kataloge_bleiben_zeilengleich() {
     let pool = crate::db::test_pool().await;
     let a = aufbau(&pool, 1).await;
     const OHNE_MARKE: [(&str, &str); 4] = [
-        ("fahrzeug_status", "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'fahrzeug_status' AND import_id = ?)"),
+        (
+            "fahrzeug_status",
+            "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'fahrzeug_status' AND import_id = ?)",
+        ),
         ("personal_status", "1 = ?"),
-        ("qualifikation", "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'qualifikation' AND import_id = ?)"),
+        (
+            "qualifikation",
+            "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'qualifikation' AND import_id = ?)",
+        ),
         ("einheit_typ", "1 = ?"),
     ];
     let mut vorher = Vec::new();
@@ -749,6 +758,7 @@ async fn kataloge_bleiben_zeilengleich() {
             DemoStammdatenArt::ZeichenBegriff,
             szenario::STARKREGEN.zeichen_begriffe.len() as i64,
         ),
+        ("uebung_drehbuch", DemoStammdatenArt::UebungDrehbuch, 1),
     ] {
         let markiert: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM demo_herkunft WHERE tabelle = ? AND import_id = ?",
@@ -1109,6 +1119,7 @@ async fn rundlauf_angelegtes_verschwindet_mitbenutztes_bleibt() {
                 szenario::STARKREGEN.zeichen_begriffe.len() as i64,
                 0
             ),
+            (DemoStammdatenArt::UebungDrehbuch, 1, 0),
         ]
     );
     assert_eq!(
@@ -1619,4 +1630,27 @@ async fn material_einer_eigenen_vorlage_haelt_das_demo_material() {
     assert_eq!(eigen_nachher.material.len(), 1);
     assert_eq!(eigen_nachher.material[0].material_id, demo_material[1]);
     assert!(!eigen_nachher.material[0].ist_demo, "Marke fällt");
+}
+
+/// LLH-2716: Beide Beispiel-Drehbücher bestehen die Prüfung und liegen schon in kanonischer
+/// Form im Repo, Auslesen nach dem Import liefert also genau die Datei.
+#[test]
+fn beispiel_drehbuecher_sind_kanonisch() {
+    for sz in [&szenario::STARKREGEN, &super::szenario_stadtfest::STADTFEST] {
+        let datei = sz
+            .uebung_drehbuch
+            .expect("jede Übungslage bringt ein Drehbuch mit");
+        let drehbuch = crate::uebung::drehbuch::format::einlesen(datei.as_bytes())
+            .unwrap_or_else(|e| panic!("{}: {e:?}", sz.einsatz_bezeichnung));
+        assert_eq!(
+            drehbuch.datei(),
+            datei,
+            "{} ist kanonisch",
+            sz.einsatz_bezeichnung
+        );
+        assert!(drehbuch.seed.is_some(), "fester Startwert");
+        assert!((12..=15).contains(&drehbuch.injects.len()));
+        let minuten = drehbuch.dauer_ms() / 60_000;
+        assert!((55..=90).contains(&minuten), "{minuten} min");
+    }
 }

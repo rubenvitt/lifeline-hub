@@ -142,8 +142,9 @@ function zielOhneRechte(kategorie: KategorieKey, gemerkt: string | null): ModulE
 
 /**
  * „Einheiten“ und „Kräfte“ führen hier auf dieselbe Seite. Wer „Kräfte“ öffnen darf, sieht nur das.
- * Sonst bleibt „Einheiten“ stehen, führt aber über `pages/EinheitenWeiterleitung.tsx` auch nur in die
- * Sperre von „Kräfte“. Adresse und Suche kennen weiter beide.
+ * Sonst bleibt „Einheiten“ stehen und führt über `pages/EinheitenWeiterleitung.tsx` auf die Tafel:
+ * Der Server meldet „Kräfte“ offen, sobald „Einheiten“ offen ist (LLH-2689), auch wenn „Kräfte“
+ * selbst ausgeblendet oder nicht lesbar ist. Adresse und Suche kennen weiter beide.
  */
 function isDoppelt(modul: ModulEintrag, freigaben: ModulFreigaben | undefined): boolean {
   if (modul.key !== 'einheiten') return false;
@@ -174,16 +175,27 @@ export function buildBereiche(umgebung: Umgebung): Bereich[] {
     });
 }
 
-/** Der Punkt, auf dem man steht: das Modul der Adresse, an einer Einheit „Kräfte“, wo „Einheiten“ fehlt. */
+/** Module, die einander in der Navigation vertreten: Beide führen auf die Tafel. */
+const VERTRETER: Readonly<Record<string, string>> = {
+  einheiten: 'kraefteuebersicht',
+  kraefteuebersicht: 'einheiten',
+};
+
+/**
+ * Der Punkt, auf dem man steht: das Modul der Adresse. „Kräfte“ und „Einheiten“ vertreten einander,
+ * denn beide führen auf die Tafel: an einer Einheit „Kräfte“, wo „Einheiten“ fehlt, und auf der Tafel
+ * „Einheiten“, wo „Kräfte“ ausgeblendet ist (LLH-2689).
+ */
 export function currentPunkt(
   bereiche: readonly Bereich[],
   modul: Pick<ModulEintrag, 'key' | 'label'> | null,
 ): Pick<ModulPunkt, 'key' | 'text'> | null {
   if (!modul) return null;
   const punkte = bereiche.flatMap((b) => b.punkte);
-  const kraefte = punkte.find((p) => p.key === 'kraefteuebersicht');
-  if (modul.key === 'einheiten' && kraefte && !punkte.some((p) => p.key === modul.key))
-    return { key: kraefte.key, text: kraefte.text };
+  const vertreter = VERTRETER[modul.key];
+  const stellvertretend = vertreter && punkte.find((p) => p.key === vertreter);
+  if (stellvertretend && !punkte.some((p) => p.key === modul.key))
+    return { key: stellvertretend.key, text: stellvertretend.text };
   return { key: modul.key, text: modul.label };
 }
 

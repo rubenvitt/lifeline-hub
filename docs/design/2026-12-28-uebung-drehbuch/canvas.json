@@ -1,0 +1,15 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-28T19:57:26Z"},"title":"Drehbücher für den Trainingsmodus","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1280,"h":640,"title":"Stammdaten › Drehbücher","expand":"fill"},
+"Editor.dc.html":{"x":0,"y":1060,"w":1280,"h":1100,"title":"Drehbuch bearbeiten","expand":"fill"},
+"Einlage.dc.html":{"x":1360,"y":1060,"w":640,"h":760,"title":"Einlage bearbeiten"},
+"Paneel.dc.html":{"x":0,"y":2580,"w":720,"h":700,"title":"Paneel „Übung“: vorbereiten mit Drehbuch"},
+"PaneelBereit.dc.html":{"x":800,"y":2580,"w":720,"h":520,"title":"Paneel „Übung“: vorbereitet"}
+},
+"order":["Main.dc.html","Editor.dc.html","Einlage.dc.html","Paneel.dc.html","PaneelBereit.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Stammdaten: Drehbücher der Organisation","kind":"title1","maxW":1280},
+"t2":{"x":0,"y":760,"text":"Editor (eigene Seite)","kind":"title1","maxW":2000},
+"t3":{"x":0,"y":2280,"text":"Einsatzdaten: Übung vorbereiten","kind":"title1","maxW":1520}
+},
+"designSystems":[{"title":"Lifeline Hub","namespace":"lifeline-hub","artifact":"DKJZJmJyX8CkE4dBJAPyF5","version":null,"copiedAt":"2026-12-28T19:57:26Z"}]}

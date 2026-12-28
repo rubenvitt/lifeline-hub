@@ -57,6 +57,7 @@ import FahrzeugDetailPage from './stammdaten/FahrzeugDetailPage';
 import AnbindungAnsicht from './pages/einstellungen/AnbindungAnsicht';
 import AdapterAnsicht from './pages/einstellungen/AdapterAnsicht';
 import EinheitVorlageDetailPage from './stammdaten/EinheitVorlageDetailPage';
+import DrehbuchEditorPage from './stammdaten/DrehbuchEditorPage';
 import PersonalDetailPage from './stammdaten/PersonalDetailPage';
 import ProfilPage from './pages/ProfilPage';
 // Nicht lazy: als eigener Chunk kippt er die Chunk-Aufteilung, und der Haupt-Chunk sprengt das
@@ -604,6 +605,7 @@ export const appRouten = createRoutesFromElements(
                   path="stammdaten/einheiten/:vorlageId"
                   element={<EinheitVorlageDetailPage />}
                 />
+                <Route path="stammdaten/drehbuecher/:drehbuchId" element={<DrehbuchEditorPage />} />
                 {/* Ansicht einer Anbindung (LLH-1652); die Seite schützt die Schreibwege selbst. */}
                 <Route path="einstellungen/anbindungen/:zugangId" element={<AnbindungAnsicht />} />
                 {/* Ansicht eines Adapters (LLH-2018); die Seite schützt die Schreibwege selbst. */}

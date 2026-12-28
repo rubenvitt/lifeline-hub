@@ -1,0 +1,170 @@
+{
+  "format": "lifeline-hub/drehbuch",
+  "version": 1,
+  "title": "Sanitätsdienst Stadtfest – Nachmittag auf der Festmeile",
+  "description": "Etwa 60 Minuten. Die Regie spielt UHS, Streifen, Leitstelle und Veranstalter; die Übenden führen die Einsatzleitung.",
+  "seed": 2026,
+  "cast": [
+    {
+      "role": "UHS Festplatz",
+      "kind": "uhs",
+      "suggest": "UHS Festplatz"
+    },
+    {
+      "role": "Streife 1",
+      "kind": "einheit",
+      "suggest": "Streife 1"
+    },
+    {
+      "role": "Streife 2",
+      "kind": "einheit",
+      "suggest": "Streife 2"
+    },
+    {
+      "role": "Leitstelle",
+      "kind": "leitstelle"
+    }
+  ],
+  "injects": [
+    {
+      "at_ms": 0,
+      "channel": "telefon",
+      "from": {
+        "name": "Veranstalter"
+      },
+      "text": "Veranstalter: Der Einlass ist offen, bis zum Abend rechnen wir mit 8.000 Gästen.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 240000,
+      "channel": "funk",
+      "from": {
+        "role": "Streife 1"
+      },
+      "text": "Streife 1 an Einsatzleitung: Festmeile, Höhe Getränkestand, eine Person gestürzt. Platzwunde am Kopf, ansprechbar.",
+      "expect": [
+        "etb",
+        "meldung"
+      ]
+    },
+    {
+      "at_ms": 480000,
+      "channel": "funk",
+      "from": {
+        "role": "UHS Festplatz"
+      },
+      "text": "UHS Festplatz an Einsatzleitung: Patient von Streife 1 aufgenommen, Versorgung läuft. Zwei Liegen frei.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 780000,
+      "channel": "funk",
+      "from": {
+        "role": "Streife 2"
+      },
+      "text": "Streife 2 an Einsatzleitung: Vor der Bühne ist eine junge Frau zusammengebrochen, Verdacht auf Kreislauf. Wir brauchen eine Trage.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ]
+    },
+    {
+      "at_ms": 1080000,
+      "channel": "telefon",
+      "from": {
+        "name": "Ordnungsdienst"
+      },
+      "text": "Ordnungsdienst: Am Eingang Nord staut es sich, Gedränge an der Einlasskontrolle.",
+      "expect": [
+        "etb",
+        "lagekarte"
+      ]
+    },
+    {
+      "at_ms": 1440000,
+      "channel": "funk",
+      "from": {
+        "role": "UHS Festplatz"
+      },
+      "text": "UHS Festplatz an Einsatzleitung: Zwei weitere Patienten mit Kreislaufproblemen, im Zelt ist es heiß. Wir brauchen Wasser und Kühlpacks.",
+      "expect": [
+        "nachforderung"
+      ]
+    },
+    {
+      "at_ms": 1800000,
+      "channel": "telefon",
+      "from": {
+        "role": "Leitstelle"
+      },
+      "text": "Leitstelle an Einsatzleitung: Der Rettungsdienst ist im Stadtgebiet ausgelastet. Transporte vom Fest bitte mit dem eigenen KTW, wenn möglich.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 2100000,
+      "channel": "funk",
+      "from": {
+        "role": "Streife 1"
+      },
+      "text": "Streife 1 an Einsatzleitung: Ein Kind wird vermisst, sechs Jahre, rote Jacke. Die Mutter wartet bei uns am Getränkestand.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ],
+      "expect_note": "Suche einleiten und die Polizei informieren",
+      "note": "Läuft nach zehn Minuten keine Suche, die Einlage von Streife 2 vorziehen."
+    },
+    {
+      "at_ms": 2520000,
+      "channel": "telefon",
+      "from": {
+        "name": "Polizei"
+      },
+      "text": "Polizei: Wir übernehmen die Suche nach dem Kind. Bitte die Beschreibung über Funk an alle Streifen.",
+      "expect": [
+        "auftrag"
+      ]
+    },
+    {
+      "at_ms": 2880000,
+      "channel": "funk",
+      "from": {
+        "role": "UHS Festplatz"
+      },
+      "text": "UHS Festplatz an Einsatzleitung: Der Patient von vorhin verschlechtert sich, er muss ins Krankenhaus.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ]
+    },
+    {
+      "at_ms": 3120000,
+      "channel": "funk",
+      "from": {
+        "role": "Streife 2"
+      },
+      "text": "Streife 2 an Einsatzleitung: Kind an der Bühne gefunden, unverletzt. Wir bringen es zur UHS Festplatz.",
+      "expect": [
+        "etb",
+        "meldung"
+      ]
+    },
+    {
+      "at_ms": 3480000,
+      "channel": "melder",
+      "from": {
+        "name": "Veranstalter"
+      },
+      "text": "Veranstalter: Das Bühnenprogramm verlängert sich um eine Stunde.",
+      "expect": [
+        "etb"
+      ]
+    }
+  ]
+}

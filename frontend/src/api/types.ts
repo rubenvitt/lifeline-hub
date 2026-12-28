@@ -193,6 +193,20 @@ export type EinsatzAnzeige = S['EinsatzAnzeige'];
 /** Die offene Übung eines Einsatzes mit ihrer Uhr (LLH-2715), im Kopf als `exercise`. */
 export type UebungAnzeige = S['UebungAnzeige'];
 export type UebungZustand = S['UebungZustand'];
+/** Drehbuch des Trainingsmodus (LLH-2716): Dokument im Format `lifeline-hub/drehbuch`. */
+export type Drehbuch = S['Drehbuch'];
+export type DrehbuchRolle = S['Rolle'];
+export type DrehbuchEinlage = S['Einlage'];
+export type DrehbuchAbsender = S['EinlageAbsender'];
+export type Rollenart = S['Rollenart'];
+export type Einlageweg = S['Einlageweg'];
+export type Reaktion = S['Reaktion'];
+export type DrehbuchKopf = S['DrehbuchKopf'];
+export type GespeichertesDrehbuch = S['GespeichertesDrehbuch'];
+/** Rollen einer Übung und ihre Stellen (LLH-2716). */
+export type UebungBesetzung = S['UebungBesetzung'];
+export type UebungRolle = S['UebungRolle'];
+export type Zuordnung = S['RollenZuordnung'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
 export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];

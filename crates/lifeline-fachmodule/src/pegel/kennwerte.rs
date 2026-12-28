@@ -184,6 +184,13 @@ pub async fn kennwerte(
     pool: &SqlitePool,
     station_uuids: &[&str],
 ) -> HashMap<String, Kennwerte> {
+    // LLH-2680: Ohne Internet bleiben alle leer, wie bei einer Station ohne Kennwerte.
+    if fe.ohne_internet {
+        return station_uuids
+            .iter()
+            .map(|uuid| (uuid.to_string(), Kennwerte::default()))
+            .collect();
+    }
     join_all(
         station_uuids
             .iter()

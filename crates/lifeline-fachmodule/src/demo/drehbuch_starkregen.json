@@ -1,0 +1,186 @@
+{
+  "format": "lifeline-hub/drehbuch",
+  "version": 1,
+  "title": "Starkregen Musterstadt – Abend der Pegelspitze",
+  "description": "Etwa 75 Minuten. Die Regie spielt Leitstelle, Einheiten und Anrufer; die Übenden führen die Einsatzleitung.",
+  "seed": 4711,
+  "cast": [
+    {
+      "role": "Sanitätszug",
+      "kind": "einheit",
+      "suggest": "Sanitätszug Musterstadt"
+    },
+    {
+      "role": "Rettungsstaffel",
+      "kind": "einheit",
+      "suggest": "Rettungsstaffel"
+    },
+    {
+      "role": "Betreuungsgruppe",
+      "kind": "einheit",
+      "suggest": "Betreuungsgruppe"
+    },
+    {
+      "role": "Leitstelle",
+      "kind": "leitstelle"
+    }
+  ],
+  "injects": [
+    {
+      "at_ms": 0,
+      "channel": "telefon",
+      "from": {
+        "role": "Leitstelle"
+      },
+      "text": "Leitstelle an Einsatzleitung: Der Pegel am Mühlbach steigt weiter, ab sofort Warnstufe 3. Mit weiteren Notrufen aus der Unterstadt ist zu rechnen.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 300000,
+      "channel": "funk",
+      "from": {
+        "role": "Sanitätszug"
+      },
+      "text": "Sanitätszug an Einsatzleitung: Bereitstellungsraum an der Feuerwache erreicht, 18 Kräfte, einsatzbereit.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 600000,
+      "channel": "telefon",
+      "from": {
+        "name": "Anrufer"
+      },
+      "text": "Ich wohne im Kellerweg. Im Keller steht das Wasser kniehoch, meine Nachbarin kommt die Treppe nicht mehr hoch.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ],
+      "expect_note": "Erkundung im Kellerweg beauftragen"
+    },
+    {
+      "at_ms": 900000,
+      "channel": "funk",
+      "from": {
+        "role": "Rettungsstaffel"
+      },
+      "text": "Rettungsstaffel an Einsatzleitung: Kellerweg erreicht. Eine Person, 82 Jahre, unterkühlt und ansprechbar. Wir bringen sie in die Turnhalle.",
+      "expect": [
+        "etb",
+        "meldung"
+      ]
+    },
+    {
+      "at_ms": 1320000,
+      "channel": "telefon",
+      "from": {
+        "name": "Polizei"
+      },
+      "text": "Polizei, Lagedienst: Die Brücke in der Bahnhofstraße wird in zehn Minuten gesperrt. Umleitung über die Ringstraße.",
+      "expect": [
+        "etb",
+        "lagekarte"
+      ],
+      "expect_note": "Sperrung in die Lagekarte eintragen"
+    },
+    {
+      "at_ms": 1680000,
+      "channel": "funk",
+      "from": {
+        "role": "Betreuungsgruppe"
+      },
+      "text": "Betreuungsgruppe an Einsatzleitung: In der Turnhalle sind 35 Personen angekommen. Feldbetten reichen für 20, Decken werden knapp.",
+      "expect": [
+        "meldung",
+        "nachforderung"
+      ],
+      "expect_note": "Feldbetten und Decken nachfordern"
+    },
+    {
+      "at_ms": 2100000,
+      "channel": "telefon",
+      "from": {
+        "role": "Leitstelle"
+      },
+      "text": "Leitstelle an Einsatzleitung: Zwölf weitere Notrufe aus der Unterstadt, meist vollgelaufene Keller, zwei Personen mit Atemnot.",
+      "expect": [
+        "etb",
+        "meldung"
+      ]
+    },
+    {
+      "at_ms": 2400000,
+      "channel": "funk",
+      "from": {
+        "role": "Sanitätszug"
+      },
+      "text": "Sanitätszug an Einsatzleitung: Eine Gruppe ist gebunden. Für Transporte in die Turnhalle brauchen wir ein weiteres Fahrzeug.",
+      "expect": [
+        "nachforderung"
+      ]
+    },
+    {
+      "at_ms": 2820000,
+      "channel": "fax",
+      "from": {
+        "name": "Stadtverwaltung"
+      },
+      "text": "Stadtverwaltung, Ordnungsamt: Die Sporthalle am Schulzentrum steht in einer Stunde als zweite Notunterkunft bereit.",
+      "expect": [
+        "etb",
+        "lagekarte"
+      ]
+    },
+    {
+      "at_ms": 3120000,
+      "channel": "funk",
+      "from": {
+        "role": "Rettungsstaffel"
+      },
+      "text": "Rettungsstaffel an Einsatzleitung: Unser Fahrzeug steckt im Wasser fest. Besatzung unverletzt, wir brauchen Hilfe beim Bergen.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ],
+      "note": "Spannungsspitze: Führt die Einsatzleitung die Staffel jetzt als nicht einsatzbereit?"
+    },
+    {
+      "at_ms": 3480000,
+      "channel": "melder",
+      "from": {
+        "name": "Feuerwehr"
+      },
+      "text": "Schriftliche Lage der Feuerwehr: Die Pumpen in der Unterstadt laufen, der Pegel steigt langsamer. Spitze in etwa einer Stunde erwartet.",
+      "expect": [
+        "etb"
+      ]
+    },
+    {
+      "at_ms": 3900000,
+      "channel": "digital",
+      "from": {
+        "role": "Betreuungsgruppe"
+      },
+      "text": "Betreuungsgruppe: Die Liste der 35 Betreuten liegt vor. Drei Personen brauchen Medikamente aus ihrer Wohnung.",
+      "expect": [
+        "meldung",
+        "auftrag"
+      ]
+    },
+    {
+      "at_ms": 4320000,
+      "channel": "telefon",
+      "from": {
+        "role": "Leitstelle"
+      },
+      "text": "Leitstelle an Einsatzleitung: Bitte zur vollen Stunde eine Lagemeldung mit der Zahl der Betreuten und Patienten.",
+      "expect": [
+        "meldung"
+      ],
+      "expect_note": "Lagemeldung mit Zahlen an die Leitstelle"
+    }
+  ]
+}
