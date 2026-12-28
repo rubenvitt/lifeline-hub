@@ -1183,13 +1183,16 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
 
   test('findet nach Einsatzwechsel und Abmelden ein leeres Formular', async ({ page }) => {
     const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
-    const wechsle = async (id: string) => {
+    const wechsle = async (id: string, name: string) => {
       await kopf.getByRole('button', { name: /^Einsatz / }).click();
       await page
         .getByRole('navigation', { name: 'Einsatz wechseln' })
         .locator(`a[href^="/einsaetze/${id}?"]`)
         .click();
-      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/`));
+      // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, schlösse sie.
+      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/kraefteuebersicht`));
+      await expect(kopf.getByRole('button', { name: `Einsatz ${name}` })).toBeVisible();
+      await waitForTafel(page);
     };
     const oeffne = async () => {
       await waitForTafel(page);
@@ -1200,10 +1203,8 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
       await expect(wortlaut(page)).toBeVisible();
     };
     await beginne(page, MAUS);
-    await wechsle(live);
-    await wechsle(entwurf);
-    // Der Wechsel bleibt im Modul.
-    await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/kraefteuebersicht`));
+    await wechsle(live, 'Übung Kräftetafel live');
+    await wechsle(entwurf, 'Übung Kräftetafel Entwurf');
     await oeffne();
     await expect(wortlaut(page)).toHaveValue('');
 

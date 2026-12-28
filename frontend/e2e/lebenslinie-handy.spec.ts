@@ -645,7 +645,11 @@ test('Browser-Zurück schließt das Formular am Handy, und der Entwurf steht bei
   await page.goBack();
   await expect(name).toBeHidden();
   await expect(bilden).toBeFocused();
-  await bilden.click();
+  // Dieselbe Taste nimmt 400 ms nach ihrem letzten Druck nichts an (`ungewoehnlichRiegel.ts`).
+  await expect(async () => {
+    if (await bilden.isVisible()) await bilden.click({ timeout: 1_000 });
+    await expect(name).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await expect(name).toHaveValue('Fachgruppe Licht');
 });
 
