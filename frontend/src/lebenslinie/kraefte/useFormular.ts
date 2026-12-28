@@ -52,7 +52,7 @@ export function useFormular({
   pruefung?: number;
   /**
    * Mit der Maus steht der Fokus gleich im ersten Textfeld. Mit Finger und Handschuh nicht: Die
-   * Bildschirmtastatur verdeckte, was sich ohne Tippen wählen lässt.
+   * Bildschirmtastatur verdeckte, was sich ohne Tippen wählen oder senden lässt.
    */
   isTippbereit?: boolean;
 }) {

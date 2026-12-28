@@ -31,7 +31,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
-import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
+import { Akte, Feld, Taste, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { EntwurfZeile } from './EntwurfZeile';
 import { rueckmeldungFolge, zitatText } from './folge';
 import {
@@ -98,7 +98,8 @@ interface Eingaben {
   zeitText: string;
 }
 
-const LEER: Eingaben = { text: '', weg: 'funk', zeitText: 'jetzt' };
+/** Der häufigste Fall steht schon da: Dann genügt ein Druck. */
+const LEER: Eingaben = { text: RUECKMELDUNG_INHALT, weg: 'funk', zeitText: 'jetzt' };
 
 const isJetzt = (text: string) => /^\s*(j|jetzt)?\s*$/i.test(text);
 
@@ -113,7 +114,6 @@ function RueckmeldungFormular({
   const { benutzer } = useAuth();
   const qc = useQueryClient();
   const melde = useQuittung();
-  const { begin } = useAkteEntwurf();
   const { konventionen } = useAnzeigeKonventionen();
   const eigeneStelle = useStandardRufname().standard;
   const isOffline = useOhneVerbindung();
@@ -272,23 +272,11 @@ function RueckmeldungFormular({
           laeuft={laeuft}
           onVerwerfen={() => entwurf.verwerfen()}
         />
-        {/* Zuerst, weil es der häufigste Fall ist und mit Handschuh sonst darunter verschwände. */}
-        <div>
-          <Taste
-            laeuft={laeuft}
-            onClick={() => {
-              if (text.includes(RUECKMELDUNG_INHALT)) return;
-              begin();
-              change({ text: [text.trim(), RUECKMELDUNG_INHALT].filter(Boolean).join(', ') });
-            }}
-          >
-            {RUECKMELDUNG_INHALT}
-          </Taste>
-        </div>
         <Feld
           name="Wortlaut"
           mehrzeilig
           wert={text}
+          vorschlag={RUECKMELDUNG_INHALT}
           onWert={(neu) => change({ text: neu })}
           onUebernehmen={submit}
           laeuft={laeuft}

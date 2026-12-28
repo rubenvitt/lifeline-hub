@@ -15,23 +15,22 @@ Zeigen nicht. Gezählt ist im Browser der kürzeste gefundene Weg ab der offenen
 
 | | Aufgabe | In Runde 1, 2, 3 | Griffe heute | Griffe neu | frei | Handschuh | dunkel |
 | --- | --- | --- | :-: | :-: | :-: | :-: | :-: |
-| 1 | Die Rückmeldung eintragen, die am längsten überfällig ist: Lage unverändert. | 1: RH-Trupp Fläche 2, 2: Sanitätszug, 3: Rettungsstaffel | 2 | **3** | | | |
+| 1 | Die Rückmeldung eintragen, die am längsten überfällig ist: Lage unverändert. | 1: RH-Trupp Fläche 2, 2: Sanitätszug, 3: Rettungsstaffel | 2 | 2 | | | |
 | 2 | Den Erkundungstrupp in einen anderen Abschnitt schieben. | 1: „Betreuung“, 2: „Logistik“, 3: „Betreuung“ | 1, Finger 3 | 1, Finger 3 | | | |
 | 3 | In der Betreuungsgruppe 19-1 auf „S1“ setzen und das zurücknehmen. | 19-1 steht auf „S4“. | 4 | 4 | | | |
 | 4 | Einen weiteren Zug aus der Vorlage „Sanitätszug Musterstadt“ bilden. | Es gibt schon einen Zug mit diesem Namen. | 5 | 4 | | | |
 | 5 | Den Alarm übernehmen und um 30 Minuten verlängern. | Eine zweite Person erfasst vorher eine Sofortmeldung. | fehlt | 3 | | | |
-| 6 | **Am Handy:** Für diese Einheit eine Rückmeldung eintragen, zurück an dieselbe Stelle. | 1: Erkundungstrupp, 2: RH-Trupp Mantrailing, 3: Betreuungsgruppe | 2 | **3 bis 4** | | | |
+| 6 | **Am Handy:** Für diese Einheit eine Rückmeldung eintragen, zurück an dieselbe Stelle. | 1: Erkundungstrupp, 2: RH-Trupp Mantrailing, 3: Betreuungsgruppe | 2 | 2 bis **3** | | | |
 
 **Maßstab:** Alle Aufgaben gelingen ohne Hilfe, und keine braucht auf dem kürzesten Weg mehr Griffe als heute.
 
-**Zwei Aufgaben halten den zweiten Teil noch nicht ein, 1 und 6.** Heute steht „Lage unverändert“ schon im Feld, neu ist
-es eine Taste: ein Griff mehr. Am Handy hat neu nur die oberste überfällige Einheit ihre Taste gleich auf der Seite; jede
-andere wird erst geöffnet: noch ein Griff mehr.
+**Eine Aufgabe hält den zweiten Teil noch nicht ganz ein, die 6.** Am Handy hat neu nur die oberste überfällige Einheit
+ihre Taste gleich auf der Seite; jede andere wird erst geöffnet: ein Griff mehr.
 
 - Aufgabe 2: Ein Griff ist Ziehen mit der Maus; ohne Ziehen sind es mit ihr heute 2, neu 3.
 - Aufgabe 4: Heute heißt der neue Zug dann wie der alte; mit eigenem Namen sind es 6.
 - Aufgabe 5: Heute lässt sich eine Sofortmeldung nur öffnen und bestätigen (2 Griffe).
-- Aufgabe 6: Mit Suche sind es heute 7, neu 5.
+- Aufgabe 6: Mit Suche sind es heute 7, neu 4.
 
 Was hat gestört, was war gut?
 

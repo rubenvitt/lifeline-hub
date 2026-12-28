@@ -847,8 +847,9 @@ for (const u of [
     ).toBeVisible();
     await expectGanzImBild(akte.getByRole('button', { name: 'Rückmeldung eintragen' }));
     await expect(gefuellt).toHaveCount(1);
-    // Mit dem Finger verdeckte die Bildschirmtastatur „Lage unverändert“.
+    // Mit dem Finger geht sonst die Bildschirmtastatur auf, obwohl schon alles dasteht.
     const wortlaut = akte.getByRole('textbox', { name: 'Wortlaut' });
+    await expect(wortlaut).toHaveValue('Lage unverändert');
     if (u.hand === 'maus') await expect(wortlaut).toBeFocused();
     else await expect(wortlaut).not.toBeFocused();
     await messeStand(page, u, 'Rückmeldung');
@@ -1004,7 +1005,6 @@ test('Eine Rückmeldung geht hinaus, wird quittiert, und das Formular ist weg', 
   await waitForTafel(page);
   await page.locator('.ll-zuerst').getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const akte = page.getByRole('complementary', { name: 'Rückmeldung Trupp 1' });
-  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   await expect(page.getByText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/)).toBeVisible();
   await expect(akte).toHaveCount(0);
@@ -1032,7 +1032,6 @@ for (const { height, ...u } of [
     );
     await page.setViewportSize({ width: u.breite, height });
     const akte = page.locator('[data-vorn] .ll-akte');
-    await akte.getByRole('button', { name: 'Lage unverändert' }).click();
     await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
     const quittung = page.getByRole('status', { name: 'Quittung' });
     await expect(quittung).toHaveText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/);
@@ -1069,7 +1068,6 @@ const sendeUndOeffneNaechste = async (
   );
   await page.setViewportSize({ width: u.breite, height });
   const akte = page.locator('[data-vorn] .ll-akte');
-  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
   await openAbschnittVon(page, naechste);
@@ -1206,7 +1204,7 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
     await wechsle(live, 'Übung Kräftetafel live');
     await wechsle(entwurf, 'Übung Kräftetafel Entwurf');
     await oeffne();
-    await expect(wortlaut(page)).toHaveValue('');
+    await expect(wortlaut(page)).toHaveValue('Lage unverändert');
 
     await wortlaut(page).fill(TEXT);
     const rueckfrage = await oeffneAbmeldenRueckfrage(
@@ -1224,7 +1222,7 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
       .getByRole('link', { name: 'Kräfte', exact: true })
       .click();
     await oeffne();
-    await expect(wortlaut(page)).toHaveValue('');
+    await expect(wortlaut(page)).toHaveValue('Lage unverändert');
   });
 
   test('behält den Text, wenn ein Alarm über „Öffnen“ woanders hinführt', async ({
@@ -1265,7 +1263,6 @@ test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', as
   await einheit(page, LANG).click();
   const akte = page.locator('[data-vorn] .ll-akte');
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
-  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const quittung = page.getByRole('status', { name: 'Quittung' });
   await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);
@@ -1285,7 +1282,6 @@ test('Am Handy deckt die Quittung die Tasten einer Ablehnung nicht zu', async ({
   await expect(ablehnung).toBeVisible();
   await page.unroute('**/api/incidents/*/reports');
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
-  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const quittung = page.getByRole('status', { name: 'Quittung' });
   await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);

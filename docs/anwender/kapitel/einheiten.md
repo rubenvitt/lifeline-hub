@@ -138,8 +138,8 @@ trägt auch die Mitarbeit ein:
 
    ![Neue Seite „Kräfte“: links die Tafel mit den Abschnitten, die Rettungsstaffel ist gewählt, rechts ihre Akte mit Rückmeldung, Fahrzeugen, Besatzung und den Tasten „Rückmeldung eintragen“ und „Verschieben“](../bilder/einheiten/neue-oberflaeche.png)
 
-3. „Rückmeldung eintragen“ wählen. „Lage unverändert“ füllt den Wortlaut, sonst ihn selbst schreiben;
-   „Weg“ und „Zeit“ prüfen. Mit „Rückmeldung eintragen“ abschließen.
+3. „Rückmeldung eintragen“ wählen. Im Wortlaut steht schon „Lage unverändert“; hat sich etwas geändert,
+   den Text ersetzen. „Weg“ und „Zeit“ prüfen. Mit „Rückmeldung eintragen“ abschließen.
 4. „Verschieben“ wählen und den Abschnitt oder die Einheit antippen, zu der sie gehören soll, in der
    Liste oder auf der Tafel. Mit der Maus lässt sich der Name auch ziehen.
 5. Oben „Einheit bilden“ wählen. Unter „Vorlage“ eine Vorlage wählen oder nur einen „Name“

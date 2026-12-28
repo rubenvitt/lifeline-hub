@@ -58,6 +58,8 @@ export function useEntwurf<T extends object>(ziel: string, leer: T) {
   const gehalten = alle.get(key) as Entwurf<T> | undefined;
   /** Beendet steht er noch da, bis die Akte aus dem Bild ist. */
   const [zuletzt, setZuletzt] = useState(() => gehalten ?? beginne(leer));
+  /** Was beim Öffnen vorbelegt war und noch niemand geändert oder gesendet hat. */
+  const [vorbelegt] = useState(gehalten ? null : zuletzt);
   if (gehalten && gehalten !== zuletzt) setZuletzt(gehalten);
   const entwurf = gehalten ?? zuletzt;
   const [seitVorher, setSeitVorher] = useState(gehalten?.seit);
@@ -78,7 +80,9 @@ export function useEntwurf<T extends object>(ziel: string, leer: T) {
   }, [isGehalten, raeumeAkte]);
 
   const update = (next: (alt: Entwurf<T>) => Entwurf<T>) => {
-    const neuer = beginne(entwurf.werte);
+    // Auch die Vorbelegung lässt sich senden; ihre Kennung ist dann schon unterwegs.
+    const neuer =
+      entwurf === vorbelegt ? { ...entwurf, seit: serverJetztMs() } : beginne(entwurf.werte);
     setAlle((bisher) =>
       new Map(bisher).set(key, next((bisher.get(key) as Entwurf<T> | undefined) ?? neuer)),
     );

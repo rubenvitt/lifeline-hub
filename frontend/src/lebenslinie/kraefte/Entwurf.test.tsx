@@ -67,6 +67,11 @@ const kehreZurueck = (suche = RUECKMELDUNG, einsatzId = 7) =>
 describe('Rückmeldung', () => {
   const formular = () => akte('Rückmeldung San-Zug');
   const wortlaut = async () => within(await formular()).findByRole('textbox', { name: 'Wortlaut' });
+  /** Ersetzt, was vorbelegt ist. */
+  const schreibe = async (text: string) => {
+    await userEvent.clear(await wortlaut());
+    await userEvent.type(await wortlaut(), text);
+  };
   const sende = async () => fireEvent.keyDown(await wortlaut(), { key: 'Enter', ctrlKey: true });
   const gesendet = () =>
     vi.mocked(erfasseMeldungOfflineFaehig).mock.calls.map(([, , daten]) => daten as NeueMeldung);
@@ -88,7 +93,7 @@ describe('Rückmeldung', () => {
 
   it('Text, Weg und Zeit stehen nach dem Weg über eine andere Seite noch da', async () => {
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await userEvent.click(within(await formular()).getByRole('radio', { name: 'Telefon' }));
     const zeit = within(await formular()).getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
@@ -106,7 +111,7 @@ describe('Rückmeldung', () => {
   it('kommt die Ablehnung erst nach dem Seitenwechsel, zeigt „Öffnen“ den Text und den Grund', async () => {
     const antwort = halteAntwort();
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await sende();
     await verlasse();
     await antwort.scheitert();
@@ -123,10 +128,33 @@ describe('Rückmeldung', () => {
     expect(gesendet()[1].client_id).toBe(gesendet()[0].client_id);
   });
 
+  it('auch der unverändert abgeschickte Satz geht beim zweiten Versuch unter derselben Kennung', async () => {
+    const antwort = halteAntwort();
+    renderSeite();
+    await sende();
+    await verlasse();
+    await antwort.scheitert();
+    await kehreZurueck();
+    expect(await formular()).toHaveTextContent('Nicht eingetragen: Einsatz ist beendet');
+    halteAntwort();
+    await sende();
+    await waitFor(() => expect(gesendet()).toHaveLength(2));
+    expect(gesendet()[1].client_id).toBe(gesendet()[0].client_id);
+  });
+
+  it('nur geöffnet ist nichts angefangen', async () => {
+    renderSeite();
+    await wortlaut();
+    await verlasse();
+    await kehreZurueck();
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
+    expect(await formular()).not.toHaveTextContent('Angefangen');
+  });
+
   it('gehört die Kennung schon einer anderen Meldung, geht der Entwurf unter einer neuen hinaus', async () => {
     const antwort = halteAntwort();
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await sende();
     await verlasse();
     await antwort.scheitert(409);
@@ -140,14 +168,14 @@ describe('Rückmeldung', () => {
   it('gelingt sie, während jemand weg ist, beginnt die nächste leer und mit eigener Kennung', async () => {
     const antwort = halteAntwort();
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await sende();
     await verlasse();
     await antwort.gelingt();
     expect(quittung()).toHaveTextContent('Rückmeldung San-Zug eingetragen');
     await kehreZurueck();
-    expect(await wortlaut()).toHaveValue('');
-    await userEvent.type(await wortlaut(), 'Wasser ist da');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
+    await schreibe('Wasser ist da');
     halteAntwort();
     await sende();
     await waitFor(() => expect(gesendet()).toHaveLength(2));
@@ -158,7 +186,7 @@ describe('Rückmeldung', () => {
   it('ist sie bei der Rückkehr noch unterwegs, steht sie gesperrt da und geht mit der Antwort zu', async () => {
     const antwort = halteAntwort();
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await sende();
     await verlasse();
     await kehreZurueck();
@@ -170,12 +198,12 @@ describe('Rückmeldung', () => {
     await waitFor(() => expect(stand.ort()).toBe('/einsaetze/7/kraefteuebersicht'));
     expect(gesendet()).toHaveLength(1);
     await kehreZurueck();
-    expect(await wortlaut()).toHaveValue('');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
   });
 
   it('steht der Entwurf schon beim Öffnen da, sagt es eine Zeile, und „Verwerfen“ beginnt leer', async () => {
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     expect(within(await formular()).queryByRole('button', { name: 'Verwerfen' })).toBeNull();
     await verlasse();
     await kehreZurueck();
@@ -183,36 +211,36 @@ describe('Rückmeldung', () => {
     await druecke('Verwerfen', await formular());
     await waitFor(() => expect(stand.ort()).toBe('/einsaetze/7/kraefteuebersicht'));
     await kehreZurueck();
-    expect(await wortlaut()).toHaveValue('');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
     expect(await formular()).not.toHaveTextContent('Angefangen');
   });
 
   it('jede Einheit hat ihren eigenen', async () => {
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await verlasse();
     await kehreZurueck('?rueckmeldung=2');
     const a = await akte('Rückmeldung Betreuungsgruppe');
-    expect(within(a).getByRole('textbox', { name: 'Wortlaut' })).toHaveValue('');
+    expect(within(a).getByRole('textbox', { name: 'Wortlaut' })).toHaveValue('Lage unverändert');
   });
 
   it('der Einsatzwechsel löscht ihn, auch für dieselbe Nummer', async () => {
     zeigeAuchAcht();
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await kehreZurueck(RUECKMELDUNG, 8);
-    expect(await wortlaut()).toHaveValue('');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
     await kehreZurueck(RUECKMELDUNG, 7);
-    expect(await wortlaut()).toHaveValue('');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
   });
 
   it('eine andere Person am selben Gerät sieht ihn nicht', async () => {
     renderSeite();
-    await userEvent.type(await wortlaut(), 'Brauchen Wasser');
+    await schreibe('Brauchen Wasser');
     await verlasse();
     andere.id = 99;
     await kehreZurueck();
-    expect(await wortlaut()).toHaveValue('');
+    expect(await wortlaut()).toHaveValue('Lage unverändert');
   });
 });
 

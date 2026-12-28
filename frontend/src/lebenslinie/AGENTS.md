@@ -147,7 +147,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Rückmeldung und Eintreffen sind Formulare im Platz** (`?rueckmeldung=<Einheit>`,
     `?eintreffen=<Nachforderung>`). Zurücknehmen lässt sich beides nicht, darum steht über der Taste,
     was daraus wird (`folge.ts`), am Eintreffen mit `ENDGUELTIG`; ein ETB-Eintrag wird nur zugesagt, wenn
-    die Einstellung bekannt ist.
+    die Einstellung bekannt ist. Der Wortlaut ist mit „Lage unverändert“ vorbelegt (LLH-2705); `vorschlag`
+    am `Feld` wählt ihn beim Hineingehen aus, damit Tippen ihn ersetzt. Unverändert ist er kein Entwurf.
     Ohne Netz wird die Rückmeldung vorgemerkt; was sonst schreibt, ist auf der Seite gesperrt, mit Grund an
     jeder Taste, auch unter „Mehr“.
   - **Bilden hat eine Fläche** (`EinheitBilden.tsx`, `?bilden=neu|vorlage|unter-<Einheit>`), mit und ohne

@@ -309,9 +309,10 @@ for (const s of FORMULARE)
     await open(page, s, `?rueckmeldung=${trupp}`);
     await expect(hauptVon(page)).toBeVisible();
     await expectFussKlein(page, s, 'Rückmeldung');
+    const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
+    await wortlaut.fill('');
     await hauptVon(page).click();
     await expect(fussVon(page)).toContainText('Text fehlt');
-    const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
     await expect(wortlaut).toBeFocused();
     await expectFussKlein(page, s, 'Rückmeldung ohne Text');
     await expectEndgueltig(page);

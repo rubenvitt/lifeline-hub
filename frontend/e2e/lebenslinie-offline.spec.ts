@@ -172,7 +172,6 @@ async function merkeRueckmeldungVor(app: Page) {
   await (await openTrupp(app)).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const akte = akteVon(app, 'Rückmeldung Trupp Logistik');
   await expect(akte.locator('.ll-akte-fuss')).toContainText('wird vorgemerkt und später gesendet');
-  await akte.getByRole('button', { name: 'Lage unverändert' }).click();
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   await expect(app.getByRole('status', { name: 'Quittung' })).toHaveText(
     'Offline vorgemerkt: Rückmeldung von Trupp Logistik',

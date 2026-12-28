@@ -1212,6 +1212,11 @@ describe('Rückmeldung im Seitenplatz', () => {
     form.getByRole('button', { name: 'Rückmeldung eintragen' });
   const wortlaut = (form: ReturnType<typeof within>) =>
     form.getByRole('textbox', { name: 'Wortlaut' });
+  /** Ersetzt, was vorbelegt ist oder schon dasteht. */
+  const schreibe = async (feld: HTMLElement, text: string) => {
+    await userEvent.clear(feld);
+    await userEvent.type(feld, text);
+  };
   const gespeichert = {
     zustand: 'gesendet',
     daten: { lfd_nr: 12 },
@@ -1227,9 +1232,12 @@ describe('Rückmeldung im Seitenplatz', () => {
         /^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d\. Lässt sich nicht zurücknehmen\.$/,
       ),
     ).toBeInTheDocument();
-    await userEvent.click(form.getByRole('button', { name: 'Lage unverändert' }));
-    expect(erfasseMeldungOfflineFaehig).not.toHaveBeenCalled();
+    // Der häufigste Fall steht schon da, ausgewählt: Wer tippt, ersetzt ihn.
     expect(wortlaut(form)).toHaveValue('Lage unverändert');
+    expect(wortlaut(form)).toHaveFocus();
+    await userEvent.keyboard('Brauchen Wasser');
+    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    await schreibe(wortlaut(form), 'Lage unverändert');
     await userEvent.click(eintragen(form));
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledExactlyOnceWith(
@@ -1249,6 +1257,14 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(screen.getByTestId('haupt-ruhig')).toHaveTextContent('false');
   });
 
+  it('trägt den vorbelegten Satz mit einem Druck ein', async () => {
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite(route);
+    await userEvent.click(eintragen(await oeffne()));
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    expect(vi.mocked(erfasseMeldungOfflineFaehig).mock.calls[0][2].inhalt).toBe('Lage unverändert');
+  });
+
   it('sperrt beim Speichern, sendet nicht doppelt und leert erst nach dem Erfolg', async () => {
     let lehneAb = () => {};
     vi.mocked(erfasseMeldungOfflineFaehig).mockReturnValueOnce(
@@ -1256,7 +1272,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     );
     renderSeite(route);
     let form = await oeffne();
-    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    await schreibe(wortlaut(form), 'Brauchen Wasser');
     sendeZweimal(wortlaut(form));
     await userEvent.click(eintragen(form));
     expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
@@ -1288,7 +1304,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     const [erster, zweiter] = vi.mocked(erfasseMeldungOfflineFaehig).mock.calls;
     expect(zweiter[2].client_id).toBe(erster[2].client_id);
     form = await wieder();
-    expect(wortlaut(form)).toHaveValue('');
+    expect(wortlaut(form)).toHaveValue('Lage unverändert');
   });
 
   it('sagt eine Ablehnung auch dem, der die Akte schon geschlossen hat', async () => {
@@ -1298,7 +1314,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     );
     renderSeite(route);
     const form = await oeffne();
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     await userEvent.click(eintragen(form));
     fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
@@ -1315,7 +1331,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     );
     renderSeite(route);
     let form = await oeffne();
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     await userEvent.click(eintragen(form));
     await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
     act(() => geh(`/einsaetze/7/${route}`));
@@ -1330,7 +1346,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     act(() => geh(`/einsaetze/7/${route}`));
     form = await oeffne();
-    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    await schreibe(wortlaut(form), 'Brauchen Wasser');
     // Was jetzt scheitert, nimmt die erste nicht mehr mit.
     vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValue(new ApiError(422, 'beendet'));
     await userEvent.click(eintragen(form));
@@ -1348,7 +1364,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       );
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       await userEvent.click(eintragen(form));
       fireEvent.keyDown(wortlaut(form), { key: 'Escape' });
       await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
@@ -1369,7 +1385,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       );
       expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
       const form = within(await akte('Rückmeldung Betreuungsgruppe'));
-      await userEvent.type(wortlaut(form), 'ok');
+      await schreibe(wortlaut(form), 'ok');
       await userEvent.click(eintragen(form));
       expect(
         await screen.findByText(/^Rückmeldung Betreuungsgruppe eingetragen/),
@@ -1393,7 +1409,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       );
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       fireEvent.click(eintragen(form));
       expect(await form.findByRole('alert')).toHaveTextContent('Nicht eingetragen');
       expect(screen.queryByRole('button', { name: 'Öffnen' })).toBeNull();
@@ -1408,7 +1424,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       );
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       fireEvent.click(eintragen(form));
       await form.findByRole('alert');
       const jetzt = performance.now();
@@ -1449,7 +1465,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       const erster = halteAntwort();
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await erster.scheitert();
       expect(await form.findByRole('alert')).toHaveTextContent('Dienst nicht erreichbar');
@@ -1466,7 +1482,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       const erster = halteAntwort();
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await erster.scheitert();
       await form.findByRole('alert');
@@ -1484,7 +1500,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     it('geht aus dem Rahmen, sobald dieselbe Rückmeldung doch gelingt', async () => {
       const erster = halteAntwort();
       renderSeite(route);
-      await userEvent.type(wortlaut(await oeffne()), 'Brauchen Wasser');
+      await schreibe(wortlaut(await oeffne()), 'Brauchen Wasser');
       sende(await oeffne());
       // Auf einer anderen Seite ist das Formular weg; seine Antwort kommt, wenn das neue schon offen ist.
       await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
@@ -1510,7 +1526,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       const antwort = halteAntwort();
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
       const vergehe = stelleUhr();
@@ -1526,7 +1542,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       const antwort = halteAntwort();
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       await userEvent.click(screen.getByRole('button', { name: 'Alarme' }));
       const vergehe = stelleUhr();
@@ -1551,7 +1567,7 @@ describe('Rückmeldung im Seitenplatz', () => {
       const antwort = halteAntwort();
       renderSeite(route);
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      await schreibe(wortlaut(form), 'Brauchen Wasser');
       sende(form);
       verdecke(true);
       const vergehe = stelleUhr();
@@ -1577,7 +1593,7 @@ describe('Rückmeldung im Seitenplatz', () => {
   it('behält den Wortlaut, wenn die Einheit beim Tippen aufgelöst wird, und nennt den Grund', async () => {
     renderSeite(route);
     const form = await oeffne();
-    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    await schreibe(wortlaut(form), 'Brauchen Wasser');
     act(() => client.setQueryData(einsatzKeys.einheiten(7), [einheit(2, 'Betreuungsgruppe', 11)]));
     await waitFor(() =>
       expect(eintragen(form)).toHaveAccessibleDescription('Einheit wurde aufgelöst'),
@@ -1591,7 +1607,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
     renderSeite(route);
     const form = await oeffne();
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
     await userEvent.type(zeit, dayjs.utc().add(3, 'day').format('DD.MM.YYYY HH:mm'));
@@ -1613,7 +1629,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
     renderSeite(route);
     const form = await oeffne();
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     const setzeZeit = async (z: dayjs.Dayjs) => {
       await userEvent.clear(zeit);
@@ -1656,7 +1672,6 @@ describe('Rückmeldung im Seitenplatz', () => {
     const form = await oeffne();
     act(() => setzeOnline(false));
     expect(form.getByText(/^wird vorgemerkt und später gesendet/)).toBeInTheDocument();
-    await userEvent.click(form.getByRole('button', { name: 'Lage unverändert' }));
     await userEvent.click(eintragen(form));
     expect(
       await screen.findByText('Offline vorgemerkt: Rückmeldung von San-Zug'),
@@ -1667,12 +1682,13 @@ describe('Rückmeldung im Seitenplatz', () => {
     vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
     renderSeite(route);
     const form = await oeffne();
+    await userEvent.clear(wortlaut(form));
     await userEvent.click(eintragen(form));
     // Am Feld und, in einer Zeile, bei der Taste.
     expect(wortlaut(form)).toHaveAccessibleDescription(/Text fehlt/);
     expect(form.getAllByText('Text fehlt')).toHaveLength(2);
     expect(fussVon(form)).toHaveTextContent(/^Text fehltwird .*Lässt sich nicht zurücknehmen\./);
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
     await userEvent.type(zeit, 'gleich');
@@ -1685,6 +1701,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValue(new ApiError(503, 'gestört'));
     renderSeite(route);
     const form = await oeffne();
+    await userEvent.clear(wortlaut(form));
     const zeit = form.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
     await userEvent.type(zeit, dayjs.utc().add(3, 'day').format('DD.MM.YYYY HH:mm'));
@@ -1694,7 +1711,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(zeit).toBeInvalid();
     expect(zeit).not.toHaveAttribute('data-grund-im-fuss');
 
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     fireEvent.click(eintragen(form));
     expect(fussVon(form)).toHaveTextContent(/^Zeit liegt in der Zukunft/);
     expect(zeit).toHaveAttribute('data-grund-im-fuss');
@@ -1715,6 +1732,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect((await form.findAllByText(folge)).map((e) => e.closest('.ll-akte-fuss'))).toEqual([
       fussVon(form),
     ]);
+    await userEvent.clear(wortlaut(form));
     await userEvent.click(eintragen(form));
     expect(fussVon(form)).toHaveTextContent(/^Text fehltLässt sich nicht zurücknehmen\./);
     const ganz = form.getByText(folge).closest('[data-folgen]');
@@ -1722,7 +1740,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     await userEvent.click(form.getByRole('button', { name: 'Ansehen' }));
     await userEvent.click(form.getByRole('button', { name: 'Ansehen' }));
     expect(ganz).toHaveFocus();
-    await userEvent.type(wortlaut(form), 'ok');
+    await schreibe(wortlaut(form), 'ok');
     expect(form.getAllByText(folge)).toHaveLength(1);
     expect(fussVon(form)).toHaveTextContent(folge);
   });

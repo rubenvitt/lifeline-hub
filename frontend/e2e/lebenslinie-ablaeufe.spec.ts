@@ -198,7 +198,6 @@ for (const u of [RECHNER, HANDY])
       await expect(zuerst).toContainText('Trupp Logistik');
       await zuerst.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
       const akte = akteVon(page, 'Rückmeldung Trupp Logistik');
-      await akte.getByRole('button', { name: 'Lage unverändert' }).click();
       await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
       await expect(quittung(page)).toContainText('Rückmeldung Trupp Logistik eingetragen, Meldung');
 
