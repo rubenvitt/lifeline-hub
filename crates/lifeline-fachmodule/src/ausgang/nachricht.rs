@@ -293,6 +293,8 @@ pub struct PdfKopf {
     pub absender: String,
     pub einsatz: String,
     pub uebung: bool,
+    /// Woher der Schnappschuss kommt: entscheidet, ob das PDF Markdown setzt (LLH-2736).
+    pub quelle: QuelleArt,
     /// Version der Kette bei Lagebericht und Befehl, für den Dateinamen.
     pub version: Option<i64>,
     /// Zone des Einsatzes und Schreibweise des Versands für die Zeit im Kopf (LLH-2278,
@@ -344,6 +346,7 @@ pub async fn pdf_kopf_laden(
         absender,
         einsatz,
         uebung: art == crate::einsatz::EINSATZART_UEBUNG,
+        quelle,
         version,
         stil,
     })
@@ -374,6 +377,7 @@ pub fn baue_pdf_fuer(
         betreff,
         an,
         einsatz: &kopf.einsatz,
+        quelle: kopf.quelle,
         inhalt,
         anlagen,
     })

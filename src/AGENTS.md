@@ -777,7 +777,10 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`), nie
   die Quelle. **Mail und Threema** bekommen denselben Klartext (`darstellung::klartext`); der
   gespeicherte Schnappschuss bleibt Markdown (Doppelversand-Vergleich, PDF). Wer Threema-Teile
-  zählt (`lauf`), zählt am Klartext.
+  zählt (`lauf`), zählt am Klartext. **Das PDF** (Mail-Anhang, Fax) setzt Lagebericht und Befehl
+  aus `darstellung::bloecke` (LLH-2736): Überschriften und Fett in Archivo Bold, Listen mit Marke
+  und hängendem Text, Tabellenzeilen „Zelle | Zelle“, Kursiv ohne eigene Schrift, nur Schwarz.
+  Die Nachforderung steht dort weiter Zeile für Zeile.
 - **Bekannte Grenzen (Matrix):** Wird ein Raum zwischen Sync und Senden verschlüsselt, bleibt ein
   kleines Fenster, in dem das SDK den alten Zustand kennt. Ein Absturz mitten im Senden schließt
   `schliesse_unterbrochen` als `ungewiss` ab, ohne die schon gesendeten Teile zu merken; „Erneut
