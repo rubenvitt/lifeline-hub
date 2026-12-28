@@ -570,18 +570,17 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     if (frei.nachforderungen) void lage.nachforderungenQuery.refetch();
   };
   const hatTafel = steht && einheitenZustand === 'daten';
-  const fehlend = (
-    [
-      ['Einheiten', einheitenZustand],
-      ['Personal', lage.personalZustand],
-      ['Fahrzeuge', lage.fahrzeugeZustand],
-      ['Material', lage.materialZustand],
-      ['Einsatzabschnitte', lage.abschnitteZustand],
-      ['Aufträge', lage.auftraegeZustand],
-      ['Rückmeldungen', lage.rueckmeldungZustand],
-      ['Nachforderungen', lage.erwartetZustand],
-    ] as const
-  ).filter(
+  const listen = [
+    ['Einheiten', einheitenZustand],
+    ['Personal', lage.personalZustand],
+    ['Fahrzeuge', lage.fahrzeugeZustand],
+    ['Material', lage.materialZustand],
+    ['Einsatzabschnitte', lage.abschnitteZustand],
+    ['Aufträge', lage.auftraegeZustand],
+    ['Rückmeldungen', lage.rueckmeldungZustand],
+    ['Nachforderungen', lage.erwartetZustand],
+  ] as const;
+  const fehlend = listen.filter(
     ([text, z]) => z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen.includes(text)),
   );
 
@@ -593,6 +592,14 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
       : einheitenZustand === 'daten' && !isAufgeloesteBekannt
         ? zustandNachFreigabe(beendete.einheiten, frei.einheiten, gescheitert)
         : einheitenZustand;
+  /** Worauf die Akte wartet: zuerst die Einheiten, dann, was mit der Tafel zusammen kommen soll. */
+  const akteWartetAuf =
+    isLadend && einheitenZustand === 'daten'
+      ? listen
+          .filter(([, z]) => z === 'laden')
+          .map(([text]) => text)
+          .join(', ') || 'Ablösung'
+      : 'Einheiten';
   const openRueckmeldung = (id: number) => adresse.open(`?rueckmeldung=${id}`);
   const openEintreffen = (id: number) => adresse.open(`?eintreffen=${id}`);
   // Das Eintreffen wird ohne Netz nicht vorgemerkt, anders als die Rückmeldung.
@@ -803,6 +810,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
                   ).get(gewaehlt)?.name ?? null
                 }
                 zustand={akteZustand}
+                wartetAuf={akteWartetAuf}
                 adresse={einheitAdresse(gewaehlt)}
                 lage={blockLage}
                 kraefte={lage}

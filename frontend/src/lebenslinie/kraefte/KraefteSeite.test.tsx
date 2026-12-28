@@ -384,6 +384,12 @@ describe('Eine Abfrage hängt', () => {
       expect(screen.getByRole('complementary')).toHaveTextContent('Einheiten: lädt'),
     );
     await waitFor(() => expect(client.getQueryData(einsatzKeys.einheiten(7))).toBeDefined());
+    // Die Einheiten sind da: Gewartet wird nur noch auf das Personal, und das steht da.
+    await waitFor(() =>
+      expect(within(screen.getByRole('complementary')).getByRole('status')).toHaveTextContent(
+        /^Personal: lädt$/,
+      ),
+    );
     expect(screen.queryByRole('complementary', { name: 'San-Zug' })).toBeNull();
     expect(await screen.findByRole('complementary', { name: 'San-Zug' }, { timeout: 4000 })).toBe(
       screen.getByRole('complementary'),

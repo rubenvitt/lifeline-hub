@@ -96,6 +96,8 @@ interface EinheitAkteProps {
   aufgeloest?: Einheit;
   abschnitt: string | null;
   zustand: AbrufZustand;
+  /** Wovon `zustand` spricht: „Einheiten“ oder die Listen, auf die Tafel und Akte noch warten. */
+  wartetAuf: string;
   lage: Omit<BlockLage, 'gefunden'>;
   kraefte: KraefteLage;
   /** Darf die Person diese Listen lesen? Danach richtet sich, was von einer aufgelösten dasteht. */
@@ -147,6 +149,7 @@ export function EinheitAkte({
   aufgeloest,
   abschnitt,
   zustand,
+  wartetAuf,
   lage,
   kraefte,
   frei,
@@ -268,7 +271,7 @@ export function EinheitAkte({
           ) : zustand === 'daten' ? (
             <p className="ll-akte-satz">Diese Einheit gibt es nicht mehr.</p>
           ) : (
-            <Zustandszeile zustand={ZUSTAND[zustand]} text="Einheiten" />
+            <Zustandszeile zustand={ZUSTAND[zustand]} text={wartetAuf} />
           )}
         </div>
       </Akte>
