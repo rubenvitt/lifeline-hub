@@ -131,6 +131,7 @@ import { EINSATZART_LABELS, EINSATZART_OPTIONEN } from '../einsatz/einsatzart';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import AblaufPaneel from '../programmpunkt/AblaufPaneel';
 import EinsatzAbschlussPaneel from './einsatzdaten/EinsatzAbschlussPaneel';
+import UebungPaneel from './einsatzdaten/UebungPaneel';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { ereignisZukunft } from '../components/ungewoehnlich';
@@ -1980,6 +1981,9 @@ export default function EinsatzdatenPage() {
           darfUnterschreiben={darfFuehrungUnterschreiben(einsatz, benutzer)}
         />
       )}
+
+      {/* Übung steuern (LLH-2715), bis die Regie-Ansicht es übernimmt. */}
+      <UebungPaneel key={`uebung-${einsatzId}`} einsatz={einsatz} />
 
       {/* Zuletzt und nicht im Kopf (LFH-960): Unumkehrbares für den ganzen Einsatz steht nicht im
           Kopf einer Arbeitsseite (`frontend/AGENTS.md`, „Destruktiv ist nicht gleich destruktiv“).

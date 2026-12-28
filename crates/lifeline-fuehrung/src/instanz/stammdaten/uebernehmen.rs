@@ -725,6 +725,8 @@ async fn check_org_einstellungen(
     let ersatz = |spalte: &str| match lokal.get(spalte) {
         Some(w) => w.clone(),
         None if matches!(spalte, "ortung_im_einsatz" | "ortung_personen") => Value::from(0),
+        // Trainingsmodus (LLH-2715): ohne Angabe des Hubs gilt die Vorgabe an, wie die Spalte.
+        None if spalte == "trainingsmodus" => Value::from(1),
         None => Value::Null,
     };
     let Some(objekt) = daten.as_object_mut() else {

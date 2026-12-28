@@ -586,6 +586,14 @@ fn serde_wire_gleich_as_str() {
         Bereitstellung,
     });
 
+    // uebung (LLH-2715)
+    enum_wire!(lifeline_hub::uebung::UebungZustand {
+        Vorbereitet => "vorbereitet",
+        Laeuft => "laeuft",
+        Pausiert => "pausiert",
+        Beendet => "beendet",
+    } in lifeline_hub::uebung::UebungZustand::ALLE);
+
     // staerke
     enum_wire_as_str!(lifeline_hub::staerke::StaerkePosition {
         Fuehrer,

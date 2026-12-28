@@ -59,6 +59,9 @@ pub struct OrgEinstellungen {
     /// Betriebsvereinbarung bestätigt hat, und wann.
     pub ortung_bestaetigt_von: Option<i64>,
     pub ortung_bestaetigt_at: Option<String>,
+    /// Trainingsmodus (LLH-2715, ADR-0205): 1 = an (Vorgabe), 0 = die Organisation hat ihn
+    /// abgeschaltet; dann weist `uebung::check_uebungseinsatz` jeden Schreibweg außer Beenden ab.
+    pub trainingsmodus: i64,
     pub geaendert_at: Option<String>,
     pub geaendert_von: Option<i64>,
 }
@@ -218,6 +221,7 @@ impl OrgEinstellungen {
             ortung_personen: 0,
             ortung_bestaetigt_von: None,
             ortung_bestaetigt_at: None,
+            trainingsmodus: 1,
             geaendert_at: None,
             geaendert_von: None,
         }
@@ -255,6 +259,7 @@ impl OrgEinstellungen {
             ortung_im_einsatz: self.ortung_im_einsatz != 0,
             ortung_personen: self.ortung_personen != 0,
             ortung_bestaetigt_at: self.ortung_bestaetigt_at.clone(),
+            trainingsmodus: self.trainingsmodus != 0,
             geaendert_at: self.geaendert_at.clone(),
             geaendert_von: self.geaendert_von,
         }
@@ -279,6 +284,7 @@ impl OrgEinstellungen {
             rueckmeldung_frist_min: self.rueckmeldung_frist_min,
             br_wartezeit_schwelle_min: self.br_wartezeit_schwelle_min,
             auto_etb_eintraege: self.auto_etb_eintraege,
+            trainingsmodus: self.trainingsmodus != 0,
         }
     }
 }
@@ -331,6 +337,8 @@ pub struct OrgEinstellungenAnzeige {
     pub ortung_personen: bool,
     /// Wann „Ortung im Einsatz“ zuletzt eingeschaltet und bestätigt wurde.
     pub ortung_bestaetigt_at: Option<String>,
+    /// Trainingsmodus (LLH-2715); Vorgabe an.
+    pub trainingsmodus: bool,
     pub geaendert_at: Option<String>,
     pub geaendert_von: Option<i64>,
 }
@@ -362,6 +370,8 @@ pub struct OrgEinstellungenHinweis {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub br_wartezeit_schwelle_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
+    /// Trainingsmodus (LLH-2715): ob Übungen in diesem Einsatz gesteuert werden dürfen.
+    pub trainingsmodus: bool,
 }
 
 /// Eingabe für `speichern`, vom Handler bereits getrimmt und validiert.
@@ -391,6 +401,8 @@ pub struct OrgEinstellungenDaten<'a> {
     /// „Auch Personen orten“: `None` = unverändert. Den Zusammenhang mit `ortung_im_einsatz`
     /// prüft der Handler.
     pub ortung_personen: Option<bool>,
+    /// Trainingsmodus (LLH-2715): `None` lässt den gespeicherten Wert stehen.
+    pub trainingsmodus: Option<bool>,
     /// Kategorie-Vorgaben (LFH-749), bereits geprüft: `Some` ersetzt die Liste, `None` lässt sie
     /// unverändert (anders als die übrigen Felder kein Vollersatz, damit ein älterer Client sie
     /// nicht still löscht).
@@ -409,7 +421,7 @@ pub async fn laden_oder_default(
                 meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, meldung_bestaetigung_frist_min, \
                 auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, geocoder_url, \
                 fremdebenen_lan_erlaubt, ortung_im_einsatz, ortung_personen, ortung_bestaetigt_von, \
-                ortung_bestaetigt_at, geaendert_at, geaendert_von \
+                ortung_bestaetigt_at, trainingsmodus, geaendert_at, geaendert_von \
          FROM org_einstellungen WHERE org_id = ?",
     )
     .bind(org_id)
@@ -442,6 +454,7 @@ pub async fn speichern(
 ) -> Result<Gespeichert, AppError> {
     let im = daten.ortung_im_einsatz.map(i64::from);
     let personen = daten.ortung_personen.map(i64::from);
+    let trainingsmodus = daten.trainingsmodus.map(i64::from);
     // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`], die
     // Geocoder-URL nur [`save_geocoder`]: beide gelten je Instanz und bleiben hier unberührt
     // (LLH-2131, LLH-2183).
@@ -474,11 +487,11 @@ pub async fn speichern(
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
              br_wartezeit_schwelle_min, auto_etb_eintraege, pzc_liste, vorsichtung_verfahren, \
              ortung_im_einsatz, ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, \
-             geaendert_at, geaendert_von) \
+             trainingsmodus, geaendert_at, geaendert_von) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
-                 datetime('now'), ?) \
+                 COALESCE(?, 1), datetime('now'), ?) \
          ON CONFLICT(org_id) DO UPDATE SET \
              zeitzone = excluded.zeitzone, \
              zeitdarstellung = excluded.zeitdarstellung, \
@@ -504,6 +517,7 @@ pub async fn speichern(
                                           ELSE ortung_bestaetigt_von END, \
              ortung_bestaetigt_at = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 \
                                          THEN datetime('now') ELSE ortung_bestaetigt_at END, \
+             trainingsmodus = COALESCE(?, trainingsmodus), \
              geaendert_at = excluded.geaendert_at, \
              geaendert_von = excluded.geaendert_von",
     )
@@ -533,12 +547,14 @@ pub async fn speichern(
     .bind(im)
     .bind(erfasser_id)
     .bind(im)
+    .bind(trainingsmodus)
     .bind(erfasser_id)
     .bind(im)
     .bind(personen)
     .bind(im)
     .bind(erfasser_id)
     .bind(im)
+    .bind(trainingsmodus)
     .execute(&mut *tx)
     .await?;
     if let Some(vorgaben) = daten.aufbewahrung_kategorien {
@@ -659,7 +675,7 @@ pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> b
         "retention_dauer_tage" | "nachbereitung_tage" => zahl(e::ist_gueltige_retention_dauer),
         "skelett_dauer_tage" => zahl(e::ist_gueltige_skelett_dauer),
         "auto_etb_eintraege" => wert.is_null() || schalter(),
-        "ortung_im_einsatz" | "ortung_personen" => schalter(),
+        "ortung_im_einsatz" | "ortung_personen" | "trainingsmodus" => schalter(),
         "ortung_bestaetigt_at" => {
             wert.is_null()
                 || wert
@@ -735,6 +751,11 @@ mod tests {
             "ortung_im_einsatz",
             &json!(null)
         ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "trainingsmodus",
+            &json!(null)
+        ));
+        assert!(is_gueltiger_verteilter_wert("trainingsmodus", &json!(0)));
         assert!(!is_gueltiger_verteilter_wert(
             "ortung_bestaetigt_at",
             &json!("gestern")
@@ -829,6 +850,7 @@ mod tests {
                 ortung_personen: Some(true),
                 aufbewahrung_kategorien: Some(&vorgaben),
                 vorsichtung_verfahren: Some("prior-2018"),
+                trainingsmodus: Some(false),
             },
         )
         .await
@@ -850,6 +872,7 @@ mod tests {
         assert_eq!(g.koordinatenformat.as_deref(), Some("mgrs"));
         assert_eq!(g.pzc_liste.as_deref(), Some("by-2023-12"));
         assert_eq!(g.vorsichtung_verfahren.as_deref(), Some("prior-2018"));
+        assert_eq!(g.trainingsmodus, 0, "Trainingsmodus an seinem Platz");
         assert_eq!(g.retention_dauer_tage, Some(365));
         assert_eq!(g.etb_nummer_praefix.as_deref(), Some("EB-"));
         assert_eq!(g.meldung_nummer_praefix.as_deref(), Some("M-"));

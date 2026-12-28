@@ -61,6 +61,7 @@ pub mod schichtmodell;
 pub mod staerke;
 pub mod tier;
 pub mod uebernahme;
+pub mod uebung;
 pub mod uhs;
 pub mod verbindung;
 pub mod web_push;

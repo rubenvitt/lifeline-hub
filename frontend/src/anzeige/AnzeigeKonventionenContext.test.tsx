@@ -86,6 +86,7 @@ function orgDefaultsMock(partial: Partial<OrgEinstellungen> = {}): OrgEinstellun
     aufbewahrung_kategorien: [],
     ortung_im_einsatz: false,
     ortung_personen: false,
+    trainingsmodus: true,
     zeitzone: null,
     zeitdarstellung: null,
     einheiten: null,
@@ -141,7 +142,7 @@ describe('useAnzeigeKonventionen', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
 
     renderMitProviders(
@@ -182,7 +183,7 @@ describe('useAnzeigeKonventionen', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
 
     renderMitProviders(
@@ -222,7 +223,7 @@ describe('useAnzeigeKonventionen', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
 
     renderMitProviders(

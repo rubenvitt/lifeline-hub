@@ -360,7 +360,13 @@ async fn katalog_nennt_gruppen_und_stand() {
         .collect();
     assert_eq!(
         gruppen,
-        ["module", "incident_admin", "closing_privacy", "leadership"]
+        [
+            "module",
+            "incident_admin",
+            "closing_privacy",
+            "leadership",
+            "exercise"
+        ]
     );
     let module = &v["groups"][0]["permissions"];
     assert!(module

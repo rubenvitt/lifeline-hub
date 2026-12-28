@@ -335,6 +335,13 @@ export default function EinsatzDefaults() {
             </Feld>
           </Formularpaneel>
 
+          {/* Trainingsmodus (LLH-2715): aus sperrt die Steuerung jeder Übung außer Beenden. */}
+          <Formularpaneel titel="Übungen">
+            <Feld label="Trainingsmodus" name="trainingsmodus" valuePropName="checked">
+              <Switch disabled={!darf} />
+            </Feld>
+          </Formularpaneel>
+
           {/* Ohne Recht steht der Knopf gesperrt da, der Grund als `RechteHinweis` im Kopf. */}
           <div {...speicherLeiste}>
             <SpeicherKnopf loading={speichernMutation.isPending} disabled={!darf} />

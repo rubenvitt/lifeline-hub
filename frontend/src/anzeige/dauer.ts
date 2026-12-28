@@ -51,6 +51,18 @@ export function restMinSek(sekunden: number): string {
   return `${Math.floor(ganz / 60)}:${zwei(ganz % 60)}`;
 }
 
+/**
+ * Übungszeit des Trainingsmodus (LLH-2715): „T+0:00“, „T+12:34“, ab einer Stunde „T+1:02:03“,
+ * auch über einen Tag hinaus in Stunden („T+25:00:00“). Bruchteile einer Sekunde fallen weg.
+ */
+export function uebungszeit(ms: number): string {
+  const ganz = Math.max(0, Math.floor(ms / 1000));
+  const stunden = Math.floor(ganz / 3600);
+  const minuten = Math.floor((ganz % 3600) / 60);
+  const sekunden = zwei(ganz % 60);
+  return stunden === 0 ? `T+${minuten}:${sekunden}` : `T+${stunden}:${zwei(minuten)}:${sekunden}`;
+}
+
 /** Vorwort einer relativen Angabe: vergangen, andauernd, kommend, verbleibend. */
 export type Vorwort = 'vor' | 'seit' | 'in' | 'noch';
 

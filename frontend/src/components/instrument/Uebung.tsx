@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react';
-import type { Einsatzart } from '../../api/types';
+import { useUhr } from '../../abloesung/useUhr';
+import { uebungszeit } from '../../anzeige/dauer';
+import type { Einsatzart, UebungAnzeige } from '../../api/types';
 import { isUebung } from '../../einsatz/einsatzart';
+import { uebungszeitJetzt } from '../../einsatz/uebungUhr';
 import type { Farbrollen } from '../../theme/tokens';
 import { grossMass } from '../grossbild/grossMass';
 import { RAHMEN_EBENE, RAHMEN_RANG, useRahmenObenStapel } from '../rahmenOben';
-import { schriftStil, useRollen } from './rollenwerte';
+import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
  * Übungsmarke (LLH-1725, Spec `uebungsmarke`; `frontend/AGENTS.md`, Rahmen, „Übung“): der EINE
@@ -22,7 +25,8 @@ import { schriftStil, useRollen } from './rollenwerte';
  * Still: kein Ton, kein Blinken (`geraet/AGENTS.md`).
  */
 
-type MitArt = { einsatzart?: Einsatzart | null } | null | undefined;
+type MitArt =
+  { einsatzart?: Einsatzart | null; exercise?: UebungAnzeige | null } | null | undefined;
 
 /** Das Wort; Versalien per CSS, im DOM „Übung“, damit Vorleser es nicht buchstabieren. */
 const WORT = 'Übung';
@@ -168,6 +172,66 @@ export function UebungsBand({
       }}
     >
       <span style={wortStil(rollen, BAND_SCHRIFT)}>{WORT}</span>
+      {einsatz?.exercise && <UebungsUhr uebung={einsatz.exercise} />}
     </div>
+  );
+}
+
+/** Trennpunkt zwischen Wort, Übungszeit und Zustand. */
+function Trenner({ farbe }: { farbe: string }) {
+  return (
+    <span aria-hidden style={{ color: farbe }}>
+      ·
+    </span>
+  );
+}
+
+/**
+ * Übungsuhr (LLH-2715) hinter dem Wort: läuft „· T+12:34“, angehalten „· T+12:34 · angehalten“;
+ * vorbereitet und beendet nichts. Die Zeit in Mono, das Wort in der Textschrift. Im Band in
+ * dessen Größe und Farbe; `erbt` (Statusleiste des Lagemonitors) übernimmt Größe und Farbe der
+ * Umgebung.
+ */
+export function UebungsUhr({ uebung, erbt = false }: { uebung: UebungAnzeige; erbt?: boolean }) {
+  if (uebung.state === 'laeuft') return <LaufendeUebungsUhr uebung={uebung} erbt={erbt} />;
+  if (uebung.state === 'pausiert')
+    return <UhrText ms={uebung.exercise_time_ms} erbt={erbt} angehalten />;
+  return null;
+}
+
+/** Tickt sekündlich nach der Serveruhr; nur solange die Übung läuft. */
+function LaufendeUebungsUhr({ uebung, erbt }: { uebung: UebungAnzeige; erbt: boolean }) {
+  const jetzt = useUhr(1000);
+  return <UhrText ms={uebungszeitJetzt(uebung, jetzt.valueOf())} erbt={erbt} />;
+}
+
+function UhrText({
+  ms,
+  erbt,
+  angehalten = false,
+}: {
+  ms: number;
+  erbt: boolean;
+  angehalten?: boolean;
+}) {
+  const { rollen } = useRollen();
+  const farbe = erbt ? 'inherit' : rollen.uebungText;
+  const zahl = erbt
+    ? { fontFamily: monoStil('mono').fontFamily, fontVariantNumeric: 'tabular-nums' as const }
+    : monoStil('mono', 500);
+  const wort = erbt ? {} : schriftStil('text');
+  return (
+    <>
+      <Trenner farbe={farbe} />
+      <span data-lfh="uebung-uhr" style={{ ...zahl, color: farbe }}>
+        {uebungszeit(ms)}
+      </span>
+      {angehalten && (
+        <>
+          <Trenner farbe={farbe} />
+          <span style={{ ...wort, color: farbe }}>angehalten</span>
+        </>
+      )}
+    </>
   );
 }
