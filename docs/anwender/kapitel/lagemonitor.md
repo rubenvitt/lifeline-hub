@@ -19,6 +19,8 @@ Den Monitor koppelt die Einsatzverwaltung mit der Ansicht „Lagemonitor“ (sie
 [Gerät bedienen](geraet-bedienen.md)).
 Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Kopplung (siehe
 [Externe Lagemonitore](externe-lagemonitore.md)).
+Steht der Fernseher am Rechner eines Führungsplatzes, zeigt die **Wand** denselben Inhalt in einem
+Fenster der eigenen Anmeldung, ohne Kopplung (siehe [Mehrere Bildschirme](mehrere-bildschirme.md)).
 
 ## Abläufe
 
