@@ -22,7 +22,7 @@ import { KarteWaehlen } from './KarteWaehlen';
 import type { LatLon } from './koordinaten';
 import { erkenneKoordinate } from './koordinatenErkennung';
 import { OrtZeile } from './OrtZeile';
-import { adressAussage, adressBegriff, OFFLINE_KARTE_ZUSATZ } from './ortssuche';
+import { adressAussage, adressBegriff, istFehlzustand, OFFLINE_KARTE_ZUSATZ } from './ortssuche';
 import { useOrtVorschau } from './useOrtVorschau';
 import {
   EIGENPOSITION_SPERRGRUND,
@@ -610,7 +610,8 @@ function OrtsfeldTreffer({
   const abfrage = useQuery({
     queryKey: suchSchluessel(anfrage.begriff),
     queryFn: () => suchen(anfrage.begriff),
-    staleTime: (q) => (q.state.data?.zustand === 'ok' ? TREFFER_FRISCH_MS : 0),
+    staleTime: (q) =>
+      q.state.data != null && !istFehlzustand(q.state.data) ? TREFFER_FRISCH_MS : 0,
     retry: false,
   });
   const { refetch, isError, data } = abfrage;
@@ -620,7 +621,7 @@ function OrtsfeldTreffer({
   useEffect(() => {
     if (gefragtFuerRef.current === anfrage.nr) return;
     gefragtFuerRef.current = anfrage.nr;
-    if (isError || (data != null && data.zustand !== 'ok')) void refetch();
+    if (isError || (data != null && istFehlzustand(data))) void refetch();
   }, [anfrage.nr, isError, data, refetch]);
 
   if (abfrage.isPending) {
@@ -633,7 +634,7 @@ function OrtsfeldTreffer({
 
   const aussage = adressAussage(anfrage.begriff, data, isError);
   if (aussage) {
-    const nochmal = isError || data?.zustand !== 'ok';
+    const nochmal = isError || (data != null && istFehlzustand(data));
     return (
       <Stapel role="status" richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {aussage}

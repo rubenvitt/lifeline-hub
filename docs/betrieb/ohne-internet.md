@@ -15,8 +15,10 @@ ruft nichts ab, und die Oberfläche sagt ruhig, was hier nicht verfügbar ist.
 | Wetter und Unwetter (Bright Sky / DWD) | Kein Abruf, auch kein alter Cache-Stand. `GET …/weather` antwortet 200 mit allen drei Teilen im Zustand `abgeschaltet`. Kein „?“ an der Alarmtaste; das Alarmblatt sagt „Unwetterwarnungen: hier nicht verfügbar.“ Im Browser gemerkte Warnungen zählen nicht. Der Verlauf der Warnungen eines Einsatzes bleibt lesbar. |
 | Pegel (PEGELONLINE) | Kein Abruf von Messung, Kennwerten und Vorhersage. Die Stationen tragen `abgeschaltet: true`; die Seite „Wetter & Pegel“ zeigt „Auf diesem Server abgeschaltet“. Die Stationsliste der Pegel-Einstellungen (Fachebene `pegelonline`) und `…/gauges/{id}/prediction` antworten 404. |
 | Fachebenen der Lagekarte aus dem Netz | DWD, PEGELONLINE, NINA, Hochwasser, Autobahn, Parken, Luftqualität, ODL, Energie, Copernicus gelten als abgeschaltet wie mit `--nina false`: Route 404, `GET /api/map/config` meldet sie unter `fachebenen_abgeschaltet`, die Lagekarte zeigt sie nicht. KRITIS bleibt (eigener Bestand). |
-| Ortssuche und Ort-Vorschau | Der öffentliche Nominatim wird nie gefragt; ohne eigene Geocoder-URL der Organisation gibt es nur Treffer aus den Offline-Karten. Eine eingetragene eigene Geocoder-URL gilt weiter. |
-| Offline-Karten, automatische Aktualisierung | Die Vorgabe ist aus. Hat eine Organisation sie in der Verwaltung ausdrücklich eingeschaltet, gilt diese Einstellung weiter. |
+| Online-Grundkarten | Keine, auch keine eingetragenen Online-Quellen (LLH-2738). `GET /api/map/config` liefert `online_styles: []` und `ohne_internet: true`, der Kachel-Proxy (`/api/map/proxy/…`) antwortet 404 ohne Abruf. Die Lagekarte sperrt „Online“ mit „Online-Karte auf diesem Server abgeschaltet“, die Verwaltung „Online-Quellen“ sagt es über der Liste; die Quellen bleiben eingetragen. |
+| Ortssuche und Ort-Vorschau | Der öffentliche Nominatim wird nie gefragt; ohne eigene Geocoder-URL der Organisation gibt es nur Treffer aus den Offline-Karten. Ohne Treffer meldet die Suche den Zustand `abgeschaltet` („Keine Adresse zu „…“ in den Offline-Karten“) statt „nicht erreichbar“. Eine eingetragene eigene Geocoder-URL gilt weiter. |
+| Offline-Karten-Katalog | Ohne eigene Katalogadresse (`--offline-katalog-manifest-url`) kein Abruf des Vorgabe-Katalogs (LLH-2738): `GET …/offline-maps/catalog` und `POST …/{id}/update-now` antworten 409, die Liste meldet keinen neueren Stand. Die Verwaltung zeigt „Offline-Katalog: auf diesem Server abgeschaltet“; „Gebaute Region übernehmen“ (Datei im Kartenverzeichnis) und „Per URL herunterladen“ bleiben. |
+| Offline-Karten, automatische Aktualisierung | Die Vorgabe ist aus. Ohne eigene Katalogadresse läuft die Automatik nie, auch wenn eine Organisation sie in der Verwaltung eingeschaltet hat; die Einstellung bleibt gespeichert, der Status meldet `katalog_abgeschaltet: true` und der Schalter ist gesperrt. Mit eigener Katalogadresse gilt die gespeicherte Einstellung. |
 
 ## Was der Start verweigert
 
@@ -34,9 +36,3 @@ ausdrücklich eingeschaltet, startet der Server nicht und nennt den Schalter:
 Eingerichtete Ziele können im eigenen Netz liegen, deshalb fasst der Schalter sie nicht an:
 Anmeldung über OIDC, Adapter, Webhooks, Instanzkopplung, ein eigener karten-service, eine eigene
 Katalogadresse (`--offline-katalog-manifest-url`) und eine eigene Geocoder-URL.
-
-## Noch offen
-
-Online-Grundkarten, der Offline-Karten-Katalog und die Ortssuche sagen in Lagekarte und
-Verwaltung noch nicht eigens, dass sie ohne Internet nicht gehen; sie verhalten sich bis dahin wie
-bei einem Ausfall. Das ist eine eigene Folgeaufgabe.

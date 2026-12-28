@@ -240,7 +240,11 @@ export function KartenSeite({
     });
 
     const onlineStyles = config?.online_styles ?? [];
-    const grundlageWahlen = grundlageOptionen(onlineStyles, !!config?.offline_verfuegbar);
+    const grundlageWahlen = grundlageOptionen(
+      onlineStyles,
+      !!config?.offline_verfuegbar,
+      !!config?.ohne_internet,
+    );
     const grundlageAktiv = grundlageWert(basemap, onlineStilName, onlineStyles);
     const grundlageWahl = (
       <GrundlageLeiste

@@ -526,9 +526,11 @@ pub struct Config {
     /// `LIFELINE_INTERNET=false` ruft der Server keinen öffentlichen Dienst ab, den die Software
     /// von sich aus nutzt: kein Wetter am Einsatzort (Bright Sky), keine Pegel (Pegelonline),
     /// keine Fachebenen der Lagekarte aus dem Netz (DWD, Pegel, NINA, Hochwasser, Autobahn,
-    /// Luftqualität, ODL, Energie, Copernicus). Die Oberfläche sagt dann „hier nicht verfügbar“
-    /// statt eine Störung zu zeigen. Eingerichtete Ziele (OIDC, Adapter, Webhooks,
-    /// Instanzkopplung, eigener karten-service) bleiben, sie können im eigenen Netz liegen.
+    /// Luftqualität, ODL, Energie, Copernicus), keine Online-Grundkarten über den Kachel-Proxy und
+    /// ohne eigene Katalogadresse weder den Offline-Karten-Katalog noch dessen automatische
+    /// Aktualisierung (LLH-2738). Die Oberfläche sagt dann „hier nicht verfügbar“ statt eine
+    /// Störung zu zeigen. Eingerichtete Ziele (OIDC, Adapter, Webhooks, Instanzkopplung, eigener
+    /// karten-service, eigene Katalogadresse) bleiben, sie können im eigenen Netz liegen.
     /// Zusammen mit einem eingeschalteten Internetdienst (`--kritis-extrakt true`, `--web-push`,
     /// `--ios-push`, `--passwort-leckpruefung`) startet der Server nicht. Die Umgebungsvariable
     /// nimmt nur `true`/`false`.

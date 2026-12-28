@@ -69,8 +69,8 @@ impl Default for Geocoder {
 }
 
 impl Geocoder {
-    /// Fragt den öffentlichen Nominatim nie (LLH-2680): Suche meldet sofort `NichtErreichbar`,
-    /// Reverse sofort `None`, statt auf die Zeitschranke zu warten.
+    /// Fragt den öffentlichen Nominatim nie (LLH-2680): Suche meldet sofort `Abgeschaltet`
+    /// (LLH-2738), Reverse sofort `None`, statt auf die Zeitschranke zu warten.
     pub fn ohne_internet(mut self) -> Self {
         self.ohne_internet = true;
         self
@@ -112,7 +112,7 @@ impl Geocoder {
         ausschnitt: Option<suche::Ausschnitt>,
     ) -> suche::SuchErgebnis {
         if self.gesperrt(base_url) {
-            return suche::SuchErgebnis::NichtErreichbar;
+            return suche::SuchErgebnis::Abgeschaltet;
         }
         suche::suche_mit(
             &self.client,
@@ -320,7 +320,7 @@ mod tests {
         assert!(!Geocoder::default().gesperrt(NOMINATIM_DEFAULT));
         assert!(matches!(
             g.suche(NOMINATIM_DEFAULT, "Musterstadt", None).await,
-            suche::SuchErgebnis::NichtErreichbar
+            suche::SuchErgebnis::Abgeschaltet
         ));
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         assert_eq!(g.reverse(&pool, NOMINATIM_DEFAULT, 52.0, 9.0).await, None);

@@ -685,6 +685,12 @@ export interface components {
             /** Format: int64 */
             intervall_stunden: number;
             karten: components["schemas"]["KarteAktualisierung"][];
+            /**
+             * @description Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind
+             *     abgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.
+             *     Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+             */
+            katalog_abgeschaltet?: boolean;
             letzte_pruefung_at?: string | null;
             naechste_pruefung_at?: string | null;
             naechster_bau_at?: string | null;
@@ -6529,6 +6535,13 @@ export interface components {
              */
             offline_tiles_url?: string | null;
             offline_verfuegbar: boolean;
+            /**
+             * @description Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der
+             *     Kachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt
+             *     das ruhig statt eine Störung zu zeigen.
+             *     Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+             */
+            ohne_internet?: boolean;
             online_styles: components["schemas"]["OnlineStyle"][];
         };
         /**
@@ -8669,7 +8682,7 @@ export interface components {
          * @description Ausgang der Adresssuche. `ok` ohne Treffer heißt „nichts gefunden“.
          * @enum {string}
          */
-        OrtSucheZustand: "ok" | "ausgelastet" | "nicht_erreichbar";
+        OrtSucheZustand: "ok" | "ausgelastet" | "nicht_erreichbar" | "abgeschaltet";
         OrtTreffer: {
             /** @description Kurzadresse „Straße Nr, PLZ Ort“, wenn der Geocoder die Teile liefert (LFH-1175). */
             kurz?: string | null;

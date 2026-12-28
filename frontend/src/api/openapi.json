@@ -1778,6 +1778,10 @@
               "$ref": "#/components/schemas/KarteAktualisierung"
             }
           },
+          "katalog_abgeschaltet": {
+            "type": "boolean",
+            "description": "Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind\nabgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.\nFehlt, wenn `false` (wie `OnlineStyle::dunkel`)."
+          },
           "letzte_pruefung_at": {
             "type": [
               "string",
@@ -16280,6 +16284,10 @@
           "offline_verfuegbar": {
             "type": "boolean"
           },
+          "ohne_internet": {
+            "type": "boolean",
+            "description": "Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der\nKachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt\ndas ruhig statt eine Störung zu zeigen.\nFehlt, wenn `false` (wie `OnlineStyle::dunkel`)."
+          },
           "online_styles": {
             "type": "array",
             "items": {
@@ -21270,7 +21278,8 @@
         "enum": [
           "ok",
           "ausgelastet",
-          "nicht_erreichbar"
+          "nicht_erreichbar",
+          "abgeschaltet"
         ]
       },
       "OrtTreffer": {

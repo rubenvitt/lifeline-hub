@@ -12,6 +12,12 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { MetaZeile, Stapel } from '../components/instrument';
 
+/**
+ * Server ohne Internet ohne eigene Katalogadresse (`katalog_abgeschaltet`, LLH-2738): die
+ * Automatik läuft nie, der Schalter ist gesperrt.
+ */
+export const AUTOMATIK_OHNE_INTERNET = 'auf diesem Server abgeschaltet';
+
 /** Auswahl des Prüfabstands (Stunden); der Server nimmt 1…168. */
 const ABSTAENDE = [1, 3, 6, 12, 24, 168];
 
@@ -44,6 +50,7 @@ export default function AutoAktualisierungZeile({
     onSuccess: (neu) => qc.setQueryData(globalKeys.adminKarteBereich('aktualisierung'), neu),
   });
 
+  const abgeschaltet = status.katalog_abgeschaltet === true;
   const abstaende = ABSTAENDE.includes(status.intervall_stunden)
     ? ABSTAENDE
     : [...ABSTAENDE, status.intervall_stunden].sort((a, b) => a - b);
@@ -77,7 +84,14 @@ export default function AutoAktualisierungZeile({
   return (
     <div data-testid="auto-aktualisierung" style={{ marginBottom: 'var(--lfh-luft-3)' }}>
       <Stapel richtung="zeile" umbruch abstand="md" ausrichten="mitte">
-        {betreiber ? (
+        {abgeschaltet ? (
+          <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+            {betreiber && (
+              <Switch aria-label="Automatisch aktualisieren" checked={false} disabled />
+            )}
+            <Typography.Text>{`Automatisch aktualisieren: ${AUTOMATIK_OHNE_INTERNET}`}</Typography.Text>
+          </Stapel>
+        ) : betreiber ? (
           <>
             <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
               <Switch

@@ -49,6 +49,8 @@ pub enum SuchErgebnis {
     Ausgelastet,
     /// Netz, Timeout, HTTP-Fehler oder unlesbare Antwort.
     NichtErreichbar,
+    /// Server ohne Internet (LLH-2738): Der öffentliche Nominatim wird nicht gefragt.
+    Abgeschaltet,
 }
 
 /// Bevorzugter Ausschnitt (Nominatim `viewbox`, mit `bounded=0`: bevorzugen, nicht ausschließen).

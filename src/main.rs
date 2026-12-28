@@ -820,10 +820,23 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         }
     }
     // Der kurz getimeboxte Fachebenen-Client holt auch das Katalog-Manifest (wie `offline_katalog`).
-    let auto_aktualisierung = lifeline_hub::karte::auto_aktualisierung::AutoAktualisierung::neu(
+    let mut auto_aktualisierung = lifeline_hub::karte::auto_aktualisierung::AutoAktualisierung::neu(
         auto_vorgabe,
         fachebenen.client.clone(),
     );
+    // LLH-2738: Ohne Internet gilt der Vorgabe-Katalog im Internet als abgeschaltet; eine eigene
+    // Katalogadresse kann im eigenen Netz liegen und bleibt.
+    let eigene_katalogadresse = config
+        .offline_katalog_manifest_url
+        .as_deref()
+        .is_some_and(|u| !u.trim().is_empty());
+    if !config.internet && !eigene_katalogadresse {
+        auto_aktualisierung = auto_aktualisierung.ohne_vorgabe_katalog();
+        tracing::info!(
+            "Ohne Internet: Offline-Katalog und automatische Kartenaktualisierung abgeschaltet, \
+             Online-Grundkarten aus"
+        );
+    }
     // LLH-2222: ein ungültiger Name in `--betreiber` bricht den Start ab.
     let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
