@@ -447,6 +447,11 @@ export function CommandPalette({
     alignItems: 'center',
     gap: token.marginXS,
   } as const;
+  // Lücke der Fußzeile ist `marginXS`; die Hinweise nach dem ersten legen auf `marginSM` auf.
+  const folgeHinweisStil = {
+    ...hinweisStil,
+    marginInlineStart: token.marginSM - token.marginXS,
+  } as const;
   // Gilt für JEDEN Modus, der Datensätze durchsucht, auch für den Vorgabemodus. Ab dem PRÄFIX, nicht
   // erst ab dem Zeichen dahinter: wer '@' tippt, soll nicht „Keine Treffer“ lesen. Im präfixlosen
   // Vorgabemodus bleibt die leere Eingabe die Startansicht.
@@ -848,7 +853,12 @@ export function CommandPalette({
          *
          * EINZEILIG BEI 1440 PX IN JEDER DICHTE (LFH-1055, `e2e/command-palette.spec.ts`): die
          * Abstände kommen aus dem Raster, aber eine Stufe knapper als die übrigen Flächen. Mit
-         * `paddingLG` (44 px) und `margin` (24 px) brach die Zeile im Handschuh-Betrieb um.
+         * `paddingLG` (44 px) und `margin` (24 px) brach die Zeile im Handschuh-Betrieb um. Seit
+         * „anderes Fenster“ statt „neuer Tab“ (LLH-2729) war sie dort 19 px zu lang. Die
+         * Seitenpolsterung bleibt `padding`, damit die Zeile auf der Fuge von Suchfeld und
+         * Abschnittsköpfen steht. Gespart wird am Abstand: sichtbar überall `marginSM`, auch
+         * zwischen den Präfixen (vorher `margin`); vor der Präfixgruppe als Lücke nur `marginXS`,
+         * denn `auto` schiebt sie ohnehin nach rechts.
          */}
         {istBeruehrung ? (
           <div
@@ -901,7 +911,7 @@ export function CommandPalette({
               display: 'flex',
               alignItems: 'center',
               flexWrap: 'wrap',
-              columnGap: token.marginSM,
+              columnGap: token.marginXS,
               rowGap: token.marginXS,
               padding: `${token.paddingSM}px ${token.padding}px`,
               borderTop: `1px solid ${token.colorBorderSecondary}`,
@@ -914,25 +924,25 @@ export function CommandPalette({
               <Tastenkuerzel style={tasteQuadrat}>↵</Tastenkuerzel>
               öffnen
             </span>
-            <span style={hinweisStil}>
+            <span style={folgeHinweisStil}>
               <Tastenkuerzel style={tasteStil}>{anderesFensterKuerzel(userAgent)}</Tastenkuerzel>
               anderes Fenster
             </span>
             {vorschau ? (
-              <span style={hinweisStil}>
+              <span style={folgeHinweisStil}>
                 <Tastenkuerzel style={tasteStil}>Esc</Tastenkuerzel>
                 zurück
               </span>
             ) : (
               <>
                 {vorschauVerfuegbar && (
-                  <span style={hinweisStil}>
+                  <span style={folgeHinweisStil}>
                     <Tastenkuerzel style={tasteQuadrat}>→</Tastenkuerzel>
                     Vorschau
                   </span>
                 )}
                 {/* Die Präfixe als eigene Gruppe rechts: sie filtern, die übrigen Tasten handeln. */}
-                <span style={{ ...hinweisStil, gap: token.margin, marginInlineStart: 'auto' }}>
+                <span style={{ ...hinweisStil, gap: token.marginSM, marginInlineStart: 'auto' }}>
                   {modiMitPraefix().map((m) => (
                     <span key={m.modus} style={hinweisStil}>
                       <Tastenkuerzel style={tasteQuadrat}>{m.praefix}</Tastenkuerzel>
