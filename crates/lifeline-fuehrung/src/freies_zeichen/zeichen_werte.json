@@ -842,8 +842,9 @@
         ]
       },
       "designation": {
-        "form": "verboten",
-        "grund": "Die Bezeichnung steht im Feld „label“ des freien Zeichens, nicht in der Zeichenbeschreibung."
+        "form": "katalog",
+        "grund": "Die Bezeichnung steht im Feld „label“ des freien Zeichens, nicht in der Zeichenbeschreibung.",
+        "werte": ["Fläche", "Trailing", "Trümmer"]
       },
       "functionRole": {
         "form": "wert",
