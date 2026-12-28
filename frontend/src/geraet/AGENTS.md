@@ -172,7 +172,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Livebild und Meldungen über dem nächsten Programmpunkt, der Rest als „+n weitere“ (Entwurf
   `docs/design/2026-11-25-lagemonitor-livebild/`).
   Seine Zahlen kommen nur aus `GET /api/incidents/{id}/situation-monitor` (`crates/lifeline-fachmodule/src/lagemonitor.rs`,
-  nur für diese Ansicht), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
+  von den Geräten nur für diese Ansicht; dazu die Wand einer Person, LLH-2730, `arbeitsplatz/AGENTS.md`), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
   `gebiet`: Bezeichnung, höchste Warnstufe und Bestätigung des Gebiets, LLH-1746) und
   Abschnittsflächen (Bezeichnung und Fläche) für die Karte (LLH-1153), die taktischen Zeichen
   der Lagekarte (LLH-2383, Block `zeichen`: Ort und Zeichenbeschreibung, nie die Beschriftung;

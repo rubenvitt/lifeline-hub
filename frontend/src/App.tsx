@@ -192,6 +192,8 @@ const GeraetAbschnittKarte = lazy(() => import('./geraet/GeraetAbschnittKarte'))
 const HilfePage = lazy(() => import('./hilfe/HilfePage'));
 const LagebildExternPage = lazy(() => import('./extern/LagebildExternPage'));
 const DokumentEingangPage = lazy(() => import('./extern/DokumentEingangPage'));
+// Wand (LLH-2730): ein eigenes Fenster, nicht im Startbündel.
+const WandPage = lazy(() => import('./arbeitsplatz/WandPage'));
 const NeuigkeitenPage = lazy(() => import('./neuigkeiten/NeuigkeitenPage'));
 // Karte ohne Einsatz (LLH-2574): MapLibre in eigenem Chunk wie `LagekartePage`.
 const KartePage = lazy(() => import('./karte/KartePage'));
@@ -401,6 +403,16 @@ export const appRouten = createRoutesFromElements(
       }
     />
     <Route element={<RequireAuth />}>
+      {/* Wand (LLH-2730): Fläche des Lagemonitors ohne Rahmen und ohne Betriebszeile, für den
+          Fernseher am Arbeitsplatz; nur für Personen, ein Gerät leitet `RequireAuth` um. */}
+      <Route
+        path="/einsaetze/:id/wand"
+        element={
+          <Suspense fallback={null}>
+            <WandPage />
+          </Suspense>
+        }
+      />
       {/* Hülle eines gekoppelten Geräts; die Ansichten hängen darunter (LFH-892, design.md D9). */}
       <Route path={GERAET_START_PFAD} element={<GeraeteLayout />}>
         {/* Fehlergrenze je Rahmen (LLH-1822, D1): pfadlos, damit die Hülle stehen bleibt. */}

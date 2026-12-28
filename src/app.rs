@@ -784,7 +784,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/module-counts",
             get(routes::modul_zaehler::liste),
         )
-        // Lagebild des Lagemonitors (LFH-892): modul-los, nur für die Ansicht `lagemonitor`.
+        // Lagebild des Lagemonitors (LFH-892): modul-los, für die Ansicht `lagemonitor` und die Wand
+        // einer Person (LLH-2730, Leserecht `lage-dashboard` prüft der Handler).
         .route(
             "/api/incidents/{id}/situation-monitor",
             get(routes::lagemonitor::lagebild),
