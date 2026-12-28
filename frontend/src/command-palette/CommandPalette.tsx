@@ -848,7 +848,10 @@ export function CommandPalette({
          *
          * EINZEILIG BEI 1440 PX IN JEDER DICHTE (LFH-1055, `e2e/command-palette.spec.ts`): die
          * Abstände kommen aus dem Raster, aber eine Stufe knapper als die übrigen Flächen. Mit
-         * `paddingLG` (44 px) und `margin` (24 px) brach die Zeile im Handschuh-Betrieb um.
+         * `paddingLG` (44 px) und `margin` (24 px) brach die Zeile im Handschuh-Betrieb um. Seit
+         * „anderes Fenster“ statt „neuer Tab“ (LLH-2729) war sie dort 19 px zu lang: Die Seiten
+         * polstern deshalb mit `paddingSM` wie oben und unten, und die Präfixe stehen im selben
+         * Abstand wie die übrigen Hinweise (`marginSM`), nicht weiter auseinander.
          */}
         {istBeruehrung ? (
           <div
@@ -903,7 +906,7 @@ export function CommandPalette({
               flexWrap: 'wrap',
               columnGap: token.marginSM,
               rowGap: token.marginXS,
-              padding: `${token.paddingSM}px ${token.padding}px`,
+              padding: token.paddingSM,
               borderTop: `1px solid ${token.colorBorderSecondary}`,
               fontFamily: schrift.text,
               fontSize: schriftskala.textKlein.groesse,
@@ -932,7 +935,7 @@ export function CommandPalette({
                   </span>
                 )}
                 {/* Die Präfixe als eigene Gruppe rechts: sie filtern, die übrigen Tasten handeln. */}
-                <span style={{ ...hinweisStil, gap: token.margin, marginInlineStart: 'auto' }}>
+                <span style={{ ...hinweisStil, gap: token.marginSM, marginInlineStart: 'auto' }}>
                   {modiMitPraefix().map((m) => (
                     <span key={m.modus} style={hinweisStil}>
                       <Tastenkuerzel style={tasteQuadrat}>{m.praefix}</Tastenkuerzel>
