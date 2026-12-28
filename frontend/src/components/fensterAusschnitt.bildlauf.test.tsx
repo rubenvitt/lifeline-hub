@@ -45,7 +45,10 @@ function eintraege(von: number, bis: number, hoehe: number): HTMLElement {
   return wurzel;
 }
 
-function zeige(anker: Key | null = null, wurzelElement = document.createElement('div')) {
+function zeige(
+  anker: Key | null = null,
+  wurzelElement: HTMLElement = document.createElement('div'),
+) {
   const start = { current: startElement() };
   const wurzel = { current: wurzelElement };
   let renders = 0;
