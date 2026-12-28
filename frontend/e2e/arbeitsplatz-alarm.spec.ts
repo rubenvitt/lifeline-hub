@@ -169,8 +169,8 @@ test('Zwei Fenster, ein Alarm: ein Ton, eine Alarmzeile; Gesehen gilt in beiden'
   // Beide haben den Alarm; einer klingt, einer zeigt die Zeile.
   await expect.poll(async () => (await toene(links)) + (await toene(rechts))).toBe(1);
   await expect(zeile(rechts)).toHaveCount(0);
-  // oxlint-disable-next-line lfh/e2e-wartezeit -- geprüft wird, dass kein zweiter Ton nachkommt
-  await rechts.waitForTimeout(1_000);
+  // oxlint-disable-next-line lfh/e2e-wartezeit -- kein zweiter Ton, auch nicht nach der Rückfall-Frist (LLH-2678)
+  await rechts.waitForTimeout(2_000);
   expect((await toene(links)) + (await toene(rechts))).toBe(1);
 
   // Rechts gesehen (im Blatt): links geht die Zeile.
