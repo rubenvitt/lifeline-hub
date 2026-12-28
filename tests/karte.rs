@@ -3612,3 +3612,92 @@ async fn patch_vollstaendiger_body_an_http_bestand_geht() {
         StatusCode::OK
     );
 }
+
+/// LLH-2738: Ohne Internet gibt es keine Online-Grundkarten. Die Config meldet `ohne_internet`
+/// und keine Online-Quelle, auch keine eingetragene, und der Kachel-Proxy antwortet 404, ohne
+/// abzurufen. Gegenprobe: mit Internet steht dieselbe Quelle in der Config.
+#[tokio::test]
+async fn ohne_internet_keine_online_grundkarten_und_kein_proxy() {
+    let pool = pool().await;
+    insert_proxy_quelle(
+        &pool,
+        "Liberty",
+        "https://tiles.invalid/styles/liberty",
+        "vektor",
+        1,
+        1,
+        0,
+    )
+    .await;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM karte_online_quelle WHERE name = 'Liberty'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let cookie = sitzung(&pool).await;
+    katalog_ohne_netz();
+    let app = |fachebenen| {
+        build_router(AppState {
+            karten_dir: lifeline_hub::db::test_karten_dir(),
+            fachebenen,
+            ..common::test_state(&pool, &LiveHub::new())
+        })
+    };
+
+    let mit = app(lifeline_hub::karte::FachebenenState::neu());
+    let v = json(anfrage(&mit, "GET", "/api/map/config", Some(&cookie), None).await).await;
+    assert!(v["ohne_internet"].is_null(), "fehlt, wenn false");
+    assert_eq!(v["online_styles"].as_array().unwrap().len(), 1);
+
+    let ohne = app(lifeline_hub::karte::FachebenenState::neu().ohne_internet());
+    let v = json(anfrage(&ohne, "GET", "/api/map/config", Some(&cookie), None).await).await;
+    assert_eq!(v["ohne_internet"], serde_json::json!(true));
+    assert!(v["online_styles"].as_array().unwrap().is_empty());
+    for pfad in [
+        format!("/api/map/proxy/{id}/style.json"),
+        format!("/api/map/proxy/{id}/raster/1/0/0"),
+    ] {
+        let res = anfrage(&ohne, "GET", &pfad, Some(&cookie), None).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{pfad}");
+    }
+}
+
+/// LLH-2738: Ohne Internet und ohne eigene Katalogadresse ist der Vorgabe-Katalog abgeschaltet:
+/// Katalog 409 ohne Abruf, Status `katalog_abgeschaltet` mit Automatik aus, obwohl „an“
+/// gespeichert ist.
+#[tokio::test]
+async fn ohne_vorgabe_katalog_sagt_der_katalog_es() {
+    katalog_ohne_netz();
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.karten_dir = lifeline_hub::db::test_karten_dir();
+        s.auto_aktualisierung = s.auto_aktualisierung.clone().ohne_vorgabe_katalog();
+    })
+    .await;
+    lifeline_hub::karte::registry::repo::speichere_auto_aktualisierung(&pool, true, 6, None)
+        .await
+        .unwrap();
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/offline-maps/catalog",
+        Some(&cookie),
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/offline-maps/auto-update",
+        Some(&cookie),
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let v = json(res).await;
+    assert_eq!(v["katalog_abgeschaltet"], serde_json::json!(true));
+    assert_eq!(v["automatisch"], serde_json::json!(false));
+    assert!(v["naechste_pruefung_at"].is_null());
+}

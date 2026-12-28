@@ -1062,6 +1062,7 @@ fn orphan_enums_wire() {
         Ok => "ok",
         Ausgelastet => "ausgelastet",
         NichtErreichbar => "nicht_erreichbar",
+        Abgeschaltet => "abgeschaltet",
     });
     // Quelle eines Treffers der Ortssuche (LLH-1119)
     enum_wire!(lifeline_hub::routes::ort_suche::OrtTrefferQuelle {

@@ -60,6 +60,12 @@ pub struct KarteConfigAntwort {
     /// `--nina false`). Die Lagekarte zeigt sie nicht und fragt sie nie ab; ihre Route antwortet
     /// 404. Leer, wenn alle Ebenen an sind.
     pub fachebenen_abgeschaltet: Vec<String>,
+    /// Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der
+    /// Kachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt
+    /// das ruhig statt eine Störung zu zeigen.
+    /// Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ohne_internet: bool,
 }
 
 /// Eine gemeinsam angezeigte Offline-Region im Config-Vertrag (LFH-188). `tiles_url` ist
@@ -95,8 +101,14 @@ pub async fn config(
     // Proxied Quellen (proxy=1) bekommen relative /api/map/proxy/...-URLs; die Upstream-`url`
     // (inkl. Key) verlässt den Server NIE über diesen Endpunkt. Direkte Quellen (proxy=0) werden
     // unverändert ausgeliefert (Browser lädt sie selbst).
-    let online_styles: Vec<OnlineStyle> = repo::aktive_online_quellen_fuer_config(&state.pool)
-        .await?
+    // LLH-2738: Ohne Internet gibt es keine Online-Grundkarten, auch keine eingetragenen.
+    let ohne_internet = state.fachebenen.ohne_internet;
+    let online_quellen = if ohne_internet {
+        Vec::new()
+    } else {
+        repo::aktive_online_quellen_fuer_config(&state.pool).await?
+    };
+    let online_styles: Vec<OnlineStyle> = online_quellen
         .into_iter()
         .map(|q| {
             let typ = match q.typ.as_str() {
@@ -182,6 +194,7 @@ pub async fn config(
             .iter()
             .map(|q| q.to_string())
             .collect(),
+        ohne_internet,
     }))
 }
 
@@ -1227,7 +1240,13 @@ pub async fn offline_liste(
     // Hybrid-Katalog aus dem prozessweiten Cache (LFH-199) — kein Netz-Call in der Liste; den Fetch
     // macht der `offline_katalog`-Handler und füllt den Cache, den wir hier für den Update-Check
     // mitnutzen.
-    let katalog = crate::karte::katalog::katalog_aus_cache();
+    // LLH-2738: Ohne Vorgabe-Katalog gibt es keinen neueren Stand zu melden.
+    let katalog_abgeschaltet = state.auto_aktualisierung.katalog_abgeschaltet;
+    let katalog = if katalog_abgeschaltet {
+        Vec::new()
+    } else {
+        crate::karte::katalog::katalog_aus_cache()
+    };
     // Ladende Karten mit Live-Bytes aus dem In-Memory-Fortschritt anreichern (kein await unter
     // dem Lock).
     let map = download::lies_fortschritt(&state.download_fortschritt);
@@ -1255,7 +1274,7 @@ pub async fn offline_liste(
                 k.sha256.as_deref(),
                 &katalog,
             );
-            let aktualisierbar = ist_gemanagt(&k) && k.quell_url.is_some();
+            let aktualisierbar = !katalog_abgeschaltet && ist_gemanagt(&k) && k.quell_url.is_some();
             // LLH-2202: Führungskräfte sehen die Quell-URL ohne Query (Token einer signierten
             // Bucket-URL), Fragment und Anmeldedaten; der Pfad trägt den Datenstand.
             let mut k = k;
@@ -1447,6 +1466,10 @@ pub async fn offline_vorhandene(
     )))
 }
 
+/// Antwort auf Katalog und „Jetzt aktualisieren“, wenn der Vorgabe-Katalog ohne Internet
+/// abgeschaltet ist (LLH-2738).
+const KATALOG_ABGESCHALTET: &str = "Offline-Katalog auf diesem Server abgeschaltet (ohne Internet)";
+
 /// GET /api/map/offline-maps/catalog — kuratierter Download-Vorschlagskatalog (Admin).
 /// Hybrid (LFH-199): compiled-in Default ∪ best-effort geholtes Remote-Manifest (füllt den Cache,
 /// den `offline_liste` mitnutzt). Fetch-Fehler → nur compiled-in.
@@ -1459,6 +1482,10 @@ pub async fn offline_katalog(
 ) -> Result<Json<Vec<OfflineKatalogEintrag>>, AppError> {
     // Kurz getimeboxter Client (fachebenen: 8 s), NICHT der GB-download_client (kein Globaltimeout) —
     // der Manifest-Abruf ist ein kleiner JSON-Request und darf den Handler nicht lange blockieren.
+    // LLH-2738: Ohne Internet und ohne eigene Katalogadresse kein Abruf des Vorgabe-Katalogs.
+    if state.auto_aktualisierung.katalog_abgeschaltet {
+        return Err(AppError::Conflict(KATALOG_ABGESCHALTET.into()));
+    }
     let client = &state.fachebenen.client;
     let katalog = if params
         .get("frisch")
@@ -1798,6 +1825,11 @@ pub struct AktualisierungsStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub naechster_bau_at: Option<String>,
     pub karten: Vec<KarteAktualisierung>,
+    /// Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind
+    /// abgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.
+    /// Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub katalog_abgeschaltet: bool,
 }
 
 /// Body zum Speichern der Einstellung (Admin).
@@ -1882,6 +1914,9 @@ pub async fn offline_jetzt_aktualisieren(
     let karte = repo::finde_offline_karte(&state.pool, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if state.auto_aktualisierung.katalog_abgeschaltet {
+        return Err(AppError::Conflict(KATALOG_ABGESCHALTET.into()));
+    }
     let Some(quell_url) = karte
         .quell_url
         .clone()
@@ -2064,6 +2099,7 @@ async fn aktualisierungs_status(state: &AppState) -> Result<AktualisierungsStatu
         bau_dienst,
         naechster_bau_at,
         karten,
+        katalog_abgeschaltet: auto.katalog_abgeschaltet,
     })
 }
 
@@ -2138,6 +2174,10 @@ pub async fn offline_aktualisierung_einstellen(
 
 /// Lädt die Quelle und stellt sicher, dass sie geproxyt werden DARF (existiert, proxy=1, aktiv=1).
 async fn aktive_proxy_quelle(state: &AppState, id: i64) -> Result<OnlineQuelle, AppError> {
+    // LLH-2738: Ohne Internet ruft der Proxy nichts ab, die Quelle gilt als nicht vorhanden.
+    if state.fachebenen.ohne_internet {
+        return Err(AppError::NotFound);
+    }
     match repo::finde_online_quelle(&state.pool, id).await? {
         Some(q) if q.proxy && q.aktiv => Ok(q),
         _ => Err(AppError::NotFound),

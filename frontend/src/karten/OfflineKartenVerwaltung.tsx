@@ -37,6 +37,12 @@ import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
 import { istBetreiber } from '../einsatz/schreibrecht';
 
+/**
+ * Server ohne Internet ohne eigene Katalogadresse (`katalog_abgeschaltet`, LLH-2738): statt
+ * „Region aufs Gerät bringen“ steht das, die Wege über Datei und Adresse bleiben.
+ */
+export const KATALOG_OHNE_INTERNET = 'Offline-Katalog: auf diesem Server abgeschaltet';
+
 /** Bau-Status-Werte, während derer die Bau-Status-Zeile pollt (2 s) — analog Download-Polling. */
 const AKTIVE_BAU_STATUS: BauStatus[] = ['queued', 'building', 'uploading', 'publishing'];
 
@@ -378,9 +384,26 @@ export default function OfflineKartenVerwaltung() {
       : []),
   ];
 
+  const katalogAbgeschaltet = statusQuery.data?.katalog_abgeschaltet === true;
+
   return (
     <>
-      {betreiber && (
+      {betreiber && katalogAbgeschaltet && (
+        // LLH-2738: Ohne Internet und ohne eigene Katalogadresse gibt es keinen Katalog; die
+        // Datei im Kartenverzeichnis und eine eigene Adresse bleiben die Wege.
+        <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
+          <Stapel abstand="xs">
+            <Textstufe stufe="textKlein" ton="gedaempft">
+              {KATALOG_OHNE_INTERNET}
+            </Textstufe>
+            <Knopfreihe data-lfh="offline-karten-werkzeuge">
+              <Button onClick={() => setVorhandenOffen(true)}>Gebaute Region übernehmen</Button>
+              <Button onClick={() => setUrlOffen(true)}>Per URL herunterladen</Button>
+            </Knopfreihe>
+          </Stapel>
+        </div>
+      )}
+      {betreiber && !katalogAbgeschaltet && (
         <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
           <Knopfreihe data-lfh="offline-karten-werkzeuge">
             {/* Ein Weg für den Regelfall: bauen (falls nötig) + laden hinter einem Button. */}

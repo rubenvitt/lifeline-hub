@@ -806,6 +806,12 @@ export interface GrundlageOption {
 const EINRICHTEN = 'Verwaltung › Karten';
 
 /**
+ * Sperrgrund der Online-Karte auf einem Server ohne Internet (`ohne_internet` in
+ * `/api/map/config`, LLH-2738): kein Verweis auf die Verwaltung, dort lässt es sich nicht ändern.
+ */
+export const ONLINE_OHNE_INTERNET = 'Online-Karte auf diesem Server abgeschaltet';
+
+/**
  * Hinweis zur Grundlage „Ohne Karte" (Wert `blind`) — EINE Quelle für Karte und Leiste (LFH-971).
  * Ist keine andere Grundlage wählbar, ist die schwarze Karte keine Wahl, sondern die Installation:
  * dann sagt der Hinweis, wo man das ändert.
@@ -822,11 +828,13 @@ export function blindHinweis(optionen: readonly GrundlageOption[]): string {
  * `config.online_styles` ein Segment; ohne konfigurierten Stil ein gesperrtes „Online". Die
  * Stilnamen sind die Namen der Quellen, keine festen Rollen. Offline ist gesperrt, wenn es nicht
  * verfügbar ist — gesperrt statt ausgeblendet, weil eine fehlende Grundlage eine Aussage über die
- * Installation ist.
+ * Installation ist. Ohne Internet (LLH-2738) sagt das gesperrte „Online" das statt
+ * „nicht konfiguriert".
  */
 export function grundlageOptionen(
   onlineStyles: readonly OnlineStyle[],
   offlineVerfuegbar: boolean,
+  ohneInternet = false,
 ): GrundlageOption[] {
   const online: GrundlageOption[] =
     onlineStyles.length > 0
@@ -835,7 +843,9 @@ export function grundlageOptionen(
           {
             wert: 'online:',
             label: 'Online',
-            gesperrt: `Online-Karte nicht konfiguriert (${EINRICHTEN})`,
+            gesperrt: ohneInternet
+              ? ONLINE_OHNE_INTERNET
+              : `Online-Karte nicht konfiguriert (${EINRICHTEN})`,
           },
         ];
   return [

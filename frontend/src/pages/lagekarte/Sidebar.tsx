@@ -266,6 +266,8 @@ export interface SidebarProps {
   grundlageWahl?: ReactNode;
   onMarkerWaehlen: (schluessel: string) => void;
   onlineVerfuegbar: boolean;
+  /** Server ohne Internet (`ohne_internet` in `/api/map/config`, LLH-2738). */
+  ohneInternet?: boolean;
   offlineVerfuegbar: boolean;
   /** Karten-lokale Theme-Wahl (Offline-Basemap): 'auto' folgt dem App-Theme. */
   kartenTheme: KartenThemeWahl;

@@ -17,6 +17,7 @@ import { erkenneKoordinate } from '../../anzeige/koordinatenErkennung';
 import {
   adressAussage,
   adressBegriff,
+  istFehlzustand,
   OFFLINE_KARTE_ZUSATZ,
   type GefundenerOrt,
 } from '../../anzeige/ortssuche';
@@ -470,7 +471,8 @@ function AdressGruppe({
     queryKey: ortssuche.queryKey(anfrage.begriff),
     queryFn: () => ortssuche.suche(anfrage.begriff),
     // Ein Fehlzustand ist sofort veraltet: beim nächsten Einhängen fragt die Gruppe neu.
-    staleTime: (q) => (q.state.data?.zustand === 'ok' ? ADRESSE_FRISCH_MS : 0),
+    staleTime: (q) =>
+      q.state.data != null && !istFehlzustand(q.state.data) ? ADRESSE_FRISCH_MS : 0,
     retry: false,
   });
   const { refetch, isError, data } = adresse;
@@ -481,7 +483,7 @@ function AdressGruppe({
   useEffect(() => {
     if (gefragtFuerRef.current === anfrage.nr) return;
     gefragtFuerRef.current = anfrage.nr;
-    if (isError || (data != null && data.zustand !== 'ok')) void refetch();
+    if (isError || (data != null && istFehlzustand(data))) void refetch();
   }, [anfrage.nr, isError, data, refetch]);
   const orte = useMemo<GefundenerOrt[]>(
     () =>
@@ -507,7 +509,7 @@ function AdressGruppe({
   }, [data, anfrage.nr, erledigtRef, orte, onOrtWaehlen]);
 
   const aussage = adressAussage(anfrage.begriff, adresse.data, adresse.isError);
-  const nochmal = isError || (data != null && data.zustand !== 'ok');
+  const nochmal = isError || (data != null && istFehlzustand(data));
 
   return (
     <Liste

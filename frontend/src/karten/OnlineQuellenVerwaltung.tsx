@@ -15,8 +15,12 @@ import { globalKeys } from '../api/queryKeys';
 import type { StatusDarstellung } from '../theme/statusFarben';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
-import { Knopfreihe, Stapel } from '../components/instrument';
+import { Knopfreihe, Stapel, Textstufe } from '../components/instrument';
+import { ladeKarteConfig } from '../api/karte';
 import { istBetreiber } from '../einsatz/schreibrecht';
+
+/** Server ohne Internet (`ohne_internet` in `/api/map/config`, LLH-2738). */
+export const ONLINE_QUELLEN_OHNE_INTERNET = 'Online-Quellen: auf diesem Server abgeschaltet';
 
 /** Schalter einer Quelle (LFH-1022: Statusrolle statt antd-Preset `green`). */
 const QUELLE_AKTIV: StatusDarstellung = { rolle: 'normal', label: 'aktiv' };
@@ -43,6 +47,9 @@ export default function OnlineQuellenVerwaltung() {
   const [bearbeite, setBearbeite] = useState<OnlineQuelle | null>(null);
   const [katalogOffen, setKatalogOffen] = useState(false);
 
+  // LLH-2738: Ohne Internet bleiben die Quellen bearbeitbar, die Lagekarte zeigt sie nicht.
+  const configQuery = useQuery({ queryKey: globalKeys.karteConfig(), queryFn: ladeKarteConfig });
+  const ohneInternet = configQuery.data?.ohne_internet === true;
   const quellenQuery = useQuery({
     queryKey: globalKeys.adminKarteBereich('online-quellen'),
     queryFn: listeOnlineQuellen,
@@ -195,6 +202,13 @@ export default function OnlineQuellenVerwaltung() {
 
   return (
     <>
+      {ohneInternet && (
+        <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
+          <Textstufe stufe="textKlein" ton="gedaempft">
+            {ONLINE_QUELLEN_OHNE_INTERNET}
+          </Textstufe>
+        </div>
+      )}
       {betreiber && (
         <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
           <Knopfreihe>

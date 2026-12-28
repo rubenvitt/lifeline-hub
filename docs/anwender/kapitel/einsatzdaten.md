@@ -275,7 +275,9 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Ort suchen“, nie beim Tippen. Für alle Nutzer zusammen geht höchstens eine Anfrage je Sekunde
   hinaus; ist die Suche gerade belegt, steht „Adresssuche ausgelastet“ am Feld, und „Erneut
   suchen“ versucht es wieder. „Adresssuche nicht erreichbar“ heißt, der Geocoder antwortet
-  nicht.
+  nicht. Läuft der Server bewusst ohne Internet und hat die Organisation keinen eigenen Geocoder,
+  sucht die App nur in den Offline-Karten; ohne Treffer steht dann „Keine Adresse zu „…“ in den
+  Offline-Karten“.
 - An den Geocoder gehen nur der Suchtext und ein grober Ausschnitt um den Einsatzort, keine
   weiteren Einsatzdaten. Die Suche in den Offline-Karten bleibt auf dem Server.
 - Den Ortsnamen unter der Koordinate nimmt die App aus derselben Offline-Karte, wenn dort eine

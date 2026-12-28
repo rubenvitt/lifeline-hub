@@ -1735,7 +1735,11 @@ export default function LagekartePage() {
   // Die Kartengrundlage: ab `md` als Segmentleiste über der Karte. Auf dem Handschirm bräche sie
   // mit mehreren Online-Stilen mehrzeilig um und läge über Knopfblock und Karte — dort steht sie im
   // Paneel „Kartengrundlage" der Leiste.
-  const grundlageWahlen = grundlageOptionen(onlineStyles, !!config?.offline_verfuegbar);
+  const grundlageWahlen = grundlageOptionen(
+    onlineStyles,
+    !!config?.offline_verfuegbar,
+    !!config?.ohne_internet,
+  );
   const grundlageAktiv = grundlageWert(basemap, onlineStilName, onlineStyles);
   const grundlageWahl = (
     <GrundlageLeiste
@@ -2421,6 +2425,7 @@ export default function LagekartePage() {
         grundlageWahl={istSchmal ? grundlageWahl : undefined}
         onMarkerWaehlen={(schluessel) => waehleObjekt(schluessel, { anfliegen: true })}
         onlineVerfuegbar={onlineStyles.length > 0}
+        ohneInternet={!!config?.ohne_internet}
         offlineVerfuegbar={!!config?.offline_verfuegbar}
         kartenTheme={kartenTheme}
         onKartenThemeWechsel={setKartenTheme}
