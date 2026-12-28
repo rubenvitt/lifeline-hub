@@ -3140,6 +3140,15 @@ export default function Datensicht<T extends object, const K extends string>(
     </div>
   );
 
+  // Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). Mit eigenem `key`,
+  // weil er über der Startfläche und über den Zeilen an anderer Stelle steht: Sonst entstünde das Feld
+  // mit der ersten Zeile neu und verlöre den Fokus.
+  const feldBereich = vorDenZeilen != null && vorDenZeilen !== false && (
+    <div key="vor-den-zeilen" data-zufluss-frei="">
+      {vorDenZeilen}
+    </div>
+  );
+
   // Die leere Gesamtmenge zeigt ihren Anfang (LLH-2640). Im Klientmodus ist `daten` die ganze
   // Menge: ist sie leer, schneidet auch eine gemerkte Suche nichts. Im Servermodus ist `daten` die
   // eingeschränkte Menge, leer heißt dort nur ohne Einschränkung „nichts da“. Freiraum: ein Fokus
@@ -3153,10 +3162,8 @@ export default function Datensicht<T extends object, const K extends string>(
   ) {
     return (
       <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
-        <div data-zufluss-frei="">
-          {vorDenZeilen != null && vorDenZeilen !== false && vorDenZeilen}
-          {anfang}
-        </div>
+        {feldBereich}
+        <div data-zufluss-frei="">{anfang}</div>
       </section>
     );
   }
@@ -3199,10 +3206,7 @@ export default function Datensicht<T extends object, const K extends string>(
         </div>
       )}
       {verdeckteFehlerBlock}
-      {/* Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). */}
-      {vorDenZeilen != null && vorDenZeilen !== false && (
-        <div data-zufluss-frei="">{vorDenZeilen}</div>
-      )}
+      {feldBereich}
       {/* GENAU EIN Zweig im Baum, kein Umschalten per verborgener Fläche. */}
       {alsTabelle ? tabelle : kartenZweig}
       {kontext.menue}
