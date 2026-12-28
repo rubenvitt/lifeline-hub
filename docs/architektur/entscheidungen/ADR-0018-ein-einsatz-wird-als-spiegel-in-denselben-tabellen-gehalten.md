@@ -5,9 +5,9 @@ status: akzeptiert
 datum: 2026-11-09
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/spiegel/**
-  - crates/lifeline-fachmodule/src/einsatz/spiegel_filter.rs
-  - crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs
-  - crates/lifeline-fachmodule/src/auth/session.rs
+  - crates/lifeline-einsatz/src/einsatz/spiegel_filter.rs
+  - crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs
+  - crates/lifeline-einsatz/src/auth/session.rs
   - migrations/0314_einsatz_spiegel.sql
   - frontend/src/offline/queue.ts
   - src/routes/einsatz.rs
@@ -48,9 +48,9 @@ verlange 'fn jede_einsatztabelle_ist_eingeordnet' crates/lifeline-fachmodule/src
 verlange 'fn jede_vormerkbare_art_ist_eingeordnet' crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs
 verlange 'spiegel::antrag::schicht' src/app.rs
 verlange '\.oneshot\(' crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs
-verlange 'spiegel::antrag::AntragAkteur>' crates/lifeline-fachmodule/src/auth/session.rs
-verbiete 'AntragAkteur \{' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs'
-verbiete 'INTO (einsatz_aenderung|spiegel_uebernahme)' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/spiegel' ':(exclude)crates/lifeline-fachmodule/src/einsatz/spiegel_filter.rs'
+verlange 'extensions\.get::<AntragAkteur>' crates/lifeline-einsatz/src/auth/session.rs
+verbiete 'AntragAkteur \{' 'src/**/*.rs' ':(exclude)crates/lifeline-einsatz/src/auth/session.rs'
+verbiete 'INTO (einsatz_aenderung|spiegel_uebernahme)' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/spiegel' ':(exclude)crates/lifeline-einsatz/src/einsatz/spiegel_filter.rs'
 ```
 
 ## Kontext

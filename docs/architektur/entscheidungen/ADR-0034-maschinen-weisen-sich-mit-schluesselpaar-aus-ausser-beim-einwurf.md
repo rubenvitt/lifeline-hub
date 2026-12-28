@@ -8,7 +8,7 @@ ersetzt: ADR-0014
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/**
   - src/routes/instanz.rs
-  - crates/lifeline-fachmodule/src/auth/unterschrift/**
+  - crates/lifeline-einsatz/src/auth/unterschrift/**
   - crates/lifeline-fachmodule/src/public_api/einwurf/**
 herleitung:
   - openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md

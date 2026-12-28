@@ -8,9 +8,9 @@ gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/fuehrung/**
   - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
   - src/routes/fuehrung.rs
-  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
-  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
+  - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/kontext.rs
   - frontend/src/einsatz/schreibrecht.ts
   - frontend/src/instanz/fuehrungText.ts
 herleitung:
@@ -51,9 +51,9 @@ herleitung:
 ```sh
 verlange 'spiegel::fuehrung::richte_aus' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
 verbiete 'fuehrung_bei' 'src/**/*.rs' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx'
-verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/spiegel/**' ':(exclude)crates/lifeline-fachmodule/src/einsatz/spiegel_filter.rs'
+verbiete '(INSERT INTO|DELETE FROM) einsatz_spiegel' 'src/**/*.rs' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/spiegel/**' ':(exclude)crates/lifeline-einsatz/src/einsatz/spiegel_filter.rs'
 verlange 'fn fordere_abgeglichen' crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
-verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-einsatz/src/einsatz/kontext.rs
 verlange 'pub fn entscheide\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
 verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fachmodule/src/instanz/fuehrung/mod.rs
 verlange 'pub fn ist_konflikt' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs

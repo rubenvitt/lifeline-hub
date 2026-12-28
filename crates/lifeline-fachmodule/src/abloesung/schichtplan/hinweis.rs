@@ -17,12 +17,14 @@
 //! - **Erledigt** ist der Hinweis für alle, sobald am Zeitpunkt kein Wechsel an UHS und Pause
 //!   mehr offen ist ([`nach_vollzug`]).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::abloesung::schichtplan::hinweis::*;
+
 use chrono::{DateTime, Duration, Utc};
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::SqlitePool;
 
 use super::vollzug::WechselArt;
-use super::wechselpunkte::{self, BlockGrenzen, PlanWechselEintragArt, PlanWechselStand};
-use super::Posten;
+use super::wechselpunkte::{self, PlanWechselEintragArt, PlanWechselStand};
 use crate::benachrichtigung::{
     self, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
 };
@@ -34,31 +36,6 @@ pub const FENSTER_MINUTEN: i64 = 60;
 
 fn minute(t: DateTime<Utc>) -> i64 {
     t.timestamp().div_euclid(60)
-}
-
-/// Die Blöcke des Plans eines Einsatzes, soweit die Wechselpunkte sie brauchen.
-pub(crate) async fn grenzen_laden(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-) -> Result<Vec<BlockGrenzen>, AppError> {
-    let zeilen: Vec<(i64, String, Option<i64>, Option<i64>, String, String)> = sqlx::query_as(
-        "SELECT id, posten_art, einheit_id, uhs_id, von, bis FROM einsatz_planschicht \
-         WHERE einsatz_id = ?",
-    )
-    .bind(einsatz_id)
-    .fetch_all(&mut *conn)
-    .await?;
-    Ok(zeilen
-        .into_iter()
-        .filter_map(|(id, art, einheit, uhs, von, bis)| {
-            Some(BlockGrenzen {
-                id,
-                posten: Posten::aus_spalten(&art, einheit, uhs)?,
-                von: crate::zeit::parse_utc(&von)?,
-                bis: crate::zeit::parse_utc(&bis)?,
-            })
-        })
-        .collect())
 }
 
 fn ist_uhs_oder_pause(art: PlanWechselEintragArt) -> bool {

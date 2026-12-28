@@ -55,13 +55,17 @@ fn sammle(wurzel: &Path, dir: &Path, aus: &mut Vec<PathBuf>) {
 mod tests {
     use super::*;
 
-    /// Jedes Crate, das `src/lib.rs` per `pub use lifeline_<name>::` weitergibt, steht mit
-    /// `crates/lifeline-<name>/src` in der Liste; jede Wurzel der Liste hat Rust-Dateien.
+    /// Jedes Crate, das `src/lib.rs` oder die `lib.rs` einer gelisteten Wurzel per
+    /// `pub use lifeline_<name>::` weitergibt, steht mit `crates/lifeline-<name>/src` in der Liste
+    /// (die Fachmodule geben Fach A weiter, LLH-2699); jede Wurzel der Liste hat Rust-Dateien.
     #[test]
     fn liste_deckt_die_fassade() {
         let liste = liste();
         assert_eq!(liste.first().map(String::as_str), Some("src"), "src zuerst");
-        let lib = std::fs::read_to_string(repo().join("src/lib.rs")).expect("src/lib.rs lesbar");
+        let lib: String = liste
+            .iter()
+            .filter_map(|w| std::fs::read_to_string(repo().join(w).join("lib.rs")).ok())
+            .collect();
         let mut crates: Vec<String> = lib
             .lines()
             .filter_map(|z| z.trim_start().strip_prefix("pub use lifeline_"))
@@ -71,6 +75,7 @@ mod tests {
         crates.sort();
         crates.dedup();
         assert!(!crates.is_empty(), "src/lib.rs gibt kein Crate weiter");
+        assert!(crates.contains(&"crates/lifeline-einsatz/src".to_string()));
         for c in &crates {
             assert!(liste.contains(c), "quellwurzeln.txt nennt {c} nicht");
         }

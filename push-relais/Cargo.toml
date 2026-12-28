@@ -28,7 +28,7 @@ ipnet = "2"
 anyhow = "1"
 futures = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2"] }
-# Wie im Hauptpaket: ES256 für das Anbieter-Token (`crates/lifeline-fachmodule/src/web_push/krypto.rs`, `vapid_kopf`).
+# Wie im Hauptpaket: ES256 für das Anbieter-Token (`crates/lifeline-einsatz/src/web_push/krypto.rs`, `vapid_kopf`).
 openssl = { version = "0.10", features = ["vendored"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

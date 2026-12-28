@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/stammdaten/art.rs
-  - crates/lifeline-fachmodule/src/org/einstellungen.rs
+  - crates/lifeline-einsatz/src/org/einstellungen.rs
   - src/routes/org_einstellungen.rs
   - migrations/0396_org_einstellungen_schutz_lokal.sql
 herleitung:
@@ -29,7 +29,7 @@ herleitung:
 
 ```sh
 verlange '"fremdebenen_lan_erlaubt",' crates/lifeline-fachmodule/src/instanz/stammdaten/art.rs
-verlange 'fn save_fremdebenen_lan' crates/lifeline-fachmodule/src/org/einstellungen.rs
+verlange 'fn save_fremdebenen_lan' crates/lifeline-einsatz/src/org/einstellungen.rs
 verlange 'FremdebenenLanErlaubt' src/routes/org_einstellungen.rs
 verlange 'OLD\.zeitzone IS NOT NEW\.zeitzone' migrations/0396_org_einstellungen_schutz_lokal.sql
 ```

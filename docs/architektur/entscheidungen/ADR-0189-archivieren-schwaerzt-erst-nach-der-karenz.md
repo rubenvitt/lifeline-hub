@@ -5,11 +5,11 @@ status: akzeptiert
 datum: 2026-12-20
 gilt_fuer:
   - crates/lifeline-fachmodule/src/einsatz/archiv.rs
-  - crates/lifeline-fachmodule/src/einsatz/archiv/karenz.rs
-  - crates/lifeline-fachmodule/src/einsatz/archiv/loeschersuchen.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/archiv/karenz.rs
+  - crates/lifeline-einsatz/src/einsatz/archiv/loeschersuchen.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
   - crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs
-  - crates/lifeline-fachmodule/src/aufbewahrung/antrag.rs
+  - crates/lifeline-einsatz/src/aufbewahrung/antrag.rs
 herleitung:
   - docs/superpowers/specs/2026-12-20-zskrbrey-archiv-karenz-design.md
   - Zunder LLH-2635 (Entwurf freigegeben 20.12.2026, Projektdatei LLH-2635/entwurf.md)
@@ -36,8 +36,8 @@ herleitung:
 
 ```sh
 verbiete 'schwaerze_nach_archiv_tx' 'src/**/*.rs'
-verlange 'vormerken_nach_archiv_tx' 'crates/lifeline-fachmodule/src/einsatz/archiv.rs'
-verlange 'ARCHIV_WARTET_AUF_ANTRAG' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
+verlange 'vormerken_nach_archiv_tx' 'crates/lifeline-einsatz/src/einsatz/archiv.rs'
+verlange 'ARCHIV_WARTET_AUF_ANTRAG' 'crates/lifeline-einsatz/src/einsatz/repo.rs'
 verlange 'karenz::faellige_einsaetze' 'crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs'
 ```
 

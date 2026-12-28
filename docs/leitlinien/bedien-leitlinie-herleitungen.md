@@ -174,7 +174,7 @@ Eintrag `delete Bild entfernen …`. Die Beschriftung selbst prüft ein `textCon
 bündelt seit 02.08.2026. Was die Vertagung teuer machte, war nicht die Bündelung, sondern die
 **Rückfragen** — und die Rechnung fiel beim Bauen kleiner aus als beim Schätzen: von „vier
 Popconfirms im Menü" blieb **eine** übrig. `Sichten`/`In Bearbeitung` haben ihre verloren, weil
-`crates/lifeline-fachmodule/src/meldung/repo.rs:223` jeden Status frei zurücksetzt (LFH-378: erst die Umkehrbarkeit, dann
+`crates/lifeline-einsatz/src/meldung/repo.rs:223` jeden Status frei zurücksetzt (LFH-378: erst die Umkehrbarkeit, dann
 die Rückfrage); `Bestätigen` bleibt sichtbarer Knopf und kommt nie ins Menü; `Erledigt` trägt
 ein `<Modal>` — und zwar auf **beiden** Wegen dasselbe, ob es gerade sichtbar oder gebündelt
 steht, weil zwei Bauformen für eine Aktion ein Unterschied ohne Bedeutung wären. Sichtbar

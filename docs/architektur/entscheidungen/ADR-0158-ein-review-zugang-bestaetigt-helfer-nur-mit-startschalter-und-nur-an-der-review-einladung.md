@@ -10,7 +10,7 @@ gilt_fuer:
   - src/routes/helfer.rs
   - crates/lifeline-fachmodule/src/einsatz/mod.rs
   - crates/lifeline-fachmodule/src/einsatz/archiv.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
   - crates/lifeline-fachmodule/src/config.rs
   - src/main.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/**

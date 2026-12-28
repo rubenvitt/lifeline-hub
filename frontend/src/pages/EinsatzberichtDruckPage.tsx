@@ -114,7 +114,7 @@ export default function EinsatzberichtDruckPage() {
 
   if (einsatzQuery.isLoading) return <SeitenSkeleton />;
   // Nach Ablauf der Aufbewahrungsfrist sperrt der Server schon den Einsatzkopf
-  // (`crates/lifeline-fachmodule/src/einsatz/berechtigung.rs`, `darf_lesen`): ein 403 hier ist endgültig, ein neuer Versuch
+  // (`crates/lifeline-einsatz/src/einsatz/berechtigung.rs`, `darf_lesen`): ein 403 hier ist endgültig, ein neuer Versuch
   // änderte nichts (Spec `einsatzbericht`, „Aufbewahrungsfrist abgelaufen“).
   if (einsatzQuery.error instanceof ApiError && einsatzQuery.error.status === 403) {
     return (

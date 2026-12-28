@@ -5,7 +5,7 @@ const ROH = `---
 titel: Gerät verloren
 gruppen: [alle, administration]
 reihenfolge: 30
-quellen: [crates/lifeline-fachmodule/src/auth/session.rs, frontend/src/offline/]
+quellen: [crates/lifeline-einsatz/src/auth/session.rs, frontend/src/offline/]
 ---
 
 Wer ein Gerät verliert, meldet es sofort.
@@ -19,7 +19,7 @@ describe('leseKapitel', () => {
       titel: 'Gerät verloren',
       gruppen: ['alle', 'administration'],
       reihenfolge: 30,
-      quellen: ['crates/lifeline-fachmodule/src/auth/session.rs', 'frontend/src/offline/'],
+      quellen: ['crates/lifeline-einsatz/src/auth/session.rs', 'frontend/src/offline/'],
       text: 'Wer ein Gerät verliert, meldet es sofort.\n',
     });
   });
@@ -37,7 +37,7 @@ describe('leseKapitel', () => {
     [
       'ohne Quellen',
       ROH.replace(
-        'quellen: [crates/lifeline-fachmodule/src/auth/session.rs, frontend/src/offline/]\n',
+        'quellen: [crates/lifeline-einsatz/src/auth/session.rs, frontend/src/offline/]\n',
         '',
       ),
     ],

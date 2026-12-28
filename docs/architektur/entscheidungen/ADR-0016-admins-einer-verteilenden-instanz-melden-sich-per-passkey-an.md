@@ -6,7 +6,7 @@ ersetzt_durch: ADR-0120
 datum: 2026-11-09
 ersetzt: ADR-0011
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/auth/**
+  - crates/lifeline-einsatz/src/auth/**
   - src/routes/auth.rs
   - crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
 herleitung:
@@ -44,14 +44,14 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^pub async fn anlegen\(' crates/lifeline-fachmodule/src/auth/session.rs
+verlange '^pub async fn anlegen\(' crates/lifeline-einsatz/src/auth/session.rs
 verbiete 'INSERT INTO session' 'src/routes/**'
-verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-fachmodule/src/auth/provider/registry.rs
-verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-fachmodule/src/auth/provider/mod.rs
+verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
+verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-einsatz/src/auth/provider/mod.rs
 verlange 'check_passkey_pflicht\(&state\.pool, &benutzer\)' src/routes/auth.rs
 verlange 'system_rolle == crate::auth::ROLLE_ADMIN && !hat_passkey' crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
 verlange 'is_passkey_pflichtig\(&state\.pool, &ziel\)' src/routes/benutzer.rs
-verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' crates/lifeline-fachmodule/src/auth/notfall.rs
+verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' crates/lifeline-einsatz/src/auth/notfall.rs
 ```
 
 ## Kontext

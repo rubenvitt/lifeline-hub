@@ -79,7 +79,7 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `geltendeKategorie` (jüngere Hub-Sichtung gewinnt, mit Marke „Hub“), stornierte Patienten
   durchgestrichen und ohne Zählung; Nachsichten nur, wenn `nimmtSichtung`.
 - **Geführte Vorsichtung** (LLH-2449): mSTaRT, PRIOR und tacSTART stehen einmal in
-  `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
+  `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
   `HelferKern/Vorsichtungsverfahren.swift` (nie von Hand ändern, Wächter in Schritt 21 von
   `check-all.sh`). Den Gang durch die Fragen, den Vorschlag und die Einstellung entscheiden
   `Vorsichtungsgang` und `Vorsichtungseinstellung` im Kern mit den Fällen

@@ -53,8 +53,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fn has_einsatzbezug' crates/lifeline-fachmodule/src/public_api/scope.rs
-verlange 'Scope::MeldungenWrite' crates/lifeline-fachmodule/src/public_api/scope.rs
+verlange 'fn has_einsatzbezug' crates/lifeline-einsatz/src/public_api/scope.rs
+verlange 'Scope::MeldungenWrite' crates/lifeline-einsatz/src/public_api/scope.rs
 verlange 'freigabe::freigegebener_einsatz' crates/lifeline-fachmodule/src/public_api/lage.rs
 verlange '"maschinenzugang_freigabe"' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs
 verlange '"meldung_vorschlag"' crates/lifeline-fachmodule/src/instanz/spiegel/art.rs

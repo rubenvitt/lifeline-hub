@@ -16,7 +16,7 @@ dayjs.extend(utc);
  * stehen (Entscheidung D2 in `openspec/changes/archive/2026-11-18-aovwhho1-zeitformate/design.md`).
  *
  * Ganze Minuten, abgerundet; negativ gilt als 0. Der Server bildet dieselbe Form ohne Tage in
- * `crates/lifeline-fachmodule/src/zeitdarstellung.rs` (`dauer_text`); beide lesen `dauer.faelle.json`.
+ * `crates/lifeline-einsatz/src/zeitdarstellung.rs` (`dauer_text`); beide lesen `dauer.faelle.json`.
  */
 
 /** Wie eine Dauer geschrieben wird; `tage` nur für Einsatzdauer und relative Angaben. */

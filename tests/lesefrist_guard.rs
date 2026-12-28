@@ -13,7 +13,7 @@ use std::path::Path;
 
 /// Dateien, die den Marker tragen dürfen, mit Grund. Ein neuer Eintrag braucht einen eigenen.
 const ERLAUBT: &[(&str, &str)] = &[(
-    "crates/lifeline-fachmodule/src/einsatz/archiv/bauen.rs",
+    "crates/lifeline-einsatz/src/einsatz/archiv/bauen.rs",
     "Archivbau streamt die Quelltabelle und schreibt je Zeile ins Archiv; die Wanduhr zählte die \
      Schreibzeit mit",
 )];

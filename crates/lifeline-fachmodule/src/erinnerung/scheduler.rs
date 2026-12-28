@@ -8,10 +8,7 @@ use crate::erinnerung::repo;
 use crate::live::LiveEvent;
 use crate::live::LiveHub;
 use chrono::{DateTime, Utc};
-use futures::FutureExt;
 use sqlx::SqlitePool;
-use std::future::Future;
-use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
 /// Pollintervall des Schedulers.
@@ -226,23 +223,7 @@ async fn schicht_faellig_at(pool: &SqlitePool, abloesung_id: i64) -> Option<Stri
         })
 }
 
-/// Führt `fut` aus und fängt eine Panic darin ab (LFH-924): sie erscheint als
-/// `tracing::error!`, und der Aufrufer bekommt `None`, statt mit dem Planer-Task zu sterben.
-pub(crate) async fn isoliert<F: Future>(wofuer: &str, fut: F) -> Option<F::Output> {
-    match AssertUnwindSafe(fut).catch_unwind().await {
-        Ok(v) => Some(v),
-        Err(panik) => {
-            let grund = panik
-                .downcast_ref::<&str>()
-                .copied()
-                .or_else(|| panik.downcast_ref::<String>().map(String::as_str))
-                .unwrap_or("unbekannt");
-            tracing::error!("Erinnerungs-Planer: Panic bei {wofuer}: {grund}");
-            None
-        }
-    }
-}
-
+pub use crate::erinnerung::isoliert;
 /// Startet den Hintergrund-Scheduler (nur im Produktivlauf aus `main.rs`).
 /// Dünner Wrapper um `tick_einmal`; die Logik selbst ist oben testbar.
 pub fn starte_scheduler(pool: SqlitePool, live: LiveHub) {
@@ -1120,5 +1101,29 @@ mod tests {
             !log.contains(crate::instanz::spiegel::SCHUTZ_NACHRICHT),
             "{log}"
         );
+    }
+
+    /// Der Erinnerungs-Scheduler räumt bei jedem Takt die Benachrichtigungen mit ab (aus den
+    /// Benachrichtigungs-Tests in Fach A, LLH-2699).
+    #[tokio::test]
+    async fn scheduler_takt_raeumt_ab() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        sqlx::query(
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+             bezug_id, erstellt_at) VALUES (?, ?, 'meldung', 'hinweis', 'meldung', 1, \
+             '2026-06-10 00:00:00')",
+        )
+        .bind(e)
+        .bind(b)
+        .execute(&pool)
+        .await
+        .unwrap();
+        tick_einmal(&pool, &LiveHub::new(), t("2026-06-11 12:00:00")).await;
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benachrichtigung")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(n, 0);
     }
 }

@@ -24,10 +24,10 @@ sie für spätere Entwürfe tragen.
   `docs/architektur/11-risiken-und-technische-schulden.md`). Zwischen zwei Servern gibt es nichts.
 - Eine Instanz kennt schon mehrere Organisationen: `org_id` an Einsatz und Audit (LLH-1151,
   `src/AGENTS.md`), Mitgliedschaft mit Schreibrolle über Org-Grenzen.
-- Maschinen haben keine Anmeldung; die Gerätekopplung per Code (`crates/lifeline-fachmodule/src/auth/session.rs`,
+- Maschinen haben keine Anmeldung; die Gerätekopplung per Code (`crates/lifeline-einsatz/src/auth/session.rs`,
   `kopplung_id`) ist das nächste Muster. LLH-1148 (öffentliche API) ist offen.
 - Web Push (LLH-1223) hat jede Instanz für sich: VAPID-Schlüssel in der DB, Abos an der Sitzung,
-  Schalter `LIFELINE_WEB_PUSH`, Vorgabe aus (`crates/lifeline-fachmodule/src/web_push/mod.rs`).
+  Schalter `LIFELINE_WEB_PUSH`, Vorgabe aus (`crates/lifeline-einsatz/src/web_push/mod.rs`).
 - Sicherungen werden schon heute mit age an Empfänger verschlüsselt (`--backup-empfaenger`,
   `docs/betrieb/backup-restore.md`).
 - Die Native-Apps-Roadmap (`docs/superpowers/specs/2026-06-18-native-apps-roadmap-design.md`)

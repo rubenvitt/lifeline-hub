@@ -2,7 +2,7 @@ import type { Nachforderung } from '../api/types';
 
 /**
  * Kurzname einer Nachforderung, wie der Server ihn im ETB schreibt: „2× RTW“, ohne Anzahl nur
- * die Art (`crates/lifeline-fachmodule/src/nachforderung/repo.rs:kurzname`).
+ * die Art (`crates/lifeline-einsatz/src/nachforderung/repo.rs:kurzname`).
  */
 export function nachforderungKurzname(n: Pick<Nachforderung, 'anzahl' | 'art'>): string {
   return n.anzahl != null ? `${n.anzahl}× ${n.art}` : n.art;

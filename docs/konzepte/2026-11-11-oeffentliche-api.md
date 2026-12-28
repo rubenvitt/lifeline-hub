@@ -30,7 +30,7 @@ Weitere Befunde:
 
 - **Signierte Routen sind nicht gedrosselt.** Ein unbekannter `kid` kostet einen DB-Zugriff und
   ergibt 401.
-- **Die IP-Sperre gehört der Anmeldung** (`crates/lifeline-fachmodule/src/auth/rate_limit.rs`, LFH-249): 10 Fehlversuche in
+- **Die IP-Sperre gehört der Anmeldung** (`crates/lifeline-einsatz/src/auth/rate_limit.rs`, LFH-249): 10 Fehlversuche in
   5 Minuten je Quelle. Hinter einer NAT-IP sitzt oft eine ganze Wache.
 - **Zwei Lesewege von außen nutzen Bearer:**
   - `GET /api/lagemonitor/v1/lage` mit `llh_lm_…` (`src/lagemonitor_zugang/mod.rs`): ohne Ablauf
@@ -43,7 +43,7 @@ Weitere Befunde:
   CORS gibt es nicht. Jeder Body ist auf 256 KiB begrenzt (`JSON_BODY_MAX`, `src/app.rs`).
 - **Zeitpunkte** reisen als UTC im Format `zeit::FORMAT` ohne Zonenkennung (ADR-0012).
 - **Hinaus** gibt es nur die zwei SSE-Ströme der eigenen Oberfläche (ADR-0003). Sie senden nach dem
-  Commit (`crates/lifeline-fachmodule/src/live/org.rs`). Es gibt keine Outbox und keine Webhook-Zustellung.
+  Commit (`crates/lifeline-einsatz/src/live/org.rs`). Es gibt keine Outbox und keine Webhook-Zustellung.
   - Ausgehende Abrufe laufen über `crates/lifeline-kern/src/ausgehend.rs` und `crates/lifeline-kern/src/http_begrenzt.rs`.
   - Den Schutz vor internen Zielen kennen nur Kartenabruf und Web Push
     (`karte::download::ip_ist_intern`, `src/AGENTS.md`).
@@ -250,7 +250,7 @@ eine eigene ADR und kommt erst, wenn ein konkretes Fremdsystem nur OAuth kann.
 - Antworten tragen `Cache-Control: no-store`.
 - Kein CORS, also keine Browser-Clients von fremden Seiten.
 - Die v1-Routen unterliegen der Zulassung wie jede Route. Der Long-Poll liegt mit 25 s unter
-  `REQUEST_BUDGET` (`crates/lifeline-fachmodule/src/zulassung.rs`) und braucht keine Ausnahme.
+  `REQUEST_BUDGET` (`crates/lifeline-einsatz/src/zulassung.rs`) und braucht keine Ausnahme.
 
 ## Richtung herein (Beispiel: generische Alarmmeldung)
 
@@ -382,7 +382,7 @@ Authorization: Machine …
 - `wait` hält den Abruf höchstens 25 s offen, bis etwas Neues da ist. Das ist ein Long-Poll, kein
   dritter Strom.
 - **Begrenzung der wartenden Abrufe:** Jeder wartende Abruf belegt einen Platz der Zulassung
-  (`MAX_GLEICHZEITIGE_REQUESTS`, `crates/lifeline-fachmodule/src/zulassung.rs`).
+  (`MAX_GLEICHZEITIGE_REQUESTS`, `crates/lifeline-einsatz/src/zulassung.rs`).
   - Höchstens 32 Abrufe warten gleichzeitig, je Zugang höchstens einer.
   - Darüber antwortet der Abruf sofort, ohne zu warten, und setzt `Retry-After: 10`. Der Client
     wartet so lange vor dem nächsten Abruf und läuft nicht in seine Drosselung. Schreibanfragen
@@ -453,7 +453,7 @@ GET https://hub.example/api/v1/einwurf/llh_ew_Q2x…/alarmmeldung?ric={RIC}&subr
   - Der Einwurf nimmt Aufrufe nur an, wenn sie verschlüsselt ankommen: direkt mit `--tls` oder
     über `X-Forwarded-Proto: https`. Den Kopf zählt der Server nur, wenn die Gegenstelle in
     `--trusted-proxies` steht, wie bei `PeerIp` (`crates/lifeline-kern/src/extract.rs`, LFH-604). `weitergeleitet_als_https`
-    (`crates/lifeline-fachmodule/src/auth/session.rs`) prüft allein den Kopf und reicht dafür nicht. Sonst antwortet der
+    (`crates/lifeline-einsatz/src/auth/session.rs`) prüft allein den Kopf und reicht dafür nicht. Sonst antwortet der
     Einwurf `403` mit dem Code `tls_required`.
   - Reines HTTP gibt es nur mit einem ausdrücklichen Schalter des Betreibers für ein Tailnet, das
     selbst verschlüsselt. Dann warnt der Admin-Bereich.

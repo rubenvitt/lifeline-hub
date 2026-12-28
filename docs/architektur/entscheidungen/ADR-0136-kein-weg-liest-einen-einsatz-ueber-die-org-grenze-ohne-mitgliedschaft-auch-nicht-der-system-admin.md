@@ -4,10 +4,10 @@ titel: Kein Weg liest einen Einsatz über die Org-Grenze ohne Mitgliedschaft, au
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/auth/mod.rs
-  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
-  - crates/lifeline-fachmodule/src/live/org.rs
+  - crates/lifeline-einsatz/src/auth/mod.rs
+  - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/live/org.rs
 herleitung:
   - docs/superpowers/specs/2026-12-02-d12fcc91-fremdeinsatz-org-grenze-design.md
   - LLH-2353 (Entwurf mit Ruben am 02.12.2026 abgestimmt)
@@ -31,9 +31,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verbiete 'Serverweit' 'crates/lifeline-fachmodule/src/auth/mod.rs' 'crates/lifeline-fachmodule/src/einsatz/repo.rs'
-verbiete 'self\.ist_admin$' 'crates/lifeline-fachmodule/src/live/org.rs'
-verbiete 'if benutzer\.ist_admin\(\) \{' 'crates/lifeline-fachmodule/src/einsatz/berechtigung.rs'
+verbiete 'Serverweit' 'crates/lifeline-einsatz/src/auth/mod.rs' 'crates/lifeline-einsatz/src/einsatz/repo.rs'
+verbiete 'self\.ist_admin$' 'crates/lifeline-einsatz/src/live/org.rs'
+verbiete 'if benutzer\.ist_admin\(\) \{' 'crates/lifeline-einsatz/src/einsatz/berechtigung.rs'
 ```
 
 ## Kontext

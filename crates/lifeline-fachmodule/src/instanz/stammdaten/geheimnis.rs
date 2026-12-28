@@ -106,22 +106,7 @@ pub async fn save_datentraeger_bestaetigt(pool: &SqlitePool, wert: bool) -> Resu
     Ok(())
 }
 
-/// Ob die Org eines Kontos hier ihre Geheimnisse verteilt: diese Instanz ist für sie die
-/// erreichte Seite einer aktiven Kopplung, die Geheimnisse trägt (Spec `passwort-anmeldung`,
-/// design.md D7; LLH-1497: `traegt(Fluss::Geheimnisse)`, eine Direktkopplung vor Ort nie).
-pub async fn is_org_verteilend(pool: &SqlitePool, org_id: i64) -> Result<bool, AppError> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM instanz_kopplung_org o \
-         JOIN instanz_kopplung k ON k.id = o.kopplung_id \
-         WHERE o.org_id = ? AND o.widerrufen_at IS NULL \
-           AND k.richtung = 'wird_gemeldet' AND k.zustand IN ('aktiv', 'angebahnt') \
-           AND k.art = 'standard')",
-    )
-    .bind(org_id)
-    .fetch_one(pool)
-    .await?)
-}
-
+pub use crate::auth::passkey_pflicht::{is_org_verteilend, is_passkey_pflichtig};
 /// Text der Abweisung, wenn ein Admin mit Passkey hier ein Passwort nimmt (D7).
 pub const NUR_PASSKEY: &str = "Admins melden sich hier per Passkey an.";
 
@@ -148,26 +133,6 @@ pub async fn check_passkey_pflicht(
         return Err(AppError::ForbiddenMit(NUR_PASSKEY.into()));
     }
     Ok(())
-}
-
-/// Ob für dieses Konto die Passkey-Pflicht gilt, sobald es einen Passkey hat: ein System-Admin
-/// einer verteilenden Org, oder einer, dessen Hash an einen ELW ging. Auch nach einem Widerruf:
-/// der Hash bleibt dort (die Zeilen gehören danach der Instanz), also bleibt er hier wertlos. Erst
-/// „ELW verloren“ räumt die Lieferspur, weil der gelieferte Hash dann ohnehin nicht mehr gilt.
-pub async fn is_passkey_pflichtig(
-    pool: &SqlitePool,
-    benutzer: &crate::auth::Benutzer,
-) -> Result<bool, AppError> {
-    if benutzer.system_rolle != crate::auth::SystemRolle::Admin {
-        return Ok(false);
-    }
-    let je_geliefert: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM instanz_geheimnis_lieferung WHERE benutzer_id = ?)",
-    )
-    .bind(benutzer.id)
-    .fetch_one(pool)
-    .await?;
-    Ok(je_geliefert || is_org_verteilend(pool, benutzer.org_id).await?)
 }
 
 /// Verschlüsselt an einen Empfänger (`age1pq1…` oder klassisch `age1…`); `None`, wenn der

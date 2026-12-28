@@ -16,7 +16,7 @@
  * ── Was er NICHT sieht ──────────────────────────────────────────────────────────
  * Text ohne Interpolation („alle 6 h“ als Literal), ausgeschriebene Einheiten in festen Sätzen
  * („binnen ${N} Stunden“), Verkettung mit `+`, `${h}:${m}` ohne `padStart`, den Server
- * (`crates/lifeline-fachmodule/src/zeitdarstellung.rs`, gehalten über `dauer.faelle.json`). {@link AUSNAHMEN} nennt jede
+ * (`crates/lifeline-einsatz/src/zeitdarstellung.rs`, gehalten über `dauer.faelle.json`). {@link AUSNAHMEN} nennt jede
  * bewertete Stelle, an der der Treffer keine Dauer für Menschen ist.
  */
 import { describe, expect, it } from 'vitest';

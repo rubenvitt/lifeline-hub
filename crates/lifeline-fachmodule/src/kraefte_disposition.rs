@@ -13,6 +13,9 @@
 //! Einheit-Ansicht); deshalb ist die Regel für schon disponierte und entlassene Kräfte ein
 //! Parameter ([`Regeln`]).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::kraefte_disposition::*;
+
 use crate::einheit::mitglied_repo;
 use crate::error::{AppError, ZeilenArt, ZeilenGrund};
 use crate::fahrzeug::besatzung_repo;
@@ -25,8 +28,6 @@ use sqlx::SqliteConnection;
 /// `frontend/src/api/eingabegrenzen.ts`.
 pub const SAMMEL_MAX: usize = 50;
 
-/// Grund: die ID ist unbekannt oder gehört einer anderen Organisation.
-pub const GRUND_UNBEKANNT: &str = "unbekannt";
 /// Grund: die Stamm-Kraft steht außer Dienst.
 pub const GRUND_AUSSER_DIENST: &str = "außer Dienst";
 /// Grund: die Kraft ist in diesem Einsatz schon aktiv disponiert.
@@ -155,11 +156,6 @@ pub fn check_ids(ids: &[i64]) -> Result<Vec<i64>, AppError> {
     Ok(dedupe(ids, |id| *id))
 }
 
-/// IDs als JSON-Array für `json_each(?)`.
-pub(crate) fn ids_json(ids: &[i64]) -> String {
-    serde_json::to_string(ids).expect("Zahlenliste ist serialisierbar")
-}
-
 /// Mengen-Vorprüfung der Personal-IDs (D2) in **einer** Anweisung über `json_each`: unbekannt oder
 /// fremd, schon disponiert, entlassen (nach [`Regeln`]), außer Dienst. Liefert je abgelehnter ID
 /// einen Grund, in der Reihenfolge der Eingabe; leer = alles disponierbar.
@@ -172,7 +168,7 @@ pub async fn check_personal_tx(
 ) -> Result<Vec<ZeilenGrund>, AppError> {
     // Liest absichtlich auch beendete Zeilen: nur so trennt die Vorprüfung „schon disponiert“
     // (aktive Zeile) von „entlassen“ (beendete Zeile). Ausnahme mit Grund in der ALLOWLIST des
-    // Wächters (`crates/lifeline-fachmodule/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
+    // Wächters (`crates/lifeline-einsatz/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
     let zeilen: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT j.value, \
                 CASE \
@@ -222,7 +218,7 @@ pub async fn check_fahrzeuge_tx(
 ) -> Result<Vec<ZeilenGrund>, AppError> {
     // Liest absichtlich auch beendete Zeilen: nur so trennt die Vorprüfung „schon disponiert“
     // (aktive Zeile) von „entlassen“ (beendete Zeile). Ausnahme mit Grund in der ALLOWLIST des
-    // Wächters (`crates/lifeline-fachmodule/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
+    // Wächters (`crates/lifeline-einsatz/src/entlassung.rs`, `jede_abfrage_der_kraeftetabellen_prueft_den_zustand`).
     let zeilen: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT j.value, \
                 CASE \

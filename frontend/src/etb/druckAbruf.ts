@@ -2,7 +2,7 @@ import { listeEtb, type EtbFilterWerte } from '../api/etb';
 import type { EtbEintragAnzeige } from '../api/types';
 import { serverJetzt } from '../offline/serveruhr';
 
-/** Seitengröße des Vollabrufs = `MAX_LIMIT` der Liste (`crates/lifeline-fachmodule/src/etb/repo.rs`). */
+/** Seitengröße des Vollabrufs = `MAX_LIMIT` der Liste (`crates/lifeline-einsatz/src/etb/repo.rs`). */
 export const DRUCK_SEITE = 500;
 
 interface EtbDruckStand {

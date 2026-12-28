@@ -96,7 +96,7 @@ pub struct AbmeldenBody {
 }
 
 fn ios_push(state: &AppState) -> Result<&IosPush, AppError> {
-    state.live.ios_push().ok_or(AppError::NotFound)
+    crate::ios_push::IosPush::am_live(&state.live).ok_or(AppError::NotFound)
 }
 
 /// Der Hash des Sitzungstokens; `CurrentUser` hat das Cookie schon geprüft.
