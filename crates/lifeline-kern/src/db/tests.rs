@@ -16686,3 +16686,132 @@ async fn migration_0490_uebung() {
         .unwrap();
     assert_eq!(rest, 0, "geht mit dem Einsatz");
 }
+
+/// LLH-2735: @einsatzzeichen 8.0 kennt die technische Kopfmarke nicht mehr. Die Migration schreibt
+/// sie in allen Tabellen mit Zeichenbeschreibung auf die Gliederung um (gleiche Zeichnung), lässt
+/// eine vorhandene Gliederung stehen und alles ohne Kopfmarke unberührt.
+#[tokio::test]
+async fn migration_0491_zeichen_kopfmarke_zu_verband() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 491;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let planung: i64 = sqlx::query_scalar(
+        "INSERT INTO planung (org_id, bezeichnung, von, bis, angelegt_von) \
+             VALUES (1, 'Stadtfest', '2026-11-14 09:00:00', '2026-11-14 23:00:00', ?) \
+             RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let skizze: i64 = sqlx::query_scalar(
+        "INSERT INTO skizze (org_id, name, erstellt_von) VALUES (1, 'Stadtfest', ?) RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let einfach = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"single-vertical-bar"}}"#;
+    let doppelt = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"double-vertical-bar"}}"#;
+    let mit_gliederung = r#"{"v":1,"spec":{"kind":"unit","technicalHeadMark":"double-vertical-bar","unitGrouping":"verband-iii"}}"#;
+    let ohne = r#"{"v":1,"spec":{"kind":"unit","unitGrouping":"verband-i"}}"#;
+    let alt = r#"{"v":1,"alt":{"grundzeichen":"einheit"}}"#;
+    for (i, spec) in [einfach, doppelt, mit_gliederung, ohne, alt]
+        .iter()
+        .enumerate()
+    {
+        sqlx::query(
+            "INSERT INTO freies_zeichen (einsatz_id, lat, lon, zeichen_spec, geaendert_at) \
+             VALUES (?, 51.0, 10.0, ?, '2026-01-01 00:00:00')",
+        )
+        .bind(e)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO planung_zeichen (planung_id, lat, lon, zeichen_spec) VALUES (?, 51.0, 10.0, ?)",
+        )
+        .bind(planung)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO skizze_zeichen (skizze_id, lat, lon, zeichen_spec) VALUES (?, 51.0, 10.0, ?)",
+        )
+        .bind(skizze)
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO zeichen_begriff (org_id, kuerzel, name, zeichen_spec) VALUES (1, ?, 'B', ?)",
+        )
+        .bind(format!("K{i}"))
+        .bind(spec)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    migriere_bis(&pool, VERSION).await;
+
+    let erwartet = [
+        Some("verband-i".to_string()),
+        Some("verband-ii".to_string()),
+        Some("verband-iii".to_string()),
+        Some("verband-i".to_string()),
+        None,
+    ];
+    for tabelle in [
+        "freies_zeichen",
+        "planung_zeichen",
+        "skizze_zeichen",
+        "zeichen_begriff",
+    ] {
+        let zeilen: Vec<(Option<String>, i64)> = sqlx::query_as(&format!(
+            "SELECT json_extract(zeichen_spec, '$.spec.unitGrouping'), \
+                    json_type(zeichen_spec, '$.spec.technicalHeadMark') IS NOT NULL \
+             FROM {tabelle} ORDER BY id"
+        ))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let gliederung: Vec<Option<String>> = zeilen.iter().map(|z| z.0.clone()).collect();
+        assert_eq!(gliederung, erwartet, "{tabelle}: Kopfmarke wird Gliederung");
+        assert!(
+            zeilen.iter().all(|z| z.1 == 0),
+            "{tabelle}: keine Kopfmarke mehr"
+        );
+    }
+    let unberuehrt: Vec<(String, String)> = sqlx::query_as(
+        "SELECT zeichen_spec, geaendert_at FROM freies_zeichen ORDER BY id LIMIT 2 OFFSET 3",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        unberuehrt,
+        vec![
+            (ohne.to_string(), "2026-01-01 00:00:00".to_string()),
+            (alt.to_string(), "2026-01-01 00:00:00".to_string()),
+        ],
+        "ohne Kopfmarke bleibt die Zeile, wie sie ist"
+    );
+    let geaendert: String =
+        sqlx::query_scalar("SELECT geaendert_at FROM freies_zeichen ORDER BY id LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_ne!(
+        geaendert, "2026-01-01 00:00:00",
+        "umgeschriebene Zeile rückt vor"
+    );
+}

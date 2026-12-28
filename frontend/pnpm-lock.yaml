@@ -224,17 +224,17 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@einsatzzeichen/core':
-        specifier: 7.7.0
-        version: 7.7.0
+        specifier: 8.0.0
+        version: 8.0.0
       '@einsatzzeichen/maplibre':
-        specifier: 7.7.0
-        version: 7.7.0
+        specifier: 8.0.0
+        version: 8.0.0
       '@einsatzzeichen/react':
-        specifier: 7.7.0
-        version: 7.7.0(react@19.3.1)
+        specifier: 8.0.0
+        version: 8.0.0(react@19.3.1)
       '@einsatzzeichen/schema':
-        specifier: 7.7.0
-        version: 7.7.0
+        specifier: 8.0.0
+        version: 8.0.0
       '@simplewebauthn/browser':
         specifier: 14.2.0
         version: 14.2.0
@@ -948,19 +948,19 @@ packages:
     peerDependencies:
       react: '>=16.8.0'
 
-  '@einsatzzeichen/core@7.7.0':
-    resolution: {integrity: sha512-FWzYeJ/f5fHpU8UJh40Pungd7KAFuZN8bz+bTHGv0JlFREfobuqXCaFIOAnEwrou9CKTbmDLcLcw4p/1p7LY1Q==}
+  '@einsatzzeichen/core@8.0.0':
+    resolution: {integrity: sha512-npt1BaRXMYz/9jlcWmu6CDAwlEy8JklPtnHghKA3/jCN66cjo9dFzhZjRESFJ6u58Jf2eg5bUSEW1tRNiQmk/g==}
 
-  '@einsatzzeichen/maplibre@7.7.0':
-    resolution: {integrity: sha512-nuAfeRMugsnoAUfQ0f3qQBzbgxk3onB1XHE0A4Jt979PMU0171JBYW8//QIVBDdGAQmkBTq32ricV5DJ6s6dWg==}
+  '@einsatzzeichen/maplibre@8.0.0':
+    resolution: {integrity: sha512-ANRxEzW3YL4BtqWeWpyJpbPRVOFrg6HVMFzEfnPsodHeSnt6qZcPpVtqgUtap85jANBpTXR1jHGotRO6SThIpw==}
 
-  '@einsatzzeichen/react@7.7.0':
-    resolution: {integrity: sha512-VJj2POjDGASM5kX3kp1mgB7stTtyeeO3wKSjw5P2JwzUAg1biPmT97P0r99+dlRjNpOsyuV5lptYSVXiP4Jj7w==}
+  '@einsatzzeichen/react@8.0.0':
+    resolution: {integrity: sha512-SJTEnpuLKpKAtAMpgivANnfivmuLQ3iHmbOhRhwhvhfcF7W4RvKNZP8vUOIwe1cm303gh4uZQuRQH/wpvzeDBg==}
     peerDependencies:
       react: '>=18'
 
-  '@einsatzzeichen/schema@7.7.0':
-    resolution: {integrity: sha512-bvLTI/iFHO2aBuAAidi/NgHxr23FURWvSonvjpp3Im5FuXaFk2o7IK1fudolY8Sq2Fi/OpYt0klwlmTARXP1UQ==}
+  '@einsatzzeichen/schema@8.0.0':
+    resolution: {integrity: sha512-Y4NNabop6ceK+Z/DkmjW8cmgUW8MZubHcWWsJD6cU1x4RGjbWvnWZt45AqKvt0fjhmKLlsGLbCEP12CUm6nODw==}
 
   '@emotion/hash@0.8.0':
     resolution: {integrity: sha512-kBJtf7PH6aWwZ6fka3zQ0p6SBYzx4fl1LoZXE2RrnYST9Xljm7WfKJrU4g/Xr3Beg72MLrp1AWNUmuYJTL7Cow==}
@@ -5011,22 +5011,22 @@ snapshots:
       react: 19.3.1
       tslib: 2.9.1
 
-  '@einsatzzeichen/core@7.7.0':
+  '@einsatzzeichen/core@8.0.0':
     dependencies:
-      '@einsatzzeichen/schema': 7.7.0
+      '@einsatzzeichen/schema': 8.0.0
 
-  '@einsatzzeichen/maplibre@7.7.0':
+  '@einsatzzeichen/maplibre@8.0.0':
     dependencies:
-      '@einsatzzeichen/core': 7.7.0
-      '@einsatzzeichen/schema': 7.7.0
+      '@einsatzzeichen/core': 8.0.0
+      '@einsatzzeichen/schema': 8.0.0
 
-  '@einsatzzeichen/react@7.7.0(react@19.3.1)':
+  '@einsatzzeichen/react@8.0.0(react@19.3.1)':
     dependencies:
-      '@einsatzzeichen/core': 7.7.0
-      '@einsatzzeichen/schema': 7.7.0
+      '@einsatzzeichen/core': 8.0.0
+      '@einsatzzeichen/schema': 8.0.0
       react: 19.3.1
 
-  '@einsatzzeichen/schema@7.7.0': {}
+  '@einsatzzeichen/schema@8.0.0': {}
 
   '@emotion/hash@0.8.0': {}
 
