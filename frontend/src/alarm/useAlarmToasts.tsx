@@ -67,6 +67,11 @@ type Scope = {
 
 export interface AlarmToasts {
   melde: (eintrag: AlarmToastEintrag) => MeldeErgebnis;
+  /**
+   * Zeichnet einen stehenden Eintrag mit späterem Inhalt nach (LLH-2686): Titel und Beschreibung,
+   * ohne Ton und ohne neue OS-Meldung. Steht der Schlüssel nicht (mehr), nichts.
+   */
+  aktualisiere: (eintrag: AlarmToastEintrag) => void;
   /** Nimmt einen Eintrag ohne Quittung weg (ein neuerer Unwetterhinweis ersetzt den älteren). */
   entferne: (schluessel: string) => void;
   /** Das Quittier-Ereignis: Eintrag und OS-Meldung gehen. */
@@ -202,6 +207,17 @@ export function useAlarmToasts(
     [scope, veroeffentlichen, zeigeDesktop],
   );
 
+  const aktualisiere = useCallback(
+    (neu: AlarmToastEintrag) => {
+      const alt = scope.eintraege.get(neu.schluessel);
+      if (!scope.aktiv || !alt) return;
+      const { titel, beschreibung, beschreibungVoll } = neu;
+      scope.eintraege.set(neu.schluessel, { ...alt, titel, beschreibung, beschreibungVoll });
+      veroeffentlichen();
+    },
+    [scope, veroeffentlichen],
+  );
+
   const entferne = useCallback((schluessel: string) => abgang(schluessel, 'weg'), [abgang]);
 
   const entferneBenachrichtigung = useCallback(
@@ -237,7 +253,7 @@ export function useAlarmToasts(
   }, [scope]);
 
   return useMemo(
-    () => ({ melde, entferne, entferneBenachrichtigung, istSichtbar, zeigt }),
-    [entferne, entferneBenachrichtigung, istSichtbar, melde, zeigt],
+    () => ({ melde, aktualisiere, entferne, entferneBenachrichtigung, istSichtbar, zeigt }),
+    [aktualisiere, entferne, entferneBenachrichtigung, istSichtbar, melde, zeigt],
   );
 }

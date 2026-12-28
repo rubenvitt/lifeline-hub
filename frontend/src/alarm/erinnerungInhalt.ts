@@ -20,26 +20,34 @@ export function ladeErinnerungTitel(
   e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
   qc?: QueryClient | null,
 ): Promise<string | null> {
+  const abruf = holeErinnerungTitel(e, qc).catch(() => null);
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<null>((fertig) => {
+    uhr = setTimeout(() => fertig(null), INHALT_FRIST_MS);
+  });
+  return Promise.race([abruf, frist]).finally(() => clearTimeout(uhr));
+}
+
+/**
+ * Der Titel ohne Frist; ein Fehler des Abrufs kommt als Ablehnung, damit der Aufrufer Netz und
+ * Server trennen kann (`hinweisInhalt.ts`, LLH-2686).
+ */
+export async function holeErinnerungTitel(
+  e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
+  qc?: QueryClient | null,
+): Promise<string | null> {
   const einsatzId = e.einsatz_id;
   if (e.art !== 'erinnerung_faellig' || e.bezug_typ !== 'erinnerung' || einsatzId == null) {
-    return Promise.resolve(null);
+    return null;
   }
   const holen = () => listeOffeneErinnerungen(einsatzId);
-  const liste: Promise<Erinnerung[]> = qc
+  const eintraege: Erinnerung[] = await (qc
     ? qc.fetchQuery({
         queryKey: einsatzKeys.erinnerungenPhase(einsatzId, 'offen'),
         queryFn: holen,
         // Eine Liste, die Überblick oder Erinnerungsseite gerade geholt haben, reicht.
         staleTime: 30_000,
       })
-    : holen();
-  const abruf = liste.then(
-    (eintraege) => eintraege.find((x) => x.id === e.bezug_id)?.titel?.trim() || null,
-    () => null,
-  );
-  let uhr: ReturnType<typeof setTimeout> | undefined;
-  const frist = new Promise<null>((fertig) => {
-    uhr = setTimeout(() => fertig(null), INHALT_FRIST_MS);
-  });
-  return Promise.race([abruf, frist]).finally(() => clearTimeout(uhr));
+    : holen());
+  return eintraege.find((x) => x.id === e.bezug_id)?.titel?.trim() || null;
 }
