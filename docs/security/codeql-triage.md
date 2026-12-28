@@ -104,7 +104,19 @@ Es gilt die Begründung des alten Alerts weiter unten, mit demselben Dismissal-G
 | #166 | #71 | `rust/hard-coded-cryptographic-value` | `crates/lifeline-fachmodule/src/adapter/threema/krypto.rs:29` | false positive |
 
 Mit LLH-2699 (28.12.2026) zog ein Teil weiter nach `crates/lifeline-einsatz/`. Die Alerts, die
-CodeQL dafür neu anlegt, gehören nach derselben Regel hierher.
+CodeQL dafür neu anlegt, gehören nach derselben Regel hierher. Am selben Tag nachgetragen; der
+Code ist Zeile für Zeile derselbe wie beim Alert davor, teils eine Zeile höher:
+
+| Neu | Alt | Query | Ort | Grund |
+|---|---|---|---|---|
+| #167 | #137 | `rust/unsafe-deserialization` | `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs:95` | false positive |
+| #168 | #141 | `rust/unsafe-deserialization` | `crates/lifeline-einsatz/src/meldung/mod.rs:257` | false positive |
+| #169 | #142 | `rust/unsafe-deserialization` | `crates/lifeline-einsatz/src/nachforderung/mod.rs:252` | false positive |
+| #170 | #143 | `rust/unsafe-deserialization` | `crates/lifeline-einsatz/src/nachforderung/mod.rs:266` | false positive |
+| #171 | #145 | `rust/insecure-cookie` | `crates/lifeline-einsatz/src/auth/cookie_uebergang.rs:82` | won't fix |
+| #172 | #147 | `rust/insecure-cookie` | `crates/lifeline-einsatz/src/auth/sitzung_cookie.rs:42` | won't fix |
+| #173 | #146 | `rust/insecure-cookie` | `crates/lifeline-einsatz/src/auth/session.rs:61` | won't fix |
+| #174 | #148 | `rust/insecure-cookie` | `crates/lifeline-einsatz/src/auth/session.rs:67` | won't fix |
 
 **Was diesen Eintrag ungültig machen würde:** ein neuer Alert an einer Stelle, deren Code sich
 gegenüber dem alten Alert geändert hat. Dann gilt er als neuer Fund.
