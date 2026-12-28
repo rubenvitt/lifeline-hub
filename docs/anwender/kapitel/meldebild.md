@@ -522,7 +522,10 @@ Freigabe der Ablösung ist der Knopf gesperrt und nennt den Grund.
 ### Rechte
 
 Die Seite „Kräfte“ zeigt die Daten aus den Modulen Einheiten und Personal, soweit diese freigegeben
-sind. Ohne Personal ist die Stärke unbekannt und steht als „—“, ebenso die Besatzung; Namen stehen
+sind. Wer das Modul Einheiten öffnen darf, öffnet auch die Seite „Kräfte“, selbst wenn sie im Einsatz
+ausgeblendet oder für die eigene Rolle nicht freigegeben ist. Ist sie ausgeblendet, führt der Eintrag
+„Einheiten“ der Navigation zu ihr.
+Ohne Personal ist die Stärke unbekannt und steht als „—“, ebenso die Besatzung; Namen stehen
 dann nirgends. Fehlen Personal, Fahrzeuge, Material oder Einsatzabschnitte, nennt die Seite sie,
 etwa „Module Fahrzeuge und Material gesperrt“. Ohne Einheiten steht der Grund auf der Tafel, statt
 eines leeren Einsatzes. Eine Frage, deren Quelle fehlt, nennt den Grund statt einer Zahl. Fehlt
