@@ -108,7 +108,8 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     );
     speichereGedaechtnis(benutzerId, einsatzId, ergebnis.gedaechtnis);
     if (!ergebnis.neu) return;
-    spieleAlarmTon('alarm');
+    // Je Warnung einmal im Arbeitsplatz (LLH-2728).
+    spieleAlarmTon('alarm', `unwetter-${einsatzId}-${paarSchluessel(ergebnis.neu)}`);
     window.dispatchEvent(
       new CustomEvent('lfh:unwetter-alarm', {
         detail: {

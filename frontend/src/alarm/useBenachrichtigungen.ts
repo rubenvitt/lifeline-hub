@@ -26,6 +26,7 @@ import {
   NACHREICHEN_WINDOW_EVENT,
 } from '../live/benachrichtigungListener';
 import { spieleAlarmTon } from './alarmTon';
+import { useMeldeImArbeitsplatz, useQuittungenImArbeitsplatz } from './arbeitsplatzAlarm';
 import {
   BENACHRICHTIGUNG_ARTEN,
   ersatzPfad,
@@ -137,13 +138,17 @@ export function useQuittiereNachNutzer(einsatzId: number | null): (id: number) =
   // Optional wie in `AnhangVorschau`: die Zentrale steht auch ohne Query-Provider (Tests).
   const qc = useContext(QueryClientContext);
   const benutzerId = useAuthOptional()?.benutzer?.id;
+  const melde = useMeldeImArbeitsplatz();
   return useCallback(
-    (id: number) =>
+    (id: number) => {
+      // Die anderen Fenster des Arbeitsplatzes sofort, nicht erst über den Server (LLH-2728).
+      if (!quittiert.has(id)) melde.gesehen(einsatzId, [id]);
       quittiereNachNutzer(
         id,
         einsatzId != null && benutzerId != null ? { benutzerId, einsatzId, qc } : undefined,
-      ),
-    [einsatzId, benutzerId, qc],
+      );
+    },
+    [einsatzId, benutzerId, qc, melde],
   );
 }
 
@@ -314,6 +319,8 @@ export function useBenachrichtigungen(
   // Für Inhalte aus dem Cache (LLH-1737, LLH-1909); optional wie in den Tests.
   const qcRef = useRef<QueryClient | undefined>(undefined);
   qcRef.current = useContext(QueryClientContext);
+  // Gesehen und Gelesen in einem anderen Fenster desselben Arbeitsplatzes (LLH-2728).
+  useQuittungenImArbeitsplatz(einsatzId, toasts, eingang);
 
   useEffect(() => {
     let aktiv = true;
@@ -402,7 +409,12 @@ export function useBenachrichtigungen(
       );
       if (ergebnis === 'inaktiv') return;
       gezeigt.add(id);
-      if (ergebnis === 'neu') spieleAlarmTon(e.stufe === 'alarm' ? 'alarm' : 'dezent');
+      // Je Ruf einmal im Arbeitsplatz (LLH-2728): ein wieder gerufener Alarm klingt wieder.
+      if (ergebnis === 'neu')
+        spieleAlarmTon(
+          e.stufe === 'alarm' ? 'alarm' : 'dezent',
+          `b-${id}-${anzeige.gerufen_at ?? e.gerufen_at ?? ''}`,
+        );
     };
 
     // Ein Abruf zur Zeit; eine Bitte währenddessen holt danach noch einmal.
@@ -444,8 +456,8 @@ export function useBenachrichtigungen(
             offen.map((a) => ladeHinweisInhalt(a, { pfad: a.pfad, qc: qcRef.current })),
           );
           if (!aktiv) return;
-          let ton = false;
-          let eingangNeu = false;
+          const ton: number[] = [];
+          const eingangNeu: number[] = [];
           for (const [i, a] of offen.entries()) {
             // Während der Inhalte kann sie live gekommen oder quittiert worden sein.
             if (!unbekannt(a.id)) continue;
@@ -457,7 +469,7 @@ export function useBenachrichtigungen(
                 konv: konvRef.current,
               });
               if (eingang.melde(e, { ton: false, desktop: false }) !== 'neu') continue;
-              if (!wiederholt) eingangNeu = true;
+              if (!wiederholt) eingangNeu.push(a.id);
               gezeigt.add(a.id);
               continue;
             }
@@ -471,14 +483,16 @@ export function useBenachrichtigungen(
             );
             if (ergebnis === 'inaktiv') return;
             gezeigt.add(a.id);
-            if (ergebnis === 'neu' && !wiederholt) ton = true;
+            if (ergebnis === 'neu' && !wiederholt) ton.push(a.id);
           }
           // Für alles zusammen höchstens EIN dezenter Ton; der Eingang zählt ihn in seine Drossel.
-          if (ton) {
-            spieleAlarmTon('dezent');
+          // Schlüssel aus den Kennungen: Fenster, die zugleich nachreichen (Einsatz folgt,
+          // Neuaufbau), tönen einmal im Arbeitsplatz (LLH-2728).
+          if (ton.length > 0) {
+            spieleAlarmTon('dezent', `n-${ton.join('.')}`);
             merkeEingangTon();
-          } else if (eingangNeu) {
-            eingangTon();
+          } else if (eingangNeu.length > 0) {
+            eingangTon(`n-${eingangNeu.join('.')}`);
           }
         } while (nochmal && aktiv);
       } finally {

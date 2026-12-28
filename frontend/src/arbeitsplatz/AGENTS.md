@@ -20,6 +20,19 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
 - **Licht, Hand und Helligkeit** folgen über das `storage`-Ereignis im `ThemeModeProvider`, nicht
   über diesen Kanal; die Warnsperre bleibt je Fenster.
 - **Entwürfe bleiben am Fenster.** Kein Abgleich halber Eingaben über den Kanal.
+- **Ein Alarm klingt einmal je Arbeitsplatz** (LLH-2728, `alarm/arbeitsplatzAlarm.ts`), in beiden
+  Rahmen: Wer `spieleAlarmTon` für einen Anlass ruft, gibt dessen Schlüssel mit
+  (`b-<id>-<gerufen_at>`, Nachreichen `n-<ids>`, Unwetter `unwetter-<einsatz>-<warnung>`). Je
+  Schlüssel eine Web-Lock-Sperre ohne Warten; das zuletzt bediente Fenster im selben Einsatz fragt
+  zuerst, ein Fenster mit gesperrtem Ton zuletzt. Ohne Schlüssel (Ton prüfen) spielt das Fenster
+  selbst, ohne Web Locks jedes.
+- **Die Alarmzeile des neuen Rahmens steht nur im zuletzt bedienten Fenster** desselben Einsatzes
+  (`useZuletztBedient`); die anderen zeigen die Zahl im Kopf. „Zuletzt bedient“ zählen Fokus,
+  Zeiger und Taste; gleich spät gewinnt die kleinere Fensterkennung.
+- **Gesehen, Quittung und „Eingänge gelesen“ gehen sofort über den Kanal** (`gesehen`, `gelesen`):
+  `useQuittiereNachNutzer` meldet selbst, wer ohne ihn quittiert oder liest (Lesen aller Eingänge),
+  meldet über `useMeldeImArbeitsplatz`. Die Zentrale der anderen Fenster nimmt es in Zone,
+  Eingangsband, offene Alarme und Verlauf, ohne selbst zum Server zu gehen.
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser
   `e2e/arbeitsplatz.spec.ts` mit zwei Seiten in einem Kontext.

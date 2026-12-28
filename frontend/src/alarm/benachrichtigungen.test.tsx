@@ -230,7 +230,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
     expect(within(band()).getByText('Auftrag #12')).toBeInTheDocument();
     // Ein Eingang nimmt keinen Toastplatz (LLH-1143 D7).
     expect(toastZahl()).toBe(0);
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
     expect(Ctor).not.toHaveBeenCalled();
   });
 
@@ -247,7 +247,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
       body: 'Auftrag #12',
       tag: '1-eingang',
     });
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('Alarm, Tab sichtbar: Eintrag in der Alarmzone und Alarmton', async () => {
@@ -259,7 +259,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
 
     await screen.findByText('Auftrag überfällig');
     expect(within(notice('Auftrag überfällig')).getByText('ALARM')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
     expect(Ctor).not.toHaveBeenCalled();
   });
 
@@ -299,7 +299,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
       body: 'Auftrag #7',
       tag: '1-b-41',
     });
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
   });
 
   it('„Öffnen“ springt zum Bezug und quittiert', async () => {
@@ -364,7 +364,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
     live(benachrichtigung(43, 'auftrag_ueberfaellig', 'auftrag', 7));
 
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
   });
 });
 
@@ -395,7 +395,7 @@ describe('Desktop-App: native Meldung (tasks.md 5.2)', () => {
       expect(invoke).toHaveBeenCalledExactlyOnceWith('benachrichtigung_zeigen', NATIVE_MELDUNG),
     );
     expect(Ctor).not.toHaveBeenCalled();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
 
     // Der Klick auf die Meldung holt das Fenster nach vorn (Hülle); die Seite wird sichtbar.
     setzeHidden(false);
@@ -420,7 +420,7 @@ describe('Desktop-App: native Meldung (tasks.md 5.2)', () => {
     live(ueberfaellig);
 
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
     expect(invoke).not.toHaveBeenCalled();
     expect(Ctor).not.toHaveBeenCalled();
   });
@@ -593,7 +593,7 @@ describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
     await quittiereAlarm();
     live(alarm);
     await waitFor(() => expect(toastZahl()).toBe(1));
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
   });
 
   it('nachgereicht: er steht wieder in der Zone, einmal der dezente Ton', async () => {
@@ -604,7 +604,7 @@ describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
     offen.push(alarm);
     act(() => meldeNachreichen());
     await waitFor(() => expect(toastZahl()).toBe(1));
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('ein nachgespieltes altes Ereignis bringt ihn nicht zurück, auch kein zweites', async () => {
@@ -680,7 +680,7 @@ describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
       liste[0] = zweiter;
       live(zweiter);
       await waitFor(() => expect(toastZahl()).toBe(1));
-      expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+      expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
 
       await blendeAlarmAus();
       for (const altes of [alarm, zweiter]) {
@@ -704,7 +704,7 @@ describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
       offen[0] = dritter;
       act(() => meldeNachreichen());
       await waitFor(() => expect(toastZahl()).toBe(1));
-      expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+      expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
     });
 
     it('steht er beim Wiederruf noch da, gilt das Ausblenden beiden Rufen', async () => {
@@ -759,7 +759,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     ).toBeInTheDocument();
     // Der Eingang steht im Band, nicht im Budget; für beide zusammen EIN Ton.
     await waitFor(() => expect(band()).toHaveTextContent('Auftrag #8 · 141407'));
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('eine nachgereichte Sofortmeldung nennt Absender und Wortlaut mit ihrer Uhrzeit (LLH-1052)', async () => {
@@ -775,7 +775,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(
       within(notice('Sofortmeldung · RTW 2')).getByText('Patient übergeben · 141405'),
     ).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('beim Öffnen eines Einsatzes: die offenen erscheinen, nur die dieses Einsatzes', async () => {
@@ -787,7 +787,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(await screen.findByText('Neuer Befehl')).toBeInTheDocument();
     expect(screen.getAllByText('Neuer Befehl')).toHaveLength(1);
     expect(within(band()).getByText('141405')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('ein beim Öffnen nachgespielter Alarm tönt dezent, also ohne Alarmton und Haptik (t39ltxxi)', async () => {
@@ -798,7 +798,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
     await waitFor(() => expect(ton).toHaveBeenCalled());
     // Haptik `warning` gibt allein `spieleAlarmTon('alarm')` (alarmTon.test.ts).
-    expect(ton).not.toHaveBeenCalledWith('alarm');
+    expect(ton.mock.calls.map(([stufe]) => stufe)).not.toContain('alarm');
   });
 
   it('was der Tab schon zeigt, kommt nicht ein zweites Mal und klingt nicht', async () => {

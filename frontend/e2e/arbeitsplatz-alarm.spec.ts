@@ -1,0 +1,161 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+  type Konto,
+} from './rollen-kern';
+
+/**
+ * Alarm einmal je Arbeitsplatz (LLH-2728, Epic LLH-2726 „Mehrere Bildschirme“): zwei Fenster
+ * derselben Anmeldung, ein neuer Alarm. Nur der Browser zeigt zwei Fenster mit echtem Live-Strom,
+ * Web Locks und BroadcastChannel zugleich. Wer den Ton spielt und wo die Alarmzeile steht, prüft
+ * Vitest in `src/alarm/arbeitsplatzAlarm.test.tsx` und `src/arbeitsplatz/arbeitsplatz.test.tsx`.
+ *
+ * Der Ton wird gezählt, nicht gehört: Ein Ersatz für `AudioContext` zählt jeden gestarteten Ton
+ * (Rechteckwelle; der stumme Einstiegstest ist eine Sinuswelle) und steht nie gesperrt.
+ */
+
+declare global {
+  interface Window {
+    __lfhToene?: number[];
+  }
+}
+
+function zaehleToene() {
+  const toene: number[] = [];
+  window.__lfhToene = toene;
+  class ErsatzAudio {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createGain() {
+      return { gain: { setValueAtTime() {} }, connect() {} };
+    }
+    createOscillator() {
+      const osc = {
+        type: 'sine',
+        frequency: { value: 440 },
+        connect() {},
+        start() {
+          if (osc.type === 'square') toene.push(osc.frequency.value);
+        },
+        stop() {},
+      };
+      return osc;
+    }
+  }
+  Object.defineProperty(window, 'AudioContext', { value: ErsatzAudio, configurable: true });
+}
+
+async function addUebung(admin: Page, bezeichnung: string): Promise<string> {
+  const angelegt = await admin.request.post('/api/incidents', {
+    data: { bezeichnung, einsatzart: 'uebung' },
+  });
+  expect(angelegt.ok(), await angelegt.text()).toBe(true);
+  return String(((await angelegt.json()) as { id: number }).id);
+}
+
+async function addS3(admin: Page, einsatzId: string): Promise<Konto> {
+  const konto = await benutzerAnlegen(admin, 'fuehrungspersonal', 'E2E s3');
+  await mitgliedEintragen(admin, einsatzId, konto.id, 'fuehrungspersonal');
+  const stelle = await admin.request.put(`/api/incidents/${einsatzId}/members/${konto.id}`, {
+    data: { einsatz_rolle: 'fuehrungspersonal', fuehrungsfunktion: 's3' },
+  });
+  expect(stelle.ok(), await stelle.text()).toBe(true);
+  const schalter = await admin.request.patch(`/api/users/${konto.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  await benachrichtigungenQuittieren(konto);
+  return konto;
+}
+
+async function reportSofort(admin: Page, einsatzId: string, inhalt: string): Promise<void> {
+  const gemeldet = await admin.request.post(`/api/incidents/${einsatzId}/reports`, {
+    data: {
+      absender: 'UHS Turnhalle',
+      meldeweg: 'funk',
+      inhalt,
+      meldungsart: 'sofortmeldung',
+      ereigniszeit: '2026-10-01 09:30:00',
+    },
+  });
+  expect(gemeldet.ok(), await gemeldet.text()).toBe(true);
+}
+
+/** Ein Fenster des Arbeitsplatzes, mit Live-Strom. */
+async function openFenster(kontext: BrowserContext, einsatzId: string): Promise<Page> {
+  const page = await kontext.newPage();
+  const strom = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/incidents/${einsatzId}/live`) && r.status() === 200,
+  );
+  await page.goto(`/einsaetze/${einsatzId}/auftraege`);
+  await strom;
+  await expect(zeichen(page)).toHaveAccessibleName(/^Alarme, keiner offen/);
+  return page;
+}
+
+const zeichen = (page: Page) =>
+  page.locator('[data-lfh="ll-rahmen-kopf"]').getByRole('button', { name: /^Alarme/ });
+const zeile = (page: Page) => page.locator('.ll-alarmzeile');
+const toene = (page: Page) => page.evaluate(() => window.__lfhToene?.length ?? 0);
+
+test('Zwei Fenster, ein Alarm: ein Ton, eine Alarmzeile; Gesehen gilt in beiden', async ({
+  page: admin,
+  browser,
+}) => {
+  await anmeldenAlsAdmin(admin, { startseite: false });
+  const einsatzId = await addUebung(admin, `E2E Arbeitsplatz Alarm ${Date.now()}`);
+  const konto = await addS3(admin, einsatzId);
+
+  const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await kontext.addInitScript(zaehleToene);
+  const anmeldung = await kontext.newPage();
+  await anmeldenAls(anmeldung, konto.benutzername, konto.passwort, { startseite: false });
+  await anmeldung.close();
+  const links = await openFenster(kontext, einsatzId);
+  const rechts = await openFenster(kontext, einsatzId);
+  // Links zuletzt bedient: dort steht die Zeile.
+  await links.bringToFront();
+  await links.keyboard.press('Shift');
+
+  await reportSofort(admin, einsatzId, 'Turnhalle: Material kritisch');
+
+  await expect(zeichen(links)).toHaveAccessibleName(/^Alarme, 1 offen/);
+  await expect(zeichen(rechts)).toHaveAccessibleName(/^Alarme, 1 offen/);
+  await expect(zeile(links)).toContainText('Material kritisch');
+  // Beide haben den Alarm; einer klingt, einer zeigt die Zeile.
+  await expect.poll(async () => (await toene(links)) + (await toene(rechts))).toBe(1);
+  await expect(zeile(rechts)).toHaveCount(0);
+  // oxlint-disable-next-line lfh/e2e-wartezeit -- geprüft wird, dass kein zweiter Ton nachkommt
+  await rechts.waitForTimeout(1_000);
+  expect((await toene(links)) + (await toene(rechts))).toBe(1);
+
+  // Rechts gesehen (im Blatt): links geht die Zeile.
+  await zeichen(rechts).click();
+  const blatt = rechts.getByRole('complementary', { name: 'Alarme und Eingänge' });
+  await expect(async () => {
+    const gesehen = blatt.getByRole('button', { name: 'Gesehen' });
+    if (await gesehen.count()) await gesehen.click({ timeout: 1_000 });
+    await expect(zeile(links)).toHaveCount(0, { timeout: 1_000 });
+  }).toPass();
+
+  // Das Fenster mit dem Ton geht; der nächste Alarm klingt im verbliebenen.
+  const mitTon = (await toene(links)) === 1 ? links : rechts;
+  const bleibt = mitTon === links ? rechts : links;
+  const vorher = await toene(bleibt);
+  await mitTon.close();
+  await reportSofort(admin, einsatzId, 'Sporthalle: Strom ausgefallen');
+  await expect(zeile(bleibt)).toContainText('Strom ausgefallen');
+  await expect.poll(() => toene(bleibt)).toBe(vorher + 1);
+  await kontext.close();
+});

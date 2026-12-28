@@ -618,7 +618,7 @@ describe('Nach einer neuen Live-Verbindung', () => {
       await vergehe(250);
       expect(ton).not.toHaveBeenCalled();
       await vergehe(300);
-      expect(ton.mock.calls).toEqual([['alarm']]);
+      expect(ton.mock.calls).toEqual([['alarm', expect.any(String)]]);
       expect(screen.getAllByText(/Schweres Gewitter/).length).toBeGreaterThan(0);
       await vergehe(5000);
       expect(count()).toEqual(NUR_WETTER);
