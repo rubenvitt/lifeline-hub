@@ -855,6 +855,37 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(link.querySelector('.ll-punkt-zahl')).toHaveTextContent(gezeigt(-6));
   });
 
+  it('„Aufgenommen in …“ kommt mit dem Verlauf und als Hinweis der Organisation: ein Eingang, nicht zwei', async () => {
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [aufnahme];
+    // Den anderen Einsatz führt nur die Organisation; er steht zuletzt an und zeigt, dass beide da sind.
+    const anderer = benachrichtigung({
+      id: 9,
+      einsatz_id: 8,
+      art: 'einsatz_neu',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 8,
+      titel: 'Neuer Einsatz',
+    });
+    server.use(http.get('/api/notifications', () => HttpResponse.json([aufnahme, anderer])));
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Neuer Einsatz/ });
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    expect(within(b.getByRole('list', { name: 'Neu' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Eingänge, 2 ungelesen' })).toBeInTheDocument();
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+  });
+
   it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
     verlauf = [
       benachrichtigung({
