@@ -1,3 +1,9 @@
+## [1.0.0-alpha.270](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.269...v1.0.0-alpha.270) (2026-12-28)
+
+### Betroffene
+
+- Die Kurzeingabe für Betroffene behält nach der Erfassung der ersten Person zuverlässig den Fokus. Sie wird beim Wechsel von der Startfläche zur Liste nicht mehr neu aufgebaut. Dadurch sprang der Fokus zuvor in manchen Fällen aus dem Eingabefeld, und weitere Personen ließen sich nicht direkt hintereinander erfassen.
+
 ## [1.0.0-alpha.269](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.268...v1.0.0-alpha.269) (2026-12-28)
 
 ### Lagekarte
