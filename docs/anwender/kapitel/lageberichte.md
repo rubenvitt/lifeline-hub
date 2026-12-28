@@ -365,7 +365,8 @@ nächste vor. Ein Mensch löst jeden Versand aus; nichts geht von selbst hinaus.
   möglich“). Führt eine andere Instanz den Einsatz, sendet dieser Rechner nicht
   („Einsatz wird von einer anderen Instanz geführt“).
 - **PDF im Anhang.** Jede Mail trägt den Bericht zusätzlich als PDF (Kopf mit Absender, Zeit,
-  ÜBUNG bei einer Übung, Betreff, Empfänger und Einsatz; jede Anlage auf eigener Seite). Ist das
+  ÜBUNG bei einer Übung, Betreff, Empfänger und Einsatz; der Text gesetzt mit Überschriften, Fett
+  und Listen wie in der App; jede Anlage auf eigener Seite). Ist das
   PDF zu groß oder lässt es sich nicht bauen, geht die Mail ohne PDF hinaus und die Zeile sagt
   „ohne PDF“. Gedruckt wird weiter über „Drucken / als PDF“ im Browser.
 
