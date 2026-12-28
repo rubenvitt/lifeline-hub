@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 export const DICHTE_AUSNAHMEN: Readonly<Record<string, string>> = {
   'geraet/Lagemonitor': 'Großbild: Betrachtungsabstand statt Bedienhand',
   'geraet/lagemonitor': 'Großbild: Betrachtungsabstand statt Bedienhand',
+  'arbeitsplatz/WandPage': 'Wand (LLH-2730): Fläche des Lagemonitors, Betrachtungsabstand',
   'hilfe/Hilfe.css': 'Prosa der Hilfe: Lesetypografie, keine Bedienziele',
   'pages/LoginPage': 'Anmeldeseite: eigene Bühne vor der Dichtewahl',
   'auth/AnmeldeFormular': 'Stufen der Anmeldeseite, auch im Dialog „Sitzung beendet“ (LLH-1770)',

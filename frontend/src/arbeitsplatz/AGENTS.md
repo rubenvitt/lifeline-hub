@@ -47,5 +47,13 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser
   `e2e/arbeitsplatz.spec.ts` mit zwei Seiten in einem Kontext.
+- **Die Wand** (LLH-2730, `WandPage.tsx`, Route `wandPfad`): ein Fenster des Arbeitsplatzes für
+  den Fernseher, ohne Rahmen und ohne Betriebszeile, mit der Fläche des Lagemonitors
+  (`geraet/LagemonitorPage.tsx`, `LagemonitorFlaeche`) aus `situation-monitor`. Sie zeigt nie mehr
+  als der gekoppelte Lagemonitor: Der Server gibt einer Person mit Leserecht auf das Lagebild genau
+  dessen Antwort, Module ohne ihr Leserecht fehlen wie ausgeblendete. Kein Ton (die Zentrale hängt
+  im Einsatzrahmen), bedienbar nur „Vollbild“ und „Wand schließen“. `useEinsatzFolgt` führt sie
+  auf die Wand des neuen Einsatzes; Abmelden in einem anderen Fenster schließt sie. Geöffnet wird
+  sie per `oeffneWand` (Einsatzmenü des neuen Rahmens) als benanntes Fenster.
 - **Desktop-App:** Dass Kanal, Web Locks und `storage` zwischen zwei Fenstern der Tauri-App
   ankommen, ist am Gerät zu prüfen (Probe in LLH-2733).
