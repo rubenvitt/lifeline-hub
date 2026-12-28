@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useOrtWahlFuerAndere } from '../arbeitsplatz/ortWahl';
 import { Alert, App, Breadcrumb, Button, Typography } from 'antd';
 import FensterRahmen from '../components/FensterRahmen';
 import {
@@ -198,6 +199,8 @@ function freigabeStand(f: ModulFreigabe): 'frei' | 'gesperrt' | 'offen' {
 export default function LagekartePage() {
   const { id } = useParams();
   const einsatzId = Number(id);
+  // Ein Ortsfeld in einem anderen Fenster wartet auf einen Tipp in diese Karte (LLH-2729).
+  const ortNebenan = useOrtWahlFuerAndere(einsatzId);
   const sprungGesperrt = useSprungSperre(einsatzId);
   const { message } = App.useApp();
   const { effektiv } = useThemeMode();
@@ -609,7 +612,7 @@ export default function LagekartePage() {
     setZoneAuswahl,
     setFachebeneAuswahl,
     setFlyToZiel,
-    onKarteKlick,
+    onKarteKlick: onKarteKlickImModus,
     onMarkerWaehlen,
     loescheVerortung,
     aendereSymbol,
@@ -1690,6 +1693,7 @@ export default function LagekartePage() {
   // offen wie ein Leistenmodus, sonst hinge sie an der Auswahl, und die fehlt, solange die Liste
   // nach dem Speichern nachlädt (oder dabei scheitert).
   const leistenModusAktiv =
+    ortNebenan.aktiv ||
     platzierungZiel != null ||
     bildPlatzierenId != null ||
     zeichenPlatzieren != null ||
@@ -1855,6 +1859,11 @@ export default function LagekartePage() {
 
   const ohneSerie =
     zeichneAbschnittId != null || zoneEntwurf?.bezirk != null || kreisBearbeitung != null;
+  // Wartet ein Ortsfeld nebenan, gehört der Tipp ihm; sonst dem laufenden Kartenmodus.
+  const onKarteKlick = (lngLat: { lng: number; lat: number }) => {
+    if (ortNebenan.aktiv) ortNebenan.waehle({ lat: lngLat.lat, lon: lngLat.lng });
+    else onKarteKlickImModus(lngLat);
+  };
   const platzierBild =
     bildPlatzierenId != null ? bilder.find((b) => b.id === bildPlatzierenId) : undefined;
   // Rückmeldung nach dem Verorten (LLH-1125): unter `lg` im Fuß-Band, ab `lg` im Modus-Band der Leiste.
@@ -1886,32 +1895,35 @@ export default function LagekartePage() {
           onBleiben: onVerortetSchliessen,
         }
       : null);
-  const platzierModus: PlatzierModus | null = platzierungZiel
-    ? {
-        art: 'platzieren',
-        objekt: platzierObjekt(platzierungZiel, nichtVerortetAlle),
-        onAbbrechen: onPlatzierenAbbrechen,
-      }
-    : zeichenPlatzieren
+  // Die Ortwahl für ein anderes Fenster geht vor: sie endet mit dem nächsten Tipp (LLH-2729).
+  const platzierModus: PlatzierModus | null = ortNebenan.aktiv
+    ? { art: 'ort', onAbbrechen: ortNebenan.abbrechen }
+    : platzierungZiel
       ? {
-          art: 'zeichen',
-          name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec, orgWortkatalog))
-            .name,
-          anzahl: zeichenSerieAnzahl,
-          onFertig: onZeichenPlatzierenFertig,
-          escBeendet: true,
+          art: 'platzieren',
+          objekt: platzierObjekt(platzierungZiel, nichtVerortetAlle),
+          onAbbrechen: onPlatzierenAbbrechen,
         }
-      : bildPlatzierenId != null
+      : zeichenPlatzieren
         ? {
-            art: 'bild',
-            name: platzierBild?.name ?? 'Bild',
-            griffModus,
-            onGriffModus: setGriffModus,
-            onFertig: onBildPlatzierenFertig,
+            art: 'zeichen',
+            name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec, orgWortkatalog))
+              .name,
+            anzahl: zeichenSerieAnzahl,
+            onFertig: onZeichenPlatzierenFertig,
+            escBeendet: true,
           }
-        : verortetMeldung
-          ? { art: 'verortet', meldung: verortetMeldung }
-          : null;
+        : bildPlatzierenId != null
+          ? {
+              art: 'bild',
+              name: platzierBild?.name ?? 'Bild',
+              griffModus,
+              onGriffModus: setGriffModus,
+              onFertig: onBildPlatzierenFertig,
+            }
+          : verortetMeldung
+            ? { art: 'verortet', meldung: verortetMeldung }
+            : null;
 
   // Kein Hook: hier steht die Seite nach der frühen Rückgabe beim Laden. `stempelZeiger` merkt sich
   // den Wert je Zeichen und Theme.
@@ -1957,11 +1969,13 @@ export default function LagekartePage() {
       // `lagekarte.css`). Bild einpassen zieht an Griffen und behält deren Zeiger.
       // Der Stempel trägt sein Zeichen halbdurchsichtig am Zeiger (LLH-2575).
       className={
-        zeichenPlatzieren != null
-          ? 'lfh-karte-setzen lfh-karte-stempel'
-          : platzierungZiel != null
-            ? 'lfh-karte-setzen'
-            : undefined
+        ortNebenan.aktiv
+          ? 'lfh-karte-setzen'
+          : zeichenPlatzieren != null
+            ? 'lfh-karte-setzen lfh-karte-stempel'
+            : platzierungZiel != null
+              ? 'lfh-karte-setzen'
+              : undefined
       }
       style={{
         flex: 1,
@@ -1981,6 +1995,12 @@ export default function LagekartePage() {
         // Ein Marker-Klick während eines exklusiven Modus öffnet kein Panel. Nur der Kartenpfad ist
         // gegatet, die Leisten-Selektion bleibt frei.
         onMarkerKlick={(schluessel) => {
+          // Beim Ort für das andere Fenster gilt ein Tipp auf einen Marker als sein Ort.
+          if (ortNebenan.aktiv) {
+            const m = kartenMarker.find((x) => x.schluessel === schluessel);
+            if (m) ortNebenan.waehle({ lat: m.lat, lon: m.lon });
+            return;
+          }
           if (!exklusiverModusAktiv) waehleObjekt(schluessel);
         }}
         flyToZiel={flyToZiel}
@@ -1990,7 +2010,7 @@ export default function LagekartePage() {
         flaechen={kartenFlaechenImFokus}
         zeichnen={zeichneAbschnittId != null}
         onFlaecheGezeichnet={onFlaecheGezeichnet}
-        onFlaecheKlick={onFlaecheKlick}
+        onFlaecheKlick={ortNebenan.aktiv ? undefined : onFlaecheKlick}
         zonen={zonenKarte}
         // Der Kreis kommt ohne terra-draw aus: eigene Vorschau und Griff (LLH-1043, D6).
         zoneZeichnen={zoneEntwurf && zoneEntwurf.modus !== 'kreis' ? zoneEntwurf.modus : null}
@@ -2012,8 +2032,9 @@ export default function LagekartePage() {
         }
         onBearbeitung={onBearbeitung}
         zoneZeichnenNonce={zoneZeichnenNonce}
-        onZoneKlick={onZoneKlick}
-        flaechenwahl={!exklusiverModusAktiv}
+        onZoneKlick={ortNebenan.aktiv ? undefined : onZoneKlick}
+        // Beim Ort für das andere Fenster öffnet ein Tipp auf eine Fläche kein Panel: er ist der Ort.
+        flaechenwahl={!exklusiverModusAktiv && !ortNebenan.aktiv}
         onZoneGezeichnet={onZoneGezeichnet}
         onZeichnenStandAenderung={setZeichenStand}
         messen={messForm}
@@ -2027,9 +2048,9 @@ export default function LagekartePage() {
           braucheViewportBbox(fachebenenWirksam) ? (b) => setViewportBbox(rasterBbox(b)) : undefined
         }
         onZoomAenderung={setKartenZoom}
-        onFachebeneKlick={onFachebeneKlick}
+        onFachebeneKlick={ortNebenan.aktiv ? undefined : onFachebeneKlick}
         fremdebenen={fremd.aktive}
-        onFremdebeneKlick={onFremdebeneKlick}
+        onFremdebeneKlick={ortNebenan.aktiv ? undefined : onFremdebeneKlick}
         bilder={bildOverlays}
         platzierBild={aktivesPlatzierBild}
         onPlatzierGeometrie={onPlatzierGeometrie}

@@ -72,10 +72,10 @@ const einzeilig = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'n
 const tasteQuadrat = { ...tasteStil, minWidth: 18, justifyContent: 'center' } as const;
 
 /**
- * Das Kürzel „neuer Tab“ als Marke, in derselben Schreibweise wie das Speichern-Kürzel in
- * `TASTATUR_AKTIONEN`.
+ * Das Kürzel „anderes Fenster“ (LLH-2729, vorher „neuer Tab“) als Marke, in derselben Schreibweise
+ * wie das Speichern-Kürzel in `TASTATUR_AKTIONEN`.
  */
-function neuerTabKuerzel(userAgent: string): string {
+function anderesFensterKuerzel(userAgent: string): string {
   return istApplePlattform(userAgent) ? '⌘ ↵' : 'Strg ↵';
 }
 
@@ -83,7 +83,7 @@ function neuerTabKuerzel(userAgent: string): string {
  * Strg/⌘+↵. Beide Modifier gelten auf JEDER Plattform, wie beim Speichern-Kürzel. Shift/Alt
  * bleiben ausgenommen, ⇧↵ ist bewusst frei.
  */
-function istNeuerTabTaste(e: {
+function istAnderesFensterTaste(e: {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -342,13 +342,13 @@ export function CommandPalette({
   }
 
   /**
-   * Strg/⌘+↵ und Strg/⌘+Klick: NUR eine Zeile mit `ziel` bekommt `'neuerTab'`. Ohne Ziel
+   * Strg/⌘+↵ und Strg/⌘+Klick: NUR eine Zeile mit `ziel` bekommt `'anderesFenster'`. Ohne Ziel
    * geschieht nichts, kein Rückfall auf ↵ (auf „Speichern“ hieße das speichern).
    */
-  function oeffneImNeuenTab(b: Befehl | undefined) {
+  function oeffneImAnderenFenster(b: Befehl | undefined) {
     if (!b?.ziel) return;
     schliesse();
-    b.ausfuehren('neuerTab');
+    b.ausfuehren('anderesFenster');
   }
 
   /**
@@ -398,11 +398,11 @@ export function CommandPalette({
     // Strg/⌘+↵ gehört der Palette. Ohne Ziel geschieht NICHTS, und das braucht kein
     // `preventDefault`: der globale Dispatcher schluckt Mutationstasten bei offener Palette selbst
     // (`CommandPaletteProvider`).
-    if (istNeuerTabTaste(e)) {
+    if (istAnderesFensterTaste(e)) {
       const b = vorschau ?? flach[aktiv];
       if (b?.ziel) {
         e.preventDefault();
-        oeffneImNeuenTab(b);
+        oeffneImAnderenFenster(b);
       }
       return;
     }
@@ -486,7 +486,9 @@ export function CommandPalette({
         // Kontext und Nebenzeile BESCHREIBEN, sie benennen nicht (Begründung an `Befehl.kontext`).
         aria-describedby={beschreibtVon}
         onMouseMove={(e: MouseEvent) => aufZeiger(e, b)}
-        onClick={(e: MouseEvent) => (e.ctrlKey || e.metaKey ? oeffneImNeuenTab(b) : fuehreAus(b))}
+        onClick={(e: MouseEvent) =>
+          e.ctrlKey || e.metaKey ? oeffneImAnderenFenster(b) : fuehreAus(b)
+        }
         style={{
           ...palettenZeilenStil(token),
           // Aktive Zeile: Fläche `flaeche3` plus 2-px-Marke in `bedien` links (wie das Modulpanel).
@@ -836,7 +838,7 @@ export function CommandPalette({
          * (LFH-982, `command-palette/AGENTS.md`, „Zeigerart“).
          *
          * Feiner Zeiger: Enter, die drei Präfixe aus `PALETTE_MODI` (eine Quelle); ⇧↵ ist frei:
-         * Strg/⌘+↵ öffnet im neuen Tab, → zeigt die Vorschau. In der Vorschau stehen die drei
+         * Strg/⌘+↵ öffnet im anderen Fenster (LLH-2729), → zeigt die Vorschau. In der Vorschau stehen die drei
          * gültigen Wege. Grober Zeiger: keine Taste; in der Liste die Präfixe als Chips, in der
          * Vorschau „Öffnen“ (der Tippweg für ↵; zurück führt „Zurück“ im Vorschaukopf).
          *
@@ -913,8 +915,8 @@ export function CommandPalette({
               öffnen
             </span>
             <span style={hinweisStil}>
-              <Tastenkuerzel style={tasteStil}>{neuerTabKuerzel(userAgent)}</Tastenkuerzel>
-              neuer Tab
+              <Tastenkuerzel style={tasteStil}>{anderesFensterKuerzel(userAgent)}</Tastenkuerzel>
+              anderes Fenster
             </span>
             {vorschau ? (
               <span style={hinweisStil}>

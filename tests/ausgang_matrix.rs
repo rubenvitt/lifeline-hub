@@ -365,7 +365,7 @@ impl Welt {
         .bind(STELLE)
         .bind(adresse)
         .bind("Lagebericht Nr. 1 – Hochwasser Süd – Stand 021000jun26")
-        .bind("Pegel steigt\n\n-- \nHochwasser Süd\nErika Muster (S3)\n")
+        .bind("## Lage\nPegel **steigt**\n\n-- \nHochwasser Süd\nErika Muster (S3)\n")
         .bind(lifeline_hub::zeit::formatiere_utc(ab))
         .bind(self.benutzer_id)
         .bind(lifeline_hub::zeit::formatiere_utc(ab))
@@ -462,7 +462,7 @@ async fn alias_wird_aufgeloest_und_text_mit_txn_0_gesendet() {
     let body = inhalt["body"].as_str().unwrap();
     assert!(
         body.starts_with(
-            "**Lagebericht Nr. 1 – Hochwasser Süd – Stand 021000jun26**\n\nPegel steigt"
+            "Lagebericht Nr. 1 – Hochwasser Süd – Stand 021000jun26\n\nLage\n\nPegel steigt"
         ),
         "{body}"
     );
@@ -473,6 +473,11 @@ async fn alias_wird_aufgeloest_und_text_mit_txn_0_gesendet() {
     assert_eq!(inhalt["format"], "org.matrix.custom.html");
     let html = inhalt["formatted_body"].as_str().unwrap();
     assert!(html.contains("<strong>Lagebericht Nr. 1"), "{html}");
+    // Der Lagebericht ist Markdown: Überschrift und Fett, keine Markdown-Zeichen (LLH-2665).
+    assert!(html.contains("<h2>Lage</h2>"), "{html}");
+    assert!(html.contains("Pegel <strong>steigt</strong>"), "{html}");
+    assert!(!html.contains("##") && !html.contains("**"), "{html}");
+    assert!(!body.contains("##") && !body.contains("**"), "{body}");
     // Die Zeilen des Fußes bleiben getrennt.
     assert!(html.contains("Hochwasser Süd<br"), "{html}");
     assert_eq!(

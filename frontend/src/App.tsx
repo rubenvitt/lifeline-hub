@@ -1,6 +1,6 @@
 import { createRoutesFromElements, Navigate, Outlet, Route } from 'react-router';
 import { Fragment, lazy, Suspense } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import RequireAuth from './routes/RequireAuth';
 import { useSitzungsWache } from './auth/useSitzungsWache';
 import BenutzerKonfliktDialog from './auth/BenutzerKonfliktDialog';
@@ -180,6 +180,7 @@ import { abgleichFuer, useOfflineSync } from './offline/useOfflineSync';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ArbeitsplatzProvider } from './arbeitsplatz/ArbeitsplatzProvider';
 import { useEinsatzFolgt } from './arbeitsplatz/useEinsatzFolgt';
+import { useFensterAuftraege } from './arbeitsplatz/fensterZiele';
 import { useTonImArbeitsplatz } from './alarm/arbeitsplatzAlarm';
 import { CommandPaletteProvider } from './command-palette/CommandPaletteProvider';
 import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
@@ -319,28 +320,38 @@ function BetriebsLayout() {
 function App() {
   return (
     <AuthProvider>
-      {/* Über der Palette, damit sie „Hilfe zu dieser Seite“ anbietet (LLH-1824). */}
-      <HilfeSeitenleisteProvider>
-        {/* Über der Palette, damit sie „Rundgang“ anbietet (LLH-1990). */}
-        <RundgangProvider>
-          <CommandPaletteProvider>
-            <SitzungsLayout />
-          </CommandPaletteProvider>
-        </RundgangProvider>
-      </HilfeSeitenleisteProvider>
+      {/* Über der Palette, damit ihr Strg/⌘+↵ das andere Fenster kennt (LLH-2729). */}
+      <Arbeitsplatz>
+        {/* Über der Palette, damit sie „Hilfe zu dieser Seite“ anbietet (LLH-1824). */}
+        <HilfeSeitenleisteProvider>
+          {/* Über der Palette, damit sie „Rundgang“ anbietet (LLH-1990). */}
+          <RundgangProvider>
+            <CommandPaletteProvider>
+              <SitzungsLayout />
+            </CommandPaletteProvider>
+          </RundgangProvider>
+        </HilfeSeitenleisteProvider>
+      </Arbeitsplatz>
     </AuthProvider>
   );
 }
 
+/**
+ * Arbeitsplatz (LLH-2727): Fenster derselben persönlichen Anmeldung kennen sich. Ein gekoppeltes
+ * Gerät und ein Tab im Benutzerkonflikt bleiben ein Fenster für sich.
+ */
+function Arbeitsplatz({ children }: { children: ReactNode }) {
+  const { benutzer, geraet, konflikt } = useAuth();
+  const benutzerId = benutzer && !geraet && !konflikt ? benutzer.id : null;
+  return <ArbeitsplatzProvider benutzerId={benutzerId}>{children}</ArbeitsplatzProvider>;
+}
+
 function SitzungsLayout() {
   useSitzungsWache();
-  const { benutzer, geraet, konflikt } = useAuth();
-  // Arbeitsplatz (LLH-2727): Fenster derselben persönlichen Anmeldung kennen sich. Ein gekoppeltes
-  // Gerät und ein Tab im Benutzerkonflikt bleiben ein Fenster für sich.
-  const arbeitsplatzBenutzer = benutzer && !geraet && !konflikt ? benutzer.id : null;
   return (
-    <ArbeitsplatzProvider benutzerId={arbeitsplatzBenutzer}>
+    <>
       <EinsatzFolgt />
+      <FensterAuftraege />
       <Outlet />
       {/* Benutzerwechsel in einem anderen Tab (LFH-387) — neben der Wache, über jeder Route. */}
       <BenutzerKonfliktDialog />
@@ -348,7 +359,7 @@ function SitzungsLayout() {
       <SitzungBeendetDialog />
       {/* Vor der Höchstdauer (LLH-2322): Hinweis und Erneuern über der sichtbaren Seite. */}
       <SitzungErneuernDialog />
-    </ArbeitsplatzProvider>
+    </>
   );
 }
 
@@ -357,6 +368,12 @@ function SitzungsLayout() {
 function EinsatzFolgt() {
   useEinsatzFolgt();
   useTonImArbeitsplatz();
+  return null;
+}
+
+/** Zeigen und Öffnen im anderen Fenster (LLH-2729); wie `EinsatzFolgt` ein Bauteil für sich. */
+function FensterAuftraege() {
+  useFensterAuftraege();
   return null;
 }
 
