@@ -1725,7 +1725,9 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   `alarm::reconcile_tx` ihre offenen Alarmzeilen um, mit „Gesehen“ und ohne Ereignis; laufen am
   Zeitpunkt noch andere Schichten, bekommt sie eine Kopie. Ein Weg, der `faellig_laut_plan` bei
   gleicher Fälligkeit kippt, setzt keine Fristen neu (sonst riefe die ausgelöste noch einmal),
-  sondern ruft `fristen::folge_bezug_tx`.
+  sondern ruft `fristen::folge_bezug_tx`. Nur dieser Weg meldet eine Fälligkeit nach, die laut Plan
+  stumm ausgelöst hat (`alarm::reconcile_nach_bezugswechsel_tx`); eine Rücknahme öffnet die alte
+  Frist samt Auslösung, ohne sie zu wiederholen.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm

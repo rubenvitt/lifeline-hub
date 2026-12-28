@@ -169,14 +169,8 @@ pub(super) async fn folge_bezug_tx(
     id: i64,
     jetzt: &str,
 ) -> Result<(), AppError> {
-    crate::benachrichtigung::alarm::reconcile_tx(
-        conn,
-        einsatz_id,
-        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
-        id,
-        jetzt,
-    )
-    .await
+    crate::benachrichtigung::alarm::reconcile_nach_bezugswechsel_tx(conn, einsatz_id, id, jetzt)
+        .await
 }
 
 /// Wie der Takt einer Schicht im ETB heißt: bei Wechselzeiten aus der Einsatzvorgabe deren

@@ -147,11 +147,43 @@ pub async fn reconcile_tx(
     bezug_id: i64,
     jetzt: &str,
 ) -> Result<(), AppError> {
+    reconcile_mit_tx(conn, einsatz_id, typ, bezug_id, jetzt, false).await
+}
+
+/// [`reconcile_tx`] für eine Schicht, die bei gleicher Fälligkeit zwischen „laut Plan“ und eigener
+/// Frist gekippt ist (LLH-2671): Bekam sie laut Plan keinen Alarm, meldet ihre Fälligkeit einmal
+/// nach. Nur dieser Weg darf das; eine Rücknahme öffnet die alte Frist samt Auslösung, ohne sie zu
+/// wiederholen, auch wenn deren Auslösung niemanden erreichte.
+pub async fn reconcile_nach_bezugswechsel_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    reconcile_mit_tx(
+        conn,
+        einsatz_id,
+        UebernahmeBezugTyp::Abloesung,
+        bezug_id,
+        jetzt,
+        true,
+    )
+    .await
+}
+
+async fn reconcile_mit_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    typ: UebernahmeBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+    nachmelden: bool,
+) -> Result<(), AppError> {
     // Alarme von davor gehören nicht zu dieser Sache.
     let mut seit = Some(String::new());
     if typ == UebernahmeBezugTyp::Abloesung {
         // Vor dem Abgleich der gebündelten: der folgt dem Bezug, den die Schicht jetzt hat.
-        follow_bezug_tx(conn, einsatz_id, bezug_id, jetzt).await?;
+        follow_bezug_tx(conn, einsatz_id, bezug_id, jetzt, nachmelden).await?;
         // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
         reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
         seit = crate::abloesung::repo::load_alarm_seit_tx(conn, bezug_id).await?;
@@ -197,13 +229,15 @@ pub async fn reconcile_tx(
 /// Die Zeilen wandern mit „Gesehen“ und letztem Ruf; es entsteht kein Ereignis, also ruft nichts.
 /// Laut Plan gehen die eigenen an den Zeitpunkt. Mit eigener Frist kommen die des Zeitpunkts an die
 /// Schicht, als Kopie, solange dort noch andere Schichten laut Plan laufen. Gab es laut Plan keinen,
-/// weil nach der Vorwarnung die Fälligkeit schwieg, löst sie einmal nach (Ruben 28.12.). Doppelte
+/// weil nach der Vorwarnung die Fälligkeit schwieg, löst sie einmal nach (Ruben 28.12.), aber nur
+/// mit `nachmelden`, also nach einem echten Wechsel ([`reconcile_nach_bezugswechsel_tx`]). Doppelte
 /// Zeilen eines Empfängers räumt [`one_per_empfaenger_tx`] nach dem Abgleich ab.
 async fn follow_bezug_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     id: i64,
     jetzt: &str,
+    nachmelden: bool,
 ) -> Result<(), AppError> {
     let Some(stand) = crate::abloesung::repo::load_alarm_stand_tx(conn, id, jetzt).await? else {
         return Ok(());
@@ -251,7 +285,7 @@ async fn follow_bezug_tx(
     .fetch_all(&mut *conn)
     .await?;
     if minuten.is_empty() {
-        if stand.ausgeloest {
+        if nachmelden && stand.ausgeloest {
             crate::abloesung::repo::melde_faelligkeit_neu_tx(conn, id).await?;
         }
         return Ok(());
