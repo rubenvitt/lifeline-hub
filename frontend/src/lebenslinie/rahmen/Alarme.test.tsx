@@ -886,6 +886,42 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
   });
 
+  it('„Eingänge gelesen“ quittiert „Aufgenommen in …“ einzeln, sonst steht es in anderen Fenstern weiter', async () => {
+    // „Alle gelesen“ meldet der Server mit einem Ereignis nur für den jüngsten Eingang (id 5). Die
+    // Alarmzone eines anderen Fensters nimmt einen Hinweis der Organisation nur einzeln weg.
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [
+      aufnahme,
+      benachrichtigung({ id: 5, stufe: 'hinweis', bezug_id: 10, titel: 'Neuer Auftrag' }),
+    ];
+    const anfragen: string[] = [];
+    server.use(
+      http.get('/api/notifications', () => HttpResponse.json([aufnahme])),
+      http.post('/api/notifications/:id/acknowledge', ({ params }) => {
+        anfragen.push(`einzeln ${params.id}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post('/api/incidents/7/notifications/read', () => {
+        anfragen.push('alle');
+        verlauf = verlauf.map((n) => ({ ...n, quittiert_at: zeit(0) }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    await waitFor(() => expect(anfragen).toEqual(['einzeln 3', 'alle']));
+  });
+
   it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
     verlauf = [
       benachrichtigung({
