@@ -280,10 +280,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Stelle (`aria-invalid` oder `data-fehler`); „Ansehen“ geht sie der Reihe nach durch, dann den Satz,
   zuletzt die Folgen, und öffnet Klappen.
 - **Die Bildschirmtastatur verkleinert am Handy den Platz, nicht die Seite** (`rahmen/usePlatzTastatur.ts`):
-  Er endet über ihr, mit Feld, Grund und Haupttaste. Größer wird der Versatz nur, solange ein Textfeld
-  den Fokus hat, kleiner immer, sonst rückte die Taste unter dem Finger weg. `data-tastatur` lässt die Lage
-  im Kopf der Akte weichen, mit dem Wert `eng` (unter 380 px: quer, oder mit Handschuh und Alarm) ihren
-  ganzen Kopf. Am Tablet gilt das nicht.
+  Er endet über ihr, mit Feld, Grund und Haupttaste. iOS legt sie darüber, dann rückt der Platz um einen
+  Versatz; verkleinert das System das Fenster selbst (Android), ist er von sich aus kürzer. Beides gilt
+  gleich und beginnt nur mit dem Fokus in einem Textfeld: Ein niedriges Fenster allein ändert nichts.
+  Größer wird der Versatz nur, solange ein Textfeld den Fokus hat, kleiner immer, sonst rückte die Taste
+  unter dem Finger weg. `data-tastatur` lässt die Lage im Kopf der Akte weichen, mit dem Wert `eng` (unter
+  380 px sichtbarer Höhe: quer, oder mit Handschuh und Alarm) ihren ganzen Kopf. Ins Bild geholt wird das
+  Feld nur, wenn es wechselt oder die Höhe der Tastatur, nie, weil jemand rollt. Am Tablet gilt das nicht.
 - **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
   Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das

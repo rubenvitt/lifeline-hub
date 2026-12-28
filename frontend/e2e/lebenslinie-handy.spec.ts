@@ -374,6 +374,46 @@ const showTastatur = (page: Page, hoehe: number) =>
     vv.dispatchEvent(new Event('resize'));
   }, hoehe);
 
+// Hier verkleinert das System das Fenster selbst (Android): Es deckt nichts ab, der Platz ist kürzer.
+for (const s of [schirm(360, 640, 'hand'), schirm(390, 844, 'handschuh', 'nacht')])
+  test(`Wird das Fenster beim Tippen niedrig, weicht der Kopf der Akte, sonst nicht: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s, `?rueckmeldung=${trupp}`);
+    const akte = akteVon(page);
+    const zurueck = akte.getByRole('button', { name: 'zurück' });
+    const zeit = akte.getByRole('textbox', { name: 'Zeit' });
+    const inhalt = akte.locator('.ll-akte-inhalt');
+    const setHoehe = (height: number) => page.setViewportSize({ width: s.breite, height });
+    const niedrig = s.hand === 'hand' ? 340 : 400;
+    await expect(hauptVon(page)).toBeVisible();
+
+    // Ohne Fokus im Feld ist es nur ein niedriges Fenster.
+    await setHoehe(niedrig);
+    await expect.poll(() => page.evaluate(() => innerHeight)).toBe(niedrig);
+    await expect(zurueck).toBeVisible();
+    await setHoehe(s.hoehe);
+
+    await akte.getByRole('textbox', { name: 'Wortlaut' }).fill('Lage ruhig');
+    await zeit.fill('abc');
+    await setHoehe(niedrig);
+    await expect(zurueck).toBeHidden();
+    await hauptVon(page).click();
+    const grund = akte.getByRole('alert').filter({ hasText: 'Zeit nicht lesbar' });
+    await expect(zeit).toBeFocused();
+    for (const ziel of [zeit, grund])
+      await expect
+        .poll(async () => {
+          const [k, platz] = [await kasten(ziel), await kasten(inhalt)];
+          return k.y >= platz.y - 1 && k.unten <= platz.unten + 1;
+        })
+        .toBe(true);
+    await expectEndgueltig(page);
+
+    await setHoehe(s.hoehe);
+    await expect(zurueck).toBeVisible();
+  });
+
 const mockAlarm = (page: Page) =>
   page.route(`**/api/incidents/${einsatz}/alarms`, (route) =>
     route.fulfill({
