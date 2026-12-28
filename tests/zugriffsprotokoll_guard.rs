@@ -10,7 +10,7 @@
 //!
 //! Parst Quelltext zeilenweise, bewusst ohne `regex`-Dependency, wie `anmelde_audit_guard.rs`.
 //! Kommentarzeilen zählen nicht; ab `#[cfg(test)]` endet der Produktionscode einer Datei, und eine
-//! `tests.rs` zählt gar nicht.
+//! `tests.rs` oder `*_tests.rs` zählt gar nicht.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -209,7 +209,9 @@ fn sammle_rs(verzeichnis: &Path, ziel: &mut Vec<PathBuf>) {
         if pfad.is_dir() {
             sammle_rs(&pfad, ziel);
         } else if pfad.extension().is_some_and(|e| e == "rs")
-            && pfad.file_stem().is_none_or(|s| s != "tests")
+            && pfad
+                .file_stem()
+                .is_none_or(|s| s != "tests" && !s.to_string_lossy().ends_with("_tests"))
         {
             ziel.push(pfad);
         }

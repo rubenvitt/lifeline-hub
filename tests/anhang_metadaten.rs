@@ -688,12 +688,14 @@ fn rs_dateien(verzeichnis: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) 
 }
 
 /// Erlaubte Stellen für `laden_bytes`: die Definition samt Tests (`anhang/repo.rs`), der eine
-/// Aufrufer (`routen_support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo.
+/// Aufrufer (`routen_support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo
+/// (geteilt: Lesen in Fach A, `laden_bytes` darüber).
 fn verbotene_aufrufer(wurzel: &std::path::Path) -> Vec<String> {
     let erlaubt = [
         "crates/lifeline-einsatz/src/anhang/repo.rs",
         "crates/lifeline-fachmodule/src/routen_support.rs",
         "crates/lifeline-fachmodule/src/karte_hintergrundbild/repo.rs",
+        "crates/lifeline-einsatz/src/karte_hintergrundbild/repo.rs",
         "src/routes/karte_hintergrundbild.rs",
     ];
     let mut dateien = Vec::new();
