@@ -19,6 +19,9 @@ const QUER = 600;
  * Es beginnt nur, solange ein Textfeld den Fokus hat, und größer wird der Versatz auch nur dann, kleiner
  * immer. Nimmt eine Taste den Fokus, bleibt alles unter dem Finger stehen, bis er losgelassen hat; danach
  * gilt nur noch, was wirklich verdeckt. Ein niedriges Fenster allein ist keine Tastatur.
+ *
+ * Bekannte Grenze: Wechselt Android zu einer deutlich niedrigeren Tastatur (ab `TASTATUR`), gilt sie als
+ * geschlossen, bis sie das Fenster wieder verkleinert.
  */
 export function usePlatzTastatur(bahn: RefObject<HTMLElement | null>, aktiv: boolean): void {
   useEffect(() => {
