@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
@@ -7,7 +7,7 @@ import { useCommandPalette } from '../../command-palette/CommandPaletteProvider'
 import { UebungsBand } from '../../components/instrument/Uebung';
 import { RAHMEN_RANG, useRahmenObenStapel } from '../../components/rahmenOben';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
-import { useViewport } from '../../components/useViewport';
+import { isAmHandy, useViewport } from '../../components/useViewport';
 import EinsatzInhalt, { EinsatzNichtGeladen } from '../../einsatz/EinsatzInhalt';
 import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
@@ -59,16 +59,33 @@ import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand, type ZeitRoh } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
-import { isAmHandy } from './useWeichen';
 import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
 
 /** Bisher ist die Kräftetafel die einzige neue Seite. */
-const NEUER_RAHMEN: NeuerRahmen = {
-  gerippe: (ort) => (isNeueSeite(ort) ? <KraefteGerippe /> : null),
-};
+const buildGerippe: NeuerRahmen['gerippe'] = (ort) =>
+  isNeueSeite(ort) ? <KraefteGerippe /> : null;
+
+/** Sagt der Seite, wer sie trägt. Ein Bauteil für sich, damit sein Wert erst mit seinen Teilen wechselt. */
+function SeitenRahmen({
+  isHandy,
+  hauptPlatz,
+  titel,
+  children,
+}: {
+  isHandy: boolean;
+  hauptPlatz: HTMLElement | null;
+  titel: string | undefined;
+  children: ReactNode;
+}) {
+  const wert = useMemo<NeuerRahmen>(
+    () => ({ gerippe: buildGerippe, handy: isHandy ? { hauptPlatz, titel } : null }),
+    [isHandy, hauptPlatz, titel],
+  );
+  return <NeuerRahmenContext value={wert}>{children}</NeuerRahmenContext>;
+}
 
 /**
  * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Zeitlinie,
@@ -82,13 +99,11 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
   const isNeu = isNeueSeite(useLocation());
   const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
-    <NeuerRahmenContext value={NEUER_RAHMEN}>
-      <SeiteProvider isNeu={isNeu}>
-        <EntwurfsDateienContext value={entwurfsDateien}>
-          <RahmenMitSeite einsatzId={einsatzId} />
-        </EntwurfsDateienContext>
-      </SeiteProvider>
-    </NeuerRahmenContext>
+    <SeiteProvider isNeu={isNeu}>
+      <EntwurfsDateienContext value={entwurfsDateien}>
+        <RahmenMitSeite einsatzId={einsatzId} />
+      </EntwurfsDateienContext>
+    </SeiteProvider>
   );
 }
 
@@ -125,6 +140,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const ablehnungen = useAblehnungen();
   const zeitRest = useRef<ZeitRoh | null>(null);
   const [hasHelferAlarm, setHasHelferAlarm] = useState(false);
+  const [hauptPlatz, setHauptPlatz] = useState<HTMLElement | null>(null);
   useRaeumeVerlassene(einsatzId);
   useEffect(() => {
     void loadLebenslinieSchrift();
@@ -158,8 +174,15 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
+  const isHandy = isAmHandy(viewport);
   /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
-  const isPlatzHandy = isPlatzStatt && isAmHandy(viewport);
+  const isPlatzHandy = isPlatzStatt && isHandy;
+  /** Quer ist die Höhe knapp und Breite da: Dort steht die Haupttaste neben den Bereichen. */
+  const hauptOrt = !isHandy
+    ? null
+    : viewport.istNiedrigerAls(500) && viewport.abBreite('sm')
+      ? 'leiste'
+      : 'linie';
   const isEintragenOffen = blatt?.art === 'eintragen';
   const isStaendig = ort === 'reihe' && !isZu(modul?.key);
   // Am Tablet nimmt die Zeile den Platz der Linie. Ist er zu schmal oder fehlt er, geht ein Blatt auf.
@@ -198,6 +221,18 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       />
     );
 
+  // Je Ort eine eigene Stelle im Baum: Die Tabfolge bleibt die sichtbare Folge. Sie weicht, solange
+  // etwas mit eigener gefüllter Taste offen ist.
+  const haupt = (wo: typeof hauptOrt) =>
+    wo === hauptOrt && (
+      <div
+        ref={setHauptPlatz}
+        className="ll-rahmen-haupt"
+        data-ort={wo}
+        data-weicht={isEintragenOffen || blatt?.art === 'alarme' ? '' : undefined}
+      />
+    );
+
   const bereicheProps = { bereiche, aktuell, offen, onNavigate: go, onBlatt: toggleModule };
   const ueberblick = bereiche.flatMap((b) => b.punkte).find((p) => p.key === 'ueberblick');
   const einrichtung = einsatzEinstellungenPfad(einsatzId);
@@ -220,7 +255,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 freigaben={freigaben}
               >
                 <div ref={rahmen} className="ll-rahmen">
-                  <UebungsBand einsatz={einsatz} flach={isAmHandy(viewport) ? 'handy' : 'breit'} />
+                  <UebungsBand einsatz={einsatz} flach={isHandy ? 'handy' : 'breit'} />
                   <div ref={kopf} className="ll-rahmen-oben">
                     <Kopf
                       einsatzId={einsatzId}
@@ -313,11 +348,13 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     {!isAlteSeite && (
                       <div className="ll ll-rahmen-grund" data-licht={licht} data-hand={hand} />
                     )}
-                    <EinsatzInhalt
-                      einsatzId={einsatzId}
-                      kern={kern}
-                      nachSeite={<SeitenAnkunft />}
-                    />
+                    <SeitenRahmen isHandy={isHandy} hauptPlatz={hauptPlatz} titel={punkt?.text}>
+                      <EinsatzInhalt
+                        einsatzId={einsatzId}
+                        kern={kern}
+                        nachSeite={<SeitenAnkunft />}
+                      />
+                    </SeitenRahmen>
                     {blatt?.art === 'alarme' && (
                       <AlarmPlatz
                         einsatzId={einsatzId}
@@ -358,6 +395,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                         onSchliessen={close}
                       />
                     )}
+                    {haupt('linie')}
                     {eintragen('linie')}
                     {einsatz && ort && (
                       <Schreibzeile
@@ -390,11 +428,10 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                         {eintragen('leiste')}
                       </BereicheAmHandschuh>
                     ) : (
-                      <>
-                        <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
-                        {eintragen('leiste')}
-                      </>
+                      <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
                     )}
+                    {haupt('leiste')}
+                    {!istRechner && !isHandschuhAmHandy && eintragen('leiste')}
                   </Unten>
                 </div>
                 {einsatz && <HelferAlarmLinkAuftrag einsatz={einsatz} />}

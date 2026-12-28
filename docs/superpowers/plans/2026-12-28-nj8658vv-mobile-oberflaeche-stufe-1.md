@@ -50,10 +50,10 @@
 - `useHandyRahmen(): NeuerRahmen['handy']` in `einsatz/neuerRahmen.ts`
 - `EinsatzSeite`-Prop `haupt?: ReactNode` — die eine Haupttaste; `aktionen` trägt keine mehr.
 
-- [ ] **Step 1:** Eigener `refactor`-Commit: Haupttaste je Seite aus `aktionen` nach `haupt`. Ohne `useHandyRahmen()` rendert `EinsatzSeite` `{aktionen}{haupt}` in derselben Reihe und Reihenfolge wie bisher; die Dev-Warnung meldet jetzt auch eine Haupttaste in `aktionen`. Stand sie vorn, bleibt sie vorn.
-- [ ] **Step 2:** Tests: `haupt` steht im Portalplatz und nicht im Kopf; gesperrt und ladend gleich; nach dem Wechsel auf eine Seite ohne `haupt` ist der Platz leer; ohne `haupt` steht „Als Nächstes“ da.
-- [ ] **Step 3:** `Unten` bekommt `.ll-rahmen-haupt` in der Reihe der Zeitlinie, links von „Eintragen“; ist er belegt, blendet CSS (`:has(> .ll-rahmen-haupt:not(:empty))`) die Zeitlinie aus. Quer steht er vor „Eintragen“ in der Bereichsreihe. Mit Handschuh hochkant gibt es heute keine Zeitlinie: dort eigene Reihe, dafür fällt oben eine weg.
-- [ ] **Step 4:** Browsertest: Taste liegt im unteren Drittel, Höhe ≥ 48 bzw. 72 px, verdeckt keine Quittung. Commit `feat(lebenslinie): …`.
+- [x] **Step 1:** Eigener `refactor`-Commit: Haupttaste je Seite aus `aktionen` nach `haupt`. Ohne `useHandyRahmen()` rendert `EinsatzSeite` `{aktionen}{haupt}` in derselben Reihe und Reihenfolge wie bisher; die Dev-Warnung meldet jetzt auch eine Haupttaste in `aktionen`. Stand sie vorn, bleibt sie vorn.
+- [x] **Step 2:** Tests: `haupt` steht im Portalplatz und nicht im Kopf; gesperrt und ladend gleich; nach dem Wechsel auf eine Seite ohne `haupt` ist der Platz leer; ohne `haupt` steht „Als Nächstes“ da.
+- [x] **Step 3:** `Unten` bekommt `.ll-rahmen-haupt` in der Reihe der Zeitlinie, links von „Eintragen“; ist er belegt, blendet CSS (`:has(> .ll-rahmen-haupt:not(:empty))`) die Zeitlinie aus. Quer steht er vor „Eintragen“ in der Bereichsreihe. Mit Handschuh hochkant gibt es heute keine Zeitlinie: dort eigene Reihe, dafür fällt oben eine weg.
+- [x] **Step 4:** Browsertest: Taste liegt im unteren Drittel, Höhe ≥ 48 bzw. 72 px, verdeckt keine Quittung. Commit `feat(lebenslinie): …`.
 
 ### Task 3: Ein Kopf statt zwei
 

@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { useViewport } from '../../components/useViewport';
+import { isAmHandy, useViewport } from '../../components/useViewport';
 import { IconChevronRunter, IconSchloss } from '../../icons';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Menue, Taste } from '../bausteine';
@@ -10,7 +10,7 @@ import { useIsPlatzStatt } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
-import { isAmHandy, useWeichen } from './useWeichen';
+import { useWeichen } from './useWeichen';
 import './Ortszeile.css';
 
 interface OrtszeileProps {

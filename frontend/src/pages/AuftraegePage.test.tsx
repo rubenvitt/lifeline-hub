@@ -21,6 +21,7 @@ import { ApiError, NetzFehler } from '../api/client';
 import { auftraegePfad } from '../routing/deeplinks';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { SERVER_SUCHE_ENTPRELLUNG_MS } from '../components/Datensicht';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { warteAufMenueFokus } from '../test/menue';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
 import { rechteFuer } from '../test/rechte';
@@ -167,7 +168,10 @@ function LocationProbe() {
 }
 
 /** `palette`: mit der Tastatur-Registry der App, damit Escape die Erfassungshülle erreicht. */
-function renderPage(route = '/einsaetze/1/auftraege', { palette = false } = {}) {
+function renderPage(
+  route = '/einsaetze/1/auftraege',
+  { palette = false, isHandyRahmen = false } = {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const routen = (
     <Routes>
@@ -179,7 +183,13 @@ function renderPage(route = '/einsaetze/1/auftraege', { palette = false } = {}) 
       <AntApp>
         <MemoryRouter initialEntries={[route]}>
           <LocationProbe />
-          {palette ? <CommandPaletteProvider>{routen}</CommandPaletteProvider> : routen}
+          {palette ? (
+            <CommandPaletteProvider>{routen}</CommandPaletteProvider>
+          ) : isHandyRahmen ? (
+            <HandyRahmen>{routen}</HandyRahmen>
+          ) : (
+            routen
+          )}
         </MemoryRouter>
       </AntApp>
     </QueryClientProvider>,
@@ -1003,6 +1013,19 @@ describe('AuftraegePage', () => {
       (await screen.findAllByRole('button', { name: 'Befehl entwerfen' })).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Befehl erteilen/ })).not.toBeInTheDocument();
+  });
+
+  it('am Handy im neuen Rahmen steht unten nur die Haupttaste des offenen Reiters', async () => {
+    renderPage(undefined, { isHandyRahmen: true });
+    await geladen();
+    const platz = screen.getByTestId('haupt-platz');
+    expect(platz).toHaveTextContent(/^Auftrag erteilen$/);
+    expect(screen.getAllByRole('button', { name: /Auftrag erteilen/ })).toHaveLength(1);
+    // Der erste Reiter bleibt verborgen montiert.
+    await userEvent.click(screen.getByRole('tab', { name: 'Einsatzbefehle' }));
+    await waitFor(() => expect(platz).toHaveTextContent(/^Befehl entwerfen$/));
+    await userEvent.click(screen.getByRole('tab', { name: 'Einzelaufträge' }));
+    expect(platz).toHaveTextContent(/^Auftrag erteilen$/);
   });
 
   describe('Reiter in der Adresse (LFH-972)', () => {

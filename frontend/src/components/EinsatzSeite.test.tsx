@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Breadcrumb, Button, Form, Input, theme } from 'antd';
 import type { EinsatzAnzeige } from '../api/types';
@@ -13,6 +13,7 @@ import {
   ImEinsatzRahmenProvider,
   type Arbeitsmodus,
 } from '../einsatz/EinsatzRahmenKontext';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import {
   CommandPaletteProvider,
@@ -919,5 +920,128 @@ describe('EinsatzSeite · Arbeitsmodus (LLH-2305)', () => {
     expect(screen.queryByText('Einsätze / ETB')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'ETB' })).toBeInTheDocument();
+  });
+});
+
+describe('`haupt` am Handy im neuen Einsatzrahmen', () => {
+  const platz = () => screen.getByTestId('haupt-platz');
+  const kopfTasten = () =>
+    [...document.querySelectorAll('[data-lfh="seitenkopf"] button')].map((e) => e.textContent);
+
+  it('steht im Platz und nicht im Kopf, auch wenn `aktionen` sie selbst setzt', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const haupt = <Button type="primary">Anlegen</Button>;
+    const { rerender } = renderMitProviders(
+      <HandyRahmen>
+        <EinsatzSeite titel="Personen" aktionen={<Button>Filter</Button>} haupt={haupt}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toHaveTextContent(/^Anlegen$/);
+    expect(kopfTasten()).toEqual(['Filter']);
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Personen"
+          aktionen={(h) => (
+            <>
+              {h}
+              <Button>Filter</Button>
+            </>
+          )}
+          haupt={haupt}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toHaveTextContent(/^Anlegen$/);
+    expect(kopfTasten()).toEqual(['Filter']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('trägt dort dieselbe Sperre mit Grund, denselben Ladezustand und dieselbe Handlung', async () => {
+    const onClick = vi.fn();
+    const seite = (zustand: { disabled?: boolean; loading?: boolean }) => (
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Personen"
+          haupt={
+            <>
+              <Button type="primary" title="Keine Berechtigung" onClick={onClick} {...zustand}>
+                Anlegen
+              </Button>
+              {zustand.disabled && <span>Stelle geschlossen</span>}
+            </>
+          }
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite({}));
+    const taste = () => within(platz()).getByRole('button', { name: /Anlegen/ });
+    await userEvent.click(taste());
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(seite({ disabled: true }));
+    expect(taste()).toBeDisabled();
+    expect(taste()).toHaveAttribute('title', 'Keine Berechtigung');
+    expect(platz()).toHaveTextContent('Stelle geschlossen');
+    rerender(seite({ loading: true }));
+    expect(taste()).toHaveClass('ant-btn-loading');
+  });
+
+  it('ohne Haupttaste oder ohne Schreibrecht bleibt der Platz leer', () => {
+    const { rerender } = renderMitProviders(
+      <HandyRahmen>
+        <EinsatzSeite titel="Schäden" haupt={<Button type="primary">Schaden erfassen</Button>}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).not.toBeEmptyDOMElement();
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite titel="Schäden" haupt={false}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toBeEmptyDOMElement();
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite titel="Gefahren">x</EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toBeEmptyDOMElement();
+  });
+
+  it('auch mit dem Fokus auf der Taste unten geht das Kürzel der Seite', async () => {
+    const u = userEvent.setup();
+    const neueZeile = vi.fn();
+    renderMitProviders(
+      <CommandPaletteProvider>
+        <HandyRahmen>
+          <EinsatzSeite
+            titel="Schäden"
+            haupt={<Button type="primary">Schaden erfassen</Button>}
+            neueZeile={neueZeile}
+          >
+            x
+          </EinsatzSeite>
+        </HandyRahmen>
+      </CommandPaletteProvider>,
+    );
+    await u.click(within(platz()).getByRole('button', { name: 'Schaden erfassen' }));
+    await u.keyboard('{Control>}k{/Control}');
+    await u.click(
+      await waitFor(() => {
+        const o = document.getElementById('cmd-tastatur:neue-zeile');
+        expect(o).not.toBeNull();
+        return o!;
+      }),
+    );
+    expect(neueZeile).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,5 @@
 import { IconKlemmbrettListe, IconPlus } from '../icons';
+import HauptPlatz from '../components/HauptPlatz';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { segmentLabel } from '../anzeige/anzahl';
@@ -98,6 +99,7 @@ function vergleicheOffen(a: Auftrag, b: Auftrag): number {
 export default function AuftraegeListe({
   einsatzId,
   darfSchreiben,
+  isSichtbar = true,
   rechteGrund = null,
   onSeitenFehler,
   erteilenAngefordert = false,
@@ -105,6 +107,8 @@ export default function AuftraegeListe({
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Der Reiter bleibt verborgen montiert: Unten am Handy steht nur die Taste des sichtbaren. */
+  isSichtbar?: boolean;
   /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
   rechteGrund?: string | null;
   /**
@@ -662,9 +666,11 @@ export default function AuftraegeListe({
         dataUpdatedAt={offeneQuery.dataUpdatedAt}
         aktion={
           darfSchreiben && (
-            <Button type="primary" icon={<IconPlus />} onClick={openErteilen}>
-              Auftrag erteilen
-            </Button>
+            <HauptPlatz isSichtbar={isSichtbar}>
+              <Button type="primary" icon={<IconPlus />} onClick={openErteilen}>
+                Auftrag erteilen
+              </Button>
+            </HauptPlatz>
           )
         }
       />

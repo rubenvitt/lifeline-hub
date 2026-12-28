@@ -1,4 +1,5 @@
 import { IconDokument, IconPlus } from '../icons';
+import HauptPlatz from '../components/HauptPlatz';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { Button, Form, Input } from 'antd';
 import { Select } from '../components/Select';
@@ -65,10 +66,13 @@ const befehlSchluessel = (b: BefehlKopf) => b.id;
 export default function BefehlListe({
   einsatzId,
   darfSchreiben,
+  isSichtbar = true,
   rechteGrund = null,
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Der Reiter bleibt verborgen montiert: Unten am Handy steht nur die Taste des sichtbaren. */
+  isSichtbar?: boolean;
   /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
   rechteGrund?: string | null;
 }) {
@@ -210,14 +214,16 @@ export default function BefehlListe({
             // `aria-label` ist PFLICHT: antds Icon schiebt `aria-label="plus"` in den berechneten Namen,
             // sonst hieße der Knopf „plus Befehl entwerfen". „Entwerfen", nicht „erteilen": der
             // Knopf legt einen Entwurf an, erteilt ist der Befehl erst mit der Freigabe (LFH-972).
-            <Button
-              type="primary"
-              icon={<IconPlus />}
-              aria-label="Befehl entwerfen"
-              onClick={() => setAnlegenOffen(true)}
-            >
-              Befehl entwerfen
-            </Button>
+            <HauptPlatz isSichtbar={isSichtbar}>
+              <Button
+                type="primary"
+                icon={<IconPlus />}
+                aria-label="Befehl entwerfen"
+                onClick={() => setAnlegenOffen(true)}
+              >
+                Befehl entwerfen
+              </Button>
+            </HauptPlatz>
           )
         }
       />

@@ -4,10 +4,12 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useTastaturEbene } from '../command-palette/CommandPaletteProvider';
 import { dichten, flaeche, schrift, schriftskala, type Farbrollen } from '../theme/tokens';
 // Seiten unter diesem Primitiv benutzen die `.lfh-*`-Klassen aus `sprache.css`. Alle Selektoren
@@ -19,6 +21,7 @@ import FensterRahmen from './FensterRahmen';
 import { StandVeraltetBalken } from './SeitenZustand';
 import { EigenerHinweisProvider, useKopfStandHinweis } from './standHinweis';
 import { MenueAusloeser } from './MenueAusloeser';
+import HauptPlatz from './HauptPlatz';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
 import { useRollen } from './instrument/rollenwerte';
@@ -473,7 +476,8 @@ interface EinsatzSeiteProps {
   haupt?: ReactNode;
   /**
    * Rechter Header-Slot ohne die Primäraktion. Als Funktion bekommt er sie als `haupt` und stellt
-   * sie an ihren Platz; `haupt` ist leer, wo sie nicht im Kopf steht.
+   * sie an ihren Platz; `haupt` ist leer, wo sie nicht im Kopf steht (am Handy im neuen Rahmen,
+   * `HauptPlatz.tsx`).
    */
   aktionen?: ReactNode | ((haupt: ReactNode) => ReactNode);
   /**
@@ -661,13 +665,26 @@ export default function EinsatzSeite({
     aktiv: neueZeile != null,
   });
 
+  // Im Platz am unteren Rand läge der Fokus außerhalb der Seitenwurzel, und ihr Kürzel ginge nicht.
+  const handy = useHandyRahmen();
+  const hauptPlatz = handy?.hauptPlatz ?? null;
+  const platzWurzel = useMemo(() => ({ current: hauptPlatz }), [hauptPlatz]);
+  useTastaturEbene({
+    name: 'Haupttaste',
+    wurzel: platzWurzel,
+    aktionen: { 'neue-zeile': neueZeile },
+    aktiv: neueZeile != null && hauptPlatz != null,
+    nurMitFokus: true,
+  });
+
+  const hauptImKopf = handy ? null : haupt;
   const aktionenImKopf =
     typeof aktionen === 'function' ? (
-      aktionen(haupt)
-    ) : aktionen || haupt ? (
+      aktionen(hauptImKopf)
+    ) : aktionen || hauptImKopf ? (
       <>
         {aktionen}
-        {haupt}
+        {hauptImKopf}
       </>
     ) : null;
 
@@ -678,7 +695,7 @@ export default function EinsatzSeite({
   useEffect(() => {
     if (!import.meta.env.DEV || !aktionenRef.current) return;
     const anzahl = primaeraktionen(aktionenRef.current);
-    if (anzahl > (haupt ? 1 : 0)) {
+    if (anzahl > (hauptImKopf ? 1 : 0)) {
       console.warn(
         `EinsatzSeite („${typeof titel === 'string' ? titel : 'ohne Titel'}"): ${anzahl} Primäraktionen ` +
           'im Kopf. Erlaubt ist genau eine, übergeben als `haupt` — die weiteren als sekundäre ' +
@@ -848,6 +865,7 @@ export default function EinsatzSeite({
         )}
         {fuss}
       </div>
+      {handy && <HauptPlatz>{haupt}</HauptPlatz>}
     </EigenerHinweisProvider>
   );
 }

@@ -151,6 +151,7 @@ export default function AuftraegePage() {
         <HinweisFlaeche isSichtbar={reiter === 'auftraege'}>
           {besucht.auftraege && (
             <AuftraegeListe
+              isSichtbar={reiter === 'auftraege'}
               einsatzId={einsatzId}
               darfSchreiben={darfSchreiben}
               rechteGrund={rechteGrund}
@@ -170,6 +171,7 @@ export default function AuftraegePage() {
         <HinweisFlaeche isSichtbar={reiter === 'befehle'}>
           {besucht.befehle && (
             <BefehlListe
+              isSichtbar={reiter === 'befehle'}
               einsatzId={einsatzId}
               darfSchreiben={darfSchreiben}
               rechteGrund={rechteGrund}

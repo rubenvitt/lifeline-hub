@@ -17,6 +17,7 @@ import BefehlLesefassung from '../auftraege/BefehlLesefassung';
 import DokumentEntwurf from '../entwurf/DokumentEntwurf';
 import { useEntwurfVerlustschutz } from '../entwurf/useEntwurfVerlustschutz';
 import { useDokumentFreigabe } from '../entwurf/useDokumentFreigabe';
+import HauptPlatz from '../components/HauptPlatz';
 import FormularEingehaengt from '../components/FormularEingehaengt';
 import { istNichtGefunden, SeitenFehler, SeitenNichtGefunden } from '../components/SeitenZustand';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
@@ -547,7 +548,7 @@ function BefehlDetail() {
         {/* Die verankerte Leiste steht nach dem Inhalt: `position: sticky; bottom: 0` klebt
             nur, solange der umgebende Block scrollt — und die Tabulatur führt vom letzten
             Abschnittsfeld direkt auf „Freigeben". */}
-        {verankert && buildAktionen(freigeben)}
+        {verankert && buildAktionen(<HauptPlatz>{freigeben}</HauptPlatz>)}
       </EinsatzSeite>
     </div>
   );

@@ -106,9 +106,100 @@
   grid-area: 4 / 1 / auto / -1;
 }
 
-.ll-rahmen-unten:has(> .ll-eintragen-linie) > :is(.ll-zeitlinie, .ll-rahmen-quittung),
+.ll-rahmen-unten:has(> .ll-eintragen-linie)
+  > :is(.ll-zeitlinie, .ll-rahmen-haupt, .ll-rahmen-quittung),
 .ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten {
   grid-column-end: 3;
+}
+
+/* Am Handy die Haupttaste einer alten Seite (`components/HauptPlatz.tsx`), hochkant an der Stelle der
+   Zeitlinie, quer zwischen Bereichen und „Eintragen“. */
+.ll-rahmen-haupt {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 var(--ll-a);
+  box-sizing: border-box;
+  grid-area: 2 / 1 / auto / -1;
+  min-width: 0;
+  padding-inline: calc(var(--ll-b) * 0.6);
+  background: var(--ll-rahmen);
+}
+
+/* Wie an der Zeitlinie nimmt die Linie keine Höhe: Beim Wechsel der Seite rückt nichts. */
+.ll-rahmen-haupt::after {
+  position: absolute;
+  inset: 0 0 auto;
+  border-block-start: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-rahmen-unten:has(> .ll-eintragen-linie) > .ll-rahmen-haupt {
+  padding-inline-end: var(--ll-a);
+}
+
+.ll-rahmen-haupt[data-ort='leiste'] {
+  grid-area: 4 / 2;
+  max-width: 40vw;
+  padding-inline: 0 var(--ll-a);
+}
+
+.ll-rahmen-unten:has(> .ll-rahmen-haupt[data-ort='leiste']:not(:empty)) > .ll-bereiche-unten {
+  grid-column-end: 2;
+}
+
+/* Die Taste füllt die Reihe, am geteilten Knopf sein erster Teil; der Grund einer Sperre steht daneben. */
+.ll-rahmen-haupt > :not(.ant-typography),
+.ll-rahmen-haupt [data-lfh='geteilter-knopf'] > *,
+.ll-rahmen-haupt [data-lfh='geteilter-knopf'] > * > :first-child {
+  flex: 1 1 auto;
+}
+
+.ll-rahmen-haupt > .ant-typography {
+  align-self: center;
+}
+
+.ll-rahmen-haupt :is(button, a) {
+  height: auto;
+  min-height: max(var(--ll-ziel), 48px);
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+}
+
+/* Im Rahmen gelten Schrift und Kontrast der Lebenslinie, wie an `.ll-taste-haupt`. */
+.ll-rahmen-haupt .ant-btn-primary:not(:disabled):is(*, :hover, :active) {
+  border-color: var(--ll-taste);
+  background: var(--ll-taste);
+  color: var(--ll-auftaste);
+}
+
+.ll-rahmen-haupt:is(:empty, [data-ort='linie'][data-weicht]),
+.ll-rahmen-unten:has(> .ll-rahmen-haupt:not(:empty, [data-weicht])) > .ll-zeitlinie {
+  display: none;
+}
+
+/* Neben den Bereichen bleibt ihr Platz frei, sonst rückten sie unter dem Finger. */
+.ll-rahmen-haupt[data-weicht] > * {
+  visibility: hidden;
+}
+
+/* Über der Bildschirmtastatur, die am Handy das Fenster verkleinert, gehört die Höhe dem Feld der Seite. */
+@media (max-height: 499.98px) {
+  .ll-rahmen:has(
+      > .ll-rahmen-inhalt
+        :is(textarea, input:not([type='checkbox'], [type='radio'], [type='button'])):focus
+    )
+    .ll-rahmen-haupt[data-ort='linie'] {
+    display: none;
+  }
+}
+
+/* Alte Seiten: Steht ihre einzige Taste unten, bleibt im Kopf keine leere Reihe. */
+.ll-rahmen [data-lfh='seitenkopf-aktionen']:empty {
+  display: none;
 }
 
 /* Über der Bildschirmtastatur bleiben nur die Felder. */
@@ -117,7 +208,7 @@
 }
 
 .ll-rahmen-unten[data-tastatur]
-  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen, .ll-rahmen-ablehnung) {
+  > :is(.ll-zeitlinie, .ll-rahmen-haupt, .ll-bereiche-unten, .ll-eintragen, .ll-rahmen-ablehnung) {
   display: none;
 }
 
@@ -125,7 +216,7 @@
    Übungsband und Uhr stehen oben, eine Ablehnung und die Quittung behalten ihren Platz. */
 .ll-rahmen:has(.ll-seite[data-handy])
   > .ll-rahmen-unten:not(:has(> .ll-blatt-fuss))
-  > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+  > :is(.ll-zeitlinie, .ll-rahmen-haupt, .ll-bereiche-unten, .ll-eintragen) {
   display: none;
 }
 
@@ -189,9 +280,9 @@
     min-height: 100%;
   }
 
-  /* Dort steht schon eine Ablehnung: Die Quittung legt sich über sie auf die Seite, sonst wüchse sie auf
-     ihre Tasten. */
-  .ll-rahmen-unten:has(> .ll-rahmen-ablehnung)
+  /* Dort steht schon eine Ablehnung oder die Haupttaste der Seite: Die Quittung legt sich über sie auf
+     die Seite, sonst wüchse sie auf ihre Tasten. */
+  .ll-rahmen-unten:has(> .ll-rahmen-ablehnung, > .ll-rahmen-haupt:not(:empty, [data-weicht]))
     > .ll-rahmen-quittung[data-platz='linie']:not(:has([role='alert'])) {
     inset: auto 0 100%;
     grid-area: auto;

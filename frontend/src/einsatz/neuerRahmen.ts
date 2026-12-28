@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import type { Path } from 'react-router';
 
 type Ort = Pick<Path, 'pathname' | 'search'>;
@@ -14,6 +14,15 @@ type Ort = Pick<Path, 'pathname' | 'search'>;
 export interface NeuerRahmen {
   /** Das Gerippe der neuen Seite an diesem Ort; `null`, wo noch eine alte steht. */
   gerippe: (ort: Ort) => ReactNode | null;
+  /** Was er am Handy (`isAmHandy`) für die Seite übernimmt; `null`, wo die Seite alles selbst trägt. */
+  handy: {
+    /** Unten beim Daumen, für die Haupttaste (`components/HauptPlatz.tsx`); `null`, bis er steht. */
+    hauptPlatz: HTMLElement | null;
+    /** Der Name der Seite, der schon in der Ortszeile steht. */
+    titel: string | undefined;
+  } | null;
 }
 
 export const NeuerRahmenContext = createContext<NeuerRahmen | null>(null);
+
+export const useHandyRahmen = (): NeuerRahmen['handy'] => use(NeuerRahmenContext)?.handy ?? null;
