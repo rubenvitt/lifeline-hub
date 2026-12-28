@@ -94,20 +94,23 @@ describe('Schwärzungswächter — Stand im Einsatzkopf', () => {
     ab();
   });
 
-  it.each(MANUAL_ONLY_KEYS)('ruft `%s` nach einer Schwärzung nicht von selbst ab', async (prefix) => {
-    const qc = neuerClient();
-    await kopfAbrufen(qc, 7);
-    const abruf = vi.fn(async () => ({ stand: 'alt' }));
-    const ab = beobachten(qc, [prefix, 7, 'x'], abruf);
-    await vi.waitFor(() => expect(qc.getQueryData([prefix, 7, 'x'])).toBeDefined());
+  it.each(MANUAL_ONLY_KEYS)(
+    'ruft `%s` nach einer Schwärzung nicht von selbst ab',
+    async (prefix) => {
+      const qc = neuerClient();
+      await kopfAbrufen(qc, 7);
+      const abruf = vi.fn(async () => ({ stand: 'alt' }));
+      const ab = beobachten(qc, [prefix, 7, 'x'], abruf);
+      await vi.waitFor(() => expect(qc.getQueryData([prefix, 7, 'x'])).toBeDefined());
 
-    await kopfAbrufen(qc, 7, 1);
+      await kopfAbrufen(qc, 7, 1);
 
-    expect(qc.getQueryData([prefix, 7, 'x'])).toBeUndefined();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(abruf).toHaveBeenCalledTimes(1);
-    ab();
-  });
+      expect(qc.getQueryData([prefix, 7, 'x'])).toBeUndefined();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(abruf).toHaveBeenCalledTimes(1);
+      ab();
+    },
+  );
 
   it('lässt einen laufenden Abruf des Personendetails nach dem Leeren nicht landen', async () => {
     const qc = neuerClient();
