@@ -22,6 +22,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Einstieg | [Gerät verloren](kapitel/geraet-verloren.md) | Alle, Administration |
 | Einstieg | [Rechte im Einsatz](kapitel/rechte-im-einsatz.md) | Führung, Administration |
 | Einstieg | [Einsatz auswählen und Oberfläche](kapitel/einsatz-oberflaeche.md) | Alle |
+| Einstieg | [Mehrere Bildschirme](kapitel/mehrere-bildschirme.md) | Alle, Führung |
 | Einstieg | [Profil und Sicherheit](kapitel/profil-sicherheit.md) | Alle |
 | Einstieg | [Neuigkeiten](kapitel/neuigkeiten.md) | Alle |
 | Einstieg | [Rückmeldung geben](kapitel/rueckmeldung.md) | Alle |

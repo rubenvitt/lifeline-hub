@@ -139,7 +139,8 @@ zählt nicht als Besuch: „Zuletzt besucht“ in der Palette bleibt dabei unver
 Ein Modul lässt sich auch in einem neuen Tab öffnen, etwa für einen zweiten Bildschirm: mit
 **Strg+Klick** (am Mac **⌘+Klick**) oder der mittleren Maustaste auf das Modul, oder über „In
 neuem Tab öffnen“ im Menü der rechten Maustaste. Eine Kategorie öffnet so ihr erstes Modul.
-Gesperrte Module öffnen sich auf keinem dieser Wege.
+Gesperrte Module öffnen sich auf keinem dieser Wege. Wie zwei Fenster derselben Anmeldung an
+zwei Bildschirmen zusammenarbeiten, steht im Kapitel [Mehrere Bildschirme](mehrere-bildschirme.md).
 
 Auf schmalen Schirmen (Tablet hochkant, Telefon) stehen Kategorien und Module hinter
 „Navigation öffnen“ links oben.

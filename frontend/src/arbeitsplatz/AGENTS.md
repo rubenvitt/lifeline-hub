@@ -49,7 +49,8 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   Eingangsband, offene Alarme und Verlauf, ohne selbst zum Server zu gehen.
 - **Tests:** zwei Fenster in einem Prozess (`arbeitsplatz.test.tsx`, je Router und Provider mit
   eigener Kennung; Node stellt `BroadcastChannel` zwischen zwei Objekten zu), im Browser
-  `e2e/arbeitsplatz.spec.ts` mit zwei Seiten in einem Kontext.
+  `e2e/arbeitsplatz*.spec.ts` mit mehreren Seiten in einem Kontext; den ganzen Aufbau mit
+  Nebenfenster und Wand prüft `e2e/arbeitsplatz-wand.spec.ts` (LLH-2733).
 - **Die Wand** (LLH-2730, `WandPage.tsx`, Route `wandPfad`): ein Fenster des Arbeitsplatzes für
   den Fernseher, ohne Rahmen und ohne Betriebszeile, mit der Fläche des Lagemonitors
   (`geraet/LagemonitorPage.tsx`, `LagemonitorFlaeche`) aus `situation-monitor`. Sie zeigt nie mehr
@@ -68,4 +69,7 @@ derselben Desktop-App bzw. demselben Browser; sie kennen sich über einen `Broad
   noch in der Nutzeraktivierung öffnet. e2e `arbeitsplatz-anderer-schirm.spec.ts` (Chromium mit
   `--screen-info`, Freigabe per CDP).
 - **Desktop-App:** Dass Kanal, Web Locks und `storage` zwischen zwei Fenstern der Tauri-App
-  ankommen, ist am Gerät zu prüfen (Probe in LLH-2733).
+  ankommen, ist nur am Gerät zu prüfen; das trägt der Probebogen an LLH-2733 (WKWebView,
+  WebView2, echte Monitore, Fernseher).
+- **Anwenderkapitel:** `docs/anwender/kapitel/mehrere-bildschirme.md`. Wer hier eine Regel ändert,
+  zieht es nach (Mitänderungsregel in `docs/anwender/AGENTS.md`).
