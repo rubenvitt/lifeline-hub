@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-fachmodule/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fachmodule/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
+quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-fachmodule/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fachmodule/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -120,6 +120,32 @@ Für Einsatzverwaltung und Führungspersonal:
 5. „Einheit bilden“ wählen. Neben dem Knopf steht, was entsteht, etwa „1 Zug, 1 Staffel,
    3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet den Arbeitsplatz der neuen
    Einheit.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Die Tafel und der Arbeitsplatz der
+Einheit stehen dann auf einer Seite:
+
+1. Unter „Kräfte“ steht oben, was offen ist, mit der Taste, die es erledigt, etwa „Rückmeldung
+   eintragen“ oder „Ansehen“. Darunter heben die Fragen, etwa „ohne Auftrag“, die passenden
+   Einheiten hervor; „Suche“ rahmt den Treffer, **↵** springt zu ihm. Am Handy stehen die Abschnitte
+   als Klappen, die Fragen hinter „Alle Fragen“.
+2. Eine Einheit wählen. Ihre Akte öffnet sich neben der Tafel, am Handy an deren Stelle. Hier stehen
+   Rückmeldung, Auftrag, Hinweise, Fahrzeuge und Besatzung, in Klappen darunter „Material“, „Funk und
+   Telefon“, „Zeitachse“, „Angaben“ und „Weiteres“.
+
+   ![Neue Seite „Kräfte“: links die Tafel mit den Abschnitten, die Rettungsstaffel ist gewählt, rechts ihre Akte mit Rückmeldung, Fahrzeugen, Besatzung und den Tasten „Rückmeldung eintragen“ und „Verschieben“](../bilder/einheiten/neue-oberflaeche.png)
+
+3. „Rückmeldung eintragen“ wählen. „Lage unverändert“ füllt den Wortlaut, sonst ihn selbst schreiben;
+   „Weg“ und „Zeit“ prüfen. Mit „Rückmeldung eintragen“ abschließen.
+4. „Verschieben“ wählen und den Abschnitt oder die Einheit antippen, zu der sie gehören soll, in der
+   Liste oder auf der Tafel. Mit der Maus lässt sich der Name auch ziehen.
+5. Oben „Einheit bilden“ wählen. Unter „Vorlage“ eine Vorlage wählen oder nur einen „Name“
+   eintragen, bei Bedarf „Abschnitt“ setzen und mit der Taste unten bilden. Sie nennt, was entsteht,
+   etwa „Zug mit 1 Untereinheit bilden“.
+6. Nach einem Schritt, der sich zurücknehmen lässt, steht unten und in der Akte „Zurücknehmen“.
+   „Schließen“, am Handy „‹ zurück“, führt an dieselbe Stelle der Tafel.
 
 ### Angaben einer Einheit ändern
 
@@ -602,6 +628,20 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
   Jeder Wechsel steht im Einsatztagebuch.
 - **Suchgebiete:** Sektoren und ihre Abdeckung führt die App nicht. Das Gebiet steht im Auftrag
   an den Trupp; eine freie Skizze auf der [Lagekarte](lagekarte.md) kann es zeigen.
+
+### Neue Oberfläche
+
+- **Zurücknehmen** kann nur, wer den Schritt gemacht hat, zehn Minuten lang und nur, bis die Seite neu
+  geladen wird. Hat jemand anderes inzwischen dasselbe geändert, entfällt es.
+- **Was sich nicht zurücknehmen lässt,** steht vorher an der Taste: „Lässt sich nicht zurücknehmen.“
+  Dazu gehören Rückmeldung, Eintreffen und „Einheit bilden“.
+- **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
+  oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
+  „3 Änderungen übernehmen“.
+- **Ohne Netz** bleibt alles lesbar. Eine Rückmeldung wird vorgemerkt und gesendet, sobald die
+  Verbindung steht. Alles andere ist gesperrt, mit dem Grund „Ohne Verbindung nicht änderbar“.
+- „Personal“, „Verlauf der Kräfte“, „Aufträge der Einheit“, „Ablösung planen“ und Weiteres öffnen aus
+  „Weiteres“ die bisherigen Seiten.
 
 ### Rechte und ohne Netz
 

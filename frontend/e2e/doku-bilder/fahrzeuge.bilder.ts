@@ -1,6 +1,15 @@
 import type { APIRequestContext } from '@playwright/test';
 import { offeneAuswahl, waehleStehend } from '../auswahl-kern';
-import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
+import {
+  anmelden,
+  demoEinsatz,
+  expect,
+  fotografiere,
+  fuelle,
+  mitNeuerOberflaeche,
+  test,
+  uhrAnhalten,
+} from './kern';
 
 /**
  * Bilder des Kapitels „Fahrzeuge und FMS“ (`docs/anwender/kapitel/fahrzeuge.md`).
@@ -21,6 +30,8 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                    frontend/src/kraefte/eigeneEinheit.ts (Zeilenmenü „Als eigene Einheit führen …“)
  *   personal-uebernehmen.png frontend/src/kraefte/BesatzungUebernehmenDialog.tsx,
  *                    frontend/src/kraefte/besatzungVorschlag.ts (Knopf im `BesatzungsBlock`)
+ *   neue-oberflaeche.png frontend/src/lebenslinie/kraefte/EinheitAkte.tsx, AkteBesatzung.tsx,
+ *                    FahrzeugStatus.tsx (Statuswahl in der Akte der Einheit)
  *
  * Die Demo-Fahrzeuge tragen ihre Besatzung selbst (LLH-1230), Anna und Paul Probe sitzen auf dem
  * RTW „83-1“. Die Spec setzt Lena Beispiel (andere Einheit) dazu. Für den Dialog
@@ -267,5 +278,20 @@ test.describe(KAPITEL, () => {
     await page.mouse.move(0, 0);
     await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(400);
     await fotografiere(dialog, KAPITEL, 'personal-uebernehmen');
+  });
+
+  test('Neue Oberfläche: Status in der Akte der Einheit', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await mitNeuerOberflaeche(page, async () => {
+      await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+      await page.getByRole('button', { name: 'Rettungsstaffel', exact: true }).click();
+      const akte = page.getByRole('complementary', { name: 'Rettungsstaffel' });
+      await akte.getByRole('button', { name: /S3 Auf Anfahrt/ }).click();
+      await expect(akte.getByRole('radio', { name: 'S3 Auf Anfahrt' })).toBeChecked();
+      await page.mouse.move(0, 0);
+      await fotografiere(akte, KAPITEL, 'neue-oberflaeche');
+    });
   });
 });

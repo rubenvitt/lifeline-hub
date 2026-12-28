@@ -7,6 +7,7 @@ import {
   expect,
   fotografiere,
   fuelle,
+  mitNeuerOberflaeche,
   test,
   uhrAnhalten,
 } from './kern';
@@ -39,6 +40,8 @@ import { KONTEXTE } from './kontexte';
  *                       Einheit übernehmen“, Personen mit
  *                       Marken und Menü, „Ohne Fahrzeug“; frontend/src/kraefte/KraeftebaumZelle.tsx,
  *                       frontend/src/pages/einheit/ZuordnenAuswahl.tsx)
+ *   neue-oberflaeche.png frontend/src/lebenslinie/kraefte/KraefteSeite.tsx mit KraefteTafel.tsx und
+ *                       EinheitAkte.tsx, im Rahmen frontend/src/lebenslinie/rahmen/
  *   aufgeloest.png      frontend/src/kraefte/EntlassenBlock.tsx (Block unter der Tafel der Seite
  *                       „Kräfte“, pages/KraefteuebersichtPage.tsx)
  *
@@ -289,5 +292,22 @@ test.describe(KAPITEL, () => {
     ).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'arbeitsplatz-tablet');
+  });
+
+  test('Neue Oberfläche: Tafel und Akte', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await mitNeuerOberflaeche(page, async () => {
+      await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+      await page.getByRole('button', { name: 'Rettungsstaffel', exact: true }).click();
+      const akte = page.getByRole('complementary', { name: 'Rettungsstaffel' });
+      for (const name of ['Rückmeldung eintragen', 'Verschieben'])
+        await expect(akte.getByRole('button', { name })).toBeVisible();
+      await expect(akte.getByText('Musterstadt 83-1').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Alarme, keiner offen' })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await fotografiere(page, KAPITEL, 'neue-oberflaeche');
+    });
   });
 });

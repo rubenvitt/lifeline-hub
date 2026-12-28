@@ -2,7 +2,7 @@
 titel: Einsatz auswählen und Oberfläche
 gruppen: [alle]
 reihenfolge: 50
-quellen: [frontend/src/huelle/faehigkeiten.ts, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx, frontend/src/einsatzvorschlag/EinsatzvorschlagAnsicht.tsx, frontend/src/einsatzvorschlag/einsatzvorschlagText.ts, src/routes/einsatzvorschlag.rs, crates/lifeline-fachmodule/src/benachrichtigung/einsatzvorschlag.rs, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, crates/lifeline-fachmodule/src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, crates/lifeline-fachmodule/src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, crates/lifeline-fachmodule/src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, crates/lifeline-fachmodule/src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
+quellen: [frontend/src/einsatz/EinsatzRahmenWahl.tsx, frontend/src/lebenslinie/rahmen/, frontend/src/pages/BenutzerPage.tsx, crates/lifeline-fachmodule/src/uebernahme/, frontend/src/huelle/faehigkeiten.ts, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx, frontend/src/einsatzvorschlag/EinsatzvorschlagAnsicht.tsx, frontend/src/einsatzvorschlag/einsatzvorschlagText.ts, src/routes/einsatzvorschlag.rs, crates/lifeline-fachmodule/src/benachrichtigung/einsatzvorschlag.rs, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, crates/lifeline-fachmodule/src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, crates/lifeline-fachmodule/src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, crates/lifeline-fachmodule/src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, crates/lifeline-fachmodule/src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
 ---
 
 ## Überblick
@@ -231,6 +231,34 @@ Leiste nennt sie („mindestens 80 % (Warnung aktiv)“), die dunkleren Stufen s
 darunter steht als „Gewählt 40 %, wirkt 80 %“ unter der Leiste. Endet die Warnung, gilt wieder die
 eigene Wahl.
 
+### Die neue Oberfläche einschalten
+
+Für System-Admins, je Person:
+
+1. In der Verwaltung unter „Benutzer“ im Aktionsmenü der Zeile der Person „Bearbeiten“ wählen.
+2. Im Dialog „Benutzer bearbeiten“ den Schalter „Neue Oberfläche in Übungen“ einschalten,
+   zum Zurückkehren ausschalten. Er wird sofort gespeichert, ohne „Speichern“.
+3. Den Dialog schließen. Hat die Person eine Übung offen, lädt sie die Seite neu.
+
+### Mit neuer Oberfläche
+
+1. Oben einen der fünf Bereiche „Führung“, „Kräfte“, „Betroffene“, „Lage“ oder „Kommunikation“
+   wählen, darunter das Modul. Am Handy stehen die Bereiche unten; der Name der Seite oben öffnet
+   ihre Module, dazu „Alle Bereiche“, „Suchen“ und „Umstände“.
+2. Links oben den Namen des Einsatzes wählen, um den Einsatz zu wechseln oder „Zugang zum Einsatz“
+   und „Einstellungen“ zu öffnen.
+3. „Umstände“ wählen und einstellen, wie gerade gearbeitet wird: unter „Licht“ „Tag“, „Dämmerung“
+   oder „Nacht“, unter „Hand“ „Maus“, „Finger“ oder „Handschuh“, dazu „Dunkler“ und „Heller“.
+
+   ![Neue Oberfläche mit dem Blatt „Umstände“: Licht mit Tag, Dämmerung und Nacht, Hand mit Maus, Finger und Handschuh, darunter die Helligkeit; oben die fünf Bereiche, unten Zeitlinie und Schreibzeile](../bilder/einsatz-oberflaeche/neue-oberflaeche.png)
+
+4. Kommt ein Alarm, steht er rot unter dem Kopf: „Öffnen“ führt zur Sache, „Gesehen“ nimmt die
+   Zeile weg. Wer sich kümmert, wählt oben die Glocke und beim Alarm „Ich übernehme das“. Dauert es
+   länger, unter „Noch dran“ „15 min“, „30 min“ oder „60 min“ wählen; „Abgeben“ macht den Alarm
+   wieder frei.
+5. Unten in der Schreibzeile „Von“ und „Text“ ausfüllen und „Eintragen“ wählen: Der Eintrag steht im
+   Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder.
+
 ### Eine Zeit eintragen
 
 1. Ins Zeitfeld klicken. Der bisherige Wert ist markiert, Tippen ersetzt ihn.
@@ -442,6 +470,35 @@ Mit der Tastatur ist auf jeder Seite mit Kopfzeile und in der Hilfe der erste Ha
 der Kopfzeile. **↵** darauf führt an Kopfzeile, Kategorien und Modulen vorbei an den Anfang der
 Seite, der nächste **Tab** steht auf ihrem ersten Bedienelement. In der Verwaltung führt er auch am
 Menü vorbei, in der Hilfe an der Kapitelliste.
+
+### Neue Oberfläche
+
+Die neue Oberfläche wird erprobt. Es gibt sie nur in Übungen und nur für Personen, bei denen der
+Schalter an ist; Vorgabe ist „aus“. In echten Einsätzen und an gekoppelten Geräten bleibt es bei der
+bisherigen Oberfläche. Der Wert gehört dieser Instanz: An gekoppelte Instanzen wird er nicht
+verteilt, und das Zugangsprotokoll führt ihn nicht.
+
+Neu sind der Rahmen und die Seite „Kräfte“ mit der Akte jeder Einheit (Kapitel
+[Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md)). Alle anderen Seiten stehen
+unverändert im neuen Rahmen. Beide Oberflächen zeigen und ändern dieselben Daten; wer die neue
+nutzt, arbeitet mit allen anderen zusammen.
+
+- **Wechsel:** Welche Oberfläche gilt, entscheidet sich beim Laden der Seite. Ändert jemand den
+  Schalter oder die Einsatzart, bleibt eine offene Seite, wie sie ist, bis sie neu geladen wird; so
+  geht kein angefangener Text verloren.
+- **Gesehen und übernommen:** „Gesehen“ gilt nur für die eigene Person, der Alarm bleibt offen. „Ich
+  übernehme das“ sehen alle, mit Funktion und Uhrzeit, und das Zeichen der Glocke ist dann nur
+  noch umrandet. Die Übernahme gilt 15 Minuten und verlängert sich, wenn an der Sache gearbeitet
+  wird; läuft sie ab, ruft der Alarm wieder. Erledigt ist er erst mit der Sache selbst, etwa wenn die
+  Meldung bestätigt ist. Eine Unwetterwarnung lässt sich nicht übernehmen.
+- **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
+  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“.
+- **Umstände** gelten für das Gerät, auch wenn sich jemand anderes anmeldet. „Finger“ entspricht der
+  Bediendichte „Komfortabel“, „Dämmerung“ der dunklen Darstellung. „Nacht“ gilt nur auf der neuen
+  Seite „Kräfte“, auf den anderen Seiten steht so lange die Dämmerung.
+- **Zeitlinie:** Über der Schreibzeile stehen die letzten Stunden mit den Einträgen des
+  Einsatztagebuchs und die nächsten Termine und Fristen. Am Handy steht dort nur der nächste. Reicht
+  die Höhe des Fensters nicht, entfällt sie.
 
 ### Übung oder Realeinsatz
 
