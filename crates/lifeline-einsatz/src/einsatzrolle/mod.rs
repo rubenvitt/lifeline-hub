@@ -169,6 +169,7 @@ pub fn zusammenfassung(rechte: &Rechte) -> String {
             EinsatzRecht::Retention => Some("Fristen"),
             EinsatzRecht::Privacy => Some("Datenschutz"),
             EinsatzRecht::Command => Some("Führungswechsel"),
+            EinsatzRecht::Exercise => Some("Übung"),
             EinsatzRecht::ArchiveRead | EinsatzRecht::Leadership => None,
         })
         .collect();

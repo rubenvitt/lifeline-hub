@@ -34,12 +34,14 @@ import {
   EINSATZKOPF_REFETCH_MS,
   UNBEKANNT,
   UebungsMarke,
+  UebungsUhr,
   useRollen,
 } from '../components/instrument';
 import { abonniereLiveStatus, leseLiveStatus } from '../live/liveStatusStore';
 import { useHelligkeit, useThemeMode } from '../theme/ThemeModeProvider';
 import { DARSTELLUNG_OPTIONEN, HELLIGKEIT_OPTIONEN } from '../theme/darstellungOptionen';
 import { useGeraetAbmelden } from './useGeraetAbmelden';
+import { isUebung } from '../einsatz/einsatzart';
 import { schrift } from '../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild/grossMass';
 import { useBildschirmWach } from '../components/grossbild/useBildschirmWach';
@@ -783,6 +785,12 @@ function Statusleiste({
       {/* Übung (LLH-1725, D7): die Marke vor dem Namen, ≥ 28 px; kein Band oben, die Kachelung
           für 1920 × 1080 bleibt. Still, wie alles am Gerät. */}
       <UebungsMarke einsatz={einsatz} groesse="monitor" />
+      {/* Übungsuhr (LLH-2715) neben der Marke, in der Schrift der Leiste. */}
+      {isUebung(einsatz) && einsatz?.exercise && (
+        <span data-lfh="monitor-uebung-uhr" style={{ display: 'inline-flex', gap: '0.5em' }}>
+          <UebungsUhr uebung={einsatz.exercise} erbt />
+        </span>
+      )}
       {einsatzUnbekannt && <span data-lfh="uebung-unbekannt">{UNBEKANNT}</span>}
       <strong
         style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}

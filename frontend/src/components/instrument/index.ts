@@ -89,7 +89,7 @@ export {
 } from './GliederungsPaneel';
 export { default as WarnstufenHinweis } from './WarnstufenHinweis';
 export { default as AlarmZeile, alarmEintragHoehe, ALARMZEILE_SCHRIFT } from './AlarmZeile';
-export { EINSATZKOPF_REFETCH_MS, UNBEKANNT, UebungsBand, UebungsMarke } from './Uebung';
+export { EINSATZKOPF_REFETCH_MS, UNBEKANNT, UebungsBand, UebungsMarke, UebungsUhr } from './Uebung';
 export {
   default as Textstufe,
   textstufeFarbe,

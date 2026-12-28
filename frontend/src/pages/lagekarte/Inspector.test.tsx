@@ -68,7 +68,7 @@ function einstellungen(format: EinsatzEinstellungen['koordinatenformat']): Einsa
     retention_dauer_tage: null,
     geaendert_at: null,
     geaendert_von: null,
-    org_defaults: { org_id: 1 },
+    org_defaults: { org_id: 1, trainingsmodus: true },
   };
 }
 

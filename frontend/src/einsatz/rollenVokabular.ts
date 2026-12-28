@@ -62,6 +62,7 @@ export const EINSATZ_RECHT: Record<EinsatzRecht, string> = {
   'incident:privacy': 'Personendaten-Protokolle und Exporte',
   'incident:leadership': 'Zur Führung gehören',
   'incident:command': 'Führung übergeben und übernehmen',
+  'incident:exercise': 'Übung leiten',
 };
 
 /**
@@ -73,6 +74,7 @@ export const RECHTE_GRUPPE: Record<string, string> = {
   incident_admin: 'Einsatz verwalten',
   closing_privacy: 'Abschluss und Datenschutz',
   leadership: 'Führung',
+  exercise: 'Übung',
 };
 
 /** Spalten der Matrix: Lesen, Erfassen, Schreiben (Lesen ist seit LLH-2526 ein Recht). */
