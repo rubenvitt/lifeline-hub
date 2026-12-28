@@ -2,7 +2,7 @@
 titel: Einsatzrollen
 gruppen: [administration]
 reihenfolge: 625
-quellen: [frontend/src/admin/einsatzrollen/EinsatzrollenTab.tsx, frontend/src/admin/einsatzrollen/RechteMatrix.tsx, frontend/src/admin/einsatzrollen/RechteBaum.tsx, frontend/src/admin/einsatzrollen/rechteMenge.ts, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/rollenOption.tsx, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/stammdaten/rechteText.ts, crates/lifeline-fachmodule/src/einsatz/recht.rs, crates/lifeline-fachmodule/src/einsatzrolle/mod.rs, crates/lifeline-fachmodule/src/einsatzrolle/repo.rs, src/routes/einsatzrolle.rs, crates/lifeline-fachmodule/src/einsatz/repo.rs, crates/lifeline-kern/src/error.rs, crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs, crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs]
+quellen: [frontend/src/admin/einsatzrollen/EinsatzrollenTab.tsx, frontend/src/admin/einsatzrollen/RechteMatrix.tsx, frontend/src/admin/einsatzrollen/RechteBaum.tsx, frontend/src/admin/einsatzrollen/rechteMenge.ts, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/rollenOption.tsx, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/stammdaten/rechteText.ts, crates/lifeline-einsatz/src/einsatz/recht.rs, crates/lifeline-einsatz/src/einsatzrolle/mod.rs, crates/lifeline-einsatz/src/einsatzrolle/repo.rs, src/routes/einsatzrolle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, crates/lifeline-kern/src/error.rs, crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs, crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs]
 ---
 
 ## Überblick

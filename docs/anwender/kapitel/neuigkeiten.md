@@ -2,7 +2,7 @@
 titel: Neuigkeiten
 gruppen: [alle]
 reihenfolge: 70
-quellen: [crates/lifeline-fachmodule/src/versionsstand/, src/routes/versionsstand.rs, crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs, migrations/0435_neuigkeiten_lesestand_je_person.sql, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
+quellen: [crates/lifeline-fachmodule/src/versionsstand/, src/routes/versionsstand.rs, crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs, migrations/0435_neuigkeiten_lesestand_je_person.sql, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
 ---
 
 ## Überblick

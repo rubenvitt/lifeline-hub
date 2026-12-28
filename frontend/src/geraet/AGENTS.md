@@ -8,7 +8,7 @@ relativ zu `frontend/src/` bzw. zur Wurzel. Specs: `geraete-kopplung`, `funktion
 
 - **Die Schranke steht beim Server, die Oberfläche verengt nur.** Je Ansicht eine Routenliste in
   `crates/lifeline-fachmodule/src/geraet/mod.rs` (was fehlt, ist verboten; anderer Einsatz 404), die Stellenbindung in
-  `crates/lifeline-fachmodule/src/geraet/stelle.rs` (fremde Stelle oder Person 404, Buchung in eine fremde Stelle 403). Im
+  `crates/lifeline-einsatz/src/geraet/stelle.rs` (fremde Stelle oder Person 404, Buchung in eine fremde Stelle 403). Im
   Client blendet `geraetDarf`/`useGeraetDarf` (`geraet/geraetSicht.ts`) nur aus, was der Server
   ablehnt. Eine neue Fähigkeit beginnt mit Listeneintrag und Test in `tests/geraet_kopplung.rs`,
   erst dann `geraetDarf`.
@@ -101,7 +101,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   `geraet/geraetMarke.ts` (in `GERAETESPEICHER`) auf „Kopplung beendet“, nie auf die Anmeldung.
 - **Bediener am Gerät** (LFH-1046, Spec `geraete-kopplung`): Sichtung, Erst-Sichtung, Verbleib,
   Transport, Maßnahme und Verletzung nehmen am UHS-Gerät optional `bestaetigt_personal_id` aus dem
-  Einsatzpersonal an (`crates/lifeline-fachmodule/src/geraet/bestaetigung.rs`; Aufheben nicht). Die Angabe ist ein
+  Einsatzpersonal an (`crates/lifeline-einsatz/src/geraet/bestaetigung.rs`; Aufheben nicht). Die Angabe ist ein
   Datenfeld, keine Anmeldung: keine Sitzung, keine Rechte über die Ansicht hinaus; eine Person
   schickt sie nie (422). Geprüft wird zur Erfassungszeit des Eintrags (Change
   `y18v58dt-pat-kern`, D7): eine danach entlassene Kraft bestätigt einen vorgemerkten Eintrag

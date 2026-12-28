@@ -33,7 +33,6 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::error::AppError;
 use crate::personal::disposition_repo::{self, DispositionPatch};
 use crate::personal::status_repo;
-use crate::wire_enum::wire_enum;
 use crate::write_retry;
 use crate::zeitachse::ZeitachseArt;
 use crate::zeitdarstellung::zeitstil_laden;
@@ -41,19 +40,8 @@ use crate::zeitdarstellung::zeitstil_laden;
 /// Grund der gestrichenen Zeitachsen-Ereignisse bei der Rücknahme eines Wechsels.
 pub const GRUND_WECHSEL_ZURUECK: &str = "Wechsel aus dem Schichtplan zurückgenommen";
 
-wire_enum! {
-    /// Art eines Wechsels aus dem Plan (`einsatz_plan_wechsel.art`). Wire == `as_str()`.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, ToSchema)]
-    pub enum WechselArt {
-        /// An einem UHS-Block: Kräfte kommen an die UHS und gehen.
-        Uhs => "uhs",
-        /// Beginn eines Pausenblocks: Pausenstatus.
-        PauseBeginn => "pause_beginn",
-        /// Ende eines Pausenblocks: der gemerkte Status zurück.
-        PauseEnde => "pause_ende",
-    }
-    try_from = |s| format!("Ungültige Art eines Wechsels: {s}");
-}
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::abloesung::schichtplan::vollzug::WechselArt;
 
 /// Was ein Wechsel vollzieht, Felder schon geprüft (Handler).
 #[derive(Debug, Clone)]

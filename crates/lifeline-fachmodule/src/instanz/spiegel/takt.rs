@@ -9,19 +9,13 @@ use crate::instanz::melden::{self, SendError};
 use crate::instanz::repo::{self, KopplungZeile};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 static ABSTAND_S: OnceLock<u64> = OnceLock::new();
-static WECKER: tokio::sync::Notify = tokio::sync::Notify::const_new();
-static PLAN: Mutex<Option<HashMap<i64, Plan>>> = Mutex::new(None);
-
-#[derive(Debug, Clone, Copy)]
-struct Plan {
-    naechster: Instant,
-    fehlversuche: u32,
-}
-
+// Wecker und Plan liegen in Fach A, damit ein Hinweis den Lauf wecken kann (LLH-2699).
+pub use crate::benachrichtigung::hinweis_ausgang::wecken;
+use crate::benachrichtigung::hinweis_ausgang::{plan_lock, Plan, WECKER};
 /// Setzt den kurzen Abstand einmal beim Start (`--instanz-spiegel-sekunden`).
 pub fn set_abstand(sekunden: u64) {
     let _ = ABSTAND_S.set(sekunden);
@@ -29,22 +23,6 @@ pub fn set_abstand(sekunden: u64) {
 
 fn abstand_s() -> u64 {
     ABSTAND_S.get().copied().unwrap_or(5)
-}
-
-/// Der Plan; nach einer Panik unter der Sperre gilt er weiter, statt verloren zu gehen
-/// (LLH-2184).
-fn plan_lock() -> MutexGuard<'static, Option<HashMap<i64, Plan>>> {
-    PLAN.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// Weckt den Lauf: alle Kopplungen gleichen beim nächsten Durchlauf ab.
-pub fn wecken() {
-    if let Some(p) = plan_lock().as_mut() {
-        for plan in p.values_mut() {
-            plan.naechster = Instant::now();
-        }
-    }
-    WECKER.notify_one();
 }
 
 /// Ob an einer Kopplung etwas läuft: ein aktiver geführter oder gespiegelter Einsatz einer

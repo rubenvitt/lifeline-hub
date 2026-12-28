@@ -13,6 +13,9 @@
 //! ([`sperre_offene_tx`]). Anzeige und Codes gelten nur an dieser Instanz und werden nicht
 //! gespiegelt.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::dokument::eingang::anzeige::*;
+
 use super::{hash, neuer_code, InboxDisplayCode, CODE_GUELTIG_MINUTEN, CODE_TAKT_SEKUNDEN};
 use crate::error::AppError;
 use axum::extract::FromRequestParts;
@@ -261,27 +264,6 @@ async fn beende_tx(
     .bind(von)
     .bind(sperren)
     .bind(anzeige_id)
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
-}
-
-/// Sperrt jede noch nicht gesperrte Anzeige des Einsatzes, ohne ETB-Eintrag: Abschluss,
-/// Wiederöffnen und Übergang zum Spiegel schreiben ihren eigenen. `von` fehlt am Spiegel, wo der
-/// Abgleich sperrt.
-pub async fn sperre_offene_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    von: Option<i64>,
-) -> Result<(), AppError> {
-    sqlx::query(
-        "UPDATE dokument_eingang_anzeige SET gesperrt = 1, \
-           beendet_at = COALESCE(beendet_at, datetime('now')), \
-           beendet_von_id = COALESCE(beendet_von_id, ?) \
-         WHERE einsatz_id = ? AND gesperrt = 0",
-    )
-    .bind(von)
-    .bind(einsatz_id)
     .execute(&mut *conn)
     .await?;
     Ok(())

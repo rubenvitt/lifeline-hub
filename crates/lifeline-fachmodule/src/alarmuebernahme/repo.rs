@@ -7,6 +7,9 @@
 //! Ende vorbei ist. Alle Lesewege teilen [`abgelaufen_sql`]; `?1` ist dort immer `jetzt`. Ein
 //! Nachtrag macht ihn wieder frisch.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::alarmuebernahme::repo::*;
+
 use serde::Serialize;
 use sqlx::{Row, SqliteConnection, SqlitePool};
 use utoipa::ToSchema;
@@ -996,17 +999,6 @@ pub async fn letzte_deutungen(
         .into_iter()
         .map(|(zugang, deutung, at)| (zugang, (deutung.as_deref().and_then(Deutung::parse), at)))
         .collect())
-}
-
-/// Die Org und das Test-Kennzeichen eines Vorschlags (für Hinweise); `None`, wenn es ihn nicht
-/// (mehr) gibt.
-pub async fn org_von(pool: &SqlitePool, id: i64) -> Result<Option<i64>, AppError> {
-    Ok(
-        sqlx::query_scalar("SELECT org_id FROM einsatzvorschlag WHERE id = ?")
-            .bind(id)
-            .fetch_optional(pool)
-            .await?,
-    )
 }
 
 /// Löschlauf (Design-Doc D13, D15): geschlossene Vorschläge [`AUFBEWAHRUNG_TAGE`] Tage nach dem

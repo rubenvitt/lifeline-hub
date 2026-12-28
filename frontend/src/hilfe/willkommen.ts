@@ -3,7 +3,7 @@ import type { BenutzerEinstellungen } from '../api/types';
 /**
  * Schlüssel im Benutzer-Einstellungsfach (LLH-1824): Zeitpunkt, zu dem die Willkommenskarte
  * geschlossen wurde. Spiegel von `SCHLUESSEL_WILLKOMMEN_GESCHLOSSEN` in
- * `crates/lifeline-fachmodule/src/benutzer_einstellungen/mod.rs`; es zählt nur, ob er da ist.
+ * `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs`; es zählt nur, ob er da ist.
  */
 export const SCHLUESSEL_WILLKOMMEN_GESCHLOSSEN = 'willkommen_geschlossen';
 

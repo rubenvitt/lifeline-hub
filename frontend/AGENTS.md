@@ -1504,7 +1504,7 @@ anwendbar), „nicht geprüft" ist keins.
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
   Druck; LLH-1437). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
-  (`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-fachmodule/src/zeitstellen.rs`); am Schirm stehen sie über
+  (`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-einsatz/src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
   ebenso in der Schreibweise des Ausdrucks (LLH-2434, LLH-2435). Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
@@ -1528,7 +1528,7 @@ anwendbar), „nicht geprüft" ist keins.
   mit Tagen, unter einer Minute „gerade eben“ bzw. „in < 1 min“), `vorText`, `dauerZwischen`,
   `dauerAusgeschrieben` (zugänglicher Name). Kräfte-Dauern und eingestellte Längen laufen in Stunden
   weiter, weil sie neben Stunden-Grenzwerten stehen. Der Server schreibt dieselbe Form
-  (`crates/lifeline-fachmodule/src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
+  (`crates/lifeline-einsatz/src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
   `anzeige/dauer.guard.test.ts` (keine `${n} min`, `${h} h`, `{n} min</…>` und kein Stunden:Minuten mit `padStart` außerhalb von
   `anzeige/`; ausgeschriebene Einheiten in festen Sätzen sieht er nicht).
   Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in der Zone des

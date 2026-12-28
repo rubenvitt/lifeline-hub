@@ -6,7 +6,7 @@ datum: 2026-11-30
 gilt_fuer:
   - crates/lifeline-fachmodule/src/transfer.rs
   - crates/lifeline-fachmodule/src/speicher.rs
-  - crates/lifeline-fachmodule/src/anhang/mod.rs
+  - crates/lifeline-einsatz/src/anhang/mod.rs
   - src/app.rs
 herleitung:
   - docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md
@@ -39,7 +39,7 @@ herleitung:
 ```sh
 verlange 'pub const MAX_UPLOADS_JE_KONTO: usize' crates/lifeline-fachmodule/src/transfer.rs
 verlange 'speicher::pruefe_platz' crates/lifeline-fachmodule/src/transfer.rs
-verlange 'pruefe_dateiname\(dateiname\)\?' crates/lifeline-fachmodule/src/anhang/mod.rs
+verlange 'pruefe_dateiname\(dateiname\)\?' crates/lifeline-einsatz/src/anhang/mod.rs
 verlange 'transfer::upload_konto' src/app.rs
 verbiete 'LeerlaufBody' crates/lifeline-fachmodule/src/transfer.rs
 verbiete 'OnceLock' crates/lifeline-fachmodule/src/speicher.rs

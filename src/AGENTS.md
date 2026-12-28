@@ -9,12 +9,14 @@ stehen in `migrations/AGENTS.md`.
 
 ## Backend — Bibliothek in Schicht-Crates (LLH-2692, ADR-0204)
 
-Drei Schichten: der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) in
-`crates/lifeline-kern/src/`, die Fachmodule (`einsatz`, `person`, `karte`, `public_api`, `demo`,
-`lagemonitor` …) in `crates/lifeline-fachmodule/src/` und darüber Web in `src/`: `routes`, `app`,
-`api_doc`, `dev`, `static_files`, `main.rs`. Modulpfade in dieser Datei wie `db/migrationslauf.rs`
-oder `schaden/repo.rs` meinen die Wurzel ihres Crates. `src/lib.rs` gibt beide Crates per
-`pub use` weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
+Vier Schichten: der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) in
+`crates/lifeline-kern/src/`, Fach A mit dem Einsatz und was ihn trägt (`einsatz`, `auth`, `etb`,
+`person`, `fahrzeug`, `live`, `benachrichtigung` …) in `crates/lifeline-einsatz/src/`, die übrigen
+Fachmodule (`instanz`, `karte`, `uhs`, `public_api`, `demo`, `lagemonitor` …) in
+`crates/lifeline-fachmodule/src/` und darüber Web in `src/`: `routes`, `app`, `api_doc`, `dev`,
+`static_files`, `main.rs`. Modulpfade in dieser Datei wie `db/migrationslauf.rs` oder
+`schaden/repo.rs` meinen die Wurzel ihres Crates. Jede Schicht gibt die darunter per `pub use`
+weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
 - **Neuer Grundbaustein ohne Fachwissen** gehört in den Kern, ein neues Fachmodul ins Fach-Crate;
   in `src/` kommen nur Handler, Router und Auslieferung. Der Kern verweist nie nach oben: ein
   Fachfehler kommt per `impl From<FachTyp> for AppError` im eigenen Modul zum Fehler (Vorbild
@@ -23,6 +25,14 @@ oder `schaden/repo.rs` meinen die Wurzel ihres Crates. `src/lib.rs` gibt beide C
   eine Route teilen, liegt im Fach-Crate: `AppState` in `app_zustand.rs`, Routen-Helfer in
   `routen_support.rs` (unter `routes::support` weitergegeben), Live-Meldungen eines Moduls in
   dessen `live.rs` oder `status_setzen.rs`. Die Route behält dafür ein `pub(crate) use`.
+- **Fach A verweist nie in die Fachmodule** (Cargo setzt das durch). Braucht ein Modul in Fach A
+  einen Baustein von oben, zieht der Baustein nach unten; braucht ein Ablauf dort ein Modul oben,
+  zieht der Ablauf hoch. Ein geteiltes Modul hat unten einen Teil (Kopf „Teil von `<pfad>` in
+  Fach A“) und oben das Modul, das ihn mit `pub use lifeline_einsatz::<pfad>::*;` weitergibt und
+  ergänzt (Vorbild `zeitachse/repo.rs`: Lesen unten, Schreiben oben). Ein Unit-Test zieht mit dem
+  Ablauf, den er prüft, ins obere Crate (`einsatz/schwaerzung_tests.rs`).
+- **Makros über Crate-Grenzen** heißen `__name` mit `#[macro_export]` und werden per
+  `pub use crate::__name as name;` am alten Ort weitergegeben; im Makro steht `$crate::`.
 - **Was ein Crate darüber braucht, ist `pub`**; Testhilfen hinter
   `#[cfg(any(test, feature = "testhilfen"))]`, das Feature nur als Dev-Abhängigkeit.
 - **Wer Quelltext durchsucht** (Wächter in `tests/`, Unit-Tests, Skripte), läuft über alle Wurzeln
@@ -117,7 +127,7 @@ Handler (`JsonBody`, LFH-1074).
 - **Extractor-Vertrag:** Bodies nur über `crate::extract::JsonBody`, Route-IDs nur über
   `crate::extract::PfadParam` (`tests/json_extractor_guard.rs`, `tests/path_extractor_guard.rs`,
   `tests/fehler_vertrag.rs`), damit Rejections im `{error}`-Format ankommen. `PfadParam` → 400,
-  `EinsatzKontext` → 404 (`crates/lifeline-fachmodule/src/einsatz/kontext.rs`); beide sind orthogonal.
+  `EinsatzKontext` → 404 (`crates/lifeline-einsatz/src/einsatz/kontext.rs`); beide sind orthogonal.
 
 ## Backend — Eingabegrenzen (LFH-937, LFH-1074)
 
@@ -235,7 +245,7 @@ Gilt für Backend (`proptest`) und Frontend (`fast-check`).
   Invarianten (liegt nach `jetzt`, sitzt auf dem Raster, Textfolge gleich Zeitfolge), Gleichwertigkeit
   (schnell gegen einfach). Beispieltests bleiben daneben; die Eigenschaft ersetzt sie nicht.
 - **Form:** Rust in `mod eigenschaften` im Testmodul der Datei (`crates/lifeline-kern/src/zeit.rs`,
-  `crates/lifeline-fachmodule/src/erinnerung/faelligkeit.rs`), Testname als Satz. Frontend als
+  `crates/lifeline-einsatz/src/erinnerung/faelligkeit.rs`), Testname als Satz. Frontend als
   `<name>.eigenschaften.test.ts` neben dem Beispieltest
   (`frontend/src/routing/listenZustand.eigenschaften.test.ts`). Vorgabe der Fallzahl (256 bzw. 100)
   nicht senken, um Laufzeit zu sparen; ein langsamer Generator wird enger, nicht seltener.
@@ -855,7 +865,7 @@ Entscheidung: ADR-0141; Herleitung
 
 ## Backend — Cookie-Kopf (LLH-2590)
 
-- Den `Cookie`-Kopf liest nur `crates/lifeline-fachmodule/src/auth/cookie_kopf.rs`: ein Paar mit einem Byte außerhalb
+- Den `Cookie`-Kopf liest nur `crates/lifeline-einsatz/src/auth/cookie_kopf.rs`: ein Paar mit einem Byte außerhalb
   sichtbaren ASCII fällt weg, die übrigen bleiben. `axum_extra` verwürfe sonst den ganzen Kopf,
   und ein zugeworfenes Cookie einer Nachbar-Subdomain meldete die Person ab (R61).
 - Die Schicht `cookie_kopf::schicht` säubert den Kopf vor allem, was Cookies liest; der
@@ -935,7 +945,7 @@ Spec `passwort-anmeldung`, Herleitung
 - Der Eintrag schlägt nie nach außen durch (wie `audit::schreibe`); scheitert er, holt
   `auth::spur_nachholen` ihn mit dem Zeitpunkt der Aktion nach (LLH-2629, ADR-0188). Neue
   Schreibwege beider Spuren außerhalb einer Transaktion gehen über `spur_nachholen::schreiben`,
-  Nachweis `crates/lifeline-fachmodule/src/auth/spur_nachholen/tests.rs`. Ausnahme „Archiv eingespielt“
+  Nachweis `crates/lifeline-einsatz/src/auth/spur_nachholen/tests.rs`. Ausnahme „Archiv eingespielt“
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.
@@ -983,7 +993,7 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   der Admin der Freischaltung. An einen Spiegel geht eine Sendung nur über
   `helfer::vermittlung::sichtung` (202 `relayed`, die Wiederholung holt die Quittung des ELW);
   eine neue Prüfung in `sichtung::pruefe` gilt dort auch für `pruefe_vermittelt`.
-- **Verfahren der geführten Vorsichtung stehen nur in `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`** (LLH-2449):
+- **Verfahren der geführten Vorsichtung stehen nur in `crates/lifeline-einsatz/src/helfer/vorsichtung.json`** (LLH-2449):
   Server (`helfer::vorsichtung`), Kerne der Helfer-Apps (erzeugt, `scripts/vorsichtung-nativ.mjs`)
   und Frontend (`frontend/src/personen/vorsichtung.ts`) lesen dieselbe Datei. Eine Sichtung nimmt
   `method`/`reason`/`bleeding_controlled` nur als Ganzes und nur mit einem Grund des Verfahrens
@@ -1490,7 +1500,7 @@ Modul abwählen. Regeln in
 ## Backend — Stammdaten lesen (LLH-2380)
 
 Org-weite Stammdaten liest nicht jedes angemeldete Konto. Eine Leseroute nimmt einen der zwei
-Extraktoren aus `crates/lifeline-fachmodule/src/auth/session.rs`, nie `CurrentUser` allein:
+Extraktoren aus `crates/lifeline-einsatz/src/auth/session.rs`, nie `CurrentUser` allein:
 - **`PersonalLeser`** für Personendaten mit Kontakt (heute `GET /api/personnel`): Admin oder
   Führungskraft (`darf_admin_bereich`), sonst ein Mitglied eines laufenden Einsatzes der eigenen
   Org mit `module:personal:write` (LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal,
@@ -1523,7 +1533,7 @@ Entwurf `docs/superpowers/specs/2026-11-19-efvk5rbs-verwaltung-uebersicht-mitgli
 
 ## Backend — Org-Ereignisse (LFH-734)
 
-Spec `org-live`; `crates/lifeline-fachmodule/src/live/org.rs`, `src/routes/live.rs`. Ereignisse `einsatzliste` und
+Spec `org-live`; `crates/lifeline-einsatz/src/live/org.rs`, `src/routes/live.rs`. Ereignisse `einsatzliste` und
 `stammdaten` (`OrgLiveEvent`), Nutzlast `{}`, ohne `id:` und nie im Ring eines Einsatzes. Dazu
 `org_benachrichtigung` (LLH-1207) mit Kennungen als Nutzlast, nur an ihren Empfänger
 (`OrgEmpfaenger::Benutzer`, ohne Admin-Ausnahme), s. „Benachrichtigungen“.
@@ -1540,7 +1550,7 @@ Spec `org-live`; `crates/lifeline-fachmodule/src/live/org.rs`, `src/routes/live.
 ## Backend — ETB live verteilen (LLH-1976)
 
 Herleitung: `docs/superpowers/specs/2026-11-19-ywhuzag7-etb-system-live-verteilen-design.md`;
-`crates/lifeline-fachmodule/src/etb/nachlauf.rs`.
+`crates/lifeline-einsatz/src/etb/nachlauf.rs`.
 - **Jeder ETB-Eintrag, den eine Route oder ein Hintergrundlauf schreibt, geht nach dem Commit per
   `LiveHub::publiziere(einsatz_id, etb_id)` hinaus**, je ID, außerhalb der `write_retry!`-Closure,
   mit den IDs, die die Closure zurückgibt (Routen: `routes::etb_verteilen`). Ein
@@ -1558,7 +1568,7 @@ Herleitung: `docs/superpowers/specs/2026-11-19-ywhuzag7-etb-system-live-verteile
 ## Backend — Präsenz an Einzelangaben (LLH-1946)
 
 Herleitung: `docs/superpowers/specs/2026-11-19-errkrb6m-praesenzanzeige-design.md`, ADR-0074;
-`crates/lifeline-fachmodule/src/live/praesenz.rs`, `src/routes/praesenz.rs`.
+`crates/lifeline-einsatz/src/live/praesenz.rs`, `src/routes/praesenz.rs`.
 - **Flüchtiger Zustand geht am Replay-Ring vorbei**: Präsenz lebt nur im Speicher des `LiveHub`
   (Ablauf 45 s) und läuft als eigener Teilstrom ohne `id:` in den Einsatzstrom, nie über
   `publiziere_*`. Ein Verbindungsaufbau bekommt den Stand nur, wenn er etwas zeigt; der Client
@@ -1572,7 +1582,7 @@ Herleitung: `docs/superpowers/specs/2026-11-19-errkrb6m-praesenzanzeige-design.m
 ## Backend — Benachrichtigungen (LLH-1207)
 
 Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjecn9e-benachrichtigungskonzept/design.md`
-(D1–D4, D6); `crates/lifeline-fachmodule/src/benachrichtigung/`, `src/routes/benachrichtigung.rs`.
+(D1–D4, D6); `crates/lifeline-einsatz/src/benachrichtigung/`, `src/routes/benachrichtigung.rs`.
 - **Ein Schreibweg oder Scheduler meldet nach dem Commit nur über `benachrichtigung::melden`**
   mit einem `Anlass` (Art, Bezug, Auslöser per `von`, Adressaten per `an`). Wer etwas bekommt,
   entscheidet allein `aufloesung::empfaenger`: dort stehen alle Ausschlüsse (Auslöser,
@@ -2096,8 +2106,8 @@ Herleitung: `openspec/changes/archive/2026-09-29-lfh-23-retention-rest/design.md
 
 ## Backend — ClamAV-Upload-Scan (Default-AN, LFH-114/LFH-224)
 
-Scan in `crates/lifeline-fachmodule/src/anhang/mod.rs` hinter Feature `clamav` (Default an). Keine `--clamav-addr` → No-op;
+Scan in `crates/lifeline-einsatz/src/anhang/mod.rs` hinter Feature `clamav` (Default an). Keine `--clamav-addr` → No-op;
 clamd erreichbar → Scan (Fund 422); clamd weg → **503 fail-closed** (oder `--clamav-fail-open`).
-Wer `crates/lifeline-fachmodule/src/anhang/mod.rs`/`clamd_scan` anfasst, fährt auch `cargo test --no-default-features`.
+Wer `crates/lifeline-einsatz/src/anhang/mod.rs`/`clamd_scan` anfasst, fährt auch `cargo test --no-default-features`.
 `tests/karte_hintergrundbild_scan.rs` prüft 503 gegen `127.0.0.1:1`. `clamd_verbinden` hat zwei
 cfg-Varianten (`unix:` nur unter `#[cfg(unix)]`; Windows → `ScannerNichtErreichbar`).

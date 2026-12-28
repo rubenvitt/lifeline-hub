@@ -732,7 +732,7 @@ mod tests {
 
     /// Legt Org (id=1), einen Benutzer und einen Einsatz an;
     /// liefert (einsatz_id, ersteller_id).
-    /// Mirrored von crates/lifeline-fachmodule/src/etb/repo.rs tests::setup.
+    /// Mirrored von crates/lifeline-einsatz/src/etb/repo.rs tests::setup.
     async fn setup(pool: &SqlitePool) -> (i64, i64) {
         sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
             .execute(pool)

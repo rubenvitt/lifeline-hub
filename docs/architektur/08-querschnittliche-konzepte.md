@@ -12,8 +12,8 @@ Fähigkeits-Specs unter `openspec/specs/` (eingefroren, ADR-0069), die Design-Do
 ## 8.1 Organisation als Mandant
 
 Jeder Datensatz mit Fachbezug hängt über `org_id` an einer Organisation; die Organisation ist
-die Mandantengrenze (`Benutzer.org_id` in `crates/lifeline-fachmodule/src/auth/mod.rs`). Der Org-Floor läuft in jedem
-einsatzgebundenen Handler im Extractor `EinsatzKontext` (`crates/lifeline-fachmodule/src/einsatz/kontext.rs`, Prüfung
+die Mandantengrenze (`Benutzer.org_id` in `crates/lifeline-einsatz/src/auth/mod.rs`). Der Org-Floor läuft in jedem
+einsatzgebundenen Handler im Extractor `EinsatzKontext` (`crates/lifeline-einsatz/src/einsatz/kontext.rs`, Prüfung
 `berechtigung::fordere_org_zugehoerigkeit`). Dass jede Route unter `/api/incidents/{id}/…` ihn
 zieht, erzwingt `tests/einsatz_kontext_guard.rs`; die Grenze gegen eine echte zweite Organisation
 prüft `tests/cross_org.rs`. Wie ein System-Admin über die Org-Grenze liest und schreibt, regelt
@@ -24,23 +24,23 @@ prüft `tests/cross_org.rs`. Wie ein System-Admin über die Org-Grenze liest und
 Im Einsatz entscheiden Einzelrechte, nicht Rollennamen
 ([ADR-0170](entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
 präzisiert [ADR-0005](entscheidungen/ADR-0005-einsatz-autorisierung-ueber-typisierte-extractor.md)).
-Der Rechtekatalog steht in `crates/lifeline-fachmodule/src/einsatz/recht.rs`: je Modul `module:<m>:read` und
+Der Rechtekatalog steht in `crates/lifeline-einsatz/src/einsatz/recht.rs`: je Modul `module:<m>:read` und
 `module:<m>:write`, in Meldungen, Chat und ETB dazu `module:<m>:record` (Erfassen), dazu die
 Rechte auf den Einsatz (`incident:edit`, `incident:members`, `incident:leadership` …). Lesen ist
 je Modul abwählbar
 ([ADR-0172](entscheidungen/ADR-0172-lesen-ist-je-modul-ein-recht-die-org-achse-geht-vor.md)). Vier Rollen
 sind mitgeliefert (`EinsatzRolle` in `crates/lifeline-fachmodule/src/einsatz/mod.rs`, Mengen in `recht::mitgeliefert`); eigene
-Rollen legt der System-Admin der Organisation an (`crates/lifeline-fachmodule/src/einsatzrolle/`, `/api/incident-roles`). Die
+Rollen legt der System-Admin der Organisation an (`crates/lifeline-einsatz/src/einsatzrolle/`, `/api/incident-roles`). Die
 Mitgliedschaft trägt einen Abzug der Rechte, `einsatz_rolle` nur die Grundstufe; ein gekoppeltes
 Gerät bekommt seine Rechte aus der Funktionsansicht (`Funktionsansicht::rechte`). Die Gate-Typen
-(`crates/lifeline-fachmodule/src/einsatz/kontext.rs`) prüfen über `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs`, die gültigen Modul-Keys
-stehen in `crates/lifeline-fachmodule/src/einsatz/modul.rs` (Spiegel der Frontend-`modulRegistry.ts`, Drift-Test in
+(`crates/lifeline-einsatz/src/einsatz/kontext.rs`) prüfen über `crates/lifeline-einsatz/src/einsatz/berechtigung.rs`, die gültigen Modul-Keys
+stehen in `crates/lifeline-einsatz/src/einsatz/modul.rs` (Spiegel der Frontend-`modulRegistry.ts`, Drift-Test in
 `tests/modul_override.rs`). Die effektive Modulfreigabe rechnet allein der Server; der Client
 zeigt nur an (Spec [`modul-freigabe`](../../openspec/specs/modul-freigabe/spec.md)) und fragt
 Rechte nur über `frontend/src/einsatz/schreibrecht.ts`. Wer Zugriff verwaltet, regelt Spec
 [`einsatz-zugriff`](../../openspec/specs/einsatz-zugriff/spec.md), seit LLH-2282 als Recht
 `incident:members`. Erfassen ohne Schreibrecht: `EinsatzErfassungszugriff` und
-`EinsatzErfassungsfreigabe` (`crates/lifeline-fachmodule/src/einsatz/kontext.rs`) stehen nur an einer Positivliste, Regeln
+`EinsatzErfassungsfreigabe` (`crates/lifeline-einsatz/src/einsatz/kontext.rs`) stehen nur an einer Positivliste, Regeln
 in [ADR-0072](entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md)
 und [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Erfassungs-Gate (LLH-1817)“; Querwege in
 ein anderes Modul prüfen dort das Zielrecht (Abschnitt „Querwege prüfen das Zielrecht“).
@@ -94,11 +94,11 @@ Stabilitätszusage. Router und Dokument entstehen dort zusammen; den Drift fäng
 ## 8.6 Live-Aktualisierung
 
 Änderungen erreichen andere Tabs über Server-Sent Events: ein Strom je Einsatz und ein Org-Strom
-(`crates/lifeline-fachmodule/src/live/mod.rs`, `crates/lifeline-fachmodule/src/live/org.rs`, Stromgrenzen in `crates/lifeline-fachmodule/src/live/strom.rs`). Die Ereignisnamen
+(`crates/lifeline-einsatz/src/live/mod.rs`, `crates/lifeline-einsatz/src/live/org.rs`, Stromgrenzen in `crates/lifeline-einsatz/src/live/strom.rs`). Die Ereignisnamen
 sind ein Wire-Kontrakt (`LiveEvent` und `OrgLiveEvent`), gegengeprüft vom Frontend in
 `frontend/src/api/liveEvent.contract.test.ts` und `frontend/src/api/orgLiveEvent.contract.test.ts`. Ein kurz getrennter Client bekommt Verpasstes aus
 einem Ring je Einsatz über `Last-Event-ID` nachgeliefert (`REPLAY_KAPAZITAET`, `REPLAY_KARENZ` in
-`crates/lifeline-fachmodule/src/live/mod.rs`, Nachweis `tests/live_feed.rs`). Wie der Client abgleicht, legt Spec
+`crates/lifeline-einsatz/src/live/mod.rs`, Nachweis `tests/live_feed.rs`). Wie der Client abgleicht, legt Spec
 [`live-abgleich`](../../openspec/specs/live-abgleich/spec.md) fest; Org-Ereignisse regelt
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Org-Ereignisse“.
 
@@ -172,7 +172,7 @@ Spec [`zeiteingabe`](../../openspec/specs/zeiteingabe/spec.md); dass Zeiten nur 
 `frontend/src/anzeige/` formatiert werden, prüft `anzeige/zeitDarstellung.guard.test.ts`. Texte,
 die der Server fertig schreibt (ETB-Einträge, Detailzeile eines Hinweises), nennen Zeiten in Zone
 und Darstellung des Einsatzes, sonst der Organisation, sonst Europe/Berlin und taktisch; beides
-lädt nur `zeitstil_laden` in `crates/lifeline-fachmodule/src/zeitdarstellung.rs`.
+lädt nur `zeitstil_laden` in `crates/lifeline-einsatz/src/zeitdarstellung.rs`.
 
 ## 8.10 Offline-Fähigkeit
 
@@ -208,7 +208,7 @@ mehrere Tabs“ ebenda, Regeln in [`frontend/src/auth/AGENTS.md`](../../frontend
 
 Dateien eines Einsatzes liegen in der Tabelle `anhang`; jeder modulgebundene Verweis darauf
 (Dokumentenablage, ETB, Schäden, Tiere, UHS, Personen, Lageberichte, Befehle) ist in
-`anhang::repo::MODUL_LINKER` eingetragen (`crates/lifeline-fachmodule/src/anhang/repo.rs`), der Chat verknüpft frei.
+`anhang::repo::MODUL_LINKER` eingetragen (`crates/lifeline-einsatz/src/anhang/repo.rs`), der Chat verknüpft frei.
 Kartenhintergründe und UHS-Pläne haben eigene Tabellen (`migrations/0075_karte_hintergrundbild.sql`,
 `migrations/0152_uhs_plan.sql`). Uploads scannt ClamAV (Feature `clamav`, Vorgabe an): ohne `--clamav-addr` kein
 Scan, mit Fund 422, ohne erreichbaren Scanner 503 (fail-closed). Regeln:
@@ -218,10 +218,10 @@ in den `tests/*_scan.rs`.
 ## 8.14 Aufbewahrung, Löschung und Schwärzung
 
 Ein abgeschlossener Einsatz bleibt eine Schonfrist lang für alle Mitglieder lesbar
-(`NACHLAUF_STUNDEN` in `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs`); nach Ablauf seiner Aufbewahrungsfrist ist
+(`NACHLAUF_STUNDEN` in `crates/lifeline-einsatz/src/einsatz/berechtigung.rs`); nach Ablauf seiner Aufbewahrungsfrist ist
 er für jeden gesperrt, auch für den System-Admin (`einsatz::berechtigung::darf_lesen`). Fällige
 Einsätze schwärzt der Purge-Lauf (`crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs`); danach liest sie nur noch
-das Archiv `/api/retention` (`crates/lifeline-fachmodule/src/aufbewahrung/`). Personendaten werden geschwärzt (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_*.rs`) und physisch überschrieben (`secure_delete`
+das Archiv `/api/retention` (`crates/lifeline-einsatz/src/aufbewahrung/`). Personendaten werden geschwärzt (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_*.rs`) und physisch überschrieben (`secure_delete`
 in `crates/lifeline-kern/src/db.rs`, `crates/lifeline-kern/src/db/physisch.rs`). Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
 „Aufbewahrung“; Specs [`aufbewahrung`](../../openspec/specs/aufbewahrung/spec.md),
 [`aufbewahrung-archiv`](../../openspec/specs/aufbewahrung-archiv/spec.md),
@@ -236,12 +236,12 @@ Veranstaltungen 14 Tage nach ihrem Ende (`veranstaltung_extern::repo::purge`,
 
 ## 8.15 Audit und Zugangsprotokoll
 
-Anmeldungen schreiben in `auth_audit` (`crates/lifeline-fachmodule/src/auth/audit.rs`), zugangsändernde Admin-Aktionen in
-`admin_audit` (`crates/lifeline-fachmodule/src/auth/admin_audit.rs`); gelesen werden beide nur über
+Anmeldungen schreiben in `auth_audit` (`crates/lifeline-einsatz/src/auth/audit.rs`), zugangsändernde Admin-Aktionen in
+`admin_audit` (`crates/lifeline-einsatz/src/auth/admin_audit.rs`); gelesen werden beide nur über
 `routes::zugangsprotokoll` (Spec [`zugangsprotokoll`](../../openspec/specs/zugangsprotokoll/spec.md)).
-Scheitert ein Eintrag beider Spuren, holt `crates/lifeline-fachmodule/src/auth/spur_nachholen.rs` ihn nach
+Scheitert ein Eintrag beider Spuren, holt `crates/lifeline-einsatz/src/auth/spur_nachholen.rs` ihn nach
 ([ADR-0188](entscheidungen/ADR-0188-ein-eintrag-der-zugangsspur-wird-nachgeholt-wenn-die-datenbank-beim-schreiben-klemmt.md)).
-Zugriffe auf Personendaten protokolliert `crates/lifeline-fachmodule/src/person/audit_repo.rs`; die Einsicht für die
+Zugriffe auf Personendaten protokolliert `crates/lifeline-einsatz/src/person/audit_repo.rs`; die Einsicht für die
 Einsatzverwaltung regelt Spec
 [`personen-zugriffsprotokoll`](../../openspec/specs/personen-zugriffsprotokoll/spec.md). Regeln
 zur Admin-Spur: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Spur“.
@@ -251,7 +251,7 @@ zur Admin-Spur: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Spur�
 Der Server loggt über `tracing`; jeder Request läuft in einem Span mit Methode, Pfad und
 Request-ID (`x-request-id`). Gegen Log-Flut fasst `crates/lifeline-kern/src/log_drossel.rs` Ereignisse, die ein Fremder je Anfrage auslösen kann,
 zu Sammelzeilen zusammen, und
-HTTP/1-Köpfe über `HTTP1_MAX_KOPF` weist `crates/lifeline-fachmodule/src/verbindung.rs` mit 431 ab. Abstürze im Browser
+HTTP/1-Köpfe über `HTTP1_MAX_KOPF` weist `crates/lifeline-einsatz/src/verbindung.rs` mit 431 ab. Abstürze im Browser
 kommen als gedrosselte Warnzeile an (Abschnitt 8.30).
 Log und Traces richtet `crates/lifeline-telemetry` für Hub und karten-service gemeinsam ein:
 mit `OTEL_EXPORTER_OTLP_ENDPOINT` gehen Spans per OTLP hinaus und `traceparent` verbindet den Hub
@@ -262,11 +262,11 @@ Beschreibung für den Betrieb: [`docs/betrieb/observability.md`](../betrieb/obse
 ## 8.17 Anmeldung, Sitzung und Transportsicherheit
 
 Anmeldewege sind Passwort, Passkey (WebAuthn), OIDC und ein zweiter Faktor per TOTP
-(`crates/lifeline-fachmodule/src/auth/provider/`, `crates/lifeline-fachmodule/src/auth/webauthn/`, `crates/lifeline-fachmodule/src/auth/oidc/`, `crates/lifeline-fachmodule/src/auth/totp/`); welche Wege
-aktiv sind, entscheidet `crates/lifeline-fachmodule/src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
-(`crates/lifeline-fachmodule/src/auth/session.rs`), unter TLS mit dem Präfix `__Host-`, das keine Nachbar-Subdomain setzen
-kann; Sitzungen von vor dem Wechsel schreibt `crates/lifeline-fachmodule/src/auth/cookie_uebergang.rs` beim ersten Aufruf um
-([ADR-0180](entscheidungen/ADR-0180-unter-tls-heissen-sitzungs-und-oidc-cookie-host.md)); den `Cookie`-Kopf liest `crates/lifeline-fachmodule/src/auth/cookie_kopf.rs` paarweise, ein Paar mit Nicht-ASCII verliert nur sich selbst (LLH-2590). Fehlversuche begrenzt `crates/lifeline-fachmodule/src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
+(`crates/lifeline-einsatz/src/auth/provider/`, `crates/lifeline-einsatz/src/auth/webauthn/`, `crates/lifeline-einsatz/src/auth/oidc/`, `crates/lifeline-einsatz/src/auth/totp/`); welche Wege
+aktiv sind, entscheidet `crates/lifeline-einsatz/src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
+(`crates/lifeline-einsatz/src/auth/session.rs`), unter TLS mit dem Präfix `__Host-`, das keine Nachbar-Subdomain setzen
+kann; Sitzungen von vor dem Wechsel schreibt `crates/lifeline-einsatz/src/auth/cookie_uebergang.rs` beim ersten Aufruf um
+([ADR-0180](entscheidungen/ADR-0180-unter-tls-heissen-sitzungs-und-oidc-cookie-host.md)); den `Cookie`-Kopf liest `crates/lifeline-einsatz/src/auth/cookie_kopf.rs` paarweise, ein Paar mit Nicht-ASCII verliert nur sich selbst (LLH-2590). Fehlversuche begrenzt `crates/lifeline-einsatz/src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
 (Gerät und Instanz koppeln, Helfer-Einladung, App-Code, Lagebild-Link) zählen je Weg in einem
 eigenen Zähler (`rate_limit::code`), nie in der Anmeldesperre (AUTH-12). HTTPS kann der
 Server selbst terminieren (`crates/lifeline-fachmodule/src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
@@ -284,7 +284,7 @@ einer anderen Seite und eingebettete Abrufe von GET-Routen mit Wirkung enden mit
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).
 
 Einen dauerhaften Zugang wie einen Passkey legt nur an, wer die Sitzung in den letzten zehn Minuten
-bestätigt hat (`crates/lifeline-fachmodule/src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
+bestätigt hat (`crates/lifeline-einsatz/src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
 [ADR-0124](entscheidungen/ADR-0124-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
 
 Maschinen (gekoppelte Instanzen und Fremdsysteme) melden sich nicht mit einer
@@ -307,7 +307,7 @@ Personen ohne Konto schreiben nur in den Dokumenten-Eingang: ein wechselnder Cod
 höchstens 20 Dateien je Code, nie im Protokoll; ein unbekannter Code zählt als Fehlversuch der
 Quelle ([ADR-0173](entscheidungen/ADR-0173-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md), `crates/lifeline-fachmodule/src/dokument/eingang/zugriff.rs`).
 Erklärungen eines Org-Admins, die eine andere Instanz prüfen soll, unterschreibt er mit einem
-eigenen Passkey, der nie zur Anmeldung taugt (`crates/lifeline-fachmodule/src/auth/unterschrift/`). Einen nachgelieferten neuen
+eigenen Passkey, der nie zur Anmeldung taugt (`crates/lifeline-einsatz/src/auth/unterschrift/`). Einen nachgelieferten neuen
 Schlüssel nimmt die übernehmende Instanz erst nach der Bestätigung eines Admins dort an, der die
 letzten vier Zeichen des Fingerabdrucks beim Inhaber erfragt (LLH-1605).
 
@@ -328,7 +328,7 @@ sich an einer Instanz, die die Geheimnisse seiner Org verteilt, nicht mehr per P
 Einen Antrag von einem Spiegel führt die führende Instanz im Namen des Kontos aus, das ihn
 gestellt hat (LLH-1492, Spec `spiegel-antraege`): Sie baut eine Anfrage an ihren eigenen Router
 und hängt die Extension `AntragAkteur` an; `CurrentUser` nimmt das Konto dann aus ihr statt aus
-dem Cookie (`crates/lifeline-fachmodule/src/auth/session.rs`). So gelten Rechte, Modul, Freeze, `client_id`-Replay, Live und
+dem Cookie (`crates/lifeline-einsatz/src/auth/session.rs`). So gelten Rechte, Modul, Freeze, `client_id`-Replay, Live und
 Audit wie bei einem eigenen Aufruf. Die Extension legt nur `instanz::spiegel::antrag::ausfuehren`
 an; HTTP kann sie nicht setzen (`tests/instanz_spiegel.rs`,
 `ein_verschwundener_bezug_beim_fuehrer_lehnt_ab_und_ohne_anmeldung_gibt_es_keinen_akteur`). Das
@@ -349,7 +349,7 @@ nach der Bestätigung eines Menschen (Ablauf 6.6c).
 Seite verhält sich gegenüber der anderen wie die Instanz, die sich meldet, gleich wer den Code
 eingelöst hat. Eine Notübernahme braucht dort immer einen Beweis, und eine Anfrage entscheiden an
 der führenden Seite die Einsatzverwaltung und der System-Admin der Einsatz-Org
-(`EinsatzFuehrungszugriff` in `crates/lifeline-fachmodule/src/einsatz/kontext.rs`). Dafür kennen beide Seiten die Unterschriftsschlüssel der
+(`EinsatzFuehrungszugriff` in `crates/lifeline-einsatz/src/einsatz/kontext.rs`). Dafür kennen beide Seiten die Unterschriftsschlüssel der
 anderen; ein ELW liefert seine dem Hub, wo sie auf die Bestätigung eines Admins warten. Der Hub
 zieht einen Wechsel zwischen zwei ELW nach, wenn der bisherige Führer ihn bezeugt oder eine
 Unterschrift ihn belegt, die am Hub gilt (Spec `instanz-fuehrung`).
@@ -364,8 +364,8 @@ Umgebungsvariable; kein anderes Modul liest `std::env::var` (`tests/env_config_g
 ## 8.19 Benachrichtigungen
 
 Schreibwege und Scheduler melden nach dem Commit über `benachrichtigung::melden`
-(`crates/lifeline-fachmodule/src/benachrichtigung/`); zugestellt wird über die Live-Ströme, mit Schalter `--web-push` auch per
-Web Push an geschlossene Tabs (`crates/lifeline-fachmodule/src/web_push/`), mit Schalter `--ios-push` über das Push-Relais und
+(`crates/lifeline-einsatz/src/benachrichtigung/`); zugestellt wird über die Live-Ströme, mit Schalter `--web-push` auch per
+Web Push an geschlossene Tabs (`crates/lifeline-einsatz/src/web_push/`), mit Schalter `--ios-push` über das Push-Relais und
 APNs an die iOS-App bei geschlossener App (`crates/lifeline-fachmodule/src/ios_push/`, `push-relais/`, Inhalt Ende-zu-Ende
 verschlüsselt, [ADR-0090](entscheidungen/ADR-0090-ios-push-laeuft-ueber-ein-relais-mit-ende-zu-ende-verschluesselter-nutzlast.md)),
 und in Desktop-, iOS- und Android-Hülle als native Meldung, in iOS- und Android-Hülle nur bei
@@ -377,8 +377,8 @@ Spec [`benachrichtigungen`](../../openspec/specs/benachrichtigungen/spec.md); Be
 ## 8.20 Datensicherung
 
 Sicherungen sind Vollkopien der Datenbank, mit gesetzten Empfängern per `age` verschlüsselt
-(`crates/lifeline-fachmodule/src/backup/verschluesselung.rs`), geplant über `crates/lifeline-fachmodule/src/backup/scheduler.rs` und eingespielt über
-`crates/lifeline-fachmodule/src/backup/restore.rs`. Betrieb: [`docs/betrieb/backup-restore.md`](../betrieb/backup-restore.md).
+(`crates/lifeline-einsatz/src/backup/verschluesselung.rs`), geplant über `crates/lifeline-einsatz/src/backup/scheduler.rs` und eingespielt über
+`crates/lifeline-einsatz/src/backup/restore.rs`. Betrieb: [`docs/betrieb/backup-restore.md`](../betrieb/backup-restore.md).
 
 ## 8.21 Gestaltungssprache und Design System
 
@@ -591,7 +591,7 @@ Helfer-App (ADR-0101, Spec
 - **Kein Verlauf:** je Kennung eine Position in der Ablage (24 h), je Fahrzeug eine am Einsatzfahrzeug;
   Schema-Test `keine_tabelle_haelt_einen_positionsverlauf` in `tests/ortung.rs`. Der Abschluss
   löscht die Einwurf-Positionen des Einsatzes, manuell und von der Helfer-App gesetzte bleiben
-  (`crates/lifeline-fachmodule/src/ortung/kopplung.rs`, `beende_im_einsatz_tx`).
+  (`crates/lifeline-einsatz/src/ortung/kopplung.rs`, `beende_im_einsatz_tx`).
 - **Kein Koordinatenweg über die Kopplung:** die Kandidatenliste und die Abfrage der
   Kopplung tragen keine Koordinaten und kein Protokoll Kennung, Schlüssel oder Koordinaten (Prüfung
   in ADR-0103); `EinsatzFahrzeugAnzeige` nennt nur `ortung_gekoppelt`, `position_quelle` und

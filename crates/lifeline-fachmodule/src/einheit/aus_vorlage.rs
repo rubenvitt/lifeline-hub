@@ -356,7 +356,7 @@ struct PersonalZeile {
 
 /// Lage aller Stamm-Fahrzeuge in **einer** Anweisung. Eine aufgelöste Einheit zählt nicht. Liest
 /// absichtlich auch beendete Zeilen (entlassen gegen storniert); Ausnahme mit Grund in der
-/// ALLOWLIST des Wächters (`crates/lifeline-fachmodule/src/entlassung.rs`).
+/// ALLOWLIST des Wächters (`crates/lifeline-einsatz/src/entlassung.rs`).
 async fn load_fahrzeug_lagen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -408,7 +408,7 @@ async fn load_fahrzeug_lagen_tx(
 
 /// Lage aller Stamm-Personen in **einer** Anweisung. Liest absichtlich auch beendete Zeilen
 /// (entlassen gegen storniert); Ausnahme mit Grund in der ALLOWLIST des Wächters
-/// (`crates/lifeline-fachmodule/src/entlassung.rs`). `vorlagen_fahrzeug` ist je Person das Stamm-Fahrzeug der Vorlage: wer
+/// (`crates/lifeline-einsatz/src/entlassung.rs`). `vorlagen_fahrzeug` ist je Person das Stamm-Fahrzeug der Vorlage: wer
 /// ohne Einheit schon darauf sitzt, ist frei, nicht gebunden (Spec `kraefte-disposition`,
 /// „Umhängen nur auf Wunsch“).
 async fn load_personal_lagen_tx(

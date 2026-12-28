@@ -8,7 +8,8 @@
 //! Das Protokoll unterscheidet nicht zwischen Hub und ELW (Entscheidung 13): eine Kopplung kennt
 //! nur ihre Richtung, also welche Seite sich meldet ([`InstanzKopplungRichtung`]).
 
-pub mod basis32;
+// In `lifeline-kern` (LLH-2699, ADR-0204): Fach A braucht es für Unterschriften.
+pub use lifeline_kern::basis32;
 pub mod code;
 pub mod entdeckung;
 pub mod extractor;
@@ -328,7 +329,7 @@ mod art_tests {
             ),
             // Geheimnisse: „verteilend“ (Passkey-Pflicht) und „ELW verloren“.
             (
-                "crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs",
+                "crates/lifeline-einsatz/src/auth/passkey_pflicht.rs",
                 "k.art = 'standard'",
                 1,
             ),
@@ -342,7 +343,7 @@ mod art_tests {
             // Verwahrung auch beim Archiv am Ende der Nachbereitung: es wartet nur auf eine
             // Standardkopplung, die verwahren kann.
             (
-                "crates/lifeline-fachmodule/src/einsatz/archiv.rs",
+                "crates/lifeline-einsatz/src/einsatz/archiv.rs",
                 "k.art = 'standard'",
                 1,
             ),

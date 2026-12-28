@@ -85,7 +85,7 @@ export interface SnapshotDaten {
   bereitstellungsraeume?: BrListenEintrag[];
   /**
    * Offene und vermisste Tiere mit Fundort-Koordinate (LLH-1123), schmal ohne Halter und Notiz
-   * (`TierKarte` in `crates/lifeline-fachmodule/src/tier/mod.rs`). Optional wie `bereitstellungsraeume`.
+   * (`TierKarte` in `crates/lifeline-einsatz/src/tier/mod.rs`). Optional wie `bereitstellungsraeume`.
    */
   tiere?: TierKartenEintrag[];
   /**

@@ -65,6 +65,26 @@ pub struct AppState {
     pub passwort_leckpruefung: crate::auth::passwort_pruefung::Leckpruefung,
 }
 
+// Fach A (`lifeline-einsatz`) kennt `AppState` nicht (LLH-2699, ADR-0204): seine Extraktoren
+// (`CurrentUser`, `EinsatzKontext` …) nehmen nur die Teile, die sie brauchen, über `FromRef`.
+impl axum::extract::FromRef<AppState> for SqlitePool {
+    fn from_ref(state: &AppState) -> Self {
+        state.pool.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for LiveHub {
+    fn from_ref(state: &AppState) -> Self {
+        state.live.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for crate::auth::betreiber::Betreiber {
+    fn from_ref(state: &AppState) -> Self {
+        state.betreiber.clone()
+    }
+}
+
 /// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
 /// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
 /// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.

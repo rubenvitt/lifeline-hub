@@ -227,7 +227,7 @@ test('Navigationsrahmen: das Breitenmaß landet auf dem Drawer-Panel, nicht auf 
 /**
  * Modulsperre per Override (LFH-820, `openspec/changes/archive/2026-10-03-lfh-820-layout-gates-modulsperre-override/`):
  * eine Mandanten-, keine Rollenachse. Für den Admin ist kein Modul gesperrt (Admin-Ausnahme in
- * `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs`); die gesperrten Zeilen (Schloss, „Keine Berechtigung") sieht nur
+ * `crates/lifeline-einsatz/src/einsatz/berechtigung.rs`); die gesperrten Zeilen (Schloss, „Keine Berechtigung") sieht nur
  * ein Benutzer ohne die verlangte Rolle — hier der Beobachter.
  *
  * Gesperrt werden zwei Module der Kategorie Führung, die auf „Einsatzdaten“ offen steht: eine

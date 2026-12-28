@@ -5,7 +5,7 @@ status: akzeptiert
 ersetzt: ADR-0016
 datum: 2026-11-30
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/auth/**
+  - crates/lifeline-einsatz/src/auth/**
   - src/routes/auth.rs
   - crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
   - crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
@@ -55,18 +55,18 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^pub async fn anlegen\(' crates/lifeline-fachmodule/src/auth/session.rs
+verlange '^pub async fn anlegen\(' crates/lifeline-einsatz/src/auth/session.rs
 verbiete 'INSERT INTO session' 'src/routes/**'
-verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-fachmodule/src/auth/provider/registry.rs
-verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-fachmodule/src/auth/provider/mod.rs
+verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
+verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-einsatz/src/auth/provider/mod.rs
 verlange 'check_passkey_pflicht\(&state\.pool, &benutzer\)' src/routes/auth.rs
 verlange 'hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv\(conn\)' crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
 verlange 'is_passkey_pflichtig\(&state\.pool, &ziel\)' src/routes/benutzer.rs
-verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' crates/lifeline-fachmodule/src/auth/notfall.rs
+verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' crates/lifeline-einsatz/src/auth/notfall.rs
 verlange 'registry::is_aktiviert\(pool, crate::auth::provider::ID_WEBAUTHN\)' crates/lifeline-fachmodule/src/instanz/stammdaten/geheimnis.rs
-verlange 'has_passkey_pflichtigen_admin\(pool\)' crates/lifeline-fachmodule/src/auth/provider/registry.rs
+verlange 'has_passkey_pflichtigen_admin\(pool\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
 verbiete 'rate_limit::(ist_gesperrt|fehlversuch)\(' src/routes/geraet.rs src/routes/helfer.rs src/routes/instanz.rs crates/lifeline-fachmodule/src/lagebild_extern/mod.rs
-verlange 'system_rolle, passwort_wechsel_pflicht\)' crates/lifeline-fachmodule/src/auth/bootstrap.rs
+verlange 'system_rolle, passwort_wechsel_pflicht\)' crates/lifeline-einsatz/src/auth/bootstrap.rs
 ```
 
 ## Kontext

@@ -7,7 +7,7 @@ datum: 2026-11-08
 gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/**
   - src/routes/instanz.rs
-  - crates/lifeline-fachmodule/src/auth/unterschrift/**
+  - crates/lifeline-einsatz/src/auth/unterschrift/**
 herleitung:
   - openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md
   - docs/konzepte/2026-10-29-instanzkopplung-elw-hub.md

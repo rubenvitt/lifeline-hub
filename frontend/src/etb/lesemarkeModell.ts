@@ -66,7 +66,7 @@ export function lesemarkeImFenster(
 
 /**
  * Trägt der Eintrag in der Zeit-Ordnung die Marke „Neu“ (LLH-2289, design.md „Client: Zeitachse“,
- * D4)? Genau, was die Zahl der Lesemarke zählt (`crates/lifeline-fachmodule/src/etb/lesemarke.rs:laden`), damit Banner und
+ * D4)? Genau, was die Zahl der Lesemarke zählt (`crates/lifeline-einsatz/src/etb/lesemarke.rs:laden`), damit Banner und
  * Marken nicht auseinanderlaufen: über der Marke, nicht vom eigenen Konto („wer ihn schrieb, hat
  * ihn gesehen“), ohne Systemeinträge, wenn die Marke ohne sie geladen ist. Ohne gesetzte Marke
  * trägt keine Zeile „Neu“: sonst stünde sie an jeder fremden. Ebenso ohne eigene Benutzer-ID

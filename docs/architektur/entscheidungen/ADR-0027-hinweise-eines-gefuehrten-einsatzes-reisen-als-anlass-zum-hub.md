@@ -4,7 +4,7 @@ titel: Hinweise eines geführten Einsatzes reisen als Anlass zum Hub, der Hub pu
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/benachrichtigung/mod.rs
+  - crates/lifeline-einsatz/src/benachrichtigung/mod.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
   - src/routes/web_push.rs
@@ -35,9 +35,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'hinweis::vormerken\(' crates/lifeline-fachmodule/src/benachrichtigung/mod.rs
-verlange 'hinweis::vormerken_erledigt\(' crates/lifeline-fachmodule/src/benachrichtigung/mod.rs
-verlange 'konten_am_hub' crates/lifeline-fachmodule/src/benachrichtigung/mod.rs
+verlange 'hinweis_ausgang::vormerken\(' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
+verlange 'hinweis_ausgang::vormerken_erledigt\(' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
+verlange 'konten_am_hub' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
 verlange 'hinweis::annehmen\(' crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
 verlange 'push_hub_fuer' src/routes/web_push.rs
 ```

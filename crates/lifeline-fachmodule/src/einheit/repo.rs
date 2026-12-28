@@ -1,3 +1,6 @@
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::einheit::repo::*;
+
 use super::{
     mitglied_repo, EinheitAnzeige, EinheitMitgliedFahrzeug, EinheitStatus, EinheitStatusQuelle,
     StatusAnteil, StatusWert,
@@ -690,11 +693,6 @@ async fn check_gehoert_zum_einsatz(
     }
 }
 
-/// Der 409 an einer aufgelösten Einheit (Lebenszyklus, `src/AGENTS.md`).
-fn aufgeloest_conflict() -> AppError {
-    AppError::Conflict("Die Einheit ist aufgelöst".into())
-}
-
 /// `NotFound`, falls der Abschnitt nicht zum Einsatz gehört. Executor-generisch (s.
 /// [`anlegen_tx`]).
 async fn check_abschnitt(
@@ -1362,27 +1360,6 @@ pub async fn setze_fuehrer(
         .execute(pool)
         .await?;
     Ok(())
-}
-
-/// Jeder Schreibweg an einer Einheit fragt zuerst hier (LLH-1079, design.md D6): `NotFound`,
-/// wenn sie nicht zum Einsatz gehört, `Conflict` (Lebenszyklus), wenn sie aufgelöst ist. Eine
-/// aufgelöste Einheit wird nicht wieder aktiv (design.md D5).
-pub async fn require_aktiv_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    id: i64,
-) -> Result<(), AppError> {
-    let aufgeloest: Option<Option<String>> = sqlx::query_scalar(
-        "SELECT aufgeloest_at FROM einsatz_einheit WHERE id = ? AND einsatz_id = ?",
-    )
-    .bind(id)
-    .bind(einsatz_id)
-    .fetch_optional(&mut *conn)
-    .await?;
-    match aufgeloest.ok_or(AppError::NotFound)? {
-        None => Ok(()),
-        Some(_) => Err(aufgeloest_conflict()),
-    }
 }
 
 // ─── Übernehmen und Abweisen (LLH-1075, design.md D10/D11) ───────────────────────────────

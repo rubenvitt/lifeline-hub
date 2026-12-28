@@ -10,6 +10,9 @@
 //! Niemand liest die Ablage über einen Einwurf-Schlüssel; die Leserouten kommen mit LLH-1192
 //! und LLH-1199 und haben ihre eigene Anmeldung.
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::public_api::einwurf::ablage::*;
+
 use chrono::{DateTime, Datelike, TimeDelta, Utc};
 use sqlx::SqliteConnection;
 
@@ -29,8 +32,6 @@ pub const ROHDATEN_MAX: usize = 48 * 1024;
 pub const INHALTSTYP_MAX: usize = 255;
 /// Höchstlänge von `external_id` und `message_id` in Zeichen.
 pub const KENNUNG_MAX: usize = 200;
-/// Höchstlänge der Kennung einer Position in Zeichen.
-pub const POSITION_KENNUNG_MAX: usize = 128;
 /// Ohne Kennung gilt gleicher Inhalt desselben Zugangs so lange nach dem letzten Empfang als
 /// Wiederholung.
 pub const WIEDERHOLUNG_SEKUNDEN: i64 = 120;

@@ -5663,7 +5663,7 @@ export interface components {
             state: components["schemas"]["GeraetZustand"];
             /**
              * @description Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus
-             *     `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
+             *     `crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
              */
             triage_method: string | null;
         };
@@ -8487,7 +8487,7 @@ export interface components {
             skelett_dauer_tage?: number | null;
             /**
              * @description Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
-             *     `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
+             *     `crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
              */
             vorsichtung_verfahren?: string | null;
             zeitdarstellung?: components["schemas"]["Zeitdarstellung"] | null;
@@ -10362,7 +10362,7 @@ export interface components {
             person_id: number;
             /**
              * @description Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung
-             *     (`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
+             *     (`crates/lifeline-einsatz/src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
              */
             verfahren?: string | null;
         };

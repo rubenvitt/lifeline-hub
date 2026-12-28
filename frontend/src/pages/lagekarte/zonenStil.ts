@@ -101,7 +101,7 @@ export function gefahrengebietStil(warnstufe: Warnstufe, token: GlobalToken): Zo
  * Kartenbeschriftung mit.
  *
  * „keine" heißt „keine Stufe gesetzt", nicht „keine Gefahr" und nicht „unbewertet": im Backend
- * (`crates/lifeline-fachmodule/src/gefahr/repo.rs`, Severity-MAX) entsteht Rang 0 sowohl ohne Bewertung als auch aus lauter
+ * (`crates/lifeline-einsatz/src/gefahr/repo.rs`, Severity-MAX) entsteht Rang 0 sowohl ohne Bewertung als auch aus lauter
  * `keine`-Zellen, die Fälle sind nicht trennbar. Die rote Fläche ist die Vorsichtsentscheidung aus
  * {@link gefahrengebietStil}.
  *

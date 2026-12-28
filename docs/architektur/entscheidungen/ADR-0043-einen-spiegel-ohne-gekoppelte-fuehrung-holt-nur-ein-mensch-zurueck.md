@@ -7,7 +7,7 @@ gilt_fuer:
   - crates/lifeline-fachmodule/src/instanz/fuehrung/**
   - src/routes/fuehrung.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/fuehrung.rs
-  - crates/lifeline-fachmodule/src/einsatz/repo.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
   - frontend/src/instanz/Fuehrung*
   - frontend/src/instanz/fuehrung*
   - frontend/src/einsatz/spiegel/SpiegelBand.tsx
@@ -38,7 +38,7 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fuehrung_beendet_sql!' crates/lifeline-fachmodule/src/einsatz/repo.rs
+verlange 'fuehrung_beendet_sql!' crates/lifeline-einsatz/src/einsatz/repo.rs
 verlange 'fuehrung_beendet_sql!\(\)' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
 verbiete 'dienst::zurueckholen\(' 'src/**/*.rs' ':(exclude)src/routes/fuehrung.rs'
 verlange '^pub async fn zurueckholen' crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs

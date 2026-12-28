@@ -584,6 +584,32 @@ pub async fn require_fahrzeug_in_einheit_tx(
     }
 }
 
+/// Vorbedingung mit gesehenem Platz: Steht eine der Personen inzwischen in einer anderen Einheit
+/// oder auf einem anderen Fahrzeug als `platz`, `Veraltet`. `ep_ids` ist entdoppelt.
+pub async fn require_platz_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ep_ids: &[i64],
+    platz: Platzierung,
+) -> Result<(), AppError> {
+    let dort: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM einsatz_personal \
+         WHERE id IN (SELECT value FROM json_each(?)) AND einsatz_id = ? \
+         AND einheit_id IS ? AND fahrzeug_id IS ?",
+    )
+    .bind(crate::kraefte_disposition::ids_json(ep_ids))
+    .bind(einsatz_id)
+    .bind(platz.einheit_id)
+    .bind(platz.fahrzeug_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if dort == ep_ids.len() as i64 {
+        Ok(())
+    } else {
+        Err(AppError::Veraltet)
+    }
+}
+
 /// Wie [`require_fahrzeug_frei_tx`] für eine Person (LLH-1722).
 pub async fn require_personal_frei_tx(
     conn: &mut SqliteConnection,

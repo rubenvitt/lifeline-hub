@@ -246,7 +246,7 @@ async fn push_an(
     ziele: &[&PagerZiel],
     w: Option<u8>,
 ) -> Result<(), AppError> {
-    let Some(ios) = live.ios_push() else {
+    let Some(ios) = crate::ios_push::IosPush::am_live(live) else {
         return Ok(());
     };
     if ziele.is_empty() {

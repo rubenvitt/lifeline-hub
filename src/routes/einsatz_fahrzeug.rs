@@ -1018,7 +1018,8 @@ pub async fn besatzung_uebernehmen(
         disposition_repo::require_aktiv_tx(conn, einsatz_id, ef_id).await?;
         let personen = besatzung_repo::check_besatzung_menge_tx(conn, einsatz_id, &ep_ids).await?;
         if let Some(platz) = erwartet {
-            besatzung_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz).await?;
+            crate::einheit::mitglied_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz)
+                .await?;
             // Umgesetzt wird innerhalb der gesehenen Einheit; ist das Fahrzeug inzwischen woanders,
             // säßen die Personen sonst auf dem einer fremden.
             if fahrzeug.einheit_id != platz.einheit_id {

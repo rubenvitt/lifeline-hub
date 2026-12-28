@@ -2,6 +2,9 @@
 //! org-weite Führungskraft), in der eigenen Organisation. Ohne Recht 403, eine fremde oder
 //! unbekannte Planung 404. Eine Gerätesitzung plant nicht (403).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::planung::zugriff::*;
+
 use axum::extract::{FromRequestParts, Path};
 use axum::http::request::Parts;
 use std::collections::HashMap;
@@ -11,11 +14,6 @@ use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::error::AppError;
 use crate::geraet::GeraetKontext;
-
-/// Ob der Benutzer Planungen lesen und schreiben darf.
-pub fn darf_planen(benutzer: &Benutzer) -> bool {
-    benutzer.darf_einsatz_anlegen()
-}
 
 /// Extractor für die Liste und das Anlegen: ein Benutzer, der planen darf (403 sonst).
 pub struct Planer(pub Benutzer);

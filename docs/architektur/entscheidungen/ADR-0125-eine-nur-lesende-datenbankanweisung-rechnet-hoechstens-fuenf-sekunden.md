@@ -7,7 +7,7 @@ gilt_fuer:
   - crates/lifeline-kern/src/db.rs
   - crates/lifeline-kern/src/db/**
   - crates/lifeline-kern/src/error.rs
-  - crates/lifeline-fachmodule/src/einsatz/archiv/bauen.rs
+  - crates/lifeline-einsatz/src/einsatz/archiv/bauen.rs
 herleitung:
   - docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md
 ---
@@ -44,7 +44,7 @@ verlange 'SQLITE_TXN_WRITE' crates/lifeline-kern/src/db/lesefrist.rs
 verlange 'is_fristabbruch\(e\)' crates/lifeline-kern/src/error.rs
 # Der Archivbau setzt einen eigenen Handler auf dem Pool der fremden Archivdatei, nicht dem Hauptpool.
 # `sqlite3_trace` trifft auch `sqlite3_trace_v2`.
-verbiete '(set|remove)_progress_handler|sqlite3_progress_handler|sqlite3_trace|sqlite3_profile' 'src/**/*.rs' ':!crates/lifeline-kern/src/db/lesefrist.rs' ':!crates/lifeline-fachmodule/src/einsatz/archiv/bauen.rs'
+verbiete '(set|remove)_progress_handler|sqlite3_progress_handler|sqlite3_trace|sqlite3_profile' 'src/**/*.rs' ':!crates/lifeline-kern/src/db/lesefrist.rs' ':!crates/lifeline-einsatz/src/einsatz/archiv/bauen.rs'
 ```
 
 ## Kontext

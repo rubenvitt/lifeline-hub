@@ -2,7 +2,7 @@
 titel: Externe Lagemonitore
 gruppen: [fuehrung, administration]
 reihenfolge: 780
-quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, crates/lifeline-fachmodule/src/public_api/lage.rs, crates/lifeline-fachmodule/src/public_api/freigabe.rs, crates/lifeline-fachmodule/src/lagemonitor.rs, src/routes/leitung_freigabe.rs, crates/lifeline-fachmodule/src/einsatz/repo.rs, crates/lifeline-fachmodule/src/public_api/scope.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, crates/lifeline-fachmodule/src/public_api/lage.rs, crates/lifeline-fachmodule/src/public_api/freigabe.rs, crates/lifeline-fachmodule/src/lagemonitor.rs, src/routes/leitung_freigabe.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, crates/lifeline-fachmodule/src/public_api/scope.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs]
 ---
 
 ## Überblick

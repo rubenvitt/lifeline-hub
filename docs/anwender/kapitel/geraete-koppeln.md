@@ -2,7 +2,7 @@
 titel: Geräte koppeln
 gruppen: [fuehrung, geraete]
 reihenfolge: 700
-quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, crates/lifeline-fachmodule/src/geraet/mod.rs, crates/lifeline-fachmodule/src/geraet/stelle.rs, crates/lifeline-fachmodule/src/geraet/repo.rs, crates/lifeline-fachmodule/src/geraet/ablauf.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx, crates/lifeline-fachmodule/src/benachrichtigung/text.rs, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, crates/lifeline-fachmodule/src/geraet/mod.rs, crates/lifeline-einsatz/src/geraet/stelle.rs, crates/lifeline-einsatz/src/geraet/repo.rs, crates/lifeline-fachmodule/src/geraet/ablauf.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick

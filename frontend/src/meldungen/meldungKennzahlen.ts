@@ -40,7 +40,7 @@ export function isDringendOffen(m: Meldung): boolean {
 
 /**
  * Offen und noch von niemandem angefasst (Eingangszustand): die Kennzahl „Unbearbeitet“ am Server
- * (`kennzahlen` in `crates/lifeline-fachmodule/src/meldung/repo.rs`: offen und Status `neu`), die Gruppe „Neu“ der Liste und
+ * (`kennzahlen` in `crates/lifeline-einsatz/src/meldung/repo.rs`: offen und Status `neu`), die Gruppe „Neu“ der Liste und
  * die Eingrenzung `?nur=unbearbeitet` (LLH-2463).
  */
 export function isUnbearbeitet(m: Meldung): boolean {

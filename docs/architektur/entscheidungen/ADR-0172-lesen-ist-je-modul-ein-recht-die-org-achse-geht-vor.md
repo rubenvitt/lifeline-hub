@@ -4,9 +4,9 @@ titel: Lesen ist je Modul ein Recht, die Org-Achse geht vor
 status: akzeptiert
 datum: 2026-12-08
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/einsatz/recht.rs
-  - crates/lifeline-fachmodule/src/einsatz/kontext.rs
-  - crates/lifeline-fachmodule/src/einsatz/berechtigung.rs
+  - crates/lifeline-einsatz/src/einsatz/recht.rs
+  - crates/lifeline-einsatz/src/einsatz/kontext.rs
+  - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
   - src/routes/live.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
   - crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
@@ -43,8 +43,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'ModulLesen\(' crates/lifeline-fachmodule/src/einsatz/recht.rs
-verlange 'pub fn modul_person\(' crates/lifeline-fachmodule/src/einsatz/kontext.rs
+verlange 'ModulLesen\(' crates/lifeline-einsatz/src/einsatz/recht.rs
+verlange 'pub fn modul_person\(' crates/lifeline-einsatz/src/einsatz/kontext.rs
 verlange 'fn liest_zu_wenig_fuer\(' crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
 verlange 'pub const LESEN_GESPERRT' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
 verlange 'fn rechte_geaendert\(' src/routes/live.rs

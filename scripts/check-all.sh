@@ -817,7 +817,7 @@ schritt_21() {
   # Erzeugt beide Dateien neu und vergleicht sie mit dem Repo (scripts/design/tokens-nativ.mjs):
   # ein geänderter Token der Oberfläche, dessen native Ausgabe niemand nachzieht, wird rot.
   "$ROOT/scripts/check-design-tokens-nativ.sh"
-  # Die Verfahren der geführten Vorsichtung (LLH-2449) aus crates/lifeline-fachmodule/src/helfer/vorsichtung.json, gleiches Muster.
+  # Die Verfahren der geführten Vorsichtung (LLH-2449) aus crates/lifeline-einsatz/src/helfer/vorsichtung.json, gleiches Muster.
   "$ROOT/scripts/check-vorsichtung-nativ.sh"
 }
 
