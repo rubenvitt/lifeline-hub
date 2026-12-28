@@ -922,6 +922,40 @@ describe('Blatt „Alarme und Eingänge“', () => {
     await waitFor(() => expect(anfragen).toEqual(['einzeln 3', 'alle']));
   });
 
+  it('„Eingänge gelesen“ sagt es, wenn „Aufgenommen in …“ nicht angenommen wird, und geht noch einmal', async () => {
+    const aufnahme = benachrichtigung({
+      id: 3,
+      art: 'einsatz_aufnahme',
+      stufe: 'hinweis',
+      bezug_typ: 'einsatz',
+      bezug_id: 7,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+    });
+    verlauf = [aufnahme];
+    let isAbgelehnt = true;
+    server.use(
+      http.get('/api/notifications', () => HttpResponse.json([aufnahme])),
+      http.post('/api/notifications/:id/acknowledge', () =>
+        isAbgelehnt
+          ? HttpResponse.json({ error: 'Nicht erlaubt' }, { status: 403 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+      http.post('/api/incidents/7/notifications/read', () => {
+        verlauf = verlauf.map((n) => ({ ...n, quittiert_at: zeit(0) }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    await b.findByRole('link', { name: /Aufgenommen in Starkregen Nord 12/ });
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByRole('alert')).toHaveTextContent('Nicht gespeichert, bitte noch einmal.');
+    isAbgelehnt = false;
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    expect(b.queryByRole('alert')).toBeNull();
+  });
+
   it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
     verlauf = [
       benachrichtigung({

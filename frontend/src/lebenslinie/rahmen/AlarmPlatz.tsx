@@ -504,7 +504,12 @@ function useEingaenge(einsatzId: number) {
         .filter((n) => istOrgArt(n.art))
         .map((n) => saveBenachrichtigungQuittiertOfflineCapable(benutzer.id, einsatzId, n.id)),
     )
-      .then(() => saveEingaengeGelesenOfflineCapable(benutzer.id, einsatzId, bis))
+      .then((einzelne) => {
+        // Danach gälte auch der abgelehnte als gelesen, und niemand könnte es noch einmal versuchen.
+        const abgelehnt = einzelne.find((e) => e.status === 'rejected');
+        if (abgelehnt) throw abgelehnt.reason;
+        return saveEingaengeGelesenOfflineCapable(benutzer.id, einsatzId, bis);
+      })
       .then(
         (zustand) => {
           if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey });
