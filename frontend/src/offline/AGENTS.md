@@ -265,6 +265,14 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   **Räummarke** des Einsatzes (`lagebildRaeummarkeSetzen`, Geräteuhr = Zeitpunkt der Antwort),
   entfernt unbeobachtete Queries des Einsatzes und ruft beobachtete neu ab, auch Detail-Keys.
   Kein `resetQueries`. Erstes Sehen (Abruf, `hydrate`, Vorrat) merkt nur den Stand.
+- **Ausnahme `meta.manualOnly` (LLH-2675):** Eine beobachtete Query aus `MANUAL_ONLY_KEYS`
+  (Personendetail, Druckansichten) lädt nicht neu, ihr Abruf schriebe einen Zugriff ins
+  Protokoll, den niemand getan hat. Sie verliert sofort ihre Daten (laufender Abruf still
+  abgebrochen) und steht im Fehlerzustand mit `NachSchwaerzungGeleert`
+  (`offline/nachSchwaerzungGeleert.ts`). `SeitenFehler` zeigt dafür `SeitenGeleert` („Stand nach
+  einer Schwärzung geleert“, `info`, „Erneut abrufen“); Ansichten mit eigenem Fehler-`Alert`
+  prüfen `istNachSchwaerzungGeleert` davor. Eine neue Ansicht eines solchen Keys braucht
+  denselben Zweig.
 - **Die Marke gilt in `lagebildStandZulaessig`:** ein Stand vor ihr kommt nicht auf die Platte,
   nicht aus dem Vorrat und nicht ins `hydrate`. `abonnieren` belegt den Wächter aus dem Vorrat
   vor, sonst fiele eine Schwärzung zwischen zwei Sitzungen nicht auf.
