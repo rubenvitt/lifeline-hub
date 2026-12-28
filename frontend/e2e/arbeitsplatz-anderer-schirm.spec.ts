@@ -1,6 +1,11 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { einsatzPerApi } from './einsatz-kern';
-import { anmeldenAlsAdmin } from './rollen-kern';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
 
 /**
  * Auf anderem Schirm öffnen (LLH-2732, Epic LLH-2726 „Mehrere Bildschirme“): Chromium mit zwei
@@ -11,7 +16,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  *
  * Mutationsproben, je einmal rot gesehen:
  *  • `oeffneWand` wieder mit `window.open(pfad, WAND_FENSTER)` → „Wand liegt rechts“
- *  • `waehleSchirm` gibt `currentScreen` zurück → beide Fenster links
+ *  • `waehleSchirm` gibt `currentScreen` zurück → „Wand liegt rechts“
  */
 
 const SCHIRME = '--screen-info={0,0 1600x900}{1600,0 1920x1080}';
@@ -62,8 +67,22 @@ test('Wand und Nebenfenster öffnen auf dem anderen Schirm', async ({
     baseURL!,
   );
   try {
+    // Eine Führungskraft mit neuem Rahmen (dort steht „Wand öffnen“ im Einsatzmenü).
     await anmeldenAlsAdmin(page, { startseite: false });
-    const einsatz = await einsatzPerApi(page, `E2E Anderer Schirm ${Date.now()}`);
+    // Der neue Rahmen gilt nur in Übungen (Spec Lebenslinie, 9).
+    const angelegt = await page.request.post('/api/incidents', {
+      data: { bezeichnung: `E2E Anderer Schirm ${Date.now()}`, einsatzart: 'uebung' },
+    });
+    expect(angelegt.ok(), await angelegt.text()).toBe(true);
+    const einsatz = String(((await angelegt.json()) as { id: number }).id);
+    const konto = await benutzerAnlegen(page, 'fuehrungspersonal');
+    await mitgliedEintragen(page, einsatz, konto.id, 'fuehrungspersonal');
+    const schalter = await page.request.patch(`/api/users/${konto.id}`, {
+      data: { neue_oberflaeche: true },
+    });
+    expect(schalter.ok(), await schalter.text()).toBe(true);
+    await benachrichtigungenQuittieren(konto);
+    await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
     await page.goto(`/einsaetze/${einsatz}/etb`);
     expect((await lage(page)).x).toBeLessThan(RECHTS.x);
     expect(
