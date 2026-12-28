@@ -924,7 +924,14 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             );
         }
 
-        let (cert_pfad, key_pfad) = lifeline_hub::tls::beschaffe_cert(&config, sans).await?;
+        let (cert_pfad, key_pfad) = lifeline_hub::tls::beschaffe_cert(
+            config.tls_cert.as_deref(),
+            config.tls_key.as_deref(),
+            &config.db_path,
+            config.tls_mkcert_install,
+            sans,
+        )
+        .await?;
         let fingerabdruck = std::fs::read(&cert_pfad)
             .ok()
             .and_then(|pem| lifeline_hub::instanz::identitaet::tls_fingerabdruck_pem(&pem));

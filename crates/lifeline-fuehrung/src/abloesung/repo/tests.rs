@@ -1988,9 +1988,11 @@ async fn entlassung_beendet_die_schicht() {
             .is_empty(),
         "keine Erinnerung nach der Fälligkeit"
     );
+    // Der Takt selbst liegt in den Fachmodulen darüber (LLH-2700); seine Erinnerungen deckt
+    // `ausloesbar` oben ab, hier der Teil mit Ablösungs-Hinweisen.
     let live = crate::live::LiveHub::new();
     let mut rx = live.abonniere(w.e);
-    crate::erinnerung::scheduler::tick_einmal(
+    crate::abloesung::schichtplan::hinweis::faellige_melden(
         &w.pool,
         &live,
         crate::zeit::parse_utc("2030-06-03 14:01:00").unwrap(),

@@ -7,7 +7,7 @@ gilt_fuer:
   - frontend/src/offline/**
   - src/routes/erinnerung.rs
   - crates/lifeline-einsatz/src/erinnerung/repo.rs
-  - crates/lifeline-fachmodule/src/abloesung/repo/ruecknahme.rs
+  - crates/lifeline-fuehrung/src/abloesung/repo/ruecknahme.rs
 herleitung:
   - docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md
   - docs/superpowers/plans/2026-12-06-qycptac1-schaden-erinnerung-ohne-netz.md

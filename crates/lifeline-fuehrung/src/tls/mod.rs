@@ -181,13 +181,17 @@ fn erzeuge_und_cache_rcgen(
 }
 
 /// Beschafft ein Cert nach Präzedenz und liefert die zu ladenden PEM-Pfade.
-/// BYO mit fehlender Datei → fail-fast. mkcert-Fehler → Fallback rcgen (Cache).
+/// BYO mit fehlender Datei → fail-fast. mkcert-Fehler → Fallback rcgen (Cache). Die Angaben
+/// kommen aus der Konfiguration (`--tls-cert`, `--tls-key`, `--db-path`, `--tls-mkcert-install`).
 pub async fn beschaffe_cert(
-    cfg: &crate::config::Config,
+    tls_cert: Option<&str>,
+    tls_key: Option<&str>,
+    db_path: &str,
+    mkcert_install: bool,
     sans: Vec<String>,
 ) -> Result<(PathBuf, PathBuf), AppError> {
     // Teil-BYO (nur eine Hälfte gesetzt) ist Fehlkonfiguration → fail-fast.
-    match (cfg.tls_cert.as_deref(), cfg.tls_key.as_deref()) {
+    match (tls_cert, tls_key) {
         (Some(_), None) | (None, Some(_)) => {
             return Err(AppError::Internal(
                 "--tls-cert und --tls-key müssen gemeinsam gesetzt sein".into(),
@@ -195,17 +199,17 @@ pub async fn beschaffe_cert(
         }
         _ => {}
     }
-    let (cache_cert, cache_key) = cache_pfade(&cfg.db_path);
+    let (cache_cert, cache_key) = cache_pfade(db_path);
     let cache_ist_passend = cache_passend(&cache_cert, &cache_key, &sans);
-    let ist_byo = cfg.tls_cert.is_some(); // beide gesetzt (s. Fail-Fast oben) → BYO gewinnt, Cache wird nicht angefasst
+    let ist_byo = tls_cert.is_some(); // beide gesetzt (s. Fail-Fast oben) → BYO gewinnt, Cache wird nicht angefasst
     if !ist_byo && cache_gueltig(&cache_cert, &cache_key) && !cache_ist_passend {
         tracing::warn!(
             "Cache-Cert SAN-Mismatch — vorhandenes Cache-Cert wird wegen geänderter SANs neu erzeugt"
         );
     }
     let plan = plane_cert(
-        cfg.tls_cert.as_deref(),
-        cfg.tls_key.as_deref(),
+        tls_cert,
+        tls_key,
         cache_ist_passend,
         &RealMkcert,
         sans.clone(),
@@ -226,7 +230,7 @@ pub async fn beschaffe_cert(
         }
         CertQuelle::Cache => Ok((cache_cert, cache_key)),
         CertQuelle::Mkcert => {
-            match mkcert_erzeugen(&cache_cert, &cache_key, &plan.sans, cfg.tls_mkcert_install) {
+            match mkcert_erzeugen(&cache_cert, &cache_key, &plan.sans, mkcert_install) {
                 Ok(()) => Ok((cache_cert, cache_key)),
                 Err(e) => {
                     tracing::warn!("mkcert fehlgeschlagen ({e}) — Fallback rcgen");

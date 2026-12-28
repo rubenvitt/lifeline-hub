@@ -148,10 +148,11 @@ pub async fn status_setzen_intern(
         crate::einheit::status_setzen::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &beruehrt.personen {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     crate::abloesung::live::publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &beruehrt.abloesung,
         &beruehrt.hinweise,

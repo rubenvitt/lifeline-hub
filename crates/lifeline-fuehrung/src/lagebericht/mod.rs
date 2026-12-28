@@ -1,6 +1,5 @@
 pub mod aussen;
 pub mod repo;
-pub mod vorformulieren;
 
 use crate::error::AppError;
 use crate::vorlagendokument::{self as kern, Abschnittsart, Dokumentart};

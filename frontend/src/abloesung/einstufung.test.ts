@@ -54,7 +54,7 @@ describe('computeEinstufung — dieselben Grenzfälle wie im Backend', () => {
     expect(computeEinstufung(f, dayjs('2026-09-22T15:29:00Z'), 30)).toBe('vorwarnung');
   });
   it('die Vorwarnung kommt aus der Schicht, nicht aus einer festen Zahl (LLH-1122)', () => {
-    // Spiegel von `einstufung_mit_eigener_vorwarnung` in `crates/lifeline-fachmodule/src/abloesung/mod.rs`.
+    // Spiegel von `einstufung_mit_eigener_vorwarnung` in `crates/lifeline-fuehrung/src/abloesung/mod.rs`.
     expect(computeEinstufung(f, t('2026-09-22 14:45:00'), 45)).toBe('vorwarnung');
     expect(computeEinstufung(f, t('2026-09-22 14:44:59'), 45)).toBe('planmaessig');
     expect(computeEinstufung(f, t('2026-09-22 14:45:00'), 30)).toBe('planmaessig');

@@ -12,7 +12,6 @@ use super::abbildung;
 use super::paket::{
     Antrag, AntragQuittung, KontoAngabe, ANTRAEGE_BYTES_MAX, ANTRAEGE_MAX, ANTRAG_DATEN_MAX,
 };
-use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::instanz::repo::KopplungZeile;
 use crate::instanz::stammdaten::StammdatenArt;
@@ -405,7 +404,7 @@ pub fn beantragbar(methode: &Method, pfad: &str) -> Option<&'static Beantragbar>
 /// Schicht vor den Einsatzrouten (D9): eine beantragbare Erfassung an einem Spiegel wird zum
 /// Antrag, alles andere läuft weiter (am Spiegel sperrt der Schutz-Trigger, D10).
 pub async fn schicht(
-    State(state): State<AppState>,
+    State(pool): State<SqlitePool>,
     pfad: Option<MatchedPath>,
     req: Request,
     next: Next,
@@ -419,7 +418,7 @@ pub async fn schicht(
     let spiegel: Option<String> =
         match sqlx::query_scalar("SELECT fremde_kennung FROM einsatz_spiegel WHERE einsatz_id = ?")
             .bind(einsatz_id)
-            .fetch_optional(&state.pool)
+            .fetch_optional(&pool)
             .await
         {
             Ok(s) => s,
@@ -428,7 +427,7 @@ pub async fn schicht(
     let Some(kennung) = spiegel else {
         return next.run(req).await;
     };
-    match beantragen(&state, b, einsatz_id, &kennung, req).await {
+    match beantragen(&pool, b, einsatz_id, &kennung, req).await {
         Ok(r) => r,
         Err(e) => e.into_response(),
     }
@@ -524,7 +523,7 @@ async fn kopplung_des_spiegels(
 
 /// Legt eine Erfassung am Spiegel als Antrag ab.
 async fn beantragen(
-    state: &AppState,
+    pool: &SqlitePool,
     b: &Beantragbar,
     einsatz_id: i64,
     _kennung: &str,
@@ -533,12 +532,12 @@ async fn beantragen(
     use axum::extract::FromRequestParts;
     let (mut parts, body) = req.into_parts();
     let crate::auth::session::CurrentUser(benutzer) =
-        crate::auth::session::CurrentUser::from_request_parts(&mut parts, state).await?;
+        crate::auth::session::CurrentUser::from_request_parts(&mut parts, pool).await?;
     // Dieselbe Schranke wie die Route: Schreib- oder Erfassungsrecht im Modul des Pfads (die
     // Mitgliedschaft samt Rechten ist gespiegelt, LLH-2282). Die Eigen-Prüfungen beim Erfassen
     // (keine Lagemeldung, nur eigene Berichtigungen) greifen beim Führer, der den Antrag unter dem
     // Konto des Antragstellers über dieselbe Route ausführt (`AntragAkteur`).
-    let rechte = crate::einsatz::repo::mitgliedschaft_von(&state.pool, einsatz_id, benutzer.id)
+    let rechte = crate::einsatz::repo::mitgliedschaft_von(pool, einsatz_id, benutzer.id)
         .await?
         .map(|(_, rechte)| rechte)
         .unwrap_or_default();
@@ -553,17 +552,17 @@ async fn beantragen(
     }
     let status: String = sqlx::query_scalar("SELECT status FROM einsatz WHERE id = ?")
         .bind(einsatz_id)
-        .fetch_one(&state.pool)
+        .fetch_one(pool)
         .await?;
     if status != "aktiv" {
         return Err(AppError::Conflict(
             "Einsatz ist abgeschlossen und schreibgeschützt".into(),
         ));
     }
-    let params = axum::extract::RawPathParams::from_request_parts(&mut parts, state)
+    let params = axum::extract::RawPathParams::from_request_parts(&mut parts, pool)
         .await
         .map_err(|_| AppError::NotFound)?;
-    let bytes = axum::body::to_bytes(body, crate::app_zustand::JSON_BODY_MAX)
+    let bytes = axum::body::to_bytes(body, crate::extract::JSON_BODY_MAX)
         .await
         .map_err(|_| AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))?;
     if bytes.len() > ANTRAG_DATEN_MAX {
@@ -589,7 +588,7 @@ async fn beantragen(
         .filter(|(name, _)| *name != "id")
         .map(|(name, wert)| (name.to_string(), wert.to_string()))
         .collect();
-    let (id, zustand, neu) = crate::write_retry!(&state.pool, |conn| {
+    let (id, zustand, neu) = crate::write_retry!(pool, |conn| {
         lege_an_tx(conn, b, einsatz_id, benutzer.id, &pfad, daten.clone(), None).await
     })?;
     if neu {

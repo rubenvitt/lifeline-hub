@@ -7,7 +7,6 @@
 // Teil in Fach A (LLH-2699, ADR-0204).
 pub use lifeline_einsatz::helfer::alarm::*;
 
-use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::helfer::pager::{kuerzen, PagerKlartext, TEXT_MAX_ZEICHEN};
 use crate::live::LiveHub;
@@ -384,22 +383,23 @@ pub async fn live_melden(pool: &SqlitePool, geraet_id: i64) -> Result<bool, AppE
 /// [`ERINNERUNG_NACH_S`](crate::helfer::pager::ERINNERUNG_NACH_S) die ohne Antwort. Fehler loggt
 /// es nur; die Anfrage scheitert daran nie.
 pub async fn zustellen(
-    state: &AppState,
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
     einsatz_id: i64,
     alarm_id: i64,
     empfaenger: &[(i64, bool)],
 ) {
     let ids: Vec<i64> = empfaenger.iter().map(|(id, _)| *id).collect();
-    state.live.melde_helfer_alarm(ids.clone(), alarm_id);
-    if state.live.ios_push().is_none() || ids.is_empty() {
+    live.melde_helfer_alarm(ids.clone(), alarm_id);
+    if live.ios_push().is_none() || ids.is_empty() {
         return;
     }
-    if let Err(e) = push_an(&state.pool, &state.live, einsatz_id, alarm_id, &ids, None).await {
+    if let Err(e) = push_an(pool, live, einsatz_id, alarm_id, &ids, None).await {
         tracing::warn!(einsatz_id, alarm_id, fehler = %e, "Alarm an Helfergeräte nicht gesendet");
     }
     tokio::spawn(erinnern_alarm(
-        state.pool.clone(),
-        state.live.clone(),
+        pool.clone(),
+        live.clone(),
         einsatz_id,
         alarm_id,
         ids,
@@ -417,7 +417,7 @@ async fn push_an(
     geraet_ids: &[i64],
     w: Option<u8>,
 ) -> Result<(), AppError> {
-    let Some(ios) = crate::ios_push::IosPush::am_live(live) else {
+    let Some(ios) = live.ios_push() else {
         return Ok(());
     };
     let anmeldungen = crate::helfer::push::load_device_registrations(pool, geraet_ids).await?;
@@ -691,7 +691,11 @@ fn probe_drossel_freigeben(geraet_id: i64) {
 
 /// Schickt dem Gerät einen Probealarm (`art = "probe"`, `t = 0`) über Live-Strom und Relais;
 /// nichts wird gespeichert. 429, wenn der letzte weniger als [`PROBE_ABSTAND`] zurückliegt.
-pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppError> {
+pub async fn probe_senden(
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
+    geraet_id: i64,
+) -> Result<(), AppError> {
     {
         let mut letzte = LETZTE_PROBE.lock().unwrap_or_else(|e| e.into_inner());
         let jetzt = std::time::Instant::now();
@@ -708,20 +712,20 @@ pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppErr
     }
     // Alarm 0 gibt es nie: Live-Ereignis `helfer_alarm` mit `alarm_id` 0 und Kollaps-Kennung
     // des Alarms 0 sind die Probe.
-    state.live.melde_helfer_alarm(vec![geraet_id], 0);
-    let Some(ios) = crate::ios_push::IosPush::am_live(&state.live) else {
+    live.melde_helfer_alarm(vec![geraet_id], 0);
+    let Some(ios) = live.ios_push() else {
         return Ok(());
     };
-    let anmeldungen =
-        match crate::helfer::push::load_device_registrations(&state.pool, &[geraet_id]).await {
-            Ok(a) => a,
-            Err(e) => {
-                // Die Probe ging nicht hinaus: der Eintrag der Drossel fällt, damit ein neuer
-                // Versuch nicht erst nach `PROBE_ABSTAND` geht (LLH-2573).
-                probe_drossel_freigeben(geraet_id);
-                return Err(e);
-            }
-        };
+    let anmeldungen = match crate::helfer::push::load_device_registrations(pool, &[geraet_id]).await
+    {
+        Ok(a) => a,
+        Err(e) => {
+            // Die Probe ging nicht hinaus: der Eintrag der Drossel fällt, damit ein neuer
+            // Versuch nicht erst nach `PROBE_ABSTAND` geht (LLH-2573).
+            probe_drossel_freigeben(geraet_id);
+            return Err(e);
+        }
+    };
     let klartext = PagerKlartext {
         v: 1,
         s: crate::instanz::name().to_owned(),
@@ -734,7 +738,7 @@ pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppErr
     };
     ios.versenden_helfer_alarm(
         0,
-        state.live.clone(),
+        live.clone(),
         anmeldungen
             .into_iter()
             .map(|a| (a, klartext.clone()))

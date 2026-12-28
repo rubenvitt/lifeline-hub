@@ -293,5 +293,8 @@ pub fn is_zertifikat_fehler(e: &reqwest::Error) -> bool {
     false
 }
 
-#[cfg(test)]
-pub(crate) mod tests;
+/// Hilfen der Zertifikat-Tests; mit Feature `testhilfen` auch für Tests darüber (der Webhook liegt
+/// in `lifeline-fachmodule`, LLH-2700, ADR-0204).
+#[cfg(any(test, feature = "testhilfen"))]
+#[allow(dead_code, unused_imports)]
+pub mod tests;

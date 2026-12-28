@@ -20,12 +20,12 @@
 // Teil in Fach A (LLH-2699, ADR-0204).
 pub use lifeline_einsatz::ortung::*;
 
-use crate::app_zustand::AppState;
+use crate::live::LiveHub;
 
 /// Live-Ereignis der Lagekarte für das Ziel, dasselbe wie an den Handwegen. Nach dem Commit
 /// rufen.
-pub fn publiziere(state: &AppState, einsatz_id: i64, ziel: Ortungsziel) {
-    publiziere_live(&state.live, einsatz_id, ziel);
+pub fn publiziere(live: &LiveHub, einsatz_id: i64, ziel: Ortungsziel) {
+    publiziere_live(live, einsatz_id, ziel);
 }
 
 pub mod fern;

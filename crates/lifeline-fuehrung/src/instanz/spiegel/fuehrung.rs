@@ -16,7 +16,7 @@
 //!   0, damit der neue Führer alles liefert und seine Abbildung mitschickt (`Zeile.gegen`, E3).
 //!
 //! Nur dieses Modul legt `einsatz_spiegel` außerhalb der Übernahme an oder entfernt sie
-//! (ADR-0018: Schreibwege am Merker `spiegel_uebernahme` liegen in `crates/lifeline-fachmodule/src/instanz/spiegel/`).
+//! (ADR-0018: Schreibwege am Merker `spiegel_uebernahme` liegen in `crates/lifeline-fuehrung/src/instanz/spiegel/`).
 
 use super::paket::{BruchAntwort, EinsatzStand, BRUCH_MAX, EINSAETZE_MAX};
 use super::schema;

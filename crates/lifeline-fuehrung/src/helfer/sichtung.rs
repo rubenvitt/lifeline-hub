@@ -824,12 +824,13 @@ pub async fn uebernehmen_tx(
 /// Meldet eine Übernahme nach dem Commit: ETB-Eintrag und berührte Personen live, höchstens
 /// ein SK-I-Hinweis je Sendung (E12). Kein Log mit Personendaten.
 pub async fn melden(
-    state: &crate::app_zustand::AppState,
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
     einsatz_id: i64,
     akteur: i64,
     u: &Uebernahme,
 ) {
-    melden_mit(&state.pool, &state.live, einsatz_id, akteur, u).await;
+    melden_mit(pool, live, einsatz_id, akteur, u).await;
 }
 
 /// [`melden`] ohne `AppState`, für das ELW, das ein vermitteltes Stück im Abgleich übernimmt

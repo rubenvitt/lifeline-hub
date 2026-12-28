@@ -57,7 +57,7 @@ pub async fn vollziehen(
 
 /// [`vollziehen`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316). Liefert die
 /// Folgeschichten, den ETB-Eintrag und die Wirkung außerhalb der Ablösung.
-pub(crate) async fn vollziehen_tx(
+pub async fn vollziehen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     id: i64,

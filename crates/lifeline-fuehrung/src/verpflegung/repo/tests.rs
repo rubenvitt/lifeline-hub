@@ -1552,13 +1552,15 @@ async fn empfaenger_mit_gliederung_und_staerke() {
     assert_eq!(r.einheiten[2].ist_kumuliert, Staerke::neu(0, 1, 8));
     assert_eq!(z.aufgeloest_at, None);
 
-    // Dieselben Stärken wie die Einheitenliste.
-    let kraeftebaum = crate::einheit::repo::liste(&w.pool, w.e).await.unwrap();
+    // Dieselben Stärken wie die Einheitenliste: die liest `eigene`/`kumuliert` derselben Quelle
+    // (die Liste selbst liegt in den Fachmodulen darüber, LLH-2700).
+    let staerken = crate::einheit::repo::load_staerken_je_einheit(&w.pool, w.e)
+        .await
+        .unwrap();
     for e in &r.einheiten {
-        let k = kraeftebaum.iter().find(|k| k.id == e.id).unwrap();
         assert_eq!(
             (e.ist, e.ist_kumuliert),
-            (k.ist, k.ist_kumuliert),
+            (staerken.eigene(e.id), staerken.kumuliert(e.id)),
             "{}",
             e.name
         );

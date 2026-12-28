@@ -1091,7 +1091,7 @@ pub async fn verlauf(
 /// entlassen oder storniert 409 (LLH-1079), einer Einheit zugehörig 409 (Einheit bringt
 /// Fahrzeuge). [`belege_tx`] und die Übernahme eines Fahrzeugs als Einheit beim Eintreffen
 /// (LLH-1444, `eintreffen::fahrzeug_als_einheit_tx`) teilen sie.
-pub(crate) async fn einheitenloses_fahrzeug_br_tx(
+pub async fn einheitenloses_fahrzeug_br_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     ef_id: i64,
@@ -1122,7 +1122,7 @@ pub(crate) async fn einheitenloses_fahrzeug_br_tx(
 /// - austritt zusätzlich: der übergebene `br_id` muss dem `aktueller_br_id` des
 ///   Objekts entsprechen — sonst trägt das Event eine falsche br_id (ETB-Text
 ///   „verlässt BR X" wäre falsch). Bei Mismatch `Conflict`.
-pub(super) fn check_art_vorbedingung(
+pub fn check_art_vorbedingung(
     art: &BrBelegungsArt,
     aktueller_br_id: Option<i64>,
     br_id: i64,

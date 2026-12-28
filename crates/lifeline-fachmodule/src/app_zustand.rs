@@ -85,10 +85,9 @@ impl axum::extract::FromRef<AppState> for crate::auth::betreiber::Betreiber {
     }
 }
 
-/// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
-/// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
-/// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
-pub const JSON_BODY_MAX: usize = 256 * 1024;
+/// Body-Limit jeder Route ohne eigenes: im Kern bei `JsonBody`, weil auch Fach B es braucht
+/// (LLH-2700, ADR-0204).
+pub use crate::extract::JSON_BODY_MAX;
 
 /// Body-Grenze der öffentlichen API unter `/api/v1/` (LLH-1653, Spec `oeffentliche-api-vertrag`):
 /// Fremdsysteme schicken kurze JSON-Bodies (Alarmmeldung, Position, Rechner-Anfrage). Angewendet

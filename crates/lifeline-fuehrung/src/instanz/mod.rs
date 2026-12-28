@@ -318,12 +318,12 @@ mod art_tests {
         let stellen: &[(&str, &str, usize)] = &[
             // Stammdaten: Quelle der meldenden Seite, Lieferung der erreichten Seite.
             (
-                "crates/lifeline-fachmodule/src/instanz/stammdaten/herkunft.rs",
+                "crates/lifeline-fuehrung/src/instanz/stammdaten/herkunft.rs",
                 "k.art = 'standard'",
                 1,
             ),
             (
-                "crates/lifeline-fachmodule/src/instanz/melden.rs",
+                "crates/lifeline-fuehrung/src/instanz/melden.rs",
                 "traegt(super::Fluss::Stammdaten)",
                 1,
             ),
@@ -336,7 +336,7 @@ mod art_tests {
             ("src/routes/instanz.rs", "Fluss::Geheimnisse", 1),
             // Verwahrung: anbieten (meldende Seite) und annehmen (erreichte Seite).
             (
-                "crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs",
+                "crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs",
                 "Fluss::Verwahrung",
                 2,
             ),
@@ -356,7 +356,7 @@ mod art_tests {
             ),
             // Kein Zurückholen nach dem Widerruf einer Direktkopplung.
             (
-                "crates/lifeline-fachmodule/src/instanz/repo.rs",
+                "crates/lifeline-fuehrung/src/instanz/repo.rs",
                 "Fluss::Fuehrungswechsel",
                 1,
             ),
@@ -364,27 +364,27 @@ mod art_tests {
             // Gegenüber, die Bedienung (beide Wege zum Gegenüber und die Rolle der Seite) und der
             // Austausch der Akten.
             (
-                "crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs",
+                "crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs",
                 "crate::instanz::wechselregel(",
                 1,
             ),
             (
-                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs",
                 "match g.wechsel",
                 1,
             ),
             (
-                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs",
                 "fordere_wechsel(&g)?",
                 2,
             ),
             (
-                "crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs",
+                "crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs",
                 "wie_meldend(&g)",
                 3,
             ),
             (
-                "crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs",
+                "crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs",
                 "kopplung.wechselregel()",
                 1,
             ),

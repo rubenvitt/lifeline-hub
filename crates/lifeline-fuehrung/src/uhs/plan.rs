@@ -211,8 +211,9 @@ pub struct UhsPlanAnzeige {
     pub geaendert_at: String,
 }
 
-#[cfg(test)]
-pub(crate) mod testbild {
+/// Mit Feature `testhilfen` auch für Tests darüber (LLH-2700, ADR-0204).
+#[cfg(any(test, feature = "testhilfen"))]
+pub mod testbild {
     //! Echte, dekodierbare Bilder für Tests (Bildmaße müssen lesbar sein).
     use image::{ImageFormat, RgbImage};
     use std::io::Cursor;

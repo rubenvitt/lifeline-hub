@@ -2514,11 +2514,11 @@ mod tests {
         let echt = p_repo::anlegen(&pool, 1, p_daten("Erna Echt"), &[])
             .await
             .unwrap();
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "personal", demo.id).await;
+        crate::testhilfen::demo_markieren(&pool, 1, "personal", demo.id).await;
         // Dieselbe ID unter den anderen Tabellen markiert: ohne den Filter `dh.tabelle`
         // meldete auch echt Demo.
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "fahrzeug", echt.id).await;
-        crate::demo::test_hilfen::demo_markieren(&pool, 1, "material", echt.id).await;
+        crate::testhilfen::demo_markieren(&pool, 1, "fahrzeug", echt.id).await;
+        crate::testhilfen::demo_markieren(&pool, 1, "material", echt.id).await;
         // Erst das echte, dann das Demo-Stück disponieren: so trägt die Disposition des
         // Demo-Stücks eine andere ID als sein Stamm, und `datensatz_id = ep.id` statt
         // `ep.personal_id` fiele auf.

@@ -15,25 +15,25 @@ werden hier nicht wiederholt.
 | 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `crates/lifeline-einsatz/src/live` (`praesenz.rs`), `frontend/src/live` |
 | 6.4 | Schreiben ohne Netz und Nachsenden | `frontend/src/offline`, `src/routes` |
 | 6.5 | Lagebild ohne Netz lesen | `frontend/src/offline`, `frontend/src/auth`, Service Worker |
-| 6.6 | Gerät koppeln und Funktionsansicht | `crates/lifeline-fachmodule/src/geraet`, `frontend/src/geraet` |
-| 6.6a | Instanzen koppeln und melden | `crates/lifeline-fachmodule/src/instanz`, `src/routes` |
-| 6.6b | Einsatz spiegeln und am Spiegel beantragen | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/auth`, `crates/lifeline-einsatz/src/live` |
-| 6.6c | Führung je Einsatz: Notübernahme gegen den ELW | `crates/lifeline-fachmodule/src/instanz` (`fuehrung`), `src/routes` (`fuehrung.rs`) |
+| 6.6 | Gerät koppeln und Funktionsansicht | `crates/lifeline-fuehrung/src/geraet`, `frontend/src/geraet` |
+| 6.6a | Instanzen koppeln und melden | `crates/lifeline-fuehrung/src/instanz`, `src/routes` |
+| 6.6b | Einsatz spiegeln und am Spiegel beantragen | `crates/lifeline-fuehrung/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/auth`, `crates/lifeline-einsatz/src/live` |
+| 6.6c | Führung je Einsatz: Notübernahme gegen den ELW | `crates/lifeline-fuehrung/src/instanz` (`fuehrung`), `src/routes` (`fuehrung.rs`) |
 | 6.6d | Fremdsystem anbinden | `crates/lifeline-fachmodule/src/public_api`, `src/routes` (`anbindungen.rs`), `crates/lifeline-machine-client` |
 | 6.6e | Einwurf ohne Signatur | `crates/lifeline-fachmodule/src/public_api` (`einwurf`), `src/routes` (`einwurf_zugaenge.rs`) |
-| 6.6e1 | Fahrzeugortung: vom Einwurf bis zur Lagekarte | `crates/lifeline-fachmodule/src/ortung`, `crates/lifeline-fachmodule/src/public_api` (`einwurf`), `src/routes` (`ortung.rs`) |
-| 6.6e2 | Fahrzeugortung über den Hub: Positionen im Spiegelabgleich | `crates/lifeline-fachmodule/src/ortung` (`fern.rs`), `crates/lifeline-fachmodule/src/instanz` (`spiegel`) |
+| 6.6e1 | Fahrzeugortung: vom Einwurf bis zur Lagekarte | `crates/lifeline-fuehrung/src/ortung`, `crates/lifeline-fachmodule/src/public_api` (`einwurf`), `src/routes` (`ortung.rs`) |
+| 6.6e2 | Fahrzeugortung über den Hub: Positionen im Spiegelabgleich | `crates/lifeline-fuehrung/src/ortung` (`fern.rs`), `crates/lifeline-fuehrung/src/instanz` (`spiegel`) |
 | 6.6f | Ausgangsereignis: vom Schreiben bis zum Abruf | `crates/lifeline-fachmodule/src/public_api` (`events.rs`), SQLite-Trigger |
 | 6.6f1 | Meldungsvorschlag: vom Fremdsystem in den Meldungseingang | `crates/lifeline-fachmodule/src/public_api`, `crates/lifeline-fachmodule/src/meldung` |
 | 6.6f2 | Dokumenten-Eingang: vom QR-Code bis zur Übernahme | `crates/lifeline-fachmodule/src/dokument` (`eingang`), `src/routes` (`dokument_eingang*.rs`), `crates/lifeline-fachmodule/src/transfer.rs`, `frontend/src/dokumente/eingang`, `frontend/src/extern` |
 | 6.6g | Adapter ruft ab | `crates/lifeline-fachmodule/src/adapter`, `src/routes` (`adapter.rs`) |
 | 6.6h | Fremdebene aus URL beim Lesen nachholen | `crates/lifeline-fachmodule/src/karte_fremdebene`, `crates/lifeline-fachmodule/src/adapter` (`ziel.rs`), `frontend/src/pages/lagekarte` |
 | 6.6i | Versand an eine Externe Stelle | `crates/lifeline-fachmodule/src/ausgang`, `crates/lifeline-fachmodule/src/adapter`, `src/routes` (`ausgang.rs`) |
-| 6.6j | Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW | `crates/lifeline-fachmodule/src/helfer` (`geraet.rs`, `vermittlung`), `src/routes` (`helfer_geraet.rs`), `crates/lifeline-fachmodule/src/instanz` (`spiegel`) |
+| 6.6j | Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW | `crates/lifeline-fachmodule/src/helfer` (`geraet.rs`, `vermittlung`), `src/routes` (`helfer_geraet.rs`), `crates/lifeline-fuehrung/src/instanz` (`spiegel`) |
 | 6.6k | Helfer-App: Review-Zugang, der Server bestätigt selbst | `crates/lifeline-fachmodule/src/helfer` (`review_zugang.rs`, `bestaetigung.rs`), `src/routes` (`helfer.rs`), `crates/lifeline-fachmodule/src/auftrag` |
 | 6.7 | Kartenkacheln über Proxy, Cache und Offline-Karte | `crates/lifeline-fachmodule/src/karte`, `karten-service` |
 | 6.8 | Benachrichtigung und Web Push | `crates/lifeline-einsatz/src/benachrichtigung`, `crates/lifeline-einsatz/src/web_push`, `frontend/src/alarm` |
-| 6.8a | Hinweis über den Hub | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/benachrichtigung` |
+| 6.8a | Hinweis über den Hub | `crates/lifeline-fuehrung/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/benachrichtigung` |
 | 6.8b | iOS-Push: anmelden, senden, tippen | `crates/lifeline-fachmodule/src/ios_push`, `push-relais`, `ios` |
 | 6.8c | Auftrag an die Helfer-App: zustellen und übernehmen | `crates/lifeline-fachmodule/src/auftrag`, `crates/lifeline-fachmodule/src/helfer`, `crates/lifeline-fachmodule/src/ios_push` (`helfer.rs`), `push-relais` |
 | 6.8d | Alarm an Helfergeräte: auslösen, zustellen, antworten | `crates/lifeline-fachmodule/src/helfer` (`alarm.rs`, `gruppe.rs`), `src/routes/helfer_alarm.rs`, `crates/lifeline-fachmodule/src/ios_push` (`helfer.rs`), `push-relais` |
@@ -58,7 +58,7 @@ sequenceDiagram
   BE->>BE: LiveHub, optional Web Push, Hintergrund-Tasks
   BE->>BE: OIDC, WebAuthn, Cookie-Secure, Proxys prozessweit setzen
   alt --tls
-    BE->>FS: Zertifikat beschaffen (crates/lifeline-fachmodule/src/tls)
+    BE->>FS: Zertifikat beschaffen (crates/lifeline-fuehrung/src/tls)
     BE-->>Op: lauscht HTTPS auf --bind
   else
     BE-->>Op: lauscht HTTP auf --bind
@@ -77,7 +77,7 @@ sequenceDiagram
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,
   `crates/lifeline-einsatz/src/live/mod.rs`), Erinnerungen (30 s, `crates/lifeline-fachmodule/src/erinnerung/scheduler.rs`), Purge und Schwärzung
   (600 s, `crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs`), Sicherung (nur mit `--backup-verzeichnis`,
-  `crates/lifeline-einsatz/src/backup`), Datenträgerprüfung (stündlich, `crates/lifeline-fachmodule/src/datentraeger/mod.rs`), KRITIS-Import
+  `crates/lifeline-einsatz/src/backup`), Datenträgerprüfung (stündlich, `crates/lifeline-fuehrung/src/datentraeger/mod.rs`), KRITIS-Import
   (`crates/lifeline-fachmodule/src/karte/kritis`), Wächter der Offline-Karten (erste Prüfung nach 60 s,
   `crates/lifeline-fachmodule/src/karte/auto_aktualisierung.rs`), Zustellung der Webhooks (2 s,
   `crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs`) und Abrufe der Adapter (5 s, `crates/lifeline-fachmodule/src/adapter/lauf.rs`; beide
@@ -111,7 +111,7 @@ sequenceDiagram
 ```
 
 - Vor jedem schreibenden Schritt, auch vor `login`, prüft die Schicht `origin_check`
-  (`crates/lifeline-fachmodule/src/origin_check.rs`) die Herkunft: schickt ein Browser die Anfrage im Auftrag einer anderen
+  (`crates/lifeline-fuehrung/src/origin_check.rs`) die Herkunft: schickt ein Browser die Anfrage im Auftrag einer anderen
   Seite (`Sec-Fetch-Site` weder `same-origin` noch `none`, sonst fremder `Origin`), endet sie mit
   403, bevor ein Handler läuft (Login-CSRF, [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)).
 - Passwortweg: `login` in `src/routes/auth.rs`. Bei Zweitfaktor entsteht noch keine Sitzung,
@@ -313,11 +313,11 @@ sequenceDiagram
   Hub-->>G: Strom endet, KopplungBeendetPage
 ```
 
-- Konstanten in `crates/lifeline-fachmodule/src/geraet/mod.rs`: `CODE_MINUTEN` = 10, `STANDARD_STUNDEN` = 24,
+- Konstanten in `crates/lifeline-fuehrung/src/geraet/mod.rs`: `CODE_MINUTEN` = 10, `STANDARD_STUNDEN` = 24,
   `HOECHSTENS_STUNDEN` = 72; der Code hat 8 Zeichen aus 32 (`crates/lifeline-einsatz/src/geraet/code.rs`).
 - Die Schranke steht beim Server: `CurrentUser` (`crates/lifeline-einsatz/src/auth/session.rs`) prüft für eine
   Gerätesitzung Methode und Routenmuster gegen die Liste der Funktionsansicht in
-  `crates/lifeline-fachmodule/src/geraet/mod.rs`, was fehlt, ist 403. Stellenbindung: `crates/lifeline-einsatz/src/geraet/stelle.rs`.
+  `crates/lifeline-fuehrung/src/geraet/mod.rs`, was fehlt, ist 403. Stellenbindung: `crates/lifeline-einsatz/src/geraet/stelle.rs`.
 - Ein unbekannter, abgelaufener oder verbrauchter Code ist einheitlich 401 (eine gesperrte Adresse
   vorher 429); beide Ausgänge stehen in `auth_audit` mit dem Anbieter `geraetecode`
   (`src/routes/geraet.rs`). Regeln:
@@ -334,7 +334,7 @@ Richtung, nicht Hub und ELW.
 sequenceDiagram
   participant AA as frontend Admin A
   participant A as Instanz A (src/routes/instanz.rs)
-  participant E as Instanz E (crates/lifeline-fachmodule/src/instanz/melden.rs)
+  participant E as Instanz E (crates/lifeline-fuehrung/src/instanz/melden.rs)
   participant AE as frontend Admin E
   AA->>A: POST /api/admin/instance/codes {adresse} (nur mit eigenem Unterschriftsschlüssel)
   A-->>AA: Code (16 Zeichen, 15 min), gebundene Adresse, Fingerabdruck A
@@ -351,7 +351,7 @@ sequenceDiagram
 ```
 
 - Der Code geht nie über die Leitung: HKDF leitet `suche` und die Schlüssel beider Prüfwerte ab
-  (`crates/lifeline-fachmodule/src/instanz/code.rs`). Ein Angreifer in der Mitte, der einen Schlüssel tauscht, fällt am
+  (`crates/lifeline-fuehrung/src/instanz/code.rs`). Ein Angreifer in der Mitte, der einen Schlüssel tauscht, fällt am
   Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`). Ein Proxy,
   der nur mitliest, fällt an der Adresse auf: A weist eine andere Adresse vor dem Verbrauch ab,
   und E koppelt nur, wenn die signierte Antwort die benutzte nennt (LLH-2233,
@@ -367,14 +367,14 @@ zwei ELW im selben LAN, A mit selbstsigniertem Zertifikat.
 
 ```mermaid
 sequenceDiagram
-  participant E as ELW 2, meldet sich (crates/lifeline-fachmodule/src/instanz/melden.rs)
+  participant E as ELW 2, meldet sich (crates/lifeline-fuehrung/src/instanz/melden.rs)
   participant A as ELW 1, erreicht (src/routes/instanz.rs)
-  E->>E: GET /api/admin/instance/lan (crates/lifeline-fachmodule/src/instanz/entdeckung.rs, mDNS)
+  E->>E: GET /api/admin/instance/lan (crates/lifeline-fuehrung/src/instanz/entdeckung.rs, mDNS)
   E->>A: POST /api/instance/pair (Plattform-Verifier scheitert, zweiter Versuch nur_vor_ort)
   A-->>E: signiert: art vor_ort, tls_zertifikat = Fingerabdruck
   E->>E: Fingerabdruck = gesehenes Zertifikat? dann Pin speichern
   loop Melden und Abgleich
-    E->>A: Anfrage nur über den Client mit Pin (crates/lifeline-fachmodule/src/instanz/zertifikat.rs)
+    E->>A: Anfrage nur über den Client mit Pin (crates/lifeline-fuehrung/src/instanz/zertifikat.rs)
   end
   Note over A: Neustart, neues Zertifikat
   E->>A: POST /api/instance/certificate (ohne Nutzdaten, ohne Pin)
@@ -387,12 +387,12 @@ sequenceDiagram
 - Findet ELW 2 die Gegenstelle nicht, sucht es sie per Kennung im LAN, in einem eigenen Job
   neben dem Meldelauf (höchstens einer je Kopplung, Suche und Proben höchstens 10 s) und nur unter
   Adressen in den eigenen Netzen; eine neue Adresse gilt erst nach der signierten Aussage zum
-  Zertifikat (`crates/lifeline-fachmodule/src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123). Zuerst
+  Zertifikat (`crates/lifeline-fuehrung/src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123). Zuerst
   probt es die Adressen, die ELW 1 in seiner Ankündigung signiert hat, die neueste Ankündigung
-  zuerst (`crates/lifeline-fachmodule/src/instanz/entdeckung.rs`, `adressen_fuer`, ADR-0138).
+  zuerst (`crates/lifeline-fuehrung/src/instanz/entdeckung.rs`, `adressen_fuer`, ADR-0138).
 - Über die Direktkopplung fließen nur Akten zur Anzeige, Spiegel und Anträge;
   `InstanzKopplungArt::traegt` sperrt Stammdaten, Geheimnisse, Verwahrung und Führungswechsel
-  (`crates/lifeline-fachmodule/src/instanz/mod.rs`). Konten und Stammdaten bildet die Ursprungskennung ab. Nachweis:
+  (`crates/lifeline-fuehrung/src/instanz/mod.rs`). Konten und Stammdaten bildet die Ursprungskennung ab. Nachweis:
   `tests/instanz_vor_ort.rs`.
 
 ## 6.6b Einsatz spiegeln und am Spiegel beantragen
@@ -407,8 +407,8 @@ Lieferung kommt in der Antwort, und die erreichte Seite führt Anträge vor ihre
 ```mermaid
 sequenceDiagram
   participant SB as frontend am Hub (Spiegel)
-  participant H as Hub, erreicht (crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs)
-  participant E as ELW, meldet sich und führt (crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs)
+  participant H as Hub, erreicht (crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs)
+  participant E as ELW, meldet sich und führt (crates/lifeline-fuehrung/src/instanz/spiegel/takt.rs)
   participant ER as ELW, eigener Router (src/app.rs)
   SB->>H: POST /api/incidents/{id}/etb
   H->>H: antrag::schicht: Spiegel, BEANTRAGBAR, Verweise lokal → fremd
@@ -427,12 +427,12 @@ sequenceDiagram
 
 - **Stand:** Trigger an jeder gespiegelten Tabelle schreiben `einsatz_aenderung` (Tabelle,
   Schlüssel, global steigender `stand`, je Zeile höchstens einmal); geliefert werden die Zeilen
-  über dem Stand der spiegelnden Seite mit ihrem aktuellen Inhalt (`crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs`).
+  über dem Stand der spiegelnden Seite mit ihrem aktuellen Inhalt (`crates/lifeline-fuehrung/src/instanz/spiegel/liefern.rs`).
   Einen niedrigeren Stand, etwa nach einer Wiederherstellung, beliefert der Führer neu ab dort.
 - **Paket:** Anfrage und Antwort sind dasselbe `SpiegelPaket`, je höchstens `SPIEGEL_MAX` = 2 MiB;
   Lieferungen füllen das Budget bis auf `RESERVE`, Anträge und Quittungen stehen vorn
-  (`crates/lifeline-fachmodule/src/instanz/spiegel/paket.rs`). Übernommen wird je Einsatz in einer Transaktion unter dem
-  Merker `spiegel_uebernahme` (`crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs`).
+  (`crates/lifeline-fuehrung/src/instanz/spiegel/paket.rs`). Übernommen wird je Einsatz in einer Transaktion unter dem
+  Merker `spiegel_uebernahme` (`crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs`).
 - **Takt:** `--instanz-spiegel-sekunden` (Vorgabe 5, 2 bis 600, `crates/lifeline-fachmodule/src/config.rs`) gilt, solange
   ein Einsatz der Kopplung aktiv ist, Anträge offen oder Anhänge angefordert sind; sonst der Takt
   der Meldung. Fehler verdoppeln den Abstand bis 600 s; ein neuer Antrag oder eine Anforderung
@@ -442,7 +442,7 @@ sequenceDiagram
   (`takt::durchlauf`) führen jede Kopplung in einem eigenen `tokio::spawn` aus; ein Fehler oder eine
   Panik wird der Fehlversuch dieser Kopplung (Abstand verdoppelt), die übrigen laufen weiter, und
   `start` spawnt jeden Durchlauf.
-- **Kontingent je Kopplung** (LLH-2184, `crates/lifeline-fachmodule/src/instanz/spiegel/kontingent.rs`): höchstens
+- **Kontingent je Kopplung** (LLH-2184, `crates/lifeline-fuehrung/src/instanz/spiegel/kontingent.rs`): höchstens
   `--instanz-spiegel-einsaetze-max` Spiegel (Vorgabe 2000) und `--instanz-spiegel-inhalt-gib-max`
   GiB fertiger und begonnener Inhalte (Vorgabe 20). Darüber legt die Übernahme keinen neuen
   Spiegel an (Stand 0, die Gegenseite liefert erneut), und kein neuer Inhalt wird begonnen; der
@@ -451,10 +451,10 @@ sequenceDiagram
   409 „Der Anhang wird von der führenden Instanz geholt.“, fordert an und weckt. Die Stücke à
   256 KiB kommen mit der nächsten Nachricht des Führers (liefert die meldende Seite, in weiteren
   Runden desselben Abgleichs, `abgleich::RUNDEN_MAX`), angeforderte vor vorab geladenen, und
-  gelten erst nach passender Prüfsumme (`crates/lifeline-fachmodule/src/instanz/spiegel/anhang.rs`).
+  gelten erst nach passender Prüfsumme (`crates/lifeline-fuehrung/src/instanz/spiegel/anhang.rs`).
 - **Antrag:** 2xx beim Führer ist „übernommen“, 4xx „abgelehnt“ mit dem Text der Antwort, 5xx
   kein Ergebnis (erneute Zustellung). Eine zweite Zustellung derselben Antrags-ID bekommt die
-  gespeicherte Quittung (`crates/lifeline-fachmodule/src/instanz/spiegel/antrag.rs`, `ausfuehren`). Am Spiegel verschwindet
+  gespeicherte Quittung (`crates/lifeline-fuehrung/src/instanz/spiegel/antrag.rs`, `ausfuehren`). Am Spiegel verschwindet
   ein übernommener Antrag erst, wenn `spiegel_herkunft` die entstandene Zeile kennt.
 - **Widerruf** einer Org-Zuordnung setzt `einsatz_spiegel.beendet_at`, lehnt offene Anträge ab
   und löscht `spiegel_ziel`, in der Transaktion des Widerrufs (`instanz::spiegel::beende_fuer_zuordnung`).
@@ -467,7 +467,7 @@ sequenceDiagram
   Einsatz der meldenden Seite zum Abräumen vor (`crates/lifeline-einsatz/src/einsatz/abraeumen.rs`, nach dem Commit).
   `geloescht` meldet der Führer für genannte Kennungen nur mit Beleg, wie für Akten ohne Spiegel
   (unten): im Pull in der Antwort, im Push in der nächsten Anfrage, nachdem die erreichte Seite
-  die Stände ihrer Spiegel genannt hat (`crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs`, `abgleich.rs`). Der
+  die Stände ihrer Spiegel genannt hat (`crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs`, `abgleich.rs`). Der
   Spiegel endet nur, wenn er zu dieser Kopplung gehört und der Absender sein Führer ist: mit
   Führung je Einsatz laut Akte, auch wenn die Kennung mit einer anderen Instanz beginnt (der
   Führer hat den Einsatz übernommen), sonst nach dem Präfix (LLH-1852,
@@ -479,7 +479,7 @@ sequenceDiagram
   im Abgleich (`SpiegelPaket.akten`), und zwar dem Gegenüber, das über sie entscheidet: dem
   Führer der Akte, die meldende Seite auch ihrem einzigen Hub, solange der Führer nicht selbst
   ihr Gegenüber ist (`fuehrung::repo::is_gegenueber_zustaendig`). Das Gegenüber meldet `geloescht` auf demselben Weg
-  wie für Spiegel, aber nur mit Beleg: Löschvermerk (`crates/lifeline-fachmodule/src/instanz/fuehrung/loeschvermerk.rs`)
+  wie für Spiegel, aber nur mit Beleg: Löschvermerk (`crates/lifeline-fuehrung/src/instanz/fuehrung/loeschvermerk.rs`)
   oder, für ältere Löschungen, eigenes Präfix im Löschprotokoll. Der Vermerk entsteht, wo ein
   Einsatz endet (Skelett-Löschung, Verwahrung, `geloescht` des Führers an einem Spiegel). Der
   Empfänger löscht die Akte und vermerkt ihr Ende selbst; so erfährt es eine weitere ELW vom Hub
@@ -500,7 +500,7 @@ mit Anträgen; wer sie bekommt, schreibt den bisherigen Spiegel weiter.
 sequenceDiagram
   participant AH as frontend Admin am Hub
   participant H as Hub (src/routes/fuehrung.rs)
-  participant E as ELW (crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs)
+  participant E as ELW (crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs)
   participant EL as frontend Einsatzverwaltung am ELW
   Note over E: ELW führt (Epoche n, ELW), keine Verbindung
   AH->>H: …/notuebernahme/start {grund}
@@ -597,7 +597,7 @@ sequenceDiagram
   Hub-->>F: Zugang, Org, Scopes, Serverzeit (Lifeline-Signature)
 ```
 
-- Signatur und Code-Ableitung teilt `crates/lifeline-fachmodule/src/instanz/signatur.rs` bzw. `crates/lifeline-fachmodule/src/instanz/code.rs` mit der
+- Signatur und Code-Ableitung teilt `crates/lifeline-fuehrung/src/instanz/signatur.rs` bzw. `crates/lifeline-fuehrung/src/instanz/code.rs` mit der
   Instanzkopplung über ein Profil (`MACHINE`, `SALZ_MACHINE`); ein Token des einen Profils
   scheitert am anderen.
 - Ein gescheiterter Abruf antwortet 401 ohne Grund; der Grund (etwa die Uhrabweichung) steht am
@@ -652,7 +652,7 @@ Nachtrag 25.11.2026).
 ```mermaid
 sequenceDiagram
   participant FE as frontend Fahrzeuge
-  participant Hub as lifeline-hub (src/routes/ortung.rs, crates/lifeline-fachmodule/src/ortung/)
+  participant Hub as lifeline-hub (src/routes/ortung.rs, crates/lifeline-fuehrung/src/ortung/)
   participant A as Absender (OsmAnd, Traccar Client)
   participant K as frontend Lagekarte
   FE->>Hub: GET …/vehicles/{ef_id}/tracking/candidates
@@ -667,7 +667,7 @@ sequenceDiagram
   Hub-->>K: Live fahrzeug (ortung::publiziere, nach dem Commit)
 ```
 
-- Die Übernahme (`apply_position` in `crates/lifeline-fachmodule/src/ortung/uebernahme.rs`) läuft im Handler des Einwurfs
+- Die Übernahme (`apply_position` in `crates/lifeline-fuehrung/src/ortung/uebernahme.rs`) läuft im Handler des Einwurfs
   nach dessen Commit und vor der Antwort, in eigener Transaktion; ihr Fehler wird verworfen, die
   Antwort bleibt `204` (ADR-0023). Nur ein Fahrzeug mit Kopplung, ohne `beendet_at`, in einem
   Einsatz mit `status = 'aktiv'` und `spiegel = 0` einer Org mit `ortung_im_einsatz = 1` wird
@@ -705,8 +705,8 @@ Design-Doc [`2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md`](../superpowe
 ```mermaid
 sequenceDiagram
   participant FE as frontend Fahrzeuge
-  participant ELW as ELW (crates/lifeline-fachmodule/src/ortung/fern.rs, src/routes/ortung.rs)
-  participant Hub as lifeline-hub (crates/lifeline-fachmodule/src/ortung/fern.rs)
+  participant ELW as ELW (crates/lifeline-fuehrung/src/ortung/fern.rs, src/routes/ortung.rs)
+  participant Hub as lifeline-hub (crates/lifeline-fuehrung/src/ortung/fern.rs)
   FE->>ELW: GET …/tracking/candidates
   ELW-->>FE: Puffer der Kennungen des Hubs, pending bis die Antwort da ist
   ELW->>Hub: POST /api/instance/mirror (tracking_requests, tracking_candidates_wanted)
@@ -722,16 +722,16 @@ sequenceDiagram
   `ortung_kopplung` trägt dann `instanz_kopplung_id`, `fremder_zugang_id` und `zugang_name` statt
   `zugang_id` (`migrations/0387_ortung_kopplung_hub.sql`, eine Art je Zeile per `CHECK`). Die
   vorhandene Position kommt erst mit dem nächsten Abgleich; der Takt wird geweckt.
-- **Kandidaten:** `crates/lifeline-fachmodule/src/ortung/fern.rs` hält je Kopplung und Org einen flüchtigen Puffer und einen
+- **Kandidaten:** `crates/lifeline-fuehrung/src/ortung/fern.rs` hält je Kopplung und Org einen flüchtigen Puffer und einen
   Wunsch (60 s).
   Fehlt der Puffer oder ist er älter als 10 s, merkt die Route den Wunsch vor, weckt den Takt und
   antwortet mit `pending`; der Dialog fragt alle 2 s, höchstens 15 s.
 - **Anfrage und Antwort:** `SpiegelPaket` trägt `tracking_requests`, `tracking_candidates_wanted`,
-  `tracking_positions` und `tracking_candidates` (`crates/lifeline-fachmodule/src/instanz/spiegel/paket.rs`, `serde(default)`,
+  `tracking_positions` und `tracking_candidates` (`crates/lifeline-fuehrung/src/instanz/spiegel/paket.rs`, `serde(default)`,
   höchstens `TRACKING_ANFRAGEN_MAX` Anfragen). Der Hub baut die Antwort in `answer_requests` nach dem
   Abgleich, rein lesend; ein Fehler zählt eine Sammelzeile und liefert leere Listen.
 - **Übernahme:** nach dem Commit des Abgleichs in eigener Transaktion (`apply_answer`), über
-  `apply_remote_position_tx` in `crates/lifeline-fachmodule/src/ortung/uebernahme.rs` mit denselben Regeln wie die lokale
+  `apply_remote_position_tx` in `crates/lifeline-fuehrung/src/ortung/uebernahme.rs` mit denselben Regeln wie die lokale
   Übernahme (Schalter, aktives Fahrzeug, aktiver nicht gespiegelter Einsatz, Drossel 15 s). Einen
   Nachlauf gibt es hier nicht; der nächste Abgleich bringt die jüngste Position. Der Spiegel am Hub
   bekommt sie über die bestehenden Trigger.
@@ -749,8 +749,8 @@ oben.
 
 ```mermaid
 sequenceDiagram
-  participant R as rufendes ELW, liefert (crates/lifeline-fachmodule/src/ortung/fern.rs, crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs)
-  participant G as gerufenes ELW, führt (crates/lifeline-fachmodule/src/ortung/fern.rs, crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs)
+  participant R as rufendes ELW, liefert (crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs)
+  participant G as gerufenes ELW, führt (crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs)
   R->>G: POST /api/instance/mirror (Abgleich n)
   G->>G: handle_abgleich, Commit, danach build_requests für die Fern-Kopplungen an R
   G-->>R: Antwort mit tracking_requests, tracking_candidates_wanted (Restplatz bis SPIEGEL_MAX)
@@ -1126,7 +1126,7 @@ sequenceDiagram
   participant AD as frontend (Admin, HelferGeraeteTab)
   participant APP as Helfer-App
   participant HB as lifeline-hub (src/routes/helfer_geraet.rs)
-  participant HG as crates/lifeline-fachmodule/src/helfer/geraet.rs
+  participant HG as crates/lifeline-fuehrung/src/helfer/geraet.rs
   AD->>HB: POST /api/helper-devices/invitations
   HB->>HG: einladung_anlegen (alte widerrufen, Code nur als SHA-256)
   HB-->>AD: Code, QR /helfer-org#CODE
@@ -1139,13 +1139,13 @@ sequenceDiagram
   APP->>HB: GET /api/helper-devices/me/incidents
 ```
 
-- Der Schlüssel öffnet nur die Routen aus `HELFERGERAET_ROUTEN` (`crates/lifeline-fachmodule/src/helfer/geraet.rs`,
+- Der Schlüssel öffnet nur die Routen aus `HELFERGERAET_ROUTEN` (`crates/lifeline-fuehrung/src/helfer/geraet.rs`,
   Extractor `HelferGeraetZugriff`); `GET /api/helper-devices/me` beantwortet er in jedem Zustand
   (`HelferGeraetSelbst`). Der Antrag ist gedrosselt wie das Einlösen einer Helfer-Einladung
   (`src/routes/helfer_geraet.rs`, Kopf).
 - Die Liste nennt laufende Einsätze der Organisation mit `helfer_selbstanmeldung`, am Spiegel mit
   der führenden Stelle und `reachable` (ELW innerhalb von `ERREICHBAR_SEKUNDEN` = 180 s gemeldet,
-  `crates/lifeline-fachmodule/src/helfer/geraet.rs`; `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`).
+  `crates/lifeline-fuehrung/src/helfer/geraet.rs`; `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`).
 
 Dann „Ich bin dabei“ an einem Einsatz, den ein ELW führt und dessen Spiegel der Hub hält:
 
@@ -1153,9 +1153,9 @@ Dann „Ich bin dabei“ an einem Einsatz, den ein ELW führt und dessen Spiegel
 sequenceDiagram
   participant APP as Helfer-App
   participant HB as Hub (src/routes/helfer_geraet.rs)
-  participant AG as Hub (crates/lifeline-fachmodule/src/helfer/vermittlung/ausgang.rs)
-  participant ELW as ELW (crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs)
-  participant FE as ELW (crates/lifeline-fachmodule/src/helfer/vermittlung/fern.rs)
+  participant AG as Hub (crates/lifeline-fuehrung/src/helfer/vermittlung/ausgang.rs)
+  participant ELW as ELW (crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs)
+  participant FE as ELW (crates/lifeline-fuehrung/src/helfer/vermittlung/fern.rs)
   participant LT as frontend (Leitung am ELW)
   APP->>HB: POST /api/helper-devices/me/incidents/{id}/join {profile, target, track}
   HB->>HB: hub::is_vermittelbar, ausgang::check_platz
@@ -1174,16 +1174,16 @@ sequenceDiagram
 ```
 
 - Die Vermittlung trägt nur eine Standardkopplung, bei der sich das ELW meldet und die Fähigkeit
-  `helfer_vermittlung` nennt (`KOPPLUNG_VERMITTELT_SQL` in `crates/lifeline-fachmodule/src/helfer/vermittlung/hub.rs`;
-  gemeldet in `MeldenAnfrage`, `crates/lifeline-fachmodule/src/instanz/melden.rs`); sonst `join` 409 `relay_unsupported`.
+  `helfer_vermittlung` nennt (`KOPPLUNG_VERMITTELT_SQL` in `crates/lifeline-fuehrung/src/helfer/vermittlung/hub.rs`;
+  gemeldet in `MeldenAnfrage`, `crates/lifeline-fuehrung/src/instanz/melden.rs`); sonst `join` 409 `relay_unsupported`.
 - Das ELW schickt je ferner Kopplung ihren Stand, solange er vom zuletzt quittierten abweicht
   (`fern::sammle_entscheide`, `fern::merke_quittiert`); es gibt keine Warteschlange am ELW.
   Zieländerung, Pause, „Ich bin raus“ und Quittungen von Aufträgen führt das ELW über die eigenen
   Routen der Helfer-App aus (`FerneHelferSitzung`, `src/routes/helfer.rs`).
-- Grenzen (`crates/lifeline-fachmodule/src/helfer/vermittlung/mod.rs`): höchstens `AUSGANG_JE_EINSATZ_MAX` = 500 offene
+- Grenzen (`crates/lifeline-fuehrung/src/helfer/vermittlung/mod.rs`): höchstens `AUSGANG_JE_EINSATZ_MAX` = 500 offene
   Meldungen je Einsatz (sonst 503 `relay_backlog`), nach `AUSGANG_ALTER_MAX` = 24 h löscht der
   Takt unzugestellte Meldungen außer `raus` und `abgemeldet`; Positionen nur im Speicher, höchstens
-  `POSITION_ALTER_MAX` = 120 s. Den Abstand des Abgleichs setzt `crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs`
+  `POSITION_ALTER_MAX` = 120 s. Den Abstand des Abgleichs setzt `crates/lifeline-fuehrung/src/instanz/spiegel/takt.rs`
   (Vorgabe 5 s).
 - Wechselt die Führung, enden die vermittelten Kopplungen mit `lead_changed`
   (`hub::beende_vermittelte_tx`); was keine Instanzkopplung mehr trägt, beendet der Takt an
@@ -1229,13 +1229,13 @@ sequenceDiagram
   (`nachzuegler`).
 - Die Einladung eines Review-Einsatzes verwaltet nur der Server: Anlegen (Ersetzen) und Widerrufen
   über die Routen enden mit 409 (`src/routes/helfer.rs`).
-- Der Review-Einsatz verlässt die Instanz nie: Spiegel (`crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs`),
-  Führungsakte (`crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs`), Hinweisziele
-  (`crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs`), Verwahrung (`crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs`), Archiv
+- Der Review-Einsatz verlässt die Instanz nie: Spiegel (`crates/lifeline-fuehrung/src/instanz/spiegel/liefern.rs`),
+  Führungsakte (`crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs`), Hinweisziele
+  (`crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs`), Verwahrung (`crates/lifeline-fuehrung/src/instanz/spiegel/lebensende.rs`), Archiv
   (`crates/lifeline-fachmodule/src/einsatz/archiv.rs`) und das Band der gesperrten Hubs für iOS-Push
   (`crates/lifeline-einsatz/src/einsatz/repo.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
   aus (`crates/lifeline-fachmodule/src/einsatz/mod.rs`), auch nach dem Widerruf seiner Einladung. Für den Abgleichstakt
-  einer Kopplung zählt er nicht als aktiver Einsatz (`crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs`).
+  einer Kopplung zählt er nicht als aktiver Einsatz (`crates/lifeline-fuehrung/src/instanz/spiegel/takt.rs`).
 
 ## 6.7 Kartenkacheln über Proxy, Cache und Offline-Karte
 
@@ -1329,9 +1329,9 @@ für seine eigenen Empfänger (LLH-1495,
 ```mermaid
 sequenceDiagram
   participant EN as ELW crates/lifeline-einsatz/src/benachrichtigung
-  participant EA as ELW crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
-  participant ET as ELW crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs
-  participant H as Hub crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
+  participant EA as ELW crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs
+  participant ET as ELW crates/lifeline-fuehrung/src/instanz/spiegel/takt.rs
+  participant H as Hub crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs
   participant HN as Hub crates/lifeline-einsatz/src/benachrichtigung
   EN->>EA: melden(Anlass): ziele, vormerken (hinweis_ausgang)
   EA->>ET: wecken
@@ -1424,7 +1424,7 @@ Ein Auftrag an Einheit, Fahrzeug oder zugeordnete Person erreicht die bestätigt
 sequenceDiagram
   participant FE as frontend (Leitung)
   participant BE as lifeline-hub (src/routes/auftrag.rs)
-  participant PG as crates/lifeline-fachmodule/src/helfer/pager.rs
+  participant PG as crates/lifeline-fuehrung/src/helfer/pager.rs
   participant IP as crates/lifeline-fachmodule/src/ios_push/helfer.rs
   participant R as push-relais
   participant HA as Helfer-App (Android, Dienst)
@@ -1476,7 +1476,7 @@ Die Leitung ruft freigeschaltete Helfergeräte ganzer Gruppen in einen Einsatz (
 sequenceDiagram
   participant FE as frontend (Leitung)
   participant BE as lifeline-hub (src/routes/helfer_alarm.rs)
-  participant AL as crates/lifeline-fachmodule/src/helfer/alarm.rs
+  participant AL as crates/lifeline-fuehrung/src/helfer/alarm.rs
   participant IP as crates/lifeline-fachmodule/src/ios_push/helfer.rs
   participant R as push-relais
   participant HA as Helfer-App (Android, Dienst)
@@ -1497,7 +1497,7 @@ sequenceDiagram
 
 - Empfänger sind freigeschaltete Geräte der gewählten Gruppen der Organisation ohne nicht beendete
   Kopplung am Einsatz und ohne offenen Alarm dieses Einsatzes (`EMPFAENGER_SQL` in
-  `crates/lifeline-fachmodule/src/helfer/alarm.rs`); die Route verlangt `incident:helpers` und die führende Instanz.
+  `crates/lifeline-fuehrung/src/helfer/alarm.rs`); die Route verlangt `incident:helpers` und die führende Instanz.
   `GET …/helper-alarms/reachability` zählt vorher je Gruppe, wer erreichbar ist: ein Gerät mit
   Push-Anmeldung (`helfer_geraet_push`) oder einer Live-Verbindung der letzten 180 s.
 - Der Gerätestrom `GET /api/helper-devices/me/live` ist ein dritter SSE-Strom neben Einsatz und Org

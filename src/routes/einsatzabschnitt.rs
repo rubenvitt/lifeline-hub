@@ -56,7 +56,7 @@ fn sse_namens_traeger(state: &AppState, einsatz_id: i64, t: &NamensTraeger) {
 /// immer, Schichten im Abschnitt oder nicht (LLH-1501). Kein Leck, ihr GET zeigt dieselben
 /// Abschnitte ohnehin. Nach dem Commit.
 fn sse_abloesung_vorgaben(state: &AppState, einsatz_id: i64) {
-    super::abloesung::sse(state, einsatz_id);
+    super::abloesung::sse(&state.live, einsatz_id);
 }
 
 /// [`sse_namens_traeger`] nach einem Umbenennen: liest die Träger nach dem Commit. Scheitert das

@@ -152,7 +152,7 @@ mod vollzug;
 mod vorgabe;
 
 pub use beginn::*;
-pub(crate) use fristen::*;
+pub use fristen::*;
 use hilfen::*;
 pub use lesen::*;
 pub use planung::*;

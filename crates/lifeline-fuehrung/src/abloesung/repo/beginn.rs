@@ -121,7 +121,7 @@ pub async fn beginnen(
 
 /// Was der Beginn einer Schicht braucht — von Hand ([`beginnen`]) oder mit dem Eintreffen
 /// ([`crate::abloesung::kopplung`]).
-pub(crate) struct Start<'a> {
+pub struct Start<'a> {
     pub einsatz_id: i64,
     pub benutzer_id: i64,
     pub startwert: i64,
@@ -140,7 +140,7 @@ pub(crate) struct Start<'a> {
 /// nichts davon gibt (keine erfundene Zahl): der Handweg macht daraus eine 400, der Autostart
 /// legt nichts an. Sonst Schicht samt Fristen und ETB-Eintrag mit der Herkunft; liefert ihre ID
 /// und die des ETB-Eintrags.
-pub(crate) async fn start_schicht_tx(
+pub async fn start_schicht_tx(
     conn: &mut SqliteConnection,
     s: &Start<'_>,
     jetzt: &str,
@@ -216,7 +216,7 @@ pub async fn aendern(
 
 /// [`aendern`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316). Liefert den
 /// ETB-Eintrag, `None` ohne Änderung.
-pub(crate) async fn aendern_tx(
+pub async fn aendern_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     id: i64,

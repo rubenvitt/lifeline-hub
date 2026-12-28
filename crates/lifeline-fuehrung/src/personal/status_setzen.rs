@@ -2,10 +2,9 @@
 //! Route `PATCH …/personnel/{id}` und der Statusfolge der Helfer-App (`helfer::status_folgt`)
 //! gemeinsam genutzt, deshalb unter der Web-Schicht.
 
-use crate::app_zustand::AppState;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::error::AppError;
-use crate::live::LiveEvent;
+use crate::live::{LiveEvent, LiveHub};
 use crate::personal::disposition_repo::{self, DispositionPatch};
 use crate::personal::EinsatzPersonalAnzeige;
 use crate::zeitachse::repo as zeitachse_repo;
@@ -14,10 +13,8 @@ use crate::zeitachse::repo as zeitachse_repo;
 /// Eigenes Tag seit F01/LFH-227: `person` trägt BETROFFENE Personen (Modul `personen`),
 /// hier geht es um disponiertes Personal (Modul `personal`) — die ID-Räume sind disjunkt,
 /// und nur getrennte Tags lassen sich getrennt gaten.
-pub fn sse_personal(state: &AppState, einsatz_id: i64, ep_id: i64) {
-    state
-        .live
-        .publiziere_objekt(einsatz_id, LiveEvent::Personal, "personal_id", ep_id);
+pub fn sse_personal(live: &LiveHub, einsatz_id: i64, ep_id: i64) {
+    live.publiziere_objekt(einsatz_id, LiveEvent::Personal, "personal_id", ep_id);
 }
 
 /// Der Statuswechsel einer Person in der Transaktion, nachdem `update_tx` geschrieben hat:
@@ -74,16 +71,17 @@ pub async fn status_wechsel_tx(
 /// Wechsel tut (ETB, Zeitachse, Live-Meldung). Für die Statusfolge der Helfer-App (LLH-2154,
 /// `helfer::status_folgt`). Liefert, ob sich der Status geändert hat.
 pub async fn status_setzen_intern(
-    state: &AppState,
+    pool: &sqlx::SqlitePool,
+    live: &LiveHub,
     einsatz_id: i64,
     ep_id: i64,
     status_id: i64,
     benutzer_id: i64,
 ) -> Result<bool, AppError> {
-    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let startwert = etb_startwert(pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();
     let keine = crate::feld_cas::ExpectedValues::new();
-    let (geaendert, etb_id) = crate::write_retry!(&state.pool, |conn| {
+    let (geaendert, etb_id) = crate::write_retry!(pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ep_id, true).await?;
         let patch = DispositionPatch {
             status_id: Some(status_id),
@@ -112,10 +110,10 @@ pub async fn status_setzen_intern(
         Ok((vorher.status_id != nachher.status_id, etb_id))
     })?;
     if let Some(etb_id) = etb_id {
-        state.live.publiziere(einsatz_id, etb_id);
+        live.publiziere(einsatz_id, etb_id);
     }
     if geaendert {
-        sse_personal(state, einsatz_id, ep_id);
+        sse_personal(live, einsatz_id, ep_id);
     }
     Ok(geaendert)
 }

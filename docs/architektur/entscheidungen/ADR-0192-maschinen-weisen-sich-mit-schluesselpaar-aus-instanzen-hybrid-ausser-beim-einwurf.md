@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-12-23
 ersetzt: ADR-0034
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/**
+  - crates/lifeline-fuehrung/src/instanz/**
   - src/routes/instanz.rs
   - crates/lifeline-einsatz/src/auth/unterschrift/**
   - crates/lifeline-fachmodule/src/public_api/einwurf/**
@@ -47,12 +47,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'kopf\.alg != ALG_EDDSA && kopf\.alg != ALG_HYBRID' crates/lifeline-fachmodule/src/instanz/signatur.rs
-verlange 'Pruefschluessel::Hybrid\(\.\.\), false' crates/lifeline-fachmodule/src/instanz/signatur.rs
-verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fachmodule/src/instanz/signatur.rs
-verlange 'remember_jti' crates/lifeline-fachmodule/src/instanz/extractor.rs
-verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fachmodule/src/instanz/extractor.rs
-verbiete '[Bb]earer' 'crates/lifeline-fachmodule/src/instanz/**' src/routes/instanz.rs
+verlange 'kopf\.alg != ALG_EDDSA && kopf\.alg != ALG_HYBRID' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'Pruefschluessel::Hybrid\(\.\.\), false' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'remember_jti' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verlange 'impl<S> FromRequest<S> for GekoppelteInstanz' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verbiete '[Bb]earer' 'crates/lifeline-fuehrung/src/instanz/**' src/routes/instanz.rs
 verbiete 'AUTHORIZATION|[Bb]earer' 'crates/lifeline-fachmodule/src/public_api/einwurf/**'
 ```
 

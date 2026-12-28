@@ -195,7 +195,7 @@ async fn save_lieferung(
     Ok(())
 }
 
-pub(super) async fn build_lieferung(
+pub async fn build_lieferung(
     conn: &mut SqliteConnection,
     org_id: i64,
     art: StammdatenArt,

@@ -3,12 +3,11 @@
 //! niemand erfährt, welche Kennungen es gibt. Ändern nur der Ersteller (403 an einer fremden,
 //! geteilten Skizze).
 
-use axum::extract::{FromRequestParts, Path};
+use axum::extract::{FromRef, FromRequestParts, Path};
 use axum::http::request::Parts;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
-use crate::app_zustand::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::error::AppError;
@@ -67,10 +66,14 @@ pub async fn lesbar(
 /// Ein angemeldetes Konto ohne Gerätesitzung (Liste, Anlegen).
 pub struct SkizzenKonto(pub Benutzer);
 
-impl FromRequestParts<AppState> for SkizzenKonto {
+impl<S> FromRequestParts<S> for SkizzenKonto
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
         if parts.extensions.get::<GeraetKontext>().is_some() {
             return Err(AppError::Forbidden);
@@ -86,10 +89,14 @@ pub struct SkizzenZugriff {
     pub skizze: SkizzeKopf,
 }
 
-impl FromRequestParts<AppState> for SkizzenZugriff {
+impl<S> FromRequestParts<S> for SkizzenZugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let SkizzenKonto(benutzer) = SkizzenKonto::from_request_parts(parts, state).await?;
         let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
             .await
@@ -98,7 +105,7 @@ impl FromRequestParts<AppState> for SkizzenZugriff {
             .get("id")
             .and_then(|s| s.parse().ok())
             .ok_or(AppError::NotFound)?;
-        let skizze = lesbar(&state.pool, &benutzer, skizze_id).await?;
+        let skizze = lesbar(&SqlitePool::from_ref(state), &benutzer, skizze_id).await?;
         Ok(SkizzenZugriff { benutzer, skizze })
     }
 }

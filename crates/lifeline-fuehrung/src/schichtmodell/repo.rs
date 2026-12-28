@@ -84,7 +84,7 @@ pub(crate) async fn load_tx(
 
 /// Werte eines Modells der Organisation, für die Kopie an einen Einsatz. `NotFound`, wenn es
 /// nicht zur Org gehört.
-pub(crate) async fn load_werte_tx(
+pub async fn load_werte_tx(
     conn: &mut SqliteConnection,
     org_id: i64,
     id: i64,
@@ -179,7 +179,7 @@ pub async fn create(
 
 /// Schreibt ein neues Modell ohne Prüfung der Regeln oben (die Indizes halten); für
 /// [`create`] und den Demo-Import. Liefert die id.
-pub(crate) async fn insert_tx(
+pub async fn insert_tx(
     conn: &mut SqliteConnection,
     org_id: i64,
     werte: &Werte,
@@ -283,7 +283,7 @@ pub async fn delete(pool: &SqlitePool, org_id: i64, id: i64) -> Result<(), AppEr
 // ── Kopie am Einsatz ────────────────────────────────────────────────────────────────────────
 
 /// Die Kopie am Einsatz samt Änderungszeitpunkt; `None` = keine Einsatzvorgabe.
-pub(crate) async fn load_einsatz_tx(
+pub async fn load_einsatz_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
 ) -> Result<Option<(Werte, String)>, AppError> {
@@ -318,7 +318,7 @@ pub async fn load_einsatz(
 
 /// Setzt (`Some`) oder entfernt (`None`) die Kopie am Einsatz. Nur die Zeile; das Nachziehen
 /// der Schichten macht `abloesung::repo::set_einsatz_vorgabe`.
-pub(crate) async fn set_einsatz_tx(
+pub async fn set_einsatz_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     werte: Option<&Werte>,

@@ -1,7 +1,7 @@
 // Werteliste der Zeichenbeschreibung für den Server (LFH-836, design.md D3).
 //
 // Das Rust-Backend kennt `@einsatzzeichen` nicht. Es prüft eine gesendete `zeichen_spec` gegen
-// `crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json`, die dieses Skript aus der installierten Bibliothek
+// `crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json`, die dieses Skript aus der installierten Bibliothek
 // erzeugt: die Arten (`spec` mit `SymbolKind`, `freestanding` je `FreestandingKind`), je Art die
 // Felder und je Feld seine Form und seinen Wertevorrat (`SPEC_FIELD_VALUES`,
 // `FREESTANDING_FIELD_VALUES`). Pflichtfelder und Mindestlängen der Listen fragt das Skript beim
@@ -46,7 +46,7 @@ export const ZIEL = join(
   frontend,
   '..',
   'crates',
-  'lifeline-fachmodule',
+  'lifeline-fuehrung',
   'src',
   'freies_zeichen',
   'zeichen_werte.json',

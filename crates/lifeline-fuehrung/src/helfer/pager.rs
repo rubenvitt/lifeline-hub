@@ -19,11 +19,12 @@
 //!
 //! Die Zustellung lässt das Erteilen nie scheitern: Fehler werden ohne Token und Nutzlast geloggt.
 
-use crate::app_zustand::AppState;
+// Teil in Fach A (LLH-2700, ADR-0204).
+pub use lifeline_einsatz::helfer::pager::*;
+
 use crate::error::AppError;
 use crate::helfer::auftraege::{EIGENE_ZEILE, PAGER_EMPFAENGER};
 use crate::live::LiveHub;
-use serde::Serialize;
 use sqlx::SqlitePool;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -105,25 +106,6 @@ pub async fn resolve(
         z.offen |= !t.quittiert;
     }
     Ok(ziele.into_values().collect())
-}
-
-/// Der Klartext eines Auftrags für den Mitteilungsdienst der Helfer-App. Kurze Feldnamen wie
-/// [`crate::ios_push::inhalt::Klartext`]; Testvektor in `src-tauri/faelle/helfer-auftrag.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct PagerKlartext {
-    pub v: u8,
-    /// Anzeigename dieser Instanz.
-    pub s: String,
-    pub art: &'static str,
-    /// Einsatz.
-    pub e: i64,
-    /// Auftrag.
-    pub t: i64,
-    pub titel: String,
-    pub text: String,
-    /// Stufe einer Erinnerung (1, 2); fehlt beim ersten Push.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub w: Option<u8>,
 }
 
 /// Kürzt `text` auf höchstens `max` Zeichen, mit `…` am Ende.
@@ -246,7 +228,7 @@ async fn push_an(
     ziele: &[&PagerZiel],
     w: Option<u8>,
 ) -> Result<(), AppError> {
-    let Some(ios) = crate::ios_push::IosPush::am_live(live) else {
+    let Some(ios) = live.ios_push() else {
         return Ok(());
     };
     if ziele.is_empty() {
@@ -343,8 +325,13 @@ pub async fn erinnern(
 
 /// Stellt einen erteilten oder berichtigten Auftrag zu: zählt neue Zeilen, meldet live, schickt
 /// iOS-Push an die Ziele, für die er neu ist. Fehler loggt es nur.
-pub async fn deliver(state: &AppState, einsatz_id: i64, auftrag_id: i64) {
-    deliver_mit(&state.pool, &state.live, einsatz_id, auftrag_id).await;
+pub async fn deliver(
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+) {
+    deliver_mit(pool, live, einsatz_id, auftrag_id).await;
 }
 
 /// Kern von [`deliver`], ohne `AppState`.
@@ -460,17 +447,22 @@ pub async fn kopplungen(
 }
 
 /// Meldet den Helfer-Apps eines Auftrags eine Änderung (Quittung, Aufhebung), nur live.
-pub async fn notify_changed(state: &AppState, einsatz_id: i64, auftrag_id: i64) {
-    match kopplungen(&state.pool, einsatz_id, auftrag_id).await {
-        Ok(ids) => state.live.melde_helfer_auftrag(ids, auftrag_id),
+pub async fn notify_changed(
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+) {
+    match kopplungen(pool, einsatz_id, auftrag_id).await {
+        Ok(ids) => live.melde_helfer_auftrag(ids, auftrag_id),
         Err(e) => tracing::warn!(einsatz_id, auftrag_id, fehler = %e, "Helfer-Apps nicht gemeldet"),
     }
 }
 
 /// Meldet Kopplungen, die den Auftrag bis eben hatten (eine Berichtigung hat ihre Zeile entfernt),
 /// damit offene Apps neu laden. `vorher` stammt aus [`kopplungen`] vor der Änderung.
-pub fn notify_removed(state: &AppState, vorher: Vec<i64>, auftrag_id: i64) {
-    state.live.melde_helfer_auftrag(vorher, auftrag_id);
+pub fn notify_removed(live: &crate::live::LiveHub, vorher: Vec<i64>, auftrag_id: i64) {
+    live.melde_helfer_auftrag(vorher, auftrag_id);
 }
 
 #[cfg(test)]

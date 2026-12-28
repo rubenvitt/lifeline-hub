@@ -160,7 +160,7 @@ fn classify_eintrag(name: &str) -> Option<Eintrag> {
 
 /// Liest ein Vector Package: `{"umriss": <Geometrie|null>, "ebenen": [{"art", "fc"}]}`.
 /// Gelesen werden nur die JSON-Dateien des Gebietsumrisses und der bekannten Ebenenarten, mit
-/// ZIP-Bombenschutz wie `pruefe_entpackt` in `crates/lifeline-fachmodule/src/abloesung/schichtplan/uebernahme/datei.rs`:
+/// ZIP-Bombenschutz wie `pruefe_entpackt` in `crates/lifeline-fuehrung/src/abloesung/schichtplan/uebernahme/datei.rs`:
 /// erst die angegebenen Größen, dann beim Lesen die echten (die Angabe kann lügen).
 pub(crate) fn read_vector_package(bytes: &[u8]) -> Result<Value, String> {
     use std::io::Read;

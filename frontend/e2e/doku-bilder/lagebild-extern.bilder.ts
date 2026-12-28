@@ -27,7 +27,7 @@ import {
  * Skizzen (Quelle `docs/anwender/skizzen/lagebild-extern/<name>.svg`, LLH-2388) — wer das
  * beschriebene Verhalten ändert, zieht Kapitel und Skizze nach:
  *   skizze-stufen.png      Hintergrund „Inhalt je Stufe“ (src/routes/lagebild_extern.rs)
- *   skizze-gueltigkeit.png Hintergrund „Gültigkeit“ (crates/lifeline-fachmodule/src/lagebild_extern/mod.rs)
+ *   skizze-gueltigkeit.png Hintergrund „Gültigkeit“ (crates/lifeline-fuehrung/src/lagebild_extern/mod.rs)
  *   skizze-elw-hub.png     Hintergrund „ELW und Hub“ (src/routes/lagebild_extern.rs)
  *
  * Der Dialog nach „Ausgeben“ (QR-Code und Link) bleibt ohne Bild: der Link nennt die Adresse des

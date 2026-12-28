@@ -412,7 +412,7 @@ pub(super) async fn delete_fristen_tx(
 /// gelten als erledigt. Die Schichten des Drehbuchs beginnen in der Vergangenheit; hat die Org eine
 /// eigene Vorgabe mit langem Vorlauf, legten ihre Fristen sonst offen und überfällig an, und der
 /// erste Takt meldete sie auf Vorrat. Die Fälligkeit selbst bleibt offen.
-pub(crate) async fn vorlaeufe_vor_import_schliessen_tx(
+pub async fn vorlaeufe_vor_import_schliessen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     jetzt: &str,

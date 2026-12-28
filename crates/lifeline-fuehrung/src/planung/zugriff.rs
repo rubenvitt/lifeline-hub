@@ -5,11 +5,11 @@
 // Teil in Fach A (LLH-2699, ADR-0204).
 pub use lifeline_einsatz::planung::zugriff::*;
 
-use axum::extract::{FromRequestParts, Path};
+use axum::extract::{FromRef, FromRequestParts, Path};
 use axum::http::request::Parts;
+use sqlx::SqlitePool;
 use std::collections::HashMap;
 
-use crate::app_zustand::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::error::AppError;
@@ -18,10 +18,14 @@ use crate::geraet::GeraetKontext;
 /// Extractor für die Liste und das Anlegen: ein Benutzer, der planen darf (403 sonst).
 pub struct Planer(pub Benutzer);
 
-impl FromRequestParts<AppState> for Planer {
+impl<S> FromRequestParts<S> for Planer
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
         if parts.extensions.get::<GeraetKontext>().is_some() || !darf_planen(&benutzer) {
             return Err(AppError::Forbidden);
@@ -38,10 +42,14 @@ pub struct PlanungsZugriff {
     pub planung_id: i64,
 }
 
-impl FromRequestParts<AppState> for PlanungsZugriff {
+impl<S> FromRequestParts<S> for PlanungsZugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
         let Planer(benutzer) = Planer::from_request_parts(parts, state).await?;
         let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
             .await
@@ -54,7 +62,7 @@ impl FromRequestParts<AppState> for PlanungsZugriff {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM planung WHERE id = ? AND org_id = ?)")
                 .bind(planung_id)
                 .bind(benutzer.org_id)
-                .fetch_one(&state.pool)
+                .fetch_one(&SqlitePool::from_ref(state))
                 .await?;
         if !gehoert {
             return Err(AppError::NotFound);

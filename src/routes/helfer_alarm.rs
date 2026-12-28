@@ -103,7 +103,14 @@ pub async fn ausloesen(
     })?;
     state.live.publiziere(einsatz_id, a.etb_id);
     state.live.publiziere_helfer_alarm(einsatz_id, a.alarm_id);
-    alarm::zustellen(&state, einsatz_id, a.alarm_id, &a.empfaenger).await;
+    alarm::zustellen(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        a.alarm_id,
+        &a.empfaenger,
+    )
+    .await;
     Ok((
         StatusCode::CREATED,
         Json(AlarmAusgeloest {
@@ -348,6 +355,6 @@ pub async fn geraet_probe(
     State(state): State<AppState>,
     g: HelferGeraetZugriff,
 ) -> Result<StatusCode, AppError> {
-    alarm::probe_senden(&state, g.geraet_id).await?;
+    alarm::probe_senden(&state.pool, &state.live, g.geraet_id).await?;
     Ok(StatusCode::ACCEPTED)
 }

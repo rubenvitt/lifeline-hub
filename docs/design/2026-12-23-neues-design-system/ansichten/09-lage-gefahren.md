@@ -24,7 +24,7 @@
 - Am Handy sind zwei von fünf Schutzobjekten zu sehen, „Kraft“ erst nach Querrollen (`handy/046`).
 - Wer in einem schon bestätigten Gebiet ein Feld ändert, erscheint danach als Bestätiger der ganzen Beurteilung, mit neuer Uhrzeit (`crates/lifeline-einsatz/src/gefahr/repo.rs:304-322`). Das ETB bekommt dafür keinen Eintrag (`crates/lifeline-einsatz/src/gefahr/mod.rs:209-211`).
 - Zwei Bediener überschreiben sich still. Der Schreibweg kennt den alten Wert nicht (`crates/lifeline-einsatz/src/gefahr/repo.rs:116-141`) und schickt den Erläuterungstext aus dem Zwischenspeicher mit (`pages/gefahren/GefahrenMatrix.tsx:324-325`). Verstoß gegen MP1.
-- Ein Gebiet entsteht nur durch Zeichnen auf der Karte (`crates/lifeline-fachmodule/src/lage_zone/repo.rs:177, 277`). Verstoß gegen NW6.
+- Ein Gebiet entsteht nur durch Zeichnen auf der Karte (`crates/lifeline-fuehrung/src/lage_zone/repo.rs:177, 277`). Verstoß gegen NW6.
 - Stufe im Menü, Erläuterung im Dialog, Text in einer Liste unter der Matrix: drei Orte für ein Feld. Das offene Menü verdeckt die Texte (`docs/anwender/bilder/gefahren/bewertung-waehlen.dunkel.png`).
 
 **Neuer Entwurf, Rechner (1440)**

@@ -38,7 +38,7 @@ use sqlx::SqlitePool;
 /// Meldet die Benachrichtigungen einer ausgelösten Erinnerung. `eskaliert`: die Sofortmeldung,
 /// die dieser Tick über den Bezug der Erinnerung gerade eskaliert hat. Fehler werden geloggt, nie
 /// weitergereicht: der Merker ist schon geschrieben, ein Wiederholen gäbe es ohnehin nicht.
-pub(super) async fn melden(
+pub async fn melden(
     pool: &SqlitePool,
     live: &LiveHub,
     f: &FaelligeErinnerung,
@@ -66,7 +66,7 @@ pub(super) async fn melden(
 }
 
 /// Der Anlass der Erinnerung selbst, ohne die Eskalation (siehe [`melden`]).
-async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anlass>, AppError> {
+pub async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anlass>, AppError> {
     let neu = |art, typ, id| Anlass::neu(f.einsatz_id, art, Bezug::neu(typ, id));
     let auto_frist = f.quelle == super::QUELLE_AUTO_FRIST;
     let bezug = f.bezug_typ.as_deref().zip(f.bezug_id);
@@ -148,7 +148,7 @@ async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anla
 /// erreicht ihre Empfänger“): die Funktion; ist sie unbesetzt, ihren Ersteller; darf der im
 /// Einsatz nicht (mehr) handeln, die Einsatzleitung (Funktion EL). Ist auch die unbesetzt, bleibt
 /// es still, die Erinnerung steht weiter unter „Fällig“.
-async fn funktion_oder_ersatz(
+pub async fn funktion_oder_ersatz(
     pool: &SqlitePool,
     f: &FaelligeErinnerung,
     funktion: Fuehrungsfunktion,
@@ -170,7 +170,7 @@ async fn funktion_oder_ersatz(
 /// Ob die offene Vorwarn-Frist einer Schicht schon ausgelöst hat. Eine verschobene Schicht stellt
 /// die Frist neu (`zuletzt_ausgeloest_at` leer) oder schließt sie, wenn die Vorwarnzeit schon
 /// vorbei ist: beides zählt als nicht gewarnt.
-async fn vorwarnung_ausgeloest(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
+pub async fn vorwarnung_ausgeloest(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
     let r: Option<i64> = sqlx::query_scalar(
         "SELECT 1 FROM erinnerung \
          WHERE quelle = 'auto_frist' AND status = 'offen' AND bezug_typ = ? AND bezug_id = ? \
@@ -188,7 +188,7 @@ async fn vorwarnung_ausgeloest(pool: &SqlitePool, id: i64) -> Result<bool, AppEr
 /// ist geplant (LLH-1319), und laut Plan hat sie keinen besetzten Folgeblock und ihr Posten endet
 /// nicht (LLH-1555). Das Planen schließt die Frist schon; das hier ist das Netz gegen einen Tick
 /// im selben Augenblick.
-async fn planung_offen(pool: &SqlitePool, einsatz_id: i64, id: i64) -> Result<bool, AppError> {
+pub async fn planung_offen(pool: &SqlitePool, einsatz_id: i64, id: i64) -> Result<bool, AppError> {
     let r: Option<i64> = sqlx::query_scalar(concat!(
         "SELECT 1 FROM einsatz_abloesung a \
          WHERE a.id = ? AND a.einsatz_id = ? AND a.status = 'laufend' \
@@ -211,7 +211,7 @@ async fn planung_offen(pool: &SqlitePool, einsatz_id: i64, id: i64) -> Result<bo
 /// Empfänger“). `None`, wenn er nicht (mehr) überfällig ist: aufgehoben, fremd, gelöscht oder
 /// von allen quittiert — dieselbe Regel wie `ist_ueberfaellig_sql!` ohne die Frist, die der
 /// Scheduler schon geprüft hat.
-async fn auftrag_ueberfaellig(
+pub async fn auftrag_ueberfaellig(
     pool: &SqlitePool,
     einsatz_id: i64,
     auftrag_id: i64,

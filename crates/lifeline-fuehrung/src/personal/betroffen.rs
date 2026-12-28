@@ -1,9 +1,8 @@
 //! Was eine Einsatzkraft außerhalb des Personals trägt (LLH-2698): von der Entlassung über
 //! die Route und von „Ich bin raus“ der Helfer-App gemeinsam genutzt.
 
-use crate::app_zustand::AppState;
 use crate::error::AppError;
-use crate::live::LiveEvent;
+use crate::live::{LiveEvent, LiveHub};
 
 /// Was eine Kraft außerhalb des Personalmoduls trägt, in der Transaktion gefragt; jede Ansicht
 /// bekommt nach dem Commit ihr eigenes Ereignis. `personal` erreicht nur Leser mit Personal- oder
@@ -83,15 +82,15 @@ impl Betroffen {
     }
 
     /// Nach dem Commit: je betroffene Ansicht ihr Ereignis.
-    pub async fn melden(&self, state: &AppState, einsatz_id: i64) {
+    pub async fn melden(&self, pool: &sqlx::SqlitePool, live: &LiveHub, einsatz_id: i64) {
         if self.einsatzleiter {
-            crate::live::org::kopf_melden(&state.pool, &state.live, einsatz_id, &[]).await;
+            crate::live::org::kopf_melden(pool, live, einsatz_id, &[]).await;
         }
         for einheit_id in &self.einheiten {
-            crate::einheit::status_setzen::sse_einheit(state, einsatz_id, *einheit_id);
+            live.publiziere_objekt(einsatz_id, LiveEvent::Einheit, "einheit_id", *einheit_id);
         }
         for abschnitt_id in &self.abschnitte {
-            state.live.publiziere_objekt(
+            live.publiziere_objekt(
                 einsatz_id,
                 LiveEvent::Abschnitt,
                 "abschnitt_id",
@@ -99,17 +98,13 @@ impl Betroffen {
             );
         }
         if let Some(uhs_id) = self.uhs {
-            state
-                .live
-                .publiziere_objekt(einsatz_id, LiveEvent::Uhs, "uhs_id", uhs_id);
+            live.publiziere_objekt(einsatz_id, LiveEvent::Uhs, "uhs_id", uhs_id);
         }
         if let Some(ef_id) = self.fahrzeug {
-            crate::fahrzeug::status_setzen::sse_fahrzeug(state, einsatz_id, ef_id);
+            live.publiziere_objekt(einsatz_id, LiveEvent::Fahrzeug, "fahrzeug_id", ef_id);
         }
         for schaden_id in &self.schaeden {
-            state
-                .live
-                .publiziere_objekt(einsatz_id, LiveEvent::Schaden, "schaden_id", *schaden_id);
+            live.publiziere_objekt(einsatz_id, LiveEvent::Schaden, "schaden_id", *schaden_id);
         }
     }
 }

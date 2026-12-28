@@ -33,7 +33,7 @@ pub async fn ist_aktiv(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppE
         "SELECT EXISTS (SELECT 1 FROM einsatz e JOIN instanz_kopplung_org o ON o.org_id = e.org_id \
             WHERE o.kopplung_id = ?1 AND o.widerrufen_at IS NULL AND e.status = 'aktiv' \
             AND e.spiegel = 0 AND NOT ",
-        crate::helfer::review_zugang::review_einsatz_sql!(),
+        crate::einsatz::review_einsatz_sql!(),
         ") \
          OR EXISTS (SELECT 1 FROM einsatz_spiegel s JOIN einsatz e ON e.id = s.einsatz_id \
             JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \

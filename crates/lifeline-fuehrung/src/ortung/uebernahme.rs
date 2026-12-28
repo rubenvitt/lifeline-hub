@@ -18,7 +18,7 @@
 // Teil in Fach A (LLH-2699, ADR-0204).
 pub use lifeline_einsatz::ortung::uebernahme::*;
 
-use crate::app_zustand::AppState;
+use crate::live::LiveHub;
 use crate::log_drossel::SammelzeileJe;
 use crate::ortung::{publiziere, Ortungsziel};
 use crate::write_retry;
@@ -74,20 +74,26 @@ impl Drop for NachlaufWache {
 /// Übernahme nach dem Einwurf: eigene Transaktion, danach live melden bzw. den Nachlauf
 /// vormerken. Fehler wirken nicht auf den Einwurf; sie werden ohne Kennung als Sammelzeile
 /// gezählt.
-pub async fn apply_position(state: &AppState, zugang_id: &str, kennung: &str) {
-    uebernehmen_und_melden(state, zugang_id, kennung, true).await;
+pub async fn apply_position(pool: &SqlitePool, live: &LiveHub, zugang_id: &str, kennung: &str) {
+    uebernehmen_und_melden(pool, live, zugang_id, kennung, true).await;
 }
 
-async fn uebernehmen_und_melden(state: &AppState, zugang_id: &str, kennung: &str, drosseln: bool) {
+async fn uebernehmen_und_melden(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    zugang_id: &str,
+    kennung: &str,
+    drosseln: bool,
+) {
     let jetzt = zeit::jetzt();
-    let ergebnis = write_retry!(&state.pool, |conn| {
+    let ergebnis = write_retry!(pool, |conn| {
         apply_position_gedrosselt_tx(conn, zugang_id, kennung, &jetzt, drosseln).await
     });
     match ergebnis {
         Ok(Uebernahme::Geschrieben { einsatz_id, ef_id }) => {
-            publiziere(state, einsatz_id, Ortungsziel::Fahrzeug(ef_id));
+            publiziere(live, einsatz_id, Ortungsziel::Fahrzeug(ef_id));
         }
-        Ok(Uebernahme::Gedrosselt { ef_id }) => schedule_nachlauf(state, ef_id),
+        Ok(Uebernahme::Gedrosselt { ef_id }) => schedule_nachlauf(pool, live, ef_id),
         Ok(Uebernahme::Nichts) => {}
         Err(_) => {
             static FEHLER: SammelzeileJe = SammelzeileJe::neu();
@@ -104,18 +110,18 @@ async fn uebernehmen_und_melden(state: &AppState, zugang_id: &str, kennung: &str
 }
 
 /// Merkt für das Fahrzeug einen Nachlauf vor, falls noch keiner läuft.
-fn schedule_nachlauf(state: &AppState, ef_id: i64) {
-    let key = nachlauf_key(&state.pool, ef_id);
+fn schedule_nachlauf(pool: &SqlitePool, live: &LiveHub, ef_id: i64) {
+    let key = nachlauf_key(pool, ef_id);
     if !nachlauf_menge(|m| m.insert(key)) {
         return;
     }
     let wache = NachlaufWache(key);
-    let state = state.clone();
+    let (pool, live) = (pool.clone(), live.clone());
     let warten = VERZOEGERUNG
         .with(|v| v.get())
         .unwrap_or(Duration::from_secs(ORTUNG_DROSSEL_S as u64));
     tokio::spawn(async move {
-        run_nachlauf(state, ef_id, wache, warten).await;
+        run_nachlauf(pool, live, ef_id, wache, warten).await;
     });
 }
 
@@ -124,7 +130,13 @@ fn schedule_nachlauf(state: &AppState, ef_id: i64) {
 /// Vormerkung fällt vor dem Lauf weg, damit ein erneut gedrosselter Fix wieder einen Nachlauf
 /// vormerken kann; die Drossel gilt für den Nachlauf nicht mehr, er kommt frühestens 15 s nach
 /// dem gedrosselten Fix.
-async fn run_nachlauf(state: AppState, ef_id: i64, wache: NachlaufWache, warten: Duration) {
+async fn run_nachlauf(
+    pool: SqlitePool,
+    live: LiveHub,
+    ef_id: i64,
+    wache: NachlaufWache,
+    warten: Duration,
+) {
     tokio::time::sleep(warten).await;
     drop(wache);
     let kopplung: Result<Option<(String, String)>, _> = sqlx::query_as(
@@ -132,9 +144,9 @@ async fn run_nachlauf(state: AppState, ef_id: i64, wache: NachlaufWache, warten:
          WHERE einsatz_fahrzeug_id = ? AND zugang_id IS NOT NULL",
     )
     .bind(ef_id)
-    .fetch_optional(&state.pool)
+    .fetch_optional(&pool)
     .await;
     if let Ok(Some((zugang_id, kennung))) = kopplung {
-        uebernehmen_und_melden(&state, &zugang_id, &kennung, false).await;
+        uebernehmen_und_melden(&pool, &live, &zugang_id, &kennung, false).await;
     }
 }

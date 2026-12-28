@@ -27,10 +27,8 @@ pub mod gruppe;
 pub mod pager;
 pub mod position;
 pub mod push;
-pub mod review_zugang;
 pub mod sichtung;
 pub mod sichtung_stand;
-pub mod status_folgt;
 pub mod vermittlung;
 pub use lifeline_einsatz::helfer::vorsichtung;
 

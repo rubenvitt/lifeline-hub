@@ -5,8 +5,8 @@ status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
   - crates/lifeline-einsatz/src/benachrichtigung/mod.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs
   - src/routes/web_push.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-lc02103g-bruecke-web-push/design.md
@@ -38,7 +38,7 @@ herleitung:
 verlange 'hinweis_ausgang::vormerken\(' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
 verlange 'hinweis_ausgang::vormerken_erledigt\(' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
 verlange 'konten_am_hub' crates/lifeline-einsatz/src/benachrichtigung/mod.rs
-verlange 'hinweis::annehmen\(' crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
+verlange 'hinweis::annehmen\(' crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs
 verlange 'push_hub_fuer' src/routes/web_push.rs
 ```
 

@@ -90,7 +90,7 @@ fn fingerabdruck_ist_sha256_hex() {
 
 /// Wie [`gegenstelle`], zählt aber jede HTTP-Anfrage, die ankommt (LLH-1872: der Erfasser darf
 /// keine auslösen).
-pub(crate) async fn gegenstelle_mit_zaehler() -> (
+pub async fn gegenstelle_mit_zaehler() -> (
     String,
     String,
     std::sync::Arc<std::sync::atomic::AtomicUsize>,

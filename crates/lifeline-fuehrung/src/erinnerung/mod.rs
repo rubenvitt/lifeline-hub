@@ -3,4 +3,3 @@
 
 pub use lifeline_einsatz::erinnerung::*;
 pub mod benachrichtigung;
-pub mod scheduler;

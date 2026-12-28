@@ -234,7 +234,7 @@ pub fn new_jti() -> String {
     b64(&b)
 }
 
-pub(crate) fn sign<C: Serialize>(identitaet: &Identitaet, typ: &str, claims: &C) -> String {
+pub fn sign<C: Serialize>(identitaet: &Identitaet, typ: &str, claims: &C) -> String {
     sign_mit(identitaet, typ, claims, false)
 }
 

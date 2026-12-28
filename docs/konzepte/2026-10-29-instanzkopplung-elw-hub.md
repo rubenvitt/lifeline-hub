@@ -8,7 +8,7 @@ Stand: 29.10.2026 · Konzeptnotiz, kein Code · Zunder LLH-1287
 > Schreibvorgänge der abgelösten Instanz nach der Bruchstelle kommen **nicht von selbst** als
 > Anträge beim neuen Führer an. Die abgelöste Instanz nimmt sie aus dem Einsatz und hebt sie auf
 > (`einsatz_bruchstelle`); ein Mensch reicht sie einzeln nach (LLH-1646,
-> `crates/lifeline-fachmodule/src/instanz/spiegel/bruchstelle.rs`). Den Ist-Stand beschreiben
+> `crates/lifeline-fuehrung/src/instanz/spiegel/bruchstelle.rs`). Den Ist-Stand beschreiben
 > [Laufzeitsicht 6.6c](../architektur/06-laufzeitsicht.md) und das Anwenderkapitel
 > [Instanzkopplung](../anwender/kapitel/instanzkopplung.md), Abschnitt „Nicht übernommene
 > Änderungen nachreichen“.

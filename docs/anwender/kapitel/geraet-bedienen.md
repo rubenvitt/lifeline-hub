@@ -2,7 +2,7 @@
 titel: Gerät bedienen
 gruppen: [geraete]
 reihenfolge: 710
-quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/hilfe/HilfePage.tsx, crates/lifeline-fachmodule/src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
+quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/hilfe/HilfePage.tsx, crates/lifeline-fuehrung/src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
 ---
 
 ## Überblick

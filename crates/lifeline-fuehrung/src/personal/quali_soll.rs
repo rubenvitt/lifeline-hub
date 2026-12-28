@@ -11,6 +11,9 @@
 //! - [`quali_soll_sql!`]: der Lese-Ausdruck mit Labels, damit die Anzeige keinen zweiten Abruf
 //!   braucht; dekodiert in [`QualiSoll`].
 
+// Teil in Fach A (LLH-2700, ADR-0204).
+pub use lifeline_einsatz::personal::quali_soll::*;
+
 use crate::error::AppError;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -82,7 +85,8 @@ impl<'r> sqlx::Decode<'r, sqlx::Sqlite> for QualiSoll {
 /// Reihenfolge, `NULL` ohne Soll. Ein Eintrag, dessen Qualifikation es nicht mehr gibt, fällt weg
 /// (Qualifikationen werden nie hart gelöscht, 0011). Das Argument ist ein String-Literal mit
 /// Tabellen-Alias, etwa `quali_soll_sql!("t.quali_soll")`.
-macro_rules! quali_soll_sql {
+#[macro_export]
+macro_rules! __quali_soll_sql {
     ($spalte:literal) => {
         concat!(
             "(CASE WHEN ",
@@ -95,7 +99,7 @@ macro_rules! quali_soll_sql {
         )
     };
 }
-pub(crate) use quali_soll_sql;
+pub use crate::__quali_soll_sql as quali_soll_sql;
 
 /// Feldprüfung (400) einer Liste von außen und die gespeicherte Form. Leer → `None`.
 pub fn form(eintraege: &[QualiSollEingabe]) -> Result<Option<String>, AppError> {
@@ -151,33 +155,6 @@ pub fn form_tri(
         Some(None) => Ok(Some(None)),
         Some(Some(e)) => Ok(Some(form(&e)?)),
     }
-}
-
-/// Jede Qualifikation der gespeicherten Form gehört zur Organisation (422 sonst). Eine
-/// deaktivierte zählt mit: sie bleibt in bestehenden Zuordnungen wirksam (0011).
-pub async fn pruefe_org(
-    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
-    org_id: i64,
-    gespeichert: Option<&str>,
-) -> Result<(), AppError> {
-    let Some(json) = gespeichert else {
-        return Ok(());
-    };
-    let fremd: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM json_each(?1) j \
-         LEFT JOIN qualifikation q ON q.id = j.value ->> 'q' AND q.org_id = ?2 \
-         WHERE q.id IS NULL",
-    )
-    .bind(json)
-    .bind(org_id)
-    .fetch_one(executor)
-    .await?;
-    if fremd > 0 {
-        return Err(AppError::UnprocessableEntity(
-            "Qualifikation im Soll gehört nicht zur Organisation".into(),
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

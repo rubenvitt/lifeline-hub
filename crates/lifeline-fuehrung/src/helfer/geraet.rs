@@ -21,13 +21,12 @@
 //!   nur das Sitzungs-Cookie (`CurrentUser`) und antwortet einem Schlüssel ohne Cookie mit 401.
 //! - Beide Tabellen sind instanzlokal und werden nicht gespiegelt.
 
-use crate::app_zustand::AppState;
 use crate::auth::session::{hash_token, neuer_token};
 use crate::error::AppError;
 use crate::geraet::code;
 use crate::helfer::anmeldung::check_text;
 use crate::wire_enum::wire_enum;
-use axum::extract::{FromRequestParts, MatchedPath};
+use axum::extract::{FromRef, FromRequestParts, MatchedPath};
 use axum::http::request::Parts;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -1037,14 +1036,16 @@ pub struct HelferGeraetZugriff {
     pub geschaltet_von: i64,
 }
 
-impl FromRequestParts<AppState> for HelferGeraetZugriff {
+impl<S> FromRequestParts<S> for HelferGeraetZugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let z = geraet_zur_anfrage(parts, &state.pool, is_helfergeraet_route).await?;
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let z =
+            geraet_zur_anfrage(parts, &SqlitePool::from_ref(state), is_helfergeraet_route).await?;
         if zustand_aus(z.id, &z.zustand)? != GeraetZustand::Freigeschaltet {
             return Err(AppError::Unauthorized);
         }
@@ -1073,14 +1074,15 @@ pub struct HelferGeraetSelbst {
     pub zustand: GeraetZustand,
 }
 
-impl FromRequestParts<AppState> for HelferGeraetSelbst {
+impl<S> FromRequestParts<S> for HelferGeraetSelbst
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let z = geraet_zur_anfrage(parts, &state.pool, is_selbst_route).await?;
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let z = geraet_zur_anfrage(parts, &SqlitePool::from_ref(state), is_selbst_route).await?;
         Ok(HelferGeraetSelbst {
             zustand: zustand_aus(z.id, &z.zustand)?,
             geraet_id: z.id,

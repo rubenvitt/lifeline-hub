@@ -244,7 +244,7 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   je Kapitel ein `druck-kapitel` mit eigenem `Druckkopf` (`ebene={2}`). Die Kapitel bauen auf den
   Bausteinen der Einzeldrucke (`Bloecke`, `EtbDruckTabelle`, `PersonenDruckTabelle`,
   `AbschnittsText`/`LageberichtText`, `DokumentAnlagenBlaetter`), nie auf deren Seiten. Weiche
-  `akteFreigabe` vor dem Abruf über `AKTE_MODULE` (gespiegelt in `crates/lifeline-fachmodule/src/einsatzakte/mod.rs`),
+  `akteFreigabe` vor dem Abruf über `AKTE_MODULE` (gespiegelt in `crates/lifeline-fuehrung/src/einsatzakte/mod.rs`),
   `freigabeDesModuls` aus dem Bericht, alles oder nichts. Ein Abruf, nicht-live Key
   `einsatzakteDruck`, `DRUCK_ABFRAGE`, `gcTime: 0` (Betroffene über `…/persons/print`). Befehle
   und Lageberichte nur freigegeben, je Kette der Kopf (`kettenKoepfe`), wie das ZIP. Das ZIP ist

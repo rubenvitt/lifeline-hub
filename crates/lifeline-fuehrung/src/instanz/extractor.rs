@@ -8,16 +8,16 @@ use super::identitaet::{self, Identitaet};
 use super::repo::{self, KopplungZeile};
 use super::signatur::{self, Anfrage, SignaturError, SCHEMA, TYP_ANFRAGE, UHR_TOLERANZ_S};
 use super::{protokollfenster, Protokollfenster, PROTOKOLL};
-use crate::app_zustand::AppState;
 use crate::auth::rate_limit;
 use crate::error::AppError;
 use crate::extract::PeerIp;
 use crate::log_drossel::SammelzeileJe;
 use axum::body::Bytes;
-use axum::extract::{FromRequest, FromRequestParts, Request};
+use axum::extract::{FromRef, FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::response::{IntoResponse, Response};
 use chrono::{TimeZone, Utc};
+use sqlx::SqlitePool;
 use std::net::IpAddr;
 
 /// Größter Body einer Anfrage zwischen Instanzen, soweit der Pfad keine eigene Grenze hat
@@ -233,10 +233,14 @@ impl From<AppError> for Ablehnung {
     }
 }
 
-impl FromRequest<AppState> for GekoppelteInstanz {
+impl<S> FromRequest<S> for GekoppelteInstanz
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = Response;
 
-    async fn from_request(req: Request, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
         match pruefen(req, state).await {
             Ok(instanz) => Ok(instanz),
             Err(Ablehnung::Unsigniert(fehler)) => Err(fehler.into_response()),
@@ -255,7 +259,12 @@ impl FromRequest<AppState> for GekoppelteInstanz {
 /// Pfad und Zeit, Wiederholschutz; erst dann der Body und sein Hash, danach Protokoll und Zustand.
 /// Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so keinen Speicher für den Body und
 /// je Versuch nur die Lesezugriffe für Kopplung und eigene Identität, bis seine Quelle gesperrt ist.
-async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ablehnung> {
+async fn pruefen<S>(req: Request, state: &S) -> Result<GekoppelteInstanz, Ablehnung>
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
+    let pool = SqlitePool::from_ref(state);
     let (mut parts, body) = req.into_parts();
     let PeerIp(peer_ip) = match PeerIp::from_request_parts(&mut parts, state).await {
         Ok(p) => p,
@@ -276,7 +285,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
     let kopf = signatur::parse_kopf(&token, TYP_ANFRAGE)
         .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), Absender::Keiner))?;
     let kopplung = {
-        let mut conn = state.pool.acquire().await.map_err(AppError::from)?;
+        let mut conn = pool.acquire().await.map_err(AppError::from)?;
         repo::find_kopplung(&mut conn, &kopf.kid).await?
     }
     .ok_or_else(|| {
@@ -291,7 +300,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
     let schluessel = kopplung
         .pruefschluessel()
         .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", kennung))?;
-    let identitaet = identitaet::load_or_create(&state.pool)
+    let identitaet = identitaet::load_or_create(&pool)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
     // Der Absender signiert den API-Pfad ohne den Pfad seiner Basisadresse; ein Proxy vor
@@ -329,7 +338,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         .single()
         .map(crate::zeit::formatiere_utc)
         .ok_or_else(|| reject("Ablauf unlesbar", kennung))?;
-    if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
+    if !repo::remember_jti(&pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
         return Err(reject("Wiederholung", kennung).into());
     }
     // Ab hier gilt die Signatur: Fehler gehen signiert an den Absender (INST-08).

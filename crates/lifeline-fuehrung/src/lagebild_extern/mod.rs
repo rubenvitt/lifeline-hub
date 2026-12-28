@@ -18,10 +18,9 @@
 // Teil in Fach A (LLH-2699, ADR-0204).
 pub use lifeline_einsatz::lagebild_extern::*;
 
-use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -414,13 +413,14 @@ pub struct LagebildZugriff {
     pub stufe: LagebildStufe,
 }
 
-impl FromRequestParts<AppState> for LagebildZugriff {
+impl<S> FromRequestParts<S> for LagebildZugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let crate::extract::PeerIp(peer_ip) =
             match crate::extract::PeerIp::from_request_parts(parts, state).await {
                 Ok(p) => p,
@@ -438,7 +438,7 @@ impl FromRequestParts<AppState> for LagebildZugriff {
         }
         let schluessel = schluessel_aus(parts);
         if let Some(s) = schluessel {
-            if let Some(z) = gueltige_freigabe(&state.pool, s).await? {
+            if let Some(z) = gueltige_freigabe(&SqlitePool::from_ref(state), s).await? {
                 // LLH-2197 (GER-06): je Link höchstens ABRUFE_JE_MINUTE; kein Fehlversuch der
                 // Adresse, denn der Schlüssel ist gültig.
                 if !drossel::abruf_erlaubt(&hash(s)) {
@@ -453,7 +453,7 @@ impl FromRequestParts<AppState> for LagebildZugriff {
         // abgeschlossen) ist kein Rateversuch: offene Seiten hinter einer gemeinsamen Adresse
         // sperrten sonst beim Einsatzende die Adresse für alle gültigen Links.
         let bekannt = match schluessel {
-            Some(s) => schluessel_bekannt(&state.pool, s).await?,
+            Some(s) => schluessel_bekannt(&SqlitePool::from_ref(state), s).await?,
             None => false,
         };
         if let (Some(ip), false) = (peer_ip, bekannt) {
@@ -472,15 +472,16 @@ impl FromRequestParts<AppState> for LagebildZugriff {
 /// Fehlversuch: eine Karte fragt viele Kacheln auf einmal.
 pub struct KartenZugriff;
 
-impl FromRequestParts<AppState> for KartenZugriff {
+impl<S> FromRequestParts<S> for KartenZugriff
+where
+    S: Send + Sync,
+    SqlitePool: FromRef<S>,
+{
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         if let Some(s) = schluessel_aus(parts) {
-            return match gueltige_freigabe(&state.pool, s).await? {
+            return match gueltige_freigabe(&SqlitePool::from_ref(state), s).await? {
                 Some(_) => Ok(KartenZugriff),
                 None => Err(AppError::Unauthorized),
             };

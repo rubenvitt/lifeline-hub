@@ -161,7 +161,7 @@ describe('useBedarfsvorschlag — Betreuung ohne Meldung', () => {
   });
 
   it('Stellen vorhanden, aber keine hat gemeldet: ebenfalls leer, nicht 0', async () => {
-    // `stellen` führt auch Stellen OHNE Meldung (`crates/lifeline-fachmodule/src/betreuung/repo.rs`, `belegt` fehlt) —
+    // `stellen` führt auch Stellen OHNE Meldung (`crates/lifeline-fuehrung/src/betreuung/repo.rs`, `belegt` fehlt) —
     // `summe = 0` heißt hier „nichts gemeldet“, nicht „niemand in Betreuung“.
     antworte(
       personal(3),

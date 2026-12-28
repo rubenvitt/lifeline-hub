@@ -5,8 +5,8 @@ status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
   - crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
-  - crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs
-  - crates/lifeline-fachmodule/src/instanz/melden.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/liefern.rs
+  - crates/lifeline-fuehrung/src/instanz/melden.rs
   - src/main.rs
 herleitung:
   - openspec/changes/archive/2026-11-13-cz5332jn-unterschrift-stammdaten-nach-restore/design.md
@@ -34,9 +34,9 @@ herleitung:
 
 ```sh
 verlange 'MAX\(COALESCE\(MAX\(stand\), 0\) \+ 1, \?\)' crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
-verbiete 'renew_schluessel_stand_ueber' 'src/**/*.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo/tests.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/melden.rs'
+verbiete 'renew_schluessel_stand_ueber' 'src/**/*.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo.rs' ':(exclude)crates/lifeline-einsatz/src/auth/unterschrift/repo/tests.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/melden.rs'
 verlange 'raise_log_stand\(' src/main.rs
-verbiete 'renew_log_der_org\(' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/stammdaten/liefern.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/stammdaten/liefern/tests.rs' ':(exclude)crates/lifeline-fachmodule/src/instanz/melden.rs'
+verbiete 'renew_log_der_org\(' 'src/**/*.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/stammdaten/liefern.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/stammdaten/liefern/tests.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/melden.rs'
 verlange 'fremde_id = -id' crates/lifeline-einsatz/src/auth/unterschrift/repo.rs
 ```
 

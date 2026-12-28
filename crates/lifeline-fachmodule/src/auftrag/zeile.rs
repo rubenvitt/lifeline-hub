@@ -444,7 +444,8 @@ pub async fn ausfuehren(
         state
             .live
             .publiziere_einsatz(einsatz_id, LiveEvent::Auftrag);
-        crate::helfer::pager::notify_changed(state, einsatz_id, auftrag_id).await;
+        crate::helfer::pager::notify_changed(&state.pool, &state.live, einsatz_id, auftrag_id)
+            .await;
     }
     if matches!(schritt, Schritt::Ablehnen { .. }) {
         super::benachrichtigung::abgelehnt(

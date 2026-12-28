@@ -665,7 +665,7 @@ Haupttaste „Planung anlegen“. Mehr als 14 Tage fragt nach, mehr als 366 geht
 ## Nicht geprüft
 
 - PDF-Vorschau: Bilder sind als `blob:` erlaubt, eingebettete PDF-Rahmen nennt die Schutzregel nicht
-  (`crates/lifeline-fachmodule/src/schutzkoepfe.rs:48`, `:57`). Vermutlich braucht es eine eigene Darstellung; nicht erprobt.
+  (`crates/lifeline-fuehrung/src/schutzkoepfe.rs:48`, `:57`). Vermutlich braucht es eine eigene Darstellung; nicht erprobt.
 - Ob die Rechte am neuen Ort reichen. Heute: Regeln der Ablösung mit Schreibrecht in der Ablösung, Kennzahlen mit
   Schreibrecht in irgendeinem Modul (Kapitel `einsatz-einstellungen`, „Wer was darf“).
 - Wie viele Personen eine Modul-Änderung trifft und ob der Server das liefern kann.

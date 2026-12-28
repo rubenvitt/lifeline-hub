@@ -51,12 +51,13 @@ pub async fn handstatus_setzen(
     // Der Fan-out hat die Zeitachse dieser Personen geschrieben; ihre Leser mit nur
     // Personalrecht erreicht `einheit` nicht (LLH-1185).
     for ep_id in &beruehrt.personen {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Eintreffen oder Entlassung der Einheit hat ihre Schicht berührt (LLH-1128), Alarmierung
     // oder Eintreffen einer geplanten ablösenden Einheit ist ein Hinweis (LLH-1131).
     crate::abloesung::live::publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &beruehrt.abloesung,
         &beruehrt.hinweise,

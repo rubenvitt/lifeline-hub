@@ -4,8 +4,8 @@ titel: Ein Admin am ELW verknüpft ein gleichnamiges lokales Konto bewusst mit d
 status: akzeptiert
 datum: 2026-12-18
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/stammdaten/konflikt.rs
-  - crates/lifeline-fachmodule/src/instanz/stammdaten/uebernehmen.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/konflikt.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs
   - src/routes/instanz.rs
   - migrations/0475_stammdaten_konto_konflikt.sql
 herleitung:
@@ -36,8 +36,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'konflikt::merken\(conn' 'crates/lifeline-fachmodule/src/instanz/stammdaten/uebernehmen.rs'
-verlange 'EIGENES_KONTO' 'crates/lifeline-fachmodule/src/instanz/stammdaten/konflikt.rs'
+verlange 'konflikt::merken\(conn' 'crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs'
+verlange 'EIGENES_KONTO' 'crates/lifeline-fuehrung/src/instanz/stammdaten/konflikt.rs'
 verlange 'AdminAktion::KontoVerknuepft' 'src/routes/instanz.rs'
 verlange 'AdminAktion::KontoUmbenannt' 'src/routes/instanz.rs'
 ```

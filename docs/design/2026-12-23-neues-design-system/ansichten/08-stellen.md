@@ -161,7 +161,7 @@ Nach dem Antippen legt sich eine Fläche über die untere Hälfte: Name, Sichtun
 **Zustände**
 - **Keine Plätze:** In der Mitte „Noch keine Plätze“ mit Typ, Menge und „Anlegen“. **Niemand wartet:** „Niemand wartet“, eine Zeile hoch.
 - **Netz weg:** Sichtung, Verbleib, Übergabe und das Erfassen einer neuen Person werden vorgemerkt. Über den Plätzen steht: „Platz geben geht nur mit Netz“. Auch zurück in den Wartebereich, zurückweisen und Verfügbarkeit sind gesperrt (`offline/queue.ts` kennt sie nicht).
-- **Zwei gleichzeitig:** Hat jemand den Platz eben belegt, lehnt der Server ab (`crates/lifeline-fachmodule/src/uhs/belegung_repo.rs:624`). Am Platz steht dann „seit 1852 R-005“, R-009 bleibt ausgewählt, die übrigen freien Plätze bleiben angeboten. Ist die ausgewählte Person inzwischen verlegt oder storniert, sagt es die Leiste, statt dass die Auswahl still verschwindet.
+- **Zwei gleichzeitig:** Hat jemand den Platz eben belegt, lehnt der Server ab (`crates/lifeline-fuehrung/src/uhs/belegung_repo.rs:624`). Am Platz steht dann „seit 1852 R-005“, R-009 bleibt ausgewählt, die übrigen freien Plätze bleiben angeboten. Ist die ausgewählte Person inzwischen verlegt oder storniert, sagt es die Leiste, statt dass die Auswahl still verschwindet.
 - **Kein Personenrecht:** Plätze zeigen „belegt“ ohne Person, Wartende heißen „nicht freigegeben“.
 - **Viele:** Wartende und Plätze rollen getrennt, Überschrift und Summe bleiben stehen. Freie Plätze einer Art werden ab zehn gebündelt: „Trage, 14 frei“.
 - **Auflösen:** unter „Mehr“, gesperrt mit „noch 8 Personen in der Stelle“ und Sprung zu ihnen. „Stornieren“ steht nur bei geplanten Stellen, beides mit Rückfrage.

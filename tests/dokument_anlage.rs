@@ -4,7 +4,7 @@
 //! Fassungen, Abschottung gegen die generische Route und der Freigabe-Snapshot im ETB.
 //!
 //! Die Repo-Regeln (Höchstzahl, Fortschreiben, Schwärzung) stehen in
-//! `crates/lifeline-fachmodule/src/vorlagendokument/anlage.rs`.
+//! `crates/lifeline-fuehrung/src/vorlagendokument/anlage.rs`.
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};

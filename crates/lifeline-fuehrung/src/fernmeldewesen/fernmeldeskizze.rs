@@ -1300,22 +1300,22 @@ mod tests {
         const LOESCHPFADE: &[(&str, &str, &str)] = &[
             (
                 "einsatzabschnitt",
-                "crates/lifeline-fachmodule/src/einsatzabschnitt/repo.rs",
+                "crates/lifeline-fuehrung/src/einsatzabschnitt/repo.rs",
                 "aufloesen_tx",
             ),
             (
                 "einsatz_einheit",
-                "crates/lifeline-fachmodule/src/einheit/repo.rs",
+                "crates/lifeline-fuehrung/src/einheit/repo.rs",
                 "aufloesen_tx",
             ),
             (
                 "einsatz_kommunikation_stelle",
-                "crates/lifeline-fachmodule/src/fernmeldewesen/kommunikation.rs",
+                "crates/lifeline-fuehrung/src/fernmeldewesen/kommunikation.rs",
                 "stelle_entfernen",
             ),
             (
                 "fernmeldeskizze_komponente",
-                "crates/lifeline-fachmodule/src/fernmeldewesen/fernmeldeskizze.rs",
+                "crates/lifeline-fuehrung/src/fernmeldewesen/fernmeldeskizze.rs",
                 "komponente_entfernen",
             ),
         ];
@@ -1340,7 +1340,7 @@ mod tests {
         //     vergisst im selben Rumpf.
         const WEICHE_ENDEN: &[(&str, &str, &str)] = &[(
             "SET aufgeloest_at",
-            "crates/lifeline-fachmodule/src/einheit/repo.rs",
+            "crates/lifeline-fuehrung/src/einheit/repo.rs",
             "aufloesen_tx",
         )];
         for (muster, datei, funktion) in WEICHE_ENDEN {

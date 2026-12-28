@@ -226,7 +226,7 @@ test('LLH-1252: BR-Tablet zeigt das Material seines Raums nur lesend', async ({
  * über eine Statusfläche auf „defekt“ und steht mit „Rückgängig“ da. „Weitergeben“ steht im Kopf
  * der Zählseite.
  *
- * Mutationsprobe: in `crates/lifeline-fachmodule/src/geraet/mod.rs` die Zeile `POST …/material/{em_id}/movements` aus
+ * Mutationsprobe: in `crates/lifeline-fuehrung/src/geraet/mod.rs` die Zeile `POST …/material/{em_id}/movements` aus
  * `BEREITSTELLUNGSRAUM` streichen → die Buchung kommt mit 403 zurück, der Schritt „ausgegeben 3“
  * bleibt rot.
  */
