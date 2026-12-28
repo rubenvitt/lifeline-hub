@@ -212,6 +212,55 @@ describe('Funk und Telefon', () => {
     );
   });
 
+  describe('Ein Hinweis gilt der Nummer, die beim Öffnen dastand', () => {
+    const NEU = { mittel: 'mobil', wert: '0152 9' };
+    const oeffneHinweis = async () => {
+      renderSeite();
+      const a = await akte();
+      await open(a);
+      await druecke(/^Mobil, Hinweis /, a);
+      return a;
+    };
+    const tippeHinweis = async (a: HTMLElement) => {
+      const feld = within(a).getByRole('textbox', { name: 'Mobil, Hinweis' });
+      await userEvent.clear(feld);
+      await userEvent.type(feld, 'Melder{Enter}');
+      await waitFor(() =>
+        expect(feld).toHaveAccessibleDescription('Inzwischen geändert: Nummer 0152 9'),
+      );
+    };
+
+    it.each([
+      ['und sie steht schon da', true, null],
+      ['und hier noch nicht', false, null],
+      ['mit gleichem Hinweis', true, 'Führer'],
+      ['mit genau dem Hinweis, der eingetragen werden soll', true, 'Melder'],
+    ])('eine andere kam dazwischen, %s', async (_, isGeladen, hinweis) => {
+      const a = await oeffneHinweis();
+      setze({ verbindungen: [{ id: 3, ...NEU, hinweis }] });
+      if (isGeladen) {
+        await neuLaden();
+        await knopf('Mobil 0152 9', a);
+      }
+      await tippeHinweis(a);
+      expect(stand.einheiten.find((e) => e.id === 1)?.verbindungen).toEqual([
+        { id: 3, ...NEU, hinweis },
+      ]);
+    });
+
+    it('und geht erst auf Wunsch an die neue', async () => {
+      const a = await oeffneHinweis();
+      setze({ verbindungen: [{ id: 3, ...NEU, hinweis: null }] });
+      await tippeHinweis(a);
+      await druecke('Trotzdem übernehmen', a);
+      await knopf('Mobil, Hinweis Melder', a);
+      expect(stand.gesendet[1]?.[1]).toEqual({
+        verbindungen: [{ ...NEU, hinweis: 'Melder' }],
+        erwartet: { verbindungen: [NEU] },
+      });
+    });
+  });
+
   it('überschreibt eine fremde Änderung erst auf Wunsch', async () => {
     renderSeite();
     const a = await akte();

@@ -43,8 +43,14 @@ interface AkteAngabeProps {
   mehrzeilig?: boolean;
   pruefe?: (neu: string | null) => string | undefined;
   gleichOffen?: boolean;
+  onOffen?: () => void;
   /** Eingetragen oder abgebrochen. */
   onZu?: () => void;
+  /**
+   * Gehört der Wert inzwischen zu etwas anderem als beim Öffnen, nennt es das: Dann entscheidet die
+   * Person, auch wenn der Wert selbst derselbe ist.
+   */
+  anderesOf?: (frisch: Einheit) => string | undefined;
 }
 
 /** Name und Wert, die niemand hier ändern kann. */
@@ -70,7 +76,9 @@ export function AkteAngabe({
   mehrzeilig,
   pruefe,
   gleichOffen,
+  onOffen,
   onZu,
+  anderesOf,
 }: AkteAngabeProps) {
   const queryClient = useQueryClient();
   const reload = useReload(einsatzId);
@@ -113,11 +121,13 @@ export function AkteAngabe({
       const frisch = (await readFrisch(queryClient, alle, e)).find((x) => x.id === einheit.id);
       if (!frisch) throw e;
       const jetzt = valueOf(frisch);
+      const anderes = anderesOf?.(frisch);
       // Steht schon da, was die Person wollte, gibt es nichts zu entscheiden.
-      if (jetzt === neu) return;
+      if (jetzt === neu && !anderes) return;
       const vermerk = frisch.vermerke?.[feld];
       throw new AngabeKonflikt({
         wert: jetzt,
+        text: anderes,
         von: vermerk?.von ?? undefined,
         um: vermerk && zeit(vermerk.at),
       });
@@ -138,7 +148,8 @@ export function AkteAngabe({
       gleichOffen={gleichOffen}
       onOffen={(offen) => {
         setIsOffen(offen);
-        if (!offen) onZu?.();
+        if (offen) onOffen?.();
+        else onZu?.();
       }}
       onUebernehmen={(neu, gesehen) =>
         onSenden({

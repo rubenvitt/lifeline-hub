@@ -185,6 +185,21 @@ describe('Weiteres', () => {
     );
   });
 
+  it('nennt die Zahl der Fahrzeuge, wo deren Liste fehlt', async () => {
+    server.use(
+      http.get(`${API}/vehicles`, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })),
+    );
+    aendere({
+      fahrzeug_mitglieder: [
+        { ef_id: 5, funkrufname: 'Musterstadt 83-1' },
+        { ef_id: 6, funkrufname: 'Musterstadt 83-2' },
+      ],
+    });
+    const a = await offen();
+    await druecke('San-Zug auflösen', a);
+    expect(await within(a).findByRole('alert')).toHaveTextContent('Frei werden 2 Fahrzeuge.');
+  });
+
   it('behält auf „Behalten“ alles und gibt den Fokus zurück', async () => {
     const a = await offen();
     (await knopf('San-Zug auflösen', a)).focus();

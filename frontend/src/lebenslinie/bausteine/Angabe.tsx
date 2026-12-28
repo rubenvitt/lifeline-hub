@@ -21,6 +21,8 @@ import './Angabe.css';
 interface FremderStand {
   /** Der Wert, der jetzt gilt. */
   wert: string | null;
+  /** Was statt des Werts dasteht, wenn nicht er sich geändert hat, sondern wozu er gehört. */
+  text?: string;
   /** Wer ihn gesetzt hat, soweit bekannt. */
   von?: string;
   /** Uhrzeit, fertig für die Anzeige: „1412“. */
@@ -194,7 +196,9 @@ export function Angabe({
           alt && {
             entwurf: alt.entwurf,
             gesehen: fremd ? fremd.wert : alt.gesehen,
-            fehler: fremd ? konfliktText(fremd, textOf(fremd.wert) ?? OHNE_ANGABE) : fehlerText(e),
+            fehler: fremd
+              ? konfliktText(fremd, fremd.text ?? textOf(fremd.wert) ?? OHNE_ANGABE)
+              : fehlerText(e),
             isKonflikt: fremd !== undefined,
           },
       );

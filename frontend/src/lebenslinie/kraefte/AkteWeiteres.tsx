@@ -43,7 +43,8 @@ interface AkteWeiteresProps {
   /** Wer und was an ihr hängt, mit ganzem Namen. */
   haengt: {
     personen: readonly { id: number; name: string }[];
-    fahrzeuge: readonly { id: number; name: string }[];
+    /** Nur ihre Zahl, wo die Liste der Fahrzeuge fehlt. */
+    fahrzeuge: readonly { id: number; name: string }[] | number;
     material: readonly { id: number; name: string }[];
     untereinheiten: number;
   };
@@ -73,14 +74,19 @@ function buildFolgen({
   material,
   untereinheiten,
 }: AkteWeiteresProps['haengt']) {
+  const anzahl = typeof fahrzeuge === 'number' ? fahrzeuge : fahrzeuge.length;
   const frei = [
     ...(personen.length > 0 ? [zahlwort(personen.length, 'Person', 'Personen')] : []),
-    ...fahrzeuge.map((f) => f.name),
+    ...(typeof fahrzeuge !== 'number'
+      ? fahrzeuge.map((f) => f.name)
+      : anzahl > 0
+        ? [zahlwort(anzahl, 'Fahrzeug', 'Fahrzeuge')]
+        : []),
     ...(material.length > 0
       ? [zahlwort(material.length, 'Posten Material', 'Posten Material')]
       : []),
   ];
-  const isEins = personen.length + fahrzeuge.length + material.length === 1;
+  const isEins = personen.length + anzahl + material.length === 1;
   return [
     frei.length > 0 && `Frei ${isEins ? 'wird' : 'werden'} ${frei.join(', ')}.`,
     untereinheiten > 0 &&
@@ -136,7 +142,7 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
     ...(ziele.personal
       ? haengt.personen.map((p) => ({ ...p, ziel: einsatzkraftPfad(einsatzId, p.id) }))
       : []),
-    ...(ziele.fahrzeuge
+    ...(ziele.fahrzeuge && typeof haengt.fahrzeuge !== 'number'
       ? haengt.fahrzeuge.map((f) => ({ ...f, ziel: fahrzeugePfad(einsatzId, { fahrzeug: f.id }) }))
       : []),
     ...(ziele.material

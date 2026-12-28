@@ -546,10 +546,10 @@ export function EinheitAkte({
             ziele={ziele}
             haengt={{
               personen: einheit.personal_mitglieder.map((p) => ({ id: p.ep_id, name: p.name })),
-              fahrzeuge: mittel.fahrzeuge.map(({ fahrzeug: f }) => ({
-                id: f.id,
-                name: f.funkrufname,
-              })),
+              fahrzeuge:
+                kraefte.fahrzeugeZustand === 'daten'
+                  ? mittel.fahrzeuge.map(({ fahrzeug: f }) => ({ id: f.id, name: f.funkrufname }))
+                  : einheit.fahrzeug_mitglieder.length,
               material: einheit.material_mitglieder.map((m) => ({
                 id: m.em_id,
                 name: m.bezeichnung,

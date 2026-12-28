@@ -121,7 +121,8 @@ function SprechgruppenSuche({
 
 /**
  * Eine Zeile der Verbindungen. Der Server ersetzt die ganze Liste und vergleicht sie: So geht sie
- * hinaus, wie sie dasteht, nur mit dieser Zeile anders, und als gesehen, was vorher darin stand.
+ * hinaus, wie sie dasteht, nur mit dieser Zeile anders, und als gesehen, was vorher darin stand. Ein
+ * Hinweis gilt dabei der Nummer, die beim Öffnen dastand, nicht einer, die andere seither eintrugen.
  */
 function Verbindung({
   lage,
@@ -145,6 +146,11 @@ function Verbindung({
     const v = e.verbindungen[index];
     return (v?.mittel === mittel && v[teil]) || null;
   };
+  const nummerOf = (e: Einheit) => {
+    const v = e.verbindungen[index];
+    return v?.mittel === mittel ? v.wert : undefined;
+  };
+  const nummer = useRef<string>(undefined);
   /** Ohne Nummer gibt es die Verbindung nicht. */
   const mit = (wert: string | null): NeueVerbindung[] => {
     const liste = alsEingabe(einheit.verbindungen);
@@ -152,7 +158,11 @@ function Verbindung({
     liste[index] =
       teil === 'wert'
         ? { ...alt, wert: wert?.trim() ?? '' }
-        : { mittel: alt.mittel, wert: alt.wert, ...(wert && { hinweis: wert.trim() }) };
+        : {
+            mittel: alt.mittel,
+            wert: nummer.current ?? alt.wert,
+            ...(wert && { hinweis: wert.trim() }),
+          };
     return liste.filter((v) => v.wert !== '');
   };
   return (
@@ -163,7 +173,17 @@ function Verbindung({
       valueOf={valueOf}
       pruefe={zuLang(VERBINDUNG_TEXT_MAX)}
       gleichOffen={gleichOffen}
+      onOffen={() => {
+        nummer.current = nummerOf(einheit);
+      }}
       onZu={onZu}
+      anderesOf={(frisch) => {
+        const jetzt = nummerOf(frisch);
+        if (teil === 'wert' || jetzt === undefined || jetzt === nummer.current) return undefined;
+        // „Trotzdem übernehmen“ gilt dann der Nummer, die der Konflikt nennt.
+        nummer.current = jetzt;
+        return `Nummer ${jetzt}`;
+      }}
       save={(neu, gesehen) =>
         patcheEinheit(
           einsatzId,
