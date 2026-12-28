@@ -22,6 +22,7 @@ import { CommandPalette } from './CommandPalette';
 import { tastaturAktionFuerEreignis } from './befehle';
 import { useAuthOptional } from '../auth/AuthContext';
 import { AbmeldenRueckfrageDialog } from '../auth/AbmeldenRueckfrage';
+import { useAndereFenster } from '../arbeitsplatz/fensterZiele';
 import type { Oeffnung, PaletteModus, TastaturAktionen } from './typen';
 
 interface TastaturEbene {
@@ -411,19 +412,20 @@ function PaletteHost({
 
   // Identitätsstabil, weil beide in `useMemo`-Dependencies der Hooks darunter stehen.
   //
-  // Der NEUE TAB (Strg/⌘+↵) wird hier geöffnet und nirgends sonst: die Palette bleibt
-  // präsentational, die Bauorte rein. Die Pfade sind App-absolut (Router ohne `basename`), also
-  // direkt eine URL dieses Ursprungs. `noopener`, weil der neue Tab nichts teilen muss; die
-  // Sitzung liegt im Cookie.
+  // Das ANDERE FENSTER (Strg/⌘+↵, LLH-2729) wird hier geöffnet und nirgends sonst: die Palette
+  // bleibt präsentational, die Bauorte rein. Die Pfade sind App-absolut (Router ohne `basename`).
+  // Ein Sprung auf die Karte (Koordinate, Adresse) geht an die Karte nebenan, wenn ein anderes
+  // Fenster sie zeigt; sonst wie bisher hier.
+  const { zeigeNebenan, imAnderenFenster } = useAndereFenster();
   const gehZu = useCallback(
     (pfad: string, oeffnung?: Oeffnung) => {
-      if (oeffnung === 'neuerTab') window.open(pfad, '_blank', 'noopener');
-      else navigate(pfad);
+      if (oeffnung === 'anderesFenster') imAnderenFenster(pfad);
+      else if (!zeigeNebenan(pfad)) navigate(pfad);
     },
-    [navigate],
+    [navigate, zeigeNebenan, imAnderenFenster],
   );
   // ALLE drei Befehlsquellen öffnen über `gehZu` (feste Befehle, Datensätze, Koordinatensprung),
-  // nur so gilt der neue Tab für jede Zeile mit Ziel.
+  // nur so gilt das andere Fenster für jede Zeile mit Ziel.
   const befehle = useBefehle(tastaturAktionen, gefroren, gehZu, abmelden, zaehlungGefroren);
   const melde = useCallback((modus: PaletteModus, rest: string) => {
     // Gleicher Stand → gleiches Objekt: die Frist läuft auch beim bloßen Öffnen ab.

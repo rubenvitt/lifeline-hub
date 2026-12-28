@@ -483,7 +483,7 @@ export function kuerzelFuerTastaturAktion(id: TastaturAktionId, userAgent: strin
 }
 
 /**
- * EINE Plattformweiche für alle sichtbaren Kürzel (auch „⌘ ↵ / Strg + ↵ neuer Tab“), damit ein
+ * EINE Plattformweiche für alle sichtbaren Kürzel (auch „⌘ ↵ / Strg + ↵ anderes Fenster“), damit ein
  * iPad mit Tastatur nicht einmal ⌘ und einmal Strg angezeigt bekommt.
  */
 export function istApplePlattform(userAgent: string): boolean {
@@ -598,7 +598,7 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
     }
 
     // 3c. Arbeitsmodus (LLH-2305): je Modul mit Registry-Merkmal eine Zeile, angeboten bei
-    //     Leserecht (eine Ansicht, kein Schreibweg); Strg/⌘+↵ legt sie in einen neuen Tab.
+    //     Leserecht (eine Ansicht, kein Schreibweg); Strg/⌘+↵ legt sie ins andere Fenster.
     for (const modul of modulRegistry) {
       if (!modul.arbeitsmodus || !istModulFreigegeben(modul, k.freigaben)) continue;
       befehle.push({

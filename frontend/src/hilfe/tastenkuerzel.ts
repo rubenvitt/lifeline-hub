@@ -51,7 +51,7 @@ function inDerPalette(apple: boolean): KuerzelGruppe {
     titel: 'In der Sprungpalette',
     eintraege: [
       { tasten: ['↵'], wirkung: 'Treffer öffnen' },
-      { tasten: [primaer(apple, '↵')], wirkung: 'Im neuen Tab öffnen' },
+      { tasten: [primaer(apple, '↵')], wirkung: 'Im anderen Fenster öffnen' },
       { tasten: ['→'], wirkung: 'Vorschau zeigen' },
       { tasten: ['Esc'], wirkung: 'Zurück oder schließen' },
     ],
