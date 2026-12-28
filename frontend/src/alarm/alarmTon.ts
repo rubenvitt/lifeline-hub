@@ -203,13 +203,52 @@ function starteTon(context: AudioContext, stufe: AlarmStufe): void {
 }
 
 /**
+ * Wer bei mehreren Fenstern desselben Arbeitsplatzes einen Ton spielt (LLH-2728): bekommt den
+ * Schlüssel des Anlasses und spielt `spiele` höchstens einmal je Arbeitsplatz. Ohne Tor (ein
+ * Fenster, gekoppeltes Gerät, Tests) spielt jedes Fenster selbst.
+ */
+export type TonTor = (schluessel: string, spiele: () => void) => void;
+
+let tor: TonTor | null = null;
+
+/** Setzt das Tor des Arbeitsplatzes; Rückgabe nimmt genau dieses wieder weg. */
+export function setzeTonTor(neu: TonTor): () => void {
+  tor = neu;
+  return () => {
+    if (tor === neu) tor = null;
+  };
+}
+
+/**
+ * Läuft der Ton hier ohne Sperre des Browsers? Ein Fenster, in dem er gesperrt ist, lässt anderen
+ * den Vortritt.
+ */
+export function istTonFrei(): boolean {
+  return ctx?.state === 'running';
+}
+
+/**
  * Spielt den Alarmton der gegebenen Stufe, sofern nicht gemutet. Fehler werden geschluckt.
+ *
+ * Mit `einmal`, dem Schlüssel des Anlasses (etwa `b-<id>-<gerufen>`), klingt er je Arbeitsplatz nur
+ * einmal (LLH-2728, `arbeitsplatz/AGENTS.md`): Jedes Fenster bekommt denselben Alarm über seine
+ * eigene Live-Verbindung. Ohne Schlüssel (Ton prüfen) spielt dieses Fenster.
  *
  * In der Hülle gibt die Stufe `alarm` zudem einmal die Haptik `warning` (Change t39ltxxi, Spec
  * `huellen-vertrag`): hier läuft jeder neu eingehende Alarm durch, nachgespielte tönen dezent.
  * Stumm heißt auch ohne Haptik; ein gesperrter Ton nimmt ihr nichts.
  */
-export function spieleAlarmTon(stufe: AlarmStufe): void {
+export function spieleAlarmTon(stufe: AlarmStufe, einmal?: string): void {
+  if (istAlarmGemutet()) return;
+  if (einmal !== undefined && tor) {
+    tor(einmal, () => spieleHier(stufe));
+    return;
+  }
+  spieleHier(stufe);
+}
+
+function spieleHier(stufe: AlarmStufe): void {
+  // Inzwischen stumm geschaltet, in diesem oder einem anderen Fenster.
   if (istAlarmGemutet()) return;
   if (stufe === 'alarm') huelleHaptics('warning');
   try {

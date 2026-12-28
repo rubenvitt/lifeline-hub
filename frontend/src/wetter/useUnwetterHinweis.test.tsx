@@ -102,8 +102,8 @@ describe('useUnwetterHinweis', () => {
     });
     expect(ereignisse[0].detail.beschreibung).toMatch(/^Schweres Gewitter, seit /);
     // Warnstufe rot ist ein Alarm (LLH-1425, Katalog LLH-1142 E1): lauter Ton, nicht dezent.
-    expect(ton).toHaveBeenCalledWith('alarm');
-    expect(ton).not.toHaveBeenCalledWith('dezent');
+    expect(ton).toHaveBeenCalledWith('alarm', expect.any(String));
+    expect(ton.mock.calls.map(([stufe]) => stufe)).not.toContain('dezent');
     expect(abrufe.anzahl).toBe(1);
   });
 
@@ -192,7 +192,7 @@ describe('useUnwetterHinweis', () => {
       { wrapper },
     );
     await waitFor(() => expect(ereignisse).toHaveLength(1));
-    expect(ton).toHaveBeenCalledWith('alarm');
+    expect(ton).toHaveBeenCalledWith('alarm', expect.any(String));
   });
 
   it('nur „mäßig“: kein Alarm, kein Ton (nur Warnstufe rot und darüber)', async () => {

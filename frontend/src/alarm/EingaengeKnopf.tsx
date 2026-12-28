@@ -24,6 +24,7 @@ import { EINGANG_ARTEN, setzeStumm, useStummeArten } from './eingaengeStumm';
 import EingaengeZahl from './EingaengeZahl';
 import ErinnerungenBlock from '../erinnerung/ErinnerungenBlock';
 import { pushKanal } from './pushKanal';
+import { useMeldeImArbeitsplatz } from './arbeitsplatzAlarm';
 import { useQuittiereNachNutzer } from './useBenachrichtigungen';
 import { useHinweisText } from './useHinweisText';
 import {
@@ -205,6 +206,7 @@ function VerlaufPaneel({
   // Der Sprung aus einem Eintrag merkt ohne Netz vor (LLH-1477): die Zahl fällt sofort; das
   // Paneel schließt danach, ein „Offline vorgemerkt“ hätte hier keinen Ort.
   const quittiere = useQuittiereNachNutzer(einsatzId);
+  const melde = useMeldeImArbeitsplatz();
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState(false);
   const [stummOffen, setStummOffen] = useState(false);
@@ -223,6 +225,8 @@ function VerlaufPaneel({
     saveEingaengeGelesenOfflineCapable(benutzerId, einsatzId, bis)
       .then(
         (zustand) => {
+          // Gespeichert oder vorgemerkt: die anderen Fenster sofort (LLH-2728).
+          melde.gelesen(einsatzId, bis);
           if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey: key });
           qc.setQueryData<BenachrichtigungVerlauf>(key, (alt) =>
             alt ? markVerlaufGelesen(alt, bis) : alt,

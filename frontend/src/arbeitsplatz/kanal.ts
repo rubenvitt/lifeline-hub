@@ -11,7 +11,7 @@
  * Personen- oder Einsatzdaten außer Kennungen und dem Pfad. Ohne `BroadcastChannel` gibt es keinen
  * Kanal: dann verhält sich jedes Fenster wie heute. Kein Weg über den Server.
  *
- * Spätere Teile des Epics hängen eigene Arten an (`alarm-gesehen`, `zeige-auf-karte`): in
+ * Spätere Teile des Epics hängen eigene Arten an (`zeige-auf-karte`): in
  * {@link ArbeitsplatzNachricht} und in {@link bereinigt}, sonst fallen sie beim Empfang weg.
  */
 
@@ -35,7 +35,14 @@ export type ArbeitsplatzNachricht =
   | { art: 'stand'; von: string; stand: FensterStand }
   | { art: 'tschuess'; von: string }
   /** Das Fenster `von` ist durch Bedienung in diesen Einsatz gewechselt. */
-  | { art: 'einsatz'; von: string; einsatzId: number };
+  | { art: 'einsatz'; von: string; einsatzId: number }
+  /**
+   * Das Fenster `von` hat diese Benachrichtigungen gesehen oder quittiert (LLH-2728); `einsatzId`
+   * `null` für die Org-Zentrale.
+   */
+  | { art: 'gesehen'; von: string; einsatzId: number | null; ids: number[] }
+  /** Das Fenster `von` hat die Eingänge des Einsatzes bis `bis` gelesen (LLH-2728). */
+  | { art: 'gelesen'; von: string; einsatzId: number; bis: number };
 
 /** Eine Nachricht ohne Absender; den setzt der Kanal. */
 export type ArbeitsplatzSendung = OhneAbsender<ArbeitsplatzNachricht>;
@@ -81,6 +88,14 @@ function istId(wert: unknown): wert is number {
   return typeof wert === 'number' && Number.isSafeInteger(wert) && wert > 0;
 }
 
+/** Mehr Kennungen trägt eine Nachricht nicht; „Gesehen“ betrifft einen Alarm mit seinen Zeilen. */
+const MAX_IDS = 200;
+
+function bereinigteIds(daten: unknown): number[] | null {
+  if (!Array.isArray(daten) || daten.length === 0 || daten.length > MAX_IDS) return null;
+  return daten.every(istId) ? [...daten] : null;
+}
+
 function bereinigterStand(daten: unknown): FensterStand | null {
   if (typeof daten !== 'object' || daten === null) return null;
   const { pfad, einsatzId, bedientAm } = daten as Record<string, unknown>;
@@ -106,9 +121,37 @@ export function bereinigt(daten: unknown): ArbeitsplatzNachricht | null {
       return { art: 'tschuess', von };
     case 'einsatz':
       return istId(roh.einsatzId) ? { art: 'einsatz', von, einsatzId: roh.einsatzId } : null;
+    case 'gesehen': {
+      const ids = bereinigteIds(roh.ids);
+      const { einsatzId } = roh;
+      if (!ids || (einsatzId !== null && !istId(einsatzId))) return null;
+      return { art: 'gesehen', von, einsatzId, ids };
+    }
+    case 'gelesen':
+      return istId(roh.einsatzId) && istId(roh.bis)
+        ? { art: 'gelesen', von, einsatzId: roh.einsatzId, bis: roh.bis }
+        : null;
     default:
       return null;
   }
+}
+
+/**
+ * Ist dieses Fenster das zuletzt bediente (LLH-2728)? Gezählt werden die anderen Fenster im Einsatz
+ * `einsatzId`, ohne Angabe alle. Gleich spät gewinnt die kleinere Kennung: So entscheiden zwei
+ * Fenster, die noch niemand bedient hat, beide gleich.
+ */
+export function istZuletztBedient(
+  eigen: { fensterId: string; bedientAm: number },
+  andere: ReadonlyMap<string, FensterStand>,
+  einsatzId?: number | null,
+): boolean {
+  for (const [id, stand] of andere) {
+    if (einsatzId !== undefined && stand.einsatzId !== einsatzId) continue;
+    if (stand.bedientAm > eigen.bedientAm) return false;
+    if (stand.bedientAm === eigen.bedientAm && id < eigen.fensterId) return false;
+  }
+  return true;
 }
 
 /**

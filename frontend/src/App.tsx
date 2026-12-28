@@ -180,6 +180,7 @@ import { abgleichFuer, useOfflineSync } from './offline/useOfflineSync';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ArbeitsplatzProvider } from './arbeitsplatz/ArbeitsplatzProvider';
 import { useEinsatzFolgt } from './arbeitsplatz/useEinsatzFolgt';
+import { useTonImArbeitsplatz } from './alarm/arbeitsplatzAlarm';
 import { CommandPaletteProvider } from './command-palette/CommandPaletteProvider';
 import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
 import { RundgangProvider } from './hilfe/rundgang/RundgangProvider';
@@ -349,10 +350,11 @@ function SitzungsLayout() {
   );
 }
 
-/** Der Einsatz folgt dem anderen Fenster (LLH-2727); ein Bauteil für sich, damit sein Folgen
- *  nicht den ganzen Rahmen neu zeichnet. */
+/** Der Einsatz folgt dem anderen Fenster (LLH-2727), ein Ton je Arbeitsplatz (LLH-2728); ein
+ *  Bauteil für sich, damit beides nicht den ganzen Rahmen neu zeichnet. */
 function EinsatzFolgt() {
   useEinsatzFolgt();
+  useTonImArbeitsplatz();
   return null;
 }
 
