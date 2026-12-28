@@ -26,6 +26,7 @@ function Platz({ aktiv = true }: { aktiv?: boolean }) {
       <div className="ll-feld">
         <input aria-label="Text" />
       </div>
+      <input aria-label="Zeit" />
       <input type="checkbox" aria-label="Haken" />
       <button type="button">Speichern</button>
     </div>
@@ -40,6 +41,13 @@ const show = (verdeckt: number, ereignis = 'resize') =>
 const versatz = () => screen.getByTestId('bahn').style.getPropertyValue('--ll-platz-tastatur');
 const focus = (e: HTMLElement) => act(() => e.focus());
 const text = () => screen.getByRole('textbox', { name: 'Text' });
+const zeit = () => screen.getByRole('textbox', { name: 'Zeit' });
+const taste = () => screen.getByRole('button', { name: 'Speichern' });
+/** Finger oder Maus drückt oder lässt los. */
+const point = (art: 'pointerdown' | 'pointerup', ziel: HTMLElement) =>
+  act(() => void ziel.dispatchEvent(new Event(art, { bubbles: true })));
+/** Der Griff mit allem, was der Browser dabei meldet, ist vorbei. */
+const settle = () => act(() => new Promise<void>((fertig) => void setTimeout(fertig, 5)));
 
 describe('Der Platz über der Bildschirmtastatur', () => {
   it('endet über ihr, solange jemand tippt, und zeigt das Feld', () => {
@@ -161,6 +169,147 @@ describe('Der Platz über der Bildschirmtastatur', () => {
       setFenster(844, 390);
       expect(bahn()).not.toHaveAttribute('data-tastatur');
       setFenster(844, 200);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+    });
+  });
+
+  describe('ist das Fenster von sich aus niedrig', () => {
+    const { innerWidth: breite, innerHeight: hoehe } = window;
+    const setFenster = (b: number, h: number) =>
+      act(() => {
+        Object.assign(window, { innerWidth: b, innerHeight: h });
+        vv.height = h;
+        window.dispatchEvent(new Event('resize'));
+      });
+    afterEach(() => setFenster(breite, hoehe));
+    const bahn = () => screen.getByTestId('bahn');
+    /** Der Kopf des Rahmens steht darüber. */
+    const setOben = (oben: number) =>
+      vi
+        .spyOn(bahn().firstElementChild!, 'getBoundingClientRect')
+        .mockReturnValue({ top: oben } as DOMRect);
+
+    it('steht der Kopf wieder da, sobald niemand mehr tippt (360×400, geteilter Bildschirm)', async () => {
+      setFenster(360, 400);
+      render(<Platz />);
+      setOben(52);
+      focus(text());
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      act(() => text().blur());
+      await settle();
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      focus(text());
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+    });
+
+    it('rückt nichts, solange der Finger auf der Taste liegt, danach steht der Kopf wieder da', async () => {
+      setFenster(360, 400);
+      render(<Platz />);
+      setOben(52);
+      focus(text());
+      point('pointerdown', taste());
+      focus(taste());
+      await settle();
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      point('pointerup', taste());
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      await settle();
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+    });
+
+    it('rückt auch nichts, wenn der Fokus erst nach dem Loslassen wandert, wie beim Antippen', async () => {
+      setFenster(360, 400);
+      render(<Platz />);
+      setOben(52);
+      focus(text());
+      point('pointerdown', taste());
+      point('pointerup', taste());
+      focus(taste());
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      await settle();
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+    });
+
+    it('flackert der Kopf nicht von Feld zu Feld, auch nicht über das Etikett', async () => {
+      setFenster(360, 400);
+      render(<Platz />);
+      setOben(52);
+      focus(text());
+      const nimmtWeg = vi.spyOn(bahn(), 'removeAttribute');
+      focus(zeit());
+      await settle();
+      // Ein Druck auf das Etikett nimmt dem Feld den Fokus und gibt ihn erst beim Loslassen weiter.
+      point('pointerdown', bahn());
+      act(() => zeit().blur());
+      await settle();
+      point('pointerup', bahn());
+      focus(text());
+      await settle();
+      expect(nimmtWeg).not.toHaveBeenCalled();
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+    });
+
+    it('schließt die Tastatur, steht der Kopf wieder da, auch mit dem Fokus im Feld (375×553, iOS)', async () => {
+      setFenster(375, 553);
+      render(<Platz />);
+      setOben(180);
+      focus(text());
+      show(260);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      show(0);
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      // Danach zählt nur, was wirklich verdeckt: Das nächste Feld nimmt den Kopf nicht vorab weg.
+      focus(zeit());
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      show(260);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      // Eine Taste nimmt den Fokus: Bis die Tastatur fort ist, bleibt alles stehen.
+      focus(taste());
+      await settle();
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      show(0);
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+    });
+
+    it('ebenso, wenn das System dafür das Fenster verkleinert (360×400, Android)', () => {
+      setFenster(360, 400);
+      render(<Platz />);
+      setOben(52);
+      focus(text());
+      setFenster(360, 200);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      setFenster(360, 400);
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      setFenster(360, 200);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+    });
+
+    it('zählt ein Fenster, das jemand ohne zu tippen verkleinert hat, nicht als Tastatur', async () => {
+      setFenster(844, 700);
+      render(<Platz />);
+      setFenster(844, 390);
+      focus(text());
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      // Während jemand tippt, sieht es aus wie die Tastatur, aber nur so lange.
+      setFenster(844, 250);
+      expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
+      act(() => text().blur());
+      await settle();
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+    });
+
+    it('merkt sich die volle Höhe, wenn die Tastatur für ein Feld daneben aufging', () => {
+      setFenster(844, 390);
+      render(
+        <>
+          <Platz />
+          <input aria-label="Daneben" />
+        </>,
+      );
+      focus(screen.getByRole('textbox', { name: 'Daneben' }));
+      setFenster(844, 200);
+      expect(bahn()).not.toHaveAttribute('data-tastatur');
+      focus(text());
       expect(bahn()).toHaveAttribute('data-tastatur', 'eng');
     });
   });

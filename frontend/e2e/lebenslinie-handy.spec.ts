@@ -27,6 +27,8 @@ import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
 
 let einsatz: string;
 let trupp: number;
+/** Nur hier wird wirklich eingetragen: Bei 83-1 stünde es danach in jedem Formular. */
+let meldender: number;
 let konto: Konto;
 let vorlage: GesaeteVorlage;
 
@@ -48,6 +50,7 @@ test.beforeAll(async ({ browser }) => {
     const abschnitt_id = await post(`${basis}/sectors`, { name });
     const id = await post(`${basis}/units`, { name: `Rettungsstaffel 83-${i + 1}`, abschnitt_id });
     if (i === 0) trupp = id;
+    if (i === 2) meldender = id;
   }
   const schalter = await admin.request.patch(`/api/users/${konto.id}`, {
     data: { neue_oberflaeche: true },
@@ -313,6 +316,13 @@ for (const s of FORMULARE)
     await expectFussKlein(page, s, 'Rückmeldung ohne Text');
     await expectEndgueltig(page);
     await messe(page, s, 'Rückmeldung ohne Text');
+    // Was der Fuß dabei kürzt, steht am Ende des Formulars.
+    const ansehen = fussVon(page).getByRole('button', { name: 'Ansehen' });
+    await ansehen.click();
+    await ansehen.click();
+    const folge = akteVon(page).getByText(/^wird Meldung und ETB-Eintrag, über Funk, /);
+    await expect(folge).toHaveCount(1);
+    await expect(folge).toBeInViewport({ ratio: 0.9 });
 
     await open(page, s, `?einheit=${trupp}`);
     const entlassen = akteVon(page).getByRole('button', { name: 'Rettungsstaffel 83-1 entlassen' });
@@ -413,6 +423,110 @@ for (const s of [schirm(360, 640, 'hand'), schirm(390, 844, 'handschuh', 'nacht'
     await setHoehe(s.hoehe);
     await expect(zurueck).toBeVisible();
   });
+
+/** 360×400 ist ein geteilter Bildschirm: So niedrig ist das Fenster auch ohne Tastatur. */
+const NIEDRIG = [schirm(360, 400, 'hand'), schirm(390, 440, 'handschuh', 'nacht')];
+for (const s of NIEDRIG)
+  test(`Im niedrigen Fenster steht „zurück“ nach dem Tippen wieder da: ${nameVon(s)}`, async ({
+    page,
+  }) => {
+    await open(page, s, `?rueckmeldung=${trupp}`);
+    const akte = akteVon(page);
+    const zurueck = akte.getByRole('button', { name: 'zurück' });
+    await expect(zurueck).toBeVisible();
+    await akte.getByRole('textbox', { name: 'Wortlaut' }).fill('Lage ruhig');
+    await expect(zurueck).toBeHidden();
+    const weg = akte.getByRole('radio', { name: 'Persönlich' });
+    await weg.click();
+    await expect(weg).toBeChecked();
+    await expect(zurueck).toBeVisible();
+    await expectGanzImBild(hauptVon(page), 1);
+    await zurueck.click();
+    await expect(akte).toHaveCount(0);
+  });
+
+test.describe('mit dem Finger', () => {
+  test.use({ hasTouch: true });
+  for (const s of NIEDRIG)
+    test(`Im niedrigen Fenster trifft ein Druck auf die Haupttaste gleich nach dem Tippen: ${nameVon(s)}`, async ({
+      page,
+    }) => {
+      const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
+      const quittung = page.getByRole('status', { name: 'Quittung' });
+      const eingetragen = /Rückmeldung Rettungsstaffel 83-3 eingetragen/;
+
+      await open(page, s, `?rueckmeldung=${meldender}`);
+      await wortlaut.tap();
+      await wortlaut.fill('Lage ruhig');
+      await hauptVon(page).tap();
+      await expect(quittung).toContainText(eingetragen);
+
+      // Liegt der Zeiger lange auf, rückt so lange nichts.
+      await open(page, s, `?rueckmeldung=${meldender}`);
+      await wortlaut.fill('Lage weiter ruhig');
+      const vorher = await kasten(hauptVon(page));
+      await page.mouse.move(vorher.x + vorher.width / 2, vorher.y + 4);
+      await page.mouse.down();
+      await expect(wortlaut).not.toBeFocused();
+      await page.evaluate(
+        () => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(fertig))),
+      );
+      expect(await kasten(hauptVon(page))).toEqual(vorher);
+      await page.mouse.up();
+      await expect(quittung).toContainText(eingetragen);
+    });
+});
+
+test('Schließt die Tastatur, während der Fokus im Feld bleibt, steht der Kopf der Akte wieder da', async ({
+  page,
+}) => {
+  await mockTastatur(page);
+  await mockAlarm(page);
+  await open(page, schirm(390, 844, 'handschuh'), `?rueckmeldung=${trupp}`);
+  await page.setViewportSize({ width: 375, height: 553 });
+  await expect.poll(() => page.evaluate(() => innerHeight)).toBe(553);
+  await showTastatur(page, 0);
+  const rahmen = await kasten(page.locator('.ll-rahmen-oben'));
+  expect(553 - rahmen.unten, 'So wenig bleibt auch ohne Tastatur').toBeLessThan(380);
+  const zurueck = akteVon(page).getByRole('button', { name: 'zurück' });
+  const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
+  await expect(zurueck).toBeVisible();
+  await wortlaut.fill('Lage ruhig');
+  await showTastatur(page, 260);
+  await expect(zurueck).toBeHidden();
+  await showTastatur(page, 0);
+  await expect(zurueck).toBeVisible();
+  await expect(wortlaut).toBeFocused();
+});
+
+test('Mit Handschuh weicht beim Tippen nur die Meldung, die am Feld selbst steht', async ({
+  page,
+}) => {
+  await page.route(`**/api/incidents/${einsatz}/reports`, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 422, json: { error: 'Einsatz ist beendet' } })
+      : route.fallback(),
+  );
+  await open(page, schirm(390, 440, 'handschuh', 'nacht'), `?rueckmeldung=${trupp}`);
+  const zeit = akteVon(page).getByRole('textbox', { name: 'Zeit' });
+  const meldung = fussVon(page).locator('.ll-akte-ablehnung');
+  await akteVon(page).getByRole('textbox', { name: 'Wortlaut' }).fill('Lage ruhig');
+  await zeit.fill('abc');
+  await hauptVon(page).click();
+  await expect(zeit).toBeFocused();
+  await expect(meldung).toContainText('Zeit nicht lesbar');
+  await expect(meldung).toBeHidden();
+
+  await zeit.fill('31.12.2099 12:00');
+  await expect(async () => {
+    await hauptVon(page).click();
+    await expect(meldung).toHaveText('Nicht eingetragen', { timeout: 500 });
+  }).toPass();
+  await zeit.focus();
+  await expect(zeit).toHaveAttribute('aria-invalid', 'true');
+  await expect(meldung).toBeVisible();
+  await expectEndgueltig(page);
+});
 
 const mockAlarm = (page: Page) =>
   page.route(`**/api/incidents/${einsatz}/alarms`, (route) =>

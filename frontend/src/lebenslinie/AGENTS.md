@@ -273,8 +273,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung, die Folge, die
   Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. **Die Meldung verdrängt die Folge nie:** Solange
   die Taste sendet, steht dort mindestens „Lässt sich nicht zurücknehmen“ (`ENDGUELTIG`), am Handy und mit
-  Handschuh neben einer Meldung nur das, mit Maus und Tablet die ganze Folge. Was der Fuß kürzt, steht als
-  Teil im Formular (`data-folgen`).
+  Handschuh neben einer Meldung nur das, mit Maus und Tablet die ganze Folge. Was der Fuß neben einer
+  Meldung kürzt oder von sich aus nicht fasst, steht als Teil im Formular (`FormularFolgen`).
+  Quer über der Bildschirmtastatur kürzt `Akte.css` sie auch ohne Meldung, bis die Tastatur zugeht.
+- **Die Meldungszeile weicht nur dem Grund, den sie selbst nennt** (`grundImFuss` am `Feld`): mit Handschuh,
+  bei `eng` und nur, solange dieses Feld den Fokus hat. „Nicht eingetragen“ und „2 Gründe“ bleiben stehen.
 - **Die Meldung folgt den Gründen, die noch offen sind**, nicht der letzten Ablehnung: Wer einen behebt,
   liest einen weniger. Der ganze Satz steht zuoberst im Formular (`FormularMeldung`), jeder Grund an seiner
   Stelle (`aria-invalid` oder `data-fehler`); „Ansehen“ geht sie der Reihe nach durch, dann den Satz,
@@ -282,11 +285,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Die Bildschirmtastatur verkleinert am Handy den Platz, nicht die Seite** (`rahmen/usePlatzTastatur.ts`):
   Er endet über ihr, mit Feld, Grund und Haupttaste. iOS legt sie darüber, dann rückt der Platz um einen
   Versatz; verkleinert das System das Fenster selbst (Android), ist er von sich aus kürzer. Beides gilt
-  gleich und beginnt nur mit dem Fokus in einem Textfeld: Ein niedriges Fenster allein ändert nichts.
-  Größer wird der Versatz nur, solange ein Textfeld den Fokus hat, kleiner immer, sonst rückte die Taste
-  unter dem Finger weg. `data-tastatur` lässt die Lage im Kopf der Akte weichen, mit dem Wert `eng` (unter
-  380 px sichtbarer Höhe: quer, oder mit Handschuh und Alarm) ihren ganzen Kopf. Ins Bild geholt wird das
-  Feld nur, wenn es wechselt oder die Höhe der Tastatur, nie, weil jemand rollt. Am Tablet gilt das nicht.
+  gleich und beginnt nur mit dem Fokus in einem Textfeld: **Ein niedriges Fenster allein ist nie eine
+  Tastatur** (geteilter Bildschirm, 360×400). Ohne Fokus im Textfeld zählt nur, was iOS wirklich verdeckt,
+  und wächst die sichtbare Höhe um 100 px, ist sie zu, auch mit Fokus im Feld. Gemessen wird erst, wenn der
+  Finger los und der Klick durch ist, sonst rückte die Taste unter ihm weg; größer wird der Versatz nur,
+  solange ein Textfeld den Fokus hat, kleiner immer. `data-tastatur` lässt die Lage im Kopf der Akte
+  weichen, mit dem Wert `eng` (unter 380 px sichtbarer Höhe: quer, oder mit Handschuh und Alarm) ihren
+  ganzen Kopf. Ins Bild geholt wird das Feld nur, wenn es wechselt oder die Höhe der Tastatur, nie, weil
+  jemand rollt. Am Tablet gilt das nicht.
 - **Fragt der Inhalt einer Akte (`Rueckfrage`) oder ist eine `Angabe` offen, weicht ihr Fuß**, und die
   Folge rückt ins Bild: Mit Handschuh stünde sonst nur „Behalten“ oder eine Reihe der Auswahl da. Trägt
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
