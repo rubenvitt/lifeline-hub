@@ -5,6 +5,7 @@ import {
   bereiteMessungVor,
   expectGanzImBild,
   ladeInUmstaenden,
+  trageEin,
   type Umstaende,
 } from './lebenslinie-kern';
 import { eintreffenBuchen } from './meldebild-kern';
@@ -198,7 +199,7 @@ for (const u of [RECHNER, HANDY])
       await expect(zuerst).toContainText('Trupp Logistik');
       await zuerst.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
       const akte = akteVon(page, 'Rückmeldung Trupp Logistik');
-      await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+      await trageEin(akte, 'Rückmeldung eintragen');
       await expect(quittung(page)).toContainText('Rückmeldung Trupp Logistik eingetragen, Meldung');
 
       await page.goto(seite('kraefteuebersicht'));
@@ -318,7 +319,7 @@ for (const u of [RECHNER, { ...HANDY, breite: 820 }, HANDY] satisfies Umstaende[
       .getByRole('button', { name: 'Eintreffen eintragen' })
       .click();
     const akte = akteVon(page, /^Eintreffen/);
-    await akte.getByRole('button', { name: 'Eintreffen eintragen' }).click();
+    await trageEin(akte, 'Eintreffen eintragen');
     await expect(quittung(page)).toContainText('Eintreffen eingetragen');
 
     await expectGanzImBild(block(page, '83-1'));

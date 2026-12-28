@@ -81,8 +81,9 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     grund: 'Frist, wie lange nach dem eigenen Druck noch hingeführt wird',
   },
   'lebenslinie/kraefte/useRueckwege.ts': {
-    anzahl: 1,
-    grund: 'Verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',
+    anzahl: 2,
+    grund:
+      'Eigener Schritt und verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',
   },
   'offline/geraetRaeumung.ts': { anzahl: 1, grund: 'Räumung lokaler Daten' },
   'anzeige/ortCache.ts': { anzahl: 2, grund: 'Cache-Alter' },

@@ -38,6 +38,10 @@ import type {
   PersonPerioden,
   Rueckmeldungen,
 } from '../../api/types';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../../components/ungewoehnlichRiegel';
 import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { server } from '../../test/server';
@@ -1205,6 +1209,15 @@ const sendeZweimal = (feld: HTMLElement) =>
     fireEvent.keyDown(feld, { key: 'Enter', ctrlKey: true });
   });
 
+/** Die Uhr der Sperre steht, bis jemand sie weiterstellt. */
+const stopSperrUhr = () => {
+  setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+  let jetzt = 10_000;
+  const uhr = vi.spyOn(performance, 'now').mockImplementation(() => jetzt);
+  onTestFinished(() => uhr.mockRestore());
+  return (ms: number) => (jetzt += ms);
+};
+
 describe('Rückmeldung im Seitenplatz', () => {
   const route = 'kraefteuebersicht?rueckmeldung=1';
   const oeffne = async () => within(await akte('Rückmeldung San-Zug'));
@@ -1263,6 +1276,21 @@ describe('Rückmeldung im Seitenplatz', () => {
     await userEvent.click(eintragen(await oeffne()));
     await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
     expect(vi.mocked(erfasseMeldungOfflineFaehig).mock.calls[0][2].inhalt).toBe('Lage unverändert');
+  });
+
+  // Die Taste der Akte und die des Formulars stehen am Handy an derselben Stelle.
+  it('trägt beim Doppeltipp auf „Rückmeldung eintragen“ nichts ein', async () => {
+    const stelleUhr = stopSperrUhr();
+    vi.mocked(erfasseMeldungOfflineFaehig).mockResolvedValue(gespeichert);
+    renderSeite('kraefteuebersicht?einheit=1');
+    await userEvent.click(eintragen(within(await akte('San-Zug'))));
+    const form = await oeffne();
+    stelleUhr(UNGEWOEHNLICH_SPERRE_MS - 1);
+    fireEvent.click(eintragen(form));
+    expect(eintragen(form)).not.toHaveAttribute('aria-busy');
+    stelleUhr(UNGEWOEHNLICH_SPERRE_MS);
+    fireEvent.click(eintragen(form));
+    await waitFor(() => expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledOnce());
   });
 
   it('sperrt beim Speichern, sendet nicht doppelt und leert erst nach dem Erfolg', async () => {
@@ -1783,6 +1811,19 @@ describe('Eintreffen im Seitenplatz', () => {
       await screen.findByText('Eintreffen eingetragen: 1× Betreuungsgruppe'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+  });
+
+  it('trägt beim Doppeltipp auf „Eintreffen eintragen“ nichts ein', async () => {
+    const stelleUhr = stopSperrUhr();
+    vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);
+    renderSeite(route);
+    const form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    fireEvent.click(eintragen(form));
+    expect(eintragen(form)).not.toHaveAttribute('aria-busy');
+    stelleUhr(UNGEWOEHNLICH_SPERRE_MS);
+    fireEvent.click(eintragen(form));
+    await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledOnce());
   });
 
   it('sperrt beim Speichern, sendet nicht doppelt und leert erst nach dem Erfolg', async () => {

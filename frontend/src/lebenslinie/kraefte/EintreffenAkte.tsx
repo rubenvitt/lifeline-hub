@@ -135,10 +135,11 @@ function EintreffenFormular({
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
-    ziel,
-    hasFehler: fehlt !== null,
-  });
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs, isEbenGeoeffnet } =
+    useFormular({
+      ziel,
+      hasFehler: fehlt !== null,
+    });
 
   const mutation = useEintreffenMelden(einsatzId, {
     onGemeldet: () => {
@@ -169,7 +170,7 @@ function EintreffenFormular({
   const isGeraet = werte.art === 'geraet';
 
   const submit = async () => {
-    if (unterwegs.current || isUnterwegs || gesperrt || !isBereit) return;
+    if (unterwegs.current || isUnterwegs || gesperrt || !isBereit || isEbenGeoeffnet()) return;
     if (werte.als === 'einheiten') {
       const grund = checkEinheiten(werte.einheiten, restAnzahl(n));
       if (grund) return setFehlt({ feld: 'einheiten', grund });

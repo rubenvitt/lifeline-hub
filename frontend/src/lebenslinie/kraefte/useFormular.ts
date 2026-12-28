@@ -9,6 +9,7 @@ import {
   type SachenMarke,
 } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useBestellterWechsel } from '../../routing/platzAdresse';
 import { useUmstaende } from '../rahmen/useUmstaende';
 
@@ -65,6 +66,7 @@ export function useFormular({
   const { isHinten = false } = useContext(PlatzLageContext);
   const wechsel = useBestellterWechsel();
   const isZuSehen = useRef(false);
+  const riegel = useBestaetigungsRiegel();
   /** Je Vorgang, was im offenen Formular ankam und dort steht. `gelesen` in ms, gezählt bis `um`. */
   const letzte = useRef(
     new Map<
@@ -83,6 +85,7 @@ export function useFormular({
   const isTippenZuerst = isTippbereit && hand === 'maus';
   useEffect(() => {
     isOffen.current = true;
+    riegel.angefragt();
     const angekommen = letzte.current;
     const closeForm = openForm(ziel);
     // Nach der `Akte`, die den Fokus beim Öffnen selbst nimmt. Hat sie ihn nicht, steht etwas vor ihr.
@@ -159,6 +162,11 @@ export function useFormular({
     }
   };
   const isUnterwegs = isBelegt(ziel);
+  /**
+   * Eben geöffnet sendet ein vorbelegtes Formular nicht: Seine Taste kann dort stehen, wo die war, die
+   * es öffnete, und der zweite Tipp eines Doppeltipps trüge ungelesen etwas ein.
+   */
+  const isEbenGeoeffnet = () => riegel.gesperrt();
   const senden: Senden = async ({ vorgang, send, ablehnung, betrifft = nichts }) => {
     beginSenden(vorgang, betrifft());
     try {
@@ -181,6 +189,7 @@ export function useFormular({
     dropAblehnungen,
     track,
     isUnterwegs,
+    isEbenGeoeffnet,
     senden,
   };
 }

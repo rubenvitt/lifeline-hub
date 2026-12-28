@@ -311,8 +311,11 @@ for (const s of FORMULARE)
     await expectFussKlein(page, s, 'Rückmeldung');
     const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
     await wortlaut.fill('');
-    await hauptVon(page).click();
-    await expect(fussVon(page)).toContainText('Text fehlt');
+    // Eben geöffnet nimmt das Formular noch nichts an.
+    await expect(async () => {
+      await hauptVon(page).click({ timeout: 1_000 });
+      await expect(fussVon(page)).toContainText('Text fehlt', { timeout: 500 });
+    }).toPass();
     await expect(wortlaut).toBeFocused();
     await expectFussKlein(page, s, 'Rückmeldung ohne Text');
     await expectEndgueltig(page);

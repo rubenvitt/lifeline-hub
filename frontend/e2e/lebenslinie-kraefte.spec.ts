@@ -5,6 +5,7 @@ import {
   ladeInUmstaenden,
   messeSeite,
   messeStand,
+  trageEin,
   type Umstaende,
 } from './lebenslinie-kern';
 import { oeffneAbmeldenRueckfrage, oeffneMenue } from './menue-kern';
@@ -1005,7 +1006,7 @@ test('Eine Rückmeldung geht hinaus, wird quittiert, und das Formular ist weg', 
   await waitForTafel(page);
   await page.locator('.ll-zuerst').getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const akte = page.getByRole('complementary', { name: 'Rückmeldung Trupp 1' });
-  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await trageEin(akte, 'Rückmeldung eintragen');
   await expect(page.getByText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/)).toBeVisible();
   await expect(akte).toHaveCount(0);
   const { inhalt, einheit_id } = await page.request
@@ -1032,7 +1033,7 @@ for (const { height, ...u } of [
     );
     await page.setViewportSize({ width: u.breite, height });
     const akte = page.locator('[data-vorn] .ll-akte');
-    await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+    await trageEin(akte, 'Rückmeldung eintragen');
     const quittung = page.getByRole('status', { name: 'Quittung' });
     await expect(quittung).toHaveText(/^Rückmeldung Trupp 1 eingetragen, Meldung \d+$/);
     await einheit(page, 'Trupp 2').click();
@@ -1068,7 +1069,7 @@ const sendeUndOeffneNaechste = async (
   );
   await page.setViewportSize({ width: u.breite, height });
   const akte = page.locator('[data-vorn] .ll-akte');
-  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await trageEin(akte, 'Rückmeldung eintragen');
   await akte.getByRole('button', { name: /^(Schließen|zurück)/ }).click();
   await openAbschnittVon(page, naechste);
   await einheit(page, naechste).click();
@@ -1169,7 +1170,7 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
       await route.fulfill({ status: 422, json: { error: 'Einsatz ist beendet' } });
     });
     await beginne(page, MAUS);
-    await formular(page).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+    await trageEin(formular(page), 'Rückmeldung eintragen');
     await gehZurLage(page);
     antworte();
     await page.locator('.ll-rahmen-ablehnung').getByRole('button', { name: 'Öffnen' }).click();
@@ -1263,7 +1264,10 @@ test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', as
   await einheit(page, LANG).click();
   const akte = page.locator('[data-vorn] .ll-akte');
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
-  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await trageEin(
+    page.getByRole('complementary', { name: `Rückmeldung ${LANG}` }),
+    'Rückmeldung eintragen',
+  );
   const quittung = page.getByRole('status', { name: 'Quittung' });
   await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);
   await expectGanzImBild(quittung);
@@ -1282,7 +1286,10 @@ test('Am Handy deckt die Quittung die Tasten einer Ablehnung nicht zu', async ({
   await expect(ablehnung).toBeVisible();
   await page.unroute('**/api/incidents/*/reports');
   await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
-  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await trageEin(
+    page.getByRole('complementary', { name: `Rückmeldung ${LANG}` }),
+    'Rückmeldung eintragen',
+  );
   const quittung = page.getByRole('status', { name: 'Quittung' });
   await expect(quittung).toHaveText(/eingetragen, Meldung \d+$/);
   await expect(akte).toHaveCount(0);
@@ -1479,9 +1486,12 @@ for (const { width, height, ...u } of [
     await expect(page.getByRole('textbox', { name: 'Wortlaut' })).toBeVisible();
     await expect(taste).toBeVisible();
     expect(await findGetrennte()).toEqual([]);
-    // Mit einer Meldung steht „Ansehen“ neben ihr.
-    await taste.click();
-    await expect(fuss.getByRole('button', { name: 'Ansehen' })).toBeVisible();
+    // Mit einer Meldung steht „Ansehen“ neben ihr. Eben geöffnet nimmt das Formular noch nichts an.
+    await page.getByRole('textbox', { name: 'Wortlaut' }).fill('');
+    await expect(async () => {
+      await taste.click({ timeout: 1_000 });
+      await expect(fuss.getByRole('button', { name: 'Ansehen' })).toBeVisible({ timeout: 500 });
+    }).toPass();
     expect(await findGetrennte()).toEqual([]);
   });
 

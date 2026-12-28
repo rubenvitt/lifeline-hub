@@ -1,7 +1,7 @@
 import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ladeInUmstaenden, type Umstaende } from './lebenslinie-kern';
+import { ladeInUmstaenden, trageEin, type Umstaende } from './lebenslinie-kern';
 import { oeffneAbmeldenRueckfrage, oeffneMenue } from './menue-kern';
 import {
   anmeldenAls,
@@ -172,7 +172,7 @@ async function merkeRueckmeldungVor(app: Page) {
   await (await openTrupp(app)).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
   const akte = akteVon(app, 'Rückmeldung Trupp Logistik');
   await expect(akte.locator('.ll-akte-fuss')).toContainText('wird vorgemerkt und später gesendet');
-  await akte.getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+  await trageEin(akte, 'Rückmeldung eintragen');
   await expect(app.getByRole('status', { name: 'Quittung' })).toHaveText(
     'Offline vorgemerkt: Rückmeldung von Trupp Logistik',
   );

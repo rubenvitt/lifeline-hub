@@ -130,11 +130,12 @@ function RueckmeldungFormular({
   const [fehlt, setFehlt] = useState<{ feld: 'text' | 'zeit'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
-    ziel,
-    hasFehler: fehlt !== null,
-    isTippbereit: true,
-  });
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs, isEbenGeoeffnet } =
+    useFormular({
+      ziel,
+      hasFehler: fehlt !== null,
+      isTippbereit: true,
+    });
 
   const deutung = isJetzt(zeitText)
     ? { ok: true as const, zeitpunkt: null }
@@ -190,7 +191,7 @@ function RueckmeldungFormular({
     entwurf.change(neu);
   };
   const submit = () => {
-    if (unterwegs.current || isUnterwegs || gesperrt) return;
+    if (unterwegs.current || isUnterwegs || gesperrt || isEbenGeoeffnet()) return;
     const inhalt = text.trim();
     if (!inhalt) return setFehlt({ feld: 'text', grund: 'Text fehlt' });
     if (inhalt.length > ETB_INHALT_MAX)

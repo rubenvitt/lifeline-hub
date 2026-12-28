@@ -129,6 +129,23 @@ export async function expectGanzImBild(ziel: Locator, spiel = SUBPIXEL) {
 }
 
 /**
+ * Trägt im offenen Formular ein. Eben geöffnet nimmt es 400 ms lang nichts an, damit ein Doppeltipp
+ * nichts einträgt (`useFormular.ts`): Gedrückt wird, bis es läuft oder das Formular weg ist.
+ */
+export async function trageEin(formular: Locator, name: string) {
+  const taste = formular.getByRole('button', { name });
+  await expect(taste).toBeVisible();
+  const laeuft = taste.and(formular.page().locator('[aria-busy="true"]'));
+  await expect(async () => {
+    if ((await formular.count()) === 0) return;
+    if (!(await laeuft.count())) await taste.click({ timeout: 1_000 });
+    await expect
+      .poll(async () => (await laeuft.count()) || !(await formular.count()), { timeout: 500 })
+      .toBeTruthy();
+  }).toPass();
+}
+
+/**
  * Übungsband, Kopf mit Alarmzeile und alles am unteren Rand samt Quittung, in px. Fehlt Kopf oder
  * Rand, ist das ein Fehler: 0 px hielten jede Grenze.
  */
