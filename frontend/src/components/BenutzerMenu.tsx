@@ -131,6 +131,10 @@ function handleMenuKeyDown(e: KeyboardEvent<HTMLElement>) {
  * und öffnet die Seitenleiste. Am Handy (unter `md`) ersetzt er „Hilfe“, die Seitenleiste verlinkt
  * die volle Hilfe (Entscheidung 20.11.2026). Ohne Leiste (Gerät, Hilfeseite) fehlt der Eintrag.
  *
+ * `hasUmstaende={false}` (im neuen Rahmen, LLH-2688): ohne die Gruppe „Umstände“. Dort stehen Licht,
+ * Hand und Helligkeit allein im Blatt „Umstände“ des Kopfs; zwei Stellen für dieselbe Wahl gäbe es
+ * sonst nebeneinander.
+ *
  * Unter `md` und im Handschuh-Betrieb fehlt im Kopf die Versionszeile; sie steht in der Hilfe.
  */
 /**
@@ -146,6 +150,7 @@ export default function BenutzerMenu({
   hilfeDaneben = false,
   hilfeZurSeite = false,
   inNavigation = false,
+  hasUmstaende = true,
   onVorHilfe,
 }: {
   funktion?: string | null;
@@ -153,6 +158,8 @@ export default function BenutzerMenu({
   hilfeDaneben?: boolean;
   hilfeZurSeite?: boolean;
   inNavigation?: boolean;
+  /** Mit der Gruppe „Umstände“ (Licht, Hand, Helligkeit); im neuen Rahmen ohne. */
+  hasUmstaende?: boolean;
   /** Läuft, bevor „Hilfe zu dieser Seite“ die Seitenleiste öffnet, etwa um ein Blatt zu schließen. */
   onVorHilfe?: () => void;
 } = {}) {
@@ -188,7 +195,7 @@ export default function BenutzerMenu({
   // Unter `md` (Handschirm) nimmt das Menü die Fensterbreite abzüglich 2 × 8 px Rand.
   const menueBreite = isHandy
     ? 'calc(100vw - 16px)'
-    : isKnapp
+    : isKnapp && hasUmstaende
       ? MENUE_BREITE_HANDSCHUH
       : MENUE_BREITE;
   // HÖHE BIS ZUM FENSTERRAND (alpha-rot 13.12.): antd begrenzt senkrechte Dropdown-Menüs auf
@@ -341,8 +348,12 @@ export default function BenutzerMenu({
     // einzigen sichtbaren Bedienweg mit aktivem Wert — die Palette zeigt keinen
     // (`command-palette/typen.ts` kennt kein Zustandsfeld). Inhalt eines Gruppentitels, kein
     // `menuitem`: eine Wahl schließt das Menü nicht.
-    { type: 'divider' },
-    { key: 'anzeige', type: 'group', label: <AnzeigeLeisten /> },
+    ...(hasUmstaende
+      ? [
+          { type: 'divider' as const },
+          { key: 'anzeige', type: 'group' as const, label: <AnzeigeLeisten /> },
+        ]
+      : []),
     { type: 'divider' },
     // Welche Hinweise kommen, stellt jede Person für sich ein (design.md D6).
     { key: 'benachrichtigungen', icon: <IconPosteingang />, label: 'Benachrichtigungen' },

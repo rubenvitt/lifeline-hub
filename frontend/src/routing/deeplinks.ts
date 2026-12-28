@@ -2050,9 +2050,10 @@ export const EINSTELLUNGEN_SEKTIONEN: readonly { key: EinstellungenSektion; labe
   // Belegung der Dateien des Einsatzes (LLH-2459): Ziel des Hinweises „Viel Speicher belegt“;
   // nur lesend, aufgeräumt wird am Ort der Ablage. Vor „Anzeige“, die gerätebezogen zuletzt steht.
   { key: 'speicher', label: 'Speicher' },
-  // Darstellung, Bediendichte, Helligkeit dieses Geräts (LLH-1730): dort, wo man Einstellungen
-  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt.
-  { key: 'anzeige', label: 'Anzeige' },
+  // Licht, Hand, Helligkeit dieses Geräts (LLH-1730, Wörter LLH-2688): dort, wo man Einstellungen
+  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt. Im neuen Rahmen fehlt
+  // der Reiter (`EinsatzEinstellungenPage`), dort stehen sie unter „Umstände“ im Kopf.
+  { key: 'anzeige', label: 'Umstände' },
 ];
 
 /**

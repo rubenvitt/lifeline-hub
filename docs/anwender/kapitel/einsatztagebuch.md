@@ -46,7 +46,7 @@ Einsatzverwaltung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-ein
    Original. Bei gleicher Zeit entscheidet die Nummer. Noch nicht gesendete Einträge stehen in
    beiden Ordnungen ganz unten. Die Wahl merkt sich das Gerät für alle Einsätze; Druck und
    Archiv-Akte ordnen immer nach Nummer.
-4. In der Bediendichte „Kompakt“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
+4. Mit der Hand „Maus“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
    mit den Spalten „Zeit“, „Nr.“, „Typ“, „Von → An“, „Inhalt“ und „Vermerk“; der Spaltenkopf
    bleibt beim Rollen stehen. Hinter „Von → An“ steht der Meldeweg, etwa „ELW 1 → EL · Funk“; ist
    der Text länger als die Spalte, endet er mit „…“, und der volle Text erscheint beim Zeigen auf
@@ -84,7 +84,7 @@ Einsatzverwaltung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-ein
 
 Wer einen Eintrag geschrieben hat, erscheint beim Zeigen auf die Zeile und im Menü „Aktionen zu
 Eintrag …“ als „Verfasser: …“; die Zeile selbst bleibt einzeilig. Ein berichtigter Eintrag steht
-durchgestrichen da, lesbar wie zuvor. In den Bediendichten „Komfortabel“ und „Handschuh“ und auf
+durchgestrichen da, lesbar wie zuvor. Mit den Händen „Finger“ und „Handschuh“ und auf
 mittelbreiten Bildschirmen stehen Verfasser und Meldeweg rechts im Eintrag und die Verweise unter
 dem Text, ein Nachtrag als „⧖ nachgetragen um …“. Auf dem Handy trägt jeder Eintrag oben eine
 Kopfzeile mit Zeit, Typ und Von → An, darunter den Text in voller Breite und darunter die Verweise.
@@ -293,8 +293,8 @@ nicht in der Lage steht und keine Lagemeldung ist; an anderen Einträgen fehlt i
 3. „Erfassen“ wählen. „Abbrechen“ verlässt den Modus ohne Eintrag.
 
 Der alte Eintrag steht danach durchgestrichen da, sein Text bleibt lesbar. In der Spalte
-„Vermerk“ trägt er „berichtigt durch Nr. …“ als Sprung auf die Berichtigung; in den Bediendichten
-„Komfortabel“ und „Handschuh“ steht in seiner Kopfzeile die Marke „berichtigt“ mit dem Sprung
+„Vermerk“ trägt er „berichtigt durch Nr. …“ als Sprung auf die Berichtigung; mit den Händen
+„Finger“ und „Handschuh“ steht in seiner Kopfzeile die Marke „berichtigt“ mit dem Sprung
 „→ Nr. …“ auf die jüngste Berichtigung. Die Kennzeichnung steht auch, wenn die
 Berichtigung gerade nicht angezeigt ist, etwa unter dem Typfilter „Meldung“, und ebenso im
 Lagebild und im Überblick. In der Lageentwicklung eines Lagevortrags steht eine berichtigte
@@ -350,8 +350,8 @@ verlässt ihn.
 
 Das ETB ist ein Beleg. Ein Eintrag bleibt so, wie er erfasst wurde; die Korrektur steht als
 eigener, verknüpfter Eintrag daneben. Weicht die Ereigniszeit um mindestens eine Minute vom
-Eingang ab, zeigt der Eintrag in der Spalte „Vermerk“ „Nachtrag · erfasst …“ (in den
-Bediendichten „Komfortabel“ und „Handschuh“ „⧖ nachgetragen um …“); wurde er an einem anderen Tag
+Eingang ab, zeigt der Eintrag in der Spalte „Vermerk“ „Nachtrag · erfasst …“ (mit den
+Händen „Finger“ und „Handschuh“ „⧖ nachgetragen um …“); wurde er an einem anderen Tag
 erfasst als das Ereignis, steht der Tag dabei, etwa „Nachtrag · erfasst 110020“.
 
 ### Automatische Einträge

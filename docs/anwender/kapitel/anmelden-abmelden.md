@@ -64,7 +64,7 @@ folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 1. Oben rechts das „Benutzermenü“ (Kachel mit den Initialen) öffnen. Auf dem Handy steht es im
    Einsatz unten in der Navigation („Navigation öffnen“ links oben).
 
-   ![Geöffnetes Benutzermenü mit „Profil“, der Gruppe „Anzeige“, „Benachrichtigungen“, „Neuigkeiten“, „Hilfe“ und zuletzt „Abmelden“](../bilder/anmelden-abmelden/benutzermenue.png)
+   ![Geöffnetes Benutzermenü mit „Profil“, der Gruppe „Umstände“, „Benachrichtigungen“, „Neuigkeiten“, „Hilfe“ und zuletzt „Abmelden“](../bilder/anmelden-abmelden/benutzermenue.png)
 
 2. „Abmelden“ wählen, den letzten Eintrag. Im Handschuh-Betrieb am Handy liegt er erst nach
    Rollen im Menü im Bild.
@@ -185,7 +185,7 @@ hinaus, wenn sie sich auf diesem Gerät wieder anmeldet. Wer abmeldet, während 
 noch „ausstehend“ zeigt, lässt diese Einträge also auf dem Gerät liegen. Besser: erst mit Netz
 warten, bis nichts mehr aussteht, dann abmelden.
 
-Ebenfalls bleiben die Einstellungen des Geräts: Darstellung, Bediendichte, Helligkeit.
+Ebenfalls bleiben die Umstände des Geräts: Licht, Hand, Helligkeit.
 
 ### Gemeinsam genutzte Geräte
 

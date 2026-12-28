@@ -25,17 +25,20 @@ type Darstellungsstufe<W> = { wert: W; titel: string; Icon: Icon };
  * die Liste zurück in ein Array-Literal zu schreiben nähme die Zusicherung still heraus.
  * `Object.values` erhält die Einfügereihenfolge, das ist die Reihenfolge im Menü.
  */
-// Hell, Dunkel, System: die Reihenfolge der Leiste im Benutzermenü (LLH-1642, Entwurf
-// `docs/design/2026-11-11-benutzermenue/`), die Systemwahl als Ausnahme am Ende.
+// Tag, Dämmerung, Gerät: die Reihenfolge der Leiste im Benutzermenü (LLH-1642, Entwurf
+// `docs/design/2026-11-11-benutzermenue/`), die Wahl des Geräts als Ausnahme am Ende. Die Wörter
+// sind die des Lichts im neuen Rahmen (LLH-2688, `lebenslinie/rahmen/Umstaende.tsx`): „Dämmerung“
+// ist das Dunkel, „Gerät“ folgt dem Betriebssystem. Die Nacht kennt nur der neue Rahmen.
 const DARSTELLUNG_INDEX: Record<ThemeModus, Darstellungsstufe<ThemeModus>> = {
-  light: { wert: 'light', titel: 'Hell', Icon: IconSonne },
-  dark: { wert: 'dark', titel: 'Dunkel', Icon: IconMond },
-  system: { wert: 'system', titel: 'System', Icon: IconMonitor },
+  light: { wert: 'light', titel: 'Tag', Icon: IconSonne },
+  dark: { wert: 'dark', titel: 'Dämmerung', Icon: IconMond },
+  system: { wert: 'system', titel: 'Gerät', Icon: IconMonitor },
 };
 
+// Die Dichte heißt nach der Hand, die bedient, wie im neuen Rahmen (LLH-2688).
 const DICHTE_INDEX: Record<Dichte, Darstellungsstufe<Dichte>> = {
-  kompakt: { wert: 'kompakt', titel: 'Kompakt', Icon: IconPfeileEinwaerts },
-  komfortabel: { wert: 'komfortabel', titel: 'Komfortabel', Icon: IconPfeileAuswaerts },
+  kompakt: { wert: 'kompakt', titel: 'Maus', Icon: IconPfeileEinwaerts },
+  komfortabel: { wert: 'komfortabel', titel: 'Finger', Icon: IconPfeileAuswaerts },
   handschuh: { wert: 'handschuh', titel: 'Handschuh', Icon: IconHandStopp },
 };
 
