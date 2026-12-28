@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -13,7 +13,7 @@ Alarmzeit, Einsatzort und Einsatzleitung. Es folgen die Paneele „Einsatz“, �
 Adresse, Koordinate und Kartenausschnitt, „Ablauf“ mit den Programmpunkten der Veranstaltung,
 „Erstmeldung“ und „Eigene Führungsstelle“ mit dem Einsatzleiter, am breiten Schirm in zwei
 Spalten. Darunter folgen „Führung“, wenn die Organisation gekoppelt und die Führung je Einsatz
-eingeschaltet ist, und zuletzt „Einsatzabschluss“: am laufenden Einsatz nur mit dem Recht
+eingeschaltet ist, in einer laufenden Übung „Übung“ und zuletzt „Einsatzabschluss“: am laufenden Einsatz nur mit dem Recht
 „Einsatz abschließen und wieder öffnen“, am abgeschlossenen für alle, die ihn lesen. Im Seitenkopf
 öffnen „Einsatzbericht – Druckansicht“ und „Einsatzakte – Druckansicht“ die beiden Druckstücke
 des Einsatzes; wer „Zugriff verwalten“ darf, findet dort auch den gleichnamigen Sprung. Lesen
@@ -130,6 +130,21 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 4. „Speichern“ wählen. Liegt „seit“ in der Zukunft, heißt der Knopf danach „Trotzdem speichern“
    und speichert erst beim zweiten Mal. „Einsatzleiter leeren“ und dann „Speichern“ nimmt die Angabe zurück.
 
+### Eine Übung steuern
+
+In einem laufenden Einsatz mit der Einsatzart „Übung“ und mit dem Recht „Übung leiten“
+(mitgeliefert: die Einsatzverwaltung):
+
+1. Im Paneel „Übung“ „Übung vorbereiten“ wählen. Das Paneel zeigt „Vorbereitet“.
+2. „Starten“ wählen. Die Übungszeit läuft ab T+0:00; das Band „ÜBUNG“ zeigt sie allen im Einsatz.
+3. „Anhalten“ hält die Übungszeit an, „Fortsetzen“ lässt sie weiterlaufen.
+4. Um vorzuspulen, unter „Springen auf“ Stunden und Minuten eintragen und „Springen“ wählen. Die
+   Übungszeit springt auf diesen Stand; zurück geht es nicht.
+5. „Beenden…“ wählen und die Rückfrage „Übung beenden?“ mit „Beenden“ beantworten.
+
+Danach lässt sich eine neue Übung vorbereiten. Was die Übungszeit ist, steht in
+[Oberfläche im Einsatz](einsatz-oberflaeche.md) unter „Übung oder Realeinsatz“.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
@@ -151,6 +166,10 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Zugriff verwalten“.
 - Was die Rollen im Einzelnen bedeuten, steht in [Rechte im Einsatz](rechte-im-einsatz.md),
   eigene Rollen in [Einsatzrollen](einsatzrollen.md).
+- **Übung** steuert nur, wer das Recht „Übung leiten“ hat; alle anderen sehen im Paneel Zustand
+  und Übungszeit mit dem Hinweis „ohne Recht „Übung leiten““. Hat die Organisation den
+  Trainingsmodus ausgeschaltet (siehe [Verwaltung](verwaltung.md)), steht dort
+  „Trainingsmodus der Organisation aus“, und nur „Beenden…“ bleibt.
 - **Führung:** Gehört der Einsatz einer gekoppelten Organisation und ist die Führung je Einsatz
   eingeschaltet, steht vor „Einsatzabschluss“ das Paneel „Führung“. Führt eine andere
   Installation, ist der Einsatz hier ein Spiegel, an dem beantragt wird. Bedienung und

@@ -2305,6 +2305,27 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("aufgehoben_at", G_ZEIT),
         ],
     },
+    // Übung und Übungsuhr (LLH-2715): Zustand und Übungszeit, kein Personenbezug außer dem
+    // Verweis auf das anlegende Konto; bleibt im Skelett wie die Lagekennzahlen.
+    TabellenRegel {
+        tabelle: "uebung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("zustand", G_ENUM),
+            retain("uebungszeit_ms", G_ZAEHLER),
+            retain("laeuft_seit", G_ZEIT),
+            retain("gestartet_at", G_ZEIT),
+            retain("beendet_at", G_ZEIT),
+            retain("beendet_grund", G_ENUM),
+            retain("angelegt_von", G_FK),
+            retain("angelegt_at", G_ZEIT),
+            retain("geaendert_at", G_ZEIT),
+        ],
+    },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.
     TabellenRegel {
         tabelle: "einsatz_lagekennzahl_wahl",

@@ -176,6 +176,12 @@ const LEITUNGS_HANDLER: &[(&str, &str, &str)] = &[
     ("helfer_alarm", "ausloesen", "HelferVerwalten"),
     ("helfer_alarm", "beenden", "HelferVerwalten"),
     ("helfer_alarm", "erreichbarkeit", "HelferVerwalten"),
+    ("uebung", "anhalten", "UebungLeiten"),
+    ("uebung", "beenden", "UebungLeiten"),
+    ("uebung", "fortsetzen", "UebungLeiten"),
+    ("uebung", "springen", "UebungLeiten"),
+    ("uebung", "starten", "UebungLeiten"),
+    ("uebung", "vorbereiten", "UebungLeiten"),
 ];
 
 /// Der Recht-Marker und der Modul-Marker aus den Typparametern eines Gates (`A, B` ohne die

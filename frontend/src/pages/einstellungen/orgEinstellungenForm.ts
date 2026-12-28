@@ -17,7 +17,8 @@ import { KATEGORIEN } from '../../aufbewahrung/kategorieText';
  * **Ausnahme `aufbewahrung_kategorien`** (LFH-749, design.md D8): die Liste ist KEIN Vollersatz —
  * fehlt das Feld, bleibt sie am Server unverändert. `zuUpdate` lässt sie deshalb weg; nur die
  * Sektion „Einsatz-Defaults“ schickt sie über {@link normalisiereEinsatz} mit. Ebenso die beiden
- * Ortungs-Schalter der Helfer-App (`ortung_im_einsatz`, `ortung_personen`): fehlen sie, bleiben sie.
+ * Ortungs-Schalter der Helfer-App (`ortung_im_einsatz`, `ortung_personen`) und der Schalter
+ * `trainingsmodus` (LLH-2715): fehlen sie, bleiben sie.
  *
  * Den Schalter `fremdebenen_lan_erlaubt` und die `geocoder_url` schreibt dieser PUT nicht: beide
  * gelten je Instanz und haben je einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131;
@@ -61,6 +62,8 @@ export interface FormWerteEinsatz {
   ortung_personen: boolean;
   /** Vorsichtung in der Helfer-App (LLH-2449); leer = keine Vorgabe. */
   vorsichtung_verfahren?: string;
+  /** Trainingsmodus (LLH-2715): aus sperrt die Steuerung jeder Übung außer Beenden. */
+  trainingsmodus?: boolean;
   /** Dauer und Rechtsgrundlage je Datenkategorie (LFH-749); leere Dauer = keine eigene Frist. */
   kategorien?: Partial<Record<Datenkategorie, KategorieFormWert>>;
 }
@@ -139,6 +142,7 @@ export function normalisiereEinsatz(
   | 'ortung_im_einsatz'
   | 'ortung_personen'
   | 'vorsichtung_verfahren'
+  | 'trainingsmodus'
 > {
   return {
     retention_dauer_tage: w.retention_dauer_tage ?? null,
@@ -158,6 +162,7 @@ export function normalisiereEinsatz(
     // Spiegel von `routes::org_einstellungen::setzen`: Personen nur mit Ortung im Einsatz.
     ortung_personen: w.ortung_im_einsatz && w.ortung_personen,
     vorsichtung_verfahren: w.vorsichtung_verfahren || null,
+    trainingsmodus: w.trainingsmodus,
   };
 }
 
@@ -208,6 +213,7 @@ export function initialEinsatz(e: OrgEinstellungen): FormWerteEinsatz {
     ortung_im_einsatz: e.ortung_im_einsatz,
     ortung_personen: e.ortung_im_einsatz && e.ortung_personen,
     vorsichtung_verfahren: e.vorsichtung_verfahren ?? undefined,
+    trainingsmodus: e.trainingsmodus,
     kategorien: Object.fromEntries(
       (e.aufbewahrung_kategorien ?? []).map((v) => [
         v.kategorie,

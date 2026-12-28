@@ -1060,6 +1060,26 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 - **Alarmtext, Token und Schlüssel stehen in keinem Log** (Prüfung der ADR). Die Antwort eines
   Geräts liegt an seiner Empfängerzeile (`helfer_alarm_empfaenger`), nirgends sonst.
 
+## Backend — Trainingsmodus (LLH-2714, ADR-0205)
+
+Übung und Übungsuhr (LLH-2715): `crates/lifeline-einsatz/src/uebung`, Routen in
+`src/routes/uebung.rs`. Entscheidung:
+[ADR-0205](../docs/architektur/entscheidungen/ADR-0205-uebungsregie-im-server.md).
+
+- **Jeder Schreibweg des Trainingsmodus nimmt `&Uebungseinsatz`.** Das Merkmal baut nur
+  `uebung::check_uebungseinsatz` in der Schreibtransaktion: Spiegel oder abgeschlossen 409, Art
+  nicht Übung 422, Org-Schalter `trainingsmodus` aus 403. Ein neuer Teil (Drehbuch, Regie,
+  gespielte Stellen) holt es dort, nie über einen eigenen Prüfweg. Einzige Ausnahme:
+  `uebung::repo::beenden` (Beenden geht immer).
+- **Die Uhr ist Stand plus `laeuft_seit`, kein Takt.** Gelesen wird sie über den Einsatzkopf
+  (`EinsatzAnzeige.exercise`, Makro `uebung_spalten!` in `laden` und `liste_fuer`); jeder Wechsel
+  ruft danach `kopf_geaendert`. Ein neuer Weg, der die Übung ändert, ebenso.
+- **Artwechsel weg von Übung (`patche_kopf`) und Abschluss beenden die offene Übung in derselben
+  Transaktion.** Ein neuer Weg, der die Einsatzart ändert oder den Einsatz schließt, auch.
+- **Recht `incident:exercise` („Übung leiten“, Stand 4).** Geräte bekommen es nie
+  (`geraet::rechte`); eine gespielte Stelle ist eine Gerätekopplung und schreibt nur über die Routen
+  ihrer Funktionsansicht.
+
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in

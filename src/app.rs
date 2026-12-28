@@ -631,6 +631,31 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/close",
             post(routes::einsatz::abschliessen),
         )
+        // LLH-2715: Übung und Übungsuhr (Recht „Übung leiten“, nur in Übungen).
+        .route(
+            "/api/incidents/{id}/exercise",
+            post(routes::uebung::vorbereiten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/start",
+            post(routes::uebung::starten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/pause",
+            post(routes::uebung::anhalten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/resume",
+            post(routes::uebung::fortsetzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/jump",
+            post(routes::uebung::springen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/end",
+            post(routes::uebung::beenden),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",

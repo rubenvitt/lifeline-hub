@@ -308,6 +308,9 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // LLH-1814: Prüfung vor dem Abschluss und Wiederöffnen, beide ohne Modul.
     ("/api/incidents/{id}/closure", None),
     ("/api/incidents/{id}/reopen", None),
+    // Übung und Übungsuhr (LLH-2715, ADR-0205): modul-los wie der Abschluss; Präfix für alle
+    // Schritte unter `…/exercise`.
+    ("/api/incidents/{id}/exercise", None),
     ("/api/incidents/{id}/retention-period", None),
     // Nachbereitungsfrist (LLH-1494): wie die Aufbewahrungsfrist.
     ("/api/incidents/{id}/follow-up", None),

@@ -116,6 +116,7 @@ Die Rechte auf den Einsatz:
 | Abschluss und Datenschutz | Personendaten-Protokolle und Exporte | Zugriffsprotokolle auf Personendaten und UHS-Dateien einsehen, einen Vermisstenabgleich bestätigen oder verwerfen |
 | Führung | Zur Führung gehören | eine Führungsfunktion tragen, Hinweise an eine Funktion bekommen |
 | Führung | Führung übergeben und übernehmen | die Führung über eine Instanzkopplung bedienen |
+| Übung | Übung leiten | in einer Übung die Übungszeit vorbereiten, starten, anhalten, springen lassen und beenden |
 
 ### Die mitgelieferten Rollen
 

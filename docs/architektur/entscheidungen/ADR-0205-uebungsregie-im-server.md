@@ -1,0 +1,65 @@
+---
+id: ADR-0205
+titel: Die Übungsregie läuft im Server, eine gespielte Stelle ist eine interne Gerätekopplung
+status: vorgeschlagen
+datum: 2026-12-28
+gilt_fuer:
+  - crates/lifeline-einsatz/src/uebung/**
+  - src/routes/uebung.rs
+herleitung:
+  - docs/superpowers/specs/2026-12-28-eon02as2-uebung-uebungsuhr-design.md
+  - https://zunder.rubeen.dev/#/aufgabe/eon02as2j4g6f2u9xnvmvyfr
+---
+
+# ADR-0205: Die Übungsregie läuft im Server, eine gespielte Stelle ist eine interne Gerätekopplung
+
+## Regeln
+
+- MUST: Übung, Übungsuhr, Drehbuch-Ablauf und Auswertung des Trainingsmodus laufen im Server
+  (Modul `uebung`); der Browser zeigt und steuert nur.
+- MUST: Jede schreibende Funktion des Trainingsmodus nimmt `&Uebungseinsatz`. Das Merkmal baut
+  allein `uebung::check_uebungseinsatz` in der Schreibtransaktion: Einsatz aktiv, an dieser
+  Instanz geführt, Art Übung, Org-Schalter „Trainingsmodus“ an. Einzige Ausnahme ist Beenden.
+- MUST NOT: Die Übungsuhr braucht keinen Takt im Server. Gespeichert sind der Stand beim letzten
+  Wechsel und der Serverzeitpunkt, seit dem sie läuft; ein Neustart ändert nichts.
+- MUST: Wechselt die Einsatzart weg von Übung oder wird der Einsatz abgeschlossen, endet die
+  offene Übung in derselben Transaktion.
+- MUST: Eine gespielte Stelle ist eine interne Gerätekopplung mit den Rechten eines Geräts. Sie
+  schreibt nur über die Routen ihrer Funktionsansicht (`geraet::darf_route`); eine gespielte
+  Leitstelle nur den Stand einer Nachforderung (zusagen, ablehnen, unterwegs, eingetroffen).
+- MUST: Jeder Datensatz, den der Trainingsmodus erzeugt, trägt die Marke „gespielt“.
+- MUST NOT: Ein Gerät steuert die Übung nicht; die Routen tragen das Recht „Übung leiten“
+  (`incident:exercise`), das Geräten nie zukommt.
+
+## Prüfung
+
+```sh
+# Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
+verlange '^pub struct Uebungseinsatz \{$' 'crates/lifeline-einsatz/src/uebung/mod.rs'
+verlange '^    einsatz_id: i64,$' 'crates/lifeline-einsatz/src/uebung/mod.rs'
+verbiete 'tokio::time::(interval|sleep)' 'crates/lifeline-einsatz/src/uebung/**/*.rs'
+verbiete 'Uebungseinsatz \{ einsatz_id' 'src/**/*.rs'
+verlange 'ohne_einsatzrecht\(crate::einsatz::recht::EinsatzRecht::Exercise\)' 'crates/lifeline-einsatz/src/geraet/mod.rs'
+verlange 'EinsatzLeitungszugriff<UebungLeiten>' 'src/routes/uebung.rs'
+```
+
+## Kontext
+
+Der Trainingsmodus (Epic LLH-2714) spielt eine Übungslage: Einlagen aus einem Drehbuch zur
+richtigen Übungszeit, Stellen, die niemand besetzt, und eine Auswertung je Einlage. Liefe die
+Regie im Browser der Übungsleitung, endete die Übung mit deren Tab, und mehrere Geräte sähen
+verschiedene Uhren. Gespielte Stellen über eigene Schreibwege bräuchten eine zweite Rechteprüfung
+neben der der Geräte. Eine Übung darf nie in einen Realeinsatz schreiben.
+
+## Konsequenzen
+
+Die Übung übersteht Neustart, Neuladen und Gerätewechsel, und jede Fläche, die den Einsatzkopf
+liest, zeigt dieselbe Uhr. Die Sperre auf Übungen steht im Typ: ein neuer Schreibweg ohne
+Prüfpunkt kompiliert nicht. Dafür braucht jede spätere Regiefunktion eine Transaktion mit
+Prüfpunkt, und gespielte Stellen können nur, was die Funktionsansicht eines Geräts erlaubt.
+
+Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`), und die übernimmt einen Versatz der
+Geräteuhr erst ab 5 s (`offline/serveruhr.ts`, LFH-705). Zwei Geräte können die Übungszeit darum
+um einige Sekunden verschieden zeigen. Für eine Übungsuhr mit Minutenauflösung ist das
+hingenommen; braucht ein späterer Teil (Drehbuch mit Einspielungen auf die Sekunde) mehr, liefert
+der Kopf die Serverzeit mit.

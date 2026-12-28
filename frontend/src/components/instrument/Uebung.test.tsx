@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRahmenOben } from '../rahmenOben';
 import { UebungsBand, UebungsMarke } from './Uebung';
@@ -100,6 +100,63 @@ describe('UebungsBand (LLH-1725, Spec `uebungsmarke`)', () => {
       const band = document.querySelector<HTMLElement>('[data-lfh="uebung-band"]')!;
       expect(band.style.position).toBe('');
       expect(readRahmenOben()).toBe(0);
+    });
+  });
+
+  describe('mit Übungsuhr (LLH-2715)', () => {
+    const START = Date.parse('2026-12-28T12:00:00.000Z');
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(START + 754_000);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const mit = (exercise: object) => ({ ...UEBUNG, exercise }) as never;
+
+    it('läuft: ÜBUNG · T+12:34, sekündlich nach der Serveruhr', () => {
+      render(
+        <UebungsBand
+          klebend={false}
+          einsatz={mit({
+            id: 1,
+            state: 'laeuft',
+            exercise_time_ms: 0,
+            running_since: '2026-12-28T12:00:00.000Z',
+          })}
+        />,
+      );
+      const uhr = document.querySelector<HTMLElement>('[data-lfh="uebung-uhr"]')!;
+      expect(uhr).toHaveTextContent('T+12:34');
+      expect(uhr).toHaveStyle({ fontVariantNumeric: 'tabular-nums' });
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(uhr).toHaveTextContent('T+12:36');
+      expect(screen.queryByText('angehalten')).toBeNull();
+    });
+
+    it('angehalten: Stand und „angehalten“', () => {
+      render(
+        <UebungsBand
+          klebend={false}
+          einsatz={mit({ id: 1, state: 'pausiert', exercise_time_ms: 3_723_000 })}
+        />,
+      );
+      expect(document.querySelector('[data-lfh="uebung-uhr"]')).toHaveTextContent('T+1:02:03');
+      expect(screen.getByText('angehalten')).toBeInTheDocument();
+    });
+
+    it('vorbereitet: nur das Wort', () => {
+      render(
+        <UebungsBand
+          klebend={false}
+          einsatz={mit({ id: 1, state: 'vorbereitet', exercise_time_ms: 0 })}
+        />,
+      );
+      expect(document.querySelector('[data-lfh="uebung-band"]')).toHaveTextContent(/^Übung$/);
+      expect(document.querySelector('[data-lfh="uebung-uhr"]')).toBeNull();
     });
   });
 });

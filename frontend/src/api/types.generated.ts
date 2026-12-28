@@ -3326,6 +3326,7 @@ export interface components {
             einsatzort_lat?: number | null;
             /** Format: double */
             einsatzort_lon?: number | null;
+            exercise?: components["schemas"]["UebungAnzeige"] | null;
             fuehrung?: components["schemas"]["EinsatzFuehrung"] | null;
             /** Format: int64 */
             id: number;
@@ -4689,6 +4690,11 @@ export interface components {
          * @enum {string}
          */
         EventType: "einsatz.created" | "einsatz.updated" | "einsatz.closed" | "lage.changed";
+        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts. */
+        ExerciseJump: {
+            /** Format: int64 */
+            exercise_time_ms: number;
+        };
         /** @description Eine externe Stelle des Katalogs. */
         ExterneStelle: {
             aktiv: boolean;
@@ -8485,6 +8491,8 @@ export interface components {
              * @description Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.
              */
             skelett_dauer_tage?: number | null;
+            /** @description Trainingsmodus (LLH-2715); Vorgabe an. */
+            trainingsmodus: boolean;
             /**
              * @description Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
              *     `crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
@@ -8525,6 +8533,8 @@ export interface components {
              * @description Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe.
              */
             rueckmeldung_frist_min?: number | null;
+            /** @description Trainingsmodus (LLH-2715): ob Übungen in diesem Einsatz gesteuert werden dürfen. */
+            trainingsmodus: boolean;
             zeitdarstellung?: components["schemas"]["Zeitdarstellung"] | null;
             zeitzone?: string | null;
         };
@@ -11224,6 +11234,32 @@ export interface components {
             /** Format: int64 */
             ueber_einheit_id?: number | null;
         };
+        /**
+         * @description Die nicht beendete Übung eines Einsatzes, wie sie der Einsatzkopf trägt. Die Oberfläche
+         *     rechnet die Übungszeit selbst: `exercise_time_ms` plus (Serverzeit − `running_since`),
+         *     solange `running_since` gesetzt ist.
+         */
+        UebungAnzeige: {
+            /**
+             * Format: int64
+             * @description Übungszeit beim letzten Wechsel in Millisekunden.
+             */
+            exercise_time_ms: number;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Serverzeitpunkt (UTC, RFC 3339 mit Millisekunden), seit dem die Uhr läuft; nur im
+             *     Zustand `laeuft`.
+             */
+            running_since?: string | null;
+            state: components["schemas"]["UebungZustand"];
+        };
+        /**
+         * @description Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung
+         *     vorbereitet werden.
+         * @enum {string}
+         */
+        UebungZustand: "vorbereitet" | "laeuft" | "pausiert" | "beendet";
         /**
          * @description Welches der beiden Übungskonten. Wire == `as_str()`.
          * @enum {string}

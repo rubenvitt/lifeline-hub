@@ -139,6 +139,8 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "pzc_liste",
             // Vorsichtung der Helfer-App (LLH-2449): dieselbe Vorgabe wie am Hub.
             "vorsichtung_verfahren",
+            // Trainingsmodus (LLH-2715): die Organisation entscheidet ihn am Hub.
+            "trainingsmodus",
         ],
         verweise: &[],
         quali_soll: None,
@@ -854,7 +856,9 @@ mod tests {
             | "auftrag_quittierung_frist_min"
             | "rueckmeldung_frist_min"
             | "br_wartezeit_schwelle_min" => json!(30),
-            "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" => json!(1),
+            "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" | "trainingsmodus" => {
+                json!(1)
+            }
             "ortung_bestaetigt_at" => json!("2026-11-30 10:00:00"),
             andere => panic!("Spalte {andere} ohne Beispiel im Wächter"),
         };

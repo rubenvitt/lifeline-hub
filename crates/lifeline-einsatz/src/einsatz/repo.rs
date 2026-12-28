@@ -573,6 +573,23 @@ macro_rules! ios_push_hub_gesperrt_spalte {
     };
 }
 
+/// Die nicht beendete Übung des Einsatzes `e` (LLH-2715), wortgleich in `laden` und `liste_fuer`:
+/// die Spalten hinter das SELECT, der Join hinter `FROM einsatz e`. Höchstens eine Zeile je
+/// Einsatz (Index `uebung_offen_je_einsatz`), der Join vervielfacht also nichts. Gelesen über
+/// `uebung::UebungSpalten`.
+macro_rules! uebung_spalten {
+    () => {
+        "ub.id AS uebung_id, ub.zustand AS uebung_zustand, ub.uebungszeit_ms AS uebung_zeit_ms, \
+         ub.laeuft_seit AS uebung_laeuft_seit"
+    };
+}
+
+macro_rules! uebung_joins {
+    () => {
+        " LEFT JOIN uebung ub ON ub.einsatz_id = e.id AND ub.zustand <> 'beendet' "
+    };
+}
+
 /// Anzeigename der abschließenden Person (LLH-1814), wortgleich in `laden` und `liste_fuer`.
 /// Korreliert statt Join, damit keine der beiden Abfragen einen weiteren Alias braucht.
 macro_rules! abgeschlossen_von_name_spalte {
@@ -624,12 +641,15 @@ pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Einsatz, AppErr
         ", ",
         spiegel_bausteine!(),
         ", ",
+        uebung_spalten!(),
+        ", ",
         ios_push_hub_gesperrt_spalte!(),
         " FROM einsatz e",
         teilschwaerzungen_joins!(),
         einsatzleiter_joins!(),
         fuehrung_joins!(),
         spiegel_joins!(),
+        uebung_joins!(),
         "LEFT JOIN organisation o ON o.id = e.org_id \
          WHERE e.id = ?",
     ))
@@ -807,6 +827,8 @@ pub async fn liste_fuer(
         fuehrung: crate::einsatz::spiegel_bausteine::FuehrungSpalten,
         #[sqlx(flatten)]
         spiegel: crate::einsatz::spiegel_bausteine::SpiegelSpalten,
+        #[sqlx(flatten)]
+        uebung: crate::uebung::UebungSpalten,
         ios_push_hub_gesperrt: sqlx::types::Json<Vec<IosPushHubSperre>>,
     }
 
@@ -851,12 +873,15 @@ pub async fn liste_fuer(
         ", ",
         spiegel_bausteine!(),
         ", ",
+        uebung_spalten!(),
+        ", ",
         ios_push_hub_gesperrt_spalte!(),
         " FROM einsatz e",
         teilschwaerzungen_joins!(),
         einsatzleiter_joins!(),
         fuehrung_joins!(),
         spiegel_joins!(),
+        uebung_joins!(),
         "LEFT JOIN organisation o ON o.id = e.org_id \
          LEFT JOIN einsatz_mitgliedschaft m \
                 ON m.einsatz_id = e.id AND m.benutzer_id = ? \
@@ -992,6 +1017,7 @@ pub async fn liste_fuer(
                 bruchstelle_offen: r.spiegel.bruchstelle_ohne_spiegel(),
                 spiegel: r.spiegel.anzeige(),
                 ios_push_hub_gesperrt: r.ios_push_hub_gesperrt.0,
+                exercise: r.uebung.anzeige(),
                 vermerke: Default::default(),
             }
         })
@@ -1110,6 +1136,14 @@ pub async fn abschliessen(
             &mut tx,
             einsatz_id,
             Some(von_benutzer_id),
+        )
+        .await?;
+        // LLH-2715: eine offene Übung endet mit dem Einsatz.
+        crate::uebung::repo::beenden(
+            &mut tx,
+            einsatz_id,
+            crate::uebung::UebungEnde::EinsatzAbgeschlossen,
+            Utc::now(),
         )
         .await?;
         // Helfer-App: mit dem Einsatz endet jede Helfer-Kopplung (über den Status); die Position
@@ -2348,6 +2382,20 @@ pub async fn patche_kopf(
                 return Err(AppError::Veraltet);
             }
             return Err(AppError::NotFound);
+        }
+        // LLH-2715: wechselt die Art weg von Übung, endet eine offene Übung in derselben
+        // Transaktion.
+        if patch
+            .einsatzart
+            .is_some_and(|art| art != super::EINSATZART_UEBUNG)
+        {
+            crate::uebung::repo::beenden(
+                conn,
+                einsatz_id,
+                crate::uebung::UebungEnde::Einsatzart,
+                Utc::now(),
+            )
+            .await?;
         }
         if let Some(von) = von {
             let nachher = kopf_werte(conn, einsatz_id).await?;

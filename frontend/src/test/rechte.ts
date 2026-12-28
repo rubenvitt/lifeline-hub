@@ -84,7 +84,8 @@ export function rechteKatalog(): PermissionCatalog {
       { key: 'module', permissions: module },
       { key: 'incident_admin', permissions: einsatz(EINSATZ_RECHTE.slice(0, 6)) },
       { key: 'closing_privacy', permissions: einsatz(EINSATZ_RECHTE.slice(6, 10)) },
-      { key: 'leadership', permissions: einsatz(EINSATZ_RECHTE.slice(10)) },
+      { key: 'leadership', permissions: einsatz(EINSATZ_RECHTE.slice(10, 12)) },
+      { key: 'exercise', permissions: einsatz(EINSATZ_RECHTE.slice(12)) },
     ],
   };
 }
