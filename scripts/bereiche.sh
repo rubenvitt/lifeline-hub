@@ -40,7 +40,7 @@ bereiche_von() {
     # crates/lifeline-fachmodule/src/stammdaten_eingang/json.rs, LLH-1194).
     docs/schnittstellen/beispiele/stammdaten-abruf.json)
       echo "rust" ;;
-    # Rust liest die gemeinsamen Fälle der Dauerform (`include_str!` in crates/lifeline-fachmodule/src/zeitdarstellung.rs,
+    # Rust liest die gemeinsamen Fälle der Dauerform (`include_str!` in crates/lifeline-einsatz/src/zeitdarstellung.rs,
     # LLH-1750); der Kern im Frontend liest sie ebenso.
     frontend/src/anzeige/dauer.faelle.json)
       echo "rust frontend e2e" ;;
@@ -73,8 +73,8 @@ bereiche_von() {
     # in modulRegistry.test.ts, LLH-2282).
     crates/lifeline-fachmodule/src/karte/quellen.rs | crates/lifeline-fachmodule/src/karte/copernicus.rs | crates/lifeline-fachmodule/src/drohne/art.rs | crates/lifeline-fachmodule/src/karte/cog.rs | tests/fixtures/verdichtung/* | crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json \
       | tests/fixtures/unterkunft/* | crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json \
-      | tests/fixtures/quali_deckung_faelle.json | crates/lifeline-fachmodule/src/einsatz/berechtigung.rs \
-      | crates/lifeline-fachmodule/src/einsatz/recht.rs | crates/lifeline-fachmodule/src/einsatz/modul.rs)
+      | tests/fixtures/quali_deckung_faelle.json | crates/lifeline-einsatz/src/einsatz/berechtigung.rs \
+      | crates/lifeline-einsatz/src/einsatz/recht.rs | crates/lifeline-einsatz/src/einsatz/modul.rs)
       echo "rust frontend e2e" ;;
     # Das Frontend bindet die CHANGELOG.md als Neuigkeiten ein (vite.config.ts, neuigkeiten/);
     # e2e liest sie für den Versionshinweis (e2e/neuigkeiten.spec.ts). Steht vor `*.md` unten.
@@ -93,9 +93,9 @@ bereiche_von() {
     scripts/design/tokens-nativ.mjs | scripts/check-design-tokens-nativ.sh)
       echo "ios android" ;;
     # Die Verfahren der geführten Vorsichtung (LLH-2449): der Server bindet sie ein
-    # (crates/lifeline-fachmodule/src/helfer/vorsichtung.rs), das Frontend liest sie (personen/vorsichtung.ts), der Swift-Kern
+    # (crates/lifeline-einsatz/src/helfer/vorsichtung.rs), das Frontend liest sie (personen/vorsichtung.ts), der Swift-Kern
     # prüft sie in seinen Tests, beide Kerne übersetzen die daraus erzeugten Dateien (Schritt 21).
-    crates/lifeline-fachmodule/src/helfer/vorsichtung.json)
+    crates/lifeline-einsatz/src/helfer/vorsichtung.json)
       echo "rust frontend ios android" ;;
     # Ihr Erzeuger und Wächter: die Ausgabe ist Quelltext beider Helfer-Kerne.
     scripts/vorsichtung-nativ.mjs | scripts/check-vorsichtung-nativ.sh)

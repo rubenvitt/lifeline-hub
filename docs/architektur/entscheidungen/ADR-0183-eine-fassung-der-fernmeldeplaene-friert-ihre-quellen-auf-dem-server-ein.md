@@ -33,7 +33,7 @@ herleitung:
 ```sh
 verbiete 'UPDATE fernmelde_fassung|DELETE FROM fernmelde_fassung' 'src/**/*.rs'
 verlange 'pub const SCHEMA_VERSION' 'crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs'
-verlange 'fernmelde_fassung' 'crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs'
+verlange 'fernmelde_fassung' 'crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs'
 ```
 
 ## Kontext

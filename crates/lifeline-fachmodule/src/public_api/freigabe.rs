@@ -11,6 +11,9 @@
 //! (`instanz::spiegel::art::AUSGENOMMEN`). Herleitung:
 //! `openspec/changes/archive/2026-11-12-f658d8o6-lage-fuer-maschinenzugaenge/design.md` (D2, D3).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::public_api::freigabe::*;
+
 use super::scope::{self, Scope, ZugangZustand};
 use super::zugang::{self, Zugang};
 use crate::error::AppError;
@@ -289,18 +292,6 @@ pub async fn beenden_tx(
             .rows_affected()
             == 1,
     )
-}
-
-/// Löscht alle Freigaben eines Einsatzes (beim Abschluss, in dessen Transaktion).
-pub async fn delete_fuer_einsatz_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM maschinenzugang_freigabe WHERE einsatz_id = ?")
-        .bind(einsatz_id)
-        .execute(&mut *conn)
-        .await?;
-    Ok(())
 }
 
 /// Löscht die Freigabe eines Zugangs (Widerruf, Entzug des Rechts) und nennt den aktiven

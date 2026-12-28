@@ -14128,7 +14128,7 @@
               "string",
               "null"
             ],
-            "description": "Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus\n`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst."
+            "description": "Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus\n`crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst."
           }
         }
       },
@@ -20715,7 +20715,7 @@
               "string",
               "null"
             ],
-            "description": "Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus\n`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`); `null` = keine Vorgabe."
+            "description": "Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus\n`crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe."
           },
           "zeitdarstellung": {
             "oneOf": [
@@ -25733,7 +25733,7 @@
               "string",
               "null"
             ],
-            "description": "Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung\n(`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl."
+            "description": "Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung\n(`crates/lifeline-einsatz/src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl."
           }
         }
       },

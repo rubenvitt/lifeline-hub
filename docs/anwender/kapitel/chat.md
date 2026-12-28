@@ -2,7 +2,7 @@
 titel: Chat
 gruppen: [alle]
 reihenfolge: 500
-quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, crates/lifeline-fachmodule/src/chat/, crates/lifeline-fachmodule/src/benachrichtigung/, frontend/src/einsatz/schreibrecht.ts, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, crates/lifeline-fachmodule/src/chat/, crates/lifeline-einsatz/src/benachrichtigung/, frontend/src/einsatz/schreibrecht.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick

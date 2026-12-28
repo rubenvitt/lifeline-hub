@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, crates/lifeline-fachmodule/src/lagebild_extern/mod.rs, crates/lifeline-fachmodule/src/lagebild_extern/drossel.rs, crates/lifeline-fachmodule/src/lagemonitor.rs, crates/lifeline-fachmodule/src/einsatz/repo.rs, crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs, crates/lifeline-fachmodule/src/lagebericht/aussen.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, crates/lifeline-fachmodule/src/lagebild_extern/mod.rs, crates/lifeline-fachmodule/src/lagebild_extern/drossel.rs, crates/lifeline-fachmodule/src/lagemonitor.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs, crates/lifeline-fachmodule/src/lagebericht/aussen.rs]
 ---
 
 ## Überblick

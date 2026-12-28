@@ -5,7 +5,7 @@ import type { FuehrungsfunktionEintrag, Sachgebiet } from '../api/types';
  * und Einsatzbericht (i6k6mzed, design.md D5/D7).
  *
  * S1–S6 sind AUFGABENZUORDNUNGEN, keine Arbeitsplätze. `label` ist wortgleich mit
- * `Sachgebiet::label` in `crates/lifeline-fachmodule/src/fuehrung/sachgebiet.rs` — das STANDARDlabel. Angezeigt wird das
+ * `Sachgebiet::label` in `crates/lifeline-einsatz/src/fuehrung/sachgebiet.rs` — das STANDARDlabel. Angezeigt wird das
  * wirksame Mandantenlabel aus dem Funktionskatalog ({@link mitWirksamemLabel}, LFH-549),
  * dasselbe, das der Server in den System-ETB schreibt; das Standardlabel ist nur der Rückfall,
  * solange der Katalog nicht geladen ist.

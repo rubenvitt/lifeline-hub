@@ -1977,7 +1977,7 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.lageSnapshot,
     // Verlauf der eigenen Benachrichtigungen (LLH-1422): ohne Netz lesbar, „Alle gelesen“ wird
     // vorgemerkt (`offline/schreiben.ts`). Die Detailzeile liest der Server nur aus Retain-Spalten
-    // (Nummern, Labels; `crates/lifeline-fachmodule/src/benachrichtigung/text.rs`), Freitexte stehen nicht darin.
+    // (Nummern, Labels; `crates/lifeline-einsatz/src/benachrichtigung/text.rs`), Freitexte stehen nicht darin.
     EINSATZ_KEYS.benachrichtigungVerlauf,
     // Offene Alarme mit demselben Text und wer sie übernommen hat: Ohne sie stünde nach einem
     // Neuladen ohne Netz kein Alarm mehr da. „Gesehen“ wird vorgemerkt, Übernehmen braucht Netz.

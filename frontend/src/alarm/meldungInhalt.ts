@@ -13,7 +13,7 @@ import type {
  * `title`.
  *
  * Absender und Wortlaut sind Scrub-Werte: der Server nennt sie weder im Live-Ereignis noch im
- * Text der Benachrichtigung (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt
+ * Text der Benachrichtigung (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt
  * sie über die Meldung selbst (`GET …/reports/{id}`, Leserecht Meldungen, das jeder Empfänger
  * hat). Antwortet sie nicht rechtzeitig, bleibt der Text des Servers.
  *

@@ -43,6 +43,9 @@
 //! Spec: `openspec/specs/kraefte-abloesung/spec.md`; Herleitung
 //! `openspec/changes/archive/2026-09-29-lfh-635-fachmodul-abloesung/`
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::abloesung::*;
+
 use std::collections::{HashMap, HashSet};
 
 use crate::wire_enum::wire_enum;
@@ -593,36 +596,6 @@ pub struct AbloesungFolge {
 pub struct AbloesungErbe {
     pub einheit_id: i64,
     pub einheit_name: String,
-}
-
-/// Knoten-Vererbung (LLH-1118 Punkt 1), rein: je Einheit ohne eigene laufende Schicht der
-/// nächste Vorfahr mit einer (`erbende → Träger`). `ueber` ordnet jeder Einheit ihre
-/// übergeordnete zu, `mit_schicht` sind die Einheiten mit eigener laufender Schicht. Eine
-/// Einheit, deren Kette ohne Träger endet, fehlt. Iterativ mit Besucht-Menge (Muster
-/// `einheit::repo::kumuliere`), damit ein korrupter Zyklus terminiert.
-pub fn vererbung(
-    ueber: &HashMap<i64, Option<i64>>,
-    mit_schicht: &HashSet<i64>,
-) -> HashMap<i64, i64> {
-    let mut erbt = HashMap::new();
-    for &einheit in ueber.keys() {
-        if mit_schicht.contains(&einheit) {
-            continue;
-        }
-        let mut besucht = HashSet::from([einheit]);
-        let mut knoten = ueber.get(&einheit).copied().flatten();
-        while let Some(k) = knoten {
-            if !besucht.insert(k) {
-                break;
-            }
-            if mit_schicht.contains(&k) {
-                erbt.insert(einheit, k);
-                break;
-            }
-            knoten = ueber.get(&k).copied().flatten();
-        }
-    }
-    erbt
 }
 
 /// Die Untereinheiten von `wurzel` (LLH-1509), rein: alle Einheiten, deren Kette über `ueber`

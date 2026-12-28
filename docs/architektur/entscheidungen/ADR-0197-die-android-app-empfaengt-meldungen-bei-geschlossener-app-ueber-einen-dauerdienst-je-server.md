@@ -7,7 +7,7 @@ gilt_fuer:
   - android/app/src/main/kotlin/dev/rubeen/lifeline/android/meldungen/**
   - android/app/src/main/AndroidManifest.xml
   - android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Hintergrundempfang.kt
-  - crates/lifeline-fachmodule/src/android_push/**
+  - crates/lifeline-einsatz/src/android_push/**
   - src/routes/android_push.rs
   - frontend/src/alarm/androidPush.ts
 herleitung:
@@ -42,9 +42,9 @@ herleitung:
 # Kein Google-Push in der Android-App.
 verbiete 'firebase' 'android/app/**/*.kts' 'android/app/**/*.kt' 'android/app/**/*.xml'
 verlange 'foregroundServiceType="remoteMessaging"' 'android/app/src/main/AndroidManifest.xml'
-verlange 'live\.android_push\(\)\.verteilen' 'crates/lifeline-fachmodule/src/benachrichtigung/mod.rs'
-verlange '"android_push_anmeldung"' 'crates/lifeline-fachmodule/src/backup/mod.rs'
-verbiete 'tracing::[a-z]+!\(.*(geheimnis|wortlaut|klartext)' 'src/routes/android_push.rs' 'crates/lifeline-fachmodule/src/android_push/**'
+verlange 'live\.android_push\(\)\.verteilen' 'crates/lifeline-einsatz/src/benachrichtigung/mod.rs'
+verlange '"android_push_anmeldung"' 'crates/lifeline-einsatz/src/backup/mod.rs'
+verbiete 'tracing::[a-z]+!\(.*(geheimnis|wortlaut|klartext)' 'src/routes/android_push.rs' 'crates/lifeline-einsatz/src/android_push/**'
 ```
 
 ## Kontext

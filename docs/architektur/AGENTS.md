@@ -47,7 +47,7 @@ Vorlage `entscheidungen/VORLAGE.md`. Geschrieben für Agenten, die sie vor einer
 - **Kopf** mit genau `id`, `titel`, `status`, `datum`, `gilt_fuer`, optional `ersetzt`,
   `ersetzt_durch`, `herleitung`. `id` = Dateiname bis zum zweiten Bindestrich, nie neu
   vergeben. `status`: `vorgeschlagen`, `akzeptiert`, `ersetzt`, `verworfen`.
-- **`gilt_fuer`**: Git-Pfadmuster (`crates/lifeline-fachmodule/src/live/**`, `frontend/src/offline/**`), jedes trifft
+- **`gilt_fuer`**: Git-Pfadmuster (`crates/lifeline-einsatz/src/live/**`, `frontend/src/offline/**`), jedes trifft
   mindestens eine versionierte Datei (Wächter). `scripts/adr-fuer.sh <pfad>…` nennt die ADRs,
   die für eine Datei gelten; **vor einer Änderung aufrufen und die Regeln befolgen.**
 - **`## Regeln`**: Zeilen mit **MUST**, **MUST NOT** oder **SHOULD**, imperativ, prüfbar,

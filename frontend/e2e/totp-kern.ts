@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
 
-/** TOTP nach RFC 6238 wie `crates/lifeline-fachmodule/src/auth/totp/mod.rs`: SHA-1, sechs Stellen, 30 s. */
+/** TOTP nach RFC 6238 wie `crates/lifeline-einsatz/src/auth/totp/mod.rs`: SHA-1, sechs Stellen, 30 s. */
 export function totpCode(base32: string, zeitMs = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';

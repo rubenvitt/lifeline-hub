@@ -10,14 +10,14 @@ werden hier nicht wiederholt.
 | Nr. | Szenario | Tragende Bausteine |
 | --- | --- | --- |
 | 6.1 | Start des Servers | `src/main.rs`, `crates/lifeline-fachmodule/src/config.rs`, `crates/lifeline-kern/src/db.rs` |
-| 6.2 | Anmeldung und Sitzung | `crates/lifeline-fachmodule/src/auth`, `frontend/src/auth`, `src-tauri` |
-| 6.3 | ETB-Eintrag schreiben, Live-Ereignis verteilen | `crates/lifeline-fachmodule/src/etb`, `crates/lifeline-fachmodule/src/live`, `frontend/src/live` |
-| 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `crates/lifeline-fachmodule/src/live` (`praesenz.rs`), `frontend/src/live` |
+| 6.2 | Anmeldung und Sitzung | `crates/lifeline-einsatz/src/auth`, `frontend/src/auth`, `src-tauri` |
+| 6.3 | ETB-Eintrag schreiben, Live-Ereignis verteilen | `crates/lifeline-einsatz/src/etb`, `crates/lifeline-einsatz/src/live`, `frontend/src/live` |
+| 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `crates/lifeline-einsatz/src/live` (`praesenz.rs`), `frontend/src/live` |
 | 6.4 | Schreiben ohne Netz und Nachsenden | `frontend/src/offline`, `src/routes` |
 | 6.5 | Lagebild ohne Netz lesen | `frontend/src/offline`, `frontend/src/auth`, Service Worker |
 | 6.6 | Gerät koppeln und Funktionsansicht | `crates/lifeline-fachmodule/src/geraet`, `frontend/src/geraet` |
 | 6.6a | Instanzen koppeln und melden | `crates/lifeline-fachmodule/src/instanz`, `src/routes` |
-| 6.6b | Einsatz spiegeln und am Spiegel beantragen | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-fachmodule/src/auth`, `crates/lifeline-fachmodule/src/live` |
+| 6.6b | Einsatz spiegeln und am Spiegel beantragen | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/auth`, `crates/lifeline-einsatz/src/live` |
 | 6.6c | Führung je Einsatz: Notübernahme gegen den ELW | `crates/lifeline-fachmodule/src/instanz` (`fuehrung`), `src/routes` (`fuehrung.rs`) |
 | 6.6d | Fremdsystem anbinden | `crates/lifeline-fachmodule/src/public_api`, `src/routes` (`anbindungen.rs`), `crates/lifeline-machine-client` |
 | 6.6e | Einwurf ohne Signatur | `crates/lifeline-fachmodule/src/public_api` (`einwurf`), `src/routes` (`einwurf_zugaenge.rs`) |
@@ -32,12 +32,12 @@ werden hier nicht wiederholt.
 | 6.6j | Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW | `crates/lifeline-fachmodule/src/helfer` (`geraet.rs`, `vermittlung`), `src/routes` (`helfer_geraet.rs`), `crates/lifeline-fachmodule/src/instanz` (`spiegel`) |
 | 6.6k | Helfer-App: Review-Zugang, der Server bestätigt selbst | `crates/lifeline-fachmodule/src/helfer` (`review_zugang.rs`, `bestaetigung.rs`), `src/routes` (`helfer.rs`), `crates/lifeline-fachmodule/src/auftrag` |
 | 6.7 | Kartenkacheln über Proxy, Cache und Offline-Karte | `crates/lifeline-fachmodule/src/karte`, `karten-service` |
-| 6.8 | Benachrichtigung und Web Push | `crates/lifeline-fachmodule/src/benachrichtigung`, `crates/lifeline-fachmodule/src/web_push`, `frontend/src/alarm` |
-| 6.8a | Hinweis über den Hub | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-fachmodule/src/benachrichtigung` |
+| 6.8 | Benachrichtigung und Web Push | `crates/lifeline-einsatz/src/benachrichtigung`, `crates/lifeline-einsatz/src/web_push`, `frontend/src/alarm` |
+| 6.8a | Hinweis über den Hub | `crates/lifeline-fachmodule/src/instanz` (`spiegel`), `crates/lifeline-einsatz/src/benachrichtigung` |
 | 6.8b | iOS-Push: anmelden, senden, tippen | `crates/lifeline-fachmodule/src/ios_push`, `push-relais`, `ios` |
 | 6.8c | Auftrag an die Helfer-App: zustellen und übernehmen | `crates/lifeline-fachmodule/src/auftrag`, `crates/lifeline-fachmodule/src/helfer`, `crates/lifeline-fachmodule/src/ios_push` (`helfer.rs`), `push-relais` |
 | 6.8d | Alarm an Helfergeräte: auslösen, zustellen, antworten | `crates/lifeline-fachmodule/src/helfer` (`alarm.rs`, `gruppe.rs`), `src/routes/helfer_alarm.rs`, `crates/lifeline-fachmodule/src/ios_push` (`helfer.rs`), `push-relais` |
-| 6.8e | Übernahme läuft ab, der Alarm ruft wieder | `crates/lifeline-fachmodule/src/uebernahme` (`ablauf.rs`), `crates/lifeline-fachmodule/src/benachrichtigung` (`alarm.rs`), `crates/lifeline-fachmodule/src/erinnerung` (`scheduler.rs`), `frontend/src/alarm` |
+| 6.8e | Übernahme läuft ab, der Alarm ruft wieder | `crates/lifeline-einsatz/src/uebernahme` (`ablauf.rs`), `crates/lifeline-einsatz/src/benachrichtigung` (`alarm.rs`), `crates/lifeline-fachmodule/src/erinnerung` (`scheduler.rs`), `frontend/src/alarm` |
 
 „Ohne Netz“ hat zwei Bedeutungen: In 6.4 und 6.5 erreicht das Endgerät den Server nicht. In 6.7
 erreicht der Server das Internet nicht, die Endgeräte erreichen ihn aber.
@@ -75,16 +75,16 @@ sequenceDiagram
 - `db::connect` (`crates/lifeline-kern/src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
   Verbindungen. Neue Migrationen: [`migrations/AGENTS.md`](../../migrations/AGENTS.md), „Migrationsvergabe“.
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,
-  `crates/lifeline-fachmodule/src/live/mod.rs`), Erinnerungen (30 s, `crates/lifeline-fachmodule/src/erinnerung/scheduler.rs`), Purge und Schwärzung
+  `crates/lifeline-einsatz/src/live/mod.rs`), Erinnerungen (30 s, `crates/lifeline-fachmodule/src/erinnerung/scheduler.rs`), Purge und Schwärzung
   (600 s, `crates/lifeline-fachmodule/src/einsatz/purge_scheduler.rs`), Sicherung (nur mit `--backup-verzeichnis`,
-  `crates/lifeline-fachmodule/src/backup`), Datenträgerprüfung (stündlich, `crates/lifeline-fachmodule/src/datentraeger/mod.rs`), KRITIS-Import
+  `crates/lifeline-einsatz/src/backup`), Datenträgerprüfung (stündlich, `crates/lifeline-fachmodule/src/datentraeger/mod.rs`), KRITIS-Import
   (`crates/lifeline-fachmodule/src/karte/kritis`), Wächter der Offline-Karten (erste Prüfung nach 60 s,
   `crates/lifeline-fachmodule/src/karte/auto_aktualisierung.rs`), Zustellung der Webhooks (2 s,
   `crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs`) und Abrufe der Adapter (5 s, `crates/lifeline-fachmodule/src/adapter/lauf.rs`; beide
   wartet das Herunterfahren begrenzt ab).
 - Schalter, die eine Vertrauensgrenze verschieben, landen als Warnung im Log; die Liste steht in
   [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md). Beide Serve-Zweige laufen über
-  `axum-server` mit `verbindung::SemaphorAkzeptor` und den Fristen aus `crates/lifeline-fachmodule/src/verbindung.rs`.
+  `axum-server` mit `verbindung::SemaphorAkzeptor` und den Fristen aus `crates/lifeline-einsatz/src/verbindung.rs`.
   Ohne Serverlauf arbeiten die Unterkommandos `backup`, `restore` und `sqlite-version`, ebenso
   die Befehle zur Admin-Rolle (`admin-rolle-vergeben`, `admin-rolle-entziehen`, ADR-0140).
 
@@ -115,23 +115,23 @@ sequenceDiagram
   Seite (`Sec-Fetch-Site` weder `same-origin` noch `none`, sonst fremder `Origin`), endet sie mit
   403, bevor ein Handler läuft (Login-CSRF, [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)).
 - Passwortweg: `login` in `src/routes/auth.rs`. Bei Zweitfaktor entsteht noch keine Sitzung,
-  nur ein Schlüssel in `crates/lifeline-fachmodule/src/auth/totp/state.rs` (5 min). Cookie: `replace_sitzung_cookie`, das
+  nur ein Schlüssel in `crates/lifeline-einsatz/src/auth/totp/state.rs` (5 min). Cookie: `replace_sitzung_cookie`, das
   eine alte Sitzung derselben Person im mitgeschickten Cookie beendet. Die Sitzung gleitet mit der
   Benutzung um `LEERLAUF_TAGE` = 7 bis zur Höchstdauer `HOECHSTDAUER_TAGE` = 30 ab der Anmeldung
-  (`crates/lifeline-fachmodule/src/auth/session.rs`), das Cookie lebt bis zur Höchstdauer; `/me` nennt sie, der Client warnt
+  (`crates/lifeline-einsatz/src/auth/session.rs`), das Cookie lebt bis zur Höchstdauer; `/me` nennt sie, der Client warnt
   vorher und lässt erneuern
   ([ADR-0168](entscheidungen/ADR-0168-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md)).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
   `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
-  Ein neues SSO-Konto entsteht inaktiv (`crates/lifeline-fachmodule/src/auth/oidc/provisioning.rs`): Der Callback legt dann
+  Ein neues SSO-Konto entsteht inaktiv (`crates/lifeline-einsatz/src/auth/oidc/provisioning.rs`): Der Callback legt dann
   keine Sitzung an, sondern leitet auf `/login?fehler=oidc-freischaltung`, bis ein Admin das Konto
   freischaltet (LLH-2177). Der
   Service Worker beantwortet Seitenwechsel auf `/api/` deshalb nie mit der App-Hülle
-  (`navigateFallbackDenylist`, `frontend/vite.config.ts`). **Passkey:** `crates/lifeline-fachmodule/src/auth/webauthn`, gelistet nur bei gültigem
+  (`navigateFallbackDenylist`, `frontend/vite.config.ts`). **Passkey:** `crates/lifeline-einsatz/src/auth/webauthn`, gelistet nur bei gültigem
   `rp_id`/`rp_origin` beim Start (`src/main.rs`).
 - **Desktop-App (macOS):** „Im Browser anmelden“ öffnet eine `ASWebAuthenticationSession`
   (`src-tauri/src/aswas.rs`). Der Systembrowser holt mit seiner Sitzung über
-  `POST /api/auth/app-code` einen Einmalcode (`TTL` 60 s, `crates/lifeline-fachmodule/src/auth/huelle/state.rs`) und springt
+  `POST /api/auth/app-code` einen Einmalcode (`TTL` 60 s, `crates/lifeline-einsatz/src/auth/huelle/state.rs`) und springt
   mit `lifeline://anmeldung?code=…` zurück; die Hülle löst ihn mit dem PKCE-`verifier` im Webview
   über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Die neue Sitzung erbt
   die Höchstdauer der ausstellenden, gleitet selbst bis dorthin und entsteht nur, solange diese
@@ -148,7 +148,7 @@ sequenceDiagram
   participant A as frontend Tab A (useEtbErfassung)
   participant BE as lifeline-hub (src/routes/etb.rs)
   participant DB as SQLite
-  participant Hub as LiveHub (crates/lifeline-fachmodule/src/live)
+  participant Hub as LiveHub (crates/lifeline-einsatz/src/live)
   participant B as frontend Tab B (useEinsatzLiveStream)
   B->>BE: GET /api/incidents/{id}/live (SSE, Last-Event-ID)
   BE->>Hub: abonniere_mit_position
@@ -165,15 +165,15 @@ sequenceDiagram
   `client_id` vor dem Schreiben. Derselbe Eintrag unter derselben `client_id` ist ein Replay,
   anderer Wortlaut darunter 409 (`CLIENT_ID_KONFLIKT`).
 - Über den Kanal geht nur die Kennung; der Client lädt mit seinen eigenen Rechten nach. Welches
-  Ereignis welchem Modul gehört, legt `LiveEvent::modul_keys` fest (`crates/lifeline-fachmodule/src/live/mod.rs`).
+  Ereignis welchem Modul gehört, legt `LiveEvent::modul_keys` fest (`crates/lifeline-einsatz/src/live/mod.rs`).
   Ergänzung zu ADR-0003 (Helfer-App, ADR-0101): `LiveEvent::Helfer` trägt kein Modul, sondern
   ist über `LiveEvent::nur_leitung` an die Einsatzverwaltung gebunden. Ohne dieses Kennzeichen der
   Verbindung erreicht es niemanden (fail-closed, `LiveNachricht::fuer_verbindung`,
-  `crates/lifeline-fachmodule/src/live/mod.rs`); die Variante steht im Enum-Wire-Kontrakt wie jede andere.
+  `crates/lifeline-einsatz/src/live/mod.rs`); die Variante steht im Enum-Wire-Kontrakt wie jede andere.
 - Puffer `KANAL_KAPAZITAET` und `REPLAY_KAPAZITAET` je 256, `REPLAY_KARENZ` 10 min
-  (`crates/lifeline-fachmodule/src/live/mod.rs`). Nach einem Abriss liefert `Last-Event-ID` das Verpasste nach; nach einem
+  (`crates/lifeline-einsatz/src/live/mod.rs`). Nach einem Abriss liefert `Last-Event-ID` das Verpasste nach; nach einem
   Überlauf kommt `lagged`, und der Client gleicht alle Keys ab. Je Benutzer höchstens 16 Ströme,
-  Lebensdauer 30 min plus Streuung (`crates/lifeline-fachmodule/src/live/strom.rs`). Beide Ströme senden alle 15 s das
+  Lebensdauer 30 min plus Streuung (`crates/lifeline-einsatz/src/live/strom.rs`). Beide Ströme senden alle 15 s das
   Kontroll-Ereignis `heartbeat` ohne `id:` (`strom::mit_heartbeat`, LLH-1935).
 - Der Client hält **eine** `EventSource` je Einsatz (`frontend/src/live/useEinsatzLiveStream.ts`)
   und verteilt über `EINSATZ_STREAM_EVENTS` (`frontend/src/api/queryKeys.ts`).
@@ -188,7 +188,7 @@ sequenceDiagram
 sequenceDiagram
   participant A as frontend Tab A (InlineAngabe)
   participant BE as lifeline-hub (src/routes/praesenz.rs)
-  participant Hub as LiveHub (crates/lifeline-fachmodule/src/live)
+  participant Hub as LiveHub (crates/lifeline-einsatz/src/live)
   participant B as frontend Tab B (useEinsatzLiveStream)
   B->>BE: GET /api/incidents/{id}/live
   B->>B: onopen leert den Präsenzstand
@@ -199,7 +199,7 @@ sequenceDiagram
   A->>BE: DELETE …/presence beim Schließen (pagehide mit keepalive)
 ```
 
-- Der Stand lebt nur im Speicher (`crates/lifeline-fachmodule/src/live/praesenz.rs`, Ablauf 45 s, Aufräumtakt 5 s) und geht
+- Der Stand lebt nur im Speicher (`crates/lifeline-einsatz/src/live/praesenz.rs`, Ablauf 45 s, Aufräumtakt 5 s) und geht
   am Replay-Ring vorbei als eigener Teilstrom in den Einsatzstrom (`src/routes/live.rs`,
   `routes::support::sse_praesenz_stream`). Entscheidung: ADR-0074.
 - Der Client hält ihn in `frontend/src/live/praesenz.ts`; `InlineAngabe` zeigt „Wird gerade
@@ -314,10 +314,10 @@ sequenceDiagram
 ```
 
 - Konstanten in `crates/lifeline-fachmodule/src/geraet/mod.rs`: `CODE_MINUTEN` = 10, `STANDARD_STUNDEN` = 24,
-  `HOECHSTENS_STUNDEN` = 72; der Code hat 8 Zeichen aus 32 (`crates/lifeline-fachmodule/src/geraet/code.rs`).
-- Die Schranke steht beim Server: `CurrentUser` (`crates/lifeline-fachmodule/src/auth/session.rs`) prüft für eine
+  `HOECHSTENS_STUNDEN` = 72; der Code hat 8 Zeichen aus 32 (`crates/lifeline-einsatz/src/geraet/code.rs`).
+- Die Schranke steht beim Server: `CurrentUser` (`crates/lifeline-einsatz/src/auth/session.rs`) prüft für eine
   Gerätesitzung Methode und Routenmuster gegen die Liste der Funktionsansicht in
-  `crates/lifeline-fachmodule/src/geraet/mod.rs`, was fehlt, ist 403. Stellenbindung: `crates/lifeline-fachmodule/src/geraet/stelle.rs`.
+  `crates/lifeline-fachmodule/src/geraet/mod.rs`, was fehlt, ist 403. Stellenbindung: `crates/lifeline-einsatz/src/geraet/stelle.rs`.
 - Ein unbekannter, abgelaufener oder verbrauchter Code ist einheitlich 401 (eine gesperrte Adresse
   vorher 429); beide Ausgänge stehen in `auth_audit` mit dem Anbieter `geraetecode`
   (`src/routes/geraet.rs`). Regeln:
@@ -359,7 +359,7 @@ sequenceDiagram
 - Eine angebahnte Kopplung ohne erste Meldung verfällt nach 15 Minuten; einen Widerruf der
   meldenden Seite trägt eine letzte Meldung, den der erreichten Seite die Antwort auf die nächste.
 - Neue Unterschriftsschlüssel nimmt E nur mit Gegenzeichnung eines bekannten an
-  (`crates/lifeline-fachmodule/src/auth/unterschrift/repo.rs`, `accept_lieferungen`).
+  (`crates/lifeline-einsatz/src/auth/unterschrift/repo.rs`, `accept_lieferungen`).
 
 **Direktkopplung vor Ort** (LLH-1497,
 [ADR-0029](entscheidungen/ADR-0029-eine-direktkopplung-beglaubigt-das-tls-zertifikat-per-signierter-aussage.md)):
@@ -464,7 +464,7 @@ sequenceDiagram
   Lieferung derselben Anfrage und die Anhang-Stücke, dann wandelt sie ihren Spiegel bei gleichem
   Stand und ohne fehlenden Anhang in einen eigenen Einsatz und quittiert `angenommen`; sonst
   `wartet` mit Grund, fehlende Anhänge sind dann angefordert. Erst `angenommen` merkt den
-  Einsatz der meldenden Seite zum Abräumen vor (`crates/lifeline-fachmodule/src/einsatz/abraeumen.rs`, nach dem Commit).
+  Einsatz der meldenden Seite zum Abräumen vor (`crates/lifeline-einsatz/src/einsatz/abraeumen.rs`, nach dem Commit).
   `geloescht` meldet der Führer für genannte Kennungen nur mit Beleg, wie für Akten ohne Spiegel
   (unten): im Pull in der Antwort, im Push in der nächsten Anfrage, nachdem die erreichte Seite
   die Stände ihrer Spiegel genannt hat (`crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs`, `abgleich.rs`). Der
@@ -603,7 +603,7 @@ sequenceDiagram
 - Ein gescheiterter Abruf antwortet 401 ohne Grund; der Grund (etwa die Uhrabweichung) steht am
   Zugang (`crates/lifeline-fachmodule/src/public_api/zugang.rs`, `ablehnung_festhalten`) und auf der Seite „Anbindungen“.
 - Unbekannte Zugänge und gescheiterte Einlösungen zählen je Quelle im Zähler für Maschinen
-  (`crates/lifeline-fachmodule/src/auth/rate_limit.rs`, `maschine`), nie in der Anmeldesperre; je Zugang drosselt
+  (`crates/lifeline-einsatz/src/auth/rate_limit.rs`, `maschine`), nie in der Anmeldesperre; je Zugang drosselt
   `crates/lifeline-fachmodule/src/public_api/drossel.rs`.
 
 ## 6.6e Einwurf ohne Signatur
@@ -974,12 +974,12 @@ sequenceDiagram
   Live-Ereignis `karte_fremdebene` geht an die Arbeitsplätze.
 - Ein gestörter Abruf setzt nur den Fehlercode an der Ebene; der letzte gute Inhalt bleibt
   (ADR-0102). Ob der Server das eigene Netz abrufen darf, liest er bei jedem Abruf aus dem
-  Org-Schalter `fremdebenen_lan_erlaubt` der eigenen Instanz (`crates/lifeline-fachmodule/src/org/einstellungen.rs`,
+  Org-Schalter `fremdebenen_lan_erlaubt` der eigenen Instanz (`crates/lifeline-einsatz/src/org/einstellungen.rs`,
   ADR-0114), nicht aus der Ebene.
 - Den Abruf stellt der Trait `FremdebeneAbrufer` bereit, Tests setzen einen zählenden ein; die
   URL steht nie in Log oder Fehlertext, nur `ebene_id` und der Fehlercode.
 - Beim Anlegen aus einer URL holt der Server einmal synchron (Antwort 400 mit `grund` bei Fehler,
-  ohne die URL zu nennen); eine Datei läuft durch den Virenscan (`crates/lifeline-fachmodule/src/anhang`) und denselben Parser.
+  ohne die URL zu nennen); eine Datei läuft durch den Virenscan (`crates/lifeline-einsatz/src/anhang`) und denselben Parser.
 
 ## 6.6i Versand an eine Externe Stelle
 
@@ -1233,7 +1233,7 @@ sequenceDiagram
   Führungsakte (`crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs`), Hinweisziele
   (`crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs`), Verwahrung (`crates/lifeline-fachmodule/src/instanz/spiegel/lebensende.rs`), Archiv
   (`crates/lifeline-fachmodule/src/einsatz/archiv.rs`) und das Band der gesperrten Hubs für iOS-Push
-  (`crates/lifeline-fachmodule/src/einsatz/repo.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
+  (`crates/lifeline-einsatz/src/einsatz/repo.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
   aus (`crates/lifeline-fachmodule/src/einsatz/mod.rs`), auch nach dem Widerruf seiner Einladung. Für den Abgleichstakt
   einer Kopplung zählt er nicht als aktiver Einsatz (`crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs`).
 
@@ -1282,9 +1282,9 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant BE as lifeline-hub (Schreibweg, Scheduler)
-  participant N as crates/lifeline-fachmodule/src/benachrichtigung
+  participant N as crates/lifeline-einsatz/src/benachrichtigung
   participant Hub as LiveHub
-  participant WP as crates/lifeline-fachmodule/src/web_push
+  participant WP as crates/lifeline-einsatz/src/web_push
   participant PD as Push-Dienst des Browsers
   participant FE as frontend (Tab offen)
   participant SW as Service Worker (alarm-sw.js)
@@ -1302,20 +1302,20 @@ sequenceDiagram
   end
 ```
 
-- Wer eine Benachrichtigung bekommt, entscheidet allein `melden` (`crates/lifeline-fachmodule/src/benachrichtigung/mod.rs`);
-  den Text bildet der Server erst beim Lesen (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`).
+- Wer eine Benachrichtigung bekommt, entscheidet allein `melden` (`crates/lifeline-einsatz/src/benachrichtigung/mod.rs`);
+  den Text bildet der Server erst beim Lesen (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`).
 - `frontend/src/live/benachrichtigungListener.ts` leitet nur weiter; Ton, Toast und Meldung
   entscheidet `frontend/src/alarm/useBenachrichtigungen.ts`. In der Desktop-App zeigt
   `benachrichtigung_zeigen` die Meldung über das Betriebssystem (`src-tauri/AGENTS.md`).
 - Web Push nur mit `--web-push` (`src/main.rs`): höchstens 8 Versände gleichzeitig, 10 s
   Zeitlimit, der Push-Dienst hält die Nachricht 12 h, Abos nur bei Hosts in `PUSH_DIENSTE`
-  (`crates/lifeline-fachmodule/src/web_push/mod.rs`). Erreicht der Service Worker den Server nicht, zeigt er den Titel der
+  (`crates/lifeline-einsatz/src/web_push/mod.rs`). Erreicht der Service Worker den Server nicht, zeigt er den Titel der
   Stufe (`frontend/public/alarm-sw.js`).
 - Ohne Einsatz meldet nur der Adapter-Lauf (LLH-2026,
   [ADR-0086](entscheidungen/ADR-0086-stoerungen-einer-anbindung-melden-sich-am-ort-adapter-einmal-an-die-admins-der-org.md)):
   `adapter::lauf` setzt in seiner Transaktion den Merker `adapter.gemeldet` und ruft danach
   `melden(Anlass::adapter(…))`; Empfänger, Leserecht und Text stehen in
-  `crates/lifeline-fachmodule/src/benachrichtigung/adapter.rs`, zugestellt wird über den Org-Kanal, nie über den Hub.
+  `crates/lifeline-einsatz/src/benachrichtigung/adapter.rs`, zugestellt wird über den Org-Kanal, nie über den Hub.
 - Specs: [`benachrichtigungen`](../../openspec/specs/benachrichtigungen/spec.md),
   [`web-push`](../../openspec/specs/web-push/spec.md); Betrieb:
   [`docs/betrieb/web-push.md`](../betrieb/web-push.md).
@@ -1328,11 +1328,11 @@ für seine eigenen Empfänger (LLH-1495,
 
 ```mermaid
 sequenceDiagram
-  participant EN as ELW crates/lifeline-fachmodule/src/benachrichtigung
+  participant EN as ELW crates/lifeline-einsatz/src/benachrichtigung
   participant EA as ELW crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs
   participant ET as ELW crates/lifeline-fachmodule/src/instanz/spiegel/takt.rs
   participant H as Hub crates/lifeline-fachmodule/src/instanz/spiegel/abgleich.rs
-  participant HN as Hub crates/lifeline-fachmodule/src/benachrichtigung
+  participant HN as Hub crates/lifeline-einsatz/src/benachrichtigung
   EN->>EA: melden(Anlass): ziele, vormerken (hinweis_ausgang)
   EA->>ET: wecken
   EN->>EN: Zeilen und Live wie immer; Push an alle, die der Hub nicht erreicht
@@ -1524,8 +1524,8 @@ erscheint bei allen Empfängern wieder (LLH-2662, Spec Lebenslinie, Regeln 21 un
 sequenceDiagram
   participant FE as frontend (Tab offen)
   participant BE as Schreibweg am Bezug
-  participant U as crates/lifeline-fachmodule/src/uebernahme
-  participant N as crates/lifeline-fachmodule/src/benachrichtigung
+  participant U as crates/lifeline-einsatz/src/uebernahme
+  participant N as crates/lifeline-einsatz/src/benachrichtigung
   participant S as crates/lifeline-fachmodule/src/erinnerung (Takt, 30 s)
   FE->>N: „Gelesen“: quittiert_at nur an der eigenen Zeile
   FE->>U: „Ich übernehme das“: frist_at = jetzt + 15 min

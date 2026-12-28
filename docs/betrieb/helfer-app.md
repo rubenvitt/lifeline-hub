@@ -44,7 +44,7 @@ Betriebsvereinbarung vorliegt; der Server speichert, wer es wann bestätigt hat.
 orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorher die Vorlage
 `docs/datenschutz/dsfa-vorlage-ortung.md` durcharbeiten. Ausschalten geht ohne Rückfrage und nimmt
 „Auch Personen orten“ mit; die Positionen der Personen laufender Helfer verschwinden dabei von der
-Karte (`crates/lifeline-fachmodule/src/org/einstellungen.rs`, `speichern`).
+Karte (`crates/lifeline-einsatz/src/org/einstellungen.rs`, `speichern`).
 
 ## Heimat, Org-QR und Helfergerät
 
@@ -182,7 +182,7 @@ liest dieselbe Datei.
   je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein
   Gerätekonto ohne Rolle, nie die Person, die das Gerät freigeschaltet hat. Der Name „gesichtet
   von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
-  (`crates/lifeline-fachmodule/src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
+  (`crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
 - **Weiterreichen an das ELW** (LLH-2450, `crates/lifeline-fachmodule/src/helfer/vermittlung/sichtung.rs`, Migration
   `0473_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
   Fähigkeiten `helfer_vermittlung` und `helfer_sichtung` nennt; die Liste zeigt den Einsatz dann
@@ -346,7 +346,7 @@ desselben Servers bestätigt weiter nur die Einsatzverwaltung. Der Review-Einsat
 Hub gespiegelt.
 
 1. Einen Code wählen: acht Zeichen aus dem Alphabet der Einladungscodes (Ziffern und
-   Großbuchstaben ohne `I`, `L`, `O`, `U`; `crates/lifeline-fachmodule/src/geraet/code.rs`), frei gewählt und sonst nirgends
+   Großbuchstaben ohne `I`, `L`, `O`, `U`; `crates/lifeline-einsatz/src/geraet/code.rs`), frei gewählt und sonst nirgends
    benutzt.
 2. Am Testserver `LIFELINE_REVIEW_ZUGANG_CODE=<Code>` setzen und neu starten. Der Server meldet
    beim Start „Review-Zugang aktiv“ und legt Einsatz, Einheit und Einladung an; er braucht dafür

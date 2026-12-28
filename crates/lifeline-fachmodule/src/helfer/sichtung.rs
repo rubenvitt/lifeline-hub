@@ -67,7 +67,7 @@ pub struct SichtungEingabe {
     /// Uhrzeit des Handys (ISO-8601).
     pub at: String,
     /// Geführte Vorsichtung (LLH-2449): Kennung des Verfahrens in seiner Fassung, z. B.
-    /// `prior-2018` (`crates/lifeline-fachmodule/src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
+    /// `prior-2018` (`crates/lifeline-einsatz/src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
     /// Schritt, an dem die Checkliste endete, oder `sonst`; nur mit `method`.

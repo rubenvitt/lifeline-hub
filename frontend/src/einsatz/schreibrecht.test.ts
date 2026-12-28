@@ -157,11 +157,11 @@ describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
     expect(isEinsatzGesperrt(el)).toBe(true);
   });
 
-  it('spiegelt die Schlüssel des Backend-Katalogs (`crates/lifeline-fachmodule/src/einsatz/recht.rs`)', () => {
+  it('spiegelt die Schlüssel des Backend-Katalogs (`crates/lifeline-einsatz/src/einsatz/recht.rs`)', () => {
     const quelle = readFileSync(
       join(
         dirname(fileURLToPath(import.meta.url)),
-        '../../../crates/lifeline-fachmodule/src/einsatz/recht.rs',
+        '../../../crates/lifeline-einsatz/src/einsatz/recht.rs',
       ),
       'utf8',
     );
@@ -742,7 +742,7 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
     const quelle = readFileSync(
       join(
         dirname(fileURLToPath(import.meta.url)),
-        '../../../crates/lifeline-fachmodule/src/einsatz/berechtigung.rs',
+        '../../../crates/lifeline-einsatz/src/einsatz/berechtigung.rs',
       ),
       'utf8',
     );

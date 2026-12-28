@@ -5,4 +5,5 @@
 # Wächter der Liste: `lifeline_kern::quellwurzeln` (Unit-Test `liste_deckt_die_fassade`).
 src
 crates/lifeline-kern/src
+crates/lifeline-einsatz/src
 crates/lifeline-fachmodule/src

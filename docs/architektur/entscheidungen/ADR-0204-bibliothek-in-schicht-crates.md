@@ -5,6 +5,7 @@ status: akzeptiert
 datum: 2026-12-27
 gilt_fuer:
   - crates/lifeline-kern/**
+  - crates/lifeline-einsatz/**
   - crates/lifeline-fachmodule/**
   - src/lib.rs
   - quellwurzeln.txt
@@ -25,6 +26,15 @@ herleitung:
   `crate::db`, `lifeline_hub::error` usw. gültig bleiben.
 - MUST: Jede Quellwurzel steht in `quellwurzeln.txt`. Wächter und Skripte, die den Quelltext
   durchsuchen, lesen die Liste (`lifeline_kern::quellwurzeln`, `scripts/lib/quellwurzeln.sh`).
+- MUST: Ein Fach-Crate kennt nur die Crates darunter (Kern < Fach A `lifeline-einsatz` <
+  Fachmodule). Braucht ein Modul unten einen Baustein von oben, zieht der Baustein nach unten;
+  braucht ein Ablauf unten ein Modul oben, zieht der Ablauf nach oben. Die Crates darüber geben
+  ein Modul von unten per `pub use lifeline_<name>::{…}` unter altem Namen weiter.
+- MUST: Liegt ein Modul geteilt in zwei Crates, steht unten der Teil, den die Module dort
+  brauchen (Kopf „Teil von `<pfad>` in Fach A“), oben das Modul, das ihn per
+  `pub use lifeline_einsatz::<pfad>::*` weitergibt und ergänzt. Pfade bleiben so gleich.
+- MUST: Ein Test zieht mit dem Ablauf, den er prüft: Ein Unit-Test unten, der ein Modul oben
+  braucht, wandert ins obere Crate.
 - MUST: Testhilfen eines Crates stehen hinter `cfg(any(test, feature = "testhilfen"))`; das
   Feature schaltet nur eine Dev-Abhängigkeit ein.
 
@@ -38,7 +48,12 @@ verlange '^crates/lifeline-kern/src$' 'quellwurzeln.txt'
 verlange '^testhilfen = \[\]' 'crates/lifeline-kern/Cargo.toml'
 verlange '^pub use lifeline_fachmodule::\{' 'src/lib.rs'
 verlange '^crates/lifeline-fachmodule/src$' 'quellwurzeln.txt'
-verlange '^testhilfen = \[\]' 'crates/lifeline-fachmodule/Cargo.toml'
+verlange '^testhilfen = \[' 'crates/lifeline-fachmodule/Cargo.toml'
+verlange '^pub use lifeline_einsatz::\{' 'crates/lifeline-fachmodule/src/lib.rs'
+verlange '^crates/lifeline-einsatz/src$' 'quellwurzeln.txt'
+verlange '^testhilfen = \[\]' 'crates/lifeline-einsatz/Cargo.toml'
+verbiete 'lifeline_(fachmodule|hub)::' 'crates/lifeline-einsatz/src/**/*.rs'
+verbiete 'crate::(routes|app|instanz|stab|karte|uhs::repo)::' 'crates/lifeline-einsatz/src/**/*.rs'
 ```
 
 ## Kontext
@@ -46,7 +61,9 @@ verlange '^testhilfen = \[\]' 'crates/lifeline-fachmodule/Cargo.toml'
 Der Bau der Unit-Tests einer Bibliothek von über 500 000 Zeilen brauchte je rustc bis 16 GB und
 wuchs um etwa 2,5 GB im Monat (LLH-2692). Ein rustc baut ein Crate; nur ein Schnitt in Crates
 senkt die Spitze. 110 von 122 Modulen hängen in einem Zyklus, also wird in Schichten geschnitten:
-erst der Kern, dann Web von Fach, dann Fach in drei Crates.
+erst der Kern, dann Web von Fach, dann Fach in drei Crates. Fach A (`crates/lifeline-einsatz`,
+LLH-2699) trägt den Einsatz und was ihn hält: Konten, ETB, Personen, Kräfte, Live-Kanal und
+Benachrichtigung; Kopplung, Lage, Karte und die übrigen Fachmodule bleiben vorerst darüber.
 
 ## Konsequenzen
 

@@ -46,9 +46,7 @@ use std::path::Path;
 /// So viele Tage bleibt ein eingespielter Einsatz.
 pub const AUFBEWAHRUNG_TAGE: i64 = 7;
 
-/// Name der Gegenstelle eines eingespielten Einsatzes (Band, Löschprotokoll).
-pub const GEGENSTELLE: &str = "Archiv";
-
+pub use super::{migrieren, GEGENSTELLE};
 /// So lange darf das Schreiben der Inhalte nach der Übernahme dauern; bricht der Befehl ab, ist
 /// der halbe Einsatz danach zum Abräumen fällig.
 pub const FERTIG_MINUTEN: i64 = 60;
@@ -491,38 +489,6 @@ async fn einspielen_aus(
     })
 }
 
-/// Bringt eine entschlüsselte Archivdatei auf den Stand dieser Version (auch für das
-/// Löschersuchen im Archiv, LLH-1712). Eine Datei, die kein Archivblock ist, und ein Block einer
-/// neueren Version sind 400.
-pub(super) async fn migrieren(archiv: &SqlitePool) -> Result<(), AppError> {
-    let kein_block =
-        || AppError::Validation("Die Datei ist kein Archivblock eines Einsatzes.".into());
-    // Eine Datei, die keine SQLite-Datenbank ist, scheitert schon hier, eine beschädigte an der
-    // Prüfung der Seiten (LLH-2186).
-    let pruefung: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
-        .fetch_all(archiv)
-        .await
-        .map_err(|_| kein_block())?;
-    if pruefung != ["ok"] {
-        return Err(kein_block());
-    }
-    let tabellen: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
-    )
-    .fetch_one(archiv)
-    .await
-    .map_err(|_| kein_block())?;
-    if tabellen == 0 {
-        return Err(kein_block());
-    }
-    crate::db::migrate(archiv).await.map_err(|e| {
-        AppError::Validation(format!(
-            "Archivblock: Migration auf diese Version gescheitert ({e}). Stammt er von einer \
-             neueren Version, mit dieser einspielen."
-        ))
-    })
-}
-
 /// Bereitet die Zwischendatei als liefernde Seite vor: neue Kennung, Herkunft der Stammdaten, die
 /// es hier gibt, und das Log aus dem Grundstock.
 async fn vorbereiten(
@@ -740,7 +706,7 @@ async fn uebernehmen_tx(
             .await?;
     }
     // Platzhalter werden wie Stellvertreter nie Mitglied (`spiegel::OHNE_STELLVERTRETER`).
-    crate::instanz::spiegel::loeschen_unter_merker(
+    crate::einsatz::spiegel_bausteine::loeschen_unter_merker(
         conn,
         "DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ?1 \
          AND benutzer_id IN (SELECT benutzer_id FROM archiv_konto WHERE einsatz_id = ?1)",

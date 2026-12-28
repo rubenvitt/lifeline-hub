@@ -16,9 +16,9 @@ import { INHALT_FRIST_MS, ladeMeldungInhalt, wortlautAnfang } from './meldungInh
  * Eingangsband und Verlauf (unter „Neu“) über den Text des Servers hinaus nennen.
  *
  * Titel und Freitexte sind Scrub-Werte: der Server nennt sie weder im Live-Ereignis noch im Text
- * der Benachrichtigung (`crates/lifeline-fachmodule/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
+ * der Benachrichtigung (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
  * über die Abrufe, die er ohnehin hat. Der Empfänger darf das Modul des Bezugs lesen
- * (`crates/lifeline-fachmodule/src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
+ * (`crates/lifeline-einsatz/src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
  * dem Key einer Seite liegt, teilt er ihren Cache.
  *
  * | Art | Abruf | zeigt |

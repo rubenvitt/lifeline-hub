@@ -830,4 +830,40 @@ mod tests {
         .await
         .unwrap();
     }
+
+    /// Wächter (LLH-2183): jede verteilte Spalte der Org-Einstellungen hat einen Prüfer. Eine neue
+    /// Spalte hier ohne Eintrag in `org::einstellungen::is_gueltiger_verteilter_wert` fällt auf;
+    /// die Übernahme verwürfe sonst jeden ihrer Werte (früher an `org::einstellungen`, LLH-2699).
+    #[test]
+    fn jede_verteilte_spalte_hat_einen_pruefer() {
+        use serde_json::json;
+        let beispiel = |spalte: &str| match spalte {
+            "zeitzone" => json!("Europe/Berlin"),
+            "zeitdarstellung" => json!("taktisch"),
+            "einheiten" => json!("metrisch"),
+            "koordinatenformat" => json!("mgrs"),
+            "pzc_liste" => json!("by-2023-12"),
+            "vorsichtung_verfahren" => json!("prior-2018"),
+            "retention_dauer_tage" | "nachbereitung_tage" => json!(30),
+            "skelett_dauer_tage" => json!(3650),
+            "etb_nummer_praefix"
+            | "meldung_nummer_praefix"
+            | "auftrag_nummer_praefix"
+            | "einsatz_nummer_praefix" => json!("EB-"),
+            "meldung_bestaetigung_frist_min"
+            | "auftrag_quittierung_frist_min"
+            | "rueckmeldung_frist_min"
+            | "br_wartezeit_schwelle_min" => json!(30),
+            "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" => json!(1),
+            "ortung_bestaetigt_at" => json!("2026-11-30 10:00:00"),
+            andere => panic!("Spalte {andere} ohne Beispiel im Wächter"),
+        };
+        let b = beschreibung(crate::instanz::stammdaten::StammdatenArt::OrgEinstellungen);
+        for s in b.spalten {
+            assert!(
+                crate::org::einstellungen::is_gueltiger_verteilter_wert(s, &beispiel(s)),
+                "{s} hat keinen Prüfer"
+            );
+        }
+    }
 }

@@ -6,7 +6,7 @@ datum: 2026-12-06
 gilt_fuer:
   - frontend/src/offline/**
   - src/routes/erinnerung.rs
-  - crates/lifeline-fachmodule/src/erinnerung/repo.rs
+  - crates/lifeline-einsatz/src/erinnerung/repo.rs
   - crates/lifeline-fachmodule/src/abloesung/repo/ruecknahme.rs
 herleitung:
   - docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md
@@ -35,7 +35,7 @@ herleitung:
 
 ```sh
 # Exit 0, solange die Regeln gelten (Hilfen und Grenzen: docs/architektur/AGENTS.md).
-verlange 'wieder_geoeffnet_at' 'crates/lifeline-fachmodule/src/erinnerung/repo.rs'
+verlange 'wieder_geoeffnet_at' 'crates/lifeline-einsatz/src/erinnerung/repo.rs'
 verlange "art: 'erinnerung_abschluss'" 'frontend/src/offline/queue.ts'
 verlange 'fn vorgemerkt_anderer_abschluss_lehnt_ab' 'tests/erinnerung.rs'
 ```

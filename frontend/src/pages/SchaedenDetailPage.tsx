@@ -101,7 +101,7 @@ const STORNIEREN: Kopfaktion = {
 
 /**
  * Was der Kopf je Status anbietet: genau eine Primäraktion, der Rest ins Menü. Spiegel von
- * `darf_uebergehen` (`crates/lifeline-fachmodule/src/schaden/mod.rs`): offen → übergeben oder direkt abgeschlossen,
+ * `darf_uebergehen` (`crates/lifeline-einsatz/src/schaden/mod.rs`): offen → übergeben oder direkt abgeschlossen,
  * übergeben → abgeschlossen, abgeschlossen ist endgültig. Was ein Status nie erlaubt, entfällt,
  * statt gesperrt dazustehen; Stornieren geht in jedem Status.
  */

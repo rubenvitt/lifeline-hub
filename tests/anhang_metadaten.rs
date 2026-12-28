@@ -3,7 +3,7 @@
 //! ausgeliefert; das Original bleibt gespeichert und ist nur für Einsatzleitung und System-Admin
 //! der Einsatz-Org abrufbar, jeweils mit ETB-Vermerk. Dazu der Guard, dass nur `routes/support.rs` Anhang-Bytes ausliefert.
 //!
-//! Die Bereinigung je Format prüfen die Unit-Tests in `crates/lifeline-fachmodule/src/anhang/metadaten/`; hier steht, dass
+//! Die Bereinigung je Format prüfen die Unit-Tests in `crates/lifeline-einsatz/src/anhang/metadaten/`; hier steht, dass
 //! die Routen sie anwenden.
 
 use axum::body::{to_bytes, Body};
@@ -688,12 +688,14 @@ fn rs_dateien(verzeichnis: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) 
 }
 
 /// Erlaubte Stellen für `laden_bytes`: die Definition samt Tests (`anhang/repo.rs`), der eine
-/// Aufrufer (`routen_support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo.
+/// Aufrufer (`routen_support.rs`) und das gleichnamige, fremde `karte_hintergrundbild`-Repo
+/// (geteilt: Lesen in Fach A, `laden_bytes` darüber).
 fn verbotene_aufrufer(wurzel: &std::path::Path) -> Vec<String> {
     let erlaubt = [
-        "crates/lifeline-fachmodule/src/anhang/repo.rs",
+        "crates/lifeline-einsatz/src/anhang/repo.rs",
         "crates/lifeline-fachmodule/src/routen_support.rs",
         "crates/lifeline-fachmodule/src/karte_hintergrundbild/repo.rs",
+        "crates/lifeline-einsatz/src/karte_hintergrundbild/repo.rs",
         "src/routes/karte_hintergrundbild.rs",
     ];
     let mut dateien = Vec::new();

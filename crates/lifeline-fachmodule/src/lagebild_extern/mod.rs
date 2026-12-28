@@ -15,6 +15,9 @@
 //!   Sammelzeile; ein Link trägt höchstens [`ABRUFE_JE_MINUTE`] Abrufe je Minute ([`drossel`]).
 //! - Freigabe und Protokoll gelten nur an dieser Instanz und werden nicht gespiegelt (D8).
 
+// Teil in Fach A (LLH-2699, ADR-0204).
+pub use lifeline_einsatz::lagebild_extern::*;
+
 use crate::app_zustand::AppState;
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;
@@ -281,29 +284,6 @@ pub async fn widerrufen_tx(
     .rows_affected()
         == 1;
     Ok(wirkung.then_some(empfaenger))
-}
-
-/// Widerruft jede Freigabe des Einsatzes, die noch wirken könnte (nicht widerrufen, nicht
-/// abgelaufen), und liefert ihre Empfänger. Wiederöffnen und Spiegel rufen das (LLH-2197, GER-04):
-/// der Abschluss beendet einen Link nur über den Status, und mit dem Rückweg nach `aktiv` lebte er
-/// sonst wieder auf (Anwenderdoku `lagebild-extern`, „Gültigkeit“; wie die Gerätekopplung, Spec
-/// `einsatz-abschluss`, „Kopplung bleibt beendet“). `von` fehlt am Spiegel, wo der Abgleich
-/// widerruft.
-pub async fn widerrufe_offene_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    von: Option<i64>,
-) -> Result<Vec<String>, AppError> {
-    Ok(sqlx::query_scalar(
-        "UPDATE lagebild_freigabe SET widerrufen_at = datetime('now'), widerrufen_von = ? \
-         WHERE einsatz_id = ? AND widerrufen_at IS NULL \
-           AND (gueltig_bis IS NULL OR gueltig_bis > datetime('now')) \
-         RETURNING empfaenger",
-    )
-    .bind(von)
-    .bind(einsatz_id)
-    .fetch_all(&mut *conn)
-    .await?)
 }
 
 /// Vermerkt einen Abruf im Protokoll (design.md D6): die erste einer Öffnung legt die Zeile an,

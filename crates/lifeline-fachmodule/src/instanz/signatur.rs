@@ -61,8 +61,7 @@ pub const SCHEMA: &str = INSTANZ.schema;
 pub const ANTWORT_KOPF: &str = INSTANZ.antwort_kopf;
 /// Höchste Lebensdauer eines Tokens.
 pub const LEBENSDAUER_S: i64 = 60;
-/// Erlaubte Abweichung der Uhren beider Seiten.
-pub const UHR_TOLERANZ_S: i64 = 300;
+pub use crate::einsatz::spiegel_bausteine::UHR_TOLERANZ_S;
 
 /// Kopf eines Tokens.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

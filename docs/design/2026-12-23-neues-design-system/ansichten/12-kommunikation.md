@@ -69,9 +69,9 @@ Im Kopf unter „Kommunikation“: Meldungen, Chat, Informationstelefon, Fernmel
 
 | Stand | Haupttaste | Wirkung |
 | --- | --- | --- |
-| Bestätigung verlangt, offen | Empfang bestätigen | hält Person und Zeit fest, gilt als gelesen (`crates/lifeline-fachmodule/src/meldung/repo.rs:938`) |
+| Bestätigung verlangt, offen | Empfang bestätigen | hält Person und Zeit fest, gilt als gelesen (`crates/lifeline-einsatz/src/meldung/repo.rs:938`) |
 | neu | Gelesen, nächste | setzt „gelesen“ und zeigt die nächste neue |
-| gelesen | Ich übernehme das | „in Arbeit“ und Bearbeiter in einem Griff; wer zuerst drückt, hat sie, der Zweite liest „S2 hat 2204 übernommen“ (heute gewinnt der Letzte, `crates/lifeline-fachmodule/src/meldung/repo.rs:920-926`) |
+| gelesen | Ich übernehme das | „in Arbeit“ und Bearbeiter in einem Griff; wer zuerst drückt, hat sie, der Zweite liest „S2 hat 2204 übernommen“ (heute gewinnt der Letzte, `crates/lifeline-einsatz/src/meldung/repo.rs:920-926`) |
 | in Arbeit, bei mir | Erledigt | Zeile wandert nach „Erledigt“ |
 | in Arbeit, bei anderen | keine helle Taste | „S2 bearbeitet das seit 2151“, [Von S2 übernehmen] |
 

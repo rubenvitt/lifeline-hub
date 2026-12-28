@@ -279,7 +279,7 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   `docs/superpowers/specs/2026-11-24-sco62ku3-pass-liste-design.md`): die Betroffenen für die
   Personenauskunftsstelle, als CSV (`…/persons/export?profile=pass`) und als Druckansicht
   (`pages/PassListeDruckPage.tsx`, `…/persons/print?profile=pass`). Spalten, Reihenfolge und die
-  Ableitung der Art der Betroffenheit stehen nur im Server (`crates/lifeline-fachmodule/src/person/pass.rs`), er liefert je
+  Ableitung der Art der Betroffenheit stehen nur im Server (`crates/lifeline-einsatz/src/person/pass.rs`), er liefert je
   Spalte fertigen Text; der Client zeigt ihn an und ordnet nichts zu (`personen/passListe.ts`
   trägt nur Kopfwörter und den Wortlaut der Zweckbindung). Nur die Einsatzleitung, serverseitig
   geprüft. EIN Kopf-Eintrag „PASS-Liste“ (Entscheidung 25.11.2026, der Kopf war voll); sein

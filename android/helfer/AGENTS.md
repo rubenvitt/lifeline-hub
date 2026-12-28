@@ -78,7 +78,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   keine Änderung für die Frist. Seiten zeigen `geltendeKategorie` (jüngere Hub-Sichtung gewinnt,
   mit Marke „Hub“), stornierte Patienten durchgestrichen und ohne Zählung; Nachsichten nur, wenn
   `nimmtSichtung`.
-- **Geführte Vorsichtung** (LLH-2449; wie iOS): Verfahren aus `crates/lifeline-fachmodule/src/helfer/vorsichtung.json`, im
+- **Geführte Vorsichtung** (LLH-2449; wie iOS): Verfahren aus `crates/lifeline-einsatz/src/helfer/vorsichtung.json`, im
   Kern erzeugt (`Vorsichtungsverfahren.kt`, `scripts/vorsichtung-nativ.mjs`, nie von Hand ändern).
   Gang, Vorschlag und Einstellung entscheidet der Kern (`Vorsichtung.kt`, Fälle
   `helfer-vorsichtung.json`); `SichtungsModell` führt nur aus, die Seiten stehen in

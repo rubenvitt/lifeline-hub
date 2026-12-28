@@ -42,43 +42,14 @@ wire_enum! {
     try_from = |s| format!("Ungültige Stellenart: {s}");
 }
 
-wire_enum! {
-    /// Mittel einer Verbindung. Wire == `as_str()`.
-    ///
-    /// Seit LLH-1134 auch die Verbindungen an Abschnitt, Einheit und Führungsstelle
-    /// (`einsatz::verbindungen`). Funk steht im Funkplan; eine ISSI oder Einzelrufnummer ist
-    /// `sonstiges` mit Hinweis.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-    pub enum Verbindungsmittel {
-        Festnetz => "festnetz",
-        Mobil => "mobil",
-        Fax => "fax",
-        Email => "email",
-        Messenger => "messenger",
-        Melder => "melder",
-        Sonstiges => "sonstiges",
-    }
-    try_from = |s| format!("Ungültiges Verbindungsmittel: {s}");
-}
-
 impl Stellenart {
     pub fn ist_extern(&self) -> bool {
         *self != Stellenart::Funktion
     }
 }
 
-/// Höchstlänge von Bezeichnung, Wert und Hinweis (Zeichen, nach dem Trimmen).
-pub const TEXT_MAX: usize = 200;
-
-/// Eine Verbindung einer Stelle.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct KommunikationsVerbindung {
-    pub id: i64,
-    pub mittel: Verbindungsmittel,
-    pub wert: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hinweis: Option<String>,
-}
+// In Fach A (LLH-2699, ADR-0204): Verbindungen an Abschnitt, Einheit und Führungsstelle.
+pub use crate::einsatz::verbindungen::{KommunikationsVerbindung, Verbindungsmittel, TEXT_MAX};
 
 /// Eine gepflegte Stelle samt ihren Verbindungen.
 ///

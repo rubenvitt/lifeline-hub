@@ -7,12 +7,13 @@ description = "Fachmodule der Bibliothek zwischen Kern und Web (LLH-2692, ADR-02
 license-file = "../../LICENSE"
 publish = false
 
-# Mittlere Schicht der Bibliothek (ADR-0204): alles zwischen `lifeline-kern` und dem Web-Teil
-# (`routes`, `app`, `public_api` …), der im Paket `lifeline-hub` bleibt. Das Paket gibt jedes
-# Modul unter seinem alten Namen weiter (`pub use`). Abhängigkeiten wie im Hub; warum es sie
-# gibt, steht dort (`Cargo.toml` der Wurzel). Nicht gebrauchte räumt LLH-2701 ab.
+# Mittlere Schicht der Bibliothek (ADR-0204): alles zwischen `lifeline-einsatz` (Fach A) und dem
+# Web-Teil (`routes`, `app` …), der im Paket `lifeline-hub` bleibt. Das Paket gibt jedes Modul
+# unter seinem alten Namen weiter (`pub use`), auch die aus Fach A. Abhängigkeiten wie im Hub;
+# warum es sie gibt, steht dort (`Cargo.toml` der Wurzel). Nicht gebrauchte räumt LLH-2701 ab.
 [dependencies]
 lifeline-kern = { path = "../lifeline-kern" }
+lifeline-einsatz = { path = "../lifeline-einsatz" }
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "sqlite-deserialize"] }
@@ -104,6 +105,7 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 
 [dev-dependencies]
 lifeline-kern = { path = "../lifeline-kern", features = ["testhilfen"] }
+lifeline-einsatz = { path = "../lifeline-einsatz", features = ["testhilfen"] }
 webauthn-rs = { version = "0.6", features = ["danger-credential-internals"] }
 webauthn-rs-core = "=0.6.3"
 http-body-util = "0.1"
@@ -115,8 +117,8 @@ matrix-sdk-test = "=0.20.1"
 
 [features]
 # Echter clamd-Upload-Scan (`anhang`); der Hub schaltet es per Vorgabe ein.
-clamav = ["dep:clamav-client"]
+clamav = ["dep:clamav-client", "lifeline-einsatz/clamav"]
 # Dev-only: Seed-Testdaten. Niemals im Release-Build aktivieren.
-dev-seeds = []
+dev-seeds = ["lifeline-einsatz/dev-seeds"]
 # Testhilfen für die Unit-Tests der Crates darüber (ADR-0204). Nur als Dev-Abhängigkeit.
-testhilfen = []
+testhilfen = ["lifeline-einsatz/testhilfen"]

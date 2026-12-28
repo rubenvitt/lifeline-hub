@@ -32,7 +32,7 @@ use std::fs;
 const DEFERRED_MODULE: &[&str] = &[];
 
 /// Extractor-Typen, die ein Gate strukturell erzwingen (LFH-230). Sie entscheiden seit LLH-2282
-/// über Einzelrechte (`crates/lifeline-fachmodule/src/einsatz/recht.rs`), nie über den Rollennamen. Neue Variante
+/// über Einzelrechte (`crates/lifeline-einsatz/src/einsatz/recht.rs`), nie über den Rollennamen. Neue Variante
 /// (z. B. `EinsatzEinsatzleitung`) beim Einführen hier ergänzen.
 const SANKTIONIERTE_GATES: &[&str] = &[
     "EinsatzLesezugriff",
@@ -143,7 +143,7 @@ const ERFASSUNGS_HANDLER: &[(&str, &str)] = &[
 /// Die Gate-Typen des Erfassens; nur an [`ERFASSUNGS_HANDLER`].
 const ERFASSUNGS_GATES: &[&str] = &["EinsatzErfassungszugriff", "EinsatzErfassungsfreigabe"];
 
-/// Die Recht-Marker (`RechtMarker`) aus `crates/lifeline-fachmodule/src/einsatz/recht.rs` (LLH-2282, Entwurf §5): der erste
+/// Die Recht-Marker (`RechtMarker`) aus `crates/lifeline-einsatz/src/einsatz/recht.rs` (LLH-2282, Entwurf §5): der erste
 /// Typparameter von `EinsatzLeitungszugriff<R, M>` muss einer dieser Namen sein, der zweite ist der
 /// Modul-Marker (ohne ihn `OhneModul`).
 const RECHT_MARKER: &[(&str, EinsatzRecht)] = lifeline_hub::einsatz::recht::RECHT_MARKER;
@@ -871,8 +871,8 @@ fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
 /// LLH-2282: Ein Querweg, der in einem anderen Modul schreibt oder erfasst, verlangt dort das
 /// Recht seines Wegs (`fordere_schreibzugriff`, `fordere_erfassungszugriff`,
 /// `fordere_zielmodul_schreiben`, `fordere_zielmodul_erfassen`). Die Aufrufe, die nur die
-/// Freigabe prüfen, stehen außerhalb von `crates/lifeline-fachmodule/src/einsatz/kontext.rs` (dort bauen sie die Gates)
-/// und `crates/lifeline-fachmodule/src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
+/// Freigabe prüfen, stehen außerhalb von `crates/lifeline-einsatz/src/einsatz/kontext.rs` (dort bauen sie die Gates)
+/// und `crates/lifeline-einsatz/src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
 /// darüber. Ein neuer Aufruf ohne den Kommentar bricht den Test: erst entscheiden, ob der Weg
 /// liest, erfasst oder schreibt.
 #[test]
@@ -884,8 +884,8 @@ fn freigabe_ohne_recht_nur_auf_lesewegen() {
     let mut ohne = Vec::new();
     for pfad in pfade {
         let rel = pfad.to_string_lossy().replace('\\', "/");
-        if rel == "crates/lifeline-fachmodule/src/einsatz/kontext.rs"
-            || rel == "crates/lifeline-fachmodule/src/einsatz/berechtigung.rs"
+        if rel == "crates/lifeline-einsatz/src/einsatz/kontext.rs"
+            || rel == "crates/lifeline-einsatz/src/einsatz/berechtigung.rs"
         {
             continue;
         }

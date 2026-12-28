@@ -269,7 +269,7 @@ export default function UeberblickPage() {
     queryFn: () => ladeEinsatz(einsatzId),
   });
   // Modulgrenze (LFH-669, Dateikopf): die Freigaben vor den Listen, jede gebundene Liste mit
-  // `enabled` an ihrem Modul (Keys nach `PFAD_KEY` in `crates/lifeline-fachmodule/src/einsatz/modul.rs`).
+  // `enabled` an ihrem Modul (Keys nach `PFAD_KEY` in `crates/lifeline-einsatz/src/einsatz/modul.rs`).
   const freigabenQ = useQuery({
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),

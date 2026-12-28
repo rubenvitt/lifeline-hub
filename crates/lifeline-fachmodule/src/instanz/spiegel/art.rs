@@ -11,153 +11,10 @@
 //! anlegt oder neu baut, legt ihre Trigger in derselben Migration an (`src/AGENTS.md`,
 //! Instanzkopplung).
 
-use super::SpiegelKategorie as K;
-use crate::einsatz::schwaerzung_registry::{self as registry, Scoping};
+use crate::einsatz::schwaerzung_registry::Scoping;
 use sqlx::SqliteConnection;
 
-/// Eine gespiegelte Tabelle.
-#[derive(Debug, Clone, Copy)]
-pub struct Gespiegelt {
-    pub tabelle: &'static str,
-    pub kategorie: K,
-}
-
-const fn g(tabelle: &'static str, kategorie: K) -> Gespiegelt {
-    Gespiegelt { tabelle, kategorie }
-}
-
-/// Die gespiegelten Tabellen (D3). Reihenfolge ohne Bedeutung; die Übernahme ordnet selbst.
-pub const GESPIEGELT: &[Gespiegelt] = &[
-    // Führung
-    g("einsatz", K::Fuehrung),
-    g("einsatz_mitgliedschaft", K::Fuehrung),
-    g("einsatz_einstellungen", K::Fuehrung),
-    g("einsatz_modul_override", K::Fuehrung),
-    g("einsatz_fuehrungsstelle", K::Fuehrung),
-    g("einsatz_fuehrungsstelle_sprechgruppe", K::Fuehrung),
-    g("einsatz_fuehrungsstelle_fahrzeug", K::Fuehrung),
-    g("einsatz_feld_vermerk", K::Fuehrung),
-    g("einsatz_lagebesprechung", K::Fuehrung),
-    g("einsatz_lagekennzahl_wahl", K::Fuehrung),
-    g("einsatzabschnitt", K::Fuehrung),
-    g("einsatzabschnitt_sprechgruppe", K::Fuehrung),
-    g("erinnerung", K::Fuehrung),
-    g("programmpunkt", K::Fuehrung),
-    g("benachrichtigung_vorgabe", K::Fuehrung),
-    g("uebernahme", K::Fuehrung),
-    // ETB
-    g("etb_eintrag", K::Etb),
-    g("etb_eintrag_einheit", K::Etb),
-    // Lage
-    g("lage_zone", K::Lage),
-    g("gefahrengebiet", K::Lage),
-    g("gefahr_bewertung", K::Lage),
-    g("freies_zeichen", K::Lage),
-    g("karte_hintergrundbild", K::Lage),
-    g("karte_fremdebene", K::Lage),
-    g("karten_ansicht", K::Lage),
-    g("lage_snapshot", K::Lage),
-    g("einsatz_pegel", K::Lage),
-    g("einsatz_wetterwarnung", K::Lage),
-    g("einsatz_schaden", K::Lage),
-    g("einsatz_tier", K::Lage),
-    // Kräfte
-    g("einsatz_einheit", K::Kraefte),
-    g("einsatz_einheit_letzte_besetzung", K::Kraefte),
-    g("einsatz_einheit_sprechgruppe", K::Kraefte),
-    g("einsatz_fahrzeug", K::Kraefte),
-    g("einsatz_material", K::Kraefte),
-    g("einsatz_material_bewegung", K::Kraefte),
-    g("einsatz_personal", K::Kraefte),
-    g("einsatz_abloesung", K::Kraefte),
-    g("einsatz_abloesung_abloeser", K::Kraefte),
-    g("einsatz_abloesung_br_buchung", K::Kraefte),
-    g("einsatz_abloesung_besatzung", K::Kraefte),
-    g("einsatz_abloesung_besatzung_plan", K::Kraefte),
-    g("einsatz_abloesung_planung_vorher", K::Kraefte),
-    g("einsatz_plan_helfer", K::Kraefte),
-    g("einsatz_planschicht", K::Kraefte),
-    g("einsatz_planschicht_person", K::Kraefte),
-    g("einsatz_plan_wechsel", K::Kraefte),
-    g("einsatz_plan_wechsel_person", K::Kraefte),
-    g("einsatz_schichtmodell", K::Kraefte),
-    g("einsatz_kraft_zeitachse", K::Kraefte),
-    g("bereitstellungsraum", K::Kraefte),
-    g("br_belegung", K::Kraefte),
-    // Personen (Art. 9)
-    g("einsatz_person", K::Personen),
-    g("person_anlass", K::Personen),
-    g("person_transport", K::Personen),
-    g("person_sichtung", K::Personen),
-    g("person_massnahme", K::Personen),
-    g("person_verletzung", K::Personen),
-    g("person_verlaufsnotiz", K::Personen),
-    g("person_verbleib", K::Personen),
-    g("person_uhs_belegung", K::Personen),
-    g("person_abgleich", K::Personen),
-    g("uhs", K::Personen),
-    g("uhs_platz", K::Personen),
-    // Betreuung
-    g("evakuierungsbezirk", K::Betreuung),
-    g("evakuierung_stand", K::Betreuung),
-    g("haushalt", K::Betreuung),
-    g("betreuungsstelle", K::Betreuung),
-    g("betreuungsstelle_belegung", K::Betreuung),
-    g("verpflegung_zeitfenster", K::Betreuung),
-    g("verpflegungsstelle", K::Betreuung),
-    g("verpflegung_zeitfenster_stelle", K::Betreuung),
-    g("verpflegung_ausgabe", K::Betreuung),
-    g("einsatz_unterkunft_richtwert", K::Betreuung),
-    // Kommunikation und Fernmeldewesen
-    g("meldung", K::Kommunikation),
-    g("auftrag", K::Kommunikation),
-    g("auftrag_empfaenger", K::Kommunikation),
-    g("befehl", K::Kommunikation),
-    g("befehl_verteiler", K::Kommunikation),
-    g("lagebericht", K::Kommunikation),
-    g("lagebericht_verteiler", K::Kommunikation),
-    g("nachforderung", K::Kommunikation),
-    g("infotelefon_anruf", K::Kommunikation),
-    g("infotelefon_anruf_fassung", K::Kommunikation),
-    g("chat_kanal", K::Kommunikation),
-    g("chat_nachricht", K::Kommunikation),
-    g("chat_erwaehnung", K::Kommunikation),
-    g("kommunikation_status", K::Kommunikation),
-    g("kommunikation_zustellung", K::Kommunikation),
-    g("sprechgruppe", K::Kommunikation),
-    g("einsatz_verbindung", K::Kommunikation),
-    g("einsatz_kommunikation_stelle", K::Kommunikation),
-    g("einsatz_kommunikation_verbindung", K::Kommunikation),
-    g(
-        "einsatz_kommunikation_stelle_sprechgruppe",
-        K::Kommunikation,
-    ),
-    g("fernmeldeskizze_komponente", K::Kommunikation),
-    g("fernmeldeskizze_komponente_sprechgruppe", K::Kommunikation),
-    g("fernmeldeskizze_verbindung", K::Kommunikation),
-    g("fernmeldeskizze_bereich", K::Kommunikation),
-    // Fassungen der Fernmeldepläne (LLH-2604): ausgegeben am Führer, angesehen am Spiegel.
-    g("fernmelde_fassung", K::Kommunikation),
-    g("fernmeldeskizze_lage", K::Kommunikation),
-    g("fernmeldeskizze_schriftfeld", K::Kommunikation),
-    // Anhänge und ihre Verknüpfungen
-    g("anhang", K::Anhaenge),
-    g("karte_hintergrundbild_daten", K::Anhaenge),
-    g("karte_fremdebene_daten", K::Anhaenge),
-    g("karte_fremdebene_stand", K::Anhaenge),
-    g("uhs_plan", K::Anhaenge),
-    g("einsatz_dokument", K::Anhaenge),
-    g("dokument_eingang", K::Anhaenge),
-    g("einsatz_schaden_anhang", K::Anhaenge),
-    g("einsatz_tier_anhang", K::Anhaenge),
-    g("uhs_anhang", K::Anhaenge),
-    g("einsatz_person_anhang", K::Anhaenge),
-    g("lagebericht_anlage", K::Anhaenge),
-    g("befehl_anlage", K::Anhaenge),
-    g("etb_eintrag_anhang", K::Anhaenge),
-    g("chat_nachricht_anhang", K::Anhaenge),
-];
-
+pub use crate::einsatz::spiegel_bausteine::{kategorie, scoping, Gespiegelt, GESPIEGELT};
 /// Einsatztabellen, die nicht gespiegelt werden, mit Grund (D3).
 pub const AUSGENOMMEN: &[(&str, &str)] = &[
     (
@@ -356,23 +213,6 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Sicherung der eigenen Seite beim Führungswechsel (LLH-1641); bleibt an dieser Instanz",
     ),
 ];
-
-/// Die Kategorie einer gespiegelten Tabelle.
-pub fn kategorie(tabelle: &str) -> Option<K> {
-    GESPIEGELT
-        .iter()
-        .find(|g| g.tabelle == tabelle)
-        .map(|g| g.kategorie)
-}
-
-/// Wie eine Zeile der Tabelle ihren Einsatz findet (aus der Schwärzungs-Registry).
-pub fn scoping(tabelle: &str) -> Scoping {
-    registry::TABELLEN
-        .iter()
-        .find(|r| r.tabelle == tabelle)
-        .map(|r| r.scoping)
-        .unwrap_or_else(|| panic!("{tabelle} fehlt in der Schwärzungs-Registry"))
-}
 
 /// Wie eine Zeile ihrer Tabelle eindeutig heißt (D1).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -611,6 +451,7 @@ pub async fn migration_sql(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::einsatz::schwaerzung_registry as registry;
     use std::collections::HashSet;
 
     /// LLH-2186: Nur Namen, wie die Migrationen sie vergeben, gelten als Bezeichner; die

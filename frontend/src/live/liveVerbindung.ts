@@ -36,7 +36,7 @@ export const WIEDERAUFBAU_SCHONFRIST_MS = 8000;
 
 /**
  * Lebenszeichen des Servers (LLH-1935): Einsatz- und Org-Strom senden es alle 15 s
- * (`HEARTBEAT_INTERVAL` in `crates/lifeline-fachmodule/src/live/strom.rs`). Trifft nach dem `open` einer Verbindung so lange
+ * (`HEARTBEAT_INTERVAL` in `crates/lifeline-einsatz/src/live/strom.rs`). Trifft nach dem `open` einer Verbindung so lange
  * KEIN Ereignis ein (drei verpasste Schläge), gilt die Leitung als stumm, etwa ein halboffenes
  * TCP im Funkloch, das der Browser nicht bemerkt: `connecting` sofort, Neuaufbau mit Vollabgleich
  * (`openspec/changes/archive/2026-11-17-l39v43md-sse-herzschlag/design.md`, D3).
@@ -198,7 +198,7 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
         signal: AbortSignal.timeout(15_000),
       });
       if (res.status === 401) sessionGueltig = false;
-      // Auch die eigene 503 (Lastabwurf, `crates/lifeline-fachmodule/src/zulassung.rs`) gibt den Vorzug wieder frei. Das
+      // Auch die eigene 503 (Lastabwurf, `crates/lifeline-einsatz/src/zulassung.rs`) gibt den Vorzug wieder frei. Das
       // kostet höchstens einen Versuch mehr, und den bremst der Abstand.
       isServerWeg = GATEWAY_NICHT_ERREICHBAR.has(res.status);
     } catch {
