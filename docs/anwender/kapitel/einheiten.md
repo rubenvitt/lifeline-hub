@@ -640,6 +640,10 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
   und Jahr. Wer am frühen Morgen „28.12. 0600“ tippt, meint für die App das Vorjahr, denn heute war es noch
   nicht 0600. Liegt die Zeit in einem anderen Jahr, sendet erst ein zweiter Druck, etwa auf „Trotzdem
   eintragen“.
+- **Was in „Rückmeldung“, „Eintreffen“ oder „Einheit bilden“ steht, bleibt stehen,** auch nach dem Weg zu
+  einer anderen Seite des Einsatzes und zurück. Oben steht dann etwa „Angefangen 1420“; „Verwerfen“
+  beginnt leer. Lehnt die App das Eintragen erst ab, wenn schon eine andere Seite offen ist, führt „Öffnen“ zum
+  Text mit dem Grund. Nach dem Neuladen, einem Einsatzwechsel oder dem Abmelden ist es weg.
 - **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
   oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
   „3 Änderungen übernehmen“. Eine Einheit, die man selbst bildet oder als eingetroffen einträgt, steht

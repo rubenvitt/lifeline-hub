@@ -30,8 +30,8 @@ import {
   stand,
   stop,
   verliereAntwort,
+  zeigeAuchAcht,
 } from './akteUmgebung';
-import { EINSATZ } from './kraefteFixture';
 
 /*
  * Was von den eigenen Schritten an den Kräften den Wechsel der Seite übersteht: Der Rahmen hält es, je
@@ -431,15 +431,6 @@ it('Eine andere Person am selben Gerät sieht keine ungewisse Ausgabe und nimmt 
   await waitFor(() => expect(kennungen()).toHaveLength(2));
   expect(kennungen()[1]).not.toBe(kennungen()[0]);
 });
-
-/** Einsatz 8 ist derselbe Stand unter anderer Nummer. */
-const zeigeAuchAcht = () => {
-  const ACHT = '/api/incidents/8';
-  server.use(
-    http.get(`${ACHT}/*`, ({ request }) => fetch(request.url.replace(ACHT, API))),
-    http.get(ACHT, () => HttpResponse.json({ ...EINSATZ, id: 8 })),
-  );
-};
 
 it('Bleibt die Antwort erst im anderen Einsatz aus, steht auch dann in keinem etwas davon', async () => {
   zeigeAuchAcht();

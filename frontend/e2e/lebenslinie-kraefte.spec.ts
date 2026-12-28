@@ -7,9 +7,11 @@ import {
   messeStand,
   type Umstaende,
 } from './lebenslinie-kern';
+import { oeffneAbmeldenRueckfrage, oeffneMenue } from './menue-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
+  anmeldenImFormular,
   benachrichtigungenQuittieren,
   benutzerAnlegen,
   mitgliedEintragen,
@@ -41,6 +43,8 @@ let letzter: number;
 let leer: string;
 /** Wie `breit`; hier kommen im Test Einheiten dazu. */
 let live: string;
+/** Hier geht jemand mitten in einer Rückmeldung weiter; dabei entsteht ein Alarm. */
+let entwurf: string;
 /** Abschnitte mit rund 100 Zeichen im Namen. */
 let lang: string;
 /** Am Handy länger als ein Bild, mit zwei belegten Abschnitten; hier kommen im Test Einheiten dazu. */
@@ -144,6 +148,11 @@ test.beforeAll(async ({ browser }) => {
   breit = viele.id;
   letzter = viele.sektoren[4];
   live = (await addBreit('Übung Kräftetafel live')).id;
+  entwurf = (await addBreit('Übung Kräftetafel Entwurf')).id;
+  const stelle = await page.request.put(`/api/incidents/${entwurf}/members/${neu.id}`, {
+    data: { einsatz_rolle: 'fuehrungspersonal', fuehrungsfunktion: 's3' },
+  });
+  expect(stelle.ok(), await stelle.text()).toBe(true);
   const langeNamen = await addUebung('Übung Kräftetafel lang', LANGE_ABSCHNITTE);
   lang = langeNamen.id;
   for (const [i, sektor] of langeNamen.sektoren.entries())
@@ -1113,6 +1122,141 @@ for (const { height, ...u } of [
     await expectTreffbar(quittung);
   });
 
+test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
+  const TEXT = 'Brauchen Wasser und zwei Tragen';
+  const formular = (page: Page) => page.locator('[data-vorn] .ll-akte');
+  const wortlaut = (page: Page) => formular(page).getByRole('textbox', { name: 'Wortlaut' });
+  const beginne = async (page: Page, u: Umstaende) => {
+    await ladeInUmstaenden(
+      page,
+      kraefte(entwurf, 'kraefteuebersicht?rueckmeldung=') + ueberfaellig.get(entwurf),
+      u,
+    );
+    await wortlaut(page).fill(TEXT);
+  };
+  const gehZurLage = async (page: Page) => {
+    await page
+      .getByRole('navigation', { name: 'Bereiche' })
+      .getByRole('link', { name: 'Lage', exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/lage-dashboard`));
+    await expect(page.locator('.ll-tafel')).toHaveCount(0);
+  };
+  const MAUS: Umstaende = { breite: 1440, hand: 'maus', licht: 'tag' };
+
+  for (const u of [MAUS, { breite: 390, hand: 'hand', licht: 'tag' }] satisfies Umstaende[])
+    test(`findet den Text nach „Lage“ und zurück: ${u.breite}`, async ({ page }) => {
+      await beginne(page, u);
+      if (u.breite < 768) await formular(page).getByRole('button', { name: 'zurück' }).click();
+      await gehZurLage(page);
+      await page.goBack();
+      if (u.breite < 768) {
+        await openAbschnittVon(page, 'Trupp 1');
+        await einheit(page, 'Trupp 1').click();
+        await formular(page).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+      }
+      await expect(wortlaut(page)).toHaveValue(TEXT);
+      await expect(formular(page).getByText(/^Angefangen \d{4}$/)).toBeVisible();
+      await expectTreffbar(formular(page).getByRole('button', { name: 'Verwerfen' }));
+      await formular(page).getByRole('button', { name: 'Verwerfen' }).click();
+      await expect(wortlaut(page)).toHaveCount(0);
+    });
+
+  test('liest nach einer Ablehnung über „Öffnen“ den Text und den Grund', async ({ page }) => {
+    let antworte = () => {};
+    const antwort = new Promise<void>((r) => (antworte = r));
+    await page.route('**/api/incidents/*/reports', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await antwort;
+      await route.fulfill({ status: 422, json: { error: 'Einsatz ist beendet' } });
+    });
+    await beginne(page, MAUS);
+    await formular(page).getByRole('button', { name: 'Rückmeldung eintragen' }).click();
+    await gehZurLage(page);
+    antworte();
+    await page.locator('.ll-rahmen-ablehnung').getByRole('button', { name: 'Öffnen' }).click();
+    await expect(wortlaut(page)).toHaveValue(TEXT);
+    await expect(formular(page).getByRole('alert')).toHaveText(
+      'Nicht eingetragen: Einsatz ist beendet',
+    );
+  });
+
+  test('findet nach Einsatzwechsel und Abmelden ein leeres Formular', async ({ page }) => {
+    const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
+    const wechsle = async (id: string) => {
+      await kopf.getByRole('button', { name: /^Einsatz / }).click();
+      await page
+        .getByRole('navigation', { name: 'Einsatz wechseln' })
+        .locator(`a[href^="/einsaetze/${id}?"]`)
+        .click();
+      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/`));
+    };
+    const oeffne = async () => {
+      await waitForTafel(page);
+      await page
+        .locator('.ll-zuerst')
+        .getByRole('button', { name: 'Rückmeldung eintragen' })
+        .click();
+      await expect(wortlaut(page)).toBeVisible();
+    };
+    await beginne(page, MAUS);
+    await wechsle(live);
+    await wechsle(entwurf);
+    // Der Wechsel bleibt im Modul.
+    await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/kraefteuebersicht`));
+    await oeffne();
+    await expect(wortlaut(page)).toHaveValue('');
+
+    await wortlaut(page).fill(TEXT);
+    const rueckfrage = await oeffneAbmeldenRueckfrage(
+      page,
+      await oeffneMenue(page, kopf.getByRole('button', { name: 'Benutzermenü' })),
+    );
+    await rueckfrage.getByRole('button', { name: 'Abmelden', exact: true }).click();
+    await expect(page).toHaveURL(/\/login/);
+    // Ohne neu zu laden: Der Speicher des Tabs ist derselbe.
+    await anmeldenImFormular(page, konto.benutzername, konto.passwort);
+    await page.locator(`a[href^="/einsaetze/${entwurf}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/ueberblick`));
+    await page
+      .getByRole('navigation', { name: 'Bereiche' })
+      .getByRole('link', { name: 'Kräfte', exact: true })
+      .click();
+    await oeffne();
+    await expect(wortlaut(page)).toHaveValue('');
+  });
+
+  test('behält den Text, wenn ein Alarm über „Öffnen“ woanders hinführt', async ({
+    page,
+    browser,
+  }) => {
+    await beginne(page, MAUS);
+    // Eigene Meldungen alarmieren nicht.
+    const andere = await browser.newPage();
+    await anmeldenAlsAdmin(andere, { startseite: false });
+    const gemeldet = await andere.request.post(`/api/incidents/${entwurf}/reports`, {
+      data: {
+        absender: 'UHS Turnhalle',
+        meldeweg: 'funk',
+        inhalt: 'Reanimation läuft',
+        meldungsart: 'sofortmeldung',
+        ereigniszeit: wireAb(0),
+      },
+    });
+    expect(gemeldet.ok(), await gemeldet.text()).toBe(true);
+    await andere.close();
+    // Eine eben erschienene Zeile nimmt 400 ms lang nichts an.
+    await expect(async () => {
+      const oeffnen = page.locator('.ll-alarmzeile').getByRole('button', { name: 'Öffnen' });
+      if (await oeffnen.count()) await oeffnen.click({ timeout: 1_000 });
+      await expect(page).not.toHaveURL(/kraefteuebersicht/, { timeout: 1_000 });
+    }).toPass();
+    await expect(page.locator('.ll-tafel')).toHaveCount(0);
+    await page.goBack();
+    await expect(wortlaut(page)).toHaveValue(TEXT);
+  });
+});
+
 test('Am Handy bricht die Quittung um, die Nummer der Meldung bleibt lesbar', async ({ page }) => {
   await ladeInUmstaenden(page, kraefte(einsatzId), { breite: 390, hand: 'hand', licht: 'nacht' });
   await waitForTafel(page);
@@ -1295,6 +1439,8 @@ test('In der Akte am Handy steht die Zeit der letzten Rückmeldung ganz da, auch
 for (const { width, height, ...u } of [
   // 1280×720 auf 200 %.
   { breite: 1280, hand: 'maus', licht: 'tag', width: 640, height: 360 },
+  // Ein schmales Fenster: Neben dem Text steht das Kürzel.
+  { breite: 390, hand: 'maus', licht: 'tag', width: 390, height: 844 },
   { breite: 390, hand: 'handschuh', licht: 'tag', width: 360, height: 640 },
   { breite: 390, hand: 'handschuh', licht: 'tag', width: 640, height: 360 },
 ] satisfies (Umstaende & { width: number; height: number })[])
@@ -1335,6 +1481,10 @@ for (const { width, height, ...u } of [
     await taste.click();
     await expect(page.getByRole('textbox', { name: 'Wortlaut' })).toBeVisible();
     await expect(taste).toBeVisible();
+    expect(await findGetrennte()).toEqual([]);
+    // Mit einer Meldung steht „Ansehen“ neben ihr.
+    await taste.click();
+    await expect(fuss.getByRole('button', { name: 'Ansehen' })).toBeVisible();
     expect(await findGetrennte()).toEqual([]);
   });
 

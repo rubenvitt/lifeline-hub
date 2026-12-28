@@ -25,7 +25,6 @@ import { istSpiegel } from '../../einsatz/schreibrecht';
 import { useStandardRufname } from '../../etb/useStandardRufname';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import { MELDEWEG_WORT, RUECKMELDUNG_INHALT } from '../../meldungen/rueckmeldung';
-import { neueClientId } from '../../offline/clientId';
 import { erfasseMeldungOfflineFaehig } from '../../offline/schreiben';
 import { serverJetzt } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -33,6 +32,7 @@ import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useAkteEntwurf, useQuittung, Wahl, Zustandszeile } from '../bausteine';
+import { EntwurfZeile } from './EntwurfZeile';
 import { rueckmeldungFolge, zitatText } from './folge';
 import {
   FormularFolgen,
@@ -42,6 +42,7 @@ import {
   useIsFussKnapp,
 } from './FormularFuss';
 import { unbekanntText } from './kraefteText';
+import { useEntwurf } from './useEntwurf';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
 
@@ -91,6 +92,14 @@ const WEGE = (Object.keys(MELDEWEG_WORT) as MeldungMeldeweg[]).map((wert) => ({
   text: MELDEWEG_WORT[wert],
 }));
 
+interface Eingaben {
+  text: string;
+  weg: MeldungMeldeweg;
+  zeitText: string;
+}
+
+const LEER: Eingaben = { text: '', weg: 'funk', zeitText: 'jetzt' };
+
 const isJetzt = (text: string) => /^\s*(j|jetzt)?\s*$/i.test(text);
 
 function RueckmeldungFormular({
@@ -104,7 +113,7 @@ function RueckmeldungFormular({
   const { benutzer } = useAuth();
   const qc = useQueryClient();
   const melde = useQuittung();
-  const { begin, verwerfen } = useAkteEntwurf();
+  const { begin } = useAkteEntwurf();
   const { konventionen } = useAnzeigeKonventionen();
   const eigeneStelle = useStandardRufname().standard;
   const isOffline = useOhneVerbindung();
@@ -115,16 +124,14 @@ function RueckmeldungFormular({
     queryFn: () => ladeEinstellungen(einsatzId),
   }).data;
 
-  const [text, setText] = useState('');
-  const [weg, setWeg] = useState<MeldungMeldeweg>('funk');
-  const [zeitText, setZeitText] = useState('jetzt');
+  const ziel = `${kraefteuebersichtPfad(einsatzId)}?rueckmeldung=${zeile.einheitId}`;
+  const entwurf = useEntwurf(ziel, LEER);
+  const { text, weg, zeitText } = entwurf.werte;
   const [fehlt, setFehlt] = useState<{ feld: 'text' | 'zeit'; grund: string } | null>(null);
-  /** Bleibt über einen Fehler hinweg gleich, damit ein zweiter Versuch nichts verdoppelt. */
-  const [clientId, setClientId] = useState(neueClientId);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
   const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
-    ziel: `${kraefteuebersichtPfad(einsatzId)}?rueckmeldung=${zeile.einheitId}`,
+    ziel,
     hasFehler: fehlt !== null,
     isTippbereit: true,
   });
@@ -161,15 +168,16 @@ function RueckmeldungFormular({
               ? `Beantragt: Rückmeldung von ${name}`
               : `Rückmeldung ${name} eingetragen, Meldung ${ergebnis.daten.lfd_nr}`,
       });
-      verwerfen();
+      entwurf.verwerfen();
       merkeZuletzt(KONTEXT_FUNKRUFNAME, daten.absender, daten.empfaenger ?? undefined);
       // Darunter liegen auch die Rückmeldungen je Einheit.
       if (ergebnis.zustand === 'gesendet')
         void qc.invalidateQueries({ queryKey: einsatzKeys.meldungen(einsatzId) });
     },
     onError: (e) => {
-      // Die Kennung steht schon für eine andere Meldung; mit ihr käme diese nie durch.
-      if (e instanceof ApiError && e.status === 409) setClientId(neueClientId());
+      entwurf.reject(`Nicht eingetragen: ${fehlerText(e)}`, {
+        isNeueKennung: e instanceof ApiError && e.status === 409,
+      });
       meldeAblehnung(`Rückmeldung ${name} nicht eingetragen: ${fehlerText(e)}`);
     },
     onSettled: () => {
@@ -177,9 +185,9 @@ function RueckmeldungFormular({
     },
   });
 
-  const change = () => {
+  const change = (neu: Partial<Eingaben>) => {
     setFehlt(null);
-    if (mutation.isError) mutation.reset();
+    entwurf.change(neu);
   };
   const submit = () => {
     if (unterwegs.current || isUnterwegs || gesperrt) return;
@@ -200,6 +208,7 @@ function RueckmeldungFormular({
     setFehlt(null);
     unterwegs.current = true;
     beginSenden();
+    entwurf.reject(null);
     mutation.mutate({
       einheit_id: zeile.einheitId ?? undefined,
       absender: zeile.funkrufname?.trim() || name,
@@ -211,17 +220,16 @@ function RueckmeldungFormular({
       richtung: 'intern',
       ereigniszeit: alsBackendZeit(zeit ?? serverJetzt()),
       bestaetigung_pflicht: false,
-      client_id: clientId,
+      client_id: entwurf.kennung,
     });
   };
 
   const auto = einstellungen
     ? (einstellungen.auto_etb_eintraege ?? einstellungen.org_defaults?.auto_etb_eintraege)
     : undefined;
-  const laeuft = mutation.isPending;
-  /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
-  const isWartend = laeuft || isUnterwegs;
-  const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
+  /** Auch aus einem früheren Formular: Es ist derselbe Entwurf, und mit der Antwort endet er. */
+  const laeuft = mutation.isPending || isUnterwegs;
+  const ablehnung = entwurf.grund;
   // Der Fokus bleibt dabei an der Taste, denn ihr zweiter Druck bestätigt. Das Feld kann außer Sicht sein.
   const nachfrage = !ungewoehnlich.bereit
     ? null
@@ -246,8 +254,8 @@ function RueckmeldungFormular({
           <Taste
             haupt
             // Den eigenen Weg über den Server sperrt schon `laeuft`.
-            gesperrt={isWartend ? undefined : gesperrt}
-            laeuft={isWartend}
+            gesperrt={laeuft ? undefined : gesperrt}
+            laeuft={laeuft}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"
             onClick={submit}
@@ -259,15 +267,19 @@ function RueckmeldungFormular({
     >
       <div ref={flaeche} className="ll-formular">
         <FormularMeldung ablehnung={ablehnung} />
+        <EntwurfZeile
+          seit={entwurf.seitVorher}
+          laeuft={laeuft}
+          onVerwerfen={() => entwurf.verwerfen()}
+        />
         {/* Zuerst, weil es der häufigste Fall ist und mit Handschuh sonst darunter verschwände. */}
         <div>
           <Taste
             laeuft={laeuft}
             onClick={() => {
               if (text.includes(RUECKMELDUNG_INHALT)) return;
-              change();
               begin();
-              setText([text.trim(), RUECKMELDUNG_INHALT].filter(Boolean).join(', '));
+              change({ text: [text.trim(), RUECKMELDUNG_INHALT].filter(Boolean).join(', ') });
             }}
           >
             {RUECKMELDUNG_INHALT}
@@ -277,24 +289,24 @@ function RueckmeldungFormular({
           name="Wortlaut"
           mehrzeilig
           wert={text}
-          onWert={(neu) => {
-            change();
-            setText(neu);
-          }}
+          onWert={(neu) => change({ text: neu })}
           onUebernehmen={submit}
           laeuft={laeuft}
           fehler={fehlt?.feld === 'text' ? fehlt.grund : undefined}
           grundImFuss={meldung === fehlt?.grund}
         />
-        <Wahl name="Weg" wert={weg} optionen={WEGE} laeuft={laeuft} onWahl={setWeg} />
+        <Wahl
+          name="Weg"
+          wert={weg}
+          optionen={WEGE}
+          laeuft={laeuft}
+          onWahl={(neu) => change({ weg: neu })}
+        />
         <Feld
           name="Zeit"
           art="zeit"
           wert={zeitText}
-          onWert={(neu) => {
-            change();
-            setZeitText(neu);
-          }}
+          onWert={(neu) => change({ zeitText: neu })}
           onUebernehmen={submit}
           laeuft={laeuft}
           fehler={

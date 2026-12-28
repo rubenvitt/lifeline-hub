@@ -311,7 +311,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   mindestens zwei ganz zu sehen. Was für alle Möglichkeiten gilt, steht als `folge` vor ihnen, nie danach.
 - **`platz` ist eine `Akte` mit dem `key` ihres Dings.** Wurde in ihr etwas eingegeben, bleibt sie nach
   dem Schließen verborgen (`Activity`) und steht beim nächsten Öffnen wieder so da, solange die Seite
-  steht. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
+  steht. **Ein ganzes Formular (Rückmeldung, Eintreffen, „Einheit bilden“) hält seine Eingaben in
+  `useEntwurf`** (`kraefte/useEntwurf.ts`), je Person und Adresse im Rahmen: Sie stehen auch nach dem Weg
+  über eine andere Seite oder „Öffnen“ an einem Alarm noch da, mit dem Grund einer Ablehnung und der
+  Kennung, unter der sie hinausgingen. Der Entwurf endet mit dem Senden, mit „Verwerfen“ (steht mit
+  „Angefangen 1420“ nur da, wo er schon beim Öffnen dastand), Einsatzwechsel, Abmelden und Neuladen;
+  gespeichert wird er nie. Was unterwegs ist, steht gesperrt da, und mit dem Gelingen geht das Formular
+  zu. Der nächste Entwurf bekommt eine neue Kennung. Was eine Person betrifft, hält die Akte offen (Regel 15); das ist Sache der Seite. `zeile`
   nennt die `id`, zu der der Fokus geht, wenn niemand auf der Seite gedrückt hat (Zurück, Neuladen,
   Link).
 - **Zurück aus einer Akte an Stelle des Inhalts steht die Zeile, wo sie im Bild stand**, auch wenn über

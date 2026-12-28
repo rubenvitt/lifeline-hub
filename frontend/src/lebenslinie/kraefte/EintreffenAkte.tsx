@@ -38,6 +38,7 @@ import {
   Wahl,
   Zustandszeile,
 } from '../bausteine';
+import { EntwurfZeile } from './EntwurfZeile';
 import { eintreffenFolge } from './folge';
 import {
   FormularFolgen,
@@ -47,6 +48,7 @@ import {
   useIsFussKnapp,
 } from './FormularFuss';
 import { unbekanntText } from './kraefteText';
+import { useEntwurf } from './useEntwurf';
 import { useFormular } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
 import { wahlOptionen } from './wahlOptionen';
@@ -111,6 +113,7 @@ type Getippt = Partial<Omit<EintreffenWerte, 'einheiten' | 'menge'>> & {
   einheiten?: string;
   menge?: string;
 };
+const UNVERAENDERT: Getippt = {};
 
 function EintreffenFormular({
   einsatzId,
@@ -119,19 +122,21 @@ function EintreffenFormular({
   onEingetroffen,
 }: Omit<EintreffenAkteProps, 'nachforderung' | 'zustand'> & { nachforderung: Nachforderung }) {
   const melde = useQuittung();
-  const { begin, verwerfen } = useAkteEntwurf();
+  const { begin } = useAkteEntwurf();
   const { konventionen } = useAnzeigeKonventionen();
   const jetzt = dayjs(useMinutenTakt());
   const { kontext, isBereit } = useEintreffenKontext(einsatzId, true);
   const { quellen } = useMaterialOrtKontext(einsatzId, true).kontext;
   const isFussKnapp = useIsFussKnapp();
 
-  const [getippt, setGetippt] = useState<Getippt>({});
+  const ziel = `${kraefteuebersichtPfad(einsatzId)}?eintreffen=${n.id}`;
+  const entwurf = useEntwurf<Getippt>(ziel, UNVERAENDERT);
+  const getippt = entwurf.werte;
   const [fehlt, setFehlt] = useState<{ feld: 'einheiten' | 'menge'; grund: string } | null>(null);
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const unterwegs = useRef(false);
   const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
-    ziel: `${kraefteuebersichtPfad(einsatzId)}?eintreffen=${n.id}`,
+    ziel,
     hasFehler: fehlt !== null,
   });
 
@@ -139,16 +144,15 @@ function EintreffenFormular({
     onGemeldet: () => {
       meldeErfolg();
       melde({ text: `Eintreffen eingetragen: ${nachforderungKurzname(n)}` });
-      verwerfen();
+      entwurf.verwerfen();
     },
     onGeladen: (neu) =>
       onEingetroffen?.(neu.einheit_ids.find((id) => !n.einheit_ids.includes(id)) ?? null),
   });
 
   const change = (neu: Getippt) => {
-    setGetippt((alt) => ({ ...alt, ...neu }));
+    entwurf.change(neu);
     setFehlt(null);
-    if (mutation.isError) mutation.reset();
   };
 
   const vorbelegt = eintreffenVorbelegung(n, kontext);
@@ -178,10 +182,12 @@ function EintreffenFormular({
     begin();
     unterwegs.current = true;
     beginSenden();
+    entwurf.reject(null);
     try {
       const eingabe = eintreffenBody(werte, kontext.einheiten);
       await track(() => mutation.mutateAsync({ id: n.id, eingabe }));
     } catch (e) {
+      entwurf.reject(`Nicht eingetragen: ${fehlerText(e)}`);
       meldeAblehnung(`${titelVon(n)} nicht eingetragen: ${fehlerText(e)}`);
     } finally {
       unterwegs.current = false;
@@ -198,10 +204,9 @@ function EintreffenFormular({
     kontext.raeumeFrei,
     kontext.abschnitteFrei,
   );
-  const laeuft = mutation.isPending;
-  /** Auch die eines früheren Formulars: Bis sie durch ist, lässt sich tippen, aber nicht senden. */
-  const isWartend = laeuft || isUnterwegs;
-  const ablehnung = mutation.isError ? `Nicht eingetragen: ${fehlerText(mutation.error)}` : null;
+  /** Auch aus einem früheren Formular: Es ist derselbe Entwurf, und mit der Antwort endet er. */
+  const laeuft = mutation.isPending || isUnterwegs;
+  const ablehnung = entwurf.grund;
   const meldung = ablehnung ? kurzText(ablehnung) : fehlt?.grund;
   const folge = isBereit
     ? `${eintreffenFolge({
@@ -223,9 +228,9 @@ function EintreffenFormular({
           <Taste
             haupt
             gesperrt={
-              isWartend ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
+              laeuft ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
             }
-            laeuft={isWartend}
+            laeuft={laeuft}
             laeuftText="Wird gespeichert"
             kuerzel="Strg+Enter"
             onClick={() => void submit()}
@@ -238,6 +243,11 @@ function EintreffenFormular({
       {isBereit && (
         <div ref={flaeche} className="ll-formular">
           <FormularMeldung ablehnung={ablehnung} />
+          <EntwurfZeile
+            seit={entwurf.seitVorher}
+            laeuft={laeuft}
+            onVerwerfen={() => entwurf.verwerfen()}
+          />
           <Wahl
             name="Als"
             wert={werte.als}

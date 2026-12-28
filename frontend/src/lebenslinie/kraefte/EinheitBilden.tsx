@@ -42,6 +42,7 @@ import {
 } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { AkteTeil } from './AkteTeil';
+import { EntwurfZeile } from './EntwurfZeile';
 import {
   anzahl,
   bildenFolgen,
@@ -65,6 +66,7 @@ import {
 } from './FormularFuss';
 import { readFrisch } from './readFrisch';
 import { BildungUngewiss, NichtGesendet, useBilden, type Bildungen } from './useBilden';
+import { useEntwurf } from './useEntwurf';
 import { useFormular } from './useFormular';
 import { useReload } from './useReload';
 import { besatzungWeg, einheitWeg, fahrzeugWeg, personWeg, type Rueckwege } from './useRueckwege';
@@ -98,6 +100,27 @@ interface Getippt {
   ueber?: number | null;
 }
 
+interface Eingaben {
+  getippt: Getippt;
+  vorlageId: number | null;
+  rohWahl: VorlageWahl;
+  /** Der Name kommt mit der Wahl der Vorlage und ändert sich danach nicht von selbst. */
+  vorschlag: string;
+  /** Je Zeile, warum der Server sie nicht mitnahm. */
+  gruende: ReadonlyMap<string, string>;
+  /** Namen der gesendeten Zeilen: Ein Grund nennt sie, auch wenn die Vorlage sie nicht mehr hat. */
+  gesendet: ReadonlyMap<string, string>;
+}
+
+const LEER: Eingaben = {
+  getippt: {},
+  vorlageId: null,
+  rohWahl: LEERE_WAHL,
+  vorschlag: '',
+  gruende: new Map(),
+  gesendet: new Map(),
+};
+
 /** Mehr Zeilen als das stehen erst zugeklappt da, damit die Haupttaste und der Rest zu finden sind. */
 const KURZ = 6;
 
@@ -129,36 +152,35 @@ export function EinheitBilden({
   const { konventionen } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
   const isFussKnapp = useIsFussKnapp();
-  const { begin, verwerfen } = useAkteEntwurf();
+  const { begin } = useAkteEntwurf();
   const { ungewisse, findNeue, drop, exclude, bilde, isGeladen } = useBilden(einsatzId, bildungen);
   /** Von wann die Einheiten vom Server sind. */
   const geladenAt = useServerStand([einsatzKeys.einheiten(einsatzId)]);
 
-  const [getippt, setGetippt] = useState<Getippt>({});
-  const [vorlageId, setVorlageId] = useState<number | null>(null);
-  const [rohWahl, setRohWahl] = useState<VorlageWahl>(LEERE_WAHL);
+  const pfad = kraefteuebersichtPfad(einsatzId);
+  const ziel = `${pfad}?bilden=${unter === null ? 'neu' : `unter-${unter}`}`;
+  const entwurf = useEntwurf(ziel, LEER);
+  const { getippt, vorlageId, rohWahl, vorschlag, gruende, gesendet } = entwurf.werte;
+  const ablehnung = entwurf.grund;
   const [nameFehler, setNameFehler] = useState<string>();
   /** Zählt die Drücke, an denen das Formular selbst etwas auszusetzen hatte. */
   const [pruefung, setPruefung] = useState(0);
-  const [gruende, setGruende] = useState<ReadonlyMap<string, string>>(new Map());
   /** Mit jeder Ablehnung ein neuer Auftrag: Die Klappe einer Zeile mit Grund geht auf. */
   const [oeffnen, setOeffnen] = useState({ offen: true });
-  /** Namen der gesendeten Zeilen: Ein Grund nennt sie, auch wenn die Vorlage sie nicht mehr hat. */
-  const [gesendet, setGesendet] = useState<ReadonlyMap<string, string>>(new Map());
-  const [ablehnung, setAblehnung] = useState<string>();
   const [ohneAntwort, setOhneAntwort] = useState<{ name: string }>();
-  const [laeuft, setLaeuft] = useState(false);
+  const [isSendend, setIsSendend] = useState(false);
   /** Was gerade gebildet ist: Bleibt das Formular stehen, sendet es dasselbe nicht noch einmal. */
   const [gebildet, setGebildet] = useState<string>();
   /** Hält auch zwischen zwei Drücken vor dem nächsten Bild. */
   const isZu = useRef(false);
 
-  const pfad = kraefteuebersichtPfad(einsatzId);
-  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung } = useFormular({
-    ziel: `${pfad}?bilden=${unter === null ? 'neu' : `unter-${unter}`}`,
+  const { flaeche, beginSenden, meldeErfolg, meldeAblehnung, track, isUnterwegs } = useFormular({
+    ziel,
     hasFehler: nameFehler !== undefined || gruende.size > 0,
     pruefung,
   });
+  /** Auch aus einem früheren Formular: Es ist derselbe Entwurf, und mit der Antwort endet er. */
+  const laeuft = isSendend || isUnterwegs;
 
   const typen = useQuery({ queryKey: globalKeys.einheitTypen(), queryFn: listeEinheitTypen });
   const vorlagen = useQuery({
@@ -175,11 +197,14 @@ export function EinheitBilden({
   const sperren = roh ? vorlageSperren(roh, einsatz, freigaben) : {};
   const vorschau = roh && ohneGesperrteTeile(roh, sperren);
   // Festgehalten, sobald eine Zeile dasteht: Nur so fällt auf, dass sie jemand danach vergeben hat.
-  const [abgeglichen, setAbgeglichen] = useState(roh);
-  if (vorschau && roh !== abgeglichen) {
-    setAbgeglichen(roh);
-    setRohWahl(reconcileWahl(rohWahl, vorschau));
-  }
+  useEffect(() => {
+    if (!vorschau) return;
+    entwurf.adjust((alt) =>
+      alt.vorlageId === vorlageId ? { rohWahl: reconcileWahl(alt.rohWahl, vorschau) } : {},
+    );
+    // Nur mit einem neuen Stand; bis dahin rechnet das Bild ihn selbst ein.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roh]);
   const { wahl, verloren } = vorschau
     ? reconcileGueltig(vorschau, reconcileWahl(rohWahl, vorschau))
     : { wahl: rohWahl, verloren: [] };
@@ -188,43 +213,47 @@ export function EinheitBilden({
    * Jede Änderung. Die Gründe an den übrigen Zeilen bleiben, solange sich dort noch etwas entscheiden
    * lässt; was gar nicht mehr mitkommen kann, hält auch das nächste Senden nicht auf.
    */
-  const change = () => {
-    setAblehnung(undefined);
-    setGruende((alt) => new Map([...alt].filter(([key]) => waehlbar.has(key))));
+  const change = (neu: (alt: Eingaben) => Partial<Eingaben>) => {
+    entwurf.change((alt) => {
+      const naechste = { ...alt, ...neu(alt) };
+      return {
+        ...naechste,
+        gruende: new Map([...naechste.gruende].filter(([key]) => waehlbar.has(key))),
+      };
+    });
     if (gebildet === undefined) return;
     setGebildet(undefined);
     isZu.current = false;
   };
   const type = (neu: Getippt) => {
-    setGetippt((alt) => ({ ...alt, ...neu }));
     setNameFehler(undefined);
-    change();
+    change((alt) => ({ getippt: { ...alt.getippt, ...neu } }));
   };
   const changeZeilen = (zeilen: readonly BildenZeile[], an: boolean) => {
-    setRohWahl((alt) => zeilen.reduce((w, z) => z.set(w, an), alt));
     const geaendert = new Set(zeilen.filter((z) => z.an !== an).map((z) => z.key));
-    setGruende((alt) => new Map([...alt].filter(([key]) => !geaendert.has(key))));
-    change();
+    change((alt) => ({
+      rohWahl: zeilen.reduce((w, z) => z.set(w, an), alt.rohWahl),
+      gruende: new Map([...alt.gruende].filter(([key]) => !geaendert.has(key))),
+    }));
   };
   const setZeilen = (zeilen: readonly BildenZeile[], an: boolean) => {
     begin();
     changeZeilen(zeilen, an);
   };
-  /** Der Vorschlag kommt mit der Wahl der Vorlage und ändert sich danach nicht von selbst. */
-  const [vorschlag, setVorschlag] = useState('');
   /** Danach klappt die Auswahl zu, und der zweite Klick eines Doppelklicks träfe, was darunter war. */
   const vorlageRiegel = useBestaetigungsRiegel();
   const chooseVorlage = (neu: number | null) => {
     vorlageRiegel.angefragt();
     if (neu === vorlageId) return;
     begin();
-    setVorlageId(neu);
-    setRohWahl(LEERE_WAHL);
-    setGruende(new Map());
     setNameFehler(undefined);
     const gewaehlt = vorlagen.data?.find((v) => v.id === neu);
-    setVorschlag(gewaehlt ? suggestName(gewaehlt.name, einheiten) : '');
-    change();
+    change(() => ({
+      vorlageId: neu,
+      rohWahl: LEERE_WAHL,
+      vorschlag: gewaehlt ? suggestName(gewaehlt.name, einheiten) : '',
+      gruende: new Map(),
+    }));
   };
 
   const ueberId = getippt.ueber === undefined ? unter : getippt.ueber;
@@ -310,14 +339,12 @@ export function EinheitBilden({
     begin();
     beginSenden();
     setNameFehler(undefined);
-    setGruende(new Map());
-    setAblehnung(undefined);
-    setLaeuft(true);
+    setIsSendend(true);
     const eingabe =
       vorschau &&
       buildAnfrage({ vorlageId: vorlageId!, name: neuerName, abschnittId, vorschau, wahl });
     const namen = new Map(zeilen.map((z) => [z.key, z.name]));
-    setGesendet(namen);
+    entwurf.reject(null, { werte: { gruende: new Map(), gesendet: namen } });
     const send = async (): Promise<{ id: number; antwort?: AusVorlageErgebnis }> => {
       if (eingabe) {
         const antwort = await createEinheitAusVorlage(einsatzId, eingabe);
@@ -342,20 +369,24 @@ export function EinheitBilden({
       );
     };
     try {
-      const { neu, isDa } = await wege.track([BILDEN, ...sachen], async () => {
-        const ergebnis = await bilde(neuerName, send);
-        return { neu: ergebnis, isDa: await isGeladen(ergebnis.id) };
-      });
+      const { neu, isDa } = await track(() =>
+        wege.track([BILDEN, ...sachen], async () => {
+          const ergebnis = await bilde(neuerName, send);
+          return { neu: ergebnis, isDa: await isGeladen(ergebnis.id) };
+        }),
+      );
       setGebildet(neuerName);
       meldeErfolg();
       wege.end(einheitWeg(neu.id), gebildetText(neuerName, neu.antwort));
       if (isDa) onGebildet?.(neu.id);
-      verwerfen(isDa ? () => adresse.open(`?einheit=${neu.id}`, { ersetzt: true }) : undefined);
+      entwurf.verwerfen(
+        isDa ? () => adresse.open(`?einheit=${neu.id}`, { ersetzt: true }) : undefined,
+      );
     } catch (e) {
       isZu.current = false;
       if (e instanceof BildungUngewiss || e instanceof NichtGesendet) {
         // Was ungewiss ist, steht oben im Formular und geht mit dem neuen Stand mit.
-        if (e instanceof NichtGesendet) setAblehnung(e.message);
+        if (e instanceof NichtGesendet) entwurf.reject(e.message);
         setOhneAntwort({ name: neuerName });
         meldeAblehnung(e.message);
         return;
@@ -364,19 +395,18 @@ export function EinheitBilden({
       const isStandNeu =
         (isAlt || (e instanceof ApiError && e.zeilen.length > 0)) && (await reloadVorschau());
       const jeZeile = gruendeJeZeile(e);
-      setGruende(jeZeile);
       setOeffnen({ offen: true });
       const text = isAlt
         ? `Die Vorlage hat inzwischen jemand geändert${isStandNeu ? ', sie steht jetzt neu da' : ''}`
         : fehlerText(e);
-      setAblehnung(`Nichts gebildet: ${text}`);
+      entwurf.reject(`Nichts gebildet: ${text}`, { werte: { gruende: jeZeile } });
       const zeilenText = [...jeZeile].map(([key, warum]) => `${namen.get(key) ?? key} ${warum}`);
       meldeAblehnung(
         `„${neuerName}“ nicht gebildet: ${zeilenText.length > 0 ? zeilenText.join(', ') : text}`,
       );
       void reload();
     } finally {
-      setLaeuft(false);
+      setIsSendend(false);
     }
   };
 
@@ -479,6 +509,11 @@ export function EinheitBilden({
           }
           hinweis={verloren.length > 0 && `Kommt nicht mehr mit: ${verloren.join('; ')}`}
         />
+        <EntwurfZeile
+          seit={entwurf.seitVorher}
+          laeuft={laeuft}
+          onVerwerfen={() => entwurf.verwerfen()}
+        />
         {ungewisse.map((b) => {
           const da = findNeue(b, einheiten);
           const isNeuGeladen = geladenAt > b.seit;
@@ -509,7 +544,7 @@ export function EinheitBilden({
                     onClick={() => {
                       drop((x) => x === b);
                       meldeErfolg();
-                      verwerfen(() => adresse.open(`?einheit=${da.id}`, { ersetzt: true }));
+                      entwurf.verwerfen(() => adresse.open(`?einheit=${da.id}`, { ersetzt: true }));
                     }}
                   >
                     Ist die eigene

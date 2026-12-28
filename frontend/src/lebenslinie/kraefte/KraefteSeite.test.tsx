@@ -1320,14 +1320,17 @@ describe('Rückmeldung im Seitenplatz', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
     act(() => geh(`/einsaetze/7/${route}`));
     form = await oeffne();
-    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+    // Es ist derselbe Entwurf, noch unterwegs; mit der Antwort endet er.
+    expect(wortlaut(form)).toHaveValue('ok');
     expect(eintragen(form)).toHaveAccessibleDescription('Wird gespeichert');
     fireEvent.click(eintragen(form));
     sendeZweimal(wortlaut(form));
     expect(erfasseMeldungOfflineFaehig).toHaveBeenCalledTimes(1);
     act(() => weiter());
-    await waitFor(() => expect(eintragen(form)).not.toHaveAttribute('aria-disabled'));
-    expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
+    await waitFor(() => expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht'));
+    act(() => geh(`/einsaetze/7/${route}`));
+    form = await oeffne();
+    await userEvent.type(wortlaut(form), 'Brauchen Wasser');
     // Was jetzt scheitert, nimmt die erste nicht mehr mit.
     vi.mocked(erfasseMeldungOfflineFaehig).mockRejectedValue(new ApiError(422, 'beendet'));
     await userEvent.click(eintragen(form));
@@ -1336,6 +1339,7 @@ describe('Rückmeldung im Seitenplatz', () => {
 
   describe('Eine Ablehnung nach dem Schließen', () => {
     const ablehnung = () => screen.queryByRole('alert');
+    const ablehnungen = () => screen.queryAllByRole('alert');
     /** Sendet aus dem Formular und schließt es; abgelehnt wird erst dann. */
     const stelle = async () => {
       let lehneAb = () => {};
@@ -1490,9 +1494,11 @@ describe('Rückmeldung im Seitenplatz', () => {
         within(await akte('San-Zug')).getByRole('button', { name: 'Rückmeldung eintragen' }),
       );
       const form = await oeffne();
-      await userEvent.type(wortlaut(form), 'Brauchen Wasser');
+      expect(wortlaut(form)).toHaveValue('Brauchen Wasser');
       await erster.scheitert();
-      expect(ablehnung()).toHaveTextContent('Rückmeldung San-Zug nicht eingetragen');
+      expect(ablehnungen().map((a) => a.textContent)).toContainEqual(
+        expect.stringContaining('Rückmeldung San-Zug nicht eingetragen'),
+      );
       const zweiter = halteAntwort();
       sende(form);
       await zweiter.gelingt();
@@ -1837,6 +1843,29 @@ describe('Eintreffen im Seitenplatz', () => {
     fireEvent.click(eintragen(form));
     fireEvent.keyDown(einheiten(form), { key: 'Enter', ctrlKey: true });
     expect(meldeEintreffen).toHaveBeenCalledTimes(1);
+  });
+
+  it('behält das Getippte über eine andere Seite, und nach einer Ablehnung dort auch den Grund', async () => {
+    let lehneAb = () => {};
+    vi.mocked(meldeEintreffen).mockReturnValueOnce(
+      new Promise((_, ab) => (lehneAb = () => ab(new ApiError(422, 'beendet')))),
+    );
+    renderSeite(route);
+    let form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 2/20-1'));
+    await userEvent.clear(einheiten(form));
+    await userEvent.type(einheiten(form), 'Rotkreuz 9');
+    await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
+    act(() => geh(`/einsaetze/7/${route}`));
+    form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 9'));
+    await userEvent.click(eintragen(form));
+    await userEvent.click(screen.getByRole('button', { name: 'Andere Seite' }));
+    act(() => lehneAb());
+    await userEvent.click(await screen.findByRole('button', { name: /^Öffnen/ }));
+    form = await oeffne();
+    await waitFor(() => expect(einheiten(form)).toHaveValue('Rotkreuz 9'));
+    expect(form.getByRole('alert')).toHaveTextContent('Nicht eingetragen: beendet');
   });
 
   it('auch nicht, wenn jemand die Seite verlässt und zurückkommt; danach geht es wieder', async () => {

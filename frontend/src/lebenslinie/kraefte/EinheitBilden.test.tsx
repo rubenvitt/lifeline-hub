@@ -896,16 +896,14 @@ describe('Solange gespeichert wird', () => {
     await waitFor(() => expect(gebildete()).toHaveLength(1));
     await act(async () => stand.geh('/weg'));
     await act(async () => stand.geh(`/einsaetze/7/kraefteuebersicht${NEU}`));
-    await tippe('Zug Nord');
+    expect(await nameFeld()).toHaveValue('Zug Nord');
     expect(await haupt()).toHaveAttribute('aria-busy', 'true');
     await bildeJetzt();
     weiter();
     await waitFor(() => expect(quittung()).toHaveTextContent('Zug Nord gebildet'));
     expect(gebildete()).toHaveLength(1);
-    // Das neue Formular bleibt stehen und nennt, dass es den Namen jetzt gibt.
-    await waitFor(async () =>
-      expect(await nameFeld()).toHaveAccessibleDescription('„Zug Nord“ gibt es schon.'),
-    );
+    // Es zeigte denselben Entwurf: Der ist erledigt.
+    await waitFor(() => expect(stand.ort()).toBe('/einsaetze/7/kraefteuebersicht'));
   });
 });
 

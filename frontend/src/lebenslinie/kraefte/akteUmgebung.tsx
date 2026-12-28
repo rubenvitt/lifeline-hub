@@ -712,6 +712,15 @@ export const lehneAb = (
     ),
   );
 
+/** Einsatz 8 ist derselbe Stand unter anderer Nummer. */
+export const zeigeAuchAcht = () => {
+  const ACHT = '/api/incidents/8';
+  server.use(
+    http.get(`${ACHT}/*`, ({ request }) => fetch(request.url.replace(ACHT, API))),
+    http.get(ACHT, () => HttpResponse.json({ ...EINSATZ, id: 8 })),
+  );
+};
+
 /** Beim nächsten Schreiben an `pfad` geschieht `tu`, aber die Antwort kommt nicht an. */
 export const verliereAntwort = (
   pfad: string,
