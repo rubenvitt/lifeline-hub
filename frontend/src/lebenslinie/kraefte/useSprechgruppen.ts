@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { loeseEinheitSprechgruppe, ordneEinheitSprechgruppeZu } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
-import { setLokal } from '../../api/serverStand';
+import { replaceDaten } from '../../api/replaceDaten';
 import { legeEinsatzSprechgruppeAn } from '../../api/sprechgruppen';
 import type { Betriebsart, Einheit, Sprechgruppe } from '../../api/types';
 import type { AngabenLage } from './AkteAngabe';
@@ -31,7 +31,7 @@ export function useSprechgruppen({
       einheit.id,
       s.id,
     );
-    setLokal<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
+    replaceDaten<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
       alt.map((e) => {
         if (e.id !== einheit.id) return e;
         const ohne = e.sprechgruppen.filter((x) => x.id !== s.id);
@@ -76,7 +76,7 @@ export function useSprechgruppen({
         betrifft: () => [sache],
         send: async () => {
           const neu = await legeEinsatzSprechgruppeAn(einsatzId, { bezeichnung, betriebsart });
-          setLokal<Sprechgruppe[]>(queryClient, einsatzKeys.sprechgruppen(einsatzId), (alt) => [
+          replaceDaten<Sprechgruppe[]>(queryClient, einsatzKeys.sprechgruppen(einsatzId), (alt) => [
             ...alt,
             neu,
           ]);

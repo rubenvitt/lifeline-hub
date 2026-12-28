@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { fehlerText } from '../../api/client';
 import type { Einheit } from '../../api/types';
+import { STAND_BLEIBT } from '../../kraefte/datenWeg';
 import { istWirksam, quittungText, type Namen } from '../../kraefte/tafel/umgliedernKern';
 import { useUmgliederSchritt } from '../../kraefte/tafel/useUmgliedern';
 import { konfliktText, useAblehnungen } from '../bausteine';
@@ -82,26 +83,31 @@ export function useVerschieben({
       melde({ text: ablehnungText(frage), ziel: ziel(einheitId), vorgang: VERSCHIEBEN });
   };
 
-  const { run, runZurueck, version } = useUmgliederSchritt(einsatzId, namen, (fremd, s) => {
-    const schritt = s as VerschiebeSchritt;
-    // Steht sie schon, wo sie hinsollte, gibt es nichts zu entscheiden.
-    if (fremd.wert === schritt.nach) raeume(ziel(schritt.eid), VERSCHIEBEN);
-    else
-      ask({
-        einheitId: schritt.eid,
-        name: schritt.name,
-        text: konfliktText(
-          {
-            von: fremd.vermerk?.von ?? undefined,
-            um: fremd.vermerk && zeit(fremd.vermerk.at),
-          },
-          fremd.anzeige ??
-            (schritt.art === 'abschnitt' ? 'ohne Abschnitt' : 'keiner Einheit unterstellt'),
-        ),
-        trotzdem: { ...schritt, von: fremd.wert as number | null },
-      });
-    return 'offen';
-  });
+  const { run, runZurueck, version } = useUmgliederSchritt(
+    einsatzId,
+    namen,
+    (fremd, s) => {
+      const schritt = s as VerschiebeSchritt;
+      // Steht sie schon, wo sie hinsollte, gibt es nichts zu entscheiden.
+      if (fremd.wert === schritt.nach) raeume(ziel(schritt.eid), VERSCHIEBEN);
+      else
+        ask({
+          einheitId: schritt.eid,
+          name: schritt.name,
+          text: konfliktText(
+            {
+              von: fremd.vermerk?.von ?? undefined,
+              um: fremd.vermerk && zeit(fremd.vermerk.at),
+            },
+            fremd.anzeige ??
+              (schritt.art === 'abschnitt' ? 'ohne Abschnitt' : 'keiner Einheit unterstellt'),
+          ),
+          trotzdem: { ...schritt, von: fremd.wert as number | null },
+        });
+      return 'offen';
+    },
+    STAND_BLEIBT,
+  );
 
   const move = async (schritt: VerschiebeSchritt) => {
     const { eid } = schritt;

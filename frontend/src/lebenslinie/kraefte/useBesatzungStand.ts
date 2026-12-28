@@ -3,7 +3,7 @@ import { ApiError, isVeraltet } from '../../api/client';
 import { listeEinsatzFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeEinsatzPersonal, type PlatzierungBody } from '../../api/einsatzPersonal';
 import { einsatzKeys } from '../../api/queryKeys';
-import { setLokal } from '../../api/serverStand';
+import { replaceDaten } from '../../api/replaceDaten';
 import type { EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
 import type { Namen } from '../../kraefte/tafel/umgliedernKern';
 import { readFrisch } from './readFrisch';
@@ -25,7 +25,7 @@ export function useBesatzungStand(einsatzId: number, namen: Namen) {
   const personal = einsatzKeys.personal(einsatzId);
   const fahrzeuge = einsatzKeys.fahrzeuge(einsatzId);
   const update = <T>(key: readonly unknown[], tu: (alt: T[]) => T[]) =>
-    setLokal<T[]>(queryClient, key, tu);
+    replaceDaten<T[]>(queryClient, key, tu);
   const updatePersonal = (tu: (p: EinsatzPersonal) => EinsatzPersonal) =>
     update<EinsatzPersonal>(personal, (alt) => alt.map(tu));
 

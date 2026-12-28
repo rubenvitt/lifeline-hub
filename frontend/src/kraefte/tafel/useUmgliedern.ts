@@ -13,6 +13,7 @@ import {
   type FremderWert,
   type KonfliktFrage,
 } from '../../components/useFeldKonflikt';
+import { ALS_GELADEN, type DatenWeg } from '../datenWeg';
 import {
   gegenschritt,
   istWirksam,
@@ -83,6 +84,8 @@ export function useUmgliederSchritt(
   namen: Namen,
   /** Fragt bei einem 409 statt des Fensters (`useFeldKonflikt`). */
   frage?: (fremd: FremderWert, s: Schritt) => ReturnType<KonfliktFrage>,
+  /** Was der Schritt am Stand der Liste ändert; dieselbe Konstante bei jedem Bild. */
+  datenWeg: DatenWeg = ALS_GELADEN,
 ) {
   const qc = useQueryClient();
   const konflikt = useFeldKonflikt();
@@ -122,22 +125,22 @@ export function useUmgliederSchritt(
     (s: Schritt): ((isFrisch: boolean) => void) => {
       const key =
         s.art === 'person' ? einsatzKeys.personal(einsatzId) : einsatzKeys.einheiten(einsatzId);
-      void qc.cancelQueries({ queryKey: key });
+      void datenWeg.cancel(qc, key);
       const id = s.art === 'person' ? s.epId : s.eid;
       const vorher = qc.getQueryData<{ id: number }[]>(key)?.find((z) => z.id === id);
       if (s.art === 'person') {
-        qc.setQueryData<EinsatzPersonal[]>(key, (alt) => alt && wendePersonAn(alt, s));
+        datenWeg.update<EinsatzPersonal[]>(qc, key, (alt) => wendePersonAn(alt, s));
       } else {
-        qc.setQueryData<Einheit[]>(key, (alt) => alt && wendeEinheitAn(alt, s, namenRef.current));
+        datenWeg.update<Einheit[]>(qc, key, (alt) => wendeEinheitAn(alt, s, namenRef.current));
       }
       setVersion((v) => v + 1);
       return (isFrisch) => {
         // Nur die eigene Zeile: Inzwischen kann ein zweiter Schritt an einer anderen stehen.
-        if (vorher && !isFrisch) replaceZeile(qc, key, vorher);
+        if (vorher && !isFrisch) replaceZeile(qc, datenWeg, key, vorher);
         setVersion((v) => v + 1);
       };
     },
-    [qc, einsatzId],
+    [qc, einsatzId, datenWeg],
   );
 
   const sende = useCallback(
@@ -186,12 +189,20 @@ export function useUmgliederSchritt(
       runMit(s, async (onFrisch) => {
         const eigene = frageRef.current;
         const r = await konflikt({
-          ...auftrag(s, einsatzId, qc, namenRef.current, sende, onFrisch, eigene !== undefined),
+          ...auftrag(
+            s,
+            einsatzId,
+            { qc, datenWeg },
+            namenRef.current,
+            sende,
+            onFrisch,
+            eigene !== undefined,
+          ),
           frage: eigene && ((fremd) => eigene(fremd, s)),
         });
         return r === VERWORFEN || r === OFFEN_LASSEN ? 'verfallen' : 'gespeichert';
       }),
-    [runMit, konflikt, einsatzId, qc, sende],
+    [runMit, konflikt, einsatzId, qc, sende, datenWeg],
   );
 
   /** Nimmt den gespeicherten Schritt zurück. Ein Konflikt fragt nicht, er lehnt ab. */
@@ -393,15 +404,19 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
 }
 
 /** Trägt eine Zeile in die Liste ein; die übrigen bleiben, wie sie dastehen. */
-const replaceZeile = <T extends { id: number }>(qc: QueryClient, key: QueryKey, zeile: T) =>
-  qc.setQueryData<T[]>(key, (alt) => alt?.map((z) => (z.id === zeile.id ? zeile : z)));
+const replaceZeile = <T extends { id: number }>(
+  qc: QueryClient,
+  datenWeg: DatenWeg,
+  key: QueryKey,
+  zeile: T,
+) => datenWeg.update<T[]>(qc, key, (alt) => alt.map((z) => (z.id === zeile.id ? zeile : z)));
 
 const feldVon = (s: Schritt) => (s.art === 'abschnitt' ? 'abschnitt_id' : 'ueber_einheit_id');
 
 function auftrag(
   s: Schritt,
   einsatzId: number,
-  qc: QueryClient,
+  { qc, datenWeg }: { qc: QueryClient; datenWeg: DatenWeg },
   namen: Namen,
   sende: (s: Schritt, erwartet: boolean) => Promise<unknown>,
   /** Die eigene Zeile steht so da, wie der Server sie jetzt führt. */
@@ -421,7 +436,7 @@ function auftrag(
   ) => {
     const frisch = (await liste).find((z) => z.id === id);
     if (frisch) {
-      replaceZeile(qc, key, frisch);
+      replaceZeile(qc, datenWeg, key, frisch);
       onFrisch();
     }
     return frisch;

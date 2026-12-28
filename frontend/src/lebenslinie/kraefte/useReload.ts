@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { EINSATZ_KEYS, einsatzKeys } from '../../api/queryKeys';
+import { cancelAbruf } from '../../api/replaceDaten';
 
 /**
  * Holt neu, was ein Schritt an einer Einheit ändern kann: ihre Kräfte, ihren Raum, das ETB.
@@ -25,7 +26,11 @@ export function useReload(einsatzId: number) {
           einsatzKeys.etb(einsatzId),
           einsatzKeys.kraefteZeitachse(einsatzId),
         ].map((queryKey) => {
-          if (isUngewiss) void queryClient.cancelQueries({ queryKey, type: 'inactive' });
+          if (isUngewiss)
+            queryClient
+              .getQueryCache()
+              .findAll({ queryKey, type: 'inactive' })
+              .forEach(cancelAbruf);
           return queryClient.invalidateQueries({ queryKey });
         }),
       ),

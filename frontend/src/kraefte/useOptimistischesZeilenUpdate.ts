@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { StatusKategorie } from '../api/types';
+import { ALS_GELADEN, type DatenWeg } from './datenWeg';
 
 interface Optionen<T extends { id: number }, V> {
   /** Listen-Query, deren Zeile optimistisch geändert wird. */
@@ -25,6 +26,8 @@ interface Optionen<T extends { id: number }, V> {
    */
   onFehler?: (e: unknown, v: V) => void;
   onSettled: () => void;
+  /** Was der Schritt am Stand der Liste ändert; Vorgabe ist der Weg der alten Seiten. */
+  datenWeg?: DatenWeg;
 }
 
 /**
@@ -43,21 +46,24 @@ export function useOptimistischesZeilenUpdate<T extends { id: number }, V>({
   onBeginn,
   onFehler,
   onSettled,
+  datenWeg = ALS_GELADEN,
 }: Optionen<T, V>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn,
     onMutate: async (v: V) => {
       onBeginn?.(v);
-      await qc.cancelQueries({ queryKey });
+      await datenWeg.cancel(qc, queryKey);
       const id = zeilenId(v);
       const vorher = qc.getQueryData<T[]>(queryKey)?.find((z) => z.id === id);
-      qc.setQueryData<T[]>(queryKey, (alt) => alt?.map((z) => (z.id === id ? anwenden(z, v) : z)));
+      datenWeg.update<T[]>(qc, queryKey, (alt) =>
+        alt.map((z) => (z.id === id ? anwenden(z, v) : z)),
+      );
       return { vorher };
     },
     onSuccess: (serverStand: T, v: V) => {
-      qc.setQueryData<T[]>(queryKey, (alt) =>
-        alt?.map((z) => (z.id === serverStand.id ? serverStand : z)),
+      datenWeg.update<T[]>(qc, queryKey, (alt) =>
+        alt.map((z) => (z.id === serverStand.id ? serverStand : z)),
       );
       onErfolg?.(serverStand, v);
     },
@@ -65,8 +71,8 @@ export function useOptimistischesZeilenUpdate<T extends { id: number }, V>({
       const vorher = kontext?.vorher;
       if (vorher) {
         const id = zeilenId(v);
-        qc.setQueryData<T[]>(queryKey, (aktuell) =>
-          aktuell?.map((z) =>
+        datenWeg.update<T[]>(qc, queryKey, (aktuell) =>
+          aktuell.map((z) =>
             z.id === id && nochOptimistisch(z, v) ? zuruecknehmen(z, vorher) : z,
           ),
         );

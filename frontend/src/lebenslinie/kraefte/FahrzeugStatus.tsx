@@ -4,8 +4,9 @@ import { isVeraltet } from '../../api/client';
 import { listeFahrzeugStatus } from '../../api/fahrzeugStatus';
 import { listeEinheiten, setzeEinheitStatus } from '../../api/einheiten';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
-import { setLokal } from '../../api/serverStand';
+import { replaceDaten } from '../../api/replaceDaten';
 import type { Einheit, EinsatzFahrzeug } from '../../api/types';
+import { STAND_BLEIBT } from '../../kraefte/datenWeg';
 import {
   fmsStatusOptionen,
   handStatusOptionen,
@@ -131,6 +132,7 @@ export function FahrzeugStatus({
       melde: (id, fehler) => gruende.current.set(id, fehler),
     },
     {
+      datenWeg: STAND_BLEIBT,
       frage: (fremd, id) => {
         gruende.current.set(id, toKonflikt(fremd, zeit));
         return 'offen';
@@ -214,7 +216,7 @@ export function EinheitStatus({
 
   const save = async (neu: number | null, erwartet: number | null) => {
     const antwort = await setzeEinheitStatus(einsatzId, einheit.id, neu, erwartet);
-    setLokal<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
+    replaceDaten<Einheit[]>(queryClient, einsatzKeys.einheiten(einsatzId), (alt) =>
       alt.map((e) => (e.id === antwort.id ? ohneBeleg(antwort) : e)),
     );
     void queryClient.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });

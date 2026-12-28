@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { listeEinheiten, uebernehmeEinheit, weiseEinheitAb } from '../../api/einheiten';
 import { einsatzKeys } from '../../api/queryKeys';
-import { setLokal } from '../../api/serverStand';
+import { replaceDaten } from '../../api/replaceDaten';
 import type { Einheit } from '../../api/types';
 import { useQuittung } from '../bausteine';
 import { readFrisch } from './readFrisch';
@@ -28,7 +28,7 @@ export function useUebernahme(einsatzId: number, einheitId: number, name: string
     uebernehmen: async () => {
       try {
         const neu = await uebernehmeEinheit(einsatzId, einheitId, {});
-        setLokal<Einheit[]>(queryClient, queryKey, (alt) =>
+        replaceDaten<Einheit[]>(queryClient, queryKey, (alt) =>
           alt.map((e) => (e.id === einheitId ? neu : e)),
         );
         wege.end(einheitWeg(einheitId), `${name} übernommen`);

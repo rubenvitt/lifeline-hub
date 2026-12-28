@@ -8,6 +8,7 @@ import {
 } from '../../components/ungewoehnlichRiegel';
 import type { Einheit } from '../../api/types';
 import { rechteFuer } from '../../test/rechte';
+import { einsatzKeys } from '../../api/queryKeys';
 import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import {
@@ -1783,5 +1784,70 @@ describe('Eine Einheit entlassen', () => {
     await neuLaden();
     await waitFor(() => expect(quittung()).toBeEmptyDOMElement());
     expect(await akte()).not.toHaveTextContent('Zurücknehmen');
+  });
+});
+
+describe('Ein eigener Schritt macht keinen Stand jünger', () => {
+  const LISTEN = [
+    [
+      'Verschieben',
+      'units',
+      einsatzKeys.einheiten(7),
+      'units/1',
+      async () => userEvent.click(ziel(await waehleZiel(), 'Betreuung')),
+      { id: 1, abschnitt_id: 11 },
+      { id: 1, abschnitt_id: 10 },
+    ],
+    [
+      'Fahrzeugstatus',
+      'vehicles',
+      einsatzKeys.fahrzeuge(7),
+      'vehicles/20',
+      async () => {
+        await druecke(/83-1/);
+        await userEvent.click(ziel(await akte(), 'S3 Auf Anfahrt'));
+      },
+      { id: 20, status_id: 3 },
+      { id: 20, status_id: 2 },
+    ],
+  ] as const;
+
+  describe.each(LISTEN)('%s', (_, liste, queryKey, pfad, step, neu, alt) => {
+    const listenStand = () => stand.client.getQueryState(queryKey)!;
+    /** Die Liste ließ sich zuletzt nicht mehr laden, und jeder weitere Versuch hängt. */
+    const loadVeraltet = async () => {
+      renderSeite();
+      await akte();
+      await knopf(/83-1/);
+      const url = `${API}/${liste}`;
+      server.use(http.get(url, () => HttpResponse.error()));
+      await act(() => stand.client.refetchQueries({ queryKey }));
+      expect(listenStand().status).toBe('error');
+      // Eine andere Liste antwortet: Die Verbindung ist wieder da, diese Liste bleibt alt.
+      await act(() => stand.client.refetchQueries({ queryKey: einsatzKeys.material(7) }));
+      server.use(http.get(url, () => new Promise<never>(() => {})));
+      return listenStand().dataUpdatedAt;
+    };
+    const expectAlt = (seit: number) =>
+      expect(listenStand()).toMatchObject({ dataUpdatedAt: seit, status: 'error' });
+
+    it('angenommen', async () => {
+      const seit = await loadVeraltet();
+      await step();
+      await waitFor(() => expect(stand.gesendet).toHaveLength(1));
+      await waitFor(() => expect(quittung()).toHaveTextContent('→'));
+      expect(listenStand().data).toContainEqual(expect.objectContaining(neu));
+      expectAlt(seit);
+      if (liste === 'units') expect(screen.getByText('nicht aktuell')).toBeInTheDocument();
+    });
+
+    it('abgelehnt und wieder herausgenommen', async () => {
+      const seit = await loadVeraltet();
+      lehneAb(pfad, 'Raum ist geschlossen');
+      await step();
+      await screen.findAllByText(/Raum ist geschlossen/);
+      expect(listenStand().data).toContainEqual(expect.objectContaining(alt));
+      expectAlt(seit);
+    });
   });
 });

@@ -10,7 +10,7 @@ import {
   updateDisposition,
 } from '../../api/einsatzMaterial';
 import { einsatzKeys } from '../../api/queryKeys';
-import { setLokal } from '../../api/serverStand';
+import { replaceDaten } from '../../api/replaceDaten';
 import { readServerStand } from '../../api/serverStand';
 import type {
   Einheit,
@@ -90,7 +90,7 @@ export function useMaterial({
   const key = einsatzKeys.material(einsatzId);
   /** Ein gelungener Schritt steht gleich da, nicht erst nach dem nächsten Abruf. */
   const set = (...neu: EinsatzMaterial[]) => {
-    setLokal<EinsatzMaterial[]>(queryClient, key, (alt) => [
+    replaceDaten<EinsatzMaterial[]>(queryClient, key, (alt) => [
       ...alt.map((p) => neu.find((n) => n.id === p.id) ?? p),
       ...neu.filter((n) => !alt.some((p) => p.id === n.id)),
     ]);

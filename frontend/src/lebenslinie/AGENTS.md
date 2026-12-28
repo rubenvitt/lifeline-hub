@@ -202,7 +202,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     der Block ist dann das Ziel. „Ungewiss, ob zurückgenommen“ steht am Eintrag, gleich wo jemand drückte.
     Als neu geladen zählt nur ein Abruf, der nach dem Scheitern begann (`useReload(…)(true)`), und von
     wann ein Stand ist, sagt nur `useServerStand` (`api/serverStand.ts`), nie `dataUpdatedAt`: Das hebt
-    auch jeder eigene Schritt, der seine Zeile am Gerät setzt.
+    auch, was die alte Oberfläche am Gerät setzt.
   - **Schritte an derselben Sache laufen nacheinander**, auch das Zurücknehmen, gleich ob am Eintrag oder
     in der Quittung: Jeder läuft in `track` (`useRueckwege`), und was dort schreibt, ist gesperrt, solange
     `isBelegt` gilt. Sonst nähme, was gelingt, auch eine Ablehnung mit, die erst danach kam. Sachen sind
@@ -517,9 +517,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   räumt ihn, die Zahl im Kopf zählt ihn nicht.
 - **Die Alarmzeile sagt an jeder Breite, was passiert ist:** Der Text bricht um, bevor er endet, unter
   1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
-- **Das Gerät macht keinen Stand jünger:** „Gesehen“ und „gelesen“ ändern geladene Listen nur über
-  `api/replaceDaten.ts`, nie über `setQueryData`; wer danach einen Abruf abbricht, nimmt `cancelAbruf`
-  von dort, sonst steht wieder der alte Wert da. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
+- **Das Gerät macht keinen Stand jünger:** „Gesehen“, „gelesen“ und jeder eigene Schritt an den
+  Kräften ändern geladene Listen nur über `api/replaceDaten.ts`, nie über `setQueryData`: Stand, Fehler
+  und „neu abzurufen“ bleiben. Wer danach einen Abruf abbricht, nimmt `cancelAbruf` von dort, sonst steht
+  wieder der alte Wert da. Wo ein Schreibweg auch der alten Oberfläche dient, wählt der neue Rahmen
+  `STAND_BLEIBT` (`kraefte/datenWeg.ts`); dort bleibt es bei `ALS_GELADEN`. Ein Ruf, den die Liste nicht nennt, bleibt, bis eine
   Antwort auf eine spätere Frage ihn kennt oder für erledigt erklärt. Was zuerst kam, sagt die laufende
   Nummer (`alarm/reihenfolge.ts`), nie die Uhr des Geräts: Sie lässt sich stellen.
 - **Je Einsatz ein eigener Rahmen:** `EinsatzRahmenWahl.tsx` gibt ihm die Einsatz-ID als `key`. Was

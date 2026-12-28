@@ -10,8 +10,8 @@ import { fetchErfolgeVerfolgen } from '../offline/lagebildBestaetigung';
 
 /**
  * Von wann eine Abfrage vom Server ist. `dataUpdatedAt` sagt das nicht: Jeder eigene Schritt, der seine
- * Zeile sofort zeigt (`setQueryData`), hebt es, ohne dass jemand gefragt hätte. Wer behauptet, etwas sei
- * seit einem Zeitpunkt neu geladen, fragt deshalb hier. Ein vom Gerät wiederhergestellter Stand
+ * Zeile über `setQueryData` zeigt, hebt es, ohne dass jemand gefragt hätte (`replaceDaten.ts` tut das
+ * nicht). Wer behauptet, etwas sei seit einem Zeitpunkt neu geladen, fragt deshalb hier. Ein vom Gerät wiederhergestellter Stand
  * (`offline/`) ist in dieser Sitzung nie gelesen.
  */
 const gelesen = new WeakMap<Query, number>();
@@ -24,15 +24,6 @@ export const trackServerStand = (client: QueryClient) =>
   fetchErfolgeVerfolgen(client, (key) => {
     const query = find(client, key);
     if (query) gelesen.set(query, query.state.dataUpdatedAt);
-  });
-
-/**
- * Zeigt einen eigenen Schritt sofort, ohne den Stand jünger zu machen: Daneben kann alles andere der
- * Liste alt sein, und „Stand 14:05“ meint sie ganz. Was nicht geladen ist, bleibt es.
- */
-export const setLokal = <T>(client: QueryClient, queryKey: QueryKey, tu: (alt: T) => T) =>
-  void client.setQueryData<T>(queryKey, (alt) => (alt === undefined ? undefined : tu(alt)), {
-    updatedAt: client.getQueryState(queryKey)?.dataUpdatedAt,
   });
 
 /** Wann der Server die Abfrage zuletzt beantwortet hat; 0, wenn noch nie. */
