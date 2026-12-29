@@ -2337,7 +2337,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Regie (LLH-2717): Schalter und das Konto, unter dem sie Meldungen ablegt.
             retain("selbstlauf", G_KONFIG),
             retain("regie_konto_id", G_FK),
-            // Verlauf der Übungsuhr (LLH-2724, Mig 0500): Serverzeiten und Übungszeiten, keine Person.
+            // Verlauf der Übungsuhr (LLH-2724, Mig 0502): Serverzeiten und Übungszeiten, keine Person.
             retain(
                 "uhr_verlauf",
                 "Verlauf der Übungsuhr (Zeitpunkte und Übungszeiten, kein Personenbezug)",
@@ -2405,7 +2405,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erledigt_uebungszeit_ms", G_ZAEHLER),
             retain("erledigt_von", G_FK),
             retain("meldung_id", G_FK),
-            // Auswertung (LLH-2724, Mig 0500): Zuordnung der Regie und von Hand gesetzte
+            // Auswertung (LLH-2724, Mig 0502): Zuordnung der Regie und von Hand gesetzte
             // Reaktionen. Deren Notiz ist Freitext der Regie und fällt mit dem Einsatz.
             retain("erfasst_meldung_id", G_FK),
             retain("erfasst_etb_id", G_FK),
@@ -2814,7 +2814,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("eskaliert", G_KONFIG),
             retain("richtung", G_ENUM),
             retain("erledigt_at", G_ZEIT),
-            // Erster Wechsel weg von neu bzw. in Bearbeitung (LLH-2724, Mig 0500), nur Zeit.
+            // Erster Wechsel weg von neu bzw. in Bearbeitung (LLH-2724, Mig 0502), nur Zeit.
             retain("gesichtet_at", G_ZEIT),
             retain("bearbeitung_at", G_ZEIT),
             retain("einheit_id", G_FK),

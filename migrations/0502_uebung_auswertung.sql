@@ -23,7 +23,7 @@
 --
 -- Die Spalten liegen in schon gespiegelten Tabellen; deren Trigger nennen keine Spalten.
 --
--- Abgesichert von db::tests::migration_0500_uebung_auswertung.
+-- Abgesichert von db::tests::migration_0502_uebung_auswertung.
 ALTER TABLE meldung ADD COLUMN gesichtet_at TEXT;
 ALTER TABLE meldung ADD COLUMN bearbeitung_at TEXT;
 

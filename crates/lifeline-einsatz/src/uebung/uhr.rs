@@ -1,4 +1,4 @@
-//! Verlauf der Übungsuhr (LLH-2724, Mig 0500): je Wechsel ein Eintrag in `uebung.uhr_verlauf`,
+//! Verlauf der Übungsuhr (LLH-2724, Mig 0502): je Wechsel ein Eintrag in `uebung.uhr_verlauf`,
 //! damit die Auswertung jeden Serverzeitpunkt in Übungszeit umrechnet. Geschrieben in derselben
 //! Anweisung wie der Wechsel (`repo`), also nie ohne ihn.
 //!

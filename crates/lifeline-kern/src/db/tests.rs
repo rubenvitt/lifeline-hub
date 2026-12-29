@@ -17461,14 +17461,14 @@ async fn migration_0498_geraet_kopplung_leitstelle() {
     assert_eq!(nach, None, "die Kopplung verliert ihre Rolle");
 }
 
-// ── LLH-2724: Auswertung der Übung (0500) ────────────────────────────────────────────────
+// ── LLH-2724: Auswertung der Übung (0502) ────────────────────────────────────────────────
 
 /// Zeitstempel der Meldung (erster Wert gewinnt, still in der Spiegel-Übernahme), Verlauf der
 /// Übungsuhr (laufende Übungen ohne Verlauf = Näherung) und die Zuordnung der Regie.
 #[tokio::test]
-async fn migration_0500_uebung_auswertung() {
+async fn migration_0502_uebung_auswertung() {
     // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
-    const VERSION: i64 = 500;
+    const VERSION: i64 = 502;
     let pool = pool_bis(
         SqliteConnectOptions::new().filename(":memory:"),
         VERSION - 1,
