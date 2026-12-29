@@ -114,7 +114,8 @@ pub trait Modelle: Send + Sync {
 }
 
 /// Stand bis zu den Teilen 5–7: keine Stellenart hat ein Modell, also handelt keine Stelle.
-/// Konten und Kopplungen entstehen trotzdem, damit Einlagen und Schalter sie schon nutzen.
+/// Konten entstehen trotzdem bei Bedarf (`konto::konto_der_rolle`), Kopplungen erst mit einem
+/// Modell.
 pub struct OhneModelle;
 
 impl Modelle for OhneModelle {

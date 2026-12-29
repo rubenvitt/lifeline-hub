@@ -245,6 +245,7 @@ fn parameter_kommen_aus_dem_drehbuch() {
 fn marke_liest_die_rolle_des_verfassers() {
     assert_eq!(
         gespielt_von_sql!("m.erfasst_von_id"),
-        "(SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = m.erfasst_von_id)"
+        "COALESCE((SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = m.erfasst_von_id), \
+         (SELECT 'Übungsregie' FROM uebung ue WHERE ue.regie_konto_id = m.erfasst_von_id))"
     );
 }

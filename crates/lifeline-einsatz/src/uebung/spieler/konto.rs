@@ -18,6 +18,10 @@ use super::super::Uebungseinsatz;
 use crate::error::AppError;
 use crate::geraet::Funktionsansicht;
 
+/// Anzeigename des Kontos der Regie: steht als Erfasser an jeder digital eingespielten Meldung
+/// (LLH-2717).
+pub const REGIE_ANZEIGENAME: &str = "Übungsregie · gespielt";
+
 /// Anzeigename des Kontos einer Rolle: „UHS 1 · gespielt“.
 pub fn anzeigename(rolle: &str) -> String {
     format!("{rolle} · gespielt")
@@ -125,4 +129,35 @@ pub(crate) async fn widerrufen(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+/// Das Konto der Regie der Übung `uebung_id` (LLH-2717): unter ihm legt die Regie digitale
+/// Einlagen als Meldung ab. Je Übung eines, beim ersten Aufruf in derselben Transaktion angelegt;
+/// die Übung muss zum geprüften Einsatz gehören (sonst 404).
+pub async fn regie_konto(
+    conn: &mut SqliteConnection,
+    uebungseinsatz: &Uebungseinsatz,
+    uebung_id: i64,
+) -> Result<i64, AppError> {
+    let zeile: Option<(Option<i64>, i64)> = sqlx::query_as(
+        "SELECT u.regie_konto_id, e.org_id FROM uebung u JOIN einsatz e ON e.id = u.einsatz_id \
+         WHERE u.id = ? AND u.einsatz_id = ?",
+    )
+    .bind(uebung_id)
+    .bind(uebungseinsatz.einsatz_id())
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some((konto, org_id)) = zeile else {
+        return Err(AppError::NotFound);
+    };
+    if let Some(id) = konto {
+        return Ok(id);
+    }
+    let id = crate::geraet::repo::geraetekonto_anlegen(conn, org_id, REGIE_ANZEIGENAME).await?;
+    sqlx::query("UPDATE uebung SET regie_konto_id = ? WHERE id = ?")
+        .bind(id)
+        .bind(uebung_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(id)
 }

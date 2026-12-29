@@ -41,21 +41,24 @@ pub const SCHRITT_MS: i64 = 10_000;
 /// Sprung um eine Stunde braucht so 360 Schritte, also sechs Takte.
 pub const SCHRITTE_JE_TAKT: i64 = 60;
 
-/// Größter Lauf (`uebung_rolle.lauf`), wie der CHECK der Migration 0493.
+/// Größter Lauf (`uebung_rolle.lauf`), wie der CHECK der Migration 0495.
 pub const LAUF_BYTES_MAX: usize = 16 * 1024;
 
 /// So viele abgewiesene Handlungen hält der Lauf einer Stelle für Regie und Auswertung.
 const ABGEWIESEN_MAX: usize = 10;
 
-/// SQL-Ausdruck: die Rolle der gespielten Stelle, deren Konto in der Spalte steht, sonst NULL.
-/// Die Marke „gespielt“ am Lesen (Meldung, ETB-Eintrag, Person …): der Verfasser ist das Konto
-/// einer Rolle. Am Hub bildet der Spiegel beide Seiten auf denselben Stellvertreter ab.
+/// SQL-Ausdruck: die Rolle der gespielten Stelle, deren Konto in der Spalte steht, „Übungsregie“
+/// für das Konto der Regie (digitale Einlagen, LLH-2717), sonst NULL. Die Marke „gespielt“ am
+/// Lesen (Meldung, ETB-Eintrag, Person …): der Verfasser ist ein Konto des Trainingsmodus. Am Hub
+/// bildet der Spiegel beide Seiten auf denselben Stellvertreter ab.
 macro_rules! gespielt_von_sql {
     ($spalte:literal) => {
         concat!(
-            "(SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = ",
+            "COALESCE((SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = ",
             $spalte,
-            ")"
+            "), (SELECT 'Übungsregie' FROM uebung ue WHERE ue.regie_konto_id = ",
+            $spalte,
+            "))"
         )
     };
 }

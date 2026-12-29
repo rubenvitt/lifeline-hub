@@ -8,6 +8,7 @@
 
 pub mod besetzung;
 pub mod drehbuch;
+pub mod einlage;
 pub mod repo;
 pub mod spieler;
 

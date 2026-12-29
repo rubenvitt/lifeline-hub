@@ -2328,6 +2328,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("angelegt_at", G_ZEIT),
             retain("geaendert_at", G_ZEIT),
             retain("drehbuch", G_DREHBUCH),
+            // Regie (LLH-2717): Schalter und das Konto, unter dem sie Meldungen ablegt.
+            retain("selbstlauf", G_KONFIG),
+            retain("regie_konto_id", G_FK),
         ],
     },
     // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.
@@ -2347,7 +2350,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("art", G_ENUM),
             retain("uhs_id", G_FK),
             retain("einheit_id", G_FK),
-            // Gespielte Stelle (LLH-2718, Mig 0493): Konto, Schalter und Lauf des Ablaufmodells.
+            // Gespielte Stelle (LLH-2718, Mig 0495): Konto, Schalter und Lauf des Ablaufmodells.
             // Der Lauf kann festhalten, was die Stelle über ihre Leserouten sah (auch Eingaben der
             // Übenden), und fällt deshalb mit dem Einsatz.
             retain("konto_id", G_FK),
@@ -2382,6 +2385,13 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erwartet", G_ENUM),
             retain("erwartet_notiz", G_DREHBUCH),
             retain("notiz", G_DREHBUCH),
+            // Regie (LLH-2717): was mit der Einlage geschah, wann und die angelegte Meldung.
+            retain("zustand", G_ENUM),
+            retain("ausgabe", G_ENUM),
+            retain("erledigt_at", G_ZEIT),
+            retain("erledigt_uebungszeit_ms", G_ZAEHLER),
+            retain("erledigt_von", G_FK),
+            retain("meldung_id", G_FK),
         ],
     },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.
@@ -3700,7 +3710,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("vermittlung_meldung_bis", G_ZAEHLER),
             scrub("vermittlung_quittiert", Strategie::NullSetzen, Z_EINSATZ),
             retain("ende_grund", G_ENUM),
-            // Interne Kopplung einer gespielten Stelle (LLH-2718, Mig 0493).
+            // Interne Kopplung einer gespielten Stelle (LLH-2718, Mig 0495).
             retain("uebung_rolle_id", G_FK),
         ],
     },

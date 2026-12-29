@@ -11,7 +11,7 @@ import { useViewport } from '../../components/useViewport';
 import EinsatzInhalt, { EinsatzNichtGeladen } from '../../einsatz/EinsatzInhalt';
 import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
-import { darfErfassungBeantragen, darfLeitungsaktion } from '../../einsatz/schreibrecht';
+import { darfErfassungBeantragen, darfLeitungsaktion, hatRecht } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
 import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
 import { NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
@@ -26,7 +26,7 @@ import FuehrungHinweisband from '../../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../../instanz/IosPushHubBand';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import HelferAlarmDialog from '../../pages/einstellungen/HelferAlarmDialog';
-import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
+import { einsatzEinstellungenPfad, regiePfad } from '../../routing/deeplinks';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
@@ -220,7 +220,15 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 freigaben={freigaben}
               >
                 <div ref={rahmen} className="ll-rahmen">
-                  <UebungsBand einsatz={einsatz} flach={isAmHandy(viewport) ? 'handy' : 'breit'} />
+                  <UebungsBand
+                    einsatz={einsatz}
+                    flach={isAmHandy(viewport) ? 'handy' : 'breit'}
+                    regie={
+                      einsatz && hatRecht(einsatz, 'incident:exercise')
+                        ? regiePfad(einsatzId)
+                        : undefined
+                    }
+                  />
                   <div ref={kopf} className="ll-rahmen-oben">
                     <Kopf
                       einsatzId={einsatzId}

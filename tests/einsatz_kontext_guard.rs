@@ -177,15 +177,21 @@ const LEITUNGS_HANDLER: &[(&str, &str, &str)] = &[
     ("helfer_alarm", "beenden", "HelferVerwalten"),
     ("helfer_alarm", "erreichbarkeit", "HelferVerwalten"),
     ("uebung", "anhalten", "UebungLeiten"),
+    ("uebung", "ausgabe_setzen", "UebungLeiten"),
     ("uebung", "beenden", "UebungLeiten"),
     ("uebung", "besetzung_aendern", "UebungLeiten"),
     ("uebung", "besetzung_lesen", "UebungLeiten"),
     ("uebung", "drehbuecher", "UebungLeiten"),
+    ("uebung", "einlagen", "UebungLeiten"),
+    ("uebung", "einspielen", "UebungLeiten"),
     ("uebung", "fortsetzen", "UebungLeiten"),
     ("uebung", "gespielt_setzen", "UebungLeiten"),
+    ("uebung", "selbstlauf", "UebungLeiten"),
     ("uebung", "springen", "UebungLeiten"),
     ("uebung", "starten", "UebungLeiten"),
+    ("uebung", "ueberspringen", "UebungLeiten"),
     ("uebung", "vorbereiten", "UebungLeiten"),
+    ("uebung", "wieder_aufnehmen", "UebungLeiten"),
 ];
 
 /// Der Recht-Marker und der Modul-Marker aus den Typparametern eines Gates (`A, B` ohne die

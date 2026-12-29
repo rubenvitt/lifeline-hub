@@ -14,7 +14,7 @@
 --    widerrufen mit dem Ende der Übung. Kopplungen sind nicht gespiegelt.
 --
 -- Keine neue Tabelle, keine neuen Spiegel-Trigger. Abgesichert von
--- db::tests::migration_0493_uebung_spieler.
+-- db::tests::migration_0495_uebung_spieler.
 ALTER TABLE uebung_rolle ADD COLUMN konto_id INTEGER REFERENCES benutzer(id);
 ALTER TABLE uebung_rolle ADD COLUMN gespielt INTEGER NOT NULL DEFAULT 1 CHECK (gespielt IN (0, 1));
 ALTER TABLE uebung_rolle ADD COLUMN lauf_ms INTEGER CHECK (lauf_ms IS NULL OR lauf_ms >= 0);

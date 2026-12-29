@@ -177,6 +177,7 @@ incident-suggestions	Einsatzvorschläge
 incident-templates	Einsatzvorlagen
 incidents	Einsätze
 info-line	Infotelefon
+injects	Einlagen
 injuries	Verletzungen
 instance	Instanz
 intake	Einwurf
@@ -251,6 +252,7 @@ organization	Organisation
 origin	Herkunft
 out-of-service	außer Dienst
 outbound-check	Ausgangsprüfung
+output	Ausgabeweg
 overlays	Fachebenen
 pair	koppeln
 pairings	Kopplungen
@@ -274,6 +276,7 @@ plan-template	Planvorlage
 planned-events	Veranstaltungen
 plans	Planungen
 played	gespielt
+play	einspielen
 position	-
 positions	Stellen
 posts	Posten
@@ -342,6 +345,7 @@ sections	Abschnitte
 sectors	Einsatzabschnitte
 seen	gesehen
 selection	Auswahl
+self-run	Selbstlauf
 sessions	Sitzungen
 set	festlegen
 settings	Einstellungen
@@ -360,6 +364,7 @@ situation-reports	Lageberichte
 situation-seen	Lage gesehen
 situation-snapshots	Lage-Snapshots
 sketches	Skizzen
+skip	überspringen
 snapshots	Schnappschüsse
 sources	Quellen
 split	aufteilen

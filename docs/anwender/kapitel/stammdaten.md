@@ -244,8 +244,8 @@ zum Begriff; der Dialog beginnt dann mit diesem Zeichen (siehe [Lagekarte](lagek
 ### Ein Drehbuch schreiben
 
 Ein Drehbuch legt fest, was in einer Übung zu welcher Übungszeit hereinkommt: Einlagen mit Weg,
-Absender, Empfänger und Wortlaut. Vorbereitet wird die Übung damit im Paneel „Übung“ (siehe
-[Einsatzdaten](einsatzdaten.md)).
+Absender, Empfänger und Wortlaut. Vorbereitet und eingespielt wird es auf der Seite „Regie“
+(siehe [Einsatzdaten](einsatzdaten.md)).
 
 1. Unter „Stammdaten“ „Drehbücher“ öffnen und „Neues Drehbuch“ wählen.
 2. Unter „Titel“ den Titel eintragen, nach Bedarf „Startwert“ und „Beschreibung“.

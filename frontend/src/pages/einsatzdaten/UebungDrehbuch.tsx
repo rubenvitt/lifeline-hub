@@ -99,16 +99,14 @@ function zuordnung(cast: readonly RolleZeile[], wahl: Wahl): Zuordnung[] {
   );
 }
 
-/**
- * Zeilen „Rolle · Stellenart · Stelle“; ohne `onChange` nur zur Ansicht. `zusatz` hängt je Rolle
- * eine vierte Spalte an (Schalter gespielt/besetzt, LLH-2718).
- */
+/** Zeilen „Rolle · Stellenart · Stelle“; ohne `onChange` nur zur Ansicht. */
 function ZuordnungZeilen({
   cast,
   wahl,
   stellen,
   onChange,
   disabled,
+  schmal = false,
   zusatz,
 }: {
   cast: readonly RolleZeile[];
@@ -116,16 +114,26 @@ function ZuordnungZeilen({
   stellen: Stellen;
   onChange?: (w: Wahl) => void;
   disabled?: boolean;
+  /** Schmale Spalte (Regie, LLH-2717): Rolle und Art in einer Zeile, die Stelle darunter. */
+  schmal?: boolean;
+  /**
+   * Je Rolle ein Zusatz (Schalter gespielt/besetzt, LLH-2718): schmal in einer Zeile über beide
+   * Spalten, sonst als vierte Spalte.
+   */
   zusatz?: (index: number) => ReactNode;
 }) {
+  // Die Stelle steht schmal in einer eigenen Zeile über beide Spalten.
+  const stelle = schmal ? { gridColumn: '1 / -1', marginBlockEnd: 'var(--lfh-luft-2)' } : {};
   return (
     <div
       data-lfh="uebung-zuordnung"
       style={{
         display: 'grid',
-        gridTemplateColumns: zusatz
-          ? 'minmax(8rem, max-content) max-content minmax(12rem, 1fr) max-content'
-          : 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
+        gridTemplateColumns: schmal
+          ? 'minmax(0, 1fr) max-content'
+          : zusatz
+            ? 'minmax(8rem, max-content) max-content minmax(12rem, 1fr) max-content'
+            : 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
         columnGap: 'var(--lfh-luft-3)',
         rowGap: 'var(--lfh-luft-1)',
         alignItems: 'center',
@@ -146,7 +154,9 @@ function ZuordnungZeilen({
             <Textstufe>{r.role}</Textstufe>
             <Textstufe ton="gedaempft">{STELLENART[r.kind]}</Textstufe>
             {r.kind === 'leitstelle' ? (
-              <Textstufe ton="gedaempft">spielt die Regie</Textstufe>
+              <div style={stelle}>
+                <Textstufe ton="gedaempft">spielt die Regie</Textstufe>
+              </div>
             ) : onChange ? (
               <Select
                 aria-label={`Stelle für ${r.role}`}
@@ -155,13 +165,15 @@ function ZuordnungZeilen({
                 disabled={disabled}
                 options={liste.filter((s) => !belegt.has(s.value))}
                 onChange={(v: number) => onChange({ ...wahl, [r.role]: v })}
-                style={{ width: '100%' }}
+                style={{ width: '100%', ...stelle }}
                 showSearch={{ optionFilterProp: 'label' }}
               />
             ) : (
-              <Textstufe>{liste.find((s) => s.value === wert)?.label ?? '–'}</Textstufe>
+              <div style={stelle}>
+                <Textstufe>{liste.find((s) => s.value === wert)?.label ?? '–'}</Textstufe>
+              </div>
             )}
-            {zusatz?.(index)}
+            {zusatz && <div style={stelle}>{zusatz(index)}</div>}
           </div>
         );
       })}
@@ -265,10 +277,13 @@ export function UebungBesetzungAnzeige({
   einsatzId,
   uebung,
   darf,
+  inRegie = false,
 }: {
   einsatzId: number;
   uebung: UebungAnzeige;
   darf: boolean;
+  /** Im Paneel „Stellen“ der Regie (LLH-2717): schmal, ohne Kopf (der Titel steht im Seitenkopf). */
+  inRegie?: boolean;
 }) {
   const qc = useQueryClient();
   const besetzung = useQuery({
@@ -303,13 +318,16 @@ export function UebungBesetzungAnzeige({
 
   return (
     <Stapel abstand="sm">
-      <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
-        <Textstufe ton="gedaempft">Drehbuch</Textstufe>
-        <Textstufe>{b.script_title}</Textstufe>
-        <span style={monoStil('monoKlein')}>{b.inject_count} Einlagen</span>
-      </Stapel>
+      {!inRegie && (
+        <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+          <Textstufe ton="gedaempft">Drehbuch</Textstufe>
+          <Textstufe>{b.script_title}</Textstufe>
+          <span style={monoStil('monoKlein')}>{b.inject_count} Einlagen</span>
+        </Stapel>
+      )}
       {b.cast.length > 0 && (
         <ZuordnungZeilen
+          schmal={inRegie}
           cast={b.cast}
           wahl={wahl}
           stellen={stellen}
@@ -317,12 +335,15 @@ export function UebungBesetzungAnzeige({
           disabled={aendern.isPending}
           zusatz={
             darf && !entwurf && uebung.state !== 'beendet'
-              ? (i) => (
-                  <GespieltSchalter
-                    rolle={b.cast[i]!}
-                    onWechsel={(played) => umschalten.mutate({ nr: b.cast[i]!.nr, played })}
-                  />
-                )
+              ? (i) => {
+                  const rolle = b.cast[i]!;
+                  return (
+                    <GespieltSchalter
+                      rolle={rolle}
+                      onWechsel={(played) => umschalten.mutate({ nr: rolle.nr, played })}
+                    />
+                  );
+                }
               : undefined
           }
         />
@@ -370,7 +391,7 @@ function GespieltSchalter({
   onWechsel: (played: boolean) => void;
 }) {
   return (
-    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
       <Segmentleiste<'gespielt' | 'besetzt'>
         beschriftung={`${rolle.role} gespielt oder besetzt`}
         wert={rolle.played ? 'gespielt' : 'besetzt'}

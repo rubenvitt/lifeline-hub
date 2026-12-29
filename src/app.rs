@@ -673,6 +673,31 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/cast/{nr}/played",
             put(routes::uebung::gespielt_setzen),
         )
+        // LLH-2717: Regie, Einlagen einspielen, überspringen, Ausgabeweg und Selbstlauf.
+        .route(
+            "/api/incidents/{id}/exercise/injects",
+            get(routes::uebung::einlagen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/play",
+            post(routes::uebung::einspielen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/skip",
+            post(routes::uebung::ueberspringen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/reopen",
+            post(routes::uebung::wieder_aufnehmen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/output",
+            put(routes::uebung::ausgabe_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/self-run",
+            put(routes::uebung::selbstlauf),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",
