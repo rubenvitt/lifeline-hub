@@ -1532,7 +1532,8 @@ function FahrzeugeInhalt() {
               ref={filterKnopfRef}
               offen={filterOffen}
               onWechsel={setFilterOffen}
-              zahl={Number(ansicht !== 'liste') + (ansicht === 'liste' ? listenFilterZahl : 0)}
+              // Im neuen Rahmen zählt nur, was Fahrzeuge verbirgt; das Tableau zeigt alle.
+              zahl={ansicht === 'liste' ? listenFilterZahl : Number(handy === null)}
               steuert={FILTERFLAECHE_ID}
             />
           ) : (
@@ -1627,6 +1628,7 @@ function FahrzeugeInhalt() {
                 {
                   text: `Ansicht: ${ANSICHT_OPTIONEN.find((o) => o.wert === ansicht)!.label}`,
                   onAufheben: () => setzeAnsicht('liste'),
+                  isEinschraenkung: false,
                 },
               ]}
               knopfRef={filterKnopfRef}

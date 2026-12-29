@@ -41,7 +41,11 @@ import Datensicht, { spaltenFuer } from '../components/Datensicht';
 import { druckansichtNebenweg } from '../components/druck/useDruckNebenwege';
 import EinsatzSeite, { useNebenwegeImMenue } from '../components/EinsatzSeite';
 import { useViewport } from '../components/useViewport';
-import { GesetzteWahlen, type GesetzteWahl } from '../components/FilterBereich';
+import {
+  countEinschraenkungen,
+  GesetzteWahlen,
+  type GesetzteWahl,
+} from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import FilterKnopf from '../components/FilterKnopf';
 import { Segmentleiste, Stapel, useRollen } from '../components/instrument';
@@ -1252,7 +1256,11 @@ export default function PersonenPage() {
   const gesetzt: GesetzteWahl[] = isHandy
     ? [
         ...ANSICHT_OPTIONEN.filter((o) => o.wert === sicht.ansicht && o.wert !== 'zeilen').map(
-          (o) => ({ text: `Ansicht: ${o.label}`, onAufheben: setzeZurueck({ ansicht: 'zeilen' }) }),
+          (o) => ({
+            text: `Ansicht: ${o.label}`,
+            onAufheben: setzeZurueck({ ansicht: 'zeilen' }),
+            isEinschraenkung: false,
+          }),
         ),
         ...FILTER_OPTIONEN.filter((o) => o.wert === sicht.filter && o.wert !== 'alle').map((o) => ({
           text: `Status: ${o.label}`,
@@ -1262,7 +1270,13 @@ export default function PersonenPage() {
           ? [{ text: 'Nur Lücken', onAufheben: setzeZurueck({ nurLuecken: false }) }]
           : []),
         ...(sicht.abgeschlossen
-          ? [{ text: 'Mit Abgeschlossenen', onAufheben: setzeZurueck({ abgeschlossen: false }) }]
+          ? [
+              {
+                text: 'Mit Abgeschlossenen',
+                onAufheben: setzeZurueck({ abgeschlossen: false }),
+                isEinschraenkung: false,
+              },
+            ]
           : []),
       ]
     : [];
@@ -1384,7 +1398,7 @@ export default function PersonenPage() {
               offen={filterOffen}
               onWechsel={setFilterOffen}
               zahl={
-                (isHandy ? gesetzt.length : sichtFilterZahl(sicht)) +
+                (isHandy ? countEinschraenkungen(gesetzt) : sichtFilterZahl(sicht)) +
                 (sicht.ansicht === 'zeilen' ? listenFilterZahl : 0)
               }
               steuert={FILTERFLAECHE_ID}

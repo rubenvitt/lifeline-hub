@@ -21,7 +21,18 @@ export interface GesetzteWahl {
   /** „Status: Im Einsatz“, je Merkmal einer; er ist zugleich der Schlüssel. */
   text: string;
   onAufheben: () => void;
+  /**
+   * Verbirgt sie Einträge? Vorgabe ja. „Filter (n)“ warnt vor Verborgenem: Sortierung, Ansicht und was
+   * die Liste erweitert, geben `false` an, zählen nicht und bleiben bei „Alle aufheben“ stehen.
+   */
+  isEinschraenkung?: boolean;
 }
+
+const isEinschraenkend = ({ isEinschraenkung = true }: GesetzteWahl) => isEinschraenkung;
+
+/** Die Zahl in „Filter (n)“, auch für Seiten, die die Taste selbst tragen. */
+export const countEinschraenkungen = (gesetzt: readonly GesetzteWahl[]): number =>
+  gesetzt.filter(isEinschraenkend).length;
 
 export interface FilterBereichProps {
   /** Zugänglicher Name der Leiste: „Filter zu Tiere“. */
@@ -122,7 +133,7 @@ export default function FilterBereich({
             ref={eigenerKnopf}
             offen={isEigenOffen}
             onWechsel={setIsEigenOffen}
-            zahl={gesetzt.length}
+            zahl={countEinschraenkungen(gesetzt)}
             steuert={wahlenId}
           />
         </span>
@@ -155,6 +166,7 @@ export function GesetzteWahlen({
 }: Pick<FilterBereichProps, 'gesetzt' | 'stand' | 'onSucheLeeren' | 'knopfRef'>) {
   const { token } = theme.useToken();
   if (gesetzt.length === 0 && !stand && !onSucheLeeren) return null;
+  const einschraenkungen = gesetzt.filter(isEinschraenkend);
 
   // Die Taste verschwindet mit ihrer Wahl, der Fokus fiele sonst auf die Seite. „Filter“ bleibt immer
   // stehen; die übrigen Wahlen nicht, denn eine Wahl der Seite kann die Liste samt Leiste neu aufbauen.
@@ -169,7 +181,7 @@ export function GesetzteWahlen({
       aria-label="Gesetzte Filter"
       className="lfh-filterbereich__gesetzt"
       data-zufluss-frei=""
-      style={{ gap: `${token.paddingSM}px ${token.padding}px` }}
+      style={{ columnGap: token.padding }}
     >
       {stand && <span role="status">{stand}</span>}
       {gesetzt.map(({ text, onAufheben }) => (
@@ -183,17 +195,17 @@ export function GesetzteWahlen({
           />
         </span>
       ))}
-      {onSucheLeeren && gesetzt.length === 0 && (
+      {onSucheLeeren && einschraenkungen.length === 0 && (
         <Button type="link" onClick={() => hebeAuf(onSucheLeeren)}>
           Suche leeren
         </Button>
       )}
-      {gesetzt.length + Number(onSucheLeeren !== undefined) > 1 && (
+      {einschraenkungen.length + Number(onSucheLeeren !== undefined) > 1 && (
         <Button
           type="link"
           onClick={() =>
             hebeAuf(() => {
-              for (const { onAufheben } of gesetzt) onAufheben();
+              for (const { onAufheben } of einschraenkungen) onAufheben();
               onSucheLeeren?.();
             })
           }

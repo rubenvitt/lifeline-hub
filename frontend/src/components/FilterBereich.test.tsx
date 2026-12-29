@@ -89,23 +89,62 @@ describe('FilterBereich am Handy im neuen Rahmen', () => {
 
   it('nennt jede gesetzte Wahl als Text und hebt genau sie auf, auch zugeklappt', async () => {
     const hund = vi.fn();
-    const sort = vi.fn();
+    const gross = vi.fn();
     render(true, {
       stand: '3 von 12 Tieren',
       gesetzt: [
         { text: 'Spezies: Hund', onAufheben: hund },
-        { text: 'Sortiert: Status, absteigend', onAufheben: sort },
+        { text: 'Größe: Groß', onAufheben: gross },
       ],
     });
     expect(filter()).toHaveAccessibleName('Filter (2)');
     expect(screen.getByRole('status')).toHaveTextContent('3 von 12 Tieren');
-    expect(screen.getByText('Sortiert: Status, absteigend')).toBeVisible();
+    expect(screen.getByText('Größe: Groß')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Spezies: Hund aufheben' }));
     expect(hund).toHaveBeenCalledOnce();
-    expect(sort).not.toHaveBeenCalled();
+    expect(gross).not.toHaveBeenCalled();
     expect(filter()).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Alle aufheben' }));
     expect(hund).toHaveBeenCalledTimes(2);
+    expect(gross).toHaveBeenCalledOnce();
+  });
+
+  it('zählt und hebt mit „Alle aufheben“ nur auf, was die Liste einschränkt', async () => {
+    const [hund, groesse, sort, onSucheLeeren] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const nurOrdnung = {
+      text: 'Sortiert: Status, absteigend',
+      onAufheben: sort,
+      isEinschraenkung: false,
+    };
+    const spezies = { text: 'Spezies: Hund', onAufheben: hund };
+    const alleAufheben = () => screen.queryByRole('button', { name: 'Alle aufheben' });
+    const { rerender } = render(true, { gesetzt: [nurOrdnung] });
+    expect(filter()).toHaveAccessibleName('Filter');
+    expect(screen.getByText('Sortiert: Status, absteigend')).toBeVisible();
+
+    // Eine Einschränkung neben der Sortierung hebt ihre eigene Taste auf.
+    rerender(true, { gesetzt: [spezies, nurOrdnung] });
+    expect(filter()).toHaveAccessibleName('Filter (1)');
+    expect(alleAufheben()).toBeNull();
+
+    rerender(true, { gesetzt: [nurOrdnung], onSucheLeeren });
+    expect(alleAufheben()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Suche leeren' }));
+    expect(onSucheLeeren).toHaveBeenCalledOnce();
+
+    rerender(true, {
+      gesetzt: [spezies, nurOrdnung, { text: 'Größe: Groß', onAufheben: groesse }],
+      onSucheLeeren,
+    });
+    expect(filter()).toHaveAccessibleName('Filter (2)');
+    await userEvent.click(alleAufheben()!);
+    expect(hund).toHaveBeenCalledOnce();
+    expect(groesse).toHaveBeenCalledOnce();
+    expect(onSucheLeeren).toHaveBeenCalledTimes(2);
+    expect(sort).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Sortiert: Status, absteigend aufheben' }),
+    );
     expect(sort).toHaveBeenCalledOnce();
   });
 

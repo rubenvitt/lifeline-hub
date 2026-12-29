@@ -25,7 +25,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
-import FilterBereich, { type GesetzteWahl } from './FilterBereich';
+import FilterBereich, { countEinschraenkungen, type GesetzteWahl } from './FilterBereich';
 import KatalogTabelle, { type KatalogSpalte } from './KatalogTabelle';
 import { Liste, ListenEintrag, type ListenKopf } from './Liste';
 import type { UnterEbene } from './Markdown';
@@ -688,8 +688,8 @@ interface DatensichtProps<T extends object, K extends string> {
   /** Der Knopf „Filter“ der Seite, für den Fokus nach dem Aufheben einer Wahl. */
   filterKnopfRef?: RefObject<HTMLButtonElement | null>;
   /**
-   * Meldet die Zahl der Feldfilter mit Wahl, damit „Filter (n)“ auch Verborgenes zählt. Am Handy im
-   * neuen Rahmen zählt eine Sortierung abseits der Vorgabe mit: So viele Texte stehen da.
+   * Meldet die Zahl der Feldfilter mit Wahl, damit „Filter (n)“ auch Verborgenes zählt, am Handy im
+   * neuen Rahmen samt Vorfilter.
    */
   onFilterZahl?: (zahl: number) => void;
   /** Einziger Aufklappweg, beschriftet, in beiden Zweigen (LFH-697); schließt `baum` aus. */
@@ -1928,6 +1928,7 @@ export default function Datensicht<T extends object, const K extends string>(
                   setzeSortierung(vorgabeSortierung);
                   meldeSofort({ sortierung: vorgabeSortierung });
                 },
+                isEinschraenkung: false,
               },
             ]
           : []),
@@ -1935,7 +1936,7 @@ export default function Datensicht<T extends object, const K extends string>(
     : [];
   // Für „Filter (n)“ der Seite (LLH-1786).
   const filterZahl = isHandy
-    ? eigeneGesetzt.length
+    ? countEinschraenkungen(eigeneGesetzt)
     : Object.values(filterWerte).filter((w) => w.length > 0).length;
   useEffect(() => {
     onFilterZahl?.(filterZahl);

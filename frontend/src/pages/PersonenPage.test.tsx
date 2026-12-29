@@ -2374,25 +2374,24 @@ describe('PersonenPage — Filter am Handschirm (LLH-1786)', () => {
       render(
         einsatzAktiv,
         [person, { ...entlassen, versorgung: null, aktuelle_verbleib_art: null }],
-        '/einsaetze/1/personen?filter=betroffen&luecken=1&sort=reg:auf',
+        '/einsaetze/1/personen?filter=betroffen&luecken=1&sort=reg:auf&abgeschlossen=1',
         { isHandyRahmen: true },
       );
       await screen.findByText(/^Entlassen/);
       const gesetzt = () => screen.getByRole('group', { name: 'Gesetzte Filter' });
       expect(gesetzt()).toHaveTextContent('Status: Betroffen');
       expect(gesetzt()).toHaveTextContent('Nur Lücken');
-      const zahl = within(gesetzt()).getAllByRole('button', { name: /.+ aufheben$/ });
-      // Mit „Alle aufheben“ eine Taste mehr als Texte.
-      expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName(
-        `Filter (${zahl.length - 1})`,
-      );
+      // Sortierung und „Mit Abgeschlossenen“ verbergen nichts: Sie zählen nicht mit.
+      expect(gesetzt()).toHaveTextContent('Mit Abgeschlossenen');
+      expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName('Filter (2)');
       expect(screen.queryByRole('tablist', { name: 'Personen nach Status filtern' })).toBeNull();
       expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
       expect(screen.getByRole('searchbox')).toBeVisible();
 
       await userEvent.click(screen.getByRole('button', { name: 'Alle aufheben' }));
       expect(await screen.findByText('Mustermann, Max')).toBeVisible();
-      expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+      expect(gesetzt()).not.toHaveTextContent(/Status|Nur Lücken/);
+      expect(gesetzt()).toHaveTextContent('Mit Abgeschlossenen');
       const knopf = screen.getByRole('button', { name: 'Filter' });
       expect(knopf).toHaveFocus();
       await userEvent.click(knopf);

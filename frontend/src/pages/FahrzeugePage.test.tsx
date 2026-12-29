@@ -2566,7 +2566,8 @@ describe('FahrzeugePage — FMS-Tableau', () => {
       route: '/einsaetze/7/fahrzeuge?ansicht=tableau',
     });
     await screen.findByRole('region', { name: 'FMS-Tableau' });
-    expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName('Filter (1)');
+    // Das Tableau verbirgt kein Fahrzeug: Es steht als Text da und zählt nicht.
+    expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName('Filter');
     expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Ansicht: FMS-Tableau aufheben' }));
     expect(await screen.findByRole('searchbox')).toBeVisible();

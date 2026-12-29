@@ -108,7 +108,8 @@ describe('Datensicht am Handy im neuen Rahmen', () => {
         sortierung: { spalte: 'ort', richtung: 'ab' },
       }),
     });
-    expect(filter()).toHaveAccessibleName('Filter (2)');
+    // Gezählt wird nur, was Zeilen verbirgt, nicht die Sortierung.
+    expect(filter()).toHaveAccessibleName('Filter (1)');
     expect(within(gesetzt()).getByRole('status')).toHaveTextContent('2 von 3 Tieren');
     // Der Text ersetzt Band und Knöpfe von Filterhinweis und Filterleiste.
     expect(document.querySelector('[data-lfh="datensicht-einschraenkung"]')).toBeNull();
@@ -143,13 +144,16 @@ describe('Datensicht am Handy im neuen Rahmen', () => {
     expect(feld).toHaveFocus();
   });
 
-  it('steuert die Seite, steht hier keine Taste, der Text aber schon; die Zahl zählt ihn mit', async () => {
+  it('steuert die Seite, steht hier keine Taste, der Text aber schon; die Zahl zählt nur Filter', async () => {
     const onFilterZahl = vi.fn();
     const onAufheben = vi.fn();
     render({
       wahlenVerborgen: true,
       onFilterZahl,
-      gedaechtnis: gedaechtnis({ sortierung: { spalte: 'ort', richtung: 'ab' } }),
+      gedaechtnis: gedaechtnis({
+        sortierung: { spalte: 'ort', richtung: 'ab' },
+        filter: { spezies: ['hund'] },
+      }),
       gesetzt: [{ text: 'Status: Vermisst', onAufheben }],
     });
     expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull();
