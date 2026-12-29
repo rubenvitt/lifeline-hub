@@ -315,6 +315,34 @@ describe('Zeitachseneintrag: Aufbau je Dichte (LFH-958)', () => {
       expect(container.querySelector('[data-lfh="metaspalte"]')).toBeNull();
     });
 
+    it('ohne Metaspalte steht eine kurze Aktion neben dem Text, eine lange rutscht darunter', () => {
+      setzeViewportBreite(390);
+      const { container } = renderMitProviders(
+        <Zeitachseneintrag zeit="14:06" typwort="Ausgabe" aktionen={aktion}>
+          Pegel steigt.
+        </Zeitachseneintrag>,
+      );
+      // Der Text beansprucht 14em; passt die Aktion daneben nicht, bricht sie um, nie der Text zusammen.
+      const text = container.querySelector<HTMLElement>('[data-lfh="eintrag-text"]')!;
+      expect(text.style.flex).toBe('1 1 14em');
+      // Ein kurzer Text beansprucht nur seine eigene Breite.
+      expect(text.style.maxWidth).toBe('max-content');
+      const reihe = container.querySelector<HTMLElement>('[data-lfh="aktionen-unter-text"]')!;
+      expect(reihe.style.flex).toBe('0 0 auto');
+      expect(reihe.style.maxWidth).toBe('100%');
+    });
+
+    it('neben Verfasser und Weg bliebe dem Text zu wenig: Die Aktion steht darunter', () => {
+      setzeViewportBreite(390);
+      const { container } = renderMitProviders(
+        <ConfigProvider theme={{ token: { controlHeight: 48 } }}>
+          {zeile({ aktionen: aktion })}
+        </ConfigProvider>,
+      );
+      const reihe = container.querySelector<HTMLElement>('[data-lfh="aktionen-unter-text"]')!;
+      expect(reihe.style.flex).toBe('0 0 100%');
+    });
+
     it('ab 768 × 500 px bleiben die Aktionen rechts', () => {
       setzeViewportBreite(768);
       setzeViewportHoehe(500);

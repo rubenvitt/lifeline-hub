@@ -102,7 +102,7 @@ interface ZeitachseneintragProps extends Hueller {
   verfasser?: ReactNode;
   weg?: ReactNode;
   toenung?: Zeilentoenung;
-  /** Text-Aktionen („Zurücknehmen“, „Erneut senden“) in der Spalte rechts, am Handy unter dem Text. */
+  /** Text-Aktionen („Zurücknehmen“, „Erneut senden“) in der Spalte rechts; am Handy neben dem Text, wenn sie passen, sonst darunter. */
   aktionen?: ReactNode;
   /** Dreipunkt-Menü der Zeile (LFH-365); in `kompakt` am Ende der Kopfzeile, sonst rechts. */
   menue?: ReactNode;
@@ -151,6 +151,10 @@ export default function Zeitachseneintrag({
   const aktionenUnten = aktionen != null && (istSchmal || istNiedrigerAls(500));
   const menueUnterZeit = !einzeilig && menue != null && aktionen != null && !aktionenUnten;
   const menueUnten = aktionenUnten && !menueImKopf && menue != null;
+  const hasMetaspalte =
+    (!metaImKopf && (verfasser != null || weg != null)) ||
+    (aktionen != null && !aktionenUnten) ||
+    (!menueImKopf && !menueUnterZeit && !menueUnten && menue != null);
   const trenner = (
     <span aria-hidden="true" style={{ ...schriftStil('meta'), color: rollen.schwach }}>
       ·
@@ -201,10 +205,16 @@ export default function Zeitachseneintrag({
         }}
       />
       <div
+        data-lfh="eintrag-text"
         style={{
           ...spalte,
-          // Basis 0, sonst bräche ein langer Text samt Spalte in eine eigene Zeile.
-          flex: aktionenUnten ? '1 1 0' : '1 1 auto',
+          // Am Handy mit Metaspalte Basis 0, sonst bräche ein langer Text samt Spalte in eine eigene
+          // Zeile. Ohne sie hält der Text 14em, ein kurzer nur seine eigene Breite: Was daneben nicht
+          // mehr passt, rutscht darunter.
+          flex: !aktionenUnten ? '1 1 auto' : hasMetaspalte ? '1 1 0' : '1 1 14em',
+          ...(aktionenUnten && !hasMetaspalte && !menueImKopf
+            ? { maxWidth: 'max-content', marginInlineEnd: 'auto' }
+            : {}),
           minWidth: 0,
           paddingInline: rinne,
           display: 'flex',
@@ -284,9 +294,7 @@ export default function Zeitachseneintrag({
           </div>
         )}
       </div>
-      {((!metaImKopf && (verfasser != null || weg != null)) ||
-        (aktionen != null && !aktionenUnten) ||
-        (!menueImKopf && !menueUnterZeit && !menueUnten && menue != null)) && (
+      {hasMetaspalte && (
         <div
           data-lfh="metaspalte"
           style={{
@@ -328,14 +336,17 @@ export default function Zeitachseneintrag({
         <div
           data-lfh="aktionen-unter-text"
           style={{
-            flex: '0 0 100%',
+            flex: hasMetaspalte ? '0 0 100%' : '0 0 auto',
+            maxWidth: '100%',
             boxSizing: 'border-box',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: token.marginXS,
             paddingInline: rinne,
-            paddingBlockEnd: token.paddingSM,
+            ...(hasMetaspalte
+              ? { paddingBlockEnd: token.paddingSM }
+              : { paddingBlock: token.paddingXXS }),
           }}
         >
           {aktionen}
