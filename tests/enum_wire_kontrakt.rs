@@ -626,6 +626,27 @@ fn serde_wire_gleich_as_str() {
         Nachforderung => "nachforderung",
         Lagekarte => "lagekarte",
     });
+    // Auswertung (LLH-2724).
+    enum_wire!(lifeline_hub::uebung::auswertung::ReaktionStand {
+        Erfuellt => "erfuellt",
+        Offen => "offen",
+        Entfaellt => "entfaellt",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::AuswertungHerkunft {
+        Regel => "regel",
+        Regie => "regie",
+        Digital => "digital",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::NachweisArt {
+        Meldung => "meldung",
+        Etb => "etb",
+        Auftrag => "auftrag",
+        Nachforderung => "nachforderung",
+        Lage => "lage",
+        Gefahr => "gefahr",
+        Zone => "zone",
+        Zeichen => "zeichen",
+    });
 
     // staerke
     enum_wire_as_str!(lifeline_hub::staerke::StaerkePosition {

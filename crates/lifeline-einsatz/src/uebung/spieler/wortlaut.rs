@@ -36,20 +36,22 @@ const VORLAGE_MAX: usize = 1_500;
 pub const JE_RUF: Duration = Duration::from_secs(4);
 pub const JE_TAKT: Duration = Duration::from_secs(8);
 
-/// Feld, das der Wortlaut einer Handlung ersetzt.
+/// Feld, das der Wortlaut einer Handlung ersetzt. Heißt nicht `Feld`: der Wächter
+/// `enum_wire_kontrakt` ordnet Typen nach Namen zu und hielte sonst das Struct
+/// `adapter::art::Feld` für ein Enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Feld {
+pub enum WortlautFeld {
     /// `inhalt` einer Meldung.
     Inhalt,
     /// `grund` einer Ablehnung (Nachforderung, höchstens 200 Zeichen).
     Grund,
 }
 
-impl Feld {
+impl WortlautFeld {
     fn schluessel(self) -> &'static str {
         match self {
-            Feld::Inhalt => "inhalt",
-            Feld::Grund => "grund",
+            WortlautFeld::Inhalt => "inhalt",
+            WortlautFeld::Grund => "grund",
         }
     }
 }
@@ -58,7 +60,7 @@ impl Feld {
 /// Kern (der Baustein danach) und die Werte im Kern, die nie ins Modell gehen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wortlaut {
-    pub feld: Feld,
+    pub feld: WortlautFeld,
     pub anfang: String,
     pub kern: String,
     pub geschuetzt: Vec<String>,
@@ -85,7 +87,7 @@ impl From<String> for Formuliert {
 
 impl Formuliert {
     /// Das Feld des Wortlauts (Vorgabe `inhalt`) und seine Höchstlänge.
-    pub fn im_feld(mut self, feld: Feld, max: usize) -> Self {
+    pub fn im_feld(mut self, feld: WortlautFeld, max: usize) -> Self {
         if let Some(w) = &mut self.wortlaut {
             w.feld = feld;
             w.max = max;
@@ -111,7 +113,7 @@ impl Wortlaut {
     /// Ein Wortlaut, dessen Feld genau `anfang` + `kern` ist; leerer Kern: keiner.
     pub fn neu(anfang: &str, kern: &str, geschuetzt: Vec<String>) -> Option<Self> {
         (!kern.trim().is_empty()).then(|| Self {
-            feld: Feld::Inhalt,
+            feld: WortlautFeld::Inhalt,
             anfang: anfang.to_string(),
             kern: kern.to_string(),
             geschuetzt,

@@ -403,7 +403,7 @@ impl Leitstelle {
                     schluessel,
                     &[("stelle", stelle_name), ("art", o.art.as_str())],
                 )
-                .im_feld(super::wortlaut::Feld::Grund, GRUND_MAX);
+                .im_feld(super::wortlaut::WortlautFeld::Grund, GRUND_MAX);
                 Handlung::senden(
                     Method::POST,
                     format!("{pfad}/decline"),
