@@ -17827,3 +17827,80 @@ async fn migration_0503_uebung_auswertung() {
         "Verweis fällt, Zuordnung bleibt"
     );
 }
+
+// ── Nachzug LLH-2724: Statuszeiten der Meldung in Sekunden (0507) ─────────────────────────
+
+/// Der Trigger schreibt das kanonische Format, schon geschriebene Millisekunden werden gekürzt.
+#[tokio::test]
+async fn migration_0507_meldung_status_zeit_sekunden() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 507;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let meldung = |status: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                        ereigniszeit, eingang_at, erfasst_von_id, status, erstellt_at) \
+                 VALUES (?, (SELECT COALESCE(MAX(lfd_nr), 0) + 1 FROM meldung), 'UHS 1', \
+                         'funk', 'Lage', '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?, ?, \
+                         '2026-12-29 10:00:00') RETURNING id",
+            )
+            .bind(e)
+            .bind(b)
+            .bind(status)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let alt = meldung("neu").await;
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(alt)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let zeiten = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (Option<String>, Option<String>)>(
+                "SELECT gesichtet_at, bearbeitung_at FROM meldung WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let (g, _) = zeiten(alt).await;
+    assert_eq!(
+        g.as_deref().map(str::len),
+        Some(23),
+        "vorher mit Millisekunden"
+    );
+
+    migriere_bis(&pool, VERSION).await;
+
+    let kanonisch =
+        |w: Option<String>| w.is_some_and(|s| crate::zeit::ist_gespeicherter_zeitpunkt(&s));
+    let (g, bz) = zeiten(alt).await;
+    assert!(kanonisch(g) && kanonisch(bz), "Bestand gekürzt");
+    let m = meldung("neu").await;
+    sqlx::query("UPDATE meldung SET status = 'gesichtet' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (g, bz) = zeiten(m).await;
+    assert!(kanonisch(g) && kanonisch(bz), "Trigger schreibt Sekunden");
+}
