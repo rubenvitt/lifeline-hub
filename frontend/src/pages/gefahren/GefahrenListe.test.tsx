@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GefahrBewertung } from '../../api/types';
+import { STATUS_MASSE } from '../../components/instrument/Status';
 import { HandyRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
@@ -108,6 +109,11 @@ describe('Gefahren am Handy: Liste', () => {
     expect(zeile('brand')).toHaveTextContent('lädt');
     expect(zeile('brand')).not.toHaveTextContent('keine');
     expect(zeile('brand')).toBeDisabled();
+  });
+
+  it('hält beim Laden den Platz eines Etiketts, damit die Zeile danach nicht wächst', () => {
+    renderMitProviders(liste({ laedt: true }));
+    expect(screen.getAllByText('lädt')[0].style.minHeight).toBe(`${STATUS_MASSE.normal.hoehe}px`);
   });
 
   it('eine laufende Speicherung steht an der Zeile', () => {

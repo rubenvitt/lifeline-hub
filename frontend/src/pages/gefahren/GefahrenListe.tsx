@@ -10,6 +10,7 @@ import {
   Status,
   useRollen,
 } from '../../components/instrument';
+import { STATUS_MASSE } from '../../components/instrument/Status';
 import { IconChevronRechts } from '../../icons';
 import { warnstufeBalkenFarbe, warnstufeFlaeche, warnstufeKarte } from '../../theme/statusFarben';
 import {
@@ -103,6 +104,8 @@ export default function GefahrenListe({
               flexWrap: 'wrap',
               alignItems: 'center',
               columnGap: token.marginSM,
+              // So hoch wie ein Etikett, auch beim Laden: Die Zeile wächst dann nicht, wenn eines kommt.
+              minHeight: STATUS_MASSE.normal.hoehe,
               color: rollen.text2,
             }}
           >
