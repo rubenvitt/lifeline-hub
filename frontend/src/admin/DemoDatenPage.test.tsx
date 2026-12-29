@@ -6,7 +6,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
-import { NetzFehler } from '../api/client';
+import { AUSGANG_UNBEKANNT_TEXT } from '../api/client';
 import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { DemoDatenStatus, DemoLage, DemoLageStatus } from '../api/types';
@@ -555,13 +555,14 @@ describe('DemoDatenPage — Fehler stehen an der Seite (LFH-345)', () => {
 });
 
 describe('DemoDatenPage — Netzfehler beim Vorgang', () => {
-  it('nennt unter „Import fehlgeschlagen“ den Netzfehler, nicht „Speichern fehlgeschlagen“', async () => {
+  it('nennt unter „Import fehlgeschlagen“ den unklaren Ausgang, nicht „Speichern fehlgeschlagen“', async () => {
     demoServer(NICHT_IMPORTIERT);
     server.use(http.post('/api/demo-data/starkregen', () => HttpResponse.error()));
     setup(admin);
     await userEvent.click(await knopfIn('Importieren'));
     expect(await screen.findByText('Import Starkregen fehlgeschlagen')).toBeInTheDocument();
-    const text = screen.getByText(new NetzFehler().message);
+    // Mit Netz abgebrochen: der Server kann schon importiert haben (LLH-2696).
+    const text = screen.getByText(AUSGANG_UNBEKANNT_TEXT);
     expect(text.closest('.ant-message')).toBeNull();
     expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
   });

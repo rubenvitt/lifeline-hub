@@ -804,14 +804,13 @@ describe('DokumentAblegenModal — Rückmeldung beim Ablegen (LFH-654)', () => {
     expect(within(d).getByText('Lagekarte/Plan')).toBeInTheDocument();
   });
 
-  it('Antwort bleibt nach dem letzten Byte aus: „unklar, Liste prüfen“, nicht „nicht abgeschickt“', async () => {
+  it('Antwort bleibt nach dem letzten Byte aus: „unklar“, nicht „nicht abgeschickt“', async () => {
     const { d, fortschritt, ablehnen } = await starteAblage();
     fortschritt({ phase: 'pruefen' });
     await act(async () => ablehnen(new AusgangUnbekannt()));
     const alarm = await within(d).findByRole('alert');
     expect(alarm).toHaveTextContent('Ablage unklar');
     expect(alarm).toHaveTextContent(/unklar/);
-    expect(alarm).toHaveTextContent(/Liste prüfen/);
     expect(alarm).not.toHaveTextContent('NICHT abgeschickt');
     expect(alarm).not.toHaveTextContent('Nicht abgelegt');
     expect(within(d).getByRole('textbox', { name: 'Titel' })).toHaveValue('Mein Plan');

@@ -1,6 +1,6 @@
 import { Alert, Checkbox, Modal, Typography } from 'antd';
 import { useState, type CSSProperties } from 'react';
-import { AUSGANG_UNBEKANNT_TEXT, NetzFehler, fehlerText } from '../../api/client';
+import { fehlerText } from '../../api/client';
 import { legeNachforderungAn } from '../../api/nachforderungen';
 import type {
   AdressatKategorie,
@@ -57,12 +57,8 @@ export async function legePostenAn(
       });
       lauf.angelegt.push(p.art);
     } catch (e) {
-      // `apiSend` meldet Zeitlimit und Leitungsabbruch als `NetzFehler`, auch wenn der Server
-      // schon gespeichert hat; „nicht abgeschickt“ wäre dann falsch.
-      lauf.gescheitert.push({
-        art: p.art,
-        fehler: e instanceof NetzFehler ? AUSGANG_UNBEKANNT_TEXT : fehlerText(e, 'nicht angelegt'),
-      });
+      // Ohne Antwort trennt `apiSend` „nicht abgeschickt“ von „unklar“ (LLH-2696).
+      lauf.gescheitert.push({ art: p.art, fehler: fehlerText(e, 'nicht angelegt') });
     }
   }
   return lauf;
