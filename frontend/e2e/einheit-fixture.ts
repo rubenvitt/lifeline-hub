@@ -285,7 +285,14 @@ export async function checkGesperrtReady(page: Page, rolle: SperrRolle) {
   await zeigeReiter(page, 'Besatzung');
   const besatzung = zuordnungsKarte(page, 'Fahrzeuge und Besatzung');
   await expect(besatzung.locator('[data-lfh="einheit-fahrzeug"]')).toContainText('Florian 446');
-  await expect(besatzung.locator('[data-lfh="einheit-person"]')).toContainText('Messperson 446');
+  // Ohne Freigabe Personal keine Namen, nur die Zahl (LLH-2694, ADR-0206).
+  await expect(besatzung.locator('[data-lfh="einheit-personen-gesperrt"]')).toContainText(
+    '1 Kraft · keine Freigabe',
+  );
+  await expect(
+    besatzung.locator('[data-lfh="einheit-person"]'),
+    'Vorbedingung: ohne Freigabe Personal keine Personenzeile mit Namen',
+  ).toHaveCount(0);
 
   await expect(
     besatzung.locator('[data-lfh="rechte-hinweis"]').filter({ hasText: 'Ohne Besatzung' }),
@@ -332,8 +339,8 @@ export async function checkGesperrtReady(page: Page, rolle: SperrRolle) {
 /**
  * Die Bedienziele im Sperrzweig (LLH-1270), als Gegenstück zu {@link zuordnungsZiele}: die
  * Fahrzeugzeile steht flach (kein `group`), ihr Funkrufname bleibt ein Link (Fahrzeuge ist frei).
- * Dem Beobachter bleibt nur dieser Link; das Führungspersonal behält das ⋮ des Fahrzeugs, das Menü der Person,
- * „Fahrzeug zuordnen …“ und Material. `gesperrt` sind sichtbare, gesperrte Ziele ohne Fokus.
+ * Statt der Personen steht nur ihre Zahl, ohne Bedienung (LLH-2694). Dem Beobachter bleibt nur
+ * dieser Link; das Führungspersonal behält das ⋮ des Fahrzeugs, „Fahrzeug zuordnen …“ und Material. `gesperrt` sind sichtbare, gesperrte Ziele ohne Fokus.
  */
 export function zuordnungTargetsGesperrt(
   page: Page,
@@ -349,8 +356,8 @@ export function zuordnungTargetsGesperrt(
   const zeilen = [
     { name: 'Fahrzeugzeile flach', zeile: fahrzeugZeile, reiter: B },
     {
-      name: 'Personenzeile flach',
-      zeile: besatzung.locator('[data-lfh="einheit-person"]'),
+      name: 'Personen ohne Namen',
+      zeile: besatzung.locator('[data-lfh="einheit-personen-gesperrt"]'),
       reiter: B,
     },
     {
@@ -371,9 +378,6 @@ export function zuordnungTargetsGesperrt(
     name: `Aktionen zu Fahrzeug ${namen.fahrzeug}`,
     exact: true,
   });
-  const personMenue = besatzung.getByRole('button', {
-    name: `Aktionen zu Person ${namen.personal}`,
-  });
   const personZuordnen = besatzung.getByRole('combobox', { name: 'Person zuordnen' });
   const fahrzeugZuordnen = besatzung.getByRole('combobox', { name: 'Fahrzeug zuordnen' });
   const materialAusgeben = material.getByRole('button', { name: `${namen.material} ausgeben` });
@@ -383,7 +387,6 @@ export function zuordnungTargetsGesperrt(
     ziele: [
       linkZiel,
       { name: 'Fahrzeug: Aktionen', ziel: fahrzeugMenue, fokus: fahrzeugMenue, reiter: B },
-      { name: 'Person: Aktionen', ziel: personMenue, fokus: personMenue, reiter: B },
       {
         name: 'Fahrzeug zuordnen',
         ziel: huelle(fahrzeugZuordnen),
@@ -410,15 +413,14 @@ export function zuordnungTargetsGesperrt(
     zeilen,
     /** Alle Nachbarn stehen im Reiter Besatzung. */
     reihen: [
-      // Zeile über Zeile: das ⋮ am Fahrzeug über dem Menü der Person; das gesperrte Feld mit
-      // seinem Grund über „Fahrzeug zuordnen …“.
-      [fahrzeugMenue, personMenue],
+      // Zeile über Zeile: das gesperrte Feld mit seinem Grund über „Fahrzeug zuordnen …“.
       [huelle(personZuordnen), huelle(fahrzeugZuordnen)],
     ],
     stapel: [
       {
         name: 'Fahrzeuge und Besatzung',
-        aktion: personMenue,
+        // Letzte Aktion der Karte ist das ⋮ am Fahrzeug; die Personen stehen nur als Zahl.
+        aktion: fahrzeugMenue,
         auswahl: huelle(personZuordnen),
         reiter: B,
       },
