@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
 import dayjs from 'dayjs';
@@ -214,7 +215,11 @@ export default function OffeneVorgaengePaneel({
       <Textstufe stufe="textKlein" ton="text2" umbruch="ueberall">
         {haupt}
       </Textstufe>
-      {unter && <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{unter}</span>}
+      {unter && (
+        <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
+          <Kette>{unter}</Kette>
+        </span>
+      )}
     </Stapel>
   );
   const wort = (w: ReactNode, t: 'alarm' | 'achtung' | null) => (

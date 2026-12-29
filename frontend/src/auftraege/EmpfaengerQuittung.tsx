@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { Button, Flex, Popconfirm, Space, Typography, theme } from 'antd';
 import { useMemo } from 'react';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -34,7 +35,9 @@ export function Quittungsstand({ anzahl, quittiert }: { anzahl: number; quittier
       type="secondary"
       style={{ ...schriftStil('meta'), color: rollen.gedaempft, whiteSpace: 'nowrap' }}
     >
-      {anzahl} Empfänger · {quittiert}/{anzahl} quittiert
+      <Kette>
+        {anzahl} Empfänger · {quittiert}/{anzahl} quittiert
+      </Kette>
     </Text>
   );
 }

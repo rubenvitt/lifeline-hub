@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { Button, Flex, Form, Input, Typography } from 'antd';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -1167,7 +1168,11 @@ function NotizZeile({
     >
       <Schnellerfassungszeile
         praefix="Notiz"
-        hinweiszeile={<span id={`notiz-folge-${personId}`}>nicht änderbar · nicht im ETB</span>}
+        hinweiszeile={
+          <span id={`notiz-folge-${personId}`}>
+            <Kette>nicht änderbar · nicht im ETB</Kette>
+          </span>
+        }
       >
         <Flex gap={token.marginXS} style={{ width: '100%' }}>
           <Feld

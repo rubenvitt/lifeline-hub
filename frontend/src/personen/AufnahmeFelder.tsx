@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { Collapse, Input, Typography, type FormRule } from 'antd';
 import { Select } from '../components/Select';
 import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
@@ -285,7 +286,7 @@ export default function AufnahmeFelder({
           anlegt, damit niemand zwischen zwei Knöpfen raten muss (LFH-963). */}
       {modus === 'erfassen' && !ohneSichtung && (
         <Typography.Paragraph data-lfh="folgestatus" type="secondary">
-          {FOLGESTATUS_HINWEIS}
+          <Kette>{FOLGESTATUS_HINWEIS}</Kette>
         </Typography.Paragraph>
       )}
       {modus !== 'vermisst' && !ohneSichtung && (

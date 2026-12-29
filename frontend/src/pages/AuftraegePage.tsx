@@ -1,3 +1,4 @@
+import { KopfKette } from '../components/instrument/kette';
 import { Breadcrumb, theme } from 'antd';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -142,7 +143,7 @@ export default function AuftraegePage() {
           marginBlockEnd: token.margin,
         }}
       >
-        {FACHZEILE[reiter]}
+        <KopfKette>{FACHZEILE[reiter]}</KopfKette>
       </div>
       {/* Eine besuchte Fläche bleibt montiert und ist nur verborgen, wie vorher bei antds Tabs:
           Ansicht, Filter, Suche und Auswahl einer Liste überstehen den Wechsel zur anderen. Ein
