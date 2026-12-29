@@ -21,6 +21,7 @@ export const EINSATZ_RECHTE = [
   'incident:privacy',
   'incident:leadership',
   'incident:command',
+  'incident:exercise',
 ] as const;
 
 /** Ein Recht auf den Einsatz (nicht auf ein Modul). */

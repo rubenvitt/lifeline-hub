@@ -10,7 +10,7 @@ gilt_fuer:
   - crates/lifeline-einsatz/src/einsatzrolle/**
   - src/routes/**
   - crates/lifeline-einsatz/src/benachrichtigung/aufloesung.rs
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
   - frontend/src/einsatz/schreibrecht.ts
 herleitung:
   - docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md
@@ -59,8 +59,8 @@ verbiete 'fn (darf_schreiben|darf_erfassen|ist_einsatzleitung|gehoert_zur_fuehru
 rest="$(git grep --untracked -nE 'EinsatzRolle::(Einsatzleitung|Fuehrungspersonal|Mitarbeit)' -- src/routes \
   | grep -vE 'recht::mitgeliefert\(EinsatzRolle::[A-Za-z]+\)|^[^:]+:[0-9]+: *EinsatzRolle::[A-Za-z]+ => "[^"]*",$' || true)"
 if [ -n "$rest" ]; then echo "Rollen-Literal entscheidet in src/routes: $rest" >&2; exit 1; fi
-verlange 'fordere_rollen_rechte\(' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
-verbiete 'system_audit_tx' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verlange 'fordere_rollen_rechte\(' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
+verbiete 'system_audit_tx' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
 verlange 'pub async fn setze_mitgliedschaft_begrenzt' crates/lifeline-einsatz/src/einsatz/repo.rs
 verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' crates/lifeline-einsatz/src/einsatz/repo.rs
 verlange 'ROLLENFELD' frontend/src/einsatz/schreibrecht.guard.test.ts

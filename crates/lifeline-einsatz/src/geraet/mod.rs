@@ -228,10 +228,13 @@ impl Funktionsansicht {
 
     /// Die Rechte eines Geräts dieser Ansicht (LLH-2282, Entwurf §8): genau die der geliehenen
     /// mitgelieferten Rolle [`Self::rolle`], ohne `incident:leadership`, denn ein Gerät ist keine
-    /// Person in Führung (wie `EinsatzKontext::modul_fuehrung`). Die Routenliste verengt sie.
+    /// Person in Führung (wie `EinsatzKontext::modul_fuehrung`), und ohne `incident:exercise`.
+    /// Die Routenliste verengt sie.
     pub fn rechte(self) -> crate::einsatz::recht::Rechte {
         crate::einsatz::recht::mitgeliefert(self.rolle())
             .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
+            // Ein Gerät steuert nie eine Übung (LLH-2715, ADR-0205).
+            .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Exercise)
     }
 
     /// Die Module, deren Live-Ereignisse, Zähler und Freigaben das Gerät erhält.

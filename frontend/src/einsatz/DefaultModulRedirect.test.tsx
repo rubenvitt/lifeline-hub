@@ -60,7 +60,7 @@ function einstellungen(standardModul: string | null): EinsatzEinstellungen {
     retention_dauer_tage: null,
     geaendert_at: null,
     geaendert_von: null,
-    org_defaults: { org_id: 1 },
+    org_defaults: { org_id: 1, trainingsmodus: true },
   } as EinsatzEinstellungen;
 }
 
@@ -103,7 +103,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();

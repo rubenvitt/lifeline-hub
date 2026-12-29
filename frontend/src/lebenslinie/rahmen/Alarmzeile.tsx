@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useZuletztBedient } from '../../arbeitsplatz/ArbeitsplatzProvider';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { Stand, Taste } from '../bausteine';
@@ -23,6 +24,7 @@ function useGezeigter(ungesehen: readonly Alarm[]): Alarm | undefined {
 }
 
 interface AlarmzeileProps {
+  einsatzId: number;
   licht: Licht;
   hand: Hand;
   isHandy: boolean;
@@ -32,8 +34,11 @@ interface AlarmzeileProps {
  * Der dringendste ungesehene Alarm, unter dem Kopf. „Gesehen“ leert nur diese Zeile; offen bleibt er
  * im Kopf und im Blatt, bis er erledigt ist (Regel 22). Sie steht im klebenden Kopf und schiebt die
  * Seite, statt sie zu verdecken.
+ *
+ * Mit mehreren Fenstern desselben Arbeitsplatzes steht sie nur im zuletzt bedienten im selben
+ * Einsatz (LLH-2728); die anderen zeigen die Zahl im Kopf, und die Karte nebenan rückt nicht.
  */
-export function Alarmzeile({ licht, hand, isHandy }: AlarmzeileProps) {
+export function Alarmzeile({ einsatzId, licht, hand, isHandy }: AlarmzeileProps) {
   const { ungesehen, zustand, reload, open, see } = useAlarmeImRahmen();
   const isOhneNetz = useOhneVerbindung();
   const alarm = useGezeigter(ungesehen);
@@ -41,7 +46,9 @@ export function Alarmzeile({ licht, hand, isHandy }: AlarmzeileProps) {
   const riegel = useBestaetigungsRiegel();
   // Vor dem ersten Bild: Rückt ein anderer unter den Finger, nimmt er 400 ms nichts an.
   useLayoutEffect(() => riegel.angefragt(), [alarm?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isHier = useZuletztBedient(einsatzId);
 
+  if (!isHier) return null;
   const wurzel = { 'data-licht': licht, 'data-hand': hand };
   if (!alarm) {
     if (zustand !== 'nichtGeladen') return null;

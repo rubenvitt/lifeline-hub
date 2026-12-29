@@ -7,7 +7,7 @@ import { formatUhrzeiten } from './dauer';
  * Die Regel eines Schichtmodells als Text (LLH-1122), für Stammdaten, Einsatz-Einstellungen,
  * die Ablösungsseite und Platzhalter. Dauern über `anzeige/dauer.ts:dauer`, Wechselzeiten in der
  * Zeitdarstellung (`formatUhrzeiten`, LLH-1437).
- * Gegenstück zu `Regel::text` im Server (`crates/lifeline-fachmodule/src/schichtmodell/mod.rs`), dort für das ETB.
+ * Gegenstück zu `Regel::text` im Server (`crates/lifeline-fuehrung/src/schichtmodell/mod.rs`), dort für das ETB.
  */
 
 /** Was die Regel trägt — ein Modell der Organisation und die Kopie am Einsatz gleich. */

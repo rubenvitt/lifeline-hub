@@ -7,7 +7,7 @@ import { schadenDetailPfad, schaedenDruckPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { Breadcrumb, Button, Typography, theme } from 'antd';
 import { Segmentleiste, Textstufe, monoStil } from '../components/instrument';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfBeantragen, isEinsatzGesperrt } from '../einsatz/schreibrecht';
@@ -390,16 +390,14 @@ export default function SchaedenPage() {
   /**
    * Listenzustand — an der Stelle der Liste entschieden, nie als Frühausstieg.
    *
-   * Gemessen an den geladenen Zeilen der jetzigen Sicht.
-   *
-   * Ohne Zeilen tritt der Fehler an die Stelle der Liste, sonst behauptete „Keine Schäden in dieser
-   * Sicht" eine leere Menge. Mit Zeilen bleiben sie stehen und bekommen ein Banner. Der Ladezweig
-   * liegt am Primitiv (`ladend`).
+   * Ohne Stand (`isNichtGeladen`) tritt der Fehler an die Stelle der Liste, sonst behauptete „Keine
+   * Schäden in dieser Sicht" eine leere Menge. Mit Stand bleiben die Zeilen stehen und bekommen ein
+   * Banner, auch wenn der Stand „keine“ ist (LLH-2674). Der Ladezweig liegt am Primitiv
+   * (`ladend`).
    */
   // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
-  const listeGescheitert =
-    (schaedenQuery.isError || angehaltenOhneStand(schaedenQuery)) && geladen.length === 0;
-  const standVeraltet = schaedenQuery.isError && geladen.length > 0;
+  const listeGescheitert = isNichtGeladen(schaedenQuery);
+  const standVeraltet = schaedenQuery.isError && !listeGescheitert;
 
   const orgId = einsatz.org_id ?? 0;
 

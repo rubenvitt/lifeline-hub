@@ -2142,7 +2142,7 @@ pub(crate) fn replay_an_person<T>(
 
 /// GET /api/incidents/{id}/persons/confirmers — Auswahl „Bestätigt von“ am Gerät (LFH-1046,
 /// Spec `geraete-kopplung`): das Personal des Einsatzes mit Name und Funktion. Nur für
-/// UHS-Geräte (Routenliste in `crates/lifeline-fachmodule/src/geraet/mod.rs`); eine Person bestätigt durch ihre eigene
+/// UHS-Geräte (Routenliste in `crates/lifeline-fuehrung/src/geraet/mod.rs`); eine Person bestätigt durch ihre eigene
 /// Anmeldung und bekommt 403.
 pub async fn bestaetiger(
     State(state): State<AppState>,

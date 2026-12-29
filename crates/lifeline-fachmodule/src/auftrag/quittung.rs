@@ -75,7 +75,8 @@ pub async fn nach_quittung(
         .live
         .publiziere_einsatz(einsatz_id, LiveEvent::Auftrag);
     if erste_quittung {
-        crate::helfer::pager::notify_changed(state, einsatz_id, auftrag_id).await;
+        crate::helfer::pager::notify_changed(&state.pool, &state.live, einsatz_id, auftrag_id)
+            .await;
     }
     Ok(())
 }

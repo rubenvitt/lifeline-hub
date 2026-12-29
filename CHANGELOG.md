@@ -1,3 +1,107 @@
+## [1.0.0-alpha.272](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.271...v1.0.0-alpha.272) (2026-12-28)
+
+### Wichtige Änderungen
+
+- **Schnittstellen erweitert, abwärtskompatibel:** Mehrere Aufrufe nehmen jetzt optionale Angaben zum „gesehenen Stand“ entgegen. Dazu gehören Umhängen und Besatzung eines Fahrzeugs, Handstatus einer Einheit, Statuswechsel und Teilabgabe von Material sowie das Bilden einer Einheit aus Vorlage. Ist der Stand inzwischen anders, antwortet der Server mit einem Konflikt (409) oder einer Ablehnung (422) und schreibt nichts. Ohne diese Angaben verhalten sich Helfer-App, Geräte, die alte Oberfläche und Drittclients wie bisher.
+- **Einsatzfahrzeuge melden jetzt, ob das Stamm-Fahrzeug außer Dienst steht.** Die Oberfläche braucht dafür den Fahrzeugbestand nicht mehr.
+- **Alte Links in die Einheit:** Adressen mit `reiter`, `feld` und `mittel` öffnen in der neuen Oberfläche den passenden Teil der Akte. Die Marke `ansicht=seite` entfällt, ebenso der Verweis „Einheit öffnen“ auf die alte Einheitenseite.
+- **Menü in der neuen Oberfläche:** „Einheiten“ steht nicht mehr neben „Kräfte“, beide führen auf dieselbe Seite. Wer „Kräfte“ öffnen darf, sieht nur diesen Eintrag. Wer nur „Einheiten“ darf, behält seinen Weg.
+
+### Kräfte und Mittel
+
+#### Kräftetafel
+- Neue Kräftetafel in der neuen Oberfläche. Abschnitte stehen als Spalten, je Einheit mit Name, Stärke, Stand, Auftrag, Fahrzeugen und Rückmeldung.
+- Die Tafel schneidet keinen Abschnitt an. Passen nicht alle Spalten, nennt eine Taste am Rand den Rest, etwa „noch 2 Abschnitte: Logistik, Personensuche“, und rollt auf Antippen dorthin.
+- „Offen“, Fragen und Suche zeigen, was zu tun ist. Jede Frage zählt, was die Tafel zeigt, und sagt, wenn eine Liste fehlt. Neu ist die Frage „ohne Auftrag“.
+- Die Tafel zeigt alles, was die alte Seite rot oder gelb markierte: überfällige Aufträge, Hinweise, Sprechwünsche und fehlende Rückmeldungen. „Rückmeldung nicht erwartet“ erscheint mit der letzten Uhrzeit.
+- Fehlt eine Liste, steht die Tafel nach höchstens zwei Sekunden. Nur die betroffene Frage meldet „lädt“, und ein Ausfall lässt sich mit „Erneut abrufen“ neu laden.
+- Eigene Schritte und Neuladen lassen die Tafel nicht mehr unter Finger oder Fokus rücken.
+- Fremde Änderungen warten, solange jemand auf der Tafel zielt.
+- Am Handy lassen sich Abschnitte zu- und aufklappen. Einheiten stehen zweizeilig, ein zugeklappter Abschnitt nennt, was darin zu tun ist, und im ersten Bild von 390×844 stehen fünf Einheiten oder Abschnittsköpfe statt zwei.
+- Lange Abschnittsnamen machen die Tasten am Rand nicht mehr hoch.
+
+#### Akte der Einheit
+- Die Akte zeigt Lage, Besatzung, Fahrzeuge und Untereinheiten und öffnet im Seitenplatz der Tafel. „Rückmeldung eintragen“ ist die Haupttaste.
+- Eine aufgelöste Einheit steht nur zum Lesen da, mit „Aufgelöst um …“ und ihrer letzten Besatzung.
+- Nicht übernommene Einheiten lassen sich in der Akte übernehmen oder abweisen. „Abweisen“ nennt vorher die Folge.
+- Die Akte hat jetzt eigene Klappen:
+  - **Angaben:** Name, Typ, Einheitsführer, Soll, Qualifikationssoll, Bemerkung und Zeichen.
+  - **Besatzung und Fahrzeuge zuordnen:** Eine Suche über Personen und Fahrzeuge zeigt vorher, wen es wo wegnimmt.
+  - **Material:** Posten lassen sich ganz oder teilweise holen und neu anlegen. „Desinfiziert“ ist direkt als Taste erreichbar.
+  - **Funk und Telefon:** Funkrufname, Sprechgruppen und Nummern ändern sich an Ort und Stelle. Eine Rufnummer prüft den beim Öffnen gesehenen Stand.
+  - **Zeitachse:** Berichtigen, Streichen und Nachtragen. Gestrichenes bleibt mit Grund stehen.
+  - **Weiteres:** Verweise auf Personal, Verlauf, Aufträge, Ablösung, Helfer und Geräte sowie auf jede Person, jedes Fahrzeug und jeden Posten. Auflösen und Stornieren fragen mit ihrer Folge nach.
+- Die Akte nennt Ausgefallene mit Namen. Fehlt eine der beiden Listen zum Zuordnen, entscheidet jede für sich, und die Taste steht gesperrt mit Grund da.
+- Ohne die Freigaben Personal oder Material zeigt die Akte keine Namen oder Posten, die der Nutzer nicht sehen darf, und sagt, warum etwas fehlt.
+
+#### Verschieben, Status, Entlassen
+- Einheiten lassen sich über „Verschieben“ in der Akte, per Zielwahl auf der Tafel oder per Ziehen mit der Maus verschieben. Ungültige Ziele nennen den Grund. Mit Finger und Handschuh sind die Ziele groß und zeigen Stärke, Zahl der Einheiten und Lage.
+- Der Fahrzeugstatus gilt je Fahrzeug, eine Einheit ohne Fahrzeuge hat einen eigenen Stand. „Außer Dienst“ sperrt auch dann, wenn der Bestand nicht lesbar ist.
+- „Entlassen“ nennt die Folge vom Server und verlangt eine zweite Handlung.
+- Was sich zurücknehmen lässt, steht zehn Minuten in der Akte. Wo es keinen Rückweg gibt, steht vor dem Schritt: „Lässt sich nicht zurücknehmen.“
+- Wird eine Entlassung zurückgenommen, laufen die dadurch beendeten Schichten samt Fristen wieder. Zuvor galt die Einheit als ruhend, und der Server erwartete keine Rückmeldung mehr. Nur der Eintrag als ablösende Einheit kommt nicht zurück, und die Antwort nennt das.
+- Zurücknehmen eines Fahrzeugs gibt jeder mitgekommenen Person ihre Einheit wieder. Ist der alte Stand nicht herzustellen, gibt es keinen Rückweg.
+
+#### Einheit bilden
+- „Einheit bilden“ ist ein Formular neben der Tafel, mit und ohne Vorlage, auch für Untereinheiten und die Wege am Einsatzbeginn.
+- Nötig ist nur der Name. Personen und bereits anderswo Eingesetzte sind nie vorgewählt.
+- Die Taste nennt, was entsteht. Danach öffnet die Akte der neuen Einheit.
+- Kommt keine Antwort, behauptet das Formular nicht „nichts entstanden“. Es lädt den Stand neu und sendet erst nach Prüfung ein zweites Mal.
+- Wurde eine Kraft inzwischen woanders eingesetzt oder die Vorlage geändert, wird abgelehnt, statt still umzuhängen.
+
+#### Rückmeldung und Eintreffen
+- Beides öffnet im Seitenplatz der Tafel. Rückmeldung und Eintreffen nehmen nach dem Öffnen 400 ms lang keinen zweiten Tipp an. Ein Doppeltipp trägt so nichts doppelt ein.
+- „Lage unverändert“ steht in der Rückmeldung schon da, zwei Griffe genügen. Ein zweiter Versuch geht unter derselben Kennung hinaus.
+- Vor „Rückmeldung eintragen“ und „Eintreffen“ steht, dass sich beides nicht zurücknehmen lässt. Die Taste hängt nur noch am Recht, nicht mehr am Laden der Rückmeldungen.
+- Die Folge nennt den Tag der eingetragenen Zeit („gestern 0600“, sonst Datum mit Jahr). Ein anderes Jahr geht erst mit „Trotzdem …“ hinaus.
+- Das Soll einer Zeile „Soll …“ nennt vorher, dass es danach nicht mehr dem Typ folgt und wann es ihm wieder folgt.
+
+#### Material und Personal
+- Materialausgaben behalten ihre Kennung, bis sie gelingen. Ging nur die Antwort verloren, wird nicht doppelt gebucht. Danach steht „ungewiss“ mit dem jetzigen Stand.
+- Die Quittung am Material nennt den Ort, den der Server meldet.
+- Ein Teil eines Materialpostens wird nur gegen den gesehenen Ort abgeteilt. Ein freies Fahrzeug wird nur zugeordnet, wenn es noch bei keiner Einheit stand. Ein Fahrzeug, das jemand schon gelöst hat, wird als solches gemeldet.
+- „Personal holen“ und „Lagebericht“ unter „Mehr“ sind ohne Netz vorab gesperrt, mit dem Grund „Ohne Verbindung nicht änderbar“.
+
+#### Schutz vor Überschreiben
+- Beim Umhängen und beim Besetzen eines Fahrzeugs wird gegen den gesehenen Platz geprüft. Das gilt auch beim Bilden aus Vorlage, beim Handstatus und beim Materialstatus.
+- Schritte an derselben Einheit laufen nacheinander, auch das Zurücknehmen. Tasten sind gesperrt, solange an ihrer Sache etwas läuft.
+- Ein Konflikt an einer Einheit lässt die anderen stehen.
+- Eine Ablehnung geht nicht mehr ungelesen verloren, auch nicht nach dem Schließen oder bei einem Seitenwechsel. Sie erlischt, sobald dasselbe gelingt.
+- Rückwege, Hinweise, ungewisse Ausgaben und angefangene Formulare bleiben beim Wechsel der Seite erhalten und enden mit Senden, „Verwerfen“, Einsatzwechsel oder Abmelden. Nichts davon kommt in den Browserspeicher.
+
+### Betroffene
+
+- Die Kurzeingabe behält nach der ersten erfassten Person den Fokus. Die nächste Person lässt sich sofort weiterschreiben.
+
+### Alarme und Meldungen
+
+- Der Hinweis „Aufgenommen in …“ erscheint im Blatt der Alarme nur einmal, und das Postfach zählt 1 statt 2.
+- „Eingänge gelesen“ nimmt den Hinweis auch in anderen Fenstern weg, etwa auf der Einsatzliste, und verschluckt keine abgelehnte Quittung mehr.
+- Ein Einsatzwechsel zieht die anderen Fenster mit. Halbe Eingaben in der Kräfteseite bleiben dabei im Fenster des Einsatzes erhalten.
+
+### Bedienung am Handy und Tablet
+
+- Die Ortszeile weicht am Handy beim Rollen und kommt beim Zurückrollen wieder. Der Inhalt springt dabei nicht, und das Übungsband ist am Handy niedriger.
+- Die Akte am Handy hat oben eine Zeile und unten zwei Tasten. Weitere Schritte stehen unter „Mehr“, auch „Entlassen“.
+- Quer liegt der Fuß als Spalte rechts. Zurück aus der Akte führt zur selben Stelle in der Liste.
+- Der Fuß der Formulare nimmt höchstens ein Drittel des Bildschirms. Gründe stehen an ihrer Stelle, der Fuß nennt sie in einer Zeile, und „Ansehen“ führt der Reihe nach hin.
+- Mit offener Bildschirmtastatur bleiben Feld, Grund und Haupttaste sichtbar, auch mit Alarm und Handschuh. In niedrigen Fenstern bleiben „zurück“ und „Mehr“ nach dem Tippen erreichbar. Ob die Tastatur offen ist, wird nur gemessen, wenn der Finger los ist.
+- Die Quittung deckt am Handy keine Ablehnung und keine Taste der nächsten Akte mehr ab. Lange Texte brechen um.
+- Haupttaste und Tasten im Fuß brechen kein Wort mehr (getestet bis 640×360). Ziele haben mit Handschuh mehr Abstand und Breite.
+- Die Haupttaste bleibt über der Zeitlinie, wenn bei offener Akte das Netz wegfällt.
+- Die Tafel ragt am Handy nicht mehr über ihre Fläche hinaus.
+
+### Betrieb und Offline
+
+- Die Kräfteseite der neuen Oberfläche läuft ohne Netz. Kaltstart mit altem Stand, vorgemerkte Rückmeldungen, gesperrte Wege mit Grund sowie Abmelden und beendete Sitzung sind abgedeckt.
+- „Eigene Schritte“ machen einen Stand nicht jünger. „Stand HH:MM“ gilt für die ganze Liste, und nur Daten vom Server zählen als neuer Stand.
+- Stehende Tabellenköpfe folgen dem Rahmen ohne ständiges Neuzeichnen der Tabelle.
+
+### Dokumentation
+
+- Das Anwenderhandbuch beschreibt die neue Oberfläche mit Bildern: Einsatz auswählen und Oberfläche, Einheiten und Fahrzeuge, Bereiche je Gerät, Alarmzeile am Handy, Rechte und was ohne Netz geht.
+- Das Ein- und Ausschalten der neuen Oberfläche steht nur noch im Kapitel „Einsatz auswählen und Oberfläche“. Das Kapitel „Benutzer“ verweist dorthin.
+
 ## [1.0.0-alpha.271](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.270...v1.0.0-alpha.271) (2026-12-28)
 
 ### Führung

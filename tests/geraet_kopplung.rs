@@ -3552,9 +3552,9 @@ async fn lagemonitor_antwort_traegt_keine_personen() {
         "Personen sehen ihn"
     );
 
-    // Nur der Lagemonitor: Person und Tablet bekommen das verdichtete Lagebild nicht.
-    let (s, _) = anfrage(&app, "GET", &lagebild, &admin, None).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "Person");
+    // Von den Geräten nur der Lagemonitor: das Tablet bekommt das verdichtete Lagebild nicht. Eine
+    // Person mit Leserecht auf das Lagebild bekommt es für die Wand (LLH-2730,
+    // `tests/lagemonitor_wand.rs`).
     let (s, _) = anfrage(&app, "GET", &lagebild, &tablet, None).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "Tablet");
 

@@ -7,7 +7,7 @@ relativ zu `frontend/src/` bzw. zur Wurzel. Specs: `geraete-kopplung`, `funktion
 `openspec/changes/archive/2026-10-05-lfh-892-funktionsansichten-geraete/`.
 
 - **Die Schranke steht beim Server, die Oberfläche verengt nur.** Je Ansicht eine Routenliste in
-  `crates/lifeline-fachmodule/src/geraet/mod.rs` (was fehlt, ist verboten; anderer Einsatz 404), die Stellenbindung in
+  `crates/lifeline-fuehrung/src/geraet/mod.rs` (was fehlt, ist verboten; anderer Einsatz 404), die Stellenbindung in
   `crates/lifeline-einsatz/src/geraet/stelle.rs` (fremde Stelle oder Person 404, Buchung in eine fremde Stelle 403). Im
   Client blendet `geraetDarf`/`useGeraetDarf` (`geraet/geraetSicht.ts`) nur aus, was der Server
   ablehnt. Eine neue Fähigkeit beginnt mit Listeneintrag und Test in `tests/geraet_kopplung.rs`,
@@ -26,7 +26,7 @@ relativ zu `frontend/src/` bzw. zur Wurzel. Specs: `geraete-kopplung`, `funktion
   das Gerät einsatzweit. Ihre Handler fragen `sicht_wahlweise` / `ziel_stelle_wahlweise`, nie die
   strenge `sicht`; eine neue wahlweise Ansicht braucht dieselbe Entscheidung in jedem Handler.
 - **Abschnittsansicht** (LFH-1043): der Bereich ist der Teilbaum des gebundenen Abschnitts samt
-  seiner Einheiten (`crates/lifeline-fachmodule/src/geraet/abschnitt.rs`, je Anfrage neu berechnet). Seine Einheiten sind, wer
+  seiner Einheiten (`crates/lifeline-fuehrung/src/geraet/abschnitt.rs`, je Anfrage neu berechnet). Seine Einheiten sind, wer
   im Teilbaum steht (LLH-1744): aktive Einheiten mit wirksamem Abschnitt im Teilbaum, also auch eine
   Untereinheit ohne eigenen Abschnitt unter einer Einheit dort; sie gilt für Liste, Stärke, Absender
   und Quittung wie ihre Obereinheit. Die Liste der Startseite ordnet und beschriftet nach dem
@@ -172,7 +172,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Livebild und Meldungen über dem nächsten Programmpunkt, der Rest als „+n weitere“ (Entwurf
   `docs/design/2026-11-25-lagemonitor-livebild/`).
   Seine Zahlen kommen nur aus `GET /api/incidents/{id}/situation-monitor` (`crates/lifeline-fachmodule/src/lagemonitor.rs`,
-  nur für diese Ansicht), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
+  von den Geräten nur für diese Ansicht; dazu die Wand einer Person, LLH-2730, `arbeitsplatz/AGENTS.md`), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
   `gebiet`: Bezeichnung, höchste Warnstufe und Bestätigung des Gebiets, LLH-1746) und
   Abschnittsflächen (Bezeichnung und Fläche) für die Karte (LLH-1153), die taktischen Zeichen
   der Lagekarte (LLH-2383, Block `zeichen`: Ort und Zeichenbeschreibung, nie die Beschriftung;

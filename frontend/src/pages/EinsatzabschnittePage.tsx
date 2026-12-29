@@ -59,7 +59,7 @@ import {
   alsEingabe as alsVerbindungsEingabe,
   bereinigeVerbindungen,
 } from '../components/verbindungen';
-import { abrufZustand, angehaltenOhneStand } from '../api/abrufZustand';
+import { abrufZustand, isNichtGeladen } from '../api/abrufZustand';
 import {
   lagekartePfad,
   parseAbschnittFeld,
@@ -835,17 +835,14 @@ export default function EinsatzabschnittePage() {
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte');
 
   /**
-   * Listenzustand der Gliederungs-Karte — der Fehler allein reicht als Bedingung nicht. Ohne
-   * Abschnitte im Zwischenspeicher tritt der Fehler an die Stelle des Baums; mit Abschnitten bleibt
-   * der Baum stehen und bekommt ein Banner: er ist echt, nur womöglich alt.
-   *
-   * Gemessen an der ungefilterten Menge (Muster aus `TierePage`/`SchaedenPage`).
+   * Listenzustand der Gliederungs-Karte — der Fehler allein reicht als Bedingung nicht. Ohne Stand
+   * (`isNichtGeladen`) tritt der Fehler an die Stelle des Baums; mit Stand bleibt der Baum stehen und
+   * bekommt ein Banner: er ist echt, nur womöglich alt. Das gilt auch für einen Stand ohne
+   * Abschnitte (LLH-2674).
    */
-  const listeGescheitert =
-    (abschnitteQuery.isError && abschnitte.length === 0) ||
-    // Ohne Netz angehalten sind die Abschnitte nicht geladen, nicht leer (LLH-2376).
-    angehaltenOhneStand(abschnitteQuery);
-  const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
+  // Ohne Netz angehalten sind die Abschnitte nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert = isNichtGeladen(abschnitteQuery);
+  const standVeraltet = abschnitteQuery.isError && !listeGescheitert;
   /**
    * Startfläche statt leerer Liste (LLH-2640): im Organigramm nur, wenn auch keine Einheit da ist
    * (sonst trägt es die Einheiten), in der Gliederung schon ohne Abschnitt. Solange sie steht, steht

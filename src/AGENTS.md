@@ -9,11 +9,12 @@ stehen in `migrations/AGENTS.md`.
 
 ## Backend — Bibliothek in Schicht-Crates (LLH-2692, ADR-0204)
 
-Vier Schichten: der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) in
+Fünf Schichten: der Kern (`error`, `db`, `tx`, `zeit`, `wire_enum`, `extract`, `ausgehend` …) in
 `crates/lifeline-kern/src/`, Fach A mit dem Einsatz und was ihn trägt (`einsatz`, `auth`, `etb`,
-`person`, `fahrzeug`, `live`, `benachrichtigung` …) in `crates/lifeline-einsatz/src/`, die übrigen
-Fachmodule (`instanz`, `karte`, `uhs`, `public_api`, `demo`, `lagemonitor` …) in
-`crates/lifeline-fachmodule/src/` und darüber Web in `src/`: `routes`, `app`, `api_doc`, `dev`,
+`person`, `fahrzeug`, `live`, `benachrichtigung` …) in `crates/lifeline-einsatz/src/`, Fach B mit
+Führung und Lage (`instanz`, `helfer`, `ortung`, `abloesung`, `uhs`, `planung` …) in
+`crates/lifeline-fuehrung/src/`, die übrigen Fachmodule (`karte`, `public_api`, `demo`,
+`lagemonitor`, `app_zustand` …) in `crates/lifeline-fachmodule/src/` und darüber Web in `src/`: `routes`, `app`, `api_doc`, `dev`,
 `static_files`, `main.rs`. Modulpfade in dieser Datei wie `db/migrationslauf.rs` oder
 `schaden/repo.rs` meinen die Wurzel ihres Crates. Jede Schicht gibt die darunter per `pub use`
 weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
@@ -25,11 +26,16 @@ weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
   eine Route teilen, liegt im Fach-Crate: `AppState` in `app_zustand.rs`, Routen-Helfer in
   `routen_support.rs` (unter `routes::support` weitergegeben), Live-Meldungen eines Moduls in
   dessen `live.rs` oder `status_setzen.rs`. Die Route behält dafür ein `pub(crate) use`.
-- **Fach A verweist nie in die Fachmodule** (Cargo setzt das durch). Braucht ein Modul in Fach A
-  einen Baustein von oben, zieht der Baustein nach unten; braucht ein Ablauf dort ein Modul oben,
-  zieht der Ablauf hoch. Ein geteiltes Modul hat unten einen Teil (Kopf „Teil von `<pfad>` in
-  Fach A“) und oben das Modul, das ihn mit `pub use lifeline_einsatz::<pfad>::*;` weitergibt und
-  ergänzt (Vorbild `zeitachse/repo.rs`: Lesen unten, Schreiben oben). Ein Unit-Test zieht mit dem
+- **Fach A verweist nie nach Fach B, Fach B nie in die Fachmodule** (Cargo setzt das durch).
+  Braucht ein Modul unten einen Baustein von oben, zieht der Baustein nach unten; braucht ein
+  Ablauf dort ein Modul oben, zieht der Ablauf hoch. Ein geteiltes Modul hat unten einen Teil
+  (Kopf „Teil von `<pfad>` in Fach A“ bzw. „in Fach B“) und oben das Modul, das ihn mit
+  `pub use lifeline_einsatz::<pfad>::*;` (bzw. `lifeline_fuehrung`) weitergibt und ergänzt
+  (Vorbild `zeitachse/repo.rs`: Lesen unten, Schreiben oben; über drei Crates `einheit/repo.rs`).
+- **Fach B kennt `AppState` nicht** (der liegt in den Fachmodulen): Extractors sind generisch
+  (`impl<S> FromRequestParts<S> … where SqlitePool: FromRef<S>`), Abläufe nehmen
+  `pool: &SqlitePool, live: &LiveHub` statt `&AppState`; der Aufrufer reicht `&state.pool,
+  &state.live` herein. Ein Unit-Test zieht mit dem
   Ablauf, den er prüft, ins obere Crate (`einsatz/schwaerzung_tests.rs`).
 - **Makros über Crate-Grenzen** heißen `__name` mit `#[macro_export]` und werden per
   `pub use crate::__name as name;` am alten Ort weitergegeben; im Makro steht `$crate::`.
@@ -38,6 +44,12 @@ weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
 - **Wer Quelltext durchsucht** (Wächter in `tests/`, Unit-Tests, Skripte), läuft über alle Wurzeln
   aus `quellwurzeln.txt` (`lifeline_kern::quellwurzeln::liste()`, `scripts/lib/quellwurzeln.sh`),
   nie nur über `src`. Ein neues Crate kommt dort und mit seinen Modulen in Kapitel 5.
+- **Ein neues Workspace-Crate** zieht vor dem Merge alpha nach und fährt
+  `scripts/check-cargo-lock.sh`: Die Freigabe hebt die Version nur bei Crates, die auf alpha
+  schon stehen. Lief sie zwischen PR-Lauf und Merge, steht das neue Crate in `Cargo.lock` mit der
+  alten Version, und jeder `--locked`-Bau auf alpha ist rot (LLH-2700).
+- **Abhängigkeiten eines Fach-Crates** sind nur die, die es nutzt; Cargo meldet ungenutzte als
+  „unused dependency“. Das Feature `dev-seeds` lebt nur im Hub (ADR-0204).
 - **Migrationstests**, die Fachkonstanten brauchen, stehen in
   `crates/lifeline-fachmodule/src/migrationen_tests.rs`, die übrigen in
   `crates/lifeline-kern/src/db/tests.rs` (Hilfen in `db/migrationstest.rs`).
@@ -618,7 +630,7 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Die App-CSP (`FRONTEND_CSP` in `crates/lifeline-fachmodule/src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  Die App-CSP (`FRONTEND_CSP` in `crates/lifeline-fuehrung/src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
   dafür `img-src blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder, `frontend/src/heic/`) sowie
   `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107, hls.js hängt die Segmente über MSE
   als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie dort mit Begründung.
@@ -758,11 +770,23 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   keine Anlagen (eigener Grund). Fehlercodes dazu: `kein_zutritt`, `verschluesselung`; das ETB
   nennt höchstens den Matrix-`errcode`, `smtp_status` bleibt leer.
 - **Matrix-Text:** Betreff fett, dann der Inhalt des Schnappschusses, als `text_html` mit
-  Klartext in `body`. `text_markdown` des SDK maskiert HTML **nicht**; `matrix_text` maskiert
-  deshalb jedes ASCII-Satzzeichen selbst mit einem CommonMark-Backslash (`maskiere`), ein Einzug am
+  Klartext in `body`. **Lagebericht und Befehl sind Markdown** (LLH-2665,
+  `ausgang::darstellung`, `ist_markdown` nach `quelle_art`): das HTML entsteht mit
+  `pulldown-cmark` aus gefilterten Ereignissen, nur mit der Auszeichnung des Markdowns selbst
+  (Überschrift, Fett, Kursiv, Liste, Tabelle, Code …). Roh-HTML steht als Text da, ein Bild als
+  „Bild: Alt-Text“, ein Link als „Text (Adresse)“: kein `<a>`, kein `<img>`, kein Tag aus dem
+  Text. `body` ist derselbe Inhalt ohne Markdown-Zeichen (`darstellung::klartext`). Der Fuß
+  (`nachricht::ohne_fuss`) ist nie Markdown, Zeilen bleiben Zeilen. **Die Nachforderung ist
+  reiner Text** und geht über `text_rein`: `text_markdown` des SDK maskiert HTML **nicht**, also
+  jedes ASCII-Satzzeichen selbst mit einem CommonMark-Backslash (`maskiere`), ein Einzug am
   Zeilenanfang wird zu U+00A0 (`einzug_fest`, sonst ein Codeblock mit sichtbaren Escapes), und
-  erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`,
-  `html_maskiert`), nie die Quelle. Kein Link und kein Bild aus Fremdinhalt.
+  erkennt das SDK keine Auszeichnung, ist das HTML der HTML-maskierte Klartext (`html_aus`), nie
+  die Quelle. **Mail und Threema** bekommen denselben Klartext (`darstellung::klartext`); der
+  gespeicherte Schnappschuss bleibt Markdown (Doppelversand-Vergleich, PDF). Wer Threema-Teile
+  zählt (`lauf`), zählt am Klartext. **Das PDF** (Mail-Anhang, Fax) setzt Lagebericht und Befehl
+  aus `darstellung::bloecke` (LLH-2736): Überschriften und Fett in Archivo Bold, Listen mit Marke
+  und hängendem Text, Tabellenzeilen „Zelle | Zelle“, Kursiv ohne eigene Schrift, nur Schwarz.
+  Die Nachforderung steht dort weiter Zeile für Zeile.
 - **Bekannte Grenzen (Matrix):** Wird ein Raum zwischen Sync und Senden verschlüsselt, bleibt ein
   kleines Fenster, in dem das SDK den alten Zustand kennt. Ein Absturz mitten im Senden schließt
   `schliesse_unterbrochen` als `ungewiss` ab, ohne die schon gesendeten Teile zu merken; „Erneut
@@ -796,7 +820,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
 
 ## Backend — Schutzköpfe (LFH-797, LLH-2191, LLH-2234)
 
-Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `crates/lifeline-fachmodule/src/schutzkoepfe.rs`.
+Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `crates/lifeline-fuehrung/src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
@@ -838,7 +862,7 @@ Entscheidung: ADR-0141; Herleitung
 `docs/superpowers/specs/2026-11-30-d5bnd6rj-herkunftspruefung-design.md`.
 
 - **Schreibende Methoden** (POST, PUT, PATCH, DELETE) prüft die Schicht `origin_check`
-  (`crates/lifeline-fachmodule/src/origin_check.rs`) vor dem Routing, auch ohne Sitzung. Durch kommt `Sec-Fetch-Site`
+  (`crates/lifeline-fuehrung/src/origin_check.rs`) vor dem Routing, auch ohne Sitzung. Durch kommt `Sec-Fetch-Site`
   `same-origin` oder `none`; ohne ihn ein `Origin`, dessen Host und Port dem `Host` gleichen
   (Schema egal); eine Anfrage ohne beide Köpfe (Helfer-Apps, iOS-Hülle nativ, API v1, Skripte,
   Tests). Sonst 403 „Anfrage einer fremden Seite abgelehnt.“. **Keine Route umgeht die
@@ -970,7 +994,7 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
 [ADR-0153](../docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md).
 
 - **Der Geräteschlüssel (`llh_hg_…`, Bearer) öffnet nur die Routen aus `HELFERGERAET_ROUTEN` in
-  `crates/lifeline-fachmodule/src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
+  `crates/lifeline-fuehrung/src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
   an jeder anderen Route (und mit Cookie an diesen) ist er 401.
 - **Eine Schlüsselroute nimmt `helfer::geraet::HelferGeraetZugriff`** (nur `freigeschaltet`, sonst
   401 ohne Grund). `HelferGeraetSelbst` lässt jeden Zustand durch und gehört allein zu
@@ -1026,8 +1050,8 @@ Die Leitung ruft freigeschaltete Helfergeräte ganzer Gruppen in einen Einsatz. 
 [ADR-0176](../docs/architektur/entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md);
 Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 
-- **Alarmieren steht nur in `crates/lifeline-fachmodule/src/helfer/alarm.rs`, Routen in `src/routes/helfer_alarm.rs`, Gruppen
-  in `crates/lifeline-fachmodule/src/helfer/gruppe.rs`.** Ausgelöst nur von einem Menschen mit `incident:helpers`
+- **Alarmieren steht nur in `crates/lifeline-fuehrung/src/helfer/alarm.rs`, Routen in `src/routes/helfer_alarm.rs`, Gruppen
+  in `crates/lifeline-fuehrung/src/helfer/gruppe.rs`.** Ausgelöst nur von einem Menschen mit `incident:helpers`
   (`HelferVerwalten`) auf der führenden Instanz (`incident_not_led_here`), nie von Einwurf, Webhook
   oder Lauf. Die Empfänger kommen allein aus `EMPFAENGER_SQL`; wer sie anders bestimmt, verliert
   die Ausschlüsse (Org, `freigeschaltet`, Kopplung am Einsatz, offener Alarm).
@@ -1053,6 +1077,31 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   (`GET …/helper-alarms`) bleibt nach dem Abschluss lesbar; Auslösen und Erreichbarkeit nicht.
 - **Alarmtext, Token und Schlüssel stehen in keinem Log** (Prüfung der ADR). Die Antwort eines
   Geräts liegt an seiner Empfängerzeile (`helfer_alarm_empfaenger`), nirgends sonst.
+
+## Backend — Trainingsmodus (LLH-2714, ADR-0205)
+
+Übung und Übungsuhr (LLH-2715): `crates/lifeline-einsatz/src/uebung`, Routen in
+`src/routes/uebung.rs`. Entscheidung:
+[ADR-0205](../docs/architektur/entscheidungen/ADR-0205-uebungsregie-im-server.md).
+
+- **Jeder Schreibweg des Trainingsmodus nimmt `&Uebungseinsatz`.** Das Merkmal baut nur
+  `uebung::check_uebungseinsatz` in der Schreibtransaktion: Spiegel oder abgeschlossen 409, Art
+  nicht Übung 422, Org-Schalter `trainingsmodus` aus 403. Ein neuer Teil (Drehbuch, Regie,
+  gespielte Stellen) holt es dort, nie über einen eigenen Prüfweg. Einzige Ausnahme:
+  `uebung::repo::beenden` (Beenden geht immer).
+- **Die Uhr ist Stand plus `laeuft_seit`, kein Takt.** Gelesen wird sie über den Einsatzkopf
+  (`EinsatzAnzeige.exercise`, Makro `uebung_spalten!` in `laden` und `liste_fuer`); jeder Wechsel
+  ruft danach `kopf_geaendert`. Ein neuer Weg, der die Übung ändert, ebenso.
+- **Artwechsel weg von Übung (`patche_kopf`) und Abschluss beenden die offene Übung in derselben
+  Transaktion.** Ein neuer Weg, der die Einsatzart ändert oder den Einsatz schließt, auch.
+- **Drehbuch (LLH-2716): eine Quelle für das Dokument.** Format, Grenzen und kanonische Form
+  liegen allein in `uebung::drehbuch::format` (`einlesen`, `datei()`); Routen, Demo-Import und
+  Verteilung gehen durch sie, damit eine ausgelesene Datei bytegleich wieder einliest. Die Übung
+  trägt eine Abschrift (`uebung.drehbuch`, `uebung_rolle`, `uebung_einlage`), keinen Verweis auf
+  die Stammdatenzeile: deren IDs unterscheiden sich zwischen gekoppelten Instanzen.
+- **Recht `incident:exercise` („Übung leiten“, Stand 4).** Geräte bekommen es nie
+  (`geraet::rechte`); eine gespielte Stelle ist eine Gerätekopplung und schreibt nur über die Routen
+  ihrer Funktionsansicht.
 
 ## Backend — Instanzkopplung (LLH-1490)
 
@@ -1677,6 +1726,14 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
   `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
   meldet.
+- **Der Alarm einer Schicht folgt ihrem Bezug** (LLH-2671): Wechselt eine fällige Schicht zwischen
+  „laut Plan“ (`schichtplan_wechsel/<minute>`) und eigener Frist (`abloesung/<id>`), hängt
+  `alarm::reconcile_tx` ihre offenen Alarmzeilen um, mit „Gesehen“ und ohne Ereignis; laufen am
+  Zeitpunkt noch andere Schichten, bekommt sie eine Kopie. Ein Weg, der `faellig_laut_plan` bei
+  gleicher Fälligkeit kippt, setzt keine Fristen neu (sonst riefe die ausgelöste noch einmal),
+  sondern ruft `fristen::folge_bezug_tx`. Nur dieser Weg meldet eine Fälligkeit nach, die laut Plan
+  stumm ausgelöst hat (`alarm::reconcile_nach_bezugswechsel_tx`); eine Rücknahme öffnet die alte
+  Frist samt Auslösung, ohne sie zu wiederholen.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm
@@ -1904,8 +1961,8 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 ## Backend — Bereitstellungsraum (LLH-1085, LLH-1107)
 
 Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
-`crates/lifeline-fachmodule/src/bereitstellungsraum/abruf.rs`, `crates/lifeline-fachmodule/src/bereitstellungsraum/belegung_repo.rs`,
-`crates/lifeline-fachmodule/src/bereitstellungsraum/repo.rs`, `src/routes/einsatz_bereitstellungsraum.rs`.
+`crates/lifeline-fuehrung/src/bereitstellungsraum/abruf.rs`, `crates/lifeline-fuehrung/src/bereitstellungsraum/belegung_repo.rs`,
+`crates/lifeline-fuehrung/src/bereitstellungsraum/repo.rs`, `src/routes/einsatz_bereitstellungsraum.rs`.
 - **`abruf_tx` schreibt kein ETB.** Der Aufrufer schreibt genau einen Satz
   (`AbrufErgebnis::etb_text`) per `etb::system_audit_tx` in derselben Transaktion; der Auftrag
   entsteht über `auftrag::repo::anlegen_tx` darin, die Folgen nach dem Commit über

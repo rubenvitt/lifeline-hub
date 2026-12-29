@@ -8,9 +8,9 @@ gilt_fuer:
   - crates/lifeline-einsatz/src/einsatz/kontext.rs
   - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
   - src/routes/live.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/uebernehmen.rs
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/liefern.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
   - frontend/src/einsatz/schreibrecht.ts
   - frontend/src/einsatz/gesperrteListen.ts
 herleitung:
@@ -45,8 +45,8 @@ herleitung:
 ```sh
 verlange 'ModulLesen\(' crates/lifeline-einsatz/src/einsatz/recht.rs
 verlange 'pub fn modul_person\(' crates/lifeline-einsatz/src/einsatz/kontext.rs
-verlange 'fn liest_zu_wenig_fuer\(' crates/lifeline-fachmodule/src/instanz/spiegel/liefern.rs
-verlange 'pub const LESEN_GESPERRT' crates/lifeline-fachmodule/src/instanz/fuehrung/dienst.rs
+verlange 'fn liest_zu_wenig_fuer\(' crates/lifeline-fuehrung/src/instanz/spiegel/liefern.rs
+verlange 'pub const LESEN_GESPERRT' crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
 verlange 'fn rechte_geaendert\(' src/routes/live.rs
 verlange 'export function liestModul\(' frontend/src/einsatz/schreibrecht.ts
 ```

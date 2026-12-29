@@ -1018,22 +1018,20 @@ export default function MeldungenPage() {
       : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
   /*
    * Zustand der gezeigten Liste, Muster `ListeDetail`: die erste Lieferung läuft → Skelett; ein
-   * Fehler ohne Bestand tritt an die Stelle der Liste („Erneut abrufen“); mit Bestand bleiben die
-   * Zeilen stehen, darüber der Hinweis auf den alten Stand. `placeholderData` schützt nur den
-   * Filterwechsel, nicht den ersten Abruf (LLH-1823). Ohne Netz und ohne Stand wartet der Abruf
-   * angehalten (`fetchStatus` `paused`): das ist ein Abruffehler, kein endloses Skelett.
+   * Fehler ohne Stand (`isNichtGeladen`) tritt an die Stelle der Liste („Erneut abrufen“); mit
+   * Stand, auch einem leeren, bleiben die Zeilen stehen, darüber der Hinweis auf den alten Stand.
+   * `placeholderData` schützt nur den Filterwechsel, nicht den ersten Abruf (LLH-1823). Ohne Netz
+   * und ohne Stand wartet der Abruf angehalten (`fetchStatus` `paused`): das ist ein Abruffehler,
+   * kein endloses Skelett.
    */
   const listenQuery = ansicht === 'offen' ? offeneQuery : abgeschlosseneQuery;
-  const listenBestand = ansicht === 'offen' ? offene.length : abgeschlossene.length;
-  const listenAngehalten = listenQuery.isPending && listenQuery.fetchStatus === 'paused';
-  const listenZustand: 'laden' | 'fehler' | 'veraltet' | 'daten' = listenAngehalten
+  // Eine vorgehaltene leere Liste ist nach einem Verbindungsfehler ein Stand, kein Fehler (LLH-2674).
+  const listenZustand: 'laden' | 'fehler' | 'veraltet' | 'daten' = isNichtGeladen(listenQuery)
     ? 'fehler'
     : listenQuery.isPending
       ? 'laden'
       : listenQuery.isError
-        ? listenBestand > 0
-          ? 'veraltet'
-          : 'fehler'
+        ? 'veraltet'
         : 'daten';
   const erneutAbrufen = () => void listenQuery.refetch();
   /*

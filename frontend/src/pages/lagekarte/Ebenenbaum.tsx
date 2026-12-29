@@ -385,7 +385,9 @@ export default function Ebenenbaum(props: SidebarProps) {
                 {/* Mit der Wahl im Baum (Handschirm) nennt deren Sperrgrund das schon. */}
                 {!props.grundlageWahl && !props.onlineVerfuegbar && (
                   <Textstufe stufe="textKlein" ton="gedaempft">
-                    Online-Karte: nicht konfiguriert
+                    {props.ohneInternet
+                      ? 'Online-Karte: auf diesem Server abgeschaltet'
+                      : 'Online-Karte: nicht konfiguriert'}
                   </Textstufe>
                 )}
                 {!props.grundlageWahl && !props.offlineVerfuegbar && (

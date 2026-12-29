@@ -62,6 +62,8 @@ describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
     expect(hatRecht(e, 'incident:members')).toBe(true);
     expect(hatRecht(e, 'incident:edit')).toBe(false);
     expect(hatRecht(mit('einsatzleitung'), 'incident:command')).toBe(true);
+    expect(hatRecht(mit('einsatzleitung'), 'incident:exercise')).toBe(true);
+    expect(hatRecht(mit('fuehrungspersonal'), 'incident:exercise')).toBe(false);
     expect(hatRecht(undefined, 'incident:edit')).toBe(false);
     expect(hatRecht(null, 'incident:edit')).toBe(false);
   });

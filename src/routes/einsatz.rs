@@ -416,7 +416,11 @@ pub async fn abschliessen(
     // Kopplung und Einwurf-Position sind weg (LLH-2091): offene Fahrzeug- und Lagekartenschirme
     // ziehen nach.
     for ef_id in &ergebnis.ortung_ef_ids {
-        crate::ortung::publiziere(&state, id, crate::ortung::Ortungsziel::Fahrzeug(*ef_id));
+        crate::ortung::publiziere(
+            &state.live,
+            id,
+            crate::ortung::Ortungsziel::Fahrzeug(*ef_id),
+        );
     }
     Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
@@ -1255,7 +1259,7 @@ pub async fn mitglieder(
 /// GET /api/incidents/{id}/members/selection — die Personen, die die Einsatzleitung aufnehmen
 /// kann (LFH-1141, Spec `einsatz-zugriff`). Dieselbe Tür wie [`mitglied_setzen`]: wer die Liste
 /// sieht, kann aus ihr aufnehmen, auch ohne Systemrolle; die Benutzerverwaltung bleibt admin-only.
-/// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `crates/lifeline-fachmodule/src/geraet/mod.rs`).
+/// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `crates/lifeline-fuehrung/src/geraet/mod.rs`).
 pub async fn mitglied_auswahl(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,

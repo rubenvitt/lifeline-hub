@@ -5,7 +5,7 @@ status: ersetzt
 ersetzt_durch: ADR-0184
 datum: 2026-12-04
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/helfer/sichtung.rs
+  - crates/lifeline-fuehrung/src/helfer/sichtung.rs
   - src/routes/helfer_geraet.rs
   - src/routes/helfer.rs
   - migrations/0422_helfer_sichtung.sql
@@ -39,10 +39,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub async fn uebernehmen_tx' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
-verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'crates/lifeline-fachmodule/src/helfer/geraet.rs'
+verlange 'pub async fn uebernehmen_tx' 'crates/lifeline-fuehrung/src/helfer/sichtung.rs'
+verlange '"/api/helper-devices/me/incidents/\{id\}/triage"' 'crates/lifeline-fuehrung/src/helfer/geraet.rs'
 verlange 'scrub\("herkunft_name"' 'crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs'
-verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon)' 'crates/lifeline-fachmodule/src/helfer/sichtung.rs'
+verbiete 'tracing::[a-z]+!\(.*(nummer|notiz|name|lat|lon)' 'crates/lifeline-fuehrung/src/helfer/sichtung.rs'
 ```
 
 ## Kontext

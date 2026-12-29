@@ -10,8 +10,8 @@ publish = false
 # Unterste Fachschicht der Bibliothek (ADR-0204): der Einsatz und was ihn trägt (Konten, ETB,
 # Personen, Fahrzeuge, Live-Kanal, Benachrichtigung …). Es kennt nur `lifeline-kern`; die Fachmodule
 # darüber (`lifeline-fachmodule`) geben jedes Modul unter seinem alten Namen weiter (`pub use`).
-# Abhängigkeiten wie im Hub; warum es sie gibt, steht dort (`Cargo.toml` der Wurzel). Nicht
-# gebrauchte räumt LLH-2701 ab.
+# Nur die Abhängigkeiten, die das Crate nutzt (LLH-2701); warum es sie gibt, steht im Hub
+# (`Cargo.toml` der Wurzel).
 [dependencies]
 lifeline-kern = { path = "../lifeline-kern" }
 axum = { version = "0.8", features = ["multipart"] }
@@ -20,22 +20,11 @@ sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "sql
 libsqlite3-sys = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
-serde_path_to_error = "0.1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-rustls-pki-types = { version = "1", features = ["std"] }
-mdns-sd = { version = "=0.22.1", default-features = false }
-if-addrs = "=0.15.0"
-lettre = { version = "0.11", default-features = false, features = ["builder"] }
-tokio-rustls = { version = "0.26", default-features = false }
 rustls-platform-verifier = "0.7"
-async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
-mail-parser = { version = "=1.0.5", default-features = false }
 futures = "0.3"
 tracing = "0.1"
-tracing-appender = "0.2"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-clap = { version = "4", features = ["derive", "env"] }
 anyhow = "1"
 argon2 = "0.6"
 getrandom = "0.4"
@@ -43,81 +32,43 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 chrono-tz = "0.10"
 axum-extra = { version = "0.12", features = ["cookie"] }
 time = "0.3"
-ipnet = "2"
 tokio-stream = { version = "0.1", features = ["sync"] }
 tempfile = "3"
 age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
-age-core = "0.13"
-crypto_box = { version = "0.9.1", default-features = false, features = ["salsa20", "alloc"] }
-crypto_secretbox = { version = "0.1.1", default-features = false, features = ["salsa20", "alloc"] }
-zeroize = "1"
 sha2 = "0.11"
 sha1 = "0.11"
 base64 = "0.23"
 mime_guess = "2"
-calamine = { version = "0.40", default-features = false }
-zip = { version = "9", default-features = false, features = ["deflate"] }
-quick-xml = { version = "0.42", default-features = false }
-rust_xlsxwriter = { version = "0.106", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff"] }
-flate2 = "1"
-weezl = "0.2"
-percent-encoding = "2"
-rust-embed = "8"
 utoipa = "6"
-utoipa-axum = "0.3"
-http-body-util = "0.1"
-form_urlencoded = "1"
-tower-http = { version = "0.7", features = ["fs", "catch-panic", "trace", "request-id", "set-header", "compression-gzip", "compression-br"] }
 tower = { version = "0.5", features = ["util", "limit"] }
-fs4 = "1.1.0"
-osmpbf = "0.3"
-rayon = "1"
-karten-katalog = { path = "../karten-katalog", features = ["schema"] }
 clamav-client = { version = "2.2", optional = true, default-features = false, features = ["tokio"] }
 axum-server = { version = "0.9", features = ["tls-rustls"] }
-rcgen = "0.14"
 # Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
 # `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
 # 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
 # heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
 hyper-util = { version = "=0.1.21", features = ["tokio"] }
-http-body = "1"
 socket2 = "0.6"
 openidconnect = { version = "4", default-features = false }
 webauthn-rs = { version = "0.6", features = ["conditional-ui"] }
 openssl = { version = "0.10", features = ["vendored"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
-ed25519-dalek = "3.0"
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
-lifeline-machine-client = { path = "../lifeline-machine-client", features = ["http"] }
-lifeline-telemetry = { path = "../lifeline-telemetry" }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 hmac = "0.13"
-hkdf = "0.13"
-matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown"] }
-matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
-printpdf = { version = "0.13", default-features = false, features = ["png"] }
-
-[target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
 lifeline-kern = { path = "../lifeline-kern", features = ["testhilfen"] }
 webauthn-rs = { version = "0.6", features = ["danger-credential-internals"] }
 webauthn-rs-core = "=0.6.3"
-http-body-util = "0.1"
 socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1", features = ["full", "test-util"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
-matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown", "testing"] }
-matrix-sdk-test = "=0.20.1"
 
 [features]
 # Echter clamd-Upload-Scan (`anhang`); der Hub schaltet es per Vorgabe ein.
 clamav = ["dep:clamav-client"]
 # Testhilfen für die Unit-Tests der Crates darüber (ADR-0204). Nur als Dev-Abhängigkeit.
 testhilfen = []
-# Dev-only: Seed-Testdaten und Dev-Anmeldung. Niemals im Release-Build aktivieren.
-dev-seeds = []

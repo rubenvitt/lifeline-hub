@@ -9,7 +9,8 @@
  *
  * Einziger Aufrufer ist der `AuthProvider` (`auth/AuthContext.tsx`), wie beim Lagebild.
  */
-import { ausgeblendetRaeumen, verlaufInhalt } from '../alarm/benachrichtigungGedaechtnis';
+import { ausgeblendetRaeumen } from '../alarm/benachrichtigungGedaechtnis';
+import { inhalteRaeumen } from '../alarm/hinweisInhaltSpeicher';
 import { ortCacheRaeumen } from '../anzeige/ortCache';
 import { erfassungsSitzungRaeumen } from '../components/erfassungsSitzung';
 import { listenGedaechtnisRaeumen } from '../components/listenGedaechtnis';
@@ -405,8 +406,9 @@ const PLATTE: Record<string, () => unknown> = {
 const TAB: Record<string, () => unknown> = {
   erfassungsSitzung: erfassungsSitzungRaeumen,
   alarmAusgeblendet: ausgeblendetRaeumen,
-  // Absender, Wortlaut und Titel der Eingänge im Speicher des Tabs (LLH-1737), kein Speicherort.
-  verlaufInhalt: () => verlaufInhalt.clear(),
+  // Absender, Wortlaut und Titel der Hinweise im Speicher des Tabs (LLH-1737, LLH-2686), kein
+  // Speicherort.
+  verlaufInhalt: inhalteRaeumen,
   listenGedaechtnis: listenGedaechtnisRaeumen,
   verlaufGedaechtnis: verlaufGedaechtnisRaeumen,
   rollGedaechtnis: rollGedaechtnisRaeumen,

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { useEffect, useMemo, useState } from 'react';
 import { Form, Radio } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -161,7 +162,7 @@ export default function OrtungKoppelnDialog({
   });
 
   let auswahl;
-  if (kandidatenQuery.isError) {
+  if (isNichtGeladen(kandidatenQuery)) {
     auswahl = (
       <Textstufe ton="alarm" als="p">
         Kennungen konnten nicht geladen werden.

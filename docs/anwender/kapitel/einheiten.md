@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fachmodule/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
+quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -71,7 +71,7 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 ### Den Arbeitsplatz am Tablet bedienen
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+Mit der Hand „Finger“ oder „Handschuh“ (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) steht nur die Einheit im Bild:
 
 1. „Gliederung“ über der Einheit wählen: die Gliederung öffnet sich als Blatt von links. Eine
@@ -80,7 +80,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 3. An einer Person „→ ‹Einheit›“ wählen. Das Blatt bleibt offen und nennt oben, wer zuletzt
    zugeordnet wurde, etwa „Zugeordnet: Svenja Vorlage → Trupp Logistik“.
 
-   ![Arbeitsplatz in der Bediendichte „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
+   ![Arbeitsplatz mit der Hand „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
 
 ### Eine Einheit bilden
 

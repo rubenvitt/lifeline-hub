@@ -764,7 +764,7 @@ pub async fn abruf(
 
     // Live nach dem Commit (D15).
     state.live.publiziere(einsatz_id, etb_id);
-    super::abloesung::publish_kopplung(&state, einsatz_id, &[], &hinweise).await;
+    super::abloesung::publish_kopplung(&state.pool, &state.live, einsatz_id, &[], &hinweise).await;
     sse_br(&state, einsatz_id, br_id);
     sse_kraefte(
         &state,
@@ -1026,11 +1026,18 @@ async fn notify_eintreffen(
         }
     }
     for ep_id in &g.personen {
-        super::einsatz_personal::sse_personal(state, einsatz_id, *ep_id);
+        super::einsatz_personal::sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Das Eintreffen hat die Schicht der Einheit begonnen (LLH-1128); eine geplante ablösende
     // Einheit ist am Raum eingetroffen (LLH-1131).
-    super::abloesung::publish_kopplung(state, einsatz_id, &g.abloesung, &g.hinweise).await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &g.abloesung,
+        &g.hinweise,
+    )
+    .await;
     if let Some(meldung_id) = g.meldung_id {
         notify_meldung(state, meldung_id).await?;
     }

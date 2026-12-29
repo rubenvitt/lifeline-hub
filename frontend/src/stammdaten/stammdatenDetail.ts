@@ -40,3 +40,13 @@ export function einheitVorlageDetailPath(id: number): string {
 export function einheitVorlageListPath(): string {
   return adminSektionPfad('stammdaten', 'einheiten');
 }
+
+/** Rückweg des Drehbuch-Editors (LLH-2716) — die Sektion „Drehbücher“. */
+export function drehbuchListePfad(): string {
+  return adminSektionPfad('stammdaten', 'drehbuecher');
+}
+
+/** `/admin/stammdaten/drehbuecher/<id>`, `…/neu` für ein neues Drehbuch (LLH-2716). */
+export function drehbuchDetailPfad(id: number | 'neu'): string {
+  return `${drehbuchListePfad()}/${id}`;
+}

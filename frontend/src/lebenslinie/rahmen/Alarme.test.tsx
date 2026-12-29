@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -12,6 +12,7 @@ import type {
 import { einsatzKeys } from '../../api/queryKeys';
 import { istStumm, setzeStumm } from '../../alarm/eingaengeStumm';
 import { oeffneEingaenge } from '../../alarm/eingaenge';
+import { INHALT_FRIST_MS } from '../../alarm/meldungInhalt';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
 import { queueLeerenFuerTests } from '../../offline/queue';
@@ -498,6 +499,40 @@ describe('Blatt „Alarme und Eingänge“', () => {
     await userEvent.click(b.getByRole('button', { name: 'Erneut abrufen' }));
     expect(await b.findByText('Kein Alarm.')).toBeInTheDocument();
     expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen');
+  });
+
+  it('ohne Internet steht kein „?“ an der Zahl, aber das Blatt sagt es (LLH-2680)', async () => {
+    const um = (ms: number) => new Date(Date.now() + ms).toISOString();
+    // Auch eine gemerkte Warnung zählt dann nicht: Ihr Ende käme nie an.
+    speichereGedaechtnis(31, 7, {
+      'extrem|ORKANBÖEN': {
+        stufe: 'extrem',
+        gesehenAt: Date.now(),
+        gerufenUm: Date.now() - 60_000,
+        warnungen: [{ ereignis: 'ORKANBÖEN', beginn: um(-60_000), ende: um(3_600_000) }],
+      },
+    });
+    server.use(
+      http.get('/api/incidents/7/weather', () =>
+        HttpResponse.json({
+          warnungen: { zustand: 'abgeschaltet' },
+          vorhersage: { zustand: 'abgeschaltet' },
+          aktuell: { zustand: 'abgeschaltet' },
+        }),
+      ),
+    );
+    const { client } = await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    expect(zeichen()).not.toHaveTextContent('?');
+    const b = await openBlatt();
+    expect(b.getByText('Kein Alarm.')).toBeInTheDocument();
+    expect(b.getByText('Unwetterwarnungen: hier nicht verfügbar.')).toBeInTheDocument();
+    expect(b.queryByRole('button', { name: 'Erneut abrufen' })).toBeNull();
+    // Mit anderen Alarmen steht ihre Zahl ohne Fragezeichen.
+    alarme = [alarm(1)];
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.alarme(7) }));
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen'));
+    expect(zeichen()).not.toHaveTextContent('?');
   });
 
   it('ein gemerktes Unwetter bleibt nach dem Neuladen offen, wenn die Quelle ausfällt', async () => {
@@ -1139,6 +1174,77 @@ describe('Alarmzeile unter dem Kopf', () => {
     await renderRahmen();
     await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
     expect(zeile()).toBeNull();
+  });
+});
+
+/**
+ * Der Inhalt einer Meldung bei schlechtem Netz (LLH-2686): Was nach der Frist kommt, steht ohne
+ * Neuladen in Zeile und Blatt; was einmal kam, steht auch ohne Netz bereit. Je Benachrichtigung
+ * ein Abruf, auch wenn Zeile, Blatt und Zentrale ihn alle zeigen.
+ */
+describe('Inhalt einer Meldung bei schlechtem Netz (LLH-2686)', () => {
+  const sofort = (id: number, meldung: number) =>
+    alarm(id, {
+      art: 'sofortmeldung',
+      titel: 'Sofortmeldung eingegangen',
+      bezug_typ: 'meldung',
+      bezug_id: meldung,
+      detail: `Meldung #${meldung}`,
+      pfad: `/einsaetze/7/meldungen?meldung=${meldung}`,
+    });
+
+  function meldungen(text: Record<number, string>, opts: { verzoegerung?: number } = {}) {
+    const abrufe: number[] = [];
+    let ohneNetz = false;
+    server.use(
+      http.get('/api/incidents/7/reports/:id', async ({ params }) => {
+        const id = Number(params.id);
+        if (ohneNetz) return HttpResponse.error();
+        abrufe.push(id);
+        if (opts.verzoegerung) await delay(opts.verzoegerung);
+        return HttpResponse.json({ id, absender: 'RTW 2', inhalt: text[id] });
+      }),
+      // Die offene Liste, aus der die Zentrale beim Laden nachreicht.
+      http.get('/api/notifications', () => HttpResponse.json(alarme.map((a) => a.notification))),
+    );
+    return { abrufe, netzWeg: () => (ohneNetz = true) };
+  }
+
+  it('kommt der Text nach der Frist, ersetzt er die Nummer in Zeile und Blatt, ohne zweiten Abruf', async () => {
+    alarme = [sofort(1, 22)];
+    const { abrufe } = meldungen(
+      { 22: 'Patient übergeben' },
+      { verzoegerung: INHALT_FRIST_MS + 500 },
+    );
+    await renderRahmen();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sofortmeldung eingegangen: Meldung #22',
+    );
+    await waitFor(
+      () =>
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'Sofortmeldung · RTW 2: Patient übergeben',
+        ),
+      { timeout: INHALT_FRIST_MS + 2000 },
+    );
+    await openBlatt();
+    const e = await eintrag(/Patient übergeben/);
+    expect(e.getByText(/Sofortmeldung · RTW 2/)).toBeInTheDocument();
+    expect(abrufe).toEqual([22]);
+  });
+
+  it('ohne Netz nennt das Blatt den Inhalt, den das Laden geholt hat, auch wenn es nie offen war', async () => {
+    alarme = [sofort(1, 20), sofort(2, 21)];
+    const netz = meldungen({ 20: 'Wasser im Keller', 21: 'Zufahrt gesperrt' });
+    await renderRahmen();
+    await waitFor(() => expect([...netz.abrufe].sort()).toEqual([20, 21]));
+    netz.netzWeg();
+    act(() => setzeOnline(false));
+    await openBlatt();
+    expect(await eintrag(/Wasser im Keller/)).toBeTruthy();
+    expect(await eintrag(/Zufahrt gesperrt/)).toBeTruthy();
+    expect(within(blatt()!).queryByText(/Meldung #2[01]/)).toBeNull();
+    expect([...netz.abrufe].sort()).toEqual([20, 21]);
   });
 });
 

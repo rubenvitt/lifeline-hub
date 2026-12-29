@@ -95,7 +95,7 @@ Starkregen Musterstadt  ÜBUNG   Gerät
 | Netz weg | Inhalt bleibt aus dem eigenen Stand lesbar, höchstens 24 h oder bis zum Kopplungsende. Erfassen heißt „vormerken“. Gesperrtes nennt den Grund, bevor jemand tippt. |
 | kein Recht | Die Ansicht gibt es für dieses Gerät nicht. Alte Adressen führen auf die Startseite. |
 | Modul ausgeblendet | Der Ort fehlt in der Navigation. |
-| anderes Gerät war schneller | Der Server lehnt ab, etwa „Platz ist bereits belegt“ (`crates/lifeline-fachmodule/src/uhs/belegung_repo.rs:624, 652`). Der Grund steht am Platz, die Person bleibt gewählt, die freien Plätze sind neu. Ebenso bei „schon quittiert 1841“ und „schon eingetroffen“. |
+| anderes Gerät war schneller | Der Server lehnt ab, etwa „Platz ist bereits belegt“ (`crates/lifeline-fuehrung/src/uhs/belegung_repo.rs:624, 652`). Der Grund steht am Platz, die Person bleibt gewählt, die freien Plätze sind neu. Ebenso bei „schon quittiert 1841“ und „schon eingetroffen“. |
 | Person oder Auftrag inzwischen storniert | Tasten sofort gesperrt mit Grund, Getipptes bleibt lesbar (MP5) |
 | Stelle aufgelöst | Seite bleibt lesbar, oben „Aufgelöst 1810. Neue Aufgabe gibt die Einsatzleitung.“ |
 | viele Einträge | Der Inhalt rollt, Kopf und Haupttaste bleiben. Neues sammelt sich hinter „2 neu“. |
@@ -666,7 +666,7 @@ Die Apps `ios/Helfer` und `android/helfer` bleiben eigene Apps mit eigenem Aufba
 ## Was der Server dafür können müsste
 
 1. Lagemonitor: belegte Plätze und Wartende getrennt, längste Wartezeit, je Alarm der Quittungsstand, Zahlenereignisse für die Linie.
-2. Zeitlinie am Gerät: Ereignisse nur der eigenen Stelle, ohne Namen. Jede neue Fähigkeit braucht einen Eintrag in der Routenliste der Geräte und einen Test (`crates/lifeline-fachmodule/src/geraet/mod.rs`).
+2. Zeitlinie am Gerät: Ereignisse nur der eigenen Stelle, ohne Namen. Jede neue Fähigkeit braucht einen Eintrag in der Routenliste der Geräte und einen Test (`crates/lifeline-fuehrung/src/geraet/mod.rs`).
 3. Kopplung: Grund des Endes, falls er gezeigt werden soll.
 4. Helfer-Apps: Einsatzart für die Marke „ÜBUNG“.
 5. Aufträge: Quittung zurücknehmen, wie beim Befehl.

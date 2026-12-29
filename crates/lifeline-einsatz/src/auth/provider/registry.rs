@@ -10,9 +10,22 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// Ob der Dev-Provider im aktuellen Build überhaupt existiert (Compile-Feature).
+/// Prozessweiter Schalter: ob der Dev-Provider im aktuellen Build existiert. Das Feature
+/// `dev-seeds` lebt nur im Hub (LLH-2701); er setzt den Schalter in `app::build_router_mit` mit
+/// `cfg!(feature = "dev-seeds")`. So bauen die Fach-Crates für den Dev-Seed nicht ein zweites Mal.
+/// Der Schalter entscheidet nur über den Eintrag in der Anbieterliste: Route und Anmeldung des
+/// Dev-Providers gibt es physisch nur mit dem Feature. Default (ungesetzt) = false.
+static DEV_VERFUEGBAR: OnceLock<bool> = OnceLock::new();
+
+/// Einmalig beim Bau des Routers setzen. Doppelsetzen wird ignoriert (wie
+/// `set_oidc_konfiguriert`).
+pub fn set_dev_verfuegbar(v: bool) {
+    let _ = DEV_VERFUEGBAR.set(v);
+}
+
+/// Ob der Dev-Provider in der Anbieterliste steht.
 fn dev_verfuegbar() -> bool {
-    cfg!(feature = "dev-seeds")
+    *DEV_VERFUEGBAR.get().unwrap_or(&false)
 }
 
 /// Prozessweiter Schalter: ob OIDC konfiguriert ist (Issuer + Client-ID + Client-Secret

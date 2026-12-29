@@ -31,6 +31,8 @@ mod entfernen_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]
+mod instanz_tests;
+#[cfg(test)]
 mod schema_tests;
 #[cfg(test)]
 mod stadtfest_tests;
@@ -153,6 +155,9 @@ wire_enum! {
         /// Eigener Zeichenbegriff der Organisation, den die Lage mitbringt (LLH-2579), etwa
         /// „GW-San“.
         ZeichenBegriff => "zeichen_begriff",
+        /// Beispiel-Drehbuch der Lage für den Trainingsmodus (LLH-2716). Ein Drehbuch gleichen
+        /// Titels wird mitbenutzt.
+        UebungDrehbuch => "uebung_drehbuch",
     }
 }
 

@@ -4,6 +4,7 @@ titel: Ein Sprachmodell formuliert Lageberichtsabschnitte nur aus dem Faktenblat
 status: akzeptiert
 datum: 2026-12-11
 gilt_fuer:
+  - crates/lifeline-fuehrung/src/lagebericht/**
   - crates/lifeline-fachmodule/src/lagebericht/**
   - crates/lifeline-fachmodule/src/adapter/**
   - frontend/src/lageberichte/**
@@ -36,8 +37,8 @@ herleitung:
 ```sh
 verlange 'sprachmodell_art::SprachmodellArt' crates/lifeline-fachmodule/src/adapter/art.rs
 verlange 'live_kontext\(' crates/lifeline-fachmodule/src/lagebericht/vorformulieren.rs
-verlange 'fn vorformuliert\(' crates/lifeline-fachmodule/src/lagebericht/mod.rs
-verlange 'Vorformuliert mit Sprachmodell' crates/lifeline-fachmodule/src/vorlagendokument/mod.rs
+verlange 'fn vorformuliert\(' crates/lifeline-fuehrung/src/lagebericht/mod.rs
+verlange 'Vorformuliert mit Sprachmodell' crates/lifeline-fuehrung/src/vorlagendokument/mod.rs
 verlange 'vorformulierteAbschnitte' frontend/src/lageberichte/LageberichtText.tsx
 verbiete 'tracing::[a-z]+!\(.*(facts|text|anfrage)' crates/lifeline-fachmodule/src/lagebericht/vorformulieren.rs crates/lifeline-fachmodule/src/adapter/sprachmodell.rs
 verbiete 'reqwest::Client' crates/lifeline-fachmodule/src/adapter/sprachmodell.rs crates/lifeline-fachmodule/src/adapter/sprachmodell_art.rs crates/lifeline-fachmodule/src/lagebericht/vorformulieren.rs

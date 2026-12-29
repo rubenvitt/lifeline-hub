@@ -29,6 +29,7 @@ const beispielAnzeige: OrgEinstellungen = {
   fremdebenen_lan_erlaubt: false,
   ortung_im_einsatz: false,
   ortung_personen: false,
+  trainingsmodus: true,
   geaendert_at: '2026-06-19 12:00:00',
   geaendert_von: 1,
 };
@@ -62,6 +63,7 @@ describe('ladeOrgEinstellungen', () => {
       fremdebenen_lan_erlaubt: false,
       ortung_im_einsatz: false,
       ortung_personen: false,
+      trainingsmodus: true,
       geaendert_at: null,
       geaendert_von: null,
     };

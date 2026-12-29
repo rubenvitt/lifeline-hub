@@ -36,7 +36,7 @@ import Verdichtungszeile from '../Verdichtungszeile';
 import DauerMitEinstufung from '../DauerMitEinstufung';
 import { kraftDauern, stufeEin, type Einstufung, type KraftDauern } from '../zeitachse';
 import { ladeZeitachseGrenzwerte, listePersonalPerioden } from '../../api/kraefteZeitachse';
-import { abrufZustand, angehaltenOhneStand } from '../../api/abrufZustand';
+import { abrufZustand, isNichtGeladen } from '../../api/abrufZustand';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
@@ -477,23 +477,17 @@ export default function PersonenAnsicht() {
   const entlassene = entlasseneQuery.data ?? [];
 
   /**
-   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im Zwischenspeicher
+   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Stand (`isNichtGeladen`)
    * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Personal im Einsatz"
-   * eine leere Disposition. Mit Zeilen bleiben sie stehen und bekommen ein Banner: echt, nur
-   * womöglich alt.
-   *
-   * Gemessen an `eps`, der ungefilterten Menge: Suche, Trägerfilter und Gruppenachse leben im
-   * Primitiv; an ihrer Restmenge gemessen kippte die Seite bei jedem engen Filter in den
-   * Fehlerzweig.
+   * eine leere Disposition. Mit Stand bleiben die Zeilen stehen und bekommen ein Banner: echt, nur
+   * womöglich alt. Das gilt auch für einen Stand ohne Zeilen (LLH-2674).
    *
    * Nicht zu verwechseln mit dem Statuskatalog-Banner weiter unten: das steht zusätzlich über der
    * Tabelle und tauscht nichts aus.
    */
-  const listeGescheitert =
-    (epQuery.isError && eps.length === 0) ||
-    // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
-    angehaltenOhneStand(epQuery);
-  const standVeraltet = epQuery.isError && eps.length > 0;
+  // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert = isNichtGeladen(epQuery);
+  const standVeraltet = epQuery.isError && !listeGescheitert;
 
   const einheiten = einheitenQuery.data ?? [];
   const abschnitte = abschnitteFrei ? (abschnitteQuery.data ?? []) : [];

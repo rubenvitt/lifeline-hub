@@ -249,6 +249,19 @@ describe('Ortsfeld', () => {
     expect(suchen).toHaveBeenCalledTimes(2);
   });
 
+  it('LLH-2738: ohne Internet sagt das Feld ruhig, dass die Offline-Karten nichts kennen', async () => {
+    const suchen = vi.fn().mockResolvedValue({ zustand: 'abgeschaltet', treffer: [] });
+    renderMitProviders(<Aufbau suchen={suchen} />);
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Einsatzort' }),
+      'Bahnhofstraße 1{Enter}',
+    );
+    expect(
+      await screen.findByText('Keine Adresse zu „Bahnhofstraße 1“ in den Offline-Karten'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erneut suchen' })).not.toBeInTheDocument();
+  });
+
   it('sagt „Adresssuche nicht erreichbar“ auch bei einem Fehler der Anfrage', async () => {
     const suchen = vi.fn().mockRejectedValue(new Error('500'));
     renderMitProviders(<Aufbau suchen={suchen} />);

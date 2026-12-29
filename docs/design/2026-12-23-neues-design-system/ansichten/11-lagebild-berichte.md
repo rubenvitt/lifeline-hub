@@ -262,7 +262,7 @@ Das Großbild des Lagebilds war bisher ein eigener Bau mit sechs Zahlen (`pages/
 - „Entwurf speichern“ steht neben einem Entwurf, der alle 30 Sekunden selbst speichert. Beides nebeneinander macht unsicher.
 - Übernommene Zahlen veralten im Text, ohne dass es jemand sieht.
 - Der Dialog zur Freigabe verdeckt genau den Text, den man prüfen soll (Doku lageberichte/freigeben.dunkel).
-- **Zwei Schreibende verlieren Text.** Jedes Speichern schickt alle Abschnitte (`pages/LageberichtDetailPage.tsx:182-186`), und der Server ersetzt sie, ohne den Ausgangsstand zu prüfen (`src/routes/vorlagendokument.rs:162-216`, `crates/lifeline-fachmodule/src/vorlagendokument/repo.rs:373-378`). Das ist gelesen, nicht im Betrieb ausprobiert.
+- **Zwei Schreibende verlieren Text.** Jedes Speichern schickt alle Abschnitte (`pages/LageberichtDetailPage.tsx:182-186`), und der Server ersetzt sie, ohne den Ausgangsstand zu prüfen (`src/routes/vorlagendokument.rs:162-216`, `crates/lifeline-fuehrung/src/vorlagendokument/repo.rs:373-378`). Das ist gelesen, nicht im Betrieb ausprobiert.
 
 **Neu, Rechner, beim Schreiben**
 

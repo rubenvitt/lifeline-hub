@@ -55,6 +55,7 @@ cancel	abbrechen
 candidates	Kandidaten
 care	Betreuung
 case-file	Einsatzakte
+cast	Besetzung
 catalog	Katalog
 catering	Verpflegung
 catering-templates	Verpflegungsvorlagen
@@ -128,6 +129,8 @@ etb-snippets	ETB-Bausteine
 evacuation	Evakuierung
 events	-
 execution	Vollzug
+exercise	Übung
+exercise-scripts	Drehbücher
 existing	vorhandene
 expected	erwartet
 export	-
@@ -184,6 +187,7 @@ inventory	Bestand
 invitations	Einladungen
 ios-push	-
 join	-
+jump	springen
 jwks.json	-
 key	Schlüssel
 keyword-suggestions	Stichwortvorschläge
@@ -330,6 +334,7 @@ revise	fortschreiben
 revoke	widerrufen
 row	Zeile
 schedule	Termin
+scripts	-
 seats	Plätze
 secrets	Geheimnisse
 sections	Abschnitte

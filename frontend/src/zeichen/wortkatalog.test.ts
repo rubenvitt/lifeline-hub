@@ -23,7 +23,7 @@ import {
 const kuerzel = (begriff: string) => searchZeichen(begriff).map((e) => e.kuerzel);
 const eintrag = (id: string) => wortkatalog().find((e) => e.id === id)!;
 
-/** Die Werteliste des Servers (`crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json`, LFH-836). */
+/** Die Werteliste des Servers (`crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json`, LFH-836). */
 const werteliste = JSON.parse(
   readFileSync(
     join(
@@ -32,7 +32,7 @@ const werteliste = JSON.parse(
       '..',
       '..',
       'crates',
-      'lifeline-fachmodule',
+      'lifeline-fuehrung',
       'src',
       'freies_zeichen',
       'zeichen_werte.json',
@@ -47,8 +47,9 @@ const werteliste = JSON.parse(
 
 /**
  * Nähme der Server diese Zeichenbeschreibung an? Nachgebaut für die Felder, die ein Katalogzeichen
- * berührt: gesperrte Felder (`verboten`) und Beschriftungen (`zusatz`: genau eine aus `katalog`).
- * Die übrigen Felder prüft der Server gegen dieselben Werte der Bibliothek, aus der sie stammen.
+ * berührt: gesperrte Felder (`verboten`), Beschriftungen (`zusatz`: genau eine aus `katalog`) und
+ * Bezeichnungen (`katalog`: genau eine aus `werte`). Die übrigen Felder prüft der Server gegen
+ * dieselben Werte der Bibliothek, aus der sie stammen.
  */
 function serverNimmtAn(zeichenSpec: string): boolean {
   const spec = (JSON.parse(zeichenSpec) as { spec?: Record<string, unknown> }).spec;
@@ -56,6 +57,7 @@ function serverNimmtAn(zeichenSpec: string): boolean {
   return Object.entries(spec).every(([feld, wert]) => {
     const regel = werteliste.spec.felder[feld];
     if (!regel || regel.form === 'verboten') return false;
+    if (regel.form === 'katalog') return (regel.werte ?? []).includes(wert as string);
     if (regel.form !== 'zusatz') return true;
     return (regel.katalog ?? []).some((l) => JSON.stringify(l) === JSON.stringify(wert));
   });
@@ -107,12 +109,11 @@ describe('Wortkatalog (LLH-2575)', () => {
     expect(kuerzel('elw')[0]).toBe('ELW 1');
   });
 
-  it('der übrige Katalog folgt ohne die Einträge der Kurzliste und ohne Gesperrtes', () => {
+  it('der übrige Katalog folgt ohne die Einträge der Kurzliste, sonst vollständig', () => {
     const weitere = weitereEintraege();
     const ids = new Set(weitere.map((e) => e.id));
     for (const e of wortkatalog()) if (e.katalogId) expect(ids.has(e.katalogId), e.id).toBe(false);
-    const gesperrt = Object.values(SIGN_CATALOG).filter((k) => 'designation' in k.spec);
-    expect(weitere.length).toBe(Object.keys(SIGN_CATALOG).length - 13 - gesperrt.length);
+    expect(weitere.length).toBe(Object.keys(SIGN_CATALOG).length - 13);
     for (const e of weitere) {
       expect(freiesZeichen({ zeichen_spec: e.zeichenSpec }).vereinfacht, e.id).toBe(false);
       expect(e.weitere).toBe(true);
@@ -121,6 +122,19 @@ describe('Wortkatalog (LLH-2575)', () => {
       kuerzel: 'LNA',
       beschreibung: 'Rettungsdienst',
     });
+  });
+
+  // LLH-2666: Die Trupps setzen eine Bezeichnung (`designation`), die der Server jetzt annimmt.
+  it('findet die Rettungshundetrupps mit ihrer Bezeichnung', () => {
+    const bezeichnung = (e: { zeichenSpec: string }): unknown =>
+      JSON.parse(e.zeichenSpec).spec?.designation;
+    const trupps = searchZeichen('Rettungshund').filter((e) => bezeichnung(e) !== undefined);
+    expect(trupps.map((e) => [e.id, bezeichnung(e)]).sort()).toEqual([
+      ['fachdienste.rettungshundetrupp-flaechensuche', 'Fläche'],
+      ['fachdienste.rettungshundetrupp-mantrailing', 'Trailing'],
+      ['fachdienste.rettungshundetrupp-truemmersuche', 'Trümmer'],
+    ]);
+    expect(kuerzel('mantrailer')).toContain('Rettungshundetrupp Mantrailing');
   });
 
   it('findet im übrigen Katalog, hinter der Kurzliste', () => {

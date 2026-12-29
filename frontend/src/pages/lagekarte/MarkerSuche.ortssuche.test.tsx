@@ -304,6 +304,16 @@ describe('MarkerSuche — Adresse auf Enter (LFH-638)', () => {
     expect(await screen.findByText('Keine Adresse zu „Rathaus“ gefunden')).toBeInTheDocument();
   });
 
+  it('LLH-2738: ohne Internet nennt die Gruppe die Offline-Karten, ohne „Erneut suchen“', async () => {
+    geocoder({ zustand: 'abgeschaltet', treffer: [] });
+    zeige();
+    await userEvent.type(suchfeld(), 'Rathaus{Enter}');
+    expect(
+      await screen.findByText('Keine Adresse zu „Rathaus“ in den Offline-Karten'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erneut suchen' })).not.toBeInTheDocument();
+  });
+
   it('nicht erreichbar — Objekte bleiben darunter stehen', async () => {
     geocoder({ zustand: 'nicht_erreichbar', treffer: [] });
     zeige({ eintraege: [marker('uhs', 1, 'Hauptwache')] });

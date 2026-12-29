@@ -37,9 +37,23 @@ const katalogEintrag = {
   attribution: '© OpenFreeMap',
 };
 
-function mockBasis(benutzer: typeof admin, quellen: OnlineQuelle[] = [quelle]) {
+function mockBasis(
+  benutzer: typeof admin,
+  quellen: OnlineQuelle[] = [quelle],
+  ohneInternet = false,
+) {
   server.use(
     meHandler(benutzer),
+    http.get('/api/map/config', () =>
+      HttpResponse.json({
+        online_styles: [],
+        offline_verfuegbar: false,
+        offline_regionen: [],
+        karten_bau_verfuegbar: false,
+        fachebenen_abgeschaltet: [],
+        ...(ohneInternet && { ohne_internet: true }),
+      }),
+    ),
     http.get('/api/map/online-sources', () => HttpResponse.json(quellen)),
     http.get('/api/map/online-sources/catalog', () => HttpResponse.json([katalogEintrag])),
   );
@@ -50,6 +64,26 @@ function render() {
 }
 
 describe('OnlineQuellenVerwaltung', () => {
+  it('LLH-2738: ohne Internet sagt die Seite, dass die Quellen hier abgeschaltet sind', async () => {
+    mockBasis(admin, [quelle], true);
+    render();
+    expect(
+      await screen.findByText('Online-Quellen: auf diesem Server abgeschaltet'),
+    ).toBeInTheDocument();
+    // Die Liste bleibt bearbeitbar, für einen späteren Betrieb mit Internet.
+    expect(await screen.findByText('OpenStreetMap')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quelle hinzufügen' })).toBeInTheDocument();
+  });
+
+  it('mit Internet steht kein Hinweis', async () => {
+    mockBasis(admin);
+    render();
+    await screen.findByText('OpenStreetMap');
+    expect(
+      screen.queryByText('Online-Quellen: auf diesem Server abgeschaltet'),
+    ).not.toBeInTheDocument();
+  });
+
   it('zeigt die Online-Quellen (Name/URL/Attribution/Typ)', async () => {
     mockBasis(admin);
     render();

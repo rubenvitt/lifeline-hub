@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, crates/lifeline-einsatz/src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/geraet/GeraeteLayout.tsx, crates/lifeline-fachmodule/src/lagemonitor.rs, crates/lifeline-fachmodule/src/einsatz/ausfall.rs, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fachmodule/src/geraet/mod.rs, crates/lifeline-fachmodule/src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, crates/lifeline-einsatz/src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/geraet/GeraeteLayout.tsx, crates/lifeline-fachmodule/src/lagemonitor.rs, crates/lifeline-fachmodule/src/einsatz/ausfall.rs, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fuehrung/src/geraet/mod.rs, crates/lifeline-fuehrung/src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
 ---
 
 ## Überblick
@@ -19,6 +19,8 @@ Den Monitor koppelt die Einsatzverwaltung mit der Ansicht „Lagemonitor“ (sie
 [Gerät bedienen](geraet-bedienen.md)).
 Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Kopplung (siehe
 [Externe Lagemonitore](externe-lagemonitore.md)).
+Steht der Fernseher am Rechner eines Führungsplatzes, zeigt die **Wand** denselben Inhalt in einem
+Fenster der eigenen Anmeldung, ohne Kopplung (siehe [Mehrere Bildschirme](mehrere-bildschirme.md)).
 
 ## Abläufe
 
@@ -124,9 +126,9 @@ nicht mehr. Ist die Lagekarte im Einsatz ausgeblendet, zeigt der Monitor auch ke
 
 1. Drei Sekunden lang auf die Statusleiste drücken. Das Gerätemenü öffnet sich.
 
-   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Hell“, „Dunkel“, „System“, den Helligkeitsstufen, „Gerät abmelden …“ und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
+   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Tag“, „Dämmerung“, „Gerät“, den Helligkeitsstufen, „Gerät abmelden …“ und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
 
-2. „Vollbild“ oder „Neu laden“ wählen, die Darstellung („Hell“, „Dunkel“, „System“) oder eine
+2. „Vollbild“ oder „Neu laden“ wählen, das Licht („Tag“, „Dämmerung“, „Gerät“) oder eine
    Helligkeit von 100 % bis 20 % einstellen.
 3. „Schließen“ wählen. Ohne Bedienung schließt das Menü nach 30 Sekunden von selbst.
 

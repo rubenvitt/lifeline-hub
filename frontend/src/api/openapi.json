@@ -1778,6 +1778,10 @@
               "$ref": "#/components/schemas/KarteAktualisierung"
             }
           },
+          "katalog_abgeschaltet": {
+            "type": "boolean",
+            "description": "Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind\nabgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.\nFehlt, wenn `false` (wie `OnlineStyle::dunkel`)."
+          },
           "letzte_pruefung_at": {
             "type": [
               "string",
@@ -6944,7 +6948,8 @@
           "konto",
           "qualifikation",
           "fahrzeug_status",
-          "zeichen_begriff"
+          "zeichen_begriff",
+          "uebung_drehbuch"
         ]
       },
       "DemoVorgang": {
@@ -7303,6 +7308,125 @@
         "properties": {
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "Drehbuch": {
+        "type": "object",
+        "description": "Ein Drehbuch, Dateiformat Version 1. Feldreihenfolge = Reihenfolge in der Datei.",
+        "required": [
+          "format",
+          "version",
+          "title",
+          "cast",
+          "injects"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rolle"
+            },
+            "description": "Fehlt sie in einer Datei, ist sie leer; ausgegeben wird sie immer."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "description": "Immer [`FORMAT`]."
+          },
+          "injects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Einlage"
+            }
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Startwert für den Zufall der gespielten Stellen; fehlt er, setzt das Speichern einen.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Immer [`VERSION`].",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrehbuchKopf": {
+        "type": "object",
+        "description": "Übersicht eines Drehbuchs ohne Einlagen: Liste in den Stammdaten und Auswahl beim Vorbereiten.",
+        "required": [
+          "id",
+          "title",
+          "cast",
+          "inject_count",
+          "duration_ms"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrehbuchRolleKopf"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit der letzten Einlage in Millisekunden."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inject_count": {
+            "type": "integer",
+            "description": "Zahl der Einlagen.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "DrehbuchRolleKopf": {
+        "type": "object",
+        "description": "Eine Rolle in der Übersicht eines Drehbuchs.",
+        "required": [
+          "role",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Rollenart"
+          },
+          "role": {
+            "type": "string"
+          },
+          "suggest": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -8304,6 +8428,88 @@
           "imperial"
         ]
       },
+      "Einlage": {
+        "type": "object",
+        "description": "Eine Einlage.",
+        "required": [
+          "at_ms",
+          "channel",
+          "from",
+          "text"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit in Millisekunden ab Start."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Einlageweg"
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reaktion"
+            }
+          },
+          "expect_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/EinlageAbsender"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Regie-Notiz, nie für Übende."
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "EinlageAbsender": {
+        "type": "object",
+        "description": "Absender einer Einlage: eine Rolle der Besetzung oder ein freier Name ohne Stelle.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Einlageweg": {
+        "type": "string",
+        "description": "Weg einer Einlage (LLH-2716).",
+        "enum": [
+          "funk",
+          "telefon",
+          "melder",
+          "fax",
+          "digital"
+        ]
+      },
       "Einmalpasswort": {
         "type": "object",
         "description": "Antwort von `POST /api/users/{id}/one-time-password` (LFH-1121): das erzeugte Einmalpasswort,\ngenau dieses eine Mal.",
@@ -8416,6 +8622,17 @@
               "null"
             ],
             "format": "double"
+          },
+          "exercise": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UebungAnzeige",
+                "description": "Die nicht beendete Übung dieses Einsatzes mit ihrer Uhr (LLH-2715, ADR-0205); fehlt ohne\noffene Übung. In Liste und Detail dieselbe Aussage; der Lage-Snapshot friert sie nicht ein."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fuehrung": {
             "oneOf": [
@@ -11691,6 +11908,56 @@
           "lage.changed"
         ]
       },
+      "ExerciseCast": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist.",
+        "required": [
+          "cast"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RollenZuordnung"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExerciseJump": {
+        "type": "object",
+        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts.",
+        "required": [
+          "exercise_time_ms"
+        ],
+        "properties": {
+          "exercise_time_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExercisePrepare": {
+        "type": "object",
+        "description": "Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner\nRollen zu den Stellen des Einsatzes. Ohne Body eine Übung ohne Drehbuch.",
+        "required": [
+          "script_id"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RollenZuordnung"
+            }
+          },
+          "script_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
       "ExterneStelle": {
         "type": "object",
         "description": "Eine externe Stelle des Katalogs.",
@@ -13552,6 +13819,23 @@
           "divers",
           "unbekannt"
         ]
+      },
+      "GespeichertesDrehbuch": {
+        "type": "object",
+        "description": "Ein Drehbuch mit seiner id, wie es der Editor liest und schreibt.",
+        "required": [
+          "id",
+          "script"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "script": {
+            "$ref": "#/components/schemas/Drehbuch"
+          }
+        }
       },
       "GruppeAngelegt": {
         "type": "object",
@@ -16000,6 +16284,10 @@
           "offline_verfuegbar": {
             "type": "boolean"
           },
+          "ohne_internet": {
+            "type": "boolean",
+            "description": "Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der\nKachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt\ndas ruhig statt eine Störung zu zeigen.\nFehlt, wenn `false` (wie `OnlineStyle::dunkel`)."
+          },
           "online_styles": {
             "type": "array",
             "items": {
@@ -18284,7 +18572,7 @@
       },
       "LagemonitorZeichen": {
         "type": "object",
-        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
+        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
         "required": [
           "id",
           "lat",
@@ -20552,7 +20840,8 @@
           "aufbewahrung_kategorien",
           "fremdebenen_lan_erlaubt",
           "ortung_im_einsatz",
-          "ortung_personen"
+          "ortung_personen",
+          "trainingsmodus"
         ],
         "properties": {
           "aufbewahrung_kategorien": {
@@ -20715,6 +21004,10 @@
             "format": "int64",
             "description": "Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt."
           },
+          "trainingsmodus": {
+            "type": "boolean",
+            "description": "Trainingsmodus (LLH-2715); Vorgabe an."
+          },
           "vorsichtung_verfahren": {
             "type": [
               "string",
@@ -20744,7 +21037,8 @@
         "type": "object",
         "description": "Schlanke API-Darstellung für den Einsatz-Endpoint: nur Konventions-Felder,\nKEIN `geaendert_at`, KEIN `geaendert_von` — Audit-Schutz für Non-Admin-Mitglieder.",
         "required": [
-          "org_id"
+          "org_id",
+          "trainingsmodus"
         ],
         "properties": {
           "auftrag_nummer_praefix": {
@@ -20839,6 +21133,10 @@
             ],
             "format": "int64",
             "description": "Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe."
+          },
+          "trainingsmodus": {
+            "type": "boolean",
+            "description": "Trainingsmodus (LLH-2715): ob Übungen in diesem Einsatz gesteuert werden dürfen."
           },
           "zeitdarstellung": {
             "oneOf": [
@@ -20980,7 +21278,8 @@
         "enum": [
           "ok",
           "ausgelastet",
-          "nicht_erreichbar"
+          "nicht_erreichbar",
+          "abgeschaltet"
         ]
       },
       "OrtTreffer": {
@@ -21243,6 +21542,10 @@
           "reihenfolge"
         ],
         "properties": {
+          "abgeschaltet": {
+            "type": "boolean",
+            "description": "Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das\nist kein Ausfall. Fehlt sonst."
+          },
           "gewaesser": {
             "type": [
               "string",
@@ -24384,6 +24687,17 @@
           "aufgehoben"
         ]
       },
+      "Reaktion": {
+        "type": "string",
+        "description": "Erwartete Reaktion der Übenden auf eine Einlage (LLH-2716); Teil 10 prüft sie.",
+        "enum": [
+          "etb",
+          "meldung",
+          "auftrag",
+          "nachforderung",
+          "lagekarte"
+        ]
+      },
       "RecipientBody": {
         "type": "object",
         "description": "Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse.",
@@ -24774,6 +25088,71 @@
           "basis",
           "org",
           "einsatz"
+        ]
+      },
+      "Rolle": {
+        "type": "object",
+        "description": "Eine Rolle der Besetzung.",
+        "required": [
+          "role",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Rollenart"
+          },
+          "model": {
+            "type": "object",
+            "description": "Werte des Ablaufmodells; dieser Teil trägt sie unverändert (Teile 5–7 legen sie fest)."
+          },
+          "role": {
+            "type": "string",
+            "description": "Name im Drehbuch („UHS 1“), eindeutig im Drehbuch."
+          },
+          "suggest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Stelle, die beim Zuordnen vorgeschlagen wird."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RollenZuordnung": {
+        "type": "object",
+        "description": "Zuordnung einer Rolle des Drehbuchs zu einer Stelle des Einsatzes: UHS-Rollen nennen\n`uhs_id`, Einheiten-Rollen `unit_id`, die Leitstelle keine.",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "uhs_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "unit_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Rollenart": {
+        "type": "string",
+        "description": "Art einer Stelle der Besetzung (LLH-2716): die ersten gespielten Stellen des Epics. UHS und\nEinheit werden beim Vorbereiten einer Stelle des Einsatzes zugeordnet, die Leitstelle nicht.",
+        "enum": [
+          "uhs",
+          "einheit",
+          "leitstelle"
         ]
       },
       "RueckmeldungSeitEintreffen": {
@@ -26561,7 +26940,8 @@
           "etb_baustein",
           "externe_stelle",
           "unterkunft_richtwert",
-          "zeichen_begriff"
+          "zeichen_begriff",
+          "uebung_drehbuch"
         ]
       },
       "StammdatenDateiArt": {
@@ -27871,6 +28251,109 @@
             "format": "int64"
           }
         }
+      },
+      "UebungAnzeige": {
+        "type": "object",
+        "description": "Die nicht beendete Übung eines Einsatzes, wie sie der Einsatzkopf trägt. Die Oberfläche\nrechnet die Übungszeit selbst: `exercise_time_ms` plus (Serverzeit − `running_since`),\nsolange `running_since` gesetzt ist.",
+        "required": [
+          "id",
+          "state",
+          "exercise_time_ms"
+        ],
+        "properties": {
+          "exercise_time_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit beim letzten Wechsel in Millisekunden."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "running_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Serverzeitpunkt (UTC, RFC 3339 mit Millisekunden), seit dem die Uhr läuft; nur im\nZustand `laeuft`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/UebungZustand"
+          }
+        }
+      },
+      "UebungBesetzung": {
+        "type": "object",
+        "description": "Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.",
+        "required": [
+          "inject_count",
+          "cast"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UebungRolle"
+            }
+          },
+          "inject_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "script_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch."
+          }
+        }
+      },
+      "UebungRolle": {
+        "type": "object",
+        "description": "Eine Rolle der Übung mit ihrer Stelle.",
+        "required": [
+          "nr",
+          "role",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Rollenart"
+          },
+          "nr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "role": {
+            "type": "string"
+          },
+          "uhs_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Zugeordnete UHS; fehlt bei UHS-Rollen, wenn die UHS inzwischen entfallen ist."
+          },
+          "unit_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "UebungZustand": {
+        "type": "string",
+        "description": "Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung\nvorbereitet werden.",
+        "enum": [
+          "vorbereitet",
+          "laeuft",
+          "pausiert",
+          "beendet"
+        ]
       },
       "UebungskontoRolle": {
         "type": "string",
@@ -31390,7 +31873,8 @@
         "enum": [
           "ok",
           "kein_ort",
-          "ausfall"
+          "ausfall",
+          "abgeschaltet"
         ]
       },
       "WetterVerlaufEintrag": {

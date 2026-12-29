@@ -1313,8 +1313,8 @@ describe('baueDatensatzTreffer — Öffnungsart und Vorschau (LFH-645)', () => {
     for (const { befehl: b } of t) {
       expect(b.ziel, b.id).toBeDefined();
       navigate.mockClear();
-      b.ausfuehren('neuerTab');
-      expect(navigate, b.id).toHaveBeenCalledWith(b.ziel, 'neuerTab');
+      b.ausfuehren('anderesFenster');
+      expect(navigate, b.id).toHaveBeenCalledWith(b.ziel, 'anderesFenster');
     }
   });
 

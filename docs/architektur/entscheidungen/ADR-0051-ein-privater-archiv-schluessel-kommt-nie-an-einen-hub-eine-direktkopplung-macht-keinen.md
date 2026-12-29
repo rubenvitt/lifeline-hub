@@ -7,7 +7,7 @@ ersetzt: ADR-0045
 gilt_fuer:
   - src/routes/archiv_einspielen.rs
   - crates/lifeline-fachmodule/src/einsatz/archiv/einspielen.rs
-  - crates/lifeline-fachmodule/src/instanz/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/repo.rs
 herleitung:
   - openspec/changes/archive/2026-11-14-yftpw99d-archiv-einspielen-verwaltung/design.md
   - openspec/changes/archive/2026-11-15-r3r7ul21-archiv-direktkopplung-kein-hub/design.md
@@ -38,8 +38,8 @@ herleitung:
 
 ```sh
 verlange 'fordere_keinen_hub\(&state\)\.await\?' src/routes/archiv_einspielen.rs
-verlange 'pub async fn wird_erreicht\(' crates/lifeline-fachmodule/src/instanz/repo.rs
-verlange "zustand IN \('angebahnt', 'aktiv'\) AND art <> 'vor_ort'\)" crates/lifeline-fachmodule/src/instanz/repo.rs
+verlange 'pub async fn wird_erreicht\(' crates/lifeline-fuehrung/src/instanz/repo.rs
+verlange "zustand IN \('angebahnt', 'aktiv'\) AND art <> 'vor_ort'\)" crates/lifeline-fuehrung/src/instanz/repo.rs
 verlange 'Ziel::EigeneOrg\(benutzer\.org_id\)' src/routes/archiv_einspielen.rs
 verlange 'SecretBox' src/routes/archiv_einspielen.rs
 verbiete 'from_utf8_lossy' src/routes/archiv_einspielen.rs

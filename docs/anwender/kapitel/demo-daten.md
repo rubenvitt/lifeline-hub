@@ -2,7 +2,7 @@
 titel: Demo-Daten
 gruppen: [administration]
 reihenfolge: 670
-quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, crates/lifeline-fachmodule/src/demo/, crates/lifeline-fachmodule/src/demo/szenario.rs, crates/lifeline-fachmodule/src/demo/szenario_stadtfest.rs, crates/lifeline-fachmodule/src/demo/uebungskonten.rs, crates/lifeline-fachmodule/src/einsatz/archiv.rs, crates/lifeline-fachmodule/src/instanz/spiegel/art.rs]
+quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, crates/lifeline-fachmodule/src/demo/, crates/lifeline-fachmodule/src/demo/szenario.rs, crates/lifeline-fachmodule/src/demo/szenario_stadtfest.rs, crates/lifeline-fachmodule/src/demo/uebungskonten.rs, crates/lifeline-fachmodule/src/einsatz/archiv.rs, crates/lifeline-fuehrung/src/instanz/spiegel/art.rs]
 ---
 
 ## Überblick
@@ -106,6 +106,9 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
 - Bei beiden Lagen: der Zeichenbegriff „GW-San“ (Gerätewagen Sanität) für die Schnellwahl der
   Lagekarte. Fehlt das Kürzel der Organisation, legt der Import ihn mit Demo-Marke an; gibt es
   es schon, bleibt der vorhandene Begriff unverändert.
+- Bei beiden Lagen: ein Beispiel-Drehbuch für den Trainingsmodus, beim Starkregen „Starkregen
+  Musterstadt – Abend der Pegelspitze“, beim Stadtfest „Sanitätsdienst Stadtfest – Nachmittag auf
+  der Festmeile“. Gibt es den Titel schon, bleibt das vorhandene Drehbuch unverändert.
 - Benutzerkonten nur mit „Übungskonten anlegen“ (unten). Alle übrigen Kataloge wie Status,
   Einheitstypen und Qualifikationen benutzt der Import nur mit; fehlt ein benötigter Eintrag,
   bricht er mit einer Meldung ab.

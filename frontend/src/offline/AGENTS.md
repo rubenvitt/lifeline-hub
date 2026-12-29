@@ -169,15 +169,21 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Ebenso nach einem Neuladen ohne Server: Der Browser hält sich für verbunden, jeder Abruf
   scheitert nach rund 3 s, statt anzuhalten. Deshalb tritt ein Ladefehler nur nach
   `isNichtGeladen` (`api/abrufZustand.ts`) an die Stelle des Inhalts, nie nach `isError`: ohne
-  Daten immer, mit Daten nur nach einer Antwort des Servers (403, 404, 500, eigene 503), nicht nach
-  einem `istVerbindungsfehler`. Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
+  Daten immer, mit Daten nur nach einer Ablehnung (401, 403, 404, `istAblehnung`). Ein
+  Verbindungsfehler und ein gestörter Server (500, eigene 503 bei Überlast, 429 …) lassen den Stand
+  stehen (LLH-2673, Entscheidung Ruben 28.12.2026). Kindseiten im Einsatzrahmen prüfen nur `!einsatzQuery.data`, alles
   andere fängt der Rahmen (`einsatz/einsatzStand.guard.test.ts`). Ein Hinweis „Stand womöglich
-  veraltet“ ÜBER den Daten darf an `isError` hängen.
+  veraltet“ ÜBER den Daten darf an `isError` hängen. Auch eine leere Liste ist ein Stand: Sie
+  bleibt nach einem Verbindungsfehler „keine“ mit Stand und „offline“, nie „konnten nicht geladen
+  werden“ (LLH-2674, Wächter `api/nichtGeladen.guard.test.ts`).
 - **Alter Stand bleibt lesbar, täuscht aber nie Ruhe oder Aktualität vor.** Die Alarmzeile zeigt
   seine Einträge weiter und führt die Quelle zugleich als fehlend (`isStandVeraltet`, gescheitert wie
   angehalten), auch am Lagemonitor. Zähler, Warnmarke und Helligkeitssperre lesen ihn gemeinsam über
   `geladeneDaten`, nie über `isSuccess`. „Stand womöglich veraltet“ zeigt `EinsatzSeite` für jede
-  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Seiten der Organisation
+  Seite eines Einsatzes im Kopf (`components/standHinweis.ts`). Hat der Server geantwortet, aber
+  nicht mit den Daten, sagt der Kopf stattdessen „Server antwortet nicht richtig · Stand 1731“
+  (ältester betroffener Stand): Der Datenstand sagt dort kein „offline“, der Server ist erreichbar
+  (LLH-2673). Seiten der Organisation
   (Einsatzliste, Planungen, Verwaltung) zählt er nicht mit: Sie setzen bei `isError` mit Daten
   selbst `SeitenStandVeraltet`. Eine Seite des Einsatzes baut ihn nur selbst ein, wenn er näher an
   ihre Liste soll, und nennt in `deckt` die Schlüssel genau der Abfragen, für die er spricht: Der
@@ -200,6 +206,13 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
   wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Ein Aufbau, der nach
   8 s weder geöffnet hat noch gescheitert ist, zählt ebenso, auch der erste.
+- **Ein Aufbau ohne jedes Zeichen wird neu versucht** (`live/liveVerbindung.ts`, LLH-2677): Kommt
+  nach dem Anlegen oder dem letzten Fehler 20 s lang weder `open` noch `error`, schließt die Leitung
+  den Versuch und geht den Weg eines aufgegebenen Stroms (Sitzungsprobe, Rückzug, Vorzug durch einen
+  Beleg). Die Anzeige bleibt „wird aufgebaut“. Gegen die Schleife auf einer langsamen Leitung
+  verdoppelt sich die Frist je Hänger in Folge bis 120 s und ist nie kürzer als das Doppelte des
+  längsten Aufbaus, der auf der Seite schon glückte. Ein Browser, der immer wieder `error` meldet,
+  verbindet sich selbst neu und hängt nicht.
 - **Neu verbinden nach einem geschlossenen Strom** (`live/liveVerbindung.ts`): Der erste gelungene
   Abruf nach dem Ausfall zieht den Versuch vor, statt bis zu 45 s zu warten, einmal je Ausfall. Den
   Ausfall meldet ein gescheiterter Abruf oder die Sitzungsprobe der Leitung (Netzfehler, 502, 503,
@@ -258,6 +271,14 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   **Räummarke** des Einsatzes (`lagebildRaeummarkeSetzen`, Geräteuhr = Zeitpunkt der Antwort),
   entfernt unbeobachtete Queries des Einsatzes und ruft beobachtete neu ab, auch Detail-Keys.
   Kein `resetQueries`. Erstes Sehen (Abruf, `hydrate`, Vorrat) merkt nur den Stand.
+- **Ausnahme `meta.manualOnly` (LLH-2675):** Eine beobachtete Query aus `MANUAL_ONLY_KEYS`
+  (Personendetail, Druckansichten) lädt nicht neu, ihr Abruf schriebe einen Zugriff ins
+  Protokoll, den niemand getan hat. Sie verliert sofort ihre Daten (laufender Abruf still
+  abgebrochen) und steht im Fehlerzustand mit `NachSchwaerzungGeleert`
+  (`offline/nachSchwaerzungGeleert.ts`). `SeitenFehler` zeigt dafür `SeitenGeleert` („Stand nach
+  einer Schwärzung geleert“, `info`, „Erneut abrufen“); Ansichten mit eigenem Fehler-`Alert`
+  prüfen `istNachSchwaerzungGeleert` davor. Eine neue Ansicht eines solchen Keys braucht
+  denselben Zweig.
 - **Die Marke gilt in `lagebildStandZulaessig`:** ein Stand vor ihr kommt nicht auf die Platte,
   nicht aus dem Vorrat und nicht ins `hydrate`. `abonnieren` belegt den Wächter aus dem Vorrat
   vor, sonst fiele eine Schwärzung zwischen zwei Sitzungen nicht auf.

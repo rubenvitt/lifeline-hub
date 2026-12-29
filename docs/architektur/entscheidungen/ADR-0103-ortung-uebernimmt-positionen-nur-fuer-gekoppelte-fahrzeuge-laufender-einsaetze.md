@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
   - crates/lifeline-einsatz/src/ortung/kopplung.rs
-  - crates/lifeline-fachmodule/src/ortung/uebernahme.rs
+  - crates/lifeline-fuehrung/src/ortung/uebernahme.rs
   - src/routes/ortung.rs
   - crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
 herleitung:
@@ -43,20 +43,20 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'apply_position\(&state' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
+verlange 'uebernahme::apply_position\(' crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs
 verlange "e.status = 'aktiv' AND e.spiegel = 0" crates/lifeline-einsatz/src/ortung/uebernahme.rs
 verlange 'o.ortung_im_einsatz = 1' crates/lifeline-einsatz/src/ortung/uebernahme.rs
 verlange 'schreibe_position\(' crates/lifeline-einsatz/src/ortung/uebernahme.rs
 verlange 'klemme_zeitpunkt\(' crates/lifeline-einsatz/src/ortung/uebernahme.rs
-verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fachmodule/src/ortung/uebernahme.rs crates/lifeline-einsatz/src/ortung/uebernahme.rs crates/lifeline-einsatz/src/ortung/kopplung.rs
+verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fuehrung/src/ortung/uebernahme.rs crates/lifeline-einsatz/src/ortung/uebernahme.rs crates/lifeline-einsatz/src/ortung/kopplung.rs
 verlange 'is_schalter_an_tx' crates/lifeline-einsatz/src/ortung/kopplung.rs
 verlange 'beende_im_einsatz_tx' crates/lifeline-einsatz/src/einsatz/repo.rs
 verlange 'delete_kopplung_tx' crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs src/routes/ortung.rs
 verbiete 'EinsatzLesezugriff' src/routes/ortung.rs
 verbiete '\b(lat|lon)\b' src/routes/ortung.rs
 # Kein Logfeld trägt Kennung, Schlüssel oder Koordinaten (Einzeiler und umbrochen).
-verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' crates/lifeline-fachmodule/src/ortung crates/lifeline-einsatz/src/ortung src/routes/ortung.rs
-verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' crates/lifeline-fachmodule/src/ortung crates/lifeline-einsatz/src/ortung src/routes/ortung.rs
+verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' crates/lifeline-fuehrung/src/ortung crates/lifeline-einsatz/src/ortung src/routes/ortung.rs
+verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' crates/lifeline-fuehrung/src/ortung crates/lifeline-einsatz/src/ortung src/routes/ortung.rs
 verbiete 'tracing::' crates/lifeline-einsatz/src/ortung/kopplung.rs src/routes/ortung.rs
 # Kein Verlauf: manuell, `keine_tabelle_haelt_einen_positionsverlauf` in tests/ortung.rs.
 ```

@@ -1,15 +1,10 @@
 //! Wire-Typen des Push-Relais (`push-relais/src/api.rs`, `senden.rs`), hier gespiegelt: der
 //! Server hängt nicht von der Relais-Crate ab.
 
-use serde::{Deserialize, Serialize};
+// Teil in Fach A (LLH-2700, ADR-0204).
+pub use lifeline_einsatz::ios_push::relais::*;
 
-/// APNs-Umgebung des Geräte-Tokens.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Umgebung {
-    Sandbox,
-    Production,
-}
+use serde::{Deserialize, Serialize};
 
 /// Dringlichkeit: `Alarm` ist zeitkritisch, `Hinweis` aktiv, `Kritisch` ein Critical Alert
 /// (LLH-2158, nur an Helfer-Apps mit Freigabe; das Relais kennt die Stufe ab LLH-2158).

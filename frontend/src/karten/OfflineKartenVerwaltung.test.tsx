@@ -719,6 +719,27 @@ describe('OfflineKartenVerwaltung · automatische Aktualisierung (LFH-993)', () 
     expect(within(z).queryByText(/nächste Prüfung/)).not.toBeInTheDocument();
   });
 
+  it('LLH-2738: ohne Internet sind Katalog und Automatik abgeschaltet, Datei und URL bleiben', async () => {
+    mockBasis(admin, [karte], undefined, {
+      status: { automatisch: false, katalog_abgeschaltet: true },
+    });
+    render();
+    const z = await zeile();
+    const schalter = await within(z).findByRole('switch', { name: 'Automatisch aktualisieren' });
+    expect(schalter).not.toBeChecked();
+    expect(schalter).toBeDisabled();
+    expect(z).toHaveTextContent('Automatisch aktualisieren: auf diesem Server abgeschaltet');
+    expect(within(z).queryByRole('combobox', { name: 'Prüfabstand' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('Offline-Katalog: auf diesem Server abgeschaltet'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Region aufs Gerät bringen' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gebaute Region übernehmen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Per URL herunterladen' })).toBeInTheDocument();
+  });
+
   it('Kartenbau-Dienst nicht erreichbar bzw. nicht konfiguriert', async () => {
     mockBasis(admin, [karte], undefined, { status: { bau_dienst: 'unerreichbar' } });
     const { unmount } = render();

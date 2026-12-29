@@ -121,6 +121,9 @@ pub const CSP_REPORTS_BODY_MAX: usize = 16 * 1024;
 
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
+    // Ob der Dev-Provider in der Anbieterliste steht: Das Feature lebt nur im Hub (LLH-2701), die
+    // Liste in Fach A liest den Schalter.
+    crate::auth::provider::registry::set_dev_verfuegbar(cfg!(feature = "dev-seeds"));
     let hsts_wert = opt
         .hsts
         .then(|| axum::http::HeaderValue::from_static(crate::schutzkoepfe::HSTS));
@@ -631,6 +634,40 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/close",
             post(routes::einsatz::abschliessen),
         )
+        // LLH-2715: Übung und Übungsuhr (Recht „Übung leiten“, nur in Übungen).
+        .route(
+            "/api/incidents/{id}/exercise",
+            post(routes::uebung::vorbereiten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/start",
+            post(routes::uebung::starten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/pause",
+            post(routes::uebung::anhalten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/resume",
+            post(routes::uebung::fortsetzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/jump",
+            post(routes::uebung::springen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/end",
+            post(routes::uebung::beenden),
+        )
+        // LLH-2716: Drehbuch wählen und Rollen zuordnen.
+        .route(
+            "/api/incidents/{id}/exercise/scripts",
+            get(routes::uebung::drehbuecher),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/cast",
+            get(routes::uebung::besetzung_lesen).put(routes::uebung::besetzung_aendern),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",
@@ -759,7 +796,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/module-counts",
             get(routes::modul_zaehler::liste),
         )
-        // Lagebild des Lagemonitors (LFH-892): modul-los, nur für die Ansicht `lagemonitor`.
+        // Lagebild des Lagemonitors (LFH-892): modul-los, für die Ansicht `lagemonitor` und die Wand
+        // einer Person (LLH-2730, Leserecht `lage-dashboard` prüft der Handler).
         .route(
             "/api/incidents/{id}/situation-monitor",
             get(routes::lagemonitor::lagebild),
@@ -3244,6 +3282,21 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/symbol-terms/{id}",
             put(routes::zeichen_begriff::ersetzen).delete(routes::zeichen_begriff::loeschen),
         )
+        // Drehbücher des Trainingsmodus (LLH-2716); Admin und Führungskraft.
+        .route(
+            "/api/exercise-scripts",
+            get(routes::uebung_drehbuch::liste).post(routes::uebung_drehbuch::anlegen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}",
+            get(routes::uebung_drehbuch::laden)
+                .put(routes::uebung_drehbuch::ersetzen)
+                .delete(routes::uebung_drehbuch::loeschen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}/file",
+            get(routes::uebung_drehbuch::datei),
+        )
         .route("/api/qualifications", get(routes::qualifikation::liste))
         .route("/api/qualifications", post(routes::qualifikation::anlegen))
         .route(
@@ -3761,8 +3814,34 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
         .layer(axum::Extension(router_platz.clone()))
         .with_state(state);
-    let _ = router_platz.0.set(router.clone());
-    router
+    // Der Platz hält den Router schwach (kein Kreis über die Extension, LLH-2701). Stark hält ihn
+    // nur der zurückgegebene äußere Router, der jede Anfrage unverändert an ihn weiterreicht: Fällt
+    // der letzte Klon, wird der innere Router samt `AppState` frei.
+    let router = Arc::new(router);
+    let _ = router_platz.0.set(Arc::downgrade(&router));
+    Router::new().fallback_service(GeteilterRouter(router))
+}
+
+/// Ein Router hinter `Arc`, als Dienst für [`build_router_mit`]: Klone teilen ihn, statt ihn zu
+/// kopieren, damit der schwache Verweis im `RouterPlatz` so lange trägt wie der Server.
+#[derive(Clone)]
+struct GeteilterRouter(Arc<Router>);
+
+impl tower::Service<axum::extract::Request> for GeteilterRouter {
+    type Response = axum::response::Response;
+    type Error = std::convert::Infallible;
+    type Future = <Router as tower::Service<axum::extract::Request>>::Future;
+
+    fn poll_ready(
+        &mut self,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), Self::Error>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, anfrage: axum::extract::Request) -> Self::Future {
+        tower::Service::call(&mut Router::clone(&self.0), anfrage)
+    }
 }
 
 /// Ab dieser Größe (Bytes) wird eine JSON-Antwort komprimiert (LFH-940); darunter kostet das
@@ -4060,6 +4139,27 @@ mod tests {
         let pfad = format!("/api/v1/intake{schluessel}/alarm");
         let verklebt = pfad_fuer_protokoll(&pfad);
         assert!(!verklebt.contains(&schluessel[7..]), "{verklebt}");
+    }
+
+    /// LLH-2701: Ein gebauter Router wird mit seinem letzten Klon frei, samt `AppState`. Bis dahin
+    /// hielt der `RouterPlatz` ihn über die Extension im Kreis, und jeder Integrationstest behielt
+    /// seinen Zustand (rund 10 MB, `buendel_einsatz` wuchs auf 12,6 GB).
+    #[tokio::test]
+    async fn router_wird_mit_dem_letzten_klon_frei() {
+        let pool = crate::db::test_pool().await;
+        let mut state = einwurf_test_state(pool);
+        let fortschritt = crate::karte::download::neue_fortschritt_map();
+        let zeuge = Arc::downgrade(&fortschritt);
+        state.download_fortschritt = fortschritt;
+        let app = build_router(state);
+        let klon = app.clone();
+        drop(app);
+        assert!(zeuge.upgrade().is_some(), "ein Klon hält den Zustand noch");
+        drop(klon);
+        assert!(
+            zeuge.upgrade().is_none(),
+            "der Router hält seinen Zustand über das Ende hinaus (Kreis über RouterPlatz?)"
+        );
     }
 
     /// Der `AppState` für Tests, die den ganzen Router brauchen.

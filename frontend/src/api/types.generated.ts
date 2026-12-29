@@ -685,6 +685,12 @@ export interface components {
             /** Format: int64 */
             intervall_stunden: number;
             karten: components["schemas"]["KarteAktualisierung"][];
+            /**
+             * @description Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind
+             *     abgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.
+             *     Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+             */
+            katalog_abgeschaltet?: boolean;
             letzte_pruefung_at?: string | null;
             naechste_pruefung_at?: string | null;
             naechster_bau_at?: string | null;
@@ -2789,7 +2795,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status" | "zeichen_begriff";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status" | "zeichen_begriff" | "uebung_drehbuch";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -2916,6 +2922,47 @@ export interface components {
         /** @description Vorformulierter Text eines Abschnitts (LLH-2308). Wire englisch. */
         DraftResponse: {
             text: string;
+        };
+        /** @description Ein Drehbuch, Dateiformat Version 1. Feldreihenfolge = Reihenfolge in der Datei. */
+        Drehbuch: {
+            /** @description Fehlt sie in einer Datei, ist sie leer; ausgegeben wird sie immer. */
+            cast: components["schemas"]["Rolle"][];
+            description?: string | null;
+            /** @description Immer [`FORMAT`]. */
+            format: string;
+            injects: components["schemas"]["Einlage"][];
+            /**
+             * Format: int64
+             * @description Startwert für den Zufall der gespielten Stellen; fehlt er, setzt das Speichern einen.
+             */
+            seed?: number | null;
+            title: string;
+            /**
+             * Format: int32
+             * @description Immer [`VERSION`].
+             */
+            version: number;
+        };
+        /** @description Übersicht eines Drehbuchs ohne Einlagen: Liste in den Stammdaten und Auswahl beim Vorbereiten. */
+        DrehbuchKopf: {
+            cast: components["schemas"]["DrehbuchRolleKopf"][];
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit der letzten Einlage in Millisekunden.
+             */
+            duration_ms: number;
+            /** Format: int64 */
+            id: number;
+            /** @description Zahl der Einlagen. */
+            inject_count: number;
+            title: string;
+        };
+        /** @description Eine Rolle in der Übersicht eines Drehbuchs. */
+        DrehbuchRolleKopf: {
+            kind: components["schemas"]["Rollenart"];
+            role: string;
+            suggest?: string | null;
         };
         DroneSourceUpdate: {
             lagemonitor: boolean;
@@ -3285,6 +3332,32 @@ export interface components {
          * @enum {string}
          */
         EinheitenSystem: "metrisch" | "imperial";
+        /** @description Eine Einlage. */
+        Einlage: {
+            /**
+             * Format: int64
+             * @description Übungszeit in Millisekunden ab Start.
+             */
+            at_ms: number;
+            channel: components["schemas"]["Einlageweg"];
+            expect?: components["schemas"]["Reaktion"][];
+            expect_note?: string | null;
+            from: components["schemas"]["EinlageAbsender"];
+            /** @description Regie-Notiz, nie für Übende. */
+            note?: string | null;
+            text: string;
+            to?: string | null;
+        };
+        /** @description Absender einer Einlage: eine Rolle der Besetzung oder ein freier Name ohne Stelle. */
+        EinlageAbsender: {
+            name?: string | null;
+            role?: string | null;
+        };
+        /**
+         * @description Weg einer Einlage (LLH-2716).
+         * @enum {string}
+         */
+        Einlageweg: "funk" | "telefon" | "melder" | "fax" | "digital";
         /**
          * @description Antwort von `POST /api/users/{id}/one-time-password` (LFH-1121): das erzeugte Einmalpasswort,
          *     genau dieses eine Mal.
@@ -3326,6 +3399,7 @@ export interface components {
             einsatzort_lat?: number | null;
             /** Format: double */
             einsatzort_lon?: number | null;
+            exercise?: components["schemas"]["UebungAnzeige"] | null;
             fuehrung?: components["schemas"]["EinsatzFuehrung"] | null;
             /** Format: int64 */
             id: number;
@@ -4689,6 +4763,24 @@ export interface components {
          * @enum {string}
          */
         EventType: "einsatz.created" | "einsatz.updated" | "einsatz.closed" | "lage.changed";
+        /** @description Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist. */
+        ExerciseCast: {
+            cast: components["schemas"]["RollenZuordnung"][];
+        };
+        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts. */
+        ExerciseJump: {
+            /** Format: int64 */
+            exercise_time_ms: number;
+        };
+        /**
+         * @description Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
+         *     Rollen zu den Stellen des Einsatzes. Ohne Body eine Übung ohne Drehbuch.
+         */
+        ExercisePrepare: {
+            cast?: components["schemas"]["RollenZuordnung"][];
+            /** Format: int64 */
+            script_id: number;
+        };
         /** @description Eine externe Stelle des Katalogs. */
         ExterneStelle: {
             aktiv: boolean;
@@ -5424,6 +5516,12 @@ export interface components {
          * @enum {string}
          */
         Geschlecht: "maennlich" | "weiblich" | "divers" | "unbekannt";
+        /** @description Ein Drehbuch mit seiner id, wie es der Editor liest und schreibt. */
+        GespeichertesDrehbuch: {
+            /** Format: int64 */
+            id: number;
+            script: components["schemas"]["Drehbuch"];
+        };
         /** @description Antwort auf das Anlegen einer Gruppe. */
         GruppeAngelegt: {
             /** Format: int64 */
@@ -6437,6 +6535,13 @@ export interface components {
              */
             offline_tiles_url?: string | null;
             offline_verfuegbar: boolean;
+            /**
+             * @description Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der
+             *     Kachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt
+             *     das ruhig statt eine Störung zu zeigen.
+             *     Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+             */
+            ohne_internet?: boolean;
             online_styles: components["schemas"]["OnlineStyle"][];
         };
         /**
@@ -7367,7 +7472,7 @@ export interface components {
         /**
          * @description Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,
          *     ohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext
-         *     (`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).
+         *     (`freies_zeichen::pruefung`: `designation` und `labels` nur aus festen Listen).
          *     Zeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.
          */
         LagemonitorZeichen: {
@@ -8485,6 +8590,8 @@ export interface components {
              * @description Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.
              */
             skelett_dauer_tage?: number | null;
+            /** @description Trainingsmodus (LLH-2715); Vorgabe an. */
+            trainingsmodus: boolean;
             /**
              * @description Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
              *     `crates/lifeline-einsatz/src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
@@ -8525,6 +8632,8 @@ export interface components {
              * @description Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe.
              */
             rueckmeldung_frist_min?: number | null;
+            /** @description Trainingsmodus (LLH-2715): ob Übungen in diesem Einsatz gesteuert werden dürfen. */
+            trainingsmodus: boolean;
             zeitdarstellung?: components["schemas"]["Zeitdarstellung"] | null;
             zeitzone?: string | null;
         };
@@ -8573,7 +8682,7 @@ export interface components {
          * @description Ausgang der Adresssuche. `ok` ohne Treffer heißt „nichts gefunden“.
          * @enum {string}
          */
-        OrtSucheZustand: "ok" | "ausgelastet" | "nicht_erreichbar";
+        OrtSucheZustand: "ok" | "ausgelastet" | "nicht_erreichbar" | "abgeschaltet";
         OrtTreffer: {
             /** @description Kurzadresse „Straße Nr, PLZ Ort“, wenn der Geocoder die Teile liefert (LFH-1175). */
             kurz?: string | null;
@@ -8682,6 +8791,11 @@ export interface components {
         };
         /** @description Ein festgelegter Pegel eines Einsatzes. */
         PegelAnzeige: {
+            /**
+             * @description Der Server läuft ohne Internet (`--internet false`, LLH-2680): keine Messung, und das
+             *     ist kein Ausfall. Fehlt sonst.
+             */
+            abgeschaltet?: boolean;
             gewaesser?: string | null;
             /** Format: int64 */
             id: number;
@@ -9865,6 +9979,11 @@ export interface components {
          * @enum {string}
          */
         Raeumungszustand: "angeordnet" | "laeuft" | "geraeumt" | "aufgehoben";
+        /**
+         * @description Erwartete Reaktion der Übenden auf eine Einlage (LLH-2716); Teil 10 prüft sie.
+         * @enum {string}
+         */
+        Reaktion: "etb" | "meldung" | "auftrag" | "nachforderung" | "lagekarte";
         /** @description Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse. */
         RecipientBody: {
             /** Format: int64 */
@@ -10002,6 +10121,33 @@ export interface components {
          * @enum {string}
          */
         RichtwertHerkunft: "basis" | "org" | "einsatz";
+        /** @description Eine Rolle der Besetzung. */
+        Rolle: {
+            kind: components["schemas"]["Rollenart"];
+            /** @description Werte des Ablaufmodells; dieser Teil trägt sie unverändert (Teile 5–7 legen sie fest). */
+            model?: Record<string, never>;
+            /** @description Name im Drehbuch („UHS 1“), eindeutig im Drehbuch. */
+            role: string;
+            /** @description Name der Stelle, die beim Zuordnen vorgeschlagen wird. */
+            suggest?: string | null;
+        };
+        /**
+         * @description Zuordnung einer Rolle des Drehbuchs zu einer Stelle des Einsatzes: UHS-Rollen nennen
+         *     `uhs_id`, Einheiten-Rollen `unit_id`, die Leitstelle keine.
+         */
+        RollenZuordnung: {
+            role: string;
+            /** Format: int64 */
+            uhs_id?: number | null;
+            /** Format: int64 */
+            unit_id?: number | null;
+        };
+        /**
+         * @description Art einer Stelle der Besetzung (LLH-2716): die ersten gespielten Stellen des Epics. UHS und
+         *     Einheit werden beim Vorbereiten einer Stelle des Einsatzes zugeordnet, die Leitstelle nicht.
+         * @enum {string}
+         */
+        Rollenart: "uhs" | "einheit" | "leitstelle";
         /**
          * @description Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt
          *     (LLH-2277): ab dem Eintreffen läuft die Rückmeldefrist wie ab einer Rückmeldung. Vor dem
@@ -10674,7 +10820,7 @@ export interface components {
          *     eine ältere Instanz eine neue Art überspringen kann (D2).
          * @enum {string}
          */
-        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert" | "zeichen_begriff";
+        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert" | "zeichen_begriff" | "uebung_drehbuch";
         /**
          * @description Art eines Stammdatensatzes. Wire == `as_str()`.
          * @enum {string}
@@ -11224,6 +11370,54 @@ export interface components {
             /** Format: int64 */
             ueber_einheit_id?: number | null;
         };
+        /**
+         * @description Die nicht beendete Übung eines Einsatzes, wie sie der Einsatzkopf trägt. Die Oberfläche
+         *     rechnet die Übungszeit selbst: `exercise_time_ms` plus (Serverzeit − `running_since`),
+         *     solange `running_since` gesetzt ist.
+         */
+        UebungAnzeige: {
+            /**
+             * Format: int64
+             * @description Übungszeit beim letzten Wechsel in Millisekunden.
+             */
+            exercise_time_ms: number;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Serverzeitpunkt (UTC, RFC 3339 mit Millisekunden), seit dem die Uhr läuft; nur im
+             *     Zustand `laeuft`.
+             */
+            running_since?: string | null;
+            state: components["schemas"]["UebungZustand"];
+        };
+        /** @description Drehbuch und Besetzung der offenen Übung, für die, die sie leiten. */
+        UebungBesetzung: {
+            cast: components["schemas"]["UebungRolle"][];
+            /** Format: int64 */
+            inject_count: number;
+            /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
+            script_title?: string | null;
+        };
+        /** @description Eine Rolle der Übung mit ihrer Stelle. */
+        UebungRolle: {
+            kind: components["schemas"]["Rollenart"];
+            /** Format: int64 */
+            nr: number;
+            role: string;
+            /**
+             * Format: int64
+             * @description Zugeordnete UHS; fehlt bei UHS-Rollen, wenn die UHS inzwischen entfallen ist.
+             */
+            uhs_id?: number | null;
+            /** Format: int64 */
+            unit_id?: number | null;
+        };
+        /**
+         * @description Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung
+         *     vorbereitet werden.
+         * @enum {string}
+         */
+        UebungZustand: "vorbereitet" | "laeuft" | "pausiert" | "beendet";
         /**
          * @description Welches der beiden Übungskonten. Wire == `as_str()`.
          * @enum {string}
@@ -12559,7 +12753,7 @@ export interface components {
          * @description Zustand eines Teils der Wetter-Antwort. Wire == `as_str()`.
          * @enum {string}
          */
-        WetterTeilZustand: "ok" | "kein_ort" | "ausfall";
+        WetterTeilZustand: "ok" | "kein_ort" | "ausfall" | "abgeschaltet";
         /** @description Eine festgehaltene Fassung im Verlauf (LLH-2621). */
         WetterVerlaufEintrag: {
             /**

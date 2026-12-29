@@ -35,6 +35,11 @@ export function trackFailures(cache: QueryCache): void {
   });
 }
 
+/** Vergebliche Versuche seit dem letzten Erfolg, die des laufenden Abrufs eingeschlossen. */
+export function fehlversuche(query: Query): number {
+  return failures.get(query) ?? 0;
+}
+
 /** Hält nur der Rahmen die Abfrage, und scheiterte sie bisher erst einmal? */
 export function isSingleFrameFailure(query: Query): boolean {
   return (

@@ -238,9 +238,10 @@ export default function ProfilPage() {
           </Datenraster>
         </Paneel>
 
-        {/* Darstellung, Bediendichte und Helligkeit (LLH-1730): dieselben Leisten wie im
+        {/* Licht, Hand und Helligkeit (LLH-1730, Wörter LLH-2688): dieselben Leisten wie im
             Benutzermenü, hier auch außerhalb eines Einsatzes zu finden. Darunter die Gerätewahl der
-            Zeitdarstellung (LLH-1053, E3), wie das Koordinatensystem am Gerät. */}
+            Zeitdarstellung (LLH-1053, E3), wie das Koordinatensystem am Gerät; deshalb heißt das
+            Paneel nicht „Umstände“. */}
         <Paneel titel="Darstellung auf diesem Gerät" koerperPolster>
           <div style={{ maxWidth: ANZEIGE_LEISTEN_BREITE }}>
             <Stapel abstand="lg">

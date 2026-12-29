@@ -4,12 +4,12 @@ titel: Signaturen sind hybrid (Ed25519 und ML-DSA-65), der Updater signiert mit 
 status: akzeptiert
 datum: 2026-12-23
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/signatur.rs
-  - crates/lifeline-fachmodule/src/instanz/hybrid.rs
-  - crates/lifeline-fachmodule/src/instanz/identitaet.rs
-  - crates/lifeline-fachmodule/src/instanz/zertifikat.rs
-  - crates/lifeline-fachmodule/src/instanz/code.rs
-  - crates/lifeline-fachmodule/src/instanz/entdeckung.rs
+  - crates/lifeline-fuehrung/src/instanz/signatur.rs
+  - crates/lifeline-fuehrung/src/instanz/hybrid.rs
+  - crates/lifeline-fuehrung/src/instanz/identitaet.rs
+  - crates/lifeline-fuehrung/src/instanz/zertifikat.rs
+  - crates/lifeline-fuehrung/src/instanz/code.rs
+  - crates/lifeline-fuehrung/src/instanz/entdeckung.rs
   - crates/lifeline-fachmodule/src/public_api/machine.rs
   - crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs
   - crates/lifeline-machine-client/src/lib.rs
@@ -52,9 +52,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'EdDSA\+ML-DSA-65' 'crates/lifeline-fachmodule/src/instanz/signatur.rs'
+verlange 'EdDSA\+ML-DSA-65' 'crates/lifeline-fuehrung/src/instanz/signatur.rs'
 verlange 'EdDSA\+ML-DSA-65' 'crates/lifeline-machine-client/src/lib.rs'
-verlange 'lifeline-hub/hybrid/v1' 'crates/lifeline-fachmodule/src/instanz/hybrid.rs'
+verlange 'lifeline-hub/hybrid/v1' 'crates/lifeline-fuehrung/src/instanz/hybrid.rs'
 verlange 'ML_DSA_65' 'crates/karten-katalog/src/signatur.rs'
 verbiete '^ml-dsa' 'Cargo.toml'
 verlange 'updater-schluessel.pub' 'src-tauri/src/update.rs'

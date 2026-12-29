@@ -104,7 +104,7 @@ export function abschliessendeEntlassungId(
 /**
  * Einstufung der laufenden Periode gegen die wirksamen Grenzwerte des Einsatzes (LLH-730, Spec
  * `kraefte-zeitachse`, „Einstufung gegen die Grenzwerte des Einsatzes“). Dieselben Werte und
- * dieselbe Trennregel wie der Plan-Befund `dienst` (`crates/lifeline-fachmodule/src/abloesung/schichtplan/pruefung.rs`,
+ * dieselbe Trennregel wie der Plan-Befund `dienst` (`crates/lifeline-fuehrung/src/abloesung/schichtplan/pruefung.rs`,
  * `dienststrecken`): eine Lücke trennt zwei Strecken nur, wenn sie größer als null und mindestens
  * die Mindestruhe ist. Wer eine Seite ändert, ändert die andere mit.
  *

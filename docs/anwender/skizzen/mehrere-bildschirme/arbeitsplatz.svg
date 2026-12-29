@@ -1,0 +1,85 @@
+<!-- Skizze „Ein Arbeitsplatz, mehrere Fenster“ (Kapitel mehrere-bildschirme, Hintergrund „Ein
+     Arbeitsplatz, mehrere Fenster“). Bild: bilder/mehrere-bildschirme/skizze-arbeitsplatz.png,
+     erzeugt mit pnpm doku:bilder (LLH-2733). Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="960" height="404" viewBox="0 0 960 404" role="img" aria-label="Ein Arbeitsplatz, mehrere Fenster">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .zahl { font-family: var(--lfh-schrift-zahl); font-size: 11px; fill: var(--lfh-gedaempft); }
+    .skz .schirm { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .zelle { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .alarm { fill: none; stroke: var(--lfh-achtung); stroke-width: 2; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie-stark); stroke-width: 1; stroke-dasharray: 2 3; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .punkt { fill: var(--lfh-flaeche); stroke: var(--lfh-bedien); stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="spitze-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Schirm 1 -->
+  <text class="aug" x="0" y="14">SCHIRM <tspan class="zahl">1</tspan></text>
+  <rect class="schirm" x="0.5" y="24.5" width="290" height="200"/>
+  <rect class="kopf" x="0.5" y="24.5" width="290" height="28"/>
+  <text class="klein" x="12" y="43">Kopf · Glocke</text>
+  <rect class="alarm" x="12" y="62" width="266" height="26"/>
+  <text x="22" y="80" font-weight="600">Alarmzeile</text>
+  <text class="klein" x="120" y="80">Ton klingt einmal</text>
+  <rect class="zelle" x="12.5" y="98.5" width="266" height="80"/>
+  <text x="24" y="124">Meldungen, Tagebuch …</text>
+  <circle class="punkt" cx="250" cy="150" r="6"/>
+  <text class="betont" x="24" y="154">„Auf Karte zeigen“</text>
+  <text class="klein" x="12" y="210">zuletzt bedient</text>
+
+  <!-- Schirm 2 -->
+  <text class="aug" x="334" y="14">SCHIRM <tspan class="zahl">2</tspan></text>
+  <rect class="schirm" x="334.5" y="24.5" width="290" height="200"/>
+  <rect class="kopf" x="334.5" y="24.5" width="290" height="28"/>
+  <text class="klein" x="346" y="43">Kopf · Glocke mit Zahl, kein Ton</text>
+  <rect class="zelle" x="346.5" y="62.5" width="266" height="116"/>
+  <text x="358" y="86">Lagekarte</text>
+  <circle class="punkt" cx="520" cy="136" r="6"/>
+  <text class="klein" x="358" y="164">springt hierher, Schirm 1 bleibt stehen</text>
+  <path class="pfeil" d="M258 150 C 360 150, 420 136, 510 136" marker-end="url(#spitze-a)"/>
+  <text class="klein" x="346" y="210">Alarm nur an der Glocke</text>
+
+  <!-- Fernseher -->
+  <text class="aug" x="668" y="14">FERNSEHER · WAND</text>
+  <rect class="schirm" x="668.5" y="24.5" width="290" height="200"/>
+  <rect class="zelle" x="680.5" y="36.5" width="266" height="22"/>
+  <text class="klein" x="690" y="52">Handlungsbedarf</text>
+  <rect class="zelle" x="680.5" y="66.5" width="170" height="112"/>
+  <text x="692" y="90">Lagekarte</text>
+  <rect class="zelle" x="858.5" y="66.5" width="88" height="34"/>
+  <text class="klein" x="866" y="88">Betroffene</text>
+  <rect class="zelle" x="858.5" y="105.5" width="88" height="34"/>
+  <text class="klein" x="866" y="127">Kräfte</text>
+  <rect class="zelle" x="858.5" y="144.5" width="88" height="34"/>
+  <text class="klein" x="866" y="166">UHS</text>
+  <text class="klein" x="680" y="210">kein Ton, keine Namen, nur ansehen</text>
+
+  <!-- Ein Rechner, eine Anmeldung -->
+  <line class="fuge" x1="145" y1="226" x2="145" y2="262"/>
+  <line class="fuge" x1="479" y1="226" x2="479" y2="262"/>
+  <line class="fuge" x1="813" y1="226" x2="813" y2="262"/>
+  <rect class="kopf" x="0.5" y="262.5" width="958" height="40"/>
+  <rect class="marke" x="12" y="278" width="8" height="8"/>
+  <text class="aug" x="28" y="287">EIN RECHNER · EINE ANMELDUNG · EIN ARBEITSPLATZ</text>
+
+  <!-- Was für alle gilt -->
+  <rect class="zelle" x="0.5" y="318.5" width="470" height="70"/>
+  <text x="14" y="342" font-weight="600">Gilt in allen Fenstern</text>
+  <text class="klein" x="14" y="362">Einsatz wechselt mit, Licht, Hand und Helligkeit gelten überall,</text>
+  <text class="klein" x="14" y="378">„Gesehen“ und „Gelesen“ sofort.</text>
+  <rect class="zelle" x="489.5" y="318.5" width="470" height="70"/>
+  <text x="504" y="342" font-weight="600">Bleibt am Fenster</text>
+  <text class="klein" x="504" y="362">Angefangene Eingaben. Abmelden in einem Fenster</text>
+  <text class="klein" x="504" y="378">meldet alle ab und schließt die Wand.</text>
+</svg>

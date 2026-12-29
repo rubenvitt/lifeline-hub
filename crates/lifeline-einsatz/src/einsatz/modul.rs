@@ -275,8 +275,9 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // wirken als Filter über die Felder der Antwort — ein nicht erlaubtes Modul fehlt —,
     // nicht als Türsteher der Route.
     ("/api/incidents/{id}/module-counts", None),
-    // Lagebild des Lagemonitors (LFH-892): verdichtete Zahlen ohne Personenbezug, nur für ein
-    // gekoppeltes Gerät dieser Ansicht (der Handler weist alles andere mit 403 ab).
+    // Lagebild des Lagemonitors (LFH-892): verdichtete Zahlen ohne Personenbezug, für ein
+    // gekoppeltes Gerät dieser Ansicht und die Wand einer Person (LLH-2730). Der Handler verlangt
+    // von der Person das Leserecht auf `lage-dashboard` und weist andere Geräte mit 403 ab.
     ("/api/incidents/{id}/situation-monitor", None),
     // Modulfreigaben (LFH-669): modul-los wie die Zähler. Die Antwort IST die Auskunft über
     // die Modulrechte des Benutzers; ein Modul-Gate davor wäre ein Zirkel.
@@ -308,6 +309,9 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // LLH-1814: Prüfung vor dem Abschluss und Wiederöffnen, beide ohne Modul.
     ("/api/incidents/{id}/closure", None),
     ("/api/incidents/{id}/reopen", None),
+    // Übung und Übungsuhr (LLH-2715, ADR-0205): modul-los wie der Abschluss; Präfix für alle
+    // Schritte unter `…/exercise`.
+    ("/api/incidents/{id}/exercise", None),
     ("/api/incidents/{id}/retention-period", None),
     // Nachbereitungsfrist (LLH-1494): wie die Aufbewahrungsfrist.
     ("/api/incidents/{id}/follow-up", None),

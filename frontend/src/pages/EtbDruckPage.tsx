@@ -8,7 +8,8 @@ import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenGeleert, SeitenSkeleton } from '../components/SeitenZustand';
+import { istNachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
 import Druckkopf, { druckEinsatzName } from '../components/druck/Druckkopf';
 import DruckKnopf from '../components/druck/DruckKnopf';
 import { ladeEtbVollstaendig } from '../etb/druckAbruf';
@@ -170,6 +171,8 @@ export default function EtbDruckPage() {
           title="Kein Zugriff auf das Einsatztagebuch"
           description="Modul gesperrt oder Aufbewahrungsfrist abgelaufen"
         />
+      ) : istNachSchwaerzungGeleert(druckQuery.error) ? (
+        <SeitenGeleert onWiederholen={() => void druckQuery.refetch()} />
       ) : druckQuery.isError ? (
         <Alert
           type="error"

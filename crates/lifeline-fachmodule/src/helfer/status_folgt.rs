@@ -178,7 +178,8 @@ async fn folgen_streng(
         ("person", _, _, Some(ep_id)) => {
             if let Some(sid) = personal_status(&state.pool, org_id, richtung).await? {
                 crate::personal::status_setzen::status_setzen_intern(
-                    state,
+                    &state.pool,
+                    &state.live,
                     einsatz_id,
                     ep_id,
                     sid,
@@ -355,7 +356,8 @@ pub async fn frei_melden(
         if let Some(sid) = frei {
             geaendert += zaehle(
                 crate::personal::status_setzen::status_setzen_intern(
-                    state,
+                    &state.pool,
+                    &state.live,
                     einsatz_id,
                     ep_id,
                     sid,

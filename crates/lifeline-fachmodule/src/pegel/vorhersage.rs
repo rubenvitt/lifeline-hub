@@ -142,6 +142,10 @@ pub async fn reihe(
     pool: &SqlitePool,
     station_uuid: &str,
 ) -> Result<Option<Vec<VorhersagePunkt>>, String> {
+    // LLH-2680: Ohne Internet keine Vorhersage; die Route sagt es mit 404.
+    if fe.ohne_internet {
+        return Err("ohne Internet".into());
+    }
     let schluessel = cache_schluessel(station_uuid);
     let alt = cache::eintrag_wert::<Option<Vec<VorhersagePunkt>>>(pool, &schluessel).await;
     if let Some((wert, alter)) = &alt {

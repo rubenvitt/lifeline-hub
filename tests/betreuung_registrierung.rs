@@ -2,7 +2,7 @@
 //! die Routen leisten — Body und Felder (400/422), Rechte (Module Betreuung und Personen, Gerät
 //! nur an der eigenen Stelle), Replay vor dem Aktiv-Gate, Kostform-Zählung ohne Personenbezug,
 //! Belegungsart an der Stelle und der Personen-PATCH der Kostform. Die Fachlogik der Schreibpfade
-//! prüfen `crates/lifeline-fachmodule/src/betreuung/registrierung/tests.rs`.
+//! prüfen `crates/lifeline-fuehrung/src/betreuung/registrierung/tests.rs`.
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};

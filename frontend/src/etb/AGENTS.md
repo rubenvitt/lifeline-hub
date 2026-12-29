@@ -287,6 +287,13 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Entwurf, nie eine gemeinsame Tabelle — Tabs überschrieben sich; Quittung per `stand`);
   `entwuerfeLaden` trägt nach, jüngere Plattenfassung gewinnt.
   Nachweis `e2e/etb-entwurf-tabs.spec.ts`: ausstehend beim Reload und gespeichert getrennt.
+- **Nach dem Absenden geht es gleich im nächsten Entwurf weiter** (LLH-2685, wie die
+  Schreibzeile, `lebenslinie/AGENTS.md`): `EtbEntwurfsTabs` öffnet beim Übergeben an den Server
+  einen anderen offenen oder einen neuen Entwurf (Übernahme und Typ schon jetzt), der gesendete
+  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist. Gesendet wird in Reihe
+  (`kette`), doppelt nie (client_id = Entwurfs-id). Abgelehnt kehrt er zurück, solange der
+  offene nichts Eigenes trägt (`nichtsEigenes`), sonst steht er als Reiter mit Warnzeichen
+  daneben. Während eines Uploads bleibt die Erfassung gesperrt (`readOnly={sendet}`).
 - **ETB-Entwürfe gehören der Person, die sie schreibt** (LFH-767): `benutzer_id` am Entwurf,
   gelesen nur über den Index `by-benutzer-einsatz`, Aktiv-Merker `aktivSchluessel(benutzer,
 einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsende (401) nicht

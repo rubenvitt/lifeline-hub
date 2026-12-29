@@ -117,7 +117,7 @@ eigenen CA**, und jedes Gerät braucht deren Root-CA als eingeschaltetes Profil.
 
 **Das selbst signierte Rückfall-Zertifikat taugt nicht.** Startet der Server mit `--tls` ohne
 eigenes Paar und ohne `mkcert`, erzeugt er ein selbst signiertes Zertifikat
-(`rcgen_pem` in `crates/lifeline-fachmodule/src/tls/mod.rs`, [betrieb-tls.md](../betrieb-tls.md#cert-beschaffung-präzedenz)).
+(`rcgen_pem` in `crates/lifeline-fuehrung/src/tls/mod.rs`, [betrieb-tls.md](../betrieb-tls.md#cert-beschaffung-präzedenz)).
 Der Browser bietet dafür eine Ausnahme an, die App nicht: sie zeigt „Zertifikat nicht
 vertrauenswürdig“. Vor dem Einsatz also auf dem Server-Rechner `mkcert` installieren (oder ein
 eigenes Paar mit `--tls-cert`/`--tls-key` setzen) und den Hostnamen eintragen, unter dem die

@@ -470,6 +470,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
   einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
   davon selbst: eine neue Regel für Einträge gehört nach `etb/` (`etb/eintragPruefung.ts`).
+  - **Nach Enter schreibt man sofort weiter** (LLH-2685, Ausnahme von „Solange gespeichert wird …“):
+    Die Zeile steht gleich auf einem neuen Entwurf, der gesendete bleibt im Gerätespeicher, bis der
+    Server antwortet; das Gesendete kennt sie selbst. Weitere Drücke reihen sich dahinter ein
+    (`kette`), doppelt geht nichts hinaus, die Entwurfs-id ist die `client_id`. Abgelehnt und noch
+    nichts Neues da, kommt er zurück; sonst steht er als „Vorheriger Eintrag nicht eingetragen“ mit
+    „Zeigen“ daneben, und was dabei liegen bleibt, wartet in `ablehnungen.wartend`. Die Schnellerfassung
+    des ETB hält es genauso.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
     Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
@@ -496,6 +503,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).
+  - **Im flachen Fenster** (unter 500 px Höhe: 200 % Zoom, Handy quer) reicht das Blatt vom Kopf bis
+    an den Rand. Die Bereiche liegen unsichtbar darunter und behalten ihren Platz (`visibility`, nie
+    `display: none`: sonst rückt beim Schließen alles, was auf dem Rand klebt). „Eintragen“ steht im
+    Kopf vor „Schließen“ (`isFlach`), Zeit, Art, Von und An teilen sich eine Reihe, der Text bekommt
+    den Rest und mindestens zwei Zeilen; mit Handschuh stehen die Namen neben den Feldern. Kein Feld
+    steht ohne sichtbaren Namen.
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
   es kein „Zurücknehmen“, nur „Berichtigen“.

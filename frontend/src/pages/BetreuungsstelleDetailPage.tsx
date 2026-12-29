@@ -13,6 +13,7 @@ import {
 } from 'react';
 import type { FormRule } from 'antd';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useAndereFenster } from '../arbeitsplatz/fensterZiele';
 import {
   aendereStelle,
   ladeBetreuung,
@@ -227,6 +228,8 @@ export default function BetreuungsstelleDetailPage() {
 function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }) {
   const navigate = useNavigate();
   const handy = useHandyRahmen();
+  // „Auf Karte zeigen“ geht an die Karte nebenan, wenn ein anderes Fenster sie zeigt (LLH-2729).
+  const { zeigeNebenan } = useAndereFenster();
   const { benutzer } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -521,7 +524,8 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
   ];
   function menueWahl(key: KopfMenue) {
     if (key === 'karte' && verortet) {
-      navigate(lagekartePfad(einsatzId, { zentrum: { lat: s.lat!, lon: s.lon! } }));
+      const pfad = lagekartePfad(einsatzId, { zentrum: { lat: s.lat!, lon: s.lon! } });
+      if (!zeigeNebenan(pfad)) navigate(pfad);
     } else if (key === 'verorten') {
       // Platziermodus der Lagekarte; „Zurück zu …“ führt danach hierher (LLH-1125).
       navigate(

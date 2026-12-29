@@ -5,7 +5,7 @@ status: ersetzt
 ersetzt_durch: ADR-0021
 datum: 2026-11-09
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/**
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/**
   - crates/lifeline-einsatz/src/einsatz/berechtigung.rs
   - crates/lifeline-einsatz/src/einsatz/repo.rs
   - crates/lifeline-einsatz/src/einsatz/kontext.rs
@@ -36,10 +36,10 @@ herleitung:
 ```sh
 verlange 'fuehrung_bei' crates/lifeline-einsatz/src/einsatz/berechtigung.rs
 verlange 'SELECT status, fuehrung_bei FROM einsatz' crates/lifeline-einsatz/src/einsatz/repo.rs
-verbiete 'SET fuehrung_bei' 'src/**' ':(exclude,glob)crates/lifeline-fachmodule/src/instanz/fuehrung/**'
+verbiete 'SET fuehrung_bei' 'src/**' ':(exclude,glob)crates/lifeline-fuehrung/src/instanz/fuehrung/**'
 verlange 'pub struct EinsatzFuehrungszugriff' crates/lifeline-einsatz/src/einsatz/kontext.rs
-verlange 'pub fn entscheide\(' crates/lifeline-fachmodule/src/instanz/fuehrung/austausch.rs
-verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fachmodule/src/instanz/fuehrung/mod.rs
+verlange 'pub fn entscheide\(' crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+verlange 'then_with\(\|\| self\.instanz\.cmp\(&other\.instanz\)\)' crates/lifeline-fuehrung/src/instanz/fuehrung/mod.rs
 ```
 
 ## Kontext

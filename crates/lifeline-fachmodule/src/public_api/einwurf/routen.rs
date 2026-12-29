@@ -168,7 +168,13 @@ async fn ablegen(
         })?;
         if ergebnis == PositionErgebnis::Uebernommen {
             // Nach dem Commit, außerhalb von `write_retry!`; Fehler wirken nicht auf die Antwort.
-            crate::ortung::uebernahme::apply_position(&state, &zugang.id, &inhalt.kennung).await;
+            crate::ortung::uebernahme::apply_position(
+                &state.pool,
+                &state.live,
+                &zugang.id,
+                &inhalt.kennung,
+            )
+            .await;
         }
         return match ergebnis {
             PositionErgebnis::Uebernommen | PositionErgebnis::Aelter => Ok(StatusCode::NO_CONTENT),

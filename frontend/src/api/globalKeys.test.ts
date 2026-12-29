@@ -57,6 +57,9 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.helferGeraeteOrgQr()).toEqual(['helfer-geraete-org-qr']);
     // Gruppen der Helfergeräte (LLH-2567).
     expect(globalKeys.helferGruppen()).toEqual(['helfer-gruppen']);
+    // Drehbücher des Trainingsmodus (LLH-2716): Liste und ein Drehbuch.
+    expect(globalKeys.drehbuecher()).toEqual(['drehbuecher']);
+    expect(globalKeys.drehbuch(5)).toEqual(['drehbuecher', 5]);
     // Adapter, die der Hub selbst abruft (LLH-2018), und der Verlauf ihrer Abrufe je Adapter.
     expect(globalKeys.adapter()).toEqual(['adapter']);
     expect(globalKeys.adapterVersuche('a1')).toEqual(['adapter-versuche', 'a1']);
@@ -213,10 +216,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 67 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 68 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(67);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(67);
+    expect(werte).toHaveLength(68);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(68);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

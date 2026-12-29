@@ -1,7 +1,7 @@
 // Werteliste der Zeichenbeschreibung für den Server (LFH-836, design.md D3).
 //
 // Das Rust-Backend kennt `@einsatzzeichen` nicht. Es prüft eine gesendete `zeichen_spec` gegen
-// `crates/lifeline-fachmodule/src/freies_zeichen/zeichen_werte.json`, die dieses Skript aus der installierten Bibliothek
+// `crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json`, die dieses Skript aus der installierten Bibliothek
 // erzeugt: die Arten (`spec` mit `SymbolKind`, `freestanding` je `FreestandingKind`), je Art die
 // Felder und je Feld seine Form und seinen Wertevorrat (`SPEC_FIELD_VALUES`,
 // `FREESTANDING_FIELD_VALUES`). Pflichtfelder und Mindestlängen der Listen fragt das Skript beim
@@ -15,6 +15,9 @@
 //   verlauf   nur der Form nach: `points` (≥ 2 Stützpunkte) oder `start`/`directionDeg`/`lengthMm`
 //   flaeche   nur der Form nach: `width` und `height` größer als null (`canvasMm`)
 //   verboten  vom Hub gesperrt, mit `grund` — Bezeichnung und Beschriftung stehen in `label`
+//   katalog   nur ein Wert aus `werte`: die Bezeichnungen (`designation`) der benannten Zeichen
+//             der Bibliothek („Fläche“ der Rettungshundetrupps, LLH-2666); sonst wie verboten
+//             mit `grund`
 //   zusatz    Objekt nur mit `center` aus `werte`, und nur, wenn `bodyMarks` die `marke` trägt
 //             („P“/„G“ der Dekontamination, ESZ-132, LLH-1522), oder genau gleich einem Eintrag
 //             aus `katalog` (die Beschriftungen der benannten Zeichen der Bibliothek, LLH-2650);
@@ -46,7 +49,7 @@ export const ZIEL = join(
   frontend,
   '..',
   'crates',
-  'lifeline-fachmodule',
+  'lifeline-fuehrung',
   'src',
   'freies_zeichen',
   'zeichen_werte.json',
@@ -83,6 +86,20 @@ function katalogBeschriftungen() {
 }
 
 /**
+ * Die Bezeichnungen (`designation`) der benannten Zeichen der Bibliothek (`SIGN_CATALOG`), etwa
+ * „Fläche“, „Trümmer“ und „Trailing“ der Rettungshundetrupps. Der Server nimmt eine Bezeichnung
+ * nur an, wenn sie genau eine davon ist (LLH-2666); freier Text bleibt im Feld `label`.
+ */
+function katalogBezeichnungen() {
+  const werte = new Set();
+  for (const eintrag of Object.values(SIGN_CATALOG)) {
+    const bezeichnung = JSON.parse(serializeAnySpec(eintrag.spec)).spec?.designation;
+    if (bezeichnung !== undefined) werte.add(bezeichnung);
+  }
+  return sortiert(werte);
+}
+
+/**
  * Felder ohne aufzählbaren Vorrat (`structured`, `text`): wie der Server sie prüft, und ein
  * gültiger Probewert für die Abfrage der Pflichtfelder.
  */
@@ -96,7 +113,14 @@ const STRUKTURIERT = {
       }),
       probe: {},
     },
-    designation: { eintrag: () => BEZEICHNUNG_GESPERRT, probe: 'X' },
+    designation: {
+      eintrag: () => ({
+        form: 'katalog',
+        grund: BEZEICHNUNG_GESPERRT.grund,
+        werte: katalogBezeichnungen(),
+      }),
+      probe: 'X',
+    },
     labels: {
       eintrag: () => {
         if (!SPEC_FIELD_VALUES.bodyMarks.values.includes(DEKONTAMINATION_ZUSATZ.marke)) {

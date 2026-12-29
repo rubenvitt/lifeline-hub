@@ -4,7 +4,7 @@ titel: Eine Schicht über 24 Stunden ist ungewöhnlich, nicht gesperrt; der Serv
 status: akzeptiert
 datum: 2026-12-04
 gilt_fuer:
-  - crates/lifeline-fachmodule/src/abloesung/schichtplan/**
+  - crates/lifeline-fuehrung/src/abloesung/schichtplan/**
   - src/routes/abloesung_schichtplan.rs
   - src/routes/planung.rs
   - frontend/src/abloesung/schichtplan/**
@@ -36,7 +36,7 @@ herleitung:
 
 ```sh
 verbiete 'BLOCK_MAX_MINUTEN' 'src/**/*.rs' 'tests/**/*.rs'
-verlange 'pub const BLOCK_UEBLICH_MAX_MINUTEN: i64 = 1_440' 'crates/lifeline-fachmodule/src/abloesung/schichtplan/mod.rs'
+verlange 'pub const BLOCK_UEBLICH_MAX_MINUTEN: i64 = 1_440' 'crates/lifeline-fuehrung/src/abloesung/schichtplan/mod.rs'
 verlange 'SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN = 1_440' 'frontend/src/api/eingabegrenzen.ts'
 verlange 'BETWEEN 10 AND 10080' 'migrations/0425_planung_posten_schichtlaenge_7_tage.sql'
 ```

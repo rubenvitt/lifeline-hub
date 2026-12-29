@@ -291,6 +291,8 @@ pub async fn erzeuge(
             fuehrung: None,
             // Ebenso die Sperre eines Hubs für iOS-Push (LLH-2086).
             ios_push_hub_gesperrt: Vec::new(),
+            // Die Übungsuhr zeigt das externe Lagebild nicht (LLH-2715).
+            exercise: None,
             // Den Namen der abschließenden Person friert der Stand ebenso wenig ein (LLH-1814).
             abgeschlossen_von_name: None,
             ..einsatz.anzeige(None, None, &crate::fuehrung::Labelkarte::standard())

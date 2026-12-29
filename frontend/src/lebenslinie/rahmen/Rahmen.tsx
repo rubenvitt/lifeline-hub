@@ -274,7 +274,12 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     >
                       {istRechner && <Bereiche ort="kopf" {...bereicheProps} />}
                     </Kopf>
-                    <Alarmzeile licht={licht} hand={hand} isHandy={istSchmal} />
+                    <Alarmzeile
+                      einsatzId={einsatzId}
+                      licht={licht}
+                      hand={hand}
+                      isHandy={istSchmal}
+                    />
                     <AnmeldungEndet ort="kopf" licht={licht} hand={hand} />
                     {blatt?.art === 'umstaende' && (
                       <Umstaende

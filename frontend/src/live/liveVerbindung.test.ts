@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AUFBAU_FRIST_HOECHST_MS,
+  AUFBAU_FRIST_MS,
   HEARTBEAT_TIMEOUT_MS,
   oeffneLiveVerbindung,
   pausiereLiveStroeme,
@@ -212,7 +214,8 @@ describe('Wache gegen eine stumme Leitung (LLH-1935)', () => {
     quelle.oeffne();
     vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1000);
     quelle.fehler(FakeEventSource.CONNECTING);
-    vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS * 2);
+    // Bis kurz vor die Aufbaufrist (danach bricht sie ab, LLH-2677), über das Ende der Wache hinaus.
+    vi.advanceTimersByTime(AUFBAU_FRIST_MS - 1);
     // Nur die Schonfrist des Browser-Neuaufbaus meldet sich, die Wache baut nichts eigenes auf.
     expect(FakeEventSource.instanzen).toHaveLength(1);
     expect(gemeldet.filter((s) => s === 'connecting')).toHaveLength(1);
@@ -343,6 +346,160 @@ describe('Aufbau, der nicht öffnet', () => {
     await vi.advanceTimersByTimeAsync(WIEDERAUFBAU_SCHONFRIST_MS * 2);
     expect(zuletzt()).toBe('lost');
     schliessen();
+  });
+});
+
+// Ein Aufbau ohne jedes Zeichen wird nach der Aufbaufrist abgebrochen und neu versucht (LLH-2677).
+describe('Aufbaufrist gegen einen hängenden Aufbau (LLH-2677)', () => {
+  afterEach(verbindungZuruecksetzenFuerTests);
+
+  const juengste = () => FakeEventSource.instanzen[FakeEventSource.instanzen.length - 1];
+
+  function haengend() {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    return verbinde();
+  }
+
+  it('bricht nach der Frist ab und erholt sich über den Rückzug, ohne Neuladen', async () => {
+    const { schliessen, beimErstenOpen } = haengend();
+    const erste = FakeEventSource.instanzen[0];
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS - 1);
+    expect(erste.readyState).toBe(FakeEventSource.CONNECTING);
+    expect(gemeldet).toEqual(['connecting']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(erste.readyState).toBe(FakeEventSource.CLOSED);
+    // Die Sitzung wird geprüft, dann folgt der erste Schritt des Rückzugs.
+    expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.anything());
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeEventSource.instanzen).toHaveLength(2);
+    // Gescheitert ist nichts, gestanden hat die Leitung nicht: weiter „wird aufgebaut“.
+    expect(gemeldet).toEqual(['connecting']);
+    juengste().oeffne();
+    expect(zuletzt()).toBe('open');
+    expect(beimErstenOpen).toHaveBeenCalledExactlyOnceWith(true);
+    schliessen();
+  });
+
+  it('ein Beleg des Servers zieht den Versuch vor', async () => {
+    const { schliessen } = haengend();
+    // Drei Hänger in Folge: Der Rückzug steht bei 10 s.
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS + 1000);
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS * 2 + 3000);
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS * 4);
+    expect(FakeEventSource.instanzen).toHaveLength(3);
+    expect(juengste().readyState).toBe(FakeEventSource.CLOSED);
+    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS);
+    meldeServerErreichbar(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeEventSource.instanzen).toHaveLength(4);
+    schliessen();
+  });
+
+  it('bricht ein langsames erstes Öffnen über 8 s nicht ab', async () => {
+    const { schliessen } = haengend();
+    await vi.advanceTimersByTimeAsync(15_000);
+    FakeEventSource.instanzen[0].oeffne();
+    expect(gemeldet).toEqual(['connecting', 'open']);
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+    schliessen();
+  });
+
+  it('die Frist wächst je Hänger in Folge bis zur Höchstfrist', async () => {
+    const { schliessen } = haengend();
+    const fristen: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const quelle = juengste();
+      const anzahl = FakeEventSource.instanzen.length;
+      let ms = 0;
+      while (quelle.readyState !== FakeEventSource.CLOSED) {
+        await vi.advanceTimersByTimeAsync(1000);
+        ms += 1000;
+      }
+      fristen.push(ms);
+      while (FakeEventSource.instanzen.length === anzahl) await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(fristen).toEqual([
+      AUFBAU_FRIST_MS,
+      AUFBAU_FRIST_MS * 2,
+      AUFBAU_FRIST_MS * 4,
+      AUFBAU_FRIST_HOECHST_MS,
+      AUFBAU_FRIST_HOECHST_MS,
+    ]);
+    schliessen();
+  });
+
+  it('eine Leitung, die erst nach der Frist öffnet, landet nicht in einer Schleife', async () => {
+    const { schliessen } = haengend();
+    // Der Weg braucht 30 s bis zum `open`: Der erste Versuch fällt der Frist zum Opfer, der zweite steht.
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS + 1000);
+    expect(FakeEventSource.instanzen).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+    juengste().oeffne();
+    // Der Strom endet planmäßig, der Browser baut neu auf und braucht wieder 30 s: Seit dem
+    // gelungenen Aufbau gilt das Doppelte davon, die Stufe allein (20 s) bräche ab.
+    juengste().fehler(FakeEventSource.CONNECTING);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(juengste().readyState).toBe(FakeEventSource.CONNECTING);
+    juengste().oeffne();
+    expect(FakeEventSource.instanzen).toHaveLength(2);
+    expect(zuletzt()).toBe('open');
+    schliessen();
+  });
+
+  it('jeder Fehler startet die Frist neu: Ein Browser, der sich selbst neu verbindet, hängt nicht', async () => {
+    const { schliessen } = haengend();
+    const quelle = FakeEventSource.instanzen[0];
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS - 1000);
+      quelle.fehler(FakeEventSource.CONNECTING);
+    }
+    expect(quelle.readyState).toBe(FakeEventSource.CONNECTING);
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    // Kommt danach gar nichts mehr, greift die Frist.
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS);
+    expect(quelle.readyState).toBe(FakeEventSource.CLOSED);
+    schliessen();
+  });
+
+  it('eine offene Leitung kennt keine Aufbaufrist, nur die Wache', async () => {
+    const { schliessen } = haengend();
+    FakeEventSource.instanzen[0].oeffne();
+    for (let i = 0; i < 4; i++) {
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1000);
+      FakeEventSource.instanzen[0].sende('heartbeat');
+    }
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    expect(FakeEventSource.instanzen[0].readyState).toBe(FakeEventSource.OPEN);
+    schliessen();
+  });
+
+  it('nach dem Aufräumen und nach der Pause greift keine Frist mehr', async () => {
+    const { schliessen } = haengend();
+    schliessen();
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_HOECHST_MS * 2);
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+
+    gemeldet.length = 0;
+    FakeEventSource.instanzen = [];
+    const zweite = haengend();
+    const fortsetzen = pausiereLiveStroeme();
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS * 2);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(FakeEventSource.instanzen).toHaveLength(1);
+    // Die Fortsetzung baut neu auf, und für sie gilt die Frist wieder.
+    fortsetzen?.();
+    expect(FakeEventSource.instanzen).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(AUFBAU_FRIST_MS);
+    expect(juengste().readyState).toBe(FakeEventSource.CLOSED);
+    zweite.schliessen();
   });
 });
 

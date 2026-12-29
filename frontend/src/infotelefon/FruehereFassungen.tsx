@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Popover, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -48,7 +49,7 @@ function Fassungen({ einsatzId, anruf }: { einsatzId: number; anruf: Infotelefon
     queryKey: [...einsatzKeys.infotelefonFassungen(einsatzId, anruf.id), anruf.fassung],
     queryFn: () => loadAnrufFassungen(einsatzId, anruf.id),
   });
-  if (query.isError) {
+  if (isNichtGeladen(query)) {
     return (
       <SeitenFehler
         text="Frühere Fassungen konnten nicht geladen werden"

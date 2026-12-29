@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wire-Format der Helfer-Routen (`crates/lifeline-fachmodule/src/helfer/anmeldung.rs`, `src/routes/helfer.rs`). */
+/** Wire-Format der Helfer-Routen (`crates/lifeline-fuehrung/src/helfer/anmeldung.rs`, `src/routes/helfer.rs`). */
 class WireTest {
     @Test
     fun `der eigene Zustand wird gelesen, unbekannte Felder stoeren nicht`() {

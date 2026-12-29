@@ -2,7 +2,7 @@
 titel: Gerät bedienen
 gruppen: [geraete]
 reihenfolge: 710
-quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/hilfe/HilfePage.tsx, crates/lifeline-fachmodule/src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
+quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/hilfe/HilfePage.tsx, crates/lifeline-fuehrung/src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
 ---
 
 ## Überblick
@@ -52,25 +52,24 @@ Gehört das Gerät zu einer Übung, steht unter der Kopfzeile ein violettes Band
 „Einsatzart nicht geladen“, konnte das Gerät den Einsatz nicht abrufen; es versucht es alle
 30 Sekunden erneut. Bis dahin ist offen, ob es eine Übung ist.
 
-### Darstellung, Bediendichte und Helligkeit einstellen
+### Licht, Hand und Helligkeit einstellen
 
 1. Oben rechts das „Gerätemenü“ öffnen.
 
-   ![Geöffnetes Gerätemenü mit Darstellung, Bediendichte, Helligkeit, „Hilfe“ und „Gerät abmelden …“](../bilder/geraet-bedienen/geraetemenue.png)
+   ![Geöffnetes Gerätemenü mit Licht, Hand, Helligkeit, „Hilfe“ und „Gerät abmelden …“](../bilder/geraet-bedienen/geraetemenue.png)
 
-2. Unter „Darstellung“ System, Hell oder Dunkel wählen, unter „Bediendichte“ Kompakt,
-   Komfortabel oder Handschuh, unter „Helligkeit“ eine Stufe von 100 % bis 20 %. Die aktive Wahl
-   trägt ein „✓“.
+2. Unter „Licht“ Tag, Dämmerung oder Gerät wählen, unter „Hand“ Maus, Finger oder Handschuh,
+   unter „Helligkeit“ eine Stufe von 100 % bis 20 %. Die aktive Wahl trägt ein „✓“.
 
-Ein Tablet mit Touchbildschirm beginnt mit der Bediendichte „Komfortabel“.
+Ein Tablet mit Touchbildschirm beginnt mit der Hand „Finger“.
 
 ### Mit Handschuhen arbeiten
 
-1. Im Gerätemenü unter „Bediendichte“ „Handschuh“ wählen. Zeilen und Bedienziele werden größer.
+1. Im Gerätemenü unter „Hand“ „Handschuh“ wählen. Zeilen und Bedienziele werden größer.
 
-   ![Patientenliste eines UHS-Tablets in der Bediendichte „Handschuh“ mit großen Zeilen und großer Navigation](../bilder/geraet-bedienen/handschuh.png)
+   ![Patientenliste eines UHS-Tablets bei der Hand „Handschuh“ mit großen Zeilen und großer Navigation](../bilder/geraet-bedienen/handschuh.png)
 
-2. Zurück geht es im selben Menü mit „Komfortabel“ oder „Kompakt“.
+2. Zurück geht es im selben Menü mit „Finger“ oder „Maus“.
 
 ### Hilfe öffnen
 
@@ -123,7 +122,7 @@ widerrufen wird. Hinein kommt das Gerät nur mit einem neuen Code; den stellt di
 
 ### Einstellungen am Gerät
 
-Darstellung, Bediendichte und Helligkeit speichert das Gerät selbst. Sie bleiben nach dem Neuladen
+Licht, Hand und Helligkeit speichert das Gerät selbst. Sie bleiben nach dem Neuladen
 und nach dem Abmelden erhalten.
 
 ### Ohne Netz

@@ -254,7 +254,7 @@ describe('Eingangshinweis (LLH-1062)', () => {
     expect(toasts()).toHaveLength(0);
     expect(within(n).getByText('Decken knapp, 20 Stück benötigt')).toBeInTheDocument();
     expect(within(n).getByRole('button', { name: 'Sichten: UHS Nord' })).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('10 Meldungen in einer Minute: ein Hinweis „10 neue Meldungen“, ein Ton', async () => {
@@ -279,7 +279,7 @@ describe('Eingangshinweis (LLH-1062)', () => {
     // Ein Platz, kein Sammeltoast des Budgets.
     expect(document.querySelectorAll('[data-lfh="eingangsband"]')).toHaveLength(1);
     expect(toasts()).toHaveLength(0);
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
 
     // Nach zwei Minuten darf der nächste Eingang wieder tönen.
     jetzt += EINGANG_TON_ABSTAND_MS;
@@ -399,7 +399,7 @@ describe('Eingangshinweis (LLH-1062)', () => {
 
     act(() => feld.blur());
     expect(await screen.findByText('Neue Meldung · UHS Süd')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('auf der Meldungsseite kein Hinweis; beim Verlassen steht er da, ohne Ton', async () => {
@@ -450,7 +450,7 @@ describe('Eingangshinweis (LLH-1062)', () => {
     const n = await waitFor(() => hinweis('Neuer Auftrag'));
     expect(within(n).getByText('Auftrag #12')).toBeInTheDocument();
     expect(toasts()).toHaveLength(0);
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
     await userEvent.click(within(n).getByRole('button', { name: 'Öffnen' }));
     expect(screen.getByTestId('route')).toHaveTextContent('/einsaetze/1/auftraege?auftrag=12');
     await waitFor(() => expect(s.quittiert).toEqual([1901]));
@@ -736,7 +736,7 @@ describe('Stumm auf diesem Gerät (LLH-1421)', () => {
     // Nur die Meldung steht im Band; der Auftrag zählt, ist aber leise.
     expect(screen.queryByText('Neuer Auftrag')).not.toBeInTheDocument();
     expect(screen.queryByText(/neue Eingänge/)).not.toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('nur stumme Eingänge: kein Band, kein Ton', async () => {

@@ -85,7 +85,7 @@ object Alarme {
     const val COMING_IN = "coming_in"
     const val NOT_COMING = "not_coming"
 
-    /** Erlaubte Minuten bei „Komme in …“ (`MINUTEN` in crates/lifeline-fachmodule/src/helfer/alarm.rs). */
+    /** Erlaubte Minuten bei „Komme in …“ (`MINUTEN` in crates/lifeline-fuehrung/src/helfer/alarm.rs). */
     val MINUTEN = listOf(5, 10, 15, 30)
 
     /** Erinnerung an einen offenen Alarm ohne Antwort nach 120 und 300 s (nur Android, Fälle `erinnerung`). */

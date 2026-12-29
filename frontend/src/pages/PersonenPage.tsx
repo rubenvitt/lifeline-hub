@@ -23,7 +23,7 @@ import {
   unfallhilfsstellenListePfad,
 } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfBeantragen, darfImEinsatzSchreiben, hatRecht } from '../einsatz/schreibrecht';
 import { useAuth } from '../auth/AuthContext';
@@ -1066,17 +1066,17 @@ export default function PersonenPage() {
   const gefundene = gefundenePersonen(alle);
 
   /**
-   * Listenzustand — an der Stelle der Liste entschieden, nie als Frühausstieg. Ohne Zeilen im
-   * Zwischenspeicher tritt der Fehler an die Stelle der Sicht — sonst behaupteten die Leertexte
-   * eine leere Menge. Mit Zeilen bleiben sie stehen und bekommen ein Banner.
+   * Listenzustand — an der Stelle der Liste entschieden, nie als Frühausstieg. Ohne Stand
+   * (`isNichtGeladen`) tritt der Fehler an die Stelle der Sicht — sonst behaupteten die Leertexte
+   * eine leere Menge. Mit Stand bleiben die Zeilen stehen und bekommen ein Banner, auch wenn der
+   * Stand „keine“ ist (LLH-2674). `alle.length` zählt die eben erfassten mit.
    *
    * Der Ladezweig liegt am Primitiv (`ladend`), nicht an der Seite.
    */
   // Ohne Netz angehalten und ohne Stand ist die Liste nicht geladen, nicht leer (LLH-2376): Karte,
   // Board, Liste und Seitenleiste zeigten sonst „Keine Personen in dieser Sicht“ und Nullen.
-  const listeGescheitert =
-    (personenQuery.isError || angehaltenOhneStand(personenQuery)) && alle.length === 0;
-  const standVeraltet = personenQuery.isError && alle.length > 0;
+  const listeGescheitert = isNichtGeladen(personenQuery) && alle.length === 0;
+  const standVeraltet = personenQuery.isError && !listeGescheitert;
   const zeilen = filterPersonen(alle, sicht, lueckeGeschlossen);
   /** Abgeschlossene der Statusmenge — die Zahl am Schalter „Abgeschlossene zeigen“ (LLH-1332). */
   const abgeschlosseneZahl = filterPersonen(alle, {

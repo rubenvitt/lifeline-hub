@@ -5,16 +5,17 @@ status: akzeptiert
 datum: 2026-12-04
 gilt_fuer:
   - crates/lifeline-fachmodule/src/helfer/review_zugang.rs
+  - crates/lifeline-fuehrung/src/helfer/bestaetigung.rs
   - crates/lifeline-fachmodule/src/helfer/bestaetigung.rs
-  - crates/lifeline-fachmodule/src/helfer/einladung.rs
+  - crates/lifeline-fuehrung/src/helfer/einladung.rs
   - src/routes/helfer.rs
   - crates/lifeline-fachmodule/src/einsatz/mod.rs
   - crates/lifeline-fachmodule/src/einsatz/archiv.rs
   - crates/lifeline-einsatz/src/einsatz/repo.rs
   - crates/lifeline-fachmodule/src/config.rs
   - src/main.rs
-  - crates/lifeline-fachmodule/src/instanz/spiegel/**
-  - crates/lifeline-fachmodule/src/instanz/fuehrung/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/**
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs
   - migrations/0426_helfer_review_zugang.sql
   - scripts/ios/appstore-vorbereiten.mjs
   - ios/Helfer/Store/**
@@ -46,8 +47,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verbiete 'review_zugang (=|<>) ?[0-9?]' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/helfer/review_zugang.rs' ':(exclude)crates/lifeline-fachmodule/src/helfer/einladung.rs'
-verbiete 'review_zugang = ' 'crates/lifeline-fachmodule/src/helfer/einladung.rs'
+verbiete 'review_zugang (=|<>) ?[0-9?]' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/helfer/review_zugang.rs' ':(exclude)crates/lifeline-fuehrung/src/helfer/einladung.rs'
+verbiete 'review_zugang = ' 'crates/lifeline-fuehrung/src/helfer/einladung.rs'
 verbiete '(^|[^:])bestaetigung::bestaetigen\(|helfer::bestaetigung::bestaetigen\(' 'src/**/*.rs' ':(exclude)src/routes/helfer.rs' ':(exclude)crates/lifeline-fachmodule/src/helfer/review_zugang.rs'
 verbiete 'FROM demo_import d WHERE d\.einsatz_id = e\.id' 'src/**/*.rs' ':(exclude)crates/lifeline-fachmodule/src/einsatz/mod.rs'
 verlange 'review_zugang::nach_einloesen' 'src/routes/helfer.rs'

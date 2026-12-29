@@ -3,7 +3,7 @@ package dev.rubeen.lifeline.helferkern
 /**
  * Profil der Kraft (Spec Helfer-App eigenes Handy, „Begriffe“ und „Ablauf: eigenes Handy“,
  * Schritt 3): liegt nur auf dem Handy und geht mit jeder Anmeldung an die Einsatzleitung.
- * [pruefe] prüft wie der Server (`check_profil` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`; gemeinsame Fälle
+ * [pruefe] prüft wie der Server (`check_profil` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`; gemeinsame Fälle
  * `src-tauri/faelle/helfer-profil.json`).
  */
 data class Profil(val name: String, val qualifikationen: List<String> = emptyList(), val telefon: String? = null) {
@@ -78,7 +78,7 @@ enum class Profilfeld(val wire: String) {
     TELEFON("phone"),
 }
 
-/** Grenzen wie der Server (`crates/lifeline-fachmodule/src/helfer/anmeldung.rs`); Längen in Unicode-Zeichen. */
+/** Grenzen wie der Server (`crates/lifeline-fuehrung/src/helfer/anmeldung.rs`); Längen in Unicode-Zeichen. */
 object Profilgrenzen {
     const val NAME_MAX = 60
     const val QUALIFIKATIONEN_MAX = 10
@@ -137,7 +137,7 @@ internal fun isUnzulaessig(zeichen: Int): Boolean {
     return UNZULAESSIG.any { zeichen in it }
 }
 
-/** Die Bereiche aus `is_unzulaessig` in `crates/lifeline-fachmodule/src/helfer/anmeldung.rs`, in derselben Reihenfolge. */
+/** Die Bereiche aus `is_unzulaessig` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`, in derselben Reihenfolge. */
 private val UNZULAESSIG: List<IntRange> = listOf(
     // Formatzeichen (Cf)
     0x00AD..0x00AD,

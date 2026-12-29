@@ -390,6 +390,30 @@ fn abgerufen_at(jetzt: DateTime<Utc>, alter_s: i64) -> String {
     (jetzt - chrono::Duration::seconds(alter_s.max(0))).to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
+/// Eine Antwort ohne Abruf: alle drei Teile im selben Zustand, ohne Stand.
+fn ohne_abruf(zustand: WetterTeilZustand) -> WetterAnzeige {
+    WetterAnzeige {
+        ort: None,
+        ort_seit: None,
+        warnungen: WetterWarnungen {
+            zustand,
+            abgerufen_at: None,
+            daten: None,
+            abgelaufen: Vec::new(),
+        },
+        vorhersage: WetterVorhersageTeil {
+            zustand,
+            abgerufen_at: None,
+            daten: None,
+        },
+        aktuell: WetterAktuellTeil {
+            zustand,
+            abgerufen_at: None,
+            daten: None,
+        },
+    }
+}
+
 /// Die ganze Antwort des Wetter-Endpunkts. `ort` ist der Einsatzort (lat, lon); ohne ihn
 /// sind alle drei Teile `kein_ort`, und es gibt keinen Abruf. `org_id` ist die Organisation des
 /// Einsatzes (nur im Cache-Schlüssel). Die Teile laufen parallel.
@@ -403,28 +427,13 @@ pub async fn anzeige(
     ort: Option<(f64, f64)>,
     jetzt: DateTime<Utc>,
 ) -> (WetterAnzeige, Option<Warnstand>) {
+    // LLH-2680: Ohne Internet fragt der Server nie, auch keinen alten Cache-Stand, und das gilt
+    // vor „kein Ort“: Auch mit Einsatzort käme nichts.
+    if fe.ohne_internet {
+        return (ohne_abruf(WetterTeilZustand::Abgeschaltet), None);
+    }
     let Some((lat, lon)) = ort.filter(|(lat, lon)| lat.is_finite() && lon.is_finite()) else {
-        let anzeige = WetterAnzeige {
-            ort: None,
-            ort_seit: None,
-            warnungen: WetterWarnungen {
-                zustand: WetterTeilZustand::KeinOrt,
-                abgerufen_at: None,
-                daten: None,
-                abgelaufen: Vec::new(),
-            },
-            vorhersage: WetterVorhersageTeil {
-                zustand: WetterTeilZustand::KeinOrt,
-                abgerufen_at: None,
-                daten: None,
-            },
-            aktuell: WetterAktuellTeil {
-                zustand: WetterTeilZustand::KeinOrt,
-                abgerufen_at: None,
-                daten: None,
-            },
-        };
-        return (anzeige, None);
+        return (ohne_abruf(WetterTeilZustand::KeinOrt), None);
     };
     let ort = GerundeterOrt::neu(org_id, lat, lon);
     let (warn, vorh, akt) = tokio::join!(
@@ -751,6 +760,36 @@ mod tests {
         assert_eq!(stunden.len(), 3, "die zwei vergangenen Stunden fallen weg");
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(anzahl(&zaehler), 0, "frisch: kein Abruf");
+    }
+
+    /// Ohne Internet (LLH-2680): kein Abruf, auch kein Cache-Stand, alle Teile `abgeschaltet`,
+    /// auch ohne Einsatzort.
+    #[tokio::test]
+    async fn ohne_internet_kein_abruf_und_kein_cache() {
+        let pool = crate::db::test_pool().await;
+        let jetzt = Utc::now();
+        cache::setze_wert(
+            &pool,
+            &schluessel_warnungen(&ort()),
+            &warnlage_mit(vec![warnung("STURMBÖEN", WetterWarnstufe::Maessig, None)]),
+        )
+        .await;
+        let (basis, zaehler) = quelle_404().await;
+        let fe = FachebenenState::neu()
+            .mit_wetter_basis_url(&basis)
+            .ohne_internet();
+
+        for ort in [Some((LAT, LON)), None] {
+            let (a, warnstand) = anzeige(&fe, &pool, ORG, ort, jetzt).await;
+            assert!(warnstand.is_none());
+            assert!(a.ort.is_none());
+            for zustand in [a.warnungen.zustand, a.vorhersage.zustand, a.aktuell.zustand] {
+                assert_eq!(zustand, WetterTeilZustand::Abgeschaltet);
+            }
+            assert!(a.warnungen.daten.is_none(), "der alte Stand zählt nicht");
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(anzahl(&zaehler), 0);
     }
 
     #[tokio::test]

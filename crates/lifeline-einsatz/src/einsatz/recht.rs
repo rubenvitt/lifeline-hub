@@ -16,8 +16,9 @@ use crate::wire_enum::wire_enum;
 
 /// Stand des Katalogs; steigt, wenn ein Recht dazukommt (Grundlage der Nachpflege in Rollen).
 /// Stand 2: `module:<m>:read` (LLH-2526). Stand 3: `module:dokumente:record` (LLH-2292).
+/// Stand 4: `incident:exercise` „Übung leiten“ (LLH-2715).
 /// Wer ihn hebt, trägt die neuen Rechte in [`NEUE_RECHTE`] ein (LLH-2528).
-pub const KATALOG_STAND: i64 = 3;
+pub const KATALOG_STAND: i64 = 4;
 
 /// Rechte, die nach Stand 1 in den Katalog kamen (LLH-2528): `(Stand, Schlüsselmuster)`. Ein `*`
 /// im Muster steht für genau ein Segment zwischen `:` (etwa `module:*:read` für jedes Modul).
@@ -25,7 +26,11 @@ pub const KATALOG_STAND: i64 = 3;
 /// neuen Rechte (`new_permissions`), und die Seite markiert sie. Der Wächter
 /// `tests::katalog_waechst_nur_mit_stand` hält die Schlüssel von Stand 1 fest: ein neuer
 /// Schlüssel ohne Eintrag hier bricht ihn.
-pub const NEUE_RECHTE: &[(i64, &str)] = &[(2, "module:*:read"), (3, "module:dokumente:record")];
+pub const NEUE_RECHTE: &[(i64, &str)] = &[
+    (2, "module:*:read"),
+    (3, "module:dokumente:record"),
+    (4, "incident:exercise"),
+];
 
 /// Module, in denen es neben `write` auch die Stufe `record` gibt. `dokumente` seit Stand 3
 /// (LLH-2292): erfassen heißt dort, Dateien in den Dokumenten-Eingang zu legen.
@@ -48,6 +53,9 @@ wire_enum! {
         Privacy => "incident:privacy",
         Leadership => "incident:leadership",
         Command => "incident:command",
+        /// Übung leiten (LLH-2715, ADR-0205): Übung vorbereiten, starten, anhalten, springen,
+        /// beenden. Nur in Einsätzen der Art Übung wirksam (`uebung::check_uebungseinsatz`).
+        Exercise => "incident:exercise",
     }
 }
 
@@ -85,6 +93,8 @@ recht_marker! {
     EinsatzAbschliessen => Close;
     /// Personendaten-Abgleich und Protokolle (`incident:privacy`).
     Datenschutz => Privacy;
+    /// Übung vorbereiten, starten, anhalten, springen, beenden (`incident:exercise`, LLH-2715).
+    UebungLeiten => Exercise;
 }
 
 /// Ein einzelnes Recht. Modulschlüssel zeigen in [`MODUL_KEYS`].
@@ -398,6 +408,7 @@ pub fn katalog() -> Vec<RechteGruppe> {
         ),
         gruppe("closing_privacy", &[Close, Retention, ArchiveRead, Privacy]),
         gruppe("leadership", &[Leadership, Command]),
+        gruppe("exercise", &[Exercise]),
     ]
 }
 
@@ -423,7 +434,7 @@ mod tests {
     fn mitgelieferte_rollen_entsprechen_der_tabelle() {
         // Einsatzleitung: alles.
         let el = mitgeliefert(EinsatzRolle::Einsatzleitung);
-        assert_eq!(zaehle(&el), (32, 32, 4, 12));
+        assert_eq!(zaehle(&el), (32, 32, 4, 13));
 
         // Führungspersonal: alle Modul-write (+ record), Bearbeiten, Führung.
         let fp = mitgeliefert(EinsatzRolle::Fuehrungspersonal);
@@ -694,9 +705,10 @@ mod tests {
             .into_iter()
             .map(|m| Recht::ModulLesen(m).key())
             .collect();
-        // Ab Stand 3 kommt das Erfassen in den Dokumenten dazu (LLH-2292), in Katalogfolge.
+        // Ab Stand 3 kommt das Erfassen in den Dokumenten dazu (LLH-2292), ab Stand 4 „Übung
+        // leiten“ (LLH-2715), in Katalogfolge.
         let mut seit_1: Vec<String> = neu_seit(1);
-        seit_1.retain(|k| k != "module:dokumente:record");
+        seit_1.retain(|k| k != "module:dokumente:record" && k != "incident:exercise");
         assert_eq!(seit_1, lesen);
         assert!(neu_seit(1).contains(&"module:dokumente:record".to_string()));
     }
@@ -704,7 +716,25 @@ mod tests {
     #[test]
     fn stand_3_bringt_erfassen_in_den_dokumenten() {
         // LLH-2292: Dateien in den Dokumenten-Eingang legen.
-        assert_eq!(neu_seit(2), ["module:dokumente:record"]);
+        assert_eq!(
+            neu_seit(2),
+            ["module:dokumente:record", "incident:exercise"]
+        );
+    }
+
+    #[test]
+    fn stand_4_bringt_uebung_leiten() {
+        // LLH-2715: Eine Rolle auf Stand 3 sieht nur „Übung leiten“ als neu.
+        assert_eq!(neu_seit(3), ["incident:exercise"]);
+        let uebung = Recht::Einsatz(EinsatzRecht::Exercise);
+        assert!(mitgeliefert(EinsatzRolle::Einsatzleitung).hat(&uebung));
+        for rolle in [
+            EinsatzRolle::Fuehrungspersonal,
+            EinsatzRolle::Mitarbeit,
+            EinsatzRolle::Beobachter,
+        ] {
+            assert!(!mitgeliefert(rolle).hat(&uebung), "{rolle:?}");
+        }
     }
 
     #[test]
@@ -712,7 +742,13 @@ mod tests {
         let gruppen = katalog();
         assert_eq!(
             gruppen.iter().map(|g| g.key).collect::<Vec<_>>(),
-            ["module", "incident_admin", "closing_privacy", "leadership"]
+            [
+                "module",
+                "incident_admin",
+                "closing_privacy",
+                "leadership",
+                "exercise"
+            ]
         );
         let mut alle: Vec<String> = gruppen
             .iter()

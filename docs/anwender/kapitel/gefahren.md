@@ -94,7 +94,7 @@ selbst entstehen auf der Lagekarte; bewertet und benannt werden sie hier.
   die Schutzobjekte Menschen, Tiere, Umwelt, Sachwerte und Einsatzkräfte („Mensch“, „Tier“,
   „Umwelt“, „Sache“, „Kraft“). In derselben Folge stehen die Gefahren im Lagebild, in der
   Vorschau der Sprungpalette und in der Gefahrenauswahl eines Schadens.
-- Jede Zeile ist so hoch wie eine Schaltfläche der eingestellten Bediendichte. Am Arbeitsplatz
+- Jede Zeile ist so hoch wie eine Schaltfläche der eingestellten Hand. Am Arbeitsplatz
   im Führungsfahrzeug (kompakt) steht die ganze Matrix ohne Bildlauf auf dem Schirm.
 - Jede Zelle zeigt „–“ (keine), bis eine andere Stufe gesetzt ist. Eine Zelle, die nie gewählt
   wurde, und eine Zelle auf „– · Keine“ sagen dasselbe.

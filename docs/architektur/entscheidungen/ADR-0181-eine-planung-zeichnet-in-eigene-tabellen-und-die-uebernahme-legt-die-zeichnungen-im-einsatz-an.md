@@ -5,10 +5,10 @@ status: akzeptiert
 datum: 2026-12-12
 gilt_fuer:
   - migrations/0461_planung_zeichnung.sql
-  - crates/lifeline-fachmodule/src/planung/karte.rs
+  - crates/lifeline-fuehrung/src/planung/karte.rs
   - src/routes/planung_karte.rs
-  - crates/lifeline-fachmodule/src/planung/uebernahme.rs
-  - crates/lifeline-fachmodule/src/planung/kopie.rs
+  - crates/lifeline-fuehrung/src/planung/uebernahme.rs
+  - crates/lifeline-fuehrung/src/planung/kopie.rs
   - frontend/src/pages/lagekarte/zeichnungsAblage.ts
   - frontend/src/karte/**
 herleitung:
@@ -43,11 +43,11 @@ Einsatz“ (Karte einer Planung); hier nur die Entscheidung:
 ```sh
 verlange "CHECK \(typ IN \('absperrbereich','absperrgrenze','sperrgebiet','freie_skizze'\)\)" 'migrations/0461_planung_zeichnung.sql'
 verlange 'REFERENCES planung\(id\) ON DELETE CASCADE' 'migrations/0461_planung_zeichnung.sql'
-verlange 'pub fn typ_in_planung' 'crates/lifeline-fachmodule/src/planung/karte.rs'
-verlange 'schreibbar_tx' 'crates/lifeline-fachmodule/src/planung/karte.rs'
+verlange 'pub fn typ_in_planung' 'crates/lifeline-fuehrung/src/planung/karte.rs'
+verlange 'schreibbar_tx' 'crates/lifeline-fuehrung/src/planung/karte.rs'
 verlange 'PlanungsZugriff' 'src/routes/planung_karte.rs'
-verlange 'karte::paket_tx' 'crates/lifeline-fachmodule/src/planung/uebernahme.rs'
-verlange 'karte::kopieren_tx' 'crates/lifeline-fachmodule/src/planung/kopie.rs'
+verlange 'karte::paket_tx' 'crates/lifeline-fuehrung/src/planung/uebernahme.rs'
+verlange 'karte::kopieren_tx' 'crates/lifeline-fuehrung/src/planung/kopie.rs'
 verlange 'export function planungAblage' 'frontend/src/pages/lagekarte/zeichnungsAblage.ts'
 verbiete '/api/incidents' 'frontend/src/karte/KartePage.tsx' 'frontend/src/karte/KartenZeichnen.tsx' 'frontend/src/karte/PlanungKartePage.tsx'
 ```

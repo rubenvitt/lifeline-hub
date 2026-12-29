@@ -145,14 +145,25 @@
   font-weight: 600;
 }
 
+/* In der Zeile stehen die Felder einzeln in ihrer Reihe. */
+.ll-schreibfelder {
+  display: contents;
+}
+
 /* Als Blatt: Etikett über dem Feld, der Hinweis unter dem Text. */
-.ll-schreibblatt {
+.ll-schreibblatt,
+.ll-schreibblatt > .ll-schreibfelder {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ll-a);
 }
 
-.ll-schreibblatt > .ll-schreibfeld {
+.ll-schreibblatt > .ll-schreibfelder {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.ll-schreibblatt .ll-schreibfeld {
   flex: 1 1 8em;
   min-width: 0;
   flex-direction: column;
@@ -178,6 +189,75 @@
   .ll-schreibblatt textarea.ll-feld-eingabe {
     height: var(--ll-ziel);
     min-height: var(--ll-ziel);
+  }
+}
+
+/* Flaches Fenster (200 % Zoom, Handy quer): Das Blatt reicht vom Kopf bis an den Rand (`Blatt.css`)
+   und deckt die Bereiche (`Rahmen.css`). Die Sendetaste steht neben „Schließen“ im Kopf (`isFlach`), und der Text
+   füllt, was unter Zeit, Art und Von bleibt. Die Schwelle ist die von `istNiedrigerAls(500)`. */
+@media (max-height: 499.98px) {
+  .ll-blatt-fuss .ll-akte-kopf {
+    align-items: center;
+  }
+
+  .ll-blatt-fuss .ll-akte-name {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ll-a);
+  }
+
+  /* Neben „Schließen“, das in der Ecke bleibt. Der Platz der Taste selbst hat keinen Kasten. */
+  .ll-blatt-fuss .ll-akte-name > .ll-taste-platz > .ll-taste,
+  .ll-blatt-fuss .ll-akte-name > .ll-taste-platz[data-zustand='gesperrt'] {
+    margin-inline-start: auto;
+  }
+
+  .ll-blatt-fuss .ll-akte-inhalt {
+    align-content: stretch;
+    padding-block: var(--ll-a);
+  }
+
+  .ll-schreibblatt {
+    flex-flow: column nowrap;
+    min-height: 0;
+  }
+
+  /* Zeit, Art, Von und An teilen sich eine Reihe: Jede zweite kostete den Text eine Zeile. */
+  .ll-schreibblatt > .ll-schreibfelder {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .ll-schreibblatt > .ll-schreibfeld-text,
+  .ll-schreibblatt .ll-schreibfeld-platz,
+  .ll-schreibblatt .ll-schreibfeld-stapel {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ll-schreibblatt textarea.ll-feld-eingabe {
+    flex: 1 1 0;
+    height: auto;
+    resize: none;
+  }
+
+  /* Mit Handschuh stehen die Namen links neben den Feldern: Darüber kosteten sie eine Zeile Text. */
+  .ll-blatt-fuss[data-hand='handschuh'] .ll-schreibblatt .ll-schreibfeld {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4em;
+  }
+
+  .ll-blatt-fuss[data-hand='handschuh'] .ll-schreibblatt > .ll-schreibfeld-text {
+    align-items: stretch;
+  }
+
+  .ll-blatt-fuss[data-hand='handschuh'] .ll-schreibfeld-text > label {
+    padding-block-start: calc((var(--ll-ziel) - 1.3em) / 2);
   }
 }
 
@@ -290,4 +370,11 @@
   .ll-rahmen-unten > .ll-eintragen-leiste > span:last-child {
     display: none;
   }
+}
+
+/* Ein abgelehnter oder wartender Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
+.ll-schreibzeile-verweis {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ll-a);
 }

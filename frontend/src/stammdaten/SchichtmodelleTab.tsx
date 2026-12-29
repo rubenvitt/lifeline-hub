@@ -3,7 +3,7 @@ import { App, Button, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { listeEinsatzVorlagen } from '../api/einsatzVorlagen';
 import { globalKeys } from '../api/queryKeys';
 import {
@@ -281,7 +281,7 @@ function SchichtmodelleInhalt() {
       }
     >
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {modelleQuery.isError || angehaltenOhneStand(modelleQuery) ? (
+      {isNichtGeladen(modelleQuery) ? (
         <SeitenFehler
           text="Schichtmodelle konnten nicht geladen werden"
           ursache={modelleQuery.error}

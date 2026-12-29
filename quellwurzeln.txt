@@ -6,4 +6,5 @@
 src
 crates/lifeline-kern/src
 crates/lifeline-einsatz/src
+crates/lifeline-fuehrung/src
 crates/lifeline-fachmodule/src

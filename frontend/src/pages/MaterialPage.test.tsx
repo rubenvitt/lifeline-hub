@@ -982,6 +982,24 @@ describe('MaterialPage · Datenzustände', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('zeigt eine vorgehaltene leere Dispositionsliste nach einem Verbindungsfehler als Leertext mit Stand (LLH-2674)', async () => {
+    const { client } = zeige();
+    await screen.findByText('Noch kein Material im Einsatz');
+
+    // Ohne Netz scheitert jeder Abruf; eine einzige Antwort höbe „offline“ wieder auf.
+    server.use(http.all('/api/*', () => HttpResponse.error()));
+    await client.refetchQueries({ queryKey: einsatzKeys.material(1) });
+
+    await waitFor(() =>
+      expect(screen.getAllByText(/Aktualisierung fehlgeschlagen/).length).toBeGreaterThan(0),
+    );
+    expect(screen.getByText('Noch kein Material im Einsatz')).toBeInTheDocument();
+    expect(screen.getByText(/^Stand \d{4}.*· offline$/)).toBeInTheDocument();
+    expect(
+      screen.queryByText('Disponiertes Material konnte nicht geladen werden'),
+    ).not.toBeInTheDocument();
+  });
+
   it('gescheiterter Stamm-Pool: das Auswahlfeld nennt den Ausfall statt „Kein Material im Dienst"', async () => {
     zeige(http.get('/api/material', () => new HttpResponse(null, { status: 500 })));
     await screen.findByText('Noch kein Material im Einsatz');

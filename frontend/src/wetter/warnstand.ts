@@ -1,8 +1,12 @@
 import type { WetterAnzeige } from '../api/types';
 import { unwetterLage } from './unwetter';
 
-/** Weiß dieses Gerät, ob am Einsatzort ein Unwetter gilt? Nur `bekannt` heißt ja. */
-export type Warnstand = 'laedt' | 'unbekannt' | 'bekannt';
+/**
+ * Weiß dieses Gerät, ob am Einsatzort ein Unwetter gilt? Nur `bekannt` heißt ja. `abgeschaltet`:
+ * Der Server läuft ohne Internet (LLH-2680) und bekommt keine Warnungen. Das ist keine Störung,
+ * gesagt wird es trotzdem.
+ */
+export type Warnstand = 'laedt' | 'unbekannt' | 'bekannt' | 'abgeschaltet';
 
 export interface WarnstandLage {
   /** Ohne Freigaben fragt niemand nach dem Wetter; `gescheitert` heißt: Sie sind nicht abrufbar. */
@@ -31,5 +35,6 @@ export function readWarnstand(
   if (!teil) return 'laedt';
   // Ohne Einsatzort gibt es auch keine.
   if (teil.zustand === 'kein_ort') return 'bekannt';
+  if (teil.zustand === 'abgeschaltet') return 'abgeschaltet';
   return unwetterLage(teil, jetzt) ? 'bekannt' : 'unbekannt';
 }

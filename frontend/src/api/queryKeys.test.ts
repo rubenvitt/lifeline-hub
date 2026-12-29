@@ -277,6 +277,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       // LLH-1570: Programmpunkte der Veranstaltung und der Lagemonitor, der die nächsten zeigt.
       'einsatz-programmpunkte',
       'einsatz-lagemonitor',
+      // LLH-2716: Drehbuch und Besetzung der Übung.
+      'einsatz-uebung',
       // LLH-1492: die eigenen Anträge am Spiegel, ihre Zähler stehen im Kopf.
       'einsatz-antraege',
       // LLH-1646: nicht übernommene Erfassungen, ihr Zähler steht im Kopf.
@@ -953,6 +955,8 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
         'etb-bausteine',
         // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579).
         'zeichen-begriffe',
+        // Drehbücher des Trainingsmodus (LLH-2716).
+        'drehbuecher',
         'stichwort-vorschlaege',
         // Einsatz-Vorlagen (LLH-1375).
         'einsatz-vorlagen',

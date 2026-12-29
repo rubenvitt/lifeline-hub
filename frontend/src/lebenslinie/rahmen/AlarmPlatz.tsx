@@ -9,6 +9,7 @@ import {
   markVerlaufGelesen,
   useBenachrichtigungVerlauf,
 } from '../../alarm/useBenachrichtigungVerlauf';
+import { useMeldeImArbeitsplatz } from '../../alarm/arbeitsplatzAlarm';
 import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
 import { useHinweisText } from '../../alarm/useHinweisText';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -45,6 +46,7 @@ import {
   AlarmSeit,
   AlarmText,
   BEARBEITER_UNBEKANNT,
+  UNWETTER_ABGESCHALTET,
   WARNSTAND_UNBEKANNT,
   WerWann,
 } from './AlarmSatz';
@@ -213,7 +215,7 @@ function gruppenZusatz(alarme: readonly Alarm[]): string {
 }
 
 function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
-  const { offen, zahl, zustand, standUm, reload } = useAlarmeImRahmen();
+  const { offen, zahl, zustand, standUm, isUnwetterAbgeschaltet, reload } = useAlarmeImRahmen();
   const isOhneNetz = useOhneVerbindung();
   const { zeitKurz } = useAnzeigeKonventionen();
   const alarme = useFesteReihe(offen);
@@ -296,6 +298,12 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
       )}
       {zahl > alarme.length && (
         <p className="ll-alarme-neben">{zahl - alarme.length} weitere stehen hier nicht.</p>
+      )}
+      {/* Ohne Internet (LLH-2680): kein Zeichen an der Zahl, aber das Blatt sagt es. */}
+      {isUnwetterAbgeschaltet && (
+        <p className="ll-alarme-neben" data-lfh="unwetter-abgeschaltet">
+          {UNWETTER_ABGESCHALTET}
+        </p>
       )}
     </section>
   );
@@ -474,6 +482,7 @@ function useEingaenge(einsatzId: number) {
   const { benutzer } = useAuth();
   const verlauf = useBenachrichtigungVerlauf(einsatzId);
   const quittiere = useQuittiereNachNutzer(einsatzId);
+  const melde = useMeldeImArbeitsplatz();
   const [laeuft, setLaeuft] = useState(false);
   const [hasFehler, setHasFehler] = useState(false);
   const vorgemerkt =
@@ -499,10 +508,9 @@ function useEingaenge(einsatzId: number) {
     setHasFehler(false);
     // Der Server meldet damit nur den jüngsten Eingang, und einen schon gelesenen meldet er nicht mehr.
     // „Aufgenommen in …“ geht deshalb einzeln voraus: Die Alarmzone anderer Fenster behielte es sonst.
+    const org = neu.filter((n) => istOrgArt(n.art));
     Promise.allSettled(
-      neu
-        .filter((n) => istOrgArt(n.art))
-        .map((n) => saveBenachrichtigungQuittiertOfflineCapable(benutzer.id, einsatzId, n.id)),
+      org.map((n) => saveBenachrichtigungQuittiertOfflineCapable(benutzer.id, einsatzId, n.id)),
     )
       .then((einzelne) => {
         // Danach gälte auch der abgelehnte als gelesen, und niemand könnte es noch einmal versuchen.
@@ -512,6 +520,12 @@ function useEingaenge(einsatzId: number) {
       })
       .then(
         (zustand) => {
+          // Gespeichert oder vorgemerkt: die anderen Fenster sofort (LLH-2728).
+          melde.gesehen(
+            einsatzId,
+            org.map((n) => n.id),
+          );
+          melde.gelesen(einsatzId, bis);
           if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey });
           replaceDaten<BenachrichtigungVerlauf>(qc, queryKey, (alt) =>
             markVerlaufGelesen(alt, bis),

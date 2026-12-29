@@ -153,6 +153,28 @@ baut es neu, wenn es schon geschlossen war. Zeigen mehrere Fenster denselben Ein
 eine Benachrichtigung für sich; als Mitteilung des Systems erscheint dieselbe Meldung (gleicher
 Titel und Text) innerhalb von 3 Sekunden nur einmal.
 
+### Fenster und Schirme merken (LLH-2731)
+
+Die App merkt sich je Fenster Schirm, Lage, Größe, „maximiert“, Vollbild und die zuletzt offene
+Seite und stellt beim nächsten Start alle wieder her, jedes auf seinem Schirm und seiner Seite.
+Gemerkt wird nur der Pfad der Seite, nie der Suchteil (`?q=…`). Gespeichert alle 10 Sekunden,
+beim Schließen eines Fensters und beim Beenden in `fenster.json` neben `verbindung.json`.
+
+- **Ein Fenster schließen** heißt: beim nächsten Start nicht wieder. Das letzte Fenster, mit dem
+  die App endet, und alle Fenster beim Beenden über das Menü kommen wieder.
+- **Fehlt ein Schirm beim Start** (Laptop allein, Fernseher aus), öffnet das erste Fenster
+  trotzdem, die anderen und die Wand nicht. Das Menü nennt sie dann unter **„Fehlende Fenster
+  öffnen: …“** und öffnet sie auf Wunsch, auf ihrem Schirm, wenn er inzwischen da ist, sonst
+  versetzt zum vorderen Fenster. Einen Schirm erkennt die App an seinem Namen (bei zwei gleichen
+  Modellen zusätzlich an seiner Lage); ohne Namen nur an Lage und Auflösung.
+- **„Wand öffnen“** (Menü „Fenster“, Windows: „Lifeline Hub“) öffnet die Wand des Einsatzes, in
+  dem das vordere Fenster steht, oder holt die offene nach vorn. Eine neue Wand kommt auf einen
+  Schirm, auf dem noch kein Fenster der App steht (der Fernseher), dort maximiert; gibt es keinen,
+  versetzt wie jedes neue Fenster. Ebenso, wenn die Seite selbst „Wand öffnen“ anbietet. Es gibt
+  höchstens eine Wand.
+- Nach einem Serverwechsel beginnen die gemerkten Fenster auf der Startseite; eine Wand und
+  fehlende Fenster des alten Servers kommen nicht mit.
+
 ## Neue Fenster, fremde Links, Dateien (LFH-782)
 
 Ein Webview öffnet von sich aus weder Tabs noch fremde Seiten. Die App entscheidet deshalb

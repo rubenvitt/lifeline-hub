@@ -2,7 +2,7 @@
 titel: Einsatz auswählen und Oberfläche
 gruppen: [alle]
 reihenfolge: 50
-quellen: [frontend/src/einsatz/EinsatzRahmenWahl.tsx, frontend/src/lebenslinie/rahmen/, frontend/src/pages/BenutzerPage.tsx, crates/lifeline-einsatz/src/uebernahme/, frontend/src/huelle/faehigkeiten.ts, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx, frontend/src/einsatzvorschlag/EinsatzvorschlagAnsicht.tsx, frontend/src/einsatzvorschlag/einsatzvorschlagText.ts, src/routes/einsatzvorschlag.rs, crates/lifeline-einsatz/src/benachrichtigung/einsatzvorschlag.rs, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, crates/lifeline-einsatz/src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, crates/lifeline-fachmodule/src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, crates/lifeline-einsatz/src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, crates/lifeline-fachmodule/src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
+quellen: [frontend/src/einsatz/EinsatzRahmenWahl.tsx, frontend/src/lebenslinie/rahmen/, frontend/src/pages/BenutzerPage.tsx, crates/lifeline-einsatz/src/uebernahme/, frontend/src/huelle/faehigkeiten.ts, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx, frontend/src/einsatzvorschlag/EinsatzvorschlagAnsicht.tsx, frontend/src/einsatzvorschlag/einsatzvorschlagText.ts, src/routes/einsatzvorschlag.rs, crates/lifeline-einsatz/src/benachrichtigung/einsatzvorschlag.rs, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, crates/lifeline-einsatz/src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, crates/lifeline-fachmodule/src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, crates/lifeline-einsatz/src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, crates/lifeline-fuehrung/src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
 ---
 
 ## Überblick
@@ -13,8 +13,8 @@ Einsätze, in denen sie mitarbeitet. Im Einsatz gliedert sich die Oberfläche in
 daneben und die Seite des Moduls. Die **Sprungpalette** erreicht jedes Modul, jeden Einsatz und
 viele Datensätze über die Tastatur.
 
-Wie die App aussieht, stellt jedes Gerät selbst ein: Darstellung (hell oder dunkel),
-Bediendichte (kompakt, komfortabel, Handschuh) und Helligkeit. Das Kapitel richtet sich an alle,
+Wie die App aussieht, stellt jedes Gerät selbst ein, die **Umstände**: Licht (Tag oder Dämmerung),
+Hand (Maus, Finger, Handschuh) und Helligkeit. Das Kapitel richtet sich an alle,
 die Lifeline Hub bedienen.
 
 ## Abläufe
@@ -117,7 +117,7 @@ Zeile geht über „Verwerfen“ und die Rückfrage aus der Liste.
 
 Ist das Modul im anderen Einsatz nicht freigegeben (ausgeblendet durch die Vorlage oder für die
 eigene Rolle gesperrt), öffnet er ohne Hinweis sein Standardmodul. Der Einsatzwechsel in der
-Sprungpalette führt ebenso in dasselbe Modul, auch mit **Strg+↵** im neuen Tab. Die Ankunft
+Sprungpalette führt ebenso in dasselbe Modul, auch mit **Strg+↵** im anderen Fenster. Die Ankunft
 zählt nicht als Besuch: „Zuletzt besucht“ in der Palette bleibt dabei unverändert.
 
 ### Ein Modul öffnen
@@ -139,7 +139,8 @@ zählt nicht als Besuch: „Zuletzt besucht“ in der Palette bleibt dabei unver
 Ein Modul lässt sich auch in einem neuen Tab öffnen, etwa für einen zweiten Bildschirm: mit
 **Strg+Klick** (am Mac **⌘+Klick**) oder der mittleren Maustaste auf das Modul, oder über „In
 neuem Tab öffnen“ im Menü der rechten Maustaste. Eine Kategorie öffnet so ihr erstes Modul.
-Gesperrte Module öffnen sich auf keinem dieser Wege.
+Gesperrte Module öffnen sich auf keinem dieser Wege. Wie zwei Fenster derselben Anmeldung an
+zwei Bildschirmen zusammenarbeiten, steht im Kapitel [Mehrere Bildschirme](mehrere-bildschirme.md).
 
 Auf schmalen Schirmen (Tablet hochkant, Telefon) stehen Kategorien und Module hinter
 „Navigation öffnen“ links oben.
@@ -153,8 +154,8 @@ Auf schmalen Schirmen (Tablet hochkant, Telefon) stehen Kategorien und Module hi
    ![Sprungpalette mit der Eingabe „betr“, oben die Treffer „Betreuung“ und „Betroffene“, unten die Tastenhinweise](../bilder/einsatz-oberflaeche/sprungpalette.png)
 
 3. Mit den Pfeiltasten einen Treffer wählen und mit **↵** öffnen; **Strg+↵** (am Mac **⌘↵**)
-   öffnet ihn in einem neuen Tab. **→** am Ende der Eingabe zeigt eine Vorschau, **Esc**
-   schließt die Palette.
+   öffnet ihn im anderen Fenster derselben Anmeldung, gibt es keins, in einem neuen Fenster.
+   **→** am Ende der Eingabe zeigt eine Vorschau, **Esc** schließt die Palette.
 
 „Erinnerung anlegen“ in der Palette springt nicht, sondern öffnet „Neue Erinnerung“ über der
 Seite; daneben steht sein Kürzel **Strg+Shift+E** (am Mac **⌘⇧E**).
@@ -208,23 +209,27 @@ Module zugeklappt, zeigt der Rundgang auf die Kategorien und klappt nichts auf.
    darunter die Einträge des Menüs „⋮“, Unumkehrbares rot unter einem Strich. **Esc** schließt das
    Menü, ohne etwas auszulösen.
 
-### Darstellung, Bediendichte und Helligkeit einstellen
+### Licht, Hand und Helligkeit einstellen
+
+In der neuen Oberfläche stehen sie nur im Kopf unter „Umstände“ (siehe „Neue Oberfläche“). In der
+bisherigen Oberfläche und außerhalb eines Einsatzes:
 
 1. Oben rechts das „Benutzermenü“ öffnen (auf dem Handy im Einsatz: unten in der Navigation).
-   Unter „Anzeige“ stehen drei Leisten.
-2. In der Leiste „Darstellung“ „Hell“, „Dunkel“ oder „System“ wählen.
-3. In der Leiste „Bediendichte“ „Kompakt“, „Komfortabel“ oder „Handschuh“ wählen.
-4. In der Leiste „Helligkeit in %“ eine Stufe von „100“ bis „20“ wählen.
+   Unter „Umstände“ stehen drei Leisten.
+2. In der Leiste „Licht“ „Tag“, „Dämmerung“ oder „Gerät“ wählen.
+3. In der Leiste „Hand“ „Maus“, „Finger“ oder „Handschuh“ wählen.
+4. In der Leiste „Helligkeit“ eine Stufe von „100“ bis „20“ (in Prozent) wählen.
 
-   ![Benutzermenü mit der Gruppe „Anzeige“: drei Leisten für Darstellung, Bediendichte und Helligkeit, die gewählte Stufe jeweils hervorgehoben](../bilder/einsatz-oberflaeche/darstellung.png)
+   ![Benutzermenü mit der Gruppe „Umstände“: drei Leisten für Licht, Hand und Helligkeit, die gewählte Stufe jeweils hervorgehoben](../bilder/einsatz-oberflaeche/darstellung.png)
 
 Die gewählte Stufe ist in ihrer Leiste hervorgehoben. Jede Wahl gilt sofort, das Menü bleibt
 dabei offen; **Esc** oder ein Klick daneben schließt es. Mit der Tastatur führt **Tab** vom Menü
 in die Leisten und von Leiste zu Leiste, die **Pfeiltasten** wählen innerhalb einer Leiste.
-Dieselben drei Leisten stehen im Einsatz unter „Einstellungen“ im Reiter „Anzeige“ und im Profil
-im Bereich „Darstellung auf diesem Gerät“; dort gelten sie genauso nur für dieses Gerät und
-brauchen kein Recht, auch nicht im abgeschlossenen Einsatz. Außerdem stehen die Einstellungen in
-der Sprungpalette („Darstellung: …“, „Dichte: …“, „Helligkeit: …“).
+Dieselben drei Leisten stehen in der bisherigen Oberfläche im Einsatz unter „Einstellungen“ im
+Reiter „Umstände“ und im Profil im Bereich „Darstellung auf diesem Gerät“; dort gelten sie genauso
+nur für dieses Gerät und brauchen kein Recht, auch nicht im abgeschlossenen Einsatz. Außerdem
+stehen die Einstellungen in beiden Oberflächen in der Sprungpalette („Licht: …“, „Hand: …“,
+„Helligkeit: …“).
 
 Ist im Einsatz eine Warnung aktiv, lässt sich die Anzeige nicht unter eine Untergrenze dimmen: die
 Leiste nennt sie („mindestens 80 % (Warnung aktiv)“), die dunkleren Stufen sind gesperrt, und eine Wahl
@@ -260,7 +265,11 @@ Für System-Admins, je Person:
    Schreibrecht im Modul der Sache. Dauert es länger, unter „Noch dran“ „15 min“, „30 min“ oder
    „60 min“ wählen; „Abgeben“ macht den Alarm wieder frei.
 6. Unten in der Schreibzeile „Von“ und „Text“ ausfüllen und „Eintragen“ wählen: Der Eintrag steht im
-   Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder.
+   Einsatztagebuch, ohne die Seite zu verlassen. Am Handy öffnet „Eintragen“ die Felder. Gleich
+   nach Enter ist die Zeile frei für den nächsten Eintrag, auch wenn der Server noch nicht
+   geantwortet hat; dauert es länger, steht „Wird gespeichert“. Wird ein Eintrag abgelehnt, während
+   schon der nächste dasteht, bleibt der neue Text, und daneben steht „Vorheriger Eintrag nicht
+   eingetragen“ mit dem Grund; „Zeigen“ holt ihn, „Begonnener Eintrag wartet“ führt zurück.
 
 ### Eine Zeit eintragen
 
@@ -445,8 +454,8 @@ Von links nach rechts:
   (siehe „Zeitangaben“).
 - **Hilfe zu dieser Seite** (Fragezeichen) öffnet die Seitenleiste mit dem Kapitel zur Seite
   (siehe „Hilfe zur Seite öffnen“).
-- **Benutzermenü** mit Name, Funktion im Einsatz, Profil, der Anzeige des Geräts (Darstellung,
-  Bediendichte, Helligkeit), den Benachrichtigungen, den Neuigkeiten, der Hilfe und zuletzt
+- **Benutzermenü** mit Name, Funktion im Einsatz, Profil, den Umständen des Geräts (Licht, Hand,
+  Helligkeit), den Benachrichtigungen, den Neuigkeiten, der Hilfe und zuletzt
   „Abmelden“ mit Rückfrage.
   Rückmeldung und Lizenzen stehen in der Hilfe.
 
@@ -502,10 +511,16 @@ nutzt, arbeitet mit allen anderen zusammen.
 - **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
   der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
-  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“.
-- **Umstände** gelten für das Gerät, auch wenn sich jemand anderes anmeldet. „Finger“ entspricht der
-  Bediendichte „Komfortabel“, „Dämmerung“ der dunklen Darstellung. „Nacht“ gilt nur auf der neuen
-  Seite „Kräfte“, auf den anderen Seiten steht so lange die Dämmerung.
+  steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“. Läuft der Server bewusst
+  ohne Internet, steht kein „?“; das Blatt sagt dann ruhig „Unwetterwarnungen: hier nicht
+  verfügbar.“
+- **Umstände** im Kopf (am Handy unter dem Namen der Seite) sind die einzige Stelle für Licht, Hand und
+  Helligkeit; das Benutzermenü trägt sie hier nicht, und die Einsatz-Einstellungen haben keinen
+  Reiter „Umstände“. Es sind dieselben Einstellungen wie in der bisherigen Oberfläche, sie gelten
+  für das Gerät, auch wenn sich jemand anderes anmeldet. Zusätzlich gibt es das Licht „Nacht“; es
+  gilt nur auf der neuen Seite „Kräfte“, auf den anderen Seiten und in der bisherigen Oberfläche
+  steht so lange die Dämmerung. Folgt das Licht dem Gerät, steht das unter der Leiste; zurück zu
+  „Gerät“ führt die Sprungpalette („Licht: Gerät“).
 - **Zeitlinie:** Über der Schreibzeile stehen die letzten Stunden mit den Einträgen des
   Einsatztagebuchs und die nächsten Termine und Fristen. Am Handy steht dort nur der nächste. Reicht
   die Höhe des Fensters nicht, entfällt sie, mit Handschuh an Tablet und Handy immer.
@@ -523,6 +538,13 @@ Hat ein Einsatz die Einsatzart „Übung“, ist das überall zu sehen, ohne den
   Wort „Übung“.
 - Gedruckt steht „ÜBUNG“ im Druckkopf (siehe [Drucken und Export](drucken-export.md)), als
   Bild-Anlage im Kopf des Bilds.
+
+Läuft in der Übung eine Übungszeit (siehe [Einsatzdaten](einsatzdaten.md), „Eine Übung
+steuern“), steht sie auf dem Band hinter „ÜBUNG“ als „T+12:34“, ab einer Stunde als „T+1:02:03“.
+Sie zählt die Zeit seit dem Start der Übung, ohne die Zeiten, in denen sie angehalten war, und
+nach einem Sprung vom neuen Stand an. Angehalten steht „angehalten“ dahinter. Auch der
+[Lagemonitor](lagemonitor.md) zeigt sie in seiner Statusleiste. Die Uhrzeit des Tages ändert die
+Übung nicht: Zeiten im Einsatztagebuch und überall sonst bleiben echte Zeiten.
 
 Entscheidend ist allein die Einsatzart, nicht der Name: Ein Einsatz „Übungsgelände Brand“ mit
 der Einsatzart „Realeinsatz“ trägt keine Marke. Ändern lässt sich die Einsatzart in den
@@ -872,15 +894,14 @@ Gekoppelte Geräte bekommen keine Benachrichtigungen.
 
 ### Einstellungen des Geräts
 
-Darstellung, Bediendichte und Helligkeit gehören zum **Gerät**, nicht zur Person: Sie bleiben
-nach dem Abmelden stehen und gelten für jede Person, die sich an diesem Gerät anmeldet.
+Licht, Hand und Helligkeit, die **Umstände**, gehören zum **Gerät**, nicht zur Person: Sie
+bleiben nach dem Abmelden stehen und gelten für jede Person, die sich an diesem Gerät anmeldet.
 
-- **Darstellung**: Vorgabe ist „Dunkel“ für den Nachtbetrieb. „System“ folgt der Einstellung des
-  Betriebssystems. Kopfzeile und Kategorienleiste bleiben in jeder Darstellung dunkel.
-- **Bediendichte**: „Kompakt“ ist für Maus und Tastatur am Laptop gedacht, „Komfortabel“ für die
-  Bedienung mit dem Finger, „Handschuh“ für Handschuhe. Ohne eigene Wahl beginnt ein Gerät mit
-  Touch als Hauptbedienung mit „Komfortabel“, jedes andere mit „Kompakt“. „Handschuh“ gibt es nur
-  auf Wahl.
+- **Licht**: Vorgabe ist „Dämmerung“ für den Nachtbetrieb, „Tag“ ist hell. „Gerät“ folgt der
+  Einstellung des Betriebssystems. Kopfzeile und Kategorienleiste bleiben in jedem Licht dunkel.
+- **Hand**: „Maus“ ist für Maus und Tastatur am Laptop gedacht, „Finger“ für die Bedienung mit dem
+  Finger, „Handschuh“ für Handschuhe. Ohne eigene Wahl beginnt ein Gerät mit Touch als
+  Hauptbedienung mit „Finger“, jedes andere mit „Maus“. „Handschuh“ gibt es nur auf Wahl.
 - **Helligkeit** dunkelt die ganze Anzeige ab, für den abgedunkelten Führungsraum bei Nacht. Den
   Bildschirm selbst macht sie nicht heller als 100 %.
 

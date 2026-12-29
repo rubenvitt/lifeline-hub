@@ -150,6 +150,9 @@ export const EINSATZ_KEYS = {
   fuehrung: 'einsatz-fuehrung',
   // Programmpunkte der Veranstaltung (LLH-1570): eigener Endpunkt, live über das `einsatz`-Ereignis.
   programmpunkte: 'einsatz-programmpunkte',
+  // Drehbuch und Besetzung der Übung samt Auswahlliste (LLH-2716), live über das
+  // `einsatz`-Ereignis (Vorbereiten und Zuordnen melden den Kopf).
+  uebung: 'einsatz-uebung',
   // Nicht live über SSE getrieben (siehe NICHT_LIVE_KEYS + Guard-Test):
   einstellungen: 'einsatz-einstellungen',
   // Speicherbelegung (LLH-2459): eigener Prefix, weil `einstellungen` im Lagebild offline liegt
@@ -538,6 +541,8 @@ export const EINSATZ_STREAM_EVENTS = {
     // zeigt die nächsten davon.
     EINSATZ_KEYS.programmpunkte,
     EINSATZ_KEYS.lagemonitor,
+    // Drehbuch und Besetzung der Übung (LLH-2716).
+    EINSATZ_KEYS.uebung,
     // Anträge am Spiegel (LLH-1492): ihre Zähler stehen im Kopf, ein Abgleich meldet `lagged`.
     EINSATZ_KEYS.antraege,
     // Die Bruchstelle (LLH-1646): Stellen und Verwerfen melden den Kopf.
@@ -776,7 +781,8 @@ export const NICHT_LIVE_KEYS = [
  * jeden Abruf ins Zugriffsprotokoll, oder die Antwort ist ein Schnappschuss zum Drucken. Der
  * QueryClient setzt ihnen `meta.manualOnly` und schaltet das selbsttätige Neuladen ab
  * (`api/queryClient.ts`); die Erholung lässt sie aus (`offline/AGENTS.md`, „Erholung nach einem
- * Verbindungsfehler“). Wächter: `api/manualOnly.guard.test.ts` und
+ * Verbindungsfehler“), und nach einer Schwärzung werden sie geleert statt neu geladen
+ * (LLH-2675, `offline/schwaerzungsWaechter.ts`). Wächter: `api/manualOnly.guard.test.ts` und
  * `tests/zugriffsprotokoll_guard.rs`.
  */
 export const MANUAL_ONLY_KEYS = [
@@ -847,6 +853,11 @@ export const einsatzKeys = {
   /** Führung je Einsatz (LLH-1491), live über `einsatz`. */
   fuehrung: (einsatzId: number) => [EINSATZ_KEYS.fuehrung, einsatzId] as const,
   programmpunkte: (einsatzId: number) => [EINSATZ_KEYS.programmpunkte, einsatzId] as const,
+  /** Drehbuch und Besetzung der offenen Übung (LLH-2716), live über `einsatz`. */
+  uebungBesetzung: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'besetzung'] as const,
+  /** Auswahlliste der Drehbücher beim Vorbereiten (LLH-2716). */
+  uebungDrehbuecher: (einsatzId: number) =>
+    [EINSATZ_KEYS.uebung, einsatzId, 'drehbuecher'] as const,
   einstellungen: (einsatzId: number) => [EINSATZ_KEYS.einstellungen, einsatzId] as const,
   /** Aufbewahrung je Datenkategorie (LFH-749) — Unter-Key der Einstellungen: dieselbe Seite,
    *  dieselbe Invalidierung, kein Live-Ereignis, kein Personenbezug. */
@@ -1424,6 +1435,9 @@ export const GLOBAL_KEYS = {
   // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579). Nicht im Lagebild: ohne Stand
   // sucht die Schnellwahl im festen Katalog, und die Karte beschriftet mit dessen Kürzeln.
   zeichenBegriffe: 'zeichen-begriffe',
+  // Drehbücher des Trainingsmodus (LLH-2716). Nicht im Lagebild: bearbeitet und gewählt wird nur
+  // mit Netz, und Übende sollen sie nicht vorher lesen.
+  drehbuecher: 'drehbuecher',
   stichwortVorschlaege: 'stichwort-vorschlaege',
   // Katalog „Einsatz-Vorlagen“ (LLH-1375). Nicht im Lagebild: gewählt wird eine Vorlage nur beim
   // Anlegen, und das geht nur mit Netz.
@@ -1609,6 +1623,8 @@ export const globalKeys = {
   einheitTypen: () => [GLOBAL_KEYS.einheitTypen] as const,
   etbBausteine: () => [GLOBAL_KEYS.etbBausteine] as const,
   zeichenBegriffe: () => [GLOBAL_KEYS.zeichenBegriffe] as const,
+  drehbuecher: () => [GLOBAL_KEYS.drehbuecher] as const,
+  drehbuch: (id: number) => [GLOBAL_KEYS.drehbuecher, id] as const,
   stichwortVorschlaege: () => [GLOBAL_KEYS.stichwortVorschlaege] as const,
   einsatzVorlagen: () => [GLOBAL_KEYS.einsatzVorlagen] as const,
   bereitschaft: () => [GLOBAL_KEYS.bereitschaft] as const,
@@ -1744,6 +1760,7 @@ export const ORG_STREAM_EVENTS = {
     GLOBAL_KEYS.verpflegungVorlagen,
     GLOBAL_KEYS.etbBausteine,
     GLOBAL_KEYS.zeichenBegriffe,
+    GLOBAL_KEYS.drehbuecher,
     GLOBAL_KEYS.stichwortVorschlaege,
     GLOBAL_KEYS.einsatzVorlagen,
     GLOBAL_KEYS.bereitschaft,

@@ -8,7 +8,7 @@ import { SeitenFehler, SeitenLeer, SeitenSkeleton } from '../components/SeitenZu
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import StaerkeEingabe from '../anzeige/StaerkeEingabe';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   aktualisiereFahrzeug,
   ladeFahrzeugVorschlaege,
@@ -110,7 +110,7 @@ export default function FahrzeugDetailPage() {
   // Eine kaputte Route-ID ist ein toter Link, kein leerer Datensatz (Regel `parseRouteId`).
   if (id == null) return <Navigate to={fahrzeugListePfad()} replace />;
   // Ohne Netz angehalten ist der Datensatz nicht geladen, nicht „nicht gefunden“ (LLH-2376).
-  if (fahrzeugeQuery.isError || angehaltenOhneStand(fahrzeugeQuery)) {
+  if (isNichtGeladen(fahrzeugeQuery)) {
     return (
       <AdminPage titel="Fahrzeug">
         <SeitenFehler

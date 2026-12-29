@@ -1,9 +1,10 @@
 //! Teil von `personal` in Fach A (LLH-2699, ADR-0204): nur, was Module hier brauchen. Das Modul
-//! selbst liegt in `lifeline-fachmodule` und gibt diesen Teil unter demselben Pfad weiter.
+//! selbst liegt in `lifeline-fuehrung` und gibt diesen Teil unter demselben Pfad weiter.
 
 use crate::katalog::{KATEGORIE_GEBUNDEN, KATEGORIE_NICHT_VERFUEGBAR, KATEGORIE_VERFUEGBAR};
 
 pub mod disposition_repo;
+pub mod quali_soll;
 
 pub const QUALIFIKATION_STARTLISTE: [(&str, i64); 9] = [
     ("Sanitäter", 10),

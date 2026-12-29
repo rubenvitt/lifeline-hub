@@ -57,7 +57,8 @@ mod tests {
 
     /// Jedes Crate, das `src/lib.rs` oder die `lib.rs` einer gelisteten Wurzel per
     /// `pub use lifeline_<name>::` weitergibt, steht mit `crates/lifeline-<name>/src` in der Liste
-    /// (die Fachmodule geben Fach A weiter, LLH-2699); jede Wurzel der Liste hat Rust-Dateien.
+    /// (die Fachmodule geben Fach A und B weiter, LLH-2699, LLH-2700); jede Wurzel der Liste hat
+    /// Rust-Dateien.
     #[test]
     fn liste_deckt_die_fassade() {
         let liste = liste();
@@ -76,6 +77,7 @@ mod tests {
         crates.dedup();
         assert!(!crates.is_empty(), "src/lib.rs gibt kein Crate weiter");
         assert!(crates.contains(&"crates/lifeline-einsatz/src".to_string()));
+        assert!(crates.contains(&"crates/lifeline-fuehrung/src".to_string()));
         for c in &crates {
             assert!(liste.contains(c), "quellwurzeln.txt nennt {c} nicht");
         }

@@ -47,7 +47,7 @@ fn publiziere(state: &AppState, einsatz_id: i64, etb_id: Option<i64>) {
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    super::abloesung::sse(state, einsatz_id);
+    super::abloesung::sse(&state.live, einsatz_id);
 }
 
 /// Der Plan des Einsatzes als Art des Plan-Kerns (`plan_repo`).
@@ -579,7 +579,7 @@ fn publiziere_wechsel(state: &AppState, einsatz_id: i64, wirkung: &WechselWirkun
         super::einsatz_uhs::sse_uhs(state, einsatz_id, uhs_id);
     }
     for ep_id in crate::kraefte_disposition::dedupe(&wirkung.personen, |id| *id) {
-        super::einsatz_personal::sse_personal(state, einsatz_id, ep_id);
+        super::einsatz_personal::sse_personal(&state.live, einsatz_id, ep_id);
     }
 }
 
@@ -936,7 +936,7 @@ pub(crate) fn publish_uebernahme(
     for id in &geschrieben.zeichen_ids {
         super::freies_zeichen::sse_zeichen(state, einsatz_id, *id);
     }
-    super::abloesung::sse(state, einsatz_id);
+    super::abloesung::sse(&state.live, einsatz_id);
     // Programmpunkte der Vorplanung (LLH-1583): Einsatzdaten, Überblick und Lagemonitor laden
     // über das Ereignis `einsatz` nach, wie nach jedem Schreibweg der Programmpunkte.
     if geschrieben.zaehlung.programmpunkte_neu > 0 {

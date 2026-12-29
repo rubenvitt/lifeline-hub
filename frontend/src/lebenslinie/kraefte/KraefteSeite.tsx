@@ -692,7 +692,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         renderOben()
       ) : (
         <TafelZiehen
-          // Was sich ziehen lässt, sagt `ziehbar`. Umgeschaltet änderte sich die Zahl der Sensoren.
+          // Was sich ziehen lässt, sagt `ziehbar`.
           aktiv
           fahrzeugZiele={false}
           onLaeuft={(laeuft, daten) =>

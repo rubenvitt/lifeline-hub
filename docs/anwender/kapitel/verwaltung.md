@@ -84,6 +84,15 @@ Jede Wahl gilt sofort, ohne „Speichern“. Die App meldet „Modul-Vorgabe ges
 Unter dem Schalter steht danach „Eingeschaltet und bestätigt“ mit dem Zeitpunkt. Ausschalten geht
 ohne Rückfrage und nimmt „Auch Personen orten“ mit.
 
+### Trainingsmodus ein- oder ausschalten
+
+1. Unter „Einstellungen“ „Einsatz-Vorgaben“ wählen.
+2. Im Paneel „Übungen“ „Trainingsmodus“ ein- oder ausschalten. Eingeschaltet ist die Vorgabe.
+3. „Speichern“ wählen.
+
+Ausgeschaltet lässt sich in keiner Übung der Organisation eine Übung vorbereiten, starten,
+anhalten, fortsetzen oder springen lassen; eine laufende Übung lässt sich weiter beenden.
+
 ### Verfahren der Vorsichtung vorgeben
 
 1. Unter „Einstellungen“ „Einsatz-Vorgaben“ wählen.

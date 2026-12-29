@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { modulAusPfad } from '../einsatz/modulRegistry';
-import { einsatzPfad } from '../routing/deeplinks';
+import { einsatzPfad, istWandPfad, wandPfad } from '../routing/deeplinks';
 import { useArbeitsplatz } from './ArbeitsplatzProvider';
 import { einsatzIdAusPfad } from './kanal';
 import { abonniereOffeneEingabe, istEingabeOffen } from './offeneEingabe';
@@ -13,7 +13,8 @@ import { abonniereOffeneEingabe, istEingabeOffen } from './offeneEingabe';
  *   etwa aus der Einsatzliste), meldet es `einsatz: Y`. Das erste Laden meldet nichts: Ein neues
  *   oder neu geladenes Fenster zieht die anderen nicht mit.
  * - Steht ein anderes Fenster in einem Einsatz X ≠ Y, geht es in Y und behält sein Modul; ist das
- *   Modul in Y nicht frei, nimmt die Weiche der Index-Route das Standardmodul (`?modul=`). Ein
+ *   Modul in Y nicht frei, nimmt die Weiche der Index-Route das Standardmodul (`?modul=`). Die
+ *   Wand (LLH-2730) geht auf die Wand von Y. Ein
  *   Fenster außerhalb eines Einsatzes (Einsatzliste, Verwaltung) bleibt stehen.
  * - Ein gefolgter Wechsel meldet nichts (kein Pingpong).
  * - Steht hier eine ungespeicherte Eingabe offen (`offeneEingabe.ts`), folgt das Fenster erst nach
@@ -65,7 +66,12 @@ export function useEinsatzFolgt(): void {
       }
       ausstehendRef.current = null;
       gefolgtRef.current = ziel;
-      navigate(einsatzPfad(ziel, { modul: modulAusPfad(pfad)?.key ?? null }));
+      // Die Wand (LLH-2730) bleibt Wand; jedes andere Fenster behält sein Modul.
+      navigate(
+        istWandPfad(pfad)
+          ? wandPfad(ziel)
+          : einsatzPfad(ziel, { modul: modulAusPfad(pfad)?.key ?? null }),
+      );
     },
     [navigate],
   );

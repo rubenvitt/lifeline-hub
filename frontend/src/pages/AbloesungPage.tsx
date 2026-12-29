@@ -389,7 +389,9 @@ export default function AbloesungPage() {
     gcTime: 0,
   });
   const planVorlage =
-    planSchicht == null || planVorlageQuery.isError ? undefined : (planVorlageQuery.data ?? null);
+    planSchicht == null || isNichtGeladen(planVorlageQuery)
+      ? undefined
+      : (planVorlageQuery.data ?? null);
   const planVorlageLaedt = planSchicht != null && planVorlageQuery.isFetching;
   // Die Felder des Besatzungswechsels, wie Vollzug und Planung sie brauchen (LLH-1319): Personen
   // `null`, solange das Personal lädt, Ziele `undefined`, solange die Einheiten fehlen. Auch ein
@@ -443,7 +445,7 @@ export default function AbloesungPage() {
     freigabenQuery.data != null && !brFrei
       ? MODUL_BR_GESPERRT
       : (zielmodulGrund(einsatzQuery.data, 'bereitstellungsraeume', freigaben) ??
-        (brFrei && brQuery.isError ? BR_NICHT_GELADEN : undefined));
+        (brFrei && isNichtGeladen(brQuery) ? BR_NICHT_GELADEN : undefined));
   const standJeSchicht = useMemo(() => {
     const m = new Map<number, AbloeserStand[]>();
     if (!periodenQuery.data) return m;
@@ -1124,7 +1126,7 @@ export default function AbloesungPage() {
         </>
       ) : (
         <>
-          {(listenQuery.isError || listeOhneStand) && (
+          {(isNichtGeladen(listenQuery) || listeOhneStand) && (
             <Alert
               type="error"
               showIcon

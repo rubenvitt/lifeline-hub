@@ -7,6 +7,8 @@ import DruckKnopf from '../../../components/druck/DruckKnopf';
 import { Segmentleiste } from '../../../components/instrument';
 import { MODUL_PERSONAL_GESPERRT } from '../../../components/nurAnsicht';
 import { Select } from '../../../components/Select';
+import { SeitenGeleert } from '../../../components/SeitenZustand';
+import { istNachSchwaerzungGeleert } from '../../../offline/nachSchwaerzungGeleert';
 import { teilwortSuche } from '../../../components/teilwortSuche';
 import {
   parseSchichtplanDruckAuswahl,
@@ -156,6 +158,8 @@ export default function SchichtplanDruckInhalt({
       </Flex>
       {keinZugriff ? (
         <Alert type="info" showIcon title={texte.keinZugriff} />
+      ) : istNachSchwaerzungGeleert(error) ? (
+        <SeitenGeleert onWiederholen={() => void refetch()} laedt={isReloadBlocked} />
       ) : isError ? (
         <Alert
           type="error"

@@ -2,6 +2,7 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { EINSATZ_KEYS, GLOBAL_KEYS, einsatzKeys, istKeyDesEinsatzes } from '../api/queryKeys';
 import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 import { lagebildRaeummarkeSetzen, lagebildSperren } from './lagebildFilter';
+import { NachSchwaerzungGeleert } from './nachSchwaerzungGeleert';
 
 /**
  * Wächter der Schwärzung (LFH-996, Spec `lagebild-offline-lesen`, design.md D3–D5).
@@ -14,6 +15,10 @@ import { lagebildRaeummarkeSetzen, lagebildSperren } from './lagebildFilter';
  *   Unbeobachtete Queries des Einsatzes gehen aus dem Speicher, beobachtete laden neu (auch
  *   Detail-Keys, die sonst nicht live sind). Ein laufender Abruf wird vorher abgebrochen: er kann
  *   vor der Schwärzung beantwortet sein und landete sonst mit einem Zeitpunkt nach der Marke.
+ *   **Ausnahme `meta.manualOnly`** (LLH-2675): Der Abruf schriebe einen Eintrag ins
+ *   Zugriffsprotokoll auf den Namen der Person, die nur zusieht, oder tauschte einen Druckbeleg
+ *   still aus. Eine beobachtete solche Query verliert sofort ihre Daten und steht mit dem Grund
+ *   {@link NachSchwaerzungGeleert} da; neu lädt nur „Erneut abrufen“.
  *   Ist der Kopf älter als die Marke (die Liste trug den Stand zuerst), lädt auch er neu, sonst
  *   fiele er bis zum nächsten Abruf aus dem Offline-Lagebild. Die Marke hält jeden älteren Stand
  *   von der Platte und aus dem Vorrat (`lagebildStandZulaessig`). Kein `resetQueries`: die Seite
@@ -83,8 +88,14 @@ function raeumen(qc: QueryClient, einsatzId: number, marke: number): void {
   lagebildRaeummarkeSetzen(qc, einsatzId, marke);
   const imEinsatz = (q: Query) =>
     istKeyDesEinsatzes(q.queryKey, einsatzId) && !istKopfKey(q.queryKey);
-  const beobachtet = (q: Query) => imEinsatz(q) && q.getObserversCount() > 0;
+  const nurAufKlick = (q: Query) => q.meta?.manualOnly === true;
+  const beobachtet = (q: Query) => imEinsatz(q) && q.getObserversCount() > 0 && !nurAufKlick(q);
   qc.removeQueries({ predicate: (q) => imEinsatz(q) && q.getObserversCount() === 0 });
+  for (const q of qc.getQueryCache().findAll({
+    predicate: (q) => imEinsatz(q) && q.getObserversCount() > 0 && nurAufKlick(q),
+  })) {
+    leeren(q);
+  }
   // `invalidateQueries` bricht einen laufenden Abruf nur ab, wenn der Query schon Daten hat;
   // ohne Daten hinge er sich an den alten Abruf. Deshalb erst abbrechen, dann neu laden.
   void qc
@@ -95,6 +106,27 @@ function raeumen(qc: QueryClient, einsatzId: number, marke: number): void {
     exact: true,
     refetchType: 'all',
     predicate: (q) => q.state.dataUpdatedAt < marke,
+  });
+}
+
+/**
+ * Leert eine beobachtete Query, die nur die Person neu auslöst (LLH-2675). Synchron: Geschwärztes
+ * ist mit der Antwort, die den neuen Stand trägt, vom Schirm. Ein laufender Abruf wird still
+ * abgebrochen (`silent`: kein Fehlerzustand, kein Zurücksetzen auf den alten Stand), sonst landete
+ * seine Antwort, womöglich von vor der Schwärzung, nach dem Leeren. Wie der Rechteentzug
+ * (`raeumeNachRechteentzug` in `api/queryClient.ts`) per `setState`, nicht `resetQueries`: das
+ * riefe die beobachtete Query sofort neu ab.
+ */
+function leeren(q: Query): void {
+  void q.cancel({ silent: true });
+  q.setState({
+    data: undefined,
+    dataUpdatedAt: 0,
+    status: 'error',
+    error: new NachSchwaerzungGeleert(),
+    fetchStatus: 'idle',
+    fetchFailureCount: 0,
+    fetchFailureReason: null,
   });
 }
 

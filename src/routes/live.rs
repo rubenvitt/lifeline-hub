@@ -390,6 +390,7 @@ pub const STAMMDATEN_PFADE: &[&str] = &[
     "/api/talk-groups",
     "/api/etb-snippets",
     "/api/symbol-terms",
+    "/api/exercise-scripts",
     "/api/keyword-suggestions",
     "/api/external-agencies",
     "/api/org-command-roles",
