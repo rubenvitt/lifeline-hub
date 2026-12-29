@@ -1813,6 +1813,31 @@ describe('Eintreffen im Seitenplatz', () => {
     expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
+  it('wählt bei einer Art ohne Einheitstyp nichts vor, erst die Wahl gibt frei (LLH-2707)', async () => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ art: 'Bootstrupp' })]);
+    vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);
+    renderSeite(route);
+    const form = within(await akte('Eintreffen: 1× Bootstrupp'));
+    const als = await form.findByRole('radiogroup', { name: 'Als' });
+    for (const r of within(als).getAllByRole('radio'))
+      expect(r).toHaveAttribute('aria-checked', 'false');
+    expect(eintragen(form)).toHaveAttribute('aria-disabled', 'true');
+    expect(eintragen(form)).toHaveAccessibleDescription('Als noch nicht gewählt');
+    expect(form.queryByText(/^wird /)).toBeNull();
+    await userEvent.click(eintragen(form));
+    expect(meldeEintreffen).not.toHaveBeenCalled();
+    await userEvent.click(within(als).getByRole('radio', { name: 'Einheiten' }));
+    await userEvent.type(einheiten(form), 'Boot 1');
+    expect(eintragen(form)).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(eintragen(form));
+    await waitFor(() =>
+      expect(meldeEintreffen).toHaveBeenCalledExactlyOnceWith(7, 4, {
+        als: 'einheiten',
+        einheiten: [{ name: 'Boot 1' }],
+      }),
+    );
+  });
+
   it('trägt beim Doppeltipp auf „Eintreffen eintragen“ nichts ein', async () => {
     const stelleUhr = stopSperrUhr();
     vi.mocked(meldeEintreffen).mockResolvedValue({ einheit_ids: [] as number[] } as Nachforderung);

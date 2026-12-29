@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/client';
+import { mitNamen } from '../../kraefte/besatzungNamen';
 import type {
   Einheit,
   EinsatzFahrzeug,
@@ -204,7 +205,8 @@ export function visibleBesatzungRows(
   if (hasNoMitglieder(einheit)) return { personen: new Map(), fahrzeuge: new Map() };
   if (mittel == null) {
     return {
-      personen: new Map(einheit.personal_mitglieder.map((m) => [m.ep_id, m.name])),
+      // Ohne Freigabe Personal keine Namen und damit keine Zeile (LLH-2694).
+      personen: new Map(mitNamen(einheit.personal_mitglieder).map((m) => [m.ep_id, m.name])),
       fahrzeuge: new Map(einheit.fahrzeug_mitglieder.map((m) => [m.ef_id, m.funkrufname])),
     };
   }

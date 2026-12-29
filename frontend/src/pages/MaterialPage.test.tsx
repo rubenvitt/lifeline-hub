@@ -16,6 +16,9 @@ import { listeVon, oeffne, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 const admin = adminFixture();
 
 const einsatzAktiv = einsatzFixture();
@@ -1335,7 +1338,9 @@ describe('MaterialPage · Demo-Marke', () => {
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Disponieren' }),
     );
-    await waitFor(() => expect(gesendet).toEqual([{ material_id: 2, menge: 1 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ material_id: 2, menge: 1, client_id: kennung }]),
+    );
   });
 
   it('Tabelle: nur die Demo-Disposition trägt „Demo“', async () => {
@@ -1465,7 +1470,9 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
     await userEvent.clear(menge);
     await userEvent.type(menge, '3');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disponieren' }));
-    await waitFor(() => expect(gesendet).toEqual([{ material_id: 5, menge: 3 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ material_id: 5, menge: 3, client_id: kennung }]),
+    );
   });
 
   it('ein Gerät steht je Stück im Einsatz: die Menge bleibt 1 und gesperrt (LLH-1224 D2)', async () => {
@@ -1484,7 +1491,9 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
     expect(menge).toBeDisabled();
     expect(within(dialog).getByText('Ein Gerät steht je Stück im Einsatz')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disponieren' }));
-    await waitFor(() => expect(gesendet).toEqual([{ material_id: 6, menge: 1 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ material_id: 6, menge: 1, client_id: kennung }]),
+    );
   });
 
   it('der Ort ist das dritte Feld, geht als Ort-Feld mit und bleibt im Serienlauf stehen (LLH-1225 D7)', async () => {
@@ -1499,7 +1508,9 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
     expect(felder.slice(0, 3)).toEqual(['Material', 'Menge', 'Ort']);
     await selectInDialog(dialog, 'Ort', 'UHS Turnhalle');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern und nächste' }));
-    await waitFor(() => expect(gesendet).toEqual([{ material_id: 5, menge: 1, uhs_id: 7 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ material_id: 5, menge: 1, uhs_id: 7, client_id: kennung }]),
+    );
     // Die nächste Position der Anlieferung geht an denselben Ort.
     await waitFor(() =>
       expect(
@@ -2266,7 +2277,7 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     await userEvent.type(within(dialog).getByRole('spinbutton', { name: 'Menge abteilen' }), '20');
     expect(within(dialog).getByTestId('aufteilen-danach')).toHaveTextContent('Danach 30 + 20');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufteilen' }));
-    await waitFor(() => expect(gesendet).toEqual([{ menge: 20 }]));
+    await waitFor(() => expect(gesendet).toEqual([{ menge: 20, client_id: kennung }]));
   });
 
   it('„Aufteilen“ bringt 20 von 50 in einem Schritt an die UHS (t1hvaqzu, design.md D5)', async () => {
@@ -2306,7 +2317,7 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
       }),
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufteilen' }));
-    await waitFor(() => expect(gesendet).toEqual([{ menge: 20, uhs_id: 7 }]));
+    await waitFor(() => expect(gesendet).toEqual([{ menge: 20, uhs_id: 7, client_id: kennung }]));
   });
 
   /**

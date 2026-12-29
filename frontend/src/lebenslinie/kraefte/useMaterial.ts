@@ -261,7 +261,8 @@ export function useMaterial({
           const von = ortVon(p);
           let antwort: Awaited<ReturnType<typeof teileAuf>>;
           try {
-            antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, von), ortSpalten(von));
+            const gesehen = ortSpalten(von);
+            antwort = await teileAuf(einsatzId, p.id, menge, ortPatch(ort, von), gesehen, p.menge);
           } catch (e) {
             // Ging der Posten im Ganzen anderswohin, ist auch am Ziel nicht geschehen, was gewollt war.
             return check(

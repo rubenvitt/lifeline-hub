@@ -19,6 +19,7 @@ import {
 import {
   ALS_LABEL,
   ALS_REIHE,
+  alsFehlt,
   alsSperre,
   eintreffenBody,
   eintreffenVorbelegung,
@@ -171,6 +172,7 @@ function EintreffenFormular({
 
   const submit = async () => {
     if (unterwegs.current || isUnterwegs || gesperrt || !isBereit || isEbenGeoeffnet()) return;
+    if (werte.als == null) return;
     if (werte.als === 'einheiten') {
       const grund = checkEinheiten(werte.einheiten, restAnzahl(n));
       if (grund) return setFehlt({ feld: 'einheiten', grund });
@@ -209,13 +211,14 @@ function EintreffenFormular({
   const laeuft = mutation.isPending || isUnterwegs;
   const ablehnung = entwurf.grund;
   const meldung = ablehnung ? kurzText(ablehnung) : fehlt?.grund;
-  const folge = isBereit
-    ? `${eintreffenFolge({
-        als: werte.als,
-        einheiten: einheiten.length,
-        zeit: zeitKurz(jetzt, konventionen, jetzt),
-      })}. ${ENDGUELTIG}`
-    : null;
+  const folge =
+    isBereit && werte.als != null
+      ? `${eintreffenFolge({
+          als: werte.als,
+          einheiten: einheiten.length,
+          zeit: zeitKurz(jetzt, konventionen, jetzt),
+        })}. ${ENDGUELTIG}`
+      : null;
   const kopf = [
     n.bezeichnung?.trim(),
     n.eintreffen_erwartet_at && `erwartet ${zeitKurz(n.eintreffen_erwartet_at, konventionen)}`,
@@ -229,7 +232,10 @@ function EintreffenFormular({
           <Taste
             haupt
             gesperrt={
-              laeuft ? undefined : (gesperrt ?? (isBereit ? undefined : 'Freigaben laden noch'))
+              laeuft
+                ? undefined
+                : (gesperrt ??
+                  (isBereit ? (alsFehlt(werte.als) ?? undefined) : 'Freigaben laden noch'))
             }
             laeuft={laeuft}
             laeuftText="Wird gespeichert"

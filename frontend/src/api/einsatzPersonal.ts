@@ -8,6 +8,7 @@ import type {
   StaerkePosition,
 } from './types';
 import { apiGet, apiSend } from './client';
+import { mitKennung } from './kennungJeEingabe';
 import type { PositionPatch } from './einheiten';
 
 export interface AdhocEingabe {
@@ -44,8 +45,11 @@ export function disponierePersonalSammel(
   });
 }
 
+/** Legt eine Person im Einsatz an; ein zweiter Druck nach verlorener Antwort nicht noch einmal. */
 export function disponiereAdhoc(einsatzId: number, adhoc: AdhocEingabe): Promise<EinsatzPersonal> {
-  return apiSend<EinsatzPersonal>(`/api/incidents/${einsatzId}/personnel`, 'POST', { adhoc });
+  return mitKennung(['personnel', einsatzId, adhoc], (client_id) =>
+    apiSend<EinsatzPersonal>(`/api/incidents/${einsatzId}/personnel`, 'POST', { adhoc, client_id }),
+  );
 }
 
 /**

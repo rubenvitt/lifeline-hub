@@ -208,6 +208,67 @@ pub fn parse_client_id(roh: Option<&str>) -> Result<Option<String>, AppError> {
     }
 }
 
+/// Eine Kräftetabelle, deren Anlage eine `client_id` trägt (LLH-2695, Migration 0501): Person,
+/// Fahrzeug und Material im Einsatz; beim Teilen eines Postens trägt sie die abgeteilte Zeile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KraftTabelle {
+    Personal,
+    Fahrzeug,
+    Material,
+}
+
+/// Die Zeile, die im Einsatz schon unter dieser `client_id` steht (LLH-2695). In der
+/// Schreib-Transaktion aufgerufen (`BEGIN IMMEDIATE`), findet auch ein gleichzeitiger zweiter
+/// Versuch die Zeile des ersten. Einsatzgebunden: dieselbe Kennung in einem anderen Einsatz ist
+/// eine andere Anlage.
+pub async fn zeile_mit_client_id(
+    conn: &mut sqlx::SqliteConnection,
+    tabelle: KraftTabelle,
+    einsatz_id: i64,
+    client_id: &str,
+) -> Result<Option<i64>, AppError> {
+    let sql = match tabelle {
+        KraftTabelle::Personal => {
+            "SELECT id FROM einsatz_personal WHERE einsatz_id = ? AND client_id = ?"
+        }
+        KraftTabelle::Fahrzeug => {
+            "SELECT id FROM einsatz_fahrzeug WHERE einsatz_id = ? AND client_id = ?"
+        }
+        KraftTabelle::Material => {
+            "SELECT id FROM einsatz_material WHERE einsatz_id = ? AND client_id = ?"
+        }
+    };
+    Ok(sqlx::query_scalar(sql)
+        .bind(einsatz_id)
+        .bind(client_id)
+        .fetch_optional(&mut *conn)
+        .await?)
+}
+
+/// Hält die `client_id` an der eben angelegten (oder wieder aufgenommenen) Zeile fest, in
+/// derselben Transaktion wie die Anlage (LLH-2695). Ohne Kennung tut es nichts.
+pub async fn merke_client_id(
+    conn: &mut sqlx::SqliteConnection,
+    tabelle: KraftTabelle,
+    id: i64,
+    client_id: Option<&str>,
+) -> Result<(), AppError> {
+    let Some(cid) = client_id else {
+        return Ok(());
+    };
+    let sql = match tabelle {
+        KraftTabelle::Personal => "UPDATE einsatz_personal SET client_id = ? WHERE id = ?",
+        KraftTabelle::Fahrzeug => "UPDATE einsatz_fahrzeug SET client_id = ? WHERE id = ?",
+        KraftTabelle::Material => "UPDATE einsatz_material SET client_id = ? WHERE id = ?",
+    };
+    sqlx::query(sql)
+        .bind(cid)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
 /// Meldezeitpunkt: fehlt/leer → `jetzt`, sonst normalisiert (400 bei Unlesbarem) und höchstens
 /// [`ZUKUNFT_TOLERANZ_SEKUNDEN`] nach `jetzt` (sonst 400). Gespeichert wird `min(zeitpunkt,
 /// jetzt)` (LFH-680, design.md D2): die Toleranz fängt Uhrenversatz ab, übernimmt ihn aber

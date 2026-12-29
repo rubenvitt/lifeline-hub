@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { NetzFehler } from '../api/client';
+import { AUSGANG_UNBEKANNT_TEXT } from '../api/client';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import OfflineDownloadUrlModal from './OfflineDownloadUrlModal';
@@ -166,8 +166,9 @@ describe('OfflineDownloadUrlModal — Hülle (LFH-346/A6)', () => {
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
   });
 
-  /** Ohne Servermeldung (Netz weg) nennt der Dialog den Netzfehler, nicht „Speichern“. */
-  it('nennt bei einem Netzfehler „nicht abgeschickt“ im Dialog', async () => {
+  /** Ohne Servermeldung (Leitung weg) nennt der Dialog den Netzfehler, nicht „Speichern“. Mit Netz
+   *  abgebrochen ist der Ausgang unklar (LLH-2696). */
+  it('nennt bei einem Netzfehler den unklaren Ausgang im Dialog', async () => {
     server.use(http.post('/api/map/offline-maps/download', () => HttpResponse.error()));
     const nutzer = userEvent.setup();
     renderMitProviders(<Harness />);
@@ -178,7 +179,7 @@ describe('OfflineDownloadUrlModal — Hülle (LFH-346/A6)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Download starten' }));
 
     const dialog = screen.getByRole('dialog');
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(new NetzFehler().message);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(AUSGANG_UNBEKANNT_TEXT);
     expect(within(dialog).getByRole('alert')).not.toHaveTextContent('Speichern fehlgeschlagen');
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
   });

@@ -313,11 +313,16 @@ pub async fn erzeuge(
         einheiten: crate::einheit::repo::liste(pool, einsatz_id)
             .await?
             .into_iter()
-            .map(|e| crate::einheit::EinheitAnzeige {
-                verbindungen: Vec::new(),
-                // Wer wann geändert hat, gehört nicht ins eingefrorene Lagebild (LLH-1834).
-                vermerke: Default::default(),
-                ..e
+            .map(|mut e| {
+                // Namen der Besatzung braucht keine Karte; ohne sie hängt der Stand nicht an der
+                // Freigabe Personal (LLH-2694, ADR-0206). Der Einheitsführer bleibt.
+                e.ohne_personennamen();
+                crate::einheit::EinheitAnzeige {
+                    verbindungen: Vec::new(),
+                    // Wer wann geändert hat, gehört nicht ins eingefrorene Lagebild (LLH-1834).
+                    vermerke: Default::default(),
+                    ..e
+                }
             })
             .collect(),
         // Fahrzeuge aus der einsatz-scoped Disposition, nicht aus dem org-weiten Fuhrpark.

@@ -24,6 +24,7 @@ import { modulName } from '../../einsatz/modulRegistry';
 import { einsatzkraftPfad, fahrzeugePfad, kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { groupLetzteBesetzung, type EinheitRechte } from './einheitAnsichtKern';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
+import { hatNamen, NAMEN_GESPERRT } from '../../kraefte/besatzungNamen';
 
 /** Satz an Stelle der Kräfte, wenn die Einheit vor dem Festhalten aufgelöst wurde. */
 export const BESETZUNG_NICHT_FESTGEHALTEN =
@@ -101,11 +102,20 @@ export default function EinheitAufgeloestAnsicht({
     </li>
   );
   const personen = (liste: readonly LetztePerson[]) =>
-    liste.length > 0 && (
+    liste.length > 0 &&
+    // Ohne Freigabe Personal kommen keine Namen (LLH-2694): dann nur die Zahl.
+    (!hatNamen(liste) ? (
+      <div
+        data-lfh="aufgeloest-personen-gesperrt"
+        style={{ ...zeile, paddingInlineStart: token.paddingLG }}
+      >
+        {leer(`${kraefteText(liste.length)} · ${NAMEN_GESPERRT}`)}
+      </div>
+    ) : (
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, paddingInlineStart: token.paddingLG }}>
         {liste.map(person)}
       </ul>
-    );
+    ));
   const fahrzeug = (f: LetztesFahrzeug) => (
     <Kennung>
       {rechte.hasFahrzeugLink ? (

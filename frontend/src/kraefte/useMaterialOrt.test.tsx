@@ -9,12 +9,16 @@ import { ApiError } from '../api/client';
 import type { MaterialOrtRef } from './materialPosten';
 import { useMaterialOrt } from './useMaterialOrt';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 /**
  * Der eine Schreibweg eines Orts (LLH-1225 D2): jeder Aufrufer schickt über `setOrt` den PATCH an
  * die Disposition; was er sendet, baut `ortPatch` aus Ziel und bisherigem Ort.
  */
 const posten = (ort: Partial<Record<string, number>> = {}) => ({
   id: 10,
+  menge: 50,
   einheit_id: null,
   einsatz_fahrzeug_id: null,
   uhs_id: null,
@@ -126,7 +130,10 @@ describe('useMaterialOrt().teileAufNach (t1hvaqzu)', () => {
     const { teileAufNach, gesendet } = renderTeile();
     await teileAufNach(posten({ einheit_id: 2 }), 20, { art: 'uhs', id: 7 });
     expect(gesendet).toEqual([
-      { url: '/api/incidents/1/material/10/split', body: { menge: 20, uhs_id: 7 } },
+      {
+        url: '/api/incidents/1/material/10/split',
+        body: { menge: 20, uhs_id: 7, client_id: kennung },
+      },
     ]);
   });
 
@@ -134,7 +141,10 @@ describe('useMaterialOrt().teileAufNach (t1hvaqzu)', () => {
     const { teileAufNach, gesendet } = renderTeile();
     await teileAufNach(posten({ einheit_id: 2 }), 5, { art: 'einheit', id: 2 });
     await teileAufNach(posten({ einheit_id: 2 }), 5, null);
-    expect(gesendet.map((g) => g.body)).toEqual([{ menge: 5 }, { menge: 5, einheit_id: null }]);
+    expect(gesendet.map((g) => g.body)).toEqual([
+      { menge: 5, client_id: kennung },
+      { menge: 5, einheit_id: null, client_id: kennung },
+    ]);
   });
 
   it('gleicht Material, Einheiten, UHS, den alten und neuen Ort und das ETB ab', async () => {
