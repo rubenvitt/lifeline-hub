@@ -2302,20 +2302,68 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
     expect(leiste).toHaveStyle({ flexWrap: 'nowrap', overflowX: 'auto' });
   });
 
-  it('im neuen Rahmen steht der Typfilter hinter „Filter“, der Sendestatus nur, wenn etwas aussteht', async () => {
-    setzeViewportBreite(390);
-    setup('/einsaetze/7/etb', [], true);
-    await screen.findByText('Erste Meldung');
-    const aktionen = await kopf();
-    expect(aktionen.querySelector('[data-lfh="sendestatus"]')).toBeNull();
-    expect(screen.queryByRole('radiogroup', { name: 'Einträge nach Typ filtern' })).toBeNull();
-    await userEvent.click(within(aktionen).getByRole('button', { name: 'Filter' }));
-    const typ = screen.getByRole('radiogroup', { name: 'Einträge nach Typ filtern' });
-    await userEvent.click(within(typ).getByRole('radio', { name: /^Meldung/ }));
-    expect(
-      await within(aktionen).findByRole('button', { name: 'Filter (1)' }),
-      'Der Typ zählt mit, sonst fiele er zugeklappt nicht auf',
-    ).toBeInTheDocument();
+  describe('am Handy im neuen Rahmen', () => {
+    const FILTER = /^Filter( \(\d+\))?$/;
+    const filter = () => screen.getByRole('button', { name: FILTER });
+
+    // Quer ist ein Handy so breit wie ein Tablet, aber zu flach für eine offene Leiste.
+    it.each([
+      ['hochkant', 390],
+      ['quer', 844],
+    ])(
+      '%s bleibt die Suche offen, der Rest steht hinter einer Taste „Filter“',
+      async (_, breite) => {
+        setzeViewportBreite(breite);
+        setup('/einsaetze/7/etb', [], true);
+        await screen.findByText('Erste Meldung');
+        expect(screen.getByPlaceholderText('Volltextsuche')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: FILTER })).toHaveLength(1);
+        expect(screen.queryByRole('radiogroup', { name: 'Einträge nach Typ filtern' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Systemeinträge zeigen' })).toBeNull();
+
+        await userEvent.click(filter());
+        expect(screen.getByRole('button', { name: 'Systemeinträge zeigen' })).toBeInTheDocument();
+        const typ = screen.getByRole('radiogroup', { name: 'Einträge nach Typ filtern' });
+        await userEvent.click(within(typ).getByRole('radio', { name: /^Meldung/ }));
+        const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+        expect(within(gesetzt).getByText('Typ: Meldung')).toBeInTheDocument();
+        expect(filter()).toHaveAccessibleName('Filter (1)');
+      },
+    );
+
+    it('der Sendestatus steht nur im Kopf, wenn etwas aussteht', async () => {
+      setzeViewportBreite(390);
+      setup('/einsaetze/7/etb', [], true);
+      await screen.findByText('Erste Meldung');
+      expect((await kopf()).querySelector('[data-lfh="sendestatus"]')).toBeNull();
+    });
+
+    it('nennt das Gesetzte statt des Hinweises „Gefiltert“ und hebt alles samt Suche auf', async () => {
+      setzeViewportBreite(390);
+      setup('/einsaetze/7/etb?q=Deich&typ=meldung&einheit_id=3&system=an', [], true);
+      const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+      expect(document.querySelector('[data-lfh="filterhinweis"]')).toBeNull();
+      expect(filter()).toHaveAccessibleName('Filter (2)');
+      expect(within(gesetzt).getByText('Mit Systemeinträgen')).toBeInTheDocument();
+      const suche = () => screen.getByPlaceholderText('Volltextsuche');
+      expect(suche()).toHaveValue('Deich');
+
+      await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
+      await waitFor(() => expect(suche()).toHaveValue(''));
+      expect(screen.queryByText('Typ: Meldung')).toBeNull();
+      // Erweitert die Liste, verbirgt nichts: bleibt stehen.
+      expect(screen.getByText('Mit Systemeinträgen')).toBeInTheDocument();
+      expect(filter()).toHaveAccessibleName('Filter');
+      expect(filter()).toHaveFocus();
+    });
+
+    it('nennt unten auch den Suchbegriff, dessen Feld oben steht, und räumt beide', async () => {
+      setzeViewportBreite(390);
+      setup('/einsaetze/7/etb?q=Deich', [], true);
+      await userEvent.click(await screen.findByRole('button', { name: 'Suche: „Deich“ aufheben' }));
+      await waitFor(() => expect(screen.getByPlaceholderText('Volltextsuche')).toHaveValue(''));
+      expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+    });
   });
 
   it('ab md bleibt der Kopf: Druck und Filter stehen offen, kein Knopf „Filter“', async () => {
