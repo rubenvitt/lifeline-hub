@@ -573,7 +573,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
         await expect(stand).toHaveText(/^Stand \d{4}$/);
         const vorher = (await kopf.boundingBox())!;
         await context.setOffline(true);
-        await expect(stand).toHaveText(/ · offline$/);
+        await expect(stand).toHaveText(/, offline$/);
         await expectFrei(stand);
         expect((await kopf.boundingBox())!.height, pfad).toBe(vorher.height);
         await context.setOffline(false);
