@@ -1,11 +1,3 @@
-import {
-  IconGebaeudegruppe,
-  IconPersonen,
-  IconPfote,
-  IconSchild,
-  IconSpross,
-  type Icon,
-} from '../../icons';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button, Dropdown, Space, Table, Tooltip, Typography } from 'antd';
 import type { TableColumnsType, TableRef } from 'antd';
@@ -13,6 +5,8 @@ import type { GefahrBewertung, Gefahrentyp, Schutzobjekt, Warnstufe } from '../.
 import { monoStil, useRollen } from '../../components/instrument';
 import type { BewertungEingabe } from '../../api/gefahren';
 import { warnstufeFlaeche } from '../../theme/statusFarben';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
+import { SPALTENKOPF, ZELLE_LAEDT, zellSchluessel, zellStufe } from './matrixZelle';
 import { zellFlaechenStil } from './zellStil';
 import {
   GEFAHRENTYPEN_ALPHABETISCH,
@@ -22,6 +16,7 @@ import {
 } from './gefahrenSchema';
 import GefahrenZelleDetails from './GefahrenZelleDetails';
 import GefahrenErlaeuterungen from './GefahrenErlaeuterungen';
+import GefahrenListe from './GefahrenListe';
 import { MIT_ERLAEUTERUNG, hatErlaeuterung, zellTitel } from './erlaeuterungen';
 import { ErlaeuterungsMarke, ErlaeuterungsZeichen } from './ErlaeuterungsMarke';
 import { useKopfFreiraum } from '../../components/KatalogTabelle';
@@ -81,38 +76,11 @@ interface Zellkennung {
   objekt: Schutzobjekt;
 }
 
-/**
- * Symbol + Kurzform je Schutzobjekt; das Kurzwort ist der zweite Kanal. Exportiert für den
- * Matrixauszug der Palettenvorschau.
- */
-export const SPALTENKOPF: Record<Schutzobjekt, { icon: Icon; kurz: string }> = {
-  menschen: { icon: IconPersonen, kurz: 'Mensch' },
-  tiere: { icon: IconPfote, kurz: 'Tier' },
-  umwelt: { icon: IconSpross, kurz: 'Umwelt' },
-  sachwerte: { icon: IconGebaeudegruppe, kurz: 'Sache' },
-  einsatzkraefte: { icon: IconSchild, kurz: 'Kraft' },
-};
-
 // Fläche und Balken einer Zelle stehen in `zellStil.ts` (LLH-1110: auch das Stufen-Etikett
 // außerhalb der Matrix liest sie, ohne die Matrix zu importieren).
 export { zellBalkenStil, zellFlaechenStil } from './zellStil';
-
-/**
- * Zellzustände ohne gesetzte Stufe — EINE Quelle für Matrix, Auszug und Legende, damit dieselbe
- * Zelle überall dasselbe Zeichen trägt.
- *
- * „keine“ ist die Vorgabe (LLH-1090, Spec `gefahrenmatrix`, fortgeschrieben aus LFH-969): eine
- * gültige Zelle ohne Bewertung zeigt „–“ wie eine ausdrücklich auf „keine“ gesetzte, mit demselben
- * Namen und derselben Kennung. Die Sorge von LFH-969 („sonst sähe eine offene Beurteilung aus wie
- * eine Entwarnung“) trägt jetzt die Beurteilung am Gefahrengebiet („unbestätigt“,
- * `GefahrenBeurteilung`), nicht mehr eine leere Zelle.
- */
-export function zellStufe(zelle: GefahrBewertung | undefined): Warnstufe {
-  return zelle?.warnstufe ?? 'keine';
-}
-
-/** Zelle, solange die Matrix lädt: noch keine Aussage, auch nicht „keine“. */
-const ZELLE_LAEDT = { label: 'lädt', kuerzel: '' } as const;
+// Ebenso, was die Handyliste mit dem Raster teilt.
+export { SPALTENKOPF, zellSchluessel, zellStufe } from './matrixZelle';
 
 /**
  * Ungültige Kombination: kein Text, kein Knopf (ein gesperrter Auslöser gäbe vor, es gäbe hier
@@ -132,11 +100,6 @@ export function schraffurStil(farbe: string): CSSProperties {
     color: farbe,
     backgroundImage: `repeating-linear-gradient(135deg, ${farbe} 0 1px, transparent 1px 6px)`,
   };
-}
-
-/** Die eine Schreibweise der Zell-Identität — auch für den Schlüssel der laufenden Mutation. */
-export function zellSchluessel(typ: Gefahrentyp, objekt: Schutzobjekt): string {
-  return `${typ}×${objekt}`;
 }
 
 export interface GefahrenMatrixProps {
@@ -166,20 +129,28 @@ export interface GefahrenMatrixProps {
   onDetailsSchliessen?: () => void;
 }
 
+interface RasterProps extends Pick<
+  GefahrenMatrixProps,
+  'matrix' | 'darfSchreiben' | 'laufendeZelle' | 'onSetzen'
+> {
+  laedt: boolean;
+  onErlaeutern: (kennung: Zellkennung) => void;
+  hervorgehoben: string | null;
+}
+
 /**
  * Das 13×5-Raster eines Gefahrengebiets, verdichtet (LLH-1102, Spec `gefahrenmatrix`): Zeilen
  * alphabetisch, Zeilenhöhe = Steuerhöhe der Stufe, die ganze Zelle ist das Bedienziel.
  */
-export default function GefahrenMatrix({
+function GefahrenRaster({
   matrix,
   darfSchreiben,
-  laedt = false,
+  laedt,
   laufendeZelle,
   onSetzen,
-  onDetailsSpeichern,
-  detailsFehler,
-  onDetailsSchliessen,
-}: GefahrenMatrixProps) {
+  onErlaeutern,
+  hervorgehoben,
+}: RasterProps) {
   const { token, rollen } = useRollen();
   // Freiraum unter der stehenden Kopfzeile beim Rückwärtstabben.
   const tabelleRef = useRef<TableRef>(null);
@@ -191,19 +162,6 @@ export default function GefahrenMatrix({
   useSpaltenFreiraum(tabelleRef);
   // Erste Zeile rückwärts getabbt: nicht unter der Kopfzeile stehen lassen.
   useFokusUnterKopf(tabelleRef);
-  /**
-   * Im Zustand steht die Kennung der Zelle, nicht ihr Datensatz. Eine Momentaufnahme vom Menüklick
-   * würde von keinem Nachladen erreicht; der Detail-PUT schickt aber `warnstufe` mit und drehte
-   * eine inzwischen gesetzte Stufe still zurück (zweiter Bediener, oder Stufe setzen und sofort
-   * „Erläuterung …" öffnen).
-   */
-  const [detailKennung, setDetailKennung] = useState<Zellkennung | null>(null);
-  /**
-   * Die Zelle, die ein Tipp in der Liste „Erläuterungen“ ohne Schreibrecht hervorhebt (LLH-1110),
-   * als `zellSchluessel`. Bleibt bis zur nächsten Wahl stehen: kein Blinken, kein Zeitgeber.
-   */
-  const [hervorgehoben, setHervorgehoben] = useState<string | null>(null);
-
   // Die hervorgehobene Zelle in den Blick holen; „nearest“ rollt nur, wenn sie verdeckt ist.
   useEffect(() => {
     if (hervorgehoben == null) return;
@@ -313,7 +271,7 @@ export default function GefahrenMatrix({
                 // Event des Portals steigt nicht in einen klickbaren Elternteil.
                 onClick: ({ key }) => {
                   if (key === 'details') {
-                    setDetailKennung({ typ: zeile.typ, objekt: obj.wert });
+                    onErlaeutern({ typ: zeile.typ, objekt: obj.wert });
                     return;
                   }
                   onSetzen({
@@ -363,15 +321,6 @@ export default function GefahrenMatrix({
     typ: g.wert,
     label: g.label,
   }));
-
-  // Je Render frisch aus `matrix` abgeleitet — so erreicht ein Nachladen den offenen Dialog.
-  const detailZelle = detailKennung
-    ? (zelleVon(detailKennung.typ, detailKennung.objekt) ?? null)
-    : null;
-  const detailSchluessel = detailKennung
-    ? zellSchluessel(detailKennung.typ, detailKennung.objekt)
-    : null;
-  const detailTitel = detailKennung ? zellTitel(detailKennung.typ, detailKennung.objekt) : '';
 
   return (
     <>
@@ -425,6 +374,104 @@ export default function GefahrenMatrix({
         ref={tabelleRef}
         className="gefahren-matrix"
       />
+    </>
+  );
+}
+
+/**
+ * Die Bewertung eines Gefahrengebiets: am Handy im neuen Rahmen als Liste (`GefahrenListe`), sonst und im
+ * Druck als Raster. Dialog und „Erläuterungen“ gehören zu beiden.
+ */
+export default function GefahrenMatrix({
+  matrix,
+  darfSchreiben,
+  laedt = false,
+  laufendeZelle,
+  onSetzen,
+  onDetailsSpeichern,
+  detailsFehler,
+  onDetailsSchliessen,
+}: GefahrenMatrixProps) {
+  const druckt = useDruckModus();
+  const isListe = useHandyRahmen() !== null && !druckt;
+  /**
+   * Im Zustand steht die Kennung der Zelle, nicht ihr Datensatz. Eine Momentaufnahme vom Menüklick
+   * würde von keinem Nachladen erreicht; der Detail-PUT schickt aber `warnstufe` mit und drehte
+   * eine inzwischen gesetzte Stufe still zurück (zweiter Bediener, oder Stufe setzen und sofort
+   * „Erläuterung …" öffnen).
+   */
+  const [detailKennung, setDetailKennung] = useState<Zellkennung | null>(null);
+  /**
+   * Die Zelle, die ein Tipp in der Liste „Erläuterungen“ ohne Schreibrecht hervorhebt (LLH-1110),
+   * als `zellSchluessel`. Bleibt bis zur nächsten Wahl stehen: kein Blinken, kein Zeitgeber.
+   */
+  const [hervorgehoben, setHervorgehoben] = useState<string | null>(null);
+
+  const zelleVon = (typ: Gefahrentyp, objekt: Schutzobjekt) =>
+    matrix.find((m) => m.gefahrentyp === typ && m.schutzobjekt === objekt);
+
+  // Je Render frisch aus `matrix` abgeleitet — so erreicht ein Nachladen den offenen Dialog.
+  const detailZelle = detailKennung
+    ? (zelleVon(detailKennung.typ, detailKennung.objekt) ?? null)
+    : null;
+  const detailSchluessel = detailKennung
+    ? zellSchluessel(detailKennung.typ, detailKennung.objekt)
+    : null;
+  const detailTitel = detailKennung ? zellTitel(detailKennung.typ, detailKennung.objekt) : '';
+
+  const dialog = (
+    <GefahrenZelleDetails
+      offen={detailKennung !== null}
+      // Die stabile Kennung trennt „anderer Datensatz" von „derselbe, frisch geladen"; nur
+      // Ersteres belegt das Formular neu (siehe `GefahrenZelleDetails`).
+      kennung={detailSchluessel}
+      zelle={detailZelle}
+      titel={detailTitel}
+      laeuft={detailSchluessel !== null && laufendeZelle === detailSchluessel}
+      // `onDetailsSpeichern`, nicht `onSetzen`: die Hülle leert nur, wenn der PUT angenommen
+      // wurde. `warnstufe` kommt aus der abgeleiteten Zelle, nicht aus dem Zustand; ohne Zeile
+      // gilt die Vorgabe „keine“.
+      onSpeichern={(beschreibung, gemeldetVon) =>
+        onDetailsSpeichern({
+          gefahrentyp: detailKennung!.typ,
+          schutzobjekt: detailKennung!.objekt,
+          warnstufe: zellStufe(detailZelle ?? undefined),
+          beschreibung,
+          gemeldet_von: gemeldetVon,
+        })
+      }
+      fehler={detailsFehler}
+      onSchliessen={() => {
+        setDetailKennung(null);
+        onDetailsSchliessen?.();
+      }}
+    />
+  );
+
+  return (
+    <>
+      {isListe ? (
+        <GefahrenListe
+          matrix={matrix}
+          darfSchreiben={darfSchreiben}
+          laedt={laedt}
+          laufendeZelle={laufendeZelle}
+          onSetzen={onSetzen}
+          onErlaeutern={(typ, objekt) => setDetailKennung({ typ, objekt })}
+          hervorgehoben={hervorgehoben}
+          dialog={dialog}
+        />
+      ) : (
+        <GefahrenRaster
+          matrix={matrix}
+          darfSchreiben={darfSchreiben}
+          laedt={laedt}
+          laufendeZelle={laufendeZelle}
+          onSetzen={onSetzen}
+          onErlaeutern={setDetailKennung}
+          hervorgehoben={hervorgehoben}
+        />
+      )}
       {!laedt && (
         <GefahrenErlaeuterungen
           matrix={matrix}
@@ -435,32 +482,7 @@ export default function GefahrenMatrix({
           }}
         />
       )}
-      <GefahrenZelleDetails
-        offen={detailKennung !== null}
-        // Die stabile Kennung trennt „anderer Datensatz" von „derselbe, frisch geladen"; nur
-        // Ersteres belegt das Formular neu (siehe `GefahrenZelleDetails`).
-        kennung={detailSchluessel}
-        zelle={detailZelle}
-        titel={detailTitel}
-        laeuft={detailSchluessel !== null && laufendeZelle === detailSchluessel}
-        // `onDetailsSpeichern`, nicht `onSetzen`: die Hülle leert nur, wenn der PUT angenommen
-        // wurde. `warnstufe` kommt aus der abgeleiteten Zelle, nicht aus dem Zustand; ohne Zeile
-        // gilt die Vorgabe „keine“.
-        onSpeichern={(beschreibung, gemeldetVon) =>
-          onDetailsSpeichern({
-            gefahrentyp: detailKennung!.typ,
-            schutzobjekt: detailKennung!.objekt,
-            warnstufe: zellStufe(detailZelle ?? undefined),
-            beschreibung,
-            gemeldet_von: gemeldetVon,
-          })
-        }
-        fehler={detailsFehler}
-        onSchliessen={() => {
-          setDetailKennung(null);
-          onDetailsSchliessen?.();
-        }}
-      />
+      {!isListe && dialog}
     </>
   );
 }
