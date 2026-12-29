@@ -224,6 +224,7 @@ use utoipa::OpenApi;
         crate::routes::uebung::ExerciseJump,
         crate::routes::uebung::ExercisePrepare,
         crate::routes::uebung::ExerciseCast,
+        crate::routes::uebung::ExercisePlayed,
         crate::routes::uebung::SprungZiel,
         crate::routes::uebung::InjectOutput,
         crate::routes::uebung::ExerciseSelfRun,

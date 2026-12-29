@@ -106,5 +106,7 @@ mod uebung;
 mod uebung_drehbuch;
 #[path = "../uebung_regie.rs"]
 mod uebung_regie;
+#[path = "../uebung_spieler.rs"]
+mod uebung_spieler;
 #[path = "../uhs_modulrecht.rs"]
 mod uhs_modulrecht;

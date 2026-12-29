@@ -23,6 +23,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { MELDUNGSART_LABEL, istAlarmiert } from './meldungKennzahlen';
 import { useGeraetDarf } from '../geraet/geraetSicht';
 import BerichtigtMarke from './BerichtigtMarke';
+import GespieltMarke from '../einsatz/GespieltMarke';
 import { KennungsLink } from '../components/kennungsLink';
 import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
@@ -441,6 +442,8 @@ function MeldungKarte({
           {m.lagerelevant && <Status groesse="klein" ton="bedien" wort="In der Lage ✓" />}
           {/* Aus einem Vorschlag des Maschinen-Eingangs übernommen (LLH-2112): Herkunft, kein Zustand. */}
           <MaschinenHerkunftMarke herkunft={m.maschinen_herkunft} />
+          {/* Von einer gespielten Stelle der Übung erfasst (LLH-2718). */}
+          <GespieltMarke rolle={m.played_by} />
           {m.auftrag_id != null &&
             darf('fremde-module') &&
             (m.is_auftrag_aufgehoben ? (

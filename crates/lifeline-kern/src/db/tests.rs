@@ -17118,3 +17118,110 @@ async fn migration_0494_uebung_regie() {
             .unwrap();
     assert_eq!((zustand.as_str(), meldung), ("eingespielt", None));
 }
+
+/// LLH-2718: gespielte Stellen. Bestehende Rollen werden gespielt und haben noch keinen Lauf; das
+/// Konto gehört höchstens einer Rolle, der Lauf ist JSON mit Grenze; die interne Kopplung verliert
+/// ihre Rolle, wenn die Übung geht.
+#[tokio::test]
+async fn migration_0495_uebung_spieler() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 495;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    for (nr, name) in [(1, "Leitstelle"), (2, "Regie")] {
+        sqlx::query(
+            "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) VALUES (?, ?, ?, 'leitstelle')",
+        )
+        .bind(u)
+        .bind(nr)
+        .bind(name)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    migriere_bis(&pool, VERSION).await;
+
+    let alt: (i64, Option<i64>, Option<i64>, Option<String>, Option<i64>) = sqlx::query_as(
+        "SELECT gespielt, lauf_ms, zufall, lauf, konto_id FROM uebung_rolle WHERE nr = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        alt,
+        (1, None, None, None, None),
+        "bestehende Rollen: gespielt, ohne Lauf"
+    );
+
+    let setzen = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    setzen("UPDATE uebung_rolle SET gespielt = 2 WHERE nr = 1")
+        .await
+        .expect_err("gespielt ist 0 oder 1");
+    setzen("UPDATE uebung_rolle SET lauf_ms = -1 WHERE nr = 1")
+        .await
+        .expect_err("Übungszeit nicht negativ");
+    setzen("UPDATE uebung_rolle SET lauf = '{' WHERE nr = 1")
+        .await
+        .expect_err("Lauf ist JSON");
+    sqlx::query("UPDATE uebung_rolle SET lauf = ? WHERE nr = 1")
+        .bind(format!("\"{}\"", "x".repeat(16_400)))
+        .execute(&pool)
+        .await
+        .expect_err("Lauf höchstens 16 KiB");
+    setzen("UPDATE uebung_rolle SET lauf = '{\"lage\":\"ruhig\"}', lauf_ms = 0 WHERE nr = 1")
+        .await
+        .expect("gültiger Lauf");
+
+    sqlx::query("UPDATE uebung_rolle SET konto_id = ? WHERE nr = 1")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .expect("Konto der Rolle");
+    sqlx::query("UPDATE uebung_rolle SET konto_id = ? WHERE nr = 2")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .expect_err("ein Konto gehört nur einer Rolle");
+
+    let rolle: i64 = sqlx::query_scalar("SELECT id FROM uebung_rolle WHERE nr = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let k: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, erstellt_von, \
+         laeuft_ab_at, uebung_rolle_id) VALUES (?, ?, 'lagemonitor', 'Gespielte Stelle', ?, \
+         '9999-12-31 23:59:59', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .bind(b)
+    .bind(rolle)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM uebung WHERE id = ?")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let nach: Option<i64> =
+        sqlx::query_scalar("SELECT uebung_rolle_id FROM geraet_kopplung WHERE id = ?")
+            .bind(k)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(nach, None, "die Kopplung verliert ihre Rolle mit der Übung");
+}

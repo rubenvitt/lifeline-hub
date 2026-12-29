@@ -803,6 +803,26 @@ impl AntragAkteur {
     }
 }
 
+/// Eine gespielte Stelle des Trainingsmodus (LLH-2718, ADR-0205): Kennung ihrer internen
+/// Gerätekopplung. Nur `uebung::spieler::akteur::ausfuehren` legt sie an ([`SpielerAkteur::neu`]);
+/// `CurrentUser` nimmt Konto und Gerätekontext daraus statt aus dem Cookie und prüft die
+/// Routenliste der Ansicht wie bei jedem Gerät.
+#[derive(Debug, Clone, Copy)]
+pub struct SpielerAkteur {
+    kopplung_id: i64,
+}
+
+impl SpielerAkteur {
+    /// Nur für `uebung::spieler::akteur::ausfuehren`: die Extension ersetzt das Cookie.
+    pub(crate) fn neu(kopplung_id: i64) -> Self {
+        Self { kopplung_id }
+    }
+
+    pub fn kopplung_id(&self) -> i64 {
+        self.kopplung_id
+    }
+}
+
 /// Extractor: der aktuell angemeldete Benutzer (aus Session-Cookie).
 /// Liefert 401, wenn kein gültiger Session-Cookie vorliegt, und 412, wenn eine schreibende
 /// Anfrage einen anderen Benutzer erwartet ([`pruefe_erwarteten_benutzer`], LFH-387). Weil
@@ -830,6 +850,18 @@ where
             .fetch_optional(&SqlitePool::from_ref(state))
             .await?
             .ok_or(AppError::Unauthorized)?;
+            return Ok(CurrentUser(benutzer));
+        }
+        // Eine gespielte Stelle (LLH-2718): handelt als ihre interne Gerätekopplung, nur solange
+        // die Übung sie spielen lässt (sonst 403), und nur über die Routen ihrer Ansicht.
+        if let Some(akteur) = parts.extensions.get::<SpielerAkteur>().copied() {
+            let (benutzer, geraet) = crate::uebung::spieler::akteur::aufloesen(
+                &SqlitePool::from_ref(state),
+                akteur.kopplung_id(),
+            )
+            .await?;
+            fordere_geraeteroute(parts, state, &geraet).await?;
+            parts.extensions.insert(geraet);
             return Ok(CurrentUser(benutzer));
         }
         let jar = crate::auth::cookie_kopf::jar(&parts.headers);

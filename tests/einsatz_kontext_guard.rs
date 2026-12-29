@@ -185,6 +185,7 @@ const LEITUNGS_HANDLER: &[(&str, &str, &str)] = &[
     ("uebung", "einlagen", "UebungLeiten"),
     ("uebung", "einspielen", "UebungLeiten"),
     ("uebung", "fortsetzen", "UebungLeiten"),
+    ("uebung", "gespielt_setzen", "UebungLeiten"),
     ("uebung", "selbstlauf", "UebungLeiten"),
     ("uebung", "springen", "UebungLeiten"),
     ("uebung", "starten", "UebungLeiten"),

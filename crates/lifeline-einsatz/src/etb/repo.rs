@@ -418,23 +418,33 @@ pub async fn laden_nach_client_id(
     }
 }
 
+/// Spalten der Anzeige samt Erfasser-Name und Marke „gespielt“ (LLH-2718), für [`laden`] und
+/// [`abfrage`]: eine Liste, damit beide dieselben Felder liefern.
+macro_rules! etb_spalten_sql {
+    () => {
+        concat!(
+            "SELECT e.id, e.lfd_nr, e.typ, e.inhalt, e.von, e.an, e.meldeweg, e.veranlassung, \
+                    e.erfasser_id, b.anzeigename AS erfasser_name, e.erfasser_funktion, e.ereigniszeit, e.received_at, \
+                    e.erfasst_lokal_at, e.berichtigt_eintrag_id, e.lagebericht_id, e.auftrag_id, \
+                    e.befehl_id, e.meldung_id, \
+                    (SELECT m.lfd_nr FROM meldung m WHERE m.id = e.meldung_id) AS meldung_lfd_nr, \
+                    e.nachforderung_id, e.client_id, e.zeitstellen, ",
+            crate::uebung::spieler::gespielt_von_sql!("e.erfasser_id"),
+            " AS played_by \
+             FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id"
+        )
+    };
+}
+
 /// Lädt einen einzelnen Eintrag als Anzeige (inkl. Erfasser-Name).
 /// `NotFound`, wenn der Eintrag nicht existiert.
 pub async fn laden(pool: &SqlitePool, id: i64) -> Result<EtbEintragAnzeige, AppError> {
-    let mut eintrag = sqlx::query_as::<_, EtbEintragAnzeige>(
-        "SELECT e.id, e.lfd_nr, e.typ, e.inhalt, e.von, e.an, e.meldeweg, e.veranlassung, \
-                e.erfasser_id, b.anzeigename AS erfasser_name, e.erfasser_funktion, e.ereigniszeit, e.received_at, \
-                e.erfasst_lokal_at, e.berichtigt_eintrag_id, e.lagebericht_id, e.auftrag_id, \
-                e.befehl_id, e.meldung_id, \
-                (SELECT m.lfd_nr FROM meldung m WHERE m.id = e.meldung_id) AS meldung_lfd_nr, \
-                e.nachforderung_id, e.client_id, e.zeitstellen \
-         FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id \
-         WHERE e.id = ?",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let mut eintrag =
+        sqlx::query_as::<_, EtbEintragAnzeige>(concat!(etb_spalten_sql!(), " WHERE e.id = ?"))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?
+            .ok_or(AppError::NotFound)?;
     folgeauftraege_nachladen(pool, std::slice::from_mut(&mut eintrag)).await?;
     anhaenge_nachladen(pool, std::slice::from_mut(&mut eintrag)).await?;
     berichtigungen_nachladen(pool, std::slice::from_mut(&mut eintrag)).await?;
@@ -950,15 +960,7 @@ pub async fn abfrage(
     // Der Join auf `benutzer` liefert nur `erfasser_name` und filtert nichts
     // (`erfasser_id` ist ein NOT-NULL-Fremdschlüssel) — deshalb steht er hier und nicht
     // in der gemeinsamen Bedingung, die die Zählungen ohne ihn fahren.
-    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
-        "SELECT e.id, e.lfd_nr, e.typ, e.inhalt, e.von, e.an, e.meldeweg, e.veranlassung, \
-                e.erfasser_id, b.anzeigename AS erfasser_name, e.erfasser_funktion, e.ereigniszeit, e.received_at, \
-                e.erfasst_lokal_at, e.berichtigt_eintrag_id, e.lagebericht_id, e.auftrag_id, \
-                e.befehl_id, e.meldung_id, \
-                (SELECT m.lfd_nr FROM meldung m WHERE m.id = e.meldung_id) AS meldung_lfd_nr, \
-                e.nachforderung_id, e.client_id, e.zeitstellen \
-         FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id",
-    );
+    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(etb_spalten_sql!());
     filter_bedingung(&mut qb, einsatz_id, &filter.merkmale());
 
     let aufsteigend = match filter.ordnung {

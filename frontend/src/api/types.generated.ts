@@ -4633,6 +4633,11 @@ export interface components {
              *     (LLH-1104 D1/D6). Fehlt ohne Kopplung.
              */
             nachforderung_id?: number | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, deren Konto den Eintrag
+             *     erfasst hat (auch der ETB-Eintrag ihrer Meldung). Fehlt bei allem anderen.
+             */
+            played_by?: string | null;
             received_at: string;
             typ: components["schemas"]["EtbTyp"];
             veranlassung?: string | null;
@@ -4784,6 +4789,13 @@ export interface components {
             /** Format: int64 */
             exercise_time_ms?: number | null;
             to?: components["schemas"]["SprungZiel"] | null;
+        };
+        /**
+         * @description Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,
+         *     `false` = Menschen besetzen sie.
+         */
+        ExercisePlayed: {
+            played: boolean;
         };
         /**
          * @description Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
@@ -7939,6 +7951,11 @@ export interface components {
              *     (auch in älteren Lageständen).
              */
             patienten?: components["schemas"]["MeldungPatient"][] | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Meldung erfasst hat.
+             *     Fehlt bei allem, was Menschen erfasst haben.
+             */
+            played_by?: string | null;
             prioritaet: components["schemas"]["Prioritaet"];
             /** @description Richtung intern/extern (LFH-87). */
             richtung: components["schemas"]["Richtung"];
@@ -9071,6 +9088,11 @@ export interface components {
             notiz?: string | null;
             /** @description Nummer der Papier-Patientenanhängetasche (LLH-1326), zum Abgleich; nicht eindeutig. */
             pat_nummer?: string | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Person angelegt hat.
+             *     Fehlt bei allem, was Menschen angelegt haben.
+             */
+            played_by?: string | null;
             /** Format: int64 */
             registrier_nr: number;
             rettungsmittel?: components["schemas"]["RettungsmittelStand"] | null;
@@ -11477,7 +11499,14 @@ export interface components {
             kind: components["schemas"]["Rollenart"];
             /** Format: int64 */
             nr: number;
+            /** @description Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort. */
+            played: boolean;
             role: string;
+            /**
+             * @description Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die
+             *     Stelle nichts getan hat oder kein Modell sie spielt.
+             */
+            state?: string | null;
             /**
              * Format: int64
              * @description Zugeordnete UHS; fehlt bei UHS-Rollen, wenn die UHS inzwischen entfallen ist.

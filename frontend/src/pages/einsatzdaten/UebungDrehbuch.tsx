@@ -1,13 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uebungszeit } from '../../anzeige/dauer';
-import { aendereBesetzung, ladeBesetzung, ladeDrehbuchAuswahl } from '../../api/drehbuch';
+import {
+  aendereBesetzung,
+  ladeBesetzung,
+  ladeDrehbuchAuswahl,
+  setzeGespielt,
+} from '../../api/drehbuch';
 import { listeEinheiten } from '../../api/einheiten';
 import { listeUhs } from '../../api/einsatzUhs';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { DrehbuchKopf, Rollenart, UebungAnzeige, Zuordnung } from '../../api/types';
-import { Knopfreihe, monoStil, Stapel, Textstufe } from '../../components/instrument';
+import type {
+  DrehbuchKopf,
+  Rollenart,
+  UebungAnzeige,
+  UebungRolle,
+  Zuordnung,
+} from '../../api/types';
+import {
+  Knopfreihe,
+  monoStil,
+  Segmentleiste,
+  Stapel,
+  Textstufe,
+} from '../../components/instrument';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { STELLENART } from '../../stammdaten/drehbuch/drehbuchText';
@@ -90,6 +107,7 @@ function ZuordnungZeilen({
   onChange,
   disabled,
   schmal = false,
+  zusatz,
 }: {
   cast: readonly RolleZeile[];
   wahl: Wahl;
@@ -98,6 +116,11 @@ function ZuordnungZeilen({
   disabled?: boolean;
   /** Schmale Spalte (Regie, LLH-2717): Rolle und Art in einer Zeile, die Stelle darunter. */
   schmal?: boolean;
+  /**
+   * Je Rolle ein Zusatz (Schalter gespielt/besetzt, LLH-2718): schmal in einer Zeile über beide
+   * Spalten, sonst als vierte Spalte.
+   */
+  zusatz?: (index: number) => ReactNode;
 }) {
   // Die Stelle steht schmal in einer eigenen Zeile über beide Spalten.
   const stelle = schmal ? { gridColumn: '1 / -1', marginBlockEnd: 'var(--lfh-luft-2)' } : {};
@@ -108,13 +131,15 @@ function ZuordnungZeilen({
         display: 'grid',
         gridTemplateColumns: schmal
           ? 'minmax(0, 1fr) max-content'
-          : 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
+          : zusatz
+            ? 'minmax(8rem, max-content) max-content minmax(12rem, 1fr) max-content'
+            : 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
         columnGap: 'var(--lfh-luft-3)',
         rowGap: 'var(--lfh-luft-1)',
         alignItems: 'center',
       }}
     >
-      {cast.map((r) => {
+      {cast.map((r, index) => {
         const liste = r.kind === 'uhs' ? stellen.uhs : stellen.einheiten;
         const wert = wahl[r.role] ?? null;
         // Eine Stelle trägt nur eine Rolle: die anderer Rollen fallen aus der Auswahl.
@@ -148,6 +173,7 @@ function ZuordnungZeilen({
                 <Textstufe>{liste.find((s) => s.value === wert)?.label ?? '–'}</Textstufe>
               </div>
             )}
+            {zusatz && <div style={stelle}>{zusatz(index)}</div>}
           </div>
         );
       })}
@@ -275,6 +301,12 @@ export function UebungBesetzungAnzeige({
     },
   });
 
+  const umschalten = useMutation({
+    mutationFn: ({ nr, played }: { nr: number; played: boolean }) =>
+      setzeGespielt(einsatzId, nr, played),
+    onSuccess: (neu) => qc.setQueryData(einsatzKeys.uebungBesetzung(einsatzId), neu),
+  });
+
   const b = besetzung.data;
   if (!b?.script_title) return null;
   const istWahl: Wahl = Object.fromEntries(
@@ -301,10 +333,24 @@ export function UebungBesetzungAnzeige({
           stellen={stellen}
           onChange={entwurf ? setEntwurf : undefined}
           disabled={aendern.isPending}
+          zusatz={
+            darf && !entwurf && uebung.state !== 'beendet'
+              ? (i) => {
+                  const rolle = b.cast[i]!;
+                  return (
+                    <GespieltSchalter
+                      rolle={rolle}
+                      onWechsel={(played) => umschalten.mutate({ nr: rolle.nr, played })}
+                    />
+                  );
+                }
+              : undefined
+          }
         />
       )}
       {luecke && <Textstufe ton="gedaempft">{luecke}</Textstufe>}
       <SpeicherFehler fehler={aendern.error} titel="Zuordnung nicht geändert" />
+      <SpeicherFehler fehler={umschalten.error} titel="Nicht umgeschaltet" />
       {darf && vorbereitet && b.cast.some((r) => r.kind !== 'leitstelle') && (
         <Knopfreihe>
           {entwurf ? (
@@ -324,6 +370,35 @@ export function UebungBesetzungAnzeige({
           )}
         </Knopfreihe>
       )}
+    </Stapel>
+  );
+}
+
+const GESPIELT_OPTIONEN = [
+  { wert: 'gespielt', label: 'gespielt' },
+  { wert: 'besetzt', label: 'besetzt' },
+] as const;
+
+/**
+ * Gespielt oder besetzt je Rolle (LLH-2718), auch während der Übung: Gespielt handelt die App
+ * an der Stelle, besetzt arbeiten dort Menschen. Daneben der Zustand, den das Modell meldet.
+ */
+function GespieltSchalter({
+  rolle,
+  onWechsel,
+}: {
+  rolle: UebungRolle;
+  onWechsel: (played: boolean) => void;
+}) {
+  return (
+    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+      <Segmentleiste<'gespielt' | 'besetzt'>
+        beschriftung={`${rolle.role} gespielt oder besetzt`}
+        wert={rolle.played ? 'gespielt' : 'besetzt'}
+        onWechsel={(w) => onWechsel(w === 'gespielt')}
+        optionen={GESPIELT_OPTIONEN}
+      />
+      {rolle.played && rolle.state && <Textstufe ton="gedaempft">{rolle.state}</Textstufe>}
     </Stapel>
   );
 }
