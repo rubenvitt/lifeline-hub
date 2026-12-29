@@ -19,6 +19,7 @@ import {
 import {
   ALS_LABEL,
   ALS_REIHE,
+  alsFehlt,
   alsSperre,
   alsVorbelegung,
   eintreffenBody,
@@ -112,7 +113,7 @@ export default function EintreffenModal({
     if (offenId != null && !m.isPending && m.error != null) m.reset();
   }, [offenId]);
 
-  const als: EintreffenAls = Form.useWatch('als', form) ?? 'melden';
+  const als: EintreffenAls | null = Form.useWatch('als', form) ?? null;
   const art = Form.useWatch('art', form);
   const isGeraet = art === 'geraet';
   useEffect(() => {
@@ -165,7 +166,7 @@ export default function EintreffenModal({
       {nachforderung?.bezeichnung && (
         <Typography.Paragraph type="secondary">{nachforderung.bezeichnung}</Typography.Paragraph>
       )}
-      <Feld label="Als" name="als">
+      <Feld label="Als" name="als" rules={ALS_REGELN}>
         <AlsFeld optionen={alsOptionen} />
       </Feld>
       {als === 'einheiten' && (
@@ -224,21 +225,33 @@ export default function EintreffenModal({
   );
 }
 
-/** Die Segmente „Als“; ein gesperrtes nennt seinen Grund. */
+/** Eine unbekannte Art ist nicht vorgewählt (LLH-2707): ohne Wahl nennt „Als“ den Grund. */
+const ALS_REGELN: Rule[] = [
+  {
+    validator: (_r, wert: EintreffenAls | null | undefined) => {
+      const fehlt = alsFehlt(wert ?? null);
+      return fehlt ? Promise.reject(new Error(fehlt)) : Promise.resolve();
+    },
+  },
+];
+
+/** Die Segmente „Als“; ein gesperrtes nennt seinen Grund. Ohne Wahl ist keines gewählt. */
 function AlsFeld({
   optionen,
   value,
   onChange,
 }: {
   optionen: readonly SegmentOption<EintreffenAls>[];
-  value?: EintreffenAls;
+  value?: EintreffenAls | null;
   onChange?: (als: EintreffenAls) => void;
 }) {
   return (
-    <Segmentleiste<EintreffenAls>
+    <Segmentleiste<EintreffenAls | ''>
       beschriftung="Als"
-      wert={value ?? 'melden'}
-      onWechsel={(als) => onChange?.(als)}
+      wert={value ?? ''}
+      onWechsel={(als) => {
+        if (als !== '') onChange?.(als);
+      }}
       optionen={optionen}
     />
   );
