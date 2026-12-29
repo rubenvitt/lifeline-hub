@@ -332,8 +332,12 @@ impl Leitstelle {
                 if let Some(a) = plan.anzahl {
                     rumpf["anzahl"] = json!(a);
                 }
-                let bis_da_ms = o.ausruecken_ms.unwrap_or(0) + o.fahrzeit_ms.unwrap_or(0);
-                // Auf die volle Minute aufgerundet, wie eine Leitstelle es durchgibt.
+                // Je Wechsel kann ein Schritt vergehen, bis sie ihn meldet (unterwegs, eingetroffen):
+                // mit diesem Puffer und auf die volle Minute aufgerundet, wie eine Leitstelle es
+                // durchgibt, wird die Nachforderung nie vor ihrer Meldung „überfällig“.
+                let bis_da_ms = o.ausruecken_ms.unwrap_or(0)
+                    + o.fahrzeit_ms.unwrap_or(0)
+                    + 2 * super::SCHRITT_MS;
                 let minuten = (bis_da_ms + 59_999) / 60_000;
                 if let Some(eta) = crate::zeit::plus_minuten(&schritt.jetzt, minuten) {
                     rumpf["eintreffen_erwartet_at"] = json!(eta);
