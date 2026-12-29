@@ -23,6 +23,8 @@
  * Kein Paneel trägt einen Fuß mit Quellenangabe: die Quellen nennt EINE Zeile am Seitenende
  * ({@link Quellenzeile}), ohne die Namen der Datenprodukte.
  */
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
+import { Kette } from '../components/instrument/kette';
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
 import type { WetterAktuell, WetterAnzeige, WetterOrt, WetterWarnung } from '../api/types';
@@ -193,6 +195,7 @@ function WarnungEintrag({
   warnzelle?: string | null;
 }) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   const [offen, setOffen] = useState(false);
   const textId = useId();
   const d = dwdWarnstufe[w.stufe];
@@ -246,8 +249,10 @@ function WarnungEintrag({
       >
         {abgelaufen && endeZeit
           ? `${endeWort} um ${standZeit(endeZeit, jetzt, konv)}`
-          : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
-        {andereZelle && ` · für ${andereZelle}`}
+          : isRuhig
+            ? warnZeitraum(w.beginn, w.ende, jetzt, konv).replace(' · ', ' ')
+            : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
+        {andereZelle && <Kette>{` · für ${andereZelle}`}</Kette>}
       </span>
       {hatText && (
         <span>
@@ -624,7 +629,7 @@ export function Quellenzeile({ mitPegel }: { mitPegel: boolean }) {
   return (
     <div data-lfh="wetter-quellen" style={{ paddingInline: token.padding }}>
       <Textstufe stufe="textKlein" ton="gedaempft">
-        {[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}
+        <Kette>{[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}</Kette>
       </Textstufe>
     </div>
   );

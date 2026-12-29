@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import { Button } from 'antd';
 /**
  * Die drei Paneele des Lage-Dashboards: Gefahrenmatrix · Sichtung · Jüngste ETB-Einträge (im Code
@@ -114,7 +115,7 @@ export function GefahrenmatrixPaneel({
             data-lfh="gefahren-beurteilung"
             style={{ ...schriftStil('textKlein'), color: rollen.achtungText }}
           >
-            {beurteilung}
+            <Kette>{beurteilung}</Kette>
           </span>
         ) : undefined
       }
@@ -355,7 +356,7 @@ export function MeldungsstromPaneel({
           // liest man im Strom die falsche Fassung als gültig.
           meta={
             <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-              {stromQuelle(e)}
+              <Kette>{stromQuelle(e)}</Kette>
             </BerichtigtMarke>
           }
         >

@@ -11,6 +11,7 @@
  *
  * Ohne festgelegten Pegel steht statt des Paneels {@link PegelLeerzeile} (LLH-1117).
  */
+import { Kette } from '../components/instrument/kette';
 import type { PegelAnzeige, PegelVerlauf } from '../api/types';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import {
@@ -114,8 +115,10 @@ export default function PegelPaneel({
               >
                 <div style={{ flex: `0 1 ${BLOCK_BREITE}px`, minWidth: 0 }}>
                   <Augenbraue als="h3">
-                    {z.name}
-                    {z.gewaesser ? ` · ${z.gewaesser}` : ''}
+                    <Kette>
+                      {z.name}
+                      {z.gewaesser ? ` · ${z.gewaesser}` : ''}
+                    </Kette>
                   </Augenbraue>
                   <Stapel richtung="zeile" abstand="xs" ausrichten="baseline">
                     <span
@@ -127,13 +130,15 @@ export default function PegelPaneel({
                     {z.einheit && <Textstufe ton="gedaempft">{z.einheit}</Textstufe>}
                   </Stapel>
                   <Textstufe als="div" stufe="textKlein" ton="text2">
-                    {[z.trend, z.stand].filter(Boolean).join(' · ')}
-                    {z.veraltet && (
-                      <span style={{ color: rollen.achtungText, fontWeight: 600 }}>
-                        {' · '}
-                        <span {...stattKante('achtung')}>{VERALTET}</span>
-                      </span>
-                    )}
+                    <Kette>
+                      {[z.trend, z.stand].filter(Boolean).join(' · ')}
+                      {z.veraltet && (
+                        <span style={{ color: rollen.achtungText, fontWeight: 600 }}>
+                          {' · '}
+                          <span {...stattKante('achtung')}>{VERALTET}</span>
+                        </span>
+                      )}
+                    </Kette>
                   </Textstufe>
                   {z.prognose && (
                     <Textstufe als="div" stufe="textKlein" ton="text2">

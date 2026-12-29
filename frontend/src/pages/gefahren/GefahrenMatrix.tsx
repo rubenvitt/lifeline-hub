@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Kette } from '../../components/instrument/kette';
 import { Button, Dropdown, Space, Table, Tooltip, Typography } from 'antd';
 import type { TableColumnsType, TableRef } from 'antd';
 import type { GefahrBewertung, Gefahrentyp, Schutzobjekt, Warnstufe } from '../../api/types';
@@ -337,26 +338,28 @@ function GefahrenRaster({
         }}
       >
         <Typography.Text type="secondary" role="note" aria-label="Legende der Matrix">
-          {WARNSTUFEN.map((w) => {
-            const { kuerzel, label } = warnstufeFlaeche[w.wert];
-            return `${kuerzel} ${label}`;
-          }).join(' · ')}
-          {' · '}
-          <span
-            aria-hidden="true"
-            data-lfh="legende-schraffur"
-            style={{
-              display: 'inline-block',
-              width: '1em',
-              height: '1em',
-              verticalAlign: '-0.15em',
-              ...schraffurStil(rollen.steuerRahmen),
-            }}
-          />{' '}
-          {ZELLE_NICHT_ANWENDBAR.label}
-          {/* Die Marke einer Zelle mit Erläuterung (LLH-1110), als Zeichen mit ihrem Wort. */}
-          {' · '}
-          <ErlaeuterungsZeichen lfh="legende-erlaeuterung" /> mit Erläuterung
+          <Kette>
+            {WARNSTUFEN.map((w) => {
+              const { kuerzel, label } = warnstufeFlaeche[w.wert];
+              return `${kuerzel} ${label}`;
+            }).join(' · ')}
+            {' · '}
+            <span
+              aria-hidden="true"
+              data-lfh="legende-schraffur"
+              style={{
+                display: 'inline-block',
+                width: '1em',
+                height: '1em',
+                verticalAlign: '-0.15em',
+                ...schraffurStil(rollen.steuerRahmen),
+              }}
+            />{' '}
+            {ZELLE_NICHT_ANWENDBAR.label}
+            {/* Die Marke einer Zelle mit Erläuterung (LLH-1110), als Zeichen mit ihrem Wort. */}
+            {' · '}
+            <ErlaeuterungsZeichen lfh="legende-erlaeuterung" /> mit Erläuterung
+          </Kette>
         </Typography.Text>
         {laedt && (
           <Typography.Text style={monoStil(token.fontSize)}>Bewertungen laden …</Typography.Text>

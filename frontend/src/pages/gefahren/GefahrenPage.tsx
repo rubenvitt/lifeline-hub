@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { KEINE_BERECHTIGUNG, modulName } from '../../einsatz/modulRegistry';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -82,6 +83,7 @@ export default function GefahrenPage() {
   const qc = useQueryClient();
 
   const { token } = theme.useToken();
+  const isRuhig = useRuhigeGestalt();
   const zeichenTheme = useZeichenTheme();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const titelId = useId();
@@ -455,7 +457,7 @@ export default function GefahrenPage() {
                   </KennungsLink>
                 )}
                 <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
-                  {`· ${aktuell.zonen_ids.length === 1 ? '1 Zone' : `${aktuell.zonen_ids.length} Zonen`}`}
+                  {`${isRuhig ? '' : '· '}${aktuell.zonen_ids.length === 1 ? '1 Zone' : `${aktuell.zonen_ids.length} Zonen`}`}
                 </Typography.Text>
               </span>
             </Stapel>
