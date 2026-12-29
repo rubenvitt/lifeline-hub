@@ -137,7 +137,7 @@
 }
 
 .ll-rahmen-unten:has(> .ll-eintragen-linie) > .ll-rahmen-haupt {
-  padding-inline-end: var(--ll-a);
+  padding-inline: 0 var(--ll-a);
 }
 
 .ll-rahmen-haupt[data-ort='leiste'] {
@@ -189,6 +189,20 @@
   font: inherit;
   font-weight: 600;
   white-space: normal;
+}
+
+/* Unten zählt das Wort: Ohne Zeichen und mit schmalem Rand bleibt es in einer Zeile. Das Laderad steht für
+   einen Zustand und bleibt, ebenso das Zeichen einer Taste ohne Wort. */
+.ll-rahmen-haupt button:not(.ant-btn-icon-only) {
+  padding-inline: var(--ll-a);
+}
+
+.ll-rahmen-haupt[data-ort='linie'] button:not(.ant-btn-icon-only) {
+  padding-inline: calc(var(--ll-a) * 0.6);
+}
+
+.ll-rahmen-haupt button:not(.ant-btn-icon-only) > .ant-btn-icon:not(.ant-btn-loading-icon) {
+  display: none;
 }
 
 /* Im Rahmen gelten Schrift und Kontrast der Lebenslinie, wie an `.ll-taste-haupt`. */

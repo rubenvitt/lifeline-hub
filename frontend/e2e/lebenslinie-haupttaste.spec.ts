@@ -99,6 +99,39 @@ for (const { width, height, dichte } of SCHIRME)
       });
   });
 
+for (const { width, height } of SCHIRME.slice(0, 2))
+  test(`steht auf jeder Seite ohne Zeichen und in einer Zeile: ${width}×${height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width, height });
+    const gemessen: string[] = [];
+    for (const s of SEITEN)
+      await test.step(s.name, async () => {
+        await ladeInDichte(page, seitenPfad(s, lage), 'komfortabel');
+        await seiteSteht(page, s, 'neu');
+        const taste = platz(page).locator('button').first();
+        if ((await taste.count()) === 0) return;
+        const { text, zeilen, zeichen } = await taste.evaluate((e) => {
+          const texte = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          const bereich = document.createRange();
+          bereich.selectNode(texte.nextNode()!);
+          return {
+            text: e.textContent,
+            zeilen: new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size,
+            zeichen: [...e.querySelectorAll('svg')].filter((x) => x.checkVisibility()).length,
+          };
+        });
+        gemessen.push(text!);
+        // 230 px Text neben „Eintragen“ gehen bei 360 nicht.
+        const passtNicht = width === 360 && text === 'Lagebesprechung abschließen';
+        expect
+          .soft({ text, zeilen, zeichen })
+          .toEqual({ text, zeilen: passtNicht ? 2 : 1, zeichen: 0 });
+      });
+    expect(gemessen.length, gemessen.join(', ')).toBeGreaterThan(20);
+  });
+
 test('mit Handschuh hochkant stehen Haupttaste, „Eintragen“ und „Bereiche“ in einer Reihe', async ({
   page,
 }) => {
