@@ -137,8 +137,16 @@ export function zeilenAusloeser(page: Page, angabe: string): Locator {
     .getByRole('button', { name: new RegExp(`^${angabe} (bearbeiten|eintragen)$`) });
 }
 
-export function kopfFelder(page: Page): { name: string; huelle: Locator; fokus: Locator }[] {
-  return ANGABEN.map((name) => {
+/**
+ * Die Zeilenauslöser der Angaben. `ohneNamen`: ohne Freigabe Personal fehlen die Namen der
+ * Besatzung, den Einheitsführer zu wählen geht dann nicht (LLH-2694); seine Zeile ist kein Ziel.
+ */
+export function kopfFelder(
+  page: Page,
+  { ohneNamen = false }: { ohneNamen?: boolean } = {},
+): { name: string; huelle: Locator; fokus: Locator }[] {
+  const angaben = ohneNamen ? ANGABEN.filter((a) => a !== 'Einheitsführer') : ANGABEN;
+  return angaben.map((name) => {
     const ausloeser = zeilenAusloeser(page, name);
     return { name, huelle: ausloeser, fokus: ausloeser };
   });
@@ -328,6 +336,10 @@ export async function checkGesperrtReady(page: Page, rolle: SperrRolle) {
   await zeigeReiter(page, 'Angaben');
   if (rolle === 'fuehrungspersonal') {
     await expect(zeilenAusloeser(page, 'Name')).toHaveAccessibleDescription('Messzug 446');
+    await expect(
+      zeilenAusloeser(page, 'Einheitsführer'),
+      'Vorbedingung: ohne Namen der Besatzung kein Wählen des Einheitsführers',
+    ).toHaveCount(0);
   } else {
     await expect(page.getByRole('region', { name: 'Kopfdaten' })).toContainText('Messzug 446');
     await expect(zeilenAusloeser(page, 'Name'), 'Vorbedingung: keine Zeilenauslöser').toHaveCount(
