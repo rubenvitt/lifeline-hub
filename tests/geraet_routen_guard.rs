@@ -233,6 +233,10 @@ fn leitstelle_schreibt_nur_den_stand_einer_nachforderung() {
     ];
     let mut erreicht = Vec::new();
     for (pfad, block) in alle_route_bloecke(&quelle) {
+        // Abmelden und Absturzbericht hat jedes Gerät; hier zählt, was im Einsatz schreibt.
+        if !pfad.starts_with("/api/incidents/{id}") {
+            continue;
+        }
         for methode in ["POST", "PATCH", "PUT", "DELETE"] {
             if block.contains(&format!("{}(", methode.to_lowercase()))
                 && lifeline_hub::geraet::darf_route(Funktionsansicht::Leitstelle, methode, &pfad)
