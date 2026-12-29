@@ -350,6 +350,69 @@ describe('Knopf „Eingänge“ (LLH-1143)', () => {
     await waitFor(() => expect(zaehler.gelesen).toEqual([9]));
   });
 
+  it('„Alle gelesen“ quittiert „Aufgenommen in …“ vorher einzeln, sonst stünde es in anderen Fenstern weiter (LLH-2706)', async () => {
+    // Der Server meldet „Alle gelesen“ mit einem Ereignis nur für den jüngsten Eingang (id 9). Die
+    // Alarmzone eines anderen Fensters, etwa der Einsatzliste, nimmt den Hinweis der Organisation
+    // nur einzeln weg; nach „Alle gelesen“ meldete der Server ihn nicht mehr.
+    const aufnahme = eintrag(3, {
+      art: 'einsatz_aufnahme',
+      bezug_typ: 'einsatz',
+      bezug_id: 1,
+      titel: 'Aufgenommen in Starkregen Nord 12',
+      pfad: '/einsaetze/1',
+    });
+    serverMit({ eintraege: [eintrag(9), aufnahme], ungelesen: 2 });
+    const anfragen: string[] = [];
+    server.use(
+      http.post('/api/notifications/:id/acknowledge', ({ params }) => {
+        anfragen.push(`einzeln ${String(params.id)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post('/api/incidents/:id/notifications/read', async ({ request }) => {
+        anfragen.push(`alle ${((await request.json()) as { bis_id: number }).bis_id}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eingänge, 2 ungelesen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle gelesen' }));
+    await waitFor(() => expect(anfragen).toEqual(['einzeln 3', 'alle 9']));
+  });
+
+  it('Scheitert die Einzelquittung, bleibt „Alle gelesen“ aus und lässt sich wiederholen (LLH-2706)', async () => {
+    const aufnahme = eintrag(3, { art: 'einsatz_aufnahme', bezug_typ: 'einsatz', bezug_id: 1 });
+    const zaehler = serverMit({ eintraege: [eintrag(9), aufnahme], ungelesen: 2 });
+    server.use(
+      http.post('/api/notifications/:id/acknowledge', () =>
+        HttpResponse.json({ fehler: 'verboten' }, { status: 403 }),
+      ),
+    );
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eingänge, 2 ungelesen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle gelesen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nicht gespeichert');
+    expect(zaehler.gelesen).toEqual([]);
+    // Das Ladezeichen verabschiedet sich mit einer Bewegung und heißt so lange noch „loading“.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Alle gelesen$/ })).toBeEnabled(),
+    );
+  });
+
+  it('Kennt der Server den Hinweis nicht mehr (404), geht „Alle gelesen“ trotzdem (LLH-2706)', async () => {
+    const aufnahme = eintrag(3, { art: 'einsatz_aufnahme', bezug_typ: 'einsatz', bezug_id: 1 });
+    const zaehler = serverMit({ eintraege: [eintrag(9), aufnahme], ungelesen: 2 });
+    server.use(
+      http.post('/api/notifications/:id/acknowledge', () =>
+        HttpResponse.json({ fehler: 'unbekannt' }, { status: 404 }),
+      ),
+    );
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eingänge, 2 ungelesen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle gelesen' }));
+    await waitFor(() => expect(zaehler.gelesen).toEqual([9]));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('„Alle gelesen“ ist gesperrt, wenn nichts ungelesen ist', async () => {
     serverMit({ eintraege: [eintrag(9, { quittiert_at: 'x' })], ungelesen: 0 });
     rendern();
