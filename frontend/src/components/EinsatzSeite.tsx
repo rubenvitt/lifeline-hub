@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   type CSSProperties,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
@@ -26,6 +27,7 @@ import { MenueAusloeser } from './MenueAusloeser';
 import HauptPlatz from './HauptPlatz';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
+import { useOhneMittelpunkt } from './instrument/kette';
 import { useRollen } from './instrument/rollenwerte';
 import {
   useArbeitsmodus,
@@ -733,6 +735,7 @@ export default function EinsatzSeite({
   );
 
   const koerperStil: CSSProperties = { maxWidth: seitenBreiteMax(breite) };
+  const ohnePunkte = useOhneMittelpunkt();
 
   // Am Handy im neuen Rahmen nennt die Ortszeile schon Bereich und Seite (nj8658vv): Auf der ersten
   // Ebene bleibt vom Kopf höchstens eine Zeile, auf einer Akte kommen Rückweg und Name dazu.
@@ -751,9 +754,16 @@ export default function EinsatzSeite({
         ]
       : []),
     ...(typeof meta === 'string'
-      ? meta.split(' · ').map((teil, i) => <span key={i}>{i > 0 ? `· ${teil}` : teil}</span>)
-      : Children.toArray(meta).map((teil, i) => <span key={i}>{teil}</span>)),
+      ? meta.split(' · ').map((teil, i) => (
+          // Das Komma gehört zum folgenden Teil: Fällt der weg, hängt keines am Ende.
+          <span key={i} className={i > 0 ? 'lfh-handykopf__folge' : undefined}>
+            {i > 0 ? `, ${teil}` : teil}
+          </span>
+        ))
+      : Children.toArray(ohnePunkte(meta)).map((teil, i) => <span key={i}>{teil}</span>)),
   ];
+  const isFolge = (teil: ReactElement<{ className?: string }>) =>
+    teil.props.className !== undefined;
   const [metaErster] = metaTeile;
   const metaRest = [
     ...metaTeile.slice(1),
@@ -766,10 +776,10 @@ export default function EinsatzSeite({
           keine Zahl halb dasteht: erst die hinteren Teile, dann der Stand, dann der erste. */}
       <span className="lfh-seitenkopf__meta" style={seitenMetaStil(farben)}>
         <span className="lfh-handykopf__teil">{metaErster}</span>
-        {metaRest.length > 0 && ' '}
+        {metaRest.length > 0 && !isFolge(metaRest[0]) && ' '}
         {/* Ein neuer Knoten erscheint, statt neben dem ersten Teil zu rücken. */}
         <span key={metaErster ? 'teile' : 'leer'} className="lfh-handykopf__rest">
-          {metaRest.flatMap((teil) => [teil, ' '])}
+          {metaRest.flatMap((teil, i) => (i > 0 && !isFolge(teil) ? [' ', teil] : [teil]))}
         </span>
       </span>
       {hasStand && (
@@ -885,7 +895,7 @@ export default function EinsatzSeite({
               {/* Platzhalter und Meta sind zwei Knoten (`key`), wie beim Datenstand unten. */}
               {meta ? (
                 <span key="meta" style={seitenMetaStil(farben)}>
-                  {meta}
+                  {ohnePunkte(meta)}
                 </span>
               ) : (
                 metaPlatzhalter && (

@@ -1099,7 +1099,7 @@ describe('EinsatzSeite: ein Kopf statt zwei am Handy im neuen Rahmen (nj8658vv)'
     expect(h1()).toHaveStyle({ position: 'absolute', width: '1px' });
     expect(kopf()).not.toContainElement(h1());
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(kopf()).toHaveTextContent(/^2 Schäden · 1 offen$/);
+    expect(kopf()).toHaveTextContent(/^2 Schäden, 1 offen$/);
   });
 
   it('hat die Seite nichts für die Zeile, bleibt keine', () => {

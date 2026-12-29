@@ -303,6 +303,11 @@
   margin-inline-end: var(--lfh-luft-1);
 }
 
+/* Ein Teil, der mit seinem Komma beginnt, schließt an den davor an. */
+.lfh-handykopf__teil:has(+ .lfh-handykopf__rest > .lfh-handykopf__folge:first-child) > * {
+  margin-inline-end: 0;
+}
+
 /* Tasten weichen nie, auch nicht um einen Bruchteil. Manche Seite reicht ihre eigene Reihe herein, die
    sonst umbräche. */
 .lfh-handykopf [data-lfh='seitenkopf-aktionen'],

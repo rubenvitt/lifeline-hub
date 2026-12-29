@@ -1,6 +1,7 @@
 import { Alert, Flex, theme, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { fehlerText as apiFehlerText } from '../api/client';
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import Stapel from './instrument/Stapel';
 import { Status } from './instrument/Status';
 
@@ -135,11 +136,17 @@ interface ZeilenFehlerProps {
  * ist der Prüfgriff, wie an den Modul-Zeilen der Einstellungen.
  */
 export function ZeilenFehler({ fehler, fallback, kennung }: ZeilenFehlerProps) {
+  const isRuhig = useRuhigeGestalt();
   const text = fehlerText(fehler, fallback);
   if (text === null) return null;
   return (
     <Typography.Text type="danger" role="alert" data-fehler="true">
-      {kennung != null && <Typography.Text>{kennung} · </Typography.Text>}
+      {kennung != null && (
+        <Typography.Text>
+          {kennung}
+          {isRuhig ? ': ' : ' · '}
+        </Typography.Text>
+      )}
       {text}
     </Typography.Text>
   );

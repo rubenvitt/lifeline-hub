@@ -1,3 +1,4 @@
+import { useTrenner } from './instrument/kette';
 import { Typography } from 'antd';
 import dayjs from 'dayjs';
 import { schrift, schriftskala } from '../theme/tokens';
@@ -177,6 +178,7 @@ function StandText({
   konventionen: AnzeigeKonventionen;
   alter?: string | null;
 }) {
+  const trenner = useTrenner();
   const uhrzeit = formatiereDatenstand(standMs, konventionen);
   const name = [`Datenstand ${uhrzeit}`, alter, offline ? 'offline' : null].filter(Boolean);
   const text = [`Stand ${uhrzeit}`, alter, offline ? 'offline' : null].filter(Boolean);
@@ -189,7 +191,7 @@ function StandText({
       aria-label={name.join(', ')}
       style={STIL}
     >
-      {text.join(' · ')}
+      {text.join(trenner)}
     </Typography.Text>
   );
 }

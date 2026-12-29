@@ -1,3 +1,4 @@
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { monoStil, useRollen } from '../components/instrument';
 import { kartenGrund, kartenKante } from './kartenKante';
@@ -49,6 +50,10 @@ export default function KommKarte({
   style?: CSSProperties;
 }) {
   const { token, rollen } = useRollen();
+  // Ruhig (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“): die Zeit ohne eigene Spaltenlinie, am Handy
+  // in der ersten Zeile, damit der Inhalt die Breite der Karte hat.
+  const isRuhig = useRuhigeGestalt();
+  const isZeile = useHandyRahmen() !== null && isRuhig;
   const kante = kartenKante(rollen, { alarm, unbearbeitet });
   return (
     <article
@@ -60,6 +65,7 @@ export default function KommKarte({
       data-gewaehlt={gewaehlt ? 'true' : undefined}
       style={{
         display: 'flex',
+        ...(isZeile ? { flexDirection: 'column' } : {}),
         alignItems: 'stretch',
         minWidth: 0,
         marginBottom: token.marginXS,
@@ -83,9 +89,10 @@ export default function KommKarte({
             paddingBlock: token.paddingSM,
             paddingInline: token.padding,
             display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-            borderInlineEnd: `1px solid ${rollen.flaeche3}`,
+            ...(isZeile
+              ? { alignItems: 'baseline', gap: token.marginXS, paddingBlockEnd: 0 }
+              : { flexDirection: 'column', gap: 2 }),
+            ...(isRuhig ? {} : { borderInlineEnd: `1px solid ${rollen.flaeche3}` }),
           }}
         >
           <span style={{ ...monoStil('mono', 500), color: rollen.text }}>{zeit}</span>
@@ -100,6 +107,8 @@ export default function KommKarte({
           minWidth: 0,
           paddingBlock: token.paddingSM,
           paddingInline: token.padding,
+          ...(isZeile && zeit != null ? { paddingBlockStart: token.paddingXXS } : {}),
+          ...(isRuhig && !isZeile && zeit != null ? { paddingInlineStart: 0 } : {}),
         }}
       >
         {children}

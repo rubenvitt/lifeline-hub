@@ -32,7 +32,9 @@ import type { UnterEbene } from './Markdown';
 import { Select } from './Select';
 import StatusWahl, { type StatusBedienung } from './StatusWahl';
 import Feldetikett from './instrument/Feldetikett';
+import { NUR_VORLESER } from './instrument/Status';
 import Filterhinweis from './instrument/Filterhinweis';
+import { useTrenner } from './instrument/kette';
 import { monoStil, rollenwerte } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import { zielEinzug } from './instrument/zielEinzug';
@@ -443,6 +445,12 @@ export type Kartenplan<T, K extends string> =
        * keine 60 px, der Titel brach Buchstabe für Buchstabe um (LLH-1093, Prüfliste).
        */
       gestapelt?: true;
+      /**
+       * Niedrige Karte am Handy im neuen Rahmen (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“): Das
+       * Etikett steht neben dem Wert, der Aufklapper in der Reihe der Aktionen. Felder in
+       * `ohneEtikett` sprechen für sich; ihr Etikett bleibt für Vorlesegeräte.
+       */
+      niedrig?: { ohneEtikett: readonly K[] };
     }
   | {
       art: 'eigen';
@@ -1678,7 +1686,7 @@ export default function Datensicht<T extends object, const K extends string>(
   // IDs für `aria-controls`/`aria-labelledby` im Kartenzweig. Die Zeilenkennung hängt kodiert
   // dahinter; ein Schlüssel mit Leerzeichen (Funkrufname) zerbräche sonst die IDREF-Liste.
   const idPraefix = useId();
-  const aufklappAusloeser = (zeile: T, mitRegion: boolean): ReactNode => {
+  const aufklappAusloeser = (zeile: T, mitRegion: boolean, isEng = false): ReactNode => {
     if (!aufklappen) return null;
     const k = schluessel(zeile);
     const offen = aufgeklappt.includes(k);
@@ -1690,7 +1698,10 @@ export default function Datensicht<T extends object, const K extends string>(
         aria-controls={mitRegion && offen ? `${idPraefix}-bereich-${idTeil(k)}` : undefined}
         aria-label={aufklappen.zugaenglicherName(zeile)}
         // `bedienText`, die Rolle für blauen TEXT; seit LFH-652 wertgleich mit antds `colorLink`.
-        style={{ color: rollenwerte(token).bedienText }}
+        style={{
+          color: rollenwerte(token).bedienText,
+          ...(isEng ? { paddingInline: token.paddingXS } : {}),
+        }}
         onClick={(e) => {
           // Die Tabelle darf den Klick nicht zusätzlich als Zeilenklick lesen.
           e.stopPropagation();
@@ -1965,6 +1976,7 @@ export default function Datensicht<T extends object, const K extends string>(
    * zu, dort ist die Gruppe eine POSITION. `gruppenZaehler` (frische Achse) speist den
    * Zählerstreifen des Tabellenzweigs, dort ist sie eine ZAHL und muss sofort stimmen.
    */
+  const trenner = useTrenner();
   const gruppenZaehler = gruppen ? gruppiere(sichtbareZeilen, gruppen) : [];
   const gruppenKarten = useMemo(
     () => (gruppenAchse ? gruppiere(sichtbareZeilen, gruppenAchse) : []),
@@ -2216,7 +2228,7 @@ export default function Datensicht<T extends object, const K extends string>(
             <Typography.Text type="secondary" data-lfh="datensicht-gruppenzaehler">
               {gruppenZaehler.map((g, i) => (
                 <Fragment key={g.wert}>
-                  {i > 0 && <span aria-hidden="true"> · </span>}
+                  {i > 0 && <span aria-hidden="true">{trenner}</span>}
                   <span style={{ whiteSpace: 'nowrap' }}>{gruppenZahl(g)}</span>
                 </Fragment>
               ))}
@@ -3047,7 +3059,9 @@ export default function Datensicht<T extends object, const K extends string>(
           onOffenAenderung={(offen) => reportKartenMenue(schluessel(zeile), offen)}
         />
       ) : null;
-    const aktionen = [knopf, menueKnopf].filter((k) => k != null);
+    const { niedrig } = karte;
+    const aufklappKnopf = aufklappen ? aufklappAusloeser(zeile, true, niedrig !== undefined) : null;
+    const aktionen = [knopf, niedrig ? aufklappKnopf : null, menueKnopf].filter((k) => k != null);
 
     return (
       <div
@@ -3059,9 +3073,10 @@ export default function Datensicht<T extends object, const K extends string>(
         <ListenEintrag
           actions={aktionen.length > 0 ? aktionen : undefined}
           gestapelt={karte.gestapelt}
+          actionsUmbruch={niedrig !== undefined}
           // Gestapelt stünde die Aktionszeile mit `paddingXS` (5 / 7 px) unter dem letzten Ziel des
           // Inhalts; die Leitlinie verlangt ≥ 8 / ≥ 16 px (Prüfliste LLH-1093, Kriterium 2).
-          style={karte.gestapelt ? { rowGap: token.padding } : undefined}
+          style={karte.gestapelt ? { rowGap: niedrig ? token.marginSM : token.padding } : undefined}
         >
           <Stapel abstand="xxs">
             <div
@@ -3106,14 +3121,29 @@ export default function Datensicht<T extends object, const K extends string>(
               )}
             </div>
             {felder.length > 0 && (
-              <div style={kartenFelderStil(token)}>
+              <div
+                style={{
+                  ...kartenFelderStil(token),
+                  ...(niedrig ? { rowGap: token.marginXXS } : {}),
+                }}
+              >
                 {felder.map((spalte) => (
                   <span
                     key={spalte.key}
                     data-lfh="datensicht-feld"
-                    style={{ display: 'inline-flex', flexDirection: 'column', minWidth: 0 }}
+                    style={{
+                      display: 'inline-flex',
+                      ...(niedrig
+                        ? { alignItems: 'baseline', columnGap: token.marginXS }
+                        : { flexDirection: 'column' }),
+                      minWidth: 0,
+                    }}
                   >
-                    <Feldetikett>{etikettVon(spalte) ?? spalte.key}</Feldetikett>
+                    {niedrig?.ohneEtikett.includes(spalte.key) ? (
+                      <span style={NUR_VORLESER}>{etikettVon(spalte) ?? spalte.key}</span>
+                    ) : (
+                      <Feldetikett>{etikettVon(spalte) ?? spalte.key}</Feldetikett>
+                    )}
                     <span style={spalte.zahl ? monoStil(token.fontSize) : undefined}>
                       {zelle(spalte, zeile, index)}
                     </span>
@@ -3121,7 +3151,7 @@ export default function Datensicht<T extends object, const K extends string>(
                 ))}
               </div>
             )}
-            {aufklappen && <div>{aufklappAusloeser(zeile, true)}</div>}
+            {aufklappKnopf && !niedrig && <div>{aufklappKnopf}</div>}
             {fehlerZeile}
           </Stapel>
         </ListenEintrag>

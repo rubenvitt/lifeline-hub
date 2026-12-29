@@ -1,4 +1,5 @@
 import { Button, Checkbox, ConfigProvider, Form, Modal, Typography, theme } from 'antd';
+import { useTrenner } from './instrument/kette';
 import Knopfreihe from './instrument/Knopfreihe';
 import type { FormInstance, FormProps, GlobalToken } from 'antd';
 import {
@@ -358,6 +359,7 @@ export function ErfassungsFormular<T extends object>({
 }: ErfassungsFormularProps<T>) {
   const { token } = theme.useToken();
   const { rollen } = useRollen();
+  const trenner = useTrenner();
   const fussRefDialog = useFokusabstandUnten(token.marginSM, FOKUSABSTAND_ERFASSUNG);
   const fussRefSeite = useFokusabstandUnten(token.marginSM, FOKUSABSTAND_ERFASSUNG_SEITE);
   const zusammenfassungId = useId();
@@ -710,7 +712,7 @@ export function ErfassungsFormular<T extends object>({
       )}
       <Typography.Text type="secondary" aria-live="polite" style={{ marginLeft: 'auto' }}>
         {zaehler > 0 && <span>Erfasst: {zaehler}</span>}
-        {zaehler > 0 && nichtGesendet > 0 && <span aria-hidden="true"> · </span>}
+        {zaehler > 0 && nichtGesendet > 0 && <span aria-hidden="true">{trenner}</span>}
         {nichtGesendet > 0 && (
           <span style={{ color: rollen.achtungText }}>nicht gesendet: {nichtGesendet}</span>
         )}
@@ -826,7 +828,7 @@ export function ErfassungsFormular<T extends object>({
                 data-lfh="erfassung-pruefung"
                 style={{ display: 'block', marginBottom: token.marginSM }}
               >
-                {pruefFehler.join(' · ')}
+                {pruefFehler.join(trenner)}
               </Typography.Text>
             )}
           </div>

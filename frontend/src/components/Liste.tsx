@@ -1,4 +1,5 @@
 import { Spin, theme } from 'antd';
+import { innenGrund, innenRahmen } from '../theme/randkante';
 import { createContext, useContext, useId } from 'react';
 import type { AriaAttributes, CSSProperties, Key, ReactNode } from 'react';
 import { KlickbareZeile } from './Klickbar';
@@ -146,9 +147,9 @@ export function Liste<T>({
   const containerStyle: CSSProperties = {
     ...(bordered
       ? {
-          border: `1px solid ${rollen.linie}`,
+          border: innenRahmen(rollen.linie),
           borderRadius: 0,
-          background: rollen.flaeche,
+          background: innenGrund(rollen.flaeche),
         }
       : {}),
     ...style,
@@ -249,12 +250,15 @@ interface ListenEintragAuswahlProps extends ListenEintragBasisProps {
   /** Button-semantische Auswahl der Zeile; Navigation bleibt ein nativer Link. */
   onClick: () => void;
   actions?: never;
+  actionsUmbruch?: never;
   kontext?: never;
 }
 
 interface ListenEintragAnzeigeProps extends ListenEintragBasisProps {
   /** Aktionen rechts, mit `gestapelt` darunter (analog antd `List.Item` `actions`). */
   actions?: ReactNode[];
+  /** Die Aktionen stehen mit Abstand statt Trennlinie und brechen um, wo die Breite nicht reicht. */
+  actionsUmbruch?: boolean;
   onClick?: never;
   /**
    * Handler des Kontextmenüs aus `useKontextMenue` (LLH-1598): Rechtsklick, langer Druck und Taste
@@ -268,6 +272,7 @@ type ListenEintragProps = ListenEintragAuswahlProps | ListenEintragAnzeigeProps;
 export function ListenEintrag({
   children,
   actions,
+  actionsUmbruch = false,
   onClick,
   gestapelt = false,
   style,
@@ -314,6 +319,7 @@ export function ListenEintrag({
             ...(gestapelt
               ? { flex: '1 1 100%', justifyContent: 'flex-start' }
               : { flex: '0 0 auto' }),
+            ...(actionsUmbruch ? { flexWrap: 'wrap' as const, gap: token.marginSM } : {}),
             margin: 0,
             padding: 0,
             listStyle: 'none',
@@ -325,7 +331,7 @@ export function ListenEintrag({
               // Farbe wie antds `.ant-list-item-action > li` (Buttons/Links überschreiben selbst;
               // greift nur für Text-/<span>-Aktionen).
               style={
-                i > 0
+                i > 0 && !actionsUmbruch
                   ? {
                       marginInlineStart: token.marginSM,
                       paddingInlineStart: token.marginSM,

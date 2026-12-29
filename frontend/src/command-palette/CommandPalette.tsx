@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { IconChevronRechts, IconKreuz, IconLupe, IconPfeilLinks } from '../icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
@@ -564,7 +565,7 @@ export function CommandPalette({
               whiteSpace: 'nowrap',
             }}
           >
-            {b.kontext}
+            <Kette>{b.kontext}</Kette>
           </span>
         )}
         {/* Bei grobem Zeiger keine Tastenmarke an der Zeile (LFH-982); ohne Pfeiltasten gibt es
@@ -776,7 +777,7 @@ export function CommandPalette({
                     color: farben.schwach,
                   }}
                 >
-                  {vorschau.kontext}
+                  <Kette>{vorschau.kontext}</Kette>
                 </span>
               )}
             </div>

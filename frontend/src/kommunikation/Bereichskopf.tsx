@@ -1,3 +1,4 @@
+import { useOhneMittelpunkt } from '../components/instrument/kette';
 import type { ReactNode } from 'react';
 import Datenstand from '../components/Datenstand';
 import { Augenbraue, schriftStil, useRollen } from '../components/instrument';
@@ -25,6 +26,7 @@ export default function Bereichskopf({
   isEng?: boolean;
 }) {
   const { token, rollen } = useRollen();
+  const ohnePunkte = useOhneMittelpunkt();
   return (
     <div
       data-lfh="bereichskopf"
@@ -49,7 +51,9 @@ export default function Bereichskopf({
       >
         <Augenbraue als={ueberschrift}>{titel}</Augenbraue>
         {meta != null && (
-          <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{meta}</span>
+          <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>
+            {ohnePunkte(meta)}
+          </span>
         )}
         {dataUpdatedAt != null && <Datenstand dataUpdatedAt={dataUpdatedAt} />}
       </div>

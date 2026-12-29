@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { Sprechgruppe } from '../api/types';
 import { InlineAngabe } from './InlineAngabe';
+import { useOhneMittelpunkt } from './instrument/kette';
 import { monoStil } from './instrument';
 import { mitBetriebsart, teileSprechgruppen } from './kommunikationsmittel';
 import SprechgruppenPicker from './SprechgruppenPicker';
@@ -91,6 +92,7 @@ export default function SprechgruppenAngabe({
   darfSchreiben: boolean;
   onSpeichern: SprechgruppenHandler;
 }) {
+  const ohnePunkte = useOhneMittelpunkt();
   const ids = (sprechgruppen ?? []).map((s) => s.id);
   // Vergleichsstand: der Serverstand beim Öffnen, fortgeschrieben um jeden angekommenen Schritt.
   // Nach einer Teilablehnung bleibt die Zeile offen; ein erneutes Speichern schickt dann nur, was
@@ -117,7 +119,7 @@ export default function SprechgruppenAngabe({
       anzeige={
         // Sprechgruppen sind Kennungen wie Funkrufnamen (ADR-0094, LLH-2084).
         <span data-schrift="kennung" style={monoStil('mono')}>
-          {sprechgruppenText(sprechgruppen)}
+          {ohnePunkte(sprechgruppenText(sprechgruppen))}
         </span>
       }
       leer={(w) => w.length === 0}

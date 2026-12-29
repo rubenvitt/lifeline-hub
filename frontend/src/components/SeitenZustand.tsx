@@ -11,6 +11,7 @@ import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { flaeche, schrift } from '../theme/tokens';
 import { formatiereDatenstand } from './Datenstand';
 import type { PlatzhalterRueckweg } from './Platzhalter';
+import { useOhneMittelpunkt, useTrenner } from './instrument/kette';
 import Paneel from './instrument/Paneel';
 import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
@@ -405,13 +406,16 @@ export function StandVeraltetBalken({
   /** `dataUpdatedAt` des ältesten betroffenen Stands (Geräteuhr); gesetzt = Serverfall. */
   serverStand?: number;
 }) {
+  const ohnePunkte = useOhneMittelpunkt();
   return (
     <Alert
       type="warning"
       showIcon
       banner
       data-lfh={serverStand != null ? 'stand-server' : undefined}
-      title={serverStand != null ? <ServerStand stand={serverStand} /> : STAND_VERALTET_GANZ}
+      title={
+        serverStand != null ? <ServerStand stand={serverStand} /> : ohnePunkte(STAND_VERALTET_GANZ)
+      }
       action={<Button onClick={onWiederholen}>Erneut abrufen</Button>}
     />
   );
@@ -420,6 +424,7 @@ export function StandVeraltetBalken({
 function ServerStand({ stand }: { stand: number }) {
   const { konventionen } = useAnzeigeKonventionen();
   const versatz = useServeruhrVersatz();
+  const trenner = useTrenner();
   const uhrzeit =
     stand > 0 && Number.isFinite(stand)
       ? formatiereDatenstand(aufServeruhr(stand, versatz), konventionen)
@@ -429,7 +434,7 @@ function ServerStand({ stand }: { stand: number }) {
       {SERVER_ANTWORTET_NICHT}
       {uhrzeit && (
         <>
-          {' · '}
+          {trenner}
           <span
             data-stand={stand}
             style={{ fontFamily: schrift.zahl, fontVariantNumeric: 'tabular-nums' }}
