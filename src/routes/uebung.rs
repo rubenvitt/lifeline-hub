@@ -7,27 +7,54 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::app::AppState;
 use crate::einsatz::kontext::EinsatzLeitungszugriff;
 use crate::einsatz::recht::UebungLeiten;
 use crate::error::AppError;
-use crate::extract::JsonBody;
+use crate::extract::{JsonBody, PfadParam};
 use crate::routes::einsatz::kopf_geaendert;
 use crate::uebung::besetzung::{self, RollenZuordnung, UebungBesetzung};
 use crate::uebung::drehbuch::{repo as drehbuch_repo, DrehbuchKopf};
+use crate::uebung::einlage::{self, EinlageAusgabe, UebungEinlagen};
 use crate::uebung::{self, repo, UebungAnzeige, UebungEnde};
 
 /// Höchste Übungszeit, auf die gesprungen werden darf: 30 Tage.
 pub const UEBUNGSZEIT_MAX_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
-/// Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts.
+crate::wire_enum::wire_enum! {
+    /// Sprungziel von `POST …/exercise/jump` statt einer Übungszeit (LLH-2717).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+    pub enum SprungZiel {
+        /// Die nächste offene Einlage nach der Übungszeit jetzt.
+        NaechsteEinlage => "next_inject",
+    }
+}
+
+/// Body von `POST …/exercise/jump`: die neue Übungszeit (nur vorwärts) oder ein Ziel, genau eins.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExerciseJump {
-    pub exercise_time_ms: i64,
+    #[serde(default)]
+    pub exercise_time_ms: Option<i64>,
+    #[serde(default)]
+    pub to: Option<SprungZiel>,
+}
+
+/// Body von `PUT …/exercise/injects/{nr}/output`: der Ausgabeweg, `null` = Vorgabe.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InjectOutput {
+    pub output: Option<EinlageAusgabe>,
+}
+
+/// Body von `PUT …/exercise/self-run`.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExerciseSelfRun {
+    pub self_run: bool,
 }
 
 /// Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
@@ -127,16 +154,33 @@ pub async fn springen(
     ctx: EinsatzLeitungszugriff<UebungLeiten>,
     JsonBody(body): JsonBody<ExerciseJump>,
 ) -> Result<Json<UebungAnzeige>, AppError> {
-    if !(0..=UEBUNGSZEIT_MAX_MS).contains(&body.exercise_time_ms) {
-        return Err(AppError::Validation(format!(
-            "Die Übungszeit liegt zwischen 0 und {} Stunden",
-            UEBUNGSZEIT_MAX_MS / 3_600_000
-        )));
+    match (body.exercise_time_ms, body.to) {
+        (Some(ms), None) if !(0..=UEBUNGSZEIT_MAX_MS).contains(&ms) => {
+            return Err(AppError::Validation(format!(
+                "Die Übungszeit liegt zwischen 0 und {} Stunden",
+                UEBUNGSZEIT_MAX_MS / 3_600_000
+            )));
+        }
+        (Some(_), None) | (None, Some(_)) => {}
+        _ => {
+            return Err(AppError::Validation(
+                "Entweder exercise_time_ms oder to".into(),
+            ))
+        }
     }
     let id = ctx.einsatz.id;
     let anzeige = crate::write_retry!(&state.pool, |conn| {
         let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
-        repo::springen(conn, &merkmal, body.exercise_time_ms, Utc::now()).await
+        let jetzt = Utc::now();
+        let ziel = match (body.exercise_time_ms, body.to) {
+            (Some(ms), _) => ms,
+            (None, _) => einlage::naechste_einlage_ms(conn, &merkmal, jetzt)
+                .await?
+                .ok_or_else(|| {
+                    AppError::UnprocessableEntity("Es kommt keine Einlage mehr".into())
+                })?,
+        };
+        repo::springen(conn, &merkmal, ziel, jetzt).await
     })?;
     kopf_geaendert(&state, id).await;
     Ok(Json(anzeige))
@@ -206,4 +250,105 @@ pub async fn besetzung_aendern(
     // Wer die Übung sonst noch leitet, sieht die neue Zuordnung über den Kopf (`einsatz`).
     kopf_geaendert(&state, id).await;
     Ok(Json(b))
+}
+
+// ── Regie: Einlagen (LLH-2717) ───────────────────────────────────────────────────────────────
+
+/// Einlagen der offenen Übung nach einer Änderung, für die Antwort.
+async fn einlagen_lesen(state: &AppState, id: i64) -> Result<Json<UebungEinlagen>, AppError> {
+    let mut conn = state.pool.acquire().await?;
+    einlage::laden(&mut conn, id)
+        .await?
+        .map(Json)
+        .ok_or(AppError::NotFound)
+}
+
+/// GET /api/incidents/{id}/exercise/injects — Einlagen der offenen Übung mit Zustand, Ausgabeweg,
+/// Wortlaut, Regie-Notiz und erwarteter Reaktion, nur für die Regie; 404 ohne offene Übung.
+pub async fn einlagen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    einlagen_lesen(&state, ctx.einsatz.id).await
+}
+
+/// POST /api/incidents/{id}/exercise/injects/{nr}/play — „Jetzt einspielen“ (digital: die App legt
+/// eine Meldung an) bzw. „Vorgelesen“ (Sprechzettel). Schon erledigt 422.
+pub async fn einspielen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, nr)): PfadParam<(i64, i64)>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    let id = ctx.einsatz.id;
+    let von = ctx.benutzer.id;
+    let eingespielt = crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        einlage::einspielen(conn, &merkmal, nr, Some(von), Utc::now()).await
+    })?;
+    uebung::takt::zustellen(&state, id, &[eingespielt]).await;
+    einlagen_lesen(&state, id).await
+}
+
+/// POST /api/incidents/{id}/exercise/injects/{nr}/skip — „Überspringen“.
+pub async fn ueberspringen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, nr)): PfadParam<(i64, i64)>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    let id = ctx.einsatz.id;
+    let von = ctx.benutzer.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        einlage::ueberspringen(conn, &merkmal, nr, Some(von), Utc::now()).await
+    })?;
+    uebung::takt::zustellen(&state, id, &[]).await;
+    einlagen_lesen(&state, id).await
+}
+
+/// POST /api/incidents/{id}/exercise/injects/{nr}/reopen — eine übersprungene Einlage wieder
+/// aufnehmen; eine eingespielte 422.
+pub async fn wieder_aufnehmen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, nr)): PfadParam<(i64, i64)>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    let id = ctx.einsatz.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        einlage::wieder_aufnehmen(conn, &merkmal, nr).await
+    })?;
+    uebung::takt::zustellen(&state, id, &[]).await;
+    einlagen_lesen(&state, id).await
+}
+
+/// PUT /api/incidents/{id}/exercise/injects/{nr}/output — Ausgabeweg einer offenen Einlage.
+pub async fn ausgabe_setzen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, nr)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<InjectOutput>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    let id = ctx.einsatz.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        einlage::ausgabe_setzen(conn, &merkmal, nr, body.output).await
+    })?;
+    uebung::takt::zustellen(&state, id, &[]).await;
+    einlagen_lesen(&state, id).await
+}
+
+/// PUT /api/incidents/{id}/exercise/self-run — Selbstlauf: ohne Übungsleitung gehen alle Einlagen
+/// digital zur Zeit ein.
+pub async fn selbstlauf(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    JsonBody(body): JsonBody<ExerciseSelfRun>,
+) -> Result<Json<UebungEinlagen>, AppError> {
+    let id = ctx.einsatz.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        einlage::selbstlauf_setzen(conn, &merkmal, body.self_run).await
+    })?;
+    uebung::takt::zustellen(&state, id, &[]).await;
+    einlagen_lesen(&state, id).await
 }

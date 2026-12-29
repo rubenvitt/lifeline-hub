@@ -197,6 +197,9 @@ const DokumentEingangPage = lazy(() => import('./extern/DokumentEingangPage'));
 // Wand (LLH-2730): ein eigenes Fenster, nicht im Startbündel.
 const WandPage = lazy(() => import('./arbeitsplatz/WandPage'));
 const NeuigkeitenPage = lazy(() => import('./neuigkeiten/NeuigkeitenPage'));
+// Regie der Übung (LLH-2717): nur in Übungen gebraucht, deshalb nachgeladen.
+const RegiePage = lazy(() => import('./pages/einsatzdaten/regie/RegiePage'));
+const RegieplanDruckPage = lazy(() => import('./pages/einsatzdaten/regie/RegieplanDruckPage'));
 // Karte ohne Einsatz (LLH-2574): MapLibre in eigenem Chunk wie `LagekartePage`.
 const KartePage = lazy(() => import('./karte/KartePage'));
 // Vorplanung ohne Einsatz (LLH-1586): eigener Chunk, nur Planer kommen hierher.
@@ -740,6 +743,17 @@ export const appRouten = createRoutesFromElements(
               element={
                 <DruckVorschau>
                   <EinsatzakteDruckPage />
+                </DruckVorschau>
+              }
+            />
+            {/* Regie der Übung (LLH-2717): Unterroute der Einsatzdaten; die Rechte prüft der
+              Server je Route, die Seite zeigt ohne „Übung leiten“ nur Zustand und Uhr. */}
+            <Route path="einsatzdaten/regie" element={<RegiePage />} />
+            <Route
+              path="einsatzdaten/regie/druck"
+              element={
+                <DruckVorschau>
+                  <RegieplanDruckPage />
                 </DruckVorschau>
               }
             />

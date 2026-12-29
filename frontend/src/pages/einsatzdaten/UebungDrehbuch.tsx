@@ -89,19 +89,26 @@ function ZuordnungZeilen({
   stellen,
   onChange,
   disabled,
+  schmal = false,
 }: {
   cast: readonly RolleZeile[];
   wahl: Wahl;
   stellen: Stellen;
   onChange?: (w: Wahl) => void;
   disabled?: boolean;
+  /** Schmale Spalte (Regie, LLH-2717): Rolle und Art in einer Zeile, die Stelle darunter. */
+  schmal?: boolean;
 }) {
+  // Die Stelle steht schmal in einer eigenen Zeile über beide Spalten.
+  const stelle = schmal ? { gridColumn: '1 / -1', marginBlockEnd: 'var(--lfh-luft-2)' } : {};
   return (
     <div
       data-lfh="uebung-zuordnung"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
+        gridTemplateColumns: schmal
+          ? 'minmax(0, 1fr) max-content'
+          : 'minmax(8rem, max-content) max-content minmax(12rem, 1fr)',
         columnGap: 'var(--lfh-luft-3)',
         rowGap: 'var(--lfh-luft-1)',
         alignItems: 'center',
@@ -122,7 +129,9 @@ function ZuordnungZeilen({
             <Textstufe>{r.role}</Textstufe>
             <Textstufe ton="gedaempft">{STELLENART[r.kind]}</Textstufe>
             {r.kind === 'leitstelle' ? (
-              <Textstufe ton="gedaempft">spielt die Regie</Textstufe>
+              <div style={stelle}>
+                <Textstufe ton="gedaempft">spielt die Regie</Textstufe>
+              </div>
             ) : onChange ? (
               <Select
                 aria-label={`Stelle für ${r.role}`}
@@ -131,11 +140,13 @@ function ZuordnungZeilen({
                 disabled={disabled}
                 options={liste.filter((s) => !belegt.has(s.value))}
                 onChange={(v: number) => onChange({ ...wahl, [r.role]: v })}
-                style={{ width: '100%' }}
+                style={{ width: '100%', ...stelle }}
                 showSearch={{ optionFilterProp: 'label' }}
               />
             ) : (
-              <Textstufe>{liste.find((s) => s.value === wert)?.label ?? '–'}</Textstufe>
+              <div style={stelle}>
+                <Textstufe>{liste.find((s) => s.value === wert)?.label ?? '–'}</Textstufe>
+              </div>
             )}
           </div>
         );
@@ -240,10 +251,13 @@ export function UebungBesetzungAnzeige({
   einsatzId,
   uebung,
   darf,
+  inRegie = false,
 }: {
   einsatzId: number;
   uebung: UebungAnzeige;
   darf: boolean;
+  /** Im Paneel „Stellen“ der Regie (LLH-2717): schmal, ohne Kopf (der Titel steht im Seitenkopf). */
+  inRegie?: boolean;
 }) {
   const qc = useQueryClient();
   const besetzung = useQuery({
@@ -272,13 +286,16 @@ export function UebungBesetzungAnzeige({
 
   return (
     <Stapel abstand="sm">
-      <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
-        <Textstufe ton="gedaempft">Drehbuch</Textstufe>
-        <Textstufe>{b.script_title}</Textstufe>
-        <span style={monoStil('monoKlein')}>{b.inject_count} Einlagen</span>
-      </Stapel>
+      {!inRegie && (
+        <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+          <Textstufe ton="gedaempft">Drehbuch</Textstufe>
+          <Textstufe>{b.script_title}</Textstufe>
+          <span style={monoStil('monoKlein')}>{b.inject_count} Einlagen</span>
+        </Stapel>
+      )}
       {b.cast.length > 0 && (
         <ZuordnungZeilen
+          schmal={inRegie}
           cast={b.cast}
           wahl={wahl}
           stellen={stellen}

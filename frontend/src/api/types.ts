@@ -207,6 +207,11 @@ export type GespeichertesDrehbuch = S['GespeichertesDrehbuch'];
 export type UebungBesetzung = S['UebungBesetzung'];
 export type UebungRolle = S['UebungRolle'];
 export type Zuordnung = S['RollenZuordnung'];
+/** Regie der Übung (LLH-2717): Einlagen mit Zustand und Ausgabeweg. */
+export type UebungEinlagen = S['UebungEinlagen'];
+export type UebungEinlage = S['UebungEinlage'];
+export type EinlageZustand = S['EinlageZustand'];
+export type EinlageAusgabe = S['EinlageAusgabe'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
 export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];

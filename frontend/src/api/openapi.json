@@ -8499,6 +8499,23 @@
         },
         "additionalProperties": false
       },
+      "EinlageAusgabe": {
+        "type": "string",
+        "description": "Ausgabeweg einer Einlage (LLH-2717): die App legt eine Meldung an, oder die Regie liest\nvor.",
+        "enum": [
+          "digital",
+          "sprechzettel"
+        ]
+      },
+      "EinlageZustand": {
+        "type": "string",
+        "description": "Was mit einer Einlage geschah (LLH-2717). Übersprungen lässt sich zurücknehmen,\neingespielt nicht.",
+        "enum": [
+          "offen",
+          "eingespielt",
+          "uebersprungen"
+        ]
+      },
       "Einlageweg": {
         "type": "string",
         "description": "Weg einer Einlage (LLH-2716).",
@@ -11926,14 +11943,24 @@
       },
       "ExerciseJump": {
         "type": "object",
-        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts.",
-        "required": [
-          "exercise_time_ms"
-        ],
+        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit (nur vorwärts) oder ein Ziel, genau eins.",
         "properties": {
           "exercise_time_ms": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SprungZiel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -11954,6 +11981,19 @@
           "script_id": {
             "type": "integer",
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExerciseSelfRun": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/self-run`.",
+        "required": [
+          "self_run"
+        ],
+        "properties": {
+          "self_run": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -15591,6 +15631,23 @@
             "description": "Davon im Status `offen` (Rückruf steht aus)."
           }
         }
+      },
+      "InjectOutput": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/injects/{nr}/output`: der Ausgabeweg, `null` = Vorgabe.",
+        "properties": {
+          "output": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinlageAusgabe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "InstanzGefunden": {
         "type": "object",
@@ -26808,6 +26865,13 @@
           }
         }
       },
+      "SprungZiel": {
+        "type": "string",
+        "description": "Sprungziel von `POST …/exercise/jump` statt einer Übungszeit (LLH-2717).",
+        "enum": [
+          "next_inject"
+        ]
+      },
       "Staerke": {
         "type": "object",
         "description": "Taktische Stärke (FwDV 3 / DV 100): Führer / Unterführer / Mannschaft.\n`gesamt` wird berechnet, nicht gespeichert. `u16`, damit auch ein Verband/Stab\nüber 255 nicht anstößt. Wiederverwendbar für Personal/Einheiten (K&M‑2/3).\n`FromRow` über die Spalten `fuehrer`, `unterfuehrer`, `mannschaft`, damit eine Abfrage\ndie gezählte Stärke flach mitliefern kann (UHS, LFH-1045).",
@@ -28306,6 +28370,134 @@
               "null"
             ],
             "description": "Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch."
+          }
+        }
+      },
+      "UebungEinlage": {
+        "type": "object",
+        "description": "Eine Einlage der offenen Übung, wie die Regie sie sieht: Wortlaut, Regie-Notiz und erwartete\nReaktion stehen nur hier, nie bei den Übenden.",
+        "required": [
+          "nr",
+          "at_ms",
+          "channel",
+          "from",
+          "text",
+          "expect",
+          "state",
+          "output"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit der Einlage in Millisekunden ab Start."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Einlageweg"
+          },
+          "done_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Serverzeitpunkt (UTC, RFC 3339) des Einspielens oder Überspringens."
+          },
+          "done_exercise_time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Übungszeit in diesem Moment."
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reaktion"
+            }
+          },
+          "expect_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/EinlageAbsender"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "output": {
+            "$ref": "#/components/schemas/EinlageAusgabe",
+            "description": "Der Ausgabeweg, der gilt ([`wirksame_ausgabe`])."
+          },
+          "output_choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinlageAusgabe",
+                "description": "Der von der Regie gewählte Ausgabeweg; fehlt er, gilt die Vorgabe."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Die digital angelegte Meldung."
+          },
+          "report_no": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ihre laufende Nummer."
+          },
+          "state": {
+            "$ref": "#/components/schemas/EinlageZustand"
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UebungEinlagen": {
+        "type": "object",
+        "description": "Einlagen und Selbstlauf der offenen Übung (`GET …/exercise/injects`).",
+        "required": [
+          "self_run",
+          "injects"
+        ],
+        "properties": {
+          "injects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UebungEinlage"
+            },
+            "description": "Nach Übungszeit, bei gleicher Zeit nach Nummer."
+          },
+          "self_run": {
+            "type": "boolean",
+            "description": "Ohne Übungsleitung: alle Einlagen gehen digital zur Zeit ein."
           }
         }
       },

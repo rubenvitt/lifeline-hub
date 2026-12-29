@@ -2328,6 +2328,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("angelegt_at", G_ZEIT),
             retain("geaendert_at", G_ZEIT),
             retain("drehbuch", G_DREHBUCH),
+            // Regie (LLH-2717): Schalter und das Konto, unter dem sie Meldungen ablegt.
+            retain("selbstlauf", G_KONFIG),
+            retain("regie_konto_id", G_FK),
         ],
     },
     // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.
@@ -2371,6 +2374,13 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erwartet", G_ENUM),
             retain("erwartet_notiz", G_DREHBUCH),
             retain("notiz", G_DREHBUCH),
+            // Regie (LLH-2717): was mit der Einlage geschah, wann und die angelegte Meldung.
+            retain("zustand", G_ENUM),
+            retain("ausgabe", G_ENUM),
+            retain("erledigt_at", G_ZEIT),
+            retain("erledigt_uebungszeit_ms", G_ZAEHLER),
+            retain("erledigt_von", G_FK),
+            retain("meldung_id", G_FK),
         ],
     },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.
