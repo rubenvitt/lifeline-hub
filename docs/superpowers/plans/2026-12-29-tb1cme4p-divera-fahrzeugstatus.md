@@ -3,7 +3,7 @@
 Entwurf: `docs/superpowers/specs/2026-12-29-tb1cme4p-divera-fahrzeugstatus-design.md`, freigegeben
 29.12.2026. Ein PR gegen `alpha`.
 
-1. Migration 0506: `adapter.konto_id`, Tabelle `divera_fahrzeug`.
+1. Migration 0508: `adapter.konto_id`, Tabelle `divera_fahrzeug`.
 2. `fahrzeug::divera` (lifeline-fachmodule): Antwort lesen, Liste in der Transaktion des Laufs
    speichern, Status nach dem Commit setzen (`status_setzen_mit`, Pool + Live-Hub), Anbindungskonto,
    Zuordnung laden/speichern. Unit-Tests in `fahrzeug/divera/tests.rs`.
