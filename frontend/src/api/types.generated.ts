@@ -2822,6 +2822,52 @@ export interface components {
             /** Format: int64 */
             discarded: number;
         };
+        /** @description Ein Divera-Fahrzeug in der Verwaltung des Adapters. */
+        DiveraFahrzeugZeile: {
+            /**
+             * Format: int64
+             * @description Kennung in Divera.
+             */
+            divera_id: number;
+            /**
+             * Format: int64
+             * @description Letzter FMS-Status in Divera (0–9).
+             */
+            fms?: number | null;
+            /** @description Zeitpunkt dieses Status (UTC, Format der Datenbank). */
+            fms_at?: string | null;
+            /** @description Ob der Status ein Gegenstück im Fahrzeug-Statuskatalog der Org hat. */
+            has_catalog_status: boolean;
+            /** @description Ob das Fahrzeug in der letzten Antwort von Divera stand. */
+            in_divera: boolean;
+            /** @description Funkrufname in Divera. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Vorschlag ohne Zuordnung: das Stammfahrzeug mit gleichem Funkrufnamen (ohne Leerraum,
+             *     Groß/klein egal), wenn es genau eines gibt und es noch frei ist.
+             */
+            suggested_vehicle_id?: number | null;
+            /**
+             * Format: int64
+             * @description Zugeordnetes Stammfahrzeug.
+             */
+            vehicle_id?: number | null;
+            /** @description Fahrzeugtyp in Divera (Kurzform). */
+            vehicle_type?: string | null;
+        };
+        /** @description Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org. */
+        DiveraZuordnung: {
+            /** @description Die Fahrzeuge aus Divera, zuerst die der letzten Antwort. */
+            divera_vehicles: components["schemas"]["DiveraFahrzeugZeile"][];
+            /** @description Die Stammfahrzeuge der Org zur Auswahl. */
+            vehicles: components["schemas"]["StammfahrzeugWahl"][];
+        };
+        /** @description Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670). */
+        DiveraZuordnungAenderung: {
+            /** @description Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben. */
+            assignments: components["schemas"]["ZuordnungEintrag"][];
+        };
         /** @description Der Eingang eines Einsatzes für die Dokumente-Seite. */
         DocumentInbox: {
             items: components["schemas"]["DocumentInboxItem"][];
@@ -10940,6 +10986,13 @@ export interface components {
             /** Format: int32 */
             zeile: number;
         };
+        /** @description Ein Stammfahrzeug zur Auswahl. */
+        StammfahrzeugWahl: {
+            fahrzeugtyp?: string | null;
+            funkrufname: string;
+            /** Format: int64 */
+            id: number;
+        };
         /**
          * @description Eine Standmeldung im Verlauf eines Bezirks (LFH-676), zurückgenommene eingeschlossen.
          *     `aktuell` kommt aus dem Zeiger des Bezirks — keine zweite Definition von „aktuell“.
@@ -13327,6 +13380,13 @@ export interface components {
          * @enum {string}
          */
         ZugriffFassung: "bereinigt" | "original";
+        /** @description Eine Zuordnung, wie die Verwaltung sie speichert. */
+        ZuordnungEintrag: {
+            /** Format: int64 */
+            divera_id: number;
+            /** Format: int64 */
+            vehicle_id?: number | null;
+        };
     };
     responses: never;
     parameters: never;

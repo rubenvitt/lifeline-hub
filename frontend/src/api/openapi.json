@@ -7008,6 +7008,114 @@
           }
         }
       },
+      "DiveraFahrzeugZeile": {
+        "type": "object",
+        "description": "Ein Divera-Fahrzeug in der Verwaltung des Adapters.",
+        "required": [
+          "divera_id",
+          "name",
+          "in_divera",
+          "has_catalog_status"
+        ],
+        "properties": {
+          "divera_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Kennung in Divera."
+          },
+          "fms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Letzter FMS-Status in Divera (0–9)."
+          },
+          "fms_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt dieses Status (UTC, Format der Datenbank)."
+          },
+          "has_catalog_status": {
+            "type": "boolean",
+            "description": "Ob der Status ein Gegenstück im Fahrzeug-Statuskatalog der Org hat."
+          },
+          "in_divera": {
+            "type": "boolean",
+            "description": "Ob das Fahrzeug in der letzten Antwort von Divera stand."
+          },
+          "name": {
+            "type": "string",
+            "description": "Funkrufname in Divera."
+          },
+          "suggested_vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Vorschlag ohne Zuordnung: das Stammfahrzeug mit gleichem Funkrufnamen (ohne Leerraum,\nGroß/klein egal), wenn es genau eines gibt und es noch frei ist."
+          },
+          "vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Zugeordnetes Stammfahrzeug."
+          },
+          "vehicle_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Fahrzeugtyp in Divera (Kurzform)."
+          }
+        }
+      },
+      "DiveraZuordnung": {
+        "type": "object",
+        "description": "Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org.",
+        "required": [
+          "divera_vehicles",
+          "vehicles"
+        ],
+        "properties": {
+          "divera_vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraFahrzeugZeile"
+            },
+            "description": "Die Fahrzeuge aus Divera, zuerst die der letzten Antwort."
+          },
+          "vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StammfahrzeugWahl"
+            },
+            "description": "Die Stammfahrzeuge der Org zur Auswahl."
+          }
+        }
+      },
+      "DiveraZuordnungAenderung": {
+        "type": "object",
+        "description": "Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670).",
+        "required": [
+          "assignments"
+        ],
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZuordnungEintrag"
+            },
+            "description": "Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben."
+          }
+        },
+        "additionalProperties": false
+      },
       "DocumentInbox": {
         "type": "object",
         "description": "Der Eingang eines Einsatzes für die Dokumente-Seite.",
@@ -27262,6 +27370,29 @@
           }
         }
       },
+      "StammfahrzeugWahl": {
+        "type": "object",
+        "description": "Ein Stammfahrzeug zur Auswahl.",
+        "required": [
+          "id",
+          "funkrufname"
+        ],
+        "properties": {
+          "fahrzeugtyp": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "funkrufname": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "StandVerlaufEintrag": {
         "type": "object",
         "description": "Eine Standmeldung im Verlauf eines Bezirks (LFH-676), zurückgenommene eingeschlossen.\n`aktuell` kommt aus dem Zeiger des Bezirks — keine zweite Definition von „aktuell“.",
@@ -33222,6 +33353,27 @@
           "bereinigt",
           "original"
         ]
+      },
+      "ZuordnungEintrag": {
+        "type": "object",
+        "description": "Eine Zuordnung, wie die Verwaltung sie speichert.",
+        "required": [
+          "divera_id"
+        ],
+        "properties": {
+          "divera_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
       }
     }
   }
