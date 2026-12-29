@@ -6,6 +6,8 @@ hört. Ein leerer Teil fällt samt Trenner weg, damit kein „· ·" stehen blei
 Kennzeichen und Nummer stehen mit `mono` in der Stufe `monoFein` (Zahlenfamilie, gleich breite
 Ziffern, vorher `meta`). Reicht die Breite nicht, bricht die Zeile zwischen den Teilen um.
 
+Im neuen Einsatzrahmen trennt der Abstand allein (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
+
 Steht eine Zeit in einem Wortteil („bis 14:32“), trägt `MetaZeile.Zahl` sie in Mono.
 
 Ersetzt `Text type="secondary" style={{ fontSize: 12 }}` mit Trennern von Hand. Regel:

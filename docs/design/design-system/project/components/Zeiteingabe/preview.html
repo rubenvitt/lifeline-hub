@@ -452,7 +452,7 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
   background: var(--lfh-alarm-flaeche);
 }
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 .lfh-diagramm:focus-visible {
   outline: 2px solid var(--lfh-bedien);
@@ -464,7 +464,7 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
   }
 }
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl[data-drang='alarm'] {
   background: var(--lfh-alarm-grund, var(--lfh-flaeche));
@@ -479,6 +479,40 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
 }
 @property --lfh-rand-links {
   syntax: '<length>';
@@ -821,6 +855,15 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
     --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
     --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
     --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
   }
   :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
     --lfh-randkante: initial;
@@ -842,6 +885,11 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
     --lfh-wahl-grund: initial;
     --lfh-wahlkante: initial;
     --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
   }
 }
 [data-statt-kante]::before {

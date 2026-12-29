@@ -92,7 +92,15 @@ Dort ist das Band EINE Zeile aus „Zahl Wort“, damit der erste Eintrag der Li
 steht. Passt sie nicht, rollt nur sie (`.lfh-zahlenzeile` in `sprache.css`); Alarm und Achtung
 stehen deshalb vorn. Die Notiz bleibt für Vorlesegerät und Zeiger da, sichtbar nur mit
 `isNotizInZeile`, wo die Zahl ohne sie irreführt. Balken entfallen. Ein Band, das selbst der Inhalt
-ist (Wetter, Akte, Karte eines Zeitfensters), setzt `alsInhalt` und bleibt ein Band.
+ist (Wetter, Akte, Karte eines Zeitfensters), setzt `alsInhalt` und steht als Liste: je Zeile Wort,
+Zahl, Notiz.
+
+── AN TABLET UND RECHNER IM NEUEN RAHMEN ───────────────────────────────
+
+Kein Fugenraster und keine führende Zahl (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“): „13
+unbearbeitet“ steht als Satzstück da, das Wort in Lesegröße, die Zahl eine Stufe größer, die Notiz
+darunter. Als Inhalt steht das Wort vorn („Temperatur 18,4 °C“). `groesse` gilt dort nicht. Die
+Spalten sind gleich breit, damit beim Laden keine Zahl die nächste schiebt.
 
 Regeln dazu:
 
