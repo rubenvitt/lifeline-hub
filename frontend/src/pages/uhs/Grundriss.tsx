@@ -50,6 +50,7 @@ import {
   stornierePlatz,
 } from '../../api/einsatzUhs';
 import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
+import GespieltMarke from '../../einsatz/GespieltMarke';
 import { registrierAnzeige } from '../../api/einsatzPerson';
 import { ZUSTAND_GRUND } from '../../api/abrufZustand';
 import VerbleibErfassung from '../../personen/VerbleibErfassung';
@@ -334,6 +335,13 @@ function personLabel(person: Person): string {
   return person.name ? `${nr} · ${person.name}` : `${nr} · unbekannt`;
 }
 
+/** Der Titel der Marke auf der Platzkarte: dazu die Herkunft „gespielt“ (LLH-2719). */
+function personTitel(person: Person): string {
+  return person.played_by
+    ? `${personLabel(person)} · gespielt · ${person.played_by}`
+    : personLabel(person);
+}
+
 interface PersonenkartenProps {
   person: Person | undefined;
   kompakt?: boolean;
@@ -384,7 +392,7 @@ function Personenkarte({ person, kompakt, testId }: PersonenkartenProps) {
       data-lfh="personenkarte"
       data-testid={testId}
       style={style}
-      title={kompakt ? personLabel(person) : undefined}
+      title={kompakt ? personTitel(person) : undefined}
     >
       <span style={{ flex: 'none', whiteSpace: 'nowrap', display: 'inline-flex' }}>
         <SichtungsTag kategorie={person.aktuelle_sichtung ?? null} form="kompakt" />
@@ -798,6 +806,9 @@ function PlatzKarte({
           // Angefordertes Rettungsmittel (LLH-1573, design.md D4) statt „belegt“: belegt zeigen
           // schon Fläche und Personenmarke.
           <RettungsmittelMarke person={belegtVon} />
+        ) : belegtVon?.played_by ? (
+          // Von der gespielten UHS der Übung aufgenommen (LLH-2719), ebenso statt „belegt“.
+          <GespieltMarke rolle={belegtVon.played_by} />
         ) : (
           belegtVon && <Status groesse="klein" ton="bedien" wort="belegt" />
         )}
@@ -1051,6 +1062,8 @@ function PersonenSpalte({
                   )}
                   {vorgemerkt?.has(p.id) && <VerbleibVorgemerkt />}
                   <RettungsmittelMarke person={p} />
+                  {/* Von der gespielten UHS der Übung aufgenommen (LLH-2719). */}
+                  <GespieltMarke rolle={p.played_by} />
                 </span>
                 {/* Geschwisterknoten der Drag-Karte, nicht ihr Kind: so hängt der Auslöser in
                     keinem klickbaren Vorfahren und braucht keinen `stopPropagation`-Riegel. Ein

@@ -54,13 +54,24 @@ pub async fn tick_einmal(state: &AppState, router: &axum::Router, jetzt: DateTim
             .await
             .unwrap_or(0);
         let wofuer = format!("Gespielte Stellen Übung {uebung_id}");
-        if let Some(Err(e)) = crate::erinnerung::isoliert(
+        match crate::erinnerung::isoliert(
             &wofuer,
             spieler::takt(&state.pool, router, uebung_id, jetzt),
         )
         .await
         {
-            tracing::warn!("{wofuer}: {e}");
+            Some(Ok(uebernommen)) if !uebernommen.is_empty() => {
+                // Ein echtes Gerät hat eine gespielte Stelle übernommen: ETB live, Regie lädt
+                // ihre Stellen am Ereignis `einsatz` nach.
+                for etb_id in uebernommen {
+                    state.live.publiziere(einsatz_id, etb_id);
+                }
+                state
+                    .live
+                    .publiziere_einsatz(einsatz_id, LiveEvent::Einsatz);
+            }
+            Some(Err(e)) => tracing::warn!("{wofuer}: {e}"),
+            _ => {}
         }
     }
     anzahl

@@ -35,10 +35,17 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
     ),
 ];
 
+/// Alle Listen: die allgemeinen Bausteine und die der Modelle. Jedes Modell trägt seine eigene
+/// Liste (`uhs::BAUSTEINE` …), damit die Teile 5–7 nebeneinander wachsen.
+pub fn listen() -> [&'static [(&'static str, &'static str)]; 2] {
+    [BAUSTEINE, super::uhs::BAUSTEINE]
+}
+
 /// Die Vorlage zum Anlass.
 pub fn baustein(anlass: &str) -> Option<&'static str> {
-    BAUSTEINE
-        .iter()
+    listen()
+        .into_iter()
+        .flatten()
         .find(|(a, _)| *a == anlass)
         .map(|(_, vorlage)| *vorlage)
 }
@@ -81,9 +88,10 @@ mod tests {
 
     #[test]
     fn anlaesse_sind_eindeutig_und_nennen_die_stelle() {
-        for (i, (anlass, vorlage)) in BAUSTEINE.iter().enumerate() {
+        let alle: Vec<(&str, &str)> = listen().into_iter().flatten().copied().collect();
+        for (i, (anlass, vorlage)) in alle.iter().enumerate() {
             assert!(
-                !BAUSTEINE[..i].iter().any(|(a, _)| a == anlass),
+                !alle[..i].iter().any(|(a, _)| a == anlass),
                 "{anlass} doppelt"
             );
             assert!(vorlage.starts_with("{stelle}: "), "{anlass}");
