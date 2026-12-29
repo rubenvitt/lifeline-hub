@@ -99,7 +99,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Abschnittskopf, Rail) · `Feldetikett` (benennt ein Feld: gemischt, `textKlein`, `gedaempft`, ohne
   Sperrung, `als="dt"` im Datenraster, `als="label"` an einer Eingabe; kein `style`, LLH-2045;
   die Augenbraue benennt kein Feld) · `Paneel`/`PaneelZeile` · `Formularpaneel` (Hülle im selben `<Form>`) ·
-  `PaneelZustand` · `Kennzahl`/`Kennzahlenband` („Zahl führt") · `Aufgliederung`/`Balken` (nie
+  `PaneelZustand` · `Kennzahl`/`Kennzahlenband` („Zahl führt"; im neuen Rahmen
+  als Satz, `src/lebenslinie/AGENTS.md`, „Ruhige Gestalt“) · `Aufgliederung`/`Balken` (nie
   Ersatz der Zahl) · `Zeitachseneintrag` · `StatusZelle`/`Status` (`wort` Pflicht, Übersetzung
   nur in `statusFlaeche.ts`; `Status` randlos, getönt, Formzeichen, Größen `klein`/`normal`) ·
   `Marke` (Kennzeichnung ohne Zustand, neutral, randlos; `onEntfernen` macht sie bedienbar) ·
@@ -1723,7 +1724,7 @@ und `pages/personen/`.
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
 - **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (im neuen Einsatzrahmen keiner:
-  `src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“;`alarm` vor dem Eingang in `linieStark`,
+  `src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“; `alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec
   `statusrollen`). „unbearbeitet" sitzt am `StatusDeskriptor`, keine
   fünfte `KommPhase`. **Eine fällige Erinnerung ist ein Wecker, keine Frist** (LLH-1911): sie

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
+import { findeGestaltbefunde } from './gestalt-kern';
 import { saeLage, SEITEN, seitenPfad, seiteSteht, type Lage } from './handy-seiten-kern';
 import { stelleAlarme } from './lebenslinie-kern';
 import { findeRandbefunde } from './randkanten-kern';
@@ -9,7 +10,8 @@ import { anmeldenAls } from './rollen-kern';
  * Kein farbiger Balken am senkrechten Rand und kein Etikett in Großbuchstaben im neuen
  * Einsatzrahmen (`src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“). Den Quelltext
  * hält `src/theme/randkante.guard.test.ts`; hier zählt der berechnete Stil je Seite, am Handy und am
- * Rechner, dazu Flächen, die nicht unter dem Rahmen im Baum stehen.
+ * Rechner, dazu Flächen, die nicht unter dem Rahmen im Baum stehen. Dieselben Seiten prüfen „Ruhige
+ * Gestalt“: kein Mittelpunkt zwischen Angaben, kein Kasten im Kasten, keine Riesenzahl.
  */
 
 test.describe.configure({ mode: 'parallel' });
@@ -49,6 +51,23 @@ test.beforeAll(async ({ browser }) => {
   await page.close();
 });
 
+/**
+ * Noch nicht umgestellt: Seiten, die Stufe 2 oder 3 neu baut, und Zeichnungen. Eine Zeile geht mit dem
+ * Umbau ihrer Seite.
+ */
+const OFFEN: readonly string[] = [
+  // Tagebuch (Stufe 2): Weg hinter Von und An, Vermerke.
+  '[data-lfh="etb-vonan"]',
+  '.etb-vermerk',
+  // Auftrag im Detail (Stufe 2): `Descriptions` im Paneel.
+  '.ant-descriptions',
+  // Zeichnung und Karte sind kein Kasten im Kasten.
+  '.lfh-org',
+  '[data-lfh="kartenausschnitt"]',
+  // Name eines Kartendiensts aus den Stammdaten.
+  '.ant-select-placeholder',
+];
+
 const BREITEN = [
   { name: 'Handy', width: 390, height: 844 },
   { name: 'Rechner', width: 1440, height: 900 },
@@ -59,13 +78,14 @@ for (const { name, width, height } of BREITEN) {
     test.use({ viewport: { width, height } });
 
     for (const seite of SEITEN) {
-      test(`${seite.name}: kein Balken, keine Großbuchstaben`, async ({ page }) => {
+      test(`${seite.name}: kein Balken, keine Großbuchstaben, ruhige Gestalt`, async ({ page }) => {
         await ohneDevtoolsKnopf(page);
         const { benutzername, passwort } = lage.konten.neu;
         await anmeldenAls(page, benutzername, passwort, { startseite: false });
         await page.goto(seitenPfad(seite, lage));
         await seiteSteht(page, seite, 'neu');
         expect(await findeRandbefunde(page)).toEqual([]);
+        expect(await findeGestaltbefunde(page, OFFEN)).toEqual([]);
       });
     }
 
@@ -111,4 +131,10 @@ test('Im bisherigen Rahmen stehen beide weiter, und die Messung sieht sie', asyn
   await seiteSteht(page, meldungen, 'bisherig');
   const arten = new Set((await findeRandbefunde(page)).map((b) => b.art));
   expect([...arten]).toEqual(expect.arrayContaining(['rand', 'versal', 'sperrung']));
+  const gestalt = new Set((await findeGestaltbefunde(page)).map((b) => b.art));
+  expect([...gestalt]).toEqual(expect.arrayContaining(['mittelpunkt', 'riesenzahl']));
+  const verpflegung = SEITEN.find((s) => s.name === 'Verpflegung')!;
+  await page.goto(seitenPfad(verpflegung, lage));
+  await seiteSteht(page, verpflegung, 'bisherig');
+  expect((await findeGestaltbefunde(page)).map((b) => b.art)).toContain('kasten');
 });

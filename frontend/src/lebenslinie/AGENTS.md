@@ -615,6 +615,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Schreiben an einer Zeile, nennt `components/KantenWort.tsx` es dort.
   - **Wächter:** `theme/randkante.guard.test.ts` (Quelltext, Ausnahmen mit Grund) und
     `e2e/lebenslinie-ohne-balken.spec.ts` (berechnete Stile auf jeder Seite, Handy und Rechner).
+- **Ruhige Gestalt** (Regel 10 der Spec): Auf jeder Seite im neuen Rahmen, auch einer alten, gilt:
+  - **Zahl und Wort lesen sich als Satz:** `Kennzahl` zeigt die Zahl höchstens eine Stufe über der
+    Lesegröße. Ein Band sind Mengen und liest sich „13 unbearbeitet“, am Handy als eine Zeile;
+    `alsInhalt` sind Angaben zu einer Sache und lesen sich „Kapazität 80“, am Handy untereinander.
+    `titel` beginnt groß, `wort` ist seine Form im Satz („offene Rückrufe“). Ein Ziel ist
+    unterstrichen, Alarm behält Zeichen, Wort und Fläche.
+  - **Kein Kasten im Kasten:** In einem Paneel hat nichts einen zweiten Rahmen oder Grund
+    (`innenRahmen`, `innenGrund` in `theme/randkante.ts`), Rasterzellen haben keine Fugen. Abstand oder
+    eine Linie von 1 px trennt. Bedienelemente, Tabellenzellen, `Status` und `Marke` sind kein Kasten,
+    ebenso Zeichnung und Karte (Grundriss, Organigramm, Kartenausschnitt).
+  - **Keine Mittelpunkte zwischen Angaben:** Komma, Abstand oder eigene Zeile, vorgelesen getrennt. Wer
+    eine Kette baut, nimmt `Kette`, `useTrenner`, `KopfKette` („Einheiten: 2 ohne Ausgabe“) oder
+    `WortMitZahl` („Mit Ausgabe (3)“) aus `components/instrument/kette.tsx`. Kopf, Paneel, Status,
+    Kennzahl und Zeitachse setzen eine fertige Kette selbst um. Ein Mittelpunkt in `title` bleibt.
+  - **Eine Quelle:** `useRuhigeGestalt()` (`einsatz/neuerRahmen.ts`) schaltet das DOM, der Schalter an
+    `<html>` die Fläche. Im alten Rahmen, im Druck, an der Gerätehülle und im Großbild
+    (`BisherigContext`) steht beides wie bisher.
+  - **Wächter:** `e2e/lebenslinie-ohne-balken.spec.ts` (`findeGestaltbefunde`) auf jeder Seite; was noch
+    umzubauen ist, steht dort in `OFFEN` und geht mit dem Umbau.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.
