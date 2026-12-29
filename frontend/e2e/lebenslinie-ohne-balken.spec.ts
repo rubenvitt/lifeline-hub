@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { saeLage, SEITEN, seitenPfad, seiteSteht, type Lage } from './handy-seiten-kern';
+import { stelleAlarme } from './lebenslinie-kern';
 import { findeRandbefunde } from './randkanten-kern';
 import { anmeldenAls } from './rollen-kern';
 
@@ -67,6 +68,23 @@ for (const { name, width, height } of BREITEN) {
         expect(await findeRandbefunde(page)).toEqual([]);
       });
     }
+
+    test('Blatt der Alarme: Wort und Zeichen statt Balken', async ({ page }) => {
+      await ohneDevtoolsKnopf(page);
+      const { benutzername, passwort } = lage.konten.neu;
+      await anmeldenAls(page, benutzername, passwort, { startseite: false });
+      await stelleAlarme(page, String(lage.einsatzId), () => [1, 2]);
+      const seite = SEITEN[0]!;
+      await page.goto(seitenPfad(seite, lage));
+      await seiteSteht(page, seite, 'neu');
+      await page
+        .locator('[data-lfh="ll-rahmen-kopf"]')
+        .getByRole('button', { name: /^Alarme/ })
+        .click();
+      const blatt = page.getByRole('complementary', { name: /Alarme/ });
+      await expect(blatt.getByText(/UHS Turnhalle 2: Material kritisch/)).toBeVisible();
+      expect(await findeRandbefunde(page)).toEqual([]);
+    });
 
     test('Sprungpalette: auch über dem Rahmen', async ({ page }) => {
       await ohneDevtoolsKnopf(page);
