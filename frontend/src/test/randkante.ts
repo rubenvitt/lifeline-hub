@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { CSSProperties } from 'react';
 
 /** Was `theme/sprache.css` im neuen Rahmen an `<html>` setzt, je Variable. */
 export const NEUER_RAHMEN: Record<string, string> = Object.fromEntries(
@@ -38,3 +39,15 @@ export const stilBisher = (el: HTMLElement, eigenschaft: keyof CSSStyleDeclarati
 /** Gesetzter Stil eines Elements, aufgelöst wie im neuen Rahmen. */
 export const stilNeu = (el: HTMLElement, eigenschaft: keyof CSSStyleDeclaration): string =>
   loeseKantenAuf(String(el.style[eigenschaft]), NEUER_RAHMEN);
+
+/** Ein Stilobjekt, jeder Wert aufgelöst wie im bisherigen Rahmen oder mit den Werten `neu`. */
+export const loeseStilAuf = (
+  stil: CSSProperties,
+  neu: Record<string, string> = {},
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(stil).map(([name, wert]) => [
+      name,
+      typeof wert === 'string' ? loeseKantenAuf(wert, neu) : wert,
+    ]),
+  );

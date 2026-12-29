@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
 import { useCommandPalette } from '../../command-palette/CommandPaletteProvider';
+import { useDruckModus } from '../../components/druck/useDruckModus';
 import { UebungsBand } from '../../components/instrument/Uebung';
 import { RAHMEN_RANG, useRahmenObenStapel } from '../../components/rahmenOben';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
@@ -22,7 +23,7 @@ import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
 import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
-import { NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
+import { BisherigContext, NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
@@ -93,7 +94,13 @@ function SeitenRahmen({
     () => ({ gerippe: buildGerippe, handy: isHandy ? { hauptPlatz, titel } : null }),
     [isHandy, hauptPlatz, titel],
   );
-  return <NeuerRahmenContext value={wert}>{children}</NeuerRahmenContext>;
+  const isImDruck = useDruckModus();
+  return (
+    <NeuerRahmenContext value={wert}>
+      {/* Auf Papier steht die Seite wie bisher, auch gedruckt aus dem neuen Rahmen. */}
+      <BisherigContext value={isImDruck}>{children}</BisherigContext>
+    </NeuerRahmenContext>
+  );
 }
 
 /**

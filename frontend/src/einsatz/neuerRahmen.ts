@@ -26,3 +26,19 @@ export interface NeuerRahmen {
 export const NeuerRahmenContext = createContext<NeuerRahmen | null>(null);
 
 export const useHandyRahmen = (): NeuerRahmen['handy'] => use(NeuerRahmenContext)?.handy ?? null;
+
+/**
+ * Fläche, die auch im neuen Rahmen gebaut ist wie bisher: Großbild, Druckansicht und jede Seite,
+ * solange sie gedruckt wird. Steht neben `BISHERIG` (`theme/randkante.ts`), das ihren Stil zurücknimmt.
+ */
+export const BisherigContext = createContext(false);
+
+/**
+ * Baut der Baustein ruhig, also ohne führende Zahl über kleinem Etikett, ohne Kasten im Kasten und
+ * ohne Mittelpunkt zwischen den Angaben (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“)? Im bisherigen
+ * Rahmen nie.
+ */
+export const useRuhigeGestalt = (): boolean => {
+  const isBisherig = use(BisherigContext);
+  return use(NeuerRahmenContext) !== null && !isBisherig;
+};

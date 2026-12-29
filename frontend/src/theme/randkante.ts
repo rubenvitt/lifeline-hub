@@ -78,3 +78,19 @@ export const wahlGrund = (grund = 'transparent'): string => `var(--lfh-wahl-grun
 
 /** `display` eines Zeichens, das im neuen Rahmen {@link stattKante} ablöst (etwa ein Farbpunkt). */
 export const nurBisherig = (display: string): string => `var(--lfh-nur-bisherig, ${display})`;
+
+/**
+ * Rahmen einer Fläche, die in einer anderen umrandeten Fläche stehen kann (Paneel, Raster, Karte). Im
+ * neuen Rahmen trägt ihn nur die äußere: Kein Kasten im Kasten. Was als äußere zählt, steht in
+ * `theme/sprache.css`.
+ */
+export const innenRahmen = (farbe: string): string => `var(--lfh-innen-rahmen, 1px solid ${farbe})`;
+
+/** Grund einer solchen Fläche; innen scheint im neuen Rahmen der äußere durch. */
+export const innenGrund = (grund: string): string => `var(--lfh-innen-grund, ${grund})`;
+
+/** Grund einer Rasterzelle; im neuen Rahmen trägt ihn das Raster. */
+export const zellenGrund = (grund: string): string => `var(--lfh-zellen-grund, ${grund})`;
+
+/** Einzug am Anfang einer Rasterzelle; im neuen Rahmen 0, wo die Fläche darum schon polstert. */
+export const zellenEinzug = (px: number): string => `var(--lfh-zellen-einzug, ${px}px)`;

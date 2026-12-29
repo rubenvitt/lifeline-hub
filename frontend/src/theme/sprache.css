@@ -180,7 +180,7 @@
    `flaeche`, eine leere Restspur bleibt deshalb Fläche statt grauer Kachel. Hier statt inline,
    weil das Raster jede Zellart trägt (Kennzahl, Datenfeld, Kopfangabe). */
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 
 /* Diagramm-Baukasten (LLH-2359, `components/instrument/diagramm/Diagramm.tsx`): das Bild ist ein
@@ -199,7 +199,7 @@
    der Link eingerückt in der Zelle (LFH-630, Einzug 0 / 4 / 8 px je Dichtestufe): Hover und
    Fokus liegen auf ihm, damit die Tönung die Trefffläche zeigt und nicht den stillen Rand. */
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
 }
 /* Im neuen Einsatzrahmen drängt ein Alarm mit Fläche und Zeichen statt mit der Kante. */
 .lfh-kennzahl[data-drang='alarm'] {
@@ -215,6 +215,43 @@
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+/* Das Band im neuen Rahmen ab dem Tablet: gleich breite Spalten ohne Fugen, je Zelle „Zahl Wort“ und
+   darunter die Notiz. */
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+/* Ein Band, das am Handy selbst der Inhalt ist: eine Zeile je Angabe, Wort, Zahl und Notiz fluchten. */
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
 }
 /* Zahlen über einer Liste am Handy im neuen Rahmen (nj8658vv): eine Zeile „Zahl Wort“, die nie umbricht.
    Passt sie nicht, rollt nur sie. Ihr Rand blendet aus, solange dahinter noch etwas steht: Ein Schnitt
@@ -727,6 +764,16 @@
     --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
     --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
     --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  /* Kein Kasten im Kasten: In einer umrandeten Fläche verliert jede weitere Rahmen und Grund. */
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
   }
   /* Großbild und Druckansicht stehen im neuen Rahmen und sehen aus wie bisher. */
   :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
@@ -749,6 +796,11 @@
     --lfh-wahl-grund: initial;
     --lfh-wahlkante: initial;
     --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
   }
 }
 /* Das Zeichen, wo vorher nur die Kante stand (`stattKante`). Ohne Schalter entsteht kein Kasten. */

@@ -11,3 +11,10 @@ export function HandyRahmen({ titel, children }: { titel?: string; children: Rea
     </NeuerRahmenContext>
   );
 }
+
+/** Der neue Einsatzrahmen an Tablet und Rechner: Die Seite trägt alles selbst, nur die Gestalt ist neu. */
+export function BreiterRahmen({ children }: { children: ReactNode }) {
+  return (
+    <NeuerRahmenContext value={{ gerippe: () => null, handy: null }}>{children}</NeuerRahmenContext>
+  );
+}

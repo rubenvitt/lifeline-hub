@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { DruckKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { SCHREIBWEISEN, schreibweiseParam, type Schreibweise } from '../../anzeige/schreibweise';
+import { BisherigContext } from '../../einsatz/neuerRahmen';
 import { useAdressWert } from '../../routing/useAdressWert';
 import { BISHERIG } from '../../theme/randkante';
 
@@ -30,7 +31,7 @@ export default function DruckVorschau({ children }: { children: ReactNode }) {
       <DruckKonventionen zeitdarstellung={schreibweiseParam(wahl)}>
         {/* Auch im neuen Einsatzrahmen zeigt die Druckansicht, was aufs Papier kommt. */}
         <div {...BISHERIG} style={{ display: 'contents' }}>
-          {children}
+          <BisherigContext value>{children}</BisherigContext>
         </div>
       </DruckKonventionen>
     </DruckVorschauKontext.Provider>
