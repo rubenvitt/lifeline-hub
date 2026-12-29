@@ -5,6 +5,7 @@ import {
   dauerAusgeschrieben,
   dauerZwischen,
   relativ,
+  dauerSekunden,
   restMinSek,
   uebungszeit,
   vorText,
@@ -98,6 +99,15 @@ describe('Restzeit eines Takts (QR-Anzeige, LLH-2292)', () => {
     expect(restMinSek(432)).toBe('7:12');
     expect(restMinSek(5)).toBe('0:05');
     expect(restMinSek(-3)).toBe('0:00');
+  });
+
+  it('dauerSekunden: Sekunden unter einer Stunde, danach wie dauer (LLH-2724)', () => {
+    expect(dauerSekunden(40_400)).toBe('40 s');
+    expect(dauerSekunden(88_000)).toBe('1 min 28 s');
+    expect(dauerSekunden(65_000)).toBe('1 min 05 s');
+    expect(dauerSekunden(31 * MIN)).toBe('31 min');
+    expect(dauerSekunden(65 * MIN + 30_000)).toBe('1 h 05 min');
+    expect(dauerSekunden(-5)).toBe('0 s');
   });
 });
 

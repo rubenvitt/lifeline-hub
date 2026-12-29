@@ -698,6 +698,23 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/self-run",
             put(routes::uebung::selbstlauf),
         )
+        // LLH-2724: Auswertung der Übung, auch nach dem Ende und dem Abschluss lesbar.
+        .route(
+            "/api/incidents/{id}/exercises",
+            get(routes::uebung::uebungen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation",
+            get(routes::uebung::auswertung),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/captured",
+            put(routes::uebung::erfasst_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/reactions/{kind}",
+            put(routes::uebung::reaktion_setzen),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",

@@ -53,6 +53,7 @@ calculators	Rechner
 callback	-
 cancel	abbrechen
 candidates	Kandidaten
+captured	erfasst
 care	Betreuung
 case-file	Einsatzakte
 cast	Besetzung
@@ -127,10 +128,12 @@ enrollment	-
 etb	ETB
 etb-snippets	ETB-Bausteine
 evacuation	Evakuierung
+evaluation	Auswertung
 events	-
 execution	Vollzug
 exercise	Übung
 exercise-scripts	Drehbücher
+exercises	Übungen
 existing	vorhandene
 expected	erwartet
 export	-
@@ -295,6 +298,7 @@ qualifications	Qualifikationen
 raster	-
 rating	Bewertung
 reachability	Erreichbarkeit
+reactions	Reaktionen
 reactivate	reaktivieren
 read	gelesen
 read-marker	Lesemarke

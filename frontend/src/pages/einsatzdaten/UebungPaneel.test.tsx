@@ -17,6 +17,7 @@ const uebung = (overrides: Partial<EinsatzAnzeige> = {}): EinsatzAnzeige =>
 
 function setup(einsatz: EinsatzAnzeige) {
   server.use(
+    http.get('/api/incidents/7/exercises', () => HttpResponse.json([])),
     http.get('/api/incidents/7/exercise/cast', () =>
       HttpResponse.json({
         script_title: 'Sanitätsdienst Stadtfest – Nachmittag auf der Festmeile',
@@ -48,6 +49,17 @@ describe('UebungPaneel (LLH-2715, LLH-2717)', () => {
       await screen.findByText('Sanitätsdienst Stadtfest – Nachmittag auf der Festmeile'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fortsetzen' })).toBeNull();
+  });
+
+  it('nach einer beendeten Übung: Weg in die Auswertung (LLH-2724)', async () => {
+    setup(uebung());
+    server.use(
+      http.get('/api/incidents/7/exercises', () =>
+        HttpResponse.json([{ id: 1, state: 'beendet', injects: 2 }]),
+      ),
+    );
+    expect(await screen.findByRole('button', { name: 'Auswertung' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regie öffnen' })).toBeInTheDocument();
   });
 
   it('ohne „Übung leiten“: Zustand und Uhr, kein Weg in die Regie', () => {

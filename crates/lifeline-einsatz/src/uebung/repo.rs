@@ -7,6 +7,7 @@ use sqlx::SqliteConnection;
 
 use super::besetzung::RollenZuordnung;
 use super::drehbuch::Drehbuch;
+use super::uhr::uhr_anhaengen;
 use super::{
     format_ms, parse_ms, uebungszeit_ms, UebungAnzeige, UebungEnde, UebungZustand, Uebungseinsatz,
 };
@@ -102,7 +103,8 @@ async fn load_open_in(
     Ok(zeile)
 }
 
-/// Schreibt den neuen Stand, nur wenn die Zeile noch im gelesenen Zustand steht.
+/// Schreibt den neuen Stand, nur wenn die Zeile noch im gelesenen Zustand steht, und hängt ihn an
+/// den Verlauf der Uhr (LLH-2724).
 async fn transition(
     conn: &mut SqliteConnection,
     zeile: &Zeile,
@@ -110,16 +112,22 @@ async fn transition(
     stand_ms: i64,
     laeuft_seit: Option<String>,
     erster_start: Option<String>,
+    jetzt: DateTime<Utc>,
 ) -> Result<UebungAnzeige, AppError> {
-    let geaendert = sqlx::query(
+    let geaendert = sqlx::query(concat!(
         "UPDATE uebung SET zustand = ?, uebungszeit_ms = ?, laeuft_seit = ?, \
-                gestartet_at = COALESCE(gestartet_at, ?), geaendert_at = datetime('now') \
-         WHERE id = ? AND zustand = ?",
-    )
+                gestartet_at = COALESCE(gestartet_at, ?), geaendert_at = datetime('now'), \
+                uhr_verlauf = ",
+        uhr_anhaengen!(),
+        " WHERE id = ? AND zustand = ?"
+    ))
     .bind(zustand.as_str())
     .bind(stand_ms)
     .bind(&laeuft_seit)
     .bind(erster_start)
+    .bind(format_ms(jetzt))
+    .bind(stand_ms)
+    .bind(laeuft_seit.is_some())
     .bind(zeile.id)
     .bind(&zeile.zustand)
     .execute(&mut *conn)
@@ -195,6 +203,7 @@ pub async fn starten(
         zeile.uebungszeit_ms,
         Some(seit.clone()),
         Some(seit),
+        jetzt,
     )
     .await
 }
@@ -213,7 +222,16 @@ pub async fn anhalten(
     )
     .await?;
     let stand = zeile.clock_now(jetzt);
-    transition(conn, &zeile, UebungZustand::Pausiert, stand, None, None).await
+    transition(
+        conn,
+        &zeile,
+        UebungZustand::Pausiert,
+        stand,
+        None,
+        None,
+        jetzt,
+    )
+    .await
 }
 
 /// Lässt die angehaltene Uhr ab ihrem Stand weiterlaufen.
@@ -236,6 +254,7 @@ pub async fn fortsetzen(
         zeile.uebungszeit_ms,
         Some(format_ms(jetzt)),
         None,
+        jetzt,
     )
     .await
 }
@@ -262,7 +281,7 @@ pub async fn springen(
     }
     let zustand = zeile.zustand()?;
     let laeuft_seit = (zustand == UebungZustand::Laeuft).then(|| format_ms(jetzt));
-    transition(conn, &zeile, zustand, ziel_ms, laeuft_seit, None).await
+    transition(conn, &zeile, zustand, ziel_ms, laeuft_seit, None, jetzt).await
 }
 
 /// Beendet die offene Übung des Einsatzes, ohne Prüfpunkt: Beenden geht immer (auch bei
@@ -277,14 +296,19 @@ pub async fn beenden(
         return Ok(false);
     };
     let stand = zeile.clock_now(jetzt);
-    let geaendert = sqlx::query(
+    let geaendert = sqlx::query(concat!(
         "UPDATE uebung SET zustand = 'beendet', uebungszeit_ms = ?, laeuft_seit = NULL, \
-                beendet_at = ?, beendet_grund = ?, geaendert_at = datetime('now') \
-         WHERE id = ? AND zustand = ?",
-    )
+                beendet_at = ?, beendet_grund = ?, geaendert_at = datetime('now'), \
+                uhr_verlauf = ",
+        uhr_anhaengen!(),
+        " WHERE id = ? AND zustand = ?"
+    ))
     .bind(stand)
     .bind(crate::zeit::formatiere_utc(jetzt))
     .bind(grund.as_str())
+    .bind(format_ms(jetzt))
+    .bind(stand)
+    .bind(false)
     .bind(zeile.id)
     .bind(&zeile.zustand)
     .execute(&mut *conn)
