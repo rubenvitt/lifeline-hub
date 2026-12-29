@@ -2594,6 +2594,19 @@ describe('MeldungenPage am Handy im neuen Rahmen', () => {
     expect(screen.getByRole('combobox', { name: 'Richtung' })).toBeInTheDocument();
   });
 
+  it('trägt „Filter“ in der Kopfzeile, zugeklappt ohne leere Leiste über der Liste', async () => {
+    amHandy();
+    await screen.findByText('Florian Nord 1');
+    const taste = screen.getByRole('button', { name: FILTER });
+    expect(taste.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Meldungen filtern' })).toBeNull();
+    await userEvent.click(taste);
+    expect(screen.getByRole('group', { name: 'Meldungen filtern' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /^Abgeschlossen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ansicht: Abgeschlossen aufheben' }));
+    expect(screen.getByRole('button', { name: FILTER })).toHaveFocus();
+  });
+
   it('nennt die Eingrenzung einmal, als Text des Bausteins, und hebt sie einzeln auf', async () => {
     amHandy('/einsaetze/1/meldungen?nur=unbearbeitet&richtung=extern');
     const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });

@@ -62,6 +62,8 @@ export interface FilterBereichProps {
   onOffenWechsel?: (isOffen: boolean) => void;
   /** Dazu die Taste der Seite: Sie bekommt den Fokus, wenn eine Wahl aufgehoben ist. */
   knopfRef?: RefObject<HTMLButtonElement | null>;
+  /** Kennung der Wahlfläche, auf die ihre Taste zeigt (`FilterKnopf steuert`). */
+  wahlenId?: string;
   /** Auch eine einzelne Wahl ohne Suche hinter „Filter“: Offen stünde der erste Eintrag zu tief. */
   isEinzelnVerborgen?: boolean;
   /** „Filter (n)“, wo die Seite das Gesetzte selbst an anderer Stelle zeigt und `gesetzt` leer lässt. */
@@ -105,6 +107,7 @@ export default function FilterBereich({
   zahl = countEinschraenkungen(gesetzt),
   rolle,
   knopfRef,
+  wahlenId: wahlenIdDerSeite,
   className,
   style,
   ref,
@@ -112,7 +115,8 @@ export default function FilterBereich({
 }: FilterBereichProps) {
   const isHandy = useHandyRahmen() !== null;
   const [isEigenOffen, setIsEigenOffen] = useState(false);
-  const wahlenId = useId();
+  const eigeneId = useId();
+  const wahlenId = wahlenIdDerSeite ?? eigeneId;
   const eigenerKnopf = useRef<HTMLButtonElement>(null);
 
   // `davor` und `suche` stehen in beiden Zweigen an derselben Stelle: Die Suche wird nie neu eingehängt.
@@ -139,6 +143,9 @@ export default function FilterBereich({
   const hasKnopf = !isKnopfDerSeite && wahlen > (suche || isEinzelnVerborgen ? 0 : 1);
   const isAufgeklappt = isOffen ?? isEigenOffen;
   const zeigtWahlen = wahlen > 0 && (isAufgeklappt || !(hasKnopf || isKnopfDerSeite));
+  const hasGesetztes = gesetzt.length > 0 || Boolean(stand) || onSucheLeeren !== undefined;
+  // Unter der Taste der Seite bliebe sonst ein leerer Kasten mit dem Abstand der Leiste stehen.
+  if (!(davor || suche || danach || hasKnopf || zeigtWahlen || hasGesetztes)) return null;
   return (
     <div
       ref={ref}

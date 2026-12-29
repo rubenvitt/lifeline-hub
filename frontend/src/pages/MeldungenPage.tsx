@@ -62,7 +62,11 @@ import {
   type RichtungFilter,
 } from '../routing/deeplinks';
 import Filterhinweis from '../components/instrument/Filterhinweis';
-import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import FilterBereich, {
+  countEinschraenkungen,
+  type GesetzteWahl,
+} from '../components/FilterBereich';
+import FilterKnopf from '../components/FilterKnopf';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import {
   istAlarmiert,
@@ -170,6 +174,9 @@ const RICHTUNG_MERKMAL: Record<Exclude<RichtungFilter, 'alle'>, string> = {
 };
 
 /** Stabile Vorgabe, damit `memo` an `MeldungKarte` bei fehlenden Mitgliedern greift. */
+/** Wahlfläche am Handy im neuen Rahmen, für `aria-controls` der Taste in der Kopfzeile. */
+const FILTERFLAECHE_ID = 'meldungen-wahlen';
+
 const KEINE_MITGLIEDER: { benutzer_id: number; anzeigename: string }[] = [];
 
 /** Meldung eines offenen Dialogs samt dem Einsatz, in dem er geöffnet wurde. */
@@ -198,6 +205,9 @@ export default function MeldungenPage() {
   // ersten Karte gehört in den ersten Schirm.
   const { istSchmal } = useViewport();
   const isHandy = useHandyRahmen() !== null;
+  // Am Handy im neuen Rahmen trägt die Kopfzeile „Filter“ wie bei den Betroffenen (nj8658vv).
+  const [isFilterOffen, setIsFilterOffen] = useState(false);
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -1124,6 +1134,17 @@ export default function MeldungenPage() {
           ]}
         />
       }
+      aktionen={
+        isHandy && (
+          <FilterKnopf
+            ref={filterKnopfRef}
+            offen={isFilterOffen}
+            onWechsel={setIsFilterOffen}
+            zahl={countEinschraenkungen(gesetzt)}
+            steuert={FILTERFLAECHE_ID}
+          />
+        )
+      }
       haupt={
         darfMelden && (
           // Solange eine Meldung unterwegs ist, bleibt das Paneel offen: die Antwort braucht ihren
@@ -1255,6 +1276,9 @@ export default function MeldungenPage() {
       <FilterBereich
         name="Meldungen filtern"
         gesetzt={gesetzt}
+        isOffen={isFilterOffen}
+        knopfRef={filterKnopfRef}
+        wahlenId={FILTERFLAECHE_ID}
         style={{
           display: 'flex',
           flexWrap: 'wrap',

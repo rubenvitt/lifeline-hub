@@ -253,4 +253,15 @@ describe('FilterBereich am Handy im neuen Rahmen', () => {
     expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull();
     expect(screen.getByText('2 Gruppen')).toBeVisible();
   });
+
+  it('zugeklappt, ohne Suche und ohne Gesetztes nimmt er unter der Taste der Seite keinen Platz', () => {
+    const { container, rerender } = render(true, { isOffen: false, suche: undefined });
+    expect(container.querySelector('.lfh-filterbereich')).toBeNull();
+    rerender(true, { isOffen: true, wahlenId: 'wahlen-der-seite' });
+    expect(document.getElementById('wahlen-der-seite')).toContainElement(
+      screen.getByRole('button', { name: 'Sortieren' }),
+    );
+    rerender(true, { gesetzt: [{ text: 'Spezies: Hund', onAufheben: vi.fn() }] });
+    expect(screen.getByText('Spezies: Hund')).toBeVisible();
+  });
 });
