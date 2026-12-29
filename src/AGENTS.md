@@ -337,6 +337,12 @@ Spec `oeffentliche-api-vertrag`, Herleitung
   (`pfad_fuer_protokoll`, Test `app::tests::einwurf_schluessel_steht_in_keiner_logzeile`). Eine
   Antwort trägt nie Daten und unterscheidet neu nicht von wiederholt. Was ein Schlüsselinhaber je
   Aufruf auslösen kann, loggt als `log_drossel::SammelzeileJe` je Zugang.
+  Ausnahme vom einen Prüfweg: `…/{schluessel}/trigger` (LLH-2669) gehört keinem Einwurf-Zugang,
+  sondern der Webhook-Adresse einer Anbindung (`adapter::ausloeser`, eigene Tabelle, Art mit
+  `nimmt_ausloeser`). Sie ruft `check_transport_und_quelle` statt `check_einwurf`, legt nichts ab
+  und zieht nur `naechster_abruf_at` vor (frühestens `ABSTAND_S` nach dem letzten Erfolg); ein
+  Aufruf während eines laufenden Abrufs holt `ausloeser::nachholen` im Lauf nach. Ein abgelöster
+  oder entfernter Webhook-Schlüssel zählt wie ein abgelöster Einwurf-Schlüssel nicht als Fehlversuch.
 - **Maschinen-Eingang** (LLH-2112, [ADR-0113](../docs/architektur/entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md)):
   `POST /api/v1/report-suggestions` (Scope `meldungen:write`) legt nur einen Vorschlag
   (`meldung_vorschlag`) im freigegebenen Einsatz an, nie eine Meldung oder einen ETB-Eintrag; Übernehmen und
@@ -1104,9 +1110,15 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   ihrer Funktionsansicht.
 - **Gespielte Leitstelle (LLH-2721): Ansicht `leitstelle`, nur intern.** Sie darf nur
   Nachforderungen lesen und ihren Stand ändern (`Rechte::nur_modul_schreiben`, Routen
-  `LEITSTELLE` in `geraet`); die Kopplungsmaske weist sie ab (`Funktionsansicht::nur_intern`),
+  `LEITSTELLE` in `geraet`), dazu Meldungen erfassen für Antworten auf Rückfragen (LLH-2722); die Kopplungsmaske weist sie ab (`Funktionsansicht::nur_intern`),
   angelegt wird sie allein in `uebung::spieler::konto`. Ablaufmodelle liegen je Rollenart in
   `uebung/spieler/<art>.rs` mit eigenem `BAUSTEINE`, registriert in `modell::Standardmodelle`.
+- **Rückfragen an gespielte Stellen (LLH-2722): Faktenblatt lesend, Antwort über die Ansicht.**
+  Eine Meldung an die Stelle (Empfänger = Rolle oder Name der Stelle, Art Anfrage oder „?“) hört
+  der Rahmen lesend (`spieler::rueckfrage`); die Antwort kommt aus
+  `Ablaufmodell::faktenblatt(&Value)` und geht als Meldung über die Route der Ansicht, nie zurück
+  ans Modell. Den Anfang „{Stelle}: Zu Ihrer Anfrage Nr. N:“ setzt immer der Rahmen
+  (`rueckfrage::ANTWORT_PRAEFIX`, die Auswertung erkennt Antworten daran).
 
 ## Backend — Instanzkopplung (LLH-1490)
 
@@ -1495,6 +1507,20 @@ Quellmodul.
   Anweisung oder im Kommentarblock direkt darüber (LLH-2528; je Aufruf ein eigener Kommentar, einer
   am Ende der Zeile davor zählt nicht); steht das Recht schon fest, `// Recht geprüft: <wo>.`.
   Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in `tests/einsatz_kontext_guard.rs`.
+
+## Backend — Namen aus dem Personal (LLH-2694, ADR-0206)
+
+Namen von Personen aus dem Personal an einer anderen Sache (heute die Besatzung einer Einheit)
+gehen nur an eine Sitzung mit Freigabe Personal. Regeln in
+[ADR-0206](../docs/architektur/entscheidungen/ADR-0206-namen-der-besatzung-nur-mit-freigabe-personal.md).
+
+- **Jede Antwort mit `EinheitAnzeige`** geht durch `fuer_leser` in `routes/einsatz_einheit.rs`
+  (`darf_zielmodul::<Personal>`, sonst `EinheitAnzeige::ohne_personennamen`). Ein neuer Weg, der
+  Einheiten ausliefert, nimmt denselben Schnitt.
+- **Der Eintrag bleibt, nur `name` fehlt**: Anzahl, Funktion, Position und „führt“ zählen weiter.
+- **Der Einheitsführer (`fuehrer_name`) bleibt** wie Abschnittsleitung, Führungskräfte der
+  Lagekarte und der Kommunikationsplan: eine Führungsangabe, keine Besatzung.
+- **Eingefrorene Dokumente** (Lagebild-Stände) tragen keine Namen der Besatzung.
 
 ## Backend — Lesen je Modul (LLH-2526)
 

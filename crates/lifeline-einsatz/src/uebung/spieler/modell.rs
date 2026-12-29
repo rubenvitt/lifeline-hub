@@ -11,6 +11,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::{Map, Value};
 
+use super::rueckfrage::Faktenblatt;
 use super::zufall::Zufall;
 use crate::uebung::drehbuch::Rollenart;
 
@@ -106,6 +107,16 @@ pub trait Ablaufmodell: Send + Sync {
     /// Kurzer Zustandstext für die Regie („4 von 10 Plätzen belegt“).
     fn lage(&self, _stelle: &Stelle, _zustand: &Value) -> Option<String> {
         None
+    }
+
+    /// Was die Stelle zur Übungszeit `ms` weiß, je Thema ein Satz (LLH-2722): daraus antwortet sie
+    /// auf Rückfragen, die Regie liest es als Sprechzettel. Der Zustand ist nur lesbar, also
+    /// ändert keine Antwort, was die Stelle tut. Ohne Fakten antwortet sie „keine Angaben“.
+    fn faktenblatt(&self, stelle: &Stelle, _zustand: &Value, _ms: i64) -> Faktenblatt {
+        Faktenblatt {
+            stelle: stelle.rolle.clone(),
+            fakten: Vec::new(),
+        }
     }
 }
 

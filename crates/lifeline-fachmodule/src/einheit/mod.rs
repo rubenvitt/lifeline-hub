@@ -81,7 +81,10 @@ pub struct EinheitTyp {
 pub struct EinheitMitgliedPerson {
     /// `einsatz_personal.id` der Dispozeile.
     pub ep_id: i64,
-    pub name: String,
+    /// Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag
+    /// bleibt, damit Anzahl, Funktion und Position stimmen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Qualifikation (Snapshot), wie `EinsatzPersonalAnzeige::funktion`.
     pub funktion: Option<String>,
     /// Einsatzfunktion (LLH-1067); angezeigt vor der Qualifikation.
@@ -303,6 +306,23 @@ pub struct EinheitAnzeige {
     pub vermerke: crate::einsatz::feld_vermerk::Vermerke,
 }
 
+impl EinheitAnzeige {
+    /// Nimmt die Namen der Personen heraus (LLH-2694, ADR-0206): an der Besatzung und an der
+    /// letzten Besetzung. Die Einträge bleiben, damit Anzahl, Funktion und Position stimmen.
+    /// Der Einheitsführer (`fuehrer_name`) bleibt: er ist eine Führungsangabe wie die
+    /// Abschnittsleitung.
+    pub fn ohne_personennamen(&mut self) {
+        for p in &mut self.personal_mitglieder {
+            p.name = None;
+        }
+        if let Some(b) = &mut self.letzte_besetzung {
+            for p in &mut b.personal {
+                p.name = None;
+            }
+        }
+    }
+}
+
 /// Die beim Auflösen festgehaltene Besetzung einer Einheit (LLH-1266, design.md D1/D2). Namen
 /// kommen beim Lesen aus den Dispositionszeilen; eine später stornierte Kraft fehlt.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, ToSchema)]
@@ -317,7 +337,10 @@ pub struct LetzteBesetzung {
 pub struct LetztePerson {
     /// `einsatz_personal.id` der Dispozeile.
     pub ep_id: i64,
-    pub name: String,
+    /// Name der Person; fehlt ohne Lesefreigabe Personal wie
+    /// [`EinheitMitgliedPerson::name`] (LLH-2694).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Qualifikation (Snapshot), wie [`EinheitMitgliedPerson::funktion`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub funktion: Option<String>,

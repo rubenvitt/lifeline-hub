@@ -44,6 +44,8 @@ mod helfer_sichtung;
 mod infotelefon_zaehler;
 #[path = "../kraefte_disposition.rs"]
 mod kraefte_disposition;
+#[path = "../kraefte_wiederholung.rs"]
+mod kraefte_wiederholung;
 #[path = "../kraefte_zeitachse.rs"]
 mod kraefte_zeitachse;
 #[path = "../material.rs"]

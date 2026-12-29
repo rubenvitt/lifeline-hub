@@ -251,10 +251,11 @@ impl Funktionsansicht {
     ///
     /// Die gespielte Leitstelle trägt nur Lesen und Schreiben der Nachforderungen (LLH-2721,
     /// ADR-0205): so scheitert auch eine Übernahme als Einheiten oder Material beim Eintreffen am
-    /// Zielmodul.
+    /// Zielmodul. Dazu Erfassen von Meldungen für ihre Antworten auf Rückfragen (LLH-2722).
     pub fn rechte(self) -> crate::einsatz::recht::Rechte {
         if self == Funktionsansicht::Leitstelle {
-            return crate::einsatz::recht::Rechte::nur_modul_schreiben("nachforderungen");
+            return crate::einsatz::recht::Rechte::nur_modul_schreiben("nachforderungen")
+                .mit_modul_erfassen("meldungen");
         }
         crate::einsatz::recht::mitgeliefert(self.rolle())
             .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
@@ -308,7 +309,8 @@ impl Funktionsansicht {
             Funktionsansicht::Einheit => &["einheiten", "auftraege", "meldungen", "personen"],
             // Keine Lage (Spec Helfer-App, „Anmelden“): der Live-Kanal trägt ihm nur das Ende.
             Funktionsansicht::Helfer => &[],
-            Funktionsansicht::Leitstelle => &["nachforderungen"],
+            // LLH-2722: Antworten auf Rückfragen als Meldung; gelesen nur die eigenen.
+            Funktionsansicht::Leitstelle => &["nachforderungen", "meldungen"],
         }
     }
 
@@ -766,6 +768,10 @@ const LEITSTELLE: &[(&str, &str)] = &[
         "POST",
         "/api/incidents/{id}/resource-requests/{nid}/arrival",
     ),
+    // Antworten auf Rückfragen (LLH-2722): Meldungen anlegen und die eigenen lesen, wie das
+    // UHS-Tablet.
+    ("GET", "/api/incidents/{id}/reports"),
+    ("POST", "/api/incidents/{id}/reports"),
 ];
 
 /// Ob eine Gerätesitzung mit dieser Ansicht die Route `(methode, pfad)` aufrufen darf. `pfad`
@@ -1389,7 +1395,8 @@ mod tests {
         }
     }
 
-    /// Gespielte Leitstelle (LLH-2721, ADR-0205): nur intern, nur der Stand einer Nachforderung.
+    /// Gespielte Leitstelle (LLH-2721, ADR-0205): nur intern, nur der Stand einer Nachforderung und
+    /// Meldungen erfassen (Antworten auf Rückfragen, LLH-2722).
     #[test]
     fn leitstelle_aendert_nur_den_stand_einer_nachforderung() {
         use crate::einsatz::recht::Rechte;
@@ -1399,12 +1406,20 @@ mod tests {
             .iter()
             .all(|a| a.nur_intern() == (*a == l)));
         assert!(!l.ist_stellengebunden());
-        assert_eq!(l.rechte(), Rechte::nur_modul_schreiben("nachforderungen"));
+        assert_eq!(
+            l.rechte(),
+            Rechte::nur_modul_schreiben("nachforderungen").mit_modul_erfassen("meldungen")
+        );
         assert!(l.rechte().darf_schreiben("nachforderungen"));
         for modul in ["meldungen", "etb", "personen", "einheiten", "material"] {
             assert!(!l.rechte().darf_schreiben(modul), "{modul}");
         }
-        assert_eq!(l.lese_module(), &["nachforderungen"]);
+        // Antworten auf Rückfragen (LLH-2722): Meldungen nur erfassen.
+        assert!(l.rechte().darf_erfassen("meldungen"));
+        for modul in ["etb", "chat", "dokumente"] {
+            assert!(!l.rechte().darf_erfassen(modul), "{modul}");
+        }
+        assert_eq!(l.lese_module(), &["nachforderungen", "meldungen"]);
         for (m, p) in [
             ("GET", "/api/incidents/{id}/resource-requests"),
             (
@@ -1420,6 +1435,8 @@ mod tests {
                 "POST",
                 "/api/incidents/{id}/resource-requests/{nid}/arrival",
             ),
+            ("GET", "/api/incidents/{id}/reports"),
+            ("POST", "/api/incidents/{id}/reports"),
         ] {
             assert!(darf_route(l, m, p), "Leitstelle darf {m} {p}");
         }
@@ -1434,7 +1451,7 @@ mod tests {
                 "POST",
                 "/api/incidents/{id}/resource-requests/{nid}/deliveries",
             ),
-            ("POST", "/api/incidents/{id}/reports"),
+            ("POST", "/api/incidents/{id}/reports/{mid}/status"),
             ("GET", "/api/incidents/{id}/persons"),
             ("POST", "/api/incidents/{id}/units"),
         ] {

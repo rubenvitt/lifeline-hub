@@ -759,6 +759,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("tz_organisation", G_ENUM),
             retain("fahrzeug_id", G_FK),
             retain("uhs_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     // ---------- Karte / freie Zeichen / Anhänge ----------
@@ -1417,6 +1419,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("tz_fachaufgabe", G_ENUM),
             retain("tz_organisation", G_ENUM),
             retain("aktueller_br_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     TabellenRegel {
@@ -1459,6 +1463,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("br_id", G_FK),
             // Herkunft aus einer Nachforderung (LLH-1226), nur die Kennung.
             retain("nachforderung_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     // Entnahmen und Rücklagen eines Verbrauchsguts (LLH-2535): Mengen, Zeiten, Benutzer-FK; kein

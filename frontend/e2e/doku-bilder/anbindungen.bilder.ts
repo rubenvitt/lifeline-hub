@@ -11,6 +11,8 @@ import { anmelden, expect, fotografiere, test, uhrAnhalten } from './kern';
  *                           „Zustand“ mit Ergebnis von „Verbindung prüfen“)
  *   geheimnis-ersetzen.png  frontend/src/components/Geheimfeld.tsx im Paneel „Geheimnisse“ der
  *                           Ansicht
+ *   adapter-webhook.png     frontend/src/pages/einstellungen/AdapterWebhook.tsx (Paneel „Webhook“
+ *                           eines Divera-Adapters, LLH-2669)
  *   divera-fahrzeuge.png    frontend/src/pages/einstellungen/AdapterDiveraFahrzeuge.tsx (Paneel
  *                           „Fahrzeuge“ der Art „Divera 24/7 · Fahrzeugstatus“, LLH-2670)
  *
@@ -159,6 +161,68 @@ async function stelle(page: Page, jetzt: Date) {
   );
 }
 
+/** Ein Divera-Adapter mit Webhook-Adresse (LLH-2669); nur für das Bild des Paneels „Webhook“. */
+async function stelleDivera(page: Page, jetzt: Date) {
+  const divera = {
+    id: 'a4',
+    name: 'Divera 24/7',
+    art: 'divera',
+    art_bezeichnung: 'Divera 24/7',
+    intervall_s: 60,
+    lan_erlaubt: false,
+    fehlversuche: 0,
+    angelegt_at: wire(jetzt, 60 * 24),
+    geaendert_at: wire(jetzt, 60 * 20),
+    einstellungen: {},
+    geheimnisse: [
+      {
+        name: 'accesskey',
+        bezeichnung: 'Accesskey',
+        pflicht: true,
+        is_gesetzt: true,
+        gesetzt_at: wire(jetzt, 60 * 20),
+        gesetzt_von_name: 'Admin',
+        is_unlesbar: false,
+      },
+    ],
+    zustand: 'ok',
+    letzter_erfolg_at: wire(jetzt, 2),
+    letzte_anzahl: 1,
+    naechster_abruf_at: wire(jetzt, -1),
+    webhook: {
+      angelegt_at: wire(jetzt, 60 * 3),
+      angelegt_von_name: 'Admin',
+      zuletzt_at: wire(jetzt, 2),
+    },
+  };
+  await page.route('**/api/admin/adapter', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            adapter: [divera],
+            arten: [
+              {
+                code: 'divera',
+                bezeichnung: 'Divera 24/7',
+                felder: [],
+                plaetze: [{ name: 'accesskey', bezeichnung: 'Accesskey', pflicht: true }],
+                intervall_min_s: 30,
+                intervall_vorschlag_s: 60,
+                http_im_lan: false,
+                zweck: 'abruf',
+                is_alarm: true,
+                nimmt_ausloeser: true,
+              },
+            ],
+            speicher: 'bereit',
+            speicher_fingerabdruck: '7f3a9c21e04b5d86',
+          },
+        })
+      : route.continue(),
+  );
+  await page.route('**/api/admin/adapter/a4/attempts', (route) => route.fulfill({ json: [] }));
+}
+
 /** Art „Divera 24/7 · Fahrzeugstatus“ (LLH-2670) in der Wire-Form von `AdapterArtAnzeige`. */
 const DIVERA_FMS_ART = {
   code: 'divera_fms',
@@ -170,6 +234,7 @@ const DIVERA_FMS_ART = {
   http_im_lan: false,
   is_alarm: false,
   zweck: 'abruf',
+  nimmt_ausloeser: false,
 };
 
 /** Ein Adapter der Art `divera_fms` mit Fahrzeugen aus der Übungslage. */
@@ -296,6 +361,16 @@ test.describe('anbindungen', () => {
     await paneel.getByRole('button', { name: 'Ersetzen' }).click();
     await expect(paneel.getByLabel('Neuer Wert für API-Schlüssel')).toBeFocused();
     await fotografiere(paneel, KAPITEL, 'geheimnis-ersetzen');
+  });
+
+  test('Paneel „Webhook“', async ({ page }) => {
+    await anmelden(page);
+    const jetzt = await uhrAnhalten(page);
+    await stelleDivera(page, jetzt);
+    await page.goto('/admin/einstellungen/anbindungen/adapter/a4');
+    const paneel = page.getByRole('region', { name: 'Webhook', exact: true });
+    await expect(paneel.getByText('Zuletzt aufgerufen')).toBeVisible();
+    await fotografiere(paneel, KAPITEL, 'adapter-webhook');
   });
 
   test('Paneel „Fahrzeuge“ (Divera 24/7 · Fahrzeugstatus)', async ({ page }) => {

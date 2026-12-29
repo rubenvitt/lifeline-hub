@@ -211,7 +211,8 @@ fn lagemonitor_schreibt_nichts() {
 
 /// Gespielte Leitstelle (LLH-2721, ADR-0205): von allen schreibenden Einsatzrouten in
 /// `src/app.rs` erreicht sie nur den Stand einer Nachforderung (zusagen, ablehnen, Status,
-/// Eintreffen) und das Verwerfen eines eigenen Antrags, das jede schreibende Ansicht hat.
+/// Eintreffen), das Anlegen einer Meldung (Antworten auf Rückfragen, LLH-2722) und das Verwerfen
+/// eines eigenen Antrags, das jede schreibende Ansicht hat.
 #[test]
 fn leitstelle_schreibt_nur_den_stand_einer_nachforderung() {
     let quelle = fs::read_to_string("src/app.rs").expect("src/app.rs lesbar");
@@ -230,6 +231,8 @@ fn leitstelle_schreibt_nur_den_stand_einer_nachforderung() {
             "/api/incidents/{id}/resource-requests/{nid}/arrival",
         ),
         ("DELETE", "/api/incidents/{id}/requests/{antrag_id}"),
+        // Antworten auf Rückfragen als Meldung (LLH-2722).
+        ("POST", "/api/incidents/{id}/reports"),
     ];
     let mut erreicht = Vec::new();
     for (pfad, block) in alle_route_bloecke(&quelle) {

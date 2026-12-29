@@ -9,7 +9,7 @@ use crate::einheit::{
     EinheitStatusAntwort, BEMERKUNG_MAX, FUNKRUFNAME_MAX,
 };
 use crate::einsatz::einstellungen::etb_startwert;
-use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
+use crate::einsatz::kontext::{EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{
     Bereitstellungsraeume, Einheiten, Einsatzabschnitte, Fahrzeuge, Material, Nachforderungen,
     Personal, Unfallhilfsstellen,
@@ -32,6 +32,36 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::de::IgnoredAny;
 use serde::Deserialize;
+
+/// Namen der Besatzung nur mit Lesefreigabe Personal (LLH-2694, ADR-0206; `src/AGENTS.md`,
+/// „Namen aus dem Personal“): jede Antwort dieser Routen mit Einheiten geht hier durch. Anzahl,
+/// Funktion und Position bleiben, der Einheitsführer auch. Ein gekoppeltes Gerät bekommt nie
+/// Namen, weil keine Ansicht das Modul Personal führt.
+async fn fuer_leser(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    einheiten: &mut [EinheitAnzeige],
+) -> Result<(), AppError> {
+    // Leseweg: Namen der Besatzung in der Antwort.
+    if !ctx.darf_zielmodul::<Personal>(&state.pool).await? {
+        einheiten
+            .iter_mut()
+            .for_each(EinheitAnzeige::ohne_personennamen);
+    }
+    Ok(())
+}
+
+/// Eine Einheit wie [`einheit_repo::laden`], zugeschnitten auf den Leser wie [`fuer_leser`].
+async fn laden_fuer_leser(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    einsatz_id: i64,
+    eid: i64,
+) -> Result<EinheitAnzeige, AppError> {
+    let mut einheit = einheit_repo::laden(&state.pool, einsatz_id, eid).await?;
+    fuer_leser(state, ctx, std::slice::from_mut(&mut einheit)).await?;
+    Ok(einheit)
+}
 
 /// Lädt nur den Einheiten-Namen (für ETB-Texte) einer aktiven Einheit; `NotFound`, falls nicht
 /// zum Einsatz, `Conflict`, falls aufgelöst (LLH-1079, jeder Schreibweg fragt hier oder über
@@ -88,6 +118,7 @@ pub async fn liste(
             e.vermerke.clear();
         }
     }
+    fuer_leser(&state, &ctx, &mut liste).await?;
     Ok(Json(liste))
 }
 
@@ -263,7 +294,7 @@ pub async fn bilden(
     for br_id in raeume {
         super::einsatz_bereitstellungsraum::sse_br(&state, einsatz_id, br_id);
     }
-    let anzeige = einheit_repo::laden(&state.pool, einsatz_id, id).await?;
+    let anzeige = laden_fuer_leser(&state, &ctx, einsatz_id, id).await?;
     Ok((StatusCode::CREATED, Json(anzeige)))
 }
 
@@ -1086,6 +1117,8 @@ pub async fn update(
         super::einsatz_bereitstellungsraum::sse_br_der_einheit(&state, einsatz_id, eid).await;
     }
     rest?;
+    let mut final_anzeige = final_anzeige;
+    fuer_leser(&state, &ctx, std::slice::from_mut(&mut final_anzeige)).await?;
     Ok(Json(final_anzeige))
 }
 
@@ -1233,9 +1266,7 @@ pub async fn uebernehmen(
     if u.abschnitt_id.is_some() {
         super::einsatz_person::sse_versorgte_personen(&state, einsatz_id, &[eid]).await;
     }
-    Ok(Json(
-        einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
-    ))
+    Ok(Json(laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?))
 }
 
 /// POST /api/incidents/{id}/units/{eid}/reject — eine unangemeldete Einheit abweisen
@@ -1877,6 +1908,8 @@ pub async fn position(
     )
     .await?;
     sse_einheit(&state, einsatz_id, einheit_id);
+    let mut nachher = nachher;
+    fuer_leser(&state, &ctx, std::slice::from_mut(&mut nachher)).await?;
     Ok(Json(nachher))
 }
 
@@ -1945,7 +1978,7 @@ pub async fn status_setzen(
     )
     .await?;
     Ok(Json(EinheitStatusAntwort {
-        einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
+        einheit: laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?,
         status_ruecknahme: beleg,
     }))
 }
@@ -2026,7 +2059,5 @@ pub async fn status_zuruecknehmen(
         &beruehrt.hinweise,
     )
     .await;
-    Ok(Json(
-        einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
-    ))
+    Ok(Json(laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?))
 }

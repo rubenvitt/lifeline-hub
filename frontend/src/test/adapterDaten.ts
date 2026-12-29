@@ -20,6 +20,7 @@ export const BEISPIEL_ART: AdapterArtAnzeige = {
   http_im_lan: false,
   zweck: 'abruf',
   is_alarm: false,
+  nimmt_ausloeser: false,
 };
 
 /** Eine Versand-Art (LLH-2126): prüft im festen Takt nur die Verbindung. */
@@ -36,6 +37,7 @@ export const SMTP_ART: AdapterArtAnzeige = {
   http_im_lan: false,
   zweck: 'versand',
   is_alarm: false,
+  nimmt_ausloeser: false,
 };
 
 /** Divera 24/7 (LLH-1193): ruft Alarme ab und trägt die Freigabe des Aufgabenträgers. */
@@ -49,6 +51,7 @@ export const DIVERA_ART: AdapterArtAnzeige = {
   http_im_lan: false,
   zweck: 'abruf',
   is_alarm: true,
+  nimmt_ausloeser: true,
 };
 
 /** Eine Divera-Anbindung zu {@link DIVERA_ART}, ohne Freigabe. */
@@ -103,6 +106,7 @@ export const POSTFACH_ART: AdapterArtAnzeige = {
   http_im_lan: false,
   zweck: 'abruf',
   is_alarm: true,
+  nimmt_ausloeser: false,
 };
 
 /** Eine Postfach-Anbindung zu {@link POSTFACH_ART}. */

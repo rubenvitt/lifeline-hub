@@ -22,6 +22,7 @@ import type { Senden } from './useFormular';
 import { useReload } from './useReload';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
 import { ENDGUELTIG } from './zuordnen';
+import { mitNamen } from '../../kraefte/besatzungNamen';
 import './AkteWeiteres.css';
 
 /** Welche Seiten die Person öffnen darf. */
@@ -42,7 +43,8 @@ interface AkteWeiteresProps {
   ziele: WeitereZiele;
   /** Wer und was an ihr hängt, mit ganzem Namen. */
   haengt: {
-    personen: readonly { id: number; name: string }[];
+    /** Ohne Freigabe Personal ohne Namen (LLH-2694): dann nur gezählt. */
+    personen: readonly { id: number; name?: string | null }[];
     /** Nur ihre Zahl, wo die Liste der Fahrzeuge fehlt. */
     fahrzeuge: readonly { id: number; name: string }[] | number;
     material: readonly { id: number; name: string }[];
@@ -140,7 +142,7 @@ export function AkteWeiteres({ einsatzId, einheit, ziele, haengt, schreiben }: A
   ].filter((v) => v !== false && v !== undefined);
   const einzeln = [
     ...(ziele.personal
-      ? haengt.personen.map((p) => ({ ...p, ziel: einsatzkraftPfad(einsatzId, p.id) }))
+      ? mitNamen(haengt.personen).map((p) => ({ ...p, ziel: einsatzkraftPfad(einsatzId, p.id) }))
       : []),
     ...(ziele.fahrzeuge && typeof haengt.fahrzeuge !== 'number'
       ? haengt.fahrzeuge.map((f) => ({ ...f, ziel: fahrzeugePfad(einsatzId, { fahrzeug: f.id }) }))

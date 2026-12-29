@@ -273,6 +273,18 @@ impl EinsatzKontext {
         self.fordere_modul_zugriff(pool, key).await
     }
 
+    /// Wie [`Self::fordere_zielmodul`], als Antwort statt Fehler wie [`Self::darf_modul`]: für
+    /// Antworten, die einen Teil aus dem Zielmodul ohne dessen Freigabe weglassen (LLH-2694,
+    /// Namen der Besatzung nur mit Freigabe Personal). Ein gekoppeltes Gerät nur, wenn seine
+    /// Ansicht das Modul führt.
+    pub async fn darf_zielmodul<Z: ModulMarker>(
+        &self,
+        pool: &SqlitePool,
+    ) -> Result<bool, AppError> {
+        let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
+        self.darf_modul(pool, key).await
+    }
+
     /// Ein Querweg, der ins Zielmodul `Z` schreibt (LLH-2282): `module:<Z>:write` wie das
     /// Schreib-Gate des Moduls selbst, dann seine Freigabe wie [`Self::fordere_zielmodul`]. Ohne
     /// das Recht `Forbidden`. Sonst schriebe eine eigene Rolle mit Schreibrecht in einem Modul

@@ -542,6 +542,7 @@ export interface components {
             letzter_fehler?: components["schemas"]["AdapterLetzterFehler"] | null;
             naechster_abruf_at?: string | null;
             name: string;
+            webhook?: components["schemas"]["AdapterWebhookAnzeige"] | null;
             zustand: components["schemas"]["AdapterZustand"];
         };
         /** @description Eine Art, wie die Verwaltung sie zum Anlegen sieht. */
@@ -557,6 +558,8 @@ export interface components {
             intervall_vorschlag_s: number;
             /** @description Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193). */
             is_alarm: boolean;
+            /** @description Ein Webhook des Fremdsystems darf den Abruf anstoßen (LLH-2669). */
+            nimmt_ausloeser: boolean;
             plaetze: components["schemas"]["Platz"][];
             /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
             zweck: components["schemas"]["AdapterZweck"];
@@ -633,6 +636,19 @@ export interface components {
             /** Format: int64 */
             status?: number | null;
         };
+        /** @description Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel. */
+        AdapterWebhookAnzeige: {
+            angelegt_at: string;
+            angelegt_von_name?: string | null;
+            /** @description Letzter angenommener Aufruf. */
+            zuletzt_at?: string | null;
+        };
+        /** @description Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter. */
+        AdapterWebhookNeu: {
+            adapter: components["schemas"]["AdapterAnzeige"];
+            /** @description Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`. */
+            schluessel: string;
+        };
         /**
          * @description Zustand eines Adapters, wie die Verwaltung ihn zeigt; abgeleitet aus seiner Zeile.
          * @enum {string}
@@ -655,7 +671,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "adapter_freigabe_vermerkt" | "adapter_freigabe_entfernt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "adapter_freigabe_vermerkt" | "adapter_freigabe_entfernt" | "adapter_webhook_erzeugt" | "adapter_webhook_entfernt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -3223,7 +3239,11 @@ export interface components {
             funktion?: string | null;
             /** @description `true`, wenn diese Person als Führer der Einheit eingetragen ist. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag
+             *     bleibt, damit Anzahl, Funktion und Position stimmen.
+             */
+            name?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
         };
         /** @description Perioden einer Einheit — Zeile der Liste für das Meldebild. Nur Einheiten mit Ereignissen. */
@@ -7619,7 +7639,11 @@ export interface components {
             funktion?: string | null;
             /** @description Sie führte die Einheit. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal wie
+             *     [`EinheitMitgliedPerson::name`] (LLH-2694).
+             */
+            name?: string | null;
         };
         /**
          * @description Letzte Rückmeldung eines Absenders (Einheit oder direkt gebundener Abschnitt, LFH-610).
@@ -11561,6 +11585,11 @@ export interface components {
         };
         /** @description Eine Rolle der Übung mit ihrer Stelle. */
         UebungRolle: {
+            /**
+             * @description Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil
+             *     („2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat.
+             */
+            facts: string[];
             kind: components["schemas"]["Rollenart"];
             /** Format: int64 */
             nr: number;

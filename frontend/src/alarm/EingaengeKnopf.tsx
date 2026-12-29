@@ -2,6 +2,7 @@ import { Button, Drawer, Popover, Switch, theme } from 'antd';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungAnzeige, BenachrichtigungVerlauf } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -13,12 +14,15 @@ import { useKopfFarbe } from '../components/kopfGrund';
 import { useViewport } from '../components/useViewport';
 import { useAlarmZone } from './alarmZoneSpeicher';
 import { IconKreuz, IconPosteingang } from '../icons';
-import { saveEingaengeGelesenOfflineCapable } from '../offline/schreiben';
+import {
+  saveBenachrichtigungQuittiertOfflineCapable,
+  saveEingaengeGelesenOfflineCapable,
+} from '../offline/schreiben';
 import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
 import { useOhneVerbindung } from '../offline/verbindung';
 import { BENACHRICHTIGUNGEN_PFAD } from '../routing/deeplinks';
 import { rahmenFarben, schrift } from '../theme/tokens';
-import { BENACHRICHTIGUNG_ARTEN } from './benachrichtigungKatalog';
+import { BENACHRICHTIGUNG_ARTEN, istOrgArt } from './benachrichtigungKatalog';
 import { EINGAENGE_OEFFNEN_EVENT, eingaengeName, useKopfBuendelt } from './eingaenge';
 import { EINGANG_ARTEN, setzeStumm, useStummeArten } from './eingaengeStumm';
 import EingaengeZahl from './EingaengeZahl';
@@ -222,10 +226,29 @@ function VerlaufPaneel({
     const key = einsatzKeys.benachrichtigungVerlauf(einsatzId);
     setLaeuft(true);
     setFehler(false);
-    saveEingaengeGelesenOfflineCapable(benutzerId, einsatzId, bis)
+    // Der Server meldet „Alle gelesen“ nur für den jüngsten Eingang, und einen schon gelesenen meldet
+    // er nicht mehr. „Aufgenommen in …“ geht deshalb einzeln voraus: Die Alarmzone der anderen
+    // Fenster und Geräte, etwa auf der Einsatzliste, behielte es sonst (LLH-2706).
+    const org = neu.filter((a) => istOrgArt(a.art));
+    Promise.allSettled(
+      org.map((a) => saveBenachrichtigungQuittiertOfflineCapable(benutzerId, einsatzId, a.id)),
+    )
+      .then((einzelne) => {
+        // Danach gälte auch der abgelehnte als gelesen, und niemand könnte es noch einmal versuchen.
+        // Einer, den der Server nicht mehr kennt (404), steht nirgends mehr und hält nichts auf.
+        const abgelehnt = einzelne
+          .filter((e): e is PromiseRejectedResult => e.status === 'rejected')
+          .find((e) => !(e.reason instanceof ApiError && e.reason.status === 404));
+        if (abgelehnt) throw abgelehnt.reason;
+        return saveEingaengeGelesenOfflineCapable(benutzerId, einsatzId, bis);
+      })
       .then(
         (zustand) => {
           // Gespeichert oder vorgemerkt: die anderen Fenster sofort (LLH-2728).
+          melde.gesehen(
+            einsatzId,
+            org.map((a) => a.id),
+          );
           melde.gelesen(einsatzId, bis);
           if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey: key });
           qc.setQueryData<BenachrichtigungVerlauf>(key, (alt) =>

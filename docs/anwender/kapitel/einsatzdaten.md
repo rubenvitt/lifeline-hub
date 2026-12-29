@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, crates/lifeline-einsatz/src/uebung/spieler/rueckfrage.rs, frontend/src/pages/einsatzdaten/UebungDrehbuch.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -206,6 +206,23 @@ Eine gespielte Einheit quittiert die Aufträge an sie, bearbeitet sie nacheinand
 als vollzogen. Hat sie kein Fahrzeug, setzt sie dabei ihren Status (3, 4, wieder 1). Sie gibt in
 festem Abstand eine Rückmeldung und auf einen Auftrag mit „Lage“ oder „Sachstand“ eine
 Lagemeldung. Quittung, Vollzug und Status tragen die Marke ebenso.
+
+### Eine gespielte Stelle fragen
+
+Eine gespielte Stelle beantwortet Rückfragen der Übenden aus dem, was sie gerade weiß. Die
+Antwort ändert nie, was die Stelle tut.
+
+1. Eine Meldung erfassen, unter „Empfänger / Adressat“ die Rolle oder den Namen der Stelle
+   (etwa „UHS 1“, „UHS Festplatz“ oder „Leitstelle“), unter „Meldungsart“ „Anfrage“ wählen oder
+   die Frage mit „?“ schließen, etwa „Wie viele Behandlungsplätze sind frei?“.
+2. Nach 30 bis 90 Sekunden Übungszeit antwortet die Stelle mit einer eigenen Meldung an den
+   Absender, auf demselben Meldeweg und mit der Marke „GESPIELT“, etwa „UHS Festplatz: Zu Ihrer
+   Anfrage Nr. 12: 2 von 8 Behandlungsplätzen frei, 6 belegt.“
+
+Nennt die Frage ein Thema (Patienten, Plätze, Transport, Material, Status, Auftrag, Stärke,
+Nachforderungen), antwortet die Stelle nur dazu, sonst mit ihrer ganzen Lage. Eine besetzte Stelle
+antwortet nicht. Was die Stelle gerade weiß, steht auf der Seite „Regie“ unter „Stellen“ bei der
+Rolle unter „Faktenblatt“; so kann die Regie auch am echten Funk antworten.
 
 ### Zum Zugriff wechseln
 

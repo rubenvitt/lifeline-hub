@@ -26,8 +26,8 @@ herleitung:
   offene Übung in derselben Transaktion.
 - MUST: Eine gespielte Stelle ist eine interne Gerätekopplung mit den Rechten eines Geräts. Sie
   schreibt nur über die Routen ihrer Funktionsansicht (`geraet::darf_route`); eine gespielte
-  Leitstelle nur den Stand einer Nachforderung (zusagen, ablehnen, unterwegs, eingetroffen),
-  über die interne Ansicht `leitstelle`, die allein `uebung::spieler::konto` anlegt.
+  Leitstelle nur den Stand einer Nachforderung und Meldungen (Antworten auf Rückfragen,
+  LLH-2722), über die interne Ansicht `leitstelle`, die allein `uebung::spieler::konto` anlegt.
 - MUST: Eine gespielte Stelle schreibt nur durch den echten Router, als `SpielerAkteur` ihrer
   internen Kopplung (`uebung::spieler::akteur`); eine abgewiesene Handlung bricht den Takt nicht
   ab. Ein Ablaufmodell (`uebung::spieler::modell`) liest weder Datenbank noch Uhr.

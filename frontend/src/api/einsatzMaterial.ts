@@ -11,6 +11,7 @@ import type {
   MaterialStatusRuecknahmeBeleg,
 } from './types';
 import { apiGet, apiSend, type ApiSendOptionen } from './client';
+import { mitKennung } from './kennungJeEingabe';
 import { zuruecknahmeQuery, type ZuruecknahmeFilter } from './einheiten';
 
 export interface MaterialAdhocEingabe {
@@ -61,29 +62,37 @@ export function disponiereMaterial(
   menge: number,
   optionen: DisponierEingabe = {},
 ): Promise<EinsatzMaterial> {
-  return apiSend<EinsatzMaterial>(`/api/incidents/${einsatzId}/material`, 'POST', {
-    material_id: materialId,
-    menge,
-    ...optionen.ort,
-    ...bezugFields(optionen),
-  });
+  const body = { material_id: materialId, menge, ...optionen.ort, ...bezugFields(optionen) };
+  return mitKennung(['material', einsatzId, body], (client_id) =>
+    apiSend<EinsatzMaterial>(`/api/incidents/${einsatzId}/material`, 'POST', {
+      ...body,
+      client_id,
+    }),
+  );
 }
 
 // menge wird separat übergeben, da es keine Stamm-Eigenschaft des Ad-hoc-Materials ist. Ohne
-// `art` leitet der Server sie aus der Menge ab (Menge 1 → Gerät).
+// `art` leitet der Server sie aus der Menge ab (Menge 1 → Gerät). Wie beim Stamm-Material legt
+// ein zweiter Druck nach verlorener Antwort nicht noch einmal an (LLH-2695).
 export function disponiereAdhoc(
   einsatzId: number,
   adhoc: MaterialAdhocEingabe,
   menge: number,
   optionen: DisponierEingabe & { art?: MaterialArt } = {},
 ): Promise<EinsatzMaterial> {
-  return apiSend<EinsatzMaterial>(`/api/incidents/${einsatzId}/material`, 'POST', {
+  const body = {
     adhoc,
     menge,
     ...(optionen.art ? { art: optionen.art } : {}),
     ...optionen.ort,
     ...bezugFields(optionen),
-  });
+  };
+  return mitKennung(['material', einsatzId, body], (client_id) =>
+    apiSend<EinsatzMaterial>(`/api/incidents/${einsatzId}/material`, 'POST', {
+      ...body,
+      client_id,
+    }),
+  );
 }
 
 /**
@@ -213,6 +222,10 @@ export function nimmMaterialStatuswechselZurueck(
  * der Ort der Ausgangszeile. `gesehen` ist der Ort des Postens, wie er dastand (alle vier Spalten,
  * `ortSpalten`): Liegt er inzwischen woanders, antwortet der Server 409 `veraltet`. Ohne ihn wird
  * nicht verglichen.
+ *
+ * Ein zweiter Druck nach verlorener Antwort teilt nicht noch einmal (LLH-2695). `bestand` ist die
+ * Menge, die der Posten beim Druck hatte: Kam das erste Teilen doch an und steht der neue Stand da,
+ * ist ein bewusst wiederholtes Teilen eine neue Eingabe.
  */
 export function teileAuf(
   einsatzId: number,
@@ -220,11 +233,15 @@ export function teileAuf(
   menge: number,
   ort?: MaterialOrtPatch | null,
   gesehen?: MaterialOrtPatch,
+  bestand?: number,
 ): Promise<[EinsatzMaterial, EinsatzMaterial]> {
-  return apiSend<[EinsatzMaterial, EinsatzMaterial]>(
-    `/api/incidents/${einsatzId}/material/${emId}/split`,
-    'POST',
-    { menge, ...ort, ...(gesehen && { expected: gesehen }) },
+  const body = { menge, ...ort, ...(gesehen && { expected: gesehen }) };
+  return mitKennung(['split', einsatzId, emId, bestand ?? null, body], (client_id) =>
+    apiSend<[EinsatzMaterial, EinsatzMaterial]>(
+      `/api/incidents/${einsatzId}/material/${emId}/split`,
+      'POST',
+      { ...body, client_id },
+    ),
   );
 }
 

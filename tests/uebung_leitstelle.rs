@@ -325,7 +325,15 @@ impl Ablaufmodell for Uebergriff {
                 Method::POST,
                 format!("/api/incidents/{e}/reports"),
                 json!({ "absender": "Leitstelle", "meldeweg": "funk", "inhalt": "x",
-                        "ereigniszeit": s.jetzt }),
+                        "meldungsart": "lagemeldung", "ereigniszeit": s.jetzt }),
+                "lagemeldung",
+            ),
+            // Erfassen darf sie (Antworten auf Rückfragen, LLH-2722).
+            Handlung::senden(
+                Method::POST,
+                format!("/api/incidents/{e}/reports"),
+                json!({ "absender": "Leitstelle", "meldeweg": "funk", "inhalt": "x",
+                        "richtung": "extern", "ereigniszeit": s.jetzt }),
                 "meldung",
             ),
             Handlung::get(format!("/api/incidents/{e}/persons"), "personen"),
@@ -353,8 +361,8 @@ impl Modelle for MitUebergriff {
     }
 }
 
-/// Die Ansicht `leitstelle` darf nur den Stand einer Nachforderung ändern: keine Meldung, keine
-/// Personen, keine neue Nachforderung.
+/// Die Ansicht `leitstelle` darf nur den Stand einer Nachforderung ändern und Meldungen erfassen
+/// (LLH-2722): keine Lagemeldung, keine Personen, keine neue Nachforderung.
 #[tokio::test]
 async fn leitstelle_darf_nur_den_stand_der_nachforderung() {
     let (app, pool, _live) = setup_mit_pool_und_live().await;
@@ -369,7 +377,12 @@ async fn leitstelle_darf_nur_den_stand_der_nachforderung() {
         .collect();
     assert_eq!(
         status,
-        [("meldung", 403), ("personen", 403), ("anfordern", 403)],
+        [
+            ("lagemeldung", 403),
+            ("meldung", 201),
+            ("personen", 403),
+            ("anfordern", 403)
+        ],
         "{status:?}"
     );
 }

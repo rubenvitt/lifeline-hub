@@ -187,6 +187,13 @@ pub trait AdapterArt: Send + Sync + 'static {
         false
     }
 
+    /// Ob ein Webhook des Fremdsystems den nächsten Abruf vorziehen darf (LLH-2669,
+    /// [`super::ausloeser`]): Der Adapter bekommt dann auf Wunsch eine Adresse unter
+    /// `/api/v1/intake/{schluessel}/trigger`. Der Inhalt des Aufrufs wird nie gelesen.
+    fn nimmt_ausloeser(&self) -> bool {
+        false
+    }
+
     /// Ob die Art `http` zu einem privaten IP-Literal mit LAN-Ausnahme rufen darf
     /// (`ziel::check_adapter_url`, ADR-0105), etwa einen Medienserver im LAN.
     fn http_im_lan(&self) -> bool {
@@ -413,6 +420,8 @@ pub struct AdapterArtAnzeige {
     pub zweck: AdapterZweck,
     /// Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193).
     pub is_alarm: bool,
+    /// Ein Webhook des Fremdsystems darf den Abruf anstoßen (LLH-2669).
+    pub nimmt_ausloeser: bool,
 }
 
 impl AdapterArtAnzeige {
@@ -432,6 +441,7 @@ impl AdapterArtAnzeige {
             http_im_lan: art.http_im_lan(),
             zweck: art.zweck(),
             is_alarm: art.is_alarm(),
+            nimmt_ausloeser: art.nimmt_ausloeser(),
         }
     }
 }

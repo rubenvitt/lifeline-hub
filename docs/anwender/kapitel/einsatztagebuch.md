@@ -149,8 +149,9 @@ der Zeitachse erscheinen wird.
    Zeitfeld (etwa „1420“, „14:20“, „101420“, „-10“ für zehn Minuten vor jetzt). Weicht die Zeit ab,
    wird das Feld gelb, die Fußzeile nennt „Nachtrag · Ereignis vor 14 min“ und der Knopf heißt
    „Erfassen als 1912“. Ein geleertes Feld gilt wieder „jetzt“. Liegt die Zeit an einem anderen Tag,
-   zeigt das Feld den Tag mit, etwa „162350okt26“. Beim Tippen nennt die Fußzeile, wie die Zeit
-   gelesen wird, etwa „Zeit = 171912okt26“. Eine unlesbare Zeit, etwa „14:3x“, übernimmt das Feld
+   zeigt das Feld den Tag mit, etwa „162350okt26“, und der Knopf nennt ihn: „Erfassen als gestern
+   2350“, weiter zurück mit Monat und Jahr, etwa „Erfassen als 142000okt26“. Beim Tippen nennt die
+   Fußzeile, wie die Zeit gelesen wird, etwa „Zeit = 171912okt26“. Eine unlesbare Zeit, etwa „14:3x“, übernimmt das Feld
    nicht: der Text bleibt im rot umrandeten Feld stehen, die Fußzeile nennt den Grund („Zeit: nicht
    lesbar“), und die Erfassung sendet nicht, bis die Zeit stimmt. Nach einem Sendeversuch steht dort
    „Zeit nicht übernommen“, und das Feld hat den Cursor. Eine lesbare Zeit eintippen oder das Feld
@@ -172,7 +173,9 @@ der Zeitachse erscheinen wird.
    auch für eine bloße Uhrzeit, die höchstens 60 Minuten voraus liegt: „/zeit 1450“ um 14:31 ist
    heute 14:50, und die Fußzeile nennt beim Tippen „Zeit = 171450okt26 · in 19 min“. Liegt die
    Uhrzeit weiter voraus, gilt sie als gestern und wird ein Nachtrag; wer in diesem Fenster
-   gestern meint, tippt den Tag mit („/zeit 161450“).
+   gestern meint, tippt den Tag mit („/zeit 161450“). Ebenso fragt eine Zeit in einem anderen Jahr
+   nach: „18.10. 0600“ am 17.10. liest das Feld als Vorjahr, die Fußzeile nennt „Zeit liegt im Jahr
+   2025“, der Knopf „Erfassen als 180600okt25“. Nur der Vortag in der Neujahrsnacht fragt nicht.
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
    Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation

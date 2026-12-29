@@ -30,6 +30,8 @@ mod adapter_sipgate;
 mod adapter_smtp;
 #[path = "../adapter_threema.rs"]
 mod adapter_threema;
+#[path = "../adapter_webhook.rs"]
+mod adapter_webhook;
 #[path = "../alarmuebernahme.rs"]
 mod alarmuebernahme;
 #[path = "../anbindungen_webhook.rs"]

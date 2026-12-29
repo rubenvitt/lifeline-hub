@@ -455,7 +455,7 @@ async fn load_letzte_besetzung_map(
         if let Some(b) = map.get_mut(&z.einheit_id) {
             b.personal.push(super::LetztePerson {
                 ep_id: z.ep_id,
-                name: z.name,
+                name: Some(z.name),
                 funktion: z.funktion,
                 einsatzfunktion: z.einsatzfunktion,
                 ist_fuehrer: z.ist_fuehrer,
@@ -2473,7 +2473,7 @@ mod tests {
             [
                 super::super::LetztePerson {
                     ep_id: anna,
-                    name: "Anna Beck".into(),
+                    name: Some("Anna Beck".into()),
                     funktion: None,
                     einsatzfunktion: None,
                     ist_fuehrer: true,
@@ -2481,7 +2481,7 @@ mod tests {
                 },
                 super::super::LetztePerson {
                     ep_id: ben,
-                    name: "Ben Kurz".into(),
+                    name: Some("Ben Kurz".into()),
                     funktion: None,
                     einsatzfunktion: None,
                     ist_fuehrer: false,
