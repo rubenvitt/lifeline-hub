@@ -202,6 +202,11 @@ Einheit ein Gerät der Einheit), übernimmt das Gerät die Stelle: Die App schal
 fest. Wer danach wieder „gespielt“ wählt, gibt die Stelle zurück; das schon gekoppelte Gerät
 übernimmt dann nicht noch einmal, erst eine neue Kopplung.
 
+Eine gespielte Einheit quittiert die Aufträge an sie, bearbeitet sie nacheinander und meldet sie
+als vollzogen. Hat sie kein Fahrzeug, setzt sie dabei ihren Status (3, 4, wieder 1). Sie gibt in
+festem Abstand eine Rückmeldung und auf einen Auftrag mit „Lage“ oder „Sachstand“ eine
+Lagemeldung. Quittung, Vollzug und Status tragen die Marke ebenso.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):

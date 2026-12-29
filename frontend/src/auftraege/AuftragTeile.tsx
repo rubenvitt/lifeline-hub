@@ -19,6 +19,7 @@ import EmpfaengerQuittung, { Quittungsstand } from './EmpfaengerQuittung';
 import { READ_LABEL, READ_ORDER } from './auftragsschemaKern';
 import { zustellHinweis } from './helferZustellung';
 import { useEmpfaengerPfad } from './empfaengerPfad';
+import GespieltMarke from '../einsatz/GespieltMarke';
 import {
   useBezugAnmelden,
   useErinnerungAnlegen,
@@ -282,7 +283,7 @@ export function AuftragVollzug({
         )}
         {a.vollzugsmeldung && (
           <Textstufe stufe="textKlein" ton="gedaempft">
-            Vollzugsvermerk: {a.vollzugsmeldung}
+            Vollzugsvermerk: {a.vollzugsmeldung} <GespieltMarke rolle={a.played_by} />
           </Textstufe>
         )}
       </Space>
@@ -292,7 +293,7 @@ export function AuftragVollzug({
   return (
     <Text style={{ ...schriftStil('text'), display: 'block', marginBottom: token.marginSM }}>
       <Text type="secondary">Vollzug: </Text>
-      {a.vollzugsmeldung}
+      {a.vollzugsmeldung} <GespieltMarke rolle={a.played_by} />
     </Text>
   );
 }

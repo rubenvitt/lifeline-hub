@@ -249,6 +249,35 @@ describe('AuftragDetail (Spec `auftraege-befehle`)', () => {
     expect(screen.getByText(/Leitung steht/)).toBeInTheDocument();
   });
 
+  it('was eine gespielte Einheit getan hat, trägt im Verlauf und am Vollzug die Marke', () => {
+    renderDetail({
+      auftrag: auftrag({
+        bearbeitungsstatus: 'vollzogen',
+        in_arbeit_at: '2026-06-11 08:20:00',
+        vollzogen_at: '2026-06-11 09:05:00',
+        vollzugsmeldung: 'Auftrag ausgeführt',
+        played_by: 'Sanitätszug',
+        quittiert_anzahl: 2,
+        empfaenger: [
+          { ...empfaenger(1, '2. Zug', '2026-06-11 08:15:00'), played_by: 'Sanitätszug' },
+          empfaenger(2, 'Logistiktrupp', '2026-06-11 08:16:00'),
+        ],
+      }),
+    });
+    const zeilen = within(screen.getByRole('list', { name: 'Verlauf' })).getAllByRole('listitem');
+    const marke = (li: HTMLElement) => li.querySelector('[data-lfh="gespielt"]')?.textContent;
+    expect(zeilen.map(marke)).toEqual([
+      undefined,
+      'gespielt · Sanitätszug',
+      undefined,
+      undefined,
+      'gespielt · Sanitätszug',
+    ]);
+    expect(
+      screen.getByText(/Auftrag ausgeführt/).querySelector('[data-lfh="gespielt"]'),
+    ).not.toBeNull();
+  });
+
   it('der Grund einer abgelehnten Abnahme steht über den Handlungen, nicht als Toast', () => {
     renderDetail({
       auftrag: auftrag({ bearbeitungsstatus: 'vollzogen' }),

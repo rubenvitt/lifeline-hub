@@ -37,10 +37,11 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
 
 /// Alle Listen: die allgemeinen Bausteine und die der Modelle. Jedes Modell trägt seine eigene
 /// Liste (`uhs::BAUSTEINE` …), damit die Teile 5–7 nebeneinander wachsen.
-pub fn listen() -> [&'static [(&'static str, &'static str)]; 3] {
+pub fn listen() -> [&'static [(&'static str, &'static str)]; 4] {
     [
         BAUSTEINE,
         super::uhs::BAUSTEINE,
+        super::einheit::BAUSTEINE,
         super::leitstelle::BAUSTEINE,
     ]
 }

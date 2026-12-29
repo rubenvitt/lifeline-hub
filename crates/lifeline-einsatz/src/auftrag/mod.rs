@@ -251,6 +251,10 @@ pub struct AuftragAnzeige {
     /// Abgeleitet: der Auftrag ist offen, nicht aufgehoben, und kein Empfänger hat quittiert —
     /// nur dann nimmt `PATCH …/tasks/{aid}` eine Berichtigung an (LLH-1098).
     pub berichtigbar: bool,
+    /// Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet
+    /// hat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_by: Option<String>,
 }
 
 /// Anzeige einer Empfänger-Zeile inkl. Quittung (Achse 1, pro Empfänger).
@@ -294,6 +298,9 @@ pub struct AuftragEmpfaengerAnzeige {
     pub ablehnungsgrund: Option<String>,
     pub erledigt_at: Option<String>,
     pub rueckmeldung: Option<String>,
+    /// Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die die Zeile quittiert hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_by: Option<String>,
 }
 
 /// Kennzahlen des Auftragsboards (LFH-1071, `GET …/tasks/metrics`): „Offen (n)“ und

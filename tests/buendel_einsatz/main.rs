@@ -110,6 +110,8 @@ mod uebung_leitstelle;
 mod uebung_regie;
 #[path = "../uebung_spieler.rs"]
 mod uebung_spieler;
+#[path = "../uebung_spieler_einheit.rs"]
+mod uebung_spieler_einheit;
 #[path = "../uebung_spieler_uhs.rs"]
 mod uebung_spieler_uhs;
 #[path = "../uhs_modulrecht.rs"]

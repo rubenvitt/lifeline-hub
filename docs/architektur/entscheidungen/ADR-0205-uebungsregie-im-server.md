@@ -32,8 +32,8 @@ herleitung:
   internen Kopplung (`uebung::spieler::akteur`); eine abgewiesene Handlung bricht den Takt nicht
   ab. Ein Ablaufmodell (`uebung::spieler::modell`) liest weder Datenbank noch Uhr.
 - MUST: Jeder Datensatz, den der Trainingsmodus erzeugt, trägt die Marke „gespielt“. Die Marke ist
-  das Verfasserkonto: gespielt ist, was ein Konto einer Rolle oder der Regie erfasst hat,
-  gelesen allein über `gespielt_von_sql!`. Keine Markenspalte, keine Markentabelle.
+  das Verfasserkonto (Rolle oder Regie), gelesen über `gespielt_von_sql!`, außerhalb des Crates
+  über `gespielt_von` samt Gleichheitstest. Keine Markenspalte, keine Markentabelle.
 - MUST: Zufall nur aus `uebung::spieler::zufall` mit dem Startwert des Drehbuchs: gleiches
   Drehbuch, gleicher Startwert und gleiche Eingaben ergeben denselben Ablauf.
 - MUST NOT: Konten und Kopplungen gespielter Stellen erscheinen in keiner Personen- oder
