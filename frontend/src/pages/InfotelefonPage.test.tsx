@@ -154,7 +154,7 @@ describe('InfotelefonPage (LFH-554)', () => {
     const liste = await screen.findByRole('list', { name: 'Anrufprotokoll' });
     await waitFor(() => expect(within(liste).getAllByRole('listitem')).toHaveLength(2));
     expect(await within(kennzahl('Anrufe').parentElement!).findByText('2000')).toBeInTheDocument();
-    expect(within(kennzahl('offene Rückrufe').parentElement!).getByText('200')).toBeInTheDocument();
+    expect(within(kennzahl('Offene Rückrufe').parentElement!).getByText('200')).toBeInTheDocument();
     expect(anliegenZeilen()).toEqual([
       ['Vermisstensuche', '1500'],
       ['Auskunft zur Lage', '500'],
@@ -362,14 +362,14 @@ describe('InfotelefonPage (LFH-554)', () => {
   it('senkt nach dem Erledigen die Zahl offener Rückrufe aus der neuen Zählung', async () => {
     setup();
     const eintrag = (await screen.findByText('sucht Vater')).closest('li') as HTMLElement;
-    await within(kennzahl('offene Rückrufe').parentElement!).findByText('1');
+    await within(kennzahl('Offene Rückrufe').parentElement!).findByText('1');
     vi.mocked(loadAnrufZaehler).mockResolvedValue(zaehler({ offen: 0 }));
     await userEvent.click(
       within(eintrag).getByRole('button', { name: /^Status von Anruf Vermisstensuche / }),
     );
     await userEvent.click(await screen.findByRole('menuitem', { name: /erledigt/ }));
     expect(
-      await within(kennzahl('offene Rückrufe').parentElement!).findByText('0'),
+      await within(kennzahl('Offene Rückrufe').parentElement!).findByText('0'),
     ).toBeInTheDocument();
   });
 
@@ -932,7 +932,7 @@ describe('InfotelefonPage · Filter in der Adresse (LLH-1826)', () => {
 
   it('die Kennzahl „offene Rückrufe“ führt auf die offenen Rückrufe (LLH-2433)', async () => {
     setupWithLocation('/einsaetze/1/infotelefon');
-    await userEvent.click(await screen.findByRole('link', { name: /offene Rückrufe/ }));
+    await userEvent.click(await screen.findByRole('link', { name: /offene Rückrufe/i }));
     await waitFor(() => expect(screen.getByTestId('ort').textContent).toBe('?sicht=offen'));
     expect(screen.getByRole('radio', { name: 'offene Rückrufe' })).toBeChecked();
   });
@@ -941,8 +941,8 @@ describe('InfotelefonPage · Filter in der Adresse (LLH-1826)', () => {
     vi.mocked(loadAnrufZaehler).mockResolvedValue(zaehler({ offen: 0 }));
     setupWithLocation('/einsaetze/1/infotelefon');
     await screen.findByRole('list', { name: 'Anrufprotokoll' });
-    await within(kennzahl('offene Rückrufe').parentElement!).findByText('0');
-    expect(screen.queryByRole('link', { name: /offene Rückrufe/ })).toBeNull();
+    await within(kennzahl('Offene Rückrufe').parentElement!).findByText('0');
+    expect(screen.queryByRole('link', { name: /offene Rückrufe/i })).toBeNull();
   });
 
   it('?sicht=offen zeigt die offenen Rückrufe', async () => {
@@ -995,7 +995,7 @@ describe('InfotelefonPage · Anruf ohne Netz vormerken (LLH-2494)', () => {
     );
     expect(await screen.findByText('Anrufe konnten nicht geladen werden')).toBeInTheDocument();
     expect(within(kennzahl('Anrufe')).getByText('7')).toBeInTheDocument();
-    expect(within(kennzahl('offene Rückrufe')).getByText('3')).toBeInTheDocument();
+    expect(within(kennzahl('Offene Rückrufe')).getByText('3')).toBeInTheDocument();
     expect(screen.getByLabelText('Anliegen')).toBeInTheDocument();
   });
 });

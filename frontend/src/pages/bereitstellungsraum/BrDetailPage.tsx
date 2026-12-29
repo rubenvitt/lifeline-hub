@@ -114,6 +114,7 @@ import { eintreffenSperren } from './eintreffenKern';
 import NichtUebernommenMarke, { UnangemeldetMarke } from '../../kraefte/NichtUebernommenMarke';
 import { useVorgemerkteEintreffen } from '../../offline/useVorgemerkteSchreibaktionen';
 import { flaeche as flaechenMass } from '../../theme/tokens';
+import { Kette } from '../../components/instrument/kette';
 import { Status } from '../../components/instrument/Status';
 import { Marke } from '../../components/instrument/Marke';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
@@ -619,8 +620,10 @@ export default function BrDetailPage() {
           color: lang ? rollen.achtungText : rollen.gedaempft,
         }}
       >
-        {seitText(zeitKurz(seitAt), minuten)}
-        {lang ? ` · ${WARTET_LANGE}` : null}
+        <Kette>
+          {seitText(zeitKurz(seitAt), minuten)}
+          {lang ? ` · ${WARTET_LANGE}` : null}
+        </Kette>
       </span>
     );
   };

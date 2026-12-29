@@ -34,6 +34,7 @@ import BrAnlegenModal from './BrAnlegenModal';
 import { KennungsLink } from '../../components/kennungsLink';
 import { useRollen } from '../../components/instrument';
 import { modulName } from '../../einsatz/modulRegistry';
+import { Kette } from '../../components/instrument/kette';
 import { Status } from '../../components/instrument/Status';
 import { ModulGerippeSeite } from '../../einsatz/ModulWechselGerippe';
 
@@ -253,7 +254,9 @@ export default function BereitstellungsraeumePage() {
         // Ab der Schwelle gelb mit Wort (LLH-2277): fällt auf, ohne zu melden.
         return wartetLange(minuten, br.wartezeit_schwelle_min) ? (
           <span data-lfh="br-wartet-lange" style={{ color: rollen.achtungText }}>
-            {dauer(minuten)} · {WARTET_LANGE}
+            <Kette>
+              {dauer(minuten)} · {WARTET_LANGE}
+            </Kette>
           </span>
         ) : (
           dauer(minuten)

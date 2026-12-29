@@ -518,9 +518,16 @@ export default function InfotelefonPage() {
         : anrufeText;
   const zahlen = (
     <>
-      <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
       <Kennzahl
-        titel="offene Rückrufe"
+        titel="Anrufe"
+        wort={gesamt === 1 ? 'Anruf' : 'Anrufe'}
+        wert={gesamt}
+        zustand={zustand}
+        groesse="klein"
+      />
+      <Kennzahl
+        titel="Offene Rückrufe"
+        wort={offen === 1 ? 'offener Rückruf' : 'offene Rückrufe'}
         wert={offen}
         zustand={zustand}
         ton={offen > 0 ? 'achtung' : 'neutral'}

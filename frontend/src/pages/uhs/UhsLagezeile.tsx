@@ -5,6 +5,7 @@ import type { Sichtungskategorie, UhsDetail } from '../../api/types';
 import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import SichtungsTag from '../../components/SichtungsTag';
 import { Kennzahl, Kennzahlenband, type Segment } from '../../components/instrument';
+import { useTrenner } from '../../components/instrument/kette';
 import { monoStil, useRollen } from '../../components/instrument/rollenwerte';
 import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { SICHTUNGSBILD_REIHE, type SichtungsbildSchluessel } from '../../personen/personenBilanz';
@@ -46,6 +47,7 @@ function kuerzel(k: SichtungsbildSchluessel): string {
  */
 export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: UhsLagezeileProps) {
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const isRollend = useHandyRahmen() !== null;
   const jetzt = useMinutenTakt();
   // Nur mit Freigabe Personen (LLH-2247); ohne sie nennt die Zeile den Grund statt Zahlen.
@@ -99,20 +101,20 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         schluessel: 'stelle',
         titel: 'In der Stelle',
         wert: lage.inDerStelle,
-        zusatzText: besetzt.length > 0 ? besetzt.join(' · ') : 'ohne Patienten',
+        zusatzText: besetzt.length > 0 ? besetzt.join(trenner) : 'ohne Patienten',
         zusatz:
           besetzt.length > 0 ? (
             <span>
               {mitSk.map((k, i) => (
                 <span key={k} style={{ whiteSpace: 'nowrap' }}>
-                  {i > 0 && ' · '}
+                  {i > 0 && trenner}
                   {lage.sichtung[k]}{' '}
                   <SichtungsTag form="kompakt" kategorie={k as Sichtungskategorie} />
                 </span>
               ))}
               {lage.sichtung.ohne > 0 && (
                 <span>
-                  {mitSk.length > 0 ? ' · ' : ''}
+                  {mitSk.length > 0 ? trenner : ''}
                   {lage.sichtung.ohne} ohne Sichtung
                 </span>
               )}
@@ -138,9 +140,9 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         const kopf = [p.titel, p.wert, p.nach].filter((t) => t != null && t !== '').join(' ');
         const zusatz = p.zusatzText ?? p.zusatz;
         if (zusatz == null || zusatz === '') return kopf;
-        return `${kopf}${p.abgesetzt ? ' · ' : ' '}${String(zusatz)}`;
+        return `${kopf}${p.abgesetzt ? trenner : ' '}${String(zusatz)}`;
       })
-      .join(' · ');
+      .join(trenner);
     return (
       <div
         role="group"
@@ -175,7 +177,7 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
             )}
             {zustand === 'daten' && p.zusatz != null && (
               <>
-                {p.abgesetzt ? ' · ' : ' '}
+                {p.abgesetzt ? trenner : ' '}
                 <span style={{ color: rollen.gedaempft }}>{p.zusatz}</span>
               </>
             )}

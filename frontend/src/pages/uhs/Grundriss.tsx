@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import { dauer } from '../../anzeige/dauer';
 import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { WORTUMBRUCH_STIL } from '../../anzeige/wortumbruch';
@@ -400,7 +401,7 @@ function Personenkarte({ person, kompakt, testId }: PersonenkartenProps) {
       >
         <span style={{ ...monoStil(token.fontSizeSM), whiteSpace: 'nowrap' }}>{nr}</span>
         {/* `||` wie in `personLabel`: ein leerer Name ist „unbekannt“, nicht „R-007 · “. */}
-        {` · ${person.name || 'unbekannt'}`}
+        <Kette>{` · ${person.name || 'unbekannt'}`}</Kette>
       </span>
     </span>
   );
@@ -2341,7 +2342,7 @@ function KandidatenWahl({
                   <span style={monoStil(token.fontSizeSM)}>
                     {registrierAnzeige(p.registrier_nr)}
                   </span>
-                  {` · ${p.name || 'unbekannt'}`}
+                  <Kette>{` · ${p.name || 'unbekannt'}`}</Kette>
                 </span>
                 {(seit || p.zustand) && (
                   <span
