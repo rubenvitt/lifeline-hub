@@ -786,6 +786,8 @@ fn serde_wire_gleich_as_str() {
         AdapterFortgesetzt,
         AdapterFreigabeVermerkt,
         AdapterFreigabeEntfernt,
+        AdapterWebhookErzeugt,
+        AdapterWebhookEntfernt,
         FremdebenenLanErlaubt,
         FremdebenenLanEntzogen,
         OrtungEingeschaltet,

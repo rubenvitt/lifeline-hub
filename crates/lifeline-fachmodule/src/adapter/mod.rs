@@ -9,6 +9,7 @@
 
 pub mod art;
 pub mod arten;
+pub mod ausloeser;
 pub mod geheimnis;
 pub mod lauf;
 pub mod live;

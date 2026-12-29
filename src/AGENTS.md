@@ -337,6 +337,12 @@ Spec `oeffentliche-api-vertrag`, Herleitung
   (`pfad_fuer_protokoll`, Test `app::tests::einwurf_schluessel_steht_in_keiner_logzeile`). Eine
   Antwort trägt nie Daten und unterscheidet neu nicht von wiederholt. Was ein Schlüsselinhaber je
   Aufruf auslösen kann, loggt als `log_drossel::SammelzeileJe` je Zugang.
+  Ausnahme vom einen Prüfweg: `…/{schluessel}/trigger` (LLH-2669) gehört keinem Einwurf-Zugang,
+  sondern der Webhook-Adresse einer Anbindung (`adapter::ausloeser`, eigene Tabelle, Art mit
+  `nimmt_ausloeser`). Sie ruft `check_transport_und_quelle` statt `check_einwurf`, legt nichts ab
+  und zieht nur `naechster_abruf_at` vor (frühestens `ABSTAND_S` nach dem letzten Erfolg); ein
+  Aufruf während eines laufenden Abrufs holt `ausloeser::nachholen` im Lauf nach. Ein abgelöster
+  oder entfernter Webhook-Schlüssel zählt wie ein abgelöster Einwurf-Schlüssel nicht als Fehlversuch.
 - **Maschinen-Eingang** (LLH-2112, [ADR-0113](../docs/architektur/entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md)):
   `POST /api/v1/report-suggestions` (Scope `meldungen:write`) legt nur einen Vorschlag
   (`meldung_vorschlag`) im freigegebenen Einsatz an, nie eine Meldung oder einen ETB-Eintrag; Übernehmen und

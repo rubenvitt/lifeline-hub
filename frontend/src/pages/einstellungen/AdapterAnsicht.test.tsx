@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { ConfigProvider } from 'antd';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,15 +117,22 @@ function stelleBereit(start: AdapterAnzeige, extra: Partial<AdapterListe> = {}) 
   return aufrufe;
 }
 
-function rendere(id = 'a1') {
-  return renderMitProviders(
+function rendere(id = 'a1', { ohneBewegung = false } = {}) {
+  const seiten = (
     <Routes>
       <Route path="/admin/einstellungen/anbindungen" element={<p>Liste der Anbindungen</p>} />
       <Route
         path="/admin/einstellungen/anbindungen/adapter/:adapterId"
         element={<AdapterAnsicht />}
       />
-    </Routes>,
+    </Routes>
+  );
+  return renderMitProviders(
+    ohneBewegung ? (
+      <ConfigProvider theme={{ token: { motion: false } }}>{seiten}</ConfigProvider>
+    ) : (
+      seiten
+    ),
     { route: `/admin/einstellungen/anbindungen/adapter/${id}`, datenRouter: true },
   );
 }
@@ -540,6 +548,126 @@ describe('AdapterAnsicht', () => {
     rendere();
     expect(await screen.findByText('ohne Freigabe')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Freigabe vermerken …' })).not.toBeInTheDocument();
+  });
+
+  /** LLH-2669: Webhook-Adresse, die den Abruf anstößt. */
+  describe('Webhook', () => {
+    const SCHLUESSEL = `llh_ew_${'A'.repeat(43)}`;
+    const MIT_WEBHOOK = {
+      angelegt_at: '2026-12-29 18:00:00',
+      angelegt_von_name: 'Admin',
+      zuletzt_at: '2026-12-29 18:05:00',
+    };
+
+    function mitWebhookRouten(start: AdapterAnzeige) {
+      const aufrufe = stelleBereit(start, { arten: [DIVERA_ART] });
+      let stand = start;
+      server.use(
+        http.get('/api/admin/adapter', () =>
+          HttpResponse.json(adapterListeFixture({ adapter: [stand], arten: [DIVERA_ART] })),
+        ),
+        http.post('/api/admin/adapter/a1/webhook', () => {
+          aufrufe.push({ methode: 'POST', pfad: 'webhook', body: null });
+          stand = { ...stand, webhook: { ...MIT_WEBHOOK, zuletzt_at: undefined } };
+          return HttpResponse.json({ schluessel: SCHLUESSEL, adapter: stand }, { status: 201 });
+        }),
+        http.delete('/api/admin/adapter/a1/webhook', () => {
+          aufrufe.push({ methode: 'DELETE', pfad: 'webhook', body: null });
+          stand = { ...stand, webhook: undefined };
+          return HttpResponse.json(stand);
+        }),
+      );
+      return aufrufe;
+    }
+
+    it('erzeugt die Adresse und zeigt sie genau einmal', async () => {
+      const aufrufe = mitWebhookRouten(diveraAdapterFixture('a1'));
+      const user = userEvent.setup();
+      rendere('a1', { ohneBewegung: true });
+      await screen.findByRole('heading', { name: 'Webhook' });
+      const bereich = paneel('Webhook');
+      expect(within(bereich).getByText('keine Adresse · Abruf nur im Intervall')).toBeVisible();
+      await user.click(within(bereich).getByRole('button', { name: 'Adresse erzeugen' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse für Adapter a1',
+      });
+      expect(aufrufe).toEqual([{ methode: 'POST', pfad: 'webhook', body: null }]);
+      expect(
+        within(dialog).getByText(`${window.location.origin}/api/v1/intake/${SCHLUESSEL}/trigger`),
+      ).toBeInTheDocument();
+      // Erst ganz eingeblendet: im ersten Schritt der Einblendung ist der Dialog durchsichtig.
+      await waitFor(() => expect(dialog).toBeVisible());
+      await user.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Webhook-Adresse für Adapter a1' }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByText(new RegExp(SCHLUESSEL))).not.toBeInTheDocument();
+      expect(within(paneel('Webhook')).getByText('noch nie')).toBeVisible();
+      expect(
+        within(paneel('Webhook')).getByRole('button', { name: 'Neue Adresse …' }),
+      ).toBeVisible();
+    });
+
+    it('wechselt und entfernt die Adresse erst nach der Rückfrage', async () => {
+      const aufrufe = mitWebhookRouten(diveraAdapterFixture('a1', { webhook: MIT_WEBHOOK }));
+      const user = userEvent.setup();
+      rendere('a1', { ohneBewegung: true });
+      await screen.findByRole('heading', { name: 'Webhook' });
+      expect(within(paneel('Webhook')).getByText('Admin')).toBeVisible();
+
+      await user.click(within(paneel('Webhook')).getByRole('button', { name: 'Neue Adresse …' }));
+      const neu = await screen.findByRole('dialog', {
+        name: 'Neue Webhook-Adresse für Adapter a1?',
+      });
+      expect(aufrufe).toEqual([]);
+      await user.click(within(neu).getByRole('button', { name: 'Neue Adresse erzeugen' }));
+      const adresse = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse für Adapter a1',
+      });
+      await user.click(within(adresse).getByRole('button', { name: 'Fertig' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Webhook-Adresse für Adapter a1' }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await user.click(
+        within(paneel('Webhook')).getByRole('button', { name: 'Adresse entfernen …' }),
+      );
+      const weg = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse von Adapter a1 entfernen?',
+      });
+      await user.click(within(weg).getByRole('button', { name: 'Adresse entfernen' }));
+      await waitFor(() =>
+        expect(aufrufe).toEqual([
+          { methode: 'POST', pfad: 'webhook', body: null },
+          { methode: 'DELETE', pfad: 'webhook', body: null },
+        ]),
+      );
+      expect(
+        await within(paneel('Webhook')).findByText('keine Adresse · Abruf nur im Intervall'),
+      ).toBeVisible();
+    });
+
+    it('zeigt das Paneel nur bei einer Art, die einen Webhook nimmt', async () => {
+      stelleBereit(adapterFixture('a1'));
+      rendere();
+      expect(await screen.findByRole('heading', { name: 'Zustand' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Webhook' })).not.toBeInTheDocument();
+    });
+
+    it('lässt die Führungskraft die Adresse nur sehen, nicht erzeugen', async () => {
+      vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+      mitWebhookRouten(diveraAdapterFixture('a1', { webhook: MIT_WEBHOOK }));
+      rendere();
+      await screen.findByRole('heading', { name: 'Webhook' });
+      expect(within(paneel('Webhook')).getByText('Zuletzt aufgerufen')).toBeVisible();
+      expect(
+        within(paneel('Webhook')).queryByRole('button', { name: 'Neue Adresse …' }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   /** LLH-2094: das Matrix-Konto trägt den Hinweis zur Verifizierung, andere Arten nicht. */

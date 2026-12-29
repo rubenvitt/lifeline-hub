@@ -70,6 +70,7 @@ import {
 import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
 import AdapterVeranstaltungen from './AdapterVeranstaltungen';
+import AdapterWebhook from './AdapterWebhook';
 import { FreigabeDialog } from './EinwurfAlarmDialoge';
 import { Select } from '../../components/Select';
 import PostfachBeispielmail, { PostfachAbgewiesen } from './PostfachBeispielmail';
@@ -620,6 +621,10 @@ export default function AdapterAnsicht() {
               )}
             </div>
           </Paneel>
+        )}
+
+        {art?.nimmt_ausloeser && (
+          <AdapterWebhook adapter={adapter} darfSchreiben={darfSchreiben} zeit={zeit} />
         )}
 
         <BearbeitbaresPaneel<Werte, AdapterPatch>
