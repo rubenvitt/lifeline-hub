@@ -20,6 +20,7 @@
 pub mod akteur;
 pub mod einheit;
 pub mod konto;
+pub mod leitstelle;
 pub mod modell;
 pub mod namen;
 pub mod text;

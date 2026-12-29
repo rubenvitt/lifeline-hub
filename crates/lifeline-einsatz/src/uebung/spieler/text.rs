@@ -1,8 +1,8 @@
 //! Textbausteine der gespielten Stellen (LLH-2718): die Standardformulierung je Anlass, deutsch,
 //! kurz, im Funkstil. Platzhalter in geschweiften Klammern (`{stelle}`, `{anzahl}` …) füllt
-//! [`formuliere`]. Die Ablaufmodelle der Teile 5–7 tragen ihre Bausteine hier bei; das
-//! Sprachmodell (eigener Teil) ersetzt später nur die Formulierung, nie den Anlass. Ohne
-//! Sprachmodell, auch offline, bleibt es bei diesen Bausteinen.
+//! [`formuliere`]. Die Ablaufmodelle der Teile 5–7 bringen ihre Bausteine in eigenen Listen mit
+//! ([`alle_bausteine`]); das Sprachmodell (eigener Teil) ersetzt später nur die Formulierung,
+//! nie den Anlass. Ohne Sprachmodell, auch offline, bleibt es bei diesen Bausteinen.
 
 /// Anlass und Vorlage. Der Anlass ist der Schlüssel, unter dem ein Modell formulieren lässt.
 pub const BAUSTEINE: &[(&str, &str)] = &[
@@ -37,8 +37,13 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
 
 /// Alle Listen: die allgemeinen Bausteine und die der Modelle. Jedes Modell trägt seine eigene
 /// Liste (`uhs::BAUSTEINE` …), damit die Teile 5–7 nebeneinander wachsen.
-pub fn listen() -> [&'static [(&'static str, &'static str)]; 3] {
-    [BAUSTEINE, super::uhs::BAUSTEINE, super::einheit::BAUSTEINE]
+pub fn listen() -> [&'static [(&'static str, &'static str)]; 4] {
+    [
+        BAUSTEINE,
+        super::uhs::BAUSTEINE,
+        super::einheit::BAUSTEINE,
+        super::leitstelle::BAUSTEINE,
+    ]
 }
 
 /// Die Vorlage zum Anlass.

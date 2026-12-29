@@ -10,7 +10,8 @@
 //! UHS- und Einheiten-Rollen mit Stelle bekommen zusätzlich eine interne Gerätekopplung
 //! (`geraet_kopplung.uebung_rolle_id`): UHS-Rolle → Ansicht `uhs-laptop` an ihrer UHS, Einheiten-
 //! Rolle → Ansicht `einheit` an ihrer Einheit. Unter ihr schreibt die Stelle, mit genau deren
-//! Routen und Rechten. Die Leitstelle hat keine Geräteansicht; ihr Weg folgt mit Teil 7.
+//! Routen und Rechten. Die Leitstelle bekommt die nur interne Ansicht `leitstelle` ohne Stelle
+//! (LLH-2721): sie liest die Nachforderungen und setzt nur deren Stand.
 
 use sqlx::SqliteConnection;
 
@@ -66,8 +67,9 @@ pub async fn konto_der_rolle(
     Ok(konto)
 }
 
-/// Die offene interne Kopplung der Rolle; legt sie beim ersten Aufruf an. `None` für eine Rolle
-/// ohne Geräteansicht (Leitstelle) oder ohne Stelle (die UHS ist entfallen).
+/// Die offene interne Kopplung der Rolle; legt sie beim ersten Aufruf an. `None` für eine UHS-
+/// oder Einheiten-Rolle ohne Stelle (die UHS ist entfallen). Die einzige Stelle, an der eine
+/// Kopplung der nur internen Ansicht `leitstelle` entsteht (LLH-2721).
 pub(super) async fn kopplung_der_rolle(
     conn: &mut SqliteConnection,
     uebungseinsatz: &Uebungseinsatz,
@@ -91,6 +93,7 @@ pub(super) async fn kopplung_der_rolle(
     let ansicht = match (art.as_str(), uhs_id, einheit_id) {
         ("uhs", Some(_), _) => Funktionsansicht::UhsLaptop,
         ("einheit", _, Some(_)) => Funktionsansicht::Einheit,
+        ("leitstelle", _, _) => Funktionsansicht::Leitstelle,
         _ => return Ok(None),
     };
     let id: i64 = sqlx::query_scalar(

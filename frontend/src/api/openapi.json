@@ -13530,7 +13530,7 @@
       },
       "Funktionsansicht": {
         "type": "string",
-        "description": "Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in\n`migrations/0286_geraet_kopplung_einheit.sql`.",
+        "description": "Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in\n`migrations/0498_geraet_kopplung_leitstelle.sql`.",
         "enum": [
           "uhs-tablet",
           "uhs-laptop",
@@ -13540,7 +13540,8 @@
           "einsatzabschnitt",
           "verpflegung",
           "einheit",
-          "helfer"
+          "helfer",
+          "leitstelle"
         ]
       },
       "GefahrBewertungAnzeige": {

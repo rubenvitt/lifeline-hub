@@ -26,7 +26,12 @@
     },
     {
       "role": "Leitstelle",
-      "kind": "leitstelle"
+      "kind": "leitstelle",
+      "model": {
+        "kontingent": {
+          "RTW": 2
+        }
+      }
     }
   ],
   "injects": [

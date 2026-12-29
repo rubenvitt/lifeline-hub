@@ -17264,3 +17264,199 @@ async fn migration_0496_uebung_spieler_uebernahme() {
         .await
         .expect("Zeitpunkt des Zurückschaltens");
 }
+
+// ── LLH-2721: gespielte Leitstelle als interne Gerätekopplung (0498) ───────────────────
+
+/// Der Rebuild von `geraet_kopplung` hält Bestand, Codes, Ereignisse und Gerätesitzungen 1:1,
+/// lässt die Ansicht `leitstelle` zu und weist eine unbekannte ab. Die Rolle einer Kopplung
+/// bleibt `ON DELETE SET NULL` (kein CHECK auf `uebung_rolle_id`, siehe Migration).
+#[tokio::test]
+async fn migration_0498_geraet_kopplung_leitstelle() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 498;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let konto = |name: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+                     VALUES (1, ?, ?, 'h') RETURNING id",
+            )
+            .bind(name)
+            .bind(name)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let rolle: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) \
+             VALUES (?, 1, 'Leitstelle', 'leitstelle') RETURNING id",
+    )
+    .bind(u)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let monitor: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                erstellt_von, laeuft_ab_at, gekoppelt_at, letzter_zugriff_at) \
+             VALUES (?, ?, 'lagemonitor', 'Monitor', ?, '2099-01-01 00:00:00', \
+                '2026-12-29 08:00:00', '2026-12-29 09:00:00') RETURNING id",
+    )
+    .bind(e)
+    .bind(konto("geraet-1").await)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let einheit: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                erstellt_von, laeuft_ab_at, uebung_rolle_id) \
+             VALUES (?, ?, 'einheit', 'Gespielt', ?, '9999-12-31 23:59:59', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(konto("geraet-2").await)
+    .bind(b)
+    .bind(rolle)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO geraet_kopplungscode (kopplung_id, code_hash, laeuft_ab_at) \
+             VALUES (?, 'hash', '2099-01-01 00:00:00')",
+    )
+    .bind(monitor)
+    .execute(&pool)
+    .await
+    .unwrap();
+    for k in [monitor, einheit] {
+        sqlx::query(
+            "INSERT INTO geraet_kopplung_ereignis (kopplung_id, ereignis, von) \
+                 VALUES (?, 'angelegt', ?)",
+        )
+        .bind(k)
+        .bind(b)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO session (token_hash, benutzer_id, expires_at, kopplung_id) \
+             SELECT 's' || id, benutzer_id, '2099-01-01 00:00:00', id FROM geraet_kopplung",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let zaehle = |tabelle: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                "SELECT COUNT(*) FROM {tabelle}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    type Zeile = (
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+    );
+    let bestand = || {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, Zeile>(
+                "SELECT id, ansicht, laeuft_ab_at, gekoppelt_at, letzter_zugriff_at, \
+                        uebung_rolle_id FROM geraet_kopplung ORDER BY id",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let vorher = bestand().await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    for (t, n) in [
+        ("geraet_kopplung", 2),
+        ("geraet_kopplungscode", 1),
+        ("geraet_kopplung_ereignis", 2),
+        ("session", 2),
+    ] {
+        assert_eq!(zaehle(t).await, n, "{t} überlebt den Umbau");
+    }
+    assert_eq!(bestand().await, vorher, "Bestand 1:1, ids unverändert");
+    let fk_verletzungen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fk_verletzungen, 0, "foreign_key_check ist leer");
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'geraet_kopplung_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    let indizes: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'geraet_kopplung' \
+             AND sql IS NOT NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(indizes, 12, "alle benannten Indizes zurück");
+
+    let anlegen = |ansicht: &'static str, name: &'static str| {
+        let pool = pool.clone();
+        let konto = konto(name);
+        async move {
+            let k = konto.await;
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                        erstellt_von, laeuft_ab_at, uebung_rolle_id) \
+                     VALUES (?, ?, ?, 'Leitstelle', ?, '9999-12-31 23:59:59', ?) RETURNING id",
+            )
+            .bind(e)
+            .bind(k)
+            .bind(ansicht)
+            .bind(b)
+            .bind(rolle)
+            .fetch_one(&pool)
+            .await
+        }
+    };
+    let leitstelle = anlegen("leitstelle", "geraet-3")
+        .await
+        .expect("Ansicht leitstelle zulässig");
+    anlegen("leitstand", "geraet-4")
+        .await
+        .expect_err("unbekannte Ansicht abgewiesen");
+
+    sqlx::query("DELETE FROM uebung_rolle WHERE id = ?")
+        .bind(rolle)
+        .execute(&pool)
+        .await
+        .expect("Rolle löschbar trotz Leitstellen-Kopplung");
+    let nach: Option<i64> =
+        sqlx::query_scalar("SELECT uebung_rolle_id FROM geraet_kopplung WHERE id = ?")
+            .bind(leitstelle)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(nach, None, "die Kopplung verliert ihre Rolle");
+}

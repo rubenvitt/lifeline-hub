@@ -209,6 +209,50 @@ fn lagemonitor_schreibt_nichts() {
     );
 }
 
+/// Gespielte Leitstelle (LLH-2721, ADR-0205): von allen schreibenden Einsatzrouten in
+/// `src/app.rs` erreicht sie nur den Stand einer Nachforderung (zusagen, ablehnen, Status,
+/// Eintreffen) und das Verwerfen eines eigenen Antrags, das jede schreibende Ansicht hat.
+#[test]
+fn leitstelle_schreibt_nur_den_stand_einer_nachforderung() {
+    let quelle = fs::read_to_string("src/app.rs").expect("src/app.rs lesbar");
+    let erlaubt = [
+        (
+            "POST",
+            "/api/incidents/{id}/resource-requests/{nid}/commitment",
+        ),
+        (
+            "POST",
+            "/api/incidents/{id}/resource-requests/{nid}/decline",
+        ),
+        ("POST", "/api/incidents/{id}/resource-requests/{nid}/status"),
+        (
+            "POST",
+            "/api/incidents/{id}/resource-requests/{nid}/arrival",
+        ),
+        ("DELETE", "/api/incidents/{id}/requests/{antrag_id}"),
+    ];
+    let mut erreicht = Vec::new();
+    for (pfad, block) in alle_route_bloecke(&quelle) {
+        // Abmelden und Absturzbericht hat jedes Gerät; hier zählt, was im Einsatz schreibt.
+        if !pfad.starts_with("/api/incidents/{id}") {
+            continue;
+        }
+        for methode in ["POST", "PATCH", "PUT", "DELETE"] {
+            if block.contains(&format!("{}(", methode.to_lowercase()))
+                && lifeline_hub::geraet::darf_route(Funktionsansicht::Leitstelle, methode, &pfad)
+            {
+                erreicht.push((methode, pfad.clone()));
+            }
+        }
+    }
+    let fremd: Vec<_> = erreicht
+        .iter()
+        .filter(|(m, p)| !erlaubt.iter().any(|(em, ep)| em == m && ep == p))
+        .collect();
+    assert!(fremd.is_empty(), "Leitstelle darf mehr: {fremd:?}");
+    assert_eq!(erreicht.len(), erlaubt.len(), "Selbstbeweis: {erreicht:?}");
+}
+
 /// Helfer-App (Spec 2026-11-24-vakwvkpg, „Routenliste `helfer`“): eine Helfer-Sitzung erreicht
 /// genau ihre Liste, keine gemeinsame Route darüber hinaus. Gelesen wird die echte Routentabelle:
 /// auch eine neue Route in `ALLE_GERAETE` oder `ALLE_ANSICHTEN` öffnet sich dem Helfer nicht.
