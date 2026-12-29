@@ -337,6 +337,18 @@ describe('FahrzeugeBesatzung · ohne Freigabe Personal oder Fahrzeuge (D5)', () 
     expect(within(zeile).queryByRole('button', { name: /^Status von/ })).toBeNull();
   });
 
+  it('ohne Namen vom Server (LLH-2694): nur die Zahl und „keine Freigabe“', () => {
+    const ohneNamen = einheit().personal_mitglieder.map((p) => ({ ...p, name: undefined }));
+    zeige({
+      e: einheit({ personal_mitglieder: ohneNamen }),
+      freigaben: freigabenFixture({ personal: { zugriff: false } }),
+    });
+    expect(namenIn(paneel())).toEqual([]);
+    expect(paneel().querySelector('[data-lfh="einheit-personen-gesperrt"]')).toHaveTextContent(
+      '5 Kräfte · keine Freigabe',
+    );
+  });
+
   it('Fahrzeuge gesperrt: ebenso flach, kein Link ins Fahrzeugmodul, Menü ohne Besatzungswege', async () => {
     zeige({ freigaben: freigabenFixture({ fahrzeuge: { zugriff: false } }) });
     expect(within(paneel()).getByRole('status')).toHaveTextContent(

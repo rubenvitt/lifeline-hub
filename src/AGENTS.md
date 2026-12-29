@@ -1496,6 +1496,20 @@ Quellmodul.
   am Ende der Zeile davor zählt nicht); steht das Recht schon fest, `// Recht geprüft: <wo>.`.
   Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in `tests/einsatz_kontext_guard.rs`.
 
+## Backend — Namen aus dem Personal (LLH-2694, ADR-0206)
+
+Namen von Personen aus dem Personal an einer anderen Sache (heute die Besatzung einer Einheit)
+gehen nur an eine Sitzung mit Freigabe Personal. Regeln in
+[ADR-0206](../docs/architektur/entscheidungen/ADR-0206-namen-der-besatzung-nur-mit-freigabe-personal.md).
+
+- **Jede Antwort mit `EinheitAnzeige`** geht durch `fuer_leser` in `routes/einsatz_einheit.rs`
+  (`darf_zielmodul::<Personal>`, sonst `EinheitAnzeige::ohne_personennamen`). Ein neuer Weg, der
+  Einheiten ausliefert, nimmt denselben Schnitt.
+- **Der Eintrag bleibt, nur `name` fehlt**: Anzahl, Funktion, Position und „führt“ zählen weiter.
+- **Der Einheitsführer (`fuehrer_name`) bleibt** wie Abschnittsleitung, Führungskräfte der
+  Lagekarte und der Kommunikationsplan: eine Führungsangabe, keine Besatzung.
+- **Eingefrorene Dokumente** (Lagebild-Stände) tragen keine Namen der Besatzung.
+
 ## Backend — Lesen je Modul (LLH-2526)
 
 Lesen ist ein eigenes Recht unter dem Erfassen: `module:<m>:read` ⊂ `record` ⊂ `write`

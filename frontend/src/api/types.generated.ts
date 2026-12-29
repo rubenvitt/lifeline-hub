@@ -3177,7 +3177,11 @@ export interface components {
             funktion?: string | null;
             /** @description `true`, wenn diese Person als Führer der Einheit eingetragen ist. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag
+             *     bleibt, damit Anzahl, Funktion und Position stimmen.
+             */
+            name?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
         };
         /** @description Perioden einer Einheit — Zeile der Liste für das Meldebild. Nur Einheiten mit Ereignissen. */
@@ -7573,7 +7577,11 @@ export interface components {
             funktion?: string | null;
             /** @description Sie führte die Einheit. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal wie
+             *     [`EinheitMitgliedPerson::name`] (LLH-2694).
+             */
+            name?: string | null;
         };
         /**
          * @description Letzte Rückmeldung eines Absenders (Einheit oder direkt gebundener Abschnitt, LFH-610).

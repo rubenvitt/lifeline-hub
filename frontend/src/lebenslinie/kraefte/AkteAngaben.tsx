@@ -11,7 +11,7 @@ import { nachforderungenPfad } from '../../routing/deeplinks';
 import { Klappe, Verweis } from '../bausteine';
 import { AkteAngabe, AkteWert, type AngabenLage } from './AkteAngabe';
 import { AkteQualiSoll } from './AkteQualiSoll';
-import { UNBEKANNT } from './kraefteText';
+import { mitNamen } from '../../kraefte/besatzungNamen';
 
 const toWert = (id: number | null | undefined) => (id == null ? null : String(id));
 const toId = (wert: string | null) => (wert === null ? null : Number(wert));
@@ -108,16 +108,19 @@ export function AkteAngaben({ lage, isPersonalFrei, isHerkunftOffen, offen }: Ak
           valueOf={(e) => toWert(e.fuehrer_id)}
           text={einheit.fuehrer_name}
           optionen={mitLeer(
-            einheit.personal_mitglieder.map((p) => ({ wert: String(p.ep_id), text: p.name })),
+            mitNamen(einheit.personal_mitglieder).map((p) => ({
+              wert: String(p.ep_id),
+              text: p.name,
+            })),
             einheit.fuehrer_id,
             'ohne Einheitsführer',
           )}
           save={(neu, gesehen) => patch({ fuehrer_id: toId(neu) }, { fuehrer_id: toId(gesehen) })}
         />
       ) : (
-        <AkteWert name="Einheitsführer">
-          {UNBEKANNT[isPersonalFrei === false ? 'gesperrt' : 'laden']}
-        </AkteWert>
+        // Der Einheitsführer ist eine Führungsangabe und kommt ohne Freigabe Personal; wählen
+        // braucht die Namen der Besatzung (LLH-2694, ADR-0206).
+        einheit.fuehrer_name && <AkteWert name="Einheitsführer">{einheit.fuehrer_name}</AkteWert>
       )}
       <AkteAngabe
         lage={lage}
