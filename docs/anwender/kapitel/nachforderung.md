@@ -101,7 +101,8 @@ sind. Eintreffen, Übernahme und Verbleib sind ein Schritt:
 
 2. Unter „Als“ wählen, was eingetroffen ist: „Einheiten“, „Material“ oder „Nur melden“.
    Vorgewählt ist „Einheiten“, wenn die Zusage Rufnamen nennt oder die Art so heißt wie ein
-   Einheitstyp, sonst „Material“.
+   Einheitstyp. Sonst ist nichts vorgewählt, etwa bei „Bootstrupp“ oder „Tauchpumpe“, und
+   „Eintreffen melden“ nennt „Als noch nicht gewählt“.
 3. Bei „Einheiten“ unter „Einheiten“ und „Typ“ dasselbe wie unter „Eingetroffene Kräfte als
    Einheit übernehmen“ prüfen. Unter „Verbleib“ einen Bereitstellungsraum, einen
    Einsatzabschnitt oder „Nur im Einsatz“ wählen. Vorbelegt ist das Ziel der Nachforderung; ein

@@ -2361,6 +2361,30 @@ describe('NachforderungenPage — Eintreffen in einem Schritt (LLH-2296)', () =>
     await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
   });
 
+  it('eine Art ohne Einheitstyp ist nicht vorgewählt; ohne Wahl nennt „Als“ den Grund (LLH-2707)', async () => {
+    listeNachforderungen.mockResolvedValue([
+      rtw({ status: 'unterwegs', art: 'Bootstrupp', zusage_rufnamen: [] }),
+    ]);
+    meldeEintreffen.mockResolvedValue(rtw({ status: 'eingetroffen', ist_offen: false }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    const als = await within(dialog).findByRole('radiogroup', { name: 'Als' });
+    for (const r of within(als).getAllByRole('radio')) expect(r).not.toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    expect(await within(dialog).findByText('Als noch nicht gewählt')).toBeInTheDocument();
+    expect(meldeEintreffen).not.toHaveBeenCalled();
+    await userEvent.click(within(als).getByRole('radio', { name: 'Material' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() =>
+      expect(meldeEintreffen).toHaveBeenCalledWith(
+        1,
+        4,
+        expect.objectContaining({ als: 'material' }),
+      ),
+    );
+  });
+
   it('eine Ablehnung steht im Dialog, der offen bleibt', async () => {
     listeNachforderungen.mockResolvedValue([rtw({ status: 'unterwegs' })]);
     meldeEintreffen.mockRejectedValue(new ApiError(422, 'Das Eintreffen ist schon gemeldet'));
