@@ -226,6 +226,20 @@ const expectEndgueltig = async (page: Page) => {
 };
 const fussVon = (page: Page) => akteVon(page).locator('.ll-akte-fuss');
 const hauptVon = (page: Page) => fussVon(page).locator('.ll-taste-haupt');
+/**
+ * Die Rückmeldung einer Einheit, die schon sendet. Eben geöffnet nimmt sie 400 ms lang nichts an
+ * (`useFormular`, `isEbenGeoeffnet`: der zweite Tipp eines Doppeltipps); so schnell tippt nur der Test.
+ * Gefragt wird ohne Text und mit dem Kürzel: Die Taste nähme nach einem Druck selbst kurz keinen zweiten an.
+ */
+const openAnnehmend = async (page: Page, s: Schirm, einheit: number) => {
+  await open(page, s, `?rueckmeldung=${einheit}`);
+  const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
+  await wortlaut.fill('');
+  await expect(async () => {
+    await wortlaut.press('Control+Enter');
+    await expect(fussVon(page)).toContainText('Text fehlt', { timeout: 500 });
+  }).toPass();
+};
 /** Mit allem, was die Vorlage hat, und zwei Zeilen, die der Server ablehnt. */
 const lehneAb = (page: Page) =>
   page.route('**/units/from-template', (route) =>
@@ -458,25 +472,15 @@ test.describe('mit dem Finger', () => {
       const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
       const quittung = page.getByRole('status', { name: 'Quittung' });
       const eingetragen = /Rückmeldung Rettungsstaffel 83-3 eingetragen/;
-      // Eben geöffnet nimmt das Formular noch nichts an. Gefragt wird es ohne Text und mit dem Kürzel: Die
-      // Taste nähme nach einem Druck selbst kurz keinen zweiten an.
-      const openAnnehmend = async () => {
-        await open(page, s, `?rueckmeldung=${meldender}`);
-        await wortlaut.fill('');
-        await expect(async () => {
-          await wortlaut.press('Control+Enter');
-          await expect(fussVon(page)).toContainText('Text fehlt', { timeout: 500 });
-        }).toPass();
-      };
 
-      await openAnnehmend();
+      await openAnnehmend(page, s, meldender);
       await wortlaut.tap();
       await wortlaut.fill('Lage ruhig');
       await hauptVon(page).tap();
       await expect(quittung).toContainText(eingetragen);
 
       // Liegt der Zeiger lange auf, rückt so lange nichts.
-      await openAnnehmend();
+      await openAnnehmend(page, s, meldender);
       await wortlaut.fill('Lage weiter ruhig');
       const vorher = await kasten(hauptVon(page));
       await page.mouse.move(vorher.x + vorher.width / 2, vorher.y + 4);
@@ -521,7 +525,7 @@ test('Mit Handschuh weicht beim Tippen nur die Meldung, die am Feld selbst steht
       ? route.fulfill({ status: 422, json: { error: 'Einsatz ist beendet' } })
       : route.fallback(),
   );
-  await open(page, schirm(390, 440, 'handschuh', 'nacht'), `?rueckmeldung=${trupp}`);
+  await openAnnehmend(page, schirm(390, 440, 'handschuh', 'nacht'), trupp);
   const zeit = akteVon(page).getByRole('textbox', { name: 'Zeit' });
   const meldung = fussVon(page).locator('.ll-akte-ablehnung');
   await akteVon(page).getByRole('textbox', { name: 'Wortlaut' }).fill('Lage ruhig');
@@ -583,7 +587,7 @@ for (const { s, tastatur, mitAlarm = false } of [
   }) => {
     await mockTastatur(page);
     if (mitAlarm) await mockAlarm(page);
-    await open(page, s, `?rueckmeldung=${trupp}`);
+    await openAnnehmend(page, s, trupp);
     const akte = akteVon(page);
     const alarm = page.locator('.ll-rahmen-oben').getByText('UHS Turnhalle: Material kritisch');
     await expect(alarm).toHaveCount(mitAlarm ? 1 : 0);
