@@ -22,6 +22,9 @@ behauptete eine Lage, die niemand kennt.
 `inset`-Schatten, null Layout): die beiden Eskalationsstufen unterscheiden sich auch ohne
 Farbe, und die Zeile springt nicht.
 
+Im neuen Einsatzrahmen steht statt der Kante ▲ bzw. ◆ vor der Zahl, der Alarm dazu auf seiner
+Fläche (`theme/randkante.ts`, Regel in `lebenslinie/AGENTS.md`).
+
 `normal`/`bedien` (etwa „frei", „am Einsatzort" im Meldebild) färben nur die Zahl, ohne
 Kante: ein Zustand ohne Handlungsbedarf bekommt keine. Der zweite Kanal ist dort das Wort in
 Augenbraue und Notiz.
