@@ -21,6 +21,7 @@ use utoipa::ToSchema;
 use crate::adapter::art::{
     check_einstellungen, has_neues_ziel, AdapterArt, AdapterArtAnzeige, AdapterZweck, FeldTyp,
 };
+use crate::adapter::ausloeser;
 use crate::adapter::geheimnis::GEHEIMNIS_MAX;
 use crate::adapter::repo::{self, Adapter, Eingabe, Versuch};
 use crate::adapter::zustand::{zustand_von, AdapterFehler, AdapterZustand, ZustandAngaben};
@@ -142,9 +143,32 @@ pub struct AdapterAnzeige {
     /// Nur bei einem Postfach mit liegengebliebenen Mails (LLH-1195).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub abgewiesen: Option<crate::routes::adapter_postfach::AdapterAbgewiesen>,
+    /// Nur bei einer Art, die einen Webhook nimmt, und nur, wenn eine Adresse erzeugt ist
+    /// (LLH-2669). Nie der Schlüssel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<AdapterWebhookAnzeige>,
     pub angelegt_at: String,
     /// Optimistisches Lock für Änderungen (`basis_geaendert_at`).
     pub geaendert_at: String,
+}
+
+/// Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AdapterWebhookAnzeige {
+    pub angelegt_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub angelegt_von_name: Option<String>,
+    /// Letzter angenommener Aufruf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zuletzt_at: Option<String>,
+}
+
+/// Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AdapterWebhookNeu {
+    /// Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/abruf`.
+    pub schluessel: String,
+    pub adapter: AdapterAnzeige,
 }
 
 /// Die Adapter der Org, die Arten zum Anlegen und der Zustand des Speichers.
@@ -360,6 +384,17 @@ async fn anzeige(
             }),
         None => None,
     };
+    let webhook = if art.is_some_and(|art| art.nimmt_ausloeser()) {
+        ausloeser::load(conn, &a.id)
+            .await?
+            .map(|x| AdapterWebhookAnzeige {
+                angelegt_at: x.angelegt_at,
+                angelegt_von_name: x.angelegt_von_name,
+                zuletzt_at: x.zuletzt_at,
+            })
+    } else {
+        None
+    };
     Ok(AdapterAnzeige {
         id: a.id.clone(),
         art: a.art.clone(),
@@ -381,6 +416,7 @@ async fn anzeige(
         geheimnisse,
         freigabe: a.freigabe(),
         abgewiesen: crate::routes::adapter_postfach::abgewiesen(a, mit_einstellungen),
+        webhook,
         angelegt_at: a.angelegt_at.clone(),
         geaendert_at: a.geaendert_at.clone(),
     })
@@ -958,6 +994,11 @@ pub async fn delete(
             &crate::zeit::jetzt(),
         )
         .await?;
+        // Eine Webhook-Adresse bleibt als abgelöst bekannt (LLH-2669): Divera ruft sie weiter
+        // auf, und das darf die Quelle nicht sperren.
+        if let Some(vorher) = repo::load_in_org(&mut *conn, org_id, &id).await? {
+            ausloeser::entfernen(&mut *conn, &vorher, &crate::zeit::jetzt()).await?;
+        }
         let a = repo::delete(&mut *conn, org_id, &id)
             .await?
             .ok_or(AppError::NotFound)?;
@@ -1212,6 +1253,83 @@ pub async fn resume(
         &state,
         &admin,
         AdminAktion::AdapterFortgesetzt,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    let mut conn = state.pool.acquire().await?;
+    Ok(Json(anzeige(&mut conn, &state.adapter, &a, true).await?))
+}
+
+/// POST /api/admin/adapter/{id}/webhook — erzeugt eine Webhook-Adresse, die den Abruf anstößt
+/// (LLH-2669), und ersetzt eine bisherige: Die alte gilt ab sofort nicht mehr. Nur für eine Art,
+/// die einen Webhook nimmt (sonst 422). Der Schlüssel steht nur in dieser Antwort.
+pub async fn create_webhook(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+) -> Result<(StatusCode, Json<AdapterWebhookNeu>), AppError> {
+    let org_id = admin.org_id;
+    let von = admin.id;
+    let rahmen = &state.adapter;
+    let jetzt = crate::zeit::jetzt();
+    let (a, schluessel) = crate::write_retry!(&state.pool, |conn| {
+        let a = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
+        if !rahmen
+            .arten
+            .find(&a.art)
+            .is_some_and(|art| art.nimmt_ausloeser())
+        {
+            return Err(AppError::UnprocessableEntity(
+                "Diese Anbindung nimmt keinen Webhook.".into(),
+            ));
+        }
+        let schluessel = ausloeser::erzeugen(&mut *conn, &a, von, &jetzt).await?;
+        Ok((a, schluessel))
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterWebhookErzeugt,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    let mut conn = state.pool.acquire().await?;
+    let adapter = anzeige(&mut conn, rahmen, &a, true).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(AdapterWebhookNeu {
+            schluessel,
+            adapter,
+        }),
+    ))
+}
+
+/// DELETE /api/admin/adapter/{id}/webhook — entfernt die Webhook-Adresse; der Adapter ruft nur
+/// noch im Intervall ab. Ohne Adresse 404.
+pub async fn delete_webhook(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+) -> Result<Json<AdapterAnzeige>, AppError> {
+    let org_id = admin.org_id;
+    let jetzt = crate::zeit::jetzt();
+    let a = crate::write_retry!(&state.pool, |conn| {
+        let a = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
+        if !ausloeser::entfernen(&mut *conn, &a, &jetzt).await? {
+            return Err(AppError::NotFound);
+        }
+        Ok(a)
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterWebhookEntfernt,
         &a,
         None,
         peer_ip,

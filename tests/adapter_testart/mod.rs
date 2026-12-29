@@ -40,6 +40,8 @@ pub struct TestArt {
     pub fluechtig: AtomicBool,
     /// Wie lange ein Abruf dauert (Millisekunden), damit Beginn und Ende auseinanderliegen.
     pub verzoegerung_ms: std::sync::atomic::AtomicU64,
+    /// Die Art nimmt einen Auslöser (Webhook-Adresse) an (`AdapterArt::nimmt_ausloeser`).
+    pub ausloeser: AtomicBool,
 }
 
 /// Übernahme der Test-Art: zählt nur, oder scheitert auf Wunsch.
@@ -131,6 +133,9 @@ impl AdapterArt for TestArt {
     }
     fn fluechtig(&self) -> bool {
         self.fluechtig.load(Ordering::SeqCst)
+    }
+    fn nimmt_ausloeser(&self) -> bool {
+        self.ausloeser.load(Ordering::SeqCst)
     }
     fn abrufen<'a>(
         &'a self,
