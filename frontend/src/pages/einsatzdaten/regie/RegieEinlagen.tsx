@@ -259,15 +259,34 @@ function Zahl({ children }: { children: ReactNode }) {
 /** Nummer, Übungszeit, Weg und „Von → An“ einer Einlage in einer Zeile. */
 function Kennzeile({ einlage, gross }: { einlage: UebungEinlage; gross?: boolean }) {
   const { token } = useRollen();
+  // In der Zeile bleibt alles auf einer Höhe, „Von → An“ kürzt; auf der Karte bricht es um.
   return (
-    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: token.marginXS,
+        flexWrap: gross ? 'wrap' : 'nowrap',
+        minWidth: 0,
+      }}
+    >
       <span style={monoStil(gross ? 'monoGross' : 'mono')}>{einlageNr(einlage.nr)}</span>
       <span style={monoStil(gross ? 'monoGross' : 'mono')}>{uebungszeit(einlage.at_ms)}</span>
       <WegMarke einlage={einlage} />
-      <span style={{ ...schriftStil(gross ? 'kartentitel' : 'text'), marginLeft: token.marginXXS }}>
+      <span
+        title={gross ? undefined : `${absender(einlage)} → ${empfaenger(einlage)}`}
+        style={{
+          ...schriftStil(gross ? 'kartentitel' : 'text'),
+          marginLeft: token.marginXXS,
+          minWidth: 0,
+          ...(gross
+            ? {}
+            : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }),
+        }}
+      >
         {absender(einlage)} → {empfaenger(einlage)}
       </span>
-    </Stapel>
+    </div>
   );
 }
 
@@ -403,13 +422,15 @@ function FaelligKarte({
             Überspringen
           </Button>
           <span style={{ flex: 1 }} />
-          <Augenbraue>Ausgabe</Augenbraue>
-          <AusgabeWahl
-            einlage={einlage}
-            gesperrt={gesperrt}
-            selbstlauf={selbstlauf}
-            onAusgabe={onAusgabe}
-          />
+          <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+            <Augenbraue>Ausgabe</Augenbraue>
+            <AusgabeWahl
+              einlage={einlage}
+              gesperrt={gesperrt}
+              selbstlauf={selbstlauf}
+              onAusgabe={onAusgabe}
+            />
+          </Stapel>
         </Stapel>
       )}
     </article>
@@ -451,7 +472,7 @@ function KommendZeile({
           <Kennzeile einlage={einlage} />
         </div>
         {steuert && (
-          <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+          <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
             <AusgabeWahl
               einlage={einlage}
               gesperrt={gesperrt}

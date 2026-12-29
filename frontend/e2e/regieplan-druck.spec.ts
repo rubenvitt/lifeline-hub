@@ -15,7 +15,7 @@ test('Regieplan: Einlagen und ÜBUNG auf dem Blatt', async ({ page }) => {
   const einsatzId = await uebungMitDrehbuch(page, `ÜBUNG – Regieplan ${Date.now()}`);
 
   await page.goto(`/einsaetze/${einsatzId}/einsatzdaten/regie`);
-  await page.getByRole('button', { name: 'Regieplan – Druckansicht' }).click();
+  await page.getByRole('link', { name: 'Regieplan – Druckansicht' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsatzdaten/regie/druck$`));
   const wurzel = page.locator('[data-lfh="druckwurzel"]');
   await expect(wurzel.locator('[data-lfh="druckkopf"][data-uebung]')).toBeVisible();

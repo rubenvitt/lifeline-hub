@@ -232,7 +232,7 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
             data-lfh="regie-spalten"
             style={{
               display: 'grid',
-              gridTemplateColumns: zweiSpalten ? 'minmax(0, 3fr) minmax(0, 1fr)' : '1fr',
+              gridTemplateColumns: zweiSpalten ? 'minmax(0, 5fr) minmax(0, 2fr)' : '1fr',
               gap: token.marginMD,
               alignItems: 'start',
             }}
@@ -240,9 +240,11 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
             {hasRight && (
               <RegieEinlagen einsatzId={id} uebung={uebung} abfrage={einlagen} steuert={steuert} />
             )}
-            <Paneel titel="Stellen" koerperPolster>
-              <UebungBesetzungAnzeige einsatzId={id} uebung={uebung} darf={darf} />
-            </Paneel>
+            {hasRight && (
+              <Paneel titel="Stellen" koerperPolster>
+                <UebungBesetzungAnzeige einsatzId={id} uebung={uebung} darf={darf} inRegie />
+              </Paneel>
+            )}
           </div>
         </>
       )}
@@ -291,61 +293,63 @@ function UhrPaneel({
             />
           </Stapel>
           {darf && (
-            <Stapel richtung="zeile" abstand="sm" umbruch wachsen>
-              {uebung.state === 'vorbereitet' && (
-                <Button
-                  type="primary"
-                  disabled={!steuert}
-                  loading={busy}
-                  onClick={() => run(() => starteUebung(id))}
+            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+              <Stapel richtung="zeile" abstand="sm" umbruch>
+                {uebung.state === 'vorbereitet' && (
+                  <Button
+                    type="primary"
+                    disabled={!steuert}
+                    loading={busy}
+                    onClick={() => run(() => starteUebung(id))}
+                  >
+                    Starten
+                  </Button>
+                )}
+                {uebung.state === 'laeuft' && (
+                  <Button disabled={!steuert} onClick={() => run(() => halteUebungAn(id))}>
+                    Anhalten
+                  </Button>
+                )}
+                {uebung.state === 'pausiert' && (
+                  <Button
+                    type="primary"
+                    disabled={!steuert}
+                    onClick={() => run(() => setzeUebungFort(id))}
+                  >
+                    Fortsetzen
+                  </Button>
+                )}
+                {laeuftOderSteht && naechsteMs != null && (
+                  <Button
+                    disabled={!steuert}
+                    onClick={() => run(() => springeZurNaechstenEinlage(id))}
+                  >
+                    Zur nächsten Einlage · {uebungszeit(naechsteMs)}
+                  </Button>
+                )}
+                {laeuftOderSteht && (
+                  <Button
+                    disabled={!steuert}
+                    aria-expanded={springen}
+                    onClick={() => setSpringen((s) => !s)}
+                  >
+                    Springen …
+                  </Button>
+                )}
+                <span style={{ flex: 1 }} />
+                <Popconfirm
+                  title="Übung beenden?"
+                  okText="Beenden"
+                  cancelText="Abbrechen"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => run(() => beendeUebung(id))}
                 >
-                  Starten
-                </Button>
-              )}
-              {uebung.state === 'laeuft' && (
-                <Button disabled={!steuert} onClick={() => run(() => halteUebungAn(id))}>
-                  Anhalten
-                </Button>
-              )}
-              {uebung.state === 'pausiert' && (
-                <Button
-                  type="primary"
-                  disabled={!steuert}
-                  onClick={() => run(() => setzeUebungFort(id))}
-                >
-                  Fortsetzen
-                </Button>
-              )}
-              {laeuftOderSteht && naechsteMs != null && (
-                <Button
-                  disabled={!steuert}
-                  onClick={() => run(() => springeZurNaechstenEinlage(id))}
-                >
-                  Zur nächsten Einlage · {uebungszeit(naechsteMs)}
-                </Button>
-              )}
-              {laeuftOderSteht && (
-                <Button
-                  disabled={!steuert}
-                  aria-expanded={springen}
-                  onClick={() => setSpringen((s) => !s)}
-                >
-                  Springen …
-                </Button>
-              )}
-              <span style={{ flex: 1 }} />
-              <Popconfirm
-                title="Übung beenden?"
-                okText="Beenden"
-                cancelText="Abbrechen"
-                okButtonProps={{ danger: true }}
-                onConfirm={() => run(() => beendeUebung(id))}
-              >
-                <Button danger disabled={busy}>
-                  Beenden…
-                </Button>
-              </Popconfirm>
-            </Stapel>
+                  <Button danger disabled={busy}>
+                    Beenden…
+                  </Button>
+                </Popconfirm>
+              </Stapel>
+            </div>
           )}
         </Stapel>
         {darf && laeuftOderSteht && springen && (
