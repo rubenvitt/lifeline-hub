@@ -4,8 +4,9 @@
 //! Modell zurück ([`Ablaufmodell::antwort`]): so sieht es, was es angelegt hat, und über eine
 //! lesende Handlung (`GET`), was die Übenden an seiner Stelle erfasst haben.
 //!
-//! Die Modelle der UHS, der Einheiten und der Leitstelle folgen in den Teilen 5–7; bis dahin
-//! spielt keine Stelle ([`OhneModelle`]). Die Tests nehmen ein Probemodell.
+//! Welche Stellenart welches Modell spielt, sagt [`Standardmodelle`]: je Modell eine eigene Datei
+//! (`einheit.rs` LLH-2720; UHS und Leitstelle folgen mit LLH-2719 und LLH-2721). Ohne Modell
+//! spielt eine Stellenart nicht. Die Tests nehmen ein Probemodell.
 
 use axum::http::{Method, StatusCode};
 use serde_json::{Map, Value};
@@ -113,9 +114,21 @@ pub trait Modelle: Send + Sync {
     fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell>;
 }
 
-/// Stand bis zu den Teilen 5–7: keine Stellenart hat ein Modell, also handelt keine Stelle.
-/// Konten entstehen trotzdem bei Bedarf (`konto::konto_der_rolle`), Kopplungen erst mit einem
-/// Modell.
+/// Die Modelle dieses Stands, eine Zeile je Stellenart. Eine Stellenart ohne Zeile spielt nicht;
+/// ihre Konten entstehen trotzdem bei Bedarf (`konto::konto_der_rolle`), Kopplungen erst mit
+/// einem Modell.
+pub struct Standardmodelle;
+
+impl Modelle for Standardmodelle {
+    fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell> {
+        match art {
+            Rollenart::Einheit => Some(&super::einheit::Einheit),
+            _ => None,
+        }
+    }
+}
+
+/// Keine Stellenart hat ein Modell, also handelt keine Stelle (Tests).
 pub struct OhneModelle;
 
 impl Modelle for OhneModelle {

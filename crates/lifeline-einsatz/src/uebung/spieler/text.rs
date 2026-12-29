@@ -35,10 +35,14 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
     ),
 ];
 
+/// Alle Bausteine: die allgemeinen und die der Modelle (je Modell eine Liste in seiner Datei).
+pub const LISTEN: &[&[(&str, &str)]] = &[BAUSTEINE, super::einheit::BAUSTEINE];
+
 /// Die Vorlage zum Anlass.
 pub fn baustein(anlass: &str) -> Option<&'static str> {
-    BAUSTEINE
+    LISTEN
         .iter()
+        .flat_map(|l| l.iter())
         .find(|(a, _)| *a == anlass)
         .map(|(_, vorlage)| *vorlage)
 }
@@ -81,9 +85,10 @@ mod tests {
 
     #[test]
     fn anlaesse_sind_eindeutig_und_nennen_die_stelle() {
-        for (i, (anlass, vorlage)) in BAUSTEINE.iter().enumerate() {
+        let alle: Vec<_> = LISTEN.iter().flat_map(|l| l.iter()).collect();
+        for (i, (anlass, vorlage)) in alle.iter().enumerate() {
             assert!(
-                !BAUSTEINE[..i].iter().any(|(a, _)| a == anlass),
+                !alle[..i].iter().any(|(a, _)| a == anlass),
                 "{anlass} doppelt"
             );
             assert!(vorlage.starts_with("{stelle}: "), "{anlass}");

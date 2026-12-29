@@ -3620,6 +3620,13 @@
             ],
             "format": "double"
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet\nhat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist."
+          },
           "prioritaet": {
             "$ref": "#/components/schemas/Prioritaet"
           },
@@ -3848,6 +3855,13 @@
               "null"
             ],
             "format": "int64"
+          },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die die Zeile quittiert hat."
           },
           "quittiert_at": {
             "type": [
@@ -7708,6 +7722,13 @@
           "status": {
             "$ref": "#/components/schemas/EinheitStatus",
             "description": "Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus."
+          },
+          "status_played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Handstatus gesetzt\nhat. Fehlt bei einem abgeleiteten Status und wenn ein Mensch ihn gesetzt hat."
           },
           "storno_bucht_aus_raum": {
             "type": "boolean",

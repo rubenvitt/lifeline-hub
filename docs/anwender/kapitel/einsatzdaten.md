@@ -196,6 +196,11 @@ ETB-Einträge, Personen), trägt die Marke „GESPIELT“ mit der Rolle, etwa �
 3. „gespielt“ wählen, um die Stelle wieder an die App zu geben. Sie macht bei der aktuellen
    Übungszeit weiter, ohne die besetzte Zeit nachzuholen.
 
+Eine gespielte Einheit quittiert die Aufträge an sie, bearbeitet sie nacheinander und meldet sie
+als vollzogen. Hat sie kein Fahrzeug, setzt sie dabei ihren Status (3, 4, wieder 1). Sie gibt in
+festem Abstand eine Rückmeldung und auf einen Auftrag mit „Lage“ oder „Sachstand“ eine
+Lagemeldung. Quittung, Vollzug und Status tragen die Marke ebenso.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):

@@ -1364,6 +1364,11 @@ export interface components {
             ort_lat?: number | null;
             /** Format: double */
             ort_lon?: number | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet
+             *     hat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist.
+             */
+            played_by?: string | null;
             prioritaet: components["schemas"]["Prioritaet"];
             /**
              * Format: int64
@@ -1431,6 +1436,8 @@ export interface components {
             id: number;
             /** Format: int64 */
             person_id?: number | null;
+            /** @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die die Zeile quittiert hat. */
+            played_by?: string | null;
             quittiert_at?: string | null;
             /** @description Anzeigename der Helfer-Kopplung, deren Gerätekonto quittiert hat (ADR-0111). */
             quittiert_von_helfer?: string | null;
@@ -3063,6 +3070,11 @@ export interface components {
             sprechgruppen: components["schemas"]["SprechgruppeAnzeige"][];
             /** @description Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus. */
             status: components["schemas"]["EinheitStatus"];
+            /**
+             * @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Handstatus gesetzt
+             *     hat. Fehlt bei einem abgeleiteten Status und wenn ein Mensch ihn gesetzt hat.
+             */
+            status_played_by?: string | null;
             /**
              * @description Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,
              *     wie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum
