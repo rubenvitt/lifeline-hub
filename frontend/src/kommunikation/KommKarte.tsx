@@ -1,6 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { monoStil, useRollen } from '../components/instrument';
 import { kartenGrund, kartenKante } from './kartenKante';
+import { kartenkante } from '../theme/randkante';
 
 type Hueller = Omit<HTMLAttributes<HTMLElement>, 'children' | 'style'>;
 
@@ -64,7 +65,7 @@ export default function KommKarte({
         marginBottom: token.marginXS,
         background: kartenGrund(rollen, { alarm, hervorgehoben, gewaehlt }),
         border: `1px solid ${rollen.linie}`,
-        borderInlineStart: `3px solid ${kante.farbe}`,
+        borderInlineStart: kartenkante(kante.farbe),
         borderRadius: 0,
         boxShadow: hervorgehoben
           ? `inset 0 2px 0 ${rollen.bedien}, inset 0 -2px 0 ${rollen.bedien}`

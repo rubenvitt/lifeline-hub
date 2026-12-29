@@ -1,6 +1,7 @@
 import { Typography } from 'antd';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { useRollen } from '../../components/instrument';
+import { kanteneinzug, randkante, stattKante } from '../../theme/randkante';
 
 /** Eine beantragte Erfassung in der Liste: kurzer Text, Erfassungszeit. */
 export interface BeantragtEintrag {
@@ -30,13 +31,15 @@ export default function BeantragtListe({
       aria-label={titel}
       data-lfh="beantragt"
       style={{
-        borderInlineStart: `3px solid ${token.colorWarning}`,
-        paddingInlineStart: token.paddingSM,
+        borderInlineStart: randkante(token.colorWarning),
+        paddingInlineStart: kanteneinzug(token.paddingSM),
         marginBottom: token.margin,
         color: rollen.text2,
       }}
     >
-      <Typography.Text strong>{titel}</Typography.Text>
+      <Typography.Text strong {...stattKante('achtung')}>
+        {titel}
+      </Typography.Text>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {eintraege.map((e) => (
           <li key={e.schluessel}>

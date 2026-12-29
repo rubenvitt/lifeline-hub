@@ -5,6 +5,7 @@ import { Stapel } from '../components/instrument';
 import { useBandAbstand } from '../components/untereLeiste';
 import { useViewport } from '../components/useViewport';
 import { IconKreuz } from '../icons';
+import { kartenkante } from '../theme/randkante';
 
 /**
  * Eingangsband (LLH-1143, design.md D7): der eine Platz für Eingänge, **unten** — mittig über die
@@ -64,7 +65,7 @@ export default function Eingangsband({
         fontFamily: token.fontFamily,
         fontSize: token.fontSize,
         border: `1px solid ${token.colorBorderSecondary}`,
-        borderInlineStart: `4px solid ${token.colorInfo}`,
+        borderInlineStart: kartenkante(token.colorInfo, 4),
         borderRadius: token.borderRadiusLG,
         boxShadow: token.boxShadowSecondary,
         padding: `${token.paddingSM}px ${token.padding}px`,

@@ -19,6 +19,7 @@ import {
 } from './etbSpalten';
 import type { Vermerk } from './vermerke';
 import './etbSpaltenzeile.css';
+import { strichkante } from '../theme/randkante';
 
 /**
  * Die Spaltenzeile des ETB (Change `kwc2yszv-etb-neuentwurf`, design.md D1, Spec
@@ -254,8 +255,7 @@ export default function EtbSpaltenzeile({
           position: 'absolute',
           insetBlock: 0,
           insetInlineStart: 0,
-          width: ETB_SPALTEN_KANTE,
-          background: farbe.kante,
+          ...strichkante(farbe.kante, ETB_SPALTEN_KANTE),
         }}
       />
       <span

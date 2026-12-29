@@ -17,6 +17,7 @@ import { etbTyp, etbTypFarbe } from '../theme/statusFarben';
 import EtbBausteinFormModal from './EtbBausteinFormModal';
 import { globalKeys } from '../api/queryKeys';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
+import { kanteneinzug, randkante, versalStil } from '../theme/randkante';
 
 const TYP_FOLGE = Object.keys(etbTyp) as EtbBaustein['typ'][];
 
@@ -115,11 +116,10 @@ export default function EtbBausteineTab() {
             style={{
               ...schriftStil('meta'),
               fontWeight: 500,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
+              ...versalStil('0.1em'),
               color: farbe.wort,
-              borderInlineStart: `2px solid ${farbe.kante}`,
-              paddingInlineStart: token.paddingXS,
+              borderInlineStart: randkante(farbe.kante, 2),
+              paddingInlineStart: kanteneinzug(token.paddingXS),
             }}
           >
             {etbTyp[t].label}
