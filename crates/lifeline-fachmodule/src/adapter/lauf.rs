@@ -490,6 +490,7 @@ async fn run_one(
         return Ok(());
     }
     let gestartet = Instant::now();
+    let beginn_text = zeit::formatiere_utc(beginn);
     let ergebnis = fetch(pool, rahmen, art, &a, false).await?;
     let jetzt = zeit::formatiere_utc(
         beginn + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default(),
@@ -511,6 +512,11 @@ async fn run_one(
                 let war_gemeldet = if gilt {
                     uebernahme.uebernehmen(&mut *conn, &a).await?;
                     repo::save_erfolg(&mut *conn, &a, geliefert, &jetzt, &ab).await?;
+                    // Kam während des Abrufs ein Webhook, folgt bald noch einer (LLH-2669).
+                    if art.nimmt_ausloeser() {
+                        super::ausloeser::nachholen(&mut *conn, &a.id, &beginn_text, &jetzt)
+                            .await?;
+                    }
                     // Die Störung ist vorbei (LLH-2026): nach dem Commit entwarnen.
                     repo::clear_gemeldet(&mut *conn, &a.id).await?
                 } else {

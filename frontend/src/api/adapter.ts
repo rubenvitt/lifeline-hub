@@ -4,6 +4,7 @@ import type {
   AdapterListe,
   AdapterPruefErgebnis,
   AdapterVersuchAnzeige,
+  AdapterWebhookNeu,
   PostfachMailTest,
   VeranstaltungAnzeige,
   VeranstaltungsArt,
@@ -97,6 +98,23 @@ export function resumeAdapter(id: string): Promise<AdapterAnzeige> {
  */
 export function resubmitAdapter(id: string): Promise<void> {
   return apiSend<void>(`${pfad(id)}/resubmit`, 'POST');
+}
+
+/**
+ * Erzeugt die Webhook-Adresse eines Adapters, der einen Webhook nimmt (LLH-2669), und ersetzt eine
+ * bisherige. Der Schlüssel steht nur in dieser Antwort.
+ */
+export function createAdapterWebhook(id: string): Promise<AdapterWebhookNeu> {
+  return apiSend<AdapterWebhookNeu>(`${pfad(id)}/webhook`, 'POST');
+}
+
+export function deleteAdapterWebhook(id: string): Promise<AdapterAnzeige> {
+  return apiSend<AdapterAnzeige>(`${pfad(id)}/webhook`, 'DELETE');
+}
+
+/** Die Webhook-Adresse aus dem Schlüssel; der Server baut sie nie selbst. */
+export function adapterWebhookAdresse(origin: string, schluessel: string): string {
+  return `${origin}/api/v1/intake/${schluessel}/trigger`;
 }
 
 /** Die Mail für „Beispielmail prüfen“: eingefügter Quelltext oder eine Datei als Base64. */

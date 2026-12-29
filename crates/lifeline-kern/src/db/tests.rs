@@ -17498,3 +17498,109 @@ async fn migration_0498_geraet_kopplung_leitstelle() {
             .unwrap();
     assert_eq!(nach, None, "die Kopplung verliert ihre Rolle");
 }
+
+// ── LLH-2669: Webhook stößt den Abruf eines Adapters an (0502) ─────────────────────────
+
+/// 0502 legt `adapter_ausloeser` (je Adapter eine Adresse, mit ihm gelöscht) und
+/// `adapter_ausloeser_abgeloest` (bleibt nach dem Löschen des Adapters, geht mit der Org) an und
+/// gibt `admin_audit` die zwei Aktionen. Jede Audit-Zeile übersteht den Neubau.
+#[tokio::test]
+async fn migration_0502_adapter_ausloeser() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 502;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (_, benutzer) = bild_grundlage(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO adapter (id, org_id, art, name, intervall_s) \
+             VALUES ('d1', 1, 'divera', 'Divera', 60); \
+         INSERT INTO admin_audit (zeitpunkt, aktion, akteur_id, ziel, org_id) \
+             VALUES ('2026-12-29 10:00:00', 'adapter_freigabe_vermerkt', NULL, 'Divera', 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let audit = "SELECT id, aktion, ziel FROM admin_audit ORDER BY id";
+    let audit_vorher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let audit_nachher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        audit_nachher, audit_vorher,
+        "jede Audit-Zeile übersteht den Neubau"
+    );
+    for aktion in ["adapter_webhook_erzeugt", "adapter_webhook_entfernt"] {
+        sqlx::query("INSERT INTO admin_audit (aktion, ziel) VALUES (?, 'Divera')")
+            .bind(aktion)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("der neue CHECK nimmt {aktion}: {e}"));
+    }
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO adapter_ausloeser (adapter_id, schluessel_hash, angelegt_at, angelegt_von) \
+             VALUES ('d1', 'h1', '2026-12-29 10:00:00', ?)",
+    )
+    .bind(benutzer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(
+        sqlx::query(
+            "INSERT INTO adapter_ausloeser (adapter_id, schluessel_hash, angelegt_at) \
+                 VALUES ('d1', 'h2', '2026-12-29 10:00:00')",
+        )
+        .execute(&pool)
+        .await
+        .is_err(),
+        "höchstens eine Adresse je Adapter"
+    );
+    sqlx::query(
+        "INSERT INTO adapter_ausloeser_abgeloest (schluessel_hash, org_id, adapter_id, \
+             abgeloest_at) VALUES ('h0', 1, 'd1', '2026-12-29 09:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM adapter WHERE id = 'd1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let zaehle = |tabelle: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                "SELECT COUNT(*) FROM {tabelle}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(zaehle("adapter_ausloeser").await, 0, "geht mit dem Adapter");
+    assert_eq!(
+        zaehle("adapter_ausloeser_abgeloest").await,
+        1,
+        "der abgelöste Hash bleibt bekannt"
+    );
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'admin_audit_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0);
+    let fk: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fk, 0);
+}

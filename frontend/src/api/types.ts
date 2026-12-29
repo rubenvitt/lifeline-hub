@@ -95,6 +95,9 @@ export type AdapterGeheimnisAnzeige = S['AdapterGeheimnisAnzeige'];
 export type AdapterLetzterFehler = S['AdapterLetzterFehler'];
 export type AdapterUebergabe = S['AdapterUebergabe'];
 export type AdapterVersuchAnzeige = S['AdapterVersuchAnzeige'];
+// Webhook-Adresse, die den Abruf anstößt (LLH-2669)
+export type AdapterWebhookAnzeige = S['AdapterWebhookAnzeige'];
+export type AdapterWebhookNeu = S['AdapterWebhookNeu'];
 // Abgerufene Veranstaltungen eines Adapters (LLH-2335)
 export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
 export type VeranstaltungsArt = S['VeranstaltungsArt'];
