@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { theme } from 'antd';
 import { monoStil } from '../components/instrument';
+import './druckansichtSchmal.css';
 
 /** Eine Spalte der Papierform: Kopfwort und Zelleninhalt als reiner Text. */
 export interface DruckSpalte<T> {
@@ -24,7 +25,7 @@ interface Props<T> {
  * D6), nach dem Vorbild `etb/EtbDruckTabelle.tsx`: ein schlichtes HTML-`<table>`, weder
  * `KatalogTabelle` noch `Datensicht` — die Druckansicht ist kein Bedienort. Keine Sortierung, kein
  * Filter, kein Spaltenschalter, keine Links. Den Kopf je Druckseite und „Zeile nicht über den
- * Rand" trägt `druck/druck.css` (`thead`, `tr`).
+ * Rand" trägt `druck/druck.css` (`thead`, `tr`). Am schmalen Schirm rollt sie in sich, nicht die Seite.
  */
 export default function DruckTabelle<T>({ kennung, spalten, zeilen, schluessel }: Props<T>) {
   const { token } = theme.useToken();
@@ -36,43 +37,45 @@ export default function DruckTabelle<T>({ kennung, spalten, zeilen, schluessel }
   } as const;
 
   return (
-    <table
-      data-lfh={kennung}
-      style={{ width: '100%', borderCollapse: 'collapse', fontSize: token.fontSize }}
-    >
-      <thead>
-        <tr>
-          {spalten.map((s) => (
-            <th
-              key={s.titel}
-              scope="col"
-              style={{
-                ...zelle,
-                borderBlockEnd: `1px solid ${token.colorBorder}`,
-                fontWeight: 600,
-              }}
-            >
-              {s.titel}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {zeilen.map((z) => (
-          <tr key={schluessel(z)}>
+    <div className="druckansicht-bildlauf">
+      <table
+        data-lfh={kennung}
+        style={{ width: '100%', borderCollapse: 'collapse', fontSize: token.fontSize }}
+      >
+        <thead>
+          <tr>
             {spalten.map((s) => (
-              <td
+              <th
                 key={s.titel}
-                style={
-                  s.mono ? { ...zelle, ...monoStil(token.fontSize), whiteSpace: 'nowrap' } : zelle
-                }
+                scope="col"
+                style={{
+                  ...zelle,
+                  borderBlockEnd: `1px solid ${token.colorBorder}`,
+                  fontWeight: 600,
+                }}
               >
-                {s.wert(z)}
-              </td>
+                {s.titel}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {zeilen.map((z) => (
+            <tr key={schluessel(z)}>
+              {spalten.map((s) => (
+                <td
+                  key={s.titel}
+                  style={
+                    s.mono ? { ...zelle, ...monoStil(token.fontSize), whiteSpace: 'nowrap' } : zelle
+                  }
+                >
+                  {s.wert(z)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
