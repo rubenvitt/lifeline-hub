@@ -1,3 +1,4 @@
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { StaerkeSchreibweise } from '../anzeige/KuerzelErklaerung';
 import { Space } from 'antd';
 import { Fragment } from 'react';
@@ -113,6 +114,7 @@ export default function Verdichtungszeile({
   aufteilung?: boolean;
 }) {
   const { token, rollen } = useRollen();
+  const punkt = useRuhigeGestalt() ? null : <span aria-hidden>·</span>;
   // Kein Link in ein gesperrtes Meldebild (LFH-888, design.md D4); die Zahlen bleiben.
   const meldebildGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
   const freigaben = useModulFreigaben(einsatzId);
@@ -172,7 +174,7 @@ export default function Verdichtungszeile({
       </strong>
       {fahrzeugeFrei !== false && (fahrzeugzahl || aufteilung) && (
         <>
-          <span aria-hidden>·</span>
+          {punkt}
           {fahrzeugzahl && (
             <span style={{ color: token.colorTextSecondary }}>Fahrzeuge {v.anzahlFahrzeuge}</span>
           )}
@@ -182,7 +184,7 @@ export default function Verdichtungszeile({
           {aufteilung &&
             KATEGORIEN.map((k, i) => (
               <Fragment key={k}>
-                {i > 0 && <span aria-hidden>·</span>}
+                {i > 0 && punkt}
                 <span style={{ color: verdichtungsTextfarbe(rollen, statusKategorie[k].rolle) }}>
                   {v.fahrzeugStatus[k]} {statusKategorie[k].label}
                 </span>
@@ -192,7 +194,7 @@ export default function Verdichtungszeile({
       )}
       {sperre && (
         <>
-          <span aria-hidden>·</span>
+          {punkt}
           <span data-lfh="verdichtung-sperre" style={{ color: token.colorTextSecondary }}>
             {sperre}
           </span>

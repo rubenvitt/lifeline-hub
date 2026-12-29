@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { stilBisher, stilNeu } from '../../test/randkante';
+import { BreiterRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import type { FrageSchluessel, FrageWert } from './fragen';
 import Fragezeile from './Fragezeile';
@@ -174,5 +175,28 @@ describe('Fragezeile als eine Zeile, Ansicht „Personen“ am Handy (nj8658vv)'
     expect(stilNeu(alarm, 'boxShadow')).not.toMatch(/6px/);
     expect(alarm.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: /Ausfall/ })).toBeDisabled();
+  });
+});
+
+describe('Fragezeile am Rechner im neuen Rahmen („Ruhige Gestalt“)', () => {
+  it('liest sich als „Zahl Wort“, der Zusatz darunter ohne Mittelpunkt, ohne Etikett darüber', () => {
+    const onWahl = vi.fn();
+    renderMitProviders(
+      <BreiterRahmen>
+        <Fragezeile fragen={FRAGEN} aktiv={new Set(['frei'])} onWahl={onWahl} />
+      </BreiterRahmen>,
+    );
+    const knoepfe = screen.getAllByRole('button');
+    expect(knoepfe.map((k) => k.textContent)).toEqual([
+      '14 da Personen in 4 Einheiten',
+      '2 frei 1 Einheit, 1 Person',
+      '1 ohne Rückmeldung E2, 40 min',
+      '···· Ablösung fällig wird abgerufen',
+      '? Ausfall Stand unbekannt',
+      '— erwartet Nachforderungen nicht freigegeben',
+    ]);
+    expect(knoepfe[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(knoepfe[2]!.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('1');
+    expect(knoepfe[5]).toBeDisabled();
   });
 });

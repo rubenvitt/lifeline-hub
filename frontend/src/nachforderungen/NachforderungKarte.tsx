@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { Button, Flex, Space, Typography, theme } from 'antd';
 import { memo, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -836,7 +837,7 @@ function NachforderungKarte({
               type={z.ton === 'achtung' ? 'warning' : 'secondary'}
               style={schriftStil('textKlein')}
             >
-              {z.text}
+              <Kette>{z.text}</Kette>
             </Text>
           ))}
         </Space>

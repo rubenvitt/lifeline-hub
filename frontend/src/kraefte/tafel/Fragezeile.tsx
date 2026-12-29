@@ -3,6 +3,8 @@ import { useState, type CSSProperties } from 'react';
 import { Augenbraue, monoStil, schriftStil, useRollen } from '../../components/instrument';
 import { drangVon, kennzahlenbandStil, zahlFarbe } from '../../components/instrument/Kennzahl';
 import { NUR_VORLESER } from '../../components/instrument/Status';
+import { useOhneMittelpunkt } from '../../components/instrument/kette';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { innenkante, stattKante } from '../../theme/randkante';
 import '../../theme/sprache.css';
 import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './fragen';
@@ -25,7 +27,8 @@ import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './frag
  *
  * Zeilenform (nj8658vv, Ansicht „Personen“ am Handy im neuen Rahmen): alle sechs als „Zahl Wort“ in
  * einer rollenden Zeile wie ein Kennzahlenband. Dort sortiert die Dringlichkeit doch: Was rechts
- * verdeckt steht, sähe sonst niemand.
+ * verdeckt steht, sähe sonst niemand. Am Rechner stehen im neuen Rahmen dieselben Worte im Raster,
+ * der Zusatz darunter (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
  */
 
 /** Felder der Tablet-Form vor „Weitere Fragen“. */
@@ -145,9 +148,41 @@ function FrageFeld({
 }) {
   const { token, rollen } = useRollen();
   const feldStil = useFeldStil();
+  const isRuhig = useRuhigeGestalt();
+  const ohnePunkte = useOhneMittelpunkt();
   const kante = kanteVon(w);
   const kantenFarbe = w.ton === 'alarm' ? rollen.alarm : rollen.achtung;
   const zusatz = zusatzText(w);
+  const zahl = (
+    <span
+      data-lfh="frage-zahl"
+      {...stattKante(drangVonFrage(w))}
+      style={{
+        ...(isRuhig
+          ? { ...schriftStil('seitentitel'), fontVariantNumeric: 'tabular-nums' }
+          : schriftStil('datenwertKlein')),
+        color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
+        flex: '0 0 auto',
+      }}
+    >
+      {zahlZeichen(w)}
+    </span>
+  );
+  const zusatzFeld = (
+    <span
+      data-lfh="frage-zusatz"
+      style={{
+        ...schriftStil('textKlein'),
+        color: isRuhig ? rollen.gedaempft : rollen.text2,
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {ohnePunkte(zusatz) ?? '\u00a0'}
+    </span>
+  );
   return (
     <button
       type="button"
@@ -163,46 +198,42 @@ function FrageFeld({
       disabled={w.zustand !== 'daten'}
       title={zusatz ?? undefined}
       onClick={() => onWahl(f)}
-      style={feldStil(
-        gewaehlt,
-        feldSchatten(rollen, kante, kantenFarbe, gewaehlt),
-        w.zustand === 'daten',
-      )}
+      style={{
+        ...feldStil(
+          gewaehlt,
+          feldSchatten(rollen, kante, kantenFarbe, gewaehlt),
+          w.zustand === 'daten',
+        ),
+        ...(isRuhig ? { paddingBlock: token.paddingXS, paddingInline: token.paddingXS } : {}),
+      }}
     >
-      <Augenbraue>{FRAGE_WORT[f]}</Augenbraue>
-      <span
-        style={{
-          display: 'flex',
-          alignItems: 'baseline',
-          gap: token.marginXS,
-          minWidth: 0,
-        }}
-      >
-        <span
-          data-lfh="frage-zahl"
-          {...stattKante(drangVonFrage(w))}
-          style={{
-            ...schriftStil('datenwertKlein'),
-            color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
-            flex: '0 0 auto',
-          }}
-        >
-          {zahlZeichen(w)}
-        </span>
-        <span
-          data-lfh="frage-zusatz"
-          style={{
-            ...schriftStil('textKlein'),
-            color: rollen.text2,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {zusatz ?? '\u00a0'}
-        </span>
-      </span>
+      {isRuhig ? (
+        <>
+          <span style={{ whiteSpace: 'nowrap' }}>
+            {zahl}{' '}
+            <span
+              style={{
+                ...schriftStil('text'),
+                textDecoration: w.zustand === 'daten' ? 'underline' : undefined,
+                textUnderlineOffset: 3,
+              }}
+            >
+              {ZEILENWORT[f]}
+            </span>
+          </span>{' '}
+          {zusatzFeld}
+        </>
+      ) : (
+        <>
+          <Augenbraue>{FRAGE_WORT[f]}</Augenbraue>
+          <span
+            style={{ display: 'flex', alignItems: 'baseline', gap: token.marginXS, minWidth: 0 }}
+          >
+            {zahl}
+            {zusatzFeld}
+          </span>
+        </>
+      )}
     </button>
   );
 }
@@ -397,6 +428,7 @@ function WeitereFragen({
 
 export default function Fragezeile({ fragen, aktiv, onWahl, form = 'voll' }: FragezeileProps) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   const tablet = form === 'tablet';
   if (form === 'zeile') {
     const folge = [...FRAGEN].sort((a, b) => kanteVon(fragen[b]) - kanteVon(fragen[a]));
@@ -423,7 +455,9 @@ export default function Fragezeile({ fragen, aktiv, onWahl, form = 'voll' }: Fra
       data-form={form}
       data-fugenraster=""
       style={{
-        ...kennzahlenbandStil(rollen),
+        ...(isRuhig
+          ? { display: 'grid', gap: token.marginXXS, background: 'transparent' }
+          : kennzahlenbandStil(rollen)),
         gridTemplateColumns: tablet
           ? 'repeat(3, minmax(0, 1fr))'
           : 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',

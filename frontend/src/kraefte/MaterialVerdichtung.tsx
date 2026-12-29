@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { EinsatzMaterial } from '../api/types';
 import { Kennzahl, Kennzahlenband, useRollen, zahlenzeileAbstand } from '../components/instrument';
 import { modulName } from '../einsatz/modulRegistry';
-import { useHandyRahmen } from '../einsatz/neuerRahmen';
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { verdichteMaterial } from './materialVerdichtungKern';
 import { verdichtungsLinkStil, verdichtungsTextfarbe } from './Verdichtungszeile';
@@ -38,6 +38,7 @@ export default function MaterialVerdichtung({
 }) {
   const { token, rollen } = useRollen();
   const meldebildGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
+  const isRuhig = useRuhigeGestalt();
   const platzhalter = material == null;
   const v = verdichteMaterial(material ?? []);
   if (useHandyRahmen() !== null)
@@ -51,15 +52,17 @@ export default function MaterialVerdichtung({
         }}
       >
         <Kennzahlenband beschriftung={platzhalter ? undefined : 'Material in Zahlen'}>
-          <Kennzahl titel="einsatzbereit" wert={v.einsatzbereit} />
-          <Kennzahl titel="im Einsatz" wert={v.imEinsatz} />
+          <Kennzahl titel="Einsatzbereit" wort="einsatzbereit" wert={v.einsatzbereit} />
+          <Kennzahl titel="Im Einsatz" wort="im Einsatz" wert={v.imEinsatz} />
           <Kennzahl titel="Ausfall" wert={v.ausfall} ton={v.ausfallRolle ?? 'neutral'} />
         </Kennzahlenband>
       </div>
     );
+  const punkt = isRuhig ? null : <span aria-hidden>·</span>;
   return (
     <Space
       wrap
+      size={isRuhig ? 'middle' : 'small'}
       align="center"
       data-testid={platzhalter ? 'material-verdichtung-platz' : 'material-verdichtung'}
       data-lfh={platzhalter ? undefined : 'verdichtungszeile'}
@@ -70,9 +73,9 @@ export default function MaterialVerdichtung({
       }}
     >
       <span>{v.einsatzbereit} einsatzbereit</span>
-      <span aria-hidden>·</span>
+      {punkt}
       <span>{v.imEinsatz} im Einsatz</span>
-      <span aria-hidden>·</span>
+      {punkt}
       <span
         data-ton={v.ausfallRolle ?? undefined}
         style={

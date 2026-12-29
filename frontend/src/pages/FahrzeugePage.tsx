@@ -1,3 +1,4 @@
+import { useTrenner } from '../components/instrument/kette';
 import { Alert, App, Breadcrumb, Button, Form, Modal, Space, Typography, theme } from 'antd';
 import { Select } from '../components/Select';
 import { BemerkungZelle } from '../components/BemerkungZelle';
@@ -167,6 +168,7 @@ function BesatzungsStaerkeBadge({
   erfassen?: { name: string; onOeffnen: () => void };
 }) {
   const { token } = theme.useToken();
+  const trenner = useTrenner();
   const ist = besatzungsStaerke(crew);
   const urteil = besatzungsUrteilVon(crew.length, ist, soll);
   const etikett = <Status darstellung={besatzungsUrteil[urteil]} />;
@@ -201,7 +203,7 @@ function BesatzungsStaerkeBadge({
             </span>
           </>
         )}
-        {urteil !== 'nicht_erfasst' && soll && ' · '}
+        {urteil !== 'nicht_erfasst' && soll && trenner}
         {soll && (
           <>
             Soll{' '}
