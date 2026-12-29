@@ -12,6 +12,8 @@ mod adapter_testart;
 
 #[path = "../adapter_admin.rs"]
 mod adapter_admin;
+#[path = "../adapter_divera_fms.rs"]
+mod adapter_divera_fms;
 #[path = "../adapter_lauf.rs"]
 mod adapter_lauf;
 #[path = "../adapter_live.rs"]

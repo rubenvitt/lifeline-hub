@@ -11,8 +11,9 @@ use crate::fahrzeug::disposition_repo::{self, FahrzeugPatch};
 use crate::fahrzeug::EinsatzFahrzeugAnzeige;
 use crate::fuehrung::Fuehrungsfunktion;
 use crate::katalog::StatusKategorie;
-use crate::live::LiveEvent;
+use crate::live::{LiveEvent, LiveHub};
 use crate::personal::status_setzen::sse_personal;
+use sqlx::SqlitePool;
 
 /// SSE-Notify (Lage-Karte): Fahrzeug-Disposition hat sich geändert.
 pub fn sse_fahrzeug(state: &AppState, einsatz_id: i64, ef_id: i64) {
@@ -31,9 +32,21 @@ pub async fn wieder_verfuegbar_melden(
     bezug: Bezug,
     ausloeser: i64,
 ) {
+    wieder_verfuegbar_melden_mit(&state.pool, &state.live, einsatz_id, bezug, ausloeser).await;
+}
+
+/// [`wieder_verfuegbar_melden`] ohne [`AppState`], für Wege, die nur Pool und Live-Hub haben
+/// (Übernahme eines Adapters nach dem Commit, LLH-2670).
+pub async fn wieder_verfuegbar_melden_mit(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    bezug: Bezug,
+    ausloeser: i64,
+) {
     benachrichtigung::melden(
-        &state.pool,
-        &state.live,
+        pool,
+        live,
         Anlass::neu(einsatz_id, BenachrichtigungArt::WiederVerfuegbar, bezug)
             .von(ausloeser)
             .an(Adressat::Funktion(Fuehrungsfunktion::El))
@@ -107,10 +120,31 @@ pub async fn status_setzen_intern(
     status_id: i64,
     benutzer_id: i64,
 ) -> Result<bool, AppError> {
-    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    status_setzen_mit(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        ef_id,
+        status_id,
+        benutzer_id,
+    )
+    .await
+}
+
+/// [`status_setzen_intern`] ohne [`AppState`]: für die Übernahme des FMS-Status aus Divera nach
+/// dem Commit eines Adapterlaufs (LLH-2670, `fahrzeug::divera`), die nur Pool und Live-Hub hat.
+pub async fn status_setzen_mit(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    ef_id: i64,
+    status_id: i64,
+    benutzer_id: i64,
+) -> Result<bool, AppError> {
+    let startwert = etb_startwert(pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();
     let keine = crate::feld_cas::ExpectedValues::new();
-    let (vorher, nachher, beruehrt, etb_id) = crate::write_retry!(&state.pool, |conn| {
+    let (vorher, nachher, beruehrt, etb_id) = crate::write_retry!(pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
         let patch = FahrzeugPatch {
             status_id: Some(status_id),
@@ -141,26 +175,27 @@ pub async fn status_setzen_intern(
         return Ok(false);
     }
     if let Some(etb_id) = etb_id {
-        state.live.publiziere(einsatz_id, etb_id);
+        live.publiziere(einsatz_id, etb_id);
     }
-    sse_fahrzeug(state, einsatz_id, ef_id);
+    live.publiziere_objekt(einsatz_id, LiveEvent::Fahrzeug, "fahrzeug_id", ef_id);
     if let Some(einheit_id) = nachher.einheit_id {
-        crate::einheit::status_setzen::sse_einheit(state, einsatz_id, einheit_id);
+        live.publiziere_objekt(einsatz_id, LiveEvent::Einheit, "einheit_id", einheit_id);
     }
     for ep_id in &beruehrt.personen {
-        sse_personal(&state.live, einsatz_id, *ep_id);
+        sse_personal(live, einsatz_id, *ep_id);
     }
     crate::abloesung::live::publish_kopplung(
-        &state.pool,
-        &state.live,
+        pool,
+        live,
         einsatz_id,
         &beruehrt.abloesung,
         &beruehrt.hinweise,
     )
     .await;
     if StatusKategorie::wird_wieder_verfuegbar(vorher.status_kategorie, nachher.status_kategorie) {
-        wieder_verfuegbar_melden(
-            state,
+        wieder_verfuegbar_melden_mit(
+            pool,
+            live,
             einsatz_id,
             Bezug::neu(BenachrichtigungBezugTyp::Fahrzeug, ef_id),
             benutzer_id,

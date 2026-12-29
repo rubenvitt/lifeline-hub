@@ -11,6 +11,8 @@ import { anmelden, expect, fotografiere, test, uhrAnhalten } from './kern';
  *                           „Zustand“ mit Ergebnis von „Verbindung prüfen“)
  *   geheimnis-ersetzen.png  frontend/src/components/Geheimfeld.tsx im Paneel „Geheimnisse“ der
  *                           Ansicht
+ *   divera-fahrzeuge.png    frontend/src/pages/einstellungen/AdapterDiveraFahrzeuge.tsx (Paneel
+ *                           „Fahrzeuge“ der Art „Divera 24/7 · Fahrzeugstatus“, LLH-2670)
  *
  * HERMETISCH: Noch kennt kein Server eine Adapterart (`Verzeichnis::produktiv()` ist leer, die
  * erste kommt mit Divera, LLH-1193). Liste, Verlauf und Prüfung kommen deshalb per `page.route`
@@ -157,6 +159,108 @@ async function stelle(page: Page, jetzt: Date) {
   );
 }
 
+/** Art „Divera 24/7 · Fahrzeugstatus“ (LLH-2670) in der Wire-Form von `AdapterArtAnzeige`. */
+const DIVERA_FMS_ART = {
+  code: 'divera_fms',
+  bezeichnung: 'Divera 24/7 · Fahrzeugstatus',
+  felder: [],
+  plaetze: [{ name: 'accesskey', bezeichnung: 'System-Accesskey', pflicht: true }],
+  intervall_min_s: 15,
+  intervall_vorschlag_s: 30,
+  http_im_lan: false,
+  is_alarm: false,
+  zweck: 'abruf',
+};
+
+/** Ein Adapter der Art `divera_fms` mit Fahrzeugen aus der Übungslage. */
+async function stelleDiveraFms(page: Page, jetzt: Date) {
+  await page.route('**/api/admin/adapter', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            adapter: [
+              {
+                id: 'f1',
+                art: 'divera_fms',
+                art_bezeichnung: 'Divera 24/7 · Fahrzeugstatus',
+                name: 'Divera Fahrzeugstatus',
+                einstellungen: {},
+                intervall_s: 30,
+                lan_erlaubt: false,
+                zustand: 'ok',
+                fehlversuche: 0,
+                letzter_erfolg_at: wire(jetzt, 0),
+                letzte_anzahl: 4,
+                naechster_abruf_at: wire(jetzt, -0.5),
+                angelegt_at: wire(jetzt, 60 * 24),
+                geaendert_at: wire(jetzt, 60 * 20),
+                geheimnisse: [
+                  {
+                    name: 'accesskey',
+                    bezeichnung: 'System-Accesskey',
+                    pflicht: true,
+                    is_gesetzt: true,
+                    gesetzt_at: wire(jetzt, 60 * 20),
+                    gesetzt_von_name: 'Admin',
+                    is_unlesbar: false,
+                  },
+                ],
+              },
+            ],
+            arten: [DIVERA_FMS_ART],
+            speicher: 'bereit',
+            speicher_fingerabdruck: '7f3a9c21e04b5d86',
+          },
+        })
+      : route.continue(),
+  );
+  await page.route('**/api/admin/adapter/f1/attempts', (route) =>
+    route.fulfill({
+      json: [{ at: wire(jetzt, 0), probe: false, erfolg: true, dauer_ms: 214, anzahl: 4 }],
+    }),
+  );
+  const zeile = (
+    divera_id: number,
+    name: string,
+    vehicle_type: string,
+    fms: number,
+    minuten: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    divera_id,
+    name,
+    vehicle_type,
+    vehicle_id: null,
+    suggested_vehicle_id: null,
+    fms,
+    fms_at: wire(jetzt, minuten),
+    in_divera: true,
+    has_catalog_status: true,
+    ...extra,
+  });
+  await page.route('**/api/admin/adapter/f1/vehicles', (route) =>
+    route.fulfill({
+      json: {
+        divera_vehicles: [
+          zeile(75423, 'Rotkreuz Musterstadt 83-1', 'RTW', 3, 4, { vehicle_id: 10 }),
+          zeile(75424, 'Rotkreuz Musterstadt 19-1', 'KTW', 2, 38, { suggested_vehicle_id: 11 }),
+          zeile(75425, 'Rotkreuz Musterstadt 11-1', 'ELW', 5, 12, {
+            vehicle_id: 12,
+            has_catalog_status: false,
+          }),
+          zeile(75426, 'Rotkreuz Musterstadt 46-1', 'GW-San', 6, 60 * 30, { in_divera: false }),
+        ],
+        vehicles: [
+          { id: 10, funkrufname: 'Rotkreuz Musterstadt 83-1', fahrzeugtyp: 'RTW' },
+          { id: 11, funkrufname: 'Rotkreuz Musterstadt 19-1', fahrzeugtyp: 'KTW' },
+          { id: 12, funkrufname: 'Rotkreuz Musterstadt 11-1', fahrzeugtyp: 'ELW 1' },
+          { id: 13, funkrufname: 'Rotkreuz Musterstadt 46-1', fahrzeugtyp: 'GW-San' },
+        ],
+      },
+    }),
+  );
+}
+
 async function vorbereiten(page: Page): Promise<void> {
   await anmelden(page);
   const jetzt = await uhrAnhalten(page);
@@ -192,5 +296,16 @@ test.describe('anbindungen', () => {
     await paneel.getByRole('button', { name: 'Ersetzen' }).click();
     await expect(paneel.getByLabel('Neuer Wert für API-Schlüssel')).toBeFocused();
     await fotografiere(paneel, KAPITEL, 'geheimnis-ersetzen');
+  });
+
+  test('Paneel „Fahrzeuge“ (Divera 24/7 · Fahrzeugstatus)', async ({ page }) => {
+    await anmelden(page);
+    const jetzt = await uhrAnhalten(page);
+    await stelleDiveraFms(page, jetzt);
+    await page.goto('/admin/einstellungen/anbindungen/adapter/f1');
+    const paneel = page.getByRole('region', { name: 'Fahrzeuge', exact: true });
+    await expect(paneel.locator('[data-lfh="divera-fahrzeug"]')).toHaveCount(4);
+    await expect(paneel.locator('[data-lfh="divera-vorschlag"]')).toBeVisible();
+    await fotografiere(paneel, KAPITEL, 'divera-fahrzeuge');
   });
 });

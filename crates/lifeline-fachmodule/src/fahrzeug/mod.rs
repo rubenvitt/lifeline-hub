@@ -3,4 +3,5 @@
 
 pub use lifeline_einsatz::fahrzeug::*;
 pub mod disposition_repo;
+pub mod divera;
 pub mod status_setzen;

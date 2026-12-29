@@ -97,6 +97,11 @@ export type AdapterUebergabe = S['AdapterUebergabe'];
 export type AdapterVersuchAnzeige = S['AdapterVersuchAnzeige'];
 // Abgerufene Veranstaltungen eines Adapters (LLH-2335)
 export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
+// LLH-2670: Zuordnung der Divera-Fahrzeuge (Art `divera_fms`).
+export type DiveraZuordnung = S['DiveraZuordnung'];
+export type DiveraFahrzeugZeile = S['DiveraFahrzeugZeile'];
+export type StammfahrzeugWahl = S['StammfahrzeugWahl'];
+export type ZuordnungEintrag = S['ZuordnungEintrag'];
 export type VeranstaltungsArt = S['VeranstaltungsArt'];
 export type VeranstaltungsStatus = S['VeranstaltungsStatus'];
 export type AdapterPruefErgebnis = S['AdapterPruefErgebnis'];

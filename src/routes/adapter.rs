@@ -1251,6 +1251,83 @@ pub async fn list_versuche(
     ))
 }
 
+/// Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670).
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiveraZuordnungAenderung {
+    /// Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben.
+    pub assignments: Vec<crate::fahrzeug::divera::ZuordnungEintrag>,
+}
+
+/// Höchstzahl der Einträge einer Zuordnung je Speichern.
+const ZUORDNUNG_MAX: usize = 1000;
+
+/// Der Adapter der Org mit der Art `divera_fms`, sonst 404.
+async fn divera_fms_adapter(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: &str,
+) -> Result<Adapter, AppError> {
+    repo::load_in_org(conn, org_id, id)
+        .await?
+        .filter(|a| a.art == crate::adapter::arten::divera_fms::CODE)
+        .ok_or(AppError::NotFound)
+}
+
+/// GET /api/admin/adapter/{id}/vehicles — die Fahrzeuge aus Divera mit ihrer Zuordnung zu
+/// Stammfahrzeugen und die Stammfahrzeuge zur Auswahl (LLH-2670). Nur Art `divera_fms`.
+pub async fn get_divera_zuordnung(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+    PfadParam(id): PfadParam<String>,
+) -> Result<Json<crate::fahrzeug::divera::DiveraZuordnung>, AppError> {
+    if !benutzer.darf_admin_bereich() {
+        return Err(AppError::Forbidden);
+    }
+    let a = {
+        let mut conn = state.pool.acquire().await?;
+        divera_fms_adapter(&mut conn, benutzer.org_id, &id).await?
+    };
+    Ok(Json(
+        crate::fahrzeug::divera::zuordnung_laden(&state.pool, &a.id, a.org_id).await?,
+    ))
+}
+
+/// PUT /api/admin/adapter/{id}/vehicles — speichert die Zuordnung der genannten
+/// Divera-Fahrzeuge (LLH-2670). Erst danach übernimmt der Lauf ihren Status.
+pub async fn put_divera_zuordnung(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+    JsonBody(body): JsonBody<DiveraZuordnungAenderung>,
+) -> Result<Json<crate::fahrzeug::divera::DiveraZuordnung>, AppError> {
+    if body.assignments.len() > ZUORDNUNG_MAX {
+        return Err(AppError::Validation(format!(
+            "assignments: höchstens {ZUORDNUNG_MAX} Einträge"
+        )));
+    }
+    let org_id = admin.org_id;
+    let a = crate::write_retry!(&state.pool, |conn| {
+        let a = divera_fms_adapter(&mut *conn, org_id, &id).await?;
+        crate::fahrzeug::divera::zuordnung_speichern(&mut *conn, &a.id, org_id, &body.assignments)
+            .await?;
+        Ok(a)
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterGeaendert,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    Ok(Json(
+        crate::fahrzeug::divera::zuordnung_laden(&state.pool, &a.id, a.org_id).await?,
+    ))
+}
+
 /// GET /api/admin/adapter/{id}/planned-events — die abgerufenen Veranstaltungen eines Adapters im
 /// letzten Stand, nach Beginn (LLH-2335). Lesen wie der Verlauf; ein Adapter anderer Art hat keine.
 pub async fn list_veranstaltungen(
