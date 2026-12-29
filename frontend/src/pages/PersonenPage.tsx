@@ -1581,7 +1581,7 @@ export default function PersonenPage() {
               >
                 {zeigtSichtungszeile &&
                   (sichtungszeileWartet ? (
-                    <span aria-hidden style={{ visibility: 'hidden' }}>
+                    <span aria-hidden style={{ visibility: 'hidden', minWidth: 0 }}>
                       <Sichtungszeile alle={[]} ohneAbstand />
                     </span>
                   ) : (

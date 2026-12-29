@@ -1062,8 +1062,16 @@ export default function PersonenAnsicht() {
                     onWiederholen={() => void epQuery.refetch()}
                   />
                 )}
-                <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
-                  <Fragezeile fragen={lage.fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />
+                <div
+                  className="kraefte-no-print"
+                  style={{ marginBlockEnd: handy ? token.marginSM : token.margin }}
+                >
+                  <Fragezeile
+                    form={handy ? 'zeile' : 'voll'}
+                    fragen={lage.fragen}
+                    aktiv={aktiveFragen}
+                    onWahl={waehleFrage}
+                  />
                 </div>
                 <DeeplinkHinweis lage={deeplinkHinweis} sache="Einsatzkraft" />
                 {/* `zufluss` bleibt `sammelbanner`: Einheitswechsel, Status und Position sind

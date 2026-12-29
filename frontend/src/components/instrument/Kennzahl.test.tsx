@@ -1,7 +1,10 @@
-import { screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { HandyRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import { antdToken, dichten, farbenDunkel, farbenHell } from '../../theme/tokens';
 import {
@@ -14,6 +17,9 @@ import {
   punktFarbe,
   zahlFarbe,
 } from './Kennzahl';
+
+/** `css: false` in Vitest: die Datei wird als Quelltext gelesen. */
+const spracheCss = readFileSync(join(process.cwd(), 'src/theme/sprache.css'), 'utf-8');
 
 const tokenFuer = (stufe: keyof typeof dichten) => ({
   controlHeight: dichten[stufe].zeilenhoehe,
@@ -429,5 +435,151 @@ describe('Kennzahl — Statuspunkt vor der Augenbraue (S6)', () => {
     expect(punktFarbe(farbenDunkel, 'alarm', 'daten')).toBe(farbenDunkel.alarm);
     expect(punktFarbe(farbenHell, 'normal', 'daten')).toBe(farbenHell.normal);
     expect(punktFarbe(farbenHell, 'alarm', 'laden')).toBe(farbenHell.schwach);
+  });
+});
+
+describe('Kennzahlenband am Handy im neuen Rahmen (nj8658vv)', () => {
+  const amHandy = (ui: ReactElement, controlHeight = 48) =>
+    renderMitProviders(
+      <ConfigProvider theme={{ token: { controlHeight } }}>
+        <HandyRahmen>{ui}</HandyRahmen>
+      </ConfigProvider>,
+    ).container;
+  const zeileVon = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('[data-lfh="kennzahlenband"]')!;
+  const texte = (container: HTMLElement) =>
+    [...zeileVon(container).querySelectorAll('[data-lfh="kennzahl"]')].map((k) =>
+      [...k.querySelectorAll('[data-lfh="kennzahl-wert"], [data-lfh="kennzahl-wort"]')]
+        .map((e) => e.textContent)
+        .join(' '),
+    );
+
+  it('schreibt jede Kennzahl als „Zahl Wort“, mit Einheit und eigenem Wort', () => {
+    const container = amHandy(
+      <Kennzahlenband beschriftung="In Zahlen">
+        <Kennzahl titel="Unbearbeitet" wort="unbearbeitet" wert={12} notiz="noch nicht gesichtet" />
+        <Kennzahl titel="Bedarf" wert={290} einheit="EP" />
+      </Kennzahlenband>,
+    );
+    expect(texte(container)).toEqual(['12 unbearbeitet', '290 Bedarf']);
+    expect(zeileVon(container)).toHaveTextContent('290 EP Bedarf');
+    expect(zeileVon(container)).toHaveAttribute('role', 'group');
+    // Die Notiz kostet keine Zeile, bleibt aber für Vorlesegerät und Zeiger da.
+    expect(screen.getByText('noch nicht gesichtet')).toHaveStyle({ position: 'absolute' });
+  });
+
+  it('ist eine Zeile, die selbst rollt und nie umbricht', () => {
+    const band = zeileVon(
+      amHandy(
+        <Kennzahlenband spalten={2} notizZeilen={1} style={{ marginBottom: 8 }}>
+          <Kennzahl titel="Bedarf" wert={290} />
+        </Kennzahlenband>,
+      ),
+    );
+    expect(band).toHaveClass('lfh-zahlenzeile');
+    expect(band).not.toHaveAttribute('data-fugenraster');
+    expect(band.style.gridTemplateColumns).toBe('');
+    expect(band).toHaveStyle({ marginBottom: '8px' });
+    const regel = spracheCss.match(/\.lfh-zahlenzeile\s*\{([^}]*)\}/)![1];
+    expect(regel).toMatch(/display:\s*flex/);
+    expect(regel).toMatch(/overflow-x:\s*auto/);
+    expect(regel).not.toMatch(/flex-wrap:\s*wrap/);
+    expect(spracheCss).toMatch(/\.lfh-zahlenzeile > \*\s*\{[^}]*flex:\s*none/);
+  });
+
+  it('stellt Alarm, dann Achtung nach vorn, sonst bleibt die Folge; auch aus einem Fragment', () => {
+    const container = amHandy(
+      <Kennzahlenband>
+        <Kennzahl titel="Kapazität" wert={150} />
+        <>
+          <Kennzahl titel="Frei" wert={0} ton="achtung" />
+          <Kennzahl titel="Lädt" wert={0} ton="alarm" zustand="laden" />
+          {false}
+        </>
+        <Kennzahl titel="Voll" wert={2} ton="alarm" />
+      </Kennzahlenband>,
+    );
+    expect(texte(container)).toEqual(['2 Voll', '0 Frei', '150 Kapazität', '···· Lädt']);
+  });
+
+  it('Alarm und Achtung tragen Kante und Wort, außerhalb von `daten` nichts', () => {
+    amHandy(
+      <Kennzahlenband>
+        <Kennzahl titel="Voll" wert={2} ton="alarm" />
+        <Kennzahl titel="Frei" wert={0} ton="achtung" />
+        <Kennzahl titel="Kapazität" wert={150} />
+        <Kennzahl titel="Offen" wert={3} ton="alarm" zustand="fehler" />
+      </Kennzahlenband>,
+    );
+    const kante = (wort: string) =>
+      screen.getByText(wort).closest<HTMLElement>('[data-lfh="kennzahl"]')!.style.boxShadow;
+    expect(kante('Voll')).toMatch(/6px 0px.*inset/);
+    expect(kante('Frei')).toMatch(/3px 0px.*inset/);
+    expect(kante('Kapazität')).toBe('');
+    expect(kante('Offen')).toBe('');
+  });
+
+  it('Laden, Fehler und Null bleiben drei verschiedene Bilder', () => {
+    amHandy(
+      <Kennzahlenband>
+        <Kennzahl titel="Lädt" wert={0} einheit="E" zustand="laden" />
+        <Kennzahl titel="Fehlt" wert={0} einheit="E" zustand="fehler" />
+        <Kennzahl titel="Null" wert={0} />
+      </Kennzahlenband>,
+    );
+    expect(screen.getByText('····')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('wird abgerufen')).toBeInTheDocument();
+    expect(screen.getByText('?')).toHaveAttribute('title', 'Stand unbekannt');
+    expect(screen.getByText('Stand unbekannt')).toBeInTheDocument();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.queryByText('E')).toBeNull();
+  });
+
+  it.each([48, 72])('ein Ziel ist %s px hoch und breit, ein Band ohne Ziele nur Text', (px) => {
+    amHandy(
+      <Kennzahlenband>
+        <Kennzahl titel="Voll" wert={2} ton="alarm" ziel="/voll" notiz="von 3" />
+        <Kennzahl titel="Kapazität" wert={150} />
+      </Kennzahlenband>,
+      px,
+    );
+    const link = screen.getByRole('link', { name: '2 Voll von 3' });
+    expect(link).toHaveAttribute('href', '/voll');
+    expect(link).toHaveStyle({ minHeight: `${px}px`, minWidth: `${px}px` });
+    const wert = screen.getByText('Kapazität').closest<HTMLElement>('[data-lfh="kennzahl"]')!;
+    expect(wert.style.minHeight).toBe('');
+  });
+
+  it('`hasZiele` hält die Höhe, auch wenn gerade nichts zu zählen ist', () => {
+    const band = (hasZiele: boolean) =>
+      zeileVon(
+        amHandy(
+          <Kennzahlenband hasZiele={hasZiele}>
+            <Kennzahl titel="Voll" wert={0} />
+          </Kennzahlenband>,
+        ),
+      ).style.minHeight;
+    expect(band(true)).toBe('48px');
+    expect(band(false)).toBe('');
+  });
+
+  it('eine Notiz mit `isNotizInZeile` steht sichtbar hinter dem Wort', () => {
+    amHandy(
+      <Kennzahlenband>
+        <Kennzahl titel="Bereitgestellt" wert="—" notiz="Liste nicht geladen" isNotizInZeile />
+      </Kennzahlenband>,
+    );
+    expect(screen.getByText('Liste nicht geladen')).not.toHaveStyle({ position: 'absolute' });
+  });
+
+  it('`alsInhalt` bleibt das Band, wie es ohne Handy-Rahmen ist', () => {
+    const band = (
+      <Kennzahlenband alsInhalt beschriftung="Messwerte" spalten={2} notizZeilen={1}>
+        <Kennzahl titel="Wind" wert={12} einheit="km/h" notiz="Böen 30" ziel="/wind" />
+      </Kennzahlenband>
+    );
+    const amRechner = zeileVon(renderMitProviders(band).container).outerHTML;
+    cleanup();
+    expect(zeileVon(amHandy(band, 32)).outerHTML).toBe(amRechner);
   });
 });

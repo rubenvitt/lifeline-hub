@@ -1,8 +1,9 @@
 import { Space } from 'antd';
 import { Link } from 'react-router';
 import type { EinsatzMaterial } from '../api/types';
-import { useRollen } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, useRollen } from '../components/instrument';
 import { modulName } from '../einsatz/modulRegistry';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { verdichteMaterial } from './materialVerdichtungKern';
 import { verdichtungsLinkStil, verdichtungsTextfarbe } from './Verdichtungszeile';
@@ -21,6 +22,10 @@ import { verdichtungsLinkStil, verdichtungsTextfarbe } from './Verdichtungszeile
  * Daten (Laden, erster Fehler) behauptet die Zeile keine Null: sie hält nur ihren Platz, unsichtbar
  * und für Hilfsmittel verborgen. Erschiene sie erst mit den Daten, schöbe sie die Liste darunter
  * nach unten (CLS 0,10–0,13 bei 1024 und 390 px, Prüfliste LLH-1093, Kriterium 12).
+ *
+ * Am Handy im neuen Rahmen stehen die Zahlen als eine Zeile wie jedes Band (`Kennzahl.tsx`), der
+ * Ausfall vorn. Den Sprung zu den Kräften trägt dort die Kopfzeile der Seite: Neben den Zahlen
+ * machte er ihre Zeile so hoch wie ein Ziel.
  */
 export default function MaterialVerdichtung({
   einsatzId,
@@ -35,6 +40,23 @@ export default function MaterialVerdichtung({
   const meldebildGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
   const platzhalter = material == null;
   const v = verdichteMaterial(material ?? []);
+  if (useHandyRahmen() !== null)
+    return (
+      <div
+        data-testid={platzhalter ? 'material-verdichtung-platz' : 'material-verdichtung'}
+        aria-hidden={platzhalter || undefined}
+        style={{
+          marginBlockEnd: token.marginSM,
+          ...(platzhalter ? { visibility: 'hidden' as const } : {}),
+        }}
+      >
+        <Kennzahlenband beschriftung={platzhalter ? undefined : 'Material in Zahlen'}>
+          <Kennzahl titel="einsatzbereit" wert={v.einsatzbereit} />
+          <Kennzahl titel="im Einsatz" wert={v.imEinsatz} />
+          <Kennzahl titel="Ausfall" wert={v.ausfall} ton={v.ausfallRolle ?? 'neutral'} />
+        </Kennzahlenband>
+      </div>
+    );
   return (
     <Space
       wrap

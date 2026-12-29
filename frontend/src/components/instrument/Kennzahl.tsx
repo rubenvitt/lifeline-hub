@@ -1,9 +1,19 @@
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import {
+  Children,
+  createContext,
+  Fragment,
+  isValidElement,
+  useContext,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import type { Farbrollen, Schriftstufenname } from '../../theme/tokens';
 import Augenbraue from './Augenbraue';
 import { Aufgliederung, type Segment } from './Aufgliederung';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
+import { NUR_VORLESER } from './Status';
 import { statusFlaeche, type StatusTon } from './statusFlaeche';
 import { zielEinzug } from './zielEinzug';
 import { fugenrasterGrund } from './fugenraster';
@@ -95,6 +105,14 @@ import '../../theme/sprache.css';
  * die Tönung zeigt, wo ein Tippen wirkt, der Rand bleibt still. Herleitung und verworfene
  * Wege (breitere Fuge, Kacheln):
  * `openspec/changes/archive/2026-10-01-lfh-630-kennzahlenband-handschuh-abstand/design.md`.
+ *
+ * ── AM HANDY IM NEUEN RAHMEN (nj8658vv) ────────────────────────────────────────────
+ *
+ * Dort ist das Band EINE Zeile aus „Zahl Wort“, damit der erste Eintrag der Liste darunter im Bild
+ * steht. Passt sie nicht, rollt nur sie (`.lfh-zahlenzeile` in `sprache.css`); Alarm und Achtung
+ * stehen deshalb vorn. Die Notiz bleibt für Vorlesegerät und Zeiger da, sichtbar nur mit
+ * `isNotizInZeile`, wo die Zahl ohne sie irreführt. Balken entfallen. Ein Band, das selbst der Inhalt
+ * ist (Wetter, Akte, Karte eines Zeitfensters), setzt `alsInhalt` und bleibt ein Band.
  */
 
 export type KennzahlZustand = 'daten' | 'laden' | 'fehler';
@@ -103,6 +121,9 @@ type KennzahlGroesse = 'klein' | 'mittel' | 'gross';
 
 /** Ob das umgebende Band eine feste Notizhöhe hat (`Kennzahlenband notizZeilen`). */
 const NotizFestKontext = createContext(false);
+
+/** Steht die Kennzahl in einem Band, das am Handy eine Zeile ist? */
+const ZeileKontext = createContext(false);
 
 const STUFE: Record<KennzahlGroesse, Schriftstufenname> = {
   klein: 'datenwertKlein',
@@ -230,6 +251,8 @@ export function kennzahlZielStil(
 interface KennzahlProps {
   /** Augenbraue — was gezählt wird. */
   titel: ReactNode;
+  /** Das Wort hinter der Zahl in der Zeile am Handy („12 unbearbeitet“); Vorgabe ist `titel`. */
+  wort?: ReactNode;
   wert: ReactNode;
   einheit?: ReactNode;
   notiz?: ReactNode;
@@ -249,11 +272,31 @@ interface KennzahlProps {
    * Beschreibung und Tooltip als Zusatz, nie die einzige Erklärung (Spec `bedien-wortlaut`).
    */
   notizBeschreibung?: string;
+  /** Die Notiz steht auch in der Zeile am Handy: Ohne sie sagte die Zahl etwas Falsches. */
+  isNotizInZeile?: boolean;
   style?: CSSProperties;
+}
+
+function Statuspunkt({ punkt, zustand }: { punkt: StatusTon; zustand: KennzahlZustand }) {
+  const { rollen } = useRollen();
+  return (
+    <span
+      aria-hidden="true"
+      data-lfh="kennzahl-punkt"
+      data-ton={zustand === 'daten' ? punkt : 'neutral'}
+      style={{
+        width: 8,
+        height: 8,
+        flex: '0 0 8px',
+        background: punktFarbe(rollen, punkt, zustand),
+      }}
+    />
+  );
 }
 
 export function Kennzahl({
   titel,
+  wort,
   wert,
   einheit,
   notiz,
@@ -265,9 +308,11 @@ export function Kennzahl({
   ziel,
   zielBeschriftung,
   notizBeschreibung,
+  isNotizInZeile = false,
   style,
 }: KennzahlProps) {
   const { token, rollen } = useRollen();
+  const isZeile = useContext(ZeileKontext);
   const zahl =
     zustand === 'laden' ? (
       <b aria-busy="true" style={{ font: 'inherit' }}>
@@ -288,21 +333,91 @@ export function Kennzahl({
   const notizTitel =
     notizFest && zustand === 'daten' && typeof notiz === 'string' ? notiz : undefined;
 
+  // Der WIRKSAME Ton als Marke (Prüfanker für e2e-Kontrast und Tests): außerhalb von `daten`
+  // neutral, wie Farbe und Kante.
+  const datenTon: KennzahlTon = zustand === 'daten' ? ton : 'neutral';
+
+  if (isZeile) {
+    const farbe = zahlFarbe(rollen, ton, zustand);
+    const kante = KANTE[datenTon];
+    const stil: CSSProperties = {
+      ...schriftStil('textKlein'),
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: token.marginXXS,
+      color: datenTon === 'neutral' ? rollen.text2 : farbe,
+      ...(kante > 0
+        ? {
+            paddingInlineStart: kante + token.marginXXS,
+            boxShadow: kennzahlStil(rollen, token, ton, zustand).boxShadow,
+          }
+        : {}),
+    };
+    const glied = (
+      <>
+        {punkt != null && <Statuspunkt punkt={punkt} zustand={zustand} />}
+        <span data-lfh="kennzahl-wert" style={{ ...monoStil('monoGross', 500), color: farbe }}>
+          {zahl}
+        </span>{' '}
+        {einheit != null && zustand === 'daten' && (
+          <>
+            <span style={monoStil('monoKlein')}>{einheit}</span>{' '}
+          </>
+        )}
+        <span data-lfh="kennzahl-wort">{wort ?? titel}</span>
+        {notizText != null && (
+          <>
+            {' '}
+            <span
+              data-lfh="kennzahl-notiz"
+              style={isNotizInZeile ? { color: rollen.gedaempft } : NUR_VORLESER}
+            >
+              {notizText}
+            </span>
+          </>
+        )}
+      </>
+    );
+    const hinweis = [typeof notizText === 'string' && notizText, notizBeschreibung]
+      .filter(Boolean)
+      .join(' – ');
+    return ziel != null ? (
+      <Link
+        to={ziel}
+        aria-label={zielBeschriftung}
+        className="lfh-kennzahl__ziel"
+        data-lfh="kennzahl"
+        data-ton={datenTon}
+        title={hinweis || undefined}
+        style={{
+          ...stil,
+          position: 'relative',
+          minWidth: token.controlHeight,
+          minHeight: token.controlHeight,
+          textDecoration: 'underline',
+          textUnderlineOffset: 3,
+        }}
+      >
+        {glied}
+      </Link>
+    ) : (
+      <span
+        data-lfh="kennzahl"
+        data-ton={datenTon}
+        aria-busy={zustand === 'laden' || undefined}
+        title={hinweis || undefined}
+        style={{ ...stil, position: 'relative' }}
+      >
+        {glied}
+      </span>
+    );
+  }
+
   const inhalt = (
     <>
       {punkt != null ? (
         <span style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
-          <span
-            aria-hidden="true"
-            data-lfh="kennzahl-punkt"
-            data-ton={zustand === 'daten' ? punkt : 'neutral'}
-            style={{
-              width: 8,
-              height: 8,
-              flex: '0 0 8px',
-              background: punktFarbe(rollen, punkt, zustand),
-            }}
-          />
+          <Statuspunkt punkt={punkt} zustand={zustand} />
           <Augenbraue className="lfh-kennzahl__titel">{titel}</Augenbraue>
         </span>
       ) : (
@@ -355,9 +470,6 @@ export function Kennzahl({
     </>
   );
 
-  // Der WIRKSAME Ton als Marke (Prüfanker für e2e-Kontrast und Tests): außerhalb von `daten`
-  // neutral, wie Farbe und Kante.
-  const datenTon: KennzahlTon = zustand === 'daten' ? ton : 'neutral';
   if (ziel != null) {
     const { zelle, ziel: zielStil, kante } = kennzahlZielStil(rollen, token, ton, zustand);
     return (
@@ -426,7 +538,33 @@ interface KennzahlenbandProps {
    * Notiz ab `md` mit ihrem Text.
    */
   notizZeilen?: number;
+  /** Das Band ist selbst der Inhalt, keine Zusammenfassung über einer Liste: auch am Handy ein Band. */
+  alsInhalt?: boolean;
+  /**
+   * In der Zeile am Handy hält es die Höhe seiner Ziele auch, solange gerade keine Zahl eines trägt.
+   * Sonst rückte die Liste darunter, sobald die erste Zahl etwas zählt.
+   */
+  hasZiele?: boolean;
   style?: CSSProperties;
+}
+
+/** Vorn steht, was drängt: Es darf nie im verborgenen Teil der Zeile stehen. Rein. */
+function sortiereNachTon(kinder: ReactNode): ReactNode[] {
+  const flach = (k: ReactNode): ReactNode[] =>
+    Children.toArray(k).flatMap<ReactNode>((kind) =>
+      isValidElement<{ children?: ReactNode }>(kind) && kind.type === Fragment
+        ? flach(kind.props.children).map((enkel, i) => (
+            <Fragment key={`${kind.key}/${i}`}>{enkel}</Fragment>
+          ))
+        : [kind],
+    );
+  const rang = (kind: ReactNode): number => {
+    if (!isValidElement<Partial<KennzahlProps> & { children?: ReactNode }>(kind)) return 0;
+    if (kind.type === Fragment) return rang(kind.props.children);
+    const { ton = 'neutral', zustand = 'daten' } = kind.props;
+    return zustand === 'daten' ? KANTE[ton] : 0;
+  };
+  return flach(kinder).sort((a, b) => rang(b) - rang(a));
 }
 
 export function Kennzahlenband({
@@ -435,9 +573,28 @@ export function Kennzahlenband({
   beschriftung,
   notizZeilenSchmal,
   notizZeilen,
+  alsInhalt = false,
+  hasZiele = false,
   style,
 }: KennzahlenbandProps) {
-  const { rollen } = useRollen();
+  const { token, rollen } = useRollen();
+  const isZeile = useHandyRahmen() !== null && !alsInhalt;
+  if (isZeile)
+    return (
+      <div
+        role={beschriftung ? 'group' : undefined}
+        aria-label={beschriftung}
+        data-lfh="kennzahlenband"
+        className="lfh-zahlenzeile"
+        style={{
+          columnGap: token.marginSM,
+          ...(hasZiele ? { minHeight: token.controlHeight } : {}),
+          ...style,
+        }}
+      >
+        <ZeileKontext value>{sortiereNachTon(children)}</ZeileKontext>
+      </div>
+    );
   const klassen = [
     notizZeilenSchmal != null && 'lfh-kennzahlenband--notizzeilen',
     notizZeilen != null && 'lfh-kennzahlenband--notizfest',

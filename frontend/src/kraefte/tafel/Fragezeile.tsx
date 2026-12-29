@@ -1,7 +1,8 @@
 import { Popover } from 'antd';
 import { useState, type CSSProperties } from 'react';
-import { Augenbraue, schriftStil, useRollen } from '../../components/instrument';
+import { Augenbraue, monoStil, schriftStil, useRollen } from '../../components/instrument';
 import { kennzahlenbandStil, zahlFarbe } from '../../components/instrument/Kennzahl';
+import { NUR_VORLESER } from '../../components/instrument/Status';
 import '../../theme/sprache.css';
 import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './fragen';
 
@@ -19,6 +20,10 @@ import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './frag
  * „Weitere Fragen“. Das dritte nennt die übrigen vier mit Wort und Zahl und öffnet sie als Felder
  * in einer Blase; ist eine davon gewählt, rahmt es sich blau und nennt sie vorn. Fest statt nach
  * Dringlichkeit sortiert, damit kein Feld springt.
+ *
+ * Zeilenform (nj8658vv, Ansicht „Personen“ am Handy im neuen Rahmen): alle sechs als „Zahl Wort“ in
+ * einer rollenden Zeile wie ein Kennzahlenband. Dort sortiert die Dringlichkeit doch: Was rechts
+ * verdeckt steht, sähe sonst niemand.
  */
 
 /** Felder der Tablet-Form vor „Weitere Fragen“. */
@@ -40,15 +45,29 @@ const KURZWORT: Record<FrageSchluessel, string> = {
   erwartet: 'Erwartet',
 };
 
+/** Das Wort hinter der Zahl in der Zeilenform. */
+const ZEILENWORT: Record<FrageSchluessel, string> = {
+  da: 'da',
+  frei: 'frei',
+  ohne_auftrag: 'ohne Auftrag',
+  rueckmeldung: 'ohne Rückmeldung',
+  abloesung: 'Ablösung fällig',
+  ausfall: 'Ausfall',
+  erwartet: 'erwartet',
+};
+
 const KANTE: Record<FrageWert['ton'], number> = { neutral: 0, normal: 0, achtung: 3, alarm: 6 };
 
 interface FragezeileProps {
   fragen: Record<FrageSchluessel, FrageWert>;
   aktiv: ReadonlySet<FrageSchluessel>;
   onWahl: (frage: FrageSchluessel) => void;
-  /** `tablet`: drei Felder, der Rest unter „Weitere Fragen“ (LLH-2544). */
-  form?: 'voll' | 'tablet';
+  /** `tablet`: drei Felder, der Rest unter „Weitere Fragen“ (LLH-2544); `zeile`: am Handy. */
+  form?: 'voll' | 'tablet' | 'zeile';
 }
+
+/** Eine Kante hat nur, was gezählt ist. */
+const kanteVon = (w: FrageWert): number => (w.zustand === 'daten' ? KANTE[w.ton] : 0);
 
 function zahlZeichen(w: FrageWert): string {
   switch (w.zustand) {
@@ -119,7 +138,7 @@ function FrageFeld({
 }) {
   const { token, rollen } = useRollen();
   const feldStil = useFeldStil();
-  const kante = w.zustand === 'daten' ? KANTE[w.ton] : 0;
+  const kante = kanteVon(w);
   const kantenFarbe = w.ton === 'alarm' ? rollen.alarm : rollen.achtung;
   const zusatz = zusatzText(w);
   return (
@@ -175,6 +194,88 @@ function FrageFeld({
           {zusatz ?? '\u00a0'}
         </span>
       </span>
+    </button>
+  );
+}
+
+function FrageKurz({
+  f,
+  w,
+  gewaehlt,
+  onWahl,
+}: {
+  f: FrageSchluessel;
+  w: FrageWert;
+  gewaehlt: boolean;
+  onWahl: (frage: FrageSchluessel) => void;
+}) {
+  const { token, rollen } = useRollen();
+  const kante = kanteVon(w);
+  const zusatz = zusatzText(w);
+  const innen = Math.max(kante, 2) + token.marginXXS;
+  return (
+    <button
+      type="button"
+      className="lfh-kennzahl__ziel"
+      data-lfh="frage"
+      data-frage={f}
+      data-zustand={w.zustand}
+      data-ton={w.zustand === 'daten' ? w.ton : undefined}
+      aria-pressed={gewaehlt}
+      aria-busy={w.zustand === 'laden' || undefined}
+      disabled={w.zustand !== 'daten'}
+      title={zusatz ? `${FRAGE_WORT[f]}: ${zusatz}` : FRAGE_WORT[f]}
+      onClick={() => onWahl(f)}
+      style={{
+        ...schriftStil('textKlein'),
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: token.marginXXS,
+        minWidth: token.controlHeight,
+        minHeight: token.controlHeight,
+        paddingBlock: 0,
+        paddingInline: innen,
+        border: 0,
+        borderRadius: 0,
+        color: rollen.text2,
+        background: gewaehlt ? rollen.bedienFlaeche : 'transparent',
+        boxShadow: feldSchatten(
+          rollen,
+          kante,
+          w.ton === 'alarm' ? rollen.alarm : rollen.achtung,
+          gewaehlt,
+        ),
+        cursor: w.zustand === 'daten' ? 'pointer' : 'default',
+      }}
+    >
+      <span
+        data-lfh="frage-kurz"
+        style={{ display: 'inline-flex', alignItems: 'baseline', gap: token.marginXXS }}
+      >
+        <span
+          style={{
+            ...monoStil('monoGross', 500),
+            color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
+          }}
+        >
+          {zahlZeichen(w)}
+        </span>{' '}
+        <span
+          style={{
+            textDecoration: w.zustand === 'daten' ? 'underline' : undefined,
+            textUnderlineOffset: 3,
+          }}
+        >
+          {ZEILENWORT[f]}
+        </span>
+      </span>
+      {/* Warum es keine Zahl gibt, muss ohne Zeiger lesbar sein (M16). */}
+      {zusatz != null && (
+        <span style={w.zustand === 'gesperrt' ? { color: rollen.gedaempft } : NUR_VORLESER}>
+          {zusatz}
+        </span>
+      )}
     </button>
   );
 }
@@ -289,8 +390,25 @@ function WeitereFragen({
 }
 
 export default function Fragezeile({ fragen, aktiv, onWahl, form = 'voll' }: FragezeileProps) {
-  const { rollen } = useRollen();
+  const { token, rollen } = useRollen();
   const tablet = form === 'tablet';
+  if (form === 'zeile') {
+    const folge = [...FRAGEN].sort((a, b) => kanteVon(fragen[b]) - kanteVon(fragen[a]));
+    return (
+      <div
+        role="group"
+        aria-label="Fragen zur Lage der Kräfte"
+        data-lfh="fragezeile"
+        data-form={form}
+        className="lfh-zahlenzeile"
+        style={{ columnGap: token.marginSM }}
+      >
+        {folge.map((f) => (
+          <FrageKurz key={f} f={f} w={fragen[f]} gewaehlt={aktiv.has(f)} onWahl={onWahl} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       role="group"

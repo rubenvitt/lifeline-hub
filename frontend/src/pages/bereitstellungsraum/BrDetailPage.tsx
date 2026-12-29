@@ -952,6 +952,7 @@ export default function BrDetailPage() {
             >
               <Kennzahl
                 titel="Bereitgestellt"
+                wort="bereitgestellt"
                 groesse="klein"
                 wert={unvollstaendig ? '—' : <StaerkeAnzeige wert={summe} />}
                 einheit={unvollstaendig ? undefined : <StaerkeSchreibweise />}
@@ -964,6 +965,7 @@ export default function BrDetailPage() {
                       ? '(Stärke unvollständig — Einheitenliste nicht geladen)'
                       : undefined
                 }
+                isNotizInZeile={unvollstaendig}
               />
               <Kennzahl
                 titel={fahrzeugZahl === 1 ? 'Fahrzeug' : 'Fahrzeuge'}
@@ -977,6 +979,7 @@ export default function BrDetailPage() {
               />
               <Kennzahl
                 titel="Längste Wartezeit"
+                wort="längste Wartezeit"
                 groesse="klein"
                 wert={laengsteSeit ? dauer(wartezeitMinuten(laengsteSeit, jetzt)) : '—'}
                 ton={laengsteLang ? 'achtung' : 'neutral'}
@@ -985,6 +988,7 @@ export default function BrDetailPage() {
                     ? `seit ${zeitKurz(laengsteSeit)}${laengsteLang ? ` · ${WARTET_LANGE}` : ''}`
                     : undefined
                 }
+                isNotizInZeile={laengsteLang}
               />
             </Kennzahlenband>
           </div>

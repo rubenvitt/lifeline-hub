@@ -212,6 +212,72 @@
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
 }
+/* Zahlen über einer Liste am Handy im neuen Rahmen (nj8658vv): eine Zeile „Zahl Wort“, die nie umbricht.
+   Passt sie nicht, rollt nur sie. Ihr Rand blendet aus, solange dahinter noch etwas steht: Ein Schnitt
+   zwischen zwei Zahlen sähe sonst aus wie das Ende. Wo der Browser keine Bildlauf-Zeitachse kennt,
+   bleibt der harte Schnitt. */
+@property --lfh-rand-links {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lfh-rand-rechts {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lfh-zahlenzeile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--lfh-rand-links),
+    currentcolor calc(100% - var(--lfh-rand-rechts)),
+    transparent
+  );
+  animation: lfh-zahlenzeile-rand linear;
+  animation-timeline: scroll(self inline);
+  /* Am Ende darf sie nicht fertig sein: Chromium hielte den linken Rand sonst fest, wenn nach dem
+     Drehen alles passt und nichts mehr rollt. */
+  animation-range-end: 101%;
+}
+.lfh-zahlenzeile > * {
+  flex: none;
+}
+/* Die Zeile schneidet ab, was über sie hinausragt: Der Ring eines Kürzels steht deshalb innen. */
+.lfh-zahlenzeile .lfh-kuerzel:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes lfh-zahlenzeile-rand {
+  0% {
+    --lfh-rand-links: 0px;
+    --lfh-rand-rechts: 32px;
+  }
+  15%,
+  85% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 32px;
+  }
+  99%,
+  100% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 0px;
+  }
+}
+@media print {
+  .lfh-zahlenzeile {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
+}
 /* Ein Titel aus einem langen Wort trennt in der Zelle, statt über ihren Rand zu laufen: mit drei
    Spalten auf 390 px lief „EINSATZABSCHNITTE“ im Überblick 15 px über (Gate 1, LLH-1748).
    `hyphens` trennt, wo der Browser ein deutsches Wörterbuch hat, sonst bricht `anywhere` am

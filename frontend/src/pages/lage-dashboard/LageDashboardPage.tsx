@@ -551,6 +551,7 @@ export default function LageDashboardPage() {
             Pegel-Prognose. */}
           <KachelGrenze titel="Lage in Zahlen">
             <Kennzahlenband
+              alsInhalt
               beschriftung="Lage in Zahlen"
               spalten={bandSpalten}
               notizZeilenSchmal={2}
@@ -664,7 +665,7 @@ export default function LageDashboardPage() {
           {/* Stand (siehe Dateikopf): Lagebericht und Unfallhilfsstellen. Aufträge und Meldungen
             haben ihre Heimat im Überblick (LLH-1743). */}
           <KachelGrenze titel="Stand">
-            <Kennzahlenband beschriftung="Stand" spalten={2} style={{ border: 'none' }}>
+            <Kennzahlenband alsInhalt beschriftung="Stand" spalten={2} style={{ border: 'none' }}>
               {fuehrungsstand.map((a) => (
                 <Kennzahl
                   key={a.titel}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { renderMitProviders } from '../test/utils';
 import MaterialVerdichtung from './MaterialVerdichtung';
 import type { EinsatzMaterial, MaterialStatus } from '../api/types';
@@ -71,5 +72,34 @@ describe('MaterialVerdichtung', () => {
       'href',
       '/einsaetze/1/kraefteuebersicht',
     );
+  });
+});
+
+describe('MaterialVerdichtung am Handy im neuen Rahmen (nj8658vv)', () => {
+  const amHandy = (material: EinsatzMaterial[] | undefined) =>
+    renderMitProviders(
+      <HandyRahmen>
+        <MaterialVerdichtung einsatzId={1} material={material} pfad={kraefteuebersichtPfad(1)} />
+      </HandyRahmen>,
+    );
+
+  it('ist eine rollende Zeile mit dem Ausfall vorn, ohne Ziel und deshalb nur so hoch wie ihr Text', () => {
+    amHandy([posten('einsatzbereit'), posten('defekt')]);
+    const zeile = screen.getByRole('group', { name: 'Material in Zahlen' });
+    expect(zeile).toHaveClass('lfh-zahlenzeile');
+    expect([...zeile.querySelectorAll('[data-lfh="kennzahl"]')].map((e) => e.textContent)).toEqual([
+      '1 Ausfall',
+      '1 einsatzbereit',
+      '0 im Einsatz',
+    ]);
+    expect(zeile.querySelector('[data-ton="alarm"]')).toHaveTextContent('1 Ausfall');
+    // Den Sprung trägt dort die Kopfzeile der Seite (`MaterialPage`).
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('hält ohne Daten den Platz, ohne eine Null zu behaupten', () => {
+    amHandy(undefined);
+    expect(screen.queryByRole('group', { name: 'Material in Zahlen' })).toBeNull();
+    expect(screen.getByTestId('material-verdichtung-platz')).toHaveStyle({ visibility: 'hidden' });
   });
 });

@@ -51,6 +51,8 @@ import { kraefteuebersichtPfad, nachforderungenPfad } from '../routing/deeplinks
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import MaterialVerdichtung from '../kraefte/MaterialVerdichtung';
+import { verdichtungsLinkStil } from '../kraefte/Verdichtungszeile';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
 import MaterialOrtAngabe, {
   ortSuchText,
   useMaterialOrtKontext,
@@ -321,6 +323,7 @@ function MaterialInhalt() {
    * Startfläche der leeren Liste (LLH-2640): erst wenn feststeht, dass nichts disponiert ist,
    * lädt sie, was ihre Wege zählen (Vorlagen mit Beladung, erwartete Nachforderungen).
    */
+  const kraefteGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
   const leerGeladen = emQuery.isSuccess && emQuery.data.length === 0;
   const vorlagenWeg = useVorlagenWeg({
     einsatzId,
@@ -1189,6 +1192,11 @@ function MaterialInhalt() {
               (`frontend/AGENTS.md`, „Nebenwege im Kopf“); Zustand der Adresse (LLH-1826). Am Handy
               hinter „Filter“ der Liste. */}
           {!isHandy && gruppierungWahl}
+          {isHandy && !kraefteGesperrt && !leerGeladen && (
+            <Link to={kraefteuebersichtPfad(einsatzId)} style={verdichtungsLinkStil(token, 'meta')}>
+              {modulName('kraefteuebersicht')}
+            </Link>
+          )}
           {haupt}
           {darfSchreiben && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>}
         </>

@@ -36,7 +36,7 @@ export default function StelleBelegung({
           .filter(Boolean)
           .join(' · ') || undefined;
   return (
-    <Kennzahlenband beschriftung="Belegung in Zahlen">
+    <Kennzahlenband alsInhalt beschriftung="Belegung in Zahlen">
       <Kennzahl
         titel="Belegt"
         wert={belegt != null ? personenZahl(belegt) : '—'}

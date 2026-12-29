@@ -687,6 +687,7 @@ export default function AusgabeAnsicht() {
           {/* Die Hülle misst, wann das Band unter die Kante rollt (Kurzzeile, LLH-1504). */}
           <div ref={kurzzeile.bandRef}>
             <Kennzahlenband
+              alsInhalt
               beschriftung={`Deckung ${zf.bezeichnung}`}
               // Bedarf, ausgegeben und fehlt möglichst in einer Zeile: zwei Zeilen kosteten bei
               // 390 × 700 so viel Höhe, dass die Ansicht rollen müsste und der Kopf aus dem Bild

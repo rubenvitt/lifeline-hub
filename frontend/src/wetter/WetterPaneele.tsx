@@ -519,7 +519,7 @@ function Messwerte({ a }: { a: WetterAktuell }) {
     <div style={{ display: 'grid', gap: token.marginSM, padding: token.padding }}>
       {/* Vier in einer Reihe, unter md zwei mal zwei. Fest statt nach Breite: dort stünden vier
           Werte bei mittlerer Breite 3 + 1 mit leerer Zelle. */}
-      <Kennzahlenband beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
+      <Kennzahlenband alsInhalt beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
         <Kennzahl
           titel="Temperatur"
           wert={zahlText(a.temperatur_c, 1)}

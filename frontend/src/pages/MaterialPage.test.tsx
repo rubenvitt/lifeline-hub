@@ -15,6 +15,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
+import { kraefteuebersichtPfad } from '../routing/deeplinks';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 const admin = adminFixture();
@@ -311,6 +312,10 @@ describe('MaterialPage', () => {
     setzeViewportBreite(390);
     render(einsatzAktiv, [em], [], {}, undefined, undefined, undefined, true);
     const filter = await screen.findByRole('button', { name: 'Filter' });
+    // Der Sprung zu den Kräften bleibt ein Griff, kostet über der Liste aber keine Höhe.
+    const kraefte = screen.getByRole('link', { name: 'Kräfte' });
+    expect(kraefte).toHaveAttribute('href', kraefteuebersichtPfad(1));
+    expect(kraefte.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Material gruppieren' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Weitere Aktionen zum Material/ })).toBeNull();

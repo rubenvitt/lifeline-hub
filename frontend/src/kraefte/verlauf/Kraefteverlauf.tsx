@@ -194,7 +194,12 @@ function VerlaufKennzahlen({
   const imEinsatz = einheitenAn(verlauf.zeilen, ende);
   const ohnePersonal = personalZustand === 'gesperrt' ? `Personal ${ZUSTAND_GRUND.gesperrt}` : null;
   return (
-    <Kennzahlenband beschriftung="Kräfteverlauf in Zahlen" notizZeilen={1} notizZeilenSchmal={2}>
+    <Kennzahlenband
+      alsInhalt
+      beschriftung="Kräfteverlauf in Zahlen"
+      notizZeilen={1}
+      notizZeilenSchmal={2}
+    >
       <Kennzahl
         titel="Stärke jetzt"
         wert={stand ? String(stand.imEinsatz) : '—'}

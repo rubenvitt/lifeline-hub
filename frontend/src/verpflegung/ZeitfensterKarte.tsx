@@ -411,6 +411,7 @@ export default function ZeitfensterKarte({
       ) : (
         <>
           <Kennzahlenband
+            alsInhalt
             beschriftung={`Deckung ${kennung}`}
             // Drei Spalten auch am Handy (LLH-2419 V6): „fehlt“ rutscht nicht in eine zweite Zeile.
             style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(96px, 100%), 1fr))' }}

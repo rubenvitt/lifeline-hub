@@ -38,6 +38,7 @@ import { FOKUSABSTAND_ETB, useFokusabstandUnten } from '../components/fokusabsta
 import { useFokusInLeiste } from '../components/fokusInLeiste';
 import {
   Kennzahl,
+  Kennzahlenband,
   Paneel,
   PaneelZeile,
   Sammelbanner,
@@ -515,6 +516,20 @@ export default function InfotelefonPage() {
       : istSchmal && offen > 0
         ? `${anrufeText} · ${offen === 1 ? '1 offener Rückruf' : `${offen} offene Rückrufe`}`
         : anrufeText;
+  const zahlen = (
+    <>
+      <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
+      <Kennzahl
+        titel="offene Rückrufe"
+        wert={offen}
+        zustand={zustand}
+        ton={offen > 0 ? 'achtung' : 'neutral'}
+        groesse="klein"
+        // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
+        ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
+      />
+    </>
+  );
   const aufgliederung = zustand === 'daten' && jeAnliegen.length > 0 && (
     <Paneel titel="Nach Anliegen">
       {/* Liste mit Anliegen links, Zahl rechts wie „Verbleib“ in der Betroffenen-Seitenleiste:
@@ -649,22 +664,18 @@ export default function InfotelefonPage() {
           anliegenOffen && aufgliederung && <div id={ANLIEGEN_ID}>{aufgliederung}</div>
         ) : (
           <>
-            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640). Leer keine
-                Nullen (LLH-2640). */}
-            {!ohneNullen && (
-              <Stapel richtung="zeile" umbruch abstand="md">
-                <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
-                <Kennzahl
-                  titel="offene Rückrufe"
-                  wert={offen}
-                  zustand={zustand}
-                  ton={offen > 0 ? 'achtung' : 'neutral'}
-                  groesse="klein"
-                  // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
-                  ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
-                />
-              </Stapel>
-            )}
+            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640); nur quer am
+                Handy im neuen Rahmen, dort ist es eine Zeile. Leer keine Nullen (LLH-2640). */}
+            {!ohneNullen &&
+              (isHandy ? (
+                <Kennzahlenband beschriftung="Anrufe in Zahlen" hasZiele>
+                  {zahlen}
+                </Kennzahlenband>
+              ) : (
+                <Stapel richtung="zeile" umbruch abstand="md">
+                  {zahlen}
+                </Stapel>
+              ))}
             {aufgliederung}
             {!isHandy && segmentleiste}
           </>

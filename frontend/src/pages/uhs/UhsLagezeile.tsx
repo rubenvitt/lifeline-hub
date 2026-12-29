@@ -2,6 +2,7 @@ import { dauer } from '../../anzeige/dauer';
 import type { ReactNode } from 'react';
 import { ZUSTAND_GRUND } from '../../api/abrufZustand';
 import type { Sichtungskategorie, UhsDetail } from '../../api/types';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import SichtungsTag from '../../components/SichtungsTag';
 import { Kennzahl, Kennzahlenband, type Segment } from '../../components/instrument';
 import { monoStil, useRollen } from '../../components/instrument/rollenwerte';
@@ -45,6 +46,7 @@ function kuerzel(k: SichtungsbildSchluessel): string {
  */
 export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: UhsLagezeileProps) {
   const { token, rollen } = useRollen();
+  const isRollend = useHandyRahmen() !== null;
   const jetzt = useMinutenTakt();
   // Nur mit Freigabe Personen (LLH-2247); ohne sie nennt die Zeile den Grund statt Zahlen.
   const { personen, zustand } = useUhsPersonen(einsatzId);
@@ -146,12 +148,14 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         data-lfh="uhs-lagezeile"
         // EINE Zeile, auch wenn live eine SK-Stufe dazukommt oder „59 min“ zu „1 h 00 min“ wird:
         // ein Umbruch ließe den Grundriss darunter springen. Was nicht passt, schneidet der Rand ab,
-        // der volle Wortlaut steht im Titel.
+        // der volle Wortlaut steht im Titel. Am Handy im neuen Rahmen (hier nur quer) gibt es keinen
+        // Zeiger für den Titel: Dort rollt die Zeile (`.lfh-zahlenzeile`).
+        className={isRollend ? 'lfh-zahlenzeile' : undefined}
         title={zustand === 'daten' ? volltext : undefined}
         style={{
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
+          ...(isRollend
+            ? {}
+            : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
           color: rollen.text,
         }}
       >

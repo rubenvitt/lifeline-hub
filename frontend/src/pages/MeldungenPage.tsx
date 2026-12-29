@@ -1163,7 +1163,7 @@ export default function MeldungenPage() {
       {/* Kennzahlen der Triage aus EINER Zählung am Server über dieselben Prädikate wie die Liste
           (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. Leerer Bestand: keine Nullen,
           die Startfläche sagt es (LLH-2640). */}
-      {leererBestand ? null : istSchmal ? (
+      {leererBestand ? null : istSchmal && !isHandy ? (
         <div style={{ marginBottom: token.margin }}>
           <MeldungKennzahlZeile
             kennzahlen={kennzahlen}
@@ -1172,9 +1172,14 @@ export default function MeldungenPage() {
           />
         </div>
       ) : (
-        <Kennzahlenband beschriftung="Meldungen in Zahlen" style={{ marginBottom: token.margin }}>
+        <Kennzahlenband
+          beschriftung="Meldungen in Zahlen"
+          hasZiele
+          style={{ marginBottom: isHandy ? token.marginSM : token.margin }}
+        >
           <Kennzahl
             titel="Unbearbeitet"
+            wort="unbearbeitet"
             groesse="klein"
             wert={kennzahlen?.unbearbeitet ?? 0}
             ton={(kennzahlen?.unbearbeitet ?? 0) > 0 ? 'achtung' : 'neutral'}
@@ -1184,6 +1189,7 @@ export default function MeldungenPage() {
           />
           <Kennzahl
             titel="In Arbeit"
+            wort="in Arbeit"
             groesse="klein"
             wert={kennzahlen?.in_arbeit ?? 0}
             notiz="gesichtet oder in Bearbeitung"
@@ -1200,6 +1206,7 @@ export default function MeldungenPage() {
           />
           <Kennzahl
             titel="Erledigt"
+            wort="erledigt"
             groesse="klein"
             wert={kennzahlen?.erledigt ?? 0}
             zustand={kennzahlZustand}

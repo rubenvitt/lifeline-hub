@@ -122,3 +122,53 @@ describe('Fragezeile am Tablet (LLH-2544)', () => {
     expect(weitere).toHaveAttribute('data-gewaehlt', 'true');
   });
 });
+
+describe('Fragezeile als eine Zeile, Ansicht „Personen“ am Handy (nj8658vv)', () => {
+  const zeige = (onWahl = vi.fn(), aktiv: FrageSchluessel[] = []) => {
+    renderMitProviders(
+      <Fragezeile form="zeile" fragen={FRAGEN} aktiv={new Set(aktiv)} onWahl={onWahl} />,
+    );
+    return onWahl;
+  };
+
+  it('zeigt alle sechs Fragen als „Zahl Wort“ in einer rollenden Zeile, Alarm zuerst', () => {
+    zeige();
+    const zeile = screen.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(zeile).toHaveClass('lfh-zahlenzeile');
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => b.querySelector('[data-lfh="frage-kurz"]')!.textContent),
+    ).toEqual([
+      '1 ohne Rückmeldung',
+      '14 da',
+      '2 frei',
+      '···· Ablösung fällig',
+      '? Ausfall',
+      '— erwartet',
+    ]);
+  });
+
+  it('bleibt ein Schalter mit derselben Wirkung und behält den Zusatz', async () => {
+    const onWahl = zeige(undefined, ['frei']);
+    const frei = screen.getByRole('button', { name: /^2 frei/ });
+    expect(frei).toHaveAttribute('aria-pressed', 'true');
+    expect(frei).toHaveAttribute('title', 'Wer ist frei: 1 Einheit · 1 Person');
+    expect(frei.style.minHeight).not.toBe('');
+    await userEvent.click(screen.getByRole('button', { name: /^14 da/ }));
+    expect(onWahl).toHaveBeenCalledWith('da');
+  });
+
+  it('nennt den Grund einer Sperre sichtbar, Alarm trägt Kante und Wort', () => {
+    zeige();
+    const gesperrt = screen.getByRole('button', { name: /erwartet/ });
+    expect(gesperrt).toBeDisabled();
+    expect(screen.getByText('Nachforderungen nicht freigegeben')).not.toHaveStyle({
+      position: 'absolute',
+    });
+    expect(screen.getByRole('button', { name: /ohne Rückmeldung/ }).style.boxShadow).toMatch(
+      /6px 0px.*inset/,
+    );
+    expect(screen.getByRole('button', { name: /Ausfall/ })).toBeDisabled();
+  });
+});

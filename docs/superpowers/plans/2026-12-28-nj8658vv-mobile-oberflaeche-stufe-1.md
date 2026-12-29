@@ -95,9 +95,9 @@ interface FilterBereichProps {
 
 **Files:** Modify `components/instrument/Kennzahl.tsx`, `theme/sprache.css`.
 
-- [ ] **Step 1:** Tests am Handy: Jede Kennzahl steht als „Zahl Wort“, das Band ist eine Zeile und bricht nie in eine zweite; passt es nicht, rollt nur das Band, sichtbar angeschnitten; Alarm und Achtung tragen weiter Kante und Wort; `laden` und `fehler` wie bisher unterscheidbar; ein Ziel hat 48 bzw. 72 px.
-- [ ] **Step 2:** Umsetzen. Ausgenommen sind Bänder, die der Inhalt der Seite sind (Wetter, Kräfteverlauf, Lage-Dashboard): Sie setzen `alsInhalt`.
-- [ ] **Step 3:** Lauf grün, Commit.
+- [x] **Step 1:** Tests am Handy: Jede Kennzahl steht als „Zahl Wort“, das Band ist eine Zeile und bricht nie in eine zweite; passt es nicht, rollt nur das Band, sichtbar angeschnitten; Alarm und Achtung tragen weiter Kante und Wort; `laden` und `fehler` wie bisher unterscheidbar; ein Ziel hat 48 bzw. 72 px.
+- [x] **Step 2:** Umsetzen. Ausgenommen sind Bänder, die der Inhalt der Seite sind (Wetter, Kräfteverlauf, Lage-Dashboard): Sie setzen `alsInhalt`.
+- [x] **Step 3:** Lauf grün, Commit.
 
 ### Task 7: Tabellen werden Listen
 
