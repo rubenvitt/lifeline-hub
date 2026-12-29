@@ -18,6 +18,7 @@
 //! Neustart und geht mit dem Spiegel. Kein Timer hier (ADR-0205): der Takt kommt von außen.
 
 pub mod akteur;
+pub mod einheit;
 pub mod konto;
 pub mod modell;
 pub mod namen;
@@ -66,6 +67,16 @@ macro_rules! gespielt_von_sql {
     };
 }
 pub(crate) use gespielt_von_sql;
+
+/// Derselbe Ausdruck wie [`gespielt_von_sql`] für Abfragen außerhalb dieses Crates, die ein
+/// einziges Literal sein müssen und ihn deshalb ausschreiben: Ihr Test vergleicht mit diesem
+/// Wert (Handstatus der Einheit, LLH-2720).
+pub fn gespielt_von(spalte: &str) -> String {
+    format!(
+        "COALESCE((SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = {spalte}), \
+         (SELECT 'Übungsregie' FROM uebung ue WHERE ue.regie_konto_id = {spalte}))"
+    )
+}
 
 /// Der Lauf einer Stelle, wie er in `uebung_rolle.lauf` steht: der Zustand des Modells, sein
 /// Zustandstext für die Regie und die zuletzt abgewiesenen Handlungen.

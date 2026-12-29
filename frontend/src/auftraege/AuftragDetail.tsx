@@ -23,6 +23,7 @@ import {
   gefuellteFelder,
 } from './AuftragTeile';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import GespieltMarke from '../einsatz/GespieltMarke';
 
 export interface AuftragDetailProps {
   auftrag: Auftrag;
@@ -46,6 +47,8 @@ export interface AuftragDetailProps {
 interface VerlaufEintrag {
   zeit: string;
   wort: string;
+  /** Rolle der gespielten Stelle, die so gehandelt hat (Übung, LLH-2720); sonst leer. */
+  gespielt?: string | null;
 }
 
 /**
@@ -61,11 +64,12 @@ export function auftragVerlauf(a: Auftrag): VerlaufEintrag[] {
         ? {
             zeit: e.quittiert_at,
             wort: `quittiert · ${mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung)}`,
+            gespielt: e.played_by,
           }
         : null,
     ),
     a.in_arbeit_at ? { zeit: a.in_arbeit_at, wort: 'in Bearbeitung' } : null,
-    a.vollzogen_at ? { zeit: a.vollzogen_at, wort: 'vollzogen' } : null,
+    a.vollzogen_at ? { zeit: a.vollzogen_at, wort: 'vollzogen', gespielt: a.played_by } : null,
     a.abgenommen_at ? { zeit: a.abgenommen_at, wort: 'abgenommen' } : null,
     a.aufgehoben_at ? { zeit: a.aufgehoben_at, wort: 'aufgehoben' } : null,
   ];
@@ -244,6 +248,7 @@ export default function AuftragDetail({
                 <ZeitAnzeige wert={e.zeit} rolle="kurz" />
               </span>
               <span>{e.wort}</span>
+              <GespieltMarke rolle={e.gespielt} />
             </li>
           ))}
         </ul>

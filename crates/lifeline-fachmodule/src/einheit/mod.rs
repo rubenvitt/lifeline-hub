@@ -262,6 +262,10 @@ pub struct EinheitAnzeige {
     pub verbindungen: Vec<crate::fernmeldewesen::kommunikation::KommunikationsVerbindung>,
     /// Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus.
     pub status: EinheitStatus,
+    /// Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Handstatus gesetzt
+    /// hat. Fehlt bei einem abgeleiteten Status und wenn ein Mensch ihn gesetzt hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status_played_by: Option<String>,
     /// Auflösung (LLH-1079, Spec `kraefte-entlassung`); fehlt bei aktiven Einheiten. Nur
     /// `GET …/units?aufgeloeste=1` liefert aufgelöste.
     #[serde(skip_serializing_if = "Option::is_none")]

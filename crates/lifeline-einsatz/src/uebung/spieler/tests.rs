@@ -249,3 +249,11 @@ fn marke_liest_die_rolle_des_verfassers() {
          (SELECT 'Übungsregie' FROM uebung ue WHERE ue.regie_konto_id = m.erfasst_von_id))"
     );
 }
+
+#[test]
+fn gespielt_von_gleicht_dem_makro() {
+    assert_eq!(
+        gespielt_von("e.status_gesetzt_von"),
+        gespielt_von_sql!("e.status_gesetzt_von")
+    );
+}

@@ -40,6 +40,7 @@ import StatusWahl from '../../components/StatusWahl';
 import { grenzeText, istZuLang, zeichenGrenze } from '../../components/zeichenGrenze';
 import EinheitZeichen from '../../kraefte/EinheitZeichen';
 import NichtUebernommenMarke from '../../kraefte/NichtUebernommenMarke';
+import GespieltMarke from '../../einsatz/GespieltMarke';
 import { handStatusOptionen, KEIN_HANDSTATUS } from '../../kraefte/fmsTableauKern';
 import { einheitStaerkeUrteilVon } from '../../kraefte/kraeftebaumKern';
 import { einheitStatusAnzeige } from '../../kraefte/meldebildRaster';
@@ -650,6 +651,7 @@ export function StatusZeile({
       <Stapel als="span" richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {status}
         {seit}
+        <GespieltMarke rolle={e.status_played_by} />
       </Stapel>
       {s.verteilung && (
         <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{s.verteilung}</span>

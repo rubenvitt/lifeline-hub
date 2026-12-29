@@ -628,6 +628,26 @@ describe('StatusZeile · Handstatus ohne Fahrzeug', () => {
     expect(await screen.findByText('Einheit führt inzwischen ein Fahrzeug')).toBeInTheDocument();
   });
 
+  it('einen Status, den eine gespielte Einheit gesetzt hat, trägt die Marke', () => {
+    renderStatus(
+      einheit({
+        status: {
+          quelle: 'hand',
+          status: S2,
+          seit: '2026-09-30T04:40:00Z',
+          verteilung: [],
+        } as unknown as Einheit['status'],
+        status_played_by: 'Sanitätszug',
+      }),
+    );
+    expect(screen.getByText('gespielt · Sanitätszug')).toBeInTheDocument();
+  });
+
+  it('ohne gespielte Stelle steht keine Marke am Status', () => {
+    renderStatus();
+    expect(screen.queryByText(/^gespielt ·/)).toBeNull();
+  });
+
   it('ohne Recht: Status als Wort, keine Statuswahl', () => {
     const { container } = renderMitProviders(
       <StatusZeile einheit={einheit()} canEdit={false} onSetHandStatus={vi.fn()} />,
