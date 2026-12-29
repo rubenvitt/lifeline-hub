@@ -70,12 +70,8 @@ Die Übung übersteht Neustart, Neuladen und Gerätewechsel, und jede Fläche, d
 liest, zeigt dieselbe Uhr. Die Sperre auf Übungen steht im Typ: ein neuer Schreibweg ohne
 Prüfpunkt kompiliert nicht. Dafür braucht jede spätere Regiefunktion eine Transaktion mit
 Prüfpunkt, und gespielte Stellen können nur, was die Funktionsansicht eines Geräts erlaubt.
-
-Weil die Marke am Verfasserkonto hängt, braucht keine Tabelle, die ein späterer Teil beschreibt,
-eine eigene Spalte, und der Spiegel trägt sie ohne neuen Trigger an den Hub: Er bildet das Konto
-wie jeden Kontoverweis auf den Stellvertreter ab (LLH-2718). Der Takt der Stellen rechnet in
-festen Schritten von 10 s Übungszeit, nicht nach dem Aufruf; wann und wie oft er läuft, ändert
-den Ablauf nicht.
+Die Marke am Verfasserkonto braucht keine Spalte je Tabelle; der Spiegel trägt sie wie jeden
+Kontoverweis an den Hub (LLH-2718).
 
 Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`), und die übernimmt einen Versatz der
 Geräteuhr erst ab 5 s (`offline/serveruhr.ts`, LFH-705). Zwei Geräte können die Übungszeit darum
