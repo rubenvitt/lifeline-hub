@@ -26,6 +26,9 @@ import { waehle } from '../test/auswahlListe';
 import { AdresseSteht } from '../test/adresseSteht';
 import { rechteFuer } from '../test/rechte';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 /*
  * Die Uhr steht auf dem Einsatztag (nur `Date`): „Eingetroffen“ zeigt die letzten 12 h, die
  * Zeitpunkte der Fixtures liegen am 12.06.2026 vormittags (UTC).
@@ -1381,6 +1384,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
           menge: 2000,
           art: 'verbrauchsgut',
           nachforderung_id: 4,
+          client_id: kennung,
         },
       ]),
     );

@@ -6,6 +6,7 @@ import type {
   EntlassungRuecknahmeAntwort,
 } from './types';
 import { apiGet, apiSend } from './client';
+import { mitKennung } from './kennungJeEingabe';
 import type { PlatzierungBody } from './einsatzPersonal';
 import { zuruecknahmeQuery, type PositionPatch, type ZuruecknahmeFilter } from './einheiten';
 
@@ -41,8 +42,11 @@ export function disponiereFahrzeugeSammel(
   });
 }
 
+/** Legt ein Fahrzeug im Einsatz an; ein zweiter Druck nach verlorener Antwort nicht noch einmal. */
 export function disponiereAdhoc(einsatzId: number, adhoc: AdhocEingabe): Promise<EinsatzFahrzeug> {
-  return apiSend<EinsatzFahrzeug>(`/api/incidents/${einsatzId}/vehicles`, 'POST', { adhoc });
+  return mitKennung(['vehicles', einsatzId, adhoc], (client_id) =>
+    apiSend<EinsatzFahrzeug>(`/api/incidents/${einsatzId}/vehicles`, 'POST', { adhoc, client_id }),
+  );
 }
 
 /**

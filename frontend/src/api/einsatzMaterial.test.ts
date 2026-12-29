@@ -9,6 +9,9 @@ import {
   verknuepfeNachforderung,
 } from './einsatzMaterial';
 
+/** Jede Anlage trägt ihre Kennung gegen den zweiten Druck (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 /** Fängt den Körper des Material-POST ab. */
 function faengeKoerper(): unknown[] {
   const koerper: unknown[] = [];
@@ -36,6 +39,7 @@ describe('api/einsatzMaterial — Übernahme aus einer Nachforderung (LLH-1226 D
         art: 'geraet',
         einheit_id: 3,
         nachforderung_id: 4,
+        client_id: kennung,
       },
     ]);
   });
@@ -54,6 +58,7 @@ describe('api/einsatzMaterial — Übernahme aus einer Nachforderung (LLH-1226 D
         art: 'verbrauchsgut',
         nachforderung_id: 4,
         ergaenzen: true,
+        client_id: kennung,
       },
     ]);
   });
@@ -63,15 +68,17 @@ describe('api/einsatzMaterial — Übernahme aus einer Nachforderung (LLH-1226 D
     await disponiereAdhoc(5, { bezeichnung: 'Decken' }, 2, { ergaenzen: false });
     await disponiereMaterial(5, 9, 2, { ort: { uhs_id: 1 } });
     expect(koerper).toEqual([
-      { adhoc: { bezeichnung: 'Decken' }, menge: 2 },
-      { material_id: 9, menge: 2, uhs_id: 1 },
+      { adhoc: { bezeichnung: 'Decken' }, menge: 2, client_id: kennung },
+      { material_id: 9, menge: 2, uhs_id: 1, client_id: kennung },
     ]);
   });
 
   it('Stamm-Material nimmt den Bezug ebenso', async () => {
     const koerper = faengeKoerper();
     await disponiereMaterial(5, 9, 1, { nachforderungId: 4, ergaenzen: true });
-    expect(koerper).toEqual([{ material_id: 9, menge: 1, nachforderung_id: 4, ergaenzen: true }]);
+    expect(koerper).toEqual([
+      { material_id: 9, menge: 1, nachforderung_id: 4, ergaenzen: true, client_id: kennung },
+    ]);
   });
 });
 
