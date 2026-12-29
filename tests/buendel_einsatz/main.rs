@@ -102,6 +102,8 @@ mod loeschersuchen;
 mod nachbereitung;
 #[path = "../uebung.rs"]
 mod uebung;
+#[path = "../uebung_auswertung.rs"]
+mod uebung_auswertung;
 #[path = "../uebung_drehbuch.rs"]
 mod uebung_drehbuch;
 #[path = "../uebung_leitstelle.rs"]

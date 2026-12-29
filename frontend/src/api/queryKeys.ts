@@ -860,6 +860,11 @@ export const einsatzKeys = {
   /** Auswahlliste der Drehbücher beim Vorbereiten (LLH-2716). */
   uebungDrehbuecher: (einsatzId: number) =>
     [EINSATZ_KEYS.uebung, einsatzId, 'drehbuecher'] as const,
+  /** Übungen des Einsatzes, auch beendete (LLH-2724), live über `einsatz`. */
+  uebungen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'uebungen'] as const,
+  /** Auswertung einer Übung (LLH-2724), live über `einsatz`. */
+  uebungAuswertung: (einsatzId: number, uebungId: number) =>
+    [EINSATZ_KEYS.uebung, einsatzId, 'auswertung', uebungId] as const,
   einstellungen: (einsatzId: number) => [EINSATZ_KEYS.einstellungen, einsatzId] as const,
   /** Aufbewahrung je Datenkategorie (LFH-749) — Unter-Key der Einstellungen: dieselbe Seite,
    *  dieselbe Invalidierung, kein Live-Ereignis, kein Personenbezug. */

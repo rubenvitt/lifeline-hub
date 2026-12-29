@@ -13,6 +13,7 @@ import {
   bereiteUebungVor,
   halteUebungAn,
   ladeEinlagen,
+  ladeUebungen,
   setzeSelbstlauf,
   setzeUebungFort,
   springeInUebung,
@@ -24,6 +25,7 @@ import EinsatzSeite from '../../../components/EinsatzSeite';
 import { ListenRueckweg } from '../../../components/ListenRueckweg';
 import {
   Paneel,
+  PaneelLink,
   Stapel,
   Status,
   Textstufe,
@@ -40,7 +42,7 @@ import { darfLeitungsaktion, hatRecht } from '../../../einsatz/schreibrecht';
 import { uebungszeitJetzt } from '../../../einsatz/uebungUhr';
 import { serverJetztMs } from '../../../offline/serveruhr';
 import { useViewport } from '../../../components/useViewport';
-import { einsatzdatenPfad, regieplanPfad } from '../../../routing/deeplinks';
+import { auswertungPfad, einsatzdatenPfad, regieplanPfad } from '../../../routing/deeplinks';
 import { DrehbuchVorbereiten, UebungBesetzungAnzeige } from '../UebungDrehbuch';
 import { TRAININGSMODUS_AUS, ZUSTAND } from '../UebungPaneel';
 import RegieEinlagen from './RegieEinlagen';
@@ -81,6 +83,16 @@ export default function RegiePage() {
           navigate,
           dokument: 'Regieplan',
         }),
+        ...(hatRecht(einsatz, 'incident:exercise')
+          ? [
+              {
+                key: 'auswertung',
+                label: 'Auswertung',
+                ziel: auswertungPfad(einsatzId),
+                onWahl: () => navigate(auswertungPfad(einsatzId)),
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -132,6 +144,7 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { token } = useRollen();
   const { abBreite } = useViewport();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const id = einsatz.id;
   const uebung = einsatz.exercise ?? null;
   const hasRight = hatRecht(einsatz, 'incident:exercise');
@@ -142,6 +155,12 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
     queryKey: einsatzKeys.einstellungen(id),
     queryFn: () => ladeEinstellungen(id),
     enabled: aktiv,
+  });
+  // Beendete Übungen des Einsatzes: ohne offene Übung der Weg in ihre Auswertung (LLH-2724).
+  const vergangene = useQuery({
+    queryKey: einsatzKeys.uebungen(id),
+    queryFn: () => ladeUebungen(id),
+    enabled: aktiv && hasRight && uebung == null,
   });
   const einlagen = useQuery({
     queryKey: einsatzKeys.uebungEinlagen(id),
@@ -167,7 +186,12 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
     return <Textstufe ton="gedaempft">Regie gibt es nur in einer Übung</Textstufe>;
   }
   if (einsatz.status !== 'aktiv') {
-    return <Textstufe ton="gedaempft">Der Einsatz ist abgeschlossen</Textstufe>;
+    return (
+      <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+        <Textstufe ton="gedaempft">Der Einsatz ist abgeschlossen</Textstufe>
+        {hasRight && <Link to={auswertungPfad(id)}>Auswertung</Link>}
+      </Stapel>
+    );
   }
 
   const schalterAus = einstellungen.data?.org_defaults?.trainingsmodus === false;
@@ -181,7 +205,15 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
       {!hasRight && <RechteHinweis sichtbar text={ohneRecht('incident:exercise')} />}
       {darf && schalterAus && <RechteHinweis sichtbar text={TRAININGSMODUS_AUS} />}
       {!uebung ? (
-        <Paneel titel="Übung" koerperPolster>
+        <Paneel
+          titel="Übung"
+          koerperPolster
+          aktion={
+            (vergangene.data?.length ?? 0) > 0 ? (
+              <PaneelLink label="Auswertung" onKlick={() => navigate(auswertungPfad(id))} />
+            ) : undefined
+          }
+        >
           <Stapel abstand="sm">
             <Textstufe>Keine Übung vorbereitet</Textstufe>
             {darf && (
@@ -201,6 +233,7 @@ function RegieInhalt({ einsatz }: { einsatz: EinsatzAnzeige }) {
             einsatzId={id}
             uebung={uebung}
             darf={darf}
+            auswertung={hasRight}
             steuert={steuert}
             busy={busy}
             run={run}
@@ -261,6 +294,7 @@ function UhrPaneel({
   einsatzId,
   uebung,
   darf,
+  auswertung,
   steuert,
   busy,
   run,
@@ -271,6 +305,8 @@ function UhrPaneel({
   einsatzId: number;
   uebung: UebungAnzeige;
   darf: boolean;
+  /** Zeigt den Weg in die Auswertung (wer „Übung leiten“ hat, auch am Spiegel; Stand jetzt). */
+  auswertung: boolean;
   steuert: boolean;
   busy: boolean;
   run: (fn: () => Promise<unknown>) => void;
@@ -280,9 +316,18 @@ function UhrPaneel({
 }) {
   const id = einsatzId;
   const [springen, setSpringen] = useState(false);
+  const navigate = useNavigate();
   const laeuftOderSteht = uebung.state === 'laeuft' || uebung.state === 'pausiert';
   return (
-    <Paneel titel="Übungsuhr" koerperPolster>
+    <Paneel
+      titel="Übungsuhr"
+      koerperPolster
+      aktion={
+        auswertung ? (
+          <PaneelLink label="Auswertung" onKlick={() => navigate(auswertungPfad(id))} />
+        ) : undefined
+      }
+    >
       <Stapel abstand="sm">
         <Stapel richtung="zeile" abstand="md" ausrichten="mitte" umbruch>
           <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">

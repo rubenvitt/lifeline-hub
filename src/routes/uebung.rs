@@ -11,12 +11,16 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::app::AppState;
-use crate::einsatz::kontext::EinsatzLeitungszugriff;
-use crate::einsatz::recht::UebungLeiten;
+use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
+use crate::einsatz::recht::{EinsatzRecht, UebungLeiten};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::routes::einsatz::kopf_geaendert;
+use crate::uebung::auswertung::{
+    self, ErfasstZuordnung, ReaktionSetzen, UebungAuswertung, UebungEintrag,
+};
 use crate::uebung::besetzung::{self, RollenZuordnung, UebungBesetzung};
+use crate::uebung::drehbuch::format::Reaktion;
 use crate::uebung::drehbuch::{repo as drehbuch_repo, DrehbuchKopf};
 use crate::uebung::einlage::{self, EinlageAusgabe, UebungEinlagen};
 use crate::uebung::{self, repo, UebungAnzeige, UebungEnde};
@@ -387,4 +391,75 @@ pub async fn selbstlauf(
     })?;
     uebung::takt::zustellen(&state, id, &[]).await;
     einlagen_lesen(&state, id).await
+}
+
+// ── Auswertung (LLH-2724) ────────────────────────────────────────────────────────────────────
+//
+// Lesen geht auch nach dem Ende und nach dem Abschluss des Einsatzes und am Spiegel: Lese-Gate
+// plus das Recht „Übung leiten“ im Rumpf (Geräte haben es nie). Schreiben wie die übrige Regie.
+
+/// GET /api/incidents/{id}/exercises — die Übungen des Einsatzes, auch beendete, neueste zuerst.
+pub async fn uebungen(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff,
+) -> Result<Json<Vec<UebungEintrag>>, AppError> {
+    ctx.fordere_recht(EinsatzRecht::Exercise)?;
+    let mut conn = state.pool.acquire().await?;
+    Ok(Json(auswertung::uebungen(&mut conn, ctx.einsatz.id).await?))
+}
+
+async fn auswertung_lesen(
+    state: &AppState,
+    id: i64,
+    uebung_id: i64,
+) -> Result<Json<UebungAuswertung>, AppError> {
+    let mut conn = state.pool.acquire().await?;
+    Ok(Json(
+        auswertung::auswerten(&mut conn, id, uebung_id, Utc::now()).await?,
+    ))
+}
+
+/// GET /api/incidents/{id}/exercises/{uid}/evaluation — Auswertung der Übung: Zusammenfassung,
+/// Einlagen, Ereignisse gespielter Stellen, Kandidaten für „erfasst“. Keine Namen.
+pub async fn auswertung(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff,
+    PfadParam((_, uebung_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<UebungAuswertung>, AppError> {
+    ctx.fordere_recht(EinsatzRecht::Exercise)?;
+    auswertung_lesen(&state, ctx.einsatz.id, uebung_id).await
+}
+
+/// PUT /api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/captured — die Regie ordnet
+/// einer vorgelesenen Einlage die erfasste Meldung bzw. den ETB-Eintrag zu, setzt „nicht erfasst“
+/// oder kehrt mit leerem Body-Objekt zum Vorschlag zurück.
+pub async fn erfasst_setzen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, uebung_id, nr)): PfadParam<(i64, i64, i64)>,
+    JsonBody(body): JsonBody<ErfasstZuordnung>,
+) -> Result<Json<UebungAuswertung>, AppError> {
+    let id = ctx.einsatz.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        auswertung::erfasst_setzen(conn, &merkmal, uebung_id, nr, &body).await
+    })?;
+    auswertung_lesen(&state, id, uebung_id).await
+}
+
+/// PUT /api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/reactions/{kind} — eine
+/// erwartete Reaktion von Hand auf erfüllt oder offen, mit Notiz; ohne `met` gilt die Regel.
+pub async fn reaktion_setzen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    PfadParam((_, uebung_id, nr, art)): PfadParam<(i64, i64, i64, String)>,
+    JsonBody(body): JsonBody<ReaktionSetzen>,
+) -> Result<Json<UebungAuswertung>, AppError> {
+    let art = Reaktion::parse(&art).ok_or(AppError::NotFound)?;
+    let id = ctx.einsatz.id;
+    crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        auswertung::reaktion_setzen(conn, &merkmal, uebung_id, nr, art, &body, Utc::now()).await
+    })?;
+    auswertung_lesen(&state, id, uebung_id).await
 }
