@@ -1,8 +1,9 @@
 import { Popover } from 'antd';
 import { useState, type CSSProperties } from 'react';
 import { Augenbraue, monoStil, schriftStil, useRollen } from '../../components/instrument';
-import { kennzahlenbandStil, zahlFarbe } from '../../components/instrument/Kennzahl';
+import { drangVon, kennzahlenbandStil, zahlFarbe } from '../../components/instrument/Kennzahl';
 import { NUR_VORLESER } from '../../components/instrument/Status';
+import { innenkante, stattKante } from '../../theme/randkante';
 import '../../theme/sprache.css';
 import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './fragen';
 
@@ -14,7 +15,8 @@ import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './frag
  * Kein Sprung (Prüfliste 12): jedes Feld hat vom ersten Bild an seine Höhe, der Zusatz steht in
  * einer Zeile und endet mit „…“, der volle Text steht im `title` und im zugänglichen Namen. Wort
  * vor Farbe (Prüfliste 6): die Zahl trägt den Ton, die Augenbraue sagt, was gezählt wird; Alarm und
- * Achtung haben dazu eine abgestufte Innenkante wie die `Kennzahl` (6 bzw. 3 px).
+ * Achtung haben dazu eine abgestufte Innenkante wie die `Kennzahl` (6 bzw. 3 px), im neuen Rahmen
+ * an ihrer Stelle deren Zeichen vor der Zahl.
  *
  * Tablet-Form (LLH-2544, Entwurf E2): drei feste Felder, „Wer ist frei“, „Ohne Rückmeldung“ und
  * „Weitere Fragen“. Das dritte nennt die übrigen vier mit Wort und Zahl und öffnet sie als Felder
@@ -69,6 +71,8 @@ interface FragezeileProps {
 /** Eine Kante hat nur, was gezählt ist. */
 const kanteVon = (w: FrageWert): number => (w.zustand === 'daten' ? KANTE[w.ton] : 0);
 
+const drangVonFrage = (w: FrageWert) => (w.zustand === 'daten' ? drangVon(w.ton) : null);
+
 function zahlZeichen(w: FrageWert): string {
   switch (w.zustand) {
     case 'laden':
@@ -89,6 +93,9 @@ function zusatzText(w: FrageWert): string | null {
   return w.zusatz;
 }
 
+const wahlrahmen = (rollen: ReturnType<typeof useRollen>['rollen']) =>
+  `inset 0 0 0 2px ${rollen.bedien}`;
+
 /** Innenkante und Wahlrahmen eines Feldes. */
 function feldSchatten(
   rollen: ReturnType<typeof useRollen>['rollen'],
@@ -97,8 +104,8 @@ function feldSchatten(
   gewaehlt: boolean,
 ): string | undefined {
   const schatten = [
-    kante > 0 ? `inset ${kante}px 0 0 0 ${kantenFarbe}` : null,
-    gewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
+    kante > 0 ? innenkante(kantenFarbe, kante) : null,
+    gewaehlt ? wahlrahmen(rollen) : null,
   ].filter(Boolean);
   return schatten.length > 0 ? schatten.join(', ') : undefined;
 }
@@ -149,6 +156,7 @@ function FrageFeld({
       data-frage={f}
       data-zustand={w.zustand}
       data-ton={w.zustand === 'daten' ? w.ton : undefined}
+      data-drang={drangVonFrage(w) ?? undefined}
       aria-pressed={gewaehlt}
       aria-busy={w.zustand === 'laden' || undefined}
       // Gesperrt ohne Grund im Tooltip: der Grund steht sichtbar als Zusatz (M16).
@@ -172,6 +180,7 @@ function FrageFeld({
       >
         <span
           data-lfh="frage-zahl"
+          {...stattKante(drangVonFrage(w))}
           style={{
             ...schriftStil('datenwertKlein'),
             color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
@@ -210,9 +219,7 @@ function FrageKurz({
   onWahl: (frage: FrageSchluessel) => void;
 }) {
   const { token, rollen } = useRollen();
-  const kante = kanteVon(w);
   const zusatz = zusatzText(w);
-  const innen = Math.max(kante, 2) + token.marginXXS;
   return (
     <button
       type="button"
@@ -235,17 +242,13 @@ function FrageKurz({
         minWidth: token.controlHeight,
         minHeight: token.controlHeight,
         paddingBlock: 0,
-        paddingInline: innen,
+        // Platz für den Wahlrahmen.
+        paddingInline: 2 + token.marginXXS,
         border: 0,
         borderRadius: 0,
         color: rollen.text2,
         background: gewaehlt ? rollen.bedienFlaeche : 'transparent',
-        boxShadow: feldSchatten(
-          rollen,
-          kante,
-          w.ton === 'alarm' ? rollen.alarm : rollen.achtung,
-          gewaehlt,
-        ),
+        boxShadow: gewaehlt ? wahlrahmen(rollen) : undefined,
         cursor: w.zustand === 'daten' ? 'pointer' : 'default',
       }}
     >
@@ -254,6 +257,7 @@ function FrageKurz({
         style={{ display: 'inline-flex', alignItems: 'baseline', gap: token.marginXXS }}
       >
         <span
+          {...stattKante(drangVonFrage(w))}
           style={{
             ...monoStil('monoGross', 500),
             color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
@@ -338,6 +342,7 @@ function WeitereFragen({
         type="button"
         className="lfh-kennzahl lfh-kennzahl__ziel"
         data-lfh="frage-weitere"
+        data-drang={ton ?? undefined}
         aria-expanded={offen}
         aria-haspopup="true"
         aria-label={`Weitere Fragen: ${name}`}
@@ -365,6 +370,7 @@ function WeitereFragen({
               <span key={f} data-frage={f}>
                 {i > 0 && <span style={{ color: rollen.text2 }}> · </span>}
                 <span
+                  {...stattKante(drangVonFrage(w))}
                   style={{
                     color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
                     fontWeight: aktiv.has(f) ? 600 : undefined,

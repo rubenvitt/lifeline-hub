@@ -51,6 +51,7 @@ import {
 } from './verpflegungText';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
+import { kartenkante } from '../theme/randkante';
 
 export interface ZeitfensterKarteProps {
   zeitfenster: VerpflegungZeitfenster;
@@ -361,7 +362,7 @@ export default function ZeitfensterKarte({
         marginBottom: token.marginXS,
         background: rollen.paneel,
         border: `1px solid ${rollen.linie}`,
-        borderInlineStart: `3px solid ${kante}`,
+        borderInlineStart: kartenkante(kante),
         color: rollen.text,
       }}
     >

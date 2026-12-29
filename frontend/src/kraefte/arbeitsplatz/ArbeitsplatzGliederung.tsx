@@ -11,6 +11,7 @@ import { IconPlus } from '../../icons';
 import { einheitDetailPfad } from '../../routing/deeplinks';
 import type { ErwarteteZeile } from '../erwartet';
 import type { GliederungEinheit, GliederungGruppe } from './arbeitsplatzKern';
+import { innenkante } from '../../theme/randkante';
 
 interface ArbeitsplatzGliederungProps {
   einsatzId: number;
@@ -153,7 +154,7 @@ function Eintrag({
       style={{
         paddingInlineStart: token.paddingSM + e.tiefe * token.paddingMD,
         background: offen ? rollen.bedienFlaeche : undefined,
-        boxShadow: offen ? `inset 3px 0 0 ${rollen.bedien}` : undefined,
+        boxShadow: offen ? innenkante(rollen.bedien) : undefined,
         color: rollen.text,
         fontWeight: offen ? 600 : undefined,
       }}

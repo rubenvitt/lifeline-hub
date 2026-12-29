@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import type { FrageSchluessel, FrageWert } from './fragen';
 import Fragezeile from './Fragezeile';
@@ -69,11 +70,13 @@ describe('Fragezeile (LLH-2540)', () => {
     expect(onWahl).toHaveBeenCalledWith('rueckmeldung');
   });
 
-  it('trägt Alarm in Wort und Kante, nicht nur in der Farbe (Prüfliste 6)', () => {
+  it('trägt Alarm in Wort und Zeichen, bisher in Wort und Kante, nicht nur in der Farbe (Prüfliste 6)', () => {
     renderMitProviders(<Fragezeile fragen={FRAGEN} aktiv={new Set()} onWahl={() => {}} />);
     const rm = screen.getByRole('button', { name: /Ohne Rückmeldung/ });
     expect(rm).toHaveAttribute('data-ton', 'alarm');
-    expect(rm.style.boxShadow).toMatch(/6px 0px inset/);
+    expect(stilBisher(rm, 'boxShadow')).toMatch(/inset 6px 0 0 0 /);
+    expect(stilNeu(rm, 'boxShadow')).not.toMatch(/6px/);
+    expect(rm.querySelector('[data-statt-kante="alarm"]')).not.toBeNull();
     expect(rm).toHaveAttribute('title', 'E2, 40 min');
   });
 });
@@ -97,8 +100,9 @@ describe('Fragezeile am Tablet (LLH-2544)', () => {
     const weitere = screen.getByRole('button', {
       name: 'Weitere Fragen: Da 14, Ablösung 0, Ausfall 2, Erwartet +1',
     });
-    // Alarm einer gesammelten Frage: Wort und Kante, nicht nur Farbe.
-    expect(weitere.style.boxShadow).toMatch(/6px 0px inset/);
+    // Alarm einer gesammelten Frage: Wort und Zeichen oder Kante, nicht nur Farbe.
+    expect(stilBisher(weitere, 'boxShadow')).toMatch(/inset 6px 0 0 0 /);
+    expect(weitere.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('Ausfall');
     expect(weitere).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -159,16 +163,16 @@ describe('Fragezeile als eine Zeile, Ansicht „Personen“ am Handy (nj8658vv)'
     expect(onWahl).toHaveBeenCalledWith('da');
   });
 
-  it('nennt den Grund einer Sperre sichtbar, Alarm trägt Kante und Wort', () => {
+  it('nennt den Grund einer Sperre sichtbar, Alarm trägt Zeichen und Wort', () => {
     zeige();
     const gesperrt = screen.getByRole('button', { name: /erwartet/ });
     expect(gesperrt).toBeDisabled();
     expect(screen.getByText('Nachforderungen nicht freigegeben')).not.toHaveStyle({
       position: 'absolute',
     });
-    expect(screen.getByRole('button', { name: /ohne Rückmeldung/ }).style.boxShadow).toMatch(
-      /6px 0px.*inset/,
-    );
+    const alarm = screen.getByRole('button', { name: /ohne Rückmeldung/ });
+    expect(stilNeu(alarm, 'boxShadow')).not.toMatch(/6px/);
+    expect(alarm.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: /Ausfall/ })).toBeDisabled();
   });
 });

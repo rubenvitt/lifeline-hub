@@ -29,6 +29,7 @@ import { planungEntfallenText, planungWarnungText } from './planungWarnung';
 import { lautPlanText } from './lautPlan';
 import { planAbweichungText, schichtlaengeText, schichtlaengeZeile } from './taktgeber';
 import { Status } from '../components/instrument/Status';
+import { kartenkante } from '../theme/randkante';
 
 const { Text } = Typography;
 
@@ -318,7 +319,7 @@ export default function AbloesungKarte({
         marginBottom: token.marginXS,
         background: grund,
         border: `1px solid ${rollen.linie}`,
-        borderInlineStart: `3px solid ${kante}`,
+        borderInlineStart: kartenkante(kante),
         // Wie `kommunikation/KommKarte.tsx` (LFH-896): Linien innen, kein Ring, die Kante bleibt.
         boxShadow: hervorgehoben
           ? `inset 0 2px 0 ${rollen.bedien}, inset 0 -2px 0 ${rollen.bedien}`

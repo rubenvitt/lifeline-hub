@@ -107,6 +107,8 @@ import { Status } from '../components/instrument/Status';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
 import { vorgemerktText } from '../offline/vorgemerktText';
+import { kartenkante, stattKante } from '../theme/randkante';
+import { drangVon } from '../components/instrument/Kennzahl';
 
 /** So viele Buchungen stehen unter „Letzte Buchungen“; ältere führt ein Link zur Karte (D6). */
 const LETZTE = 10;
@@ -628,20 +630,28 @@ export default function AusgabeAnsicht() {
               paddingInline: `calc(${token.padding}px + var(--lfh-seiten-polsterung, 0px))`,
               background: rollen.paneel,
               borderBlockEnd: `1px solid ${rollen.linie}`,
-              borderInlineStart: `3px solid ${stufe === 'offen' ? rollen.linie : ausgegebenFarbe}`,
+              borderInlineStart: kartenkante(stufe === 'offen' ? rollen.linie : ausgegebenFarbe),
               boxShadow: token.boxShadowTertiary,
             }}
           >
             {(
               [
-                ['Bedarf', zf.bedarf.gesamt, rollen.text],
-                ['ausgegeben', zf.ausgegeben.gesamt, rollen.text],
-                ['fehlt', zf.fehlmenge.gesamt, zahlFarbe(rollen, FEHLT_TON[stufe], 'daten')],
+                ['Bedarf', zf.bedarf.gesamt, rollen.text, null],
+                ['ausgegeben', zf.ausgegeben.gesamt, rollen.text, null],
+                [
+                  'fehlt',
+                  zf.fehlmenge.gesamt,
+                  zahlFarbe(rollen, FEHLT_TON[stufe], 'daten'),
+                  drangVon(FEHLT_TON[stufe]),
+                ],
               ] as const
-            ).map(([titel, wert, farbe]) => (
+            ).map(([titel, wert, farbe, drang]) => (
               <div key={titel} data-lfh="kurzzeile-zahl" style={{ minWidth: 0 }}>
                 <Augenbraue style={{ ...einzeilig, display: 'block' }}>{titel}</Augenbraue>
-                <div style={{ ...einzeilig, ...monoStil(15, 500), color: farbe }}>
+                <div
+                  {...stattKante(drang)}
+                  style={{ ...einzeilig, ...monoStil(15, 500), color: farbe }}
+                >
                   {wert}
                   <span style={{ ...schriftStil('meta'), color: rollen.text2 }}> EP</span>
                 </div>
@@ -659,7 +669,7 @@ export default function AusgabeAnsicht() {
             minWidth: 0,
             background: rollen.paneel,
             border: `1px solid ${rollen.linie}`,
-            borderInlineStart: `3px solid ${stufe === 'offen' ? rollen.linie : ausgegebenFarbe}`,
+            borderInlineStart: kartenkante(stufe === 'offen' ? rollen.linie : ausgegebenFarbe),
           }}
         >
           <Flex
