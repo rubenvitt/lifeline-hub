@@ -334,11 +334,7 @@ describe('RegiePage: Drehbuch und Stellen (LLH-2716)', () => {
         }),
       ),
     ];
-    setup(
-      uebung({ exercise: { id: 1, state: 'beendet', exercise_time_ms: 0 } }),
-      true,
-      ...handler,
-    );
+    setup(uebung({ exercise: { id: 1, state: 'beendet', exercise_time_ms: 0 } }), true, ...handler);
     expect((await screen.findAllByText(kopf.title)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('radiogroup', { name: /gespielt oder besetzt/ })).toBeNull();
   });
