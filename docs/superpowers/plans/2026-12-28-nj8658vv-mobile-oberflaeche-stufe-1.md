@@ -77,9 +77,9 @@ interface FilterBereichProps {
   className?: string; style?: CSSProperties;
 }
 ```
-- [ ] **Step 1:** Tests: ohne Handy-Rahmen stehen `suche` und `children` im selben Behälter wie bisher; am Handy stehen Suche und `FilterKnopf` („Filter“ bzw. „Filter (n)“) in einer Zeile, `children` erst nach dem Druck; jede gesetzte Wahl steht als Text mit Taste „… aufheben“; Drehen behält Fokus und Text der Suche.
-- [ ] **Step 2:** Umsetzen; `Datensicht` nutzt es für Suche, Sortieren und Kartenfilter. Wo die Seite `wahlenVerborgen` steuert (Betroffene, Fahrzeuge), bleibt es bei deren einer Taste: nie zwei „Filter“.
-- [ ] **Step 3:** Lauf grün (`Datensicht.test.tsx`, `datensicht-schmal`, `betroffene-*`), Commit.
+- [x] **Step 1:** Tests: ohne Handy-Rahmen stehen `suche` und `children` im selben Behälter wie bisher; am Handy stehen Suche und `FilterKnopf` („Filter“ bzw. „Filter (n)“) in einer Zeile, `children` erst nach dem Druck; jede gesetzte Wahl steht als Text mit Taste „… aufheben“; Drehen behält Fokus und Text der Suche.
+- [x] **Step 2:** Umsetzen; `Datensicht` nutzt es für Suche, Sortieren und Kartenfilter. Wo die Seite `wahlenVerborgen` steuert (Betroffene, Fahrzeuge), bleibt es bei deren einer Taste: nie zwei „Filter“.
+- [x] **Step 3:** Lauf grün (`Datensicht.test.tsx`, `datensicht-schmal`, `betroffene-*`), Commit.
 
 ### Task 5: Seiten mit eigener Filterleiste
 

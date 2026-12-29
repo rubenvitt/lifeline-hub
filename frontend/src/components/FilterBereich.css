@@ -1,0 +1,68 @@
+/* Filterleiste am Handy im neuen Rahmen (`FilterBereich.tsx`): Suche und „Filter“ in einer Zeile, darunter
+   offen die Wahlen und, was gesetzt ist. Der Behälter trägt den Stil der Seite, deshalb `!important`. */
+.lfh-filterbereich {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+}
+
+/* Das Suchfeld ist das einzige Kind ohne eigene Klasse. Es wird nicht umhüllt, sonst verlöre es beim Wechsel
+   des Rahmens Text und Fokus. */
+.lfh-filterbereich > :not([class*='lfh-filterbereich__']) {
+  flex: 1 1 8em !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 26em !important;
+}
+
+.lfh-filterbereich__fest {
+  display: contents;
+}
+
+.lfh-filterbereich__knopf {
+  flex: none;
+}
+
+.lfh-filterbereich__wahlen {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: inherit;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Umschalter brauchen die Breite, eine Taste nur ihr Wort. */
+.lfh-filterbereich__wahlen > :not(.ant-select, .ant-btn) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.lfh-filterbereich__wahlen > .ant-btn {
+  justify-self: start;
+}
+
+.lfh-filterbereich__gesetzt {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.lfh-filterbereich__wahl {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.lfh-filterbereich__wahl > button {
+  flex: none;
+}
+
+/* Eine Texttaste beginnt in ihrer Zeile dort, wo der Text der Wahlen beginnt. */
+.lfh-filterbereich__gesetzt > button {
+  padding-inline: 0;
+}

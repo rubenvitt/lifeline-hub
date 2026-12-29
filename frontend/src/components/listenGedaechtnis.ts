@@ -64,6 +64,8 @@ export interface ListenGedaechtnis<K extends string = string> {
    * (`spaltenAusVoreinstellung`), nicht „alle Spalten an“ (LLH-1096).
    */
   readonly spaltenStart: SpaltenWahl | null;
+  /** Die Sortierung der Seite ohne Wahl; eine andere nennt die Liste am Handy als gesetzt. */
+  readonly vorgabe?: ListenSortierung<K>;
   melde: (zustand: ListenZustand<K>) => void;
   meldeSpalten: (wahl: SpaltenWahl) => void;
 }
@@ -92,7 +94,7 @@ const LISTE_PRAEFIX = 'lfh:liste:';
 const BESITZER = `${LISTE_PRAEFIX}@besitzer`;
 const SPALTEN_PRAEFIX = 'lfh:spalten:';
 
-function gleicheSortierung(a: ListenSortierung, b: ListenSortierung): boolean {
+export function gleicheSortierung(a: ListenSortierung, b: ListenSortierung): boolean {
   if (a === null || b === null) return a === b;
   return a.spalte === b.spalte && a.richtung === b.richtung;
 }
@@ -339,6 +341,9 @@ export function useListenGedaechtnis<K extends string = string>(
       get spaltenStart() {
         return aktuelleSpalten.current;
       },
+      get vorgabe() {
+        return vorgabeRef.current;
+      },
       melde,
       meldeSpalten,
     }),
@@ -367,6 +372,9 @@ export function mitSpaltenJeKontext<K extends string>(
     },
     get spaltenStart() {
       return wahl;
+    },
+    get vorgabe() {
+      return gedaechtnis.vorgabe;
     },
     melde: gedaechtnis.melde,
     meldeSpalten: (neu) => {

@@ -101,6 +101,7 @@ import { besatzungsUrteil } from '../theme/statusFarben';
 import { menueSpaltenBreite } from '../components/menueSpalte';
 import { useDichte } from '../theme/ThemeModeProvider';
 import { useViewport } from '../components/useViewport';
+import { GesetzteWahlen } from '../components/FilterBereich';
 import FilterKnopf from '../components/FilterKnopf';
 import DemoMarke from '../components/DemoMarke';
 import FahrzeugeDisponierenModal from '../kraefte/FahrzeugeDisponierenModal';
@@ -622,6 +623,9 @@ function FahrzeugeInhalt() {
   // Am Handschirm hinter „Filter (n)“ (LLH-1786); der Zustand offen/zu ist flüchtig.
   const [filterOffen, setFilterOffen] = useState(false);
   const [listenFilterZahl, setListenFilterZahl] = useState(0);
+  /** Im neuen Rahmen auch quer: Drehen behält die offenen Wahlen, und es bleibt bei einer Taste. */
+  const hasFilterKnopf = istSchmal || handy !== null;
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
   /** Ein Wechsel hängt die Liste samt offener Angabe aus: mit Änderung erst die Rückfrage. */
   const nachRueckfrage = useWechselNachRueckfrage();
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück, ein anderer Einsatz
@@ -1523,8 +1527,9 @@ function FahrzeugeInhalt() {
           {/* Der Umschalter steht auch ohne Schreibrecht: lesen kann jeder beide Ansichten. Am
               Handschirm hinter „Filter (n)“ (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig`
               D5), samt Sortierung und Status der Liste. */}
-          {istSchmal ? (
+          {hasFilterKnopf ? (
             <FilterKnopf
+              ref={filterKnopfRef}
               offen={filterOffen}
               onWechsel={setFilterOffen}
               zahl={Number(ansicht !== 'liste') + (ansicht === 'liste' ? listenFilterZahl : 0)}
@@ -1611,10 +1616,21 @@ function FahrzeugeInhalt() {
             />
           )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Fahrzeug" />
-          {istSchmal && filterOffen && (
+          {hasFilterKnopf && filterOffen && (
             <div id={FILTERFLAECHE_ID} style={{ marginBlockEnd: token.marginSM }}>
               {ansichtWahl}
             </div>
+          )}
+          {handy !== null && ansicht === 'tableau' && (
+            <GesetzteWahlen
+              gesetzt={[
+                {
+                  text: `Ansicht: ${ANSICHT_OPTIONEN.find((o) => o.wert === ansicht)!.label}`,
+                  onAufheben: () => setzeAnsicht('liste'),
+                },
+              ]}
+              knopfRef={filterKnopfRef}
+            />
           )}
           {leerGeladen && ansicht === 'tableau' ? (
             // Das leere Tableau zeigt dieselbe Startfläche wie die Liste (LLH-2640).
@@ -1647,7 +1663,8 @@ function FahrzeugeInhalt() {
             />
           ) : (
             <Datensicht
-              wahlenVerborgen={istSchmal && !filterOffen}
+              wahlenVerborgen={hasFilterKnopf && !filterOffen}
+              filterKnopfRef={filterKnopfRef}
               onFilterZahl={setListenFilterZahl}
               bezeichnung="Fahrzeuge im Einsatz"
               spalten={spalten}

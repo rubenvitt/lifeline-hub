@@ -1,10 +1,12 @@
 import { modulName } from '../einsatz/modulRegistry';
+import { Fragment } from 'react';
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite } from '../test/viewport';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { AdresseSteht } from '../test/adresseSteht';
@@ -158,7 +160,9 @@ function render(
   einsatzObj: typeof einsatzAktiv,
   personen: unknown[],
   route = '/einsaetze/1/personen',
+  optionen: { isHandyRahmen?: boolean } = {},
 ) {
+  const Rahmen = optionen.isHandyRahmen ? HandyRahmen : Fragment;
   server.use(
     meHandler(nutzer),
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzObj)),
@@ -168,7 +172,14 @@ function render(
   );
   return renderMitProviders(
     <Routes>
-      <Route path="/einsaetze/:id/personen" element={<PersonenPage />} />
+      <Route
+        path="/einsaetze/:id/personen"
+        element={
+          <Rahmen>
+            <PersonenPage />
+          </Rahmen>
+        }
+      />
       <Route path="/einsaetze/:id/personen/:personId" element={<PersonenDetailPage />} />
       <Route path="/einsaetze/:id/personen/druck" element={<DruckZiel />} />
     </Routes>,
@@ -2354,6 +2365,52 @@ describe('PersonenPage — Filter am Handschirm (LLH-1786)', () => {
     // Die Wahl wirkt sofort, der Knopf zählt sie.
     expect(await screen.findByText(/^Entlassen/)).toBeInTheDocument();
     expect(within(kopf).getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument();
+  });
+
+  it.each([390, 844])(
+    'Handy im neuen Rahmen, %i px: eine Taste „Filter“, Gesetztes steht als Text da',
+    async (breite) => {
+      setzeViewportBreite(breite);
+      render(
+        einsatzAktiv,
+        [person, { ...entlassen, versorgung: null, aktuelle_verbleib_art: null }],
+        '/einsaetze/1/personen?filter=betroffen&luecken=1&sort=reg:auf',
+        { isHandyRahmen: true },
+      );
+      await screen.findByText(/^Entlassen/);
+      const gesetzt = () => screen.getByRole('group', { name: 'Gesetzte Filter' });
+      expect(gesetzt()).toHaveTextContent('Status: Betroffen');
+      expect(gesetzt()).toHaveTextContent('Nur Lücken');
+      const zahl = within(gesetzt()).getAllByRole('button', { name: /.+ aufheben$/ });
+      // Mit „Alle aufheben“ eine Taste mehr als Texte.
+      expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName(
+        `Filter (${zahl.length - 1})`,
+      );
+      expect(screen.queryByRole('tablist', { name: 'Personen nach Status filtern' })).toBeNull();
+      expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
+      expect(screen.getByRole('searchbox')).toBeVisible();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Alle aufheben' }));
+      expect(await screen.findByText('Mustermann, Max')).toBeVisible();
+      expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+      const knopf = screen.getByRole('button', { name: 'Filter' });
+      expect(knopf).toHaveFocus();
+      await userEvent.click(knopf);
+      expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeVisible();
+      expect(screen.getByRole('tablist', { name: 'Personen nach Status filtern' })).toBeVisible();
+    },
+  );
+
+  it('Handy im neuen Rahmen: Raster, Karte und Anmeldung nennen die Wahl ebenso', async () => {
+    setzeViewportBreite(390);
+    render(einsatzAktiv, [person], '/einsaetze/1/personen?ansicht=anmeldung', {
+      isHandyRahmen: true,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Ansicht: Anmeldung aufheben' }),
+    );
+    expect(await screen.findByText('Mustermann, Max')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus();
   });
 
   it('ab md ohne Knopf, Ansicht im Kopf und Status über der Liste', async () => {

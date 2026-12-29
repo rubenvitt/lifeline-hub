@@ -2559,6 +2559,25 @@ describe('FahrzeugePage — FMS-Tableau', () => {
     expect(within(kopf).getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument();
   });
 
+  it('am Handy im neuen Rahmen quer dieselbe eine Taste, das Tableau steht als Text da', async () => {
+    setzeViewportBreite(844);
+    render(einsatz(), [], ef, [], [], {
+      isHandyRahmen: true,
+      route: '/einsaetze/7/fahrzeuge?ansicht=tableau',
+    });
+    await screen.findByRole('region', { name: 'FMS-Tableau' });
+    expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName('Filter (1)');
+    expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ansicht: FMS-Tableau aufheben' }));
+    expect(await screen.findByRole('searchbox')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus();
+    // Der Spaltenschalter der Tabelle steht hinter derselben Taste.
+    expect(screen.queryByRole('button', { name: /Spalten/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Spalten/ })).toBeVisible();
+  });
+
   it('schaltet über die Segmentleiste zwischen Liste und Tableau', async () => {
     renderTableau(undefined, '/einsaetze/7/fahrzeuge');
     const ansicht = await screen.findByRole('radiogroup', { name: 'Ansicht' });

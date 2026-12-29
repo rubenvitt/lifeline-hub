@@ -1092,7 +1092,7 @@ export default function PersonenAnsicht() {
                       'bemerkung',
                     ]}
                     zeilenFehler={(p) => zeilen.grund(p.id)}
-                    werkzeuge={
+                    wahlen={
                       gruppenWahl.length > 1 ? (
                         <Select<Gruppierungsart>
                           aria-label="Gruppieren"
