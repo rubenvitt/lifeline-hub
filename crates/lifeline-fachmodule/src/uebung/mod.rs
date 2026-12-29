@@ -4,4 +4,5 @@
 
 pub use lifeline_einsatz::uebung::*;
 
+pub mod sprachmodell;
 pub mod takt;

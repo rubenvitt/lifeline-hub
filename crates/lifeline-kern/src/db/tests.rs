@@ -17012,6 +17012,44 @@ async fn migration_0492_zeichen_kopfmarke_zu_verband() {
     );
 }
 
+/// LLH-2723: Schalter „Sprachmodell formuliert“ je Übung, Vorgabe an.
+#[tokio::test]
+async fn migration_0505_uebung_sprachmodell() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 505;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let an: i64 = sqlx::query_scalar("SELECT sprachmodell FROM uebung WHERE id = ?")
+        .bind(u)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        an, 1,
+        "bestehende Übungen formulieren mit Sprachmodell, wenn eingerichtet"
+    );
+    sqlx::query("UPDATE uebung SET sprachmodell = 2")
+        .execute(&pool)
+        .await
+        .expect_err("Sprachmodell ist ein Schalter");
+    sqlx::query("UPDATE uebung SET sprachmodell = 0")
+        .execute(&pool)
+        .await
+        .expect("aus");
+}
+
 /// LLH-2717: Regie. Bestehende Einlagen werden offen, Übungen ohne Selbstlauf; erledigt trägt
 /// Zeitpunkt und Übungszeit, nur eingespielt eine Meldung, und die Meldung zu löschen lässt die
 /// Einlage stehen.
@@ -17565,4 +17603,227 @@ async fn migration_0502_adapter_ausloeser() {
         .await
         .unwrap();
     assert_eq!(fk, 0);
+}
+
+// ── LLH-2724: Auswertung der Übung (0503) ────────────────────────────────────────────────
+
+/// Zeitstempel der Meldung (erster Wert gewinnt, still in der Spiegel-Übernahme), Verlauf der
+/// Übungsuhr (laufende Übungen ohne Verlauf = Näherung) und die Zuordnung der Regie.
+#[tokio::test]
+async fn migration_0503_uebung_auswertung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 503;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let alt: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung (einsatz_id, zustand, gestartet_at, laeuft_seit) \
+         VALUES (?, 'laeuft', '2026-12-29 10:00:00.000', '2026-12-29 10:00:00.000') RETURNING id",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let meldung = |status: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                        ereigniszeit, eingang_at, erfasst_von_id, status, erstellt_at) \
+                 VALUES (?, (SELECT COALESCE(MAX(lfd_nr), 0) + 1 FROM meldung), 'UHS 1', \
+                         'funk', 'Lage', '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?, ?, \
+                         '2026-12-29 10:00:00') RETURNING id",
+            )
+            .bind(e)
+            .bind(b)
+            .bind(status)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let vorher = meldung("gesichtet").await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    let zeiten = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (Option<String>, Option<String>)>(
+                "SELECT gesichtet_at, bearbeitung_at FROM meldung WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(zeiten(vorher).await, (None, None), "Bestand bleibt leer");
+    let verlauf: Option<String> = sqlx::query_scalar("SELECT uhr_verlauf FROM uebung WHERE id = ?")
+        .bind(alt)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(verlauf, None, "gestartete Übung ohne Verlauf: Näherung");
+    sqlx::query(
+        "UPDATE uebung SET zustand = 'beendet', laeuft_seit = NULL, beendet_at = datetime('now'), \
+         beendet_grund = 'manuell'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let neu: String =
+        sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING uhr_verlauf")
+            .bind(e)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(neu, "[]", "neue Übung beginnt mit leerem Verlauf");
+    sqlx::query("UPDATE uebung SET uhr_verlauf = '{}' WHERE id = ?")
+        .bind(alt)
+        .execute(&pool)
+        .await
+        .expect_err("Verlauf ist eine Liste");
+
+    // Neu angelegt: neu bleibt leer, gleich gesichtet bekommt die Anlagezeit.
+    let m = meldung("neu").await;
+    assert_eq!(zeiten(m).await, (None, None));
+    let gleich = meldung("gesichtet").await;
+    assert_eq!(
+        zeiten(gleich).await,
+        (Some("2026-12-29 10:00:00".into()), None)
+    );
+
+    // Wechsel: gesichtet, dann Bearbeiter; zurück auf neu und wieder weiter ändert nichts.
+    let setze = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(sql).bind(m).execute(&pool).await.unwrap();
+        }
+    };
+    setze("UPDATE meldung SET status = 'gesichtet' WHERE id = ?").await;
+    let (g1, bb) = zeiten(m).await;
+    assert!(g1.is_some() && bb.is_none(), "gesichtet gestempelt");
+    sqlx::query("UPDATE meldung SET gesichtet_at = '2026-12-29 10:05:00' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    setze("UPDATE meldung SET bearbeiter_id = (SELECT MIN(id) FROM benutzer) WHERE id = ?").await;
+    let (g2, b2) = zeiten(m).await;
+    assert_eq!(
+        g2.as_deref(),
+        Some("2026-12-29 10:05:00"),
+        "erster Wert gewinnt"
+    );
+    assert!(b2.is_some(), "erster Bearbeiter stempelt die Bearbeitung");
+    sqlx::query("UPDATE meldung SET bearbeitung_at = '2026-12-29 10:06:00' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    setze("UPDATE meldung SET status = 'neu', bearbeiter_id = NULL WHERE id = ?").await;
+    setze("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?").await;
+    assert_eq!(
+        zeiten(m).await,
+        (
+            Some("2026-12-29 10:05:00".into()),
+            Some("2026-12-29 10:06:00".into())
+        ),
+        "Zurücksetzen und erneutes Bearbeiten überschreibt nichts"
+    );
+
+    // In der Spiegel-Übernahme schweigen die Trigger.
+    let still = meldung("neu").await;
+    sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(still)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM spiegel_uebernahme")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        zeiten(still).await,
+        (None, None),
+        "Spiegel-Übernahme setzt nichts"
+    );
+
+    // Zuordnung der Regie: nie beide Verweise, nur bekannte Arten, Handsetzung ist ein Objekt.
+    let einlage: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung_einlage (uebung_id, nr, zeit_ms, weg, absender_name, wortlaut) \
+         VALUES (?, 1, 0, 'funk', 'Polizei', 'Brücke gesperrt') RETURNING id",
+    )
+    .bind(alt)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let etb: i64 = sqlx::query_scalar(
+        "INSERT INTO etb_eintrag (einsatz_id, lfd_nr, typ, inhalt, erfasser_id, ereigniszeit) \
+         VALUES (?, 1, 'meldung', 'Brücke gesperrt', ?, '2026-12-29 10:00:00') RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let zuordnen = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(sql)
+                .bind(m)
+                .bind(etb)
+                .bind(einlage)
+                .execute(&pool)
+                .await
+        }
+    };
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = ?, \
+         erfasst_zuordnung = 'regie' WHERE id = ?",
+    )
+    .await
+    .expect_err("Meldung oder ETB-Eintrag, nicht beides");
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = NULL + ?, \
+         erfasst_zuordnung = 'vielleicht' WHERE id = ?",
+    )
+    .await
+    .expect_err("Zuordnung nur regie oder keine");
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = NULL + ?, \
+         erfasst_zuordnung = 'regie', reaktion_regie = '{\"etb\":{\"met\":true}}' WHERE id = ?",
+    )
+    .await
+    .expect("Zuordnung der Regie");
+    sqlx::query("UPDATE uebung_einlage SET reaktion_regie = '[]' WHERE id = ?")
+        .bind(einlage)
+        .execute(&pool)
+        .await
+        .expect_err("Handsetzung ist ein Objekt");
+    sqlx::query("DELETE FROM meldung WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .expect("Meldung löschbar trotz Zuordnung");
+    let nach: (Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT erfasst_meldung_id, erfasst_zuordnung FROM uebung_einlage WHERE id = ?",
+    )
+    .bind(einlage)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        nach,
+        (None, Some("regie".into())),
+        "Verweis fällt, Zuordnung bleibt"
+    );
 }

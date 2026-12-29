@@ -791,7 +791,7 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         const zeige = reiterWechsler(page, 'Angaben');
         const ziele: { name: string; ziel: Locator; reiter: EinheitReiter }[] = [];
         if (rolle === 'fuehrungspersonal') {
-          for (const { name, huelle } of kopfFelder(page)) {
+          for (const { name, huelle } of kopfFelder(page, { ohneNamen: true })) {
             ziele.push({ name, ziel: huelle, reiter: 'Angaben' });
           }
           for (const knopf of ['Einheit auflösen', 'Einheit stornieren']) {
@@ -806,10 +806,11 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
           }
         }
         for (const { name, ziel, reiter } of gesperrt.ziele) ziele.push({ name, ziel, reiter });
-        // Beobachter: nur der Funkrufname. Führungspersonal: 12 Angaben, „Einheit auflösen“,
-        // „Einheit stornieren“ (LLH-1881) und sieben Zuordnungsziele (Material: „Ausgeben“ und ⋮,
-        // LLH-1924); „Person zuordnen …“ zählt als gesperrtes Ziel extra.
-        expect(ziele).toHaveLength(rolle === 'beobachter' ? 1 : 21);
+        // Beobachter: nur der Funkrufname. Führungspersonal: 11 Angaben (ohne Namen der Besatzung
+        // kein Einheitsführer, LLH-2694), „Einheit auflösen“, „Einheit stornieren“ (LLH-1881) und
+        // sechs Zuordnungsziele (Material: „Ausgeben“ und ⋮, LLH-1924; kein Menü der Person);
+        // „Person zuordnen …“ zählt als gesperrtes Ziel extra.
+        expect(ziele).toHaveLength(rolle === 'beobachter' ? 1 : 19);
 
         let kleinsteZeile = Infinity;
         for (const { name, zeile, reiter } of gesperrt.zeilen) {

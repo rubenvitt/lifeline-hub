@@ -1,5 +1,15 @@
 import { apiGet, apiSend } from './client';
-import type { EinlageAusgabe, UebungAnzeige, UebungEinlagen, Zuordnung } from './types';
+import type {
+  EinlageAusgabe,
+  ErfasstZuordnung,
+  Reaktion,
+  ReaktionSetzen,
+  UebungAnzeige,
+  UebungAuswertung,
+  UebungEinlagen,
+  UebungEintrag,
+  Zuordnung,
+} from './types';
 
 /**
  * Übung und Übungsuhr steuern (LLH-2715, ADR-0205): nur mit „Übung leiten“ und nur in Übungen.
@@ -75,4 +85,49 @@ export function setzeAusgabe(
 
 export function setzeSelbstlauf(einsatzId: number, an: boolean): Promise<UebungEinlagen> {
   return apiSend<UebungEinlagen>(path(einsatzId, '/self-run'), 'PUT', { self_run: an });
+}
+
+/**
+ * Auswertung (LLH-2724): Übungen des Einsatzes und je Übung, was mit jeder Einlage geschah. Lesbar
+ * auch nach dem Ende und dem Abschluss, nur mit „Übung leiten“; Zuordnen und Setzen nur im aktiven
+ * Übungseinsatz an dieser Instanz. Jede Änderung antwortet mit der ganzen Auswertung.
+ */
+const auswertungPfad = (einsatzId: number, uebungId: number, rest = '') =>
+  `/api/incidents/${einsatzId}/exercises/${uebungId}/evaluation${rest}`;
+
+export function ladeUebungen(einsatzId: number): Promise<UebungEintrag[]> {
+  return apiGet<UebungEintrag[]>(`/api/incidents/${einsatzId}/exercises`);
+}
+
+export function ladeAuswertung(einsatzId: number, uebungId: number): Promise<UebungAuswertung> {
+  return apiGet<UebungAuswertung>(auswertungPfad(einsatzId, uebungId));
+}
+
+/** „Erfasst“ einer vorgelesenen Einlage; ein leeres Objekt kehrt zum Vorschlag zurück. */
+export function setzeErfasst(
+  einsatzId: number,
+  uebungId: number,
+  nr: number,
+  zuordnung: ErfasstZuordnung,
+): Promise<UebungAuswertung> {
+  return apiSend<UebungAuswertung>(
+    auswertungPfad(einsatzId, uebungId, `/injects/${nr}/captured`),
+    'PUT',
+    zuordnung,
+  );
+}
+
+/** Reaktion von Hand; ohne `met` gilt wieder die Regel. */
+export function setzeReaktion(
+  einsatzId: number,
+  uebungId: number,
+  nr: number,
+  art: Reaktion,
+  setzen: ReaktionSetzen,
+): Promise<UebungAuswertung> {
+  return apiSend<UebungAuswertung>(
+    auswertungPfad(einsatzId, uebungId, `/injects/${nr}/reactions/${art}`),
+    'PUT',
+    setzen,
+  );
 }

@@ -327,6 +327,11 @@ mod tests {
             1,
             "Disponieren einer Stamm-Person sucht ihre Zeile auch beendet, um sie wieder aufzunehmen",
         ),
+        (
+            "crates/lifeline-einsatz/src/routen_support.rs",
+            3,
+            "Wiederholung einer Anlage mit derselben `client_id` findet die erste Zeile auch beendet: wurde die Kraft inzwischen entlassen, legt der zweite Druck sie nicht neu an (LLH-2695)",
+        ),
     ];
 
     /// Wächter (design.md D6): Jede SQL-Zeichenkette im Produktivcode, die eine der vier

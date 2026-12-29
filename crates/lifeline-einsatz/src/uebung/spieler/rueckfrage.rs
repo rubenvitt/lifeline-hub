@@ -59,6 +59,10 @@ pub enum FaktThema {
 pub struct Fakt {
     pub thema: FaktThema,
     pub text: String,
+    /// Werte im Text, die nie ins Sprachmodell gehen (LLH-2723): Freitext der Übenden wie die Art
+    /// einer Nachforderung.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub geschuetzt: Vec<String>,
 }
 
 impl Fakt {
@@ -66,7 +70,14 @@ impl Fakt {
         Self {
             thema,
             text: text.into(),
+            geschuetzt: Vec::new(),
         }
+    }
+
+    /// Mit einem Wert, der nur als Platzhalter ins Sprachmodell geht.
+    pub fn geschuetzt(mut self, wert: impl Into<String>) -> Self {
+        self.geschuetzt.push(wert.into());
+        self
     }
 }
 
@@ -262,26 +273,50 @@ pub fn gefragte<'a>(fakten: &'a [Fakt], themen: &[FaktThema]) -> Vec<&'a Fakt> {
 
 /// Der Wortlaut der Antwort auf die Frage Nr. `nr` zu den Themen aus dem Faktenblatt.
 pub fn antwort_zu(blatt: &Faktenblatt, nr: i64, themen: &[FaktThema]) -> String {
+    antwort_formuliert(blatt, nr, themen).text
+}
+
+/// Wie [`antwort_zu`], dazu der Wortlaut für das Sprachmodell (LLH-2723): Den Anfang
+/// „{Stelle}: Zu Ihrer Anfrage Nr. N: “ setzt immer der Rahmen, formuliert werden nur die Fakten.
+/// „Keine Angaben“ bleibt fest.
+pub fn antwort_formuliert(
+    blatt: &Faktenblatt,
+    nr: i64,
+    themen: &[FaktThema],
+) -> super::wortlaut::Formuliert {
     let nr = nr.to_string();
-    let fakten: Vec<&str> = gefragte(&blatt.fakten, themen)
-        .into_iter()
-        .map(|f| f.text.as_str())
-        .collect();
-    let (anlass, fakten) = if fakten.is_empty() {
-        ("rueckfrage_ohne_angaben", String::new())
-    } else {
-        ("rueckfrage_antwort", fakten.join(". "))
-    };
-    super::text::formuliere(
-        anlass,
-        &[
-            ("stelle", &blatt.stelle),
+    let gefragt = gefragte(&blatt.fakten, themen);
+    let werte = |fakten: &str| {
+        [
+            ("stelle", blatt.stelle.as_str()),
             ("praefix", ANTWORT_PRAEFIX),
-            ("nr", &nr),
-            ("fakten", &fakten),
-        ],
-    )
-    .unwrap_or_default()
+            ("nr", nr.as_str()),
+            ("fakten", fakten),
+        ]
+        .map(|(k, v)| (k, v.to_string()))
+    };
+    if gefragt.is_empty() {
+        let w = werte("");
+        let w: Vec<(&str, &str)> = w.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        return super::text::formuliere("rueckfrage_ohne_angaben", &w)
+            .unwrap_or_default()
+            .into();
+    }
+    let fakten = gefragt
+        .iter()
+        .map(|f| f.text.as_str())
+        .collect::<Vec<_>>()
+        .join(". ");
+    let w = werte(&fakten);
+    let w: Vec<(&str, &str)> = w.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let text = super::text::formuliere("rueckfrage_antwort", &w).unwrap_or_default();
+    let anfang = format!("{}: {ANTWORT_PRAEFIX}{nr}: ", blatt.stelle);
+    let mut geschuetzt = vec![blatt.stelle.clone()];
+    geschuetzt.extend(gefragt.iter().flat_map(|f| f.geschuetzt.iter().cloned()));
+    let wortlaut = text
+        .strip_prefix(&anfang)
+        .and_then(|kern| super::wortlaut::Wortlaut::neu(&anfang, kern, geschuetzt));
+    super::wortlaut::Formuliert { text, wortlaut }
 }
 
 /// Der Wortlaut der Antwort auf die Frage Nr. `nr` mit dem Wortlaut `frage`.
@@ -322,6 +357,11 @@ impl Offen {
     /// Der Wortlaut der Antwort aus dem Faktenblatt jetzt.
     pub fn antwort(&self, blatt: &Faktenblatt) -> String {
         antwort_zu(blatt, self.nr, &self.themen)
+    }
+
+    /// Wie [`Self::antwort`], mit dem Wortlaut für das Sprachmodell.
+    pub fn antwort_formuliert(&self, blatt: &Faktenblatt) -> super::wortlaut::Formuliert {
+        antwort_formuliert(blatt, self.nr, &self.themen)
     }
 }
 
