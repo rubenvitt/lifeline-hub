@@ -1192,7 +1192,8 @@ function MaterialInhalt() {
               (`frontend/AGENTS.md`, „Nebenwege im Kopf“); Zustand der Adresse (LLH-1826). Am Handy
               hinter „Filter“ der Liste. */}
           {!isHandy && gruppierungWahl}
-          {isHandy && !kraefteGesperrt && !leerGeladen && (
+          {/* Auch bei leerer Liste: Käme oder ginge der Link mit den Daten, rückte der Kopf. */}
+          {isHandy && !kraefteGesperrt && (
             <Link to={kraefteuebersichtPfad(einsatzId)} style={verdichtungsLinkStil(token, 'meta')}>
               {modulName('kraefteuebersicht')}
             </Link>
