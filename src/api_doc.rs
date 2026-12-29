@@ -228,6 +228,8 @@ use utoipa::OpenApi;
         crate::routes::uebung::SprungZiel,
         crate::routes::uebung::InjectOutput,
         crate::routes::uebung::ExerciseSelfRun,
+        crate::routes::uebung::ExerciseLanguageModel,
+        crate::uebung::besetzung::WortlautZaehler,
         crate::uebung::einlage::EinlageZustand,
         crate::uebung::einlage::EinlageAusgabe,
         crate::uebung::einlage::UebungEinlage,

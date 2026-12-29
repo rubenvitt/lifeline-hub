@@ -12,6 +12,7 @@ use axum::http::{Method, StatusCode};
 use serde_json::{Map, Value};
 
 use super::rueckfrage::Faktenblatt;
+use super::wortlaut::Wortlaut;
 use super::zufall::Zufall;
 use crate::uebung::drehbuch::Rollenart;
 
@@ -46,6 +47,9 @@ pub struct Handlung {
     pub pfad: String,
     pub rumpf: Option<Value>,
     pub anlass: String,
+    /// Das Feld des Rumpfs, das das Sprachmodell neu formulieren darf (LLH-2723); ohne bleibt
+    /// der Rumpf, wie er ist.
+    pub wortlaut: Option<Wortlaut>,
 }
 
 impl Handlung {
@@ -55,6 +59,7 @@ impl Handlung {
             pfad: pfad.into(),
             rumpf: None,
             anlass: anlass.into(),
+            wortlaut: None,
         }
     }
 
@@ -69,7 +74,14 @@ impl Handlung {
             pfad: pfad.into(),
             rumpf: Some(rumpf),
             anlass: anlass.into(),
+            wortlaut: None,
         }
+    }
+
+    /// Mit dem Wortlaut, den das Sprachmodell an seiner Stelle formulieren darf.
+    pub fn mit_wortlaut(mut self, wortlaut: Option<Wortlaut>) -> Self {
+        self.wortlaut = wortlaut;
+        self
     }
 }
 

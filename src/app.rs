@@ -673,6 +673,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/cast/{nr}/played",
             put(routes::uebung::gespielt_setzen),
         )
+        // LLH-2723: Schalter „Sprachmodell formuliert“ der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/language-model",
+            put(routes::uebung::sprachmodell_setzen),
+        )
         // LLH-2717: Regie, Einlagen einspielen, überspringen, Ausgabeweg und Selbstlauf.
         .route(
             "/api/incidents/{id}/exercise/injects",

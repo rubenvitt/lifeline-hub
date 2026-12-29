@@ -26,6 +26,7 @@ use serde_json::{json, Map, Value};
 use super::modell::{Ablaufmodell, Ergebnis, Handlung, Schritt, Stelle};
 use super::rueckfrage::{self, Fakt, FaktThema, Faktenblatt};
 use super::text;
+use super::wortlaut::Formuliert;
 use super::zufall::Zufall;
 use super::SCHRITT_MS;
 
@@ -274,6 +275,24 @@ fn meldung(stelle: &Stelle, z: &Zustand, art: &str, inhalt: String, jetzt: &str)
     })
 }
 
+/// Eine Meldung der Einheit mit dem Wortlaut, den das Sprachmodell formulieren darf (LLH-2723).
+fn melden(
+    stelle: &Stelle,
+    z: &Zustand,
+    art: &str,
+    inhalt: Formuliert,
+    jetzt: &str,
+    anlass: &str,
+) -> Handlung {
+    Handlung::senden(
+        Method::POST,
+        pfad(stelle, "/reports"),
+        meldung(stelle, z, art, inhalt.text, jetzt),
+        anlass,
+    )
+    .mit_wortlaut(inhalt.wortlaut)
+}
+
 impl Einheit {
     /// Status setzen, wenn das Gerät darf, der Katalog den Anker kennt und die Einheit ihn nicht
     /// schon trägt.
@@ -370,14 +389,16 @@ impl Einheit {
             .cloned()
             .collect();
         for a in faellig {
-            let inhalt = formuliere(
+            let inhalt = text::formuliert(
                 "einheit_lagemeldung",
                 &[("stelle", &name), ("lage", &lage_zu(z, &a.themen))],
             );
-            h.push(Handlung::senden(
-                Method::POST,
-                pfad(stelle, "/reports"),
-                meldung(stelle, z, "lagemeldung", inhalt, &schritt.jetzt),
+            h.push(melden(
+                stelle,
+                z,
+                "lagemeldung",
+                inhalt,
+                &schritt.jetzt,
                 "lagemeldung",
             ));
             h.push(vollzug(
@@ -545,16 +566,12 @@ impl Ablaufmodell for Einheit {
             }
             if z.anfahrt == 1 && ms >= anfahrt * MINUTE_MS {
                 h.extend(self.status(stelle, &z, |k| k.vorort, "status_vorort"));
-                h.push(Handlung::senden(
-                    Method::POST,
-                    pfad(stelle, "/reports"),
-                    meldung(
-                        stelle,
-                        &z,
-                        "rueckmeldung",
-                        formuliere("eingetroffen", &[("stelle", &name)]),
-                        &schritt.jetzt,
-                    ),
+                h.push(melden(
+                    stelle,
+                    &z,
+                    "rueckmeldung",
+                    text::formuliert("eingetroffen", &[("stelle", &name)]),
+                    &schritt.jetzt,
                     "eingetroffen",
                 ));
                 z.anfahrt = 2;
@@ -566,16 +583,18 @@ impl Ablaufmodell for Einheit {
 
         if z.rueckmeldung_ms.is_some_and(|r| r <= ms) {
             let inhalt = match z.laufender() {
-                Some(a) => formuliere(
+                Some(a) => text::formuliert(
                     "einheit_rueckmeldung_auftrag",
                     &[("stelle", &name), ("auftrag", &a.nr.to_string())],
                 ),
-                None => formuliere("einheit_rueckmeldung_bereit", &[("stelle", &name)]),
+                None => text::formuliert("einheit_rueckmeldung_bereit", &[("stelle", &name)]),
             };
-            h.push(Handlung::senden(
-                Method::POST,
-                pfad(stelle, "/reports"),
-                meldung(stelle, &z, "rueckmeldung", inhalt, &schritt.jetzt),
+            h.push(melden(
+                stelle,
+                &z,
+                "rueckmeldung",
+                inhalt,
+                &schritt.jetzt,
                 "rueckmeldung",
             ));
             z.rueckmeldung_ms = Some(naechste_rueckmeldung(&werte, zufall, ms));

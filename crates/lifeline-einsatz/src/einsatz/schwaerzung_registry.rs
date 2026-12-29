@@ -2337,6 +2337,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Regie (LLH-2717): Schalter und das Konto, unter dem sie Meldungen ablegt.
             retain("selbstlauf", G_KONFIG),
             retain("regie_konto_id", G_FK),
+            // Schalter „Sprachmodell formuliert“ (LLH-2723).
+            retain("sprachmodell", G_KONFIG),
         ],
     },
     // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.

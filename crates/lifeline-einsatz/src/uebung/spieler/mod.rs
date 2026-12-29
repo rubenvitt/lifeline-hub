@@ -26,6 +26,7 @@ pub mod namen;
 pub mod rueckfrage;
 pub mod text;
 pub mod uhs;
+pub mod wortlaut;
 pub mod zufall;
 
 use axum::Router;
@@ -96,6 +97,9 @@ struct Lauf {
     /// Das Faktenblatt für die Regie (Sprechzettel), Satz für Satz.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fakten: Vec<String>,
+    /// Wie oft der Wortlaut vom Sprachmodell und wie oft vom Baustein kam (LLH-2723).
+    #[serde(default, skip_serializing_if = "wortlaut::Zaehler::ist_leer")]
+    wortlaut: wortlaut::Zaehler,
 }
 
 /// Eine abgewiesene Handlung (Status nicht 2xx): Übungszeit, Anfrage, Antwort, Anlass.
@@ -125,6 +129,8 @@ pub struct TaktBericht {
     pub handlungen: Vec<Ausgefuehrt>,
     /// ETB-Einträge der Rollen, die ein echtes Gerät übernommen hat ([`uebernahmen`]).
     pub uebernommen: Vec<i64>,
+    /// Ein Ruf ans Sprachmodell scheiterte (LLH-2723): der Aufrufer pausiert das Modell der Org.
+    pub wortlaut_gescheitert: bool,
 }
 
 /// Eine Stelle während eines Takts: ihre Zeile, ihr Modell und ihr Lauf bis zum Schreiben.
@@ -157,21 +163,31 @@ struct RolleZeile {
     stelle_name: Option<String>,
 }
 
-/// Ein Takt der gespielten Stellen einer Übung, mit den Ablaufmodellen dieses Stands. Liefert die
-/// ETB-Einträge der Übernahmen durch ein echtes Gerät, damit der Aufrufer sie live zustellt.
+/// Ein Takt der gespielten Stellen einer Übung, mit den Ablaufmodellen dieses Stands und, wenn
+/// gegeben und der Schalter der Übung an ist, dem Sprachmodell der Org (LLH-2723). Der Bericht
+/// nennt die ETB-Einträge der Übernahmen durch ein echtes Gerät, damit der Aufrufer sie live
+/// zustellt, und ob ein Ruf ans Modell scheiterte.
 pub async fn takt(
     pool: &SqlitePool,
     router: &Router,
     uebung_id: i64,
     jetzt: DateTime<Utc>,
-) -> Result<Vec<i64>, AppError> {
-    takt_mit(pool, router, uebung_id, jetzt, &modell::Standardmodelle)
-        .await
-        .map(|b| b.uebernommen)
+    wahl: Option<wortlaut::Wahl<'_>>,
+) -> Result<TaktBericht, AppError> {
+    takt_mit_wortlaut(
+        pool,
+        router,
+        uebung_id,
+        jetzt,
+        &modell::Standardmodelle,
+        wahl,
+    )
+    .await
 }
 
-/// Ein Takt mit gegebenen Modellen (Tests: Probemodell). Läuft die Übung nicht, ist der Einsatz
-/// kein Übungseinsatz mehr, geführt woanders oder der Trainingsmodus aus, tut er nichts.
+/// Ein Takt mit gegebenen Modellen, ohne Sprachmodell (Tests: Probemodell). Läuft die Übung
+/// nicht, ist der Einsatz kein Übungseinsatz mehr, geführt woanders oder der Trainingsmodus aus,
+/// tut er nichts.
 pub async fn takt_mit(
     pool: &SqlitePool,
     router: &Router,
@@ -179,16 +195,31 @@ pub async fn takt_mit(
     jetzt: DateTime<Utc>,
     modelle: &dyn Modelle,
 ) -> Result<TaktBericht, AppError> {
+    takt_mit_wortlaut(pool, router, uebung_id, jetzt, modelle, None).await
+}
+
+/// Wie [`takt_mit`], mit dem Sprachmodell, das den Wortlaut formulieren darf (LLH-2723). Ist der
+/// Schalter der Übung aus (`uebung.sprachmodell`), bleibt es bei den Bausteinen.
+pub async fn takt_mit_wortlaut(
+    pool: &SqlitePool,
+    router: &Router,
+    uebung_id: i64,
+    jetzt: DateTime<Utc>,
+    modelle: &dyn Modelle,
+    wahl: Option<wortlaut::Wahl<'_>>,
+) -> Result<TaktBericht, AppError> {
     let mut bericht = TaktBericht::default();
-    let kopf: Option<(i64, String, i64, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT einsatz_id, zustand, uebungszeit_ms, laeuft_seit, drehbuch FROM uebung WHERE id = ?",
+    let kopf: Option<(i64, String, i64, Option<String>, Option<String>, bool)> = sqlx::query_as(
+        "SELECT einsatz_id, zustand, uebungszeit_ms, laeuft_seit, drehbuch, sprachmodell = 1 \
+         FROM uebung WHERE id = ?",
     )
     .bind(uebung_id)
     .fetch_optional(pool)
     .await?;
-    let Some((einsatz_id, zustand, stand_ms, laeuft_seit, drehbuch)) = kopf else {
+    let Some((einsatz_id, zustand, stand_ms, laeuft_seit, drehbuch, sprachmodell)) = kopf else {
         return Ok(bericht);
     };
+    let mut wortlautlauf = wortlaut::Wortlautlauf::neu(wahl.filter(|_| sprachmodell));
     if zustand != super::UebungZustand::Laeuft.as_str() {
         return Ok(bericht);
     }
@@ -308,15 +339,25 @@ pub async fn takt_mit(
             &mut s.lauf,
             &mut s.zufall,
             schritt,
+            &mut wortlautlauf,
             &mut bericht,
         )
         .await;
-        rueckfragen_beantworten(router, s, ms, &jetzt_schritt, &mut bericht).await;
+        rueckfragen_beantworten(
+            router,
+            s,
+            ms,
+            &jetzt_schritt,
+            &mut wortlautlauf,
+            &mut bericht,
+        )
+        .await;
         s.zuletzt = Some(s.naechster);
         s.naechster += SCHRITT_MS;
         s.n += 1;
     }
 
+    bericht.wortlaut_gescheitert = wortlautlauf.gescheitert;
     for (i, mut s) in spieler.into_iter().enumerate() {
         let Some(lauf_ms) = s.zuletzt.or(s.r.lauf_ms.filter(|_| gehoert[i])) else {
             continue;
@@ -368,11 +409,22 @@ async fn schritt_spielen(
     lauf: &mut Lauf,
     zufall: &mut Zufall,
     schritt: Schritt,
+    wortlautlauf: &mut wortlaut::Wortlautlauf<'_>,
     bericht: &mut TaktBericht,
 ) {
     let ms = schritt.uebungszeit_ms;
     for h in modell.schritt(stelle, &mut lauf.modell, zufall, schritt) {
-        let ergebnis = akteur::ausfuehren(router, kopplung_id, &h).await;
+        // Das Sprachmodell formuliert nur den Wortlaut; das Ablaufmodell bekommt seine Handlung
+        // unverändert zurück (LLH-2723).
+        let gesendet = wortlaut::anwenden(
+            wortlautlauf,
+            stelle.art,
+            &stelle.rolle,
+            &h,
+            &mut lauf.wortlaut,
+        )
+        .await;
+        let ergebnis = akteur::ausfuehren(router, kopplung_id, &gesendet).await;
         if !ergebnis.status.is_success() {
             tracing::info!(
                 rolle = %stelle.rolle,
@@ -398,7 +450,7 @@ async fn schritt_spielen(
             rolle: stelle.rolle.clone(),
             uebungszeit_ms: ms,
             status: ergebnis.status.as_u16(),
-            handlung: h,
+            handlung: gesendet,
         });
     }
 }
@@ -544,6 +596,7 @@ async fn rueckfragen_beantworten(
     s: &mut Spieler<'_>,
     ms: i64,
     jetzt: &str,
+    wortlautlauf: &mut wortlaut::Wortlautlauf<'_>,
     bericht: &mut TaktBericht,
 ) {
     if !s.lauf.rueckfragen.offen.iter().any(|o| o.ab <= ms) {
@@ -556,6 +609,14 @@ async fn rueckfragen_beantworten(
     s.lauf.rueckfragen.offen = rest;
     for o in faellig {
         let h = antwort_handlung(&s.stelle, &blatt, &o, jetzt);
+        let h = wortlaut::anwenden(
+            wortlautlauf,
+            s.stelle.art,
+            &s.stelle.rolle,
+            &h,
+            &mut s.lauf.wortlaut,
+        )
+        .await;
         let ergebnis = akteur::ausfuehren(router, s.r.kopplung_id, &h).await;
         if !ergebnis.status.is_success() {
             tracing::info!(
@@ -608,11 +669,8 @@ fn antwort_handlung(
             crate::meldung::RICHTUNG_INTERN,
         )
     };
-    let inhalt: String = o
-        .antwort(blatt)
-        .chars()
-        .take(crate::etb::INHALT_MAX)
-        .collect();
+    let antwort = o.antwort_formuliert(blatt);
+    let inhalt: String = antwort.text.chars().take(crate::etb::INHALT_MAX).collect();
     Handlung::senden(
         axum::http::Method::POST,
         format!("/api/incidents/{}/reports", stelle.einsatz_id),
@@ -628,6 +686,7 @@ fn antwort_handlung(
         }),
         "rueckfrage_antwort",
     )
+    .mit_wortlaut(antwort.wortlaut)
 }
 
 /// Ob der Einsatz die Stellen spielen lässt: der Prüfpunkt des Trainingsmodus ohne Schreiben.

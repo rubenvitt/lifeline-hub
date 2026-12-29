@@ -13,6 +13,7 @@ use chrono::{DateTime, Utc};
 
 use crate::app_zustand::AppState;
 use crate::live::LiveEvent;
+use crate::uebung::sprachmodell::{OrgModell, Pausen};
 use crate::uebung::{check_uebungseinsatz, einlage, spieler};
 
 /// Abstand der Takte. Funkverkehr in Übungen ist auf die Minute getaktet; zwei Sekunden halten
@@ -25,10 +26,15 @@ pub fn start(state: AppState, router: axum::Router) -> tokio::task::JoinHandle<(
     tokio::spawn(async move {
         let mut takt = tokio::time::interval(TAKT);
         takt.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // Pausen des Sprachmodells je Org überdauern die Takte (LLH-2723).
+        let pausen = Pausen::default();
         loop {
             takt.tick().await;
-            crate::erinnerung::isoliert("Regie-Takt", tick_einmal(&state, &router, Utc::now()))
-                .await;
+            crate::erinnerung::isoliert(
+                "Regie-Takt",
+                tick_mit(&state, &router, Utc::now(), &pausen),
+            )
+            .await;
         }
     })
 }
@@ -36,6 +42,16 @@ pub fn start(state: AppState, router: axum::Router) -> tokio::task::JoinHandle<(
 /// Ein Takt für den Zeitpunkt `jetzt`; liefert die Zahl der eingespielten Einlagen. Fehler einer
 /// Übung halten die anderen nicht auf.
 pub async fn tick_einmal(state: &AppState, router: &axum::Router, jetzt: DateTime<Utc>) -> usize {
+    tick_mit(state, router, jetzt, &Pausen::default()).await
+}
+
+/// Wie [`tick_einmal`], mit den Pausen des Sprachmodells aus früheren Takten.
+pub async fn tick_mit(
+    state: &AppState,
+    router: &axum::Router,
+    jetzt: DateTime<Utc>,
+    pausen: &Pausen,
+) -> usize {
     let laufende = match state.pool.acquire().await {
         Ok(mut conn) => einlage::laufende(&mut conn).await,
         Err(e) => Err(e.into()),
@@ -54,24 +70,34 @@ pub async fn tick_einmal(state: &AppState, router: &axum::Router, jetzt: DateTim
             .await
             .unwrap_or(0);
         let wofuer = format!("Gespielte Stellen Übung {uebung_id}");
+        // Das Sprachmodell der Org formuliert den Wortlaut, wenn sie eins hat (LLH-2723).
+        let modell = OrgModell::neu(&state.pool, &state.adapter, pausen, einsatz_id);
+        let wahl = spieler::wortlaut::Wahl::neu(&modell);
         match crate::erinnerung::isoliert(
             &wofuer,
-            spieler::takt(&state.pool, router, uebung_id, jetzt),
+            spieler::takt(&state.pool, router, uebung_id, jetzt, Some(wahl)),
         )
         .await
         {
-            Some(Ok(uebernommen)) if !uebernommen.is_empty() => {
-                // Ein echtes Gerät hat eine gespielte Stelle übernommen: ETB live, Regie lädt
-                // ihre Stellen am Ereignis `einsatz` nach.
-                for etb_id in uebernommen {
-                    state.live.publiziere(einsatz_id, etb_id);
+            Some(Ok(bericht)) => {
+                if bericht.wortlaut_gescheitert {
+                    if let Some(org) = modell.org_id() {
+                        pausen.setzen(org);
+                    }
                 }
-                state
-                    .live
-                    .publiziere_einsatz(einsatz_id, LiveEvent::Einsatz);
+                if !bericht.uebernommen.is_empty() {
+                    // Ein echtes Gerät hat eine gespielte Stelle übernommen: ETB live, Regie
+                    // lädt ihre Stellen am Ereignis `einsatz` nach.
+                    for etb_id in bericht.uebernommen {
+                        state.live.publiziere(einsatz_id, etb_id);
+                    }
+                    state
+                        .live
+                        .publiziere_einsatz(einsatz_id, LiveEvent::Einsatz);
+                }
             }
             Some(Err(e)) => tracing::warn!("{wofuer}: {e}"),
-            _ => {}
+            None => {}
         }
     }
     anzahl

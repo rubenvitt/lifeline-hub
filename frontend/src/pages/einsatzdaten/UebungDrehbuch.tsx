@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Button } from 'antd';
+import { Button, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uebungszeit } from '../../anzeige/dauer';
 import {
@@ -7,6 +7,7 @@ import {
   ladeBesetzung,
   ladeDrehbuchAuswahl,
   setzeGespielt,
+  setzeSprachmodell,
 } from '../../api/drehbuch';
 import { listeEinheiten } from '../../api/einheiten';
 import { listeUhs } from '../../api/einsatzUhs';
@@ -307,6 +308,11 @@ export function UebungBesetzungAnzeige({
       setzeGespielt(einsatzId, nr, played),
     onSuccess: (neu) => qc.setQueryData(einsatzKeys.uebungBesetzung(einsatzId), neu),
   });
+  const sprachmodell = useMutation({
+    mutationFn: (an: boolean) => setzeSprachmodell(einsatzId, an),
+    onSuccess: (neu) => qc.setQueryData(einsatzKeys.uebungBesetzung(einsatzId), neu),
+  });
+  const schalterId = useId();
 
   const b = besetzung.data;
   if (!b?.script_title) return null;
@@ -316,6 +322,8 @@ export function UebungBesetzungAnzeige({
   const wahl = entwurf ?? istWahl;
   const luecke = entwurf ? fehlt(b.cast, entwurf) : null;
   const vorbereitet = uebung.state === 'vorbereitet';
+  // Ältere Server kennen den Schalter nicht (LLH-2723).
+  const mitSprachmodell = inRegie && b.language_model_available === true;
 
   return (
     <Stapel abstand="sm">
@@ -326,6 +334,21 @@ export function UebungBesetzungAnzeige({
           <span style={monoStil('monoKlein')}>{b.inject_count} Einlagen</span>
         </Stapel>
       )}
+      {mitSprachmodell && b.cast.length > 0 && (
+        <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+          <Switch
+            id={schalterId}
+            checked={b.language_model}
+            disabled={!darf || uebung.state === 'beendet' || sprachmodell.isPending}
+            loading={sprachmodell.isPending}
+            onChange={(an) => sprachmodell.mutate(an)}
+          />
+          <label htmlFor={schalterId}>
+            <Textstufe>Sprachmodell formuliert</Textstufe>
+          </label>
+        </Stapel>
+      )}
+      <SpeicherFehler fehler={sprachmodell.error} titel="Sprachmodell nicht umgeschaltet" />
       {b.cast.length > 0 && (
         <ZuordnungZeilen
           schmal={inRegie}
@@ -342,6 +365,7 @@ export function UebungBesetzungAnzeige({
                     <GespieltSchalter
                       rolle={rolle}
                       mitFakten={inRegie}
+                      mitWortlaut={mitSprachmodell}
                       onWechsel={(played) => umschalten.mutate({ nr: rolle.nr, played })}
                     />
                   );
@@ -389,10 +413,13 @@ const GESPIELT_OPTIONEN = [
 function GespieltSchalter({
   rolle,
   mitFakten,
+  mitWortlaut,
   onWechsel,
 }: {
   rolle: UebungRolle;
   mitFakten: boolean;
+  /** Wie der Wortlaut der Stelle entstand (LLH-2723), nur wenn die Org ein Sprachmodell hat. */
+  mitWortlaut: boolean;
   onWechsel: (played: boolean) => void;
 }) {
   // Ältere Server liefern kein Faktenblatt.
@@ -408,6 +435,14 @@ function GespieltSchalter({
         />
         {rolle.played && rolle.state && <Textstufe ton="gedaempft">{rolle.state}</Textstufe>}
       </Stapel>
+      {mitWortlaut && rolle.wording && (
+        <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+          <Textstufe ton="gedaempft">Wortlaut</Textstufe>
+          <span style={monoStil('monoKlein')}>
+            {rolle.wording.model} × Sprachmodell · {rolle.wording.template} × Textbaustein
+          </span>
+        </Stapel>
+      )}
       {mitFakten && rolle.played && fakten.length > 0 && (
         <Faktenblatt rolle={rolle.role} fakten={fakten} />
       )}

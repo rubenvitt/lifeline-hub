@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, crates/lifeline-einsatz/src/uebung/spieler/rueckfrage.rs, frontend/src/pages/einsatzdaten/UebungDrehbuch.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, crates/lifeline-einsatz/src/uebung/spieler/rueckfrage.rs, crates/lifeline-einsatz/src/uebung/spieler/wortlaut.rs, crates/lifeline-fachmodule/src/uebung/sprachmodell.rs, frontend/src/pages/einsatzdaten/UebungDrehbuch.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -224,6 +224,19 @@ Nachforderungen), antwortet die Stelle nur dazu, sonst mit ihrer ganzen Lage. Ei
 antwortet nicht. Was die Stelle gerade weiß, steht auf der Seite „Regie“ unter „Stellen“ bei der
 Rolle unter „Faktenblatt“; so kann die Regie auch am echten Funk antworten.
 
+### Den Wortlaut vom Sprachmodell formulieren lassen
+
+Hat die Organisation eine Anbindung „Sprachmodell“ (Kapitel [Anbindungen](anbindungen.md)),
+formuliert das Modell Meldungen und Antworten der gespielten Stellen, damit sie nicht immer
+gleich klingen. Was eine Stelle tut und welche Zahlen sie meldet, bestimmt weiter die App.
+
+1. Auf der Seite „Regie“ steht über den Stellen der Schalter „Sprachmodell formuliert“. Er ist
+   eingeschaltet, solange niemand ihn ausschaltet.
+2. Ausschalten, wenn die Stellen nur ihre festen Textbausteine nutzen sollen.
+
+Bei jeder Rolle steht unter „Wortlaut“, wie oft das Sprachmodell formuliert hat und wie oft der
+Textbaustein galt, etwa „12 × Sprachmodell · 3 × Textbaustein“.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
@@ -349,6 +362,17 @@ Ihre Meldungen gehen an die „Einsatzleitung“, Absender ist die UHS. Ihre Pat
 Marke „GESPIELT“ auch im Grundriss und im Wartebereich der UHS. Rate, Mix, Plätze und Dauer
 stehen im Drehbuch bei der Rolle; ohne Angabe gelten die Vorgaben. Mehr als 30 Patienten
 zugleich nimmt sie nicht auf und meldet „UHS voll, keine weitere Aufnahme möglich.“
+
+### Wann der Textbaustein gilt
+
+- Das Sprachmodell bekommt nur eine Vorlage: Namen, Kennungen und Arten stehen darin als
+  Platzhalter wie {A}. Es sieht weder Personen noch den Einsatz.
+- Seine Antwort gilt nur, wenn sie alle Platzhalter und dieselben Zahlen und Sichtungskategorien
+  in derselben Reihenfolge enthält, eine Zeile bleibt und nicht länger als 300 Zeichen ist. Sonst
+  geht der Textbaustein hinaus.
+- Die Übung wartet nie: Antwortet das Modell nicht binnen 4 Sekunden, gilt der Textbaustein, und
+  in diesem Takt fragt die App nicht mehr. Nach einem Fehler oder ohne Netz fragt sie zwei Minuten
+  lang gar nicht. Ohne Sprachmodell oder Netz läuft die Übung vollständig mit den Textbausteinen.
 
 ### Programmpunkte
 
