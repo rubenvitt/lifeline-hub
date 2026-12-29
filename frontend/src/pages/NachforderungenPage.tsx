@@ -151,6 +151,7 @@ export default function NachforderungenPage() {
    * ohne Wahl steht dort die erste offene Stufe mit Karten. Abgelehnt und ältere Eingetroffene
    * sind eingeklappt, bis jemand sie aufklappt.
    */
+  const [startStufe, setStartStufe] = useState<NachforderungStatus | null>(null);
   const [gewaehlteStufe, setGewaehlteStufe] = useState<NachforderungStatus | null>(null);
   const [abgelehntOffen, setAbgelehntOffen] = useState(false);
   const [zurueckgezogenOffen, setZurueckgezogenOffen] = useState(false);
@@ -775,10 +776,10 @@ export default function NachforderungenPage() {
   // letzte Karte weiterwandert (sonst spränge das Segment am Handy mit).
   const vorgabe = vorgabeStufe(board.spalten);
   useEffect(() => {
-    if (gewaehlteStufe == null && nfQuery.isSuccess) setGewaehlteStufe(vorgabe);
-  }, [gewaehlteStufe, nfQuery.isSuccess, vorgabe]);
+    if (startStufe == null && nfQuery.isSuccess) setStartStufe(vorgabe);
+  }, [startStufe, nfQuery.isSuccess, vorgabe]);
   const ansicht: BoardAnsicht = {
-    stufe: gewaehlteStufe ?? vorgabe,
+    stufe: gewaehlteStufe ?? startStufe ?? vorgabe,
     abgelehntOffen,
     zurueckgezogenOffen,
     aeltereOffen,
@@ -1132,7 +1133,8 @@ export default function NachforderungenPage() {
   const isBrettLeer = board.sortiert.length === 0 && board.geordnet.length === 0;
   const hasStufenWahl = isHandy && schmal && nfQuery.isSuccess && sicht === 'board' && !isBrettLeer;
   const gesetzt: GesetzteWahl[] = [];
-  if (hasStufenWahl && ansicht.stufe !== vorgabe)
+  // Die Startstufe hat niemand gesetzt, auch wenn ihre letzte Karte inzwischen weiter ist.
+  if (hasStufenWahl && ansicht.stufe !== vorgabe && ansicht.stufe !== startStufe)
     gesetzt.push({
       text: `Stufe: ${stufeWort(ansicht.stufe)}`,
       onAufheben: () => setGewaehlteStufe(vorgabe),

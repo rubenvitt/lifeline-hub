@@ -2436,6 +2436,18 @@ describe('NachforderungenPage am Handy im neuen Rahmen', () => {
     expect(screen.getByRole('heading', { name: /^Angefordert\s*1$/ })).toBeInTheDocument();
   });
 
+  it('nennt keine Stufe als gesetzt, wenn nur ihre letzte Karte weiterwandert', async () => {
+    listeNachforderungen.mockResolvedValue([nf({ status: 'unterwegs' })]);
+    renderPage(undefined, { isHandyRahmen: true });
+    await screen.findByRole('heading', { name: /^Unterwegs\s*1$/ });
+    listeNachforderungen.mockResolvedValue([nf({ status: 'eingetroffen', ist_offen: false })]);
+    await act(() => zuletztClient!.invalidateQueries({ queryKey: einsatzKeys.nachforderungen(1) }));
+    // Die Stufe bleibt stehen, sonst spränge das Brett unter dem Finger.
+    expect(await screen.findByRole('heading', { name: /^Unterwegs\s*0$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: FILTER })).toHaveAccessibleName('Filter');
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+  });
+
   it('nennt „überfällig“ als Text des Bausteins statt im Filterband', async () => {
     renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig', { isHandyRahmen: true });
     const aufheben = await screen.findByRole('button', { name: 'Nur überfällig aufheben' });
