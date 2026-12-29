@@ -34,10 +34,12 @@ wire_enum! {
 /// SQL-Bedingung „Benutzer `b` ist kein Gerätekonto“, für jede Liste und Auswahl von Personen
 /// (design.md D1). Erwartet den Alias `b` für `benutzer`.
 ///
-/// Auch das Konto eines Helfergeräts (`helfer_geraet.konto_id`, LLH-2444) ist ein Gerätekonto.
+/// Auch das Konto eines Helfergeräts (`helfer_geraet.konto_id`, LLH-2444) ist ein Gerätekonto,
+/// ebenso das Konto der Übungsregie (`uebung.regie_konto_id`, LLH-2717).
 pub const OHNE_GERAETEKONTEN: &str =
     "NOT EXISTS (SELECT 1 FROM geraet_kopplung gk WHERE gk.benutzer_id = b.id) \
-     AND NOT EXISTS (SELECT 1 FROM helfer_geraet hg WHERE hg.konto_id = b.id)";
+     AND NOT EXISTS (SELECT 1 FROM helfer_geraet hg WHERE hg.konto_id = b.id) \
+     AND NOT EXISTS (SELECT 1 FROM uebung ur WHERE ur.regie_konto_id = b.id)";
 
 /// Zustand einer Kopplung, aus Sicht der Einsatzleitung.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

@@ -906,6 +906,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     // Review-Einladung widerrufen (ohne), danach mit Schalter der Takt.
     lifeline_hub::helfer::review_zugang::start(&state).await;
     let spiegel_pool = state.pool.clone();
+    let regie_state = state.clone();
     let app = build_router_mit(
         state,
         RouterOptionen {
@@ -921,6 +922,8 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         },
     );
     lifeline_hub::instanz::spiegel::takt::start(spiegel_pool, app.clone());
+    // Regie der Übungen (LLH-2717): fällige digitale Einlagen und gespielte Stellen.
+    lifeline_hub::uebung::takt::start(regie_state, app.clone());
 
     let ergebnis = if config.tls {
         // rustls 0.23 wählt bei genau einem kompilierten Provider-Feature dessen Default

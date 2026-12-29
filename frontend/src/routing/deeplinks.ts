@@ -457,6 +457,19 @@ export function einsatzaktePfad(einsatzId: number): string {
 }
 
 /**
+ * Regie der Übung (LLH-2717): Unterroute der Einsatzdaten. Übungsuhr, Einlagen und Stellen für
+ * die, die die Übung leiten; die Rechte prüft der Server je Route.
+ */
+export function regiePfad(einsatzId: number): string {
+  return `${einsatzModulPfad(einsatzId, 'einsatzdaten')}/regie`;
+}
+
+/** Regieplan – Druckansicht (LLH-2717): alle Einlagen der Übung mit Kästchen zum Abhaken. */
+export function regieplanPfad(einsatzId: number): string {
+  return `${regiePfad(einsatzId)}/druck`;
+}
+
+/**
  * Pfad des ZIP mit Anhängen und Tabellen der Einsatzakte (LLH-1835, `src/routes/einsatzakte.rs`).
  * Die Zeiten der Tabellen folgen der Schreibweise der Akte (LLH-2435), Vorgabe Einsatz.
  */

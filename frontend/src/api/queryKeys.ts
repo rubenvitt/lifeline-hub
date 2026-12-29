@@ -855,6 +855,8 @@ export const einsatzKeys = {
   programmpunkte: (einsatzId: number) => [EINSATZ_KEYS.programmpunkte, einsatzId] as const,
   /** Drehbuch und Besetzung der offenen Übung (LLH-2716), live über `einsatz`. */
   uebungBesetzung: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'besetzung'] as const,
+  /** Einlagen und Selbstlauf der offenen Übung für die Regie (LLH-2717), live über `einsatz`. */
+  uebungEinlagen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'einlagen'] as const,
   /** Auswahlliste der Drehbücher beim Vorbereiten (LLH-2716). */
   uebungDrehbuecher: (einsatzId: number) =>
     [EINSATZ_KEYS.uebung, einsatzId, 'drehbuecher'] as const,

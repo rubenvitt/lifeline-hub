@@ -3354,6 +3354,18 @@ export interface components {
             role?: string | null;
         };
         /**
+         * @description Ausgabeweg einer Einlage (LLH-2717): die App legt eine Meldung an, oder die Regie liest
+         *     vor.
+         * @enum {string}
+         */
+        EinlageAusgabe: "digital" | "sprechzettel";
+        /**
+         * @description Was mit einer Einlage geschah (LLH-2717). Übersprungen lässt sich zurücknehmen,
+         *     eingespielt nicht.
+         * @enum {string}
+         */
+        EinlageZustand: "offen" | "eingespielt" | "uebersprungen";
+        /**
          * @description Weg einer Einlage (LLH-2716).
          * @enum {string}
          */
@@ -4767,10 +4779,11 @@ export interface components {
         ExerciseCast: {
             cast: components["schemas"]["RollenZuordnung"][];
         };
-        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts. */
+        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit (nur vorwärts) oder ein Ziel, genau eins. */
         ExerciseJump: {
             /** Format: int64 */
-            exercise_time_ms: number;
+            exercise_time_ms?: number | null;
+            to?: components["schemas"]["SprungZiel"] | null;
         };
         /**
          * @description Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
@@ -4780,6 +4793,10 @@ export interface components {
             cast?: components["schemas"]["RollenZuordnung"][];
             /** Format: int64 */
             script_id: number;
+        };
+        /** @description Body von `PUT …/exercise/self-run`. */
+        ExerciseSelfRun: {
+            self_run: boolean;
         };
         /** @description Eine externe Stelle des Katalogs. */
         ExterneStelle: {
@@ -6226,6 +6243,10 @@ export interface components {
              * @description Davon im Status `offen` (Rückruf steht aus).
              */
             offen: number;
+        };
+        /** @description Body von `PUT …/exercise/injects/{nr}/output`: der Ausgabeweg, `null` = Vorgabe. */
+        InjectOutput: {
+            output?: components["schemas"]["EinlageAusgabe"] | null;
         };
         /** @description Eine im lokalen Netz gefundene Instanz. */
         InstanzGefunden: {
@@ -10769,6 +10790,11 @@ export interface components {
             sprechgruppe_id: number;
         };
         /**
+         * @description Sprungziel von `POST …/exercise/jump` statt einer Übungszeit (LLH-2717).
+         * @enum {string}
+         */
+        SprungZiel: "next_inject";
+        /**
          * @description Taktische Stärke (FwDV 3 / DV 100): Führer / Unterführer / Mannschaft.
          *     `gesamt` wird berechnet, nicht gespeichert. `u16`, damit auch ein Verband/Stab
          *     über 255 nicht anstößt. Wiederverwendbar für Personal/Einheiten (K&M‑2/3).
@@ -11397,6 +11423,54 @@ export interface components {
             inject_count: number;
             /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
             script_title?: string | null;
+        };
+        /**
+         * @description Eine Einlage der offenen Übung, wie die Regie sie sieht: Wortlaut, Regie-Notiz und erwartete
+         *     Reaktion stehen nur hier, nie bei den Übenden.
+         */
+        UebungEinlage: {
+            /**
+             * Format: int64
+             * @description Übungszeit der Einlage in Millisekunden ab Start.
+             */
+            at_ms: number;
+            channel: components["schemas"]["Einlageweg"];
+            /** @description Serverzeitpunkt (UTC, RFC 3339) des Einspielens oder Überspringens. */
+            done_at?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit in diesem Moment.
+             */
+            done_exercise_time_ms?: number | null;
+            expect: components["schemas"]["Reaktion"][];
+            expect_note?: string | null;
+            from: components["schemas"]["EinlageAbsender"];
+            note?: string | null;
+            /** Format: int64 */
+            nr: number;
+            /** @description Der Ausgabeweg, der gilt ([`wirksame_ausgabe`]). */
+            output: components["schemas"]["EinlageAusgabe"];
+            output_choice?: components["schemas"]["EinlageAusgabe"] | null;
+            /**
+             * Format: int64
+             * @description Die digital angelegte Meldung.
+             */
+            report_id?: number | null;
+            /**
+             * Format: int64
+             * @description Ihre laufende Nummer.
+             */
+            report_no?: number | null;
+            state: components["schemas"]["EinlageZustand"];
+            text: string;
+            to?: string | null;
+        };
+        /** @description Einlagen und Selbstlauf der offenen Übung (`GET …/exercise/injects`). */
+        UebungEinlagen: {
+            /** @description Nach Übungszeit, bei gleicher Zeit nach Nummer. */
+            injects: components["schemas"]["UebungEinlage"][];
+            /** @description Ohne Übungsleitung: alle Einlagen gehen digital zur Zeit ein. */
+            self_run: boolean;
         };
         /** @description Eine Rolle der Übung mit ihrer Stelle. */
         UebungRolle: {

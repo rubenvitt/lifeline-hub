@@ -11,7 +11,7 @@ import {
   type KategorieKey,
   type ModulEintrag,
 } from './modulRegistry';
-import { darfImEinsatzSchreiben } from './schreibrecht';
+import { darfImEinsatzSchreiben, hatRecht } from './schreibrecht';
 import { Status, UebungsBand, UebungsMarke } from '../components/instrument';
 import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../instanz/IosPushHubBand';
@@ -59,7 +59,7 @@ import {
   schrift,
   schriftskala,
 } from '../theme/tokens';
-import { einsaetzePfad, einsatzModulPfad, parseRouteId } from '../routing/deeplinks';
+import { einsaetzePfad, einsatzModulPfad, parseRouteId, regiePfad } from '../routing/deeplinks';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
 import EingaengeKnopf from '../alarm/EingaengeKnopf';
 import { ErinnerungAnlegenProvider } from '../erinnerung/ErinnerungAnlegen';
@@ -627,7 +627,12 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
         </Header>
         {/* Übung (LLH-1725, Spec `uebungsmarke`, D4): direkt unter dem Kopf, klebt in jeder Breite
          unter den übrigen Rahmenquellen. Beim Realeinsatz steht nichts, auch kein Platzhalter. */}
-        <UebungsBand einsatz={einsatz} />
+        <UebungsBand
+          einsatz={einsatz}
+          regie={
+            einsatz && hatRecht(einsatz, 'incident:exercise') ? regiePfad(einsatzId) : undefined
+          }
+        />
         {/* Alarmzone (LLH-1735, Spec `benachrichtigungen`, „Alarmzone verdeckt nichts“): direkt unter
          Kopf und Übungsband, klebt darunter und schiebt den Inhalt. Unter `md` trägt die Leiste am
          Handschirm die Alarme (`alarm/HandyLeiste.tsx`). */}

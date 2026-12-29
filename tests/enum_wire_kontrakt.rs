@@ -606,6 +606,19 @@ fn serde_wire_gleich_as_str() {
         Fax => "fax",
         Digital => "digital",
     });
+    // Regie (LLH-2717).
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageZustand {
+        Offen => "offen",
+        Eingespielt => "eingespielt",
+        Uebersprungen => "uebersprungen",
+    } in lifeline_hub::uebung::einlage::EinlageZustand::ALLE);
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageAusgabe {
+        Digital => "digital",
+        Sprechzettel => "sprechzettel",
+    });
+    enum_wire!(lifeline_hub::routes::uebung::SprungZiel {
+        NaechsteEinlage => "next_inject",
+    });
     enum_wire!(lifeline_hub::uebung::drehbuch::format::Reaktion {
         Etb => "etb",
         Meldung => "meldung",

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Paneel Übung auf den Einsatzdaten</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4d94d6;text-decoration:none}a:hover{color:#7db3e8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 720px; height: 220px; box-sizing: border-box; background: #08090b; font-family: Archivo, system-ui, sans-serif; color: #e8ebee; padding: 24px">
+<section style="background: #151719; border: 1px solid #2e343a">
+<div style="padding: 12px 16px; border-bottom: 1px solid #22262b"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Übung</h2></div>
+<div style="padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 12px"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 600; line-height: 1">T+12:34</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #7ddc4a"><span aria-hidden="true" style="width: 8px; height: 8px; background: #52c41a"></span>Läuft</span></div>
+<span style="font-size: 13px; color: #9fa7b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Starkregen Musterstadt – Abend der Pegelspitze</span>
+</div>
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 14px; background: #27292b; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600">Regie öffnen</a>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":220}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

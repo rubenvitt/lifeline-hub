@@ -17011,3 +17011,110 @@ async fn migration_0492_zeichen_kopfmarke_zu_verband() {
         "umgeschriebene Zeile rückt vor"
     );
 }
+
+/// LLH-2717: Regie. Bestehende Einlagen werden offen, Übungen ohne Selbstlauf; erledigt trägt
+/// Zeitpunkt und Übungszeit, nur eingespielt eine Meldung, und die Meldung zu löschen lässt die
+/// Einlage stehen.
+#[tokio::test]
+async fn migration_0494_uebung_regie() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 494;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO uebung_einlage (uebung_id, nr, zeit_ms, weg, absender_name, wortlaut) \
+         VALUES (?, 1, 0, 'funk', 'Polizei', 'Brücke gesperrt'), \
+                (?, 2, 60000, 'digital', 'Polizei', 'Straße frei')",
+    )
+    .bind(u)
+    .bind(u)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let (zustand, selbstlauf): (String, i64) = sqlx::query_as(
+        "SELECT (SELECT zustand FROM uebung_einlage WHERE nr = 1), \
+                (SELECT selbstlauf FROM uebung WHERE id = ?)",
+    )
+    .bind(u)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((zustand.as_str(), selbstlauf), ("offen", 0));
+
+    let setze = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    setze("UPDATE uebung_einlage SET zustand = 'eingespielt' WHERE nr = 1")
+        .await
+        .expect_err("erledigt braucht Zeitpunkt und Übungszeit");
+    setze("UPDATE uebung_einlage SET erledigt_at = '2026-12-29 10:00:00.000' WHERE nr = 1")
+        .await
+        .expect_err("offen trägt keinen Zeitpunkt");
+    setze("UPDATE uebung_einlage SET ausgabe = 'brieftaube' WHERE nr = 1")
+        .await
+        .expect_err("Ausgabe nur digital oder Sprechzettel");
+    setze("UPDATE uebung SET selbstlauf = 2")
+        .await
+        .expect_err("Selbstlauf ist ein Schalter");
+    setze(
+        "UPDATE uebung_einlage SET zustand = 'uebersprungen', \
+         erledigt_at = '2026-12-29 10:00:00.000', erledigt_uebungszeit_ms = 5000 WHERE nr = 1",
+    )
+    .await
+    .expect("übersprungen");
+
+    let m: i64 = sqlx::query_scalar(
+        "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, meldungsart, \
+                ereigniszeit, eingang_at, erfasst_von_id) \
+         VALUES (?, 1, 'Polizei', 'sonstige', 'Straße frei', 'lagemeldung', \
+                 '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE uebung_einlage SET meldung_id = ? WHERE nr = 1")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .expect_err("nur eine eingespielte Einlage trägt eine Meldung");
+    sqlx::query(
+        "UPDATE uebung_einlage SET zustand = 'eingespielt', erledigt_at = '2026-12-29 10:00:00.000', \
+         erledigt_uebungszeit_ms = 60000, meldung_id = ? WHERE nr = 2",
+    )
+    .bind(m)
+    .execute(&pool)
+    .await
+    .expect("eingespielt mit Meldung");
+    sqlx::query("UPDATE uebung SET regie_konto_id = ? WHERE id = ?")
+        .bind(b)
+        .bind(u)
+        .execute(&pool)
+        .await
+        .expect("Konto der Regie");
+    sqlx::query("DELETE FROM meldung WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (zustand, meldung): (String, Option<i64>) =
+        sqlx::query_as("SELECT zustand, meldung_id FROM uebung_einlage WHERE nr = 2")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((zustand.as_str(), meldung), ("eingespielt", None));
+}

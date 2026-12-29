@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  regiePfad,
+  regieplanPfad,
   mitHelferAlarm,
   personDruckPfad,
   registrierlisteDruckPfad,
@@ -1278,6 +1280,13 @@ describe('etbPfad mit Filterachse (LFH-342 · C7)', () => {
     );
     expect(etbFilterPfad(7, {}, { eintrag: 5 })).toBe('/einsaetze/7/etb?eintrag=5&system=an');
     expect(etbFilterPfad(7, { typ: 'system' })).toBe('/einsaetze/7/etb?typ=system');
+  });
+});
+
+describe('regiePfad, regieplanPfad (LLH-2717)', () => {
+  it('liegen unter den Einsatzdaten', () => {
+    expect(regiePfad(7)).toBe('/einsaetze/7/einsatzdaten/regie');
+    expect(regieplanPfad(7)).toBe('/einsaetze/7/einsatzdaten/regie/druck');
   });
 });
 

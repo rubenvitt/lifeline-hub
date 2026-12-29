@@ -1,0 +1,13 @@
+/* Regieplan (LLH-2717): Kästchen zum Abhaken; Wortlaut und Notiz behalten ihre Zeilen. A4 hoch
+   wie jede Listen-Druckansicht: eine eigene benannte Seite (quer) trennte den Druckkopf vom Blatt. */
+
+.regieplan-kaestchen {
+  display: inline-block;
+  width: 3.5mm;
+  height: 3.5mm;
+  border: 0.25mm solid currentColor;
+}
+
+.regieplan-blatt td {
+  white-space: pre-wrap;
+}
