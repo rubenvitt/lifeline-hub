@@ -18,6 +18,8 @@ import { setzeViewportBreite } from '../test/viewport';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { warteAufMenueFokus } from '../test/menue';
 import { rechteFuer } from '../test/rechte';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { waehle } from '../test/auswahlListe';
 
 const einsatz = vi.hoisted(() => ({
   wert: {
@@ -94,7 +96,11 @@ const MIT_DATEN: EvakuierungUebersicht = { bezirke: [UFER, HAFEN] };
  */
 const BENUTZER_ID = 1;
 
-function renderPage(pfad = '/einsaetze/1/evakuierung', vorbelegen?: (client: QueryClient) => void) {
+function renderPage(
+  pfad = '/einsaetze/1/evakuierung',
+  vorbelegen?: (client: QueryClient) => void,
+  isHandy = false,
+) {
   server.use(meHandler(benutzerFixture({ id: BENUTZER_ID, anzeigename: 'Leitung' })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vorbelegen?.(client);
@@ -108,7 +114,13 @@ function renderPage(pfad = '/einsaetze/1/evakuierung', vorbelegen?: (client: Que
                 path="/einsaetze/:id/evakuierung"
                 element={
                   <>
-                    <EvakuierungPage />
+                    {isHandy ? (
+                      <HandyRahmen titel="Evakuierung">
+                        <EvakuierungPage />
+                      </HandyRahmen>
+                    ) : (
+                      <EvakuierungPage />
+                    )}
                     <OrtAnzeige />
                   </>
                 }
@@ -867,5 +879,53 @@ describe('EvakuierungPage (LLH-1034)', () => {
     expect(
       screen.getByRole('button', { name: 'Filter Abschnitt: Deichwache Nord entfernen' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('EvakuierungPage am Handy im neuen Rahmen (nj8658vv)', () => {
+  const zeige = (pfad?: string) => renderPage(pfad, undefined, true);
+  const namen = () =>
+    Array.from(document.querySelectorAll('[data-lfh="datensicht-karte"] a')).map(
+      (a) => a.textContent,
+    );
+  const taste = (name = 'Filter') => screen.getByRole('button', { name });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(390);
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Hochwasser',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
+    api.ladeEvakuierung.mockResolvedValue(MIT_DATEN);
+    freigaben.wert = freigabenFixture();
+  });
+
+  it('Karten statt Tabelle, sortiert und gefiltert wird hinter „Filter“ im Seitenkopf', async () => {
+    zeige();
+    expect(await screen.findByText('Uferstraße 12–40')).toBeInTheDocument();
+    expect(document.querySelector('.ant-table')).toBeNull();
+    expect(document.querySelector('[data-lfh="datensicht-werkzeuge"]')).toHaveAttribute(
+      'data-schwebend',
+    );
+    expect(taste().closest('[data-lfh="seitenkopf"]')).not.toBeNull();
+
+    await userEvent.click(taste());
+    await waehle('Sortieren', 'Bezirk, aufsteigend');
+    expect(namen()).toEqual(['Hafenviertel', 'Uferstraße 12–40']);
+    // Stand und Abschnitt wichen in der schmalen Tabelle samt ihrem Filter; hier wirken sie.
+    await waehle('Abschnitt', 'Deichwache Nord');
+    expect(namen()).toEqual(['Uferstraße 12–40']);
+    expect(taste('Filter (1)')).toBeInTheDocument();
+  });
+
+  it('ohne Bezirk gibt es nichts zu filtern und keine Taste', async () => {
+    api.ladeEvakuierung.mockResolvedValue({ bezirke: [] });
+    zeige();
+    await screen.findByText('Keine Evakuierungsbezirke');
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
   });
 });

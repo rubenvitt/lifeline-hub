@@ -19,8 +19,11 @@ import Datensicht, {
 import { KennungsLink } from '../components/kennungsLink';
 import { betreuungsstellePfad } from '../routing/deeplinks';
 import type { MenueEintrag } from '../components/MenueAusloeser';
-import { monoStil, Stapel } from '../components/instrument';
+import { MetaZeile, monoStil, Stapel } from '../components/instrument';
+import { NUR_VORLESER, Status } from '../components/instrument/Status';
+import { useDruckModus } from '../components/druck/useDruckModus';
 import { useViewport } from '../components/useViewport';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { aktionsSpalte } from '../components/aktionsSpalte';
 import { leseTextSchrift } from '../components/textBreite';
 import { useDichte } from '../theme/ThemeModeProvider';
@@ -34,14 +37,16 @@ import {
   namentlichTeile,
   personenZahl,
 } from './betreuungText';
+import type { FilterImKopf } from './useFilterImKopf';
 import MeldeVerlauf from './MeldeVerlauf';
-import { Status } from '../components/instrument/Status';
 
 /**
  * Block „Betreuungsstellen" der Betreuungsseite (seit LLH-1034 ihr einziger Block).
  *
  * Tabelle in JEDER Breite — hier wird verglichen („welche Stelle hat noch Platz?"). Fixierte
- * Kennung ist die Bezeichnung, nie die DB-`id`.
+ * Kennung ist die Bezeichnung, nie die DB-`id`. Ausnahme ist das Handy im neuen Rahmen (nj8658vv):
+ * Dort steht je Stelle eine Karte, der Vergleich läuft über Sortieren und Filtern hinter „Filter“.
+ * Gedruckt wird auch vom Handy die Tabelle.
  *
  * „frei" nur bei gesetzter Kapazität. Die Auslastung („fast voll", „voll", „überbelegt") steht
  * als `Status` neben der Belegung, das Wort ist der zweite Kanal; unter 90 % kein Wort und
@@ -130,6 +135,10 @@ const KENNUNG_MAX_PX = 150;
 const ARTEN = Object.keys(ART_LABEL) as BetreuungsstelleArt[];
 const STATUS = Object.keys(betreuungsstelleStatus) as BetreuungsstelleStatus[];
 
+/** Die Belegung kommt aus der Registrierung, gemeldet wird hier nicht (LLH-1612). */
+const isNamentlichOffen = (s: Betreuungsstelle) =>
+  s.status !== 'geschlossen' && s.belegungsart === 'namentlich';
+
 const leer = <Typography.Text type="secondary">—</Typography.Text>;
 
 /**
@@ -169,9 +178,14 @@ const stellenSpalten = (
   zahlStil: CSSProperties,
   /** Unter `md` bleibt die Kennung schmal; die Aktionen ziehen in sie (`Datensicht`, LLH-1789). */
   schmal: boolean,
-  /** Die Aktionsspalte aus `aktionsSpalte()`; `null` ohne Schreib- und Melderecht. */
+  /** Die Aktionsspalte aus `aktionsSpalte()`; `null` ohne Schreib- und Melderecht und an der Karte. */
   aktionen: ReturnType<typeof aktionsSpalte<Betreuungsstelle>> | null,
+  /** Karte statt Tabelle: Alle Spalten bleiben, damit jede sortiert und filtert. */
+  isKarte: boolean,
+  darfMelden: boolean,
 ) => {
+  /** An der Karte weicht keine Spalte; ihre Werte stehen im Feld „Angaben“. */
+  const weichtUnter = (breite: 'lg' | 'xl') => (isKarte ? undefined : breite);
   return spaltenFuer<Betreuungsstelle>()([
     {
       key: 'bezeichnung',
@@ -188,7 +202,9 @@ const stellenSpalten = (
         return (
           <KennungsLink
             to={betreuungsstellePfad(einsatzId, s.id)}
-            style={schmal ? { display: 'inline-flex', maxWidth: KENNUNG_MAX_PX } : undefined}
+            style={
+              schmal && !isKarte ? { display: 'inline-flex', maxWidth: KENNUNG_MAX_PX } : undefined
+            }
           >
             <Typography.Text strong style={{ color: 'inherit' }}>
               {s.bezeichnung}
@@ -200,7 +216,7 @@ const stellenSpalten = (
     {
       key: 'belegt',
       title: 'belegt',
-      zahl: true,
+      zahl: !isKarte,
       sortWert: (s) => s.belegung?.belegt,
       render: (_, s) => {
         const zusatz = namentlichTeile(namentlich?.get(s.id), s.belegung != null);
@@ -213,6 +229,11 @@ const stellenSpalten = (
           return (
             <Space wrap>
               <Typography.Text type="secondary">keine Meldung</Typography.Text>
+              {isKarte && s.kapazitaet_personen != null && (
+                <Typography.Text type="secondary">
+                  · Kapazität <span style={zahlStil}>{personenZahl(s.kapazitaet_personen)}</span>
+                </Typography.Text>
+              )}
               {hinweis}
             </Space>
           );
@@ -220,7 +241,19 @@ const stellenSpalten = (
         const stufe = auslastung(s.belegung.belegt, s.kapazitaet_personen);
         const inhalt = (
           <>
-            <span>{personenZahl(s.belegung.belegt)}</span>
+            {isKarte ? (
+              <span>
+                <span style={zahlStil}>{personenZahl(s.belegung.belegt)}</span>
+                {s.kapazitaet_personen != null && (
+                  <>
+                    {' von '}
+                    <span style={zahlStil}>{personenZahl(s.kapazitaet_personen)}</span>
+                  </>
+                )}
+              </span>
+            ) : (
+              <span>{personenZahl(s.belegung.belegt)}</span>
+            )}
             {stufe && <Status darstellung={stufe} />}
             {hinweis}
           </>
@@ -230,7 +263,7 @@ const stellenSpalten = (
          * breit, und neben der Zahl schöbe es „frei“ aus dem Bild (LFH-967; der `Status`-Baustein
          * ist breiter als der frühere `StatusTag`).
          */
-        return schmal ? (
+        return schmal && !isKarte ? (
           <Stapel abstand="xxs" ausrichten="start">
             {inhalt}
           </Stapel>
@@ -272,7 +305,7 @@ const stellenSpalten = (
       key: 'art',
       title: 'Art',
       // Immer derselbe Wert je Stelle, keine Antwort auf die Zielfrage: weicht als Erste.
-      abBreite: 'lg',
+      abBreite: weichtUnter('lg'),
       sortWert: (s) => ARTEN.indexOf(s.art),
       filter: {
         werte: ARTEN.map((a) => ({ text: ART_LABEL[a], value: a })),
@@ -284,7 +317,7 @@ const stellenSpalten = (
       key: 'stand',
       title: 'Stand',
       zahl: true,
-      abBreite: 'lg',
+      abBreite: weichtUnter('lg'),
       sortWert: (s) => s.belegung?.zeitpunkt_at,
       // `ZeitAnzeige` liest den Wire-String als UTC — nie `dayjs(s)`.
       render: (_, s) =>
@@ -293,10 +326,36 @@ const stellenSpalten = (
     {
       key: 'abschnitt',
       title: 'Abschnitt',
-      abBreite: 'xl',
+      abBreite: weichtUnter('xl'),
       suchText: (s) => s.abschnitt_name,
       render: (_, s) => s.abschnitt_name ?? leer,
     },
+    ...(isKarte
+      ? [
+          {
+            key: 'angaben' as const,
+            title: 'Angaben',
+            render: (_: unknown, s: Betreuungsstelle) => (
+              <MetaZeile>
+                <MetaZeile.Teil>{ART_LABEL[s.art]}</MetaZeile.Teil>
+                {s.belegung && (
+                  <MetaZeile.Teil>
+                    Stand{' '}
+                    <MetaZeile.Zahl>
+                      <ZeitAnzeige wert={s.belegung.zeitpunkt_at} rolle="kurz" />
+                    </MetaZeile.Zahl>
+                  </MetaZeile.Teil>
+                )}
+                <MetaZeile.Teil>{s.abschnitt_name}</MetaZeile.Teil>
+                {/* Der Kurzgrund, warum „Belegung melden“ fehlt (LLH-1612). */}
+                <MetaZeile.Teil>
+                  {darfMelden && isNamentlichOffen(s) && BELEGUNGSART_LABEL.namentlich}
+                </MetaZeile.Teil>
+              </MetaZeile>
+            ),
+          },
+        ]
+      : []),
     ...(aktionen ? [aktionen] : []),
   ]);
 };
@@ -312,6 +371,7 @@ export default function StellenBlock({
   darfMelden = darfSchreiben,
   dataUpdatedAt,
   leerText = 'Keine Betreuungsstellen',
+  filter,
   onBelegungMelden,
   onAktion,
 }: {
@@ -326,12 +386,16 @@ export default function StellenBlock({
   dataUpdatedAt?: number;
   /** Text der leeren Tabelle; unter einer Eingrenzung nennt er sie (LLH-2464). */
   leerText?: string;
+  /** Die Taste „Filter“ im Seitenkopf am Handy (`useFilterImKopf`). */
+  filter?: FilterImKopf;
   onBelegungMelden: (s: Betreuungsstelle) => void;
   onAktion: (aktion: StelleAktion, s: Betreuungsstelle) => void;
 }) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const { istSchmal } = useViewport();
+  const druckt = useDruckModus();
+  const isKarte = useHandyRahmen() !== null && !druckt;
   const { dichte } = useDichte();
   const schrift = useMemo(leseTextSchrift, []);
   const karteGesperrt = useSprungSperre(einsatzId)('lagekarte');
@@ -345,20 +409,21 @@ export default function StellenBlock({
   );
   const weitere = useMemo(() => stellenWeitere(karteGesperrt, onAktion), [karteGesperrt, onAktion]);
   /*
-   * Der Kartenplan ist Pflicht am Primitiv und greift bei `form="tabelle"` für die Darstellung nie.
-   * Primäraktion und ⋮ stehen trotzdem darin: aus ihnen baut die `Datensicht` das Kontextmenü der
-   * Zeile (LLH-1598), und die Spalte „Aktionen“ liest dieselben Daten.
+   * Der Kartenplan zeichnet nur am Handy im neuen Rahmen, bei `form="tabelle"` nie. Primäraktion und ⋮
+   * stehen trotzdem darin: aus ihnen baut die `Datensicht` das Kontextmenü der Zeile (LLH-1598), und
+   * die Spalte „Aktionen“ liest dieselben Daten.
    */
   const karte = useMemo<Kartenplan<Betreuungsstelle, StelleSpalte>>(
     () => ({
       art: 'plan',
       titel: { spalte: 'bezeichnung' },
       status: (s) => betreuungsstelleStatus[s.status],
-      sekundaer: ['belegt', 'frei', 'art'],
+      sekundaer: ['belegt', 'frei', isKarte ? 'angaben' : 'art'],
+      gestapelt: true,
       aktion,
       ...(darfSchreiben ? { weitere } : {}),
     }),
-    [aktion, weitere, darfSchreiben],
+    [aktion, weitere, darfSchreiben, isKarte],
   );
   const spalten = useMemo(
     () =>
@@ -367,14 +432,14 @@ export default function StellenBlock({
         namentlichJeStelle,
         monoStil(token.fontSize),
         istSchmal,
-        darfSchreiben || darfMelden
+        !isKarte && (darfSchreiben || darfMelden)
           ? aktionsSpalte<Betreuungsstelle>({
               aktion: {
                 ...aktion,
                 // Eine namentliche Stelle meldet der Server aus der Registrierung (LLH-1612): der
                 // Kurzgrund steht in der Zeile statt eines Knopfs, der nur 409 brächte.
                 ersatz: (s) =>
-                  darfMelden && s.status !== 'geschlossen' && s.belegungsart === 'namentlich' ? (
+                  darfMelden && isNamentlichOffen(s) ? (
                     <Typography.Text type="secondary">
                       {BELEGUNGSART_LABEL.namentlich}
                     </Typography.Text>
@@ -385,6 +450,8 @@ export default function StellenBlock({
               schrift,
             })
           : null,
+        isKarte,
+        darfMelden,
       ),
     [
       einsatzId,
@@ -397,6 +464,7 @@ export default function StellenBlock({
       istSchmal,
       dichte,
       schrift,
+      isKarte,
     ],
   );
 
@@ -417,11 +485,16 @@ export default function StellenBlock({
   );
 
   return (
-    <div style={{ marginBottom: token.marginLG }}>
-      <Bereichskopf titel="Betreuungsstellen" ueberschrift="h2" dataUpdatedAt={dataUpdatedAt} />
+    <div id={filter?.flaecheId} style={{ marginBottom: token.marginLG }}>
+      {isKarte ? (
+        // Der Seitenkopf sagt dasselbe, und es ist der einzige Block der Seite.
+        <h2 style={NUR_VORLESER}>Betreuungsstellen</h2>
+      ) : (
+        <Bereichskopf titel="Betreuungsstellen" ueberschrift="h2" dataUpdatedAt={dataUpdatedAt} />
+      )}
       <Datensicht
         bezeichnung="Betreuungsstellen"
-        form="tabelle"
+        form={isKarte ? 'karte' : 'tabelle'}
         spalten={spalten}
         daten={stellen}
         zeilenSchluessel={(s) => `stelle-${s.id}`}
@@ -429,6 +502,7 @@ export default function StellenBlock({
         leerText={leerText}
         karte={karte}
         aufklappen={aufklappen}
+        {...filter?.sicht}
         onZeileKlick={(s) => navigate(betreuungsstellePfad(einsatzId, s.id))}
       />
     </div>

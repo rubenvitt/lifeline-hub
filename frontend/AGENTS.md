@@ -587,6 +587,8 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
   LLH-2544, Freigabe Ruben 09.12.2026): in der Tablet-Form (`kraefte/useTabletForm.ts`) stehen
   Gliederung (links) und Personen (rechts) als Blätter neben der Einheit, statt als Spalten. Sie
   ordnen zu oder wechseln die Einheit, legen nichts an; in kompakt sind es wieder Spalten.
+- **Vierte Ausnahme: das Blatt der Gefahrenbewertung am Handy** (`pages/gefahren/GefahrenListe.tsx`,
+  nj8658vv): von unten, setzt je Schutzgut die Stufe mit einem Druck und bleibt offen; es legt nichts an.
 - **Liste + Detailpaneel** (`components/ListeDetail.tsx`, Spec `liste-detail`, Herleitung
   `openspec/changes/archive/2026-10-12-oxgob5gk-auftraege-befehle-angleichen/design.md`): wenn
   Objekte je Stück gelesen und kurz behandelt werden (quittieren, freigeben) und man oft zwischen ihnen wechselt.
@@ -669,7 +671,8 @@ LLH-1921); die Lagemeldung erfasst im Dialog.
 (`components/KatalogTabelle.tsx`, `components/Datensicht.tsx` `form="tabelle"`); „was ist mit diesem?" →
 Liste/Karte (`components/Liste.tsx`, `Datensicht` `form="karte"`); Kachel nur für Überblick.
 Karten-Fallback unter `md` (`form="auto"`) ist begründungspflichtig (Dateikopf `Datensicht.tsx`,
-AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten.
+AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten. Ausnahme: Betreuungsstellen und Evakuierungsbezirke, nur am Handy
+im neuen Rahmen und nicht im Druck (`TABELLE_AUSSER_HANDY` in `datensicht.guard.test.ts`, nj8658vv).
 
 - **Kein Nutzerschalter Tabelle ↔ Karte** (LFH-507, `openspec/changes/archive/2026-09-30-lfh-507-palette-status-setzen/`):
   die Form bleibt die begründete Entscheidung je Seite, auch in der Palette („Ansicht wechseln“
