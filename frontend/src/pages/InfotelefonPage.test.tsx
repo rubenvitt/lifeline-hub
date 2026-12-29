@@ -24,6 +24,7 @@ import InfotelefonPage from './InfotelefonPage';
 import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { modulName } from '../einsatz/modulRegistry';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite } from '../test/viewport';
 import { rechteFuer } from '../test/rechte';
 
@@ -703,6 +704,27 @@ describe('InfotelefonPage auf dem Handschirm (LFH-1067)', () => {
       ['Vermisstensuche', '1'],
       ['Auskunft zur Lage', '1'],
     ]);
+  });
+
+  it('im neuen Rahmen steht „Nach Anliegen“ hinter „Weitere“ und schließt dort wieder', async () => {
+    setzeViewportBreite(390);
+    renderMitProviders(
+      <HandyRahmen>
+        <Routes>
+          <Route path="/einsaetze/:id/infotelefon" element={<InfotelefonPage />} />
+        </Routes>
+      </HandyRahmen>,
+      { route: '/einsaetze/1/infotelefon' },
+    );
+    await screen.findByRole('list', { name: 'Anrufprotokoll' });
+    const weitere = await screen.findByRole('button', { name: /^Weitere Ansichten der Anrufe/ });
+    expect(screen.queryByRole('button', { name: 'Nach Anliegen' })).toBeNull();
+    await userEvent.click(weitere);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Nach Anliegen' }));
+    expect(anliegenZeilen()).toHaveLength(2);
+    await userEvent.click(weitere);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Nach Anliegen schließen' }));
+    expect(screen.queryByRole('list', { name: 'Nach Anliegen' })).toBeNull();
   });
 
   it('klappt die Erfassung mit dem Fokus auf und ohne Inhalt wieder zu', async () => {

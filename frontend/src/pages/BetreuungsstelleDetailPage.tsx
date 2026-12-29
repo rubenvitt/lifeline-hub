@@ -98,6 +98,7 @@ import {
   darfZielmodulBeantragen,
   darfZielmodulSchreiben,
 } from '../einsatz/schreibrecht';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { erfasseBelegungOfflineFaehig } from '../offline/schreiben';
@@ -225,6 +226,7 @@ export default function BetreuungsstelleDetailPage() {
 
 function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }) {
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   const { benutzer } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -711,10 +713,12 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
       titel={
         <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
           <span>Betreuungsstelle {s.bezeichnung}</span>
-          <Marke>{ART_LABEL[s.art]}</Marke>
+          {/* Am Handy im neuen Rahmen nähme die Art dem Namen seinen Platz. */}
+          {!handy && <Marke>{ART_LABEL[s.art]}</Marke>}
           <Status darstellung={betreuungsstelleStatus[s.status]} />
         </Stapel>
       }
+      meta={handy ? ART_LABEL[s.art] : undefined}
       dataUpdatedAt={betreuungQuery.dataUpdatedAt}
       breadcrumb={
         <Breadcrumb

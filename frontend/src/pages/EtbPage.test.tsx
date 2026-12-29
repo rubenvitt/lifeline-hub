@@ -4,7 +4,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import { act, useEffect, type ReactElement } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { act, Fragment, useEffect, type ReactElement } from 'react';
 import { meHandler, server } from '../test/server';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import {
@@ -184,17 +185,18 @@ function setupMSW() {
   );
 }
 
-function setup(route = '/einsaetze/7/etb', zusatz: RequestHandler[] = []) {
+function setup(route = '/einsaetze/7/etb', zusatz: RequestHandler[] = [], isHandyRahmen = false) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   setupMSW();
   // Nach den Vorgaben: `server.use` stellt voran, der zuletzt gesetzte Handler gewinnt.
   server.use(...zusatz);
   return renderMitProviders(
-    <>
+    <Rahmen>
       <Routes>
         <Route path="/einsaetze/:id/etb" element={<EtbPage />} />
       </Routes>
       <OrtSpy />
-    </>,
+    </Rahmen>,
     { route },
   );
 }
@@ -2298,6 +2300,22 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
     setup();
     const leiste = await screen.findByRole('radiogroup', { name: 'Einträge nach Typ filtern' });
     expect(leiste).toHaveStyle({ flexWrap: 'nowrap', overflowX: 'auto' });
+  });
+
+  it('im neuen Rahmen steht der Typfilter hinter „Filter“, der Sendestatus nur, wenn etwas aussteht', async () => {
+    setzeViewportBreite(390);
+    setup('/einsaetze/7/etb', [], true);
+    await screen.findByText('Erste Meldung');
+    const aktionen = await kopf();
+    expect(aktionen.querySelector('[data-lfh="sendestatus"]')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Einträge nach Typ filtern' })).toBeNull();
+    await userEvent.click(within(aktionen).getByRole('button', { name: 'Filter' }));
+    const typ = screen.getByRole('radiogroup', { name: 'Einträge nach Typ filtern' });
+    await userEvent.click(within(typ).getByRole('radio', { name: /^Meldung/ }));
+    expect(
+      await within(aktionen).findByRole('button', { name: 'Filter (1)' }),
+      'Der Typ zählt mit, sonst fiele er zugeklappt nicht auf',
+    ).toBeInTheDocument();
   });
 
   it('ab md bleibt der Kopf: Druck und Filter stehen offen, kein Knopf „Filter“', async () => {

@@ -259,6 +259,6 @@ test('schreibt jemand hochkant über der Bildschirmtastatur, weicht die Taste', 
   // Android verkleinert das Fenster um die Tastatur.
   await page.setViewportSize({ width: 390, height: 470 });
   await expect(platz(page)).toBeHidden();
-  await page.getByRole('heading', { level: 1 }).click();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await expect(platz(page)).toBeVisible();
 });

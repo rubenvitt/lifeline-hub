@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ladeEinsatz } from '../api/einsaetze';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { parseRouteId, befehlDetailPfad, auftraegePfad } from '../routing/deeplinks';
 import { einsatzKeys } from '../api/queryKeys';
@@ -89,6 +90,7 @@ function BefehlDetail() {
   const leisteRef = useFokusabstandUnten(token.marginSM, FOKUSABSTAND_BEFEHL);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   const [form] = Form.useForm<FormWerte>();
   // Nur der Titel: er speist im Entwurf den Druckkopf (LFH-731). Kein `useWatch([])`, das die
   // Seite bei jedem Anschlag in einem Abschnitt neu rendern ließe.
@@ -346,6 +348,15 @@ function BefehlDetail() {
       </div>
     );
 
+  // Derselbe Träger wie in der Liste: Fachlabel und Phasenfarbe aus der geteilten Achse. `istEntwurf`
+  // steuert die Knöpfe, nicht das Etikett.
+  const status = (
+    <StatusBadge
+      phase={BEFEHL_STATUS[befehl.status].phase}
+      label={BEFEHL_STATUS[befehl.status].label}
+    />
+  );
+
   return (
     <div className="befehl-print-root" data-lfh="druckwurzel">
       <EntwurfNavigationSchutz
@@ -396,18 +407,28 @@ function BefehlDetail() {
       <EinsatzSeite
         // Editor: reine Schreibfläche, ausdrücklich in Lesebreite.
         breite="schmal"
-        titel={befehl.titel}
+        // Am Handy im neuen Rahmen steht der Status beim Namen wie auf den anderen Akten; neben zwei
+        // Tasten fiele er aus der Zeile.
+        titel={
+          handy ? (
+            <Stapel als="span" richtung="zeile" abstand="sm" ausrichten="mitte">
+              <span>{befehl.titel}</span>
+              {status}
+            </Stapel>
+          ) : (
+            befehl.titel
+          )
+        }
         meta={
-          <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
-            {/* Derselbe Träger wie in der Liste: Fachlabel und Phasenfarbe aus der geteilten
-                Achse. `istEntwurf` steuert die Knöpfe, nicht das Etikett. */}
-            <StatusBadge
-              phase={BEFEHL_STATUS[befehl.status].phase}
-              label={BEFEHL_STATUS[befehl.status].label}
-            />
-            <span>{v?.label ?? befehl.vorlage}</span>
-            <span>v{befehl.version}</span>
-          </Stapel>
+          handy ? (
+            `${v?.label ?? befehl.vorlage} · v${befehl.version}`
+          ) : (
+            <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
+              {status}
+              <span>{v?.label ?? befehl.vorlage}</span>
+              <span>v{befehl.version}</span>
+            </Stapel>
+          )
         }
         breadcrumb={
           <Breadcrumb

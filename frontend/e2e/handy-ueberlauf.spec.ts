@@ -155,7 +155,9 @@ for (const oberflaeche of OBERFLAECHEN) {
       await open(page, seite('Unfallhilfsstelle'), oberflaeche);
       const kopf = page.locator('[data-lfh="seitenkopf"]');
       await expect(kopf.getByRole('heading', { level: 1 })).toContainText(HILFSSTELLE);
-      await expect(kopf.locator('.ant-breadcrumb li').first()).toBeVisible();
+      // Im neuen Rahmen steht vom Pfad auch quer nur der Rückweg.
+      await expect(kopf.locator('.ant-breadcrumb li:visible').first()).toBeVisible();
+      expect((await ueberdeckt(kopf, 'h1, .ant-breadcrumb li')).gemessen).toBeGreaterThan(1);
       await expect
         .poll(async () => (await ueberdeckt(kopf, 'h1, .ant-breadcrumb li')).befunde)
         .toEqual([]);

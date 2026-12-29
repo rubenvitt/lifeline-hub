@@ -1,6 +1,8 @@
 import { IconChevronRechts, IconPfeileAuswaerts } from '../icons';
 import { Button, ConfigProvider, Space, Typography, theme } from 'antd';
 import {
+  Children,
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -32,7 +34,7 @@ import {
 } from '../einsatz/EinsatzRahmenKontext';
 import { einsatzStatus } from '../theme/statusFarben';
 import type { EinsatzAnzeige } from '../api/types';
-import { Status } from './instrument/Status';
+import { NUR_VORLESER, Status } from './instrument/Status';
 import Knopfreihe from './instrument/Knopfreihe';
 
 /** Höhe der Seitenkopfleiste (Neuentwurf: 44 px). Layoutmaß und Boden — in
@@ -712,9 +714,119 @@ export default function EinsatzSeite({
     }
   });
 
+  const tasten = (aktionenImKopf || (weitere && weitere.eintraege.length > 0) || einstieg) && (
+    // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
+    // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
+    // Seiten reichen ihre Knöpfe deshalb als Fragment.
+    <Knopfreihe ref={aktionenRef} data-lfh="seitenkopf-aktionen" umbruch={!handy}>
+      {/* Unter `md` steht der Auslöser „Weitere“ VORN (LFH-963): hinten bräche er bei 390 px in
+          eine eigene Zeile und kostete die erste Personenzeile ihren Platz; vorn teilt er die
+          Zeile mit der Segmentleiste. Ab `md` folgen Knöpfe bzw. Auslöser (Stufen 48 / 72)
+          den Aktionen. Umgestellt wird im Baum, nicht per CSS-`order`: Lese- und Tabfolge
+          bleiben die sichtbare Folge. Am Handy im neuen Rahmen bricht nichts, dort steht er
+          hinten am Rand. */}
+      {weitere && istSchmal && !handy && <NebenwegeImKopf {...weitere} />}
+      {aktionenImKopf}
+      {weitere && (!istSchmal || handy) && <NebenwegeImKopf {...weitere} />}
+      {einstieg && <ArbeitsmodusEinstieg />}
+    </Knopfreihe>
+  );
+
   const koerperStil: CSSProperties = { maxWidth: seitenBreiteMax(breite) };
 
-  const kopf = (
+  // Am Handy im neuen Rahmen nennt die Ortszeile schon Bereich und Seite (nj8658vv): Auf der ersten
+  // Ebene bleibt vom Kopf höchstens eine Zeile, auf einer Akte kommen Rückweg und Name dazu.
+  const isErsteEbene = handy !== null && titel === handy.titel;
+  const isNichtAktiv = rahmenEinsatz !== undefined && rahmenEinsatz.status !== 'aktiv';
+  const hasStand = dataUpdatedAt !== undefined;
+  const hasMeta = Boolean(meta || metaPlatzhalter || metaZusatz) || hasStand || isNichtAktiv;
+  // Teile der Meta: ein Text an seinen Mittelpunkten geteilt, eine Liste je Eintrag. Den festen Platz des
+  // ersten nimmt nie der Zusatz ein: Er käme oft vor der Meta und müsste dann weichen.
+  const metaTeile = [
+    ...(isNichtAktiv
+      ? [
+          <span key="einsatzstatus">
+            <EinsatzstatusMarke einsatz={rahmenEinsatz} />
+          </span>,
+        ]
+      : []),
+    ...(typeof meta === 'string'
+      ? meta.split(' · ').map((teil, i) => <span key={i}>{i > 0 ? `· ${teil}` : teil}</span>)
+      : Children.toArray(meta).map((teil, i) => <span key={i}>{teil}</span>)),
+  ];
+  const [metaErster] = metaTeile;
+  const metaRest = [
+    ...metaTeile.slice(1),
+    ...(metaZusatz ? [<Fragment key="zusatz">{metaZusatz}</Fragment>] : []),
+  ];
+  const handyZeile = (hasMeta || tasten) && (
+    <div className="lfh-handykopf__zeile">
+      {/* Meta und Stand haben ihren festen Platz, auch leer: Trifft die Meta spät ein, rückt keine
+          Taste. Was nicht in die Zeile passt, fällt als ganzer Teil weg (`EinsatzSeite.css`), damit
+          keine Zahl halb dasteht: erst die hinteren Teile, dann der Stand, dann der erste. */}
+      <span className="lfh-seitenkopf__meta" style={seitenMetaStil(farben)}>
+        <span className="lfh-handykopf__teil">{metaErster}</span>
+        {metaRest.length > 0 && ' '}
+        {/* Ein neuer Knoten erscheint, statt neben dem ersten Teil zu rücken. */}
+        <span key={metaErster ? 'teile' : 'leer'} className="lfh-handykopf__rest">
+          {metaRest.flatMap((teil) => [teil, ' '])}
+        </span>
+      </span>
+      {hasStand && (
+        <span
+          className="lfh-handykopf__teil lfh-handykopf__stand"
+          style={{ color: farben.gedaempft }}
+        >
+          <span key={dataUpdatedAt ? 'stand' : 'platzhalter'}>
+            <Datenstand dataUpdatedAt={dataUpdatedAt} platzHalten alter={datenstandAlter} />
+          </span>
+        </span>
+      )}
+      {tasten}
+    </div>
+  );
+  const handyKopf = handy && (
+    <>
+      {isErsteEbene && <h1 style={NUR_VORLESER}>{titel}</h1>}
+      {(!isErsteEbene || handyZeile) && (
+        <div
+          ref={kopfLeiste}
+          data-lfh="seitenkopf"
+          className="lfh-handykopf"
+          style={
+            {
+              ...seitenkopfStil(token, farben, true),
+              '--lfh-handykopf-luecke': `${token.marginSM}px`,
+              columnGap: 0,
+              rowGap: 0,
+              minHeight: 0,
+              marginBottom: token.marginSM,
+              ...(kleben.klebt ? { ...SEITENKOPF_KLEBT, background: farben.grund } : {}),
+            } as CSSProperties
+          }
+        >
+          {!isErsteEbene && (
+            <>
+              {breadcrumb && (
+                <Ortspfad farben={farben} className="lfh-ortspfad--rueckweg">
+                  {breadcrumb}
+                </Ortspfad>
+              )}
+              <Typography.Title level={1} style={seitentitelStil(farben)}>
+                {titel}
+              </Typography.Title>
+            </>
+          )}
+          {handyZeile}
+        </div>
+      )}
+    </>
+  );
+
+  // Wie der Kopf: Eine leere Hülle fällt mit seinem Rand zusammen und darf ihn nicht vergrößern.
+  const hinweisAbstand = handy ? token.marginSM : token.marginLG;
+
+  const breiterKopf = (
     <>
       {/**
        * DIE SEITENKOPFLEISTE: 44 px, Haarlinie unten, bis an die Ränder des Inhaltsbereichs. Links
@@ -808,23 +920,14 @@ export default function EinsatzSeite({
         {/* Die Marke macht „genau eine Primäraktion IM KOPF" von außen prüfbar (LFH-340 · C5);
             global gezählt fiele eine Seite mit Formular im Inhalt zu Unrecht durch. Die
             Dev-Warnung oben zählt denselben Teilbaum. */}
-        {(aktionenImKopf || (weitere && weitere.eintraege.length > 0) || einstieg) && (
-          // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
-          // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
-          // Seiten reichen ihre Knöpfe deshalb als Fragment.
-          <Knopfreihe ref={aktionenRef} data-lfh="seitenkopf-aktionen">
-            {/* Unter `md` steht der Auslöser „Weitere“ VORN (LFH-963): hinten bräche er bei 390 px in
-                eine eigene Zeile und kostete die erste Personenzeile ihren Platz; vorn teilt er die
-                Zeile mit der Segmentleiste. Ab `md` folgen Knöpfe bzw. Auslöser (Stufen 48 / 72)
-                den Aktionen. Umgestellt wird im Baum, nicht per CSS-`order`: Lese- und Tabfolge
-                bleiben die sichtbare Folge. */}
-            {weitere && istSchmal && <NebenwegeImKopf {...weitere} />}
-            {aktionenImKopf}
-            {weitere && !istSchmal && <NebenwegeImKopf {...weitere} />}
-            {einstieg && <ArbeitsmodusEinstieg />}
-          </Knopfreihe>
-        )}
+        {tasten}
       </div>
+    </>
+  );
+
+  const kopf = (
+    <>
+      {handyKopf ?? breiterKopf}
       {(beschreibung || hinweis || standHinweis.veraltet) && (
         // Haken für den Druck: `druck/druck.css` blendet Beschreibung und Hinweis samt Hülle in jeder
         // Druckwurzel aus — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene
@@ -835,9 +938,9 @@ export default function EinsatzSeite({
               <Typography.Text type="secondary">{beschreibung}</Typography.Text>
             </div>
           )}
-          {hinweis && <div style={{ marginBottom: token.marginLG }}>{hinweis}</div>}
+          {hinweis && <div style={{ marginBottom: hinweisAbstand }}>{hinweis}</div>}
           {standHinweis.veraltet && (
-            <div style={{ marginBottom: token.marginLG }}>
+            <div style={{ marginBottom: hinweisAbstand }}>
               <StandVeraltetBalken onWiederholen={standHinweis.nachladen} />
             </div>
           )}

@@ -88,9 +88,11 @@ const KATEGORIEN = ['verfuegbar', 'gebunden', 'nicht_verfuegbar'] as const;
 
 /**
  * Wo die Zeile steht: `zeile` als eigene Zeile über einer Liste, `meta` im Seitenkopf neben dem
- * Titel (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig` D2; Fahrzeuge, Personal, Einheiten).
+ * Titel (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig` D2; Fahrzeuge, Personal, Einheiten),
+ * `kurz` nur die Stärke für die Zeile am Handy im neuen Rahmen. Dort kann sie wegfallen, deshalb trägt
+ * sie keinen Link; den gibt die Seite an anderer Stelle.
  */
-export type VerdichtungForm = 'zeile' | 'meta';
+export type VerdichtungForm = 'zeile' | 'meta' | 'kurz';
 
 export default function Verdichtungszeile({
   einsatzId,
@@ -136,7 +138,7 @@ export default function Verdichtungszeile({
   const laedt = !personalDa || !fahrzeugeDa;
   // Als eigene Zeile still beim Laden; im Kopf hält ein stummer Platzhalter in derselben Form
   // (dieselben Glieder, Zahlen als `0`) Breite und Umbruch der Meta-Gruppe (LLH-1463).
-  if (laedt && form === 'zeile') return null;
+  if (laedt && form !== 'meta') return null;
   if (personalFrei === false && fahrzeugeFrei === false) return null;
 
   const v = verdichte(
@@ -144,6 +146,14 @@ export default function Verdichtungszeile({
     laedt ? [] : (fahrzeugeQuery.data ?? []),
     [],
   );
+  if (form === 'kurz') {
+    if (personalFrei === false) return null;
+    return (
+      <span data-lfh="verdichtung-kurz" title={STAERKE_AUSGESCHRIEBEN}>
+        Stärke <strong>{staerkeText(v.staerke)}</strong>
+      </span>
+    );
+  }
   const sperre =
     personalFrei === false
       ? MODUL_PERSONAL_GESPERRT

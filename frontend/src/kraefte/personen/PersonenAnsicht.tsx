@@ -77,6 +77,7 @@ import {
   istSprungGesperrt,
   modulName,
 } from '../../einsatz/modulRegistry';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { useModulFreigabenStand } from '../../einsatz/useSprungSperre';
 import EntlassenBlock from '../EntlassenBlock';
 import EinsatzfunktionZelle from '../EinsatzfunktionZelle';
@@ -160,6 +161,7 @@ export default function PersonenAnsicht() {
   const einsatzId = Number(id);
   const { token } = theme.useToken();
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   /**
    * Sortierung, Kopffilter und Suche stehen in der Adresse (LLH-1096, Muster der Schadenliste); der
    * Hook gehört der Seite und steht vor jedem frühen Ausstieg. Eigener Schlüssel statt `personal`:
@@ -936,7 +938,7 @@ export default function PersonenAnsicht() {
             <Verdichtungszeile
               einsatzId={einsatzId}
               pfad={kraefteuebersichtPfad(einsatzId)}
-              form="meta"
+              form={handy ? 'kurz' : 'meta'}
             />
           ) : undefined
         }

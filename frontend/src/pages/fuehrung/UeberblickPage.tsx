@@ -697,43 +697,52 @@ export default function UeberblickPage() {
   // ist, sagt der Einsatz vorher; ohne Pegel bleibt keine Lücke.
   const pegelErwartet =
     pegelNotiz == null && pegelQ.isPending && einsatz?.lagekennzahlen.includes('pegel') === true;
-  const kopfLage =
-    warnTon || nichtBeurteilt || pegelNotiz || pegelErwartet ? (
-      <span
-        data-lfh="ueberblick-lage-kopf"
-        style={{
-          display: 'inline-flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: token.padding,
-        }}
-      >
-        {warnTon && <WarnstufenHinweis ton={warnTon}>Warnstufe {warnstufe.wort}</WarnstufenHinweis>}
-        {nichtBeurteilt && (
-          <span data-lfh="warnstufe-offen" style={{ color: rollen.achtungText }}>
-            {nichtBeurteilt}
-          </span>
-        )}
-        {/* Platzhalter und Notiz sind zwei Knoten (`key`): ein neuer Knoten erscheint, statt zu
-            rücken (`components/EinsatzSeite.tsx`, Meta und Datenstand). */}
-        {pegelNotiz ? (
-          <span key="pegel" data-lfh="kopf-pegel">
-            {pegelNotiz}
-          </span>
-        ) : (
-          pegelErwartet && (
-            <span
-              key="pegel-platzhalter"
-              data-lfh="kopf-pegel-platzhalter"
-              aria-hidden="true"
-              style={{ visibility: 'hidden' }}
-            >
-              {PEGEL_NOTIZ_PLATZHALTER}
-            </span>
-          )
-        )}
+  const kopfLageTeile = [
+    warnTon && (
+      <WarnstufenHinweis key="warnstufe" ton={warnTon}>
+        Warnstufe {warnstufe.wort}
+      </WarnstufenHinweis>
+    ),
+    nichtBeurteilt && (
+      <span key="offen" data-lfh="warnstufe-offen" style={{ color: rollen.achtungText }}>
+        {nichtBeurteilt}
       </span>
-    ) : undefined;
+    ),
+    // Platzhalter und Notiz sind zwei Knoten (`key`): ein neuer Knoten erscheint, statt zu rücken
+    // (`components/EinsatzSeite.tsx`, Meta und Datenstand).
+    pegelNotiz ? (
+      <span key="pegel" data-lfh="kopf-pegel">
+        {pegelNotiz}
+      </span>
+    ) : (
+      pegelErwartet && (
+        <span
+          key="pegel-platzhalter"
+          data-lfh="kopf-pegel-platzhalter"
+          aria-hidden="true"
+          style={{ visibility: 'hidden' }}
+        >
+          {PEGEL_NOTIZ_PLATZHALTER}
+        </span>
+      )
+    ),
+  ].filter(Boolean);
+  // Am Handy im neuen Rahmen als Liste: Dort fallen ganze Teile weg, wenn der Platz nicht reicht.
+  const kopfLage = handy ? (
+    kopfLageTeile
+  ) : kopfLageTeile.length > 0 ? (
+    <span
+      data-lfh="ueberblick-lage-kopf"
+      style={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: token.padding,
+      }}
+    >
+      {kopfLageTeile}
+    </span>
+  ) : undefined;
 
   const lagebildZiel = einsatzModulPfad(einsatzId, 'lage-dashboard');
   const lagebildGesperrt = istSprungGesperrt('lage-dashboard', freigaben);
@@ -768,10 +777,13 @@ export default function UeberblickPage() {
       type="primary"
       disabled={!darfEtbErfassen || etbSprungGesperrt}
       title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
+      // Am Handy ließe er der Warnstufe in der einen Zeile keinen Platz.
       icon={
-        <Icon>
-          <IconPlus size={14} />
-        </Icon>
+        !handy && (
+          <Icon>
+            <IconPlus size={14} />
+          </Icon>
+        )
       }
       onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
     >

@@ -112,7 +112,8 @@ import {
   useWechselNachRueckfrage,
 } from '../components/offeneBearbeitung';
 import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
-import { modulName } from '../einsatz/modulRegistry';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
+import { istSprungGesperrt, modulName } from '../einsatz/modulRegistry';
 import {
   abschnittDerEinheit,
   besatzungsStaerke,
@@ -139,6 +140,8 @@ import { useNewGesture } from './einsatzabschnitte/useNewGesture';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
+import { staerkeText } from '../anzeige/staerke';
+import { verdichte } from '../kraefte/kraeftebild';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 
 /**
@@ -614,6 +617,7 @@ function FahrzeugeInhalt() {
   } | null>(null);
   const [form] = Form.useForm<AdhocEingabe>();
   const { istSchmal } = useViewport();
+  const handy = useHandyRahmen();
   // Am Handschirm hinter „Filter (n)“ (LLH-1786); der Zustand offen/zu ist flüchtig.
   const [filterOffen, setFilterOffen] = useState(false);
   const [listenFilterZahl, setListenFilterZahl] = useState(0);
@@ -1472,7 +1476,7 @@ function FahrzeugeInhalt() {
         <Verdichtungszeile
           einsatzId={einsatzId}
           pfad={kraefteuebersichtPfad(einsatzId)}
-          form="meta"
+          form={handy ? 'kurz' : 'meta'}
           fahrzeugzahl={false}
           // Am Handschirm nennen die Gruppenköpfe der Karten die Aufteilung (LLH-1786).
           aufteilung={!istSchmal}
@@ -1491,10 +1495,24 @@ function FahrzeugeInhalt() {
       // Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
       weitere={{
         name: 'Weitere Aktionen zu den Fahrzeugen',
-        eintraege:
-          darfSchreiben && istSchmal
+        eintraege: [
+          ...(darfSchreiben && istSchmal
             ? [{ key: 'adhoc', label: 'Ad-hoc-Fahrzeug', onWahl: () => setAdhocOffen(true) }]
-            : [],
+            : []),
+          // Der Weg aus der Verdichtung, samt Stärke: Neben Zahl, Stand und Filter hat sie bei 360 px
+          // keinen Platz.
+          ...(handy && !istSprungGesperrt('kraefteuebersicht', freigabenQuery.data)
+            ? [
+                {
+                  key: 'kraefte',
+                  label: personalQuery.data
+                    ? `${modulName('kraefteuebersicht')} · Stärke ${staerkeText(verdichte(personalQuery.data, [], []).staerke)}`
+                    : modulName('kraefteuebersicht'),
+                  onWahl: () => void navigate(kraefteuebersichtPfad(einsatzId)),
+                },
+              ]
+            : []),
+        ],
       }}
       haupt={
         darfSchreiben && (

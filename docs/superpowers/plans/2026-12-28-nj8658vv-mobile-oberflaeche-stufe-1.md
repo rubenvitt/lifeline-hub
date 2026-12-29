@@ -59,9 +59,9 @@
 
 **Files:** Modify `components/EinsatzSeite.tsx`, `components/EinsatzSeite.css`, `lebenslinie/rahmen/Rahmen.tsx`.
 
-- [ ] **Step 1:** Tests mit `useHandyRahmen()`: Ist `titel === handy.titel`, ist die `h1` nur für Vorlesegeräte da; sonst (Akte) steht sie sichtbar in einer Zeile. Meta und Stand teilen sich eine Zeile mit `weitere` und `aktionen`; kein Umbruch durch eintreffende Meta.
-- [ ] **Step 2:** Umsetzen. Der Ortspfad bleibt am Handy der Rückweg, auch quer; auf Seiten der ersten Ebene entfällt er. `CLS` beim Laden 0 (`lagebild-cls-schmal`-Muster).
-- [ ] **Step 3:** Lauf grün, Commit.
+- [x] **Step 1:** Tests mit `useHandyRahmen()`: Ist `titel === handy.titel`, ist die `h1` nur für Vorlesegeräte da; sonst (Akte) steht sie sichtbar in einer Zeile. Meta und Stand teilen sich eine Zeile mit `weitere` und `aktionen`; kein Umbruch durch eintreffende Meta.
+- [x] **Step 2:** Umsetzen. Der Ortspfad bleibt am Handy der Rückweg, auch quer; auf Seiten der ersten Ebene entfällt er. `CLS` beim Laden 0 (`lagebild-cls-schmal`-Muster).
+- [x] **Step 3:** Lauf grün, Commit.
 
 ### Task 4: Eine Taste „Filter“
 

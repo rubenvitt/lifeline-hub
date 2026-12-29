@@ -92,6 +92,7 @@ import {
 } from '../components/offeneBearbeitung';
 import { useOptimistischesZeilenUpdate } from '../kraefte/useOptimistischesZeilenUpdate';
 import { useMaterialStatusQuittung } from '../kraefte/useStatusQuittung';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { MenueAusloeser } from '../components/MenueAusloeser';
@@ -104,6 +105,7 @@ import { nachforderungName } from '../nachforderungen/nachforderungName';
 import { Marke } from '../components/instrument/Marke';
 import { useAdressWert } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
+import { useViewport } from '../components/useViewport';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { IconLagerhalle, IconPlus } from '../icons';
@@ -267,6 +269,8 @@ function MaterialInhalt() {
   const { message } = App.useApp();
   const { dichte } = useDichte();
   const [adhocOffen, setAdhocOffen] = useState(false);
+  const { istSchmal } = useViewport();
+  const isAdhocHinterWeitere = useHandyRahmen() !== null && istSchmal;
   const [disponierenOffen, setDisponierenOffen] = useState(false);
   /** „Einheit aus Vorlage bilden“ der Startfläche (LLH-2640): die Vorlage bringt ihre Beladung mit. */
   const [bildenOffen, setBildenOffen] = useState(false);
@@ -1168,6 +1172,17 @@ function MaterialInhalt() {
        * Der Kopf ÖFFNET nur (LFH-983, `frontend/AGENTS.md`, Bedien-Leitlinie): disponiert wird im
        * Dialog mit Absende-Knopf im `<form>`. Vorher stand hier eine Maske, die direkt absendete.
        */
+      // Neben der Gruppierung hat er am Handschirm in einer Zeile keinen Platz.
+      weitere={
+        isAdhocHinterWeitere
+          ? {
+              name: 'Weitere Aktionen zum Material',
+              eintraege: darfSchreiben
+                ? [{ key: 'adhoc', label: 'Ad-hoc-Material', onWahl: () => setAdhocOffen(true) }]
+                : [],
+            }
+          : undefined
+      }
       haupt={
         darfSchreiben && (
           <Button type="primary" onClick={() => setDisponierenOffen(true)}>
@@ -1186,7 +1201,9 @@ function MaterialInhalt() {
             optionen={GRUPPIERUNG_OPTIONEN}
           />
           {haupt}
-          {darfSchreiben && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>}
+          {darfSchreiben && !isAdhocHinterWeitere && (
+            <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>
+          )}
         </>
       )}
     >

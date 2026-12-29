@@ -52,6 +52,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { RechteHinweis, SpeicherFehler } from '../components/SpeicherHinweis';
 import StatusWahl from '../components/StatusWahl';
 import { useViewport } from '../components/useViewport';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
@@ -179,6 +180,7 @@ export default function InfotelefonPage() {
   const { istSchmal } = useViewport();
   const { fokusInLeiste, leistenFokus } = useFokusInLeiste();
   const [anliegenOffen, setAnliegenOffen] = useState(false);
+  const isAnliegenHinterWeitere = useHandyRahmen() !== null && istSchmal;
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
   const [focusRequest, setFocusRequest] = useState(0);
@@ -571,7 +573,7 @@ export default function InfotelefonPage() {
         istSchmal ? (
           <>
             {segmentleiste}
-            {aufgliederung && (
+            {aufgliederung && !isAnliegenHinterWeitere && (
               <Button
                 aria-expanded={anliegenOffen}
                 aria-controls={ANLIEGEN_ID}
@@ -582,6 +584,22 @@ export default function InfotelefonPage() {
             )}
           </>
         ) : undefined
+      }
+      weitere={
+        isAnliegenHinterWeitere
+          ? {
+              name: 'Weitere Ansichten der Anrufe',
+              eintraege: aufgliederung
+                ? [
+                    {
+                      key: 'anliegen',
+                      label: anliegenOffen ? 'Nach Anliegen schließen' : 'Nach Anliegen',
+                      onWahl: () => setAnliegenOffen((o) => !o),
+                    },
+                  ]
+                : [],
+            }
+          : undefined
       }
       dataUpdatedAt={anrufeQuery.dataUpdatedAt}
       ortspfadAbMd

@@ -1,5 +1,6 @@
 import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { IconPersonPlus } from '../../icons';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { useModulFreigaben, useSprungSperre } from '../../einsatz/useSprungSperre';
 import { istKeyFreigegeben, KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { sprungGesperrtText } from '../../components/Sprung';
@@ -102,6 +103,7 @@ function UhsDetailInhalt() {
   // Aufnahme führt ins Modul Personen (LFH-888, design.md D4): gesperrt mit Grund statt ins 403.
   const personenGesperrt = useSprungSperre(einsatzId)('personen');
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   // Ein gekoppeltes Gerät sieht nur, was seine Ansicht bedient (LFH-892, Scope-Matrix); für eine
   // Person ist alles frei. Die Wege führen in die Oberfläche, aus der man kommt.
   const darf = useGeraetDarf();
@@ -348,7 +350,13 @@ function UhsDetailInhalt() {
           <Status darstellung={uhsStatus[uhs.status]} />
         </Stapel>
       }
-      meta={meta}
+      // Am Handy im neuen Rahmen als Text: Dort fallen Teile weg, ein Bedienziel darf nicht dabei sein.
+      // Der Weg zum Material steht in der Bereichsleiste.
+      meta={
+        handy
+          ? `${uhsTyp[uhs.typ].label} · ${uhs.standort ?? 'ohne Standort'} · Stärke ${staerkeText(uhs.staerke)}`
+          : meta
+      }
       // Das Soll (LLH-1553) steht vor der Notiz; die Zeile darf umbrechen, die Meta nicht.
       beschreibung={
         [

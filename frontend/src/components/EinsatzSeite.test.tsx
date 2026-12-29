@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Breadcrumb, Button, Form, Input, theme } from 'antd';
+import { Link } from 'react-router';
+import { Breadcrumb, Button, ConfigProvider, Form, Input, theme } from 'antd';
 import type { EinsatzAnzeige } from '../api/types';
 import {
   ArbeitsmodusProvider,
@@ -1068,5 +1069,132 @@ describe('`haupt` am Handy im neuen Einsatzrahmen', () => {
       }),
     );
     expect(neueZeile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EinsatzSeite: ein Kopf statt zwei am Handy im neuen Rahmen (nj8658vv)', () => {
+  const pfad = (
+    <Breadcrumb
+      items={[
+        { title: <Link to="/einsaetze">Einsätze</Link> },
+        { title: <Link to="/einsaetze/7">Starkregen</Link> },
+        { title: <Link to="/einsaetze/7/schaeden">Schäden</Link> },
+        { title: 'S-002' },
+      ]}
+    />
+  );
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  const kopf = () => document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]');
+  const zeile = () => document.querySelector<HTMLElement>('.lfh-handykopf__zeile');
+
+  it('auf der ersten Ebene steht der Name nur für Vorlesegeräte da, ohne Ortspfad', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Schäden">
+        <EinsatzSeite titel="Schäden" breadcrumb={pfad} meta="2 Schäden · 1 offen">
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(h1()).toHaveTextContent('Schäden');
+    expect(h1()).toHaveStyle({ position: 'absolute', width: '1px' });
+    expect(kopf()).not.toContainElement(h1());
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(kopf()).toHaveTextContent(/^2 Schäden · 1 offen$/);
+  });
+
+  it('hat die Seite nichts für die Zeile, bleibt keine', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Aufträge/Befehle">
+        <EinsatzSeite
+          titel="Aufträge/Befehle"
+          breadcrumb={pfad}
+          haupt={<Button type="primary">Auftrag erteilen</Button>}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(h1()).toBeInTheDocument();
+    expect(kopf()).toBeNull();
+  });
+
+  it('auf einer Akte stehen Rückweg und Name sichtbar', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Schäden">
+        <EinsatzSeite titel="S-002" breadcrumb={pfad}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(kopf()).toContainElement(h1());
+    expect(h1()).not.toHaveStyle({ position: 'absolute' });
+    expect(kopf()!.querySelector('.lfh-ortspfad--rueckweg')).toHaveTextContent('Schäden');
+    expect(zeile()).toBeNull();
+  });
+
+  it('wechselt die Dichte, bleibt der Kopf ohne eigene Lücken', () => {
+    const seite = (margin: number) => (
+      <ConfigProvider theme={{ token: { margin, paddingXS: margin / 2 } }}>
+        <HandyRahmen titel="Schäden">
+          <EinsatzSeite titel="S-002" breadcrumb={pfad}>
+            x
+          </EinsatzSeite>
+        </HandyRahmen>
+      </ConfigProvider>
+    );
+    const { rerender } = renderMitProviders(seite(16));
+    rerender(seite(24));
+    expect(kopf()!.style.columnGap).toBe('0px');
+    expect(kopf()!.style.rowGap).toBe('0px');
+  });
+
+  it('Meta, Stand, „Weitere“ und Aktionen teilen sich eine Zeile, die schon vor der Meta dasteht', () => {
+    setzeViewportBreite(390);
+    const seite = (meta?: string) => (
+      <HandyRahmen titel="Tiere">
+        <EinsatzSeite
+          titel="Tiere"
+          meta={meta}
+          metaPlatzhalter="0 Tiere"
+          dataUpdatedAt={meta ? 1_760_000_000_000 : 0}
+          aktionen={<Button>Vermisst melden</Button>}
+          weitere={{
+            name: 'Weitere Aktionen zu den Tieren',
+            eintraege: [{ key: 'druck', label: 'Druckansicht', onWahl: () => {} }],
+          }}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite());
+    const vorher = zeile()!;
+    expect([...vorher.children].map((k) => k.className || k.getAttribute('data-lfh'))).toEqual([
+      'lfh-seitenkopf__meta',
+      'lfh-handykopf__teil lfh-handykopf__stand',
+      'seitenkopf-aktionen',
+    ]);
+    expect(vorher.querySelector('[data-lfh="meta-platzhalter"]')).toBeNull();
+    rerender(seite('2 Tiere'));
+    expect(zeile()).toBe(vorher);
+    expect(vorher.children).toHaveLength(3);
+    expect(vorher).toHaveTextContent(/^2 TiereStand/);
+    expect(
+      within(vorher)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Vermisst melden', '']);
+  });
+
+  it('ohne den neuen Rahmen bleibt der Kopf, wie er war', () => {
+    setzeViewportBreite(390);
+    renderMitProviders(
+      <EinsatzSeite titel="Schäden" breadcrumb={pfad}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(kopf()).toContainElement(h1());
+    expect(zeile()).toBeNull();
+    expect(document.querySelector('.lfh-ortspfad--rueckweg')).toBeNull();
   });
 });

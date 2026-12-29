@@ -6,7 +6,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import type { ReactNode } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { Fragment, type ReactNode } from 'react';
 import { AdresseSteht } from '../test/adresseSteht';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
@@ -99,8 +100,10 @@ function render(
     daneben?: ReactNode;
     /** Vorbefüllter Cache, etwa ein alter Stand aus dem Lagebild. */
     client?: QueryClient;
+    isHandyRahmen?: boolean;
   } = {},
 ) {
+  const Rahmen = optionen.isHandyRahmen ? HandyRahmen : Fragment;
   const efListe = Array.isArray(efObj) ? efObj : [efObj];
   server.use(
     // Mit Freigabe des Moduls Einheiten lädt die Liste die Einheiten stets (LLH-1073, design.md D5).
@@ -126,7 +129,14 @@ function render(
       <Ortsfuehler />
       {optionen.daneben}
       <Routes>
-        <Route path="/einsaetze/:id/fahrzeuge" element={<FahrzeugePage />} />
+        <Route
+          path="/einsaetze/:id/fahrzeuge"
+          element={
+            <Rahmen>
+              <FahrzeugePage />
+            </Rahmen>
+          }
+        />
         {optionen.weitereRouten}
       </Routes>
     </>,
@@ -1155,6 +1165,19 @@ describe('FahrzeugePage', () => {
     await klappeZeileAuf(container);
     expect(await screen.findByText(/Cara Diskrepanz/)).toBeInTheDocument();
     expect(screen.getByText('andere Einheit')).toBeInTheDocument();
+  });
+
+  it('am Handy im neuen Rahmen steht der Weg zu den Kräften samt Stärke hinter „Weitere“', async () => {
+    setzeViewportBreite(390);
+    render(einsatz(), [person({ id: 100, name: 'Anna Crew', fahrzeug_id: 10 })], ef, [], [], {
+      isHandyRahmen: true,
+    });
+    await screen.findByText('Florian 1');
+    expect(screen.queryByRole('link', { name: 'Kräfte' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Weitere Aktionen zu den Fahrz/ }));
+    expect(
+      await screen.findByRole('menuitem', { name: /^Kräfte · Stärke \d+\/\d+\/\d+\/\/1$/ }),
+    ).toBeInTheDocument();
   });
 
   it('erreicht die Besatzung auch im Kartenzweig unter md (LFH-697)', async () => {

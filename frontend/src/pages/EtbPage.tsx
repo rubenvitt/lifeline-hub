@@ -12,6 +12,7 @@ import {
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeDokumente } from '../api/dokumente';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import {
   darfErfassungBeantragen,
@@ -563,7 +564,9 @@ export default function EtbPage() {
    * Zeitraum und Einheit hinter „Filter“, Druck und Abschluss im Menü „Weitere“, und die
    * Erfassungsleiste klappt ohne Fokus ein.
    */
-  const filterZahl = leistenFilterZahl(filter);
+  // Am Handy im neuen Rahmen steht im Kopf nur eine Zeile: Der Typ geht zu den anderen Filtern.
+  const isTypInLeiste = useHandyRahmen() !== null && istSchmal;
+  const filterZahl = leistenFilterZahl(filter) + (isTypInLeiste && filter.typ ? 1 : 0);
   /**
    * Die Filterleiste unter `md`: offen, wenn gewählt. Ein Filter, der von außen kommt (Deeplink,
    * „ETB ›“, Zurück), klappt sie auf, damit ein Treffer nicht ohne sichtbaren Grund dasteht;
@@ -1344,13 +1347,15 @@ export default function EtbPage() {
   // ÖFFNET, nicht was filtert. Unter `md` rollt er einzeilig im Kopf (LFH-955 D3).
   const kopfAktionen = istSchmal ? (
     <>
-      {typleiste}
+      {!isTypInLeiste && typleiste}
       {/* Sendestatus in der Aktionszeile, nicht in der Meta-Zeile: dort bräche er mit der spät
           kommenden Zahl um und schöbe die Zeitachse; hier nimmt er der rollenden Typleiste Breite,
-          keine Höhe (kwc2yszv D7). */}
-      <span style={{ display: 'inline-flex', alignItems: 'center', flex: '0 0 auto' }}>
-        {sendestatus}
-      </span>
+          keine Höhe (kwc2yszv D7). Im neuen Rahmen steht er nur, wenn etwas aussteht. */}
+      {!(isTypInLeiste && puffer.art === 'uebertragen') && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', flex: '0 0 auto' }}>
+          {sendestatus}
+        </span>
+      )}
       <Button
         aria-expanded={filterleisteSichtbar}
         aria-controls="etb-filterleiste"
@@ -1521,12 +1526,14 @@ export default function EtbPage() {
                 startWerte={filter}
                 onChange={leisteGeaendert}
                 vorn={
-                  istSchmal ? undefined : (
+                  !istSchmal ? (
                     <>
                       {typleiste}
                       {systemKnopf}
                     </>
-                  )
+                  ) : isTypInLeiste ? (
+                    typleiste
+                  ) : undefined
                 }
                 mitte={
                   <>
