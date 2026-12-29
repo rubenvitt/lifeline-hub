@@ -110,6 +110,8 @@ mod uebung_drehbuch;
 mod uebung_leitstelle;
 #[path = "../uebung_regie.rs"]
 mod uebung_regie;
+#[path = "../uebung_rueckfrage.rs"]
+mod uebung_rueckfrage;
 #[path = "../uebung_spieler.rs"]
 mod uebung_spieler;
 #[path = "../uebung_spieler_einheit.rs"]

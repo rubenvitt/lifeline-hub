@@ -424,7 +424,9 @@ Fahrzeug“ mit „fährt auf …“.
 Die Besatzung zeigt die Seite nur, wenn die Module Personal und Fahrzeuge beide freigegeben
 sind. Fehlt eine Freigabe, stehen Fahrzeuge und Personen ohne Besatzung untereinander, darüber
 „Ohne Besatzung“ mit den gesperrten Modulen; „Auf …“, „Vom Fahrzeug lösen“, „Personal der
-Einheit übernehmen“ und die FMS-Wahl fehlen dann, und Namen führen nicht ins gesperrte Modul. Ohne Freigabe Personal bzw. Fahrzeuge bietet
+Einheit übernehmen“ und die FMS-Wahl fehlen dann, und Namen führen nicht ins gesperrte Modul.
+Ohne Freigabe Personal stehen statt der Personen nur ihre Zahl und „keine Freigabe“; der
+Einheitsführer bleibt mit Namen stehen, wählen lässt er sich dann nicht. Ohne Freigabe Personal bzw. Fahrzeuge bietet
 „Person zuordnen …“ bzw. „Fahrzeug zuordnen …“ nichts an und nennt den Grund. Ohne Freigabe Material
 stehen die Posten der Einheit weiter im Paneel „Material“, „Material zuordnen …“ steht gesperrt mit
 „Modul Material gesperrt“, und „Aus Einheit lösen“ und „Ausgeben“ fehlen.

@@ -19,8 +19,9 @@ use crate::personal::{
 };
 use crate::personal::{ADHOC_TEXT_MAX, BEMERKUNG_MAX, EINSATZFUNKTION_MAX};
 use crate::routes::support::{
-    deserialize_optional_field, optional_max, optional_max_tri, parse_enum, parse_flag,
-    pflicht_max, pruefe_koordinate, trimme, trimme_tri,
+    deserialize_optional_field, merke_client_id, optional_max, optional_max_tri, parse_client_id,
+    parse_enum, parse_flag, pflicht_max, pruefe_koordinate, trimme, trimme_tri,
+    zeile_mit_client_id, KraftTabelle,
 };
 use crate::staerke::StaerkePosition;
 use crate::status_ruecknahme::HandStatusRuecknahmeBeleg;
@@ -75,16 +76,22 @@ pub struct DisponierenBody {
     pub personal_id: Option<i64>,
     pub staerke_position: Option<String>,
     pub adhoc: Option<AdhocBody>,
+    /// Idempotenzschlüssel (LLH-2695): Steht im Einsatz schon eine Person unter ihm, legt der
+    /// zweite Versuch nichts an und liefert sie im jetzigen Stand.
+    pub client_id: Option<String>,
 }
 
 /// POST /api/incidents/{id}/personnel — Stamm-Person disponieren ODER Ad-hoc anlegen.
-/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag.
+/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag. Mit `client_id` wiederholbar
+/// (LLH-2695): Die Wiederholung antwortet 201 mit der Person im jetzigen Stand, ohne ETB und
+/// ohne Live-Meldung.
 pub async fn disponieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Personal>,
     JsonBody(body): JsonBody<DisponierenBody>,
 ) -> Result<(StatusCode, Json<EinsatzPersonalAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let client_id = parse_client_id(body.client_id.as_deref())?;
     // Validierung + Aufbereitung VOR der Tx (der Tx-Body kann wiederholt laufen).
     enum Vorbereitet {
         Stamm(i64),
@@ -138,7 +145,15 @@ pub async fn disponieren(
         org_id: ctx.einsatz.org_id,
         benutzer_id: ctx.benutzer.id,
     };
+    // LLH-2695: Steht die Kennung schon im Einsatz, war es der erste Versuch (`None`).
     let disponiert = crate::write_retry!(&state.pool, |conn| {
+        if let Some(cid) = client_id.as_deref() {
+            if let Some(id) =
+                zeile_mit_client_id(conn, KraftTabelle::Personal, einsatz_id, cid).await?
+            {
+                return Ok((id, None));
+            }
+        }
         let disponiert = match &vorbereitet {
             Vorbereitet::Stamm(personal_id) => {
                 let wahl = [kraefte_disposition::PersonalWahl {
@@ -186,12 +201,22 @@ pub async fn disponieren(
                 }
             }
         };
-        Ok(disponiert)
+        merke_client_id(
+            conn,
+            KraftTabelle::Personal,
+            disponiert.id,
+            client_id.as_deref(),
+        )
+        .await?;
+        Ok((disponiert.id, Some(disponiert.reaktiviert)))
     })?;
-    let ep_id = disponiert.id;
+    let (ep_id, neu) = disponiert;
 
     let anzeige = disposition_repo::load_anzeige(&state.pool, einsatz_id, ep_id, true).await?;
-    let text = if disponiert.reaktiviert {
+    let Some(reaktiviert) = neu else {
+        return Ok((StatusCode::CREATED, Json(anzeige)));
+    };
+    let text = if reaktiviert {
         crate::personal::etb_text_erneut_disponiert(&anzeige.name, anzeige.funktion_text())
     } else {
         crate::personal::etb_text_disponiert(&anzeige.name, anzeige.funktion_text())

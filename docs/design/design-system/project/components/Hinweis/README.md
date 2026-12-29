@@ -13,8 +13,7 @@ Der Alert verschwindet beim nächsten Absenden von selbst (react-query räumt `e
 `fehlerText` ist rein und exportiert, damit die Fallunterscheidung ohne Render prüfbar ist.
 „Ohne Fehler NICHTS" ist die Aussage, die ein Primitiv auffliegen lässt, das immer einen Text
 liefert. Den Wortlaut nimmt sie aus `api/client.fehlerText`, damit Netzfehler („nicht
-abgeschickt“) und unklarer Ausgang („erst die Liste prüfen“) am Ort so heißen wie vorher im
-Toast; nur ein fremder Fehler bekommt den Rückfalltext.
+abgeschickt“) und unklarer Ausgang („ist unklar“) am Ort so heißen wie vorher im Toast; nur ein fremder Fehler bekommt den Rückfalltext.
 
 Aus `frontend/src/components/instrument/WarnstufenHinweis.tsx`:
 

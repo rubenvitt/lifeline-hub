@@ -22,6 +22,8 @@ import type {
   Einheit,
   EinsatzPersonal,
 } from '../api/types';
+import { kraefteText } from '../anzeige/staerke';
+import { hatNamen, mitNamen, NAMEN_GESPERRT } from '../kraefte/besatzungNamen';
 
 /** Was die Besatzung von einer Einheit braucht (Ausschnitt aus `EinheitAnzeige`). */
 export type BesatzungEinheit = Pick<Einheit, 'id' | 'name' | 'fuehrer_id' | 'personal_mitglieder'>;
@@ -52,9 +54,14 @@ export function bisherigeBesatzung(
 ): string[] | null {
   if (!einheiten) return null;
   const jeEinheit = new Map(einheiten.map((e) => [e.id, e]));
-  return besatzungEinheiten(schicht).flatMap((id) =>
-    (jeEinheit.get(id)?.personal_mitglieder ?? []).map((m) => m.name),
+  const personen = besatzungEinheiten(schicht).flatMap(
+    (id) => jeEinheit.get(id)?.personal_mitglieder ?? [],
   );
+  // Ohne Freigabe Personal kommen keine Namen (LLH-2694): dann nur die Zahl.
+  if (!hatNamen(personen)) {
+    return [`${kraefteText(personen.length)} · ${NAMEN_GESPERRT}`];
+  }
+  return mitNamen(personen).map((m) => m.name);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uebungszeit } from '../../anzeige/dauer';
@@ -27,6 +27,7 @@ import {
 } from '../../components/instrument';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
+import { IconChevronRechts, IconChevronRunter } from '../../icons';
 import { STELLENART } from '../../stammdaten/drehbuch/drehbuchText';
 
 /** Eine Rolle mit ihrer Stelle im Formular; `null` heißt: noch keine gewählt. */
@@ -340,6 +341,7 @@ export function UebungBesetzungAnzeige({
                   return (
                     <GespieltSchalter
                       rolle={rolle}
+                      mitFakten={inRegie}
                       onWechsel={(played) => umschalten.mutate({ nr: rolle.nr, played })}
                     />
                   );
@@ -381,24 +383,64 @@ const GESPIELT_OPTIONEN = [
 
 /**
  * Gespielt oder besetzt je Rolle (LLH-2718), auch während der Übung: Gespielt handelt die App
- * an der Stelle, besetzt arbeiten dort Menschen. Daneben der Zustand, den das Modell meldet.
+ * an der Stelle, besetzt arbeiten dort Menschen. Daneben der Zustand, den das Modell meldet, und
+ * in der Regie das Faktenblatt (LLH-2722), aus dem die Stelle Rückfragen beantwortet.
  */
 function GespieltSchalter({
   rolle,
+  mitFakten,
   onWechsel,
 }: {
   rolle: UebungRolle;
+  mitFakten: boolean;
   onWechsel: (played: boolean) => void;
 }) {
+  // Ältere Server liefern kein Faktenblatt.
+  const fakten = rolle.facts ?? [];
   return (
-    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
-      <Segmentleiste<'gespielt' | 'besetzt'>
-        beschriftung={`${rolle.role} gespielt oder besetzt`}
-        wert={rolle.played ? 'gespielt' : 'besetzt'}
-        onWechsel={(w) => onWechsel(w === 'gespielt')}
-        optionen={GESPIELT_OPTIONEN}
-      />
-      {rolle.played && rolle.state && <Textstufe ton="gedaempft">{rolle.state}</Textstufe>}
+    <Stapel abstand="xs">
+      <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+        <Segmentleiste<'gespielt' | 'besetzt'>
+          beschriftung={`${rolle.role} gespielt oder besetzt`}
+          wert={rolle.played ? 'gespielt' : 'besetzt'}
+          onWechsel={(w) => onWechsel(w === 'gespielt')}
+          optionen={GESPIELT_OPTIONEN}
+        />
+        {rolle.played && rolle.state && <Textstufe ton="gedaempft">{rolle.state}</Textstufe>}
+      </Stapel>
+      {mitFakten && rolle.played && fakten.length > 0 && (
+        <Faktenblatt rolle={rolle.role} fakten={fakten} />
+      )}
+    </Stapel>
+  );
+}
+
+/** Das Faktenblatt einer gespielten Stelle, aufklappbar: der Sprechzettel für Rückfragen. */
+function Faktenblatt({ rolle, fakten }: { rolle: string; fakten: string[] }) {
+  const [offen, setOffen] = useState(false);
+  const listeId = useId();
+  return (
+    <Stapel abstand="xs">
+      <Button
+        type="link"
+        aria-expanded={offen}
+        aria-controls={listeId}
+        aria-label={`Faktenblatt ${rolle}`}
+        icon={offen ? <IconChevronRunter /> : <IconChevronRechts />}
+        onClick={() => setOffen(!offen)}
+        style={{ alignSelf: 'flex-start', paddingInline: 0 }}
+      >
+        Faktenblatt
+      </Button>
+      {offen && (
+        <ul id={listeId} style={{ margin: 0, paddingInlineStart: '1.25em' }}>
+          {fakten.map((f) => (
+            <li key={f}>
+              <Textstufe>{f}</Textstufe>
+            </li>
+          ))}
+        </ul>
+      )}
     </Stapel>
   );
 }

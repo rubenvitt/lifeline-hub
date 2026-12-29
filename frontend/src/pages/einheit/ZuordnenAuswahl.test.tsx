@@ -351,7 +351,9 @@ describe('ZuordnenAuswahl · anlegen an Ort und Stelle (LLH-2275)', () => {
     const aufrufe: string[] = [];
     server.use(
       http.post('/api/incidents/1/personnel', async ({ request }) => {
-        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        // Die API-Schicht legt der Anlage eine Kennung bei (LLH-2695).
+        const { client_id, ...rest } = (await request.json()) as { client_id?: unknown };
+        aufrufe.push(`POST ${JSON.stringify(rest)} · Kennung ${typeof client_id}`);
         return HttpResponse.json({ id: 77, name: 'Neu Nina' });
       }),
       http.put('/api/incidents/1/units/10/personnel/:epId', ({ params }) => {
@@ -363,14 +365,18 @@ describe('ZuordnenAuswahl · anlegen an Ort und Stelle (LLH-2275)', () => {
     await oeffne('Person zuordnen …');
     await userEvent.keyboard('Neu Nina');
     await waehle('Person zuordnen …', '„Neu Nina“ als Person anlegen');
-    await waitFor(() => expect(aufrufe).toEqual(['POST {"adhoc":{"name":"Neu Nina"}}', 'PUT 77']));
+    await waitFor(() =>
+      expect(aufrufe).toEqual(['POST {"adhoc":{"name":"Neu Nina"}} · Kennung string', 'PUT 77']),
+    );
   });
 
   it('Fahrzeug: ein unbekannter Funkrufname wird ad hoc disponiert und zugeordnet', async () => {
     const aufrufe: string[] = [];
     server.use(
       http.post('/api/incidents/1/vehicles', async ({ request }) => {
-        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        // Die API-Schicht legt der Anlage eine Kennung bei (LLH-2695).
+        const { client_id, ...rest } = (await request.json()) as { client_id?: unknown };
+        aufrufe.push(`POST ${JSON.stringify(rest)} · Kennung ${typeof client_id}`);
         return HttpResponse.json({ id: 88, funkrufname: '12-83-9' });
       }),
       http.put('/api/incidents/1/units/10/vehicles/:efId', ({ params }) => {
@@ -383,7 +389,10 @@ describe('ZuordnenAuswahl · anlegen an Ort und Stelle (LLH-2275)', () => {
     await userEvent.keyboard('12-83-9');
     await waehle('Fahrzeug zuordnen …', '„12-83-9“ als Fahrzeug anlegen');
     await waitFor(() =>
-      expect(aufrufe).toEqual(['POST {"adhoc":{"funkrufname":"12-83-9"}}', 'PUT 88']),
+      expect(aufrufe).toEqual([
+        'POST {"adhoc":{"funkrufname":"12-83-9"}} · Kennung string',
+        'PUT 88',
+      ]),
     );
   });
 

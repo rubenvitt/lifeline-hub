@@ -40,6 +40,9 @@ pub struct UebungRolle {
     /// Stelle nichts getan hat oder kein Modell sie spielt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
+    /// Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil
+    /// („2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat.
+    pub facts: Vec<String>,
 }
 
 /// Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.
@@ -279,8 +282,10 @@ pub async fn laden(
         Option<i64>,
         bool,
         Option<String>,
+        Option<String>,
     )> = sqlx::query_as(
-        "SELECT nr, rolle, art, uhs_id, einheit_id, gespielt = 1, json_extract(lauf, '$.lage') \
+        "SELECT nr, rolle, art, uhs_id, einheit_id, gespielt = 1, json_extract(lauf, '$.lage'), \
+             json_extract(lauf, '$.fakten') \
              FROM uebung_rolle WHERE uebung_id = ? ORDER BY nr",
     )
     .bind(uebung_id)
@@ -293,7 +298,7 @@ pub async fn laden(
             .await?;
     let cast = rollen
         .into_iter()
-        .map(|(nr, role, art, uhs_id, unit_id, played, state)| {
+        .map(|(nr, role, art, uhs_id, unit_id, played, state, fakten)| {
             Ok(UebungRolle {
                 nr,
                 role,
@@ -303,6 +308,10 @@ pub async fn laden(
                 unit_id,
                 played,
                 state,
+                // Ein kaputter Lauf zeigt kein Faktenblatt, statt die Besetzung zu verweigern.
+                facts: fakten
+                    .and_then(|f| serde_json::from_str(&f).ok())
+                    .unwrap_or_default(),
             })
         })
         .collect::<Result<_, AppError>>()?;

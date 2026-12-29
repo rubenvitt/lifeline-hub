@@ -9,6 +9,9 @@ import type { EinsatzMaterial } from '../api/types';
 import type { MaterialOrtRef } from './materialPosten';
 import MaterialAmOrt, { type MaterialAmOrtProps } from './MaterialAmOrt';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 /**
  * Der eine Baustein für Material an Einheit, Fahrzeug, UHS und Bereitstellungsraum (LLH-1225,
  * design.md D8): Zeilen mit Menge und Status, Kopfzahl, „Ausgeben“, Lösen je Ort, „Material
@@ -309,7 +312,10 @@ describe('MaterialAmOrt (LLH-1225 D8)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hierher' }));
     await waitFor(() =>
       expect(gesendet).toEqual([
-        { url: '/api/incidents/1/material/12/split', body: { menge: 20, uhs_id: 7 } },
+        {
+          url: '/api/incidents/1/material/12/split',
+          body: { menge: 20, uhs_id: 7, client_id: kennung },
+        },
       ]),
     );
     expect(patches).toEqual([]);

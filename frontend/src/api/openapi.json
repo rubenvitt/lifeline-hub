@@ -8461,7 +8461,6 @@
         "description": "Personal-Mitglied einer Einheit (leichtgewichtig für die Einheiten-Anzeige).",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -8489,7 +8488,11 @@
             "description": "`true`, wenn diese Person als Führer der Einheit eingetragen ist."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag\nbleibt, damit Anzahl, Funktion und Position stimmen."
           },
           "staerke_position": {
             "oneOf": [
@@ -19300,7 +19303,6 @@
         "description": "Eine Person der letzten Besetzung.",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -19336,7 +19338,11 @@
             "description": "Sie führte die Einheit."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal wie\n[`EinheitMitgliedPerson::name`] (LLH-2694)."
           }
         }
       },
@@ -29244,9 +29250,17 @@
           "nr",
           "role",
           "kind",
-          "played"
+          "played",
+          "facts"
         ],
         "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil\n(„2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat."
+          },
           "kind": {
             "$ref": "#/components/schemas/Rollenart"
           },

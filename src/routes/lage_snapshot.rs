@@ -92,6 +92,10 @@ async fn redigiere_nach_modulrechten(
     let Some(obj) = dok.daten.as_object_mut() else {
         return Ok(());
     };
+    // Stände von vor LLH-2694 tragen noch die Namen der Besatzung; keine Karte zeigt sie.
+    if let Some(serde_json::Value::Array(einheiten)) = obj.get_mut("einheiten") {
+        einheiten.iter_mut().for_each(ohne_personennamen);
+    }
     for (feld, modul) in REDIGIERBARE_MODUL_FELDER {
         // Leseweg: Felder der Antwort nach Freigabe leeren.
         match ctx.fordere_modul_zugriff(&state.pool, modul).await {
@@ -103,6 +107,21 @@ async fn redigiere_nach_modulrechten(
         }
     }
     Ok(())
+}
+
+/// Nimmt aus einer eingefrorenen Einheit die Namen der Personen heraus, wie
+/// [`crate::einheit::EinheitAnzeige::ohne_personennamen`] an einer frisch eingefrorenen (LLH-2694,
+/// ADR-0206): an der Besatzung und an der letzten Besetzung. Die Einträge bleiben.
+fn ohne_personennamen(einheit: &mut serde_json::Value) {
+    for pfad in ["/personal_mitglieder", "/letzte_besetzung/personal"] {
+        if let Some(serde_json::Value::Array(liste)) = einheit.pointer_mut(pfad) {
+            for p in liste {
+                if let Some(o) = p.as_object_mut() {
+                    o.remove("name");
+                }
+            }
+        }
+    }
 }
 
 /// GET /api/incidents/{id}/situation-snapshots/{sid} — Volldokument eines Standes (inkl. `daten`).
@@ -203,4 +222,30 @@ pub async fn fremdebene_daten(
         HeaderValue::from_static("application/geo+json"),
     );
     Ok((headers, geojson).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    /// Ein Stand von vor LLH-2694 verliert beim Lesen die Namen der Besatzung, sonst nichts.
+    #[test]
+    fn alter_stand_verliert_die_namen_der_besatzung() {
+        let mut einheit = json!({
+            "name": "Florian 1",
+            "fuehrer_name": "Anna",
+            "personal_mitglieder": [{ "ep_id": 1, "name": "Anna", "ist_fuehrer": true }],
+            "letzte_besetzung": { "personal": [{ "ep_id": 2, "name": "Ben", "ist_fuehrer": false }] },
+        });
+        super::ohne_personennamen(&mut einheit);
+        assert_eq!(
+            einheit,
+            json!({
+                "name": "Florian 1",
+                "fuehrer_name": "Anna",
+                "personal_mitglieder": [{ "ep_id": 1, "ist_fuehrer": true }],
+                "letzte_besetzung": { "personal": [{ "ep_id": 2, "ist_fuehrer": false }] },
+            })
+        );
+    }
 }

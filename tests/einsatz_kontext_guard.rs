@@ -837,6 +837,7 @@ const NUR_FREIGABE: &[&str] = &[
     ".fordere_modul_zugriff(",
     ".darf_modul(",
     ".fordere_zielmodul::<",
+    ".darf_zielmodul::<",
     "modul_freigabe(",
     "fordere_modul_zugriff_laden(",
     "can_use_modul_tx(",

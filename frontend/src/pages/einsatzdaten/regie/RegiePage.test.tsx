@@ -324,6 +324,48 @@ describe('RegiePage: Drehbuch und Stellen (LLH-2716)', () => {
     expect(screen.queryByText('Streife unterwegs')).toBeNull();
   });
 
+  it('läuft: Faktenblatt der gespielten Stelle aufklappen (LLH-2722)', async () => {
+    const rolle = { nr: 1, role: 'UHS Festplatz', kind: 'uhs', uhs_id: 31, played: true };
+    const handler = [
+      ...stellen,
+      http.get('/api/incidents/7/exercise/cast', () =>
+        HttpResponse.json({
+          script_title: kopf.title,
+          inject_count: 12,
+          cast: [
+            {
+              ...rolle,
+              state: '6 von 8 Plätzen belegt',
+              facts: ['in Betrieb', '2 von 8 Behandlungsplätzen frei, 6 belegt'],
+            },
+            { nr: 2, role: 'Streife 1', kind: 'einheit', unit_id: 21, played: true, facts: [] },
+          ],
+        }),
+      ),
+    ];
+    setup(
+      uebung({
+        exercise: {
+          id: 1,
+          state: 'laeuft',
+          exercise_time_ms: 0,
+          running_since: '2026-12-28T12:00:00.000Z',
+        },
+      }),
+      true,
+      ...handler,
+    );
+    const knopf = await screen.findByRole('button', { name: 'Faktenblatt UHS Festplatz' });
+    expect(knopf).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('in Betrieb')).toBeNull();
+    // Ohne Fakten kein Knopf.
+    expect(screen.queryByRole('button', { name: 'Faktenblatt Streife 1' })).toBeNull();
+    await userEvent.click(knopf);
+    expect(knopf).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('in Betrieb')).toBeInTheDocument();
+    expect(screen.getByText('2 von 8 Behandlungsplätzen frei, 6 belegt')).toBeInTheDocument();
+  });
+
   it('beendet: kein Schalter gespielt/besetzt (LLH-2718)', async () => {
     const handler = [
       ...stellen,

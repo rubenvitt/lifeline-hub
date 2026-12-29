@@ -68,6 +68,7 @@ import {
 import type { BesatzungErrors } from './useBesatzungErrors';
 import { Status } from '../../components/instrument/Status';
 import { mittelZeile, useMittelMarke } from '../../kraefte/arbeitsplatz/mittelMarke';
+import { hatNamen, mitNamen, NAMEN_GESPERRT } from '../../kraefte/besatzungNamen';
 import {
   HelferTelefon,
   HelferZeichen,
@@ -174,7 +175,7 @@ interface FahrzeugEintrag {
   flach: Einheit['fahrzeug_mitglieder'][number] | null;
 }
 
-const fromMitglied = (m: Einheit['personal_mitglieder'][number]): PersonRow => ({
+const fromMitglied = (m: Einheit['personal_mitglieder'][number] & { name: string }): PersonRow => ({
   epId: m.ep_id,
   name: m.name,
   position: m.staerke_position ?? null,
@@ -402,7 +403,7 @@ export default function FahrzeugeBesatzung({
         ...mittel.fahrzeuge.flatMap((f) => f.besatzung.map(fromBaum)),
         ...mittel.ohneFahrzeug.map(fromBaum),
       ]
-    : einheit.personal_mitglieder.map(fromMitglied);
+    : mitNamen(einheit.personal_mitglieder).map(fromMitglied);
   const kontext = useZeilenMenueKontext(personMenue, {
     finde: (k) => allePersonen.find((p) => p.epId === k),
     schluessel: (p) => p.epId,
@@ -821,7 +822,16 @@ export default function FahrzeugeBesatzung({
             </div>
           );
         })}
-        {einheit.personal_mitglieder.map((m) => renderPersonRow(fromMitglied(m)))}
+        {hatNamen(einheit.personal_mitglieder) ? (
+          mitNamen(einheit.personal_mitglieder).map((m) => renderPersonRow(fromMitglied(m)))
+        ) : (
+          // Ohne Freigabe Personal kommen keine Namen (LLH-2694): nur die Zahl.
+          <div data-lfh="einheit-personen-gesperrt" style={rowStyle}>
+            <span style={{ color: rollen.gedaempft }}>
+              {kraefteText(einheit.personal_mitglieder.length)} · {NAMEN_GESPERRT}
+            </span>
+          </div>
+        )}
       </>
     );
   }

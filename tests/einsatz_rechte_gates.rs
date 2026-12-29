@@ -1041,3 +1041,84 @@ async fn fuehrungskraft_der_org_liest_trotz_eingeschraenkter_rolle() {
     .await;
     assert_eq!(s, StatusCode::OK);
 }
+
+// ---------- Namen der Besatzung (LLH-2694, ADR-0206) ----------
+
+/// Die Besatzung der Einheit `id` aus einer Antwort mit Einheiten (Liste oder eine Einheit).
+fn besatzung(v: &serde_json::Value, id: i64) -> serde_json::Value {
+    let einheit = match v.as_array() {
+        Some(liste) => liste.iter().find(|e| e["id"] == id).unwrap().clone(),
+        None => v.clone(),
+    };
+    einheit["personal_mitglieder"].clone()
+}
+
+/// Ohne Lesen Personal kommt die Besatzung gezählt, aber ohne Namen, an der Liste wie an jeder
+/// Antwort eines Schreibwegs; der Einheitsführer bleibt. Mit Personal kommen die Namen.
+#[tokio::test]
+async fn namen_der_besatzung_nur_mit_freigabe_personal() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "Florian 1").await;
+    let ep = common::stammpersonal_disponieren(&app, &admin, einsatz, "Anna").await;
+    let pfad = format!("/api/incidents/{einsatz}/units/{einheit}");
+    let (s, _) = anfrage(&app, "PUT", &format!("{pfad}/personnel/{ep}"), &admin, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let fuehrer = format!(r#"{{"fuehrer_id":{ep}}}"#);
+    let (s, v) = anfrage(&app, "PATCH", &pfad, &admin, Some(&fuehrer)).await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+
+    let mut rechte = liest_ohne("personal").keys();
+    rechte.push("module:einheiten:write".into());
+    let (_, ohne) = mit_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "lagekarte",
+        Rechte::aus_keys(&rechte).unwrap(),
+        None,
+        "keine",
+    )
+    .await;
+
+    let liste = format!("/api/incidents/{einsatz}/units");
+    let (s, v) = anfrage(&app, "GET", &liste, &ohne, None).await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    let personen = besatzung(&v, einheit);
+    assert_eq!(personen.as_array().unwrap().len(), 1, "Anzahl bleibt");
+    assert_eq!(personen[0]["ep_id"], ep);
+    assert_eq!(personen[0]["ist_fuehrer"], true);
+    assert!(personen[0].get("name").is_none(), "kein Name: {personen:?}");
+    let einheit_v = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == einheit)
+        .unwrap();
+    assert_eq!(einheit_v["fuehrer_name"], "Anna", "Führer bleibt");
+    assert_eq!(
+        einheit_v["ist"]["mannschaft"].as_i64().unwrap()
+            + einheit_v["ist"]["fuehrer"].as_i64().unwrap()
+            + einheit_v["ist"]["unterfuehrer"].as_i64().unwrap(),
+        1,
+        "Stärke bleibt"
+    );
+
+    // Auch die Antwort eines Schreibwegs.
+    let (s, v) = anfrage(
+        &app,
+        "PATCH",
+        &pfad,
+        &ohne,
+        Some(r#"{"bemerkung":"Pumpe"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    assert!(besatzung(&v, einheit)[0].get("name").is_none(), "{v:?}");
+
+    let (s, v) = anfrage(&app, "GET", &liste, &admin, None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(besatzung(&v, einheit)[0]["name"], "Anna", "mit Personal");
+}
