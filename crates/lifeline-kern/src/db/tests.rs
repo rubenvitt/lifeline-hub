@@ -17225,3 +17225,42 @@ async fn migration_0495_uebung_spieler() {
             .unwrap();
     assert_eq!(nach, None, "die Kopplung verliert ihre Rolle mit der Übung");
 }
+
+/// LLH-2719: Übernahme einer gespielten Stelle durch ein echtes Gerät. Bestehende Rollen gelten
+/// als gespielt seit Beginn (`gespielt_seit` NULL); die Spalte nimmt einen Zeitpunkt.
+#[tokio::test]
+async fn migration_0496_uebung_spieler_uebernahme() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 496;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) VALUES (?, 1, 'UHS 1', 'uhs')",
+    )
+    .bind(u)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let alt: (i64, Option<String>) =
+        sqlx::query_as("SELECT gespielt, gespielt_seit FROM uebung_rolle WHERE nr = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(alt, (1, None), "bestehende Rollen: gespielt seit Beginn");
+    sqlx::query("UPDATE uebung_rolle SET gespielt_seit = datetime('now') WHERE nr = 1")
+        .execute(&pool)
+        .await
+        .expect("Zeitpunkt des Zurückschaltens");
+}

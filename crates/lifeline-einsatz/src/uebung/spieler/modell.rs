@@ -4,8 +4,9 @@
 //! Modell zurück ([`Ablaufmodell::antwort`]): so sieht es, was es angelegt hat, und über eine
 //! lesende Handlung (`GET`), was die Übenden an seiner Stelle erfasst haben.
 //!
-//! Die Modelle der UHS, der Einheiten und der Leitstelle folgen in den Teilen 5–7; bis dahin
-//! spielt keine Stelle ([`OhneModelle`]). Die Tests nehmen ein Probemodell.
+//! Die Modelle der UHS, der Einheiten und der Leitstelle (Teile 5–7) liegen je in einer eigenen
+//! Datei neben diesem Modul; [`Standardmodelle`] ordnet sie den Stellenarten zu. Die Tests des
+//! Rahmens nehmen ein Probemodell.
 
 use axum::http::{Method, StatusCode};
 use serde_json::{Map, Value};
@@ -121,5 +122,18 @@ pub struct OhneModelle;
 impl Modelle for OhneModelle {
     fn fuer(&self, _art: Rollenart) -> Option<&dyn Ablaufmodell> {
         None
+    }
+}
+
+/// Die Modelle dieses Stands, je Stellenart. Jedes Modell liegt in seiner eigenen Datei
+/// (`spieler/uhs.rs` …); eine Stellenart ohne Eintrag spielt nicht.
+pub struct Standardmodelle;
+
+impl Modelle for Standardmodelle {
+    fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell> {
+        match art {
+            Rollenart::Uhs => Some(&super::uhs::Uhs),
+            _ => None,
+        }
     }
 }

@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -196,6 +196,12 @@ ETB-Einträge, Personen), trägt die Marke „GESPIELT“ mit der Rolle, etwa �
 3. „gespielt“ wählen, um die Stelle wieder an die App zu geben. Sie macht bei der aktuellen
    Übungszeit weiter, ohne die besetzte Zeit nachzuholen.
 
+Koppelt jemand an einer gespielten UHS ein UHS-Tablet oder einen UHS-Laptop (an einer gespielten
+Einheit ein Gerät der Einheit), übernimmt das Gerät die Stelle: Die App schaltet sie auf
+„besetzt“, das ETB hält etwa „Übung: UHS 1 wird ab jetzt besetzt (Gerät „Tablet 1“ gekoppelt).“
+fest. Wer danach wieder „gespielt“ wählt, gibt die Stelle zurück; das schon gekoppelte Gerät
+übernimmt dann nicht noch einmal, erst eine neue Kopplung.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
@@ -291,6 +297,36 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   Vorschlag übernimmt Enter erst, wenn er mit den Pfeiltasten angesteuert ist. Trägt die
   Führungsstelle genau ein Fahrzeug, steht dessen Funkrufname grau im leeren Feld; gespeichert
   wird er erst, wenn ihn jemand wählt.
+
+### Was eine gespielte UHS tut
+
+Eine gespielte UHS arbeitet, als wäre sie besetzt, und nutzt dafür nur, was auch ein UHS-Laptop
+kann:
+
+- **Aufbau:** Hat die UHS noch keine Plätze, legt sie Behandlungsplätze an und meldet nach dem
+  Aufbau „Aufbau abgeschlossen, einsatzbereit“. Steht die UHS noch auf „geplant“, bittet sie die
+  Einsatzleitung, die UHS in Betrieb zu nehmen, und erinnert alle 15 Minuten daran.
+- **Patienten:** Im Betrieb kommen Patienten nach der Rate und dem Sichtungsmix des Drehbuchs
+  (Vorgabe acht je Stunde, meist SK III). Sie erfasst sie im Eingang, sichtet sie, legt sie
+  nach Dringlichkeit auf freie Plätze und entnimmt dabei Material. Aufbereitete Plätze gibt sie
+  nach einigen Minuten wieder frei. Patienten, die die Einsatzleitung ihr zuweist oder die
+  Menschen an ihr erfassen, übernimmt sie genauso.
+- **Transport:** Nach der Behandlung entlässt sie den Patienten oder meldet Transportbedarf mit
+  Sichtung, Priorität und Art. Ein Rettungsmittel fordert sie nicht selbst an: Das tut die
+  Einsatzleitung mit „Rettungsmittel anfordern“ am Patienten. Erst wenn es dort „eingetroffen“
+  ist, übergibt sie den Patienten und erfasst den Verbleib.
+- **Wenn es stockt:** Bleibt der Transport aus, erinnert sie nach 15, 30 und 45 Minuten,
+  dringlicher von Mal zu Mal. Sind alle Plätze belegt, meldet sie, wie viele warten; ein
+  wartender Patient SK II verschlechtert sich nach 30 Minuten auf SK I. Geht ein
+  Verbrauchsmaterial zur Neige, meldet sie Nachschub wie „Nachschub melden“ am Gerät.
+- **Lage:** Alle 30 Minuten schickt sie eine Lagemeldung mit belegten Plätzen, Wartenden,
+  offenen Transporten und Versorgten. Ihren Stand zeigt die Seite „Regie“ unter „Stellen“, etwa
+  „4/6 Plätze · 2 wartend · 1 Transport offen“.
+
+Ihre Meldungen gehen an die „Einsatzleitung“, Absender ist die UHS. Ihre Patienten tragen die
+Marke „GESPIELT“ auch im Grundriss und im Wartebereich der UHS. Rate, Mix, Plätze und Dauer
+stehen im Drehbuch bei der Rolle; ohne Angabe gelten die Vorgaben. Mehr als 30 Patienten
+zugleich nimmt sie nicht auf und meldet „UHS voll, keine weitere Aufnahme möglich.“
 
 ### Programmpunkte
 
