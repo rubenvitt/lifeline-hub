@@ -7962,7 +7962,6 @@
         "description": "Personal-Mitglied einer Einheit (leichtgewichtig für die Einheiten-Anzeige).",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -7990,7 +7989,11 @@
             "description": "`true`, wenn diese Person als Führer der Einheit eingetragen ist."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag\nbleibt, damit Anzahl, Funktion und Position stimmen."
           },
           "staerke_position": {
             "oneOf": [
@@ -18776,7 +18779,6 @@
         "description": "Eine Person der letzten Besetzung.",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -18812,7 +18814,11 @@
             "description": "Sie führte die Einheit."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal wie\n[`EinheitMitgliedPerson::name`] (LLH-2694)."
           }
         }
       },

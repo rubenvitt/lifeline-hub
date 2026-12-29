@@ -909,7 +909,7 @@ pub async fn personal_mitglieder(
         .into_iter()
         .map(|r| EinheitMitgliedPerson {
             ep_id: r.ep_id,
-            name: r.name,
+            name: Some(r.name),
             funktion: r.funktion,
             einsatzfunktion: r.einsatzfunktion,
             staerke_position: r.staerke_position,
@@ -957,7 +957,7 @@ pub async fn personal_mitglieder_map(
             .or_default()
             .push(EinheitMitgliedPerson {
                 ep_id: z.ep_id,
-                name: z.name,
+                name: Some(z.name),
                 funktion: z.funktion,
                 einsatzfunktion: z.einsatzfunktion,
                 staerke_position: z.staerke_position,
