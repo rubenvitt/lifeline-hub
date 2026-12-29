@@ -103,9 +103,9 @@ interface FilterBereichProps {
 
 **Files:** Modify `betreuung/BezirkTabelle.tsx`, `betreuung/StellenBlock.tsx`, `pages/gefahren/GefahrenMatrix.tsx`.
 
-- [ ] **Step 1:** Beide Listen erzwingen `form="tabelle"` und haben schon eine `karte`. `Datensicht` nimmt am Handy im neuen Rahmen den Kartenzweig auch bei `form="tabelle"`; Test je Liste: keine `ant-table-body`, jede Karte trägt Name, Stand und das Aufklappen der Meldungen. Fehlt der Karte eine Handlung der Tabelle, kommt sie dazu.
-- [ ] **Step 2:** Gefahren am Handy: je Gefahr eine Zeile mit den betroffenen Schutzgütern als Text, Druck öffnet dieselbe Bearbeitung wie heute die Zelle; Griffe zählen und im Test festhalten.
-- [ ] **Step 3:** Lauf grün, Commit.
+- [x] **Step 1:** Beide Listen erzwingen `form="tabelle"` und haben schon eine `karte`. `Datensicht` nimmt am Handy im neuen Rahmen den Kartenzweig auch bei `form="tabelle"`; Test je Liste: keine `ant-table-body`, jede Karte trägt Name, Stand und das Aufklappen der Meldungen. Fehlt der Karte eine Handlung der Tabelle, kommt sie dazu.
+- [x] **Step 2:** Gefahren am Handy: je Gefahr eine Zeile mit den betroffenen Schutzgütern als Text, Druck öffnet dieselbe Bearbeitung wie heute die Zelle; Griffe zählen und im Test festhalten.
+- [x] **Step 3:** Lauf grün, Commit.
 
 ### Task 8: Messen, Regeln, Bilder, PR
 
