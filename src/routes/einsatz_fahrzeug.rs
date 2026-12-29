@@ -21,8 +21,8 @@ use crate::fahrzeug::{ADHOC_TEXT_MAX, BEMERKUNG_MAX};
 use crate::katalog::StatusKategorie;
 use crate::kraefte_disposition;
 use crate::routes::support::{
-    deserialize_optional_field, optional_max, optional_max_tri, parse_flag, pflicht_max,
-    pruefe_koordinate, trimme_tri,
+    deserialize_optional_field, merke_client_id, optional_max, optional_max_tri, parse_client_id,
+    parse_flag, pflicht_max, pruefe_koordinate, trimme_tri, zeile_mit_client_id, KraftTabelle,
 };
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -68,16 +68,22 @@ pub struct AdhocBody {
 pub struct DisponierenBody {
     pub fahrzeug_id: Option<i64>,
     pub adhoc: Option<AdhocBody>,
+    /// Idempotenzschlüssel (LLH-2695): Steht im Einsatz schon ein Fahrzeug unter ihm, legt der
+    /// zweite Versuch nichts an und liefert es im jetzigen Stand.
+    pub client_id: Option<String>,
 }
 
 /// POST /api/incidents/{id}/vehicles — Stamm-Fahrzeug disponieren ODER Ad-hoc anlegen.
-/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag.
+/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag. Mit `client_id` wiederholbar
+/// (LLH-2695): Die Wiederholung antwortet 201 mit dem Fahrzeug im jetzigen Stand, ohne ETB und
+/// ohne Live-Meldung.
 pub async fn disponieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
     JsonBody(body): JsonBody<DisponierenBody>,
 ) -> Result<(StatusCode, Json<EinsatzFahrzeugAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let client_id = parse_client_id(body.client_id.as_deref())?;
     // Validierung + Aufbereitung VOR der Tx (Vorladen/Guards bleiben außerhalb des Tx-Bodys).
     enum Vorbereitet {
         Stamm(i64),
@@ -120,7 +126,16 @@ pub async fn disponieren(
     // (BEGIN IMMEDIATE + Retry). Der In-Tx-Reload liefert die aufgelöste Anzeige (funkrufname)
     // für ETB-Text UND Response. SSE erst nach dem Commit (Reinheits-Kontrakt).
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    // LLH-2695: Steht die Kennung schon im Einsatz, war es der erste Versuch (kein ETB).
     let (anzeige, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        if let Some(cid) = client_id.as_deref() {
+            if let Some(id) =
+                zeile_mit_client_id(conn, KraftTabelle::Fahrzeug, einsatz_id, cid).await?
+            {
+                let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, id, true).await?;
+                return Ok((anzeige, None));
+            }
+        }
         let disponiert = match &vorbereitet {
             // Ein entlassenes oder storniertes Fahrzeug wird wieder aufgenommen (LLH-1079, D7).
             Vorbereitet::Stamm(fahrzeug_id) => {
@@ -158,6 +173,13 @@ pub async fn disponieren(
                 reaktiviert: false,
             })?,
         };
+        merke_client_id(
+            conn,
+            KraftTabelle::Fahrzeug,
+            disponiert.id,
+            client_id.as_deref(),
+        )
+        .await?;
         let anzeige =
             disposition_repo::load_anzeige_tx(conn, einsatz_id, disponiert.id, true).await?;
         let text = if disponiert.reaktiviert {
@@ -168,8 +190,11 @@ pub async fn disponieren(
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
                 .await?;
-        Ok((anzeige, etb_id))
+        Ok((anzeige, Some(etb_id)))
     })?;
+    let Some(etb_id) = etb_id else {
+        return Ok((StatusCode::CREATED, Json(anzeige)));
+    };
     // `fahrzeug` frischt das Einsatztagebuch nicht auf, der Eintrag geht eigens hinaus
     // (LLH-1952).
     state.live.publiziere(einsatz_id, etb_id);
