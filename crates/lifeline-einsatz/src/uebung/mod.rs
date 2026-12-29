@@ -6,11 +6,13 @@
 //! [`check_uebungseinsatz`] baut; so ist die Sperre auf die Einsatzart Übung im Typ festgehalten.
 //! Einzige Ausnahme ist [`repo::beenden`]: Beenden geht immer.
 
+pub mod auswertung;
 pub mod besetzung;
 pub mod drehbuch;
 pub mod einlage;
 pub mod repo;
 pub mod spieler;
+pub mod uhr;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::Serialize;

@@ -470,6 +470,20 @@ export function regieplanPfad(einsatzId: number): string {
 }
 
 /**
+ * Auswertung der Übung (LLH-2724): ohne `uebung` die neueste Übung des Einsatzes, sonst die
+ * genannte (Query `uebung`).
+ */
+export function auswertungPfad(einsatzId: number, uebung?: number): string {
+  const basis = `${regiePfad(einsatzId)}/auswertung`;
+  return uebung == null ? basis : `${basis}?uebung=${uebung}`;
+}
+
+/** Auswertung – Druckansicht (LLH-2724) einer Übung. */
+export function auswertungDruckPfad(einsatzId: number, uebung: number): string {
+  return `${regiePfad(einsatzId)}/auswertung/druck?uebung=${uebung}`;
+}
+
+/**
  * Pfad des ZIP mit Anhängen und Tabellen der Einsatzakte (LLH-1835, `src/routes/einsatzakte.rs`).
  * Die Zeiten der Tabellen folgen der Schreibweise der Akte (LLH-2435), Vorgabe Einsatz.
  */

@@ -312,6 +312,8 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // Übung und Übungsuhr (LLH-2715, ADR-0205): modul-los wie der Abschluss; Präfix für alle
     // Schritte unter `…/exercise`.
     ("/api/incidents/{id}/exercise", None),
+    // Auswertung der Übungen (LLH-2724): modul-los wie die Übung.
+    ("/api/incidents/{id}/exercises", None),
     ("/api/incidents/{id}/retention-period", None),
     // Nachbereitungsfrist (LLH-1494): wie die Aufbewahrungsfrist.
     ("/api/incidents/{id}/follow-up", None),

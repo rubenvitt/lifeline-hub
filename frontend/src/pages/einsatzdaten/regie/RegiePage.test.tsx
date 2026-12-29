@@ -30,6 +30,7 @@ function setup(einsatz: EinsatzAnzeige, trainingsmodus = true, ...eigene: HttpHa
       HttpResponse.json({ org_defaults: { org_id: 1, trainingsmodus } }),
     ),
     http.get('/api/incidents/7/exercise/scripts', () => HttpResponse.json([])),
+    http.get('/api/incidents/7/exercises', () => HttpResponse.json([])),
     http.get('/api/incidents/7/exercise/cast', () =>
       HttpResponse.json({ inject_count: 0, cast: [] }),
     ),

@@ -1589,6 +1589,177 @@ export interface components {
         AusgangFehler: "voruebergehend" | "abgelehnt" | "ungewiss" | "ueberholt" | "anbindung_fehlt" | "anbindung_angehalten" | "anbindung_fehler" | "zu_gross" | "spiegel" | "nicht_zugestellt" | "kein_zutritt" | "verschluesselung";
         /** @enum {string} */
         Ausmass: "gering" | "mittel" | "gross" | "katastrophal";
+        /** @description Eine Einlage in der Auswertung. */
+        AuswertungEinlage: {
+            /**
+             * Format: int64
+             * @description Geplante Übungszeit.
+             */
+            at_ms: number;
+            captured?: components["schemas"]["AuswertungErfasst"] | null;
+            channel: components["schemas"]["Einlageweg"];
+            done?: components["schemas"]["AuswertungSchritt"] | null;
+            expect_note?: string | null;
+            /** @description Absender: die zugeordnete Stelle, sonst die Rolle, sonst der freie Name. */
+            from: string;
+            in_progress?: components["schemas"]["AuswertungSchritt"] | null;
+            /** Format: int64 */
+            nr: number;
+            output?: components["schemas"]["EinlageAusgabe"] | null;
+            reactions: components["schemas"]["AuswertungReaktion"][];
+            received?: components["schemas"]["AuswertungSchritt"] | null;
+            report?: components["schemas"]["Nachweis"] | null;
+            seen?: components["schemas"]["AuswertungSchritt"] | null;
+            state: components["schemas"]["EinlageZustand"];
+            text: string;
+            to?: string | null;
+        };
+        /** @description Eine Meldung einer gespielten Stelle an die Übenden. */
+        AuswertungEreignis: {
+            done?: components["schemas"]["AuswertungSchritt"] | null;
+            in_progress?: components["schemas"]["AuswertungSchritt"] | null;
+            received: components["schemas"]["AuswertungSchritt"];
+            report: components["schemas"]["Nachweis"];
+            seen?: components["schemas"]["AuswertungSchritt"] | null;
+            /** @description Die Stelle (UHS oder Einheit des Einsatzes, sonst die Rolle). */
+            station: string;
+            /** @description Anfang des Wortlauts. */
+            text: string;
+        };
+        /** @description „Erfasst“ einer eingespielten Einlage. */
+        AuswertungErfasst: {
+            record?: components["schemas"]["Nachweis"] | null;
+            /**
+             * @description `digital`: die App legte die Meldung an; `regel`: Vorschlag des Servers; `regie`:
+             *     Entscheidung der Regie.
+             */
+            source: components["schemas"]["AuswertungHerkunft"];
+            step?: components["schemas"]["AuswertungSchritt"] | null;
+        };
+        /**
+         * @description Woher ein Stand kommt: aus der Regel oder von der Regie gesetzt.
+         * @enum {string}
+         */
+        AuswertungHerkunft: "regel" | "regie" | "digital";
+        /**
+         * @description Was die Regie als „erfasst“ zuordnen kann: Meldungen und ETB-Einträge der Übenden während der
+         *     Übung (ETB-Einträge, die zu einer Meldung gehören, über diese).
+         */
+        AuswertungKandidat: {
+            /** @description Absender, wie die Übenden ihn erfassten. */
+            from: string;
+            /**
+             * Format: int64
+             * @description Die Einlage, der sie zugeordnet oder vorgeschlagen ist.
+             */
+            inject_nr?: number | null;
+            record: components["schemas"]["Nachweis"];
+            step: components["schemas"]["AuswertungSchritt"];
+            /** @description Anfang des Wortlauts. */
+            text: string;
+        };
+        /** @description Median und längste Zeiten bis zu einem Schritt. */
+        AuswertungKennzahl: {
+            /**
+             * Format: int64
+             * @description Wie viele Vorgänge den Schritt erreichten.
+             */
+            count: number;
+            /** @description Die längsten, längste zuerst, höchstens fünf. */
+            longest: components["schemas"]["AuswertungLaengste"][];
+            /** Format: int64 */
+            median_ms?: number | null;
+        };
+        /** @description Eine der längsten Zeiten: Dauer und Vorgang (Einlage bzw. Stelle und Meldung). */
+        AuswertungLaengste: {
+            /** Format: int64 */
+            inject_nr?: number | null;
+            /** Format: int64 */
+            ms: number;
+            /** Format: int64 */
+            report_no?: number | null;
+            station?: string | null;
+        };
+        /** @description Eine erwartete Reaktion mit Stand, Herkunft und Nachweis. */
+        AuswertungReaktion: {
+            kind: components["schemas"]["Reaktion"];
+            /** @description Notiz der Regie zur Handsetzung. */
+            note?: string | null;
+            proof?: components["schemas"]["Nachweis"] | null;
+            source: components["schemas"]["AuswertungHerkunft"];
+            state: components["schemas"]["ReaktionStand"];
+        };
+        /** @description Ein Schritt eines Vorgangs: Serverzeit, Übungszeit und die Dauer seit dem Eingang. */
+        AuswertungSchritt: {
+            /**
+             * Format: int64
+             * @description Übungszeit seit dem Eingang (ohne Pausen); fehlt beim Eingang selbst.
+             */
+            after_ms?: number | null;
+            /** @description Serverzeitpunkt (UTC, RFC 3339). */
+            at: string;
+            /**
+             * Format: int64
+             * @description Übungszeit in diesem Moment; fehlt vor dem Start.
+             */
+            exercise_time_ms?: number | null;
+        };
+        /** @description Kopf der ausgewerteten Übung. */
+        AuswertungUebung: {
+            ended_at?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit jetzt bzw. beim Ende.
+             */
+            exercise_time_ms: number;
+            /** Format: int64 */
+            id: number;
+            started_at?: string | null;
+            state: components["schemas"]["UebungZustand"];
+            /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
+            title?: string | null;
+        };
+        /** @description Zusammenfassung der Übung. */
+        AuswertungZusammenfassung: {
+            /**
+             * Format: int64
+             * @description Digital eingespielt.
+             */
+            digital: number;
+            /**
+             * Format: int64
+             * @description Meldungen gespielter Stellen.
+             */
+            events: number;
+            /** Format: int64 */
+            injects: number;
+            /**
+             * Format: int64
+             * @description Noch nicht bzw. nie gelaufen.
+             */
+            not_run: number;
+            /**
+             * Format: int64
+             * @description Eingespielte Einlagen und Ereignisse, die nicht erledigt sind.
+             */
+            open_items: number;
+            /**
+             * Format: int64
+             * @description Erwartete Reaktionen eingespielter Einlagen (ohne „entfällt“).
+             */
+            reactions_expected: number;
+            /** Format: int64 */
+            reactions_met: number;
+            /**
+             * Format: int64
+             * @description Vorgelesen (Sprechzettel).
+             */
+            read_out: number;
+            /** Format: int64 */
+            skipped: number;
+            to_done: components["schemas"]["AuswertungKennzahl"];
+            to_seen: components["schemas"]["AuswertungKennzahl"];
+        };
         /** @description Öffentliche Darstellung eines Providers für die Login-UI (`GET /api/auth/providers`). */
         AuthProviderAnzeige: {
             aktiviert: boolean;
@@ -4422,6 +4593,18 @@ export interface components {
          * @enum {string}
          */
         Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet" | "zweitfaktor_aktiviert" | "zweitfaktor_einrichtung_abgewiesen" | "passkey_registriert" | "passkey_entfernt" | "bestaetigung_abgewiesen";
+        /**
+         * @description Zuordnung „erfasst“ durch die Regie (`PUT …/injects/{nr}/captured`): genau eines der Felder
+         *     oder keines (zurück zum Vorschlag).
+         */
+        ErfasstZuordnung: {
+            /** Format: int64 */
+            etb_id?: number | null;
+            /** @description „Nicht erfasst“. */
+            none?: boolean;
+            /** Format: int64 */
+            report_id?: number | null;
+        };
         /**
          * @description Erhebungsart einer Zahl (Plangröße oder Stand). Wire == `as_str()`.
          * @enum {string}
@@ -8358,6 +8541,22 @@ export interface components {
              */
             zugesagt: number;
         };
+        /** @description Ein Nachweis: Art, Kennung und laufende Nummer, sonst nichts. */
+        Nachweis: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["NachweisArt"];
+            /**
+             * Format: int64
+             * @description Laufende Nummer im Einsatz, wo es eine gibt (Meldung, ETB, Auftrag).
+             */
+            no?: number | null;
+        };
+        /**
+         * @description Art eines Nachweises; die Oberfläche zeigt ihn als „Meldung 12“, „ETB 34“ usw.
+         * @enum {string}
+         */
+        NachweisArt: "meldung" | "etb" | "auftrag" | "nachforderung" | "lage" | "gefahr" | "zone" | "zeichen";
         /** @description Ein neu eingetragener Empfänger mit seiner Probe. */
         NeuerArchivEmpfaenger: {
             empfaenger: components["schemas"]["ArchivEmpfaengerAnzeige"];
@@ -10070,6 +10269,16 @@ export interface components {
          * @enum {string}
          */
         Reaktion: "etb" | "meldung" | "auftrag" | "nachforderung" | "lagekarte";
+        /** @description Reaktion von Hand (`PUT …/injects/{nr}/reactions/{kind}`); `met` fehlt: zurück zur Regel. */
+        ReaktionSetzen: {
+            met?: boolean | null;
+            note?: string | null;
+        };
+        /**
+         * @description Stand einer erwarteten Reaktion.
+         * @enum {string}
+         */
+        ReaktionStand: "erfuellt" | "offen" | "entfaellt";
         /** @description Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse. */
         RecipientBody: {
             /** Format: int64 */
@@ -11481,6 +11690,20 @@ export interface components {
             running_since?: string | null;
             state: components["schemas"]["UebungZustand"];
         };
+        /** @description Die Auswertung einer Übung (`GET …/exercises/{uid}/evaluation`). */
+        UebungAuswertung: {
+            candidates: components["schemas"]["AuswertungKandidat"][];
+            /** @description `false`: Die Übung lief vor dem Update; Übungszeiten sind Wanduhr-Näherungen. */
+            clock_exact: boolean;
+            /** @description Ob die Regie hier zuordnen und setzen kann (aktiver Übungseinsatz an dieser Instanz). */
+            editable: boolean;
+            /** @description Nach Eingang. */
+            events: components["schemas"]["AuswertungEreignis"][];
+            exercise: components["schemas"]["AuswertungUebung"];
+            /** @description Nach geplanter Übungszeit. Solange die Übung nicht beendet ist, ohne offene Einlagen. */
+            injects: components["schemas"]["AuswertungEinlage"][];
+            summary: components["schemas"]["AuswertungZusammenfassung"];
+        };
         /** @description Drehbuch und Besetzung der offenen Übung, für die, die sie leiten. */
         UebungBesetzung: {
             cast: components["schemas"]["UebungRolle"][];
@@ -11546,6 +11769,17 @@ export interface components {
             injects: components["schemas"]["UebungEinlage"][];
             /** @description Ohne Übungsleitung: alle Einlagen gehen digital zur Zeit ein. */
             self_run: boolean;
+        };
+        /** @description Eine Übung des Einsatzes für die Auswahl (`GET …/exercises`). */
+        UebungEintrag: {
+            ended_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            injects: number;
+            started_at?: string | null;
+            state: components["schemas"]["UebungZustand"];
+            title?: string | null;
         };
         /** @description Eine Rolle der Übung mit ihrer Stelle. */
         UebungRolle: {
