@@ -35,15 +35,21 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
     ),
 ];
 
-/// Alle Bausteine: die gemeinsamen hier und die der Modelle (je Modell eine eigene Liste neben
-/// seinem Code, Schnitt der Teile 5–7).
-pub fn alle_bausteine() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    BAUSTEINE.iter().chain(super::leitstelle::BAUSTEINE)
+/// Alle Listen: die allgemeinen Bausteine und die der Modelle. Jedes Modell trägt seine eigene
+/// Liste (`uhs::BAUSTEINE` …), damit die Teile 5–7 nebeneinander wachsen.
+pub fn listen() -> [&'static [(&'static str, &'static str)]; 3] {
+    [
+        BAUSTEINE,
+        super::uhs::BAUSTEINE,
+        super::leitstelle::BAUSTEINE,
+    ]
 }
 
 /// Die Vorlage zum Anlass.
 pub fn baustein(anlass: &str) -> Option<&'static str> {
-    alle_bausteine()
+    listen()
+        .into_iter()
+        .flatten()
         .find(|(a, _)| *a == anlass)
         .map(|(_, vorlage)| *vorlage)
 }
@@ -86,7 +92,7 @@ mod tests {
 
     #[test]
     fn anlaesse_sind_eindeutig_und_nennen_die_stelle() {
-        let alle: Vec<_> = alle_bausteine().collect();
+        let alle: Vec<(&str, &str)> = listen().into_iter().flatten().copied().collect();
         for (i, (anlass, vorlage)) in alle.iter().enumerate() {
             assert!(
                 !alle[..i].iter().any(|(a, _)| a == anlass),

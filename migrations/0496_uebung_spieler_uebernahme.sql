@@ -1,0 +1,13 @@
+-- Gespielte Unfallhilfsstelle, Trainingsmodus 5/11 (Zunder LLH-2719, Entwurf
+-- /mnt/project-files/LLH-2719/entwurf.md): Übernahme einer gespielten Stelle durch ein echtes
+-- Gerät.
+--
+-- `uebung_rolle.gespielt_seit`: wann die Regie die Rolle zuletzt auf gespielt geschaltet hat (UTC,
+-- `datetime('now')`), NULL = gespielt seit Beginn. Koppelt jemand danach ein echtes Gerät an der
+-- Stelle der Rolle (UHS: UHS-Tablet oder -Laptop derselben UHS; Einheit: Ansicht Einheit derselben
+-- Einheit), schaltet der Takt die Rolle auf besetzt (`uebung::spieler::uebernahmen`). Ein Gerät,
+-- das schon vor dem Zurückschalten gekoppelt war, zählt so nicht mehr.
+--
+-- Neue Spalte einer gespiegelten Tabelle, keine neuen Trigger. Abgesichert von
+-- db::tests::migration_0496_uebung_spieler_uebernahme.
+ALTER TABLE uebung_rolle ADD COLUMN gespielt_seit TEXT;

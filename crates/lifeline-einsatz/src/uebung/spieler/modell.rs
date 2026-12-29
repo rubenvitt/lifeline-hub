@@ -114,18 +114,6 @@ pub trait Modelle: Send + Sync {
     fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell>;
 }
 
-/// Die Modelle dieses Stands, je Stellenart eines. Eine Art ohne Modell spielt nicht.
-pub struct Standardmodelle;
-
-impl Modelle for Standardmodelle {
-    fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell> {
-        match art {
-            Rollenart::Leitstelle => Some(&super::leitstelle::Leitstelle),
-            _ => None,
-        }
-    }
-}
-
 /// Keine Stellenart hat ein Modell, also handelt keine Stelle (Tests des Rahmens).
 /// Konten entstehen trotzdem bei Bedarf (`konto::konto_der_rolle`), Kopplungen erst mit einem
 /// Modell.
@@ -134,5 +122,19 @@ pub struct OhneModelle;
 impl Modelle for OhneModelle {
     fn fuer(&self, _art: Rollenart) -> Option<&dyn Ablaufmodell> {
         None
+    }
+}
+
+/// Die Modelle dieses Stands, je Stellenart. Jedes Modell liegt in seiner eigenen Datei
+/// (`spieler/uhs.rs` …); eine Stellenart ohne Eintrag spielt nicht.
+pub struct Standardmodelle;
+
+impl Modelle for Standardmodelle {
+    fn fuer(&self, art: Rollenart) -> Option<&dyn Ablaufmodell> {
+        match art {
+            Rollenart::Uhs => Some(&super::uhs::Uhs),
+            Rollenart::Leitstelle => Some(&super::leitstelle::Leitstelle),
+            _ => None,
+        }
     }
 }

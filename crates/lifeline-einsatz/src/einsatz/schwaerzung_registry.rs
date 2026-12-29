@@ -2361,6 +2361,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
                 "Stand des Zufallsgenerators der gespielten Stelle (Zahl, kein Personenbezug)",
             ),
             scrub("lauf", Strategie::NullSetzen, Z_EINSATZ),
+            // Übernahme durch ein echtes Gerät (LLH-2719, Mig 0496): seit wann wieder gespielt.
+            retain("gespielt_seit", G_ZEIT),
         ],
     },
     // Einlagen des Drehbuchs einer Übung (LLH-2716): erfundener Übungstext.
