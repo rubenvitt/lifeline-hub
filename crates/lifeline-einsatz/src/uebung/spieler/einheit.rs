@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use super::modell::{Ablaufmodell, Ergebnis, Handlung, Schritt, Stelle};
+use super::rueckfrage::{self, Fakt, FaktThema, Faktenblatt};
 use super::text;
 use super::zufall::Zufall;
 use super::SCHRITT_MS;
@@ -67,11 +68,17 @@ const EINHEIT_ALLE: i64 = 6;
 const MINUTE_MS: i64 = 60_000;
 const SEKUNDE_MS: i64 = 1_000;
 
-/// Ob der Auftragstext nach der Lage fragt.
+/// Ob der Auftragstext nach der Lage fragt: eines der [`ANFRAGE_WOERTER`], oder „melden“ mit
+/// einem Thema des Faktenblatts („Melden Sie Stärke und Auftrag“, LLH-2722).
 pub fn ist_anfrage(text: &str) -> bool {
-    text.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|w| ANFRAGE_WOERTER.contains(&w))
+    let mut melden = false;
+    for w in rueckfrage::woerter(text) {
+        if ANFRAGE_WOERTER.contains(&w.as_str()) {
+            return true;
+        }
+        melden |= matches!(w.as_str(), "melden" | "melde" | "meldet" | "mitteilen");
+    }
+    melden && !rueckfrage::themen(text).is_empty()
 }
 
 /// Die Werte der Rolle aus dem Drehbuch (`cast[].model`), mit Vorgaben.
@@ -140,6 +147,9 @@ struct Auftrag {
     /// Laufende Nummer für den Wortlaut, sonst die Kennung.
     nr: i64,
     anfrage: bool,
+    /// Bei einer Frage nach der Lage die gefragten Themen (LLH-2722), leer = alles.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    themen: Vec<FaktThema>,
     phase: Phase,
     ab_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -153,6 +163,8 @@ struct Neu {
     empf: i64,
     nr: i64,
     anfrage: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    themen: Vec<FaktThema>,
     sofort: bool,
     quittiert: bool,
     in_arbeit: bool,
@@ -308,6 +320,7 @@ impl Einheit {
                 empf: n.empf,
                 nr: n.nr,
                 anfrage: n.anfrage,
+                themen: n.themen,
                 phase,
                 ab_ms,
                 ende_ms: None,
@@ -359,7 +372,7 @@ impl Einheit {
         for a in faellig {
             let inhalt = formuliere(
                 "einheit_lagemeldung",
-                &[("stelle", &name), ("lage", &lage_text(z))],
+                &[("stelle", &name), ("lage", &lage_zu(z, &a.themen))],
             );
             h.push(Handlung::senden(
                 Method::POST,
@@ -455,20 +468,44 @@ fn naechste_rueckmeldung(werte: &Werte, zufall: &mut Zufall, ms: i64) -> i64 {
     ms + dauer.max(SCHRITT_MS)
 }
 
-/// Die Lage aus dem Faktenblatt: Status, laufender Auftrag, Stärke.
-fn lage_text(z: &Zustand) -> String {
-    let mut teile = Vec::new();
+/// Das Faktenblatt der Einheit (LLH-2722): Status, Auftrag, Stärke.
+fn fakten(z: &Zustand) -> Vec<Fakt> {
+    let mut fakten = Vec::new();
     if let Some(s) = &z.status_label {
-        teile.push(format!("Status {s}"));
+        fakten.push(Fakt::neu(FaktThema::Status, format!("Status {s}")));
     }
-    match z.laufender() {
-        Some(a) => teile.push(format!("arbeiten an Auftrag {}", a.nr)),
-        None => teile.push("keine besonderen Vorkommnisse".into()),
+    let wartend = z
+        .schlange
+        .iter()
+        .filter(|a| matches!(a.phase, Phase::Quittieren | Phase::Wartet))
+        .count();
+    let mut auftrag = match z.laufender() {
+        Some(a) if a.phase == Phase::Anfahrt => format!("auf Anfahrt zu Auftrag {}", a.nr),
+        Some(a) => format!("arbeiten an Auftrag {}", a.nr),
+        None => "keine besonderen Vorkommnisse".into(),
+    };
+    if wartend > 0 {
+        auftrag.push_str(&format!(
+            ", {wartend} weitere{} Auftr{} wartend",
+            if wartend == 1 { "r" } else { "" },
+            if wartend == 1 { "ag" } else { "äge" }
+        ));
     }
+    fakten.push(Fakt::neu(FaktThema::Auftrag, auftrag));
     if let Some(s) = &z.staerke {
-        teile.push(format!("Stärke {s}"));
+        fakten.push(Fakt::neu(FaktThema::Staerke, format!("Stärke {s}")));
     }
-    teile.join(", ")
+    fakten
+}
+
+/// Die Lage zu den gefragten Themen eines Auftrags, ohne Thema alles.
+fn lage_zu(z: &Zustand, themen: &[FaktThema]) -> String {
+    let fakten = fakten(z);
+    rueckfrage::gefragte(&fakten, themen)
+        .into_iter()
+        .map(|f| f.text.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// „T+01:30“ für eine Übungszeit.
@@ -601,6 +638,18 @@ impl Ablaufmodell for Einheit {
         z.speichern(zustand);
     }
 
+    fn faktenblatt(&self, stelle: &Stelle, zustand: &Value, _ms: i64) -> Faktenblatt {
+        let z = Zustand::laden(zustand);
+        Faktenblatt {
+            stelle: z.absender(stelle),
+            fakten: if z.name.is_some() {
+                fakten(&z)
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
     fn lage(&self, _stelle: &Stelle, zustand: &Value) -> Option<String> {
         let z = Zustand::laden(zustand);
         let wartend = z
@@ -722,6 +771,11 @@ fn auftraege_lesen(z: &mut Zustand, stelle: &Stelle, liste: &[Value]) {
                     empf: zeile["id"].as_i64()?,
                     nr: a["lfd_nr"].as_i64().unwrap_or(id),
                     anfrage: ist_anfrage(&text),
+                    themen: if ist_anfrage(&text) {
+                        rueckfrage::themen(&text)
+                    } else {
+                        Vec::new()
+                    },
                     sofort: a["prioritaet"].as_str() == Some("sofort"),
                     quittiert: !zeile["quittiert_at"].is_null(),
                     in_arbeit: a["vollzug_status"].as_str() == Some("in_arbeit"),

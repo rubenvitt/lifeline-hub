@@ -20,6 +20,7 @@ use serde_json::{json, Map, Value};
 
 use super::modell::{Ablaufmodell, Ergebnis, Handlung, Schritt, Stelle};
 use super::namen;
+use super::rueckfrage::{Fakt, FaktThema, Faktenblatt};
 use super::text;
 use super::zufall::Zufall;
 
@@ -803,6 +804,20 @@ impl Ablaufmodell for Uhs {
         z.speichern(zustand);
     }
 
+    fn faktenblatt(&self, stelle: &Stelle, zustand: &Value, ms: i64) -> Faktenblatt {
+        let z = Zustand::laden(zustand);
+        match z.sicht.as_ref() {
+            Some(sicht) => Faktenblatt {
+                stelle: stelle_im_text(&sicht.name, &stelle.rolle),
+                fakten: fakten(&z, sicht, ms),
+            },
+            None => Faktenblatt {
+                stelle: stelle_im_text("", &stelle.rolle),
+                fakten: Vec::new(),
+            },
+        }
+    }
+
     fn lage(&self, _stelle: &Stelle, zustand: &Value) -> Option<String> {
         let z = Zustand::laden(zustand);
         let sicht = z.sicht.as_ref()?;
@@ -834,6 +849,152 @@ impl Ablaufmodell for Uhs {
         }
         Some(teile.join(" · "))
     }
+}
+
+/// „SK I“ … für eine Kategorie der Sicht (0 ungesichtet, 4 SK IV, 5 unverletzt, 9 tot).
+fn sk_wort(sk: u8) -> &'static str {
+    match sk {
+        1 => "SK I",
+        2 => "SK II",
+        3 => "SK III",
+        4 => "SK IV",
+        5 => "unverletzt",
+        9 => "verstorben",
+        _ => "ungesichtet",
+    }
+}
+
+/// „2 × SK I, 1 × SK II“ in der Reihenfolge der Kategorien.
+fn je_sk(kategorien: impl Iterator<Item = u8>) -> String {
+    let mut zahl: std::collections::BTreeMap<u8, usize> = std::collections::BTreeMap::new();
+    for k in kategorien {
+        // Ungesichtet zuletzt.
+        *zahl.entry(if k == 0 { u8::MAX } else { k }).or_insert(0) += 1;
+    }
+    zahl.into_iter()
+        .map(|(k, n)| format!("{n} × {}", sk_wort(if k == u8::MAX { 0 } else { k })))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn mehrzahl(n: usize, eins: &str, viele: &str) -> String {
+    format!("{n} {}", if n == 1 { eins } else { viele })
+}
+
+/// Das Faktenblatt der UHS (LLH-2722) zur Übungszeit `ms`: Betrieb, Patienten, Plätze, Transport,
+/// Material. Nur aus der letzten Sicht und den verfolgten Patienten.
+fn fakten(z: &Zustand, sicht: &Sicht, ms: i64) -> Vec<Fakt> {
+    let betrieb = if !z.bereit {
+        "im Aufbau"
+    } else if sicht.status == "geplant" {
+        "einsatzbereit, wartet auf Inbetriebnahme"
+    } else if sicht.status == "aktiv" {
+        "in Betrieb"
+    } else {
+        "außer Betrieb"
+    };
+    let mut fakten = vec![Fakt::neu(FaktThema::Betrieb, betrieb)];
+
+    let in_uhs = sicht.personen.len();
+    let mut patienten = if in_uhs == 0 {
+        "keine Patienten in der UHS".to_string()
+    } else {
+        format!(
+            "{} in der UHS ({})",
+            mehrzahl(in_uhs, "Patient", "Patienten"),
+            je_sk(sicht.personen.iter().map(|p| p.sk))
+        )
+    };
+    patienten.push_str(&format!(
+        ", bisher {} aufgenommen, {} versorgt",
+        z.aufgenommen, z.versorgt
+    ));
+    fakten.push(Fakt::neu(FaktThema::Patienten, patienten));
+
+    let (frei, belegt, plaetze) = belegung(z, sicht);
+    let wartend = z
+        .patienten
+        .iter()
+        .filter(|p| p.ph == Phase::Eingang)
+        .count();
+    let mut platz = format!("{frei} von {plaetze} Behandlungsplätzen frei, {belegt} belegt");
+    // Wie frei und belegt aus der Sicht gezählt, damit die Zahlen zusammen die Plätze ergeben.
+    let ungenutzt = |v: char| {
+        sicht
+            .plaetze
+            .iter()
+            .filter(|p| p.a == 'b' && p.v == v && !platz_belegt(z, sicht, p.id))
+            .count()
+    };
+    let (aufbereitung, sonst) = (ungenutzt('a'), ungenutzt('x'));
+    if aufbereitung > 0 {
+        platz.push_str(&format!(", {aufbereitung} in Aufbereitung"));
+    }
+    if sonst > 0 {
+        platz.push_str(&format!(", {sonst} nicht verfügbar"));
+    }
+    if wartend > 0 {
+        platz.push_str(&format!(", {wartend} wartend"));
+    }
+    fakten.push(Fakt::neu(FaktThema::Plaetze, platz));
+
+    let offen: Vec<&Patient> = z.patienten.iter().filter(|p| p.offen.is_some()).collect();
+    let angefordert = z
+        .patienten
+        .iter()
+        .filter(|p| p.ph == Phase::Transport && p.offen.is_none())
+        .count();
+    let uebergabe = z
+        .patienten
+        .iter()
+        .filter(|p| p.ph == Phase::Uebergabe)
+        .count();
+    let mut transport = Vec::new();
+    if !offen.is_empty() {
+        let laengste = offen
+            .iter()
+            .filter_map(|p| p.offen)
+            .map(|seit| (ms - seit).max(0) / MIN)
+            .max()
+            .unwrap_or(0);
+        transport.push(format!(
+            "{} offen ({}), längste Wartezeit {laengste} min",
+            mehrzahl(offen.len(), "Transport", "Transporte"),
+            je_sk(offen.iter().map(|p| p.sk.unwrap_or(p.plan)))
+        ));
+    }
+    if angefordert > 0 {
+        transport.push(format!("{angefordert} Rettungsmittel angefordert"));
+    }
+    if uebergabe > 0 {
+        transport.push(format!(
+            "{} an Rettungsmittel",
+            mehrzahl(uebergabe, "Übergabe", "Übergaben")
+        ));
+    }
+    if transport.is_empty() {
+        transport.push("kein Transport offen".into());
+    }
+    fakten.push(Fakt::neu(FaktThema::Transport, transport.join(", ")));
+
+    if !sicht.posten.is_empty() {
+        let knapp: Vec<&PostenSicht> = sicht.posten.iter().filter(|p| p.knapp()).collect();
+        let material = if knapp.is_empty() {
+            "Material ausreichend".to_string()
+        } else {
+            let liste: Vec<String> = knapp
+                .iter()
+                .map(|p| format!("{} ({} von {})", p.bez, p.rest(), p.menge))
+                .collect();
+            let mut t = format!("Material knapp: {}", liste.join(", "));
+            if knapp.iter().any(|p| z.nachschub.contains(&p.id)) {
+                t.push_str(", Nachschub gemeldet");
+            }
+            t
+        };
+        fakten.push(Fakt::neu(FaktThema::Material, material));
+    }
+    fakten
 }
 
 /// Plätze zur Behandlung: frei, belegt (von einer Person, die gerade in der UHS steht), alle.
@@ -1522,6 +1683,50 @@ mod tests {
         assert_eq!(stelle_im_text("UHS Festplatz", "UHS 1"), "UHS Festplatz");
         assert_eq!(stelle_im_text("Turnhalle", "UHS 1"), "UHS Turnhalle");
         assert_eq!(stelle_im_text(" ", "UHS 1"), "UHS 1");
+    }
+
+    /// Das Faktenblatt (LLH-2722): frei, belegt, in Aufbereitung und nicht verfügbar ergeben
+    /// zusammen alle Behandlungsplätze, gezählt aus der Sicht.
+    #[test]
+    fn faktenblatt_zaehlt_alle_plaetze() {
+        let sicht: Sicht = serde_json::from_value(serde_json::json!({
+            "status": "aktiv",
+            "name": "UHS Festplatz",
+            "plaetze": [
+                {"id": 1, "a": "b", "v": "f"},
+                {"id": 2, "a": "b", "v": "x"},
+                {"id": 3, "a": "b", "v": "x"},
+                {"id": 4, "a": "b", "v": "a"},
+                {"id": 5, "a": "w", "v": "f"}
+            ],
+            "personen": [{"id": 9, "nr": 1, "sk": 2, "p": 2}]
+        }))
+        .unwrap();
+        let z = Zustand {
+            bereit: true,
+            sicht: Some(sicht),
+            ..Zustand::default()
+        };
+        let stelle = Stelle {
+            einsatz_id: 7,
+            rolle: "UHS 1".into(),
+            art: crate::uebung::drehbuch::Rollenart::Uhs,
+            uhs_id: Some(3),
+            einheit_id: None,
+            parameter: serde_json::Map::new(),
+        };
+        let blatt = Uhs.faktenblatt(&stelle, &serde_json::to_value(&z).unwrap(), 0);
+        assert_eq!(blatt.stelle, "UHS Festplatz");
+        let texte: Vec<&str> = blatt.fakten.iter().map(|f| f.text.as_str()).collect();
+        assert_eq!(
+            texte,
+            [
+                "in Betrieb",
+                "1 Patient in der UHS (1 × SK II), bisher 0 aufgenommen, 0 versorgt",
+                "1 von 4 Behandlungsplätzen frei, 1 belegt, 1 in Aufbereitung, 1 nicht verfügbar",
+                "kein Transport offen",
+            ]
+        );
     }
 
     /// Ein voller Lauf hält die Grenze des Rahmens, mit allen Feldern am längsten.

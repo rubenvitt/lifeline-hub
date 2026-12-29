@@ -28564,9 +28564,17 @@
           "nr",
           "role",
           "kind",
-          "played"
+          "played",
+          "facts"
         ],
         "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil\n(„2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat."
+          },
           "kind": {
             "$ref": "#/components/schemas/Rollenart"
           },

@@ -11508,6 +11508,11 @@ export interface components {
         };
         /** @description Eine Rolle der Übung mit ihrer Stelle. */
         UebungRolle: {
+            /**
+             * @description Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil
+             *     („2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat.
+             */
+            facts: string[];
             kind: components["schemas"]["Rollenart"];
             /** Format: int64 */
             nr: number;

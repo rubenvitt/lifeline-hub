@@ -1104,9 +1104,15 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   ihrer Funktionsansicht.
 - **Gespielte Leitstelle (LLH-2721): Ansicht `leitstelle`, nur intern.** Sie darf nur
   Nachforderungen lesen und ihren Stand ändern (`Rechte::nur_modul_schreiben`, Routen
-  `LEITSTELLE` in `geraet`); die Kopplungsmaske weist sie ab (`Funktionsansicht::nur_intern`),
+  `LEITSTELLE` in `geraet`), dazu Meldungen erfassen für Antworten auf Rückfragen (LLH-2722); die Kopplungsmaske weist sie ab (`Funktionsansicht::nur_intern`),
   angelegt wird sie allein in `uebung::spieler::konto`. Ablaufmodelle liegen je Rollenart in
   `uebung/spieler/<art>.rs` mit eigenem `BAUSTEINE`, registriert in `modell::Standardmodelle`.
+- **Rückfragen an gespielte Stellen (LLH-2722): Faktenblatt lesend, Antwort über die Ansicht.**
+  Eine Meldung an die Stelle (Empfänger = Rolle oder Name der Stelle, Art Anfrage oder „?“) hört
+  der Rahmen lesend (`spieler::rueckfrage`); die Antwort kommt aus
+  `Ablaufmodell::faktenblatt(&Value)` und geht als Meldung über die Route der Ansicht, nie zurück
+  ans Modell. Den Anfang „{Stelle}: Zu Ihrer Anfrage Nr. N:“ setzt immer der Rahmen
+  (`rueckfrage::ANTWORT_PRAEFIX`, die Auswertung erkennt Antworten daran).
 
 ## Backend — Instanzkopplung (LLH-1490)
 

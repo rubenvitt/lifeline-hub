@@ -23,6 +23,7 @@ pub mod konto;
 pub mod leitstelle;
 pub mod modell;
 pub mod namen;
+pub mod rueckfrage;
 pub mod text;
 pub mod uhs;
 pub mod zufall;
@@ -89,6 +90,12 @@ struct Lauf {
     lage: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     abgewiesen: Vec<Abgewiesen>,
+    /// Gehörte und offene Rückfragen (LLH-2722).
+    #[serde(default, skip_serializing_if = "rueckfrage::Rueckfragen::ist_leer")]
+    rueckfragen: rueckfrage::Rueckfragen,
+    /// Das Faktenblatt für die Regie (Sprechzettel), Satz für Satz.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    fakten: Vec<String>,
 }
 
 /// Eine abgewiesene Handlung (Status nicht 2xx): Übungszeit, Anfrage, Antwort, Anlass.
@@ -145,6 +152,9 @@ struct RolleZeile {
     zufall: Option<i64>,
     lauf: Option<String>,
     kopplung_id: Option<i64>,
+    gespielt_seit: Option<String>,
+    /// Bezeichnung der UHS bzw. Name der Einheit, an deren Stelle die Rolle spielt.
+    stelle_name: Option<String>,
 }
 
 /// Ein Takt der gespielten Stellen einer Übung, mit den Ablaufmodellen dieses Stands. Liefert die
@@ -265,6 +275,12 @@ pub async fn takt_mit(
         })
         .collect();
 
+    // Rückfragen hören (LLH-2722): neue Meldungen an die Stellen, bevor sie weiterrechnen.
+    let gehoert = {
+        let mut conn = pool.acquire().await?;
+        rueckfragen_hoeren(&mut conn, einsatz_id, startwert, jetzt_ms, &mut spieler).await?
+    };
+
     // Schritt für Schritt über alle Stellen: zuerst die früheste Übungszeit, bei Gleichstand die
     // Rolle in Reihenfolge der Besetzung. So hängt die Reihenfolge der Handlungen nicht davon ab,
     // wann und wie oft der Takt läuft.
@@ -282,6 +298,8 @@ pub async fn takt_mit(
             jetzt: jetzt_text.clone(),
         };
         bericht.schritte.push((s.r.rolle.clone(), schritt.nr));
+        let jetzt_schritt = schritt.jetzt.clone();
+        let ms = schritt.uebungszeit_ms;
         schritt_spielen(
             router,
             s.modell,
@@ -293,16 +311,24 @@ pub async fn takt_mit(
             &mut bericht,
         )
         .await;
+        rueckfragen_beantworten(router, s, ms, &jetzt_schritt, &mut bericht).await;
         s.zuletzt = Some(s.naechster);
         s.naechster += SCHRITT_MS;
         s.n += 1;
     }
 
-    for mut s in spieler {
-        let Some(lauf_ms) = s.zuletzt else {
+    for (i, mut s) in spieler.into_iter().enumerate() {
+        let Some(lauf_ms) = s.zuletzt.or(s.r.lauf_ms.filter(|_| gehoert[i])) else {
             continue;
         };
         s.lauf.lage = s.modell.lage(&s.stelle, &s.lauf.modell);
+        s.lauf.fakten = s
+            .modell
+            .faktenblatt(&s.stelle, &s.lauf.modell, lauf_ms)
+            .fakten
+            .into_iter()
+            .map(|f| f.text)
+            .collect();
         let text = serde_json::to_string(&s.lauf).map_err(|e| AppError::Internal(e.to_string()))?;
         // Ein zu großer Lauf bleibt beim alten Stand; die Schritte zählen trotzdem, damit die
         // Stelle nicht dieselben Handlungen noch einmal schickt.
@@ -377,6 +403,233 @@ async fn schritt_spielen(
     }
 }
 
+/// Höchstens so viele neue Meldungen liest ein Takt für die Rückfragen; den Rest der nächste.
+const RUECKFRAGEN_JE_TAKT: i64 = 200;
+
+/// Eine Meldung, wie die Stellen sie hören.
+#[derive(sqlx::FromRow)]
+struct GehoerteMeldung {
+    id: i64,
+    lfd_nr: i64,
+    absender: String,
+    empfaenger: String,
+    meldeweg: String,
+    meldungsart: String,
+    inhalt: String,
+}
+
+/// Die Namen, unter denen die Übenden eine Stelle ansprechen: Rolle, Name der Stelle (auch mit
+/// „UHS“ davor) und bei der Leitstelle „Leitstelle“.
+fn namen_der_stelle(s: &Spieler<'_>) -> Vec<String> {
+    let mut namen = vec![s.r.rolle.clone()];
+    if let Some(n) =
+        s.r.stelle_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+    {
+        namen.push(n.to_string());
+        if s.stelle.art == Rollenart::Uhs {
+            namen.push(format!("UHS {n}"));
+        }
+    }
+    if s.stelle.art == Rollenart::Leitstelle {
+        namen.push("Leitstelle".into());
+    }
+    namen
+}
+
+/// Hört die neuen Meldungen des Einsatzes auf Rückfragen an die Stellen ab (LLH-2722). Nur lesend:
+/// Die Stelle hört die Frage wie Funk, ihr Gerät sieht fremde Meldungen nicht. Eine Stelle, die
+/// zum ersten Mal (oder nach einer Besetzung wieder) zuhört, beginnt bei der jüngsten Meldung.
+/// Meldungen der Konten des Trainingsmodus zählen nie. Liefert je Stelle, ob sich ihre
+/// Buchführung geändert hat.
+async fn rueckfragen_hoeren(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    startwert: u64,
+    jetzt_ms: i64,
+    spieler: &mut [Spieler<'_>],
+) -> Result<Vec<bool>, AppError> {
+    let mut geaendert = vec![false; spieler.len()];
+    if spieler.is_empty() {
+        return Ok(geaendert);
+    }
+    let juengste: i64 =
+        sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM meldung WHERE einsatz_id = ?")
+            .bind(einsatz_id)
+            .fetch_one(&mut *conn)
+            .await?;
+    for (i, s) in spieler.iter_mut().enumerate() {
+        let rf = &mut s.lauf.rueckfragen;
+        if rf.bis.is_none() || rf.seit != s.r.gespielt_seit {
+            *rf = rueckfrage::Rueckfragen {
+                bis: Some(juengste),
+                seit: s.r.gespielt_seit.clone(),
+                offen: Vec::new(),
+            };
+            geaendert[i] = true;
+        }
+    }
+    let ab = spieler
+        .iter()
+        .filter_map(|s| s.lauf.rueckfragen.bis)
+        .min()
+        .unwrap_or(juengste);
+    if ab >= juengste {
+        return Ok(geaendert);
+    }
+    let meldungen: Vec<GehoerteMeldung> = sqlx::query_as(
+        "SELECT m.id, m.lfd_nr, m.absender, m.empfaenger, m.meldeweg, m.meldungsart, m.inhalt \
+         FROM meldung m \
+         WHERE m.einsatz_id = ? AND m.id > ? AND m.id <= ? \
+           AND NOT EXISTS (SELECT 1 FROM uebung_rolle ur WHERE ur.konto_id = m.erfasst_von_id) \
+           AND NOT EXISTS (SELECT 1 FROM uebung ue WHERE ue.regie_konto_id = m.erfasst_von_id) \
+         ORDER BY m.id LIMIT ?",
+    )
+    .bind(einsatz_id)
+    .bind(ab)
+    .bind(juengste)
+    .bind(RUECKFRAGEN_JE_TAKT)
+    .fetch_all(&mut *conn)
+    .await?;
+    // Ohne volle Seite ist alles bis zur jüngsten gelesen (auch die Meldungen der Konten).
+    let gelesen_bis = if meldungen.len() as i64 >= RUECKFRAGEN_JE_TAKT {
+        meldungen.last().map_or(juengste, |m| m.id)
+    } else {
+        juengste
+    };
+    for (i, s) in spieler.iter_mut().enumerate() {
+        let bis = s.lauf.rueckfragen.bis.unwrap_or(juengste);
+        if bis >= gelesen_bis {
+            continue;
+        }
+        let namen = namen_der_stelle(s);
+        let namen: Vec<&str> = namen.iter().map(String::as_str).collect();
+        for m in meldungen
+            .iter()
+            .filter(|m| m.id > bis && m.id <= gelesen_bis)
+        {
+            if !rueckfrage::empfaenger_passt(&m.empfaenger, &namen)
+                || !rueckfrage::ist_rueckfrage(&m.meldungsart, &m.inhalt)
+            {
+                continue;
+            }
+            let rf = &mut s.lauf.rueckfragen;
+            if rf.offen.len() >= rueckfrage::OFFEN_MAX {
+                tracing::info!(rolle = %s.r.rolle, meldung = m.id, "Rückfrage bleibt unbeantwortet: zu viele offen");
+                continue;
+            }
+            let ab = jetzt_ms + rueckfrage::abstand_ms(startwert, &s.r.rolle, m.id);
+            rf.offen.push(rueckfrage::Offen::neu(
+                m.id,
+                m.lfd_nr,
+                ab,
+                &m.absender,
+                &m.meldeweg,
+                &m.inhalt,
+            ));
+        }
+        s.lauf.rueckfragen.bis = Some(gelesen_bis);
+        geaendert[i] = true;
+    }
+    Ok(geaendert)
+}
+
+/// Beantwortet nach dem Schritt bei Übungszeit `ms` die fälligen Rückfragen der Stelle aus ihrem
+/// Faktenblatt: je Frage eine Meldung über die Route ihrer Ansicht, ein Versuch. Die Antwort geht
+/// nicht ans Modell zurück, also ändert sie nie, was die Stelle tut.
+async fn rueckfragen_beantworten(
+    router: &Router,
+    s: &mut Spieler<'_>,
+    ms: i64,
+    jetzt: &str,
+    bericht: &mut TaktBericht,
+) {
+    if !s.lauf.rueckfragen.offen.iter().any(|o| o.ab <= ms) {
+        return;
+    }
+    let blatt = s.modell.faktenblatt(&s.stelle, &s.lauf.modell, ms);
+    let (faellig, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut s.lauf.rueckfragen.offen)
+        .into_iter()
+        .partition(|o| o.ab <= ms);
+    s.lauf.rueckfragen.offen = rest;
+    for o in faellig {
+        let h = antwort_handlung(&s.stelle, &blatt, &o, jetzt);
+        let ergebnis = akteur::ausfuehren(router, s.r.kopplung_id, &h).await;
+        if !ergebnis.status.is_success() {
+            tracing::info!(
+                rolle = %s.stelle.rolle,
+                meldung = o.id,
+                status = ergebnis.status.as_u16(),
+                "Antwort der gespielten Stelle abgewiesen"
+            );
+            if s.lauf.abgewiesen.len() >= ABGEWIESEN_MAX {
+                s.lauf.abgewiesen.remove(0);
+            }
+            s.lauf.abgewiesen.push(Abgewiesen {
+                ms,
+                methode: h.methode.to_string(),
+                pfad: h.pfad.clone(),
+                status: ergebnis.status.as_u16(),
+                anlass: h.anlass.clone(),
+            });
+        }
+        bericht.handlungen.push(Ausgefuehrt {
+            rolle: s.stelle.rolle.clone(),
+            uebungszeit_ms: ms,
+            status: ergebnis.status.as_u16(),
+            handlung: h,
+        });
+    }
+}
+
+/// Die Meldung der Antwort: an den Absender der Frage, auf ihrem Meldeweg. Die Leitstelle meldet
+/// von außen (Richtung extern, Art sonstige: sie erfasst nur), die übrigen als Lagemeldung.
+fn antwort_handlung(
+    stelle: &Stelle,
+    blatt: &rueckfrage::Faktenblatt,
+    o: &rueckfrage::Offen,
+    jetzt: &str,
+) -> Handlung {
+    let weg = if crate::meldung::MeldeWeg::parse(&o.weg).is_some() {
+        o.weg.as_str()
+    } else {
+        "sonstige"
+    };
+    let (art, richtung) = if stelle.art == Rollenart::Leitstelle {
+        (
+            crate::meldung::ART_SONSTIGE,
+            crate::meldung::RICHTUNG_EXTERN,
+        )
+    } else {
+        (
+            crate::meldung::ART_LAGEMELDUNG,
+            crate::meldung::RICHTUNG_INTERN,
+        )
+    };
+    let inhalt: String = o
+        .antwort(blatt)
+        .chars()
+        .take(crate::etb::INHALT_MAX)
+        .collect();
+    Handlung::senden(
+        axum::http::Method::POST,
+        format!("/api/incidents/{}/reports", stelle.einsatz_id),
+        serde_json::json!({
+            "absender": blatt.stelle,
+            "empfaenger": o.an,
+            "meldeweg": weg,
+            "meldungsart": art,
+            "richtung": richtung,
+            "prioritaet": crate::meldung::PRIO_NORMAL,
+            "inhalt": inhalt,
+            "ereigniszeit": jetzt,
+        }),
+        "rueckfrage_antwort",
+    )
+}
+
 /// Ob der Einsatz die Stellen spielen lässt: der Prüfpunkt des Trainingsmodus ohne Schreiben.
 async fn darf_spielen(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<bool, AppError> {
     match super::check_uebungseinsatz(conn, einsatz_id).await {
@@ -394,7 +647,11 @@ async fn rollen_laden(
         "SELECT ur.id, ur.rolle, ur.art, ur.uhs_id, ur.einheit_id, ur.gespielt = 1 AS gespielt, \
                 ur.lauf_ms, ur.zufall, ur.lauf, \
                 (SELECT k.id FROM geraet_kopplung k \
-                  WHERE k.uebung_rolle_id = ur.id AND k.widerrufen_at IS NULL) AS kopplung_id \
+                  WHERE k.uebung_rolle_id = ur.id AND k.widerrufen_at IS NULL) AS kopplung_id, \
+                ur.gespielt_seit, \
+                COALESCE((SELECT u.bezeichnung FROM uhs u WHERE u.id = ur.uhs_id), \
+                         (SELECT e.name FROM einsatz_einheit e WHERE e.id = ur.einheit_id)) \
+                  AS stelle_name \
          FROM uebung_rolle ur WHERE ur.uebung_id = ? ORDER BY ur.nr",
     )
     .bind(uebung_id)

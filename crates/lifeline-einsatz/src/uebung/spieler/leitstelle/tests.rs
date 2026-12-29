@@ -378,3 +378,39 @@ fn bausteine_sind_ueber_text_erreichbar() {
         );
     }
 }
+
+/// Das Faktenblatt (LLH-2722): leer, solange nichts gelesen ist; dann je offene Nachforderung
+/// Stand und erwartetes Eintreffen, am Ende „keine offenen Nachforderungen“.
+#[test]
+fn faktenblatt_nennt_stand_und_eintreffen() {
+    let s = stelle(feste_zeiten());
+    let (mut z, mut zufall) = (Value::Null, Zufall::fuer_rolle(1, "Leitstelle"));
+    assert!(Leitstelle.faktenblatt(&s, &z, 0).fakten.is_empty());
+    let mut server = Server::default();
+    server.anlegen(1, "RTW", Some(2), "leitstelle", "normal");
+    laufen(&s, &mut server, &mut z, &mut zufall, 0, 0);
+    let texte = |z: &Value, ms: i64| -> Vec<String> {
+        Leitstelle
+            .faktenblatt(&s, z, ms)
+            .fakten
+            .into_iter()
+            .map(|f| f.text)
+            .collect()
+    };
+    assert_eq!(texte(&z, 0), ["2 × RTW in Bearbeitung"]);
+    laufen(&s, &mut server, &mut z, &mut zufall, SCHRITT_MS, 80_000);
+    assert_eq!(
+        texte(&z, 80_000),
+        ["2 × RTW zugesagt, Eintreffen in etwa 6 min"]
+    );
+    laufen(&s, &mut server, &mut z, &mut zufall, 90_000, 600_000);
+    let blatt = Leitstelle.faktenblatt(&s, &z, 600_000);
+    assert_eq!(blatt.stelle, "Leitstelle");
+    assert_eq!(
+        blatt.fakten,
+        [Fakt::neu(
+            FaktThema::Nachforderungen,
+            "keine offenen Nachforderungen"
+        )]
+    );
+}
