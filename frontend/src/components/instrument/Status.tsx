@@ -1,5 +1,7 @@
+import { useOhneMittelpunkt } from './kette';
 import type { CSSProperties, ReactNode } from 'react';
 import type { StatusDarstellung } from '../../theme/statusFarben';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { monoStil, useRollen } from './rollenwerte';
 import { statusFlaeche, tonVonRolle, type StatusTon } from './statusFlaeche';
 
@@ -113,7 +115,7 @@ type StatusQuelle =
 type StatusProps = StatusQuelle & {
   /** Code vor dem Wort (FMS „S4“, „SK III“), Mono 500. */
   code?: ReactNode;
-  /** Punkt zwischen Code und Wort, das FMS-Format „S4 · Am Einsatzort“ (LFH-973). */
+  /** Punkt zwischen Code und Wort, das FMS-Format „S4 · Am Einsatzort“ (LFH-973); im neuen Rahmen Abstand. */
   trenner?: boolean;
   /** Formzeichen; ohne Angabe nach Rolle ({@link formVonTon}), `null` unterdrückt es. */
   form?: StatusDarstellung['form'] | null;
@@ -143,9 +145,11 @@ type StatusProps = StatusQuelle & {
 export function Status(props: StatusProps) {
   const { code, trenner, farbe, groesse = 'normal', umbrechen = false, icon, title, style } = props;
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   const ton: StatusTon = props.darstellung
     ? (tonVonRolle(props.darstellung.rolle) ?? 'neutral')
     : props.ton;
+  const ohnePunkte = useOhneMittelpunkt();
   const wort = props.darstellung ? props.darstellung.label : props.wort;
   const form =
     props.form === null ? undefined : (props.form ?? props.darstellung?.form ?? formVonTon(ton));
@@ -195,9 +199,9 @@ export function Status(props: StatusProps) {
       )}
       {code != null && <span style={monoStil(masse.schrift, 500)}>{code}</span>}
       {/* Vorgelesen trennt der Abstand, der Punkt ist Optik. */}
-      {code != null && trenner && <span aria-hidden="true">·</span>}
+      {code != null && trenner && !isRuhig && <span aria-hidden="true">·</span>}
       {/* Ohne Code steht das Wort direkt im Baustein: `getByText(wort)` trifft dann ihn selbst. */}
-      {code != null ? <span>{wort}</span> : wort}
+      {code != null ? <span>{ohnePunkte(wort)}</span> : ohnePunkte(wort)}
     </span>
   );
 }

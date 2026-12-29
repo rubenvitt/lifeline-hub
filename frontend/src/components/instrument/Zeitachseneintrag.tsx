@@ -1,9 +1,11 @@
+import { useOhneMittelpunkt } from './kette';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { EtbTyp } from '../../api/types';
 import { strichkante, versalStil } from '../../theme/randkante';
 import { etbTypFarbe } from '../../theme/statusFarben';
 import { schriftskala, type EtbTypFarbe, type Farbrollen } from '../../theme/tokens';
 import { useViewport } from '../useViewport';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
@@ -139,6 +141,8 @@ export default function Zeitachseneintrag({
 }: ZeitachseneintragProps) {
   const { token, rollen } = useRollen();
   const { istSchmal, istNiedrigerAls } = useViewport();
+  const isRuhig = useRuhigeGestalt();
+  const ohnePunkte = useOhneMittelpunkt();
   const rinne = zeitachsenRinne(token, istSchmal);
   const farbe: EtbTypFarbe =
     farben ?? (typ ? etbTypFarbe(typ, token) : { kante: rollen.schwach, wort: rollen.gedaempft });
@@ -156,7 +160,7 @@ export default function Zeitachseneintrag({
     (!metaImKopf && (verfasser != null || weg != null)) ||
     (aktionen != null && !aktionenUnten) ||
     (!menueImKopf && !menueUnterZeit && !menueUnten && menue != null);
-  const trenner = (
+  const trenner = isRuhig ? null : (
     <span aria-hidden="true" style={{ ...schriftStil('meta'), color: rollen.schwach }}>
       ·
     </span>
@@ -237,7 +241,9 @@ export default function Zeitachseneintrag({
             {typwort}
           </span>
           {meta != null && (
-            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{meta}</span>
+            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
+              {ohnePunkte(meta)}
+            </span>
           )}
           {metaImKopf && verfasser != null && (
             <>
@@ -256,14 +262,16 @@ export default function Zeitachseneintrag({
                   textOverflow: 'ellipsis',
                 }}
               >
-                {verfasser}
+                {ohnePunkte(verfasser)}
               </span>
             </>
           )}
           {metaImKopf && weg != null && (
             <>
               {trenner}
-              <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
+              <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
+                {ohnePunkte(weg)}
+              </span>
             </>
           )}
           {menueImKopf && (
@@ -289,7 +297,7 @@ export default function Zeitachseneintrag({
         </div>
         {hinweis != null && (
           <div style={{ fontSize: 11, lineHeight: 1.5, color: hinweisFarbe(rollen, hinweisTon) }}>
-            {hinweis}
+            {ohnePunkte(hinweis)}
           </div>
         )}
       </div>
@@ -321,11 +329,11 @@ export default function Zeitachseneintrag({
                 overflowWrap: 'anywhere',
               }}
             >
-              {verfasser}
+              {ohnePunkte(verfasser)}
             </span>
           )}
           {!metaImKopf && weg != null && (
-            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
+            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{ohnePunkte(weg)}</span>
           )}
           {!aktionenUnten && aktionen}
           {!menueImKopf && !menueUnterZeit && !menueUnten && menue}

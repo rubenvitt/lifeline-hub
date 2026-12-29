@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { zellenEinzug, zellenGrund } from '../../theme/randkante';
 import type { Farbrollen } from '../../theme/tokens';
 import { fugenrasterGrund } from './fugenraster';
 
@@ -48,8 +49,9 @@ export function datenfeldStil(
     gap: token.marginXXS,
     minWidth: 0,
     paddingBlock: token.paddingSM,
-    paddingInline: token.padding,
-    ...(hervorgehoben ? {} : { background: rollen.flaeche }),
+    paddingInlineStart: zellenEinzug(token.padding),
+    paddingInlineEnd: token.padding,
+    ...(hervorgehoben ? {} : { background: zellenGrund(rollen.flaeche) }),
     ...(breit ? { gridColumn: '1 / -1' } : {}),
   };
 }

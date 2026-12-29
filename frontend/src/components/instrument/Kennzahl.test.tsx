@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { HandyRahmen } from '../../test/HandyRahmen';
 import { innenkante } from '../../theme/randkante';
-import { loeseKantenAuf, stilBisher, stilNeu } from '../../test/randkante';
+import { loeseKantenAuf, loeseStilAuf, stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { antdToken, dichten, farbenDunkel, farbenHell } from '../../theme/tokens';
 import {
@@ -284,7 +284,7 @@ describe('Kennzahlenband', () => {
   // LFH-961: der Grund ist `flaeche`, nicht `linie` — sonst schiene er in einer leeren Restspur
   // als graue Kachel durch. Die Fuge zeichnet die Zelle (`fugenraster.test.ts`).
   it('Fugenraster: gap 1 px, Grund flaeche, Rahmen linie', () => {
-    const stil = kennzahlenbandStil(farbenHell, 5);
+    const stil = loeseStilAuf(kennzahlenbandStil(farbenHell, 5));
     expect(stil).toMatchObject({
       gap: 1,
       background: farbenHell.flaeche,
@@ -582,15 +582,20 @@ describe('Kennzahlenband am Handy im neuen Rahmen (nj8658vv)', () => {
     expect(screen.getByText('Liste nicht geladen')).not.toHaveStyle({ position: 'absolute' });
   });
 
-  it('`alsInhalt` bleibt das Band, wie es ohne Handy-Rahmen ist', () => {
-    const band = (
-      <Kennzahlenband alsInhalt beschriftung="Messwerte" spalten={2} notizZeilen={1}>
-        <Kennzahl titel="Wind" wert={12} einheit="km/h" notiz="Böen 30" ziel="/wind" />
-      </Kennzahlenband>
+  it('`alsInhalt` rollt nicht, sondern steht als Liste: je Zeile Wort, Zahl und Notiz', () => {
+    const band = zeileVon(
+      amHandy(
+        <Kennzahlenband alsInhalt beschriftung="Messwerte" spalten={2}>
+          <Kennzahl titel="Wind" wert={12} einheit="km/h" notiz="Böen 30" ziel="/wind" />
+        </Kennzahlenband>,
+        32,
+      ),
     );
-    const amRechner = zeileVon(renderMitProviders(band).container).outerHTML;
-    cleanup();
-    expect(zeileVon(amHandy(band, 32)).outerHTML).toBe(amRechner);
+    expect(band).toHaveClass('lfh-angabenliste');
+    expect(band).not.toHaveClass('lfh-zahlenzeile');
+    expect(screen.getByRole('link', { name: 'Wind 12 km/h Böen 30' })).toHaveStyle({
+      minHeight: '32px',
+    });
   });
 });
 

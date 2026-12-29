@@ -1,3 +1,4 @@
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { Button } from 'antd';
 import type { ButtonProps } from 'antd';
 import { forwardRef } from 'react';
@@ -77,7 +78,10 @@ export const StatusKnopf = forwardRef<HTMLButtonElement, StatusKnopfProps>(funct
       ▾
     </span>
   );
-  const wort = darstellung?.label ?? leer;
+  const isRuhig = useRuhigeGestalt();
+  const label = darstellung?.label ?? leer;
+  // „S4 · Am Einsatzort“: Im neuen Rahmen trennt der Abstand die Ziffer vom Wort.
+  const wort = isRuhig ? label.replace(' · ', ' ') : label;
   const grundstil = {
     background: f.grund,
     color: f.text,

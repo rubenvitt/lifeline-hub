@@ -1,5 +1,7 @@
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
+import { useTrenner } from './kette';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 import { randkante, stattKante } from '../../theme/randkante';
 
@@ -46,8 +48,10 @@ export default function Filterhinweis({
   dinge = 'Einträgen',
 }: FilterhinweisProps) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
+  const trenner = useTrenner();
   if (merkmale.length === 0) return null;
-  const merkmalText = merkmale.join(' · ');
+  const merkmalText = merkmale.join(trenner);
   const mitZahl = treffer != null && gesamt != null;
   return (
     <div
@@ -80,7 +84,7 @@ export default function Filterhinweis({
         </strong>
         {mitZahl && (
           <span style={{ flex: '0 1 auto', minWidth: 0 }}>
-            <span aria-hidden="true">· </span>
+            {!isRuhig && <span aria-hidden="true">· </span>}
             <span style={monoStil('monoKlein')}>{treffer}</span> von{' '}
             <span style={monoStil('monoKlein')}>{gesamt}</span> {dinge} sichtbar
           </span>
@@ -97,7 +101,7 @@ export default function Filterhinweis({
             whiteSpace: 'nowrap',
           }}
         >
-          <span aria-hidden="true">· </span>
+          {!isRuhig && <span aria-hidden="true">· </span>}
           {merkmalText}
         </span>
         <Button onClick={onZuruecksetzen} style={{ flex: '0 0 auto', marginInlineStart: 'auto' }}>

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HandyRahmen } from '../../test/HandyRahmen';
+import { loeseStilAuf } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { farbenHell } from '../../theme/tokens';
 import Paneel, {
@@ -49,7 +50,7 @@ describe('Paneel', () => {
   });
 
   it('Rahmen linie, Grund paneel, Radius 0 — aus den Rollen', () => {
-    expect(paneelStil(farbenHell)).toMatchObject({
+    expect(loeseStilAuf(paneelStil(farbenHell))).toMatchObject({
       background: farbenHell.paneel,
       border: `1px solid ${farbenHell.linie}`,
       borderRadius: 0,
