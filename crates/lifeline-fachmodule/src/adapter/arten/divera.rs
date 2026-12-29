@@ -72,6 +72,10 @@ impl AdapterArt for DiveraArt {
     fn is_alarm(&self) -> bool {
         true
     }
+    /// Divera schickt bei „Erstellung“ und „Aktualisierung“ einen Webhook (LLH-2669).
+    fn nimmt_ausloeser(&self) -> bool {
+        true
+    }
 
     fn abrufen<'a>(
         &'a self,
@@ -122,6 +126,7 @@ mod tests {
         assert_eq!(art.code(), "divera");
         assert_eq!(art.bezeichnung(), "Divera 24/7");
         assert!(art.is_alarm());
+        assert!(art.nimmt_ausloeser());
         assert!(!art.fluechtig());
         assert_eq!(
             (art.intervall_min_s(), art.intervall_vorschlag_s()),

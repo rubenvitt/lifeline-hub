@@ -2710,6 +2710,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::adapter::check),
         )
         .route("/api/admin/adapter/{id}/pause", post(routes::adapter::halt))
+        // LLH-2669: Webhook-Adresse, die den Abruf anstößt.
+        .route(
+            "/api/admin/adapter/{id}/webhook",
+            post(routes::adapter::create_webhook).delete(routes::adapter::delete_webhook),
+        )
         // LLH-1195: „Beispielmail prüfen“ an einer Anbindung „Postfach“; speichert nichts.
         .route(
             "/api/admin/adapter/{id}/mail-test",

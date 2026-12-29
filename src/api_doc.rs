@@ -332,6 +332,8 @@ use utoipa::OpenApi;
         crate::routes::adapter::AdapterGeheimnisAnzeige,
         crate::routes::adapter::AdapterLetzterFehler,
         crate::routes::adapter::AdapterUebergabe,
+        crate::routes::adapter::AdapterWebhookAnzeige,
+        crate::routes::adapter::AdapterWebhookNeu,
         crate::routes::adapter::AdapterListe,
         crate::routes::stammdaten_schnappschuss::SchnappschussListe,
         crate::stammdaten_eingang::schnappschuss::SchnappschussInfo,

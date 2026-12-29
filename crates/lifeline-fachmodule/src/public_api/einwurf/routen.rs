@@ -14,6 +14,7 @@ use axum::response::{IntoResponse, Response};
 
 use super::ablage::{self, AlarmErgebnis, Einwurf, PositionErgebnis};
 use super::{EinwurfZugang, Transport};
+use crate::adapter::ausloeser;
 use crate::app_zustand::AppState;
 use crate::auth::rate_limit;
 use crate::extract::{gegenstelle, is_tls_nachgewiesen, vertraute_proxys, PeerIp, PfadParam};
@@ -25,24 +26,12 @@ fn unauthorized() -> ApiError {
     ApiError::new(ErrorCode::Unauthorized, "Anmeldung fehlgeschlagen")
 }
 
-/// Prüft einen Einwurf, bevor sein Inhalt gelesen wird. Die Reihenfolge steht nur hier
-/// (design.md D6):
-///
-/// 1. TLS-Nachweis, vor der Suche: eine Klartext-Anfrage ist kein Orakel für Schlüssel und zählt
-///    nirgends.
-/// 2. Sperre der Quelle im Zähler für Maschinen (nie die Anmeldesperre).
-/// 3. Form des Schlüssels und Suche über den Hash; ein unbekannter zählt als Fehlversuch. Ein
-///    durch einen Wechsel abgelöster Schlüssel ist bekannt und zählt nicht.
-/// 4. Zustand: widerrufen, abgelaufen oder gekoppelter ELW. Zählt nicht, sonst sperrte ein
-///    Absender mit altem Schlüssel die Wache hinter derselben Adresse aus.
-/// 5. Zweck gegen die Route.
-/// 6. Drossel je Zugang.
-async fn check_einwurf(
+/// Schritte 1 und 2 jedes Aufrufs unter `/api/v1/intake/`: TLS-Nachweis vor jeder Suche, dann
+/// die Sperre der Quelle. Liefert die Adresse der Quelle für den Zähler der Fehlversuche.
+async fn check_transport_und_quelle(
     state: &AppState,
     parts: &mut Parts,
-    schluessel: &str,
-    zweck: Scope,
-) -> Result<EinwurfZugang, ApiError> {
+) -> Result<Option<std::net::IpAddr>, ApiError> {
     let transport = parts
         .extensions
         .get::<Transport>()
@@ -65,12 +54,47 @@ async fn check_einwurf(
     if crate::public_api::machine::quelle_gesperrt(peer_ip) {
         return Err(ApiError::rate_limited(60));
     }
+    Ok(peer_ip)
+}
+
+/// Prüft einen Einwurf, bevor sein Inhalt gelesen wird. Die Reihenfolge steht nur hier
+/// (design.md D6):
+///
+/// 1. TLS-Nachweis, vor der Suche: eine Klartext-Anfrage ist kein Orakel für Schlüssel und zählt
+///    nirgends.
+/// 2. Sperre der Quelle im Zähler für Maschinen (nie die Anmeldesperre).
+/// 3. Form des Schlüssels und Suche über den Hash; ein unbekannter zählt als Fehlversuch. Ein
+///    durch einen Wechsel abgelöster Schlüssel ist bekannt und zählt nicht.
+/// 4. Zustand: widerrufen, abgelaufen oder gekoppelter ELW. Zählt nicht, sonst sperrte ein
+///    Absender mit altem Schlüssel die Wache hinter derselben Adresse aus.
+/// 5. Zweck gegen die Route.
+/// 6. Drossel je Zugang.
+async fn check_einwurf(
+    state: &AppState,
+    parts: &mut Parts,
+    schluessel: &str,
+    zweck: Scope,
+) -> Result<EinwurfZugang, ApiError> {
+    let peer_ip = check_transport_und_quelle(state, parts).await?;
 
     let gefunden = {
         let mut conn = state.pool.acquire().await?;
         super::find_by_schluessel(&mut conn, schluessel).await?
     };
     let Some(zugang) = gefunden else {
+        // Die Webhook-Adresse eines Adapters (LLH-2669) hat dieselbe Form: falscher Zweck, kein
+        // Fehlversuch.
+        let ausloeser = {
+            let mut conn = state.pool.acquire().await?;
+            ausloeser::find_by_schluessel(&mut conn, schluessel).await?
+        };
+        match ausloeser {
+            ausloeser::Gefunden::Gueltig { .. } => {
+                return Err(ApiError::from_code(ErrorCode::MissingScope))
+            }
+            ausloeser::Gefunden::Abgeloest => return Err(unauthorized()),
+            ausloeser::Gefunden::Unbekannt => {}
+        }
         let abgeloest = {
             let mut conn = state.pool.acquire().await?;
             super::is_abgeloest(&mut conn, schluessel).await?
@@ -422,4 +446,160 @@ pub async fn position_post(
     req: Request,
 ) -> Response {
     annehmen(state, schluessel, req, Scope::PositionenWrite).await
+}
+
+/// Prüft den Aufruf einer Webhook-Adresse (LLH-2669) und zieht den Abruf ihres Adapters vor.
+/// Reihenfolge wie bei [`check_einwurf`]: TLS, Sperre der Quelle, Suche (ein unbekannter
+/// Schlüssel zählt als Fehlversuch, ein abgelöster nicht; ein Einwurf-Schlüssel ist der falsche
+/// Zweck), Org am Hub, Art nimmt keinen Auslöser mehr, Drossel je Adapter. Den Inhalt liest
+/// niemand.
+async fn abruf_ausloesen(state: AppState, schluessel: String, req: Request) -> Response {
+    if req.method() != Method::GET && req.method() != Method::POST {
+        let mut antwort = ApiError::from_code(ErrorCode::MethodNotAllowed).into_response();
+        antwort
+            .headers_mut()
+            .insert(ALLOW, HeaderValue::from_static("GET, POST"));
+        return antwort;
+    }
+    let (mut parts, _body) = req.into_parts();
+    ausloesen(&state, &mut parts, &schluessel)
+        .await
+        .into_response()
+}
+
+async fn ausloesen(
+    state: &AppState,
+    parts: &mut Parts,
+    schluessel: &str,
+) -> Result<StatusCode, ApiError> {
+    let peer_ip = check_transport_und_quelle(state, parts).await?;
+
+    let gefunden = {
+        let mut conn = state.pool.acquire().await?;
+        ausloeser::find_by_schluessel(&mut conn, schluessel).await?
+    };
+    let (adapter_id, org_id) = match gefunden {
+        ausloeser::Gefunden::Gueltig { adapter_id, org_id } => (adapter_id, org_id),
+        ausloeser::Gefunden::Abgeloest => return Err(unauthorized()),
+        ausloeser::Gefunden::Unbekannt => {
+            let einwurf = {
+                let mut conn = state.pool.acquire().await?;
+                if super::find_by_schluessel(&mut conn, schluessel)
+                    .await?
+                    .is_some()
+                {
+                    Some(true)
+                } else if super::is_abgeloest(&mut conn, schluessel).await? {
+                    Some(false)
+                } else {
+                    None
+                }
+            };
+            return match einwurf {
+                Some(true) => Err(ApiError::from_code(ErrorCode::MissingScope)),
+                Some(false) => Err(unauthorized()),
+                None => {
+                    if let Some(ip) = peer_ip {
+                        rate_limit::maschine::fehlversuch(ip);
+                    }
+                    tracing::debug!("Webhook-Aufruf mit unbekanntem Schlüssel");
+                    Err(unauthorized())
+                }
+            };
+        }
+    };
+
+    let hub = {
+        let mut conn = state.pool.acquire().await?;
+        zugang::hub_fuer_org(&mut conn, org_id).await?
+    };
+    if hub.is_some() {
+        return Err(unauthorized());
+    }
+    let art = crate::adapter::repo::load_by_id(&state.pool, &adapter_id)
+        .await?
+        .and_then(|a| state.adapter.arten.find(&a.art).cloned());
+    if !art.is_some_and(|a| a.nimmt_ausloeser()) {
+        return Err(unauthorized());
+    }
+
+    if let Err(warten) = drossel::try_take_einwurf(&adapter_id) {
+        static GEDROSSELT: SammelzeileJe = SammelzeileJe::neu();
+        if let Some(f) = GEDROSSELT.zaehlen(&adapter_id) {
+            tracing::warn!(
+                adapter = %adapter_id,
+                anzahl = f.anzahl,
+                seit_s = f.seit_s,
+                "Webhook-Aufrufe gedrosselt (mehr als 30 am Stück je Adapter), Sammelzeile"
+            );
+        }
+        return Err(ApiError::rate_limited(drossel::retry_after_s(warten)));
+    }
+
+    let jetzt = chrono::Utc::now();
+    crate::write_retry!(&state.pool, |conn| {
+        ausloeser::ausloesen(&mut *conn, &adapter_id, jetzt).await?;
+        Ok(())
+    })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per URL.
+///
+/// Der Aufruf ist nur ein Auslöser: Abfrage und Body werden nicht gelesen, nichts wird abgelegt.
+/// Lifeline Hub ruft die Anbindung danach binnen Sekunden selbst ab, frühestens 10 Sekunden nach
+/// ihrem letzten erfolgreichen Abruf; mehrere Aufrufe darin werden ein Abruf. Ist die Anbindung
+/// angehalten oder gestört, gilt ihre Wartezeit. Die Antwort verrät das nicht.
+#[utoipa::path(
+    get,
+    path = "/api/v1/intake/{schluessel}/trigger",
+    tag = "Einwurf",
+    operation_id = "einwurf_trigger_get",
+    params(
+        ("schluessel" = String, Path, description = "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`."),
+    ),
+    responses(
+        (status = 204, description = "Angenommen. Kein Body."),
+        (status = 401, description = "Schlüssel unbekannt, gewechselt oder entfernt", body = super::super::ApiErrorBody),
+        (status = 403, description = "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.", body = super::super::ApiErrorBody),
+        (status = 405, description = "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)", body = super::super::ApiErrorBody),
+        (status = 429, description = "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit", body = super::super::ApiErrorBody),
+        (status = "default", description = "Fehler mit stabilem `code`", body = super::super::ApiErrorBody),
+    ),
+)]
+pub async fn abruf_get(
+    State(state): State<AppState>,
+    PfadParam(schluessel): PfadParam<String>,
+    req: Request,
+) -> Response {
+    abruf_ausloesen(state, schluessel, req).await
+}
+
+/// Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per POST.
+///
+/// Wie die GET-Fassung; der Body darf beliebig sein und wird nicht gelesen.
+#[utoipa::path(
+    post,
+    path = "/api/v1/intake/{schluessel}/trigger",
+    tag = "Einwurf",
+    operation_id = "einwurf_trigger_post",
+    params(
+        ("schluessel" = String, Path, description = "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`."),
+    ),
+    request_body(content = Object, content_type = "application/json", description = "Beliebig, wird nicht gelesen."),
+    responses(
+        (status = 204, description = "Angenommen. Kein Body."),
+        (status = 401, description = "Schlüssel unbekannt, gewechselt oder entfernt", body = super::super::ApiErrorBody),
+        (status = 403, description = "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.", body = super::super::ApiErrorBody),
+        (status = 405, description = "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)", body = super::super::ApiErrorBody),
+        (status = 429, description = "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit", body = super::super::ApiErrorBody),
+        (status = "default", description = "Fehler mit stabilem `code`", body = super::super::ApiErrorBody),
+    ),
+)]
+pub async fn abruf_post(
+    State(state): State<AppState>,
+    PfadParam(schluessel): PfadParam<String>,
+    req: Request,
+) -> Response {
+    abruf_ausloesen(state, schluessel, req).await
 }

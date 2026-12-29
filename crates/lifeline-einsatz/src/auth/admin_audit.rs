@@ -199,6 +199,11 @@ wire_enum! {
         AdapterFreigabeVermerkt => "adapter_freigabe_vermerkt",
         /// Die Freigabe an einem Adapter entfernt: er legt Alarme nur noch ab.
         AdapterFreigabeEntfernt => "adapter_freigabe_entfernt",
+        /// An einem Adapter eine Webhook-Adresse erzeugt, die seinen Abruf anstößt (LLH-2669,
+        /// Migration `*_adapter_ausloeser.sql`); auch eine neue, die die alte ablöst.
+        AdapterWebhookErzeugt => "adapter_webhook_erzeugt",
+        /// Die Webhook-Adresse eines Adapters entfernt: er ruft nur noch im Intervall ab.
+        AdapterWebhookEntfernt => "adapter_webhook_entfernt",
         /// Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099, Migration
         /// 0374); org-weiter Schalter, Ziel `fremdebenen_lan`.
         FremdebenenLanErlaubt => "fremdebenen_lan_erlaubt",

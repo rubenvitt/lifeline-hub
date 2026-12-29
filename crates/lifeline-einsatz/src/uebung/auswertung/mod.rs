@@ -4,7 +4,7 @@
 //!
 //! Gerechnet wird bei jedem Lesen frisch aus den Daten des Einsatzes ([`regeln`]); gespeichert
 //! sind nur die Entscheidungen der Regie (Zuordnung „erfasst“, von Hand gesetzte Reaktion,
-//! Mig 0502). Die Auswertung nennt nie, wer etwas getan hat: Sie liest Konten nur, um Übende vom
+//! Mig 0503). Die Auswertung nennt nie, wer etwas getan hat: Sie liest Konten nur, um Übende vom
 //! Trainingsmodus zu unterscheiden, und gibt nur Nummern, Stellen und Zeiten aus.
 
 mod regeln;
