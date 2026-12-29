@@ -45,6 +45,8 @@ function markenMass(groesse: keyof typeof MARKE_SCHRIFT, px: number): number | s
 function wortStil(rollen: Pick<Farbrollen, 'uebungText'>, groesse: number | string): CSSProperties {
   return {
     ...schriftStil('augenbraue'),
+    // Kennzeichnung, kein Etikett: ÜBUNG steht auch im neuen Einsatzrahmen groß (dort ungesperrt).
+    textTransform: 'uppercase',
     fontSize: groesse,
     fontWeight: 700,
     lineHeight: 1.2,

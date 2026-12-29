@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { Farbrollen } from '../../theme/tokens';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 import '../../theme/sprache.css';
+import { kantenbreite } from '../../theme/randkante';
 
 /**
  * Schnellerfassungszeile — NUR die Hülle (ETB unten, Betroffene).
@@ -156,7 +157,7 @@ export default function Schnellerfassungszeile({
           ...(rahmenFarbe != null
             ? {
                 border: `1px solid ${rahmenFarbe}`,
-                borderInlineStart: `2px solid ${rahmenFarbe}`,
+                borderInlineStart: `${kantenbreite(2)} solid ${rahmenFarbe}`,
                 ['--lfh-schnellerfassung-rahmen' as string]: rahmenFarbe,
               }
             : {}),

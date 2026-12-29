@@ -6,6 +6,7 @@ import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { MarkenRahmen } from '../test/nichtGefunden';
+import { stilBisher, stilNeu } from '../test/randkante';
 import { renderMitProviders } from '../test/utils';
 import {
   istNichtGefunden,
@@ -314,10 +315,19 @@ describe('SeitenSackgasse', () => {
       <SeitenSackgasse titel="Einsatz konnte nicht geladen werden" />,
     );
     const paneel = () => container.querySelector<HTMLElement>('[data-lfh="paneel"]');
-    expect(paneel()?.style.boxShadow).toMatch(/ 3px 0px inset$/);
+    expect(stilBisher(paneel()!, 'boxShadow')).toMatch(/^inset 3px 0 0 0 /);
+    // Im neuen Rahmen sagt es das Zeichen vor dem Titel.
+    expect(stilNeu(paneel()!, 'boxShadow')).toBe('0 0 0 0 transparent');
+    expect(screen.getByText('Einsatz konnte nicht geladen werden')).toHaveAttribute(
+      'data-statt-kante',
+      'alarm',
+    );
 
     rerender(<SeitenSackgasse titel="Kein Zugriff auf diesen Einsatz" neutral />);
-    expect(paneel()?.style.boxShadow ?? '').not.toMatch(/ 3px 0px inset$/);
+    expect(paneel()!.style.boxShadow).toBe('');
+    expect(screen.getByText('Kein Zugriff auf diesen Einsatz')).not.toHaveAttribute(
+      'data-statt-kante',
+    );
   });
 });
 

@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react';
 import { describe, expect, it } from 'vitest';
 import { farbenDunkel, farbenHell, schrift } from '../../theme/tokens';
 import { istDunkel, monoStil, rollenwerte, schriftStil } from './rollenwerte';
+import { loeseKantenAuf, NEUER_RAHMEN } from '../../test/randkante';
 
 describe('rollenwerte', () => {
   it('erkennt den Modus an der Helligkeit der Basisfläche', () => {
@@ -21,13 +23,13 @@ describe('rollenwerte', () => {
   });
 
   it('die Augenbraue kommt aus der Schriftskala: 11 px, 600, .08em, Versalien (LLH-2044)', () => {
-    expect(schriftStil('augenbraue')).toEqual({
-      fontFamily: schrift.text,
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-    });
+    const { letterSpacing, textTransform, ...rest }: CSSProperties = schriftStil('augenbraue');
+    expect(rest).toEqual({ fontFamily: schrift.text, fontSize: 11, fontWeight: 600 });
+    expect(loeseKantenAuf(String(letterSpacing))).toBe('0.08em');
+    expect(loeseKantenAuf(String(textTransform))).toBe('uppercase');
+    // Im neuen Einsatzrahmen gemischt geschrieben und ungesperrt.
+    expect(loeseKantenAuf(String(letterSpacing), NEUER_RAHMEN)).toBe('normal');
+    expect(loeseKantenAuf(String(textTransform), NEUER_RAHMEN)).toBe('none');
   });
 
   it('Zahlenstufen laufen in Mono mit tabular-nums', () => {

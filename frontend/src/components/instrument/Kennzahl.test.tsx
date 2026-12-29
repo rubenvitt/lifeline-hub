@@ -5,6 +5,8 @@ import { ConfigProvider } from 'antd';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { HandyRahmen } from '../../test/HandyRahmen';
+import { innenkante } from '../../theme/randkante';
+import { loeseKantenAuf, stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { antdToken, dichten, farbenDunkel, farbenHell } from '../../theme/tokens';
 import {
@@ -66,8 +68,8 @@ describe('Kennzahl — Ton und zweiter Kanal', () => {
     const alarm = kennzahlStil(farbenHell, tokenFuer('kompakt'), 'alarm', 'daten');
     const achtung = kennzahlStil(farbenHell, tokenFuer('kompakt'), 'achtung', 'daten');
     const neutral = kennzahlStil(farbenHell, tokenFuer('kompakt'), 'neutral', 'daten');
-    expect(alarm.boxShadow).toBe(`inset 6px 0 0 0 ${farbenHell.alarm}`);
-    expect(achtung.boxShadow).toBe(`inset 3px 0 0 0 ${farbenHell.achtung}`);
+    expect(loeseKantenAuf(alarm.boxShadow!)).toBe(`inset 6px 0 0 0 ${farbenHell.alarm}`);
+    expect(loeseKantenAuf(achtung.boxShadow!)).toBe(`inset 3px 0 0 0 ${farbenHell.achtung}`);
     expect(neutral.boxShadow).toBeUndefined();
   });
 
@@ -209,11 +211,11 @@ describe('Kennzahl — Abstand zwischen Zielen (LFH-630, Bedien-Leitlinie Kriter
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        boxShadow: `inset 6px 0 0 0 ${farbenHell.alarm}`,
+        boxShadow: innenkante(farbenHell.alarm, 6),
       });
     }
     const achtung = kennzahlZielStil(farbenHell, tokenFuer('kompakt'), 'achtung', 'daten');
-    expect(achtung.kante?.boxShadow).toBe(`inset 3px 0 0 0 ${farbenHell.achtung}`);
+    expect(loeseKantenAuf(achtung.kante!.boxShadow!)).toBe(`inset 3px 0 0 0 ${farbenHell.achtung}`);
     expect(kennzahlZielStil(farbenHell, tokenFuer('kompakt'), 'alarm', 'laden').kante).toBeNull();
     expect(kennzahlZielStil(farbenHell, tokenFuer('kompakt'), 'bedien', 'daten').kante).toBeNull();
   });
@@ -248,7 +250,10 @@ describe('Kennzahl — Abstand zwischen Zielen (LFH-630, Bedien-Leitlinie Kriter
     const kante = zelle.querySelector<HTMLElement>('[data-lfh="kennzahl-kante"]')!;
     expect(kante).toHaveAttribute('aria-hidden', 'true');
     expect(kante.previousElementSibling).toBe(link);
-    expect(kante.style.boxShadow).toMatch(/^rgba?\([^)]*\) 3px 0px inset$/);
+    expect(stilBisher(kante, 'boxShadow')).toMatch(/^inset 3px 0 0 0 /);
+    // Im neuen Rahmen entfällt sie, das Zeichen steht vor der Zahl.
+    expect(stilNeu(kante, 'boxShadow')).toBe('0 0 0 0 transparent');
+    expect(link.querySelector('[data-statt-kante="achtung"]')).toHaveTextContent('248');
   });
 
   it('ohne Eskalationston keine Kantenauflage', () => {
@@ -503,7 +508,7 @@ describe('Kennzahlenband am Handy im neuen Rahmen (nj8658vv)', () => {
     expect(texte(container)).toEqual(['2 Voll', '0 Frei', '150 Kapazität', '···· Lädt']);
   });
 
-  it('Alarm und Achtung tragen Kante und Wort, außerhalb von `daten` nichts', () => {
+  it('Alarm und Achtung tragen Zeichen und Wort ohne Kante, außerhalb von `daten` nichts', () => {
     amHandy(
       <Kennzahlenband>
         <Kennzahl titel="Voll" wert={2} ton="alarm" />
@@ -512,12 +517,16 @@ describe('Kennzahlenband am Handy im neuen Rahmen (nj8658vv)', () => {
         <Kennzahl titel="Offen" wert={3} ton="alarm" zustand="fehler" />
       </Kennzahlenband>,
     );
-    const kante = (wort: string) =>
-      screen.getByText(wort).closest<HTMLElement>('[data-lfh="kennzahl"]')!.style.boxShadow;
-    expect(kante('Voll')).toMatch(/6px 0px.*inset/);
-    expect(kante('Frei')).toMatch(/3px 0px.*inset/);
-    expect(kante('Kapazität')).toBe('');
-    expect(kante('Offen')).toBe('');
+    const zahl = (wort: string) =>
+      screen.getByText(wort).closest<HTMLElement>('[data-lfh="kennzahl"]')!;
+    const zeichen = (wort: string) =>
+      zahl(wort).querySelector('[data-statt-kante]')?.getAttribute('data-statt-kante');
+    expect(zeichen('Voll')).toBe('alarm');
+    expect(zeichen('Frei')).toBe('achtung');
+    expect(zeichen('Kapazität')).toBeUndefined();
+    expect(zeichen('Offen')).toBeUndefined();
+    for (const wort of ['Voll', 'Frei', 'Kapazität', 'Offen'])
+      expect(zahl(wort).style.boxShadow).toBe('');
   });
 
   it('Laden, Fehler und Null bleiben drei verschiedene Bilder', () => {

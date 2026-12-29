@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
+import { randkante, stattKante } from '../../theme/randkante';
 
 /**
  * Filterhinweis — das Band über einer gefilterten Liste (LLH-1071, Spec `etb-filterleiste`,
@@ -55,7 +56,7 @@ export default function Filterhinweis({
       style={{
         background: rollen.achtungFlaeche,
         color: rollen.achtungText,
-        borderInlineStart: `2px solid ${rollen.achtung}`,
+        borderInlineStart: randkante(rollen.achtung, 2),
         paddingBlock: token.paddingXXS,
         paddingInline: token.paddingSM,
         display: 'flex',
@@ -74,7 +75,9 @@ export default function Filterhinweis({
           minWidth: 0,
         }}
       >
-        <strong style={{ flex: '0 0 auto' }}>Gefiltert</strong>
+        <strong {...stattKante('achtung')} style={{ flex: '0 0 auto' }}>
+          Gefiltert
+        </strong>
         {mitZahl && (
           <span style={{ flex: '0 1 auto', minWidth: 0 }}>
             <span aria-hidden="true">· </span>

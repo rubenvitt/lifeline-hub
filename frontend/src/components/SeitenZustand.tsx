@@ -21,6 +21,7 @@ import { useEigenerHinweis } from './standHinweis';
 // HIERHER: Konsumenten in `AdminPage` montieren kein `EinsatzSeite`, ihre Balken wären sonst
 // 0 px hoch — und jsdom könnte das nicht zeigen.
 import '../theme/sprache.css';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /**
  * Lade-, Leer- und Fehlerzustände einer Seite (LFH-328 · A2, LFH-331 · B3). Lade- und
@@ -325,12 +326,12 @@ export function SeitenSackgasse({
         maxWidth: flaeche.seiteSchmal,
         marginInline: 'auto',
         marginBlockStart: t.marginLG,
-        ...(!neutral && { boxShadow: `inset 3px 0 0 0 ${rollen.alarm}` }),
+        ...(!neutral && { boxShadow: innenkante(rollen.alarm) }),
       }}
     >
       <Stapel abstand="sm">
         <Textstufe stufe="seitentitel" als="div">
-          {titel}
+          <span {...stattKante(!neutral && 'alarm')}>{titel}</span>
         </Textstufe>
         {untertitel != null && (
           <Textstufe stufe="textKlein" ton="text2" als="p">

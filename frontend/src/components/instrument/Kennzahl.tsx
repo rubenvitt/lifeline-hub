@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { useHandyRahmen } from '../../einsatz/neuerRahmen';
+import { innenkante, stattKante, type Drang } from '../../theme/randkante';
 import type { Farbrollen, Schriftstufenname } from '../../theme/tokens';
 import Augenbraue from './Augenbraue';
 import { Aufgliederung, type Segment } from './Aufgliederung';
@@ -43,6 +44,9 @@ import '../../theme/sprache.css';
  * `achtung`/`alarm` färben die Zahl UND setzen eine abgestufte Innenkante (3 bzw. 6 px,
  * `inset`-Schatten, null Layout): die beiden Eskalationsstufen unterscheiden sich auch ohne
  * Farbe, und die Zeile springt nicht.
+ *
+ * Im neuen Einsatzrahmen steht statt der Kante ▲ bzw. ◆ vor der Zahl, der Alarm dazu auf seiner
+ * Fläche (`theme/randkante.ts`, Regel in `lebenslinie/AGENTS.md`).
  *
  * `normal`/`bedien` (etwa „frei", „am Einsatzort" im Meldebild) färben nur die Zahl, ohne
  * Kante: ein Zustand ohne Handlungsbedarf bekommt keine. Der zweite Kanal ist dort das Wort in
@@ -140,6 +144,10 @@ const KANTE: Record<KennzahlTon, number> = {
   alarm: 6,
 };
 
+/** Der Ton, der drängt: im neuen Rahmen ein Zeichen vor der Zahl statt der Kante. */
+export const drangVon = (ton: KennzahlTon): Drang | null =>
+  ton === 'alarm' || ton === 'achtung' ? ton : null;
+
 const LADE_ZEICHEN = '····';
 const FEHLER_ZEICHEN = '?';
 const STAND_UNBEKANNT = 'Stand unbekannt';
@@ -200,7 +208,7 @@ export function kennzahlStil(
     color: rollen.text,
     textDecoration: 'none',
     ...(kante > 0
-      ? { boxShadow: `inset ${kante}px 0 0 0 ${ton === 'alarm' ? rollen.alarm : rollen.achtung}` }
+      ? { boxShadow: innenkante(ton === 'alarm' ? rollen.alarm : rollen.achtung, kante) }
       : {}),
   };
 }
@@ -336,27 +344,25 @@ export function Kennzahl({
   // Der WIRKSAME Ton als Marke (Prüfanker für e2e-Kontrast und Tests): außerhalb von `daten`
   // neutral, wie Farbe und Kante.
   const datenTon: KennzahlTon = zustand === 'daten' ? ton : 'neutral';
+  const drang = drangVon(datenTon);
 
   if (isZeile) {
     const farbe = zahlFarbe(rollen, ton, zustand);
-    const kante = KANTE[datenTon];
     const stil: CSSProperties = {
       ...schriftStil('textKlein'),
       display: 'inline-flex',
       alignItems: 'center',
       gap: token.marginXXS,
       color: datenTon === 'neutral' ? rollen.text2 : farbe,
-      ...(kante > 0
-        ? {
-            paddingInlineStart: kante + token.marginXXS,
-            boxShadow: kennzahlStil(rollen, token, ton, zustand).boxShadow,
-          }
-        : {}),
     };
     const glied = (
       <>
         {punkt != null && <Statuspunkt punkt={punkt} zustand={zustand} />}
-        <span data-lfh="kennzahl-wert" style={{ ...monoStil('monoGross', 500), color: farbe }}>
+        <span
+          data-lfh="kennzahl-wert"
+          {...stattKante(drang)}
+          style={{ ...monoStil('monoGross', 500), color: farbe }}
+        >
           {zahl}
         </span>{' '}
         {einheit != null && zustand === 'daten' && (
@@ -426,6 +432,7 @@ export function Kennzahl({
       <span style={{ display: 'flex', alignItems: 'baseline', gap: token.marginXS }}>
         <span
           data-lfh="kennzahl-wert"
+          {...stattKante(drang)}
           style={{
             ...schriftStil(STUFE[groesse]),
             lineHeight: 1,
@@ -473,7 +480,12 @@ export function Kennzahl({
   if (ziel != null) {
     const { zelle, ziel: zielStil, kante } = kennzahlZielStil(rollen, token, ton, zustand);
     return (
-      <div className="lfh-kennzahl" data-lfh="kennzahl-zelle" style={zelle}>
+      <div
+        className="lfh-kennzahl"
+        data-lfh="kennzahl-zelle"
+        data-drang={drang ?? undefined}
+        style={zelle}
+      >
         <Link
           to={ziel}
           aria-label={zielBeschriftung}
@@ -493,6 +505,7 @@ export function Kennzahl({
       className="lfh-kennzahl"
       data-lfh="kennzahl"
       data-ton={datenTon}
+      data-drang={drang ?? undefined}
       aria-busy={zustand === 'laden' || undefined}
       style={{ ...kennzahlStil(rollen, token, ton, zustand), ...style }}
     >

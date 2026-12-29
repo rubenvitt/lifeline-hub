@@ -2,6 +2,7 @@ import { ConfigProvider, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
 import {
@@ -62,7 +63,11 @@ describe('Zeitachseneintrag', () => {
         x
       </Zeitachseneintrag>,
     );
-    expect(kante(container).style.background).toBe('rgb(1, 2, 3)');
+    expect(stilBisher(kante(container), 'background')).toBe('rgb(1, 2, 3)');
+    // Im neuen Rahmen trägt nur das Typwort die Farbe, der Strich ist eine Trennlinie.
+    expect(stilNeu(kante(container), 'background')).toBe('var(--lfh-linie)');
+    expect(stilNeu(kante(container), 'width')).toBe('1px');
+    expect(screen.getByText('Auftrag')).toHaveStyle({ color: 'rgb(4, 5, 6)' });
   });
 
   it('leise: Text gedämpft und eine Stufe kleiner, ohne Tönung (LLH-1106)', () => {

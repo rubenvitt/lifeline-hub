@@ -1,5 +1,6 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { EtbTyp } from '../../api/types';
+import { strichkante, versalStil } from '../../theme/randkante';
 import { etbTypFarbe } from '../../theme/statusFarben';
 import { schriftskala, type EtbTypFarbe, type Farbrollen } from '../../theme/tokens';
 import { useViewport } from '../useViewport';
@@ -198,10 +199,9 @@ export default function Zeitachseneintrag({
         aria-hidden="true"
         data-lfh="typkante"
         style={{
-          flex: '0 0 2px',
-          width: 2,
+          flex: '0 0 auto',
           marginBlock: token.paddingSM,
-          background: farbe.kante,
+          ...strichkante(farbe.kante, 2),
         }}
       />
       <div
@@ -230,8 +230,7 @@ export default function Zeitachseneintrag({
             style={{
               ...schriftStil('meta'),
               fontWeight: 500,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
+              ...versalStil('0.1em'),
               color: farbe.wort,
             }}
           >
