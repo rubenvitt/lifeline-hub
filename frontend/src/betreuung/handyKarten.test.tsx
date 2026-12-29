@@ -44,6 +44,21 @@ const karten = () =>
 const keineTabelle = () => {
   expect(document.querySelector('.ant-table-body, .ant-table, table')).toBeNull();
 };
+/** Sechs Angaben und drei Griffe: Etikett neben dem Wert, keine Punkte, eine Reihe Tasten. */
+const istNiedrig = (karte: HTMLElement) => {
+  expect(karte).not.toHaveTextContent('·');
+  expect(within(karte).getByText('Angaben')).toHaveStyle({ position: 'absolute' });
+  const felder = karte.querySelectorAll<HTMLElement>('[data-lfh="datensicht-feld"]');
+  expect(felder[0]).not.toHaveStyle({ flexDirection: 'column' });
+  const reihen = karte.querySelectorAll('ul');
+  expect(reihen).toHaveLength(1);
+  expect(
+    within(reihen[0])
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual([expect.stringMatching(/melden$/), 'Verlauf', '']);
+};
+
 /** Zwischen `beforeprint` und `afterprint` zeichnet die Sicht ihre Druckform. */
 const drucke = (pruefe: () => void) => {
   act(() => void window.dispatchEvent(new Event('beforeprint')));
@@ -90,10 +105,11 @@ describe('StellenBlock am Handy im neuen Rahmen', () => {
     expect(karte.getByText('in Betrieb')).toBeInTheDocument();
     expect(karten()[0]).toHaveTextContent('89 von 150');
     expect(karten()[0]).toHaveTextContent('davon namentlich 12');
-    expect(karten()[0]).toHaveTextContent('frei61');
+    expect(karten()[0]).toHaveTextContent('Frei61');
     expect(karten()[0]).toHaveTextContent('Notunterkunft');
     expect(karten()[0]).toHaveTextContent('Stand');
     expect(karten()[0]).toHaveTextContent('Abschnitt Ost');
+    istNiedrig(karten()[0]);
 
     await userEvent.click(karte.getByRole('button', { name: /Verlauf zu Stelle Turnhalle Nord/ }));
     expect(await screen.findByText('Meldungen dieser Zeile')).toBeInTheDocument();
@@ -206,10 +222,11 @@ describe('BezirkTabelle am Handy im neuen Rahmen', () => {
     const karte = within(karten()[0]);
     expect(karte.getByRole('link', { name: 'Uferstraße 12–40' })).toBeInTheDocument();
     expect(karte.getByText('läuft')).toBeInTheDocument();
-    expect(karten()[0]).toHaveTextContent('180 · von ≈ 640 geplant');
+    expect(karten()[0]).toHaveTextContent('180 von ≈ 640 geplant');
     expect(karten()[0]).toHaveTextContent('Sammelstelle Marktplatz');
     expect(karten()[0]).toHaveTextContent('2 Flächen');
     expect(karten()[0]).toHaveTextContent('Abschnitt Ost');
+    istNiedrig(karten()[0]);
 
     await userEvent.click(karte.getByRole('button', { name: /Verlauf zu Bezirk Uferstraße/ }));
     expect(await screen.findByText('Meldungen dieser Zeile')).toBeInTheDocument();

@@ -215,14 +215,15 @@ const stellenSpalten = (
     },
     {
       key: 'belegt',
-      title: 'belegt',
+      title: 'Belegt',
       zahl: !isKarte,
       sortWert: (s) => s.belegung?.belegt,
       render: (_, s) => {
         const zusatz = namentlichTeile(namentlich?.get(s.id), s.belegung != null);
         const hinweis = zusatz && (
           <Typography.Text type="secondary" data-lfh="stelle-namentlich">
-            · {zusatz.wort} <span style={zahlStil}>{zusatz.zahl}</span>
+            {!isKarte && '· '}
+            {zusatz.wort} <span style={zahlStil}>{zusatz.zahl}</span>
           </Typography.Text>
         );
         if (!s.belegung) {
@@ -231,7 +232,7 @@ const stellenSpalten = (
               <Typography.Text type="secondary">keine Meldung</Typography.Text>
               {isKarte && s.kapazitaet_personen != null && (
                 <Typography.Text type="secondary">
-                  · Kapazität <span style={zahlStil}>{personenZahl(s.kapazitaet_personen)}</span>
+                  Kapazität <span style={zahlStil}>{personenZahl(s.kapazitaet_personen)}</span>
                 </Typography.Text>
               )}
               {hinweis}
@@ -274,7 +275,7 @@ const stellenSpalten = (
     },
     {
       key: 'frei',
-      title: 'frei',
+      title: 'Frei',
       zahl: true,
       sortWert: (s) => freiePlaetze(s),
       // Überbelegung zeigt 0 frei; wie weit darüber, sagt „überbelegt" neben der Belegung.
@@ -420,6 +421,7 @@ export default function StellenBlock({
       status: (s) => betreuungsstelleStatus[s.status],
       sekundaer: ['belegt', 'frei', isKarte ? 'angaben' : 'art'],
       gestapelt: true,
+      ...(isKarte ? { niedrig: { ohneEtikett: ['angaben' as const] } } : {}),
       aktion,
       ...(darfSchreiben ? { weitere } : {}),
     }),

@@ -1,3 +1,4 @@
+import { KopfKette, useTrenner } from '../../components/instrument/kette';
 import { App, Button, Collapse, Form, Input, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
@@ -113,6 +114,7 @@ export default function RegistrierungPaneel({
   rechteGrund,
 }: RegistrierungPaneelProps) {
   const { benutzer } = useAuth();
+  const trenner = useTrenner();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { token } = useRollen();
@@ -234,7 +236,7 @@ export default function RegistrierungPaneel({
     // Benannt statt stumm (M16): das Paneel fehlt, die Zeile sagt warum.
     return (
       <Typography.Text type="secondary" data-lfh="registrierung-ohne-recht">
-        Registrierung · {KEINE_BERECHTIGUNG}
+        <KopfKette>{`Registrierung · ${KEINE_BERECHTIGUNG}`}</KopfKette>
       </Typography.Text>
     );
   }
@@ -499,9 +501,9 @@ export default function RegistrierungPaneel({
             <li key={r.schluessel} data-lfh="registrierung-vorgemerkt">
               {/* Ein Antrag am Spiegel (LLH-1492) steht an derselben Stelle. */}
               <Typography.Text strong>{r.antrag ? 'beantragt' : 'vorgemerkt'}</Typography.Text>
-              {' · '}
+              {trenner}
               {r.daten.personen.map((p) => personName(p)).join('; ')}
-              {' · '}
+              {trenner}
               {personenWort(r.daten.personen.length)}
             </li>
           ))}
@@ -535,14 +537,19 @@ export default function RegistrierungPaneel({
                 {KOSTFORM_REIHE.map((k) => (
                   <Kennzahl key={k} groesse="klein" titel={KOSTFORM_WORT[k]} wert={band[k]} />
                 ))}
-                <Kennzahl groesse="klein" titel="ohne Angabe" wert={band.ohne_angabe} />
+                <Kennzahl
+                  groesse="klein"
+                  titel="Ohne Angabe"
+                  wort="ohne Angabe"
+                  wert={band.ohne_angabe}
+                />
               </Kennzahlenband>
             )}
             {/* Haushalte umbauen geht nur mit Verbindung (design.md D5): der Grund einmal statt
                 je Zeile; die ⋮-Menüs der Zeilen sind gesperrt. */}
             {ohneNetz && darfSchreiben && (
               <Typography.Text type="secondary" data-lfh="haushalte-ohne-netz">
-                Haushalte · {OHNE_VERBINDUNG_NICHT_AENDERBAR}
+                <KopfKette>{`Haushalte · ${OHNE_VERBINDUNG_NICHT_AENDERBAR}`}</KopfKette>
               </Typography.Text>
             )}
             {daten && daten.haushalte.length > 0 && (
@@ -555,7 +562,7 @@ export default function RegistrierungPaneel({
                     personenWort(h.personen.length),
                   ]
                     .filter(Boolean)
-                    .join(' · '),
+                    .join(trenner),
                   children: haushaltInhalt(h),
                 }))}
               />

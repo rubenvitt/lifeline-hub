@@ -63,10 +63,11 @@ const pfad = (name: string) =>
 const ueberlauf = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-for (const { width, height, dichte, soll } of [
-  { width: 360, height: 800, dichte: 'komfortabel', soll: 48 },
-  { width: 360, height: 800, dichte: 'handschuh', soll: 72 },
-  { width: 844, height: 390, dichte: 'komfortabel', soll: 48 },
+// `hoch`: Kennung, Zahlen, Angaben und Tasten je in einer Reihe; mit Handschuh bricht das Menü bei 360 px um.
+for (const { width, height, dichte, soll, hoch } of [
+  { width: 360, height: 800, dichte: 'komfortabel', soll: 48, hoch: 200 },
+  { width: 360, height: 800, dichte: 'handschuh', soll: 72, hoch: 375 },
+  { width: 844, height: 390, dichte: 'komfortabel', soll: 48, hoch: 180 },
 ] as const)
   test.describe(`${width}×${height}, ${dichte}`, () => {
     test.use({ viewport: { width, height } });
@@ -87,6 +88,8 @@ for (const { width, height, dichte, soll } of [
             `${name}: Tasten`,
             1,
           );
+          const karteHoch = (await karte.boundingBox())!.height;
+          expect(karteHoch, `${name}: Höhe der Karte`).toBeLessThanOrEqual(hoch);
           expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
         });
     });

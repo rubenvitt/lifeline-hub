@@ -14,7 +14,7 @@ import type { MenueEintrag } from '../components/MenueAusloeser';
 import { Balken, MetaZeile, useRollen } from '../components/instrument';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import { useViewport } from '../components/useViewport';
-import { useHandyRahmen } from '../einsatz/neuerRahmen';
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { aktionsSpalte } from '../components/aktionsSpalte';
 import { leseTextSchrift } from '../components/textBreite';
 import { useDichte } from '../theme/ThemeModeProvider';
@@ -187,6 +187,7 @@ const bezirkSpalten = (
   abschnittWerte: readonly { text: string; value: string }[],
   /** Karte statt Tabelle: Alle Spalten bleiben, damit jede sortiert und filtert. */
   isKarte: boolean,
+  isRuhig: boolean,
 ) => {
   /** An der Karte weicht keine Spalte; die Werte der hinteren stehen im Feld „Angaben“. */
   const weichtUnter = (breite: 'md' | 'lg' | 'xl') => (isKarte ? undefined : breite);
@@ -216,13 +217,14 @@ const bezirkSpalten = (
     {
       key: 'evakuiert',
       title: 'Evakuiert',
-      zahl: true,
+      // An der Karte ein Satz: Textschrift mit festen Ziffern statt Mono (ADR-0094).
+      zahl: !isKarte,
       sortWert: (b) => b.stand?.evakuiert,
       render: (_, b) => {
-        const text = evakuiertText(b);
+        const text = evakuiertText(b, isRuhig);
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: kennungAbstand / 2 }}>
-            <span>{text}</span>
+            <span style={isKarte ? { fontVariantNumeric: 'tabular-nums' } : undefined}>{text}</span>
             {b.stand && (
               <Balken
                 wert={b.stand.evakuiert}
@@ -336,6 +338,7 @@ export default function BezirkTabelle({
   const { istSchmal } = useViewport();
   const druckt = useDruckModus();
   const isKarte = useHandyRahmen() !== null && !druckt;
+  const isRuhig = useRuhigeGestalt();
   const { dichte } = useDichte();
   const schrift = useMemo(leseTextSchrift, []);
   const karteGesperrt = useSprungSperre(einsatzId)('lagekarte');
@@ -370,6 +373,7 @@ export default function BezirkTabelle({
       status: (b) => raeumungszustand[b.raeumung],
       sekundaer: ['evakuiert', 'stand', isKarte ? 'angaben' : 'abschnitt'],
       gestapelt: true,
+      ...(isKarte ? { niedrig: { ohneEtikett: ['angaben' as const] } } : {}),
       aktion,
       weitere,
     }),
@@ -385,6 +389,7 @@ export default function BezirkTabelle({
         rollen.gedaempft,
         abschnittWerte,
         isKarte,
+        isRuhig,
       ),
     [
       einsatzId,
@@ -397,6 +402,7 @@ export default function BezirkTabelle({
       rollen.gedaempft,
       abschnittWerte,
       isKarte,
+      isRuhig,
     ],
   );
   const aufklappen = useMemo(
