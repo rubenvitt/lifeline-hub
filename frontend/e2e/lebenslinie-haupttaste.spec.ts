@@ -171,11 +171,12 @@ test('mit Handschuh hochkant stehen Haupttaste, „Eintragen“ und „Bereiche�
   await expect(ueberblick).toBeHidden();
   await page.keyboard.press('Escape');
 
-  // Der Überblick steht so lange unter „Bereiche“.
+  // Der Überblick steht so lange unter „Bereiche“, ohne Rollen zu sehen: zwei Griffe.
   await nav.getByRole('button', { name: /^Bereiche/ }).click();
-  const blatt = page.locator('[data-ll-blatt="module"]');
-  await blatt.getByRole('button', { name: 'Führung' }).click();
-  await blatt.getByRole('link', { name: 'Überblick' }).click();
+  const link = page.locator('[data-ll-blatt="module"]').getByRole('link', { name: 'Überblick' });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(72);
+  await link.click();
   await expect(page).toHaveURL(/\/ueberblick/);
   await expect(ueberblick).toBeVisible();
 });

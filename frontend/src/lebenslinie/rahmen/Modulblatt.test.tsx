@@ -137,6 +137,17 @@ describe('Modulblatt', () => {
     expect(bereiche()).toEqual(['Kräfte']);
   });
 
+  it('am Handy mit Handschuh steht der Überblick zuoberst, ein Griff genügt', async () => {
+    renderBlatt({ form: 'wahl', start: 'lage', hand: 'handschuh' });
+    const link = screen.getByRole('link', { name: 'Überblick' });
+    const wahl = screen.getByRole('group', { name: 'Bereich wählen' });
+    expect(link.compareDocumentPosition(wahl)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // Er steht einmal da, auch unter seinem Bereich nicht noch einmal.
+    await userEvent.click(within(wahl).getByRole('button', { name: 'Führung' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Überblick' }));
+    expect(onNavigate).toHaveBeenCalledWith('/einsaetze/7/ueberblick', 'ueberblick');
+  });
+
   it('Esc schließt', async () => {
     renderBlatt();
     await userEvent.keyboard('{Escape}');

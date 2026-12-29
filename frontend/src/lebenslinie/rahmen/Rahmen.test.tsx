@@ -367,7 +367,7 @@ describe('Haupttaste einer alten Seite', () => {
   const inhalt = () => document.querySelector<HTMLElement>('.ll-rahmen-inhalt')!;
   const taste = (wo: HTMLElement) => within(wo).queryByRole('button', { name: 'Schaden erfassen' });
 
-  it('mit Handschuh steht sie in der Reihe der Bereiche, der Überblick unter „Bereiche“', async () => {
+  it('mit Handschuh steht sie in der Reihe der Bereiche, der Überblick zuoberst unter „Bereiche“', async () => {
     setzeViewportBreite(390);
     setzeViewportHoehe(844);
     localStorage.setItem('lifeline-hub.dichte', 'handschuh');
@@ -380,7 +380,6 @@ describe('Haupttaste einer alten Seite', () => {
     );
     await userEvent.click(within(unten()).getByRole('button', { name: /^Bereiche/ }));
     const module = blatt('Bereiche')!;
-    await userEvent.click(within(module).getByRole('button', { name: 'Führung' }));
     expect(within(module).getByRole('link', { name: /^Überblick/ })).toBeInTheDocument();
   });
 
