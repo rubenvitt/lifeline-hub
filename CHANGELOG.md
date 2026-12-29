@@ -1,3 +1,22 @@
+## [1.0.0-alpha.275](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.274...v1.0.0-alpha.275) (2026-12-29)
+
+### Wichtige Änderungen
+
+- **Datenmodell:** Mit diesem Release kommt eine Datenbankmigration. Rollen im Trainingsmodus speichern jetzt, seit wann sie von der Simulation gespielt werden. Bestehende Installationen sollten vor dem Update gesichert werden.
+
+### Trainingsmodus
+
+- **Gespielte Unfallhilfsstelle (UHS):** Im Trainingsmodus kann eine UHS nun simuliert werden. Sie arbeitet wie der UHS-Laptop einer echten Stelle:
+  - Sie baut die Stelle mit ihren Plätzen auf und meldet sie „einsatzbereit“.
+  - Patienten laufen entsprechend einer einstellbaren Rate und einem Sichtungsmix zu.
+  - Die Stelle sichtet, belegt die Plätze nach Dringlichkeit, entnimmt Material und behandelt.
+  - Am Ende steht die Entlassung oder ein Transportbedarf.
+- **Realistische Übergabe:** Ein Patient wird erst übergeben, wenn das Rettungsmittel am Patienten eingetroffen ist. Bleibt es aus, laufen die Plätze voll und die Erinnerungen werden dringlicher. Ein wartender Patient der Sichtungskategorie SK II verschlechtert sich.
+- **Rückmeldungen und Regie:** Die gespielte UHS fordert Nachschub an und sendet Lagemeldungen. Für die Übungsleitung zeigt sie außerdem einen Zustandstext an.
+- **Übernahme durch ein echtes Gerät:** Koppelt jemand ein Gerät an der Stelle (im Rahmen von UHS und Einheit), schaltet die Simulation die Rolle automatisch auf „besetzt“. Die Simulation spielt sie dann nicht mehr.
+- **Kennzeichnung:** Gespielte Stellen tragen die Marke „gespielt“, an der Platzkarte und im Wartebereich des Grundrisses.
+- **Beispiel-Drehbuch:** Das Drehbuch „Stadtfest“ enthält jetzt Werte für die UHS. Die Funktionsweise ist in der Dokumentation zu den Einsatzdaten beschrieben.
+
 ## [1.0.0-alpha.274](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.273...v1.0.0-alpha.274) (2026-12-29)
 
 ### Wichtige Änderungen
