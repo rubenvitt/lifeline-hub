@@ -601,7 +601,7 @@ pub(super) fn auswerten(d: &Daten, kopf: AuswertungUebung, editable: bool) -> Ue
     let events: Vec<AuswertungEreignis> = d
         .meldungen
         .iter()
-        .filter(|m| !m.inhalt.contains(ANTWORT_KENNZEICHEN))
+        .filter(|m| !crate::uebung::spieler::rueckfrage::ist_antwort(&m.inhalt))
         .filter_map(|m| {
             let station = d.stellen.get(&m.erfasst_von_id)?;
             let t = parse_ms(&m.erstellt_at)?;

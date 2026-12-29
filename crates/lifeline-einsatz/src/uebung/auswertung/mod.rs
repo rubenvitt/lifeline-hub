@@ -36,11 +36,6 @@ pub const LAENGSTE: usize = 5;
 /// Länge der Textvorschau einer Meldung.
 const VORSCHAU: usize = 80;
 
-/// Kennzeichen einer Antwort einer gespielten Stelle auf eine Rückfrage (LLH-2722): Sie ist kein
-/// Ereignis, auf das jemand reagieren muss. Steht im Wortlaut als „{Stelle}: Zu Ihrer Anfrage
-/// Nr. N: …“. Sobald `spieler::rueckfrage::ANTWORT_PRAEFIX` auf alpha liegt, gilt dieser.
-pub const ANTWORT_KENNZEICHEN: &str = ": Zu Ihrer Anfrage Nr. ";
-
 wire_enum! {
     /// Stand einer erwarteten Reaktion.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
