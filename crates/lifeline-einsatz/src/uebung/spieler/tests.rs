@@ -94,7 +94,7 @@ async fn konto_entsteht_einmal_und_ist_kein_personenkonto() {
             .unwrap();
     assert_eq!(name, "Leitstelle · gespielt");
     assert_eq!(rolle_name, "keiner");
-    // Die Leitstelle hat keine Kopplung und fällt trotzdem aus jeder Personenliste.
+    // Das Konto der Leitstelle fällt aus jeder Personenliste, schon bevor es eine Kopplung hat.
     let sichtbar: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM benutzer b WHERE b.id = ? AND {}",
         crate::geraet::repo::OHNE_GERAETEKONTEN
@@ -139,15 +139,28 @@ async fn kopplung_nur_mit_stelle_und_endet_mit_der_uebung() {
             .unwrap(),
         Some(k)
     );
-    // Einheit ohne Stelle und Leitstelle: keine Kopplung.
-    for &rolle in &rollen[1..] {
-        assert_eq!(
-            konto::kopplung_der_rolle(&mut conn, &ue, rolle)
-                .await
-                .unwrap(),
-            None
-        );
-    }
+    // Einheit ohne Stelle: keine Kopplung.
+    assert_eq!(
+        konto::kopplung_der_rolle(&mut conn, &ue, rollen[1])
+            .await
+            .unwrap(),
+        None
+    );
+    // Die Leitstelle (LLH-2721): nur interne Ansicht, ohne Stelle.
+    let l = konto::kopplung_der_rolle(&mut conn, &ue, rollen[2])
+        .await
+        .unwrap()
+        .expect("Leitstelle bekommt eine Kopplung");
+    let (ansicht, an_uhs, an_einheit): (String, Option<i64>, Option<i64>) =
+        sqlx::query_as("SELECT ansicht, uhs_id, einheit_id FROM geraet_kopplung WHERE id = ?")
+            .bind(l)
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+    assert_eq!(
+        (ansicht.as_str(), an_uhs, an_einheit),
+        ("leitstelle", None, None)
+    );
     // Nicht in der Geräteliste, nicht einzeln ladbar.
     drop(conn);
     assert!(crate::geraet::repo::liste(&pool, einsatz)

@@ -350,6 +350,19 @@ Gespeichert wird nur der Text der meldenden Stelle, kein Verweis auf den Katalog
 externe Stelle später umbenannt oder deaktiviert, behält der Einsatz den Text von damals. Die
 meldende Stelle darf höchstens 200 Zeichen lang sein.
 
+### Die gespielte Leitstelle
+
+Spielt die App eine Rolle der Stellenart Leitstelle, bearbeitet sie die Nachforderungen des
+Übungseinsatzes wie eine Leitstelle: nach einer Bearbeitungszeit „Zugesagt“ mit Rufnamen wie
+„Muster RTW 1“ und voraussichtlichem Eintreffen, oder „Abgelehnt“ mit Grund. Nach der Ausrückzeit
+geht die Nachforderung auf „Unterwegs“, nach der Fahrzeit auf „Eingetroffen“. Sie ändert nur den
+Stand der Nachforderung; Einheiten daraus übernimmt die Einsatzleitung selbst. Unter „Stellen“
+steht bei ihr, wie viele Nachforderungen angefordert, zugesagt und unterwegs sind.
+
+Zeiten, Ablehnquote, Kontingent je Art (etwa höchstens zwei RTW) und die Adressaten, für die sie
+antwortet, stehen im Drehbuch bei der Rolle. Was die Übenden selbst ändern (zurückziehen, von
+Hand zusagen), übernimmt sie beim nächsten Blick auf die Liste.
+
 ### Ohne Netz
 
 Die Angaben des Einsatzkopfs und der eigenen Führungsstelle bleiben ohne Netz lesbar (siehe

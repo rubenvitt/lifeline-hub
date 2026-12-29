@@ -34,7 +34,7 @@ pub const BEZEICHNUNG_MAX: usize = 60;
 
 wire_enum! {
     /// Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in
-    /// `migrations/0286_geraet_kopplung_einheit.sql`.
+    /// `migrations/0498_geraet_kopplung_leitstelle.sql`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, ToSchema)]
     pub enum Funktionsansicht {
         UhsTablet => "uhs-tablet",
@@ -48,6 +48,10 @@ wire_enum! {
         /// Helfer-App (Spec `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`,
         /// Migration 0377): entsteht nur über die Einladung (`POST /api/devices/helpers/redeem`).
         Helfer => "helfer",
+        /// Gespielte Leitstelle des Trainingsmodus (LLH-2721, ADR-0205, Migration 0498): entsteht
+        /// nur als interne Kopplung einer Rolle (`uebung::spieler::konto`), nie über Maske, Code
+        /// oder Einladung, und setzt nur den Stand einer Nachforderung.
+        Leitstelle => "leitstelle",
     }
     try_from = |s| format!("Ungültige Funktionsansicht: {s}");
 }
@@ -138,6 +142,7 @@ impl Funktionsansicht {
             Funktionsansicht::Verpflegung => "Verpflegung",
             Funktionsansicht::Einheit => "Einheit",
             Funktionsansicht::Helfer => "Helfer",
+            Funktionsansicht::Leitstelle => "Leitstelle (gespielt)",
         }
     }
 
@@ -154,7 +159,10 @@ impl Funktionsansicht {
             Funktionsansicht::Einheit => Some(Bindungsart::Einheit),
             // Das Ziel des Helfers (Einheit oder Fahrzeug) ist keine Stelle: es verengt keine
             // Lage, die Routenliste [`HELFER`] lässt keine zu.
-            Funktionsansicht::Lagemonitor | Funktionsansicht::Helfer => None,
+            // Die Leitstelle steht außerhalb des Einsatzes; ihre Routen kennen keine Stelle.
+            Funktionsansicht::Lagemonitor
+            | Funktionsansicht::Helfer
+            | Funktionsansicht::Leitstelle => None,
         }
     }
 
@@ -174,6 +182,13 @@ impl Funktionsansicht {
     /// die Helfer-Übersicht, nicht die Geräteliste.
     pub fn nur_per_einladung(self) -> bool {
         matches!(self, Funktionsansicht::Helfer)
+    }
+
+    /// Ob die Ansicht nur als interne Kopplung des Trainingsmodus entsteht (LLH-2721): nie über
+    /// Maske, Code oder Einladung; die Kopplung trägt immer `uebung_rolle_id` (CHECK der
+    /// Migration 0498) und erscheint in keiner Geräteliste.
+    pub fn nur_intern(self) -> bool {
+        matches!(self, Funktionsansicht::Leitstelle)
     }
 
     /// Ob die Einsatzleitung ein Gerät mit dieser Ansicht koppeln kann. Eine Ansicht wird erst
@@ -205,6 +220,7 @@ impl Funktionsansicht {
             Funktionsansicht::Lagemonitor
                 | Funktionsansicht::Verpflegung
                 | Funktionsansicht::Helfer
+                | Funktionsansicht::Leitstelle
         )
     }
 
@@ -223,6 +239,8 @@ impl Funktionsansicht {
             | Funktionsansicht::Einsatzabschnitt
             | Funktionsansicht::Verpflegung
             | Funktionsansicht::Einheit => EinsatzRolle::Fuehrungspersonal,
+            // Die Rechte verengt [`Self::rechte`] auf die Nachforderungen.
+            Funktionsansicht::Leitstelle => EinsatzRolle::Fuehrungspersonal,
         }
     }
 
@@ -230,7 +248,14 @@ impl Funktionsansicht {
     /// mitgelieferten Rolle [`Self::rolle`], ohne `incident:leadership`, denn ein Gerät ist keine
     /// Person in Führung (wie `EinsatzKontext::modul_fuehrung`), und ohne `incident:exercise`.
     /// Die Routenliste verengt sie.
+    ///
+    /// Die gespielte Leitstelle trägt nur Lesen und Schreiben der Nachforderungen (LLH-2721,
+    /// ADR-0205): so scheitert auch eine Übernahme als Einheiten oder Material beim Eintreffen am
+    /// Zielmodul.
     pub fn rechte(self) -> crate::einsatz::recht::Rechte {
+        if self == Funktionsansicht::Leitstelle {
+            return crate::einsatz::recht::Rechte::nur_modul_schreiben("nachforderungen");
+        }
         crate::einsatz::recht::mitgeliefert(self.rolle())
             .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
             // Ein Gerät steuert nie eine Übung (LLH-2715, ADR-0205).
@@ -283,6 +308,7 @@ impl Funktionsansicht {
             Funktionsansicht::Einheit => &["einheiten", "auftraege", "meldungen", "personen"],
             // Keine Lage (Spec Helfer-App, „Anmelden“): der Live-Kanal trägt ihm nur das Ende.
             Funktionsansicht::Helfer => &[],
+            Funktionsansicht::Leitstelle => &["nachforderungen"],
         }
     }
 
@@ -300,6 +326,7 @@ impl Funktionsansicht {
             Funktionsansicht::Verpflegung => VERPFLEGUNG,
             Funktionsansicht::Einheit => EINHEIT,
             Funktionsansicht::Helfer => HELFER,
+            Funktionsansicht::Leitstelle => LEITSTELLE,
         }
     }
 }
@@ -720,6 +747,27 @@ const EINHEIT: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/persons/uhs"),
 ];
 
+/// Die Routen der gespielten Leitstelle (LLH-2721, ADR-0205): die Nachforderungen lesen und ihren
+/// Stand setzen, zusagen, ablehnen, unterwegs (`status`) und eingetroffen (`arrival`, nur
+/// `als: melden` trägt das Recht). Sonst nichts über [`ALLE_GERAETE`] und [`ALLE_ANSICHTEN`]
+/// hinaus.
+const LEITSTELLE: &[(&str, &str)] = &[
+    ("GET", "/api/incidents/{id}/resource-requests"),
+    (
+        "POST",
+        "/api/incidents/{id}/resource-requests/{nid}/commitment",
+    ),
+    (
+        "POST",
+        "/api/incidents/{id}/resource-requests/{nid}/decline",
+    ),
+    ("POST", "/api/incidents/{id}/resource-requests/{nid}/status"),
+    (
+        "POST",
+        "/api/incidents/{id}/resource-requests/{nid}/arrival",
+    ),
+];
+
 /// Ob eine Gerätesitzung mit dieser Ansicht die Route `(methode, pfad)` aufrufen darf. `pfad`
 /// ist die `MatchedPath` (Muster mit Platzhaltern). Ohne Treffer: verboten.
 pub fn darf_route(ansicht: Funktionsansicht, methode: &str, pfad: &str) -> bool {
@@ -994,6 +1042,10 @@ mod tests {
                 !rechte.hat_einsatzrecht(EinsatzRecht::Leadership),
                 "{ansicht:?}"
             );
+            // Die gespielte Leitstelle leiht keine Rolle (eigener Test unten).
+            if ansicht == Funktionsansicht::Leitstelle {
+                continue;
+            }
             assert_eq!(
                 rechte,
                 mitgeliefert(ansicht.rolle()).ohne_einsatzrecht(EinsatzRecht::Leadership),
@@ -1327,12 +1379,66 @@ mod tests {
     #[test]
     fn nicht_verfuegbare_ansicht_erreicht_nur_den_einsatzkopf() {
         for a in Funktionsansicht::ALLE {
-            // Der Helfer ist für die Kopplungsmaske nie verfügbar, erreicht aber seine Liste.
-            if a.ist_verfuegbar() || a.nur_per_einladung() {
+            // Der Helfer ist für die Kopplungsmaske nie verfügbar, erreicht aber seine Liste; die
+            // Leitstelle entsteht nur im Trainingsmodus und erreicht die Nachforderungen.
+            if a.ist_verfuegbar() || a.nur_per_einladung() || a.nur_intern() {
                 continue;
             }
             assert!(a.routen().is_empty(), "{a:?} hat Routen, ist aber gesperrt");
             assert!(a.lese_module().is_empty(), "{a:?} liest Module");
+        }
+    }
+
+    /// Gespielte Leitstelle (LLH-2721, ADR-0205): nur intern, nur der Stand einer Nachforderung.
+    #[test]
+    fn leitstelle_aendert_nur_den_stand_einer_nachforderung() {
+        use crate::einsatz::recht::Rechte;
+        let l = Funktionsansicht::Leitstelle;
+        assert!(l.nur_intern() && !l.ist_verfuegbar() && !l.nur_per_einladung());
+        assert!(Funktionsansicht::ALLE
+            .iter()
+            .all(|a| a.nur_intern() == (*a == l)));
+        assert!(!l.ist_stellengebunden());
+        assert_eq!(l.rechte(), Rechte::nur_modul_schreiben("nachforderungen"));
+        assert!(l.rechte().darf_schreiben("nachforderungen"));
+        for modul in ["meldungen", "etb", "personen", "einheiten", "material"] {
+            assert!(!l.rechte().darf_schreiben(modul), "{modul}");
+        }
+        assert_eq!(l.lese_module(), &["nachforderungen"]);
+        for (m, p) in [
+            ("GET", "/api/incidents/{id}/resource-requests"),
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/commitment",
+            ),
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/decline",
+            ),
+            ("POST", "/api/incidents/{id}/resource-requests/{nid}/status"),
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/arrival",
+            ),
+        ] {
+            assert!(darf_route(l, m, p), "Leitstelle darf {m} {p}");
+        }
+        for (m, p) in [
+            ("POST", "/api/incidents/{id}/resource-requests"),
+            ("PATCH", "/api/incidents/{id}/resource-requests/{nid}"),
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/withdraw",
+            ),
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/deliveries",
+            ),
+            ("POST", "/api/incidents/{id}/reports"),
+            ("GET", "/api/incidents/{id}/persons"),
+            ("POST", "/api/incidents/{id}/units"),
+        ] {
+            assert!(!darf_route(l, m, p), "Leitstelle darf {m} {p} nicht");
         }
     }
 

@@ -87,7 +87,7 @@ pub async fn liste(
     let mut sperren = Vec::new();
     for ansicht in Funktionsansicht::ALLE
         .into_iter()
-        .filter(|a| !a.nur_per_einladung())
+        .filter(|a| !a.nur_per_einladung() && !a.nur_intern())
     {
         let gesperrt = gesperrt_fuer_geraet(
             &state.pool,
@@ -244,6 +244,13 @@ pub async fn anlegen(
     if ansicht.nur_per_einladung() {
         return Err(AppError::UnprocessableEntity(format!(
             "{} entstehen nur über die Helfer-Einladung",
+            ansicht.label()
+        )));
+    }
+    // Die gespielte Leitstelle legt nur der Trainingsmodus an (LLH-2721).
+    if ansicht.nur_intern() {
+        return Err(AppError::UnprocessableEntity(format!(
+            "{} entsteht nur im Trainingsmodus",
             ansicht.label()
         )));
     }

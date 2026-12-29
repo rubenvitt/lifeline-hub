@@ -1102,6 +1102,11 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 - **Recht `incident:exercise` („Übung leiten“, Stand 4).** Geräte bekommen es nie
   (`geraet::rechte`); eine gespielte Stelle ist eine Gerätekopplung und schreibt nur über die Routen
   ihrer Funktionsansicht.
+- **Gespielte Leitstelle (LLH-2721): Ansicht `leitstelle`, nur intern.** Sie darf nur
+  Nachforderungen lesen und ihren Stand ändern (`Rechte::nur_modul_schreiben`, Routen
+  `LEITSTELLE` in `geraet`); die Kopplungsmaske weist sie ab (`Funktionsansicht::nur_intern`),
+  angelegt wird sie allein in `uebung::spieler::konto`. Ablaufmodelle liegen je Rollenart in
+  `uebung/spieler/<art>.rs` mit eigenem `BAUSTEINE`, registriert in `modell::Standardmodelle`.
 
 ## Backend — Instanzkopplung (LLH-1490)
 

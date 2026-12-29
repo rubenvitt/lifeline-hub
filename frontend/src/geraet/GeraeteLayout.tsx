@@ -102,6 +102,9 @@ export function geraetStartPfad(geraet: GeraetAnzeige): string | null {
     // Der Helfer hat keine Seiten in der Hülle (Spec Helfer-App): er nutzt die Helfer-App.
     case 'helfer':
       return null;
+    // Die gespielte Leitstelle läuft im Server (LLH-2721) und meldet sich nie an einer Hülle an.
+    case 'leitstelle':
+      return null;
   }
 }
 

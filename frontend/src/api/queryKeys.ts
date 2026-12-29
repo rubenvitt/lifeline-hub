@@ -2164,6 +2164,8 @@ export const GERAET_OFFLINE = {
   // Unbeaufsichtigt und ohne Bildschirmsperre: kein Stand, auch kein Kopf.
   lagemonitor: [],
   helfer: [],
+  // Gespielte Leitstelle (LLH-2721): läuft im Server, kein Gerät, kein Stand.
+  leitstelle: [],
 } as const satisfies Record<Funktionsansicht, readonly EinsatzKey[]>;
 
 /** Detail-Keys einer Stelle (`[prefix, einsatzId, stelleId]`): nur die eigene. */

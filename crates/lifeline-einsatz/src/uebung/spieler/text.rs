@@ -1,8 +1,8 @@
 //! Textbausteine der gespielten Stellen (LLH-2718): die Standardformulierung je Anlass, deutsch,
 //! kurz, im Funkstil. Platzhalter in geschweiften Klammern (`{stelle}`, `{anzahl}` …) füllt
-//! [`formuliere`]. Die Ablaufmodelle der Teile 5–7 tragen ihre Bausteine hier bei; das
-//! Sprachmodell (eigener Teil) ersetzt später nur die Formulierung, nie den Anlass. Ohne
-//! Sprachmodell, auch offline, bleibt es bei diesen Bausteinen.
+//! [`formuliere`]. Die Ablaufmodelle der Teile 5–7 bringen ihre Bausteine in eigenen Listen mit
+//! ([`alle_bausteine`]); das Sprachmodell (eigener Teil) ersetzt später nur die Formulierung,
+//! nie den Anlass. Ohne Sprachmodell, auch offline, bleibt es bei diesen Bausteinen.
 
 /// Anlass und Vorlage. Der Anlass ist der Schlüssel, unter dem ein Modell formulieren lässt.
 pub const BAUSTEINE: &[(&str, &str)] = &[
@@ -35,10 +35,15 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
     ),
 ];
 
+/// Alle Bausteine: die gemeinsamen hier und die der Modelle (je Modell eine eigene Liste neben
+/// seinem Code, Schnitt der Teile 5–7).
+pub fn alle_bausteine() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
+    BAUSTEINE.iter().chain(super::leitstelle::BAUSTEINE)
+}
+
 /// Die Vorlage zum Anlass.
 pub fn baustein(anlass: &str) -> Option<&'static str> {
-    BAUSTEINE
-        .iter()
+    alle_bausteine()
         .find(|(a, _)| *a == anlass)
         .map(|(_, vorlage)| *vorlage)
 }
@@ -81,9 +86,10 @@ mod tests {
 
     #[test]
     fn anlaesse_sind_eindeutig_und_nennen_die_stelle() {
-        for (i, (anlass, vorlage)) in BAUSTEINE.iter().enumerate() {
+        let alle: Vec<_> = alle_bausteine().collect();
+        for (i, (anlass, vorlage)) in alle.iter().enumerate() {
             assert!(
-                !BAUSTEINE[..i].iter().any(|(a, _)| a == anlass),
+                !alle[..i].iter().any(|(a, _)| a == anlass),
                 "{anlass} doppelt"
             );
             assert!(vorlage.starts_with("{stelle}: "), "{anlass}");

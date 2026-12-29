@@ -17,6 +17,7 @@
 
 pub mod akteur;
 pub mod konto;
+pub mod leitstelle;
 pub mod modell;
 pub mod namen;
 pub mod text;
@@ -137,7 +138,7 @@ pub async fn takt(
     uebung_id: i64,
     jetzt: DateTime<Utc>,
 ) -> Result<(), AppError> {
-    takt_mit(pool, router, uebung_id, jetzt, &modell::OhneModelle)
+    takt_mit(pool, router, uebung_id, jetzt, &modell::Standardmodelle)
         .await
         .map(|_| ())
 }

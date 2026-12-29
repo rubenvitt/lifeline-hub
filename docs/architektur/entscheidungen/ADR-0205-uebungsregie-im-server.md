@@ -26,7 +26,8 @@ herleitung:
   offene Übung in derselben Transaktion.
 - MUST: Eine gespielte Stelle ist eine interne Gerätekopplung mit den Rechten eines Geräts. Sie
   schreibt nur über die Routen ihrer Funktionsansicht (`geraet::darf_route`); eine gespielte
-  Leitstelle nur den Stand einer Nachforderung (zusagen, ablehnen, unterwegs, eingetroffen).
+  Leitstelle nur den Stand einer Nachforderung (zusagen, ablehnen, unterwegs, eingetroffen),
+  über die interne Ansicht `leitstelle`, die allein `uebung::spieler::konto` anlegt.
 - MUST: Eine gespielte Stelle schreibt nur durch den echten Router, als `SpielerAkteur` ihrer
   internen Kopplung (`uebung::spieler::akteur`); eine abgewiesene Handlung bricht den Takt nicht
   ab. Ein Ablaufmodell (`uebung::spieler::modell`) liest weder Datenbank noch Uhr.
@@ -54,6 +55,7 @@ verlange '^macro_rules! gespielt_von_sql \{$' 'crates/lifeline-einsatz/src/uebun
 verbiete '(rand|getrandom|fastrand)::|Utc::now|SystemTime|Instant::now' 'crates/lifeline-einsatz/src/uebung/spieler/**/*.rs'
 verbiete 'sqlx|chrono' 'crates/lifeline-einsatz/src/uebung/spieler/modell.rs'
 verlange 'uebung_rolle ur WHERE ur.konto_id = b.id' 'crates/lifeline-einsatz/src/geraet/repo.rs'
+verbiete 'Funktionsansicht::Leitstelle' 'src/**/*.rs'
 ```
 
 ## Kontext
@@ -73,8 +75,6 @@ Prüfpunkt, und gespielte Stellen können nur, was die Funktionsansicht eines Ge
 Die Marke am Verfasserkonto braucht keine Spalte je Tabelle; der Spiegel trägt sie wie jeden
 Kontoverweis an den Hub (LLH-2718).
 
-Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`), und die übernimmt einen Versatz der
-Geräteuhr erst ab 5 s (`offline/serveruhr.ts`, LFH-705). Zwei Geräte können die Übungszeit darum
-um einige Sekunden verschieden zeigen. Für eine Übungsuhr mit Minutenauflösung ist das
-hingenommen; braucht ein späterer Teil (Drehbuch mit Einspielungen auf die Sekunde) mehr, liefert
-der Kopf die Serverzeit mit.
+Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`, Versatz erst ab 5 s, LFH-705): zwei
+Geräte zeigen die Übungszeit um Sekunden verschieden, für Minutenauflösung hingenommen. Braucht
+ein späterer Teil Sekunden, liefert der Kopf die Serverzeit mit.
