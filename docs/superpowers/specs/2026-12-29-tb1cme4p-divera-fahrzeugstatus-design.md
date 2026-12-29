@@ -110,7 +110,7 @@ Einsatzvorschlag reicht. Die wäre ohne Personenbezug und läge im Alarm-Adapter
   nicht auf, wie in `helfer::status_folgt`). Dafür bekommt `nach_commit` den `AppState`
   statt Pool und Live-Hub, oder die Art einen eigenen Schritt; Wahl beim Bauen, ohne Folgen für
   andere Arten.
-- **Migration 0504** (Nummer vor dem Push gegen alpha prüfen):
+- **Migration 0506** (Nummer vor dem Push gegen alpha prüfen):
   - `adapter.konto_id INTEGER REFERENCES benutzer(id)` für das Anbindungskonto (angelegt beim
     Anlegen des Adapters dieser Art).
   - `divera_fahrzeug (adapter_id TEXT REFERENCES adapter ON DELETE CASCADE, divera_id INTEGER,

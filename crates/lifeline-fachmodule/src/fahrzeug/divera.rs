@@ -3,7 +3,7 @@
 //!
 //! Die Adapterart `divera_fms` (`adapter::arten::divera_fms`) liest `GET
 //! /api/v2/pull/vehicle-status`. Die Übernahme hält in der Transaktion des Laufs die Liste der
-//! Divera-Fahrzeuge fest (`divera_fahrzeug`, Migration 0504) und setzt nach dem Commit den Status
+//! Divera-Fahrzeuge fest (`divera_fahrzeug`, Migration 0506) und setzt nach dem Commit den Status
 //! der zugeordneten Stammfahrzeuge in jedem laufenden Einsatz, in dem sie disponiert und nicht
 //! entlassen sind:
 //!
