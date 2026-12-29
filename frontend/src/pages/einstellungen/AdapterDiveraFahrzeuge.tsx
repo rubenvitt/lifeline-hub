@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  FELD_KLASSE,
   Knopfreihe,
   Marke,
   Paneel,
@@ -142,19 +143,24 @@ export default function AdapterDiveraFahrzeuge({
                       )}
                     </Stapel>
                     <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
-                      <Select<number | null>
-                        aria-label={`Stammfahrzeug für ${d.name}`}
-                        placeholder="Stammfahrzeug"
-                        allowClear
-                        style={{ minWidth: 220 }}
-                        value={wahl}
-                        disabled={!darfSchreiben || speichern.isPending}
-                        options={optionen(d.divera_id)}
-                        onChange={(v) => {
-                          speichern.reset();
-                          setEntwurf((e) => ({ ...e, [d.divera_id]: v ?? null }));
-                        }}
-                      />
+                      {/* Feld ohne Formular (`frontend/AGENTS.md`, Bausteine, `Feld`). */}
+                      <div
+                        className={FELD_KLASSE}
+                        style={{ width: 'var(--lfh-feld-mittel)', maxWidth: '100%' }}
+                      >
+                        <Select<number | null>
+                          aria-label={`Stammfahrzeug für ${d.name}`}
+                          placeholder="Stammfahrzeug"
+                          allowClear
+                          value={wahl}
+                          disabled={!darfSchreiben || speichern.isPending}
+                          options={optionen(d.divera_id)}
+                          onChange={(v) => {
+                            speichern.reset();
+                            setEntwurf((e) => ({ ...e, [d.divera_id]: v ?? null }));
+                          }}
+                        />
+                      </div>
                       {vorschlag && <Marke data-lfh="divera-vorschlag">Vorschlag</Marke>}
                     </Stapel>
                   </Stapel>
