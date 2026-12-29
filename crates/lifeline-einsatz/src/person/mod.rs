@@ -578,6 +578,10 @@ pub struct PersonAnzeige {
     /// Kategorie Behandlung, nie im ETB.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unvertraeglichkeiten: Option<String>,
+    /// Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Person angelegt hat.
+    /// Fehlt bei allem, was Menschen angelegt haben.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_by: Option<String>,
 }
 
 /// Stand eines für eine Person angeforderten Rettungsmittels (LLH-1573 design.md D4), gelesen aus

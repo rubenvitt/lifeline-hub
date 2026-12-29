@@ -104,6 +104,7 @@ import {
   zuflussText,
 } from './zeitachseModell';
 import { useDarfOriginalLaden } from '../einsatz/useDarfOriginalLaden';
+import GespieltMarke from '../einsatz/GespieltMarke';
 
 interface Props {
   /** Gesendete und gepufferte Einträge als EINE Chronologie (`etb/etbZeile.ts`). */
@@ -1353,9 +1354,13 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
    */
   function kopfMeta(e: EtbEintragAnzeige): ReactNode {
     return (
-      <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-        {vonAn(e.von, e.an, fundstellen)}
-      </BerichtigtMarke>
+      <>
+        {/* Von einer gespielten Stelle der Übung erfasst (LLH-2718). */}
+        <GespieltMarke rolle={e.played_by} style={{ marginInlineEnd: 'var(--lfh-luft-2)' }} />
+        <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
+          {vonAn(e.von, e.an, fundstellen)}
+        </BerichtigtMarke>
+      </>
     );
   }
 

@@ -257,4 +257,66 @@ describe('UebungPaneel mit Drehbuch (LLH-2716)', () => {
     expect(await screen.findByText(kopf.title)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zuordnung ändern' })).toBeNull();
   });
+
+  it('läuft: Stelle von gespielt auf besetzt umschalten (LLH-2718)', async () => {
+    const bodies: unknown[] = [];
+    const rolle = { nr: 1, role: 'Streife 1', kind: 'einheit', unit_id: 21 };
+    const handler = [
+      ...stellen,
+      http.get('/api/incidents/7/exercise/cast', () =>
+        HttpResponse.json({
+          script_title: kopf.title,
+          inject_count: 12,
+          cast: [{ ...rolle, played: true, state: 'Streife unterwegs' }],
+        }),
+      ),
+      http.put('/api/incidents/7/exercise/cast/1/played', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({
+          script_title: kopf.title,
+          inject_count: 12,
+          cast: [{ ...rolle, played: false, state: 'Streife unterwegs' }],
+        });
+      }),
+    ];
+    setup(
+      uebung({
+        exercise: {
+          id: 1,
+          state: 'laeuft',
+          exercise_time_ms: 0,
+          running_since: '2026-12-28T12:00:00.000Z',
+        },
+      }),
+      true,
+      ...handler,
+    );
+    const leiste = await screen.findByRole('radiogroup', {
+      name: 'Streife 1 gespielt oder besetzt',
+    });
+    expect(screen.getByText('Streife unterwegs')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'gespielt' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'besetzt' }));
+    await waitFor(() => expect(bodies).toEqual([{ played: false }]));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'besetzt' })).toBeChecked());
+    // Besetzt: Der Zustand des Modells gilt nicht mehr.
+    expect(screen.queryByText('Streife unterwegs')).toBeNull();
+    expect(leiste).toBeInTheDocument();
+  });
+
+  it('beendet oder ohne Recht: kein Schalter', async () => {
+    const handler = [
+      ...stellen,
+      http.get('/api/incidents/7/exercise/cast', () =>
+        HttpResponse.json({
+          script_title: kopf.title,
+          inject_count: 12,
+          cast: [{ nr: 1, role: 'Streife 1', kind: 'einheit', unit_id: 21, played: true }],
+        }),
+      ),
+    ];
+    setup(uebung({ exercise: { id: 1, state: 'beendet', exercise_time_ms: 0 } }), true, ...handler);
+    expect(await screen.findByText(kopf.title)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: /gespielt oder besetzt/ })).toBeNull();
+  });
 });

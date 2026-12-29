@@ -34,6 +34,12 @@ pub struct UebungRolle {
     pub uhs_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_id: Option<i64>,
+    /// Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort.
+    pub played: bool,
+    /// Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die
+    /// Stelle nichts getan hat oder kein Modell sie spielt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
 }
 
 /// Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.
@@ -264,8 +270,18 @@ pub async fn laden(
     let Some((uebung_id, script_title)) = zeile else {
         return Ok(None);
     };
-    let rollen: Vec<(i64, String, String, Option<i64>, Option<i64>)> = sqlx::query_as(
-        "SELECT nr, rolle, art, uhs_id, einheit_id FROM uebung_rolle WHERE uebung_id = ? ORDER BY nr",
+    #[allow(clippy::type_complexity)]
+    let rollen: Vec<(
+        i64,
+        String,
+        String,
+        Option<i64>,
+        Option<i64>,
+        bool,
+        Option<String>,
+    )> = sqlx::query_as(
+        "SELECT nr, rolle, art, uhs_id, einheit_id, gespielt = 1, json_extract(lauf, '$.lage') \
+             FROM uebung_rolle WHERE uebung_id = ? ORDER BY nr",
     )
     .bind(uebung_id)
     .fetch_all(&mut *conn)
@@ -277,7 +293,7 @@ pub async fn laden(
             .await?;
     let cast = rollen
         .into_iter()
-        .map(|(nr, role, art, uhs_id, unit_id)| {
+        .map(|(nr, role, art, uhs_id, unit_id, played, state)| {
             Ok(UebungRolle {
                 nr,
                 role,
@@ -285,6 +301,8 @@ pub async fn laden(
                     .ok_or_else(|| AppError::Internal(format!("Ungültige Rollenart {art}")))?,
                 uhs_id,
                 unit_id,
+                played,
+                state,
             })
         })
         .collect::<Result<_, AppError>>()?;

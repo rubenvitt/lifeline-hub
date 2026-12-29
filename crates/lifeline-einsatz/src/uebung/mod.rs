@@ -9,6 +9,7 @@
 pub mod besetzung;
 pub mod drehbuch;
 pub mod repo;
+pub mod spieler;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::Serialize;

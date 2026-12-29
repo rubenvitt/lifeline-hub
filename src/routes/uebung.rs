@@ -3,7 +3,7 @@
 //! den Prüfpunkt `uebung::check_uebungseinsatz` in der Schreibtransaktion. Gelesen wird die Uhr
 //! über den Einsatzkopf (`EinsatzAnzeige.exercise`); jeder Wechsel meldet ihn neu.
 
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
@@ -38,6 +38,14 @@ pub struct ExercisePrepare {
     pub script_id: i64,
     #[serde(default)]
     pub cast: Vec<RollenZuordnung>,
+}
+
+/// Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,
+/// `false` = Menschen besetzen sie.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExercisePlayed {
+    pub played: bool,
 }
 
 /// Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist.
@@ -204,6 +212,34 @@ pub async fn besetzung_aendern(
         besetzung::zuordnung_aendern(conn, &merkmal, &body.cast).await
     })?;
     // Wer die Übung sonst noch leitet, sieht die neue Zuordnung über den Kopf (`einsatz`).
+    kopf_geaendert(&state, id).await;
+    Ok(Json(b))
+}
+
+/// PUT /api/incidents/{id}/exercise/cast/{nr}/played — eine Stelle gespielt oder besetzt
+/// (LLH-2718), auch während die Übung läuft. Ein ETB-Eintrag hält den Wechsel fest; keine offene
+/// Übung 422, unbekannte Rolle 404.
+pub async fn gespielt_setzen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    Path((_, nr)): Path<(i64, i64)>,
+    JsonBody(body): JsonBody<ExercisePlayed>,
+) -> Result<Json<UebungBesetzung>, AppError> {
+    let id = ctx.einsatz.id;
+    let von = ctx.benutzer.id;
+    let (etb_id, b) = crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        let etb_id =
+            uebung::spieler::gespielt_setzen(conn, &merkmal, nr, body.played, Utc::now(), von)
+                .await?;
+        let b = besetzung::laden(conn, id)
+            .await?
+            .ok_or_else(|| AppError::Internal("Übung nach dem Umschalten verschwunden".into()))?;
+        Ok::<_, AppError>((etb_id, b))
+    })?;
+    if let Some(etb_id) = etb_id {
+        state.live.publiziere(id, etb_id);
+    }
     kopf_geaendert(&state, id).await;
     Ok(Json(b))
 }

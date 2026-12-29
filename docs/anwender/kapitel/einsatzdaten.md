@@ -150,6 +150,19 @@ In einem laufenden Einsatz mit der Einsatzart „Übung“ und mit dem Recht „
 Danach lässt sich eine neue Übung vorbereiten. Was die Übungszeit ist, steht in
 [Oberfläche im Einsatz](einsatz-oberflaeche.md) unter „Übung oder Realeinsatz“.
 
+### Eine Stelle spielen lassen oder besetzen
+
+Jede Rolle eines Drehbuchs spielt von Haus aus die App: Sie handelt dort wie ein gekoppeltes
+Gerät dieser Stelle, mit genau dessen Rechten. Was eine gespielte Stelle erfasst (Meldungen,
+ETB-Einträge, Personen), trägt die Marke „GESPIELT“ mit der Rolle, etwa „GESPIELT · UHS 1“.
+
+1. Im Paneel „Übung“ steht hinter jeder Rolle die Wahl „gespielt“ oder „besetzt“, solange die
+   Übung nicht beendet ist.
+2. „besetzt“ wählen, wenn Menschen an der Stelle arbeiten. Die App handelt dort nicht mehr; das
+   ETB hält „Übung: UHS 1 wird ab jetzt besetzt.“ fest.
+3. „gespielt“ wählen, um die Stelle wieder an die App zu geben. Sie macht bei der aktuellen
+   Übungszeit weiter, ohne die besetzte Zeit nachzuholen.
+
 ### Zum Zugriff wechseln
 
 Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):

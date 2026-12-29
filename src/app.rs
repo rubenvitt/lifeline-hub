@@ -668,6 +668,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/cast",
             get(routes::uebung::besetzung_lesen).put(routes::uebung::besetzung_aendern),
         )
+        // LLH-2718: eine Stelle gespielt oder besetzt, auch während der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/cast/{nr}/played",
+            put(routes::uebung::gespielt_setzen),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",

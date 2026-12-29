@@ -2347,6 +2347,17 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("art", G_ENUM),
             retain("uhs_id", G_FK),
             retain("einheit_id", G_FK),
+            // Gespielte Stelle (LLH-2718, Mig 0493): Konto, Schalter und Lauf des Ablaufmodells.
+            // Der Lauf kann festhalten, was die Stelle über ihre Leserouten sah (auch Eingaben der
+            // Übenden), und fällt deshalb mit dem Einsatz.
+            retain("konto_id", G_FK),
+            retain("gespielt", G_KONFIG),
+            retain("lauf_ms", G_ZAEHLER),
+            retain(
+                "zufall",
+                "Stand des Zufallsgenerators der gespielten Stelle (Zahl, kein Personenbezug)",
+            ),
+            scrub("lauf", Strategie::NullSetzen, Z_EINSATZ),
         ],
     },
     // Einlagen des Drehbuchs einer Übung (LLH-2716): erfundener Übungstext.
@@ -3689,6 +3700,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("vermittlung_meldung_bis", G_ZAEHLER),
             scrub("vermittlung_quittiert", Strategie::NullSetzen, Z_EINSATZ),
             retain("ende_grund", G_ENUM),
+            // Interne Kopplung einer gespielten Stelle (LLH-2718, Mig 0493).
+            retain("uebung_rolle_id", G_FK),
         ],
     },
     // Ausgang der Vermittlung am Hub (0417, LLH-2392): Meldungen an das ELW, bis es sie quittiert.

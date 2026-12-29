@@ -161,7 +161,9 @@ const ANZEIGE_SELECT: &str = concat!(
               'adapter', m.herkunft_adapter, 'kennung', m.herkunft_kennung, \
               'name', m.herkunft_name, \
               'signiert', json(CASE WHEN m.herkunft_signiert = 1 THEN 'true' ELSE 'false' END)) \
-            END AS maschinen_herkunft \
+            END AS maschinen_herkunft, ",
+    crate::uebung::spieler::gespielt_von_sql!("m.erfasst_von_id"),
+    " AS played_by \
      FROM meldung m \
      LEFT JOIN benutzer b ON b.id = m.bearbeiter_id",
     quittung_join_sql!(),

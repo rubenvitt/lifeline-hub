@@ -224,6 +224,7 @@ use utoipa::OpenApi;
         crate::routes::uebung::ExerciseJump,
         crate::routes::uebung::ExercisePrepare,
         crate::routes::uebung::ExerciseCast,
+        crate::routes::uebung::ExercisePlayed,
         crate::uebung::besetzung::RollenZuordnung,
         crate::uebung::besetzung::UebungRolle,
         crate::uebung::besetzung::UebungBesetzung,

@@ -290,5 +290,9 @@ pub async fn beenden(
     .execute(&mut *conn)
     .await?
     .rows_affected();
+    if geaendert == 1 {
+        // Die gespielten Stellen schweigen mit dem Ende (LLH-2718).
+        super::spieler::konto::widerrufen(conn, zeile.id).await?;
+    }
     Ok(geaendert == 1)
 }

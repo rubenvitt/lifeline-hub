@@ -11585,6 +11585,13 @@
             "format": "int64",
             "description": "Rückverweis auf die Nachforderung, deren Anlage oder Stufe dieser Eintrag protokolliert\n(LLH-1104 D1/D6). Fehlt ohne Kopplung."
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, deren Konto den Eintrag\nerfasst hat (auch der ETB-Eintrag ihrer Meldung). Fehlt bei allem anderen."
+          },
           "received_at": {
             "type": "string"
           },
@@ -11934,6 +11941,19 @@
           "exercise_time_ms": {
             "type": "integer",
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExercisePlayed": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,\n`false` = Menschen besetzen sie.",
+        "required": [
+          "played"
+        ],
+        "properties": {
+          "played": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -19610,6 +19630,13 @@
             },
             "description": "Abgeleitet (LLH-1567, design.md D6): die nicht stornierten Personen, die aus dieser\nMeldung angelegt wurden, nach Registriernummer. Pseudonym wie im ETB. Fehlt ohne Patienten\n(auch in älteren Lageständen)."
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Meldung erfasst hat.\nFehlt bei allem, was Menschen erfasst haben."
+          },
           "prioritaet": {
             "$ref": "#/components/schemas/Prioritaet"
           },
@@ -22145,6 +22172,13 @@
               "null"
             ],
             "description": "Nummer der Papier-Patientenanhängetasche (LLH-1326), zum Abgleich; nicht eindeutig."
+          },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Person angelegt hat.\nFehlt bei allem, was Menschen angelegt haben."
           },
           "registrier_nr": {
             "type": "integer",
@@ -28315,7 +28349,8 @@
         "required": [
           "nr",
           "role",
-          "kind"
+          "kind",
+          "played"
         ],
         "properties": {
           "kind": {
@@ -28325,8 +28360,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "played": {
+            "type": "boolean",
+            "description": "Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort."
+          },
           "role": {
             "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die\nStelle nichts getan hat oder kein Modell sie spielt."
           },
           "uhs_id": {
             "type": [
