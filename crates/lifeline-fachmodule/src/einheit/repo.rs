@@ -3070,7 +3070,9 @@ mod tests {
     /// Einheitengeräts (LLH-1579): das Auflösen widerruft sie samt ETB-Eintrag, und eine spurlos
     /// gelöschte Einheit leert nur ihre Bindung (`ON DELETE SET NULL`). Ebenso der
     /// Änderungsvermerk (LLH-1834): er hält nur fest, wer eine Angabe der Einheit zuletzt geändert
-    /// hat, und geht per Kaskade mit ihr.
+    /// hat, und geht per Kaskade mit ihr. Ebenso die Rolle eines Übungsdrehbuchs (LLH-2716): Sie
+    /// verhindert das Löschen der Einheit nicht, eine spurlos gelöschte Einheit leert nur ihre
+    /// Bindung (`ON DELETE SET NULL`).
     #[tokio::test]
     async fn jeder_verweis_auf_eine_einheit_ist_spur() {
         const KEINE_SPUR: &[(&str, &str)] = &[
@@ -3080,6 +3082,7 @@ mod tests {
             ("einsatz_einheit_sprechgruppe", "einheit_id"),
             ("einsatz_verbindung", "einheit_id"),
             ("geraet_kopplung", "einheit_id"),
+            ("uebung_rolle", "einheit_id"),
         ];
         let pool = crate::db::test_pool().await;
         let verweise: Vec<(String, String)> = sqlx::query_as(
