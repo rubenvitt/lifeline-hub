@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use super::modell::{Ablaufmodell, Ergebnis, Handlung, Schritt, Stelle};
+use super::rueckfrage::{Fakt, FaktThema, Faktenblatt};
 use super::zufall::Zufall;
 
 /// Textbausteine der Leitstelle (Schnitt mit LLH-2719/2720: je Modell eine eigene Liste, die
@@ -239,6 +240,44 @@ fn ist_abgeschlossen(stand: &str) -> bool {
 /// Sekunden aus einer Spanne als ms.
 fn ziehe(zufall: &mut Zufall, (von, bis): (i64, i64)) -> i64 {
     zufall.zwischen(von, bis) * 1000
+}
+
+/// Ein Satz des Faktenblatts zu einer offenen Nachforderung (LLH-2722): Menge, Art, Stand und bei
+/// Zusage oder Anfahrt das voraussichtliche Eintreffen, wie die Leitstelle es plant. Ihre
+/// Entscheidung vor der Zusage verrät sie nicht („in Bearbeitung“).
+fn nachforderung_fakt(werte: &Werte, o: &Offen, ms: i64) -> String {
+    let was = match o.anzahl {
+        Some(n) if n > 1 => format!("{n} × {}", o.art),
+        _ => o.art.clone(),
+    };
+    let plan_ab = |tun: Tun| o.plan.as_ref().filter(|p| p.tun == tun).map(|p| p.ab);
+    let (stand, eintreffen) = match o.stand.as_str() {
+        "angefordert" => ("in Bearbeitung", None),
+        "zugesagt" => (
+            "zugesagt",
+            plan_ab(Tun::Unterwegs)
+                .map(|ab| ab + o.fahrzeit_ms.unwrap_or(0))
+                .or_else(|| o.ausruecken_ms.zip(o.fahrzeit_ms).map(|(a, f)| ms + a + f)),
+        ),
+        "unterwegs" => (
+            "unterwegs",
+            plan_ab(Tun::Eintreffen).or_else(|| {
+                werte
+                    .eintreffen
+                    .then(|| o.fahrzeit_ms.map(|f| ms + f))
+                    .flatten()
+            }),
+        ),
+        anders => (anders, None),
+    };
+    match eintreffen {
+        Some(eta) => format!(
+            "{was} {stand}, Eintreffen in etwa {} min",
+            ((eta - ms).max(0) + 59_999) / 60_000
+        )
+        .replace("in etwa 0 min", "in Kürze"),
+        None => format!("{was} {stand}"),
+    }
 }
 
 impl Leitstelle {
@@ -546,6 +585,34 @@ impl Ablaufmodell for Leitstelle {
             }
         }
         zustand.speichern(zustand_json);
+    }
+
+    fn faktenblatt(&self, stelle: &Stelle, zustand_json: &Value, ms: i64) -> Faktenblatt {
+        let zustand = Zustand::laden(zustand_json);
+        let werte = Werte::aus(&stelle.parameter);
+        let fakten = if !zustand.gelesen || zustand.fehler > 0 {
+            Vec::new()
+        } else if zustand.offen.is_empty() {
+            vec![Fakt::neu(
+                FaktThema::Nachforderungen,
+                "keine offenen Nachforderungen",
+            )]
+        } else {
+            zustand
+                .offen
+                .iter()
+                .map(|o| {
+                    Fakt::neu(
+                        FaktThema::Nachforderungen,
+                        nachforderung_fakt(&werte, o, ms),
+                    )
+                })
+                .collect()
+        };
+        Faktenblatt {
+            stelle: stelle.rolle.clone(),
+            fakten,
+        }
     }
 
     fn lage(&self, _stelle: &Stelle, zustand_json: &Value) -> Option<String> {

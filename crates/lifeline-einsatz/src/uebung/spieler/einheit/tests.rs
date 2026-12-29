@@ -193,6 +193,9 @@ fn anfrage_an_ganzen_woertern() {
     assert!(ist_anfrage("Rückmeldung zur Kellerweg-Lage"));
     assert!(!ist_anfrage("Sandsäcke an der Anlage verbauen"));
     assert!(!ist_anfrage("Melden Sie sich im Bereitstellungsraum"));
+    // Melden mit erkanntem Thema (LLH-2722).
+    assert!(ist_anfrage("Melden Sie Stärke und Auftrag"));
+    assert!(ist_anfrage("Status mitteilen"));
 }
 
 #[test]
@@ -330,6 +333,25 @@ fn anfrage_gibt_lagemeldung() {
         v.3["vollzugsmeldung"],
         "Sanitätszug Musterstadt: Lage gemeldet."
     );
+}
+
+/// Ein Auftrag, der nach bestimmten Themen fragt, bekommt nur diese aus dem Faktenblatt
+/// (LLH-2722).
+#[test]
+fn anfrage_nach_staerke_nennt_nur_die_staerke() {
+    let mut p = Probe::neu(
+        json!({"ueberfaellig": 0, "rueckmeldung_min": 600, "auftrag_min": [60, 60]}),
+        false,
+    );
+    p.auftraege
+        .push(auftrag(2, "Melden Sie Ihre Stärke", "normal"));
+    p.bis(600);
+    let (_, _, _, lm) = p
+        .log
+        .iter()
+        .find(|(_, a, _, _)| a == "lagemeldung")
+        .expect("Lagemeldung");
+    assert_eq!(lm["inhalt"], "Sanitätszug Musterstadt: Stärke 1/2/9/12.");
 }
 
 #[test]
