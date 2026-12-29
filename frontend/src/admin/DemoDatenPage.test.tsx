@@ -555,12 +555,12 @@ describe('DemoDatenPage — Fehler stehen an der Seite (LFH-345)', () => {
 });
 
 describe('DemoDatenPage — Netzfehler beim Vorgang', () => {
-  it('nennt unter „Import fehlgeschlagen“ den unklaren Ausgang, nicht „Speichern fehlgeschlagen“', async () => {
+  it('nennt unter „Import …: Ausgang unklar“ den unklaren Ausgang, nicht „Speichern fehlgeschlagen“', async () => {
     demoServer(NICHT_IMPORTIERT);
     server.use(http.post('/api/demo-data/starkregen', () => HttpResponse.error()));
     setup(admin);
     await userEvent.click(await knopfIn('Importieren'));
-    expect(await screen.findByText('Import Starkregen fehlgeschlagen')).toBeInTheDocument();
+    expect(await screen.findByText('Import Starkregen: Ausgang unklar')).toBeInTheDocument();
     // Mit Netz abgebrochen: der Server kann schon importiert haben (LLH-2696).
     const text = screen.getByText(AUSGANG_UNBEKANNT_TEXT);
     expect(text.closest('.ant-message')).toBeNull();
@@ -601,14 +601,14 @@ describe('DemoDatenPage — nach jedem Fehler wird neu geladen (D13)', () => {
     const client = clientMit([globalKeys.einsaetze(), globalKeys.fahrzeugeListe('alle')]);
     setup(admin, adminDemoDatenPfad(), client);
     await userEvent.click(await knopfIn('Importieren'));
-    expect(await screen.findByText('Import Starkregen fehlgeschlagen')).toBeInTheDocument();
+    expect(await screen.findByText('Import Starkregen: Ausgang unklar')).toBeInTheDocument();
     await waitFor(() => expect(z.get).toBe(2));
     const standPaneel = screen.getByRole('region', { name: 'Starkregen' });
     expect(await within(standPaneel).findByText('Importiert')).toBeInTheDocument();
     expect(invalidiert(client, globalKeys.einsaetze())).toBe(true);
     expect(invalidiert(client, globalKeys.fahrzeugeListe('alle'))).toBe(true);
     // Der Grund bleibt stehen: `vorgang.error` hängt nicht an der Abfrage.
-    expect(screen.getByText('Import Starkregen fehlgeschlagen')).toBeInTheDocument();
+    expect(screen.getByText('Import Starkregen: Ausgang unklar')).toBeInTheDocument();
   });
 
   it('500 beim Entfernen: Stand neu geladen, Abfragen des alten Demo-Einsatzes invalidiert', async () => {

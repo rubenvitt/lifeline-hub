@@ -189,8 +189,8 @@ Vorgemerkte mit Grund ab; es steht dann unter „Nicht gesendet“ im Kopf der A
 
 „Erfassen“ braucht Netz. Ohne Verbindung nennt das Formular „Keine Verbindung — die Aktion wurde
 NICHT abgeschickt“, und die Eingaben bleiben stehen. Reißt die Verbindung erst nach dem Absenden
-ab, steht dort „Keine Antwort — ob die Aktion angekommen ist, ist unklar“: Die Erinnerung kann
-dann schon angelegt sein. Fällig wird eine Erinnerung auf dem Server,
+ab, steht dort „Erinnerung: Ausgang unklar“ mit „Keine Antwort — ob die Aktion angekommen ist,
+ist unklar“: Die Erinnerung kann dann schon angelegt sein. Fällig wird eine Erinnerung auf dem Server,
 auch wenn ein Gerät kein Netz hat; auf der Seite steht sie zur Zeit auch ohne Netz unter „Fällig“.
 Ihr Hinweis steht danach unter „Eingänge“ (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).
