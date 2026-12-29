@@ -44,6 +44,12 @@ weiter, `crate::db`, `crate::einsatz` und `lifeline_hub::karte` bleiben gültig.
 - **Wer Quelltext durchsucht** (Wächter in `tests/`, Unit-Tests, Skripte), läuft über alle Wurzeln
   aus `quellwurzeln.txt` (`lifeline_kern::quellwurzeln::liste()`, `scripts/lib/quellwurzeln.sh`),
   nie nur über `src`. Ein neues Crate kommt dort und mit seinen Modulen in Kapitel 5.
+- **Ein neues Workspace-Crate** zieht vor dem Merge alpha nach und fährt
+  `scripts/check-cargo-lock.sh`: Die Freigabe hebt die Version nur bei Crates, die auf alpha
+  schon stehen. Lief sie zwischen PR-Lauf und Merge, steht das neue Crate in `Cargo.lock` mit der
+  alten Version, und jeder `--locked`-Bau auf alpha ist rot (LLH-2700).
+- **Abhängigkeiten eines Fach-Crates** sind nur die, die es nutzt; Cargo meldet ungenutzte als
+  „unused dependency“. Das Feature `dev-seeds` lebt nur im Hub (ADR-0204).
 - **Migrationstests**, die Fachkonstanten brauchen, stehen in
   `crates/lifeline-fachmodule/src/migrationen_tests.rs`, die übrigen in
   `crates/lifeline-kern/src/db/tests.rs` (Hilfen in `db/migrationstest.rs`).

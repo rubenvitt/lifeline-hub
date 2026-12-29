@@ -668,10 +668,13 @@ schritt_15() {
   # Paketzuschnitt wie Schritt 4, NICHT `-p lifeline-hub`: Cargo vereinigt die Features der
   # Abhängigkeiten über die gewählten Pakete; ohne die übrigen Mitglieder baute es rund 120
   # Abhängigkeiten ein zweites Mal. So baut es nur das eigene Crate neu.
+  # Das Feature lebt nur im Hub (LLH-2701): Fach A liest den Dev-Provider über einen Schalter,
+  # den `app::build_router_mit` setzt. Neu gebaut wird also nur der Hub, nicht die Fach-Crates.
   # Gebaut werden nur Bibliothek, Binary und `dev_present`, nicht die Unit-Tests der Bibliothek:
-  # Deren Bau ist ein einziger rustc-Prozess und stieg in der CI bis 14,9 GB (LLH-2692), für
-  # zwölf Tests unter `src/dev/`. Die stehen deshalb in `tests/dev_present.rs` (Modul `seed`),
-  # und `src/dev/` hat keine Unit-Tests: Schritt 4 baut ohne Feature und sähe sie nie.
+  # Deren Bau stieg vor dem Crate-Schnitt in der CI bis 14,9 GB (LLH-2692); heute wäre er ein
+  # zweiter Hub-Test-Bau (6,2 GB) ohne einen Test mehr. Die Seed-Tests stehen deshalb in
+  # `tests/dev_present.rs` (Modul `seed`), und `src/dev/` hat keine Unit-Tests: Schritt 4 baut
+  # ohne Feature und sähe sie nie.
   bauziel_pruefen "$ROOT"
   # Der Bau für `dev_present` legt das Backend-Binary MIT Feature nach `target/debug/lifeline-hub`,
   # wo Schritt 7 und ein alleinstehendes `pnpm e2e` es suchen. Dieses Binary seedet beim Start
