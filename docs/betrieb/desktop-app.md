@@ -316,6 +316,10 @@ ein **Zwischen-Release**, das noch mit dem alten Schlüssel signiert ist und sch
    cargo run -q -p updater-signatur -- schluessel-erzeugen
    ```
    Privaten Schlüssel und Passwort als neuen 1Password-Eintrag ablegen (den alten behalten).
+   **Erledigt am 29.12.2026 (LLH-2658):** Tresor „Dev“, Eintrag „Lifeline Hub –
+   Updater-Signaturschlüssel SLH-DSA“ (`5kzzth7x4zdhjcv3bftafkit6i`), Passwort im Feld
+   `password`, die Schlüssel als Dateien `privater-schluessel` und `oeffentlicher-schluessel`.
+   Öffentlicher Schlüssel `161B8E3E728C7A72`.
 2. **Öffentlichen Schlüssel einchecken:** die ausgegebene Zeile in
    `src-tauri/updater-schluessel.pub`, PR gegen `alpha`. Der Test
    `updater_schluessel_ist_leer_oder_slh_dsa` fängt einen Tippfehler.
@@ -324,8 +328,16 @@ ein **Zwischen-Release**, das noch mit dem alten Schlüssel signiert ist und sch
    SLH-DSA-Updates an.
 4. **Secrets tauschen,** sobald das Zwischen-Release auf jedem Kanal veröffentlicht ist:
    `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` im Environment
-   `signatur` auf den neuen Schlüssel setzen (Befehle oben, mit dem neuen Eintrag). Das Protokoll
-   des Laufs zeigt dann `Updater-Schlüssel: slh-dsa` und `signiert (SLH-DSA)`.
+   `signatur` auf den neuen Schlüssel setzen. Das Protokoll des Laufs zeigt dann
+   `Updater-Schlüssel: slh-dsa` und `signiert (SLH-DSA)`.
+   ```bash
+   op read "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/privater-schluessel" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env signatur
+   ```
+   ```bash
+   op read --no-newline "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
+   ```
+   Danach gilt der neue Eintrag als Ablage (Abschnitt oben nachziehen); den alten Ed25519-Eintrag
+   behalten, bis kein Gerät mehr vor dem Zwischen-Release steht.
 
 Eine App, die das Zwischen-Release überspringt (älter als es und erst nach dem Tausch geprüft),
 nimmt kein Update mehr an und braucht eine Neuinstallation von Hand. Passt das neue Secret nicht
