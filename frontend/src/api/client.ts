@@ -187,26 +187,34 @@ export class NetzFehler extends TypeError {
   }
 }
 
-export const AUSGANG_UNBEKANNT_TEXT =
-  'Keine Antwort — ob die Aktion angekommen ist, ist unklar. Erst die Liste prüfen, dann erneut versuchen';
+export const AUSGANG_UNBEKANNT_TEXT = 'Keine Antwort — ob die Aktion angekommen ist, ist unklar';
+
+/** Text für {@link AusgangUnbekannt} einer Anfrage mit `client_id` (LLH-2696): der Server legt
+ *  bei einer Wiederholung mit derselben Kennung nichts doppelt an. */
+export const AUSGANG_WIEDERHOLBAR_TEXT = 'Keine Antwort — erneut senden legt nichts doppelt an';
 
 /**
- * Die Anfrage ist vollständig beim Server angekommen, die Antwort aber ausgeblieben (Zeitlimit
- * oder Leitungsabbruch NACH dem letzten Byte, LFH-654). Ob der Server gespeichert hat, weiß der
- * Client nicht — „NICHT abgeschickt“ wäre hier falsch. Als Unterklasse bleibt sie für jede
- * Offline-Erkennung ein {@link NetzFehler}.
+ * Die Anfrage hat das Gerät verlassen, die Antwort ist aber ausgeblieben: Leitungsabbruch oder
+ * Zeitlimit, während das Gerät Netz hatte (LLH-2696), bzw. nach dem letzten Byte eines Uploads
+ * (LFH-654). Ob der Server gespeichert hat, weiß der Client nicht — „NICHT abgeschickt“ wäre hier
+ * falsch. Als Unterklasse bleibt sie für jede Offline-Erkennung ein {@link NetzFehler}.
+ *
+ * `wiederholbar`: die Anfrage trug eine `client_id`; eine Wiederholung mit derselben Kennung
+ * liefert das erste Ergebnis, statt doppelt anzulegen. Der Text fordert dann nicht zum Prüfen auf.
  */
 export class AusgangUnbekannt extends NetzFehler {
-  constructor() {
+  readonly wiederholbar: boolean;
+  constructor({ wiederholbar = false }: { wiederholbar?: boolean } = {}) {
     super();
     this.name = 'AusgangUnbekannt';
-    this.message = AUSGANG_UNBEKANNT_TEXT;
+    this.wiederholbar = wiederholbar;
+    this.message = wiederholbar ? AUSGANG_WIEDERHOLBAR_TEXT : AUSGANG_UNBEKANNT_TEXT;
   }
 }
 
 /** Bedienbarer Fehlertext für schreibende Aktionen; fachliche API-Meldungen bleiben erhalten. */
 export function fehlerText(e: unknown, standard = 'Aktion fehlgeschlagen'): string {
-  if (e instanceof AusgangUnbekannt) return AUSGANG_UNBEKANNT_TEXT;
+  if (e instanceof AusgangUnbekannt) return e.message;
   if (e instanceof NetzFehler) return NETZFEHLER_TEXT;
   if (e instanceof ApiError) return e.message;
   return standard;
@@ -365,16 +373,41 @@ async function fehlerWerfen(res: Response, lese403: boolean, ohneSitzung = false
 
 /** Fetch wirft bei einem Leitungsfehler `TypeError`, bei Abbruch je nach Browser
  *  `AbortError` und für `AbortSignal.timeout` in aktuellen Engines `TimeoutError`. */
-function netzFehlerWerfen(e: unknown): never {
+function istLeitungsfehler(e: unknown): boolean {
   // DOMException stammt in jsdom und in eingebetteten Browser-Kontexten nicht zwingend
   // aus demselben Realm wie `Error`; der standardisierte `name` ist hier verlässlicher
   // als ein `instanceof DOMException`-/`Error`-Test.
   const name =
     typeof e === 'object' && e !== null && 'name' in e ? (e as { name?: unknown }).name : undefined;
-  if (e instanceof TypeError || name === 'AbortError' || name === 'TimeoutError') {
-    throw new NetzFehler();
-  }
+  return e instanceof TypeError || name === 'AbortError' || name === 'TimeoutError';
+}
+
+function netzFehlerWerfen(e: unknown): never {
+  if (istLeitungsfehler(e)) throw new NetzFehler();
   throw e;
+}
+
+/** War das Gerät beim Absenden ohne Netz? Nur dann steht fest, dass eine Anfrage nicht hinausging
+ *  (LLH-2696). `onLine === true` beweist umgekehrt nichts (`offline/verbindung.ts`). */
+function geraetOhneNetz(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/**
+ * Leitungsfehler einer schreibenden Anfrage (LLH-2696). Der Browser trennt nicht, ob die Anfrage
+ * nie hinausging oder nur die Antwort verloren ging. „NICHT abgeschickt“ ({@link NetzFehler}) also
+ * nur, wenn das Gerät beim Absenden ohne Netz war; sonst {@link AusgangUnbekannt}.
+ */
+function schreibNetzFehlerWerfen(e: unknown, ohneNetz: boolean, wiederholbar: boolean): never {
+  if (!istLeitungsfehler(e)) throw e;
+  throw ohneNetz ? new NetzFehler() : new AusgangUnbekannt({ wiederholbar });
+}
+
+/** Trägt der Rumpf eine `client_id`? Der Server liefert bei derselben Kennung das erste Ergebnis. */
+function mitClientId(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const id = (body as { client_id?: unknown }).client_id;
+  return typeof id === 'string' && id !== '';
 }
 
 /** Wirft die 401 einer Leseanfrage, die an der Sitzungssperre nicht weiterkam. */
@@ -587,6 +620,7 @@ export async function apiUpload<T>(
   formData: FormData,
   optionen: UploadOptionen = {},
 ): Promise<T> {
+  const ohneNetz = geraetOhneNetz();
   try {
     const res = await fetch(pfad, {
       method: optionen.methode ?? 'POST',
@@ -599,7 +633,7 @@ export async function apiUpload<T>(
     if (!res.ok) return fehlerWerfen(res, false);
     return (await res.json()) as T;
   } catch (e) {
-    netzFehlerWerfen(e);
+    schreibNetzFehlerWerfen(e, ohneNetz, false);
   }
 }
 
@@ -728,6 +762,7 @@ export async function apiSend<T>(
   body?: unknown,
   optionen: ApiSendOptionen = {},
 ): Promise<T> {
+  const ohneNetz = geraetOhneNetz();
   try {
     const headers: Record<string, string> = methode === 'GET' ? {} : schreibKoepfe();
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -758,6 +793,8 @@ export async function apiSend<T>(
     if (res.status === 202) dispatchAntragIfAngenommen(pfad, daten);
     return daten as T;
   } catch (e) {
-    netzFehlerWerfen(e);
+    // Ein verlorener Abruf richtet nichts an; nur Schreibwege unterscheiden (LLH-2696).
+    if (methode === 'GET') netzFehlerWerfen(e);
+    schreibNetzFehlerWerfen(e, ohneNetz, mitClientId(body));
   }
 }

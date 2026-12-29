@@ -243,7 +243,7 @@ describe('Sidebar Bild-Hintergründe', () => {
     );
     const alarm = screen.getByRole('alert');
     expect(alarm).toHaveTextContent('Ablage unklar');
-    expect(alarm).toHaveTextContent(/Liste prüfen/);
+    expect(alarm).toHaveTextContent(/unklar/);
     expect(alarm).not.toHaveTextContent(/NICHT abgeschickt/);
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
