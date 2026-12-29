@@ -113,8 +113,14 @@ impl Umgebung {
     }
 
     async fn ansicht(&self, id: &str) -> Value {
-        let (s, v) = anfrage_json(&self.app, "GET", &format!("{LISTE}/{id}"), &self.admin, None)
-            .await;
+        let (s, v) = anfrage_json(
+            &self.app,
+            "GET",
+            &format!("{LISTE}/{id}"),
+            &self.admin,
+            None,
+        )
+        .await;
         assert_eq!(s, StatusCode::OK, "{v}");
         v
     }
@@ -210,7 +216,10 @@ async fn adresse_wird_einmal_gezeigt_gewechselt_und_entfernt_mit_spur() {
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let alt = v["schluessel"].as_str().unwrap().to_string();
     assert!(alt.starts_with("llh_ew_"), "{alt}");
-    assert_eq!(v["adapter"]["webhook"]["angelegt_von_name"], "admin");
+    assert_eq!(
+        v["adapter"]["webhook"]["angelegt_von_name"],
+        "Administrator"
+    );
     assert!(v["adapter"]["webhook"]["zuletzt_at"].is_null());
 
     // Danach nie wieder lesbar.

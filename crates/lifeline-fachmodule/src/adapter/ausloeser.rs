@@ -40,7 +40,10 @@ pub struct Ausloeser {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Gefunden {
     /// Die gültige Adresse dieses Adapters.
-    Gueltig { adapter_id: String, org_id: i64 },
+    Gueltig {
+        adapter_id: String,
+        org_id: i64,
+    },
     /// Gewechselt oder entfernt: bekannt, aber ungültig (zählt nicht als Fehlversuch).
     Abgeloest,
     Unbekannt,
@@ -77,12 +80,14 @@ pub async fn entfernen(
     .bind(&a.id)
     .execute(&mut *conn)
     .await?;
-    Ok(sqlx::query("DELETE FROM adapter_ausloeser WHERE adapter_id = ?")
-        .bind(&a.id)
-        .execute(&mut *conn)
-        .await?
-        .rows_affected()
-        > 0)
+    Ok(
+        sqlx::query("DELETE FROM adapter_ausloeser WHERE adapter_id = ?")
+            .bind(&a.id)
+            .execute(&mut *conn)
+            .await?
+            .rows_affected()
+            > 0,
+    )
 }
 
 /// Gibt dem Adapter eine neue Adresse und liefert ihren Schlüssel; eine bisherige gilt ab dem
@@ -127,12 +132,11 @@ pub async fn find_by_schluessel(
     if let Some((adapter_id, org_id)) = gueltig {
         return Ok(Gefunden::Gueltig { adapter_id, org_id });
     }
-    let abgeloest: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM adapter_ausloeser_abgeloest WHERE schluessel_hash = ?",
-    )
-    .bind(&hash)
-    .fetch_optional(&mut *conn)
-    .await?;
+    let abgeloest: Option<i64> =
+        sqlx::query_scalar("SELECT 1 FROM adapter_ausloeser_abgeloest WHERE schluessel_hash = ?")
+            .bind(&hash)
+            .fetch_optional(&mut *conn)
+            .await?;
     Ok(if abgeloest.is_some() {
         Gefunden::Abgeloest
     } else {

@@ -1269,6 +1269,17 @@
           "name": {
             "type": "string"
           },
+          "webhook": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdapterWebhookAnzeige",
+                "description": "Nur bei einer Art, die einen Webhook nimmt, und nur, wenn eine Adresse erzeugt ist\n(LLH-2669). Nie der Schlüssel."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "zustand": {
             "$ref": "#/components/schemas/AdapterZustand"
           }
@@ -1286,7 +1297,8 @@
           "intervall_vorschlag_s",
           "http_im_lan",
           "zweck",
-          "is_alarm"
+          "is_alarm",
+          "nimmt_ausloeser"
         ],
         "properties": {
           "bezeichnung": {
@@ -1316,6 +1328,10 @@
           "is_alarm": {
             "type": "boolean",
             "description": "Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193)."
+          },
+          "nimmt_ausloeser": {
+            "type": "boolean",
+            "description": "Ein Webhook des Fremdsystems darf den Abruf anstoßen (LLH-2669)."
           },
           "plaetze": {
             "type": "array",
@@ -1581,6 +1597,48 @@
           }
         }
       },
+      "AdapterWebhookAnzeige": {
+        "type": "object",
+        "description": "Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel.",
+        "required": [
+          "angelegt_at"
+        ],
+        "properties": {
+          "angelegt_at": {
+            "type": "string"
+          },
+          "angelegt_von_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zuletzt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Letzter angenommener Aufruf."
+          }
+        }
+      },
+      "AdapterWebhookNeu": {
+        "type": "object",
+        "description": "Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter.",
+        "required": [
+          "schluessel",
+          "adapter"
+        ],
+        "properties": {
+          "adapter": {
+            "$ref": "#/components/schemas/AdapterAnzeige"
+          },
+          "schluessel": {
+            "type": "string",
+            "description": "Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/abruf`."
+          }
+        }
+      },
       "AdapterZustand": {
         "type": "string",
         "description": "Zustand eines Adapters, wie die Verwaltung ihn zeigt; abgeleitet aus seiner Zeile.",
@@ -1676,6 +1734,8 @@
           "adapter_fortgesetzt",
           "adapter_freigabe_vermerkt",
           "adapter_freigabe_entfernt",
+          "adapter_webhook_erzeugt",
+          "adapter_webhook_entfernt",
           "fremdebenen_lan_erlaubt",
           "fremdebenen_lan_entzogen",
           "ortung_eingeschaltet",

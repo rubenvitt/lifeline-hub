@@ -183,7 +183,7 @@ async function stelleDivera(page: Page, jetzt: Date) {
         is_unlesbar: false,
       },
     ],
-    zustand: 'aktiv',
+    zustand: 'ok',
     letzter_erfolg_at: wire(jetzt, 2),
     letzte_anzahl: 1,
     naechster_abruf_at: wire(jetzt, -1),

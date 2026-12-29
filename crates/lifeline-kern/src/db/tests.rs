@@ -17493,7 +17493,10 @@ async fn migration_0502_adapter_ausloeser() {
 
     let audit_nachher: Vec<(i64, String, String)> =
         sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
-    assert_eq!(audit_nachher, audit_vorher, "jede Audit-Zeile übersteht den Neubau");
+    assert_eq!(
+        audit_nachher, audit_vorher,
+        "jede Audit-Zeile übersteht den Neubau"
+    );
     for aktion in ["adapter_webhook_erzeugt", "adapter_webhook_entfernt"] {
         sqlx::query("INSERT INTO admin_audit (aktion, ziel) VALUES (?, 'Divera')")
             .bind(aktion)
@@ -17551,12 +17554,11 @@ async fn migration_0502_adapter_ausloeser() {
         1,
         "der abgelöste Hash bleibt bekannt"
     );
-    let reste: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sqlite_master WHERE name = 'admin_audit_neu'",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'admin_audit_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(reste, 0);
     let fk: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check()")
         .fetch_one(&pool)

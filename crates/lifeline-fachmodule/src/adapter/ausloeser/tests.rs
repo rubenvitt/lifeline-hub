@@ -105,7 +105,9 @@ async fn neue_adresse_loest_die_alte_ab_und_entfernte_bleibt_bekannt() {
         Gefunden::Unbekannt
     );
     assert_eq!(
-        find_by_schluessel(&mut conn, "kein-schluessel").await.unwrap(),
+        find_by_schluessel(&mut conn, "kein-schluessel")
+            .await
+            .unwrap(),
         Gefunden::Unbekannt
     );
 }
@@ -177,7 +179,10 @@ async fn gestoert_angehalten_oder_faellig_zieht_nichts_vor() {
                 .fetch_one(&mut *conn)
                 .await
                 .unwrap();
-        assert!(!ausloesen(&mut conn, "d1", um(JETZT)).await.unwrap(), "{wie}");
+        assert!(
+            !ausloesen(&mut conn, "d1", um(JETZT)).await.unwrap(),
+            "{wie}"
+        );
         let nachher: Option<String> =
             sqlx::query_scalar("SELECT naechster_abruf_at FROM adapter WHERE id = 'd1'")
                 .fetch_one(&mut *conn)
@@ -203,31 +208,44 @@ async fn nachholen_nur_nach_einem_aufruf_waehrend_des_abrufs() {
     erzeugen(&mut conn, &a, 7, JETZT).await.unwrap();
     // Kein Aufruf bisher: das Intervall bleibt.
     setze(&mut conn, "2026-12-29 18:01:02").await;
-    assert!(
-        !nachholen(&mut conn, "d1", "2026-12-29 18:00:00", "2026-12-29 18:00:02")
-            .await
-            .unwrap()
-    );
+    assert!(!nachholen(
+        &mut conn,
+        "d1",
+        "2026-12-29 18:00:00",
+        "2026-12-29 18:00:02"
+    )
+    .await
+    .unwrap());
     // Aufruf vor dem Abruf: der hat ihn schon bedient.
-    ausloesen(&mut conn, "d1", Utc.with_ymd_and_hms(2026, 12, 29, 17, 59, 58).unwrap())
-        .await
-        .unwrap();
+    ausloesen(
+        &mut conn,
+        "d1",
+        Utc.with_ymd_and_hms(2026, 12, 29, 17, 59, 58).unwrap(),
+    )
+    .await
+    .unwrap();
     setze(&mut conn, "2026-12-29 18:01:02").await;
-    assert!(
-        !nachholen(&mut conn, "d1", "2026-12-29 18:00:00", "2026-12-29 18:00:02")
-            .await
-            .unwrap()
-    );
+    assert!(!nachholen(
+        &mut conn,
+        "d1",
+        "2026-12-29 18:00:00",
+        "2026-12-29 18:00:02"
+    )
+    .await
+    .unwrap());
     // Aufruf während des Abrufs: 10 s nach dessen Ende noch einer.
     ausloesen(&mut conn, "d1", um("2026-12-29 18:00:01"))
         .await
         .unwrap();
     setze(&mut conn, "2026-12-29 18:01:02").await;
-    assert!(
-        nachholen(&mut conn, "d1", "2026-12-29 18:00:00", "2026-12-29 18:00:02")
-            .await
-            .unwrap()
-    );
+    assert!(nachholen(
+        &mut conn,
+        "d1",
+        "2026-12-29 18:00:00",
+        "2026-12-29 18:00:02"
+    )
+    .await
+    .unwrap());
     drop(conn);
     assert_eq!(
         naechster(&pool).await.as_deref(),
