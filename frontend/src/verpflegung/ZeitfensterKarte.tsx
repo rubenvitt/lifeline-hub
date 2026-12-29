@@ -49,6 +49,7 @@ import {
   zeitfensterKennung,
   zeitraumText,
 } from './verpflegungText';
+import { Kette, KopfKette } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
 import { kartenkante } from '../theme/randkante';
@@ -415,7 +416,8 @@ export default function ZeitfensterKarte({
             alsInhalt
             beschriftung={`Deckung ${kennung}`}
             // Drei Spalten auch am Handy (LLH-2419 V6): „fehlt“ rutscht nicht in eine zweite Zeile.
-            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(96px, 100%), 1fr))' }}
+            zellenbreite={96}
+            isRandlos
           >
             <Kennzahl
               titel="Bedarf"
@@ -425,14 +427,14 @@ export default function ZeitfensterKarte({
               notiz={bedarfNotiz}
             />
             <Kennzahl
-              titel="ausgegeben"
+              titel="Ausgegeben"
               wert={zf.ausgegeben.gesamt}
               einheit="EP"
               groesse="klein"
               notiz={ausgegebenNotiz}
             />
             <Kennzahl
-              titel="fehlt"
+              titel="Fehlt"
               wert={zf.fehlmenge.gesamt}
               einheit="EP"
               groesse="klein"
@@ -449,7 +451,7 @@ export default function ZeitfensterKarte({
               items={[
                 {
                   key: 'ausgaben',
-                  label: ausgabenKopf,
+                  label: <KopfKette>{ausgabenKopf}</KopfKette>,
                   children: (
                     <ul
                       aria-label={`Ausgaben zu ${kennung}`}
@@ -495,16 +497,18 @@ export default function ZeitfensterKarte({
                             }
                           >
                             <span style={{ textDecoration: zurueck ? 'line-through' : undefined }}>
-                              <span style={monoStil('mono', 500)}>{a.menge} EP</span>
-                              {anText(a)}
-                              {woText(a.verpflegungsstelle_id, a.ort)}
-                              {sk ? ` · ${sk}` : ''}
-                              {verweis != null && (
-                                <>
-                                  {' · '}
-                                  <span data-lfh="ausgabe-nachforderung">{verweis}</span>
-                                </>
-                              )}
+                              <Kette>
+                                <span style={monoStil('mono', 500)}>{a.menge} EP</span>
+                                {anText(a)}
+                                {woText(a.verpflegungsstelle_id, a.ort)}
+                                {sk ? ` · ${sk}` : ''}
+                                {verweis != null && (
+                                  <>
+                                    {' · '}
+                                    <span data-lfh="ausgabe-nachforderung">{verweis}</span>
+                                  </>
+                                )}
+                              </Kette>
                             </span>
                           </Zeitachseneintrag>
                         );
@@ -527,10 +531,12 @@ export default function ZeitfensterKarte({
                             hinweis={v.antrag ? 'Beantragt' : 'Offline vorgemerkt'}
                           >
                             <span style={{ color: rollen.text2 }}>
-                              <span style={monoStil('mono', 500)}>{d.menge} EP</span>
-                              {anText(d)}
-                              {woText(d.verpflegungsstelle_id, d.ort)}
-                              {sk ? ` · ${sk}` : ''}
+                              <Kette>
+                                <span style={monoStil('mono', 500)}>{d.menge} EP</span>
+                                {anText(d)}
+                                {woText(d.verpflegungsstelle_id, d.ort)}
+                                {sk ? ` · ${sk}` : ''}
+                              </Kette>
                             </span>
                           </Zeitachseneintrag>
                         );
@@ -550,7 +556,7 @@ export default function ZeitfensterKarte({
               items={[
                 {
                   key: 'einheiten',
-                  label: einheitenKopf,
+                  label: <KopfKette>{einheitenKopf}</KopfKette>,
                   children: (
                     <EmpfaengerStand
                       zeitfenster={zf}

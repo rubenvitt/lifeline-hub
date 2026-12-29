@@ -87,7 +87,7 @@ const knoepfe = (el: HTMLElement) =>
 
 const fehltWert = (karte: HTMLElement) =>
   [...karte.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
-    k.textContent?.startsWith('fehlt'),
+    k.textContent?.startsWith('Fehlt'),
   )!;
 
 describe('ZeitfensterKarte — Einstufung (Spec „Deckung und Unterdeckung")', () => {
@@ -498,7 +498,7 @@ describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
     );
   const ausgegebenWert = (karte: HTMLElement) =>
     [...karte.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
-      k.textContent?.startsWith('ausgegeben'),
+      k.textContent?.startsWith('Ausgegeben'),
     )!;
 
   it('Fixture 200/100/80: Ist je Stelle als Notiz unter „ausgegeben“, Marke der Art', () => {

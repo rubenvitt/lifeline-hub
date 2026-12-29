@@ -103,6 +103,7 @@ import {
 } from './verpflegungText';
 import { zaehltasteStil, zaehltastenAbstand } from './zaehltasteStil';
 import { flaeche as flaechenMass } from '../theme/tokens';
+import { Kette, KopfKette } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
@@ -703,15 +704,14 @@ export default function AusgabeAnsicht() {
               // 390 × 700 so viel Höhe, dass die Ansicht rollen müsste und der Kopf aus dem Bild
               // ginge (LLH-1294). Wo die Zelle für eine vierstellige Zahl zu schmal wird, bricht das
               // Band um, statt überzulaufen.
-              style={{
-                gridTemplateColumns: `repeat(auto-fit, minmax(min(${KENNZAHL_ZELLE_MIN[dichte]}px, 100%), 1fr))`,
-              }}
+              zellenbreite={KENNZAHL_ZELLE_MIN[dichte]}
+              isRandlos
             >
               {/* „Bedarf“ wie an der Karte und in der Erfassung (LLH-2419 V3), nie „Soll“. */}
               <Kennzahl titel="Bedarf" wert={zf.bedarf.gesamt} einheit="EP" />
-              <Kennzahl titel="ausgegeben" wert={zf.ausgegeben.gesamt} einheit="EP" />
+              <Kennzahl titel="Ausgegeben" wert={zf.ausgegeben.gesamt} einheit="EP" />
               <Kennzahl
-                titel="fehlt"
+                titel="Fehlt"
                 wert={zf.fehlmenge.gesamt}
                 einheit="EP"
                 ton={FEHLT_TON[stufe]}
@@ -733,11 +733,15 @@ export default function AusgabeAnsicht() {
                 // Stelle mehr bei Sammlung oder Rest ändert so nie die Höhe des Kopfs.
                 <>
                   <span style={{ ...einzeilig, display: istSchmal ? 'block' : 'inline' }}>
-                    ausgegeben {zf.ausgegeben.gesamt} · Sammlung {sammlung.menge}
+                    <Kette>
+                      ausgegeben {zf.ausgegeben.gesamt} · Sammlung {sammlung.menge}
+                    </Kette>
                   </span>
-                  {istSchmal ? null : ' · '}
+                  {istSchmal ? null : <Kette>{' · '}</Kette>}
                   <span style={{ ...einzeilig, display: istSchmal ? 'block' : 'inline' }}>
-                    ausstehend {ausstehendMenge} · Rest {rest}
+                    <Kette>
+                      ausstehend {ausstehendMenge} · Rest {rest}
+                    </Kette>
                   </span>
                 </>
               }
@@ -1009,7 +1013,7 @@ export default function AusgabeAnsicht() {
             items={[
               {
                 key: 'einheiten',
-                label: standKopf(stand, ohneEmpfaengerMenge(zf)),
+                label: <KopfKette>{standKopf(stand, ohneEmpfaengerMenge(zf))}</KopfKette>,
                 children: (
                   <EmpfaengerStand
                     zeitfenster={zf}
@@ -1064,12 +1068,14 @@ export default function AusgabeAnsicht() {
                     typwort={v.antrag ? 'beantragt' : 'ausstehend'}
                   >
                     <span style={{ color: rollen.text2 }}>
-                      <span style={monoStil('mono', 500)}>{d.menge} EP</span>
-                      {d.verpflegungsstelle_id != null
-                        ? ` · ${stellenName(d.verpflegungsstelle_id, stellen)}`
-                        : ''}
-                      {mitPunkt(empfaengerText(d, empfaengerListe))}
-                      {sk ? ` · ${sk}` : ''}
+                      <Kette>
+                        <span style={monoStil('mono', 500)}>{d.menge} EP</span>
+                        {d.verpflegungsstelle_id != null
+                          ? ` · ${stellenName(d.verpflegungsstelle_id, stellen)}`
+                          : ''}
+                        {mitPunkt(empfaengerText(d, empfaengerListe))}
+                        {sk ? ` · ${sk}` : ''}
+                      </Kette>
                     </span>
                   </Zeitachseneintrag>
                 );
@@ -1101,12 +1107,14 @@ export default function AusgabeAnsicht() {
                     }
                   >
                     <span style={{ textDecoration: zurueck ? 'line-through' : undefined }}>
-                      <span style={monoStil('mono', 500)}>{a.menge} EP</span>
-                      {a.verpflegungsstelle_id != null
-                        ? ` · ${stellenName(a.verpflegungsstelle_id, stellen)}`
-                        : ''}
-                      {mitPunkt(empfaengerText(a, empfaengerListe))}
-                      {sk ? ` · ${sk}` : ''}
+                      <Kette>
+                        <span style={monoStil('mono', 500)}>{a.menge} EP</span>
+                        {a.verpflegungsstelle_id != null
+                          ? ` · ${stellenName(a.verpflegungsstelle_id, stellen)}`
+                          : ''}
+                        {mitPunkt(empfaengerText(a, empfaengerListe))}
+                        {sk ? ` · ${sk}` : ''}
+                      </Kette>
                     </span>
                   </Zeitachseneintrag>
                 );

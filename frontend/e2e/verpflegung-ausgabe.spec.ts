@@ -577,7 +577,7 @@ async function pruefeKurzzeile(page: Page, wo: string, scrollbereich: string | n
   // Am Ende des Bildlaufs: dieselben Zahlen wie im Kopf, das Tastenfeld ganz im Bild.
   await expect(kurzzeile, `${wo}, am Ende`).toHaveAttribute('data-sichtbar', 'true');
   await expect(kurzzeile, `${wo}, am Ende`).toBeInViewport({ ratio: 1 });
-  for (const titel of ['Bedarf', 'ausgegeben', 'fehlt']) {
+  for (const titel of ['Bedarf', 'Ausgegeben', 'Fehlt']) {
     const imKopf = await kopf
       .locator('[data-lfh="kennzahl"]', { hasText: titel })
       .locator('[data-lfh="kennzahl-wert"]')
