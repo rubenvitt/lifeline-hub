@@ -83,6 +83,14 @@ die Tönung zeigt, wo ein Tippen wirkt, der Rand bleibt still. Herleitung und ve
 Wege (breitere Fuge, Kacheln):
 `openspec/changes/archive/2026-10-01-lfh-630-kennzahlenband-handschuh-abstand/design.md`.
 
+── AM HANDY IM NEUEN RAHMEN ────────────────────────────────────────────
+
+Dort ist das Band EINE Zeile aus „Zahl Wort“, damit der erste Eintrag der Liste darunter im Bild
+steht. Passt sie nicht, rollt nur sie (`.lfh-zahlenzeile` in `sprache.css`); Alarm und Achtung
+stehen deshalb vorn. Die Notiz bleibt für Vorlesegerät und Zeiger da, sichtbar nur mit
+`isNotizInZeile`, wo die Zahl ohne sie irreführt. Balken entfallen. Ein Band, das selbst der Inhalt
+ist (Wetter, Akte, Karte eines Zeitfensters), setzt `alsInhalt` und bleibt ein Band.
+
 Regeln dazu:
 
 - **Kennzahlenband**: „Lage in Zahlen“ hat immer sechs Plätze (vier Kern, zwei Lage); der
