@@ -69,7 +69,12 @@ function render(props: Partial<Props> = {}, isHandy = true) {
           spalten={spalten}
           daten={DATEN}
           zeilenSchluessel="id"
-          karte={{ art: 'plan', titel: { spalte: 'ort' }, sekundaer: ['spezies'] }}
+          karte={{
+            art: 'plan',
+            titel: { spalte: 'ort' },
+            sekundaer: ['spezies'],
+            aktion: { etikett: 'Melden', onKlick: vi.fn() },
+          }}
           suche={{ platzhalter: 'Ort' }}
           gedaechtnis={gedaechtnis()}
           {...props}
@@ -164,6 +169,42 @@ describe('Datensicht am Handy im neuen Rahmen', () => {
     await waitFor(() => expect(onFilterZahl).toHaveBeenLastCalledWith(1));
     await userEvent.click(screen.getByRole('button', { name: 'Status: Vermisst aufheben' }));
     expect(onAufheben).toHaveBeenCalledOnce();
+  });
+
+  it('ohne Suche und mit der Taste der Seite steht keine leere Zeile, der Banner schwebt', async () => {
+    const { rerender } = render({
+      suche: undefined,
+      gedaechtnis: undefined,
+      wahlenVerborgen: true,
+    });
+    const zeile = () => document.querySelector('[data-lfh="datensicht-werkzeuge"]');
+    expect(zeile()).toHaveAttribute('data-schwebend');
+    // Fokus in der Liste hält den Zufluss an; der Banner darf dann nichts verschieben.
+    const knopf = screen.getAllByRole('button', { name: 'Melden' })[0];
+    knopf.focus();
+    rerender({
+      suche: undefined,
+      gedaechtnis: undefined,
+      wahlenVerborgen: true,
+      daten: [...DATEN, { id: 4, ort: 'Hafen', spezies: 'hund' }],
+    });
+    const banner = await screen.findByRole('button', { name: /1 neuer Eintrag|1 neue/ });
+    expect(banner.closest('[data-lfh="datensicht-banner-pille"]')).not.toBeNull();
+    expect(zeile()).toHaveAttribute('data-schwebend');
+    // Offen steht die Zeile mit den Wahlen da.
+    rerender({ suche: undefined, gedaechtnis: undefined, wahlenVerborgen: false });
+    expect(zeile()).not.toHaveAttribute('data-schwebend');
+    expect(screen.getByRole('combobox', { name: 'Sortieren' })).toBeInTheDocument();
+  });
+
+  it('der Gruppenkopf hält die Zeilenhöhe der Liste, damit die erste Karte hoch steht', () => {
+    render({ gruppen: { schluessel: (t) => t.spezies, etikett: (w) => w, unterEbene: 2 } });
+    const text = [...document.querySelectorAll<HTMLElement>('h3 > .ant-typography')];
+    expect(text.length).toBeGreaterThan(0);
+    for (const t of text) {
+      expect(t.style.lineHeight).toBe('inherit');
+      expect(t.parentElement!.style.lineHeight).toBe('1.25');
+    }
   });
 
   it('„Spalten“ allein bleibt in der Zeile stehen', () => {

@@ -101,6 +101,7 @@ import {
   Stapel,
   Textstufe,
   useRollen,
+  zahlenzeileAbstand,
 } from '../components/instrument';
 import type { Speicherung } from '../components/Erfassung';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -1175,7 +1176,7 @@ export default function MeldungenPage() {
         <Kennzahlenband
           beschriftung="Meldungen in Zahlen"
           hasZiele
-          style={{ marginBottom: isHandy ? token.marginSM : token.margin }}
+          style={{ marginBottom: isHandy ? zahlenzeileAbstand(token, true) : token.margin }}
         >
           <Kennzahl
             titel="Unbearbeitet"

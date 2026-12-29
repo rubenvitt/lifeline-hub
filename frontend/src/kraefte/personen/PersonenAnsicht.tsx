@@ -41,7 +41,12 @@ import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
-import { Knopfreihe, monoStil, Segmentleiste } from '../../components/instrument';
+import {
+  Knopfreihe,
+  monoStil,
+  Segmentleiste,
+  zahlenzeileAbstand,
+} from '../../components/instrument';
 import { Select } from '../../components/Select';
 import AdhocPersonModal from '../AdhocPersonModal';
 import PersonalDisponierenModal from '../PersonalDisponierenModal';
@@ -1064,7 +1069,7 @@ export default function PersonenAnsicht() {
                 )}
                 <div
                   className="kraefte-no-print"
-                  style={{ marginBlockEnd: handy ? token.marginSM : token.margin }}
+                  style={{ marginBlockEnd: handy ? zahlenzeileAbstand(token, true) : token.margin }}
                 >
                   <Fragezeile
                     form={handy ? 'zeile' : 'voll'}

@@ -16,6 +16,7 @@ import {
   kennzahlenbandStil,
   punktFarbe,
   zahlFarbe,
+  zahlenzeileAbstand,
 } from './Kennzahl';
 
 /** `css: false` in Vitest: die Datei wird als Quelltext gelesen. */
@@ -581,5 +582,13 @@ describe('Kennzahlenband am Handy im neuen Rahmen (nj8658vv)', () => {
     const amRechner = zeileVon(renderMitProviders(band).container).outerHTML;
     cleanup();
     expect(zeileVon(amHandy(band, 32)).outerHTML).toBe(amRechner);
+  });
+});
+
+describe('zahlenzeileAbstand (nj8658vv)', () => {
+  it('hält zwischen zwei Zielen Abstand, ohne Ziele rückt die Liste heran', () => {
+    const token = { marginSM: 12, marginXS: 4 };
+    expect(zahlenzeileAbstand(token, true)).toBe(12);
+    expect(zahlenzeileAbstand(token, false)).toBe(4);
   });
 });

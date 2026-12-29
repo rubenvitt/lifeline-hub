@@ -4,6 +4,7 @@ import type { AriaAttributes, CSSProperties, Key, ReactNode } from 'react';
 import { KlickbareZeile } from './Klickbar';
 import type { UnterEbene } from './Markdown';
 import { SeitenLeer } from './SeitenZustand';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useRollen } from './instrument/rollenwerte';
 import type { KontextHandler } from './useKontextMenue';
 
@@ -130,6 +131,7 @@ export function Liste<T>({
 }: ListeProps<T>) {
   const { token, rollen } = useRollen();
   const kopfId = useId();
+  const isHandy = useHandyRahmen() !== null;
   // Ein Kopf ohne Inhalt ergäbe eine leere Überschrift und einen leeren Listennamen.
   const KopfElement = kopf != null && kopf.inhalt != null ? KOPF_ELEMENT[kopf.unterEbene] : null;
   // Eintragstitel eine Ebene unter dem Kopf (der selbst `kopf.unterEbene + 1` ist); ohne
@@ -208,9 +210,10 @@ export function Liste<T>({
               margin: 0,
               fontSize: 'inherit',
               fontWeight: 'inherit',
-              lineHeight: 'inherit',
               color: 'inherit',
-              padding: `${token.paddingSM}px ${headerPaddingInline}px`,
+              // Der Kopf ist kein Ziel: Am Handy im neuen Rahmen kostet er nur seine Zeile (nj8658vv).
+              lineHeight: isHandy ? 1.25 : 'inherit',
+              padding: `${isHandy ? token.paddingXXS : token.paddingSM}px ${headerPaddingInline}px`,
               borderBlockEnd: `1px solid ${rollen.linie}`,
             }}
           >

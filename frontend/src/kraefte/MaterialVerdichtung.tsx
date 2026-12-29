@@ -1,7 +1,7 @@
 import { Space } from 'antd';
 import { Link } from 'react-router';
 import type { EinsatzMaterial } from '../api/types';
-import { Kennzahl, Kennzahlenband, useRollen } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, useRollen, zahlenzeileAbstand } from '../components/instrument';
 import { modulName } from '../einsatz/modulRegistry';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
@@ -46,7 +46,7 @@ export default function MaterialVerdichtung({
         data-testid={platzhalter ? 'material-verdichtung-platz' : 'material-verdichtung'}
         aria-hidden={platzhalter || undefined}
         style={{
-          marginBlockEnd: token.marginSM,
+          marginBlockEnd: zahlenzeileAbstand(token, false),
           ...(platzhalter ? { visibility: 'hidden' as const } : {}),
         }}
       >

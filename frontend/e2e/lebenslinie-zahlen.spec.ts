@@ -23,6 +23,11 @@ test.beforeAll(async ({ browser }) => {
     return ((await antwort.json()) as { id: number }).id;
   };
   await sende('material', { adhoc: { bezeichnung: 'Wolldecke' }, menge: 5, art: 'verbrauchsgut' });
+  // Eine Marke für den Überblick.
+  await sende('reminders', {
+    titel: 'Lagemeldung an die Leitstelle',
+    faellig_at: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
+  });
   await sende('personnel', { adhoc: { name: 'Mustermann, Max' } });
   await sende('care/positions', {
     bezeichnung: 'Gesamtschule',
@@ -167,15 +172,22 @@ for (const { width, height } of [
 ])
   test(`der erste Eintrag steht hoch im Bild: ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    // Material und Personen tragen vor dem ersten Eintrag noch Suche und Gruppenkopf.
+    // Personen tragen vor dem ersten Eintrag Fragen, Suche und Gruppenkopf, drei Zeilen: Das passt
+    // nicht unter 300, solange zwei davon Ziele sind.
     for (const [ziel, hoechstens, eintrag] of [
       [pfad('Meldungen'), 300, 'main article'],
       [pfad('Betroffene'), 300, '[data-lfh="datensicht-karte"]'],
-      [pfad('Material'), 340, '[data-lfh="datensicht-karte"]'],
-      [`${pfad('Kräfte')}?ansicht=personen`, 370, '[data-lfh="datensicht-karte"]'],
+      [pfad('Betreuung'), 300, '[data-lfh="datensicht-karte"]'],
+      [pfad('Evakuierung'), 300, '[data-lfh="datensicht-karte"]'],
+      [pfad('Überblick'), 300, '[data-lfh="ueberblick-paneele"] li'],
+      [pfad('Material'), 300, '[data-lfh="datensicht-karte"]'],
+      [`${pfad('Kräfte')}?ansicht=personen`, 345, '[data-lfh="datensicht-karte"]'],
     ] as const)
       await test.step(ziel, async () => {
         await ladeInDichte(page, ziel, 'komfortabel');
+        // „Einsatz starten“ steht nur in einem neuen Einsatz und trägt im Kopf eine Taste (313 px).
+        if (ziel.endsWith('ueberblick'))
+          await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
         const erster = page.locator(eintrag).first();
         await expect(erster).toBeVisible();
         await expect

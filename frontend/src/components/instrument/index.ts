@@ -21,6 +21,7 @@ export { default as Formularpaneel } from './Formularpaneel';
 export {
   Kennzahl,
   Kennzahlenband,
+  zahlenzeileAbstand,
   kennzahlenbandStil,
   zahlFarbe,
   type KennzahlTon,

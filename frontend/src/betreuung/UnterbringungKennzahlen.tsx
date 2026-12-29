@@ -2,7 +2,7 @@ import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { theme } from 'antd';
 import { useMemo } from 'react';
 import type { Betreuungsstelle, StelleNamentlich } from '../api/types';
-import { Kennzahl, Kennzahlenband } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, zahlenzeileAbstand } from '../components/instrument';
 import { personenZahl } from './betreuungText';
 import { unterbringungKennzahl } from './unterbringungKennzahl';
 
@@ -67,7 +67,9 @@ export default function UnterbringungKennzahlen({
 }) {
   const { token } = theme.useToken();
   const k = useMemo(() => unterbringungKennzahl(stellen, namentlich), [stellen, namentlich]);
-  const abstand = { marginBottom: useHandyRahmen() ? token.marginSM : token.marginLG };
+  const abstand = {
+    marginBottom: useHandyRahmen() ? zahlenzeileAbstand(token, true) : token.marginLG,
+  };
 
   if (ladend) {
     return (

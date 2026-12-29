@@ -567,6 +567,17 @@ function sortiereNachTon(kinder: ReactNode): ReactNode[] {
   return flach(kinder).sort((a, b) => rang(b) - rang(a));
 }
 
+/**
+ * Abstand unter der Zahlenzeile am Handy im neuen Rahmen (nj8658vv): Trägt sie Ziele, bleibt er der
+ * zwischen zwei Zielen, sonst rückt die Liste heran.
+ */
+export function zahlenzeileAbstand(
+  token: { marginSM: number; marginXS: number },
+  hasZiele: boolean,
+): number {
+  return hasZiele ? token.marginSM : token.marginXS;
+}
+
 export function Kennzahlenband({
   children,
   spalten,

@@ -2048,15 +2048,25 @@ export default function Datensicht<T extends object, const K extends string>(
    * Höhe, und der Banner schwebt als Pille über dem Tabellenkopf: nichts verschiebt sich, wenn er
    * erscheint (WCAG 3.2.5), und beim Rollen bleibt er unter dem Rahmen stehen. Ohne
    * `spaltenSchalterAussen` bleibt alles wie zuvor.
+   *
+   * Ebenso am Handy im neuen Rahmen, wenn „Filter“ in der Seite steht und zu ist: Ohne Suche und ohne
+   * gesetzte Wahl hielte die Zeile sonst leer eine Tastenhöhe über der ersten Karte.
    */
+  const isWahlenZu =
+    isHandy &&
+    wahlenVerborgen === true &&
+    !onWahlenVerborgen &&
+    !gesetztVonSeite?.length &&
+    eigeneGesetzt.length === 0;
   const bannerSchwebt =
-    aussen != null &&
     (werkzeuge == null || werkzeuge === false) &&
-    (wahlen == null || wahlen === false) &&
     !zeigtSuche &&
-    !zeigtSortierung &&
-    feldFilter.length === 0 &&
-    !zeigtZaehler;
+    !zeigtZaehler &&
+    (isWahlenZu ||
+      (aussen != null &&
+        (wahlen == null || wahlen === false) &&
+        !zeigtSortierung &&
+        feldFilter.length === 0));
 
   const setzeSuche = (begriff: string) => {
     setSuchbegriff(begriff);
@@ -3222,7 +3232,12 @@ export default function Datensicht<T extends object, const K extends string>(
           {kartenListe(
             virtuell ? g.zeilen.slice(teilVon, teilBis) : g.zeilen,
             {
-              inhalt: <Typography.Text strong>{gruppenZahl(g)}</Typography.Text>,
+              inhalt: (
+                // antds Text brächte seine eigene Zeilenhöhe mit und höbe die des Kopfs auf.
+                <Typography.Text strong style={isHandy ? { lineHeight: 'inherit' } : undefined}>
+                  {gruppenZahl(g)}
+                </Typography.Text>
+              ),
               unterEbene: gruppen!.unterEbene,
             },
             teilVon,

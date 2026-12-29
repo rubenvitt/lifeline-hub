@@ -1,5 +1,6 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { Farbrollen } from '../../theme/tokens';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import Augenbraue from './Augenbraue';
 import { schriftStil, useRollen } from './rollenwerte';
 
@@ -26,6 +27,9 @@ import { schriftStil, useRollen } from './rollenwerte';
  */
 export const PANEEL_KOPF_HOEHE = 38;
 
+/** Am Handy im neuen Rahmen (nj8658vv): Der Kopf ist kein Ziel, die erste Zeile soll hoch stehen. */
+export const PANEEL_KOPF_HOEHE_HANDY = 30;
+
 export function paneelStil(rollen: Pick<Farbrollen, 'linie' | 'paneel' | 'text'>): CSSProperties {
   return {
     display: 'flex',
@@ -41,6 +45,7 @@ export function paneelStil(rollen: Pick<Farbrollen, 'linie' | 'paneel' | 'text'>
 export function paneelKopfStil(
   rollen: Pick<Farbrollen, 'linie'>,
   token: { padding: number; paddingXS: number },
+  minHeight = PANEEL_KOPF_HOEHE,
 ): CSSProperties {
   return {
     display: 'flex',
@@ -49,7 +54,7 @@ export function paneelKopfStil(
     justifyContent: 'space-between',
     columnGap: token.padding,
     rowGap: token.paddingXS,
-    minHeight: PANEEL_KOPF_HOEHE,
+    minHeight,
     paddingBlock: token.paddingXS,
     paddingInline: token.padding,
     borderBlockEnd: `1px solid ${rollen.linie}`,
@@ -129,6 +134,7 @@ export default function Paneel({
 }: PaneelProps) {
   const { token, rollen } = useRollen();
   const kopfId = useId();
+  const kopfHoehe = useHandyRahmen() !== null ? PANEEL_KOPF_HOEHE_HANDY : PANEEL_KOPF_HOEHE;
   return (
     <section
       aria-labelledby={kopfId}
@@ -136,7 +142,7 @@ export default function Paneel({
       className={className}
       style={{ ...paneelStil(rollen), ...style }}
     >
-      <div style={paneelKopfStil(rollen, token)}>
+      <div style={paneelKopfStil(rollen, token, kopfHoehe)}>
         <Augenbraue
           als={ueberschrift}
           id={kopfId}

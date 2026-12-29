@@ -1,6 +1,6 @@
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { theme } from 'antd';
-import { Kennzahl, Kennzahlenband } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, zahlenzeileAbstand } from '../components/instrument';
 import type { Evakuierungsbezirk } from '../api/types';
 import { personenZahl } from './betreuungText';
 import { bezirkLage } from './evakuierungKennzahl';
@@ -38,7 +38,9 @@ export default function EvakuierungKennzahlen({
 }) {
   const { token } = theme.useToken();
   const lage = useMemo(() => bezirkLage(bezirke), [bezirke]);
-  const abstand = { marginBottom: useHandyRahmen() ? token.marginSM : token.marginLG };
+  const abstand = {
+    marginBottom: useHandyRahmen() ? zahlenzeileAbstand(token, false) : token.marginLG,
+  };
 
   if (ladend) {
     return (
