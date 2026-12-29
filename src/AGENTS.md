@@ -337,7 +337,7 @@ Spec `oeffentliche-api-vertrag`, Herleitung
   (`pfad_fuer_protokoll`, Test `app::tests::einwurf_schluessel_steht_in_keiner_logzeile`). Eine
   Antwort trägt nie Daten und unterscheidet neu nicht von wiederholt. Was ein Schlüsselinhaber je
   Aufruf auslösen kann, loggt als `log_drossel::SammelzeileJe` je Zugang.
-  Ausnahme vom einen Prüfweg: `…/{schluessel}/abruf` (LLH-2669) gehört keinem Einwurf-Zugang,
+  Ausnahme vom einen Prüfweg: `…/{schluessel}/trigger` (LLH-2669) gehört keinem Einwurf-Zugang,
   sondern der Webhook-Adresse einer Anbindung (`adapter::ausloeser`, eigene Tabelle, Art mit
   `nimmt_ausloeser`). Sie ruft `check_transport_und_quelle` statt `check_einwurf`, legt nichts ab
   und zieht nur `naechster_abruf_at` vor (frühestens `ABSTAND_S` nach dem letzten Erfolg); ein

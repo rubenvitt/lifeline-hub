@@ -166,7 +166,7 @@ pub struct AdapterWebhookAnzeige {
 /// Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct AdapterWebhookNeu {
-    /// Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/abruf`.
+    /// Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`.
     pub schluessel: String,
     pub adapter: AdapterAnzeige,
 }

@@ -593,7 +593,7 @@ describe('AdapterAnsicht', () => {
       });
       expect(aufrufe).toEqual([{ methode: 'POST', pfad: 'webhook', body: null }]);
       expect(
-        within(dialog).getByText(`${window.location.origin}/api/v1/intake/${SCHLUESSEL}/abruf`),
+        within(dialog).getByText(`${window.location.origin}/api/v1/intake/${SCHLUESSEL}/trigger`),
       ).toBeInTheDocument();
       // Erst ganz eingeblendet: im ersten Schritt der Einblendung ist der Dialog durchsichtig.
       await waitFor(() => expect(dialog).toBeVisible());

@@ -189,7 +189,7 @@ pub trait AdapterArt: Send + Sync + 'static {
 
     /// Ob ein Webhook des Fremdsystems den nächsten Abruf vorziehen darf (LLH-2669,
     /// [`super::ausloeser`]): Der Adapter bekommt dann auf Wunsch eine Adresse unter
-    /// `/api/v1/intake/{schluessel}/abruf`. Der Inhalt des Aufrufs wird nie gelesen.
+    /// `/api/v1/intake/{schluessel}/trigger`. Der Inhalt des Aufrufs wird nie gelesen.
     fn nimmt_ausloeser(&self) -> bool {
         false
     }

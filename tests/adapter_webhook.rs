@@ -1,5 +1,5 @@
 //! Webhook-Adresse einer Anbindung (LLH-2669): Verwaltung unter
-//! `/api/admin/adapter/{id}/webhook` und der Auslöser `/api/v1/intake/{schluessel}/abruf`, der den
+//! `/api/admin/adapter/{id}/webhook` und der Auslöser `/api/v1/intake/{schluessel}/trigger`, der den
 //! nächsten Abruf vorzieht, durch den ganzen Router.
 //!
 //! Der Zähler für Maschinen und die Drossel gelten prozessweit; jeder Test, der sie berührt,
@@ -184,7 +184,7 @@ async fn rufe(app: &axum::Router, methode: &str, pfad: &str, quelle: Option<&str
 }
 
 fn abruf(schluessel: &str) -> String {
-    format!("/api/v1/intake/{schluessel}/abruf")
+    format!("/api/v1/intake/{schluessel}/trigger")
 }
 
 async fn spur(pool: &sqlx::SqlitePool) -> Vec<(String, String, Option<String>)> {

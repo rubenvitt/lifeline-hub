@@ -114,7 +114,7 @@ export function deleteAdapterWebhook(id: string): Promise<AdapterAnzeige> {
 
 /** Die Webhook-Adresse aus dem Schlüssel; der Server baut sie nie selbst. */
 export function adapterWebhookAdresse(origin: string, schluessel: string): string {
-  return `${origin}/api/v1/intake/${schluessel}/abruf`;
+  return `${origin}/api/v1/intake/${schluessel}/trigger`;
 }
 
 /** Die Mail für „Beispielmail prüfen“: eingefügter Quelltext oder eine Datei als Base64. */

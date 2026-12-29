@@ -147,7 +147,7 @@ Ein Adapter, dessen Art einen Webhook nimmt (bisher Divera 24/7), bekommt in sei
 Wunsch eine Webhook-Adresse (LLH-2669, `crates/lifeline-fachmodule/src/adapter/ausloeser.rs`):
 
 ```text
-https://hub.example/api/v1/intake/llh_ew_Q2x…/abruf
+https://hub.example/api/v1/intake/llh_ew_Q2x…/trigger
 ```
 
 - GET oder POST; Abfrage und Body werden nicht gelesen, nichts wird abgelegt. Der Aufruf zieht nur

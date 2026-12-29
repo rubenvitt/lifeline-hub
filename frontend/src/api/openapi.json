@@ -1635,7 +1635,7 @@
           },
           "schluessel": {
             "type": "string",
-            "description": "Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/abruf`."
+            "description": "Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`."
           }
         }
       },

@@ -552,9 +552,9 @@ async fn ausloesen(
 /// angehalten oder gestört, gilt ihre Wartezeit. Die Antwort verrät das nicht.
 #[utoipa::path(
     get,
-    path = "/api/v1/intake/{schluessel}/abruf",
+    path = "/api/v1/intake/{schluessel}/trigger",
     tag = "Einwurf",
-    operation_id = "einwurf_abruf_get",
+    operation_id = "einwurf_trigger_get",
     params(
         ("schluessel" = String, Path, description = "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`."),
     ),
@@ -580,9 +580,9 @@ pub async fn abruf_get(
 /// Wie die GET-Fassung; der Body darf beliebig sein und wird nicht gelesen.
 #[utoipa::path(
     post,
-    path = "/api/v1/intake/{schluessel}/abruf",
+    path = "/api/v1/intake/{schluessel}/trigger",
     tag = "Einwurf",
-    operation_id = "einwurf_abruf_post",
+    operation_id = "einwurf_trigger_post",
     params(
         ("schluessel" = String, Path, description = "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`."),
     ),

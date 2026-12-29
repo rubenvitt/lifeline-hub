@@ -8,7 +8,7 @@
 //! - Je Adapter höchstens eine Adresse; gespeichert wird nur der Hash des Schlüssels, der die
 //!   Form eines Einwurf-Schlüssels hat (`public_api::einwurf`), damit Maskierung im Log,
 //!   TLS-Pflicht und Sperre der Quelle unverändert greifen. Die Route steht in
-//!   `public_api::einwurf::routen` (`/api/v1/intake/{schluessel}/abruf`).
+//!   `public_api::einwurf::routen` (`/api/v1/intake/{schluessel}/trigger`).
 //! - Vorgezogen wird frühestens [`ABSTAND_S`] nach dem letzten erfolgreichen Abruf; mehrere
 //!   Aufrufe darin werden einer. In der Wartezeit nach einem Fehler und angehalten wird nichts
 //!   vorgezogen.

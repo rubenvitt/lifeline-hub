@@ -646,7 +646,7 @@ export interface components {
         /** @description Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter. */
         AdapterWebhookNeu: {
             adapter: components["schemas"]["AdapterAnzeige"];
-            /** @description Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/abruf`. */
+            /** @description Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`. */
             schluessel: string;
         };
         /**

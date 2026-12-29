@@ -730,167 +730,6 @@
         }
       }
     },
-    "/api/v1/intake/{schluessel}/abruf": {
-      "get": {
-        "tags": [
-          "Einwurf"
-        ],
-        "summary": "Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per URL.",
-        "description": "Der Aufruf ist nur ein Auslöser: Abfrage und Body werden nicht gelesen, nichts wird abgelegt.\nLifeline Hub ruft die Anbindung danach binnen Sekunden selbst ab, frühestens 10 Sekunden nach\nihrem letzten erfolgreichen Abruf; mehrere Aufrufe darin werden ein Abruf. Ist die Anbindung\nangehalten oder gestört, gilt ihre Wartezeit. Die Antwort verrät das nicht.",
-        "operationId": "einwurf_abruf_get",
-        "parameters": [
-          {
-            "name": "schluessel",
-            "in": "path",
-            "description": "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Angenommen. Kein Body."
-          },
-          "401": {
-            "description": "Schlüssel unbekannt, gewechselt oder entfernt",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fehler mit stabilem `code`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Einwurf"
-        ],
-        "summary": "Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per POST.",
-        "description": "Wie die GET-Fassung; der Body darf beliebig sein und wird nicht gelesen.",
-        "operationId": "einwurf_abruf_post",
-        "parameters": [
-          {
-            "name": "schluessel",
-            "in": "path",
-            "description": "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "Beliebig, wird nicht gelesen.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Angenommen. Kein Body."
-          },
-          "401": {
-            "description": "Schlüssel unbekannt, gewechselt oder entfernt",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fehler mit stabilem `code`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/intake/{schluessel}/alarm": {
       "get": {
         "tags": [
@@ -1368,6 +1207,167 @@
           },
           "429": {
             "description": "Gedrosselt (30 je Minute und Zugang) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fehler mit stabilem `code`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intake/{schluessel}/trigger": {
+      "get": {
+        "tags": [
+          "Einwurf"
+        ],
+        "summary": "Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per URL.",
+        "description": "Der Aufruf ist nur ein Auslöser: Abfrage und Body werden nicht gelesen, nichts wird abgelegt.\nLifeline Hub ruft die Anbindung danach binnen Sekunden selbst ab, frühestens 10 Sekunden nach\nihrem letzten erfolgreichen Abruf; mehrere Aufrufe darin werden ein Abruf. Ist die Anbindung\nangehalten oder gestört, gilt ihre Wartezeit. Die Antwort verrät das nicht.",
+        "operationId": "einwurf_trigger_get",
+        "parameters": [
+          {
+            "name": "schluessel",
+            "in": "path",
+            "description": "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Angenommen. Kein Body."
+          },
+          "401": {
+            "description": "Schlüssel unbekannt, gewechselt oder entfernt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fehler mit stabilem `code`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Einwurf"
+        ],
+        "summary": "Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per POST.",
+        "description": "Wie die GET-Fassung; der Body darf beliebig sein und wird nicht gelesen.",
+        "operationId": "einwurf_trigger_post",
+        "parameters": [
+          {
+            "name": "schluessel",
+            "in": "path",
+            "description": "Schlüssel der Webhook-Adresse einer Anbindung (`llh_ew_…`). Er ist die Anmeldung; kein Kopf `Authorization`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Beliebig, wird nicht gelesen.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Angenommen. Kein Body."
+          },
+          "401": {
+            "description": "Schlüssel unbekannt, gewechselt oder entfernt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`tls_required`: nicht über TLS angekommen. `missing_scope`: der Schlüssel gehört zu einem Einwurf-Zugang.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Andere Methode als GET oder POST, auch HEAD (`method_not_allowed`, Kopf `Allow: GET, POST`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gedrosselt (30 je Minute und Anbindung) oder Quelle gesperrt; `Retry-After` nennt die Wartezeit",
             "content": {
               "application/json": {
                 "schema": {
