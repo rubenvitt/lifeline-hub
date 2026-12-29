@@ -17012,6 +17012,44 @@ async fn migration_0492_zeichen_kopfmarke_zu_verband() {
     );
 }
 
+/// LLH-2723: Schalter „Sprachmodell formuliert“ je Übung, Vorgabe an.
+#[tokio::test]
+async fn migration_0505_uebung_sprachmodell() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 505;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let an: i64 = sqlx::query_scalar("SELECT sprachmodell FROM uebung WHERE id = ?")
+        .bind(u)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        an, 1,
+        "bestehende Übungen formulieren mit Sprachmodell, wenn eingerichtet"
+    );
+    sqlx::query("UPDATE uebung SET sprachmodell = 2")
+        .execute(&pool)
+        .await
+        .expect_err("Sprachmodell ist ein Schalter");
+    sqlx::query("UPDATE uebung SET sprachmodell = 0")
+        .execute(&pool)
+        .await
+        .expect("aus");
+}
+
 /// LLH-2717: Regie. Bestehende Einlagen werden offen, Übungen ohne Selbstlauf; erledigt trägt
 /// Zeitpunkt und Übungszeit, nur eingespielt eine Meldung, und die Meldung zu löschen lässt die
 /// Einlage stehen.

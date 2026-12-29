@@ -12580,6 +12580,19 @@
         },
         "additionalProperties": false
       },
+      "ExerciseLanguageModel": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/language-model` (LLH-2723): `true` = das Sprachmodell der Org\nformuliert den Wortlaut der gespielten Stellen, `false` = Textbausteine.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "ExercisePlayed": {
         "type": "object",
         "description": "Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,\n`false` = Menschen besetzen sie.",
@@ -29113,7 +29126,9 @@
         "description": "Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.",
         "required": [
           "inject_count",
-          "cast"
+          "cast",
+          "language_model",
+          "language_model_available"
         ],
         "properties": {
           "cast": {
@@ -29125,6 +29140,14 @@
           "inject_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "language_model": {
+            "type": "boolean",
+            "description": "Schalter der Regie (LLH-2723): das Sprachmodell der Org formuliert den Wortlaut der\ngespielten Stellen, wenn sie eins hat."
+          },
+          "language_model_available": {
+            "type": "boolean",
+            "description": "Ob die Org eine nutzbare Anbindung Sprachmodell hat; setzt die Route (`routes::uebung`),\nsonst `false`."
           },
           "script_title": {
             "type": [
@@ -29356,6 +29379,17 @@
               "null"
             ],
             "format": "int64"
+          },
+          "wording": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WortlautZaehler",
+                "description": "Wie der Wortlaut der Stelle bisher entstand (LLH-2723): so oft vom Sprachmodell, so oft vom\nTextbaustein. Fehlt, solange sie nichts gemeldet hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -33116,6 +33150,26 @@
               "null"
             ],
             "description": "Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck."
+          }
+        }
+      },
+      "WortlautZaehler": {
+        "type": "object",
+        "description": "Wie oft eine gespielte Stelle ihren Wortlaut vom Sprachmodell und wie oft vom Textbaustein\nbekam (LLH-2723). Wire englisch.",
+        "required": [
+          "model",
+          "template"
+        ],
+        "properties": {
+          "model": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "template": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },

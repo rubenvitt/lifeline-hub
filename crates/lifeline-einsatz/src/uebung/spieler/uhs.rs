@@ -22,6 +22,7 @@ use super::modell::{Ablaufmodell, Ergebnis, Handlung, Schritt, Stelle};
 use super::namen;
 use super::rueckfrage::{Fakt, FaktThema, Faktenblatt};
 use super::text;
+use super::wortlaut::Formuliert;
 use super::zufall::Zufall;
 
 /// Textbausteine der gespielten UHS. `text::baustein` findet sie neben den allgemeinen.
@@ -453,7 +454,7 @@ struct Meldung {
     art: &'static str,
     prioritaet: &'static str,
     pflicht: bool,
-    inhalt: String,
+    inhalt: Formuliert,
     anlass: &'static str,
 }
 
@@ -465,7 +466,7 @@ impl Uhs {
             "meldeweg": "sonstige",
             "meldungsart": m.art,
             "prioritaet": m.prioritaet,
-            "inhalt": m.inhalt,
+            "inhalt": m.inhalt.text,
             "ereigniszeit": jetzt,
         });
         if m.pflicht {
@@ -477,11 +478,13 @@ impl Uhs {
             rumpf,
             m.anlass,
         )
+        .mit_wortlaut(m.inhalt.wortlaut)
     }
 }
 
-fn baustein(anlass: &str, werte: &[(&str, &str)]) -> String {
-    text::formuliere(anlass, werte).unwrap_or_default()
+/// Der Baustein mit dem Wortlaut, den das Sprachmodell formulieren darf (LLH-2723).
+fn baustein(anlass: &str, werte: &[(&str, &str)]) -> Formuliert {
+    text::formuliert(anlass, werte)
 }
 
 impl Ablaufmodell for Uhs {
@@ -657,7 +660,7 @@ impl Ablaufmodell for Uhs {
                         art: "anfrage",
                         prioritaet: "dringend",
                         pflicht: false,
-                        inhalt: nachschub_inhalt(&stelle_text, &neu),
+                        inhalt: nachschub_inhalt(&stelle_text, &neu).into(),
                         anlass: "uhs_nachschub",
                     });
                 }
@@ -1432,7 +1435,7 @@ fn lagemeldung(
     belegt: usize,
     plaetze: usize,
     wartend: usize,
-) -> String {
+) -> Formuliert {
     let offen = z.patienten.iter().filter(|p| p.offen.is_some()).count();
     let angefordert = z
         .patienten

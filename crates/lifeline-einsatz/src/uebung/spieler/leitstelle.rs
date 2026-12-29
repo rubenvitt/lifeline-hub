@@ -44,6 +44,8 @@ const ADRESSATEN: [&str; 4] = ["leitstelle", "nachbar_ea", "uebergeordnet", "and
 /// So viele offene Nachforderungen merkt sie sich; weitere bleiben liegen, bis Platz ist. Hält
 /// den Lauf unter `LAUF_BYTES_MAX`.
 const OFFEN_MAX: usize = 60;
+/// Längster Grund einer Ablehnung (wie die Route der Nachforderung).
+const GRUND_MAX: usize = 200;
 /// Längste Art im Zustand und im Rufnamen (die Nachforderung erlaubt 200).
 const ART_MAX: usize = 40;
 /// Höchstzahl der Rufnamen einer Zusage (wie `nachforderung::ZUSAGE_RUFNAMEN_MAX`).
@@ -397,17 +399,18 @@ impl Leitstelle {
                 } else {
                     ("nachforderung_abgelehnt", "leitstelle_abgelehnt")
                 };
-                let grund = super::text::formuliere(
+                let grund = super::text::formuliert(
                     schluessel,
                     &[("stelle", stelle_name), ("art", o.art.as_str())],
                 )
-                .unwrap_or_default();
+                .im_feld(super::wortlaut::Feld::Grund, GRUND_MAX);
                 Handlung::senden(
                     Method::POST,
                     format!("{pfad}/decline"),
-                    json!({ "grund": grund.chars().take(200).collect::<String>() }),
+                    json!({ "grund": grund.text.chars().take(GRUND_MAX).collect::<String>() }),
                     anlass,
                 )
+                .mit_wortlaut(grund.wortlaut)
             }
             Tun::Unterwegs => Handlung::senden(
                 Method::POST,
@@ -606,6 +609,7 @@ impl Ablaufmodell for Leitstelle {
                         FaktThema::Nachforderungen,
                         nachforderung_fakt(&werte, o, ms),
                     )
+                    .geschuetzt(o.art.clone())
                 })
                 .collect()
         };

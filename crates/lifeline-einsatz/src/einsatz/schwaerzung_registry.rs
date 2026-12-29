@@ -2342,6 +2342,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
                 "uhr_verlauf",
                 "Verlauf der Übungsuhr (Zeitpunkte und Übungszeiten, kein Personenbezug)",
             ),
+            // Schalter „Sprachmodell formuliert“ (LLH-2723).
+            retain("sprachmodell", G_KONFIG),
         ],
     },
     // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.

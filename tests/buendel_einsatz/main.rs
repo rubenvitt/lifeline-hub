@@ -118,5 +118,7 @@ mod uebung_spieler;
 mod uebung_spieler_einheit;
 #[path = "../uebung_spieler_uhs.rs"]
 mod uebung_spieler_uhs;
+#[path = "../uebung_wortlaut.rs"]
+mod uebung_wortlaut;
 #[path = "../uhs_modulrecht.rs"]
 mod uhs_modulrecht;

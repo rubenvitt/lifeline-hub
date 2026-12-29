@@ -79,6 +79,14 @@ pub struct ExercisePlayed {
     pub played: bool,
 }
 
+/// Body von `PUT …/exercise/language-model` (LLH-2723): `true` = das Sprachmodell der Org
+/// formuliert den Wortlaut der gespielten Stellen, `false` = Textbausteine.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExerciseLanguageModel {
+    pub enabled: bool,
+}
+
 /// Body von `PUT …/exercise/cast`: die neue Zuordnung, solange die Übung vorbereitet ist.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -240,11 +248,41 @@ pub async fn besetzung_lesen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<UebungLeiten>,
 ) -> Result<Json<UebungBesetzung>, AppError> {
-    let mut conn = state.pool.acquire().await?;
-    besetzung::laden(&mut conn, ctx.einsatz.id)
-        .await?
-        .map(Json)
-        .ok_or(AppError::NotFound)
+    let b = {
+        let mut conn = state.pool.acquire().await?;
+        besetzung::laden(&mut conn, ctx.einsatz.id)
+            .await?
+            .ok_or(AppError::NotFound)?
+    };
+    mit_sprachmodell(&state, ctx.einsatz.org_id, b).await
+}
+
+/// Die Besetzung mit der Angabe, ob die Org ein Sprachmodell hat (LLH-2723): nur ja/nein, nichts
+/// von der Anbindung.
+async fn mit_sprachmodell(
+    state: &AppState,
+    org_id: i64,
+    mut b: UebungBesetzung,
+) -> Result<Json<UebungBesetzung>, AppError> {
+    b.language_model_available =
+        crate::lagebericht::vorformulieren::is_verfuegbar(&state.pool, org_id).await?;
+    Ok(Json(b))
+}
+
+/// PUT /api/incidents/{id}/exercise/language-model — „Sprachmodell formuliert“ an oder aus
+/// (LLH-2723), auch während die Übung läuft; keine offene Übung 422.
+pub async fn sprachmodell_setzen(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff<UebungLeiten>,
+    JsonBody(body): JsonBody<ExerciseLanguageModel>,
+) -> Result<Json<UebungBesetzung>, AppError> {
+    let id = ctx.einsatz.id;
+    let b = crate::write_retry!(&state.pool, |conn| {
+        let merkmal = uebung::check_uebungseinsatz(conn, id).await?;
+        besetzung::sprachmodell_setzen(conn, &merkmal, body.enabled).await
+    })?;
+    kopf_geaendert(&state, id).await;
+    mit_sprachmodell(&state, ctx.einsatz.org_id, b).await
 }
 
 /// PUT /api/incidents/{id}/exercise/cast — Zuordnung der Rollen ändern, solange die Übung
@@ -261,7 +299,7 @@ pub async fn besetzung_aendern(
     })?;
     // Wer die Übung sonst noch leitet, sieht die neue Zuordnung über den Kopf (`einsatz`).
     kopf_geaendert(&state, id).await;
-    Ok(Json(b))
+    mit_sprachmodell(&state, ctx.einsatz.org_id, b).await
 }
 
 /// PUT /api/incidents/{id}/exercise/cast/{nr}/played — eine Stelle gespielt oder besetzt
@@ -289,7 +327,7 @@ pub async fn gespielt_setzen(
         state.live.publiziere(id, etb_id);
     }
     kopf_geaendert(&state, id).await;
-    Ok(Json(b))
+    mit_sprachmodell(&state, ctx.einsatz.org_id, b).await
 }
 
 // ── Regie: Einlagen (LLH-2717) ───────────────────────────────────────────────────────────────

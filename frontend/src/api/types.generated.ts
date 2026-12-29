@@ -5006,6 +5006,13 @@ export interface components {
             to?: components["schemas"]["SprungZiel"] | null;
         };
         /**
+         * @description Body von `PUT …/exercise/language-model` (LLH-2723): `true` = das Sprachmodell der Org
+         *     formuliert den Wortlaut der gespielten Stellen, `false` = Textbausteine.
+         */
+        ExerciseLanguageModel: {
+            enabled: boolean;
+        };
+        /**
          * @description Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,
          *     `false` = Menschen besetzen sie.
          */
@@ -11702,6 +11709,16 @@ export interface components {
             cast: components["schemas"]["UebungRolle"][];
             /** Format: int64 */
             inject_count: number;
+            /**
+             * @description Schalter der Regie (LLH-2723): das Sprachmodell der Org formuliert den Wortlaut der
+             *     gespielten Stellen, wenn sie eins hat.
+             */
+            language_model: boolean;
+            /**
+             * @description Ob die Org eine nutzbare Anbindung Sprachmodell hat; setzt die Route (`routes::uebung`),
+             *     sonst `false`.
+             */
+            language_model_available: boolean;
             /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
             script_title?: string | null;
         };
@@ -11789,6 +11806,7 @@ export interface components {
             uhs_id?: number | null;
             /** Format: int64 */
             unit_id?: number | null;
+            wording?: components["schemas"]["WortlautZaehler"] | null;
         };
         /**
          * @description Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung
@@ -13228,6 +13246,16 @@ export interface components {
             eintraege: components["schemas"]["WetterVerlaufEintrag"][];
             /** @description Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck. */
             warnzelle_einsatzort?: string | null;
+        };
+        /**
+         * @description Wie oft eine gespielte Stelle ihren Wortlaut vom Sprachmodell und wie oft vom Textbaustein
+         *     bekam (LLH-2723). Wire englisch.
+         */
+        WortlautZaehler: {
+            /** Format: int32 */
+            model: number;
+            /** Format: int32 */
+            template: number;
         };
         Zaehlung: {
             fahrzeuge: components["schemas"]["ArtZaehlung"];

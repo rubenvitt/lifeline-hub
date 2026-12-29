@@ -366,6 +366,92 @@ describe('RegiePage: Drehbuch und Stellen (LLH-2716)', () => {
     expect(screen.getByText('2 von 8 Behandlungsplätzen frei, 6 belegt')).toBeInTheDocument();
   });
 
+  it('läuft: Sprachmodell formuliert umschalten, Wortlaut je Stelle (LLH-2723)', async () => {
+    const bodies: unknown[] = [];
+    const rolle = {
+      nr: 1,
+      role: 'UHS Festplatz',
+      kind: 'uhs',
+      uhs_id: 31,
+      played: true,
+      wording: { model: 12, template: 3 },
+    };
+    const antwort = (an: boolean) => ({
+      script_title: kopf.title,
+      inject_count: 12,
+      language_model: an,
+      language_model_available: true,
+      cast: [rolle],
+    });
+    const handler = [
+      ...stellen,
+      http.get('/api/incidents/7/exercise/cast', () => HttpResponse.json(antwort(true))),
+      http.put('/api/incidents/7/exercise/language-model', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(antwort(false));
+      }),
+    ];
+    setup(
+      uebung({
+        exercise: {
+          id: 1,
+          state: 'laeuft',
+          exercise_time_ms: 0,
+          running_since: '2026-12-28T12:00:00.000Z',
+        },
+      }),
+      true,
+      ...handler,
+    );
+    const schalter = await screen.findByRole('switch', { name: 'Sprachmodell formuliert' });
+    expect(schalter).toBeChecked();
+    expect(screen.getByText('12 × Sprachmodell · 3 × Textbaustein')).toBeInTheDocument();
+    await userEvent.click(schalter);
+    await waitFor(() => expect(bodies).toEqual([{ enabled: false }]));
+    await waitFor(() => expect(schalter).not.toBeChecked());
+  });
+
+  it('ohne Anbindung „Sprachmodell“: kein Schalter, kein Wortlaut (LLH-2723)', async () => {
+    const handler = [
+      ...stellen,
+      http.get('/api/incidents/7/exercise/cast', () =>
+        HttpResponse.json({
+          script_title: kopf.title,
+          inject_count: 12,
+          language_model: true,
+          language_model_available: false,
+          cast: [
+            {
+              nr: 1,
+              role: 'Streife 1',
+              kind: 'einheit',
+              unit_id: 21,
+              played: true,
+              wording: { model: 0, template: 4 },
+            },
+          ],
+        }),
+      ),
+    ];
+    setup(
+      uebung({
+        exercise: {
+          id: 1,
+          state: 'laeuft',
+          exercise_time_ms: 0,
+          running_since: '2026-12-28T12:00:00.000Z',
+        },
+      }),
+      true,
+      ...handler,
+    );
+    expect(
+      await screen.findByRole('radiogroup', { name: 'Streife 1 gespielt oder besetzt' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Sprachmodell formuliert' })).toBeNull();
+    expect(screen.queryByText(/× Textbaustein/)).toBeNull();
+  });
+
   it('beendet: kein Schalter gespielt/besetzt (LLH-2718)', async () => {
     const handler = [
       ...stellen,

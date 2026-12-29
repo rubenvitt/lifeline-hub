@@ -280,7 +280,12 @@ Auftragsverarbeitung hat.
 4. „Verbindung prüfen“ wählen. Die Prüfung fragt nur die Liste der Modelle ab; es geht kein
    Inhalt hinaus.
 
-Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“.
+Dieselbe Anbindung formuliert in Übungen die Meldungen der gespielten Stellen (Kapitel
+[Einsatzdaten](einsatzdaten.md)); dorthin gehen
+nur Vorlagen mit Platzhaltern, keine Namen.
+
+Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“, und die gespielten
+Stellen nutzen ihre Textbausteine.
 
 ### Matrix-Konto für den Versand einrichten
 

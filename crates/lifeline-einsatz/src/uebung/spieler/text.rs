@@ -71,6 +71,50 @@ pub fn formuliere(anlass: &str, werte: &[(&str, &str)]) -> Option<String> {
     baustein(anlass).map(|v| fuelle(v, werte))
 }
 
+/// Platzhalter, deren Werte ins Sprachmodell dürfen (LLH-2723): Zahlen, Sichtungskategorien und
+/// Sätze, die das Ablaufmodell selbst aus Zahlen baut. Jeder andere Wert (Namen von Personen, Art
+/// einer Nachforderung, Zustand, Stellennamen) geht nur als Platzhalter hinein.
+const OFFEN: &[&str] = &[
+    "anzahl",
+    "frei",
+    "plaetze",
+    "belegt",
+    "wartend",
+    "versorgt",
+    "minuten",
+    "nr",
+    "auftrag",
+    "sk",
+    "prioritaet",
+    "transport",
+    "lage",
+    "fakten",
+    "praefix",
+];
+
+/// Wie [`formuliere`], dazu der Wortlaut, den das Sprachmodell an seiner Stelle formulieren darf:
+/// Anfang „{stelle}: “ (setzt immer der Rahmen) und der Rest mit den geschützten Werten.
+/// Unbekannter Anlass: leer, ohne Wortlaut.
+pub fn formuliert(anlass: &str, werte: &[(&str, &str)]) -> super::wortlaut::Formuliert {
+    let Some(text) = formuliere(anlass, werte) else {
+        return Default::default();
+    };
+    let stelle = werte
+        .iter()
+        .find(|(k, _)| *k == "stelle")
+        .map_or("", |(_, v)| *v);
+    let anfang = format!("{stelle}: ");
+    let wortlaut = text.strip_prefix(&anfang).and_then(|kern| {
+        let geschuetzt = werte
+            .iter()
+            .filter(|(k, _)| !OFFEN.contains(k))
+            .map(|(_, v)| v.to_string())
+            .collect();
+        super::wortlaut::Wortlaut::neu(&anfang, kern, geschuetzt)
+    });
+    super::wortlaut::Formuliert { text, wortlaut }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,6 +126,24 @@ mod tests {
             Some("UHS 1: Benötigen 2 weitere Kräfte.")
         );
         assert_eq!(formuliere("gibt_es_nicht", &[]), None);
+    }
+
+    #[test]
+    fn wortlaut_trennt_anfang_und_schuetzt_namen() {
+        let f = formuliert(
+            "patient_aufgenommen",
+            &[
+                ("stelle", "UHS 1"),
+                ("name", "Mira Albers"),
+                ("anzahl", "4"),
+            ],
+        );
+        assert_eq!(f.text, "UHS 1: Mira Albers aufgenommen, 4 in Behandlung.");
+        let w = f.wortlaut.unwrap();
+        assert_eq!(w.anfang, "UHS 1: ");
+        assert_eq!(w.kern, "Mira Albers aufgenommen, 4 in Behandlung.");
+        assert_eq!(w.vorlage().0, "{A} aufgenommen, 4 in Behandlung.");
+        assert_eq!(formuliert("gibt_es_nicht", &[]), Default::default());
     }
 
     #[test]
