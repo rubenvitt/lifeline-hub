@@ -26,6 +26,7 @@ import {
 } from '../components/instrument';
 import { KEIN_PEGEL, VERALTET, pegelZeile, prognoseOffen } from '../pegel/pegelKennzahl';
 import Verlaufslinie from './Verlaufslinie';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /** Breite des Blocks links und die Breite, unter der die Kurve in eine eigene Zeile umbricht. */
 const BLOCK_BREITE = 240;
@@ -108,7 +109,7 @@ export default function PegelPaneel({
                   paddingInline: token.padding,
                   borderBlockEnd: `1px solid ${rollen.flaeche3}`,
                   // Zweiter Kanal zum Wort „veraltet"/„Stand unbekannt": die Kante in der Rollenfarbe.
-                  boxShadow: z.ton === 'achtung' ? `inset 3px 0 0 ${rollen.achtung}` : undefined,
+                  boxShadow: z.ton === 'achtung' ? innenkante(rollen.achtung) : undefined,
                 }}
               >
                 <div style={{ flex: `0 1 ${BLOCK_BREITE}px`, minWidth: 0 }}>
@@ -117,7 +118,10 @@ export default function PegelPaneel({
                     {z.gewaesser ? ` · ${z.gewaesser}` : ''}
                   </Augenbraue>
                   <Stapel richtung="zeile" abstand="xs" ausrichten="baseline">
-                    <span style={{ ...schriftStil('datenwert'), color: rollen.text }}>
+                    <span
+                      {...stattKante(z.fall === 'ausfall' && z.ton === 'achtung' && 'achtung')}
+                      style={{ ...schriftStil('datenwert'), color: rollen.text }}
+                    >
                       {z.wert}
                     </span>
                     {z.einheit && <Textstufe ton="gedaempft">{z.einheit}</Textstufe>}
@@ -127,7 +131,7 @@ export default function PegelPaneel({
                     {z.veraltet && (
                       <span style={{ color: rollen.achtungText, fontWeight: 600 }}>
                         {' · '}
-                        {VERALTET}
+                        <span {...stattKante('achtung')}>{VERALTET}</span>
                       </span>
                     )}
                   </Textstufe>

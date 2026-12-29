@@ -118,6 +118,7 @@ import { Status } from '../../components/instrument/Status';
 import { Marke } from '../../components/instrument/Marke';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
 import { serverJetzt } from '../../offline/serveruhr';
+import { kanteneinzug, randkante, stattKante } from '../../theme/randkante';
 
 const KEINE_EINHEITEN: BrEinheitKurz[] = [];
 const KEINE_FAHRZEUGE: BrFahrzeugKurz[] = [];
@@ -1000,15 +1001,15 @@ export default function BrDetailPage() {
             {isAbgerufenSichtbar && (
               <div data-testid="br-abgerufen">
                 <SektionHeader
-                  titel="Abgerufen"
+                  titel={<span {...stattKante('achtung')}>Abgerufen</span>}
                   extra={bannerPlatz(abgerufenZufluss, ['neu abgerufen', 'neu abgerufen'])}
                 />
                 <div
                   style={
                     abgerufenZufluss.sichtbar.length > 0
                       ? {
-                          borderInlineStart: `3px solid ${rollen.achtung}`,
-                          paddingInlineStart: token.paddingSM,
+                          borderInlineStart: randkante(rollen.achtung),
+                          paddingInlineStart: kanteneinzug(token.paddingSM),
                         }
                       : undefined
                   }

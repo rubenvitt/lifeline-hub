@@ -118,6 +118,7 @@ import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../../api/anhangAbruf';
 import { useSpiegelAusCache } from '../../einsatz/spiegel/useSpiegelAntraege';
 import { ZahlFeld } from '../../components/ZahlFeld';
 import { vorgemerktDauer, vorgemerktText } from '../../offline/vorgemerktText';
+import { innenkante } from '../../theme/randkante';
 
 // Grundhöhe der Karte: unter dem Raster-Zeilenabstand (`raster_position` SCHRITT_Y=120 im Backend),
 // damit absolut platzierte Karten nicht überlappen, und groß genug für den Worst Case (2-zeiliger
@@ -1238,7 +1239,7 @@ function UeberlaufKante({
         alignItems: 'flex-start',
         justifyContent: rechts ? 'flex-end' : 'flex-start',
         pointerEvents: 'none',
-        boxShadow: `inset ${rechts ? -3 : 3}px 0 0 0 ${rollen.bedien}`,
+        boxShadow: innenkante(rollen.bedien, rechts ? -3 : 3),
       }}
     >
       <span

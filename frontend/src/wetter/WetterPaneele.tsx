@@ -71,6 +71,7 @@ import {
   wetterSymbolWort,
   zahlText,
 } from './wetterText';
+import { innenkante, stattKante } from '../theme/randkante';
 
 const QUELLE_WETTER = 'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky';
 const QUELLE_PEGEL = 'Wasserstände: PEGELONLINE';
@@ -142,10 +143,13 @@ function StandHinweis({
           ...polster,
           display: 'grid',
           gap: token.marginXXS,
-          boxShadow: `inset 3px 0 0 ${rollen.achtung}`,
+          boxShadow: innenkante(rollen.achtung),
         }}
       >
-        <b style={{ ...schriftStil('text'), fontWeight: 700, color: rollen.achtungText }}>
+        <b
+          {...stattKante('achtung')}
+          style={{ ...schriftStil('text'), fontWeight: 700, color: rollen.achtungText }}
+        >
           {STAND_UNBEKANNT}
         </b>
         <Textstufe stufe="textKlein" ton="text2">

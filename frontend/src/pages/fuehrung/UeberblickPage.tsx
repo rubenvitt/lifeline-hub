@@ -131,6 +131,7 @@ import {
   type VorgangsSicht,
 } from './offeneVorgaenge';
 import { leereUhrzeit, zeitKurz } from '../../anzeige/zeitDarstellung';
+import { etikettSperrung } from '../../theme/randkante';
 
 /**
  * Führung · Überblick — die Startseite eines Einsatzes. Die Bedeutung jeder Zahl steht in
@@ -1114,7 +1115,7 @@ export default function UeberblickPage() {
                                       data-lfh="entscheidung-folge"
                                       style={{
                                         ...schriftStil('meta'),
-                                        letterSpacing: '0.06em',
+                                        letterSpacing: etikettSperrung('0.06em'),
                                         color: rollen.bedien,
                                       }}
                                     >

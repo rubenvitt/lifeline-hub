@@ -85,6 +85,7 @@ import { flaeche } from '../theme/tokens';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
 import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
+import { randkante, stattKante } from '../theme/randkante';
 
 const ORT_OPTIONEN: { value: Ortsfilter; label: string }[] = [
   { value: 'alle', label: 'Alle Orte' },
@@ -775,10 +776,11 @@ export default function LagemeldungenPage() {
         <div
           role="status"
           data-lfh="lagemeldungen-nachtraege"
+          {...stattKante('achtung')}
           style={{
             background: rollen.achtungFlaeche,
             color: rollen.achtungText,
-            borderInlineStart: `2px solid ${rollen.achtung}`,
+            borderInlineStart: randkante(rollen.achtung, 2),
             paddingBlock: token.paddingXXS,
             paddingInline: token.paddingSM,
             marginBlockEnd: token.margin,

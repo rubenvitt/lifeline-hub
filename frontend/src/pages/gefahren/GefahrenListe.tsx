@@ -119,8 +119,6 @@ export default function GefahrenListe({
                     {i > 0 && <span style={NUR_VORLESER}>, </span>}
                     <Status
                       darstellung={{ rolle, label: `${SPALTENKOPF[objekt].kurz} ${wort}` }}
-                      // Das Zeichen für „achtung“ ist ein stehender Balken; das Wort reicht.
-                      form={rolle === 'alarm' ? 'dreieck' : null}
                       // Nur die höchste Stufe trägt die Fläche, die übrigen Zeichen und Wort.
                       style={
                         stufe === hoechste

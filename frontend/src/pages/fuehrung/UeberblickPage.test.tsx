@@ -12,6 +12,7 @@ import utc from 'dayjs/plugin/utc';
 import { HandyRahmen } from '../../test/HandyRahmen';
 import { meHandler, server } from '../../test/server';
 import { setzeViewportBreite } from '../../test/viewport';
+import { stilBisher } from '../../test/randkante';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import type { ModulFreigabe } from '../../api/types';
@@ -1217,9 +1218,15 @@ describe('UeberblickPage', () => {
       '/einsaetze/1/meldungen?meldung=65',
       '/einsaetze/1/meldungen?meldung=61',
     ]);
-    expect(alle[0]).toHaveTextContent('SOFORT');
+    // Bisher in Großbuchstaben, im neuen Rahmen gemischt: der Wortlaut im DOM ist derselbe.
+    const wort = (zeile: HTMLElement) =>
+      within(zeile).getByText(/^(Sofort|Dringend)$/, { selector: 'span span' });
+    expect(wort(alle[0])).toHaveTextContent('Sofort');
+    expect(stilBisher(wort(alle[0]), 'textTransform')).toBe('uppercase');
+    expect(wort(alle[0]).parentElement).toHaveAttribute('data-statt-kante', 'alarm');
     expect(alle[0]).not.toHaveAttribute('data-alarm');
-    expect(alle[1]).toHaveTextContent('DRINGEND');
+    expect(wort(alle[1])).toHaveTextContent('Dringend');
+    expect(wort(alle[1]).parentElement).toHaveAttribute('data-statt-kante', 'achtung');
   });
 
   it('Offene Vorgänge · Erinnerungen und Ablösungen: fällige und baldige, Zahl aus ihrer Quelle', async () => {
