@@ -31,7 +31,7 @@ test('Auswertung: Einlagen nach dem Ende, Druckansicht mit ÜBUNG', async ({ pag
   expect(ende.ok(), await ende.text()).toBe(true);
 
   await page.goto(`/einsaetze/${einsatzId}/einsatzdaten/regie`);
-  await page.getByRole('button', { name: 'Auswertung' }).first().click();
+  await page.getByRole('button', { name: 'Auswertung', exact: true }).click();
   await expect(page).toHaveURL(/\/einsatzdaten\/regie\/auswertung$/);
   await expect(page.getByRole('group', { name: 'Zusammenfassung der Übung' })).toBeVisible();
   const einlagen = page.locator('[data-lfh="auswertung-einlage"]');
