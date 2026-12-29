@@ -11,6 +11,8 @@
 //!   Schritte bis zur Übungszeit jetzt nach, höchstens [`SCHRITTE_JE_TAKT`] je Aufruf. Wann er
 //!   läuft, ändert den Ablauf nicht; Pause hält alles an, ein Sprung holt nach.
 //! - **Gespielt oder besetzt:** je Rolle umschaltbar ([`gespielt_setzen`]), auch während der Übung.
+//!   Koppelt jemand ein echtes Gerät an der Stelle einer gespielten UHS oder Einheit, schaltet der
+//!   Takt sie auf besetzt ([`uebernahmen`], LLH-2719).
 //!
 //! Den Zustand je Stelle hält `uebung_rolle` (`lauf_ms`, `zufall`, `lauf`); er übersteht einen
 //! Neustart und geht mit dem Spiegel. Kein Timer hier (ADR-0205): der Takt kommt von außen.
@@ -21,6 +23,7 @@ pub mod konto;
 pub mod modell;
 pub mod namen;
 pub mod text;
+pub mod uhs;
 pub mod zufall;
 
 use axum::Router;
@@ -112,6 +115,8 @@ pub struct TaktBericht {
     /// Gelaufene Schritte je Rolle, in Reihenfolge.
     pub schritte: Vec<(String, i64)>,
     pub handlungen: Vec<Ausgefuehrt>,
+    /// ETB-Einträge der Rollen, die ein echtes Gerät übernommen hat ([`uebernahmen`]).
+    pub uebernommen: Vec<i64>,
 }
 
 /// Eine Stelle während eines Takts: ihre Zeile, ihr Modell und ihr Lauf bis zum Schreiben.
@@ -141,16 +146,17 @@ struct RolleZeile {
     kopplung_id: Option<i64>,
 }
 
-/// Ein Takt der gespielten Stellen einer Übung, mit den Ablaufmodellen dieses Stands.
+/// Ein Takt der gespielten Stellen einer Übung, mit den Ablaufmodellen dieses Stands. Liefert die
+/// ETB-Einträge der Übernahmen durch ein echtes Gerät, damit der Aufrufer sie live zustellt.
 pub async fn takt(
     pool: &SqlitePool,
     router: &Router,
     uebung_id: i64,
     jetzt: DateTime<Utc>,
-) -> Result<(), AppError> {
+) -> Result<Vec<i64>, AppError> {
     takt_mit(pool, router, uebung_id, jetzt, &modell::Standardmodelle)
         .await
-        .map(|_| ())
+        .map(|b| b.uebernommen)
 }
 
 /// Ein Takt mit gegebenen Modellen (Tests: Probemodell). Läuft die Übung nicht, ist der Einsatz
@@ -190,7 +196,20 @@ pub async fn takt_mit(
         if !darf_spielen(&mut conn, einsatz_id).await? {
             return Ok(bericht);
         }
-        rollen_laden(&mut conn, uebung_id).await?
+        let mut rollen = rollen_laden(&mut conn, uebung_id).await?;
+        if !uebernahme_kandidaten(&mut conn, uebung_id)
+            .await?
+            .is_empty()
+        {
+            drop(conn);
+            bericht.uebernommen = crate::write_retry!(pool, |conn| {
+                let merkmal = super::check_uebungseinsatz(conn, einsatz_id).await?;
+                uebernahmen(conn, &merkmal, uebung_id).await
+            })?;
+            let mut conn = pool.acquire().await?;
+            rollen = rollen_laden(&mut conn, uebung_id).await?;
+        }
+        rollen
     };
     rollen.retain(|r| zu_spielen(r));
     if rollen.is_empty() {
@@ -439,7 +458,8 @@ pub async fn gespielt_setzen(
         let jetzt_ms = uebungszeit_ms(stand_ms, laeuft_seit.as_deref().and_then(parse_ms), jetzt);
         let lauf_ms = (jetzt_ms > 0).then(|| jetzt_ms / SCHRITT_MS * SCHRITT_MS);
         sqlx::query(
-            "UPDATE uebung_rolle SET gespielt = 1, lauf_ms = COALESCE(?, lauf_ms) WHERE id = ?",
+            "UPDATE uebung_rolle SET gespielt = 1, lauf_ms = COALESCE(?, lauf_ms), \
+             gespielt_seit = datetime('now') WHERE id = ?",
         )
         .bind(lauf_ms)
         .bind(rolle_id)
@@ -460,15 +480,27 @@ pub async fn gespielt_setzen(
     } else {
         format!("Übung: {rolle} wird ab jetzt besetzt.")
     };
+    Ok(Some(
+        wechsel_eintragen(conn, einsatz_id, von, &inhalt).await?,
+    ))
+}
+
+/// Der ETB-Eintrag eines Wechsels zwischen gespielt und besetzt (Systemeintrag).
+async fn wechsel_eintragen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    von: i64,
+    inhalt: &str,
+) -> Result<i64, AppError> {
     let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
-    let etb_id = crate::etb::repo::anlegen_tx(
+    crate::etb::repo::anlegen_tx(
         &mut *conn,
         einsatz_id,
         von,
         startwert,
         crate::etb::repo::EintragDaten {
             typ: crate::etb::TYP_SYSTEM,
-            inhalt: &inhalt,
+            inhalt,
             von: None,
             an: None,
             meldeweg: None,
@@ -478,8 +510,68 @@ pub async fn gespielt_setzen(
             berichtigt_eintrag_id: None,
         },
     )
+    .await
+}
+
+/// Gespielte Rollen, an deren Stelle ein echtes Gerät gekoppelt ist (Rolle, Name der Rolle,
+/// Bezeichnung des Geräts): UHS mit UHS-Tablet oder -Laptop derselben UHS, Einheit mit der
+/// Ansicht Einheit derselben Einheit; nicht widerrufen, nicht abgelaufen und per Code eingelöst,
+/// nachdem die Regie die Rolle zuletzt auf gespielt geschaltet hat. Interne Kopplungen der
+/// gespielten Stellen zählen nie.
+async fn uebernahme_kandidaten(
+    conn: &mut SqliteConnection,
+    uebung_id: i64,
+) -> Result<Vec<(i64, String, String)>, AppError> {
+    let zeilen: Vec<(i64, String, String, i64)> = sqlx::query_as(
+        "SELECT * FROM (SELECT ur.id, ur.rolle, \
+                (SELECT k.bezeichnung FROM geraet_kopplung k \
+                  WHERE k.einsatz_id = u.einsatz_id AND k.uebung_rolle_id IS NULL \
+                    AND k.widerrufen_at IS NULL AND k.laeuft_ab_at > datetime('now') \
+                    AND k.gekoppelt_at IS NOT NULL \
+                    AND k.gekoppelt_at > COALESCE(ur.gespielt_seit, '') \
+                    AND ((ur.art = 'uhs' AND k.ansicht IN ('uhs-tablet', 'uhs-laptop') \
+                          AND k.uhs_id = ur.uhs_id) \
+                      OR (ur.art = 'einheit' AND k.ansicht = 'einheit' \
+                          AND k.einheit_id = ur.einheit_id)) \
+                  ORDER BY k.gekoppelt_at, k.id LIMIT 1) AS geraet, ur.nr \
+         FROM uebung_rolle ur JOIN uebung u ON u.id = ur.uebung_id \
+         WHERE ur.uebung_id = ? AND ur.gespielt = 1) \
+         WHERE geraet IS NOT NULL ORDER BY nr",
+    )
+    .bind(uebung_id)
+    .fetch_all(&mut *conn)
     .await?;
-    Ok(Some(etb_id))
+    Ok(zeilen.into_iter().map(|(id, r, g, _)| (id, r, g)).collect())
+}
+
+/// Schaltet jede gespielte Rolle auf besetzt, deren Stelle ein echtes Gerät übernommen hat
+/// ([`uebernahme_kandidaten`]), mit einem ETB-Eintrag unter dem Konto der Regie. Liefert die
+/// Einträge. Zurück auf gespielt schaltet nur die Regie ([`gespielt_setzen`]).
+pub async fn uebernahmen(
+    conn: &mut SqliteConnection,
+    uebungseinsatz: &Uebungseinsatz,
+    uebung_id: i64,
+) -> Result<Vec<i64>, AppError> {
+    let kandidaten = uebernahme_kandidaten(conn, uebung_id).await?;
+    if kandidaten.is_empty() {
+        return Ok(Vec::new());
+    }
+    let einsatz_id = uebungseinsatz.einsatz_id();
+    let von = konto::regie_konto(conn, uebungseinsatz, uebung_id).await?;
+    let mut eintraege = Vec::with_capacity(kandidaten.len());
+    for (rolle_id, rolle, geraet) in kandidaten {
+        sqlx::query("UPDATE uebung_rolle SET gespielt = 0 WHERE id = ?")
+            .bind(rolle_id)
+            .execute(&mut *conn)
+            .await?;
+        let inhalt = format!("Übung: {rolle} wird ab jetzt besetzt (Gerät „{geraet}“ gekoppelt).");
+        eintraege.push(wechsel_eintragen(conn, einsatz_id, von, &inhalt).await?);
+    }
+    sqlx::query("UPDATE uebung SET geaendert_at = datetime('now') WHERE id = ?")
+        .bind(uebung_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(eintraege)
 }
 
 #[cfg(test)]

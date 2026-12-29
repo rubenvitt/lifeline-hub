@@ -108,6 +108,8 @@ mod uebung_drehbuch;
 mod uebung_regie;
 #[path = "../uebung_spieler.rs"]
 mod uebung_spieler;
+#[path = "../uebung_spieler_uhs.rs"]
+mod uebung_spieler_uhs;
 #[path = "../uebung_spieler_einheit.rs"]
 mod uebung_spieler_einheit;
 #[path = "../uhs_modulrecht.rs"]

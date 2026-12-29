@@ -8,7 +8,11 @@
     {
       "role": "UHS Festplatz",
       "kind": "uhs",
-      "suggest": "UHS Festplatz"
+      "suggest": "UHS Festplatz",
+      "model": {
+        "plaetze": 6,
+        "zulauf_je_stunde": 8
+      }
     },
     {
       "role": "Streife 1",

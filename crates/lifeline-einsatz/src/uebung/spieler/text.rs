@@ -35,14 +35,17 @@ pub const BAUSTEINE: &[(&str, &str)] = &[
     ),
 ];
 
-/// Alle Bausteine: die allgemeinen und die der Modelle (je Modell eine Liste in seiner Datei).
-pub const LISTEN: &[&[(&str, &str)]] = &[BAUSTEINE, super::einheit::BAUSTEINE];
+/// Alle Listen: die allgemeinen Bausteine und die der Modelle. Jedes Modell trägt seine eigene
+/// Liste (`uhs::BAUSTEINE` …), damit die Teile 5–7 nebeneinander wachsen.
+pub fn listen() -> [&'static [(&'static str, &'static str)]; 3] {
+    [BAUSTEINE, super::uhs::BAUSTEINE, super::einheit::BAUSTEINE]
+}
 
 /// Die Vorlage zum Anlass.
 pub fn baustein(anlass: &str) -> Option<&'static str> {
-    LISTEN
-        .iter()
-        .flat_map(|l| l.iter())
+    listen()
+        .into_iter()
+        .flatten()
         .find(|(a, _)| *a == anlass)
         .map(|(_, vorlage)| *vorlage)
 }
@@ -85,7 +88,7 @@ mod tests {
 
     #[test]
     fn anlaesse_sind_eindeutig_und_nennen_die_stelle() {
-        let alle: Vec<_> = LISTEN.iter().flat_map(|l| l.iter()).collect();
+        let alle: Vec<(&str, &str)> = listen().into_iter().flatten().copied().collect();
         for (i, (anlass, vorlage)) in alle.iter().enumerate() {
             assert!(
                 !alle[..i].iter().any(|(a, _)| a == anlass),

@@ -1,3 +1,45 @@
+## [1.0.0-alpha.274](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.273...v1.0.0-alpha.274) (2026-12-29)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Beim Update wird die Datenbank durch drei Migrationen erweitert. Sie betreffen Übungsstellen (Konto, gespielt/besetzt, Spielstand), Einlagen und Übungsregie sowie die interne Gerätekopplung. Bestehende Datenbanken sollten vor dem Update gesichert werden.
+- **Schnittstelle:** Neu ist eine Schnittstelle, mit der eine Stelle der Übungsbesetzung auf „gespielt“ oder „besetzt“ gesetzt wird. Beim Umschalten entsteht ein Eintrag im Einsatztagebuch.
+
+### Übung und Training
+
+- **Neue Seite „Regie“** unter den Einsatzdaten. Sie enthält:
+  - die Übungsuhr mit „Zur nächsten Einlage“
+  - die Einlagen, gegliedert nach fällig, kommend und gelaufen
+  - die Wahl der Ausgabe je Einlage (Sprechzettel oder digital)
+  - den Selbstlauf
+  - die Stellen
+- **Automatische Einlagen:** Fällige digitale Einlagen spielt der Server etwa alle 2 Sekunden als Meldung ein. Als Erfasser steht dort „Übungsregie · gespielt“.
+- **Regieplan** als Druckansicht, die deutlich mit „ÜBUNG“ gekennzeichnet ist.
+- **Gespielte Stellen:** Im Trainingsmodus lassen sich Stellen der Übungsbesetzung vom System spielen. Sie sind intern wie gekoppelte Geräte angebunden und handeln nur mit den Rechten der Geräteansicht.
+  - Die Simulation läuft in festen Schritten von 10 Sekunden Übungszeit.
+  - Der Zufallsanteil wird über einen Startwert gesteuert.
+  - Namen sind erfunden, Texte stammen aus Textbausteinen.
+- **Umschalter gespielt/besetzt** je Stelle, im Paneel „Übung“ und in der Regie unter „Stellen“.
+- **Konten und Kopplungen** gespielter Stellen erscheinen nicht in den Personen- und Gerätelisten und enden mit der Übung.
+- **Schmale Bildschirme:** Das Paneel „Übung“ ist kompakter und hat den Knopf „Regie öffnen“. Im Übungsband führt ein Link „Regie“ zur neuen Seite. Auf dem Handy brechen die Uhr-Knöpfe unter die Uhr um, und die Stellen im Seitenrand sind lesbar.
+
+### Einsatztagebuch
+
+- Einträge gespielter Stellen tragen die Marke „gespielt“. Sie steht in der breiten Tabellenzeile vor den Vermerken, in der Handyansicht im Kopf der Zeile.
+- Einlagen der Regie sind mit „Übungsregie“ gekennzeichnet.
+
+### Meldungen
+
+- Meldungskarten zeigen die Marke „gespielt“, wenn eine gespielte Stelle sie verfasst hat.
+
+### Betroffene
+
+- Von gespielten Stellen angelegte Personen sind in der Personenzelle und im Personenkopf mit „gespielt“ markiert.
+
+### Dokumentation
+
+- Die Anwenderdokumentation zu den Einsatzdaten beschreibt Regie und gespielte Stellen.
+
 ## [1.0.0-alpha.273](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.272...v1.0.0-alpha.273) (2026-12-29)
 
 ### Wichtige Änderungen
