@@ -45,6 +45,9 @@ import {
   type TiereSicht,
 } from './tiere/tierHelfer';
 import type { Spezies, Tier, TierStatus } from '../api/types';
+import { useFilterUeberNeuaufbau } from '../components/useFilterUeberNeuaufbau';
+import type { GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useFrischAngelegt } from '../components/useFrischAngelegt';
 import { useCsvExport } from '../components/useCsvExport';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -252,6 +255,9 @@ export default function TierePage() {
     setSichtFuer(einsatzId, neueSicht);
   };
 
+  const isHandy = useHandyRahmen() !== null;
+  const filterHalt = useFilterUeberNeuaufbau(sicht);
+
   // Die Tier-Liste hält der Einsatz-Live-Stream im EinsatzLayout aktuell (`tier` →
   // 'einsatz-tiere').
   const einsatzQuery = useQuery({
@@ -428,6 +434,34 @@ export default function TierePage() {
     />
   );
 
+  // Die Statussicht als Reiter. Eine Wahl, die die Liste darunter filtert — `radiogroup`, nicht
+  // `tablist`: es gibt kein eigenes Feld je Segment. Die Spezies filtert im Spaltenkopf (LLH-1096),
+  // im Kartenzweig als Auswahlfeld der Sicht.
+  const statusWahl = (
+    <Segmentleiste
+      beschriftung="Tiere nach Status filtern"
+      wert={sicht}
+      onWechsel={(neu) => {
+        if (neu !== sicht) filterHalt.markFokus('wahl');
+        wechsleReiter(neu);
+      }}
+      optionen={TIERE_SICHTEN.map((s) => ({ wert: s.key, label: s.label }))}
+    />
+  );
+  const gesetzt: GesetzteWahl[] =
+    sicht === 'aktiv'
+      ? []
+      : [
+          {
+            text: `Status: ${TIERE_SICHTEN.find((s) => s.key === sicht)?.label}`,
+            onAufheben: () => {
+              filterHalt.markFokus('knopf');
+              wechsleReiter('aktiv');
+            },
+            isEinschraenkung: sicht !== 'alle',
+          },
+        ];
+
   return (
     <EinsatzSeite
       dataUpdatedAt={tiereQuery.dataUpdatedAt}
@@ -494,17 +528,12 @@ export default function TierePage() {
         )
       }
     >
-      {/* Die Statussicht als Reiter. Eine Wahl, die die Liste darunter filtert — `radiogroup`, nicht
-          `tablist`: es gibt kein eigenes Feld je Segment. Die Spezies filtert im Spaltenkopf
-          (LLH-1096), im Kartenzweig als Auswahlfeld der Sicht. */}
-      <Space wrap size="middle" align="center" style={{ marginBottom: token.margin }}>
-        <Segmentleiste
-          beschriftung="Tiere nach Status filtern"
-          wert={sicht}
-          onWechsel={wechsleReiter}
-          optionen={TIERE_SICHTEN.map((s) => ({ wert: s.key, label: s.label }))}
-        />
-      </Space>
+      {/* Am Handy steht sie hinter „Filter“ der Liste, ohne Liste weiter hier. */}
+      {(!isHandy || listeGescheitert) && (
+        <Space wrap size="middle" align="center" style={{ marginBottom: token.margin }}>
+          {statusWahl}
+        </Space>
+      )}
 
       {listeGescheitert ? (
         <SeitenFehler
@@ -552,6 +581,11 @@ export default function TierePage() {
             // Vorgabe im Gedächtnis: `reg` absteigend spiegelt die Backend-Ordnung
             // (`ORDER BY t.registrier_nr DESC`), das jüngste Tier oben.
             mehrzahl="Tieren"
+            {...(isHandy && {
+              ...filterHalt.datensicht,
+              wahlen: <div ref={filterHalt.wahlRef}>{statusWahl}</div>,
+              gesetzt,
+            })}
             gedaechtnis={gedaechtnis}
             onZeileKlick={(t) => navigate(tiereDetailPfad(einsatzId, t.id))}
             karte={tierKarte(einsatzId)}

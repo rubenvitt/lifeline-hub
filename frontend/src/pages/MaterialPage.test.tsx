@@ -307,14 +307,23 @@ describe('MaterialPage', () => {
     expect(screen.queryByText('Wolldecke ist vom Filter verborgen')).toBeNull();
   });
 
-  it('am Handy im neuen Rahmen steht Ad-hoc-Material hinter „Weitere“', async () => {
+  it('am Handy im neuen Rahmen steht die Gruppierung hinter „Filter“, Ad-hoc-Material im Kopf', async () => {
     setzeViewportBreite(390);
     render(einsatzAktiv, [em], [], {}, undefined, undefined, undefined, true);
-    await userEvent.click(
-      await screen.findByRole('button', { name: /^Weitere Aktionen zum Material/ }),
-    );
-    expect(screen.queryByRole('button', { name: 'Ad-hoc-Material' })).toBeNull();
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Ad-hoc-Material' }));
+    const filter = await screen.findByRole('button', { name: 'Filter' });
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Material gruppieren' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Weitere Aktionen zum Material/ })).toBeNull();
+
+    await userEvent.click(filter);
+    await userEvent.click(screen.getByRole('radio', { name: 'Nach Status' }));
+    expect(screen.getByText('Gruppiert nach Status')).toBeInTheDocument();
+    // Eine Ordnung verbirgt nichts und zählt deshalb nicht.
+    expect(filter).toHaveAccessibleName('Filter');
+    await userEvent.click(screen.getByRole('button', { name: 'Gruppiert nach Status aufheben' }));
+    expect(screen.getByRole('radio', { name: 'Nach Ort' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ad-hoc-Material' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 

@@ -132,6 +132,32 @@ export interface BoardKartenProps {
   personPfad?: ((personId: number) => string) | null;
 }
 
+/** Am Handschirm steht eine Stufe; diese Leiste wählt sie und zählt alle. */
+export function StufenWahl({
+  spalten,
+  ansicht,
+  onAnsicht,
+  panelId,
+}: Pick<NachforderungBoardProps, 'ansicht' | 'onAnsicht'> & {
+  spalten: readonly BoardSpalte[];
+  /** Als Reiter über der Stufe; ohne ist es eine Auswahl an anderer Stelle der Seite. */
+  panelId?: string;
+}) {
+  return (
+    <Segmentleiste
+      beschriftung="Stufe"
+      rolle={panelId ? 'tablist' : undefined}
+      wert={ansicht.stufe}
+      onWechsel={(stufe) => onAnsicht({ ...ansicht, stufe })}
+      optionen={spalten.map((sp) => ({
+        wert: sp.stufe,
+        label: `${stufeWort(sp.stufe)} ${sp.karten.length + sp.aeltere.length}`,
+        steuert: panelId,
+      }))}
+    />
+  );
+}
+
 interface NachforderungBoardProps {
   /** Aus {@link useBoardStand} der Seite. */
   stand: BoardStand;
@@ -145,6 +171,8 @@ interface NachforderungBoardProps {
   karten: BoardKartenProps;
   /** Text des leeren Bretts; ein eingegrenztes Brett nennt die leere Menge (LLH-2428). */
   leerTitel?: string;
+  /** Die Seite trägt die {@link StufenWahl} selbst; die gezeigte Stufe steht dann als Kopf da. */
+  isStufeAussen?: boolean;
 }
 
 /** Die Spalten, wie das Board sie zeigt — rein, damit die Seite den Ort einer Karte kennt. */
@@ -236,6 +264,7 @@ export default function NachforderungBoard({
   onAnsicht,
   karten,
   leerTitel = 'Keine Nachforderungen',
+  isStufeAussen = false,
 }: NachforderungBoardProps) {
   const { token, rollen } = useRollen();
   const schmal = !useViewport().abBreite('md');
@@ -426,19 +455,9 @@ export default function NachforderungBoard({
         </div>
       )}
       {leer && <SeitenLeer titel={leerTitel} />}
-      {schmal && !leer && (
+      {schmal && !leer && !isStufeAussen && (
         <div style={{ marginBottom: token.marginSM }}>
-          <Segmentleiste
-            beschriftung="Stufe"
-            rolle="tablist"
-            wert={ansicht.stufe}
-            onWechsel={(stufe) => onAnsicht({ ...ansicht, stufe })}
-            optionen={spalten.map((sp) => ({
-              wert: sp.stufe,
-              label: `${stufeWort(sp.stufe)} ${sp.karten.length + sp.aeltere.length}`,
-              steuert: panelId,
-            }))}
-          />
+          <StufenWahl spalten={spalten} ansicht={ansicht} onAnsicht={onAnsicht} panelId={panelId} />
         </div>
       )}
       <div
@@ -473,12 +492,13 @@ export default function NachforderungBoard({
                 <section
                   key={sp.stufe}
                   id={panelId}
-                  role="tabpanel"
+                  role={isStufeAussen ? undefined : 'tabpanel'}
                   data-lfh="board-spalte"
                   data-stufe={sp.stufe}
                   aria-label={`${stufeWort(sp.stufe)}, ${sp.karten.length}`}
                   style={{ minWidth: 0 }}
                 >
+                  {isStufeAussen && spaltenKopf(sp)}
                   {inhalt(sp)}
                 </section>
               ))

@@ -55,8 +55,19 @@ export interface FilterBereichProps {
    * zweite, und die Angabe sagt, ob die Wahlen dastehen.
    */
   isOffen?: boolean;
+  /**
+   * Mit `isOffen`: Die Taste steht doch hier, die Seite hält nur ihren Stand, damit er einen Neuaufbau
+   * der Leiste überlebt.
+   */
+  onOffenWechsel?: (isOffen: boolean) => void;
   /** Dazu die Taste der Seite: Sie bekommt den Fokus, wenn eine Wahl aufgehoben ist. */
   knopfRef?: RefObject<HTMLButtonElement | null>;
+  /** Auch eine einzelne Wahl ohne Suche hinter „Filter“: Offen stünde der erste Eintrag zu tief. */
+  isEinzelnVerborgen?: boolean;
+  /** „Filter (n)“, wo die Seite das Gesetzte selbst an anderer Stelle zeigt und `gesetzt` leer lässt. */
+  zahl?: number;
+  /** Der ganze Bereich ist eine Suche; mit `name` auch ohne Handy-Rahmen. */
+  rolle?: 'search';
   className?: string;
   style?: CSSProperties;
   ref?: Ref<HTMLDivElement>;
@@ -89,6 +100,10 @@ export default function FilterBereich({
   davor,
   danach,
   isOffen,
+  onOffenWechsel,
+  isEinzelnVerborgen = false,
+  zahl = countEinschraenkungen(gesetzt),
+  rolle,
   knopfRef,
   className,
   style,
@@ -103,7 +118,14 @@ export default function FilterBereich({
   // `davor` und `suche` stehen in beiden Zweigen an derselben Stelle: Die Suche wird nie neu eingehängt.
   if (!isHandy)
     return (
-      <div ref={ref} className={className} style={style} data-lfh={dataLfh}>
+      <div
+        ref={ref}
+        role={rolle}
+        aria-label={rolle && name}
+        className={className}
+        style={style}
+        data-lfh={dataLfh}
+      >
         {davor}
         {suche}
         {children}
@@ -111,14 +133,16 @@ export default function FilterBereich({
       </div>
     );
 
-  const zahl = countKinder(children);
+  const wahlen = countKinder(children);
   // Eine einzelne Wahl ohne Suche daneben ist so hoch wie die Taste, die sie verbärge.
-  const hasKnopf = isOffen === undefined && zahl > (suche ? 0 : 1);
-  const zeigtWahlen = zahl > 0 && (isOffen ?? (!hasKnopf || isEigenOffen));
+  const isKnopfDerSeite = isOffen !== undefined && !onOffenWechsel;
+  const hasKnopf = !isKnopfDerSeite && wahlen > (suche || isEinzelnVerborgen ? 0 : 1);
+  const isAufgeklappt = isOffen ?? isEigenOffen;
+  const zeigtWahlen = wahlen > 0 && (isAufgeklappt || !(hasKnopf || isKnopfDerSeite));
   return (
     <div
       ref={ref}
-      role="group"
+      role={rolle ?? 'group'}
       aria-label={name}
       className={`lfh-filterbereich${className ? ` ${className}` : ''}`}
       style={style}
@@ -130,10 +154,10 @@ export default function FilterBereich({
         // Freiraum: Ein Fokus hier hält in einer `Datensicht` den Zufluss nicht an.
         <span className="lfh-filterbereich__knopf" data-zufluss-frei="">
           <FilterKnopf
-            ref={eigenerKnopf}
-            offen={isEigenOffen}
-            onWechsel={setIsEigenOffen}
-            zahl={countEinschraenkungen(gesetzt)}
+            ref={knopfRef ?? eigenerKnopf}
+            offen={isAufgeklappt}
+            onWechsel={onOffenWechsel ?? setIsEigenOffen}
+            zahl={zahl}
             steuert={wahlenId}
           />
         </span>
@@ -163,7 +187,11 @@ export function GesetzteWahlen({
   stand,
   onSucheLeeren,
   knopfRef,
-}: Pick<FilterBereichProps, 'gesetzt' | 'stand' | 'onSucheLeeren' | 'knopfRef'>) {
+  isEinzeilig = false,
+}: Pick<FilterBereichProps, 'gesetzt' | 'stand' | 'onSucheLeeren' | 'knopfRef'> & {
+  /** In einer angepinnten Leiste: Die Wahlen rollen seitwärts, statt mit jeder Zeile die Liste zu verdecken. */
+  isEinzeilig?: boolean;
+}) {
   const { token } = theme.useToken();
   if (gesetzt.length === 0 && !stand && !onSucheLeeren) return null;
   const einschraenkungen = gesetzt.filter(isEinschraenkend);
@@ -172,14 +200,15 @@ export function GesetzteWahlen({
   // stehen; die übrigen Wahlen nicht, denn eine Wahl der Seite kann die Liste samt Leiste neu aufbauen.
   const hebeAuf = (aufheben: () => void) => {
     aufheben();
-    knopfRef?.current?.focus();
+    // Ohne Bildlauf: Im ETB steht der Text unten über der Erfassung, die Taste am Anfang der Seite.
+    knopfRef?.current?.focus({ preventScroll: true });
   };
 
   return (
     <div
       role="group"
       aria-label="Gesetzte Filter"
-      className="lfh-filterbereich__gesetzt"
+      className={`lfh-filterbereich__gesetzt${isEinzeilig ? ' lfh-filterbereich__gesetzt--einzeilig' : ''}`}
       data-zufluss-frei=""
       style={{ columnGap: token.padding }}
     >

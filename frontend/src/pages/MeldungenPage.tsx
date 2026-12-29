@@ -62,6 +62,8 @@ import {
   type RichtungFilter,
 } from '../routing/deeplinks';
 import Filterhinweis from '../components/instrument/Filterhinweis';
+import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import {
   istAlarmiert,
   isDringendOffen,
@@ -195,6 +197,7 @@ export default function MeldungenPage() {
   // Unter `md` Zeile statt Band und Filterknopf statt Auswahlfeld (LFH-974): der Wortlaut der
   // ersten Karte gehört in den ersten Schirm.
   const { istSchmal } = useViewport();
+  const isHandy = useHandyRahmen() !== null;
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -1075,6 +1078,20 @@ export default function MeldungenPage() {
     alarmiert: kennzahlZiel(kennzahlen?.alarmiert, 'bestaetigung'),
   };
 
+  const gesetzt: GesetzteWahl[] = [];
+  if (ansicht !== 'offen')
+    gesetzt.push({ text: 'Ansicht: Abgeschlossen', onAufheben: () => selectAnsicht('offen') });
+  if (eingrenzung)
+    gesetzt.push({
+      text: `Nur ${NUR_MERKMAL[eingrenzung]}`,
+      onAufheben: () => setNur(undefined),
+    });
+  if (richtungFilter)
+    gesetzt.push({
+      text: `Richtung: ${RICHTUNG_MERKMAL[richtungFilter]}`,
+      onAufheben: () => setRichtung('alle'),
+    });
+
   return (
     <EinsatzSeite
       titel={modulName('meldungen')}
@@ -1235,7 +1252,9 @@ export default function MeldungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Meldung" />
-      <div
+      <FilterBereich
+        name="Meldungen filtern"
+        gesetzt={gesetzt}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -1253,7 +1272,7 @@ export default function MeldungenPage() {
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
           ]}
         />
-        {istSchmal ? (
+        {istSchmal && !isHandy ? (
           <RichtungFilterKnopf wert={richtungsKey} onWechsel={richtungWaehlen} />
         ) : (
           // Eine Umschaltleiste je Ebene (Spec `bedien-umschalten`, LLH-1942): „Ansicht“ schaltet
@@ -1271,8 +1290,8 @@ export default function MeldungenPage() {
             />
           </div>
         )}
-      </div>
-      {eingrenzung && (
+      </FilterBereich>
+      {eingrenzung && !isHandy && (
         <div style={{ marginBottom: token.margin }}>
           <Filterhinweis
             merkmale={[

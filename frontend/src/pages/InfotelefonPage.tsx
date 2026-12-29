@@ -180,7 +180,8 @@ export default function InfotelefonPage() {
   const { istSchmal } = useViewport();
   const { fokusInLeiste, leistenFokus } = useFokusInLeiste();
   const [anliegenOffen, setAnliegenOffen] = useState(false);
-  const isAnliegenHinterWeitere = useHandyRahmen() !== null && istSchmal;
+  const isHandy = useHandyRahmen() !== null;
+  const isAnliegenHinterWeitere = isHandy && istSchmal;
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
   const [focusRequest, setFocusRequest] = useState(0);
@@ -568,7 +569,7 @@ export default function InfotelefonPage() {
       titel={modulName(MODUL)}
       meta={meta}
       // Unter `md` steht die Segmentleiste im Kopf wie die Typleiste des ETB: über der Zeitachse
-      // kostete sie eine eigene Zeile samt Abstand.
+      // kostete sie eine eigene Zeile samt Abstand. Quer am Handy ist diese Zeile noch teurer.
       aktionen={
         istSchmal ? (
           <>
@@ -583,7 +584,9 @@ export default function InfotelefonPage() {
               </Button>
             )}
           </>
-        ) : undefined
+        ) : (
+          isHandy && segmentleiste
+        )
       }
       weitere={
         isAnliegenHinterWeitere
@@ -663,7 +666,7 @@ export default function InfotelefonPage() {
               </Stapel>
             )}
             {aufgliederung}
-            {segmentleiste}
+            {!isHandy && segmentleiste}
           </>
         )}
         {statusMutation.error != null && <SpeicherFehler fehler={statusMutation.error} />}

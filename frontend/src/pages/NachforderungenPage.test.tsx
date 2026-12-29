@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import { Link, MemoryRouter, Routes, Route, useLocation } from 'react-router';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import NachforderungenPage from './NachforderungenPage';
 import { AuthProvider } from '../auth/AuthContext';
 import { ApiError, NetzFehler } from '../api/client';
@@ -15,6 +15,7 @@ import type { EinsatzMaterial, Nachforderung, NeueNachforderung } from '../api/t
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite } from '../test/viewport';
 import { setzeOnline } from '../test/utils';
 import { waehleMenueEintrag } from '../test/menue';
@@ -161,7 +162,9 @@ function renderPage(
     adresseSteht = false,
     daneben = null,
     vorher,
+    isHandyRahmen = false,
   }: {
+    isHandyRahmen?: boolean;
     /** Füllt den Cache vor dem Rendern, etwa mit dem Stand einer anderen Seite. */
     vorher?: (client: QueryClient) => void;
     /** Hält den Router-Commit an (LLH-1558); die Sonde sieht die Adresse weiter. */
@@ -173,10 +176,13 @@ function renderPage(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vorher?.(client);
   zuletztClient = client;
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   const seite = (
-    <Routes>
-      <Route path="/einsaetze/:id/nachforderungen" element={<NachforderungenPage />} />
-    </Routes>
+    <Rahmen>
+      <Routes>
+        <Route path="/einsaetze/:id/nachforderungen" element={<NachforderungenPage />} />
+      </Routes>
+    </Rahmen>
   );
   return render(
     <QueryClientProvider client={client}>
@@ -2401,5 +2407,40 @@ describe('NachforderungenPage — Eintreffen in einem Schritt (LLH-2296)', () =>
     expect(within(dialog).getByRole('radio', { name: 'Nur melden' })).toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
     await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
+  });
+});
+
+describe('NachforderungenPage am Handy im neuen Rahmen', () => {
+  const FILTER = /^Filter( \(\d+\))?$/;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(390);
+    listeNachforderungen.mockResolvedValue([nf(), nf({ id: 2, status: 'zugesagt' })]);
+    ladeModulFreigaben.mockResolvedValue(freigabenFixture());
+  });
+
+  it('lässt Board und Verlauf offen und stellt die Stufe hinter „Filter“', async () => {
+    renderPage(undefined, { isHandyRahmen: true });
+    // Die gezeigte Stufe steht mit ihrer Zahl über den Karten, auch wenn ihre Wahl verborgen ist.
+    expect(await screen.findByRole('heading', { name: /^Angefordert\s*1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Stufe' })).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: FILTER }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Zugesagt 1' }));
+    expect(screen.getByRole('heading', { name: /^Zugesagt\s*1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: FILTER })).toHaveAccessibleName('Filter (1)');
+    await userEvent.click(screen.getByRole('button', { name: 'Stufe: Zugesagt aufheben' }));
+    expect(screen.getByRole('heading', { name: /^Angefordert\s*1$/ })).toBeInTheDocument();
+  });
+
+  it('nennt „überfällig“ als Text des Bausteins statt im Filterband', async () => {
+    renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig', { isHandyRahmen: true });
+    const aufheben = await screen.findByRole('button', { name: 'Nur überfällig aufheben' });
+    expect(document.querySelector('[data-lfh="filterhinweis"]')).toBeNull();
+    await userEvent.click(aufheben);
+    expect(screen.getByTestId('ort')).toHaveTextContent(/nachforderungen$/);
   });
 });

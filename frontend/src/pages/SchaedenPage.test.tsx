@@ -2,6 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { act, fireEvent, isInaccessible, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Fragment } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { setzeViewportBreite } from '../test/viewport';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
@@ -117,7 +120,9 @@ function render(
   schaeden: object[],
   personen: object[] = [],
   personal: object[] = [],
+  { route = '/einsaetze/1/schaeden', isHandyRahmen = false } = {},
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   server.use(
     meHandler(nutzer),
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzObj)),
@@ -127,12 +132,14 @@ function render(
     http.get('/api/incidents/1/personnel', () => HttpResponse.json(personal)),
   );
   return renderMitProviders(
-    <Routes>
-      <Route path="/einsaetze/:id/schaeden" element={<SchaedenPage />} />
-      <Route path="/einsaetze/:id/schaeden/:schadenId" element={<div>SCHADEN-DETAIL</div>} />
-      <Route path="/einsaetze/:id/personen" element={<div>Personen-Modul</div>} />
-    </Routes>,
-    { route: '/einsaetze/1/schaeden' },
+    <Rahmen>
+      <Routes>
+        <Route path="/einsaetze/:id/schaeden" element={<SchaedenPage />} />
+        <Route path="/einsaetze/:id/schaeden/:schadenId" element={<div>SCHADEN-DETAIL</div>} />
+        <Route path="/einsaetze/:id/personen" element={<div>Personen-Modul</div>} />
+      </Routes>
+    </Rahmen>,
+    { route },
   );
 }
 
@@ -1311,5 +1318,56 @@ describe('SchaedenPage · Startfläche der leeren Liste (LLH-2640)', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Abgeschlossen' }));
     expect(await screen.findByText('Keine Schäden in dieser Sicht')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Noch kein Schaden erfasst' })).toBeNull();
+  });
+});
+
+describe('SchaedenPage am Handy im neuen Rahmen', () => {
+  const FILTER = /^Filter( \(\d+\))?$/;
+  const filter = () => screen.getByRole('button', { name: FILTER });
+  const status = () => screen.queryByRole('radiogroup', { name: 'Schäden nach Status filtern' });
+  beforeEach(() => setzeViewportBreite(390));
+
+  it('stellt den Status hinter die Taste „Filter“ der Liste, die Suche bleibt', async () => {
+    render(einsatzAktiv, [basisSchaden()], [], [], { isHandyRahmen: true });
+    expect(await screen.findByText('S-001')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Filter/ })).toHaveLength(1);
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(status()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+  });
+
+  it('bleibt beim Wechsel offen, behält den Fokus und nennt den Status als Text', async () => {
+    render(einsatzAktiv, [basisSchaden()], [], [], { isHandyRahmen: true });
+    await screen.findByText('S-001');
+    await userEvent.click(filter());
+    await userEvent.click(screen.getByRole('radio', { name: 'Übergeben' }));
+    expect(await screen.findByText('Status: Übergeben')).toBeInTheDocument();
+    expect(filter()).toHaveAttribute('aria-expanded', 'true');
+    expect(filter()).toHaveAccessibleName('Filter (1)');
+    expect(screen.getByRole('radio', { name: 'Übergeben' })).toHaveFocus();
+    // „Alle“ verbirgt nichts: Text ja, Zahl nein.
+    await userEvent.click(screen.getByRole('radio', { name: 'Alle' }));
+    expect(await screen.findByText('Status: Alle')).toBeInTheDocument();
+    expect(filter()).toHaveAccessibleName('Filter');
+    await userEvent.click(screen.getByRole('button', { name: 'Status: Alle aufheben' }));
+    expect(screen.queryByText('Status: Alle')).toBeNull();
+    expect(filter()).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Offen' })).toBeChecked();
+  });
+
+  it('hebt mit „Alle aufheben“ Status, Spaltenfilter und Suche in einem Zug auf', async () => {
+    render(einsatzAktiv, [basisSchaden()], [], [], {
+      route: '/einsaetze/1/schaeden?sicht=uebergeben&q=S-0&f.typ=sachschaden',
+      isHandyRahmen: true,
+    });
+    const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+    expect(filter()).toHaveAccessibleName('Filter (2)');
+    await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull(),
+    );
+    expect(filter()).toHaveAccessibleName('Filter');
+    expect(filter()).toHaveFocus();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
   });
 });

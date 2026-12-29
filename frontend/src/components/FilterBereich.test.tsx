@@ -63,6 +63,13 @@ describe('FilterBereich ohne Handy-Rahmen', () => {
       'danach',
     ]);
   });
+
+  it('bleibt mit `rolle="search"` in beiden Rahmen ein Suchbereich mit seinem Namen', () => {
+    const { rerender } = render(false, { rolle: 'search' });
+    expect(screen.getByRole('search', { name: 'Filter zu Tiere' })).toContainElement(feld());
+    rerender(true);
+    expect(screen.getByRole('search', { name: 'Filter zu Tiere' })).toContainElement(feld());
+  });
 });
 
 describe('FilterBereich am Handy im neuen Rahmen', () => {
@@ -217,6 +224,22 @@ describe('FilterBereich am Handy im neuen Rahmen', () => {
     render(true, { suche: undefined, children: <button type="button">Sortieren</button> });
     expect(screen.getByRole('button', { name: 'Sortieren' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull();
+  });
+
+  it('stellt eine einzelne Wahl nur auf Wunsch hinter „Filter“', () => {
+    render(true, {
+      suche: undefined,
+      children: <button type="button">Stufe</button>,
+      isEinzelnVerborgen: true,
+    });
+    expect(screen.queryByRole('button', { name: 'Stufe' })).toBeNull();
+    expect(filter()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('nennt nur die Zahl, wo die Seite das Gesetzte an anderer Stelle zeigt', () => {
+    render(true, { zahl: 3 });
+    expect(filter()).toHaveAccessibleName('Filter (3)');
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
   });
 
   it('zählt mehrere Wahlen auch in einem Fragment', () => {

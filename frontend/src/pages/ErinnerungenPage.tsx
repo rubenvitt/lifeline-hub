@@ -11,6 +11,8 @@ import { ladeEinsatz } from '../api/einsaetze';
 import { isFaelligUngetragen } from '../erinnerung/amBezug';
 import { useAmBezugTraeger } from '../erinnerung/useAmBezugTraeger';
 import Filterhinweis from '../components/instrument/Filterhinweis';
+import FilterBereich from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
 import { ApiError } from '../api/client';
@@ -74,6 +76,7 @@ export default function ErinnerungenPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { token } = useRollen();
+  const isHandy = useHandyRahmen() !== null;
 
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück.
   const [ansicht, setAnsicht] = useAdressWert('sicht', OFFEN_ABGESCHLOSSEN_ERLAUBT, 'offen');
@@ -564,7 +567,9 @@ export default function ErinnerungenPage() {
       )}
 
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Erinnerung" />
-      <div
+      <FilterBereich
+        name="Erinnerungen filtern"
+        gesetzt={eingrenzung ? [{ text: 'Nur fällig', onAufheben: () => setNur(undefined) }] : []}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -582,8 +587,8 @@ export default function ErinnerungenPage() {
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
           ]}
         />
-      </div>
-      {eingrenzung && (
+      </FilterBereich>
+      {eingrenzung && !isHandy && (
         <div style={{ marginBottom: token.margin }}>
           <Filterhinweis
             merkmale={['fällig']}

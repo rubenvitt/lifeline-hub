@@ -685,6 +685,11 @@ interface DatensichtProps<T extends object, K extends string> {
    * trägt den Knopf, die Sicht zeigt am Handy im neuen Rahmen keinen eigenen.
    */
   wahlenVerborgen?: boolean;
+  /**
+   * Mit `wahlenVerborgen`: Der Knopf steht in der Sicht, die Seite hält nur seinen Stand
+   * (`useFilterUeberNeuaufbau`).
+   */
+  onWahlenVerborgen?: (verborgen: boolean) => void;
   /** Der Knopf „Filter“ der Seite, für den Fokus nach dem Aufheben einer Wahl. */
   filterKnopfRef?: RefObject<HTMLButtonElement | null>;
   /**
@@ -1272,6 +1277,7 @@ export default function Datensicht<T extends object, const K extends string>(
     gesetzt: gesetztVonSeite,
     vorDenZeilen,
     wahlenVerborgen,
+    onWahlenVerborgen,
     filterKnopfRef,
     onFilterZahl,
     aufklappen,
@@ -2174,6 +2180,7 @@ export default function Datensicht<T extends object, const K extends string>(
       }
       suche={suchfeld}
       isOffen={wahlenVerborgen === undefined ? undefined : !wahlenVerborgen}
+      onOffenWechsel={onWahlenVerborgen && ((isOffen) => onWahlenVerborgen(!isOffen))}
       knopfRef={filterKnopfRef}
       gesetzt={[...(gesetztVonSeite ?? []), ...eigeneGesetzt]}
       stand={

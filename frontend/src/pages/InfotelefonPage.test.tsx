@@ -706,6 +706,20 @@ describe('InfotelefonPage auf dem Handschirm (LFH-1067)', () => {
     ]);
   });
 
+  it('im neuen Rahmen steht der Umschalter auch quer im Kopf', async () => {
+    setzeViewportBreite(844);
+    renderMitProviders(
+      <HandyRahmen>
+        <Routes>
+          <Route path="/einsaetze/:id/infotelefon" element={<InfotelefonPage />} />
+        </Routes>
+      </HandyRahmen>,
+      { route: '/einsaetze/1/infotelefon' },
+    );
+    const wahl = await screen.findByRole('radiogroup', { name: 'Anrufe filtern' });
+    expect(wahl.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
+  });
+
   it('im neuen Rahmen steht „Nach Anliegen“ hinter „Weitere“ und schließt dort wieder', async () => {
     setzeViewportBreite(390);
     renderMitProviders(

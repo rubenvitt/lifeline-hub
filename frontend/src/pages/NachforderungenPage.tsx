@@ -57,6 +57,7 @@ import { istZuLang, zeichenGrenze } from '../components/zeichenGrenze';
 import { NACHFORDERUNG_STATUS } from '../kommunikation';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import NachforderungBoard, {
+  StufenWahl,
   sichtbareKarten,
   useBoardStand,
   type BoardAnsicht,
@@ -65,6 +66,7 @@ import {
   boardGruppe,
   istUeberfaellig,
   offenText,
+  stufeWort,
   vorgabeStufe,
 } from '../nachforderungen/nachforderungStufen';
 import NachforderungFormular, {
@@ -122,6 +124,8 @@ import {
   type NachforderungVorbelegung,
 } from '../routing/deeplinks';
 import { Filterhinweis, Paneel, Segmentleiste, useRollen } from '../components/instrument';
+import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import NachforderungVerlauf from '../nachforderungen/NachforderungVerlauf';
 import { Select } from '../components/Select';
 import { flaeche } from '../theme/tokens';
@@ -141,6 +145,7 @@ export default function NachforderungenPage() {
 
   const jetzt = useMinutenTakt();
   const schmal = !useViewport().abBreite('md');
+  const isHandy = useHandyRahmen() !== null;
   /*
    * Das Board (LLH-1078, Spec `nachforderungen-board`). Die Stufe zählt nur am Handy (Segment);
    * ohne Wahl steht dort die erste offene Stufe mit Karten. Abgelehnt und ältere Eingetroffene
@@ -1124,6 +1129,21 @@ export default function NachforderungenPage() {
     />
   );
 
+  const isBrettLeer = board.sortiert.length === 0 && board.geordnet.length === 0;
+  const hasStufenWahl = isHandy && schmal && nfQuery.isSuccess && sicht === 'board' && !isBrettLeer;
+  const gesetzt: GesetzteWahl[] = [];
+  if (hasStufenWahl && ansicht.stufe !== vorgabe)
+    gesetzt.push({
+      text: `Stufe: ${stufeWort(ansicht.stufe)}`,
+      onAufheben: () => setGewaehlteStufe(vorgabe),
+    });
+  if (nur != null) gesetzt.push({ text: 'Nur überfällig', onAufheben: () => setNur(undefined) });
+  if (stelleFilter != null)
+    gesetzt.push({
+      text: `Für Stelle: ${filterName ?? 'eine Betreuungsstelle'}`,
+      onAufheben: () => aendereAdresse((naechste) => naechste.delete('stelle')),
+    });
+
   return (
     <EinsatzSeite
       titel={modulName('nachforderungen')}
@@ -1214,7 +1234,10 @@ export default function NachforderungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Nachforderung" />
-      <div
+      <FilterBereich
+        name="Nachforderungen filtern"
+        gesetzt={gesetzt}
+        isEinzelnVerborgen={schmal}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -1222,16 +1245,21 @@ export default function NachforderungenPage() {
           gap: token.marginSM,
           marginBottom: token.margin,
         }}
+        davor={
+          <Segmentleiste
+            beschriftung="Ansicht"
+            wert={sicht}
+            onWechsel={setSicht}
+            optionen={[
+              { wert: 'board', label: 'Board' },
+              { wert: 'verlauf', label: 'Verlauf' },
+            ]}
+          />
+        }
       >
-        <Segmentleiste
-          beschriftung="Ansicht"
-          wert={sicht}
-          onWechsel={setSicht}
-          optionen={[
-            { wert: 'board', label: 'Board' },
-            { wert: 'verlauf', label: 'Verlauf' },
-          ]}
-        />
+        {hasStufenWahl && (
+          <StufenWahl spalten={board.spalten} ansicht={ansicht} onAnsicht={setzeAnsicht} />
+        )}
         {stellenOptionen.length > 0 && (
           <div style={{ display: 'inline-grid', minWidth: 'var(--lfh-feld-schmal)' }}>
             <Select<number>
@@ -1244,8 +1272,8 @@ export default function NachforderungenPage() {
             />
           </div>
         )}
-      </div>
-      {(stelleFilter != null || nur != null) && (
+      </FilterBereich>
+      {(stelleFilter != null || nur != null) && !isHandy && (
         <div style={{ marginBottom: token.marginSM }}>
           <Filterhinweis
             merkmale={[
@@ -1282,6 +1310,7 @@ export default function NachforderungenPage() {
           }
           ansicht={ansicht}
           onAnsicht={setzeAnsicht}
+          isStufeAussen={hasStufenWahl}
           karten={kartenProps}
         />
       )}

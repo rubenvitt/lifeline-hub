@@ -80,6 +80,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { ZugPointerSensor } from '../components/zugPointerSensor';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { Filterhinweis, Sammelbanner } from '../components/instrument';
+import { GesetzteWahlen } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { useGehaltenerBaum } from '../components/organigramm/useGehaltenerBaum';
 import { wartendText } from '../components/organigramm/baumSchleuse';
@@ -271,6 +273,7 @@ export default function EinsatzabschnittePage() {
   // Ansicht, ein Einzel-Deeplink und ein neu angelegter Abschnitt heben die Eingrenzung auf.
   const [nur, setNur] = useAdressWahl('nur', ABSCHNITTE_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'gliederung' ? nur : undefined;
+  const isHandy = useHandyRahmen() !== null;
   const selectAnsicht = (neu: AbschnitteAnsicht) => {
     setzeAnsicht(neu);
     setNur(undefined);
@@ -979,11 +982,17 @@ export default function EinsatzabschnittePage() {
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Abschnitt" />
       {eingrenzung != null && (
         <div style={{ marginBottom: token.marginSM }}>
-          <Filterhinweis
-            merkmale={['kritisch']}
-            onZuruecksetzen={() => setNur(undefined)}
-            dinge="Abschnitten"
-          />
+          {isHandy ? (
+            <GesetzteWahlen
+              gesetzt={[{ text: 'Nur kritisch', onAufheben: () => setNur(undefined) }]}
+            />
+          ) : (
+            <Filterhinweis
+              merkmale={['kritisch']}
+              onZuruecksetzen={() => setNur(undefined)}
+              dinge="Abschnitten"
+            />
+          )}
         </div>
       )}
       {ansicht === 'organigramm' ? (

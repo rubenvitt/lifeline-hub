@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { Fragment } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
@@ -126,7 +128,9 @@ function Ort() {
 function renderPage(
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   start = '/einsaetze/1/erinnerungen',
+  isHandyRahmen = false,
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   return render(
     <QueryClientProvider client={qc}>
       <AntApp>
@@ -134,7 +138,14 @@ function renderPage(
           <ZuEinsatz2 />
           <Ort />
           <Routes>
-            <Route path="/einsaetze/:id/erinnerungen" element={<ErinnerungenPage />} />
+            <Route
+              path="/einsaetze/:id/erinnerungen"
+              element={
+                <Rahmen>
+                  <ErinnerungenPage />
+                </Rahmen>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </AntApp>
@@ -943,6 +954,17 @@ describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2
     expect(screen.queryByText('Frist der Ablösung')).not.toBeInTheDocument();
     expect(band()).toHaveTextContent('fällig');
     expect(ort()).toBe('/einsaetze/1/erinnerungen?nur=faellig');
+  });
+
+  it('am Handy nennt der Text des Bausteins die Eingrenzung, der Umschalter bleibt offen', async () => {
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }), true);
+    await screen.findByText('Lagemeldung absetzen');
+    expect(band()).toBeNull();
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Nur fällig aufheben' }));
+    expect(ort()).toBe('/einsaetze/1/erinnerungen');
+    expect(await screen.findByText('Später fällig')).toBeInTheDocument();
   });
 
   describe('Anlegen unter der Eingrenzung (LLH-2476)', () => {

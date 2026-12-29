@@ -22,6 +22,7 @@ import { auftraegePfad } from '../routing/deeplinks';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { SERVER_SUCHE_ENTPRELLUNG_MS } from '../components/Datensicht';
 import { HandyRahmen } from '../test/HandyRahmen';
+import { setzeViewportBreite } from '../test/viewport';
 import { warteAufMenueFokus } from '../test/menue';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
 import { rechteFuer } from '../test/rechte';
@@ -1976,5 +1977,57 @@ describe('AuftraegePage — alter Stand im verborgenen Reiter', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Einzelaufträge' }));
     expect(sichtbare()).toHaveLength(1);
     expect(flaeche).toContainElement(sichtbare()[0]);
+  });
+});
+
+describe('AuftraegePage am Handy im neuen Rahmen', () => {
+  const FILTER = /^Filter( \(\d+\))?$/;
+  const filter = () => screen.getByRole('button', { name: FILTER });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(390);
+    listeAuftraege.mockResolvedValue([auftrag()]);
+  });
+
+  it('zeigt die Reiter und die Suche, alles Einschränkende hinter einer Taste „Filter“', async () => {
+    renderPage(undefined, { isHandyRahmen: true });
+    await screen.findByRole('list', { name: /Aufträge$/ });
+    // Die Fachzeile steht am Handy nur noch in der Beschreibung der Reiter.
+    const reiter = screen.getByRole('tablist', { name: 'Aufträge und Befehle' });
+    expect(reiter).toHaveAccessibleDescription(/^Eine Aufgabe an eine Stelle/);
+    expect(document.querySelector('[data-lfh="reiter-fachzeile"]')).not.toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Aufträge durchsuchen' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: FILTER })).toHaveLength(1);
+    expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await userEvent.click(filter());
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeInTheDocument();
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  });
+
+  it('nennt das Gesetzte einmal als Text und hebt es einzeln und zusammen auf', async () => {
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig&richtung=intern&q=Deich', {
+      isHandyRahmen: true,
+    });
+    const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+    expect(filter()).toHaveAccessibleName('Filter (2)');
+    expect(document.querySelector('[data-lfh="filterhinweis"]')).toBeNull();
+    await userEvent.click(
+      within(gesetzt).getByRole('button', { name: 'Richtung: Intern aufheben' }),
+    );
+    expect(within(gesetzt).getByText('Nur überfällig')).toBeInTheDocument();
+    await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Aufträge durchsuchen' })).toHaveValue('');
+  });
+
+  it('zählt „Abgeschlossen“, aber nicht den Verlauf, der nichts verbirgt', async () => {
+    renderPage('/einsaetze/1/auftraege?sicht=abgeschlossen', { isHandyRahmen: true });
+    await screen.findByText('Ansicht: Abgeschlossen');
+    expect(filter()).toHaveAccessibleName('Filter (1)');
+    await userEvent.click(filter());
+    await userEvent.click(screen.getByRole('radio', { name: 'Verlauf' }));
+    expect(screen.getByText('Ansicht: Verlauf')).toBeInTheDocument();
+    expect(filter()).toHaveAccessibleName('Filter');
   });
 });

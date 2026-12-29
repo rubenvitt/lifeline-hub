@@ -32,10 +32,17 @@
   min-width: 0;
 }
 
-/* Umschalter brauchen die Breite, eine Taste nur ihr Wort. */
+/* Umschalter brauchen die Breite, eine Taste nur ihr Wort. Ein Auswahlfeld steht auch in der Hülle seiner
+   Seite zu zweit. */
 .lfh-filterbereich__wahlen > :not(.ant-select, .ant-btn) {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+.lfh-filterbereich__wahlen > :has(> .ant-select) {
+  grid-column: auto;
+  min-width: 0 !important;
+  max-width: none !important;
 }
 
 .lfh-filterbereich__wahlen > .ant-btn {
@@ -65,4 +72,23 @@
 /* Eine Texttaste beginnt in ihrer Zeile dort, wo der Text der Wahlen beginnt. */
 .lfh-filterbereich__gesetzt > button {
   padding-inline: 0;
+}
+
+/* „Alle aufheben“ bleibt am rechten Rand stehen, die Wahlen rollen darunter durch. */
+.lfh-filterbereich__gesetzt--einzeilig {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.lfh-filterbereich__gesetzt--einzeilig > * {
+  flex: none;
+  max-width: none;
+}
+
+.lfh-filterbereich__gesetzt--einzeilig > button {
+  position: sticky;
+  inset-inline-end: 0;
+  padding-inline-start: var(--lfh-luft-2);
+  background: var(--lfh-kopf);
 }
