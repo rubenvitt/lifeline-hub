@@ -599,6 +599,22 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`useBestaetigungsRiegel`).
 - **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
   ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.
+- **Kein Balken, keine Großbuchstaben** (Regel 10 der Spec): Im neuen Rahmen trägt nichts eine farbige
+  Kante an nur einer senkrechten Seite und kein Etikett Großbuchstaben oder Sperrung, auch nicht auf
+  alten Seiten, in Dialogen und in Blättern. Groß bleibt nur das Kennzeichen ÜBUNG. Erlaubt sind eine
+  neutrale Trennlinie von 1 px, ein Ring ringsum, die Linien von Organigramm und Zeitlinie und
+  Diagrammbalken.
+  - **Eine Quelle:** `theme/randkante.ts`. Jeder Helfer schreibt den bisherigen Wert als Rückfall einer
+    CSS-Variablen; `Rahmen.tsx` setzt `data-lfh-rahmen="neu"` an `<html>`, erst damit gelten die Werte
+    in `theme/sprache.css`. Der alte Rahmen, Druck und Gerätehülle bleiben, wie sie sind; Großbild und
+    Druckansicht nehmen die Werte mit `BISHERIG` zurück. Regeln in `frontend/AGENTS.md` und
+    `etb/AGENTS.md`, die eine Kante verlangen, gelten für den alten Rahmen.
+  - **Was die Kante sagte, steht als Zeichen und Wort da:** `Status` oder `stattKante` vor dem Wort,
+    Alarm ▲, Achtung ◆ (im alten Rahmen ▮). Alarm steht dazu auf seiner getönten Fläche (`alarmGrund`),
+    Achtung nur, wo sie schon eine hat. Gewähltes trägt Auswahlfläche oder Ring. Scheitert das
+    Schreiben an einer Zeile, nennt `components/KantenWort.tsx` es dort.
+  - **Wächter:** `theme/randkante.guard.test.ts` (Quelltext, Ausnahmen mit Grund) und
+    `e2e/lebenslinie-ohne-balken.spec.ts` (berechnete Stile auf jeder Seite, Handy und Rechner).
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.

@@ -1722,7 +1722,8 @@ und `pages/personen/`.
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
-- **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (`alarm` vor dem Eingang in `linieStark`,
+- **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (im neuen Einsatzrahmen keiner:
+  `src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“;`alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec
   `statusrollen`). „unbearbeitet" sitzt am `StatusDeskriptor`, keine
   fünfte `KommPhase`. **Eine fällige Erinnerung ist ein Wecker, keine Frist** (LLH-1911): sie

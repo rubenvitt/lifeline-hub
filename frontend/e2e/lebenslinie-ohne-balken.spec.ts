@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+import { ohneDevtoolsKnopf } from './fokus-kern';
+import { saeLage, SEITEN, seitenPfad, seiteSteht, type Lage } from './handy-seiten-kern';
+import { findeRandbefunde } from './randkanten-kern';
+import { anmeldenAls } from './rollen-kern';
+
+/**
+ * Kein farbiger Balken am senkrechten Rand und kein Etikett in Großbuchstaben im neuen
+ * Einsatzrahmen (`src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“). Den Quelltext
+ * hält `src/theme/randkante.guard.test.ts`; hier zählt der berechnete Stil je Seite, am Handy und am
+ * Rechner, dazu Flächen, die nicht unter dem Rahmen im Baum stehen.
+ */
+
+test.describe.configure({ mode: 'parallel' });
+
+let lage: Lage;
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  lage = await saeLage(page);
+  const sende = async (pfad: string, data: unknown) => {
+    const antwort = await page.request.post(`/api/incidents/${lage.einsatzId}/${pfad}`, { data });
+    expect(antwort.ok(), `${pfad}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
+    return ((await antwort.json()) as { id: number }).id;
+  };
+  // Was drängt, trug bisher einen Balken: volle Stelle, Unterdeckung, überfällige Schicht.
+  const stelle = await sende('care/positions', {
+    bezeichnung: 'Gesamtschule',
+    art: 'notunterkunft',
+    kapazitaet_personen: 10,
+  });
+  const stunde = 3_600_000;
+  const zeit = (versatz: number) =>
+    new Date(Date.now() + versatz).toISOString().slice(0, 19).replace('T', ' ');
+  await sende(`care/positions/${stelle}/occupancies`, { belegt: 12, zeitpunkt_at: zeit(-stunde) });
+  await sende('catering/time-slots', {
+    bezeichnung: 'Mittag Deich',
+    von_at: new Date(Date.now() - stunde).toISOString(),
+    bis_at: new Date(Date.now() + stunde).toISOString(),
+    bedarf_kraefte: 30,
+    bedarf_betreute: 10,
+    sonderkost: {},
+  });
+  await sende('reminders', {
+    titel: 'Lagemeldung an die Leitstelle',
+    faellig_at: zeit(-stunde).slice(0, 16),
+  });
+  await page.close();
+});
+
+const BREITEN = [
+  { name: 'Handy', width: 390, height: 844 },
+  { name: 'Rechner', width: 1440, height: 900 },
+] as const;
+
+for (const { name, width, height } of BREITEN) {
+  test.describe(`${name}, ${width} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const seite of SEITEN) {
+      test(`${seite.name}: kein Balken, keine Großbuchstaben`, async ({ page }) => {
+        await ohneDevtoolsKnopf(page);
+        const { benutzername, passwort } = lage.konten.neu;
+        await anmeldenAls(page, benutzername, passwort, { startseite: false });
+        await page.goto(seitenPfad(seite, lage));
+        await seiteSteht(page, seite, 'neu');
+        expect(await findeRandbefunde(page)).toEqual([]);
+      });
+    }
+
+    test('Sprungpalette: auch über dem Rahmen', async ({ page }) => {
+      await ohneDevtoolsKnopf(page);
+      const { benutzername, passwort } = lage.konten.neu;
+      await anmeldenAls(page, benutzername, passwort, { startseite: false });
+      const seite = SEITEN[0]!;
+      await page.goto(seitenPfad(seite, lage));
+      await seiteSteht(page, seite, 'neu');
+      await page.keyboard.press('Control+k');
+      const palette = page.getByRole('dialog');
+      await palette.getByRole('combobox').fill('Verpflegung');
+      await expect(palette.getByRole('option', { selected: true })).toBeVisible();
+      expect(await findeRandbefunde(page)).toEqual([]);
+    });
+  });
+}
+
+test('Im bisherigen Rahmen stehen beide weiter, und die Messung sieht sie', async ({ page }) => {
+  await ohneDevtoolsKnopf(page);
+  const { benutzername, passwort } = lage.konten.bisherig;
+  await anmeldenAls(page, benutzername, passwort, { startseite: false });
+  const meldungen = SEITEN.find((s) => s.name === 'Meldungen')!;
+  await page.goto(seitenPfad(meldungen, lage));
+  await seiteSteht(page, meldungen, 'bisherig');
+  const arten = new Set((await findeRandbefunde(page)).map((b) => b.art));
+  expect([...arten]).toEqual(expect.arrayContaining(['rand', 'versal', 'sperrung']));
+});
