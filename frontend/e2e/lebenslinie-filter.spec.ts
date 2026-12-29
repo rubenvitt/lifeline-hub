@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import {
   saeLage,
@@ -60,7 +60,12 @@ const measure = (page: Page, soll: number) =>
   page.evaluate(
     ({ min, rand }) => {
       const leiste = document.querySelector('.lfh-filterbereich')!;
-      const ziele = [...leiste.querySelectorAll('button, input[type="search"], .ant-select')];
+      // Ein Feld mit Rahmen misst sich am Rahmen; sein Leeren-Zeichen ist Zusatz, ohne Text unsichtbar.
+      const ziele = [
+        ...leiste.querySelectorAll(
+          'button:not(.ant-input-clear-icon), input[type="search"], .ant-select, .ant-input-affix-wrapper',
+        ),
+      ].filter((e) => !(e.matches('input') && e.closest('.ant-input-affix-wrapper')));
       return {
         zahl: ziele.length,
         zuKlein: ziele
@@ -150,4 +155,88 @@ test('ein gesetzter Filter steht nach Weg und Zurück zugeklappt als Text da und
   await page.getByRole('button', { name: 'Verortet: nicht verortet aufheben' }).click();
   await expect(gesetzt(page)).toHaveCount(0);
   await expect(filter(page)).toHaveText('Filter');
+});
+
+/**
+ * Seiten, die ihre Leiste selbst bauen oder eine Statusleiste mitbringen: je eine
+ * Einschränkung in der Adresse, ihr Text am Handy.
+ */
+const EIGENE = [
+  { name: 'Lagemeldungen', wahl: 'herkunft=uebernommen', text: 'Herkunft: Übernommen' },
+  { name: 'Aufträge', wahl: 'richtung=intern', text: 'Richtung: Intern' },
+  { name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true },
+  { name: 'Einsatztagebuch', wahl: 'typ=meldung', text: 'Typ: Meldung' },
+];
+const textsuche = (page: Page) =>
+  page.locator('main .lfh-filterbereich').locator('input[type="text"], input[type="search"]');
+
+for (const { width, height, dichte, soll } of SCHIRME)
+  test(`eigene Leisten: eine Zeile aus Suche und „Filter“, Gesetztes als Text: ${width}×${height}, ${dichte}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    for (const { name, wahl, text, zaehltNicht } of EIGENE)
+      await test.step(name, async () => {
+        const s = seite(name);
+        await ladeInDichte(page, `${seitenPfad(s, lage)}?${wahl}`, dichte);
+        await expect(filter(page)).toHaveText(zaehltNicht ? 'Filter' : 'Filter (1)');
+        await expect(textsuche(page)).toHaveCount(1);
+        await expect(gesetzt(page)).toContainText(text);
+        await expect(page.locator('[data-lfh="filterhinweis"]')).toHaveCount(0);
+        const kasten = async (ziel: Locator) => (await ziel.boundingBox())!;
+        const [feld, taste] = [await kasten(textsuche(page)), await kasten(filter(page))];
+        const mitte = (k: { y: number; height: number }) => k.y + k.height / 2;
+        expect(Math.abs(mitte(feld) - mitte(taste)), `${name}: eine Zeile`).toBeLessThan(2);
+        expect
+          .soft(await measure(page, soll), `${name} zu`)
+          .toMatchObject({ zuKlein: [], ueber: 0 });
+        await filter(page).click();
+        await expect(filter(page)).toHaveAttribute('aria-expanded', 'true');
+        expect
+          .soft(await measure(page, soll), `${name} offen`)
+          .toMatchObject({ zuKlein: [], ueber: 0 });
+        await page.getByRole('button', { name: `${text} aufheben` }).click();
+        await expect(gesetzt(page)).toHaveCount(0);
+        await expect(filter(page)).toHaveText('Filter');
+        await expect(filter(page)).toBeFocused();
+      });
+  });
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 800],
+])
+  test(`der erste Eintrag steht am Handy bei höchstens 300 px: ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Lagemeldungen', 'Aufträge', 'Schäden', 'Tiere']) {
+      const s = seite(name);
+      await ladeInDichte(page, seitenPfad(s, lage), 'komfortabel');
+      await seiteSteht(page, s, 'neu');
+      const eintrag = page.locator('main li').filter({ hasText: s.anker }).first();
+      const oben = (await eintrag.boundingBox())!.y;
+      expect.soft(oben, name).toBeLessThanOrEqual(300);
+    }
+  });
+
+test('ein anderer Status baut die Liste neu auf: „Filter“ bleibt offen, der Fokus auf der Wahl', async ({
+  page,
+}) => {
+  const schaeden = seite('Schäden');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ladeInDichte(page, seitenPfad(schaeden, lage), 'komfortabel');
+  await seiteSteht(page, schaeden, 'neu');
+  await filter(page).click();
+  await page.getByRole('radio', { name: 'Abgeschlossen' }).click();
+  await expect(gesetzt(page)).toContainText('Status: Abgeschlossen');
+  await expect(filter(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('radio', { name: 'Abgeschlossen' })).toBeFocused();
+  // Drehen: Quer steht eine Tabelle, die Wahl bleibt samt Text.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(gesetzt(page)).toContainText('Status: Abgeschlossen');
+  await expect(filter(page)).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', { name: 'Status: Abgeschlossen aufheben' }).click();
+  await expect(gesetzt(page)).toHaveCount(0);
 });

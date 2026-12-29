@@ -87,9 +87,9 @@ interface FilterBereichProps {
 
 **Interfaces:** Consumes `FilterBereich`.
 
-- [ ] **Step 1:** Je Seite ein Test: am Handy genau eine Taste „Filter“, die Suche sichtbar, ein gesetzter Filter als Text aufhebbar.
-- [ ] **Step 2:** Umstellen. Ein Umschalter, der die Fläche wechselt (Aufträge/Befehle, Reiter), ist kein Filter und bleibt. „Alle als gesehen markieren“ bleibt ein Griff: Sie steht am Handy in der Zeile von Anzahl und Stand (`aktionen`), nicht unter `weitere`.
-- [ ] **Step 3:** Lauf grün, Commit.
+- [x] **Step 1:** Je Seite ein Test: am Handy genau eine Taste „Filter“, die Suche sichtbar, ein gesetzter Filter als Text aufhebbar.
+- [x] **Step 2:** Umstellen. Ein Umschalter, der die Fläche wechselt (Aufträge/Befehle, Reiter), ist kein Filter und bleibt. „Alle als gesehen markieren“ bleibt ein Griff: Sie steht am Handy in der Zeile von Anzahl und Stand (`aktionen`), nicht unter `weitere`.
+- [x] **Step 3:** Lauf grün, Commit.
 
 ### Task 6: Zahlen in einer Zeile
 
