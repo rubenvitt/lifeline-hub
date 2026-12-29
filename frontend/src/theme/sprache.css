@@ -47,8 +47,8 @@
 .lfh-etikett {
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-schwach);
   white-space: nowrap;
 }
@@ -200,6 +200,10 @@
    Fokus liegen auf ihm, damit die Tönung die Trefffläche zeigt und nicht den stillen Rand. */
 .lfh-kennzahl {
   background: var(--lfh-flaeche);
+}
+/* Im neuen Einsatzrahmen drängt ein Alarm mit Fläche und Zeichen statt mit der Kante. */
+.lfh-kennzahl[data-drang='alarm'] {
+  background: var(--lfh-alarm-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl__ziel {
   cursor: pointer;
@@ -557,8 +561,8 @@
   /* Die Sperrung der Augenbraue (.08em seit LLH-2044). Vorher stand hier eine eigene .12em,
      „enger als die Augenbraue“ (.14em); seit dem Schriftboden war sie breiter als die Skala, und
      „AKTIONEN“ brach in der Menüspalte um (LLH-2083, `e2e/aktionen-kopf.spec.ts`). */
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   border-bottom-color: var(--lfh-linie);
 }
 /* Stehende Kopfzeile (LLH-1788): rc-table legt den Kopf in eine EIGENE Tabelle, deren colgroup
@@ -653,13 +657,13 @@
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-start-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-start-shadow-show .ant-table-container::before {
   box-shadow:
-    inset 2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-links, inset 2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset 10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-end-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow:
-    inset -2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-rechts, inset -2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset -10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 
@@ -683,7 +687,8 @@
 
 /* Formzeichen eines Zustands (LLH-1779, Spec `status-darstellung`): als erzeugter Inhalt, damit
    es weder im Text (Kopieren, Vorlesen) noch im zugänglichen Namen steht; `/ ""` ist der leere
-   Alternativtext. `data-form` setzen `Status`, `StatusKnopf` und `StatusBlock`. */
+   Alternativtext. `data-form` setzen `Status`, `StatusKnopf` und `StatusBlock`. Achtung ist im
+   neuen Einsatzrahmen eine Raute (unten): Der stehende Balken wäre dort der einzige. */
 .lfh-form[data-form]::before {
   margin-inline-end: var(--lfh-luft-0);
 }
@@ -691,8 +696,75 @@
   content: '▲' / '';
 }
 .lfh-form[data-form='balken']::before {
-  content: '▮' / '';
+  content: var(--lfh-zeichen-achtung, '▮' / '');
 }
 .lfh-form[data-form='kreis']::before {
   content: '●' / '';
+}
+
+/* ══ Kein Balken, keine Großbuchstaben (Regel: `lebenslinie/AGENTS.md`) ═════
+   Die Schalter zu `theme/randkante.ts`. Der neue Einsatzrahmen setzt `data-lfh-rahmen="neu"` an
+   `<html>`; ohne das Attribut ist keine der Variablen gesetzt, und überall gilt der Rückfallwert,
+   also die bisherige Darstellung. Nur am Bildschirm: Papier bleibt, wie es ist. */
+@media screen {
+  :root[data-lfh-rahmen='neu'] {
+    --lfh-randkante: 0 solid transparent;
+    --lfh-randkante-zitat: 1px solid var(--lfh-linie-stark);
+    --lfh-kartenkante: 1px solid var(--lfh-linie);
+    --lfh-innenkante: 0 0 0 0 transparent;
+    --lfh-kanteneinzug: 0px;
+    --lfh-kantenbreite: 1px;
+    --lfh-strich-breite: 1px;
+    --lfh-strich-farbe: var(--lfh-linie);
+    --lfh-schnittkante-links: inset 1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-schnittkante-rechts: inset -1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-versal: none;
+    --lfh-sperrung: normal;
+    --lfh-zeichen-achtung: '◆' / '';
+    --lfh-statt-alarm: '▲' / '';
+    --lfh-statt-achtung: '◆' / '';
+    --lfh-alarm-grund: var(--lfh-alarm-flaeche);
+    --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
+    --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
+    --lfh-nur-bisherig: none;
+  }
+  /* Großbild und Druckansicht stehen im neuen Rahmen und sehen aus wie bisher. */
+  :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
+    --lfh-randkante: initial;
+    --lfh-randkante-zitat: initial;
+    --lfh-kartenkante: initial;
+    --lfh-innenkante: initial;
+    --lfh-kanteneinzug: initial;
+    --lfh-kantenbreite: initial;
+    --lfh-strich-breite: initial;
+    --lfh-strich-farbe: initial;
+    --lfh-schnittkante-links: initial;
+    --lfh-schnittkante-rechts: initial;
+    --lfh-versal: initial;
+    --lfh-sperrung: initial;
+    --lfh-zeichen-achtung: initial;
+    --lfh-statt-alarm: initial;
+    --lfh-statt-achtung: initial;
+    --lfh-alarm-grund: initial;
+    --lfh-wahl-grund: initial;
+    --lfh-wahlkante: initial;
+    --lfh-nur-bisherig: initial;
+  }
+}
+/* Das Zeichen, wo vorher nur die Kante stand (`stattKante`). Ohne Schalter entsteht kein Kasten. */
+[data-statt-kante]::before {
+  margin-inline-end: 0.35em;
+  font-weight: 400;
+}
+[data-statt-kante='alarm']::before {
+  content: var(--lfh-statt-alarm, none);
+}
+[data-statt-kante='achtung']::before {
+  content: var(--lfh-statt-achtung, none);
+}
+/* Vor einer großen Zahl kleiner und mittig, sonst zöge es sie aus der Zelle; nie unter 11 px. */
+[data-lfh='kennzahl-wert'][data-statt-kante]::before,
+[data-lfh='frage-zahl'][data-statt-kante]::before {
+  font-size: max(0.6em, 11px);
+  vertical-align: 0.1em;
 }

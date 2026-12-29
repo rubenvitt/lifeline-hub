@@ -1,5 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
@@ -27,6 +35,7 @@ import IosPushHubBand from '../../instanz/IosPushHubBand';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import HelferAlarmDialog from '../../pages/einstellungen/HelferAlarmDialog';
 import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
+import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
@@ -96,6 +105,7 @@ function SeitenRahmen({
  * (`lebenslinie/AGENTS.md`). Dasselbe gilt für die alten Bänder.
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
+  useOhneBalken();
   const isNeu = isNeueSeite(useLocation());
   const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
@@ -105,6 +115,18 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
       </EntwurfsDateienContext>
     </SeiteProvider>
   );
+}
+
+/**
+ * Schaltet am Dokument Randkanten und Großbuchstaben ab (`theme/randkante.ts`), auch für Dialoge und
+ * Blätter außerhalb des Rahmens. Vor jedem Layout-Effekt, damit nichts darunter noch mit Kante misst.
+ */
+function useOhneBalken() {
+  useInsertionEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute(RAHMEN_ATTRIBUT, 'neu');
+    return () => html.removeAttribute(RAHMEN_ATTRIBUT);
+  }, []);
 }
 
 /** Der klebende Kopf: unter dem Übungsband, und seine Höhe zählt für alles, was darunter klebt. */

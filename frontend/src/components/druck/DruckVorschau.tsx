@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { DruckKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { SCHREIBWEISEN, schreibweiseParam, type Schreibweise } from '../../anzeige/schreibweise';
 import { useAdressWert } from '../../routing/useAdressWert';
+import { BISHERIG } from '../../theme/randkante';
 
 interface DruckVorschauWahl {
   wahl: Schreibweise;
@@ -26,7 +27,12 @@ export default function DruckVorschau({ children }: { children: ReactNode }) {
   const wert = useMemo(() => ({ wahl, setzeWahl }), [wahl, setzeWahl]);
   return (
     <DruckVorschauKontext.Provider value={wert}>
-      <DruckKonventionen zeitdarstellung={schreibweiseParam(wahl)}>{children}</DruckKonventionen>
+      <DruckKonventionen zeitdarstellung={schreibweiseParam(wahl)}>
+        {/* Auch im neuen Einsatzrahmen zeigt die Druckansicht, was aufs Papier kommt. */}
+        <div {...BISHERIG} style={{ display: 'contents' }}>
+          {children}
+        </div>
+      </DruckKonventionen>
     </DruckVorschauKontext.Provider>
   );
 }

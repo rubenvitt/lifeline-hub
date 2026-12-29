@@ -20,6 +20,7 @@ import { useRollen } from '../instrument/rollenwerte';
 import { statusFlaeche } from '../instrument/statusFlaeche';
 import { GROSS_BEZUG, grossMass } from './grossMass';
 import { useBildschirmWach } from './useBildschirmWach';
+import { BISHERIG } from '../../theme/randkante';
 
 /**
  * Ebene der Fläche ohne Vollbild: über jedem klebenden Rahmen (`RAHMEN_EBENE` 100, Alarmzone
@@ -181,6 +182,7 @@ export default function GrossbildFlaeche({
       aria-modal="true"
       aria-label={titel}
       data-lfh="grossbild"
+      {...BISHERIG}
       style={{
         position: 'fixed',
         inset: 0,

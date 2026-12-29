@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinsatzAnzeige } from '../../api/types';
@@ -17,6 +18,7 @@ import { server } from '../../test/server';
 import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
 import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
+import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import Rahmen from './Rahmen';
 import { useSeite } from './SeiteContext';
@@ -188,6 +190,41 @@ describe('Kopf', () => {
     expect(rest).toEqual([]);
     expect(quittung).toContainElement(screen.getByRole('status', { name: 'Quittung' }));
     expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).toBe('0px');
+  });
+});
+
+describe('Kein Balken, keine Großbuchstaben', () => {
+  const satz = () => document.documentElement.getAttribute(RAHMEN_ATTRIBUT);
+
+  it('steht am Dokument, solange der Rahmen steht, damit auch Dialoge es sehen', async () => {
+    expect(satz()).toBeNull();
+    const { unmount } = await renderRahmen();
+    expect(satz()).toBe('neu');
+    unmount();
+    expect(satz()).toBeNull();
+  });
+
+  it('bleibt beim Wechsel des Einsatzes, der den Rahmen neu aufbaut', () => {
+    function Wechsel() {
+      const [id, setId] = useState(7);
+      return (
+        <>
+          <button onClick={() => setId(8)}>wechseln</button>
+          <Rahmen key={id} einsatzId={id} />
+        </>
+      );
+    }
+    renderMitProviders(
+      <ThemeModeProvider>
+        <CommandPaletteProvider>
+          <Wechsel />
+        </CommandPaletteProvider>
+      </ThemeModeProvider>,
+      { route: '/einsaetze/7/etb' },
+    );
+    expect(satz()).toBe('neu');
+    fireEvent.click(screen.getByRole('button', { name: 'wechseln' }));
+    expect(satz()).toBe('neu');
   });
 });
 
