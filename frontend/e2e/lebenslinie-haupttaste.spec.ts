@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  inTeilen,
   saeLage,
   SEITEN,
   seiteSteht,
@@ -99,89 +100,108 @@ for (const { width, height, dichte } of SCHIRME)
       });
   });
 
-for (const { width, height } of SCHIRME.slice(0, 2))
-  test(`steht auf jeder Seite ohne Zeichen und in einer Zeile: ${width}×${height}`, async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize({ width, height });
-    const gemessen: string[] = [];
-    for (const s of SEITEN)
+/** Seiten ohne Haupttaste. Auf allen anderen muss sie stehen, damit der Rundgang nicht leer misst. */
+const OHNE_TASTE = [
+  'Überblick',
+  'Einsatztagebuch',
+  'Einsatzdaten',
+  'Kräfte',
+  'Lagebild',
+  'Lagekarte',
+  'Gefahren',
+  'Wetter und Pegel',
+  'Chat',
+  'Fernmeldewesen',
+  'Informationstelefon',
+  'Einstellungen',
+  'Aufnahme',
+  'Einheit',
+  'Betroffener',
+];
+
+for (const { teil, titel } of inTeilen(SEITEN.filter((s) => !OHNE_TASTE.includes(s.name))))
+  test(`steht auf jeder Seite ohne Zeichen und in einer Zeile: ${titel}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    for (const s of teil)
       await test.step(s.name, async () => {
+        await page.setViewportSize({ width: 390, height: 844 });
         await ladeInDichte(page, seitenPfad(s, lage), 'komfortabel');
         await seiteSteht(page, s, 'neu');
         const taste = platz(page).locator('button').first();
-        if ((await taste.count()) === 0) return;
-        const { text, zeilen, zeichen } = await taste.evaluate((e) => {
-          const texte = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
-          const bereich = document.createRange();
-          bereich.selectNode(texte.nextNode()!);
-          return {
-            text: e.textContent,
-            zeilen: new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size,
-            zeichen: [...e.querySelectorAll('svg')].filter((x) => x.checkVisibility()).length,
-          };
-        });
-        gemessen.push(text!);
-        // 230 px Text neben „Eintragen“ gehen bei 360 nicht.
-        const passtNicht = width === 360 && text === 'Lagebesprechung abschließen';
-        expect
-          .soft({ text, zeilen, zeichen })
-          .toEqual({ text, zeilen: passtNicht ? 2 : 1, zeichen: 0 });
+        await expect(taste).toBeVisible();
+        for (const { width, height } of SCHIRME.slice(0, 2)) {
+          await page.setViewportSize({ width, height });
+          await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+          const { text, zeilen, zeichen } = await taste.evaluate((e) => {
+            const texte = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+            const bereich = document.createRange();
+            bereich.selectNode(texte.nextNode()!);
+            return {
+              text: e.textContent,
+              zeilen: new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size,
+              zeichen: [...e.querySelectorAll('svg')].filter((x) => x.checkVisibility()).length,
+            };
+          });
+          // 230 px Text neben „Eintragen“ gehen bei 360 nicht.
+          const passtNicht = width === 360 && text === 'Lagebesprechung abschließen';
+          expect
+            .soft({ width, text, zeilen, zeichen })
+            .toEqual({ width, text, zeilen: passtNicht ? 2 : 1, zeichen: 0 });
+        }
       });
-    expect(gemessen.length, gemessen.join(', ')).toBeGreaterThan(20);
   });
 
-test('am schmalsten Handy mit Handschuh liegt keine Taste über der nächsten, und kein Wort zerfällt', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize({ width: 360, height: 800 });
-  for (const s of SEITEN)
-    await test.step(s.name, async () => {
-      await ladeInDichte(page, seitenPfad(s, lage), 'handschuh');
-      await seiteSteht(page, s, 'neu');
-      const befunde = await page.evaluate(() => {
-        const tasten = [
-          ...document.querySelectorAll<HTMLElement>(
-            '.ll-ort :is(button, a), .ll-rahmen-unten :is(button, a)',
-          ),
-        ].filter((e) => e.checkVisibility({ visibilityProperty: true }));
-        const name = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim();
-        const r = tasten.map((e) => e.getBoundingClientRect());
-        const gefunden: string[] = [];
-        tasten.forEach((a, i) => {
-          tasten.slice(i + 1).forEach((b, j) => {
-            const [x, y] = [r[i], r[i + 1 + j]];
-            const breit = Math.min(x.right, y.right) - Math.max(x.left, y.left);
-            const hoch = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-            if (breit > 1 && hoch > 1)
-              gefunden.push(`${name(a)} über ${name(b)} (${Math.round(breit)} px)`);
+for (const { teil, titel } of inTeilen(SEITEN))
+  test(`am schmalsten Handy mit Handschuh liegt keine Taste über der nächsten, und kein Wort zerfällt: ${titel}`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const s of teil)
+      await test.step(s.name, async () => {
+        await ladeInDichte(page, seitenPfad(s, lage), 'handschuh');
+        await seiteSteht(page, s, 'neu');
+        const befunde = await page.evaluate(() => {
+          const tasten = [
+            ...document.querySelectorAll<HTMLElement>(
+              '.ll-ort :is(button, a), .ll-rahmen-unten :is(button, a)',
+            ),
+          ].filter((e) => e.checkVisibility({ visibilityProperty: true }));
+          const name = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim();
+          const r = tasten.map((e) => e.getBoundingClientRect());
+          const gefunden: string[] = [];
+          tasten.forEach((a, i) => {
+            tasten.slice(i + 1).forEach((b, j) => {
+              const [x, y] = [r[i], r[i + 1 + j]];
+              const breit = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+              const hoch = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+              if (breit > 1 && hoch > 1)
+                gefunden.push(`${name(a)} über ${name(b)} (${Math.round(breit)} px)`);
+            });
+            // Ein Wort in zwei Zeilen: Der Bereich um das Wort hat dann zwei Höhen.
+            const texte = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+            for (let t = texte.nextNode(); t; t = texte.nextNode())
+              for (const wort of (t.textContent ?? '').matchAll(/[^\s/]+/g)) {
+                const um = document.createRange();
+                um.setStart(t, wort.index);
+                um.setEnd(t, wort.index + wort[0].length);
+                if (new Set([...um.getClientRects()].map((q) => Math.round(q.top))).size > 1)
+                  gefunden.push(`zerfällt: ${wort[0]}`);
+              }
           });
-          // Ein Wort in zwei Zeilen: Der Bereich um das Wort hat dann zwei Höhen.
-          const texte = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
-          for (let t = texte.nextNode(); t; t = texte.nextNode())
-            for (const wort of (t.textContent ?? '').matchAll(/[^\s/]+/g)) {
-              const um = document.createRange();
-              um.setStart(t, wort.index);
-              um.setEnd(t, wort.index + wort[0].length);
-              if (new Set([...um.getClientRects()].map((q) => Math.round(q.top))).size > 1)
-                gefunden.push(`zerfällt: ${wort[0]}`);
-            }
+          // Neben der Haupttaste bleibt der Abstand der Hand (`--ll-a`, 16 px).
+          const haupt = [...document.querySelectorAll('.ll-rahmen-haupt button')].pop();
+          const eintragen = document.querySelector('[data-ll-oeffnet="eintragen"]');
+          if (haupt && eintragen) {
+            const luecke =
+              eintragen.getBoundingClientRect().left - haupt.getBoundingClientRect().right;
+            if (luecke < 15) gefunden.push(`${Math.round(luecke)} px neben ${name(haupt)}`);
+          }
+          return gefunden;
         });
-        // Neben der Haupttaste bleibt der Abstand der Hand (`--ll-a`, 16 px).
-        const haupt = [...document.querySelectorAll('.ll-rahmen-haupt button')].pop();
-        const eintragen = document.querySelector('[data-ll-oeffnet="eintragen"]');
-        if (haupt && eintragen) {
-          const luecke =
-            eintragen.getBoundingClientRect().left - haupt.getBoundingClientRect().right;
-          if (luecke < 15) gefunden.push(`${Math.round(luecke)} px neben ${name(haupt)}`);
-        }
-        return gefunden;
+        expect.soft(befunde, s.name).toEqual([]);
       });
-      expect.soft(befunde, s.name).toEqual([]);
-    });
-});
+  });
 
 test('mit Handschuh hochkant stehen Haupttaste, „Eintragen“ und „Bereiche“ in einer Reihe', async ({
   page,

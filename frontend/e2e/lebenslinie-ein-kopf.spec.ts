@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { beobachteShifts, bericht, ruheShifts } from './cls-kern';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import {
+  inTeilen,
   saeLage,
   SEITEN,
   seiteSteht,
@@ -98,32 +99,33 @@ const measureKopf = (page: Page) =>
   });
 
 for (const { width, height, dichte } of SCHIRME)
-  test(`der Kopf ist höchstens eine Zeile, keine Taste ist angeschnitten: ${width}×${height}, ${dichte}`, async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize({ width, height });
-    for (const s of SEITEN.filter((x) => !OHNE_KOPF.includes(x.name)))
-      await test.step(s.name, async () => {
-        await ladeInDichte(page, seitenPfad(s, lage), dichte);
-        await seiteSteht(page, s, 'neu');
-        const m = await measureKopf(page);
-        const sagt = `${s.name}: ${JSON.stringify(m)}`;
-        expect.soft(m.h1, sagt).toBe(1);
-        expect.soft(m.angeschnitten, sagt).toEqual([]);
-        // Eine Reihe: Alle Mitten liegen aufeinander, bis auf die Rundung.
-        if (m.mitten.length > 0)
-          expect.soft(Math.max(...m.mitten) - Math.min(...m.mitten), sagt).toBeLessThanOrEqual(2);
-        if (MIT_META.includes(s.name)) expect.soft(m.metaSteht, sagt).toBe(true);
-        expect.soft(m.isNameSichtbar, sagt).toBe(isAkte(s));
-        if (isAkte(s)) expect.soft(m.h1Zeilen, sagt).toBe(1);
-        else {
-          expect.soft(m.ortspfad, sagt).toBe(0);
-          // Rand oben und unten, Haarlinie und der Rahmen einer Segmentleiste.
-          expect.soft(m.kopfHoehe, sagt).toBeLessThanOrEqual(dichte === 'handschuh' ? 107 : 67);
-        }
-      });
-  });
+  for (const { teil, titel } of inTeilen(SEITEN.filter((x) => !OHNE_KOPF.includes(x.name))))
+    test(`der Kopf ist höchstens eine Zeile, keine Taste ist angeschnitten: ${width}×${height}, ${dichte}, ${titel}`, async ({
+      page,
+    }) => {
+      test.setTimeout(150_000);
+      await page.setViewportSize({ width, height });
+      for (const s of teil)
+        await test.step(s.name, async () => {
+          await ladeInDichte(page, seitenPfad(s, lage), dichte);
+          await seiteSteht(page, s, 'neu');
+          const m = await measureKopf(page);
+          const sagt = `${s.name}: ${JSON.stringify(m)}`;
+          expect.soft(m.h1, sagt).toBe(1);
+          expect.soft(m.angeschnitten, sagt).toEqual([]);
+          // Eine Reihe: Alle Mitten liegen aufeinander, bis auf die Rundung.
+          if (m.mitten.length > 0)
+            expect.soft(Math.max(...m.mitten) - Math.min(...m.mitten), sagt).toBeLessThanOrEqual(2);
+          if (MIT_META.includes(s.name)) expect.soft(m.metaSteht, sagt).toBe(true);
+          expect.soft(m.isNameSichtbar, sagt).toBe(isAkte(s));
+          if (isAkte(s)) expect.soft(m.h1Zeilen, sagt).toBe(1);
+          else {
+            expect.soft(m.ortspfad, sagt).toBe(0);
+            // Rand oben und unten, Haarlinie und der Rahmen einer Segmentleiste.
+            expect.soft(m.kopfHoehe, sagt).toBeLessThanOrEqual(dichte === 'handschuh' ? 107 : 67);
+          }
+        });
+    });
 
 /** Seiten mit viel im Kopf; ihre Zahlen kommen erst mit den Listen. */
 const SPAET = ['Fahrzeuge', 'Material', 'Betroffene', 'Schäden', 'Einsatztagebuch'];
