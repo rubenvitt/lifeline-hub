@@ -1,3 +1,102 @@
+## [1.0.0-beta.3](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-beta.2...v1.0.0-beta.3) (2026-12-30)
+
+### Wichtige Änderungen
+
+- **Hybride Signaturen:** Die Signatur der Instanz, der Maschinenzugang der öffentlichen Schnittstelle und das Kartenmanifest verwenden jetzt Ed25519 zusammen mit ML-DSA-65.
+  - Der Hub vertraut beim Kartenmanifest nur noch der neuen hybriden Hülle. Ältere Manifeste werden nicht mehr akzeptiert.
+  - Integrationen, die den Maschinenzugang nutzen, benötigen einen hybriden Schlüssel.
+- **Updater mit SLH-DSA (Minisign 2):** Der Updater der Desktop-Anwendung prüft Updates mit einem neuen Signaturverfahren. Dafür gibt es ein Zwischen-Release.
+- **Neuer Aufrufparameter `--internet false`:** Damit lässt sich der Server für Umgebungen ohne Internetzugang starten.
+- **Neue Einsatzoberfläche:** Sie ist in Übungen je Benutzer über einen Schalter zuschaltbar (siehe unten).
+
+### Neue Einsatzoberfläche („Lebenslinie“)
+
+- Neuer Einsatzrahmen mit Kopf, Bereichen je Gerät, Ortszeile, Alarmzeile, Seitenplatz, Zeitlinie am unteren Rand sowie Schreibzeile mit Quittung.
+- Licht, Handschuh-Betrieb und Helligkeit stellt man unter „Umstände“ ein.
+- Die Oberfläche ist für Handy, Tablet und Handschuhbedienung ausgelegt: große Ziele, feste Abstände, Eingabefelder bleiben über der Tastatur sichtbar.
+- Alarme und Eingänge erscheinen als Blatt im Seitenplatz. Ein Alarm öffnet die zugehörige Akte.
+- Der Rahmen sagt klar, wenn der Stand womöglich veraltet ist, und meldet ohne Live-Verbindung keine falsche „Ruhe“.
+- Vor Schritten, die sich nicht zurücknehmen lassen (z. B. Eintreffen, Rückmeldung), steht ein Hinweis. Ein Zurücknehmen ohne Antwort des Servers gilt als „ungewiss“.
+- Begonnene Eingaben bleiben beim Seitenwechsel oder bei Verbindungsproblemen erhalten.
+
+### Arbeitsplatz und Bildschirme
+
+- Neue **Wand**: ein Fenster mit dem Inhalt des Lagemonitors für den Fernseher.
+- Wand und Nebenfenster lassen sich auf einem anderen Bildschirm öffnen. Man kann auch im jeweils anderen Fenster zeigen und öffnen.
+- Die Desktop-Anwendung merkt sich Fenster und Bildschirme und stellt sie beim Start wieder her.
+- Bei mehreren Fenstern ertönt der Alarm einmal je Arbeitsplatz. Der Ton ruft auch bei gesperrtem oder eingefrorenem Fenster.
+- Die Wand zieht Alarmzeile und Tonvorrang nicht an sich.
+
+### Kräfte und Mittel
+
+- Neue Kräftetafel im neuen Rahmen:
+  - Offene Punkte, Fragen (u. a. „ohne Auftrag“) und Suche.
+  - Rückmeldung und Eintreffen im Seitenplatz.
+  - Einheiten verschieben, Fahrzeugstatus setzen, entlassen und zurücknehmen.
+  - Einheit bilden als Formular neben der Tafel.
+- Neue Akte der Einheit mit Lage, Besatzung und Untereinheiten. Klappen für Angaben, Material, Funk und Telefon, Zeitachse und Weiteres. Besatzung und Fahrzeuge lassen sich dort zuordnen. Eine nicht übernommene Einheit kann man übernehmen oder abweisen.
+- Der Fahrzeugstatus fragt bei einem Wechsel durch andere nach. Auch Umhängen, Besatzung, Zuordnen und Lösen gelten nur gegen den Stand, den man gesehen hat.
+- Die Rücknahme einer Entlassung lässt die Schicht wieder laufen und nennt weggefallene ablösende Einheiten. Sie wiederholt keine bereits ausgelöste Fälligkeit. Der Alarm folgt der Schicht, wenn zwischen „laut Plan“ und eigener Frist gewechselt wird.
+- Die Namen der Besatzung sind nur mit der Freigabe „Personal“ sichtbar.
+- Die Seite „Kräfte“ öffnet auch mit dem Recht an „Einheiten“.
+- Ein zweiter Druck nach verlorener Antwort legt nichts doppelt an.
+- Wartende Kräfte zählen nicht mehr als belegte Plätze.
+- Bei einer Nachforderung ist eine unbekannte Art beim Eintreffen nicht mehr als Material vorgewählt.
+- Lange Tabellen rollen flüssiger.
+
+### Einsatztagebuch
+
+- Beim Erfassen nennt das Tagebuch den Tag der eingetragenen Zeit. Bei einem anderen Jahr fragt es nach.
+- Die Einträge sind je fünf Minuten abrufbar (Zeitlinie).
+- Der Druck zeigt „ÜBUNG“ auf jeder Seite jetzt auch in Firefox und Safari.
+- Einträge von gespielten Stellen sind in der ETB-Zeile als „gespielt“ markiert.
+- Eine begonnene Eingabe landet bei Zurück/Vor im Browser nicht mehr in einem anderen Einsatz.
+
+### Lagekarte
+
+- Rettungshundetrupps sind aus dem Zeichenkatalog setzbar.
+- Die Zeichenwahl verwendet Alltagsnamen und Suchwörter. Der Wortkatalog zeichnet benannte Zeichen aus dem Katalog.
+- Ohne Internet melden Grundkarten, Katalog und Ortssuche das klar.
+
+### Betroffene und Schäden
+
+- Die Kurzeingabe behält nach der ersten erfassten Person den Fokus.
+
+### Meldungen, Lageberichte und Ausgang
+
+- Lageberichte und Befehle erscheinen in Matrix, Mail, Threema und PDF ohne Markdown-Zeichen.
+- Die Überschrift lautet „…: Ausgang unklar“ statt „… nicht angelegt“. „NICHT abgeschickt“ steht nur, wenn das Gerät tatsächlich ohne Netz war.
+- „Alle gelesen“ bzw. „Eingänge gelesen“ entfernt „Aufgenommen in …“ in allen Fenstern.
+- Android: Meldungen kommen bei geschlossener App über einen Dauerdienst.
+
+### Anbindungen und Alarmübernahme
+
+- Neue Anbindung **Postfach (IMAP)** für Alarmdepeschen, mit Profil-Auswahl, Beispielmail und Liste abgewiesener Mails.
+- Neue Anbindung **HiOrg-Server (EFS)** als Quelle für Einsatzvorschläge und Personal.
+- Divera 24/7:
+  - Der Webhook stößt den Abruf sofort an.
+  - Der FMS-Status wird übernommen, und Stammfahrzeuge lassen sich zuordnen.
+  - Der Adapter liefert Alarme.
+- Alarmmeldungen und Veranstaltungen werden zu Einsatzvorschlägen. Von einer Alarmmeldung geht es weiter zu „Helfer alarmieren“. Neuer Benachrichtigungsschalter „Neuer Einsatzvorschlag“.
+- „Ich übernehme das“: Ein nicht erledigter Alarm ruft nach 15 Minuten erneut und bleibt, bis seine Ursache weg ist. Übernahmen einer gelöschten Schicht gehen mit ihr. Im Verbund laufen Alarme nur am Hub, der ELW erfährt die Zahl.
+
+### Trainingsmodus und Übungen
+
+- Übungen haben eine Übungsuhr und Drehbücher der Organisation.
+- Die Regie der Übung arbeitet mit Einlagen, Takt und Regieplan.
+- Gespielte Stellen sind Leitstelle, Unfallhilfsstelle und Einheiten. Die Leitstelle bearbeitet Nachforderungen. Alle beantworten Rückfragen aus ihrem Faktenblatt, und ein Sprachmodell formuliert den Wortlaut.
+- Die Auswertung der Übung gibt es je Einlage, auch zum Drucken.
+- Der Schalter „Neue Oberfläche in Übungen“ gilt je Benutzer und endet mit dem Übungskonto.
+
+### Betrieb und Offline-Fähigkeit
+
+- Bei Serverfehlern oder fehlendem Netz bleiben der vorgehaltene Einsatz, Warnungen, Kontakte und Karte lesbar. Jede Einsatzseite sagt im Kopf, dass der Stand alt ist.
+- Der Live-Strom baut sich nach Schwankungen oder hängendem Aufbau selbstständig neu auf. Nach einer neuen Verbindung fragt jedes Fach einmal nach. Gescheiterte Abrufe laden nach, sobald der Server antwortet.
+- Wetter- und Unwetterwarnungen werden auch in verdeckten Tabs und nach einem verlegten Einsatzort richtig nachgeführt.
+- Die Schwärzung leert protokollierte Ansichten, statt sie neu abzurufen.
+- Sicherheitsupdates für Abhängigkeiten (zbus/zvariant).
+- Anwenderdokumentation erweitert: neue Oberfläche, mehrere Bildschirme, Übungsregie, Übungsauswertung, Divera-Fahrzeugstatus. Der Matrix-Homeserver gehört nicht zum Lieferumfang.
+
 ## [1.0.0-beta.2](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-23)
 
 ### Wichtige Änderungen
