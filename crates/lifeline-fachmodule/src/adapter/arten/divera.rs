@@ -28,7 +28,9 @@ use crate::adapter::repo::Adapter;
 use crate::adapter::ziel::AbrufKontext;
 use crate::adapter::zustand::AdapterFehler;
 use crate::alarmuebernahme::adapter::AlarmUebernahme;
-use crate::alarmuebernahme::divera::zaehlung::{self, Namen, Rueckmeldungen, Verfuegbarkeit};
+use crate::alarmuebernahme::divera::zaehlung::{
+    self, Namen, Personalverfuegbarkeit, Rueckmeldungen,
+};
 use crate::alarmuebernahme::normalform::{wert_bool, wert_text};
 use crate::alarmuebernahme::repo::{rueckmeldungen_setzen_tx, RueckmeldungenGeaendert};
 use crate::alarmuebernahme::{divera, Profil};
@@ -87,7 +89,7 @@ pub struct DiveraStand {
     #[serde(default)]
     pub namen: Namen,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verfuegbarkeit: Option<Verfuegbarkeit>,
+    pub verfuegbarkeit: Option<Personalverfuegbarkeit>,
 }
 
 impl DiveraStand {
@@ -231,7 +233,7 @@ impl DiveraArt {
         &self,
         kontext: &AbrufKontext<'_>,
         accesskey: &str,
-    ) -> Result<(Namen, Option<Verfuegbarkeit>), Fehlschlag> {
+    ) -> Result<(Namen, Option<Personalverfuegbarkeit>), Fehlschlag> {
         let jetzt = chrono::Utc::now().timestamp().to_string();
         // Der Serializer ist nicht `Sync`: fertig bauen, bevor etwas wartet.
         let abfrage = {
@@ -460,7 +462,7 @@ mod tests {
     fn stand_liest_sich_zurueck_und_vertraegt_muell() {
         let stand = DiveraStand {
             namen: Namen::default(),
-            verfuegbarkeit: Some(Verfuegbarkeit {
+            verfuegbarkeit: Some(Personalverfuegbarkeit {
                 status: vec![zaehlung::Zahl {
                     name: "Verfügbar".into(),
                     anzahl: 4,
@@ -562,7 +564,7 @@ mod tests {
     fn stand(verfuegbar: i64) -> DiveraStand {
         DiveraStand {
             namen: Namen::default(),
-            verfuegbarkeit: Some(Verfuegbarkeit {
+            verfuegbarkeit: Some(Personalverfuegbarkeit {
                 status: vec![zahl("Verfügbar", verfuegbar), zahl("Nicht verfügbar", 2)],
                 qualifikationen: vec![zahl("Sanitäter", 3)],
                 geaendert_at: String::new(),

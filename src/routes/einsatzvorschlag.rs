@@ -259,7 +259,7 @@ pub struct DiveraVerfuegbarkeitEintrag {
     pub adapter_id: String,
     /// Name des Adapters, wie der Admin ihn vergab.
     pub name: String,
-    pub verfuegbarkeit: crate::alarmuebernahme::divera::zaehlung::Verfuegbarkeit,
+    pub verfuegbarkeit: crate::alarmuebernahme::divera::zaehlung::Personalverfuegbarkeit,
 }
 
 /// Antwort von `GET /api/availability`.

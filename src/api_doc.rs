@@ -391,7 +391,7 @@ use utoipa::OpenApi;
         crate::alarmuebernahme::repo::AlarmRueckmeldungen,
         crate::alarmuebernahme::divera::zaehlung::Zahl,
         crate::alarmuebernahme::divera::zaehlung::Rueckmeldungen,
-        crate::alarmuebernahme::divera::zaehlung::Verfuegbarkeit,
+        crate::alarmuebernahme::divera::zaehlung::Personalverfuegbarkeit,
         crate::public_api::einwurf::EinwurfTransport,
         crate::public_api::scope::Scope,
         crate::public_api::freigabe::AnbindungFreigabe,
