@@ -52,7 +52,8 @@ unter „Verwaltung“ → „Demo-Daten“ importieren und jederzeit zurückset
   laufenden Schichtplan, „Streife 1“ hat einen Status von Hand; dazu die Planung „Stadtfest
   Musterstadt“.
 
-Der importierende System-Admin ist Einsatzleitung beider Einsätze. Mit dem Häkchen „Übungskonten
+Der importierende System-Admin trägt in beiden Einsätzen die Rolle Einsatzverwaltung (die
+Funktion „Einsatzleiter“ hat dort der Zugführer der Lage, siehe `demo-daten.md`). Mit dem Häkchen „Übungskonten
 anlegen“ beim Import kommen je Lage zwei Konten dazu: „Übung Führung“ (Führungspersonal mit
 Funktion S2) und „Übung Mitarbeit“, beide Mitglieder des Demo-Einsatzes, mit Einmalpasswort.
 Damit lassen sich Rechte, Meldungseingang, Erwähnungen und Chat zu zweit üben; nenne dann „Lage
@@ -83,7 +84,7 @@ escaped). Prüfe sie am Ende mit `python3 -m json.tool <datei> > /dev/null`.
       "wissen": [
         "3–6 Punkte, je ≤ 35 Wörter: das Wichtigste aus „Hintergrund“, das die Oberfläche nicht zeigt – Regeln, Grenzen, Fristen, Folgen, Sonderlagen, Verhalten ohne Netz."
       ],
-      "rechte": "1–2 Sätze: wer darf hier was (Einsatzleitung, Führungspersonal, Mitarbeit, Beobachter, Admin, Gerät). Leerer String, wenn das Kapitel nichts sagt.",
+      "rechte": "1–2 Sätze: wer darf hier was (Einsatzverwaltung, Führungspersonal, Mitarbeit, Beobachter, Admin, Gerät). Leerer String, wenn das Kapitel nichts sagt.",
       "uebungen": [
         {
           "titel": "Kurzer Name der Übung",

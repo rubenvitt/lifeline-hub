@@ -34,8 +34,8 @@
       "nr": 2,
       "kurz": "Führen",
       "titel": "Führen",
-      "untertitel": "Überblick, Einsatztagebuch, Abschnitte, Aufträge",
-      "lernziel": "Du kannst einen Einsatz arbeitsfähig machen, das Einsatztagebuch führen und berichtigen, Aufträge erteilen und nachhalten und weißt, woraus der Überblick seine Zahlen nimmt.",
+      "untertitel": "Überblick, Einsatztagebuch, Abschnitte, Aufträge, Übung",
+      "lernziel": "Du kannst einen Einsatz arbeitsfähig machen, das Einsatztagebuch führen und berichtigen, Aufträge erteilen und nachhalten sowie eine Übung nach Drehbuch leiten und weißt, woraus der Überblick seine Zahlen nimmt.",
       "digest": "fuehrung",
       "slugs": [
         "ueberblick",
@@ -46,7 +46,8 @@
         "lagebesprechung",
         "dokumente",
         "dateien-von-externen",
-        "drucken-export"
+        "drucken-export",
+        "uebungsregie"
       ],
       "ablaeufe": [
         "6.3",
