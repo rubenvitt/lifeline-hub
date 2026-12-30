@@ -263,6 +263,28 @@
     border-inline-start: 1px solid var(--ll-fuge);
   }
 
+  /* Fragt eine Taste, die allein dort steht, steht die Frage neben „Behalten“: Untereinander passt es
+     mit Handschuh nicht, und der Weg zurück rollte aus dem Bild. */
+  .ll-akte[data-handy] > .ll-akte-fuss:has(> .ll-rueckfrage:only-child > .ll-rueckfrage-frage) {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    width: 30em;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-fuss > .ll-rueckfrage:only-child > .ll-rueckfrage-frage {
+    flex: 1 1 0;
+    order: -1;
+    margin: 0;
+  }
+
+  .ll-akte[data-handy]
+    > .ll-akte-fuss
+    > .ll-rueckfrage:only-child:has(> .ll-rueckfrage-frage)
+    > .ll-taste-platz
+    > .ll-taste {
+    flex: 0 0 auto;
+  }
+
   /* Neben der Haupttaste ist nur so viel Platz, wie das Wort braucht. */
   .ll-akte[data-handy]
     > .ll-akte-fuss

@@ -47,7 +47,21 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--ll-a);
-  padding: 0 calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.4);
+  padding: var(--ll-a) calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.4);
+}
+
+/* Quer ist die Höhe knapp: Die Frage steht neben „Behalten“, sonst läge ihre Taste unter dem Bild. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .ll-zeilen-neben {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+  }
+
+  .ll-zeilen-neben .ll-rueckfrage-frage {
+    flex: 1 1 0;
+    order: -1;
+    margin: 0;
+  }
 }
 
 @container (min-width: 44em) {
@@ -61,6 +75,10 @@
 
   .ll-zeilen-liste > li > .ll-zeilen-zeile {
     flex: 1 1 0;
+  }
+
+  .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
+    margin-block-end: calc(var(--ll-b) * 0.4);
   }
 
   .ll-zeilen-neben {

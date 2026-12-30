@@ -199,6 +199,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Ein Schritt
     ohne Rückweg quittiert mit `end` am selben Eintrag und nimmt den Rückweg davor mit: „Zurücknehmen“
     gehört immer zum letzten Schritt. Die Quittung nennt den Ort, den der Server meldet.
+    Ausnahme ist „Ich übernehme das“ an einer Meldung (`useMeldungSchritte.ts`): Erst geht die Übernahme
+    zurück, dann der Status; blieb der, sagt es die Quittung.
   - **Ohne Antwort heißt es „ungewiss“**, nie „ausgegeben“, „zurückgenommen“ oder „nicht …“
     (`OhneAntwort`), dazu der Stand, den der Server danach meldet; aus Zahlen folgert die Seite nichts. Ein
     Zurücknehmen gilt nur dann als gelungen, wenn der erste danach geladene Stand `davor` zeigt; bei Mengen
