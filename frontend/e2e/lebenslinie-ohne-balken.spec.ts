@@ -1,10 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { findeGestaltbefunde } from './gestalt-kern';
-import { saeLage, SEITEN, seitenPfad, seiteSteht, type Lage } from './handy-seiten-kern';
+import {
+  saeLage,
+  saeListen,
+  SEITEN,
+  seitenPfad,
+  seiteSteht,
+  type Lage,
+  type Seite,
+} from './handy-seiten-kern';
 import { stelleAlarme } from './lebenslinie-kern';
 import { findeRandbefunde } from './randkanten-kern';
-import { anmeldenAls } from './rollen-kern';
+import { bereiteUebungVor } from './regie-kern';
+import { anmeldenAls, anmeldenAlsAdmin } from './rollen-kern';
 
 /**
  * Kein farbiger Balken am senkrechten Rand und kein Etikett in Großbuchstaben im neuen
@@ -21,14 +30,15 @@ let lage: Lage;
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   lage = await saeLage(page);
+  await saeListen(page, lage);
   const sende = async (pfad: string, data: unknown) => {
     const antwort = await page.request.post(`/api/incidents/${lage.einsatzId}/${pfad}`, { data });
     expect(antwort.ok(), `${pfad}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
     return ((await antwort.json()) as { id: number }).id;
   };
-  // Was drängt, trug bisher einen Balken: volle Stelle, Unterdeckung, überfällige Schicht.
+  // Was drängt, trug bisher einen Balken: volle Stelle und Überfälliges, dazu die Unterdeckung aus `saeListen`.
   const stelle = await sende('care/positions', {
-    bezeichnung: 'Gesamtschule',
+    bezeichnung: 'Grundschule',
     art: 'notunterkunft',
     kapazitaet_personen: 10,
   });
@@ -36,20 +46,24 @@ test.beforeAll(async ({ browser }) => {
   const zeit = (versatz: number) =>
     new Date(Date.now() + versatz).toISOString().slice(0, 19).replace('T', ' ');
   await sende(`care/positions/${stelle}/occupancies`, { belegt: 12, zeitpunkt_at: zeit(-stunde) });
-  await sende('catering/time-slots', {
-    bezeichnung: 'Mittag Deich',
-    von_at: new Date(Date.now() - stunde).toISOString(),
-    bis_at: new Date(Date.now() + stunde).toISOString(),
-    bedarf_kraefte: 30,
-    bedarf_betreute: 10,
-    sonderkost: {},
-  });
   await sende('reminders', {
     titel: 'Lagemeldung an die Leitstelle',
     faellig_at: zeit(-stunde).slice(0, 16),
   });
+  // Drehbücher legt die Administration an.
+  await anmeldenAlsAdmin(page, { startseite: false });
+  await bereiteUebungVor(page, lage.einsatzId, `Starkregen ${lage.einsatzId}`);
+  const start = await page.request.post(`/api/incidents/${lage.einsatzId}/exercise/start`, {
+    data: {},
+  });
+  expect(start.ok(), await start.text()).toBe(true);
   await page.close();
 });
+
+const REGIE: readonly Seite[] = [
+  { name: 'Regie', pfad: 'einsatzdaten/regie', anker: 'Kellerweg erreicht' },
+  { name: 'Auswertung', pfad: 'einsatzdaten/regie/auswertung' },
+];
 
 /**
  * Noch nicht umgestellt: Seiten, die Stufe 2 oder 3 neu baut, und Zeichnungen. Eine Zeile geht mit dem
@@ -77,7 +91,7 @@ for (const { name, width, height } of BREITEN) {
   test.describe(`${name}, ${width} px`, () => {
     test.use({ viewport: { width, height } });
 
-    for (const seite of SEITEN) {
+    for (const seite of [...SEITEN, ...REGIE]) {
       test(`${seite.name}: kein Balken, keine Großbuchstaben, ruhige Gestalt`, async ({ page }) => {
         await ohneDevtoolsKnopf(page);
         const { benutzername, passwort } = lage.konten.neu;

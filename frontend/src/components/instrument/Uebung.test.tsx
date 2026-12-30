@@ -115,6 +115,14 @@ describe('UebungsBand (LLH-1725, Spec `uebungsmarke`)', () => {
 
     const mit = (exercise: object) => ({ ...UEBUNG, exercise }) as never;
 
+    it('`ohneTrenner`: der Abstand trennt, kein Mittelpunkt (nj8658vv)', () => {
+      const einsatz = mit({ id: 1, state: 'pausiert', exercise_time_ms: 754_000 });
+      const { rerender, container } = render(<UebungsBand klebend={false} einsatz={einsatz} />);
+      expect(container).toHaveTextContent('Übung·T+12:34·angehalten');
+      rerender(<UebungsBand klebend={false} einsatz={einsatz} ohneTrenner />);
+      expect(container).toHaveTextContent('ÜbungT+12:34angehalten');
+    });
+
     it('läuft: ÜBUNG · T+12:34, sekündlich nach der Serveruhr', () => {
       render(
         <UebungsBand

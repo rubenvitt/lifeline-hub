@@ -16,7 +16,14 @@ import type {
 } from '../api/types';
 import type { Speicherung } from '../components/Erfassung';
 import { SeitenLeer } from '../components/SeitenZustand';
-import { Sammelbanner, Segmentleiste, Status, monoStil, useRollen } from '../components/instrument';
+import {
+  Sammelbanner,
+  Segmentleiste,
+  Status,
+  monoStil,
+  useRollen,
+  useTrenner,
+} from '../components/instrument';
 import { useViewport } from '../components/useViewport';
 import { useZuflussSchleuse, type ZuflussSteuerung } from '../components/useZuflussSchleuse';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
@@ -370,14 +377,14 @@ export default function NachforderungBoard({
     fontWeight: 600,
     marginBottom: token.marginXS,
   };
+  const trenner = useTrenner();
   const spaltenKopf = (sp: BoardSpalte) => (
     <h2 style={kopfStil}>
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {stufeWort(sp.stufe)}
         {sp.stufe === 'eingetroffen' && (
           <span style={{ fontWeight: 400, color: rollen.gedaempft, fontSize: token.fontSizeSM }}>
-            {' '}
-            · letzte {EINGETROFFEN_STUNDEN} h
+            {trenner}letzte {EINGETROFFEN_STUNDEN} h
           </span>
         )}
       </span>

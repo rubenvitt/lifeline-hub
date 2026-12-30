@@ -292,6 +292,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                   <UebungsBand
                     einsatz={einsatz}
                     flach={isHandy ? 'handy' : 'breit'}
+                    ohneTrenner
                     regie={
                       einsatz && hatRecht(einsatz, 'incident:exercise')
                         ? regiePfad(einsatzId)

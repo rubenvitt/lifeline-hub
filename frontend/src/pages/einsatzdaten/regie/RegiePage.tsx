@@ -22,8 +22,10 @@ import {
 } from '../../../api/uebung';
 import { druckansichtNebenweg } from '../../../components/druck/useDruckNebenwege';
 import EinsatzSeite from '../../../components/EinsatzSeite';
+import HauptPlatz from '../../../components/HauptPlatz';
 import { ListenRueckweg } from '../../../components/ListenRueckweg';
 import {
+  monoStil,
   Paneel,
   PaneelLink,
   Stapel,
@@ -31,12 +33,14 @@ import {
   Textstufe,
   schriftStil,
   useRollen,
+  useTrenner,
 } from '../../../components/instrument';
 import { SeitenFehler, SeitenSkeleton } from '../../../components/SeitenZustand';
 import { RechteHinweis, SpeicherFehler } from '../../../components/SpeicherHinweis';
 import { ZahlFeld } from '../../../components/ZahlFeld';
 import { isUebung } from '../../../einsatz/einsatzart';
 import { modulName } from '../../../einsatz/modulRegistry';
+import { useRuhigeGestalt } from '../../../einsatz/neuerRahmen';
 import { ohneRecht } from '../../../einsatz/rollenVokabular';
 import { darfLeitungsaktion, hatRecht } from '../../../einsatz/schreibrecht';
 import { uebungszeitJetzt } from '../../../einsatz/uebungUhr';
@@ -317,6 +321,7 @@ function UhrPaneel({
   const id = einsatzId;
   const [springen, setSpringen] = useState(false);
   const navigate = useNavigate();
+  const trenner = useTrenner();
   const laeuftOderSteht = uebung.state === 'laeuft' || uebung.state === 'pausiert';
   return (
     <Paneel
@@ -341,14 +346,16 @@ function UhrPaneel({
             <div style={{ flex: '1 1 auto', minWidth: 0 }}>
               <Stapel richtung="zeile" abstand="sm" umbruch>
                 {uebung.state === 'vorbereitet' && (
-                  <Button
-                    type="primary"
-                    disabled={!steuert}
-                    loading={busy}
-                    onClick={() => run(() => starteUebung(id))}
-                  >
-                    Starten
-                  </Button>
+                  <HauptPlatz>
+                    <Button
+                      type="primary"
+                      disabled={!steuert}
+                      loading={busy}
+                      onClick={() => run(() => starteUebung(id))}
+                    >
+                      Starten
+                    </Button>
+                  </HauptPlatz>
                 )}
                 {uebung.state === 'laeuft' && (
                   <Button disabled={!steuert} onClick={() => run(() => halteUebungAn(id))}>
@@ -356,20 +363,23 @@ function UhrPaneel({
                   </Button>
                 )}
                 {uebung.state === 'pausiert' && (
-                  <Button
-                    type="primary"
-                    disabled={!steuert}
-                    onClick={() => run(() => setzeUebungFort(id))}
-                  >
-                    Fortsetzen
-                  </Button>
+                  <HauptPlatz>
+                    <Button
+                      type="primary"
+                      disabled={!steuert}
+                      onClick={() => run(() => setzeUebungFort(id))}
+                    >
+                      Fortsetzen
+                    </Button>
+                  </HauptPlatz>
                 )}
                 {laeuftOderSteht && naechsteMs != null && (
                   <Button
                     disabled={!steuert}
                     onClick={() => run(() => springeZurNaechstenEinlage(id))}
                   >
-                    Zur nächsten Einlage · {uebungszeit(naechsteMs)}
+                    Zur nächsten Einlage{trenner}
+                    {uebungszeit(naechsteMs)}
                   </Button>
                 )}
                 {laeuftOderSteht && (
@@ -413,7 +423,7 @@ function UhrPaneel({
   );
 }
 
-/** Die Übungsuhr groß in Mono; im Lauf sekündlich nach der Serveruhr. */
+/** Die Übungsuhr in Mono, im bisherigen Rahmen groß; im Lauf sekündlich nach der Serveruhr. */
 function GrosseUhr({ uebung }: { uebung: UebungAnzeige }) {
   return uebung.state === 'laeuft' ? (
     <LaufendeUhr uebung={uebung} />
@@ -428,8 +438,12 @@ function LaufendeUhr({ uebung }: { uebung: UebungAnzeige }) {
 }
 
 function UhrWert({ ms }: { ms: number }) {
+  const isRuhig = useRuhigeGestalt();
   return (
-    <span data-lfh="regie-uhr" style={schriftStil('datenwertGross')}>
+    <span
+      data-lfh="regie-uhr"
+      style={isRuhig ? monoStil('monoGross', 500) : schriftStil('datenwertGross')}
+    >
       {uebungszeit(ms)}
     </span>
   );
