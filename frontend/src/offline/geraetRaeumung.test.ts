@@ -242,12 +242,13 @@ describe('gemerkte Unwetterwarnungen: „gesehen“ bleibt, die Warnungen gehen'
     const alt = {
       ...GESEHEN,
       gesehenAt: Date.now(),
-      warnungen: [{ ereignis: 'GEWITTER', ort: '7986' }],
+      warnungen: [{ ereignis: 'GEWITTER', ort: 'marke-7986' }],
     };
     localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:7`, JSON.stringify({ x: alt }));
     localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:8`, '{');
     await geraetRaeumen('abmelden');
-    expect(JSON.stringify({ ...localStorage })).not.toContain('7986');
+    // Mit Buchstaben: Die Ziffern allein stehen am 30.12.2026 auch in `Date.now()` (1798 6…).
+    expect(JSON.stringify({ ...localStorage })).not.toContain('marke-7986');
     expect(localStorage.getItem(`lifeline-unwetter-gemeldet:${A}:8`)).toBeNull();
     expect(ladeGedaechtnis(A, 7)).toHaveProperty('x');
   });

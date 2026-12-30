@@ -258,14 +258,15 @@ describe('Das offene Unwetter', () => {
           gesehenAt: Date.now(),
           gerufenUm: 1000,
           quittiertUm: 2000,
-          warnungen: [{ ereignis: 'SCHWERES GEWITTER', ende: um(STUNDE), ort: '7986' }],
+          warnungen: [{ ereignis: 'SCHWERES GEWITTER', ende: um(STUNDE), ort: 'marke-7986' }],
         },
       }),
     );
     const { result } = await render();
     await waitFor(() => expect(result.current.warnstand).toBe('bekannt'));
     expect(result.current.unwetter).toMatchObject({ isGesehen: true, gesehenUm: 2000 });
-    expect(JSON.stringify({ ...localStorage })).not.toContain('7986');
+    // Mit Buchstaben: Die Ziffern allein stehen am 30.12.2026 auch in `Date.now()` (1798 6…).
+    expect(JSON.stringify({ ...localStorage })).not.toContain('marke-7986');
   });
 
   it('nie geladen: Der erste Fehlversuch heißt „lädt“, erst der zweite „unbekannt“', async () => {
