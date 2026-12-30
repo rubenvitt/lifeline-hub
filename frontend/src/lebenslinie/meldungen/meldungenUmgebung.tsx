@@ -2,12 +2,14 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import type { EinsatzAnzeige, Meldung } from '../../api/types';
+import type { EinsatzAnzeige, LageMeldung, Meldung, UebernahmeAnzeige } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import { meldung } from './meldungFixture';
 import MeldungenSeite from './MeldungenSeite';
@@ -23,6 +25,15 @@ interface Stand {
   /** Antwortet statt des Stands, je Abruf (`offen`, `abgeschlossen`, `zahlen`, `einzeln`). */
   stoerung: Partial<Record<'offen' | 'abgeschlossen' | 'zahlen' | 'einzeln', number>>;
   abrufe: string[];
+  einsatz: EinsatzAnzeige;
+  uebernahmen: UebernahmeAnzeige[];
+  lagemeldungen: LageMeldung[];
+  /** Was geschrieben wurde, in der Folge: „status 1 gesichtet“, „takeovers 1“, „return 90“. */
+  schritte: string[];
+  /** Lehnt den Schritt mit diesem Text ab; der Status richtet sich nach ihm. */
+  ablehnung: Partial<Record<'status' | 'confirm' | 'assign' | 'takeovers' | 'return', string>>;
+  /** Hält jeden Schritt auf, bis sie erfüllt ist. */
+  halt?: Promise<void>;
   client: QueryClient;
   geh: (ziel: string | number) => void;
 }
@@ -51,14 +62,96 @@ function antworte(art: keyof Stand['stoerung'], url: string, daten: () => unknow
     : HttpResponse.json(daten() as object);
 }
 
+/** Schreibt wie der Server und antwortet mit der Meldung danach. */
+async function schreibe(
+  was: keyof Stand['ablehnung'],
+  ziel: string,
+  tu: () => object | null,
+): Promise<Response> {
+  stand.schritte.push(`${was} ${ziel}`);
+  await stand.halt;
+  const grund = stand.ablehnung[was];
+  if (grund) return HttpResponse.json({ error: grund }, { status: 409 });
+  const antwort = tu();
+  return antwort ? HttpResponse.json(antwort) : new HttpResponse(null, { status: 204 });
+}
+const aendere = (id: number, teil: (m: Meldung) => Partial<Meldung>): Meldung => {
+  stand.meldungen = stand.meldungen.map((m) => (m.id === id ? { ...m, ...teil(m) } : m));
+  return stand.meldungen.find((m) => m.id === id)!;
+};
+
 export const resetStand = () => {
+  setzeOnline(true);
+  stand.einsatz = EINSATZ;
+  stand.uebernahmen = [];
+  stand.lagemeldungen = [];
+  stand.schritte = [];
+  stand.ablehnung = {};
+  stand.halt = undefined;
   stand.meldungen = [meldung(1), meldung(2, { status: 'gesichtet' })];
   stand.freigaben = {};
   stand.stoerung = {};
   stand.abrufe = [];
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
-    http.get(API, () => HttpResponse.json(EINSATZ)),
+    http.get(API, () => HttpResponse.json(stand.einsatz)),
+    http.get(`${API}/takeovers`, () => HttpResponse.json(stand.uebernahmen)),
+    http.get(`${API}/situation/reports`, () => HttpResponse.json(stand.lagemeldungen)),
+    http.post(`${API}/takeovers`, async ({ request }) => {
+      const { reference_id: id } = (await request.json()) as { reference_id: number };
+      return schreibe('takeovers', `${id}`, () => {
+        aendere(id, () => ({ bearbeiter_id: 1, bearbeiter_name: 'Nutzer' }));
+        const neu: UebernahmeAnzeige = {
+          id: 90,
+          mine: true,
+          reference_id: id,
+          reference_type: 'meldung',
+          role: 'S3',
+          since: '2026-01-01 12:00:00',
+          until: '2099-01-01 12:15:00',
+          user_name: 'Nutzer',
+        };
+        stand.uebernahmen = [neu];
+        return neu;
+      });
+    }),
+    http.post(`${API}/takeovers/:id/return`, ({ params }) =>
+      schreibe('return', `${params.id}`, () => {
+        for (const u of stand.uebernahmen)
+          aendere(u.reference_id, () => ({ bearbeiter_id: null, bearbeiter_name: null }));
+        stand.uebernahmen = [];
+        return null;
+      }),
+    ),
+    http.post(`${API}/reports/:id/status`, async ({ request, params }) => {
+      const { status } = (await request.json()) as Pick<Meldung, 'status'>;
+      return schreibe('status', `${params.id} ${status}`, () =>
+        aendere(Number(params.id), (m) => ({
+          status,
+          ist_offen: status !== 'erledigt',
+          erledigt_at: m.erledigt_at ?? (status === 'erledigt' ? '2026-01-01 11:30:00' : null),
+        })),
+      );
+    }),
+    http.post(`${API}/reports/:id/assign`, async ({ request, params }) => {
+      const { bearbeiter_id } = (await request.json()) as Pick<Meldung, 'bearbeiter_id'>;
+      return schreibe('assign', `${params.id} ${bearbeiter_id}`, () => {
+        stand.uebernahmen = [];
+        return aendere(Number(params.id), () => ({ bearbeiter_id, bearbeiter_name: 'Nutzer' }));
+      });
+    }),
+    http.post(`${API}/reports/:id/confirm`, ({ params }) =>
+      schreibe('confirm', `${params.id}`, () =>
+        aendere(Number(params.id), (m) => ({
+          status: m.status === 'neu' ? 'gesichtet' : m.status,
+          ist_bestaetigt: true,
+          ist_ueberfaellig: false,
+          bestaetigt_at: '2026-01-01 11:20:00',
+          bestaetigt_von_id: 1,
+          bestaetigt_von_name: 'Nutzer',
+        })),
+      ),
+    ),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
     http.get(`${API}/reports/metrics`, ({ request }) =>
       antworte('zahlen', request.url, () => {
@@ -108,6 +201,8 @@ function Umgebung() {
     <>
       <p data-testid="adresse">{decodeURIComponent(pathname + search)}</p>
       <p data-testid="titel">{useAngemeldeteSeite()?.titel}</p>
+      <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>
   );
 }
@@ -116,12 +211,22 @@ export const renderSeite = (ziel = 'meldungen', client?: QueryClient) =>
   renderMitProviders(
     <ThemeModeProvider>
       <SeiteProvider isNeu>
-        <Umgebung />
-        <Routes>
-          <Route path="/einsaetze/:id/meldungen" element={<MeldungenSeite sicht="meldungen" />} />
-          <Route path="/einsaetze/:id/lagemeldungen" element={<MeldungenSeite sicht="lage" />} />
-          <Route path="/weg" element={<p>woanders</p>} />
-        </Routes>
+        <QuittungProvider>
+          <SchritteProvider einsatzId={7}>
+            <Umgebung />
+            <Routes>
+              <Route
+                path="/einsaetze/:id/meldungen"
+                element={<MeldungenSeite sicht="meldungen" />}
+              />
+              <Route
+                path="/einsaetze/:id/lagemeldungen"
+                element={<MeldungenSeite sicht="lage" />}
+              />
+              <Route path="/weg" element={<p>woanders</p>} />
+            </Routes>
+          </SchritteProvider>
+        </QuittungProvider>
       </SeiteProvider>
     </ThemeModeProvider>,
     { route: `/einsaetze/7/${ziel}`, client },
@@ -133,8 +238,8 @@ export const akte = (absender: string) => screen.findByRole('complementary', { n
 /** „Neu 1: Trupp 1“ je Gruppe, in der Folge am Schirm. */
 export const gruppen = () =>
   screen.queryAllByRole('region').map((g) => {
-    const wer = within(g)
-      .queryAllByRole('button')
-      .map((z) => z.querySelector('.ll-meldung-von > span:last-child')?.textContent);
+    const wer = [...g.querySelectorAll('.ll-zeilen-zeile')].map(
+      (z) => z.querySelector('.ll-meldung-von > span:last-child')?.textContent,
+    );
     return `${within(g).getByRole('heading').textContent}: ${wer.join(', ')}`;
   });

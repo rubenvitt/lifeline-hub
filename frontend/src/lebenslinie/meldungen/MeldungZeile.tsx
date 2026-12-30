@@ -5,6 +5,7 @@ import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import { Stand } from '../bausteine';
 import '../bausteine/NurVorlesen.css';
 import { hasBearbeiter } from './gruppen';
+import type { Bearbeiter } from './naechsterSchritt';
 import './MeldungZeile.css';
 
 interface MeldungAngaben {
@@ -13,6 +14,19 @@ interface MeldungAngaben {
   jetzt: Date;
   /** Schreibt einen Zeitpunkt vom Server kurz. */
   zeit: (utc: string) => string;
+  /**
+   * Wer sie bearbeitet, mit seiner Stelle; fehlt es, steht der Name aus der Meldung da. `null` sagt
+   * „ohne Bearbeiter“, wenn sie gelesen ist; in der Liste sagt das schon die Gruppe.
+   */
+  bearbeiter?: Bearbeiter | null;
+}
+
+/** „bei S2“, „bei mir“, „ohne Bearbeiter“. */
+function beiWem(m: Meldung, bearbeiter: Bearbeiter | null | undefined): string | false {
+  if (!m.ist_offen) return false;
+  if (bearbeiter === undefined) return !!m.bearbeiter_name && `bei ${m.bearbeiter_name}`;
+  if (bearbeiter) return `bei ${bearbeiter.isIch ? 'mir' : bearbeiter.wer}`;
+  return !isUnbearbeitet(m) && 'ohne Bearbeiter';
 }
 
 /** An wen, wenn nicht an die Einsatzleitung: Dort landet, was niemand anders nennt. */
@@ -54,7 +68,7 @@ function buildZeichen({ meldung: m, jetzt, zeit }: MeldungAngaben): ReactNode[] 
 
 /** Was an einer Meldung vom Gewöhnlichen abweicht. Am Gewöhnlichen steht nichts. */
 export function MeldungStand(angaben: MeldungAngaben) {
-  const { meldung: m, zeit } = angaben;
+  const { meldung: m, zeit, bearbeiter } = angaben;
   const zeichen = buildZeichen(angaben);
   const an = andererEmpfaenger(m);
   const worte = [
@@ -62,7 +76,7 @@ export function MeldungStand(angaben: MeldungAngaben) {
     !m.ist_offen && istSofort(m) && 'Sofortmeldung',
     m.richtung === 'extern' && 'von außen',
     an && `an ${an}`,
-    m.ist_offen && m.bearbeiter_name && `bei ${m.bearbeiter_name}`,
+    beiWem(m, bearbeiter),
   ].filter(Boolean);
   if (zeichen.length === 0 && worte.length === 0) return null;
   return (

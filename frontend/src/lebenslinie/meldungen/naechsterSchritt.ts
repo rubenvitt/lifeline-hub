@@ -1,0 +1,103 @@
+import type { Meldung, UebernahmeAnzeige } from '../../api/types';
+import { isUnbearbeitet } from '../../meldungen/meldungKennzahlen';
+import { istSofort } from '../../meldungen/meldungKorrekturKern';
+import { hasBearbeiter, type Gruppe } from './gruppen';
+
+export type SchrittKey =
+  'bestaetigen' | 'lesen' | 'uebernehmen' | 'uebernehmenVon' | 'erledigen' | 'oeffnen' | 'auftrag';
+
+export interface Schritt {
+  /** Was unten steht, höchstens zwei, der nächste Schritt zuerst. */
+  fuss: readonly SchrittKey[];
+  /** Was auch geht. Am Handy steht es unter „Mehr“. */
+  mehr: readonly SchrittKey[];
+  /** Ist der erste gefüllt? Nicht, wo niemand etwas tun muss. */
+  hasHaupt: boolean;
+}
+
+export interface Recht {
+  /** Darf die Person Meldungen bearbeiten? */
+  darf: boolean;
+  benutzerId: number | undefined;
+}
+
+export interface Bearbeiter {
+  /** Die Stelle („S2“), ohne sie die Person. */
+  wer: string;
+  isIch: boolean;
+  /** Seit wann, wenn eine Übernahme läuft. */
+  seit?: string;
+}
+
+/** So nennt der Server eine Übernahme ohne Stelle. */
+const OHNE_STELLE = 'ohne Stelle';
+
+export function getBearbeiter(
+  m: Meldung,
+  uebernahme: UebernahmeAnzeige | undefined,
+  benutzerId: number | undefined,
+): Bearbeiter | null {
+  if (uebernahme) {
+    const { role, user_name, mine, since } = uebernahme;
+    return { wer: role === OHNE_STELLE ? user_name : role, isIch: mine, seit: since };
+  }
+  if (!hasBearbeiter(m)) return null;
+  return {
+    wer: m.bearbeiter_name || 'jemand anders',
+    isIch: benutzerId !== undefined && m.bearbeiter_id === benutzerId,
+  };
+}
+
+const isBestaetigungOffen = (m: Meldung): boolean => m.bestaetigung_pflicht && !m.ist_bestaetigt;
+
+/**
+ * Was an einer Meldung als Nächstes zu tun ist (`12-kommunikation.md`, Abschnitt 1). Die Bestätigung
+ * geht vor allem anderen: Auf sie wartet, wer gemeldet hat.
+ */
+export function getNaechsterSchritt(
+  m: Meldung,
+  uebernahme: UebernahmeAnzeige | undefined,
+  { darf, benutzerId }: Recht,
+): Schritt {
+  if (!darf) return { fuss: [], mehr: [], hasHaupt: false };
+  const bearbeiter = m.ist_offen ? getBearbeiter(m, uebernahme, benutzerId) : null;
+  if (isBestaetigungOffen(m))
+    return {
+      fuss: ['bestaetigen'],
+      mehr: !m.ist_offen ? ['oeffnen'] : bearbeiter ? ['erledigen'] : ['uebernehmen', 'erledigen'],
+      hasHaupt: true,
+    };
+  if (!m.ist_offen) return { fuss: ['oeffnen'], mehr: [], hasHaupt: false };
+  if (isUnbearbeitet(m))
+    return {
+      fuss: ['lesen', 'erledigen'],
+      mehr: bearbeiter ? [] : ['uebernehmen'],
+      hasHaupt: true,
+    };
+  if (bearbeiter && !bearbeiter.isIch)
+    return { fuss: ['uebernehmenVon'], mehr: ['erledigen'], hasHaupt: false };
+  // Auf eine Sofortmeldung folgt meist ein Auftrag.
+  const isAuftragOffen = istSofort(m) && (m.auftrag_id == null || m.is_auftrag_aufgehoben);
+  if (bearbeiter)
+    return {
+      fuss: isAuftragOffen ? ['erledigen', 'auftrag'] : ['erledigen'],
+      mehr: [],
+      hasHaupt: true,
+    };
+  return {
+    fuss: ['uebernehmen', isAuftragOffen ? 'auftrag' : 'erledigen'],
+    mehr: isAuftragOffen ? ['erledigen'] : [],
+    hasHaupt: true,
+  };
+}
+
+/**
+ * Wohin „Gelesen, nächste“ führt: zur obersten, die noch jemand lesen oder bestätigen muss. Was
+ * inzwischen oben dazukam, geht damit vor. `null`: Es ist keine mehr da.
+ */
+export function findNaechste(gruppen: readonly Gruppe[], offen: number): number | null {
+  const naechste = gruppen
+    .flatMap((g) => g.meldungen)
+    .find((m) => m.id !== offen && (isUnbearbeitet(m) || (m.ist_offen && isBestaetigungOffen(m))));
+  return naechste?.id ?? null;
+}

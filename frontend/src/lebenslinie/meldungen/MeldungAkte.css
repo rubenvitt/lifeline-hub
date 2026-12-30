@@ -16,3 +16,11 @@
 .ll-meldung-fehler > p {
   margin: 0;
 }
+
+/* Dieselben Abstände wie der Inhalt einer Akte, für das, was sie umschließt. */
+.ll-meldung-akte {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+  align-content: start;
+  min-width: 0;
+}

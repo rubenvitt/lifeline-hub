@@ -44,5 +44,16 @@ export const IN_ARBEIT = {
   bearbeiter_id: 3,
   bearbeiter_name: 'M. Beispiel',
 } as const;
+/** Bei der Person, die in den Tests angemeldet ist. */
+export const BEI_MIR = {
+  status: 'in_bearbeitung',
+  bearbeiter_id: 1,
+  bearbeiter_name: 'Nutzer',
+} as const;
+export const PFLICHT_OFFEN = {
+  ...SOFORT,
+  bestaetigung_pflicht: true,
+  bestaetigung_frist_at: '2099-01-01 10:10:00',
+} as const;
 export const erledigt = (um: string) =>
   ({ status: 'erledigt', ist_offen: false, erledigt_at: `2026-01-01 ${um}:00` }) as const;

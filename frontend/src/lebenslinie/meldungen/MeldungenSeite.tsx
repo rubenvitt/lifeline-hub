@@ -1,16 +1,26 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPath, useLocation, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { abrufZustand, geladeneDaten, isStandVeraltet } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
+import { ladeEinsatz } from '../../api/einsaetze';
+import { listeLageMeldungen } from '../../api/meldungen';
+import { einsatzKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { Meldung } from '../../api/types';
+import { loadUebernahmen } from '../../api/uebernahmen';
+import { useAuth } from '../../auth/AuthContext';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
+import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { Fragenleiste, Seite, Taste, Zeilen, Zustandszeile } from '../bausteine';
+import { useSchritte } from '../kraefte/SchritteContext';
+import { ZeileBestaetigen } from './EmpfangBestaetigen';
 import {
   buildFragen,
   eingrenzungText,
@@ -23,8 +33,11 @@ import { buildGruppen, GRUPPE_TITEL } from './gruppen';
 import { MeldungAkte } from './MeldungAkte';
 import { meldungenAngaben, SUCHE } from './MeldungenGerippe';
 import { MeldungZeile } from './MeldungZeile';
+import { findNaechste, getBearbeiter, getNaechsterSchritt } from './naechsterSchritt';
+import { getSperre, UEBER_FUNK } from './sperre';
 import { useMeldungen, useOffeneMeldung } from './useMeldungen';
 import { useMeldungenAdresse, type Sicht } from './useMeldungenAdresse';
+import { useMeldungSchritte } from './useMeldungSchritte';
 import './MeldungenSeite.css';
 
 const zeileId = (id: number) => `meldung-${id}`;
@@ -90,6 +103,49 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
     isErledigt ? erledigtZahl : isVollstaendig ? eingegrenzt.length : null,
     isErledigt ? erledigtGesamt : isVollstaendig ? getroffen.length : null,
   );
+
+  const { data: einsatz } = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+  });
+  const benutzerId = useAuth().benutzer?.id;
+  const darf = !!einsatz && darfImEinsatzSchreiben(einsatz, 'meldungen');
+  const uebernahmen = useQuery({
+    queryKey: einsatzKeys.uebernahmen(einsatzId),
+    queryFn: () => loadUebernahmen(einsatzId),
+  });
+  const uebernahmeVon = (m: Meldung) =>
+    geladeneDaten(uebernahmen)?.find(
+      (u) => u.reference_type === 'meldung' && u.reference_id === m.id,
+    );
+  const bearbeiterVon = (m: Meldung) => getBearbeiter(m, uebernahmeVon(m), benutzerId);
+  const lagemeldungen = useQuery({
+    queryKey: einsatzKeys.lagemeldungen(einsatzId),
+    queryFn: () => listeLageMeldungen(einsatzId),
+    // Nur für den Verlauf einer übernommenen; eine Lagemeldung steht mit ihrem Eingang dort.
+    enabled:
+      !!offen.meldung?.lagerelevant &&
+      offen.meldung.meldungsart !== 'lagemeldung' &&
+      !isGesperrt('lagemeldungen'),
+  });
+  const schritte = useMeldungSchritte(einsatzId);
+  const gruppen = buildGruppen(gezeigt, jetzt);
+  const [vorige, setVorige] = useState<{ id: number; fuer: number } | null>(null);
+  const { pathname, search } = useLocation();
+  const adresseVon = (id: number) => {
+    const ziel = new URLSearchParams(search);
+    ziel.set('meldung', String(id));
+    return createPath({ pathname, search: `${ziel}` });
+  };
+
+  // Steht nicht mehr da, was ein Schritt hinterließ, gibt es nichts mehr zurückzunehmen.
+  const { checkMeldungen } = useSchritte().wege;
+  const geladenAt = useServerStand([einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle')]);
+  useEffect(() => {
+    if (offeneZustand !== 'daten') return;
+    const je = new Map(offene.liste.map((m) => [m.id, m]));
+    checkMeldungen({ geladenAt, offene: (id) => je.get(id) });
+  }, [checkMeldungen, geladenAt, offeneZustand, offene.liste]);
 
   const fragen = buildFragen({
     offene:
@@ -160,7 +216,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       );
     return (
       <Zeilen<number>
-        gruppen={buildGruppen(gezeigt, jetzt).map(({ key, meldungen }) => ({
+        gruppen={gruppen.map(({ key, meldungen }) => ({
           key,
           titel: GRUPPE_TITEL[key],
           // Von den erledigten sind nie alle geladen: Es zählt der Server, nur die Suche zählt selbst.
@@ -168,7 +224,22 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
           zeilen: meldungen.map((m: Meldung) => ({
             key: m.id,
             id: zeileId(m.id),
-            inhalt: <MeldungZeile meldung={m} jetzt={jetzt} zeit={zeit} />,
+            inhalt: (
+              <MeldungZeile
+                meldung={m}
+                bearbeiter={bearbeiterVon(m) ?? undefined}
+                jetzt={jetzt}
+                zeit={zeit}
+              />
+            ),
+            neben: key === 'zuerst' && darf && m.bestaetigung_pflicht && !m.ist_bestaetigt && (
+              <ZeileBestaetigen
+                meldung={m}
+                gesperrt={ohneNetz ? UEBER_FUNK : undefined}
+                ziel={adresseVon(m.id)}
+                bestaetige={schritte.bestaetige}
+              />
+            ),
           })),
         }))}
         aktiv={isNichtGefunden ? null : meldungId}
@@ -247,6 +318,18 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
             onErneut={offen.erneut}
             jetzt={jetzt}
             zeit={zeit}
+            adresse={adresseVon(meldungId)}
+            getBearbeiter={bearbeiterVon}
+            getSchritt={(m) => getNaechsterSchritt(m, uebernahmeVon(m), { darf, benutzerId })}
+            getSperre={(m) => (einsatz ? getSperre(einsatz, ohneNetz, m) : null)}
+            schritte={schritte}
+            lage={geladeneDaten(lagemeldungen)?.find((l) => l.meldung_id === meldungId)}
+            naechste={findNaechste(gruppen, meldungId)}
+            onNaechste={(id, von) => {
+              setVorige({ id: von, fuer: id });
+              platz.open(`?meldung=${id}`, { ersetzt: true });
+            }}
+            vorige={vorige?.fuer === meldungId ? vorige.id : null}
           />
         )
       }
