@@ -156,6 +156,12 @@ export function Angabe({
     if (offen) huelle.current?.scrollIntoView?.({ block: 'nearest' });
   }, [offen, onOffen]);
 
+  // Sie steht unter allen Möglichkeiten, am Handy also oft unter dem Rand.
+  useLayoutEffect(() => {
+    if (eingabe?.fehler)
+      huelle.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [eingabe?.fehler]);
+
   const textOf = (w: string | null) =>
     w ? (optionen?.find((o) => o.wert === w)?.text ?? w) : undefined;
 
