@@ -335,7 +335,8 @@ pub fn has_neues_ziel(
 
 /// Die Arten, die dieser Server kennt. In Produktion `suchlage` (LLH-2105),
 /// `veranstaltungen_abruf` (LLH-2097), `smtp` (LLH-2093), `matrix` (LLH-2094),
-/// `stammdaten_abruf` und `hiorg_efs` (LLH-1634); Tests bringen ihre eigene mit.
+/// `stammdaten_abruf` und `hiorg_efs` (LLH-1634), `divera_fms` (LLH-2670); Tests bringen ihre
+/// eigene mit.
 #[derive(Clone, Default)]
 pub struct Verzeichnis(Arc<[Arc<dyn AdapterArt>]>);
 
@@ -367,6 +368,7 @@ impl Verzeichnis {
             Arc::new(super::threema_art::ThreemaArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
             Arc::new(super::arten::divera::DiveraArt::produktiv()),
+            Arc::new(super::arten::divera_fms::DiveraFmsArt::produktiv()),
             Arc::new(super::postfach::art::PostfachArt::produktiv()),
             Arc::new(super::arten::hiorg_efs::HiorgEfsArt),
             Arc::new(super::sprachmodell_art::SprachmodellArt),

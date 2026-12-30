@@ -5,10 +5,12 @@ import type {
   AdapterPruefErgebnis,
   AdapterVersuchAnzeige,
   AdapterWebhookNeu,
+  DiveraZuordnung,
   PostfachMailTest,
   VeranstaltungAnzeige,
   VeranstaltungsArt,
   VeranstaltungsStatus,
+  ZuordnungEintrag,
 } from './types';
 import { apiGet, apiSend } from './client';
 
@@ -138,6 +140,19 @@ export function loadAdapterVersuche(id: string): Promise<AdapterVersuchAnzeige[]
 /** Abgerufene Veranstaltungen eines Adapters im letzten Stand, nach Beginn (LLH-2335). */
 export function loadAdapterVeranstaltungen(id: string): Promise<VeranstaltungAnzeige[]> {
   return apiGet<VeranstaltungAnzeige[]>(`${pfad(id)}/planned-events`);
+}
+
+/** Fahrzeuge aus Divera mit Zuordnung und die Stammfahrzeuge zur Auswahl (LLH-2670, Art `divera_fms`). */
+export function loadDiveraZuordnung(id: string): Promise<DiveraZuordnung> {
+  return apiGet<DiveraZuordnung>(`${pfad(id)}/vehicles`);
+}
+
+/** Speichert die Zuordnung der genannten Divera-Fahrzeuge (LLH-2670); `null` löst sie. */
+export function saveDiveraZuordnung(
+  id: string,
+  assignments: ZuordnungEintrag[],
+): Promise<DiveraZuordnung> {
+  return apiSend<DiveraZuordnung>(`${pfad(id)}/vehicles`, 'PUT', { assignments });
 }
 
 /** Klartext der Art einer Veranstaltung. Exhaustiv: ein neuer Wert bricht hier den Typecheck. */

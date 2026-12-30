@@ -2755,6 +2755,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/admin/adapter/{id}/planned-events",
             get(routes::adapter::list_veranstaltungen),
         )
+        // LLH-2670: Zuordnung der Divera-Fahrzeuge zu Stammfahrzeugen (Art `divera_fms`).
+        .route(
+            "/api/admin/adapter/{id}/vehicles",
+            get(routes::adapter::get_divera_zuordnung).put(routes::adapter::put_divera_zuordnung),
+        )
         // LLH-1654: Einwurf-Zugänge (Absender ohne Signatur, ADR-0023) verwalten. Die Einwürfe
         // selbst nimmt `public_api::einwurf` an.
         .route(

@@ -71,6 +71,7 @@ import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
 import AdapterVeranstaltungen from './AdapterVeranstaltungen';
 import AdapterWebhook from './AdapterWebhook';
+import AdapterDiveraFahrzeuge from './AdapterDiveraFahrzeuge';
 import { FreigabeDialog } from './EinwurfAlarmDialoge';
 import { Select } from '../../components/Select';
 import PostfachBeispielmail, { PostfachAbgewiesen } from './PostfachBeispielmail';
@@ -84,6 +85,8 @@ const VERANSTALTUNGEN_ABRUF = 'veranstaltungen_abruf';
 const HIORG_EFS = 'hiorg_efs';
 /** Arten, die Veranstaltungen ablegen. */
 const VERANSTALTUNGS_ARTEN = new Set([VERANSTALTUNGEN_ABRUF, HIORG_EFS]);
+/** Art „Divera 24/7 · Fahrzeugstatus“ (LLH-2670): zeigt die Fahrzeuge mit ihrer Zuordnung. */
+const DIVERA_FMS = 'divera_fms';
 /** Arten, die Stammdaten-Schnappschüsse zum Prüfen anlegen. */
 const SCHNAPPSCHUSS_ARTEN = new Set([STAMMDATEN_ABRUF, HIORG_EFS]);
 
@@ -714,6 +717,9 @@ export default function AdapterAnsicht() {
         </Paneel>
 
         {VERANSTALTUNGS_ARTEN.has(adapter.art) && <AdapterVeranstaltungen adapterId={adapter.id} />}
+        {adapter.art === DIVERA_FMS && (
+          <AdapterDiveraFahrzeuge adapterId={adapter.id} darfSchreiben={darfSchreiben} />
+        )}
         <Verlauf versuche={versucheQ} zeit={zeit} versand={versand} />
       </Stapel>
 
