@@ -38,7 +38,7 @@ const ZUSTAENDE = {
   neu: { absender: 'Florian Nord 11-1', fuss: ['Gelesen, nächste', 'Erledigt'] },
   gelesen: { absender: 'Logistiktrupp', fuss: ['Ich übernehme das', 'Erledigt'] },
   beiMir: { absender: 'Abschnitt Süd', fuss: ['Erledigt'] },
-  beiAnderen: { absender: 'San-Zug 6', fuss: [/^Von .+ übernehmen$/] },
+  beiAnderen: { absender: 'San-Zug 6', fuss: [/^Von .+ übernehmen$/, 'Erledigt'] },
   erledigt: { absender: 'Trupp Süd', fuss: ['Wieder öffnen'] },
 } as const;
 type Zustand = keyof typeof ZUSTAENDE;
@@ -272,7 +272,7 @@ test('die Rückfrage passt in den Fuß und unter die Zeile', async ({ page }) =>
         await expect(page.getByText('Lässt sich nicht zurücknehmen.')).toBeInViewport({ ratio: 1 });
         await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
         await expect(taste).toBeInViewport({ ratio: 1 });
-        await expect(page.getByRole('button', { name: 'Behalten' })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('button', { name: 'Abbrechen' })).toBeInViewport({ ratio: 1 });
       });
   }
 });
@@ -323,6 +323,100 @@ test('eine Akte geht auf und zu, die Liste bleibt, wo sie war', async ({ page })
   await page.getByRole('button', { name: 'zurück' }).click();
   await expect(zeile).toBeFocused();
   expect(Math.abs((await zeile.boundingBox())!.y - vorher)).toBeLessThanOrEqual(1);
+});
+
+for (const breite of [360, 390, 844])
+  test(`was aus einer Meldung wird, geht in der Akte: ${breite}`, async ({ page }) => {
+    const hand = breite === 844 ? 'handschuh' : 'hand';
+    const umstaende = { hand, licht: 'tag', breite: breite === 360 ? 390 : breite } as const;
+    const post = await page.request.post(`/api/incidents/${zustaende}/reports`, {
+      data: {
+        absender: `Trupp ${breite}`,
+        inhalt: LANG,
+        meldeweg: 'funk',
+        meldungsart: 'anfrage',
+        ereigniszeit: wireVor(90),
+      },
+    });
+    expect(post.ok(), await post.text()).toBe(true);
+    const { id } = (await post.json()) as { id: number };
+    await ladeInUmstaenden(page, seite(`meldungen?meldung=${id}`, zustaende), umstaende);
+    if (breite === 360) await page.setViewportSize({ width: 360, height: 800 });
+    const akte = page.getByRole('complementary', { name: `Trupp ${breite}` });
+    const messe = async () => {
+      expect((await messeZeile(page)).ueber).toBeLessThanOrEqual(0);
+      if (breite !== 360)
+        await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
+    };
+
+    await page.getByRole('button', { name: 'Mehr' }).click();
+    await liesKurz(page);
+    await bild(page, `mehr-${breite}`);
+    await page.getByRole('menuitem', { name: 'In die Lage' }).click();
+    const text = akte.getByRole('textbox', { name: 'Text für die Lage' });
+    await expect(text).toBeInViewport();
+    await text.fill('Zufahrt nur über die Nordseite');
+    await akte.getByRole('textbox', { name: 'Ort' }).fill('Hafenstraße 5');
+    await messe();
+    await page.context().setOffline(true);
+    const taste = akte.getByRole('button', { name: 'In die Lage übernehmen' });
+    await expect(taste).toHaveAccessibleDescription('ohne Netz');
+    await expect(text).toHaveValue('Zufahrt nur über die Nordseite');
+    await page.context().setOffline(false);
+    await expect(taste).not.toHaveAccessibleDescription('ohne Netz');
+    // Geschlossen und wieder geöffnet steht es noch da.
+    await page.getByRole('button', { name: 'zurück' }).click();
+    await expect(akte).toHaveCount(0);
+    await page.getByRole('button', { name: new RegExp(`Trupp ${breite}`) }).click();
+    await expect(text).toHaveValue('Zufahrt nur über die Nordseite');
+    await taste.click();
+    await expect(akte.getByRole('link', { name: 'ein Eintrag in der Lage' })).toBeVisible();
+    await expect(akte).toContainText('Zufahrt nur über die Nordseite, Hafenstraße 5');
+    await messe();
+
+    // Die Fenster von heute gehen aus der Akte auf und führen zu ihr zurück.
+    for (const name of ['Auftrag erteilen', 'Mit Auftrag verknüpfen', 'Patient anlegen']) {
+      await akte.getByRole('button', { name }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('button.ant-btn-primary')).toBeVisible();
+      await bild(page, `fenster-${breite}-${name.replace(/\W/g, '-')}`);
+      expect((await messeZeile(page)).ueber).toBeLessThanOrEqual(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(akte.getByRole('button', { name })).toBeFocused();
+    }
+  });
+
+test('der Rahmen um die Akte steht nur bei Tastatur, auch bei den Kräften', async ({ page }) => {
+  const einheit = await page.request.post(`/api/incidents/${zustaende}/units`, {
+    data: { name: 'Trupp Rahmen' },
+  });
+  expect(einheit.ok(), await einheit.text()).toBe(true);
+  for (const [ziel, name] of [
+    ['meldungen', /Abschnitt Süd/],
+    ['einheiten', /Trupp Rahmen/],
+  ] as const)
+    await test.step(ziel, async () => {
+      await ladeInUmstaenden(page, seite(ziel, zustaende), {
+        hand: 'hand',
+        licht: 'tag',
+        breite: 390,
+      });
+      const zeile = page.getByRole('button', { name }).first();
+      const akte = page.locator('.ll-akte');
+      const rahmen = () => akte.evaluate((e) => getComputedStyle(e).outlineStyle);
+      await zeile.click();
+      await expect(akte).toBeFocused();
+      expect(await rahmen()).toBe('none');
+      await bild(page, `rahmen-finger-${ziel}`);
+      await page.getByRole('button', { name: 'zurück' }).click();
+      await zeile.focus();
+      await page.keyboard.press('Enter');
+      await expect(akte).toBeFocused();
+      expect(await rahmen()).toBe('solid');
+      await bild(page, `rahmen-tastatur-${ziel}`);
+    });
 });
 
 test('ein Link führt zur erledigten Meldung; einer ins Leere sagt es', async ({ page }) => {
