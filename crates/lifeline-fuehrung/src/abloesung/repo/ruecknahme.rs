@@ -618,7 +618,7 @@ pub(crate) async fn reopen_nach_entlassung_tx(
     jetzt: &str,
 ) -> Result<Option<(i64, String)>, AppError> {
     let grund = BeendetGrund::Entlassung;
-    reopen_beendete_tx(
+    let schicht = reopen_beendete_tx(
         conn,
         einsatz_id,
         benutzer_id,
@@ -627,14 +627,24 @@ pub(crate) async fn reopen_nach_entlassung_tx(
         entlassung_at,
         jetzt,
     )
-    .await
+    .await?;
+    Ok(schicht.map(|(id, name, _)| (id, name)))
+}
+
+/// Die wieder laufende Schicht nach der Rücknahme eines Entlassens ([`reopen_nach_aufloesung_tx`]).
+#[derive(Debug, Default)]
+pub struct SchichtWiederOffen {
+    /// Namen der Ablöser, die inzwischen aufgelöst sind und darum nicht mehr an der Schicht stehen
+    /// (LLH-2711), in der Reihenfolge der Liste.
+    pub abloeser_entfallen: Vec<String>,
 }
 
 /// Öffnet die Schicht wieder, die das Entlassen der ganzen Einheit beendet hat, wenn es
 /// zurückgenommen wird (LLH-2541): Grund `aufloesung`, Ende = Zeitpunkt des Entlassens. Eine früher
 /// beendete bleibt beendet, eine inzwischen begonnene läuft allein weiter. Ablöser, die seither
-/// aufgelöst sind, stehen danach nicht mehr daran. Die Einheit muss schon wieder aktiv sein.
-/// Liefert, ob eine Schicht wieder läuft.
+/// aufgelöst sind, stehen danach nicht mehr daran; ihre Namen liefert das Ergebnis, damit die
+/// Rücknahme sie nennt (LLH-2711). Die Einheit muss schon wieder aktiv sein. `None`, wenn keine
+/// Schicht wieder läuft.
 pub async fn reopen_nach_aufloesung_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -642,7 +652,7 @@ pub async fn reopen_nach_aufloesung_tx(
     einheit_id: i64,
     aufgeloest_at: &str,
     jetzt: &str,
-) -> Result<bool, AppError> {
+) -> Result<Option<SchichtWiederOffen>, AppError> {
     let grund = BeendetGrund::Aufloesung;
     let schicht = reopen_beendete_tx(
         conn,
@@ -654,9 +664,11 @@ pub async fn reopen_nach_aufloesung_tx(
         jetzt,
     )
     .await?;
-    Ok(schicht.is_some())
+    Ok(schicht.map(|(_, _, abloeser_entfallen)| SchichtWiederOffen { abloeser_entfallen }))
 }
 
+/// Gemeinsamer Kern beider Wege: ID der Schicht, Name der Einheit und die Namen der Ablöser, die
+/// beim Grund `aufloesung` aus der Liste fallen, weil sie inzwischen aufgelöst sind.
 async fn reopen_beendete_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -665,7 +677,7 @@ async fn reopen_beendete_tx(
     grund: BeendetGrund,
     beendet_at: &str,
     jetzt: &str,
-) -> Result<Option<(i64, String)>, AppError> {
+) -> Result<Option<(i64, String, Vec<String>)>, AppError> {
     let id: Option<i64> = sqlx::query_scalar(
         "SELECT id FROM einsatz_abloesung \
          WHERE einsatz_id = ? AND einheit_id = ? AND status = 'beendet' \
@@ -684,8 +696,20 @@ async fn reopen_beendete_tx(
     if has_laufende_tx(conn, einheit_id).await? {
         return Ok(None);
     }
+    let mut abloeser_entfallen = Vec::new();
     if grund == BeendetGrund::Aufloesung {
-        // Mit dem Teilbaum gelöste Verweise kommen aus der Liste zurück (`sync_spiegel_tx`).
+        // Mit dem Teilbaum gelöste Verweise kommen aus der Liste zurück (`sync_spiegel_tx`). Wer
+        // seither aufgelöst ist, fällt heraus und wird genannt (LLH-2711).
+        abloeser_entfallen = sqlx::query_scalar(
+            "SELECT e.name FROM einsatz_abloesung_abloeser l \
+             JOIN einsatz_einheit e ON e.id = l.einheit_id \
+             WHERE l.abloesung_id = ? AND e.einsatz_id = ? AND e.aufgeloest_at IS NOT NULL \
+             ORDER BY l.rowid",
+        )
+        .bind(id)
+        .bind(einsatz_id)
+        .fetch_all(&mut *conn)
+        .await?;
         sqlx::query(
             "DELETE FROM einsatz_abloesung_abloeser WHERE abloesung_id = ? AND einheit_id IN \
                 (SELECT id FROM einsatz_einheit WHERE einsatz_id = ? AND aufgeloest_at IS NOT NULL)",
@@ -706,5 +730,5 @@ async fn reopen_beendete_tx(
     .execute(&mut *conn)
     .await?;
     restore_fristen_tx(conn, einsatz_id, benutzer_id, id, &roh, &name, jetzt).await?;
-    Ok(Some((id, name)))
+    Ok(Some((id, name, abloeser_entfallen)))
 }

@@ -949,7 +949,7 @@ async fn savepoint_ende_tx(conn: &mut SqliteConnection, behalten: bool) -> Resul
 /// Nimmt eine Einheit des Teilbaums wieder auf: aktiv, ohne festgehaltene letzte Besetzung, an
 /// ihrer Über-Einheit, mit ihren Sprechgruppen; die Entlassung in ihrer Zeitachse wird mit
 /// [`crate::entlassung::GRUND_RUECKNAHME`] gestrichen, und ihre dabei beendete Schicht läuft
-/// wieder. Eine Einheit, die nicht mehr mit diesem Zeitpunkt aufgelöst ist, bleibt, wie sie ist,
+/// wieder, ohne Ablöser, die inzwischen aufgelöst sind (stehen in `ausgelassen`). Eine Einheit, die nicht mehr mit diesem Zeitpunkt aufgelöst ist, bleibt, wie sie ist,
 /// und steht in `ausgelassen`. Hängt die Wurzel an einer inzwischen aufgelösten Über-Einheit, kommt
 /// sie ohne Über-Einheit zurück.
 #[allow(clippy::too_many_arguments)]
@@ -1090,8 +1090,9 @@ async fn reaktiviere_einheit_tx(
             x => x,
         })?;
     }
-    // Nach dem Streichen: Erst ohne Entlassung ist ihre Periode wieder offen.
-    ergebnis.is_schicht_wieder_offen |= crate::abloesung::repo::reopen_nach_aufloesung_tx(
+    // Nach dem Streichen: Erst ohne Entlassung ist ihre Periode wieder offen. Ein Ablöser, der
+    // inzwischen aufgelöst ist, fällt aus ihrer Liste und wird genannt (LLH-2711).
+    if let Some(schicht) = crate::abloesung::repo::reopen_nach_aufloesung_tx(
         conn,
         einsatz_id,
         benutzer_id,
@@ -1099,7 +1100,16 @@ async fn reaktiviere_einheit_tx(
         &v.entlassen_at,
         jetzt,
     )
-    .await?;
+    .await?
+    {
+        ergebnis.is_schicht_wieder_offen = true;
+        for abloeser in schicht.abloeser_entfallen {
+            ergebnis.ausgelassen.push(RuecknahmeAusgelassen::new(
+                format!("Ablösende Einheit «{abloeser}»"),
+                "inzwischen aufgelöst",
+            ));
+        }
+    }
     ergebnis.einheiten.push(e.id);
     Ok(())
 }
