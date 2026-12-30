@@ -116,4 +116,41 @@ describe('Zeilen', () => {
     expect(getComputedStyle(zeile(1)).minHeight).toBe(hoehe);
     expect(getComputedStyle(zeile(1)).width).toBe('100%');
   });
+
+  it('eine Taste neben der Zeile öffnet sie nicht, und die Pfeile gehen an ihr vorbei', async () => {
+    const onWahl = vi.fn();
+    const onNeben = vi.fn();
+    const zeilen = (hasNeben: boolean) => (
+      <Zeilen
+        gruppen={[
+          {
+            key: 'zuerst',
+            titel: 'Zuerst',
+            zahl: 2,
+            zeilen: [
+              {
+                key: 1,
+                inhalt: 'eins',
+                neben: hasNeben && <button onClick={onNeben}>Bestätigen</button>,
+              },
+              { key: 2, inhalt: 'zwei' },
+            ],
+          },
+        ]}
+        aktiv={null}
+        onWahl={onWahl}
+      />
+    );
+    const { rerender } = render(zeilen(true));
+    const neben = screen.getByRole('button', { name: 'Bestätigen' });
+    expect(neben.closest('.ll-zeilen-zeile')).toBeNull();
+    await userEvent.click(neben);
+    expect(onNeben).toHaveBeenCalledOnce();
+    expect(onWahl).not.toHaveBeenCalled();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(neben).toHaveFocus();
+    // Ist getan, wozu sie da war, geht sie; der Fokus bleibt an ihrer Zeile.
+    rerender(zeilen(false));
+    expect(screen.getByRole('button', { name: 'eins' })).toHaveFocus();
+  });
 });

@@ -14,6 +14,8 @@ interface RueckfrageProps {
   /** Was danach gilt, auch dass es sich nicht zurücknehmen lässt. */
   folge: string;
   onJa: () => void | Promise<void>;
+  /** Blau gefüllt, wie an der `Taste`: erst die fragende, solange gefragt ist die ausführende. */
+  haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. Eine offene Frage lässt nur „Behalten“ zu. */
   gesperrt?: string;
   /** Sperrt nur das Ausführen, solange gefragt ist: „Folge wird geladen“. */
@@ -39,6 +41,7 @@ export function Rueckfrage({
   frage,
   folge,
   onJa,
+  haupt,
   gesperrt,
   jaGesperrt,
   wartet = false,
@@ -126,6 +129,7 @@ export function Rueckfrage({
   return (
     <span ref={huelle} className="ll-rueckfrage" onKeyDown={handleEscape}>
       <Taste
+        haupt={haupt && !offen}
         laeuft={laeuft || (wartet && !offen)}
         gesperrt={offen ? undefined : gesperrt}
         onClick={offen ? keep : ask}
@@ -146,6 +150,7 @@ export function Rueckfrage({
           </span>
           <span>
             <Taste
+              haupt={haupt}
               laeuft={laeuft || wartet}
               gesperrt={gesperrt ?? jaGesperrt}
               onClick={() => void confirm()}

@@ -21,6 +21,8 @@ interface ZeilenGruppe<K extends string | number> {
     id?: string;
     /** Was in der Zeile steht, ohne eigene Bedienung: Sie ist als Ganzes die Taste. */
     inhalt: ReactNode;
+    /** Eine Taste neben der Zeile, außerhalb ihrer Fläche. Nur für Eiliges, das nicht warten kann. */
+    neben?: ReactNode;
   }[];
 }
 
@@ -43,7 +45,7 @@ const SPRUNG: Record<string, (von: number, anzahl: number) => number> = {
 
 /**
  * Dinge untereinander, je Gruppe ein Kopf. Eine Zeile öffnet ihr Ding, mehr kann sie nicht: Schritte
- * stehen in der Akte.
+ * stehen in der Akte, der eine eilige daneben (`neben`).
  *
  * Die Liste ist ein Halt für Tab, an der offenen Zeile. Pfeile, Pos1 und Ende gehen über alle Gruppen
  * und bewegen nur den Fokus, Enter öffnet. Am Ende bleiben sie stehen.
@@ -91,18 +93,19 @@ export function Zeilen<K extends string | number>({
           </h2>
           <ul className="ll-zeilen-liste">
             {zeilen.map((z) => (
-              <li key={z.key}>
+              // Auch von der Taste daneben: Verschwindet sie, hat die Zeile den Fokus.
+              <li key={z.key} onFocus={() => setFokus(z.key)}>
                 <button
                   type="button"
                   id={z.id}
                   className="ll-zeilen-zeile"
                   aria-current={z.key === aktiv ? 'true' : undefined}
                   tabIndex={z.key === halt ? 0 : -1}
-                  onFocus={() => setFokus(z.key)}
                   onClick={() => onWahl(z.key)}
                 >
                   {z.inhalt}
                 </button>
+                {z.neben && <div className="ll-zeilen-neben">{z.neben}</div>}
               </li>
             ))}
           </ul>

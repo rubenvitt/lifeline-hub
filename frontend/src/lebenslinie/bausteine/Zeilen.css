@@ -40,6 +40,34 @@
   border-block-end: 0;
 }
 
+/* Die Taste steht unter der Zeile, rechts beim Daumen, breit neben ihr. Eine `Rueckfrage` darin fragt
+   in eigener Reihe unter beiden. */
+.ll-zeilen-neben {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ll-a);
+  padding: 0 calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.4);
+}
+
+@container (min-width: 44em) {
+  .ll-zeilen-liste > li:has(> .ll-zeilen-neben) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--ll-a);
+    padding-inline-end: calc(var(--ll-b) * 0.5);
+  }
+
+  .ll-zeilen-liste > li > .ll-zeilen-zeile {
+    flex: 1 1 0;
+  }
+
+  .ll-zeilen-neben {
+    display: contents;
+  }
+}
+
 .ll-zeilen-zeile {
   box-sizing: border-box;
   display: block;

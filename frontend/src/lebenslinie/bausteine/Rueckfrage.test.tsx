@@ -232,4 +232,14 @@ describe('Rueckfrage', () => {
     await userEvent.click(taste('Behalten'));
     expect(isZu()).toBe(true);
   });
+
+  test('`haupt`: gefüllt ist erst die fragende, dann nur die ausführende Taste', async () => {
+    render(
+      <Rueckfrage haupt taste="Empfang bestätigen" frage="Empfang?" folge={FOLGE} onJa={vi.fn()} />,
+    );
+    expect(taste('Empfang bestätigen')).toHaveClass('ll-taste-haupt');
+    await userEvent.click(taste('Empfang bestätigen'));
+    expect(taste('Behalten')).not.toHaveClass('ll-taste-haupt');
+    expect(taste('Empfang bestätigen')).toHaveClass('ll-taste-haupt');
+  });
 });
