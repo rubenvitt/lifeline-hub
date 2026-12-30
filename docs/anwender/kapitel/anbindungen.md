@@ -489,19 +489,31 @@ wie viele gerade verfügbar sind. Übernommen werden nur Zahlen, keine Namen (Hi
 2. Unter „Rückmeldungen und Verfügbarkeit“ „An“ wählen und „Speichern“ wählen.
 3. „Verbindung prüfen“ wählen. Mit „An“ prüft sie auch den Abruf der Verfügbarkeit; ein Konto,
    das bei Divera die Verfügbarkeit nicht sehen darf, fällt hier auf.
+4. Nach dem nächsten Abruf zeigt jeder Einsatzvorschlag aus Divera auf „Einsätze“ seine
+   Rückmeldungen, etwa „12 von 40 Rückmeldungen · Komme 8 · Später 3 · Nicht 1“, mit „Stand“ und
+   Uhrzeit.
 
-Danach zeigt jeder Einsatzvorschlag aus Divera seine Rückmeldungen, etwa „12 von 40
-Rückmeldungen · Komme 8 · Später 3 · Nicht 1“, mit „Stand“ und Uhrzeit. Ist der Vorschlag als
-Einsatz angelegt oder mit einem verknüpft, stehen dieselben Zahlen im Block „Erwartet“ auf den
-Seiten „Kräfte“ und „Fahrzeuge“, auch wenn dort sonst nichts erwartet wird. Wer Einsätze anlegen
-darf, sieht auf „Einsätze“ das Paneel „Verfügbarkeit“: je Status der Einheit, wie viele Helfer ihn
-gesetzt haben, und für den ersten Status die Aufschlüsselung nach Qualifikation.
+   ![Einsatzvorschlag aus Divera mit seinen Rückmeldungen je Status](../bilder/anbindungen/divera-rueckmeldungen.png)
 
-![Einsatzvorschlag aus Divera mit seinen Rückmeldungen je Status](../bilder/anbindungen/divera-rueckmeldungen.png)
+Ist der Vorschlag als Einsatz angelegt oder mit einem verknüpft, stehen dieselben Zahlen im Block
+„Erwartet“ auf den Seiten „Kräfte“ und „Fahrzeuge“, auch wenn dort sonst nichts erwartet wird.
 
 Die Zahlen folgen dem Intervall des Adapters, mit Webhook schneller. Beendet Divera den Alarm,
 bleibt seine letzte Zählung stehen. „Aus“ nimmt das Paneel „Verfügbarkeit“ beim nächsten Abruf
 weg; die Zahlen an den Vorschlägen bleiben auf ihrem letzten Stand.
+
+### Verfügbarkeit aus Divera 24/7 ansehen
+
+Ist bei einem Divera-Adapter „Rückmeldungen und Verfügbarkeit“ an, steht auf „Einsätze“ das
+Paneel „Verfügbarkeit“. Für alle, die Einsätze anlegen dürfen:
+
+1. „Einsätze“ öffnen. Das Paneel „Verfügbarkeit“ nennt je Status der Einheit, wie viele Helfer
+   ihn in Divera gesetzt haben, darunter für den ersten Status die Zahl je Qualifikation und den
+   „Stand“.
+
+   ![Paneel „Verfügbarkeit“ auf „Einsätze“ mit drei Status und dem ersten nach Qualifikation](../bilder/anbindungen/divera-verfuegbarkeit.png)
+
+Mit mehreren Divera-Adaptern steht jeder mit seinem Namen in einer eigenen Zeile.
 
 ### Fahrzeugstatus aus Divera 24/7 übernehmen
 
@@ -1058,8 +1070,6 @@ Angaben mehr, und von beiden nur Zahlen:
   Aufschlüsselung nach Qualifikation. Für die übrigen Status gibt es sie bewusst nicht: In einer
   kleinen Gruppe verriete „1 Notfallsanitäter nicht verfügbar“ eine Person. Die Listen mit Namen,
   die Divera Konten mit dem Recht „Namen und Statusdetails“ liefert, liest der Hub nie.
-
-![Paneel „Verfügbarkeit“ auf „Einsätze“ mit drei Status und dem ersten nach Qualifikation](../bilder/anbindungen/divera-verfuegbarkeit.png)
 
 Gespeichert wird nur der letzte Stand: die Zahlen am Einsatzvorschlag und die Verfügbarkeit am
 Adapter, jeweils mit dem Zeitpunkt der letzten Änderung, ohne Verlauf. Eine neue Zahl schreibt
