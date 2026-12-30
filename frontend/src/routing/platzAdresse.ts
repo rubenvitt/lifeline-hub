@@ -88,9 +88,21 @@ export function goOhneDruck(schritt: () => void): Folge {
   return dieser.folge;
 }
 
+/** Der `state` einer Weiterleitung, die niemand gedrückt hat: `ohneDruckVon` ist der Eintrag, den sie ersetzt. */
+interface WeiterleitungStand {
+  ohneDruckVon: string;
+}
+
+/**
+ * `state` für eine Weiterleitung von `von` (`location.key`), etwa die Weiche der Module nach dem
+ * Einsatzwechsel (LLH-2712): Was der Rahmen davor gestellt hat, bleibt stehen.
+ */
+export const weiterleitungStand = (von: string): WeiterleitungStand => ({ ohneDruckVon: von });
+
 /** Kam der Wechsel vom Eintrag `von` (`location.key`) zu `nach` ohne einen Druck zustande? */
 export const isOhneDruck = (von: string, nach: Location): boolean =>
-  ohneDruck?.von === von && ohneDruck.nach === adresse(nach);
+  (ohneDruck?.von === von && ohneDruck.nach === adresse(nach)) ||
+  (nach.state as Partial<WeiterleitungStand> | null)?.ohneDruckVon === von;
 
 /** Hat {@link usePlatzAdresse} hier einen Platz geöffnet? Dann ist die Adresse kein Rollziel. */
 export const isPlatzOffen = (location: Location): boolean => standVon(location) !== null;
