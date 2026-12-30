@@ -285,6 +285,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       'einsatz-bruchstelle',
       // Ein Abschluss lässt nur noch ungesehene Alarme offen.
       'einsatz-alarme',
+      // LLH-2739: Rückmeldungen der Divera-Alarme, nur als Zahl.
+      'einsatz-alarm-rueckmeldungen',
     ]);
   });
 

@@ -243,6 +243,11 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
         "/api/incidents/{id}/resource-requests",
         Some("nachforderungen"),
     ),
+    // Rückmeldungen der Divera-Alarme (LLH-2739) stehen im Block „Erwartet“ der Nachforderungen.
+    (
+        "/api/incidents/{id}/alarm-responses",
+        Some("nachforderungen"),
+    ),
     // Sprechgruppen, Ort-Vorschau und die Ortssuche des Ortsfelds (LFH-1175) gehören keinem
     // Modul (wie die Einsatz-Kopfdaten).
     ("/api/incidents/{id}/talk-groups", None),
