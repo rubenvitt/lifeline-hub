@@ -35,9 +35,16 @@ export function FormularMeldung({ ablehnung, hinweis }: FormularMeldungProps) {
   );
 }
 
-/** „Nicht eingetragen: Zeit liegt in der Zukunft“ in einer Zeile, notfalls nur sein Anfang vor dem Grund. */
-export const kurzText = (text: string): string =>
-  text.length <= EINE_ZEILE ? text : text.split(':', 1)[0];
+/**
+ * „Nicht eingetragen: Zeit liegt in der Zukunft“ in einer Zeile, notfalls nur sein Anfang vor dem Grund.
+ * Ohne Antwort gibt es kein „Nicht …“ davor (LLH-2740): Dann bleibt der Anfang vor dem Gedankenstrich,
+ * „Keine Antwort“ oder „RK 1: Keine Antwort“.
+ */
+export const kurzText = (text: string): string => {
+  if (text.length <= EINE_ZEILE) return text;
+  const vorStrich = text.split(' — ', 1)[0];
+  return vorStrich.length <= EINE_ZEILE ? vorStrich : vorStrich.split(':', 1)[0];
+};
 
 /** Am Handy und mit Handschuh trägt der Fuß neben den Tasten nur zwei Zeilen Text. */
 export function useIsFussKnapp(): boolean {

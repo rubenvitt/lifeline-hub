@@ -1,7 +1,6 @@
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import { fehlerText } from '../../api/client';
 import type { Nachforderung } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
@@ -33,6 +32,7 @@ import {
   Akte,
   Feld,
   Klappe,
+  scheiterText,
   Taste,
   useAkteEntwurf,
   useQuittung,
@@ -190,8 +190,8 @@ function EintreffenFormular({
       const eingabe = eintreffenBody(werte, kontext.einheiten);
       await track(() => mutation.mutateAsync({ id: n.id, eingabe }));
     } catch (e) {
-      entwurf.reject(`Nicht eingetragen: ${fehlerText(e)}`);
-      meldeAblehnung(`${titelVon(n)} nicht eingetragen: ${fehlerText(e)}`);
+      entwurf.reject(scheiterText('Nicht eingetragen', e));
+      meldeAblehnung(scheiterText(`${titelVon(n)} nicht eingetragen`, e));
     } finally {
       unterwegs.current = false;
     }
