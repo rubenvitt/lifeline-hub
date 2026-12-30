@@ -28,12 +28,14 @@ import {
   Textstufe,
   schriftStil,
   useRollen,
+  useTrenner,
 } from '../../../components/instrument';
 import { KennungsLink } from '../../../components/kennungsLink';
 import { SpeicherFehler } from '../../../components/SpeicherHinweis';
 import { uebungszeitJetzt } from '../../../einsatz/uebungUhr';
 import { meldungenPfad } from '../../../routing/deeplinks';
 import { REAKTION, WEG } from '../../../stammdaten/drehbuch/drehbuchText';
+import { innenRahmen, kartenkante, stattKante } from '../../../theme/randkante';
 import {
   absender,
   ausgabeWahl,
@@ -309,7 +311,8 @@ function WegMarke({ einlage }: { einlage: UebungEinlage }) {
 /** Erwartete Reaktion und Regie-Notiz als Begriffsliste. */
 function Hinweise({ einlage }: { einlage: UebungEinlage }) {
   const { token, rollen } = useRollen();
-  const erwartet = [einlage.expect.map((r) => REAKTION[r]).join(' · '), einlage.expect_note ?? '']
+  const trenner = useTrenner();
+  const erwartet = [einlage.expect.map((r) => REAKTION[r]).join(trenner), einlage.expect_note ?? '']
     .filter(Boolean)
     .join(' – ');
   if (!erwartet && !einlage.note) return null;
@@ -383,8 +386,8 @@ function FaelligKarte({
       aria-label={`Einlage ${einlageNr(einlage.nr)}`}
       style={{
         background: rollen.achtungFlaeche,
-        border: `1px solid ${rollen.linie}`,
-        borderLeft: `3px solid ${rollen.achtung}`,
+        border: innenRahmen(rollen.linie),
+        borderLeft: kartenkante(rollen.achtung),
         padding: `${token.paddingSM}px ${token.padding}px`,
         display: 'flex',
         flexDirection: 'column',
@@ -395,7 +398,10 @@ function FaelligKarte({
         <div style={{ flex: 1, minWidth: 0 }}>
           <Kennzeile einlage={einlage} gross />
         </div>
-        <span style={{ ...schriftStil('textKlein'), color: rollen.achtungText }}>
+        <span
+          {...stattKante('achtung')}
+          style={{ ...schriftStil('textKlein'), color: rollen.achtungText }}
+        >
           {minuten < 1 ? 'fällig' : `fällig ${relativ(minuten, 'seit')}`}
         </span>
       </Stapel>
@@ -528,10 +534,11 @@ function GelaufenZeile({
 }) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
+  const trenner = useTrenner();
   const wann = einlage.done_at ? zeitKurz(einlage.done_at, konventionen) : '';
   const tplus =
     einlage.done_exercise_time_ms != null ? uebungszeit(einlage.done_exercise_time_ms) : '';
-  const stand = [wann, tplus].filter(Boolean).join(' · ');
+  const stand = [wann, tplus].filter(Boolean).join(trenner);
   const wort =
     einlage.state === 'uebersprungen'
       ? 'übersprungen'

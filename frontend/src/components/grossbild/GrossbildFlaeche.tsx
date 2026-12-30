@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { useAlarmZone } from '../../alarm/alarmZoneSpeicher';
 import { abonniereLiveStatus, leseLiveStatus } from '../../live/liveStatusStore';
 import type { LiveVerbindungsStatus } from '../../live/liveVerbindung';
+import { BisherigContext } from '../../einsatz/neuerRahmen';
 import { useOnline } from '../../offline/useOnline';
 import type { Einsatzart } from '../../api/types';
 import { IconPfeileEinwaerts, IconVollbildEcken, IconWarndreieck } from '../../icons';
@@ -20,6 +21,7 @@ import { useRollen } from '../instrument/rollenwerte';
 import { statusFlaeche } from '../instrument/statusFlaeche';
 import { GROSS_BEZUG, grossMass } from './grossMass';
 import { useBildschirmWach } from './useBildschirmWach';
+import { BISHERIG } from '../../theme/randkante';
 
 /**
  * Ebene der Fläche ohne Vollbild: über jedem klebenden Rahmen (`RAHMEN_EBENE` 100, Alarmzone
@@ -175,149 +177,152 @@ export default function GrossbildFlaeche({
   };
 
   return createPortal(
-    <div
-      ref={flaeche}
-      role="dialog"
-      aria-modal="true"
-      aria-label={titel}
-      data-lfh="grossbild"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: GROSSBILD_EBENE,
-        overflow: 'hidden',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: grossMass(GROSS_BEZUG.luft),
-        padding: `${grossMass(GROSS_BEZUG.luft)} ${grossMass(GROSS_BEZUG.rand)}`,
-        background: rollen.grund,
-        color: rollen.text,
-        fontFamily: schrift.text,
-      }}
-    >
+    <BisherigContext value>
       <div
-        data-lfh="grossbild-kopf"
+        ref={flaeche}
+        role="dialog"
+        aria-modal="true"
+        aria-label={titel}
+        data-lfh="grossbild"
+        {...BISHERIG}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: grossMass(24),
-          flexShrink: 0,
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: grossMass(GROSS_BEZUG.titel),
-            lineHeight: 1.2,
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-          }}
-        >
-          {titel}
-        </h1>
-        {meta != null && (
-          <span
-            data-lfh="grossbild-meta"
-            style={{
-              ...kopfSchrift,
-              fontFamily: schrift.zahl,
-              fontVariantNumeric: 'tabular-nums',
-              color: rollen.gedaempft,
-            }}
-          >
-            {meta}
-          </span>
-        )}
-        <span style={{ flex: 1 }} />
-        <span role="status" style={{ display: 'contents' }}>
-          {alarme > 0 && (
-            <span
-              data-lfh="grossbild-alarme"
-              style={{
-                ...kopfSchrift,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: grossMass(12),
-                minHeight: grossMass(56),
-                paddingInline: grossMass(20),
-                background: alarmFarbe.grund,
-                boxShadow: `inset ${grossMass(6)} 0 0 0 ${alarmFarbe.kante}`,
-                color: alarmFarbe.text,
-                fontWeight: 700,
-              }}
-            >
-              <IconWarndreieck />
-              {countText(alarme, 'Alarm', 'Alarme')}
-            </span>
-          )}
-          {hinweise > 0 && (
-            <span
-              data-lfh="grossbild-hinweise"
-              style={{
-                ...kopfSchrift,
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: grossMass(56),
-                paddingInline: grossMass(20),
-                background: hinweisFarbe.grund,
-                boxShadow: `inset ${grossMass(3)} 0 0 0 ${hinweisFarbe.kante}`,
-                color: hinweisFarbe.text,
-                fontWeight: 600,
-              }}
-            >
-              {countText(hinweise, 'Hinweis', 'Hinweise')}
-            </span>
-          )}
-        </span>
-        {verbindung != null && (
-          <span
-            data-lfh="grossbild-verbindung"
-            style={{
-              ...kopfSchrift,
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: grossMass(56),
-              paddingInline: grossMass(20),
-              background: achtungFarbe.grund,
-              boxShadow: `inset ${grossMass(3)} 0 0 0 ${achtungFarbe.kante}`,
-              color: achtungFarbe.text,
-              fontWeight: 700,
-            }}
-          >
-            {verbindung}
-          </span>
-        )}
-        <UebungsMarke einsatz={einsatz} groesse="grossbild" />
-        {canVollbild && !isVollbild && (
-          <Button icon={<IconVollbildEcken />} onClick={requestVollbild} style={knopfStil}>
-            Vollbild
-          </Button>
-        )}
-        <Button
-          ref={verlassenKnopf}
-          icon={<IconPfeileEinwaerts />}
-          onClick={() => verlassen.current()}
-          style={knopfStil}
-        >
-          Großbild verlassen
-        </Button>
-      </div>
-      <div
-        data-lfh="grossbild-inhalt"
-        style={{
-          flex: 1,
-          minHeight: 0,
+          position: 'fixed',
+          inset: 0,
+          zIndex: GROSSBILD_EBENE,
+          overflow: 'hidden',
+          boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           gap: grossMass(GROSS_BEZUG.luft),
+          padding: `${grossMass(GROSS_BEZUG.luft)} ${grossMass(GROSS_BEZUG.rand)}`,
+          background: rollen.grund,
+          color: rollen.text,
+          fontFamily: schrift.text,
         }}
       >
-        {children}
+        <div
+          data-lfh="grossbild-kopf"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: grossMass(24),
+            flexShrink: 0,
+          }}
+        >
+          <h1
+            style={{
+              margin: 0,
+              fontSize: grossMass(GROSS_BEZUG.titel),
+              lineHeight: 1.2,
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+            }}
+          >
+            {titel}
+          </h1>
+          {meta != null && (
+            <span
+              data-lfh="grossbild-meta"
+              style={{
+                ...kopfSchrift,
+                fontFamily: schrift.zahl,
+                fontVariantNumeric: 'tabular-nums',
+                color: rollen.gedaempft,
+              }}
+            >
+              {meta}
+            </span>
+          )}
+          <span style={{ flex: 1 }} />
+          <span role="status" style={{ display: 'contents' }}>
+            {alarme > 0 && (
+              <span
+                data-lfh="grossbild-alarme"
+                style={{
+                  ...kopfSchrift,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: grossMass(12),
+                  minHeight: grossMass(56),
+                  paddingInline: grossMass(20),
+                  background: alarmFarbe.grund,
+                  boxShadow: `inset ${grossMass(6)} 0 0 0 ${alarmFarbe.kante}`,
+                  color: alarmFarbe.text,
+                  fontWeight: 700,
+                }}
+              >
+                <IconWarndreieck />
+                {countText(alarme, 'Alarm', 'Alarme')}
+              </span>
+            )}
+            {hinweise > 0 && (
+              <span
+                data-lfh="grossbild-hinweise"
+                style={{
+                  ...kopfSchrift,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: grossMass(56),
+                  paddingInline: grossMass(20),
+                  background: hinweisFarbe.grund,
+                  boxShadow: `inset ${grossMass(3)} 0 0 0 ${hinweisFarbe.kante}`,
+                  color: hinweisFarbe.text,
+                  fontWeight: 600,
+                }}
+              >
+                {countText(hinweise, 'Hinweis', 'Hinweise')}
+              </span>
+            )}
+          </span>
+          {verbindung != null && (
+            <span
+              data-lfh="grossbild-verbindung"
+              style={{
+                ...kopfSchrift,
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: grossMass(56),
+                paddingInline: grossMass(20),
+                background: achtungFarbe.grund,
+                boxShadow: `inset ${grossMass(3)} 0 0 0 ${achtungFarbe.kante}`,
+                color: achtungFarbe.text,
+                fontWeight: 700,
+              }}
+            >
+              {verbindung}
+            </span>
+          )}
+          <UebungsMarke einsatz={einsatz} groesse="grossbild" />
+          {canVollbild && !isVollbild && (
+            <Button icon={<IconVollbildEcken />} onClick={requestVollbild} style={knopfStil}>
+              Vollbild
+            </Button>
+          )}
+          <Button
+            ref={verlassenKnopf}
+            icon={<IconPfeileEinwaerts />}
+            onClick={() => verlassen.current()}
+            style={knopfStil}
+          >
+            Großbild verlassen
+          </Button>
+        </div>
+        <div
+          data-lfh="grossbild-inhalt"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: grossMass(GROSS_BEZUG.luft),
+          }}
+        >
+          {children}
+        </div>
       </div>
-    </div>,
+    </BisherigContext>,
     document.body,
   );
 }

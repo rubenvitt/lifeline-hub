@@ -64,3 +64,23 @@
       'kante inhalt inhalt';
   }
 }
+
+/* Im neuen Einsatzrahmen ohne Lagekante (`lebenslinie/AGENTS.md`, „Kein Balken, keine
+   Großbuchstaben“): Zeichen und Wort der Lage stehen im Kopf, die Spalte entfällt ganz. */
+@media screen {
+  :root[data-lfh-rahmen='neu'] .lfh-gliederung__kante {
+    display: none;
+  }
+  :root[data-lfh-rahmen='neu'] .lfh-gliederung__zeile {
+    grid-template-columns: 158px minmax(0, 1fr) 132px;
+    grid-template-areas: 'kopf inhalt zahl';
+  }
+  @container (max-width: 559.98px) {
+    :root[data-lfh-rahmen='neu'] .lfh-gliederung__zeile {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'kopf zahl'
+        'inhalt inhalt';
+    }
+  }
+}

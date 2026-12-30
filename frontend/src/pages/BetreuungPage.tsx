@@ -32,6 +32,7 @@ import {
 } from '../betreuung/BetreuungDialoge';
 import { istVoll, personenZahl, volleStellenSegment } from '../betreuung/betreuungText';
 import StellenBlock, { type StelleAktion } from '../betreuung/StellenBlock';
+import { useFilterImKopf } from '../betreuung/useFilterImKopf';
 import UnterbringungKennzahlen from '../betreuung/UnterbringungKennzahlen';
 import { unterbringungKennzahl, unterbringungKurzform } from '../betreuung/unterbringungKennzahl';
 import { Filterhinweis, KlappBand } from '../components/instrument';
@@ -48,6 +49,9 @@ import { modulName } from '../einsatz/modulRegistry';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { useAdressWahl } from '../routing/useAdressWert';
+
+/** Fläche mit Sortierung und Filtern, die „Filter“ am Handy im neuen Rahmen aufklappt. */
+const WAHLEN_ID = 'betreuung-wahlen';
 
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
 const betreuungRechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
@@ -163,6 +167,10 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
   const gezeigteStellen = useMemo(
     () => (nur === 'voll' ? stellen.filter(istVoll) : stellen),
     [nur, stellen],
+  );
+  const filter = useFilterImKopf(
+    WAHLEN_ID,
+    nur === 'voll' ? [{ text: 'voll oder überbelegt', onAufheben: () => setNur(undefined) }] : [],
   );
   // Ein Live-Refetch kommt bei offenem Dialog an; die Dialoge rechnen gegen diesen Stand.
   const aktuelleStelle = (s: Betreuungsstelle) => stellen.find((x) => x.id === s.id) ?? s;
@@ -314,12 +322,15 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
           ]}
         />
       }
+      // Auch beim Laden: Käme die Taste erst mit den Daten, rückte alles darunter.
+      aktionen={!gescheitert && !leer && filter.knopf}
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         <Button type="primary" disabled={!darfSchreiben} onClick={oeffneStelleAnlegen}>
           Betreuungsstelle anlegen
         </Button>
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben ? oeffneStelleAnlegen : undefined}
       hinweis={
         <SeitenHinweise
@@ -380,7 +391,8 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
               zielVoll={betreuungPfad(einsatzId, { nur: 'voll' })}
             />
           </KlappBand>
-          {nur != null && (
+          {/* Am Handy im neuen Rahmen steht die Eingrenzung bei den Filtern der Liste. */}
+          {nur != null && !filter.liste && (
             <div style={{ marginBottom: token.marginSM }}>
               <Filterhinweis
                 merkmale={['voll oder überbelegt']}
@@ -395,6 +407,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
             leerText={nur != null ? 'Keine vollen oder überbelegten Betreuungsstellen' : undefined}
             namentlich={betreuungQuery.data?.namentlich}
             ladend={ladend}
+            filter={filter.liste}
             darfSchreiben={darfSchreiben}
             darfMelden={darfMelden}
             onBelegungMelden={oeffneBelegung}

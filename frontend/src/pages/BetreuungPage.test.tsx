@@ -17,6 +17,8 @@ import { setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import { rechteFuer } from '../test/rechte';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { waehle } from '../test/auswahlListe';
 
 const einsatz = vi.hoisted(() => ({
   wert: {
@@ -85,7 +87,18 @@ const MIT_DATEN: BetreuungUebersicht = { stellen: [TURNHALLE, STADION, SCHULE] }
  */
 const BENUTZER_ID = 1;
 
-function renderPage(pfad = '/einsaetze/1/betreuung', vorbelegen?: (client: QueryClient) => void) {
+/** Die Seite im neuen Rahmen am Handy (nj8658vv). */
+const AM_HANDY = (
+  <HandyRahmen titel="Betreuung">
+    <BetreuungPage />
+  </HandyRahmen>
+);
+
+function renderPage(
+  pfad = '/einsaetze/1/betreuung',
+  vorbelegen?: (client: QueryClient) => void,
+  isHandy = false,
+) {
   server.use(meHandler(benutzerFixture({ id: BENUTZER_ID, anzeigename: 'Leitung' })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vorbelegen?.(client);
@@ -95,7 +108,10 @@ function renderPage(pfad = '/einsaetze/1/betreuung', vorbelegen?: (client: Query
         <AuthProvider>
           <MemoryRouter initialEntries={[pfad]}>
             <Routes>
-              <Route path="/einsaetze/:id/betreuung" element={<BetreuungPage />} />
+              <Route
+                path="/einsaetze/:id/betreuung"
+                element={isHandy ? AM_HANDY : <BetreuungPage />}
+              />
               <Route path="/einsaetze/:id/lagekarte" element={<LagekarteSonde />} />
               <Route path="/einsaetze/:id/evakuierung" element={<EvakuierungSonde />} />
               <Route path="/einsaetze/:id/betreuung/:stelleId" element={<StelleSonde />} />
@@ -973,5 +989,75 @@ describe('BetreuungPage (LFH-639)', () => {
       await screen.findByText('Stelle geschlossen: Zurücknehmen gesperrt'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /zurücknehmen$/ })).toBeNull();
+  });
+});
+
+describe('BetreuungPage am Handy im neuen Rahmen (nj8658vv)', () => {
+  const VOLL = stelle({
+    id: 12,
+    bezeichnung: 'Halle Süd',
+    kapazitaet_personen: 50,
+    belegung: { id: 33, belegt: 50, zeitpunkt_at: '2026-09-23 10:00:00' },
+  });
+  const zeige = (pfad?: string) => renderPage(pfad, undefined, true);
+  const namen = () =>
+    Array.from(document.querySelectorAll('[data-lfh="datensicht-karte"] a')).map(
+      (a) => a.textContent,
+    );
+  const taste = (name = 'Filter') => screen.getByRole('button', { name });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(390);
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Hochwasser',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
+    api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, STADION, SCHULE, VOLL] });
+    freigaben.wert = freigabenFixture();
+  });
+
+  it('Karten statt Tabelle, „Filter“ steht im Seitenkopf und über der Liste keine eigene Zeile', async () => {
+    zeige();
+    expect(await screen.findByText('Turnhalle Ost')).toBeInTheDocument();
+    expect(document.querySelector('.ant-table')).toBeNull();
+    expect(taste().closest('[data-lfh="seitenkopf"]')).not.toBeNull();
+    expect(document.querySelector('[data-lfh="datensicht-werkzeuge"]')).toHaveAttribute(
+      'data-schwebend',
+    );
+    expect(screen.queryByRole('button', { name: /Spalten/ })).toBeNull();
+  });
+
+  it('hinter „Filter“ wird sortiert und gefiltert, die Taste zählt nur Eingrenzungen', async () => {
+    zeige();
+    await screen.findByText('Turnhalle Ost');
+    await userEvent.click(taste());
+    await waehle('Sortieren', 'Frei, absteigend');
+    expect(namen()).toEqual(['Turnhalle Ost', 'Weserstadion', 'Halle Süd', 'Schule Nord']);
+    expect(taste()).toBeInTheDocument();
+    await waehle('Art', 'Anlaufstelle');
+    expect(namen()).toEqual(['Weserstadion']);
+    expect(taste('Filter (1)')).toBeInTheDocument();
+  });
+
+  it('`?nur=voll` steht als Text mit Taste zum Aufheben, die Taste zählt es mit', async () => {
+    zeige('/einsaetze/1/betreuung?nur=voll');
+    expect(await screen.findByText('Halle Süd')).toBeInTheDocument();
+    expect(namen()).toEqual(['Halle Süd']);
+    expect(document.querySelector('[data-lfh="filterhinweis"]')).toBeNull();
+    expect(taste('Filter (1)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'voll oder überbelegt aufheben' }));
+    expect(await screen.findByText('Turnhalle Ost')).toBeInTheDocument();
+    expect(taste()).toHaveFocus();
+  });
+
+  it('ohne Stelle gibt es nichts zu filtern und keine Taste', async () => {
+    api.ladeBetreuung.mockResolvedValue({ stellen: [] });
+    zeige();
+    await screen.findByText('Keine Betreuungsstellen');
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
   });
 });

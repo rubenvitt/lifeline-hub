@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { parseRouteId, lageberichtePfad, lageberichtDetailPfad } from '../routing/deeplinks';
 import { einsatzKeys } from '../api/queryKeys';
@@ -68,7 +69,7 @@ import {
   verteilerNamesFromForm,
   type VerteilerFormValues,
 } from '../entwurf/verteilerKern';
-import { Feld, Paneel, monoStil, Knopfreihe, schriftStil } from '../components/instrument';
+import { Feld, Paneel, Stapel, monoStil, Knopfreihe, schriftStil } from '../components/instrument';
 import './lageberichtPrint.css';
 import { flaeche } from '../theme/tokens';
 import { ListenRueckweg } from '../components/ListenRueckweg';
@@ -104,6 +105,7 @@ function LageberichtDetail() {
   const idGueltig = parseRouteId(lbId) != null;
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   const [form] = Form.useForm<FormWerte>();
   const { token } = theme.useToken();
   /**
@@ -419,6 +421,15 @@ function LageberichtDetail() {
       ? verteilerNamesFromForm(formVerteiler, verteilerQuellen, bericht.verteiler)
       : verteilerNames(bericht.verteiler);
 
+  // Derselbe Träger wie in der Liste: Fachlabel und Phasenfarbe aus der geteilten Achse. `istEntwurf`
+  // steuert die Knöpfe, nicht das Etikett.
+  const status = (
+    <StatusBadge
+      phase={LAGEBERICHT_STATUS[bericht.status].phase}
+      label={LAGEBERICHT_STATUS[bericht.status].label}
+    />
+  );
+
   return (
     <div className="lagebericht-print-root" data-lfh="druckwurzel">
       {/* Rückfrage vor dem Verlassen mit ungespeicherter Fassung — Zwilling in `BefehlDetailPage`
@@ -472,18 +483,28 @@ function LageberichtDetail() {
       <EinsatzSeite
         // Editor: reine Schreibfläche, ausdrücklich in Lesebreite.
         breite="schmal"
-        titel={bericht.titel}
+        // Am Handy im neuen Rahmen steht der Status beim Namen wie auf den anderen Akten; neben zwei
+        // Tasten fiele er aus der Zeile.
+        titel={
+          handy ? (
+            <Stapel als="span" richtung="zeile" abstand="sm" ausrichten="mitte">
+              <span>{bericht.titel}</span>
+              {status}
+            </Stapel>
+          ) : (
+            bericht.titel
+          )
+        }
         meta={
-          <Space size={token.marginSM} wrap>
-            {/* Derselbe Träger wie in der Liste: Fachlabel und Phasenfarbe aus der geteilten
-                Achse. `istEntwurf` steuert die Knöpfe, nicht das Etikett. */}
-            <StatusBadge
-              phase={LAGEBERICHT_STATUS[bericht.status].phase}
-              label={LAGEBERICHT_STATUS[bericht.status].label}
-            />
-            <span>{v?.label ?? bericht.vorlage}</span>
-            <span>v{bericht.version}</span>
-          </Space>
+          handy ? (
+            [v?.label ?? bericht.vorlage, `v${bericht.version}`]
+          ) : (
+            <Space size={token.marginSM} wrap>
+              {status}
+              <span>{v?.label ?? bericht.vorlage}</span>
+              <span>v{bericht.version}</span>
+            </Space>
+          )
         }
         breadcrumb={
           <Breadcrumb
@@ -505,7 +526,7 @@ function LageberichtDetail() {
           name: 'Weitere Aktionen zum Lagebericht',
           eintraege: [...(etbSprung ? [etbSprung] : []), ...druckWege],
         }}
-        aktionen={
+        aktionen={(haupt) => (
           <div className="lagebericht-no-print">
             <Knopfreihe>
               {!istEntwurf && darfSchreiben && (
@@ -543,17 +564,23 @@ function LageberichtDetail() {
                   <Button onClick={() => form.submit()} loading={freigabe.isSavePending}>
                     Entwurf speichern
                   </Button>
-                  <Button
-                    type="primary"
-                    onClick={freigabe.confirmFreigabe}
-                    loading={freigabe.isFreigabePending}
-                  >
-                    Freigeben
-                  </Button>
                 </>
               )}
+              {haupt}
             </Knopfreihe>
           </div>
+        )}
+        haupt={
+          istEntwurf &&
+          darfSchreiben && (
+            <Button
+              type="primary"
+              onClick={freigabe.confirmFreigabe}
+              loading={freigabe.isFreigabePending}
+            >
+              Freigeben
+            </Button>
+          )
         }
       >
         {/* Der Grund eines gescheiterten Speicherns oder Fortschreibens — Zwilling in

@@ -1,8 +1,10 @@
+import { KopfKette } from '../components/instrument/kette';
 import { Breadcrumb, theme } from 'antd';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { ladeEinsatz } from '../api/einsaetze';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { einsatzKeys } from '../api/queryKeys';
@@ -36,6 +38,7 @@ export default function AuftraegePage() {
     befehle: besuchtListe.includes('befehle'),
   };
   const { token } = theme.useToken();
+  const isHandy = useHandyRahmen() !== null;
   // Kein History-Eintrag je Reiterwechsel (`replace`): Zurück führt aus der Seite, nicht durch die
   // Reiter. Über `useAdressAenderung` (LLH-1826), wie die Filter der Listen darunter.
   const aendereAdresse = useAdressAenderung();
@@ -122,6 +125,7 @@ export default function AuftraegePage() {
         beschreibungId={`${reiterflaecheId}-fachzeile`}
         wert={reiter}
         onWechsel={reiterWechseln}
+        style={isHandy ? { marginBottom: token.marginXS } : undefined}
         optionen={[
           { wert: 'auftraege', label: 'Einzelaufträge', steuert: `${reiterflaecheId}-auftraege` },
           { wert: 'befehle', label: 'Einsatzbefehle', steuert: `${reiterflaecheId}-befehle` },
@@ -130,6 +134,8 @@ export default function AuftraegePage() {
       <div
         id={`${reiterflaecheId}-fachzeile`}
         data-lfh="reiter-fachzeile"
+        // Am Handy nur vorgelesen (`aria-describedby`): Dort zählt jede Zeile über dem ersten Eintrag.
+        hidden={isHandy}
         style={{
           color: token.colorTextDescription,
           fontSize: token.fontSizeSM,
@@ -137,7 +143,7 @@ export default function AuftraegePage() {
           marginBlockEnd: token.margin,
         }}
       >
-        {FACHZEILE[reiter]}
+        <KopfKette>{FACHZEILE[reiter]}</KopfKette>
       </div>
       {/* Eine besuchte Fläche bleibt montiert und ist nur verborgen, wie vorher bei antds Tabs:
           Ansicht, Filter, Suche und Auswahl einer Liste überstehen den Wechsel zur anderen. Ein
@@ -151,6 +157,7 @@ export default function AuftraegePage() {
         <HinweisFlaeche isSichtbar={reiter === 'auftraege'}>
           {besucht.auftraege && (
             <AuftraegeListe
+              isSichtbar={reiter === 'auftraege'}
               einsatzId={einsatzId}
               darfSchreiben={darfSchreiben}
               rechteGrund={rechteGrund}
@@ -170,6 +177,7 @@ export default function AuftraegePage() {
         <HinweisFlaeche isSichtbar={reiter === 'befehle'}>
           {besucht.befehle && (
             <BefehlListe
+              isSichtbar={reiter === 'befehle'}
               einsatzId={einsatzId}
               darfSchreiben={darfSchreiben}
               rechteGrund={rechteGrund}

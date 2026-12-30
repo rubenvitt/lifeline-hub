@@ -15,7 +15,14 @@ export {
   useIsUeberholt,
   type SachenMarke,
 } from './Ablehnung';
-export { isAbgelehnt, OhneAntwort, ruecknahmeFehler, toOhneAntwort } from './ohneAntwort';
+export {
+  isAbgelehnt,
+  isUngewiss,
+  OhneAntwort,
+  ruecknahmeFehler,
+  scheiterText,
+  toOhneAntwort,
+} from './ohneAntwort';
 export {
   QuittungPlatz,
   QuittungProvider,

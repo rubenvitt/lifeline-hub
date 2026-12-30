@@ -41,6 +41,12 @@ import Datensicht, { spaltenFuer } from '../components/Datensicht';
 import { druckansichtNebenweg } from '../components/druck/useDruckNebenwege';
 import EinsatzSeite, { useNebenwegeImMenue } from '../components/EinsatzSeite';
 import { useViewport } from '../components/useViewport';
+import {
+  countEinschraenkungen,
+  GesetzteWahlen,
+  type GesetzteWahl,
+} from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import FilterKnopf from '../components/FilterKnopf';
 import { Segmentleiste, Stapel, useRollen } from '../components/instrument';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -243,6 +249,10 @@ export default function PersonenPage() {
   // `z137bgm5-seitenkopf-einzeilig` D5); der Zustand offen/zu ist flüchtig.
   const [filterOffen, setFilterOffen] = useState(false);
   const [listenFilterZahl, setListenFilterZahl] = useState(0);
+  const isHandy = useHandyRahmen() !== null;
+  /** Im neuen Rahmen auch quer: Drehen behält die offenen Wahlen, und es bleibt bei einer Taste. */
+  const hasFilterKnopf = istSchmal || isHandy;
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
   const mitSeitenleiste = abBreite('xl');
   /**
    * Maus und Tastatur (`kompakt` ab `md`) haben die Kurzeingabe als Kopfzeile der Liste; am Handy
@@ -1223,14 +1233,53 @@ export default function PersonenPage() {
   const zeigtSichtungszeile = !mitSeitenleiste;
   const sichtungszeileWartet = personenQuery.isLoading;
   /** Unter `md` steht die Wahlfläche nur offen da (LLH-1786). */
-  const wahlenSichtbar = !istSchmal || filterOffen;
+  const wahlenSichtbar = !hasFilterKnopf || filterOffen;
   /**
    * Ab `md` in der Zeilenansicht stehen die Statusreiter in der Werkzeugzeile der Liste neben Suche
    * und „Spalten“ (LLH-1786: Filter in einer Zeile); sonst mit „Abgeschlossene“ über der Ansicht.
    */
-  const wahlenInListe = !istSchmal && sicht.ansicht === 'zeilen';
+  const wahlenInListe = !hasFilterKnopf && sicht.ansicht === 'zeilen';
   const wahlenInLagezeile =
     wahlenSichtbar && (!wahlenInListe || abgeschlosseneZahl > 0 || sicht.abgeschlossen);
+  const waehleStatus = (filter: PersonenFilter) => {
+    // Der Suchbegriff gehört zur Menge des Reiters (meist ein Name daraus), Sortierung
+    // und Kopffilter gehen mit (LLH-1096): die Sicht beginnt beim gemeldeten Stand.
+    gedaechtnis.melde({ ...gedaechtnis.start, suche: '' });
+    aendereSichtFuer(einsatzId, (alt) => ({ ...alt, filter }));
+  };
+  /**
+   * Was die Seite am Handy im neuen Rahmen gesetzt hat, als Text (`FilterBereich`). „Nur Lücken“
+   * gehört dazu: Der Umschalter steht dort unter der ganzen Liste.
+   */
+  const setzeZurueck = (teil: Partial<Sicht>) => () =>
+    aendereSichtFuer(einsatzId, (alt) => ({ ...alt, ...teil }));
+  const gesetzt: GesetzteWahl[] = isHandy
+    ? [
+        ...ANSICHT_OPTIONEN.filter((o) => o.wert === sicht.ansicht && o.wert !== 'zeilen').map(
+          (o) => ({
+            text: `Ansicht: ${o.label}`,
+            onAufheben: setzeZurueck({ ansicht: 'zeilen' }),
+            isEinschraenkung: false,
+          }),
+        ),
+        ...FILTER_OPTIONEN.filter((o) => o.wert === sicht.filter && o.wert !== 'alle').map((o) => ({
+          text: `Status: ${o.label}`,
+          onAufheben: () => waehleStatus('alle'),
+        })),
+        ...(sicht.nurLuecken
+          ? [{ text: 'Nur Lücken', onAufheben: setzeZurueck({ nurLuecken: false }) }]
+          : []),
+        ...(sicht.abgeschlossen
+          ? [
+              {
+                text: 'Mit Abgeschlossenen',
+                onAufheben: setzeZurueck({ abgeschlossen: false }),
+                isEinschraenkung: false,
+              },
+            ]
+          : []),
+      ]
+    : [];
   const statusReiter = (
     <Segmentleiste<PersonenFilter>
       rolle="tablist"
@@ -1243,10 +1292,7 @@ export default function PersonenPage() {
       wert={sicht.filter}
       onWechsel={(filter) => {
         reiterFokus.current = document.activeElement?.getAttribute('role') === 'tab';
-        // Der Suchbegriff gehört zur Menge des Reiters (meist ein Name daraus), Sortierung
-        // und Kopffilter gehen mit (LLH-1096): die Sicht beginnt beim gemeldeten Stand.
-        gedaechtnis.melde({ ...gedaechtnis.start, suche: '' });
-        aendereSichtFuer(einsatzId, (alt) => ({ ...alt, filter }));
+        waehleStatus(filter);
       }}
     />
   );
@@ -1334,35 +1380,40 @@ export default function PersonenPage() {
           ]}
         />
       }
-      aktionen={
+      // EINE Maske (LFH-963, Entscheidung 9): sie legt mit Status „erfasst" an und sagt das im
+      // Dialog. Primär, weil sie der eine Erfassungsweg des Kopfes ist; die Zeile darunter ist der
+      // schnelle Weg ohne Dialog. „Vermisst melden" bleibt ein eigener Weg.
+      haupt={
+        darfErfassen && (
+          <Button type="primary" onClick={() => setModusFuer(einsatzId, 'erfassen')}>
+            Betroffene erfassen
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
-          {istSchmal ? (
+          {hasFilterKnopf ? (
             <FilterKnopf
+              ref={filterKnopfRef}
               offen={filterOffen}
               onWechsel={setFilterOffen}
-              zahl={sichtFilterZahl(sicht) + (sicht.ansicht === 'zeilen' ? listenFilterZahl : 0)}
+              zahl={
+                (isHandy ? countEinschraenkungen(gesetzt) : sichtFilterZahl(sicht)) +
+                (sicht.ansicht === 'zeilen' ? listenFilterZahl : 0)
+              }
               steuert={FILTERFLAECHE_ID}
             />
           ) : (
             ansichtWahl
           )}
-          {/* EINE Maske (LFH-963, Entscheidung 9): sie legt mit Status „erfasst" an und sagt das
-              im Dialog. Primär, weil sie der eine Erfassungsweg des Kopfes ist; die Zeile darunter
-              ist der schnelle Weg ohne Dialog. „Vermisst melden" bleibt ein eigener Weg. */}
+          {haupt}
           {/* „Vermisst melden“ ab `md` daneben, darunter hinter „Weitere“: so bleibt der Kopf am
               Handy eine Zeile (LLH-2420, B1). */}
-          {darfErfassen && (
-            <>
-              <Button type="primary" onClick={() => setModusFuer(einsatzId, 'erfassen')}>
-                Betroffene erfassen
-              </Button>
-              {!istSchmal && (
-                <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
-              )}
-            </>
+          {darfErfassen && !istSchmal && (
+            <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
           )}
         </>
-      }
+      )}
       // Nebenwege: öffnen, erfassen nichts — ab `md` Knöpfe, unter `md` hinter „Weitere"
       // (`frontend/AGENTS.md`, Aktionen). CSV ohne Schreib-Riegel: der Endpunkt verlangt nur den
       // Lesezugriff, den schon die Liste braucht, und jeder Abruf ist ein `export`-Audit-Eintrag.
@@ -1530,7 +1581,7 @@ export default function PersonenPage() {
               >
                 {zeigtSichtungszeile &&
                   (sichtungszeileWartet ? (
-                    <span aria-hidden style={{ visibility: 'hidden' }}>
+                    <span aria-hidden style={{ visibility: 'hidden', minWidth: 0 }}>
                       <Sichtungszeile alle={[]} ohneAbstand />
                     </span>
                   ) : (
@@ -1544,12 +1595,15 @@ export default function PersonenPage() {
                     ausrichten="mitte"
                     abstand="sm"
                   >
-                    {istSchmal && ansichtWahl}
+                    {hasFilterKnopf && ansichtWahl}
                     {!wahlenInListe && statusReiter}
                     {abgeschlossenSchalter}
                   </Stapel>
                 )}
               </Flex>
+            )}
+            {sicht.ansicht !== 'zeilen' && (
+              <GesetzteWahlen gesetzt={gesetzt} knopfRef={filterKnopfRef} />
             )}
             {sicht.ansicht === 'karte' ? (
               // Statusfilter und Lücken-Filter gelten auch hier: die Karte zeigt dieselbe Menge wie
@@ -1632,6 +1686,8 @@ export default function PersonenPage() {
                 halten={halten}
                 wahlenVerborgen={!wahlenSichtbar}
                 onFilterZahl={setListenFilterZahl}
+                filterKnopfRef={filterKnopfRef}
+                gesetzt={gesetzt}
                 werkzeuge={wahlenInListe ? statusReiter : undefined}
               />
             )}

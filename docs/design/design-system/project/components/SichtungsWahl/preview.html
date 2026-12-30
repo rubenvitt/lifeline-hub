@@ -358,8 +358,8 @@
 .lfh-etikett {
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-schwach);
   white-space: nowrap;
 }
@@ -452,7 +452,7 @@
   background: var(--lfh-alarm-flaeche);
 }
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 .lfh-diagramm:focus-visible {
   outline: 2px solid var(--lfh-bedien);
@@ -464,7 +464,10 @@
   }
 }
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
+}
+.lfh-kennzahl[data-drang='alarm'] {
+  background: var(--lfh-alarm-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl__ziel {
   cursor: pointer;
@@ -476,6 +479,99 @@
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
+}
+@property --lfh-rand-links {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lfh-rand-rechts {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lfh-zahlenzeile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--lfh-rand-links),
+    currentcolor calc(100% - var(--lfh-rand-rechts)),
+    transparent
+  );
+  animation: lfh-zahlenzeile-rand linear;
+  animation-timeline: scroll(self inline);
+  animation-range-end: 101%;
+}
+.lfh-zahlenzeile > * {
+  flex: none;
+}
+.lfh-zahlenzeile .lfh-kuerzel:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes lfh-zahlenzeile-rand {
+  0% {
+    --lfh-rand-links: 0px;
+    --lfh-rand-rechts: 32px;
+  }
+  15%,
+  85% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 32px;
+  }
+  99%,
+  100% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 0px;
+  }
+}
+@media print {
+  .lfh-zahlenzeile {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
 }
 .lfh-kennzahlenband--notizzeilen .lfh-kennzahl__titel {
   hyphens: auto;
@@ -648,8 +744,8 @@
   font-family: var(--lfh-schrift-text);
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   border-bottom-color: var(--lfh-linie);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-sticky-holder > table {
@@ -704,13 +800,13 @@
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-start-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-start-shadow-show .ant-table-container::before {
   box-shadow:
-    inset 2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-links, inset 2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset 10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-end-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow:
-    inset -2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-rechts, inset -2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset -10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .lfh-statusmenue .ant-dropdown-menu-item-group-title {
@@ -733,10 +829,83 @@
   content: '▲' / '';
 }
 .lfh-form[data-form='balken']::before {
-  content: '▮' / '';
+  content: var(--lfh-zeichen-achtung, '▮' / '');
 }
 .lfh-form[data-form='kreis']::before {
   content: '●' / '';
+}
+@media screen {
+  :root[data-lfh-rahmen='neu'] {
+    --lfh-randkante: 0 solid transparent;
+    --lfh-randkante-zitat: 1px solid var(--lfh-linie-stark);
+    --lfh-kartenkante: 1px solid var(--lfh-linie);
+    --lfh-innenkante: 0 0 0 0 transparent;
+    --lfh-kanteneinzug: 0px;
+    --lfh-kantenbreite: 1px;
+    --lfh-strich-breite: 1px;
+    --lfh-strich-farbe: var(--lfh-linie);
+    --lfh-schnittkante-links: inset 1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-schnittkante-rechts: inset -1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-versal: none;
+    --lfh-sperrung: normal;
+    --lfh-zeichen-achtung: '◆' / '';
+    --lfh-statt-alarm: '▲' / '';
+    --lfh-statt-achtung: '◆' / '';
+    --lfh-alarm-grund: var(--lfh-alarm-flaeche);
+    --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
+    --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
+    --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
+    --lfh-randkante: initial;
+    --lfh-randkante-zitat: initial;
+    --lfh-kartenkante: initial;
+    --lfh-innenkante: initial;
+    --lfh-kanteneinzug: initial;
+    --lfh-kantenbreite: initial;
+    --lfh-strich-breite: initial;
+    --lfh-strich-farbe: initial;
+    --lfh-schnittkante-links: initial;
+    --lfh-schnittkante-rechts: initial;
+    --lfh-versal: initial;
+    --lfh-sperrung: initial;
+    --lfh-zeichen-achtung: initial;
+    --lfh-statt-alarm: initial;
+    --lfh-statt-achtung: initial;
+    --lfh-alarm-grund: initial;
+    --lfh-wahl-grund: initial;
+    --lfh-wahlkante: initial;
+    --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
+  }
+}
+[data-statt-kante]::before {
+  margin-inline-end: 0.35em;
+  font-weight: 400;
+}
+[data-statt-kante='alarm']::before {
+  content: var(--lfh-statt-alarm, none);
+}
+[data-statt-kante='achtung']::before {
+  content: var(--lfh-statt-achtung, none);
+}
+[data-lfh='kennzahl-wert'][data-statt-kante]::before,
+[data-lfh='frage-zahl'][data-statt-kante]::before {
+  font-size: max(0.6em, 11px);
+  vertical-align: 0.1em;
 }
 html,
 body {
@@ -988,6 +1157,6 @@ body{background:var(--lfh-grund);color:var(--lfh-text);font-family:var(--lfh-sch
 </style>
 </head>
 <body>
-<main class="ds-themen" aria-label="SichtungsWahl (BBK-Flächen, ohne und mit Wahl)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family: LFH Archivo, system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.3; color: rgb(145, 153, 162); margin: 0px;">Nacht</h2><div class="ds-inhalt"><div class="ds-stapel"><div role="radiogroup" aria-label="Sichtung (ohne Wahl)" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(168, 7, 26); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(19, 82, 0); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 62, 179); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 0, 0); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0px, rgba(255, 255, 255, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div><div role="radiogroup" aria-label="Sichtung" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(61, 25, 29); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(245, 34, 45) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="true" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 3px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;"><span aria-hidden="true">✓ </span>SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(32, 54, 25); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(82, 196, 26) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(21, 40, 66); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(22, 119, 255) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(17, 19, 21); background-image: repeating-linear-gradient(45deg, rgba(232, 235, 238, 0.2) 0px, rgba(232, 235, 238, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(0, 0, 0) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family: LFH Archivo, system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.3; color: rgb(61, 69, 78); margin: 0px;">Tag</h2><div class="ds-inhalt"><div class="ds-stapel"><div role="radiogroup" aria-label="Sichtung (ohne Wahl)" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(168, 7, 26); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(19, 82, 0); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 62, 179); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 0, 0); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0px, rgba(255, 255, 255, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div><div role="radiogroup" aria-label="Sichtung" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(253, 215, 217); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(245, 34, 45) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="true" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 3px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;"><span aria-hidden="true">✓ </span>SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(224, 244, 214); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(82, 196, 26) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(213, 231, 255); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(22, 119, 255) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(209, 209, 209); background-image: repeating-linear-gradient(45deg, rgba(17, 20, 24, 0.2) 0px, rgba(17, 20, 24, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(0, 0, 0) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div></div></div></section></main>
+<main class="ds-themen" aria-label="SichtungsWahl (BBK-Flächen, ohne und mit Wahl)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family: LFH Archivo, system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: var(--lfh-versal, uppercase); letter-spacing: var(--lfh-sperrung, 0.08em); line-height: 1.3; color: rgb(145, 153, 162); margin: 0px;">Nacht</h2><div class="ds-inhalt"><div class="ds-stapel"><div role="radiogroup" aria-label="Sichtung (ohne Wahl)" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(168, 7, 26); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(19, 82, 0); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 62, 179); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 0, 0); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0px, rgba(255, 255, 255, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(255, 255, 255); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div><div role="radiogroup" aria-label="Sichtung" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(61, 25, 29); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(245, 34, 45) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="true" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 3px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;"><span aria-hidden="true">✓ </span>SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(32, 54, 25); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(82, 196, 26) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(21, 40, 66); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(22, 119, 255) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(17, 19, 21); background-image: repeating-linear-gradient(45deg, rgba(232, 235, 238, 0.2) 0px, rgba(232, 235, 238, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238); box-shadow: rgb(0, 0, 0) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(232, 235, 238); border: 1px solid rgb(232, 235, 238);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family: LFH Archivo, system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: var(--lfh-versal, uppercase); letter-spacing: var(--lfh-sperrung, 0.08em); line-height: 1.3; color: rgb(61, 69, 78); margin: 0px;">Tag</h2><div class="ds-inhalt"><div class="ds-stapel"><div role="radiogroup" aria-label="Sichtung (ohne Wahl)" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(168, 7, 26); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(19, 82, 0); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 62, 179); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(0, 0, 0); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0px, rgba(255, 255, 255, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(255, 255, 255); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div><div role="radiogroup" aria-label="Sichtung" data-lfh="sichtungswahl" tabindex="-1" data-erfassung-fokus="" class="lfh-sichtungswahl" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;"><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk1" aria-label="SK I, akut" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(253, 215, 217); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(245, 34, 45) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK I</span><span style="font-size: 12px; line-height: 1.2;">akut</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="true" data-sichtung="sk2" aria-label="SK II, schwer" tabindex="0" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(250, 219, 20); color: rgb(0, 0, 0); border: 3px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;"><span aria-hidden="true">✓ </span>SK II</span><span style="font-size: 12px; line-height: 1.2;">schwer</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk3" aria-label="SK III, leicht" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(224, 244, 214); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(82, 196, 26) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK III</span><span style="font-size: 12px; line-height: 1.2;">leicht</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="sk4" aria-label="SK IV, abwartend" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(213, 231, 255); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(22, 119, 255) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">SK IV</span><span style="font-size: 12px; line-height: 1.2;">abwartend</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="tot" aria-label="tot, verstorben" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: rgb(209, 209, 209); background-image: repeating-linear-gradient(45deg, rgba(17, 20, 24, 0.2) 0px, rgba(17, 20, 24, 0.2) 2px, transparent 2px, transparent 7px); color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24); box-shadow: rgb(0, 0, 0) 0px 0px 0px 4px inset;"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">tot</span><span style="font-size: 12px; line-height: 1.2;">verstorben</span></button><button type="button" class="lfh-sichtungswahl__flaeche" role="radio" aria-checked="false" data-sichtung="unverletzt" aria-label="unverletzt, ohne Verletzung" tabindex="-1" style="min-size: 96px 72px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0px; border-radius: 0px; font: inherit; cursor: pointer; background-color: transparent; color: rgb(17, 20, 24); border: 1px solid rgb(17, 20, 24);"><span style="font-size: 16px; font-weight: 700; line-height: 1.1;">unverletzt</span><span style="font-size: 12px; line-height: 1.2;">ohne Verletzung</span></button></div></div></div></section></main>
 </body>
 </html>

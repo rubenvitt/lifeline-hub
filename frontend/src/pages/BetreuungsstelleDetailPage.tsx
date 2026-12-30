@@ -1,4 +1,4 @@
-import { App, Breadcrumb, Button, Form, Input, Space, Typography } from 'antd';
+import { App, Breadcrumb, Button, Form, Input, Typography } from 'antd';
 import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
 import { ortsfeldAusGespeichert } from '../anzeige/ortsfeldFormular';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -73,6 +73,7 @@ import {
   Datenfeld,
   DatenfeldEingabe,
   Datenraster,
+  Knopfreihe,
   Paneel,
   PaneelLink,
   Stapel,
@@ -98,6 +99,7 @@ import {
   darfZielmodulBeantragen,
   darfZielmodulSchreiben,
 } from '../einsatz/schreibrecht';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { erfasseBelegungOfflineFaehig } from '../offline/schreiben';
@@ -225,6 +227,7 @@ export default function BetreuungsstelleDetailPage() {
 
 function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }) {
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   // „Auf Karte zeigen“ geht an die Karte nebenan, wenn ein anderes Fenster sie zeigt (LLH-2729).
   const { zeigeNebenan } = useAndereFenster();
   const { benutzer } = useAuth();
@@ -536,8 +539,8 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
     }
   }
 
-  const kopfAktionen = darfErfassen && !bearbeiten && (
-    <Space wrap size="middle">
+  const belegungMelden = darfErfassen && !bearbeiten && (
+    <>
       <Button
         type="primary"
         disabled={geschlossen || namentlichGefuehrt}
@@ -555,20 +558,28 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           {geschlossen ? 'Stelle geschlossen' : NAMENTLICH_SPERRE}
         </Typography.Text>
       )}
-      {darfSchreiben && (
-        <>
-          <Button loading={statusMut.isPending} onClick={statusWechsel}>
-            {handlung.text}
-          </Button>
-          <MenueAusloeser
-            eintraege={menue}
-            zugaenglicherName={`Weitere Aktionen zu Stelle ${s.bezeichnung}`}
-            onWahl={menueWahl}
-          />
-        </>
-      )}
-    </Space>
+    </>
   );
+  const buildKopfAktionen = (haupt: ReactNode) =>
+    darfErfassen &&
+    !bearbeiten &&
+    (haupt || darfSchreiben) && (
+      <Knopfreihe>
+        {haupt}
+        {darfSchreiben && (
+          <>
+            <Button loading={statusMut.isPending} onClick={statusWechsel}>
+              {handlung.text}
+            </Button>
+            <MenueAusloeser
+              eintraege={menue}
+              zugaenglicherName={`Weitere Aktionen zu Stelle ${s.bezeichnung}`}
+              onWahl={menueWahl}
+            />
+          </>
+        )}
+      </Knopfreihe>
+    );
 
   // Eine Zelle: in der Sitzung eine benannte Eingabe mit Prüffehler darunter, sonst die Anzeige.
   const zelle = (
@@ -706,10 +717,12 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
       titel={
         <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
           <span>Betreuungsstelle {s.bezeichnung}</span>
-          <Marke>{ART_LABEL[s.art]}</Marke>
+          {/* Am Handy im neuen Rahmen nähme die Art dem Namen seinen Platz. */}
+          {!handy && <Marke>{ART_LABEL[s.art]}</Marke>}
           <Status darstellung={betreuungsstelleStatus[s.status]} />
         </Stapel>
       }
+      meta={handy ? ART_LABEL[s.art] : undefined}
       dataUpdatedAt={betreuungQuery.dataUpdatedAt}
       breadcrumb={
         <Breadcrumb
@@ -727,7 +740,8 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           ]}
         />
       }
-      aktionen={kopfAktionen || undefined}
+      aktionen={buildKopfAktionen}
+      haupt={belegungMelden}
       hinweis={
         storniertStand ? (
           <StornoBanner stand={storniertStand} />

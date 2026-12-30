@@ -11,6 +11,8 @@
  *
  * Ohne festgelegten Pegel steht statt des Paneels {@link PegelLeerzeile} (LLH-1117).
  */
+import { Kette } from '../components/instrument/kette';
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import type { PegelAnzeige, PegelVerlauf } from '../api/types';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import {
@@ -26,6 +28,7 @@ import {
 } from '../components/instrument';
 import { KEIN_PEGEL, VERALTET, pegelZeile, prognoseOffen } from '../pegel/pegelKennzahl';
 import Verlaufslinie from './Verlaufslinie';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /** Breite des Blocks links und die Breite, unter der die Kurve in eine eigene Zeile umbricht. */
 const BLOCK_BREITE = 240;
@@ -73,6 +76,7 @@ export default function PegelPaneel({
   onNeuladen,
 }: PegelPaneelProps) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   return (
     <Paneel
       titel="Pegel"
@@ -108,28 +112,42 @@ export default function PegelPaneel({
                   paddingInline: token.padding,
                   borderBlockEnd: `1px solid ${rollen.flaeche3}`,
                   // Zweiter Kanal zum Wort „veraltet"/„Stand unbekannt": die Kante in der Rollenfarbe.
-                  boxShadow: z.ton === 'achtung' ? `inset 3px 0 0 ${rollen.achtung}` : undefined,
+                  boxShadow: z.ton === 'achtung' ? innenkante(rollen.achtung) : undefined,
                 }}
               >
                 <div style={{ flex: `0 1 ${BLOCK_BREITE}px`, minWidth: 0 }}>
-                  <Augenbraue als="h3">
-                    {z.name}
-                    {z.gewaesser ? ` · ${z.gewaesser}` : ''}
-                  </Augenbraue>
+                  {isRuhig ? (
+                    <h3 style={{ ...schriftStil('text'), margin: 0 }}>
+                      {[z.name, z.gewaesser].filter(Boolean).join(', ')}
+                    </h3>
+                  ) : (
+                    <Augenbraue als="h3">
+                      {z.name}
+                      {z.gewaesser ? ` · ${z.gewaesser}` : ''}
+                    </Augenbraue>
+                  )}
                   <Stapel richtung="zeile" abstand="xs" ausrichten="baseline">
-                    <span style={{ ...schriftStil('datenwert'), color: rollen.text }}>
+                    <span
+                      {...stattKante(z.fall === 'ausfall' && z.ton === 'achtung' && 'achtung')}
+                      style={{
+                        ...schriftStil(isRuhig ? 'seitentitel' : 'datenwert'),
+                        color: rollen.text,
+                      }}
+                    >
                       {z.wert}
                     </span>
                     {z.einheit && <Textstufe ton="gedaempft">{z.einheit}</Textstufe>}
                   </Stapel>
                   <Textstufe als="div" stufe="textKlein" ton="text2">
-                    {[z.trend, z.stand].filter(Boolean).join(' · ')}
-                    {z.veraltet && (
-                      <span style={{ color: rollen.achtungText, fontWeight: 600 }}>
-                        {' · '}
-                        {VERALTET}
-                      </span>
-                    )}
+                    <Kette>
+                      {[z.trend, z.stand].filter(Boolean).join(' · ')}
+                      {z.veraltet && (
+                        <span style={{ color: rollen.achtungText, fontWeight: 600 }}>
+                          {' · '}
+                          <span {...stattKante('achtung')}>{VERALTET}</span>
+                        </span>
+                      )}
+                    </Kette>
                   </Textstufe>
                   {z.prognose && (
                     <Textstufe als="div" stufe="textKlein" ton="text2">

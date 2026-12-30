@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { dauer } from '../anzeige/dauer';
 import { Button, Form, Input, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -637,7 +638,7 @@ function DauerZeile({
         color: rollen.text2,
       }}
     >
-      {teile.join(' · ')}
+      <Kette>{teile.join(' · ')}</Kette>
     </span>
   );
 }

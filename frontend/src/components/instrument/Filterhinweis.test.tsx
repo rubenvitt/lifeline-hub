@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { farbenHell } from '../../theme/tokens';
 import Filterhinweis from './Filterhinweis';
@@ -66,7 +67,10 @@ describe('Filterhinweis (LLH-1071)', () => {
     const band = screen.getByRole('status');
     // Der Test rendert ohne Nachttheme: die Hellpalette gilt.
     expect(band.style.background).toBe(hexZuRgb(farbenHell.achtungFlaeche));
-    expect(band.style.borderInlineStart).toContain(hexZuRgb(farbenHell.achtung));
+    expect(stilBisher(band, 'borderInlineStart')).toBe(`2px solid ${farbenHell.achtung}`);
+    // Im neuen Rahmen steht das Zeichen statt der Kante.
+    expect(stilNeu(band, 'borderInlineStart')).toBe('0 solid transparent');
+    expect(band.querySelector('[data-statt-kante="achtung"]')).not.toBeNull();
     expect(band.style.color).toBe(hexZuRgb(farbenHell.achtungText));
   });
 });

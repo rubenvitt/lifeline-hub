@@ -1,9 +1,12 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { HandyRahmen } from '../../test/HandyRahmen';
+import { loeseStilAuf } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { farbenHell } from '../../theme/tokens';
 import Paneel, {
   PANEEL_KOPF_HOEHE,
+  PANEEL_KOPF_HOEHE_HANDY,
   paneelKopfRechtsStil,
   paneelKopfStil,
   paneelMetaStil,
@@ -47,7 +50,7 @@ describe('Paneel', () => {
   });
 
   it('Rahmen linie, Grund paneel, Radius 0 — aus den Rollen', () => {
-    expect(paneelStil(farbenHell)).toMatchObject({
+    expect(loeseStilAuf(paneelStil(farbenHell))).toMatchObject({
       background: farbenHell.paneel,
       border: `1px solid ${farbenHell.linie}`,
       borderRadius: 0,
@@ -93,5 +96,24 @@ describe('Paneel', () => {
     expect(paneelZeileStil(farbenHell, { padding: 11, paddingSM: 7 }).borderBlockEnd).toBe(
       `1px solid ${farbenHell.flaeche3}`,
     );
+  });
+});
+
+describe('Paneel am Handy im neuen Rahmen (nj8658vv)', () => {
+  const kopf = () => screen.getByRole('heading', { name: 'Nächste Marken' }).parentElement!;
+
+  it('der Kopf ist flacher, damit die erste Zeile höher steht', () => {
+    renderMitProviders(
+      <HandyRahmen>
+        <Paneel titel="Nächste Marken" />
+      </HandyRahmen>,
+    );
+    expect(kopf().style.minHeight).toBe(`${PANEEL_KOPF_HOEHE_HANDY}px`);
+    expect(PANEEL_KOPF_HOEHE_HANDY).toBeLessThan(PANEEL_KOPF_HOEHE);
+  });
+
+  it('sonst behält er seine Höhe', () => {
+    renderMitProviders(<Paneel titel="Nächste Marken" />);
+    expect(kopf().style.minHeight).toBe(`${PANEEL_KOPF_HOEHE}px`);
   });
 });

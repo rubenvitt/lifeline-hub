@@ -22,6 +22,9 @@ behauptete eine Lage, die niemand kennt.
 `inset`-Schatten, null Layout): die beiden Eskalationsstufen unterscheiden sich auch ohne
 Farbe, und die Zeile springt nicht.
 
+Im neuen Einsatzrahmen steht statt der Kante ▲ bzw. ◆ vor der Zahl, der Alarm dazu auf seiner
+Fläche (`theme/randkante.ts`, Regel in `lebenslinie/AGENTS.md`).
+
 `normal`/`bedien` (etwa „frei", „am Einsatzort" im Meldebild) färben nur die Zahl, ohne
 Kante: ein Zustand ohne Handlungsbedarf bekommt keine. Der zweite Kanal ist dort das Wort in
 Augenbraue und Notiz.
@@ -82,6 +85,22 @@ nach dem Link die Eskalationskante (`data-lfh="kennzahl-kante"`, siehe
 die Tönung zeigt, wo ein Tippen wirkt, der Rand bleibt still. Herleitung und verworfene
 Wege (breitere Fuge, Kacheln):
 `openspec/changes/archive/2026-10-01-lfh-630-kennzahlenband-handschuh-abstand/design.md`.
+
+── AM HANDY IM NEUEN RAHMEN ────────────────────────────────────────────
+
+Dort ist das Band EINE Zeile aus „Zahl Wort“, damit der erste Eintrag der Liste darunter im Bild
+steht. Passt sie nicht, rollt nur sie (`.lfh-zahlenzeile` in `sprache.css`); Alarm und Achtung
+stehen deshalb vorn. Die Notiz bleibt für Vorlesegerät und Zeiger da, sichtbar nur mit
+`isNotizInZeile`, wo die Zahl ohne sie irreführt. Balken entfallen. Ein Band, das selbst der Inhalt
+ist (Wetter, Akte, Karte eines Zeitfensters), setzt `alsInhalt` und steht als Liste: je Zeile Wort,
+Zahl, Notiz.
+
+── AN TABLET UND RECHNER IM NEUEN RAHMEN ───────────────────────────────
+
+Kein Fugenraster und keine führende Zahl (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“): „13
+unbearbeitet“ steht als Satzstück da, das Wort in Lesegröße, die Zahl eine Stufe größer, die Notiz
+darunter. Als Inhalt steht das Wort vorn („Temperatur 18,4 °C“). `groesse` gilt dort nicht. Die
+Spalten sind gleich breit, damit beim Laden keine Zahl die nächste schiebt.
 
 Regeln dazu:
 

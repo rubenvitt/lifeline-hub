@@ -11,6 +11,7 @@ import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { flaeche, schrift } from '../theme/tokens';
 import { formatiereDatenstand } from './Datenstand';
 import type { PlatzhalterRueckweg } from './Platzhalter';
+import { useOhneMittelpunkt, useTrenner } from './instrument/kette';
 import Paneel from './instrument/Paneel';
 import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
@@ -21,6 +22,7 @@ import { useEigenerHinweis } from './standHinweis';
 // HIERHER: Konsumenten in `AdminPage` montieren kein `EinsatzSeite`, ihre Balken wären sonst
 // 0 px hoch — und jsdom könnte das nicht zeigen.
 import '../theme/sprache.css';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /**
  * Lade-, Leer- und Fehlerzustände einer Seite (LFH-328 · A2, LFH-331 · B3). Lade- und
@@ -325,12 +327,12 @@ export function SeitenSackgasse({
         maxWidth: flaeche.seiteSchmal,
         marginInline: 'auto',
         marginBlockStart: t.marginLG,
-        ...(!neutral && { boxShadow: `inset 3px 0 0 0 ${rollen.alarm}` }),
+        ...(!neutral && { boxShadow: innenkante(rollen.alarm) }),
       }}
     >
       <Stapel abstand="sm">
         <Textstufe stufe="seitentitel" als="div">
-          {titel}
+          <span {...stattKante(!neutral && 'alarm')}>{titel}</span>
         </Textstufe>
         {untertitel != null && (
           <Textstufe stufe="textKlein" ton="text2" als="p">
@@ -404,13 +406,16 @@ export function StandVeraltetBalken({
   /** `dataUpdatedAt` des ältesten betroffenen Stands (Geräteuhr); gesetzt = Serverfall. */
   serverStand?: number;
 }) {
+  const ohnePunkte = useOhneMittelpunkt();
   return (
     <Alert
       type="warning"
       showIcon
       banner
       data-lfh={serverStand != null ? 'stand-server' : undefined}
-      title={serverStand != null ? <ServerStand stand={serverStand} /> : STAND_VERALTET_GANZ}
+      title={
+        serverStand != null ? <ServerStand stand={serverStand} /> : ohnePunkte(STAND_VERALTET_GANZ)
+      }
       action={<Button onClick={onWiederholen}>Erneut abrufen</Button>}
     />
   );
@@ -419,6 +424,7 @@ export function StandVeraltetBalken({
 function ServerStand({ stand }: { stand: number }) {
   const { konventionen } = useAnzeigeKonventionen();
   const versatz = useServeruhrVersatz();
+  const trenner = useTrenner();
   const uhrzeit =
     stand > 0 && Number.isFinite(stand)
       ? formatiereDatenstand(aufServeruhr(stand, versatz), konventionen)
@@ -428,7 +434,7 @@ function ServerStand({ stand }: { stand: number }) {
       {SERVER_ANTWORTET_NICHT}
       {uhrzeit && (
         <>
-          {' · '}
+          {trenner}
           <span
             data-stand={stand}
             style={{ fontFamily: schrift.zahl, fontVariantNumeric: 'tabular-nums' }}

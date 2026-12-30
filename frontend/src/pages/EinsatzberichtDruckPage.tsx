@@ -252,10 +252,11 @@ export default function EinsatzberichtDruckPage() {
               Neu laden
             </Button>
           )}
-          {freigabe && !keinZugriff && (
-            <DruckKnopf typ="primary" gesperrt={laedt || zustand?.art !== 'bereit'} />
-          )}
         </>
+      }
+      haupt={
+        freigabe &&
+        !keinZugriff && <DruckKnopf typ="primary" gesperrt={laedt || zustand?.art !== 'bereit'} />
       }
     >
       <Auswahlleiste auswahl={auswahl} onAendern={setzeAuswahl} ohneZugriff={ohneZugriff} />

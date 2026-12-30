@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { innenGrund, innenRahmen } from '../../theme/randkante';
 import type { Farbrollen } from '../../theme/tokens';
 // Die Fuge selbst steht als Regel `[data-fugenraster] > *` in der Gestaltungssprache.
 import '../../theme/sprache.css';
@@ -23,13 +24,16 @@ import '../../theme/sprache.css';
  * `clipPath: inset(0)` schneidet am Rahmenrand ab: Wer den Rahmen abschaltet (Lage-Dashboard,
  * `border: 'none'`), bekommt keinen Umriss 1 px außerhalb des Bandes.
  *
+ * IM NEUEN EINSATZRAHMEN entfallen die Fugen, in einer umrandeten Fläche auch Rahmen und Grund
+ * (`theme/randkante.ts`, `innenRahmen`): Der Abstand der Zellen trennt.
+ *
  * Wer den Grund übernimmt, setzt am Raster auch `data-fugenraster`, sonst fehlen die Fugen.
  */
 export function fugenrasterGrund(rollen: Pick<Farbrollen, 'linie' | 'flaeche'>): CSSProperties {
   return {
     gap: 1,
-    background: rollen.flaeche,
-    border: `1px solid ${rollen.linie}`,
+    background: innenGrund(rollen.flaeche),
+    border: innenRahmen(rollen.linie),
     clipPath: 'inset(0)',
   };
 }

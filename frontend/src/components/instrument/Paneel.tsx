@@ -1,6 +1,9 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
+import { innenRahmen } from '../../theme/randkante';
 import type { Farbrollen } from '../../theme/tokens';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import Augenbraue from './Augenbraue';
+import { useOhneMittelpunkt } from './kette';
 import { schriftStil, useRollen } from './rollenwerte';
 
 /**
@@ -23,8 +26,14 @@ import { schriftStil, useRollen } from './rollenwerte';
  * Zeile und bleibt rechtsbündig (`marginInlineStart: auto`); reicht selbst die nicht, kürzt das
  * Meta mit Auslassung (`paneelMetaStil`), die Aktion nie — ein abgeschnittener Link ist kein
  * Ziel. Das volle Meta steht dann im `title`, wenn es ein Text ist.
+ *
+ * EIN PANEEL IM PANEEL verliert im neuen Einsatzrahmen seinen Rahmen, das Meta seine Mittelpunkte
+ * (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
  */
 export const PANEEL_KOPF_HOEHE = 38;
+
+/** Am Handy im neuen Rahmen (nj8658vv): Der Kopf ist kein Ziel, die erste Zeile soll hoch stehen. */
+export const PANEEL_KOPF_HOEHE_HANDY = 30;
 
 export function paneelStil(rollen: Pick<Farbrollen, 'linie' | 'paneel' | 'text'>): CSSProperties {
   return {
@@ -32,7 +41,7 @@ export function paneelStil(rollen: Pick<Farbrollen, 'linie' | 'paneel' | 'text'>
     flexDirection: 'column',
     minWidth: 0,
     background: rollen.paneel,
-    border: `1px solid ${rollen.linie}`,
+    border: innenRahmen(rollen.linie),
     borderRadius: 0,
     color: rollen.text,
   };
@@ -41,6 +50,7 @@ export function paneelStil(rollen: Pick<Farbrollen, 'linie' | 'paneel' | 'text'>
 export function paneelKopfStil(
   rollen: Pick<Farbrollen, 'linie'>,
   token: { padding: number; paddingXS: number },
+  minHeight = PANEEL_KOPF_HOEHE,
 ): CSSProperties {
   return {
     display: 'flex',
@@ -49,7 +59,7 @@ export function paneelKopfStil(
     justifyContent: 'space-between',
     columnGap: token.padding,
     rowGap: token.paddingXS,
-    minHeight: PANEEL_KOPF_HOEHE,
+    minHeight,
     paddingBlock: token.paddingXS,
     paddingInline: token.padding,
     borderBlockEnd: `1px solid ${rollen.linie}`,
@@ -129,6 +139,8 @@ export default function Paneel({
 }: PaneelProps) {
   const { token, rollen } = useRollen();
   const kopfId = useId();
+  const angaben = useOhneMittelpunkt()(meta);
+  const kopfHoehe = useHandyRahmen() !== null ? PANEEL_KOPF_HOEHE_HANDY : PANEEL_KOPF_HOEHE;
   return (
     <section
       aria-labelledby={kopfId}
@@ -136,7 +148,7 @@ export default function Paneel({
       className={className}
       style={{ ...paneelStil(rollen), ...style }}
     >
-      <div style={paneelKopfStil(rollen, token)}>
+      <div style={paneelKopfStil(rollen, token, kopfHoehe)}>
         <Augenbraue
           als={ueberschrift}
           id={kopfId}
@@ -150,11 +162,13 @@ export default function Paneel({
               <span
                 data-lfh="paneel-meta"
                 title={
-                  typeof meta === 'string' || typeof meta === 'number' ? String(meta) : undefined
+                  typeof angaben === 'string' || typeof angaben === 'number'
+                    ? String(angaben)
+                    : undefined
                 }
                 style={paneelMetaStil(rollen)}
               >
-                {meta}
+                {angaben}
               </span>
             )}
             {aktion != null && <span style={{ flex: '0 0 auto' }}>{aktion}</span>}
@@ -162,6 +176,7 @@ export default function Paneel({
         )}
       </div>
       <div
+        data-lfh-polster={koerperPolster ? '' : undefined}
         style={{
           flex: '1 1 auto',
           minHeight: 0,

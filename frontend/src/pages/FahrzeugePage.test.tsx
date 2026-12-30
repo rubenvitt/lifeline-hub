@@ -6,7 +6,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import type { ReactNode } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { Fragment, type ReactNode } from 'react';
 import { AdresseSteht } from '../test/adresseSteht';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
@@ -99,8 +100,10 @@ function render(
     daneben?: ReactNode;
     /** Vorbefüllter Cache, etwa ein alter Stand aus dem Lagebild. */
     client?: QueryClient;
+    isHandyRahmen?: boolean;
   } = {},
 ) {
+  const Rahmen = optionen.isHandyRahmen ? HandyRahmen : Fragment;
   const efListe = Array.isArray(efObj) ? efObj : [efObj];
   server.use(
     // Mit Freigabe des Moduls Einheiten lädt die Liste die Einheiten stets (LLH-1073, design.md D5).
@@ -126,7 +129,14 @@ function render(
       <Ortsfuehler />
       {optionen.daneben}
       <Routes>
-        <Route path="/einsaetze/:id/fahrzeuge" element={<FahrzeugePage />} />
+        <Route
+          path="/einsaetze/:id/fahrzeuge"
+          element={
+            <Rahmen>
+              <FahrzeugePage />
+            </Rahmen>
+          }
+        />
         {optionen.weitereRouten}
       </Routes>
     </>,
@@ -1155,6 +1165,19 @@ describe('FahrzeugePage', () => {
     await klappeZeileAuf(container);
     expect(await screen.findByText(/Cara Diskrepanz/)).toBeInTheDocument();
     expect(screen.getByText('andere Einheit')).toBeInTheDocument();
+  });
+
+  it('am Handy im neuen Rahmen steht der Weg zu den Kräften samt Stärke hinter „Weitere“', async () => {
+    setzeViewportBreite(390);
+    render(einsatz(), [person({ id: 100, name: 'Anna Crew', fahrzeug_id: 10 })], ef, [], [], {
+      isHandyRahmen: true,
+    });
+    await screen.findByText('Florian 1');
+    expect(screen.queryByRole('link', { name: 'Kräfte' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Weitere Aktionen zu den Fahrz/ }));
+    expect(
+      await screen.findByRole('menuitem', { name: /^Kräfte · Stärke \d+\/\d+\/\d+\/\/1$/ }),
+    ).toBeInTheDocument();
   });
 
   it('erreicht die Besatzung auch im Kartenzweig unter md (LFH-697)', async () => {
@@ -2536,6 +2559,26 @@ describe('FahrzeugePage — FMS-Tableau', () => {
     await userEvent.click(within(ansicht).getByRole('radio', { name: 'FMS-Tableau' }));
     expect(await screen.findByRole('region', { name: 'FMS-Tableau' })).toBeInTheDocument();
     expect(within(kopf).getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument();
+  });
+
+  it('am Handy im neuen Rahmen quer dieselbe eine Taste, das Tableau steht als Text da', async () => {
+    setzeViewportBreite(844);
+    render(einsatz(), [], ef, [], [], {
+      isHandyRahmen: true,
+      route: '/einsaetze/7/fahrzeuge?ansicht=tableau',
+    });
+    await screen.findByRole('region', { name: 'FMS-Tableau' });
+    // Das Tableau verbirgt kein Fahrzeug: Es steht als Text da und zählt nicht.
+    expect(screen.getByRole('button', { name: /^Filter/ })).toHaveAccessibleName('Filter');
+    expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ansicht: FMS-Tableau aufheben' }));
+    expect(await screen.findByRole('searchbox')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus();
+    // Der Spaltenschalter der Tabelle steht hinter derselben Taste.
+    expect(screen.queryByRole('button', { name: /Spalten/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Spalten/ })).toBeVisible();
   });
 
   it('schaltet über die Segmentleiste zwischen Liste und Tableau', async () => {

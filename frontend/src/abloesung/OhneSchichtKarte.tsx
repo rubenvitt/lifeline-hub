@@ -2,6 +2,7 @@ import { Button, Typography } from 'antd';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { monoStil, schriftStil, Stapel, Textstufe, useRollen } from '../components/instrument';
 import type { OhneSchicht } from './ohneSchicht';
+import { kartenkante } from '../theme/randkante';
 
 const { Text } = Typography;
 
@@ -42,7 +43,7 @@ export default function OhneSchichtKarte({
         marginBottom: token.marginXS,
         background: rollen.paneel,
         border: `1px solid ${rollen.linie}`,
-        borderInlineStart: `3px solid ${rollen.linie}`,
+        borderInlineStart: kartenkante(rollen.linie),
         color: rollen.text,
       }}
     >

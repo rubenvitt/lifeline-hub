@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { renderMitProviders } from '../test/utils';
 import { antdToken, farbenHell, type Dichte } from '../theme/tokens';
 import { Liste, ListenEintrag, ListenEintragMeta } from './Liste';
@@ -457,5 +458,29 @@ describe('Liste — Innenabstände folgen der Dichte', () => {
     expect(onContextMenu).toHaveBeenCalledTimes(1);
     expect(ziel).toBe(zeile);
     expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Liste: Kopf am Handy im neuen Rahmen (nj8658vv)', () => {
+  const liste = (
+    <Liste
+      kopf={{ inhalt: 'verfügbar (2)', unterEbene: 2 }}
+      dataSource={['A']}
+      renderItem={(t) => <ListenEintrag>{t}</ListenEintrag>}
+    />
+  );
+  const hoehe = () => {
+    const { padding, lineHeight } = screen.getByRole('heading', { name: 'verfügbar (2)' }).style;
+    return { padding, lineHeight };
+  };
+
+  it('ist kein Ziel und kostet deshalb nur seine Zeile', () => {
+    renderMitProviders(<HandyRahmen>{liste}</HandyRahmen>);
+    expect(hoehe()).toEqual({ padding: '4px 0px', lineHeight: '1.25' });
+  });
+
+  it('sonst bleibt er, wie er ist', () => {
+    renderMitProviders(liste);
+    expect(hoehe()).toEqual({ padding: '12px 0px', lineHeight: 'inherit' });
   });
 });

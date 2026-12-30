@@ -358,8 +358,8 @@
 .lfh-etikett {
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-schwach);
   white-space: nowrap;
 }
@@ -452,7 +452,7 @@
   background: var(--lfh-alarm-flaeche);
 }
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 .lfh-diagramm:focus-visible {
   outline: 2px solid var(--lfh-bedien);
@@ -464,7 +464,10 @@
   }
 }
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
+}
+.lfh-kennzahl[data-drang='alarm'] {
+  background: var(--lfh-alarm-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl__ziel {
   cursor: pointer;
@@ -476,6 +479,99 @@
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
+}
+@property --lfh-rand-links {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lfh-rand-rechts {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lfh-zahlenzeile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--lfh-rand-links),
+    currentcolor calc(100% - var(--lfh-rand-rechts)),
+    transparent
+  );
+  animation: lfh-zahlenzeile-rand linear;
+  animation-timeline: scroll(self inline);
+  animation-range-end: 101%;
+}
+.lfh-zahlenzeile > * {
+  flex: none;
+}
+.lfh-zahlenzeile .lfh-kuerzel:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes lfh-zahlenzeile-rand {
+  0% {
+    --lfh-rand-links: 0px;
+    --lfh-rand-rechts: 32px;
+  }
+  15%,
+  85% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 32px;
+  }
+  99%,
+  100% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 0px;
+  }
+}
+@media print {
+  .lfh-zahlenzeile {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
 }
 .lfh-kennzahlenband--notizzeilen .lfh-kennzahl__titel {
   hyphens: auto;
@@ -648,8 +744,8 @@
   font-family: var(--lfh-schrift-text);
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   border-bottom-color: var(--lfh-linie);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-sticky-holder > table {
@@ -704,13 +800,13 @@
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-start-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-start-shadow-show .ant-table-container::before {
   box-shadow:
-    inset 2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-links, inset 2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset 10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-end-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow:
-    inset -2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-rechts, inset -2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset -10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .lfh-statusmenue .ant-dropdown-menu-item-group-title {
@@ -733,10 +829,83 @@
   content: '▲' / '';
 }
 .lfh-form[data-form='balken']::before {
-  content: '▮' / '';
+  content: var(--lfh-zeichen-achtung, '▮' / '');
 }
 .lfh-form[data-form='kreis']::before {
   content: '●' / '';
+}
+@media screen {
+  :root[data-lfh-rahmen='neu'] {
+    --lfh-randkante: 0 solid transparent;
+    --lfh-randkante-zitat: 1px solid var(--lfh-linie-stark);
+    --lfh-kartenkante: 1px solid var(--lfh-linie);
+    --lfh-innenkante: 0 0 0 0 transparent;
+    --lfh-kanteneinzug: 0px;
+    --lfh-kantenbreite: 1px;
+    --lfh-strich-breite: 1px;
+    --lfh-strich-farbe: var(--lfh-linie);
+    --lfh-schnittkante-links: inset 1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-schnittkante-rechts: inset -1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-versal: none;
+    --lfh-sperrung: normal;
+    --lfh-zeichen-achtung: '◆' / '';
+    --lfh-statt-alarm: '▲' / '';
+    --lfh-statt-achtung: '◆' / '';
+    --lfh-alarm-grund: var(--lfh-alarm-flaeche);
+    --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
+    --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
+    --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
+    --lfh-randkante: initial;
+    --lfh-randkante-zitat: initial;
+    --lfh-kartenkante: initial;
+    --lfh-innenkante: initial;
+    --lfh-kanteneinzug: initial;
+    --lfh-kantenbreite: initial;
+    --lfh-strich-breite: initial;
+    --lfh-strich-farbe: initial;
+    --lfh-schnittkante-links: initial;
+    --lfh-schnittkante-rechts: initial;
+    --lfh-versal: initial;
+    --lfh-sperrung: initial;
+    --lfh-zeichen-achtung: initial;
+    --lfh-statt-alarm: initial;
+    --lfh-statt-achtung: initial;
+    --lfh-alarm-grund: initial;
+    --lfh-wahl-grund: initial;
+    --lfh-wahlkante: initial;
+    --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
+  }
+}
+[data-statt-kante]::before {
+  margin-inline-end: 0.35em;
+  font-weight: 400;
+}
+[data-statt-kante='alarm']::before {
+  content: var(--lfh-statt-alarm, none);
+}
+[data-statt-kante='achtung']::before {
+  content: var(--lfh-statt-achtung, none);
+}
+[data-lfh='kennzahl-wert'][data-statt-kante]::before,
+[data-lfh='frage-zahl'][data-statt-kante]::before {
+  font-size: max(0.6em, 11px);
+  vertical-align: 0.1em;
 }
 html,
 body {
@@ -988,6 +1157,6 @@ body{background:var(--lfh-grund);color:var(--lfh-text);font-family:var(--lfh-sch
 </style>
 </head>
 <body>
-<main class="ds-themen" aria-label="Taktische Zeichen (Einheit, Fahrzeug, Gefahr; Meldebildzeile)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;line-height:1.3;color:#9199a2;margin:0">Nacht</h2><div class="ds-inhalt"><div class="ds-stapel"><div class="ds-reihe" style="gap:16px;align-items:flex-start"><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_4mt_-desc"><desc id="ez_R_4mt_-desc">Grundzeichen: Taktische Formation. Stärke: Zug.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="45.354" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Zug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_56t_-desc"><desc id="ez_R_56t_-desc">Grundzeichen: Taktische Formation. Organisation: Feuerwehr. Stärke: Gruppe. Fachdienst: Brandbekämpfung.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#ffffff" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#fa1919" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Gruppe Feuerwehr</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_5mt_-desc"><desc id="ez_R_5mt_-desc">Grundzeichen: Landfahrzeug. Fahrzeugkategorie: Kraftfahrzeugkategorie 1.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Fahrzeug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_66t_-desc"><desc id="ez_R_66t_-desc">Grundzeichen: Landfahrzeug. Organisation: Technisches Hilfswerk. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Bergung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(2.8346)"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#4970d2" stroke="#000000" stroke-width="0.5" stroke-dasharray="2 1.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#000000" stroke-width="0.5" stroke-linecap="butt" stroke-linejoin="round" transform="scale(2.8346)"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Fahrzeug THW</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_6mt_-desc"><desc id="ez_R_6mt_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#ffffff" stroke="#ffffff" stroke-width="5.669" stroke-linecap="round" stroke-linejoin="bevel"/><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#fa8c00" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Brand, groß</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_76t_-desc"><desc id="ez_R_76t_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#ffffff" stroke="#ffffff" stroke-width="5.669" stroke-linecap="round" stroke-linejoin="bevel"/><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#787878" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Einsturz, ohne Ausmaß</figcaption></figure></div><div class="ds-reihe"><span aria-hidden="true" data-lfh="einheit-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border:1px solid #2e343a"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="22" height="22" role="img" aria-labelledby="ez_R_qt_-desc"><desc id="ez_R_qt_-desc">Grundzeichen: Taktische Formation. Stärke: Gruppe.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>1. Gruppe</span><span aria-hidden="true" data-lfh="fahrzeug-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;border:1px solid #2e343a"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="18" height="18" role="img" aria-labelledby="ez_R_1qt_-desc"><desc id="ez_R_1qt_-desc">Grundzeichen: Landfahrzeug. Organisation: Feuerwehr. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Brandbekämpfung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#fa1919" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>Florian Celle 1-46-1</span></div></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;line-height:1.3;color:#3d454e;margin:0">Tag</h2><div class="ds-inhalt"><div class="ds-stapel"><div class="ds-reihe" style="gap:16px;align-items:flex-start"><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_4mu_-desc"><desc id="ez_R_4mu_-desc">Grundzeichen: Taktische Formation. Stärke: Zug.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="45.354" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Zug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_56u_-desc"><desc id="ez_R_56u_-desc">Grundzeichen: Taktische Formation. Organisation: Feuerwehr. Stärke: Gruppe. Fachdienst: Brandbekämpfung.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#fa1919" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Gruppe Feuerwehr</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_5mu_-desc"><desc id="ez_R_5mu_-desc">Grundzeichen: Landfahrzeug. Fahrzeugkategorie: Kraftfahrzeugkategorie 1.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Fahrzeug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_66u_-desc"><desc id="ez_R_66u_-desc">Grundzeichen: Landfahrzeug. Organisation: Technisches Hilfswerk. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Bergung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#003296" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#000000" stroke-width="0.5" stroke-linecap="butt" stroke-linejoin="round" transform="scale(2.8346)"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Fahrzeug THW</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_6mu_-desc"><desc id="ez_R_6mu_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#fa8c00" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Brand, groß</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_76u_-desc"><desc id="ez_R_76u_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#787878" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Einsturz, ohne Ausmaß</figcaption></figure></div><div class="ds-reihe"><span aria-hidden="true" data-lfh="einheit-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border:1px solid #b9bfc6"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="22" height="22" role="img" aria-labelledby="ez_R_qu_-desc"><desc id="ez_R_qu_-desc">Grundzeichen: Taktische Formation. Stärke: Gruppe.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>1. Gruppe</span><span aria-hidden="true" data-lfh="fahrzeug-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;border:1px solid #b9bfc6"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="18" height="18" role="img" aria-labelledby="ez_R_1qu_-desc"><desc id="ez_R_1qu_-desc">Grundzeichen: Landfahrzeug. Organisation: Feuerwehr. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Brandbekämpfung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#fa1919" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>Florian Celle 1-46-1</span></div></div></div></section></main>
+<main class="ds-themen" aria-label="Taktische Zeichen (Einheit, Fahrzeug, Gefahr; Meldebildzeile)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;text-transform:var(--lfh-versal, uppercase);letter-spacing:var(--lfh-sperrung, 0.08em);line-height:1.3;color:#9199a2;margin:0">Nacht</h2><div class="ds-inhalt"><div class="ds-stapel"><div class="ds-reihe" style="gap:16px;align-items:flex-start"><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_4mt_-desc"><desc id="ez_R_4mt_-desc">Grundzeichen: Taktische Formation. Stärke: Zug.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="45.354" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Zug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_56t_-desc"><desc id="ez_R_56t_-desc">Grundzeichen: Taktische Formation. Organisation: Feuerwehr. Stärke: Gruppe. Fachdienst: Brandbekämpfung.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#ffffff" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#fa1919" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Gruppe Feuerwehr</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_5mt_-desc"><desc id="ez_R_5mt_-desc">Grundzeichen: Landfahrzeug. Fahrzeugkategorie: Kraftfahrzeugkategorie 1.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Fahrzeug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_66t_-desc"><desc id="ez_R_66t_-desc">Grundzeichen: Landfahrzeug. Organisation: Technisches Hilfswerk. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Bergung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(2.8346)"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#4970d2" stroke="#000000" stroke-width="0.5" stroke-dasharray="2 1.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#000000" stroke-width="0.5" stroke-linecap="butt" stroke-linejoin="round" transform="scale(2.8346)"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Fahrzeug THW</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_6mt_-desc"><desc id="ez_R_6mt_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#ffffff" stroke="#ffffff" stroke-width="5.669" stroke-linecap="round" stroke-linejoin="bevel"/><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#fa8c00" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Brand, groß</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_76t_-desc"><desc id="ez_R_76t_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#ffffff" stroke="#ffffff" stroke-width="5.669" stroke-linecap="round" stroke-linejoin="bevel"/><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#787878" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#c6ccd2;font-size:12px;text-align:center">Einsturz, ohne Ausmaß</figcaption></figure></div><div class="ds-reihe"><span aria-hidden="true" data-lfh="einheit-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border:1px solid #2e343a"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="22" height="22" role="img" aria-labelledby="ez_R_qt_-desc"><desc id="ez_R_qt_-desc">Grundzeichen: Taktische Formation. Stärke: Gruppe.</desc><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round"/><circle cx="31.181" cy="9.921" r="4.252" fill="#ffffff"/><circle cx="59.528" cy="9.921" r="4.252" fill="#ffffff"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>1. Gruppe</span><span aria-hidden="true" data-lfh="fahrzeug-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;border:1px solid #2e343a"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="18" height="18" role="img" aria-labelledby="ez_R_1qt_-desc"><desc id="ez_R_1qt_-desc">Grundzeichen: Landfahrzeug. Organisation: Feuerwehr. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Brandbekämpfung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" transform="scale(2.8346)"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#ffffff" stroke-width="4.252" stroke-linecap="round" stroke-linejoin="round"/><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#fa1919" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#ffffff" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>Florian Celle 1-46-1</span></div></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;text-transform:var(--lfh-versal, uppercase);letter-spacing:var(--lfh-sperrung, 0.08em);line-height:1.3;color:#3d454e;margin:0">Tag</h2><div class="ds-inhalt"><div class="ds-stapel"><div class="ds-reihe" style="gap:16px;align-items:flex-start"><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_4mu_-desc"><desc id="ez_R_4mu_-desc">Grundzeichen: Taktische Formation. Stärke: Zug.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="45.354" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Zug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_56u_-desc"><desc id="ez_R_56u_-desc">Grundzeichen: Taktische Formation. Organisation: Feuerwehr. Stärke: Gruppe. Fachdienst: Brandbekämpfung.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="#fa1919" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Gruppe Feuerwehr</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_5mu_-desc"><desc id="ez_R_5mu_-desc">Grundzeichen: Landfahrzeug. Fahrzeugkategorie: Kraftfahrzeugkategorie 1.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="none" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Fahrzeug</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_66u_-desc"><desc id="ez_R_66u_-desc">Grundzeichen: Landfahrzeug. Organisation: Technisches Hilfswerk. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Bergung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#003296" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><path d="M 4 11.875 L 8 11.875 C 8 16.293, 11.582 19.875, 16 19.875 C 20.418 19.875, 24 16.293, 24 11.875 L 28 11.875" fill="none" stroke="#000000" stroke-width="0.5" stroke-linecap="butt" stroke-linejoin="round" transform="scale(2.8346)"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Fahrzeug THW</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_6mu_-desc"><desc id="ez_R_6mu_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#fa8c00" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Brand, groß</figcaption></figure><figure style="margin:0;width:96px;display:flex;flex-direction:column;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="48" height="48" role="img" aria-labelledby="ez_R_76u_-desc"><desc id="ez_R_76u_-desc">Grundzeichen: Gefahr.</desc><polygon points="2.835,79.37 45.354,8.504 87.874,79.37" fill="#787878" stroke="#fa1919" stroke-width="2.835" stroke-linejoin="bevel"/></svg><figcaption style="color:#272d34;font-size:12px;text-align:center">Einsturz, ohne Ausmaß</figcaption></figure></div><div class="ds-reihe"><span aria-hidden="true" data-lfh="einheit-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border:1px solid #b9bfc6"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="22" height="22" role="img" aria-labelledby="ez_R_qu_-desc"><desc id="ez_R_qu_-desc">Grundzeichen: Taktische Formation. Stärke: Gruppe.</desc><circle cx="31.181" cy="9.921" r="4.252" fill="#000000"/><circle cx="59.528" cy="9.921" r="4.252" fill="#000000"/><rect x="2.835" y="17.008" width="85.039" height="56.693" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>1. Gruppe</span><span aria-hidden="true" data-lfh="fahrzeug-zeichen" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;border:1px solid #b9bfc6"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90.709 90.709" width="18" height="18" role="img" aria-labelledby="ez_R_1qu_-desc"><desc id="ez_R_1qu_-desc">Grundzeichen: Landfahrzeug. Organisation: Feuerwehr. Fahrzeugkategorie: Kraftfahrzeugkategorie 1. Fachdienst: Brandbekämpfung.</desc><path d="M 16 8 C 10 8, 5 7.089, 1 5.75 L 1 26 L 31 26 L 31 5.75 C 27 7.089, 22 8, 16 8 Z" fill="#fa1919" stroke="#000000" stroke-width="0.5" transform="scale(2.8346)"/><circle cx="10.63" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><circle cx="80.079" cy="80.079" r="6.378" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="2.835" y1="45.354" x2="87.874" y2="45.354" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="17.008" fill="none" stroke="#000000" stroke-width="1.417"/><line x1="59.528" y1="45.354" x2="87.874" y2="73.701" fill="none" stroke="#000000" stroke-width="1.417"/></svg></span><span>Florian Celle 1-46-1</span></div></div></div></section></main>
 </body>
 </html>

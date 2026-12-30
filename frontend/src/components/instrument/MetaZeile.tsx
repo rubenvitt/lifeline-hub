@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import Stapel from './Stapel';
 import Textstufe, { type Textton } from './Textstufe';
 
@@ -15,6 +16,8 @@ import Textstufe, { type Textton } from './Textstufe';
  * hört. Ein leerer Teil fällt samt Trenner weg, damit kein „· ·" stehen bleibt. Zahl, Zeit,
  * Kennzeichen und Nummer stehen mit `mono` in der Stufe `monoFein` (Zahlenfamilie, gleich breite
  * Ziffern; LLH-2046, vorher `meta`). Reicht die Breite nicht, bricht die Zeile zwischen den Teilen um.
+ *
+ * Im neuen Einsatzrahmen trennt der Abstand allein (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
  *
  * Steht eine Zeit in einem Wortteil („bis 14:32“), trägt `MetaZeile.Zahl` sie in Mono.
  *
@@ -58,6 +61,7 @@ interface MetaZeileProps extends Pick<AriaAttributes, 'aria-label'> {
 }
 
 function MetaZeile({ children, className, ...aria }: MetaZeileProps) {
+  const isRuhig = useRuhigeGestalt();
   // Text ohne `Teil` wird ein eigener Teil, statt still zu verschwinden.
   const teile = Children.toArray(children)
     .map((kind, i) =>
@@ -69,7 +73,7 @@ function MetaZeile({ children, className, ...aria }: MetaZeileProps) {
     <Stapel
       richtung="zeile"
       umbruch
-      abstand="xs"
+      abstand={isRuhig ? 'sm' : 'xs'}
       ausrichten="baseline"
       className={className}
       {...aria}
@@ -79,12 +83,12 @@ function MetaZeile({ children, className, ...aria }: MetaZeileProps) {
           {/* Weißraum außerhalb des versteckten Trenners: Vorleser und Kopieren trennen die
               Teile; im Flex-Container zählt reiner Weißraum nicht als Element. */}
           {i > 0 && ' '}
-          {i > 0 && (
+          {i > 0 && !isRuhig && (
             <Textstufe stufe="textKlein" ton="schwach">
               <span aria-hidden="true">·</span>
             </Textstufe>
           )}
-          {i > 0 && ' '}
+          {i > 0 && !isRuhig && ' '}
           {teil}
         </Fragment>
       ))}

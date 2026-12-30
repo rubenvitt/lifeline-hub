@@ -564,7 +564,7 @@ for (const modus of ['light', 'dark'] as const) {
       '+10',
       'Menge …',
       'Bedarf',
-      'fehlt',
+      'Fehlt',
       'Gruppe Kontrast',
       'Wasserrettung Kontrast',
       'Ohne Ausgabe · 1',

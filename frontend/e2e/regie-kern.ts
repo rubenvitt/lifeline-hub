@@ -1,11 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * Übung mit Drehbuch über die API (LLH-2717): ein Drehbuch mit zwei Einlagen eines freien
- * Absenders (digital sofort, Funk nach einer Minute), ein Einsatz der Art Übung und die damit
- * vorbereitete Übung. Liefert die Einsatz-id.
+ * Bereitet im Einsatz eine Übung mit Drehbuch vor (LLH-2717): zwei Einlagen eines freien
+ * Absenders, digital sofort und Funk nach einer Minute.
  */
-export async function uebungMitDrehbuch(page: Page, name: string): Promise<string> {
+export async function bereiteUebungVor(page: Page, einsatzId: string, name: string) {
   const drehbuch = await page.request.post('/api/exercise-scripts', {
     data: {
       format: 'lifeline-hub/drehbuch',
@@ -33,14 +32,19 @@ export async function uebungMitDrehbuch(page: Page, name: string): Promise<strin
   });
   expect(drehbuch.ok(), await drehbuch.text()).toBe(true);
   const scriptId = ((await drehbuch.json()) as { id: number }).id;
+  const uebung = await page.request.post(`/api/incidents/${einsatzId}/exercise`, {
+    data: { script_id: scriptId, cast: [{ role: 'Leitstelle' }] },
+  });
+  expect(uebung.ok(), await uebung.text()).toBe(true);
+}
+
+/** Ein Einsatz der Art Übung mit {@link bereiteUebungVor}. Liefert die Einsatz-id. */
+export async function uebungMitDrehbuch(page: Page, name: string): Promise<string> {
   const einsatz = await page.request.post('/api/incidents', {
     data: { bezeichnung: name, einsatzart: 'uebung' },
   });
   expect(einsatz.ok(), await einsatz.text()).toBe(true);
   const id = String(((await einsatz.json()) as { id: number }).id);
-  const uebung = await page.request.post(`/api/incidents/${id}/exercise`, {
-    data: { script_id: scriptId, cast: [{ role: 'Leitstelle' }] },
-  });
-  expect(uebung.ok(), await uebung.text()).toBe(true);
+  await bereiteUebungVor(page, id, name);
   return id;
 }

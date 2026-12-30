@@ -18,6 +18,7 @@ import { nachtragText, verweisStil } from './zeitachseModell';
 import { etbPfad } from '../routing/deeplinks';
 import { verfasserText } from './verfasser';
 import { useDarfOriginalLaden } from '../einsatz/useDarfOriginalLaden';
+import { strichkante, versalStil } from '../theme/randkante';
 
 /**
  * Lese-Vorschau eines ETB-Eintrags in der Sprungpalette (LFH-664).
@@ -106,15 +107,14 @@ function EintragInhalt({
             <span
               aria-hidden="true"
               data-lfh="typkante"
-              style={{ width: 2, alignSelf: 'stretch', background: farbe.kante }}
+              style={{ alignSelf: 'stretch', ...strichkante(farbe.kante, 2) }}
             />
             <span
               data-lfh="typwort"
               style={{
                 ...schriftStil('meta'),
                 fontWeight: 500,
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
+                ...versalStil('0.1em'),
                 color: farbe.wort,
               }}
             >

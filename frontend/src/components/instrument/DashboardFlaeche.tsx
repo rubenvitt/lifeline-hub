@@ -7,7 +7,7 @@ import { useRollen } from './rollenwerte';
  * „Dashboard-Baukasten“, `frontend/AGENTS.md`, Gestaltungssprache; Vorbild Lagebild, LLH-1140).
  *
  * Die FLÄCHE stapelt ihre Reihen im Fugenraster: 1 px `linie` zwischen den Reihen und als Rahmen.
- * Ihre Kinder tragen keinen eigenen Rand (`Kennzahlenband` mit `border: 'none'`,
+ * Ihre Kinder tragen keinen eigenen Rand (`Kennzahlenband imRaster`,
  * `DashboardPaneel` im Raster). Reihenfolge: Kennzahlenband · Paneelreihe · Fußband.
  *
  * Die REIHE setzt bis zu drei Paneele nebeneinander, `1fr 1fr 1.1fr` (das letzte, meist der

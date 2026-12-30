@@ -20,5 +20,8 @@ Zeile und bleibt rechtsbündig (`marginInlineStart: auto`); reicht selbst die ni
 Meta mit Auslassung (`paneelMetaStil`), die Aktion nie — ein abgeschnittener Link ist kein
 Ziel. Das volle Meta steht dann im `title`, wenn es ein Text ist.
 
+EIN PANEEL IM PANEEL verliert im neuen Einsatzrahmen seinen Rahmen, das Meta seine Mittelpunkte
+(`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
+
 Quelle: `frontend/src/components/instrument/Paneel.tsx` im Repo `rubenvitt/lifeline-hub`. Die Vorschau ist aus
 dem echten Baustein gerendert, mit dem antd-Theme der App, Nacht und Tag, Dichte `kompakt`.

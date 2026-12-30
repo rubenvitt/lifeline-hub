@@ -14,8 +14,9 @@ import { Button } from 'antd';
 import type { FernmeldeFassung } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { anzahl } from '../anzeige/anzahl';
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { useDruckModus } from '../components/druck/useDruckModus';
-import { Augenbraue, monoStil, useRollen } from '../components/instrument';
+import { Augenbraue, monoStil, useRollen, useTrenner } from '../components/instrument';
 import { PLAN_NAME } from './FassungAusgebenDialog';
 import type { FassungStatus } from './fassungStand';
 
@@ -34,9 +35,9 @@ function useStatusText(): (f: FernmeldeFassung, status: FassungStatus | undefine
 }
 
 /** „Gesamt · Kommunikationsplan, Funkplan“ bzw. „EA 1 Sanitätsdienst · alle drei“. */
-export function fassungUmfang(f: FernmeldeFassung): string {
+export function fassungUmfang(f: FernmeldeFassung, trenner = ' · '): string {
   const plaene = f.plaene.length === 3 ? 'alle drei' : f.plaene.map((p) => PLAN_NAME[p]).join(', ');
-  return `${f.ausschnitt_name ?? 'Gesamt'} · ${plaene}`;
+  return `${f.ausschnitt_name ?? 'Gesamt'}${trenner}${plaene}`;
 }
 
 export interface FassungImKopfProps {
@@ -66,6 +67,8 @@ export function FassungImKopf({
   const statusText = useStatusText();
   const mono = monoStil('mono');
   const neben = { color: rollen.gedaempft };
+  // Im neuen Rahmen trennt der Abstand allein (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“).
+  const punkt = useRuhigeGestalt() ? '' : '· ';
 
   if (angesehen) {
     return (
@@ -83,8 +86,13 @@ export function FassungImKopf({
         <span style={mono}>{angesehen.nummer}</span>
         <span style={neben}>gültig ab</span>
         <span style={mono}>{zeitKurz(angesehen.gueltig_ab)}</span>
-        {!druckt && <span style={neben}>· {statusText(angesehen, angesehenStatus)}</span>}
-        <span style={neben}>· Stand</span>
+        {!druckt && (
+          <span style={neben}>
+            {punkt}
+            {statusText(angesehen, angesehenStatus)}
+          </span>
+        )}
+        <span style={neben}>{punkt}Stand</span>
         <span style={mono}>{zeitKurz(angesehen.stand_at)}</span>
         {!druckt && onZumArbeitsstand && (
           <Button type="link" onClick={onZumArbeitsstand} data-lfh="fassung-zurueck">
@@ -112,7 +120,8 @@ export function FassungImKopf({
           <span style={mono}>{zeitKurz(geltend.gueltig_ab)}</span>
           {seitdem != null && (
             <span style={neben}>
-              · seitdem {seitdem === 0 ? 'unverändert' : anzahl(seitdem, 'Änderung', 'Änderungen')}
+              {punkt}seitdem{' '}
+              {seitdem === 0 ? 'unverändert' : anzahl(seitdem, 'Änderung', 'Änderungen')}
             </span>
           )}
         </>
@@ -121,7 +130,7 @@ export function FassungImKopf({
       )}
       {stand && (
         <>
-          <span style={neben}>· Stand</span>
+          <span style={neben}>{punkt}Stand</span>
           <span style={mono}>{zeitKurz(stand)}</span>
         </>
       )}
@@ -152,6 +161,7 @@ export function FassungenListe({
   const { rollen, token } = useRollen();
   const { zeitKurz } = useAnzeigeKonventionen();
   const statusText = useStatusText();
+  const trenner = useTrenner();
   if (fassungen.length === 0) {
     return (
       <div data-lfh="fassungen" style={{ color: rollen.gedaempft }}>
@@ -182,7 +192,7 @@ export function FassungenListe({
           >
             <span style={monoStil('mono')}>{f.nummer}</span>
             <span style={monoStil('mono')}>{zeitKurz(f.gueltig_ab)}</span>
-            <span>{fassungUmfang(f)}</span>
+            <span>{fassungUmfang(f, trenner)}</span>
             {offen ? (
               <span style={{ color: rollen.gedaempft }}>angesehen</span>
             ) : (

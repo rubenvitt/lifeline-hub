@@ -9,6 +9,7 @@ import StammdatenRaster from './StammdatenRaster';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { Status } from '../components/instrument/Status';
 import { Stapel } from '../components/instrument';
+import { VERSAL } from '../theme/randkante';
 
 /**
  * NUR-LESEN-Inhalt einer Person — ein Bauteil für `PersonDetailDrawer` (Personenmarke im
@@ -76,7 +77,7 @@ export default function PersonVorschau({
           <div>
             <Typography.Text
               type="secondary"
-              style={{ fontSize: token.fontSizeSM, textTransform: 'uppercase' }}
+              style={{ fontSize: token.fontSizeSM, textTransform: VERSAL }}
             >
               Verlauf (neueste zuerst)
             </Typography.Text>

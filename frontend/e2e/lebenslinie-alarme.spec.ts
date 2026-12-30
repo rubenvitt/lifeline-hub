@@ -152,17 +152,11 @@ test('Ein Alarm bleibt in seiner Übung: Die andere zeigt ihn nie, auch wenn ihr
       .getByRole('navigation', { name: 'Einsatz wechseln' })
       .getByRole('link', { name: new RegExp(`${name} ${lauf}`) })
       .click();
+    // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, bleibt offen
+    // (LLH-2712). Darauf wartet hier deshalb nichts.
     await expect(kopf.getByRole('button', { name: /^Einsatz / })).toHaveAccessibleName(
       new RegExp(`${name} ${lauf}`),
     );
-    // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, schlösse sie. Die
-    // Adresse gilt schon vor dem Bild, die Brotkrume der Seite nicht.
-    await expect(
-      s3
-        .locator('main')
-        .getByRole('listitem')
-        .filter({ hasText: `${name} ${lauf}` }),
-    ).toBeVisible();
   };
   const fail = (route: Route) => route.fulfill({ status: 500, json: { error: 'gestellt' } });
   await s3.route(`**/api/incidents/${b}/alarms`, fail);

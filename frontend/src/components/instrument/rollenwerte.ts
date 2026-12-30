@@ -1,4 +1,5 @@
 import { theme, type GlobalToken } from 'antd';
+import { versalStil } from '../../theme/randkante';
 import {
   farbenDunkel,
   farbenHell,
@@ -68,8 +69,11 @@ export function schriftStil(stufe: Schriftstufenname) {
     fontFamily: schrift[s.familie],
     fontSize: s.groesse,
     fontWeight: s.gewicht,
-    ...(s.sperrung ? { letterSpacing: s.sperrung } : {}),
-    ...(s.versal ? { textTransform: 'uppercase' as const } : {}),
+    ...(s.versal
+      ? versalStil(s.sperrung ?? 'normal')
+      : s.sperrung
+        ? { letterSpacing: s.sperrung }
+        : {}),
     // Gleich breite Ziffern in Mono und in `meta` (Archivo kennt `tnum`, LLH-2046).
     ...(s.familie === 'zahl' || s.ziffern === 'tabellarisch'
       ? { fontVariantNumeric: 'tabular-nums' as const }

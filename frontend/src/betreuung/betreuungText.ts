@@ -50,9 +50,12 @@ export function mengeText(n: number, erhebung: Erhebung): string {
  */
 export function evakuiertText(
   b: Pick<Evakuierungsbezirk, 'stand' | 'plan_personen' | 'plan_erhebung'>,
+  /** Im neuen Rahmen ein Satz ohne Mittelpunkt: „N von M geplant“. */
+  isRuhig = false,
 ): string {
   const n = b.stand ? mengeText(b.stand.evakuiert, b.stand.erhebung) : 'keine Meldung';
-  return `${n} · von ${mengeText(b.plan_personen, b.plan_erhebung)} geplant`;
+  const trenner = !isRuhig ? ' · ' : b.stand ? ' ' : ', ';
+  return `${n}${trenner}von ${mengeText(b.plan_personen, b.plan_erhebung)} geplant`;
 }
 
 /**

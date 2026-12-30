@@ -130,7 +130,7 @@ export default function GeraetBetreuungsstellePage() {
         einsatzQuery.dataUpdatedAt,
         betreuungQuery.dataUpdatedAt,
       )}
-      aktionen={
+      haupt={
         darfErfassen &&
         stelle &&
         stelle.status !== 'geschlossen' && (

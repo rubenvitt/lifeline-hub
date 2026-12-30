@@ -114,10 +114,12 @@ import { eintreffenSperren } from './eintreffenKern';
 import NichtUebernommenMarke, { UnangemeldetMarke } from '../../kraefte/NichtUebernommenMarke';
 import { useVorgemerkteEintreffen } from '../../offline/useVorgemerkteSchreibaktionen';
 import { flaeche as flaechenMass } from '../../theme/tokens';
+import { Kette } from '../../components/instrument/kette';
 import { Status } from '../../components/instrument/Status';
 import { Marke } from '../../components/instrument/Marke';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
 import { serverJetzt } from '../../offline/serveruhr';
+import { kanteneinzug, randkante, stattKante } from '../../theme/randkante';
 
 const KEINE_EINHEITEN: BrEinheitKurz[] = [];
 const KEINE_FAHRZEUGE: BrFahrzeugKurz[] = [];
@@ -618,8 +620,10 @@ export default function BrDetailPage() {
           color: lang ? rollen.achtungText : rollen.gedaempft,
         }}
       >
-        {seitText(zeitKurz(seitAt), minuten)}
-        {lang ? ` · ${WARTET_LANGE}` : null}
+        <Kette>
+          {seitText(zeitKurz(seitAt), minuten)}
+          {lang ? ` · ${WARTET_LANGE}` : null}
+        </Kette>
       </span>
     );
   };
@@ -873,39 +877,44 @@ export default function BrDetailPage() {
           />
         )
       }
-      aktionen={
+      // „Eintreffen buchen“ führt nur im Betrieb: im Zustand „geplant“ ist „In Betrieb nehmen“ die
+      // Primäraktion.
+      haupt={
+        inBetrieb
+          ? eintreffen && (
+              <Button key="eintreffen" type="primary" onClick={() => setEintreffenOffen(true)}>
+                Eintreffen buchen
+              </Button>
+            )
+          : darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') &&
+            br.status === 'geplant' && (
+              <Button
+                key="betrieb"
+                type="primary"
+                onClick={() => setzeStatus('aktiv')}
+                loading={statusMut.isPending}
+              >
+                In Betrieb nehmen
+              </Button>
+            )
+      }
+      aktionen={(haupt) => (
         // „Stornieren“ (rot) steht im Zustand „geplant“ neben „In Betrieb nehmen“; den Abstand trägt
         // die Kopfhülle als Knopfreihe (`frontend/AGENTS.md`, „Knopfreihen über `Knopfreihe`“).
         <>
-          {darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') && br.status === 'geplant' && (
-            <Button
-              type="primary"
-              onClick={() => setzeStatus('aktiv')}
-              loading={statusMut.isPending}
-            >
-              In Betrieb nehmen
-            </Button>
-          )}
-          {/* Primär nur in Betrieb: im Zustand „geplant“ ist „In Betrieb nehmen“ die Primäraktion. */}
-          {eintreffen && (
+          {haupt}
+          {eintreffen && !inBetrieb && (
             <>
-              <Button
-                type={inBetrieb ? 'primary' : 'default'}
-                disabled={!inBetrieb}
-                aria-describedby={inBetrieb ? undefined : nichtInBetriebId}
-                onClick={() => setEintreffenOffen(true)}
-              >
+              <Button disabled aria-describedby={nichtInBetriebId}>
                 Eintreffen buchen
               </Button>
-              {!inBetrieb && (
-                <Typography.Text type="secondary" id={nichtInBetriebId}>
-                  BR nicht in Betrieb
-                </Typography.Text>
-              )}
+              <Typography.Text type="secondary" id={nichtInBetriebId}>
+                BR nicht in Betrieb
+              </Typography.Text>
             </>
           )}
         </>
-      }
+      )}
     >
       {/* „Bearbeiten“ im Paneelkopf der Raumdaten, nicht im Seitenkopf: dort stünden im Zustand
           „geplant“ drei Datensatz-Aktionen, und ab drei bündelt der Kopf (`frontend/AGENTS.md`,
@@ -947,6 +956,7 @@ export default function BrDetailPage() {
             >
               <Kennzahl
                 titel="Bereitgestellt"
+                wort="bereitgestellt"
                 groesse="klein"
                 wert={unvollstaendig ? '—' : <StaerkeAnzeige wert={summe} />}
                 einheit={unvollstaendig ? undefined : <StaerkeSchreibweise />}
@@ -959,6 +969,7 @@ export default function BrDetailPage() {
                       ? '(Stärke unvollständig — Einheitenliste nicht geladen)'
                       : undefined
                 }
+                isNotizInZeile={unvollstaendig}
               />
               <Kennzahl
                 titel={fahrzeugZahl === 1 ? 'Fahrzeug' : 'Fahrzeuge'}
@@ -972,6 +983,7 @@ export default function BrDetailPage() {
               />
               <Kennzahl
                 titel="Längste Wartezeit"
+                wort="längste Wartezeit"
                 groesse="klein"
                 wert={laengsteSeit ? dauer(wartezeitMinuten(laengsteSeit, jetzt)) : '—'}
                 ton={laengsteLang ? 'achtung' : 'neutral'}
@@ -980,6 +992,7 @@ export default function BrDetailPage() {
                     ? `seit ${zeitKurz(laengsteSeit)}${laengsteLang ? ` · ${WARTET_LANGE}` : ''}`
                     : undefined
                 }
+                isNotizInZeile={laengsteLang}
               />
             </Kennzahlenband>
           </div>
@@ -991,15 +1004,15 @@ export default function BrDetailPage() {
             {isAbgerufenSichtbar && (
               <div data-testid="br-abgerufen">
                 <SektionHeader
-                  titel="Abgerufen"
+                  titel={<span {...stattKante('achtung')}>Abgerufen</span>}
                   extra={bannerPlatz(abgerufenZufluss, ['neu abgerufen', 'neu abgerufen'])}
                 />
                 <div
                   style={
                     abgerufenZufluss.sichtbar.length > 0
                       ? {
-                          borderInlineStart: `3px solid ${rollen.achtung}`,
-                          paddingInlineStart: token.paddingSM,
+                          borderInlineStart: randkante(rollen.achtung),
+                          paddingInlineStart: kanteneinzug(token.paddingSM),
                         }
                       : undefined
                   }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { waehleIn, zeigtWahl } from './auswahl-kern';
+import { waehleIn, waehlePerTastatur, zeigtWahl } from './auswahl-kern';
 import { einsatzPerApi } from './einsatz-kern';
 import {
   anmeldenAlsAdmin,
@@ -44,7 +44,8 @@ test('eine eigene Rolle „S2 Lage“ schreibt nur in der Lagekarte', async ({ p
   // ── Rolle zuweisen ─────────────────────────────────────────────────────────────
   await page.goto(`/einsaetze/${einsatzId}/einstellungen/zugriff`);
   const zugriff = page.getByRole('region', { name: 'Zugriff' });
-  await waehleIn(zugriff.getByRole('combobox', { name: 'Person zum Aufnehmen' }), name);
+  // Die Liste hält nur sichtbare Zeilen im DOM: Mit vielen Konten stünde die Person außerhalb.
+  await waehlePerTastatur(zugriff.getByRole('combobox', { name: 'Person zum Aufnehmen' }), name);
   await waehleIn(zugriff.getByRole('combobox', { name: 'Rolle im Einsatz' }), rolle);
   await zugriff.getByRole('button', { name: 'Hinzufügen' }).click();
   // Geschlossen steht der Name der eigenen Rolle, nicht ihre Grundstufe.

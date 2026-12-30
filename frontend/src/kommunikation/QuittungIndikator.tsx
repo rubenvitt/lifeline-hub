@@ -23,6 +23,8 @@ export default function QuittungIndikator({
     <Status
       groesse="klein"
       ton="normal"
+      // Name und Zeit zusammen sind breiter als die Karte am Handy.
+      umbrechen
       wort={`✓ Quittiert${von ? ` von ${von}` : ''}${zeit ? ` ${zeit}` : ''}`}
     />
   );

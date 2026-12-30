@@ -41,7 +41,12 @@ import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
-import { Knopfreihe, monoStil, Segmentleiste } from '../../components/instrument';
+import {
+  Knopfreihe,
+  monoStil,
+  Segmentleiste,
+  zahlenzeileAbstand,
+} from '../../components/instrument';
 import { Select } from '../../components/Select';
 import AdhocPersonModal from '../AdhocPersonModal';
 import PersonalDisponierenModal from '../PersonalDisponierenModal';
@@ -77,6 +82,7 @@ import {
   istSprungGesperrt,
   modulName,
 } from '../../einsatz/modulRegistry';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { useModulFreigabenStand } from '../../einsatz/useSprungSperre';
 import EntlassenBlock from '../EntlassenBlock';
 import EinsatzfunktionZelle from '../EinsatzfunktionZelle';
@@ -160,6 +166,7 @@ export default function PersonenAnsicht() {
   const einsatzId = Number(id);
   const { token } = theme.useToken();
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   /**
    * Sortierung, Kopffilter und Suche stehen in der Adresse (LLH-1096, Muster der Schadenliste); der
    * Hook gehört der Seite und steht vor jedem frühen Ausstieg. Eigener Schlüssel statt `personal`:
@@ -930,7 +937,7 @@ export default function PersonenAnsicht() {
             <Verdichtungszeile
               einsatzId={einsatzId}
               pfad={kraefteuebersichtPfad(einsatzId)}
-              form="meta"
+              form={handy ? 'kurz' : 'meta'}
             />
           ) : undefined
         }
@@ -946,7 +953,7 @@ export default function PersonenAnsicht() {
           />
         }
         weitere={{ name: 'Weitere Aktionen zu den Personen', eintraege: nebenwege }}
-        aktionen={
+        aktionen={(haupt) => (
           <Knopfreihe className="kraefte-no-print">
             {/* Dieselbe Ansichtswahl wie auf der Tafel (LLH-2540): Tafel und Verlauf sind Adressen
                 der Seite, „Personen“ ist diese Ansicht. */}
@@ -969,14 +976,17 @@ export default function PersonenAnsicht() {
                 { wert: 'verlauf', label: 'Verlauf' },
               ]}
             />
-            {/* Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
-                Ad-hoc steht hinter „Weitere“ (`frontend/AGENTS.md`, „Nebenwege im Kopf“). */}
-            {darfDisponieren && (
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Personal disponieren
-              </Button>
-            )}
+            {haupt}
           </Knopfreihe>
+        )}
+        // Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
+        // Ad-hoc steht hinter „Weitere“ (`frontend/AGENTS.md`, „Nebenwege im Kopf“).
+        haupt={
+          darfDisponieren && (
+            <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+              Personal disponieren
+            </Button>
+          )
         }
         hinweis={
           nurAnsicht || ausgelassenText != null ? (
@@ -1057,8 +1067,16 @@ export default function PersonenAnsicht() {
                     onWiederholen={() => void epQuery.refetch()}
                   />
                 )}
-                <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
-                  <Fragezeile fragen={lage.fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />
+                <div
+                  className="kraefte-no-print"
+                  style={{ marginBlockEnd: handy ? zahlenzeileAbstand(token, true) : token.margin }}
+                >
+                  <Fragezeile
+                    form={handy ? 'zeile' : 'voll'}
+                    fragen={lage.fragen}
+                    aktiv={aktiveFragen}
+                    onWahl={waehleFrage}
+                  />
                 </div>
                 <DeeplinkHinweis lage={deeplinkHinweis} sache="Einsatzkraft" />
                 {/* `zufluss` bleibt `sammelbanner`: Einheitswechsel, Status und Position sind
@@ -1087,7 +1105,7 @@ export default function PersonenAnsicht() {
                       'bemerkung',
                     ]}
                     zeilenFehler={(p) => zeilen.grund(p.id)}
-                    werkzeuge={
+                    wahlen={
                       gruppenWahl.length > 1 ? (
                         <Select<Gruppierungsart>
                           aria-label="Gruppieren"

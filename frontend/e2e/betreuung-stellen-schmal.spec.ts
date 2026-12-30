@@ -59,7 +59,7 @@ async function oeffne(page: Page, einsatzId: string) {
 
 async function belegungImBild(page: Page) {
   const tabelle = stellenTabelle(page);
-  for (const kopf of ['belegt', 'frei']) {
+  for (const kopf of ['Belegt', 'Frei']) {
     const zelle = tabelle.getByRole('columnheader', { name: kopf, exact: true });
     await expect(zelle).toHaveCount(1);
     await expect(zelle, `Spaltenkopf „${kopf}“ ohne Querscrollen`).toBeInViewport({ ratio: 1 });

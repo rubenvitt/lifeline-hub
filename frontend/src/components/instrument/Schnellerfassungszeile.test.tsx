@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { screen } from '@testing-library/react';
 import { Input } from 'antd';
 import { describe, expect, it } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { dichten, farbenHell, schrift } from '../../theme/tokens';
 import Schnellerfassungszeile, {
@@ -182,7 +183,8 @@ describe('Schnellerfassungszeile', () => {
     const zeile = () => document.querySelector<HTMLElement>('.lfh-schnellerfassung')!;
     expect(zeile().style.borderTop).toBe('1px solid rgb(212, 107, 8)');
     expect(zeile().style.borderBottom).toBe('1px solid rgb(212, 107, 8)');
-    expect(zeile().style.borderInlineStart).toBe('2px solid rgb(212, 107, 8)');
+    expect(stilBisher(zeile(), 'borderInlineStart')).toBe('2px solid #d46b08');
+    expect(stilNeu(zeile(), 'borderInlineStart')).toBe('1px solid #d46b08');
     expect(zeile().style.getPropertyValue('--lfh-schnellerfassung-rahmen')).toBe('#d46b08');
     expect(zeile()).toHaveAttribute('data-rahmen-farbe', 'true');
     unmount();

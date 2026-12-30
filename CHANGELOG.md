@@ -1,3 +1,31 @@
+## [1.0.0-alpha.277](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.276...v1.0.0-alpha.277) (2026-12-30)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Die Divera-Zählung bringt eine neue Migration mit. Sie ergänzt Felder am Einsatzvorschlag und am Divera-Adapter.
+- **Neue Schnittstellen:** `GET /api/availability` und `GET /api/incidents/{id}/alarm-responses` liefern die Divera-Zahlen. `POST /api/incidents/{id}/units/{eid}/vehicles/status` und `…/vehicles/status/undo` setzen und widerrufen den Status mehrerer Fahrzeuge. Bestehende Schnittstellen bleiben unverändert.
+
+### Anbindungen
+
+- **Divera 24/7: Rückmeldungen und Verfügbarkeit als Zahl**
+  - Der Divera-Adapter zählt auf Wunsch die Rückmeldungen jedes offenen Alarms je Status. Zusätzlich holt er die anonyme Personalverfügbarkeit, Qualifikationen nur für den ersten Status.
+  - Aktivieren lässt sich das mit dem neuen Schalter „Rückmeldungen und Verfügbarkeit“. Standardmäßig ist er **aus**.
+  - Gespeichert werden nur Zahlen, und nur der jeweils letzte Stand. Es entsteht kein Eintrag im Einsatztagebuch.
+  - Die Zahlen erscheinen an drei Stellen:
+    - am Einsatzvorschlag, im Band und in der Leseansicht
+    - im Block „Erwartet“ der Kräfte- und Fahrzeugseiten
+    - im Paneel „Verfügbarkeit“ auf „Einsätze“, sichtbar für Anlegeberechtigte
+  - Das Kapitel „Anbindungen“ der Dokumentation beschreibt die beiden neuen Abläufe mit Bildern in hellem und dunklem Design.
+
+### Kräfte und Mittel
+
+- **Status mehrerer Fahrzeuge einer Einheit in einem Schritt (Serverteil):**
+  - Mehrere Fahrzeuge einer Einheit lassen sich auf denselben Status setzen. Jedes Fahrzeug wird dabei mit dem Status geprüft, den die Bedienerin oder der Bediener gesehen hat.
+  - Fahrzeuge, die sich inzwischen geändert haben, bleiben unberührt. Sie werden mit Funkrufname und aktuellem Status als übersprungen gemeldet.
+  - Im Einsatztagebuch entsteht ein Sammeleintrag statt eines Eintrags je Fahrzeug. Zeitachse, gemerktes Ereignis und „wieder verfügbar“ werden je Fahrzeug wie beim Einzelstatus geführt.
+  - Eine Rücknahme ist ebenfalls gesammelt möglich. Sie gilt je Fahrzeug nach denselben Regeln wie die Einzel-Rücknahme und lässt Teilerfolge zu.
+  - Die Bedienung in der Fahrzeugakte folgt in einem späteren Release.
+
 ## [1.0.0-alpha.276](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.275...v1.0.0-alpha.276) (2026-12-30)
 
 ### Wichtige Änderungen

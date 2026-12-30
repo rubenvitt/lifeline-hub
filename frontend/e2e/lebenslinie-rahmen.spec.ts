@@ -184,9 +184,13 @@ for (const fall of FAELLE) {
 
       // Ganz nach oben gerollt steht der Seitenkopf frei unter dem Kopf.
       await page.evaluate(() => window.scrollTo(0, 0));
-      const titel = page.getByRole('heading', { name: 'ETB' }).first();
-      expect((await box(titel)).y).toBeGreaterThan((await box(kopf(page))).unten);
-      expect(await isFrei(titel)).toBe(true);
+      // Am Handy ist die Überschrift nur für Vorlesegeräte da; dort stehen die Tasten an ihrer Stelle.
+      const istHandy = fall.width < 768 || fall.height < 500;
+      const oben = istHandy
+        ? page.locator('[data-lfh="seitenkopf-aktionen"]')
+        : page.getByRole('heading', { name: 'ETB' }).first();
+      expect((await box(oben)).y).toBeGreaterThan((await box(kopf(page))).unten);
+      expect(await isFrei(oben)).toBe(true);
     });
 
     test('ein altes Fenster liegt ganz über Kopf und Bereichen', async ({ page }) => {

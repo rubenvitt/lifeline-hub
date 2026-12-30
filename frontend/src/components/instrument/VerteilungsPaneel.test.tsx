@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { schrift } from '../../theme/tokens';
+import { BreiterRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import VerteilungsPaneel, { Verteilungsliste, type Verteilungszeile } from './VerteilungsPaneel';
 
@@ -112,5 +113,15 @@ describe('VerteilungsPaneel', () => {
     const werte = container.querySelectorAll<HTMLElement>('[data-lfh="fms-wert"]');
     expect(werte).toHaveLength(3);
     expect(werte[0].style.fontSize).toBe('15px');
+  });
+
+  it('im neuen Rahmen steht die Zahl des Paneels in Lesegröße', () => {
+    const groesse = (c: HTMLElement) =>
+      c.querySelector<HTMLElement>('[data-lfh="v-wert"]')!.style.fontSize;
+    const liste = <Verteilungsliste kennung="v" zeilen={ZEILEN} />;
+    const neu = renderMitProviders(<BreiterRahmen>{liste}</BreiterRahmen>);
+    expect(groesse(neu.container)).toBe('16px');
+    neu.unmount();
+    expect(groesse(renderMitProviders(liste).container)).toBe('20px');
   });
 });

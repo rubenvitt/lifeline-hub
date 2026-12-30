@@ -38,7 +38,7 @@ import { queueLaden } from '../../offline/queue';
 import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
-import { useDismissQuittung, useQuittung } from '../bausteine';
+import { scheiterText, useDismissQuittung, useQuittung } from '../bausteine';
 import type { Ablehnungen } from './useAblehnungen';
 import { describeDateien, describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
 
@@ -351,7 +351,11 @@ export function useSchreibzeile({
           e instanceof ApiError && e.status === 409
             ? await entwuerfe.entwurfNeuAusweisen(id)
             : null;
-        const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
+        const ablehnung = scheiterText(
+          'Nicht eingetragen',
+          e,
+          fehlerText(e, 'Senden fehlgeschlagen'),
+        );
         const abgelehnt = neueId ?? id;
         if (neueId) dateien.umhaengen(id, neueId);
         ablehnungen.remember(abgelehnt, gesendet, ablehnung);

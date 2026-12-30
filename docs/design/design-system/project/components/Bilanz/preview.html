@@ -358,8 +358,8 @@
 .lfh-etikett {
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-schwach);
   white-space: nowrap;
 }
@@ -452,7 +452,7 @@
   background: var(--lfh-alarm-flaeche);
 }
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 .lfh-diagramm:focus-visible {
   outline: 2px solid var(--lfh-bedien);
@@ -464,7 +464,10 @@
   }
 }
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
+}
+.lfh-kennzahl[data-drang='alarm'] {
+  background: var(--lfh-alarm-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl__ziel {
   cursor: pointer;
@@ -476,6 +479,99 @@
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
+}
+@property --lfh-rand-links {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lfh-rand-rechts {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lfh-zahlenzeile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--lfh-rand-links),
+    currentcolor calc(100% - var(--lfh-rand-rechts)),
+    transparent
+  );
+  animation: lfh-zahlenzeile-rand linear;
+  animation-timeline: scroll(self inline);
+  animation-range-end: 101%;
+}
+.lfh-zahlenzeile > * {
+  flex: none;
+}
+.lfh-zahlenzeile .lfh-kuerzel:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes lfh-zahlenzeile-rand {
+  0% {
+    --lfh-rand-links: 0px;
+    --lfh-rand-rechts: 32px;
+  }
+  15%,
+  85% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 32px;
+  }
+  99%,
+  100% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 0px;
+  }
+}
+@media print {
+  .lfh-zahlenzeile {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
 }
 .lfh-kennzahlenband--notizzeilen .lfh-kennzahl__titel {
   hyphens: auto;
@@ -648,8 +744,8 @@
   font-family: var(--lfh-schrift-text);
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   border-bottom-color: var(--lfh-linie);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-sticky-holder > table {
@@ -704,13 +800,13 @@
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-start-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-start-shadow-show .ant-table-container::before {
   box-shadow:
-    inset 2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-links, inset 2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset 10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-end-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow:
-    inset -2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-rechts, inset -2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset -10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .lfh-statusmenue .ant-dropdown-menu-item-group-title {
@@ -733,10 +829,83 @@
   content: '▲' / '';
 }
 .lfh-form[data-form='balken']::before {
-  content: '▮' / '';
+  content: var(--lfh-zeichen-achtung, '▮' / '');
 }
 .lfh-form[data-form='kreis']::before {
   content: '●' / '';
+}
+@media screen {
+  :root[data-lfh-rahmen='neu'] {
+    --lfh-randkante: 0 solid transparent;
+    --lfh-randkante-zitat: 1px solid var(--lfh-linie-stark);
+    --lfh-kartenkante: 1px solid var(--lfh-linie);
+    --lfh-innenkante: 0 0 0 0 transparent;
+    --lfh-kanteneinzug: 0px;
+    --lfh-kantenbreite: 1px;
+    --lfh-strich-breite: 1px;
+    --lfh-strich-farbe: var(--lfh-linie);
+    --lfh-schnittkante-links: inset 1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-schnittkante-rechts: inset -1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-versal: none;
+    --lfh-sperrung: normal;
+    --lfh-zeichen-achtung: '◆' / '';
+    --lfh-statt-alarm: '▲' / '';
+    --lfh-statt-achtung: '◆' / '';
+    --lfh-alarm-grund: var(--lfh-alarm-flaeche);
+    --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
+    --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
+    --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
+    --lfh-randkante: initial;
+    --lfh-randkante-zitat: initial;
+    --lfh-kartenkante: initial;
+    --lfh-innenkante: initial;
+    --lfh-kanteneinzug: initial;
+    --lfh-kantenbreite: initial;
+    --lfh-strich-breite: initial;
+    --lfh-strich-farbe: initial;
+    --lfh-schnittkante-links: initial;
+    --lfh-schnittkante-rechts: initial;
+    --lfh-versal: initial;
+    --lfh-sperrung: initial;
+    --lfh-zeichen-achtung: initial;
+    --lfh-statt-alarm: initial;
+    --lfh-statt-achtung: initial;
+    --lfh-alarm-grund: initial;
+    --lfh-wahl-grund: initial;
+    --lfh-wahlkante: initial;
+    --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
+  }
+}
+[data-statt-kante]::before {
+  margin-inline-end: 0.35em;
+  font-weight: 400;
+}
+[data-statt-kante='alarm']::before {
+  content: var(--lfh-statt-alarm, none);
+}
+[data-statt-kante='achtung']::before {
+  content: var(--lfh-statt-achtung, none);
+}
+[data-lfh='kennzahl-wert'][data-statt-kante]::before,
+[data-lfh='frage-zahl'][data-statt-kante]::before {
+  font-size: max(0.6em, 11px);
+  vertical-align: 0.1em;
 }
 html,
 body {
@@ -988,6 +1157,6 @@ body{background:var(--lfh-grund);color:var(--lfh-text);font-family:var(--lfh-sch
 </style>
 </head>
 <body>
-<main class="ds-themen" aria-label="Bilanz-Wasserfall (woraus ein Bestand entsteht)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;line-height:1.3;color:#9199a2;margin:0">Nacht</h2><div class="ds-inhalt"><div data-lfh="ds-bilanz" style="display:grid;grid-template-columns:minmax(0, 1fr);gap:4px"><div style="position:relative;width:100%;min-width:0"><svg role="img" aria-label="Betroffene: erfasst 48, entlassen 21, übergeben 9, Notunterkunft 4, verstorben 0, ergibt in Versorgung 14." data-lfh="ds-bilanz-bild" class="lfh-diagramm" tabindex="0" width="360" height="121" viewBox="0 0 360 121" style="display:block;overflow:visible;touch-action:pan-y"><g aria-hidden="true"><line data-lfh="bilanz-verbinder" x1="50" x2="62" y1="18.5" y2="18.5" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="112" x2="124" y1="63.125" y2="63.125" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="174" x2="186" y1="82.25" y2="82.25" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="236" x2="248" y1="90.75" y2="90.75" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="298" x2="310" y1="90.75" y2="90.75" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><g data-lfh="ds-bilanz-saeule"><path data-ton="zugang" d="M0 120 V21 Q0 18 3 18 H47 Q50 18 50 21 V120 Z" fill="#6b737c"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M62 62.63 V21 Q62 18 65 18 H109 Q112 18 112 21 V62.63 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M124 81.75 V65.63 Q124 62.63 127 62.63 H171 Q174 62.63 174 65.63 V81.75 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M186 90.25 V84.75 Q186 81.75 189 81.75 H233 Q236 81.75 236 84.75 V90.25 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"></g><g data-lfh="ds-bilanz-saeule"><path data-ton="teil0" d="M310 100.88 H360 V120 H310 Z" fill="#b6d5f8"></path><path data-ton="teil1" d="M310 94.63 H360 V98.88 H310 Z" fill="#6aabf1"></path><path data-ton="teil2" d="M310 92.63 V89.25 Q310 86.25 313 86.25 H357 Q360 86.25 360 89.25 V92.63 Z" fill="#257de0"></path></g><line data-lfh="bilanz-null" x1="248" x2="298" y1="90.75" y2="90.75" stroke="#c6ccd2" stroke-width="1"></line><text data-lfh="bilanz-zahl" x="25" y="14" text-anchor="middle" fill="#e8ebee" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">48</text><text data-lfh="bilanz-zahl" x="87" y="14" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−21</text><text data-lfh="bilanz-zahl" x="149" y="58.625" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−9</text><text data-lfh="bilanz-zahl" x="211" y="77.75" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−4</text><text data-lfh="bilanz-zahl" x="273" y="86.25" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">0</text><text data-lfh="bilanz-zahl" x="335" y="82.25" text-anchor="middle" fill="#e8ebee" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">14</text><line x1="0" x2="360" y1="120.5" y2="120.5" stroke="#2e343a" stroke-width="1"></line></g></svg><span aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0"></span></div><ul aria-hidden="true" style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));column-gap:12px"><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#c6ccd2;text-align:center;hyphens:auto;overflow-wrap:anywhere">erfasst</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">entlassen</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">übergeben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">Notunterkunft</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">verstorben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#c6ccd2;text-align:center;hyphens:auto;overflow-wrap:anywhere">in Versorgung</li></ul><p data-lfh="bilanz-teile" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:#c6ccd2;margin:0;display:flex;flex-wrap:wrap;gap:0 4px"><span>in Versorgung<!-- -->:</span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#b6d5f8"></rect></svg>in UHS<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">9</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#6aabf1"></rect></svg>unterwegs<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">2</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#257de0"></rect></svg>übrige<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">3</span></span></p></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;line-height:1.3;color:#3d454e;margin:0">Tag</h2><div class="ds-inhalt"><div data-lfh="ds-bilanz" style="display:grid;grid-template-columns:minmax(0, 1fr);gap:4px"><div style="position:relative;width:100%;min-width:0"><svg role="img" aria-label="Betroffene: erfasst 48, entlassen 21, übergeben 9, Notunterkunft 4, verstorben 0, ergibt in Versorgung 14." data-lfh="ds-bilanz-bild" class="lfh-diagramm" tabindex="0" width="360" height="121" viewBox="0 0 360 121" style="display:block;overflow:visible;touch-action:pan-y"><g aria-hidden="true"><line data-lfh="bilanz-verbinder" x1="50" x2="62" y1="18.5" y2="18.5" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="112" x2="124" y1="63.125" y2="63.125" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="174" x2="186" y1="82.25" y2="82.25" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="236" x2="248" y1="90.75" y2="90.75" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="298" x2="310" y1="90.75" y2="90.75" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><g data-lfh="ds-bilanz-saeule"><path data-ton="zugang" d="M0 120 V21 Q0 18 3 18 H47 Q50 18 50 21 V120 Z" fill="#7d858e"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M62 62.63 V21 Q62 18 65 18 H109 Q112 18 112 21 V62.63 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M124 81.75 V65.63 Q124 62.63 127 62.63 H171 Q174 62.63 174 65.63 V81.75 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M186 90.25 V84.75 Q186 81.75 189 81.75 H233 Q236 81.75 236 84.75 V90.25 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"></g><g data-lfh="ds-bilanz-saeule"><path data-ton="teil0" d="M310 100.88 H360 V120 H310 Z" fill="#0e3d7e"></path><path data-ton="teil1" d="M310 94.63 H360 V98.88 H310 Z" fill="#1b64be"></path><path data-ton="teil2" d="M310 92.63 V89.25 Q310 86.25 313 86.25 H357 Q360 86.25 360 89.25 V92.63 Z" fill="#338ced"></path></g><line data-lfh="bilanz-null" x1="248" x2="298" y1="90.75" y2="90.75" stroke="#272d34" stroke-width="1"></line><text data-lfh="bilanz-zahl" x="25" y="14" text-anchor="middle" fill="#111418" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">48</text><text data-lfh="bilanz-zahl" x="87" y="14" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−21</text><text data-lfh="bilanz-zahl" x="149" y="58.625" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−9</text><text data-lfh="bilanz-zahl" x="211" y="77.75" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−4</text><text data-lfh="bilanz-zahl" x="273" y="86.25" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">0</text><text data-lfh="bilanz-zahl" x="335" y="82.25" text-anchor="middle" fill="#111418" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">14</text><line x1="0" x2="360" y1="120.5" y2="120.5" stroke="#b9bfc6" stroke-width="1"></line></g></svg><span aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0"></span></div><ul aria-hidden="true" style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));column-gap:12px"><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#272d34;text-align:center;hyphens:auto;overflow-wrap:anywhere">erfasst</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">entlassen</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">übergeben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">Notunterkunft</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">verstorben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#272d34;text-align:center;hyphens:auto;overflow-wrap:anywhere">in Versorgung</li></ul><p data-lfh="bilanz-teile" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:#272d34;margin:0;display:flex;flex-wrap:wrap;gap:0 4px"><span>in Versorgung<!-- -->:</span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#0e3d7e"></rect></svg>in UHS<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">9</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#1b64be"></rect></svg>unterwegs<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">2</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#338ced"></rect></svg>übrige<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">3</span></span></p></div></div></section></main>
+<main class="ds-themen" aria-label="Bilanz-Wasserfall (woraus ein Bestand entsteht)"><section class="ds-thema" data-theme="dark"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;text-transform:var(--lfh-versal, uppercase);letter-spacing:var(--lfh-sperrung, 0.08em);line-height:1.3;color:#9199a2;margin:0">Nacht</h2><div class="ds-inhalt"><div data-lfh="ds-bilanz" style="display:grid;grid-template-columns:minmax(0, 1fr);gap:4px"><div style="position:relative;width:100%;min-width:0"><svg role="img" aria-label="Betroffene: erfasst 48, entlassen 21, übergeben 9, Notunterkunft 4, verstorben 0, ergibt in Versorgung 14." data-lfh="ds-bilanz-bild" class="lfh-diagramm" tabindex="0" width="360" height="121" viewBox="0 0 360 121" style="display:block;overflow:visible;touch-action:pan-y"><g aria-hidden="true"><line data-lfh="bilanz-verbinder" x1="50" x2="62" y1="18.5" y2="18.5" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="112" x2="124" y1="63.125" y2="63.125" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="174" x2="186" y1="82.25" y2="82.25" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="236" x2="248" y1="90.75" y2="90.75" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="298" x2="310" y1="90.75" y2="90.75" stroke="#2e343a" stroke-width="1" stroke-dasharray="2 2"></line><g data-lfh="ds-bilanz-saeule"><path data-ton="zugang" d="M0 120 V21 Q0 18 3 18 H47 Q50 18 50 21 V120 Z" fill="#6b737c"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M62 62.63 V21 Q62 18 65 18 H109 Q112 18 112 21 V62.63 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M124 81.75 V65.63 Q124 62.63 127 62.63 H171 Q174 62.63 174 65.63 V81.75 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M186 90.25 V84.75 Q186 81.75 189 81.75 H233 Q236 81.75 236 84.75 V90.25 Z" fill="#6c747d"></path></g><g data-lfh="ds-bilanz-saeule"></g><g data-lfh="ds-bilanz-saeule"><path data-ton="teil0" d="M310 100.88 H360 V120 H310 Z" fill="#b6d5f8"></path><path data-ton="teil1" d="M310 94.63 H360 V98.88 H310 Z" fill="#6aabf1"></path><path data-ton="teil2" d="M310 92.63 V89.25 Q310 86.25 313 86.25 H357 Q360 86.25 360 89.25 V92.63 Z" fill="#257de0"></path></g><line data-lfh="bilanz-null" x1="248" x2="298" y1="90.75" y2="90.75" stroke="#c6ccd2" stroke-width="1"></line><text data-lfh="bilanz-zahl" x="25" y="14" text-anchor="middle" fill="#e8ebee" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">48</text><text data-lfh="bilanz-zahl" x="87" y="14" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−21</text><text data-lfh="bilanz-zahl" x="149" y="58.625" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−9</text><text data-lfh="bilanz-zahl" x="211" y="77.75" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−4</text><text data-lfh="bilanz-zahl" x="273" y="86.25" text-anchor="middle" fill="#c6ccd2" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">0</text><text data-lfh="bilanz-zahl" x="335" y="82.25" text-anchor="middle" fill="#e8ebee" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">14</text><line x1="0" x2="360" y1="120.5" y2="120.5" stroke="#2e343a" stroke-width="1"></line></g></svg><span aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0"></span></div><ul aria-hidden="true" style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));column-gap:12px"><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#c6ccd2;text-align:center;hyphens:auto;overflow-wrap:anywhere">erfasst</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">entlassen</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">übergeben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">Notunterkunft</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#9fa7b0;text-align:center;hyphens:auto;overflow-wrap:anywhere">verstorben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#c6ccd2;text-align:center;hyphens:auto;overflow-wrap:anywhere">in Versorgung</li></ul><p data-lfh="bilanz-teile" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:#c6ccd2;margin:0;display:flex;flex-wrap:wrap;gap:0 4px"><span>in Versorgung<!-- -->:</span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#b6d5f8"></rect></svg>in UHS<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">9</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#6aabf1"></rect></svg>unterwegs<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">2</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#257de0"></rect></svg>übrige<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">3</span></span></p></div></div></section><section class="ds-thema" data-theme="light"><h2 class="lfh-augenbraue" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:600;text-transform:var(--lfh-versal, uppercase);letter-spacing:var(--lfh-sperrung, 0.08em);line-height:1.3;color:#3d454e;margin:0">Tag</h2><div class="ds-inhalt"><div data-lfh="ds-bilanz" style="display:grid;grid-template-columns:minmax(0, 1fr);gap:4px"><div style="position:relative;width:100%;min-width:0"><svg role="img" aria-label="Betroffene: erfasst 48, entlassen 21, übergeben 9, Notunterkunft 4, verstorben 0, ergibt in Versorgung 14." data-lfh="ds-bilanz-bild" class="lfh-diagramm" tabindex="0" width="360" height="121" viewBox="0 0 360 121" style="display:block;overflow:visible;touch-action:pan-y"><g aria-hidden="true"><line data-lfh="bilanz-verbinder" x1="50" x2="62" y1="18.5" y2="18.5" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="112" x2="124" y1="63.125" y2="63.125" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="174" x2="186" y1="82.25" y2="82.25" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="236" x2="248" y1="90.75" y2="90.75" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><line data-lfh="bilanz-verbinder" x1="298" x2="310" y1="90.75" y2="90.75" stroke="#b9bfc6" stroke-width="1" stroke-dasharray="2 2"></line><g data-lfh="ds-bilanz-saeule"><path data-ton="zugang" d="M0 120 V21 Q0 18 3 18 H47 Q50 18 50 21 V120 Z" fill="#7d858e"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M62 62.63 V21 Q62 18 65 18 H109 Q112 18 112 21 V62.63 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M124 81.75 V65.63 Q124 62.63 127 62.63 H171 Q174 62.63 174 65.63 V81.75 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"><path data-ton="abgang" d="M186 90.25 V84.75 Q186 81.75 189 81.75 H233 Q236 81.75 236 84.75 V90.25 Z" fill="#747c85"></path></g><g data-lfh="ds-bilanz-saeule"></g><g data-lfh="ds-bilanz-saeule"><path data-ton="teil0" d="M310 100.88 H360 V120 H310 Z" fill="#0e3d7e"></path><path data-ton="teil1" d="M310 94.63 H360 V98.88 H310 Z" fill="#1b64be"></path><path data-ton="teil2" d="M310 92.63 V89.25 Q310 86.25 313 86.25 H357 Q360 86.25 360 89.25 V92.63 Z" fill="#338ced"></path></g><line data-lfh="bilanz-null" x1="248" x2="298" y1="90.75" y2="90.75" stroke="#272d34" stroke-width="1"></line><text data-lfh="bilanz-zahl" x="25" y="14" text-anchor="middle" fill="#111418" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">48</text><text data-lfh="bilanz-zahl" x="87" y="14" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−21</text><text data-lfh="bilanz-zahl" x="149" y="58.625" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−9</text><text data-lfh="bilanz-zahl" x="211" y="77.75" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">−4</text><text data-lfh="bilanz-zahl" x="273" y="86.25" text-anchor="middle" fill="#272d34" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">0</text><text data-lfh="bilanz-zahl" x="335" y="82.25" text-anchor="middle" fill="#111418" style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">14</text><line x1="0" x2="360" y1="120.5" y2="120.5" stroke="#b9bfc6" stroke-width="1"></line></g></svg><span aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0"></span></div><ul aria-hidden="true" style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));column-gap:12px"><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#272d34;text-align:center;hyphens:auto;overflow-wrap:anywhere">erfasst</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">entlassen</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">übergeben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">Notunterkunft</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-variant-numeric:tabular-nums;color:#323941;text-align:center;hyphens:auto;overflow-wrap:anywhere">verstorben</li><li data-lfh="bilanz-wort" lang="de" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#272d34;text-align:center;hyphens:auto;overflow-wrap:anywhere">in Versorgung</li></ul><p data-lfh="bilanz-teile" style="font-family:&#x27;LFH Archivo&#x27;, system-ui, -apple-system, sans-serif;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:#272d34;margin:0;display:flex;flex-wrap:wrap;gap:0 4px"><span>in Versorgung<!-- -->:</span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#0e3d7e"></rect></svg>in UHS<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">9</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#1b64be"></rect></svg>unterwegs<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">2</span></span><span style="display:inline-flex;align-items:center;gap:4px"><svg aria-hidden="true" width="10" height="10" data-lfh="bilanz-marke"><rect width="10" height="10" rx="2" fill="#338ced"></rect></svg>übrige<!-- --> <span style="font-family:&#x27;LFH JetBrains Mono&#x27;, ui-monospace, &#x27;SF Mono&#x27;, Menlo, monospace;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums">3</span></span></p></div></div></section></main>
 </body>
 </html>

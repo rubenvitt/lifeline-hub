@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Datenstand from './Datenstand';
 import Augenbraue, { type AugenbraueElement } from './instrument/Augenbraue';
 import { useRollen } from './instrument/rollenwerte';
+import { useViewport } from './useViewport';
 
 interface SektionHeaderProps {
   titel: ReactNode;
@@ -38,6 +39,7 @@ export default function SektionHeader({
   children,
 }: SektionHeaderProps) {
   const { token, rollen } = useRollen();
+  const { istSchmal } = useViewport();
   return (
     <div style={{ marginBottom: token.marginSM }}>
       <div
@@ -45,7 +47,10 @@ export default function SektionHeader({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: token.margin,
+          // Am Handy rutscht eine lange Aktion unter den Titel, statt über den Rand zu laufen.
+          flexWrap: istSchmal ? 'wrap' : undefined,
+          columnGap: token.margin,
+          rowGap: token.marginXS,
           paddingBlockEnd: token.paddingXS,
           borderBlockEnd: `1px solid ${rollen.linie}`,
         }}

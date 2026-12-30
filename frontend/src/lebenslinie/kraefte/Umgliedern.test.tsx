@@ -1145,6 +1145,17 @@ describe('Ein anderer war schneller', () => {
   });
 });
 
+describe('Ohne Antwort auf das Verschieben (LLH-2740)', () => {
+  it('steht nur, dass sie ausblieb, nicht „Nicht verschoben“', async () => {
+    server.use(http.patch(`${API}/units/1`, () => HttpResponse.error(), { once: true }));
+    renderSeite();
+    await userEvent.click(ziel(await waehleZiel(), 'Betreuung'));
+    const grund = await within(await akte()).findByRole('alert');
+    expect(grund).toHaveTextContent(/^Keine Antwort — /);
+    expect(grund).not.toHaveTextContent('Nicht verschoben');
+  });
+});
+
 describe('Während jemand ein Ziel sucht', () => {
   it('warten fremde Änderungen, und die Akte lässt sie übernehmen', async () => {
     renderSeite();

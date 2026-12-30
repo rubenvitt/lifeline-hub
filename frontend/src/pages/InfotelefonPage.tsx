@@ -38,6 +38,7 @@ import { FOKUSABSTAND_ETB, useFokusabstandUnten } from '../components/fokusabsta
 import { useFokusInLeiste } from '../components/fokusInLeiste';
 import {
   Kennzahl,
+  Kennzahlenband,
   Paneel,
   PaneelZeile,
   Sammelbanner,
@@ -47,11 +48,13 @@ import {
   monoStil,
   useRollen,
   type KennzahlZustand,
+  useTrenner,
 } from '../components/instrument';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { RechteHinweis, SpeicherFehler } from '../components/SpeicherHinweis';
 import StatusWahl from '../components/StatusWahl';
 import { useViewport } from '../components/useViewport';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
@@ -141,8 +144,8 @@ function statusOptionen(a: InfotelefonAnruf): InfotelefonStatus[] {
  * Meta des Anrufs: Name und Rückrufnummer, dahinter die Marke „bearbeitet“, sobald es eine frühere
  * Fassung gibt (LLH-2311); sie öffnet die früheren Fassungen.
  */
-function anrufMeta(einsatzId: number, a: InfotelefonAnruf): ReactNode {
-  const text = [a.anrufer_name, a.rueckruf].filter(Boolean).join(' · ');
+function anrufMeta(einsatzId: number, a: InfotelefonAnruf, trenner: string): ReactNode {
+  const text = [a.anrufer_name, a.rueckruf].filter(Boolean).join(trenner);
   if (a.fassung <= 1) return text || undefined;
   return (
     <>
@@ -164,6 +167,7 @@ export default function InfotelefonPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const { konventionen } = useAnzeigeKonventionen();
   const { benutzer } = useAuth();
   // Auf diesem Gerät vorgemerkte Anrufe (LLH-2494) und Anträge am Spiegel: über dem Protokoll,
@@ -179,6 +183,8 @@ export default function InfotelefonPage() {
   const { istSchmal } = useViewport();
   const { fokusInLeiste, leistenFokus } = useFokusInLeiste();
   const [anliegenOffen, setAnliegenOffen] = useState(false);
+  const isHandy = useHandyRahmen() !== null;
+  const isAnliegenHinterWeitere = isHandy && istSchmal;
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
   const [focusRequest, setFocusRequest] = useState(0);
@@ -512,6 +518,27 @@ export default function InfotelefonPage() {
       : istSchmal && offen > 0
         ? `${anrufeText} · ${offen === 1 ? '1 offener Rückruf' : `${offen} offene Rückrufe`}`
         : anrufeText;
+  const zahlen = (
+    <>
+      <Kennzahl
+        titel="Anrufe"
+        wort={gesamt === 1 ? 'Anruf' : 'Anrufe'}
+        wert={gesamt}
+        zustand={zustand}
+        groesse="klein"
+      />
+      <Kennzahl
+        titel="Offene Rückrufe"
+        wort={offen === 1 ? 'offener Rückruf' : 'offene Rückrufe'}
+        wert={offen}
+        zustand={zustand}
+        ton={offen > 0 ? 'achtung' : 'neutral'}
+        groesse="klein"
+        // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
+        ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
+      />
+    </>
+  );
   const aufgliederung = zustand === 'daten' && jeAnliegen.length > 0 && (
     <Paneel titel="Nach Anliegen">
       {/* Liste mit Anliegen links, Zahl rechts wie „Verbleib“ in der Betroffenen-Seitenleiste:
@@ -566,12 +593,12 @@ export default function InfotelefonPage() {
       titel={modulName(MODUL)}
       meta={meta}
       // Unter `md` steht die Segmentleiste im Kopf wie die Typleiste des ETB: über der Zeitachse
-      // kostete sie eine eigene Zeile samt Abstand.
+      // kostete sie eine eigene Zeile samt Abstand. Quer am Handy ist diese Zeile noch teurer.
       aktionen={
         istSchmal ? (
           <>
             {segmentleiste}
-            {aufgliederung && (
+            {aufgliederung && !isAnliegenHinterWeitere && (
               <Button
                 aria-expanded={anliegenOffen}
                 aria-controls={ANLIEGEN_ID}
@@ -581,7 +608,25 @@ export default function InfotelefonPage() {
               </Button>
             )}
           </>
-        ) : undefined
+        ) : (
+          isHandy && segmentleiste
+        )
+      }
+      weitere={
+        isAnliegenHinterWeitere
+          ? {
+              name: 'Weitere Ansichten der Anrufe',
+              eintraege: aufgliederung
+                ? [
+                    {
+                      key: 'anliegen',
+                      label: anliegenOffen ? 'Nach Anliegen schließen' : 'Nach Anliegen',
+                      onWahl: () => setAnliegenOffen((o) => !o),
+                    },
+                  ]
+                : [],
+            }
+          : undefined
       }
       dataUpdatedAt={anrufeQuery.dataUpdatedAt}
       ortspfadAbMd
@@ -628,24 +673,20 @@ export default function InfotelefonPage() {
           anliegenOffen && aufgliederung && <div id={ANLIEGEN_ID}>{aufgliederung}</div>
         ) : (
           <>
-            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640). Leer keine
-                Nullen (LLH-2640). */}
-            {!ohneNullen && (
-              <Stapel richtung="zeile" umbruch abstand="md">
-                <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
-                <Kennzahl
-                  titel="offene Rückrufe"
-                  wert={offen}
-                  zustand={zustand}
-                  ton={offen > 0 ? 'achtung' : 'neutral'}
-                  groesse="klein"
-                  // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
-                  ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
-                />
-              </Stapel>
-            )}
+            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640); nur quer am
+                Handy im neuen Rahmen, dort ist es eine Zeile. Leer keine Nullen (LLH-2640). */}
+            {!ohneNullen &&
+              (isHandy ? (
+                <Kennzahlenband beschriftung="Anrufe in Zahlen" hasZiele>
+                  {zahlen}
+                </Kennzahlenband>
+              ) : (
+                <Stapel richtung="zeile" umbruch abstand="md">
+                  {zahlen}
+                </Stapel>
+              ))}
             {aufgliederung}
-            {segmentleiste}
+            {!isHandy && segmentleiste}
           </>
         )}
         {statusMutation.error != null && <SpeicherFehler fehler={statusMutation.error} />}
@@ -736,7 +777,7 @@ export default function InfotelefonPage() {
                   {...kontext.ausloeser(a)}
                   zeit={<ZeitAnzeige wert={a.eingang_at} />}
                   typwort={ANLIEGEN_LABEL[a.anliegen]}
-                  meta={anrufMeta(einsatzId, a)}
+                  meta={anrufMeta(einsatzId, a, trenner)}
                   menue={
                     darfSchreiben ? (
                       <ZeilenMenueAusloeser menue={zeilenMenue} zeile={a} />

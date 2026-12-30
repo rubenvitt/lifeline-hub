@@ -1,9 +1,13 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Button } from 'antd';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinsatzAnzeige } from '../../api/types';
+import EinsatzSeite from '../../components/EinsatzSeite';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { RAHMEN_UNTEN_VAR } from '../../components/rahmenUnten';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { serverJetzt } from '../../offline/serveruhr';
@@ -13,7 +17,12 @@ import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fi
 import { server } from '../../test/server';
 import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
-import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
+import {
+  sendeBreitenAenderung,
+  setzeViewportBreite,
+  setzeViewportHoehe,
+} from '../../test/viewport';
+import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import Rahmen from './Rahmen';
 import { useSeite } from './SeiteContext';
@@ -76,6 +85,24 @@ function NeueSeite() {
   return <Link to="/einsaetze/7/etb">Zum ETB</Link>;
 }
 
+function SeiteMitTaste() {
+  const handy = useHandyRahmen();
+  return (
+    <EinsatzSeite
+      titel="Schäden"
+      haupt={
+        <Button type="primary" disabled>
+          Schaden erfassen
+        </Button>
+      }
+    >
+      <p data-testid="handy">{handy ? `Handy: ${handy.titel}` : 'breit'}</p>
+      <input aria-label="Suche" />
+      <Link to="/einsaetze/7/etb">Zum ETB</Link>
+    </EinsatzSeite>
+  );
+}
+
 const renderNur = (route: string) =>
   renderMitProviders(
     <ThemeModeProvider>
@@ -83,6 +110,7 @@ const renderNur = (route: string) =>
         <Routes>
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
             <Route path="material" element={<NeueSeite />} />
+            <Route path="schaeden" element={<SeiteMitTaste />} />
             <Route path="*" element={<AlteSeite />} />
           </Route>
         </Routes>
@@ -160,11 +188,48 @@ describe('Kopf', () => {
     setzeViewportHoehe(499);
     await renderRahmen();
     const unten = document.querySelector('.ll-rahmen-unten')!;
-    expect(unten.children).toHaveLength(1);
-    expect(unten.firstElementChild).toContainElement(
-      screen.getByRole('status', { name: 'Quittung' }),
-    );
+    // So niedrig gilt auch hier `isAmHandy`: Der Platz der Haupttaste ist da, leer nimmt er nichts ein.
+    const [haupt, quittung, ...rest] = unten.children;
+    expect(haupt).toHaveClass('ll-rahmen-haupt');
+    expect(haupt).toBeEmptyDOMElement();
+    expect(rest).toEqual([]);
+    expect(quittung).toContainElement(screen.getByRole('status', { name: 'Quittung' }));
     expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).toBe('0px');
+  });
+});
+
+describe('Kein Balken, keine Großbuchstaben', () => {
+  const satz = () => document.documentElement.getAttribute(RAHMEN_ATTRIBUT);
+
+  it('steht am Dokument, solange der Rahmen steht, damit auch Dialoge es sehen', async () => {
+    expect(satz()).toBeNull();
+    const { unmount } = await renderRahmen();
+    expect(satz()).toBe('neu');
+    unmount();
+    expect(satz()).toBeNull();
+  });
+
+  it('bleibt beim Wechsel des Einsatzes, der den Rahmen neu aufbaut', () => {
+    function Wechsel() {
+      const [id, setId] = useState(7);
+      return (
+        <>
+          <button onClick={() => setId(8)}>wechseln</button>
+          <Rahmen key={id} einsatzId={id} />
+        </>
+      );
+    }
+    renderMitProviders(
+      <ThemeModeProvider>
+        <CommandPaletteProvider>
+          <Wechsel />
+        </CommandPaletteProvider>
+      </ThemeModeProvider>,
+      { route: '/einsaetze/7/etb' },
+    );
+    expect(satz()).toBe('neu');
+    fireEvent.click(screen.getByRole('button', { name: 'wechseln' }));
+    expect(satz()).toBe('neu');
   });
 });
 
@@ -336,6 +401,99 @@ describe('Alte und neue Seite', () => {
     expect(screen.getByRole('navigation', { name: 'Module' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
     await waitFor(() => expect(screen.queryByText(/Modulfreigaben/)).toBeNull());
+  });
+});
+
+describe('Haupttaste einer alten Seite', () => {
+  const unten = () => document.querySelector<HTMLElement>('.ll-rahmen-unten')!;
+  const inhalt = () => document.querySelector<HTMLElement>('.ll-rahmen-inhalt')!;
+  const taste = (wo: HTMLElement) => within(wo).queryByRole('button', { name: 'Schaden erfassen' });
+
+  it('mit Handschuh steht sie in der Reihe der Bereiche, der Überblick zuoberst unter „Bereiche“', async () => {
+    setzeViewportBreite(390);
+    setzeViewportHoehe(844);
+    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+    await renderRahmen('/einsaetze/7/schaeden');
+    const platz = unten().querySelector<HTMLElement>('.ll-rahmen-haupt')!;
+    expect(platz).toHaveAttribute('data-ort', 'reihe');
+    expect(taste(platz)).toBeInTheDocument();
+    expect(platz.nextElementSibling).toBe(
+      within(unten()).getByRole('navigation', { name: 'Bereiche' }),
+    );
+    await userEvent.click(within(unten()).getByRole('button', { name: /^Bereiche/ }));
+    const module = blatt('Bereiche')!;
+    expect(within(module).getByRole('link', { name: /^Überblick/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['hochkant', 390, 844],
+    ['quer', 844, 390],
+  ])('steht am Handy %s unten vor „Eintragen“, mit derselben Sperre', async (_, breite, hoehe) => {
+    setzeViewportBreite(breite);
+    setzeViewportHoehe(hoehe);
+    await renderRahmen('/einsaetze/7/schaeden');
+    expect(taste(unten())).toBeDisabled();
+    expect(taste(inhalt())).toBeNull();
+    expect(screen.getByTestId('handy')).toHaveTextContent('Handy: Schäden');
+    const eintragen = within(unten()).getByRole('button', { name: /^Eintragen/ });
+    expect(
+      taste(unten())!.compareDocumentPosition(eintragen) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [1024, 768],
+    [1440, 900],
+  ])('bleibt bei %i × %i in der Seite, und unten ist kein Platz', async (breite, hoehe) => {
+    setzeViewportBreite(breite);
+    setzeViewportHoehe(hoehe);
+    await renderRahmen('/einsaetze/7/schaeden');
+    expect(taste(inhalt())).toBeInTheDocument();
+    expect(unten().querySelector('.ll-rahmen-haupt')).toBeNull();
+    expect(screen.getByTestId('handy')).toHaveTextContent('breit');
+  });
+
+  it('auf einer Seite ohne Haupttaste ist der Platz wieder leer', async () => {
+    setzeViewportBreite(390);
+    setzeViewportHoehe(844);
+    await renderRahmen('/einsaetze/7/schaeden');
+    await userEvent.click(screen.getByRole('link', { name: 'Zum ETB' }));
+    await screen.findByTestId('seite');
+    expect(unten().querySelector('.ll-rahmen-haupt')).toBeEmptyDOMElement();
+  });
+
+  it('am Tablet baut die Tastatur unter einem Feld die Seite nicht um, ein niedriges Fenster ohne sie schon', async () => {
+    setzeViewportBreite(1280);
+    setzeViewportHoehe(800);
+    await renderRahmen('/einsaetze/7/schaeden');
+    const setzeHoehe = (hoehe: number) =>
+      act(() => {
+        setzeViewportHoehe(hoehe);
+        // Sagt den Hörern Bescheid, auch wenn sich nur die Höhe ändert.
+        sendeBreitenAenderung(1280);
+      });
+    const feld = screen.getByRole('textbox', { name: 'Suche' });
+    act(() => feld.focus());
+    setzeHoehe(400);
+    expect(screen.getByTestId('handy')).toHaveTextContent('breit');
+    // Der Druck auf eine Taste nimmt dem Feld den Fokus, bevor die Tastatur weicht: Auch dann rückt nichts.
+    act(() => feld.blur());
+    expect(screen.getByTestId('handy')).toHaveTextContent('breit');
+    setzeHoehe(800);
+    setzeHoehe(400);
+    expect(screen.getByTestId('handy')).toHaveTextContent('Handy: Schäden');
+  });
+
+  it('gedreht zieht sie mit um', async () => {
+    setzeViewportBreite(390);
+    setzeViewportHoehe(844);
+    await renderRahmen('/einsaetze/7/schaeden');
+    act(() => {
+      setzeViewportBreite(844);
+      setzeViewportHoehe(390);
+    });
+    expect(unten().querySelectorAll('.ll-rahmen-haupt')).toHaveLength(1);
+    expect(taste(unten())).toBeInTheDocument();
   });
 });
 

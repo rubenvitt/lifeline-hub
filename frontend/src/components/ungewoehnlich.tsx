@@ -17,6 +17,7 @@ import { serverJetzt } from '../offline/serveruhr';
 import Knopfreihe from './instrument/Knopfreihe';
 import { schriftStil, useRollen } from './instrument/rollenwerte';
 import { useBestaetigungsRiegel } from './ungewoehnlichRiegel';
+import { randkante, stattKante } from '../theme/randkante';
 
 /**
  * Ungewöhnliches mit Rückfrage statt Sperre (LLH-2276, `frontend/AGENTS.md`, Bedien-Leitlinie
@@ -316,10 +317,15 @@ export function UngewoehnlichRueckfrage({
         gap: token.marginXS,
         padding: token.paddingSM,
         background: rollen.achtungFlaeche,
-        borderInlineStart: `3px solid ${rollen.achtung}`,
+        borderInlineStart: randkante(rollen.achtung),
       }}
     >
-      <div style={{ ...schriftStil('text'), lineHeight: 1.5, color: rollen.text }}>{grund}</div>
+      <div
+        {...stattKante('achtung')}
+        style={{ ...schriftStil('text'), lineHeight: 1.5, color: rollen.text }}
+      >
+        {grund}
+      </div>
       <Knopfreihe>
         <Button onClick={onBestaetigen}>{bestaetigen}</Button>
         {weiterer && <Button onClick={weiterer.onClick}>{weiterer.text}</Button>}

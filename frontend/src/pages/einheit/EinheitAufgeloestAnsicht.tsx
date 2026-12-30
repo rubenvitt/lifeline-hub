@@ -16,6 +16,7 @@ import {
   Textstufe,
   useRollen,
   Kennung,
+  Wortlaut,
 } from '../../components/instrument';
 import { KennungsLink } from '../../components/kennungsLink';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
@@ -204,7 +205,11 @@ export default function EinheitAufgeloestAnsicht({
       titel={einheit.name}
       meta={
         <>
-          {einheit.typ_label && <>{einheit.typ_label} · </>}
+          {einheit.typ_label && (
+            <>
+              <Wortlaut>{einheit.typ_label}</Wortlaut> ·{' '}
+            </>
+          )}
           aufgelöst {aufgeloest}
         </>
       }

@@ -1,8 +1,10 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { EtbTyp } from '../../api/types';
+import { strichkante, versalStil } from '../../theme/randkante';
 import { etbTypFarbe } from '../../theme/statusFarben';
 import { schriftskala, type EtbTypFarbe, type Farbrollen } from '../../theme/tokens';
 import { useViewport } from '../useViewport';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
@@ -22,11 +24,19 @@ import { monoStil, schriftStil, useRollen } from './rollenwerte';
  * 72-px-Ziele die Zeile am Handy 185 px hoch, nebeneinander passen sie nicht, und in der
  * Kopfzeile ließen sie dem Text am Handy keine Breite (LLH-2311, e2e `leisten-flaeche.spec.ts`).
  *
+ * AM HANDY (nj8658vv; unter `md` oder unter 500 px Höhe) stehen die Aktionen in einer eigenen
+ * Reihe unter dem Text, mit ihnen das Zeilenmenü: 40 % von 360 px sind schmaler als „Als gesehen
+ * markieren“, die Taste lag über dem Text. Verfasser und Weg bleiben rechts oben.
+ *
  * TYP ALS KANTE + WORT, NICHT ALS ETIKETT. Die Farbe kommt aus `etbTypFarbe`
  * (`theme/statusFarben.ts`): Kante und Wort sind zwei Werte, weil sie verschiedene Böden haben
  * (Dekoration gegen Text). Der zweite Kanal ist das TYPWORT; es ist Pflicht und kommt vom
  * Aufrufer (`etbTyp[typ].label` o. ä.), hier steht keine zweite Beschriftungskarte. Für Ströme
  * außerhalb des ETB nimmt `farben` ein eigenes Kante/Wort-Paar, `typ` bleibt dann weg.
+ *
+ * WORTLAUT: Meta, Verfasser, Weg und Hinweis stehen da, wie sie kommen. Oft hat sie ein Mensch
+ * geschrieben, und die Zeile ist ein Beleg; den Trenner einer Kette setzt der Aufrufer
+ * (`useTrenner`, `kette.tsx`).
  *
  * ZEILENTÖNUNG `berichtigung` / `luecke` / `problem` — ganze Zeile auf der jeweiligen
  * Zeilenrolle. Sie ersetzt das Typwort nicht; sie markiert den Eintrag in der Menge.
@@ -98,7 +108,7 @@ interface ZeitachseneintragProps extends Hueller {
   verfasser?: ReactNode;
   weg?: ReactNode;
   toenung?: Zeilentoenung;
-  /** Text-Aktionen rechts („Zurücknehmen“, „Erneut senden“), in jeder Dichte in der Spalte. */
+  /** Text-Aktionen („Zurücknehmen“, „Erneut senden“) in der Spalte rechts; am Handy neben dem Text, wenn sie passen, sonst darunter. */
   aktionen?: ReactNode;
   /** Dreipunkt-Menü der Zeile (LFH-365); in `kompakt` am Ende der Kopfzeile, sonst rechts. */
   menue?: ReactNode;
@@ -133,7 +143,8 @@ export default function Zeitachseneintrag({
   ...rest
 }: ZeitachseneintragProps) {
   const { token, rollen } = useRollen();
-  const { istSchmal } = useViewport();
+  const { istSchmal, istNiedrigerAls } = useViewport();
+  const isRuhig = useRuhigeGestalt();
   const rinne = zeitachsenRinne(token, istSchmal);
   const farbe: EtbTypFarbe =
     farben ?? (typ ? etbTypFarbe(typ, token) : { kante: rollen.schwach, wort: rollen.gedaempft });
@@ -144,8 +155,14 @@ export default function Zeitachseneintrag({
   // hochzöge; er bleibt mit dem Weg in der Spalte.
   const metaImKopf = einzeilig && (verfasser == null || typeof verfasser === 'string');
   const menueImKopf = einzeilig && menue != null;
-  const menueUnterZeit = !einzeilig && menue != null && aktionen != null;
-  const trenner = (
+  const aktionenUnten = aktionen != null && (istSchmal || istNiedrigerAls(500));
+  const menueUnterZeit = !einzeilig && menue != null && aktionen != null && !aktionenUnten;
+  const menueUnten = aktionenUnten && !menueImKopf && menue != null;
+  const hasMetaspalte =
+    (!metaImKopf && (verfasser != null || weg != null)) ||
+    (aktionen != null && !aktionenUnten) ||
+    (!menueImKopf && !menueUnterZeit && !menueUnten && menue != null);
+  const trenner = isRuhig ? null : (
     <span aria-hidden="true" style={{ ...schriftStil('meta'), color: rollen.schwach }}>
       ·
     </span>
@@ -159,6 +176,7 @@ export default function Zeitachseneintrag({
       data-leise={leise || undefined}
       style={{
         display: 'flex',
+        flexWrap: aktionenUnten ? 'wrap' : undefined,
         alignItems: 'stretch',
         borderBlockEnd: `1px solid ${rollen.flaeche2}`,
         background: zeilenGrund(rollen, toenung),
@@ -187,16 +205,22 @@ export default function Zeitachseneintrag({
         aria-hidden="true"
         data-lfh="typkante"
         style={{
-          flex: '0 0 2px',
-          width: 2,
+          flex: '0 0 auto',
           marginBlock: token.paddingSM,
-          background: farbe.kante,
+          ...strichkante(farbe.kante, 2),
         }}
       />
       <div
+        data-lfh="eintrag-text"
         style={{
           ...spalte,
-          flex: '1 1 auto',
+          // Am Handy mit Metaspalte Basis 0, sonst bräche ein langer Text samt Spalte in eine eigene
+          // Zeile. Ohne sie hält der Text 14em, ein kurzer nur seine eigene Breite: Was daneben nicht
+          // mehr passt, rutscht darunter.
+          flex: !aktionenUnten ? '1 1 auto' : hasMetaspalte ? '1 1 0' : '1 1 14em',
+          ...(aktionenUnten && !hasMetaspalte && !menueImKopf
+            ? { maxWidth: 'max-content', marginInlineEnd: 'auto' }
+            : {}),
           minWidth: 0,
           paddingInline: rinne,
           display: 'flex',
@@ -212,8 +236,7 @@ export default function Zeitachseneintrag({
             style={{
               ...schriftStil('meta'),
               fontWeight: 500,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
+              ...versalStil('0.1em'),
               color: farbe.wort,
             }}
           >
@@ -276,9 +299,7 @@ export default function Zeitachseneintrag({
           </div>
         )}
       </div>
-      {((!metaImKopf && (verfasser != null || weg != null)) ||
-        aktionen != null ||
-        (!menueImKopf && !menueUnterZeit && menue != null)) && (
+      {hasMetaspalte && (
         <div
           data-lfh="metaspalte"
           style={{
@@ -312,8 +333,29 @@ export default function Zeitachseneintrag({
           {!metaImKopf && weg != null && (
             <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
           )}
+          {!aktionenUnten && aktionen}
+          {!menueImKopf && !menueUnterZeit && !menueUnten && menue}
+        </div>
+      )}
+      {aktionenUnten && (
+        <div
+          data-lfh="aktionen-unter-text"
+          style={{
+            flex: hasMetaspalte ? '0 0 100%' : '0 0 auto',
+            maxWidth: '100%',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: token.marginXS,
+            paddingInline: rinne,
+            ...(hasMetaspalte
+              ? { paddingBlockEnd: token.paddingSM }
+              : { paddingBlock: token.paddingXXS }),
+          }}
+        >
           {aktionen}
-          {!menueImKopf && !menueUnterZeit && menue}
+          {menueUnten && menue}
         </div>
       )}
     </Element>
