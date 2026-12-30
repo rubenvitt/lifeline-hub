@@ -324,9 +324,14 @@ export default function ZonenInspector({
 
   async function speichern(patch: ZonenInspectorPatch) {
     const lauf = ++speicherLauf.current;
+    const zoneId = zone.id;
     setSpeicherStatus('speichert');
     try {
       const ergebnis = await onAendern(patch, { ...zone, ...gesehen.current });
+      // Der gespeicherte Wert ist der neue Altwert, auch wenn ein späterer Lauf die Quittung
+      // übernimmt; sonst stieße die nächste eigene Änderung an der eigenen an.
+      if (ergebnis === 'gespeichert' && entwurfZoneId.current === zoneId)
+        gesehen.current = nachSpeichern(gesehen.current, patch);
       if (speicherLauf.current !== lauf) return;
       if (ergebnis === 'verworfen') {
         // Der frische Stand liegt schon im Cache und ist mit der Rückfrage gerendert.
@@ -337,10 +342,11 @@ export default function ZonenInspector({
         return;
       }
       if (ergebnis === 'offen') {
+        // Der frische Stand im Cache setzt den Radius zurück; die Eingabe bleibt stehen.
+        if (patch.kreis_radius_m != null) setRadiusEntwurf(patch.kreis_radius_m);
         setSpeicherStatus('idle');
         return;
       }
-      gesehen.current = nachSpeichern(gesehen.current, patch);
       setSpeicherStatus('gespeichert');
     } catch {
       if (speicherLauf.current === lauf) setSpeicherStatus('fehler');

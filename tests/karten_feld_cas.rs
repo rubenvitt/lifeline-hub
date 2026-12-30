@@ -251,6 +251,75 @@ async fn ortsvergleich_laesst_den_formularstand_stehen() {
     assert_eq!(j["notiz"], "Zelt 2", "{j}");
 }
 
+/// Zeilenstand und Ortsvergleich zusammen (Schaden und Tier zählen die Platzhalter mit dem Stand
+/// weiter): beide stimmen → 200, einer ist überholt → 409.
+#[tokio::test]
+async fn zeilenstand_und_ortsvergleich_zusammen() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = admin(&app).await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let basis = format!("/api/incidents/{e}");
+    let schaden = post(
+        &app,
+        &admin,
+        &format!("{basis}/damages"),
+        json!({"typ": "sachschaden", "ausmass": "gering", "ort": "Hauptstr. 1"}),
+    )
+    .await;
+    let tier = post(
+        &app,
+        &admin,
+        &format!("{basis}/animals"),
+        json!({"spezies": "hund", "rufname": "Rex"}),
+    )
+    .await;
+    for (uri, stand, (lat, lon)) in [
+        (
+            format!("{basis}/damages/{}", schaden["id"]),
+            schaden["geaendert_at"].clone(),
+            ("lat", "lon"),
+        ),
+        (
+            format!("{basis}/animals/{}", tier["id"]),
+            tier["geaendert_at"].clone(),
+            ("antreff_lat", "antreff_lon"),
+        ),
+    ] {
+        assert!(stand.is_string(), "{uri}: {stand}");
+        // Stand richtig, Ort überholt → 409.
+        let (s, j) = patch(
+            &app,
+            &admin,
+            &uri,
+            json!({lat: 50.0, lon: 8.0, "basis_geaendert_at": stand,
+                   "erwartet": {lat: 49.0, lon: 7.0}}),
+        )
+        .await;
+        ist_veraltet(s, &j, &uri);
+        // Ort richtig, Stand überholt → 409.
+        let (s, j) = patch(
+            &app,
+            &admin,
+            &uri,
+            json!({lat: 50.0, lon: 8.0, "basis_geaendert_at": "2000-01-01T00:00:00Z",
+                   "erwartet": {lat: null, lon: null}}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CONFLICT, "{uri}: {j}");
+        // Beides richtig → 200 mit dem neuen Ort.
+        let (s, j) = patch(
+            &app,
+            &admin,
+            &uri,
+            json!({lat: 50.0, lon: 8.0, "basis_geaendert_at": stand,
+                   "erwartet": {lat: null, lon: null}}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{uri}: {j}");
+        assert_eq!(j[lat], 50.0, "{uri}: {j}");
+    }
+}
+
 #[tokio::test]
 async fn flaeche_der_lagekarte_prueft_auf_zwischenzeitliche_aenderung() {
     let (app, _pool) = setup_mit_pool().await;
@@ -292,6 +361,15 @@ async fn flaeche_der_lagekarte_prueft_auf_zwischenzeitliche_aenderung() {
     )
     .await;
     ist_veraltet(s, &j, "notiz");
+    // Ein unbekannter Altwert-Name fällt nicht still weg, sondern wird abgewiesen.
+    let (s, j) = patch(
+        &app,
+        &admin,
+        &uri,
+        json!({"label": "Bühne", "erwartet": {"name": "Festwiese"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{j}");
 
     // Eine andere Angabe (Typ) ist kein Konflikt der Bezeichnung.
     let (s, j) = patch(
@@ -463,6 +541,14 @@ async fn freies_zeichen_prueft_auf_zwischenzeitliche_aenderung() {
     )
     .await;
     ist_veraltet(s, &j, "label");
+    let (s, j) = patch(
+        &app,
+        &admin,
+        &uri,
+        json!({"label": "UHS Süd", "erwartet": {"bezeichnung": "UHS Nord"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{j}");
     // Die Form ist eine andere Angabe.
     let (s, j) = patch(
         &app,

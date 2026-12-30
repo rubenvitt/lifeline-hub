@@ -184,6 +184,8 @@ pub struct PatchBody {
 
 /// Altwerte eines Zeichens, dreiwertig wie [`PatchBody`].
 #[derive(Debug, Default, Deserialize)]
+// Ein unbekannter Name (Tippfehler, englischer Name) wird 400, damit kein Vergleich still entfällt.
+#[serde(deny_unknown_fields)]
 pub struct ZeichenErwartet {
     #[serde(default)]
     pub zeichen_spec: Option<String>,

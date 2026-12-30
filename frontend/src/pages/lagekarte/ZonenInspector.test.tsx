@@ -747,6 +747,61 @@ describe('ZonenInspector — Kreiszone (LLH-1043)', () => {
     );
   });
 
+  // LLH-2745: die Rückfrage lädt frisch, der frische Radius kommt über den Cache ins Feld; nach
+  // Escape steht wieder das Getippte.
+  it('Escape an der Rückfrage lässt den getippten Radius stehen', async () => {
+    let entscheide: ((e: 'offen') => void) | undefined;
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
+      () =>
+        new Promise((resolve) => {
+          entscheide = resolve;
+        }),
+    );
+    const { rerenderZone } = renderInspector({ zone: kreisZone, onAendern });
+    const feld = screen.getByRole('spinbutton', { name: 'Radius in Metern' });
+    fireEvent.change(feld, { target: { value: '500' } });
+    fireEvent.blur(feld);
+    await waitFor(() => expect(onAendern).toHaveBeenCalled());
+    rerenderZone({ ...kreisZone, kreis_radius_m: 400 });
+    await waitFor(() => expect(feld).toHaveValue('400'));
+    await act(async () => entscheide?.('offen'));
+    await waitFor(() => expect(feld).toHaveValue('500'));
+  });
+
+  // LLH-2745: übernimmt ein späterer Lauf die Quittung, gilt der früher gespeicherte Wert trotzdem
+  // als gesehen. Mutationsprobe: sonst ginge beim nächsten Speichern „Nord“ als Altwert mit, und
+  // der Server meldete die eigene Bezeichnung als fremde Änderung.
+  it('ein überholter Lauf merkt sich den gespeicherten Wert als gesehen', async () => {
+    const offen: Array<(e: 'gespeichert') => void> = [];
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
+      () =>
+        new Promise((resolve) => {
+          offen.push(resolve);
+        }),
+    );
+    renderInspector({ zone: kreisZone, onAendern });
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    await userEvent.type(label, 'X');
+    fireEvent.blur(label);
+    const feld = screen.getByRole('spinbutton', { name: 'Radius in Metern' });
+    fireEvent.change(feld, { target: { value: '500' } });
+    fireEvent.blur(feld);
+    await waitFor(() => expect(onAendern).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      offen[0]?.('gespeichert');
+      offen[1]?.('gespeichert');
+    });
+    onAendern.mockImplementation(() => Promise.resolve('gespeichert'));
+    await userEvent.type(label, 'Y');
+    fireEvent.blur(label);
+    await waitFor(() =>
+      expect(onAendern).toHaveBeenLastCalledWith(
+        { label: 'NordXY' },
+        expect.objectContaining({ label: 'NordX' }),
+      ),
+    );
+  });
+
   it('ein ungültiger Radius springt auf den gespeicherten zurück, ohne zu schreiben', () => {
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('gespeichert'));
     renderInspector({ zone: kreisZone, onAendern });

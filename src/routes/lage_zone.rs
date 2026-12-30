@@ -287,6 +287,8 @@ pub struct ZonePatchBody {
 /// Altwerte einer Zone, dreiwertig wie [`ZonePatchBody`]: absent = kein Vergleich, `null` = leer
 /// erwartet. Die Geometrie als ganzer String, der Kreis nur ganz (Mitte und Radius).
 #[derive(Debug, Default, Deserialize)]
+// Ein unbekannter Name (Tippfehler, englischer Name) wird 400, damit kein Vergleich still entfällt.
+#[serde(deny_unknown_fields)]
 pub struct ZoneErwartet {
     #[serde(default)]
     pub typ: Option<String>,
