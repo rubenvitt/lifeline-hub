@@ -1,5 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ladePerson, type TransportEingabe, type TransportErwartet } from '../api/einsatzPerson';
+import {
+  ladePerson,
+  type TransportEingabe,
+  type TransportErwartetEingabe,
+} from '../api/einsatzPerson';
 import { einsatzKeys } from '../api/queryKeys';
 import type { PersonDetail } from '../api/types';
 import { OFFEN_LASSEN } from '../components/InlineAngabe';
@@ -34,11 +38,11 @@ export function useTransportSenden<T>(
   const qc = useQueryClient();
   const konflikt = useFeldKonflikt();
   return async (
-    eingabe: TransportEingabe & { erwartet: TransportErwartet },
+    eingabe: TransportEingabe & { erwartet: TransportErwartetEingabe },
   ): Promise<T | undefined> => {
-    let frisch: TransportErwartet | undefined;
+    let frisch: TransportErwartetEingabe | undefined;
     let ergebnis: T | undefined;
-    const ausgang = await konflikt<TransportErwartet, PersonDetail>({
+    const ausgang = await konflikt<TransportErwartetEingabe, PersonDetail>({
       etikett: 'Transport',
       erwartet: eingabe.erwartet,
       speichern: async (erwartet) => {

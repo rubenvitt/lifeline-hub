@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TransportEingabe, TransportErwartet } from '../api/einsatzPerson';
+import type { TransportEingabe, TransportErwartetEingabe } from '../api/einsatzPerson';
 import {
   aufFrischenStand,
   strittigeAngaben,
@@ -7,7 +7,7 @@ import {
   transportErwartet,
 } from './transportAbgleich';
 
-const leer: TransportErwartet = {
+const leer: TransportErwartetEingabe = {
   prioritaet: null,
   art: null,
   fachrichtung: null,
@@ -17,7 +17,10 @@ const leer: TransportErwartet = {
   pzc_dringlichkeit_aus_sk: false,
   zielklinik: null,
 };
-const stand = (s: Partial<TransportErwartet>): TransportErwartet => ({ ...leer, ...s });
+const stand = (s: Partial<TransportErwartetEingabe>): TransportErwartetEingabe => ({
+  ...leer,
+  ...s,
+});
 
 describe('transportErwartet (LLH-2744)', () => {
   it('liest den Cache, Liste nur mit Indikation, Marke nur mit Dringlichkeit', () => {

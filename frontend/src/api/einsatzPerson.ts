@@ -570,11 +570,11 @@ export interface TransportEingabe extends OfflineEintragEingabe {
    * geändert ist, aus dem aktuellen Stand; ändern zwei dieselbe Angabe, ist das 409 `veraltet`
    * (vorgemerkt ohne Netz gilt die eigene Erfassung). Fehlt er, gilt der Stand wie gesendet.
    */
-  erwartet?: TransportErwartet;
+  erwartet?: TransportErwartetEingabe;
 }
 
 /** Ein Transportstand je Angabe in Wire-Form, leer = `null` (LLH-2744). */
-export interface TransportErwartet {
+export interface TransportErwartetEingabe {
   prioritaet: TransportPrioritaet | null;
   art: TransportArt | null;
   fachrichtung: Fachrichtung | null;

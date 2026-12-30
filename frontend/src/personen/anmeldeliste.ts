@@ -1,4 +1,4 @@
-import type { TransportEingabe, TransportErwartet } from '../api/einsatzPerson';
+import type { TransportEingabe, TransportErwartetEingabe } from '../api/einsatzPerson';
 import type { Person } from '../api/types';
 import { istAngetroffen, verbleibKlasse } from './personenBilanz';
 import { transportRang } from './personMeta';
@@ -124,7 +124,7 @@ export function rettungsmittelKurz(p: Pick<Person, 'rettungsmittel'>): string | 
 export function zielEingabe(
   p: TransportCache,
   zielklinik: string | null | undefined,
-): TransportEingabe & { erwartet: TransportErwartet } {
+): TransportEingabe & { erwartet: TransportErwartetEingabe } {
   const indikation = p.transport_pzc_indikation ?? null;
   const dringlichkeit = isPzcDringlichkeit(p.transport_pzc_dringlichkeit)
     ? p.transport_pzc_dringlichkeit

@@ -1,4 +1,4 @@
-import type { TransportEingabe, TransportErwartet } from '../api/einsatzPerson';
+import type { TransportEingabe, TransportErwartetEingabe } from '../api/einsatzPerson';
 import type { Person } from '../api/types';
 import { FACHRICHTUNG_WORT, TRANSPORT_ART_WORT } from './personMeta';
 import { isPzcDringlichkeit, PZC_DRINGLICHKEIT_WORT } from './pzc';
@@ -11,7 +11,7 @@ import { isPzcDringlichkeit, PZC_DRINGLICHKEIT_WORT } from './pzc';
  * dieselben wie am Server (`transport_repo::abgleichen`).
  */
 
-type Stand = TransportErwartet;
+type Stand = TransportErwartetEingabe;
 
 /** Was der Abgleich von einer Person liest. */
 export type TransportCache = Pick<
@@ -27,7 +27,7 @@ export type TransportCache = Pick<
 >;
 
 /** Der aktuelle Stand einer Person in Wire-Form: das `erwartet` beim Öffnen. */
-export function transportErwartet(p: TransportCache): TransportErwartet {
+export function transportErwartet(p: TransportCache): TransportErwartetEingabe {
   const indikation = p.transport_pzc_indikation ?? null;
   const dringlichkeit = isPzcDringlichkeit(p.transport_pzc_dringlichkeit)
     ? p.transport_pzc_dringlichkeit
@@ -45,7 +45,7 @@ export function transportErwartet(p: TransportCache): TransportErwartet {
   };
 }
 
-function stand(e: TransportErwartet | TransportEingabe): Stand {
+function stand(e: TransportErwartetEingabe | TransportEingabe): Stand {
   const indikation = e.pzc_indikation ?? null;
   const dringlichkeit = e.pzc_dringlichkeit ?? null;
   return {
@@ -108,8 +108,8 @@ const gleich = (a: Stand, b: Stand, angabe: Angabe) => angabe.felder.every((f) =
  */
 export function strittigeAngaben(
   eingabe: TransportEingabe,
-  erwartet: TransportErwartet,
-  frisch: TransportErwartet,
+  erwartet: TransportErwartetEingabe,
+  frisch: TransportErwartetEingabe,
 ): { etikett: string; anzeige: string | null }[] {
   const [g, e, a] = [stand(eingabe), stand(erwartet), stand(frisch)];
   return ANGABEN.filter((x) => !gleich(g, e, x) && !gleich(a, e, x) && !gleich(a, g, x)).map(
@@ -129,8 +129,8 @@ export function strittigText(strittig: readonly { etikett: string; anzeige: stri
  */
 export function aufFrischenStand(
   eingabe: TransportEingabe,
-  erwartet: TransportErwartet,
-  frisch: TransportErwartet,
+  erwartet: TransportErwartetEingabe,
+  frisch: TransportErwartetEingabe,
 ): TransportEingabe {
   const [g, e, a] = [stand(eingabe), stand(erwartet), stand(frisch)];
   const neu: Stand = { ...g };
