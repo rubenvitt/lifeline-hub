@@ -172,12 +172,12 @@ jobs:
           echo "Updater-Schlüssel: $algorithmus"
           if [ "$algorithmus" = slh-dsa ]; then
             wegwerf="$RUNNER_TEMP/updater-wegwerf.key"
+            # Ohne MSYS-Umschreibung (MSYS2_ENV_CONV_EXCL oben) muss der Pfad schon Windows-Form haben.
+            if command -v cygpath > /dev/null; then wegwerf="$(cygpath -m "$wegwerf")"; fi
             # Passwort aus dem Zufall des Laufs, kein Literal im Workflow.
             wegwerf_pw="$(node -p 'require("node:crypto").randomBytes(16).toString("hex")')"
             cargo tauri signer generate --ci -p "$wegwerf_pw" -w "$wegwerf" -f > /dev/null
-            # Ohne MSYS-Umschreibung (MSYS2_ENV_CONV_EXCL oben) muss der Pfad schon Windows-Form haben.
-            if command -v cygpath > /dev/null; then wegwerf_tauri="$(cygpath -m "$wegwerf")"; else wegwerf_tauri="$wegwerf"; fi
-            export TAURI_SIGNING_PRIVATE_KEY="$wegwerf_tauri" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$wegwerf_pw"
+            export TAURI_SIGNING_PRIVATE_KEY="$wegwerf" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$wegwerf_pw"
           fi
           # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
           # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
