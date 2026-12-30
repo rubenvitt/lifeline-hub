@@ -241,30 +241,6 @@ löschen?“ mit „Begriff löschen“ bestätigen.
 Ein Zeichen, das schon auf der Karte steht, wird in seiner Auswahl mit „Als Begriff speichern …“
 zum Begriff; der Dialog beginnt dann mit diesem Zeichen (siehe [Lagekarte](lagekarte.md)).
 
-### Ein Drehbuch schreiben
-
-Ein Drehbuch legt fest, was in einer Übung zu welcher Übungszeit hereinkommt: Einlagen mit Weg,
-Absender, Empfänger und Wortlaut. Vorbereitet und eingespielt wird es auf der Seite „Regie“
-(siehe [Einsatzdaten](einsatzdaten.md)).
-
-1. Unter „Stammdaten“ „Drehbücher“ öffnen und „Neues Drehbuch“ wählen.
-2. Unter „Titel“ den Titel eintragen, nach Bedarf „Startwert“ und „Beschreibung“.
-3. Unter „Besetzung“ mit „Rolle hinzufügen“ die Rollen anlegen, etwa „UHS Festplatz“ oder
-   „Streife 1“, je mit „Stellenart“ (UHS, Einheit oder Leitstelle). Unter „Vorschlag“ steht nach
-   Bedarf der Name der Stelle, die beim Vorbereiten vorgewählt wird.
-4. Unter „Einlagen“ mit „Einlage hinzufügen“ den Dialog öffnen: „Zeit (T+)“ als `mm:ss` oder
-   `h:mm:ss`, „Weg“, „Absender“ (eine Rolle oder „Freier Absender“ mit Namen), „Empfänger“,
-   „Wortlaut“, unter „Erwartet“ die erwarteten Reaktionen und nach Bedarf die „Regie-Notiz“.
-   „Übernehmen“ wählen.
-5. „Speichern“ wählen.
-
-Zum Ändern in der Liste den Titel wählen. Benennt man eine Rolle um, ziehen die Einlagen mit ihr
-als Absender mit.
-
-Ein Drehbuch geht als Datei an eine andere Organisation: in der Liste „Auslesen“ wählen, dort
-„Einlesen“ und die Datei wählen. Gibt es den Titel schon, fragt die App unter „Titel schon
-vergeben“ nach einem neuen.
-
 ### Eine Einsatz-Vorlage anlegen
 
 Eine Einsatz-Vorlage ist ein Satz sichtbarer Module, etwa für einen MANV oder einen
@@ -552,18 +528,8 @@ nicht öffentlich ist.
 
 ### Drehbücher
 
-- Drehbücher lesen und pflegen System-Admins und Führungskräfte der Organisation; wer nur übt,
-  sieht sie nicht. Wer eine Übung leitet, sieht beim Vorbereiten nur Titel, Beschreibung, Besetzung, Zahl und
-  Dauer der Einlagen, nicht deren Wortlaut.
-- Den Titel gibt es in der Organisation nur einmal, gleich ob groß oder klein geschrieben. Eine
-  Organisation hat höchstens 200 Drehbücher, ein Drehbuch höchstens 30 Rollen und 500 Einlagen.
-- Die Datei hat das Format `lifeline-hub/drehbuch` mit Versionsnummer. Eine ausgelesene Datei
-  liest eine andere Organisation unverändert ein; was nicht passt, nennt die Meldung beim
-  Einlesen.
-- Die Übung bekommt beim Vorbereiten eine Abschrift. Ein späteres Ändern oder Löschen des
-  Drehbuchs ändert eine vorbereitete oder laufende Übung nicht.
-- Bezieht die Organisation ihre Stammdaten vom Hub, sind dessen Drehbücher am ELW nur lesbar
-  (siehe [Instanzkopplung](instanzkopplung.md)).
+Unter „Drehbücher“ stehen die Drehbücher des Trainingsmodus. Wie man sie schreibt, ausliest und
+einliest, wer sie sieht und welche Grenzen gelten, steht in [Übungsregie](uebungsregie.md).
 
 ### Einsatz-Vorlagen
 

@@ -539,8 +539,8 @@ Hat ein Einsatz die Einsatzart „Übung“, ist das überall zu sehen, ohne den
 - Gedruckt steht „ÜBUNG“ im Druckkopf (siehe [Drucken und Export](drucken-export.md)), als
   Bild-Anlage im Kopf des Bilds.
 
-Läuft in der Übung eine Übungszeit (siehe [Einsatzdaten](einsatzdaten.md), „Eine Übung
-steuern“), steht sie auf dem Band hinter „ÜBUNG“ als „T+12:34“, ab einer Stunde als „T+1:02:03“.
+Läuft in der Übung eine Übungszeit (siehe [Übungsregie](uebungsregie.md), „Die Übung starten,
+anhalten und beenden“), steht sie auf dem Band hinter „ÜBUNG“ als „T+12:34“, ab einer Stunde als „T+1:02:03“.
 Sie zählt die Zeit seit dem Start der Übung, ohne die Zeiten, in denen sie angehalten war, und
 nach einem Sprung vom neuen Stand an. Angehalten steht „angehalten“ dahinter. Auch der
 [Lagemonitor](lagemonitor.md) zeigt sie in seiner Statusleiste. Die Uhrzeit des Tages ändert die
