@@ -9,3 +9,10 @@ allowBuilds:
 
 # Karenzzeit für frisch veröffentlichte Pakete (LLH-1884): 1440 Minuten = 24 Stunden. Nicht senken.
 minimumReleaseAge: 1440
+
+overrides:
+  # GHSA-rx28-c24h-x234 (high, 30.12.2026): ws >= 8.0.0 < 8.23.2 hält Puffer zurück und läuft so
+  # in einen Speicher-DoS. Kette: wrangler → miniflare → ws (nur lokale Laufzeit und Bündeln, nicht
+  # im Worker). miniflare 5.20261217.1 pinnt `ws 8.23.1` exakt, ein Heben über die Kette gibt es
+  # nicht. ^8.23.2 bleibt ein Same-Major-Patch. Entfällt, sobald miniflare selbst >= 8.23.2 fordert.
+  ws@>=8.0.0 <8.23.2: ^8.23.2
