@@ -130,8 +130,9 @@ trägt auch die Mitarbeit ein:
 
 1. Unter „Kräfte“ steht oben, was offen ist, mit der Taste, die es erledigt, etwa „Rückmeldung
    eintragen“ oder „Ansehen“. Darunter heben die Fragen, etwa „ohne Auftrag“, die passenden
-   Einheiten hervor; „Suche“ rahmt den Treffer, **↵** springt zu ihm. Am Handy stehen die Abschnitte
-   als Klappen, die Fragen hinter „Alle Fragen“.
+   Einheiten hervor; „Suche“ rahmt den Treffer, **↓** und **↑** springen zum nächsten, **↵** öffnet
+   ihn. Am Handy stehen die Abschnitte als Klappen, die Fragen hinter „Alle Fragen“; eine Frage klappt
+   auf, was passt, „Alle zeigen“ stellt die Klappen wieder wie vorher.
 2. Eine Einheit wählen. Ihre Akte öffnet sich neben der Tafel, am Handy an deren Stelle. Hier stehen
    Rückmeldung, Auftrag, Hinweise, Fahrzeuge und Besatzung, in Klappen darunter „Material“, „Funk und
    Telefon“, „Zeitachse“, „Angaben“ und „Weiteres“.
