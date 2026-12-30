@@ -30,6 +30,19 @@ const LANG =
 let einsatzId: string;
 /** Nur Erledigtes, nichts offen. */
 let ruhig: string;
+/** Je Zustand einer Akte eine Meldung; `durchgang` hat je Breite drei ungelesene zum Abhaken. */
+let zustaende: string;
+const durchgang = {} as Record<390 | 1440, string>;
+const ZUSTAENDE = {
+  bestaetigung: { absender: 'Abschnitt Hafen', fuss: ['Empfang bestätigen'] },
+  neu: { absender: 'Florian Nord 11-1', fuss: ['Gelesen, nächste', 'Erledigt'] },
+  gelesen: { absender: 'Logistiktrupp', fuss: ['Ich übernehme das', 'Erledigt'] },
+  beiMir: { absender: 'Abschnitt Süd', fuss: ['Erledigt'] },
+  beiAnderen: { absender: 'San-Zug 6', fuss: [/^Von .+ übernehmen$/] },
+  erledigt: { absender: 'Trupp Süd', fuss: ['Wieder öffnen'] },
+} as const;
+type Zustand = keyof typeof ZUSTAENDE;
+const nummern = {} as Record<Zustand, number>;
 let konto: { benutzername: string; passwort: string };
 let erledigte: number;
 let lange: number;
@@ -90,6 +103,43 @@ test.beforeAll(async ({ browser }) => {
   });
   ruhig = await addUebung('Übung alles erledigt');
   await setze(ruhig, await melde(ruhig, 30, 'Trupp Süd', 'Pumpe steht.'), 'erledigt');
+  zustaende = await addUebung('Übung Zustände');
+  const addZustand = async (key: Zustand, vor: number, inhalt: string, mehr?: object) => {
+    nummern[key] = await melde(zustaende, vor, ZUSTAENDE[key].absender, inhalt, mehr);
+  };
+  await addZustand('bestaetigung', 5, 'Kaimauer gibt nach, ziehen alle Kräfte zurück.', {
+    meldungsart: 'sofortmeldung',
+    prioritaet: 'sofort',
+  });
+  await addZustand('neu', 42, LANG);
+  await addZustand('gelesen', 50, 'Aggregat läuft wieder.');
+  await addZustand('beiMir', 55, 'Sandsäcke gehen zur Neige.');
+  await addZustand('beiAnderen', 20, 'Brauchen Sauerstoff für vier Personen.');
+  await addZustand('erledigt', 70, 'Pumpe steht.');
+  await setze(zustaende, nummern.gelesen, 'gesichtet');
+  await setze(zustaende, nummern.erledigt, 'erledigt');
+  const uebernimm = async (wer: Page, id: number) => {
+    for (const [pfad, data] of [
+      ['takeovers', { reference_type: 'meldung', reference_id: id }],
+      [`reports/${id}/status`, { status: 'in_bearbeitung' }],
+    ] as const) {
+      const r = await wer.request.post(`/api/incidents/${zustaende}/${pfad}`, { data });
+      expect(r.ok(), `${pfad}: ${await r.text()}`).toBe(true);
+    }
+  };
+  await uebernimm(page, nummern.beiAnderen);
+  const eigene = await browser.newContext();
+  const ich = await eigene.newPage();
+  await anmeldenAls(ich, neu.benutzername, neu.passwort, { startseite: false });
+  await uebernimm(ich, nummern.beiMir);
+  await eigene.close();
+  for (const breite of [390, 1440] as const) {
+    const id = await addUebung(`Übung Durchgang ${breite}`);
+    durchgang[breite] = id;
+    await melde(id, 30, 'Trupp Eins', 'Erste Meldung.');
+    await melde(id, 20, 'Trupp Zwei', 'Zweite Meldung.');
+    await melde(id, 10, 'Trupp Drei', 'Dritte Meldung.');
+  }
   // Gemessen wird ohne Alarmzeile: Sie gehört dem Rahmen und kommt nach dem ersten Bild
   // (`lebenslinie-messung.spec.ts`).
   await benachrichtigungenQuittieren(neu);
@@ -134,11 +184,98 @@ for (const { hand, licht, breite } of [
     const akte = page.getByRole('complementary', { name: 'Florian Nord 11-1' });
     await expect(akte).toContainText(LANG);
     await bild(page, `akte-${breite}-${hand}-${licht}`);
-    // Am Handy weicht der untere Rand der Akte: Ohne Fuß bleiben vier Ziele, `messeSeite` will mehr.
-    if (breite === 390)
-      await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
-    else await messeSeite(page, umstaende, 'Akte');
+    await messeSeite(page, umstaende, 'Akte');
   });
+
+const tasten = (page: Page) => page.locator('.ll-akte-fuss button');
+
+for (const { hand, breite } of [
+  { hand: 'hand', breite: 390 },
+  { hand: 'handschuh', breite: 390 },
+  { hand: 'handschuh', breite: 844 },
+  { hand: 'maus', breite: 1440 },
+] as const)
+  test(`Akte in jedem Zustand: ${breite}, ${hand}`, async ({ page }) => {
+    for (const [key, { absender, fuss }] of Object.entries(ZUSTAENDE))
+      await test.step(key, async () => {
+        const umstaende = { hand, licht: 'tag', breite } as const;
+        await ladeInUmstaenden(
+          page,
+          seite(`meldungen?meldung=${nummern[key as Zustand]}`, zustaende),
+          umstaende,
+        );
+        const akte = page.getByRole('complementary', { name: absender });
+        await expect(akte.getByRole('list', { name: 'Verlauf' })).toBeVisible();
+        await expect(tasten(page).first()).toBeVisible();
+        if (breite === 390) await expect(tasten(page)).toHaveText([...fuss]);
+        await bild(page, `akte-${key}-${breite}-${hand}`);
+        await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
+        for (const taste of await tasten(page).all())
+          await expect(taste).toBeInViewport({ ratio: 1 });
+      });
+  });
+
+/** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
+// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
+const liesKurz = (page: Page) => page.waitForTimeout(600);
+
+for (const [breite, hand] of [
+  [390, 'handschuh'],
+  [1440, 'maus'],
+] as const)
+  test(`drei Meldungen abhaken: ein Griff je Meldung, ein Doppeltipp hakt nur eine ab: ${breite}`, async ({
+    page,
+  }) => {
+    await ladeInUmstaenden(page, seite('meldungen', durchgang[breite]), {
+      hand,
+      licht: 'tag',
+      breite,
+    });
+    await page.getByRole('button', { name: /Trupp Eins/ }).click();
+    await liesKurz(page);
+    await page.getByRole('button', { name: 'Gelesen, nächste' }).dblclick();
+    await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
+    await expect(page.getByText(/^Nr\. \d+ gelesen$/).first()).toBeVisible();
+    await bild(page, `naechste-${breite}-${hand}`);
+    await liesKurz(page);
+    await expect(page).toHaveURL(/meldung=\d+$/);
+    await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
+    await page.getByRole('button', { name: 'Gelesen, nächste' }).click();
+    await expect(page.getByRole('complementary', { name: 'Trupp Drei' })).toBeVisible();
+    await liesKurz(page);
+    await page.getByRole('button', { name: 'Gelesen', exact: true }).click();
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/meldungen$/);
+    await bild(page, `abgehakt-${breite}-${hand}`);
+  });
+
+test('die Rückfrage passt in den Fuß und unter die Zeile', async ({ page }) => {
+  for (const [hand, breite] of [
+    ['hand', 390],
+    ['handschuh', 390],
+    ['handschuh', 844],
+    ['maus', 1440],
+  ] as const) {
+    const umstaende = { hand, licht: 'tag', breite } as const;
+    for (const [wo, ziel] of [
+      ['zeile', 'meldungen'],
+      ['akte', `meldungen?meldung=${nummern.bestaetigung}`],
+    ] as const)
+      await test.step(`${breite}, ${hand}, ${wo}`, async () => {
+        await ladeInUmstaenden(page, seite(ziel, zustaende), umstaende);
+        const taste = page
+          .locator(wo === 'akte' ? '.ll-akte-fuss' : '.ll-zeilen-neben')
+          .getByRole('button', { name: 'Empfang bestätigen' });
+        await taste.click();
+        await expect(page.getByText('Lässt sich nicht zurücknehmen.')).toBeVisible();
+        await bild(page, `frage-${wo}-${breite}-${hand}`);
+        await expect(page.getByText('Lässt sich nicht zurücknehmen.')).toBeInViewport({ ratio: 1 });
+        await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
+        await expect(taste).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('button', { name: 'Behalten' })).toBeInViewport({ ratio: 1 });
+      });
+  }
+});
 
 test('die erste Zeile steht hoch im Bild, und nichts rollt seitwärts', async ({ page }) => {
   for (const [breite, hoehe] of [
