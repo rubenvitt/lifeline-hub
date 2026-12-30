@@ -20,6 +20,7 @@ use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel};
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::benachrichtigung::repo::Zeile as BenachrichtigungZeile;
+use crate::einsatz::modul::Nachforderungen;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 
@@ -304,7 +305,7 @@ pub async fn verfuegbarkeit(
 /// folgt daher dem Lesen der Nachforderungen.
 pub async fn alarm_rueckmeldungen(
     State(state): State<AppState>,
-    ctx: crate::einsatz::kontext::EinsatzLesezugriff<crate::einsatz::modul::Nachforderungen>,
+    ctx: crate::einsatz::kontext::EinsatzLesezugriff<Nachforderungen>,
 ) -> Result<Json<Vec<repo::AlarmRueckmeldungen>>, AppError> {
     Ok(Json(
         repo::rueckmeldungen_im_einsatz(&state.pool, ctx.einsatz.org_id, ctx.einsatz.id).await?,
