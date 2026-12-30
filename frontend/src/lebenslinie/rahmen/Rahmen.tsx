@@ -1,20 +1,29 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
 import { isNichtGeladen, ohneStand } from '../../api/abrufZustand';
 import { useCommandPalette } from '../../command-palette/CommandPaletteProvider';
+import { useDruckModus } from '../../components/druck/useDruckModus';
 import { UebungsBand } from '../../components/instrument/Uebung';
 import { RAHMEN_RANG, useRahmenObenStapel } from '../../components/rahmenOben';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
-import { useViewport } from '../../components/useViewport';
+import { isAmHandy, useViewport } from '../../components/useViewport';
 import EinsatzInhalt, { EinsatzNichtGeladen } from '../../einsatz/EinsatzInhalt';
 import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion, hatRecht } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
 import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
-import { NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
+import { BisherigContext, NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
@@ -27,6 +36,8 @@ import IosPushHubBand from '../../instanz/IosPushHubBand';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import HelferAlarmDialog from '../../pages/einstellungen/HelferAlarmDialog';
 import { einsatzEinstellungenPfad, regiePfad } from '../../routing/deeplinks';
+import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
+import { istEingabefeld } from '../../alarm/useEingangshinweis';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
@@ -59,16 +70,58 @@ import { useAblehnungen } from './useAblehnungen';
 import { useBlaetter } from './useBlaetter';
 import { hasText, type SchreibStand, type ZeitRoh } from './useSchreibzeile';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
-import { isAmHandy } from './useWeichen';
 import { useRaeumeVerlassene } from './useZeitlinie';
 import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
 
 /** Bisher ist die Kräftetafel die einzige neue Seite. */
-const NEUER_RAHMEN: NeuerRahmen = {
-  gerippe: (ort) => (isNeueSeite(ort) ? <KraefteGerippe /> : null),
-};
+const buildGerippe: NeuerRahmen['gerippe'] = (ort) =>
+  isNeueSeite(ort) ? <KraefteGerippe /> : null;
+
+/** Sagt der Seite, wer sie trägt. Ein Bauteil für sich, damit sein Wert erst mit seinen Teilen wechselt. */
+function SeitenRahmen({
+  isHandy,
+  hauptPlatz,
+  titel,
+  children,
+}: {
+  isHandy: boolean;
+  hauptPlatz: HTMLElement | null;
+  titel: string | undefined;
+  children: ReactNode;
+}) {
+  const wert = useMemo<NeuerRahmen>(
+    () => ({ gerippe: buildGerippe, handy: isHandy ? { hauptPlatz, titel } : null }),
+    [isHandy, hauptPlatz, titel],
+  );
+  const isImDruck = useDruckModus();
+  return (
+    <NeuerRahmenContext value={wert}>
+      {/* Auf Papier hat die Seite die bisherige Gestalt, auch gedruckt aus dem neuen Rahmen. Was am Handy
+          anders angeordnet ist, bleibt es. */}
+      <BisherigContext value={isImDruck}>{children}</BisherigContext>
+    </NeuerRahmenContext>
+  );
+}
+
+/**
+ * Trägt die Seite sich am Handy? Eine Bildschirmtastatur kann das Fenster eines Tablets quer so niedrig machen
+ * wie ein Handy. Baute die Seite sich dafür um, verlöre das Feld, in das gerade jemand tippt, Text und Fokus.
+ * Darum zählt eine Höhe nicht, die bei offener Eingabe unterschritten wird, bis das Fenster wieder hoch ist.
+ */
+function useIsSeiteAmHandy({ istSchmal }: { istSchmal: boolean }, isHandy: boolean): boolean {
+  const [stand, setStand] = useState({ isHandy, isSeite: isHandy });
+  let jetzt = stand;
+  if (stand.isHandy !== isHandy || (istSchmal && !stand.isSeite)) {
+    jetzt = {
+      isHandy,
+      isSeite: isHandy && (istSchmal || !istEingabefeld(document.activeElement)),
+    };
+    setStand(jetzt);
+  }
+  return jetzt.isSeite;
+}
 
 /**
  * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Zeitlinie,
@@ -79,17 +132,28 @@ const NEUER_RAHMEN: NeuerRahmen = {
  * (`lebenslinie/AGENTS.md`). Dasselbe gilt für die alten Bänder.
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
+  useOhneBalken();
   const isNeu = isNeueSeite(useLocation());
   const entwurfsDateien = useEigeneEntwurfsDateien();
   return (
-    <NeuerRahmenContext value={NEUER_RAHMEN}>
-      <SeiteProvider isNeu={isNeu}>
-        <EntwurfsDateienContext value={entwurfsDateien}>
-          <RahmenMitSeite einsatzId={einsatzId} />
-        </EntwurfsDateienContext>
-      </SeiteProvider>
-    </NeuerRahmenContext>
+    <SeiteProvider isNeu={isNeu}>
+      <EntwurfsDateienContext value={entwurfsDateien}>
+        <RahmenMitSeite einsatzId={einsatzId} />
+      </EntwurfsDateienContext>
+    </SeiteProvider>
   );
+}
+
+/**
+ * Schaltet am Dokument Randkanten und Großbuchstaben ab (`theme/randkante.ts`), auch für Dialoge und
+ * Blätter außerhalb des Rahmens. Vor jedem Layout-Effekt, damit nichts darunter noch mit Kante misst.
+ */
+function useOhneBalken() {
+  useInsertionEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute(RAHMEN_ATTRIBUT, 'neu');
+    return () => html.removeAttribute(RAHMEN_ATTRIBUT);
+  }, []);
 }
 
 /** Der klebende Kopf: unter dem Übungsband, und seine Höhe zählt für alles, was darunter klebt. */
@@ -112,6 +176,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const { pathname } = useLocation();
   const viewport = useViewport();
   const { istSchmal, istRechner } = viewport;
+  const isHandy = isAmHandy(viewport);
+  const isSeiteAmHandy = useIsSeiteAmHandy(viewport, isHandy);
   const isOhneVerbindung = useOhneVerbindung();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -125,6 +191,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const ablehnungen = useAblehnungen();
   const zeitRest = useRef<ZeitRoh | null>(null);
   const [hasHelferAlarm, setHasHelferAlarm] = useState(false);
+  const [hauptPlatz, setHauptPlatz] = useState<HTMLElement | null>(null);
   useRaeumeVerlassene(einsatzId);
   useEffect(() => {
     void loadLebenslinieSchrift();
@@ -159,13 +226,24 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       darfErfassungBeantragen(einsatz, 'etb'),
   });
   /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
-  const isPlatzHandy = isPlatzStatt && isAmHandy(viewport);
+  const isPlatzHandy = isPlatzStatt && isHandy;
+  const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
+  /**
+   * Quer ist die Höhe knapp und Breite da: Dort steht die Haupttaste neben den Bereichen. Mit
+   * Handschuh steht sie vor ihnen in derselben Reihe, eine zweite nähme zu viel Höhe.
+   */
+  const hauptOrt = !isHandy
+    ? null
+    : isHandschuhAmHandy
+      ? 'reihe'
+      : viewport.istNiedrigerAls(500) && viewport.abBreite('sm')
+        ? 'leiste'
+        : 'linie';
   const isEintragenOffen = blatt?.art === 'eintragen';
   const isStaendig = ort === 'reihe' && !isZu(modul?.key);
   // Am Tablet nimmt die Zeile den Platz der Linie. Ist er zu schmal oder fehlt er, geht ein Blatt auf.
   const isReiheStattLinie = ort === 'leiste' && isMitLinie && viewport.abBreite('lg');
   const hasReihe = ort === 'reihe' || (isReiheStattLinie && isEintragenOffen);
-  const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
 
   const toggleModule = (knopf: HTMLElement, bereich: BereichKey = aktuell) =>
     toggle('module', knopf, bereich);
@@ -198,6 +276,18 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       />
     );
 
+  // Je Ort eine eigene Stelle im Baum: Die Tabfolge bleibt die sichtbare Folge. Sie weicht, solange
+  // etwas mit eigener gefüllter Taste offen ist.
+  const haupt = (wo: typeof hauptOrt) =>
+    wo === hauptOrt && (
+      <div
+        ref={setHauptPlatz}
+        className="ll-rahmen-haupt"
+        data-ort={wo}
+        data-weicht={isEintragenOffen || blatt?.art === 'alarme' ? '' : undefined}
+      />
+    );
+
   const bereicheProps = { bereiche, aktuell, offen, onNavigate: go, onBlatt: toggleModule };
   const ueberblick = bereiche.flatMap((b) => b.punkte).find((p) => p.key === 'ueberblick');
   const einrichtung = einsatzEinstellungenPfad(einsatzId);
@@ -222,7 +312,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 <div ref={rahmen} className="ll-rahmen">
                   <UebungsBand
                     einsatz={einsatz}
-                    flach={isAmHandy(viewport) ? 'handy' : 'breit'}
+                    flach={isHandy ? 'handy' : 'breit'}
+                    ohneTrenner
                     regie={
                       einsatz && hatRecht(einsatz, 'incident:exercise')
                         ? regiePfad(einsatzId)
@@ -326,11 +417,17 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     {!isAlteSeite && (
                       <div className="ll ll-rahmen-grund" data-licht={licht} data-hand={hand} />
                     )}
-                    <EinsatzInhalt
-                      einsatzId={einsatzId}
-                      kern={kern}
-                      nachSeite={<SeitenAnkunft />}
-                    />
+                    <SeitenRahmen
+                      isHandy={isSeiteAmHandy}
+                      hauptPlatz={hauptPlatz}
+                      titel={punkt?.text}
+                    >
+                      <EinsatzInhalt
+                        einsatzId={einsatzId}
+                        kern={kern}
+                        nachSeite={<SeitenAnkunft />}
+                      />
+                    </SeitenRahmen>
                     {blatt?.art === 'alarme' && (
                       <AlarmPlatz
                         einsatzId={einsatzId}
@@ -371,6 +468,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                         onSchliessen={close}
                       />
                     )}
+                    {haupt('linie')}
                     {eintragen('linie')}
                     {einsatz && ort && (
                       <Schreibzeile
@@ -387,6 +485,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                       />
                     )}
                     {eintragen('reihe')}
+                    {haupt('reihe')}
                     {istRechner ? null : isHandschuhAmHandy ? (
                       <BereicheAmHandschuh
                         ueberblick={
@@ -403,11 +502,10 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                         {eintragen('leiste')}
                       </BereicheAmHandschuh>
                     ) : (
-                      <>
-                        <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
-                        {eintragen('leiste')}
-                      </>
+                      <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
                     )}
+                    {haupt('leiste')}
+                    {!istRechner && !isHandschuhAmHandy && eintragen('leiste')}
                   </Unten>
                 </div>
                 {einsatz && <HelferAlarmLinkAuftrag einsatz={einsatz} />}

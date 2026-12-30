@@ -8,6 +8,7 @@ import { Paneel, PaneelZustand, monoStil, useRollen } from '../components/instru
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KanalAnlegenDialog from './KanalAnlegenDialog';
 import type { Speicherung } from '../components/Erfassung';
+import { randkante, wahlGrund } from '../theme/randkante';
 
 interface Props {
   kanaele: ChatKanal[];
@@ -131,8 +132,8 @@ export default function KanalListe({
                   cursor: 'pointer',
                   minHeight: token.controlHeight,
                   padding: `${token.paddingXS}px ${token.padding}px`,
-                  borderInlineStart: `2px solid ${aktiv ? rollen.bedien : 'transparent'}`,
-                  background: aktiv ? rollen.flaeche3 : undefined,
+                  borderInlineStart: randkante(aktiv ? rollen.bedien : 'transparent', 2),
+                  background: aktiv ? wahlGrund(rollen.flaeche3) : undefined,
                   fontWeight: aktiv ? 600 : 400,
                 }}
               >

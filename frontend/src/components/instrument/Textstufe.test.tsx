@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { describe, expect, it } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { farbenDunkel, farbenHell } from '../../theme/tokens';
 import Textstufe from './Textstufe';
@@ -21,8 +22,10 @@ describe('Textstufe (Spec `schriftstufen`)', () => {
   it('setzt Sperrung und Versalien der Stufe, ohne den Wortlaut zu ändern', () => {
     renderMitProviders(<Textstufe stufe="augenbraue">Funk</Textstufe>);
     const el = screen.getByText('Funk');
-    expect(el.style.letterSpacing).toBe('0.08em');
-    expect(el.style.textTransform).toBe('uppercase');
+    expect(stilBisher(el, 'letterSpacing')).toBe('0.08em');
+    expect(stilBisher(el, 'textTransform')).toBe('uppercase');
+    expect(stilNeu(el, 'letterSpacing')).toBe('normal');
+    expect(stilNeu(el, 'textTransform')).toBe('none');
     expect(el.textContent).toBe('Funk');
   });
 

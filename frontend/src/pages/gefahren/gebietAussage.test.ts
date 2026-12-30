@@ -63,6 +63,11 @@ describe('gebietEtikett (LLH-1745)', () => {
     expect(e.rolle).toBe(gebietEtikett({ hoechste_warnstufe: 'hoch', ...beurteilt }).rolle);
   });
 
+  it('trennt im neuen Rahmen mit Komma, der Aufrufer gibt es vor', () => {
+    expect(gebietEtikett({ hoechste_warnstufe: 'hoch' }, ', ').label).toBe('hoch, unbestätigt');
+    expect(gebietAussage(beurteilt, [b('brand', 'hoch')], ', ')).toBe('1 Gefahr, hoch');
+  });
+
   it('auch bei Stufe keine: ein offenes Gebiet sieht nicht wie eine Entwarnung aus', () => {
     expect(gebietEtikett({ hoechste_warnstufe: 'keine' }).label).toBe('keine · unbestätigt');
   });

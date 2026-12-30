@@ -51,6 +51,7 @@ import {
 } from './personenBilanz';
 import ZeilenSichtung, { type ZeilenRueckmeldung } from './ZeilenSichtung';
 import { Status } from '../components/instrument/Status';
+import { kanteneinzug, randkante, stattKante } from '../theme/randkante';
 import GespieltMarke from '../einsatz/GespieltMarke';
 
 /**
@@ -487,8 +488,8 @@ export function ZustandSchreiben({
       style={
         fehler
           ? {
-              borderInlineStart: `3px solid ${token.colorError}`,
-              paddingInlineStart: token.paddingXS,
+              borderInlineStart: randkante(token.colorError),
+              paddingInlineStart: kanteneinzug(token.paddingXS),
             }
           : undefined
       }
@@ -512,7 +513,11 @@ export function ZustandSchreiben({
         }}
       />
       {fehler && (
-        <div role="alert" style={{ ...schriftStil('textKlein'), color: rollen.alarmText }}>
+        <div
+          role="alert"
+          {...stattKante('alarm')}
+          style={{ ...schriftStil('textKlein'), color: rollen.alarmText }}
+        >
           Nicht gespeichert: {fehler}
         </div>
       )}

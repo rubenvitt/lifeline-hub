@@ -47,8 +47,8 @@
 .lfh-etikett {
   font-size: var(--lfh-typo-augenbraue-groesse);
   font-weight: var(--lfh-typo-augenbraue-gewicht);
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-schwach);
   white-space: nowrap;
 }
@@ -180,7 +180,7 @@
    `flaeche`, eine leere Restspur bleibt deshalb Fläche statt grauer Kachel. Hier statt inline,
    weil das Raster jede Zellart trägt (Kennzahl, Datenfeld, Kopfangabe). */
 [data-fugenraster] > * {
-  outline: 1px solid var(--lfh-linie);
+  outline: var(--lfh-fuge, 1px solid var(--lfh-linie));
 }
 
 /* Diagramm-Baukasten (LLH-2359, `components/instrument/diagramm/Diagramm.tsx`): das Bild ist ein
@@ -199,7 +199,11 @@
    der Link eingerückt in der Zelle (LFH-630, Einzug 0 / 4 / 8 px je Dichtestufe): Hover und
    Fokus liegen auf ihm, damit die Tönung die Trefffläche zeigt und nicht den stillen Rand. */
 .lfh-kennzahl {
-  background: var(--lfh-flaeche);
+  background: var(--lfh-zellen-grund, var(--lfh-flaeche));
+}
+/* Im neuen Einsatzrahmen drängt ein Alarm mit Fläche und Zeichen statt mit der Kante. */
+.lfh-kennzahl[data-drang='alarm'] {
+  background: var(--lfh-alarm-grund, var(--lfh-flaeche));
 }
 .lfh-kennzahl__ziel {
   cursor: pointer;
@@ -211,6 +215,109 @@
 .lfh-kennzahl__ziel:focus-visible {
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+/* Das Band im neuen Rahmen ab dem Tablet: gleich breite Spalten ohne Fugen, je Zelle „Zahl Wort“ und
+   darunter die Notiz. */
+.lfh-angabenband {
+  display: grid;
+}
+.lfh-angabe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.lfh-angabe__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+/* Ein Band, das am Handy selbst der Inhalt ist: eine Zeile je Angabe, Wort, Zahl und Notiz fluchten. */
+.lfh-angabenliste {
+  display: grid;
+  grid-template-columns: fit-content(46%) max-content minmax(0, 1fr);
+}
+.lfh-angabenliste > .lfh-angabe {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  align-items: baseline;
+}
+.lfh-angabenliste > .lfh-angabe + .lfh-angabe {
+  border-block-start: 1px solid var(--lfh-flaeche-3);
+}
+.lfh-angabenliste .lfh-angabe__kopf {
+  display: contents;
+}
+.lfh-angabenliste .lfh-angabe__balken {
+  grid-column: 1 / -1;
+}
+/* Zahlen über einer Liste am Handy im neuen Rahmen (nj8658vv): eine Zeile „Zahl Wort“, die nie umbricht.
+   Passt sie nicht, rollt nur sie. Ihr Rand blendet aus, solange dahinter noch etwas steht: Ein Schnitt
+   zwischen zwei Zahlen sähe sonst aus wie das Ende. Wo der Browser keine Bildlauf-Zeitachse kennt,
+   bleibt der harte Schnitt. */
+@property --lfh-rand-links {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lfh-rand-rechts {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.lfh-zahlenzeile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--lfh-rand-links),
+    currentcolor calc(100% - var(--lfh-rand-rechts)),
+    transparent
+  );
+  animation: lfh-zahlenzeile-rand linear;
+  animation-timeline: scroll(self inline);
+  /* Am Ende darf sie nicht fertig sein: Chromium hielte den linken Rand sonst fest, wenn nach dem
+     Drehen alles passt und nichts mehr rollt. */
+  animation-range-end: 101%;
+}
+.lfh-zahlenzeile > * {
+  flex: none;
+}
+/* Die Zeile schneidet ab, was über sie hinausragt: Der Ring eines Kürzels steht deshalb innen. */
+.lfh-zahlenzeile .lfh-kuerzel:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes lfh-zahlenzeile-rand {
+  0% {
+    --lfh-rand-links: 0px;
+    --lfh-rand-rechts: 32px;
+  }
+  15%,
+  85% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 32px;
+  }
+  99%,
+  100% {
+    --lfh-rand-links: 32px;
+    --lfh-rand-rechts: 0px;
+  }
+}
+@media print {
+  .lfh-zahlenzeile {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
 }
 /* Ein Titel aus einem langen Wort trennt in der Zelle, statt über ihren Rand zu laufen: mit drei
    Spalten auf 390 px lief „EINSATZABSCHNITTE“ im Überblick 15 px über (Gate 1, LLH-1748).
@@ -491,8 +598,8 @@
   /* Die Sperrung der Augenbraue (.08em seit LLH-2044). Vorher stand hier eine eigene .12em,
      „enger als die Augenbraue“ (.14em); seit dem Schriftboden war sie breiter als die Skala, und
      „AKTIONEN“ brach in der Menüspalte um (LLH-2083, `e2e/aktionen-kopf.spec.ts`). */
-  letter-spacing: var(--lfh-typo-augenbraue-sperrung);
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, var(--lfh-typo-augenbraue-sperrung));
+  text-transform: var(--lfh-versal, uppercase);
   border-bottom-color: var(--lfh-linie);
 }
 /* Stehende Kopfzeile (LLH-1788): rc-table legt den Kopf in eine EIGENE Tabelle, deren colgroup
@@ -587,13 +694,13 @@
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-start-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-start-shadow-show .ant-table-container::before {
   box-shadow:
-    inset 2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-links, inset 2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset 10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 .ant-table-wrapper.lfh-katalog .ant-table-cell-fix-end-shadow-show::after,
 .ant-table-wrapper.lfh-katalog .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow:
-    inset -2px 0 0 0 var(--lfh-steuer-rahmen),
+    var(--lfh-schnittkante-rechts, inset -2px 0 0 0 var(--lfh-steuer-rahmen)),
     inset -10px 0 8px -8px var(--lfh-steuer-rahmen);
 }
 
@@ -617,7 +724,8 @@
 
 /* Formzeichen eines Zustands (LLH-1779, Spec `status-darstellung`): als erzeugter Inhalt, damit
    es weder im Text (Kopieren, Vorlesen) noch im zugänglichen Namen steht; `/ ""` ist der leere
-   Alternativtext. `data-form` setzen `Status`, `StatusKnopf` und `StatusBlock`. */
+   Alternativtext. `data-form` setzen `Status`, `StatusKnopf` und `StatusBlock`. Achtung ist im
+   neuen Einsatzrahmen eine Raute (unten): Der stehende Balken wäre dort der einzige. */
 .lfh-form[data-form]::before {
   margin-inline-end: var(--lfh-luft-0);
 }
@@ -625,8 +733,90 @@
   content: '▲' / '';
 }
 .lfh-form[data-form='balken']::before {
-  content: '▮' / '';
+  content: var(--lfh-zeichen-achtung, '▮' / '');
 }
 .lfh-form[data-form='kreis']::before {
   content: '●' / '';
+}
+
+/* ══ Kein Balken, keine Großbuchstaben (Regel: `lebenslinie/AGENTS.md`) ═════
+   Die Schalter zu `theme/randkante.ts`. Der neue Einsatzrahmen setzt `data-lfh-rahmen="neu"` an
+   `<html>`; ohne das Attribut ist keine der Variablen gesetzt, und überall gilt der Rückfallwert,
+   also die bisherige Darstellung. Nur am Bildschirm: Papier bleibt, wie es ist. */
+@media screen {
+  :root[data-lfh-rahmen='neu'] {
+    --lfh-randkante: 0 solid transparent;
+    --lfh-randkante-zitat: 1px solid var(--lfh-linie-stark);
+    --lfh-kartenkante: 1px solid var(--lfh-linie);
+    --lfh-innenkante: 0 0 0 0 transparent;
+    --lfh-kanteneinzug: 0px;
+    --lfh-kantenbreite: 1px;
+    --lfh-strich-breite: 1px;
+    --lfh-strich-farbe: var(--lfh-linie);
+    --lfh-schnittkante-links: inset 1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-schnittkante-rechts: inset -1px 0 0 0 var(--lfh-steuer-rahmen);
+    --lfh-versal: none;
+    --lfh-sperrung: normal;
+    --lfh-zeichen-achtung: '◆' / '';
+    --lfh-statt-alarm: '▲' / '';
+    --lfh-statt-achtung: '◆' / '';
+    --lfh-alarm-grund: var(--lfh-alarm-flaeche);
+    --lfh-wahl-grund: var(--lfh-auswahl-flaeche);
+    --lfh-wahlkante: inset 0 0 0 2px var(--lfh-bedien);
+    --lfh-nur-bisherig: none;
+    --lfh-fuge: 0 solid transparent;
+    --lfh-zellen-grund: transparent;
+  }
+  /* Kein Kasten im Kasten: In einer umrandeten Fläche verliert jede weitere Rahmen und Grund. */
+  :root[data-lfh-rahmen='neu'] [data-lfh='paneel']:not([data-lfh-bisherig] *) > * {
+    --lfh-innen-rahmen: 0 solid transparent;
+    --lfh-innen-grund: transparent;
+  }
+  :root[data-lfh-rahmen='neu'] [data-lfh-polster]:not([data-lfh-bisherig] *) > * {
+    --lfh-zellen-einzug: 0px;
+  }
+  /* Großbild und Druckansicht stehen im neuen Rahmen und sehen aus wie bisher. */
+  :root[data-lfh-rahmen='neu'] [data-lfh-bisherig] {
+    --lfh-randkante: initial;
+    --lfh-randkante-zitat: initial;
+    --lfh-kartenkante: initial;
+    --lfh-innenkante: initial;
+    --lfh-kanteneinzug: initial;
+    --lfh-kantenbreite: initial;
+    --lfh-strich-breite: initial;
+    --lfh-strich-farbe: initial;
+    --lfh-schnittkante-links: initial;
+    --lfh-schnittkante-rechts: initial;
+    --lfh-versal: initial;
+    --lfh-sperrung: initial;
+    --lfh-zeichen-achtung: initial;
+    --lfh-statt-alarm: initial;
+    --lfh-statt-achtung: initial;
+    --lfh-alarm-grund: initial;
+    --lfh-wahl-grund: initial;
+    --lfh-wahlkante: initial;
+    --lfh-nur-bisherig: initial;
+    --lfh-fuge: initial;
+    --lfh-zellen-grund: initial;
+    --lfh-innen-rahmen: initial;
+    --lfh-innen-grund: initial;
+    --lfh-zellen-einzug: initial;
+  }
+}
+/* Das Zeichen, wo vorher nur die Kante stand (`stattKante`). Ohne Schalter entsteht kein Kasten. */
+[data-statt-kante]::before {
+  margin-inline-end: 0.35em;
+  font-weight: 400;
+}
+[data-statt-kante='alarm']::before {
+  content: var(--lfh-statt-alarm, none);
+}
+[data-statt-kante='achtung']::before {
+  content: var(--lfh-statt-achtung, none);
+}
+/* Vor einer großen Zahl kleiner und mittig, sonst zöge es sie aus der Zelle; nie unter 11 px. */
+[data-lfh='kennzahl-wert'][data-statt-kante]::before,
+[data-lfh='frage-zahl'][data-statt-kante]::before {
+  font-size: max(0.6em, 11px);
+  vertical-align: 0.1em;
 }

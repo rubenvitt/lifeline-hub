@@ -31,7 +31,7 @@ export default function BezirkKennzahlen({ bezirk }: { bezirk: Evakuierungsbezir
 
   return (
     <div data-lfh="bezirk-kennzahlen" style={{ marginBottom: token.marginLG }}>
-      <Kennzahlenband beschriftung="Bezirk in Zahlen" notizZeilen={1}>
+      <Kennzahlenband alsInhalt beschriftung="Bezirk in Zahlen" notizZeilen={1}>
         <Kennzahl
           titel="Evakuiert"
           groesse="klein"

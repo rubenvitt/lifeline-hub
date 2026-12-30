@@ -54,8 +54,8 @@ interface Props {
 /** Frist der Volltext-Entprellung. */
 const ENTPRELLUNG_MS = 300;
 
-export default function EtbFilterleiste({ onChange, startWerte, vorn, mitte }: Props) {
-  const { token } = theme.useToken();
+/** Der Volltext mit Entprellung. Allein nur am Handy, wo er neben der Taste „Filter“ steht. */
+export function EtbVolltext({ onChange, startWerte }: Pick<Props, 'onChange' | 'startWerte'>) {
   const [werte, setWerte] = useState<LeistenFilter>({ q: startWerte?.q });
   const frist = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -80,6 +80,26 @@ export default function EtbFilterleiste({ onChange, startWerte, vorn, mitte }: P
     frist.current = setTimeout(() => onChange(neu), ENTPRELLUNG_MS);
   }
 
+  // Breite über die Hülle (Mindestbreite Feldstufe `kurz`); das Raster streckt die Suche.
+  return (
+    <div
+      className={FELD_KLASSE}
+      style={{ display: 'grid', flex: '1 1 140px', minWidth: 'var(--lfh-feld-kurz)' }}
+    >
+      <Input.Search
+        placeholder="Volltextsuche"
+        aria-label="Volltextsuche"
+        allowClear
+        maxLength={ETB_SUCHE_MAX}
+        defaultValue={startWerte?.q}
+        onChange={(e) => aktualisiere({ q: e.target.value })}
+      />
+    </div>
+  );
+}
+
+export default function EtbFilterleiste({ onChange, startWerte, vorn, mitte }: Props) {
+  const { token } = theme.useToken();
   const gruppe = { display: 'flex', alignItems: 'center', gap: token.marginXS, minWidth: 0 };
   return (
     <div
@@ -106,20 +126,7 @@ export default function EtbFilterleiste({ onChange, startWerte, vorn, mitte }: P
           mehr (LLH-2037, `e2e/rahmen-stehen-bleiben.spec.ts`). Mit Platz wächst die Suche. */}
       <div data-lfh="etb-filter-weitere" style={{ ...gruppe, flexWrap: 'wrap', flex: '1 1 360px' }}>
         {mitte}
-        {/* Breite über die Hülle (Mindestbreite Feldstufe `kurz`); das Raster streckt die Suche. */}
-        <div
-          className={FELD_KLASSE}
-          style={{ display: 'grid', flex: '1 1 140px', minWidth: 'var(--lfh-feld-kurz)' }}
-        >
-          <Input.Search
-            placeholder="Volltextsuche"
-            aria-label="Volltextsuche"
-            allowClear
-            maxLength={ETB_SUCHE_MAX}
-            defaultValue={startWerte?.q}
-            onChange={(e) => aktualisiere({ q: e.target.value })}
-          />
-        </div>
+        <EtbVolltext onChange={onChange} startWerte={startWerte} />
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Marke } from '../components/instrument';
+import { versalStil } from '../theme/randkante';
+import { useRuhigeGestalt } from './neuerRahmen';
 
 /**
  * Marke „gespielt“ samt Rolle (LLH-2718): Das hat in einer Übung eine von der App gespielte
@@ -13,14 +15,15 @@ export default function GespieltMarke({
   rolle: string | null | undefined;
   style?: CSSProperties;
 }) {
+  const isRuhig = useRuhigeGestalt();
   if (!rolle) return null;
   return (
     <Marke
       data-lfh="gespielt"
       title={`Von der App gespielt: ${rolle}`}
-      style={{ textTransform: 'uppercase', letterSpacing: '0.06em', ...style }}
+      style={{ ...versalStil('0.06em'), ...style }}
     >
-      {`gespielt · ${rolle}`}
+      {`gespielt${isRuhig ? ': ' : ' · '}${rolle}`}
     </Marke>
   );
 }

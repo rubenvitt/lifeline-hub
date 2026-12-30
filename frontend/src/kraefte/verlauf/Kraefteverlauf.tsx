@@ -36,6 +36,7 @@ import {
   monoStil,
   useRollen,
   type PaneelDatenzustand,
+  useTrenner,
 } from '../../components/instrument';
 import { type Zeitfenster } from '../../components/instrument/diagramm';
 import { freigabeVon } from '../../einsatz/modulRegistry';
@@ -194,7 +195,12 @@ function VerlaufKennzahlen({
   const imEinsatz = einheitenAn(verlauf.zeilen, ende);
   const ohnePersonal = personalZustand === 'gesperrt' ? `Personal ${ZUSTAND_GRUND.gesperrt}` : null;
   return (
-    <Kennzahlenband beschriftung="Kräfteverlauf in Zahlen" notizZeilen={1} notizZeilenSchmal={2}>
+    <Kennzahlenband
+      alsInhalt
+      beschriftung="Kräfteverlauf in Zahlen"
+      notizZeilen={1}
+      notizZeilenSchmal={2}
+    >
       <Kennzahl
         titel="Stärke jetzt"
         wert={stand ? String(stand.imEinsatz) : '—'}
@@ -231,6 +237,7 @@ function EreignisListe({
   onEinheit?: (einheitId: number) => void;
 }) {
   const { rollen } = useRollen();
+  const trenner = useTrenner();
   const { konventionen } = useAnzeigeKonventionen();
   const farben = { kante: rollen.linieStark, wort: rollen.gedaempft };
   return (
@@ -251,7 +258,9 @@ function EreignisListe({
             farben={farben}
             typwort={ART_WORT[e.art]}
             meta={
-              zahlen.length ? <span style={monoStil('mono')}>{zahlen.join(' · ')}</span> : undefined
+              zahlen.length ? (
+                <span style={monoStil('mono')}>{zahlen.join(trenner)}</span>
+              ) : undefined
             }
           >
             {onEinheit && !e.aufgeloest ? (

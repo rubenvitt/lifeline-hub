@@ -42,6 +42,9 @@ import {
   type SchaedenSicht,
 } from './schaeden/schadenHelfer';
 import SchadenErfassenModal from './schaeden/SchadenErfassenModal';
+import { useFilterUeberNeuaufbau } from '../components/useFilterUeberNeuaufbau';
+import { buildVorgabeWahl, type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import Datensicht, {
   spaltenFuer,
   type DatensichtSortierung,
@@ -291,6 +294,8 @@ export default function SchaedenPage() {
    * Gedächtnis mit, denn sie stehen in der Adresse und wirken am Server auf jede Statusmenge.
    */
   const wechsleSicht = useCallback((s: SchaedenSicht) => setSicht(s), [setSicht]);
+  const isHandy = useHandyRahmen() !== null;
+  const filterHalt = useFilterUeberNeuaufbau(sicht);
 
   const [erfassenOffen, setErfassenOffen] = useState(false);
 
@@ -416,6 +421,34 @@ export default function SchaedenPage() {
     />
   );
 
+  // Statusfilter als Segmentleiste: eine Wahl, die die Liste darunter filtert — `radiogroup`, kein
+  // Reiterfeld je Segment.
+  const statusWahl = (
+    <Segmentleiste
+      beschriftung="Schäden nach Status filtern"
+      wert={sicht}
+      onWechsel={(neu) => {
+        if (neu !== sicht) filterHalt.markFokus('wahl');
+        wechsleSicht(neu);
+      }}
+      optionen={SCHAEDEN_SICHTEN.map((s) => ({ wert: s.key, label: s.label }))}
+      style={{ marginBottom: isHandy ? undefined : token.margin }}
+    />
+  );
+  const gesetzt: GesetzteWahl[] =
+    sicht === 'offen'
+      ? buildVorgabeWahl('Status: Offen', bestand?.offen ?? 0, bestand?.gesamt ?? 0)
+      : [
+          {
+            text: `Status: ${SCHAEDEN_SICHTEN.find((s) => s.key === sicht)?.label}`,
+            onAufheben: () => {
+              filterHalt.markFokus('knopf');
+              wechsleSicht('offen');
+            },
+            isEinschraenkung: sicht !== 'alle',
+          },
+        ];
+
   return (
     <EinsatzSeite
       dataUpdatedAt={schaedenQuery.dataUpdatedAt}
@@ -436,7 +469,7 @@ export default function SchaedenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfSchreiben && (
           <Button type="primary" onClick={() => setErfassenOffen(true)}>
             Schaden erfassen
@@ -474,15 +507,8 @@ export default function SchaedenPage() {
         )
       }
     >
-      {/* Statusfilter als Segmentleiste: eine Wahl, die die Liste darunter filtert —
-          `radiogroup`, kein Reiterfeld je Segment. */}
-      <Segmentleiste
-        beschriftung="Schäden nach Status filtern"
-        wert={sicht}
-        onWechsel={wechsleSicht}
-        optionen={SCHAEDEN_SICHTEN.map((s) => ({ wert: s.key, label: s.label }))}
-        style={{ marginBottom: token.margin }}
-      />
+      {/* Am Handy steht sie hinter „Filter“ der Liste, ohne Liste weiter hier. */}
+      {(!isHandy || listeGescheitert) && statusWahl}
 
       <BeantragtListe
         titel="Nicht gesendet"
@@ -540,6 +566,11 @@ export default function SchaedenPage() {
             anfang={anfang}
             suche={{ platzhalter: 'S-Nr., Ort, Beschreibung' }}
             mehrzahl="Schäden"
+            {...(isHandy && {
+              ...filterHalt.datensicht,
+              wahlen: <div ref={filterHalt.wahlRef}>{statusWahl}</div>,
+              gesetzt,
+            })}
             gedaechtnis={gedaechtnis}
             // Vorgabe wie die Serverordnung: der jüngste Schaden oben. Ein Sortierklick lädt neu.
             sortierung={sortierung}

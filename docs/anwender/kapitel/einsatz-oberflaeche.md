@@ -491,10 +491,18 @@ bisherigen Oberfläche. Der Wert gehört dieser Instanz: An gekoppelte Instanzen
 verteilt, und das Zugangsprotokoll führt ihn nicht.
 
 Neu sind der Rahmen und die Seite „Kräfte“ mit der Akte jeder Einheit (Kapitel
-[Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md)). Alle anderen Seiten stehen
-unverändert im neuen Rahmen. Beide Oberflächen zeigen und ändern dieselben Daten; wer die neue
-nutzt, arbeitet mit allen anderen zusammen.
+[Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md)). Alle anderen Seiten stehen mit
+demselben Inhalt im neuen Rahmen, nur ruhiger gestaltet. Beide Oberflächen zeigen und ändern
+dieselben Daten; wer die neue nutzt, arbeitet mit allen anderen zusammen.
 
+- **Am Handy** beginnt die Liste weiter oben: Der Name der Seite steht nur in der Zeile unter dem
+  Kopf, Zahlen stehen in einer Zeile, die sich zur Seite schieben lässt, und die meisten Tabellen sind
+  Listen. Tabellen bleiben etwa der Funkplan und das Zugangsprotokoll. Die wichtigste Taste der Seite,
+  etwa „Meldung erfassen“, steht unten beim Daumen; ohne das Recht dazu steht sie gesperrt oben. Im
+  Überblick steht unten „Als Nächstes“ und „Eintrag“ oben. Filter und Sortierung liegen hinter
+  „Filter“ neben der Suche. „Filter (2)“ heißt, dass zwei Filter die Liste einschränken; jeder steht
+  darunter als Text und lässt sich dort aufheben. „Status: Offen (1 von 2)“ heißt, dass die Liste von
+  sich aus nur die offenen zeigt; die übrigen stehen unter „Filter“ bei „Alle“.
 - **Wechsel:** Welche Oberfläche gilt, entscheidet sich beim Laden der Seite. Ändert jemand den
   Schalter oder die Einsatzart, bleibt eine offene Seite, wie sie ist, bis sie neu geladen wird; so
   geht kein angefangener Text verloren.

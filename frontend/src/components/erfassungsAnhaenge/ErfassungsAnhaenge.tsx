@@ -31,6 +31,8 @@ import {
   zuflussText,
   type AnhangZufluss,
 } from './anhangZufluss';
+import KantenWort from '../KantenWort';
+import { randkante } from '../../theme/randkante';
 
 /** Was die Liste von einem Anhang braucht — Schnittmenge der DTOs von Schaden, Tier,
  *  UHS und Person. */
@@ -221,7 +223,7 @@ export default function ErfassungsAnhaenge({
       data-lfh={zeilenKennung}
       data-anhang-id={a.id}
       data-fehler={a.id === fehlerId ? '' : undefined}
-      style={a.id === fehlerId ? { borderInlineStart: `3px solid ${rollen.alarm}` } : undefined}
+      style={a.id === fehlerId ? { borderInlineStart: randkante(rollen.alarm) } : undefined}
     >
       <PaneelZeile>
         <Space
@@ -244,6 +246,12 @@ export default function ErfassungsAnhaenge({
             zusatz={
               <>
                 {a.abgelegt_von_name ?? 'unbekannt'} · <ZeitAnzeige wert={a.abgelegt_at} />
+                {a.id === fehlerId && (
+                  <>
+                    {' '}
+                    <KantenWort>nicht entfernt</KantenWort>
+                  </>
+                )}
               </>
             }
             zugaenglicherName={`${a.dateiname}, ${formatGroesse(a.groesse)}, Datei von ${bezug} herunterladen`}

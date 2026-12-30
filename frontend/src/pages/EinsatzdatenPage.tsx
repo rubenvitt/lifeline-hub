@@ -15,6 +15,8 @@ import {
   schriftStil,
   useRollen,
   Kennung,
+  Wortlaut,
+  useTrenner,
 } from '../components/instrument';
 import { SeitenFehler } from '../components/SeitenZustand';
 import KoordinatenAnzeige from '../anzeige/KoordinatenAnzeige';
@@ -1481,11 +1483,12 @@ function FahrzeugeAngabe({
  */
 export function einsatzKennungen(
   einsatz: Pick<EinsatzAnzeige, 'einsatznummer_intern' | 'leitstellen_nr'>,
+  trenner = ' · ',
 ): string | null {
   const teile = [einsatz.einsatznummer_intern, einsatz.leitstellen_nr]
     .map((k) => k?.trim())
     .filter((k): k is string => !!k);
-  return teile.length > 0 ? teile.join(' · ') : null;
+  return teile.length > 0 ? teile.join(trenner) : null;
 }
 
 export default function EinsatzdatenPage() {
@@ -1540,6 +1543,7 @@ export default function EinsatzdatenPage() {
   // des Patches gehen mit ihrem Wert beim Öffnen als `erwartet` mit.
   const konflikt = useFeldKonflikt();
   const konv = useAnzeigeKonventionen();
+  const trenner = useTrenner();
   const feldSpeichern: FeldSpeichern = (etikett, patch, alt) =>
     konflikt({
       etikett,
@@ -1589,7 +1593,7 @@ export default function EinsatzdatenPage() {
 
   const stichwortOptionen = (vorschlaegeQuery.data ?? []).map((v) => ({ value: v.text }));
   const stellenOptionen = externeStellenOptions(stellenQuery.data ?? []);
-  const kennungen = einsatzKennungen(einsatz);
+  const kennungen = einsatzKennungen(einsatz, trenner);
 
   // Nebenwege im Kopf (LFH-963, LFH-1170): nichts davon muss am Handy ohne Menü sichtbar sein.
   // Der Einsatzbericht auch für Beobachter (die Rechte prüft der Bericht je Quelle), der Sprung zum
@@ -1629,7 +1633,13 @@ export default function EinsatzdatenPage() {
       breite="voll"
       // Die Seite nennt sich (LFH-954): der Einsatzname steht im Pfad, der Status im Seitenkopf.
       titel={modulName('einsatzdaten')}
-      meta={kennungen ? <span data-lfh="einsatz-kennungen">{kennungen}</span> : undefined}
+      meta={
+        kennungen ? (
+          <span data-lfh="einsatz-kennungen">
+            <Wortlaut>{kennungen}</Wortlaut>
+          </span>
+        ) : undefined
+      }
       breadcrumb={
         <Breadcrumb
           items={[

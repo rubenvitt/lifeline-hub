@@ -75,7 +75,7 @@ export default function ErgebnisAnzeige({
 
   return (
     <Stapel abstand="lg">
-      <Kennzahlenband beschriftung="Ergebnis in Zahlen" spalten={4}>
+      <Kennzahlenband alsInhalt beschriftung="Ergebnis in Zahlen" spalten={4}>
         <Kennzahl
           titel={e.weg === 'personen' ? 'Personen' : 'Plätze'}
           wert={menge(e.personen)}

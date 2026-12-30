@@ -19,6 +19,7 @@ import {
   resetStand,
   stand,
   stop,
+  verliertAntwort,
 } from './akteUmgebung';
 import { person } from './kraefteFixture';
 
@@ -459,6 +460,17 @@ describe('Zuordnen', () => {
     await steht('Meier', 'ohne Fahrzeug');
     expect(stand.gesendet.filter(([was]) => was === 'POST personnel')).toHaveLength(1);
     expect(within(a).queryByRole('alert')).toBeNull();
+  });
+
+  it('behauptet ohne Antwort nicht, dass niemand zugeordnet ist (LLH-2740)', async () => {
+    renderSeite();
+    const a = await akte();
+    const tu = ordneZu(/als Person anlegen$/, 'Meier', 'ohne Fahrzeug');
+    verliertAntwort('personnel/92/placement', 'put');
+    await tu(a);
+    const grund = await within(a).findByRole('alert');
+    expect(grund).toHaveTextContent(/^Meier: Keine Antwort — /);
+    expect(grund).not.toHaveTextContent('nicht zugeordnet');
   });
 
   it('geht auch, wenn der Bestand nicht zu lesen ist', async () => {

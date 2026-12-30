@@ -6,6 +6,7 @@ import { GROSS_BEZUG, grossMass } from '../grossbild/grossMass';
 import type { AlarmEintrag, AlarmZeilenInhalt } from '../../lage/alarmZeile';
 import { useRollen } from './rollenwerte';
 import { statusFlaeche } from './statusFlaeche';
+import { randkante, stattKante } from '../../theme/randkante';
 
 /**
  * AlarmZeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`, design.md D3; Regel
@@ -196,7 +197,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
       padding: `0 ${css(mass.innen)}`,
       background: f.grund,
       color: f.text,
-      borderLeft: `${css(mass.kante)} solid ${f.kante}`,
+      borderLeft: randkante(f.kante, css(mass.kante)),
       // Auch in der Liste hinter „+n“ (Portal am body, erbt nichts): mindestens 16 px.
       fontSize,
       fontWeight: 600,
@@ -209,7 +210,12 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
     const pfad = mitLink ? ziel?.(e) : undefined;
     if (gemessen) {
       return (
-        <span key={e.art} data-mess="eintrag" style={{ ...eintragStil(e), flex: '0 0 auto' }}>
+        <span
+          key={e.art}
+          data-mess="eintrag"
+          {...stattKante(e.rolle)}
+          style={{ ...eintragStil(e), flex: '0 0 auto' }}
+        >
           {e.text}
         </span>
       );
@@ -226,11 +232,17 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
       </span>
     );
     return pfad ? (
-      <Link key={e.art} to={pfad} style={eintragStil(e)} aria-label={e.voll}>
+      <Link
+        key={e.art}
+        to={pfad}
+        {...stattKante(e.rolle)}
+        style={eintragStil(e)}
+        aria-label={e.voll}
+      >
         {inhalt}
       </Link>
     ) : (
-      <span key={e.art} style={eintragStil(e)}>
+      <span key={e.art} {...stattKante(e.rolle)} style={eintragStil(e)}>
         {inhalt}
       </span>
     );

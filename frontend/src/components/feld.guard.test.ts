@@ -147,7 +147,6 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   },
   'chat/KanalListe.tsx': { anzahl: 1, grund: 'visuell verborgene Vorleserfläche (Clip)' },
   'etb/EtbSpaltenzeile.tsx': { anzahl: 1, grund: 'visuell verborgene Vorleserfläche (Clip)' },
-  'etb/EtbEintragVorschau.tsx': { anzahl: 1, grund: '2-px-Typkante der Vorschau' },
   'etb/EtbFeldzeile.tsx': {
     anzahl: 3,
     grund: '6-px-Typpunkt in Menü und Typ-Knopf, 32-px-Spalte des Feldworts am Handschirm',

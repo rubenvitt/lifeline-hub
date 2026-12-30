@@ -373,7 +373,8 @@ function Darstellung({
         mask={{ closable: !geaendert }}
         onClose={onAbbrechen}
         destroyOnHidden
-        styles={{ body: { paddingBlock: token.paddingSM } }}
+        // Sonst stünden Kopf und Schließen bei viel Inhalt über dem oberen Rand.
+        styles={{ section: { maxHeight: '100dvh' }, body: { paddingBlock: token.paddingSM } }}
       >
         {children}
       </Drawer>

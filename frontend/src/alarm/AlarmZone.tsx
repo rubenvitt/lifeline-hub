@@ -6,6 +6,7 @@ import { useViewport } from '../components/useViewport';
 import { IconChevronHoch, IconChevronRunter, IconKreuz } from '../icons';
 import { schrift, type Farbrollen } from '../theme/tokens';
 import { useAlarmZone, zoneAufklappen, type ZonenEintrag } from './alarmZoneSpeicher';
+import { innenkante } from '../theme/randkante';
 
 /**
  * Alarmzone (LLH-1735, Spec `benachrichtigungen`, „Alarmzone verdeckt nichts“, design.md D1–D3 in
@@ -93,7 +94,7 @@ export default function AlarmZone({ nurAbMd = false }: { nurAbMd?: boolean }) {
         background: ton.flaeche,
         borderBlockEnd: `1px solid ${rollen.linieStark}`,
         // Die Kante trägt die Stufe; das Wort steht dazu (WCAG 1.4.1).
-        boxShadow: `inset 4px 0 0 ${ton.kante}`,
+        boxShadow: innenkante(ton.kante, 4),
         color: rollen.text,
         lineHeight: token.lineHeight,
       }}

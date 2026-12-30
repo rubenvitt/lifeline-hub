@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import type { CSSProperties } from 'react';
 import type { Person } from '../api/types';
 import {
@@ -94,6 +95,7 @@ export default function BetroffenenSeitenleiste({
   onNurLuecken,
 }: Props) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   // Abgeschlossene zählen im Sichtungsbild nicht, im Verbleib schon (LLH-1332).
   const bild = sichtungsbild(ohneAbgeschlossene(alle));
   const verbleib = verbleibZaehlung(alle, uhsName);
@@ -126,11 +128,18 @@ export default function BetroffenenSeitenleiste({
           }}
         >
           <Stapel richtung="zeile" ausrichten="baseline" abstand="sm">
-            <span data-lfh="summe" style={{ ...monoStil('datenwertGross'), lineHeight: 1 }}>
+            <span
+              data-lfh="summe"
+              style={
+                isRuhig
+                  ? { ...schriftStil('seitentitel'), fontVariantNumeric: 'tabular-nums' }
+                  : { ...monoStil('datenwertGross'), lineHeight: 1 }
+              }
+            >
               {bild.gesamt}
             </span>
             {/* „gesamt“, nicht „erfasst“: „erfasst“ ist ein Personenstatus (LFH-963). */}
-            <Textstufe stufe="textKlein" ton="schwach">
+            <Textstufe stufe={isRuhig ? 'text' : 'textKlein'} ton={isRuhig ? undefined : 'schwach'}>
               gesamt
             </Textstufe>
           </Stapel>

@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { IconChevronRechts, IconKreuz, IconLupe, IconPfeilLinks } from '../icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
@@ -31,6 +32,7 @@ import { Vorschau } from './Vorschau';
 import Fundstellen from '../components/Fundstellen';
 import { palettenZeilenStil, schliessKnopfMass, vorschauZielStil } from './zeilenStil';
 import { UebungsMarke } from '../components/instrument';
+import { innenkante, wahlGrund } from '../theme/randkante';
 
 /**
  * Frist der Meldung nach außen, Wert und Bauform wie in `etb/EtbFilterleiste.tsx`; ein zweiter
@@ -499,9 +501,10 @@ export function CommandPalette({
         }
         style={{
           ...palettenZeilenStil(token),
-          // Aktive Zeile: Fläche `flaeche3` plus 2-px-Marke in `bedien` links (wie das Modulpanel).
-          background: istAktiv ? farben.flaeche3 : 'transparent',
-          boxShadow: istAktiv ? `inset 2px 0 0 ${farben.bedien}` : undefined,
+          // Aktive Zeile: Fläche `flaeche3` plus 2-px-Marke in `bedien` links (wie das Modulpanel); im
+          // neuen Einsatzrahmen die Auswahlfläche allein.
+          background: istAktiv ? wahlGrund(farben.flaeche3) : 'transparent',
+          boxShadow: istAktiv ? innenkante(farben.bedien, 2) : undefined,
           color: farben.text,
         }}
       >
@@ -562,7 +565,7 @@ export function CommandPalette({
               whiteSpace: 'nowrap',
             }}
           >
-            {b.kontext}
+            <Kette>{b.kontext}</Kette>
           </span>
         )}
         {/* Bei grobem Zeiger keine Tastenmarke an der Zeile (LFH-982); ohne Pfeiltasten gibt es
@@ -774,7 +777,7 @@ export function CommandPalette({
                     color: farben.schwach,
                   }}
                 >
-                  {vorschau.kontext}
+                  <Kette>{vorschau.kontext}</Kette>
                 </span>
               )}
             </div>

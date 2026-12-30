@@ -9,6 +9,7 @@ import {
   type RasterBlock,
   type RasterZeile,
 } from './raster';
+import { kantenbreite } from '../../theme/randkante';
 
 /**
  * Der Schichtplan auf dem Handy (LLH-1554): statt des Rasters eine Liste je Posten mit „jetzt“
@@ -96,7 +97,7 @@ export default function SchichtplanListe({
                 // Ohne Kurzform: `border` neben `borderLeftWidth` warnt React beim Wechsel der Farbe.
                 borderStyle: 'solid',
                 borderColor: ton.kante,
-                borderWidth: '1px 1px 1px 3px',
+                borderWidth: `1px 1px 1px ${kantenbreite(3)}`,
                 background: ton.grund,
                 color: ton.text,
                 textAlign: 'left',

@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { server } from '../../../test/server';
+import { HandyRahmen } from '../../../test/HandyRahmen';
 import { renderMitProviders } from '../../../test/utils';
 import { einsatzFixture } from '../../../test/fixtures';
 import type { EinsatzAnzeige, UebungAuswertung } from '../../../api/types';
@@ -112,7 +114,11 @@ function auswertung(overrides: Partial<UebungAuswertung> = {}): UebungAuswertung
   };
 }
 
-function setup(einsatz: EinsatzAnzeige, daten: UebungAuswertung = auswertung()) {
+function setup(
+  einsatz: EinsatzAnzeige,
+  daten: UebungAuswertung = auswertung(),
+  Rahmen: (props: { children: ReactNode }) => ReactNode = ({ children }) => children,
+) {
   const gesendet: { pfad: string; body: unknown }[] = [];
   server.use(
     http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
@@ -135,9 +141,11 @@ function setup(einsatz: EinsatzAnzeige, daten: UebungAuswertung = auswertung()) 
     }),
   );
   renderMitProviders(
-    <Routes>
-      <Route path="/einsaetze/:id/einsatzdaten/regie/auswertung" element={<AuswertungPage />} />
-    </Routes>,
+    <Rahmen>
+      <Routes>
+        <Route path="/einsaetze/:id/einsatzdaten/regie/auswertung" element={<AuswertungPage />} />
+      </Routes>
+    </Rahmen>,
     { route: '/einsaetze/7/einsatzdaten/regie/auswertung' },
   );
   return gesendet;
@@ -157,6 +165,16 @@ describe('AuswertungPage (LLH-2724)', () => {
     expect(screen.getByText('Zwei Verletzte')).toBeInTheDocument();
   });
 
+  it('am Handy im neuen Rahmen: Karten statt Tabellen, ohne Mittelpunkt', async () => {
+    setup(uebung(), auswertung(), HandyRahmen);
+    const karten = await screen.findAllByRole('article');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(karten).toHaveLength(3);
+    expect(within(karten[2]!).getByText('Zwei Verletzte')).toBeInTheDocument();
+    expect(screen.getByText('Median bis gesichtet')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('·');
+  });
+
   it('hängt „Erfasst“ um: nicht erfasst', async () => {
     const gesendet = setup(uebung());
     const feld = await screen.findByRole('combobox', { name: 'Erfasst zu Einlage 04' });
@@ -170,6 +188,12 @@ describe('AuswertungPage (LLH-2724)', () => {
         },
       ]),
     );
+  });
+
+  it('am Handy im neuen Rahmen misst „von Hand setzen“ die Trefffläche der Dichte (nj8658vv)', async () => {
+    setup(uebung(), auswertung(), HandyRahmen);
+    const taste = await screen.findByRole('button', { name: 'Nachforderung von Hand setzen' });
+    expect(parseFloat(taste.style.minHeight)).toBeGreaterThanOrEqual(32);
   });
 
   it('setzt eine Reaktion von Hand mit Notiz', async () => {

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useTrenner } from './kette';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
@@ -71,9 +72,12 @@ interface AufgliederungProps {
 
 export function Aufgliederung({ segmente, titel, hoehe = 5, legende, style }: AufgliederungProps) {
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const sichtbar = sichtbareSegmente(segmente);
   const legendenInhalt =
-    legende === false ? null : (legende ?? segmente.map((s) => `${s.label} ${s.wert}`).join(' · '));
+    legende === false
+      ? null
+      : (legende ?? segmente.map((s) => `${s.label} ${s.wert}`).join(trenner));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS, ...style }}>
       <div

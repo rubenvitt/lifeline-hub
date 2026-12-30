@@ -20,6 +20,7 @@ import { huelleHintergrund, huellePush } from '../huelle/faehigkeiten';
 import { androidAkkuEinstellungen } from '../alarm/androidPush';
 import type { PushHub, PushZustand } from '../alarm/webPush';
 import { useAuthOptional } from '../auth/AuthContext';
+import { randkante, stattKante } from '../theme/randkante';
 
 const ALARM_ARTEN = ALLE_ARTEN.filter((a) => BENACHRICHTIGUNG_ARTEN[a].stufe === 'alarm');
 const HINWEIS_ARTEN = ALLE_ARTEN.filter(
@@ -60,7 +61,7 @@ function NameMitFehler({ name, fehler }: { name: string; fehler: boolean }) {
       <span>{name}</span>
       {fehler && (
         <Textstufe stufe="textKlein" ton="alarm">
-          nicht gespeichert
+          <span {...stattKante('alarm')}>nicht gespeichert</span>
         </Textstufe>
       )}
     </Stapel>
@@ -91,9 +92,7 @@ function SchalterZeile({
 }) {
   const { token } = theme.useToken();
   return (
-    <PaneelZeile
-      style={fehler ? { borderInlineStart: `3px solid ${token.colorError}` } : undefined}
-    >
+    <PaneelZeile style={fehler ? { borderInlineStart: randkante(token.colorError) } : undefined}>
       <div style={zeile} data-fehler={fehler ? 'true' : undefined}>
         <label htmlFor={feldId} style={{ cursor: 'pointer', minWidth: 0 }}>
           <NameMitFehler name={name} fehler={fehler} />
@@ -375,9 +374,7 @@ export default function BenachrichtigungenPage() {
               return (
                 <PaneelZeile
                   key={art}
-                  style={
-                    fehler ? { borderInlineStart: `3px solid ${token.colorError}` } : undefined
-                  }
+                  style={fehler ? { borderInlineStart: randkante(token.colorError) } : undefined}
                 >
                   <div style={zeile} data-art={art} data-fehler={fehler ? 'true' : undefined}>
                     <label htmlFor={feldId} style={{ cursor: 'pointer', minWidth: 0 }}>

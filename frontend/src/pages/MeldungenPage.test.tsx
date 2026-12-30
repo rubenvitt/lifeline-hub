@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Fragment } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -7,6 +8,7 @@ import { App as AntApp } from 'antd';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router';
 import MeldungenPage from './MeldungenPage';
 import { AuthProvider } from '../auth/AuthContext';
+import { HandyRahmen } from '../test/HandyRahmen';
 import type { Meldung } from '../api/types';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeEinheiten } from '../api/einheiten';
@@ -206,7 +208,9 @@ function ZuEinsatz({ id }: { id: number }) {
 function renderPage(
   route = '/einsaetze/1/meldungen',
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  isHandyRahmen = false,
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   server.use(meHandler(benutzerFixture({ anzeigename: 'Leitung' })));
   return render(
     <QueryClientProvider client={client}>
@@ -217,7 +221,14 @@ function renderPage(
             <ZuEinsatz id={1} />
             <ZuEinsatz id={2} />
             <Routes>
-              <Route path="/einsaetze/:id/meldungen" element={<MeldungenPage />} />
+              <Route
+                path="/einsaetze/:id/meldungen"
+                element={
+                  <Rahmen>
+                    <MeldungenPage />
+                  </Rahmen>
+                }
+              />
             </Routes>
           </MemoryRouter>
         </AuthProvider>
@@ -2559,5 +2570,59 @@ describe('MeldungenPage · Startfläche (LLH-2640)', () => {
     renderPage();
     await screen.findByText('Florian Nord 1');
     expect(screen.queryByRole('button', { name: 'Erste Meldung erfassen' })).toBeNull();
+  });
+});
+
+describe('MeldungenPage am Handy im neuen Rahmen', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    setzeOnline(true);
+    await queueLeerenFuerTests();
+    listeMeldungen.mockResolvedValue([meldung()]);
+  });
+
+  const amHandy = (route?: string) => renderPage(route, undefined, true);
+  const FILTER = /^Filter( \(\d+\))?$/;
+
+  it('stellt Ansicht und Richtung hinter eine Taste „Filter“', async () => {
+    amHandy();
+    await screen.findByText('Florian Nord 1');
+    expect(screen.getAllByRole('button', { name: /^Filter/ })).toHaveLength(1);
+    expect(screen.queryByRole('radiogroup', { name: 'Ansicht' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: FILTER }));
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Richtung' })).toBeInTheDocument();
+  });
+
+  it('trägt „Filter“ in der Kopfzeile, zugeklappt ohne leere Leiste über der Liste', async () => {
+    amHandy();
+    await screen.findByText('Florian Nord 1');
+    const taste = screen.getByRole('button', { name: FILTER });
+    expect(taste.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Meldungen filtern' })).toBeNull();
+    await userEvent.click(taste);
+    expect(screen.getByRole('group', { name: 'Meldungen filtern' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /^Abgeschlossen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ansicht: Abgeschlossen aufheben' }));
+    expect(screen.getByRole('button', { name: FILTER })).toHaveFocus();
+  });
+
+  it('nennt die Eingrenzung einmal, als Text des Bausteins, und hebt sie einzeln auf', async () => {
+    amHandy('/einsaetze/1/meldungen?nur=unbearbeitet&richtung=extern');
+    const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+    expect(screen.getByRole('button', { name: FILTER })).toHaveAccessibleName('Filter (2)');
+    expect(gesetzt).toHaveTextContent('Nur unbearbeitet');
+    expect(gesetzt).toHaveTextContent('Richtung: Extern');
+    expect(document.querySelector('[data-lfh="filterhinweis"]')).toBeNull();
+    await userEvent.click(within(gesetzt).getByRole('button', { name: /^Nur .* aufheben$/ }));
+    expect(screen.getByTestId('loc-search')).toHaveTextContent(/^\?richtung=extern$/);
+  });
+
+  it('nennt die Ansicht „Abgeschlossen“ und führt von dort zurück', async () => {
+    amHandy('/einsaetze/1/meldungen?sicht=abgeschlossen');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Ansicht: Abgeschlossen aufheben' }),
+    );
+    expect(screen.getByTestId('loc-search')).toBeEmptyDOMElement();
   });
 });

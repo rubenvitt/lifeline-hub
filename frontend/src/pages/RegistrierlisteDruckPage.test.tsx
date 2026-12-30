@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Fragment, type ComponentType, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { BreiterRahmen } from '../test/HandyRahmen';
 import { Route, Routes } from 'react-router';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
@@ -70,13 +72,17 @@ function renderPage(
   antwort: (mit: boolean) => Response = (mit) =>
     HttpResponse.json(mit ? mitUnvertraeglichkeit(LISTE) : LISTE),
   route = '/einsaetze/5/betreuung/8/registrierliste/druck',
+  {
+    bezeichnung = 'Turnhalle Ost',
+    Rahmen = Fragment as ComponentType<{ children: ReactNode }>,
+  } = {},
 ) {
   const abrufe: string[] = [];
   let liste = 0;
   server.use(
     http.get('/api/incidents/5', () => HttpResponse.json(EINSATZ)),
     http.get('/api/incidents/5/care', () =>
-      HttpResponse.json({ stellen: [{ id: 8, bezeichnung: 'Turnhalle Ost' }] }),
+      HttpResponse.json({ stellen: [{ id: 8, bezeichnung }] }),
     ),
     http.get('/api/incidents/5/care/positions/8/registrations', () => {
       liste += 1;
@@ -89,14 +95,16 @@ function renderPage(
     }),
   );
   renderMitProviders(
-    <Routes>
-      <Route
-        path="/einsaetze/:id/betreuung/:stelleId/registrierliste/druck"
-        element={<RegistrierlisteDruckPage />}
-      />
-      <Route path="/einsaetze/:id/betreuung/:stelleId" element={<div>Stelle</div>} />
-      <Route path="/einsaetze/:id/betreuung" element={<div>Betreuungsübersicht</div>} />
-    </Routes>,
+    <Rahmen>
+      <Routes>
+        <Route
+          path="/einsaetze/:id/betreuung/:stelleId/registrierliste/druck"
+          element={<RegistrierlisteDruckPage />}
+        />
+        <Route path="/einsaetze/:id/betreuung/:stelleId" element={<div>Stelle</div>} />
+        <Route path="/einsaetze/:id/betreuung" element={<div>Betreuungsübersicht</div>} />
+      </Routes>
+    </Rahmen>,
     { route },
   );
   return { abrufe, liste: () => liste };
@@ -128,6 +136,12 @@ describe('RegistrierlisteDruckPage (LLH-1616)', () => {
     expect(kopf).toHaveTextContent('1 Haushalt · 2 Personen');
     expect(kopf).not.toHaveTextContent('Gesundheitsangaben');
     expect(within(wurzel()).getByRole('table', { name: 'Registrierte Personen' })).toBeVisible();
+  });
+
+  it('lässt im neuen Rahmen einen getippten Mittelpunkt im Namen der Stelle stehen', async () => {
+    renderPage(undefined, undefined, { bezeichnung: 'Halle A · Ost', Rahmen: BreiterRahmen });
+    await fertig();
+    expect(document.querySelector('.lfh-seitenkopf__meta')).toHaveTextContent('Halle A · Ost');
   });
 
   it('der Schalter lädt die Fassung mit Unverträglichkeiten neu und nennt sie im Kopf', async () => {

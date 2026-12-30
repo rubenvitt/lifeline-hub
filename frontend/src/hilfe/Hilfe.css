@@ -179,9 +179,9 @@
 
 .hilfe-navi__start[aria-current='page'],
 .hilfe-navi__liste a[aria-current='page'] {
-  padding-left: 9px;
-  border-left: 2px solid var(--lfh-bedien);
-  background: var(--lfh-flaeche-3);
+  padding-left: calc(11px - var(--lfh-kantenbreite, 2px));
+  border-left: var(--lfh-kantenbreite, 2px) solid var(--lfh-strich-farbe, var(--lfh-bedien));
+  background: var(--lfh-wahl-grund, var(--lfh-flaeche-3));
   color: var(--lfh-text);
 }
 
@@ -196,8 +196,8 @@
   min-height: 40px;
   font-family: var(--lfh-schrift-zahl);
   font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, 0.1em);
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-text-2);
   cursor: pointer;
   list-style: none;
@@ -388,7 +388,7 @@
   width: 100%;
   min-height: 120px;
   padding: 16px 18px;
-  box-shadow: inset 2px 0 0 transparent;
+  box-shadow: var(--lfh-innenkante, inset 2px 0 0 transparent);
   color: var(--lfh-text);
   text-decoration: none;
 }
@@ -396,7 +396,7 @@
 .hilfe-karte:hover,
 .hilfe-karte:focus-visible {
   background: var(--lfh-flaeche-3);
-  box-shadow: inset 2px 0 0 var(--lfh-bedien);
+  box-shadow: var(--lfh-wahlkante, inset 2px 0 0 var(--lfh-bedien));
   color: var(--lfh-text);
 }
 
@@ -440,8 +440,8 @@
   padding: 0 14px;
   font-family: var(--lfh-schrift-zahl);
   font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, 0.1em);
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-text-2);
   cursor: pointer;
   list-style: none;
@@ -478,8 +478,8 @@
   margin: 0;
   font-family: var(--lfh-schrift-zahl);
   font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, 0.14em);
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-text-2);
 }
 
@@ -524,8 +524,9 @@
 }
 
 .hilfe-toc button[aria-current='location'] {
-  padding-left: 11px;
-  border-left: 2px solid var(--lfh-bedien);
+  padding-left: calc(13px - var(--lfh-kantenbreite, 2px));
+  border-left: var(--lfh-kantenbreite, 2px) solid var(--lfh-strich-farbe, var(--lfh-bedien));
+  background: var(--lfh-wahl-grund, transparent);
   color: var(--lfh-bedien-text);
 }
 
@@ -545,8 +546,8 @@
   margin: 0 0 8px;
   font-family: var(--lfh-schrift-zahl);
   font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, 0.14em);
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-text-2);
 }
 
@@ -706,8 +707,8 @@
   font-family: var(--lfh-schrift-zahl);
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: var(--lfh-sperrung, 0.1em);
+  text-transform: var(--lfh-versal, uppercase);
   color: var(--lfh-text-2);
 }
 

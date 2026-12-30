@@ -227,7 +227,8 @@ export function useFassungAmPlan({
       placement="bottom"
       size="auto"
       destroyOnHidden
-      styles={{ body: { paddingBlock: token.paddingSM } }}
+      // Sonst stünden Kopf und Schließen bei viel Inhalt über dem oberen Rand.
+      styles={{ section: { maxHeight: '100dvh' }, body: { paddingBlock: token.paddingSM } }}
     >
       {fassungsListe}
     </Drawer>

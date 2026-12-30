@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NeuerEintrag } from '../api/etb';
 import type { EtbBaustein, EtbEintragAnzeige } from '../api/types';
 import { server } from '../test/server';
+import { stilBisher } from '../test/randkante';
 import { renderMitProviders } from '../test/utils';
 import MarkdownEditor, { type TextAreaRef } from '../components/MarkdownEditor';
 import Schnellerfassung, { fusszeileStil } from './Schnellerfassung';
@@ -886,7 +887,7 @@ describe('Schnellerfassung – Befehlszeile (Neuentwurf S4)', () => {
     expect(meldung.style.boxShadow).toContain('-3px');
     expect(meldung.querySelector('[data-lfh="segment-punkt"]')).not.toBeNull();
     const zeile = document.querySelector<HTMLElement>('.lfh-schnellerfassung')!;
-    expect(zeile.style.borderInlineStart).toContain('2px solid');
+    expect(stilBisher(zeile, 'borderInlineStart')).toContain('2px solid');
     expect(kante).toBeTruthy();
     // Keine Slash-Schreibweise als Beschriftung.
     expect(document.querySelector('[data-lfh="etb-erfassung"]')!.textContent).not.toMatch(

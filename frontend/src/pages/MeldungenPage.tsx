@@ -62,6 +62,12 @@ import {
   type RichtungFilter,
 } from '../routing/deeplinks';
 import Filterhinweis from '../components/instrument/Filterhinweis';
+import FilterBereich, {
+  countEinschraenkungen,
+  type GesetzteWahl,
+} from '../components/FilterBereich';
+import FilterKnopf from '../components/FilterKnopf';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import {
   istAlarmiert,
   isDringendOffen,
@@ -95,6 +101,7 @@ import {
   Stapel,
   Textstufe,
   useRollen,
+  zahlenzeileAbstand,
 } from '../components/instrument';
 import type { Speicherung } from '../components/Erfassung';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -168,6 +175,9 @@ const RICHTUNG_MERKMAL: Record<Exclude<RichtungFilter, 'alle'>, string> = {
 };
 
 /** Stabile Vorgabe, damit `memo` an `MeldungKarte` bei fehlenden Mitgliedern greift. */
+/** Wahlfläche am Handy im neuen Rahmen, für `aria-controls` der Taste in der Kopfzeile. */
+const FILTERFLAECHE_ID = 'meldungen-wahlen';
+
 const KEINE_MITGLIEDER: { benutzer_id: number; anzeigename: string }[] = [];
 
 /** Meldung eines offenen Dialogs samt dem Einsatz, in dem er geöffnet wurde. */
@@ -195,6 +205,10 @@ export default function MeldungenPage() {
   // Unter `md` Zeile statt Band und Filterknopf statt Auswahlfeld (LFH-974): der Wortlaut der
   // ersten Karte gehört in den ersten Schirm.
   const { istSchmal } = useViewport();
+  const isHandy = useHandyRahmen() !== null;
+  // Am Handy im neuen Rahmen trägt die Kopfzeile „Filter“ wie bei den Betroffenen (nj8658vv).
+  const [isFilterOffen, setIsFilterOffen] = useState(false);
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -1075,6 +1089,20 @@ export default function MeldungenPage() {
     alarmiert: kennzahlZiel(kennzahlen?.alarmiert, 'bestaetigung'),
   };
 
+  const gesetzt: GesetzteWahl[] = [];
+  if (ansicht !== 'offen')
+    gesetzt.push({ text: 'Ansicht: Abgeschlossen', onAufheben: () => selectAnsicht('offen') });
+  if (eingrenzung)
+    gesetzt.push({
+      text: `Nur ${NUR_MERKMAL[eingrenzung]}`,
+      onAufheben: () => setNur(undefined),
+    });
+  if (richtungFilter)
+    gesetzt.push({
+      text: `Richtung: ${RICHTUNG_MERKMAL[richtungFilter]}`,
+      onAufheben: () => setRichtung('alle'),
+    });
+
   return (
     <EinsatzSeite
       titel={modulName('meldungen')}
@@ -1108,6 +1136,17 @@ export default function MeldungenPage() {
         />
       }
       aktionen={
+        isHandy && (
+          <FilterKnopf
+            ref={filterKnopfRef}
+            offen={isFilterOffen}
+            onWechsel={setIsFilterOffen}
+            zahl={countEinschraenkungen(gesetzt)}
+            steuert={FILTERFLAECHE_ID}
+          />
+        )
+      }
+      haupt={
         darfMelden && (
           // Solange eine Meldung unterwegs ist, bleibt das Paneel offen: die Antwort braucht ihren
           // Ort (design.md D3).
@@ -1125,7 +1164,7 @@ export default function MeldungenPage() {
       {/* Kennzahlen der Triage aus EINER Zählung am Server über dieselben Prädikate wie die Liste
           (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. Leerer Bestand: keine Nullen,
           die Startfläche sagt es (LLH-2640). */}
-      {leererBestand ? null : istSchmal ? (
+      {leererBestand ? null : istSchmal && !isHandy ? (
         <div style={{ marginBottom: token.margin }}>
           <MeldungKennzahlZeile
             kennzahlen={kennzahlen}
@@ -1134,9 +1173,14 @@ export default function MeldungenPage() {
           />
         </div>
       ) : (
-        <Kennzahlenband beschriftung="Meldungen in Zahlen" style={{ marginBottom: token.margin }}>
+        <Kennzahlenband
+          beschriftung="Meldungen in Zahlen"
+          hasZiele
+          style={{ marginBottom: isHandy ? zahlenzeileAbstand(token, true) : token.margin }}
+        >
           <Kennzahl
             titel="Unbearbeitet"
+            wort="unbearbeitet"
             groesse="klein"
             wert={kennzahlen?.unbearbeitet ?? 0}
             ton={(kennzahlen?.unbearbeitet ?? 0) > 0 ? 'achtung' : 'neutral'}
@@ -1146,6 +1190,7 @@ export default function MeldungenPage() {
           />
           <Kennzahl
             titel="In Arbeit"
+            wort="in Arbeit"
             groesse="klein"
             wert={kennzahlen?.in_arbeit ?? 0}
             notiz="gesichtet oder in Bearbeitung"
@@ -1162,6 +1207,7 @@ export default function MeldungenPage() {
           />
           <Kennzahl
             titel="Erledigt"
+            wort="erledigt"
             groesse="klein"
             wert={kennzahlen?.erledigt ?? 0}
             zustand={kennzahlZustand}
@@ -1235,7 +1281,12 @@ export default function MeldungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Meldung" />
-      <div
+      <FilterBereich
+        name="Meldungen filtern"
+        gesetzt={gesetzt}
+        isOffen={isFilterOffen}
+        knopfRef={filterKnopfRef}
+        wahlenId={FILTERFLAECHE_ID}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -1253,7 +1304,7 @@ export default function MeldungenPage() {
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
           ]}
         />
-        {istSchmal ? (
+        {istSchmal && !isHandy ? (
           <RichtungFilterKnopf wert={richtungsKey} onWechsel={richtungWaehlen} />
         ) : (
           // Eine Umschaltleiste je Ebene (Spec `bedien-umschalten`, LLH-1942): „Ansicht“ schaltet
@@ -1271,8 +1322,8 @@ export default function MeldungenPage() {
             />
           </div>
         )}
-      </div>
-      {eingrenzung && (
+      </FilterBereich>
+      {eingrenzung && !isHandy && (
         <div style={{ marginBottom: token.margin }}>
           <Filterhinweis
             merkmale={[

@@ -9,6 +9,7 @@ import { NUR_VORLESER, VonAnText } from './EtbSpaltenzeile';
 import { ETB_SPALTEN_KANTE } from './etbSpalten';
 import type { VonAnAnzeige } from './etbSpalten';
 import './etbSpaltenzeile.css';
+import { strichkante } from '../theme/randkante';
 
 /**
  * Die Zeile auf dem Handschirm (Spec `etb-zeitachse-darstellung`, „Zeile auf dem Handschirm“,
@@ -94,8 +95,7 @@ export default function EtbHandschirmzeile({
           position: 'absolute',
           insetBlock: 0,
           insetInlineStart: 0,
-          width: ETB_SPALTEN_KANTE,
-          background: farbe.kante,
+          ...strichkante(farbe.kante, ETB_SPALTEN_KANTE),
         }}
       />
       <div

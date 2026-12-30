@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -1824,7 +1825,9 @@ export default function LagekartePage() {
           {/* Die Kopfzahl zählt nur die Lageobjekte, nicht den Einsatzort ohne Koordinate: sie
               hängt dann an einer Quelle, und die Kopfzeile bricht am Handschirm nicht um (LFH-723,
               LFH-373). Den Einsatzort führt die Objektliste als erste Zeile. */}
-          {kopfMeta(verortetAnzahl(alleVerortet), nichtVerortetAlle.length, lagebildFehler)}
+          <Kette>
+            {kopfMeta(verortetAnzahl(alleVerortet), nichtVerortetAlle.length, lagebildFehler)}
+          </Kette>
         </span>
         {/* Datenstand wie im Kopf jeder Lagebild-Seite; ohne Verbindung mit „offline"
             (LFH-723, design.md D7). Platz vor dem ersten Abruf gehalten (LFH-373). */}

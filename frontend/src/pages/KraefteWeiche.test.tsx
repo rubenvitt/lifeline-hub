@@ -21,6 +21,7 @@ vi.mock('../lebenslinie/kraefte/KraefteSeite', () => ({
 const GERIPPE = {
   gerippe: (ort: { pathname: string; search: string }): ReactNode =>
     isAlteKraefteAnsicht(ort) ? null : <p>Neues Gerippe</p>,
+  handy: null,
 };
 
 function Rahmen({ isNeu }: { isNeu: boolean }) {

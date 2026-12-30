@@ -1,13 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { setRahmenObenAnteil } from '../../components/rahmenOben';
-import type { useViewport } from '../../components/useViewport';
-
-/** Am Handy, auch quer: Hier weicht die Ortszeile, und das Übungsband ist flacher. */
-export const isAmHandy = ({
-  istSchmal,
-  istNiedrigerAls,
-}: Pick<ReturnType<typeof useViewport>, 'istSchmal' | 'istNiedrigerAls'>): boolean =>
-  istSchmal || istNiedrigerAls(500);
 
 /**
  * Die Höhe der Zeile, solange sie ganz hinter dem Kopf steht, sonst 0. Mit `--lfh-rahmen-oben`

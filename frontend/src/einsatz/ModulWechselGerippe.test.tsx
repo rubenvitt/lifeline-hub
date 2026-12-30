@@ -133,6 +133,7 @@ describe('ModulWechselGerippe im neuen Rahmen', () => {
           <h1>Neu</h1>
         </div>
       ) : null,
+    handy: null,
   };
 
   it('zeigt vor einer neuen Seite ihr eigenes Gerippe, vor einer alten das alte', async () => {

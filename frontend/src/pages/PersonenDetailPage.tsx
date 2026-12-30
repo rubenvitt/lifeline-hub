@@ -73,6 +73,7 @@ import { Stapel, monoStil } from '../components/instrument';
 import Knopfreihe from '../components/instrument/Knopfreihe';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { KennungsLink } from '../components/kennungsLink';
+import { VERSAL } from '../theme/randkante';
 import GespieltMarke from '../einsatz/GespieltMarke';
 
 /**
@@ -528,7 +529,7 @@ export default function PersonenDetailPage() {
         <div>
           <Typography.Text
             type="secondary"
-            style={{ fontSize: token.fontSizeSM, textTransform: 'uppercase' }}
+            style={{ fontSize: token.fontSizeSM, textTransform: VERSAL }}
           >
             Verlauf
           </Typography.Text>
@@ -538,7 +539,7 @@ export default function PersonenDetailPage() {
           <div>
             <Typography.Text
               type="secondary"
-              style={{ fontSize: token.fontSizeSM, textTransform: 'uppercase' }}
+              style={{ fontSize: token.fontSizeSM, textTransform: VERSAL }}
             >
               Vermisstenabgleich
             </Typography.Text>
@@ -1000,7 +1001,7 @@ export default function PersonenDetailPage() {
         <div ref={personendatenRef}>
           <Typography.Text
             type="secondary"
-            style={{ fontSize: token.fontSizeSM, textTransform: 'uppercase' }}
+            style={{ fontSize: token.fontSizeSM, textTransform: VERSAL }}
           >
             Personendaten
           </Typography.Text>

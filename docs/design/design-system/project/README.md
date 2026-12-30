@@ -569,7 +569,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   (Primärknopf, Nebenaktionen, Zusammenfassung); „Abbrechen“ steht dort als Text im Schließknopf des
   Kopfs, Einstellungszeile und „Speichern und nächste“ am Formularende. Primär steht im Kopf, im Paneel und in
   der Zeile vorn, im Fuß hinten; die Reihe ordnet nicht um. In Tabellenzellen und Zeilen, die ihre
-  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` der `EinsatzSeite` wird zum
+  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` oder `haupt` der `EinsatzSeite` wird zum
   Fragment, denn die Kopfhülle ist selbst eine Knopfreihe; nur eine Reihe mit Druckklasse oder
   Hülle bleibt eine eigene `Knopfreihe` (Kräfte, Lagebericht). Bestand in
   `components/knopfreihe.schuld.ts` (Ratsche). antds eigene Füße

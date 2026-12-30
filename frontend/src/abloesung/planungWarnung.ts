@@ -33,6 +33,6 @@ const ENTFALLEN_PARTIZIP: Record<PlanungEntfallenGrund, string> = {
  * entfällt“): „Planung entfallen · 2. Rettungsstaffel aufgelöst“ bzw. „… entlassen“. Ob er gilt
  * (laufend, kein Ablöser), entscheidet der Server.
  */
-export function planungEntfallenText(v: AbloesungPlanungEntfallen): string {
-  return `Planung entfallen · ${v.einheit_name} ${ENTFALLEN_PARTIZIP[v.grund]}`;
+export function planungEntfallenText(v: AbloesungPlanungEntfallen, trenner = ' · '): string {
+  return `Planung entfallen${trenner}${v.einheit_name} ${ENTFALLEN_PARTIZIP[v.grund]}`;
 }

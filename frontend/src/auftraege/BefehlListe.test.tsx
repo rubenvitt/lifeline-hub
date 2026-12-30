@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { StrictMode } from 'react';
+import { Fragment, StrictMode } from 'react';
 import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
@@ -101,7 +102,9 @@ function PfadProbe() {
 function renderListe(
   route = '/einsaetze/1/auftraege?reiter=befehle',
   rechte: { darfSchreiben: boolean; rechteGrund?: string } = { darfSchreiben: true },
+  isHandyRahmen = false,
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -110,11 +113,13 @@ function renderListe(
           <PfadProbe />
           {/* Die Tastatur-Registry trägt Escape in der Erfassungshülle (`keyboard={false}`). */}
           <CommandPaletteProvider>
-            <BefehlListe
-              einsatzId={1}
-              darfSchreiben={rechte.darfSchreiben}
-              rechteGrund={rechte.rechteGrund}
-            />
+            <Rahmen>
+              <BefehlListe
+                einsatzId={1}
+                darfSchreiben={rechte.darfSchreiben}
+                rechteGrund={rechte.rechteGrund}
+              />
+            </Rahmen>
           </CommandPaletteProvider>
         </MemoryRouter>
       </AntApp>
@@ -641,5 +646,25 @@ describe('BefehlListe — Zustand in der Adresse (LLH-1826)', () => {
     await userEvent.click(screen.getByRole('combobox'));
     await userEvent.click(await screen.findByTitle('EA Süd'));
     await waitFor(() => expect(adresse()).toContain('befehle_empf=abschnitt%3A3'));
+  });
+});
+
+describe('BefehlListe am Handy im neuen Rahmen', () => {
+  const filter = () => screen.getByRole('button', { name: /^Filter( \(\d+\))?$/ });
+
+  it('stellt Status und Empfänger hinter „Filter“ und nennt den Status abseits der Vorgabe', async () => {
+    renderListe(undefined, undefined, true);
+    expect(await liste('Befehlsentwürfe')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Befehle durchsuchen' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Status' })).toBeNull();
+    // Die Vorgabe folgt den Daten: Mit einem Entwurf ist sie „Entwürfe“ und steht nicht als gesetzt da.
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+
+    await userEvent.click(filter());
+    await userEvent.click(screen.getByRole('radio', { name: /^Freigegeben/ }));
+    expect(await liste('Freigegebene Befehle')).toBeInTheDocument();
+    expect(filter()).toHaveAccessibleName('Filter (1)');
+    await userEvent.click(screen.getByRole('button', { name: 'Status: Freigegeben aufheben' }));
+    expect(await liste('Befehlsentwürfe')).toBeInTheDocument();
   });
 });

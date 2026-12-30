@@ -1,3 +1,4 @@
+import { useOhneMittelpunkt } from './kette';
 import { Button } from 'antd';
 import { useId, type CSSProperties, type Key, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -202,6 +203,7 @@ export function ListenAbschnitt<T>({
   onNeuladen: () => void;
 }) {
   const { token, rollen } = useRollen();
+  const ohnePunkte = useOhneMittelpunkt();
   const kopfId = useId();
   const gesperrt = zustand === 'gesperrt';
   const zeilenStil = listenZeileStil(rollen, token);
@@ -294,7 +296,7 @@ export function ListenAbschnitt<T>({
             color: rollen.gedaempft,
           }}
         >
-          {gesperrt ? null : notiz}
+          {gesperrt ? null : ohnePunkte(notiz)}
         </span>
         {!gesperrt && sprung && (
           <Link

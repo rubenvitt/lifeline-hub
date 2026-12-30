@@ -1,5 +1,6 @@
 import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { IconPersonPlus } from '../../icons';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { useModulFreigaben, useSprungSperre } from '../../einsatz/useSprungSperre';
 import { istKeyFreigegeben, KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { sprungGesperrtText } from '../../components/Sprung';
@@ -34,7 +35,7 @@ import {
 } from '../../components/SeitenZustand';
 import { useRollen } from '../../components/instrument/rollenwerte';
 import { useViewport } from '../../components/useViewport';
-import { Segmentleiste, Stapel } from '../../components/instrument';
+import { Segmentleiste, Stapel, Wortlaut } from '../../components/instrument';
 import { uhsStatus, uhsTyp } from '../../theme/statusFarben';
 import UhsSwitcher from './UhsSwitcher';
 import { merkeLetzteUhs } from './uhsAuswahl';
@@ -102,6 +103,7 @@ function UhsDetailInhalt() {
   // Aufnahme führt ins Modul Personen (LFH-888, design.md D4): gesperrt mit Grund statt ins 403.
   const personenGesperrt = useSprungSperre(einsatzId)('personen');
   const navigate = useNavigate();
+  const handy = useHandyRahmen();
   // Ein gekoppeltes Gerät sieht nur, was seine Ansicht bedient (LFH-892, Scope-Matrix); für eine
   // Person ist alles frei. Die Wege führen in die Oberfläche, aus der man kommt.
   const darf = useGeraetDarf();
@@ -309,7 +311,7 @@ function UhsDetailInhalt() {
         // Teile sind fest in ihrer Folge; die Stärke ist ein Knoten, kein Text.
         <Fragment key={i}>
           <span style={{ whiteSpace: 'nowrap' }}>
-            {teil}
+            <Wortlaut>{teil}</Wortlaut>
             {i < metaTeile.length - 1 || showMaterialzahl ? ' ·' : ''}
           </span>
           {i < metaTeile.length - 1 || showMaterialzahl ? ' ' : null}
@@ -348,7 +350,17 @@ function UhsDetailInhalt() {
           <Status darstellung={uhsStatus[uhs.status]} />
         </Stapel>
       }
-      meta={meta}
+      // Am Handy im neuen Rahmen als Text: Dort fallen Teile weg, ein Bedienziel darf nicht dabei sein.
+      // Der Weg zum Material steht in der Bereichsleiste.
+      meta={
+        handy
+          ? [
+              uhsTyp[uhs.typ].label,
+              uhs.standort ?? 'ohne Standort',
+              `Stärke ${staerkeText(uhs.staerke)}`,
+            ]
+          : meta
+      }
       // Das Soll (LLH-1553) steht vor der Notiz; die Zeile darf umbrechen, die Meta nicht.
       beschreibung={
         [
@@ -398,34 +410,40 @@ function UhsDetailInhalt() {
           />
         )
       }
-      aktionen={
-        <>
-          {/* Die Zustände schließen sich aus; die Dev-Warnung des Primitivs zählt die
-              Primäraktionen, der Test prüft beide Zustände. */}
-          {!schreibgeschuetzt && uhs.status === 'aktiv' && (
-            /* Aufnahme ohne Modulwechsel, nur im Betrieb: eine geplante UHS nimmt niemanden auf,
-               dort steht „In Betrieb nehmen" als Primäraktion. */
+      // Die Zustände schließen sich aus: nur im Betrieb wird aufgenommen, eine geplante UHS nimmt
+      // niemanden auf, dort führt „In Betrieb nehmen“.
+      haupt={
+        !schreibgeschuetzt && uhs.status === 'aktiv' ? (
+          <Button
+            key="aufnahme"
+            type="primary"
+            icon={<IconPersonPlus />}
+            disabled={personenGesperrt}
+            title={personenGesperrt ? KEINE_BERECHTIGUNG : undefined}
+            onClick={() => navigate(pfade.aufnahme(einsatzId, { uhs: uhs.id }))}
+          >
+            {/* Gesperrt nennt der Knopf den Grund sichtbar (`components/Sprung.tsx`); der
+                `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „›“. */}
+            {personenGesperrt ? sprungGesperrtText('Patient aufnehmen') : 'Patient aufnehmen'}
+          </Button>
+        ) : (
+          verwalten &&
+          uhs.status === 'geplant' && (
             <Button
-              type="primary"
-              icon={<IconPersonPlus />}
-              disabled={personenGesperrt}
-              title={personenGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => navigate(pfade.aufnahme(einsatzId, { uhs: uhs.id }))}
-            >
-              {/* Gesperrt nennt der Knopf den Grund sichtbar (`components/Sprung.tsx`); der
-                  `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „›“. */}
-              {personenGesperrt ? sprungGesperrtText('Patient aufnehmen') : 'Patient aufnehmen'}
-            </Button>
-          )}
-          {verwalten && uhs.status === 'geplant' && (
-            <Button
+              key="betrieb"
               type="primary"
               onClick={() => setzeStatus('aktiv')}
               loading={statusMut.isPending}
             >
               In Betrieb nehmen
             </Button>
-          )}
+          )
+        )
+      }
+      isHauptImKopf={uhs.status === 'aktiv' && personenGesperrt}
+      aktionen={(haupt) => (
+        <>
+          {haupt}
           {/* Endgültiges steht gebündelt rot im ⋮ des Kopfs (LLH-1722, `frontend/AGENTS.md`, „Beenden:
               Verb, Ort und Sicherung je Art“): die UHS ist eine Fensterseite, unter der Arbeitsfläche
               hängt kein letzter Abschnitt. Aktiv „Auflösen“, gesperrt mit dem Grund im Eintrag,
@@ -453,7 +471,7 @@ function UhsDetailInhalt() {
             />
           )}
         </>
-      }
+      )}
       // Die Leiste gehört zum Kopf, den der Fensterrahmen misst: so steht sie bei 1440 × 900 ohne
       // Bildlauf über dem Grundriss, und jeder Bereich behält die Mindesthöhe. Ein einzelner
       // Bereich ist keine Wahl: dann steht nur die Belegung.

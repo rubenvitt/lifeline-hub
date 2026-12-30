@@ -58,6 +58,7 @@ import {
   monoStil,
   useRollen,
   schriftStil,
+  Wortlaut,
 } from '../components/instrument';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { useZeilenFehler } from '../components/useZeilenFehler';
@@ -519,7 +520,7 @@ export default function EinsatzkraftPage() {
               <Fragment key={i}>
                 {i > 0 && ' · '}
                 <span style={teil === dauerMeta ? { whiteSpace: 'nowrap' } : undefined}>
-                  {teil}
+                  <Wortlaut>{teil}</Wortlaut>
                 </span>
               </Fragment>
             ))}
