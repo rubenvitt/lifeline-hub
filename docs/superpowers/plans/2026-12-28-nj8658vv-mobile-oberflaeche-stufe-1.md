@@ -132,4 +132,4 @@ Gilt im neuen Rahmen auf allen Größen, auch in Dialogen und Blättern; alter R
 - [x] **Step 1:** Spec über alle Listenseiten mit Demo-Daten: erster Eintrag ≤ 300 px bei 390 × 844 und 360 × 800, gemeldet mit Seite und Wert. Rote Seiten beheben, die Schwelle nicht heben.
 - [x] **Step 2:** Aufnahme aller 42 Seiten wie in der Bestandsaufnahme; jede Seite ansehen, Werte vorher und nachher als Tabelle in den PR.
 - [x] **Step 3:** Regeln je einmal in die Bereichsdatei: `haupt`, `FilterBereich`, `alsInhalt`, Messziel.
-- [ ] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
+- [x] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
