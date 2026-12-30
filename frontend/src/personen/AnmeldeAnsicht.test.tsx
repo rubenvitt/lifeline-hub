@@ -161,6 +161,17 @@ describe('AnmeldeAnsicht (LLH-2552)', () => {
         pzc_dringlichkeit_aus_sk: true,
         zielklinik: 'Uniklinik',
         client_id: expect.any(String),
+        // Der Stand beim Öffnen (LLH-2744).
+        erwartet: {
+          prioritaet: 'dringlich',
+          art: 'liegend',
+          fachrichtung: 'innere',
+          pzc_indikation: '332',
+          pzc_liste: 'ost-1.1',
+          pzc_dringlichkeit: 1,
+          pzc_dringlichkeit_aus_sk: true,
+          zielklinik: null,
+        },
       },
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -178,8 +189,64 @@ describe('AnmeldeAnsicht (LLH-2552)', () => {
     await waitFor(() => expect(gesendet).toHaveLength(1));
     expect(gesendet[0]).toEqual({
       personId: '1',
-      body: { prioritaet: 'normal', art: null, fachrichtung: null, client_id: expect.any(String) },
+      body: {
+        prioritaet: 'normal',
+        art: null,
+        fachrichtung: null,
+        client_id: expect.any(String),
+        erwartet: expect.objectContaining({ prioritaet: 'normal', zielklinik: expect.any(String) }),
+      },
     });
+  });
+
+  it('fragt bei einer fremd geänderten Zielklinik nach und behält die übrigen Angaben (LLH-2744)', async () => {
+    const user = userEvent.setup();
+    // Am Server inzwischen: andere Zielklinik (Streit) und Priorität „sofort“ aus der Akte.
+    const frisch = {
+      ...WARTET_NORMAL,
+      transport_prioritaet: 'sofort',
+      transport_zielklinik: 'St. Marien',
+    };
+    server.use(
+      http.post('/api/incidents/1/persons/:personId/transport', async ({ params, request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        gesendet.push({ personId: String(params.personId), body });
+        if (gesendet.length === 1) {
+          return HttpResponse.json(
+            { error: 'Der Datensatz wurde zwischenzeitlich geändert.', grund: 'veraltet' },
+            { status: 409 },
+          );
+        }
+        return HttpResponse.json({ id: 9 }, { status: 201 });
+      }),
+      http.get('/api/incidents/1/persons/1', () => HttpResponse.json(frisch)),
+    );
+    zeige();
+    await user.click(await screen.findByRole('button', { name: 'Ziel ändern für R-001' }));
+    const dialog = await screen.findByRole('dialog');
+    const feld = within(dialog).getByRole('combobox', { name: 'Zielklinik' });
+    await user.clear(feld);
+    await user.type(feld, 'Uniklinik');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    // Die Rückfrage ist ein eigenes Fenster; das Formular wiederholt den Grund nicht als Fehler.
+    const fenster = await waitFor(() => {
+      const f = document.querySelector<HTMLElement>('.ant-modal-confirm');
+      expect(f).not.toBeNull();
+      return f!;
+    });
+    expect(fenster).toHaveTextContent('Zwischenzeitlich geändert');
+    expect(fenster).toHaveTextContent(/Transport inzwischen: „Zielklinik St\. Marien“/);
+    expect(within(dialog).queryByText('Zielklinik nicht gespeichert')).toBeNull();
+    await user.click(within(fenster).getByRole('button', { name: 'Meine Änderung übernehmen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    expect(gesendet[1].body).toMatchObject({
+      prioritaet: 'sofort',
+      zielklinik: 'Uniklinik',
+      erwartet: { prioritaet: 'sofort', zielklinik: 'St. Marien' },
+    });
+    await waitFor(() => expect(screen.queryByText('Ziel ändern — R-001')).toBeNull());
   });
 
   it('trägt auf dem Telefon als Karte', async () => {

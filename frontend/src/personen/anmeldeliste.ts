@@ -1,8 +1,9 @@
-import type { TransportEingabe } from '../api/einsatzPerson';
+import type { TransportEingabe, TransportErwartet } from '../api/einsatzPerson';
 import type { Person } from '../api/types';
 import { istAngetroffen, verbleibKlasse } from './personenBilanz';
 import { transportRang } from './personMeta';
 import { isPzcDringlichkeit, PZC_TEILE, type PzcAnzeige } from './pzc';
+import { transportErwartet, type TransportCache } from './transportAbgleich';
 
 /**
  * Die Anmeldeliste für die Leitstelle (LLH-2552, Entwurf
@@ -117,21 +118,13 @@ export function rettungsmittelKurz(p: Pick<Person, 'rettungsmittel'>): string | 
  * Der volle Transportstand mit neuer Zielklinik (LLH-2552): Priorität, Art, Fachrichtung und PZC
  * samt Liste und Marke „aus Sichtung“ unverändert aus dem Cache der Liste, nur die Zielklinik neu.
  * Leer heißt: Zuweisung aufheben. Der Body hat dieselbe Form wie der des Paneels „Transport
- * festlegen“ (`transportEingabe`).
+ * festlegen“ (`transportEingabe`). Der Cache ist zugleich `erwartet` (LLH-2744): was die Akte
+ * inzwischen geändert hat, übernimmt der Server, statt es auf diesen Stand zurückzusetzen.
  */
 export function zielEingabe(
-  p: Pick<
-    Person,
-    | 'transport_prioritaet'
-    | 'transport_art'
-    | 'transport_fachrichtung'
-    | 'transport_pzc_indikation'
-    | 'transport_pzc_dringlichkeit'
-    | 'transport_pzc_liste'
-    | 'transport_pzc_dringlichkeit_aus_sk'
-  >,
+  p: TransportCache,
   zielklinik: string | null | undefined,
-): TransportEingabe {
+): TransportEingabe & { erwartet: TransportErwartet } {
   const indikation = p.transport_pzc_indikation ?? null;
   const dringlichkeit = isPzcDringlichkeit(p.transport_pzc_dringlichkeit)
     ? p.transport_pzc_dringlichkeit
@@ -151,5 +144,6 @@ export function zielEingabe(
         }
       : {}),
     ...(klinik ? { zielklinik: klinik } : {}),
+    erwartet: transportErwartet(p),
   };
 }
