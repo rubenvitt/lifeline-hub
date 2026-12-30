@@ -845,3 +845,272 @@ async fn zielklinik_steht_nie_im_etb_oder_live_kanal() {
         assert!(!i.contains("Klinikum"), "ETB-Leak: {i}");
     }
 }
+
+/// LLH-2744: der Stand beim Öffnen als `erwartet`. Die Akte legt die Priorität fest, während die
+/// Anmeldung eine Zielklinik eingetragen hat, und umgekehrt: keiner löscht die Angabe des anderen.
+#[tokio::test]
+async fn erwartet_uebernimmt_unberuehrte_angaben_vom_aktuellen_stand() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "art": "liegend"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let beim_oeffnen = json!({"prioritaet": "dringlich", "art": "liegend"});
+
+    // Anmeldung: nur die Zielklinik neu.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "art": "liegend", "zielklinik": "Klinikum Nord",
+               "erwartet": beim_oeffnen}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    // Akte, seit vorher offen: Priorität neu, Zielklinik kennt sie nicht.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "art": "liegend", "erwartet": beim_oeffnen}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(
+        v["zielklinik"], "Klinikum Nord",
+        "die Zielklinik bleibt: {v}"
+    );
+    assert_eq!(v["prioritaet"], "sofort");
+
+    // Und umgekehrt: eine Anmeldung, die noch „dringlich“ sah, setzt die Priorität nicht zurück.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "art": "liegend", "zielklinik": "Klinikum Süd",
+               "erwartet": {"prioritaet": "dringlich", "art": "liegend",
+                            "zielklinik": "Klinikum Nord"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transport_prioritaet"], "sofort", "{d}");
+    assert_eq!(d["transport_zielklinik"], "Klinikum Süd");
+    assert_eq!(d["transport_art"], "liegend");
+    // Nur der Wechsel auf „sofort“ steht im ETB, nicht ein Zurück auf „dringlich“.
+    assert_eq!(
+        transport_etb(&app, &admin, e).await,
+        [
+            "Person R-001: Transportpriorität sofort",
+            "Person R-001: Transportpriorität dringlich"
+        ],
+        "jüngster zuerst"
+    );
+}
+
+/// LLH-2744: ändern zwei dieselbe Angabe, ist das online 409 `veraltet`, und nichts wird
+/// gespeichert. Hat der andere schon denselben Wert gesetzt, gibt es nichts zu entscheiden.
+#[tokio::test]
+async fn dieselbe_angabe_fremd_geaendert_ist_409_veraltet() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"zielklinik": "Klinikum Nord"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"zielklinik": "Klinikum Süd", "erwartet": {}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "veraltet");
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(
+        d["transport_zielklinik"], "Klinikum Nord",
+        "nichts gespeichert"
+    );
+    assert_eq!(d["transporte"].as_array().unwrap().len(), 1);
+
+    // Schon derselbe Wert: kein Streit.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"zielklinik": "Klinikum Nord", "erwartet": {}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    // Mit dem frischen Stand als `erwartet` geht die eigene Änderung durch.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"zielklinik": "Klinikum Süd", "erwartet": {"zielklinik": "Klinikum Nord"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["zielklinik"], "Klinikum Süd");
+}
+
+/// LLH-2744: PZC-Indikation und -Dringlichkeit sind getrennte Angaben; die Liste gehört zur
+/// Indikation, die Marke „aus Sichtung“ zur Dringlichkeit.
+#[tokio::test]
+async fn pzc_teile_werden_einzeln_abgeglichen() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, alt) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "332", "pzc_dringlichkeit": 1, "pzc_dringlichkeit_aus_sk": true}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{alt}");
+    let liste = alt["pzc_liste"].clone();
+    let beim_oeffnen = json!({"pzc_indikation": "332", "pzc_liste": liste,
+                              "pzc_dringlichkeit": 1, "pzc_dringlichkeit_aus_sk": true});
+    // Jemand ändert die Indikation.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "421", "pzc_liste": liste, "pzc_dringlichkeit": 1,
+               "pzc_dringlichkeit_aus_sk": true, "erwartet": beim_oeffnen}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    // Die Anmeldung, die noch 332 sah, trägt nur die Zielklinik ein.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "332", "pzc_liste": liste, "pzc_dringlichkeit": 1,
+               "pzc_dringlichkeit_aus_sk": true, "zielklinik": "Klinikum Nord",
+               "erwartet": beim_oeffnen}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["pzc_indikation"], "421", "{v}");
+    assert_eq!(v["pzc_liste"], liste);
+    assert_eq!(v["pzc_dringlichkeit"], 1);
+    assert_eq!(v["pzc_dringlichkeit_aus_sk"], true);
+    assert_eq!(v["zielklinik"], "Klinikum Nord");
+}
+
+/// LLH-2744: ohne Netz Vorgemerktes hängt nie an einer Rückfrage. Es wird abgeglichen, bei
+/// derselben Angabe gilt die eigene, spätere Erfassung. Ein nachgereichter älterer Stand wird
+/// Verlauf wie bisher.
+#[tokio::test]
+async fn vorgemerkt_wird_abgeglichen_ohne_409_und_nachgetragen_bleibt_verlauf() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    angelegt_vor(&pool, p, 30).await;
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "normal", "zeitpunkt_at": zeit(-1500), "client_id": "a-0"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    // Online, vor 5 min: Zielklinik und Priorität „dringlich“ (die Leitstelle).
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "zielklinik": "Klinikum Nord",
+               "zeitpunkt_at": zeit(-300), "client_id": "a-1"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    // Am Gerät ohne Netz vor 1 min: Priorität „sofort“ und Art, gesehen hatte es nur „normal“.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "art": "liegend", "zeitpunkt_at": zeit(-60),
+               "client_id": "off-1", "erwartet": {"prioritaet": "normal"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "kein 409 für Vorgemerktes: {v}");
+    assert_eq!(
+        v["prioritaet"], "sofort",
+        "die spätere eigene Erfassung gilt"
+    );
+    assert_eq!(v["art"], "liegend");
+    assert_eq!(
+        v["zielklinik"], "Klinikum Nord",
+        "die fremde Angabe bleibt: {v}"
+    );
+
+    // Ein älterer Stand (vor 20 min) wird Verlauf, so wie gesendet, und ändert nichts Aktuelles.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "normal", "art": "sitzend", "zeitpunkt_at": zeit(-1200),
+               "client_id": "off-2", "erwartet": {"prioritaet": "normal"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["art"], "sitzend");
+    assert!(v.get("zielklinik").is_none(), "nicht abgeglichen: {v}");
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transport_prioritaet"], "sofort");
+    assert_eq!(d["transport_art"], "liegend");
+    assert_eq!(d["transport_zielklinik"], "Klinikum Nord");
+
+    // Der Replay derselben `client_id` liefert den gespeicherten Stand, auch mit `erwartet`.
+    let (s, r) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "art": "liegend", "zeitpunkt_at": zeit(-60),
+               "client_id": "off-1", "erwartet": {"prioritaet": "normal"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{r}");
+    assert_eq!(d["transporte"].as_array().unwrap().len(), 4);
+    assert_eq!(r["zielklinik"], "Klinikum Nord");
+}
+
+/// LLH-2744: ein unbekannter Katalogwert in `erwartet` ist 400 wie im Stand selbst.
+#[tokio::test]
+async fn unbekannter_wert_in_erwartet_ist_400() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "erwartet": {"prioritaet": "eilig"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
