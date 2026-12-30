@@ -41,6 +41,22 @@ describe('Rueckfrage', () => {
     expect(ja).toHaveBeenCalledTimes(1);
   });
 
+  test('wo es nichts zu behalten gibt, heißt der Weg zurück anders', async () => {
+    render(
+      <Rueckfrage
+        taste="Empfang bestätigen"
+        frage="Empfang bestätigen?"
+        folge="Endgültig."
+        zurueckText="Abbrechen"
+        onJa={vi.fn()}
+      />,
+    );
+    await userEvent.click(taste('Empfang bestätigen'));
+    expect(isZu()).toBe(true);
+    await userEvent.click(taste('Abbrechen'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   test('die Taste wird zu „Behalten“, daneben stehen Frage und Folge', async () => {
     const ja = vi.fn();
     render(probe(ja));

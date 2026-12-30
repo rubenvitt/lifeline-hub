@@ -14,6 +14,8 @@ interface RueckfrageProps {
   /** Was danach gilt, auch dass es sich nicht zurücknehmen lässt. */
   folge: string;
   onJa: () => void | Promise<void>;
+  /** Was die Taste sagt, solange gefragt ist, wo es nichts zu behalten gibt: „Abbrechen“. */
+  zurueckText?: string;
   /** Blau gefüllt, wie an der `Taste`: erst die fragende, solange gefragt ist die ausführende. */
   haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. Eine offene Frage lässt nur „Behalten“ zu. */
@@ -41,6 +43,7 @@ export function Rueckfrage({
   frage,
   folge,
   onJa,
+  zurueckText = 'Behalten',
   haupt,
   gesperrt,
   jaGesperrt,
@@ -137,7 +140,7 @@ export function Rueckfrage({
         {offen ? (
           <span className="ll-rueckfrage-platz">
             <span aria-hidden="true">{taste}</span>
-            <span>Behalten</span>
+            <span>{zurueckText}</span>
           </span>
         ) : (
           taste
