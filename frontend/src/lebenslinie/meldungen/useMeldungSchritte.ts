@@ -1,15 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ApiError, fehlerText } from '../../api/client';
 import { bestaetigeMeldung, setzeMeldungStatus, weiseBearbeiterZu } from '../../api/meldungen';
-import { einsatzKeys } from '../../api/queryKeys';
-import { replaceDaten } from '../../api/replaceDaten';
 import type { Meldung } from '../../api/types';
 import { returnUebernahme, startUebernahme } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { hasBearbeiter } from './gruppen';
+import { useMeldungSpeicher } from './useMeldungSpeicher';
 
 /** Die Person hat die Meldung, aber ihr Status blieb. Sagt selbst alles, ohne Satz davor. */
 export class NurUebernommen extends ApiError {
@@ -28,54 +26,15 @@ export class NurUebernommen extends ApiError {
  * diesen Einsatz, auch wenn die Seite inzwischen einen anderen zeigt.
  */
 export function useMeldungSchritte(einsatzId: number) {
-  const queryClient = useQueryClient();
   const { wege } = useSchritte();
   const { add, end } = wege;
   const benutzerId = useAuth().benutzer?.id;
 
-  const reload = useCallback(
-    () =>
-      Promise.all(
-        [
-          einsatzKeys.meldungen(einsatzId),
-          einsatzKeys.uebernahmen(einsatzId),
-          einsatzKeys.lagemeldungen(einsatzId),
-          einsatzKeys.modulZaehler(einsatzId),
-          einsatzKeys.alarme(einsatzId),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
-    [einsatzId, queryClient],
-  );
+  const { show, thenReload } = useMeldungSpeicher(einsatzId);
 
   return useMemo(() => {
-    const show = (neu: Meldung): Meldung => {
-      const { id } = neu;
-      replaceDaten<Meldung[]>(
-        queryClient,
-        einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle'),
-        (alt) => {
-          if (!neu.ist_offen) return alt.filter((m) => m.id !== id);
-          return alt.some((m) => m.id === id)
-            ? alt.map((m) => (m.id === id ? neu : m))
-            : [...alt, neu];
-        },
-      );
-      replaceDaten<Meldung>(queryClient, einsatzKeys.meldungEinzeln(einsatzId, id), () => neu);
-      return neu;
-    };
     const setStatus = async (m: Meldung, status: Meldung['status']) =>
       show(await setzeMeldungStatus(einsatzId, m.id, status));
-
-    /** Auch nach einem Fehler: Dann hat sich meist etwas geändert, das hier noch nicht steht. */
-    const thenReload =
-      <A extends unknown[], T>(tu: (...args: A) => Promise<T>) =>
-      async (...args: A): Promise<T> => {
-        try {
-          return await tu(...args);
-        } finally {
-          void reload();
-        }
-      };
 
     /** Hält den Rückweg, solange die Meldung so dasteht, wie der Schritt sie hinterließ. */
     const addWeg = (
@@ -156,7 +115,7 @@ export function useMeldungSchritte(einsatzId: number) {
         changeStatus(m, hasBearbeiter(m) ? 'in_bearbeitung' : 'gesichtet', 'wieder geöffnet'),
       ),
     };
-  }, [einsatzId, queryClient, add, end, benutzerId, reload]);
+  }, [einsatzId, add, end, benutzerId, show, thenReload]);
 }
 
 export type MeldungSchritte = ReturnType<typeof useMeldungSchritte>;
