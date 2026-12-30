@@ -519,6 +519,9 @@ export interface Messwerte {
 
 const rund = (wert: number) => Math.round(wert * 100) / 100;
 
+/** So lange darf ein markierter Vertreter zum Auflösen brauchen; ein stehender braucht Millisekunden. */
+const VERTRETER_FRIST = 2_000;
+
 export async function sammle(page: Page, umstaende: Umstaende) {
   const { licht, breite } = umstaende;
   const bild = await readBild(page);
@@ -541,18 +544,35 @@ export async function sammle(page: Page, umstaende: Umstaende) {
   }
   for (const s of bild.schriften) checkMin(`Schrift ${s.name}`, s.groesse, SCHRIFT_MIN);
 
+  // Hat die Seite einen markierten Vertreter seit `readBild` neu gezeichnet, trägt der neue Knoten
+  // die Marke nicht, und der Locator wartete ohne Ende (LLH-2741). Dann ist das Bild nicht mehr
+  // das gemessene: ein Befund, und `messeStand` misst noch einmal.
+  const amVertreter = async <T>(g: Gruppe, messen: (ort: Locator) => Promise<T>) => {
+    try {
+      return await messen(page.locator(`[data-ll-mess~="${g.kennung}"]`));
+    } catch (e) {
+      if (!(e instanceof Error && e.name === 'TimeoutError')) throw e;
+      befunde.push(`Neu gezeichnet beim Messen: ${g.name}`);
+      return undefined;
+    }
+  };
   const texte: number[] = [];
   for (const g of bild.texte) {
-    const ort = page.locator(`[data-ll-mess~="${g.kennung}"]`);
     const ist =
       g.flaeche && g.fuellung
         ? verhaeltnis(g.fuellung, g.flaeche)
-        : (await (g.isSvg ? svgTextKontrast(ort) : kontrast(ort))).verhaeltnis;
-    texte.push(checkMin(`Kontrast ${g.name} (${g.anzahl}×)`, ist, TEXT_MIN[licht]));
+        : (
+            await amVertreter(g, (ort) =>
+              g.isSvg ? svgTextKontrast(ort, VERTRETER_FRIST) : kontrast(ort, VERTRETER_FRIST),
+            )
+          )?.verhaeltnis;
+    if (ist !== undefined)
+      texte.push(checkMin(`Kontrast ${g.name} (${g.anzahl}×)`, ist, TEXT_MIN[licht]));
   }
   const raender: number[] = [];
   for (const g of bild.raender) {
-    const m = await randKontrast(page.locator(`[data-ll-mess~="${g.kennung}"]`));
+    const m = await amVertreter(g, (ort) => randKontrast(ort, 'left', VERTRETER_FRIST));
+    if (!m) continue;
     // Bei einer gefüllten Taste sind Rahmen und Fläche eins, dort zählt der Grund daneben.
     const ist = g.isGefuellt ? m.gegenAussen : Math.min(m.gegenAussen, m.gegenInnen);
     raender.push(checkMin(`Rahmen ${g.name} (${g.anzahl}×)`, ist, RAND_MIN));
@@ -611,6 +631,7 @@ export async function messeStand(
     )
     .toEqual([]);
   // Ohne Ziel oder Text wäre „kein Befund“ wahr, weil nichts gemessen ist.
+  expect(werte, `${name}: keine Messung kam zu Ende`).toBeDefined();
   expect(werte!.ziele, `${name}: Ziele`).toBeGreaterThan(4);
   expect(Number.isFinite(werte!.textKontrast), `${name}: Text`).toBe(true);
   test.info().annotations.push({
