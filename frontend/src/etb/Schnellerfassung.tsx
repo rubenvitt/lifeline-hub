@@ -3,9 +3,8 @@ import { Alert, Button, Checkbox, type InputRef, type RefSelectProps } from 'ant
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { DOKUMENT_ACCEPT } from '../api/dokumente';
-import { DATEINAME_ZU_LANG, istDateinameZuLang, UPLOAD_MAX_GROESSE } from '../api/upload';
-import { ApiError, AusgangUnbekannt, fehlerText, type UploadFortschritt } from '../api/client';
-import { ETB_ANHAENGE_MAX, ladeEtbAnhangHoch, type NeuerEintrag } from '../api/etb';
+import { ApiError, AusgangUnbekannt, fehlerText } from '../api/client';
+import { ETB_ANHAENGE_MAX, type NeuerEintrag } from '../api/etb';
 import { formatGroesse } from '../karten/formatGroesse';
 import { useOnline } from '../offline/useOnline';
 import type { EinsatzAnzeige, EtbBaustein, EtbEintragAnzeige, EtbTyp } from '../api/types';
@@ -17,7 +16,6 @@ import Tastenkuerzel from '../components/Tastenkuerzel';
 import { serienKuerzel } from '../components/Erfassung';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
 import UploadFortschrittAnzeige from '../components/UploadFortschritt';
-import { weiter } from '../components/useUploadFortschritt';
 import {
   Schnellerfassungszeile,
   Textstufe,
@@ -46,19 +44,24 @@ import {
   wirksameMetadaten,
 } from './standardRufname';
 import type { StandardRufnameZugriff } from './useStandardRufname';
+import {
+  addAnhaenge,
+  AnhangFehler,
+  releaseAnhaenge,
+  uploadAnhaenge,
+  type AnhangFortschritt,
+} from './anhaenge';
 import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
 import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
 import {
-  amZeilenanfang,
   baueEintrag,
   einheitAusSchluessel,
-  parseAtTrigger,
-  parseSlashTrigger,
   parseTypBefehl,
   TYP_BEFEHLE,
   TYP_BEFEHLE_MITARBEIT,
   fehlendeSeiten,
   filterAtEintraege,
+  findTrigger,
   hatFormatierung,
   METADATEN_FELDER,
   nachtragHinweis,
@@ -157,8 +160,7 @@ interface Props {
 /** Sendezustand einer Erfassung: läuft ein Versand, wie weit der Upload ist, welcher Grund steht. */
 export interface Versand {
   sendet: boolean;
-  /** Datei `n` von `von`, mit dem Stand ihrer Übertragung (LFH-878). */
-  fortschritt: { n: number; von: number; stand: UploadFortschritt } | null;
+  fortschritt: AnhangFortschritt | null;
   /** Hinweis an der Dateiliste — bleibt stehen bis zur nächsten Wahl oder zum nächsten Absenden. */
   hinweis: string | null;
   /**
@@ -177,29 +179,10 @@ export const VERSAND_RUHE: Versand = {
 };
 
 /**
- * Welche Datei schon oben liegt: nach einem Teilausfall lädt der nächste Versuch nur den
- * Rest. Auf Modulebene, weil der Tabwechsel die Schnellerfassung neu montiert; ein `WeakMap`
- * nach `File` hält keine Datei fest, die niemand mehr kennt. Lehnt der Server fachlich ab,
- * werden die Zuordnungen dieses Versuchs verworfen, weil die ID die Ursache sein könnte.
- */
-const hochgeladeneIds = new WeakMap<File, number>();
-
-const ANHANG_ZU_GROSS = `ist zu groß (${UPLOAD_MAX_GROESSE / 1024 / 1024} MiB erlaubt)`;
-/**
  * Absenden ohne Netz mit Dateien in der Liste (LFH-1078): Zustand statt Anleitung; den Ausweg
  * trägt der Knopf „Anhänge entfernen“ am Hinweis, nicht ein Satz.
  */
 const ANHANG_OFFLINE_SENDEN = 'Offline – Anhänge nicht sendbar';
-
-/**
- * Dieselbe Datei, neu gewählt: jede Dateiwahl liefert NEUE `File`-Objekte, ein
- * Identitätsvergleich griffe nie. Name, Größe und Änderungszeit trennen zwei Dateien
- * hinreichend — ein Foto zweimal am Eintrag ließe sich wegen der Unveränderlichkeit nicht
- * mehr entfernen.
- */
-function gleicheDatei(a: File, b: File): boolean {
-  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
-}
 
 /** Ein Feld, in dem getippt wird — der Startfokus nimmt es niemandem weg (LFH-1089). */
 function istEingabefeld(element: Element | null): boolean {
@@ -694,13 +677,11 @@ export default function Schnellerfassung({
   }, [rufname.standard]);
 
   function aktualisiereTrigger(text: string, caret: number) {
-    const slash = parseSlashTrigger(text, caret);
     // `@` gibt es im Berichtigungsmodus nicht: dort bleiben Von/An über `/von`, `/an`
     // erreichbar, aber die Zeile soll nichts still umschreiben, was das Original trug.
-    const at = slash.aktiv || berichtigungZu ? null : parseAtTrigger(text, caret);
-    const t = at?.aktiv ? at : slash;
-    setMenuModus(at?.aktiv ? 'at' : 'slash');
-    setTypenAnbieten(slash.aktiv && !berichtigungZu && amZeilenanfang(text, slash.start));
+    const t = findTrigger(text, caret, { isNurSlash: berichtigungZu != null });
+    setMenuModus(t.modus);
+    setTypenAnbieten(t.isAmZeilenanfang && !berichtigungZu);
     setMenuOffen(t.aktiv);
     setMenuFilter(t.filter);
     setTriggerStart(t.start);
@@ -847,23 +828,9 @@ export default function Schnellerfassung({
     }
   }
 
-  /**
-   * Dateiwahl: Name über 255 Zeichen, über 25 MiB, über der Höchstzahl und doppelt Gewähltes wird schon hier
-   * abgewiesen, jeweils mit Grund — nicht erst nach dem Upload.
-   */
+  /** Dateiwahl: Was nicht geht, wird mit Grund abgewiesen (`addAnhaenge`). */
   function dateienGewaehlt(liste: FileList | null) {
-    const neu = [...dateien];
-    const gruende: string[] = [];
-    for (const d of Array.from(liste ?? [])) {
-      if (istDateinameZuLang(d.name))
-        // Der Name selbst ist das Problem: gekürzt, sonst sprengt er die Zeile.
-        gruende.push(`${[...d.name].slice(0, 40).join('')}…: ${DATEINAME_ZU_LANG}`);
-      else if (d.size > UPLOAD_MAX_GROESSE) gruende.push(`${d.name} ${ANHANG_ZU_GROSS}`);
-      else if (neu.some((x) => gleicheDatei(x, d))) gruende.push(`${d.name} ist schon gewählt`);
-      else if (neu.length >= ETB_ANHAENGE_MAX)
-        gruende.push(`${d.name}: höchstens ${ETB_ANHAENGE_MAX} Anhänge je Eintrag`);
-      else neu.push(d);
-    }
+    const { dateien: neu, gruende } = addAnhaenge(dateien, Array.from(liste ?? []));
     setAnhangHinweis(gruende.length > 0 ? gruende.join(' · ') : null);
     setzeDateien(neu);
     // Dieselbe Datei soll sich nach dem Entfernen erneut wählen lassen.
@@ -876,35 +843,13 @@ export default function Schnellerfassung({
    * es wird NICHT erfasst.
    */
   async function ladeAnhaengeHoch(): Promise<number[] | null> {
-    const ids: number[] = [];
-    for (const [i, d] of dateien.entries()) {
-      let id = hochgeladeneIds.get(d);
-      if (id == null) {
-        const n = i + 1;
-        const von = dateien.length;
-        // Sofort ein Balken ohne Zahl; danach nur vorwärts (`weiter`), wie im Ablegen-Dialog.
-        let stand: UploadFortschritt = { phase: 'senden', anteil: null };
-        let laeuft = true;
-        setFortschritt({ n, von, stand });
-        try {
-          id = (
-            await ladeEtbAnhangHoch(einsatz.id, d, (neu) => {
-              if (!laeuft) return;
-              stand = weiter(stand, neu);
-              setFortschritt({ n, von, stand });
-            })
-          ).id;
-        } catch (e) {
-          setAnhangHinweis(uploadFehlerHinweis(d, e));
-          return null;
-        } finally {
-          laeuft = false;
-        }
-        hochgeladeneIds.set(d, id);
-      }
-      ids.push(id);
+    try {
+      return await uploadAnhaenge(einsatz.id, dateien, setFortschritt);
+    } catch (e) {
+      if (!(e instanceof AnhangFehler)) throw e;
+      setAnhangHinweis(uploadFehlerHinweis(e.datei, e.cause));
+      return null;
     }
-    return ids;
   }
 
   async function absenden() {
@@ -1014,12 +959,7 @@ export default function Schnellerfassung({
       try {
         await erfassen(eintrag);
       } catch (e) {
-        // Die IDs dieses Versuchs nur verwerfen, wenn die Ablehnung an ihnen liegen kann
-        // (400/422: unbekannt, gebunden, zu viele). Bei 403 oder 409 sind die Dateien frei und
-        // unverändert oben — ein zweiter Upload wäre nur Volumen und verwaiste Bytes.
-        if (e instanceof ApiError && (e.status === 400 || e.status === 422)) {
-          for (const d of dateien) hochgeladeneIds.delete(d);
-        }
+        releaseAnhaenge(dateien, e);
         // 409: die client_id steht schon für einen anderen Eintrag (zweiter Browser-Tab), oder der
         // Einsatz ist abgeschlossen. Der nächste Versuch nimmt einen neuen Schlüssel; mit
         // Aufrufer-id gibt `EtbEntwurfsTabs` dem Entwurf eine neue.
