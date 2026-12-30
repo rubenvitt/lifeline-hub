@@ -137,10 +137,6 @@
   gap: calc(var(--ll-b) * 0.8);
 }
 
-.ll-akte-satz {
-  margin: 0;
-}
-
 .ll-formular {
   display: grid;
   gap: calc(var(--ll-b) * 0.8);
@@ -156,35 +152,6 @@
 
 .ll-formular[hidden] {
   display: none;
-}
-
-/* Was die Taste daneben auslöst, steht in eigener Zeile über ihr. */
-.ll-akte-folge {
-  flex: 1 1 100%;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.ll-akte-folge > p {
-  margin: 0;
-}
-
-/* Nur quer über der Bildschirmtastatur (`Akte.css`). */
-.ll-akte-folge > .ll-akte-folge-kurz {
-  display: none;
-}
-
-.ll-akte-ablehnung {
-  font-weight: 600;
-}
-
-/* Am queren Handy zählt jede Zeile: dort neben ihr. */
-@media (max-height: 500px) {
-  .ll-akte-folge {
-    flex-basis: 14em;
-    align-self: center;
-  }
 }
 
 .ll-gruppe,
@@ -232,17 +199,6 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: grabbing;
-}
-
-/* Der Rückweg am Eintrag: was geschah, daneben die Taste. */
-.ll-rueckweg {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ll-a);
-  padding-block: calc(var(--ll-a) / 2);
-  overflow-wrap: anywhere;
 }
 
 /* Jeder Hinweis steht für sich, und die Taste dagegen klebt nicht an seinem Text. */

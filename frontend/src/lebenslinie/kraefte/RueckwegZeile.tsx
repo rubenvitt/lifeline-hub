@@ -10,6 +10,7 @@ import {
 } from '../bausteine';
 import type { Senden } from './useFormular';
 import type { Rueckweg, Rueckwege } from './useRueckwege';
+import './Schritte.css';
 
 interface RueckwegZeileProps {
   wege: Rueckwege;

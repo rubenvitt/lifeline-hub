@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { RueckwegZeile } from './RueckwegZeile';
+import './Schritte.css';
 
 interface SchrittMeldungProps extends ComponentProps<typeof RueckwegZeile> {
   /** Woran die letzten Schritte scheiterten (`useHandlung`). */

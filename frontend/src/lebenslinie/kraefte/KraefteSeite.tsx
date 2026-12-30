@@ -93,6 +93,7 @@ import { SPRUNG_ANGABEN } from './useAkteSprung';
 import { buildZiele, type VerschiebeSchritt } from './verschiebeZiele';
 import { zuerstZeilen } from './zuerstZeilen';
 import { buildZielAngaben } from './zielAngaben';
+import './Schritte.css';
 import './KraefteSeite.css';
 import { useAlarmRueckmeldungen } from '../../einsatzvorschlag/DiveraZahlen';
 

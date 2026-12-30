@@ -1,0 +1,44 @@
+/* Was ein Schritt in einer Akte sagt: was geschah, was er auslöst, warum er nicht ging. */
+.ll-akte-satz {
+  margin: 0;
+}
+
+/* Was die Taste daneben auslöst, steht in eigener Zeile über ihr. */
+.ll-akte-folge {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-folge > p {
+  margin: 0;
+}
+
+/* Nur quer über der Bildschirmtastatur (`Akte.css`). */
+.ll-akte-folge > .ll-akte-folge-kurz {
+  display: none;
+}
+
+.ll-akte-ablehnung {
+  font-weight: 600;
+}
+
+/* Am queren Handy zählt jede Zeile: dort neben ihr. */
+@media (max-height: 500px) {
+  .ll-akte-folge {
+    flex-basis: 14em;
+    align-self: center;
+  }
+}
+
+/* Der Rückweg am Eintrag: was geschah, daneben die Taste. */
+.ll-rueckweg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  overflow-wrap: anywhere;
+}
