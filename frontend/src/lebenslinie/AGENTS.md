@@ -608,7 +608,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   der Mitte und immer mit Auslassungszeichen. Reicht der Platz nicht für beide Enden, bleibt der Anfang.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
   eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
-  zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
+  zurück. Eine Weiterleitung schließt keins: Wer ein `<Navigate>` setzt, gibt ihm
+  `weiterleitungStand(location.key)` mit (`routing/platzAdresse.ts`, LLH-2712). Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
   Eines, das von unten aufgeht, wird dafür niedriger. Was seine Lage misst, nimmt `useLage`: Es misst
   auch beim Rollen und unter einem neuen Band.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
