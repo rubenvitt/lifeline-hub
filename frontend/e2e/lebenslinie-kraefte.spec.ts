@@ -1433,7 +1433,10 @@ test('In der Akte am Handy steht die Zeit der letzten Rückmeldung ganz da, auch
   );
   const rueckmeldung = page.locator('[data-vorn] .ll-einheit-angaben dd').first();
   // `innerText`: Verborgenes zählt nicht.
-  await expect(rueckmeldung).toHaveText(/^\d{4}, fällig seit \d{4}/, { useInnerText: true });
+  // Liegt die letzte Rückmeldung vor Mitternacht, trägt die Zeit den Tag davor (TTHHMM).
+  await expect(rueckmeldung).toHaveText(/^(\d{2})?\d{4}, fällig seit (\d{2})?\d{4}/, {
+    useInnerText: true,
+  });
   await page.locator('[data-vorn] .ll-akte').getByRole('button', { name: 'zurück' }).click();
   await openAbschnittVon(page, 'Trupp 2');
   await einheit(page, 'Trupp 2').click();
