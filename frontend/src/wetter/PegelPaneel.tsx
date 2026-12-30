@@ -12,6 +12,7 @@
  * Ohne festgelegten Pegel steht statt des Paneels {@link PegelLeerzeile} (LLH-1117).
  */
 import { Kette } from '../components/instrument/kette';
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import type { PegelAnzeige, PegelVerlauf } from '../api/types';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import {
@@ -75,6 +76,7 @@ export default function PegelPaneel({
   onNeuladen,
 }: PegelPaneelProps) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   return (
     <Paneel
       titel="Pegel"
@@ -114,16 +116,23 @@ export default function PegelPaneel({
                 }}
               >
                 <div style={{ flex: `0 1 ${BLOCK_BREITE}px`, minWidth: 0 }}>
-                  <Augenbraue als="h3">
-                    <Kette>
+                  {isRuhig ? (
+                    <h3 style={{ ...schriftStil('text'), margin: 0 }}>
+                      {[z.name, z.gewaesser].filter(Boolean).join(', ')}
+                    </h3>
+                  ) : (
+                    <Augenbraue als="h3">
                       {z.name}
                       {z.gewaesser ? ` · ${z.gewaesser}` : ''}
-                    </Kette>
-                  </Augenbraue>
+                    </Augenbraue>
+                  )}
                   <Stapel richtung="zeile" abstand="xs" ausrichten="baseline">
                     <span
                       {...stattKante(z.fall === 'ausfall' && z.ton === 'achtung' && 'achtung')}
-                      style={{ ...schriftStil('datenwert'), color: rollen.text }}
+                      style={{
+                        ...schriftStil(isRuhig ? 'seitentitel' : 'datenwert'),
+                        color: rollen.text,
+                      }}
                     >
                       {z.wert}
                     </span>

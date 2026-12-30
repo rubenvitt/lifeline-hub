@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'react';
+import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
 import DashboardPaneel, { type DashboardPaneelBasis } from './DashboardPaneel';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
@@ -74,7 +75,10 @@ export function Verteilungsliste({
   dichte?: VerteilungsDichte;
 } & Pick<HTMLAttributes<HTMLUListElement>, 'aria-label'>) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   const mass = DICHTE[dichte];
+  // Neuer Rahmen: höchstens eine Stufe über dem Text („Ruhige Gestalt“, `lebenslinie/AGENTS.md`).
+  const wertGroesse = isRuhig ? Math.min(mass.wert, 16) : mass.wert;
   const inZeile = dichte === 'zeile';
   return (
     <ul
@@ -136,7 +140,7 @@ export function Verteilungsliste({
             </span>
             <span
               data-lfh={`${kennung}-wert`}
-              style={{ ...monoStil(mass.wert, 500), color: rollen.text }}
+              style={{ ...monoStil(wertGroesse, 500), color: rollen.text }}
             >
               {z.wert ?? '—'}
             </span>

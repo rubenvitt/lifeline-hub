@@ -620,7 +620,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Lesegröße. Ein Band sind Mengen und liest sich „13 unbearbeitet“, am Handy als eine Zeile;
     `alsInhalt` sind Angaben zu einer Sache und lesen sich „Kapazität 80“, am Handy untereinander.
     `titel` beginnt groß, `wort` ist seine Form im Satz („offene Rückrufe“). Ein Ziel ist
-    unterstrichen, Alarm behält Zeichen, Wort und Fläche.
+    unterstrichen, Alarm behält Zeichen, Wort und Fläche. Auch außerhalb von `Kennzahl` steht keine
+    Zahl allein über 18 px (`e2e/gestalt-kern.ts`, `riesenzahl`).
   - **Kein Kasten im Kasten:** In einem Paneel hat nichts einen zweiten Rahmen oder Grund
     (`innenRahmen`, `innenGrund` in `theme/randkante.ts`), Rasterzellen haben keine Fugen. Abstand oder
     eine Linie von 1 px trennt. Bedienelemente, Tabellenzellen, `Status` und `Marke` sind kein Kasten,

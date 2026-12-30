@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 /**
  * Misst „Ruhige Gestalt“ (`src/lebenslinie/AGENTS.md`): sichtbare Mittelpunkte zwischen Angaben,
- * umrandete Flächen in umrandeten Flächen und Kennzahlen über der Lesegröße. Bedienelemente,
+ * umrandete Flächen in umrandeten Flächen und einzeln stehende Zahlen über der Lesegröße. Bedienelemente,
  * Tabellenzellen und Etiketten (`Status`, `Marke`) sind kein Kasten.
  */
 export interface Gestaltbefund {
@@ -54,6 +54,9 @@ export function findeGestaltbefunde(
           s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 0.5 && farbig(s.outlineColor)
         );
       };
+      // Auch mit Vorzeichen, Einheit am Wert oder Dauer: „≈ 96“, „3,12“, „5 h 01 min“.
+      const isZahl = (text: string) =>
+        /^\s*[≈~+−-]?\s*\d[\d.,:/]*(\s*(h|min|m|cm|EP|%))?(\s*\d+\s*min)?\s*$/.test(text);
       const BEDIENUNG =
         'button, a, input, textarea, select, label, td, th, svg, [role=button], [role=radio], [role=tab], [role=combobox], .ant-select, .ant-select-selector, .ant-input-affix-wrapper, .ant-picker, .ant-input-number, .ant-btn, .ant-segmented, .ant-checkbox, .ant-tag, .ant-switch, [data-lfh="status"], [data-lfh="marke"]';
       for (const el of document.querySelectorAll('body *')) {
@@ -73,7 +76,7 @@ export function findeGestaltbefunde(
             wert: (el.parentElement?.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 90),
           });
         const groesse = parseFloat(getComputedStyle(el).fontSize);
-        if (/\d/.test(text) && groesse > zahlMax && el.closest('[data-lfh^="kennzahl"]'))
+        if (isZahl(text) && groesse > zahlMax && !el.closest(BEDIENUNG))
           befunde.push({
             art: 'riesenzahl',
             ort: name(el),
