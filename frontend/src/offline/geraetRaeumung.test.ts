@@ -242,12 +242,12 @@ describe('gemerkte Unwetterwarnungen: „gesehen“ bleibt, die Warnungen gehen'
     const alt = {
       ...GESEHEN,
       gesehenAt: Date.now(),
-      warnungen: [{ ereignis: 'GEWITTER', ort: '7986' }],
+      warnungen: [{ ereignis: 'GEWITTER', ort: 'ORTSMARKE-ALT' }],
     };
     localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:7`, JSON.stringify({ x: alt }));
     localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:8`, '{');
     await geraetRaeumen('abmelden');
-    expect(JSON.stringify({ ...localStorage })).not.toContain('7986');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('ORTSMARKE-ALT');
     expect(localStorage.getItem(`lifeline-unwetter-gemeldet:${A}:8`)).toBeNull();
     expect(ladeGedaechtnis(A, 7)).toHaveProperty('x');
   });
