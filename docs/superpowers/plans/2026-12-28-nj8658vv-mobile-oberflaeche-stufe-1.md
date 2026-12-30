@@ -107,6 +107,24 @@ interface FilterBereichProps {
 - [x] **Step 2:** Gefahren am Handy: je Gefahr eine Zeile mit den betroffenen Schutzgütern als Text, Druck öffnet dieselbe Bearbeitung wie heute die Zelle; Griffe zählen und im Test festhalten.
 - [x] **Step 3:** Lauf grün, Commit.
 
+### Task 7b: Keine farbigen Balken, keine Großbuchstaben (Nachtrag, Vorgabe vom 29.12.2026)
+
+**Files:** Create `theme/randkante.ts`, `theme/randkante.guard.test.ts`, `e2e/lebenslinie-ohne-balken.spec.ts`. Modify alle Stellen mit einer farbigen Kante an nur einer senkrechten Seite, `theme/sprache.css`.
+
+Gilt im neuen Rahmen auf allen Größen, auch in Dialogen und Blättern; alter Rahmen, Druck, Gerätehülle und Großbild bleiben gleich.
+
+- [x] **Step 1:** Eine Quelle für Kante und Großbuchstaben mit Rückfall auf den bisherigen Wert; der Rahmen schaltet sie an `<html>`.
+- [x] **Step 2:** Was der Balken sagte, steht als Zeichen und Wort da, wo es drängt auf getönter Fläche; „Achtung“ trägt ◆ statt ▮.
+- [x] **Step 3:** Wächter im Quelltext (Ausnahmen mit Grund) und an den berechneten Stilen je Seite bei 390 und 1440, Regel in `lebenslinie/AGENTS.md`, Commit.
+
+### Task 7c: Ruhige Gestalt an den gemeinsamen Bausteinen (Nachtrag)
+
+**Files:** Create `components/instrument/kette.tsx`, `e2e/gestalt-kern.ts`. Modify `components/instrument/{Kennzahl,Paneel,MetaZeile,Datenraster}.tsx`, `kommunikation/KommKarte.tsx`, `betreuung/{StellenBlock,BezirkTabelle}.tsx`, `verpflegung/ZeitfensterKarte.tsx`.
+
+- [x] **Step 1:** Zahl und Wort lesen sich als Satz, keine Riesenzahl; kein Kasten im Kasten; keine Mittelpunkte zwischen Angaben.
+- [x] **Step 2:** Karten der Betreuungsstellen und Bezirke am Handy deutlich niedriger, „Verlauf“, „Belegung melden“ und Menü in einer Reihe.
+- [x] **Step 3:** Der Wächter aus 7b misst die neuen Verbote mit; was Stufe 2 und 3 umbauen, steht dort in `OFFEN`. Commit.
+
 ### Task 8: Messen, Regeln, Bilder, PR
 
 **Files:** Create `e2e/lebenslinie-handy-seiten.spec.ts`. Modify `frontend/AGENTS.md`, `lebenslinie/AGENTS.md`, `docs/anwender/` (Kapitel zur neuen Oberfläche).

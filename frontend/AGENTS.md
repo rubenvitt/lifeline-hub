@@ -149,8 +149,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   mitwachsend über `min(vw, vh)`). Jeder hat eine Karte im Design System, außer der Hülle
   `GrossbildFlaeche` (Portal und Vollbild).
 - **Seitenkopf** `components/EinsatzSeite.tsx` (`SEITENKOPF_HOEHE` 44 px, wächst mit der
-  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern, `aktionen` rechts (Primär blau
-  gefüllt, sekundär umrandet); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
+  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern (stehen
+  Worte eines Menschen darin, als Liste ihrer Teile), rechts `aktionen` (sekundär, umrandet) und dahinter `haupt`, die eine
+  Primäraktion (blau gefüllt; am Handy im neuen Rahmen steht sie unten, `lebenslinie/AGENTS.md`, „Am Handy“); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
   seine Breite. Kommt die Meta erst mit den Daten, hält `metaPlatzhalter` (ihre Form, Zahlen als
   `0`) ihre Breite, sonst brechen die Aktionen nachträglich um (LLH-1463). Wächst die Meta aus
   mehreren Abrufen zusammen, hält die Seite den Platz ihrer späten Teile selbst, sobald sie weiß,
@@ -1271,7 +1272,7 @@ anwendbar), „nicht geprüft" ist keins.
   dnd-kits `PointerSensor` schluckt nach einem Zug jeden Klick, bis ein 50-ms-Timer läuft; unter
   Last verhungert der Timer, und der erste echte Klick geht verloren. Guard und Gegenprobe in
   `zugPointerSensor.test.tsx`, Nachweis `e2e/uhs-grundriss-menue-belegung.spec.ts`.
-- **„Genau eine Primäraktion"** prüft der Kopf (`data-lfh="seitenkopf-aktionen"`), nicht global.
+- **„Genau eine Primäraktion"** steht in `haupt` der `EinsatzSeite`; das prüft der Kopf (`data-lfh="seitenkopf-aktionen"`), nicht global.
   **Höchstens zwei Handlungen als Knopf im Kopf einer Detailseite** (LLH-1722, Spec
   `bedien-muster`): die Primäraktion und eine zweite, ein Statusschritt vor „Bearbeiten“; alles
   Weitere (Stornieren, Bearbeiten an zweiter Stelle, Rückwege) steht im ⋮ des Kopfs. So steht der
@@ -1285,8 +1286,8 @@ anwendbar), „nicht geprüft" ist keins.
   Knöpfe, unter `md` und in den Stufen 48 / 72 in jeder Breite hinter EINEM Auslöser „Weitere“
   (`MenueAusloeser`, Name nennt die Seite; Weiche `nebenwegeImMenue`, Seiten mit eigenem Kopf
   `useNebenwegeImMenue`). Eine Seite, deren Kopf mit Knöpfen je Nebenweg umbräche, setzt
-  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
-  muss: Segmentleiste und genau eine Erfassung, auf der Tiere-Liste dazu „Vermisst melden“ (auf
+  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` und `haupt` bleibt nur, was am Handy sichtbar sein
+  muss: Segmentleiste (`aktionen`) und genau eine Erfassung (`haupt`), auf der Tiere-Liste dazu „Vermisst melden“ (auf
   der Betroffenen-Liste ab `md`, darunter hinter „Weitere“, LLH-2420). Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
   Befehl (LFH-1079: Sprung und Drucken über `etb/useZumEtbEintrag.ts` und
   `components/druck/useDruckNebenwege.ts`; ein gesperrter Weg nennt den Grund im `label`).
@@ -1627,7 +1628,7 @@ anwendbar), „nicht geprüft" ist keins.
   (Primärknopf, Nebenaktionen, Zusammenfassung); „Abbrechen“ steht dort als Text im Schließknopf des
   Kopfs, Einstellungszeile und „Speichern und nächste“ am Formularende (LLH-1763). Primär steht im Kopf, im Paneel und in
   der Zeile vorn, im Fuß hinten; die Reihe ordnet nicht um. In Tabellenzellen und Zeilen, die ihre
-  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` der `EinsatzSeite` wird zum
+  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` oder `haupt` der `EinsatzSeite` wird zum
   Fragment, denn die Kopfhülle ist selbst eine Knopfreihe; nur eine Reihe mit Druckklasse oder
   Hülle bleibt eine eigene `Knopfreihe` (Kräfte, Lagebericht). Bestand in
   `components/knopfreihe.schuld.ts` (Ratsche, `knopfreihe.guard.test.ts`). antds eigene Füße

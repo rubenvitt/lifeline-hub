@@ -628,13 +628,36 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ebenso Zeichnung und Karte (Grundriss, Organigramm, Kartenausschnitt).
   - **Keine Mittelpunkte zwischen Angaben:** Komma, Abstand oder eigene Zeile, vorgelesen getrennt. Wer
     eine Kette baut, nimmt `Kette`, `useTrenner`, `KopfKette` („Einheiten: 2 ohne Ausgabe“) oder
-    `WortMitZahl` („Mit Ausgabe (3)“) aus `components/instrument/kette.tsx`. Kopf, Paneel, Status,
-    Kennzahl und Zeitachse setzen eine fertige Kette selbst um. Ein Mittelpunkt in `title` bleibt.
+    `WortMitZahl` („Mit Ausgabe (3)“) aus `components/instrument/kette.tsx`. Kopf, Paneel
+    und Kennzahl setzen eine fertige Kette selbst um. Ein Mittelpunkt in `title` bleibt.
+  - **Was ein Mensch geschrieben hat, bleibt Zeichen für Zeichen stehen** (Meldungstext, Tagebuch, Name,
+    Ort, Funkrufname), auch ein Mittelpunkt darin: Das Tagebuch hat Beweiswert. `Zeitachseneintrag`,
+    `Status` und `AlarmZeile` ändern deshalb nichts; der Aufrufer setzt nur seinen Trenner
+    (`useTrenner`). In einer `Kette`, einer Notiz oder am Paneelkopf steht solcher Text in `Wortlaut`,
+    in der `meta` der `EinsatzSeite` als Liste der Teile. Wächter: `components/instrument/wortlaut.test.tsx`.
   - **Eine Quelle:** `useRuhigeGestalt()` (`einsatz/neuerRahmen.ts`) schaltet das DOM, der Schalter an
     `<html>` die Fläche. Im alten Rahmen, im Druck, an der Gerätehülle und im Großbild
     (`BisherigContext`) steht beides wie bisher.
   - **Wächter:** `e2e/lebenslinie-ohne-balken.spec.ts` (`findeGestaltbefunde`) auf jeder Seite; was noch
     umzubauen ist, steht dort in `OFFEN` und geht mit dem Umbau.
+- **Am Handy** (`isAmHandy`: unter 768 px Breite oder 500 px Höhe) erfahren alte Seiten vom neuen Rahmen nur
+  über `useHandyRahmen` (`einsatz/neuerRahmen.ts`):
+  - **Der erste Eintrag einer Liste steht höchstens 300 px unter dem oberen Rand** (390 × 844 und
+    360 × 800, Hand „hand“, ohne Alarm). Zwei benannte Ausnahmen: Kräfte als Personen 345, Überblick mit
+    „Einsatz starten“ 315. Eine Grenze wird nicht gehoben, die Seite wird kürzer. Wächter:
+    `e2e/lebenslinie-handy-seiten.spec.ts`; eine neue Listenseite kommt dort dazu.
+  - **Die eine Primäraktion steht unten beim Daumen:** `haupt` der `EinsatzSeite`, oder `HauptPlatz`, wo
+    die Taste nicht im Kopf steht. `isHauptImKopf` nur, wenn sie mangels Recht oder Modul auf Dauer
+    gesperrt ist: Dann steht sie beim Grund, und unten bleibt „Als Nächstes“.
+  - **Filter, Sortierung und Ansicht** gehen in `components/FilterBereich.tsx`: Die Suche bleibt
+    stehen, alles andere liegt hinter einer Taste (`FilterKnopf`), jede gesetzte Wahl steht als Text mit
+    „aufheben“ da. „Filter (n)“ zählt nur, was Einträge verbirgt (`isEinschraenkung`). Nie zwei
+    „Filter“ auf einer Seite: Trägt der Kopf die Taste, bekommt der Bereich `isOffen`.
+  - **Zahlen über einer Liste** sind eine Zeile (`.lfh-zahlenzeile`), die in sich rollt. `hasZiele`
+    hält ihre Höhe, wo eine Zahl erst mit den Daten zum Ziel wird. Ein `KlappBand` gibt es hier nicht:
+    Die Zeile kostet weniger als seine Klappe.
+  - **Eine Tabelle ist eine Liste:** `Datensicht` nimmt den Kartenzweig auch bei `form="tabelle"`. Ein
+    Blatt von unten bekommt `styles.section.maxHeight: '100dvh'`, sonst steht „Schließen“ über dem Rand.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.
