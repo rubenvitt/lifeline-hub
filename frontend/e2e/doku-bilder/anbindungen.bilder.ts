@@ -15,6 +15,10 @@ import { anmelden, expect, fotografiere, test, uhrAnhalten } from './kern';
  *                           eines Divera-Adapters, LLH-2669)
  *   divera-fahrzeuge.png    frontend/src/pages/einstellungen/AdapterDiveraFahrzeuge.tsx (Paneel
  *                           „Fahrzeuge“ der Art „Divera 24/7 · Fahrzeugstatus“, LLH-2670)
+ *   divera-rueckmeldungen.png frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx mit
+ *                           `DiveraZahlen.tsx` (Rückmeldungen am Vorschlag, LLH-2739)
+ *   divera-verfuegbarkeit.png frontend/src/einsatzvorschlag/DiveraZahlen.tsx (Paneel
+ *                           „Verfügbarkeit“ auf „Einsätze“, LLH-2739)
  *
  * HERMETISCH: Noch kennt kein Server eine Adapterart (`Verzeichnis::produktiv()` ist leer, die
  * erste kommt mit Divera, LLH-1193). Liste, Verlauf und Prüfung kommen deshalb per `page.route`
@@ -332,6 +336,69 @@ async function vorbereiten(page: Page): Promise<void> {
   await stelle(page, jetzt);
 }
 
+/**
+ * Ein Vorschlag aus Divera mit Rückmeldungen und die Verfügbarkeit (LLH-2739), in der Wire-Form
+ * von `Einsatzvorschlag` und `DiveraVerfuegbarkeitListe`. Nur Zahlen, Lage aus der Übung.
+ */
+async function stelleDiveraZahlen(page: Page, jetzt: Date) {
+  const vorschlag = {
+    id: 41,
+    state: 'offen',
+    created_at: wire(jetzt, 6),
+    last_message_at: wire(jetzt, 4),
+    alarmiert_at: wire(jetzt, 6),
+    einsatznummer: '2612300041',
+    stichwort: 'TH 1',
+    meldung: 'ÜBUNG – Starkregen Musterstadt, Keller unter Wasser',
+    ort: { strasse: 'Hauptstraße', hausnummer: '1', plz: '12345', gemeinde: 'Musterstadt' },
+    ort_zeile: 'Hauptstraße 1, 12345 Musterstadt',
+    einsatzmittel: [],
+    zusatz: [],
+    is_test: false,
+    hint_earlier: false,
+    message_count: 2,
+    source: { kind: 'adapter', access_id: 'a4', name: 'Divera Wache 1', profile: 'divera' },
+    rueckmeldungen: {
+      status: [
+        { name: 'Komme', anzahl: 8 },
+        { name: 'Später', anzahl: 3 },
+        { name: 'Nicht', anzahl: 1 },
+      ],
+      beantwortet: 12,
+      alarmiert: 40,
+      geaendert_at: wire(jetzt, 1),
+    },
+  };
+  await page.route('**/api/incident-suggestions', (route) =>
+    route.fulfill({ json: { items: [vorschlag] } }),
+  );
+  await page.route('**/api/availability', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            adapter_id: 'a4',
+            name: 'Divera Wache 1',
+            verfuegbarkeit: {
+              status: [
+                { name: 'Verfügbar', anzahl: 14 },
+                { name: 'Bedingt verfügbar', anzahl: 5 },
+                { name: 'Nicht verfügbar', anzahl: 9 },
+              ],
+              qualifikationen: [
+                { name: 'Sanitäter', anzahl: 6 },
+                { name: 'Rettungssanitäter', anzahl: 4 },
+                { name: 'Notfallsanitäter', anzahl: 2 },
+              ],
+              geaendert_at: wire(jetzt, 3),
+            },
+          },
+        ],
+      },
+    }),
+  );
+}
+
 test.describe('anbindungen', () => {
   test('Paneel „Adapter“', async ({ page }) => {
     await vorbereiten(page);
@@ -382,5 +449,18 @@ test.describe('anbindungen', () => {
     await expect(paneel.locator('[data-lfh="divera-fahrzeug"]')).toHaveCount(4);
     await expect(paneel.locator('[data-lfh="divera-vorschlag"]')).toBeVisible();
     await fotografiere(paneel, KAPITEL, 'divera-fahrzeuge');
+  });
+
+  test('Rückmeldungen und Verfügbarkeit aus Divera auf „Einsätze“', async ({ page }) => {
+    await anmelden(page);
+    const jetzt = await uhrAnhalten(page);
+    await stelleDiveraZahlen(page, jetzt);
+    await page.goto('/einsaetze');
+    const band = page.locator('[data-lfh="einsatzvorschlag-band"]');
+    await expect(band.locator('[data-lfh="divera-rueckmeldungen"]')).toBeVisible();
+    await fotografiere(band, KAPITEL, 'divera-rueckmeldungen');
+    const paneel = page.locator('[data-lfh="divera-verfuegbarkeit"]');
+    await expect(paneel.getByRole('group', { name: 'Verfügbarkeit' })).toBeVisible();
+    await fotografiere(paneel, KAPITEL, 'divera-verfuegbarkeit');
   });
 });

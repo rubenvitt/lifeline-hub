@@ -25,6 +25,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ZeilenFehler, SpeicherFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { amHubAdresse, amHubText, quelleText, vorschlagTitel } from './einsatzvorschlagText';
+import { RueckmeldungenZeile } from './DiveraZahlen';
 
 const TITEL = 'Einsatzvorschläge';
 
@@ -187,6 +188,7 @@ export default function EinsatzvorschlagBand({
                     {v.similar_id != null && <Marke>möglicherweise derselbe Alarm</Marke>}
                   </span>
                   {v.ort_zeile && <Textstufe als="div">{v.ort_zeile}</Textstufe>}
+                  {v.rueckmeldungen && <RueckmeldungenZeile r={v.rueckmeldungen} />}
                   {grund && <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />}
                   <Knopfreihe aria-label={`Einsatzvorschlag ${titel}`}>
                     <Button type="primary" onClick={() => onAnnehmen(v)}>

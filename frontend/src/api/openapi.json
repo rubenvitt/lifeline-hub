@@ -7634,6 +7634,121 @@
           }
         }
       },
+      "DiveraRueckmeldungen": {
+        "type": "object",
+        "description": "Die Rückmeldungen eines Divera-Alarms als Zahl (LLH-2739).",
+        "required": [
+          "status",
+          "beantwortet"
+        ],
+        "properties": {
+          "alarmiert": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Wie viele alarmiert wurden (`count_recipients`)."
+          },
+          "beantwortet": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wie viele überhaupt geantwortet haben, auch ohne erkennbaren Status."
+          },
+          "geaendert_at": {
+            "type": "string",
+            "description": "Wann sich die Zahlen zuletzt geändert haben (UTC); setzt der Lauf."
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraZahl"
+            },
+            "description": "Je Rückmeldestatus in der Reihenfolge der Einheit; die Status der Einsatzrückmeldung\nstehen auch mit 0 da."
+          }
+        }
+      },
+      "DiveraVerfuegbarkeit": {
+        "type": "object",
+        "description": "Die Personalverfügbarkeit einer Divera-Einheit als Zahl (LLH-2739).",
+        "required": [
+          "status",
+          "qualifikationen"
+        ],
+        "properties": {
+          "geaendert_at": {
+            "type": "string",
+            "description": "Wann sich die Zahlen zuletzt geändert haben (UTC); setzt der Lauf."
+          },
+          "qualifikationen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraZahl"
+            },
+            "description": "Aufschlüsselung des ersten Status nach Qualifikation, nur Einträge über 0. Für die übrigen\nStatus gibt es sie bewusst nicht: in kleinen Gruppen verriete „1 NotSan nicht verfügbar“\neine Person."
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraZahl"
+            },
+            "description": "Je Verfügbarkeitsstatus in der Reihenfolge der Einheit."
+          }
+        }
+      },
+      "DiveraVerfuegbarkeitEintrag": {
+        "type": "object",
+        "description": "Die Personalverfügbarkeit eines Divera-Adapters (LLH-2739): nur Zahlen.",
+        "required": [
+          "adapter_id",
+          "name",
+          "verfuegbarkeit"
+        ],
+        "properties": {
+          "adapter_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name des Adapters, wie der Admin ihn vergab."
+          },
+          "verfuegbarkeit": {
+            "$ref": "#/components/schemas/DiveraVerfuegbarkeit"
+          }
+        }
+      },
+      "DiveraVerfuegbarkeitListe": {
+        "type": "object",
+        "description": "Antwort von `GET /api/availability`.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraVerfuegbarkeitEintrag"
+            }
+          }
+        }
+      },
+      "DiveraZahl": {
+        "type": "object",
+        "description": "Eine Zahl mit ihrem Namen, etwa „Komme · 8“.",
+        "required": [
+          "name",
+          "anzahl"
+        ],
+        "properties": {
+          "anzahl": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "DiveraZuordnung": {
         "type": "object",
         "description": "Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org.",
@@ -9230,6 +9345,40 @@
           }
         }
       },
+      "EinsatzAlarmRueckmeldungen": {
+        "type": "object",
+        "description": "Die Rückmeldungen der Alarme eines Einsatzes (LLH-2739): Vorschläge mit Zählung, die in ihn\nübernommen oder mit ihm verknüpft sind, jüngste Alarmzeit zuerst.",
+        "required": [
+          "vorschlag_id",
+          "quelle_name",
+          "rueckmeldungen"
+        ],
+        "properties": {
+          "alarmiert_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quelle_name": {
+            "type": "string",
+            "description": "Name der Anbindung, etwa „Divera 24/7“."
+          },
+          "rueckmeldungen": {
+            "$ref": "#/components/schemas/DiveraRueckmeldungen"
+          },
+          "stichwort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vorschlag_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "EinsatzAnzeige": {
         "type": "object",
         "description": "Öffentliche Einsatz-Darstellung für API-Antworten,\ninklusive Org-Angaben und der Rolle des abfragenden Benutzers.",
@@ -10792,6 +10941,17 @@
               "null"
             ],
             "description": "Der Ort als eine Zeile für das Feld „Einsatzort“."
+          },
+          "rueckmeldungen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiveraRueckmeldungen",
+                "description": "Die Rückmeldungen am Alarm als Zahl (Divera mit eingeschalteter Zählung, LLH-2739)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "similar_id": {
             "type": [

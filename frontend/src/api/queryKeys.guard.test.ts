@@ -171,6 +171,8 @@ describe('queryKeys-Guard (e): der Einsatzkopf ist live (LFH-555)', () => {
       // LLH-1646: nicht übernommene Erfassungen, ihr Zähler steht im Kopf.
       'einsatz-bruchstelle',
       'einsatz-alarme',
+      // LLH-2739: neue Zahlen der Divera-Rückmeldungen im Block „Erwartet“.
+      'einsatz-alarm-rueckmeldungen',
     ]);
   });
 

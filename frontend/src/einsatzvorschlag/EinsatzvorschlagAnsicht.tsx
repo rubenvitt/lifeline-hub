@@ -8,6 +8,7 @@ import { globalKeys } from '../api/queryKeys';
 import { ladeEinsatzvorschlag } from '../api/einsatzvorschlaege';
 import { ApiError } from '../api/client';
 import type { EinsatzAnzeige, Einsatzvorschlag } from '../api/types';
+import { RueckmeldungenZeile } from './DiveraZahlen';
 import { Datenfeld, Datenraster, MetaZeile, Stapel, Textstufe } from '../components/instrument';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { SeitenFehler } from '../components/SeitenZustand';
@@ -155,6 +156,11 @@ export default function EinsatzvorschlagAnsicht({
                 </Textstufe>
               )}
             </Datenfeld>
+            {v.rueckmeldungen && (
+              <Datenfeld label="Rückmeldungen" breit>
+                <RueckmeldungenZeile r={v.rueckmeldungen} />
+              </Datenfeld>
+            )}
             {v.meldung && (
               <Datenfeld label={v.veranstaltung ? 'Bemerkung' : 'Meldung'} breit>
                 <span style={{ whiteSpace: 'pre-wrap' }}>{v.meldung}</span>

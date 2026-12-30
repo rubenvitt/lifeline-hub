@@ -251,3 +251,62 @@ pub(crate) async fn annehmen(
     .await;
     crate::einsatz::repo::laden(&state.pool, einsatz_id).await
 }
+
+/// Die Personalverfügbarkeit eines Divera-Adapters (LLH-2739): nur Zahlen.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DiveraVerfuegbarkeitEintrag {
+    pub adapter_id: String,
+    /// Name des Adapters, wie der Admin ihn vergab.
+    pub name: String,
+    pub verfuegbarkeit: crate::alarmuebernahme::divera::zaehlung::Verfuegbarkeit,
+}
+
+/// Antwort von `GET /api/availability`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DiveraVerfuegbarkeitListe {
+    pub items: Vec<DiveraVerfuegbarkeitEintrag>,
+}
+
+/// GET /api/availability — die anonyme Personalverfügbarkeit aus Divera, je Adapter mit
+/// eingeschalteter Zählung (LLH-2739). Sehen darf sie, wer Einsätze anlegen darf.
+pub async fn verfuegbarkeit(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+) -> Result<Json<DiveraVerfuegbarkeitListe>, AppError> {
+    pruefe_recht(&benutzer)?;
+    let adapter = {
+        let mut conn = state.pool.acquire().await?;
+        crate::adapter::repo::list_in_org(&mut conn, benutzer.org_id).await?
+    };
+    let items = adapter
+        .into_iter()
+        .filter(|a| a.art == crate::adapter::arten::divera::CODE)
+        .filter(|a| {
+            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(
+                &a.einstellungen_json,
+            )
+            .is_ok_and(|e| crate::adapter::arten::divera::zaehlt(&e))
+        })
+        .filter_map(|a| {
+            let stand = crate::adapter::arten::divera::DiveraStand::lesen(a.art_stand.as_deref());
+            Some(DiveraVerfuegbarkeitEintrag {
+                verfuegbarkeit: stand.verfuegbarkeit?,
+                adapter_id: a.id,
+                name: a.name,
+            })
+        })
+        .collect();
+    Ok(Json(DiveraVerfuegbarkeitListe { items }))
+}
+
+/// GET /api/incidents/{id}/alarm-responses — die Rückmeldungen der Alarme, die zu diesem Einsatz
+/// gehören (LLH-2739): je Alarm Zahlen je Status, keine Namen. Gehört zum Block „Erwartet“ und
+/// folgt daher dem Lesen der Nachforderungen.
+pub async fn alarm_rueckmeldungen(
+    State(state): State<AppState>,
+    ctx: crate::einsatz::kontext::EinsatzLesezugriff<crate::einsatz::modul::Nachforderungen>,
+) -> Result<Json<Vec<repo::AlarmRueckmeldungen>>, AppError> {
+    Ok(Json(
+        repo::rueckmeldungen_im_einsatz(&state.pool, ctx.einsatz.org_id, ctx.einsatz.id).await?,
+    ))
+}

@@ -78,6 +78,7 @@ import { useAdressSuche } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ereignisZukunft } from '../components/ungewoehnlich';
 import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
+import { VerfuegbarkeitPaneel } from '../einsatzvorschlag/DiveraZahlen';
 import EinsatzvorschlagBand from '../einsatzvorschlag/EinsatzvorschlagBand';
 import EinsatzvorschlagAnsicht from '../einsatzvorschlag/EinsatzvorschlagAnsicht';
 import {
@@ -746,6 +747,8 @@ function EinsaetzeInhalt() {
           {!isPending && darfAnlegen && (
             <EinsatzvorschlagBand aktive={aktive} onAnnehmen={annehmen} onAnsehen={setzeAnsicht} />
           )}
+          {/* Personalverfügbarkeit aus Divera, nur als Zahl (LLH-2739). */}
+          {!isPending && darfAnlegen && <VerfuegbarkeitPaneel />}
 
           <div ref={bereichRef} data-lfh="einsaetze-bereich" {...zuflussBereich}>
             {!isPending && sucheZeigen && (
