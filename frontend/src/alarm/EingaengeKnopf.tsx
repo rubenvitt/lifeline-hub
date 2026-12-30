@@ -467,7 +467,8 @@ export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
         // Am Handschirm trägt das Blatt auch die Alarme (LLH-1738): sein Name sagt es.
         title={istSchmal ? 'Alarme und Eingänge' : null}
         closable
-        styles={{ body: { paddingBlock: token.paddingSM } }}
+        // Sonst stünden Kopf und Schließen bei viel Inhalt über dem oberen Rand.
+        styles={{ section: { maxHeight: '100dvh' }, body: { paddingBlock: token.paddingSM } }}
       >
         <AlarmAbschnitt schliessen={schliessen} />
         {paneel}
