@@ -66,7 +66,11 @@ async fn laden_fuer_leser(
 /// Lädt nur den Einheiten-Namen (für ETB-Texte) einer aktiven Einheit; `NotFound`, falls nicht
 /// zum Einsatz, `Conflict`, falls aufgelöst (LLH-1079, jeder Schreibweg fragt hier oder über
 /// [`einheit_repo::require_aktiv_tx`]).
-async fn einheit_name(state: &AppState, einsatz_id: i64, eid: i64) -> Result<String, AppError> {
+pub(crate) async fn einheit_name(
+    state: &AppState,
+    einsatz_id: i64,
+    eid: i64,
+) -> Result<String, AppError> {
     let (name, aufgeloest) = sqlx::query_as::<_, (String, Option<String>)>(
         "SELECT name, aufgeloest_at FROM einsatz_einheit WHERE id = ? AND einsatz_id = ?",
     )

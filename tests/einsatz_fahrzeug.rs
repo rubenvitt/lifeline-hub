@@ -3012,3 +3012,418 @@ async fn ausser_dienst_steht_am_einsatzfahrzeug_nur_mit_stammbezug() {
         }
     }
 }
+
+// ── Status mehrerer Fahrzeuge einer Einheit (LLH-2693) ────────────────────────────────────────
+
+/// Drei Fahrzeuge in einer Einheit „1. Zug“, alle auf S2; S4 trägt die Marke „Eintreffen“.
+/// Liefert (app, pool, admin, einsatz, einheit, [ef], s2, s3, s4).
+async fn sammel_welt() -> (
+    axum::Router,
+    sqlx::SqlitePool,
+    String,
+    i64,
+    i64,
+    Vec<i64>,
+    i64,
+    i64,
+    i64,
+) {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let einheit = einheit_bilden(&app, &admin, einsatz, "1. Zug").await;
+    let (_, stati) = anfrage(&app, "GET", "/api/vehicle-statuses", &admin, None).await;
+    let nach_anfang = |p: &str| {
+        stati
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["label"].as_str().unwrap().starts_with(p))
+            .unwrap()["id"]
+            .as_i64()
+            .unwrap()
+    };
+    let (s2, s3, s4) = (nach_anfang("2"), nach_anfang("3"), nach_anfang("4"));
+    sqlx::query("UPDATE fahrzeug_status SET zeitachse_marke = 'eintreffen' WHERE id = ?")
+        .bind(s4)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut efs = Vec::new();
+    for name in ["RTW 1", "RTW 2", "KTW 3"] {
+        let ef = fahrzeug_disponieren(&app, &admin, einsatz, name).await;
+        let (s, _) = anfrage(
+            &app,
+            "PUT",
+            &format!("/api/incidents/{einsatz}/units/{einheit}/vehicles/{ef}"),
+            &admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        let (s, _) = fahrzeug_patch(
+            &app,
+            &admin,
+            einsatz,
+            ef,
+            &format!(r#"{{"status_id":{s2}}}"#),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        efs.push(ef);
+    }
+    (app, pool, admin, einsatz, einheit, efs, s2, s3, s4)
+}
+
+async fn sammel_setzen(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    einheit: i64,
+    status_id: i64,
+    fahrzeuge: &[(i64, Option<i64>)],
+) -> (StatusCode, serde_json::Value) {
+    let fahrzeuge: Vec<_> = fahrzeuge
+        .iter()
+        .map(|(ef, gesehen)| serde_json::json!({ "ef_id": ef, "erwartet_status_id": gesehen }))
+        .collect();
+    let body = serde_json::json!({ "status_id": status_id, "fahrzeuge": fahrzeuge });
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/units/{einheit}/vehicles/status"),
+        cookie,
+        Some(&body.to_string()),
+    )
+    .await
+}
+
+/// Die Belege aus `gesetzt` als Body der Sammel-Rücknahme.
+fn sammel_belege(antwort: &serde_json::Value) -> serde_json::Value {
+    let belege: Vec<_> = antwort["gesetzt"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| {
+            let mut b = g["status_ruecknahme"].clone();
+            b["ef_id"] = g["id"].clone();
+            b
+        })
+        .collect();
+    serde_json::json!({ "belege": belege })
+}
+
+async fn sammel_zuruecknehmen(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    einheit: i64,
+    body: &serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/units/{einheit}/vehicles/status/undo"),
+        cookie,
+        Some(&body.to_string()),
+    )
+    .await
+}
+
+/// ETB-Einträge, die mit `anfang` beginnen.
+async fn etb_mit(app: &axum::Router, cookie: &str, einsatz: i64, anfang: &str) -> Vec<String> {
+    system_etb_inhalte(app, cookie, einsatz)
+        .await
+        .into_iter()
+        .filter(|t| t.starts_with(anfang))
+        .collect()
+}
+
+/// Drei Fahrzeuge auf einen Status: alle gesetzt, je mit Beleg, ein ETB-Sammeleintrag mit jedem
+/// Funkrufnamen, kein Eintrag je Fahrzeug, und das Eintreffen der Einheit nur einmal.
+#[tokio::test]
+async fn sammelstatus_setzt_alle_mit_einem_etb_eintrag() {
+    let (app, pool, admin, einsatz, einheit, efs, s2, _s3, s4) = sammel_welt().await;
+    let einzel_vorher = etb_mit(&app, &admin, einsatz, "Fahrzeug «").await.len();
+    let gesehen: Vec<_> = efs.iter().map(|ef| (*ef, Some(s2))).collect();
+    let (s, json) = sammel_setzen(&app, &admin, einsatz, einheit, s4, &gesehen).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    let gesetzt = json["gesetzt"].as_array().unwrap();
+    assert_eq!(gesetzt.len(), 3, "{json}");
+    for g in gesetzt {
+        assert_eq!(g["status_id"], s4);
+        assert_eq!(g["status_ruecknahme"]["vorher_status_id"], s2);
+        assert_eq!(g["status_ruecknahme"]["status_id"], s4);
+    }
+    assert!(json["uebersprungen"].as_array().unwrap().is_empty());
+    for ef in &efs {
+        assert_eq!(
+            fahrzeug_zeile(&app, &admin, einsatz, *ef).await["status_id"],
+            s4
+        );
+    }
+    let sammel = etb_mit(&app, &admin, einsatz, "Einheit «1. Zug»: Status «").await;
+    assert_eq!(sammel.len(), 1, "{sammel:?}");
+    for name in [
+        "«RTW 1» (vorher «2",
+        "«RTW 2» (vorher «2",
+        "«KTW 3» (vorher «2",
+    ] {
+        assert!(sammel[0].contains(name), "{name} fehlt: {}", sammel[0]);
+    }
+    assert_eq!(
+        etb_mit(&app, &admin, einsatz, "Fahrzeug «").await.len(),
+        einzel_vorher,
+        "kein Eintrag je Fahrzeug"
+    );
+    assert_eq!(
+        einheit_ereignisse(&pool, einheit).await,
+        vec![("eintreffen".into(), false)]
+    );
+}
+
+/// Ein Fahrzeug, das inzwischen jemand anders gesetzt hat, bleibt stehen und wird mit Namen und
+/// jetzigem Status genannt; eines, das schon so steht, ebenfalls. Die übrigen werden gesetzt.
+#[tokio::test]
+async fn sammelstatus_ueberspringt_geaenderte_und_nennt_sie() {
+    let (app, _pool, admin, einsatz, einheit, efs, s2, s3, s4) = sammel_welt().await;
+    // RTW 2 ist inzwischen auf S4 (Funk), KTW 3 steht schon auf dem Ziel S3.
+    for (ef, sid) in [(efs[1], s4), (efs[2], s3)] {
+        let (s, _) = fahrzeug_patch(
+            &app,
+            &admin,
+            einsatz,
+            ef,
+            &format!(r#"{{"status_id":{sid}}}"#),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+    }
+    let (s, json) = sammel_setzen(
+        &app,
+        &admin,
+        einsatz,
+        einheit,
+        s3,
+        &[(efs[0], Some(s2)), (efs[1], Some(s2)), (efs[2], Some(s3))],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    let gesetzt = json["gesetzt"].as_array().unwrap();
+    assert_eq!(gesetzt.len(), 1, "{json}");
+    assert_eq!(gesetzt[0]["id"], efs[0]);
+    let ueber = json["uebersprungen"].as_array().unwrap();
+    assert_eq!(ueber.len(), 2, "{json}");
+    assert_eq!(ueber[0]["ef_id"], efs[1]);
+    assert_eq!(ueber[0]["funkrufname"], "RTW 2");
+    assert_eq!(ueber[0]["grund"], "veraltet");
+    assert_eq!(ueber[0]["status_id"], s4);
+    assert!(ueber[0]["status_label"].as_str().unwrap().starts_with('4'));
+    assert_eq!(ueber[1]["funkrufname"], "KTW 3");
+    assert_eq!(ueber[1]["grund"], "unveraendert");
+    assert_eq!(
+        fahrzeug_zeile(&app, &admin, einsatz, efs[1]).await["status_id"],
+        s4
+    );
+    let sammel = etb_mit(&app, &admin, einsatz, "Einheit «1. Zug»: Status «").await;
+    assert_eq!(sammel.len(), 1, "{sammel:?}");
+    assert!(sammel[0].contains("«RTW 1»") && !sammel[0].contains("«RTW 2»"));
+
+    // Ist nichts mehr zu tun, schreibt der Sammelweg auch keinen Eintrag.
+    let (s, json) = sammel_setzen(&app, &admin, einsatz, einheit, s3, &[(efs[0], Some(s3))]).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert!(json["gesetzt"].as_array().unwrap().is_empty());
+    assert_eq!(
+        etb_mit(&app, &admin, einsatz, "Einheit «1. Zug»: Status «")
+            .await
+            .len(),
+        1
+    );
+}
+
+/// Die Sammel-Rücknahme stellt je Fahrzeug den vorigen Status her, streicht das Eintreffen und
+/// schreibt einen Eintrag. Die Belege passen auch auf den Einzelweg.
+#[tokio::test]
+async fn sammelstatus_zuruecknehmen_stellt_jedes_fahrzeug_her() {
+    let (app, pool, admin, einsatz, einheit, efs, s2, _s3, s4) = sammel_welt().await;
+    let gesehen: Vec<_> = efs.iter().map(|ef| (*ef, Some(s2))).collect();
+    let (_, gesetzt) = sammel_setzen(&app, &admin, einsatz, einheit, s4, &gesehen).await;
+    let (s, json) =
+        sammel_zuruecknehmen(&app, &admin, einsatz, einheit, &sammel_belege(&gesetzt)).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(
+        json["zurueckgenommen"].as_array().unwrap().len(),
+        3,
+        "{json}"
+    );
+    assert!(json["nicht_zurueckgenommen"].as_array().unwrap().is_empty());
+    for ef in &efs {
+        assert_eq!(
+            fahrzeug_zeile(&app, &admin, einsatz, *ef).await["status_id"],
+            s2
+        );
+    }
+    assert_eq!(
+        einheit_ereignisse(&pool, einheit).await,
+        vec![("eintreffen".into(), true)]
+    );
+    let zurueck = etb_mit(
+        &app,
+        &admin,
+        einsatz,
+        "Einheit «1. Zug»: Statuswechsel zurückgenommen für «",
+    )
+    .await;
+    assert_eq!(zurueck.len(), 1, "{zurueck:?}");
+    assert!(zurueck[0].contains("«KTW 3» («4"), "{}", zurueck[0]);
+
+    // Ein zweites Mal steht nichts mehr: alles veraltet, kein weiterer Eintrag.
+    let (s, json) =
+        sammel_zuruecknehmen(&app, &admin, einsatz, einheit, &sammel_belege(&gesetzt)).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert!(json["zurueckgenommen"].as_array().unwrap().is_empty());
+    let nicht = json["nicht_zurueckgenommen"].as_array().unwrap();
+    assert!(nicht.iter().all(|n| n["grund"] == "veraltet"), "{json}");
+
+    // Der Beleg eines Fahrzeugs geht auch über den Einzelweg.
+    let (_, wieder) =
+        sammel_setzen(&app, &admin, einsatz, einheit, s4, &[(efs[0], Some(s2))]).await;
+    let beleg = wieder["gesetzt"][0]["status_ruecknahme"].clone();
+    let (s, json) = status_zuruecknehmen(&app, &admin, einsatz, efs[0], &beleg).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(json["status_id"], s2);
+}
+
+/// Ist eines inzwischen erneut gewechselt, bleibt es und wird genannt; die anderen kommen zurück.
+#[tokio::test]
+async fn sammelstatus_zuruecknehmen_nennt_inzwischen_geaenderte() {
+    let (app, _pool, admin, einsatz, einheit, efs, s2, s3, s4) = sammel_welt().await;
+    let gesehen: Vec<_> = efs.iter().map(|ef| (*ef, Some(s2))).collect();
+    let (_, gesetzt) = sammel_setzen(&app, &admin, einsatz, einheit, s3, &gesehen).await;
+    let (s, _) = fahrzeug_patch(
+        &app,
+        &admin,
+        einsatz,
+        efs[1],
+        &format!(r#"{{"status_id":{s4}}}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, json) =
+        sammel_zuruecknehmen(&app, &admin, einsatz, einheit, &sammel_belege(&gesetzt)).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(
+        json["zurueckgenommen"].as_array().unwrap().len(),
+        2,
+        "{json}"
+    );
+    let nicht = json["nicht_zurueckgenommen"].as_array().unwrap();
+    assert_eq!(nicht.len(), 1, "{json}");
+    assert_eq!(nicht[0]["funkrufname"], "RTW 2");
+    assert_eq!(nicht[0]["grund"], "veraltet");
+    assert_eq!(nicht[0]["status_id"], s4);
+    assert_eq!(
+        fahrzeug_zeile(&app, &admin, einsatz, efs[0]).await["status_id"],
+        s2
+    );
+    assert_eq!(
+        fahrzeug_zeile(&app, &admin, einsatz, efs[1]).await["status_id"],
+        s4
+    );
+}
+
+/// Eine andere Person darf nicht zurücknehmen: `frist`, nichts ändert sich.
+#[tokio::test]
+async fn sammelstatus_zuruecknehmen_durch_andere_person_ist_frist() {
+    let (app, _pool, admin, einsatz, einheit, efs, s2, s3, _s4) = sammel_welt().await;
+    let gesehen: Vec<_> = efs.iter().map(|ef| (*ef, Some(s2))).collect();
+    let (_, gesetzt) = sammel_setzen(&app, &admin, einsatz, einheit, s3, &gesehen).await;
+    let id = benutzer_anlegen(&app, &admin, "fritz", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, id, "fuehrungspersonal").await;
+    let fritz = login_cookie(&app, "fritz", "fritzpw1").await;
+    let (s, json) =
+        sammel_zuruecknehmen(&app, &fritz, einsatz, einheit, &sammel_belege(&gesetzt)).await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert!(json["zurueckgenommen"].as_array().unwrap().is_empty());
+    let nicht = json["nicht_zurueckgenommen"].as_array().unwrap();
+    assert_eq!(nicht.len(), 3);
+    assert!(nicht.iter().all(|n| n["grund"] == "frist"), "{json}");
+    for ef in &efs {
+        assert_eq!(
+            fahrzeug_zeile(&app, &admin, einsatz, *ef).await["status_id"],
+            s3
+        );
+    }
+}
+
+/// Ein Fahrzeug einer anderen Einheit oder ein entlassenes → 422 mit dem Funkrufnamen, und
+/// nichts wird geschrieben, auch an den übrigen nicht.
+#[tokio::test]
+async fn sammelstatus_fremdes_oder_entlassenes_fahrzeug_ist_422() {
+    let (app, _pool, admin, einsatz, einheit, efs, s2, s3, _s4) = sammel_welt().await;
+    let frei = fahrzeug_disponieren(&app, &admin, einsatz, "ELW 9").await;
+    let (s, json) = sammel_setzen(
+        &app,
+        &admin,
+        einsatz,
+        einheit,
+        s3,
+        &[(efs[0], Some(s2)), (frei, None)],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert!(json.to_string().contains("«ELW 9»"), "{json}");
+
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/vehicles/{}/stand-down", efs[2]),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, json) = sammel_setzen(
+        &app,
+        &admin,
+        einsatz,
+        einheit,
+        s3,
+        &[(efs[0], Some(s2)), (efs[2], Some(s2))],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    assert!(json.to_string().contains("«KTW 3»"), "{json}");
+    assert_eq!(
+        fahrzeug_zeile(&app, &admin, einsatz, efs[0]).await["status_id"],
+        s2
+    );
+    assert!(etb_mit(&app, &admin, einsatz, "Einheit «1. Zug»: Status «")
+        .await
+        .is_empty());
+}
+
+/// Leere Liste, doppelte Fahrzeuge, fehlender gesehener Status und unbekannter Status → 400.
+#[tokio::test]
+async fn sammelstatus_ungueltiger_body_ist_400() {
+    let (app, _pool, admin, einsatz, einheit, efs, s2, s3, _s4) = sammel_welt().await;
+    let pfad = format!("/api/incidents/{einsatz}/units/{einheit}/vehicles/status");
+    for body in [
+        serde_json::json!({ "status_id": s3, "fahrzeuge": [] }),
+        serde_json::json!({ "status_id": s3, "fahrzeuge": [
+            { "ef_id": efs[0], "erwartet_status_id": s2 },
+            { "ef_id": efs[0], "erwartet_status_id": s2 },
+        ] }),
+        serde_json::json!({ "status_id": s3, "fahrzeuge": [{ "ef_id": efs[0] }] }),
+        serde_json::json!({ "status_id": 999_999, "fahrzeuge": [
+            { "ef_id": efs[0], "erwartet_status_id": s2 },
+        ] }),
+    ] {
+        let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body.to_string())).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{body} → {json}");
+    }
+    assert_eq!(
+        fahrzeug_zeile(&app, &admin, einsatz, efs[0]).await["status_id"],
+        s2
+    );
+}
