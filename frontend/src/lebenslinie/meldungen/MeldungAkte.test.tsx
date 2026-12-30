@@ -71,13 +71,19 @@ describe('Fuß der Akte', () => {
       'Empfang bestätigen',
       ['Empfang bestätigen', 'Ich übernehme das', 'Erledigt'],
     ],
+    [
+      'Sofortmeldung ohne Auftrag',
+      { ...SOFORT, ...BESTAETIGT, ...GELESEN },
+      'Ich übernehme das',
+      ['Ich übernehme das', 'Auftrag erteilen', 'Erledigt'],
+    ],
   ])(
-    '%s: der nächste Schritt ist gefüllt, daneben steht der Rest',
+    '%s: der nächste Schritt ist gefüllt, daneben stehen höchstens zwei weitere und „Mehr“',
     async (_, teil, haupt, alle) => {
       stand.meldungen = [meldung(1, teil)];
       renderSeite('meldungen?meldung=1');
       await akte('Trupp 1');
-      await waitForFuss(...alle);
+      await waitForFuss(...alle, 'Mehr');
       expect(hell()).toBe(haupt);
     },
   );
@@ -98,7 +104,7 @@ describe('Fuß der Akte', () => {
     stand.uebernahmen = [VON_S2];
     renderSeite('meldungen?meldung=1');
     const offen = await akte('Trupp 1');
-    await waitForFuss('Von S2 übernehmen', 'Erledigt');
+    await waitForFuss('Von S2 übernehmen', 'Erledigt', 'Mehr');
     expect(hell()).toBeUndefined();
     expect(within(offen).getByText('bei S2')).toBeInTheDocument();
     expect(within(offen).getByRole('list', { name: 'Verlauf' })).toHaveTextContent(
@@ -229,7 +235,7 @@ describe('Übernehmen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /^Übernommen, aber nicht als in Arbeit eingetragen: Störung am Server$/,
     );
-    await waitForFuss('Erledigt');
+    await waitForFuss('Erledigt', 'Mehr');
   });
 
   it('lässt sich an Ort und Stelle zurücknehmen', async () => {
@@ -240,7 +246,7 @@ describe('Übernehmen', () => {
     await within(offen).findByText('Nr. 101 übernommen');
     await waitFor(() => expect(offen).toHaveTextContent('bei mir'));
     await userEvent.click(within(offen).getByRole('button', { name: 'Zurücknehmen' }));
-    await waitForFuss('Ich übernehme das', 'Erledigt');
+    await waitForFuss('Ich übernehme das', 'Erledigt', 'Mehr');
   });
 
   it('nimmt sie jemand anders, geht der Rückweg', async () => {
@@ -252,7 +258,7 @@ describe('Übernehmen', () => {
     stand.meldungen = [meldung(1, IN_ARBEIT)];
     stand.uebernahmen = [VON_S2];
     await act(() => stand.client.invalidateQueries());
-    await waitForFuss('Von S2 übernehmen', 'Erledigt');
+    await waitForFuss('Von S2 übernehmen', 'Erledigt', 'Mehr');
     expect(within(offen).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
@@ -265,7 +271,7 @@ describe('Übernehmen', () => {
     expect(stand.schritte).toEqual([]);
     await druecke('Von S2 übernehmen');
     await waitFor(() => expect(stand.schritte).toEqual(['assign 1 1', 'takeovers 1']));
-    await waitForFuss('Erledigt');
+    await waitForFuss('Erledigt', 'Mehr');
   });
 });
 
@@ -277,7 +283,7 @@ describe('Empfang bestätigen', () => {
     await userEvent.click(await within(offen).findByRole('button', { name: 'Empfang bestätigen' }));
     expect(within(offen).getByRole('alert')).toHaveTextContent('Lässt sich nicht zurücknehmen.');
     await userEvent.click(within(offen).getByRole('button', { name: 'Empfang bestätigen' }));
-    await waitForFuss('Ich übernehme das', 'Erledigt');
+    await waitForFuss('Ich übernehme das', 'Auftrag erteilen', 'Erledigt', 'Mehr');
     expect(offen).toHaveTextContent('Empfang bestätigt, Nutzer');
     expect(within(offen).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
     expect(ort()).toBe('meldungen?meldung=1');
@@ -328,7 +334,7 @@ describe('Wenn nichts geht', () => {
     act(() => setzeOnline(false));
     await within(offen).findByText('Ohne Verbindung nicht änderbar.');
     expect(fuss()).toEqual([]);
-    expect(within(offen).getByText('Wortlaut 1')).toBeInTheDocument();
+    expect(within(offen).getByText('Wortlaut 1', { selector: 'p' })).toBeInTheDocument();
     act(() => setzeOnline(true));
     await taste('Gelesen');
   });
@@ -348,7 +354,7 @@ describe('Wenn nichts geht', () => {
     await taste('Gelesen');
     stand.meldungen = [meldung(1, erledigt('11:00')), stand.meldungen[1]];
     await act(() => stand.client.invalidateQueries());
-    await waitForFuss('Wieder öffnen');
+    await waitForFuss('Wieder öffnen', 'Mehr');
     expect(offen).toHaveTextContent('Wortlaut 1');
     expect(within(offen).getByText(/^erledigt /)).toBeInTheDocument();
   });
@@ -364,6 +370,6 @@ describe('Wenn nichts geht', () => {
     expect(fuss()).toEqual(['Erneut laden']);
     stand.stoerung = {};
     await druecke('Erneut laden');
-    await waitForFuss('Wieder öffnen');
+    await waitForFuss('Wieder öffnen', 'Mehr');
   });
 });

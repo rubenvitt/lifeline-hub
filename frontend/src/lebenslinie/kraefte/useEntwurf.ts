@@ -124,6 +124,13 @@ export function useEntwurf<T extends object>(ziel: string, leer: T) {
   };
 }
 
+/** Steht unter dieser Adresse etwas, das noch niemand gesendet oder verworfen hat? */
+export function useHasEntwurf(ziel: string): boolean {
+  const kontext = use(EntwuerfeContext);
+  const person = useAuth().benutzer?.id;
+  return kontext?.[0].has(`${person}|${ziel}`) ?? false;
+}
+
 interface RejectAngaben<T> {
   /** Die Kennung steht am Server schon für etwas anderes; mit ihr käme dieser Entwurf nie durch. */
   isNeueKennung?: boolean;

@@ -122,11 +122,8 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   const lagemeldungen = useQuery({
     queryKey: einsatzKeys.lagemeldungen(einsatzId),
     queryFn: () => listeLageMeldungen(einsatzId),
-    // Nur für den Verlauf einer übernommenen; eine Lagemeldung steht mit ihrem Eingang dort.
-    enabled:
-      !!offen.meldung?.lagerelevant &&
-      offen.meldung.meldungsart !== 'lagemeldung' &&
-      !isGesperrt('lagemeldungen'),
+    // Text und Ort, wie sie in der Lage stehen, und seit wann.
+    enabled: !!offen.meldung?.lagerelevant && !isGesperrt('lagemeldungen'),
   });
   const schritte = useMeldungSchritte(einsatzId);
   const gruppen = buildGruppen(gezeigt, jetzt);
@@ -312,6 +309,8 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
         !isNichtGefunden && (
           <MeldungAkte
             key={meldungId}
+            einsatzId={einsatzId}
+            isOhneNetz={ohneNetz}
             meldung={offen.meldung}
             zustand={offen.zustand}
             fehler={offen.fehler}

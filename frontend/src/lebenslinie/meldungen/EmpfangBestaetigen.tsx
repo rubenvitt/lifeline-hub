@@ -21,6 +21,7 @@ export function EmpfangBestaetigen({ meldung: m, ...rest }: EmpfangBestaetigenPr
     <Rueckfrage
       taste="Empfang bestätigen"
       frage={`Empfang von Nr. ${m.lfd_nr} bestätigen?`}
+      zurueckText="Abbrechen"
       folge={`Mit eigenem Namen und Uhrzeit. ${ENDGUELTIG}`}
       {...rest}
     />

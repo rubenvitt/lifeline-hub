@@ -230,7 +230,7 @@ describe('Akte aus der Adresse', () => {
     expect(ort()).toBe('meldungen?frage=neu&meldung=1');
     const offen = await akte('Trupp 1');
     expect(offen).toHaveTextContent('Nr. 101');
-    expect(within(offen).getByText('Wortlaut 1')).toBeInTheDocument();
+    expect(within(offen).getByText('Wortlaut 1', { selector: 'p' })).toBeInTheDocument();
     expect(zeile('Trupp 1')).toHaveAttribute('aria-current', 'true');
     await userEvent.click(within(offen).getByRole('button', { name: /Schließen|zurück/ }));
     await waitFor(() => expect(ort()).toBe('meldungen?frage=neu'));

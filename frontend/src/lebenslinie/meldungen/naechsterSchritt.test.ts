@@ -76,7 +76,7 @@ describe('getNaechsterSchritt', () => {
     ],
     ['bei mir', BEI_MIR, ['erledigen'], [], true],
     ['Sofort bei mir', { ...SOFORT, ...BEI_MIR }, ['erledigen', 'auftrag'], [], true],
-    ['bei anderen', IN_ARBEIT, ['uebernehmenVon'], ['erledigen'], false],
+    ['bei anderen', IN_ARBEIT, ['uebernehmenVon', 'erledigen'], [], false],
     [
       'neu, aber schon bei jemandem',
       { ...IN_ARBEIT, status: 'neu' },
@@ -102,7 +102,10 @@ describe('getNaechsterSchritt', () => {
     const m = meldung(1, GELESEN);
     const recht = { darf: true, benutzerId: ICH };
     expect(getNaechsterSchritt(m, uebernahme({ mine: true }), recht).fuss).toEqual(['erledigen']);
-    expect(getNaechsterSchritt(m, uebernahme(), recht).fuss).toEqual(['uebernehmenVon']);
+    expect(getNaechsterSchritt(m, uebernahme(), recht).fuss).toEqual([
+      'uebernehmenVon',
+      'erledigen',
+    ]);
   });
 });
 

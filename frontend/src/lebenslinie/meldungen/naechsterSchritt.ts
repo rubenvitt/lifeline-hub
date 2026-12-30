@@ -75,7 +75,7 @@ export function getNaechsterSchritt(
       hasHaupt: true,
     };
   if (bearbeiter && !bearbeiter.isIch)
-    return { fuss: ['uebernehmenVon'], mehr: ['erledigen'], hasHaupt: false };
+    return { fuss: ['uebernehmenVon', 'erledigen'], mehr: [], hasHaupt: false };
   // Auf eine Sofortmeldung folgt meist ein Auftrag.
   const isAuftragOffen = istSofort(m) && (m.auftrag_id == null || m.is_auftrag_aufgehoben);
   if (bearbeiter)

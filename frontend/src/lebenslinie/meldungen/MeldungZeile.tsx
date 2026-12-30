@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Meldung } from '../../api/types';
+import type { Fuehrungsfunktion, Meldung } from '../../api/types';
 import { isBestaetigungUeberfaellig, isUnbearbeitet } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import { Stand } from '../bausteine';
@@ -29,8 +29,17 @@ function beiWem(m: Meldung, bearbeiter: Bearbeiter | null | undefined): string |
   return !isUnbearbeitet(m) && 'ohne Bearbeiter';
 }
 
+/** Stellen ohne Kürzel. */
+const STELLE: Partial<Record<Fuehrungsfunktion, string>> = {
+  fuehrungshilfspersonal: 'Führungshilfspersonal',
+  fachberater: 'Fachberater',
+};
+
 /** An wen, wenn nicht an die Einsatzleitung: Dort landet, was niemand anders nennt. */
 function andererEmpfaenger(m: Meldung): string | null {
+  const stelle = m.empfaenger_funktion;
+  // Weitergegeben: Es gilt die Stelle, der gemeldete Empfänger bleibt nur eingetragen.
+  if (stelle && stelle !== 'el') return STELLE[stelle] ?? stelle.toUpperCase();
   const wer = m.empfaenger?.trim();
   return !wer || m.empfaenger_funktion === 'el' || /^(einsatzleitung|el)$/i.test(wer) ? null : wer;
 }

@@ -2,8 +2,16 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import type { EinsatzAnzeige, LageMeldung, Meldung, UebernahmeAnzeige } from '../../api/types';
+import type {
+  Einheit,
+  EinsatzAnzeige,
+  LageMeldung,
+  Meldung,
+  NeueErinnerung,
+  UebernahmeAnzeige,
+} from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
+import { TEST_VORSCHLAEGE } from '../../test/fuehrungsfunktionen';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
@@ -31,7 +39,24 @@ interface Stand {
   /** Was geschrieben wurde, in der Folge: „status 1 gesichtet“, „takeovers 1“, „return 90“. */
   schritte: string[];
   /** Lehnt den Schritt mit diesem Text ab; der Status richtet sich nach ihm. */
-  ablehnung: Partial<Record<'status' | 'confirm' | 'assign' | 'takeovers' | 'return', string>>;
+  ablehnung: Partial<
+    Record<
+      | 'status'
+      | 'confirm'
+      | 'assign'
+      | 'takeovers'
+      | 'return'
+      | 'aendere'
+      | 'lage'
+      | 'erteile'
+      | 'verknuepfe'
+      | 'loese'
+      | 'erinnere'
+      | 'einheit',
+      string
+    >
+  >;
+  einheiten: Einheit[];
   /** Hält jeden Schritt auf, bis sie erfüllt ist. */
   halt?: Promise<void>;
   client: QueryClient;
@@ -73,8 +98,21 @@ async function schreibe(
   const grund = stand.ablehnung[was];
   if (grund) return HttpResponse.json({ error: grund }, { status: 409 });
   const antwort = tu();
+  if (antwort instanceof Response) return antwort;
   return antwort ? HttpResponse.json(antwort) : new HttpResponse(null, { status: 204 });
 }
+/** Der Eintrag in der Lage, den der Server zu einer übernommenen Meldung zeigt. */
+export const lageVon = (m: Meldung, teil: Partial<LageMeldung> = {}): LageMeldung =>
+  ({
+    id: 500 + m.id,
+    einsatz_id: 7,
+    meldung_id: m.id,
+    meldung_lfd_nr: m.lfd_nr,
+    text: m.inhalt,
+    ort: null,
+    erstellt_at: '2026-01-01 11:00:00',
+    ...teil,
+  }) as LageMeldung;
 const aendere = (id: number, teil: (m: Meldung) => Partial<Meldung>): Meldung => {
   stand.meldungen = stand.meldungen.map((m) => (m.id === id ? { ...m, ...teil(m) } : m));
   return stand.meldungen.find((m) => m.id === id)!;
@@ -88,6 +126,7 @@ export const resetStand = () => {
   stand.schritte = [];
   stand.ablehnung = {};
   stand.halt = undefined;
+  stand.einheiten = [];
   stand.meldungen = [meldung(1), meldung(2, { status: 'gesichtet' })];
   stand.freigaben = {};
   stand.stoerung = {};
@@ -152,6 +191,58 @@ export const resetStand = () => {
         })),
       ),
     ),
+    http.patch(`${API}/reports/:id`, async ({ request, params }) => {
+      const { lage_text, lage_ort, ...teil } = (await request.json()) as Partial<Meldung> & {
+        lage_text?: string;
+        lage_ort?: string;
+      };
+      const rumpf = { ...teil, lage_text, lage_ort };
+      return schreibe('aendere', `${params.id} ${JSON.stringify(rumpf)}`, () => {
+        if (teil.lagerelevant === false) stand.lagemeldungen = [];
+        if (lage_text !== undefined)
+          stand.lagemeldungen = stand.lagemeldungen.map((l) => ({ ...l, text: lage_text }));
+        return aendere(Number(params.id), () => teil);
+      });
+    }),
+    http.post(`${API}/reports/:id/situation-relevant`, async ({ request, params }) => {
+      const rumpf = (await request.json()) as { text?: string; ort?: string };
+      return schreibe('lage', `${params.id} ${JSON.stringify(rumpf)}`, () => {
+        const neu = aendere(Number(params.id), () => ({ lagerelevant: true }));
+        stand.lagemeldungen = [lageVon(neu, { text: rumpf.text, ort: rumpf.ort })];
+        return neu;
+      });
+    }),
+    http.post(`${API}/reports/:id/task`, ({ params }) =>
+      schreibe('erteile', `${params.id}`, () =>
+        aendere(Number(params.id), () => ({ auftrag_id: 40, is_auftrag_aufgehoben: false })),
+      ),
+    ),
+    http.put(`${API}/reports/:id/task`, async ({ request, params }) => {
+      const { task_id } = (await request.json()) as { task_id: number };
+      return schreibe('verknuepfe', `${params.id} ${task_id}`, () =>
+        aendere(Number(params.id), () => ({ auftrag_id: task_id, is_auftrag_verknuepft: true })),
+      );
+    }),
+    http.delete(`${API}/reports/:id/task`, ({ params }) =>
+      schreibe('loese', `${params.id}`, () =>
+        aendere(Number(params.id), () => ({ auftrag_id: null, is_auftrag_verknuepft: false })),
+      ),
+    ),
+    http.post(`${API}/reminders`, async ({ request }) => {
+      const { titel, bezug_typ, bezug_id } = (await request.json()) as NeueErinnerung;
+      return schreibe('erinnere', `${bezug_typ} ${bezug_id} ${titel}`, () => ({ id: 60 }));
+    }),
+    http.get(`${API}/units`, () => HttpResponse.json(stand.einheiten)),
+    http.post(`${API}/units/:id/take-over`, ({ params }) =>
+      schreibe('einheit', `${params.id}`, () => {
+        stand.einheiten = stand.einheiten.map((e) => ({ ...e, nicht_uebernommen_seit: null }));
+        return stand.einheiten[0];
+      }),
+    ),
+    http.get(`${API}/sectors`, () => HttpResponse.json([{ id: 5, name: 'Nord' }])),
+    http.get(`${API}/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/members`, () => HttpResponse.json([])),
+    http.get('/api/command-roles', () => HttpResponse.json(TEST_VORSCHLAEGE.katalog)),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
     http.get(`${API}/reports/metrics`, ({ request }) =>
       antworte('zahlen', request.url, () => {

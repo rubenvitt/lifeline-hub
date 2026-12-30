@@ -1,9 +1,10 @@
-import { use, useLayoutEffect, type ReactNode } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
 import type { LageMeldung, Meldung } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { Akte, Menue, Rueckfrage, Taste, useAkteEntwurf, Zustandszeile } from '../bausteine';
+import type { MenuePunkt } from '../bausteine/Menue';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
 import { useSchritte } from '../kraefte/SchritteContext';
@@ -15,13 +16,23 @@ import { meldungWeg } from '../kraefte/useRueckwege';
 import { ENDGUELTIG } from '../kraefte/zuordnen';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { EmpfangBestaetigen } from './EmpfangBestaetigen';
+import { MeldungDialoge, type OffenerDialog } from './MeldungDialoge';
+import { MeldungTeile, type TeilSprung } from './MeldungTeile';
 import { MeldungVerlauf } from './MeldungVerlauf';
 import { MeldungStand } from './MeldungZeile';
 import type { Bearbeiter, Schritt, SchrittKey } from './naechsterSchritt';
+import type { TeilLage } from './teilLage';
+import { useMeldungFolgen } from './useMeldungFolgen';
 import { NurUebernommen, type MeldungSchritte } from './useMeldungSchritte';
+import { useMeldungUmfeld } from './useMeldungUmfeld';
+import '../kraefte/KraefteSeite.css';
+import '../kraefte/Schritte.css';
+import '../kraefte/EinheitAkte.css';
 import './MeldungAkte.css';
 
 interface MeldungAkteProps {
+  einsatzId: number;
+  isOhneNetz: boolean;
   /** Fehlt, solange sie einzeln geladen wird. */
   meldung: Meldung | undefined;
   zustand: AbrufZustand;
@@ -36,7 +47,7 @@ interface MeldungAkteProps {
   /** Der Satz, der statt der Schritte dasteht (`sperre.ts`). */
   getSperre: (m: Meldung) => string | null;
   schritte: MeldungSchritte;
-  lage: Pick<LageMeldung, 'erstellt_at'> | undefined;
+  lage: LageMeldung | undefined;
   /** Wohin „Gelesen, nächste“ führt; `null`: Es ist die letzte. */
   naechste: number | null;
   onNaechste: (id: number, von: number) => void;
@@ -84,6 +95,8 @@ export function MeldungAkte(props: MeldungAkteProps) {
 }
 
 function Geladen({
+  einsatzId,
+  isOhneNetz,
   meldung: m,
   isUnbekannt,
   zustand,
@@ -118,6 +131,17 @@ function Geladen({
   const bearbeiter = getBearbeiter(m);
   const { fuss, mehr, hasHaupt } = getSchritt(m);
   const sperre = getSperre(m);
+  const umfeld = useMeldungUmfeld(einsatzId, m);
+  const { recht, stellen } = umfeld;
+  const folgen = useMeldungFolgen(einsatzId);
+  const teilLage: TeilLage = {
+    einsatzId,
+    meldung: m,
+    gesperrt: isOhneNetz ? 'ohne Netz' : undefined,
+    laeuft: laeuft || isUnbekannt,
+    wege,
+    senden,
+  };
 
   // An der Stelle einer Taste steht nach ihrem Druck die nächste, auch die der nächsten Meldung: Der
   // zweite Tipp eines Doppeltipps mit Handschuh hakte sie ungelesen ab.
@@ -136,6 +160,36 @@ function Geladen({
     });
   };
   useKeepFocus(laeuft, focusFuss);
+
+  const [sprung, setSprung] = useState<TeilSprung | null>(null);
+  const jumpTo = (teil: TeilSprung['teil']) =>
+    setSprung((alt) => ({ teil, offen: true, nr: (alt?.nr ?? 0) + 1 }));
+  useEffect(() => {
+    const teil = sprung && flaeche.current?.querySelector(`[data-teil="${sprung.teil}"]`);
+    teil?.scrollIntoView?.({ block: 'start' });
+    teil
+      ?.querySelector<HTMLElement>('summary, [role="radio"][tabindex="0"], button')
+      ?.focus({ preventScroll: true });
+  }, [sprung, flaeche]);
+
+  const [dialog, setDialog] = useState<OffenerDialog | null>(null);
+  /** Wovon aus das Fenster aufging: Dorthin geht der Fokus zurück, wenn es die Stelle noch gibt. */
+  const dialogVon = useRef<Element | null>(null);
+  const openDialog = (art: OffenerDialog['art']) => {
+    dialogVon.current = document.activeElement;
+    setDialog({ art, meldung: m });
+  };
+  useEffect(() => {
+    const von = dialogVon.current;
+    if (dialog || !von) return;
+    dialogVon.current = null;
+    // Mit dem Fenster ist der Fokus weg, oft auch die Taste, die es öffnete.
+    if (document.activeElement !== document.body) return;
+    if (von instanceof HTMLElement && von.isConnected) von.focus({ preventScroll: true });
+    else focusFuss();
+    // Nur wenn das Fenster auf- oder zugeht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialog]);
 
   const name = `Nr. ${m.lfd_nr}`;
   const send = (vorgang: string, scheitert: string, tu: () => Promise<void>) =>
@@ -195,6 +249,18 @@ function Geladen({
           onJa={() => sendGefragt(key, () => schritte.uebernimmVon(m, bearbeiter.wer))}
         />
       );
+    if (key === 'auftrag')
+      return (
+        <Taste
+          key={key}
+          haupt={haupt}
+          gesperrt={recht.erteilen}
+          laeuft={laeuft || isUnbekannt}
+          onClick={() => openDialog('erteilen')}
+        >
+          Auftrag erteilen
+        </Taste>
+      );
     if (!isDruck(key)) return null;
     return (
       <Taste key={key} haupt={haupt} laeuft={laeuft || isUnbekannt} onClick={() => void press(key)}>
@@ -203,13 +269,41 @@ function Geladen({
     );
   };
 
-  const punkte = mehr.filter(isDruck).map((key) => ({
-    text: textVon(key),
-    onWahl: () => void press(key),
-    gesperrt: laeuft || isUnbekannt ? 'läuft' : undefined,
-  }));
-  // Mit Handschuh passen auch am Rechner nicht drei in eine Reihe.
-  const isMenueImFuss = !isHandy && hand === 'handschuh';
+  // Am Rechner stehen bis zu drei Schritte unten; mit Handschuh passen auch dort nur zwei in eine Reihe.
+  const imFuss = isHandy || hand === 'handschuh' ? fuss : [...fuss, ...mehr].slice(0, 3);
+  const isAuftragImFuss = !sperre && imFuss.includes('auftrag');
+  const wartet = laeuft || isUnbekannt ? 'läuft' : undefined;
+  const isOhneAuftrag = m.auftrag_id == null || m.is_auftrag_aufgehoben;
+  /** Nach der Häufigkeit. Dieselben Folgen stehen offen in der Akte (`MeldungTeile`). */
+  const punkte: MenuePunkt[] = [
+    ...[...fuss, ...mehr]
+      .filter((key) => !imFuss.includes(key))
+      .filter(isDruck)
+      .map((key) => ({ text: textVon(key), onWahl: () => void press(key), gesperrt: wartet })),
+    recht.darf && !m.lagerelevant && { text: 'In die Lage', onWahl: () => jumpTo('lage') },
+    recht.darfBerichtigen &&
+      stellen.length > 0 && { text: 'Weitergeben', onWahl: () => jumpTo('weitergeben') },
+    recht.darf &&
+      isOhneAuftrag &&
+      !isAuftragImFuss && {
+        text: 'Auftrag erteilen',
+        onWahl: () => openDialog('erteilen'),
+        gesperrt: recht.erteilen ?? wartet,
+      },
+    recht.darf && {
+      text: 'Patient anlegen',
+      onWahl: () => openDialog('patient'),
+      gesperrt: recht.patient ?? wartet,
+    },
+    recht.darfErinnern && { text: 'Erinnern', onWahl: () => jumpTo('erinnern') },
+    recht.darf &&
+      isOhneAuftrag && {
+        text: 'Mit Auftrag verknüpfen',
+        onWahl: () => openDialog('verknuepfen'),
+        gesperrt: recht.zuordnen ?? wartet,
+      },
+    recht.darfBerichtigen && { text: 'Berichtigen', onWahl: () => jumpTo('angaben') },
+  ].filter((punkt) => !!punkt);
   const renderFuss = (): ReactNode => {
     if (sperre) return <p className="ll-akte-folge">{sperre}</p>;
     if (isUnbekannt && zustand === 'fehler')
@@ -228,9 +322,8 @@ function Geladen({
             {grund}
           </p>
         ))}
-        {fuss.map((key, i) => renderTaste(key, i === 0))}
-        {!isHandy && !isMenueImFuss && mehr.map((key) => renderTaste(key, false))}
-        {isMenueImFuss && punkte.length > 0 && <Menue punkte={punkte} />}
+        {imFuss.map((key, i) => renderTaste(key, i === 0))}
+        {!isHandy && punkte.length > 0 && <Menue punkte={punkte} />}
       </>
     );
   };
@@ -266,8 +359,27 @@ function Geladen({
         {rueckweg(m.id)}
         <p className="ll-meldung-wortlaut">{m.inhalt}</p>
         <MeldungStand meldung={m} bearbeiter={bearbeiter} jetzt={jetzt} zeit={zeit} />
+        <MeldungTeile
+          lage={teilLage}
+          umfeld={umfeld}
+          folgen={folgen}
+          adresse={adresse}
+          zeit={zeit}
+          eintrag={lage}
+          isAuftragImFuss={isAuftragImFuss}
+          sprung={sprung}
+          onDialog={openDialog}
+        />
         <MeldungVerlauf meldung={m} bearbeiter={bearbeiter} lage={lage} zeit={zeit} />
       </div>
+      <MeldungDialoge
+        lage={teilLage}
+        dialog={dialog}
+        onZu={() => setDialog(null)}
+        folgen={folgen}
+        einheiten={umfeld.einheiten}
+        abschnitte={umfeld.abschnitte}
+      />
     </Akte>
   );
 }

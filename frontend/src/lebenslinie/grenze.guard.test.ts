@@ -227,10 +227,26 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     namen: ['CommandPaletteProvider', 'useCommandPalette'],
     grund: 'Die Sprungpalette bleibt, bis sie neu gebaut ist.',
   },
+  {
+    pfad: 'meldungen/AuftragErteilenModal',
+    namen: ['*'],
+    grund: 'Aus einer Meldung einen Auftrag erteilen, bis die Aufträge neu gebaut sind.',
+  },
+  {
+    pfad: 'meldungen/AuftragVerknuepfenModal',
+    namen: ['*'],
+    grund: 'Eine Meldung mit einem Auftrag verknüpfen, bis die Aufträge neu gebaut sind.',
+  },
+  {
+    pfad: 'personen/PersonErfassungModal',
+    namen: ['*'],
+    grund: 'Aus einer Meldung einen Patienten anlegen, bis die Betroffenen neu gebaut sind.',
+  },
 ];
 
 /** Fachordner, die Logik und alte Oberfläche mischen: Frei ist dort nur, was keine `.tsx` ist. */
-const FACHORDNER = /^(alarm|auth|command-palette|einsatz|erinnerung|hilfe|instanz)\//;
+const FACHORDNER =
+  /^(alarm|auth|command-palette|einsatz|erinnerung|hilfe|instanz|meldungen|personen)\//;
 
 const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);
 

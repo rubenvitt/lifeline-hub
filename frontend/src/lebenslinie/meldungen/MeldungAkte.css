@@ -24,3 +24,58 @@
   align-content: start;
   min-width: 0;
 }
+
+/* Klappen und Angaben stehen dicht untereinander, getrennt durch ihre Linien. */
+.ll-meldung-teile {
+  display: grid;
+  min-width: 0;
+}
+
+/* Danach kommt der Verlauf mit seiner eigenen Linie. */
+.ll-meldung-teile > .ll-klappe:last-child {
+  border-block-end: 0;
+}
+
+.ll-meldung-hochstufen {
+  padding-block: var(--ll-a);
+}
+
+.ll-meldung-daraus {
+  display: grid;
+  gap: var(--ll-a);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Woraus was wurde und was sich daran lösen lässt; die Rückfrage bekommt ihre eigene Zeile. */
+.ll-meldung-daraus > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-meldung-daraus > li > .ll-akte-satz {
+  flex-basis: 100%;
+}
+
+.ll-ortfeld {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-ortfeld-treffer {
+  display: grid;
+  gap: var(--ll-a);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-ortfeld-treffer .ll-taste {
+  text-align: start;
+}
