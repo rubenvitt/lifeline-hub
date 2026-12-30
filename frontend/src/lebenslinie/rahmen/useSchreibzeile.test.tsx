@@ -1,14 +1,15 @@
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { useRef } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EinsatzAnzeige } from '../../api/types';
 import { modulRecht } from '../../einsatz/rechte';
 import { entwuerfeLaden, entwuerfeLeerenFuerTests } from '../../etb/entwuerfe/entwurfStore';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { queueLaden } from '../../offline/queue';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { QuittungProvider } from '../bausteine';
 import { useAblehnungen } from './useAblehnungen';
 import { useSchreibzeile, type SchreibFeld, type ZeitRoh } from './useSchreibzeile';
@@ -220,5 +221,194 @@ describe('Meldungseingang ohne Recht', () => {
       ),
     });
     expect(zeile.dazu.eingang).toMatchObject({ isAn: false, gesperrt: 'Keine Berechtigung' });
+  });
+});
+
+describe('Dateien', () => {
+  const datei = (name: string, groesse = 3) => {
+    const f = new File(['abc'], name, { type: 'image/jpeg', lastModified: 1 });
+    Object.defineProperty(f, 'size', { value: groesse });
+    return f;
+  };
+  const namen = () => zeile.dateien.liste.map((d) => d.name);
+  let hochgeladen: number;
+  /** Was der Server auf die wievielte Datei antwortet; ohne Angabe nimmt er sie an. */
+  let antworteDatei: (nr: number) => Response | undefined;
+
+  beforeEach(() => {
+    hochgeladen = 0;
+    antworteDatei = () => undefined;
+    server.use(
+      http.post('/api/incidents/7/etb/attachments', () => {
+        hochgeladen += 1;
+        return (
+          antworteDatei(hochgeladen) ??
+          HttpResponse.json([{ id: 40 + hochgeladen, dateiname: 'x' }], { status: 201 })
+        );
+      }),
+    );
+  });
+  afterEach(() => act(() => setzeOnline(true)));
+  /** Wartet nicht auf die Antwort: Die Zeile steht vorher schon auf dem nächsten Entwurf. */
+  const pressSenden = () => run(() => void zeile.submit());
+  const submit = async (zahl = 1) => {
+    await pressSenden();
+    await waitFor(() => expect(gesendet).toHaveLength(zahl));
+  };
+
+  it('lädt sie hoch und trägt dann ein, mit ihren Nummern in der Reihenfolge der Wahl', async () => {
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg'), datei('b.jpg')]));
+    expect(zeile.dazu.gesetzt).toEqual(['dateien']);
+    expect(zeile.tastenText).toBe('Eintragen');
+    await submit();
+    expect(gesendet[0]).toMatchObject({ inhalt: 'Pumpe läuft', anhang_ids: [41, 42] });
+    expect(namen()).toEqual([]);
+    await fill();
+    await submit(2);
+    expect(gesendet[1]).not.toHaveProperty('anhang_ids');
+  });
+
+  it('nimmt höchstens zehn, keine über 25 MiB und keine doppelt, der Grund steht dort', async () => {
+    await renderZeile();
+    await run(() => zeile.dateien.add([datei('gross.jpg', 25 * 1024 * 1024 + 1), datei('a.jpg')]));
+    expect(namen()).toEqual(['a.jpg']);
+    expect(zeile.dateien.grund).toBe('gross.jpg ist zu groß (25 MiB erlaubt)');
+    expect(zeile.dateien.isErlaubt).toBe(true);
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    expect(zeile.dateien.grund).toBe('a.jpg ist schon gewählt');
+    const zehn = Array.from({ length: 10 }, (_, i) => datei(`${i}.jpg`));
+    await run(() => zeile.dateien.add(zehn));
+    expect(namen()).toHaveLength(10);
+    expect(zeile.dateien.grund).toBe('9.jpg: höchstens 10 Anhänge je Eintrag');
+    expect(zeile.dateien.isErlaubt).toBe(false);
+    await run(() => zeile.dateien.remove(0));
+    expect(namen()[0]).toBe('0.jpg');
+    expect(zeile.dateien).toMatchObject({ isErlaubt: true, grund: null });
+  });
+
+  it('eine Datei allein hält den Entwurf, ohne sie ist er wieder leer', async () => {
+    await renderZeile();
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    expect(zeile.stand).toBe('begonnen');
+    expect(await entwuerfeLaden(1, 7)).toHaveLength(1);
+    await run(() => zeile.dateien.clear());
+    expect(zeile.stand).toBe('leer');
+    await waitFor(async () => expect(await entwuerfeLaden(1, 7)).toEqual([]));
+  });
+
+  it('am Spiegel gesperrt, mit dem Grund', async () => {
+    await renderZeile({ spiegel: { gegenstelle: 'Hub Kreis' } as EinsatzAnzeige['spiegel'] });
+    expect(zeile.dateien).toMatchObject({ isErlaubt: false, grund: 'Spiegel von Hub Kreis' });
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    expect(namen()).toEqual([]);
+  });
+
+  it('gewählt und das Netz ist weg: hält an und sagt es, ohne sie geht der Text hinaus', async () => {
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    act(() => setzeOnline(false));
+    expect(zeile.dateien).toMatchObject({ isErlaubt: false, grund: 'Braucht Netz' });
+    await pressSenden();
+    expect(zeile.fehler).toEqual({
+      feld: 'dateien',
+      text: 'Ohne Netz geht der Eintrag nicht mit seiner Datei hinaus',
+    });
+    await pressSenden();
+    expect([gesendet, hochgeladen, await queueLaden(1, 7)]).toEqual([[], 0, []]);
+    expect([zeile.inhalt, namen()]).toEqual(['Pumpe läuft', ['a.jpg']]);
+    act(() => setzeOnline(true));
+    expect(zeile.fehler).toBeNull();
+    act(() => setzeOnline(false));
+    await run(() => zeile.dateien.remove(0));
+    expect(zeile.fehler).toBeNull();
+    act(() => setzeOnline(true));
+    await submit();
+    expect(gesendet[0]).not.toHaveProperty('anhang_ids');
+  });
+
+  it('kommt eine nicht hoch, geht nichts hinaus; Text und Dateien bleiben, der nächste Versuch lädt nur sie', async () => {
+    antworteDatei = (nr) => (nr === 2 ? HttpResponse.error() : undefined);
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg'), datei('b.jpg')]));
+    const [vorher] = await entwuerfeLaden(1, 7);
+    await pressSenden();
+    await waitFor(() => expect(zeile.fehler?.text).toMatch(/^Nicht eingetragen: b\.jpg/));
+    expect(zeile.stand).toBe('abgelehnt');
+    expect([gesendet, await queueLaden(1, 7)]).toEqual([[], []]);
+    expect([zeile.inhalt, namen()]).toEqual(['Pumpe läuft', ['a.jpg', 'b.jpg']]);
+    await submit();
+    expect(hochgeladen).toBe(3);
+    expect(gesendet).toEqual([
+      expect.objectContaining({ client_id: vorher.id, anhang_ids: [41, 43] }),
+    ]);
+  });
+
+  it('angelegt, aber die Antwort blieb aus: Der zweite Versuch trägt dieselbe Kennung und lädt nichts neu', async () => {
+    let versuche = 0;
+    server.use(
+      http.post('/api/incidents/7/etb', async ({ request }) => {
+        gesendet.push((await request.json()) as Record<string, unknown>);
+        versuche += 1;
+        return versuche === 1
+          ? HttpResponse.error()
+          : HttpResponse.json({ id: 900, lfd_nr: 1 }, { status: 200 });
+      }),
+    );
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    await submit();
+    await waitFor(async () => expect(await queueLaden(1, 7)).toHaveLength(1));
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(gesendet).toHaveLength(2));
+    expect(gesendet[1].client_id).toBe(gesendet[0].client_id);
+    expect(gesendet[1].anhang_ids).toEqual([41]);
+    expect(hochgeladen).toBe(1);
+  });
+
+  it.each([
+    [403, 'Keine Berechtigung', 1],
+    [409, 'Kennung schon vergeben', 1],
+    [422, 'Anhang unbekannt', 2],
+  ])('abgelehnt (%i): Text und Dateien bleiben', async (status, error, uploads) => {
+    let versuche = 0;
+    server.use(
+      http.post('/api/incidents/7/etb', async ({ request }) => {
+        gesendet.push((await request.json()) as Record<string, unknown>);
+        versuche += 1;
+        return versuche === 1
+          ? HttpResponse.json({ error }, { status })
+          : HttpResponse.json({ id: 900, lfd_nr: 1 }, { status: 201 });
+      }),
+    );
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    await submit();
+    await waitFor(() => expect(zeile.fehler?.text).toBe(`Nicht eingetragen: ${error}`));
+    expect([zeile.inhalt, namen()]).toEqual(['Pumpe läuft', ['a.jpg']]);
+    await submit(2);
+    expect(gesendet[1].anhang_ids).toHaveLength(1);
+    // Liegt es womöglich an der Datei, lädt sie neu hoch.
+    expect(hochgeladen).toBe(uploads);
+    expect(gesendet[1].client_id === gesendet[0].client_id).toBe(status !== 409);
+  });
+
+  it('das Netz fällt weg, während sie hochlädt: nichts geht hinaus, auch nicht vorgemerkt', async () => {
+    antworteDatei = () => {
+      setzeOnline(false);
+      return HttpResponse.error();
+    };
+    await renderZeile();
+    await fill();
+    await run(() => zeile.dateien.add([datei('a.jpg')]));
+    await pressSenden();
+    await waitFor(() => expect(zeile.stand).toBe('abgelehnt'));
+    expect([gesendet, await queueLaden(1, 7)]).toEqual([[], []]);
+    expect(namen()).toEqual(['a.jpg']);
   });
 });

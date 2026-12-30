@@ -79,7 +79,7 @@ export function findSeiten({
   /** Ob feststeht, dass es keinen eigenen Rufnamen gibt. Vorher tauchte ein Feld auf und verschwände. */
   isEntschieden: boolean;
   /** In diesem Feld wird gerade geschrieben. */
-  bearbeitet: Seite | DazuFeld | null;
+  bearbeitet: Seite | DazuFeld | 'stelle' | null;
 }): Seite[] {
   return (['von', 'an'] as const).filter((seite) => {
     if (seite === bearbeitet || metadaten[seite]) return true;
@@ -87,12 +87,6 @@ export function findSeiten({
     return isEntschieden || !hatVorgabe(seite, typ);
   });
 }
-
-/** Dateien wählt man nur im Tagebuch; von hier gesendet, fehlten sie dem Eintrag. */
-export const describeDateien = (zahl: number): string | null =>
-  zahl === 0
-    ? null
-    : `${zahl === 1 ? '1 Datei geht' : `${zahl} Dateien gehen`} nur im Tagebuch mit`;
 
 /** Was unter „Dazu“ steht, in der Reihenfolge der Felder. */
 export type DazuFeld = 'meldeweg' | 'veranlassung' | 'eingang' | 'dateien';

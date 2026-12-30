@@ -35,6 +35,8 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • die Reihe Zeit bis An bricht um → „flaches Fenster“ (Zeit rollt weg)
 //  • `.ll-schreibfeld-stapel` im Fluss → auch „„Dazu“ geht auf: Rechner“ (der Rand rückt)
 //  • `SchreibDazu.css` ohne den Teil für das flache Fenster → „„Dazu“ geht auf: Handy quer“ (eine Zeile Text)
+//  • der Halt mit Dateien ohne Netz fehlt (`useSchreibzeile.ts`) → „mit Dateien, ohne Netz hält es an“
+//  • der Halt bei offener Lücke fehlt → „ein Textbaustein geht nicht mit offener Lücke hinaus“
 
 interface Fall {
   name: string;
@@ -323,6 +325,13 @@ const readEintraege = async (page: Page, inhalt: string) => {
   const r = await page.request.get(`/api/incidents/${einsatzId}/etb`);
   expect(r.ok(), await r.text()).toBe(true);
   return ((await r.text()).match(new RegExp(inhalt, 'g')) ?? []).length;
+};
+
+/** Die Dateien an genau dem Eintrag mit diesem Text. */
+const readDateinamen = async (page: Page, inhalt: string) => {
+  const r = await page.request.get(`/api/incidents/${einsatzId}/etb`);
+  const eintraege = (await r.json()) as { inhalt: string; anhaenge: { dateiname: string }[] }[];
+  return eintraege.find((e) => e.inhalt === inhalt)?.anhaenge.map((a) => a.dateiname);
 };
 
 for (const fall of FAELLE)
@@ -747,6 +756,109 @@ for (const fall of [
     });
     await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
     await expect(meldeweg).toHaveCount(0);
+  });
+
+/**
+ * Drückt noch einmal, nachdem die Taste angehalten hat: 400 ms lang nimmt sie danach nichts an
+ * (`ungewoehnlichRiegel.ts`). Angekommen ist der Druck, sobald der Text die Zeile verlässt.
+ */
+const pressErneut = async (page: Page) => {
+  const inhalt = await text(page).inputValue();
+  await expect(async () => {
+    await senden(page).click();
+    const steht = await text(page).evaluateAll(
+      (felder, wert) => felder.some((f) => (f as HTMLTextAreaElement).value === wert),
+      inhalt,
+    );
+    expect(steht).toBe(false);
+  }).toPass({ intervals: [150] });
+};
+
+const jpg = (name: string) => ({
+  name,
+  mimeType: 'image/jpeg',
+  buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]),
+});
+
+for (const fall of [
+  RECHNER,
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+  { ...HANDY, name: 'Handy quer', width: 844, height: 390 },
+] satisfies Fall[])
+  test(`mit Dateien, ohne Netz hält es an, danach steht ein Eintrag mit beiden im ETB: ${fall.name}`, async ({
+    page,
+    context,
+  }) => {
+    const inhalt = `Pegelfoto ${fall.width}x${fall.height}${fall.dichte}`;
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await text(page).fill(inhalt);
+    await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+    const wahl = page.getByRole('button', { name: 'Datei wählen' });
+    const auswahl = page.waitForEvent('filechooser');
+    await wahl.click();
+    await (await auswahl).setFiles([jpg('Pegel Mühlbach an der Brücke Nord 1.jpg'), jpg('b.jpg')]);
+    const liste = page.getByRole('list', { name: 'Dateien' });
+    const entfernen = liste.getByRole('button', { name: /^Entfernen/ });
+    await expect(entfernen).toHaveCount(2);
+    for (const ziel of [wahl, ...(await entfernen.all())]) {
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+      // Rollt das Blatt, ist es zu erreichen, ganz im Bild und unverdeckt.
+      await ziel.click({ trial: true });
+      expect.soft((await box(ziel)).rechts, 'rechts im Bild').toBeLessThanOrEqual(fall.width);
+    }
+    await expectGanzImBild(senden(page));
+
+    await context.setOffline(true);
+    await expect(page.getByText('Braucht Netz').first()).toBeVisible();
+    await senden(page).click();
+    const grund = page.getByRole('alert').filter({ hasText: 'Ohne Netz geht der Eintrag nicht' });
+    await expect(grund).toBeVisible();
+    await expect(wahl).toBeFocused();
+    await expect(text(page)).toHaveValue(inhalt);
+    await expectGanzImBild(senden(page));
+    await context.setOffline(false);
+    await expect(grund).toHaveCount(0);
+    expect(await readEintraege(page, inhalt)).toBe(0);
+
+    await pressErneut(page);
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+    await expect(liste).toHaveCount(0);
+    expect(await readEintraege(page, inhalt)).toBe(1);
+    expect(await readDateinamen(page, inhalt)).toEqual([
+      'Pegel Mühlbach an der Brücke Nord 1.jpg',
+      'b.jpg',
+    ]);
+    await open(page, 'etb', fall);
+    await expect(page.getByText(inhalt)).toBeVisible();
+  });
+
+for (const fall of [HANDY, RECHNER])
+  test(`ein Textbaustein geht nicht mit offener Lücke hinaus, ohne dass es dasteht: ${fall.name}`, async ({
+    page,
+  }) => {
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+    await page.getByRole('button', { name: 'Textbaustein' }).click();
+    const baustein = page.getByRole('button', { name: 'Einheit eingetroffen' });
+    await expectGanzImBild(baustein);
+    await baustein.click();
+    await expect(text(page)).toBeFocused();
+    await expect(text(page)).toHaveValue(/^\[Einheit\] um \d{4} an/);
+    await expect(page.getByText('Lücke offen: Einheit')).toBeVisible();
+    await senden(page).click();
+    await expect(page.getByRole('alert')).toHaveText('Lücke „Einheit“ ist noch offen');
+    await expect(senden(page)).toHaveText('Trotzdem eintragen');
+    // Sie ist ausgewählt: Wer tippt, füllt sie.
+    await page.keyboard.type('2. SEG');
+    await expect(text(page)).toHaveValue(/^2\. SEG um/);
+    await expect(senden(page)).toHaveText('Eintragen');
+    await pressErneut(page);
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
   });
 
 // Flach heißt unter 500 px (`istNiedrigerAls(500)`): 200 % Zoom auf 1280×720, Handy quer, 720×450.

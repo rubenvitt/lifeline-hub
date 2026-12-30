@@ -497,17 +497,28 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
     dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
   - **Was der Entwurf nicht speichert, hält der Rahmen:** gewählte Dateien
-    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Dateien
-    gehen nur im Tagebuch mit; die Zeile sagt es, und ihre Taste heißt dann „Ohne Dateien eintragen“.
-    Nach einem Neuladen ist beides weg, wie im ETB.
+    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Nach
+    einem Neuladen ist beides weg, wie im ETB.
+  - **Ein Eintrag geht nie ohne seine gewählten Dateien hinaus** (`dateiSperre`, `SchreibDateien.tsx`):
+    Erst laden sie hoch (`etb/anhaenge.ts`), dann geht der Eintrag mit ihren Nummern. Ohne Netz und am
+    Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
+    Hochladen oder wird der Eintrag abgelehnt, bleiben Text und Dateien stehen; nach einem
+    Teilausfall lädt der nächste Versuch nur den Rest.
+  - **Die eigene Stelle** (`useEigeneStelle.ts`, unter „Dazu“) ist dieselbe Einstellung wie im ETB, hier
+    ein Name für Von und An. Sie kommt erst beim Senden in den Eintrag, nie in den Entwurf. Ohne sie
+    fragt die Zeile beide Felder.
+  - **Textbausteine, „/“ und „@“** benutzen die Kerne aus `etb/` (`schnellerfassungModell.ts`). Ein
+    Baustein kommt an die Schreibstelle und ersetzt nichts Getipptes. Seine Lücken stehen als `[Ort]`
+    im Text (`luecken.ts`), Tab führt zur nächsten; mit offener Lücke hält das erste Senden an, die
+    Taste heißt dann „Trotzdem eintragen“.
   - **Seltenes steht unter „Dazu“** (`SchreibDazu.tsx`, Regel S39): Meldeweg, Veranlassung,
-    Meldungseingang. Was gesetzt ist (`getGesetztes`), steht auch zugeklappt als Feld da, damit nichts
-    ungesehen mitgeht; ein geleertes Feld bleibt, bis der Fokus es verlässt. Ein neues Feld kommt in
-    `DazuFeld`, `getGesetztes` und `SchreibDazu`. Der Meldungseingang kennt an, aus und die Vorgabe;
-    eine Wahl von Hand überdauert den Wechsel der Art und endet mit dem Senden. Er fehlt, wo die Art
-    keinen hat, und steht ohne Recht oder Modul aus, mit dem Grund. In der Zeile liegen die Felder über
-    dem Text auf der Seite, im Blatt darunter, im flachen Fenster steht die Taste im Kopf: Die
-    Sendetaste bleibt immer im Bild, und der Rand rückt nicht.
+    Meldungseingang, Textbaustein, Datei, eigene Stelle. Was gesetzt ist (`getGesetztes`), steht auch
+    zugeklappt als Feld da, damit nichts ungesehen mitgeht; ein geleertes Feld bleibt, bis der Fokus es
+    verlässt. Ein neues Feld kommt in `DazuFeld`, `getGesetztes` und `SchreibDazu`. Der Meldungseingang
+    kennt an, aus und die Vorgabe; eine Wahl von Hand überdauert den Wechsel der Art und endet mit dem
+    Senden. Er fehlt, wo die Art keinen hat, und steht ohne Recht oder Modul aus, mit dem Grund. In der
+    Zeile liegen die Felder über dem Text auf der Seite, im Blatt darunter, im flachen Fenster steht
+    die Taste im Kopf: Die Sendetaste bleibt immer im Bild, und der Rand rückt nicht.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).

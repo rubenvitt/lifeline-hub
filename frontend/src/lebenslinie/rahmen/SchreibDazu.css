@@ -6,6 +6,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ll-a);
+  min-width: 0;
 }
 
 /* In der Zeile liegen sie über dem Text auf der Seite und wachsen mit ihm nach oben. Schmaler als der
@@ -60,6 +61,114 @@
 
 .ll-schreibdazu-blatt .ll-schreibdazu-eingang {
   flex: 1 1 12em;
+}
+
+/* Die Tasten „Textbaustein“ und „Datei wählen“ teilen sich eine Reihe, ihre Listen stehen darunter. */
+.ll-schreibdazu-tasten,
+.ll-schreibstelle,
+.ll-schreibdateien-liste > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+.ll-schreibdazu-tasten,
+.ll-schreibstelle {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.ll-schreibdateien,
+.ll-schreibbausteine {
+  display: contents;
+}
+
+.ll-schreibdazu-tasten :is(.ll-schreibliste, .ll-schreibdateien-liste) {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
+}
+
+.ll-schreibdateien-liste {
+  max-height: 30dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* Schmal genug, dass „Entfernen“ neben seiner Datei steht. */
+.ll-schreibdateien-liste > li {
+  flex-wrap: nowrap;
+  max-width: 40em;
+}
+
+.ll-schreibdateien-liste > li + li {
+  margin-block-start: var(--ll-a);
+}
+
+.ll-schreibdateien-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ll-schreibdateien-liste .ll-schreibdazu-satz {
+  flex: none;
+  margin-inline-end: auto;
+}
+
+.ll-schreibdateien-weg {
+  position: relative;
+}
+
+.ll-schreibdazu-satz {
+  color: var(--ll-neben);
+}
+
+.ll-schreibstelle > .ll-schreibfeld-stelle {
+  flex: 0 1 20em;
+}
+
+.ll-schreibstelle .ll-feld-eingabe {
+  flex: 1 1 auto;
+}
+
+/* Listen zum Wählen: Textbausteine, und am Text das Menü von „/“ und „@“ mit eigenem Rand. */
+.ll-schreibliste {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.ll-schreibmenue {
+  border: 1px solid var(--ll-rand);
+  background: var(--ll-tief);
+}
+
+/* Das Blatt rollt schon; in ihm rollt keine zweite Liste. */
+.ll-schreibblatt :is(.ll-schreibbausteine .ll-schreibliste, .ll-schreibdateien-liste) {
+  max-height: none;
+}
+
+.ll-schreibliste-leer,
+.ll-schreibliste-name {
+  display: block;
+  padding: 0.25em 0.6em;
+  color: var(--ll-neben);
+}
+
+.ll-schreibliste-name {
+  font-size: var(--ll-t1);
+}
+
+.ll-schreibmenue .ll-punkt[aria-selected='true'] {
+  background: var(--ll-wahl);
+}
+
+.ll-schreibblatt .ll-schreibmenue {
+  order: 1;
 }
 
 /* Flaches Fenster (Schwelle wie in `Schreibzeile.css`): Die Taste steht im Kopf. Der Text behält zwei

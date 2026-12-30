@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   useEffect,
   useEffectEvent,
@@ -6,9 +7,11 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import { ApiError, fehlerText } from '../../api/client';
-import { ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../../api/eingabegrenzen';
-import type { EinsatzAnzeige, EtbTyp, MeldeWeg } from '../../api/types';
+import { ApiError, AusgangUnbekannt, fehlerText, NetzFehler } from '../../api/client';
+import { ETB_ANHAENGE_MAX, ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../../api/eingabegrenzen';
+import { listeBausteine } from '../../api/etbBaustein';
+import { globalKeys } from '../../api/queryKeys';
+import type { EinsatzAnzeige, EtbBaustein, EtbTyp, MeldeWeg } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { relativ } from '../../anzeige/dauer';
 import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
@@ -17,12 +20,20 @@ import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
 import { useAuth } from '../../auth/AuthContext';
 import { aktuelleSpeicherKennung } from '../../auth/identitaet';
-import { modulSperre } from '../../components/nurAnsicht';
+import { modulSperre, spiegelGrund } from '../../components/nurAnsicht';
 import { useUngewoehnlich } from '../../components/ungewoehnlich';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { istZuLang } from '../../components/zeichenGrenze';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { darfImEinsatzErfassen, istSpiegel, nurErfassen } from '../../einsatz/schreibrecht';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
+import {
+  addAnhaenge,
+  AnhangFehler,
+  releaseAnhaenge,
+  uploadAnhaenge,
+  type AnhangFortschritt,
+} from '../../etb/anhaenge';
 import { istLeer, zuWerte, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
 import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEtbEntwuerfe } from '../../etb/entwuerfe/useEtbEntwuerfe';
@@ -34,24 +45,33 @@ import {
   parseZeitBefehl,
   TYP_BEFEHLE,
   TYP_BEFEHLE_MITARBEIT,
+  einheitAusSchluessel,
   type MetadatenWerte,
+  type MetaFeld,
+  type SlashEintrag,
 } from '../../etb/schnellerfassungModell';
 import { auchInMeldungseingang, wirksameMetadaten } from '../../etb/standardRufname';
 import { useStandardRufname } from '../../etb/useStandardRufname';
 import { queueLaden } from '../../offline/queue';
 import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
+import { useOnline } from '../../offline/useOnline';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
+import { fillBaustein, findLuecken, getLueckenNamen, insertText, type Luecke } from './luecken';
 import type { Ablehnungen } from './useAblehnungen';
-import { describeDateien, findSeiten, getGesetztes, type Seite } from './schreibzeileKern';
+import { showInBlatt } from './showInBlatt';
+import { useEigeneStelle } from './useEigeneStelle';
+import type { Ausloeser } from './useSchreibMenue';
+import { findSeiten, getGesetztes, type Seite } from './schreibzeileKern';
 
 /** Felder, die verschwinden, sobald nichts mehr darin steht, aber nie unter dem Fokus. */
-type FluechtigesFeld = Seite | 'meldeweg' | 'veranlassung';
+type FluechtigesFeld = Seite | 'meldeweg' | 'veranlassung' | 'dateien' | 'stelle';
 
 export type SchreibFeld = 'zeit' | FluechtigesFeld | 'text';
 
-export type SchreibEingabe = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+export type SchreibEingabe =
+  HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement;
 
 /**
  * Was in der Schreibzeile steht: nichts, ein Entwurf ohne Text, Text zum Eintragen, oder Text, den der
@@ -68,9 +88,17 @@ export interface ZeitRoh {
   text: string;
 }
 
+/** Eine Stelle in einem Textfeld. */
+interface Bereich {
+  start: number;
+  end: number;
+}
+
 interface Fehler {
   feld: SchreibFeld;
   text: string;
+  /** Was dort gleich ausgewählt wird. */
+  bereich?: Bereich;
 }
 
 /** Ein Hinweis mit seinem Ausweg: Er holt einen anderen Entwurf in die Zeile. */
@@ -88,15 +116,27 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
 /** Ab hier gilt eine Antwort als langsam, und „Wird gespeichert“ steht da. */
 const LANGSAM_MS = 300;
 
-/** Rollt ein Blatt in sich, bis das Feld samt Namen zu sehen ist. Die Seite bleibt stehen. */
-function showInBlatt(feld: HTMLElement) {
-  const inhalt = feld.closest('.ll-akte-inhalt');
-  if (!inhalt) return;
-  const { top, bottom } = (feld.closest('.ll-schreibfeld') ?? feld).getBoundingClientRect();
-  const sicht = inhalt.getBoundingClientRect();
-  if (top < sicht.top) inhalt.scrollTop -= sicht.top - top;
-  else if (bottom > sicht.bottom) inhalt.scrollTop += bottom - sicht.bottom;
+/** Was eine Sperre sagt, die nur ohne Netz gilt. */
+const BRAUCHT_NETZ = 'Braucht Netz';
+
+/** „/zeit“ und die übrigen Feldbefehle führen in dieses Feld. */
+const toFeld = (feld: MetaFeld): SchreibFeld => (feld === 'ereigniszeit' ? 'zeit' : feld);
+
+/** Der Grund einer Ablehnung. Scheitert eine Datei, ist der Eintrag gar nicht erst entstanden. */
+function describeAblehnung(e: unknown): string {
+  if (!(e instanceof AnhangFehler)) return fehlerText(e, 'Senden fehlgeschlagen');
+  const { name } = e.datei;
+  if (e.cause instanceof AusgangUnbekannt)
+    return `${name} blieb ohne Antwort. „Eintragen“ lädt die Datei noch einmal hoch`;
+  if (e.cause instanceof NetzFehler) return `${name} nicht hochgeladen, keine Verbindung`;
+  return `${name} nicht hochgeladen: ${fehlerText(e.cause, 'unbekannter Fehler')}`;
 }
+
+const describeFortschritt = ({ n, von, stand }: AnhangFortschritt): string => {
+  const datei = von === 1 ? 'Datei' : `Datei ${n} von ${von}`;
+  if (stand.phase === 'pruefen') return `${datei} wird geprüft`;
+  return `${datei} wird hochgeladen${stand.anteil === null ? '' : `, ${Math.floor(stand.anteil * 100)} %`}`;
+};
 
 /**
  * Der Eintrag, der in der Schreibzeile entsteht: derselbe Entwurf wie auf der Seite des ETB, nach
@@ -156,7 +196,6 @@ export function useSchreibzeile({
   /** Von der eigenen Prüfung vor dem Senden. Was der Server ablehnt, steht in `ablehnungen`. */
   const [pruefung, setPruefung] = useState<Fehler | null>(null);
   const grund = ablehnungen.findGrund(id, werte);
-  const fehler: Fehler | null = pruefung ?? (grund === null ? null : { feld: 'text', text: grund });
   /** Die wievielte Ablehnung in dieser Zeile, für den Fokus. */
   const [ablehnungNr, setAblehnungNr] = useState(0);
   /**
@@ -169,6 +208,7 @@ export function useSchreibzeile({
   /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
   const kette = useRef<Promise<unknown>>(Promise.resolve());
   const isUnterwegs = zahlUnterwegs > 0;
+  const [fortschritt, setFortschritt] = useState<AnhangFortschritt | null>(null);
   /** Erst wenn es dauert, steht es da; sonst blitzte der Hinweis bei jedem Eintrag auf. */
   const [isLangsam, setIsLangsam] = useState(false);
   useEffect(() => {
@@ -192,6 +232,59 @@ export function useSchreibzeile({
       zukunftGrund(zeit, serverJetzt()) ?? anderesJahrGrund(zeit, konventionen, serverJetzt()),
     (a, b) => a?.valueOf() === b?.valueOf(),
   );
+  const anhaenge = (id && dateien.je[id]) || [];
+  const isOnline = useOnline();
+  /** Was sich von der letzten Wahl nicht nehmen ließ, für diesen Entwurf. */
+  const [dateiGrund, setDateiGrund] = useState<{ id: string; text: string } | null>(null);
+  const dateiSperre = istSpiegel(einsatz)
+    ? spiegelGrund(einsatz.spiegel!)
+    : isOnline
+      ? null
+      : BRAUCHT_NETZ;
+  // Ist die Sperre weg, stimmt auch der Satz nicht mehr.
+  const isPruefungAlt = pruefung?.feld === 'dateien' && dateiSperre === null;
+  const fehler: Fehler | null =
+    pruefung && !isPruefungAlt ? pruefung : grund === null ? null : { feld: 'text', text: grund };
+  const isDateienVoll = anhaenge.length >= ETB_ANHAENGE_MAX;
+
+  const stelle = useEigeneStelle({
+    einsatz,
+    rufname,
+    // Vor der Antwort sähe das Feld leer aus, und „Übernehmen“ überschriebe, was gilt.
+    gesperrt: !isOnline
+      ? BRAUCHT_NETZ
+      : (rufname.entschieden ?? rufname.geladen)
+        ? null
+        : 'Wird geladen',
+    onEingabe: () => {
+      dismissQuittung?.();
+      setPruefung(null);
+    },
+  });
+
+  /** Seit hier jemand im Feld stand, lohnt es, Vorschläge und Bausteine zu holen. */
+  const [isBenutzt, setIsBenutzt] = useState(false);
+  const bausteinAbfrage = useQuery({
+    queryKey: globalKeys.etbBausteine(),
+    queryFn: listeBausteine,
+    // Mit einer Klammer im Text könnte eine Lücke offen sein.
+    enabled: isBenutzt || inhalt.includes('['),
+  });
+  const bausteine = bausteinAbfrage.data;
+  const lueckenNamen = getLueckenNamen(bausteine ?? [], einsatz, konventionen);
+  const luecken: (Luecke & { feld: 'text' | 'veranlassung' })[] = [
+    ...findLuecken(inhalt, lueckenNamen).map((l) => ({ ...l, feld: 'text' as const })),
+    ...findLuecken(metadaten.veranlassung ?? '', lueckenNamen).map((l) => ({
+      ...l,
+      feld: 'veranlassung' as const,
+    })),
+  ];
+  /** Die Lücken, nach denen schon gefragt ist. Ändert sich eine, fragt die Taste wieder. */
+  const [lueckenGefragt, setLueckenGefragt] = useState<string | null>(null);
+  const lueckenRiegel = useBestaetigungsRiegel();
+  const lueckenStand = `${id} ${JSON.stringify(luecken)}`;
+  const isLueckeBereit = luecken.length > 0 && lueckenGefragt === lueckenStand;
+
   const wirksam = wirksameMetadaten(metadaten, rufname.standard, typ);
   const nachtrag = nachtragMinuten(metadaten.ereigniszeit, serverJetzt());
 
@@ -211,12 +304,27 @@ export function useSchreibzeile({
   const isZeitOffen =
     zeitRoh !== null && zeitRoh.id === id && (!metadaten.ereigniszeit || deute(zeitRoh.text).ok);
 
-  const focus = (name: SchreibFeld) => {
+  const focus = (name: SchreibFeld, bereich?: Bereich) => {
     const feld = felder.current[name];
     feld?.focus({ preventScroll: true });
     if (feld) showInBlatt(feld);
+    if (bereich && (feld instanceof HTMLTextAreaElement || feld instanceof HTMLInputElement))
+      feld.setSelectionRange(bereich.start, bereich.end);
   };
-  const showPruefung = useEffectEvent(({ feld }: Fehler) => focus(feld));
+  /** Wohin es nach der nächsten Änderung geht: Feld und Text stehen erst nach ihr da. */
+  const [sprung, setSprung] = useState<{ feld: SchreibFeld; bereich?: Bereich } | null>(null);
+  const jump = useEffectEvent((ziel: { feld: SchreibFeld; bereich?: Bereich }) =>
+    focus(ziel.feld, ziel.bereich),
+  );
+  useLayoutEffect(() => {
+    if (sprung) jump(sprung);
+  }, [sprung]);
+  const jumpTo = (feld: SchreibFeld, bereich?: Bereich) => {
+    // Ein leeres Feld steht erst da, wenn es bearbeitet wird.
+    if (feld !== 'zeit' && feld !== 'text') setBearbeitet(feld);
+    setSprung({ feld, bereich });
+  };
+  const showPruefung = useEffectEvent(({ feld, bereich }: Fehler) => focus(feld, bereich));
   // Ein Feld kann erst mit diesem Fehler dazukommen.
   useEffect(() => {
     if (pruefung) showPruefung(pruefung);
@@ -241,8 +349,19 @@ export function useSchreibzeile({
       id,
       { ...werte, ...neu, metadaten: { ...metadaten, ...neu.metadaten } },
       // Auch geleert bleibt er, sonst hingen seine Dateien im ETB an keinem Entwurf mehr.
-      { festhalten: (dateien.je[id]?.length ?? 0) > 0 },
+      { festhalten: anhaenge.length > 0 },
     );
+  };
+
+  const setDateien = (neu: File[], grund: string | null) => {
+    if (!id || unterwegs.current.has(id)) return;
+    dismissQuittung?.();
+    setPruefung(null);
+    ablehnungen.forget(id);
+    setDateiGrund(grund === null ? null : { id, text: grund });
+    dateien.setzen(id, neu);
+    // Auch ohne Text hält der Gerätespeicher den Entwurf fest, solange Dateien an ihm hängen.
+    entwuerfe.entwurfAktualisieren(id, werte, { festhalten: neu.length > 0 });
   };
 
   const changeText = (text: string) => {
@@ -285,7 +404,61 @@ export function useSchreibzeile({
     merkeZuletzt(KONTEXT_FUNKRUFNAME, vorher.current);
   };
 
-  const halt = (feld: SchreibFeld, text: string) => setPruefung({ feld, text });
+  const halt = (feld: SchreibFeld, text: string, bereich?: Bereich) =>
+    setPruefung({ feld, text, bereich });
+
+  /** Wählt die nächste Lücke im Text nach `ab`; ohne eine bleibt alles, wie es ist. */
+  const showLuecke = (ab: number): boolean => {
+    const naechste = luecken.find((l) => l.feld === 'text' && l.start >= ab);
+    if (naechste) focus('text', naechste);
+    return naechste !== undefined;
+  };
+
+  /** Setzt einen Textbaustein ein, statt `bereich` oder am Ende. Was schon dasteht, bleibt. */
+  const insertBaustein = (baustein: EtbBaustein, bereich?: Bereich) => {
+    const felder = fillBaustein(baustein, einsatz, konventionen);
+    const neu = insertText(
+      inhalt,
+      bereich ?? { start: inhalt.length, end: inhalt.length },
+      felder.inhalt,
+    );
+    change({
+      inhalt: neu.text,
+      typ: typen.includes(felder.typ) ? felder.typ : typ,
+      metadaten: {
+        meldeweg: metadaten.meldeweg ?? felder.meldeweg,
+        veranlassung: metadaten.veranlassung || felder.veranlassung,
+      },
+    });
+    const ende = neu.start + felder.inhalt.length;
+    jumpTo(
+      'text',
+      findLuecken(neu.text, lueckenNamen).find((l) => l.start >= neu.start && l.end <= ende) ?? {
+        start: ende,
+        end: ende,
+      },
+    );
+  };
+
+  /** Eine Wahl aus dem Menü von „/“ oder „@“; der getippte Befehl verlässt den Text. */
+  const choose = (punkt: SlashEintrag, { start, end }: Ausloeser) => {
+    if (punkt.art === 'baustein') {
+      const baustein = bausteine?.find((b) => String(b.id) === punkt.key);
+      if (baustein) insertBaustein(baustein, { start, end });
+      return;
+    }
+    const ohne = inhalt.slice(0, start) + inhalt.slice(end);
+    const caret = { start, end: start };
+    if (punkt.art === 'typ') change({ inhalt: ohne, typ: punkt.key as EtbTyp });
+    else if (punkt.art === 'einheit') {
+      const { feld, wert } = einheitAusSchluessel(punkt.key);
+      change({ inhalt: ohne, metadaten: { [feld]: wert } });
+    } else {
+      change({ inhalt: ohne });
+      return jumpTo(toFeld(punkt.key as MetaFeld));
+    }
+    jumpTo('text', caret);
+  };
 
   /** Holt `ziel` in die Zeile. Ein leerer Entwurf, der dort stand, entfällt. */
   const show = (ziel: string) => {
@@ -305,6 +478,9 @@ export function useSchreibzeile({
       zeitBefehl: parseZeitBefehl(inhalt, { zone: konventionen.zeitzone, jetzt: serverJetzt() }),
       zeitGrund: zeitDeutung && !zeitDeutung.ok ? zeitDeutung.grund : null,
     });
+    // Vor „Von fehlt“: Mit ihr wäre die Seite vielleicht gefüllt.
+    if (stelle.isGeaendert && (stop === null || stop.art === 'pflicht'))
+      return halt('stelle', 'Eigene Stelle noch nicht übernommen');
     switch (stop?.art) {
       case 'leer':
         // Gleich nach einem Eintrag gilt der Druck der Quittung, oder dem, der noch hinausgeht.
@@ -316,15 +492,11 @@ export function useSchreibzeile({
         return change({ inhalt: stop.rest, metadaten: { ereigniszeit: stop.zeitpunkt } });
       case 'befehl':
         if (stop.befehl.art === 'typ') return change({ typ: stop.befehl.typ, inhalt: '' });
-        return halt(
-          'text',
-          `„${inhalt.trim()}“ ist kein Eintrag. ${
-            stop.befehl.art === 'feld' &&
-            (stop.befehl.feld === 'meldeweg' || stop.befehl.feld === 'veranlassung')
-              ? 'Meldeweg und Veranlassung stehen unter „Dazu“.'
-              : 'Zeit, Art, Von und An haben hier Felder.'
-          }`,
-        );
+        if (stop.befehl.art === 'feld') {
+          change({ inhalt: '' });
+          return jumpTo(toFeld(stop.befehl.feld));
+        }
+        return halt('text', `„${inhalt.trim()}“ ist kein Eintrag. Mit „/“ stehen alle da.`);
       case 'pflicht':
         return halt(stop.seiten[0], `${NAME[stop.seiten[0]]} fehlt`);
       case 'zuLang':
@@ -342,7 +514,21 @@ export function useSchreibzeile({
             : `Zeit: ${stop.grund}`,
         );
     }
+    if (luecken.length > 0 && !(isLueckeBereit && !lueckenRiegel.gesperrt())) {
+      if (isLueckeBereit) return;
+      setLueckenGefragt(lueckenStand);
+      lueckenRiegel.angefragt();
+      return halt(luecken[0].feld, `Lücke „${luecken[0].name}“ ist noch offen`, luecken[0]);
+    }
     if (!ungewoehnlich.vorAbsenden(wirksam.ereigniszeit)) return;
+    // Nie still ohne sie: Hinaus geht der Eintrag nur mit seinen Dateien, oder jemand entfernt sie.
+    if (anhaenge.length > 0 && dateiSperre !== null)
+      return halt(
+        'dateien',
+        `${istSpiegel(einsatz) ? 'Am Spiegel' : 'Ohne Netz'} geht der Eintrag nicht mit ${
+          anhaenge.length === 1 ? 'seiner Datei' : 'seinen Dateien'
+        } hinaus`,
+      );
 
     // Die Zeit gilt ab dem Druck, auch wenn der Eintrag hinter einem anderen wartet.
     const neu = {
@@ -375,7 +561,10 @@ export function useSchreibzeile({
     const lauf = (async () => {
       await vorher;
       try {
-        const eintrag = await erfassen(neu);
+        // Erst die Dateien, dann der Eintrag: Kommt eine nicht hoch, gibt es ihn noch nicht.
+        const anhang_ids = await uploadAnhaenge(einsatz.id, anhaenge, setFortschritt);
+        setFortschritt(null);
+        const eintrag = await erfassen(anhang_ids.length > 0 ? { ...neu, anhang_ids } : neu);
         melde({
           text: eintrag
             ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`
@@ -387,12 +576,14 @@ export function useSchreibzeile({
         dateien.verwerfen(id);
         onEingetragen(!jetzt.current.isLeer);
       } catch (e) {
+        setFortschritt(null);
+        releaseAnhaenge(anhaenge, e);
         // Die Kennung steht schon für einen anderen Eintrag; mit ihr käme dieser nie durch.
         const neueId =
           e instanceof ApiError && e.status === 409
             ? await entwuerfe.entwurfNeuAusweisen(id)
             : null;
-        const ablehnung = `Nicht eingetragen: ${fehlerText(e, 'Senden fehlgeschlagen')}`;
+        const ablehnung = `Nicht eingetragen: ${describeAblehnung(e)}`;
         const abgelehnt = neueId ?? id;
         if (neueId) dateien.umhaengen(id, neueId);
         ablehnungen.remember(abgelehnt, gesendet, ablehnung);
@@ -414,8 +605,7 @@ export function useSchreibzeile({
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
-  const zahlDateien = (id && dateien.je[id]?.length) || 0;
-  const isLeer = istLeer(werte) && zahlDateien === 0;
+  const isLeer = istLeer(werte) && anhaenge.length === 0;
   useLayoutEffect(() => {
     jetzt.current = { id, isLeer, isMontiert: true };
   });
@@ -458,6 +648,13 @@ export function useSchreibzeile({
       },
     });
 
+  if (luecken.length > 0 && !(pruefung && isLueckeBereit))
+    verweise.push({
+      text: `${luecken.length === 1 ? 'Lücke' : 'Lücken'} offen: ${luecken.map((l) => l.name).join(', ')}`,
+      isFehler: false,
+      onZeigen: () => focus(luecken[0].feld, luecken[0]),
+    });
+
   const stand: SchreibStand =
     grund || verdeckt
       ? 'abgelehnt'
@@ -494,20 +691,59 @@ export function useSchreibzeile({
         /** Warum er aus ist und sich nicht einschalten lässt. */
         gesperrt: eingangGesperrt,
       },
-      gesetzt: getGesetztes({ metadaten, nurProtokollieren, isEingangMoeglich: isEingang }),
+      gesetzt: getGesetztes({
+        metadaten,
+        nurProtokollieren,
+        isEingangMoeglich: isEingang,
+        zahlDateien: anhaenge.length,
+      }),
     },
+    dateien: {
+      liste: anhaenge,
+      /** Lässt sich hier und jetzt eine dazu wählen? */
+      isErlaubt: dateiSperre === null && !isDateienVoll,
+      /** Warum nicht, oder was sich von der letzten Wahl nicht nehmen ließ. */
+      grund:
+        dateiSperre ??
+        (dateiGrund?.id === id ? dateiGrund?.text : null) ??
+        (isDateienVoll ? `Höchstens ${ETB_ANHAENGE_MAX} Dateien je Eintrag` : null),
+      add: (gewaehlt: Iterable<File>) => {
+        if (dateiSperre !== null) return;
+        const { dateien: neu, gruende } = addAnhaenge(anhaenge, gewaehlt);
+        setDateien(neu, gruende.length > 0 ? gruende.join(', ') : null);
+      },
+      remove: (index: number) =>
+        setDateien(
+          anhaenge.filter((_, i) => i !== index),
+          null,
+        ),
+      clear: () => setDateien([], null),
+    },
+    stelle,
+    bausteine,
+    isBausteinFehler: bausteinAbfrage.isError || bausteinAbfrage.fetchStatus === 'paused',
+    insertBaustein: (baustein: EtbBaustein) => insertBaustein(baustein),
+    choose,
+    /** Für das Menü: Was davon gesetzt ist, auch durch die eigene Stelle. */
+    gesetzteFelder: (Object.keys(wirksam) as MetaFeld[]).filter((f) => wirksam[f] != null),
+    /** Seit dem ersten Feld, das jemand betrat. */
+    isBenutzt,
+    showLuecke,
+    /** Die Lücke, in der die Stelle liegt. */
+    findLuecke: (caret: number) =>
+      luecken.find((l) => l.feld === 'text' && l.start < caret && caret < l.end),
     fehler,
     verweise,
     hinweise: [
-      isUnterwegs && isLangsam && 'Wird gespeichert',
+      fortschritt
+        ? describeFortschritt(fortschritt)
+        : isUnterwegs && isLangsam && 'Wird gespeichert',
       nachtrag !== null && `Nachtrag, ${relativ(nachtrag, 'vor')}`,
       ungewoehnlich.grund && `Zeit ${ungewoehnlich.grund}`,
-      describeDateien(zahlDateien),
     ].filter((h): h is string => Boolean(h)),
-    tastenText: ungewoehnlich.bereit
-      ? 'Trotzdem eintragen'
-      : zahlDateien > 0
-        ? `Ohne ${zahlDateien === 1 ? 'Datei' : 'Dateien'} eintragen`
+    tastenText:
+      ungewoehnlich.bereit || isLueckeBereit
+        ? 'Trotzdem eintragen'
         : nachtrag !== null
           ? `Eintragen als ${zeitMitTagwort(metadaten.ereigniszeit, konventionen, serverJetzt())}`
           : 'Eintragen',
@@ -528,9 +764,10 @@ export function useSchreibzeile({
       // Im Text steht der Fokus nach dem Eintragen von selbst; dort schiebt erst das Schreiben sie weg.
       if (feld !== 'text') dismissQuittung?.();
       // Schließt das Blatt unter dem Fokus, meldet das Feld kein Verlassen: Das nächste holt es nach.
+      setIsBenutzt(true);
       if (feld === 'zeit' || feld === 'art' || feld === 'text') return setBearbeitet(null);
       setBearbeitet(feld);
-      vorher.current = metadaten[feld];
+      if (feld === 'von' || feld === 'an') vorher.current = metadaten[feld];
     },
     leave: () => {
       learnSeite();

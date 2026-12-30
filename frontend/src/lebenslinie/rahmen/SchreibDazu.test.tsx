@@ -18,6 +18,30 @@ function renderDazu({
       ...dazu,
     },
     bearbeitet: null,
+    dateien: {
+      liste: [],
+      isErlaubt: true,
+      grund: null,
+      add: vi.fn(),
+      remove: vi.fn(),
+      clear: vi.fn(),
+    },
+    bausteine: [],
+    isBausteinFehler: false,
+    insertBaustein: vi.fn(),
+    stelle: {
+      wert: 'ELW 1',
+      isGeaendert: false,
+      isOffen: false,
+      anAbweichend: null,
+      gesperrt: null,
+      laeuft: false,
+      fehler: null,
+      change: vi.fn(),
+      reset: vi.fn(),
+      save: vi.fn(),
+    },
+    focus: vi.fn(),
     changeMeldeweg: vi.fn(),
     changeVeranlassung: vi.fn(),
     changeEingang: vi.fn(),
@@ -29,6 +53,7 @@ function renderDazu({
       form="reihe"
       isOffen={false}
       istBeruehrung={false}
+      vorschlaege="namen"
       feld={() => ({
         ref: () => undefined,
         className: 'll-feld-eingabe',

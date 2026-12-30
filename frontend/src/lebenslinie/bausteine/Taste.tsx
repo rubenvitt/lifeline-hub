@@ -1,10 +1,12 @@
-import { use, useId, type ReactNode } from 'react';
+import { use, useId, type ReactNode, type Ref } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
 import { TastenRuheContext } from './tastenRuhe';
 import './Taste.css';
 
 interface TasteProps {
+  /** Für den Fokus. */
+  ref?: Ref<HTMLButtonElement>;
   /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8), dafür sorgt auch {@link TastenRuheContext}. */
   haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. */
@@ -51,6 +53,7 @@ const ariaKuerzel = (kuerzel: string): string =>
  * nur diese Zeit aus.
  */
 export function Taste({
+  ref,
   haupt,
   gesperrt,
   laeuft,
@@ -75,6 +78,7 @@ export function Taste({
   return (
     <span className="ll-taste-platz" data-zustand={zustand}>
       <button
+        ref={ref}
         type="button"
         className={isBlau ? 'll-taste ll-taste-haupt' : 'll-taste'}
         aria-disabled={zustand ? true : undefined}

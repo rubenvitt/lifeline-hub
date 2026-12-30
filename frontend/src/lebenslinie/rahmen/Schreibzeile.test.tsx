@@ -14,10 +14,11 @@ import {
 } from '../../etb/entwuerfe/entwurfStore';
 import { queueLaden } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
-import { KONTEXT_FUNKRUFNAME, ladeZuletzt } from '../../stammdaten/zuletztVerwendet';
+import { KONTEXT_FUNKRUFNAME, ladeZuletzt, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { FakeEventSource } from '../../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
+import { einheit } from '../../test/fernmeldenetz';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite, setzeViewportHoehe, setzeZeigerGrob } from '../../test/viewport';
@@ -61,6 +62,7 @@ beforeEach(async () => {
         eintraege: { etb_standard_rufname: JSON.stringify({ von: 'ELW 1', an: 'ELW 1' }) },
       }),
     ),
+    http.get('/api/etb-snippets', () => HttpResponse.json([])),
     http.post('/api/incidents/7/etb', async ({ request }) => {
       const eintrag = (await request.json()) as Record<string, unknown>;
       gesendet.push(eintrag);
@@ -180,6 +182,12 @@ const dazu = () => screen.getByRole('button', { name: 'Dazu' });
 const meldeweg = () => screen.queryByRole('combobox', { name: 'Meldeweg' });
 const veranlassung = () => screen.queryByRole('textbox', { name: 'Veranlassung' });
 const eingang = () => screen.queryByRole('checkbox', { name: 'Meldungseingang' });
+/** Je Datei, was dasteht. */
+const dateien = () =>
+  within(screen.queryByRole('list', { name: 'Dateien' }) ?? document.createElement('p'))
+    .queryAllByRole('listitem')
+    .filter((d) => d.children.length > 1)
+    .map((d) => [...d.children].map((e) => e.textContent).join(' '));
 const steht = () => screen.getByRole('status', { name: 'Quittung' });
 
 describe('Schreibzeile am Rechner', () => {
@@ -455,7 +463,13 @@ describe('Schreibzeile am Rechner', () => {
     expect(zeit()).not.toHaveValue('0203');
   });
 
-  it('sagt, dass Dateien aus dem ETB hier fehlen, und trägt nicht still ohne sie ein', async () => {
+  it('Dateien aus dem ETB stehen auch hier und gehen mit', async () => {
+    let nr = 40;
+    server.use(
+      http.post('/api/incidents/7/etb/attachments', () =>
+        HttpResponse.json([{ id: ++nr }], { status: 201 }),
+      ),
+    );
     await entwurfSpeichern({
       id: 'e-1',
       benutzer_id: 1,
@@ -469,18 +483,16 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Dateien wählen' }));
     await go('material');
     await waitFor(async () => expect(await text()).toHaveValue('Pegelfoto'));
-    expect(screen.getByText('2 Dateien gehen nur im Tagebuch mit')).toBeInTheDocument();
-    const ohne = screen.getByRole('button', { name: 'Ohne Dateien eintragen' });
-    // Im Tagebuch hängen sie noch am Entwurf.
+    expect(dateien()).toEqual(['a.jpg 1 B Entfernen a.jpg', 'b.jpg 1 B Entfernen b.jpg']);
+    // Im Tagebuch hängen sie weiter am Entwurf.
     await go('etb');
     expect(await screen.findByLabelText('Dateien')).toHaveTextContent('a.jpg b.jpg');
     await go('material');
-    expect(ohne).not.toBeInTheDocument();
     await userEvent.type(await von(), 'EA Nord');
-    await userEvent.click(screen.getByRole('button', { name: 'Ohne Dateien eintragen' }));
+    await userEvent.click(taste());
     await waitFor(() => expect(gesendet).toHaveLength(1));
-    await waitFor(async () => expect(await text()).toHaveValue(''));
-    expect(taste()).toHaveTextContent('Eintragen');
+    expect(gesendet[0]).toMatchObject({ inhalt: 'Pegelfoto', anhang_ids: [41, 42] });
+    expect(dateien()).toEqual([]);
   });
 
   it('ein geleerter Entwurf mit Dateien bleibt, sonst hingen sie im Tagebuch an nichts', async () => {
@@ -642,6 +654,9 @@ describe('Schreibzeile am Rechner', () => {
     expect(await text()).toHaveValue('Pegel fällt');
     await userEvent.clear(await text());
     await userEvent.type(await text(), '/foo{Enter}');
+    // Das erste Enter gilt der Liste ohne Treffer.
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.keyboard('{Enter}');
     expect(screen.getByRole('alert')).toHaveTextContent('„/foo“ ist kein Eintrag');
     expect(gesendet).toEqual([]);
   });
@@ -1072,12 +1087,366 @@ describe('„Dazu“', () => {
     await waitFor(() => expect(gesendet).toHaveLength(1));
   });
 
-  it('ein Befehl für Weg oder Veranlassung nennt „Dazu“', async () => {
+  it('„/weg“ führt ins Feld wie im ETB, auch wenn „Dazu“ zu ist', async () => {
     await renderRahmen();
-    await userEvent.type(await text(), '/weg{Enter}');
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '„/weg“ ist kein Eintrag. Meldeweg und Veranlassung stehen unter „Dazu“.',
-    );
+    await userEvent.type(await text(), '/weg');
+    // Ein Treffer in der Liste, Enter wählt ihn.
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(meldeweg()).toHaveFocus());
+    expect(dazu()).toHaveAttribute('aria-expanded', 'false');
+    expect(await text()).toHaveValue('');
+    await userEvent.selectOptions(meldeweg()!, 'Funk');
+    await userEvent.click(await text());
+    expect(meldeweg()).toHaveValue('funk');
     expect(gesendet).toEqual([]);
+  });
+});
+
+describe('Dateien unter „Dazu“', () => {
+  const waehle = (...namen: string[]) =>
+    userEvent.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      namen.map((n) => new File(['a'], n, { type: 'image/jpeg', lastModified: 1 })),
+    );
+  const openBlatt = async () => {
+    setzeViewportBreite(390);
+    setzeViewportHoehe(844);
+    await renderRahmen();
+    await userEvent.click(await oeffner());
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pegelfoto');
+    await userEvent.click(dazu());
+    await waehle('a.jpg', 'b.jpg');
+  };
+
+  it('stehen auch zugeklappt da, lassen sich einzeln und zusammen entfernen', async () => {
+    await openBlatt();
+    await userEvent.click(dazu());
+    expect(dateien()).toEqual(['a.jpg 1 B Entfernen a.jpg', 'b.jpg 1 B Entfernen b.jpg']);
+    await userEvent.click(screen.getByRole('button', { name: 'Entfernen a.jpg' }));
+    expect(dateien()).toEqual(['b.jpg 1 B Entfernen b.jpg']);
+    expect(screen.getByRole('button', { name: 'Datei wählen' })).toHaveFocus();
+    await waehle('a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: 'Alle entfernen' }));
+    expect(dateien()).toEqual([]);
+    // Unter dem Fokus verschwindet nichts, danach schon.
+    expect(screen.getByRole('button', { name: 'Datei wählen' })).toHaveFocus();
+    await userEvent.click(await text());
+    expect(screen.queryByRole('button', { name: 'Datei wählen' })).toBeNull();
+  });
+
+  it('überleben das Schließen des Blatts und den Weg auf eine andere Seite', async () => {
+    await openBlatt();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
+    await userEvent.click(await oeffner());
+    expect(dateien()).toHaveLength(2);
+    await userEvent.keyboard('{Escape}');
+    await go('einstellungen');
+    await go('material');
+    await userEvent.click(await oeffner());
+    expect(dateien()).toHaveLength(2);
+    expect(await text()).toHaveValue('Pegelfoto');
+  });
+
+  it('kommt eine nicht hoch, steht der Eintrag samt Dateien wieder da, der Grund daneben', async () => {
+    server.use(
+      http.post('/api/incidents/7/etb/attachments', () =>
+        HttpResponse.json({ error: 'Schadsoftware gefunden' }, { status: 422 }),
+      ),
+    );
+    await openBlatt();
+    await userEvent.click(taste());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nicht eingetragen: a.jpg nicht hochgeladen: Schadsoftware gefunden',
+    );
+    expect(await text()).toHaveValue('Pegelfoto');
+    expect(dateien()).toHaveLength(2);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await oeffner());
+    expect(dateien()).toHaveLength(2);
+    expect(gesendet).toEqual([]);
+  });
+
+  it('ohne Netz ist die Wahl gesperrt; mit gewählten sendet die Taste nicht und sagt warum', async () => {
+    await openBlatt();
+    act(() => setzeOnline(false));
+    const wahl = screen.getByRole('button', { name: 'Datei wählen' });
+    expect(wahl).toHaveAttribute('aria-disabled', 'true');
+    expect(wahl).toHaveAccessibleDescription(/Braucht Netz/);
+    await userEvent.click(taste());
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ohne Netz geht der Eintrag nicht mit seinen Dateien hinaus',
+    );
+    expect(wahl).toHaveFocus();
+    expect(await queueLaden(1, 7)).toEqual([]);
+    expect(await text()).toHaveValue('Pegelfoto');
+  });
+});
+
+describe('Eigene Stelle', () => {
+  const stelle = () => screen.getByRole('combobox', { name: 'Eigene Stelle' });
+  const uebernehmen = () => screen.queryByRole('button', { name: 'Übernehmen' });
+  const an = () => screen.queryByRole('combobox', { name: 'An' });
+  let gespeichert: unknown[];
+  const mockStelle = (wert: object | null, antwort?: () => Response) => {
+    gespeichert = [];
+    server.use(
+      http.get('/api/user-settings', () =>
+        HttpResponse.json({
+          eintraege: wert ? { etb_standard_rufname: JSON.stringify(wert) } : {},
+        }),
+      ),
+      http.put('/api/user-settings/etb_standard_rufname', async ({ request }) => {
+        const { wert: neu } = (await request.json()) as { wert: string };
+        gespeichert.push(JSON.parse(neu));
+        return antwort?.() ?? HttpResponse.json({ eintraege: { etb_standard_rufname: neu } });
+      }),
+    );
+  };
+
+  it('fehlt sie, fragt die Zeile Von und An; gesetzt füllt sie An, ohne im Entwurf zu stehen', async () => {
+    mockStelle(null);
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await waitFor(() => expect(an()).toBeInTheDocument());
+    await userEvent.click(dazu());
+    expect(stelle()).toHaveValue('');
+    expect(stelle()).toHaveAttribute('placeholder', 'zum Beispiel ELW 1');
+    expect(uebernehmen()).toBeNull();
+    // Enter übernimmt die Stelle, es sendet nicht.
+    await userEvent.type(await text(), 'Pumpe läuft');
+    await userEvent.type(stelle(), 'ELW 2{Enter}');
+    await waitFor(() => expect(an()).toBeNull());
+    expect(gespeichert).toEqual([{ von: 'ELW 2', an: 'ELW 2' }]);
+    expect(gesendet).toEqual([]);
+    expect(await text()).toHaveFocus();
+    expect((await entwuerfeLaden(1, 7))[0].an).toBeUndefined();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({ von: 'EA Nord', an: 'ELW 2' });
+  });
+
+  it('halb geändert hält sie das Eintragen an; Esc nimmt es zurück und schließt nichts', async () => {
+    mockStelle({ von: 'ELW 1', an: 'ELW 1' });
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await userEvent.click(await oeffner());
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft');
+    await userEvent.click(dazu());
+    await waitFor(() => expect(stelle()).toHaveValue('ELW 1'));
+    await userEvent.type(stelle(), '2');
+    await userEvent.click(dazu());
+    expect(stelle()).toHaveValue('ELW 12');
+    await userEvent.click(taste());
+    expect(screen.getByRole('alert')).toHaveTextContent('Eigene Stelle noch nicht übernommen');
+    expect(stelle()).toHaveFocus();
+    expect(gesendet).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    expect(stelle()).toHaveValue('ELW 1');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(taste());
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gespeichert).toEqual([]);
+  });
+
+  it('lehnt der Server ab, steht der Grund am Feld, und es gilt die alte', async () => {
+    mockStelle({ von: 'ELW 1', an: 'S2' }, () =>
+      HttpResponse.json({ error: 'Wert zu lang' }, { status: 400 }),
+    );
+    await renderRahmen();
+    await userEvent.click(await text());
+    await userEvent.click(dazu());
+    await waitFor(() => expect(stelle()).toHaveValue('ELW 1'));
+    // Ein zweiter Name für „An“ stammt aus dem ETB; wer die Stelle ändert, ändert ihn mit.
+    expect(stelle()).toHaveAccessibleDescription(/Für „An“ gilt S2/);
+    await userEvent.clear(stelle());
+    await userEvent.type(stelle(), 'ELW 3');
+    await userEvent.click(uebernehmen()!);
+    expect(await screen.findByText('Nicht gespeichert: Wert zu lang')).toBeVisible();
+    expect(stelle()).toHaveValue('ELW 3');
+    expect(gespeichert).toEqual([{ von: 'ELW 3', an: 'ELW 3' }]);
+  });
+});
+
+describe('Vorschläge für Von und An', () => {
+  it('kommen aus denselben Quellen wie im ETB, in deren Folge', async () => {
+    merkeZuletzt(KONTEXT_FUNKRUFNAME, 'Deichwache N', 'EA Süd');
+    server.use(
+      http.get('/api/incidents/7/units', () => HttpResponse.json([einheit(3, { name: 'EA Süd' })])),
+      http.get('/api/external-agencies', () =>
+        HttpResponse.json([
+          { id: 4, bezeichnung: 'Wasserwerk', art: 'sonstige', aktiv: true, zustaendig: false },
+        ]),
+      ),
+    );
+    await renderRahmen();
+    const feld = await von();
+    await userEvent.click(feld);
+    const werte = () =>
+      [...document.getElementById(feld.getAttribute('list')!)!.querySelectorAll('option')].map(
+        (o) => o.value,
+      );
+    await waitFor(() => expect(werte()).toEqual(['EA Süd', 'Wasserwerk', 'Deichwache N']));
+  });
+});
+
+describe('Textbausteine, „/“ und „@“', () => {
+  const EINGETROFFEN = {
+    id: 1,
+    label: 'Einheit eingetroffen',
+    typ: 'lage',
+    inhalt: '{einheit} an {ort} eingetroffen.',
+    meldeweg: 'funk',
+    veranlassung: null,
+    sortier: 10,
+    aktiv: true,
+  };
+  const UNVERAENDERT = {
+    ...EINGETROFFEN,
+    id: 2,
+    label: 'Lage unverändert',
+    inhalt: 'Lage unverändert.',
+    meldeweg: null,
+  };
+  beforeEach(() => {
+    server.use(
+      http.get('/api/etb-snippets', () => HttpResponse.json([EINGETROFFEN, UNVERAENDERT])),
+      http.get('/api/incidents/7/units', () => HttpResponse.json([einheit(3, { name: 'EA Süd' })])),
+    );
+  });
+  const liste = () => screen.queryByRole('listbox', { name: 'Vorschläge' });
+  const punkte = () =>
+    within(screen.getByRole('listbox', { name: 'Vorschläge' }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+  const art = () => screen.getByRole('combobox', { name: 'Art' });
+  const auswahl = async () => {
+    const feld = (await text()) as HTMLTextAreaElement;
+    return feld.value.slice(feld.selectionStart, feld.selectionEnd);
+  };
+
+  it.each([
+    ['über „/“', 1440],
+    ['unter „Dazu“ am Handy', 390],
+  ])('%s eingesetzt, füllt man die Lücken nacheinander', async (_name, breite) => {
+    setzeViewportBreite(breite);
+    await renderRahmen();
+    if (breite < 768) {
+      await userEvent.click(await oeffner());
+      await userEvent.click(dazu());
+      await userEvent.click(screen.getByRole('button', { name: 'Textbaustein' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Einheit eingetroffen' }));
+    } else {
+      await userEvent.type(await text(), '/eingetr');
+      await screen.findByRole('option', { name: 'Einheit eingetroffen' });
+      await userEvent.keyboard('{Enter}');
+    }
+    expect(await text()).toHaveValue('[Einheit] an [Ort] eingetroffen.');
+    expect(art()).toHaveValue('lage');
+    expect(meldeweg()).toHaveValue('funk');
+    expect(await text()).toHaveFocus();
+    expect(await auswahl()).toBe('[Einheit]');
+    await userEvent.keyboard('2. SEG');
+    expect(screen.getByText('Lücke offen: Ort')).toBeInTheDocument();
+    await userEvent.tab();
+    expect(await auswahl()).toBe('[Ort]');
+    await userEvent.keyboard('Halle 3');
+    expect(await text()).toHaveValue('2. SEG an Halle 3 eingetroffen.');
+    expect(screen.queryByText(/Lücke/)).toBeNull();
+    // Ohne Lücke geht Tab weiter wie überall.
+    await userEvent.tab();
+    expect(await text()).not.toHaveFocus();
+  });
+
+  it('mit offener Lücke fragt die Taste einmal nach', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), '/eingetr');
+    await screen.findByRole('option', { name: 'Einheit eingetroffen' });
+    await userEvent.keyboard('{Enter}2. SEG');
+    await userEvent.click(taste());
+    expect(screen.getByRole('alert')).toHaveTextContent('Lücke „Ort“ ist noch offen');
+    expect(await auswahl()).toBe('[Ort]');
+    expect(gesendet).toEqual([]);
+    expect(taste()).toHaveTextContent('Trotzdem eintragen');
+    await userEvent.click(taste());
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({
+      typ: 'lage',
+      inhalt: '2. SEG an [Ort] eingetroffen.',
+      meldeweg: 'funk',
+    });
+  });
+
+  it('nimmt nichts weg, was schon dasteht', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Pegel fällt. /unver');
+    await screen.findByRole('option', { name: 'Lage unverändert' });
+    await userEvent.keyboard('{Enter}');
+    expect(await text()).toHaveValue('Pegel fällt. Lage unverändert.');
+  });
+
+  it('„/“ am Zeilenanfang bietet Arten, Felder und Bausteine, mitten im Satz keine Arten', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), '/');
+    await screen.findByRole('option', { name: 'Lage unverändert' });
+    expect(punkte()).toEqual([
+      '/meldung',
+      '/anordnung',
+      '/entscheidung',
+      '/lage',
+      'Ereigniszeit /zeit 1420',
+      'Von',
+      'An gesetzt',
+      'Meldeweg',
+      'Veranlassung',
+      'Einheit eingetroffen',
+      'Lage unverändert',
+    ]);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(art()).toHaveValue('anordnung');
+    expect(liste()).toBeNull();
+    expect(await text()).toHaveValue('');
+    await userEvent.type(await text(), 'Lage /an');
+    expect(punkte()).toEqual(['An', 'Veranlassung']);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'An' })).toHaveFocus());
+    expect(await text()).toHaveValue('Lage ');
+  });
+
+  it('„@“ setzt Von, bei einer Anordnung An, auch mit freiem Namen', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Damm hält @ea');
+    await screen.findByRole('option', { name: 'Von: EA Süd' });
+    await userEvent.keyboard('{Enter}');
+    expect(await von()).toHaveValue('EA Süd');
+    expect(await text()).toHaveValue('Damm hält ');
+    expect(await text()).toHaveFocus();
+    await userEvent.selectOptions(art(), 'Anordnung');
+    await userEvent.type(await text(), '@Pegelwart');
+    await userEvent.click(screen.getByRole('option', { name: 'An: Pegelwart' }));
+    expect(screen.getByRole('combobox', { name: 'An' })).toHaveValue('Pegelwart');
+  });
+
+  it('bei offener Liste sendet Enter nie, Esc schließt nur sie', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await userEvent.click(await oeffner());
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Damm hält /xyz');
+    expect(liste()).toHaveTextContent('Kein Treffer');
+    await userEvent.keyboard('{Enter}');
+    expect(liste()).toBeNull();
+    expect(gesendet).toEqual([]);
+    await userEvent.type(await text(), ' /v');
+    expect(liste()).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(liste()).toBeNull();
+    expect(await text()).toHaveValue('Damm hält /xyz /v');
+    await userEvent.type(await text(), 'o');
+    expect(liste()).toBeInTheDocument();
+    await userEvent.click(await von());
+    expect(liste()).toBeNull();
   });
 });

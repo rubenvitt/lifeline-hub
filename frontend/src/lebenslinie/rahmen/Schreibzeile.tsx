@@ -9,19 +9,25 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { FRAME_QUERY } from '../../api/frameQuery';
 import type { EinsatzAnzeige } from '../../api/types';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import { baueVorschlagsliste } from '../../components/stammdatenFeldKern';
 import { useViewport } from '../../components/useViewport';
 import { useFunkrufnamen } from '../../etb/funkrufnamen';
+import { useFunktionsVorschlaege } from '../../fuehrung/useFunktionsVorschlaege';
 import { IconStift, IconWarndreieck } from '../../icons';
+import { useFunkrufnamenQuellen } from '../../stammdaten/vorschlagsquellen';
 import { etbTyp } from '../../theme/statusFarben';
 import { Aufklapper, Taste, TastenRuheContext, useDismissQuittung } from '../bausteine';
 import { Blatt, blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { SchreibDazu } from './SchreibDazu';
+import { punktId, SchreibMenue } from './SchreibMenue';
 import type { Seite } from './schreibzeileKern';
 import type { Ablehnungen } from './useAblehnungen';
 import { useBlattTasten } from './useBlattTasten';
+import { useSchreibMenue } from './useSchreibMenue';
 import {
   hasText,
   useSchreibzeile,
@@ -160,6 +166,23 @@ export function Schreibzeile({
   });
   const { stand, isGeladen, fehler, verweise, hinweise } = zeile;
 
+  // Dieselben Quellen wie im ETB, geholt erst, wenn hier jemand schreibt.
+  const vorschlaege = useFunkrufnamenQuellen({
+    einsatzId: einsatz.id,
+    funktionen: useFunktionsVorschlaege(zeile.isBenutzt ? einsatz.id : undefined, FRAME_QUERY),
+    uebernahme: false,
+    aktiv: zeile.isBenutzt,
+  });
+  const menue = useSchreibMenue({
+    inhalt: zeile.inhalt,
+    typ: zeile.typ,
+    typen: zeile.typen,
+    bausteine: zeile.bausteine ?? [],
+    gesetzteFelder: zeile.gesetzteFelder,
+    namen: funkrufnamen,
+    onWahl: zeile.choose,
+  });
+
   useLayoutEffect(() => {
     onStand(stand);
   }, [stand, onStand]);
@@ -171,6 +194,7 @@ export function Schreibzeile({
 
   if (!isOffen || !isGeladen) return null;
 
+  const liste = baueVorschlagsliste(vorschlaege, '');
   const hasMeldung = fehler !== null || verweise.length > 0 || hinweise.length > 0;
   const enter = { mehrzeilig: true, inZeile: true, istBeruehrung };
   const feld = (name: SchreibFeld) => ({
@@ -185,6 +209,19 @@ export function Schreibzeile({
     onBlur: () => zeile.leave(),
   });
   const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.target === felder.current.text && !e.nativeEvent.isComposing) {
+      const text = e.target as HTMLTextAreaElement;
+      if (menue.handleKey(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      // Tab geht von Lücke zu Lücke und nach der letzten weiter wie überall.
+      if (e.key === 'Tab' && !e.shiftKey && zeile.showLuecke(text.selectionEnd)) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (e.key === 'Escape' && form === 'reihe' && !isStaendig && !e.nativeEvent.isComposing) {
       e.preventDefault();
       closeMitFokus();
@@ -254,8 +291,9 @@ export function Schreibzeile({
       onUmschalten={() => {
         flushSync(() => setIsDazuOffen(!isDazuOffen));
         if (isDazuOffen) return;
-        zeile.focus('meldeweg');
+        // Reicht der Platz nicht für alles, bleibt das erste Feld im Bild.
         scrollAnsEnde(felder.current.meldeweg);
+        zeile.focus('meldeweg');
       }}
     >
       Dazu
@@ -268,6 +306,7 @@ export function Schreibzeile({
       form={form}
       isOffen={isDazuOffen}
       feld={feld}
+      vorschlaege={`${id}-namen`}
       istBeruehrung={istBeruehrung}
       taste={form === 'blatt' && !isFlach ? dazuTaste : undefined}
     />
@@ -318,21 +357,46 @@ export function Schreibzeile({
           <div className="ll-schreibfeld-stapel">
             {form === 'reihe' && dazu}
             {meldungen}
+            {menue.isOffen && <SchreibMenue id={`${id}-menue`} menue={menue} />}
             <textarea
               {...feld('text')}
               id={`${id}-text`}
               rows={form === 'reihe' ? 1 : 3}
               enterKeyHint={enterKeyHintFuer(enter)}
               value={zeile.inhalt}
-              onChange={(e) => zeile.changeText(e.target.value)}
+              aria-autocomplete="list"
+              aria-controls={menue.isOffen ? `${id}-menue` : undefined}
+              aria-activedescendant={
+                menue.isOffen && menue.gruppen.length > 0
+                  ? punktId(`${id}-menue`, menue.aktiv)
+                  : undefined
+              }
+              onChange={(e) => {
+                zeile.changeText(e.target.value);
+                menue.update(e.target.value, e.target.selectionStart);
+              }}
+              onBlur={() => {
+                menue.close();
+                zeile.leave();
+              }}
+              onClick={(e) => {
+                // Ein Tipp in eine Lücke wählt sie ganz; sonst löschte man sie Zeichen für Zeichen.
+                const { selectionStart, selectionEnd } = e.currentTarget;
+                const luecke = selectionStart === selectionEnd && zeile.findLuecke(selectionStart);
+                if (luecke) e.currentTarget.setSelectionRange(luecke.start, luecke.end);
+              }}
             />
           </div>
         </div>
       </div>
       {form === 'blatt' && dazu}
       <datalist id={`${id}-namen`}>
-        {funkrufnamen.map((name) => (
-          <option key={name} value={name} />
+        {[...liste.gruppen.flatMap((g) => g.eintraege), ...liste.demo].map(({ wert, label }) => (
+          <option
+            key={wert}
+            value={wert}
+            label={label === wert ? undefined : label.replace(' · ', ', ')}
+          />
         ))}
       </datalist>
     </>

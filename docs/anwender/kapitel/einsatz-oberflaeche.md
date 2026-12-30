@@ -273,6 +273,14 @@ Für System-Admins, je Person:
 7. Seltenes steht unter „Dazu“: „Meldeweg“, „Veranlassung“ und bei Meldung und Lage das Häkchen
    „Meldungseingang“, ob daraus auch eine Meldung wird. Was gesetzt ist, bleibt auch zugeklappt zu
    sehen und lässt sich dort ändern. Nach dem Eintragen steht alles wieder auf der Vorgabe.
+8. Mit „Datei wählen“ unter „Dazu“ Fotos oder Dokumente mitgeben, höchstens zehn je Eintrag und je
+   25 MiB. „Entfernen“ nimmt eine wieder weg. Der Eintrag entsteht erst, wenn alle hochgeladen sind.
+9. Mit „Textbaustein“ unter „Dazu“ oder „/“ im Text einen vorbereiteten Text einsetzen. Was noch
+   fehlt, steht in eckigen Klammern, etwa „[Einheit]“, und ist gleich ausgewählt; die Tabulatortaste
+   oder „Zeigen“ führt zur nächsten Lücke. Ist noch eine offen, fragt die Taste nach: „Trotzdem
+   eintragen“. „@“ im Text wählt eine Einheit für „Von“ oder „An“.
+10. „Eigene Stelle“ unter „Dazu“ nennt, von wo aus eingetragen wird, etwa „ELW 1“. Ist sie
+    übernommen, muss nur noch die andere Seite des Gesprächs eingetragen werden.
 
 ### Eine Zeit eintragen
 
@@ -520,7 +528,9 @@ dieselben Daten; wer die neue nutzt, arbeitet mit allen anderen zusammen.
   Alarme, etwa Unwetterwarnung, Erinnerung oder Nachforderung, lassen sich nur öffnen und als gesehen
   markieren.
 - **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
-  der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht.
+  der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht. Mit Dateien geht das
+  nicht: Die Schreibzeile hält an und sagt es, Text und Dateien bleiben stehen. Wer sofort eintragen
+  will, entfernt die Dateien. Wird die Seite neu geladen, sind gewählte Dateien weg, der Text nicht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,
   steht im Blatt der Glocke, etwa „Unwetterwarnungen nicht abrufbar“. Läuft der Server bewusst
   ohne Internet, steht kein „?“; das Blatt sagt dann ruhig „Unwetterwarnungen: hier nicht
