@@ -23,6 +23,10 @@ use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self as geraet_repo, NeueHelferKopplung};
 use crate::geraet::{Funktionsansicht, GeraetKontext, PROVIDER};
+pub(crate) use crate::helfer::abmeldung::{
+    abmelden_kopplung_tx, melde_abgemeldet_live, Abgemeldet, EtbBeimAbmelden, KraftBeimAbmelden,
+};
+pub(crate) use crate::helfer::abweisung::abgewiesen;
 use crate::helfer::anmeldung::{
     self, HelferZielliste, HelferZustand, Profil, ProfilEingabe, ZielEingabe,
 };
@@ -259,21 +263,6 @@ pub const GRUND_EINLADUNG_AUSGESCHOEPFT: &str = "invitation_exhausted";
 /// Wert von `reason` im 422 von Einlösen und Beitreten, wenn `track` oder `track_person`
 /// gewählt ist, die Organisation es aber nicht erlaubt (LLH-2391).
 pub const GRUND_ORTUNG_NICHT_ERLAUBT: &str = "tracking_not_allowed";
-
-/// Wert von `reason` im 422 von Einlösen und Beitreten, wenn `track_person` ohne `track` gewählt
-/// ist (LLH-2391): die Person orten setzt „Mich orten lassen“ voraus.
-pub const GRUND_PERSONENORTUNG_OHNE_ORTUNG: &str = "person_tracking_needs_tracking";
-
-/// 422 [`GRUND_PERSONENORTUNG_OHNE_ORTUNG`] für Einlösen und Beitreten
-/// ([`anmeldung::check_ortungshaekchen`]); als [`AppError::HelferAbgewiesen`], damit er durch `?`
-/// geht (LLH-2398).
-pub(crate) fn personenortung_ohne_ortung() -> AppError {
-    abgewiesen(
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "Als Person orten geht nur mit „Mich orten lassen“",
-        GRUND_PERSONENORTUNG_OHNE_ORTUNG,
-    )
-}
 
 /// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
 pub(crate) fn ortung_nicht_erlaubt() -> AppError {
@@ -1035,21 +1024,6 @@ pub struct PositionAntwort {
     pub server_time: String,
 }
 
-/// Abweisung mit Grund (`{error, reason}`), wie `tracker_taken` beim Bestätigen: als
-/// [`AppError::HelferAbgewiesen`], damit sie durch `?` und aus einer Transaktion geht (LLH-2589).
-pub(crate) fn abgewiesen(
-    status: StatusCode,
-    meldung: impl Into<String>,
-    reason: &'static str,
-) -> AppError {
-    AppError::HelferAbgewiesen {
-        status,
-        meldung: meldung.into(),
-        reason,
-        retry_after_s: None,
-    }
-}
-
 /// Prüft eine Position vor der Transaktion: ein fehlendes Feld und ein Zeitpunkt, der kein
 /// RFC 3339 ist, sind 400 (das Feld für sich, `src/AGENTS.md`, Statuscode-Konvention); eine
 /// Koordinate außerhalb des Bereichs ist 422 (`pruefe_koordinate`, Spec „Fehlerwerte“).
@@ -1146,7 +1120,7 @@ pub async fn position_senden(
             state.live.publiziere_helfer_selbst(einsatz_id, kopplung_id);
         }
         if let Some(pid) = p.person {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
         }
         return Ok(antwort(false));
     }
@@ -1196,7 +1170,7 @@ pub async fn position_senden(
     // Zugriff.
     let gesendet = ergebnis?;
     for ziel in &gesendet.geaendert {
-        ortung::publiziere(&state, einsatz_id, *ziel);
+        ortung::publiziere(&state.live, einsatz_id, *ziel);
     }
     if gesendet.gespeichert {
         state
@@ -1476,10 +1450,10 @@ pub async fn bestaetigen(
     state.live.publiziere(einsatz_id, etb_id);
     state.live.publiziere_helfer(einsatz_id, kopplung_id);
     if let Some(pid) = alte_person {
-        ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+        ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
     }
     if let Some(k) = neue_kraft {
-        crate::routes::einsatz_personal::sse_personal(&state, einsatz_id, k.ep_id);
+        crate::routes::einsatz_personal::sse_personal(&state.live, einsatz_id, k.ep_id);
         if let Some(eid) = k.einheit_id {
             crate::routes::einsatz_einheit::sse_einheit(&state, einsatz_id, eid);
         }
@@ -1545,7 +1519,7 @@ pub(crate) async fn melde_helfer_ende(state: &AppState, einsatz_id: i64, kopplun
         Ok(Some(person_id)) => {
             state.live.publiziere_helfer(einsatz_id, kopplung_id);
             if let Some(pid) = person_id {
-                ortung::publiziere(state, einsatz_id, Ortungsziel::Person(pid));
+                ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
             }
         }
         Ok(None) => {}
@@ -1557,44 +1531,8 @@ pub(crate) async fn melde_helfer_ende(state: &AppState, einsatz_id: i64, kopplun
 fn melde_geraeumt(state: &AppState, geraeumt: &[helfer::ende::Geraeumt]) {
     for g in geraeumt {
         state.live.publiziere_helfer(g.einsatz_id, g.kopplung_id);
-        ortung::publiziere(state, g.einsatz_id, Ortungsziel::Person(g.person_id));
+        ortung::publiziere(&state.live, g.einsatz_id, Ortungsziel::Person(g.person_id));
     }
-}
-
-/// Ergebnis von [`abmelden_tx`]: ETB-Eintrag (nur nach der Bestätigung), Einsatz und Person der
-/// abgemeldeten Kopplung.
-pub(crate) struct Abgemeldet {
-    /// Fehlt, wenn die Abmeldung kein ETB schreibt (unbestätigte Kopplung, LLH-2193, oder
-    /// [`EtbBeimAbmelden::NurBestaetigt`]).
-    etb_id: Option<i64>,
-    einsatz_id: i64,
-    kopplung_id: i64,
-    person_id: Option<i64>,
-    /// Die mit „Ich bin raus“ entlassene Kraft und was sie außerhalb des Personals trug.
-    entlassen: Option<(i64, crate::routes::einsatz_personal::Betroffen)>,
-    /// Eine vermittelte Kopplung des Hubs (LLH-2392): ihre gemerkte Position fällt.
-    vermittelt: bool,
-}
-
-/// Was eine Abmeldung mit der zugeordneten Kraft macht.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KraftBeimAbmelden {
-    /// Sie bleibt (Abmelden in der App, Logout, neues Einlösen oder Beitreten).
-    Bleibt,
-    /// „Ich bin raus“ (LLH-2391): eine noch aktive Kraft wird entlassen, Akteur ist das
-    /// Gerätekonto. Hat die Leitung sie schon entlassen, bleibt es dabei.
-    Entlassen,
-}
-
-/// Wann eine Abmeldung einen ETB-Eintrag schreibt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EtbBeimAbmelden {
-    /// Außer für eine unbestätigte Kopplung (Abmelden in der App, Logout, neues Einlösen):
-    /// einen unbestätigten Helfer hat noch kein Mensch gesehen (LLH-2193, GER-02).
-    AusserUnbestaetigt,
-    /// Nur für eine bestätigte Kopplung: eine unbestätigte kennt das ETB noch nicht (zweites
-    /// Beitreten desselben Helfergeräts, LLH-2193).
-    NurBestaetigt,
 }
 
 /// Die Kraft meldet sich ab (ein Schritt der Transaktion): Kopplung beendet wie ein Widerruf durch
@@ -1620,127 +1558,12 @@ async fn abmelden_tx(
     .await
 }
 
-/// [`abmelden_tx`] für eine Kopplung nach Kennung, mit der Wahl, wann das ETB schreibt und was
-/// mit der zugeordneten Kraft geschieht. Mit [`KraftBeimAbmelden::Entlassen`] entlässt sie eine
-/// noch aktive Kraft wie `…/stand-down` (`entlassen_tx`, Zeitachse), und der eine ETB-Eintrag
-/// nennt beides.
-///
-/// Eine vermittelte Kopplung am Hub (LLH-2392) endet hier wie jede andere, aber ohne ETB und ohne
-/// Entlassen: der Einsatz ist ein Spiegel, beides geschieht am ELW. Dafür geht eine Meldung in
-/// den Ausgang, immer, auch über der Grenze des Ausgangs: `raus` nur für „Ich bin raus“
-/// ([`KraftBeimAbmelden::Entlassen`]) an einer `aktiv`en Kopplung, sonst `abgemeldet` (Logout,
-/// neues Einlösen oder Beitreten, „Ich bin raus“ vor der Bestätigung).
-pub(crate) async fn abmelden_kopplung_tx(
-    conn: &mut sqlx::SqliteConnection,
-    einsatz_id: i64,
-    kopplung_id: i64,
-    geraetekonto: i64,
-    etb: EtbBeimAbmelden,
-    kraft: KraftBeimAbmelden,
-) -> Result<Option<Abgemeldet>, AppError> {
-    use crate::personal::disposition_repo;
-    let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
-    if vermittlung::hub::load_vermittelt_an(conn, kopplung_id)
-        .await?
-        .is_some()
-    {
-        if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
-            return Ok(None);
-        }
-        // Nur „Ich bin raus“ entlässt; Logout, neues Einlösen oder Beitreten nicht (Spec).
-        let art = if kraft == KraftBeimAbmelden::Entlassen && stand.ist_aktiv() {
-            vermittlung::MeldungArt::Raus
-        } else {
-            vermittlung::MeldungArt::Abgemeldet
-        };
-        vermittlung::ausgang::einreihen(conn, kopplung_id, art, serde_json::json!({})).await?;
-        return Ok(Some(Abgemeldet {
-            etb_id: None,
-            einsatz_id,
-            kopplung_id,
-            person_id: stand.person_id,
-            entlassen: None,
-            vermittelt: true,
-        }));
-    }
-    let mit_etb = match etb {
-        EtbBeimAbmelden::AusserUnbestaetigt => !stand.has_unbestaetigt_zustand(),
-        EtbBeimAbmelden::NurBestaetigt => stand.ist_aktiv(),
-    };
-    // Vor dem Ende gefragt: nur eine bestätigte Kopplung trägt eine Kraft, und nur eine aktive
-    // wird entlassen (nach dem Entlassen durch die Leitung kein zweites Mal).
-    let zu_entlassen = match (kraft, stand.person_id) {
-        (KraftBeimAbmelden::Entlassen, Some(ep_id)) if stand.ist_aktiv() => {
-            disposition_repo::lebenszustand_tx(conn, einsatz_id, ep_id)
-                .await?
-                .is_none()
-                .then_some(ep_id)
-        }
-        _ => None,
-    };
-    if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
-        return Ok(None);
-    }
-    let entlassen = match zu_entlassen {
-        Some(ep_id) => {
-            let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ep_id, true).await?;
-            let betroffen = crate::routes::einsatz_personal::Betroffen::load_entlassen_tx(
-                conn,
-                einsatz_id,
-                ep_id,
-                vorher.fahrzeug_id,
-            )
-            .await?;
-            let jetzt = crate::zeit::jetzt();
-            disposition_repo::entlassen_tx(conn, einsatz_id, ep_id, geraetekonto, &jetzt).await?;
-            Some((ep_id, betroffen))
-        }
-        None => None,
-    };
-    let etb_id = if mit_etb {
-        let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, einsatz_id)
-            .await?
-            .etb_startwert();
-        let text = if entlassen.is_some() {
-            format!(
-                "Helfer „{}“ hat sich abgemeldet und wurde entlassen.",
-                stand.anzeigename
-            )
-        } else {
-            format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename)
-        };
-        Some(crate::etb::system_audit_tx(conn, einsatz_id, geraetekonto, startwert, &text).await?)
-    } else {
-        None
-    };
-    Ok(Some(Abgemeldet {
-        etb_id,
-        einsatz_id,
-        kopplung_id,
-        person_id: stand.person_id,
-        entlassen,
-        vermittelt: false,
-    }))
-}
-
 /// Live nach [`abmelden_tx`] (nach dem Commit).
 pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
     if a.vermittelt {
         vermittlung::positionen::vergiss(&state.pool, a.kopplung_id);
     }
     melde_abgemeldet_live(&state.live, a);
-}
-
-/// [`melde_abgemeldet`] für Wege ohne `AppState` (die ferne Kopplung am ELW, LLH-2392).
-pub(crate) fn melde_abgemeldet_live(live: &crate::live::LiveHub, a: &Abgemeldet) {
-    live.melde_kopplung_ende(a.kopplung_id);
-    if let Some(etb_id) = a.etb_id {
-        live.publiziere(a.einsatz_id, etb_id);
-    }
-    live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
-    if let Some(pid) = a.person_id {
-        ortung::publiziere_live(live, a.einsatz_id, Ortungsziel::Person(pid));
-    }
 }
 
 /// POST /api/devices/me/leave — „Ich bin raus“ (LLH-2391, Spec Helfer-App eigenes Handy,
@@ -1777,8 +1600,10 @@ pub async fn raus(
     if let Some(a) = &abgemeldet {
         melde_abgemeldet(&state, a);
         if let Some((ep_id, betroffen)) = &a.entlassen {
-            crate::routes::einsatz_personal::sse_personal(&state, a.einsatz_id, *ep_id);
-            betroffen.melden(&state, a.einsatz_id).await;
+            crate::routes::einsatz_personal::sse_personal(&state.live, a.einsatz_id, *ep_id);
+            betroffen
+                .melden(&state.pool, &state.live, a.einsatz_id)
+                .await;
         }
     }
     tracing::info!(kopplung_id = g.kopplung_id, peer_ip = ?peer_ip, "Helfer: Ich bin raus");
@@ -1920,7 +1745,7 @@ pub async fn sichtung_senden(
         Ok(wert) => wert,
         Err(stand) => return Ok(vermittlung::sichtung::antwort(stand)),
     };
-    sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
+    sichtung::melden(&state.pool, &state.live, g.einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
 }
 
@@ -2008,7 +1833,7 @@ pub async fn entfernen(
         state.live.publiziere(einsatz_id, etb_id);
         state.live.publiziere_helfer(einsatz_id, kopplung_id);
         if let Some(pid) = person_id {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(pid));
         }
     }
     Ok(Json(
@@ -2056,7 +1881,7 @@ pub async fn alle_entfernen(
         state.live.melde_kopplung_ende(*id);
         state.live.publiziere_helfer(einsatz_id, *id);
         if let Some(pid) = person_id {
-            ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(*pid));
+            ortung::publiziere(&state.live, einsatz_id, Ortungsziel::Person(*pid));
         }
     }
     if let Some(etb_id) = etb_id {

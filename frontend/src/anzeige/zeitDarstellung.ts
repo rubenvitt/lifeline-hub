@@ -31,6 +31,7 @@ import timezone from 'dayjs/plugin/timezone';
 import type { Zeitdarstellung } from '../api/types';
 import type { AnzeigeKonventionen } from './format';
 import { serverJetztMs } from '../offline/serveruhr';
+import { naechsterTag } from './uhrzeit';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -142,6 +143,27 @@ export function zeitKurz(
 }
 
 /**
+ * {@link zeitKurz} für die Taste, die einen getippten Zeitpunkt einträgt: Was sie liest, muss dort
+ * unverwechselbar stehen. „gestern 0600“, „morgen 0010“, sonst der ganze {@link zeitpunkt} mit Monat
+ * und Jahr; „280600“ läse jeder als heute, auch wenn das Vorjahr gemeint ist.
+ */
+export function zeitMitTagwort(
+  wert: Zeitwert,
+  konv: AnzeigeKonventionen,
+  jetzt: Dayjs | number = serverJetztMs(),
+): string {
+  const d = wanduhr(wert, konv);
+  const heute = wanduhr(dayjs(jetzt), konv);
+  if (!d || !heute) return '';
+  const uhr = nurUhrzeit(d, darstellung(konv));
+  const tag = (z: Dayjs) => z.format('YYYY-MM-DD');
+  if (tag(d) === tag(heute)) return uhr;
+  if (naechsterTag(tag(d)) === tag(heute)) return `gestern ${uhr}`;
+  if (tag(d) === naechsterTag(tag(heute))) return `morgen ${uhr}`;
+  return zeitpunkt(wert, konv);
+}
+
+/**
  * Kalendertag eines Zeitpunkts in der Anzeigezone, ohne Uhrzeit (LLH-1061): taktisch der Tagesteil
  * der vollen DTG `10okt26`, bei „Datum und Uhrzeit“ `10.10.26` — dieselbe Schreibweise wie
  * {@link zeitpunkt}, nur ohne die Uhrzeitgruppe.
@@ -239,7 +261,7 @@ export function stunde(wert: Zeitwert, konv: AnzeigeKonventionen): string {
   return d.format('HH');
 }
 
-/** `HH:MM` am Anfang einer Wanduhrzeit vom Server (`src/uhrzeit.rs`). */
+/** `HH:MM` am Anfang einer Wanduhrzeit vom Server (`crates/lifeline-kern/src/uhrzeit.rs`). */
 const WANDUHRZEIT = /^(\d{2}):(\d{2})/;
 
 /**

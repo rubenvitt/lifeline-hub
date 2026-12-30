@@ -1,7 +1,7 @@
 import Foundation
 
 // Sichtung am Handy (Zunder LLH-2445, Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156,
-// `src/helfer/sichtung.rs`). Ersteintreffende sichten ohne Server und ohne Einsatz; alles liegt
+// `crates/lifeline-fuehrung/src/helfer/sichtung.rs`). Ersteintreffende sichten ohne Server und ohne Einsatz; alles liegt
 // nur auf diesem Handy, bis „An Hub senden“ (LLH-2447, `SichtungSenden.swift`) es weitergibt. Gemeinsame Fälle:
 // `src-tauri/faelle/helfer-sichtung.json`.
 
@@ -204,7 +204,7 @@ public struct Sichtungsbericht: Equatable, Sendable {
 /// Sichtungen. Eine Änderung braucht `jetzt` und, für neue Einträge, frische `client_id`s
 /// (Vorgabe: UUID), damit Tests sie festlegen können.
 public struct Sichtungslage: Codable, Equatable, Sendable {
-    /// Grenzen wie am Server (`src/helfer/sichtung.rs`, `PAT_NUMMER_MAX` in `src/person`).
+    /// Grenzen wie am Server (`crates/lifeline-fuehrung/src/helfer/sichtung.rs`, `PAT_NUMMER_MAX` in `src/person`).
     public static let patientenMax = 500
     public static let sichtungenMax = 50
     public static let notizMax = 200

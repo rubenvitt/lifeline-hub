@@ -629,3 +629,475 @@ async fn abloesung_erreicht_niemanden_ohne_modul_abloesung() {
     w.tick(Utc::now() + Duration::minutes(70)).await;
     assert_eq!(w.empfaenger("abloesung_faellig").await, vec![w.admin_id]);
 }
+
+// ───────────────────────── Offene Alarme (Spec Lebenslinie, Regel 22) ─────────────────────────
+
+impl Welt {
+    async fn offene_alarme(&self, name: &str) -> Value {
+        let cookie = self.cookie(name).await;
+        let (s, v) = anfrage(&self.app, "GET", &self.pfad("alarms"), &cookie, None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        v
+    }
+
+    /// Schreibt `anzahl` Alarmzeilen für `benutzer_id`, je eine Sache ab `ab`.
+    async fn alarmzeilen(&self, benutzer_id: i64, ab: i64, anzahl: i64, quittiert: bool) {
+        sqlx::query(
+            "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ?) \
+             INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, erstellt_at, quittiert_at) \
+             SELECT ?, ?, 'auftrag_ueberfaellig', 'alarm', 'auftrag', ? + i, ?, \
+                 CASE WHEN ? THEN ? END FROM n",
+        )
+        .bind(anzahl)
+        .bind(self.einsatz)
+        .bind(benutzer_id)
+        .bind(ab)
+        .bind(db(Utc::now()))
+        .bind(quittiert)
+        .bind(db(Utc::now()))
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+}
+
+/// Der Verlauf endet nach 200 Zeilen, das Nachreichen nach 12 h; ein offener Alarm steht hier
+/// trotzdem, auch gesehen. Fremde Person und fremder Einsatz zählen nicht.
+#[tokio::test]
+async fn offener_alarm_steht_hinter_200_eingaengen_und_nach_zwoelf_stunden() {
+    let w = welt().await;
+    let m = w.sofortmeldung("annika", w.anna, "c-alt").await;
+    let alt = db(Utc::now() - Duration::hours(30));
+    sqlx::query(
+        "UPDATE benachrichtigung SET erstellt_at = ?, quittiert_at = ? WHERE benutzer_id = ?",
+    )
+    .bind(&alt)
+    .bind(&alt)
+    .bind(w.bert)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200) \
+         INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at) \
+         SELECT ?, ?, 'erinnerung_faellig', 'hinweis', 'erinnerung', i, ? FROM n",
+    )
+    .bind(w.einsatz)
+    .bind(w.bert)
+    .bind(db(Utc::now()))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    // Dieselbe Person hat einen Alarm in einem anderen Einsatz.
+    let anderer = einsatz_anlegen(&w.app, &w.admin).await;
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at) VALUES (?, ?, 'sofortmeldung', 'alarm', 'meldung', 999, ?)",
+    )
+    .bind(anderer)
+    .bind(w.bert)
+    .bind(&alt)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 1, "{v}");
+    assert_eq!(v["unseen"], 0, "{v}");
+    let alarm = &v["entries"][0];
+    assert_eq!(alarm["notification"]["bezug_id"], m["id"], "{v}");
+    assert_eq!(alarm["notification"]["quittiert_at"], alt.as_str(), "{v}");
+    assert_eq!(
+        alarm["takeover_references"],
+        json!([{ "reference_type": "meldung", "reference_id": m["id"] }]),
+    );
+    // Die Erfasserin hat keinen Alarm bekommen.
+    assert_eq!(
+        w.offene_alarme("annika").await,
+        json!({ "entries": [], "total": 0, "unseen": 0 })
+    );
+}
+
+/// Zwei Zeilen zu einer Sache (Stand von vor der Ablösung der früheren) sind ein Alarm; er nennt
+/// die ungesehene frühere, damit „Gesehen“ beide trifft.
+#[tokio::test]
+async fn je_bezug_ein_offener_alarm_und_erledigte_fehlen() {
+    let w = welt().await;
+    w.sofortmeldung("annika", w.anna, "c-zwei").await;
+    let frueher: i64 = sqlx::query_scalar("SELECT id FROM benachrichtigung WHERE benutzer_id = ?")
+        .bind(w.bert)
+        .fetch_one(&w.pool)
+        .await
+        .unwrap();
+    let neu: i64 = sqlx::query_scalar(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at) \
+         SELECT einsatz_id, benutzer_id, 'sofortmeldung_eskaliert', stufe, bezug_typ, bezug_id, ? \
+         FROM benachrichtigung WHERE id = ? RETURNING id",
+    )
+    .bind(db(Utc::now() + Duration::minutes(5)))
+    .bind(frueher)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 1, "{v}");
+    assert_eq!(v["unseen"], 1, "{v}");
+    assert_eq!(v["entries"][0]["notification"]["id"], neu, "{v}");
+    assert_eq!(v["entries"][0]["older_unseen_ids"], json!([frueher]), "{v}");
+
+    sqlx::query("UPDATE benachrichtigung SET erledigt_at = ?")
+        .bind(db(Utc::now()))
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.offene_alarme("bertram").await["total"], 0);
+}
+
+/// Über der Obergrenze nennt die Antwort die ganze Zahl; Ungesehenes steht vorn.
+#[tokio::test]
+async fn offene_alarme_nennen_ueber_der_obergrenze_die_ganze_zahl() {
+    let w = welt().await;
+    w.alarmzeilen(w.bert, 1000, 1, false).await;
+    w.alarmzeilen(w.bert, 2000, 120, true).await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 121, "{}", v["total"]);
+    assert_eq!(v["unseen"], 1);
+    assert_eq!(v["entries"].as_array().unwrap().len(), 100);
+    assert_eq!(v["entries"][0]["notification"]["bezug_id"], 1000);
+
+    // Wer das Modul nicht lesen darf, sieht die Alarme nicht und bekommt auch keine Zahl.
+    w.modul_nur_fuer_admins("auftraege").await;
+    assert_eq!(
+        w.offene_alarme("bertram").await,
+        json!({ "entries": [], "total": 0, "unseen": 0 })
+    );
+}
+
+/// „Gesehen“ beendet nur, wessen Ende der Server nicht einträgt: Alles andere bleibt offen, bis die
+/// Ursache weg ist, auch wenn es gerade niemand übernehmen kann (hier gibt es die Sache nicht).
+#[tokio::test]
+async fn gesehen_beendet_nur_arten_ohne_eingetragenes_ende() {
+    let w = welt().await;
+    for (art, bezug) in [
+        ("sofortmeldung", "meldung"),
+        ("sofortmeldung_eskaliert", "meldung"),
+        ("auftrag_ueberfaellig", "auftrag"),
+        ("abloesung_faellig", "abloesung"),
+        ("abloesung_faellig", "schichtplan_wechsel"),
+        ("vermisstenmeldung", "person"),
+        ("fuehrung_ungueltig", "einsatz"),
+    ] {
+        sqlx::query(
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, erstellt_at) VALUES (?, ?, ?, 'alarm', ?, length(?) + 5000, ?)",
+        )
+        .bind(w.einsatz)
+        .bind(w.bert)
+        .bind(art)
+        .bind(bezug)
+        .bind(art)
+        .bind(db(Utc::now()))
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    }
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 7, "{v}");
+    for alarm in v["entries"].as_array().unwrap() {
+        assert_eq!(
+            alarm["ends_when_seen"],
+            alarm["notification"]["art"] == "fuehrung_ungueltig",
+            "{alarm}"
+        );
+    }
+
+    let cookie = w.cookie("bertram").await;
+    for alarm in v["entries"].as_array().unwrap() {
+        let pfad = format!(
+            "/api/notifications/{}/acknowledge",
+            alarm["notification"]["id"]
+        );
+        let (s, v) = anfrage(&w.app, "POST", &pfad, &cookie, None).await;
+        assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    }
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!((&v["total"], &v["unseen"]), (&json!(6), &json!(0)), "{v}");
+    assert!(!v.to_string().contains("fuehrung_ungueltig"), "{v}");
+}
+
+/// Ein gesehener Alarm geht mit seiner Ursache, bei allen Empfängern.
+#[tokio::test]
+async fn gesehener_alarm_endet_mit_der_ursache() {
+    let w = welt().await;
+    let m = w.sofortmeldung("annika", w.anna, "c-ende").await;
+    sqlx::query("UPDATE benachrichtigung SET quittiert_at = erstellt_at WHERE benutzer_id = ?")
+        .bind(w.bert)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.offene_alarme("bertram").await["total"], 1);
+    let pfad = w.pfad(&format!("reports/{}/confirm", m["id"]));
+    let (s, v) = anfrage(&w.app, "POST", &pfad, &w.cookie("carlotta").await, None).await;
+    assert!(s.is_success(), "{s} {v}");
+    for name in ["bertram", "carlotta"] {
+        assert_eq!(w.offene_alarme(name).await["total"], 0, "{name}");
+    }
+}
+
+/// Im abgeschlossenen Einsatz ändert kein Schreibweg mehr die Ursache: Dort endet jeder Alarm mit
+/// „Gesehen“, der ungesehene steht noch da und sagt es.
+#[tokio::test]
+async fn im_abgeschlossenen_einsatz_endet_jeder_alarm_mit_gesehen() {
+    let w = welt().await;
+    w.alarmzeilen(w.bert, 1000, 1, true).await;
+    w.alarmzeilen(w.bert, 2000, 1, false).await;
+    assert_eq!(w.offene_alarme("bertram").await["total"], 2);
+    // Im Nachlauf ist der Einsatz noch lesbar.
+    sqlx::query(
+        "UPDATE einsatz SET status = 'abgeschlossen', abgeschlossen_at = datetime('now') \
+         WHERE id = ?",
+    )
+    .bind(w.einsatz)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 1, "{v}");
+    assert_eq!(v["entries"][0]["notification"]["bezug_id"], 2000, "{v}");
+    assert_eq!(v["entries"][0]["ends_when_seen"], true, "{v}");
+}
+
+impl Welt {
+    /// Macht den Einsatz zum Spiegel, wie eine Übergabe es täte.
+    async fn zum_spiegel(&self) {
+        self.am_spiegel(&format!(
+            "INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES ({0}, 'fremd/{0}')",
+            self.einsatz
+        ))
+        .await;
+    }
+
+    /// Ändert den gespiegelten Stand, wie eine Lieferung der führenden Instanz.
+    async fn am_spiegel(&self, sql: &str) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO spiegel_uebernahme (id) VALUES (1); {sql}; DELETE FROM spiegel_uebernahme"
+        )))
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    /// Schreibt `bert` einen gesehenen Alarm zum Bezug.
+    async fn gesehener_alarm(&self, art: &str, bezug_typ: &str, bezug_id: i64) {
+        sqlx::query(
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, erstellt_at, quittiert_at) VALUES (?1, ?2, ?3, 'alarm', ?4, ?5, ?6, ?6)",
+        )
+        .bind(self.einsatz)
+        .bind(self.bert)
+        .bind(art)
+        .bind(bezug_typ)
+        .bind(bezug_id)
+        .bind(db(Utc::now()))
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+}
+
+/// Am Spiegel trägt niemand `erledigt_at` ein, aber der gelieferte Stand kennt das Ende: Der Alarm
+/// bleibt nach „Gesehen“ offen, bis die führende Instanz die Ursache beendet hat, je Art einmal.
+#[tokio::test]
+async fn am_spiegel_endet_ein_alarm_mit_der_gelieferten_ursache() {
+    let w = welt().await;
+    let m = w.sofortmeldung("annika", w.anna, "c-spiegel").await["id"].clone();
+    let a = w.auftrag_mit_frist("annika", &["s2"]).await["id"].clone();
+    let nach_rang = schicht(&w).await;
+    let laut_plan = schicht(&w).await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "UPDATE auftrag SET frist_at = '2026-01-01 00:00:00' WHERE id = {a}; \
+         UPDATE einsatz_abloesung SET faellig_at = '2026-01-01 00:00:00' WHERE id = {nach_rang}; \
+         UPDATE einsatz_abloesung SET faellig_at = '2026-01-01 01:00:00', faellig_laut_plan = 1 \
+         WHERE id = {laut_plan}; \
+         DELETE FROM benachrichtigung",
+    )))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let person: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz_person (einsatz_id, status, registrier_nr, erfasst_von, \
+             geaendert_von) VALUES (?1, 'vermisst', 1, ?2, ?2) RETURNING id",
+    )
+    .bind(w.einsatz)
+    .bind(w.anna)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    let minute: i64 =
+        sqlx::query_scalar("SELECT CAST(strftime('%s', '2026-01-01 01:00:00') AS INTEGER) / 60")
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+    for (art, bezug, id) in [
+        ("sofortmeldung", "meldung", m.as_i64().unwrap()),
+        ("auftrag_ueberfaellig", "auftrag", a.as_i64().unwrap()),
+        ("abloesung_faellig", "abloesung", nach_rang),
+        ("abloesung_faellig", "schichtplan_wechsel", minute),
+        ("vermisstenmeldung", "person", person),
+    ] {
+        w.gesehener_alarm(art, bezug, id).await;
+    }
+    w.zum_spiegel().await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 5, "{v}");
+    for alarm in v["entries"].as_array().unwrap() {
+        assert_eq!(alarm["ends_when_seen"], false, "{alarm}");
+    }
+
+    let jetzt = db(Utc::now());
+    for (uebrig, ende) in [
+        (
+            4,
+            format!(
+                "INSERT INTO kommunikation_status (org_id, einsatz_id, objekt_typ, objekt_id, \
+                     quittiert_at) \
+                 SELECT org_id, id, 'meldung', {m}, '{jetzt}' FROM einsatz WHERE id = {} \
+                 ON CONFLICT DO UPDATE SET quittiert_at = excluded.quittiert_at",
+                w.einsatz
+            ),
+        ),
+        (3, format!("UPDATE auftrag SET abgenommen_at = '{jetzt}' WHERE id = {a}")),
+        (
+            2,
+            format!("UPDATE einsatz_abloesung SET faellig_at = '2099-01-01 00:00:00' WHERE id = {nach_rang}"),
+        ),
+        (
+            1,
+            format!("UPDATE einsatz_abloesung SET faellig_at = '2099-01-01 00:00:00' WHERE id = {laut_plan}"),
+        ),
+        (0, format!("UPDATE einsatz_person SET status = 'betroffen' WHERE id = {person}")),
+    ] {
+        w.am_spiegel(&ende).await;
+        let v = w.offene_alarme("bertram").await;
+        assert_eq!((&v["total"], &v["unseen"]), (&json!(uebrig), &json!(0)), "{ende}: {v}");
+    }
+}
+
+/// Die Uhr des Spiegels darf nachgehen (`UHR_TOLERANZ_S`): Der Führer hat bei Fälligkeit gerufen,
+/// hier liegt sie noch 2 min vorn, und der Alarm steht trotzdem da. Eine verschobene Frist beendet
+/// ihn.
+#[tokio::test]
+async fn am_spiegel_mit_nachgehender_uhr_bleibt_ein_eben_gerufener_alarm() {
+    let w = welt().await;
+    let a = w.auftrag_mit_frist("annika", &["s2"]).await["id"]
+        .as_i64()
+        .unwrap();
+    let s = schicht(&w).await;
+    w.gesehener_alarm("auftrag_ueberfaellig", "auftrag", a)
+        .await;
+    w.gesehener_alarm("abloesung_faellig", "abloesung", s).await;
+    w.zum_spiegel().await;
+    for (minuten, offen) in [(2, 2), (30, 0)] {
+        let frist = db(Utc::now() + Duration::minutes(minuten));
+        w.am_spiegel(&format!(
+            "UPDATE auftrag SET frist_at = '{frist}' WHERE id = {a}; \
+             UPDATE einsatz_abloesung SET faellig_at = '{frist}' WHERE id = {s}"
+        ))
+        .await;
+        let v = w.offene_alarme("bertram").await;
+        assert_eq!(v["total"], offen, "in {minuten} min fällig: {v}");
+    }
+}
+
+/// Ist der Abgleich beendet, kommt kein Stand mehr und mit ihm kein Ende: Dort endet jeder Alarm
+/// mit „Gesehen“, bis er wieder angehängt ist.
+#[tokio::test]
+async fn am_spiegel_ohne_abgleich_endet_jeder_alarm_mit_gesehen() {
+    let w = welt().await;
+    w.sofortmeldung("annika", w.anna, "c-ohne-abgleich").await;
+    w.zum_spiegel().await;
+    assert_eq!(
+        w.offene_alarme("bertram").await["entries"][0]["ends_when_seen"],
+        false
+    );
+    w.am_spiegel("UPDATE einsatz_spiegel SET beendet_at = '2026-01-01 00:00:00'")
+        .await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["entries"][0]["ends_when_seen"], true, "{v}");
+    sqlx::query("UPDATE benachrichtigung SET quittiert_at = erstellt_at")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.offene_alarme("bertram").await["total"], 0);
+
+    // Wieder angehängt zählt wieder der gelieferte Stand: Die Meldung ist noch unbestätigt.
+    w.am_spiegel("UPDATE einsatz_spiegel SET beendet_at = NULL")
+        .await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!((&v["total"], &v["unseen"]), (&json!(1), &json!(0)), "{v}");
+    assert_eq!(v["entries"][0]["ends_when_seen"], false, "{v}");
+}
+
+/// Eine fremde Organisation bekommt keinen Alarm zu sehen, auch nicht mit einer eigenen Zeile.
+#[tokio::test]
+async fn fremde_organisation_bekommt_keine_alarme() {
+    let w = welt().await;
+    w.sofortmeldung("annika", w.anna, "c-fremd").await;
+    let (_, fremd) = common::fremde_org_anlegen(
+        &w.pool,
+        "Zweite Orga",
+        "fremdling",
+        "fremdpw12",
+        "fuehrungskraft",
+    )
+    .await;
+    w.alarmzeilen(fremd, 1000, 1, false).await;
+    let cookie = login_cookie(&w.app, "fremdling", "fremdpw12").await;
+    let (s, v) = anfrage(&w.app, "GET", &w.pfad("alarms"), &cookie, None).await;
+    assert!(
+        s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
+        "{s} {v}"
+    );
+    assert!(v.get("entries").is_none(), "{v}");
+}
+
+/// Der gebündelte Alarm eines Wechselzeitpunkts nennt die laufenden Schichten dieses Zeitpunkts.
+#[tokio::test]
+async fn gebuendelter_wechsel_nennt_seine_schichten() {
+    let w = welt().await;
+    let id = schicht(&w).await;
+    sqlx::query("UPDATE einsatz_abloesung SET faellig_laut_plan = 1 WHERE id = ?")
+        .bind(id)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let minute: i64 = sqlx::query_scalar(
+        "SELECT CAST(strftime('%s', faellig_at) AS INTEGER) / 60 FROM einsatz_abloesung \
+         WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at) \
+         VALUES (?, ?, 'abloesung_faellig', 'alarm', 'schichtplan_wechsel', ?, ?)",
+    )
+    .bind(w.einsatz)
+    .bind(w.bert)
+    .bind(minute)
+    .bind(db(Utc::now()))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(
+        v["entries"][0]["takeover_references"],
+        json!([{ "reference_type": "abloesung", "reference_id": id }]),
+        "{v}"
+    );
+}

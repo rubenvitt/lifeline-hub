@@ -63,7 +63,7 @@ export const RUNDGANG_SCHRITTE: Record<RundgangTeil, readonly RundgangSchritt[]>
       varianten: [
         {
           anker: '[data-lfh="benutzermenue"]',
-          text: 'Im Benutzermenü stehen Profil, Darstellung (hell oder dunkel), Bediendichte und Abmelden.',
+          text: 'Im Benutzermenü stehen Profil, die Umstände (Licht, Hand, Helligkeit) und Abmelden.',
         },
       ],
     },

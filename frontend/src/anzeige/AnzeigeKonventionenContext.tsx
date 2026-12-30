@@ -6,6 +6,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ladeEinstellungen } from '../api/einsaetze';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { ladeOrgEinstellungen } from '../api/orgEinstellungen';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { useKoordinatenSystemOverride } from './koordinatenSystemStore';
@@ -111,6 +112,7 @@ export function EinsatzAnzeigeProvider({
   children: ReactNode;
 }) {
   const { data } = useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.einstellungen(einsatzId),
     queryFn: () => ladeEinstellungen(einsatzId),
   });

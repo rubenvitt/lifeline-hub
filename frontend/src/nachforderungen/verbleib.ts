@@ -1,4 +1,5 @@
 import type { Nachforderung } from '../api/types';
+import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import { OHNE_ORT_WERT } from '../kraefte/materialPosten';
 import type { ZielAbschnitt, ZielRaum } from './zielVorschlaege';
 
@@ -75,4 +76,41 @@ export function ortVorbelegung(
     k.raeume.some((r) => r.id === n.ziel_br_id && raumBelegbar(r))
     ? verbleibRaum(n.ziel_br_id)
     : OHNE_ORT_WERT;
+}
+
+interface VerbleibOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+/**
+ * Die Auswahl „Verbleib“ (LLH-2296, Entscheidungen 1 und 4), rein: „Nur im Einsatz“, die
+ * belegbaren Bereitstellungsräume und die Einsatzabschnitte. Ein Modul ohne Recht steht als
+ * gesperrte Zeile mit dem Grund in seiner Gruppe; eine leere Gruppe fällt weg.
+ */
+export function verbleibOptionen(
+  raeume: readonly ZielRaum[],
+  abschnitte: readonly ZielAbschnitt[],
+  raeumeFrei: boolean,
+  abschnitteFrei: boolean,
+): (VerbleibOption | { label: string; options: VerbleibOption[] })[] {
+  const gesperrt = (sache: string): VerbleibOption => ({
+    value: `${sache}:gesperrt`,
+    label: KEINE_BERECHTIGUNG,
+    disabled: true,
+  });
+  const raumOptionen = raeumeFrei
+    ? raeume.filter(raumBelegbar).map((r) => ({ value: verbleibRaum(r.id), label: r.bezeichnung }))
+    : [gesperrt('br')];
+  const abschnittOptionen = abschnitteFrei
+    ? abschnitte.map((a) => ({ value: verbleibAbschnitt(a.id), label: a.name }))
+    : [gesperrt('abschnitt')];
+  return [
+    { value: NUR_EINSATZ, label: 'Nur im Einsatz' },
+    ...[
+      { label: 'Bereitstellungsräume', options: raumOptionen },
+      { label: 'Einsatzabschnitte', options: abschnittOptionen },
+    ].filter((g) => g.options.length > 0),
+  ];
 }

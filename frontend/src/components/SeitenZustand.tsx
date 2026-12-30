@@ -1,15 +1,22 @@
 import { Alert, Button, theme } from 'antd';
+import type { QueryKey } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { useMarkNichtGefunden } from '../einsatz/nichtGefundenContext';
-import { flaeche } from '../theme/tokens';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { istNachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
+import { flaeche, schrift } from '../theme/tokens';
+import { formatiereDatenstand } from './Datenstand';
 import type { PlatzhalterRueckweg } from './Platzhalter';
 import Paneel from './instrument/Paneel';
 import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import { Status } from './instrument/Status';
 import Textstufe from './instrument/Textstufe';
+import { useEigenerHinweis } from './standHinweis';
 // Die Skelettform lebt als Klasse in der Gestaltungssprache (`.lfh-skelett`). Der Import gehört
 // HIERHER: Konsumenten in `AdminPage` montieren kein `EinsatzSeite`, ihre Balken wären sonst
 // 0 px hoch — und jsdom könnte das nicht zeigen.
@@ -212,12 +219,51 @@ interface SeitenFehlerProps {
   laedt?: boolean;
 }
 
+/** Wortlaut von {@link SeitenGeleert}. */
+export const GELEERT_TITEL = 'Stand nach einer Schwärzung geleert';
+
+interface SeitenGeleertProps {
+  onWiederholen?: () => void;
+  laedt?: boolean;
+}
+
+/**
+ * Eine Schwärzung hat den Stand einer Abfrage geleert, die nur die Person neu auslöst (LLH-2675,
+ * `offline/nachSchwaerzungGeleert.ts`). Gescheitert ist nichts: `info` wie „Kein Zugriff“, keine
+ * Alarmfarbe. Der Knopf heißt wie überall „Erneut abrufen“; erst er ruft ab, und erst dann
+ * schreibt der Server den Zugriff ins Protokoll.
+ *
+ * `SeitenFehler` zeigt ihn selbst, sobald `ursache` der Grund ist. Selbst setzen ihn nur
+ * Ansichten mit eigenem Fehler-`Alert` (Druckseiten).
+ */
+export function SeitenGeleert({ onWiederholen, laedt }: SeitenGeleertProps) {
+  return (
+    <Alert
+      type="info"
+      showIcon
+      title={GELEERT_TITEL}
+      action={
+        onWiederholen && (
+          <Button loading={laedt} onClick={onWiederholen}>
+            Erneut abrufen
+          </Button>
+        )
+      }
+    />
+  );
+}
+
 /**
  * Fehlerzustand einer Seite. Ein antd-`Alert` statt der `.lfh-fehler`-Klasse: deren
  * Wiederholen-Knopf ist ein rohes `<button>` mit eigener Pixelhöhe und umginge die
  * Dichte-Staffel. `role="alert"` liefert `Alert` selbst.
+ *
+ * Ist `ursache` eine Leerung nach einer Schwärzung, steht statt des Fehlers {@link SeitenGeleert}.
  */
 export function SeitenFehler({ text, ursache, onWiederholen, laedt }: SeitenFehlerProps) {
+  if (istNachSchwaerzungGeleert(ursache)) {
+    return <SeitenGeleert onWiederholen={onWiederholen} laedt={laedt} />;
+  }
   return (
     <Alert
       type="error"
@@ -317,7 +363,12 @@ export function SeitenSackgasse({
 /** Wortlaut von {@link SeitenStandVeraltet}; die kompakte Form trägt ihn im Titel. */
 const STAND_VERALTET_GANZ = 'Aktualisierung fehlgeschlagen · Stand womöglich veraltet';
 
-interface SeitenStandVeraltetProps {
+export interface SeitenStandVeraltetProps {
+  /**
+   * Schlüssel genau der Abfragen, für die der Hinweis spricht. Trägt eine andere Abfrage der Seite
+   * alten Stand, steht der Hinweis zusätzlich im Kopf (`standHinweis.ts`).
+   */
+  deckt: readonly QueryKey[];
   onWiederholen: () => void;
 }
 
@@ -329,16 +380,64 @@ interface SeitenStandVeraltetProps {
  * SSE-Invalidierung ein und aus — der Sprung, gegen den Kriterium 12 existiert.
  *
  * `warning`, nicht `error`: die Zeilen darunter sind echt, nur alt. Rot ist Gefahr.
+ *
+ * Eine Seite in `EinsatzSeite` braucht ihn nicht selbst: Fehlt er, steht er dort im Kopf
+ * (`standHinweis.ts`). Selbst zeigt ihn, wer ihn näher an der Liste haben will.
  */
-export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps) {
+export function SeitenStandVeraltet({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
+  return <StandVeraltetBalken onWiederholen={onWiederholen} />;
+}
+
+/** Wortlaut, wenn der Server antwortet, aber nicht mit den Daten (LLH-2673). */
+export const SERVER_ANTWORTET_NICHT = 'Server antwortet nicht richtig';
+
+/**
+ * Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. Mit `serverStand`
+ * (500, eigene 503 bei Überlast, LLH-2673) sagt er, dass der Server gestört ist, und nennt den
+ * Stand: Der Datenstand im Kopf sagt dort nichts, denn „offline“ ist die App nicht.
+ */
+export function StandVeraltetBalken({
+  onWiederholen,
+  serverStand,
+}: Pick<SeitenStandVeraltetProps, 'onWiederholen'> & {
+  /** `dataUpdatedAt` des ältesten betroffenen Stands (Geräteuhr); gesetzt = Serverfall. */
+  serverStand?: number;
+}) {
   return (
     <Alert
       type="warning"
       showIcon
       banner
-      title={STAND_VERALTET_GANZ}
+      data-lfh={serverStand != null ? 'stand-server' : undefined}
+      title={serverStand != null ? <ServerStand stand={serverStand} /> : STAND_VERALTET_GANZ}
       action={<Button onClick={onWiederholen}>Erneut abrufen</Button>}
     />
+  );
+}
+
+function ServerStand({ stand }: { stand: number }) {
+  const { konventionen } = useAnzeigeKonventionen();
+  const versatz = useServeruhrVersatz();
+  const uhrzeit =
+    stand > 0 && Number.isFinite(stand)
+      ? formatiereDatenstand(aufServeruhr(stand, versatz), konventionen)
+      : null;
+  return (
+    <>
+      {SERVER_ANTWORTET_NICHT}
+      {uhrzeit && (
+        <>
+          {' · '}
+          <span
+            data-stand={stand}
+            style={{ fontFamily: schrift.zahl, fontVariantNumeric: 'tabular-nums' }}
+          >
+            {`Stand ${uhrzeit}`}
+          </span>
+        </>
+      )}
+    </>
   );
 }
 
@@ -350,7 +449,8 @@ export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps)
  * Verschwindet der Hinweis nach geglücktem Abruf, ginge der Fokus mit dem Knopf auf `body`; der
  * Aufrufer setzt ihn in `onWiederholen` vorher auf seine Standzeile (WCAG 2.4.3).
  */
-export function StandVeraltetHinweis({ onWiederholen }: SeitenStandVeraltetProps) {
+export function StandVeraltetHinweis({ deckt, onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis(deckt);
   const { token } = useRollen();
   return (
     <span

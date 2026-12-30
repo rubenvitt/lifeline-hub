@@ -23,6 +23,7 @@ import { istHier } from './GeraetBetroffenePage';
 import { freiePlaetze } from '../betreuung/betreuungText';
 import { geraetDarf } from './geraetSicht';
 import { rechteFuer } from '../test/rechte';
+import { findeToast } from '../test/toast';
 
 /**
  * Gerät einer Betreuungsstelle (LFH-1041, Spec `funktionsansichten`) im echten Routenbaum:
@@ -213,7 +214,9 @@ describe('Betreuungsstelle — Aufnahme und Person', () => {
     expect(aufnahmeBody).toMatchObject({ antreff_ort: 'Sammelstelle' });
     expect(aufnahmeBody).not.toHaveProperty('uhs_id');
     expect(aufnahmeBody).not.toHaveProperty('sichtung');
-    expect(await screen.findByText(/Erfasst als R-003 · untergebracht/)).toBeVisible();
+    // Toast, nicht `findByText` + `toBeVisible`: er hängt schon beim Einblenden mit Deckkraft 0
+    // im DOM (LLH-2641).
+    await findeToast(/Erfasst als R-003 · untergebracht/);
   });
 
   it('Person: „Verbleib erfassen“ im Kopf, die Sichtung nur lesend, kein Menü ohne Einträge', async () => {

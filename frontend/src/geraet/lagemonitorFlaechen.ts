@@ -81,16 +81,36 @@ export function zonenMarkenText(zone: LagemonitorZone): string {
 
 /**
  * Überbelegt (LLH-1746, Spec `lagemonitor`, „Überbelegte Unfallhilfsstelle in Alarmrolle“): mehr
- * Belegte als Plätze. Eine UHS ohne Plätze (nur Wartebereich oder keine erfasst) ist es nie, eine
- * volle (5/5) auch nicht.
+ * Personen auf Plätzen als Plätze. Eine UHS ohne Plätze (nur Wartebereich oder keine erfasst) ist es
+ * nie, eine volle (5/5) auch nicht; Wartende zählen nicht mit (LLH-2660, der Server trennt sie wie
+ * `uhsLage.ts`).
  */
 export function istUeberbelegt(u: Pick<LagemonitorUhs, 'belegt' | 'plaetze'>): boolean {
   return u.plaetze > 0 && u.belegt > u.plaetze;
 }
 
-/** Belegung einer UHS als Wort der Anzeige: „8/5“, ohne Plätze nur die Belegten. */
-export function belegungText(u: Pick<LagemonitorUhs, 'belegt' | 'plaetze'>): string {
-  return u.plaetze > 0 ? `${u.belegt}/${u.plaetze}` : String(u.belegt);
+type UhsZahlen = Pick<LagemonitorUhs, 'belegt' | 'plaetze' | 'wartend'>;
+
+/**
+ * Die große Zahl einer UHS: „3/5“ (belegte Plätze). Ohne Plätze kann niemand auf einem liegen, dann
+ * sind es die Wartenden, und {@link wartendText} nennt sie so.
+ */
+export function belegungText(u: UhsZahlen): string {
+  return u.plaetze > 0 ? `${u.belegt}/${u.plaetze}` : String(u.wartend);
+}
+
+/** Das Wort zur großen Zahl: „8 wartend“, `null` ohne Wartende; ohne Plätze nur „wartend“, die
+ * Zahl steht dann schon groß da. */
+export function wartendText(u: Pick<UhsZahlen, 'plaetze' | 'wartend'>): string | null {
+  if (u.wartend === 0) return null;
+  return u.plaetze > 0 ? `${u.wartend} wartend` : 'wartend';
+}
+
+/** Belegung in einer Zeile, für die Marke der Karte: „0/5 · 8 wartend“, ohne Plätze „2 wartend“. */
+export function belegungZeile(u: UhsZahlen): string {
+  const wartend = wartendText(u);
+  if (wartend == null) return belegungText(u);
+  return `${belegungText(u)}${u.plaetze > 0 ? ' · ' : ' '}${wartend}`;
 }
 
 /** Ort der Marke: Schwerpunkt einer Fläche, bei einer Linie die Mitte ihrer mittleren Stützpunkte. */

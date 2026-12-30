@@ -2,7 +2,7 @@
 titel: Dokumente
 gruppen: [fuehrung]
 reihenfolge: 160
-quellen: [frontend/src/pages/DokumentePage.tsx, frontend/src/dokumente/DokumentAblegenModal.tsx, frontend/src/dokumente/eingang/, src/dokument/eingang/, src/routes/dokument_eingang.rs, frontend/src/dokumente/DokumentBearbeitenModal.tsx, frontend/src/dokumente/bezug.ts, frontend/src/dokumente/kategorien.ts, frontend/src/api/dokumente.ts, frontend/src/components/DownloadAnker.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/dokument.rs, src/dokument/, src/anhang/mod.rs, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/pages/DokumentePage.tsx, frontend/src/dokumente/DokumentAblegenModal.tsx, frontend/src/dokumente/eingang/, crates/lifeline-fachmodule/src/dokument/eingang/, src/routes/dokument_eingang.rs, frontend/src/dokumente/DokumentBearbeitenModal.tsx, frontend/src/dokumente/bezug.ts, frontend/src/dokumente/kategorien.ts, frontend/src/api/dokumente.ts, frontend/src/components/DownloadAnker.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/dokument.rs, crates/lifeline-fachmodule/src/dokument/, crates/lifeline-einsatz/src/anhang/mod.rs, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick

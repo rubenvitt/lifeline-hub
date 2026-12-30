@@ -2,7 +2,7 @@
 titel: Gefahren
 gruppen: [fuehrung]
 reihenfolge: 430
-quellen: [frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/pages/gefahren/GefahrenMatrix.tsx, frontend/src/pages/gefahren/GefahrenBeurteilung.tsx, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/pages/gefahren/gebietAussage.ts, frontend/src/pages/gefahren/GefahrenZelleDetails.tsx, frontend/src/pages/gefahren/GefahrenErlaeuterungen.tsx, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/gefahren/GefahrenMatrixAuszug.tsx, frontend/src/pages/gefahren/GefahrengebietVorschau.tsx, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/pages/gefahren/gefahrenPrint.css, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/pages/gefahren/gefahrenSchema.ts, src/gefahr/mod.rs, src/gefahr/repo.rs, src/routes/gefahr.rs, frontend/src/api/gefahren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/pages/gefahren/GefahrenMatrix.tsx, frontend/src/pages/gefahren/GefahrenBeurteilung.tsx, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/pages/gefahren/gebietAussage.ts, frontend/src/pages/gefahren/GefahrenZelleDetails.tsx, frontend/src/pages/gefahren/GefahrenErlaeuterungen.tsx, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/gefahren/GefahrenMatrixAuszug.tsx, frontend/src/pages/gefahren/GefahrengebietVorschau.tsx, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/pages/gefahren/gefahrenPrint.css, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/pages/gefahren/gefahrenSchema.ts, crates/lifeline-einsatz/src/gefahr/mod.rs, crates/lifeline-einsatz/src/gefahr/repo.rs, src/routes/gefahr.rs, frontend/src/api/gefahren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -94,7 +94,7 @@ selbst entstehen auf der Lagekarte; bewertet und benannt werden sie hier.
   die Schutzobjekte Menschen, Tiere, Umwelt, Sachwerte und Einsatzkräfte („Mensch“, „Tier“,
   „Umwelt“, „Sache“, „Kraft“). In derselben Folge stehen die Gefahren im Lagebild, in der
   Vorschau der Sprungpalette und in der Gefahrenauswahl eines Schadens.
-- Jede Zeile ist so hoch wie eine Schaltfläche der eingestellten Bediendichte. Am Arbeitsplatz
+- Jede Zeile ist so hoch wie eine Schaltfläche der eingestellten Hand. Am Arbeitsplatz
   im Führungsfahrzeug (kompakt) steht die ganze Matrix ohne Bildlauf auf dem Schirm.
 - Jede Zelle zeigt „–“ (keine), bis eine andere Stufe gesetzt ist. Eine Zelle, die nie gewählt
   wurde, und eine Zelle auf „– · Keine“ sagen dasselbe.

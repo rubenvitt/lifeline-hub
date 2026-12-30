@@ -104,7 +104,12 @@ import {
 } from '../api/eingabegrenzen';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listeFahrzeuge } from '../api/fahrzeuge';
-import { abrufZustand, angehaltenOhneStand, type AbrufZustand } from '../api/abrufZustand';
+import {
+  abrufZustand,
+  type AbrufZustand,
+  angehaltenOhneStand,
+  isNichtGeladen,
+} from '../api/abrufZustand';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
   rufnameFilter,
@@ -126,6 +131,7 @@ import { EINSATZART_LABELS, EINSATZART_OPTIONEN } from '../einsatz/einsatzart';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import AblaufPaneel from '../programmpunkt/AblaufPaneel';
 import EinsatzAbschlussPaneel from './einsatzdaten/EinsatzAbschlussPaneel';
+import UebungPaneel from './einsatzdaten/UebungPaneel';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { ereignisZukunft } from '../components/ungewoehnlich';
@@ -596,14 +602,13 @@ function useFahrzeugeQuelle(einsatzId: number): {
     enabled: frei,
   });
   // Ohne Netz angehaltene Freigaben laden nicht: Fehler statt endlosem Laden (LLH-2376).
-  const zustand: AbrufZustand =
-    freigabenQuery.isError || angehaltenOhneStand(freigabenQuery)
-      ? 'fehler'
-      : freigabenQuery.data == null
-        ? 'laden'
-        : !frei
-          ? 'gesperrt'
-          : abrufZustand(fahrzeugeQuery);
+  const zustand: AbrufZustand = isNichtGeladen(freigabenQuery)
+    ? 'fehler'
+    : freigabenQuery.data == null
+      ? 'laden'
+      : !frei
+        ? 'gesperrt'
+        : abrufZustand(fahrzeugeQuery);
   const fahrzeuge = zustand === 'daten' ? (fahrzeugeQuery.data ?? []) : [];
   return {
     zustand,
@@ -959,7 +964,7 @@ function FuehrungsstellePaneel({
         meta={<PaneelVermerk vermerk={juengsterVermerk(fs?.vermerke, FUEHRUNGSSTELLE_FELDER)} />}
       >
         <PaneelZustand
-          zustand={query.isError || angehalten ? 'fehler' : query.isPending ? 'laden' : 'daten'}
+          zustand={isNichtGeladen(query) ? 'fehler' : query.isPending ? 'laden' : 'daten'}
           titel="Eigene Führungsstelle"
           leerText=""
           onNeuladen={() => void query.refetch()}
@@ -1559,7 +1564,7 @@ export default function EinsatzdatenPage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="einsatzdaten" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -1976,6 +1981,9 @@ export default function EinsatzdatenPage() {
           darfUnterschreiben={darfFuehrungUnterschreiben(einsatz, benutzer)}
         />
       )}
+
+      {/* Übung steuern (LLH-2715), bis die Regie-Ansicht es übernimmt. */}
+      <UebungPaneel key={`uebung-${einsatzId}`} einsatz={einsatz} />
 
       {/* Zuletzt und nicht im Kopf (LFH-960): Unumkehrbares für den ganzen Einsatz steht nicht im
           Kopf einer Arbeitsseite (`frontend/AGENTS.md`, „Destruktiv ist nicht gleich destruktiv“).

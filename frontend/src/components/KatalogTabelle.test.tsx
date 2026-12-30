@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useAngabeForm } from './angabeForm';
+import { RAHMEN_OBEN_VAR, setRahmenObenAnteil } from './rahmenOben';
 import KatalogTabelle, {
   BLAETTER_SCHWELLE,
   KOPF_FREIRAUM,
@@ -226,6 +227,26 @@ describe('KatalogTabelle', () => {
     });
     expect(container.querySelector('.ant-table-sticky-holder')).not.toBeNull();
     expect(koerperMitKopf()).toBe(false);
+  });
+
+  // Am Handy ändert sich die Rahmenhöhe beim Rollen: 300 Zeilen neu zu zeichnen hielte die Seite an.
+  it('die Kopfzeile hängt an der Rahmenhöhe, ohne dass die Tabelle neu zeichnet', () => {
+    const zelle = vi.fn(() => 'x');
+    const { container } = renderMitProviders(
+      <KatalogTabelle<Zeile>
+        rowKey="id"
+        columns={[{ title: 'Name', key: 'name', render: zelle }]}
+        dataSource={ZEILEN}
+        pagination={false}
+      />,
+    );
+    const halter = container.querySelector<HTMLElement>('.ant-table-sticky-holder')!;
+    expect(halter.style.top).toBe(`var(${RAHMEN_OBEN_VAR}, 0px)`);
+    zelle.mockClear();
+    const key = Symbol('quelle');
+    act(() => setRahmenObenAnteil(key, 52));
+    act(() => setRahmenObenAnteil(key, null));
+    expect(zelle).not.toHaveBeenCalled();
   });
 
   it('reicht Bestandsprops durch und überschreibt eine gesetzte Fixierung nicht', () => {

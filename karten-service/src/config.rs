@@ -26,7 +26,7 @@ pub struct ServiceConfig {
     pub schedule: String,
     #[arg(long, env = "KS_STORAGE_BUCKET", default_value = "")]
     pub storage_bucket: String,
-    /// Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, ADR-0121), wie ihn
+    /// Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, ADR-0194), wie ihn
     /// `schluessel-erzeugen` ausgibt. Leer: nur das alte, unsignierte Manifest.
     #[arg(
         long,
@@ -36,6 +36,16 @@ pub struct ServiceConfig {
         hide_default_value = true
     )]
     pub manifest_schluessel: String,
+    /// ML-DSA-65-Seed zum Schlüssel aus `KS_MANIFEST_SCHLUESSEL` (LLH-2655, ADR-0194), wie ihn
+    /// `schluessel-erzeugen` ausgibt. Gesetzt: der Dienst legt zusätzlich die hybride Hülle ab.
+    #[arg(
+        long,
+        env = "KS_MANIFEST_SCHLUESSEL_PQ",
+        default_value = "",
+        hide_env_values = true,
+        hide_default_value = true
+    )]
+    pub manifest_schluessel_pq: String,
 
     /// Basisadresse eines OpenTelemetry-Collectors, OTLP über HTTP (LLH-2522, z. B.
     /// `http://otel-gateway:4318`). Gesetzt, gehen Traces an `<adresse>/v1/traces`; ohne Angabe
@@ -74,17 +84,22 @@ pub enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Erzeugt ein Schlüsselpaar für die Signatur des Manifests (LLH-2203) und gibt beide aus:
-    /// den privaten für `KS_MANIFEST_SCHLUESSEL`, den öffentlichen für
-    /// `crates/karten-katalog/manifest-schluessel.pub`.
-    SchluesselErzeugen,
+    /// Erzeugt ein hybrides Schlüsselpaar für die Signatur des Manifests (LLH-2203, LLH-2655) und
+    /// gibt es aus: die privaten für `KS_MANIFEST_SCHLUESSEL` und `KS_MANIFEST_SCHLUESSEL_PQ`, den
+    /// öffentlichen für `crates/karten-katalog/manifest-schluessel.pub`. Mit `--nur-pq` bleibt
+    /// der Ed25519-Schlüssel aus `KS_MANIFEST_SCHLUESSEL`, und nur der ML-DSA-Teil ist neu.
+    SchluesselErzeugen {
+        #[arg(long)]
+        nur_pq: bool,
+    },
     /// Prüft eine heruntergeladene signierte Hülle (`offline-katalog-manifest.signiert.json`)
     /// gegen einen öffentlichen Schlüssel, ohne Storage.
     ManifestPruefen {
         /// Die Hülle als Datei.
         #[arg(long)]
         datei: PathBuf,
-        /// Öffentlicher Schlüssel (Base64url). Ohne Angabe die einkompilierten.
+        /// Öffentlicher Schlüssel (Base64url, hybrid `h1.<ed25519>.<ml-dsa-65>`). Ohne Angabe die
+        /// einkompilierten.
         #[arg(long)]
         schluessel: Option<String>,
     },

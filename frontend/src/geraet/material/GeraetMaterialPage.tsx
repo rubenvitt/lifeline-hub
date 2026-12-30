@@ -2,7 +2,7 @@ import { Button, Flex, Spin } from 'antd';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import type { EinsatzMaterial } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import EinsatzSeite from '../../components/EinsatzSeite';
@@ -82,7 +82,7 @@ export default function GeraetMaterialPage({ kopfAktion }: Props) {
         ) : undefined
       }
     >
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Material konnte nicht geladen werden"
           ursache={query.error}

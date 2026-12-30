@@ -7,8 +7,8 @@ gilt_fuer:
   - frontend/src/pages/lagekarte/geo*
   - frontend/src/pages/lagekarte/kml*
   - frontend/src/pages/lagekarte/kmz*
-  - src/karte_fremdebene/**
-  - src/adapter/ziel.rs
+  - crates/lifeline-fachmodule/src/karte_fremdebene/**
+  - crates/lifeline-fachmodule/src/adapter/ziel.rs
 herleitung:
   - docs/superpowers/specs/2026-11-24-k9tkgrou-lagekarte-geo-export-design.md
   - docs/superpowers/specs/2026-11-24-qe5jrctd-fremdebenen-design.md
@@ -38,12 +38,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'check_url' src/adapter/ziel.rs
-verbiete 'danger_accept_invalid_certs|redirect::Policy::(limited|permissive)' src/adapter/ziel.rs
-verlange 'Event::DocType' src/karte_fremdebene/einlesen/kml.rs
-verbiete 'reqwest|hyper::Client|TcpStream' src/karte_fremdebene/einlesen/**
-verlange 'fetch_bedingt' src/karte_fremdebene/abruf.rs
-verbiete 'reqwest::' src/karte_fremdebene/abruf.rs
+verlange 'check_url' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verbiete 'danger_accept_invalid_certs|redirect::Policy::(limited|permissive)' crates/lifeline-fachmodule/src/adapter/ziel.rs
+verlange 'Event::DocType' crates/lifeline-fachmodule/src/karte_fremdebene/einlesen/kml.rs
+verbiete 'reqwest|hyper::Client|TcpStream' crates/lifeline-fachmodule/src/karte_fremdebene/einlesen/**
+verlange 'fetch_bedingt' crates/lifeline-fachmodule/src/karte_fremdebene/abruf.rs
+verbiete 'reqwest::' crates/lifeline-fachmodule/src/karte_fremdebene/abruf.rs
 verbiete 'DOMParser|parseFromString' frontend/src/pages/lagekarte/kmlWriter.ts frontend/src/pages/lagekarte/kmzPacker.ts
 ```
 

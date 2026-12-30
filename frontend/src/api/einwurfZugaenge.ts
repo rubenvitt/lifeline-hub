@@ -1,4 +1,6 @@
 import type {
+  AlarmProfil,
+  Einsatzvorschlag,
   EinwurfZugaengeListe,
   EinwurfZugangAnzeige,
   EinwurfZugangSchluessel,
@@ -45,6 +47,34 @@ export function wechsleEinwurfSchluessel(id: string): Promise<EinwurfZugangSchlu
 export function widerrufeEinwurfZugang(id: string): Promise<EinwurfZugangAnzeige> {
   return apiSend<EinwurfZugangAnzeige>(
     `/api/admin/intake-credentials/${encodeURIComponent(id)}/revoke`,
+    'POST',
+  );
+}
+
+/** Die Profile eines Alarm-Zugangs (LLH-1192), in der Reihenfolge der Auswahl. */
+export const ALARM_PROFILE: readonly AlarmProfil[] = ['normalform', 'boswatch', 'fireboard', 'fe2'];
+
+/** Änderung am Alarm-Zugang; `freigabe: null` entfernt die Freigabe. */
+export interface EinwurfZugangPatch {
+  profil?: AlarmProfil;
+  freigabe?: { stelle: string; am: string } | null;
+}
+
+export function aendereEinwurfZugang(
+  id: string,
+  aenderung: EinwurfZugangPatch,
+): Promise<EinwurfZugangAnzeige> {
+  return apiSend<EinwurfZugangAnzeige>(
+    `/api/admin/intake-credentials/${encodeURIComponent(id)}`,
+    'PATCH',
+    aenderung,
+  );
+}
+
+/** Legt einen Probealarm als Einsatzvorschlag an, mit Übungsdaten und ohne Hinweis. */
+export function loeseProbealarmAus(id: string): Promise<Einsatzvorschlag> {
+  return apiSend<Einsatzvorschlag>(
+    `/api/admin/intake-credentials/${encodeURIComponent(id)}/test-alarm`,
     'POST',
   );
 }

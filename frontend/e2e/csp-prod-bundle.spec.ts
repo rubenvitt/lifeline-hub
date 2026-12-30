@@ -13,7 +13,7 @@ import { ADMIN, ADMIN_PW } from './rollen-kern';
 /**
  * Die App-CSP gilt scharf (LLH-2234, ADR-0127, Spec D4 in
  * `docs/superpowers/specs/2026-12-01-zkxw12xz-csp-scharf-design.md`): läuft der Prod-Bundle unter
- * `FRONTEND_CSP` aus `src/schutzkoepfe.rs`, ohne dass der Browser etwas blockt? Jeder Schritt
+ * `FRONTEND_CSP` aus `crates/lifeline-fuehrung/src/schutzkoepfe.rs`, ohne dass der Browser etwas blockt? Jeder Schritt
  * fährt einen Pfad, der eine eigene Direktive braucht: maplibre-Worker (`worker-src`), HEIC-Decoder
  * (Modul-Worker und WASM, `'wasm-unsafe-eval'`), Kartenbild als `blob:`-Bildquelle in maplibre,
  * Drohnen-Livebild über MSE (`media-src blob:`, Worker von hls.js), direkte Kartenquelle und

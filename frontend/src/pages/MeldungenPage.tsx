@@ -8,7 +8,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { einsatzKeys } from '../api/queryKeys';
-import { angehaltenOhneStand, ohneStand } from '../api/abrufZustand';
+import { isNichtGeladen, ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeMitglieder } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -141,7 +141,7 @@ function istErledigt(m: Meldung): boolean {
 }
 
 /**
- * `?nur=` (LLH-2428): die Regel je Wert ist die des Modulzählers (`src/einsatz/zaehler.rs`), damit
+ * `?nur=` (LLH-2428): die Regel je Wert ist die des Modulzählers (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`), damit
  * die Liste zeigt, was die Alarmzeile zählt. Merkmal und Leertext im Wortlaut des Entwurfs.
  */
 const NUR_REGEL: Record<MeldungenNur, (m: Meldung) => boolean> = {
@@ -931,7 +931,7 @@ export default function MeldungenPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -1018,22 +1018,20 @@ export default function MeldungenPage() {
       : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
   /*
    * Zustand der gezeigten Liste, Muster `ListeDetail`: die erste Lieferung läuft → Skelett; ein
-   * Fehler ohne Bestand tritt an die Stelle der Liste („Erneut abrufen“); mit Bestand bleiben die
-   * Zeilen stehen, darüber der Hinweis auf den alten Stand. `placeholderData` schützt nur den
-   * Filterwechsel, nicht den ersten Abruf (LLH-1823). Ohne Netz und ohne Stand wartet der Abruf
-   * angehalten (`fetchStatus` `paused`): das ist ein Abruffehler, kein endloses Skelett.
+   * Fehler ohne Stand (`isNichtGeladen`) tritt an die Stelle der Liste („Erneut abrufen“); mit
+   * Stand, auch einem leeren, bleiben die Zeilen stehen, darüber der Hinweis auf den alten Stand.
+   * `placeholderData` schützt nur den Filterwechsel, nicht den ersten Abruf (LLH-1823). Ohne Netz
+   * und ohne Stand wartet der Abruf angehalten (`fetchStatus` `paused`): das ist ein Abruffehler,
+   * kein endloses Skelett.
    */
   const listenQuery = ansicht === 'offen' ? offeneQuery : abgeschlosseneQuery;
-  const listenBestand = ansicht === 'offen' ? offene.length : abgeschlossene.length;
-  const listenAngehalten = listenQuery.isPending && listenQuery.fetchStatus === 'paused';
-  const listenZustand: 'laden' | 'fehler' | 'veraltet' | 'daten' = listenAngehalten
+  // Eine vorgehaltene leere Liste ist nach einem Verbindungsfehler ein Stand, kein Fehler (LLH-2674).
+  const listenZustand: 'laden' | 'fehler' | 'veraltet' | 'daten' = isNichtGeladen(listenQuery)
     ? 'fehler'
     : listenQuery.isPending
       ? 'laden'
       : listenQuery.isError
-        ? listenBestand > 0
-          ? 'veraltet'
-          : 'fehler'
+        ? 'veraltet'
         : 'daten';
   const erneutAbrufen = () => void listenQuery.refetch();
   /*
@@ -1060,13 +1058,11 @@ export default function MeldungenPage() {
   const rueckFehler = seitenFehler?.einsatzId === einsatzId ? seitenFehler.fehler : null;
 
   // Ohne Netz angehalten und ohne Stand ist keine „0“, sondern unbekannt (LLH-2376).
-  const kennzahlZustand = angehaltenOhneStand(kennzahlenQuery)
+  const kennzahlZustand = isNichtGeladen(kennzahlenQuery)
     ? 'fehler'
     : kennzahlenQuery.isLoading
       ? 'laden'
-      : kennzahlenQuery.isError
-        ? 'fehler'
-        : 'daten';
+      : 'daten';
   // Eine Kennzahl, die etwas zählt, führt auf das Gezählte (LLH-2463, `frontend/AGENTS.md`, „Ein
   // Hinweis trägt seinen Ausweg“): `?nur=` mit der Regel der Zählung und der Richtung, unter der
   // gezählt wurde. Bei 0 bleibt sie ein Wert, eine leere gefilterte Liste wäre eine Sackgasse.
@@ -1293,7 +1289,10 @@ export default function MeldungenPage() {
       <div onClickCapture={schliesseHinweis}>
         {listenZustand === 'veraltet' && (
           <div style={{ marginBottom: token.marginSM }}>
-            <SeitenStandVeraltet onWiederholen={erneutAbrufen} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.meldungenPhase(einsatzId, ansicht, richtungsKey)]}
+              onWiederholen={erneutAbrufen}
+            />
           </div>
         )}
         {listenZustand === 'laden' ? (

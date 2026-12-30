@@ -393,10 +393,12 @@ test('ETB-Druck: überlanger Eintrag Nr. 1 beginnt auf Seite 1', async ({ page, 
 /**
  * Übung im Druck (LLH-1725, Spec `druck-dokumente`, „Gemeinsamer Druckkopf“; D8 in
  * `openspec/changes/archive/2026-11-15-wc3kzd54-uebungsmarke-rahmen/design.md`): der Druckkopf trägt „ÜBUNG“ in allen
- * drei Engines; das Randfeld je Seite zeichnet nur Chromium, belegt am erzeugten PDF.
- * Mutationsprobe (15.11.2026): ohne `page: uebung` in `druck.css` rot an Seite 2.
+ * drei Engines; das Randfeld je Seite zeichnet nur Chromium, belegt am erzeugten PDF. Firefox und
+ * WebKit tragen stattdessen den Randstreifen (LLH-2634).
+ * Mutationsproben: ohne `page: uebung` in `druck.css` rot an Seite 2 (15.11.2026); ohne den
+ * Streifen rot in Firefox und WebKit (23.12.2026).
  */
-test('ETB-Druck einer Übung: „ÜBUNG“ im Druckkopf, in Chromium auf jeder Seite', async ({
+test('ETB-Druck einer Übung: „ÜBUNG“ im Druckkopf und je Seite (Randfeld bzw. Streifen)', async ({
   page,
   browserName,
 }) => {
@@ -436,6 +438,23 @@ test('ETB-Druck einer Übung: „ÜBUNG“ im Druckkopf, in Chromium auf jeder S
       description: `ETB-Druck Übung: PDF ${auszug.length} Seiten, jede mit „ÜBUNG“`,
     });
   }
+
+  // Firefox und WebKit ohne Randfelder (LLH-2634): die Wurzel trägt links den Streifen „ÜBUNG“
+  // als Hintergrund, der über jede Seite läuft; Chromium bleibt beim Randfeld. Dass er auf jeder
+  // Seite steht, zeigt nur der echte Druck (Handprüfung); hier die Weiche je Engine.
+  await page.emulateMedia({ media: 'print' });
+  const streifen = await page.locator('[data-lfh="druckwurzel"]').evaluate((wurzel) => {
+    const stil = getComputedStyle(wurzel);
+    return { bild: stil.backgroundImage, einzug: parseFloat(stil.paddingLeft) };
+  });
+  if (browserName === 'chromium') {
+    expect(streifen.bild, 'Chromium: kein Streifen').toBe('none');
+  } else {
+    expect(decodeURIComponent(streifen.bild), `${browserName}: Streifen`).toContain('ÜBUNG');
+    // 7 mm ≈ 26 px.
+    expect(streifen.einzug, `${browserName}: Einzug für den Streifen`).toBeGreaterThan(20);
+  }
+  await page.emulateMedia({ media: null });
 });
 
 /** Ein Gefahrengebiet: der Server schreibt dafür einen Systemeintrag ins ETB. */

@@ -12,7 +12,7 @@ gilt_fuer:
   - frontend/src/pages/ErinnerungenPage.tsx
   - frontend/src/pages/NachforderungenPage.tsx
   - frontend/src/pages/EinsatzabschnittePage.tsx
-  - src/meldung/repo.rs
+  - crates/lifeline-einsatz/src/meldung/repo.rs
 herleitung:
   - docs/superpowers/specs/2026-12-04-psx4j98y-alarmzeile-sprungziele-design.md
   - docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md
@@ -54,7 +54,7 @@ for seite in pages/MeldungenPage auftraege/AuftraegeListe pages/ErinnerungenPage
   verlange "useAdressWahl\('nur'" "frontend/src/${seite}.tsx"
   verlange 'Filterhinweis' "frontend/src/${seite}.tsx"
 done
-verlange 'bestaetigung_ueberfaellig_sql!\(\)' 'src/meldung/repo.rs'
+verlange 'bestaetigung_ueberfaellig_sql!\(\)' 'crates/lifeline-einsatz/src/meldung/repo.rs'
 ```
 
 ## Kontext

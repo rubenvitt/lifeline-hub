@@ -250,8 +250,8 @@ test('Schnelleinstellung schaltet das Theme sichtbar um (Schnelleinstellungen)',
 
   await page.keyboard.press('Control+k');
   await expect(paletteInput(page)).toBeVisible();
-  await paletteInput(page).fill('Dunkel');
-  await page.getByRole('option', { name: /Dunkel/ }).click();
+  await paletteInput(page).fill('Dämmerung');
+  await page.getByRole('option', { name: /Licht: Dämmerung/ }).click();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
@@ -491,9 +491,9 @@ test('die Fußzeile bleibt bei 1440 px in jeder Dichte einzeilig (LFH-1055)', as
   await page.setViewportSize({ width: 1440, height: 900 });
   await anmelden(page);
   for (const [label, stufe] of [
-    ['Dichte: Kompakt', 'kompakt'],
-    ['Dichte: Komfortabel', 'komfortabel'],
-    ['Dichte: Handschuh', 'handschuh'],
+    ['Hand: Maus', 'kompakt'],
+    ['Hand: Finger', 'komfortabel'],
+    ['Hand: Handschuh', 'handschuh'],
   ] as const) {
     await oeffnePalette(page);
     await paletteInput(page).fill(label);

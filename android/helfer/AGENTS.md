@@ -29,7 +29,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   im Vordergrund, und beim Herunterziehen; „Ich bin dabei“ meldet über `…/me/incidents/{id}/join`
   mit dem Profil an. Der Geräteschlüssel geht nur als `Authorization: Bearer` und nur an
   `api/helper-devices/…` (`dienste/Serververbindung.kt`). Ein 401 dort heißt „Freischaltung
-  entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
+  entzogen“. Profilregeln wie der Server (`crates/lifeline-fuehrung/src/helfer/anmeldung.rs`, Fälle
   `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
   und Texte wie iOS: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
   `helfer-einrichtung.json` („texte“); `AnzeigeTexteTest` prüft beide Kerne dagegen.
@@ -78,7 +78,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   keine Änderung für die Frist. Seiten zeigen `geltendeKategorie` (jüngere Hub-Sichtung gewinnt,
   mit Marke „Hub“), stornierte Patienten durchgestrichen und ohne Zählung; Nachsichten nur, wenn
   `nimmtSichtung`.
-- **Geführte Vorsichtung** (LLH-2449; wie iOS): Verfahren aus `src/helfer/vorsichtung.json`, im
+- **Geführte Vorsichtung** (LLH-2449; wie iOS): Verfahren aus `crates/lifeline-einsatz/src/helfer/vorsichtung.json`, im
   Kern erzeugt (`Vorsichtungsverfahren.kt`, `scripts/vorsichtung-nativ.mjs`, nie von Hand ändern).
   Gang, Vorschlag und Einstellung entscheidet der Kern (`Vorsichtung.kt`, Fälle
   `helfer-vorsichtung.json`); `SichtungsModell` führt nur aus, die Seiten stehen in

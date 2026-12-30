@@ -17,7 +17,7 @@
  * Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen der offenen Periode (LLH-2277,
  * `seit_eintreffen` der Antwort): nach ihr ist die Einheit `ueberfaellig` wie nach einer
  * Rückmeldung, davor `keine`. Wer weder in `einheiten` noch in `seit_eintreffen` steht, hat nach
- * der Regel des Servers (`Periodenlage`, `pflichten` in `src/meldung/rueckmeldung.rs`) keine
+ * der Regel des Servers (`Periodenlage`, `pflichten` in `crates/lifeline-einsatz/src/meldung/rueckmeldung.rs`) keine
  * Rückmeldepflicht: `ohne_pflicht`. Der Client leitet das aus der Antwort ab, statt eine zweite
  * Regel zu führen.
  *
@@ -59,6 +59,9 @@ export const RUECKMELDUNG_WORT: Record<RueckmeldungZustand, string> = {
   keine: 'keine Rückmeldung',
   ohne_pflicht: 'keine Rückmeldung erwartet',
 };
+
+/** Inhalt für den häufigsten Fall: die Einheit meldet sich, es hat sich nichts geändert. */
+export const RUECKMELDUNG_INHALT = 'Lage unverändert';
 
 export const MELDEWEG_WORT: Record<MeldungMeldeweg, string> = {
   funk: 'Funk',

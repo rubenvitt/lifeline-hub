@@ -2,7 +2,7 @@
 titel: Betreuungsstelle am Gerät
 gruppen: [geraete]
 reihenfolge: 730
-quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx, src/betreuung/registrierung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, crates/lifeline-fuehrung/src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx, crates/lifeline-fuehrung/src/betreuung/registrierung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick

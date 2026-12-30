@@ -19,7 +19,7 @@ export interface VorlageDef {
 }
 
 /**
- * Befehlsschemata — MUSS synchron zu src/befehl/mod.rs::VORLAGEN bleiben
+ * Befehlsschemata — MUSS synchron zu crates/lifeline-fuehrung/src/befehl/mod.rs::VORLAGEN bleiben
  * (Schlüssel + Reihenfolge; Labels/Hilfetexte dürfen kosmetisch abweichen, `nurBestand` ist
  * reine Frontend-Angabe).
  */

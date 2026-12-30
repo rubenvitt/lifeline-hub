@@ -2,6 +2,7 @@ import { Button, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { FRAME_QUERY } from '../../api/frameQuery';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { einsatzKeys } from '../../api/queryKeys';
 import { verwerfeAntrag } from '../../api/spiegelAntraege';
@@ -76,6 +77,7 @@ export default function SpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige | und
   const aktiv = spiegel != null;
   // Ein eigener Beobachter des Kopfs mit Takt, nur am Spiegel (derselbe Key, kein zweiter Cache).
   useQuery({
+    ...FRAME_QUERY,
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
     // Auch, solange die Kopplung zur Führung beendet ist (LLH-1850): Eine neue Kopplung meldet
@@ -83,7 +85,7 @@ export default function SpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige | und
     enabled: aktiv && (spiegel?.beendet === false || einsatz?.fuehrung?.beendet === true),
     refetchInterval: SPIEGEL_KOPF_ABRUF_MS,
   });
-  const antraege = useSpiegelAntraege(einsatzId, aktiv);
+  const antraege = useSpiegelAntraege(einsatzId, aktiv, FRAME_QUERY);
   // Übernahme und Ablehnung kommen mit dem Abgleich und ändern die Zähler im Kopf: dann die Liste
   // neu laden. Den Kopf holt das Band im Takt, auch wenn kein `lagged` kommt.
   const qc = useQueryClient();

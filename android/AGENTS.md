@@ -75,6 +75,14 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
 - **Marke:** adaptives App-Symbol und Startfarbe Kopf-Schwarz kommen aus der Bildmarke; neu
   erzeugt nur mit `scripts/android/erzeuge-symbol.sh` (auch aus `scripts/marke/erzeuge-symbole.sh`
   gerufen), geprüft in `frontend/src/marke/marke.guard.test.ts`. Nie von Hand ändern.
+- **Meldungen bei geschlossener App** (LLH-2633, ADR-0197): nur über den Dauerdienst
+  `meldungen/Meldungsdienst.kt` (`remoteMessaging`, eine Verbindung je Server mit Schalter an,
+  `GET /api/android-push/live`), kein FCM. Kennung und Geheimnis je Server erzeugt
+  `meldungen/Hintergrundablage.kt`, das Geheimnis nur verschlüsselt (`Tresor`, Keystore) und nie
+  im Log. Was eine Mitteilung zeigt, wann neu verbunden wird und wie der Strom gelesen wird,
+  entscheidet der Kern (`Hintergrundempfang.kt`: `Meldungsleser`, `Meldungsanzeige`,
+  `Wiederverbindung`); die Brückenbefehle `background_*` stehen im Kopf von `huelle.js`.
+  Selbststart nur über `meldungen/Selbststart` und nur mit aktivem Eintrag.
 - **Updater:** installiert nie von selbst, solange die Oberfläche im Vordergrund ist (dort nur
   der Hinweis „Update bereit“, die Person entscheidet), sondern beim Start vor der Oberfläche
   oder nach 15 Minuten im Hintergrund ohne Rückfrage des Systems; lädt nur von GitHub

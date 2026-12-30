@@ -51,6 +51,7 @@ import {
 } from './personenBilanz';
 import ZeilenSichtung, { type ZeilenRueckmeldung } from './ZeilenSichtung';
 import { Status } from '../components/instrument/Status';
+import GespieltMarke from '../einsatz/GespieltMarke';
 
 /**
  * Das EINE Spaltenregister der Betroffenen-Listen; speist Zeilen- und Rasteransicht und über den
@@ -133,6 +134,8 @@ function PersonZelle({ p }: { p: Person }) {
         {/* Der Status als Marke, sobald er nicht der Regelfall ist (LLH-2420, B3): die Spalte
             „Status“ steht nicht mehr in der Vorgabe. */}
         {p.status !== 'betroffen' && <Status darstellung={personStatusDarstellung(p.status)} />}
+        {/* Von einer gespielten Stelle der Übung aufgenommen (LLH-2718). */}
+        <GespieltMarke rolle={p.played_by} />
       </span>
       {offen && (
         <div data-lfh="luecke" style={{ ...schriftStil('meta'), color: rollen.achtungText }}>

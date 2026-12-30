@@ -60,7 +60,7 @@ function einstellungen(standardModul: string | null): EinsatzEinstellungen {
     retention_dauer_tage: null,
     geaendert_at: null,
     geaendert_von: null,
-    org_defaults: { org_id: 1 },
+    org_defaults: { org_id: 1, trainingsmodus: true },
   } as EinsatzEinstellungen;
 }
 
@@ -103,7 +103,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe('DefaultModulRedirect', () => {
       retention_dauer_tage: null,
       geaendert_at: null,
       geaendert_von: null,
-      org_defaults: { org_id: 1 },
+      org_defaults: { org_id: 1, trainingsmodus: true },
     });
     rendern();
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
@@ -249,5 +249,22 @@ describe('DefaultModulRedirect — Modul-Hinweis des Einsatzwechsels (LLH-1821)'
     expect(await screen.findByText('Fahrzeuge-Inhalt')).toBeInTheDocument();
     // Nie über den Überblick: genau ein Ziel nach der Index-Route.
     expect(besucht.some((a) => a.includes('/ueberblick'))).toBe(false);
+  });
+
+  it('reicht den Link-Auftrag „Helfer alarmieren“ ans Ziel weiter (LLH-2580)', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue(einstellungen('etb'));
+    rendern('/einsaetze/7?helfer-alarm=1');
+    expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/einsaetze/7/etb?helfer-alarm=1');
+  });
+
+  it('reicht ihn auch mit Modul-Hinweis weiter, den Hinweis selbst nicht', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue(einstellungen(null));
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
+    rendern('/einsaetze/7?modul=fahrzeuge&helfer-alarm=1');
+    expect(await screen.findByText('Fahrzeuge-Inhalt')).toBeInTheDocument();
+    expect(screen.getByTestId('adresse')).toHaveTextContent(
+      '/einsaetze/7/fahrzeuge?helfer-alarm=1',
+    );
   });
 });

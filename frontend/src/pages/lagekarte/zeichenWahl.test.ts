@@ -8,7 +8,7 @@ import {
 } from '@einsatzzeichen/schema';
 import { describe, expect, it } from 'vitest';
 import {
-  GRUNDZEICHEN_NAMEN,
+  GRUNDZEICHEN_ARTEN,
   START_ZEICHEN_SPEC,
   darstellungsName,
   detailOptionen,
@@ -22,27 +22,77 @@ import {
   symbolOptionen,
   symbolVon,
   zeichenName,
+  zeichenTeile,
 } from './zeichenWahl';
 
 // Zeichenwahl aus dem Vokabular (LFH-836, design.md D7, Spec `lagekarte-zeichenwahl`): angeboten
 // wird nur, was @einsatzzeichen mit dem gerade gewählten Zeichen zeichnet.
 
-const kinds = Object.keys(GRUNDZEICHEN_NAMEN) as SymbolKind[];
+const kinds = GRUNDZEICHEN_ARTEN;
+
+/**
+ * Die Namen der Grundzeichen, wie die Lagekarte sie bis LLH-2651 aus einer eigenen Tabelle nannte.
+ * Seither kommen sie aus `commonName` der Bibliothek (ESZ-156) und dürfen sich nicht still ändern.
+ */
+const BISHERIGE_GRUNDZEICHEN_NAMEN: Record<SymbolKind, string> = {
+  formation: 'Taktische Formation',
+  person: 'Person',
+  'vehicle-land': 'Landfahrzeug',
+  'vehicle-air': 'Luftfahrzeug',
+  'vehicle-water': 'Wasserfahrzeug',
+  post: 'Funktionsstelle',
+  building: 'Gebäude',
+  container: 'Behälter',
+  area: 'Fläche',
+  measure: 'Maßnahme',
+  hazard: 'Gefahr',
+  point: 'Punkt',
+  event: 'Ereignis',
+  'spontaneous-helper': 'Spontanhelfende',
+  trailer: 'Anhänger',
+  'swap-loader-vehicle': 'Wechsellader',
+  'upright-rectangle': 'Hochkantrechteck',
+  'circle-12': 'Stelle',
+  'reduced-house': 'Haus, reduziert',
+  'roll-off-loader': 'Wechsellader mit Abrollbehälter',
+  'swap-container-carrier': 'Kfz mit Wechselbehälter',
+  'roll-off-trailer': 'Anhänger mit Abrollbehälter',
+  'swap-container-trailer': 'Anhänger mit Wechselbehälter',
+  'roll-off-container': 'Abrollbehälter',
+  'swap-container': 'Wechselbehälter',
+  'swap-body': 'Wechselbrücke',
+  'wheeled-container': 'Rollcontainer',
+  'two-wheeler': 'Zweirad',
+  'motorized-two-wheeler': 'Kraftrad',
+};
+
+/** Die Kachel, deren Name oder Suchbegriffe den Begriff tragen (wie das Raster sucht). */
+const findet = (optionen: readonly { label: string; suche: string }[], begriff: string) =>
+  optionen
+    .filter((o) => `${o.label} ${o.suche}`.toLowerCase().includes(begriff.toLowerCase()))
+    .map((o) => o.label);
 
 describe('grundzeichenOptionen', () => {
-  it('bietet die Grundzeichenarten des Vokabulars an, jede mit deutschem Namen', () => {
+  it('bietet die Grundzeichenarten des Vokabulars an, mit unveränderten Namen', () => {
     const optionen = grundzeichenOptionen();
     expect(optionen.length).toBe(29);
+    expect(kinds).toHaveLength(29);
     for (const o of optionen) {
-      expect(o.label.length, o.id).toBeGreaterThan(0);
-      expect(o.label).toBe(GRUNDZEICHEN_NAMEN[o.id as SymbolKind]);
+      expect(o.label).toBe(BISHERIGE_GRUNDZEICHEN_NAMEN[o.id as SymbolKind]);
       expect(() => drawAnySpec(o.spec)).not.toThrow();
     }
   });
 
-  it('findet ein Grundzeichen auch über den Alltagsbegriff der Bibliothek', () => {
+  it('findet ein Grundzeichen auch über die Bezeichnung der Bibliothek', () => {
     const behaelter = grundzeichenOptionen().find((o) => o.id === 'container')!;
     expect(behaelter.suche.toLowerCase()).toContain('funkgerät');
+  });
+
+  it('findet Grundzeichen über die Suchwörter der Bibliothek (LLH-2651)', () => {
+    const optionen = grundzeichenOptionen();
+    expect(findet(optionen, 'Hubschrauber')).toEqual(['Luftfahrzeug']);
+    expect(findet(optionen, 'Krad')).toEqual(['Kraftrad']);
+    expect(findet(optionen, 'Leitstelle')).toEqual(['Stelle']);
   });
 });
 
@@ -59,6 +109,25 @@ describe('symbolOptionen mit Grundzeichen', () => {
     const ids = symbolOptionen({ kind: 'person' }).map((o) => o.id);
     expect(ids).toContain('st:person-injured');
   });
+
+  it('nennt Fähigkeiten und Zustände mit dem Alltagsnamen der Bibliothek (LLH-2651)', () => {
+    const optionen = symbolOptionen({ kind: 'formation' });
+    const name = (id: string) => optionen.find((o) => o.id === id)?.label;
+    expect(name('cap:rescue-aerial-ladder')).toBe('Drehleiter');
+    expect(name('cap:intensive-care')).toBe('Rettungsdienst');
+    expect(name('st:damaged')).toBe('Beschädigt');
+    const person = symbolOptionen({ kind: 'person' });
+    expect(person.find((o) => o.id === 'st:person-injured')?.label).toBe('Verletzte Person');
+  });
+
+  it('findet Fähigkeiten über Suchwörter und Fachbezeichnung (LLH-2651)', () => {
+    const optionen = symbolOptionen({ kind: 'formation' });
+    expect(findet(optionen, 'Rettungshunde')).toEqual(['Biologische Ortung']);
+    expect(findet(optionen, 'DLK')).toEqual(['Drehleiter']);
+    expect(findet(optionen, 'Rettungswesen')).toEqual(['Rettungsdienst']);
+    const person = symbolOptionen({ kind: 'person' });
+    expect(findet(person, 'Person verletzt')).toContain('Verletzte Person');
+  });
 });
 
 describe('symbolOptionen ohne Grundzeichen', () => {
@@ -69,6 +138,13 @@ describe('symbolOptionen ohne Grundzeichen', () => {
     expect(ids).toContain('pic:capability.rescue-aerial-ladder');
     expect(ids).toContain('state:damaged');
     expect(ids).toContain('tier:sick-animal');
+  });
+
+  it('nennt freistehende Fähigkeiten und Zustände wie am Grundzeichen (LLH-2651)', () => {
+    const name = (id: string) => optionen.find((o) => o.id === id)?.label;
+    expect(name('pic:capability.rescue-aerial-ladder')).toBe('Drehleiter');
+    expect(name('state:damaged')).toBe('Beschädigt');
+    expect(findet(optionen, 'Rettungshunde')).toContain('Biologische Ortung');
   });
 
   it('bietet nichts an, was freistehend nicht kanonisch ist', () => {
@@ -128,11 +204,12 @@ describe('symbolOptionen ohne Grundzeichen', () => {
 
   it('nennt die zweite Darstellung nach dem Register, wo es sie benennt (5.8.1.7 „Chlor“)', () => {
     const name = (id: string) => optionen.find((o) => o.id === id)?.label;
-    expect(name('state:hazardous-substances:alternative')).toBe('Gefährliche Stoffe (Chlor)');
-    expect(name('state:hazardous-substances')).toBe('Gefährliche Stoffe');
+    // Unterschieden wird nach dem Registertitel, vorn steht der Alltagsname (LLH-2651).
+    expect(name('state:hazardous-substances:alternative')).toBe('Gefahrstoffe (Chlor)');
+    expect(name('state:hazardous-substances')).toBe('Gefahrstoffe');
     expect(
       zeichenName({ kind: 'state', state: 'hazardous-substances', variant: 'alternative' }),
-    ).toBe('Gefährliche Stoffe (Chlor)');
+    ).toBe('Gefahrstoffe (Chlor)');
   });
 
   it('bietet keine zweite Darstellung an, die die Bibliothek freistehend nicht zeichnet', () => {
@@ -259,9 +336,9 @@ describe('Entwurf ändern', () => {
     const optionen = detailOptionen({ kind: 'formation' }).fachaufgabe;
     const i = optionen.findIndex((o) => o.value === 'decontamination');
     expect(optionen.slice(i, i + 3)).toEqual([
-      { value: 'decontamination', label: 'Dekontaminieren' },
-      { value: 'decontamination:P', label: 'Dekontaminieren von Personal' },
-      { value: 'decontamination:G', label: 'Dekontaminieren von Gerät' },
+      { value: 'decontamination', label: 'Dekontamination' },
+      { value: 'decontamination:P', label: 'Dekontamination von Personal' },
+      { value: 'decontamination:G', label: 'Dekontamination von Gerät' },
     ]);
 
     const personal = mitDetail({ kind: 'formation' }, 'fachaufgabe', 'decontamination:P');
@@ -271,9 +348,7 @@ describe('Entwurf ändern', () => {
       labels: { center: 'P' },
     });
     expect(detailVon(personal, 'fachaufgabe')).toBe('decontamination:P');
-    expect(zeichenName(personal)).toBe(
-      `${GRUNDZEICHEN_NAMEN.formation} · Dekontaminieren von Personal`,
-    );
+    expect(zeichenName(personal)).toBe('Taktische Formation · Dekontamination von Personal');
     // Wechsel der Fachaufgabe und „keine“ nehmen den Lauf mit.
     expect(mitDetail(personal, 'fachaufgabe', 'decontamination:G')).toMatchObject({
       labels: { center: 'G' },
@@ -308,7 +383,17 @@ describe('zeichenName', () => {
         bodyMarks: ['fire-fighting'],
         strength: 'zug',
       }),
-    ).toBe(`${GRUNDZEICHEN_NAMEN.formation} · Technisches Hilfswerk · Brandbekämpfung · Zug`);
+    ).toBe('Taktische Formation · Technisches Hilfswerk · Brandbekämpfung · Zug');
+  });
+
+  it('nennt Fachaufgabe und Symbol mit dem Alltagsnamen (LLH-2651)', () => {
+    expect(
+      zeichenTeile({ kind: 'formation', bodyMarks: ['physician'], states: ['damaged'] }),
+    ).toEqual([
+      { achse: 'Grundzeichen', name: 'Taktische Formation' },
+      { achse: 'Fachaufgabe', name: 'Arzt' },
+      { achse: 'Symbol', name: 'Beschädigt' },
+    ]);
   });
 
   it('benennt ein freistehendes Zeichen mit dem Titel seines Piktogramms', () => {

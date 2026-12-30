@@ -101,17 +101,17 @@ describe('LagebesprechungHistorie', () => {
   });
 
   /**
-   * Fehler ≠ leer auch NACH einer ersten Antwort: `[]` ist truthy, eine Prüfung auf den
-   * Wahrheitswert zeigte „Stand veraltet" über dem Leer-Text.
+   * Ein leerer Stand ist ein Stand (LLH-2674): Scheitert das Neuladen nach einer leeren Antwort,
+   * bleibt der Leer-Text stehen, darüber der Hinweis auf den womöglich alten Stand.
    */
-  it('leer geladen, dann scheitert das Neuladen → Fehler, kein Leer-Text', async () => {
+  it('leer geladen, dann scheitert das Neuladen → Leer-Text mit veraltetem Stand, kein Fehler', async () => {
     const { client } = zeige(() => HttpResponse.json([]));
     expect(await screen.findByText(LEER)).toBeInTheDocument();
 
     await neuladenScheitert(client);
-    expect(await screen.findByText(FEHLER)).toBeInTheDocument();
-    expect(screen.queryByText(LEER)).toBeNull();
-    expect(screen.queryByText(VERALTET)).toBeNull();
+    expect(await screen.findByText(VERALTET)).toBeInTheDocument();
+    expect(screen.getByText(LEER)).toBeInTheDocument();
+    expect(screen.queryByText(FEHLER)).toBeNull();
   });
 
   it('befüllt geladen, dann scheitert das Neuladen → Stand veraltet, Zeilen bleiben (Gegenfall)', async () => {

@@ -1617,3 +1617,36 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     expect(screen.queryByLabelText('Einsätze werden geladen')).toBeNull();
   });
 });
+
+/**
+ * Scheitert das Nachladen an der Verbindung, bleibt die Liste stehen (`isNichtGeladen`), aber nicht
+ * still: `EinsatzSeite` spricht im Kopf nur für Abfragen eines Einsatzes, die Liste ist Sache der
+ * Organisation.
+ */
+describe('alte Liste nach gescheitertem Nachladen', () => {
+  it('die Liste bleibt, darüber steht der Hinweis samt erneutem Abruf', async () => {
+    let isServerDa = true;
+    server.use(
+      meHandler(admin),
+      http.get('/api/incidents', () =>
+        isServerDa
+          ? HttpResponse.json([einsatz({ bezeichnung: 'Hochwasser Nord' })])
+          : HttpResponse.error(),
+      ),
+      http.get('/api/keyword-suggestions', () => HttpResponse.json([])),
+    );
+    const { client } = renderMitProviders(<EinsaetzePage />);
+    await screen.findByText('Hochwasser Nord');
+    expect(screen.queryByText(/Stand womöglich veraltet/)).toBeNull();
+
+    isServerDa = false;
+    await client.invalidateQueries({ queryKey: globalKeys.einsaetze() });
+    expect(await screen.findByText(/Stand womöglich veraltet/)).toBeInTheDocument();
+    expect(screen.getByText('Hochwasser Nord')).toBeInTheDocument();
+
+    isServerDa = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
+    await waitFor(() => expect(screen.queryByText(/Stand womöglich veraltet/)).toBeNull());
+    expect(screen.getByText('Hochwasser Nord')).toBeInTheDocument();
+  });
+});

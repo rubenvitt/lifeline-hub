@@ -49,7 +49,7 @@ export type ModulStatus = 'fertig' | 'geplant' | 'wip';
 export type KategorieKey =
   'fuehrung' | 'kraefte' | 'erfassung' | 'lage' | 'kommunikation' | 'einstellungen';
 /** Module mit Navigationszähler, die der SERVER zählt; die Bedeutung je Quelle legt
-    `src/einsatz/zaehler.rs` fest. */
+    `crates/lifeline-fachmodule/src/einsatz/zaehler.rs` fest. */
 export type ServerZaehlerQuelle =
   | 'etb'
   | 'personen'
@@ -188,7 +188,7 @@ export const kategorien: Kategorie[] = [
 
 /**
  * Schlüssel aller Module in Registry-Reihenfolge, Spiegel von `MODUL_KEYS` im Backend
- * (`src/einsatz/modul.rs`; beide gepinnt in `modulRegistry.test.ts`). Nur für den Typ
+ * (`crates/lifeline-einsatz/src/einsatz/modul.rs`; beide gepinnt in `modulRegistry.test.ts`). Nur für den Typ
  * {@link ModulKey}: wer ein Modulrecht fragt (`einsatz/schreibrecht.ts`), nennt das Modul so, dass
  * der Compiler einen Tippfehler findet.
  */
@@ -694,7 +694,7 @@ export function modulAusPfad(
 /**
  * Altpfade, die auf ein anderes Modul umleiten (LLH-1180, design.md D7): Sie gehören dem Ziel der
  * Weiterleitung, damit der Rahmen sie nach dessen Freigabe gatet. Spiegel von
- * `PFAD_KEY` im Backend (`src/einsatz/modul.rs`), wo dieselben Pfade per längstem Präfix
+ * `PFAD_KEY` im Backend (`crates/lifeline-einsatz/src/einsatz/modul.rs`), wo dieselben Pfade per längstem Präfix
  * `fernmeldewesen` bzw. `infotelefon` gehören (i6k6mzed, design.md D3).
  */
 const ALTPFAD_MODUL: Readonly<Record<string, string>> = {
@@ -717,7 +717,7 @@ export function istModulAusblendbar(key: string): boolean {
 /*
  * Modul-Gate des Clients (LFH-669). Die Regel (Ausblenden, Rolle aus Einsatz-Override, sonst
  * Org-Vorgabe, Admin-Ausnahme, nicht ausblendbare Module) wertet NUR der Server aus
- * (`src/einsatz/berechtigung.rs`, `modul_freigabe`); der Client liest das Ergebnis aus
+ * (`crates/lifeline-einsatz/src/einsatz/berechtigung.rs`, `modul_freigabe`); der Client liest das Ergebnis aus
  * `GET /api/incidents/{id}/module-access` (`einsatzKeys.modulFreigaben`). Eine Kopie der Regel
  * hier kannte die Org-Vorgaben nicht und hielt gesperrte Module für frei.
  */

@@ -25,7 +25,7 @@ Schuldmenge `OFFEN` leer, auch für die Bausteine in `anzeige/` neben dem Kern. 
 gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
 Druck). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
 schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
-(`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+(`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-einsatz/src/zeitstellen.rs`); am Schirm stehen sie über
 `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
 ebenso in der Schreibweise des Ausdrucks. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
 in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.

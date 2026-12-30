@@ -465,14 +465,15 @@ describe('PersonenPage', () => {
         return HttpResponse.json(vermisst, { status: 201 });
       }),
     );
-    render(einsatzAktiv, [person]);
     // Ein Filter, der die neue Person verbirgt: er muss auf „Alle" zurückfallen, sonst stünde die
-    // Hervorhebung an einer unsichtbaren Zeile.
-    await userEvent.click(await screen.findByRole('tab', { name: 'Erfasst' }));
+    // Hervorhebung an einer unsichtbaren Zeile. Er kommt aus der Adresse (LLH-1826): der Klick auf
+    // den Reiter kostete unter Last Zeit, ohne hier etwas zu belegen (LLH-2737).
+    render(einsatzAktiv, [person], '/einsaetze/1/personen?filter=erfasst');
+    expect(await screen.findByRole('tab', { name: 'Erfasst', selected: true })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Vermisst melden' }));
-    // Der Name liegt unter „Weitere Angaben" — hier genügt der Fundort, die Maske hat keine
-    // Pflichtfelder.
-    await userEvent.type(screen.getByLabelText('Fundort'), 'Brücke');
+    // Eine Vermisstmeldung braucht mindestens eine Angabe; der Fundort steht vorn. Er geht in einem
+    // Zug hinein: Tippen rendert die Maske je Zeichen neu, und der Wortlaut ist hier nicht Thema.
+    fireEvent.change(screen.getByLabelText('Fundort'), { target: { value: 'Brücke' } });
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Erfassen' }),
     );
@@ -1712,8 +1713,11 @@ describe('PersonenPage', () => {
 
     it('merkt offline vor (client_id, Sichtung in der vorgemerkten Anlage) und leert das Feld', async () => {
       render(einsatzAktiv, []);
-      const kurzeingabe = await screen.findByRole('textbox', { name: 'Kurzeingabe Person' });
-      // Online geladen, dann fällt das Netz weg: so liegt es im Einsatz.
+      // Online geladen, dann fällt das Netz weg: so liegt es im Einsatz. Geladen heißt: die leere
+      // Liste steht. Die Kurzeingabe steht schon beim Laden; wer vorher tippt, prüft das Ende des
+      // Ladens mit (LLH-2676, abgesichert in `Datensicht.test.tsx`).
+      await screen.findByRole('heading', { name: 'Noch keine Person erfasst' });
+      const kurzeingabe = screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
       setzeOnline(false);
       await userEvent.type(kurzeingabe, 'Neumann, Ilse w 84 sk2{Enter}');
       await waitFor(() => expect(feld()).toHaveValue(''));

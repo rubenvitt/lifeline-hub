@@ -1,5 +1,5 @@
 /**
- * Rechte-Schlüssel des Einsatzes (LLH-2282), Spiegel des Katalogs in `src/einsatz/recht.rs`
+ * Rechte-Schlüssel des Einsatzes (LLH-2282), Spiegel des Katalogs in `crates/lifeline-einsatz/src/einsatz/recht.rs`
  * (gepinnt in `schreibrecht.test.ts`). Hier stehen nur Schlüssel: was eine Rechtemenge erlaubt,
  * entscheidet `einsatz/schreibrecht.ts`, wie ein Recht heißt, `einsatz/rollenVokabular.ts`. Ohne
  * Importe, damit das Rollen-Vokabular (das die e2e-Specs in Node laden) die Typen ziehen kann.
@@ -21,6 +21,7 @@ export const EINSATZ_RECHTE = [
   'incident:privacy',
   'incident:leadership',
   'incident:command',
+  'incident:exercise',
 ] as const;
 
 /** Ein Recht auf den Einsatz (nicht auf ein Modul). */

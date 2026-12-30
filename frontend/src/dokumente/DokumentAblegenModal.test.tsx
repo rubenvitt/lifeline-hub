@@ -44,7 +44,7 @@ let abschnitte = [{ id: 3, einsatz_id: 1, name: 'EA Nord' }];
 /** Suchbegriffe, auf die der Server mit 400 antwortet. */
 let scheitertBei: string[] = [];
 
-/** Wie `fts_query` in `src/etb/repo.rs`: jedes Wort trifft Wortanfänge, keine Wortmitten
+/** Wie `fts_query` in `crates/lifeline-einsatz/src/etb/repo.rs`: jedes Wort trifft Wortanfänge, keine Wortmitten
  *  (unicode61, Präfix-`*`, LFH-880). Ein Teilstring-Mock verdeckte, dass „kundet" am Server
  *  „erkundet" nicht trifft. */
 function ftsTrifft(inhalt: string, q: string) {
@@ -804,14 +804,13 @@ describe('DokumentAblegenModal — Rückmeldung beim Ablegen (LFH-654)', () => {
     expect(within(d).getByText('Lagekarte/Plan')).toBeInTheDocument();
   });
 
-  it('Antwort bleibt nach dem letzten Byte aus: „unklar, Liste prüfen“, nicht „nicht abgeschickt“', async () => {
+  it('Antwort bleibt nach dem letzten Byte aus: „unklar“, nicht „nicht abgeschickt“', async () => {
     const { d, fortschritt, ablehnen } = await starteAblage();
     fortschritt({ phase: 'pruefen' });
     await act(async () => ablehnen(new AusgangUnbekannt()));
     const alarm = await within(d).findByRole('alert');
     expect(alarm).toHaveTextContent('Ablage unklar');
     expect(alarm).toHaveTextContent(/unklar/);
-    expect(alarm).toHaveTextContent(/Liste prüfen/);
     expect(alarm).not.toHaveTextContent('NICHT abgeschickt');
     expect(alarm).not.toHaveTextContent('Nicht abgelegt');
     expect(within(d).getByRole('textbox', { name: 'Titel' })).toHaveValue('Mein Plan');

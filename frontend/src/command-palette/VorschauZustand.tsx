@@ -74,7 +74,8 @@ export function VorschauZustand<T>({
   }
   return (
     <>
-      {abfrage.isError && <SeitenStandVeraltet onWiederholen={wiederholen} />}
+      {/* Die Palette liegt außerhalb der Seite: Hier schweigt kein Kopf, also deckt er nichts. */}
+      {abfrage.isError && <SeitenStandVeraltet deckt={[]} onWiederholen={wiederholen} />}
       {children(abfrage.data)}
     </>
   );

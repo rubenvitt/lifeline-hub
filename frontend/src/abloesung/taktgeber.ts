@@ -4,7 +4,7 @@
  * Eine laufende Schicht nennt auf ihrer Karte genau eine Planung des nächsten Wechsels, in dieser
  * Rangfolge: ausdrücklich geplante Ablösung (ablösende Einheiten oder Besatzungswechsel) vor dem
  * Schichtplan vor Schichtlänge bzw. Wechselzeit. Die Fälligkeit rechnet weiter der Server
- * (`src/abloesung/repo/fristen.rs`); hier entsteht nur der Wortlaut aus dem DTO.
+ * (`crates/lifeline-fuehrung/src/abloesung/repo/fristen.rs`); hier entsteht nur der Wortlaut aus dem DTO.
  *
  * „Schichtlänge“ ist das Wort der Oberfläche für den Rhythmus (`rhythmus_minuten`); eine feste
  * Wechselzeit des Schichtmodells erscheint nie als Dauer: aus „Rhythmus 4 h 26 min (Vorgabe

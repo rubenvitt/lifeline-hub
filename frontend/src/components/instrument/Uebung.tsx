@@ -1,10 +1,14 @@
 import type { CSSProperties } from 'react';
-import type { Einsatzart } from '../../api/types';
+import { Link } from 'react-router';
+import { useUhr } from '../../abloesung/useUhr';
+import { uebungszeit } from '../../anzeige/dauer';
+import type { Einsatzart, UebungAnzeige } from '../../api/types';
 import { isUebung } from '../../einsatz/einsatzart';
+import { uebungszeitJetzt } from '../../einsatz/uebungUhr';
 import type { Farbrollen } from '../../theme/tokens';
 import { grossMass } from '../grossbild/grossMass';
 import { RAHMEN_EBENE, RAHMEN_RANG, useRahmenObenStapel } from '../rahmenOben';
-import { schriftStil, useRollen } from './rollenwerte';
+import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
  * Übungsmarke (LLH-1725, Spec `uebungsmarke`; `frontend/AGENTS.md`, Rahmen, „Übung“): der EINE
@@ -22,7 +26,8 @@ import { schriftStil, useRollen } from './rollenwerte';
  * Still: kein Ton, kein Blinken (`geraet/AGENTS.md`).
  */
 
-type MitArt = { einsatzart?: Einsatzart | null } | null | undefined;
+type MitArt =
+  { einsatzart?: Einsatzart | null; exercise?: UebungAnzeige | null } | null | undefined;
 
 /** Das Wort; Versalien per CSS, im DOM „Übung“, damit Vorleser es nicht buchstabieren. */
 const WORT = 'Übung';
@@ -87,6 +92,12 @@ export const UNBEKANNT = 'Einsatzart nicht geladen';
 /** Takt, in dem eine Hülle ohne Einsatzkopf ihn erneut lädt (Gerät, Lagemonitor). */
 export const EINSATZKOPF_REFETCH_MS = 30_000;
 
+/**
+ * Höhe des flachen Bands in jeder Dichte. Am Handy Wort und beide Kanten, sonst nichts: Mehr nähme der
+ * Seite quer mit Handschuh und Alarm ihre zwei Fünftel.
+ */
+const BAND_FLACH = { handy: 18, breit: 24 } as const;
+
 /** Schriftgröße des Worts im Band: eine Stufe über dem Lauftext, damit es aus dem Augenwinkel trägt. */
 const BAND_SCHRIFT = 13;
 
@@ -96,6 +107,12 @@ const BAND_SCHRIFT = 13;
  * (Gerätehülle, D7): dort steht es im Fluss, und eine gemeldete Höhe versetzte stehende
  * Tabellenköpfe im inneren Scrollbereich.
  *
+ * `flach`: in jeder Dichte gleich niedrig, am Handy noch etwas niedriger. Der neue Einsatzrahmen lässt
+ * der Seite auch mit Handschuh drei Viertel der Höhe, mit Alarm zwei Drittel (`lebenslinie/AGENTS.md`).
+ *
+ * `regie` (LLH-2717): Pfad der Seite „Regie“; dann steht hinter der Uhr der Link „Regie“. Nur für
+ * die, die die Übung leiten, und nie an einem Gerät (dort leitet niemand die Übung).
+ *
  * `unbekannt`: der Einsatzkopf ließ sich nicht laden (Gerätehülle, Server startet neu). Dann steht
  * statt nichts ein neutraler Hinweis „Einsatzart nicht geladen“, denn ohne ihn sähe eine Übung
  * still aus wie ein Realeinsatz (Review vor dem PR, LLH-1725). Liegt die Art vor, zählt nur sie.
@@ -103,11 +120,15 @@ const BAND_SCHRIFT = 13;
 export function UebungsBand({
   einsatz,
   klebend = true,
+  flach,
   unbekannt = false,
+  regie,
 }: {
   einsatz: MitArt;
   klebend?: boolean;
+  flach?: keyof typeof BAND_FLACH;
   unbekannt?: boolean;
+  regie?: string;
 }) {
   const aktiv = isUebung(einsatz);
   const { token, rollen } = useRollen();
@@ -148,13 +169,87 @@ export function UebungsBand({
         alignItems: 'center',
         justifyContent: 'center',
         gap: '0.75em',
-        paddingBlock: token.paddingXS,
+        ...(flach
+          ? { boxSizing: 'border-box' as const, height: BAND_FLACH[flach] }
+          : { paddingBlock: token.paddingXS }),
         paddingInline: 'var(--lfh-seiten-polsterung)',
         background: `repeating-linear-gradient(135deg, ${rollen.uebungFuellung} 0 12px, ${rollen.uebungSchraffur} 12px 24px)`,
         borderBlock: `1px solid ${rollen.uebungKante}`,
       }}
     >
       <span style={wortStil(rollen, BAND_SCHRIFT)}>{WORT}</span>
+      {einsatz?.exercise && <UebungsUhr uebung={einsatz.exercise} />}
+      {regie && (
+        <>
+          <Trenner farbe={rollen.uebungText} />
+          <Link
+            data-lfh="uebung-band-regie"
+            to={regie}
+            style={{ ...schriftStil('textKlein'), color: rollen.uebungText }}
+          >
+            Regie
+          </Link>
+        </>
+      )}
     </div>
+  );
+}
+
+/** Trennpunkt zwischen Wort, Übungszeit und Zustand. */
+function Trenner({ farbe }: { farbe: string }) {
+  return (
+    <span aria-hidden style={{ color: farbe }}>
+      ·
+    </span>
+  );
+}
+
+/**
+ * Übungsuhr (LLH-2715) hinter dem Wort: läuft „· T+12:34“, angehalten „· T+12:34 · angehalten“;
+ * vorbereitet und beendet nichts. Die Zeit in Mono, das Wort in der Textschrift. Im Band in
+ * dessen Größe und Farbe; `erbt` (Statusleiste des Lagemonitors) übernimmt Größe und Farbe der
+ * Umgebung.
+ */
+export function UebungsUhr({ uebung, erbt = false }: { uebung: UebungAnzeige; erbt?: boolean }) {
+  if (uebung.state === 'laeuft') return <LaufendeUebungsUhr uebung={uebung} erbt={erbt} />;
+  if (uebung.state === 'pausiert')
+    return <UhrText ms={uebung.exercise_time_ms} erbt={erbt} angehalten />;
+  return null;
+}
+
+/** Tickt sekündlich nach der Serveruhr; nur solange die Übung läuft. */
+function LaufendeUebungsUhr({ uebung, erbt }: { uebung: UebungAnzeige; erbt: boolean }) {
+  const jetzt = useUhr(1000);
+  return <UhrText ms={uebungszeitJetzt(uebung, jetzt.valueOf())} erbt={erbt} />;
+}
+
+function UhrText({
+  ms,
+  erbt,
+  angehalten = false,
+}: {
+  ms: number;
+  erbt: boolean;
+  angehalten?: boolean;
+}) {
+  const { rollen } = useRollen();
+  const farbe = erbt ? 'inherit' : rollen.uebungText;
+  const zahl = erbt
+    ? { fontFamily: monoStil('mono').fontFamily, fontVariantNumeric: 'tabular-nums' as const }
+    : monoStil('mono', 500);
+  const wort = erbt ? {} : schriftStil('text');
+  return (
+    <>
+      <Trenner farbe={farbe} />
+      <span data-lfh="uebung-uhr" style={{ ...zahl, color: farbe }}>
+        {uebungszeit(ms)}
+      </span>
+      {angehalten && (
+        <>
+          <Trenner farbe={farbe} />
+          <span style={{ ...wort, color: farbe }}>angehalten</span>
+        </>
+      )}
+    </>
   );
 }

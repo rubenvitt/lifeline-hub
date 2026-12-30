@@ -88,8 +88,10 @@ Danach, in beliebiger Reihenfolge:
   [endgeraete.md](endgeraete.md) und hält sie ein: Geräteverschlüsselung, automatische
   Bildschirmsperre, Abmelden an Gemeinschaftsgeräten und den Ablauf bei Verlust. Das ist
   Voraussetzung für die Teilnahme.
-- [ ] **Belege mit Chrome oder Edge drucken:** Nur dort trägt jede Seite „Seite … von …“ und, bei
-  Übungen, „ÜBUNG“ ([Drucken und Export](../anwender/kapitel/drucken-export.md)).
+- [ ] **Seitenzahlen auf Belegen:** Chrome und Edge drucken „Seite … von …“ selbst. In Firefox und
+  Safari im Druckdialog „Kopf- und Fußzeilen drucken“ einschalten, dann setzt der Browser die
+  Seitenzahl. „ÜBUNG“ steht in jedem Browser auf jeder Seite
+  ([Drucken und Export](../anwender/kapitel/drucken-export.md)).
 
 Je nach Gerät:
 
@@ -102,9 +104,9 @@ Je nach Gerät:
   bis dahin nicht erreichbar. Tritt das auf, bitte melden (Abschnitt 5).
 - [ ] **Android-App:** über den Beta-Link in [android-app.md](android-app.md). Die Beta ist der
   erste Test auf echten Geräten. Was dabei auffällt, besonders zu den Punkten der „Prüfliste der
-  ersten Alpha“ dort, bitte melden. Grenze: Bei geschlossener App kommt keine Meldung an. Die
-  Android-App ist deshalb kein Alarmweg; wer Meldungen braucht, lässt sie offen oder nutzt
-  zusätzlich Browser oder Desktop-App.
+  ersten Alpha“ dort, bitte melden. Bei geschlossener App meldet sie nur mit dem Schalter „Auch
+  bei geschlossener App“ (Dauerdienst, ab LLH-2633). Das ist auf echten Geräten noch nicht
+  belegt; wer auf Alarme angewiesen ist, nutzt zusätzlich Browser oder Desktop-App.
 - [ ] **Helfer-App:** über die Seite hinter dem QR der Einladung (`/helfer`) oder die Seite
   [Helfer-App der Website](https://lifeline-hub.de/helfer-app/), Kanal Beta
   ([helfer-app.md](helfer-app.md)).
@@ -116,8 +118,8 @@ Je nach Gerät:
 | Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
 | Instanzkopplung | nicht Teil der Beta 1. |
 | Archiv | Teil der Beta 1. Geschwärzt wird erst 30 Tage nach der Archivierung; ein Archiv, das sich nicht öffnen lässt, nur bis dahin wiederherstellen. |
-| Druck | Seitenzahlen und „ÜBUNG“ auf jeder Seite nur in Chrome und Edge. |
-| Android-App | keine Meldung bei geschlossener App; erster Test auf echten Geräten. |
+| Druck | Seitenzahlen druckt die App nur in Chrome und Edge; in Firefox und Safari über „Kopf- und Fußzeilen drucken“ des Browsers. |
+| Android-App | Meldung bei geschlossener App nur über den Dauerdienst, auf echten Geräten nicht belegt; erster Test auf echten Geräten. |
 | iOS-App | Start ohne Server nur aus der Ablage, siehe oben. |
 | Desktop-App Windows | Installer nicht signiert (SmartScreen). |
 

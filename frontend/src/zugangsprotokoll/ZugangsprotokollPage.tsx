@@ -5,6 +5,7 @@ import {
   useInfiniteQuery,
   useQuery,
   type InfiniteData,
+  type QueryKey,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { AutoComplete, Button, Space, theme } from 'antd';
@@ -323,6 +324,7 @@ function Filterleiste({
 
 /** Seitenkette einer Spur samt Stand für den Servermodus der `Datensicht`. */
 interface Seitenkette<T> {
+  schluessel: QueryKey;
   query: UseInfiniteQueryResult<InfiniteData<T[]>>;
   stand: string;
 }
@@ -345,7 +347,7 @@ function useSeitenkette<T extends { id: number }>(
   });
   // Die alten Zeilen bis zur Antwort sind kein eigener Stand.
   const stand = query.isPlaceholderData ? 'vorläufig' : JSON.stringify(schluessel);
-  return { query, stand };
+  return { schluessel, query, stand };
 }
 
 /** Eine Spur: Fehler, Tabelle, „Ältere laden“. */
@@ -359,7 +361,7 @@ function SpurSicht<T extends { id: number }>({
   sicht: (zeilen: readonly T[], stand: string) => ReactNode;
 }) {
   const { token } = theme.useToken();
-  const { query, stand } = kette;
+  const { schluessel, query, stand } = kette;
   const zeilen = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
   // Ohne Stand behauptet die Seite nichts über den Bestand: kein Leertext unter dem Fehler.
   // Ohne Netz angehalten ebenso (LLH-2376).
@@ -374,7 +376,9 @@ function SpurSicht<T extends { id: number }>({
   }
   return (
     <>
-      {query.isRefetchError && <SeitenStandVeraltet onWiederholen={() => void query.refetch()} />}
+      {query.isRefetchError && (
+        <SeitenStandVeraltet deckt={[schluessel]} onWiederholen={() => void query.refetch()} />
+      )}
       {sicht(zeilen, stand)}
       {query.hasNextPage && (
         <div style={{ textAlign: 'center', marginTop: token.margin }}>

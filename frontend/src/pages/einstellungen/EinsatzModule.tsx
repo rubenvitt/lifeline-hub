@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { App, Button } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -102,7 +103,7 @@ export default function EinsatzModule() {
    * sichtbar, keine Rollenschranke", und der nächste Schalterklick schickte diesen erfundenen Stand
    * als Bestandswert in den Vollersatz-PUT — eine gepflegte Rollenschranke wäre still weg.
    */
-  if (overridesQuery.isError) {
+  if (isNichtGeladen(overridesQuery)) {
     return (
       <SeitenFehler
         text="Modul-Einstellungen nicht ladbar — ohne den Bestand kann hier nichts geändert werden"

@@ -15,6 +15,7 @@
  * Herleitung: `/mnt/project-files/lfh-949/design.md`, D1–D3.
  */
 import {
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -119,9 +120,27 @@ export function useFensterAusschnitt({
   ueberhang = AUSSCHNITT_UEBERHANG,
 }: FensterArgs): Ausschnitt {
   const hoehen = useRef(new Map<Key, number>());
-  const [sicht, setSicht] = useState(() => ({ von: 0, bis: fensterHoehe() }));
-  // Version der Messung: steigt, wenn eine Messung eine Höhe ändert, und rendert dann neu.
-  const [, setMessung] = useState(0);
+  /*
+   * Die Sicht steht in einem Ref, nicht im Zustand (LLH-2703): Ein Rollschritt ändert sie fast
+   * immer, den Ausschnitt aber selten. Als Zustand renderte jeder Schritt den Verwender neu, die
+   * ganze Tabelle (im Handy-Querformat mit 4-facher Drosselung 150 ms je Schritt im
+   * Produktionsbau, 600 ms im Dev-Server). Jetzt rechnen Bildlauf und Messung den Ausschnitt selbst
+   * und rendern nur, wenn er sich ändert.
+   */
+  const sicht = useRef({ von: 0, bis: fensterHoehe() });
+  // Version: steigt, wenn eine Messung oder der Bildlauf den Ausschnitt ändert.
+  const [, setVersion] = useState(0);
+  /*
+   * Den neuen Ausschnitt rendert eine Transition: React stückelt die Arbeit, das Rollen läuft
+   * weiter, und der Überhang trägt die Zeilen, bis er steht. Solange eine aussteht, plant der
+   * Bildlauf keine zweite (jede neue begänne den Render von vorn); der Commit prüft nach.
+   */
+  const ausstehend = useRef(false);
+  const imHintergrund = useCallback(() => {
+    if (ausstehend.current) return;
+    ausstehend.current = true;
+    startTransition(() => setVersion((v) => v + 1));
+  }, []);
   // Der Anker gilt, bis jemand rollt: nach `scrollIntoView` steht die Sicht ohnehin um ihn herum.
   // Schon im ersten Render gesetzt, damit ein `scrolleZurZeile` des Verwenders die Zeile findet.
   const [aktiverAnker, setAktiverAnker] = useState<Key | null>(anker);
@@ -131,23 +150,45 @@ export function useFensterAusschnitt({
 
   const schaetzwert = mittel(hoehen.current) ?? schaetzung;
   const ankerIndex = aktiverAnker == null ? -1 : schluessel.indexOf(aktiverAnker);
+  // Die Sicht dieses Renders: Gegen sie prüft die Messung, was die Höhen allein ändern.
+  const sichtImRender = sicht.current;
   const ausschnitt = aktiv
     ? berechneAusschnitt({
         hoehen: schluessel.map((k) => hoehen.current.get(k)),
         schaetzung: schaetzwert,
-        sichtVon: sicht.von,
-        sichtBis: sicht.bis,
+        sichtVon: sichtImRender.von,
+        sichtBis: sichtImRender.bis,
         ueberhang,
         anker: ankerIndex >= 0 ? ankerIndex : null,
       })
     : { von: 0, bis: schluessel.length, oben: 0, unten: 0, gesamt: 0 };
+
+  // Was der letzte Commit gezeigt hat; dagegen prüfen Bildlauf und Messung, ob ein Render nötig ist.
+  const gezeigt = useRef<Gezeigt | null>(null);
+  useLayoutEffect(() => {
+    gezeigt.current = {
+      ausschnitt,
+      sicht: sichtImRender,
+      schluessel,
+      schaetzung,
+      anker: aktiverAnker,
+      ueberhang,
+    };
+    if (!ausstehend.current) return;
+    // Gerollt, während die Transition lief: steht der Ausschnitt noch nicht, gleich die nächste.
+    ausstehend.current = false;
+    if (aktiv && vergleiche(gezeigt.current, hoehen.current, sicht.current) !== 'gleich') {
+      imHintergrund();
+    }
+  });
 
   const leseSicht = useCallback(() => {
     const oben = start.current?.getBoundingClientRect().top ?? 0;
     return { von: -oben, bis: fensterHoehe() - oben };
   }, [start]);
 
-  // Bildlauf und Größe: höchstens einmal je Bild, und nur ein Render, wenn sich die Sicht bewegt.
+  // Bildlauf und Größe: höchstens einmal je Bild, und nur ein Render, wenn sich der AUSSCHNITT
+  // ändert (Einträge oder Platzhalter), nicht schon, wenn sich die Sicht bewegt.
   useEffect(() => {
     if (!aktiv) return;
     let bild = 0;
@@ -155,11 +196,17 @@ export function useFensterAusschnitt({
       if (bild) return;
       bild = requestAnimationFrame(() => {
         bild = 0;
-        setAktiverAnker(null);
-        setSicht(leseSicht());
+        sicht.current = leseSicht();
+        const g = gezeigt.current;
+        if (g?.anker != null) setAktiverAnker(null);
+        else if (g == null || vergleiche(g, hoehen.current, sicht.current) !== 'gleich') {
+          imHintergrund();
+        }
       });
     };
-    setSicht(leseSicht());
+    sicht.current = leseSicht();
+    ausstehend.current = false;
+    setVersion((v) => v + 1);
     window.addEventListener('scroll', lauf, { passive: true });
     window.addEventListener('resize', lauf);
     return () => {
@@ -167,11 +214,18 @@ export function useFensterAusschnitt({
       window.removeEventListener('resize', lauf);
       if (bild) cancelAnimationFrame(bild);
     };
-  }, [aktiv, leseSicht]);
+  }, [aktiv, leseSicht, imHintergrund]);
 
-  // Messen nach jedem Render: Abstand von Eintrag zu Eintrag, der letzte bis zum Messende. Ohne
-  // Abhängigkeiten, weil jeder Render Höhen ändern kann (Aufklappen, geänderter Inhalt); die Schleife
-  // endet, weil nur eine Änderung über 1 px neu rendert.
+  /*
+   * Messen nach jedem Render: Abstand von Eintrag zu Eintrag, der letzte bis zum Messende. Ohne
+   * Abhängigkeiten, weil jeder Render Höhen ändern kann (Aufklappen, geänderter Inhalt); die
+   * Schleife endet, weil nur eine Änderung über 1 px neu rendert.
+   *
+   * Sofort (vor dem nächsten Bild) nur, wenn sich Einträge oder der obere Platzhalter verschieben:
+   * das sähe man. Weicht nur der untere Platzhalter ab (eine neue Zeile ist anders hoch als
+   * geschätzt), liegt alles darunter außer Sicht; das trägt die Transition nach (LLH-2703). Sonst
+   * folgte jedem neuen Ausschnitt ein zweiter, blockierender Render der ganzen Tabelle.
+   */
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- misst bewusst nach jedem Render
   useLayoutEffect(() => {
     if (!aktiv || !wurzel.current) return;
@@ -194,7 +248,12 @@ export function useFensterAusschnitt({
         geaendert = true;
       }
     });
-    if (geaendert) setMessung((v) => v + 1);
+    if (!geaendert) return;
+    const g = gezeigt.current;
+    // Gegen die Sicht des Renders: ist seither gerollt worden, plant das der Commit oben nach.
+    const ergebnis = g == null ? 'anders' : vergleiche(g, hoehen.current, g.sicht);
+    if (ergebnis === 'anders') setVersion((v) => v + 1);
+    else if (ergebnis === 'unten') imHintergrund();
   });
 
   // Der Deeplink steht jetzt im DOM: ins Bild damit (jsdom kennt `scrollIntoView` nicht).
@@ -207,6 +266,42 @@ export function useFensterAusschnitt({
   }, [aktiv, aktiverAnker, wurzel]);
 
   return ausschnitt;
+}
+
+interface Gezeigt {
+  ausschnitt: Ausschnitt;
+  /** Die Sicht, mit der der Ausschnitt gerechnet wurde. */
+  sicht: { von: number; bis: number };
+  schluessel: readonly Key[];
+  schaetzung: number;
+  anker: Key | null;
+  ueberhang: number;
+}
+
+/**
+ * Wie sich der Ausschnitt zu den jetzigen Höhen und der jetzigen Sicht vom gezeigten unterschiede:
+ * `anders` mit anderen Einträgen oder einem oberen Platzhalter, der um mehr als 1 px abweicht (wie
+ * die Messung), `unten` nur im unteren Platzhalter, sonst `gleich`.
+ */
+function vergleiche(
+  g: Gezeigt,
+  hoehen: ReadonlyMap<Key, number>,
+  sicht: { von: number; bis: number },
+): 'gleich' | 'unten' | 'anders' {
+  const ankerIndex = g.anker == null ? -1 : g.schluessel.indexOf(g.anker);
+  const neu = berechneAusschnitt({
+    hoehen: g.schluessel.map((k) => hoehen.get(k)),
+    schaetzung: mittel(hoehen) ?? g.schaetzung,
+    sichtVon: sicht.von,
+    sichtBis: sicht.bis,
+    ueberhang: g.ueberhang,
+    anker: ankerIndex >= 0 ? ankerIndex : null,
+  });
+  const alt = g.ausschnitt;
+  if (neu.von !== alt.von || neu.bis !== alt.bis || Math.abs(neu.oben - alt.oben) > 1) {
+    return 'anders';
+  }
+  return Math.abs(neu.unten - alt.unten) > 1 ? 'unten' : 'gleich';
 }
 
 function fensterHoehe(): number {

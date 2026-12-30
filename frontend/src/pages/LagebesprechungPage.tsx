@@ -2,7 +2,7 @@ import { App, Breadcrumb, Button, Flex } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { abrufZustand, type AbrufZustand } from '../api/abrufZustand';
+import { abrufZustand, isNichtGeladen, type AbrufZustand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { fetchLagebesprechungStand } from '../api/lagebesprechung';
 import type { EinsatzAnzeige, LagebesprechungStand } from '../api/types';
@@ -111,7 +111,7 @@ export default function LagebesprechungPage() {
   ]);
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="lagebesprechung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -168,7 +168,7 @@ export default function LagebesprechungPage() {
         <TerminPaneel
           einsatzId={einsatzId}
           stand={standQuery.data}
-          zustand={standQuery.isLoading ? 'laden' : standQuery.isError ? 'fehler' : 'daten'}
+          zustand={standQuery.isLoading ? 'laden' : isNichtGeladen(standQuery) ? 'fehler' : 'daten'}
           darfSchreiben={darfSchreiben}
         />
       )}

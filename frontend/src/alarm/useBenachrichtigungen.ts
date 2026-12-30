@@ -7,10 +7,12 @@ import {
 } from '../api/benachrichtigungen';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
+import { replaceDaten } from '../api/replaceDaten';
 import type {
   BenachrichtigungAnzeige,
   BenachrichtigungEreignis,
   BenachrichtigungVerlauf,
+  OpenAlarms,
 } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { AnzeigeKonventionen } from '../anzeige/format';
@@ -24,6 +26,7 @@ import {
   NACHREICHEN_WINDOW_EVENT,
 } from '../live/benachrichtigungListener';
 import { spieleAlarmTon } from './alarmTon';
+import { useMeldeImArbeitsplatz, useQuittungenImArbeitsplatz } from './arbeitsplatzAlarm';
 import {
   BENACHRICHTIGUNG_ARTEN,
   ersatzPfad,
@@ -33,13 +36,26 @@ import {
   zielVon,
 } from './benachrichtigungKatalog';
 import {
+  blendeAus,
   gezeigt,
   inArbeit,
   istAusgeblendet,
+  kannWiederRufen,
+  merkeRuf,
+  merkeServerQuittiert,
   quittiert,
+  ruftNachAusblenden,
   vergissAusgeblendet,
+  vergissQuittiert,
 } from './benachrichtigungGedaechtnis';
-import { ladeHinweisInhalt, titelMit, type HinweisInhalt } from './hinweisInhalt';
+import {
+  holeHinweisInhalt,
+  ladeHinweisInhalt,
+  titelMit,
+  type HinweisInhalt,
+} from './hinweisInhalt';
+import { gemerkterInhalt, spaeterInhalt } from './hinweisInhaltSpeicher';
+import { markAlarmeGesehen } from './offeneAlarme';
 import type { AlarmToastEintrag, AlarmToasts } from './useAlarmToasts';
 import { markVerlaufQuittiert } from './useBenachrichtigungVerlauf';
 import {
@@ -55,7 +71,7 @@ import { aktuelleSpeicherKennung } from '../auth/identitaet';
 export interface QuittierOrt {
   benutzerId: number;
   einsatzId: number;
-  /** Trägt den Verlauf; ohne ihn (Zentrale ohne Query-Provider) zählt erst der nächste Abruf. */
+  /** Trägt Verlauf und offene Alarme; ohne ihn (Zentrale ohne Query-Provider) zählt erst der nächste Abruf. */
   qc?: QueryClient;
 }
 
@@ -74,20 +90,50 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
   vergissAusgeblendet(id);
   void schliessePushMeldungen(id);
   if (!ort) {
-    quittiereBenachrichtigung(id).catch(() => quittiert.delete(id));
+    quittiereBenachrichtigung(id).then(
+      () => bestaetigeQuittung(id),
+      () => quittiert.delete(id),
+    );
     return;
   }
-  saveBenachrichtigungQuittiertOfflineCapable(ort.benutzerId, ort.einsatzId, id).then(
-    (zustand) => {
+  const reloadAlarme = markAlarmGesehen(ort, id);
+  saveBenachrichtigungQuittiertOfflineCapable(ort.benutzerId, ort.einsatzId, id)
+    .then((zustand) => {
       // Gesendet: das Quittier-Ereignis des Servers gleicht den Verlauf ab (useVerlaufAbgleich).
-      if (zustand !== 'vorgemerkt') return;
-      ort.qc?.setQueryData<BenachrichtigungVerlauf>(
+      if (zustand !== 'vorgemerkt') {
+        bestaetigeQuittung(id);
+        return;
+      }
+      if (!ort.qc) return;
+      replaceDaten<BenachrichtigungVerlauf>(
+        ort.qc,
         einsatzKeys.benachrichtigungVerlauf(ort.einsatzId),
-        (alt) => (alt ? markVerlaufQuittiert(alt, new Set([id])) : alt),
+        (alt) => markVerlaufQuittiert(alt, new Set([id])),
       );
-    },
-    () => quittiert.delete(id),
-  );
+    })
+    .catch(() => quittiert.delete(id))
+    .finally(reloadAlarme);
+}
+
+/**
+ * Der Alarm gilt sofort als gesehen, der Stand der Liste wird davon nicht jünger. Ein Abruf, der schon
+ * läuft, brächte ihn ungesehen zurück und wird deshalb abgebrochen, auch wenn die Liste den Alarm
+ * noch gar nicht kennt; was danach gilt, holt der Rückruf, auch nach einer Ablehnung: Dann steht der
+ * Alarm wieder ungesehen da.
+ */
+function markAlarmGesehen({ qc, einsatzId }: QuittierOrt, id: number): () => void {
+  const queryKey = einsatzKeys.alarme(einsatzId);
+  const alt = qc?.getQueryData<OpenAlarms>(queryKey);
+  const neu = alt && markAlarmeGesehen(alt, new Set([id]));
+  if (!qc || (neu === alt && qc.isFetching({ queryKey }) === 0)) return () => {};
+  void qc.cancelQueries({ queryKey });
+  replaceDaten<OpenAlarms>(qc, queryKey, (daten) => markAlarmeGesehen(daten, new Set([id])));
+  return () => void qc.invalidateQueries({ queryKey });
+}
+
+/** Kommt die Antwort erst, nachdem der Alarm wieder gerufen hat, gilt sie der alten Quittung. */
+function bestaetigeQuittung(id: number): void {
+  if (quittiert.has(id)) merkeServerQuittiert(id);
 }
 
 /**
@@ -98,13 +144,17 @@ export function useQuittiereNachNutzer(einsatzId: number | null): (id: number) =
   // Optional wie in `AnhangVorschau`: die Zentrale steht auch ohne Query-Provider (Tests).
   const qc = useContext(QueryClientContext);
   const benutzerId = useAuthOptional()?.benutzer?.id;
+  const melde = useMeldeImArbeitsplatz();
   return useCallback(
-    (id: number) =>
+    (id: number) => {
+      // Die anderen Fenster des Arbeitsplatzes sofort, nicht erst über den Server (LLH-2728).
+      if (!quittiert.has(id)) melde.gesehen(einsatzId, [id]);
       quittiereNachNutzer(
         id,
         einsatzId != null && benutzerId != null ? { benutzerId, einsatzId, qc } : undefined,
-      ),
-    [einsatzId, benutzerId, qc],
+      );
+    },
+    [einsatzId, benutzerId, qc, melde],
   );
 }
 
@@ -122,6 +172,12 @@ async function merkeVorgemerkteQuittierungen(benutzerId: number | undefined): Pr
     if (aktion.art === 'benachrichtigung_quittiert')
       quittiert.add(aktion.daten.benachrichtigung_id);
   }
+}
+
+/** Der ausgeblendete Alarm hat wieder gerufen: er zählt als neu, mit Ton. */
+function zeigeNachAusblenden(id: number): void {
+  vergissAusgeblendet(id);
+  gezeigt.delete(id);
 }
 
 type Bezug = Pick<BenachrichtigungEreignis, 'art' | 'einsatz_id'>;
@@ -185,6 +241,7 @@ function eintragVon(
     beschreibung,
     beschreibungVoll: anfang ? (opts.inhalt?.wortlaut ?? undefined) : undefined,
     pfad: a.pfad,
+    seit: a.erstellt_at,
     name: BENACHRICHTIGUNG_ARTEN[a.art]?.name ?? a.titel,
     stufe: a.stufe,
     benachrichtigungId: a.id,
@@ -239,7 +296,10 @@ function eingangVon(
  * Benachrichtigungen in einer Zentrale (design.md D5). Hört auf das Live-Ereignis (über
  * `live/benachrichtigungListener.ts`), holt den Text (`GET /api/notifications/{id}`), zeigt
  * den Eintrag in der Alarmzone (LLH-1735) und spielt den Ton der Stufe; das Quittier-Ereignis nimmt ihn
- * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still.
+ * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still. Ein quittierter Alarm, den
+ * der Server wieder offen meldet, ruft wieder (LLH-2662, `crates/lifeline-einsatz/src/uebernahme/ablauf.rs`), live wie beim
+ * Nachreichen; ebenso ein mit ✕ ausgeblendeter, der danach noch einmal gerufen hat. Ist er für alle
+ * erledigt (`erledigt_at`), ruft er nicht mehr.
  *
  * Nachreichen beim Mount (Öffnen eines Einsatzes, Org-Layout) und auf Bitte des Stroms (`lagged`,
  * Neuaufbau): die offene Liste, älteste zuerst, damit die jüngste einzeln stehen bleibt; mit
@@ -265,6 +325,8 @@ export function useBenachrichtigungen(
   // Für Inhalte aus dem Cache (LLH-1737, LLH-1909); optional wie in den Tests.
   const qcRef = useRef<QueryClient | undefined>(undefined);
   qcRef.current = useContext(QueryClientContext);
+  // Gesehen und Gelesen in einem anderen Fenster desselben Arbeitsplatzes (LLH-2728).
+  useQuittungenImArbeitsplatz(einsatzId, toasts, eingang);
 
   useEffect(() => {
     let aktiv = true;
@@ -274,13 +336,22 @@ export function useBenachrichtigungen(
       return zeitKurz(a.erstellt_at, konvRef.current) || null;
     };
 
-    // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist.
-    const unbekannt = (id: number) =>
-      !quittiert.has(id) &&
-      !istAusgeblendet(id) &&
-      !inArbeit.has(id) &&
-      !toasts.zeigt(id) &&
-      !eingang?.zeigt(id);
+    // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist oder ruft.
+    const frei = (id: number) =>
+      !istAusgeblendet(id) && !inArbeit.has(id) && !toasts.zeigt(id) && !eingang?.zeigt(id);
+    const unbekannt = (id: number) => !quittiert.has(id) && frei(id);
+
+    // Kam der Inhalt nicht in der Frist, steht der Eintrag mit dem Text des Servers. Bringt der
+    // Abruf, der noch läuft, ihn später, zeichnet er nach (LLH-2686); ein neuer Abruf entsteht nicht.
+    const nachzeichnen = (a: BenachrichtigungAnzeige, uhrzeit: string | null) => {
+      void spaeterInhalt(a.id).then((inhalt) => {
+        if (!inhalt || !aktiv) return;
+        const konv = konvRef.current;
+        if (eingang && istEingang(a))
+          eingang.aktualisiere(eingangVon(a, { uhrzeit, inhalt, konv }));
+        else toasts.aktualisiere(eintragVon(a, { uhrzeit, desktop: false, inhalt, konv }));
+      });
+    };
 
     const beiEreignis = async (ev: Event) => {
       const e = (ev as CustomEvent<BenachrichtigungEreignis>).detail;
@@ -292,7 +363,7 @@ export function useBenachrichtigungen(
       if (e.stufe === 'still') return;
       const id = e.benachrichtigung_id;
       if (e.quittiert) {
-        quittiert.add(id);
+        merkeServerQuittiert(id);
         vergissAusgeblendet(id);
         toasts.entferneBenachrichtigung(id);
         eingang?.entferneBenachrichtigung(id);
@@ -300,12 +371,20 @@ export function useBenachrichtigungen(
         if (e.gelesen_bis != null) eingang?.entferneBis(e.gelesen_bis);
         return;
       }
+      // Ruft vielleicht wieder; ein nachgespieltes altes Ereignis sieht genauso aus. Der Text vom
+      // Server entscheidet es, und eine Quittung bis dahin merkt sich das Gedächtnis neu.
+      const warAusgeblendet = e.stufe === 'alarm' && ruftNachAusblenden(id, e.gerufen_at);
+      merkeRuf(id, e.gerufen_at);
+      if (warAusgeblendet) zeigeNachAusblenden(id);
+      const wieder = e.stufe === 'alarm' && kannWiederRufen(id) && frei(id);
+      if (wieder) vergissQuittiert(id);
       if (!unbekannt(id)) return;
       inArbeit.add(id);
       // Text und Inhalt (`hinweisInhalt.ts`) kommen parallel, der Inhalt mit eigener Frist; er
       // wirft nie. Quittung und Erwähnung brauchen den Sprungpfad aus dem Text.
       const anzeigeZusage = ladeBenachrichtigung(id);
       const inhaltZusage = ladeHinweisInhalt(e, {
+        id,
         pfad: anzeigeZusage.then(
           (a) => a.pfad,
           () => null,
@@ -325,6 +404,13 @@ export function useBenachrichtigungen(
       } finally {
         inArbeit.delete(id);
       }
+      merkeRuf(id, anzeige.gerufen_at);
+      // Erledigt, während das Ereignis unterwegs war: es bleibt, wie es vorher war.
+      if (wieder && (anzeige.quittiert_at || anzeige.erledigt_at)) merkeServerQuittiert(id);
+      if (warAusgeblendet && anzeige.erledigt_at) {
+        blendeAus(id);
+        return;
+      }
       if (!aktiv || quittiert.has(id) || anzeige.quittiert_at) return;
       if (eingang && istEingang(anzeige)) {
         if (
@@ -334,6 +420,7 @@ export function useBenachrichtigungen(
           }) === 'neu'
         ) {
           gezeigt.add(id);
+          if (!inhalt) nachzeichnen(anzeige, null);
         }
         return;
       }
@@ -342,7 +429,13 @@ export function useBenachrichtigungen(
       );
       if (ergebnis === 'inaktiv') return;
       gezeigt.add(id);
-      if (ergebnis === 'neu') spieleAlarmTon(e.stufe === 'alarm' ? 'alarm' : 'dezent');
+      if (ergebnis === 'neu' && !inhalt) nachzeichnen(anzeige, null);
+      // Je Ruf einmal im Arbeitsplatz (LLH-2728): ein wieder gerufener Alarm klingt wieder.
+      if (ergebnis === 'neu')
+        spieleAlarmTon(
+          e.stufe === 'alarm' ? 'alarm' : 'dezent',
+          `b-${id}-${anzeige.gerufen_at ?? e.gerufen_at ?? ''}`,
+        );
     };
 
     // Ein Abruf zur Zeit; eine Bitte währenddessen holt danach noch einmal.
@@ -358,6 +451,8 @@ export function useBenachrichtigungen(
         do {
           nochmal = false;
           let liste: BenachrichtigungAnzeige[];
+          // Nur was schon vor dem Abruf quittiert war und trotzdem offen kommt, ruft wieder.
+          const kannWieder = new Set([...quittiert].filter(kannWiederRufen));
           try {
             liste = await ladeOffeneBenachrichtigungen();
           } catch {
@@ -365,18 +460,33 @@ export function useBenachrichtigungen(
           }
           await merkeVorgemerkteQuittierungen(benutzerIdRef.current);
           if (!aktiv) return;
+          for (const a of liste) {
+            if (a.stufe === 'alarm' && !a.quittiert_at && !a.erledigt_at) {
+              if (kannWieder.has(a.id)) vergissQuittiert(a.id);
+              if (ruftNachAusblenden(a.id, a.gerufen_at)) zeigeNachAusblenden(a.id);
+            }
+            merkeRuf(a.id, a.gerufen_at);
+          }
           // Der Server liefert jüngste zuerst.
           const offen = [...liste]
             .reverse()
             .filter((a) => !a.quittiert_at && passt(a, einsatzId) && unbekannt(a.id));
+          // Steht einer schon ohne Inhalt (Frist abgelaufen, Netz weg), holt das Nachreichen ihn
+          // jetzt, nach der Rückkehr des Stroms (LLH-2686). Nur was noch nie eine Antwort bekam.
+          for (const a of liste) {
+            if (a.quittiert_at || !passt(a, einsatzId) || unbekannt(a.id)) continue;
+            if (gemerkterInhalt(a.id) !== undefined) continue;
+            void holeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc: qcRef.current });
+            nachzeichnen(a, uhrzeitVon(a));
+          }
           // Die Inhalte zusammen holen, je mit Frist: ein Abruf je offenem Hinweis. Listen
           // (Erinnerungen, Nachforderungen, Zonen) teilen sich über den Cache einen Abruf.
           const inhalte = await Promise.all(
-            offen.map((a) => ladeHinweisInhalt(a, { pfad: a.pfad, qc: qcRef.current })),
+            offen.map((a) => ladeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc: qcRef.current })),
           );
           if (!aktiv) return;
-          let ton = false;
-          let eingangNeu = false;
+          const ton: number[] = [];
+          const eingangNeu: number[] = [];
           for (const [i, a] of offen.entries()) {
             // Während der Inhalte kann sie live gekommen oder quittiert worden sein.
             if (!unbekannt(a.id)) continue;
@@ -388,8 +498,9 @@ export function useBenachrichtigungen(
                 konv: konvRef.current,
               });
               if (eingang.melde(e, { ton: false, desktop: false }) !== 'neu') continue;
-              if (!wiederholt) eingangNeu = true;
+              if (!wiederholt) eingangNeu.push(a.id);
               gezeigt.add(a.id);
+              if (!inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
               continue;
             }
             const ergebnis = toasts.melde(
@@ -402,14 +513,17 @@ export function useBenachrichtigungen(
             );
             if (ergebnis === 'inaktiv') return;
             gezeigt.add(a.id);
-            if (ergebnis === 'neu' && !wiederholt) ton = true;
+            if (ergebnis === 'neu' && !inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
+            if (ergebnis === 'neu' && !wiederholt) ton.push(a.id);
           }
           // Für alles zusammen höchstens EIN dezenter Ton; der Eingang zählt ihn in seine Drossel.
-          if (ton) {
-            spieleAlarmTon('dezent');
+          // Schlüssel aus den Kennungen: Fenster, die zugleich nachreichen (Einsatz folgt,
+          // Neuaufbau), tönen einmal im Arbeitsplatz (LLH-2728).
+          if (ton.length > 0) {
+            spieleAlarmTon('dezent', `n-${ton.join('.')}`);
             merkeEingangTon();
-          } else if (eingangNeu) {
-            eingangTon();
+          } else if (eingangNeu.length > 0) {
+            eingangTon(`n-${eingangNeu.join('.')}`);
           }
         } while (nochmal && aktiv);
       } finally {

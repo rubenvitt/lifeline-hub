@@ -1,6 +1,6 @@
 import { createRoutesFromElements, Navigate, Outlet, Route } from 'react-router';
 import { Fragment, lazy, Suspense } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import RequireAuth from './routes/RequireAuth';
 import { useSitzungsWache } from './auth/useSitzungsWache';
 import BenutzerKonfliktDialog from './auth/BenutzerKonfliktDialog';
@@ -57,6 +57,7 @@ import FahrzeugDetailPage from './stammdaten/FahrzeugDetailPage';
 import AnbindungAnsicht from './pages/einstellungen/AnbindungAnsicht';
 import AdapterAnsicht from './pages/einstellungen/AdapterAnsicht';
 import EinheitVorlageDetailPage from './stammdaten/EinheitVorlageDetailPage';
+import DrehbuchEditorPage from './stammdaten/DrehbuchEditorPage';
 import PersonalDetailPage from './stammdaten/PersonalDetailPage';
 import ProfilPage from './pages/ProfilPage';
 // Nicht lazy: als eigener Chunk kippt er die Chunk-Aufteilung, und der Haupt-Chunk sprengt das
@@ -98,6 +99,7 @@ import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
+import KraefteWeiche from './pages/KraefteWeiche';
 import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -153,7 +155,7 @@ import {
   defaultAdminPfad,
   ersteSektionPfad,
 } from './admin/adminNav';
-import EinsatzLayout from './einsatz/EinsatzLayout';
+import EinsatzRahmenWahl from './einsatz/EinsatzRahmenWahl';
 import DefaultModulRedirect from './einsatz/DefaultModulRedirect';
 import SeiteNichtGefunden from './einsatz/SeiteNichtGefunden';
 import ModulRedirect from './einsatz/ModulRedirect';
@@ -177,6 +179,10 @@ import LiveStatusBanner from './live/LiveStatusBanner';
 import { useOrgLiveStream } from './live/useOrgLiveStream';
 import { abgleichFuer, useOfflineSync } from './offline/useOfflineSync';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { ArbeitsplatzProvider } from './arbeitsplatz/ArbeitsplatzProvider';
+import { useEinsatzFolgt } from './arbeitsplatz/useEinsatzFolgt';
+import { useFensterAuftraege } from './arbeitsplatz/fensterZiele';
+import { useTonImArbeitsplatz } from './alarm/arbeitsplatzAlarm';
 import { CommandPaletteProvider } from './command-palette/CommandPaletteProvider';
 import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
 import { RundgangProvider } from './hilfe/rundgang/RundgangProvider';
@@ -188,7 +194,14 @@ const GeraetAbschnittKarte = lazy(() => import('./geraet/GeraetAbschnittKarte'))
 const HilfePage = lazy(() => import('./hilfe/HilfePage'));
 const LagebildExternPage = lazy(() => import('./extern/LagebildExternPage'));
 const DokumentEingangPage = lazy(() => import('./extern/DokumentEingangPage'));
+// Wand (LLH-2730): ein eigenes Fenster, nicht im Startbündel.
+const WandPage = lazy(() => import('./arbeitsplatz/WandPage'));
 const NeuigkeitenPage = lazy(() => import('./neuigkeiten/NeuigkeitenPage'));
+// Regie der Übung (LLH-2717): nur in Übungen gebraucht, deshalb nachgeladen.
+const RegiePage = lazy(() => import('./pages/einsatzdaten/regie/RegiePage'));
+const RegieplanDruckPage = lazy(() => import('./pages/einsatzdaten/regie/RegieplanDruckPage'));
+const AuswertungPage = lazy(() => import('./pages/einsatzdaten/regie/AuswertungPage'));
+const AuswertungDruckPage = lazy(() => import('./pages/einsatzdaten/regie/AuswertungDruckPage'));
 // Karte ohne Einsatz (LLH-2574): MapLibre in eigenem Chunk wie `LagekartePage`.
 const KartePage = lazy(() => import('./karte/KartePage'));
 // Vorplanung ohne Einsatz (LLH-1586): eigener Chunk, nur Planer kommen hierher.
@@ -251,7 +264,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
     </Suspense>
   ),
   // Tafel (nachgeladen, mit Gerippe) oder Ansicht „Personen“ (LLH-2543): `KraefteSeite` wählt.
-  kraefteuebersicht: <KraefteSeite />,
+  // Im neuen Rahmen die Tafel der „Lebenslinie“, auch unter der Adresse einer Einheit.
+  kraefteuebersicht: <KraefteWeiche alt={<KraefteSeite />} />,
   gefahrenzonen: <GefahrenPage />,
 };
 
@@ -312,23 +326,38 @@ function BetriebsLayout() {
 function App() {
   return (
     <AuthProvider>
-      {/* Über der Palette, damit sie „Hilfe zu dieser Seite“ anbietet (LLH-1824). */}
-      <HilfeSeitenleisteProvider>
-        {/* Über der Palette, damit sie „Rundgang“ anbietet (LLH-1990). */}
-        <RundgangProvider>
-          <CommandPaletteProvider>
-            <SitzungsLayout />
-          </CommandPaletteProvider>
-        </RundgangProvider>
-      </HilfeSeitenleisteProvider>
+      {/* Über der Palette, damit ihr Strg/⌘+↵ das andere Fenster kennt (LLH-2729). */}
+      <Arbeitsplatz>
+        {/* Über der Palette, damit sie „Hilfe zu dieser Seite“ anbietet (LLH-1824). */}
+        <HilfeSeitenleisteProvider>
+          {/* Über der Palette, damit sie „Rundgang“ anbietet (LLH-1990). */}
+          <RundgangProvider>
+            <CommandPaletteProvider>
+              <SitzungsLayout />
+            </CommandPaletteProvider>
+          </RundgangProvider>
+        </HilfeSeitenleisteProvider>
+      </Arbeitsplatz>
     </AuthProvider>
   );
+}
+
+/**
+ * Arbeitsplatz (LLH-2727): Fenster derselben persönlichen Anmeldung kennen sich. Ein gekoppeltes
+ * Gerät und ein Tab im Benutzerkonflikt bleiben ein Fenster für sich.
+ */
+function Arbeitsplatz({ children }: { children: ReactNode }) {
+  const { benutzer, geraet, konflikt } = useAuth();
+  const benutzerId = benutzer && !geraet && !konflikt ? benutzer.id : null;
+  return <ArbeitsplatzProvider benutzerId={benutzerId}>{children}</ArbeitsplatzProvider>;
 }
 
 function SitzungsLayout() {
   useSitzungsWache();
   return (
     <>
+      <EinsatzFolgt />
+      <FensterAuftraege />
       <Outlet />
       {/* Benutzerwechsel in einem anderen Tab (LFH-387) — neben der Wache, über jeder Route. */}
       <BenutzerKonfliktDialog />
@@ -338,6 +367,20 @@ function SitzungsLayout() {
       <SitzungErneuernDialog />
     </>
   );
+}
+
+/** Der Einsatz folgt dem anderen Fenster (LLH-2727), ein Ton je Arbeitsplatz (LLH-2728); ein
+ *  Bauteil für sich, damit beides nicht den ganzen Rahmen neu zeichnet. */
+function EinsatzFolgt() {
+  useEinsatzFolgt();
+  useTonImArbeitsplatz();
+  return null;
+}
+
+/** Zeigen und Öffnen im anderen Fenster (LLH-2729); wie `EinsatzFolgt` ein Bauteil für sich. */
+function FensterAuftraege() {
+  useFensterAuftraege();
+  return null;
 }
 
 /** Eine Routenquelle für Browser und Integrationstests; keine nachgelagerten Routes. */
@@ -383,6 +426,16 @@ export const appRouten = createRoutesFromElements(
       }
     />
     <Route element={<RequireAuth />}>
+      {/* Wand (LLH-2730): Fläche des Lagemonitors ohne Rahmen und ohne Betriebszeile, für den
+          Fernseher am Arbeitsplatz; nur für Personen, ein Gerät leitet `RequireAuth` um. */}
+      <Route
+        path="/einsaetze/:id/wand"
+        element={
+          <Suspense fallback={null}>
+            <WandPage />
+          </Suspense>
+        }
+      />
       {/* Hülle eines gekoppelten Geräts; die Ansichten hängen darunter (LFH-892, design.md D9). */}
       <Route path={GERAET_START_PFAD} element={<GeraeteLayout />}>
         {/* Fehlergrenze je Rahmen (LLH-1822, D1): pfadlos, damit die Hülle stehen bleibt. */}
@@ -557,6 +610,7 @@ export const appRouten = createRoutesFromElements(
                   path="stammdaten/einheiten/:vorlageId"
                   element={<EinheitVorlageDetailPage />}
                 />
+                <Route path="stammdaten/drehbuecher/:drehbuchId" element={<DrehbuchEditorPage />} />
                 {/* Ansicht einer Anbindung (LLH-1652); die Seite schützt die Schreibwege selbst. */}
                 <Route path="einstellungen/anbindungen/:zugangId" element={<AnbindungAnsicht />} />
                 {/* Ansicht eines Adapters (LLH-2018); die Seite schützt die Schreibwege selbst. */}
@@ -569,7 +623,7 @@ export const appRouten = createRoutesFromElements(
           </Route>
         </Route>
         {/* Ebene 2 — Einsatz-Workspace */}
-        <Route path="/einsaetze/:id" element={<EinsatzLayout />}>
+        <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />}>
           {/* Fehlergrenze je Rahmen (LLH-1822, D1): pfadlos, damit Kopf, Rail und Modulleiste
               stehen bleiben; ein `errorElement` am Layout selbst ersetzte den Rahmen. */}
           <Route errorElement={<Fehlergrenze rahmen="einsatz" />}>
@@ -615,7 +669,10 @@ export const appRouten = createRoutesFromElements(
                 </DruckVorschau>
               }
             />
-            <Route path="einheiten/:einheitId" element={<EinheitDetailPage />} />
+            <Route
+              path="einheiten/:einheitId"
+              element={<KraefteWeiche alt={<EinheitDetailPage />} />}
+            />
             {/* Einheit aus Vorlage bilden (LLH-1049): Ziel des Dialogs „Einheit bilden“. */}
             <Route path="einheiten/aus-vorlage/:vorlageId" element={<EinheitAusVorlagePage />} />
             {/* Personenansicht einer Einsatzkraft (LLH-1060); `?personal=` bleibt Zeilenmarke der Liste. */}
@@ -688,6 +745,27 @@ export const appRouten = createRoutesFromElements(
               element={
                 <DruckVorschau>
                   <EinsatzakteDruckPage />
+                </DruckVorschau>
+              }
+            />
+            {/* Regie der Übung (LLH-2717): Unterroute der Einsatzdaten; die Rechte prüft der
+              Server je Route, die Seite zeigt ohne „Übung leiten“ nur Zustand und Uhr. */}
+            <Route path="einsatzdaten/regie" element={<RegiePage />} />
+            <Route
+              path="einsatzdaten/regie/druck"
+              element={
+                <DruckVorschau>
+                  <RegieplanDruckPage />
+                </DruckVorschau>
+              }
+            />
+            {/* Auswertung der Übung (LLH-2724): lesbar auch nach dem Ende und dem Abschluss. */}
+            <Route path="einsatzdaten/regie/auswertung" element={<AuswertungPage />} />
+            <Route
+              path="einsatzdaten/regie/auswertung/druck"
+              element={
+                <DruckVorschau>
+                  <AuswertungDruckPage />
                 </DruckVorschau>
               }
             />

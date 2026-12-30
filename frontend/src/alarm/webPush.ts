@@ -67,6 +67,8 @@ export type PushStand = {
   /** Erklärung, warum es keinen Schalter gibt (iOS-Push: das Relais hat den Server gesperrt,
    *  oder bei `ueber_hub` der Weg über die App statt des Links zum Hub). */
   hinweis?: string;
+  /** Android (LLH-2633): die Akku-Optimierung darf die App beenden; der Schalter zeigt den Ausweg. */
+  akkuOptimiert?: boolean;
 };
 
 /** Wie lange auf den Service Worker gewartet wird; ohne Registrierung löst `ready` nie auf. */

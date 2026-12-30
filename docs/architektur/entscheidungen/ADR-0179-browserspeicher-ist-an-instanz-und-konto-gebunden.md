@@ -4,9 +4,9 @@ titel: Browserspeicher ist an Instanz und Konto gebunden, nicht an die wiederver
 status: akzeptiert
 datum: 2026-12-12
 gilt_fuer:
-  - src/instanz/identitaet.rs
+  - crates/lifeline-fuehrung/src/instanz/identitaet.rs
   - src/routes/auth.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - migrations/0458_benutzer_konto_kennung.sql
   - frontend/src/auth/identitaet.ts
   - frontend/src/auth/AuthContext.tsx
@@ -52,11 +52,11 @@ nur die Entscheidung:
 ## Prüfung
 
 ```sh
-verlange 'lifeline-speicher\\0' 'src/instanz/identitaet.rs'
-verlange 'pub fn speicher_kennung_konto' 'src/instanz/identitaet.rs'
+verlange 'lifeline-speicher\\0' 'crates/lifeline-fuehrung/src/instanz/identitaet.rs'
+verlange 'pub fn speicher_kennung_konto' 'crates/lifeline-fuehrung/src/instanz/identitaet.rs'
 verlange 'CREATE TRIGGER benutzer_konto_kennung_setzen' 'migrations/0458_benutzer_konto_kennung.sql'
 verlange 'pub speicher_kennung_instanz: String' 'src/routes/auth.rs'
-verlange 'benutzer: &crate::auth::Benutzer' 'src/routes/support.rs'
+verlange 'benutzer: &crate::auth::Benutzer' 'crates/lifeline-fachmodule/src/routen_support.rs'
 verlange 'export function wirksameKennung' 'frontend/src/auth/identitaet.ts'
 verlange 'export function vorDemKonto' 'frontend/src/auth/identitaet.ts'
 verlange "openDB<OfflineDB>\('lifeline-offline', 5" 'frontend/src/offline/queue.ts'

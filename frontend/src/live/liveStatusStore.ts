@@ -7,6 +7,8 @@
  * Gemeldet wird über das window-Ereignis aus `liveVerbindung.ts` (`oeffneLiveVerbindung`), für
  * den Einsatz- wie für den Org-Strom (LFH-734); der Store ist nur die Leseseite davor (Vertrag `useSyncExternalStore` wie `pwa/appAktualisierung`).
  */
+import { useSyncExternalStore } from 'react';
+import { useOnline } from '../offline/useOnline';
 import type { LiveVerbindungsStatus } from './liveVerbindung';
 
 let stand: LiveVerbindungsStatus = 'idle';
@@ -32,6 +34,17 @@ export function abonniereLiveStatus(aufAenderung: () => void): () => void {
 /** Der zuletzt gemeldete Zustand. Primitiv, also referenzstabil (Vertrag `getSnapshot`). */
 export function leseLiveStatus(): LiveVerbindungsStatus {
   return stand;
+}
+
+/**
+ * Ist die Live-Verbindung unterbrochen, so wie Kopfleiste und Betriebszeile es zeigen (OFFLINE,
+ * GETRENNT, VERBINDE)? Der erste Aufbau zählt wie ein Neuaufbau: unter der Schonfrist nicht
+ * (`idle`), danach schon, auch wenn der Strom weder öffnet noch scheitert (`liveVerbindung.ts`).
+ */
+export function useLiveUnterbrochen(): boolean {
+  const live = useSyncExternalStore(abonniereLiveStatus, leseLiveStatus, leseLiveStatus);
+  const online = useOnline();
+  return !online || live === 'lost' || live === 'connecting';
 }
 
 /** Nur für Tests — der Modulzustand überlebt sonst zwischen zwei `it`-Blöcken. */

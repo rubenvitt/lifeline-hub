@@ -190,4 +190,55 @@ describe('AlarmZeile (Spec lage-alarmzeile)', () => {
       expect(parseFloat(groesse)).toBeGreaterThanOrEqual(16);
     }
   });
+
+  describe('schmaler als der ganze Hinweis', () => {
+    /** 300 px, der ganze Hinweis 290, der kurze 100, jeder Eintrag 100, „+n“ 40. */
+    const measure = (eintrag = 100) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const t = this.textContent ?? '';
+        if (t.startsWith('Stand')) return t.includes(':') ? 290 : 100;
+        return t.startsWith('+') ? 40 : eintrag;
+      });
+    };
+    const hinweis = (c: HTMLElement) =>
+      zeile(c).querySelector<HTMLElement>('[data-lfh="alarm-hinweis"]')!;
+
+    it('das erste Rote bleibt stehen, der Hinweis wird kurz und zeigt auf Druck alles', async () => {
+      measure();
+      const { container } = renderMitProviders(
+        <AlarmZeile daten={daten(ACHT.slice(0, 3), 'unvollstaendig')} />,
+      );
+      expect(sichtbare(container).map((x) => x.textContent)).toEqual(['1 Sofortmeldung']);
+      expect(zeile(container).querySelector('[data-lfh="alarm-mehr"]')).toHaveTextContent('+2');
+      expect(hinweis(container)).toHaveTextContent(/^Stand unvollständig$/);
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'Stand unvollständig: Rückmeldungen nicht geladen',
+        }),
+      );
+      const liste = await screen.findByRole('list');
+      expect(within(liste).getAllByRole('listitem')).toHaveLength(4);
+      expect(liste).toHaveTextContent('Stand unvollständig: Rückmeldungen nicht geladen');
+    });
+
+    it('auch ein Eintrag, der allein zu breit ist, steht da', () => {
+      measure(400);
+      const { container } = renderMitProviders(<AlarmZeile daten={daten(ACHT.slice(0, 1))} />);
+      expect(sichtbare(container)).toHaveLength(1);
+      expect(zeile(container).querySelector('[data-lfh="alarm-mehr"]')).toBeNull();
+    });
+
+    it('am Lagemonitor ohne Bedienung', () => {
+      measure();
+      const { container } = renderMitProviders(
+        <AlarmZeile daten={daten(ACHT.slice(0, 1), 'unvollstaendig')} groesse="gross" />,
+      );
+      expect(sichtbare(container)).toHaveLength(1);
+      expect(hinweis(container)).toHaveTextContent(/^Stand unvollständig$/);
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+  });
 });

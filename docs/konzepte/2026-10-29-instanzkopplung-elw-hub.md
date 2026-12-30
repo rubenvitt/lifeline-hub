@@ -8,7 +8,7 @@ Stand: 29.10.2026 · Konzeptnotiz, kein Code · Zunder LLH-1287
 > Schreibvorgänge der abgelösten Instanz nach der Bruchstelle kommen **nicht von selbst** als
 > Anträge beim neuen Führer an. Die abgelöste Instanz nimmt sie aus dem Einsatz und hebt sie auf
 > (`einsatz_bruchstelle`); ein Mensch reicht sie einzeln nach (LLH-1646,
-> `src/instanz/spiegel/bruchstelle.rs`). Den Ist-Stand beschreiben
+> `crates/lifeline-fuehrung/src/instanz/spiegel/bruchstelle.rs`). Den Ist-Stand beschreiben
 > [Laufzeitsicht 6.6c](../architektur/06-laufzeitsicht.md) und das Anwenderkapitel
 > [Instanzkopplung](../anwender/kapitel/instanzkopplung.md), Abschnitt „Nicht übernommene
 > Änderungen nachreichen“.
@@ -24,10 +24,10 @@ sie für spätere Entwürfe tragen.
   `docs/architektur/11-risiken-und-technische-schulden.md`). Zwischen zwei Servern gibt es nichts.
 - Eine Instanz kennt schon mehrere Organisationen: `org_id` an Einsatz und Audit (LLH-1151,
   `src/AGENTS.md`), Mitgliedschaft mit Schreibrolle über Org-Grenzen.
-- Maschinen haben keine Anmeldung; die Gerätekopplung per Code (`src/auth/session.rs`,
+- Maschinen haben keine Anmeldung; die Gerätekopplung per Code (`crates/lifeline-einsatz/src/auth/session.rs`,
   `kopplung_id`) ist das nächste Muster. LLH-1148 (öffentliche API) ist offen.
 - Web Push (LLH-1223) hat jede Instanz für sich: VAPID-Schlüssel in der DB, Abos an der Sitzung,
-  Schalter `LIFELINE_WEB_PUSH`, Vorgabe aus (`src/web_push/mod.rs`).
+  Schalter `LIFELINE_WEB_PUSH`, Vorgabe aus (`crates/lifeline-einsatz/src/web_push/mod.rs`).
 - Sicherungen werden schon heute mit age an Empfänger verschlüsselt (`--backup-empfaenger`,
   `docs/betrieb/backup-restore.md`).
 - Die Native-Apps-Roadmap (`docs/superpowers/specs/2026-06-18-native-apps-roadmap-design.md`)
@@ -59,7 +59,9 @@ sie für spätere Entwürfe tragen.
     Ungekoppelte Instanzen bleiben, wie sie heute sind. Der Push-Teil ist am 12.11.2026 umgesetzt
     (LLH-1495,
     [ADR-0027](../architektur/entscheidungen/ADR-0027-hinweise-eines-gefuehrten-einsatzes-reisen-als-anlass-zum-hub.md));
-    der Alarm-Teil folgt mit der Alarmübernahme (LLH-1679 nach LLH-1192).
+    der Alarm-Teil am 24.12.2026 (LLH-1679,
+    [ADR-0202](../architektur/entscheidungen/ADR-0202-im-verbund-nimmt-nur-der-hub-alarme-an-der-elw-erfaehrt-nur-die-zahl.md)):
+    Der ELW erfährt nur die Zahl offener Vorschläge am Hub.
 
 ### Führung
 

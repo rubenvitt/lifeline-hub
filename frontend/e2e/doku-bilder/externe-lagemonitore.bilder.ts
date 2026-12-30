@@ -31,9 +31,9 @@ import {
  * Skizzen (Quelle `docs/anwender/skizzen/externe-lagemonitore/<name>.svg`, LLH-2388) — wer das
  * beschriebene Verhalten ändert, zieht Kapitel und Skizze nach:
  *   skizze-einsatz.png     Hintergrund „Ein Monitor, ein Einsatz“ (src/routes/einsatz_anbindungen.rs)
- *   skizze-inhalt.png      Hintergrund „Was der Monitor erhält“ (src/public_api/lage.rs)
+ *   skizze-inhalt.png      Hintergrund „Was der Monitor erhält“ (crates/lifeline-fachmodule/src/public_api/lage.rs)
  *   skizze-spiegel.png     Hintergrund „Einsatz, den eine andere Instanz führt“
- *                          (src/routes/einsatz_anbindungen.rs, src/public_api/lage.rs)
+ *                          (src/routes/einsatz_anbindungen.rs, crates/lifeline-fachmodule/src/public_api/lage.rs)
  *
  * Der Monitor ist eine Anbindung, die der Spec über die API anlegt und mit dem
  * TypeScript-Referenz-Client einlöst (wie `e2e/anbindungen.spec.ts`); ein signierter Abruf der
@@ -54,7 +54,7 @@ async function monitorAnbinden(page: Page, monitor: APIRequestContext) {
     gueltig_bis: null,
   });
   const schluessel = await generateKey();
-  const { derivation, request: einloesen } = await prepareRedeem(neu.code, schluessel.publicKey);
+  const { derivation, request: einloesen } = await prepareRedeem(neu.code, schluessel);
   const antwort = await monitor.post('/api/v1/access/redeem', { data: einloesen });
   expect(antwort.status(), 'Code eingelöst').toBe(200);
   const basis = test.info().project.use.baseURL!;

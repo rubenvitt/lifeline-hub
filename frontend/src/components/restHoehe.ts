@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { RAHMEN_UNTEN } from './rahmenUnten';
 
 /**
  * Mindesthöhe „bis zur Unterkante des Bildlaufs“ (LLH-1294): ein Element füllt mindestens den
@@ -18,7 +19,7 @@ import { useCallback } from 'react';
  *    Innenabstand zurück. Die Gerätenavigation steht außerhalb und zählt nie mit.
  *  - Rollt das Dokument, klebt der Fuß an der Fensterkante, die Seitenpolsterung
  *    (`--lfh-seiten-polsterung`, Inhalt von `EinsatzLayout`) liegt aber darüber. Das Element reicht
- *    deshalb über sie hinweg bis an die Kante (`100dvh` minus seine Lage im Dokument, negativer
+ *    deshalb über sie hinweg bis an die Kante (`100dvh` minus die Leiste des Rahmens unten und seine Lage im Dokument, negativer
  *    Außenabstand in Höhe der Polsterung; es muss das letzte im Inhalt sein), und
  *    {@link REST_UNTEN_VAR} gibt dem Fuß die Polsterung als Innenabstand zurück.
  *
@@ -51,7 +52,7 @@ export function scrollbereichVon(el: HTMLElement): HTMLElement | null {
 export const REST_UNTEN_VAR = '--lfh-rest-unten';
 
 /**
- * Das `bottom` eines Fußes, der unten klebt (siehe oben): im Dokument `0px`, im eigenen
+ * Das `bottom` eines Fußes, der unten klebt (siehe oben): im Dokument `--lfh-rahmen-unten`, im eigenen
  * Scrollbereich minus dessen untere Polsterung, damit er an der Kante steht und nicht darüber.
  * Gesetzt als `bottom: var(--lfh-rest-kante, 0px)`.
  */
@@ -83,10 +84,10 @@ export function restHoeheVon(el: HTMLElement): RestHoehe {
   if (bereich == null) {
     const imDokument = Math.round(oben + window.scrollY);
     return {
-      minHeight: `calc(100dvh - ${imDokument}px)`,
+      minHeight: `calc(100dvh - ${imDokument}px - ${RAHMEN_UNTEN})`,
       marginBottom: 'calc(-1 * var(--lfh-seiten-polsterung, 0px))',
       unten: 'var(--lfh-seiten-polsterung, 0px)',
-      kante: '0px',
+      kante: RAHMEN_UNTEN,
       oben: 'var(--lfh-rahmen-oben, 0px)',
     };
   }

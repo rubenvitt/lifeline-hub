@@ -26,6 +26,9 @@ import { waehle } from '../test/auswahlListe';
 import { AdresseSteht } from '../test/adresseSteht';
 import { rechteFuer } from '../test/rechte';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 /*
  * Die Uhr steht auf dem Einsatztag (nur `Date`): „Eingetroffen“ zeigt die letzten 12 h, die
  * Zeitpunkte der Fixtures liegen am 12.06.2026 vormittags (UTC).
@@ -1381,6 +1384,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
           menge: 2000,
           art: 'verbrauchsgut',
           nachforderung_id: 4,
+          client_id: kennung,
         },
       ]),
     );
@@ -2359,6 +2363,30 @@ describe('NachforderungenPage — Eintreffen in einem Schritt (LLH-2296)', () =>
     expect(within(dialog).queryByLabelText('Verbleib')).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
     await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
+  });
+
+  it('eine Art ohne Einheitstyp ist nicht vorgewählt; ohne Wahl nennt „Als“ den Grund (LLH-2707)', async () => {
+    listeNachforderungen.mockResolvedValue([
+      rtw({ status: 'unterwegs', art: 'Bootstrupp', zusage_rufnamen: [] }),
+    ]);
+    meldeEintreffen.mockResolvedValue(rtw({ status: 'eingetroffen', ist_offen: false }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    const als = await within(dialog).findByRole('radiogroup', { name: 'Als' });
+    for (const r of within(als).getAllByRole('radio')) expect(r).not.toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    expect(await within(dialog).findByText('Als noch nicht gewählt')).toBeInTheDocument();
+    expect(meldeEintreffen).not.toHaveBeenCalled();
+    await userEvent.click(within(als).getByRole('radio', { name: 'Material' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() =>
+      expect(meldeEintreffen).toHaveBeenCalledWith(
+        1,
+        4,
+        expect.objectContaining({ als: 'material' }),
+      ),
+    );
   });
 
   it('eine Ablehnung steht im Dialog, der offen bleibt', async () => {

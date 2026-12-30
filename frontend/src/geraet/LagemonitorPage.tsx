@@ -20,11 +20,10 @@ import { formatiereUhr } from '../anzeige/zeitDarstellung';
 import { useAuth } from '../auth/AuthContext';
 import { ladeEinsatz } from '../api/einsaetze';
 import { ladeLagemonitor } from '../api/lagemonitor';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen, isStandVeraltet } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   EinsatzAnzeige,
-  GeraetAnzeige,
   LagemonitorAnzeige,
   LagemonitorKachel,
   LagemonitorSanitaetsdienst,
@@ -34,12 +33,14 @@ import {
   EINSATZKOPF_REFETCH_MS,
   UNBEKANNT,
   UebungsMarke,
+  UebungsUhr,
   useRollen,
 } from '../components/instrument';
 import { abonniereLiveStatus, leseLiveStatus } from '../live/liveStatusStore';
 import { useHelligkeit, useThemeMode } from '../theme/ThemeModeProvider';
 import { DARSTELLUNG_OPTIONEN, HELLIGKEIT_OPTIONEN } from '../theme/darstellungOptionen';
 import { useGeraetAbmelden } from './useGeraetAbmelden';
+import { isUebung } from '../einsatz/einsatzart';
 import { schrift } from '../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild/grossMass';
 import { useBildschirmWach } from '../components/grossbild/useBildschirmWach';
@@ -48,7 +49,7 @@ import LagemonitorLivebild from './LagemonitorLivebild';
 import { AlarmZeile } from '../components/instrument';
 import { alarmAusMonitor } from '../lage/alarmAusMonitor';
 import { buildAlarmZeile } from '../lage/alarmZeile';
-import { belegungText, istUeberbelegt } from './lagemonitorFlaechen';
+import { belegungText, istUeberbelegt, wartendText } from './lagemonitorFlaechen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -191,6 +192,8 @@ function Zahl({
   zeilen = 1,
   hervorgehoben,
   beschreibung,
+  notiz,
+  dicht = false,
 }: {
   wert: number | string;
   bezeichnung: string;
@@ -207,6 +210,13 @@ function Zahl({
   hervorgehoben?: boolean;
   /** Zugängliche Beschreibung des Werts, etwa die ausgeschriebene Stärke (LLH-1750). */
   beschreibung?: string;
+  /** Zweite Aussage unter der Bezeichnung, etwa „8 wartend“ einer UHS (LLH-2660). */
+  notiz?: string | null;
+  /**
+   * Engere Zeilen bei gleicher Schrift: zwei Reihen UHS mit zweizeiligem Namen und Wartenden
+   * passen sonst nicht in die Kachel (LLH-2660, gemessen in `geraet-lagemonitor.spec`).
+   */
+  dicht?: boolean;
 }) {
   const { rollen } = useRollen();
   return (
@@ -230,7 +240,7 @@ function Zahl({
           fontFamily: schrift.zahl,
           fontVariantNumeric: 'tabular-nums',
           fontSize: grossMass(GROSS_BEZUG[groesse]),
-          lineHeight: 1,
+          lineHeight: dicht ? 0.82 : 1,
           fontWeight: 600,
           color: hervorgehoben ? rollen.alarmText : (farbe ?? rollen.text),
         }}
@@ -249,7 +259,7 @@ function Zahl({
               }
             : {
                 fontSize: grossMass(GROSS_BEZUG.text),
-                lineHeight: 1.2,
+                lineHeight: dicht ? 1.15 : 1.2,
                 color: hervorgehoben ? rollen.alarmText : rollen.gedaempft,
                 display: '-webkit-box',
                 WebkitLineClamp: zeilen,
@@ -261,6 +271,19 @@ function Zahl({
       >
         {bezeichnung}
       </span>
+      {notiz && (
+        <span
+          style={{
+            fontSize: grossMass(GROSS_BEZUG.text),
+            lineHeight: dicht ? 1.15 : 1.2,
+            fontWeight: 600,
+            color: hervorgehoben ? rollen.alarmText : rollen.text,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {notiz}
+        </span>
+      )}
     </div>
   );
 }
@@ -335,8 +358,10 @@ function einheitenText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? 'Einheit' : 'Einheiten'}`;
 }
 
-/** So viele UHS passen ohne Bildlauf in die Kachel; der Rest steht als „+n weitere“. */
+/** So viele UHS passen ohne Bildlauf in die Kachel; der Rest steht als „+n weitere“ im Titel. */
 const UHS_SICHTBAR = 6;
+/** Spalten des UHS-Rasters. */
+const UHS_JE_REIHE = 3;
 
 function Kacheln({
   lage,
@@ -356,19 +381,28 @@ function Kacheln({
   const san = lage.sanitaetsdienst;
   const k = lage.kraefte;
   const s = k.staerke;
-  // Überbelegte zuerst (LLH-1746), dann die vollsten: passt nicht jede UHS in die Kachel, fehlen
-  // zuerst die leeren. Eine überbelegte fällt nur hinter „+n weitere“, wenn mehr als sechs es sind;
-  // die Titelzeile zählt dann trotzdem alle.
+  // Überbelegte zuerst (LLH-1746), dann die mit den meisten Personen, ob auf einem Platz oder wartend
+  // (LLH-2660): passt nicht jede UHS in die Kachel, fehlen zuerst die leeren. Eine überbelegte fällt
+  // nur hinter „+n weitere“, wenn mehr als sechs es sind; die Titelzeile zählt dann trotzdem alle.
   const uhsSichtbar = [...lage.uhs]
     .sort(
       (x, y) =>
         Number(istUeberbelegt(y)) - Number(istUeberbelegt(x)) ||
-        y.belegt - x.belegt ||
+        y.belegt + y.wartend - (x.belegt + x.wartend) ||
         x.bezeichnung.localeCompare(y.bezeichnung, 'de'),
     )
     .slice(0, UHS_SICHTBAR);
+  const zweiReihen = uhsSichtbar.length > UHS_JE_REIHE;
   const weitere = lage.uhs.length - uhsSichtbar.length;
   const ueberbelegt = lage.uhs.filter(istUeberbelegt).length;
+  // „+n weitere“ steht in der Titelzeile, damit unter zwei Reihen Namen und Wartende passen
+  // (LLH-2660); neben „überbelegt“ nur „+n“, sonst liefe die Zeile aus der Kachel.
+  const uhsZusatz =
+    ueberbelegt > 0
+      ? `${ueberbelegt} überbelegt${weitere > 0 ? ` · +${weitere}` : ''}`
+      : weitere > 0
+        ? `+${weitere} weitere`
+        : undefined;
   // Nur aktive UHS, wie das Lagebild (LLH-1744); die Belegung zeigt weiter alle.
   const anUhs = lage.uhs
     .filter((u) => countsKraefteAnUhs(u.status))
@@ -455,7 +489,7 @@ function Kacheln({
         >
           <Kachel
             titel="Belegung der Unfallhilfsstellen"
-            zusatz={ueberbelegt > 0 ? `${ueberbelegt} überbelegt` : undefined}
+            zusatz={uhsZusatz}
             zusatzAlarm={ueberbelegt > 0}
             style={{ flex: '1 1 0' }}
           >
@@ -467,8 +501,8 @@ function Kacheln({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: '8px 32px',
+                  gridTemplateColumns: `repeat(${UHS_JE_REIHE}, minmax(0, 1fr))`,
+                  gap: zweiReihen ? '4px 32px' : '8px 32px',
                 }}
               >
                 {uhsSichtbar.map((u) => (
@@ -477,16 +511,13 @@ function Kacheln({
                       wert={belegungText(u)}
                       bezeichnung={u.bezeichnung}
                       zeilen={2}
+                      dicht={zweiReihen}
+                      notiz={wartendText(u)}
                       hervorgehoben={istUeberbelegt(u)}
                     />
                   </div>
                 ))}
               </div>
-            )}
-            {weitere > 0 && (
-              <span style={{ fontSize: grossMass(GROSS_BEZUG.text), color: rollen.gedaempft }}>
-                +{weitere} weitere
-              </span>
             )}
           </Kachel>
         </KachelGrenze>
@@ -650,7 +681,7 @@ function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
                 Neu laden
               </button>
             </div>
-            <div role="group" aria-label="Darstellung" style={{ display: 'flex', gap: 16 }}>
+            <div role="group" aria-label="Licht" style={{ display: 'flex', gap: 16 }}>
               {DARSTELLUNG_OPTIONEN.map((m) => (
                 <button
                   key={m.wert}
@@ -699,21 +730,26 @@ const VERBINDUNG_TEXT = {
 } as const;
 
 function Statusleiste({
-  geraet,
+  bezeichnung,
   einsatz,
   einsatzUnbekannt,
   einsatzName,
   standMs,
   jetzt,
   onMenue,
+  aktionen,
 }: {
-  geraet: GeraetAnzeige;
+  /** Gerät, bzw. „Wand“ (LLH-2730). */
+  bezeichnung: string;
   einsatz: EinsatzAnzeige | undefined;
   einsatzUnbekannt: boolean;
   einsatzName: string | undefined;
   standMs: number;
   jetzt: number;
-  onMenue: () => void;
+  /** Nach 3 s Drücken: das Gerätemenü. Die Wand hat keins. */
+  onMenue?: () => void;
+  /** Tasten am Ende der Leiste (Wand: „Vollbild“, „Wand schließen“). */
+  aktionen?: ReactNode;
 }) {
   const { rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -724,7 +760,7 @@ function Statusleiste({
   const loslassen = () => window.clearTimeout(druck.current);
   const druecken = () => {
     loslassen();
-    druck.current = window.setTimeout(onMenue, LANG_DRUECKEN_MS);
+    if (onMenue) druck.current = window.setTimeout(onMenue, LANG_DRUECKEN_MS);
   };
   useEffect(() => loslassen, []);
   const veraltet = istVeraltet(standMs, jetzt);
@@ -753,13 +789,19 @@ function Statusleiste({
       {/* Übung (LLH-1725, D7): die Marke vor dem Namen, ≥ 28 px; kein Band oben, die Kachelung
           für 1920 × 1080 bleibt. Still, wie alles am Gerät. */}
       <UebungsMarke einsatz={einsatz} groesse="monitor" />
+      {/* Übungsuhr (LLH-2715) neben der Marke, in der Schrift der Leiste. */}
+      {isUebung(einsatz) && einsatz?.exercise && (
+        <span data-lfh="monitor-uebung-uhr" style={{ display: 'inline-flex', gap: '0.5em' }}>
+          <UebungsUhr uebung={einsatz.exercise} erbt />
+        </span>
+      )}
       {einsatzUnbekannt && <span data-lfh="uebung-unbekannt">{UNBEKANNT}</span>}
       <strong
         style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}
       >
         {einsatzName ?? 'Lagemonitor'}
       </strong>
-      <span>{geraet.bezeichnung}</span>
+      <span>{bezeichnung}</span>
       <span data-lfh="monitor-verbindung" data-zustand={verbindung}>
         {VERBINDUNG_TEXT[verbindung]}
       </span>
@@ -782,6 +824,7 @@ function Statusleiste({
       <span data-lfh="monitor-uhr" style={{ fontFamily: schrift.zahl }}>
         {formatiereUhr(jetzt, uhrArt)}
       </span>
+      {aktionen}
     </footer>
   );
 }
@@ -887,10 +930,49 @@ function AblaufKachel({
 
 export default function LagemonitorPage() {
   const { geraet } = useAuth();
-  const { rollen } = useRollen();
-  const einsatzId = geraet?.einsatz_id ?? 0;
   const [gestartet, setGestartet] = useState(false);
   const [menueOffen, setMenueOffen] = useState(false);
+  const schliesseMenue = useCallback(() => setMenueOffen(false), []);
+  if (!geraet) return null;
+  return (
+    <LagemonitorFlaeche
+      einsatzId={geraet.einsatz_id}
+      bezeichnung={geraet.bezeichnung}
+      gestartet={gestartet}
+      onStart={() => setGestartet(true)}
+      onMenue={() => setMenueOffen(true)}
+    >
+      {menueOffen && <Geraetemenue onSchliessen={schliesseMenue} />}
+    </LagemonitorFlaeche>
+  );
+}
+
+/**
+ * Die Fläche des Lagemonitors: Kacheln, Karte und Statusleiste aus `situation-monitor`. Der
+ * gekoppelte Monitor (`LagemonitorPage`) und die Wand einer Person (LLH-2730,
+ * `arbeitsplatz/WandPage.tsx`) zeigen dieselbe Fläche aus derselben Antwort; sie unterscheiden sich
+ * nur in der Statusleiste und in dem, was darüber liegt (`children`).
+ */
+export function LagemonitorFlaeche({
+  einsatzId,
+  bezeichnung,
+  gestartet,
+  onStart,
+  onMenue,
+  aktionen,
+  children,
+}: {
+  einsatzId: number;
+  bezeichnung: string;
+  /** „Anzeige starten“ ist gedrückt (oder entfällt, wie an der Wand): Bildschirm bleibt an. */
+  gestartet: boolean;
+  /** Ohne: kein Knopf „Anzeige starten“. */
+  onStart?: () => void;
+  onMenue?: () => void;
+  aktionen?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { rollen } = useRollen();
   // Bildschirm bleibt an (Spec `lagemonitor`): nach „Anzeige starten“; ohne `navigator.wakeLock`
   // steht der Hinweis zum Bildschirmschoner.
   const wach = useBildschirmWach(gestartet);
@@ -901,21 +983,23 @@ export default function LagemonitorPage() {
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
-    enabled: geraet != null,
+    enabled: einsatzId > 0,
     // Ohne Kopf keine Übungsmarke: bis er da ist, nachfragen (LLH-1725, wie die Gerätehülle).
     refetchInterval: (q) => (q.state.data ? false : EINSATZKOPF_REFETCH_MS),
   });
   const lageQuery = useQuery({
     queryKey: einsatzKeys.lagemonitor(einsatzId),
     queryFn: () => ladeLagemonitor(einsatzId),
-    enabled: geraet != null,
+    enabled: einsatzId > 0,
     refetchInterval: ABRUF_TAKT_MS,
     refetchIntervalInBackground: true,
   });
   const einsatz = einsatzQuery.data;
   const lage = lageQuery.data;
   // Ohne Netz angehalten lädt nichts (LLH-2376): „wird geladen“ stünde dort bis zum nächsten Netz.
-  const lageNichtGeladen = lageQuery.isError || angehaltenOhneStand(lageQuery);
+  const lageNichtGeladen = isNichtGeladen(lageQuery);
+  // Für die Alarmzeile zählt jeder Abruf, der nicht durchkam: keine Ruhe aus altem Stand.
+  const lageNichtAktuell = lageNichtGeladen || isStandVeraltet(lageQuery);
   const aus = ausgeblendeteKacheln(lage);
   // Ohne Lagebild steht rechts der Hinweis „wird geladen“; ohne Kachel dort nimmt links alles.
   const rechts = lage == null || hasRechteSpalte(aus);
@@ -924,7 +1008,6 @@ export default function LagemonitorPage() {
   const sofortNeu = useAnstieg(aus.has('meldungen') ? undefined : lage?.sofortmeldungen_offen);
   const sk1Neu = useAnstieg(aus.has('betroffene') ? undefined : lage?.betroffene.sk1);
   const ablauf = anstehendeProgrammpunkte(lage?.programm ?? [], dayjs(jetzt), ABLAUF_SICHTBAR);
-  const schliesseMenue = useCallback(() => setMenueOffen(false), []);
   // Livebild der Drohne (LLH-2109): nur mit Block `drohne`, also bei eingeschaltetem Schalter.
   const drohne = lage?.drohne;
   const { konventionen } = useAnzeigeKonventionen();
@@ -932,7 +1015,6 @@ export default function LagemonitorPage() {
   const nebenspalte = !aus.has('meldungen') || ablauf.length > 0;
   const livebildFlex = nebenspalte ? `0 0 ${LIVEBILD_BREITE_PX}px` : '1 1 0';
 
-  if (!geraet) return null;
   const einsatzort =
     einsatz?.einsatzort_lat != null && einsatz?.einsatzort_lon != null
       ? { lat: einsatz.einsatzort_lat, lon: einsatz.einsatzort_lon }
@@ -975,7 +1057,7 @@ export default function LagemonitorPage() {
             (entschieden 16.11.2026). Den Ausfall zählt der Server nach (LLH-1929). */}
           <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={lageQuery.dataUpdatedAt}>
             <AlarmZeile
-              daten={buildAlarmZeile(alarmAusMonitor(lage, lageNichtGeladen), dayjs(jetzt))}
+              daten={buildAlarmZeile(alarmAusMonitor(lage, lageNichtAktuell), dayjs(jetzt))}
               groesse="gross"
             />
           </KachelGrenze>
@@ -1127,15 +1209,16 @@ export default function LagemonitorPage() {
         </div>
       )}
       <Statusleiste
-        geraet={geraet}
+        bezeichnung={bezeichnung}
         einsatz={einsatz}
-        einsatzUnbekannt={(einsatzQuery.isError || angehaltenOhneStand(einsatzQuery)) && !einsatz}
+        einsatzUnbekannt={isNichtGeladen(einsatzQuery) && !einsatz}
         einsatzName={einsatz?.bezeichnung}
         standMs={aufServeruhr(lageQuery.dataUpdatedAt, versatz)}
         jetzt={jetzt}
-        onMenue={() => setMenueOffen(true)}
+        onMenue={onMenue}
+        aktionen={aktionen}
       />
-      {!gestartet && (
+      {!gestartet && onStart && (
         <div
           style={{
             position: 'fixed',
@@ -1150,7 +1233,7 @@ export default function LagemonitorPage() {
             type="button"
             onClick={() => {
               void document.documentElement.requestFullscreen?.().catch(() => undefined);
-              setGestartet(true);
+              onStart();
             }}
             style={{
               fontSize: grossMass(GROSS_BEZUG.titel),
@@ -1167,7 +1250,7 @@ export default function LagemonitorPage() {
           </button>
         </div>
       )}
-      {menueOffen && <Geraetemenue onSchliessen={schliesseMenue} />}
+      {children}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 import { EINSATZART_LABELS, isUebung } from '../einsatz/einsatzart';
 import { spiegelStand } from '../einsatz/spiegel/spiegelText';
 import LagemonitorKarte, { KarteOhneZeile } from '../geraet/LagemonitorKarte';
+import { belegungText, wartendText } from '../geraet/lagemonitorFlaechen';
 import { Bildmarke } from '../marke/Bildmarke';
 import { neueClientId } from '../offline/clientId';
 import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
@@ -345,8 +346,8 @@ function Zahlen({ e, fehlt }: { e: LagebildEinsatz; fehlt: ReadonlySet<string> }
             <Kennzahl
               key={u.id}
               titel={u.bezeichnung}
-              wert={u.plaetze > 0 ? `${u.belegt}/${u.plaetze}` : u.belegt}
-              notiz={`${u.kraefte} Kräfte`}
+              wert={belegungText(u)}
+              notiz={[wartendText(u), `${u.kraefte} Kräfte`].filter(Boolean).join(' · ')}
             />
           ))}
         </Kennzahlenband>

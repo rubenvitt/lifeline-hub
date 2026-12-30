@@ -1052,8 +1052,12 @@ describe('ErfassungsModal', () => {
   });
 
   it('seitenfussKante zieht das Polster ab, das der Behälter nennt (LLH-1760)', () => {
-    expect(seitenfussKante(0)).toBe('calc(0px - var(--lfh-fuss-kante, 0px))');
-    expect(seitenfussKante(312)).toBe('calc(312px - var(--lfh-fuss-kante, 0px))');
+    expect(seitenfussKante(0)).toBe(
+      'calc(max(0px, var(--lfh-rahmen-unten, 0px)) - var(--lfh-fuss-kante, 0px))',
+    );
+    expect(seitenfussKante(312)).toBe(
+      'calc(max(312px, var(--lfh-rahmen-unten, 0px)) - var(--lfh-fuss-kante, 0px))',
+    );
   });
 
   it('fokussiert beim Öffnen das erste Feld und sendet per Enter', async () => {

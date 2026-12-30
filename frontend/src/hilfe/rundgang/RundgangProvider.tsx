@@ -137,7 +137,7 @@ function istAutomatisiert(): boolean {
   return typeof navigator !== 'undefined' && navigator.webdriver === true;
 }
 
-export function useRundgangOrt(teil: RundgangTeil, selbststart: boolean): void {
+export function useRundgangOrt(teil: RundgangTeil | null, selbststart: boolean): void {
   const { setzeOrt, starteTeil, aktiv } = useContext(RundgangKontext);
   const versucht = useRef(false);
 
@@ -147,7 +147,7 @@ export function useRundgangOrt(teil: RundgangTeil, selbststart: boolean): void {
   }, [setzeOrt, teil]);
 
   useEffect(() => {
-    if (!selbststart || !aktiv || versucht.current || istAutomatisiert()) return;
+    if (!teil || !selbststart || !aktiv || versucht.current || istAutomatisiert()) return;
     versucht.current = true;
     starteTeil(teil);
   }, [selbststart, aktiv, starteTeil, teil]);

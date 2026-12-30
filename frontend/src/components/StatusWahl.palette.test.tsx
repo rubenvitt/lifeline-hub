@@ -272,7 +272,7 @@ describe('StatusWahl · „Status setzen“ in der Palette (LFH-507)', () => {
       return offen[0];
     });
     await u.click(within(menue).getByRole('menuitem', { name: '4 – Am Einsatzort' }));
-    expect(fahrzeug).toHaveBeenCalledWith(4);
+    expect(fahrzeug).toHaveBeenCalledWith(4, null);
     expect(posten).not.toHaveBeenCalled();
   });
 

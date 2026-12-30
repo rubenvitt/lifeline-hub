@@ -31,8 +31,10 @@ import type { SchaedenSicht } from '../pages/schaeden/schadenHelfer';
 import { istGruppe, type Gruppe } from '../hilfe/gruppen';
 
 /** Zentrale Route zur Einsatzliste. */
-export function einsaetzePfad(): string {
-  return '/einsaetze';
+export function einsaetzePfad(opts: { vorschlag?: number } = {}): string {
+  // Ein Einsatzvorschlag aus einer Alarmmeldung (LLH-1192) öffnet über der Liste, wie der
+  // Server-Pfad `benachrichtigung::einsatzvorschlag::pfad`.
+  return opts.vorschlag != null ? `/einsaetze?vorschlag=${opts.vorschlag}` : '/einsaetze';
 }
 
 /** Reiter einer Planung (LLH-1586): Raster, Posten, Helfer. */
@@ -90,8 +92,42 @@ export function parsePlanungReiter(params: URLSearchParams): PlanungReiter {
  * `modul` ist ein Hinweis an diese Weiche (LLH-1821, Change `frgky8qr-einsatzwechsel-modul`, D1):
  * der Einsatzwechsel bleibt im Modul, wenn es im Ziel frei ist, sonst gilt das Standardmodul.
  */
-export function einsatzPfad(einsatzId: number, opts: { modul?: string | null } = {}): string {
-  return mitQuery(`/einsaetze/${einsatzId}`, { modul: opts.modul ?? undefined });
+export function einsatzPfad(
+  einsatzId: number,
+  opts: { modul?: string | null; helferAlarm?: boolean } = {},
+): string {
+  return mitQuery(`/einsaetze/${einsatzId}`, {
+    modul: opts.modul ?? undefined,
+    [HELFER_ALARM_PARAM]: opts.helferAlarm ? '1' : undefined,
+  });
+}
+
+/**
+ * Die Wand (LLH-2730, Epic LLH-2726): die Fläche des Lagemonitors in einem Fenster ohne Rahmen für
+ * den Fernseher am Arbeitsplatz (`arbeitsplatz/WandPage.tsx`). Liegt unter `/einsaetze/<id>`,
+ * damit das Fenster als eines im Einsatz gilt und dem Einsatz des Arbeitsplatzes folgt.
+ */
+export function wandPfad(einsatzId: number): string {
+  return `/einsaetze/${einsatzId}/wand`;
+}
+
+/** Steht `pfad` (ohne Suchteil) auf der Wand eines Einsatzes? */
+export function istWandPfad(pfad: string): boolean {
+  return /^\/einsaetze\/\d+\/wand\/?$/.test(pfad);
+}
+
+/**
+ * Link-Auftrag „Helfer alarmieren“ (LLH-2580): Der Rahmen des Einsatzes öffnet damit den Dialog
+ * „Helfer alarmieren“, wenn man dort Helfer alarmieren darf, und räumt den Parameter weg
+ * (`einsatz/HelferAlarmLinkAuftrag.tsx`). Er öffnet nur den Dialog; ausgelöst wird per Klick
+ * (ADR-0176). Die Weiche der Index-Route reicht ihn an das Modul weiter ({@link mitHelferAlarm}).
+ */
+export const HELFER_ALARM_PARAM = 'helfer-alarm';
+
+/** Trägt den Link-Auftrag „Helfer alarmieren“ aus `params` an `pfad`, sonst `pfad` unverändert. */
+export function mitHelferAlarm(pfad: string, params: URLSearchParams): string {
+  if (!params.has(HELFER_ALARM_PARAM)) return pfad;
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}${HELFER_ALARM_PARAM}=1`;
 }
 
 /** Form eines Modulschlüssels der Registry (`fahrzeuge`, `einsatz-einstellungen`). */
@@ -421,6 +457,33 @@ export function einsatzaktePfad(einsatzId: number): string {
 }
 
 /**
+ * Regie der Übung (LLH-2717): Unterroute der Einsatzdaten. Übungsuhr, Einlagen und Stellen für
+ * die, die die Übung leiten; die Rechte prüft der Server je Route.
+ */
+export function regiePfad(einsatzId: number): string {
+  return `${einsatzModulPfad(einsatzId, 'einsatzdaten')}/regie`;
+}
+
+/** Regieplan – Druckansicht (LLH-2717): alle Einlagen der Übung mit Kästchen zum Abhaken. */
+export function regieplanPfad(einsatzId: number): string {
+  return `${regiePfad(einsatzId)}/druck`;
+}
+
+/**
+ * Auswertung der Übung (LLH-2724): ohne `uebung` die neueste Übung des Einsatzes, sonst die
+ * genannte (Query `uebung`).
+ */
+export function auswertungPfad(einsatzId: number, uebung?: number): string {
+  const basis = `${regiePfad(einsatzId)}/auswertung`;
+  return uebung == null ? basis : `${basis}?uebung=${uebung}`;
+}
+
+/** Auswertung – Druckansicht (LLH-2724) einer Übung. */
+export function auswertungDruckPfad(einsatzId: number, uebung: number): string {
+  return `${regiePfad(einsatzId)}/auswertung/druck?uebung=${uebung}`;
+}
+
+/**
  * Pfad des ZIP mit Anhängen und Tabellen der Einsatzakte (LLH-1835, `src/routes/einsatzakte.rs`).
  * Die Zeiten der Tabellen folgen der Schreibweise der Akte (LLH-2435), Vorgabe Einsatz.
  */
@@ -572,7 +635,7 @@ export function dokumentePfad(
 /**
  * Ablösungs-Modul: Schichten und fällige Ablösungen je Einheit. `?schicht=` springt zu einer
  * Schicht (LLH-1131 Teil II): die Seite wählt ihre Ansicht, rollt sie ins Bild und hebt sie kurz
- * hervor. Gebaut wie der Pfad in `src/benachrichtigung/text.rs` (Bezüge der Ablösung).
+ * hervor. Gebaut wie der Pfad in `crates/lifeline-einsatz/src/benachrichtigung/text.rs` (Bezüge der Ablösung).
  * `?ansicht=` ist ZUSTAND wie bei {@link funkplanPfad} (LLH-1312): er bleibt in der Adresse,
  * damit Browser-Zurück und Lesezeichen die Ansicht treffen. Ohne Parameter öffnet die Seite ihre
  * Vorgabe: „laufend“, im Sanitätsdienst oder mit Schichtplan den Plan (`pages/AbloesungPage.tsx`).
@@ -1210,7 +1273,10 @@ export function einheitenPfad(einsatzId: number, opts: { einheit?: number } = {}
 export function einheitDetailPfad(
   einsatzId: number,
   einheitId: number,
-  opts: { feld?: EinheitFeld; mittel?: string } = {},
+  opts: {
+    feld?: EinheitFeld;
+    mittel?: string;
+  } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`, {
     feld: opts.feld,
@@ -1453,7 +1519,7 @@ export const MELDUNGEN_NUR_ERLAUBT: Record<MeldungenNur, true> = {
 
 /**
  * Chat; `?kanal=` wählt den Kanal (Sprung einer Erwähnung, LLH-1220). Gebaut wie der Pfad in
- * `src/benachrichtigung/text.rs` (Bezug `chat_nachricht`).
+ * `crates/lifeline-einsatz/src/benachrichtigung/text.rs` (Bezug `chat_nachricht`).
  */
 export function chatPfad(einsatzId: number, opts: { kanal?: number } = {}): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'chat'), { kanal: opts.kanal });
@@ -2011,9 +2077,10 @@ export const EINSTELLUNGEN_SEKTIONEN: readonly { key: EinstellungenSektion; labe
   // Belegung der Dateien des Einsatzes (LLH-2459): Ziel des Hinweises „Viel Speicher belegt“;
   // nur lesend, aufgeräumt wird am Ort der Ablage. Vor „Anzeige“, die gerätebezogen zuletzt steht.
   { key: 'speicher', label: 'Speicher' },
-  // Darstellung, Bediendichte, Helligkeit dieses Geräts (LLH-1730): dort, wo man Einstellungen
-  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt.
-  { key: 'anzeige', label: 'Anzeige' },
+  // Licht, Hand, Helligkeit dieses Geräts (LLH-1730, Wörter LLH-2688): dort, wo man Einstellungen
+  // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt. Im neuen Rahmen fehlt
+  // der Reiter (`EinsatzEinstellungenPage`), dort stehen sie unter „Umstände“ im Kopf.
+  { key: 'anzeige', label: 'Umstände' },
 ];
 
 /**

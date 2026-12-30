@@ -61,6 +61,7 @@ export function benutzerFixture(overrides: Partial<BenutzerAnzeige> = {}): Benut
     totp_aktiviert: false,
     passwort_gesetzt: true,
     passkey_anzahl: 0,
+    neue_oberflaeche: false,
     ist_demo: false,
     ...overrides,
   };

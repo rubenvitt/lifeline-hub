@@ -1,0 +1,10 @@
+/* Kennung (Regel 24): feste Breite, damit 0 und O nicht verwechselt werden. Die feste Schrift läuft
+   breiter als DINish und steht deshalb etwas kleiner, aber nie unter der kleinsten Stufe. */
+.ll-kennung {
+  flex: none;
+  font-family: var(--ll-schrift-kennung);
+  font-size: max(0.92em, var(--ll-t1));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}

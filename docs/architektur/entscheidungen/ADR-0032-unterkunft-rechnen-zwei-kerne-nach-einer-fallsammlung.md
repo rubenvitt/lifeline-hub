@@ -4,9 +4,9 @@ titel: Unterkunft rechnen zwei Kerne nach einer gemeinsamen Fallsammlung, die AP
 status: ersetzt
 datum: 2026-11-12
 gilt_fuer:
-  - src/unterkunft/rechner.rs
-  - src/public_api/rechner.rs
-  - src/public_api/rechner/**
+  - crates/lifeline-fachmodule/src/unterkunft/rechner.rs
+  - crates/lifeline-fachmodule/src/public_api/rechner.rs
+  - crates/lifeline-fachmodule/src/public_api/rechner/**
   - frontend/src/betreuung/unterkunft/rechnerKern.ts
   - frontend/src/betreuung/unterkunft/rechnerFixture.test.ts
   - tests/fixtures/unterkunft/**
@@ -41,12 +41,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fixtures/unterkunft/faelle.json' src/public_api/rechner/tests.rs
+verlange 'fixtures/unterkunft/faelle.json' crates/lifeline-fachmodule/src/public_api/rechner/tests.rs
 verlange 'fixtures/unterkunft/faelle.json' frontend/src/betreuung/unterkunft/rechnerFixture.test.ts
-verlange 'deny_unknown_fields' src/public_api/rechner.rs
-verlange 'der_kern_liest_jeden_schluessel_der_basis' src/unterkunft/rechner.rs
-verbiete '^use (serde|utoipa)|derive\(.*(Serialize|Deserialize|ToSchema)' src/unterkunft/rechner.rs
-verbiete 'einsatz_werte' src/public_api/rechner.rs
+verlange 'deny_unknown_fields' crates/lifeline-fachmodule/src/public_api/rechner.rs
+verlange 'der_kern_liest_jeden_schluessel_der_basis' crates/lifeline-fachmodule/src/unterkunft/rechner.rs
+verbiete '^use (serde|utoipa)|derive\(.*(Serialize|Deserialize|ToSchema)' crates/lifeline-fachmodule/src/unterkunft/rechner.rs
+verbiete 'einsatz_werte' crates/lifeline-fachmodule/src/public_api/rechner.rs
 ```
 
 ## Kontext

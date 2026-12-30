@@ -16,7 +16,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   deaktiviereSprechgruppe,
   listeSprechgruppen,
@@ -281,7 +281,7 @@ export default function SprechgruppenTab() {
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          keine Sprechgruppen" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {sprechgruppenQuery.isError || angehaltenOhneStand(sprechgruppenQuery) ? (
+      {isNichtGeladen(sprechgruppenQuery) ? (
         <SeitenFehler
           text="Sprechgruppen konnten nicht geladen werden"
           ursache={sprechgruppenQuery.error}

@@ -2,7 +2,7 @@
 titel: Profil und Sicherheit
 gruppen: [alle]
 reihenfolge: 60
-quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/auth/PasskeyListe.tsx, frontend/src/auth/PasskeyHinzufuegenDialog.tsx, frontend/src/api/auth.ts, frontend/src/api/passkeys.ts, frontend/src/api/bestaetigung.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/sitzung.rs, src/auth/bestaetigung.rs, src/routes/benutzer.rs, src/auth/session.rs, src/auth/totp/, src/auth/geraet_bezeichnung.rs, src/auth/passwort_pruefung.rs]
+quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/auth/PasskeyListe.tsx, frontend/src/auth/PasskeyHinzufuegenDialog.tsx, frontend/src/api/auth.ts, frontend/src/api/passkeys.ts, frontend/src/api/bestaetigung.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/sitzung.rs, crates/lifeline-einsatz/src/auth/bestaetigung.rs, src/routes/benutzer.rs, crates/lifeline-einsatz/src/auth/session.rs, crates/lifeline-einsatz/src/auth/totp/, crates/lifeline-einsatz/src/auth/geraet_bezeichnung.rs, crates/lifeline-einsatz/src/auth/passwort_pruefung.rs]
 ---
 
 ## Überblick
@@ -22,12 +22,12 @@ Betrieb der Instanz anbietet.
 
    ![Profilseite mit den Abschnitten „Konto“, „Sicherheit“ mit Passwort und zweitem Faktor sowie „Anmeldungen“](../bilder/profil-sicherheit/profil.png)
 
-### Darstellung, Bediendichte und Helligkeit dieses Geräts wählen
+### Licht, Hand und Helligkeit dieses Geräts wählen
 
-1. Im Profil unter „Darstellung auf diesem Gerät“ in den Leisten „Darstellung“, „Bediendichte“
-   und „Helligkeit in %“ den Wert wählen. Jede Wahl gilt sofort.
+1. Im Profil unter „Darstellung auf diesem Gerät“ in den Leisten „Licht“, „Hand“ und
+   „Helligkeit“ den Wert wählen. Jede Wahl gilt sofort.
 
-Es sind dieselben Leisten wie im Benutzermenü unter „Anzeige“; was gilt, beschreibt das Kapitel
+Es sind dieselben Leisten wie im Benutzermenü unter „Umstände“; was gilt, beschreibt das Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md).
 
 ### Die Zeitdarstellung dieses Geräts wählen

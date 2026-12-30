@@ -7,9 +7,9 @@ use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::geraet::{stelle, Bindungsart};
-use crate::live::LiveEvent;
 use crate::material::bewegung::{self, MaterialMovementKind, MaterialMovementResult};
 use crate::material::disposition_repo::{self, AdhocDaten, MaterialPatch};
+pub(crate) use crate::material::live::sse_material;
 use crate::material::ort::{self, MaterialOrt, OrtPatch};
 use crate::material::{
     EinsatzMaterialAnzeige, MaterialArt, MaterialEntlassungAntwort, MaterialEntlassungVorzustand,
@@ -17,21 +17,13 @@ use crate::material::{
     ADHOC_TEXT_MAX, BEMERKUNG_MAX,
 };
 use crate::routes::support::{
-    deserialize_optional_field, optional_max, optional_max_tri, parse_flag, pflicht_max, trimme_tri,
+    deserialize_optional_field, merke_client_id, optional_max, optional_max_tri, parse_client_id,
+    parse_flag, pflicht_max, trimme_tri, zeile_mit_client_id, KraftTabelle,
 };
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
-
-/// SSE-Notify (Lage-Karte/Meldebild): Material-Disposition hat sich geändert.
-/// Wird unbedingt nach jeder Mutation gesendet — auch bei reinen Bemerkungs-/
-/// UHS-Zuordnungs-Änderungen, die keinen ETB-Eintrag schreiben (LFH-66).
-pub(super) fn sse_material(state: &AppState, einsatz_id: i64, em_id: i64) {
-    state
-        .live
-        .publiziere_objekt(einsatz_id, LiveEvent::Material, "material_id", em_id);
-}
 
 /// Live-Ereignis des Orts eines Postens (LLH-1224, Spec `material-modell`, „Ortswechsel live“):
 /// `material` erreicht die Leser von Einheit, Fahrzeug, UHS und Bereitstellungsraum ohne
@@ -121,6 +113,9 @@ pub struct DisponierenBody {
     /// Weiterer Posten aus einer Nachforderung, die schon einen trägt (design.md D3); fehlt =
     /// `false`, dann ist ein vorhandener Posten 409.
     pub ergaenzen: Option<bool>,
+    /// Idempotenzschlüssel (LLH-2695): Steht im Einsatz schon ein Posten unter ihm, legt der
+    /// zweite Versuch nichts an und liefert ihn im jetzigen Stand.
+    pub client_id: Option<String>,
 }
 
 /// POST /api/incidents/{id}/material — Stamm-Material disponieren ODER Ad-hoc anlegen, optional
@@ -129,7 +124,8 @@ pub struct DisponierenBody {
 /// Reihenfolge: 400 (Feld) → 422 (Kombination: `ergaenzen` ohne Bezug, zwei Orte, Art am Stamm) →
 /// 403 (Bezug ohne Freigabe der Nachforderungen) → in der Transaktion 404/422/409 (Nachforderung:
 /// fremd, nicht eingetroffen, schon übernommen) und 404/409/422 (Stamm, Gerät mit Menge über 1,
-/// Ziel).
+/// Ziel). Mit `client_id` wiederholbar (LLH-2695): Steht der Posten schon, antwortet die
+/// Wiederholung vor allen Prüfungen in der Transaktion 201 mit ihm, ohne ETB und Live-Meldung.
 pub async fn disponieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Material>,
@@ -141,6 +137,7 @@ pub async fn disponieren(
         return Err(AppError::Validation("Menge muss mindestens 1 sein".into()));
     }
     let art = parse_art(body.art.as_deref())?;
+    let client_id = parse_client_id(body.client_id.as_deref())?;
 
     // Vor der Tx: XOR Stamm/Ad-hoc bestimmen + Ad-hoc-Felder validieren/trimmen (Reinheits-
     // Kontrakt: Validierung + Body-Konsum vor der Tx). Die Owned-Holder überleben die
@@ -214,6 +211,14 @@ pub async fn disponieren(
     // Response. SSE erst nach dem Commit.
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (anzeige, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        if let Some(cid) = client_id.as_deref() {
+            if let Some(id) =
+                zeile_mit_client_id(conn, KraftTabelle::Material, einsatz_id, cid).await?
+            {
+                let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, id, true).await?;
+                return Ok((anzeige, None));
+            }
+        }
         // Status und Übernahmen der Nachforderung erst hier: sie kippen sonst zwischen Prüfung
         // und Schreiben (design.md D2).
         let herkunft = match nachforderung_id {
@@ -257,6 +262,7 @@ pub async fn disponieren(
             }
             None => None,
         };
+        merke_client_id(conn, KraftTabelle::Material, em_id, client_id.as_deref()).await?;
         let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
         let text = crate::material::etb_text_disponiert(
             &anzeige.bezeichnung,
@@ -270,8 +276,11 @@ pub async fn disponieren(
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
                 .await?;
-        Ok((anzeige, etb_id))
+        Ok((anzeige, Some(etb_id)))
     })?;
+    let Some(etb_id) = etb_id else {
+        return Ok((StatusCode::CREATED, Json(anzeige)));
+    };
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_material(&state, einsatz_id, anzeige.id);
     if let Some(o) = anzeige.ort() {
@@ -434,10 +443,12 @@ pub struct DispoPatchBody {
 
 /// Altwerte des Postens, dreiwertig wie [`DispoPatchBody`]. Der Ort ist EINE Angabe und wird als
 /// Ganzes verglichen (alle vier Spalten, fehlend = leer): ein Wechsel nennt im Patch nur das neue
-/// Ziel, gesehen hat die Oberfläche den ganzen Ort. Menge, Ausgabe, Status und Art tragen keinen:
-/// sie gehen über Dialoge und Handlungen mit eigenem ETB-Eintrag, nicht über eine Einzelangabe.
+/// Ziel, gesehen hat die Oberfläche den ganzen Ort. Der Status wird mit einem Antippen gesetzt und
+/// vergleicht deshalb den gesehenen. Menge, Ausgabe und Art tragen keinen: sie gehen über Dialoge
+/// und Handlungen mit eigenem ETB-Eintrag, nicht über eine Einzelangabe.
 #[derive(Debug, Default, Deserialize)]
 pub struct DispoErwartet {
+    pub status: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub bemerkung: Option<Option<String>>,
     pub ort: Option<OrtErwartet>,
@@ -461,6 +472,16 @@ pub struct OrtErwartet {
     pub uhs_id: Option<i64>,
     #[serde(default)]
     pub br_id: Option<i64>,
+}
+
+impl OrtErwartet {
+    /// Liegt der Posten noch, wo er gesehen wurde?
+    fn matches(&self, posten: &EinsatzMaterialAnzeige) -> bool {
+        self.einheit_id == posten.einheit_id
+            && self.einsatz_fahrzeug_id == posten.einsatz_fahrzeug_id
+            && self.uhs_id == posten.uhs_id
+            && self.br_id == posten.br_id
+    }
 }
 
 /// PATCH /api/incidents/{id}/material/{em_id} — Menge, Ausgabe, Status, Art, Bemerkung, der eine
@@ -558,6 +579,7 @@ pub async fn update(
                 bemerkung.is_some(),
             ),
             ("ort", erwartet.ort.is_some(), !ort_patch.is_empty()),
+            ("status", erwartet.status.is_some(), status.is_some()),
             (
                 "bezeichnung",
                 erwartet.bezeichnung.is_some(),
@@ -593,6 +615,7 @@ pub async fn update(
         }
         let mut w = crate::feld_cas::ExpectedValues::new();
         w.push("bemerkung", text(&erwartet_bemerkung));
+        w.push("status", erwartet.status.as_deref().map(|s| Text(Some(s))));
         if let Some(o) = &erwartet.ort {
             w.push("einheit_id", Some(Integer(o.einheit_id)));
             w.push("einsatz_fahrzeug_id", Some(Integer(o.einsatz_fahrzeug_id)));
@@ -961,6 +984,12 @@ pub struct AufteilenBody {
     pub uhs_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub br_id: Option<Option<i64>>,
+    /// Der Ort des Postens, wie er dastand; fehlt = kein Vergleich. Liegt er inzwischen woanders,
+    /// 409 `veraltet`, wie am ganzen Posten (`erwartet.ort` im PATCH).
+    pub expected: Option<OrtErwartet>,
+    /// Idempotenzschlüssel (LLH-2695), an der abgeteilten Zeile: Steht sie schon, teilt der
+    /// zweite Versuch nicht noch einmal.
+    pub client_id: Option<String>,
 }
 
 /// POST /api/incidents/{id}/material/{em_id}/split — einen Posten auf zwei Zeilen aufteilen
@@ -969,8 +998,11 @@ pub struct AufteilenBody {
 /// ohne Ausgabe (LLH-1224 D14). Nennt der Body einen Ort, steht die neue Zeile dort (t1hvaqzu,
 /// design.md D1/D2). Ein ETB-Eintrag in derselben Transaktion, bei einem Ortswechsel mit altem und
 /// neuem Ort (D3). Reihenfolge: 400 (`menge` < 1) → 422 (zwei Orte) → 404 (Zeile) → 409
-/// (beendet) → 422 (Gerät, `menge` ab der Menge, über dem Rest) → 404/409/422 (Ziel); jede
-/// Ablehnung schreibt nichts. Liefert 201 mit `[Ausgang, neu]`.
+/// (`expected`, beendet) → 422 (Gerät, `menge` ab der Menge, über dem Rest) → 404/409/422 (Ziel);
+/// jede Ablehnung schreibt nichts. Liefert 201 mit `[Ausgang, neu]`. Mit `client_id`
+/// wiederholbar (LLH-2695): Steht die abgeteilte Zeile schon, antwortet die Wiederholung vor
+/// allen Prüfungen in der Transaktion 201 mit beiden Zeilen im jetzigen Stand, ohne ETB und
+/// Live-Meldung.
 pub async fn aufteilen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Material>,
@@ -990,13 +1022,28 @@ pub async fn aufteilen(
         br_id: body.br_id,
     };
     ort_patch.validate()?;
+    let client_id = parse_client_id(body.client_id.as_deref())?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     // F06/LFH-244 Tier-A: Mindern, Anlegen, Ort und System-ETB atomar in EINER Tx; SSE erst nach
     // dem Commit.
     let (ausgang, neu, wechsel, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        if let Some(cid) = client_id.as_deref() {
+            if let Some(id) =
+                zeile_mit_client_id(conn, KraftTabelle::Material, einsatz_id, cid).await?
+            {
+                let ausgang =
+                    disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+                let neu = disposition_repo::load_anzeige_tx(conn, einsatz_id, id, true).await?;
+                return Ok((ausgang, neu, None, None));
+            }
+        }
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        if body.expected.as_ref().is_some_and(|o| !o.matches(&vorher)) {
+            return Err(AppError::Veraltet);
+        }
         let (neu_id, wechsel) =
             disposition_repo::teile_auf_tx(conn, einsatz_id, em_id, body.menge, ort_patch).await?;
+        merke_client_id(conn, KraftTabelle::Material, neu_id, client_id.as_deref()).await?;
         let ortswechsel = if wechsel.is_changed() {
             Some((
                 ort::ort_text_tx(conn, einsatz_id, wechsel.vorher).await?,
@@ -1022,8 +1069,11 @@ pub async fn aufteilen(
         .await?;
         let ausgang = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
         let neu = disposition_repo::load_anzeige_tx(conn, einsatz_id, neu_id, true).await?;
-        Ok((ausgang, neu, wechsel, etb_id))
+        Ok((ausgang, neu, Some(wechsel), Some(etb_id)))
     })?;
+    let (Some(wechsel), Some(etb_id)) = (wechsel, etb_id) else {
+        return Ok((StatusCode::CREATED, Json(vec![ausgang, neu])));
+    };
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_material(&state, einsatz_id, ausgang.id);
     sse_material(&state, einsatz_id, neu.id);

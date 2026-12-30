@@ -874,6 +874,8 @@ pruefe "migrationen.yml: kein Rückfall auf die Skripte des PRs" fehlt "$m" 'eli
 pruefe "migrationen.yml: kein Skript aus dem Arbeitsbaum kopiert" fehlt "$m" 'cp scripts/'
 pruefe "migrationen.yml: API-Routen mit dem Skript des Ziel-Branches auf dem PR-Baum" \
   enthaelt "$m" '"$skript" "$GITHUB_WORKSPACE" --basis "origin/$BASIS"'
+pruefe "migrationen.yml: Bausteine der Skripte (lib/) ebenfalls vom Ziel-Branch" \
+  enthaelt "$m" 'git show "origin/$BASIS:scripts/lib/$baustein" > "$pruefung/lib/$baustein"'
 pruefe "migrationen.yml: kein Autofix mehr" fehlt "$m" "migrationen-autofix.sh"
 pruefe "migrationen.yml: schreibt keine Kommentare (pull-requests: write)" fehlt "$m" "pull-requests: write"
 # Ein Schritt eines Jobs nach Namen (ohne die Zeile davor), leer, wenn es ihn nicht gibt.
@@ -1426,6 +1428,13 @@ pruefe "artefakte.yml: Prüflauf vor der Attestation" \
 dv="$(job "$DESKTOPREL" desktop-veroeffentlichen)"
 pruefe "desktop.yml: Pakete über assets-ablegen.sh, ohne --streng (lädt auch nach der Freigabe)" \
   enthaelt "$dv" 'werkzeug/scripts/release/assets-ablegen.sh "$TAG" versand/*'
+# LLH-2656 (ADR-0191): ein SLH-DSA-Secret geht nie an tauri-cli; updater-signatur signiert nach dem
+# Bau und prüft gegen den Schlüssel der Hülle.
+b="$(schritt "$DESKTOPREL" desktop "Bauen")"
+pruefe "desktop.yml: SLH-DSA-Secret gibt tauri-cli nur einen Wegwerf-Schlüssel" \
+  vor "$b" 'export TAURI_SIGNING_PRIVATE_KEY="$wegwerf"' 'cargo tauri build --ci'
+pruefe "desktop.yml: updater-signatur signiert nach dem Bau gegen updater-schluessel.pub" \
+  test "$(vor "$b" 'cargo tauri build --ci' 'updater-signatur -- signiere' && enthaelt "$b" '--oeffentlich updater-schluessel.pub' && echo ja)" = ja
 w="$(schritt "$DESKTOPREL" desktop-veroeffentlichen "Ablage-Skript (Stand dieses Workflows)")"
 pruefe "desktop.yml: Ablage-Skript vom Stand des Workflows, ohne Zugangsdaten" \
   test "$(enthaelt "$w" "path: werkzeug" && fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja

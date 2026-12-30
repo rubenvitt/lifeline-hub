@@ -2,7 +2,7 @@
 titel: Karten
 gruppen: [administration]
 reihenfolge: 640
-quellen: [frontend/src/karten/OnlineQuellenVerwaltung.tsx, frontend/src/karten/OnlineQuelleFormModal.tsx, frontend/src/karten/AusKatalogModal.tsx, frontend/src/karten/OfflineKartenVerwaltung.tsx, frontend/src/karten/OfflineRegionPicker.tsx, frontend/src/karten/AutoAktualisierungZeile.tsx, frontend/src/karten/KartenOfflineSektion.tsx, src/routes/karte.rs, src/karte/auto_aktualisierung.rs, src/karte/adressindex.rs]
+quellen: [frontend/src/karten/OnlineQuellenVerwaltung.tsx, frontend/src/karten/OnlineQuelleFormModal.tsx, frontend/src/karten/AusKatalogModal.tsx, frontend/src/karten/OfflineKartenVerwaltung.tsx, frontend/src/karten/OfflineRegionPicker.tsx, frontend/src/karten/AutoAktualisierungZeile.tsx, frontend/src/karten/KartenOfflineSektion.tsx, src/routes/karte.rs, crates/lifeline-fachmodule/src/karte/auto_aktualisierung.rs, crates/lifeline-fachmodule/src/karte/adressindex.rs]
 ---
 
 ## Überblick
@@ -89,6 +89,9 @@ die nächste Prüfung ansteht.
   dunklen Karte sind die taktischen Zeichen hell umrandet, auf einer hellen nicht, auch nachts.
   Ohne den Schalter gilt eine Quelle als hell. „OpenFreeMap Dark“ aus dem Katalog kommt als
   dunkle Karte an.
+- Läuft der Server bewusst ohne Internet, steht über der Liste „Online-Quellen: auf diesem
+  Server abgeschaltet“. Die Quellen bleiben eingetragen und bearbeitbar, die Lagekarte zeigt nur
+  die Offline-Karten.
 
 ### Offline-Karten
 
@@ -107,6 +110,11 @@ die nächste Prüfung ansteht.
   die Adressen dieser Region auch ohne Internet (siehe [Einsatzdaten](einsatzdaten.md)). Scheitert
   nur der Adressindex, bleibt die Karte in Betrieb, und ein schon vorhandener Index bleibt
   stehen. „Löschen“ entfernt den Index mit der Karte.
+- Läuft der Server bewusst ohne Internet und ist keine eigene Katalogadresse eingerichtet, steht
+  statt „Region aufs Gerät bringen“ der Satz „Offline-Katalog: auf diesem Server abgeschaltet“.
+  Eine Karte kommt dann über „Gebaute Region übernehmen“ (Datei im Kartenverzeichnis) oder
+  „Per URL herunterladen“ auf den Server. Die automatische Aktualisierung steht auf „auf diesem
+  Server abgeschaltet“, ihr Schalter ist gesperrt, und „Jetzt aktualisieren“ fehlt.
 - „Bauen & laden“ und „Jetzt aktualisieren“ mit Neubau brauchen den Kartenbau-Dienst. Ist er
   nicht eingerichtet, stehen nicht gebaute Regionen als „Nicht gebaut“ da.
 - „Löschen“ fragt mit „Offline-Karte löschen?“ nach. Offline-Karten brauchen viel Platz auf dem

@@ -2,7 +2,7 @@
 titel: Benutzer
 gruppen: [administration]
 reihenfolge: 650
-quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/passkeys.rs, frontend/src/auth/PasskeyListe.tsx, src/routes/sitzung.rs, src/auth/session.rs, src/auth/mod.rs, src/auth/oidc/provisioning.rs, src/instanz/stammdaten/uebernehmen.rs, frontend/src/admin/AdminLayout.tsx, src/routes/personal.rs, src/routes/fahrzeug.rs]
+quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/passkeys.rs, frontend/src/auth/PasskeyListe.tsx, src/routes/sitzung.rs, crates/lifeline-einsatz/src/auth/session.rs, crates/lifeline-einsatz/src/auth/mod.rs, crates/lifeline-einsatz/src/auth/oidc/provisioning.rs, crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs, frontend/src/admin/AdminLayout.tsx, src/routes/personal.rs, src/routes/fahrzeug.rs]
 ---
 
 ## Überblick
@@ -231,10 +231,15 @@ wird. Ein Name, den niemand hier eintippt, wird dagegen auf seine ersten 200 Zei
 Bezieht die Organisation ihre Stammdaten aus einer Kopplung (siehe
 [Instanzkopplung](instanzkopplung.md)), trägt jedes Konto „vom Hub“ oder „nur hier“. Bei einem
 Konto vom Hub sind Name, Rollen, Deaktivieren und Reaktivieren gesperrt („Wird am Hub
-gepflegt“); ein Einmalpasswort für die Anmeldung vor Ort, das Zurücksetzen des zweiten Faktors
-und das Beenden von Anmeldungen gehen weiter. Am Hub zeigt die Liste bei einem System-Admin ohne
-Passkey „Für die Anmeldung am ELW zuerst einen Passkey einrichten“: ohne Passkey kommt sein
-Passwort nicht am ELW an.
+gepflegt“); ein Einmalpasswort für die Anmeldung vor Ort, das Zurücksetzen des zweiten Faktors,
+das Beenden von Anmeldungen und der Schalter „Neue Oberfläche in Übungen“ gehen weiter. Am Hub
+zeigt die Liste bei einem System-Admin ohne Passkey „Für die Anmeldung am ELW zuerst einen Passkey
+einrichten“: ohne Passkey kommt sein Passwort nicht am ELW an.
+
+### Neue Oberfläche in Übungen
+
+Den Schalter „Neue Oberfläche in Übungen“ im Dialog „Benutzer bearbeiten“ und was er bewirkt,
+beschreibt das Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md).
 
 ### Nachvollziehbarkeit
 

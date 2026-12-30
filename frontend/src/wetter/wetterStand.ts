@@ -37,11 +37,15 @@ export const OBERGRENZE_MS: Record<WetterTeilName, number> = {
 
 export { PEGEL_STAND_UNBEKANNT as STAND_UNBEKANNT, VERALTET };
 
-export type TeilStandArt = 'aktuell' | 'veraltet' | 'unbekannt' | 'kein_ort';
+export type TeilStandArt = 'aktuell' | 'veraltet' | 'unbekannt' | 'kein_ort' | 'abgeschaltet';
+
+/** Der Server läuft ohne Internet (`--internet false`, LLH-2680): kein Stand, keine Störung. */
+export const ABGESCHALTET = 'Auf diesem Server abgeschaltet';
 
 export interface TeilStand {
   art: TeilStandArt;
-  /** „Stand 1425" · „Messung 1420" (`messStand`) · „Stand unbekannt" · `null` ohne Einsatzort. */
+  /** „Stand 1425" · „Messung 1420" (`messStand`) · „Stand unbekannt" · `null` ohne Einsatzort
+   *  und ohne Internet. */
   stand: string | null;
 }
 
@@ -55,6 +59,7 @@ function einordnen(
   konv: AnzeigeKonventionen,
 ): TeilStand {
   if (zustand === 'kein_ort') return { art: 'kein_ort', stand: null };
+  if (zustand === 'abgeschaltet') return { art: 'abgeschaltet', stand: null };
   const epoche = zeitpunkt ? Date.parse(zeitpunkt) : Number.NaN;
   if (zustand !== 'ok' || !Number.isFinite(epoche)) {
     return { art: 'unbekannt', stand: PEGEL_STAND_UNBEKANNT };

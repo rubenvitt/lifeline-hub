@@ -2206,7 +2206,9 @@ describe('FahrzeugePage · Datenzustände', () => {
     const { container } = zeige(
       http.get('/api/incidents/7/vehicles', () => HttpResponse.json([ef])),
       http.post('/api/incidents/7/personnel', async ({ request }) => {
-        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        const { client_id, ...rest } = (await request.json()) as { client_id?: unknown };
+        // Die API-Schicht legt der Anlage eine Kennung bei (LLH-2695).
+        aufrufe.push(`POST ${JSON.stringify(rest)} · Kennung ${typeof client_id}`);
         return HttpResponse.json({ id: 91, name: 'Neu Nina' });
       }),
       http.put('/api/incidents/7/vehicles/:efId/crew/:epId', ({ params }) => {
@@ -2220,7 +2222,7 @@ describe('FahrzeugePage · Datenzustände', () => {
     await userEvent.keyboard('Neu Nina');
     await userEvent.click(await screen.findByText('„Neu Nina“ als Person anlegen'));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
-    expect(aufrufe[0]).toBe('POST {"adhoc":{"name":"Neu Nina"}}');
+    expect(aufrufe[0]).toBe('POST {"adhoc":{"name":"Neu Nina"}} · Kennung string');
     expect(aufrufe[1]).toBe('PUT 10/91');
   });
 });
@@ -2554,7 +2556,8 @@ describe('FahrzeugePage — FMS-Tableau', () => {
     });
     act(() => knopf.focus());
     fireEvent.keyDown(knopf, { key: '4' });
-    await waitFor(() => expect(patches).toEqual([{ status_id: 3 }]));
+    // Mit dem gesehenen Status als Altwert: ein fremder Wechsel dazwischen fragt nach.
+    await waitFor(() => expect(patches).toEqual([{ status_id: 3, erwartet: { status_id: 2 } }]));
     // Serverstand übernommen: der Statusblock zeigt die Ziffer 4.
     await waitFor(() => expect(within(knopf).getByText('4')).toBeInTheDocument());
   });

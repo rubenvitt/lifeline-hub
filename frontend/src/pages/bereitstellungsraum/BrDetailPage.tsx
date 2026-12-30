@@ -825,6 +825,7 @@ export default function BrDetailPage() {
           <Stapel abstand="sm">
             {veraltet && (
               <SeitenStandVeraltet
+                deckt={[einsatzKeys.einsatz(einsatzId), einsatzKeys.brDetail(einsatzId, brId)]}
                 onWiederholen={() => {
                   if (einsatzQuery.isError) void einsatzQuery.refetch();
                   if (detailQuery.isError) void detailQuery.refetch();

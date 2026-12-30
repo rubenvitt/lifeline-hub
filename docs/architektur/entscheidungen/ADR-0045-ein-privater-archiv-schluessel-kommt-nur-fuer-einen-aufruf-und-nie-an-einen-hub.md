@@ -6,8 +6,8 @@ ersetzt_durch: ADR-0051
 datum: 2026-11-13
 gilt_fuer:
   - src/routes/archiv_einspielen.rs
-  - src/einsatz/archiv/einspielen.rs
-  - src/instanz/repo.rs
+  - crates/lifeline-fachmodule/src/einsatz/archiv/einspielen.rs
+  - crates/lifeline-fuehrung/src/instanz/repo.rs
 herleitung:
   - openspec/changes/archive/2026-11-14-yftpw99d-archiv-einspielen-verwaltung/design.md
   - LLH-1711 (Weg mit Ruben am 13.11.2026 abgestimmt)
@@ -35,13 +35,13 @@ herleitung:
 
 ```sh
 verlange 'fordere_keinen_hub\(&state\)\.await\?' src/routes/archiv_einspielen.rs
-verlange 'pub async fn wird_erreicht\(' src/instanz/repo.rs
-verlange "zustand IN \('angebahnt', 'aktiv'\)" src/instanz/repo.rs
+verlange 'pub async fn wird_erreicht\(' crates/lifeline-fuehrung/src/instanz/repo.rs
+verlange "zustand IN \('angebahnt', 'aktiv'\)" crates/lifeline-fuehrung/src/instanz/repo.rs
 verlange 'Ziel::EigeneOrg\(benutzer\.org_id\)' src/routes/archiv_einspielen.rs
 verlange 'SecretBox' src/routes/archiv_einspielen.rs
 verbiete 'from_utf8_lossy' src/routes/archiv_einspielen.rs
 verlange 'spawn_blocking' src/routes/archiv_einspielen.rs
-verlange 'spawn_blocking' src/einsatz/archiv/einspielen.rs
+verlange 'spawn_blocking' crates/lifeline-fachmodule/src/einsatz/archiv/einspielen.rs
 verbiete 'tracing::[a-z]+!\([^)]*schluessel' src/routes/archiv_einspielen.rs
 ```
 

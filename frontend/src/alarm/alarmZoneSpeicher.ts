@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { BenachrichtigungStufe } from '../api/types';
+import type { Nummer } from './reihenfolge';
 
 /**
  * Was die Alarmzone zeigt (LLH-1735, Spec `benachrichtigungen`, „Alarmzone verdeckt nichts“,
@@ -18,6 +19,19 @@ export interface ZonenEintrag {
   beschreibung?: string;
   /** Ganzer Text hinter einer gekürzten Beschreibung, im `title`. */
   beschreibungVoll?: string;
+  /** Ziel von „Öffnen“. */
+  pfad: string;
+  /** Server-Benachrichtigung dahinter; fehlt bei der Unwetterwarnung, die der Browser erkennt. */
+  benachrichtigungId?: number;
+  /**
+   * Einsatz, dessen Rahmen ihn gemeldet hat; `null` in der Org-Zentrale. Beim Wechsel zeichnet der
+   * nächste Rahmen, bevor der vorige geräumt hat: Wer Einträge liest, nimmt nur seine.
+   */
+  einsatzId: number | null;
+  /** Seine Stelle in der Reihenfolge, zum Vergleich mit der Frage nach der Alarmliste. */
+  nummer: Nummer;
+  /** Wann es geschah, als Zeit des Servers, zum Anzeigen. */
+  seit: string;
   /** Kurzer Name der Art für die Zählung der gebündelten Zone („2 × Auftrag überfällig“). */
   name: string;
   /** Springt zum Bezug und quittiert. */

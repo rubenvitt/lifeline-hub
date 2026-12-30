@@ -1,0 +1,251 @@
+/* Tafel (Regel 26): Nur die Fläche rollt quer, von Halt zu Halt; Breiten und Halte setzt
+   `useTafelSeiten.ts`. In einer schmalen Fläche stehen die Spalten untereinander. Der Innenabstand
+   lässt dem Fokusrahmen am Rand Platz. */
+.ll-tafel {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-start;
+  gap: max(var(--ll-b) * 0.75, var(--ll-a));
+  min-width: 0;
+}
+
+.ll-tafel-flaeche {
+  display: flex;
+  flex: 1 1 0;
+  /* Gleich hoch: Auch unter einer leeren Spalte lässt sich ablegen. */
+  align-items: stretch;
+  gap: inherit;
+  min-width: 0;
+  padding: calc(var(--ll-b) * 0.25);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: calc(var(--ll-b) * 0.25);
+}
+
+.ll-tafel-spalte {
+  position: relative;
+  display: grid;
+  flex: 1 0 0;
+  gap: var(--ll-a);
+  align-content: start;
+  min-width: calc(var(--ll-b) * 15.5);
+}
+
+.ll-tafel-spalte[data-halt] {
+  scroll-snap-align: start;
+}
+
+.ll-tafel-spalte:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+}
+
+.ll-tafel-spalte[data-leer] {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc(var(--ll-b) * 15.5);
+}
+
+/* Auf der Höhe der Köpfe: am Rand der Tafel der Weg zu dem, was nicht mehr hineinpasst. */
+.ll-tafel-wege {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ll-a);
+  padding-block: calc(var(--ll-b) * 0.25);
+}
+
+/* Lange Namen machten die Tasten sonst höher als die Blöcke daneben. */
+.ll-tafel-verdeckt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ll-tafel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hier steht nur ein Name: „Neu / ohne Abschnitt“ passt in drei Zeilen. */
+.ll-tafel-zurueck {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.ll-tafel-kopf {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 calc(var(--ll-b) * 0.6);
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  background: var(--ll-hoch);
+}
+
+.ll-tafel-titel {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Solange jemand etwas verschiebt, ist der ganze Kopf eine Taste. */
+[data-ziel] {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-tafel-ziel {
+  min-width: var(--ll-ziel);
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ll-bedien);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-tafel-ziel::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ll-tafel-ziel[aria-disabled='true'] {
+  color: inherit;
+  cursor: not-allowed;
+}
+
+.ll-tafel-ziel:focus-visible {
+  outline: 0;
+}
+
+.ll-tafel-ziel:focus-visible::after {
+  outline: 2px solid var(--ll-text);
+  outline-offset: -5px;
+}
+
+@media (hover: hover) {
+  .ll-tafel-ziel:not([aria-disabled='true']):hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.ll-tafel-summe {
+  font-weight: 600;
+}
+
+.ll-tafel-lage {
+  flex-basis: 100%;
+  color: var(--ll-neben);
+}
+
+.ll-tafel-kopf > .ll-tafel-lage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--ll-b) * 0.8);
+}
+
+/* Nebeneinander sind Kopf und Blöcke Zeilen der Spalte, der Behälter ist nur für die Klappe da. */
+.ll-tafel-inhalt:not([hidden]) {
+  display: contents;
+}
+
+/* Untereinander: Der ganze Kopf klappt auf und zu. */
+.ll-tafel-klappe {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-tafel-klappe::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ll-tafel-klappe:focus-visible {
+  outline: 0;
+}
+
+.ll-tafel-klappe:focus-visible::after {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-tafel-klappe > :first-child {
+  flex: none;
+}
+
+.ll-tafel-klappe[aria-expanded='true'] > :first-child {
+  transform: rotate(90deg);
+}
+
+.ll-tafel-kopf[data-klappe] {
+  align-content: center;
+  min-height: var(--ll-ziel);
+}
+
+/* Die zweite Zeile beginnt unter dem Namen, nicht unter dem Pfeil. */
+.ll-tafel-kopf[data-klappe] > .ll-tafel-lage {
+  align-items: center;
+  padding-inline-start: 1.5em;
+}
+
+.ll-tafel-kopf[data-klappe] > .ll-tafel-lage > :first-child {
+  margin-inline-end: auto;
+}
+
+/* Der Kopf ist gleich hoch, ob rechts Offenes steht, etwas zur Frage passt oder nichts. */
+.ll-tafel-kopf[data-klappe] > .ll-tafel-lage > .ll-stand {
+  padding-block: 0;
+}
+
+@container (max-width: 559.98px) {
+  .ll-tafel-flaeche {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+  }
+
+  .ll-tafel-spalte,
+  .ll-tafel-spalte[data-leer] {
+    flex: none;
+    /* Sonst schöbe eine Zeile, die nicht umbricht, die Spalte aus dem Bild. */
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* Am Handy beginnen die Köpfe an der Kante der Zeilen darüber. Untereinander schneidet nichts den
+   Fokusrahmen ab, quer liegt der Platz für ihn in der Polsterung der Seite. */
+@media (max-width: 767.98px) {
+  .ll-tafel-flaeche {
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 500px) {
+  .ll-tafel-flaeche {
+    margin-inline: calc(var(--ll-b) * -0.25);
+  }
+}

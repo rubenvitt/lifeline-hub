@@ -5,6 +5,7 @@ import { ApiError, NetzFehler } from './client';
 import { ETB_FREI_GC_MS, erzeugeQueryClient } from './queryClient';
 import { einsatzKeys } from './queryKeys';
 import { HOECHSTLIEGEZEIT_MS } from '../offline/lagebildStart';
+import { ladeGedaechtnis, speichereGedaechtnis } from '../wetter/unwetterGedaechtnis';
 import { SITZUNG_ABGELAUFEN, sitzungsMeldungZuruecksetzen } from '../auth/sitzungsEvent';
 
 afterEach(() => sitzungsMeldungZuruecksetzen());
@@ -215,6 +216,28 @@ describe('erzeugeQueryClient — Rechteentzug räumt das Lagebild (LFH-723, desi
     expect(client.getQueryData(einsatzKeys.etbZaehler(7, {}))).toEqual({ anzahl: 3 });
     expect(client.getQueryData(einsatzKeys.personen(8))).toEqual([{ id: 2 }]);
   });
+
+  it.each([
+    ['auf den Einsatz', einsatzKeys.einsatz(7), false],
+    ['auf das Wetter', einsatzKeys.wetter(7), false],
+    ['auf ein anderes Modul', einsatzKeys.personen(7), true],
+  ])(
+    '403 %s räumt gemerkte Unwetterwarnungen nur, wenn es sie betrifft',
+    async (_, queryKey, isGemerkt) => {
+      const client = erzeugeQueryClient({ queries: { retry: false } });
+      const gesehen = {
+        stufe: 'schwer' as const,
+        gesehenAt: Date.now(),
+        gerufenUm: 1,
+        quittiertUm: 2,
+      };
+      const voll = { ...gesehen, warnungen: [{ ereignis: 'GEWITTER' }] };
+      for (const einsatz of [7, 8]) speichereGedaechtnis(31, einsatz, { g: voll });
+      await client.fetchQuery({ queryKey, queryFn: verboten }).catch(() => {});
+      expect(ladeGedaechtnis(31, 7)).toEqual({ g: isGemerkt ? voll : gesehen });
+      expect(ladeGedaechtnis(31, 8)).toEqual({ g: voll });
+    },
+  );
 
   it('läuft bei zwei beobachteten Queries desselben Prefix nicht in eine Abrufschleife', async () => {
     const client = erzeugeQueryClient({ queries: { retry: false } });

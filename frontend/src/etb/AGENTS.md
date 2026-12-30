@@ -143,6 +143,14 @@ Ableitungen in `etb/zeitachseModell.ts`)
     sichtbar ins Feld (D2a der Change `yxunr5lj`). Andere Formulare senden nach Spec `zeiteingabe`
     den alten Wert. Ein Nachtrag über
     Mitternacht nennt die Erfassung mit Tag (`nachtragText`).
+- **Die Prüfung vor dem Senden steht einmal**, in `checkEintrag` (`etb/eintragPruefung.ts`): Text, `/zeit`,
+  Befehl, Von und An, Länge, unlesbare Zeit, in dieser Folge. Die Erfassung hier und die Schreibzeile
+  des neuen Rahmens (`lebenslinie/rahmen/useSchreibzeile.ts`) fragen beide sie; eine neue Regel für
+  Einträge gehört dorthin, die Fläche entscheidet nur, wo der Grund steht.
+- **Einträge je fünf Minuten** (`GET …/etb/timeline?from&to`, `etb/repo.rs:timeline`): nach
+  `ereigniszeit`, `from <= t < to`, höchstens 24 h (länger oder `to` nicht nach `from`: 422);
+  zählt, was die Liste ohne Filter zeigt (auch System und Berichtigungen). Key `etbTimeline` unter dem
+  Prefix `etb`, nicht im Lagebild offline.
 - **Kopfzahl und Typ-Segmente zählt der Server über DENSELBEN Filter** (LFH-612,
   `GET …/etb/counts`, `etb/repo.rs:filter_bedingung`, Parameter nur über
   `routes/etb.rs:filter_merkmale`; Parität `tests/etb_zaehler.rs`). Ein Bilanz-Paneel gibt es
@@ -206,7 +214,7 @@ Ableitungen in `etb/zeitachseModell.ts`)
   berichtigt, nachgetragen, Anhang, Dokument oder Rückverweis brechen die Folge, ebenso die
   Lesemarke. Schlüssel ist der älteste Eintrag (offen bleibt offen); ein Sprung klappt im Render
   auf. Kein Bündel unter `typ=system`, unter `q` und nie im Druck.
-- **Modulzähler** (`GET …/module-counts`, `src/einsatz/zaehler.rs`): ETB, Betroffene, Einheiten,
+- **Modulzähler** (`GET …/module-counts`, `crates/lifeline-fachmodule/src/einsatz/zaehler.rs`): ETB, Betroffene, Einheiten,
   Abschnitte, Dokumente (LFH-666) als Gesamtmenge; Meldungen, Aufträge, Erinnerungen, Chat,
   Lagemeldungen und Nachforderungen (davon überfällig, LLH-1145) als Handlungsmenge. Der Server zählt sie per Aggregat ohne Listen zu laden, über dieselben
   SQL-Fragmente wie die Listen (LFH-935, `tests/modul_zaehler_abfragen.rs`). Ablösung (Uhr), Betreuung und Wetter/Pegel (LFH-663) zählt der Browser
@@ -279,6 +287,13 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Entwurf, nie eine gemeinsame Tabelle — Tabs überschrieben sich; Quittung per `stand`);
   `entwuerfeLaden` trägt nach, jüngere Plattenfassung gewinnt.
   Nachweis `e2e/etb-entwurf-tabs.spec.ts`: ausstehend beim Reload und gespeichert getrennt.
+- **Nach dem Absenden geht es gleich im nächsten Entwurf weiter** (LLH-2685, wie die
+  Schreibzeile, `lebenslinie/AGENTS.md`): `EtbEntwurfsTabs` öffnet beim Übergeben an den Server
+  einen anderen offenen oder einen neuen Entwurf (Übernahme und Typ schon jetzt), der gesendete
+  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist. Gesendet wird in Reihe
+  (`kette`), doppelt nie (client_id = Entwurfs-id). Abgelehnt kehrt er zurück, solange der
+  offene nichts Eigenes trägt (`nichtsEigenes`), sonst steht er als Reiter mit Warnzeichen
+  daneben. Während eines Uploads bleibt die Erfassung gesperrt (`readOnly={sendet}`).
 - **ETB-Entwürfe gehören der Person, die sie schreibt** (LFH-767): `benutzer_id` am Entwurf,
   gelesen nur über den Index `by-benutzer-einsatz`, Aktiv-Merker `aktivSchluessel(benutzer,
 einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsende (401) nicht

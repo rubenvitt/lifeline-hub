@@ -1,0 +1,48 @@
+[package]
+name = "lifeline-kern"
+# Dieselbe Version wie der Hub (LLH-2697): `ausgehend` nennt sie im User-Agent.
+version.workspace = true
+edition = "2021"
+description = "Kern der Bibliothek: Fehler, Datenbank, Transaktionen, Zeit, Grundbausteine (LLH-2692, ADR-0204)"
+license-file = "../../LICENSE"
+publish = false
+
+# Unterste Schicht der Bibliothek (ADR-0204): hängt von keinem anderen eigenen Crate ab. Das Paket
+# `lifeline-hub` gibt jedes Modul unter seinem alten Namen weiter (`pub use`), `crate::error` und
+# `lifeline_hub::db` gelten so unverändert. Versionen und Features wie im Hub; Cargo vereinigt die
+# Features ohnehin.
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "sqlite-deserialize"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+serde_path_to_error = "0.1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
+futures = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+tempfile = "3"
+age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
+age-core = "0.13"
+sha2 = "0.11"
+base64 = "0.23"
+flate2 = "1"
+utoipa = "6"
+tower = { version = "0.5", features = ["util", "limit"] }
+ipnet = "2"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full", "test-util"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[features]
+# Testhilfen für die Unit-Tests der Crates darüber (ADR-0204): was hier nur unter `cfg(test)`
+# stünde, sähen sie nicht, weil eine Abhängigkeit nie mit `cfg(test)` gebaut wird. Nur als
+# Dev-Abhängigkeit einschalten.
+testhilfen = []

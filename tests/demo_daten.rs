@@ -593,8 +593,9 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
-    // Neun Arten plus der Zeichenbegriff (LLH-2579), den die Lage einer frischen Org anlegt.
-    assert_eq!(je_art.len(), 10, "{importiert}");
+    // Neun Arten plus der Zeichenbegriff (LLH-2579) und das Beispiel-Drehbuch (LLH-2716), die
+    // die Lage einer frischen Org anlegt.
+    assert_eq!(je_art.len(), 11, "{importiert}");
     for zeile in je_art {
         // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
         let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
@@ -1452,6 +1453,20 @@ async fn nachbar_mit_stammdaten(app: &axum::Router, admin: &str) {
         .to_string(),
     )
     .await;
+    // LLH-2716: das Beispiel-Drehbuch der Übungslage gibt es schon (gleicher Titel); der Import
+    // benutzt es unverändert mit und lässt es beim Entfernen stehen.
+    post(
+        "/api/exercise-scripts".into(),
+        serde_json::json!({
+            "format": "lifeline-hub/drehbuch",
+            "version": 1,
+            "title": "Starkregen Musterstadt – Abend der Pegelspitze",
+            "cast": [{ "role": "Leitstelle", "kind": "leitstelle" }],
+            "injects": [],
+        })
+        .to_string(),
+    )
+    .await;
 }
 
 /// Stand vor dem Import: nach Import und Entfernen tragen alle Nutzdatentabellen dieselben
@@ -1923,7 +1938,7 @@ async fn liste_zeigt_uebungskonten_als_demo() {
 
 /// Neu importieren mit Häkchen über HTTP (Final-Review LLH-2497, Review Focus 1): no-store,
 /// neue Passwörter, die Sitzung des vorigen Übenden endet, sein Passwort und sein Passkey taugen
-/// nicht mehr, das neue Passwort verlangt den Wechsel.
+/// nicht mehr, das neue Passwort verlangt den Wechsel, der Schalter für die neue Oberfläche ist aus.
 #[tokio::test]
 async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
     let (app, pool) = common::setup_mit_optionen(AN).await;
@@ -1960,6 +1975,12 @@ async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
     .execute(&pool)
     .await
     .unwrap();
+    // Für den vorigen Übenden war die neue Oberfläche vorgemerkt.
+    sqlx::query("UPDATE benutzer SET neue_oberflaeche = 1 WHERE benutzername = ?")
+        .bind(&name)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let (status, cache, neu) = mit_body(
         &app,
@@ -2014,6 +2035,16 @@ async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
         .unwrap(),
         0,
         "der Passkey des vorigen Übenden ist weg"
+    );
+    assert!(
+        !sqlx::query_scalar::<_, bool>(
+            "SELECT neue_oberflaeche FROM benutzer WHERE benutzername = ?"
+        )
+        .bind(&name)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "die nächste Person beginnt mit der gewohnten Oberfläche"
     );
     for aktion in ["benutzer_deaktiviert", "benutzer_reaktiviert"] {
         assert_eq!(

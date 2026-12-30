@@ -1,8 +1,9 @@
 //! Update der Hülle (desktop-auslieferung). Quelle ist `latest.json`: für eine stabile Hülle am
 //! neuesten STABILEN Release (Endpunkt in `tauri.conf.json`), für eine Hülle im Alpha- oder
 //! Beta-Kanal das Manifest des Kanals (`ALPHA_KANAL`, `BETA_KANAL`, `kanal.rs`, LLH-1280,
-//! LLH-1545). Die Signatur prüft der Updater in jedem Fall gegen den öffentlichen Schlüssel aus
-//! `tauri.conf.json`.
+//! LLH-1545). Die Signatur prüft der Updater in jedem Fall gegen den öffentlichen SLH-DSA-Schlüssel
+//! aus `updater-schluessel.pub` (LLH-2656, ADR-0191), solange dort keiner steht gegen den
+//! Ed25519-Schlüssel aus `tauri.conf.json`.
 //!
 //! Nie ohne Zustimmung, und zweimal gefragt: erst ob geladen wird, dann — wenn das Update da
 //! ist — ob JETZT neu gestartet wird. Der Download dauert im ELW-Uplink Sekunden bis Minuten, und
@@ -23,6 +24,15 @@ use crate::kanal::{self, Kanal};
 /// Obergrenze für die Prüfung. Im Einsatz-LAN ohne Internet endet sie sonst erst mit dem
 /// TCP-Timeout des Systems.
 const FRIST: Duration = Duration::from_secs(10);
+
+/// Öffentlicher SLH-DSA-Schlüssel des Updaters (LLH-2656); `None`, solange die Datei nur
+/// Kommentare trägt.
+fn updater_schluessel() -> Option<&'static str> {
+    include_str!("../updater-schluessel.pub")
+        .lines()
+        .map(str::trim)
+        .find(|z| !z.is_empty() && !z.starts_with('#'))
+}
 
 /// Manifeste der Vorabkanäle, fortgeschrieben vom Job `desktop-kanal` in `artefakte.yml`. Jedes
 /// zeigt auf das neueste veröffentlichte Release seines Kanals mit Desktop-Paketen, auch auf ein
@@ -45,6 +55,9 @@ fn kanal_manifest(kanal: Kanal) -> Option<&'static str> {
 /// Hülle nach einem stabilen Update dort bleibt; scheitert das Merken, prüft sie trotzdem.
 fn updater(app: &AppHandle) -> tauri_plugin_updater::Result<Updater> {
     let mut builder = app.updater_builder().timeout(FRIST);
+    if let Some(schluessel) = updater_schluessel() {
+        builder = builder.pubkey(schluessel);
+    }
     let konfig_dir = app.path().app_config_dir().ok();
     let gemerkt = konfig_dir.as_deref().and_then(kanal::lesen);
     let kanal = kanal::bestimmen(&app.package_info().version.to_string(), gemerkt);
@@ -218,6 +231,16 @@ mod tests {
             assert!(url
                 .path()
                 .ends_with(&format!("/releases/download/{release}/latest.json")));
+        }
+    }
+
+    /// Steht ein Schlüssel in `updater-schluessel.pub`, ist er ein lesbarer SLH-DSA-Schlüssel;
+    /// ein Ed25519-Schlüssel oder ein Tippfehler dort nähme nie wieder ein Update an.
+    #[test]
+    fn updater_schluessel_ist_leer_oder_slh_dsa() {
+        if let Some(zeile) = updater_schluessel() {
+            let pk = updater_signatur::oeffentlich_lesen(zeile).expect("lesbarer Schlüssel");
+            assert_eq!(pk.algorithm(), updater_signatur::Algorithmus::SlhDsa);
         }
     }
 

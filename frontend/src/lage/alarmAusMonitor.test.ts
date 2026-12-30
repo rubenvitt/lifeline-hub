@@ -139,4 +139,34 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
     expect(w.stand).toBe('unvollstaendig');
     expect(w.eintraege.map((e) => e.text)).toEqual(['2 vermisst']);
   });
+
+  it('gescheiterter Abruf mit altem Stand: Einträge bleiben, aber keine Ruhe; Ausgeblendetes fehlt nicht', () => {
+    const lage = {
+      betroffene: { vermisst: 0 },
+      alarm: {
+        sofort_offen: 0,
+        sofort_aelteste_at: null,
+        dringend_offen: 0,
+        bestaetigung_ueberfaellig: 0,
+        auftraege_ueberfaellig: 1,
+        erinnerungen_faellig: 0,
+        nachforderungen_ueberfaellig: 0,
+        abschnitte_kritisch: [],
+        rueckmeldung_ueberfaellig: [],
+        ausgeblendet: ['erinnerungen'],
+      },
+    } as unknown as LagemonitorAnzeige;
+    expect(buildAlarmZeile(alarmAusMonitor(lage), JETZT).stand).toBe('vollstaendig');
+    const w = buildAlarmZeile(alarmAusMonitor(lage, true), JETZT);
+    expect(w.stand).toBe('unvollstaendig');
+    expect(w.eintraege.map((e) => e.text)).toEqual(['1 Auftrag überfällig']);
+    expect(w.fehlend).toEqual([
+      'Meldungen',
+      'Aufträge',
+      'Nachforderungen',
+      'Betroffene',
+      'Einsatzabschnitte',
+      'Rückmeldungen',
+    ]);
+  });
 });

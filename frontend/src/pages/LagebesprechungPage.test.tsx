@@ -287,6 +287,33 @@ describe('LagebesprechungPage · Aufbau', () => {
     expect(screen.queryByRole('region', { name: 'Termin' })).toBeNull();
   });
 
+  it('scheitert neben dem Verlauf auch der Stand, spricht der Kopf trotz des Hinweises am Verlauf', async () => {
+    const VERALTET = /Stand womöglich veraltet/;
+    const { client } = rendere({ stand: zweiStand, verlauf: ZWEI_VERLAUF });
+    expect(await within(await verlaufPaneel()).findAllByRole('listitem')).toHaveLength(2);
+    const ausfall = (...namen: string[]) => {
+      server.use(
+        ...namen.map((n) =>
+          http.get(`/api/incidents/1/${n}`, () => new HttpResponse('<html>', { status: 502 })),
+        ),
+      );
+      return act(async () => {
+        await client.refetchQueries({ queryKey: einsatzKeys.lagebesprechungen(1) });
+        await client.refetchQueries({ queryKey: einsatzKeys.lagebesprechung(1) });
+      });
+    };
+
+    // Nur der Verlauf: Sein Hinweis steht bei ihm, der Kopf schweigt.
+    await ausfall('briefings');
+    const amVerlauf = await within(await verlaufPaneel()).findByText(VERALTET);
+    expect(screen.getAllByText(VERALTET)).toEqual([amVerlauf]);
+
+    // Auch der Stand mit dem nächsten Termin: Den deckt der Hinweis am Verlauf nicht.
+    await ausfall('briefing', 'briefings');
+    await waitFor(() => expect(screen.getAllByText(VERALTET)).toHaveLength(2));
+    expect(within(await verlaufPaneel()).getAllByText(VERALTET)).toHaveLength(1);
+  });
+
   it('der Termin aus dem Paneel geht per PUT hinaus und steht danach in der Seite', async () => {
     const { termine } = rendere();
     const termin = await terminPaneel();

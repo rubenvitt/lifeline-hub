@@ -10,7 +10,11 @@ const token = { colorBgContainer: '#fff', paddingSM: 8, padding: 11, colorBorder
 describe('speicherLeisteStil', () => {
   it('bleibt für die Leiste mit EINEM Knopf, wie sie war', () => {
     const stil = speicherLeisteStil(token);
-    expect(stil).toMatchObject({ position: 'sticky', bottom: 0, paddingBlock: 8 });
+    expect(stil).toMatchObject({
+      position: 'sticky',
+      bottom: 'var(--lfh-rahmen-unten, 0px)',
+      paddingBlock: 8,
+    });
     // Die elf bisherigen Nutzer tragen genau „Speichern“: kein Reihenlayout, kein Abstand.
     expect(stil.display).toBeUndefined();
     expect(stil.gap).toBeUndefined();

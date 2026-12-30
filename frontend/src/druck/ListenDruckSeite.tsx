@@ -7,7 +7,8 @@ import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenGeleert, SeitenSkeleton } from '../components/SeitenZustand';
+import { istNachSchwaerzungGeleert } from '../offline/nachSchwaerzungGeleert';
 import Druckkopf from '../components/druck/Druckkopf';
 import DruckKnopf from '../components/druck/DruckKnopf';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
@@ -79,7 +80,7 @@ export default function ListenDruckSeite({
   });
 
   if (einsatzQuery.isLoading) return <SeitenSkeleton />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -141,6 +142,8 @@ export default function ListenDruckSeite({
           title={`Kein Zugriff auf ${modul}`}
           description="Modul gesperrt oder Aufbewahrungsfrist abgelaufen"
         />
+      ) : istNachSchwaerzungGeleert(abfrage.error) ? (
+        <SeitenGeleert onWiederholen={() => void abfrage.refetch()} />
       ) : abfrage.isError ? (
         <Alert
           type="error"

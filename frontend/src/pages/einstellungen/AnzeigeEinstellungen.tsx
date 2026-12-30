@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { App, AutoComplete, Form, Input, Switch } from 'antd';
 import { Select } from '../../components/Select';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
@@ -110,7 +111,7 @@ export default function AnzeigeEinstellungen() {
     return <SeitenSkeleton />;
   }
 
-  if (einstellungenQuery.isError || !einstellungenQuery.data) {
+  if (isNichtGeladen(einstellungenQuery) || !einstellungenQuery.data) {
     return (
       <SeitenFehler
         text="Einstellungen nicht ladbar oder kein Zugriff"

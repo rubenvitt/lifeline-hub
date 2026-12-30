@@ -5,7 +5,7 @@ status: ersetzt
 ersetzt_durch: ADR-0016
 datum: 2026-07-14
 gilt_fuer:
-  - src/auth/**
+  - crates/lifeline-einsatz/src/auth/**
   - src/routes/auth.rs
 herleitung:
   - docs/superpowers/specs/2026-07-14-auth-provider-system-design.md
@@ -32,10 +32,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '^pub async fn anlegen\(' src/auth/session.rs
+verlange '^pub async fn anlegen\(' crates/lifeline-einsatz/src/auth/session.rs
 verbiete 'INSERT INTO session' 'src/routes/**'
-verlange 'matches!\(self, ProviderId::Passwort\)' src/auth/provider/registry.rs
-verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' src/auth/provider/mod.rs
+verlange 'matches!\(self, ProviderId::Passwort\)' crates/lifeline-einsatz/src/auth/provider/registry.rs
+verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' crates/lifeline-einsatz/src/auth/provider/mod.rs
 ```
 
 ## Kontext

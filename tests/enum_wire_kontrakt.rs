@@ -20,7 +20,7 @@
 //! befriedigt worden (ungenutzte Importe sind hier nur eine Warnung, kein Fehler). Nebenbei
 //! löst das die Namenskollision `schaden::AbschlussGrund` vs. `tier::AbschlussGrund` ohne Alias.
 //!
-//! Seit `wire_enum!` (`src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
+//! Seit `wire_enum!` (`crates/lifeline-kern/src/wire_enum.rs`) lesen Serde-Rename, `as_str()` und `parse()` eines
 //! so gebauten Enums dasselbe Literal; Wire == `as_str()` gilt dort per Bau. Die Datei trägt
 //! deshalb vor allem die Vollständigkeit (beide Ebenen oben), die Literal-Pins in `enum_wire!`
 //! und den Vergleich für die handgeschriebenen Enums. Wo ein Enum schon per `enum_wire!`
@@ -30,7 +30,7 @@
 //! ohne Produktivcode-Änderung, gesamter Zwang in dieser einen Testdatei. `strum::EnumIter`
 //! wäre eine neue direkte Dependency (heute nur transitiv via `croner`) samt
 //! `scripts/check-deps.sh`-Exposure und `#[derive]` an 62 Produktiv-Enums; ein handgepflegtes
-//! `const ALLE` je Enum (Muster `src/live/mod.rs`) erzwingt nichts, weil es selbst vergessen
+//! `const ALLE` je Enum (Muster `crates/lifeline-einsatz/src/live/mod.rs`) erzwingt nichts, weil es selbst vergessen
 //! werden kann.
 
 /// Enums **mit** `as_str()`: prüft `serde`-Wire == `as_str()` je Variante und erzwingt per
@@ -63,7 +63,7 @@ macro_rules! enum_wire_as_str {
 /// Zweite Form `… } in <PFAD>::ALLE)`: zusätzlich wird belegt, dass jede Variante in dem
 /// handgepflegten `ALLE`-Slice steht **und** dass `ALLE` genau so viele Einträge hat wie
 /// Varianten gelistet sind (fängt zusätzlich eine Dublette in `ALLE`). Gebraucht für
-/// `LiveEvent`, dessen `ALLE` die Iterationsbasis der SSE-Gate-Tests in `src/live/mod.rs` ist:
+/// `LiveEvent`, dessen `ALLE` die Iterationsbasis der SSE-Gate-Tests in `crates/lifeline-einsatz/src/live/mod.rs` ist:
 /// eine dort vergessene Variante liefe ungegatet an der Modul-Registry vorbei.
 macro_rules! enum_wire {
     ($ty:path { $($var:ident => $wire:expr),+ $(,)? } in $alle:path) => {{
@@ -586,6 +586,68 @@ fn serde_wire_gleich_as_str() {
         Bereitstellung,
     });
 
+    // uebung (LLH-2715)
+    enum_wire!(lifeline_hub::uebung::UebungZustand {
+        Vorbereitet => "vorbereitet",
+        Laeuft => "laeuft",
+        Pausiert => "pausiert",
+        Beendet => "beendet",
+    } in lifeline_hub::uebung::UebungZustand::ALLE);
+    // Drehbuch (LLH-2716): Werte stehen in Dateien anderer Organisationen, also gepinnt.
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Rollenart {
+        Uhs => "uhs",
+        Einheit => "einheit",
+        Leitstelle => "leitstelle",
+    });
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Einlageweg {
+        Funk => "funk",
+        Telefon => "telefon",
+        Melder => "melder",
+        Fax => "fax",
+        Digital => "digital",
+    });
+    // Regie (LLH-2717).
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageZustand {
+        Offen => "offen",
+        Eingespielt => "eingespielt",
+        Uebersprungen => "uebersprungen",
+    } in lifeline_hub::uebung::einlage::EinlageZustand::ALLE);
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageAusgabe {
+        Digital => "digital",
+        Sprechzettel => "sprechzettel",
+    });
+    enum_wire!(lifeline_hub::routes::uebung::SprungZiel {
+        NaechsteEinlage => "next_inject",
+    });
+    enum_wire!(lifeline_hub::uebung::drehbuch::format::Reaktion {
+        Etb => "etb",
+        Meldung => "meldung",
+        Auftrag => "auftrag",
+        Nachforderung => "nachforderung",
+        Lagekarte => "lagekarte",
+    });
+    // Auswertung (LLH-2724).
+    enum_wire!(lifeline_hub::uebung::auswertung::ReaktionStand {
+        Erfuellt => "erfuellt",
+        Offen => "offen",
+        Entfaellt => "entfaellt",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::AuswertungHerkunft {
+        Regel => "regel",
+        Regie => "regie",
+        Digital => "digital",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::NachweisArt {
+        Meldung => "meldung",
+        Etb => "etb",
+        Auftrag => "auftrag",
+        Nachforderung => "nachforderung",
+        Lage => "lage",
+        Gefahr => "gefahr",
+        Zone => "zone",
+        Zeichen => "zeichen",
+    });
+
     // staerke
     enum_wire_as_str!(lifeline_hub::staerke::StaerkePosition {
         Fuehrer,
@@ -743,6 +805,10 @@ fn serde_wire_gleich_as_str() {
         AdapterLanEntzogen,
         AdapterAngehalten,
         AdapterFortgesetzt,
+        AdapterFreigabeVermerkt,
+        AdapterFreigabeEntfernt,
+        AdapterWebhookErzeugt,
+        AdapterWebhookEntfernt,
         FremdebenenLanErlaubt,
         FremdebenenLanEntzogen,
         OrtungEingeschaltet,
@@ -773,6 +839,13 @@ fn serde_wire_gleich_as_str() {
         EinsatzrolleGeaendert,
         EinsatzrolleGeloescht,
         EinsatzrolleBestaetigt,
+        EinsatzvorschlagAngenommen,
+        EinsatzvorschlagVerknuepft,
+        EinsatzvorschlagVerworfen,
+        EinwurfZugangFreigabeVermerkt,
+        EinwurfZugangFreigabeEntfernt,
+        EinwurfZugangProfilGeaendert,
+        EinwurfZugangProbealarm,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {
@@ -994,6 +1067,7 @@ fn serde_wire_gleich_as_str() {
         ExterneStelle,
         UnterkunftRichtwert,
         ZeichenBegriff,
+        UebungDrehbuch,
     });
     enum_wire_as_str!(lifeline_hub::instanz::repo::InstanzProtokoll {
         Passt,
@@ -1045,6 +1119,7 @@ fn orphan_enums_wire() {
         Ok => "ok",
         Ausgelastet => "ausgelastet",
         NichtErreichbar => "nicht_erreichbar",
+        Abgeschaltet => "abgeschaltet",
     });
     // Quelle eines Treffers der Ortssuche (LLH-1119)
     enum_wire!(lifeline_hub::routes::ort_suche::OrtTrefferQuelle {
@@ -1487,6 +1562,7 @@ fn wetter_teil_zustand_wire() {
         Ok,
         KeinOrt,
         Ausfall,
+        Abgeschaltet,
     });
 }
 
@@ -1842,6 +1918,7 @@ fn demo_bericht_enums_wire() {
         Qualifikation => "qualifikation",
         Einheitenstatus => "fahrzeug_status",
         ZeichenBegriff => "zeichen_begriff",
+        UebungDrehbuch => "uebung_drehbuch",
     });
     // LLH-1576: Die Lage steht im Pfad und als `szenario` am Import-Kopf (CHECK in 0290).
     enum_wire!(lifeline_hub::demo::DemoLage {
@@ -1902,7 +1979,7 @@ fn betreuung_betreuungsstelle_status_wire() {
 /// geändertes Literal nicht auf).
 ///
 /// Zusätzlich (LFH-312): jede Variante muss in `LiveEvent::ALLE` stehen — dem Slice, über das
-/// die SSE-Gate-Tests in `src/live/mod.rs` iterieren.
+/// die SSE-Gate-Tests in `crates/lifeline-einsatz/src/live/mod.rs` iterieren.
 #[test]
 fn live_event_wire() {
     enum_wire!(lifeline_hub::live::LiveEvent {
@@ -1956,9 +2033,20 @@ fn live_event_wire() {
     } in lifeline_hub::live::LiveEvent::ALLE);
 }
 
+/// Gerätestrom der Android-App (LLH-2633, ADR-0197): eigene Familie neben `LiveEvent`; der Leser
+/// der App (`Meldungsleser` in `android/kern`) kennt dieselben Namen.
+#[test]
+fn android_push_ereignis_wire() {
+    enum_wire!(lifeline_hub::android_push::AndroidPushEreignis {
+        Benachrichtigung => "benachrichtigung",
+        Quittiert => "quittiert",
+        Stand => "stand",
+    } in lifeline_hub::android_push::AndroidPushEreignis::ALLE);
+}
+
 /// Org-Ereignisse (LFH-734): eigene Familie neben `LiveEvent`, auf derselben Verbindung. Das
 /// Frontend pinnt dieselbe Menge gegen `ORG_STREAM_EVENTS` (`orgLiveEvent.contract.test.ts`);
-/// die Disjunktheit zu `LiveEvent` prüft `src/live/org.rs`.
+/// die Disjunktheit zu `LiveEvent` prüft `crates/lifeline-einsatz/src/live/org.rs`.
 #[test]
 fn org_live_event_wire() {
     enum_wire!(lifeline_hub::live::org::OrgLiveEvent {
@@ -1966,7 +2054,59 @@ fn org_live_event_wire() {
         Stammdaten => "stammdaten",
         OrgBenachrichtigung => "org_benachrichtigung",
         Planung => "planung",
+        Einsatzvorschlaege => "einsatzvorschlaege",
     } in lifeline_hub::live::org::OrgLiveEvent::ALLE);
+}
+
+/// Alarmübernahme (LLH-1192): Profil des Einwurf-Zugangs und Deutung je Meldung (CHECK in 0481),
+/// Art der Normalform (`kind`), Herkunft und Zustand eines Einsatzvorschlags.
+#[test]
+fn alarmuebernahme_wire() {
+    enum_wire!(lifeline_hub::alarmuebernahme::Profil {
+        Normalform => "normalform",
+        Boswatch => "boswatch",
+        Fireboard => "fireboard",
+        Fe2 => "fe2",
+        Divera => "divera",
+        Postfach => "postfach",
+    });
+    enum_wire!(lifeline_hub::adapter::postfach::mail::MailProfil {
+        Freitext => "freitext",
+        Normalform => "normalform",
+        Fireboard => "fireboard",
+        Fe2 => "fe2",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::AlarmArt {
+        Neu => "neu",
+        Nachtrag => "nachtrag",
+        Abbruch => "abbruch",
+        Abschluss => "abschluss",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::Deutung {
+        Vorschlag => "vorschlag",
+        Beendet => "beendet",
+        OhneFreigabe => "ohne_freigabe",
+        Ungedeutet => "ungedeutet",
+        OhneVorschlag => "ohne_vorschlag",
+        Veraltet => "veraltet",
+        Frueher => "frueher",
+        NachEntscheidung => "nach_entscheidung",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::repo::QuelleArt {
+        Einwurf => "einwurf",
+        Maschine => "maschine",
+        Probe => "probe",
+        Veranstaltung => "veranstaltung",
+        Adapter => "adapter",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::repo::VorschlagZustand {
+        Offen => "offen",
+        Abgelaufen => "abgelaufen",
+        Angenommen => "angenommen",
+        Verknuepft => "verknuepft",
+        Verworfen => "verworfen",
+        Beendet => "beendet",
+    });
 }
 
 /// Spalten der Vorgabe je Funktion (LLH-1421): die Führungsfunktionen mit ihren Wire-Werten und
@@ -2042,6 +2182,7 @@ fn benachrichtigung_wire() {
         EinsatzleitungNotweg => "einsatzleitung_notweg",
         BruchstelleOffen => "bruchstelle_offen",
         EinsatzArchiviert => "einsatz_archiviert",
+        Einsatzvorschlag => "einsatzvorschlag",
     } in lifeline_hub::benachrichtigung::BenachrichtigungArt::ALLE);
     enum_wire!(lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp {
         Einsatz => "einsatz",
@@ -2076,7 +2217,14 @@ fn benachrichtigung_wire() {
         GeraetKopplung => "geraet_kopplung",
         ChatNachricht => "chat_nachricht",
         Adapter => "adapter",
+        Einsatzvorschlag => "einsatzvorschlag",
     } in lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp::ALLE);
+    enum_wire!(lifeline_hub::uebernahme::UebernahmeBezugTyp {
+        Meldung => "meldung",
+        Auftrag => "auftrag",
+        Abloesung => "abloesung",
+        Person => "person",
+    } in lifeline_hub::uebernahme::UebernahmeBezugTyp::ALLE);
 }
 
 // ───────────────────────── Inventar-Guard (LFH-312) ─────────────────────────
@@ -2336,8 +2484,8 @@ fn pfad_match_ist_token_genau() {
     assert!(!pfad_kommt_vor(text, "lifeline_hub::person::Geschlecht"));
 }
 
-/// LFH-892/LFH-1040/LLH-1048/LLH-1579: Gerätekopplung. Die Ansichten stehen als CHECK in
-/// `migrations/0286_geraet_kopplung_einheit.sql`; das Frontend wählt nach ihnen Hülle
+/// LFH-892/LFH-1040/LLH-1048/LLH-1579/LLH-2721: Gerätekopplung. Die Ansichten stehen als CHECK
+/// in `migrations/0498_geraet_kopplung_leitstelle.sql`; das Frontend wählt nach ihnen Hülle
 /// und Startseite, nach der Bindungsart die Stellenauswahl der Kopplungsmaske.
 #[test]
 fn geraet_kopplung_wire() {
@@ -2351,6 +2499,7 @@ fn geraet_kopplung_wire() {
         Verpflegung => "verpflegung",
         Einheit => "einheit",
         Helfer => "helfer",
+        Leitstelle => "leitstelle",
     } in lifeline_hub::geraet::Funktionsansicht::ALLE);
     enum_wire!(lifeline_hub::geraet::Bindungsart {
         Uhs => "uhs",

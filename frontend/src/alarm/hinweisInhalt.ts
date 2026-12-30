@@ -2,23 +2,25 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { ladeAuftrag } from '../api/auftraege';
 import { ladeBefehl } from '../api/befehle';
 import { listeNachrichten } from '../api/chat';
+import { ApiError } from '../api/client';
 import { ladeLagebericht } from '../api/lageberichte';
 import { listeZonen } from '../api/lagezonen';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungArt, BenachrichtigungEreignis, MeldungStatus } from '../api/types';
 import { nachforderungName } from '../nachforderungen/nachforderungName';
-import { ladeErinnerungTitel } from './erinnerungInhalt';
-import { INHALT_FRIST_MS, ladeMeldungInhalt, wortlautAnfang } from './meldungInhalt';
+import { holeErinnerungTitel } from './erinnerungInhalt';
+import { geteilterAbruf } from './hinweisInhaltSpeicher';
+import { holeMeldungInhalt, INHALT_FRIST_MS, wortlautAnfang } from './meldungInhalt';
 
 /**
  * Der Gegenstand eines Hinweises (LLH-1909, Fortsetzung von LLH-1052 und LLH-1737): was Alarmzone,
  * Eingangsband und Verlauf (unter „Neu“) über den Text des Servers hinaus nennen.
  *
  * Titel und Freitexte sind Scrub-Werte: der Server nennt sie weder im Live-Ereignis noch im Text
- * der Benachrichtigung (`src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
+ * der Benachrichtigung (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt sie
  * über die Abrufe, die er ohnehin hat. Der Empfänger darf das Modul des Bezugs lesen
- * (`src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
+ * (`crates/lifeline-einsatz/src/benachrichtigung/aufloesung.rs`), sonst bekäme er den Hinweis nicht. Wo ein Abruf unter
  * dem Key einer Seite liegt, teilt er ihren Cache.
  *
  * | Art | Abruf | zeigt |
@@ -38,7 +40,9 @@ import { INHALT_FRIST_MS, ladeMeldungInhalt, wortlautAnfang } from './meldungInh
  * zeigt auf die Empfängerzeile und eine Erwähnung auf die Nachricht; Auftrag und Kanal stehen nur
  * im Sprungpfad der Benachrichtigung (`pfad`).
  *
- * Antwortet ein Abruf nicht in {@link INHALT_FRIST_MS}, bleibt der Text des Servers. Push-Meldungen
+ * Antwortet ein Abruf nicht in {@link INHALT_FRIST_MS}, steht der Hinweis zuerst mit dem Text des
+ * Servers. Der Abruf läuft weiter; was er später bringt, steht im Speicher je Benachrichtigung
+ * ({@link holeHinweisInhalt}, LLH-2686), und wer ihn abonniert, zeichnet nach. Push-Meldungen
  * bei geschlossener App (`public/alarm-sw.js`) bleiben dabei; nur die Meldung nennt dort auf
  * Wunsch ihren Inhalt (LLH-1369).
  */
@@ -91,6 +95,14 @@ type Kontext = {
 
 type Lader = (e: Quelle, k: Kontext) => Promise<HinweisInhalt | null>;
 
+/**
+ * Ohne Sprungpfad wissen Quittung und Erwähnung nicht, wohin sie gehören. Das ist keine Antwort des
+ * Servers: Der Speicher merkt es sich nicht, ein späterer Anlass mit Pfad fragt neu.
+ */
+function ohnePfad(): never {
+  throw new Error('Sprungpfad fehlt');
+}
+
 /** Eine Liste, die eine Seite gerade geholt hat, reicht (wie bei der Erinnerung). */
 const CACHE_FRISCH_MS = 30_000;
 
@@ -111,12 +123,12 @@ function text(wert: string | null | undefined): string | null {
 }
 
 const meldung: Lader = async (e) => {
-  const m = await ladeMeldungInhalt(e);
+  const m = await holeMeldungInhalt(e);
   return m && { ...LEER, ...m };
 };
 
 const erinnerung: Lader = async (e, k) => {
-  const titel = await ladeErinnerungTitel(e, k.qc);
+  const titel = await holeErinnerungTitel(e, k.qc);
   return titel ? { ...LEER, gegenstand: titel } : null;
 };
 
@@ -124,7 +136,7 @@ const auftrag: Lader = async (e, k) => {
   const quittung = e.bezug_typ === 'auftrag_empfaenger';
   const auftragId =
     e.bezug_typ === 'auftrag' ? e.bezug_id : quittung ? zahlAusPfad(await k.pfad, 'auftrag') : null;
-  if (auftragId == null) return null;
+  if (auftragId == null) return quittung ? ohnePfad() : null;
   const a = await holen(k.qc, einsatzKeys.auftragEinzeln(e.einsatz_id, auftragId), () =>
     ladeAuftrag(e.einsatz_id, auftragId),
   );
@@ -181,8 +193,8 @@ const nachforderung: Lader = async (e, k) => {
 const chat: Lader = async (e, k) => {
   if (e.bezug_typ !== 'chat_nachricht') return null;
   const kanal = zahlAusPfad(await k.pfad, 'kanal');
-  if (kanal == null) return null;
-  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`src/chat/repo.rs`, absteigend).
+  if (kanal == null) return ohnePfad();
+  // Die Seite vor `id + 1` beginnt mit der Nachricht selbst (`crates/lifeline-fuehrung/src/chat/repo.rs`, absteigend).
   const seite = await listeNachrichten(e.einsatz_id, kanal, { aelter: e.bezug_id + 1 });
   const n = seite.find((x) => x.id === e.bezug_id);
   if (!n) return null;
@@ -214,25 +226,62 @@ const LADER: Partial<Record<BenachrichtigungArt, Lader>> = {
   chat_erwaehnung: chat,
 };
 
+type Optionen = {
+  /** Sprungpfad der Benachrichtigung; ohne ihn nennen Quittung und Erwähnung nichts. */
+  pfad?: string | null | Promise<string | null>;
+  qc?: QueryClient | null;
+  /**
+   * Die Kennung der Benachrichtigung. Mit ihr gilt der Speicher: ein Abruf je Benachrichtigung, sein
+   * Ergebnis bleibt (LLH-2686). Ohne sie wird jedes Mal geholt.
+   */
+  id?: number;
+};
+
 /**
- * Holt den Inhalt zu einem Hinweis, höchstens {@link INHALT_FRIST_MS} lang. Wirft nie: ein
- * Fehler, eine Art ohne Gegenstand oder ein fremder Bezug ergeben `null`. `pfad` ist der
- * Sprungpfad der Benachrichtigung; ohne ihn nennen Quittung und Erwähnung nichts.
+ * Hat der Server geantwortet, und zwar endgültig? Dann gilt seine Antwort als Ergebnis und wird
+ * gemerkt. Ohne Antwort (kein Netz, Frist des Clients, Sitzung unterbrochen, Gateway, Drossel)
+ * bleibt der Eintrag frei, und der nächste Anlass fragt neu; ein Zeitgeber fragt nie. So ruft das
+ * Wiederholen keinen zusätzlichen Zugriff am Server hervor (LLH-2686).
  */
-export function ladeHinweisInhalt(
-  e: Ereignis,
-  opts: { pfad?: string | null | Promise<string | null>; qc?: QueryClient | null } = {},
-): Promise<HinweisInhalt | null> {
+function istAntwort(fehler: unknown): boolean {
+  return (
+    fehler instanceof ApiError &&
+    fehler.status >= 400 &&
+    fehler.status < 500 &&
+    ![401, 408, 429].includes(fehler.status)
+  );
+}
+
+/**
+ * Holt den Inhalt zu einem Hinweis ohne Frist. Wirft nie: ein Fehler, eine Art ohne Gegenstand oder
+ * ein fremder Bezug ergeben `null`. Mit `id` holt ihn je Benachrichtigung nur ein Abruf, auch wenn
+ * mehrere zugleich fragen, und das Ergebnis bleibt.
+ */
+export function holeHinweisInhalt(e: Ereignis, opts: Optionen = {}): Promise<HinweisInhalt | null> {
   const lader = LADER[e.art];
   const einsatzId = e.einsatz_id;
   if (!lader || einsatzId == null) return Promise.resolve(null);
-  const abruf = lader(
-    { ...e, einsatz_id: einsatzId },
-    {
-      pfad: Promise.resolve(opts.pfad ?? null).catch(() => null),
-      qc: opts.qc ?? null,
-    },
-  ).catch(() => null);
+  const holen = () =>
+    lader(
+      { ...e, einsatz_id: einsatzId },
+      {
+        pfad: Promise.resolve(opts.pfad ?? null).catch(() => null),
+        qc: opts.qc ?? null,
+      },
+    ).then(
+      (inhalt) => ({ inhalt, merken: true }),
+      (fehler: unknown) => ({ inhalt: null, merken: istAntwort(fehler) }),
+    );
+  return opts.id == null ? holen().then((r) => r.inhalt) : geteilterAbruf(opts.id, holen);
+}
+
+/**
+ * Holt den Inhalt zu einem Hinweis, höchstens {@link INHALT_FRIST_MS} lang. Wirft nie: ein
+ * Fehler, eine Art ohne Gegenstand oder ein fremder Bezug ergeben `null`. Der Abruf läuft nach der
+ * Frist weiter; mit `id` landet sein Ergebnis im Speicher ({@link holeHinweisInhalt}).
+ */
+export function ladeHinweisInhalt(e: Ereignis, opts: Optionen = {}): Promise<HinweisInhalt | null> {
+  const abruf = holeHinweisInhalt(e, opts);
   let uhr: ReturnType<typeof setTimeout> | undefined;
   const frist = new Promise<null>((fertig) => {
     uhr = setTimeout(() => fertig(null), INHALT_FRIST_MS);

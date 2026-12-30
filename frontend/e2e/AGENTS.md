@@ -20,9 +20,37 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   über die Anmeldeseite an (`anmeldenImFormular`): die API-Anmeldung meldet nichts an andere Tabs.
   Einen Einsatz, dessen Dialog der Fall nicht prüft, legt `einsatzPerApi` aus `e2e/einsatz-kern.ts`
   an.
+- **Wenige Ladungen je Test** (LLH-2734): ein voller Seitenaufruf kostet im CI 4–8 s
+  (Vite-Dev-Server, drei Worker). Eine Schleife über Breiten, Stufen oder Datensätze mit je eigenem
+  `goto` wird ein Test je Fall (`for (…) test(…)`), statt am Budget entlangzulaufen; Vorbild
+  `datensicht-schmal.spec.ts` (LFH-464) und `etb-chronologie.spec.ts` (S4). `test.setTimeout` nie
+  unter die CI-Vorgabe von 90 s setzen: `test.setTimeout(60_000)` hebt lokal die 30 s an, KÜRZT
+  aber unter `CI` das Budget.
 - **Eine Ladung je Dichtestufe** (LLH-1665): `ladeInDichte(page, pfad, dichte)` aus
   `e2e/trefflaeche-kern.ts` statt `goto` und danach `stelleDichte` (das lud jede Seite zweimal).
   `stelleDichte` bleibt für einen Stufenwechsel auf einer schon offenen Seite.
+- **Eine neue Seite der Lebenslinie misst `e2e/lebenslinie-kern.ts`** (Vorbild
+  `lebenslinie-messung.spec.ts`), kein eigenes Gate je Seite:
+  - `bereiteMessungVor(page)` einmal vor dem ersten `goto`, dann
+    `ladeInUmstaenden(page, pfad, { hand, licht, breite })` (390, 1280 oder 1440; für den Rahmen auch
+    820, 844 quer und 1600) statt `ladeInDichte`:
+    Es stellt auch das Licht. Nacht gibt es nur auf neuen Seiten.
+  - `messeSeite(page, umstaende, name)` misst die frisch geladene Seite ganz: Ziele, Abstände,
+    Schrift, Kontrast, Überstand, blaue Tasten, Festes, Verschiebung und den Fokus mit Tab und
+    Umschalt+Tab. Vorher auf den Inhalt warten, sonst misst es das Gerippe.
+  - `messeStand(page, umstaende, name)` misst dasselbe ohne Verschiebung und Fokus, für jeden Zustand
+    danach: offene Akte, offenes Blatt, Alarm (`stelleAlarme`). Zustände nacheinander auf einer
+    Ladung, neun Fälle aus Breite und Hand mit wechselndem Licht statt aller 27; kein Fall über 15 s.
+  - Gemessen wird nur in `.ll`. Ein Mangel wird behoben, nicht ausgenommen; was der Kern auslässt
+    (`ALTE_TEILE`, `QUER_ERLAUBT`, `GRUPPEN_TEILE`, `SCHWEBEND`), steht dort mit Grund. Abstände zählen
+    auch zwischen Kopf, Seite, Platz und unterem Rand, solange nichts gerollt ist: nicht vorher rollen.
+  - Ob etwas am unteren Rand ganz im Bild steht, prüft `expectGanzImBild`, nicht `ratio: 1`: Ab
+    Chromium 161 (CI) sitzt Klebendes bis zu ein halbes Pixel tiefer. Die Cloud-Sitzung prüft mit
+    einem älteren Chromium und zeigt das nicht.
+  - Ein zweiter System-Admin kommt aus der Vorbereitung des Laufs (`LL_ADMIN`), nicht aus der Spec:
+    Hat eine andere Spec eine zweite Org angelegt, antwortet die Anlage mit 403 (ADR-0134).
+  - Wer den Kern ändert, ergänzt `lebenslinie-kern.spec.ts`: kleine stehende Seiten, je Fall genau
+    der Befund, den er nennen muss.
 
 - **`toBeVisible()` ist kein Beleg für Klickbarkeit** (LFH-355) — klicken. Ein Test, der eine
   Überdeckung umgeht, testet den Nutzerzustand nicht.
@@ -155,7 +183,7 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   den Versand nicht auf. Das Fax-Doppel meldet ein Fax bei der ersten Abfrage (30 s nach der
   Übergabe) als gesendet.
 - **Der e2e-Server fragt kein echtes Wetter** (LLH-2523): `playwright.config.ts` startet ihn mit
-  `--wetter-doppel` (nur Debug-Build, `src/wetter/doppel.rs`). Jeder verortete Einsatz bekommt
+  `--wetter-doppel` (nur Debug-Build, `crates/lifeline-fachmodule/src/wetter/doppel.rs`). Jeder verortete Einsatz bekommt
   dann dasselbe ruhige Wetter: Warnzelle „Musterstadt“, **keine Warnung**, trockene Vorhersage,
   Messung von vor zehn Minuten. Ohne das ging der Server an Bright Sky, und eine amtliche Warnung
   des Tages stand als Alarm „Unwetterwarnung“ in Alarmzone und Handy-Leiste. Ein Spec stellt das
@@ -163,7 +191,7 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   Werte, stellt er sie selbst über `page.route` auf `/api/incidents/{id}/weather`
   (`e2e/wetter-pegel.spec.ts`, `wetterStub` in `e2e/gate1-ueberlauf.spec.ts`).
 - **Der e2e-Server geht nicht nach draußen** (LLH-2616): `playwright.config.ts` startet ihn mit
-  `--ohne-aussennetz` (nur Debug-Build, `src/ausgehend.rs`). Jeder Abruf des Servers an ein
+  `--ohne-aussennetz` (nur Debug-Build, `crates/lifeline-kern/src/ausgehend.rs`). Jeder Abruf des Servers an ein
   nicht-lokales Ziel scheitert sofort wie ohne Netz, Loopback bleibt erreichbar (zweite Instanz,
   Attrappen auf `127.0.0.1`). Gemessen am 19.12.2026 ging ein Lauf sonst an Pegelonline
   (Zeitreihen, sobald ein Spec Pegel über die echte API festlegt) und je Start an das

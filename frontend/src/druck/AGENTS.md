@@ -14,11 +14,13 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   `html[data-lfh-verdeckt]`, gesetzt von `useSeiteVerdeckt`, `auth/AGENTS.md`): solange sie steht,
   druckt keine Wurzel und nichts von der App, nur der verdeckende Dialog; die Ausblende-Regel der
   Wurzel ruht dann, sonst verschwände auch er. Die Regeln dort tragen nur `display: none`. `*Print.css` tragen
-  nur Eigenheiten. Nachweis `druck/druck.test.ts` und die Specs aus `DRUCK_SPECS` (`playwright.config.ts`:
+  nur Eigenheiten. Beschreibung und Hinweis im Kopf von `EinsatzSeite` („Stand womöglich veraltet“)
+  stehen nie auf Papier; `druck.css` blendet sie samt Hülle für jede Wurzel aus. Nachweis
+  `druck/druck.test.ts` und die Specs aus `DRUCK_SPECS` (`playwright.config.ts`:
   `druck-fluss`, `etb-druck`, `fernmeldeskizze-druck`, `meldebild-druck`, `funkplan-druck`,
   `fuehrungsorganisation-druck`, `dokument-anlage-druck`, `hilfe-druck`,
   `einsatzbericht-deckel-druck`, `koerperschema-druck`, `gefahren-druck`, `schichtplan-druck`,
-  `registrierliste-druck`, `einsatzakte-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
+  `registrierliste-druck`, `einsatzakte-druck`, `kopfhinweis-druck`, `regieplan-druck`, `auswertung-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
   Druckmedium). Druck-Specs mit Lagekarte (`lagekarte-druck`) stehen in `KARTEN_DRUCK_SPECS`:
   Chromium und WebKit, denn der headless Firefox hat kein WebGL2 (LLH-1051).
   Seitenzählung und Logo belegt das Chromium-PDF (`e2e/pdf-kern.ts`). Den echten Umbruch in
@@ -56,7 +58,12 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   `uebung` mit Randfeld je Blatt (Chromium). Ein Blatt mit eigener benannter Seite `X` braucht eine
   Variante `X-uebung` mit demselben Format und Randfeld bei seinem Blatt; die Wahl steht in
   `druck.css` (Wächter `druck/uebungSeiten.guard.test.ts`). Ein Blatt ohne Druckkopf trägt
-  `DruckUebung` im Titel (Bild-Anlage).
+  `DruckUebung` im Titel (Bild-Anlage). Firefox und WebKit kennen keine Randfelder (LLH-2634):
+  dort trägt die Wurzel einer Übung links einen Streifen mit „ÜBUNG“ als Hintergrund (`repeat-y`,
+  `print-color-adjust: exact`), der über jede Seite läuft; `position: fixed` wiederholt WebKit
+  nicht. Er hängt nur unter den Weichen `-moz-appearance` / `hanging-punctuation`, nie am Lageplan
+  (Wächter in `druck/druck.test.ts`). Seitenzahlen gibt es dort nur über die Fußzeile des
+  Browsers. Belegt nur der echte Druck (Firefox über Puppeteer, WebKitGTK), wie der Umbruch.
 - **Ohne Organisation druckt nur die Hilfe** (LFH-1096): `DruckKnopf ohneOrganisation` wartet
   nicht auf Kopf und Logo und fragt `/api/organization` gar nicht (die Hilfe ist ohne Anmeldung
   offen). Jedes Druckstück einer Organisation oder eines Einsatzes bleibt beim Druckkopf. Die
@@ -237,7 +244,7 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   je Kapitel ein `druck-kapitel` mit eigenem `Druckkopf` (`ebene={2}`). Die Kapitel bauen auf den
   Bausteinen der Einzeldrucke (`Bloecke`, `EtbDruckTabelle`, `PersonenDruckTabelle`,
   `AbschnittsText`/`LageberichtText`, `DokumentAnlagenBlaetter`), nie auf deren Seiten. Weiche
-  `akteFreigabe` vor dem Abruf über `AKTE_MODULE` (gespiegelt in `src/einsatzakte/mod.rs`),
+  `akteFreigabe` vor dem Abruf über `AKTE_MODULE` (gespiegelt in `crates/lifeline-fuehrung/src/einsatzakte/mod.rs`),
   `freigabeDesModuls` aus dem Bericht, alles oder nichts. Ein Abruf, nicht-live Key
   `einsatzakteDruck`, `DRUCK_ABFRAGE`, `gcTime: 0` (Betroffene über `…/persons/print`). Befehle
   und Lageberichte nur freigegeben, je Kette der Kopf (`kettenKoepfe`), wie das ZIP. Das ZIP ist

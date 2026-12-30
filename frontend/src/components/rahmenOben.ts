@@ -19,8 +19,9 @@ import { scrollbereichVon } from './restHoehe';
  *
  * GEMESSEN, nicht aus Tokens gerechnet: der Kopf bricht auf schmalen Schirmen um (LFH-460) und
  * wächst mit der Dichte-Staffel. Jede Quelle meldet ihre Höhe, die Summe steht
- *  - als CSS-Variable {@link RAHMEN_OBEN_VAR} am `<html>` (für `top` und `scroll-padding`),
- *  - als Zahl über {@link useRahmenOben} (für rc-tables `offsetHeader`, das keine CSS liest).
+ *  - als CSS-Variable {@link RAHMEN_OBEN_VAR} am `<html>` (für `top`, auch der Tabellenköpfe, und
+ *    `scroll-padding`),
+ *  - als Zahl über {@link useRahmenOben} (für Rechnungen im Code). Sie zeichnet neu, wer sie liest.
  *
  * Ohne klebendes Element ist sie 0. Jedes Element, das selbst oben klebt, hängt sich darunter
  * (Guard `rahmenOben.guard.test.ts`).
@@ -36,9 +37,16 @@ export type RahmenEbene = 'kopf' | 'seitenkopf';
 /**
  * Die Ränge der klebenden Quellen der Ebene `kopf`, von oben nach unten (LLH-1728, design.md D2,
  * ADR-0056). Eine Quelle klebt unter allen mit kleinerem Rang; ihre Reihenfolge im DOM muss dazu
- * passen. Der Seitenkopf (Ebene `seitenkopf`) steht unter allen und nimmt `--lfh-kopf-oben`.
+ * passen. `kopfUnterBand` ist der Kopf der Lebenslinie: dort steht das Übungsband ganz oben, in einem
+ * Rahmen gibt es immer nur einen der beiden Köpfe. Der Seitenkopf (Ebene `seitenkopf`) steht unter allen und nimmt `--lfh-kopf-oben`.
  */
-export const RAHMEN_RANG = { betriebszeile: 0, kopf: 1, uebungsband: 2, alarmzone: 3 } as const;
+export const RAHMEN_RANG = {
+  betriebszeile: 0,
+  kopf: 1,
+  uebungsband: 2,
+  kopfUnterBand: 3,
+  alarmzone: 4,
+} as const;
 
 export type RahmenRang = (typeof RAHMEN_RANG)[keyof typeof RAHMEN_RANG];
 
@@ -82,6 +90,17 @@ function recompute(): void {
   // Auch bei gleichen Summen: das `oben` eines Rangs kann sich verschieben (eine Quelle wächst,
   // eine andere schrumpft). Unveränderte Messungen kommen gar nicht erst hier an (`measure`).
   for (const h of hoerer) h();
+}
+
+/**
+ * Für eine klebende Quelle, von der nur ein Teil zu sehen ist: Sie rechnet ihn selbst und meldet ihn
+ * auf der Ebene `seitenkopf`, `null` meldet sie ab. Die Ortszeile der Lebenslinie weicht so beim
+ * Rollen hinter den Kopf (`lebenslinie/rahmen/useWeichen.ts`), und was unter ihr klebt, geht mit.
+ */
+export function setRahmenObenAnteil(key: symbol, hoehe: number | null): void {
+  if (hoehe === null) anteile.delete(key);
+  else anteile.set(key, { ebene: 'seitenkopf', rang: RAHMEN_RANG.betriebszeile, hoehe });
+  recompute();
 }
 
 /** Die Summe der Quellen der Ebene `kopf` mit kleinerem Rang: das `top` dieses Rangs. */
@@ -196,7 +215,15 @@ export function useRahmenObenStapel<T extends HTMLElement>(
 }
 
 /**
- * Wie {@link useRahmenOben}, aber 0, wenn das Element in einem eigenen Scrollbereich steht: in
+ * Das `offsetHeader` eines stehenden Tabellenkopfs im Dokument. rc-table reicht es unverändert als
+ * `top` an den Kopf weiter und typisiert es nur als Zahl; als Variable folgt der Kopf dem Rahmen,
+ * ohne dass die Tabelle neu zeichnet. Bei 300 Zeilen hielte das am Handy das Rollen an, sooft die
+ * Ortszeile kommt und geht (`lebenslinie/rahmen/useWeichen.ts`).
+ */
+export const TABELLENKOPF_OBEN = `var(${RAHMEN_OBEN_VAR}, 0px)` as unknown as number;
+
+/**
+ * {@link TABELLENKOPF_OBEN}, aber 0, wenn das Element in einem eigenen Scrollbereich steht: in
  * einem Vorfahren, der selbst rollt ({@link scrollbereichVon}, etwa die Bereiche der UHS-Detailseite,
  * LLH-1902), oder in Drawer und Modal. Ein stehender Kopf klebt an der Oberkante seines nächsten
  * rollenden Vorfahren; dort rollt nicht das Dokument, und kein Rahmen klebt über der Tabelle.
@@ -204,7 +231,6 @@ export function useRahmenObenStapel<T extends HTMLElement>(
  * vor dem ersten Bild. Eine Tabelle wandert nicht zwischen Dokument und Scrollbereich.
  */
 export function useRahmenObenFuer(element: () => HTMLElement | null | undefined): number {
-  const rahmenOben = useRahmenOben();
   const [eigenerBereich, setEigenerBereich] = useState(false);
   useLayoutEffect(() => {
     const el = element();
@@ -212,5 +238,5 @@ export function useRahmenObenFuer(element: () => HTMLElement | null | undefined)
       el != null && (el.closest(EIGENER_SCROLLBEREICH) != null || scrollbereichVon(el) != null),
     );
   }, [element]);
-  return eigenerBereich ? 0 : rahmenOben;
+  return eigenerBereich ? 0 : TABELLENKOPF_OBEN;
 }

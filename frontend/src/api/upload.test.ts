@@ -3,7 +3,7 @@ import { ERFASSUNG_ACCEPT, UPLOAD_MAX_GROESSE, UPLOAD_TIMEOUT_MS } from './uploa
 
 // Spiegel der Server-Werte ohne Codegen, gegen handgeschriebene Literale gepinnt.
 describe('Upload-Konstanten', () => {
-  it('spiegelt MAX_GROESSE (25 MiB) aus src/anhang/mod.rs', () => {
+  it('spiegelt MAX_GROESSE (25 MiB) aus crates/lifeline-einsatz/src/anhang/mod.rs', () => {
     expect(UPLOAD_MAX_GROESSE).toBe(26_214_400);
   });
 

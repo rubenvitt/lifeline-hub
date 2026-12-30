@@ -21,6 +21,7 @@ Vermittlung `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy
 |---|---|---|
 | Bundle-ID / Application-ID | `dev.rubeen.lifeline.helfer` | `dev.rubeen.lifeline.helfer` |
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
+| Erweiterung (Mitteilungsdienst, ADR-0105) | `dev.rubeen.lifeline.helfer.dienst` | – |
 | Erweiterung (Teilen, ADR-0187) | `dev.rubeen.lifeline.helfer.teilen` | – (Intent-Filter `ACTION_SEND` der App) |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
@@ -43,7 +44,7 @@ Betriebsvereinbarung vorliegt; der Server speichert, wer es wann bestätigt hat.
 orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorher die Vorlage
 `docs/datenschutz/dsfa-vorlage-ortung.md` durcharbeiten. Ausschalten geht ohne Rückfrage und nimmt
 „Auch Personen orten“ mit; die Positionen der Personen laufender Helfer verschwinden dabei von der
-Karte (`src/org/einstellungen.rs`, `speichern`).
+Karte (`crates/lifeline-einsatz/src/org/einstellungen.rs`, `speichern`).
 
 ## Heimat, Org-QR und Helfergerät
 
@@ -80,7 +81,7 @@ wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
   geteiltes Gerät ist.
   Öffentlich, gedrosselt wie das Einlösen einer Helfer-Einladung. Die App erhält einmal den
   **Geräteschlüssel** `llh_hg_…` (Bearer); der Server speichert nur den Hash. Der Schlüssel öffnet
-  nur die Routen aus `HELFERGERAET_ROUTEN` (`src/helfer/geraet.rs`): eigener Stand, Liste der
+  nur die Routen aus `HELFERGERAET_ROUTEN` (`crates/lifeline-fuehrung/src/helfer/geraet.rs`): eigener Stand, Liste der
   Einsätze, Ziele, „Ich bin dabei“ und das Senden einer Sichtung (siehe „Sichtung am Handy“). Er
   ist kein Konto und keine Sitzung.
 - **Freischalten:** der Admin unter „Helfergeräte“ („Freischalten“, „Ablehnen“, „Sperren“,
@@ -104,12 +105,12 @@ Einsätze, die die Liste nicht anbietet, und für einen anderen Server als die H
 LLH-2392, ADR-0153 (Nachtrag). Führt ein ELW den Einsatz und hält der Hub nur den Spiegel, meldet
 sich das Handy trotzdem an seiner Heimat, dem Hub, an. Der Hub legt dort eine vermittelte
 Helfer-Kopplung an und reicht Anmeldung, Zieländerung, Pause, „Ich bin raus“, Abmeldung und
-Quittungen über die Instanzkopplung an das ELW weiter (`src/helfer/vermittlung/`); Bestätigung,
+Quittungen über die Instanzkopplung an das ELW weiter (`crates/lifeline-fuehrung/src/helfer/vermittlung/`); Bestätigung,
 Ablehnung, Aufträge und Ende schickt das ELW im selben Abgleich zurück. Positionen puffert der Hub
 nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
 
 - **Fähigkeit `helfer_vermittlung`:** Das ELW nennt sie in jeder Meldung (`MeldenAnfrage`,
-  `src/instanz/melden.rs`); der Hub speichert sie an der Kopplung
+  `crates/lifeline-fuehrung/src/instanz/melden.rs`); der Hub speichert sie an der Kopplung
   (`instanz_kopplung.gegenueber_helfer_vermittlung`). Jede Instanz dieser Fassung nennt sie
   immer; es gibt keinen Schalter. Ein ELW älterer Fassung nennt sie nicht, dann zeigt die App am
   Einsatz „Nur vor Ort per QR“.
@@ -160,7 +161,7 @@ liest dieselbe Datei.
   Verlauf und ohne Dienst; ohne Standortfreigabe kein Fundort.
 - **Senden:** an die Heimat mit dem Geräteschlüssel (`GET /api/helper-devices/me/triage/incidents`
   für die Liste, `POST /api/helper-devices/me/incidents/{id}/triage`) oder über eine bestätigte
-  Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `src/geraet/mod.rs`).
+  Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `crates/lifeline-fuehrung/src/geraet/mod.rs`).
   Ziel ist ein aktiver Einsatz der Organisation mit Modul „Personen“. Führt ihn ein ELW, reicht
   der Hub die Sendung weiter (nächster Abschnitt); ohne diesen Weg antwortet ein Spiegel 409
   `relayed_incident`. Einen eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
@@ -176,13 +177,13 @@ liest dieselbe Datei.
   unter denselben Bedingungen wie das Weiterreichen (nächster Abschnitt; eine Kopplung nur, wenn
   sie an diese Instanzkopplung vermittelt ist). Hat sich das ELW länger als 60 Sekunden nicht
   gemeldet, antwortet er 202 `{status: "relayed"}`, und die App behält ihren letzten Stand.
-- **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
+- **Am Server** (`crates/lifeline-fuehrung/src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
   `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
   je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein
   Gerätekonto ohne Rolle, nie die Person, die das Gerät freigeschaltet hat. Der Name „gesichtet
   von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
-  (`src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
-- **Weiterreichen an das ELW** (LLH-2450, `src/helfer/vermittlung/sichtung.rs`, Migration
+  (`crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
+- **Weiterreichen an das ELW** (LLH-2450, `crates/lifeline-fuehrung/src/helfer/vermittlung/sichtung.rs`, Migration
   `0473_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
   Fähigkeiten `helfer_vermittlung` und `helfer_sichtung` nennt; die Liste zeigt den Einsatz dann
   mit `relayable` (und `reachable`, ob sich das ELW in den letzten 180 Sekunden gemeldet hat).
@@ -258,8 +259,9 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 
 - **iOS** (`ios-helfer.yml`): archiviert das Schema `LifelineHelfer` auf `macos-26` mit Xcode 26.6,
   signiert automatisch und lädt über `scripts/ios/testflight.sh --app helfer` hoch. Die
-  Build-Nummer ist die Laufnummer plus 1000; App-ID, Erweiterungen und App Group legt
-  `-allowProvisioningUpdates` an. Die Teilen-Erweiterung öffnet die App auf einem inoffiziellen
+  Build-Nummer ist die Laufnummer plus 1000; Profile holt `-allowProvisioningUpdates`, die
+  Kennungen von App und Erweiterungen aber nicht: Sie müssen vorher registriert sein
+  ([Erste Einrichtung](#erste-einrichtung-einmalig), Schritt 1). Die Teilen-Erweiterung öffnet die App auf einem inoffiziellen
   Weg ([ADR-0187](../architektur/entscheidungen/ADR-0187-ein-an-die-helfer-app-geteiltes-bild-gilt-wie-ein-geoeffneter-link-ios-uebergibt-es-ueber-den-schluesselbund.md));
   lehnt die Prüfung das ab, bleibt die Übergabe, und die Person öffnet die App selbst. Die Gruppe „Intern“ verteilt selbst. Am Beta- oder stabilen
   Tag hängt danach der Job `verteilen` (Ubuntu, Environment `signatur`) den Build an „Extern“:
@@ -344,7 +346,7 @@ desselben Servers bestätigt weiter nur die Einsatzverwaltung. Der Review-Einsat
 Hub gespiegelt.
 
 1. Einen Code wählen: acht Zeichen aus dem Alphabet der Einladungscodes (Ziffern und
-   Großbuchstaben ohne `I`, `L`, `O`, `U`; `src/geraet/code.rs`), frei gewählt und sonst nirgends
+   Großbuchstaben ohne `I`, `L`, `O`, `U`; `crates/lifeline-einsatz/src/geraet/code.rs`), frei gewählt und sonst nirgends
    benutzt.
 2. Am Testserver `LIFELINE_REVIEW_ZUGANG_CODE=<Code>` setzen und neu starten. Der Server meldet
    beim Start „Review-Zugang aktiv“ und legt Einsatz, Einheit und Einladung an; er braucht dafür
@@ -442,7 +444,12 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 ## Erste Einrichtung (einmalig)
 
 1. In App Store Connect die App „Lifeline Helfer“ mit der Bundle-ID `dev.rubeen.lifeline.helfer`
-   anlegen (ist unter der ASC-App-ID 6838950939 geschehen).
+   anlegen (ist unter der ASC-App-ID 6838950939 geschehen). Jede Kennung aus [Kennungen](#kennungen)
+   (App und Erweiterungen) vorher unter developer.apple.com → Certificates, Identifiers & Profiles
+   → Identifiers im Team `H95J852PKP` registrieren, mit der Fähigkeit App Groups
+   (`group.dev.rubeen.lifeline.helfer`). Der API-Schlüssel der CI legt keine Kennungen an; fehlt
+   eine, scheitert der Upload mit „No profiles for '…' were found“ (LLH-2643: `…helfer.teilen`,
+   registriert 22.12.2026). Das gilt auch für jede künftige Erweiterung.
 2. In TestFlight die interne Gruppe **„Intern“** anlegen, **automatische Verteilung** einschalten
    und die Tester eintragen.
 3. Für „Extern“ (legt der erste Beta-Lauf selbst an): in App Store Connect, Helfer-App →

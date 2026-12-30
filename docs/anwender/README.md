@@ -22,6 +22,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Einstieg | [Gerät verloren](kapitel/geraet-verloren.md) | Alle, Administration |
 | Einstieg | [Rechte im Einsatz](kapitel/rechte-im-einsatz.md) | Führung, Administration |
 | Einstieg | [Einsatz auswählen und Oberfläche](kapitel/einsatz-oberflaeche.md) | Alle |
+| Einstieg | [Mehrere Bildschirme](kapitel/mehrere-bildschirme.md) | Alle, Führung |
 | Einstieg | [Profil und Sicherheit](kapitel/profil-sicherheit.md) | Alle |
 | Einstieg | [Neuigkeiten](kapitel/neuigkeiten.md) | Alle |
 | Einstieg | [Rückmeldung geben](kapitel/rueckmeldung.md) | Alle |
@@ -35,6 +36,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Führung | [Dokumente](kapitel/dokumente.md) | Führung |
 | Führung | [Dateien von Externen annehmen](kapitel/dateien-von-externen.md) | Führung |
 | Führung | [Drucken und Export](kapitel/drucken-export.md) | Alle, Führung |
+| Führung | [Übungsregie](kapitel/uebungsregie.md) | Führung |
 | Kräfte & Mittel | [Kräfte und Kräfte-Zeitachse](kapitel/meldebild.md) | Führung |
 | Kräfte & Mittel | [Einheiten](kapitel/einheiten.md) | Führung |
 | Kräfte & Mittel | [Personal](kapitel/personal.md) | Führung |

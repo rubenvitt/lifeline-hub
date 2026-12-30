@@ -13,6 +13,7 @@ export type AbrufZustand = 'daten' | 'laden' | 'fehler' | 'gesperrt';
 
 /** Die Felder einer Abfrage, aus denen der Zustand gelesen wird (`UseQueryResult` passt). */
 interface AbrufFelder {
+  data?: unknown;
   error: unknown;
   isError: boolean;
   isPending: boolean;
@@ -46,11 +47,54 @@ export function ohneStand(q: {
   return q.data === undefined && (q.isError || angehaltenOhneStand(q));
 }
 
+/** Antworten, mit denen der Server sagt: Diese Daten gibt es für dich nicht (mehr). */
+const ABLEHNUNG: ReadonlySet<number> = new Set([401, 403, 404]);
+
+/**
+ * Hat der Server die Daten abgelehnt (401, 403, 404)? Nur dann gilt ein vorgehaltener Stand nicht
+ * mehr (LLH-2673). Ein Serverfehler (500, eigene 503 bei Überlast, 429 …) sagt über die Daten so
+ * wenig wie ein Verbindungsfehler.
+ */
+export function istAblehnung(fehler: unknown): boolean {
+  return fehler instanceof ApiError && ABLEHNUNG.has(fehler.status);
+}
+
+/**
+ * Tritt der Ladefehler an die Stelle des Inhalts? Ohne Stand, sobald nichts mehr lädt. Mit Stand
+ * nur nach einer Ablehnung (`istAblehnung`): Ein Verbindungsfehler sagt nichts über die Daten auf
+ * dem Gerät, und ob der Browser den Abruf anhält oder scheitern lässt, ist Zufall; ein
+ * überlasteter oder gestörter Server ebenso wenig (LLH-2673, `offline/AGENTS.md`, „Ein Fehler mit
+ * Daten ist ein Stand“). Die Seite zeigt sie weiter, der Kopf sagt, warum der Stand alt ist. Nach
+ * 403 und 404 hält der Cache nichts mehr (`raeumeNachRechteentzug`).
+ */
+export function isNichtGeladen(q: AbrufFelder): boolean {
+  if (angehaltenOhneStand(q)) return true;
+  return q.isError && (q.data === undefined || istAblehnung(q.error));
+}
+
+/**
+ * Die Daten einer Abfrage, solange sie tragen: auch der vorgehaltene Stand nach einem
+ * Verbindungsfehler, aber keine Daten, die der Server abgelehnt hat (`isNichtGeladen`). Für Zähler,
+ * Marken und Sperren, die bei `undefined` schweigen.
+ */
+export function geladeneDaten<T>(q: AbrufFelder & { data: T | undefined }): T | undefined {
+  return isNichtGeladen(q) ? undefined : q.data;
+}
+
+/**
+ * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: an der Verbindung oder am
+ * Server gescheitert, oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
+ * behaupten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“). Während eines neuen
+ * Versuchs bleibt die Antwort stehen, bis er gelingt.
+ */
+export function isStandVeraltet(q: AbrufFelder): boolean {
+  return q.data !== undefined && !isNichtGeladen(q) && (q.isError || q.fetchStatus === 'paused');
+}
+
 export function abrufZustand(q: AbrufFelder): AbrufZustand {
   if (q.error instanceof ApiError && q.error.status === 403) return 'gesperrt';
-  if (q.isError) return 'fehler';
   // Ohne Netz angehalten lädt nichts (LLH-2376): „lädt" stünde dort bis zum nächsten Netz.
-  if (angehaltenOhneStand(q)) return 'fehler';
+  if (isNichtGeladen(q)) return 'fehler';
   // `isPending`, nicht `isLoading`: in TanStack v5 ist `isLoading = isPending && isFetching`. Eine
   // pausierte Abfrage hätte sonst „Daten“, nämlich keine, und jede Zählung daraus behauptete „0“
   // (LFH-548, Review).

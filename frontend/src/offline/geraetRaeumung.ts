@@ -9,7 +9,8 @@
  *
  * Einziger Aufrufer ist der `AuthProvider` (`auth/AuthContext.tsx`), wie beim Lagebild.
  */
-import { ausgeblendetRaeumen, verlaufInhalt } from '../alarm/benachrichtigungGedaechtnis';
+import { ausgeblendetRaeumen } from '../alarm/benachrichtigungGedaechtnis';
+import { inhalteRaeumen } from '../alarm/hinweisInhaltSpeicher';
 import { ortCacheRaeumen } from '../anzeige/ortCache';
 import { erfassungsSitzungRaeumen } from '../components/erfassungsSitzung';
 import { listenGedaechtnisRaeumen } from '../components/listenGedaechtnis';
@@ -20,6 +21,7 @@ import { entwuerfeAufraeumen, entwuerfeRaeumen } from '../etb/entwuerfe/entwurfS
 import { clearStartlisteAusgeblendet } from '../pages/fuehrung/startlisteSpeicher';
 import { zuletztRaeumen } from '../stammdaten/zuletztVerwendet';
 import { gemerkteStellenRaeumen } from '../verpflegung/stellenGedaechtnis';
+import { clearWarnungen } from '../wetter/unwetterGedaechtnis';
 import { personErfassungsQuittungenAufraeumen, personErfassungsQuittungenRaeumen } from './queue';
 import { queueZaehlerMerkerRaeumen } from './queueZaehlerMerker';
 
@@ -219,10 +221,11 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund: 'Uhrversatz zum Server; eine Eigenschaft des Geräts, nicht der Person.',
   },
   {
-    ort: 'localStorage lifeline-unwetter-gemeldet*',
+    ort: 'localStorage lifeline-unwetter-gemeldet:<benutzer>:<einsatz>',
     datei: 'wetter/unwetterGedaechtnis.ts',
-    entscheidung: 'bleibt',
-    grund: 'Kennungen öffentlicher DWD-Warnungen, damit ein Neuladen nicht erneut alarmiert.',
+    entscheidung: 'gebunden-befristet',
+    grund:
+      'Gemerkte Warnungen am Einsatzort, damit ein Ausfall der Quelle keine Ruhe vortäuscht. Ereignis und Zeitraum grenzen den Ort ein, darum gehen sie beim Abmelden und beim Entzug von Einsatz oder Modul. Stufe, Ereignis und Zeitpunkte bleiben, sonst riefe dieselbe Warnung nach der Anmeldung erneut. Diese Angaben zählen sechs Stunden, gehen danach aber nicht von selbst, sondern erst, wenn der Einsatz wieder offen ist oder geräumt wird: beim Abmelden, mit der Anmeldung einer anderen Person, beim Start ohne Person nach 24 h.',
   },
   {
     ort: 'localStorage <praefix>:letzteAuswahl:<einsatz>',
@@ -256,7 +259,7 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund: 'Geräte-Einstellung (Modulmenü zu oder offen gewählt), ohne Personenbezug.',
   },
   {
-    ort: 'localStorage lifeline-hub.theme, lifeline-hub.dichte, lifeline-hub.helligkeit',
+    ort: 'localStorage lifeline-hub.theme, lifeline-hub.nacht, lifeline-hub.dichte, lifeline-hub.helligkeit',
     datei: 'theme/ThemeModeProvider.tsx',
     entscheidung: 'bleibt',
     grund: 'Geräte-Einstellung der Darstellung; der Fükw-Rechner behält sie über Personen hinweg.',
@@ -312,6 +315,13 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     entscheidung: 'bleibt',
     grund:
       'Nur „diese Person hat hier iOS-Push gewählt“ und ob mit Absender und Wortlaut, damit ihre nächste Sitzung das Gerät samt Wahl wieder anmeldet; kein Inhalt, kein Token. Die Anmeldung liegt am Server.',
+  },
+  {
+    ort: 'localStorage lfh:android-push:<benutzer>',
+    datei: 'alarm/androidPush.ts',
+    entscheidung: 'bleibt',
+    grund:
+      'Nur „diese Person hat in der Android-App Meldungen bei geschlossener App gewählt“ und ob mit Absender und Wortlaut, damit ihre nächste Sitzung das Gerät samt Wahl wieder anmeldet; kein Inhalt, kein Geheimnis. Kennung und Geheimnis hält die App im Keystore, die Anmeldung liegt am Server.',
   },
   {
     ort: 'localStorage lfh:ios-push-token',
@@ -396,8 +406,9 @@ const PLATTE: Record<string, () => unknown> = {
 const TAB: Record<string, () => unknown> = {
   erfassungsSitzung: erfassungsSitzungRaeumen,
   alarmAusgeblendet: ausgeblendetRaeumen,
-  // Absender, Wortlaut und Titel der Eingänge im Speicher des Tabs (LLH-1737), kein Speicherort.
-  verlaufInhalt: () => verlaufInhalt.clear(),
+  // Absender, Wortlaut und Titel der Hinweise im Speicher des Tabs (LLH-1737, LLH-2686), kein
+  // Speicherort.
+  verlaufInhalt: inhalteRaeumen,
   listenGedaechtnis: listenGedaechtnisRaeumen,
   verlaufGedaechtnis: verlaufGedaechtnisRaeumen,
   rollGedaechtnis: rollGedaechtnisRaeumen,
@@ -413,14 +424,16 @@ export const RAEUMSCHRITTE: {
 
 /**
  * Der Weg hinaus (LFH-767, design.md D2): läuft nach `lagebildLoeschen` in `abmeldenLokal`.
- * Was der Server wieder liefern kann, geht bei jedem Anlass; die ETB-Entwürfe nur beim
- * Abmelden. Wirft nie.
+ * Was der Server wieder liefern kann, geht bei jedem Anlass; die ETB-Entwürfe und die gemerkten
+ * Unwetterwarnungen nur beim Abmelden. Wirft nie.
  */
 export async function geraetRaeumen(anlass: AusgangsAnlass): Promise<void> {
   await einzeln({
     ...PLATTE,
     ...TAB,
-    ...(anlass === 'abmelden' ? { etbEntwuerfe: entwuerfeRaeumen } : {}),
+    ...(anlass === 'abmelden'
+      ? { etbEntwuerfe: entwuerfeRaeumen, unwetterwarnungen: () => clearWarnungen(() => true) }
+      : {}),
   });
 }
 
@@ -449,6 +462,8 @@ export function geraetTabRaeumen(): void {
   }
 }
 
+const TAG_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Nach Start und Anmeldung (LFH-767, design.md D4/D5): Mit bestätigter Person gehen fremde
  * Entwürfe und Quittungen; ohne Person nur, was länger als 24 h liegt. `instanz` ist die
@@ -465,5 +480,11 @@ export async function geraetFuerBenutzerRaeumen(
   await einzeln({
     etbEntwuerfe: () => entwuerfeAufraeumen(benutzerId, jetzt, instanz, kontoErstelltAt),
     personErfassungsQuittungen: () => personErfassungsQuittungenAufraeumen(benutzerId, jetzt),
+    unwetterwarnungen: () =>
+      clearWarnungen((s) =>
+        benutzerId === null
+          ? Object.values(s.gedaechtnis).every((e) => e.gesehenAt < jetzt - TAG_MS)
+          : s.benutzerId !== benutzerId,
+      ),
   });
 }

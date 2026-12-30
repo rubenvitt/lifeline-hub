@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { globalKeys } from '../api/queryKeys';
 import type { PlanungListeneintrag } from '../api/types';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
@@ -214,5 +215,18 @@ describe('PlanungenPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', 
     expect(await screen.findByText('Planungen konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.queryByText('Noch keine Planungen')).toBeNull();
+  });
+
+  it('alter Stand nach gescheitertem Nachladen: Liste bleibt, darüber der Hinweis', async () => {
+    const { client } = setup();
+    await screen.findByText('Stadtfest');
+    server.use(http.get('/api/plans', () => HttpResponse.error()));
+    await client.invalidateQueries({ queryKey: globalKeys.planungen() });
+    expect(await screen.findByText(/Stand womöglich veraltet/)).toBeInTheDocument();
+    expect(screen.getByText('Stadtfest')).toBeInTheDocument();
+
+    server.use(http.get('/api/plans', () => HttpResponse.json(LISTE)));
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
+    await waitFor(() => expect(screen.queryByText(/Stand womöglich veraltet/)).toBeNull());
   });
 });

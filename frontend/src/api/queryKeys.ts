@@ -150,6 +150,9 @@ export const EINSATZ_KEYS = {
   fuehrung: 'einsatz-fuehrung',
   // Programmpunkte der Veranstaltung (LLH-1570): eigener Endpunkt, live über das `einsatz`-Ereignis.
   programmpunkte: 'einsatz-programmpunkte',
+  // Drehbuch und Besetzung der Übung samt Auswahlliste (LLH-2716), live über das
+  // `einsatz`-Ereignis (Vorbereiten und Zuordnen melden den Kopf).
+  uebung: 'einsatz-uebung',
   // Nicht live über SSE getrieben (siehe NICHT_LIVE_KEYS + Guard-Test):
   einstellungen: 'einsatz-einstellungen',
   // Speicherbelegung (LLH-2459): eigener Prefix, weil `einstellungen` im Lagebild offline liegt
@@ -191,6 +194,9 @@ export const EINSATZ_KEYS = {
   // Verlauf der eigenen Benachrichtigungen samt ungelesenen Eingängen (LLH-1143): Knopf
   // „Eingänge“, Tab-Titel und App-Badge lesen denselben Key.
   benachrichtigungVerlauf: 'einsatz-benachrichtigung-verlauf',
+  // Offene eigene Alarme, auch gesehene, und die laufenden Übernahmen (Lebenslinie, Regeln 21/22).
+  alarme: 'einsatz-alarme',
+  uebernahmen: 'einsatz-uebernahmen',
   // Vorgabe je Funktion am Einsatz (LLH-1421), live über das `einsatz`-Ereignis.
   benachrichtigungVorgaben: 'einsatz-benachrichtigung-vorgaben',
   ortVorschau: 'ort-vorschau',
@@ -388,6 +394,8 @@ export const EINSATZ_STREAM_EVENTS = {
     // Registrierliste (LLH-1612): Kostform, Verbleib oder Storno einer Person ändert sie.
     EINSATZ_KEYS.registrierliste,
     EINSATZ_KEYS.personStand,
+    EINSATZ_KEYS.alarme,
+    EINSATZ_KEYS.uebernahmen,
   ],
   // Disponiertes Personal (Modul `personal`) — die Zuordnung wirkt zugleich auf
   // Einheiten-/Abschnittsführung und die Führungskräfte-Sicht der Lagekarte.
@@ -414,11 +422,24 @@ export const EINSATZ_STREAM_EVENTS = {
   ],
   chat: [EINSATZ_KEYS.chatKanaele, EINSATZ_KEYS.chatNachrichten, EINSATZ_KEYS.modulZaehler],
   erinnerung: [EINSATZ_KEYS.erinnerungen, EINSATZ_KEYS.modulZaehler],
-  auftrag: [EINSATZ_KEYS.auftraege, EINSATZ_KEYS.modulZaehler],
+  // Erledigen und Übernehmen eines Alarms senden kein eigenes Ereignis, sondern das ihrer Sache:
+  // Deshalb hängen `alarme` und `uebernahmen` an Meldung, Auftrag, Ablösung und Person.
+  auftrag: [
+    EINSATZ_KEYS.auftraege,
+    EINSATZ_KEYS.modulZaehler,
+    EINSATZ_KEYS.alarme,
+    EINSATZ_KEYS.uebernahmen,
+  ],
   // Der Modulzähler zählt die offenen Nachforderungen je Stufe (LLH-1078).
   // Erwartete Kräfte eines Raums lesen Status, Zusage und Verweise (LLH-1387).
   nachforderung: [EINSATZ_KEYS.nachforderungen, EINSATZ_KEYS.brErwartet, EINSATZ_KEYS.modulZaehler],
-  meldung: [EINSATZ_KEYS.meldungen, EINSATZ_KEYS.lagemeldungen, EINSATZ_KEYS.modulZaehler],
+  meldung: [
+    EINSATZ_KEYS.meldungen,
+    EINSATZ_KEYS.lagemeldungen,
+    EINSATZ_KEYS.modulZaehler,
+    EINSATZ_KEYS.alarme,
+    EINSATZ_KEYS.uebernahmen,
+  ],
   // Offene Vorschläge von Fremdsystemen (LLH-2180): neue kommen gebündelt, höchstens zwei je 5 s.
   meldung_vorschlag: [EINSATZ_KEYS.meldungVorschlaege, EINSATZ_KEYS.modulZaehler],
   // Liste + Detail + Verlauf (Prefix-Match: ['einsatz-br-detail', einsatzId] trifft alle brIds).
@@ -478,7 +499,12 @@ export const EINSATZ_STREAM_EVENTS = {
   // Schichten und Rhythmus-Vorgaben hängen unter EINEM Prefix (Sub-Keys 'liste'/'vorgaben'). Trägt
   // das Ereignis `art`, stammt es vom Scheduler; alarmiert wird über die Benachrichtigung.
   // Der Vollzug beendet die Einsatzperiode der abgelösten Einheit (LFH-552).
-  abloesung: [EINSATZ_KEYS.abloesungen, EINSATZ_KEYS.kraefteZeitachse],
+  abloesung: [
+    EINSATZ_KEYS.abloesungen,
+    EINSATZ_KEYS.kraefteZeitachse,
+    EINSATZ_KEYS.alarme,
+    EINSATZ_KEYS.uebernahmen,
+  ],
   // Stellen und ihre Meldereihen unter EINEM Prefix, damit ein Ereignis Übersicht und Kopfzahl
   // trifft. Nutzlast nur Kennungen. Den Modulzähler rechnet der Client aus der Übersicht
   // (`ClientZaehlerQuelle`), er hängt am selben Prefix. Dazu die Verpflegung (LLH-1295): ihre
@@ -515,10 +541,14 @@ export const EINSATZ_STREAM_EVENTS = {
     // zeigt die nächsten davon.
     EINSATZ_KEYS.programmpunkte,
     EINSATZ_KEYS.lagemonitor,
+    // Drehbuch und Besetzung der Übung (LLH-2716).
+    EINSATZ_KEYS.uebung,
     // Anträge am Spiegel (LLH-1492): ihre Zähler stehen im Kopf, ein Abgleich meldet `lagged`.
     EINSATZ_KEYS.antraege,
     // Die Bruchstelle (LLH-1646): Stellen und Verwerfen melden den Kopf.
     EINSATZ_KEYS.bruchstelle,
+    // Ein Abschluss lässt nur noch ungesehene Alarme offen.
+    EINSATZ_KEYS.alarme,
   ],
   // Anrufe des Moduls Informationstelefon; der Server gatet das Ereignis nach `infotelefon`.
   infotelefon: [EINSATZ_KEYS.infotelefon],
@@ -610,6 +640,8 @@ export const EINSATZ_STREAM_ZIELE: Partial<
       key(einsatzKeys.personAnhaenge(e, pid)),
       key(einsatzKeys.personenTransportmittel(e)),
       key(einsatzKeys.registrierlisteAlle(e)),
+      key(einsatzKeys.alarme(e)),
+      key(einsatzKeys.uebernahmen(e)),
     ];
   },
 };
@@ -650,7 +682,8 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  *   nicht im Lagebild offline (der Suchtext kann eine Personenadresse sein).
  * - `pegel`: kein Live-Ereignis; die Abfrage fragt alle 5 min nach (`PEGEL_ABRUF_MS`), die
  *   Mutationen setzen die Antwort per `setQueryData`.
- * - `wetter`: externe Quelle (Bright Sky), 5-min-Nachfrage.
+ * - `wetter`: externe Quelle (Bright Sky), 5-min-Nachfrage; nach einer Verlegung des Einsatzorts
+ *   sofort (`wetter/useUnwetterHinweis.ts`).
  * - `etbDruck`: ein Druckbeleg ist ein Schnappschuss; ein neuer Eintrag darf ihn nicht still
  *   ergänzen („Neu laden“ ist eine ausdrückliche Handlung). Deshalb der eigene Prefix: unter
  *   `etb` zöge ihn das `etb`-Ereignis per Präfix mit.
@@ -744,6 +777,31 @@ export const NICHT_LIVE_KEYS = [
 ] as const satisfies readonly EinsatzKey[];
 
 /**
+ * Abfragen, die nur die Person neu auslöst, Teil von {@link NICHT_LIVE_KEYS}: Der Server schreibt
+ * jeden Abruf ins Zugriffsprotokoll, oder die Antwort ist ein Schnappschuss zum Drucken. Der
+ * QueryClient setzt ihnen `meta.manualOnly` und schaltet das selbsttätige Neuladen ab
+ * (`api/queryClient.ts`); die Erholung lässt sie aus (`offline/AGENTS.md`, „Erholung nach einem
+ * Verbindungsfehler“), und nach einer Schwärzung werden sie geleert statt neu geladen
+ * (LLH-2675, `offline/schwaerzungsWaechter.ts`). Wächter: `api/manualOnly.guard.test.ts` und
+ * `tests/zugriffsprotokoll_guard.rs`.
+ */
+export const MANUAL_ONLY_KEYS = [
+  EINSATZ_KEYS.person,
+  EINSATZ_KEYS.etbDruck,
+  EINSATZ_KEYS.personenDruck,
+  EINSATZ_KEYS.passListeDruck,
+  EINSATZ_KEYS.anmeldelisteDruck,
+  EINSATZ_KEYS.tiereDruck,
+  EINSATZ_KEYS.schaedenDruck,
+  EINSATZ_KEYS.einsatzberichtDruck,
+  EINSATZ_KEYS.einsatzakteDruck,
+  EINSATZ_KEYS.auftragDruck,
+  EINSATZ_KEYS.personDruck,
+  EINSATZ_KEYS.registrierlisteDruck,
+  EINSATZ_KEYS.schichtplanDruck,
+] as const satisfies readonly (typeof NICHT_LIVE_KEYS)[number][];
+
+/**
  * Typisierte Key-Factory für alle einsatz-scoped Queries. Konvention: 2-elementige Funktionen
  * `[prefix, einsatzId]` sind zugleich der Invalidierungs-Prefix (TanStack matcht per Prefix);
  * Detail-/Filter-Varianten hängen weitere Elemente an.
@@ -778,7 +836,12 @@ const EINSATZ_PREFIXE: ReadonlySet<unknown> = new Set<unknown>(Object.values(EIN
  * nicht.
  */
 export function istKeyDesEinsatzes(key: readonly unknown[], einsatzId: number): boolean {
-  return EINSATZ_PREFIXE.has(key[0]) && key[1] === einsatzId;
+  return isEinsatzKey(key) && key[1] === einsatzId;
+}
+
+/** Trägt der Key Daten irgendeines Einsatzes (nicht der Organisation)? */
+export function isEinsatzKey(key: readonly unknown[]): boolean {
+  return EINSATZ_PREFIXE.has(key[0]);
 }
 
 export const einsatzKeys = {
@@ -790,6 +853,18 @@ export const einsatzKeys = {
   /** Führung je Einsatz (LLH-1491), live über `einsatz`. */
   fuehrung: (einsatzId: number) => [EINSATZ_KEYS.fuehrung, einsatzId] as const,
   programmpunkte: (einsatzId: number) => [EINSATZ_KEYS.programmpunkte, einsatzId] as const,
+  /** Drehbuch und Besetzung der offenen Übung (LLH-2716), live über `einsatz`. */
+  uebungBesetzung: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'besetzung'] as const,
+  /** Einlagen und Selbstlauf der offenen Übung für die Regie (LLH-2717), live über `einsatz`. */
+  uebungEinlagen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'einlagen'] as const,
+  /** Auswahlliste der Drehbücher beim Vorbereiten (LLH-2716). */
+  uebungDrehbuecher: (einsatzId: number) =>
+    [EINSATZ_KEYS.uebung, einsatzId, 'drehbuecher'] as const,
+  /** Übungen des Einsatzes, auch beendete (LLH-2724), live über `einsatz`. */
+  uebungen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'uebungen'] as const,
+  /** Auswertung einer Übung (LLH-2724), live über `einsatz`. */
+  uebungAuswertung: (einsatzId: number, uebungId: number) =>
+    [EINSATZ_KEYS.uebung, einsatzId, 'auswertung', uebungId] as const,
   einstellungen: (einsatzId: number) => [EINSATZ_KEYS.einstellungen, einsatzId] as const,
   /** Aufbewahrung je Datenkategorie (LFH-749) — Unter-Key der Einstellungen: dieselbe Seite,
    *  dieselbe Invalidierung, kein Live-Ereignis, kein Personenbezug. */
@@ -840,6 +915,8 @@ export const einsatzKeys = {
   modulFreigabenAlle: () => [EINSATZ_KEYS.modulFreigaben] as const,
   benachrichtigungVerlauf: (einsatzId: number) =>
     [EINSATZ_KEYS.benachrichtigungVerlauf, einsatzId] as const,
+  alarme: (einsatzId: number) => [EINSATZ_KEYS.alarme, einsatzId] as const,
+  uebernahmen: (einsatzId: number) => [EINSATZ_KEYS.uebernahmen, einsatzId] as const,
   /** Vorgabe je Funktion am Einsatz (LLH-1421), Sektion „Benachrichtigungen“. */
   benachrichtigungVorgaben: (einsatzId: number) =>
     [EINSATZ_KEYS.benachrichtigungVorgaben, einsatzId] as const,
@@ -1222,6 +1299,11 @@ export const einsatzKeys = {
   // genau, was die Liste zeigt.
   etbZaehler: <F>(einsatzId: number, filter: F) =>
     [EINSATZ_KEYS.etb, einsatzId, 'zaehler', filter] as const,
+  // Einträge je fünf Minuten, unter demselben Prefix: jedes `etb`-Ereignis zählt neu. Jede Stunde
+  // hat ihr eigenes Fach; `etbTimelines(id)` trifft als Präfix alle.
+  etbTimelines: (einsatzId: number) => [EINSATZ_KEYS.etb, einsatzId, 'timeline'] as const,
+  etbTimeline: (einsatzId: number, from: string, to: string) =>
+    [EINSATZ_KEYS.etb, einsatzId, 'timeline', from, to] as const,
 
   // Modulzähler des Navigationsrahmens
   modulZaehler: (einsatzId: number) => [EINSATZ_KEYS.modulZaehler, einsatzId] as const,
@@ -1280,6 +1362,8 @@ export const GLOBAL_KEYS = {
   anbindungWebhookVersuche: 'anbindung-webhook-versuche',
   // Einwurf-Zugänge für Absender ohne Signatur (LLH-1654), Verwaltung auf derselben Seite.
   einwurfZugaenge: 'einwurf-zugaenge',
+  // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Band über den Kacheln auf „Einsätze“.
+  einsatzvorschlaege: 'einsatzvorschlaege',
   // Helfergeräte der Org (Helfer-App): Liste samt Menüzahl und Stand des Org-QR, Verwaltung.
   helferGeraete: 'helfer-geraete',
   helferGeraeteOrgQr: 'helfer-geraete-org-qr',
@@ -1291,6 +1375,8 @@ export const GLOBAL_KEYS = {
   adapterVersuche: 'adapter-versuche',
   // Abgerufene Veranstaltungen eines Adapters (LLH-2335).
   adapterVeranstaltungen: 'adapter-veranstaltungen',
+  // Fahrzeuge aus Divera und ihre Zuordnung (LLH-2670).
+  adapterDiveraFahrzeuge: 'adapter-divera-fahrzeuge',
   // Lagebild für Externe (LLH-1496): Abruf der Seite `/extern` mit dem Schlüssel aus dem Link.
   lagebildExtern: 'lagebild-extern',
   // Dokumenten-Eingang für Externe (LLH-2292): Prüfung des Codes auf der Seite `/eingang`.
@@ -1358,6 +1444,9 @@ export const GLOBAL_KEYS = {
   // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579). Nicht im Lagebild: ohne Stand
   // sucht die Schnellwahl im festen Katalog, und die Karte beschriftet mit dessen Kürzeln.
   zeichenBegriffe: 'zeichen-begriffe',
+  // Drehbücher des Trainingsmodus (LLH-2716). Nicht im Lagebild: bearbeitet und gewählt wird nur
+  // mit Netz, und Übende sollen sie nicht vorher lesen.
+  drehbuecher: 'drehbuecher',
   stichwortVorschlaege: 'stichwort-vorschlaege',
   // Katalog „Einsatz-Vorlagen“ (LLH-1375). Nicht im Lagebild: gewählt wird eine Vorlage nur beim
   // Anlegen, und das geht nur mit Netz.
@@ -1448,6 +1537,8 @@ export const globalKeys = {
   anbindungWebhookVersuche: (zugangId: string) =>
     [GLOBAL_KEYS.anbindungWebhookVersuche, zugangId] as const,
   einwurfZugaenge: () => [GLOBAL_KEYS.einwurfZugaenge] as const,
+  einsatzvorschlaege: () => [GLOBAL_KEYS.einsatzvorschlaege] as const,
+  einsatzvorschlag: (id: number) => [GLOBAL_KEYS.einsatzvorschlaege, id] as const,
   helferGeraete: () => [GLOBAL_KEYS.helferGeraete] as const,
   helferGeraeteOrgQr: () => [GLOBAL_KEYS.helferGeraeteOrgQr] as const,
   helferGruppen: () => [GLOBAL_KEYS.helferGruppen] as const,
@@ -1456,6 +1547,8 @@ export const globalKeys = {
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
   adapterVeranstaltungen: (adapterId: string) =>
     [GLOBAL_KEYS.adapterVeranstaltungen, adapterId] as const,
+  adapterDiveraFahrzeuge: (adapterId: string) =>
+    [GLOBAL_KEYS.adapterDiveraFahrzeuge, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
   /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
@@ -1541,6 +1634,8 @@ export const globalKeys = {
   einheitTypen: () => [GLOBAL_KEYS.einheitTypen] as const,
   etbBausteine: () => [GLOBAL_KEYS.etbBausteine] as const,
   zeichenBegriffe: () => [GLOBAL_KEYS.zeichenBegriffe] as const,
+  drehbuecher: () => [GLOBAL_KEYS.drehbuecher] as const,
+  drehbuch: (id: number) => [GLOBAL_KEYS.drehbuecher, id] as const,
   stichwortVorschlaege: () => [GLOBAL_KEYS.stichwortVorschlaege] as const,
   einsatzVorlagen: () => [GLOBAL_KEYS.einsatzVorlagen] as const,
   bereitschaft: () => [GLOBAL_KEYS.bereitschaft] as const,
@@ -1658,6 +1753,8 @@ export const ORG_STREAM_EVENTS = {
   // Vorplanung (LLH-1585): Liste und jede Planung, nur an die Planer der Organisation. Die
   // Demo-Übersicht zählt Planungen mit.
   planung: [GLOBAL_KEYS.planungen, GLOBAL_KEYS.demoDaten],
+  // Einsatzvorschläge (LLH-1192): Liste und jeder Vorschlag, nur an die Anlegeberechtigten.
+  einsatzvorschlaege: [GLOBAL_KEYS.einsatzvorschlaege],
   stammdaten: [
     GLOBAL_KEYS.personal,
     GLOBAL_KEYS.personalStatus,
@@ -1674,6 +1771,7 @@ export const ORG_STREAM_EVENTS = {
     GLOBAL_KEYS.verpflegungVorlagen,
     GLOBAL_KEYS.etbBausteine,
     GLOBAL_KEYS.zeichenBegriffe,
+    GLOBAL_KEYS.drehbuecher,
     GLOBAL_KEYS.stichwortVorschlaege,
     GLOBAL_KEYS.einsatzVorlagen,
     GLOBAL_KEYS.bereitschaft,
@@ -1724,6 +1822,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
  * - `adapterVeranstaltungen` (LLH-2335): abgerufene Veranstaltungen eines Adapters; der Lauf im
  *   Hintergrund schreibt sie, der nächste Abruf (30 s) zeigt sie, kein Ereignis je Abruf.
+ * - `adapterDiveraFahrzeuge` (LLH-2670): Fahrzeuge aus Divera mit Zuordnung; wie die
+ *   Veranstaltungen schreibt sie der Lauf, der nächste Abruf (30 s) zeigt sie.
  * - `lagebildExtern` (LLH-1496): Seite ohne Sitzung und ohne Live-Verbindung; sie fragt alle 30 s.
  * - `instanzkopplung` (LLH-1490): Verwaltung der Kopplungen; „zuletzt gesehen“ frischt ein Abruf
  *   alle 30 s auf, kein Org-Ereignis (die Meldungen einer anderen Instanz sind keine Fachdaten).
@@ -1775,6 +1875,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
   GLOBAL_KEYS.adapterVeranstaltungen,
+  GLOBAL_KEYS.adapterDiveraFahrzeuge,
   GLOBAL_KEYS.lagebildExtern,
   GLOBAL_KEYS.instanzkopplung,
   GLOBAL_KEYS.orgArchivSchluessel,
@@ -1809,7 +1910,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Aufträge und Lagekarte sowie die Rahmendaten, ohne die sie nicht rendern (Einsatzkopf,
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog, PZC-Listen), die Präferenzen der Person (Standard-Rufname, LFH-894), der
- * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste samt Seite der Bereitstellungsräume (LLH-1318, LLH-2492). Von den Meldungen die Rückmeldungen und die festen Ansichten
+ * Verlauf ihrer Benachrichtigungen (LLH-1422), ihre offenen Alarme samt Übernahmen und die Liste samt Seite der Bereitstellungsräume (LLH-1318, LLH-2492). Von den Meldungen die Rückmeldungen und die festen Ansichten
  * des Eingangs (offen, Kennzahlen, überfällige Bestätigungen; LLH-2492), nicht die Liste, die Seiten
  * der abgeschlossenen und den Einzelabruf. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
  * Ruben 05.12.2026, LLH-2315): die Führungsstelle ohne Adresse, Verbindungen und Vermerke, die
@@ -1907,8 +2008,12 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.lageSnapshot,
     // Verlauf der eigenen Benachrichtigungen (LLH-1422): ohne Netz lesbar, „Alle gelesen“ wird
     // vorgemerkt (`offline/schreiben.ts`). Die Detailzeile liest der Server nur aus Retain-Spalten
-    // (Nummern, Labels; `src/benachrichtigung/text.rs`), Freitexte stehen nicht darin.
+    // (Nummern, Labels; `crates/lifeline-einsatz/src/benachrichtigung/text.rs`), Freitexte stehen nicht darin.
     EINSATZ_KEYS.benachrichtigungVerlauf,
+    // Offene Alarme mit demselben Text und wer sie übernommen hat: Ohne sie stünde nach einem
+    // Neuladen ohne Netz kein Alarm mehr da. „Gesehen“ wird vorgemerkt, Übernehmen braucht Netz.
+    EINSATZ_KEYS.alarme,
+    EINSATZ_KEYS.uebernahmen,
     // Ohne Personenbezug (LLH-2315, Paket A / LLH-2491): Sachtext, externe Daten, Einheiten und
     // Zeiten. Lesbar ohne Netz, vorgemerkt wird hier nichts (eine Änderung überschriebe Bestehendes).
     // Gefahrenmatrix: Bewertung je Gebiet; das Bewerten bleibt online (ADR-0008).
@@ -2071,6 +2176,8 @@ export const GERAET_OFFLINE = {
   // Unbeaufsichtigt und ohne Bildschirmsperre: kein Stand, auch kein Kopf.
   lagemonitor: [],
   helfer: [],
+  // Gespielte Leitstelle (LLH-2721): läuft im Server, kein Gerät, kein Stand.
+  leitstelle: [],
 } as const satisfies Record<Funktionsansicht, readonly EinsatzKey[]>;
 
 /** Detail-Keys einer Stelle (`[prefix, einsatzId, stelleId]`): nur die eigene. */

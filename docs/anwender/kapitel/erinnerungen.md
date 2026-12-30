@@ -2,7 +2,7 @@
 titel: Erinnerungen
 gruppen: [fuehrung]
 reihenfolge: 510
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungAnlegen.tsx, frontend/src/erinnerung/ErinnerungenBlock.tsx, frontend/src/command-palette/befehle.ts, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungAnlegen.tsx, frontend/src/erinnerung/ErinnerungenBlock.tsx, frontend/src/command-palette/befehle.ts, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, crates/lifeline-einsatz/src/erinnerung/repo.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs, crates/lifeline-einsatz/src/erinnerung/faelligkeit.rs, crates/lifeline-fachmodule/src/erinnerung/mod.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, crates/lifeline-einsatz/src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -188,7 +188,9 @@ Wurde sie anders abgeschlossen oder nach dem Klick wieder geöffnet, lehnt der S
 Vorgemerkte mit Grund ab; es steht dann unter „Nicht gesendet“ im Kopf der App.
 
 „Erfassen“ braucht Netz. Ohne Verbindung nennt das Formular „Keine Verbindung — die Aktion wurde
-NICHT abgeschickt“, und die Eingaben bleiben stehen. Fällig wird eine Erinnerung auf dem Server,
+NICHT abgeschickt“, und die Eingaben bleiben stehen. Reißt die Verbindung erst nach dem Absenden
+ab, steht dort „Erinnerung: Ausgang unklar“ mit „Keine Antwort — ob die Aktion angekommen ist,
+ist unklar“: Die Erinnerung kann dann schon angelegt sein. Fällig wird eine Erinnerung auf dem Server,
 auch wenn ein Gerät kein Netz hat; auf der Seite steht sie zur Zeit auch ohne Netz unter „Fällig“.
 Ihr Hinweis steht danach unter „Eingänge“ (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).

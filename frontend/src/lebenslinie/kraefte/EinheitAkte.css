@@ -1,0 +1,110 @@
+/* Teile der Akte: eine Linie über jedem, kein Kasten. */
+.ll-akte-teil {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+  padding-block-start: calc(var(--ll-b) * 0.7);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+.ll-akte-teil-titel {
+  margin: 0;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+}
+
+.ll-akte-teil-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ll-a);
+}
+
+.ll-akte-fahrzeug {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-fahrzeug + .ll-akte-fahrzeug {
+  padding-block-start: calc(var(--ll-b) * 0.3);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Die Linie trennt Fahrzeuge, nicht ein Fahrzeug von seiner Besatzung. */
+.ll-akte-fahrzeug .ll-angabe {
+  border-block-end: 0;
+}
+
+.ll-akte-fahrzeug .ll-angabe-name {
+  color: var(--ll-text);
+  font-weight: 600;
+}
+
+.ll-akte-fahrzeug-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--ll-b) * 0.5);
+  font-weight: 600;
+}
+
+.ll-akte-neben {
+  color: var(--ll-neben);
+}
+
+.ll-akte-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-akte-liste > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Wie eine Angabe, ohne dass sich etwas ändern lässt. */
+.ll-akte-wert {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  column-gap: var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-wert > :last-child {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+/* Am Ende einer Klappe steht schon deren Linie. */
+.ll-akte .ll-klappe-inhalt > :is(.ll-angabe, .ll-akte-wert):last-child {
+  border-block-end: 0;
+}
+
+/* Nur ein Halt für den Fokus: Im Fuß stehen die Tasten, als gäbe es ihn nicht. */
+.ll-akte-verschieben,
+.ll-akte-ansehen {
+  display: contents;
+}
+
+/* Die Haupttaste behält ihre Seite und bricht lieber um, als dass „Ansehen“ eine Reihe mehr braucht. */
+.ll-akte-fuss:has(> .ll-akte-ansehen) .ll-taste-haupt {
+  flex: 1 1 9em;
+}
+
+.ll-akte-fuss > .ll-akte-ansehen > .ll-taste-platz > .ll-taste {
+  flex: 0 1 auto;
+}
+
+/* Am Handy quer eine Zeile weniger im Kopf: Der Inhalt darunter braucht sie. */
+@media (max-height: 500px) {
+  .ll-akte-kopfzeile {
+    display: inline;
+  }
+
+  .ll-akte-kopfzeile + .ll-akte-kopfzeile::before {
+    content: ', ';
+  }
+}

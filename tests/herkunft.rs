@@ -1,4 +1,4 @@
-//! Herkunftsprüfung für schreibende Browseranfragen (LLH-2190, ADR-0141, `src/origin_check.rs`).
+//! Herkunftsprüfung für schreibende Browseranfragen (LLH-2190, ADR-0141, `crates/lifeline-fuehrung/src/origin_check.rs`).
 //!
 //! Über den echten Router: Eine schreibende Anfrage, die ein Browser im Auftrag einer anderen
 //! Seite schickt (`Sec-Fetch-Site: same-site`/`cross-site`, fremder `Origin`, `Origin: null`),

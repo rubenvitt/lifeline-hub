@@ -12,7 +12,7 @@ import { useZeilenFehler } from '../components/useZeilenFehler';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   legeStichwortVorschlagAn,
   listeStichwortVorschlaege,
@@ -255,7 +255,7 @@ export default function StichworteTab() {
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          keine Stichworte" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
-      {vorschlaegeQuery.isError || angehaltenOhneStand(vorschlaegeQuery) ? (
+      {isNichtGeladen(vorschlaegeQuery) ? (
         <SeitenFehler
           text="Stichworte konnten nicht geladen werden"
           ursache={vorschlaegeQuery.error}

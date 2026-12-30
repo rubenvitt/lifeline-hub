@@ -3,13 +3,17 @@ name = "lifeline-hub"
 # Die Anwendungsversion steht EINMAL, in [workspace.package] — die Desktop-Hülle erbt sie mit.
 version.workspace = true
 edition = "2021"
-# Einzige Quelle der Lizenz (LLH-1446, `src/lizenz.rs`).
+# Einzige Quelle der Lizenz (LLH-1446, `crates/lifeline-fuehrung/src/lizenz.rs`).
 license-file = "LICENSE"
 # Testprogramme stehen unten als [[test]], nicht je Datei in tests/ (LLH-2150, `src/AGENTS.md`,
 # „Integrationstests in Bündeln“; Wächter: tests/testprogramme_guard.rs).
 autotests = false
 
 [dependencies]
+# Kern der Bibliothek (LLH-2692, ADR-0204): Fehler, Datenbank, Zeit, Grundbausteine; `src/lib.rs`
+# gibt die Module unter ihrem alten Namen weiter.
+lifeline-kern = { path = "crates/lifeline-kern" }
+lifeline-fachmodule = { path = "crates/lifeline-fachmodule" }
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 # `sqlite-deserialize` nur für `db::test_pool`: das migrierte Schema wird je Testprozess einmal
@@ -30,12 +34,12 @@ serde_path_to_error = "0.1"
 # Clients, die Bytes durchreichen oder pinnen (Kachel-Proxy, Download), setzen `.no_gzip()`.
 # Brotli bot am 01.10.2026 nur Bright Sky an — kein eigenes Feature dafür.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
-# Direktkopplung vor Ort (LLH-1497, `src/instanz/zertifikat.rs`): eigener Verifier, der das
+# Direktkopplung vor Ort (LLH-1497, `crates/lifeline-fuehrung/src/instanz/zertifikat.rs`): eigener Verifier, der das
 # TLS-Zertifikat der Gegenstelle an einen beglaubigten Fingerabdruck bindet. Dieselben Versionen
 # und derselbe Provider (aws-lc-rs), die reqwest mitbringt; kein zweiter Provider.
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 rustls-pki-types = { version = "1", features = ["std"] }
-# LAN-Entdeckung der Direktkopplung (LLH-1497, `src/instanz/entdeckung.rs`): mDNS/DNS-SD in
+# LAN-Entdeckung der Direktkopplung (LLH-1497, `crates/lifeline-fuehrung/src/instanz/entdeckung.rs`): mDNS/DNS-SD in
 # reinem Rust mit eigenem Thread, ohne Avahi/Bonjour. Ohne Vorgabe-Features (kein async über
 # flume, kein `log`); fest gepinnt, gehoben nur von Hand im Wochenbündel (0.22.1 am 21.12.2026,
 # LLH-2637, nach der Zwei-Wochen-Frist). 0.22.0 kam am 21.11.2026 (LLH-1617) auf ausdrücklichen
@@ -47,12 +51,18 @@ if-addrs = "=0.15.0"
 # Nur zum Bauen und Prüfen von Mailnachrichten und -adressen (LLH-2093), ohne Transport: den SMTP-Weg
 # trägt `adapter::smtp` über tokio-rustls, damit der Crypto-Provider und die geprüfte IP gelten.
 lettre = { version = "0.11", default-features = false, features = ["builder"] }
-# TLS des SMTP-Clients (LLH-2093, `src/adapter/smtp.rs`): ohne Vorgabe-Features, damit kein
+# TLS des SMTP-Clients (LLH-2093, `crates/lifeline-fachmodule/src/adapter/smtp.rs`): ohne Vorgabe-Features, damit kein
 # zweiter Crypto-Provider (`ring`) mitkommt; der Provider kommt aus `instanz::zertifikat::provider()`.
 tokio-rustls = { version = "0.26", default-features = false }
 # Zertifikatsprüfung gegen die Vertrauensanker des Systems mit unserem Provider
 # (`instanz::zertifikat::webpki_config`); dieselbe Version, die reqwest mitbringt.
 rustls-platform-verifier = "0.7"
+# Postfach-Eingang für Alarmdepeschen (LLH-1195, `crates/lifeline-fachmodule/src/adapter/postfach/`): IMAP-Client über den
+# TLS-Strom zur geprüften IP (wie `adapter::smtp`), nur mit Tokio, ohne async-std.
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+# MIME, Zeichensätze und Anhänge der Depeschen (LLH-1195). Fest gepinnt auf die jüngste Version,
+# die am 28.12.2026 die 14 Tage Karenzzeit hinter sich hat (1.0.5 vom 13.12.2026).
+mail-parser = { version = "=1.0.5", default-features = false }
 futures = "0.3"
 tracing = "0.1"
 # Nicht blockierendes Log auf stdout (LFH-925, `src/main.rs`).
@@ -77,14 +87,14 @@ time = "0.3"
 ipnet = "2"
 tokio-stream = { version = "0.1", features = ["sync"] }
 tempfile = "3"
-# Verschlüsselte Sicherungen, Archive und Geheimnisse (LFH-1002, `src/age_schluessel.rs`): an
+# Verschlüsselte Sicherungen, Archive und Geheimnisse (LFH-1002, `crates/lifeline-kern/src/age_schluessel.rs`): an
 # öffentliche Schlüssel, der private liegt offline. Reines Rust, ohne Vorgabe-Features (kein SSH,
 # keine Plugins). Neue Schlüssel sind pq (`age::pq`, ML-KEM-768 + X25519, LLH-2638, ADR-0190);
 # `legacy` hält klassische X25519-Schlüssel bis zur 1.0.0 zum Verschlüsseln offen, danach nur noch
 # `legacy-decrypt` (alte Sicherungen und Archive bleiben lesbar).
 age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
 # Typen der Schnittstellen `age::Recipient`/`age::Identity` (`FileKey`, `Stanza`), die age nicht
-# selbst ausführt; dieselbe Version, die age mitbringt (`src/age_schluessel.rs`, LLH-2638).
+# selbst ausführt; dieselbe Version, die age mitbringt (`crates/lifeline-kern/src/age_schluessel.rs`, LLH-2638).
 age-core = "0.13"
 # Ende-zu-Ende-Verschlüsselung für das Threema Gateway (LLH-2096, `adapter::threema::krypto`):
 # NaCl `crypto_box` (X25519, XSalsa20-Poly1305) für Nachrichten, `crypto_secretbox` für Dateiblobs.
@@ -99,30 +109,30 @@ sha2 = "0.11"
 sha1 = "0.11"
 base64 = "0.23"
 mime_guess = "2"
-# Schichtplan-Datei einlesen (LLH-1556, `src/abloesung/schichtplan/uebernahme/datei.rs`): liest
+# Schichtplan-Datei einlesen (LLH-1556, `crates/lifeline-fuehrung/src/abloesung/schichtplan/uebernahme/datei.rs`): liest
 # XLSX, reines Rust (zip, quick-xml), ohne Vorgabe-Features; Datumszellen rechnet der Leser selbst
 # aus der Seriennummer, darum ohne `dates`.
 calamine = { version = "0.40", default-features = false }
 # Vor dem Lesen die entpackte Größe der XLSX-Teile prüfen (Zip-Bombe): dieselbe Version, die
 # calamine mitbringt, nur mit `deflate`.
 zip = { version = "9", default-features = false, features = ["deflate"] }
-# Fremdebenen aus KML und KMZ einlesen (LLH-2099, `src/karte_fremdebene/einlesen/kml.rs`):
+# Fremdebenen aus KML und KMZ einlesen (LLH-2099, `crates/lifeline-fachmodule/src/karte_fremdebene/einlesen/kml.rs`):
 # Ereignisleser, dieselbe Version, die calamine mitbringt, ohne Vorgabe-Features; eine DTD lehnt
 # der Leser ab, Entities löst er nie auf.
 quick-xml = { version = "0.42", default-features = false }
-# Schichtplan als Excel-Mappe (LLH-1557, `src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
+# Schichtplan als Excel-Mappe (LLH-1557, `crates/lifeline-fuehrung/src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
 # XLSX, reines Rust (MIT oder Apache-2.0), ohne Vorgabe-Features; Zeiten stehen als Text, darum
 # ohne `chrono`.
-rust_xlsxwriter = { version = "0.105", default-features = false }
-# Vorschaubilder der Anhänge (LFH-759, `src/anhang/vorschau/`): nur die Decoder für JPEG, PNG,
+rust_xlsxwriter = { version = "0.106", default-features = false }
+# Vorschaubilder der Anhänge (LFH-759, `crates/lifeline-einsatz/src/anhang/vorschau/`): nur die Decoder für JPEG, PNG,
 # GIF, WebP und TIFF plus den JPEG-Encoder. Alle reines Rust (zune-jpeg, png, gif, image-webp,
 # tiff), kein `-sys`-Crate, damit das Single-Binary ohne C-Bibliothek bleibt; ohne `rayon`, die
 # Last begrenzt `anhang::vorschau` selbst. HEIC dekodiert der Browser (design.md D3/D8).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff"] }
-# COG-Kacheln entpacken (LLH-2021, `src/karte/cog.rs`): Deflate und LZW. Beide liegen über
+# COG-Kacheln entpacken (LLH-2021, `crates/lifeline-fachmodule/src/karte/cog.rs`): Deflate und LZW. Beide liegen über
 # `osmpbf` bzw. `image`/`tiff` ohnehin im Lockfile; `flate2` baut auch die gzip-Bomben der
-# Deckel-Tests ausgehender Abrufe (LFH-923, `src/http_begrenzt.rs`); entpackt auch die KML einer
-# KMZ (`src/karte_fremdebene/einlesen/kmz.rs`), gedeckelt beim Lesen.
+# Deckel-Tests ausgehender Abrufe (LFH-923, `crates/lifeline-kern/src/http_begrenzt.rs`); entpackt auch die KML einer
+# KMZ (`crates/lifeline-fachmodule/src/karte_fremdebene/einlesen/kmz.rs`), gedeckelt beim Lesen.
 flate2 = "1"
 weezl = "0.2"
 # fontstack-/Pfadsegment-Encoding für den Style-/Tile-Proxy.
@@ -131,11 +141,11 @@ rust-embed = "8"
 # OpenAPI-Codegen als Wahrheitsquelle für die Frontend-Typen.
 utoipa = "6"
 # Router und OpenAPI-Dokument der öffentlichen API v1 entstehen zusammen (LLH-1653): eine Route
-# unter `/api/v1/` gibt es nur mit ihrem Dokumenteintrag (`src/public_api/`).
+# unter `/api/v1/` gibt es nur mit ihrem Dokumenteintrag (`crates/lifeline-fachmodule/src/public_api/`).
 utoipa-axum = "0.3"
 # Erkennt beim Puffern unter `/api/v1/` die überschrittene Body-Grenze (`LengthLimitError`).
 http-body-util = "0.1"
-# Zerlegt Abfrage und Formular-Body eines Einwurfs in Paare (`src/public_api/einwurf/ablage.rs`);
+# Zerlegt Abfrage und Formular-Body eines Einwurfs in Paare (`crates/lifeline-fachmodule/src/public_api/einwurf/ablage.rs`);
 # über `url` ohnehin im Baum.
 form_urlencoded = "1"
 tower-http = { version = "0.7", features = ["fs", "catch-panic", "trace", "request-id", "set-header", "compression-gzip", "compression-br"] }
@@ -158,11 +168,15 @@ axum-server = { version = "0.9", features = ["tls-rustls"] }
 rcgen = "0.14"
 # Nur für `TokioTimer`: hyper braucht einen Timer, bevor `header_read_timeout` gesetzt werden
 # darf (sonst Panik beim Verbindungsaufbau).
-hyper-util = { version = "0.1", features = ["tokio"] }
-# Body-Hüllen der Transfer-Grenzen (LFH-938, `src/transfer.rs`): Leerlauf-Frist am Upload,
+# Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
+# `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
+# 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
+# heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
+# Body-Hüllen der Transfer-Grenzen (LFH-938, `crates/lifeline-fachmodule/src/transfer.rs`): Leerlauf-Frist am Upload,
 # Download-Platz im Response-Body.
 http-body = "1"
-# TCP-Keepalive an angenommenen Verbindungen (LFH-938, `src/verbindung.rs`): ein Upload, dessen
+# TCP-Keepalive an angenommenen Verbindungen (LFH-938, `crates/lifeline-einsatz/src/verbindung.rs`): ein Upload, dessen
 # Gegenstelle ohne FIN verschwindet, hielte die Verbindung sonst unbegrenzt.
 socket2 = "0.6"
 # OIDC/SSO. default-features aus: sie zögen oauth2s eigenen reqwest-0.12-Stack (`ring`) neben
@@ -197,6 +211,10 @@ totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
 # reines Rust und schon im Lockfile (über openidconnect, age, hpke); `hmac`/`hkdf` in der Linie
 # von `sha2 0.11`.
 ed25519-dalek = "3.0"
+# LLH-2653 (ADR-0191): ML-DSA-65 neben Ed25519 für die hybride Instanzsignatur. Direkt dasselbe
+# aws-lc-rs, das rustls als Provider nimmt (kein zweites ML-DSA-Crate, kein zweiter Build von
+# aws-lc-sys); ML-DSA steht seit 1.18 ohne `unstable` in `aws_lc_rs::signature`.
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 # LLH-1652: Referenz-Client des Maschinenzugangs; das Kommando `lifeline-hub zugang` nutzt ihn.
 lifeline-machine-client = { path = "crates/lifeline-machine-client", features = ["http"] }
 # Log und Traces (LLH-2522, `crates/lifeline-telemetry`): OpenTelemetry nur mit
@@ -224,20 +242,27 @@ matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-e
 # wieder ausführt; dieselbe Version, die matrix-sdk ohnehin zieht, ohne Features.
 matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
+# Markdown des Schnappschusses (Lagebericht, Befehl) als sicheres HTML für Matrix und als
+# Klartext für Mail und Threema (LLH-2665, `ausgang::darstellung`). Dieselbe Version, die
+# matrix-sdk über ruma ohnehin zieht (Feature `markdown`).
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [target.'cfg(unix)'.dependencies]
-# Nur für `umask` beim Start (LLH-2189, `src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
+# Nur für `umask` beim Start (LLH-2189, `crates/lifeline-kern/src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
 # um `libc::umask`; dieselbe Hauptversion zieht `tempfile` ohnehin.
 rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
+# Testhilfen des Kerns (`test_log`, ADR-0204) für die Unit-Tests der Bibliothek.
+lifeline-kern = { path = "crates/lifeline-kern", features = ["testhilfen"] }
+lifeline-fachmodule = { path = "crates/lifeline-fachmodule", features = ["testhilfen"] }
 # "danger-credential-internals" schaltet `From<Credential> for Passkey` frei, damit Tests aus
 # einer synthetischen `Credential` einen ECHTEN `Passkey` bauen, ohne Authenticator-Zeremonie.
 # `webauthn-rs-core` direkt, weil `webauthn_rs::prelude` nicht alle nötigen Typen reexportiert.
 # Resolver v2 unifiziert Dev-Dep-Features nicht in `cargo build` — die Produktions-Binary
 # bekommt das Feature nicht.
 webauthn-rs = { version = "0.6", features = ["danger-credential-internals"] }
-webauthn-rs-core = "=0.6.2"
+webauthn-rs-core = "=0.6.3"
 # SSE-Body eines OFFENEN Streams frameweise lesen: `to_bytes` wartet auf ein Stream-Ende, das
 # bei einem Live-Feed nie kommt.
 http-body-util = "0.1"
@@ -460,11 +485,12 @@ path = "tests/public_api_spec_aktuell.rs"
 # `--clamav-addr` ist der Seam ein No-op.
 default = ["clamav"]
 
-# Dev-only: Seed-Testdaten und /api/dev/users. Niemals im Release-Build aktivieren.
+# Dev-only: Seed-Testdaten und /api/dev/users. Niemals im Release-Build aktivieren. Lebt nur im Hub
+# (LLH-2701): Fach A liest den Dev-Provider über einen Schalter, den `app::build_router_mit` setzt.
 dev-seeds = []
 
 # Echter clamd-Upload-Scan; ohne dieses Feature (`--no-default-features`) ein No-op.
-clamav = ["dep:clamav-client"]
+clamav = ["dep:clamav-client", "lifeline-fachmodule/clamav"]
 
 # EINE Versionsquelle für Server und Desktop-Hülle (LFH-721): semantic-release setzt sie per
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
@@ -473,7 +499,7 @@ clamav = ["dep:clamav-client"]
 version = "1.0.0-beta.2"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-einsatz", "crates/lifeline-fachmodule", "crates/lifeline-fuehrung", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

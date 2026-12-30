@@ -65,6 +65,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       EINSATZ_KEYS.registrierliste,
       // Stand der offenen Detailseite, protokollfrei (LLH-1832); das Detail selbst nicht.
       EINSATZ_KEYS.personStand,
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
   });
 
@@ -162,8 +164,20 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
     expect(EINSATZ_STREAM_EVENTS.abloesung).toEqual([
       'einsatz-abloesungen',
       'einsatz-kraefte-zeitachse',
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
   });
+
+  // Erledigen und Übernehmen eines Alarms senden nur das Ereignis ihrer Sache.
+  it.each(['meldung', 'auftrag', 'abloesung', 'person'] as const)(
+    '%s lädt offene Alarme und Übernahmen neu',
+    (event) => {
+      expect(EINSATZ_STREAM_EVENTS[event]).toEqual(
+        expect.arrayContaining(['einsatz-alarme', 'einsatz-uebernahmen']),
+      );
+    },
+  );
 
   it('bildet die 1:1-Events auf genau einen Key ab', () => {
     expect(EINSATZ_STREAM_EVENTS.karte_bild).toEqual([EINSATZ_KEYS.kartenbilder]);
@@ -230,6 +244,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       EINSATZ_KEYS.meldungen,
       EINSATZ_KEYS.lagemeldungen,
       EINSATZ_KEYS.modulZaehler,
+      'einsatz-alarme',
+      'einsatz-uebernahmen',
     ]);
     // Vorschläge aus dem Maschinen-Eingang haben ein eigenes, gebündeltes Ereignis (LLH-2180):
     // eine Flut lädt nicht mehr Meldungen und Lagemeldungen neu.
@@ -261,10 +277,14 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       // LLH-1570: Programmpunkte der Veranstaltung und der Lagemonitor, der die nächsten zeigt.
       'einsatz-programmpunkte',
       'einsatz-lagemonitor',
+      // LLH-2716: Drehbuch und Besetzung der Übung.
+      'einsatz-uebung',
       // LLH-1492: die eigenen Anträge am Spiegel, ihre Zähler stehen im Kopf.
       'einsatz-antraege',
       // LLH-1646: nicht übernommene Erfassungen, ihr Zähler steht im Kopf.
       'einsatz-bruchstelle',
+      // Ein Abschluss lässt nur noch ungesehene Alarme offen.
+      'einsatz-alarme',
     ]);
   });
 
@@ -834,6 +854,24 @@ describe('einsatzKeys.schadenAnhaenge (LFH-21)', () => {
   });
 });
 
+describe('einsatzKeys.etbTimeline', () => {
+  // `new QueryClient()`: siehe `einsatzKeys.schadenAnhaenge`.
+  it('das etb-Ereignis invalidiert den Zeitverlauf per Prefix der Liste', async () => {
+    const qc = new QueryClient();
+    const key = einsatzKeys.etbTimeline(1, '2026-05-23T18:00:00Z', '2026-05-23T19:00:00Z');
+    expect(key.slice(0, 2)).toEqual(einsatzKeys.etb(1));
+    qc.setQueryData(key, {});
+    for (const prefix of EINSATZ_STREAM_EVENTS.etb) {
+      await qc.invalidateQueries({ queryKey: [prefix, 1] });
+    }
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('steht nicht im Lagebild offline: die Spanne wandert', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.etbTimeline(1, 'a', 'b'))).toBe(false);
+  });
+});
+
 describe('einsatzKeys.speicherBelegung (LLH-2459)', () => {
   it('liegt nicht im Lagebild offline: die Liste trägt Dateinamen', () => {
     expect(einsatzKeys.speicherBelegung(1)).toEqual(['einsatz-speicher-belegung', 1]);
@@ -893,6 +931,10 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
     expect(ORG_STREAM_EVENTS.planung).toEqual(['planungen', 'demo-daten']);
   });
 
+  it('einsatzvorschlaege frischt die Vorschläge auf (LLH-1192)', () => {
+    expect(ORG_STREAM_EVENTS.einsatzvorschlaege).toEqual(['einsatzvorschlaege']);
+  });
+
   it('stammdaten frischt jeden Katalog, die Organisation und die Einsatzliste auf', () => {
     expect([...ORG_STREAM_EVENTS.stammdaten].sort()).toEqual(
       [
@@ -913,6 +955,8 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
         'etb-bausteine',
         // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579).
         'zeichen-begriffe',
+        // Drehbücher des Trainingsmodus (LLH-2716).
+        'drehbuecher',
         'stichwort-vorschlaege',
         // Einsatz-Vorlagen (LLH-1375).
         'einsatz-vorlagen',
@@ -1012,6 +1056,8 @@ describe('EINSATZ_STREAM_ZIELE (LFH-931)', () => {
       { art: 'key', key: einsatzKeys.personAnhaenge(7, 4) },
       { art: 'key', key: einsatzKeys.personenTransportmittel(7) },
       { art: 'key', key: einsatzKeys.registrierlisteAlle(7) },
+      { art: 'key', key: einsatzKeys.alarme(7) },
+      { art: 'key', key: einsatzKeys.uebernahmen(7) },
     ]);
   });
 

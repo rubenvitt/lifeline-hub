@@ -4,8 +4,11 @@ use crate::config::{default_online_styles, OfflineKatalogEintrag, OnlineStyle, O
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
-use crate::karte::auto_aktualisierung::{AusstehenderBau, BauStand, LadeFehler};
+use crate::karte::auto_aktualisierung::{AusstehenderBau, BauStand};
+pub(crate) use crate::karte::dienst::{karten_service_senden, service_get_liste};
+pub(crate) use crate::karte::dienst::{service_antwort, KARTEN_SERVICE_CLIENT};
 use crate::karte::download::{self, Fortschritt};
+pub(crate) use crate::karte::in_place::{finde_update_eintrag, ist_gemanagt};
 use crate::karte::proxy;
 use crate::karte::quellen;
 use crate::karte::registry::repo::{
@@ -57,6 +60,12 @@ pub struct KarteConfigAntwort {
     /// `--nina false`). Die Lagekarte zeigt sie nicht und fragt sie nie ab; ihre Route antwortet
     /// 404. Leer, wenn alle Ebenen an sind.
     pub fachebenen_abgeschaltet: Vec<String>,
+    /// Server ohne Internet (`--internet false`, LLH-2738): `online_styles` ist dann leer, der
+    /// Kachel-Proxy antwortet 404, die Grundkarten sind nur die Offline-Karten. Die Lagekarte sagt
+    /// das ruhig statt eine Störung zu zeigen.
+    /// Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ohne_internet: bool,
 }
 
 /// Eine gemeinsam angezeigte Offline-Region im Config-Vertrag (LFH-188). `tiles_url` ist
@@ -92,8 +101,14 @@ pub async fn config(
     // Proxied Quellen (proxy=1) bekommen relative /api/map/proxy/...-URLs; die Upstream-`url`
     // (inkl. Key) verlässt den Server NIE über diesen Endpunkt. Direkte Quellen (proxy=0) werden
     // unverändert ausgeliefert (Browser lädt sie selbst).
-    let online_styles: Vec<OnlineStyle> = repo::aktive_online_quellen_fuer_config(&state.pool)
-        .await?
+    // LLH-2738: Ohne Internet gibt es keine Online-Grundkarten, auch keine eingetragenen.
+    let ohne_internet = state.fachebenen.ohne_internet;
+    let online_quellen = if ohne_internet {
+        Vec::new()
+    } else {
+        repo::aktive_online_quellen_fuer_config(&state.pool).await?
+    };
+    let online_styles: Vec<OnlineStyle> = online_quellen
         .into_iter()
         .map(|q| {
             let typ = match q.typ.as_str() {
@@ -179,6 +194,7 @@ pub async fn config(
             .iter()
             .map(|q| q.to_string())
             .collect(),
+        ohne_internet,
     }))
 }
 
@@ -383,7 +399,7 @@ pub async fn offline_fonts(
     headers: HeaderMap,
     PfadParam((fontstack, datei)): PfadParam<(String, String)>,
 ) -> Response {
-    // `.pbf` abstreifen: validiere_range erwartet `<int>-<int>` OHNE Suffix (src/karte/proxy.rs).
+    // `.pbf` abstreifen: validiere_range erwartet `<int>-<int>` OHNE Suffix (crates/lifeline-fachmodule/src/karte/proxy.rs).
     let Some(range) = datei.strip_suffix(".pbf") else {
         return StatusCode::BAD_REQUEST.into_response();
     };
@@ -652,6 +668,10 @@ pub async fn copernicus_bilder(
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
+    // LLH-2680: Ohne Internet ist die Ebene abgeschaltet, auch ihre Bilder.
+    if state.fachebenen.is_abgeschaltet("copernicus") {
+        return Err(AppError::NotFound);
+    }
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
     let archiv = params.get("archiv").is_some_and(|a| a == "1");
@@ -683,6 +703,9 @@ pub async fn copernicus_bild_kachel(
     use crate::karte::copernicus_bilder::{
         hole_bereich_s3, liefere_kachel, KachelAntwort, KachelFehler,
     };
+    if state.fachebenen.is_abgeschaltet("copernicus") {
+        return Err(AppError::NotFound);
+    }
     let cache = crate::karte::tile_cache::cache_oeffnen(&state.karten_dir)
         .await
         .map_err(|e| AppError::ServiceUnavailable(format!("Kachel-Cache nicht verfügbar: {e}")))?;
@@ -1098,31 +1121,6 @@ fn fortschritt_werte(f: &Fortschritt) -> (i64, Option<i64>) {
     )
 }
 
-/// GET /api/map/offline-maps — alle Offline-Karten. Lesen: admin ODER Führungskraft (read-only).
-/// Ein passender Katalog-Eintrag für ein Update: gleicher `name`, andere (neuere) `url` — und
-/// **vollständig gepinnt/lieferbar** (echte URL + sha256). Ein ungebauter Platzhalter (TODO-URL)
-/// wird NIE als Update angeboten, sonst liefe „Aktualisieren" auf eine nicht-ladbare URL
-/// (LFH-206-Bugfix). Karten ohne `quell_url` (z. B. per eigener URL registriert) gelten als aktuell.
-///
-/// LFH-993: Auch bei GLEICHER URL ist ein Eintrag neuer, wenn sein Pin von der Prüfsumme der
-/// installierten Datei abweicht — die Dateinamen tragen nur das Datum, ein zweiter Bau am selben
-/// Tag behält die URL. Ohne installierte Prüfsumme lässt sich das nicht belegen → aktuell.
-pub(crate) fn finde_update_eintrag<'a>(
-    name: &str,
-    quell_url: Option<&str>,
-    sha256_installiert: Option<&str>,
-    katalog: &'a [OfflineKatalogEintrag],
-) -> Option<&'a OfflineKatalogEintrag> {
-    let qu = quell_url?;
-    katalog.iter().find(|e| {
-        let neuer_pin = matches!(
-            (e.sha256.as_deref(), sha256_installiert),
-            (Some(pin), Some(ist)) if pin != ist
-        );
-        e.name == name && (e.url != qu || neuer_pin) && crate::config::eintrag_ist_lieferbar(e)
-    })
-}
-
 #[cfg(test)]
 mod update_check_tests {
     use super::*;
@@ -1242,7 +1240,13 @@ pub async fn offline_liste(
     // Hybrid-Katalog aus dem prozessweiten Cache (LFH-199) — kein Netz-Call in der Liste; den Fetch
     // macht der `offline_katalog`-Handler und füllt den Cache, den wir hier für den Update-Check
     // mitnutzen.
-    let katalog = crate::karte::katalog::katalog_aus_cache();
+    // LLH-2738: Ohne Vorgabe-Katalog gibt es keinen neueren Stand zu melden.
+    let katalog_abgeschaltet = state.auto_aktualisierung.katalog_abgeschaltet;
+    let katalog = if katalog_abgeschaltet {
+        Vec::new()
+    } else {
+        crate::karte::katalog::katalog_aus_cache()
+    };
     // Ladende Karten mit Live-Bytes aus dem In-Memory-Fortschritt anreichern (kein await unter
     // dem Lock).
     let map = download::lies_fortschritt(&state.download_fortschritt);
@@ -1270,7 +1274,7 @@ pub async fn offline_liste(
                 k.sha256.as_deref(),
                 &katalog,
             );
-            let aktualisierbar = ist_gemanagt(&k) && k.quell_url.is_some();
+            let aktualisierbar = !katalog_abgeschaltet && ist_gemanagt(&k) && k.quell_url.is_some();
             // LLH-2202: Führungskräfte sehen die Quell-URL ohne Query (Token einer signierten
             // Bucket-URL), Fragment und Anmeldedaten; der Pfad trägt den Datenstand.
             let mut k = k;
@@ -1462,6 +1466,10 @@ pub async fn offline_vorhandene(
     )))
 }
 
+/// Antwort auf Katalog und „Jetzt aktualisieren“, wenn der Vorgabe-Katalog ohne Internet
+/// abgeschaltet ist (LLH-2738).
+const KATALOG_ABGESCHALTET: &str = "Offline-Katalog auf diesem Server abgeschaltet (ohne Internet)";
+
 /// GET /api/map/offline-maps/catalog — kuratierter Download-Vorschlagskatalog (Admin).
 /// Hybrid (LFH-199): compiled-in Default ∪ best-effort geholtes Remote-Manifest (füllt den Cache,
 /// den `offline_liste` mitnutzt). Fetch-Fehler → nur compiled-in.
@@ -1474,6 +1482,10 @@ pub async fn offline_katalog(
 ) -> Result<Json<Vec<OfflineKatalogEintrag>>, AppError> {
     // Kurz getimeboxter Client (fachebenen: 8 s), NICHT der GB-download_client (kein Globaltimeout) —
     // der Manifest-Abruf ist ein kleiner JSON-Request und darf den Handler nicht lange blockieren.
+    // LLH-2738: Ohne Internet und ohne eigene Katalogadresse kein Abruf des Vorgabe-Katalogs.
+    if state.auto_aktualisierung.katalog_abgeschaltet {
+        return Err(AppError::Conflict(KATALOG_ABGESCHALTET.into()));
+    }
     let client = &state.fachebenen.client;
     let katalog = if params
         .get("frisch")
@@ -1514,200 +1526,6 @@ async fn finalisiere_erfolgreichen_download(pool: &sqlx::SqlitePool, id: i64) {
         Ok(false) => {}
         Err(e) => tracing::warn!("Auto-Aktivieren der Offline-Karte {id} fehlgeschlagen: {e}"),
     }
-}
-
-/// Finalisiert einen In-Place-Hot-Swap (B3, LFH-187): benennt die fertige `.part`-Datei atomar über
-/// die weiterhin aktive Datei `karte-{id}.mbtiles`, aktualisiert die Metadaten DERSELBEN Zeile
-/// (Größe/sha256/geaendert_at → neuer Cache-Bust-Token) und verwirft den Reader-Cache. Die Zeile
-/// bleibt durchgehend `bereit`+aktiv → die Live-Karte serviert bis zum atomaren Swap die alte
-/// Datei, danach die neue. Fehler werden zurückgegeben; die `.part` räumt der Aufrufer auf.
-async fn finalisiere_in_place_download(
-    pool: &sqlx::SqlitePool,
-    karten_dir: &FsPath,
-    id: i64,
-    groesse: i64,
-    sha256: &str,
-    neue_quell_url: &str,
-) -> Result<(), String> {
-    let dateiname = format!("karte-{id}.mbtiles");
-    let part = karten_dir.join(format!("{dateiname}.part"));
-    let ziel = karten_dir.join(&dateiname);
-    // Atomarer Swap: POSIX-rename ersetzt die Zieldatei in-place; die alte Inode bleibt für bereits
-    // geöffnete Reader gültig, bis der gecachte Pool dieses Pfads verworfen wird.
-    tokio::fs::rename(&part, &ziel)
-        .await
-        .map_err(|e| format!("Rename: {e}"))?;
-    // Reader-Cache VOR dem DB-Update verwerfen: die Datei hat eine neue Inode, der gecachte Pool
-    // (per Pfad gekeyt) hält sonst das alte Handle → würde die alte Datei weiterservieren. Nur
-    // dieser Pfad; die übrigen Regionen behalten ihren Pool (LFH-934).
-    crate::karte::mbtiles::invalidate_reader_fuer(&ziel);
-    repo::markiere_bereit(pool, id, &dateiname, groesse, sha256)
-        .await
-        .map_err(|e| format!("markiere_bereit: {e}"))?;
-    // quell_url auf die neue (Katalog-)URL setzen — sonst bliebe die Update-Erkennung
-    // (quell_url != katalog.url) dauerhaft „Update verfügbar" und das „Stand"-Datum veraltet.
-    repo::aktualisiere_quell_url(pool, id, neue_quell_url)
-        .await
-        .map_err(|e| format!("quell_url: {e}"))?;
-    Ok(())
-}
-
-/// Verarbeitet das Download-Ergebnis eines In-Place-Reloads (B3): bei Erfolg atomarer Swap +
-/// Metadaten-Update; bei Fehler NUR `.part`-Cleanup — bewusst KEIN `status='fehler'`, denn die alte
-/// Datei ist intakt und bleibt aktiv+ausgeliefert (ein Downgrade würde die Live-Karte grundlos
-/// abschalten). In den Handler-Task ausgelagert, damit der Fehlerpfad ohne AppState testbar ist.
-///
-/// LFH-993: Das Ergebnis geht an den Wächter (`AutoAktualisierung::melde_ergebnis`), damit ein
-/// Fehler an der Karte sichtbar wird. Prüfsummenfehler und Abbruch sperren die Kombination.
-async fn verarbeite_in_place_ergebnis(
-    pool: &sqlx::SqlitePool,
-    karten_dir: &FsPath,
-    id: i64,
-    neue_quell_url: &str,
-    ergebnis: Result<download::DownloadErgebnis, download::DownloadFehler>,
-) -> Result<(), LadeFehler> {
-    let part = karten_dir.join(format!("karte-{id}.mbtiles.part"));
-    match ergebnis {
-        Ok(erg) => match finalisiere_in_place_download(
-            pool,
-            karten_dir,
-            id,
-            erg.groesse,
-            &erg.sha256,
-            neue_quell_url,
-        )
-        .await
-        {
-            Ok(()) => {
-                tracing::info!(
-                    "Offline-Karte {id}: In-Place-Reload fertig ({} Bytes)",
-                    erg.groesse
-                );
-                Ok(())
-            }
-            Err(e) => {
-                tracing::error!("In-Place-Swap {id} fehlgeschlagen: {e}");
-                // .part aufräumen (bei erfolgtem Rename ein No-op); alte Karte bleibt aktiv.
-                let _ = tokio::fs::remove_file(&part).await;
-                Err(LadeFehler {
-                    text: format!("Tausch fehlgeschlagen: {e}"),
-                    sperren: false,
-                })
-            }
-        },
-        Err(fehler) => {
-            tracing::warn!("In-Place-Reload der Karte {id} fehlgeschlagen: {fehler}");
-            let _ = tokio::fs::remove_file(&part).await;
-            let sperren = matches!(
-                fehler,
-                download::DownloadFehler::HashMismatch { .. }
-                    | download::DownloadFehler::Abgebrochen
-            );
-            Err(LadeFehler {
-                text: fehler.to_string(),
-                sperren,
-            })
-        }
-    }
-}
-
-/// Nur unsere gemanagten Downloads (`karte-{id}.mbtiles`) dürfen in-place ersetzt werden —
-/// extern registrierte Karten (beliebiger admin-gelieferter Pfad) verwalten wir nicht.
-pub(crate) fn ist_gemanagt(karte: &OfflineKarte) -> bool {
-    karte.pfad == format!("karte-{}.mbtiles", karte.id)
-}
-
-fn pruefe_gemanagt(karte: &OfflineKarte) -> Result<(), AppError> {
-    if ist_gemanagt(karte) {
-        Ok(())
-    } else {
-        Err(AppError::UnprocessableEntity(
-            "In-Place-Aktualisierung nur für heruntergeladene Karten (nicht extern registrierte)"
-                .into(),
-        ))
-    }
-}
-
-/// Gemeinsamer In-Place-Start (D3, LFH-993) für „Jetzt aktualisieren“ und den Wächter: Plattenplatz prüfen, Fortschritts-Slot atomar reservieren, Download im Hintergrund,
-/// danach Tausch oder Aufräumen und Meldung an den Wächter. Die `url` ist bereits geprüft
-/// (`validiere_download_url`). `422` bei registrierter Karte, zu wenig Platz oder laufendem
-/// Download; `404`, wenn die Karte inzwischen gelöscht ist.
-pub(crate) async fn starte_in_place_reload(
-    state: &AppState,
-    karte: &OfflineKarte,
-    url: reqwest::Url,
-    sha256_erwartet: Option<String>,
-    groesse_erwartet: Option<i64>,
-) -> Result<(), AppError> {
-    pruefe_gemanagt(karte)?;
-    let id = karte.id;
-    // Sofortiger Plattenplatz-Check bei bekannter Größe (der Per-URL-Content-Length-Check in
-    // lade_datei bleibt der Backstop).
-    if let Some(erwartet) = groesse_erwartet.filter(|g| *g > 0) {
-        if let Ok(frei) = fs4::available_space(&state.karten_dir) {
-            if !download::genug_platz(frei, erwartet as u64) {
-                let benoetigt = (erwartet as u64).saturating_add(erwartet as u64 / 10);
-                return Err(AppError::UnprocessableEntity(format!(
-                    "Nicht genug Speicherplatz im Kartenverzeichnis: {frei} Bytes frei, \
-                     ~{benoetigt} Bytes benötigt"
-                )));
-            }
-        }
-    }
-
-    // Atomare Slot-Reservierung (Check+Insert unter EINEM write-Lock) — verhindert das TOCTOU zweier
-    // paralleler In-Place-Reloads auf dieselbe id, die sonst denselben `.part` truncaten/interleaven
-    // und eine korrupte Datei über die Live-Karte swappen würden (der sha256-Pin fängt das NICHT,
-    // da lade_datei den eigenen Stream hasht, nicht die Datei auf Platte).
-    let fortschritt = Arc::new(Fortschritt::default());
-    if !download::reserviere_fortschritt(&state.download_fortschritt, id, fortschritt.clone()) {
-        return Err(AppError::UnprocessableEntity(
-            "Für diese Karte läuft bereits ein Download".into(),
-        ));
-    }
-    // LFH-934: Zwischen dem Lesen der Zeile und der Reservierung kann ein Löschen gelaufen sein
-    // (der Katalogabruf davor dauert). Ohne Zeile lüde der Reload eine verwaiste Datei.
-    match repo::finde_offline_karte(&state.pool, id).await {
-        Ok(Some(_)) => {}
-        weg => {
-            download::schreibe_fortschritt(&state.download_fortschritt).remove(&id);
-            weg?;
-            return Err(AppError::NotFound);
-        }
-    }
-
-    let pool = state.pool.clone();
-    let client = state.download_client.clone();
-    let karten_dir = state.karten_dir.clone();
-    let fortschritt_map = state.download_fortschritt.clone();
-    let auto = state.auto_aktualisierung.clone();
-    let neue_quell_url = url.to_string();
-    tokio::spawn(async move {
-        let part = karten_dir.join(format!("karte-{id}.mbtiles.part"));
-        tracing::info!(
-            "Offline-Karte {id}: In-Place-Reload startet von {}",
-            download::host_fuer_log(&url)
-        );
-        let ergebnis = download::lade_datei(
-            &client,
-            url,
-            &part,
-            &fortschritt,
-            sha256_erwartet.as_deref(),
-            download::MAX_DOWNLOAD_BYTES,
-        )
-        .await;
-        let ausgang =
-            verarbeite_in_place_ergebnis(&pool, &karten_dir, id, &neue_quell_url, ergebnis).await;
-        // LLH-1119: Adressindex des neuen Stands, solange der Slot noch belegt ist.
-        if ausgang.is_ok() {
-            crate::karte::adressindex::lade_zur_karte(&client, &karten_dir, id, &neue_quell_url)
-                .await;
-        }
-        download::schreibe_fortschritt(&fortschritt_map).remove(&id);
-        auto.melde_ergebnis(id, &neue_quell_url, sha256_erwartet.as_deref(), ausgang);
-    });
-    Ok(())
 }
 
 /// POST /api/map/offline-maps/download — startet einen Hintergrund-Download (Admin).
@@ -1879,57 +1697,6 @@ pub struct OfflineBauBody {
     pub slug: String,
 }
 
-/// Dedizierter, schlichter Client für den Call an den zentralen karten-service (LFH-203) —
-/// bewusst NICHT `state.download_client`: dessen `SichererResolver` (SSRF-Schutz, s.o.) blockt
-/// Loopback/interne Adressen, weil Download-URLs dort UNVERTRAUTE, admin-eingegebene Ziele sind.
-/// Der karten-service ist dagegen ein vom Betreiber KONFIGURIERTER, vertrauenswürdiger Endpunkt —
-/// der SSRF-Block würde sowohl den 127.0.0.1-Mock in Tests als auch legitime LAN-/Nicht-Internet-
-/// Deployments verhindern, in denen der Service ohne öffentliche Internet-Route erreichbar ist.
-/// Prozessweit mit kurzem Timeout (der Aufruf startet nur einen Build, wartet nicht auf ihn).
-static KARTEN_SERVICE_CLIENT: std::sync::LazyLock<reqwest::Client> =
-    std::sync::LazyLock::new(|| {
-        crate::ausgehend::client_builder(crate::ausgehend::Zweck::KartenService)
-            .timeout(std::time::Duration::from_secs(10))
-            .build()
-            .expect("karten-service-Client baubar")
-    });
-
-/// Schickt eine Anfrage an den karten-service in einem Client-Span und reicht den Trace weiter
-/// (`traceparent`, LLH-2522): Hub und karten-service stehen so in einem Trace. Ohne
-/// OpenTelemetry geht die Anfrage unverändert hinaus. `name` ist Methode und fester Pfad des
-/// Dienstes, nie die URL samt Host.
-async fn karten_service_senden(
-    name: &str,
-    anfrage: reqwest::RequestBuilder,
-) -> reqwest::Result<reqwest::Response> {
-    use tracing::Instrument as _;
-    let span = tracing::info_span!(
-        "karten_service",
-        otel.name = name,
-        otel.kind = "client",
-        http.response.status_code = tracing::field::Empty,
-        otel.status_code = tracing::field::Empty,
-    );
-    let kopf = span.in_scope(lifeline_telemetry::propagation_headers);
-    let antwort = anfrage.headers(kopf).send().instrument(span.clone()).await;
-    match &antwort {
-        Ok(r) => lifeline_telemetry::record_http_status(&span, r.status().as_u16()),
-        Err(_) => {
-            span.record("otel.status_code", "error");
-        }
-    }
-    antwort
-}
-
-/// Liest eine Antwort des karten-service gedeckelt (LLH-2202): Der Client entpackt gzip, eine
-/// gepackte Bombe endet am Deckel statt im OOM-Kill des Servers.
-async fn service_antwort<T: serde::de::DeserializeOwned>(
-    resp: reqwest::Response,
-) -> Result<T, crate::http_begrenzt::LeseFehler> {
-    crate::http_begrenzt::lies_json_begrenzt(resp, crate::http_begrenzt::DECKEL_KARTEN_SERVICE)
-        .await
-}
-
 /// POST /api/map/offline-maps/build — stößt einen Region-Build beim zentralen karten-service
 /// an (Admin, LFH-203). Das Bearer-Token bleibt server-side: der Browser ruft NUR lifeline-hub,
 /// lifeline-hub reicht den Trigger mit Token an `POST {url}/builds` weiter und gibt die
@@ -1972,48 +1739,6 @@ pub async fn offline_bauen(
 }
 
 // ===== Region-Bau-Status-Proxies (LFH-203, Komponente B3) =====
-
-/// Gemeinsamer Helfer für die beiden reinen Lese-Proxies unten: `GET {url}{pfad}` mit Bearer-Token
-/// über den dedizierten `KARTEN_SERVICE_CLIENT` (s.o., NICHT `download_client`). Fehlt die
-/// Service-Konfiguration (URL/Token), ist das Feature schlicht aus — anders als bei `offline_bauen`
-/// (dort `501`, weil ein Trigger ohne Ziel ein Fehler ist) antworten die Listen-Endpunkte hier mit
-/// einer leeren Liste (`200`), damit das Admin-UI ohne konfigurierten Service einfach nichts
-/// anzeigt statt einen Fehlerzustand rendern zu müssen.
-///
-/// LFH-323: Die Antwort wird jetzt TYPISIERT deserialisiert (`Vec<T>`, T aus dem geteilten Crate
-/// `karten-katalog`) statt roh als `serde_json::Value` durchgereicht — der Cross-Service-Vertrag
-/// läuft damit durch den Typ-Codegen. Die Wire-Form ist byte-identisch (Deserialisieren →
-/// Re-Serialisieren derselben Felder), die Admin-UI-Konsumenten bleiben unverändert.
-pub(crate) async fn service_get_liste<T: serde::de::DeserializeOwned>(
-    st: &AppState,
-    pfad: &str,
-) -> Result<Vec<T>, AppError> {
-    let (Some(url), Some(token)) = (
-        st.karten_service_url.as_deref(),
-        st.karten_service_token.as_deref(),
-    ) else {
-        return Ok(Vec::new());
-    };
-    let resp = karten_service_senden(
-        &format!("GET {pfad}"),
-        KARTEN_SERVICE_CLIENT
-            .get(format!("{}{}", url.trim_end_matches('/'), pfad))
-            .bearer_auth(token),
-    )
-    .await
-    .map_err(|e| {
-        AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
-    })?;
-    if !resp.status().is_success() {
-        return Err(AppError::BadGateway(format!(
-            "karten-service {}",
-            resp.status()
-        )));
-    }
-    service_antwort::<Vec<T>>(resp)
-        .await
-        .map_err(|e| AppError::BadGateway(format!("karten-service-Antwort: {e}")))
-}
 
 /// GET /api/map/offline-maps/buildable-regions — forwarded `GET {url}/regions` des zentralen
 /// karten-service (Admin, LFH-203). Liefert die vom Service baubaren Regionen für die Admin-UI-Liste.
@@ -2100,6 +1825,11 @@ pub struct AktualisierungsStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub naechster_bau_at: Option<String>,
     pub karten: Vec<KarteAktualisierung>,
+    /// Server ohne Internet ohne eigene Katalogadresse (LLH-2738): Katalog und Automatik sind
+    /// abgeschaltet, `automatisch` ist dann `false`, auch wenn „an“ gespeichert ist.
+    /// Fehlt, wenn `false` (wie `OnlineStyle::dunkel`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub katalog_abgeschaltet: bool,
 }
 
 /// Body zum Speichern der Einstellung (Admin).
@@ -2184,6 +1914,9 @@ pub async fn offline_jetzt_aktualisieren(
     let karte = repo::finde_offline_karte(&state.pool, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if state.auto_aktualisierung.katalog_abgeschaltet {
+        return Err(AppError::Conflict(KATALOG_ABGESCHALTET.into()));
+    }
     let Some(quell_url) = karte
         .quell_url
         .clone()
@@ -2366,6 +2099,7 @@ async fn aktualisierungs_status(state: &AppState) -> Result<AktualisierungsStatu
         bau_dienst,
         naechster_bau_at,
         karten,
+        katalog_abgeschaltet: auto.katalog_abgeschaltet,
     })
 }
 
@@ -2440,6 +2174,10 @@ pub async fn offline_aktualisierung_einstellen(
 
 /// Lädt die Quelle und stellt sicher, dass sie geproxyt werden DARF (existiert, proxy=1, aktiv=1).
 async fn aktive_proxy_quelle(state: &AppState, id: i64) -> Result<OnlineQuelle, AppError> {
+    // LLH-2738: Ohne Internet ruft der Proxy nichts ab, die Quelle gilt als nicht vorhanden.
+    if state.fachebenen.ohne_internet {
+        return Err(AppError::NotFound);
+    }
     match repo::finde_online_quelle(&state.pool, id).await? {
         Some(q) if q.proxy && q.aktiv => Ok(q),
         _ => Err(AppError::NotFound),
@@ -2800,6 +2538,10 @@ mod proxy_antwort_tests {
 #[cfg(test)]
 mod finalisierung_tests {
     use super::*;
+    use crate::karte::auto_aktualisierung::LadeFehler;
+    use crate::karte::in_place::{
+        finalisiere_in_place_download, starte_in_place_reload, verarbeite_in_place_ergebnis,
+    };
 
     fn dl(name: &str) -> repo::OfflineDownloadEingabe {
         repo::OfflineDownloadEingabe {

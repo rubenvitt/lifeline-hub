@@ -1,8 +1,20 @@
 import { QueryClientProvider, onlineManager, type QueryClient } from '@tanstack/react-query';
 import { render, type RenderOptions } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
-import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  MemoryRouter,
+  RouterProvider,
+  createBrowserRouter,
+  createMemoryRouter,
+} from 'react-router';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { AuthProvider } from '../auth/AuthContext';
 import { erzeugeQueryClient } from '../api/queryClient';
 
@@ -34,8 +46,9 @@ interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
   /**
    * Data Router statt `MemoryRouter` — Pflicht für alles, was `useBlocker` nutzt (Verlassen-Schutz
    * der Formularseiten, `frontend/AGENTS.md` „Formularseiten“): `useBlocker` wirft ohne ihn.
+   * `browser` nimmt den Verlauf von jsdom: Wie im Browser gilt ein Zurück erst einen Takt später.
    */
-  datenRouter?: boolean;
+  datenRouter?: boolean | 'browser';
 }
 
 /**
@@ -46,12 +59,20 @@ const KinderKontext = createContext<ReactNode>(null);
 function KinderAusKontext() {
   return <>{useContext(KinderKontext)}</>;
 }
-function DatenRouter({ route, children }: { route: string; children: ReactNode }) {
-  const [router] = useState(() =>
-    createMemoryRouter([{ path: '*', element: <KinderAusKontext /> }], {
-      initialEntries: [route],
-    }),
-  );
+const ROUTEN = [{ path: '*', element: <KinderAusKontext /> }];
+interface DatenRouterProps {
+  route: string;
+  isBrowser: boolean;
+  children: ReactNode;
+}
+function DatenRouter({ route, isBrowser, children }: DatenRouterProps) {
+  const [router] = useState(() => {
+    if (!isBrowser) return createMemoryRouter(ROUTEN, { initialEntries: [route] });
+    window.history.replaceState(null, '', route);
+    return createBrowserRouter(ROUTEN);
+  });
+  // Der Verlauf von jsdom überlebt den Test, der Router soll ihm danach nicht mehr zuhören.
+  useEffect(() => (isBrowser ? () => router.dispose() : undefined), [isBrowser, router]);
   return (
     <KinderKontext.Provider value={children}>
       <RouterProvider router={router} />
@@ -74,7 +95,9 @@ export function renderMitProviders(ui: ReactElement, options: ProviderOptions = 
                `server.use()`. */}
             <AuthProvider>
               {datenRouter ? (
-                <DatenRouter route={route}>{children}</DatenRouter>
+                <DatenRouter route={route} isBrowser={datenRouter === 'browser'}>
+                  {children}
+                </DatenRouter>
               ) : (
                 <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
               )}

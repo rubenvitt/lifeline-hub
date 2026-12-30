@@ -4,8 +4,8 @@ import { liesErlaubt } from '../../routing/useAdressWert';
 import { useAdressAenderung } from '../../routing/useLinkAuftrag';
 import type { FrageSchluessel } from './fragen';
 
-/** Fragen, die als `?frage=` in der Adresse stehen dürfen. */
-const FRAGE_ERLAUBT: Record<FrageSchluessel, true> = {
+/** Fragen, die auf jeder Seite der Kräfte als `?frage=` in der Adresse stehen dürfen. */
+const FRAGE_ERLAUBT: Record<Exclude<FrageSchluessel, 'ohne_auftrag'>, true> = {
   da: true,
   frei: true,
   rueckmeldung: true,
@@ -13,9 +13,10 @@ const FRAGE_ERLAUBT: Record<FrageSchluessel, true> = {
   ausfall: true,
   erwartet: true,
 };
+const FRAGE_NEU: Record<FrageSchluessel, true> = { ...FRAGE_ERLAUBT, ohne_auftrag: true };
 
 /** Parameter, die die Fragezeile liest (Wächter `rollGedaechtnis.guard.test.ts`). */
-export const FRAGE_PARAMETER = ['frage', 'sicht', 'rueckmeldung_fehlt'] as const;
+export const FRAGE_PARAMETER = ['frage', 'sicht', 'ohne_auftrag', 'rueckmeldung_fehlt'] as const;
 
 /** Parameter der alten Kräfteübersicht (LLH-2241), die jede Wahl räumt. */
 const ALT_PARAMETER = ['sicht', 'ohne_auftrag', 'rueckmeldung_fehlt', 'kategorie', 'q', 'traeger'];
@@ -30,17 +31,28 @@ const AUFMERKSAMKEIT: readonly FrageSchluessel[] = ['rueckmeldung', 'abloesung',
  * `sicht=aufmerksamkeit` (auch `rueckmeldung_fehlt=1`) die drei Fragen nach Hinweisen zusammen.
  * Geschrieben wird nur noch `frage`; jede Wahl räumt die alten Parameter. Die Ansicht „Personen“
  * behält `q` (LLH-2547): dort ist es die Suche ihrer Liste (`listenGedaechtnis`), kein Rest der
- * alten Kräfteübersicht.
+ * alten Kräfteübersicht. „Ohne Auftrag“ liest nur, wer die Frage anbietet (`ohneAuftrag`):
+ * Anderswo wirkte sie, ohne dass jemand sähe, wodurch.
  */
 export function useFrageAdresse(
-  optionen: { behalte?: readonly string[] } = {},
+  optionen: { behalte?: readonly string[]; ohneAuftrag?: boolean } = {},
 ): [ReadonlySet<FrageSchluessel>, (frage: FrageSchluessel | null) => void] {
   const [params] = useSearchParams();
   const aendere = useAdressAenderung();
-  const frage = liesErlaubt(params, 'frage', FRAGE_ERLAUBT);
+  const mitOhneAuftrag = optionen.ohneAuftrag === true;
+  const frage = liesErlaubt(params, 'frage', mitOhneAuftrag ? FRAGE_NEU : FRAGE_ERLAUBT);
   const sicht = params.get('sicht');
   const altAufmerksamkeit = sicht === 'aufmerksamkeit' || params.get('rueckmeldung_fehlt') === '1';
-  const schluessel = frage ?? (sicht === 'frei' ? 'frei' : altAufmerksamkeit ? 'alt' : null);
+  const altOhneAuftrag = mitOhneAuftrag && params.get('ohne_auftrag') === '1';
+  const schluessel =
+    frage ??
+    (sicht === 'frei'
+      ? 'frei'
+      : altOhneAuftrag
+        ? 'ohne_auftrag'
+        : altAufmerksamkeit
+          ? 'alt'
+          : null);
   const aktiv = useMemo<ReadonlySet<FrageSchluessel>>(
     () =>
       new Set(

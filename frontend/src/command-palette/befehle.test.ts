@@ -430,15 +430,15 @@ describe('baueBefehle — Schnellaktionen', () => {
    */
   describe('Gefahrengebiet zeichnen (LFH-825)', () => {
     const ID = 'aktion:lagekarte-gefahrengebiet';
-    it('springt in den Zeichenmodus der Lagekarte, auch im neuen Tab', () => {
+    it('springt in den Zeichenmodus der Lagekarte, auch im anderen Fenster', () => {
       const k = kontext();
       const zeile = baueBefehle(k).find((x) => x.id === ID)!;
       expect(zeile.label).toBe('Gefahrengebiet zeichnen');
       expect(zeile.gruppe).toBe('schnellaktionen');
-      zeile.ausfuehren('neuerTab');
+      zeile.ausfuehren('anderesFenster');
       expect(k.navigate).toHaveBeenCalledWith(
         '/einsaetze/5/lagekarte?zeichnen=gefahrengebiet',
-        'neuerTab',
+        'anderesFenster',
       );
     });
     it('fehlt ohne Schreibrecht im Einsatz', () => {
@@ -602,8 +602,8 @@ describe('baueBefehle — Einsatz-Wechsel', () => {
     expect(zeile.ziel).toBe('/einsaetze/7?modul=fahrzeuge');
     zeile.ausfuehren();
     expect(k.navigate).toHaveBeenLastCalledWith('/einsaetze/7?modul=fahrzeuge');
-    zeile.ausfuehren('neuerTab');
-    expect(k.navigate).toHaveBeenLastCalledWith('/einsaetze/7?modul=fahrzeuge', 'neuerTab');
+    zeile.ausfuehren('anderesFenster');
+    expect(k.navigate).toHaveBeenLastCalledWith('/einsaetze/7?modul=fahrzeuge', 'anderesFenster');
   });
 
   it('zeichnet die Ankunft im selben Modul nicht als Besuch auf (LLH-1821)', () => {
@@ -615,7 +615,7 @@ describe('baueBefehle — Einsatz-Wechsel', () => {
     });
     const zeile = baueBefehle(k).find((x) => x.id === 'einsatz:7')!;
     zeile.ausfuehren();
-    zeile.ausfuehren('neuerTab');
+    zeile.ausfuehren('anderesFenster');
     expect(merkeModulBesuch).not.toHaveBeenCalled();
   });
 
@@ -670,6 +670,24 @@ describe('baueBefehle — Schnelleinstellungen', () => {
     expect(k.setDichte).toHaveBeenCalledWith('handschuh');
     // Die Achsen bleiben getrennt: ein Dichte-Befehl rührt das Farbschema nicht an.
     expect(k.setThemeModus).not.toHaveBeenCalled();
+  });
+
+  it('Licht und Hand tragen die Wörter des neuen Rahmens, die alten finden weiter (LLH-2688)', () => {
+    const b = baueBefehle(kontext());
+    const label = (id: string) => b.find((x) => x.id === id)!.label;
+    expect(['theme:light', 'theme:dark', 'theme:system'].map(label)).toEqual([
+      'Licht: Tag',
+      'Licht: Dämmerung',
+      'Licht: Gerät',
+    ]);
+    expect(['dichte:kompakt', 'dichte:komfortabel', 'dichte:handschuh'].map(label)).toEqual([
+      'Hand: Maus',
+      'Hand: Finger',
+      'Hand: Handschuh',
+    ]);
+    const ids = (suche: string) => filtereBefehle(b, suche).map((t) => t.befehl.id);
+    expect(ids('dunkel')).toContain('theme:dark');
+    expect(ids('komfortabel')).toContain('dichte:komfortabel');
   });
 
   it('Schnelleinstellung Helligkeit ruft setHelligkeit mit der Stufe (LFH-397)', () => {
@@ -1150,7 +1168,7 @@ describe('baueBefehle — was ins Gedächtnis kommt', () => {
 /**
  * Die Öffnungsart läuft als Argument durch `ausfuehren` bis zu `navigate`; `ziel` ist die Marke
  * für Strg/⌘+↵. Einzige Fehlerrichtung: ein Bauort setzt `ziel`, reicht das Argument aber nicht
- * durch, dann öffnet „neuer Tab“ still hier. Der Kontext belegt JEDE Gruppe, auch das
+ * durch, dann öffnet „anderes Fenster“ still hier. Der Kontext belegt JEDE Gruppe, auch das
  * Gedächtnis (Spread-Kopie mit eigener Wicklung).
  */
 describe('baueBefehle — Öffnungsart und Ziel (LFH-645)', () => {
@@ -1189,9 +1207,9 @@ describe('baueBefehle — Öffnungsart und Ziel (LFH-645)', () => {
     expect(mitZiel.length).toBeGreaterThan(10);
     for (const b of mitZiel) {
       vi.mocked(k.navigate).mockClear();
-      b.ausfuehren('neuerTab');
+      b.ausfuehren('anderesFenster');
       expect(k.navigate, b.id).toHaveBeenCalledTimes(1);
-      expect(k.navigate, b.id).toHaveBeenCalledWith(b.ziel, 'neuerTab');
+      expect(k.navigate, b.id).toHaveBeenCalledWith(b.ziel, 'anderesFenster');
     }
   });
 
@@ -1220,11 +1238,11 @@ describe('baueBefehle — Öffnungsart und Ziel (LFH-645)', () => {
   it('der neue Tab merkt sich Befehl und Modulbesuch wie ein normales Öffnen', () => {
     const k = vollerKontext();
     const b = baueBefehle(k);
-    b.find((x) => x.id === 'nav:stammdaten')!.ausfuehren('neuerTab');
+    b.find((x) => x.id === 'nav:stammdaten')!.ausfuehren('anderesFenster');
     expect(k.merkeBefehl).toHaveBeenCalledWith('nav:stammdaten');
-    b.find((x) => x.id === 'modul:etb')!.ausfuehren('neuerTab');
+    b.find((x) => x.id === 'modul:etb')!.ausfuehren('anderesFenster');
     expect(k.merkeModulBesuch).toHaveBeenCalledWith('etb');
-    expect(k.navigate).toHaveBeenLastCalledWith('/einsaetze/5/etb', 'neuerTab');
+    expect(k.navigate).toHaveBeenLastCalledWith('/einsaetze/5/etb', 'anderesFenster');
   });
 
   it('ohne Argument bleibt es beim bisherigen Öffnen im aktuellen Tab', () => {

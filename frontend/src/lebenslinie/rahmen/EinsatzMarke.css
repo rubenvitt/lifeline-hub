@@ -1,0 +1,19 @@
+.ll-einsatzmarke {
+  display: inline-block;
+  flex: none;
+  padding: 0.25em 0.5em;
+  font-size: var(--ll-t1);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.ll-einsatzmarke-uebung {
+  background: var(--ll-uebung);
+  color: var(--ll-aufuebung);
+}
+
+.ll-einsatzmarke-kopie {
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+}

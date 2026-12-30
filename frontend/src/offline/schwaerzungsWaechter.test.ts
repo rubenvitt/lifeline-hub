@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { QueryObserver, dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/client';
 import { erzeugeQueryClient } from '../api/queryClient';
-import { einsatzKeys, globalKeys } from '../api/queryKeys';
+import { einsatzKeys, globalKeys, MANUAL_ONLY_KEYS } from '../api/queryKeys';
+import { ladeGedaechtnis, speichereGedaechtnis } from '../wetter/unwetterGedaechtnis';
 import { istLagebildGesperrt, lagebildStandZulaessig } from './lagebildFilter';
+import { istNachSchwaerzungGeleert } from './nachSchwaerzungGeleert';
 import { schwaerzungsWaechterVorbelegen } from './schwaerzungsWaechter';
 
 /**
@@ -58,16 +60,94 @@ describe('Schwärzungswächter — Stand im Einsatzkopf', () => {
     await kopfAbrufen(qc, 7);
     qc.setQueryData(einsatzKeys.personen(7), [{ id: 1, name: 'Muster' }]);
     qc.setQueryData(einsatzKeys.personen(8), [{ id: 2, name: 'Nachbar' }]);
-    const detail = vi.fn(async () => ({ id: 1, name: 'Muster' }));
-    const ab = beobachten(qc, einsatzKeys.person(7, 1), detail);
-    await vi.waitFor(() => expect(detail).toHaveBeenCalledTimes(1));
+    const meldungen = vi.fn(async () => [{ id: 5, text: 'Muster' }]);
+    const ab = beobachten(qc, einsatzKeys.meldungen(7), meldungen);
+    await vi.waitFor(() => expect(meldungen).toHaveBeenCalledTimes(1));
 
     await kopfAbrufen(qc, 7, 1);
 
     expect(qc.getQueryData(einsatzKeys.personen(7))).toBeUndefined();
     expect(qc.getQueryData(einsatzKeys.personen(8))).toEqual([{ id: 2, name: 'Nachbar' }]);
     expect(qc.getQueryData(einsatzKeys.einsatz(7))).toEqual(kopf(7, 1));
-    await vi.waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(meldungen).toHaveBeenCalledTimes(2));
+    ab();
+  });
+
+  // LLH-2675: Der Abruf des Personendetails schreibt einen Eintrag ins Zugriffsprotokoll. Nach
+  // einer Schwärzung darf er nicht von selbst gehen, Geschwärztes muss trotzdem sofort weg.
+  it('leert ein beobachtetes Personendetail, statt es neu abzurufen', async () => {
+    const qc = neuerClient();
+    await kopfAbrufen(qc, 7);
+    const detail = vi.fn(async () => ({ id: 1, name: 'Muster' }));
+    const ab = beobachten(qc, einsatzKeys.person(7, 1), detail);
+    await vi.waitFor(() => expect(qc.getQueryData(einsatzKeys.person(7, 1))).toBeDefined());
+
+    await kopfAbrufen(qc, 7, 1);
+
+    const stand = qc.getQueryState(einsatzKeys.person(7, 1))!;
+    expect(stand.data).toBeUndefined();
+    expect(stand.status).toBe('error');
+    expect(stand.fetchStatus).toBe('idle');
+    expect(istNachSchwaerzungGeleert(stand.error)).toBe(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(detail).toHaveBeenCalledTimes(1);
+    ab();
+  });
+
+  it.each(MANUAL_ONLY_KEYS)(
+    'ruft `%s` nach einer Schwärzung nicht von selbst ab',
+    async (prefix) => {
+      const qc = neuerClient();
+      await kopfAbrufen(qc, 7);
+      const abruf = vi.fn(async () => ({ stand: 'alt' }));
+      const ab = beobachten(qc, [prefix, 7, 'x'], abruf);
+      await vi.waitFor(() => expect(qc.getQueryData([prefix, 7, 'x'])).toBeDefined());
+
+      await kopfAbrufen(qc, 7, 1);
+
+      expect(qc.getQueryData([prefix, 7, 'x'])).toBeUndefined();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(abruf).toHaveBeenCalledTimes(1);
+      ab();
+    },
+  );
+
+  it('lässt einen laufenden Abruf des Personendetails nach dem Leeren nicht landen', async () => {
+    const qc = neuerClient();
+    await kopfAbrufen(qc, 7);
+    let alteAntwort: (v: unknown) => void = () => {};
+    const detail = vi.fn(() => new Promise((r) => (alteAntwort = r)));
+    const ab = beobachten(qc, einsatzKeys.person(7, 1), detail);
+    await vi.waitFor(() => expect(detail).toHaveBeenCalledTimes(1));
+
+    await kopfAbrufen(qc, 7, 1);
+    alteAntwort({ id: 1, name: 'Muster' });
+    await new Promise((r) => setTimeout(r, 20));
+
+    const stand = qc.getQueryState(einsatzKeys.person(7, 1))!;
+    expect(stand.data).toBeUndefined();
+    expect(istNachSchwaerzungGeleert(stand.error)).toBe(true);
+    expect(detail).toHaveBeenCalledTimes(1);
+    ab();
+  });
+
+  it('ruft das geleerte Personendetail auf Wunsch genau einmal ab', async () => {
+    const qc = neuerClient();
+    await kopfAbrufen(qc, 7);
+    const detail = vi.fn(async () => ({ id: 1, name: 'Muster' }));
+    const beobachter = new QueryObserver(qc, {
+      queryKey: einsatzKeys.person(7, 1),
+      queryFn: detail,
+      retry: false,
+    });
+    const ab = beobachter.subscribe(() => {});
+    await vi.waitFor(() => expect(detail).toHaveBeenCalledTimes(1));
+    await kopfAbrufen(qc, 7, 1);
+
+    await beobachter.refetch();
+
+    expect(detail).toHaveBeenCalledTimes(2);
+    expect(qc.getQueryData(einsatzKeys.person(7, 1))).toEqual({ id: 1, name: 'Muster' });
     ab();
   });
 
@@ -185,6 +265,22 @@ describe('Schwärzungswächter — Einsatzliste', () => {
     expect(istLagebildGesperrt(qc, einsatzKeys.personen(7))).toBe(true);
     expect(qc.getQueryData(einsatzKeys.personen(8))).toEqual([{ id: 2 }]);
     expect(istLagebildGesperrt(qc, einsatzKeys.personen(8))).toBe(false);
+  });
+
+  it('vergisst die gemerkten Unwetterwarnungen eines verschwundenen Einsatzes', async () => {
+    const qc = neuerClient();
+    const gesehen = {
+      stufe: 'schwer' as const,
+      gesehenAt: Date.now(),
+      gerufenUm: 1,
+      quittiertUm: 2,
+    };
+    const voll = { ...gesehen, warnungen: [{ ereignis: 'GEWITTER' }] };
+    for (const einsatz of [7, 8]) speichereGedaechtnis(31, einsatz, { g: voll });
+    await listeAbrufen(qc, [kopf(7), kopf(8)]);
+    await listeAbrufen(qc, [kopf(8)]);
+    expect(ladeGedaechtnis(31, 7)).toEqual({ g: gesehen });
+    expect(ladeGedaechtnis(31, 8)).toEqual({ g: voll });
   });
 
   it('ruft den beobachteten Kopf eines verschwundenen Einsatzes neu ab, den Rest räumt der 404', async () => {

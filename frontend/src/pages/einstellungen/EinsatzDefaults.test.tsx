@@ -51,6 +51,7 @@ const VOLL = {
   ortung_personen: false,
   ortung_bestaetigt_at: null as string | null,
   vorsichtung_verfahren: 'prior-2018' as string | null,
+  trainingsmodus: true,
   geaendert_at: null,
   geaendert_von: null,
 };
@@ -108,6 +109,7 @@ describe('EinsatzDefaults', () => {
         ortung_personen: false,
         // Die Vorgabe der Vorsichtung geht mit (LLH-2449), sonst leerte der Vollersatz sie.
         vorsichtung_verfahren: 'prior-2018',
+        trainingsmodus: true,
       }),
     );
   });
@@ -837,6 +839,20 @@ describe('EinsatzDefaults · Speicherleiste und Verlassen-Guard (LFH-346)', () =
     await waitFor(() =>
       expect(speichereOrgEinstellungen).toHaveBeenCalledWith(
         expect.objectContaining({ ortung_im_einsatz: false, ortung_personen: false }),
+      ),
+    );
+  });
+
+  it('LLH-2715: Trainingsmodus ausschalten geht mit dem Speichern hinaus', async () => {
+    renderMitProviders(<EinsatzDefaults />, { datenRouter: true });
+    const schalter = await screen.findByRole('switch', { name: 'Trainingsmodus' });
+    expect(schalter).toBeChecked();
+    fireEvent.click(schalter);
+    await waitFor(() => expect(schalter).not.toBeChecked());
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(speichereOrgEinstellungen).toHaveBeenCalledWith(
+        expect.objectContaining({ trainingsmodus: false }),
       ),
     );
   });

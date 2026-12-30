@@ -2,7 +2,7 @@
 titel: Dateien von Externen annehmen
 gruppen: [fuehrung]
 reihenfolge: 165
-quellen: [frontend/src/dokumente/eingang/QrAnzeige.tsx, frontend/src/dokumente/eingang/useQrTakt.ts, frontend/src/extern/DokumentEingangPage.tsx, frontend/src/pages/DokumentePage.tsx, src/dokument/eingang/, src/routes/dokument_eingang.rs, src/routes/dokument_eingang_extern.rs, src/auth/rate_limit.rs]
+quellen: [frontend/src/dokumente/eingang/QrAnzeige.tsx, frontend/src/dokumente/eingang/useQrTakt.ts, frontend/src/extern/DokumentEingangPage.tsx, frontend/src/pages/DokumentePage.tsx, crates/lifeline-fachmodule/src/dokument/eingang/, src/routes/dokument_eingang.rs, src/routes/dokument_eingang_extern.rs, crates/lifeline-einsatz/src/auth/rate_limit.rs]
 ---
 
 ## Überblick

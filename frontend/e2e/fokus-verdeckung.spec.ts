@@ -914,7 +914,10 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
             'Angaben',
             rolle === 'fuehrungspersonal'
               ? [
-                  ...kopfFelder(page).map(({ name, fokus }) => ({ name, fokus })),
+                  ...kopfFelder(page, { ohneNamen: true }).map(({ name, fokus }) => ({
+                    name,
+                    fokus,
+                  })),
                   ...['Einheit auflösen', 'Einheit stornieren'].map((knopf) => ({
                     name: knopf,
                     fokus: zuordnungsKarte(page, 'Einheit auflösen oder stornieren').getByRole(
@@ -931,8 +934,9 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         for (const { name, fokus, reiter } of zuordnungTargetsGesperrt(page, namen, rolle).ziele) {
           gruppen.get(reiter)!.push({ name, fokus });
         }
-        // Material: „Ausgeben“ und ⋮ statt „Lösen“ (LLH-1924), daher 21.
-        expect([...gruppen.values()].flat()).toHaveLength(rolle === 'beobachter' ? 1 : 21);
+        // Material: „Ausgeben“ und ⋮ statt „Lösen“ (LLH-1924); ohne Freigabe Personal weder
+        // Menü der Person noch Wahl des Einheitsführers (LLH-2694), daher 19.
+        expect([...gruppen.values()].flat()).toHaveLength(rolle === 'beobachter' ? 1 : 19);
         await markiereJeReiter(page, gruppen);
         const teile: string[] = [];
         for (const [reiter, ziele] of gruppen) {

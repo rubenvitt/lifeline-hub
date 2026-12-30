@@ -154,7 +154,7 @@ pub async fn anlegen(
     match (bezug_typ, req.bezug_id) {
         (Some(typ), Some(id)) => {
             // Allowlist + einsatz-gescopter Existenz-Check (analog Chat-Sachbezug,
-            // src/chat/repo.rs::ziel_gehoert_zu_einsatz). Schützt u. a. den Scheduler-
+            // crates/lifeline-fuehrung/src/chat/repo.rs::ziel_gehoert_zu_einsatz). Schützt u. a. den Scheduler-
             // Pfad bezug_typ='meldung' → setze_eskaliert (nicht einsatz-gescopt) vor
             // Cross-Einsatz-Schreibzugriff. Unbekannter Typ → Validation (400);
             // fremdes/unbekanntes Ziel → NotFound (404, wie fordere_bearbeitbar).

@@ -4,8 +4,8 @@ titel: Ein am Push-Relais gesperrter Server fragt alle 15 Minuten mit leerem sen
 status: akzeptiert
 datum: 2026-12-05
 gilt_fuer:
-  - src/ios_push/mod.rs
-  - src/ios_push/repo.rs
+  - crates/lifeline-fachmodule/src/ios_push/mod.rs
+  - crates/lifeline-fachmodule/src/ios_push/repo.rs
   - src/main.rs
   - push-relais/src/senden.rs
 herleitung:
@@ -32,8 +32,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'SPERRE_GILT_MINUTEN: u64 = 15' 'src/ios_push/mod.rs'
-verlange 'pub async fn check_sperre' 'src/ios_push/mod.rs'
+verlange 'SPERRE_GILT_MINUTEN: u64 = 15' 'crates/lifeline-fachmodule/src/ios_push/mod.rs'
+verlange 'pub async fn check_sperre' 'crates/lifeline-fachmodule/src/ios_push/mod.rs'
 verlange 'start_sperre_check' 'src/main.rs'
 verlange 'fn leeres_senden_ist_statusabfrage' 'push-relais/tests/senden.rs'
 ```

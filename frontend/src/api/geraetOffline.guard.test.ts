@@ -45,6 +45,8 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
   // Unbeaufsichtigt, ohne Bildschirmsperre: kein Stand, auch kein Kopf.
   lagemonitor: [],
   helfer: [],
+  // Gespielte Leitstelle (LLH-2721): läuft im Server, kein Gerät, kein Stand.
+  leitstelle: [],
 };
 
 describe('GERAET_OFFLINE (LLH-2493)', () => {

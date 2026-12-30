@@ -4,7 +4,7 @@ titel: Ein Maschinenzugang liest und schreibt einsatzbezogen nur im Einsatz, den
 status: akzeptiert
 datum: 2026-11-28
 gilt_fuer:
-  - src/public_api/**
+  - crates/lifeline-fachmodule/src/public_api/**
   - src/routes/einsatz_anbindungen.rs
   - src/routes/leitung_freigabe.rs
   - src/routes/meldung_vorschlag.rs
@@ -53,11 +53,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fn has_einsatzbezug' src/public_api/scope.rs
-verlange 'Scope::MeldungenWrite' src/public_api/scope.rs
-verlange 'freigabe::freigegebener_einsatz' src/public_api/lage.rs
-verlange '"maschinenzugang_freigabe"' src/instanz/spiegel/art.rs
-verlange '"meldung_vorschlag"' src/instanz/spiegel/art.rs
+verlange 'fn has_einsatzbezug' crates/lifeline-einsatz/src/public_api/scope.rs
+verlange 'Scope::MeldungenWrite' crates/lifeline-einsatz/src/public_api/scope.rs
+verlange 'freigabe::freigegebener_einsatz' crates/lifeline-fachmodule/src/public_api/lage.rs
+verlange '"maschinenzugang_freigabe"' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
+verlange '"meldung_vorschlag"' crates/lifeline-fuehrung/src/instanz/spiegel/art.rs
 verlange 'fordere_freigabe_moeglich' src/routes/einsatz_anbindungen.rs
 verbiete 'LagemonitorZugriff' 'src/**/*.rs'
 verbiete '/api/lagemonitor/v1' src/app.rs

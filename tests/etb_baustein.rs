@@ -402,7 +402,7 @@ async fn patch_leere_pflichtfelder_sind_400_absente_gehen_durch() {
     );
 }
 
-/// Bind-Reihenfolge der Flag/Wert-Kette (`src/etb_baustein/repo.rs` hat kein co-lokiertes
+/// Bind-Reihenfolge der Flag/Wert-Kette (`crates/lifeline-einsatz/src/etb_baustein/repo.rs` hat kein co-lokiertes
 /// Testmodul, deshalb steht der Test hier): alle sechs Spalten in EINEM Patch auf distinkte
 /// Werte setzen und einzeln prüfen. Eine um eine Position verschobene Kette würde
 /// gleichtypige Nachbarspalten (`label`↔`typ`↔`inhalt`) STILL vertauschen.

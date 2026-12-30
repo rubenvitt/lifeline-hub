@@ -1,6 +1,8 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type QueryObserverOptions } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { einsatzKeys } from '../api/queryKeys';
 import {
+  acquireEinsatzSammler,
   erzeugeLiveSammler,
   LIVE_SAMMELFENSTER_MS,
   ZAEHLER_SAMMELFENSTER_MS,
@@ -142,6 +144,136 @@ describe('erzeugeLiveSammler (LFH-922)', () => {
     expect(qc.getQueryState(['etb', 1])?.isInvalidated).toBe(false);
     vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
     expect(qc.getQueryState(['etb', 1])?.isInvalidated).toBe(true);
+  });
+});
+
+describe('Fächer, die ein kürzerer Key deckt', () => {
+  it('gehen mit ihm in einem Abgleich auf, in welcher Folge sie auch kamen', () => {
+    const { spy, sammler } = aufbau();
+    sammler.vormerken(['etb', 1, 'timeline']);
+    sammler.vormerken(['etb', 1]);
+    sammler.vormerken(['etb', 1, 'liste', { q: 'x' }]);
+    sammler.vormerken(['etb', 2, 'timeline']);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy.mock.calls.map((c) => c[0]?.queryKey)).toEqual([
+      ['etb', 1],
+      ['etb', 2, 'timeline'],
+    ]);
+  });
+
+  it('auch wenn dessen Abruf noch läuft: Ihm folgt genau einer', () => {
+    const { qc, spy, sammler } = aufbau();
+    vi.spyOn(qc, 'isFetching').mockReturnValueOnce(1).mockReturnValue(0);
+    sammler.vormerken(['etb', 1]);
+    sammler.vormerken(['etb', 1, 'timeline']);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS * 3);
+    expect(spy.mock.calls.map((c) => c[0]?.queryKey)).toEqual([['etb', 1]]);
+  });
+});
+
+describe('Ein Fach, aus dem der Browser selbst einen Ruf erkennt, im verdeckten Tab', () => {
+  const TAKT_MS = 300_000;
+  const aufraeumen: (() => void)[] = [];
+  afterEach(() => aufraeumen.splice(0).forEach((weg) => weg()));
+
+  /** Hält eine Abfrage wie der Rahmen das Wetter: im Takt, auch verdeckt. */
+  function beobachte(queryKey: readonly unknown[], opt: Partial<QueryObserverOptions> = {}) {
+    const qc = new QueryClient();
+    qc.setQueryData(queryKey, 'alt');
+    const queryFn = vi.fn(() => Promise.resolve('neu'));
+    aufraeumen.push(
+      new QueryObserver(qc, {
+        queryKey,
+        queryFn,
+        staleTime: Infinity,
+        refetchInterval: TAKT_MS,
+        refetchIntervalInBackground: true,
+        ...opt,
+      }).subscribe(() => {}),
+    );
+    const sammler = erzeugeLiveSammler(qc);
+    sichtbarkeit('hidden');
+    sammler.vormerken(queryKey);
+    return { qc, queryFn, isMarkiert: () => qc.getQueryState(queryKey)?.isInvalidated };
+  }
+
+  it('wird am Ende des Fensters einmal gefragt', async () => {
+    const { queryFn, isMarkiert } = beobachte(einsatzKeys.wetter(7));
+    await vi.advanceTimersByTimeAsync(LIVE_SAMMELFENSTER_MS - 1);
+    expect(queryFn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(LIVE_SAMMELFENSTER_MS * 5);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(isMarkiert()).toBe(false);
+  });
+
+  it.each([
+    ['der Ruf ist aus', einsatzKeys.wetter(7), { enabled: false }],
+    ['niemand fragt im Hintergrund', einsatzKeys.wetter(7), { refetchIntervalInBackground: false }],
+    ['ein anderes Fach fragt im Hintergrund', einsatzKeys.lagemonitor(7), {}],
+  ])('wird nur markiert: %s', async (_, queryKey, opt) => {
+    const { queryFn, isMarkiert } = beobachte(queryKey, opt);
+    await vi.advanceTimersByTimeAsync(LIVE_SAMMELFENSTER_MS * 5);
+    expect(queryFn).not.toHaveBeenCalled();
+    expect(isMarkiert()).toBe(true);
+  });
+
+  it('löst auch das erste Laden ab, das am Netz scheiterte und verdeckt nicht weiterläuft', async () => {
+    const queryFn = vi.fn(() => Promise.resolve('neu')).mockRejectedValueOnce(new Error('weg'));
+    const qc = new QueryClient();
+    sichtbarkeit('hidden');
+    const queryKey = einsatzKeys.wetter(7);
+    aufraeumen.push(
+      new QueryObserver(qc, {
+        queryKey,
+        queryFn,
+        retry: 2,
+        retryDelay: 10,
+        refetchIntervalInBackground: true,
+      }).subscribe(() => {}),
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(qc.getQueryState(queryKey)?.fetchStatus).toBe('paused');
+    erzeugeLiveSammler(qc).vormerken(queryKey);
+    await vi.advanceTimersByTimeAsync(LIVE_SAMMELFENSTER_MS);
+    expect(qc.getQueryData(queryKey)).toBe('neu');
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Der gemeinsame Sammler des Einsatzes', () => {
+  it('bündelt über alle, die ihn halten; je Client einen', () => {
+    const { qc, spy } = aufbau();
+    const [a, b] = [acquireEinsatzSammler(qc), acquireEinsatzSammler(qc)];
+    a.vormerken(['etb', 1]);
+    vi.advanceTimersByTime(200);
+    b.vormerken(['etb', 1]);
+    acquireEinsatzSammler(new QueryClient()).vormerken(['etb', 1]);
+    vi.advanceTimersByTime(100);
+    expect(spy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS * 2);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('geht einer, fragt er für die anderen weiter; erst der letzte markiert nur', () => {
+    const { qc, spy } = aufbau();
+    const [a, b] = [acquireEinsatzSammler(qc), acquireEinsatzSammler(qc)];
+    a.vormerken(['etb', 1]);
+    a.raeumen();
+    a.raeumen();
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    expect(spy).toHaveBeenLastCalledWith(
+      { queryKey: ['etb', 1], refetchType: 'active' },
+      { cancelRefetch: false },
+    );
+    b.vormerken(['etb', 2]);
+    b.raeumen();
+    expect(spy).toHaveBeenLastCalledWith(
+      { queryKey: ['etb', 2], refetchType: 'none' },
+      { cancelRefetch: false },
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

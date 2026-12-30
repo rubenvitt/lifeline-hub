@@ -4,11 +4,11 @@ titel: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Position
 status: akzeptiert
 datum: 2026-11-28
 gilt_fuer:
-  - src/ortung/fern.rs
-  - src/ortung/kopplung.rs
+  - crates/lifeline-fuehrung/src/ortung/fern.rs
+  - crates/lifeline-einsatz/src/ortung/kopplung.rs
   - src/routes/ortung.rs
-  - src/instanz/spiegel/abgleich.rs
-  - src/fahrzeug/disposition_repo.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/abgleich.rs
+  - crates/lifeline-fachmodule/src/fahrzeug/disposition_repo.rs
 herleitung:
   - docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md
 ---
@@ -50,19 +50,19 @@ Ergänzt ADR-0109; ADR-0109 gilt weiter, soweit nicht eine Regel hier sie für `
 
 ```sh
 # Geliefert wird nur aus dem eigenen Einwurf; fern.rs schreibt kein Fahrzeug.
-verlange 'position_letzte' src/ortung/fern.rs
-verbiete 'UPDATE einsatz_fahrzeug' src/ortung/fern.rs
+verlange 'position_letzte' crates/lifeline-fuehrung/src/ortung/fern.rs
+verbiete 'UPDATE einsatz_fahrzeug' crates/lifeline-fuehrung/src/ortung/fern.rs
 # Die Anfragen des Gegenübers liegen nur im Speicher, mit Verfall, nie in der Datenbank.
-verbiete 'INSERT INTO|CREATE TABLE' src/ortung/fern.rs
-verlange 'ANFRAGEN_DAUER' src/ortung/fern.rs
+verbiete 'INSERT INTO|CREATE TABLE' crates/lifeline-fuehrung/src/ortung/fern.rs
+verlange 'ANFRAGEN_DAUER' crates/lifeline-fuehrung/src/ortung/fern.rs
 # Fragen, Antworten und Übernehmen beider Richtungen in einem Baustein.
-verlange 'fn answer_requests' src/ortung/fern.rs
-verlange 'fn build_requests' src/ortung/fern.rs
-verlange 'fn apply_answer' src/ortung/fern.rs
+verlange 'fn answer_requests' crates/lifeline-fuehrung/src/ortung/fern.rs
+verlange 'fn build_requests' crates/lifeline-fuehrung/src/ortung/fern.rs
+verlange 'fn apply_answer' crates/lifeline-fuehrung/src/ortung/fern.rs
 # Kein Logfeld trägt Kennung, Schlüssel oder Koordinaten (wie ADR-0109).
-verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' src/ortung/fern.rs
-verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' src/ortung/fern.rs
-verlange 'SammelzeileJe' src/ortung/fern.rs
+verbiete 'tracing::[a-z]+!\(.*[%?( ](kennung|schluessel|lat|lon|koordinaten)[ ,=)]' crates/lifeline-fuehrung/src/ortung/fern.rs
+verbiete '^ *[%?]?(kennung|schluessel|lat|lon|koordinaten)( =|,$)' crates/lifeline-fuehrung/src/ortung/fern.rs
+verlange 'SammelzeileJe' crates/lifeline-fuehrung/src/ortung/fern.rs
 ```
 
 ## Kontext

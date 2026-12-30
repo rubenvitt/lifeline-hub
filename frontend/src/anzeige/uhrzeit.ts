@@ -2,7 +2,7 @@
  * Uhrzeit ohne Datum (LLH-1058, Spec `zeiteingabe`, „Uhrzeit ohne Datum“): eine Wanduhrzeit
  * `HH:MM` wie der Beginn einer Mahlzeit im Verpflegungsplan. Sie ist kein Zeitpunkt; erst das
  * Anwenden auf einen Kalendertag IN DER ANZEIGEZONE macht einen daraus ({@link uhrzeitAmTag}).
- * Der Server kennt keine Zone dafür (`src/uhrzeit.rs`), er prüft beim Tag aus der Vorlage nur die
+ * Der Server kennt keine Zone dafür (`crates/lifeline-kern/src/uhrzeit.rs`), er prüft beim Tag aus der Vorlage nur die
  * Tagesgrenzen.
  *
  * - **Maske** ({@link parseUhrzeit}): „HHMM“ (Stab-Schreibweise), „HH:MM“ und die kurzen Formen

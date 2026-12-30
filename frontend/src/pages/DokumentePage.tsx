@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Breadcrumb, Button, Modal, Popconfirm, Typography } from 'antd';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import { dokumentDownloadPfad, entferneDokument, listeDokumente } from '../api/dokumente';
@@ -384,7 +384,7 @@ export default function DokumentePage() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="dokumente" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -404,9 +404,8 @@ export default function DokumentePage() {
   // Listenzustand — an der Stelle der Liste, gemessen an der Vollmenge.
   const alle = dokumenteQuery.data ?? [];
   // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
-  const listeGescheitert =
-    (dokumenteQuery.isError || angehaltenOhneStand(dokumenteQuery)) && alle.length === 0;
-  const standVeraltet = dokumenteQuery.isError && alle.length > 0;
+  const listeGescheitert = isNichtGeladen(dokumenteQuery);
+  const standVeraltet = dokumenteQuery.isError && !listeGescheitert;
 
   /*
    * Startfläche der leeren Ablage (LLH-2640, Variante A): ablegen oder Externe über den QR-Eingang
@@ -497,7 +496,10 @@ export default function DokumentePage() {
           {darfSchreiben && <EingangFlaeche einsatzId={einsatzId} eingaenge={offeneEingaenge} />}
           {legtInDenEingang && <MeineEingaenge eingaenge={eingaenge} />}
           {standVeraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void dokumenteQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.dokumente(einsatzId)]}
+              onWiederholen={() => void dokumenteQuery.refetch()}
+            />
           )}
           <Datensicht
             bezeichnung="Dokumente"

@@ -1,0 +1,351 @@
+.ll-kraefte,
+.ll-kraefte-tafel {
+  display: grid;
+  gap: max(var(--ll-a), var(--ll-b) * 0.6);
+  min-width: 0;
+}
+
+/* Am Handy steht über der ersten Zeile nur der Abstand der Hand, auch wo die Seite mehr Rand hat. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-kraefte {
+    margin-block-start: min(0px, var(--ll-a) - var(--lfh-seiten-polsterung, 0px));
+  }
+}
+
+/* Über der Tafel zählt jedes Pixel: Sie gehört ins erste Bild. */
+.ll-kraefte-tafel {
+  gap: var(--ll-a);
+}
+
+.ll-kraefte > *,
+.ll-kraefte-tafel > * {
+  min-width: 0;
+}
+
+.ll-kraefte-kopf,
+.ll-kraefte-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--ll-b) * 1.2);
+  min-height: var(--ll-ziel);
+}
+
+.ll-kraefte-kopf {
+  font-size: var(--ll-t3);
+}
+
+/* Kommt das Ergebnis der Frage oder „Änderungen übernehmen“ dazu, bleibt es bei einer Reihe, damit die
+   Tafel nicht rückt: Die Zahlen stehen hinten, und passen sie nicht mehr, fallen sie aus der Reihe. */
+.ll-kraefte-kopf[data-mehr] {
+  row-gap: var(--ll-ziel);
+  height: var(--ll-ziel);
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+/* Was über die Tafel gerade gilt, geht vor den Zahlen und bleibt in einer Reihe. Mit Frage und
+   wartenden Änderungen zugleich brechen die Texte darin um: Beides muss zu sehen und zu treffen sein. */
+.ll-kraefte-gilt {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ll-b) * 1.2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ll-kraefte-gilt[data-beides] > .ll-kraefte-frage {
+  flex: none;
+  max-width: 45%;
+  line-height: 1.15;
+}
+
+.ll-kraefte-gilt[data-beides] > .ll-taste-platz > .ll-taste {
+  flex: 0 1 auto;
+  padding-block: 0; /* zwei Zeilen passen so in das Ziel */
+}
+
+/* Ist es dafür zu eng, weicht „Alle zeigen“, bis die Änderungen übernommen sind. Die gestellte Frage
+   nimmt auch ein zweiter Druck auf sie weg. */
+@container (max-width: 34em) {
+  .ll-kraefte-gilt[data-beides] {
+    gap: var(--ll-a);
+    font-size: var(--ll-t2);
+  }
+
+  .ll-kraefte-gilt[data-beides] > .ll-kraefte-alle {
+    display: none;
+  }
+}
+
+.ll-kraefte-zahlen {
+  font-weight: 700;
+}
+
+/* Eng: links, wie viele da sind, rechts die Stärke. */
+.ll-kraefte-staerke {
+  margin-inline-start: auto;
+}
+
+/* Rechts, wo Platz ist: So bleiben die Zahlen stehen, wenn links etwas dazukommt. */
+@container (min-width: 560px) {
+  .ll-kraefte-zahlen {
+    margin-inline-start: auto;
+  }
+
+  .ll-kraefte-staerke {
+    margin-inline-start: 0;
+  }
+}
+
+@container (max-width: 559.98px) {
+  .ll-kraefte-kopf {
+    position: relative;
+    column-gap: calc(var(--ll-b) * 0.6);
+    font-size: var(--ll-t2);
+  }
+
+  /* Mit Handschuh bliebe sonst nur eine zweite Zeile; „1/4/14//19“ kennt, wer hier liest. */
+  .ll[data-hand='handschuh'] .ll-kraefte-wort {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+  }
+}
+
+/* Am schmalsten Handy auch mit der Hand. */
+@container (max-width: 349.98px) {
+  .ll-kraefte-wort {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+  }
+}
+
+.ll-kraefte-wege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll-kraefte-start {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+}
+
+.ll-akte-satz {
+  margin: 0;
+}
+
+.ll-formular {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+}
+
+/* Am Handy und mit Handschuh zählt die Höhe: Die Klappe darüber zieht schon die Linie, und „Kommt mit“
+   ist mit einmal Rollen da. */
+.ll-akte[data-handy] .ll-formular > .ll-klappe + .ll-akte-teil,
+.ll[data-hand='handschuh'] .ll-formular > .ll-klappe + .ll-akte-teil {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.ll-formular[hidden] {
+  display: none;
+}
+
+/* Was die Taste daneben auslöst, steht in eigener Zeile über ihr. */
+.ll-akte-folge {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-folge > p {
+  margin: 0;
+}
+
+/* Nur quer über der Bildschirmtastatur (`Akte.css`). */
+.ll-akte-folge > .ll-akte-folge-kurz {
+  display: none;
+}
+
+.ll-akte-ablehnung {
+  font-weight: 600;
+}
+
+/* Am queren Handy zählt jede Zeile: dort neben ihr. */
+@media (max-height: 500px) {
+  .ll-akte-folge {
+    flex-basis: 14em;
+    align-self: center;
+  }
+}
+
+.ll-gruppe,
+.ll-unterabschnitt {
+  position: relative;
+}
+
+.ll-unterabschnitt {
+  margin: 0;
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  border-block-end: 1px solid var(--ll-rand);
+  font-size: var(--ll-t2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-unterabschnitt > .ll-tafel-lage {
+  font-weight: 400;
+}
+
+/* Beim Ziehen: jede Fläche, auf der sich ablegen lässt, die unter dem Zeiger stark. */
+.ll-ablage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ll-ablage[data-frei] {
+  outline: 1px dashed var(--ll-bedien);
+  outline-offset: -1px;
+}
+
+.ll-ablage[data-darueber] {
+  outline: 3px solid var(--ll-bedien);
+  outline-offset: -3px;
+}
+
+.ll-zugmarke {
+  display: inline-block;
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  border: 2px solid var(--ll-bedien);
+  background: var(--ll-blatt);
+  color: var(--ll-text);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: grabbing;
+}
+
+/* Der Rückweg am Eintrag: was geschah, daneben die Taste. */
+.ll-rueckweg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  overflow-wrap: anywhere;
+}
+
+/* Jeder Hinweis steht für sich, und die Taste dagegen klebt nicht an seinem Text. */
+.ll-akte-hinweise {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+/* Reihe um eine `Rueckfrage`: Sie bricht um, damit die Frage darunter Platz hat. */
+.ll-akte-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+/* Am Handy und mit Handschuh ein Ziel je Zeile, so breit wie die Akte. */
+.ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz {
+  flex: 1 0 100%;
+}
+
+.ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz:not([data-gesperrt]) > .ll-wahl-taste {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* Name und Angabe untereinander, wo die Breite nicht für beide reicht. */
+.ll-einheit-ziele .ll-wahl-taste:has(> .ll-wahl-zusatz) {
+  flex-wrap: wrap;
+  gap: 0 0.8em;
+}
+
+/* Wo sie heute steht: so breit wie die übrigen, der Grund darunter. */
+.ll:not([data-hand='maus'])
+  .ll-einheit-ziele
+  .ll-wahl-platz[data-gesperrt]
+  > .ll-wahl-taste[aria-checked='true'] {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* Quer steht der Grund daneben: So sind zwei Ziele ganz zu sehen. */
+@media (max-height: 500px) {
+  .ll:not([data-hand='maus']) .ll-einheit-ziele .ll-wahl-platz[data-gesperrt] {
+    flex-wrap: nowrap;
+  }
+
+  .ll:not([data-hand='maus'])
+    .ll-einheit-ziele
+    .ll-wahl-platz[data-gesperrt]
+    > .ll-wahl-taste[aria-checked='true'] {
+    flex: 1 1 auto;
+  }
+}
+
+.ll-beendete {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-beendete > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--ll-b) * 0.8);
+  overflow-wrap: anywhere;
+}
+
+.ll-beendete-zeit {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-angaben {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  margin: 0;
+}
+
+.ll-einheit-angaben > dt {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-angaben > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Am schmalen Schirm ist neben Taste und Ergebnis der Frage nie Platz für sie. */
+@container ll-seite (max-width: 559.98px) {
+  .ll-kraefte-kopf[data-mehr] > .ll-kraefte-staerke,
+  .ll-kraefte-kopf[data-mehr] > .ll-kraefte-zahlen {
+    display: none;
+  }
+}
+
+/* Untereinander rückten die Abschnitte, sobald statt des Gerippes die Einheiten dastehen. */
+@container (max-width: 559.98px) {
+  .ll-kraefte-tafel[aria-busy] .ll-tafel-spalte:not(:first-child) {
+    display: none;
+  }
+}

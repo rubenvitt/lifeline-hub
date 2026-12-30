@@ -307,6 +307,8 @@ export const ARCHIV_SCHLUESSEL_MAX = 10;
 export const ANBINDUNG_NAME_MAX = 80;
 /** Ziel-URL eines Webhooks (LLH-1656), `public_api::webhook::URL_MAX`. */
 export const WEBHOOK_URL_MAX = 2048;
+/** Stelle der Freigabe an einem Zugang für Alarmmeldungen (LLH-1192), `routes::einwurf_zugaenge::FREIGABE_STELLE_MAX`. */
+export const EINWURF_FREIGABE_STELLE_MAX = 200;
 /** Name eines Adapters (LLH-2017), `routes::adapter::NAME_MAX`. */
 export const ADAPTER_NAME_MAX = 80;
 /** Geheimnis eines Adapters in Zeichen (LLH-2017), `adapter::geheimnis::GEHEIMNIS_MAX`. */

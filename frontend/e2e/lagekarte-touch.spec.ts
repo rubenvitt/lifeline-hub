@@ -1368,7 +1368,7 @@ for (const viewport of [
       await expect(suche).not.toBeFocused();
       await suche.tap();
       await suche.fill('rtw');
-      await wahl.getByRole('option', { name: /Rettungswagen/ }).tap();
+      await wahl.getByRole('option', { name: /^RettungswagenRTW/ }).tap();
       await expect(wahl).toHaveCount(0);
 
       await leisteZu(page);
@@ -2149,7 +2149,7 @@ for (const { viewport, dichte } of [
       await expect(suche).not.toBeFocused();
       await suche.tap();
       await page.keyboard.type('rtw');
-      await wahl.getByRole('option', { name: /Rettungswagen/ }).tap();
+      await wahl.getByRole('option', { name: /^RettungswagenRTW/ }).tap();
       await expect(wahl).toHaveCount(0);
       await expect
         .poll(gespeichert, { message: 'Zeichen ist an der Druckstelle gespeichert' })

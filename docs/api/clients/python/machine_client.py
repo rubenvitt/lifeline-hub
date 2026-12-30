@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Referenz-Beispiel für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0096,
-Doku docs/api/maschinenzugang.md). Braucht nur `cryptography` (pip install cryptography).
+"""Referenz-Beispiel für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
+Doku docs/api/maschinenzugang.md). Signiert hybrid: Ed25519 und ML-DSA-65 (FIPS 204). Braucht
+nur `cryptography` mit ML-DSA (ab 47, pip install "cryptography>=47").
 
     python3 machine_client.py --selftest          # gegen docs/api/machine-auth-testvektoren.json
     python3 machine_client.py redeem URL CODE     # löst einen Code ein, schreibt lifeline-zugang.json
@@ -10,11 +11,14 @@ import base64, hashlib, hmac, json, os, struct, sys, time, urllib.request
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey, MLDSA65PublicKey
 from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
 from cryptography.hazmat.primitives import hashes, serialization
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 SALT = b"lifeline-machine-client/1"
+ALG_HYBRID = "EdDSA+ML-DSA-65"
+HYBRID_PREFIX = b"lifeline-hub/hybrid/v1\n"
 
 
 def b64(b: bytes) -> str:
@@ -50,24 +54,47 @@ def compact(obj) -> bytes:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def hybrid_message(typ: str, eingabe: str) -> bytes:
+    return HYBRID_PREFIX + typ.encode() + b"\n" + eingabe.encode()
+
+
+def verify_compact(token: str, typ: str, ed_pub: str, pq_pub: str) -> dict:
+    """Prüft ein hybrides JWS der Instanz: beide Teile müssen gelten, kein Rückfall auf EdDSA."""
+    try:
+        h, c, s = token.split(".")
+        kopf = json.loads(unb64(h))
+    except ValueError as e:
+        raise ValueError("Signatur unlesbar") from e
+    if kopf.get("alg") != ALG_HYBRID or kopf.get("typ") != typ:
+        raise ValueError("Typ")
+    sig, m = unb64(s), hybrid_message(typ, h + "." + c)
+    try:
+        if len(sig) != 64 + 3309:
+            raise InvalidSignature
+        Ed25519PublicKey.from_public_bytes(unb64(ed_pub)).verify(sig[:64], m)
+        MLDSA65PublicKey.from_public_bytes(unb64(pq_pub)).verify(sig[64:], m)
+    except InvalidSignature as e:
+        raise ValueError("Signatur") from e
+    return json.loads(unb64(c))
+
+
 def sign_request(cred: dict, method: str, path: str, body: bytes, now: int, jti: str) -> str:
-    header = {"alg": "EdDSA", "typ": "lifeline-machine+jwt", "kid": cred["zugang_id"]}
+    """Signiert hybrid; ML-DSA signiert hier randomisiert, der Teil ist jedes Mal ein anderer."""
+    typ = "lifeline-machine+jwt"
+    header = {"alg": ALG_HYBRID, "typ": typ, "kid": cred["zugang_id"]}
     claims = {"iss": cred["zugang_id"], "aud": cred["instanz_id"], "iat": now, "exp": now + 60,
               "jti": jti, "htm": method.upper(), "htu": path,
               "bh": b64(hashlib.sha256(body).digest())}
     eingabe = b64(compact(header)) + "." + b64(compact(claims))
-    key = Ed25519PrivateKey.from_private_bytes(unb64(cred["private_key"]))
-    return "Machine " + eingabe + "." + b64(key.sign(eingabe.encode()))
+    m = hybrid_message(typ, eingabe)
+    ed = Ed25519PrivateKey.from_private_bytes(unb64(cred["private_key"])).sign(m)
+    pq = MLDSA65PrivateKey.from_seed_bytes(unb64(cred["private_key_pq"])).sign(m)
+    return "Machine " + eingabe + "." + b64(ed + pq)
 
 
 def verify_response(cred: dict, token: str, req_jti: str, status: int, body: bytes, now: int):
-    h, c, s = token.split(".")
-    if json.loads(unb64(h)) != {"alg": "EdDSA", "typ": "lifeline-machine-response+jwt",
-                                "kid": cred["instanz_id"]}:
-        raise ValueError("Typ")
-    Ed25519PublicKey.from_public_bytes(unb64(cred["instanz_public_key"])).verify(
-        unb64(s), (h + "." + c).encode())
-    cl = json.loads(unb64(c))
+    cl = verify_compact(token, "lifeline-machine-response+jwt", cred["instanz_public_key"],
+                        cred["instanz_public_key_pq"])
     ok = (cl["iss"] == cred["instanz_id"] and cl["aud"] == cred["zugang_id"]
           and cl["req"] == req_jti and cl["status"] == status
           and cl["bh"] == b64(hashlib.sha256(body).digest())
@@ -76,25 +103,13 @@ def verify_response(cred: dict, token: str, req_jti: str, status: int, body: byt
         raise ValueError("Antwortsignatur passt nicht")
 
 
-def verify_webhook(instanz_public_key: str, instanz_id: str, webhook_id: str, token: str,
-                   body: bytes, now: int) -> dict:
+def verify_webhook(instanz_public_key: str, instanz_public_key_pq: str, instanz_id: str,
+                   webhook_id: str, token: str, body: bytes, now: int) -> dict:
     """Prüft eine eingehende Webhook-Zustellung (LLH-1656): `token` ist der Kopf
     `Lifeline-Signature`, `body` die empfangenen Bytes, `webhook_id` die Kennung des Webhooks von
     der Seite „Anbindungen“. Wirft ValueError mit dem Grund (Typ, Signatur, Absender, Ziel, Body,
     Zeit). Erst danach den Body parsen; doppelt zugestellte Ereignisse über `id` erkennen."""
-    try:
-        h, c, s = token.split(".")
-        kopf = json.loads(unb64(h))
-    except ValueError as e:
-        raise ValueError("Webhook-Signatur unlesbar") from e
-    if kopf.get("alg") != "EdDSA" or kopf.get("typ") != "lifeline-event+jwt":
-        raise ValueError("Typ")
-    try:
-        Ed25519PublicKey.from_public_bytes(unb64(instanz_public_key)).verify(
-            unb64(s), (h + "." + c).encode())
-    except InvalidSignature as e:
-        raise ValueError("Signatur") from e
-    cl = json.loads(unb64(c))
+    cl = verify_compact(token, "lifeline-event+jwt", instanz_public_key, instanz_public_key_pq)
     if cl["iss"] != instanz_id:
         raise ValueError("Absender")
     if cl["aud"] != webhook_id:
@@ -106,27 +121,43 @@ def verify_webhook(instanz_public_key: str, instanz_id: str, webhook_id: str, to
     return cl
 
 
-def redeem(base_url: str, code: str, key: Ed25519PrivateKey | None = None) -> dict:
-    key = key or Ed25519PrivateKey.generate()
-    pub = b64(key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw))
+def public_keys(ed_seed: bytes, pq_seed: bytes) -> tuple[str, str]:
+    raw = (serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    ed = Ed25519PrivateKey.from_private_bytes(ed_seed).public_key().public_bytes(*raw)
+    pq = MLDSA65PrivateKey.from_seed_bytes(pq_seed).public_key().public_bytes_raw()
+    return b64(ed), b64(pq)
+
+
+def redeem_request(code: str, ed_seed: bytes, pq_seed: bytes):
+    pub, pub_pq = public_keys(ed_seed, pq_seed)
     lookup, k_redeemer, k_issuer = derive_code(code)
     anfrage = {"lookup": lookup, "public_key": {"kty": "OKP", "crv": "Ed25519", "x": pub},
-               "proof": mac(k_redeemer, transcript(b"machine-einloeser", lookup, pub))}
+               "public_key_pq": {"kty": "AKP", "alg": "ML-DSA-65", "pub": pub_pq},
+               "proof": mac(k_redeemer, transcript(b"machine-einloeser", lookup, pub, pub_pq))}
+    return anfrage, k_issuer
+
+
+def redeem(base_url: str, code: str) -> dict:
+    ed_seed, pq_seed = os.urandom(32), os.urandom(32)
+    anfrage, k_issuer = redeem_request(code, ed_seed, pq_seed)
     req = urllib.request.Request(base_url.rstrip("/") + "/api/v1/access/redeem", data=compact(anfrage),
                                  headers={"Content-Type": "application/json"}, method="POST")
     antwort = json.load(urllib.request.urlopen(req))
-    return finish_redeem(lookup, k_issuer, key, pub, base_url, antwort)
+    return finish_redeem(anfrage, k_issuer, ed_seed, pq_seed, base_url, antwort)
 
 
-def finish_redeem(lookup, k_issuer, key, pub, base_url, a) -> dict:
-    t = transcript(b"machine-aussteller", lookup, pub, a["instanz_id"], a["instanz_public_key"]["x"],
-                   a["zugang_id"])
+def finish_redeem(anfrage, k_issuer, ed_seed, pq_seed, base_url, a) -> dict:
+    pq = a.get("instanz_public_key_pq")
+    if not pq or pq.get("kty") != "AKP" or pq.get("alg") != "ML-DSA-65":
+        raise ValueError("Instanz signiert nicht hybrid")
+    pub, pub_pq = anfrage["public_key"]["x"], anfrage["public_key_pq"]["pub"]
+    t = transcript(b"machine-aussteller", anfrage["lookup"], pub, a["instanz_id"],
+                   a["instanz_public_key"]["x"], a["zugang_id"], pub_pq, pq["pub"])
     if not hmac.compare_digest(mac(k_issuer, t), a["proof"]):
         raise ValueError("Prüfwert der Instanz passt nicht")
-    roh = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                            serialization.NoEncryption())
     return {"zugang_id": a["zugang_id"], "instanz_id": a["instanz_id"], "base_url": base_url.rstrip("/"),
-            "private_key": b64(roh), "public_key": pub, "instanz_public_key": a["instanz_public_key"]["x"]}
+            "private_key": b64(ed_seed), "public_key": pub, "instanz_public_key": a["instanz_public_key"]["x"],
+            "private_key_pq": b64(pq_seed), "public_key_pq": pub_pq, "instanz_public_key_pq": pq["pub"]}
 
 
 def me(cred: dict) -> dict:
@@ -141,21 +172,28 @@ def me(cred: dict) -> dict:
 
 def selftest(pfad: str) -> None:
     v = json.load(open(pfad, encoding="utf-8"))
-    lookup, k_redeemer, k_issuer = derive_code(v["code"])
-    pub = v["client_public_key"]
-    assert lookup == v["redeem_request"]["lookup"], "lookup"
-    assert mac(k_redeemer, transcript(b"machine-einloeser", lookup, pub)) == v["redeem_request"]["proof"]
-    key = Ed25519PrivateKey.from_private_bytes(unb64(v["client_private_key"]))
-    cred = finish_redeem(lookup, k_issuer, key, pub, "https://hub.example", v["redeem_response"])
+    ed_seed, pq_seed = unb64(v["client_private_key"]), unb64(v["client_private_key_pq"])
+    anfrage, k_issuer = redeem_request(v["code"], ed_seed, pq_seed)
+    assert anfrage == v["redeem_request"], "Einlöse-Anfrage"
+    cred = finish_redeem(anfrage, k_issuer, ed_seed, pq_seed, "https://hub.example", v["redeem_response"])
+    assert cred["instanz_public_key_pq"] == v["instanz_public_key_pq"]
+    client_pq = MLDSA65PublicKey.from_public_bytes(unb64(v["client_public_key_pq"]))
     for a in v["requests"]:
+        # Bytegleich bis auf den randomisierten ML-DSA-Teil; der muss gelten, auch der des Vektors.
         auth = sign_request(cred, a["method"], a["path"], a["body"].encode(), a["iat"], a["jti"])
-        assert auth == "Machine " + a["jws"], "JWS " + a["path"]
+        eingabe, sig = auth.removeprefix("Machine ").rsplit(".", 1)
+        v_eingabe, v_sig = a["jws"].rsplit(".", 1)
+        assert eingabe == v_eingabe, "JWS " + a["path"]
+        assert unb64(sig)[:64] == unb64(v_sig)[:64], "Ed25519-Teil " + a["path"]
+        m = hybrid_message("lifeline-machine+jwt", eingabe)
+        client_pq.verify(unb64(sig)[64:], m)
+        client_pq.verify(unb64(v_sig)[64:], m)
     r = v["response"]
     verify_response(cred, r["jws"], r["req"], r["status"], r["body"].encode(), r["iat"])
     for f in v["webhooks"]["faelle"]:
         try:
-            verify_webhook(v["instanz_public_key"], v["instanz_id"], f["webhook_id"], f["jws"],
-                           f["body"].encode(), f["now"])
+            verify_webhook(v["instanz_public_key"], v["instanz_public_key_pq"], v["instanz_id"],
+                           f["webhook_id"], f["jws"], f["body"].encode(), f["now"])
             fehler = None
         except ValueError as e:
             fehler = str(e)

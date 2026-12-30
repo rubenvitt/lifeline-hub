@@ -5,9 +5,9 @@ status: ersetzt
 ersetzt_durch: ADR-0179
 datum: 2026-12-02
 gilt_fuer:
-  - src/instanz/identitaet.rs
+  - crates/lifeline-fuehrung/src/instanz/identitaet.rs
   - src/routes/auth.rs
-  - src/routes/support.rs
+  - crates/lifeline-fachmodule/src/routen_support.rs
   - frontend/src/auth/identitaet.ts
   - frontend/src/auth/AuthContext.tsx
   - frontend/src/offline/queue.ts
@@ -48,9 +48,9 @@ nur die Entscheidung:
 ## Prüfung
 
 ```sh
-verlange 'lifeline-speicher\\0' 'src/instanz/identitaet.rs'
+verlange 'lifeline-speicher\\0' 'crates/lifeline-fuehrung/src/instanz/identitaet.rs'
 verlange 'pub speicher_kennung: String' 'src/routes/auth.rs'
-verlange 'x-offline-queue-instanz' 'src/routes/support.rs'
+verlange 'x-offline-queue-instanz' 'crates/lifeline-fachmodule/src/routen_support.rs'
 verlange "OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz'" 'frontend/src/api/client.ts'
 verlange 'export function gleicheIdentitaet' 'frontend/src/auth/identitaet.ts'
 verlange 'export async function queueAltbestandUebernehmen' 'frontend/src/offline/queue.ts'

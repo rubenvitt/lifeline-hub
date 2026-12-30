@@ -90,7 +90,7 @@ mark.lfh-fundstelle {
    sonst stieße die aufgeklappte Leiste auf dem Handschirm an den Deckel. */
 .etb-erfassung-sticky {
   position: sticky;
-  bottom: 0;
+  bottom: var(--lfh-rahmen-unten, 0px);
   z-index: 20;
   margin: 0 calc(-1 * var(--lfh-seiten-polsterung)) calc(-1 * var(--lfh-seiten-polsterung));
   /* Platz am Seitenende für die Leiste am Handschirm, solange sie darüber steht (LLH-2614,
@@ -145,12 +145,31 @@ mark.lfh-fundstelle {
    trägt die `css-var-…`-Klasse des globalen Themes und setzt dort `--ant-margin-xs` zurück, eine
    Überschreibung an Blase oder Modal kam am Knopf nie an (gemessen 7 px). `--ant-padding` löst am
    Knopf in der gewählten Stufe auf. `:root` hebt die Regel über antds `:where(…)`-Selektoren
-   (Modal-Fuß: vier Klassen), unabhängig von der Reihenfolge im Dokument. Nachweis:
+   (Modal-Fuß: vier Klassen), unabhängig von der Reihenfolge im Dokument. Rückfrage und Blase
+   tragen dieselbe Fuge seit LLH-2667 als `gap` (Regel darunter). Nachweis:
    `theme/tokens.test.ts` (Quelltext), `e2e/dokumente.spec.ts` (Messung). */
-:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn,
-:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn,
-:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn {
+:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn {
   margin-inline-start: var(--ant-padding);
+}
+/* Rückfrage und Bestätigungsblase brechen ihre Knöpfe um, sobald sie nicht nebeneinander passen
+   („Verwerfen und neu laden“ / „Meine Änderung übernehmen“ in jeder Stufe, LLH-2667). antd setzt
+   sie als Inline-Knöpfe in eine Textzeile, die Fuge oben gilt nur waagerecht: umgebrochen lagen
+   sie ohne Abstand aufeinander. Als umbrechende Reihe mit `gap` trägt dieselbe Fuge in beide
+   Richtungen; nebeneinander bleibt das Bild gleich (rechtsbündig, Fuge `--ant-padding`). Der
+   Standardfuß von `<Modal>` bleibt bei der Randfuge: eigene Füße tragen dort auch anderes als
+   Knöpfe, eine Flex-Reihe schrumpfte sie. Die Blase gibt JEDEM Knopf `marginXS` vorn; die Fuge
+   trägt jetzt allein `gap`. Nachweis: `theme/tokens.test.ts` (Quelltext),
+   `e2e/dialogfuss-dichte.spec.ts` (Messung am Konfliktdialog), `e2e/dokumente.spec.ts` (Blase). */
+:root .ant-modal-confirm .ant-modal-confirm-btns,
+:root .ant-popconfirm .ant-popconfirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn,
+:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn {
+  margin-inline-start: 0;
 }
 
 /* Umrandeter Gefahrknopf auf seiner Statusfläche (LLH-2401, Feinentwurf A „Geschärft“): antd
@@ -228,30 +247,40 @@ mark.lfh-fundstelle {
    und es bleibt bei `0px` wie vorher.
    Wortgleich in `pages/befehlAktionsleiste.css`: dessen `:root`-Regel lädt nach dieser, gilt ab
    dem ersten Laden des Befehlsentwurfs auf JEDER Seite und gewänne sonst (gemessen im ETB).
+   Dazu überall die Leiste des Rahmens (`--lfh-rahmen-unten`, `components/rahmenUnten.ts`), auf der
+   die Leisten der Seite stehen; im alten Rahmen ist sie 0.
    Ausnahme: Steht der Fokus IN der klebenden Leiste der Seite selbst, gilt wieder nur deren
    Abstand wie vorher. Sie klebt am Fuß, unter der Leiste am Handschirm und damit im freigehaltenen
    Streifen. Im ETB rollte ein Fokus in der Erfassung die Seite sonst gemessen um 361 bis 385 px
    (dieselbe Falle wie LFH-373); für die übrigen Leisten hält die Ausnahme den Stand von vorher. */
 :root {
   scroll-padding-block-end: max(
-    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
   );
 }
 :root:has(.etb-erfassung-sticky :focus) {
-  scroll-padding-block-end: 0px;
+  scroll-padding-block-end: var(--lfh-rahmen-unten, 0px);
 }
 :root:has([data-lfh='befehl-aktionen'] :focus) {
-  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste'] :focus) {
-  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='zaehltasten'] :focus) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='erfassung-fuss-seite'] :focus) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 
 /* Formularseiten: Fokusabstand zur sticky Speicherleiste (LFH-475, WCAG 2.4.11).
@@ -264,7 +293,7 @@ mark.lfh-fundstelle {
    `components/speicherLeiste.ts` (`useSpeicherLeiste`) und nimmt sie beim Aushängen wieder weg. */
 :root:has([data-lfh='speicherleiste']) {
   scroll-padding-block-end: max(
-    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -276,7 +305,7 @@ mark.lfh-fundstelle {
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
   scroll-padding-block-end: max(
-    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -297,9 +326,15 @@ main:has([data-lfh='zaehltasten']) {
 /* In der Gerätehülle ist `main` der Scrollport, die Hülle selbst hat feste Höhe (LLH-1760). */
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
   scroll-padding-block-end: max(
-    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
+}
+
+/* Der Rahmen der Lebenslinie selbst klebt: Fokus in ihm rollt nichts (`scroll-padding-block-start`
+   dazu steht unten). Zwei Klassen im `:has`, damit es vor den Regeln der klebenden Füße gilt. */
+:root:has(.ll-rahmen-oben :focus, .ll-rahmen-unten :focus) {
+  scroll-padding-block-end: 0px;
 }
 
 /* Fokusabstand zum klebenden Rahmen oben (LFH-952, WCAG 2.4.11, `frontend/AGENTS.md`, Rahmen).
@@ -313,8 +348,10 @@ main:has([data-lfh='zaehltasten']) {
    Alarmzone (LLH-1735) klebt mit im Rahmen und gehört deshalb dazu, ebenso der Sprunglink zum
    Inhalt (nufmon70 D4): er liegt mit Fokus fest über dem Kopf, sein Fokus rollt nichts. Der
    Browser rechnet den Stil mit dem neuen Fokus, bevor er das Ziel ins Bild rollt. */
+/* `--ll-ort-weg`: Die Ortszeile der Lebenslinie weicht am Handy hinter den Kopf und kommt wieder, sobald
+   ein Fokus die Seite nach oben rollt (`lebenslinie/rahmen/useWeichen.ts`). Sonst ist es 0. */
 :root {
-  scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);
+  scroll-padding-block-start: calc(var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px));
 }
 /* Der klebende Seitenkopf zählt zur Rahmenhöhe (zjt7c073 D2/D6); steht der Fokus in ihm selbst,
    gilt nur die Kopfleiste darüber, sonst rollte jeder Tab durch die Seitenaktionen die Seite.
@@ -331,6 +368,8 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
+  .ll-rahmen-oben :focus,
+  .ll-ort[data-klebt] :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus
@@ -348,7 +387,7 @@ main:has([data-lfh='zaehltasten']) {
    beide Regeln über die Spezifität. */
 :root:has([data-lfh='etb-kopf-klebt']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
       var(--lfh-etb-spaltenkopf-hoehe, 0px)
   );
 }
@@ -363,7 +402,8 @@ main:has([data-lfh='zaehltasten']) {
    Fokusziel; die Ausnahme für den Fokus im Rahmen (darüber) schlägt diese Regel. */
 :root:has([data-lfh='ausgabe-kurzzeile']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) +
+      var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
   );
 }
 main:has([data-lfh='ausgabe-kurzzeile']) {

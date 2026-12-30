@@ -10,6 +10,7 @@ use crate::auth::session::{AdminUser, CurrentUser};
 use crate::auth::unterschrift::pruefen::{self, UnterschriftAssertion};
 use crate::auth::unterschrift::repo as unterschrift;
 use crate::auth::unterschrift::zeremonie::{self, Zeremonie};
+pub(crate) use crate::auth::unterschrift::BEZEICHNUNG_MAX;
 use crate::auth::unterschrift::{
     AufnahmeErklaerung, Gegenzeichnung, LetzterSchluesselHalter, UnterschriftSchluesselAnzeige,
     UnterschriftSchluesselLieferung, UnterschriftSchluesselZustand, TYP_AUFNAHME,
@@ -42,9 +43,6 @@ use webauthn_rs::prelude::{
 const KENNUNG_MAX: usize = 64;
 /// Längster Name einer Instanz oder Org auf der Leitung.
 const NAME_MAX: usize = 200;
-/// Längste Bezeichnung eines Unterschriftsschlüssels.
-pub const BEZEICHNUNG_MAX: usize = 80;
-
 fn identitaet_error(e: anyhow::Error) -> AppError {
     AppError::Internal(format!("Instanzidentität: {e}"))
 }
@@ -426,6 +424,7 @@ pub async fn koppeln(
         &a.jti,
         StatusCode::OK,
         &antwort,
+        a.protokoll >= crate::instanz::PROTOKOLL_HYBRID,
     ))
 }
 
@@ -944,8 +943,11 @@ async fn send_einloesen_mit(
     if !kcode::is_pruefwert_valid(&ableitung.k_aussteller, &transkript_a, &a.pruefwert) {
         return Err(nicht_vertrauenswuerdig("Prüfwert stimmt nicht"));
     }
-    let schluessel_a =
-        parse_oeffentlich(&a.schluessel).ok_or_else(|| nicht_vertrauenswuerdig("Schlüssel"))?;
+    // Beim Koppeln ist der ML-DSA-Schlüssel der ausstellenden Seite noch unbekannt: er kommt mit
+    // der ersten Meldeantwort (LLH-2653, ADR-0191).
+    let schluessel_a = parse_oeffentlich(&a.schluessel)
+        .map(signatur::Pruefschluessel::Uebergang)
+        .ok_or_else(|| nicht_vertrauenswuerdig("Schlüssel"))?;
     let token = token.ok_or_else(|| nicht_vertrauenswuerdig("ohne Signatur"))?;
     signatur::verify_antwort(
         &token,
@@ -1037,6 +1039,9 @@ async fn melden_signiert(
         state.live.web_push().is_some(),
         state.live.ios_push().is_some(),
         ios_push_gesperrt_seit,
+        body.schluessel_pq.as_deref().is_some_and(|k| {
+            crate::instanz::signatur::is_pq_beleg(&anfrage.token, signatur::TYP_ANFRAGE, k)
+        }),
     )
     .await?;
     Ok(anfrage.antwort(StatusCode::OK, &antwort))

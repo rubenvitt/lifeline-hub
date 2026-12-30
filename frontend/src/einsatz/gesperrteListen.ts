@@ -74,6 +74,8 @@ export const RAHMEN: readonly string[] = [
   EINSATZ_KEYS.fuehrungsstelle,
   EINSATZ_KEYS.mitglieder,
   EINSATZ_KEYS.benachrichtigungVerlauf,
+  EINSATZ_KEYS.alarme,
+  EINSATZ_KEYS.uebernahmen,
   EINSATZ_KEYS.kraefteZeitachse,
   // Sprechgruppen hängen am Einsatz, nicht am Fernmeldewesen (`routes/sprechgruppe.rs`).
   EINSATZ_KEYS.sprechgruppen,

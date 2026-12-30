@@ -24,7 +24,7 @@ import {
   Textstufe,
   useRollen,
 } from '../components/instrument';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import {
   confirmHelferGeraet,
   createOrgQr,
@@ -469,7 +469,7 @@ export default function HelferGeraeteTab() {
         />
       }
     >
-      {!darf ? null : abfrage.isError || angehaltenOhneStand(abfrage) ? (
+      {!darf ? null : isNichtGeladen(abfrage) ? (
         <SeitenFehler
           text="Helfergeräte konnten nicht geladen werden"
           ursache={abfrage.error}

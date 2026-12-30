@@ -20,6 +20,7 @@ import dev.rubeen.lifeline.android.dienste.Anmeldebrowser
 import dev.rubeen.lifeline.android.dienste.Anmelder
 import dev.rubeen.lifeline.android.dienste.Downloads
 import dev.rubeen.lifeline.android.dienste.Systemdienste
+import dev.rubeen.lifeline.android.meldungen.Hintergrundempfang
 import dev.rubeen.lifeline.android.ui.LifelineThema
 import dev.rubeen.lifeline.kern.Rueckkehr
 import dev.rubeen.lifeline.kern.Serverablage
@@ -65,7 +66,17 @@ class MainActivity : ComponentActivity() {
             oeffne = browser::open,
         )
         val downloads = Downloads(this, lifecycleScope, aktiverServer = { modell.liste.aktiv?.adresse }, cookie = fabrik::cookie)
-        val dienste = Systemdienste(this, webView = { modell.webView }, anmelder, downloads, einstellungen)
+        // Meldungen bei geschlossener App (LLH-2633); im Testzustand nicht.
+        val hintergrund = if (testzustand == null) Hintergrundempfang(this) else null
+        val dienste = Systemdienste(
+            this,
+            webView = { modell.webView },
+            anmelder,
+            downloads,
+            einstellungen,
+            aktiverServer = { modell.liste.aktiv },
+            hintergrund = hintergrund,
+        )
         modell = AppModell(
             testzustand = testzustand,
             version = BuildConfig.VERSION_NAME,
@@ -82,6 +93,7 @@ class MainActivity : ComponentActivity() {
             anmelder = anmelder,
             updater = updater,
             zugriffe = zugriffe,
+            hintergrund = hintergrund,
         )
         if (mitUpdates) UpdatePruefung.planen(this)
         // Zurück (Entwurf D6): native Seite schließen, im WebView zurück, sonst in den Hintergrund;
@@ -132,8 +144,16 @@ class MainActivity : ComponentActivity() {
         open(intent)
     }
 
-    /** Ein Link von außen (`lifeline://verbinden`, `lifeline://anmeldung`). */
+    /**
+     * Ein Link von außen (`lifeline://verbinden`, `lifeline://anmeldung`) oder der Tipp auf eine
+     * Meldung des Dauerdiensts ([AKTION_MELDUNG], LLH-2633).
+     */
     private fun open(intent: Intent) {
+        if (intent.action == AKTION_MELDUNG) {
+            val server = intent.getStringExtra(EXTRA_SERVER) ?: return
+            modell.oeffneMeldung(server, intent.getStringExtra(EXTRA_PFAD))
+            return
+        }
         if (intent.action != Intent.ACTION_VIEW) return
         intent.dataString?.let(modell::open)
     }
@@ -145,6 +165,11 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Tipp auf eine Meldung des Dauerdiensts: Server [EXTRA_SERVER], Seite [EXTRA_PFAD]. */
+        const val AKTION_MELDUNG = "dev.rubeen.lifeline.android.MELDUNG"
+        const val EXTRA_SERVER = "server"
+        const val EXTRA_PFAD = "pfad"
+
         /** Testzustand des Starts; die Release-App übergeht das Extra (`Testzustand.fromStart`). */
         internal fun testzustand(intent: Intent?, isDebug: Boolean = BuildConfig.DEBUG): Testzustand? =
             Testzustand.fromStart(intent?.getStringExtra(Testzustand.EXTRA), isDebug)

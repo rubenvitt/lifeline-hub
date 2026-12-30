@@ -104,6 +104,7 @@ import {
   zuflussText,
 } from './zeitachseModell';
 import { useDarfOriginalLaden } from '../einsatz/useDarfOriginalLaden';
+import GespieltMarke from '../einsatz/GespieltMarke';
 
 interface Props {
   /** Gesendete und gepufferte Einträge als EINE Chronologie (`etb/etbZeile.ts`). */
@@ -1044,7 +1045,7 @@ export default function EtbZeitachse({
           // Am Handschirm steht die Leiste „Alarme und Eingänge“ über der Erfassung; „Nach oben“
           // und das Banner rücken über sie, mit derselben Luft wie über der Erfassung (LLH-2614).
           // Rückte umgekehrt die Leiste, hinge ihre Lage am Rollen und mit ihr der Fokusabstand.
-          bottom: `max(var(--lfh-etb-fokusabstand, 0px), calc(var(${FOKUSABSTAND_HANDY_LEISTE}, 0px) + ${token.marginSM}px))`,
+          bottom: `max(calc(var(--lfh-etb-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)), calc(var(${FOKUSABSTAND_HANDY_LEISTE}, 0px) + ${token.marginSM}px))`,
           height: 0,
           zIndex: 5,
         }}
@@ -1353,9 +1354,13 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
    */
   function kopfMeta(e: EtbEintragAnzeige): ReactNode {
     return (
-      <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-        {vonAn(e.von, e.an, fundstellen)}
-      </BerichtigtMarke>
+      <>
+        {/* Von einer gespielten Stelle der Übung erfasst (LLH-2718). */}
+        <GespieltMarke rolle={e.played_by} style={{ marginInlineEnd: 'var(--lfh-luft-2)' }} />
+        <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
+          {vonAn(e.von, e.an, fundstellen)}
+        </BerichtigtMarke>
+      </>
     );
   }
 
@@ -1462,13 +1467,23 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
       menue: menue(),
     };
     const entscheidung = z.art === 'abgelehnt' ? knoepfe() : null;
+    // Von einer gespielten Stelle der Übung erfasst (LLH-2718): vor Vermerk bzw. Kopfmarke.
+    const vorne = (marke: ReactNode) =>
+      e?.played_by ? (
+        <>
+          <GespieltMarke rolle={e.played_by} style={{ marginInlineEnd: 'var(--lfh-luft-2)' }} />
+          {marke}
+        </>
+      ) : (
+        marke
+      );
     if (form === 'spalten') {
       const unter = e ? veranlassung(e) : pufferHinweis();
       return (
         <EtbSpaltenzeile
           {...gemeinsam}
           vermerke={vermerke}
-          vermerkVor={pufferChip() ?? neuMarke()}
+          vermerkVor={vorne(pufferChip() ?? neuMarke())}
           vermerkeVoll={
             e ? <EtbVermerkListe vermerke={vermerke} ohneDateien nach={dateien(e)} /> : undefined
           }
@@ -1486,7 +1501,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
     return (
       <EtbHandschirmzeile
         {...gemeinsam}
-        meta={pufferChip() ?? neuMarke()}
+        meta={vorne(pufferChip() ?? neuMarke())}
         unten={
           <>
             {e ? veranlassung(e) : pufferHinweis()}

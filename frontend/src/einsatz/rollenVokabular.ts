@@ -45,7 +45,7 @@ export const EINSATZ_ROLLE: Record<EinsatzRolle, RollenBegriff> = {
 };
 
 /**
- * Namen der Rechte auf den Einsatz (LLH-2282, Entwurf §1, Katalog in `src/einsatz/recht.rs`):
+ * Namen der Rechte auf den Einsatz (LLH-2282, Entwurf §1, Katalog in `crates/lifeline-einsatz/src/einsatz/recht.rs`):
  * Gründe „Nur Ansicht“ nennen das fehlende Recht statt einer Rolle, weil eine eigene Rolle jede
  * Mischung tragen kann. Der `Record` bricht den Build, sobald `einsatz/rechte.ts` ein Recht ergänzt.
  */
@@ -62,17 +62,19 @@ export const EINSATZ_RECHT: Record<EinsatzRecht, string> = {
   'incident:privacy': 'Personendaten-Protokolle und Exporte',
   'incident:leadership': 'Zur Führung gehören',
   'incident:command': 'Führung übergeben und übernehmen',
+  'incident:exercise': 'Übung leiten',
 };
 
 /**
  * Gruppen des Rechtekatalogs (Schlüssel `PermissionGroup.key`, `katalog()` in
- * `src/einsatz/recht.rs`): Kopf der Matrix bzw. Knoten im Rechtebaum der Seite „Einsatzrollen“.
+ * `crates/lifeline-einsatz/src/einsatz/recht.rs`): Kopf der Matrix bzw. Knoten im Rechtebaum der Seite „Einsatzrollen“.
  */
 export const RECHTE_GRUPPE: Record<string, string> = {
   module: 'Module',
   incident_admin: 'Einsatz verwalten',
   closing_privacy: 'Abschluss und Datenschutz',
   leadership: 'Führung',
+  exercise: 'Übung',
 };
 
 /** Spalten der Matrix: Lesen, Erfassen, Schreiben (Lesen ist seit LLH-2526 ein Recht). */

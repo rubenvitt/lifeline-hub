@@ -3,7 +3,7 @@
 //! als Maschinenzugang mit dem Scope `rechner:use`.
 //!
 //! Die Prüfung der Eingabe im Einzelnen und die Gleichheit mit dem Rechner der Oberfläche belegen
-//! die Unit-Tests in `src/public_api/rechner/tests.rs`; hier steht, was nur über die Route sichtbar
+//! die Unit-Tests in `crates/lifeline-fachmodule/src/public_api/rechner/tests.rs`; hier steht, was nur über die Route sichtbar
 //! wird: Anmeldung, Scope, Signatur, Werte der Organisation und die Fehlerform.
 
 use axum::http::StatusCode;
@@ -415,7 +415,7 @@ async fn groesste_anfrage_passt_in_den_body() {
     assert_eq!(v["code"], "payload_too_large");
 }
 
-/// Jeder Abruf steht im Abrufprotokoll des Zugangs, je Route (ADR-0096).
+/// Jeder Abruf steht im Abrufprotokoll des Zugangs, je Route (ADR-0193).
 #[tokio::test]
 async fn abrufe_stehen_im_abrufprotokoll() {
     let (app, pool, _admin, cred, ip) = aufbau(209).await;

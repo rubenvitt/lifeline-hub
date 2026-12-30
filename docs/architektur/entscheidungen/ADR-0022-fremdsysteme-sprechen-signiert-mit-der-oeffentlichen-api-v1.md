@@ -7,10 +7,10 @@ datum: 2026-11-11
 gilt_fuer:
   - src/app.rs
   - src/api_doc.rs
-  - src/public_api/**
+  - crates/lifeline-fachmodule/src/public_api/**
   - src/routes/anbindungen.rs
   - crates/lifeline-machine-client/**
-  - src/instanz/signatur.rs
+  - crates/lifeline-fuehrung/src/instanz/signatur.rs
 herleitung:
   - docs/konzepte/2026-11-11-oeffentliche-api.md
   - docs/konzepte/2026-11-10-schnittstellen-ausbau.md
@@ -51,9 +51,9 @@ herleitung:
 ## Prüfung
 
 ```sh
-verbiete '[Bb]earer' 'src/public_api/**'
-verlange 'impl FromRequest<AppState> for MachineClient' 'src/public_api/**'
-verlange 'lifeline-machine\+jwt' 'src/public_api/**'
+verbiete '[Bb]earer' 'crates/lifeline-fachmodule/src/public_api/**'
+verlange 'impl FromRequest<AppState> for MachineClient' 'crates/lifeline-fachmodule/src/public_api/**'
+verlange 'lifeline-machine\+jwt' 'crates/lifeline-fachmodule/src/public_api/**'
 verbiete 'utoipa::path|paths\(' src/api_doc.rs
 ```
 

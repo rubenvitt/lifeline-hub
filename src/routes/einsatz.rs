@@ -81,7 +81,7 @@ pub struct NeuerEinsatz {
     pub stichwort: Option<String>,
     /// Einsatzart. Absent → DB-Default `'realeinsatz'`. Ein unbekannter Wert ist
     /// **400**, nicht 422: das Feld scheitert für sich, nicht am Zusammenhang
-    /// (Statuscode-Konvention, `src/error.rs`) — dieselbe Linie wie im PATCH.
+    /// (Statuscode-Konvention, `crates/lifeline-kern/src/error.rs`) — dieselbe Linie wie im PATCH.
     pub einsatzart: Option<String>,
     /// Alarmzeit. Absent → DB-Default `datetime('now')`.
     pub begonnen_at: Option<String>,
@@ -101,6 +101,11 @@ pub struct NeuerEinsatz {
     /// entsteht kein Einsatz.
     #[serde(default)]
     pub mitglieder: Option<Vec<NeuesMitglied>>,
+    /// Einsatzvorschlag aus einer Alarmmeldung, den dieser Einsatz annimmt (LLH-1192, Design-Doc
+    /// D7). Fremd oder unbekannt → **404**, nicht mehr offen oder abgelaufen → **409**; dann
+    /// entsteht kein Einsatz.
+    #[serde(default)]
+    pub einsatzvorschlag_id: Option<i64>,
 }
 
 /// Eine Person für [`NeuerEinsatz::mitglieder`]; die Rolle wird per `EinsatzRolle::parse` geprüft.
@@ -194,6 +199,7 @@ pub(crate) async fn publish_neuer_einsatz(state: &AppState, einsatz_id: i64, ben
 pub async fn anlegen(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    crate::extract::PeerIp(peer_ip): crate::extract::PeerIp,
     JsonBody(req): JsonBody<NeuerEinsatz>,
 ) -> Result<(StatusCode, Json<EinsatzAnzeige>), AppError> {
     if !benutzer.darf_einsatz_anlegen() {
@@ -233,23 +239,31 @@ pub async fn anlegen(
             .map(|(id, rolle)| (id, rolle.into()))
             .collect();
 
-    let einsatz = repo::anlegen_mit_mitgliedern(
-        &state.pool,
-        repo::NeuerEinsatzDaten {
-            bezeichnung: req.bezeichnung.trim(),
-            stichwort,
-            einsatzart,
-            begonnen_at: begonnen_at.as_deref(),
-            ort: repo::NeuerEinsatzort {
-                adresse: adresse.as_deref(),
-                koordinate,
-            },
-            vorlage_id: req.vorlage_id,
+    let daten = repo::NeuerEinsatzDaten {
+        bezeichnung: req.bezeichnung.trim(),
+        stichwort,
+        einsatzart,
+        begonnen_at: begonnen_at.as_deref(),
+        ort: repo::NeuerEinsatzort {
+            adresse: adresse.as_deref(),
+            koordinate,
         },
-        benutzer.id,
-        &mitglieder,
-    )
-    .await?;
+        vorlage_id: req.vorlage_id,
+    };
+    let einsatz = match req.einsatzvorschlag_id {
+        None => repo::anlegen_mit_mitgliedern(&state.pool, daten, benutzer.id, &mitglieder).await?,
+        Some(vorschlag_id) => {
+            crate::routes::einsatzvorschlag::annehmen(
+                &state,
+                &benutzer,
+                peer_ip,
+                vorschlag_id,
+                daten,
+                &mitglieder,
+            )
+            .await?
+        }
+    };
     publish_neuer_einsatz(&state, einsatz.id, benutzer.id).await;
     // Jede mit aufgenommene Person bekommt den Hinweis „Aufgenommen in …“ wie über „Zugriff“
     // (Spec `benachrichtigungen`, „Aufnahme in einen Einsatz“; `mitglied_setzen`).
@@ -402,7 +416,11 @@ pub async fn abschliessen(
     // Kopplung und Einwurf-Position sind weg (LLH-2091): offene Fahrzeug- und Lagekartenschirme
     // ziehen nach.
     for ef_id in &ergebnis.ortung_ef_ids {
-        crate::ortung::publiziere(&state, id, crate::ortung::Ortungsziel::Fahrzeug(*ef_id));
+        crate::ortung::publiziere(
+            &state.live,
+            id,
+            crate::ortung::Ortungsziel::Fahrzeug(*ef_id),
+        );
     }
     Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
@@ -1241,7 +1259,7 @@ pub async fn mitglieder(
 /// GET /api/incidents/{id}/members/selection — die Personen, die die Einsatzleitung aufnehmen
 /// kann (LFH-1141, Spec `einsatz-zugriff`). Dieselbe Tür wie [`mitglied_setzen`]: wer die Liste
 /// sieht, kann aus ihr aufnehmen, auch ohne Systemrolle; die Benutzerverwaltung bleibt admin-only.
-/// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `src/geraet/mod.rs`).
+/// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `crates/lifeline-fuehrung/src/geraet/mod.rs`).
 pub async fn mitglied_auswahl(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,

@@ -9,7 +9,7 @@ import { MODUL_EINHEITEN_GESPERRT } from '../../components/nurAnsicht';
 import { useEffect, useMemo, useState } from 'react';
 import { bereitstellungsraumDetailPfad, einsaetzePfad, einsatzPfad } from '../../routing/deeplinks';
 import { useLinkAuftrag } from '../../routing/useLinkAuftrag';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { listeBr } from '../../api/einsatzBereitstellungsraum';
@@ -281,7 +281,7 @@ export default function BereitstellungsraeumePage() {
   // rechtfertigt einen Frühausstieg. Der Zustand von `brQuery` gehört an die Stelle der Liste
   // (unten), nicht vor die ganze Seite.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="bereitstellungsraeume" />;
-  if (einsatzQuery.error) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz konnte nicht geladen werden"
@@ -295,19 +295,14 @@ export default function BereitstellungsraeumePage() {
   const sichtbar = alle.filter((br) => !br.storniert_at);
 
   /**
-   * Ohne Zeilen im Zwischenspeicher ersetzt der Fehler die Tabelle, sonst behauptete der Leertext
-   * eine leere Lage. Mit Zeilen bleiben sie stehen und bekommen ein Banner — sie sind echt, nur
-   * womöglich alt.
-   *
-   * Gemessen an `alle`, nicht an `sichtbar` — dieselbe Achse wie in `TierePage`/`SchaedenPage`.
-   * Folge: sind alle Räume storniert und scheitert die Aktualisierung, steht das Banner über einer
-   * Tabelle mit Leertext. Das ist ehrlich — der Bestand ist leer, nur womöglich veraltet.
+   * Ohne Stand (`isNichtGeladen`) ersetzt der Fehler die Tabelle, sonst behauptete der Leertext
+   * eine leere Lage. Mit Stand bleiben die Zeilen stehen und bekommen ein Banner — sie sind echt,
+   * nur womöglich alt. Ist der Stand leer oder sind alle Räume storniert, steht das Banner über
+   * dem Leertext. Das ist ehrlich — der Bestand ist leer, nur womöglich veraltet (LLH-2674).
    */
-  const listeGescheitert =
-    (brQuery.isError && alle.length === 0) ||
-    // Ohne Netz angehalten sind die Räume nicht geladen, nicht leer (LLH-2376).
-    angehaltenOhneStand(brQuery);
-  const standVeraltet = brQuery.isError && alle.length > 0;
+  // Ohne Netz angehalten sind die Räume nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert = isNichtGeladen(brQuery);
+  const standVeraltet = brQuery.isError && !listeGescheitert;
 
   return (
     <EinsatzSeite
@@ -344,7 +339,12 @@ export default function BereitstellungsraeumePage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void brQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.br(einsatzId)]}
+              onWiederholen={() => void brQuery.refetch()}
+            />
+          )}
           {/* `!isLoading` statt `isSuccess`: scheitert eine nachfolgende Aktualisierung, setzt
               react-query `status` auf `'error'`, die (leeren) Zeilen aus dem Cache gelten aber
               weiter. */}

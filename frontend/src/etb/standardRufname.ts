@@ -13,7 +13,7 @@ import type { MetadatenWerte } from './schnellerfassungModell';
 
 /**
  * Der Schlüssel im Präferenz-Fach, byte-gleich zu `SCHLUESSEL_ETB_STANDARD_RUFNAME` in
- * `src/benutzer_einstellungen/mod.rs` (WHITELIST: ein Tippfehler ist ein 400).
+ * `crates/lifeline-einsatz/src/benutzer_einstellungen/mod.rs` (WHITELIST: ein Tippfehler ist ein 400).
  */
 export const SCHLUESSEL_ETB_STANDARD_RUFNAME = 'etb_standard_rufname';
 

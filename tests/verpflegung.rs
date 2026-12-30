@@ -3,7 +3,7 @@
 //! (Beobachter, ausgeblendetes Modul, abgeschlossener Einsatz), der Nachforderungsverweis ohne
 //! Datenleck und die Live-Verteilung nur an Leser mit Modulrecht.
 //!
-//! Die Fachlogik der Schreibpfade prüft `src/verpflegung/repo/tests.rs`; hier geht es um das,
+//! Die Fachlogik der Schreibpfade prüft `crates/lifeline-fuehrung/src/verpflegung/repo/tests.rs`; hier geht es um das,
 //! was erst die Route leistet: Body-Extraktion, Zeit-Normalisierung, Gates, Live.
 
 use axum::http::StatusCode;

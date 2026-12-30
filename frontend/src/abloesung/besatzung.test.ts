@@ -75,6 +75,20 @@ describe('besatzung (LLH-1150)', () => {
     expect(bisherigeBesatzung(schicht(), undefined)).toBeNull();
   });
 
+  it('ohne Freigabe Personal nur die Zahl der bisherigen Besatzung (LLH-2694)', () => {
+    const ohneNamen: BesatzungEinheit[] = einheiten.map((e) => ({
+      ...e,
+      personal_mitglieder: e.personal_mitglieder.map(({ ep_id, ist_fuehrer }) => ({
+        ep_id,
+        ist_fuehrer,
+      })),
+    }));
+    expect(bisherigeBesatzung(schicht(), ohneNamen)).toEqual(['2 Kräfte · keine Freigabe']);
+    expect(bisherigeBesatzung(schicht({ erbende_einheiten: [] }), ohneNamen)).toEqual([
+      '1 Kraft · keine Freigabe',
+    ]);
+  });
+
   it('wählbar ist jede aktive Person außerhalb der bisherigen Besatzung, Führer anderer gesperrt', () => {
     const personal = [
       person(10, 'Anna', 1),

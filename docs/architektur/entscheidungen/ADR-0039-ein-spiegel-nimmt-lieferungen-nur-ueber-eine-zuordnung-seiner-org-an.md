@@ -4,7 +4,7 @@ titel: Ein Spiegel nimmt Lieferungen nur über eine Zuordnung seiner eigenen Org
 status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
-  - src/instanz/spiegel/uebernehmen.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs
 herleitung:
   - openspec/changes/archive/2026-11-13-d86po4bc-spiegel-nur-gleiche-org/design.md
 ---
@@ -25,8 +25,8 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'if org != e\.org_id' src/instanz/spiegel/uebernehmen.rs
-verlange 'fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um' src/instanz/spiegel/tests.rs
+verlange 'if org != e\.org_id' crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs
+verlange 'fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um' crates/lifeline-fuehrung/src/instanz/spiegel/tests.rs
 verlange 'fn neue_zuordnung_an_eine_andere_org_laesst_den_spiegel_bei_seiner_org' tests/instanz_spiegel.rs
 ```
 

@@ -10,7 +10,7 @@ import { freigabeDesModuls, modulLabel, type QuellenFreigabe } from '../einsatzb
  */
 
 /**
- * Die Module der Akte — Druck UND ZIP. Gespiegelt in `src/einsatzakte/mod.rs` (`AKTE_MODULE`);
+ * Die Module der Akte — Druck UND ZIP. Gespiegelt in `crates/lifeline-fuehrung/src/einsatzakte/mod.rs` (`AKTE_MODULE`);
  * der Rust-Test `akte_module_wie_im_client` vergleicht beide Listen samt Reihenfolge.
  */
 export const AKTE_MODULE = [

@@ -5,8 +5,8 @@ status: akzeptiert
 datum: 2026-12-13
 gilt_fuer:
   - migrations/0465_skizze.sql
-  - src/zeichnung/**
-  - src/skizze/**
+  - crates/lifeline-fuehrung/src/zeichnung/**
+  - crates/lifeline-fuehrung/src/skizze/**
   - src/routes/skizze.rs
   - src/routes/zeichnung.rs
   - frontend/src/pages/lagekarte/zeichnungsAblage.ts
@@ -49,12 +49,12 @@ Einsatz“; hier nur die Entscheidung:
 ```sh
 verlange "CHECK \(typ IN \('absperrbereich','absperrgrenze','sperrgebiet','freie_skizze'\)\)" 'migrations/0465_skizze.sql'
 verlange 'REFERENCES skizze\(id\) ON DELETE CASCADE' 'migrations/0465_skizze.sql'
-verlange 'pub enum Ablage' 'src/zeichnung/mod.rs'
-verlange 'pub fn typ_ohne_einsatz' 'src/zeichnung/mod.rs'
-verlange 'GeraetKontext' 'src/skizze/zugriff.rs'
-verlange 'fn darf_loeschen' 'src/skizze/zugriff.rs'
-verlange 'schreibbar_tx' 'src/skizze/repo.rs'
-verlange 'zeichnung::kopieren_tx' 'src/skizze/repo.rs'
+verlange 'pub enum Ablage' 'crates/lifeline-fuehrung/src/zeichnung/mod.rs'
+verlange 'pub fn typ_ohne_einsatz' 'crates/lifeline-fuehrung/src/zeichnung/mod.rs'
+verlange 'GeraetKontext' 'crates/lifeline-fuehrung/src/skizze/zugriff.rs'
+verlange 'fn darf_loeschen' 'crates/lifeline-fuehrung/src/skizze/zugriff.rs'
+verlange 'schreibbar_tx' 'crates/lifeline-fuehrung/src/skizze/repo.rs'
+verlange 'zeichnung::kopieren_tx' 'crates/lifeline-fuehrung/src/skizze/repo.rs'
 verlange 'export function skizzeAblage' 'frontend/src/pages/lagekarte/zeichnungsAblage.ts'
 verbiete '/api/incidents' 'frontend/src/karte/KartePage.tsx' 'frontend/src/karte/SkizzeKartePage.tsx' 'frontend/src/karte/KartenZeichnen.tsx'
 ```

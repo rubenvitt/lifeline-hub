@@ -1,5 +1,5 @@
 //! Vertrag des Offline-Adressindex (LLH-1119): Dateiformat und Normalisierung, geteilt von Bau
-//! (`karten-service/src/adressindex.rs`) und Suche (`src/geocoding/offline.rs` im Hub). Eine
+//! (`karten-service/src/adressindex.rs`) und Suche (`crates/lifeline-fachmodule/src/geocoding/offline.rs` im Hub). Eine
 //! Änderung am Schema hebt [`ADRESSINDEX_FORMAT`]; der Hub liest nur Dateien seines Formats.
 //!
 //! Eine Datei je Region (`<slug>.<datum>.adressen.sqlite`), SQLite mit FTS5 und R*-Baum (beides im

@@ -42,6 +42,10 @@ const GERAETEUHR_LESEN = /\bDate\.now\(\)|\bdayjs\(\)|\bnew Date\(\)/g;
  */
 const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'offline/serveruhr.ts': { anzahl: 4, grund: 'die Uhr selbst: misst den Versatz' },
+  'arbeitsplatz/ArbeitsplatzProvider.tsx': {
+    anzahl: 2,
+    grund: '„zuletzt bedient“: verglichen nur zwischen Fenstern desselben Geräts (LLH-2727)',
+  },
   'components/useMinutenTakt.ts': {
     anzahl: 4,
     grund: 'Takt-Hook: Geräteuhr plus Versatz',
@@ -51,7 +55,7 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     anzahl: 3,
     grund: 'Frist bis zum nächsten QR-Code, ab dem Empfang auf diesem Gerät gezählt',
   },
-  'einsatz/AlarmZentrale.tsx': { anzahl: 4, grund: 'Geste und Doppelklick' },
+  'alarm/useAlarmBetrieb.ts': { anzahl: 4, grund: 'Geste und Doppelklick' },
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
   'pages/lagekarte/useKartenInteraktion.ts': { anzahl: 1, grund: 'Doppeltipp beim Stempeln' },
   'verpflegung/useAusgabeSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Ausgabe' },
@@ -60,6 +64,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'geraet/material/MaterialZaehlSeite.tsx': {
     anzahl: 1,
     grund: 'Ruheleiste bis zum Buchen der Zählung',
+  },
+  'alarm/arbeitsplatzAlarm.ts': {
+    anzahl: 2,
+    grund: 'Ton schon gespielt: Merkzeit von 10 s, gesetzt und geprüft auf diesem Gerät (LLH-2678)',
   },
   'alarm/alarmTon.ts': { anzahl: 3, grund: 'Frist eines vorgemerkten Tons' },
   'alarm/useEingangshinweis.tsx': { anzahl: 2, grund: 'Abstand zwischen zwei Tönen' },
@@ -72,6 +80,19 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'offline/queue.ts': { anzahl: 7, grund: 'Warteschlange: Reihenfolge und Liegezeit' },
   'offline/lagebildSitzung.ts': { anzahl: 6, grund: 'Cache-Alter des Lagebilds' },
   'offline/lagebildFilter.ts': { anzahl: 1, grund: 'Cache-Alter gegen dataUpdatedAt' },
+  'lebenslinie/kraefte/useBilden.ts': {
+    anzahl: 1,
+    grund: 'ungewisse Bildung gegen dataUpdatedAt der Einheiten, beides Geräteuhr',
+  },
+  'lebenslinie/kraefte/useNeueEinheit.ts': {
+    anzahl: 2,
+    grund: 'Frist, wie lange nach dem eigenen Druck noch hingeführt wird',
+  },
+  'lebenslinie/kraefte/useRueckwege.ts': {
+    anzahl: 2,
+    grund:
+      'Eigener Schritt und verlorene Antwort gegen dataUpdatedAt: Ist der Stand danach geladen?',
+  },
   'offline/geraetRaeumung.ts': { anzahl: 1, grund: 'Räumung lokaler Daten' },
   'anzeige/ortCache.ts': { anzahl: 2, grund: 'Cache-Alter' },
   'einsatz/letzterOrt.ts': { anzahl: 2, grund: 'lokales Gedächtnis mit Ablauf' },

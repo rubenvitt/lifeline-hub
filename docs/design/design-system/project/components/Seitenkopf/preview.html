@@ -471,6 +471,9 @@
     lfh-skelett-ein 0s linear 120ms both,
     lfh-puls 1.4s ease-in-out infinite;
 }
+.lfh-verzoegert {
+  animation: lfh-skelett-ein 0s linear 120ms both;
+}
 @keyframes lfh-skelett-ein {
   from {
     visibility: hidden;
@@ -840,7 +843,7 @@ mark.lfh-fundstelle {
 }
 .etb-erfassung-sticky {
   position: sticky;
-  bottom: 0;
+  bottom: var(--lfh-rahmen-unten, 0px);
   z-index: 20;
   margin: 0 calc(-1 * var(--lfh-seiten-polsterung)) calc(-1 * var(--lfh-seiten-polsterung));
   margin-block-start: var(--lfh-handy-leiste-reserve, 0px);
@@ -868,10 +871,19 @@ mark.lfh-fundstelle {
 .ant-input-out-of-range.ant-input-out-of-range .ant-input-data-count {
   color: var(--lfh-alarm-text);
 }
-:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn,
-:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn,
-:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn {
+:root .ant-modal .ant-modal-footer > .ant-btn + .ant-btn {
   margin-inline-start: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns,
+:root .ant-popconfirm .ant-popconfirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-padding);
+}
+:root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn,
+:root .ant-popconfirm .ant-popconfirm-buttons .ant-btn {
+  margin-inline-start: 0;
 }
 :root .ant-btn.ant-btn-color-dangerous.ant-btn-variant-outlined {
   --ant-btn-bg-color-container: var(--lfh-alarm-flaeche);
@@ -909,35 +921,43 @@ mark.lfh-fundstelle {
 }
 :root {
   scroll-padding-block-end: max(
-    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
   );
 }
 :root:has(.etb-erfassung-sticky :focus) {
-  scroll-padding-block-end: 0px;
+  scroll-padding-block-end: var(--lfh-rahmen-unten, 0px);
 }
 :root:has([data-lfh='befehl-aktionen'] :focus) {
-  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-befehl-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste'] :focus) {
-  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='zaehltasten'] :focus) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='erfassung-fuss-seite'] :focus) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: calc(
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px)
+  );
 }
 :root:has([data-lfh='speicherleiste']) {
   scroll-padding-block-end: max(
-    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-speicherleiste-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
   scroll-padding-block-end: max(
-    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-zaehltasten-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
@@ -947,12 +967,15 @@ main:has([data-lfh='zaehltasten']) {
 :root:has([data-lfh='erfassung-fuss-seite']),
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
   scroll-padding-block-end: max(
-    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-erfassung-seite-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px),
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
+:root:has(.ll-rahmen-oben :focus, .ll-rahmen-unten :focus) {
+  scroll-padding-block-end: 0px;
+}
 :root {
-  scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);
+  scroll-padding-block-start: calc(var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px));
 }
 :root:has(
   [data-lfh='seitenkopf'] :focus,
@@ -964,6 +987,8 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has(
   [data-lfh='rahmen-kopf'] :focus,
+  .ll-rahmen-oben :focus,
+  .ll-ort[data-klebt] :focus,
   [data-lfh='betriebszeile'] :focus,
   [data-lfh='alarmzone'] :focus,
   .lfh-sprung-inhalt:focus
@@ -972,7 +997,7 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has([data-lfh='etb-kopf-klebt']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) + var(--lfh-etb-filterleiste-hoehe, 0px) +
       var(--lfh-etb-spaltenkopf-hoehe, 0px)
   );
 }
@@ -981,7 +1006,8 @@ main:has([data-lfh='zaehltasten']) {
 }
 :root:has([data-lfh='ausgabe-kurzzeile']) {
   scroll-padding-block-start: calc(
-    var(--lfh-rahmen-oben, 0px) + var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
+    var(--lfh-rahmen-oben, 0px) + var(--ll-ort-weg, 0px) +
+      var(--lfh-ausgabe-kurzzeile-fokusabstand, 0px)
   );
 }
 main:has([data-lfh='ausgabe-kurzzeile']) {

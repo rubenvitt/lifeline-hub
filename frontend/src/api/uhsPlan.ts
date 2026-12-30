@@ -97,7 +97,7 @@ export function entfernePlan(einsatzId: number, uhsId: number): Promise<void> {
   return apiSend<void>(basis(einsatzId, uhsId), 'DELETE');
 }
 
-// Konstanten von `src/uhs/plan.rs` (D5): Raster, Kartengröße, Rand und Grenzen.
+// Konstanten von `crates/lifeline-fuehrung/src/uhs/plan.rs` (D5): Raster, Kartengröße, Rand und Grenzen.
 const RASTER = 10;
 const KARTE_BREITE = 140;
 const KARTE_HOEHE = 116;

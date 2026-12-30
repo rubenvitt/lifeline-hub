@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { renderMitProviders } from '../../test/utils';
+import type { SeitenStandVeraltetProps } from '../SeitenZustand';
 import { dichten } from '../../theme/tokens';
 import HaengenderBaum, {
   SPALTE_MIN_PX,
@@ -126,7 +127,7 @@ describe('baumZielStil', () => {
 // ── Zufluss-Schleuse (LFH-867) ──────────────────────────────────────────────────────
 
 let setzeStand: (wurzeln: K[], kopf?: ReactNode, kopfLaedt?: boolean) => void = () => {};
-let setzeVeraltet: (veraltet: { onWiederholen: () => void } | undefined) => void = () => {};
+let setzeVeraltet: (veraltet: SeitenStandVeraltetProps | undefined) => void = () => {};
 
 /** Das Gerüst mit einem Stand, den der Test von außen „live“ ändert. */
 function Buehne({
@@ -138,7 +139,7 @@ function Buehne({
   kopf?: ReactNode;
   kopfLaedt?: boolean;
 }) {
-  const [veraltet, setVeraltet] = useState<{ onWiederholen: () => void } | undefined>();
+  const [veraltet, setVeraltet] = useState<SeitenStandVeraltetProps | undefined>();
   setzeVeraltet = setVeraltet;
   const [stand, setStand] = useState<{ wurzeln: K[]; kopf: ReactNode; kopfLaedt: boolean }>({
     wurzeln: start,
@@ -368,7 +369,7 @@ describe('HaengenderBaum — veralteter Stand in der Standzeile (LLH-1927)', () 
     renderMitProviders(<Buehne start={START} />);
     const hoehe = stand().style.height;
     expect(hoehe).not.toBe('');
-    act(() => setzeVeraltet({ onWiederholen: () => {} }));
+    act(() => setzeVeraltet({ deckt: [], onWiederholen: () => {} }));
     expect(stand().contains(hinweis())).toBe(true);
     expect(hinweis()).toHaveTextContent('Stand womöglich veraltet');
     expect(within(stand()).getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
@@ -384,7 +385,7 @@ describe('HaengenderBaum — veralteter Stand in der Standzeile (LLH-1927)', () 
   it('steht neben dem Sammelbanner, wenn zugleich etwas wartet', () => {
     renderMitProviders(<Buehne start={START} />);
     fireEvent.pointerEnter(bereich(), { pointerType: 'mouse' });
-    act(() => setzeVeraltet({ onWiederholen: () => {} }));
+    act(() => setzeVeraltet({ deckt: [], onWiederholen: () => {} }));
     live([...START, k('c')]);
     expect(within(stand()).getByRole('button', { name: 'anzeigen' })).toBeInTheDocument();
     expect(stand().contains(hinweis())).toBe(true);
@@ -393,7 +394,7 @@ describe('HaengenderBaum — veralteter Stand in der Standzeile (LLH-1927)', () 
   it('„Erneut abrufen“ ruft ab und lässt den Fokus im Bereich, auch wenn der Hinweis geht', async () => {
     const wiederholen = vi.fn();
     renderMitProviders(<Buehne start={START} />);
-    act(() => setzeVeraltet({ onWiederholen: wiederholen }));
+    act(() => setzeVeraltet({ deckt: [], onWiederholen: wiederholen }));
     await userEvent.click(within(stand()).getByRole('button', { name: 'Erneut abrufen' }));
     expect(wiederholen).toHaveBeenCalledTimes(1);
     act(() => setzeVeraltet(undefined));

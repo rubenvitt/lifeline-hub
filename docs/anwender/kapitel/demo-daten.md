@@ -2,7 +2,7 @@
 titel: Demo-Daten
 gruppen: [administration]
 reihenfolge: 670
-quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, src/demo/, src/demo/szenario.rs, src/demo/szenario_stadtfest.rs, src/demo/uebungskonten.rs, src/einsatz/archiv.rs, src/instanz/spiegel/art.rs]
+quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/UebungskontenDialog.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/EinsaetzePage.tsx, src/routes/demo_daten.rs, crates/lifeline-fachmodule/src/demo/, crates/lifeline-fachmodule/src/demo/szenario.rs, crates/lifeline-fachmodule/src/demo/szenario_stadtfest.rs, crates/lifeline-fachmodule/src/demo/uebungskonten.rs, crates/lifeline-fachmodule/src/einsatz/archiv.rs, crates/lifeline-fuehrung/src/instanz/spiegel/art.rs]
 ---
 
 ## Überblick
@@ -106,6 +106,8 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
 - Bei beiden Lagen: der Zeichenbegriff „GW-San“ (Gerätewagen Sanität) für die Schnellwahl der
   Lagekarte. Fehlt das Kürzel der Organisation, legt der Import ihn mit Demo-Marke an; gibt es
   es schon, bleibt der vorhandene Begriff unverändert.
+- Bei beiden Lagen: ein Beispiel-Drehbuch für den Trainingsmodus (unten, „Die
+  Beispiel-Drehbücher“). Gibt es den Titel schon, bleibt das vorhandene Drehbuch unverändert.
 - Benutzerkonten nur mit „Übungskonten anlegen“ (unten). Alle übrigen Kataloge wie Status,
   Einheitstypen und Qualifikationen benutzt der Import nur mit; fehlt ein benötigter Eintrag,
   bricht er mit einer Meldung ab.
@@ -148,6 +150,25 @@ Der Import läuft ganz oder gar nicht: scheitert ein Schritt, bleibt alles wie v
   keinen Befund. Weil der Einsatz einen Schichtplan hat, öffnet die Ablösung auf „Schichtplan“.
   Laufende Schichten in der Ablösung gibt es nicht.
 - „Streife 1“ hat keinen Funkmeldestatus aus einem Fahrzeug, sondern einen Status von Hand.
+
+### Die Beispiel-Drehbücher
+
+Jede Lage bringt ein Drehbuch für den Trainingsmodus mit (siehe [Übungsregie](uebungsregie.md)).
+Die Regie spielt darin Stellen und Anrufer, die Übenden führen die Einsatzleitung. Der Demo-Einsatz
+hat die Einsatzart „Übung“; die Stellen der Lage tragen die Namen, die das Drehbuch unter
+„Vorschlag“ nennt, und sind beim Vorbereiten vorgewählt.
+
+- **Starkregen** („Starkregen Musterstadt – Abend der Pegelspitze“, etwa 75 Minuten): Rollen
+  „Sanitätszug“, „Rettungsstaffel“ und „Betreuungsgruppe“ (je eine Einheit der Lage) und
+  „Leitstelle“; 13 Einlagen bis T+1:12:00 über Telefon, Funk, Fax, Melder und digital, von
+  Warnstufe 3 am Mühlbach bis zur Bitte um eine Lagemeldung.
+- **Stadtfest** („Sanitätsdienst Stadtfest – Nachmittag auf der Festmeile“, etwa 60 Minuten):
+  Rollen „UHS Festplatz“, „Streife 1“, „Streife 2“ und „Leitstelle“; 12 Einlagen bis T+58:00 über
+  Telefon, Funk und Melder, darunter ein vermisstes Kind.
+
+Das Drehbuch gehört zu den Demo-Stammdaten der Lage: „Entfernen“ und „Neu importieren“ löschen es
+mit, ein schon vorher vorhandenes Drehbuch gleichen Titels nicht. Eine vorbereitete Übung behält
+ihre Abschrift.
 
 ### Zeiten und Hinweise
 

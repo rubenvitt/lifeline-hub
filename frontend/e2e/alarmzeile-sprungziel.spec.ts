@@ -76,3 +76,39 @@ test('„1 Sofortmeldung“ führt auf die eingegrenzte Liste, „Bestätigen“
   await expect(page.getByText('Lage unverändert 1')).toBeVisible();
   await expect(page.getByText(WORTLAUT)).toBeVisible();
 });
+
+// Am Handy verdrängt „Stand unvollständig: …“ die rote Lage nicht: Der Hinweis steht kurz daneben,
+// und seine Liste nennt die Quellen. Sie rückt ins Fenster, statt links hinauszuragen; das zeigt nur
+// der Browser. Mutationsprobe: `align` am `Popover` in `AlarmZeile.tsx` entfernt → rot.
+test('Handy: neben „Stand unvollständig“ bleibt die rote Lage stehen, die Liste passt ins Fenster', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await anmeldenAlsAdmin(page);
+  const einsatzId = await einsatzPerApi(page, `E2E Alarmzeile kurz ${Date.now()}`);
+  const auftrag = await page.request.post(`/api/incidents/${einsatzId}/tasks`, {
+    data: {
+      auftrag_text: 'Pumpe umsetzen',
+      empfaenger: [{ empfaenger_typ: 'funktion', funktion_text: 'EA Nord' }],
+      frist_at: '2026-10-01 09:00:00',
+    },
+  });
+  expect(auftrag.ok(), await auftrag.text()).toBe(true);
+  await page.route(
+    (url) => /\/api\/incidents\/\d+\/(sectors|units)$/.test(url.pathname),
+    (route) => route.abort('connectionreset'),
+  );
+  await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
+
+  const zeile = page.locator('[data-lfh="alarm-zeile"]');
+  const kurz = zeile.getByRole('button', { name: /^Stand unvollständig: .*nicht geladen$/ });
+  await expect(kurz).toBeVisible({ timeout: 20_000 });
+  await expect(zeile.getByRole('link', { name: /^1 Auftrag überfällig/ })).toBeInViewport({
+    ratio: 1,
+  });
+
+  await kurz.click();
+  const liste = page.locator('[data-lfh="alarm-liste"]');
+  await expect(liste).toContainText('Einsatzabschnitte');
+  await expect(liste).toBeInViewport({ ratio: 1 });
+});

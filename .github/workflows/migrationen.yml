@@ -117,6 +117,14 @@ jobs:
               echo "::notice::$BASIS trägt scripts/$skript nicht; die Fassung des PRs gilt nicht."
             fi
           done
+          # Gemeinsame Bausteine, die die Skripte neben sich einlesen (`check-api-routen.sh` liest
+          # seit LLH-2697 `lib/quellwurzeln.sh`). Ebenfalls vom Ziel-Branch.
+          mkdir -p "$pruefung/lib"
+          for baustein in quellwurzeln.sh; do
+            if git cat-file -e "origin/$BASIS:scripts/lib/$baustein" 2> /dev/null; then
+              git show "origin/$BASIS:scripts/lib/$baustein" > "$pruefung/lib/$baustein"
+            fi
+          done
       - name: Migrationsnummern prüfen
         id: pruefen
         env:

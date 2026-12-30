@@ -29,9 +29,17 @@ import {
 
 export type EintreffenAls = NachforderungEintreffenEingabe['als'];
 
+export const ALS_LABEL: Record<EintreffenAls, string> = {
+  einheiten: 'Einheiten',
+  material: 'Material',
+  melden: 'Nur melden',
+};
+export const ALS_REIHE = Object.keys(ALS_LABEL) as EintreffenAls[];
+
 /** Was der Dialog trägt; je nach `als` zählen nur die passenden Felder. */
 export interface EintreffenWerte {
-  als: EintreffenAls;
+  /** `null`: noch nicht gewählt, die Art verrät nicht, was eintrifft (LLH-2707). */
+  als: EintreffenAls | null;
   einheiten: string[];
   typ_id: number | null;
   /** Verbleib-Auswahlwert (`verbleib.ts`): nur im Einsatz, `br:<id>` oder `abschnitt:<id>`. */
@@ -89,11 +97,13 @@ export function alsSperre(
 }
 
 /**
- * Vorbelegung „Als“ (Entwurf, Tabelle): „Einheiten“, wenn schon Einheiten verknüpft sind, die
- * Zusage Rufnamen trägt oder die Art einem Einheitstyp gleicht; sonst „Material“; was gesperrt
- * ist, fällt aus, zuletzt bleibt „Nur melden“.
+ * Vorbelegung „Als“ (Entwurf, Tabelle; LLH-2707): „Material“, wenn schon Material verknüpft ist;
+ * „Einheiten“, wenn schon Einheiten verknüpft sind, die Zusage Rufnamen trägt oder die Art einem
+ * Einheitstyp gleicht. Sonst verrät die Art nicht, was eintrifft („Bootstrupp“), und nichts ist
+ * vorgewählt: Ein falsch angelegtes Gerät ließe sich nicht zurücknehmen. Nur wenn allein „Nur
+ * melden“ frei ist, steht es da.
  */
-export function alsVorbelegung(n: NachforderungBezug, k: EintreffenKontext): EintreffenAls {
+export function alsVorbelegung(n: NachforderungBezug, k: EintreffenKontext): EintreffenAls | null {
   const frei = (als: EintreffenAls) => alsSperre(als, n, k) == null;
   const nachEinheit =
     n.einheit_ids.length > 0 ||
@@ -101,9 +111,13 @@ export function alsVorbelegung(n: NachforderungBezug, k: EintreffenKontext): Ein
     typVorbelegung(n, k.typen) != null;
   if (n.material_ids.length > 0 && frei('material')) return 'material';
   if (nachEinheit && frei('einheiten')) return 'einheiten';
-  if (frei('material')) return 'material';
-  if (frei('einheiten')) return 'einheiten';
-  return 'melden';
+  if (!frei('einheiten') && !frei('material')) return 'melden';
+  return null;
+}
+
+/** Warum „Eintreffen eintragen“ noch nicht geht, `null`, sobald „Als“ gewählt ist. */
+export function alsFehlt(als: EintreffenAls | null): string | null {
+  return als == null ? 'Als noch nicht gewählt' : null;
 }
 
 /** Die ganze Vorbelegung beim Öffnen. */
@@ -123,7 +137,7 @@ export function eintreffenVorbelegung(
   };
 }
 
-/** Body von `POST …/arrival`: nur die Felder der gewählten Handlung. */
+/** Body von `POST …/arrival`: nur die Felder der gewählten Handlung; ohne Wahl ein Fehler. */
 export function eintreffenBody(
   w: EintreffenWerte,
   einheiten: readonly EinheitBezug[],
@@ -149,5 +163,7 @@ export function eintreffenBody(
       },
     };
   }
-  return { als: 'melden' };
+  if (w.als === 'melden') return { als: 'melden' };
+  // Ohne Wahl geht nichts hinaus: „Nur melden“ wäre geraten (LLH-2707).
+  throw new Error(alsFehlt(w.als) ?? 'Als noch nicht gewählt');
 }

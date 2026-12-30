@@ -2,7 +2,7 @@
 //! und `etb_eintrag.erfasser_funktion` als Snapshot am ETB-Verfasser.
 //!
 //! Quelle ist allein die Führungsfunktion der Mitgliedschaft (i6k6mzed, design.md D2). Die
-//! Ableitungsregel selbst prüfen die Unit-Tests in `src/einsatz/funktion.rs`; hier geht es um die
+//! Ableitungsregel selbst prüfen die Unit-Tests in `crates/lifeline-einsatz/src/einsatz/funktion.rs`; hier geht es um die
 //! Verdrahtung: beide Einsatz-Pfade, der ETB-Snapshot auf beiden Anlegewegen (mit und ohne
 //! `client_id`) und dass ein späterer Funktionswechsel einen geschriebenen Eintrag nicht umdeutet.
 

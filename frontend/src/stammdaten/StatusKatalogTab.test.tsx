@@ -86,7 +86,7 @@ describe('StatusKatalogTab', () => {
   it('Label sortierbar, Kategorie filterbar — die fachliche Reihenfolge bleibt Voreinstellung', async () => {
     /**
      * Der Vorrat steht in der Serverreihenfolge `ORDER BY sortier, id`
-     * (`src/fahrzeug/status_repo.rs`): „einsatzbereit" (10) vor „disponiert" (20), alphabetisch
+     * (`crates/lifeline-einsatz/src/fahrzeug/status_repo.rs`): „einsatzbereit" (10) vor „disponiert" (20), alphabetisch
      * umgekehrt. Ein `defaultSortOrder` an der Label-Spalte färbte die erste Erwartung rot, ein
      * fehlender `sorter` die zweite.
      *

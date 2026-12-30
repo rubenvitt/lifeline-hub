@@ -3,7 +3,7 @@ import type { Dokument, DokumentKategorie } from './types';
 import { UPLOAD_TIMEOUT_MS } from './upload';
 
 /**
- * Dateiauswahl der Dokument-Allowlist (`ERLAUBTE_MIME_DOKUMENT` in `src/anhang/mod.rs`), geteilt
+ * Dateiauswahl der Dokument-Allowlist (`ERLAUBTE_MIME_DOKUMENT` in `crates/lifeline-einsatz/src/anhang/mod.rs`), geteilt
  * von `DokumentAblegenModal` und der ETB-Schnellerfassung. Der Server prüft ohnehin; das hier
  * filtert nur den Dateidialog vor.
  */

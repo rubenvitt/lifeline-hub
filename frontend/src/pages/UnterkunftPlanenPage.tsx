@@ -122,7 +122,7 @@ function Inhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: number }
 
   if (einsatzQuery.isLoading || betreuungQuery.isLoading)
     return <ModulGerippeSeite modulKey="betreuung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

@@ -53,7 +53,7 @@ export function GeraeteMenue() {
     {
       key: 'darstellung',
       type: 'group',
-      label: 'Darstellung',
+      label: 'Licht',
       children: DARSTELLUNG_OPTIONEN.map(({ wert, titel, Icon }) =>
         umschaltEintrag(DARSTELLUNG_PRAEFIX, wert, titel, Icon, wert === modus),
       ),
@@ -61,7 +61,7 @@ export function GeraeteMenue() {
     {
       key: 'bediendichte',
       type: 'group',
-      label: 'Bediendichte',
+      label: 'Hand',
       children: DICHTE_OPTIONEN.map(({ wert, titel, Icon }) =>
         umschaltEintrag(DICHTE_PRAEFIX, wert, titel, Icon, wert === dichte),
       ),

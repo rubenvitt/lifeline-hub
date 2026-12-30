@@ -4,8 +4,9 @@ titel: Ein freigeschaltetes Helfergerät sieht die laufenden Einsätze seiner Or
 status: vorgeschlagen
 datum: 2026-12-02
 gilt_fuer:
-  - src/helfer/**
-  - src/helfer/vermittlung/**
+  - crates/lifeline-fuehrung/src/helfer/**
+  - crates/lifeline-fachmodule/src/helfer/**
+  - crates/lifeline-fuehrung/src/helfer/vermittlung/**
   - src/routes/helfer*.rs
   - migrations/*helfer_geraet*.sql
 herleitung:
@@ -38,11 +39,11 @@ dieselbe Grenze hat. Die Log-Prüfung unten sieht nur einzeilige Aufrufe von `tr
 ## Prüfung
 
 ```sh
-verlange '^(pub )?const HELFERGERAET_ROUTEN' 'src/helfer/geraet.rs'
+verlange '^(pub )?const HELFERGERAET_ROUTEN' 'crates/lifeline-fuehrung/src/helfer/geraet.rs'
 verbiete '(telefon|qualifikation)' 'migrations/*helfer_geraet*.sql'
-verbiete 'tracing::[a-z]+!\((.*,)? *[%?]?([a-z_]+\.)*(name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung|ferne_kennung) *[,=)]' 'src/helfer/vermittlung/**'
-verbiete 'INSERT INTO|UPDATE |CREATE TABLE' 'src/helfer/vermittlung/positionen.rs'
-verlange 'helfer_vermittlung_ausgang' 'src/instanz/spiegel/art.rs'
+verbiete 'tracing::[a-z]+!\((.*,)? *[%?]?([a-z_]+\.)*(name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung|ferne_kennung) *[,=)]' 'crates/lifeline-fuehrung/src/helfer/vermittlung/**'
+verbiete 'INSERT INTO|UPDATE |CREATE TABLE' 'crates/lifeline-fuehrung/src/helfer/vermittlung/positionen.rs'
+verlange 'helfer_vermittlung_ausgang' 'crates/lifeline-fuehrung/src/instanz/spiegel/art.rs'
 ```
 
 ## Kontext

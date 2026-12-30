@@ -11,7 +11,7 @@ import {
 } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useEffect, useState } from 'react';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
@@ -175,7 +175,7 @@ export default function UnfallhilfsstellenPage() {
   // Listenzustand — `uhsQuery`. Ihr Zustand gehört an die Stelle der Liste (unten), nicht in diesen
   // Guard: sonst stünde die ganze Seite im Ladebild oder Fehler.
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="unfallhilfsstellen" />;
-  if (einsatzQuery.error) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz konnte nicht geladen werden"
@@ -188,18 +188,15 @@ export default function UnfallhilfsstellenPage() {
   const alle = uhsQuery.data ?? [];
 
   /**
-   * Zwei Lagen, zwei Antworten — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im
-   * Zwischenspeicher tritt der Fehler an die Stelle der Tabelle, sonst behauptete „Noch keine
-   * Unfallhilfsstellen erfasst" eine leere Lage. Mit Zeilen bleiben sie stehen und bekommen ein
-   * Banner: echt, nur womöglich alt.
-   *
-   * Gemessen an der ungefilterten Menge (Muster `TierePage`/`SchaedenPage`): an einer engeren Sicht
-   * gemessen kippte die Seite bei jedem Filter mit null Treffern in den Fehlerzweig.
+   * Zwei Lagen, zwei Antworten — der Fehler allein reicht als Bedingung nicht. Ohne Stand
+   * (`isNichtGeladen`) tritt der Fehler an die Stelle der Tabelle, sonst behauptete „Noch keine
+   * Unfallhilfsstellen erfasst" eine leere Lage. Mit Stand bleiben die Zeilen stehen und bekommen
+   * ein Banner: echt, nur womöglich alt. Das gilt auch für einen Stand ohne Zeilen (LLH-2674).
    */
   // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376); die Tabelle zeigte
   // sonst „Noch keine Unfallhilfsstellen erfasst“.
-  const listeGescheitert = (uhsQuery.isError || angehaltenOhneStand(uhsQuery)) && alle.length === 0;
-  const standVeraltet = uhsQuery.isError && alle.length > 0;
+  const listeGescheitert = isNichtGeladen(uhsQuery);
+  const standVeraltet = uhsQuery.isError && !listeGescheitert;
 
   return (
     <EinsatzSeite
@@ -253,7 +250,12 @@ export default function UnfallhilfsstellenPage() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void uhsQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.uhs(einsatzId)]}
+              onWiederholen={() => void uhsQuery.refetch()}
+            />
+          )}
           <KatalogTabelle<Uhs>
             rowKey="id"
             loading={uhsQuery.isLoading}

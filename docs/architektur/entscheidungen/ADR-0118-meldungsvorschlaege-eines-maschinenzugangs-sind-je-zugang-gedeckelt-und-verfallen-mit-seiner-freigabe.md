@@ -4,8 +4,8 @@ titel: Meldungsvorschläge eines Maschinenzugangs sind je Zugang gedeckelt und v
 status: akzeptiert
 datum: 2026-11-30
 gilt_fuer:
-  - src/meldung/vorschlag.rs
-  - src/public_api/meldung_vorschlag.rs
+  - crates/lifeline-einsatz/src/meldung/vorschlag.rs
+  - crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs
   - src/routes/meldung_vorschlag.rs
 herleitung:
   - docs/superpowers/specs/2026-11-30-r6jk3jwn-meldungsvorschlaege-deckeln-design.md
@@ -34,12 +34,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub const OFFENE_JE_ZUGANG: i64 = 200;' src/meldung/vorschlag.rs
-verlange 'pub const NEUE_JE_TAG: i64 = 1_000;' src/meldung/vorschlag.rs
-verlange 'pub const LISTE_MAX: i64 = 200;' src/meldung/vorschlag.rs
-verlange 'FROM maschinenzugang_freigabe f' src/meldung/vorschlag.rs
-verlange 'publiziere_meldung_vorschlag' src/public_api/meldung_vorschlag.rs
-verbiete 'LiveEvent::Meldung\b' src/public_api/meldung_vorschlag.rs
+verlange 'pub const OFFENE_JE_ZUGANG: i64 = 200;' crates/lifeline-einsatz/src/meldung/vorschlag.rs
+verlange 'pub const NEUE_JE_TAG: i64 = 1_000;' crates/lifeline-einsatz/src/meldung/vorschlag.rs
+verlange 'pub const LISTE_MAX: i64 = 200;' crates/lifeline-einsatz/src/meldung/vorschlag.rs
+verlange 'FROM maschinenzugang_freigabe f' crates/lifeline-einsatz/src/meldung/vorschlag.rs
+verlange 'publiziere_meldung_vorschlag' crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs
+verbiete 'LiveEvent::Meldung\b' crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs
 ```
 
 ## Kontext

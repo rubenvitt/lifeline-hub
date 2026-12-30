@@ -1,0 +1,37 @@
+/* Rückfrage (Regel 16). Die Hülle hat keinen eigenen Kasten: So bleibt „Behalten“ genau dort, wo die
+   Taste stand, und die Frage rückt in die Zeile unter die ganze Reihe. */
+.ll-rueckfrage {
+  display: contents;
+}
+
+/* „Behalten“ steht über der unsichtbaren alten Beschriftung und wird nie schmaler als sie. */
+.ll-rueckfrage-platz {
+  display: grid;
+  justify-items: center;
+}
+
+.ll-rueckfrage-platz > * {
+  grid-area: 1 / 1;
+}
+
+.ll-rueckfrage-platz > [aria-hidden] {
+  visibility: hidden;
+}
+
+.ll-rueckfrage-frage {
+  box-sizing: border-box;
+  display: grid;
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  gap: var(--ll-a);
+  order: 1;
+  min-width: 0;
+  margin-block-start: var(--ll-a);
+  padding: calc(var(--ll-b) * 0.7);
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+}
+
+.ll-rueckfrage-fehler {
+  font-weight: 600;
+}

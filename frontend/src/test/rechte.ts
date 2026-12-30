@@ -4,7 +4,7 @@ import { EINSATZ_RECHTE, ERFASSBARE_MODULE, modulRecht } from '../einsatz/rechte
 
 /**
  * Rechte der mitgelieferten Einsatzrollen für Testdaten (LLH-2282), Spiegel von `mitgeliefert` in
- * `src/einsatz/recht.rs`. Die Oberfläche fragt `meine_rechte`, nie `meine_rolle`: ein Fixture mit
+ * `crates/lifeline-einsatz/src/einsatz/recht.rs`. Die Oberfläche fragt `meine_rechte`, nie `meine_rolle`: ein Fixture mit
  * Rolle braucht deshalb die passenden Rechte. Vervollständigt wie vom Server (schreiben bringt
  * erfassen mit); jede mitgelieferte Rolle liest alle Module (LLH-2526).
  */
@@ -84,7 +84,8 @@ export function rechteKatalog(): PermissionCatalog {
       { key: 'module', permissions: module },
       { key: 'incident_admin', permissions: einsatz(EINSATZ_RECHTE.slice(0, 6)) },
       { key: 'closing_privacy', permissions: einsatz(EINSATZ_RECHTE.slice(6, 10)) },
-      { key: 'leadership', permissions: einsatz(EINSATZ_RECHTE.slice(10)) },
+      { key: 'leadership', permissions: einsatz(EINSATZ_RECHTE.slice(10, 12)) },
+      { key: 'exercise', permissions: einsatz(EINSATZ_RECHTE.slice(12)) },
     ],
   };
 }

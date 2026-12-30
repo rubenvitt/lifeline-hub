@@ -9,6 +9,7 @@ import { waehleMenueEintrag } from '../../test/menue';
 import EinwurfZugaenge, {
   adresseBrauchtHttps,
   einwurfZustand,
+  istAlarmzugang,
   transportHinweis,
 } from './EinwurfZugaenge';
 import { einwurfAdresse } from '../../api/einwurfZugaenge';
@@ -30,6 +31,8 @@ const zugang = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   name: `BOSWatch ${id}`,
   scope: 'alarmmeldungen:write',
+  profil: 'normalform',
+  freigabe: null,
   gueltig_bis: null,
   is_abgelaufen: false,
   angelegt_at: '2026-11-12 09:00:00',
@@ -456,6 +459,186 @@ describe('Einwurf-Zugänge (LLH-1654)', () => {
   });
 });
 
+/** Profil, Freigabe und Probealarm am Zugang für Alarmmeldungen (LLH-1192, ADR-0198). */
+describe('Einwurf-Zugänge · Alarmübernahme (LLH-1192)', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+
+  function stelleAenderungBereit(start: Record<string, unknown> = {}) {
+    const aufrufe = stelleBereit({ zugaenge: [zugang('a', start)] });
+    let stand: Record<string, unknown> = zugang('a', start);
+    server.use(
+      http.patch('/api/admin/intake-credentials/a', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        aufrufe.push({ pfad: 'aendern', body });
+        stand = {
+          ...stand,
+          ...(body.profil ? { profil: body.profil } : {}),
+          ...('freigabe' in body
+            ? {
+                freigabe: body.freigabe
+                  ? { ...(body.freigabe as object), vermerkt_at: '2026-12-24 10:00:00' }
+                  : null,
+              }
+            : {}),
+        };
+        return HttpResponse.json(stand);
+      }),
+      http.get('/api/admin/intake-credentials', () =>
+        HttpResponse.json({ zugaenge: [stand], gesperrt_grund: null, transport: 'tls' }),
+      ),
+      http.post('/api/admin/intake-credentials/a/test-alarm', () => {
+        aufrufe.push({ pfad: 'probealarm', body: null });
+        return HttpResponse.json({ id: 7 }, { status: 201 });
+      }),
+    );
+    return aufrufe;
+  }
+
+  const zeileA = () =>
+    screen.getByText('BOSWatch a').closest<HTMLElement>('[data-lfh="einwurf-eintrag"]')!;
+
+  it('zeigt Profil, fehlende Freigabe als Status und die Deutung der letzten Meldung', async () => {
+    stelleBereit({
+      zugaenge: [
+        zugang('a', {
+          profil: 'boswatch',
+          letzte_deutung: 'ohne_freigabe',
+          letzte_meldung_at: '2026-12-24 09:30:00',
+        }),
+        zugang('b', {
+          profil: 'fe2',
+          freigabe: {
+            stelle: 'Leitstelle Musterkreis',
+            am: '2026-12-20',
+            vermerkt_at: '2026-12-20 08:00:00',
+          },
+          letzte_deutung: 'vorschlag',
+        }),
+        zugang('c', { scope: 'positionen:write' }),
+      ],
+    });
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    const alarm = (name: string) =>
+      screen
+        .getByText(name)
+        .closest<HTMLElement>('[data-lfh="einwurf-eintrag"]')!
+        .querySelector<HTMLElement>('[data-lfh="einwurf-alarm"]');
+    expect(alarm('BOSWatch a')!.textContent).toMatch(
+      /BOSWatch.*ohne Freigabe.*letzte Meldung .*: nur abgelegt, ohne Freigabe/,
+    );
+    expect(alarm('BOSWatch b')!.textContent).toMatch(
+      /FE2.*Freigabe Leitstelle Musterkreis · 20\.12\.2026.*Vorschlag/,
+    );
+    // Ein Zugang für Positionen kennt keine Alarmübernahme.
+    expect(alarm('BOSWatch c')).toBeNull();
+  });
+
+  it('ändert das Profil über den Dialog', async () => {
+    const aufrufe = stelleAenderungBereit();
+    const user = userEvent.setup();
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    await waehleMenueEintrag(menueKnopf('BOSWatch a'), /Profil ändern/);
+    const dialog = await screen.findByRole('dialog', { name: 'Profil von BOSWatch a' });
+    expect(within(dialog).getByRole('radio', { name: 'Normalform' })).toBeChecked();
+    await user.click(within(dialog).getByRole('radio', { name: 'Fireboard' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Profil übernehmen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ pfad: 'aendern', body: { profil: 'fireboard' } }]),
+    );
+    await waitFor(() => expect(zeileA().textContent).toMatch(/Fireboard/));
+  });
+
+  it('vermerkt die Freigabe mit Stelle und Datum und entfernt sie nach Rückfrage', async () => {
+    const aufrufe = stelleAenderungBereit();
+    const user = userEvent.setup();
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    expect(zeileA().textContent).toMatch(/ohne Freigabe/);
+    await waehleMenueEintrag(menueKnopf('BOSWatch a'), /Freigabe vermerken/);
+    const dialog = await screen.findByRole('dialog', { name: 'Freigabe für BOSWatch a' });
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe vermerken' }));
+    // Ohne Stelle geht nichts hinaus.
+    expect(
+      await within(dialog).findByText(/Stelle/, { selector: '.ant-form-item-explain-error' }),
+    ).toBeInTheDocument();
+    expect(aufrufe).toEqual([]);
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Stelle' }),
+      'Leitstelle Musterkreis',
+    );
+    const datum = within(dialog).getByRole('textbox', { name: 'Freigegeben am' });
+    await user.clear(datum);
+    await user.type(datum, '20.12.2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe vermerken' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([
+        {
+          pfad: 'aendern',
+          body: { freigabe: { stelle: 'Leitstelle Musterkreis', am: '2026-12-20' } },
+        },
+      ]),
+    );
+    await waitFor(() =>
+      expect(zeileA().textContent).toMatch(/Freigabe Leitstelle Musterkreis · 20\.12\.2026/),
+    );
+
+    await waehleMenueEintrag(menueKnopf('BOSWatch a'), /Freigabe entfernen/);
+    const rueckfrage = await screen.findByRole('dialog', {
+      name: 'Freigabe von BOSWatch a entfernen?',
+    });
+    await user.click(within(rueckfrage).getByRole('button', { name: 'Freigabe entfernen' }));
+    await waitFor(() =>
+      expect(aufrufe[aufrufe.length - 1]).toEqual({ pfad: 'aendern', body: { freigabe: null } }),
+    );
+    await waitFor(() => expect(zeileA().textContent).toMatch(/ohne Freigabe/));
+  });
+
+  it('lehnt ein Freigabedatum in der Zukunft im Dialog ab', async () => {
+    const aufrufe = stelleAenderungBereit();
+    const user = userEvent.setup();
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    await waehleMenueEintrag(menueKnopf('BOSWatch a'), /Freigabe vermerken/);
+    const dialog = await screen.findByRole('dialog', { name: 'Freigabe für BOSWatch a' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Stelle' }), 'Leitstelle');
+    const datum = within(dialog).getByRole('textbox', { name: 'Freigegeben am' });
+    await user.clear(datum);
+    await user.type(datum, '01.01.2999');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe vermerken' }));
+    expect(
+      await within(dialog).findByText(/Zukunft/, { selector: '.ant-form-item-explain-error' }),
+    ).toBeInTheDocument();
+    expect(aufrufe).toEqual([]);
+  });
+
+  it('löst den Probealarm ohne Rückfrage aus', async () => {
+    const aufrufe = stelleAenderungBereit();
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    await waehleMenueEintrag(menueKnopf('BOSWatch a'), /Probealarm auslösen/);
+    await waitFor(() => expect(aufrufe).toEqual([{ pfad: 'probealarm', body: null }]));
+    expect(await screen.findByText(/Probealarm von BOSWatch a auf „Einsätze“/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Positionen', { scope: 'positionen:write' }],
+    ['abgelaufen', { is_abgelaufen: true }],
+  ])('bietet am Zugang (%s) weder Profil, Freigabe noch Probealarm an', async (_art, extra) => {
+    stelleBereit({ zugaenge: [zugang('a', extra)] });
+    const user = userEvent.setup();
+    renderMitProviders(<EinwurfZugaenge />);
+    await screen.findByText('BOSWatch a');
+    await user.click(menueKnopf('BOSWatch a'));
+    const menue = await screen.findByRole('menu');
+    expect(within(menue).getByText(/Widerrufen/)).toBeInTheDocument();
+    expect(within(menue).queryByText(/Probealarm|Profil|Freigabe/)).toBeNull();
+  });
+});
+
 describe('Einwurf-Zugänge · Wortlaut und Adresse', () => {
   it('Zustand: widerrufen vor abgelaufen vor aktiv', () => {
     expect(einwurfZustand({ widerrufen_at: null, is_abgelaufen: false })).toEqual({
@@ -495,5 +678,13 @@ describe('Einwurf-Zugänge · Wortlaut und Adresse', () => {
     expect(einwurfAdresse('https://hub.example', SCHLUESSEL, 'positionen:write')).toBe(
       `https://hub.example/api/v1/intake/${SCHLUESSEL}/position`,
     );
+  });
+
+  it('Profil, Freigabe und Probealarm nur am lebenden Zugang für Alarmmeldungen', () => {
+    const z = { scope: 'alarmmeldungen:write' as const, widerrufen_at: null, is_abgelaufen: false };
+    expect(istAlarmzugang(z)).toBe(true);
+    expect(istAlarmzugang({ ...z, scope: 'positionen:write' })).toBe(false);
+    expect(istAlarmzugang({ ...z, is_abgelaufen: true })).toBe(false);
+    expect(istAlarmzugang({ ...z, widerrufen_at: '2026-12-24 10:00:00' })).toBe(false);
   });
 });

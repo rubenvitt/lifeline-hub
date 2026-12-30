@@ -5,7 +5,7 @@ import { Alert, App, Breadcrumb, Button, Input, Modal, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
 import { listeEinheiten, uebernehmeAusNachforderung } from '../api/einheiten';
 import { listeEinheitTypen } from '../api/einheitTypen';
@@ -345,10 +345,9 @@ export default function NachforderungenPage() {
     // Jeder Abruf des Details schreibt „Detail geöffnet“ ins Zugriffsprotokoll, und das Detail ist
     // nicht live (`queryKeys`, Ereignis `person`): genau ein Abruf beim Öffnen der Erfassung, auch
     // wenn die Personenseite einen (womöglich älteren) Stand hält, damit UHS und Priorität stimmen.
-    // Kein Nachladen bei Fokus und kein Retry (`personDetailQueryOptions`); eine neue Verbindung
-    // holt nur einen gescheiterten Abruf nach.
+    // Kein Nachladen bei Fokus oder neuer Verbindung und kein Retry (`personDetailQueryOptions`);
+    // einen gescheiterten Abruf holt „Erneut laden“ nach.
     staleTime: 0,
-    refetchOnReconnect: (q) => q.state.status === 'error',
   });
   const personNeuLaden = personQuery.refetch;
   // Gemerkt (die Karten sind `memo`): ohne Freigabe Personen keine Verweise, nur die Nummer.
@@ -985,7 +984,7 @@ export default function NachforderungenPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -1206,7 +1205,7 @@ export default function NachforderungenPage() {
         </Paneel>
       )}
 
-      {(nfQuery.isError || angehaltenOhneStand(nfQuery)) && (
+      {isNichtGeladen(nfQuery) && (
         <Alert
           type="error"
           showIcon

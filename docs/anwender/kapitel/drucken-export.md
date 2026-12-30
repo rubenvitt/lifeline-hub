@@ -2,7 +2,7 @@
 titel: Drucken und Export
 gruppen: [alle, fuehrung]
 reihenfolge: 170
-quellen: [frontend/src/components/druck/DruckKnopf.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/druck/useDrucken.ts, frontend/src/components/druck/Druckkopf.tsx, frontend/src/druck/druck.css, frontend/src/druck/ListenDruckSeite.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/pages/EtbDruckPage.tsx, frontend/src/etb/EtbDruckTabelle.tsx, frontend/src/etb/etbDruckTabelle.css, frontend/src/etb/druckAuswahl.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/PersonenDruckPage.tsx, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/TierePage.tsx, frontend/src/pages/SchaedenPage.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/abloesung/schichtplan/ausgabe/useSchichtplanAusgabe.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/betreuung/registrierung/RegistrierungPaneel.tsx, frontend/src/pages/FunkplanPage.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/useCsvExport.ts, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/dokumentAnlagen.css, frontend/src/pages/lagekarte/lageplanDruck.css, frontend/src/fernmeldewesen/skizze/skizzeDruck.css, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/pages/PassListeDruckPage.tsx, frontend/src/personen/passListe.ts, frontend/src/components/druck/DruckVorschau.tsx, frontend/src/components/druck/SchreibweisePfeil.tsx, frontend/src/anzeige/SchreibweiseWahl.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/personen/PassListeDialog.tsx, src/person/pass.rs]
+quellen: [frontend/src/components/druck/DruckKnopf.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/druck/useDrucken.ts, frontend/src/components/druck/Druckkopf.tsx, frontend/src/druck/druck.css, frontend/src/druck/ListenDruckSeite.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/pages/EtbDruckPage.tsx, frontend/src/etb/EtbDruckTabelle.tsx, frontend/src/etb/etbDruckTabelle.css, frontend/src/etb/druckAuswahl.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/PersonenDruckPage.tsx, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/TierePage.tsx, frontend/src/pages/SchaedenPage.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/abloesung/schichtplan/ausgabe/useSchichtplanAusgabe.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/betreuung/registrierung/RegistrierungPaneel.tsx, frontend/src/pages/FunkplanPage.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/useCsvExport.ts, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/dokumentAnlagen.css, frontend/src/pages/lagekarte/lageplanDruck.css, frontend/src/fernmeldewesen/skizze/skizzeDruck.css, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/pages/PassListeDruckPage.tsx, frontend/src/personen/passListe.ts, frontend/src/components/druck/DruckVorschau.tsx, frontend/src/components/druck/SchreibweisePfeil.tsx, frontend/src/anzeige/SchreibweiseWahl.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/personen/PassListeDialog.tsx, crates/lifeline-einsatz/src/person/pass.rs]
 ---
 
 ## Überblick
@@ -77,7 +77,7 @@ Zeitachse zurück.
 ### Eine Liste drucken
 
 1. In „Betroffene“, „Tiere“ oder „Schäden“ bei Bedarf die Liste filtern.
-2. Im Kopf der Seite „Druckansicht“ wählen; auf schmalen Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter „Weitere“. Die Druckansicht übernimmt bei den Betroffenen den Statusfilter und „Nur Lücken
+2. Im Kopf der Seite „Druckansicht“ wählen; auf schmalen Bildschirmen und mit der Hand „Finger“ oder „Handschuh“ steht der Punkt unter „Weitere“. Die Druckansicht übernimmt bei den Betroffenen den Statusfilter und „Nur Lücken
    zeigen“, bei den Tieren die Sicht und die Spezies aus dem Spaltenfilter, bei den Schäden die
    Sicht; weitere Spaltenfilter und die Suche druckt sie nicht mit.
 
@@ -101,7 +101,7 @@ Aufbau des Blatts beschreibt [Aufträge und Befehle](auftraege-befehle.md).
 ### Eine Liste als CSV exportieren
 
 1. In „Betroffene“ oder „Tiere“ im Kopf der Seite „CSV exportieren“ wählen; auf schmalen
-   Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ unter „Weitere“.
+   Bildschirmen und mit der Hand „Finger“ oder „Handschuh“ unter „Weitere“.
 2. Die Datei wird heruntergeladen.
 
 Auch jeder CSV-Export der Betroffenen steht im Zugriffsprotokoll der Betroffenen. Ohne Verbindung scheitert der
@@ -111,8 +111,8 @@ Export sofort und meldet das an der Seite.
 
 Für die Einsatzverwaltung:
 
-1. In „Betroffene“ im Kopf der Seite „PASS-Liste“ wählen; auf schmalen Bildschirmen und in der
-   Bediendichte „Komfortabel“ oder „Handschuh“ unter „Weitere“. Der Dialog nennt die
+1. In „Betroffene“ im Kopf der Seite „PASS-Liste“ wählen; auf schmalen Bildschirmen und mit der
+   Hand „Finger“ oder „Handschuh“ unter „Weitere“. Der Dialog nennt die
    Zweckbindung.
 2. „Als CSV exportieren“ lädt die Datei herunter; „Druckansicht“ öffnet die Druckseite.
    „Abbrechen“ ruft nichts ab.
@@ -121,7 +121,7 @@ Für die Einsatzverwaltung:
 ### Ein Dokument oder einen Plan drucken
 
 1. Den Einsatzbefehl, Lagebericht oder den Plan öffnen.
-2. Im Kopf der Seite „Drucken / als PDF“ wählen; auf schmalen Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter „Weitere“.
+2. Im Kopf der Seite „Drucken / als PDF“ wählen; auf schmalen Bildschirmen und mit der Hand „Finger“ oder „Handschuh“ steht der Punkt unter „Weitere“.
    Das gilt auch für die Seite „Kräfte“, Funkplan, Kommunikationsplan und Organigramm.
 3. Im Druckdialog des Browsers drucken oder als PDF speichern.
 
@@ -132,8 +132,8 @@ Drucken alle Zweige auf.
 
 1. In der „Lagekarte“ den Ausschnitt so einstellen, wie er auf dem Blatt stehen soll (siehe
    [Lagekarte, Zeichnen und Messen](lagekarte.md)).
-2. Im Kopf der Seite „Drucken / als PDF“ wählen; auf schmalen Bildschirmen und in der
-   Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter „Weitere“. Gedruckt wird ein
+2. Im Kopf der Seite „Drucken / als PDF“ wählen; auf schmalen Bildschirmen und mit der
+   Hand „Finger“ oder „Handschuh“ steht der Punkt unter „Weitere“. Gedruckt wird ein
    Blatt A4 quer mit dem Ausschnitt als Bild.
 
    ![Druckblatt „Lageplan“ mit Druckkopf (Organisation, Einsatz, Stand, Ansicht, Kartengrundlage, gedruckt von und am), dem Kartenausschnitt, Maßstabsleiste, „Maßstab ca. 1 : …“, Nordpfeil und der Legende mit Ebenen und Zonen](../bilder/drucken-export/lageplan-druckblatt.png)
@@ -158,11 +158,14 @@ Name und Logo stehen ab dem nächsten Druck im Druckkopf ([Stammdaten](stammdate
 Der Druckkopf trägt Name und Logo der Organisation, die Dokumentart (etwa „Einsatztagebuch“,
 „Betroffenenliste“ oder „Auftrag“ mit der Kennung), den Einsatz mit Nummer und je nach Druckstück Auswahl, Umfang und Stand,
 dazu „Gedruckt von“ und „Gedruckt am“. Die Fußzeile „Seite … von …“ druckt nur ein
-Chromium-Browser (Chrome, Edge).
+Chromium-Browser (Chrome, Edge). In Firefox und Safari steht die Seitenzahl in der eigenen
+Fußzeile des Browsers: im Druckdialog „Kopf- und Fußzeilen drucken“ einschalten. Der Browser
+setzt dann auch Titel, Adresse und Datum mit auf das Blatt.
 
 Gehört das Druckstück zu einer Übung, steht neben dem Einsatz ein umrandetes „ÜBUNG“, auch
 schwarz-weiß lesbar. Chrome und Edge drucken „ÜBUNG“ zusätzlich oben auf jede Seite, auch auf
-Blätter im Querformat. Firefox und Safari zeigen es im Druckkopf der ersten Seite. Ein Anlageblatt
+Blätter im Querformat. Firefox und Safari drucken dafür am linken Rand jeder Seite einen schmalen
+Streifen mit „ÜBUNG“; der Lageplan trägt es dort nur im Druckkopf. Ein Anlageblatt
 (Bild an Lagebericht oder Befehl) trägt „ÜBUNG“ in seinem Titel, in jedem Browser. Schichtplan,
 Lageplan und eine geplante Übung tragen die Marke ebenso.
 

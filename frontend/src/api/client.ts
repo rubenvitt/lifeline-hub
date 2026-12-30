@@ -39,7 +39,7 @@ export const OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz';
 /** Kopf, mit dem jede schreibende Anfrage den Benutzer nennt, den dieser Tab anzeigt (LFH-387).
  *  Das Session-Cookie gilt originweit; meldet sich in einem anderen Tab jemand anderes an,
  *  lehnt der Server Schreibanfragen dieses Tabs mit 412 ab, statt sie still unter der fremden
- *  Sitzung auszuführen (`CurrentUser`-Extractor, `src/auth/session.rs`). */
+ *  Sitzung auszuführen (`CurrentUser`-Extractor, `crates/lifeline-einsatz/src/auth/session.rs`). */
 export const ERWARTETER_BENUTZER_HEADER = 'X-Erwarteter-Benutzer-Id';
 
 /** Der Benutzer, den dieser Tab anzeigt. Gesetzt vom `AuthProvider`, und zwar synchron an
@@ -146,7 +146,7 @@ export class ApiError extends Error {
 }
 
 /** `grund` des 404 der Zeilen-Route: die Person steht in keiner Liste dieser Sitzung
- *  (`src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
+ *  (`crates/lifeline-kern/src/error.rs`, `GRUND_NICHT_IN_LISTE`, LLH-1682). */
 export const GRUND_NICHT_IN_LISTE = 'nicht_in_liste';
 
 /** Jede Art des Wire-Enums `ZeilenArt`; der `Record` macht eine neue Art hier zur Pflicht. */
@@ -187,26 +187,34 @@ export class NetzFehler extends TypeError {
   }
 }
 
-export const AUSGANG_UNBEKANNT_TEXT =
-  'Keine Antwort — ob die Aktion angekommen ist, ist unklar. Erst die Liste prüfen, dann erneut versuchen';
+export const AUSGANG_UNBEKANNT_TEXT = 'Keine Antwort — ob die Aktion angekommen ist, ist unklar';
+
+/** Text für {@link AusgangUnbekannt} einer Anfrage mit `client_id` (LLH-2696): der Server legt
+ *  bei einer Wiederholung mit derselben Kennung nichts doppelt an. */
+export const AUSGANG_WIEDERHOLBAR_TEXT = 'Keine Antwort — erneut senden legt nichts doppelt an';
 
 /**
- * Die Anfrage ist vollständig beim Server angekommen, die Antwort aber ausgeblieben (Zeitlimit
- * oder Leitungsabbruch NACH dem letzten Byte, LFH-654). Ob der Server gespeichert hat, weiß der
- * Client nicht — „NICHT abgeschickt“ wäre hier falsch. Als Unterklasse bleibt sie für jede
- * Offline-Erkennung ein {@link NetzFehler}.
+ * Die Anfrage hat das Gerät verlassen, die Antwort ist aber ausgeblieben: Leitungsabbruch oder
+ * Zeitlimit, während das Gerät Netz hatte (LLH-2696), bzw. nach dem letzten Byte eines Uploads
+ * (LFH-654). Ob der Server gespeichert hat, weiß der Client nicht — „NICHT abgeschickt“ wäre hier
+ * falsch. Als Unterklasse bleibt sie für jede Offline-Erkennung ein {@link NetzFehler}.
+ *
+ * `wiederholbar`: die Anfrage trug eine `client_id`; eine Wiederholung mit derselben Kennung
+ * liefert das erste Ergebnis, statt doppelt anzulegen. Der Text fordert dann nicht zum Prüfen auf.
  */
 export class AusgangUnbekannt extends NetzFehler {
-  constructor() {
+  readonly wiederholbar: boolean;
+  constructor({ wiederholbar = false }: { wiederholbar?: boolean } = {}) {
     super();
     this.name = 'AusgangUnbekannt';
-    this.message = AUSGANG_UNBEKANNT_TEXT;
+    this.wiederholbar = wiederholbar;
+    this.message = wiederholbar ? AUSGANG_WIEDERHOLBAR_TEXT : AUSGANG_UNBEKANNT_TEXT;
   }
 }
 
 /** Bedienbarer Fehlertext für schreibende Aktionen; fachliche API-Meldungen bleiben erhalten. */
 export function fehlerText(e: unknown, standard = 'Aktion fehlgeschlagen'): string {
-  if (e instanceof AusgangUnbekannt) return AUSGANG_UNBEKANNT_TEXT;
+  if (e instanceof AusgangUnbekannt) return e.message;
   if (e instanceof NetzFehler) return NETZFEHLER_TEXT;
   if (e instanceof ApiError) return e.message;
   return standard;
@@ -235,7 +243,7 @@ export function istKonflikt(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409;
 }
 
-/** `grund` der Einsatz-Lesesperre (403, `src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
+/** `grund` der Einsatz-Lesesperre (403, `crates/lifeline-kern/src/error.rs`, `LeseSperre`, LLH-1819): weder Mitglied
  *  noch höhere Berechtigung. Ein 403 ohne `grund` gilt im Client wie dieser. */
 export const GRUND_KEIN_MITGLIED = 'kein_mitglied';
 /** `grund` der Einsatz-Lesesperre: Mitglied ohne Einsatzleitung nach der Nachlauffrist. */
@@ -243,12 +251,12 @@ export const GRUND_NACHLAUF_ABGELAUFEN = 'nachlauf_abgelaufen';
 /** `grund` der Einsatz-Lesesperre: Löschvermerk oder abgelaufene Aufbewahrungsfrist. */
 export const GRUND_NICHT_MEHR_LESBAR = 'nicht_mehr_lesbar';
 
-/** `grund` des Sperrkonflikts (409, `src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
+/** `grund` des Sperrkonflikts (409, `crates/lifeline-kern/src/error.rs`, `GRUND_VERALTET`, LLH-1920). */
 export const GRUND_VERALTET = 'veraltet';
 
 /**
  * `grund` des 409 beim Deaktivieren eines Kontos, das als letzte aktive Person laufender Einsätze
- * den Zugriff verwalten darf (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
+ * den Zugriff verwalten darf (`crates/lifeline-kern/src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
  * nach dem Recht `incident:members`, der Wire-Name bleibt).
  */
 export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
@@ -282,7 +290,7 @@ function betroffeneEinsaetze(roh: unknown): BetroffenerEinsatz[] {
 
 /**
  * `grund` des 409 beim Löschen einer eigenen Einsatzrolle, die in laufenden Einsätzen vergeben ist
- * (`src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
+ * (`crates/lifeline-kern/src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
  */
 export const GRUND_ROLLE_VERGEBEN = 'rolle_vergeben';
 
@@ -365,16 +373,41 @@ async function fehlerWerfen(res: Response, lese403: boolean, ohneSitzung = false
 
 /** Fetch wirft bei einem Leitungsfehler `TypeError`, bei Abbruch je nach Browser
  *  `AbortError` und für `AbortSignal.timeout` in aktuellen Engines `TimeoutError`. */
-function netzFehlerWerfen(e: unknown): never {
+function istLeitungsfehler(e: unknown): boolean {
   // DOMException stammt in jsdom und in eingebetteten Browser-Kontexten nicht zwingend
   // aus demselben Realm wie `Error`; der standardisierte `name` ist hier verlässlicher
   // als ein `instanceof DOMException`-/`Error`-Test.
   const name =
     typeof e === 'object' && e !== null && 'name' in e ? (e as { name?: unknown }).name : undefined;
-  if (e instanceof TypeError || name === 'AbortError' || name === 'TimeoutError') {
-    throw new NetzFehler();
-  }
+  return e instanceof TypeError || name === 'AbortError' || name === 'TimeoutError';
+}
+
+function netzFehlerWerfen(e: unknown): never {
+  if (istLeitungsfehler(e)) throw new NetzFehler();
   throw e;
+}
+
+/** War das Gerät beim Absenden ohne Netz? Nur dann steht fest, dass eine Anfrage nicht hinausging
+ *  (LLH-2696). `onLine === true` beweist umgekehrt nichts (`offline/verbindung.ts`). */
+function geraetOhneNetz(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/**
+ * Leitungsfehler einer schreibenden Anfrage (LLH-2696). Der Browser trennt nicht, ob die Anfrage
+ * nie hinausging oder nur die Antwort verloren ging. „NICHT abgeschickt“ ({@link NetzFehler}) also
+ * nur, wenn das Gerät beim Absenden ohne Netz war; sonst {@link AusgangUnbekannt}.
+ */
+function schreibNetzFehlerWerfen(e: unknown, ohneNetz: boolean, wiederholbar: boolean): never {
+  if (!istLeitungsfehler(e)) throw e;
+  throw ohneNetz ? new NetzFehler() : new AusgangUnbekannt({ wiederholbar });
+}
+
+/** Trägt der Rumpf eine `client_id`? Der Server liefert bei derselben Kennung das erste Ergebnis. */
+function mitClientId(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const id = (body as { client_id?: unknown }).client_id;
+  return typeof id === 'string' && id !== '';
 }
 
 /** Wirft die 401 einer Leseanfrage, die an der Sitzungssperre nicht weiterkam. */
@@ -470,7 +503,7 @@ export async function apiDateiMitName(
 
 /**
  * So lange darf ein Download ohne neue Portion bleiben (LLH-2342). Gleich der Leerlauf-Frist des
- * Servers (`LEERLAUF_FRIST` in `src/transfer.rs`): solange der Server liefert, bricht der Client
+ * Servers (`LEERLAUF_FRIST` in `crates/lifeline-fachmodule/src/transfer.rs`): solange der Server liefert, bricht der Client
  * nicht ab; über eine schwache Funkstrecke dauern 25 MiB gut 17 min.
  */
 export const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
@@ -587,6 +620,7 @@ export async function apiUpload<T>(
   formData: FormData,
   optionen: UploadOptionen = {},
 ): Promise<T> {
+  const ohneNetz = geraetOhneNetz();
   try {
     const res = await fetch(pfad, {
       method: optionen.methode ?? 'POST',
@@ -599,7 +633,7 @@ export async function apiUpload<T>(
     if (!res.ok) return fehlerWerfen(res, false);
     return (await res.json()) as T;
   } catch (e) {
-    netzFehlerWerfen(e);
+    schreibNetzFehlerWerfen(e, ohneNetz, false);
   }
 }
 
@@ -627,7 +661,7 @@ export interface UploadMitFortschrittOptionen extends UploadOptionen {
 
 /**
  * So lange darf ein Upload beim Senden ohne neues Byte bleiben (LLH-2221). Gleich dem
- * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `src/transfer.rs`): der Client ist nie
+ * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `crates/lifeline-fachmodule/src/transfer.rs`): der Client ist nie
  * strenger als der Server, über den Mindestdurchsatz entscheidet allein der Server (408).
  */
 export const UPLOAD_STALL_TIMEOUT_MS = 60_000;
@@ -728,6 +762,7 @@ export async function apiSend<T>(
   body?: unknown,
   optionen: ApiSendOptionen = {},
 ): Promise<T> {
+  const ohneNetz = geraetOhneNetz();
   try {
     const headers: Record<string, string> = methode === 'GET' ? {} : schreibKoepfe();
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -758,6 +793,8 @@ export async function apiSend<T>(
     if (res.status === 202) dispatchAntragIfAngenommen(pfad, daten);
     return daten as T;
   } catch (e) {
-    netzFehlerWerfen(e);
+    // Ein verlorener Abruf richtet nichts an; nur Schreibwege unterscheiden (LLH-2696).
+    if (methode === 'GET') netzFehlerWerfen(e);
+    schreibNetzFehlerWerfen(e, ohneNetz, mitClientId(body));
   }
 }

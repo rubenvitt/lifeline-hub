@@ -197,6 +197,7 @@ const FAHRZEUG_F1 = {
   id: 30,
   einsatz_id: 1,
   ortung_gekoppelt: false,
+  ausser_dienst: false,
   fahrzeug_id: null,
   einheit_id: 20,
   ist_adhoc: false,

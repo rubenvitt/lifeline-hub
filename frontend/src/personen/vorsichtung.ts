@@ -1,10 +1,10 @@
 /**
  * Geführte Vorsichtung der Helfer-App (LLH-2449): Text zu Verfahren und Grund einer Sichtung.
  *
- * Die Verfahren stehen genau einmal in `src/helfer/vorsichtung.json`; der Server prüft die Sendung
+ * Die Verfahren stehen genau einmal in `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; der Server prüft die Sendung
  * gegen dieselbe Datei, die Helfer-Apps erzeugen ihren Code daraus (`scripts/vorsichtung-nativ.mjs`).
  */
-import datei from '../../../src/helfer/vorsichtung.json';
+import datei from '../../../crates/lifeline-einsatz/src/helfer/vorsichtung.json';
 
 const GRUND_SONST = 'sonst';
 

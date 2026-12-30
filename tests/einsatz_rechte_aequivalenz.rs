@@ -28,8 +28,8 @@ fn eingefrorene_tabelle_der_alten_antworten() {
         }
     }
     assert_eq!(geprueft, ERWARTET.len());
-    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 4 record + 12 Einsatzrechte.
-    assert_eq!(ERWARTET.len(), 4 * 48);
+    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 4 record + 13 Einsatzrechte.
+    assert_eq!(ERWARTET.len(), 4 * 49);
 }
 
 /// Vor LLH-2526 las jede Rolle jedes Modul, ohne dass es ein Recht war; jede mitgelieferte Rolle
@@ -94,6 +94,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("einsatzleitung", "incident:privacy", true),
     ("einsatzleitung", "incident:leadership", true),
     ("einsatzleitung", "incident:command", true),
+    ("einsatzleitung", "incident:exercise", true),
     ("fuehrungspersonal", "module:ueberblick:write", true),
     ("fuehrungspersonal", "module:etb:record", true),
     ("fuehrungspersonal", "module:etb:write", true),
@@ -146,6 +147,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("fuehrungspersonal", "incident:privacy", false),
     ("fuehrungspersonal", "incident:leadership", true),
     ("fuehrungspersonal", "incident:command", false),
+    ("fuehrungspersonal", "incident:exercise", false),
     ("mitarbeit", "module:ueberblick:write", false),
     ("mitarbeit", "module:etb:record", true),
     ("mitarbeit", "module:etb:write", false),
@@ -195,6 +197,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("mitarbeit", "incident:privacy", false),
     ("mitarbeit", "incident:leadership", false),
     ("mitarbeit", "incident:command", false),
+    ("mitarbeit", "incident:exercise", false),
     ("beobachter", "module:ueberblick:write", false),
     ("beobachter", "module:etb:record", false),
     ("beobachter", "module:etb:write", false),
@@ -243,4 +246,5 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("beobachter", "incident:privacy", false),
     ("beobachter", "incident:leadership", false),
     ("beobachter", "incident:command", false),
+    ("beobachter", "incident:exercise", false),
 ];

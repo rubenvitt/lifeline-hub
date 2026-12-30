@@ -8,7 +8,7 @@ import type { KarteMarker, NichtVerortet } from './marker';
 
 /**
  * Was die Karte von einem Tier liest (LLH-1123): die Tiermarker der Karte (`TierMarker`, LLH-2492) und der
- * gesicherte Stand (`TierKarte` in `src/tier/mod.rs`) tragen beide diese Felder, ohne Fundort-Text,
+ * gesicherte Stand (`TierKarte` in `crates/lifeline-einsatz/src/tier/mod.rs`) tragen beide diese Felder, ohne Fundort-Text,
  * Halter und Notiz.
  */
 export type TierKartenEintrag = Pick<

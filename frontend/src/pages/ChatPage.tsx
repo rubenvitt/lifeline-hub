@@ -2,7 +2,7 @@ import { Alert, App, Breadcrumb, Button, Col, Row, Spin } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { angehaltenOhneStand, ohneStand } from '../api/abrufZustand';
+import { isNichtGeladen, ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   CHAT_SEITENGROESSE,
@@ -476,7 +476,7 @@ export default function ChatPage() {
       </div>
     );
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
@@ -490,8 +490,7 @@ export default function ChatPage() {
   // Kanalliste gibt es keinen Kanal und also keinen Nachrichtenabruf; auch dann ist der Strom
   // nicht geladen, nicht leer.
   const kanaeleNichtGeladen = ohneStand(kanaeleQuery);
-  const nachrichtenNichtGeladen =
-    kanaeleNichtGeladen || nachrichtenQuery.isError || angehaltenOhneStand(nachrichtenQuery);
+  const nachrichtenNichtGeladen = kanaeleNichtGeladen || isNichtGeladen(nachrichtenQuery);
 
   // Wählbare/auflösbare Bezug-Objekte je Typ aus den (lazy geladenen) Listen.
   const bezugOptionen: BezugOptionen = {

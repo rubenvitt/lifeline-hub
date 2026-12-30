@@ -98,7 +98,8 @@ export default function LiveStatusBanner({
     // Der Zustand ohne Folgensatz (LFH-1078): die Farbe des Banners trägt die Störung.
     hinweise.push('Live-Verbindung unterbrochen');
   } else if (status === 'connecting') {
-    hinweise.push('Live-Verbindung wird wiederhergestellt …');
+    // Er kann auch noch nie gestanden haben (`liveVerbindung.ts`): „wird wiederhergestellt“ wäre falsch.
+    hinweise.push('Live-Verbindung wird aufgebaut …');
   }
   if (aktualisierungVerfuegbar) hinweise.push('Neue Version verfügbar.');
   if (aktualisierungFehlgeschlagen) {

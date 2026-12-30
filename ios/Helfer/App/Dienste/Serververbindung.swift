@@ -53,9 +53,9 @@ final class OhneWeiterleitung: NSObject, URLSessionTaskDelegate, Sendable {
 /// Adresse der Heimat an.
 @MainActor
 final class Serververbindung {
-    /// `SESSION_COOKIE` in src/auth/session.rs.
+    /// `SESSION_COOKIE` in crates/lifeline-einsatz/src/auth/session.rs.
     nonisolated static let cookieName = "lifeline_sid"
-    /// `SESSION_COOKIE_TLS` in src/auth/session.rs: der Name unter TLS (LLH-2397).
+    /// `SESSION_COOKIE_TLS` in crates/lifeline-einsatz/src/auth/session.rs: der Name unter TLS (LLH-2397).
     nonisolated static let cookieNameTLS = "__Host-lifeline_sid"
     /// Die einzigen Routen, an die der Geräteschlüssel geht (src/app.rs, ADR-0153).
     static let geraetePfad = "api/helper-devices/"

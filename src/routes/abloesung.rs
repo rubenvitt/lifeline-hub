@@ -11,6 +11,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
 
+pub(crate) use crate::abloesung::live::{publish_kopplung, sse};
 use crate::abloesung::repo::{
     self, AenderungEingabe, BeginnEingabe, EinsatzVorgabeInput, PlanUebernahme, UebernahmeQuelle,
     VollzugEingabe, VollzugWirkung,
@@ -25,18 +26,9 @@ use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{Abloesung, Bereitstellungsraeume, Einheiten, Personal};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
-use crate::live::LiveEvent;
 use crate::routes::support;
 use crate::schichtmodell::WerteBody;
 use crate::zeit::jetzt;
-
-/// Listen-Refresh für Ablösungs-Leser. Ohne `art` — nur der Scheduler setzt `art` und löst
-/// damit den Hinweis in der AlarmZentrale aus (Muster wie `erinnerung`).
-pub(super) fn sse(state: &AppState, einsatz_id: i64) {
-    state
-        .live
-        .publiziere_einsatz(einsatz_id, LiveEvent::Abloesung);
-}
 
 /// Nach einem wirksamen Schreibvorgang: ETB-Kurzruf (der Eintrag entstand im selben Commit)
 /// und Listen-Refresh.
@@ -44,30 +36,7 @@ fn publiziere(state: &AppState, einsatz_id: i64, etb_id: Option<i64>) {
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    sse(state, einsatz_id);
-}
-
-/// Nach einem Schreibweg der Kräfte-Zeitachse, dessen Kopplung die Ablösung geändert hat
-/// (LLH-1128: Schicht mit dem Eintreffen begonnen, mit der Entlassung beendet, nach gestrichener
-/// Entlassung wieder laufend; LLH-1131: Planung der ablösenden Einheit entfallen): Kurzruf je
-/// ETB-Eintrag und Listen-Refresh, wie beim Beginnen von Hand. Danach die Hinweise zur
-/// ablösenden Einheit (`abloesung::hinweis`) über `benachrichtigung::melden`; ein Fehler dort
-/// lässt den Schreibweg nicht scheitern. Ohne beides nichts.
-pub(crate) async fn publish_kopplung(
-    state: &AppState,
-    einsatz_id: i64,
-    etb_ids: &[i64],
-    hinweise: &[crate::benachrichtigung::Anlass],
-) {
-    if !etb_ids.is_empty() {
-        for etb_id in etb_ids {
-            state.live.publiziere(einsatz_id, *etb_id);
-        }
-        sse(state, einsatz_id);
-    }
-    for anlass in hinweise {
-        crate::benachrichtigung::melden(&state.pool, &state.live, anlass.clone()).await;
-    }
+    sse(&state.live, einsatz_id);
 }
 
 /// Vollzug und Rücknahme ändern die Zeitachse der Einheit, ihrer erbenden Untereinheiten und per
@@ -81,7 +50,8 @@ async fn publish_zeitachse(state: &AppState, einsatz_id: i64, wirkung: VollzugWi
         super::einsatz_bereitstellungsraum::sse_br(state, einsatz_id, br_id);
     }
     publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &wirkung.kopplung.etb,
         &wirkung.kopplung.anlaesse,
@@ -100,7 +70,7 @@ async fn publish_zeitachse(state: &AppState, einsatz_id: i64, wirkung: VollzugWi
         }
     }
     for ep_id in crate::kraefte_disposition::dedupe(&personen, |id| *id) {
-        super::einsatz_personal::sse_personal(state, einsatz_id, ep_id);
+        super::einsatz_personal::sse_personal(&state.live, einsatz_id, ep_id);
     }
     // Betroffene Personen, deren versorgende Einheit den Abschnitt gewechselt hat (LLH-1682).
     let gewechselt = crate::kraefte_disposition::dedupe(&wirkung.abschnitt_gewechselt, |id| *id);

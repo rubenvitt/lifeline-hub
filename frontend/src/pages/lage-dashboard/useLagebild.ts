@@ -50,7 +50,7 @@ function quelle<T>(
 
 /**
  * Die modulgebundenen Quellen des Lagebilds mit Modul (Schlüssel nach `PFAD_KEY` in
- * `src/einsatz/modul.rs`; die Lageberichte prüfen ihr Modul im Handler), Key und Abruf. EINE
+ * `crates/lifeline-einsatz/src/einsatz/modul.rs`; die Lageberichte prüfen ihr Modul im Handler), Key und Abruf. EINE
  * Beschreibung für den Hook (Dashboard, Vorbereitung) und den Abruf beim Klick
  * (`ladeLagebasis`, Übernahme in den Lagevortrag, LFH-869): gleiche Listen, gleiche Keys, gleicher
  * Cache. Regel: `frontend/src/entwurf/AGENTS.md`, „Weitere Quellen im Lagevortrag“.

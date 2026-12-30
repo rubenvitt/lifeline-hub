@@ -5,10 +5,11 @@ status: akzeptiert
 datum: 2026-11-08
 gilt_fuer:
   - src/lib.rs
-  - src/einsatz/modul.rs
-  - src/fuehrung/**
-  - src/infotelefon/**
-  - src/fernmeldewesen/**
+  - crates/lifeline-einsatz/src/einsatz/modul.rs
+  - crates/lifeline-einsatz/src/fuehrung/**
+  - crates/lifeline-fuehrung/src/infotelefon/**
+  - crates/lifeline-fuehrung/src/fernmeldewesen/**
+  - crates/lifeline-fachmodule/src/fernmeldewesen/**
   - frontend/src/einsatz/modulRegistry.ts
   - frontend/src/fuehrung/**
   - frontend/src/infotelefon/**
@@ -42,12 +43,12 @@ test ! -e src/presse
 test ! -e frontend/src/stab
 test ! -e frontend/src/presse
 verbiete '^pub mod (stab|presse);' src/lib.rs
-verlange '^pub const MODUL_KEYS' src/einsatz/modul.rs
-test -z "$(awk '/^pub const MODUL_KEYS/,/^\];/' src/einsatz/modul.rs | grep '"stab"' || true)"
+verlange '^pub const MODUL_KEYS' crates/lifeline-einsatz/src/einsatz/modul.rs
+test -z "$(awk '/^pub const MODUL_KEYS/,/^\];/' crates/lifeline-einsatz/src/einsatz/modul.rs | grep '"stab"' || true)"
 verbiete "key: 'stab'" frontend/src/einsatz/modulRegistry.ts
-# Die Migrationstests in src/db/tests.rs belegen das Löschen und nennen die Tabellen deshalb.
-verbiete 'einsatz_stabsfunktion|einsatz_stab_checkliste' 'src/**/*.rs' ':(exclude)src/db/tests.rs'
-verlange 'einsatz_mitgliedschaft' 'src/fuehrung/**/*.rs'
+# Die Migrationstests in crates/lifeline-kern/src/db/tests.rs belegen das Löschen und nennen die Tabellen deshalb.
+verbiete 'einsatz_stabsfunktion|einsatz_stab_checkliste' 'src/**/*.rs' ':(exclude)crates/lifeline-kern/src/db/tests.rs'
+verlange 'einsatz_mitgliedschaft' 'crates/lifeline-einsatz/src/fuehrung/**/*.rs'
 ```
 
 ## Kontext

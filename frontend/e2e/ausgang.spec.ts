@@ -168,7 +168,7 @@ test('Matrix-Raum an der Stelle eintragen, Lagebericht senden, Versandliste zeig
 /**
  * Ausgang per Threema (LLH-2096): eine Threema-ID an der Stelle, Senden, die Versandliste zeigt
  * „übergeben“. Die Art `threema` prüft neben den Test-Zustellern ohne Netz; zugestellt wird über
- * das aufzeichnende Doppel. Verschlüsselung und Gateway stehen in `src/ausgang/zusteller/threema.rs`.
+ * das aufzeichnende Doppel. Verschlüsselung und Gateway stehen in `crates/lifeline-fachmodule/src/ausgang/zusteller/threema.rs`.
  */
 test('Threema-ID an der Stelle eintragen, Lagebericht senden, Versandliste zeigt „übergeben“', async ({
   page,

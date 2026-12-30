@@ -21,6 +21,7 @@ use utoipa::ToSchema;
 use crate::adapter::art::{
     check_einstellungen, has_neues_ziel, AdapterArt, AdapterArtAnzeige, AdapterZweck, FeldTyp,
 };
+use crate::adapter::ausloeser;
 use crate::adapter::geheimnis::GEHEIMNIS_MAX;
 use crate::adapter::repo::{self, Adapter, Eingabe, Versuch};
 use crate::adapter::zustand::{zustand_von, AdapterFehler, AdapterZustand, ZustandAngaben};
@@ -135,9 +136,39 @@ pub struct AdapterAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub letzte_uebergabe: Option<AdapterUebergabe>,
     pub geheimnisse: Vec<AdapterGeheimnisAnzeige>,
+    /// Nur bei einer Art, die Alarme abruft: die vermerkte Freigabe des Aufgabenträgers
+    /// (LLH-1193, G2). Fehlt sie, werden Alarme nur abgelegt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub freigabe: Option<crate::public_api::einwurf::Freigabe>,
+    /// Nur bei einem Postfach mit liegengebliebenen Mails (LLH-1195).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abgewiesen: Option<crate::routes::adapter_postfach::AdapterAbgewiesen>,
+    /// Nur bei einer Art, die einen Webhook nimmt, und nur, wenn eine Adresse erzeugt ist
+    /// (LLH-2669). Nie der Schlüssel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<AdapterWebhookAnzeige>,
     pub angelegt_at: String,
     /// Optimistisches Lock für Änderungen (`basis_geaendert_at`).
     pub geaendert_at: String,
+}
+
+/// Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AdapterWebhookAnzeige {
+    pub angelegt_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub angelegt_von_name: Option<String>,
+    /// Letzter angenommener Aufruf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zuletzt_at: Option<String>,
+}
+
+/// Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AdapterWebhookNeu {
+    /// Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`.
+    pub schluessel: String,
+    pub adapter: AdapterAnzeige,
 }
 
 /// Die Adapter der Org, die Arten zum Anlegen und der Zustand des Speichers.
@@ -248,10 +279,27 @@ pub struct AdapterAenderung {
     pub intervall_s: Option<i64>,
     #[serde(default)]
     pub lan_erlaubt: Option<bool>,
+    /// Freigabe des Aufgabenträgers vermerken (`{stelle, am}`) oder mit `null` entfernen; nur bei
+    /// einer Art, die Alarme abruft (LLH-1193). Fehlt das Feld, bleibt sie.
+    #[serde(
+        default,
+        deserialize_with = "crate::routes::support::deserialize_optional_field"
+    )]
+    #[schema(value_type = Option<AdapterFreigabeEingabe>)]
+    pub freigabe: Option<Option<AdapterFreigabeEingabe>>,
     /// Optimistisches Lock: `geaendert_at` beim Öffnen. Weicht er ab → 409 `veraltet`; fehlt er,
     /// wird ohne Vergleich geschrieben.
     #[serde(default)]
     pub basis_geaendert_at: Option<String>,
+}
+
+/// Die Freigabe des Aufgabenträgers, wie der Admin sie an einem Adapter vermerkt (LLH-1193).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct AdapterFreigabeEingabe {
+    /// Wer freigegeben hat (Stelle, nicht Person), höchstens 200 Zeichen.
+    pub stelle: String,
+    /// Datum der Freigabe, `YYYY-MM-DD`, nicht in der Zukunft.
+    pub am: String,
 }
 
 /// Ein Geheimnis setzen. Der Wert wird verschlüsselt gespeichert und nie wieder gezeigt.
@@ -336,6 +384,17 @@ async fn anzeige(
             }),
         None => None,
     };
+    let webhook = if art.is_some_and(|art| art.nimmt_ausloeser()) {
+        ausloeser::load(conn, &a.id)
+            .await?
+            .map(|x| AdapterWebhookAnzeige {
+                angelegt_at: x.angelegt_at,
+                angelegt_von_name: x.angelegt_von_name,
+                zuletzt_at: x.zuletzt_at,
+            })
+    } else {
+        None
+    };
     Ok(AdapterAnzeige {
         id: a.id.clone(),
         art: a.art.clone(),
@@ -355,6 +414,9 @@ async fn anzeige(
         letzte_anzahl: a.letzte_anzahl,
         letzte_uebergabe,
         geheimnisse,
+        freigabe: a.freigabe(),
+        abgewiesen: crate::routes::adapter_postfach::abgewiesen(a, mit_einstellungen),
+        webhook,
         angelegt_at: a.angelegt_at.clone(),
         geaendert_at: a.geaendert_at.clone(),
     })
@@ -757,11 +819,29 @@ pub async fn update(
         .map(|n| crate::routes::support::pflicht_max(n, "name", NAME_MAX))
         .transpose()?;
     let jetzt = crate::zeit::jetzt();
+    let freigabe = match &body.freigabe {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(f)) => {
+            let eingabe = crate::routes::einwurf_zugaenge::FreigabeEingabe {
+                stelle: f.stelle.clone(),
+                am: f.am.clone(),
+            };
+            Some(Some(crate::routes::einwurf_zugaenge::check_freigabe(
+                &eingabe, &jetzt,
+            )?))
+        }
+    };
     let org_id = admin.org_id;
     let (vorher, nachher, entfernt, erledigt, neues_ziel) =
         crate::write_retry!(&state.pool, |conn| {
             let vorher = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
             let art = art_von(rahmen, &vorher)?;
+            if freigabe.is_some() && !art.is_alarm() {
+                return Err(AppError::UnprocessableEntity(
+                    "Eine Freigabe gibt es nur bei Anbindungen, die Alarme abrufen.".into(),
+                ));
+            }
             let lan_erlaubt = body.lan_erlaubt.unwrap_or(vorher.lan_erlaubt);
             // Auch unveränderte Einstellungen werden mit der neuen Ausnahme geprüft: ohne sie darf
             // ein LAN-Ziel nicht stehen bleiben.
@@ -805,6 +885,10 @@ pub async fn update(
             } else {
                 Vec::new()
             };
+            if let Some(f) = &freigabe {
+                let paar = f.as_ref().map(|(s, a)| (s.as_str(), a.as_str()));
+                repo::freigabe_setzen(&mut *conn, org_id, &id, paar, admin.id, &jetzt).await?;
+            }
             // Fehlt danach ein Pflicht-Geheimnis (neues Ziel, nie gesetzt), wartet er still
             // (LLH-2520).
             let nachher = if repo::halt_ohne_pflicht_geheimnis(
@@ -815,6 +899,10 @@ pub async fn update(
             )
             .await?
             {
+                repo::load_in_org(&mut *conn, org_id, &id)
+                    .await?
+                    .ok_or(AppError::NotFound)?
+            } else if freigabe.is_some() {
                 repo::load_in_org(&mut *conn, org_id, &id)
                     .await?
                     .ok_or(AppError::NotFound)?
@@ -859,6 +947,15 @@ pub async fn update(
         )
         .await;
     }
+    let freigabe_kern = |a: &Adapter| (a.freigabe_stelle.clone(), a.freigabe_am.clone());
+    if freigabe_kern(&vorher) != freigabe_kern(&nachher) {
+        let aktion = if nachher.freigabe().is_some() {
+            AdminAktion::AdapterFreigabeVermerkt
+        } else {
+            AdminAktion::AdapterFreigabeEntfernt
+        };
+        spur(&state, &admin, aktion, &nachher, None, peer_ip).await;
+    }
     if vorher.lan_erlaubt != nachher.lan_erlaubt {
         let aktion = if nachher.lan_erlaubt {
             AdminAktion::AdapterLanErlaubt
@@ -883,18 +980,33 @@ pub async fn delete(
     // Offene Störungsmeldungen in derselben Transaktion quittieren (LLH-2026): mit dem Adapter
     // fallen ihre Zeilen; scheitert das Löschen, bleiben sie offen. Das Quittier-Ereignis geht
     // nach dem Commit aus den gelesenen Zeilen.
-    let (a, erledigt) = crate::write_retry!(&state.pool, |conn| {
+    let (a, erledigt, vorschlaege) = crate::write_retry!(&state.pool, |conn| {
         check_nicht_gesperrt(&mut *conn, org_id).await?;
         if repo::load_in_org(&mut *conn, org_id, &id).await?.is_none() {
             return Err(AppError::NotFound);
         }
         let erledigt =
             crate::benachrichtigung::repo::quittieren_fuer_adapter_in(&mut *conn, &id).await?;
+        // Mit dem Adapter endet die Quelle seiner offenen Einsatzvorschläge (LLH-1192).
+        let vorschlaege = crate::alarmuebernahme::veranstaltung::quelle_geloescht_tx(
+            &mut *conn,
+            &id,
+            &crate::zeit::jetzt(),
+        )
+        .await?;
+        // Eine Webhook-Adresse bleibt als abgelöst bekannt (LLH-2669): Divera ruft sie weiter
+        // auf, und das darf die Quelle nicht sperren.
+        if let Some(vorher) = repo::load_in_org(&mut *conn, org_id, &id).await? {
+            ausloeser::entfernen(&mut *conn, &vorher, &crate::zeit::jetzt()).await?;
+        }
         let a = repo::delete(&mut *conn, org_id, &id)
             .await?
             .ok_or(AppError::NotFound)?;
-        Ok((a, erledigt))
+        Ok((a, erledigt, vorschlaege))
     })?;
+    if vorschlaege > 0 {
+        state.live.publiziere_einsatzvorschlaege(org_id);
+    }
     // Mit dem Adapter fallen seine Zuschaltungen (`ON DELETE CASCADE`); erst nach dem Commit
     // vergisst der Store Merker und Stand (LLH-2105), über den geordneten Abgleich (LLH-2123).
     // Der Adapter ist schon weg; ein Lesefehler lässt höchstens einen Merker ohne Abruf stehen.
@@ -1150,6 +1262,83 @@ pub async fn resume(
     Ok(Json(anzeige(&mut conn, &state.adapter, &a, true).await?))
 }
 
+/// POST /api/admin/adapter/{id}/webhook — erzeugt eine Webhook-Adresse, die den Abruf anstößt
+/// (LLH-2669), und ersetzt eine bisherige: Die alte gilt ab sofort nicht mehr. Nur für eine Art,
+/// die einen Webhook nimmt (sonst 422). Der Schlüssel steht nur in dieser Antwort.
+pub async fn create_webhook(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+) -> Result<(StatusCode, Json<AdapterWebhookNeu>), AppError> {
+    let org_id = admin.org_id;
+    let von = admin.id;
+    let rahmen = &state.adapter;
+    let jetzt = crate::zeit::jetzt();
+    let (a, schluessel) = crate::write_retry!(&state.pool, |conn| {
+        let a = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
+        if !rahmen
+            .arten
+            .find(&a.art)
+            .is_some_and(|art| art.nimmt_ausloeser())
+        {
+            return Err(AppError::UnprocessableEntity(
+                "Diese Anbindung nimmt keinen Webhook.".into(),
+            ));
+        }
+        let schluessel = ausloeser::erzeugen(&mut *conn, &a, von, &jetzt).await?;
+        Ok((a, schluessel))
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterWebhookErzeugt,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    let mut conn = state.pool.acquire().await?;
+    let adapter = anzeige(&mut conn, rahmen, &a, true).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(AdapterWebhookNeu {
+            schluessel,
+            adapter,
+        }),
+    ))
+}
+
+/// DELETE /api/admin/adapter/{id}/webhook — entfernt die Webhook-Adresse; der Adapter ruft nur
+/// noch im Intervall ab. Ohne Adresse 404.
+pub async fn delete_webhook(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+) -> Result<Json<AdapterAnzeige>, AppError> {
+    let org_id = admin.org_id;
+    let jetzt = crate::zeit::jetzt();
+    let a = crate::write_retry!(&state.pool, |conn| {
+        let a = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
+        if !ausloeser::entfernen(&mut *conn, &a, &jetzt).await? {
+            return Err(AppError::NotFound);
+        }
+        Ok(a)
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterWebhookEntfernt,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    let mut conn = state.pool.acquire().await?;
+    Ok(Json(anzeige(&mut conn, &state.adapter, &a, true).await?))
+}
+
 /// Erledigt die offene Störungsmeldung eines Adapters, wenn ein Admin eingegriffen hat und eine
 /// gemeldet war (LLH-2026): ohne Entwarnung, der Admin weiß es schon.
 async fn meldung_erledigen(state: &AppState, org_id: i64, id: &str, war_gemeldet: bool) {
@@ -1177,6 +1366,83 @@ pub async fn list_versuche(
             .into_iter()
             .map(AdapterVersuchAnzeige::aus)
             .collect(),
+    ))
+}
+
+/// Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670).
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiveraZuordnungAenderung {
+    /// Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben.
+    pub assignments: Vec<crate::fahrzeug::divera::ZuordnungEintrag>,
+}
+
+/// Höchstzahl der Einträge einer Zuordnung je Speichern.
+const ZUORDNUNG_MAX: usize = 1000;
+
+/// Der Adapter der Org mit der Art `divera_fms`, sonst 404.
+async fn divera_fms_adapter(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: &str,
+) -> Result<Adapter, AppError> {
+    repo::load_in_org(conn, org_id, id)
+        .await?
+        .filter(|a| a.art == crate::adapter::arten::divera_fms::CODE)
+        .ok_or(AppError::NotFound)
+}
+
+/// GET /api/admin/adapter/{id}/vehicles — die Fahrzeuge aus Divera mit ihrer Zuordnung zu
+/// Stammfahrzeugen und die Stammfahrzeuge zur Auswahl (LLH-2670). Nur Art `divera_fms`.
+pub async fn get_divera_zuordnung(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+    PfadParam(id): PfadParam<String>,
+) -> Result<Json<crate::fahrzeug::divera::DiveraZuordnung>, AppError> {
+    if !benutzer.darf_admin_bereich() {
+        return Err(AppError::Forbidden);
+    }
+    let a = {
+        let mut conn = state.pool.acquire().await?;
+        divera_fms_adapter(&mut conn, benutzer.org_id, &id).await?
+    };
+    Ok(Json(
+        crate::fahrzeug::divera::zuordnung_laden(&state.pool, &a.id, a.org_id).await?,
+    ))
+}
+
+/// PUT /api/admin/adapter/{id}/vehicles — speichert die Zuordnung der genannten
+/// Divera-Fahrzeuge (LLH-2670). Erst danach übernimmt der Lauf ihren Status.
+pub async fn put_divera_zuordnung(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+    JsonBody(body): JsonBody<DiveraZuordnungAenderung>,
+) -> Result<Json<crate::fahrzeug::divera::DiveraZuordnung>, AppError> {
+    if body.assignments.len() > ZUORDNUNG_MAX {
+        return Err(AppError::Validation(format!(
+            "assignments: höchstens {ZUORDNUNG_MAX} Einträge"
+        )));
+    }
+    let org_id = admin.org_id;
+    let a = crate::write_retry!(&state.pool, |conn| {
+        let a = divera_fms_adapter(&mut *conn, org_id, &id).await?;
+        crate::fahrzeug::divera::zuordnung_speichern(&mut *conn, &a.id, org_id, &body.assignments)
+            .await?;
+        Ok(a)
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::AdapterGeaendert,
+        &a,
+        None,
+        peer_ip,
+    )
+    .await;
+    Ok(Json(
+        crate::fahrzeug::divera::zuordnung_laden(&state.pool, &a.id, a.org_id).await?,
     ))
 }
 

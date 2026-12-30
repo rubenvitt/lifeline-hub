@@ -574,7 +574,7 @@ export default function KommunikationsplanPage() {
   const druckWege = useDruckNebenwege();
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="fernmeldewesen" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"

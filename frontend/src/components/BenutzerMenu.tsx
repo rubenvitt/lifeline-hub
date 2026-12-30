@@ -24,6 +24,7 @@ import { istUngelesen, useVersionsstand } from '../neuigkeiten/useVersionsstand'
 import { NEUIGKEITEN_PFAD } from '../neuigkeiten/pfad';
 import { BENACHRICHTIGUNGEN_PFAD, HILFE_PFAD, hilfePfad, kartePfad } from '../routing/deeplinks';
 import { useAuth } from '../auth/AuthContext';
+import { useKopfFarbe } from './kopfGrund';
 import { RAHMEN_OBEN_VAR } from './rahmenOben';
 import { useAbmeldenRueckfrage } from '../auth/AbmeldenRueckfrage';
 import { useHilfeSeitenleiste } from '../hilfe/HilfeSeitenleisteProvider';
@@ -130,6 +131,10 @@ function handleMenuKeyDown(e: KeyboardEvent<HTMLElement>) {
  * und öffnet die Seitenleiste. Am Handy (unter `md`) ersetzt er „Hilfe“, die Seitenleiste verlinkt
  * die volle Hilfe (Entscheidung 20.11.2026). Ohne Leiste (Gerät, Hilfeseite) fehlt der Eintrag.
  *
+ * `hasUmstaende={false}` (im neuen Rahmen, LLH-2688): ohne die Gruppe „Umstände“. Dort stehen Licht,
+ * Hand und Helligkeit allein im Blatt „Umstände“ des Kopfs; zwei Stellen für dieselbe Wahl gäbe es
+ * sonst nebeneinander.
+ *
  * Unter `md` und im Handschuh-Betrieb fehlt im Kopf die Versionszeile; sie steht in der Hilfe.
  */
 /**
@@ -145,12 +150,18 @@ export default function BenutzerMenu({
   hilfeDaneben = false,
   hilfeZurSeite = false,
   inNavigation = false,
+  hasUmstaende = true,
+  onVorHilfe,
 }: {
   funktion?: string | null;
   hasFixedWidth?: boolean;
   hilfeDaneben?: boolean;
   hilfeZurSeite?: boolean;
   inNavigation?: boolean;
+  /** Mit der Gruppe „Umstände“ (Licht, Hand, Helligkeit); im neuen Rahmen ohne. */
+  hasUmstaende?: boolean;
+  /** Läuft, bevor „Hilfe zu dieser Seite“ die Seitenleiste öffnet, etwa um ein Blatt zu schließen. */
+  onVorHilfe?: () => void;
 } = {}) {
   const { benutzer } = useAuth();
   const abmelden = useAbmeldenRueckfrage();
@@ -160,6 +171,7 @@ export default function BenutzerMenu({
   const { data: versionsstand } = useVersionsstand();
   const neuigkeitenUngelesen = istUngelesen(versionsstand);
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   // ALLE Hooks vor dem frühen Rückgabewert unten — sonst wechselt die Hook-Reihenfolge, sobald
   // der Benutzer eintrifft.
   const { abBreite, istBeruehrung } = useViewport();
@@ -183,7 +195,7 @@ export default function BenutzerMenu({
   // Unter `md` (Handschirm) nimmt das Menü die Fensterbreite abzüglich 2 × 8 px Rand.
   const menueBreite = isHandy
     ? 'calc(100vw - 16px)'
-    : isKnapp
+    : isKnapp && hasUmstaende
       ? MENUE_BREITE_HANDSCHUH
       : MENUE_BREITE;
   // HÖHE BIS ZUM FENSTERRAND (alpha-rot 13.12.): antd begrenzt senkrechte Dropdown-Menüs auf
@@ -336,8 +348,12 @@ export default function BenutzerMenu({
     // einzigen sichtbaren Bedienweg mit aktivem Wert — die Palette zeigt keinen
     // (`command-palette/typen.ts` kennt kein Zustandsfeld). Inhalt eines Gruppentitels, kein
     // `menuitem`: eine Wahl schließt das Menü nicht.
-    { type: 'divider' },
-    { key: 'anzeige', type: 'group', label: <AnzeigeLeisten /> },
+    ...(hasUmstaende
+      ? [
+          { type: 'divider' as const },
+          { key: 'anzeige', type: 'group' as const, label: <AnzeigeLeisten /> },
+        ]
+      : []),
     { type: 'divider' },
     // Welche Hinweise kommen, stellt jede Person für sich ein (design.md D6).
     { key: 'benachrichtigungen', icon: <IconPosteingang />, label: 'Benachrichtigungen' },
@@ -391,8 +407,10 @@ export default function BenutzerMenu({
     if (key === 'profil') navigate('/profil');
     else if (key === 'karte') navigate(kartePfad());
     else if (key === 'abmelden') abmelden.open();
-    else if (key === 'hilfe-seite') oeffneHilfe?.('seite');
-    else if (key === 'hilfe' && isHilfeImNeuenTab) {
+    else if (key === 'hilfe-seite') {
+      onVorHilfe?.();
+      oeffneHilfe?.('seite');
+    } else if (key === 'hilfe' && isHilfeImNeuenTab) {
       window.open(hilfePfad({ von: location.pathname }), '_blank', 'noopener');
     } else if (key === 'hilfe') navigate(HILFE_PFAD, { state: { von: location.pathname } });
     else if (key === 'neuigkeiten') navigate(NEUIGKEITEN_PFAD);
@@ -420,7 +438,7 @@ export default function BenutzerMenu({
             height: Math.max(inNavigation ? 48 : 40, token.controlHeight),
             minWidth: token.controlHeight,
             padding: `0 ${token.paddingXS}px`,
-            color: inNavigation ? token.colorText : rahmenFarben.gedaempft,
+            color: inNavigation ? token.colorText : farbe(rahmenFarben.gedaempft),
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: inNavigation ? 'flex-start' : undefined,
@@ -438,8 +456,8 @@ export default function BenutzerMenu({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: rahmenFarben.aktiv,
-              color: farbenDunkel.text2,
+              background: farbe(rahmenFarben.aktiv),
+              color: farbe(farbenDunkel.text2),
               ...schriftStil('meta'),
             }}
           >

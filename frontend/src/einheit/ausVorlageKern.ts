@@ -42,6 +42,12 @@ export interface WahlEintrag {
    * erst danach gebunden gewordene Kraft wird nicht still umgehängt, der Server nennt den Grund.
    */
   umhaengen: boolean;
+  /**
+   * Mit `umhaengen`: Einheit und bei Personen Fahrzeug, bei denen die Kraft beim Wählen stand, `null`
+   * für keines. Zieht sie danach um, gilt die Wahl nicht mehr, und der Server nimmt sie niemandem weg.
+   */
+  erwartet_einheit_id?: number | null;
+  erwartet_ef_id?: number | null;
 }
 
 /**
@@ -132,9 +138,31 @@ function idVon(art: ZeilenArt, z: Zeile): number {
     : (z as VorschauPersonal).personal_id;
 }
 
+/**
+ * Woher die Kraft käme, wie sie dasteht: immer die Einheit, bei Personen auch das Fahrzeug. `null` heißt
+ * „ohne“: Der Server lehnt dann ab, wenn sie inzwischen zu einer Einheit gehört.
+ */
+function herkunftVon(zeile: Zeile): Pick<WahlEintrag, 'erwartet_einheit_id' | 'erwartet_ef_id'> {
+  return {
+    erwartet_einheit_id: zeile.einheit_id ?? null,
+    ...('personal_id' in zeile && { erwartet_ef_id: zeile.ef_id ?? null }),
+  };
+}
+
+/** Ist die Kraft umzuhängen, und zwar von dort, wo sie beim Wählen stand? */
+function isUmgehaengt(zeile: Zeile, eintrag: WahlEintrag): boolean {
+  if (!eintrag.umhaengen) return false;
+  const jetzt = herkunftVon(zeile);
+  return (
+    eintrag.erwartet_einheit_id === jetzt.erwartet_einheit_id &&
+    eintrag.erwartet_ef_id === jetzt.erwartet_ef_id
+  );
+}
+
 /** Setzt das Häkchen einer Zeile; an einer gebundenen Kraft heißt es „umhängen“. */
 export function setWahl(wahl: Wahl, art: ZeilenArt, zeile: Zeile, an: boolean): Wahl {
-  const eintrag: WahlEintrag = { an, umhaengen: an && zeile.zustand === 'gebunden' };
+  const umhaengen = an && zeile.zustand === 'gebunden';
+  const eintrag: WahlEintrag = { an, umhaengen, ...(umhaengen && herkunftVon(zeile)) };
   const id = idVon(art, zeile);
   if (art === 'fahrzeug') return { ...wahl, fahrzeuge: new Map(wahl.fahrzeuge).set(id, eintrag) };
   return { ...wahl, personal: new Map(wahl.personal).set(id, eintrag) };
@@ -145,16 +173,16 @@ export function setWahl(wahl: Wahl, art: ZeilenArt, zeile: Zeile, an: boolean): 
  * nach dem Anhaken gebunden: dann steht das alte Häkchen, und der Server nennt den Grund (D14).
  */
 export function showsUmhaengen(zeile: Zeile, eintrag: WahlEintrag | undefined): boolean {
-  return zeile.zustand === 'gebunden' && (!eintrag?.an || eintrag.umhaengen);
+  return zeile.zustand === 'gebunden' && (!eintrag?.an || isUmgehaengt(zeile, eintrag));
 }
 
 /**
  * Braucht die Zeile den Griff „umhängen“ (LLH-1237)? Ja, wenn die Kraft erst nach dem Anhaken
- * gebunden wurde: das Häkchen steht ohne „umhängen“, und das Bilden würde wieder abgelehnt. Ein
+ * gebunden wurde oder inzwischen woanders steht: das Häkchen steht ohne gültiges „umhängen“, und das Bilden würde wieder abgelehnt. Ein
  * Klick auf den Griff ist die ausdrückliche Wahl (`setWahl`), nichts wird still umgehängt (D14).
  */
 export function offersUmhaengen(zeile: Zeile, eintrag: WahlEintrag | undefined): boolean {
-  return zeile.zustand === 'gebunden' && eintrag?.an === true && !eintrag.umhaengen;
+  return zeile.zustand === 'gebunden' && eintrag?.an === true && !isUmgehaengt(zeile, eintrag);
 }
 
 /** „umhängen aus «2. Zug»“ bzw. „umhängen von «83-4»“; `null` an einer nicht gebundenen Kraft. */
@@ -200,7 +228,7 @@ export function materialZustandWort(m: VorschauMaterial): string {
 export function kommtMit(f: VorschauFahrzeug, wahl: Wahl): boolean {
   const e = wahl.fahrzeuge.get(f.fahrzeug_id);
   if (!e?.an || isGesperrt('fahrzeug', f.zustand)) return false;
-  return f.zustand !== 'gebunden' || e.umhaengen;
+  return f.zustand !== 'gebunden' || isUmgehaengt(f, e);
 }
 
 function fahrzeugKommtMit(v: VorlageVorschau, fahrzeugId: number, wahl: Wahl): boolean {
@@ -282,7 +310,8 @@ export function deckelGrund(v: VorlageVorschau, wahl: Wahl): string | null {
   return null;
 }
 
-const vergleichsName = (s: string) => s.trim().toLocaleLowerCase('de');
+/** Woran zwei Namen als derselbe gelten: ohne Rand und Groß- und Kleinschreibung. */
+export const vergleichsName = (s: string) => s.trim().toLocaleLowerCase('de');
 
 /** Trägt eine aktive Einheit des Einsatzes schon diesen Namen (D15)? Warnt, sperrt nicht. */
 export function isNameVergeben(name: string, einheiten: readonly Einheit[]): boolean {
@@ -299,7 +328,7 @@ export interface AnfrageEingabe {
   wahl: Wahl;
 }
 
-/** Body des Bildens (D3): gewählte Zeilen der Vorschau in Baumfolge, Kräfte je mit „umhängen“. */
+/** Body des Bildens (D3): gewählte Zeilen der Vorschau in Baumfolge, Kräfte je mit „umhängen“ und woher. */
 export function buildAnfrage({
   vorlageId,
   name,
@@ -308,17 +337,25 @@ export function buildAnfrage({
   wahl,
 }: AnfrageEingabe): AusVorlageEingabe {
   const g = gewaehlteZeilen(vorschau, wahl);
+  const umhaengen = (eintrag: WahlEintrag | undefined) => ({
+    umhaengen: eintrag?.umhaengen === true,
+    ...(eintrag?.umhaengen && {
+      erwartet_einheit_id: eintrag.erwartet_einheit_id,
+      erwartet_ef_id: eintrag.erwartet_ef_id,
+    }),
+  });
   return {
     vorlage_id: vorlageId,
+    erwartet_stand: vorschau.stand,
     name: name.trim(),
     abschnitt_id: abschnittId ?? null,
     fahrzeuge: g.fahrzeuge.map((f) => ({
       fahrzeug_id: f.fahrzeug_id,
-      umhaengen: wahl.fahrzeuge.get(f.fahrzeug_id)?.umhaengen === true,
+      ...umhaengen(wahl.fahrzeuge.get(f.fahrzeug_id)),
     })),
     personal: g.personal.map((p) => ({
       personal_id: p.personal_id,
-      umhaengen: wahl.personal.get(p.personal_id)?.umhaengen === true,
+      ...umhaengen(wahl.personal.get(p.personal_id)),
     })),
     material: g.material.map((m) => ({ vorlage_material_id: m.vorlage_material_id })),
   };

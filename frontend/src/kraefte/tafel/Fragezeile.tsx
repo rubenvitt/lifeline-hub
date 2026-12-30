@@ -33,6 +33,7 @@ export const WEITERE_FRAGEN: readonly FrageSchluessel[] = FRAGEN.filter(
 const KURZWORT: Record<FrageSchluessel, string> = {
   da: 'Da',
   frei: 'Frei',
+  ohne_auftrag: 'Ohne Auftrag',
   rueckmeldung: 'Ohne Rückmeldung',
   abloesung: 'Ablösung',
   ausfall: 'Ausfall',

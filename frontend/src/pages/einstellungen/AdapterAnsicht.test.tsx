@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { ConfigProvider } from 'antd';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,8 @@ import { renderMitProviders } from '../../test/utils';
 import {
   adapterFixture,
   adapterListeFixture,
+  DIVERA_ART,
+  diveraAdapterFixture,
   SMTP_ART,
   smtpAdapterFixture,
 } from '../../test/adapterDaten';
@@ -69,6 +72,17 @@ function stelleBereit(start: AdapterAnzeige, extra: Partial<AdapterListe> = {}) 
         ...(body.name ? { name: String(body.name) } : {}),
         ...(body.einstellungen ? { einstellungen: body.einstellungen as never } : {}),
         ...(body.lan_erlaubt !== undefined ? { lan_erlaubt: Boolean(body.lan_erlaubt) } : {}),
+        ...('freigabe' in body
+          ? {
+              freigabe: body.freigabe
+                ? {
+                    ...(body.freigabe as { stelle: string; am: string }),
+                    vermerkt_at: '2026-11-22 09:00:00',
+                    vermerkt_von_name: 'Admin',
+                  }
+                : undefined,
+            }
+          : {}),
         geaendert_at: '2026-11-22 09:00:00',
       };
       return HttpResponse.json(stand);
@@ -103,15 +117,22 @@ function stelleBereit(start: AdapterAnzeige, extra: Partial<AdapterListe> = {}) 
   return aufrufe;
 }
 
-function rendere(id = 'a1') {
-  return renderMitProviders(
+function rendere(id = 'a1', { ohneBewegung = false } = {}) {
+  const seiten = (
     <Routes>
       <Route path="/admin/einstellungen/anbindungen" element={<p>Liste der Anbindungen</p>} />
       <Route
         path="/admin/einstellungen/anbindungen/adapter/:adapterId"
         element={<AdapterAnsicht />}
       />
-    </Routes>,
+    </Routes>
+  );
+  return renderMitProviders(
+    ohneBewegung ? (
+      <ConfigProvider theme={{ token: { motion: false } }}>{seiten}</ConfigProvider>
+    ) : (
+      seiten
+    ),
     { route: `/admin/einstellungen/anbindungen/adapter/${id}`, datenRouter: true },
   );
 }
@@ -454,6 +475,201 @@ describe('AdapterAnsicht', () => {
     expect(screen.queryByRole('button', { name: 'Ersetzen' })).not.toBeInTheDocument();
   });
 
+  /** LLH-1193: eine Art, die Alarme abruft, trägt die Freigabe des Aufgabenträgers. */
+  it('vermerkt die Freigabe an einem Divera-Adapter', async () => {
+    const aufrufe = stelleBereit(diveraAdapterFixture('a1'), { arten: [DIVERA_ART] });
+    const user = userEvent.setup();
+    rendere();
+    const freigabe = await screen.findByRole('heading', { name: 'Freigabe' });
+    const bereich = freigabe.closest<HTMLElement>('section')!;
+    expect(within(bereich).getByText('ohne Freigabe')).toBeInTheDocument();
+    await user.click(within(bereich).getByRole('button', { name: 'Freigabe vermerken …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Freigabe für Adapter a1' });
+    await user.type(within(dialog).getByLabelText('Stelle'), 'Leitstelle Musterkreis');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe vermerken' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([
+        {
+          methode: 'PATCH',
+          pfad: 'a1',
+          body: {
+            freigabe: {
+              stelle: 'Leitstelle Musterkreis',
+              am: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+            },
+          },
+        },
+      ]),
+    );
+    expect(
+      await within(paneel('Freigabe')).findByText('Leitstelle Musterkreis'),
+    ).toBeInTheDocument();
+    expect(within(paneel('Freigabe')).getByText('Admin')).toBeInTheDocument();
+    expect(
+      within(paneel('Freigabe')).getByRole('button', { name: 'Freigabe ändern …' }),
+    ).toBeInTheDocument();
+  });
+
+  it('entfernt die Freigabe erst nach der Rückfrage', async () => {
+    const aufrufe = stelleBereit(
+      diveraAdapterFixture('a1', {
+        freigabe: {
+          stelle: 'Leitstelle Musterkreis',
+          am: '2026-11-20',
+          vermerkt_at: '2026-11-21 08:00:00',
+          vermerkt_von_name: 'Admin',
+        },
+      }),
+      { arten: [DIVERA_ART] },
+    );
+    const user = userEvent.setup();
+    rendere();
+    expect(await screen.findByText('20.11.2026')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Freigabe entfernen …' }));
+    const frage = await screen.findByRole('dialog', { name: 'Freigabe von Adapter a1 entfernen?' });
+    expect(aufrufe).toEqual([]);
+    await user.click(within(frage).getByRole('button', { name: 'Freigabe entfernen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ methode: 'PATCH', pfad: 'a1', body: { freigabe: null } }]),
+    );
+    expect(await within(paneel('Freigabe')).findByText('ohne Freigabe')).toBeInTheDocument();
+  });
+
+  it('zeigt die Freigabe nur bei einer Art, die Alarme abruft', async () => {
+    stelleBereit(adapterFixture('a1'));
+    rendere();
+    expect(await screen.findByRole('heading', { name: 'Zustand' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Freigabe' })).not.toBeInTheDocument();
+  });
+
+  it('lässt die Führungskraft die Freigabe nur lesen', async () => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+    stelleBereit(diveraAdapterFixture('a1'), { arten: [DIVERA_ART] });
+    rendere();
+    expect(await screen.findByText('ohne Freigabe')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Freigabe vermerken …' })).not.toBeInTheDocument();
+  });
+
+  /** LLH-2669: Webhook-Adresse, die den Abruf anstößt. */
+  describe('Webhook', () => {
+    const SCHLUESSEL = `llh_ew_${'A'.repeat(43)}`;
+    const MIT_WEBHOOK = {
+      angelegt_at: '2026-12-29 18:00:00',
+      angelegt_von_name: 'Admin',
+      zuletzt_at: '2026-12-29 18:05:00',
+    };
+
+    function mitWebhookRouten(start: AdapterAnzeige) {
+      const aufrufe = stelleBereit(start, { arten: [DIVERA_ART] });
+      let stand = start;
+      server.use(
+        http.get('/api/admin/adapter', () =>
+          HttpResponse.json(adapterListeFixture({ adapter: [stand], arten: [DIVERA_ART] })),
+        ),
+        http.post('/api/admin/adapter/a1/webhook', () => {
+          aufrufe.push({ methode: 'POST', pfad: 'webhook', body: null });
+          stand = { ...stand, webhook: { ...MIT_WEBHOOK, zuletzt_at: undefined } };
+          return HttpResponse.json({ schluessel: SCHLUESSEL, adapter: stand }, { status: 201 });
+        }),
+        http.delete('/api/admin/adapter/a1/webhook', () => {
+          aufrufe.push({ methode: 'DELETE', pfad: 'webhook', body: null });
+          stand = { ...stand, webhook: undefined };
+          return HttpResponse.json(stand);
+        }),
+      );
+      return aufrufe;
+    }
+
+    it('erzeugt die Adresse und zeigt sie genau einmal', async () => {
+      const aufrufe = mitWebhookRouten(diveraAdapterFixture('a1'));
+      const user = userEvent.setup();
+      rendere('a1', { ohneBewegung: true });
+      await screen.findByRole('heading', { name: 'Webhook' });
+      const bereich = paneel('Webhook');
+      expect(within(bereich).getByText('keine Adresse · Abruf nur im Intervall')).toBeVisible();
+      await user.click(within(bereich).getByRole('button', { name: 'Adresse erzeugen' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse für Adapter a1',
+      });
+      expect(aufrufe).toEqual([{ methode: 'POST', pfad: 'webhook', body: null }]);
+      expect(
+        within(dialog).getByText(`${window.location.origin}/api/v1/intake/${SCHLUESSEL}/trigger`),
+      ).toBeInTheDocument();
+      // Erst ganz eingeblendet: im ersten Schritt der Einblendung ist der Dialog durchsichtig.
+      await waitFor(() => expect(dialog).toBeVisible());
+      await user.click(within(dialog).getByRole('button', { name: 'Fertig' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Webhook-Adresse für Adapter a1' }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByText(new RegExp(SCHLUESSEL))).not.toBeInTheDocument();
+      expect(within(paneel('Webhook')).getByText('noch nie')).toBeVisible();
+      expect(
+        within(paneel('Webhook')).getByRole('button', { name: 'Neue Adresse …' }),
+      ).toBeVisible();
+    });
+
+    it('wechselt und entfernt die Adresse erst nach der Rückfrage', async () => {
+      const aufrufe = mitWebhookRouten(diveraAdapterFixture('a1', { webhook: MIT_WEBHOOK }));
+      const user = userEvent.setup();
+      rendere('a1', { ohneBewegung: true });
+      await screen.findByRole('heading', { name: 'Webhook' });
+      expect(within(paneel('Webhook')).getByText('Admin')).toBeVisible();
+
+      await user.click(within(paneel('Webhook')).getByRole('button', { name: 'Neue Adresse …' }));
+      const neu = await screen.findByRole('dialog', {
+        name: 'Neue Webhook-Adresse für Adapter a1?',
+      });
+      expect(aufrufe).toEqual([]);
+      await user.click(within(neu).getByRole('button', { name: 'Neue Adresse erzeugen' }));
+      const adresse = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse für Adapter a1',
+      });
+      await user.click(within(adresse).getByRole('button', { name: 'Fertig' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Webhook-Adresse für Adapter a1' }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await user.click(
+        within(paneel('Webhook')).getByRole('button', { name: 'Adresse entfernen …' }),
+      );
+      const weg = await screen.findByRole('dialog', {
+        name: 'Webhook-Adresse von Adapter a1 entfernen?',
+      });
+      await user.click(within(weg).getByRole('button', { name: 'Adresse entfernen' }));
+      await waitFor(() =>
+        expect(aufrufe).toEqual([
+          { methode: 'POST', pfad: 'webhook', body: null },
+          { methode: 'DELETE', pfad: 'webhook', body: null },
+        ]),
+      );
+      expect(
+        await within(paneel('Webhook')).findByText('keine Adresse · Abruf nur im Intervall'),
+      ).toBeVisible();
+    });
+
+    it('zeigt das Paneel nur bei einer Art, die einen Webhook nimmt', async () => {
+      stelleBereit(adapterFixture('a1'));
+      rendere();
+      expect(await screen.findByRole('heading', { name: 'Zustand' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Webhook' })).not.toBeInTheDocument();
+    });
+
+    it('lässt die Führungskraft die Adresse nur sehen, nicht erzeugen', async () => {
+      vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+      mitWebhookRouten(diveraAdapterFixture('a1', { webhook: MIT_WEBHOOK }));
+      rendere();
+      await screen.findByRole('heading', { name: 'Webhook' });
+      expect(within(paneel('Webhook')).getByText('Zuletzt aufgerufen')).toBeVisible();
+      expect(
+        within(paneel('Webhook')).queryByRole('button', { name: 'Neue Adresse …' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   /** LLH-2094: das Matrix-Konto trägt den Hinweis zur Verifizierung, andere Arten nicht. */
   it('zeigt beim Matrix-Konto den Hinweis zur Verifizierung', async () => {
     stelleBereit(adapterFixture('a1', { art: 'matrix', art_bezeichnung: 'Matrix' }));
@@ -509,7 +725,7 @@ describe('AdapterAnsicht', () => {
     ).toBeInTheDocument();
   });
 
-  it('zeigt „Erneut vorlegen“ nur beim Stammdaten-Abruf', async () => {
+  it('zeigt „Erneut vorlegen“ nicht bei Arten ohne Schnappschuss', async () => {
     stelleBereit(adapterFixture('a1'));
     rendere();
     await screen.findByRole('button', { name: 'Verbindung prüfen' });
@@ -711,6 +927,16 @@ describe('AdapterAnsicht · abgerufene Veranstaltungen (LLH-2335)', () => {
     expect(zeile.querySelector('[data-lfh="veranstaltung-bemerkung"]')).toBeNull();
     expect(zeile.querySelector('[data-lfh="veranstaltung-ort"]')).toBeNull();
     expect(zeile.textContent).not.toMatch(/·\s*$/);
+  });
+
+  /** LLH-1634: der HiOrg-Server legt Veranstaltungen und Personal-Schnappschüsse an. */
+  it('zeigt beim HiOrg-Server die Veranstaltungen und „Erneut vorlegen“', async () => {
+    stelleBereit(adapterFixture('a1', { art: 'hiorg_efs', art_bezeichnung: 'HiOrg-Server (EFS)' }));
+    liefere([veranstaltung({ kind: 'sonstiges', organizer: '' })]);
+    rendere();
+    const [zeile] = await zeilenDerListe();
+    expect(zeile.querySelector('[data-lfh="veranstaltung-name"]')!.textContent).toBe('Stadtfest');
+    expect(screen.getByRole('button', { name: 'Erneut vorlegen' })).toBeInTheDocument();
   });
 
   it('nennt eine leere Liste', async () => {

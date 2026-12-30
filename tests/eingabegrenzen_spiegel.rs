@@ -321,6 +321,10 @@ fn backend() -> BTreeMap<&'static str, usize> {
         ),
         ("ADAPTER_NAME_MAX", lifeline_hub::routes::adapter::NAME_MAX),
         (
+            "EINWURF_FREIGABE_STELLE_MAX",
+            lifeline_hub::routes::einwurf_zugaenge::FREIGABE_STELLE_MAX,
+        ),
+        (
             "FREMDEBENE_NAME_MAX",
             lifeline_hub::karte_fremdebene::NAME_MAX,
         ),

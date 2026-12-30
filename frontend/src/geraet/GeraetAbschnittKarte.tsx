@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Spin } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
@@ -172,7 +173,10 @@ export default function GeraetAbschnittKarte() {
 
   // Start auf der eigenen Fläche; ohne Fläche wie auf der Lagekarte über die Marker.
   const eigene = flaechen.find((f) => f.id === abschnittId);
-  const bereit = abschnitteQuery.isSuccess && einsatzQuery.isSuccess && einheitenQuery.isSuccess;
+  const bereit =
+    abschnitteQuery.data !== undefined &&
+    einsatzQuery.data !== undefined &&
+    einheitenQuery.data !== undefined;
   const start = !bereit
     ? undefined
     : eigene
@@ -188,7 +192,7 @@ export default function GeraetAbschnittKarte() {
         zonenQuery.dataUpdatedAt,
       )}
     >
-      {abschnitteQuery.isError ? (
+      {isNichtGeladen(abschnitteQuery) ? (
         <Alert type="error" showIcon title="Karte konnte nicht geladen werden" />
       ) : !config || abschnitteQuery.isLoading ? (
         <Spin />

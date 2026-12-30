@@ -16,7 +16,7 @@ dayjs.extend(utc);
  * stehen (Entscheidung D2 in `openspec/changes/archive/2026-11-18-aovwhho1-zeitformate/design.md`).
  *
  * Ganze Minuten, abgerundet; negativ gilt als 0. Der Server bildet dieselbe Form ohne Tage in
- * `src/zeitdarstellung.rs` (`dauer_text`); beide lesen `dauer.faelle.json`.
+ * `crates/lifeline-einsatz/src/zeitdarstellung.rs` (`dauer_text`); beide lesen `dauer.faelle.json`.
  */
 
 /** Wie eine Dauer geschrieben wird; `tage` nur für Einsatzdauer und relative Angaben. */
@@ -49,6 +49,32 @@ export function dauer(minuten: number, opts: DauerOptionen = {}): string {
 export function restMinSek(sekunden: number): string {
   const ganz = Math.max(0, Math.floor(sekunden));
   return `${Math.floor(ganz / 60)}:${zwei(ganz % 60)}`;
+}
+
+/**
+ * Kurze Dauer mit Sekunden, wo Sekunden zählen (Reaktionszeiten der Übungsauswertung, LLH-2724):
+ * „40 s“, „1 min 28 s“, ab einer Stunde wie {@link dauer} („1 h 05 min“). Bruchteile fallen weg.
+ */
+export function dauerSekunden(ms: number): string {
+  const ganz = Math.max(0, Math.floor(ms / 1000));
+  if (ganz < 60) return `${ganz} s`;
+  if (ganz >= 3600) return dauer(ganz / 60);
+  const rest = ganz % 60;
+  return rest === 0
+    ? `${Math.floor(ganz / 60)} min`
+    : `${Math.floor(ganz / 60)} min ${zwei(rest)} s`;
+}
+
+/**
+ * Übungszeit des Trainingsmodus (LLH-2715): „T+0:00“, „T+12:34“, ab einer Stunde „T+1:02:03“,
+ * auch über einen Tag hinaus in Stunden („T+25:00:00“). Bruchteile einer Sekunde fallen weg.
+ */
+export function uebungszeit(ms: number): string {
+  const ganz = Math.max(0, Math.floor(ms / 1000));
+  const stunden = Math.floor(ganz / 3600);
+  const minuten = Math.floor((ganz % 3600) / 60);
+  const sekunden = zwei(ganz % 60);
+  return stunden === 0 ? `T+${minuten}:${sekunden}` : `T+${stunden}:${zwei(minuten)}:${sekunden}`;
 }
 
 /** Vorwort einer relativen Angabe: vergangen, andauernd, kommend, verbleibend. */

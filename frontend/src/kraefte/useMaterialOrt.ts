@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react';
 import type { ZuruecknahmeFilter } from '../api/einheiten';
 import { listEinsatzMaterial, teileAuf, updateDisposition } from '../api/einsatzMaterial';
 import { einsatzKeys } from '../api/queryKeys';
+import type { EinsatzMaterial } from '../api/types';
 import { useFeldKonflikt } from '../components/useFeldKonflikt';
 import { ortPatch, ortSpalten, ortVon, type MaterialOrtRef } from './materialPosten';
 import type { OrtPosten } from './materialOrtWahl';
@@ -102,9 +103,13 @@ export function useMaterialOrt(einsatzId: number) {
    * das Aufteilen mit den Ort-Feldern wie `setOrt`; gleicher Ort schickt nur die Menge.
    */
   const teileAufNach = useCallback(
-    async (em: OrtPosten, menge: number, ziel: MaterialOrtRef | null): Promise<void> => {
+    async (
+      em: OrtPosten & Pick<EinsatzMaterial, 'menge'>,
+      menge: number,
+      ziel: MaterialOrtRef | null,
+    ): Promise<void> => {
       const vorher = ortVon(em);
-      await teileAuf(einsatzId, em.id, menge, ortPatch(ziel, vorher));
+      await teileAuf(einsatzId, em.id, menge, ortPatch(ziel, vorher), undefined, em.menge);
       await syncOrte([vorher, ziel]);
     },
     [einsatzId, syncOrte],

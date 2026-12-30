@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { dialogSteht } from './dialog-kern';
+import { dialogSteht, eingeblendet } from './dialog-kern';
+import { einsatzPerApi } from './einsatz-kern';
 import { zeigeLeistenAnsicht } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 
@@ -108,5 +109,75 @@ for (const { dichte, soll, fuge: fugeBoden, titel } of STAFFEL) {
       Math.abs(titelabstand - titel),
       `Titelabstand (${dichte}): ${titelabstand} px, unverändert ${titel}`,
     ).toBeLessThanOrEqual(SUBPIXEL);
+  });
+}
+
+/**
+ * Rückfrage mit UMBRECHENDEM Fuß (LLH-2667): „Zwischenzeitlich geändert“ (`useFeldKonflikt`) trägt
+ * „Verwerfen und neu laden“ und „Meine Änderung übernehmen“. antds Rückfragefenster ist fest
+ * 416 px breit, die beiden passen in keiner Stufe nebeneinander. Vorher lagen sie senkrecht mit
+ * 0 px aufeinander: die Randfuge wirkte nur waagerecht. `gap` am Fuß hält dieselbe Fuge auch
+ * zwischen den Zeilen; gemessen wird, was zwischen den Knöpfen liegt, gleich ob neben- oder
+ * untereinander.
+ *
+ * Diskriminierend: ohne die Regel misst die senkrechte Fuge 0 px (rot in komfortabel und
+ * handschuh), mit ihr 20 / 24 px. Den Konflikt löst ein PATCH an derselben Angabe aus, während
+ * sie offen ist.
+ */
+for (const { dichte, soll, fuge: fugeBoden } of STAFFEL) {
+  test(`Rückfrage „Zwischenzeitlich geändert“, Stufe ${dichte}: Fuge auch umgebrochen`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await anmelden(page, { startseite: false });
+    const id = await einsatzPerApi(page, `E2E Konfliktfuß ${dichte} ${Date.now()}`);
+
+    await page.setViewportSize(TABLET);
+    await page.goto(`/einsaetze/${id}/einsatzdaten`);
+    await page.evaluate(([schluessel, wert]) => window.localStorage.setItem(schluessel, wert), [
+      DICHTE_SCHLUESSEL,
+      dichte,
+    ] as const);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
+
+    await page.getByRole('button', { name: 'Leitstellen-Nr. eintragen' }).click();
+    await page.getByRole('textbox', { name: 'Leitstellen-Nr.' }).fill('ILS-4712');
+    const fremd = await page.request.patch(`/api/incidents/${id}`, {
+      data: { leitstellen_nr: 'ILS-4711' },
+    });
+    expect(fremd.ok(), await fremd.text()).toBe(true);
+    await page.getByRole('button', { name: 'Leitstellen-Nr. speichern' }).click();
+
+    const dialog = await eingeblendet(
+      page.getByRole('dialog').filter({ hasText: 'Zwischenzeitlich geändert' }),
+    );
+    const verwerfen = await kasten(dialog.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    const meine = await kasten(dialog.getByRole('button', { name: 'Meine Änderung übernehmen' }));
+    // Nebeneinander zählt der waagerechte, untereinander der senkrechte Abstand.
+    const untereinander = meine.y >= verwerfen.y + verwerfen.height - SUBPIXEL;
+    const fuge = untereinander
+      ? zehntel(meine.y - (verwerfen.y + verwerfen.height))
+      : zehntel(meine.x - (verwerfen.x + verwerfen.width));
+
+    test.info().annotations.push({
+      type: 'messwert',
+      description: `${dichte}: Fuge Verwerfen|Meine ${fuge} px (${untereinander ? 'untereinander' : 'nebeneinander'}), Knöpfe ${zehntel(verwerfen.height)} / ${zehntel(meine.height)} px`,
+    });
+
+    for (const [name, k] of [
+      ['Verwerfen und neu laden', verwerfen],
+      ['Meine Änderung übernehmen', meine],
+    ] as const) {
+      expect(
+        k.height,
+        `${name} (${dichte}): ${k.height} px, Soll ≥ ${soll}`,
+      ).toBeGreaterThanOrEqual(soll - SUBPIXEL);
+    }
+    // Kompakt nimmt die Leitlinie aus (Fükw), aber aufeinander liegen dürfen sie auch dort nicht.
+    expect(
+      fuge,
+      `Fuge (${dichte}): ${fuge} px, Soll ${fugeBoden === null ? '> 0' : `≥ ${fugeBoden}`}`,
+    ).toBeGreaterThanOrEqual((fugeBoden ?? 1) - SUBPIXEL);
   });
 }

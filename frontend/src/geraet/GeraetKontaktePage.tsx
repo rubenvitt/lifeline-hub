@@ -12,7 +12,7 @@ import {
   type PersonAnlegenEingabe,
 } from '../api/einsatzPerson';
 import { listeMeldungen } from '../api/meldungen';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { angehaltenOhneStand, isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Meldung, Person, UhsZielAuswahl } from '../api/types';
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
@@ -288,8 +288,8 @@ export default function GeraetKontaktePage() {
     >
       <Paneel titel="Kontakte der Einheit" koerperPolster>
         {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376); die eigenen
-            vorgemerkten stehen darunter. */}
-        {personenQuery.isError || personenAngehalten ? (
+            vorgemerkten stehen darunter. Ein alter Stand bleibt nach einem Verbindungsfehler. */}
+        {isNichtGeladen(personenQuery) ? (
           <Stapel abstand="xs">
             <Alert type="error" showIcon title="Kontakte konnten nicht geladen werden" />
             {personenAngehalten && vorgemerkteZeilen}

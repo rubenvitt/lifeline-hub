@@ -1071,7 +1071,7 @@ describe('Datensicht · Kartenzweig', () => {
     expect(offen).toHaveLength(1);
     const menue = offen[0].querySelector<HTMLElement>('[role="menu"]')!;
     await userEvent.click(within(menue).getByRole('menuitem', { name: /gebunden/ }));
-    expect(onWaehlen).toHaveBeenCalledWith('gebunden');
+    expect(onWaehlen).toHaveBeenCalledWith('gebunden', 'frei');
   });
 
   it('der Zählerstreifen der Tabelle schreibt Zahl vor Wort, mit sichtbarem Trenner (LFH-973)', () => {
@@ -1257,6 +1257,70 @@ describe('Datensicht · Startfläche der leeren Gesamtmenge (LLH-2640)', () => {
     expect(screen.getByText('Keine Treffer für die gewählten Filter')).toBeInTheDocument();
     expect(screen.queryByText('Startfläche')).toBeNull();
   });
+
+  /**
+   * Die erste Zeile montiert `vorDenZeilen` nicht neu: die Kurzeingabe der Betroffenen gibt den
+   * Fokus im nächsten Bild zurück, und kam die Liste erst danach, stand er auf `body` (e2e S7,
+   * LLH-2734). Derselbe Knoten, derselbe Fokus.
+   */
+  it.each([390, 1366])(
+    'die erste Zeile lässt `vorDenZeilen` stehen, samt Fokus — %i px',
+    (breite) => {
+      setzeViewportBreite(breite);
+      const eingabe = <input aria-label="Kurzeingabe" />;
+      const props = { anfang, vorDenZeilen: eingabe, suche: { platzhalter: 'Suche' } };
+      const { rerender } = rendere({ ...props, daten: [] });
+      const feld = screen.getByRole('textbox', { name: 'Kurzeingabe' });
+      feld.focus();
+      expect(feld).toHaveFocus();
+
+      rerender(
+        <Datensicht<Fahrzeug, FahrzeugKey>
+          bezeichnung="Fahrzeuge im Einsatz"
+          spalten={spalten}
+          daten={[F(1, 'Florian 1')]}
+          zeilenSchluessel="id"
+          karte={karte}
+          {...props}
+        />,
+      );
+      expect(screen.queryByText('Startfläche')).toBeNull();
+      expect(screen.getByRole('textbox', { name: 'Kurzeingabe' })).toBe(feld);
+      expect(feld).toHaveFocus();
+    },
+  );
+
+  /**
+   * Auch das Ende des Ladens montiert `vorDenZeilen` nicht neu: die Kurzeingabe steht schon beim
+   * Laden. Kam die leere Liste erst, während jemand tippte, landeten die übrigen Zeichen und das
+   * Enter im abgehängten Feld (Vitest PersonenPage, „merkt offline vor“, LLH-2676).
+   */
+  it.each([390, 1366])(
+    'das Ende des Ladens lässt `vorDenZeilen` stehen, samt Fokus — %i px',
+    (breite) => {
+      setzeViewportBreite(breite);
+      const eingabe = <input aria-label="Kurzeingabe" />;
+      const props = { anfang, vorDenZeilen: eingabe, suche: { platzhalter: 'Suche' } };
+      const { rerender } = rendere({ ...props, daten: [], ladend: true });
+      const feld = screen.getByRole('textbox', { name: 'Kurzeingabe' });
+      feld.focus();
+      expect(feld).toHaveFocus();
+
+      rerender(
+        <Datensicht<Fahrzeug, FahrzeugKey>
+          bezeichnung="Fahrzeuge im Einsatz"
+          spalten={spalten}
+          daten={[]}
+          zeilenSchluessel="id"
+          karte={karte}
+          {...props}
+        />,
+      );
+      expect(screen.getByText('Startfläche')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Kurzeingabe' })).toBe(feld);
+      expect(feld).toHaveFocus();
+    },
+  );
 });
 
 describe('Datensicht · Aufklappbereich (LFH-676)', () => {

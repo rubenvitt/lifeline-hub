@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  regiePfad,
+  regieplanPfad,
+  mitHelferAlarm,
   personDruckPfad,
   registrierlisteDruckPfad,
   geraetRegistrierlisteDruckPfad,
@@ -141,6 +144,21 @@ describe('deeplinks — Basis', () => {
     // Ohne Hinweis bleibt die Adresse, wie sie war.
     expect(einsatzPfad(8, {})).toBe('/einsaetze/8');
     expect(einsatzPfad(8, { modul: null })).toBe('/einsaetze/8');
+  });
+
+  it('einsatzPfad trägt den Link-Auftrag „Helfer alarmieren“ (LLH-2580)', () => {
+    expect(einsatzPfad(8, { helferAlarm: true })).toBe('/einsaetze/8?helfer-alarm=1');
+    expect(einsatzPfad(8, { modul: 'etb', helferAlarm: true })).toBe(
+      '/einsaetze/8?modul=etb&helfer-alarm=1',
+    );
+    expect(einsatzPfad(8, { helferAlarm: false })).toBe('/einsaetze/8');
+  });
+
+  it('mitHelferAlarm reicht den Auftrag an ein Ziel weiter, sonst nichts', () => {
+    const mit = new URLSearchParams('helfer-alarm=1&modul=etb');
+    expect(mitHelferAlarm('etb', mit)).toBe('etb?helfer-alarm=1');
+    expect(mitHelferAlarm('karte?x=1', mit)).toBe('karte?x=1&helfer-alarm=1');
+    expect(mitHelferAlarm('etb', new URLSearchParams('modul=etb'))).toBe('etb');
   });
 
   it('parseModulHinweis nimmt nur die Form eines Modulschlüssels', () => {
@@ -1262,6 +1280,13 @@ describe('etbPfad mit Filterachse (LFH-342 · C7)', () => {
     );
     expect(etbFilterPfad(7, {}, { eintrag: 5 })).toBe('/einsaetze/7/etb?eintrag=5&system=an');
     expect(etbFilterPfad(7, { typ: 'system' })).toBe('/einsaetze/7/etb?typ=system');
+  });
+});
+
+describe('regiePfad, regieplanPfad (LLH-2717)', () => {
+  it('liegen unter den Einsatzdaten', () => {
+    expect(regiePfad(7)).toBe('/einsaetze/7/einsatzdaten/regie');
+    expect(regieplanPfad(7)).toBe('/einsaetze/7/einsatzdaten/regie/druck');
   });
 });
 

@@ -1,4 +1,5 @@
 import { useCallback, type ReactNode } from 'react';
+import { RAHMEN_UNTEN } from './rahmenUnten';
 
 /**
  * Begrenzt eine Arbeitsfläche auf die verbleibende Fensterhöhe (LFH-459).
@@ -27,7 +28,7 @@ export default function FensterRahmen({
         // Lange Notizen dürfen die Arbeitsfläche nicht verdrängen. Der Mindestbedarf
         // enthält die GEMESSENE Kopfhöhe, keine dichteabhängige Schätzung.
         const mindestbedarf = kopfElement.getBoundingClientRect().height + mindestHoehe;
-        el.style.height = `max(${mindestbedarf}px, calc(100dvh - ${oben}px - var(--lfh-seiten-polsterung, 0px)))`;
+        el.style.height = `max(${mindestbedarf}px, calc(100dvh - ${oben}px - ${RAHMEN_UNTEN} - var(--lfh-seiten-polsterung, 0px)))`;
       };
       messen();
       // Ein Style-Write im ResizeObserver würde erneut die beobachteten Vorfahren

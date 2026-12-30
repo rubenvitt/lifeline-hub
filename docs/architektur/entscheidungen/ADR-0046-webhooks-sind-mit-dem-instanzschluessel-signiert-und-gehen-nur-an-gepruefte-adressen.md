@@ -4,7 +4,7 @@ titel: Webhooks sind mit dem Instanzschlüssel signiert und gehen nur an geprüf
 status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
-  - src/public_api/webhook/**
+  - crates/lifeline-fachmodule/src/public_api/webhook/**
   - src/routes/anbindungen_webhook.rs
 herleitung:
   - openspec/changes/archive/2026-11-14-z6ds0ed9-webhooks-outbox/design.md
@@ -37,12 +37,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange '\.no_proxy\(\)' src/public_api/webhook/ziel.rs
-verlange 'redirect::Policy::none\(\)' src/public_api/webhook/ziel.rs
-verlange 'dns_resolver\(Arc::new\(WebhookResolver' src/public_api/webhook/ziel.rs
-verlange 'pub const EVENT_TYP: &str = "lifeline-event\+jwt"' src/instanz/signatur.rs
-verbiete '[Hh]mac' 'src/public_api/webhook/**/*.rs'
-verbiete 'INSERT (OR [A-Z]+ )?INTO maschine_ereignis' 'src/public_api/webhook/**/*.rs'
+verlange '\.no_proxy\(\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'redirect::Policy::none\(\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'dns_resolver\(Arc::new\(WebhookResolver' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'pub const EVENT_TYP: &str = "lifeline-event\+jwt"' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verbiete '[Hh]mac' 'crates/lifeline-fachmodule/src/public_api/webhook/**/*.rs'
+verbiete 'INSERT (OR [A-Z]+ )?INTO maschine_ereignis' 'crates/lifeline-fachmodule/src/public_api/webhook/**/*.rs'
 ```
 
 ## Kontext

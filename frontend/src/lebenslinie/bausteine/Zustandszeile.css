@@ -1,0 +1,9 @@
+/* Zustandszeile: ruhig, links, wo die erste Zeile stünde. Laden bewegt sich nicht. */
+.ll-zustandszeile {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding-block: calc(var(--ll-b) * 0.5);
+  color: var(--ll-neben);
+}

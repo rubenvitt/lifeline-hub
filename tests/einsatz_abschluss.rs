@@ -679,7 +679,7 @@ async fn ein_geraet_bekommt_403() {
     abgeschlossen(&app, &admin, e).await;
     let benutzer: Benutzer = sqlx::query_as(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-                aktiv, erstellt_at FROM benutzer WHERE benutzername = 'admin'",
+                aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE benutzername = 'admin'",
     )
     .fetch_one(&pool)
     .await

@@ -4,7 +4,7 @@ titel: Ein dauerhafter Zugang entsteht nur im Bestätigungsfenster der Sitzung
 status: akzeptiert
 datum: 2026-11-30
 gilt_fuer:
-  - src/auth/**
+  - crates/lifeline-einsatz/src/auth/**
   - src/routes/auth.rs
   - src/routes/bestaetigung.rs
   - src/routes/passkeys.rs
@@ -46,10 +46,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'pub const FENSTER: Duration = Duration::minutes\(10\)' src/auth/bestaetigung.rs
+verlange 'pub const FENSTER: Duration = Duration::minutes\(10\)' crates/lifeline-einsatz/src/auth/bestaetigung.rs
 verlange 'ist_bestaetigt\(&state\.pool' src/routes/auth.rs
 verlange 'GRUND_BESTAETIGUNG_NOETIG' src/routes/auth.rs
-verlange 'Anmeldeweg::Passwort \| Anmeldeweg::Totp \| Anmeldeweg::Webauthn \| Anmeldeweg::Dev' src/auth/provider/mod.rs
+verlange 'Anmeldeweg::Passwort \| Anmeldeweg::Totp \| Anmeldeweg::Webauthn \| Anmeldeweg::Dev' crates/lifeline-einsatz/src/auth/provider/mod.rs
 verlange 'check_passkey_pflicht' src/routes/bestaetigung.rs
 verlange 'GRUND_LETZTER_PASSKEY' src/routes/passkeys.rs
 verlange 'entferne_alle\(conn' src/routes/instanz.rs

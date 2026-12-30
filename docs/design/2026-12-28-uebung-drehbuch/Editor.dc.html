@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Drehbuch bearbeiten</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4d94d6;text-decoration:none}a:hover{color:#7db3e8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; background: #08090b; font-family: Archivo, system-ui, sans-serif; color: #e8ebee; padding: 24px">
+<div style="max-width: 1232px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #9fa7b0"><a href="Main.dc.html">Drehbücher</a> › Bearbeiten</span><h1 style="margin: 0; font-size: 16px; font-weight: 600">Starkregen Musterstadt – Abend der Pegelspitze</h1></div>
+<div style="display: flex; gap: 8px; align-items: center"><span style="font-size: 12px; color: #e8cc3a">Nicht gespeichert</span><button type="button" style="height: 30px; padding: 0 14px; background: #2a2e33; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600; border-radius: 0">Auslesen</button><button type="button" style="height: 30px; padding: 0 14px; background: #4d94d6; color: #08090b; border: 0; font-size: 14px; font-weight: 600; border-radius: 0">Speichern</button></div>
+</div>
+<div style="font-size: 13px; color: #9fa7b0; border: 1px solid #22262b; background: #151719; padding: 8px 12px">Nur erfundene Orte, Namen und Funkrufnamen.</div>
+<section style="background: #151719; border: 1px solid #2e343a; padding: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<label style="grid-column: span 2; display: flex; flex-direction: column; gap: 6px; font-size: 13px">Titel<input value="Starkregen Musterstadt – Abend der Pegelspitze" style="height: 30px; box-sizing: border-box; padding: 0 10px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">Startwert<input value="4711" style="height: 30px; box-sizing: border-box; padding: 0 10px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px"></label>
+<label style="grid-column: span 3; display: flex; flex-direction: column; gap: 6px; font-size: 13px">Beschreibung<textarea rows="2" style="box-sizing: border-box; padding: 8px 10px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px; resize: vertical">Etwa 75 Minuten. Die Regie spielt Leitstelle, Einheiten und Anrufer; die Übenden führen die Einsatzleitung.</textarea></label>
+</section>
+<section style="background: #151719; border: 1px solid #2e343a">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #22262b"><div style="display: flex; gap: 10px; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Besetzung</h2><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #9fa7b0">4</span></div><button type="button" style="height: 30px; padding: 0 14px; background: #2a2e33; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600; border-radius: 0">Rolle hinzufügen</button></div>
+<div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; min-width: 720px">
+<thead><tr><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600; width: 30%">Rolle</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600; width: 18%">Stellenart</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Vorschlag</th><th style="width: 110px"></th></tr></thead>
+<tbody><tr style="border-top: 1px solid #22262b">
+<td style="padding: 6px 12px"><input aria-label="Rolle" value="Sanitätszug" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px"><div style="height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #6c747d; display: flex; align-items: center; justify-content: space-between; font-size: 14px">Einheit<span aria-hidden="true" style="color: #9fa7b0">▾</span></div></td>
+<td style="padding: 6px 12px"><input aria-label="Vorschlag" value="Sanitätszug Musterstadt" placeholder="Stelle im Einsatz" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px; text-align: right"><button type="button" aria-label="Rolle entfernen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Entfernen</button></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 6px 12px"><input aria-label="Rolle" value="Rettungsstaffel" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px"><div style="height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #6c747d; display: flex; align-items: center; justify-content: space-between; font-size: 14px">Einheit<span aria-hidden="true" style="color: #9fa7b0">▾</span></div></td>
+<td style="padding: 6px 12px"><input aria-label="Vorschlag" value="Rettungsstaffel" placeholder="Stelle im Einsatz" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px; text-align: right"><button type="button" aria-label="Rolle entfernen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Entfernen</button></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 6px 12px"><input aria-label="Rolle" value="Betreuungsgruppe" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px"><div style="height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #6c747d; display: flex; align-items: center; justify-content: space-between; font-size: 14px">Einheit<span aria-hidden="true" style="color: #9fa7b0">▾</span></div></td>
+<td style="padding: 6px 12px"><input aria-label="Vorschlag" value="Betreuungsgruppe" placeholder="Stelle im Einsatz" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px; text-align: right"><button type="button" aria-label="Rolle entfernen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Entfernen</button></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 6px 12px"><input aria-label="Rolle" value="Leitstelle" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px"><div style="height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #6c747d; display: flex; align-items: center; justify-content: space-between; font-size: 14px">Leitstelle<span aria-hidden="true" style="color: #9fa7b0">▾</span></div></td>
+<td style="padding: 6px 12px"><input aria-label="Vorschlag" value="" placeholder="Stelle im Einsatz" style="width: 100%; height: 30px; box-sizing: border-box; padding: 0 8px; background: #151719; color: #e8ebee; border: 1px solid #6c747d; font: inherit; font-size: 14px"></td>
+<td style="padding: 6px 12px; text-align: right"><button type="button" aria-label="Rolle entfernen" style="height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600; color: #9fa7b0">Entfernen</button></td>
+</tr></tbody></table></div>
+</section>
+<section style="background: #151719; border: 1px solid #2e343a">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #22262b"><div style="display: flex; gap: 10px; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Einlagen</h2><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #9fa7b0">13 · 1:12:00</span></div><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 14px; background: #2a2e33; color: #e8ebee; border: 1px solid #6c747d; font-size: 14px; font-weight: 600; border-radius: 0">Einlage hinzufügen</a></div>
+<div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; min-width: 900px">
+<thead><tr><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600; width: 32px">Nr</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Zeit</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Weg</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Absender</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Wortlaut</th><th style="text-align: left; padding: 8px 12px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9199a2; font-weight: 600">Erwartet</th><th></th></tr></thead>
+<tbody><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">1</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+00:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Telefon</td>
+<td style="padding: 8px 12px; font-size: 13px">Leitstelle</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Leitstelle an Einsatzleitung: Der Pegel am Mühlbach steigt weiter, ab sofort Warnstufe 3 …</td>
+<td style="padding: 8px 12px; font-size: 13px">ETB</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">2</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+05:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Funk</td>
+<td style="padding: 8px 12px; font-size: 13px">Sanitätszug</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Sanitätszug an Einsatzleitung: Bereitstellungsraum an der Feuerwache erreicht, 18 Kräfte …</td>
+<td style="padding: 8px 12px; font-size: 13px">ETB</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">3</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+10:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Telefon</td>
+<td style="padding: 8px 12px; font-size: 13px">Anrufer</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Ich wohne im Kellerweg. Im Keller steht das Wasser kniehoch …</td>
+<td style="padding: 8px 12px; font-size: 13px">Meldung · Auftrag</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">4</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+15:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Funk</td>
+<td style="padding: 8px 12px; font-size: 13px">Rettungsstaffel</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Rettungsstaffel an Einsatzleitung: Kellerweg erreicht. Eine Person, 82 Jahre …</td>
+<td style="padding: 8px 12px; font-size: 13px">ETB · Meldung</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">5</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+22:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Telefon</td>
+<td style="padding: 8px 12px; font-size: 13px">Polizei</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Polizei, Lagedienst: Die Brücke in der Bahnhofstraße wird in zehn Minuten gesperrt …</td>
+<td style="padding: 8px 12px; font-size: 13px">ETB · Lagekarte</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr><tr style="border-top: 1px solid #22262b">
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #9fa7b0; font-variant-numeric: tabular-nums">6</td>
+<td style="padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums">T+28:00</td>
+<td style="padding: 8px 12px; font-size: 13px">Funk</td>
+<td style="padding: 8px 12px; font-size: 13px">Betreuungsgruppe</td>
+<td style="padding: 8px 12px; font-size: 13px; color: #9fa7b0; max-width: 420px">Betreuungsgruppe an Einsatzleitung: In der Turnhalle sind 35 Personen angekommen …</td>
+<td style="padding: 8px 12px; font-size: 13px">Meldung · Nachforderung</td>
+<td style="padding: 4px 12px; text-align: right"><a href="Einlage.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 8px; background: transparent; color: #4d94d6; border: 0; font-size: 14px; font-weight: 600">Bearbeiten</a></td>
+</tr></tbody></table></div>
+<div style="padding: 8px 12px; border-top: 1px solid #22262b; font-size: 13px; color: #9fa7b0">7 weitere</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

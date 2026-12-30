@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../test/utils';
@@ -29,11 +29,14 @@ const KENNUNG = 'Florian 44/1';
  * zusätzlich über `pointerEvents` filtern und genau einen Treffer verlangen.
  * Muster: `meldungen/MeldungKarte.test.tsx`.
  */
-async function oeffneMenue(): Promise<HTMLElement> {
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(KENNUNG) }));
-  const offen = [...document.querySelectorAll<HTMLElement>('.ant-dropdown')].filter(
+const offeneMenues = () =>
+  [...document.querySelectorAll<HTMLElement>('.ant-dropdown')].filter(
     (d) => !d.classList.contains('ant-dropdown-hidden') && d.style.pointerEvents !== 'none',
   );
+
+async function oeffneMenue(): Promise<HTMLElement> {
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(KENNUNG) }));
+  const offen = offeneMenues();
   expect(offen).toHaveLength(1);
   const menue = offen[0].querySelector<HTMLElement>('[role="menu"]');
   if (!menue) throw new Error('Das Statusmenü ließ sich nicht öffnen');
@@ -73,7 +76,32 @@ describe('StatusWahl', () => {
     const menue = await oeffneMenue();
     await userEvent.click(within(menue).getByRole('menuitem', { name: /Am Einsatzort/ }));
     expect(onWaehlen).toHaveBeenCalledTimes(1);
-    expect(onWaehlen).toHaveBeenCalledWith(4);
+    expect(onWaehlen).toHaveBeenCalledWith(4, null);
+  });
+
+  it('meldet dazu den Wert beim Öffnen, auch wenn er bei offenem Menü wechselt', async () => {
+    const onWaehlen = vi.fn();
+    const wahl = (aktuell: number) => (
+      <StatusWahl<number>
+        darstellung={frei}
+        optionen={OPTIONEN}
+        kennung={KENNUNG}
+        onWaehlen={onWaehlen}
+        aktuell={aktuell}
+        darfSchreiben
+      />
+    );
+    const { rerender } = renderMitProviders(wahl(1));
+    const menue = await oeffneMenue();
+    rerender(wahl(6));
+    await userEvent.click(within(menue).getByRole('menuitem', { name: /Am Einsatzort/ }));
+    expect(onWaehlen).toHaveBeenLastCalledWith(4, 1);
+
+    // Beim nächsten Öffnen zählt der neue Wert.
+    await waitFor(() => expect(offeneMenues()).toHaveLength(0));
+    const zweites = await oeffneMenue();
+    await userEvent.click(within(zweites).getByRole('menuitem', { name: /Am Einsatzort/ }));
+    expect(onWaehlen).toHaveBeenLastCalledWith(4, 6);
   });
 
   it('ohne Schreibrecht gibt es KEINEN Auslöser — das Etikett bleibt', () => {
@@ -147,7 +175,7 @@ describe('StatusWahl', () => {
     const { onWaehlen } = aufbauen({ darstellung: null });
     const menue = await oeffneMenue();
     await userEvent.click(within(menue).getByRole('menuitem', { name: /Frei auf Funk/ }));
-    expect(onWaehlen).toHaveBeenCalledWith(1);
+    expect(onWaehlen).toHaveBeenCalledWith(1, null);
   });
 
   describe('Menü: Kopf und Lage (LLH-1781)', () => {

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useEffect, useState } from 'react';
 import { Alert, App, Button, Form, Input, Modal, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -356,7 +357,7 @@ export default function EinsatzGeraete() {
   if (!geraeteLesen && !helferLesen && !freigabenLesen) {
     return <SeitenLeer titel={RECHTE_TEXT} />;
   }
-  if (geraeteLesen && (geraeteQ.isError || !geraeteQ.data)) {
+  if (geraeteLesen && (isNichtGeladen(geraeteQ) || !geraeteQ.data)) {
     return (
       <SeitenFehler
         text="Geräte nicht ladbar"

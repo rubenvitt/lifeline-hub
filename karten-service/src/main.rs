@@ -31,16 +31,15 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     match &cfg.command {
-        Command::SchluesselErzeugen => {
-            schluessel_erzeugen();
-            return Ok(());
+        Command::SchluesselErzeugen { nur_pq } => {
+            return schluessel_erzeugen(nur_pq.then_some(cfg.manifest_schluessel.as_str()));
         }
         Command::ManifestPruefen { datei, schluessel } => {
             return manifest_pruefen(datei, schluessel.as_deref());
         }
         _ => {}
     }
-    let signierer = signierer_aus(&cfg.manifest_schluessel)?;
+    let signierer = signierer_aus(&cfg.manifest_schluessel, &cfg.manifest_schluessel_pq)?;
 
     let storage: Arc<dyn Storage> = Arc::new(S3Storage::neu(&cfg.storage_bucket, &cfg.base_url)?);
     let runner: Arc<dyn build::BuildRunner> = Arc::new(build::make_runner::MakeRunner {
@@ -97,7 +96,7 @@ async fn main() -> anyhow::Result<()> {
             build_lokal(slug, all, &registry, runner, storage, bestand, signierer).await
         }
         Command::Adressindex { .. }
-        | Command::SchluesselErzeugen
+        | Command::SchluesselErzeugen { .. }
         | Command::ManifestPruefen { .. } => unreachable!("oben behandelt"),
     }
 }
@@ -146,44 +145,72 @@ async fn build_lokal(
     Ok(())
 }
 
-/// `KS_MANIFEST_SCHLUESSEL` lesen (LLH-2203). Leer: kein Signieren, mit Warnung; unlesbar: Abbruch,
-/// damit ein Tippfehler nicht still ein unsigniertes Manifest veröffentlicht.
-fn signierer_aus(text: &str) -> anyhow::Result<Option<Arc<Signierer>>> {
+/// `KS_MANIFEST_SCHLUESSEL` und `KS_MANIFEST_SCHLUESSEL_PQ` lesen (LLH-2203, LLH-2655). Leer: kein
+/// Signieren, mit Warnung; unlesbar: Abbruch, damit ein Tippfehler nicht still ein unsigniertes
+/// Manifest veröffentlicht. Ein ML-DSA-Seed ohne Ed25519-Schlüssel bricht ebenso ab.
+fn signierer_aus(text: &str, pq: &str) -> anyhow::Result<Option<Arc<Signierer>>> {
     if text.trim().is_empty() {
+        if !pq.trim().is_empty() {
+            anyhow::bail!("KS_MANIFEST_SCHLUESSEL_PQ ohne KS_MANIFEST_SCHLUESSEL");
+        }
         tracing::warn!(
-            "KS_MANIFEST_SCHLUESSEL fehlt: das Manifest wird nicht signiert (ADR-0121, Runbook)"
+            "KS_MANIFEST_SCHLUESSEL fehlt: das Manifest wird nicht signiert (ADR-0194, Runbook)"
         );
         return Ok(None);
     }
-    let s =
+    let mut s =
         Signierer::aus_text(text).map_err(|e| anyhow::anyhow!("KS_MANIFEST_SCHLUESSEL: {e}"))?;
+    if pq.trim().is_empty() {
+        tracing::warn!(
+            "KS_MANIFEST_SCHLUESSEL_PQ fehlt: das Manifest wird nur mit Ed25519 signiert (ADR-0194)"
+        );
+    } else {
+        s = s
+            .mit_pq_text(pq)
+            .map_err(|e| anyhow::anyhow!("KS_MANIFEST_SCHLUESSEL_PQ: {e}"))?;
+    }
     tracing::info!(
         schluessel = %signatur::schluessel_text(&s.oeffentlich()),
+        hybrid = s.geheim_text_pq().is_some(),
         "Manifest wird signiert"
     );
     Ok(Some(Arc::new(s)))
 }
 
-/// `schluessel-erzeugen`: neues Schlüsselpaar aus dem Zufall des Systems.
-fn schluessel_erzeugen() {
-    let mut geheim = [0u8; 32];
-    getrandom::fill(&mut geheim).expect("Zufallsquelle des Systems");
-    let s = Signierer::aus_bytes(geheim);
+/// `schluessel-erzeugen`: neues Schlüsselpaar aus dem Zufall des Systems. Mit `vorhanden` (dem
+/// Ed25519-Schlüssel aus `KS_MANIFEST_SCHLUESSEL`) bleibt er, und nur der ML-DSA-Teil ist neu.
+fn schluessel_erzeugen(vorhanden: Option<&str>) -> anyhow::Result<()> {
+    let zufall = || {
+        let mut b = [0u8; 32];
+        getrandom::fill(&mut b).expect("Zufallsquelle des Systems");
+        b
+    };
+    let s = match vorhanden {
+        Some(text) => Signierer::aus_text(text)
+            .map_err(|e| anyhow::anyhow!("--nur-pq braucht KS_MANIFEST_SCHLUESSEL: {e}"))?,
+        None => Signierer::aus_bytes(zufall()),
+    }
+    .mit_pq(zufall());
+    println!("Private Schlüssel (nur in die Umgebung des karten-service):");
+    if vorhanden.is_none() {
+        println!("KS_MANIFEST_SCHLUESSEL={}", s.geheim_text());
+    }
     println!(
-        "Privater Schlüssel (nur in die Umgebung des karten-service, KS_MANIFEST_SCHLUESSEL):"
+        "KS_MANIFEST_SCHLUESSEL_PQ={}",
+        s.geheim_text_pq().unwrap_or_default()
     );
-    println!("{}", s.geheim_text());
     println!();
     println!(
         "Öffentlicher Schlüssel (in crates/karten-katalog/manifest-schluessel.pub eintragen):"
     );
-    println!("{}", signatur::schluessel_text(&s.oeffentlich()));
+    println!("{}", s.vertraut().text());
+    Ok(())
 }
 
 /// `manifest-pruefen`: eine Hülle gegen einen Schlüssel prüfen.
 fn manifest_pruefen(datei: &std::path::Path, schluessel: Option<&str>) -> anyhow::Result<()> {
     let vertraut = match schluessel {
-        Some(t) => vec![signatur::oeffentlichen_schluessel_lesen(t).map_err(anyhow::Error::msg)?],
+        Some(t) => vec![signatur::vertraut_lesen(t).map_err(anyhow::Error::msg)?],
         None => signatur::einkompilierte_schluessel(),
     };
     if vertraut.is_empty() {
@@ -193,7 +220,8 @@ fn manifest_pruefen(datei: &std::path::Path, schluessel: Option<&str>) -> anyhow
     let huelle: signatur::SignierterKatalog = serde_json::from_slice(&js)?;
     let eintraege = huelle.pruefe(&vertraut)?;
     println!(
-        "Signatur gültig (Schlüssel {}), {} Einträge",
+        "Signatur gültig (format {}, Schlüssel {}), {} Einträge",
+        huelle.format,
         huelle.schluessel,
         eintraege.len()
     );

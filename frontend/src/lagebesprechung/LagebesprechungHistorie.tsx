@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { fetchLagebesprechungen } from '../api/lagebesprechung';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Lagebesprechung } from '../api/types';
@@ -46,7 +46,7 @@ function Entschluss({ text, nr }: { text: string; nr: number }) {
  * Abschluss gesetzte Termin und der ETB-Sprung.
  *
  * „Nächste Lagebesprechung“ ist der SNAPSHOT beim Abschluss: wurde der Termin nicht angefasst,
- * übernahm der Server den geltenden (`src/lagebesprechung/repo.rs`). Auf der Stab-Seite stand der
+ * übernahm der Server den geltenden (`crates/lifeline-fuehrung/src/lagebesprechung/repo.rs`). Auf der Stab-Seite stand der
  * Verlauf über der Besetzung und war deshalb auf drei Einträge begrenzt; hier gehört die Seite
  * ihm, die Begrenzung fällt (design.md D7).
  */
@@ -57,13 +57,11 @@ export default function LagebesprechungHistorie({ einsatzId }: { einsatzId: numb
     queryFn: () => fetchLagebesprechungen(einsatzId),
   });
 
-  // Fehler ≠ leer, entschieden über die LÄNGE, nicht den Wahrheitswert: `[]` ist truthy, und
-  // „Stand veraltet" über „Noch keine Lagebesprechung abgeschlossen" wäre eine Aussage über eine
-  // unbekannte Menge.
-  const anzahl = query.data?.length ?? 0;
-  // Ohne Netz angehalten und ohne Stand ist der Verlauf nicht geladen, nicht leer (LLH-2376).
-  const gescheitert = (query.isError && anzahl === 0) || angehaltenOhneStand(query);
-  const standVeraltet = query.isError && anzahl > 0;
+  // Ohne Stand (auch ohne Netz angehalten, LLH-2376) ist der Verlauf nicht geladen, nicht leer. Ein
+  // vorgehaltener leerer Verlauf ist nach einem Verbindungsfehler ein Stand: „Noch keine
+  // Lagebesprechung abgeschlossen“ mit dem Hinweis, dass er veraltet sein kann (LLH-2674).
+  const gescheitert = isNichtGeladen(query);
+  const standVeraltet = query.isError && !gescheitert;
 
   if (gescheitert) {
     return (
@@ -105,7 +103,12 @@ export default function LagebesprechungHistorie({ einsatzId }: { einsatzId: numb
 
   return (
     <>
-      {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void query.refetch()} />}
+      {standVeraltet && (
+        <SeitenStandVeraltet
+          deckt={[einsatzKeys.lagebesprechungen(einsatzId)]}
+          onWiederholen={() => void query.refetch()}
+        />
+      )}
       {/* Einbauort ist das Paneel „Verlauf“ (h2): jede Lagebesprechung ein Gegenstand mit
           Entschluss und Termin darunter, ihr Titel h3 (LFH-826). */}
       <Liste

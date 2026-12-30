@@ -63,7 +63,7 @@ export default function EvakuierungPage() {
   }
 
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="evakuierung" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -138,7 +138,10 @@ export default function EvakuierungPage() {
       ) : (
         <>
           {veraltet && (
-            <SeitenStandVeraltet onWiederholen={() => void evakuierungQuery.refetch()} />
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.evakuierung(einsatzId)]}
+              onWiederholen={() => void evakuierungQuery.refetch()}
+            />
           )}
           <EvakuierungKennzahlen bezirke={bezirke} ladend={ladend} />
           <BezirkTabelle

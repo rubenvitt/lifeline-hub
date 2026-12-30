@@ -1718,7 +1718,7 @@ async fn replay_derselben_client_id_legt_die_sichtung_nicht_doppelt_an() {
     // nicht der Riegel. Der ist gegen ein Rennen zwischen Pool-Read und `BEGIN IMMEDIATE`
     // gebaut, das ein sequentieller HTTP-Test nicht erzeugen kann; die Begründung steht am
     // Code. Ein ehrlicher Beweis wäre ein Tx-Test nach dem Muster von
-    // `src/person/repo.rs` (zweimal `anlegen_tx_mit_optionen`, `neu1` / `!neu2`) — er müsste
+    // `crates/lifeline-einsatz/src/person/repo.rs` (zweimal `anlegen_tx_mit_optionen`, `neu1` / `!neu2`) — er müsste
     // die Sichtungslogik allerdings erst aus dem Handler herauslösen.
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;

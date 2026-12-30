@@ -1,0 +1,292 @@
+/* Akte im Seitenplatz: Kopf und Fuß stehen, der Inhalt rollt in sich. Die Breite gibt der Platz. */
+.ll-akte {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: var(--ll-blatt);
+}
+
+.ll-akte:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-akte-kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ll-a);
+  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  /* Ist die Seite gerollt, klebt die Akte unter den Tasten des Kopfs. */
+  padding-block-start: max(var(--ll-b) * 0.5, var(--ll-a));
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+/* An Stelle des Inhalts steht der Rückweg vorn, wo ihn jeder sucht. */
+.ll-akte-kopf[data-statt] {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.ll-akte-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-titel {
+  margin: 0;
+  font-size: var(--ll-t3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ll-akte-inhalt {
+  display: grid;
+  gap: calc(var(--ll-b) * 1.1);
+  align-content: start;
+  min-width: 0;
+  padding: calc(var(--ll-b) * 0.75) calc(var(--ll-b) * 0.9);
+  overflow-y: auto;
+  overscroll-behavior: contain; /* am Ende rollt nicht die Seite daneben weiter */
+}
+
+.ll-akte-inhalt > * {
+  min-width: 0;
+}
+
+.ll-akte-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  /* Unten der Abstand der Hand: Darunter beginnen Zeitlinie, Schreibzeile oder Bereiche. Was er mehr
+     nimmt, gibt der Rand oben her; so hoch rechnet `Rahmen.css` mit ihm. */
+  --ll-fuss-unten: max(var(--ll-b) * 0.5, var(--ll-a));
+
+  padding: calc(var(--ll-b) - var(--ll-fuss-unten)) calc(var(--ll-b) * 0.9) var(--ll-fuss-unten);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Mit Handschuh gehört die Breite den Tasten: So stehen Haupttaste und zweite in einer Reihe. */
+.ll[data-hand='handschuh'] .ll-akte-fuss {
+  padding-inline: calc(var(--ll-b) * 0.6);
+}
+
+/* Solange der Inhalt fragt, eine Angabe offen ist oder ein Teil sagt, dass er dran ist, weicht der
+   Fuß: Folge und Auswahl brauchen seinen Platz. Fragt oder meldet er selbst etwas, bleibt er. */
+.ll-akte:has(
+    > .ll-akte-inhalt
+      :is(.ll-angabe-offen, .ll-rueckfrage-frage:not(.ll-rueckfrage-fehler), [data-dran])
+  )
+  > .ll-akte-fuss:not(:has([role='alert'])) {
+  display: none;
+}
+
+/* Höchstens eine Taste ist gefüllt, und sie folgt der begonnenen Eingabe (Regel 8). Eine gesperrte
+   zählt auf keiner Seite: Sie hat weder Rahmen noch Fläche (Regel 9). */
+.ll-akte:has(> .ll-akte-inhalt .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt)
+  > .ll-akte-fuss
+  .ll-taste-platz:not([data-zustand='gesperrt'])
+  > .ll-taste-haupt {
+  border-color: var(--ll-rand);
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+}
+
+/* Am Handy steht der Kopf an der Stelle der Ortszeile und ist wie sie ein Streifen des Rahmens: Die
+   Tasten füllen seine Höhe. Darunter höchstens zwei Zeilen zur Lage. */
+.ll-akte-kopf[data-handy] {
+  display: grid;
+  grid-template-areas:
+    'weg titel mehr'
+    'lage lage lage';
+  grid-template-rows: minmax(max(52px, var(--ll-ziel)), auto) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.ll-akte-kopf[data-handy] > .ll-akte-titel {
+  grid-area: titel;
+  align-self: center;
+  padding-inline: calc(var(--ll-b) * 0.4);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* Ohne „‹ zurück“ beginnt der Titel an der Kante des Inhalts. */
+.ll-akte-kopf[data-handy] > .ll-akte-titel:first-child {
+  padding-inline-start: calc(var(--ll-b) * 0.67);
+}
+
+.ll-akte-kopf[data-handy] > .ll-akte-lage {
+  grid-area: lage;
+  padding: 0 calc(var(--ll-b) * 0.67) calc(var(--ll-b) * 0.3);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-kopf[data-handy] > .ll-menue {
+  grid-area: mehr;
+}
+
+.ll-akte-kopf[data-handy] > .ll-taste-platz > .ll-taste {
+  grid-area: weg;
+}
+
+.ll-akte-kopf[data-handy] > .ll-taste-platz > .ll-taste,
+.ll-akte-kopf[data-handy] > .ll-menue > .ll-taste {
+  height: 100%;
+  border-block-width: 0;
+  background: none;
+}
+
+.ll-akte-kopf[data-handy] > .ll-menue > .ll-taste {
+  border-inline-end-width: 0;
+}
+
+.ll-akte-kopf[data-handy] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Ein langes Menü rollt in sich: Die Seite darunter rollt am Handy nicht mit. */
+.ll-akte-kopf[data-handy] .ll-menue-liste {
+  top: 100%;
+  max-height: calc(var(--ll-platz-sicht) - max(52px, var(--ll-ziel)) - 8px);
+  overflow-y: auto;
+}
+
+/* Die Reihen gelten auch, wenn der Kopf beim Tippen weicht. */
+.ll-akte[data-handy] > .ll-akte-inhalt {
+  grid-row: 2;
+  padding-block-start: max(var(--ll-b) * 0.75, var(--ll-a));
+  padding-inline: calc(var(--ll-b) * 0.67);
+}
+
+/* Zwei Tasten teilen sich die Breite. Unter dem Fuß steht nichts mehr, wovon er Abstand hielte. */
+.ll-akte[data-handy] > .ll-akte-fuss {
+  --ll-fuss-unten: calc(var(--ll-b) * 0.5);
+
+  grid-row: 3;
+  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.67) var(--ll-fuss-unten);
+}
+
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste {
+  flex: 1 1 7em;
+  /* Kein Wort bricht: Passt es neben der anderen nicht, steht jede in ihrer Reihe. */
+  min-width: min-content;
+  overflow-wrap: break-word;
+}
+
+/* Sonst zählte ihr Text dafür mit null. */
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-texte,
+.ll-akte[data-handy] > .ll-akte-fuss .ll-taste-texte > * {
+  min-width: auto;
+}
+
+/* Beim Tippen zählen Feld, Grund und Haupttaste. */
+[data-tastatur='eng'] .ll-akte-kopf[data-handy],
+[data-tastatur] .ll-akte-kopf[data-handy] > .ll-akte-lage {
+  display: none;
+}
+
+/* Meldung und Folge bleiben beide; der Rand gibt her, was dem Feld sonst fehlt. */
+[data-tastatur='eng'] .ll-akte[data-handy] > .ll-akte-fuss {
+  --ll-fuss-unten: calc(var(--ll-b) * 0.2);
+
+  row-gap: var(--ll-fuss-unten);
+  padding-block-start: var(--ll-fuss-unten);
+}
+
+/* Mit Handschuh und Alarm reicht auch das nicht. Nennt der Fuß nur den Grund des Felds, in dem jemand
+   tippt, steht er dort schon; „Ansehen“ und die Folge bleiben. Sagt er anderes, bleibt es auch. */
+.ll[data-hand='handschuh']
+  [data-tastatur='eng']
+  .ll-akte[data-handy]:has(> .ll-akte-inhalt [data-grund-im-fuss]:focus)
+  > .ll-akte-fuss
+  .ll-akte-ablehnung {
+  display: none;
+}
+
+/* Quer steht die Lage neben dem Titel und der Fuß neben dem Inhalt, unten rechts beim Daumen: Höhe
+   fehlt, Breite nicht. */
+@media (max-height: 500px) and (min-width: 600px) {
+  /* Über der Tastatur bleiben kaum 130 px: Von der Folge steht dort nur, dass es endgültig ist, und in
+     der breiteren Spalte braucht die Haupttaste weniger Zeilen. */
+  [data-tastatur] .ll-akte[data-handy] > .ll-akte-fuss {
+    width: 20em;
+  }
+
+  [data-tastatur] .ll-akte[data-handy] .ll-akte-folge > .ll-akte-folge-ganz {
+    display: none;
+  }
+
+  [data-tastatur] .ll-akte[data-handy] .ll-akte-folge > .ll-akte-folge-kurz {
+    display: block;
+  }
+
+  .ll-akte[data-handy] {
+    grid-template-areas:
+      'kopf kopf'
+      'inhalt fuss';
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-kopf {
+    grid-area: kopf;
+    grid-template-areas: 'weg titel lage mehr';
+    grid-template-rows: minmax(max(52px, var(--ll-ziel)), auto);
+    grid-template-columns: auto fit-content(50%) minmax(0, 1fr) auto;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-kopf > .ll-akte-lage {
+    align-self: center;
+    padding-block: 0;
+  }
+
+  .ll-akte[data-handy] > .ll-akte-inhalt {
+    grid-area: inhalt;
+    padding-block: var(--ll-a);
+  }
+
+  .ll-akte[data-handy] > .ll-akte-fuss {
+    grid-area: fuss;
+    align-content: flex-end;
+    /* „Lässt sich nicht zurücknehmen“ in einer Zeile. */
+    width: 14.5em;
+    overflow-y: auto;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--ll-fuge);
+  }
+
+  /* Neben der Haupttaste ist nur so viel Platz, wie das Wort braucht. */
+  .ll-akte[data-handy]
+    > .ll-akte-fuss
+    > .ll-akte-ansehen
+    > .ll-taste-platz:not([data-zustand='gesperrt'])
+    > .ll-taste {
+    flex: 0 0 auto;
+  }
+}
+
+/* Am niedrigen Rechner bleiben dem Inhalt 60 px: Eine Zeile mit ihrer Taste steht darin ganz da. */
+@media (max-height: 500px) {
+  .ll-akte:not([data-handy]) > .ll-akte-inhalt {
+    padding-block: calc(var(--ll-b) * 0.2);
+  }
+}
+
+/* Niedriger Schirm mit Handschuh: Die Taste füllt den Kopf, der Platz gehört dem Inhalt. */
+@media (max-height: 760px) {
+  .ll[data-hand='handschuh'] .ll-akte-kopf:not([data-handy]) {
+    padding-block: calc(var(--ll-b) * 0.2);
+  }
+
+  .ll[data-hand='handschuh'] .ll-akte:not([data-handy]) > .ll-akte-inhalt {
+    padding-block-start: calc(var(--ll-b) * 0.2);
+  }
+}

@@ -3,7 +3,13 @@ import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import RollWiederherstellung from './RollWiederherstellung';
-import { merkeRolle, ROLL_FRIST_MS, rollGedaechtnisRaeumen } from '../routing/rollGedaechtnis';
+import { platzStand } from '../routing/platzAdresse';
+import {
+  getRollZiel,
+  merkeRolle,
+  ROLL_FRIST_MS,
+  rollGedaechtnisRaeumen,
+} from '../routing/rollGedaechtnis';
 
 /** Ein `ResizeObserver`, dessen Rückrufe der Test selbst auslöst. */
 const beobachter: Array<() => void> = [];
@@ -254,5 +260,73 @@ describe('RollWiederherstellung (LLH-1826)', () => {
     );
     wachse(3000);
     expect(scrollTo).toHaveBeenCalledWith(0, 1400);
+  });
+
+  describe('Seitenplatz: Liste und offene Akte sind eine Seite', () => {
+    const akte = { state: platzStand('/liste') };
+
+    it('Öffnen, Wechsel und Schließen rollen nicht', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      rolle(1400);
+      scrollTo.mockClear();
+      await act(() => router.navigate('/einheit/5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/einheit/6', akte));
+      rolle(1700);
+      await act(() => router.navigate(-1));
+      await act(() => router.navigate(-1));
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('von einer anderen Seite zurück steht die Liste mit Akte, wo sie stand', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      await act(() => router.navigate('/einheit/5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/anders'));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      rolle(0);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 1600);
+    });
+
+    it('auch die erste, die neben einer verlinkten Akte aufgeht, rollt nicht', async () => {
+      hoehe_ = 3000;
+      const von = '/einheit/1?frage=offen';
+      const router = starte([von]);
+      rolle(1400);
+      scrollTo.mockClear();
+      await act(() =>
+        router.navigate('/liste?einheit=22', { state: platzStand('/liste', { herkunft: von }) }),
+      );
+      rolle(1700);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('das Ziel in der Adresse ist die Akte: Die Liste bekommt ihren Rollstand trotzdem', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      await act(() => router.navigate('/liste?einheit=5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/anders'));
+      rolle(0);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 1600);
+    });
+
+    it('nennt das Ziel, bis es erreicht oder aufgegeben ist', async () => {
+      await hinUndZurueck();
+      expect(getRollZiel()).toBe(1400);
+      wachse(3000);
+      expect(getRollZiel()).toBeUndefined();
+    });
+
+    it('nach einer eigenen Eingabe gibt es kein Ziel mehr', async () => {
+      await hinUndZurueck();
+      act(() => void window.dispatchEvent(new Event('wheel')));
+      expect(getRollZiel()).toBeUndefined();
+    });
   });
 });

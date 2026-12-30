@@ -225,8 +225,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     Rang (`RAHMEN_RANG`: Betriebszeile, Kopf, Übungsband, Alarmzone; `useRahmenObenStapel`,
     LLH-1728, ADR-0056): jede Quelle klebt unter denen mit kleinerem Rang.
   - **Wer oben klebt, hängt sich unter den Rahmen:** `top: var(--lfh-rahmen-oben)` bzw.
-    rc-tables `sticky={{ offsetHeader: useRahmenOben() }}` (`components/rahmenOben.ts`, gemessen,
-    nie gerechnet), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
+    rc-tables `sticky={{ offsetHeader: TABELLENKOPF_OBEN }}` (`components/rahmenOben.ts`, gemessen,
+    nie gerechnet; die Variable statt der Zahl, sonst zeichnet jede Änderung die Tabelle neu), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
     `rahmen-oben: frei` und Grund (Guard `components/rahmenOben.guard.test.ts`). Den Fokusabstand
     trägt `scroll-padding-block-start` am Dokument (`index.css`), ausgesetzt bei Fokus im Rahmen;
     bei Fokus im Seitenkopf gilt nur die Kopfhöhe.
@@ -281,7 +281,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
     ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
     Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
-    „Arbeitsmodus“.
+    „Arbeitsmodus“. Im neuen Rahmen (`lebenslinie/AGENTS.md`) gibt es ihn nicht.
+  - **Klebt etwas am unteren Rand**, ist sein `bottom` `RAHMEN_UNTEN` (`components/rahmenUnten.ts`),
+    nie `0`: Im neuen Rahmen stehen dort unter 1366 px die Bereiche.
   - **Sprunglink zum Inhalt** (nufmon70, Spec `einsatztauglichkeit-layout`, „Ein Sprunglink führt
     zum Inhalt“, WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder
@@ -294,7 +296,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     `e2e/sprung-zum-inhalt.spec.ts`.
   - **Jede Rahmenebene hat eine Fehlergrenze** (c11mj7y1, LLH-1822, Spec `seiten-zustaende`,
     „Fehlergrenze je Rahmen“ und „Letztes Netz an der Wurzel“, Change `a12ms7g9-seitenzustaende`
-    D1/D2): unter `EinsatzLayout`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
+    D1/D2): unter `EinsatzRahmenWahl`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
     `GeraetEinsatzRahmen` genau eine pfadlose Kindroute mit
     `errorElement={<Fehlergrenze rahmen="…" />}` (`components/Fehlergrenze.tsx`), die alle Seiten
     des Rahmens umschließt; nie ein `errorElement` am Layout selbst, es ersetzte den Rahmen. Die
@@ -458,7 +460,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   (`bereitstellungsraum/brZahlen.ts`; nur Einheiten im Raum mit ihrer eigenen Stärke, LLH-1289); „noch n belegt“ vor dem Auflösen zählt wie
   `aktive_belegungen_tx` (Einheiten und einheitenlose Fahrzeuge). Lage einer UHS (In der Stelle,
   Plätze frei, Wartend, Unterwegs; LLH-1136, LLH-1332) nur über `pages/uhs/uhsLage.ts`, aus denselben
-  Mengen wie der Grundriss. Einheiten ohne Schicht (Seite Ablösung, Sprung im Überblick; LLH-1312) nur
+  Mengen wie der Grundriss; der Server zählt belegte Plätze und Wartende für Lagemonitor, Lagebild für
+  Externe und API v1 nur über `count_uhs_belegung` (`einsatz/zaehler.rs`, LLH-2660), dasselbe
+  Fixture. Einheiten ohne Schicht (Seite Ablösung, Sprung im Überblick; LLH-1312) nur
   über `abloesung/ohneSchicht.ts:findOhneSchicht`, aus denselben Fächern. Dashboard und Vorbereitung der Lagebesprechung teilen `useLagebild` +
   `baueLagebild`. Regeln beider Sprachen pinnt `tests/fixtures/verdichtung/regeln.json`
   (`tests/verdichtung_fixture.rs`, `lage/verdichtungFixture.test.ts`).
@@ -635,6 +639,10 @@ Ansicht“; schreibt LFH-19 und LFH-979 fort)
    `erwartet` und zeigen beim 409 denselben Dialog; „Übernehmen“ schreibt ohne Altwert,
    „Verwerfen“ und Escape lassen die Handlung verfallen. Ohne Altwert bleiben Knöpfe und Dialoge,
    die einen festen oder errechneten Wert setzen (Status, Lagezustand, „Kapazität übernehmen“).
+   Ausnahme ist der **Fahrzeugstatus** (`kraefte/useFahrzeugStatusWechsel.ts`: Liste, Tableau, Einheit):
+   Er schickt den Status beim Öffnen des Menüs (`StatusWahl`, `onWaehlen(wert, beimOeffnen)`), bei
+   einer Zifferntaste den angezeigten; hat der andere denselben Status gesetzt, fragt nichts
+   (`gewuenscht` an `useFeldKonflikt`).
 5. **Prüffehler sichtbar** unter der Zelle (`DatenfeldEingabe`), eine Ablehnung als
    `SpeicherFehler` am Paneel. Enter speichert (ohne Änderung schließt es, LLH-1829), Escape
    bricht ab; Fokus beim Öffnen ins erste Feld,
@@ -698,7 +706,8 @@ AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten.
 - **Zufluss der `Datensicht`** (LFH-1020, Spec `datensicht-zufluss`): Fokus ODER Maus-/Stiftzeiger
   (nicht Touch) in der Sicht hält Menge und Folge der Zeilen, im Baum auf jeder Ebene über
   `organigramm/baumSchleuse.ts` (keine zweite Baumlogik); Inhalt fließt, Entfallenes fällt sofort
-  weg, der Sammelbanner nennt Neues, Umgehängtes und Umsortiertes. `zufluss="sofort"` nur für
+  weg, der Sammelbanner nennt Neues, Umgehängtes und Umsortiertes. Verschwindet die fokussierte
+  Zeile selbst, hält sie nichts mehr. `zufluss="sofort"` nur für
   Flächen ohne Bedienziel in den Zeilen. Ein offenes Popover, Menü oder Dialog einer Zeile hält
   wie Fokus, auch ohne ihn (Touch): die Seite meldet es über `halten`
   (`components/useHalteQuellen.ts`), `MenueAusloeser` über `onOffenAenderung`; Menüs des
@@ -1373,7 +1382,7 @@ anwendbar), „nicht geprüft" ist keins.
   des Bezirks, Standort von UHS und Bereitstellungsraum, Fundort eines Tiers und Ziel eines
   Auftrags (LLH-1114), Fundort der Personen-Aufnahme und Ort der nachgetragenen Verpflegungsausgabe
   (nur Suche, Formularwert bleibt Text; LLH-1407). **Gekoppelte Geräte erreichen weder Ortssuche
-  noch Ort-Vorschau** (Routenliste in `src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
+  noch Ort-Vorschau** (Routenliste in `crates/lifeline-fuehrung/src/geraet/mod.rs`, LLH-1483): `Ortsfeld` zeigt
   dort kein „Ort suchen“, und `useOrtVorschau` fragt nicht, so bleibt die Ort-Zeile jeder Fläche
   leer. Masken, die am Gerät laufen und ihren Wert anders zerlegen (Fundort der Aufnahme,
   nachgetragene Ausgabe), fallen zusätzlich selbst auf ein Textfeld zurück. Strg/⌘ + Enter im Ortsfeld sucht
@@ -1495,7 +1504,7 @@ anwendbar), „nicht geprüft" ist keins.
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
   Druck; LLH-1437). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
-  (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+  (`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-einsatz/src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
   ebenso in der Schreibweise des Ausdrucks (LLH-2434, LLH-2435). Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
@@ -1519,7 +1528,7 @@ anwendbar), „nicht geprüft" ist keins.
   mit Tagen, unter einer Minute „gerade eben“ bzw. „in < 1 min“), `vorText`, `dauerZwischen`,
   `dauerAusgeschrieben` (zugänglicher Name). Kräfte-Dauern und eingestellte Längen laufen in Stunden
   weiter, weil sie neben Stunden-Grenzwerten stehen. Der Server schreibt dieselbe Form
-  (`src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
+  (`crates/lifeline-einsatz/src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
   `anzeige/dauer.guard.test.ts` (keine `${n} min`, `${h} h`, `{n} min</…>` und kein Stunden:Minuten mit `padStart` außerhalb von
   `anzeige/`; ausgeschriebene Einheiten in festen Sätzen sieht er nicht).
   Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in der Zone des
@@ -1706,7 +1715,7 @@ und `pages/personen/`.
     (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
     der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt, ebenso „Zeitraum
     (höchstens 14 Tage)“ der Spec `vorplanung`: gesperrt ist eine Planung erst über 366 Tagen
-    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `src/planung/mod.rs`). Ein Zeitfeld für
+    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `crates/lifeline-fuehrung/src/planung/mod.rs`). Ein Zeitfeld für
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
@@ -1737,6 +1746,9 @@ und `pages/personen/`.
     `variables` mitführen und am Ort mit dem aktuellen vergleichen).
   - Kein `onError`-Toast: ein Fehler-Toast bleibt nur ohne Ort (Zwischenablage, Hintergrund) und
     steht mit Grund in `components/speicherfehler.guard.test.ts`.
+  - Im Vitest einen Toast über `findeToast` (`test/toast.ts`) erwarten, nie
+    `expect(await findByText(…)).toBeVisible()`: antd hängt ihn schon beim Einblenden mit
+    Deckkraft 0 ein, unter Last trifft die einmalige Prüfung genau das (LLH-2641).
 - **Gescheiterter Zustandsübergang meldet sich im Dialog** (LFH-535):
   `entwurf/FreigabeDialog.tsx`, kein `modal.confirm`; `freigabeGrund`, Vorrang Speicherfehler;
   Öffnen ruft `freigebenMutation.reset()`. Test zählt `.ant-message`, offen/zu über `ant-zoom-leave`.
@@ -1903,7 +1915,7 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   und alles andere aus T + 1 h … T + 3 h: Regen als Summe, Wahrscheinlichkeit und Böen als
   Höchstwert, Wind aus der ersten Stunde. Fehlt eine Stunde, steht ein Strich, nie eine Teilsumme;
   fehlen Einträge am Ende, entfällt der Block. Das Backend holt dafür 27 h
-  (`src/wetter/abruf.rs`).
+  (`crates/lifeline-fachmodule/src/wetter/abruf.rs`).
 - **Einheit im Spaltenkopf, in der Zelle die Zahl.** Der Tag steht als Zwischenzeile („Heute
   04dez26“), nie in der Zeitspalte. Die Spalte „Warnkriterium“ ist so breit wie ihr längstes
   Wort; misst der Rahmen der Tabelle weniger als 800 px (Tablet hochkant), entfällt sie und die
@@ -1927,7 +1939,7 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   heraus, sondern steht als dritte Gruppe unter „Gilt jetzt“ und „Angekündigt“, die zuletzt
   abgelaufene zuerst, ohne Stufenfarbe, mit „abgelaufen um …“. Gezählt, im Seitenkopf, im Alarm und
   im Lagebericht nur geltende und angekündigte. Dazu kommt der Verlauf des Einsatzes vom Server
-  (`warnungen.abgelaufen`, LLH-2509, `src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
+  (`warnungen.abgelaufen`, LLH-2509, `crates/lifeline-fachmodule/src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
   hat und inzwischen abgelaufen oder aufgehoben ist, auf jedem Gerät gleich und auch bei „Stand
   unbekannt“. Eine eigene Kopie derselben Warnung (gleiche Kennung, `warnungKennung`) weicht ihm.
   Aufgehobene stehen mit „aufgehoben um …“, eine andere Warnzelle als die heutige mit „für …“.
@@ -2250,6 +2262,9 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   beim POP wieder her, sobald die Seite hoch genug ist (höchstens `ROLL_FRIST_MS`), gibt bei eigener
   Eingabe auf und hält still, wenn die Adresse ein Deeplink-Ziel trägt (`traegtZiel`; ein neuer
   Deeplink-Parameter gehört in `ZIEL_PARAMETER`; ein Filter trägt nie den Namen eines Ziels, Wächter `routing/rollGedaechtnis.guard.test.ts`). PUSH beginnt oben, REPLACE rollt nicht.
+  Geht nur ein Seitenplatz des neuen Rahmens auf oder zu (`routing/platzAdresse.ts`), rollt auch PUSH und POP nicht;
+  ein offener Platz ist kein Deeplink-Ziel. Wer sich selbst einen Rollstand merkt, nimmt zuerst `getRollZiel`:
+  Solange die Daten laden, steht die Seite noch oben.
 - **Zeit in der URL** ist UTC ohne Zone (`dayjs(s)` läse Ortszeit) — Umkehr in `anzeige/zeitEingabe.ts`
   mit eigenem Test. Kodierung per Round-Trip durch `URLSearchParams` prüfen.
 - Filterleiste nur bei **fremder** Änderung neu aufsetzen (nach der Navigation); entprellt wird
@@ -2288,6 +2303,19 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   (Modulzähler, ETB-Zeitachse, Meldungen) übernehmen ihn, statt eigene Timer zu bauen. Ein
   Neuaufbau des Browsers nach dem Kontroll-Ereignis `position` gleicht im Einsatz-Strom nur die
   Org-Keys ab (der Server liefert per `Last-Event-ID` nach), sonst und bei neuer Verbindung voll.
+  **Für den offenen Einsatz gibt es einen gemeinsamen** (`acquireEinsatzSammler`): Strom,
+  Benachrichtigungen und die Rückkehr nach einer Unterbrechung (`useAlarme.ts`) merken darin vor. Ein
+  eigener Sammler oder ein `invalidateQueries` daneben fragt dasselbe Fach zweimal ab. Ein Key unter
+  einem vorgemerkten Prefix geht in ihm auf.
+  **Verdeckt fragt nur, was der Browser allein erkennt** (`RUFQUELLEN` im Sammler): das Wetter,
+  solange der Unwetterhinweis an ist. Alles andere im Einsatz meldet der Server auch einem
+  verdeckten Tab. Ausnahme: Das Tablet des Bereitstellungsraums leitet seinen Ton aus der Liste der
+  Abrufe ab (`geraet/abrufHinweis.ts`) und holt ihn verdeckt erst beim Zeigen nach. Ein neues Fach, aus dem erst der Browser einen Ruf ableitet, kommt dort dazu, sonst ruft es verdeckt
+  zu spät.
+  **Verdeckt im Takt heißt: ohne angehaltene Wiederholung** (LLH-2683). Nach einem Leitungsfehler hält
+  TanStack den Wiederholversuch an, bis der Tab sichtbar ist, und `refetchInterval` hängt sich an ihn.
+  Der Unwetterhinweis bricht ihn deshalb ab (`laesstVerdecktNichtHaengen`, `wetter/unwetterTakt.ts`);
+  wer neu verdeckt im Takt nach einem Ruf fragt, braucht denselben Wächter.
 - **Gezielter Abgleich nach Payload** (LFH-931, Spec `live-abgleich`): trägt ein Ereignis seine
   Objekt-Kennung, ordnet `EINSATZ_STREAM_ZIELE` zu — nur das Detail bei `nur_inhalt`, nur die
   Anhangliste bei `anhang`, eine Zeile über `live/zeilenAbgleich.ts` (bis 10 Kennungen je

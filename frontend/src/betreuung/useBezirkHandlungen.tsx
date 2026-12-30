@@ -2,6 +2,7 @@ import { App, Modal, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { useAndereFenster } from '../arbeitsplatz/fensterZiele';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { aendereBezirk, legeBezirkAn, nimmStandZurueck, storniereBezirk } from '../api/evakuierung';
 import { einsatzKeys } from '../api/queryKeys';
@@ -110,6 +111,8 @@ export function useBezirkHandlungen({
   nachStorno?: string;
 }): BezirkHandlungen {
   const navigate = useNavigate();
+  // „Auf Karte zeigen“ geht an die Karte nebenan, wenn ein anderes Fenster sie zeigt (LLH-2729).
+  const { zeigeNebenan } = useAndereFenster();
   const { benutzer } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -264,7 +267,8 @@ export function useBezirkHandlungen({
     (aktion: BezirkAktion, bezirk: Evakuierungsbezirk) => {
       // Sprung auf die Karte; dort wählt die Seite eine Fläche und räumt den Parameter.
       if (aktion === 'karte') {
-        navigate(lagekartePfad(einsatzId, { evakuierungsbezirk: bezirk.id }));
+        const pfad = lagekartePfad(einsatzId, { evakuierungsbezirk: bezirk.id });
+        if (!zeigeNebenan(pfad)) navigate(pfad);
         return;
       }
       // Zeichenmodus auf der Karte, Bezeichnung und Zuordnung vorbelegt (LLH-1069).
@@ -280,7 +284,7 @@ export function useBezirkHandlungen({
       resetAendern();
       setDialog({ art: 'raeumung', bezirk });
     },
-    [resetAendern, resetStornieren, navigate, einsatzId],
+    [resetAendern, resetStornieren, navigate, einsatzId, zeigeNebenan],
   );
   const setzeRaeumung = useCallback(
     (bezirk: Evakuierungsbezirk, ziel: Raeumungszustand) => {

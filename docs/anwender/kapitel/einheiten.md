@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, src/einheit/handstatus.rs, src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
+quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -71,7 +71,7 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 ### Den Arbeitsplatz am Tablet bedienen
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+Mit der Hand „Finger“ oder „Handschuh“ (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) steht nur die Einheit im Bild:
 
 1. „Gliederung“ über der Einheit wählen: die Gliederung öffnet sich als Blatt von links. Eine
@@ -80,7 +80,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 3. An einer Person „→ ‹Einheit›“ wählen. Das Blatt bleibt offen und nennt oben, wer zuletzt
    zugeordnet wurde, etwa „Zugeordnet: Svenja Vorlage → Trupp Logistik“.
 
-   ![Arbeitsplatz in der Bediendichte „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
+   ![Arbeitsplatz mit der Hand „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
 
 ### Eine Einheit bilden
 
@@ -120,6 +120,33 @@ Für Einsatzverwaltung und Führungspersonal:
 5. „Einheit bilden“ wählen. Neben dem Knopf steht, was entsteht, etwa „1 Zug, 1 Staffel,
    3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet den Arbeitsplatz der neuen
    Einheit.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Die Tafel und der Arbeitsplatz der
+Einheit stehen dann auf einer Seite. Für Einsatzverwaltung und Führungspersonal; eine Rückmeldung
+trägt auch die Mitarbeit ein:
+
+1. Unter „Kräfte“ steht oben, was offen ist, mit der Taste, die es erledigt, etwa „Rückmeldung
+   eintragen“ oder „Ansehen“. Darunter heben die Fragen, etwa „ohne Auftrag“, die passenden
+   Einheiten hervor; „Suche“ rahmt den Treffer, **↵** springt zu ihm. Am Handy stehen die Abschnitte
+   als Klappen, die Fragen hinter „Alle Fragen“.
+2. Eine Einheit wählen. Ihre Akte öffnet sich neben der Tafel, am Handy an deren Stelle. Hier stehen
+   Rückmeldung, Auftrag, Hinweise, Fahrzeuge und Besatzung, in Klappen darunter „Material“, „Funk und
+   Telefon“, „Zeitachse“, „Angaben“ und „Weiteres“.
+
+   ![Neue Seite „Kräfte“: links die Tafel mit den Abschnitten, die Rettungsstaffel ist gewählt, rechts ihre Akte mit Rückmeldung, Fahrzeugen, Besatzung und den Tasten „Rückmeldung eintragen“ und „Verschieben“](../bilder/einheiten/neue-oberflaeche.png)
+
+3. „Rückmeldung eintragen“ wählen. Im Wortlaut steht schon „Lage unverändert“; hat sich etwas geändert,
+   den Text ersetzen. „Weg“ und „Zeit“ prüfen. Mit „Rückmeldung eintragen“ abschließen.
+4. „Verschieben“ wählen und den Abschnitt oder die Einheit antippen, zu der sie gehören soll, in der
+   Liste oder auf der Tafel. Mit der Maus lässt sich der Name auch ziehen.
+5. Oben „Einheit bilden“ wählen. Unter „Vorlage“ eine Vorlage wählen oder nur einen „Name“
+   eintragen, bei Bedarf „Abschnitt“ setzen und mit der Taste unten bilden. Sie nennt, was entsteht,
+   etwa „Zug mit 1 Untereinheit bilden“.
+6. Nach einem Schritt, der sich zurücknehmen lässt, steht unten und in der Akte „Zurücknehmen“.
+   „Schließen“, am Handy „‹ zurück“, führt an dieselbe Stelle der Tafel.
 
 ### Angaben einer Einheit ändern
 
@@ -221,7 +248,8 @@ Für Einsatzverwaltung und Führungspersonal:
    „Übernehmen“ setzt alle gewählten in einem Schritt auf das Fahrzeug. Ist der Knopf gesperrt,
    steht daneben „keine freien Kräfte der Einheit“; wer unter „Ohne Fahrzeug“ mit „fährt auf …“
    steht, sitzt schon auf einem Fahrzeug einer anderen Einheit.
-7. Den FMS-Status eines Fahrzeugs am Status in seiner Zeile wählen. „Aus Einheit lösen“ steht im
+7. Den FMS-Status eines Fahrzeugs am Status in seiner Zeile wählen. Hat ihn inzwischen jemand anderes
+   geändert, fragt die App „Zwischenzeitlich geändert“ wie in der Fahrzeugliste. „Aus Einheit lösen“ steht im
    Menü „Aktionen zu Fahrzeug …“ (drei Punkte) am Ende der Zeile und löst das Fahrzeug aus der
    Einheit. Seine Zeile bleibt als „Gelöst“ mit „Rückgängig“ an ihrer Stelle stehen, die Besatzung
    gedämpft darunter, bis Zeiger und Fokus das Paneel verlassen haben; so rückt kein anderes
@@ -396,7 +424,9 @@ Fahrzeug“ mit „fährt auf …“.
 Die Besatzung zeigt die Seite nur, wenn die Module Personal und Fahrzeuge beide freigegeben
 sind. Fehlt eine Freigabe, stehen Fahrzeuge und Personen ohne Besatzung untereinander, darüber
 „Ohne Besatzung“ mit den gesperrten Modulen; „Auf …“, „Vom Fahrzeug lösen“, „Personal der
-Einheit übernehmen“ und die FMS-Wahl fehlen dann, und Namen führen nicht ins gesperrte Modul. Ohne Freigabe Personal bzw. Fahrzeuge bietet
+Einheit übernehmen“ und die FMS-Wahl fehlen dann, und Namen führen nicht ins gesperrte Modul.
+Ohne Freigabe Personal stehen statt der Personen nur ihre Zahl und „keine Freigabe“; der
+Einheitsführer bleibt mit Namen stehen, wählen lässt er sich dann nicht. Ohne Freigabe Personal bzw. Fahrzeuge bietet
 „Person zuordnen …“ bzw. „Fahrzeug zuordnen …“ nichts an und nennt den Grund. Ohne Freigabe Material
 stehen die Posten der Einheit weiter im Paneel „Material“, „Material zuordnen …“ steht gesperrt mit
 „Modul Material gesperrt“, und „Aus Einheit lösen“ und „Ausgeben“ fehlen.
@@ -602,6 +632,30 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 - **Suchgebiete:** Sektoren und ihre Abdeckung führt die App nicht. Das Gebiet steht im Auftrag
   an den Trupp; eine freie Skizze auf der [Lagekarte](lagekarte.md) kann es zeigen.
 
+### Neue Oberfläche
+
+- **Zurücknehmen** kann nur, wer den Schritt gemacht hat, zehn Minuten lang und nur, bis die Seite neu
+  geladen oder der Einsatz verlassen wird. Hat jemand anderes inzwischen dasselbe geändert, entfällt es.
+- **Was sich nicht zurücknehmen lässt,** steht vorher an der Taste: „Lässt sich nicht zurücknehmen.“
+  Dazu gehören Rückmeldung, Eintreffen und „Einheit bilden“.
+- **Eine Zeit, die nicht heute liegt,** nennt die Taste mit dem Tag: „gestern 0600“, sonst mit Datum, Monat
+  und Jahr. Wer am frühen Morgen „28.12. 0600“ tippt, meint für die App das Vorjahr, denn heute war es noch
+  nicht 0600. Liegt die Zeit in einem anderen Jahr, sendet erst ein zweiter Druck, etwa auf „Trotzdem
+  eintragen“.
+- **Was in „Rückmeldung“, „Eintreffen“ oder „Einheit bilden“ steht, bleibt stehen,** auch nach dem Weg zu
+  einer anderen Seite des Einsatzes und zurück. Oben steht dann etwa „Angefangen 1420“; „Verwerfen“
+  beginnt leer. Lehnt die App das Eintragen erst ab, wenn schon eine andere Seite offen ist, führt „Öffnen“ zum
+  Text mit dem Grund. Nach dem Neuladen, einem Einsatzwechsel oder dem Abmelden ist es weg.
+- **Änderungen anderer** erscheinen von selbst. Solange der Zeiger oder der Fokus auf der Tafel steht
+  oder ein Formular offen ist, warten sie, damit unter dem Finger nichts wegrückt. Oben steht dann etwa
+  „3 Änderungen übernehmen“. Eine Einheit, die man selbst bildet oder als eingetroffen einträgt, steht
+  sofort da, und die Tafel blättert zu ihr.
+- **Ohne Netz** bleibt der zuletzt geladene Stand lesbar. Eine Rückmeldung wird vorgemerkt und
+  gesendet, sobald die Verbindung steht. Alles andere ist gesperrt, mit dem Grund „Ohne Verbindung
+  nicht änderbar“.
+- „Personal“, „Verlauf der Kräfte“, „Aufträge der Einheit“, „Ablösung planen“ und Weiteres öffnen aus
+  „Weiteres“ die bisherigen Seiten.
+
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Einheiten sieht. Bilden, ändern, zuordnen, auflösen und stornieren dürfen
@@ -616,4 +670,5 @@ auf Einheiten, sondern Schreibrecht im Einsatz und die Freigabe des Moduls Mater
 zum Material (Kapitel [Material](material.md)). Eine aufgelöste Einheit nimmt kein Material mehr
 an; „Material zuordnen …“ steht dort gesperrt mit „Einheit aufgelöst“, Lösen bleibt. Ohne Netz
 bleiben Tafel und Arbeitsplätze mit dem zuletzt geladenen Stand lesbar; ändern lässt sich nichts,
-und eine Vorlage lässt sich weder ansehen noch bilden (Kapitel [Ohne Netz](ohne-netz.md)).
+und eine Vorlage lässt sich weder ansehen noch bilden (Kapitel [Ohne Netz](ohne-netz.md)). Anders in der
+neuen Oberfläche: Dort lässt sich eine Rückmeldung vormerken (siehe oben).

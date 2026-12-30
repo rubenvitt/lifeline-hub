@@ -1,0 +1,268 @@
+/* Die Höhe steht noch einmal in `Blatt.css`: Dort beginnt ein Blatt. */
+.ll-kopf {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-height: calc(var(--ll-ziel) + 10px);
+  padding-inline: calc(var(--ll-b) * 0.6);
+  background: var(--ll-rahmen);
+
+  /* Neben Suche und Benutzermenü, auch an der Maus: Sie gehören zu keiner Gruppe. */
+  --ll-kopf-luecke-alt: var(--ll-kopf-luecke, var(--ll-a));
+}
+
+/* Zwischen den Bereichen und zwischen Alarmen und Eingängen, an der Maus stoßen sie aneinander
+   (Regel 7). Unter 390 px bleibt sonst nichts vom Namen. */
+.ll-kopf:is([data-hand='hand'], [data-hand='handschuh']) {
+  --ll-kopf-luecke: clamp(0px, 100vw - 374px, var(--ll-a));
+}
+
+/* Mit Handschuh und den Bereichen im Kopf ist es eng, mit dem Finger erst, wenn am niedrigen Schirm auch
+   „Eintragen“ dort steht: Von „Umstände“ bleibt das Zeichen, vorgelesen wird das Wort, und der Name
+   steht ohne Pfeil wie am Handy. Mit Handschuh stehen „ÜBUNG“ und „Kopie“ auch übereinander, sonst
+   lägen sie auf „Führung“. Unter 1440 px reicht auch das nicht für die ganzen Lücken. */
+@media (min-width: 1366px) and (max-width: 1599.98px) {
+  .ll-kopf[data-hand='handschuh'] {
+    --ll-kopf-luecke: clamp(0px, 100vw - 1424px, var(--ll-a));
+  }
+
+  .ll-kopf:is([data-hand='handschuh'], [data-hand='hand']:has(> .ll-eintragen-kopf))
+    .ll-kopf-umstaende-wort {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .ll-kopf:is([data-hand='handschuh'], [data-hand='hand']:has(> .ll-eintragen-kopf))
+    .ll-kopf-name
+    > .lfh-icon {
+    display: none !important;
+  }
+
+  .ll-kopf[data-hand='handschuh'] .ll-kopf-marken {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+
+  /* Steht am niedrigen Schirm auch „Eintragen“ im Kopf, läge „Kopie“ sonst unter „Führung“. */
+  .ll-kopf:not([data-hand='maus']):has(> .ll-eintragen-kopf) {
+    --ll-kopf-luecke-alt: 0px;
+  }
+}
+
+/* Die Linie liegt über den Tasten statt neben ihnen: Sie füllen die ganze Höhe. */
+.ll-kopf::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
+}
+
+.ll-kopf-taste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  box-sizing: border-box;
+  min-width: var(--ll-ziel);
+  margin: 0;
+  padding: 0 calc(var(--ll-b) * 0.55);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ll-kopf-taste:hover,
+.ll-kopf-taste[aria-expanded='true'] {
+  background: var(--ll-hoch);
+}
+
+.ll-kopf-taste:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-kopf-taste > .lfh-icon {
+  flex: none;
+}
+
+/* Name und Marke stehen in einem Feld fester Breite: Lädt der Name, rückt kein Bereich. */
+.ll-kopf-kennung {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: calc(var(--ll-b) * 0.4);
+  min-width: 0;
+}
+
+.ll-kopf-name {
+  align-self: stretch;
+  min-width: calc(var(--ll-ziel) + 2em);
+  font-weight: 700;
+}
+
+/* Eine Zeile hoch: Haben Anfang (mindestens `flex-basis`) und Ende nicht beide Platz, bricht das Ende
+   um und ist verdeckt. Der Anfang füllt dann die Zeile und endet mit dem Auslassungszeichen. */
+.ll-rahmen-einsatz {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1.3em;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.ll-rahmen-einsatz > span {
+  flex: none;
+}
+
+.ll-rahmen-einsatz > .ll-kopf-name-anfang {
+  flex: 1 1 3em;
+  max-width: max-content;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ll-kopf-marken {
+  display: flex;
+  flex: none;
+  gap: calc(var(--ll-b) * 0.4);
+}
+
+/* Container für das Suchfeld: Wird es schmal, bleibt sein Zeichen (`CommandPaletteTrigger.css`). */
+.ll-kopf-suche {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: max(48px, var(--ll-ziel));
+  max-width: 15em;
+  margin-inline: max(var(--ll-b) * 0.5, var(--ll-kopf-luecke-alt));
+  container: kopfsuche / inline-size;
+}
+
+.ll-kopf-alt {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* Mit Handschuh nehmen Rand und Kürzel mehr Platz, vom Text bliebe sonst „M…“. */
+@container kopfsuche (max-width: 200px) {
+  .ll-kopf[data-hand='handschuh'] .kopf-suchfeld {
+    justify-content: center !important;
+  }
+
+  .ll-kopf[data-hand='handschuh'] .kopf-suchfeld-text {
+    display: none !important;
+  }
+}
+
+/* Die alten Zellen bringen Höhe und Haarlinie der alten Kopfleiste mit. */
+.ll-kopf-alt > *,
+.ll-kopf-uhr > * {
+  min-height: 0 !important;
+  border-inline: 0 !important;
+}
+
+.ll-kopf-uhr {
+  padding-inline: calc(var(--ll-b) * 0.35);
+}
+
+/* Volle Höhe und breit genug für Handschuhe, auch an der Maus: Hier kommt man in die Hand „Handschuh“. */
+.ll-kopf-umstaende {
+  flex: none;
+  min-width: max(72px, var(--ll-ziel));
+  margin-inline-end: var(--ll-kopf-luecke-alt);
+}
+
+/* „Eintragen“ steht nur im Kopf, wenn der Schirm für die Zeile zu niedrig ist. Mit Handschuh weicht
+   ihm der Name am Benutzermenü, sonst schöbe er die Bereiche über die Übungsmarke. */
+.ll-kopf[data-hand='handschuh']:has(> .ll-eintragen-kopf)
+  [data-lfh='benutzermenue']
+  :is([title], [title] + .lfh-icon) {
+  display: none !important;
+}
+
+.ll-kopf[data-hand='handschuh']:has(> .ll-eintragen-kopf) > .ll-kopf-suche {
+  margin-inline-end: 0;
+}
+
+.ll-kopf[data-hand='handschuh'] > .ll-eintragen-kopf {
+  padding-inline: calc(var(--ll-b) * 0.35);
+}
+
+/* Bei so wenig Rand läge der Rahmen am Entwurf sonst auf dem Fokusrahmen der Taste. */
+.ll-kopf[data-hand='handschuh'] > .ll-eintragen-kopf > .lfh-icon svg {
+  outline-offset: 0;
+}
+
+/* Rechner: die Bereiche stehen im Kopf. */
+@media (min-width: 1366px) {
+  .ll-kopf-kennung {
+    flex: 0 1 23em;
+    padding-inline-end: calc(var(--ll-b) * 0.4);
+  }
+
+  .ll-kopf-suche {
+    margin-inline-start: auto;
+  }
+
+  .ll-bereiche-kopf {
+    margin-inline-end: var(--ll-kopf-luecke-alt);
+  }
+}
+
+/* Niedriger Schirm: Band, Kopf und Leiste bleiben auch mit Handschuh unter einem Viertel, mit der Alarmzeile bei einem Drittel. */
+@media (max-height: 760px) {
+  .ll-kopf {
+    min-height: var(--ll-ziel);
+  }
+}
+
+/* Handy. */
+@media (max-width: 767.98px) {
+  .ll-kopf {
+    min-height: max(54px, var(--ll-ziel) + 6px);
+    padding-inline: 0 calc(var(--ll-b) * 0.35);
+  }
+
+  .ll-kopf-kennung {
+    gap: 2px;
+    font-size: max(15px, var(--ll-t1));
+  }
+
+  .ll-kopf-name {
+    min-width: var(--ll-ziel);
+    padding-inline: calc(var(--ll-b) * 0.55) calc(var(--ll-b) * 0.25);
+  }
+
+  /* Mit Handschuh nehmen die Tasten daneben den Platz, den Pfeil lässt `Kopf.tsx` dort weg. */
+  .ll-kopf[data-hand='handschuh'] .ll-kopf-name {
+    justify-content: flex-start;
+    padding-inline: calc(var(--ll-b) * 0.4) 2px;
+  }
+
+  .ll-kopf-uhr {
+    padding-inline: 2px;
+  }
+
+  /* Übereinander: Nebeneinander bliebe mit „Kopie“ vom Namen nichts übrig. */
+  .ll-kopf-marken {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .ll-kopf-marken > * {
+    padding-inline: 0.25em;
+  }
+}

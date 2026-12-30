@@ -10,13 +10,13 @@ const EinsatzRahmenKontext = createContext<EinsatzAnzeige | undefined>(undefined
 
 export const EinsatzRahmenProvider = EinsatzRahmenKontext.Provider;
 
-export function useEinsatzRahmen(): EinsatzAnzeige | undefined {
+export function useRahmenEinsatz(): EinsatzAnzeige | undefined {
   return useContext(EinsatzRahmenKontext);
 }
 
 /**
  * Ob eine Seite im Einsatzrahmen steht (LLH-1728, design.md D6), auch solange der Einsatz noch
- * lädt: dann ist {@link useEinsatzRahmen} noch `undefined`. `EinsatzSeite` zeigt im Rahmen unter
+ * lädt: dann ist {@link useRahmenEinsatz} noch `undefined`. `EinsatzSeite` zeigt im Rahmen unter
  * `md` statt des Ortspfads nur den Rückweg, denn den Einsatz nennt dort der Kopf.
  */
 const ImEinsatzRahmenKontext = createContext(false);

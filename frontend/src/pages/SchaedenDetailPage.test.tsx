@@ -440,7 +440,7 @@ function kopfPrimaeraktionen(): HTMLElement[] {
 /**
  * Kopfaktionen nach Leitlinie (LLH-1105, `frontend/AGENTS.md`, „Aktionen“): je Zustand genau eine
  * Primäraktion, „Bearbeiten“ sekundär sichtbar, der Rest im Menü mit Stornieren rot hinter dem
- * Trenner. Die Statuskanten spiegeln `darf_uebergehen` (`src/schaden/mod.rs`).
+ * Trenner. Die Statuskanten spiegeln `darf_uebergehen` (`crates/lifeline-einsatz/src/schaden/mod.rs`).
  */
 /** Gefahr und Schadensgrad (LLH-1115): in Worten lesen, an Ort und Stelle ändern und leeren. */
 describe('SchaedenDetailPage — Gefahr und Schadensgrad (LLH-1115)', () => {

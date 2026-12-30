@@ -1,5 +1,4 @@
-use crate::karte::FachebenenState;
-use crate::live::LiveHub;
+pub use crate::app_zustand::{AppState, JSON_BODY_MAX, PUBLIC_API_BODY_MAX};
 use crate::routes;
 use crate::transfer::{ARCHIV_BLOCK_BODY_MAX, UPLOAD_BODY_MAX};
 use axum::{
@@ -8,67 +7,9 @@ use axum::{
     routing::{delete, get, patch, post, put},
     Router,
 };
-use sqlx::SqlitePool;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-
-/// Geteilter Anwendungszustand, der an alle Handler übergeben wird.
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: SqlitePool,
-    pub live: LiveHub,
-    pub fachebenen: FachebenenState,
-    /// Lokales Verzeichnis für Offline-Karten (s. `config::default_karten_dir`). Nicht in der DB,
-    /// weil ein absoluter Pfad nach Backup/Restore auf einem anderen Host falsch wäre.
-    pub karten_dir: PathBuf,
-    /// HTTP-Client für Offline-Karten-Downloads: Connect-Timeout, kein Gesamt-Timeout (große
-    /// Downloads), SSRF-prüfende Redirect-Policy. Getrennt vom kurzlebigen `fachebenen.client`.
-    pub download_client: reqwest::Client,
-    /// Transienter Download-Fortschritt je Karte-`id` (in-memory, keine DB-Spalte).
-    pub download_fortschritt: crate::karte::download::FortschrittMap,
-    /// Basis-URL des karten-service für den Region-Bau; `None` = Bau-Feature aus.
-    pub karten_service_url: Option<String>,
-    /// Bearer-Token für den karten-service; bleibt serverseitig. `None` = Feature aus.
-    pub karten_service_token: Option<String>,
-    /// Automatische Aktualisierung der Offline-Karten (LFH-993): Vorgabe, Laufzustand des
-    /// Wächters, Katalogquelle und Lader.
-    pub auto_aktualisierung: crate::karte::auto_aktualisierung::AutoAktualisierung,
-    /// Lässt höchstens einen Sicherungs-Download zugleich zu (LFH-926, `GET /api/backup`).
-    pub backup_download: crate::backup::DownloadSperre,
-    /// Ein ZIP der Einsatzakte je Einsatz zugleich (LLH-1835, design.md D7).
-    pub einsatzakte_bau: crate::einsatzakte::BauSperre,
-    /// Öffentliche Schlüssel, an die `GET /api/backup` verschlüsselt (LFH-1002); leer → Klartext.
-    pub backup_empfaenger: crate::backup::Empfaenger,
-    /// Letztes Ergebnis der Datenträgerprüfung (LFH-1100), `GET /api/system/storage`.
-    pub datentraeger: crate::datentraeger::Stand,
-    /// Adapter-Rahmen (LLH-2017): Geheimnisspeicher mit dem Schlüssel aus der Umgebung und die
-    /// bekannten Arten. Vorgabe: kein Schlüssel, die Arten dieses Builds.
-    pub adapter: crate::adapter::Rahmen,
-    /// Weckt den Lauf des Ausgangskorbs (LLH-2093, `ausgang::lauf`), sobald ein Versand angelegt
-    /// oder erneut gesendet wird; sonst sieht er erst im nächsten Takt nach.
-    pub ausgang_wecker: Arc<tokio::sync::Notify>,
-    /// Weg nach draußen der URL-Fremdebenen (LLH-2100) samt Single-Flight je Ebene. Vorgabe: der
-    /// echte Abruf über `adapter::ziel`; Tests setzen einen eigenen Abrufer ein.
-    pub fremdebene_abrufer: crate::karte_fremdebene::abruf::Abrufer,
-    /// Zuschaltungen der Drohnenquellen und ihr letzter Stand (LLH-2105): Abbild von
-    /// `adapter_einsatz`, nur im Arbeitsspeicher.
-    pub drohne: std::sync::Arc<crate::drohne::Store>,
-    /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
-    /// keine Schranke.
-    pub speicher: crate::speicher::Speichergrenzen,
-    /// Client, Token-Bucket und Such-Cache des Geocoders (LLH-2349): ein Zustand je Anwendung,
-    /// damit das Limit des Dienstes für alle Einstiege zusammen gilt.
-    pub geocoder: crate::geocoding::Geocoder,
-    /// Wer Betreiber ist (`--betreiber`, LLH-2222, ADR-0135). Vorgabe: keine Angabe, also an
-    /// einer Ein-Org-Instanz jeder System-Admin.
-    pub betreiber: crate::auth::betreiber::Betreiber,
-    /// Review-Zugang der Helfer-App (`--review-zugang-code`, LLH-2405, ADR-0158). Vorgabe aus.
-    pub review_zugang: crate::helfer::review_zugang::Schalter,
-    /// Online-Stufe der Leckprüfung neuer Passwörter (`--passwort-leckpruefung`, LLH-2284,
-    /// ADR-0167). Vorgabe aus.
-    pub passwort_leckpruefung: crate::auth::passwort_pruefung::Leckpruefung,
-}
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
 ///
@@ -137,24 +78,20 @@ const AUTH_CODE_BODY_MAX: usize = 4 * 1024;
 /// JSON-Escapes reichen 4 KiB nicht sicher.
 const HELFER_ANMELDUNG_BODY_MAX: usize = 16 * 1024;
 
-/// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
-/// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
-/// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
-pub const JSON_BODY_MAX: usize = 256 * 1024;
-
 /// Größte Sendung von Sichtungen aus der Helfer-App (LLH-2444): 500 Patienten mit je bis zu 50
 /// Sichtungen und Notiz passen hinein.
 const HELFER_SICHTUNG_BODY_MAX: usize = 4 * 1024 * 1024;
-
-/// Body-Grenze der öffentlichen API unter `/api/v1/` (LLH-1653, Spec `oeffentliche-api-vertrag`):
-/// Fremdsysteme schicken kurze JSON-Bodies (Alarmmeldung, Position, Rechner-Anfrage). Angewendet
-/// in `public_api::mount`, also innen, vor `JSON_BODY_MAX`.
-pub const PUBLIC_API_BODY_MAX: usize = 64 * 1024;
 
 /// Schichtplan einlesen (LLH-1556): die Datei bis 2 MiB
 /// (`abloesung::schichtplan::uebernahme::DATEI_MAX_BYTES`) plus Entscheidungen und Rahmen. So
 /// bleibt die Prüfung der Datei (400 mit Meldung) die wirksame Grenze.
 const SCHICHTPLAN_IMPORT_BODY_MAX: usize = 2 * 1024 * 1024 + 512 * 1024;
+
+/// Body-Grenze von „Beispielmail prüfen“ (LLH-1195): eine Mail bis 2 MiB als Base64 mit Rahmen
+/// (`routes::adapter_postfach::MAIL_TEST_BODY_MAX`, hier als Zahl für den Wächter
+/// `zulassung_guard`). Unter der Upload-Schwelle, also ohne Upload-Behandlung.
+const POSTFACH_MAIL_TEST_BODY_MAX: usize = 3 * 1024 * 1024;
+const _: () = assert!(POSTFACH_MAIL_TEST_BODY_MAX >= routes::adapter_postfach::MAIL_TEST_BODY_MAX);
 
 /// Body-Grenze der Stammdaten-Routen (LLH-1633): die Datei (höchstens 2 MiB,
 /// `stammdaten_eingang::datei`) plus Entscheidungen und Multipart-Rahmen.
@@ -184,10 +121,13 @@ pub const CSP_REPORTS_BODY_MAX: usize = 16 * 1024;
 
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
+    // Ob der Dev-Provider in der Anbieterliste steht: Das Feature lebt nur im Hub (LLH-2701), die
+    // Liste in Fach A liest den Schalter.
+    crate::auth::provider::registry::set_dev_verfuegbar(cfg!(feature = "dev-seeds"));
     let hsts_wert = opt
         .hsts
         .then(|| axum::http::HeaderValue::from_static(crate::schutzkoepfe::HSTS));
-    // Grenzen der großen Transfers (LFH-938, `src/transfer.rs`): EINE Upload-Grenze für alle
+    // Grenzen der großen Transfers (LFH-938, `crates/lifeline-fachmodule/src/transfer.rs`): EINE Upload-Grenze für alle
     // Upload-Routen, je Download-Route eine eigene Grenze, deren Platz im Response-Body reist.
     // Beide Routenarten stehen in `zulassung::OHNE_ZULASSUNGSGRENZE`; `tests/zulassung_guard.rs`
     // verlangt das eine mit dem anderen. Als `route_layer`: die 405-Antwort des Fallbacks belegt
@@ -624,6 +564,24 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/notifications/read",
             post(routes::benachrichtigung::gelesen),
         )
+        // Offene Alarme der Person, auch gesehene (Spec Lebenslinie, Regel 22).
+        .route(
+            "/api/incidents/{id}/alarms",
+            get(routes::benachrichtigung::offene_alarme),
+        )
+        // „Ich übernehme das“ (Spec Lebenslinie, Regel 21).
+        .route(
+            "/api/incidents/{id}/takeovers",
+            get(routes::uebernahme::liste).post(routes::uebernahme::uebernehmen),
+        )
+        .route(
+            "/api/incidents/{id}/takeovers/{uid}/extend",
+            post(routes::uebernahme::verlaengern),
+        )
+        .route(
+            "/api/incidents/{id}/takeovers/{uid}/return",
+            post(routes::uebernahme::zurueckgeben),
+        )
         // Vorgabe je Funktion am Einsatz (LLH-1421, design.md D4).
         .route(
             "/api/incidents/{id}/notification-defaults",
@@ -651,6 +609,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::ios_push::abmelden_mit_nachweis)
                 .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
         )
+        // Android-Meldungen bei geschlossener App (LLH-2633): `unregister` und `live` sind
+        // öffentlich (kein `CurrentUser`); das Gerät weist sich mit seinem Geheimnis aus.
+        .route("/api/android-push", get(routes::android_push::stand))
+        .route(
+            "/api/android-push/registration",
+            put(routes::android_push::anmelden).delete(routes::android_push::abmelden),
+        )
+        .route(
+            "/api/android-push/unregister",
+            post(routes::android_push::abmelden_mit_geheimnis)
+                .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+        )
+        .route("/api/android-push/live", get(routes::android_push::live))
         .route("/api/incidents", get(routes::einsatz::liste))
         .route("/api/incidents", post(routes::einsatz::anlegen))
         .route(
@@ -662,6 +633,92 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/close",
             post(routes::einsatz::abschliessen),
+        )
+        // LLH-2715: Übung und Übungsuhr (Recht „Übung leiten“, nur in Übungen).
+        .route(
+            "/api/incidents/{id}/exercise",
+            post(routes::uebung::vorbereiten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/start",
+            post(routes::uebung::starten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/pause",
+            post(routes::uebung::anhalten),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/resume",
+            post(routes::uebung::fortsetzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/jump",
+            post(routes::uebung::springen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/end",
+            post(routes::uebung::beenden),
+        )
+        // LLH-2716: Drehbuch wählen und Rollen zuordnen.
+        .route(
+            "/api/incidents/{id}/exercise/scripts",
+            get(routes::uebung::drehbuecher),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/cast",
+            get(routes::uebung::besetzung_lesen).put(routes::uebung::besetzung_aendern),
+        )
+        // LLH-2718: eine Stelle gespielt oder besetzt, auch während der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/cast/{nr}/played",
+            put(routes::uebung::gespielt_setzen),
+        )
+        // LLH-2723: Schalter „Sprachmodell formuliert“ der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/language-model",
+            put(routes::uebung::sprachmodell_setzen),
+        )
+        // LLH-2717: Regie, Einlagen einspielen, überspringen, Ausgabeweg und Selbstlauf.
+        .route(
+            "/api/incidents/{id}/exercise/injects",
+            get(routes::uebung::einlagen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/play",
+            post(routes::uebung::einspielen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/skip",
+            post(routes::uebung::ueberspringen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/reopen",
+            post(routes::uebung::wieder_aufnehmen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/output",
+            put(routes::uebung::ausgabe_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/self-run",
+            put(routes::uebung::selbstlauf),
+        )
+        // LLH-2724: Auswertung der Übung, auch nach dem Ende und dem Abschluss lesbar.
+        .route(
+            "/api/incidents/{id}/exercises",
+            get(routes::uebung::uebungen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation",
+            get(routes::uebung::auswertung),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/captured",
+            put(routes::uebung::erfasst_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/reactions/{kind}",
+            put(routes::uebung::reaktion_setzen),
         )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
@@ -791,7 +848,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/module-counts",
             get(routes::modul_zaehler::liste),
         )
-        // Lagebild des Lagemonitors (LFH-892): modul-los, nur für die Ansicht `lagemonitor`.
+        // Lagebild des Lagemonitors (LFH-892): modul-los, für die Ansicht `lagemonitor` und die Wand
+        // einer Person (LLH-2730, Leserecht `lage-dashboard` prüft der Handler).
         .route(
             "/api/incidents/{id}/situation-monitor",
             get(routes::lagemonitor::lagebild),
@@ -799,6 +857,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route("/api/incidents/{id}/etb", get(routes::etb::liste))
         .route("/api/incidents/{id}/etb/counts", get(routes::etb::zaehler))
         .route("/api/incidents/{id}/etb/count", get(routes::etb::anzahl))
+        .route(
+            "/api/incidents/{id}/etb/timeline",
+            get(routes::etb::timeline),
+        )
         .route(
             "/api/incidents/{id}/etb/read-marker",
             get(routes::etb::lesemarke).post(routes::etb::lesemarke_setzen),
@@ -1408,6 +1470,24 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::meldung::auftrag_erteilen)
                 .put(routes::meldung::auftrag_verknuepfen)
                 .delete(routes::meldung::auftrag_loesen),
+        )
+        // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Liste, Einzelansicht, Verknüpfen,
+        // Verwerfen; angenommen wird über `POST /api/incidents` mit `einsatzvorschlag_id`.
+        .route(
+            "/api/incident-suggestions",
+            get(routes::einsatzvorschlag::liste),
+        )
+        .route(
+            "/api/incident-suggestions/{id}",
+            get(routes::einsatzvorschlag::einzeln),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/link",
+            post(routes::einsatzvorschlag::verknuepfen),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/discard",
+            post(routes::einsatzvorschlag::verwerfen),
         )
         // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
         // Sammelverwerfen je Zugang (LLH-2180).
@@ -2635,6 +2715,17 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::adapter::check),
         )
         .route("/api/admin/adapter/{id}/pause", post(routes::adapter::halt))
+        // LLH-2669: Webhook-Adresse, die den Abruf anstößt.
+        .route(
+            "/api/admin/adapter/{id}/webhook",
+            post(routes::adapter::create_webhook).delete(routes::adapter::delete_webhook),
+        )
+        // LLH-1195: „Beispielmail prüfen“ an einer Anbindung „Postfach“; speichert nichts.
+        .route(
+            "/api/admin/adapter/{id}/mail-test",
+            post(routes::adapter_postfach::mail_test)
+                .layer(DefaultBodyLimit::max(POSTFACH_MAIL_TEST_BODY_MAX)),
+        )
         // LLH-1194: Schnappschüsse des Stammdaten-Abrufs prüfen und übernehmen.
         .route(
             "/api/admin/adapter/{id}/resubmit",
@@ -2664,6 +2755,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/admin/adapter/{id}/planned-events",
             get(routes::adapter::list_veranstaltungen),
         )
+        // LLH-2670: Zuordnung der Divera-Fahrzeuge zu Stammfahrzeugen (Art `divera_fms`).
+        .route(
+            "/api/admin/adapter/{id}/vehicles",
+            get(routes::adapter::get_divera_zuordnung).put(routes::adapter::put_divera_zuordnung),
+        )
         // LLH-1654: Einwurf-Zugänge (Absender ohne Signatur, ADR-0023) verwalten. Die Einwürfe
         // selbst nimmt `public_api::einwurf` an.
         .route(
@@ -2677,6 +2773,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/admin/intake-credentials/{id}/revoke",
             post(routes::einwurf_zugaenge::widerrufen),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}",
+            patch(routes::einwurf_zugaenge::aendern),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}/test-alarm",
+            post(routes::einwurf_zugaenge::probealarm),
         )
         // LLH-1496: Abruf des Lagebilds für Externe. Kein `CurrentUser`, nur der Schlüssel aus
         // dem Link (`lagebild_extern::LagebildZugriff`), IP-Sperre wie die Gerätekopplung.
@@ -3240,6 +3344,21 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/symbol-terms/{id}",
             put(routes::zeichen_begriff::ersetzen).delete(routes::zeichen_begriff::loeschen),
         )
+        // Drehbücher des Trainingsmodus (LLH-2716); Admin und Führungskraft.
+        .route(
+            "/api/exercise-scripts",
+            get(routes::uebung_drehbuch::liste).post(routes::uebung_drehbuch::anlegen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}",
+            get(routes::uebung_drehbuch::laden)
+                .put(routes::uebung_drehbuch::ersetzen)
+                .delete(routes::uebung_drehbuch::loeschen),
+        )
+        .route(
+            "/api/exercise-scripts/{id}/file",
+            get(routes::uebung_drehbuch::datei),
+        )
         .route("/api/qualifications", get(routes::qualifikation::liste))
         .route("/api/qualifications", post(routes::qualifikation::anlegen))
         .route(
@@ -3757,8 +3876,34 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
         .layer(axum::Extension(router_platz.clone()))
         .with_state(state);
-    let _ = router_platz.0.set(router.clone());
-    router
+    // Der Platz hält den Router schwach (kein Kreis über die Extension, LLH-2701). Stark hält ihn
+    // nur der zurückgegebene äußere Router, der jede Anfrage unverändert an ihn weiterreicht: Fällt
+    // der letzte Klon, wird der innere Router samt `AppState` frei.
+    let router = Arc::new(router);
+    let _ = router_platz.0.set(Arc::downgrade(&router));
+    Router::new().fallback_service(GeteilterRouter(router))
+}
+
+/// Ein Router hinter `Arc`, als Dienst für [`build_router_mit`]: Klone teilen ihn, statt ihn zu
+/// kopieren, damit der schwache Verweis im `RouterPlatz` so lange trägt wie der Server.
+#[derive(Clone)]
+struct GeteilterRouter(Arc<Router>);
+
+impl tower::Service<axum::extract::Request> for GeteilterRouter {
+    type Response = axum::response::Response;
+    type Error = std::convert::Infallible;
+    type Future = <Router as tower::Service<axum::extract::Request>>::Future;
+
+    fn poll_ready(
+        &mut self,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), Self::Error>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, anfrage: axum::extract::Request) -> Self::Future {
+        tower::Service::call(&mut Router::clone(&self.0), anfrage)
+    }
 }
 
 /// Ab dieser Größe (Bytes) wird eine JSON-Antwort komprimiert (LFH-940); darunter kostet das
@@ -4056,6 +4201,27 @@ mod tests {
         let pfad = format!("/api/v1/intake{schluessel}/alarm");
         let verklebt = pfad_fuer_protokoll(&pfad);
         assert!(!verklebt.contains(&schluessel[7..]), "{verklebt}");
+    }
+
+    /// LLH-2701: Ein gebauter Router wird mit seinem letzten Klon frei, samt `AppState`. Bis dahin
+    /// hielt der `RouterPlatz` ihn über die Extension im Kreis, und jeder Integrationstest behielt
+    /// seinen Zustand (rund 10 MB, `buendel_einsatz` wuchs auf 12,6 GB).
+    #[tokio::test]
+    async fn router_wird_mit_dem_letzten_klon_frei() {
+        let pool = crate::db::test_pool().await;
+        let mut state = einwurf_test_state(pool);
+        let fortschritt = crate::karte::download::neue_fortschritt_map();
+        let zeuge = Arc::downgrade(&fortschritt);
+        state.download_fortschritt = fortschritt;
+        let app = build_router(state);
+        let klon = app.clone();
+        drop(app);
+        assert!(zeuge.upgrade().is_some(), "ein Klon hält den Zustand noch");
+        drop(klon);
+        assert!(
+            zeuge.upgrade().is_none(),
+            "der Router hält seinen Zustand über das Ende hinaus (Kreis über RouterPlatz?)"
+        );
     }
 
     /// Der `AppState` für Tests, die den ganzen Router brauchen.

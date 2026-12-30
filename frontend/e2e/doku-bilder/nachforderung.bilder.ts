@@ -61,7 +61,7 @@ interface Nachforderung {
 const LINDENSTRASSE = 'Sandsäcke gefüllt für Unterführung Lindenstraße';
 const VERPFLEGUNG = 'Abendverpflegung für 80 Personen Gesamtschule';
 const SAECKE = 'Sandsäcke für Deich Nord';
-/** Begründung der RTW-Nachforderung der Übungslage (`src/demo/szenario.rs`, Schlüssel `rtw`). */
+/** Begründung der RTW-Nachforderung der Übungslage (`crates/lifeline-fachmodule/src/demo/szenario.rs`, Schlüssel `rtw`). */
 const DEMO_RTW = 'Transportkapazität für die UHS Turnhalle, KTW 85-2 ausgefallen';
 
 /** Die Nachforderungen des Demo-Einsatzes. */

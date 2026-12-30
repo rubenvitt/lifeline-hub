@@ -18,6 +18,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import Druckkopf from '../../components/druck/Druckkopf';
 import { MenueAusloeser } from '../../components/MenueAusloeser';
 import { einsatzRechteGrund, MODUL_EINHEITEN_GESPERRT } from '../../components/nurAnsicht';
+import type { SeitenStandVeraltetProps } from '../../components/SeitenZustand';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { SprungKnopf } from '../../components/Sprung';
 import { istKeyFreigegeben, istSprungGesperrt } from '../../einsatz/modulRegistry';
@@ -109,7 +110,7 @@ interface BildProps {
   /** Führungsstelle oder Mitglieder laden noch: die Schleuse hält den Kopf nicht (LLH-1166). */
   kopfLaedt?: boolean;
   /** Die Aktualisierung der Abschnitte ist gescheitert (LLH-1927): Hinweis in der Standzeile. */
-  veraltet?: { onWiederholen: () => void };
+  veraltet?: SeitenStandVeraltetProps;
   zugeklappt: ReadonlySet<string>;
   onUmschalten: (key: string) => void;
 }
@@ -522,7 +523,7 @@ interface Props {
    * Die Aktualisierung der Abschnitte ist gescheitert, gezeigt wird der Stand aus dem
    * Zwischenspeicher (LLH-1927): der Hinweis steht in der Standzeile des Organigramms.
    */
-  veraltet?: { onWiederholen: () => void };
+  veraltet?: SeitenStandVeraltetProps;
 }
 
 /**

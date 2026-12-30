@@ -75,6 +75,13 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   einwurf_zugang_angelegt: 'Einwurf-Zugang angelegt',
   einwurf_zugang_schluessel_gewechselt: 'Schlüssel eines Einwurf-Zugangs gewechselt',
   einwurf_zugang_widerrufen: 'Einwurf-Zugang widerrufen',
+  einwurf_zugang_profil_geaendert: 'Profil eines Einwurf-Zugangs geändert',
+  einwurf_zugang_freigabe_vermerkt: 'Freigabe des Aufgabenträgers vermerkt',
+  einwurf_zugang_freigabe_entfernt: 'Freigabe des Aufgabenträgers entfernt',
+  einwurf_zugang_probealarm: 'Probealarm ausgelöst',
+  einsatzvorschlag_angenommen: 'Einsatz aus Einsatzvorschlag angelegt',
+  einsatzvorschlag_verknuepft: 'Einsatzvorschlag mit Einsatz verknüpft',
+  einsatzvorschlag_verworfen: 'Einsatzvorschlag verworfen',
   maschinenzugang_webhook_angelegt: 'Webhook eingerichtet',
   maschinenzugang_webhook_geaendert: 'Webhook geändert',
   maschinenzugang_webhook_entfernt: 'Webhook entfernt',
@@ -93,6 +100,10 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   adapter_lan_entzogen: 'Adapter: Ziel im lokalen Netz nicht mehr erlaubt',
   adapter_angehalten: 'Adapter angehalten',
   adapter_fortgesetzt: 'Adapter fortgesetzt',
+  adapter_freigabe_vermerkt: 'Freigabe des Aufgabenträgers an einer Anbindung vermerkt',
+  adapter_freigabe_entfernt: 'Freigabe des Aufgabenträgers an einer Anbindung entfernt',
+  adapter_webhook_erzeugt: 'Webhook-Adresse einer Anbindung erzeugt',
+  adapter_webhook_entfernt: 'Webhook-Adresse einer Anbindung entfernt',
   fremdebenen_lan_erlaubt: 'Fremdebenen: Ziele im lokalen Netz erlaubt',
   fremdebenen_lan_entzogen: 'Fremdebenen: Ziele im lokalen Netz nicht mehr erlaubt',
   ortung_eingeschaltet: 'Ortung im Einsatz eingeschaltet',
@@ -144,6 +155,7 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('archiv_') ||
     aktion.startsWith('maschinenzugang_') ||
     aktion.startsWith('einwurf_zugang_') ||
+    aktion.startsWith('einsatzvorschlag_') ||
     aktion.startsWith('adapter_') ||
     aktion === 'sicherung_heruntergeladen' ||
     aktion.startsWith('helfergeraet_') ||

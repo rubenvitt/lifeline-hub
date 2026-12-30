@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Geführte Vorsichtung (LLH-2449) gegen `src-tauri/faelle/helfer-vorsichtung.json`; der iOS-Kern
- * (`VorsichtungTests`) und der Server (`src/helfer/vorsichtung.rs`) prüfen dieselben Fälle.
+ * (`VorsichtungTests`) und der Server (`crates/lifeline-einsatz/src/helfer/vorsichtung.rs`) prüfen dieselben Fälle.
  */
 class VorsichtungTest {
     @Serializable

@@ -1,14 +1,15 @@
 ---
 id: ADR-0034
 titel: Maschinen weisen sich mit eigenem Schlüsselpaar und signierten Anfragen aus, außer beim Einwurf
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0192
 datum: 2026-11-12
 ersetzt: ADR-0014
 gilt_fuer:
-  - src/instanz/**
+  - crates/lifeline-fuehrung/src/instanz/**
   - src/routes/instanz.rs
-  - src/auth/unterschrift/**
-  - src/public_api/einwurf/**
+  - crates/lifeline-einsatz/src/auth/unterschrift/**
+  - crates/lifeline-fachmodule/src/public_api/einwurf/**
 herleitung:
   - openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md
   - openspec/changes/archive/2026-11-13-s1i56dpt-einwurf-zugang/design.md
@@ -43,12 +44,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'kopf\.alg != "EdDSA"' src/instanz/signatur.rs
-verlange 'LEBENSDAUER_S: i64 = 60' src/instanz/signatur.rs
-verlange 'remember_jti' src/instanz/extractor.rs
-verlange 'impl FromRequest<AppState> for GekoppelteInstanz' src/instanz/extractor.rs
-verbiete '[Bb]earer' 'src/instanz/**' src/routes/instanz.rs
-verbiete 'AUTHORIZATION|[Bb]earer' 'src/public_api/einwurf/**'
+verlange 'kopf\.alg != "EdDSA"' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'remember_jti' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verbiete '[Bb]earer' 'crates/lifeline-fuehrung/src/instanz/**' src/routes/instanz.rs
+verbiete 'AUTHORIZATION|[Bb]earer' 'crates/lifeline-fachmodule/src/public_api/einwurf/**'
 ```
 
 ## Kontext

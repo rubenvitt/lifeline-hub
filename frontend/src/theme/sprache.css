@@ -112,6 +112,12 @@
     lfh-puls 1.4s ease-in-out infinite;
 }
 
+/* Dieselbe Verzögerung für ein Teil neben den Balken, etwa den Rückweg im Gerippe des
+   Einsatzrahmens (`einsatz/EinsatzRahmenWahl.tsx`). */
+.lfh-verzoegert {
+  animation: lfh-skelett-ein 0s linear 120ms both;
+}
+
 @keyframes lfh-skelett-ein {
   from {
     visibility: hidden;

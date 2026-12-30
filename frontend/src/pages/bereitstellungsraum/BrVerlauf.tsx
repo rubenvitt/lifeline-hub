@@ -2,7 +2,7 @@ import { Button, Collapse, Skeleton, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { loadBrVerlauf } from '../../api/einsatzBereitstellungsraum';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { BrVerlaufEintrag } from '../../api/types';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
@@ -55,7 +55,7 @@ export default function BrVerlauf({ einsatzId, brId, bezeichnung }: BrVerlaufPro
   let body;
   // Ohne Netz und ohne Stand hält TanStack den Abruf an (LLH-2376): der Verlauf liegt nicht auf der
   // Platte, also ist das ein Ladefehler, kein Laden und nie „Noch keine Belegung“.
-  if (query.isError || angehaltenOhneStand(query)) {
+  if (isNichtGeladen(query)) {
     body = (
       <div role="alert" data-lfh="br-verlauf-fehler" style={paddingStyle}>
         <Stapel abstand="xs">
@@ -71,7 +71,7 @@ export default function BrVerlauf({ einsatzId, brId, bezeichnung }: BrVerlaufPro
         </Stapel>
       </div>
     );
-  } else if (query.isPending) {
+  } else if (query.data === undefined) {
     body = (
       <div aria-busy="true" style={paddingStyle}>
         <Typography.Text type="secondary">Verlauf wird geladen …</Typography.Text>

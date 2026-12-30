@@ -30,11 +30,11 @@ describe('adressBefehl (LFH-638)', () => {
     expect(GRUPPE_MERKBAR[b.gruppe]).toBe(false);
     expect(b.vorschau).toBeUndefined();
     b.ausfuehren();
-    b.ausfuehren('neuerTab');
+    b.ausfuehren('anderesFenster');
     const url = new URL(ziele[0].pfad, 'http://x');
     expect(url.pathname).toBe('/einsaetze/5/lagekarte');
     expect(url.searchParams.get('ort')).toBe('Hauptstraße 12');
-    expect(ziele[1].oeffnung).toBe('neuerTab');
+    expect(ziele[1].oeffnung).toBe('anderesFenster');
     expect(b.ziel).toBeDefined();
   });
 

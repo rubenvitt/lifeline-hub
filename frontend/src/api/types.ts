@@ -63,6 +63,14 @@ export type Scope = S['Scope'];
 export type EinwurfZugaengeListe = S['EinwurfZugaengeListe'];
 export type EinwurfZugangAnzeige = S['EinwurfZugangAnzeige'];
 export type EinwurfZugangSchluessel = S['EinwurfZugangSchluessel'];
+export type EinwurfFreigabe = S['EinwurfFreigabe'];
+// Alarmübernahme (LLH-1192, ADR-0198): Profil und Deutung am Einwurf-Zugang, Einsatzvorschläge.
+export type AlarmProfil = S['AlarmProfil'];
+export type AlarmDeutung = S['AlarmDeutung'];
+export type Einsatzvorschlag = S['Einsatzvorschlag'];
+export type EinsatzvorschlagDetail = S['EinsatzvorschlagDetail'];
+export type EinsatzvorschlagListe = S['EinsatzvorschlagListe'];
+export type EinsatzvorschlagVerlaufEintrag = S['EinsatzvorschlagVerlaufEintrag'];
 export type EinwurfTransport = S['EinwurfTransport'];
 export type ZugangZustand = S['ZugangZustand'];
 // Webhook einer Anbindung (LLH-1656).
@@ -87,11 +95,27 @@ export type AdapterGeheimnisAnzeige = S['AdapterGeheimnisAnzeige'];
 export type AdapterLetzterFehler = S['AdapterLetzterFehler'];
 export type AdapterUebergabe = S['AdapterUebergabe'];
 export type AdapterVersuchAnzeige = S['AdapterVersuchAnzeige'];
+// Webhook-Adresse, die den Abruf anstößt (LLH-2669)
+export type AdapterWebhookAnzeige = S['AdapterWebhookAnzeige'];
+export type AdapterWebhookNeu = S['AdapterWebhookNeu'];
 // Abgerufene Veranstaltungen eines Adapters (LLH-2335)
 export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
+// LLH-2670: Zuordnung der Divera-Fahrzeuge (Art `divera_fms`).
+export type DiveraZuordnung = S['DiveraZuordnung'];
+export type DiveraFahrzeugZeile = S['DiveraFahrzeugZeile'];
+export type StammfahrzeugWahl = S['StammfahrzeugWahl'];
+export type ZuordnungEintrag = S['ZuordnungEintrag'];
 export type VeranstaltungsArt = S['VeranstaltungsArt'];
 export type VeranstaltungsStatus = S['VeranstaltungsStatus'];
 export type AdapterPruefErgebnis = S['AdapterPruefErgebnis'];
+// Anbindung „Postfach (IMAP)“ (LLH-1195)
+export type AdapterAbgewiesen = S['AdapterAbgewiesen'];
+export type PostfachProfil = S['PostfachProfil'];
+export type PostfachMailTest = S['PostfachMailTest'];
+export type PostfachMailTestAlarm = S['PostfachMailTestAlarm'];
+/** Art einer Meldung der Alarmübernahme (nicht `lage/alarmZeile` AlarmArt). */
+export type AlarmMeldungArt = S['AlarmArt'];
+export type AlarmOrt = S['AlarmOrt'];
 export type AdapterZustand = S['AdapterZustand'];
 export type AdapterFehler = S['AdapterFehler'];
 export type GeheimnisspeicherZustand = S['GeheimnisspeicherZustand'];
@@ -174,6 +198,47 @@ export type Lagekennzahl = S['Lagekennzahl'];
 /** Antwort der Wahl der Lagekennzahlen (LLH-1371, `PUT …/situation-metric-selection`). */
 export type LagekennzahlWahl = S['LagekennzahlWahl'];
 export type EinsatzAnzeige = S['EinsatzAnzeige'];
+/** Die offene Übung eines Einsatzes mit ihrer Uhr (LLH-2715), im Kopf als `exercise`. */
+export type UebungAnzeige = S['UebungAnzeige'];
+export type UebungZustand = S['UebungZustand'];
+/** Drehbuch des Trainingsmodus (LLH-2716): Dokument im Format `lifeline-hub/drehbuch`. */
+export type Drehbuch = S['Drehbuch'];
+export type DrehbuchRolle = S['Rolle'];
+export type DrehbuchEinlage = S['Einlage'];
+export type DrehbuchAbsender = S['EinlageAbsender'];
+export type Rollenart = S['Rollenart'];
+export type Einlageweg = S['Einlageweg'];
+export type Reaktion = S['Reaktion'];
+export type DrehbuchKopf = S['DrehbuchKopf'];
+export type GespeichertesDrehbuch = S['GespeichertesDrehbuch'];
+/** Rollen einer Übung und ihre Stellen (LLH-2716). */
+export type UebungBesetzung = S['UebungBesetzung'];
+export type UebungRolle = S['UebungRolle'];
+export type Zuordnung = S['RollenZuordnung'];
+/** Regie der Übung (LLH-2717): Einlagen mit Zustand und Ausgabeweg. */
+export type UebungEinlagen = S['UebungEinlagen'];
+// Auswertung der Übung (LLH-2724, `GET /api/incidents/{id}/exercises/{uid}/evaluation`).
+export type UebungEintrag = S['UebungEintrag'];
+export type UebungAuswertung = S['UebungAuswertung'];
+export type AuswertungUebung = S['AuswertungUebung'];
+export type AuswertungZusammenfassung = S['AuswertungZusammenfassung'];
+export type AuswertungKennzahl = S['AuswertungKennzahl'];
+export type AuswertungLaengste = S['AuswertungLaengste'];
+export type AuswertungEinlage = S['AuswertungEinlage'];
+export type AuswertungEreignis = S['AuswertungEreignis'];
+export type AuswertungErfasst = S['AuswertungErfasst'];
+export type AuswertungReaktion = S['AuswertungReaktion'];
+export type AuswertungKandidat = S['AuswertungKandidat'];
+export type AuswertungSchritt = S['AuswertungSchritt'];
+export type AuswertungHerkunft = S['AuswertungHerkunft'];
+export type ReaktionStand = S['ReaktionStand'];
+export type Nachweis = S['Nachweis'];
+export type NachweisArt = S['NachweisArt'];
+export type ErfasstZuordnung = S['ErfasstZuordnung'];
+export type ReaktionSetzen = S['ReaktionSetzen'];
+export type UebungEinlage = S['UebungEinlage'];
+export type EinlageZustand = S['EinlageZustand'];
+export type EinlageAusgabe = S['EinlageAusgabe'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
 export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];
@@ -200,6 +265,13 @@ export type BenachrichtigungAnzeige = S['BenachrichtigungAnzeige'];
 export type BenachrichtigungEreignis = S['BenachrichtigungEreignis'];
 /** Verlauf eines Einsatzes samt Zahl der ungelesenen Eingänge (LLH-1143, design.md D3). */
 export type BenachrichtigungVerlauf = S['BenachrichtigungVerlauf'];
+/** Die offenen eigenen Alarme, je Sache einer, auch gesehene. */
+export type OpenAlarms = S['OpenAlarms'];
+export type OpenAlarm = S['OpenAlarm'];
+/** Eine Sache, die sich übernehmen lässt. */
+export type TakeoverReference = S['TakeoverReference'];
+/** Eine laufende Übernahme („Ich übernehme das“). */
+export type UebernahmeAnzeige = S['UebernahmeAnzeige'];
 /** Vorgabe je Funktion am Einsatz (LLH-1421, design.md D4). */
 export type BenachrichtigungVorgaben = S['BenachrichtigungVorgaben'];
 export type BenachrichtigungVorgabeArt = S['BenachrichtigungVorgabeArt'];
@@ -208,6 +280,7 @@ export type VorgabeFunktion = S['VorgabeFunktion'];
 /** Antwort von `GET /api/web-push` (LLH-1223): Schlüssel der Instanz, Abo dieser Sitzung. */
 export type WebPushStand = S['WebPushStand'];
 export type IosPushStand = S['IosPushStand'];
+export type AndroidPushStand = S['AndroidPushStand'];
 
 // ============================== Karten-/Anzeige-Defaults ==============================
 export type BasemapModus = S['BasemapModus'];
@@ -291,8 +364,10 @@ export interface OrgEinstellungenUpdate {
   ortung_im_einsatz?: boolean;
   /** „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). */
   ortung_personen?: boolean;
+  /** Org-Schalter „Trainingsmodus“ (LLH-2715): aus sperrt alle Schreibwege einer Übung außer Beenden. */
+  trainingsmodus?: boolean;
   /** Vorgabe der geführten Vorsichtung in der Helfer-App (LLH-2449): Kennung der Fassung aus
-   *  `src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
+   *  `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
   vorsichtung_verfahren: string | null;
 }
 
@@ -394,6 +469,7 @@ export type SendenAnfrage = S['CreateDeliveriesBody'];
 export type EtbLesemarke = S['EtbLesemarkeAnzeige'];
 /** Exakte Zahl der ETB-Einträge gesamt und je Typ, filtertreu zur Liste (LFH-612). */
 export type EtbZaehler = S['EtbZaehlerAnzeige'];
+export type EtbTimeline = S['EtbTimeline'];
 /** Zähler je erlaubtem Modul für den Navigationsrahmen (LFH-612); ein fehlendes Feld heißt
  *  „Modul nicht erlaubt", nicht 0. */
 export type ModulZaehler = S['ModulZaehlerAnzeige'];
@@ -493,11 +569,20 @@ export type AusVorlageErgebnis = S['AusVorlageErgebnis'];
  *  Backend-Schema, FE-lokal. Jede Zeile trägt ihr „umhängen“ (design.md D3). */
 export interface AusVorlageEingabe {
   vorlage_id: number;
+  /** `stand` der Vorschau; hat jemand die Vorlage seither geändert, 409 `veraltet`. */
+  erwartet_stand?: string;
   /** Name der obersten Einheit; fehlt er, gilt der Name der Vorlage. */
   name?: string | null;
   abschnitt_id?: number | null;
-  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean }[];
-  personal: { personal_id: number; umhaengen: boolean }[];
+  /** `erwartet_…`: wo die Kraft beim Wählen stand; steht sie inzwischen woanders, 422 an der Zeile.
+   *  `null` heißt „ohne Einheit“ bzw. „ohne Fahrzeug“, ein fehlendes Feld prüft nichts. */
+  fahrzeuge: { fahrzeug_id: number; umhaengen: boolean; erwartet_einheit_id?: number | null }[];
+  personal: {
+    personal_id: number;
+    umhaengen: boolean;
+    erwartet_einheit_id?: number | null;
+    erwartet_ef_id?: number | null;
+  }[];
   /** Gewählte Material-Positionen der Vorlage (LLH-1261); ohne „umhängen“. */
   material: { vorlage_material_id: number }[];
 }
@@ -667,7 +752,7 @@ export type StornoStand = S['StornoStand'];
 export type RettungsmittelStand = S['RettungsmittelStand'];
 export type PersonZugriff = S['ZugriffAnzeige'];
 export type PersonZugriffArt = S['ZugriffArt'];
-/** Eine Zeile der PASS-Liste (LLH-1198, `src/person/pass.rs`): je Spalte fertiger Text. */
+/** Eine Zeile der PASS-Liste (LLH-1198, `crates/lifeline-einsatz/src/person/pass.rs`): je Spalte fertiger Text. */
 export type PassZeile = S['PassZeile'];
 export type PersonAnhang = S['PersonAnhangAnzeige'];
 /** Anlass der Hilfeleistung (LLH-1566): Verlaufseintrag und sein Katalog. */

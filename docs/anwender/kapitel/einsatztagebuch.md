@@ -2,7 +2,7 @@
 titel: Einsatztagebuch
 gruppen: [alle, fuehrung]
 reihenfolge: 110
-quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/etb/ordnungStore.ts, frontend/src/etb/EtbOrdnungWahl.tsx, frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, src/nachforderung/repo.rs, src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, src/etb/repo.rs, src/einsatz/effektiv.rs, src/meldung/korrektur.rs, src/auftrag/zeile.rs, src/lagebericht/mod.rs, src/vorlagendokument/verteiler.rs, src/ausgang/lauf.rs, src/lagebesprechung/repo.rs, src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, src/betreuung/repo.rs, src/abloesung/repo/vorgabe.rs, src/dokument/repo.rs, src/routes/support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/etb/ordnungStore.ts, frontend/src/etb/EtbOrdnungWahl.tsx, frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, crates/lifeline-einsatz/src/nachforderung/repo.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, crates/lifeline-einsatz/src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, crates/lifeline-einsatz/src/etb/repo.rs, crates/lifeline-einsatz/src/einsatz/effektiv.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, crates/lifeline-fachmodule/src/auftrag/zeile.rs, crates/lifeline-fachmodule/src/lagebericht/mod.rs, crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs, crates/lifeline-fachmodule/src/ausgang/lauf.rs, crates/lifeline-fuehrung/src/lagebesprechung/repo.rs, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, crates/lifeline-fuehrung/src/betreuung/repo.rs, crates/lifeline-fuehrung/src/abloesung/repo/vorgabe.rs, crates/lifeline-fachmodule/src/dokument/repo.rs, crates/lifeline-fachmodule/src/routen_support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs, frontend/src/components/SeitenAnfang.tsx, crates/lifeline-einsatz/src/uebung/spieler/mod.rs]
 ---
 
 ## Überblick
@@ -46,7 +46,7 @@ Einsatzverwaltung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-ein
    Original. Bei gleicher Zeit entscheidet die Nummer. Noch nicht gesendete Einträge stehen in
    beiden Ordnungen ganz unten. Die Wahl merkt sich das Gerät für alle Einsätze; Druck und
    Archiv-Akte ordnen immer nach Nummer.
-4. In der Bediendichte „Kompakt“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
+4. Mit der Hand „Maus“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
    mit den Spalten „Zeit“, „Nr.“, „Typ“, „Von → An“, „Inhalt“ und „Vermerk“; der Spaltenkopf
    bleibt beim Rollen stehen. Hinter „Von → An“ steht der Meldeweg, etwa „ELW 1 → EL · Funk“; ist
    der Text länger als die Spalte, endet er mit „…“, und der volle Text erscheint beim Zeigen auf
@@ -84,7 +84,7 @@ Einsatzverwaltung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-ein
 
 Wer einen Eintrag geschrieben hat, erscheint beim Zeigen auf die Zeile und im Menü „Aktionen zu
 Eintrag …“ als „Verfasser: …“; die Zeile selbst bleibt einzeilig. Ein berichtigter Eintrag steht
-durchgestrichen da, lesbar wie zuvor. In den Bediendichten „Komfortabel“ und „Handschuh“ und auf
+durchgestrichen da, lesbar wie zuvor. Mit den Händen „Finger“ und „Handschuh“ und auf
 mittelbreiten Bildschirmen stehen Verfasser und Meldeweg rechts im Eintrag und die Verweise unter
 dem Text, ein Nachtrag als „⧖ nachgetragen um …“. Auf dem Handy trägt jeder Eintrag oben eine
 Kopfzeile mit Zeit, Typ und Von → An, darunter den Text in voller Breite und darunter die Verweise.
@@ -124,7 +124,10 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit:
 4. Den Inhalt in das Feld „Inhalt …“ schreiben und „Erfassen“ wählen oder Enter drücken. Auf einem
    Touch-Gerät erfasst erst Strg+Enter (⌘+Enter am Mac); Enter allein beginnt dort eine neue Zeile.
    Hat der Inhalt mehrere Zeilen (Umschalt+Enter), erfasst ebenfalls erst Strg+Enter; die Taste
-   steht dann am Knopf „Erfassen“. Enter im leeren Feld tut nichts.
+   steht dann am Knopf „Erfassen“. Enter im leeren Feld tut nichts. Gleich danach lässt sich der
+   nächste Eintrag schreiben, auch wenn der Server noch nicht geantwortet hat. Lehnt er einen
+   Eintrag ab, kommt dieser mit dem Grund zurück ins Feld; steht dort schon Neues, erscheint er als
+   eigener Reiter mit Warnzeichen. Während Anhänge hochgeladen werden, bleibt das Feld gesperrt.
 
 Beim Öffnen steht der Cursor im ersten leeren Pflichtfeld, bei einer Meldung also in „Von“, sonst
 im Inhalt; nach dem Erfassen ebenso. Inhalt, „Von“ und „An“ sind Pflicht: fehlt eine Seite, nennt
@@ -146,8 +149,9 @@ der Zeitachse erscheinen wird.
    Zeitfeld (etwa „1420“, „14:20“, „101420“, „-10“ für zehn Minuten vor jetzt). Weicht die Zeit ab,
    wird das Feld gelb, die Fußzeile nennt „Nachtrag · Ereignis vor 14 min“ und der Knopf heißt
    „Erfassen als 1912“. Ein geleertes Feld gilt wieder „jetzt“. Liegt die Zeit an einem anderen Tag,
-   zeigt das Feld den Tag mit, etwa „162350okt26“. Beim Tippen nennt die Fußzeile, wie die Zeit
-   gelesen wird, etwa „Zeit = 171912okt26“. Eine unlesbare Zeit, etwa „14:3x“, übernimmt das Feld
+   zeigt das Feld den Tag mit, etwa „162350okt26“, und der Knopf nennt ihn: „Erfassen als gestern
+   2350“, weiter zurück mit Monat und Jahr, etwa „Erfassen als 142000okt26“. Beim Tippen nennt die
+   Fußzeile, wie die Zeit gelesen wird, etwa „Zeit = 171912okt26“. Eine unlesbare Zeit, etwa „14:3x“, übernimmt das Feld
    nicht: der Text bleibt im rot umrandeten Feld stehen, die Fußzeile nennt den Grund („Zeit: nicht
    lesbar“), und die Erfassung sendet nicht, bis die Zeit stimmt. Nach einem Sendeversuch steht dort
    „Zeit nicht übernommen“, und das Feld hat den Cursor. Eine lesbare Zeit eintippen oder das Feld
@@ -169,7 +173,9 @@ der Zeitachse erscheinen wird.
    auch für eine bloße Uhrzeit, die höchstens 60 Minuten voraus liegt: „/zeit 1450“ um 14:31 ist
    heute 14:50, und die Fußzeile nennt beim Tippen „Zeit = 171450okt26 · in 19 min“. Liegt die
    Uhrzeit weiter voraus, gilt sie als gestern und wird ein Nachtrag; wer in diesem Fenster
-   gestern meint, tippt den Tag mit („/zeit 161450“).
+   gestern meint, tippt den Tag mit („/zeit 161450“). Ebenso fragt eine Zeit in einem anderen Jahr
+   nach: „18.10. 0600“ am 17.10. liest das Feld als Vorjahr, die Fußzeile nennt „Zeit liegt im Jahr
+   2025“, der Knopf „Erfassen als 180600okt25“. Nur der Vortag in der Neujahrsnacht fragt nicht.
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
    Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation
@@ -293,8 +299,8 @@ nicht in der Lage steht und keine Lagemeldung ist; an anderen Einträgen fehlt i
 3. „Erfassen“ wählen. „Abbrechen“ verlässt den Modus ohne Eintrag.
 
 Der alte Eintrag steht danach durchgestrichen da, sein Text bleibt lesbar. In der Spalte
-„Vermerk“ trägt er „berichtigt durch Nr. …“ als Sprung auf die Berichtigung; in den Bediendichten
-„Komfortabel“ und „Handschuh“ steht in seiner Kopfzeile die Marke „berichtigt“ mit dem Sprung
+„Vermerk“ trägt er „berichtigt durch Nr. …“ als Sprung auf die Berichtigung; mit den Händen
+„Finger“ und „Handschuh“ steht in seiner Kopfzeile die Marke „berichtigt“ mit dem Sprung
 „→ Nr. …“ auf die jüngste Berichtigung. Die Kennzeichnung steht auch, wenn die
 Berichtigung gerade nicht angezeigt ist, etwa unter dem Typfilter „Meldung“, und ebenso im
 Lagebild und im Überblick. In der Lageentwicklung eines Lagevortrags steht eine berichtigte
@@ -335,7 +341,7 @@ erteilen (keine Berechtigung)“ da. Wie Aufträge weiterlaufen, beschreibt das 
 ### Im Arbeitsmodus bearbeiten
 
 1. Im Seitenkopf „Arbeitsmodus“ wählen (ab Tablet quer). Oder in der Sprungpalette „ETB im
-   Arbeitsmodus“ öffnen; Strg+↵ öffnet das ETB so in einem neuen Tab, etwa für einen zweiten Bildschirm.
+   Arbeitsmodus“ öffnen; Strg+↵ öffnet das ETB so im anderen Fenster, etwa auf einem zweiten Bildschirm.
 2. Modulleiste, Modulmenü, Suchfeld, Hilfe, Benutzermenü und Ortspfad sind ausgeblendet. Einsatzname,
    Übungsmarke, Alarmzentrale, Verbindung und Uhr im Kopf, das Übungsband und die Alarmzone bleiben
    stehen. Die Sprungpalette öffnet weiter mit Strg+K.
@@ -350,8 +356,8 @@ verlässt ihn.
 
 Das ETB ist ein Beleg. Ein Eintrag bleibt so, wie er erfasst wurde; die Korrektur steht als
 eigener, verknüpfter Eintrag daneben. Weicht die Ereigniszeit um mindestens eine Minute vom
-Eingang ab, zeigt der Eintrag in der Spalte „Vermerk“ „Nachtrag · erfasst …“ (in den
-Bediendichten „Komfortabel“ und „Handschuh“ „⧖ nachgetragen um …“); wurde er an einem anderen Tag
+Eingang ab, zeigt der Eintrag in der Spalte „Vermerk“ „Nachtrag · erfasst …“ (mit den
+Händen „Finger“ und „Handschuh“ „⧖ nachgetragen um …“); wurde er an einem anderen Tag
 erfasst als das Ereignis, steht der Tag dabei, etwa „Nachtrag · erfasst 110020“.
 
 ### Automatische Einträge
@@ -390,6 +396,7 @@ stammt, findet ihn hier; der Typ ist „System“, wo nichts anderes steht:
 | Drohne | Drohnenbild zugeschaltet, Livebild am Lagemonitor ein oder aus | System |
 | Anbindungen und Lagebild für Externe | Freigabe erteilt, umgestellt, beendet oder widerrufen | System |
 | Instanzkopplung | Einsatznummer beim Führungswechsel neu vergeben, Einsatz zur Verwahrung übernommen | System |
+| Übung | eine Stelle wird ab jetzt gespielt oder besetzt, auch durch das Koppeln eines Geräts (siehe [Übungsregie](uebungsregie.md)) | System |
 
 Am Spiegel einer gekoppelten Instanz stehen die Einträge der führenden Instanz
 ([Instanzkopplung](instanzkopplung.md)).

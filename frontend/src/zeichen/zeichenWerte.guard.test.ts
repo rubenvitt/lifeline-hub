@@ -8,7 +8,7 @@ import { ZUSATZ } from './fachobjektZeichen';
 /**
  * Wächter der Werteliste für den Server (LFH-836, design.md D3).
  *
- * Der Rust-Prüfer für `freies_zeichen.zeichen_spec` liest `src/freies_zeichen/zeichen_werte.json`
+ * Der Rust-Prüfer für `freies_zeichen.zeichen_spec` liest `crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json`
  * per `include_str!`. Die Datei entsteht aus der installierten `@einsatzzeichen`-Bibliothek; ist
  * sie veraltet, lehnte der Server Werte ab, die der Picker anbietet (oder nähme gestrichene an).
  * Schlägt der Fall fehl: `mise exec -- pnpm -C frontend zeichen-werte` und die Datei mitcommitten.
@@ -17,7 +17,14 @@ import { ZUSATZ } from './fachobjektZeichen';
 const hier = dirname(fileURLToPath(import.meta.url));
 const frontend = join(hier, '..', '..');
 const repo = join(frontend, '..');
-const werteliste = join(repo, 'src', 'freies_zeichen', 'zeichen_werte.json');
+const werteliste = join(
+  repo,
+  'crates',
+  'lifeline-fuehrung',
+  'src',
+  'freies_zeichen',
+  'zeichen_werte.json',
+);
 
 type Feld = { form: string; werte?: string[]; schluessel?: string[]; marke?: string };
 type Art = { felder: Record<string, Feld>; pflicht: string[] };
@@ -52,7 +59,7 @@ function abweichungen(eingecheckt: Werteliste, erzeugt: Werteliste): string[] {
   return befunde;
 }
 
-describe('Werteliste der Zeichenbeschreibung (src/freies_zeichen/zeichen_werte.json)', () => {
+describe('Werteliste der Zeichenbeschreibung (crates/lifeline-fuehrung/src/freies_zeichen/zeichen_werte.json)', () => {
   it('liegt dort, wo der Erzeuger schreibt', () => {
     expect(ZIEL).toBe(werteliste);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { server } from '../test/server';
@@ -79,12 +79,13 @@ describe('useEvakuierungKennzahl', () => {
     expect(result.current).not.toHaveProperty('kennzahl');
   });
 
-  it('ein Fehler hat Vorrang vor Altdaten im Cache — keine Kennzahl aus einem Stand, der vielleicht nicht mehr gilt (LFH-682)', async () => {
+  it('eine Ablehnung hat Vorrang vor Altdaten im Cache — keine Kennzahl aus einem Stand, der nicht mehr gilt (LFH-682)', async () => {
     // Plain `QueryClient` statt `neuerQueryClient()`: dessen `gcTime: 0` räumte den per
     // `setQueryData` gesetzten Eintrag weg, und der Test prüfte nur den Fehlerfall ohne Cache.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(einsatzKeys.evakuierung(7), UEBERSICHT);
-    zaehleAbrufe(() => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
+    // 404, nicht 500: Ein Serverfehler lässt den Stand stehen wie ein Verbindungsfehler (LLH-2673).
+    zaehleAbrufe(() => HttpResponse.json({ error: 'weg' }, { status: 404 }));
     const { result } = renderHook(() => useEvakuierungKennzahl({ einsatzId: 7, freigaben }), {
       wrapper: wrapper(client),
     });
@@ -95,6 +96,20 @@ describe('useEvakuierungKennzahl', () => {
     // … und die Daten stehen weiter im Cache. Genau diese Lage entscheidet der Hook.
     expect(client.getQueryData(einsatzKeys.evakuierung(7))).toEqual(UEBERSICHT);
     expect(result.current).not.toHaveProperty('kennzahl');
+  });
+
+  it('ein Verbindungsfehler verdrängt die Kennzahl nicht, wie beim Modulzähler', async () => {
+    zaehleAbrufe(() => HttpResponse.json(UEBERSICHT));
+    const client = neuerQueryClient();
+    const { result } = renderHook(() => useEvakuierungKennzahl({ einsatzId: 7, freigaben }), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(result.current.zustand).toBe('daten'));
+    server.use(http.get(PFAD, () => HttpResponse.error()));
+    await act(() => client.refetchQueries());
+    expect(client.getQueryState(einsatzKeys.evakuierung(7))?.status).toBe('error');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current).toEqual({ zustand: 'daten', kennzahl: KENNZAHL });
   });
 
   it('lädt zuerst und liefert dann die Kennzahl aus der Übersicht', async () => {

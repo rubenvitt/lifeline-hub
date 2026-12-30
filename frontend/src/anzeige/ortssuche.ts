@@ -42,6 +42,14 @@ export function adressBegriff(eingabe: string): string | null {
 }
 
 /**
+ * Lohnt die Antwort einen neuen Versuch? Ausgelastet und nicht erreichbar ja; `ok` und
+ * `abgeschaltet` (Server ohne Internet, LLH-2738) stehen fest und halten wie Treffer.
+ */
+export function istFehlzustand(antwort: OrtSucheAntwort): boolean {
+  return antwort.zustand === 'ausgelastet' || antwort.zustand === 'nicht_erreichbar';
+}
+
+/**
  * Die eine Aussage einer Adresssuche, wenn sie keine Treffer zeigt (Lagekarte, Gruppe „Adresse“;
  * Ortsfeld, LFH-1175). Ein Fehler der Anfrage zählt wie „nicht erreichbar“.
  */
@@ -55,6 +63,10 @@ export function adressAussage(
   }
   if (antwort?.zustand === 'ausgelastet') {
     return 'Adresssuche ausgelastet';
+  }
+  // LLH-2738: Server ohne Internet ohne eigene Geocoder-URL; gefragt waren nur die Offline-Karten.
+  if (antwort?.zustand === 'abgeschaltet') {
+    return `Keine Adresse zu „${begriff}“ in den Offline-Karten`;
   }
   if (antwort?.zustand === 'ok' && antwort.treffer.length === 0) {
     return `Keine Adresse zu „${begriff}“ gefunden`;

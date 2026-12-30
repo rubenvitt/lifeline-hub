@@ -80,6 +80,13 @@ export function abschnittRang(abschnitte: readonly Einsatzabschnitt[]): Map<numb
   return rang;
 }
 
+/** Die Abschnitte in der Folge der Tafel: nach Sortierung, Unterabschnitte unter ihrem Abschnitt. */
+export function ordneAbschnitte(abschnitte: readonly Einsatzabschnitt[]): Einsatzabschnitt[] {
+  const sortiert = [...abschnitte].sort((a, b) => a.sortier - b.sortier || a.id - b.id);
+  const rang = abschnittRang(sortiert);
+  return sortiert.sort((a, b) => (rang.get(a.id) ?? 0) - (rang.get(b.id) ?? 0));
+}
+
 /**
  * Was {@link abschnittDerEinheit} von einer Einheit braucht; auch die Empfängerliste der
  * Verpflegung (`EmpfaengerEinheit`, LLH-1055) trägt es.

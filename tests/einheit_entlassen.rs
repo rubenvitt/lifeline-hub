@@ -757,3 +757,259 @@ async fn ruecknahme_nennt_den_verlassenen_bereitstellungsraum() {
     );
     assert!(!einheit(&l.pool, l.gruppe).await.0);
 }
+
+// ── Schicht und Rückmeldung ────────────────────────────────────────────────────────────────
+
+/// Beginnt an der Einheit eine Schicht von Hand und liefert ihre ID.
+async fn schicht_beginnen(l: &Lage, eid: i64) -> i64 {
+    let beginn = chrono::Utc::now() - chrono::Duration::hours(2);
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/reliefs", l.einsatz),
+        &l.admin,
+        Some(&json!({
+            "einheit_id": eid,
+            "beginn_at": beginn.format("%Y-%m-%dT%H:%M:%SZ").to_string(),
+            "rhythmus_minuten": 480,
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["id"].as_i64().unwrap()
+}
+
+/// Die ganze Zeile einer Schicht und ihre offenen Fristen, zum Vergleich vorher und nachher.
+async fn schicht(pool: &SqlitePool, id: i64) -> (String, Option<String>, String, String, i64) {
+    sqlx::query_as(
+        "SELECT status, beendet_grund, beginn_at, faellig_at, \
+                (SELECT COUNT(*) FROM erinnerung WHERE bezug_id = a.id \
+                   AND bezug_typ LIKE 'abloesung%' AND erledigt_at IS NULL) \
+         FROM einsatz_abloesung a WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Erwartet der Server von der Einheit eine Rückmeldung?
+async fn rueckmeldung_erwartet(pool: &SqlitePool, einsatz: i64, eid: i64) -> bool {
+    let mut conn = pool.acquire().await.unwrap();
+    let lage = lifeline_hub::meldung::rueckmeldung::Periodenlage::load(&mut conn, einsatz)
+        .await
+        .unwrap();
+    !lage.ruhend.contains(&eid)
+}
+
+/// Ein Fehlgriff darf die Überwachung nicht still abschalten: Mit der Entlassung geht auch das
+/// Schichtende zurück, das sie gesetzt hat, an der Einheit und an jeder Untereinheit. Was davor
+/// schon beendet war, bleibt beendet.
+#[tokio::test]
+async fn ruecknahme_laesst_die_schichten_wieder_laufen() {
+    let l = lage().await;
+    let gruppe = schicht_beginnen(&l, l.gruppe).await;
+    let trupp = schicht_beginnen(&l, l.trupp).await;
+    let vorher = [
+        schicht(&l.pool, gruppe).await,
+        schicht(&l.pool, trupp).await,
+    ];
+    assert_eq!(vorher[0].0, "laufend");
+    assert!(vorher[0].4 > 0, "die Fälligkeit ist offen: {vorher:?}");
+    // Eine früher beendete Schicht derselben Einheit.
+    let frueher: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz_abloesung (einsatz_id, einheit_id, beginn_at, rhythmus_minuten, \
+            rhythmus_quelle, faellig_at, status, beendet_at, beendet_von_id, beendet_grund, \
+            angelegt_von_id) \
+         SELECT einsatz_id, einheit_id, '2026-01-01 08:00:00', rhythmus_minuten, rhythmus_quelle, \
+                '2026-01-01 16:00:00', 'beendet', '2026-01-01 12:00:00', angelegt_von_id, 'aufloesung', \
+                angelegt_von_id \
+         FROM einsatz_abloesung WHERE id = ? RETURNING id",
+    )
+    .bind(gruppe)
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+
+    let (s, j) = entlassen(&l, &l.admin, l.gruppe, None).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    for id in [gruppe, trupp] {
+        let nachher = schicht(&l.pool, id).await;
+        assert_eq!((nachher.0.as_str(), nachher.4), ("beendet", 0));
+    }
+    assert!(!rueckmeldung_erwartet(&l.pool, l.einsatz, l.gruppe).await);
+
+    let mut rx = l.live.abonniere(l.einsatz);
+    let (s, j) = zuruecknehmen(&l, &l.admin, l.gruppe).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(j["ausgelassen"], json!([]), "{j}");
+    assert_eq!(
+        [
+            schicht(&l.pool, gruppe).await,
+            schicht(&l.pool, trupp).await
+        ],
+        vorher
+    );
+    assert_eq!(schicht(&l.pool, frueher).await.0, "beendet");
+    for eid in [l.gruppe, l.trupp] {
+        assert!(rueckmeldung_erwartet(&l.pool, l.einsatz, eid).await);
+    }
+    let mut gemeldet = false;
+    while let Ok(n) = rx.try_recv() {
+        gemeldet |= n.event.as_str() == "abloesung";
+    }
+    assert!(gemeldet, "die Ablösung lädt neu");
+}
+
+/// Plante eine andere Einheit die entlassene als Ablöser, kommt die Planung nicht zurück und wird
+/// genannt; von einer beendeten Schicht ist dann keine Rede.
+#[tokio::test]
+async fn ruecknahme_nennt_die_entfallene_planung_als_abloeser() {
+    let l = lage().await;
+    let andere = einheit_bilden(&l.app, &l.admin, l.einsatz, "Andere").await;
+    let id = schicht_beginnen(&l, andere).await;
+    senden(
+        &l.app,
+        &l.admin,
+        "PATCH",
+        &format!("/api/incidents/{}/reliefs/{id}", l.einsatz),
+        Some(json!({"abloeser_ids": [l.trupp]})),
+    )
+    .await;
+    let (s, j) = entlassen(&l, &l.admin, l.gruppe, None).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let (s, j) = zuruecknehmen(&l, &l.admin, l.gruppe).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(
+        j["ausgelassen"],
+        json!([{"bezeichnung": "Eintrag als ablösende Einheit", "grund": "bleibt entfernt"}]),
+        "{j}"
+    );
+}
+
+/// Die Ablöser-Liste einer Schicht (Namen in ihrer Reihenfolge).
+async fn abloeser_namen(pool: &SqlitePool, id: i64) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT e.name FROM einsatz_abloesung_abloeser l \
+         JOIN einsatz_einheit e ON e.id = l.einheit_id \
+         WHERE l.abloesung_id = ? ORDER BY l.rowid",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// LLH-2711 Punkt 1: «Folgegruppe» ist als Ablöser der «Wachgruppe» geplant. Beide werden
+/// entlassen und in derselben Reihenfolge zurückgenommen. Beim Zurücknehmen der Wachgruppe ist
+/// die Folgegruppe noch aufgelöst, ihre Schicht läuft ohne den Ablöser wieder: Die Rücknahme
+/// nennt den Wegfall, die spätere der Folgegruppe holt ihn nicht zurück.
+#[tokio::test]
+async fn ruecknahme_nennt_den_weggefallenen_abloeser_der_wieder_laufenden_schicht() {
+    let l = lage().await;
+    let wache = einheit_bilden(&l.app, &l.admin, l.einsatz, "Wachgruppe").await;
+    let folge = einheit_bilden(&l.app, &l.admin, l.einsatz, "Folgegruppe").await;
+    let id = schicht_beginnen(&l, wache).await;
+    senden(
+        &l.app,
+        &l.admin,
+        "PATCH",
+        &format!("/api/incidents/{}/reliefs/{id}", l.einsatz),
+        Some(json!({"abloeser_ids": [folge]})),
+    )
+    .await;
+    for eid in [wache, folge] {
+        let (s, j) = entlassen(&l, &l.admin, eid, None).await;
+        assert_eq!(s, StatusCode::OK, "{j}");
+    }
+
+    let (s, j) = zuruecknehmen(&l, &l.admin, wache).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(schicht(&l.pool, id).await.0, "laufend");
+    assert_eq!(abloeser_namen(&l.pool, id).await, Vec::<String>::new());
+    assert_eq!(
+        j["ausgelassen"],
+        json!([{"bezeichnung": "Ablösende Einheit «Folgegruppe»", "grund": "inzwischen aufgelöst"}]),
+        "{j}"
+    );
+    let etb = system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    assert!(
+        etb.iter().any(|t| t
+            == "Entlassung der Einheit «Wachgruppe» zurückgenommen, ohne Ablösende Einheit \
+                «Folgegruppe» (inzwischen aufgelöst)."),
+        "{etb:?}"
+    );
+
+    let (s, j) = zuruecknehmen(&l, &l.admin, folge).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(abloeser_namen(&l.pool, id).await, Vec::<String>::new());
+}
+
+/// Gegenprobe zu LLH-2711 Punkt 1: Kommt der Ablöser zuerst zurück, steht er wieder an der
+/// Schicht, und keine Rücknahme nennt etwas.
+#[tokio::test]
+async fn ruecknahme_erst_des_abloesers_behaelt_ihn_an_der_schicht() {
+    let l = lage().await;
+    let wache = einheit_bilden(&l.app, &l.admin, l.einsatz, "Wachgruppe").await;
+    let folge = einheit_bilden(&l.app, &l.admin, l.einsatz, "Folgegruppe").await;
+    let id = schicht_beginnen(&l, wache).await;
+    senden(
+        &l.app,
+        &l.admin,
+        "PATCH",
+        &format!("/api/incidents/{}/reliefs/{id}", l.einsatz),
+        Some(json!({"abloeser_ids": [folge]})),
+    )
+    .await;
+    for eid in [wache, folge] {
+        let (s, j) = entlassen(&l, &l.admin, eid, None).await;
+        assert_eq!(s, StatusCode::OK, "{j}");
+    }
+    for eid in [folge, wache] {
+        let (s, j) = zuruecknehmen(&l, &l.admin, eid).await;
+        assert_eq!(s, StatusCode::OK, "{j}");
+        assert_eq!(j["ausgelassen"], json!([]), "{j}");
+    }
+    assert_eq!(schicht(&l.pool, id).await.0, "laufend");
+    assert_eq!(
+        abloeser_namen(&l.pool, id).await,
+        vec!["Folgegruppe".to_string()]
+    );
+}
+
+/// Wächter zu LLH-2711 Punkt 1 im selben Teilbaum: «Trupp 2» löst «Trupp 3» ab, beide unter der
+/// Betreuungsgruppe. Das Entlassen geht von unten nach oben, die Rücknahme von oben nach unten:
+/// Der Ablöser ist wieder da, bevor die Schicht läuft, steht danach wieder an ihr, und nichts wird
+/// als weggefallen genannt.
+#[tokio::test]
+async fn ruecknahme_des_teilbaums_behaelt_den_abloeser_aus_demselben_teilbaum() {
+    let l = lage().await;
+    let trupp3 = einheit_bilden(&l.app, &l.admin, l.einsatz, "Trupp 3").await;
+    senden(
+        &l.app,
+        &l.admin,
+        "PATCH",
+        &format!("/api/incidents/{}/units/{trupp3}", l.einsatz),
+        Some(json!({"ueber_einheit_id": l.gruppe})),
+    )
+    .await;
+    let id = schicht_beginnen(&l, trupp3).await;
+    senden(
+        &l.app,
+        &l.admin,
+        "PATCH",
+        &format!("/api/incidents/{}/reliefs/{id}", l.einsatz),
+        Some(json!({"abloeser_ids": [l.trupp]})),
+    )
+    .await;
+    let (s, j) = entlassen(&l, &l.admin, l.gruppe, None).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let (s, j) = zuruecknehmen(&l, &l.admin, l.gruppe).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(j["ausgelassen"], json!([]), "{j}");
+    assert_eq!(schicht(&l.pool, id).await.0, "laufend");
+    assert_eq!(
+        abloeser_namen(&l.pool, id).await,
+        vec!["Trupp 2".to_string()]
+    );
+}

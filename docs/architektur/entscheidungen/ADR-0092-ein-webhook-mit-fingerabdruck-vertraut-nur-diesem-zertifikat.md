@@ -4,9 +4,9 @@ titel: Ein Webhook mit Fingerabdruck vertraut nur diesem Zertifikat
 status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
-  - src/public_api/webhook/**
+  - crates/lifeline-fachmodule/src/public_api/webhook/**
   - src/routes/anbindungen_webhook.rs
-  - src/instanz/zertifikat.rs
+  - crates/lifeline-fuehrung/src/instanz/zertifikat.rs
 herleitung:
   - docs/superpowers/specs/2026-11-22-wx6bfsmc-webhook-zertifikat-pin-design.md
 ---
@@ -31,10 +31,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'tls_backend_preconfigured\(tls\)' src/public_api/webhook/ziel.rs
-verlange 'tls_config\(Some' src/public_api/webhook/ziel.rs
-verlange 'erfasser_config' src/public_api/webhook/ziel.rs
-verlange 'Err\(rustls::Error::General\(ERFASST' src/instanz/zertifikat.rs
+verlange 'tls_backend_preconfigured\(tls\)' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'tls_config\(Some' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'erfasser_config' crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs
+verlange 'Err\(rustls::Error::General\(ERFASST' crates/lifeline-fuehrung/src/instanz/zertifikat.rs
 verlange 'NEUES_ZIEL_OHNE_PIN' src/routes/anbindungen_webhook.rs
 ```
 

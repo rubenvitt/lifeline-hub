@@ -12,6 +12,8 @@ interface Auftrag {
   vordergrund: string;
   /** Grundfläche: die komponierte Fläche des Elements selbst oder die seines Elternteils. */
   grund: 'selbst' | 'eltern';
+  /** Wie lange das Ziel aufgelöst werden darf (ms); ohne Angabe ohne Frist. */
+  frist?: number;
 }
 
 interface Messung {
@@ -34,41 +36,52 @@ interface Messung {
  * Zustand, den erst JavaScript setzt (antds Zeilen-Hover kommt als Klasse
  * `ant-table-cell-row-hover` aus `onMouseEnter`, nicht aus `:hover`), sieht es nicht kommen: der
  * Aufrufer sichert ihn vorher als Vorbedingung zu.
+ *
+ * `frist` begrenzt das Auflösen des Ziels. Ohne sie wartet `locator.evaluate` ohne Ende auf ein
+ * Element, das nicht mehr kommt: Ein Ziel über eine Markierung (`[data-ll-mess~=…]`) findet nichts
+ * mehr, sobald die Seite den markierten Knoten neu zeichnet (LLH-2741).
  */
-export async function eingeschwungen(ziel: Locator) {
-  await ziel.evaluate(async (element) => {
-    const kette = new Set<Element>();
-    for (let e: Element | null = element; e; e = e.parentElement) {
-      kette.add(e);
-      void getComputedStyle(e).backgroundColor;
-    }
-    const laufend = document.getAnimations().filter((a) => {
-      const effekt = a.effect as KeyframeEffect | null;
-      return (
-        a.playState === 'running' &&
-        !!effekt?.target &&
-        kette.has(effekt.target) &&
-        effekt.getComputedTiming().iterations !== Infinity
+export async function eingeschwungen(ziel: Locator, frist?: number) {
+  await ziel.evaluate(
+    async (element) => {
+      const kette = new Set<Element>();
+      for (let e: Element | null = element; e; e = e.parentElement) {
+        kette.add(e);
+        void getComputedStyle(e).backgroundColor;
+      }
+      const laufend = document.getAnimations().filter((a) => {
+        const effekt = a.effect as KeyframeEffect | null;
+        return (
+          a.playState === 'running' &&
+          !!effekt?.target &&
+          kette.has(effekt.target) &&
+          effekt.getComputedTiming().iterations !== Infinity
+        );
+      });
+      const beschreibung = laufend
+        .map((a) => {
+          const effekt = a.effect as KeyframeEffect;
+          const t = effekt.target as Element;
+          const name =
+            a instanceof CSSTransition
+              ? a.transitionProperty
+              : a instanceof CSSAnimation
+                ? a.animationName
+                : a.id || a.constructor.name;
+          return `${name} an ${t.tagName}.${t.getAttribute('class') ?? ''}${effekt.pseudoElement ?? ''}`;
+        })
+        .join(', ');
+      const grenze = new Promise<never>((_, nein) =>
+        setTimeout(() => nein(new Error(`Nicht eingeschwungen nach 5 s: ${beschreibung}`)), 5_000),
       );
-    });
-    const beschreibung = laufend
-      .map((a) => {
-        const effekt = a.effect as KeyframeEffect;
-        const t = effekt.target as Element;
-        const name =
-          a instanceof CSSTransition
-            ? a.transitionProperty
-            : a instanceof CSSAnimation
-              ? a.animationName
-              : a.id || a.constructor.name;
-        return `${name} an ${t.tagName}.${t.getAttribute('class') ?? ''}${effekt.pseudoElement ?? ''}`;
-      })
-      .join(', ');
-    const frist = new Promise<never>((_, nein) =>
-      setTimeout(() => nein(new Error(`Nicht eingeschwungen nach 5 s: ${beschreibung}`)), 5_000),
-    );
-    await Promise.race([Promise.all(laufend.map((a) => a.finished.catch(() => undefined))), frist]);
-  });
+      await Promise.race([
+        Promise.all(laufend.map((a) => a.finished.catch(() => undefined))),
+        grenze,
+      ]);
+    },
+    undefined,
+    { timeout: frist },
+  );
 }
 
 /** Im Browser wörtlich wiederholt: eine `evaluate`-Funktion sieht keine Modulkonstanten. */
@@ -102,66 +115,71 @@ function messe(ziel: Locator, auftrag: Auftrag): Promise<Messung> {
 }
 
 async function messeEinmal(ziel: Locator, auftrag: Auftrag): Promise<Messung> {
-  await eingeschwungen(ziel);
-  return ziel.evaluate((element, { vordergrund, grund: grundAb }) => {
-    if (!element.isConnected) throw new Error('Ziel ausgehängt');
-    type F = [number, number, number, number];
-    function rgb(wert: string): F {
-      const m = /^rgba?\(([^)]+)\)$/.exec(wert);
-      if (!m) throw new Error(`Nicht unterstützte Farbe: ${wert}`);
-      const teile = m[1].split(/[\s,/]+/).map(Number);
-      if (teile.length < 3 || teile.some((n) => !Number.isFinite(n))) throw new Error(wert);
-      return [teile[0], teile[1], teile[2], teile[3] ?? 1];
-    }
-    function darueber(vorne: F, hinten: F): F {
-      const a = vorne[3] + hinten[3] * (1 - vorne[3]);
-      if (a === 0) return [0, 0, 0, 0];
-      return [0, 1, 2]
-        .map((i) => (vorne[i] * vorne[3] + hinten[i] * hinten[3] * (1 - vorne[3])) / a)
-        .concat(a) as F;
-    }
-    function luminanz(f: F) {
-      const linear = f.slice(0, 3).map((n) => {
-        const s = n / 255;
-        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
-    }
-    const vorfahren: Element[] = [];
-    const start = grundAb === 'eltern' ? element.parentElement : element;
-    for (let e: Element | null = start; e; e = e.parentElement) vorfahren.push(e);
-    let grund: F = [0, 0, 0, 0];
-    for (const e of vorfahren.reverse()) {
-      const stil = getComputedStyle(e);
-      if (
-        stil.backgroundImage !== 'none' ||
-        Number(stil.opacity) !== 1 ||
-        stil.mixBlendMode !== 'normal'
-      ) {
-        throw new Error(
-          `Nicht unterstützte Komposition an ${e.tagName}.${e.className}: ${stil.backgroundImage}, opacity=${stil.opacity}, blend=${stil.mixBlendMode}`,
-        );
+  await eingeschwungen(ziel, auftrag.frist);
+  return ziel.evaluate(
+    (element, { vordergrund, grund: grundAb }) => {
+      if (!element.isConnected) throw new Error('Ziel ausgehängt');
+      type F = [number, number, number, number];
+      function rgb(wert: string): F {
+        const m = /^rgba?\(([^)]+)\)$/.exec(wert);
+        if (!m) throw new Error(`Nicht unterstützte Farbe: ${wert}`);
+        const teile = m[1].split(/[\s,/]+/).map(Number);
+        if (teile.length < 3 || teile.some((n) => !Number.isFinite(n))) throw new Error(wert);
+        return [teile[0], teile[1], teile[2], teile[3] ?? 1];
       }
-      grund = darueber(rgb(stil.backgroundColor), grund);
-    }
-    if (grund[3] !== 1) throw new Error('Kein opaker Hintergrund belegt');
-    let wert = getComputedStyle(element).getPropertyValue(vordergrund);
-    // Eine Schattenlinie (`box-shadow: inset …`) misst ihre Farbe; mehrere Schatten nur, wenn
-    // sie dieselbe Farbe tragen — sonst wäre unklar, welche Linie gemeint ist.
-    if (vordergrund === 'box-shadow') {
-      const farben = wert.match(/rgba?\([^)]*\)/g);
-      if (!farben) throw new Error(`Kein Schatten an ${element.tagName}: ${wert}`);
-      if (new Set(farben).size !== 1) throw new Error(`Schatten in mehreren Farben: ${wert}`);
-      wert = farben[0];
-    }
-    const vorne = darueber(rgb(wert), grund);
-    const [a, b] = [luminanz(vorne), luminanz(grund)].sort((x, y) => x - y);
-    return { vordergrund: vorne, grund, verhaeltnis: (b + 0.05) / (a + 0.05) };
-  }, auftrag);
+      function darueber(vorne: F, hinten: F): F {
+        const a = vorne[3] + hinten[3] * (1 - vorne[3]);
+        if (a === 0) return [0, 0, 0, 0];
+        return [0, 1, 2]
+          .map((i) => (vorne[i] * vorne[3] + hinten[i] * hinten[3] * (1 - vorne[3])) / a)
+          .concat(a) as F;
+      }
+      function luminanz(f: F) {
+        const linear = f.slice(0, 3).map((n) => {
+          const s = n / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      }
+      const vorfahren: Element[] = [];
+      const start = grundAb === 'eltern' ? element.parentElement : element;
+      for (let e: Element | null = start; e; e = e.parentElement) vorfahren.push(e);
+      let grund: F = [0, 0, 0, 0];
+      for (const e of vorfahren.reverse()) {
+        const stil = getComputedStyle(e);
+        if (
+          stil.backgroundImage !== 'none' ||
+          Number(stil.opacity) !== 1 ||
+          stil.mixBlendMode !== 'normal'
+        ) {
+          throw new Error(
+            `Nicht unterstützte Komposition an ${e.tagName}.${e.className}: ${stil.backgroundImage}, opacity=${stil.opacity}, blend=${stil.mixBlendMode}`,
+          );
+        }
+        grund = darueber(rgb(stil.backgroundColor), grund);
+      }
+      if (grund[3] !== 1) throw new Error('Kein opaker Hintergrund belegt');
+      let wert = getComputedStyle(element).getPropertyValue(vordergrund);
+      // Eine Schattenlinie (`box-shadow: inset …`) misst ihre Farbe; mehrere Schatten nur, wenn
+      // sie dieselbe Farbe tragen — sonst wäre unklar, welche Linie gemeint ist.
+      if (vordergrund === 'box-shadow') {
+        const farben = wert.match(/rgba?\([^)]*\)/g);
+        if (!farben) throw new Error(`Kein Schatten an ${element.tagName}: ${wert}`);
+        if (new Set(farben).size !== 1) throw new Error(`Schatten in mehreren Farben: ${wert}`);
+        wert = farben[0];
+      }
+      const vorne = darueber(rgb(wert), grund);
+      const [a, b] = [luminanz(vorne), luminanz(grund)].sort((x, y) => x - y);
+      return { vordergrund: vorne, grund, verhaeltnis: (b + 0.05) / (a + 0.05) };
+    },
+    auftrag,
+    { timeout: auftrag.frist },
+  );
 }
 
-export async function kontrast(tag: Locator) {
-  const m = await messe(tag, { vordergrund: 'color', grund: 'selbst' });
+/** `frist`: wie {@link eingeschwungen}. */
+export async function kontrast(tag: Locator, frist?: number) {
+  const m = await messe(tag, { vordergrund: 'color', grund: 'selbst', frist });
   return { text: m.vordergrund, grund: m.grund, verhaeltnis: m.verhaeltnis };
 }
 
@@ -172,19 +190,23 @@ export async function kontrast(tag: Locator) {
  * erscheint. Welche der beiden trägt, entscheidet der Aufrufer und schreibt es hin.
  *
  * Eine Randbreite von 0 ist ein Fehler, keine Messung: ein unsichtbarer Rand hätte sonst
- * den Kontrast seiner Farbe, die niemand sieht.
+ * den Kontrast seiner Farbe, die niemand sieht. `frist`: wie {@link eingeschwungen}.
  */
-export async function randKontrast(ziel: Locator, seite: 'left' | 'top' = 'left') {
+export async function randKontrast(ziel: Locator, seite: 'left' | 'top' = 'left', frist?: number) {
   const breite = await amEingehaengten(() =>
-    ziel.evaluate((el, s) => {
-      if (!el.isConnected) throw new Error('Ziel ausgehängt');
-      return parseFloat(getComputedStyle(el).getPropertyValue(`border-${s}-width`));
-    }, seite),
+    ziel.evaluate(
+      (el, s) => {
+        if (!el.isConnected) throw new Error('Ziel ausgehängt');
+        return parseFloat(getComputedStyle(el).getPropertyValue(`border-${s}-width`));
+      },
+      seite,
+      { timeout: frist },
+    ),
   );
   if (!(breite > 0)) throw new Error(`Rand ${seite} hat keine Breite (${breite})`);
   const vordergrund = `border-${seite}-color`;
-  const innen = await messe(ziel, { vordergrund, grund: 'selbst' });
-  const aussen = await messe(ziel, { vordergrund, grund: 'eltern' });
+  const innen = await messe(ziel, { vordergrund, grund: 'selbst', frist });
+  const aussen = await messe(ziel, { vordergrund, grund: 'eltern', frist });
   // Ein durchscheinender Rand liegt IMMER auf der inneren Fläche; gegen `aussen` käme er dann
   // aus einer Komposition, die es auf dem Schirm nicht gibt. Ablehnen statt scheinpräzise.
   if (innen.vordergrund.join() !== aussen.vordergrund.join())
@@ -354,61 +376,69 @@ export async function schattenKontrast(ziel: Locator, nachbar: Locator) {
  * Gruppendeckkräften bis zum `<svg>` über den Grund gelegt; der Grund ist die komponierte
  * HTML-Fläche unter dem `<svg>` (Vorfahren opak, ohne Bild und Mischmodus, wie in `messe`).
  */
-export async function svgTextKontrast(text: Locator) {
-  await eingeschwungen(text);
-  return text.evaluate((element) => {
-    type F = [number, number, number, number];
-    function rgb(wert: string): F {
-      const m = /^rgba?\(([^)]+)\)$/.exec(wert);
-      if (!m) throw new Error(`Nicht unterstützte Farbe: ${wert}`);
-      const teile = m[1].split(/[\s,/]+/).map(Number);
-      if (teile.length < 3 || teile.some((n) => !Number.isFinite(n))) throw new Error(wert);
-      return [teile[0], teile[1], teile[2], teile[3] ?? 1];
-    }
-    function darueber(vorne: F, hinten: F): F {
-      const a = vorne[3] + hinten[3] * (1 - vorne[3]);
-      if (a === 0) return [0, 0, 0, 0];
-      return [0, 1, 2]
-        .map((i) => (vorne[i] * vorne[3] + hinten[i] * hinten[3] * (1 - vorne[3])) / a)
-        .concat(a) as F;
-    }
-    function luminanz(f: F) {
-      const linear = f.slice(0, 3).map((n) => {
-        const s = n / 255;
-        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
-    }
-    if (!(element instanceof SVGTextElement)) throw new Error(`Kein SVG-Text: ${element.tagName}`);
-    const svg = element.ownerSVGElement;
-    if (!svg) throw new Error('Text ohne <svg>');
-    const vorfahren: Element[] = [];
-    for (let e: Element | null = svg.parentElement; e; e = e.parentElement) vorfahren.push(e);
-    let grund: F = [0, 0, 0, 0];
-    for (const e of vorfahren.reverse()) {
-      const stil = getComputedStyle(e);
-      if (
-        stil.backgroundImage !== 'none' ||
-        Number(stil.opacity) !== 1 ||
-        stil.mixBlendMode !== 'normal'
-      ) {
-        throw new Error(
-          `Nicht unterstützte Komposition an ${e.tagName}.${e.className}: ${stil.backgroundImage}, opacity=${stil.opacity}, blend=${stil.mixBlendMode}`,
-        );
+export async function svgTextKontrast(text: Locator, frist?: number) {
+  await eingeschwungen(text, frist);
+  return text.evaluate(
+    (element) => {
+      type F = [number, number, number, number];
+      function rgb(wert: string): F {
+        const m = /^rgba?\(([^)]+)\)$/.exec(wert);
+        if (!m) throw new Error(`Nicht unterstützte Farbe: ${wert}`);
+        const teile = m[1].split(/[\s,/]+/).map(Number);
+        if (teile.length < 3 || teile.some((n) => !Number.isFinite(n))) throw new Error(wert);
+        return [teile[0], teile[1], teile[2], teile[3] ?? 1];
       }
-      grund = darueber(rgb(stil.backgroundColor), grund);
-    }
-    if (grund[3] !== 1) throw new Error('Kein opaker Hintergrund belegt');
-    const stil = getComputedStyle(element);
-    let deckkraft = Number(stil.fillOpacity) * Number(stil.opacity);
-    for (let e: Element | null = element.parentElement; e && e !== svg; e = e.parentElement) {
-      deckkraft *= Number(getComputedStyle(e).opacity);
-    }
-    const fuellung = rgb(stil.fill);
-    const vorne = darueber([fuellung[0], fuellung[1], fuellung[2], fuellung[3] * deckkraft], grund);
-    const [a, b] = [luminanz(vorne), luminanz(grund)].sort((x, y) => x - y);
-    return { text: vorne, grund, deckkraft, verhaeltnis: (b + 0.05) / (a + 0.05) };
-  });
+      function darueber(vorne: F, hinten: F): F {
+        const a = vorne[3] + hinten[3] * (1 - vorne[3]);
+        if (a === 0) return [0, 0, 0, 0];
+        return [0, 1, 2]
+          .map((i) => (vorne[i] * vorne[3] + hinten[i] * hinten[3] * (1 - vorne[3])) / a)
+          .concat(a) as F;
+      }
+      function luminanz(f: F) {
+        const linear = f.slice(0, 3).map((n) => {
+          const s = n / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      }
+      if (!(element instanceof SVGTextElement))
+        throw new Error(`Kein SVG-Text: ${element.tagName}`);
+      const svg = element.ownerSVGElement;
+      if (!svg) throw new Error('Text ohne <svg>');
+      const vorfahren: Element[] = [];
+      for (let e: Element | null = svg.parentElement; e; e = e.parentElement) vorfahren.push(e);
+      let grund: F = [0, 0, 0, 0];
+      for (const e of vorfahren.reverse()) {
+        const stil = getComputedStyle(e);
+        if (
+          stil.backgroundImage !== 'none' ||
+          Number(stil.opacity) !== 1 ||
+          stil.mixBlendMode !== 'normal'
+        ) {
+          throw new Error(
+            `Nicht unterstützte Komposition an ${e.tagName}.${e.className}: ${stil.backgroundImage}, opacity=${stil.opacity}, blend=${stil.mixBlendMode}`,
+          );
+        }
+        grund = darueber(rgb(stil.backgroundColor), grund);
+      }
+      if (grund[3] !== 1) throw new Error('Kein opaker Hintergrund belegt');
+      const stil = getComputedStyle(element);
+      let deckkraft = Number(stil.fillOpacity) * Number(stil.opacity);
+      for (let e: Element | null = element.parentElement; e && e !== svg; e = e.parentElement) {
+        deckkraft *= Number(getComputedStyle(e).opacity);
+      }
+      const fuellung = rgb(stil.fill);
+      const vorne = darueber(
+        [fuellung[0], fuellung[1], fuellung[2], fuellung[3] * deckkraft],
+        grund,
+      );
+      const [a, b] = [luminanz(vorne), luminanz(grund)].sort((x, y) => x - y);
+      return { text: vorne, grund, deckkraft, verhaeltnis: (b + 0.05) / (a + 0.05) };
+    },
+    undefined,
+    { timeout: frist },
+  );
 }
 
 /** Komponierte Fläche eines Elements (alle Vorfahren übereinander), opak. */

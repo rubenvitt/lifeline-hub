@@ -4,9 +4,9 @@ titel: Ein Maschinenzugang listet mit einsaetze:list die laufenden Einsätze sei
 status: akzeptiert
 datum: 2026-12-19
 gilt_fuer:
-  - src/public_api/einsaetze.rs
-  - src/public_api/scope.rs
-  - src/public_api/mod.rs
+  - crates/lifeline-fachmodule/src/public_api/einsaetze.rs
+  - crates/lifeline-fachmodule/src/public_api/scope.rs
+  - crates/lifeline-fachmodule/src/public_api/mod.rs
   - frontend/src/api/anbindungen.ts
 herleitung:
   - docs/superpowers/specs/2026-12-19-sqkfik43-api-einsatzliste-org-design.md
@@ -39,12 +39,12 @@ der Freigabe nach ADR-0113.
 ## Prüfung
 
 ```sh
-verlange 'EinsaetzeList => "einsaetze:list"' src/public_api/scope.rs
-verlange 'path = "/api/v1/organization/incidents"' src/public_api/einsaetze.rs
-verlange 'ScopeAnforderung::Scope\(Scope::EinsaetzeList\)' src/public_api/mod.rs
-verlange "status = 'aktiv' AND geloescht_at IS NULL" src/public_api/einsaetze.rs
-verlange 's\.beendet_at IS NOT NULL' src/public_api/einsaetze.rs
-verbiete 'Scope::EinsaetzeList' src/public_api/events.rs src/public_api/freigabe.rs
+verlange 'EinsaetzeList => "einsaetze:list"' crates/lifeline-einsatz/src/public_api/scope.rs
+verlange 'path = "/api/v1/organization/incidents"' crates/lifeline-fachmodule/src/public_api/einsaetze.rs
+verlange 'ScopeAnforderung::Scope\(Scope::EinsaetzeList\)' crates/lifeline-fachmodule/src/public_api/mod.rs
+verlange "status = 'aktiv' AND geloescht_at IS NULL" crates/lifeline-fachmodule/src/public_api/einsaetze.rs
+verlange 's\.beendet_at IS NOT NULL' crates/lifeline-fachmodule/src/public_api/einsaetze.rs
+verbiete 'Scope::EinsaetzeList' crates/lifeline-fachmodule/src/public_api/events.rs crates/lifeline-fachmodule/src/public_api/freigabe.rs
 verlange "'einsaetze:list'" frontend/src/api/anbindungen.ts
 ```
 

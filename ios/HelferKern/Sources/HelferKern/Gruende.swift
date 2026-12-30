@@ -11,7 +11,7 @@ public enum Grund: String, Sendable, CaseIterable {
     /// Die Führung des Einsatzes ist gewechselt, Hub ↔ ELW (LLH-2392, LLH-2455).
     case fuehrungGewechselt
 
-    /// Grund aus `reason` des Servers (`HelferEndeGrund` in `src/helfer/anmeldung.rs`); `nil` für
+    /// Grund aus `reason` des Servers (`HelferEndeGrund` in `crates/lifeline-fuehrung/src/helfer/anmeldung.rs`); `nil` für
     /// einen unbekannten Wert.
     public init?(wire: String) {
         guard let grund = Grund.allCases.first(where: { $0.wire == wire }) else { return nil }

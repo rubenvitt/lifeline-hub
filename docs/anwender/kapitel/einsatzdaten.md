@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/feld_cas.rs, src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -13,7 +13,8 @@ Alarmzeit, Einsatzort und Einsatzleitung. Es folgen die Paneele „Einsatz“, �
 Adresse, Koordinate und Kartenausschnitt, „Ablauf“ mit den Programmpunkten der Veranstaltung,
 „Erstmeldung“ und „Eigene Führungsstelle“ mit dem Einsatzleiter, am breiten Schirm in zwei
 Spalten. Darunter folgen „Führung“, wenn die Organisation gekoppelt und die Führung je Einsatz
-eingeschaltet ist, und zuletzt „Einsatzabschluss“: am laufenden Einsatz nur mit dem Recht
+eingeschaltet ist, in einer laufenden Übung „Übung“ (siehe
+[Übungsregie](uebungsregie.md)) und zuletzt „Einsatzabschluss“: am laufenden Einsatz nur mit dem Recht
 „Einsatz abschließen und wieder öffnen“, am abgeschlossenen für alle, die ihn lesen. Im Seitenkopf
 öffnen „Einsatzbericht – Druckansicht“ und „Einsatzakte – Druckansicht“ die beiden Druckstücke
 des Einsatzes; wer „Zugriff verwalten“ darf, findet dort auch den gleichnamigen Sprung. Lesen
@@ -151,6 +152,9 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Zugriff verwalten“.
 - Was die Rollen im Einzelnen bedeuten, steht in [Rechte im Einsatz](rechte-im-einsatz.md),
   eigene Rollen in [Einsatzrollen](einsatzrollen.md).
+- **Übung:** Das Paneel „Übung“ zeigt allen Zustand und Übungszeit; „Regie öffnen“ sieht nur, wer
+  das Recht „Übung leiten“ hat. Regie, gespielte Stellen und Auswertung stehen in
+  [Übungsregie](uebungsregie.md).
 - **Führung:** Gehört der Einsatz einer gekoppelten Organisation und ist die Führung je Einsatz
   eingeschaltet, steht vor „Einsatzabschluss“ das Paneel „Führung“. Führt eine andere
   Installation, ist der Einsatz hier ein Spiegel, an dem beantragt wird. Bedienung und
@@ -256,7 +260,9 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Ort suchen“, nie beim Tippen. Für alle Nutzer zusammen geht höchstens eine Anfrage je Sekunde
   hinaus; ist die Suche gerade belegt, steht „Adresssuche ausgelastet“ am Feld, und „Erneut
   suchen“ versucht es wieder. „Adresssuche nicht erreichbar“ heißt, der Geocoder antwortet
-  nicht.
+  nicht. Läuft der Server bewusst ohne Internet und hat die Organisation keinen eigenen Geocoder,
+  sucht die App nur in den Offline-Karten; ohne Treffer steht dann „Keine Adresse zu „…“ in den
+  Offline-Karten“.
 - An den Geocoder gehen nur der Suchtext und ein grober Ausschnitt um den Einsatzort, keine
   weiteren Einsatzdaten. Die Suche in den Offline-Karten bleibt auf dem Server.
 - Den Ortsnamen unter der Koordinate nimmt die App aus derselben Offline-Karte, wenn dort eine

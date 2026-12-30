@@ -5,7 +5,7 @@ import { nachfahrenInkl } from './abschnittStaerke';
 /**
  * Der reine Teil des Umhängens in der Gliederung (LFH-1212): welches Ziel ein Zug oder das Menü
  * „Verschieben unter …“ annimmt. Ziehen und Menü lesen dieselben Regeln, damit der Client vorher
- * sperrt, was der Server ablehnte (Zyklus, `src/einsatzabschnitt/repo.rs`, `waere_zyklus`).
+ * sperrt, was der Server ablehnte (Zyklus, `crates/lifeline-fuehrung/src/einsatzabschnitt/repo.rs`, `waere_zyklus`).
  */
 
 /** Wortlaut des Ziels „ohne Über-Abschnitt“, im Menü wie an der Wurzelzone. */

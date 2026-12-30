@@ -1,0 +1,60 @@
+/* Häkchen: Die Zeile ist das Ziel, so hoch wie die Hand es braucht. Den Zustand trägt der Kasten, nicht
+   nur seine Farbe. */
+.ll-haekchen {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.15em 0.4em;
+  border: 1px solid var(--ll-fuge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-haekchen[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.ll-haekchen[aria-invalid='true'] {
+  outline: 2px solid var(--ll-text);
+  outline-offset: -2px;
+}
+
+.ll-haekchen-kasten {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.4em;
+  height: 1.4em;
+  border: 2px solid var(--ll-rand);
+}
+
+.ll-haekchen[aria-checked='true'] > .ll-haekchen-kasten {
+  border-color: var(--ll-bedien);
+}
+
+.ll-haekchen-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-haekchen-name,
+.ll-haekchen-fehler {
+  font-weight: 600;
+}
+
+.ll-haekchen-neben {
+  color: var(--ll-neben);
+}

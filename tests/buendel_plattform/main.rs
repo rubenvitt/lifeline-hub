@@ -12,12 +12,16 @@ mod adapter_testart;
 
 #[path = "../adapter_admin.rs"]
 mod adapter_admin;
+#[path = "../adapter_divera_fms.rs"]
+mod adapter_divera_fms;
 #[path = "../adapter_lauf.rs"]
 mod adapter_lauf;
 #[path = "../adapter_live.rs"]
 mod adapter_live;
 #[path = "../adapter_matrix.rs"]
 mod adapter_matrix;
+#[path = "../adapter_postfach.rs"]
+mod adapter_postfach;
 #[path = "../adapter_schluesselwechsel.rs"]
 mod adapter_schluesselwechsel;
 #[path = "../adapter_sipgate.rs"]
@@ -26,6 +30,10 @@ mod adapter_sipgate;
 mod adapter_smtp;
 #[path = "../adapter_threema.rs"]
 mod adapter_threema;
+#[path = "../adapter_webhook.rs"]
+mod adapter_webhook;
+#[path = "../alarmuebernahme.rs"]
+mod alarmuebernahme;
 #[path = "../anbindungen_webhook.rs"]
 mod anbindungen_webhook;
 #[path = "../anfrageprotokoll.rs"]
@@ -96,5 +104,7 @@ mod testprogramme_guard;
 mod tls_smoke;
 #[path = "../versionsstand.rs"]
 mod versionsstand;
+#[path = "../zugriffsprotokoll_guard.rs"]
+mod zugriffsprotokoll_guard;
 #[path = "../zulassung_guard.rs"]
 mod zulassung_guard;

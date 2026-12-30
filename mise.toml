@@ -40,7 +40,7 @@
 # die Plattformen kommen aus `lockfile_platforms`) und committet beide Dateien.
 # scripts/check-toolversionen.sh prüft den Gleichlauf.
 [tools]
-node = "26.15.0"
+node = "26.15.1"
 pnpm = "12.23.0"
 
 [settings]
@@ -110,7 +110,7 @@ docker compose up -d --wait garage
 docker compose exec -T garage /garage bucket website --allow maps
 # Globaler Alias 'localhost': Garage bedient den unsignierten Lesepfad Host-basiert, nicht über
 # den Pfad. Der Hostname muss exakt 'localhost' sein, sonst fällt die URL durch den SSRF-Riegel
-# in src/karte/download.rs (`host_ist_loopback` vergleicht den Namen und löst kein DNS auf).
+# in crates/lifeline-fachmodule/src/karte/download.rs (`host_ist_loopback` vergleicht den Namen und löst kein DNS auf).
 docker compose exec -T garage /garage bucket alias maps localhost
 echo "✓ Garage läuft: S3 :3900 (signiert) · öffentlich http://localhost:3902/<key>"
 '''

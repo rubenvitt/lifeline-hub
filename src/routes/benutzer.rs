@@ -1,5 +1,7 @@
 use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
+pub(crate) use crate::auth::konto::ziel_laden;
+pub(crate) use crate::auth::passwort_pruefung::pruefe_passwort_laenge;
 use crate::auth::session::{self, AdminUser};
 use crate::auth::{
     BenutzerAnzeige, OrgRolle, SystemRolle, ANZEIGENAME_MAX, ORG_ROLLE_KEINE,
@@ -15,34 +17,6 @@ use axum::http::{header, StatusCode};
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-
-/// Mindestlänge für Passwörter in Zeichen (AUTH-08: nicht in Bytes). Gilt beim Anlegen durch den
-/// Admin und beim Self-Service-Wechsel (LFH-471) — beide prüfen über [`pruefe_passwort_laenge`].
-const PASSWORT_MIN_LEN: usize = 8;
-
-/// Höchstlänge für neue Passwörter in Zeichen (LFH-921). Der Login nimmt höchstens 4 KiB Body an
-/// (`AUTH_START_BODY_MAX` in `src/app.rs`); ein längeres Passwort ließe sich setzen, aber nie
-/// wieder eingeben. 128 Zeichen passen auch JSON-escaped (bis 12 Byte je Zeichen) neben einen
-/// ebenso langen Namen in die Grenze.
-const PASSWORT_MAX_LEN: usize = 128;
-
-/// 400, wenn ein neues Passwort kürzer als [`PASSWORT_MIN_LEN`] oder länger als
-/// [`PASSWORT_MAX_LEN`] Zeichen ist. Eine Stelle für die Grenzen und ihre Meldungen, damit
-/// Anlegen und Wechsel nicht auseinanderlaufen. Selbst gewählte Passwörter (Wechsel, Festlegen)
-/// gehen zusätzlich durch `auth::passwort_pruefung` (LLH-2284), das diese Prüfung einschließt.
-pub(crate) fn pruefe_passwort_laenge(passwort: &str) -> Result<(), AppError> {
-    if passwort.chars().count() < PASSWORT_MIN_LEN {
-        return Err(AppError::Validation(format!(
-            "Passwort muss mindestens {PASSWORT_MIN_LEN} Zeichen haben"
-        )));
-    }
-    if passwort.chars().count() > PASSWORT_MAX_LEN {
-        return Err(AppError::Validation(format!(
-            "Passwort darf höchstens {PASSWORT_MAX_LEN} Zeichen haben"
-        )));
-    }
-    Ok(())
-}
 
 #[derive(Debug, Deserialize)]
 pub struct NeuerBenutzer {
@@ -69,6 +43,19 @@ pub struct PatchBenutzer {
     pub org_rolle: Option<String>,
     /// false = deaktivieren (Sessions werden gelöscht), true = reaktivieren.
     pub aktiv: Option<bool>,
+    /// Vormerkung für die neue Oberfläche in Übungen; gilt nur auf dieser Instanz.
+    pub neue_oberflaeche: Option<bool>,
+}
+
+impl PatchBenutzer {
+    /// Ob der PATCH etwas ändert, das zum Konto selbst gehört (Name, Rollen, Aktivität) und damit
+    /// bei einem Konto vom Hub gesperrt ist. Der Schalter für die neue Oberfläche gehört nicht dazu.
+    fn changes_account(&self) -> bool {
+        self.anzeigename.is_some()
+            || self.system_rolle.is_some()
+            || self.org_rolle.is_some()
+            || self.aktiv.is_some()
+    }
 }
 
 /// Validiert einen System-Rollen-Wert (400 bei ungültig). Geteilt von `anlegen`/`bearbeiten`,
@@ -117,11 +104,26 @@ fn pruefe_org_rolle(wert: &str) -> Result<(), AppError> {
 /// Literal neben der Konstante steht. Es steht vor jedem `?` der `WHERE`-Klausel, also wird der
 /// Sentinel zuerst gebunden.
 const ANZEIGE_SPALTEN: &str = "SELECT id, org_id, anzeigename, benutzername, system_rolle, \
-     org_rolle, aktiv, erstellt_at, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
+     org_rolle, aktiv, erstellt_at, neue_oberflaeche, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
      (SELECT COUNT(*) FROM webauthn_credential w WHERE w.benutzer_id = b.id) AS passkey_anzahl, \
      EXISTS (SELECT 1 FROM demo_herkunft dh \
              WHERE dh.tabelle = 'konto' AND dh.datensatz_id = b.id) AS ist_demo \
      FROM benutzer b";
+
+/// Schreibt den Schalter „Neue Oberfläche in Übungen“. Ohne Eintrag in der Admin-Spur: er ändert
+/// weder Zugang noch Rechte.
+async fn update_neue_oberflaeche(
+    executor: impl sqlx::SqliteExecutor<'_>,
+    id: i64,
+    neue_oberflaeche: bool,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE benutzer SET neue_oberflaeche = ? WHERE id = ?")
+        .bind(neue_oberflaeche)
+        .bind(id)
+        .execute(executor)
+        .await?;
+    Ok(())
+}
 
 /// Lädt die öffentliche Darstellung eines Benutzers nach einer Änderung durch den Admin.
 async fn anzeige_laden(pool: &sqlx::SqlitePool, id: i64) -> Result<BenutzerAnzeige, AppError> {
@@ -229,36 +231,6 @@ pub async fn anlegen(
     let angelegt = anzeige_laden(&state.pool, id).await?;
 
     Ok((StatusCode::CREATED, Json(angelegt)))
-}
-
-/// Das Zielkonto einer Admin-Route unter `/api/users/{id}…`: eine Person der Organisation des
-/// Admins (LFH-1123). Ein Konto einer fremden Organisation ist 404 wie ein unbekanntes, sonst
-/// sähe und änderte der Admin einer Org die Konten aller anderen. Ein Gerätekonto (LFH-892)
-/// verwaltet die Einsatzleitung über seine Kopplung, nicht der Admin: auch 404. Ebenso ein
-/// Stellvertreter eines Spiegels oder ein Platzhalter eines eingespielten Archivs
-/// (`spiegel::OHNE_STELLVERTRETER`): sie sind keine Personen dieser Instanz. Geteilt mit den
-/// Sitzungsrouten (`routes::sitzung`, LFH-1092).
-pub(crate) async fn ziel_laden(
-    pool: &sqlx::SqlitePool,
-    admin: &crate::auth::Benutzer,
-    id: i64,
-) -> Result<crate::auth::Benutzer, AppError> {
-    let ziel = sqlx::query_as::<_, crate::auth::Benutzer>(
-        sqlx::AssertSqlSafe(format!(
-            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
-             FROM benutzer b WHERE id = ? AND org_id = ? AND {}",
-            crate::instanz::spiegel::OHNE_STELLVERTRETER
-        )),
-    )
-    .bind(id)
-    .bind(admin.org_id)
-    .fetch_optional(pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
-    if crate::geraet::repo::ist_geraetekonto(pool, id).await? {
-        return Err(AppError::NotFound);
-    }
-    Ok(ziel)
 }
 
 /// Verweigert eine Änderung, die den **letzten aktiven Admin** aus der Menge der aktiven
@@ -443,6 +415,13 @@ pub async fn bearbeiten(
 ) -> Result<Json<BenutzerAnzeige>, AppError> {
     let ziel = ziel_laden(&state.pool, &admin, id).await?;
 
+    // Nur der Schalter: eigener Weg, denn das UPDATE unten nennt Name und Rollen und läuft bei
+    // einem Konto vom Hub in den Schreibschutz (Trigger `benutzer_schutz_u`), auch ohne Änderung.
+    if let (false, Some(neue_oberflaeche)) = (req.changes_account(), req.neue_oberflaeche) {
+        update_neue_oberflaeche(&state.pool, id, neue_oberflaeche).await?;
+        return Ok(Json(anzeige_laden(&state.pool, id).await?));
+    }
+
     // Zielwerte auflösen: mitgeschickt → validieren; sonst Bestandswert (partielle PATCH-Semantik).
     let anzeigename = match &req.anzeigename {
         // Auch unverändert mitgeschickt geprüft (LLH-1702, design.md D2 der Change
@@ -500,6 +479,9 @@ pub async fn bearbeiten(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    if let Some(neue_oberflaeche) = req.neue_oberflaeche {
+        update_neue_oberflaeche(&mut *tx, id, neue_oberflaeche).await?;
+    }
     // Beim Deaktivieren Sitzungen und iOS-Anmeldungen des Nutzers beenden (wie `deaktivieren`).
     let beendet = if aktiv {
         Vec::new()
@@ -713,6 +695,7 @@ pub async fn einmalpasswort(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::auth::passwort_pruefung::PASSWORT_MIN_LEN;
 
     /// AUTH-08: die Untergrenze zählt Zeichen, nicht UTF-8-Bytes. Mutationsprobe: mit
     /// `passwort.len()` gehen „Müller1“ (8 Byte) und „ääää“ (8 Byte) durch.

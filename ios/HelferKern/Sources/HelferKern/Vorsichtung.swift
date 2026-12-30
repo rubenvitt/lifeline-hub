@@ -1,10 +1,10 @@
 import Foundation
 
 // Geführte Vorsichtung (Zunder LLH-2449, Entwurf /mnt/project-files/LLH-2449/entwurf.md E1–E10).
-// Die Verfahren stehen einmal in `src/helfer/vorsichtung.json`; `Vorsichtungsverfahren.swift`
+// Die Verfahren stehen einmal in `crates/lifeline-einsatz/src/helfer/vorsichtung.json`; `Vorsichtungsverfahren.swift`
 // ist daraus erzeugt (`scripts/vorsichtung-nativ.mjs`). Der Gang durch die Fragen ist ein kleiner
 // Automat, gleich wie in `android/helferkern` (`Vorsichtung.kt`) und im Test des Servers
-// (`src/helfer/vorsichtung.rs`). Gemeinsame Fälle: `src-tauri/faelle/helfer-vorsichtung.json`.
+// (`crates/lifeline-einsatz/src/helfer/vorsichtung.rs`). Gemeinsame Fälle: `src-tauri/faelle/helfer-vorsichtung.json`.
 
 /// Art eines Schritts: eine Frage endet beim Ja mit einem Vorschlag, eine Maßnahme nicht.
 public enum Vorsichtungsart: String, Sendable {

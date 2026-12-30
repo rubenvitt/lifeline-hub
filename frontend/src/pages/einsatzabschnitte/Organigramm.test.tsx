@@ -930,7 +930,7 @@ describe('Organigramm — veralteter Stand (LLH-1927)', () => {
         einsatz={EINSATZ}
         abschnitte={ABSCHNITTE}
         einheiten={daten(EINHEITEN)}
-        veraltet={{ onWiederholen: wiederholen }}
+        veraltet={{ deckt: [], onWiederholen: wiederholen }}
       />,
     );
     const stand = document.querySelector('[data-lfh="org-stand"]') as HTMLElement;

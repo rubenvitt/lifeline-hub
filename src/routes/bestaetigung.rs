@@ -3,7 +3,7 @@
 //! Faktor) und das Lesen des Fensters; der Zeitpunkt selbst steht in
 //! [`crate::auth::bestaetigung`].
 //!
-//! **Statuscodes** (Konvention `src/error.rs`): leeres Passwort 400, abgeschalteter
+//! **Statuscodes** (Konvention `crates/lifeline-kern/src/error.rs`): leeres Passwort 400, abgeschalteter
 //! Passwort-Provider und Passkey-Pflicht 403, falsches Passwort oder falscher Code 422 (die
 //! Sitzung ist gültig, ein 401 ließe die Sitzungswache abmelden), fehlender Code bei aktivem
 //! zweiten Faktor 422 mit `grund: "code_noetig"`, gesperrte Quelle oder gesperrter zweiter

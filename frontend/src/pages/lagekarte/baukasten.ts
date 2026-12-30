@@ -27,13 +27,14 @@ import {
   type SymbolSpec,
 } from '@einsatzzeichen/schema';
 import {
-  GRUNDZEICHEN_NAMEN,
   detailOptionen,
   detailVon,
   faehigkeitName,
+  grundzeichenName,
   grundzeichenOptionen,
   mitDetail,
   mitGrundzeichen,
+  suchwoerter,
   zeichenTeile,
   zustandName,
 } from './zeichenWahl';
@@ -342,7 +343,7 @@ export function mitFunktion(_spec: AnySpec | null, wert: string | null): AnySpec
 export interface AufgabeOption extends BaukastenOption {
   /** Steht als Knopf, auch ohne Suche. */
   haeufig: boolean;
-  /** Weitere Suchbegriffe (Titel der Bibliothek, Kennung). */
+  /** Weitere Suchbegriffe (Fachbezeichnung und Suchwörter der Bibliothek, Kennung). */
   suche: string;
 }
 
@@ -368,11 +369,19 @@ export function aufgabeOptionen(spec: AnySpec | null): AufgabeOption[] {
       label: h.label,
       name: h.wert === LOGISTIK ? 'Logistik (Versorgung)' : vorhanden.get(h.wert),
       haeufig: true,
-      suche: [vorhanden.get(h.wert) ?? 'Versorgung', h.wert].join(' '),
+      suche: [vorhanden.get(h.wert) ?? 'Versorgung', h.wert, suchwoerter('tasks', h.wert)].join(
+        ' ',
+      ),
     }));
     const rest: AufgabeOption[] = fach
       .filter((o) => !HAEUFIGE_AUFGABEN.some((h) => h.wert === o.value))
-      .map((o) => ({ wert: o.value, label: o.label, haeufig: false, suche: o.value }));
+      .map((o) => ({
+        wert: o.value,
+        label: o.label,
+        haeufig: false,
+        // Der Wert einer Fassung mit Zusatz ist `<Fähigkeit>:<Zusatz>` (`decontamination:P`).
+        suche: [o.value, suchwoerter('tasks', o.value.split(':')[0])].join(' '),
+      }));
     return [...haeufig, ...rest];
   }) as AufgabeOption[];
 }
@@ -548,7 +557,7 @@ export function baukastenName(spec: AnySpec | null): string {
   } else if (art) {
     teile.push(ARTEN.find((a) => a.wert === art)!.label);
   } else {
-    teile.push(GRUNDZEICHEN_NAMEN[k.kind] ?? k.kind);
+    teile.push(grundzeichenName(k.kind));
   }
   const aufgabe = aufgabeVon(k);
   if (aufgabe) {

@@ -5,8 +5,11 @@ import { BENUTZER_PRUEFEN } from '../auth/sitzungsEvent';
 import { serverJetzt, serveruhrVergessenFuerTests } from '../offline/serveruhr';
 import { installiereXhrAttrappe } from '../test/xhrAttrappe';
 import { ANTRAG_EREIGNIS } from './antragEreignis';
+import { setzeOnline } from '../test/utils';
 import {
   ApiError,
+  AUSGANG_UNBEKANNT_TEXT,
+  AUSGANG_WIEDERHOLBAR_TEXT,
   AusgangUnbekannt,
   ERWARTETER_BENUTZER_HEADER,
   NetzFehler,
@@ -259,11 +262,86 @@ describe('apiSend', () => {
     await expect(apiSend('/api/ding', 'POST', {})).resolves.toBeUndefined();
   });
 
-  it('bündelt TypeError und liefert den eindeutigen Bedienhinweis', async () => {
-    server.use(http.post('/api/ding', () => HttpResponse.error()));
-    const fehler = await apiSend('/api/ding', 'POST', {}).catch((e) => e);
-    expect(fehler).toBeInstanceOf(NetzFehler);
-    expect(fehlerText(fehler)).toBe('Keine Verbindung — die Aktion wurde NICHT abgeschickt');
+  /**
+   * LLH-2696: Der Browser trennt nicht, ob eine Anfrage nie hinausging oder nur die Antwort verloren
+   * ging. „NICHT abgeschickt“ steht nur fest, wenn das Gerät beim Absenden ohne Netz war.
+   */
+  describe('Leitungsfehler eines Schreibwegs (LLH-2696)', () => {
+    it('Gerät ohne Netz beim Absenden: „NICHT abgeschickt“', async () => {
+      server.use(http.post('/api/ding', () => HttpResponse.error()));
+      setzeOnline(false);
+      const fehler = await apiSend('/api/ding', 'POST', {}).catch((e) => e);
+      expect(fehler).toBeInstanceOf(NetzFehler);
+      expect(fehler).not.toBeInstanceOf(AusgangUnbekannt);
+      expect(fehlerText(fehler)).toBe('Keine Verbindung — die Aktion wurde NICHT abgeschickt');
+    });
+
+    it('Abbruch mit Netz: Ausgang unklar, nie „NICHT abgeschickt“', async () => {
+      server.use(http.post('/api/ding', () => HttpResponse.error()));
+      const fehler = await apiSend('/api/ding', 'POST', {}).catch((e) => e);
+      // Bleibt ein NetzFehler: Warteschlange und „offline“-Kennzeichnung greifen wie bisher.
+      expect(fehler).toBeInstanceOf(NetzFehler);
+      expect(fehler).toBeInstanceOf(AusgangUnbekannt);
+      expect(fehlerText(fehler)).toBe(AUSGANG_UNBEKANNT_TEXT);
+      expect(fehlerText(fehler)).not.toMatch(/NICHT abgeschickt/);
+    });
+
+    it('Zeitlimit mit Netz: Ausgang unklar', async () => {
+      const controller = new AbortController();
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        (_input, init) =>
+          new Promise<Response>((_ok, fehler) =>
+            init?.signal?.addEventListener('abort', () => fehler(init.signal?.reason), {
+              once: true,
+            }),
+          ),
+      );
+      const anfrage = apiSend('/api/ding', 'PATCH', { name: 'x' }).catch((e) => e);
+      controller.abort(new DOMException('Zeitüberschreitung', 'TimeoutError'));
+      const fehler = await anfrage;
+      expect(fehler).toBeInstanceOf(AusgangUnbekannt);
+      expect(fehlerText(fehler)).toBe(AUSGANG_UNBEKANNT_TEXT);
+    });
+
+    it('mit client_id: wiederholbar, kein Prüfauftrag', async () => {
+      server.use(http.post('/api/ding', () => HttpResponse.error()));
+      const fehler = await apiSend('/api/ding', 'POST', { client_id: 'k-1' }).catch((e) => e);
+      expect(fehler).toBeInstanceOf(AusgangUnbekannt);
+      expect((fehler as AusgangUnbekannt).wiederholbar).toBe(true);
+      expect(fehlerText(fehler)).toBe(AUSGANG_WIEDERHOLBAR_TEXT);
+    });
+
+    it('leere client_id zählt nicht als Kennung', async () => {
+      server.use(http.post('/api/ding', () => HttpResponse.error()));
+      const fehler = await apiSend('/api/ding', 'POST', { client_id: '' }).catch((e) => e);
+      expect((fehler as AusgangUnbekannt).wiederholbar).toBe(false);
+    });
+
+    it('mit client_id, aber ohne Netz: „NICHT abgeschickt“', async () => {
+      server.use(http.post('/api/ding', () => HttpResponse.error()));
+      setzeOnline(false);
+      const fehler = await apiSend('/api/ding', 'POST', { client_id: 'k-1' }).catch((e) => e);
+      expect(fehler).not.toBeInstanceOf(AusgangUnbekannt);
+      expect(fehlerText(fehler)).toMatch(/NICHT abgeschickt/);
+    });
+
+    it('GET über apiSend bleibt ein gewöhnlicher NetzFehler', async () => {
+      server.use(http.get('/api/ding', () => HttpResponse.error()));
+      const fehler = await apiSend('/api/ding', 'GET').catch((e) => e);
+      expect(fehler).toBeInstanceOf(NetzFehler);
+      expect(fehler).not.toBeInstanceOf(AusgangUnbekannt);
+    });
+
+    it('apiUpload: mit Netz unklar, ohne Netz „NICHT abgeschickt“', async () => {
+      server.use(http.post('/api/logo', () => HttpResponse.error()));
+      const mitNetz = await apiUpload('/api/logo', new FormData()).catch((e) => e);
+      expect(mitNetz).toBeInstanceOf(AusgangUnbekannt);
+      setzeOnline(false);
+      const ohneNetz = await apiUpload('/api/logo', new FormData()).catch((e) => e);
+      expect(ohneNetz).not.toBeInstanceOf(AusgangUnbekannt);
+      expect(fehlerText(ohneNetz)).toMatch(/NICHT abgeschickt/);
+    });
   });
 
   it('lässt eine 409-Antwort unverändert als optimistischen Sperrkonflikt erkennen', async () => {
@@ -819,7 +897,7 @@ describe('apiUploadMitFortschritt (LFH-654)', () => {
 /**
  * LLH-2221: Der Client bricht einen Upload nicht nach fester Gesamtdauer ab, sondern beim
  * Senden erst nach {@link UPLOAD_STALL_TIMEOUT_MS} ohne neues Byte (wie das Durchsatzfenster
- * des Servers, `src/transfer.rs`) und nach dem letzten Byte nach `timeoutMs` ohne Antwort.
+ * des Servers, `crates/lifeline-fachmodule/src/transfer.rs`) und nach dem letzten Byte nach `timeoutMs` ohne Antwort.
  */
 describe('apiUploadMitFortschritt: Fristen nach Fortschritt (LLH-2221)', () => {
   beforeEach(() => {
@@ -941,7 +1019,6 @@ describe('AusgangUnbekannt (LFH-654)', () => {
     const e = new AusgangUnbekannt();
     expect(e).toBeInstanceOf(NetzFehler);
     expect(fehlerText(e)).toMatch(/unklar/);
-    expect(fehlerText(e)).toMatch(/Liste/);
     expect(fehlerText(e)).not.toMatch(/NICHT abgeschickt/);
   });
 
@@ -955,7 +1032,7 @@ describe('AusgangUnbekannt (LFH-654)', () => {
 /**
  * LLH-2342: Ein Download hat keine feste Gesamtdauer. Bis zur Antwort gilt `kopfFristMs`, danach
  * bricht er erst nach {@link DOWNLOAD_STALL_TIMEOUT_MS} ohne neue Portion ab — wie die
- * Leerlauf-Frist des Servers (`LEERLAUF_FRIST` in `src/transfer.rs`).
+ * Leerlauf-Frist des Servers (`LEERLAUF_FRIST` in `crates/lifeline-fachmodule/src/transfer.rs`).
  */
 describe('ladeBlob: Frist nach Fortschritt (LLH-2342)', () => {
   beforeEach(() => {

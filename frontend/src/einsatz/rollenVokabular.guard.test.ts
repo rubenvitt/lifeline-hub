@@ -69,6 +69,8 @@ const FUNKTIONSQUELLEN: Readonly<Record<string, string>> = {
   '/src/pages/einsatzabschnitte/Organigramm.tsx': 'Wurzel des Organigramms',
   '/src/pages/einsatzabschnitte/fuehrungsorganisation.ts': 'Überschrift der Führungsorganisation',
   '/src/geraet/GeraetMeldungen.tsx': 'Empfänger einer Meldung vom Gerät',
+  '/src/pages/einsatzdaten/regie/regieModell.ts':
+    'Empfänger einer Einlage ohne Empfänger (LLH-2717)',
   '/src/pages/bereitstellungsraum/EintreffenDialog.tsx': 'die führende Stelle wird informiert',
   '/src/geraet/GeraeteKopf.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',
   '/src/geraet/KoppelnPage.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',

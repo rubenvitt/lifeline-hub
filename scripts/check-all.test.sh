@@ -337,25 +337,33 @@ done
 rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=alles; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
 pruefe "18b' unbekannter RUST_TEIL ist rot" 1 "$rc"
 
-# 18c — Schritt 15 baut Bibliothek samt Binary und `dev_present` getrennt von den Unit-Tests
-# (LLH-2164): in einem Aufruf liefen beide großen Übersetzungen parallel, in der CI blieben unter
-# 900 MB Speicher frei.
-mkdir -p "$ARBEIT/s15/bin"
+# 18c — Schritt 15 baut Bibliothek, Binary und `dev_present`, aber nicht die Unit-Tests der
+# Bibliothek (LLH-2164, LLH-2692): deren Bau ist ein rustc-Prozess bis 14,9 GB. Die Seed-Tests
+# stehen in `tests/dev_present.rs`; Unit-Tests unter `src/dev/` und ein leeres `seed` sind rot.
+mkdir -p "$ARBEIT/s15/bin" "$ARBEIT/s15/src/dev"
 cat > "$ARBEIT/s15/bin/cargo" <<'CARGO'
 #!/bin/sh
-case " $* " in *" --list "*) echo "dev::seed::laeuft: test"; exit 0 ;; esac
+case " $* " in *" --list "*) [ -n "$SEED_LEER" ] || echo "seed::laeuft: test"; echo "dev_users: test"; exit 0 ;; esac
 echo "cargo-lief $*"
 CARGO
 chmod +x "$ARBEIT/s15/bin/cargo"
+printf 'pub fn dev_seed() {}\n' > "$ARBEIT/s15/src/dev/seed.rs"
 schritt_15_def="$(sed -n '/^schritt_15() {/,/^}/p' "$CHECK_ALL")"
 [ -n "$schritt_15_def" ] || { echo "FAIL 18c schritt_15 fehlt in check-all.sh" >&2; fehler=1; }
 rc=0; fahren "ROOT='$ARBEIT/s15'; PATH='$ARBEIT/s15/bin':\"\$PATH\"; $attrappen; $schritt_15_def" 0 15 || rc=$?
 pruefe "18c Schritt 15 grün" 0 "$rc"
 auswahl_15='--workspace --exclude lifeline-desktop --features lifeline-hub/dev-seeds'
-enthaelt "18c erst Bibliothek, Binary, dev_present" "^cargo-lief test $auswahl_15 --test dev_present --bin lifeline-hub --no-run\$"
-enthaelt "18c dann die Unit-Tests allein" "^cargo-lief test $auswahl_15 --lib --no-run\$"
-fehlt "18c kein Aufruf baut beides" '^cargo-lief test .*--lib.*--test dev_present'
-pruefe "18c Bibliothek vor ihren Unit-Tests" 0 "$(grep -m1 '^cargo-lief test ' "$ARBEIT/aus" | grep -q -- '--test dev_present --bin lifeline-hub --no-run$' && echo 0 || echo 1)"
+enthaelt "18c baut Bibliothek, Binary, dev_present" "^cargo-lief test $auswahl_15 --test dev_present --bin lifeline-hub --no-run\$"
+enthaelt "18c fährt dev_present und das Binary" "^cargo-lief test $auswahl_15 --test dev_present --bin lifeline-hub\$"
+fehlt "18c baut keine Unit-Tests der Bibliothek" '^cargo-lief test .*--lib'
+rc=0; fahren "ROOT='$ARBEIT/s15'; SEED_LEER=1; export SEED_LEER; PATH='$ARBEIT/s15/bin':\"\$PATH\"; $attrappen; $schritt_15_def" 0 15 || rc=$?
+pruefe "18c dev_present ohne seed-Tests ist rot" 1 "$rc"
+enthaelt "18c nennt das leere Modul seed" 'keinen Test im Modul seed'
+printf '#[cfg(test)]\nmod tests {}\n' >> "$ARBEIT/s15/src/dev/seed.rs"
+rc=0; fahren "ROOT='$ARBEIT/s15'; PATH='$ARBEIT/s15/bin':\"\$PATH\"; $attrappen; $schritt_15_def" 0 15 || rc=$?
+pruefe "18c Unit-Tests unter src/dev/ sind rot" 1 "$rc"
+enthaelt "18c nennt die Datei" 's15/src/dev/seed.rs$'
+fehlt "18c baut dann gar nicht erst" '^cargo-lief test .*--test dev_present --bin lifeline-hub --no-run$'
 
 # 19 — Schritt 20, der Kotlin-Kern der Android-Hülle (LLH-1989): eigenes Bündel `android`, Teil des
 # vollen Laufs und von `--geaendert`, nicht von `schnell`; ohne Java lokal eine Lücke, in der CI

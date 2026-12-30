@@ -17,7 +17,7 @@ dayjs.extend(utc);
  *
  * - **Drei Phasen** aus den Zeitstempeln: bis Zusage (angefordert → zugesagt), bis Abmarsch
  *   (→ unterwegs), unterwegs (→ eingetroffen). Eine Rücknahme leert den Zeitstempel der
- *   verlassenen Stufe am Server (`src/nachforderung/repo.rs`, LLH-1247), also ist die Phase nach
+ *   verlassenen Stufe am Server (`crates/lifeline-einsatz/src/nachforderung/repo.rs`, LLH-1247), also ist die Phase nach
  *   zurückgenommenem „Eingetroffen“ (LLH-1539) von selbst wieder offen.
  * - Es zählt der Status: ein Zeitstempel über ihm gilt nicht, eine erreichte Stufe ohne
  *   Zeitstempel (Altbestand) geht in der nächsten Phase auf, statt offen zu erscheinen.

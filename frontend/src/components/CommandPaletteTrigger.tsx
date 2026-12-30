@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Button, theme } from 'antd';
 import { useCommandPalette } from '../command-palette/CommandPaletteProvider';
 import { farbenDunkel, rahmenFarben, schriftskala } from '../theme/tokens';
+import { useKopfFarbe } from './kopfGrund';
 import Tastenkuerzel from './Tastenkuerzel';
 import { useViewport } from './useViewport';
 import './CommandPaletteTrigger.css';
@@ -44,11 +45,10 @@ export function suchKuerzelFuerUserAgent(userAgent: string): string {
  * und Text erkennbar, nicht allein über die Linie (WCAG 1.4.11 zielt auf die
  * identifizierende Grafik).
  */
-export function suchfeldStil(token: {
-  controlHeight: number;
-  paddingSM: number;
-  paddingXS: number;
-}): CSSProperties {
+export function suchfeldStil(
+  token: { controlHeight: number; paddingSM: number; paddingXS: number },
+  farbe: (dunkel: string) => string = (dunkel) => dunkel,
+): CSSProperties {
   return {
     display: 'flex',
     alignItems: 'center',
@@ -58,9 +58,9 @@ export function suchfeldStil(token: {
     maxWidth: SUCHFELD_MAX_BREITE,
     minHeight: token.controlHeight,
     padding: `${token.paddingXS}px ${token.paddingSM}px`,
-    background: rahmenFarben.feld,
-    border: `1px solid ${farbenDunkel.linieStark}`,
-    color: rahmenFarben.gedaempft,
+    background: farbe(rahmenFarben.feld),
+    border: `1px solid ${farbe(farbenDunkel.linieStark)}`,
+    color: farbe(rahmenFarben.gedaempft),
     fontSize: schriftskala.textKlein.groesse,
     textAlign: 'left',
     boxShadow: 'none',
@@ -81,6 +81,7 @@ export function suchfeldStil(token: {
 export default function CommandPaletteTrigger() {
   const { toggle } = useCommandPalette();
   const { token } = theme.useToken();
+  const farbe = useKopfFarbe();
   const { abBreite, istBeruehrung } = useViewport();
   const breit = abBreite('lg');
   const trefflaeche = suchTrefflaeche(token);
@@ -98,7 +99,7 @@ export default function CommandPaletteTrigger() {
         icon={<IconLupe size={20} />}
         onClick={(e) => toggle(e.currentTarget)}
         style={{
-          color: rahmenFarben.text,
+          color: farbe(rahmenFarben.text),
           flexShrink: 0,
           width: trefflaeche,
           height: trefflaeche,
@@ -118,7 +119,7 @@ export default function CommandPaletteTrigger() {
       onClick={(e) => toggle(e.currentTarget)}
       className="kopf-suchfeld"
       // Die Trefffläche als Boden: wird die Suchzelle schmal, bleibt die Lupe (LLH-1726).
-      style={{ ...suchfeldStil(token), minWidth: trefflaeche }}
+      style={{ ...suchfeldStil(token, farbe), minWidth: trefflaeche }}
     >
       <span aria-hidden="true" style={{ display: 'inline-flex', flexShrink: 0 }}>
         <IconLupe size={15} />
@@ -143,7 +144,7 @@ export default function CommandPaletteTrigger() {
         <Tastenkuerzel
           aria-hidden
           className="kopf-suchfeld-text"
-          style={{ color: rahmenFarben.gedaempft }}
+          style={{ color: farbe(rahmenFarben.gedaempft) }}
         >
           {kuerzel}
         </Tastenkuerzel>

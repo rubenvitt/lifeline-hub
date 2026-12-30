@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ladeModulFreigaben } from '../api/einsaetze';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { NetzFehler } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
@@ -35,7 +35,7 @@ export function useModulFreigabe(einsatzId: number, key: string): ModulFreigabe 
   });
   const freigaben = freigabenQuery.data;
   if (freigaben == null) {
-    if (freigabenQuery.isError || angehaltenOhneStand(freigabenQuery)) {
+    if (isNichtGeladen(freigabenQuery)) {
       return {
         zustand: 'fehler',
         fehler: freigabenQuery.error ?? new NetzFehler(),

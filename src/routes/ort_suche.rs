@@ -49,6 +49,9 @@ wire_enum! {
         Ausgelastet => "ausgelastet",
         /// Geocoder nicht erreichbar, Zeitüberschreitung oder unlesbare Antwort.
         NichtErreichbar => "nicht_erreichbar",
+        /// Server ohne Internet ohne eigene Geocoder-URL (LLH-2738): nur die Offline-Karten
+        /// wurden gefragt, und sie kennen den Suchtext nicht.
+        Abgeschaltet => "abgeschaltet",
     }
 }
 
@@ -188,6 +191,7 @@ fn antwort_aus(
         Some(_) if !lokal.is_empty() => (OrtSucheZustand::Ok, vec![]),
         Some(suche::SuchErgebnis::Ausgelastet) => (OrtSucheZustand::Ausgelastet, vec![]),
         Some(suche::SuchErgebnis::NichtErreichbar) => (OrtSucheZustand::NichtErreichbar, vec![]),
+        Some(suche::SuchErgebnis::Abgeschaltet) => (OrtSucheZustand::Abgeschaltet, vec![]),
     };
     OrtSucheAntwort {
         zustand,
@@ -235,6 +239,7 @@ mod tests {
             None,
             Some(suche::SuchErgebnis::Ausgelastet),
             Some(suche::SuchErgebnis::NichtErreichbar),
+            Some(suche::SuchErgebnis::Abgeschaltet),
         ] {
             let a = antwort_aus(&lokal, geocoder.clone());
             assert_eq!(a.zustand, OrtSucheZustand::Ok, "{geocoder:?}");
@@ -294,6 +299,13 @@ mod tests {
         assert_eq!(
             (tot.zustand, tot.treffer.len()),
             (OrtSucheZustand::NichtErreichbar, 0)
+        );
+
+        // LLH-2738: ohne Internet und ohne eigene Geocoder-URL.
+        let aus = antwort_aus(&[], Some(suche::SuchErgebnis::Abgeschaltet));
+        assert_eq!(
+            (aus.zustand, aus.treffer.len()),
+            (OrtSucheZustand::Abgeschaltet, 0)
         );
     }
 }

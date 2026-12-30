@@ -5,9 +5,9 @@ status: ersetzt
 ersetzt_durch: ADR-0034
 datum: 2026-11-08
 gilt_fuer:
-  - src/instanz/**
+  - crates/lifeline-fuehrung/src/instanz/**
   - src/routes/instanz.rs
-  - src/auth/unterschrift/**
+  - crates/lifeline-einsatz/src/auth/unterschrift/**
 herleitung:
   - openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md
   - docs/konzepte/2026-10-29-instanzkopplung-elw-hub.md
@@ -36,11 +36,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'kopf\.alg != "EdDSA"' src/instanz/signatur.rs
-verlange 'LEBENSDAUER_S: i64 = 60' src/instanz/signatur.rs
-verlange 'remember_jti' src/instanz/extractor.rs
-verlange 'impl FromRequest<AppState> for GekoppelteInstanz' src/instanz/extractor.rs
-verbiete '[Bb]earer' 'src/instanz/**' src/routes/instanz.rs
+verlange 'kopf\.alg != "EdDSA"' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'LEBENSDAUER_S: i64 = 60' crates/lifeline-fuehrung/src/instanz/signatur.rs
+verlange 'remember_jti' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verlange 'impl FromRequest<AppState> for GekoppelteInstanz' crates/lifeline-fuehrung/src/instanz/extractor.rs
+verbiete '[Bb]earer' 'crates/lifeline-fuehrung/src/instanz/**' src/routes/instanz.rs
 ```
 
 ## Kontext

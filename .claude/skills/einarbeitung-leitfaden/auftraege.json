@@ -2,6 +2,7 @@
   "kapitel": {
     "einstieg": [
       "einsatz-oberflaeche",
+      "mehrere-bildschirme",
       "zeiten-und-kuerzel",
       "anmelden-abmelden",
       "rechte-im-einsatz",
@@ -20,7 +21,8 @@
       "ueberblick",
       "dokumente",
       "dateien-von-externen",
-      "drucken-export"
+      "drucken-export",
+      "uebungsregie"
     ],
     "kraefte-1": [
       "meldebild",

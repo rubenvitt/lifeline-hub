@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, NetzFehler, type UploadFortschritt } from './client';
-import { etbAnhangPfad, ladeEtbAnhangHoch, ladeEtbZaehler, listeEtb, zaehleEtb } from './etb';
+import {
+  loadEtbTimeline,
+  etbAnhangPfad,
+  ladeEtbAnhangHoch,
+  ladeEtbZaehler,
+  listeEtb,
+  zaehleEtb,
+} from './etb';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -55,6 +62,21 @@ describe('ETB-Anhänge (LFH-117)', () => {
   it('baut den Download-Pfad unter dem ETB-Präfix — nie den generischen', () => {
     expect(etbAnhangPfad(7, 42, 9)).toBe('/api/incidents/7/etb/42/attachments/9');
     expect(etbAnhangPfad(7, 42, 9)).not.toMatch(/^\/api\/incidents\/7\/attachments/);
+  });
+});
+
+describe('Zeitverlauf (`etb/timeline`)', () => {
+  it('schickt `from` und `to` kodiert', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () =>
+          new Response(JSON.stringify({ from: '', step_minutes: 5, counts: [] }), { status: 200 }),
+      );
+    await loadEtbTimeline(7, '2026-05-23T20:00:00+02:00', '2026-05-23T19:00:00Z');
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      '/api/incidents/7/etb/timeline?from=2026-05-23T20%3A00%3A00%2B02%3A00&to=2026-05-23T19%3A00%3A00Z',
+    );
   });
 });
 

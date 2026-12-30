@@ -20,7 +20,7 @@ import {
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { KennungsLink } from '../components/kennungsLink';
@@ -377,12 +377,14 @@ function MaterialInhalt() {
     queryFn: () => listeNachforderungen(einsatzId, {}),
     enabled: nachforderungenFrei && hasHerkunft,
   });
+  // Die Namen nennt auch der vorgehaltene Stand nach einem Verbindungsfehler (LLH-2674).
+  const nachforderungenFehlt = isNichtGeladen(nachforderungenQuery);
   const nachforderungNamen = useMemo(
     () =>
-      nachforderungenFrei && !nachforderungenQuery.isError
+      nachforderungenFrei && !nachforderungenFehlt
         ? new Map((nachforderungenQuery.data ?? []).map((n) => [n.id, nachforderungName(n)]))
         : new Map<number, string>(),
-    [nachforderungenFrei, nachforderungenQuery.isError, nachforderungenQuery.data],
+    [nachforderungenFrei, nachforderungenFehlt, nachforderungenQuery.data],
   );
   /**
    * Der Verweis: mit lesbarer Nachforderung als Link, sonst die Kennung als Text (Muster
@@ -671,7 +673,7 @@ function MaterialInhalt() {
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="material" />;
   }
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -875,19 +877,14 @@ function MaterialInhalt() {
   };
 
   /**
-   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im Zwischenspeicher
+   * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Stand (`isNichtGeladen`)
    * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Material im Einsatz"
-   * eine leere Disposition. Mit Zeilen bleiben sie stehen und bekommen ein Banner: echt, nur
-   * womöglich alt.
-   *
-   * Gemessen an `ems`, der ungefilterten Menge: Suche und Filter leben im Primitiv; an ihrer
-   * Restmenge gemessen kippte die Seite bei jedem engen Filter in den Fehlerzweig.
+   * eine leere Disposition. Mit Stand bleiben die Zeilen stehen und bekommen ein Banner: echt, nur
+   * womöglich alt. Das gilt auch für einen Stand ohne Zeilen (LLH-2674).
    */
-  const listeGescheitert =
-    (emQuery.isError && ems.length === 0) ||
-    // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
-    angehaltenOhneStand(emQuery);
-  const standVeraltet = emQuery.isError && ems.length > 0;
+  // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert = isNichtGeladen(emQuery);
+  const standVeraltet = emQuery.isError && !listeGescheitert;
 
   // Kein Dedup wie bei Fahrzeugen: dieselbe Material-Art darf mehrfach als getrennte Position
   // disponiert werden (Mengen-Splitting auf Einheiten). Ausnahme ist ein Gerät mit Bestandsnummer,
@@ -1209,7 +1206,12 @@ function MaterialInhalt() {
         />
       ) : (
         <>
-          {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void emQuery.refetch()} />}
+          {standVeraltet && (
+            <SeitenStandVeraltet
+              deckt={[einsatzKeys.material(einsatzId)]}
+              onWiederholen={() => void emQuery.refetch()}
+            />
+          )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Posten" />
           {!leerGeladen && (
             <MaterialVerdichtung

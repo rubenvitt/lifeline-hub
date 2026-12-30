@@ -14,7 +14,7 @@ export interface AntragKennung {
 }
 
 /**
- * Verweisfelder im Körper je Art, wie `BEANTRAGBAR` in `src/instanz/spiegel/antrag.rs` sie
+ * Verweisfelder im Körper je Art, wie `BEANTRAGBAR` in `crates/lifeline-fuehrung/src/instanz/spiegel/antrag.rs` sie
  * übersetzt: der Server legt die Daten mit den Kennungen der führenden Instanz ab. Hier gelten sie
  * nichts und fallen weg, damit keine Seite einen Antrag an eine fremde Zeile hängt, die zufällig
  * dieselbe Kennung trägt.

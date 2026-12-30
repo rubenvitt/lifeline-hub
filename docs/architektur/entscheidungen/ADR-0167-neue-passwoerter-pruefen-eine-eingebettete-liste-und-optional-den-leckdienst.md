@@ -4,7 +4,7 @@ titel: Selbst gewählte Passwörter prüfen eine eingebettete Liste und, mit Sch
 status: akzeptiert
 datum: 2026-12-07
 gilt_fuer:
-  - src/auth/passwort_pruefung.rs
+  - crates/lifeline-einsatz/src/auth/passwort_pruefung.rs
   - src/routes/auth.rs
 herleitung:
   - docs/superpowers/specs/2026-12-07-gyuovtmw-passwort-leckpruefung-design.md
@@ -29,8 +29,8 @@ herleitung:
 ```sh
 verlange 'passwort_pruefung::pruefe_sofort' 'src/routes/auth.rs'
 verlange 'passwort_leckpruefung' 'src/routes/auth.rs'
-verlange 'Add-Padding' 'src/auth/passwort_pruefung.rs'
-verlange 'include_str!\("haeufige_passwoerter.txt"\)' 'src/auth/passwort_pruefung.rs'
+verlange 'Add-Padding' 'crates/lifeline-einsatz/src/auth/passwort_pruefung.rs'
+verlange 'include_str!\("haeufige_passwoerter.txt"\)' 'crates/lifeline-einsatz/src/auth/passwort_pruefung.rs'
 ```
 
 ## Kontext

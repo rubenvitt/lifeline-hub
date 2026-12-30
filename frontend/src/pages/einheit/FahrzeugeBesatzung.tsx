@@ -11,7 +11,6 @@ import {
 import {
   gibBesatzungFrei,
   ordneBesatzungZu,
-  updateDisposition,
   zuordnenBesatzungMenge,
 } from '../../api/einsatzFahrzeuge';
 import { listeFahrzeugStatus } from '../../api/fahrzeugStatus';
@@ -53,7 +52,7 @@ import {
 import { PositionsMarken } from '../../kraefte/KraeftebaumZelle';
 import { fmsEtikett } from '../../kraefte/meldebildRaster';
 import { fahrzeugStatusDarstellung } from '../../kraefte/mittelStatus';
-import { useFahrzeugStatusQuittung } from '../../kraefte/useStatusQuittung';
+import { useFahrzeugStatusWechsel } from '../../kraefte/useFahrzeugStatusWechsel';
 import { gruendeJeKraft } from '../../kraefte/sammelDisposition';
 import { einsatzkraftPfad, fahrzeugePfad } from '../../routing/deeplinks';
 import { besatzungsUrteil, kategorieDarstellung } from '../../theme/statusFarben';
@@ -69,6 +68,7 @@ import {
 import type { BesatzungErrors } from './useBesatzungErrors';
 import { Status } from '../../components/instrument/Status';
 import { mittelZeile, useMittelMarke } from '../../kraefte/arbeitsplatz/mittelMarke';
+import { hatNamen, mitNamen, NAMEN_GESPERRT } from '../../kraefte/besatzungNamen';
 import {
   HelferTelefon,
   HelferZeichen,
@@ -175,7 +175,7 @@ interface FahrzeugEintrag {
   flach: Einheit['fahrzeug_mitglieder'][number] | null;
 }
 
-const fromMitglied = (m: Einheit['personal_mitglieder'][number]): PersonRow => ({
+const fromMitglied = (m: Einheit['personal_mitglieder'][number] & { name: string }): PersonRow => ({
   epId: m.ep_id,
   name: m.name,
   position: m.staerke_position ?? null,
@@ -351,19 +351,14 @@ export default function FahrzeugeBesatzung({
     onError: (e, f) => fahrzeugErrors.melde(f.id, e, 'Lösen fehlgeschlagen'),
     onSettled: (_d, _e, f) => trackFahrzeug(f.id).end(),
   });
-  const quittiereStatus = useFahrzeugStatusQuittung(einsatzId, katalogQuery.data);
-  const fmsStatus = useMutation({
-    mutationFn: (v: { efId: number; statusId: number }) =>
-      updateDisposition(einsatzId, v.efId, { status_id: v.statusId }),
-    onMutate: (v) => trackFahrzeug(v.efId).start(),
-    // Quittung mit Rückweg wie in der Fahrzeugliste (LLH-1781).
-    onSuccess: (antwort) => {
-      invalidate();
-      quittiereStatus(antwort);
-    },
-    onError: (e, v) => fahrzeugErrors.melde(v.efId, e, 'Status nicht geändert'),
-    onSettled: (_d, _e, v) => trackFahrzeug(v.efId).end(),
-  });
+  // Derselbe Schreibweg wie Fahrzeugliste und FMS-Tableau, samt Rückfrage bei fremdem Wechsel;
+  // gesperrt ist hier nur die eigene Zeile, bis die Rückfrage entschieden ist.
+  const { setzeStatus } = useFahrzeugStatusWechsel(einsatzId, katalogQuery.data, fahrzeugErrors);
+  const waehleStatus = (ef: EinsatzFahrzeug, statusId: number, gesehen: number | null) => {
+    const zeile = trackFahrzeug(ef.id);
+    zeile.start();
+    void setzeStatus(ef, statusId, gesehen).finally(zeile.end);
+  };
 
   function handleSelect(p: PersonRow, key: PersonMenuKey) {
     if (key === 'fuehrer') {
@@ -408,7 +403,7 @@ export default function FahrzeugeBesatzung({
         ...mittel.fahrzeuge.flatMap((f) => f.besatzung.map(fromBaum)),
         ...mittel.ohneFahrzeug.map(fromBaum),
       ]
-    : einheit.personal_mitglieder.map(fromMitglied);
+    : mitNamen(einheit.personal_mitglieder).map(fromMitglied);
   const kontext = useZeilenMenueKontext(personMenue, {
     finde: (k) => allePersonen.find((p) => p.epId === k),
     schluessel: (p) => p.epId,
@@ -608,8 +603,8 @@ export default function FahrzeugeBesatzung({
                 laeuft={isPending}
                 darfSchreiben={canBesatzung}
                 gesperrt={geloest}
-                onWaehlen={(statusId) => {
-                  if (!isPending && !geloest) fmsStatus.mutate({ efId, statusId });
+                onWaehlen={(statusId, gesehen) => {
+                  if (!isPending && !geloest) waehleStatus(status.wahl, statusId, gesehen);
                 }}
               />
             ) : (
@@ -827,7 +822,16 @@ export default function FahrzeugeBesatzung({
             </div>
           );
         })}
-        {einheit.personal_mitglieder.map((m) => renderPersonRow(fromMitglied(m)))}
+        {hatNamen(einheit.personal_mitglieder) ? (
+          mitNamen(einheit.personal_mitglieder).map((m) => renderPersonRow(fromMitglied(m)))
+        ) : (
+          // Ohne Freigabe Personal kommen keine Namen (LLH-2694): nur die Zahl.
+          <div data-lfh="einheit-personen-gesperrt" style={rowStyle}>
+            <span style={{ color: rollen.gedaempft }}>
+              {kraefteText(einheit.personal_mitglieder.length)} · {NAMEN_GESPERRT}
+            </span>
+          </div>
+        )}
       </>
     );
   }

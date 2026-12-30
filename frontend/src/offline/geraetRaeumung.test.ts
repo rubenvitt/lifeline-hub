@@ -16,7 +16,11 @@ import {
   saveStartlisteAusgeblendet,
 } from '../pages/fuehrung/startlisteSpeicher';
 import { geraetFuerBenutzerRaeumen, geraetPlatteRaeumen, geraetRaeumen } from './geraetRaeumung';
-import { verlaufInhalt } from '../alarm/benachrichtigungGedaechtnis';
+import {
+  gemerkterInhalt,
+  inhalteRaeumen,
+  merkeInhaltFuerTests,
+} from '../alarm/hinweisInhaltSpeicher';
 import {
   queueEinreihen,
   queueLeerenFuerTests,
@@ -24,6 +28,7 @@ import {
   schreibaktionenLaden,
   schreibaktionPersonAbschliessen,
 } from './queue';
+import { ladeGedaechtnis, speichereGedaechtnis } from '../wetter/unwetterGedaechtnis';
 import { loadStoredQueueZaehler, saveQueueZaehler } from './queueZaehlerMerker';
 
 const A = 11;
@@ -138,7 +143,7 @@ describe('geraetRaeumen (LFH-767)', () => {
 describe('geraetPlatteRaeumen (LLH-1770)', () => {
   it('räumt Platte und localStorage, lässt sessionStorage und den Speicher des Tabs stehen', async () => {
     await geraetBefuellen();
-    verlaufInhalt.set(99, { absender: 'Florian 1' } as never);
+    merkeInhaltFuerTests(99, { absender: 'Florian 1' } as never);
 
     await geraetPlatteRaeumen();
 
@@ -153,11 +158,11 @@ describe('geraetPlatteRaeumen (LLH-1770)', () => {
     expect(liesErfassungsSitzungswert(7, 'person', 'antreff_ort')).toBe('Sammelstelle Süd');
     expect(sessionStorage.getItem('lfh:liste:personen:7')).toBe('q=Meier');
     expect(istAusgeblendet(40)).toBe(true);
-    expect(verlaufInhalt.has(99)).toBe(true);
+    expect(gemerkterInhalt(99)).toBeDefined();
     // Entwürfe und Queue wie bei jedem Sitzungsende.
     expect(await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')).toHaveLength(1);
     expect(await rohLesen('lifeline-offline', 'ausstehend')).toHaveLength(1);
-    verlaufInhalt.clear();
+    inhalteRaeumen();
   });
 });
 
@@ -180,5 +185,70 @@ describe('geraetFuerBenutzerRaeumen (LFH-767)', () => {
     await geraetFuerBenutzerRaeumen(null);
 
     expect(await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')).toHaveLength(1);
+  });
+});
+
+describe('gemerkte Unwetterwarnungen: „gesehen“ bleibt, die Warnungen gehen', () => {
+  const GESEHEN = { stufe: 'schwer' as const, gerufenUm: 1, quittiertUm: 2 };
+  const merke = (benutzer: number, gesehenAt = Date.now()) => {
+    const eintrag = { ...GESEHEN, gesehenAt };
+    speichereGedaechtnis(benutzer, 7, {
+      'schwer|GEWITTER': {
+        ...eintrag,
+        ortSeit: '2026-12-25 08:00:00',
+        warnungen: [{ ereignis: 'GEWITTER', ende: '2026-12-25T12:00:00Z' }],
+      },
+    });
+    return { voll: ladeGedaechtnis(benutzer, 7), leer: { 'schwer|GEWITTER': eintrag } };
+  };
+
+  it('beim Abmelden', async () => {
+    const { leer } = merke(A);
+    await geraetRaeumen('abmelden');
+    expect(ladeGedaechtnis(A, 7)).toEqual(leer);
+  });
+
+  it('beim Abmelden geht ganz, was nach sechs Stunden ohnehin wieder riefe', async () => {
+    merke(A, Date.now() - 7 * 3_600_000);
+    await geraetRaeumen('abmelden');
+    expect(localStorage.getItem(`lifeline-unwetter-gemeldet:${A}:7`)).toBeNull();
+  });
+
+  it('nicht beim Sitzungsende: Dieselbe Person arbeitet nach der Anmeldung weiter', async () => {
+    const { voll } = merke(A);
+    await geraetPlatteRaeumen();
+    await geraetRaeumen('sitzungsende');
+    await geraetFuerBenutzerRaeumen(A);
+    expect(ladeGedaechtnis(A, 7)).toEqual(voll);
+  });
+
+  it('mit der Anmeldung einer anderen Person', async () => {
+    const { leer } = merke(A);
+    const { voll } = merke(B);
+    await geraetFuerBenutzerRaeumen(B);
+    expect(ladeGedaechtnis(A, 7)).toEqual(leer);
+    expect(ladeGedaechtnis(B, 7)).toEqual(voll);
+  });
+
+  it('ohne angemeldete Person nach 24 Stunden', async () => {
+    const { voll } = merke(A);
+    merke(B, Date.now() - 25 * 3_600_000);
+    await geraetFuerBenutzerRaeumen(null);
+    expect(ladeGedaechtnis(A, 7)).toEqual(voll);
+    expect(localStorage.getItem(`lifeline-unwetter-gemeldet:${B}:7`)).toBeNull();
+  });
+
+  it('nimmt auch eine Ortsmarke von früher mit und wirft unlesbare Einträge weg', async () => {
+    const alt = {
+      ...GESEHEN,
+      gesehenAt: Date.now(),
+      warnungen: [{ ereignis: 'GEWITTER', ort: 'ORTSMARKE-ALT' }],
+    };
+    localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:7`, JSON.stringify({ x: alt }));
+    localStorage.setItem(`lifeline-unwetter-gemeldet:${A}:8`, '{');
+    await geraetRaeumen('abmelden');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('ORTSMARKE-ALT');
+    expect(localStorage.getItem(`lifeline-unwetter-gemeldet:${A}:8`)).toBeNull();
+    expect(ladeGedaechtnis(A, 7)).toHaveProperty('x');
   });
 });

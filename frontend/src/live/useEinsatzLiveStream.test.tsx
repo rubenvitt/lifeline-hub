@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spieleAlarmTon } from '../alarm/alarmTon';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { einsatzKeys } from '../api/queryKeys';
+import { QueryClient, QueryClientProvider, QueryObserver, useQuery } from '@tanstack/react-query';
+import { apiGet, NetzFehler } from '../api/client';
+import { EINSATZ_KEYS, einsatzKeys, MANUAL_ONLY_KEYS } from '../api/queryKeys';
 import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import { useEinsatzLiveStream } from './useEinsatzLiveStream';
@@ -535,6 +536,42 @@ describe('useEinsatzLiveStream', () => {
     expect(ton).not.toHaveBeenCalled();
   });
 
+  it('weder der Vollabgleich noch die Erholung rufen ab, was nur die Person auslöst', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const client = neuerQueryClient();
+    const abrufe = new Map<string, number>();
+    const abmelden = [...MANUAL_ONLY_KEYS, EINSATZ_KEYS.tiere].flatMap((prefix) =>
+      // Einmal geladen, einmal am Verbindungsfehler gescheitert.
+      [7, 8].map((objekt) =>
+        new QueryObserver(client, {
+          queryKey: [prefix, 1, objekt],
+          queryFn: () => {
+            abrufe.set(prefix, (abrufe.get(prefix) ?? 0) + 1);
+            return objekt === 7 ? Promise.resolve([]) : Promise.reject(new NetzFehler());
+          },
+        }).subscribe(() => {}),
+      ),
+    );
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <Probe id={1} />
+      </QueryClientProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const quelle = FakeEventSource.letzte!;
+    for (let i = 0; i < 3; i += 1) {
+      quelle.emit('open');
+      quelle.emit('lagged');
+      quelle.emit('person', JSON.stringify({ einsatz_id: 1, person_id: 7 }));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    expect(abrufe.get(EINSATZ_KEYS.tiere)).toBeGreaterThan(2);
+    for (const prefix of MANUAL_ONLY_KEYS) expect(abrufe.get(prefix), prefix).toBe(2);
+    unmount();
+    abmelden.forEach((ab) => ab());
+  });
+
   it('invalidiert einsatz-uhs bei uhs-Event (LFH-207: ersetzt useUhsStream)', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     const client = neuerQueryClient();
@@ -732,6 +769,34 @@ describe('useEinsatzLiveStream', () => {
     FakeEventSource.letzte?.emit('open');
     vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
     expect(keysVon(spy)).toEqual([]);
+  });
+
+  // Kaltstart ohne Server: Die Abrufe der Seite scheiterten wie die Leitung, unter dem
+  // vorgehaltenen Stand. Mit dem ersten `open` muss alles nachladen, sonst bliebe er alt.
+  it('gleicht beim ersten open nach einem Fehlversuch voll ab, samt Freigaben und Einstellungen', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const client = neuerQueryClient();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <Probe id={5} />
+      </QueryClientProvider>,
+    );
+    const quelle = FakeEventSource.letzte!;
+    quelle.emitError(FakeEventSource.CONNECTING);
+    quelle.emit('open');
+    vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
+    const keys = keysVon(spy);
+    for (const key of [
+      ['einsatz', 5],
+      ['etb', 5],
+      ['einsatz-modul-freigaben', 5],
+      ['einsatz-einstellungen', 5],
+      ['einsaetze'],
+    ]) {
+      expect(keys).toContainEqual(key);
+    }
   });
 
   // LFH-922, design.md D3: verbindet der Browser dieselbe EventSource neu, liefert der Server per
@@ -1455,6 +1520,106 @@ describe('useEinsatzLiveStream', () => {
     expect(spy).toHaveBeenCalledWith(...abgleich(['etb', 7], 'none'));
     vi.advanceTimersByTime(LIVE_SAMMELFENSTER_MS);
     expect(spy).not.toHaveBeenCalledWith(...abgleich(['etb', 7]));
+  });
+
+  /**
+   * Erholung (`live/erholung.ts`): Was am Verbindungsfehler steht, lädt niemand nach, solange kein
+   * Ereignis es trifft. Der Strom belegt, dass der Server wieder antwortet.
+   */
+  describe('Erholung gescheiterter Abrufe', () => {
+    const PERSONEN = '/api/incidents/3/persons';
+    const FREIGABEN = '/api/incidents/3/module-access';
+    const KONFIG = '/api/incidents/3/settings';
+
+    function Seite() {
+      useEinsatzLiveStream(3);
+      useQuery({ queryKey: einsatzKeys.personen(3), queryFn: () => apiGet(PERSONEN) });
+      useQuery({ queryKey: einsatzKeys.modulFreigaben(3), queryFn: () => apiGet(FREIGABEN) });
+      useQuery({ queryKey: einsatzKeys.einstellungen(3), queryFn: () => apiGet(KONFIG) });
+      return null;
+    }
+
+    /** Antwortet je Pfad, was `antwort` gerade sagt, und zählt die Anfragen. */
+    async function geladen(antwort: Record<string, () => Response>) {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.stubGlobal('EventSource', FakeEventSource);
+      const abrufe: Record<string, number> = {};
+      server.use(
+        ...[PERSONEN, FREIGABEN, KONFIG].map((pfad) =>
+          http.get(pfad, () => {
+            abrufe[pfad] = (abrufe[pfad] ?? 0) + 1;
+            return (antwort[pfad] ?? (() => HttpResponse.json([])))();
+          }),
+        ),
+      );
+      const client = neuerQueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <Seite />
+        </QueryClientProvider>,
+      );
+      const quelle = FakeEventSource.letzte!;
+      quelle.emit('open');
+      quelle.emit('position', '{}');
+      const status = (key: readonly unknown[]) => client.getQueryState(key)?.status;
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(abrufe).toEqual({ [PERSONEN]: 1, [FREIGABEN]: 1, [KONFIG]: 1 });
+      const laden = async () => {
+        await client.refetchQueries();
+      };
+      return { client, quelle, abrufe, status, laden };
+    }
+
+    it('lädt nach der Nachlieferung, was während des Ausfalls scheiterte, samt Freigaben und Einstellungen', async () => {
+      const antwort: Record<string, () => Response> = {};
+      const { client, quelle, abrufe, status, laden } = await geladen(antwort);
+      quelle.emitError(FakeEventSource.CONNECTING);
+      for (const pfad of [PERSONEN, FREIGABEN, KONFIG]) antwort[pfad] = () => HttpResponse.error();
+      await laden();
+      expect(status(einsatzKeys.personen(3))).toBe('error');
+      for (const pfad of [PERSONEN, FREIGABEN, KONFIG]) {
+        antwort[pfad] = () => HttpResponse.json([{ id: 9 }]);
+      }
+      quelle.emit('open'); // der Browser hat dieselbe Quelle neu verbunden
+      await vi.advanceTimersByTimeAsync(1500);
+      await waitFor(() => expect(status(einsatzKeys.personen(3))).toBe('success'));
+      expect(client.getQueryData(einsatzKeys.personen(3))).toEqual([{ id: 9 }]);
+      expect(status(einsatzKeys.modulFreigaben(3))).toBe('success');
+      expect(status(einsatzKeys.einstellungen(3))).toBe('success');
+      // Erstabruf, gescheiterter Abruf, genau ein Nachladen.
+      expect(abrufe).toEqual({ [PERSONEN]: 3, [FREIGABEN]: 3, [KONFIG]: 3 });
+    });
+
+    it('ein einzelnes 502 des Gateways heilt bei laufendem Strom mit dem nächsten Lebenszeichen', async () => {
+      const antwort: Record<string, () => Response> = {};
+      const { client, quelle, abrufe, status } = await geladen(antwort);
+      antwort[PERSONEN] = () => new HttpResponse('<html>', { status: 502 });
+      await client.refetchQueries({ queryKey: einsatzKeys.personen(3) });
+      expect(status(einsatzKeys.personen(3))).toBe('error');
+      antwort[PERSONEN] = () => HttpResponse.json([{ id: 9 }]);
+      quelle.emit('heartbeat');
+      await vi.advanceTimersByTimeAsync(1500);
+      await waitFor(() => expect(status(einsatzKeys.personen(3))).toBe('success'));
+      // Nur die gescheiterte Abfrage lädt, die anderen bleiben in Ruhe.
+      expect(abrufe).toEqual({ [PERSONEN]: 3, [FREIGABEN]: 1, [KONFIG]: 1 });
+    });
+
+    it('eine Ablehnung des Servers lädt weder `open` noch Lebenszeichen neu', async () => {
+      const antwort: Record<string, () => Response> = {};
+      const { quelle, abrufe, laden } = await geladen(antwort);
+      antwort[PERSONEN] = () => HttpResponse.json({ error: 'nein' }, { status: 403 });
+      antwort[FREIGABEN] = () => HttpResponse.json({ error: 'weg' }, { status: 404 });
+      antwort[KONFIG] = () => HttpResponse.json({ error: 'kaputt' }, { status: 500 });
+      await laden();
+      const danach = { ...abrufe };
+      quelle.emitError(FakeEventSource.CONNECTING);
+      quelle.emit('open');
+      quelle.emit('heartbeat');
+      await vi.advanceTimersByTimeAsync(5000);
+      quelle.emit('heartbeat');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(abrufe).toEqual(danach);
+    });
   });
 
   describe('Benachrichtigungen (kcjecn9e D5)', () => {

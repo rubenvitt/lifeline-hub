@@ -76,6 +76,7 @@ function sanitaetszug(
 ): VorlageVorschau {
   return {
     vorlage_id: 5,
+    stand: 'a1',
     fahrzeuge_gesperrt: false,
     personal_gesperrt: false,
     material_gesperrt: false,
@@ -523,6 +524,7 @@ describe('EinheitAusVorlagePage · Absenden', () => {
     expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/einheiten/50');
     expect(body).toEqual({
       vorlage_id: 5,
+      erwartet_stand: 'a1',
       name: '3. Zug',
       abschnitt_id: null,
       fahrzeuge: [
@@ -662,7 +664,27 @@ describe('EinheitAusVorlagePage · Absenden', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
     await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[1].fahrzeuge).toContainEqual({ fahrzeug_id: 21, umhaengen: true });
+    expect(bodies[1].fahrzeuge).toContainEqual({
+      fahrzeug_id: 21,
+      umhaengen: true,
+      erwartet_einheit_id: 9,
+    });
+  });
+
+  it('lädt die Vorschau neu, wenn jemand die Vorlage inzwischen geändert hat', async () => {
+    let geladen = 0;
+    zeige(
+      http.get('/api/incidents/1/units/from-template/5', () => {
+        geladen += 1;
+        return HttpResponse.json({ ...sanitaetszug(), stand: `a${geladen}` });
+      }),
+      http.post('/api/incidents/1/units/from-template', () =>
+        HttpResponse.json({ error: 'geändert', grund: 'veraltet' }, { status: 409 }),
+      ),
+    );
+    await warteAufBaum();
+    await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
+    await waitFor(() => expect(geladen).toBe(2));
   });
 
   it('Abbrechen ist gesperrt, solange das Bilden läuft, und führt sonst zurück', async () => {

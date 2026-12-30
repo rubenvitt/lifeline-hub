@@ -43,7 +43,7 @@ tiles:
 	docker run --pull=never --name ks-$(AREA) --rm -v "$(HOST_OUT):/app/data" $(IMAGE) \
 	  --area $(AREA) --format $(FORMAT) --checksum
 	@echo "Fertig. Fertige Datei liegt in $(CURDIR)/$(OUT)/result/osm*.$(FORMAT) (+ .sha256; Abbild 2026-11-09: osm-vector.<area>.<datum>)."
-	@echo "Diese .mbtiles hosten und URL + Groesse + SHA256 in src/config.rs::default_offline_katalog() pinnen."
+	@echo "Diese .mbtiles hosten und URL + Groesse + SHA256 in crates/lifeline-fachmodule/src/config.rs::default_offline_katalog() pinnen."
 	@echo "Rest von $(OUT)/ (Quelldaten/tmp, mehrere hundert MB) kann geloescht werden."
 
 validate:

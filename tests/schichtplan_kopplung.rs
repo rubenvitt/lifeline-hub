@@ -3,7 +3,7 @@
 //! „Vollzug aus dem Plan“): Der Plan gibt einer laufenden Schicht die Fälligkeit, jede Änderung am
 //! Block zieht Fälligkeit, Vorwarnung und Planungshinweis nach, und der Vollzug übernimmt die
 //! Vorlage des Folgeblocks. Die Regel der Fälligkeit im Einzelnen prüft
-//! `src/abloesung/schichtplan/kopplung.rs`.
+//! `crates/lifeline-fuehrung/src/abloesung/schichtplan/kopplung.rs`.
 
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, DurationRound, Utc};

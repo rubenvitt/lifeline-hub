@@ -4,6 +4,7 @@ import type {
   EtbAnzahl,
   EtbEintragAnzeige,
   EtbLesemarke,
+  EtbTimeline,
   EtbTyp,
   EtbZaehler,
   MeldeWeg,
@@ -92,6 +93,15 @@ export function ladeEtbZaehler(
 ): Promise<EtbZaehler> {
   const qs = filterParameter(filter).toString();
   return apiGet<EtbZaehler>(`/api/incidents/${einsatzId}/etb/counts${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * Einträge je fünf Minuten nach `ereigniszeit`, `from <= ereigniszeit < to`, höchstens 24 h.
+ * `from` und `to` sind ISO-8601-Zeitpunkte.
+ */
+export function loadEtbTimeline(einsatzId: number, from: string, to: string): Promise<EtbTimeline> {
+  const qs = new URLSearchParams({ from, to }).toString();
+  return apiGet<EtbTimeline>(`/api/incidents/${einsatzId}/etb/timeline?${qs}`);
 }
 
 /**

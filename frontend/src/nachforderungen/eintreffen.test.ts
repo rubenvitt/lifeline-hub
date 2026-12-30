@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Nachforderung } from '../api/types';
 import {
+  alsFehlt,
   alsSperre,
   alsVorbelegung,
   eintreffenBody,
@@ -38,21 +39,54 @@ const kontext = (over: Partial<EintreffenKontext> = {}): EintreffenKontext => ({
   ...over,
 });
 
-describe('Vorbelegung „Als“ (LLH-2296)', () => {
-  it('Einheiten bei Rufnamen oder passendem Typ, sonst Material', () => {
+describe('Vorbelegung „Als“ (LLH-2296, LLH-2707)', () => {
+  it('Einheiten bei Rufnamen, passendem Typ oder verknüpften Einheiten', () => {
     expect(alsVorbelegung(nf({ zusage_rufnamen: ['83-1'] }), kontext({ typen: [] }))).toBe(
       'einheiten',
     );
     expect(alsVorbelegung(nf(), kontext())).toBe('einheiten');
-    expect(alsVorbelegung(nf({ art: 'Sandsack' }), kontext())).toBe('material');
+    expect(alsVorbelegung(nf({ art: 'Bootstrupp', einheit_ids: [1] }), kontext())).toBe(
+      'einheiten',
+    );
   });
 
-  it('was gesperrt ist, fällt aus; zuletzt bleibt „Nur melden“', () => {
-    expect(alsVorbelegung(nf(), kontext({ einheitenFrei: false }))).toBe('material');
+  it('Material nur, wenn schon Material verknüpft ist', () => {
+    expect(alsVorbelegung(nf({ material_ids: [9] }), kontext())).toBe('material');
+    expect(alsVorbelegung(nf({ art: 'Tauchpumpe', material_ids: [9] }), kontext())).toBe(
+      'material',
+    );
+  });
+
+  it('unbekannte Art: nichts vorgewählt, auch wenn nur ein Weg frei ist (LLH-2707)', () => {
+    expect(alsVorbelegung(nf({ art: 'Bootstrupp' }), kontext())).toBeNull();
+    expect(alsVorbelegung(nf({ art: 'Sandsack' }), kontext())).toBeNull();
+    expect(alsVorbelegung(nf({ art: 'Bootstrupp' }), kontext({ einheitenFrei: false }))).toBeNull();
+    expect(alsVorbelegung(nf({ art: 'Bootstrupp' }), kontext({ materialFrei: false }))).toBeNull();
+  });
+
+  it('bekannte Einheit ohne freien Weg dorthin fällt nicht auf Material', () => {
+    expect(alsVorbelegung(nf(), kontext({ einheitenFrei: false }))).toBeNull();
+    expect(
+      alsVorbelegung(nf({ anzahl: 1, einheit_ids: [1] }), kontext({ materialFrei: true })),
+    ).toBe('melden');
+  });
+
+  it('nur „Nur melden“ frei: das bleibt vorgewählt', () => {
     expect(alsVorbelegung(nf(), kontext({ einheitenFrei: false, materialFrei: false }))).toBe(
       'melden',
     );
-    expect(alsVorbelegung(nf({ material_ids: [9] }), kontext())).toBe('material');
+    expect(
+      alsVorbelegung(
+        nf({ art: 'Bootstrupp' }),
+        kontext({ einheitenFrei: false, materialFrei: false }),
+      ),
+    ).toBe('melden');
+  });
+
+  it('ohne Wahl nennt die Taste den Grund', () => {
+    expect(alsFehlt(null)).toBe('Als noch nicht gewählt');
+    expect(alsFehlt('melden')).toBeNull();
+    expect(eintreffenVorbelegung(nf({ art: 'Bootstrupp' }), kontext()).als).toBeNull();
   });
 
   it('Einheit und Material schließen sich aus, die Anzahl begrenzt', () => {
@@ -129,5 +163,9 @@ describe('Body von POST …/arrival', () => {
 
   it('Nur melden sendet nur die Wahl', () => {
     expect(eintreffenBody(werte({ als: 'melden' }), [])).toEqual({ als: 'melden' });
+  });
+
+  it('ohne Wahl geht nichts hinaus (LLH-2707)', () => {
+    expect(() => eintreffenBody(werte({ als: null }), [])).toThrow('Als noch nicht gewählt');
   });
 });

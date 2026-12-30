@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntApp } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -19,6 +19,7 @@ import AlarmZone from './AlarmZone';
 import { spieleAlarmTon } from './alarmTon';
 import { istAusgeblendet } from './benachrichtigungGedaechtnis';
 import { BENACHRICHTIGUNG_ARTEN } from './benachrichtigungKatalog';
+import { INHALT_FRIST_MS } from './meldungInhalt';
 import { offeneDesktopAlarme, schliesseAlleDesktopAlarme } from './desktopAlarm';
 import { setzeEingangTonZurueck } from './useEingangshinweis';
 import { schliessePushMeldungen } from './webPush';
@@ -80,6 +81,7 @@ function ereignisVon(b: BenachrichtigungAnzeige, quittiert = false): Benachricht
     bezug_typ: b.bezug_typ,
     bezug_id: b.bezug_id,
     quittiert,
+    gerufen_at: b.gerufen_at,
   };
 }
 
@@ -229,7 +231,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
     expect(within(band()).getByText('Auftrag #12')).toBeInTheDocument();
     // Ein Eingang nimmt keinen Toastplatz (LLH-1143 D7).
     expect(toastZahl()).toBe(0);
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
     expect(Ctor).not.toHaveBeenCalled();
   });
 
@@ -246,7 +248,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
       body: 'Auftrag #12',
       tag: '1-eingang',
     });
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('Alarm, Tab sichtbar: Eintrag in der Alarmzone und Alarmton', async () => {
@@ -258,7 +260,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
 
     await screen.findByText('Auftrag überfällig');
     expect(within(notice('Auftrag überfällig')).getByText('ALARM')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
     expect(Ctor).not.toHaveBeenCalled();
   });
 
@@ -298,7 +300,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
       body: 'Auftrag #7',
       tag: '1-b-41',
     });
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
   });
 
   it('„Öffnen“ springt zum Bezug und quittiert', async () => {
@@ -363,7 +365,7 @@ describe('Benachrichtigungszentrale: Text, Ton und Toast (tasks.md 2.1)', () => 
     live(benachrichtigung(43, 'auftrag_ueberfaellig', 'auftrag', 7));
 
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
   });
 });
 
@@ -394,7 +396,7 @@ describe('Desktop-App: native Meldung (tasks.md 5.2)', () => {
       expect(invoke).toHaveBeenCalledExactlyOnceWith('benachrichtigung_zeigen', NATIVE_MELDUNG),
     );
     expect(Ctor).not.toHaveBeenCalled();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
 
     // Der Klick auf die Meldung holt das Fenster nach vorn (Hülle); die Seite wird sichtbar.
     setzeHidden(false);
@@ -419,7 +421,7 @@ describe('Desktop-App: native Meldung (tasks.md 5.2)', () => {
     live(ueberfaellig);
 
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
     expect(invoke).not.toHaveBeenCalled();
     expect(Ctor).not.toHaveBeenCalled();
   });
@@ -570,6 +572,173 @@ describe('Quittieren über alle Verbindungen (tasks.md 2.2)', () => {
   });
 });
 
+describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
+  const alarm = benachrichtigung(80, 'auftrag_ueberfaellig', 'auftrag', 9);
+  const gelesen = { ...alarm, quittiert_at: '2026-10-14 12:06:00' };
+
+  /** Zeigt den Alarm und quittiert ihn; der Server meldet die Quittung zurück. */
+  async function quittiereAlarm() {
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    await userEvent.click(
+      within(notice('Auftrag überfällig')).getByRole('button', { name: 'Gelesen' }),
+    );
+    live(alarm, true);
+    await waitFor(() => expect(toastZahl()).toBe(0));
+    ton.mockClear();
+  }
+
+  it('live: er steht wieder in der Zone, mit Alarmton', async () => {
+    serverMit([alarm]);
+    renderZentrale();
+    await quittiereAlarm();
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
+  });
+
+  it('nachgereicht: er steht wieder in der Zone, einmal der dezente Ton', async () => {
+    const offen: BenachrichtigungAnzeige[] = [];
+    serverMit([alarm], offen);
+    renderZentrale();
+    await quittiereAlarm();
+    offen.push(alarm);
+    act(() => meldeNachreichen());
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
+  });
+
+  it('ein nachgespieltes altes Ereignis bringt ihn nicht zurück, auch kein zweites', async () => {
+    const liste = [alarm];
+    const { abgerufen } = serverMit(liste);
+    renderZentrale();
+    await quittiereAlarm();
+    liste[0] = gelesen;
+    for (const abrufe of [2, 3]) {
+      live(alarm);
+      await waitFor(() => expect(abgerufen).toHaveLength(abrufe));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    }
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('live: ist er inzwischen erledigt, bleibt er weg', async () => {
+    const liste = [alarm];
+    const { abgerufen } = serverMit(liste);
+    renderZentrale();
+    await quittiereAlarm();
+    liste[0] = { ...alarm, erledigt_at: '2026-10-14 12:30:00' };
+    for (const abrufe of [2, 3]) {
+      live(alarm);
+      await waitFor(() => expect(abgerufen).toHaveLength(abrufe));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    }
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('nachgereicht: ist er erledigt, bleibt er weg', async () => {
+    const offen: BenachrichtigungAnzeige[] = [];
+    const s = serverMit([alarm], offen);
+    renderZentrale();
+    await quittiereAlarm();
+    offen.push({ ...alarm, erledigt_at: '2026-10-14 12:30:00' });
+    act(() => meldeNachreichen());
+    await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+    await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+    expect(toastZahl()).toBe(0);
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('der erste Ruf eines schon erledigten Alarms steht wie bisher', async () => {
+    serverMit([], [{ ...alarm, erledigt_at: '2026-10-14 12:30:00' }]);
+    renderZentrale();
+    await waitFor(() => expect(toastZahl()).toBe(1));
+  });
+
+  describe('mit ✕ ausgeblendet: das galt nur dem früheren Ruf', () => {
+    const zweiter = { ...alarm, gerufen_at: '2026-10-14 12:20:00' };
+    const dritter = { ...alarm, gerufen_at: '2026-10-14 12:40:00' };
+
+    async function blendeAlarmAus() {
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      await userEvent.click(
+        within(notice('Auftrag überfällig')).getByRole('button', {
+          name: 'Ausblenden, ohne zu quittieren',
+        }),
+      );
+      await waitFor(() => expect(toastZahl()).toBe(0));
+      ton.mockClear();
+    }
+
+    it('live: er steht wieder in der Zone, mit Alarmton; dasselbe Ereignis noch einmal nicht', async () => {
+      const liste: BenachrichtigungAnzeige[] = [alarm];
+      serverMit(liste);
+      renderZentrale();
+      live(alarm);
+      await blendeAlarmAus();
+      liste[0] = zweiter;
+      live(zweiter);
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      expect(ton).toHaveBeenCalledExactlyOnceWith('alarm', expect.any(String));
+
+      await blendeAlarmAus();
+      for (const altes of [alarm, zweiter]) {
+        live(altes);
+        await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+        expect(toastZahl()).toBe(0);
+      }
+      expect(ton).not.toHaveBeenCalled();
+    });
+
+    it('nachgereicht: er steht wieder in der Zone; ohne neuen Ruf nicht', async () => {
+      const offen: BenachrichtigungAnzeige[] = [zweiter];
+      const s = serverMit([], offen);
+      renderZentrale();
+      await blendeAlarmAus();
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+
+      offen[0] = dritter;
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
+    });
+
+    it('steht er beim Wiederruf noch da, gilt das Ausblenden beiden Rufen', async () => {
+      const offen: BenachrichtigungAnzeige[] = [];
+      const s = serverMit([alarm], offen);
+      renderZentrale();
+      live(alarm);
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      live(zweiter);
+      await blendeAlarmAus();
+      offen.push(zweiter);
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    });
+
+    it('ist er inzwischen erledigt, bleibt er weg', async () => {
+      const liste: BenachrichtigungAnzeige[] = [alarm];
+      const { abgerufen } = serverMit(liste);
+      renderZentrale();
+      live(alarm);
+      await blendeAlarmAus();
+      liste[0] = { ...zweiter, erledigt_at: '2026-10-14 12:30:00' };
+      live(zweiter);
+      await waitFor(() => expect(abgerufen).toHaveLength(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+      expect(istAusgeblendet(80)).toBe(true);
+    });
+  });
+});
+
 describe('Nachreichen (tasks.md 2.3)', () => {
   it('Server-Neustart: nach `lagged` erscheint „Auftrag überfällig“ mit Uhrzeit und einmal dem dezenten Ton', async () => {
     const ueberfaellig = benachrichtigung(41, 'auftrag_ueberfaellig', 'auftrag', 7);
@@ -591,7 +760,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     ).toBeInTheDocument();
     // Der Eingang steht im Band, nicht im Budget; für beide zusammen EIN Ton.
     await waitFor(() => expect(band()).toHaveTextContent('Auftrag #8 · 141407'));
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('eine nachgereichte Sofortmeldung nennt Absender und Wortlaut mit ihrer Uhrzeit (LLH-1052)', async () => {
@@ -607,7 +776,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(
       within(notice('Sofortmeldung · RTW 2')).getByText('Patient übergeben · 141405'),
     ).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('beim Öffnen eines Einsatzes: die offenen erscheinen, nur die dieses Einsatzes', async () => {
@@ -619,7 +788,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(await screen.findByText('Neuer Befehl')).toBeInTheDocument();
     expect(screen.getAllByText('Neuer Befehl')).toHaveLength(1);
     expect(within(band()).getByText('141405')).toBeInTheDocument();
-    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
   });
 
   it('ein beim Öffnen nachgespielter Alarm tönt dezent, also ohne Alarmton und Haptik (t39ltxxi)', async () => {
@@ -630,7 +799,7 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     expect(await screen.findByText('Auftrag überfällig')).toBeInTheDocument();
     await waitFor(() => expect(ton).toHaveBeenCalled());
     // Haptik `warning` gibt allein `spieleAlarmTon('alarm')` (alarmTon.test.ts).
-    expect(ton).not.toHaveBeenCalledWith('alarm');
+    expect(ton.mock.calls.map(([stufe]) => stufe)).not.toContain('alarm');
   });
 
   it('was der Tab schon zeigt, kommt nicht ein zweites Mal und klingt nicht', async () => {
@@ -645,6 +814,70 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
     expect(screen.getAllByText('Neuer Auftrag')).toHaveLength(1);
     expect(ton).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Der Inhalt nach der Frist (LLH-2686): Der Eintrag steht zuerst mit dem Text des Servers; bringt
+ * der Abruf, der noch läuft, den Inhalt später, zeichnen Zone und Band nach, ohne zweiten Abruf
+ * und ohne zweiten Ton.
+ */
+describe('Inhalt nach der Frist (LLH-2686)', () => {
+  function langsameMeldung(id: number, m: { absender: string; inhalt: string }) {
+    const abrufe = { anzahl: 0 };
+    server.use(
+      http.get('/api/incidents/:einsatzId/reports/:id', async () => {
+        abrufe.anzahl += 1;
+        await delay(INHALT_FRIST_MS + 400);
+        return HttpResponse.json({ id, ...m });
+      }),
+    );
+    return abrufe;
+  }
+
+  it('Alarm: die Zone nennt erst die Nummer, dann Absender und Wortlaut', async () => {
+    const sofort = benachrichtigung(48, 'sofortmeldung', 'meldung', 22, {
+      titel: 'Sofortmeldung eingegangen',
+      detail: 'Meldung #22',
+      pfad: '/einsaetze/1/meldungen?meldung=22',
+    });
+    serverMit([sofort]);
+    const abrufe = langsameMeldung(22, { absender: 'RTW 2', inhalt: 'Patient übergeben' });
+    renderZentrale();
+    live(sofort);
+
+    expect(
+      await screen.findByText('Sofortmeldung eingegangen', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      within(notice('Sofortmeldung eingegangen')).getByText('Meldung #22'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Sofortmeldung · RTW 2', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      within(notice('Sofortmeldung · RTW 2')).getByText('Patient übergeben'),
+    ).toBeInTheDocument();
+    expect(abrufe.anzahl).toBe(1);
+    expect(ton).toHaveBeenCalledOnce();
+  });
+
+  it('Eingang: das Band nennt erst die Nummer, dann Absender und Wortlaut', async () => {
+    const eingang = benachrichtigung(49, 'meldung', 'meldung', 23, {
+      titel: 'Neue Meldung',
+      detail: 'Meldung #23',
+      pfad: '/einsaetze/1/meldungen?meldung=23',
+    });
+    serverMit([eingang]);
+    const abrufe = langsameMeldung(23, { absender: 'Florian 1', inhalt: 'Lage unverändert' });
+    renderZentrale();
+    live(eingang);
+
+    await waitFor(() => expect(band()).toHaveTextContent('Meldung #23'), { timeout: 3000 });
+    await waitFor(() => expect(band()).toHaveTextContent('Lage unverändert'), { timeout: 3000 });
+    expect(band()).toHaveTextContent('Neue Meldung · Florian 1');
+    expect(abrufe.anzahl).toBe(1);
+    expect(ton).toHaveBeenCalledOnce();
   });
 });
 

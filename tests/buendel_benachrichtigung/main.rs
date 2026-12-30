@@ -6,6 +6,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+#[path = "../android_push.rs"]
+mod android_push;
 #[path = "../benachrichtigung.rs"]
 mod benachrichtigung;
 #[path = "../benachrichtigung_alarme.rs"]
@@ -44,5 +46,9 @@ mod benachrichtigung_vorgabe;
 mod ios_push;
 #[path = "../praesenz_live.rs"]
 mod praesenz_live;
+#[path = "../uebernahme.rs"]
+mod uebernahme;
+#[path = "../uebernahme_ablauf.rs"]
+mod uebernahme_ablauf;
 #[path = "../web_push.rs"]
 mod web_push;

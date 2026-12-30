@@ -9,7 +9,8 @@ gilt_fuer:
   - ios/HelferKern/**
   - android/helfer/**
   - android/helferkern/**
-  - src/helfer/**
+  - crates/lifeline-fuehrung/src/helfer/**
+  - crates/lifeline-fachmodule/src/helfer/**
   - push-relais/src/**
 herleitung:
   - docs/superpowers/specs/2026-11-25-c19brpvf-helfer-pager-design.md

@@ -11,7 +11,13 @@ import {
   type ReactNode,
 } from 'react';
 import { Augenbraue, useRollen } from './instrument';
-import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from './SeitenZustand';
+import { rahmenUntenPx } from './rahmenUnten';
+import {
+  SeitenFehler,
+  SeitenSkeleton,
+  SeitenStandVeraltet,
+  type SeitenStandVeraltetProps,
+} from './SeitenZustand';
 import { useViewport } from './useViewport';
 import { useDruckModus } from './druck/useDruckModus';
 import { FENSTER_EINTRAG, FENSTER_ENDE, useFensterAusschnitt } from './fensterAusschnitt';
@@ -46,8 +52,16 @@ export interface ListeDetailGruppen<T> {
 }
 
 export interface ListeDetailFehler {
+  /**
+   * Kein tragender Stand (`isNichtGeladen`): Der Fehler tritt an die Stelle der Liste. Sonst steht
+   * der alte Stand da, auch ein leerer („keine“), und der Hinweis darüber sagt, dass er alt ist
+   * (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“).
+   */
+  nichtGeladen: boolean;
   text: string;
   ursache?: unknown;
+  /** Schlüssel der Abfragen hinter der Liste (`SeitenStandVeraltet`). */
+  deckt: SeitenStandVeraltetProps['deckt'];
   onWiederholen: () => void;
 }
 
@@ -91,7 +105,7 @@ export interface ListeDetailProps<T> {
   gruppen?: ListeDetailGruppen<T>;
   /** Erste Lieferung läuft: Skelett, keine Aussage über die Menge. */
   ladend?: boolean;
-  /** Gescheiterter Abruf: ohne Bestand Fehlerzustand, mit Bestand Hinweis auf alten Stand. */
+  /** Gescheiterter Abruf: ohne Stand Fehlerzustand, mit Stand Hinweis auf alten Stand. */
   fehler?: ListeDetailFehler | null;
   /** Leerzustand des Aufrufers (`SeitenLeer`, mit Schreibrecht samt Erfassen-Aktion). */
   leer?: ReactNode;
@@ -295,7 +309,7 @@ export default function ListeDetail<T>({
     const eintrag = liste.current?.querySelector(`[data-liste-detail-eintrag="${id}"]`);
     const flaeche = eintrag?.querySelector('[data-lfh="liste-detail-detail"]');
     if (!eintrag || !flaeche) return;
-    if (flaeche.getBoundingClientRect().bottom <= window.innerHeight) return;
+    if (flaeche.getBoundingClientRect().bottom <= window.innerHeight - rahmenUntenPx()) return;
     // Sofort, nicht geglättet, wie der Deeplink-Sprung oben: keine Bewegung, die bei
     // „reduzierter Bewegung“ abzuschalten wäre, und keine Medienabfrage außerhalb von `useViewport`.
     eintrag.scrollIntoView?.({ block: 'start' });
@@ -495,7 +509,7 @@ export default function ListeDetail<T>({
   let listenSpalte: ReactNode;
   if (ladend && eintraege.length === 0) {
     listenSpalte = <SeitenSkeleton />;
-  } else if (fehler != null && eintraege.length === 0) {
+  } else if (fehler?.nichtGeladen) {
     listenSpalte = (
       <SeitenFehler
         text={fehler.text}
@@ -508,7 +522,7 @@ export default function ListeDetail<T>({
       <>
         {fehler != null && (
           <div style={{ marginBottom: token.marginSM }}>
-            <SeitenStandVeraltet onWiederholen={fehler.onWiederholen} />
+            <SeitenStandVeraltet deckt={fehler.deckt} onWiederholen={fehler.onWiederholen} />
           </div>
         )}
         {banner != null && (

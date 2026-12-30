@@ -10,6 +10,8 @@ kommen aus `lage/alarmZeile.ts`.
   Verschieben des Inhalts darunter (Alarmbudget, „Live-Updates springen nicht“).
 - **Ruhe nur bei vollständigen Quellen:** „Kein akuter Handlungsbedarf“ nur bei `stand: 'vollstaendig'`;
   beim Laden „—“, mit gescheiterter Quelle „Stand unvollständig“ samt Grund.
+- **Der erste Eintrag steht immer da:** Passt er nicht neben den ganzen Hinweis, steht dieser kurz,
+  und ein Druck darauf zeigt Grund und Liste.
 - **Rolle und Wort:** Alarm- und Achtungsfläche aus `statusFlaeche`; das Wort im Eintrag ist
   der zweite Kanal zur Farbe. `role="status"` (höflich), denn `alert` gehört der Alarmzone.
 - **`gross`** für den Lagemonitor: 28 px, ohne Bedienung und ohne Links.

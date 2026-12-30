@@ -117,7 +117,7 @@ pub async fn zuordnen(
         if let Some(alt) = alt {
             sse_uhs(&state, einsatz_id, alt);
         }
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(Json(
         kraefte::laden(&state.pool, einsatz_id, ep_id, true).await?,
@@ -197,7 +197,7 @@ pub async fn adhoc(
     })?;
     state.live.publiziere(einsatz_id, etb_id);
     sse_uhs(&state, einsatz_id, uhs_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok((
         StatusCode::CREATED,
         Json(kraefte::laden(&state.pool, einsatz_id, ep_id, true).await?),
@@ -229,7 +229,7 @@ pub async fn loesen(
     })?;
     state.live.publiziere(einsatz_id, etb_id);
     sse_uhs(&state, einsatz_id, uhs_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
 }
 

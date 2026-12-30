@@ -40,11 +40,13 @@ import StatusWahl from '../../components/StatusWahl';
 import { grenzeText, istZuLang, zeichenGrenze } from '../../components/zeichenGrenze';
 import EinheitZeichen from '../../kraefte/EinheitZeichen';
 import NichtUebernommenMarke from '../../kraefte/NichtUebernommenMarke';
+import GespieltMarke from '../../einsatz/GespieltMarke';
 import { handStatusOptionen, KEIN_HANDSTATUS } from '../../kraefte/fmsTableauKern';
 import { einheitStaerkeUrteilVon } from '../../kraefte/kraeftebaumKern';
 import { einheitStatusAnzeige } from '../../kraefte/meldebildRaster';
 import { einheitStaerkeUrteil, kategorieDarstellung } from '../../theme/statusFarben';
 import { collectNachfahren } from './einheitAnsichtKern';
+import { hatNamen, mitNamen } from '../../kraefte/besatzungNamen';
 import AbschnittWahl from '../einsatzabschnitte/AbschnittWahl';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { einsatzabschnittePfad, type EinheitFeld } from '../../routing/deeplinks';
@@ -417,7 +419,8 @@ export default function EinheitKopf({
                 wert={e.fuehrer_id ?? null}
                 anzeige={e.fuehrer_name}
                 leer={(w) => w == null}
-                darfSchreiben={canEdit}
+                // Wählen braucht die Namen, also die Freigabe Personal (LLH-2694); lesen nicht.
+                darfSchreiben={canEdit && hatNamen(e.personal_mitglieder)}
                 onSpeichern={(w, { beimOeffnen }) =>
                   onPatch('Einheitsführer', { fuehrer_id: w }, { fuehrer_id: beimOeffnen })
                 }
@@ -428,7 +431,10 @@ export default function EinheitKopf({
                     allowClear
                     placeholder="Person der Einheit"
                     notFoundContent="Keine Personen in der Einheit"
-                    options={e.personal_mitglieder.map((m) => ({ value: m.ep_id, label: m.name }))}
+                    options={mitNamen(e.personal_mitglieder).map((m) => ({
+                      value: m.ep_id,
+                      label: m.name,
+                    }))}
                     value={value ?? undefined}
                     onChange={(w) => onChange(w ?? null)}
                   />
@@ -650,6 +656,7 @@ export function StatusZeile({
       <Stapel als="span" richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {status}
         {seit}
+        <GespieltMarke rolle={e.status_played_by} />
       </Stapel>
       {s.verteilung && (
         <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{s.verteilung}</span>

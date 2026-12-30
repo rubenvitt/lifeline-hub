@@ -25,7 +25,7 @@ import {
 import { PUNKT_ZOOM } from '../pages/lagekarte/startAnsicht';
 import { rollenFarbe } from '../theme/statusFarben';
 import { GROSS_BEZUG } from '../components/grossbild/grossMass';
-import { baueMonitorFlaechen, belegungText, istUeberbelegt } from './lagemonitorFlaechen';
+import { baueMonitorFlaechen, belegungZeile, istUeberbelegt } from './lagemonitorFlaechen';
 import { placeMarken, type Box, type MarkenEingabe } from './lagemonitorMarken';
 import { kartenbildResolver } from '../pages/lagekarte/kartenbildResolver';
 import { kartenPixelRatio } from '../pages/lagekarte/markerIcons';
@@ -393,7 +393,7 @@ export default function LagemonitorKarte({
   }, [zeichenDaten, flaechen, config, dunkel, hatAusschnitt]);
 
   // Marker: Einsatzort, je Abschnittsfläche ihre Bezeichnung, je Gefahrenzone Name und Stufe
-  // (LLH-1746) und je UHS ein Schild mit Belegten und Plätzen, überbelegt in der Alarmrolle. Danach
+  // (LLH-1746) und je UHS ein Schild mit Belegung und Wartenden, überbelegt in der Alarmrolle. Danach
   // weichen die Marken einander und dem Einsatzort aus (LLH-1933), neu nach jedem Aufbau der Karte.
   useEffect(() => {
     const map = karte.current;
@@ -477,7 +477,7 @@ export default function LagemonitorKarte({
     for (const u of verortet) {
       const ueberbelegt = istUeberbelegt(u);
       const el = document.createElement('div');
-      el.textContent = `${u.bezeichnung} · ${belegungText(u)}`;
+      el.textContent = `${u.bezeichnung} · ${belegungZeile(u)}`;
       el.setAttribute('data-lfh', 'monitor-uhs-marke');
       el.setAttribute('data-ueberbelegt', ueberbelegt ? 'ja' : 'nein');
       Object.assign(el.style, {

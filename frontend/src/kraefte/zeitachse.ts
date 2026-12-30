@@ -104,7 +104,7 @@ export function abschliessendeEntlassungId(
 /**
  * Einstufung der laufenden Periode gegen die wirksamen Grenzwerte des Einsatzes (LLH-730, Spec
  * `kraefte-zeitachse`, „Einstufung gegen die Grenzwerte des Einsatzes“). Dieselben Werte und
- * dieselbe Trennregel wie der Plan-Befund `dienst` (`src/abloesung/schichtplan/pruefung.rs`,
+ * dieselbe Trennregel wie der Plan-Befund `dienst` (`crates/lifeline-fuehrung/src/abloesung/schichtplan/pruefung.rs`,
  * `dienststrecken`): eine Lücke trennt zwei Strecken nur, wenn sie größer als null und mindestens
  * die Mindestruhe ist. Wer eine Seite ändert, ändert die andere mit.
  *
@@ -195,6 +195,20 @@ export function buildEinstufungen(
     if (e.aufgeloest_at) continue;
     const s = stufeEin(je.get(e.id), grenzwerte, jetztMs);
     if (s) m.set(e.id, s);
+  }
+  return m;
+}
+
+/** „Im Einsatz“ je Einheit fürs Meldeblatt. Ohne laufende Periode fehlt die Einheit. */
+export function buildImEinsatz(
+  perioden: readonly EinheitPerioden[],
+  einstufungen: ReadonlyMap<number, Einstufung> | null,
+  jetztMs: number,
+): Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }> {
+  const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
+  for (const e of perioden) {
+    const dauer = kraftDauern(e.perioden, jetztMs).laufend;
+    if (dauer) m.set(e.einheit_id, { dauer, einstufung: einstufungen?.get(e.einheit_id) ?? null });
   }
   return m;
 }

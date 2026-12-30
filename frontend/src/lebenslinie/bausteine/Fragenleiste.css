@@ -1,0 +1,156 @@
+/* Fragenleiste (Regeln 6, 7, 9 und 26): bricht um, rollt nie. Mit der Maus stoßen die Fragen
+   aneinander, sonst halten sie den Abstand der Hand. Grundform ist die kurze am Handy, die mit allen
+   Fragen steht am Ende. */
+.ll-fragen {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.ll-fragen-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ll-a);
+}
+
+/* Suche und „Alle Fragen“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
+   bleibt die Taste unter dem Daumen. */
+.ll-fragen-gruppe {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  order: 1;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))),
+.ll-fragen-platz[data-weitere] {
+  display: none;
+}
+
+.ll[data-hand='maus'] .ll-fragen-gruppe {
+  gap: calc(var(--ll-b) * 0.25) 0;
+}
+
+.ll-fragen-platz {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6em;
+  max-width: 100%;
+}
+
+.ll[data-hand='maus'] .ll-fragen-platz + .ll-fragen-platz:not([data-gesperrt]) {
+  margin-inline-start: -1px;
+}
+
+.ll-fragen-frage {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: var(--ll-ziel);
+  max-width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.2em calc(var(--ll-b) * 0.7);
+  border: 1px solid var(--ll-rand);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-fragen-platz[data-gesperrt] {
+  margin-inline: 0.6em;
+  color: var(--ll-neben);
+}
+
+.ll-fragen-frage[aria-disabled='true'] {
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  cursor: not-allowed;
+}
+
+/* Lädt: schon mit Rand und in der späteren Größe, damit die Reihe nicht umbricht. */
+.ll-fragen-platz:not([data-gesperrt]) > .ll-fragen-frage[aria-disabled='true'] {
+  padding-inline: calc(var(--ll-b) * 0.7);
+  border-color: var(--ll-fuge);
+  color: var(--ll-neben);
+}
+
+/* So breit wie eine Ziffer: Sonst brach die Reihe im Gerippe anders um als danach. */
+.ll-fragen-ladend {
+  display: inline-block;
+  width: 1ch;
+}
+
+.ll-fragen-suche {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  order: -1;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+/* Das Etikett steht immer neben dem Feld: Dort kostet es keine Höhe. */
+.ll-fragen-suche > .ll-feld {
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.6em;
+}
+
+/* „kein Treffer“ passt hinein, und so hoch wie das Feld steht es auf dessen Mitte. */
+.ll-fragen-ergebnis {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 6.2em;
+  min-height: var(--ll-ziel);
+}
+
+/* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Alle Fragen“ steht. */
+.ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
+.ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
+  display: none;
+}
+
+/* Alle Fragen auf einmal, wo Platz ist. Das quere Handy ist breit, aber zwei Reihen Fragen nähmen der
+   Liste dort ihre Höhe. */
+@media (min-height: 500.02px) {
+  @container (min-width: 560px) {
+    .ll-fragen-gruppe,
+    .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))) {
+      display: flex;
+      flex: initial;
+      order: initial;
+    }
+
+    .ll-fragen-platz[data-weitere] {
+      display: inline-flex;
+    }
+
+    .ll-fragen-alle {
+      display: none;
+    }
+
+    .ll-fragen-suche {
+      flex: 1 1 13em;
+      order: initial;
+      max-width: 40em;
+    }
+
+    .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis {
+      display: flex;
+    }
+  }
+}

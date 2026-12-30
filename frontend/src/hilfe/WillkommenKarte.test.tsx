@@ -61,6 +61,16 @@ describe('WillkommenKarte', () => {
     expect(screen.getByText('?')).toBeInTheDocument();
   });
 
+  it('stimmt für beide Einsatzrahmen: kein Ort der Module, kein Fragezeichen als Knopf', async () => {
+    stand({});
+    zeige();
+    const karte = (await screen.findByText(TITEL)).closest('[data-lfh="willkommen-karte"]')!;
+    // Im neuen Rahmen stehen die Module oben, und die Hilfe ist ein Punkt im Benutzermenü. „Hilfe
+    // zu dieser Seite“ heißt sie in beiden.
+    expect(karte).not.toHaveTextContent(/links|Fragezeichen/);
+    expect(karte).toHaveTextContent('„Hilfe zu dieser Seite“');
+  });
+
   it('bleibt weg, wenn sie schon geschlossen wurde', async () => {
     let geladen = false;
     server.use(

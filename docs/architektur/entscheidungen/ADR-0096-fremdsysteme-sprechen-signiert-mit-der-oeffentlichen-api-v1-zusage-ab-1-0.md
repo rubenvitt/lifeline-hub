@@ -1,15 +1,16 @@
 ---
 id: ADR-0096
 titel: Fremdsysteme sprechen signiert mit der öffentlichen API unter /api/v1, deren Zusage ab 1.0.0 gilt
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0193
 datum: 2026-11-23
 gilt_fuer:
   - src/app.rs
   - src/api_doc.rs
-  - src/public_api/**
+  - crates/lifeline-fachmodule/src/public_api/**
   - src/routes/anbindungen.rs
   - crates/lifeline-machine-client/**
-  - src/instanz/signatur.rs
+  - crates/lifeline-fuehrung/src/instanz/signatur.rs
 ersetzt: ADR-0022
 herleitung:
   - docs/superpowers/specs/2026-11-22-demuxo3r-api-routen-englisch-design.md
@@ -55,11 +56,11 @@ herleitung:
 ## Prüfung
 
 ```sh
-verbiete '[Bb]earer' 'src/public_api/**'
-verlange 'impl FromRequest<AppState> for MachineClient' 'src/public_api/**'
-verlange 'lifeline-machine\+jwt' 'src/public_api/**'
+verbiete '[Bb]earer' 'crates/lifeline-fachmodule/src/public_api/**'
+verlange 'impl FromRequest<AppState> for MachineClient' 'crates/lifeline-fachmodule/src/public_api/**'
+verlange 'lifeline-machine\+jwt' 'crates/lifeline-fachmodule/src/public_api/**'
 verbiete 'utoipa::path|paths\(' src/api_doc.rs
-verlange 'ab Version 1\.0\.0' src/public_api/description.md
+verlange 'ab Version 1\.0\.0' crates/lifeline-fachmodule/src/public_api/description.md
 ```
 
 ## Kontext

@@ -75,9 +75,12 @@ pub struct AnbindungAnzeige {
     pub webhook: Option<WebhookAnzeige>,
 }
 
+/// Fingerabdruck des Ed25519-Teils, auch bei einem hybriden Schlüssel (LLH-2654); den zeigt
+/// auch der Referenz-Client.
 fn fingerabdruck_von(schluessel: Option<&str>) -> Option<String> {
     schluessel
-        .and_then(parse_b64)
+        .and_then(crate::public_api::zugang::schluessel_teile)
+        .and_then(|(ed, _)| parse_b64(ed))
         .map(|bytes| fingerabdruck(&bytes))
 }
 

@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { App, Form, Input, Modal, Switch, Typography, theme } from 'antd';
 import { useState } from 'react';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
@@ -141,7 +142,7 @@ export default function EinsatzDefaults() {
     return <SeitenSkeleton />;
   }
 
-  if (einstellungenQuery.isError || !einstellungenQuery.data) {
+  if (isNichtGeladen(einstellungenQuery) || !einstellungenQuery.data) {
     return (
       <SeitenFehler
         text="Einstellungen nicht ladbar oder kein Zugriff"
@@ -332,6 +333,13 @@ export default function EinsatzDefaults() {
                 placeholder="Keine Vorgabe"
                 options={VORSICHTUNG_OPTIONEN}
               />
+            </Feld>
+          </Formularpaneel>
+
+          {/* Trainingsmodus (LLH-2715): aus sperrt die Steuerung jeder Übung außer Beenden. */}
+          <Formularpaneel titel="Übungen">
+            <Feld label="Trainingsmodus" name="trainingsmodus" valuePropName="checked">
+              <Switch disabled={!darf} />
             </Feld>
           </Formularpaneel>
 

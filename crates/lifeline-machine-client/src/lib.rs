@@ -1,23 +1,30 @@
-//! Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0096,
+//! Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
 //! Doku `docs/api/maschinenzugang.md`).
 //!
 //! Ablauf:
 //! 1. Ein Admin legt unter „Anbindungen“ einen Zugang an und gibt den Einmal-Code weiter.
-//! 2. [`prepare_redeem`] erzeugt aus dem Code und einem neuen Schlüssel die Anfrage an
-//!    `POST /api/v1/access/redeem`. Der Code selbst geht nie über die Leitung.
+//! 2. [`prepare_redeem`] erzeugt aus dem Code und einem neuen [`MachineKey`] (Ed25519 und
+//!    ML-DSA-65, LLH-2654) die Anfrage an `POST /api/v1/access/redeem`. Der Code selbst geht nie
+//!    über die Leitung.
 //! 3. [`finish_redeem`] prüft die Antwort und liefert die [`Credentials`] (Schlüsseldatei).
 //! 4. Jede Anfrage trägt `Authorization: Machine <jws>` aus [`Credentials::sign_request`].
 //! 5. Eine Webhook-Zustellung prüft [`Credentials::verify_webhook`] (LLH-1656).
 //!
-//! Absichtlich unabhängig vom Server implementiert: Die Testvektoren
-//! (`docs/api/machine-auth-testvektoren.json`) beweisen, dass eine zweite Implementierung nach
-//! der Doku auf dasselbe JWS kommt.
+//! Signiert wird hybrid (`alg` `EdDSA+ML-DSA-65`, ADR-0193): Ed25519 und ML-DSA-65 über
+//! `"lifeline-hub/hybrid/v1\n" ‖ typ ‖ "\n" ‖ Kopf.Claims`, das dritte Segment ist
+//! Ed25519-Signatur (64 Byte) ‖ ML-DSA-65-Signatur (3309 Byte). Eine Schlüsseldatei von vor
+//! LLH-2654 (ohne ML-DSA-Teil) signiert weiter `EdDSA`, bis 1.0.0.
+//!
+//! Absichtlich unabhängig vom Server implementiert (ML-DSA über RustCrypto, der Server nimmt
+//! aws-lc-rs): Die Testvektoren (`docs/api/machine-auth-testvektoren.json`) beweisen, dass eine
+//! zweite Implementierung nach der Doku auf dasselbe JWS kommt.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
-use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
 use hmac::{Hmac, KeyInit, Mac};
+use ml_dsa::{EncodedVerifyingKey, MlDsa65, Seed};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -33,6 +40,18 @@ pub const RESPONSE_HEADER: &str = "Lifeline-Signature";
 pub const TYP_EVENT: &str = "lifeline-event+jwt";
 /// Höchste Lebensdauer der Signatur einer Webhook-Zustellung in Sekunden.
 pub const EVENT_LIFETIME_S: i64 = 300;
+
+/// `alg` eines hybrid signierten Tokens.
+pub const ALG_HYBRID: &str = "EdDSA+ML-DSA-65";
+/// `alg` eines Tokens mit Ed25519 allein (Schlüsseldateien von vor LLH-2654, bis 1.0.0).
+pub const ALG_EDDSA: &str = "EdDSA";
+/// `alg` des ML-DSA-JWK (`kty` `AKP`).
+pub const ALG_MLDSA65: &str = "ML-DSA-65";
+/// Präfix der hybrid signierten Nachricht, vor `typ` und `"\n"`.
+pub const HYBRID_PREFIX: &[u8] = b"lifeline-hub/hybrid/v1\n";
+const ED25519_SIG: usize = 64;
+const MLDSA65_SIG: usize = 3309;
+const MLDSA65_PUBLIC: usize = 1952;
 
 /// Wert von `?karte=`, mit dem `GET /api/v1/situation` die Karte weglässt.
 pub const KARTE_NONE: &str = "none";
@@ -74,6 +93,9 @@ pub enum Error {
     /// Typ, Signatur, Absender, Ziel (`aud`), Body oder Zeit einer Webhook-Zustellung passen
     /// nicht.
     InvalidWebhook(&'static str),
+    /// Die Instanz hat beim Einlösen keinen ML-DSA-Schlüssel genannt: Sie ist älter als
+    /// LLH-2654 und kann nicht hybrid.
+    NotHybrid,
     /// Fehler beim HTTP-Aufruf (Feature `http`).
     Http(String),
 }
@@ -86,6 +108,7 @@ impl std::fmt::Display for Error {
             Error::Malformed => f.write_str("Schlüssel oder Token unlesbar"),
             Error::InvalidResponse(w) => write!(f, "Antwortsignatur ungültig: {w}"),
             Error::InvalidWebhook(w) => write!(f, "Webhook-Signatur ungültig: {w}"),
+            Error::NotHybrid => f.write_str("Instanz kann nicht hybrid signieren"),
             Error::Http(e) => write!(f, "HTTP: {e}"),
         }
     }
@@ -207,11 +230,108 @@ impl Jwk {
     }
 }
 
+/// Öffentlicher ML-DSA-65-Schlüssel als JWK (`kty` `AKP`, draft-ietf-cose-dilithium).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JwkPq {
+    pub kty: String,
+    pub alg: String,
+    #[serde(rename = "pub")]
+    pub public: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kid: Option<String>,
+}
+
+impl JwkPq {
+    pub fn ml_dsa_65(public_key: &[u8]) -> Self {
+        JwkPq {
+            kty: "AKP".into(),
+            alg: ALG_MLDSA65.into(),
+            public: b64(public_key),
+            kid: None,
+        }
+    }
+
+    fn checked(&self) -> Result<&str, Error> {
+        if self.kty != "AKP" || self.alg != ALG_MLDSA65 {
+            return Err(Error::Malformed);
+        }
+        mldsa_verifying_key(&self.public)?;
+        Ok(&self.public)
+    }
+}
+
+fn mldsa_verifying_key(text: &str) -> Result<ml_dsa::VerifyingKey<MlDsa65>, Error> {
+    let bytes = parse_b64(text)
+        .filter(|b| b.len() == MLDSA65_PUBLIC)
+        .ok_or(Error::Malformed)?;
+    let enc =
+        EncodedVerifyingKey::<MlDsa65>::try_from(bytes.as_slice()).map_err(|_| Error::Malformed)?;
+    Ok(ml_dsa::VerifyingKey::decode(&enc))
+}
+
+/// Das Schlüsselpaar eines Fremdsystems: Ed25519 und ML-DSA-65, beide aus 32-Byte-Seeds
+/// (ML-DSA nach FIPS 204, `ML-DSA.KeyGen_internal` aus ξ).
+#[derive(Clone)]
+pub struct MachineKey {
+    pub ed25519: SigningKey,
+    mldsa_seed: [u8; 32],
+}
+
+impl std::fmt::Debug for MachineKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MachineKey")
+    }
+}
+
+impl MachineKey {
+    /// Aus den beiden Seeds.
+    pub fn from_seeds(ed25519: [u8; 32], mldsa: [u8; 32]) -> Self {
+        MachineKey {
+            ed25519: SigningKey::from_bytes(&ed25519),
+            mldsa_seed: mldsa,
+        }
+    }
+
+    fn mldsa(&self) -> ml_dsa::SigningKey<MlDsa65> {
+        ml_dsa::SigningKey::<MlDsa65>::from_seed(&Seed::from(self.mldsa_seed))
+    }
+
+    /// Öffentlicher ML-DSA-65-Schlüssel (1952 Byte).
+    pub fn mldsa_public(&self) -> Vec<u8> {
+        use ml_dsa::Keypair;
+        self.mldsa().verifying_key().encode().to_vec()
+    }
+
+    /// Hybride Signatur über `input` für `typ`: Ed25519 ‖ ML-DSA-65 über
+    /// [`hybrid_message`]. ML-DSA hier deterministisch (FIPS 204, Algorithmus 2 mit leerem
+    /// Kontext); ein Prüfer darf das nicht voraussetzen.
+    pub fn sign_hybrid(&self, typ: &str, input: &[u8]) -> Vec<u8> {
+        use ml_dsa::Signer as _;
+        let m = hybrid_message(typ, input);
+        let mut sig = self.ed25519.sign(&m).to_bytes().to_vec();
+        sig.extend_from_slice(self.mldsa().sign(&m).encode().as_slice());
+        sig
+    }
+}
+
+/// Die Nachricht, die beide Teile einer Hybrid-Signatur signieren:
+/// [`HYBRID_PREFIX`] ‖ `typ` ‖ `"\n"` ‖ `input`.
+pub fn hybrid_message(typ: &str, input: &[u8]) -> Vec<u8> {
+    let mut m = Vec::with_capacity(HYBRID_PREFIX.len() + typ.len() + 1 + input.len());
+    m.extend_from_slice(HYBRID_PREFIX);
+    m.extend_from_slice(typ.as_bytes());
+    m.push(b'\n');
+    m.extend_from_slice(input);
+    m
+}
+
 /// Body von `POST /api/v1/access/redeem`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedeemRequest {
     pub lookup: String,
     pub public_key: Jwk,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_key_pq: Option<JwkPq>,
     pub proof: String,
 }
 
@@ -221,55 +341,72 @@ pub struct RedeemResponse {
     pub zugang_id: String,
     pub instanz_id: String,
     pub instanz_public_key: Jwk,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instanz_public_key_pq: Option<JwkPq>,
     pub proof: String,
 }
 
-/// Transkript, das das Fremdsystem beim Einlösen bindet.
-pub fn transcript_redeemer(lookup: &str, public_key_b64: &str) -> Vec<u8> {
-    transcript(b"machine-einloeser", &[lookup, public_key_b64])
+/// Transkript, das das Fremdsystem beim Einlösen bindet; hybrid mit dem ML-DSA-Schlüssel als
+/// drittem Teil.
+pub fn transcript_redeemer(
+    lookup: &str,
+    public_key_b64: &str,
+    public_key_pq_b64: Option<&str>,
+) -> Vec<u8> {
+    match public_key_pq_b64 {
+        Some(pq) => transcript(b"machine-einloeser", &[lookup, public_key_b64, pq]),
+        None => transcript(b"machine-einloeser", &[lookup, public_key_b64]),
+    }
 }
 
-/// Transkript, das die Instanz in ihrer Antwort bindet.
+/// Transkript, das die Instanz in ihrer Antwort bindet; hybrid dahinter die ML-DSA-Schlüssel des
+/// Fremdsystems und der Instanz.
 pub fn transcript_issuer(
     lookup: &str,
     public_key_b64: &str,
     instanz_id: &str,
     instanz_public_key_b64: &str,
     zugang_id: &str,
+    pq: Option<(&str, &str)>,
 ) -> Vec<u8> {
-    transcript(
-        b"machine-aussteller",
-        &[
-            lookup,
-            public_key_b64,
-            instanz_id,
-            instanz_public_key_b64,
-            zugang_id,
-        ],
-    )
+    let mut parts = vec![
+        lookup,
+        public_key_b64,
+        instanz_id,
+        instanz_public_key_b64,
+        zugang_id,
+    ];
+    if let Some((client, instanz)) = pq {
+        parts.extend([client, instanz]);
+    }
+    transcript(b"machine-aussteller", &parts)
 }
 
-/// Erzeugt einen neuen privaten Schlüssel (32 Zufallsbytes).
-pub fn generate_key() -> SigningKey {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed).expect("Zufall des Betriebssystems");
-    SigningKey::from_bytes(&seed)
+/// Erzeugt ein neues Schlüsselpaar (zweimal 32 Zufallsbytes).
+pub fn generate_key() -> MachineKey {
+    let mut ed = [0u8; 32];
+    let mut pq = [0u8; 32];
+    getrandom::fill(&mut ed).expect("Zufall des Betriebssystems");
+    getrandom::fill(&mut pq).expect("Zufall des Betriebssystems");
+    MachineKey::from_seeds(ed, pq)
 }
 
 /// Baut die Anfrage zum Einlösen.
 pub fn prepare_redeem(
     code: &str,
-    key: &SigningKey,
+    key: &MachineKey,
 ) -> Result<(CodeDerivation, RedeemRequest), Error> {
     let d = derive_code(code)?;
-    let public = key.verifying_key().to_bytes();
+    let public = key.ed25519.verifying_key().to_bytes();
+    let public_pq = key.mldsa_public();
     let proof = hmac_b64(
         &d.k_redeemer,
-        &transcript_redeemer(&d.lookup, &b64(&public)),
+        &transcript_redeemer(&d.lookup, &b64(&public), Some(&b64(&public_pq))),
     );
     let request = RedeemRequest {
         lookup: d.lookup.clone(),
         public_key: Jwk::ed25519(&public),
+        public_key_pq: Some(JwkPq::ml_dsa_65(&public_pq)),
         proof,
     };
     Ok((d, request))
@@ -279,29 +416,39 @@ pub fn prepare_redeem(
 /// Code nicht kennt (also nicht die ist, bei der der Admin ihn ausgestellt hat).
 pub fn finish_redeem(
     derivation: &CodeDerivation,
-    key: &SigningKey,
+    key: &MachineKey,
     base_url: &str,
     response: &RedeemResponse,
 ) -> Result<Credentials, Error> {
-    let public = b64(&key.verifying_key().to_bytes());
+    let public = b64(&key.ed25519.verifying_key().to_bytes());
+    let public_pq = b64(&key.mldsa_public());
+    let instanz_pq = response
+        .instanz_public_key_pq
+        .as_ref()
+        .ok_or(Error::NotHybrid)?;
     let t = transcript_issuer(
         &derivation.lookup,
         &public,
         &response.instanz_id,
         &response.instanz_public_key.x,
         &response.zugang_id,
+        Some((&public_pq, &instanz_pq.public)),
     );
     if !hmac_valid(&derivation.k_issuer, &t, &response.proof) {
         return Err(Error::InvalidProof);
     }
     response.instanz_public_key.verifying_key()?;
+    let instanz_pq = instanz_pq.checked()?.to_string();
     Ok(Credentials {
         zugang_id: response.zugang_id.clone(),
         instanz_id: response.instanz_id.clone(),
         base_url: base_url.trim_end_matches('/').to_string(),
-        private_key: b64(&key.to_bytes()),
+        private_key: b64(&key.ed25519.to_bytes()),
         public_key: public,
         instanz_public_key: response.instanz_public_key.x.clone(),
+        private_key_pq: Some(b64(&key.mldsa_seed)),
+        public_key_pq: Some(public_pq),
+        instanz_public_key_pq: Some(instanz_pq),
     })
 }
 
@@ -373,9 +520,19 @@ pub struct WebhookClaims {
     pub bh: String,
 }
 
-fn sign_compact<C: Serialize>(key: &SigningKey, typ: &str, kid: &str, claims: &C) -> String {
+/// Wer signiert: Ed25519 allein (alte Schlüsseldatei) oder hybrid.
+enum Signer<'a> {
+    Ed25519(&'a SigningKey),
+    Hybrid(&'a MachineKey),
+}
+
+fn sign_compact<C: Serialize>(key: Signer<'_>, typ: &str, kid: &str, claims: &C) -> String {
     let header = Header {
-        alg: "EdDSA".into(),
+        alg: match key {
+            Signer::Ed25519(_) => ALG_EDDSA,
+            Signer::Hybrid(_) => ALG_HYBRID,
+        }
+        .into(),
         typ: typ.into(),
         kid: kid.into(),
     };
@@ -384,8 +541,71 @@ fn sign_compact<C: Serialize>(key: &SigningKey, typ: &str, kid: &str, claims: &C
         b64(&serde_json::to_vec(&header).expect("serialisierbar")),
         b64(&serde_json::to_vec(claims).expect("serialisierbar"))
     );
-    let sig: Signature = key.sign(input.as_bytes());
-    format!("{input}.{}", b64(&sig.to_bytes()))
+    let sig = match key {
+        Signer::Ed25519(k) => {
+            let sig: Signature = k.sign(input.as_bytes());
+            sig.to_bytes().to_vec()
+        }
+        Signer::Hybrid(k) => k.sign_hybrid(typ, input.as_bytes()),
+    };
+    format!("{input}.{}", b64(&sig))
+}
+
+/// Prüft Kopf und Signatur eines Tokens gegen den Instanzschlüssel. Kennt der Client den
+/// ML-DSA-Schlüssel der Instanz, gilt nur `EdDSA+ML-DSA-65` mit beiden Teilen (kein Rückfall);
+/// sonst nur `EdDSA`. Liefert die Claims als Base64url-Segment.
+fn verify_compact<'t>(
+    token: &'t str,
+    typ: &str,
+    instanz_public_key: &str,
+    instanz_public_key_pq: Option<&str>,
+) -> Result<&'t str, &'static str> {
+    let key = Jwk::ed25519(
+        &parse_b64(instanz_public_key)
+            .and_then(|b| b.try_into().ok())
+            .ok_or("Schlüssel")?,
+    )
+    .verifying_key()
+    .map_err(|_| "Schlüssel")?;
+    let parts: Vec<&str> = token.split('.').collect();
+    let [h, c, s] = parts.as_slice() else {
+        return Err("Form");
+    };
+    let header: Header = parse_b64(h)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .ok_or("Form")?;
+    let erwartet = if instanz_public_key_pq.is_some() {
+        ALG_HYBRID
+    } else {
+        ALG_EDDSA
+    };
+    if header.alg != erwartet || header.typ != typ {
+        return Err("Typ");
+    }
+    let sig = parse_b64(s).ok_or("Form")?;
+    let input = format!("{h}.{c}");
+    match instanz_public_key_pq {
+        None => {
+            let sig: [u8; ED25519_SIG] = sig.try_into().map_err(|_| "Form")?;
+            key.verify_strict(input.as_bytes(), &Signature::from_bytes(&sig))
+                .map_err(|_| "Signatur")?;
+        }
+        Some(pq) => {
+            use ml_dsa::Verifier as _;
+            if sig.len() != ED25519_SIG + MLDSA65_SIG {
+                return Err("Form");
+            }
+            let (ed, mldsa) = sig.split_at(ED25519_SIG);
+            let m = hybrid_message(typ, input.as_bytes());
+            let ed: [u8; ED25519_SIG] = ed.try_into().map_err(|_| "Form")?;
+            key.verify_strict(&m, &Signature::from_bytes(&ed))
+                .map_err(|_| "Signatur")?;
+            let pq = mldsa_verifying_key(pq).map_err(|_| "Schlüssel")?;
+            let mldsa = ml_dsa::Signature::<MlDsa65>::try_from(mldsa).map_err(|_| "Form")?;
+            pq.verify(&m, &mldsa).map_err(|_| "Signatur")?;
+        }
+    }
+    Ok(c)
 }
 
 /// Neue zufällige `jti` (128 Bit, Base64url).
@@ -406,6 +626,15 @@ pub struct Credentials {
     pub private_key: String,
     pub public_key: String,
     pub instanz_public_key: String,
+    /// Base64url des 32-Byte-Seeds des ML-DSA-65-Schlüssels (LLH-2654). Fehlt in einer
+    /// Schlüsseldatei von davor: dann signiert der Client `EdDSA` allein.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private_key_pq: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_key_pq: Option<String>,
+    /// ML-DSA-65-Schlüssel der Instanz aus dem Einlösen; mit ihm gilt nur noch hybrid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instanz_public_key_pq: Option<String>,
 }
 
 impl std::fmt::Debug for Credentials {
@@ -424,6 +653,19 @@ impl Credentials {
             .and_then(|b| b.try_into().ok())
             .ok_or(Error::Malformed)?;
         Ok(SigningKey::from_bytes(&bytes))
+    }
+
+    fn machine_key(&self) -> Result<Option<MachineKey>, Error> {
+        let Some(pq) = &self.private_key_pq else {
+            return Ok(None);
+        };
+        let seed: [u8; 32] = parse_b64(pq)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(Error::Malformed)?;
+        Ok(Some(MachineKey {
+            ed25519: self.signing_key()?,
+            mldsa_seed: seed,
+        }))
     }
 
     /// Fingerabdruck des eigenen Schlüssels, zum Vergleich mit der Seite „Anbindungen“.
@@ -451,7 +693,13 @@ impl Credentials {
             htu: path_and_query.into(),
             bh: sha256_b64(body),
         };
-        let token = sign_compact(&self.signing_key()?, TYP_REQUEST, &self.zugang_id, &claims);
+        let ed = self.signing_key()?;
+        let hybrid = self.machine_key()?;
+        let key = match &hybrid {
+            Some(k) => Signer::Hybrid(k),
+            None => Signer::Ed25519(&ed),
+        };
+        let token = sign_compact(key, TYP_REQUEST, &self.zugang_id, &claims);
         Ok(format!("{SCHEME} {token}"))
     }
 
@@ -465,27 +713,16 @@ impl Credentials {
         body: &[u8],
         now: i64,
     ) -> Result<ResponseClaims, Error> {
-        let key = Jwk::ed25519(
-            &parse_b64(&self.instanz_public_key)
-                .and_then(|b| b.try_into().ok())
-                .ok_or(Error::Malformed)?,
+        let c = verify_compact(
+            token,
+            TYP_RESPONSE,
+            &self.instanz_public_key,
+            self.instanz_public_key_pq.as_deref(),
         )
-        .verifying_key()?;
-        let parts: Vec<&str> = token.split('.').collect();
-        let [h, c, s] = parts.as_slice() else {
-            return Err(Error::Malformed);
-        };
-        let header: Header = parse_b64(h)
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .ok_or(Error::Malformed)?;
-        if header.alg != "EdDSA" || header.typ != TYP_RESPONSE {
-            return Err(Error::InvalidResponse("Typ"));
-        }
-        let sig: [u8; 64] = parse_b64(s)
-            .and_then(|b| b.try_into().ok())
-            .ok_or(Error::Malformed)?;
-        key.verify_strict(format!("{h}.{c}").as_bytes(), &Signature::from_bytes(&sig))
-            .map_err(|_| Error::InvalidResponse("Signatur"))?;
+        .map_err(|w| match w {
+            "Form" | "Schlüssel" => Error::Malformed,
+            w => Error::InvalidResponse(w),
+        })?;
         let claims: ResponseClaims = parse_b64(c)
             .and_then(|b| serde_json::from_slice(&b).ok())
             .ok_or(Error::Malformed)?;
@@ -528,6 +765,7 @@ impl Credentials {
         verify_webhook(
             token,
             &self.instanz_public_key,
+            self.instanz_public_key_pq.as_deref(),
             &self.instanz_id,
             webhook_id,
             body,
@@ -536,37 +774,23 @@ impl Credentials {
     }
 }
 
-/// [`Credentials::verify_webhook`] ohne Schlüsseldatei: Instanzschlüssel (Base64url) und
-/// Instanzkennung kommen aus dem Einlösen.
+/// [`Credentials::verify_webhook`] ohne Schlüsseldatei: Instanzschlüssel (Base64url), ihr
+/// ML-DSA-Schlüssel (mit ihm gilt nur hybrid) und Instanzkennung kommen aus dem Einlösen.
 pub fn verify_webhook(
     token: &str,
     instanz_public_key: &str,
+    instanz_public_key_pq: Option<&str>,
     instanz_id: &str,
     webhook_id: &str,
     body: &[u8],
     now: i64,
 ) -> Result<WebhookClaims, Error> {
-    let key = Jwk::ed25519(
-        &parse_b64(instanz_public_key)
-            .and_then(|b| b.try_into().ok())
-            .ok_or(Error::Malformed)?,
-    )
-    .verifying_key()?;
-    let parts: Vec<&str> = token.split('.').collect();
-    let [h, c, s] = parts.as_slice() else {
-        return Err(Error::Malformed);
-    };
-    let header: Header = parse_b64(h)
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .ok_or(Error::Malformed)?;
-    if header.alg != "EdDSA" || header.typ != TYP_EVENT {
-        return Err(Error::InvalidWebhook("Typ"));
-    }
-    let sig: [u8; 64] = parse_b64(s)
-        .and_then(|b| b.try_into().ok())
-        .ok_or(Error::Malformed)?;
-    key.verify_strict(format!("{h}.{c}").as_bytes(), &Signature::from_bytes(&sig))
-        .map_err(|_| Error::InvalidWebhook("Signatur"))?;
+    let c = verify_compact(token, TYP_EVENT, instanz_public_key, instanz_public_key_pq).map_err(
+        |w| match w {
+            "Form" | "Schlüssel" => Error::Malformed,
+            w => Error::InvalidWebhook(w),
+        },
+    )?;
     let claims: WebhookClaims = parse_b64(c)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or(Error::Malformed)?;

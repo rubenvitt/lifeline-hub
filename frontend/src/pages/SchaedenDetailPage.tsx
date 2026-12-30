@@ -101,7 +101,7 @@ const STORNIEREN: Kopfaktion = {
 
 /**
  * Was der Kopf je Status anbietet: genau eine Primäraktion, der Rest ins Menü. Spiegel von
- * `darf_uebergehen` (`src/schaden/mod.rs`): offen → übergeben oder direkt abgeschlossen,
+ * `darf_uebergehen` (`crates/lifeline-einsatz/src/schaden/mod.rs`): offen → übergeben oder direkt abgeschlossen,
  * übergeben → abgeschlossen, abgeschlossen ist endgültig. Was ein Status nie erlaubt, entfällt,
  * statt gesperrt dazustehen; Stornieren geht in jedem Status.
  */
@@ -304,6 +304,7 @@ export default function SchaedenDetailPage() {
   const veraltet = einsatzQuery.isError || detailQuery.isError;
   const standVeraltet = veraltet && (
     <SeitenStandVeraltet
+      deckt={[einsatzKeys.einsatz(einsatzId), einsatzKeys.schaden(einsatzId, schadenId)]}
       onWiederholen={() => {
         if (einsatzQuery.isError) void einsatzQuery.refetch();
         if (detailQuery.isError) void detailQuery.refetch();

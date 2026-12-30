@@ -1,0 +1,70 @@
+[package]
+name = "lifeline-fuehrung"
+# Dieselbe Version wie der Hub (LLH-2700).
+version.workspace = true
+edition = "2021"
+description = "Fach B der Bibliothek: Führung, Instanzen, Helfer, Ablösung und Lage (LLH-2700, ADR-0204)"
+license-file = "../../LICENSE"
+publish = false
+
+# Mittlere Fachschicht der Bibliothek (ADR-0204): Führung und Lage über dem Einsatz (Instanzen,
+# Helfer, Ablösung, Personal, UHS, Zeitachse …). Es kennt `lifeline-kern` und Fach A
+# (`lifeline-einsatz`); die Fachmodule darüber (`lifeline-fachmodule`) geben jedes Modul unter
+# seinem alten Namen weiter (`pub use`). Nur die Abhängigkeiten, die das Crate nutzt (LLH-2701);
+# warum es sie gibt, steht im Hub (`Cargo.toml` der Wurzel).
+[dependencies]
+lifeline-kern = { path = "../lifeline-kern" }
+lifeline-einsatz = { path = "../lifeline-einsatz" }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "sqlite-deserialize"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+mdns-sd = { version = "=0.22.1", default-features = false }
+if-addrs = "=0.15.0"
+rustls-platform-verifier = "0.7"
+futures = "0.3"
+tracing = "0.1"
+anyhow = "1"
+argon2 = "0.6"
+getrandom = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono-tz = "0.10"
+time = "0.3"
+ipnet = "2"
+tempfile = "3"
+age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
+sha2 = "0.11"
+base64 = "0.23"
+calamine = { version = "0.40", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+rust_xlsxwriter = { version = "0.106", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff"] }
+utoipa = "6"
+tower = { version = "0.5", features = ["util", "limit"] }
+axum-server = { version = "0.9", features = ["tls-rustls"] }
+rcgen = "0.14"
+# Gepinnt auf 0.1.21: Ab 0.1.22 liest `server::conn::auto` die ersten Bytes ohne Vorab-Puffer, und
+# `max_buf_size` greift für einen HTTP/1-Kopf, der in einem Stück ankommt, nicht mehr (Kopf über
+# 32 KiB bekommt 200 statt 431, Test `verbindung::tests::uebergrosser_kopf_wird_abgewiesen`). Erst
+# heben, wenn hyper-util `max_header_size` am auto-Builder anbietet oder der Test wieder grün ist.
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
+openssl = { version = "0.10", features = ["vendored"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+ed25519-dalek = "3.0"
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
+hmac = "0.13"
+hkdf = "0.13"
+
+[dev-dependencies]
+lifeline-kern = { path = "../lifeline-kern", features = ["testhilfen"] }
+lifeline-einsatz = { path = "../lifeline-einsatz", features = ["testhilfen"] }
+tokio = { version = "1", features = ["full", "test-util"] }
+
+[features]
+# Testhilfen für die Unit-Tests der Crates darüber (ADR-0204). Nur als Dev-Abhängigkeit.
+testhilfen = ["lifeline-einsatz/testhilfen"]

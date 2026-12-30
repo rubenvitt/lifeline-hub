@@ -33,12 +33,13 @@ pub async fn anzeige(
     ctx: EinsatzLesezugriff<WetterPegel>,
 ) -> Result<Json<WetterAnzeige>, AppError> {
     let e = &ctx.einsatz;
-    let ort = e.einsatzort_lat.zip(e.einsatzort_lon);
+    let stand = crate::einsatz::repo::load_ortsstand(&state.pool, e.id).await?;
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
     let jetzt = chrono::Utc::now();
     let (mut anzeige, warnstand) =
-        abruf::anzeige(&state.fachebenen, cache_pool, e.org_id, ort, jetzt).await;
+        abruf::anzeige(&state.fachebenen, cache_pool, e.org_id, stand.ort, jetzt).await;
+    anzeige.ort_seit = Some(stand.seit);
     // Verlauf (LLH-2509): fortschreiben nur am laufenden, selbst geführten Einsatz. Ein Fehler
     // dabei kostet den Verlauf einen Stand, nicht die Antwort.
     let laufend = e.status != EinsatzStatus::Abgeschlossen && !e.spiegel.spiegel_ist;

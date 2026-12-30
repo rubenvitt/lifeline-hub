@@ -5,7 +5,8 @@ import { ohneKommentare } from '../test/ohneKommentare';
 
 /**
  * CSS-Farbquelle (LFH-698, Spec `css-farbquelle`): **kein Farbliteral in handgeschriebenem CSS
- * außer `theme/rollen.css`.** Farbe kommt dort über `var(--lfh-*)`. Gate 5 sucht nur nach
+ * außer in den Farbquellen.** Das ist `theme/rollen.css` (`var(--lfh-*)`) und im Ordner
+ * `lebenslinie/` dessen `grund.css` (`var(--ll-*)`, ADR-0196). Gate 5 sucht nur nach
  * kopierten A0-Rollenwerten; ein frei erfundener Wert wie das alte Deeplink-Gelb (`#fffbe6`)
  * rutschte an ihm vorbei. Dieser Guard schließt die Lücke für CSS, TSX bleibt bei Gate 5.
  *
@@ -31,6 +32,9 @@ const SRC = (() => {
 
 /** Die eine Rollenquelle für handgeschriebenes CSS. */
 const ROLLENQUELLE = 'theme/rollen.css';
+
+/** Die eine Quelle der Lebenslinie, gehalten von `lebenslinie/kontrast.test.ts` (ADR-0196). */
+const LEBENSLINIE_QUELLE = 'lebenslinie/grund.css';
 
 /**
  * SCHULDMENGE: Dateien, die beim Einführen des Guards noch Farbliterale tragen. Sie schrumpft
@@ -59,7 +63,7 @@ export function farbliterale(inhalt: string): { zeile: number; literal: string }
 export function befunde(dateien: Record<string, string>, offen: readonly string[]): string[] {
   const meldungen: string[] = [];
   for (const [pfad, inhalt] of Object.entries(dateien)) {
-    if (pfad === ROLLENQUELLE || offen.includes(pfad)) continue;
+    if (pfad === ROLLENQUELLE || pfad === LEBENSLINIE_QUELLE || offen.includes(pfad)) continue;
     for (const { zeile, literal } of farbliterale(inhalt)) {
       meldungen.push(`${pfad}:${zeile}  ${literal}`);
     }
@@ -88,13 +92,14 @@ function lieseCss(verzeichnis: string, praefix = ''): Record<string, string> {
 
 const dateien = lieseCss(SRC);
 
-describe('CSS-Farbquelle (LFH-698): Farbliterale nur in theme/rollen.css', () => {
-  it('findet außerhalb der Rollenquelle und der Schuldmenge kein Farbliteral', () => {
+describe('CSS-Farbquelle (LFH-698): Farbliterale nur in den Farbquellen', () => {
+  it('findet außerhalb der Farbquellen und der Schuldmenge kein Farbliteral', () => {
     const verstoesse = befunde(dateien, OFFEN).filter((m) => !m.startsWith('tote Schuld'));
     expect(
       verstoesse,
       `Farbliterale in CSS gefunden — Farbe kommt über var(--lfh-*) aus ${ROLLENQUELLE}; ` +
-        `fehlt die Rolle, gehört sie dort UND in theme/tokens.ts hin:\n${verstoesse.join('\n')}`,
+        `fehlt die Rolle, gehört sie dort UND in theme/tokens.ts hin (im Ordner lebenslinie/: ` +
+        `var(--ll-*) aus ${LEBENSLINIE_QUELLE}):\n${verstoesse.join('\n')}`,
     ).toEqual([]);
   });
 
@@ -141,8 +146,12 @@ describe('CSS-Farbquelle (LFH-698): Farbliterale nur in theme/rollen.css', () =>
       ]);
     });
 
-    it('nimmt die Rollenquelle aus, sonst nichts', () => {
+    it('nimmt die beiden Quellen aus, sonst nichts', () => {
       expect(befunde({ [ROLLENQUELLE]: ':root { --a: #fff; }' }, [])).toEqual([]);
+      expect(befunde({ [LEBENSLINIE_QUELLE]: '.ll { --ll-a: #fff; }' }, [])).toEqual([]);
+      expect(
+        befunde({ 'lebenslinie/bausteine/Taste.css': '.a { color: #fff; }' }, []),
+      ).toHaveLength(1);
       expect(befunde({ 'theme/sprache.css': '.a { color: #fff; }' }, [])).toHaveLength(1);
     });
 

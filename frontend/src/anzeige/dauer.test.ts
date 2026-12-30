@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import faelle from './dauer.faelle.json';
-import { dauer, dauerAusgeschrieben, dauerZwischen, relativ, restMinSek, vorText } from './dauer';
+import {
+  dauer,
+  dauerAusgeschrieben,
+  dauerZwischen,
+  relativ,
+  dauerSekunden,
+  restMinSek,
+  uebungszeit,
+  vorText,
+} from './dauer';
 
 const MIN = 60_000;
 
@@ -90,5 +99,25 @@ describe('Restzeit eines Takts (QR-Anzeige, LLH-2292)', () => {
     expect(restMinSek(432)).toBe('7:12');
     expect(restMinSek(5)).toBe('0:05');
     expect(restMinSek(-3)).toBe('0:00');
+  });
+
+  it('dauerSekunden: Sekunden unter einer Stunde, danach wie dauer (LLH-2724)', () => {
+    expect(dauerSekunden(40_400)).toBe('40 s');
+    expect(dauerSekunden(88_000)).toBe('1 min 28 s');
+    expect(dauerSekunden(65_000)).toBe('1 min 05 s');
+    expect(dauerSekunden(31 * MIN)).toBe('31 min');
+    expect(dauerSekunden(65 * MIN + 30_000)).toBe('1 h 05 min');
+    expect(dauerSekunden(-5)).toBe('0 s');
+  });
+});
+
+describe('Übungszeit (LLH-2715)', () => {
+  it('schreibt T+ mit Minuten, ab einer Stunde mit Stunden', () => {
+    expect(uebungszeit(0)).toBe('T+0:00');
+    expect(uebungszeit(754_000)).toBe('T+12:34');
+    expect(uebungszeit(754_999)).toBe('T+12:34');
+    expect(uebungszeit(3_723_000)).toBe('T+1:02:03');
+    expect(uebungszeit(90_000_000)).toBe('T+25:00:00');
+    expect(uebungszeit(-5)).toBe('T+0:00');
   });
 });

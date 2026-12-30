@@ -3,7 +3,7 @@
 Ortssuche und Ort-Vorschau fragen einen Nominatim-kompatiblen Dienst (`/search`,
 `/reverse?format=jsonv2`). Welchen, legt jede Organisation unter „Verwaltung“ → „Anzeige“ →
 „Ort-Vorschau“ im Feld „Geocoder-URL“ fest. Ohne Eintrag fragt der Server den öffentlichen
-Nominatim (`https://nominatim.openstreetmap.org`, `NOMINATIM_DEFAULT` in `src/geocoding/mod.rs`).
+Nominatim (`https://nominatim.openstreetmap.org`, `NOMINATIM_DEFAULT` in `crates/lifeline-fachmodule/src/geocoding/mod.rs`).
 
 Für die Beta betreibt das Projekt einen eigenen Nominatim unter **`https://geocoder.rubeen.dev`**
 (LLH-2626). Die Adresse ist nicht einkompiliert: Wer ihn nutzen soll, trägt sie als

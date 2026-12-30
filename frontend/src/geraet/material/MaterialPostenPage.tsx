@@ -1,6 +1,6 @@
 import { Breadcrumb, Flex, Spin } from 'antd';
 import { useParams } from 'react-router';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useAuth } from '../../auth/AuthContext';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
@@ -66,7 +66,7 @@ export default function MaterialPostenPage() {
   }
   return (
     <EinsatzSeite titel="Material" breadcrumb={ortspfad('Posten')}>
-      {query.isError || angehaltenOhneStand(query) ? (
+      {isNichtGeladen(query) ? (
         <SeitenFehler
           text="Material konnte nicht geladen werden"
           ursache={query.error}

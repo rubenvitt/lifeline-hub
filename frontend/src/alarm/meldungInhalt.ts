@@ -13,7 +13,7 @@ import type {
  * `title`.
  *
  * Absender und Wortlaut sind Scrub-Werte: der Server nennt sie weder im Live-Ereignis noch im
- * Text der Benachrichtigung (`src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt
+ * Text der Benachrichtigung (`crates/lifeline-einsatz/src/benachrichtigung/text.rs`, nur Retain-Spalten). Der Client holt
  * sie über die Meldung selbst (`GET …/reports/{id}`, Leserecht Meldungen, das jeder Empfänger
  * hat). Antwortet sie nicht rechtzeitig, bleibt der Text des Servers.
  *
@@ -114,18 +114,26 @@ export function meldungInhaltVon(
 }
 
 /**
+ * Holt den Inhalt zu einem Hinweis ohne Frist. Eine fremde Art oder ein anderer Bezug ergeben
+ * `null`; ein Fehler des Abrufs kommt als Ablehnung, damit der Aufrufer Netz und Server trennen
+ * kann (`hinweisInhalt.ts`, LLH-2686).
+ */
+export async function holeMeldungInhalt(
+  e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
+): Promise<MeldungInhalt | null> {
+  const einsatzId = e.einsatz_id;
+  if (!inhaltTitelWort(e.art, e.bezug_typ) || einsatzId == null) return null;
+  return meldungInhaltVon(e.art, await ladeMeldung(einsatzId, e.bezug_id), e.bezug_typ);
+}
+
+/**
  * Holt den Inhalt zu einem Hinweis, höchstens {@link INHALT_FRIST_MS} lang. Wirft nie: ein
  * Fehler, eine fremde Art oder ein anderer Bezug ergeben `null`.
  */
 export function ladeMeldungInhalt(
   e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
 ): Promise<MeldungInhalt | null> {
-  const einsatzId = e.einsatz_id;
-  if (!inhaltTitelWort(e.art, e.bezug_typ) || einsatzId == null) return Promise.resolve(null);
-  const abruf = ladeMeldung(einsatzId, e.bezug_id).then(
-    (m) => meldungInhaltVon(e.art, m, e.bezug_typ),
-    () => null,
-  );
+  const abruf = holeMeldungInhalt(e).catch(() => null);
   let uhr: ReturnType<typeof setTimeout> | undefined;
   const frist = new Promise<null>((fertig) => {
     uhr = setTimeout(() => fertig(null), INHALT_FRIST_MS);

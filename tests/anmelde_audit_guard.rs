@@ -143,7 +143,9 @@ fn rs_dateien(verzeichnis: &Path, ziel: &mut Vec<PathBuf>) {
 #[test]
 fn jede_funktion_mit_session_anlegen_schreibt_login_ok() {
     let mut dateien = Vec::new();
-    rs_dateien(Path::new("src"), &mut dateien);
+    for w in lifeline_kern::quellwurzeln::liste() {
+        rs_dateien(Path::new(&w), &mut dateien);
+    }
     dateien.sort();
 
     let mut verstoesse = Vec::new();

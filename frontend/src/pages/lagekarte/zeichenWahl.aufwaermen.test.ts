@@ -15,7 +15,7 @@ vi.mock('@einsatzzeichen/core/exact', async (original) => {
 const { vocabulary, freestandingVocabulary, drawAnySpec } =
   await import('@einsatzzeichen/core/exact');
 const {
-  GRUNDZEICHEN_NAMEN,
+  GRUNDZEICHEN_ARTEN,
   detailOptionen,
   grundzeichenOptionen,
   symbolOptionen,
@@ -66,7 +66,7 @@ describe('waermeVokabularAuf (Picker-Kosten, design.md Risiko â€žPicker-Kostenâ€
     }
     // Auch die Kachelbilder kommen in Scheiben: kein Schritt zeichnet mehr als eine Scheibe.
     expect(meisteBilder).toBeLessThanOrEqual(30);
-    const arten = Object.keys(GRUNDZEICHEN_NAMEN).length;
+    const arten = GRUNDZEICHEN_ARTEN.length;
     expect(schritte).toBeGreaterThanOrEqual(arten);
 
     const nachher = fragen();

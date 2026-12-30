@@ -1,4 +1,4 @@
-// Erzeugt aus src/helfer/vorsichtung.json von scripts/vorsichtung-nativ.mjs — nicht von Hand ändern.
+// Erzeugt aus crates/lifeline-einsatz/src/helfer/vorsichtung.json von scripts/vorsichtung-nativ.mjs — nicht von Hand ändern.
 
 package dev.rubeen.lifeline.helferkern
 

@@ -5,7 +5,7 @@ const ROH = `---
 titel: Gerät verloren
 gruppen: [alle, administration]
 reihenfolge: 30
-quellen: [src/auth/session.rs, frontend/src/offline/]
+quellen: [crates/lifeline-einsatz/src/auth/session.rs, frontend/src/offline/]
 ---
 
 Wer ein Gerät verliert, meldet es sofort.
@@ -19,7 +19,7 @@ describe('leseKapitel', () => {
       titel: 'Gerät verloren',
       gruppen: ['alle', 'administration'],
       reihenfolge: 30,
-      quellen: ['src/auth/session.rs', 'frontend/src/offline/'],
+      quellen: ['crates/lifeline-einsatz/src/auth/session.rs', 'frontend/src/offline/'],
       text: 'Wer ein Gerät verliert, meldet es sofort.\n',
     });
   });
@@ -34,7 +34,13 @@ describe('leseKapitel', () => {
     ['unbekannte Gruppe', ROH.replace('administration', 'leitstelle')],
     ['ohne Gruppe', ROH.replace('[alle, administration]', '[]')],
     ['Reihenfolge keine Zahl', ROH.replace('reihenfolge: 30', 'reihenfolge: drei')],
-    ['ohne Quellen', ROH.replace('quellen: [src/auth/session.rs, frontend/src/offline/]\n', '')],
+    [
+      'ohne Quellen',
+      ROH.replace(
+        'quellen: [crates/lifeline-einsatz/src/auth/session.rs, frontend/src/offline/]\n',
+        '',
+      ),
+    ],
     ['unbekannter Schlüssel', ROH.replace('reihenfolge: 30', 'reihenfolge: 30\nautor: x')],
   ])('wirft bei %s', (_fall, roh) => {
     expect(() => leseKapitel('x', roh)).toThrow();

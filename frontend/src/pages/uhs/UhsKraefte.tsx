@@ -68,7 +68,7 @@ interface AdhocWerte {
  * Kräfte einer UHS (LFH-1045, Spec `uhs-staerke`): die Stärke aus den zugeordneten Einsatzkräften,
  * ihre Qualifikationen als Zahl je Bezeichnung und die Zuordnung selbst. Geteilt von der
  * UHS-Detailseite (Einsatzleitung) und dem Bereich „UHS“ des UHS-Laptops; der Server begrenzt das
- * Gerät auf die eigene UHS (`src/geraet/stelle.rs`).
+ * Gerät auf die eigene UHS (`crates/lifeline-einsatz/src/geraet/stelle.rs`).
  */
 export default function UhsKraefte({ einsatzId, uhs, schreibgeschuetzt, einheitZuordnen }: Props) {
   const qc = useQueryClient();

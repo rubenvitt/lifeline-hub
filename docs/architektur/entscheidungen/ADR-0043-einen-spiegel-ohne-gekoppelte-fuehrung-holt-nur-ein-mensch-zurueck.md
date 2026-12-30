@@ -4,10 +4,10 @@ titel: Einen Spiegel ohne gekoppelte Führung holt nur ein Mensch zurück
 status: akzeptiert
 datum: 2026-11-13
 gilt_fuer:
-  - src/instanz/fuehrung/**
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/**
   - src/routes/fuehrung.rs
-  - src/instanz/spiegel/fuehrung.rs
-  - src/einsatz/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs
+  - crates/lifeline-einsatz/src/einsatz/repo.rs
   - frontend/src/instanz/Fuehrung*
   - frontend/src/instanz/fuehrung*
   - frontend/src/einsatz/spiegel/SpiegelBand.tsx
@@ -38,12 +38,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'fuehrung_beendet_sql!' src/einsatz/repo.rs
-verlange 'fuehrung_beendet_sql!\(\)' src/instanz/fuehrung/repo.rs
+verlange 'fuehrung_beendet_sql!' crates/lifeline-einsatz/src/einsatz/repo.rs
+verlange 'fuehrung_beendet_sql!\(\)' crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs
 verbiete 'dienst::zurueckholen\(' 'src/**/*.rs' ':(exclude)src/routes/fuehrung.rs'
-verlange '^pub async fn zurueckholen' src/instanz/fuehrung/repo.rs src/instanz/fuehrung/dienst.rs
+verlange '^pub async fn zurueckholen' crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs crates/lifeline-fuehrung/src/instanz/fuehrung/dienst.rs
 verlange '/api/incidents/\{id\}/command/reclaim' src/app.rs
-verlange 'is_widerrufen_zum_fuehrer' src/instanz/spiegel/fuehrung.rs
+verlange 'is_widerrufen_zum_fuehrer' crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs
 ```
 
 ## Kontext

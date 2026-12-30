@@ -628,7 +628,7 @@ function modulKeyAusId(befehlId: string): string | null {
 }
 
 /**
- * Spiegel von `fts_query` (src/etb/repo.rs): trägt die Eingabe überhaupt ein Token, auf das der
+ * Spiegel von `fts_query` (crates/lifeline-einsatz/src/etb/repo.rs): trägt die Eingabe überhaupt ein Token, auf das der
  * ETB-Volltext antworten KANN?
  *
  * Das Backend verwirft Tokens ohne alphanumerisches Zeichen und lässt den MATCH-Filter ganz weg,

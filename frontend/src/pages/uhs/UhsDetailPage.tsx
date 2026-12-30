@@ -365,6 +365,7 @@ function UhsDetailInhalt() {
           <Stapel abstand="sm">
             {veraltet && (
               <SeitenStandVeraltet
+                deckt={[einsatzKeys.einsatz(einsatzId), einsatzKeys.uhsDetail(einsatzId, uhsId)]}
                 onWiederholen={() => {
                   if (einsatzQuery.isError) void einsatzQuery.refetch();
                   if (detailQuery.isError) void detailQuery.refetch();

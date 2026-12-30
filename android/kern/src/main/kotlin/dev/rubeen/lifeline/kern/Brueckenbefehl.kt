@@ -19,6 +19,15 @@ sealed interface Brueckenbefehl {
     /** Ein `blob:`-Download der Seite; [base64] ist der Inhalt, [name] der Vorschlag der Seite. */
     data class DownloadBlob(val id: Int, val name: String, val base64: String) : Brueckenbefehl
 
+    /**
+     * Meldungen bei geschlossener App (LLH-2633) für den aktiven Server: Kennung und Geheimnis
+     * holen (`background_register`, fragt nach der Freigabe), den Dauerdienst einschalten
+     * (`background_start`, nach der Anmeldung am Server), ausschalten (`background_unregister`),
+     * den Stand lesen (`background_state`) und die Akku-Einstellung öffnen
+     * (`background_battery_settings`).
+     */
+    data class Hintergrund(val id: Int, val was: Hintergrundbefehl) : Brueckenbefehl
+
     /** Unbekannter Befehl oder fehlerhafte Felder; die Seite bekommt eine Ablehnung. */
     data class Ungueltig(val id: Int, val grund: String) : Brueckenbefehl
 }
@@ -28,6 +37,23 @@ sealed interface Antwortwert {
     data object Null : Antwortwert
 
     data class Bool(val wert: Boolean) : Antwortwert
+
+    /** Ein Objekt als fertiger JSON-Text (Antworten der Meldungen bei geschlossener App). */
+    data class Objekt(val json: String) : Antwortwert
+}
+
+/** Die Befehle der Meldungen bei geschlossener App, mit ihren Wire-Namen. */
+enum class Hintergrundbefehl(val cmd: String) {
+    ANMELDEN("background_register"),
+    STARTEN("background_start"),
+    ABMELDEN("background_unregister"),
+    STAND("background_state"),
+    AKKU("background_battery_settings"),
+    ;
+
+    companion object {
+        fun von(cmd: String): Hintergrundbefehl? = entries.firstOrNull { it.cmd == cmd }
+    }
 }
 
 /** Antwort an die Seite; [fehler] `null` erfüllt das Versprechen der Seite, sonst lehnt es ab. */
@@ -63,7 +89,29 @@ interface Huellendienste {
 
     /** Legt einen `blob:`-Download ab und bietet ihn zum Teilen an (Entwurf D8). */
     suspend fun saveDownload(name: String, bytes: ByteArray)
+
+    /**
+     * Kennung und Geheimnis des aktiven Servers für den Dauerdienst (LLH-2633); legt sie beim
+     * ersten Mal an. Die Freigabe für Meldungen prüft [Brueckenausfuehrung] vorher.
+     */
+    suspend fun hintergrundZugang(): Hintergrundzugang = throw IllegalStateException(HINTERGRUND_FEHLT)
+
+    /** Schaltet den Dauerdienst für den aktiven Server ein (nach der Anmeldung am Server). */
+    suspend fun hintergrundStarten(): Unit = throw IllegalStateException(HINTERGRUND_FEHLT)
+
+    /** Schaltet ihn für den aktiven Server aus und vergisst Kennung und Geheimnis. */
+    suspend fun hintergrundAbmelden(): Unit = throw IllegalStateException(HINTERGRUND_FEHLT)
+
+    /** Stand für den aktiven Server; fragt nie nach der Freigabe. */
+    suspend fun hintergrundStand(freigabe: Meldungsfreigabe): Hintergrundstand =
+        Hintergrundstand(freigabe, kennung = null, aktiv = false, akkuOptimiert = false)
+
+    /** Öffnet die Akku-Einstellung des Systems. */
+    fun oeffneAkkuEinstellungen() = Unit
 }
+
+/** Ablehnung, wo die Hülle den Dauerdienst nicht kann. */
+const val HINTERGRUND_FEHLT = "unavailable"
 
 /** Führt einen angenommenen Befehl aus. */
 object Brueckenausfuehrung {
@@ -98,7 +146,31 @@ object Brueckenausfuehrung {
             dienste.saveDownload(befehl.name, bytes)
             Antwortwert.Null
         }
+        is Brueckenbefehl.Hintergrund -> antwort(befehl.id) { hintergrund(befehl.was, dienste) }
         is Brueckenbefehl.Ungueltig -> Brueckenantwort(befehl.id, befehl.grund, Antwortwert.Null)
+    }
+
+    /** Ablehnung, wenn die Person Meldungen nicht erlaubt (die Seite zeigt „blockiert“). */
+    const val VERWEIGERT = "denied"
+
+    private suspend fun hintergrund(was: Hintergrundbefehl, dienste: Huellendienste): Antwortwert = when (was) {
+        Hintergrundbefehl.ANMELDEN -> {
+            if (!isMeldungErlaubt(dienste)) throw IllegalStateException(VERWEIGERT)
+            Antwortwert.Objekt(dienste.hintergrundZugang().json())
+        }
+        Hintergrundbefehl.STARTEN -> {
+            dienste.hintergrundStarten()
+            Antwortwert.Null
+        }
+        Hintergrundbefehl.ABMELDEN -> {
+            dienste.hintergrundAbmelden()
+            Antwortwert.Null
+        }
+        Hintergrundbefehl.STAND -> Antwortwert.Objekt(dienste.hintergrundStand(dienste.loadMeldungsfreigabe()).json())
+        Hintergrundbefehl.AKKU -> {
+            dienste.oeffneAkkuEinstellungen()
+            Antwortwert.Null
+        }
     }
 
     /** Berechtigung beim ersten Aufruf: nur wer noch nie gefragt wurde, wird gefragt. */

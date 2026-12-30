@@ -20,13 +20,14 @@
 # (`cargo run -p karten-service -- schluessel-erzeugen`) und dazu:
 #
 #   KS_MANIFEST_SCHLUESSEL=<privat>
-#   LIFELINE_OFFLINE_KATALOG_SCHLUESSEL=<öffentlich>
+#   KS_MANIFEST_SCHLUESSEL_PQ=<privat>
+#   LIFELINE_OFFLINE_KATALOG_SCHLUESSEL=<öffentlich, h1.…>
 #
 # http://localhost als Kartenquelle gilt nur im Entwicklungsbau (debug), nie im Release.
 #
 # KS_BASE_URL trägt bewusst `localhost` (nicht 127.0.0.1) und KEIN `/maps`: der Lesepfad wird
 # Host-basiert zugeordnet, den Bucket-Alias setzt `mise run garage` (Begründung dort und in
-# src/karte/download.rs).
+# crates/lifeline-fachmodule/src/karte/download.rs).
 #
 # ACHTUNG: `docker compose up` allein genügt NICHT. Website-Flag und Bucket-Alias — ohne die der
 # unsignierte Lesepfad mit 404 antwortet — setzt nur `mise run garage`; nach

@@ -28,7 +28,7 @@ Präfix nimmt der Server unter TLS nicht an.
 
 - **Beim Update** bleibt jede Sitzung angemeldet, auch gekoppelte Geräte: Eine Sitzung
   von vor dem Update kommt beim nächsten Aufruf über TLS noch unter dem alten Namen
-  und geht unter dem neuen zurück (`src/auth/cookie_uebergang.rs`, Migration 0460).
+  und geht unter dem neuen zurück (`crates/lifeline-einsatz/src/auth/cookie_uebergang.rs`, Migration 0460).
   Danach gilt für sie nur noch der neue Name. Das geht 30 Tage lang: Ein Gerät, das
   so lange nicht über TLS kam, meldet sich danach neu an bzw. koppelt neu.
 - **Helfer-Apps** ab LLH-2397 schicken die Sitzung unter beiden Namen. Eine ältere
@@ -44,7 +44,7 @@ Präfix nimmt der Server unter TLS nicht an.
 Der Schlüssel eines Einwurf-Zugangs steht in der URL (`/api/v1/intake/<schlüssel>/…`,
 `docs/api/einwurf.md`). Der Server nimmt einen Einwurf deshalb nur an, wenn er
 verschlüsselt ankam, sonst antwortet er mit `403 tls_required`
-(`src/public_api/einwurf/routen.rs`, `is_tls_nachgewiesen` in `src/extract.rs`):
+(`crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs`, `is_tls_nachgewiesen` in `crates/lifeline-kern/src/extract.rs`):
 
 - **Eigenes TLS:** mit `--tls` gilt jede Anfrage als verschlüsselt.
 - **Hinter einem Reverse-Proxy:** `X-Forwarded-Proto: https` zählt nur, wenn die

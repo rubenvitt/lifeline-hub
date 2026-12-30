@@ -1,8 +1,6 @@
 use super::einsatz_personal::sse_personal;
 use crate::app::AppState;
-use crate::benachrichtigung::{
-    self, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
-};
+use crate::benachrichtigung::{BenachrichtigungBezugTyp, Bezug};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{Bereitstellungsraeume, Einheiten, Fahrzeuge, Material};
@@ -12,51 +10,24 @@ use crate::extract::PfadParam;
 use crate::fahrzeug::besatzung_repo;
 use crate::fahrzeug::disposition_repo::{self, AdhocDaten, FahrzeugPatch};
 use crate::fahrzeug::status_repo;
+pub(crate) use crate::fahrzeug::status_setzen::{
+    sse_fahrzeug, status_wechsel_tx, wieder_verfuegbar_melden,
+};
 use crate::fahrzeug::{
     EinsatzFahrzeugAnzeige, EntlassungAntwort, EntlassungRuecknahmeAntwort, EntlassungVorzustand,
     FahrzeugPatchAntwort, StatusRuecknahmeBeleg,
 };
 use crate::fahrzeug::{ADHOC_TEXT_MAX, BEMERKUNG_MAX};
-use crate::fuehrung::Fuehrungsfunktion;
 use crate::katalog::StatusKategorie;
 use crate::kraefte_disposition;
-use crate::live::LiveEvent;
 use crate::routes::support::{
-    deserialize_optional_field, optional_max, optional_max_tri, parse_flag, pflicht_max,
-    pruefe_koordinate, trimme_tri,
+    deserialize_optional_field, merke_client_id, optional_max, optional_max_tri, parse_client_id,
+    parse_flag, pflicht_max, pruefe_koordinate, trimme_tri, zeile_mit_client_id, KraftTabelle,
 };
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
-
-/// SSE-Notify (Lage-Karte): Fahrzeug-Disposition hat sich geändert.
-pub(crate) fn sse_fahrzeug(state: &AppState, einsatz_id: i64, ef_id: i64) {
-    state
-        .live
-        .publiziere_objekt(einsatz_id, LiveEvent::Fahrzeug, "fahrzeug_id", ef_id);
-}
-
-/// Meldet nach dem Commit, dass ein Fahrzeug oder eine Einheit mit Handstatus wieder verfügbar
-/// ist (Spec `benachrichtigungen`, „Einheit oder Fahrzeug wieder verfügbar“, design.md D11): an
-/// EL und S3, ohne den Auslöser. Ob der Wechsel zählt, entscheidet der Aufrufer mit
-/// [`StatusKategorie::wird_wieder_verfuegbar`] auf dem Vor- und Nachzustand seiner Transaktion.
-pub(super) async fn wieder_verfuegbar_melden(
-    state: &AppState,
-    einsatz_id: i64,
-    bezug: Bezug,
-    ausloeser: i64,
-) {
-    benachrichtigung::melden(
-        &state.pool,
-        &state.live,
-        Anlass::neu(einsatz_id, BenachrichtigungArt::WiederVerfuegbar, bezug)
-            .von(ausloeser)
-            .an(Adressat::Funktion(Fuehrungsfunktion::El))
-            .an(Adressat::Funktion(Fuehrungsfunktion::S3)),
-    )
-    .await;
-}
 
 #[derive(Debug, Deserialize)]
 pub struct ListeParams {
@@ -97,16 +68,22 @@ pub struct AdhocBody {
 pub struct DisponierenBody {
     pub fahrzeug_id: Option<i64>,
     pub adhoc: Option<AdhocBody>,
+    /// Idempotenzschlüssel (LLH-2695): Steht im Einsatz schon ein Fahrzeug unter ihm, legt der
+    /// zweite Versuch nichts an und liefert es im jetzigen Stand.
+    pub client_id: Option<String>,
 }
 
 /// POST /api/incidents/{id}/vehicles — Stamm-Fahrzeug disponieren ODER Ad-hoc anlegen.
-/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag.
+/// Schreibberechtigt + aktiver Einsatz. Schreibt ETB-Eintrag. Mit `client_id` wiederholbar
+/// (LLH-2695): Die Wiederholung antwortet 201 mit dem Fahrzeug im jetzigen Stand, ohne ETB und
+/// ohne Live-Meldung.
 pub async fn disponieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
     JsonBody(body): JsonBody<DisponierenBody>,
 ) -> Result<(StatusCode, Json<EinsatzFahrzeugAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let client_id = parse_client_id(body.client_id.as_deref())?;
     // Validierung + Aufbereitung VOR der Tx (Vorladen/Guards bleiben außerhalb des Tx-Bodys).
     enum Vorbereitet {
         Stamm(i64),
@@ -149,7 +126,16 @@ pub async fn disponieren(
     // (BEGIN IMMEDIATE + Retry). Der In-Tx-Reload liefert die aufgelöste Anzeige (funkrufname)
     // für ETB-Text UND Response. SSE erst nach dem Commit (Reinheits-Kontrakt).
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    // LLH-2695: Steht die Kennung schon im Einsatz, war es der erste Versuch (kein ETB).
     let (anzeige, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        if let Some(cid) = client_id.as_deref() {
+            if let Some(id) =
+                zeile_mit_client_id(conn, KraftTabelle::Fahrzeug, einsatz_id, cid).await?
+            {
+                let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, id, true).await?;
+                return Ok((anzeige, None));
+            }
+        }
         let disponiert = match &vorbereitet {
             // Ein entlassenes oder storniertes Fahrzeug wird wieder aufgenommen (LLH-1079, D7).
             Vorbereitet::Stamm(fahrzeug_id) => {
@@ -187,6 +173,13 @@ pub async fn disponieren(
                 reaktiviert: false,
             })?,
         };
+        merke_client_id(
+            conn,
+            KraftTabelle::Fahrzeug,
+            disponiert.id,
+            client_id.as_deref(),
+        )
+        .await?;
         let anzeige =
             disposition_repo::load_anzeige_tx(conn, einsatz_id, disponiert.id, true).await?;
         let text = if disponiert.reaktiviert {
@@ -197,8 +190,11 @@ pub async fn disponieren(
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
                 .await?;
-        Ok((anzeige, etb_id))
+        Ok((anzeige, Some(etb_id)))
     })?;
+    let Some(etb_id) = etb_id else {
+        return Ok((StatusCode::CREATED, Json(anzeige)));
+    };
     // `fahrzeug` frischt das Einsatztagebuch nicht auf, der Eintrag geht eigens hinaus
     // (LLH-1952).
     state.live.publiziere(einsatz_id, etb_id);
@@ -300,10 +296,14 @@ pub struct DispoPatchBody {
     pub erwartet: Option<DispoErwartet>,
 }
 
-/// Altwerte der Disposition, dreiwertig wie [`DispoPatchBody`]. Der Status trägt keinen: ein
-/// Wechsel ist eine Handlung mit eigenem ETB-Eintrag.
+/// Altwerte der Disposition, dreiwertig wie [`DispoPatchBody`]. `status_id` ist der gesehene
+/// Status (`null` = kein Status): hat ihn inzwischen jemand gewechselt, 409 `veraltet` statt eines
+/// stillen Überschreibens. [`status_setzen_intern`] vergleicht nicht: dort hat niemand einen
+/// Status gesehen.
 #[derive(Debug, Default, Deserialize)]
 pub struct DispoErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub status_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub bemerkung: Option<Option<String>>,
     pub funkrufname: Option<String>,
@@ -317,132 +317,11 @@ pub struct DispoErwartet {
     pub opta: Option<Option<String>>,
 }
 
-/// Der Statuswechsel eines Fahrzeugs in der Transaktion, nachdem `update_tx` geschrieben hat:
-/// Zeitachse der Einheit (LFH-552), das gemerkte Ereignis für „Rückgängig“ (D8) und der
-/// System-ETB. Ohne Wechsel nichts. Geteilt von [`update`] und [`status_setzen_intern`].
-#[allow(clippy::too_many_arguments)]
-async fn status_wechsel_tx(
-    conn: &mut sqlx::SqliteConnection,
-    einsatz_id: i64,
-    benutzer_id: i64,
-    ef_id: i64,
-    startwert: i64,
-    jetzt: &str,
-    vorher: &EinsatzFahrzeugAnzeige,
-    nachher: &EinsatzFahrzeugAnzeige,
-) -> Result<(crate::zeitachse::repo::Beruehrt, Option<i64>), AppError> {
-    let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
-    let mut etb_id = None;
-    if vorher.status_id != nachher.status_id {
-        // LFH-552: ein markierter Status wirkt über die Einheit des Fahrzeugs auf deren
-        // Zeitachse (erstes Fahrzeug bzw. alle für die Entlassung) und per Fan-out auf die
-        // ihrer Personen; deren Leser erreicht nach dem Commit `personal`.
-        if let Some(sid) = nachher.status_id {
-            if let Some((_, id, b)) = crate::zeitachse::repo::aus_fahrzeugstatus_tx(
-                conn,
-                einsatz_id,
-                benutzer_id,
-                ef_id,
-                sid,
-                jetzt,
-            )
-            .await?
-            {
-                beruehrt = b;
-                // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
-                disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id).await?;
-            }
-        }
-        etb_id = Some(
-            crate::etb::system_audit_tx(
-                conn,
-                einsatz_id,
-                benutzer_id,
-                startwert,
-                &crate::fahrzeug::etb_text_status_wechsel(
-                    &nachher.funkrufname,
-                    vorher.status_label.as_deref(),
-                    nachher.status_label.as_deref(),
-                ),
-            )
-            .await?,
-        );
-    }
-    Ok((beruehrt, etb_id))
-}
-
-/// Setzt den Status eines Fahrzeugs ohne weitere Angaben, mit allem, was [`update`] bei einem
-/// Wechsel tut (ETB, Zeitachse, Live-Meldungen, „wieder verfügbar“). Für die Statusfolge der
-/// Helfer-App (LLH-2154, `helfer::status_folgt`); ein entlassenes Fahrzeug → 409 wie dort.
-/// Liefert, ob sich der Status geändert hat.
-pub(crate) async fn status_setzen_intern(
-    state: &AppState,
-    einsatz_id: i64,
-    ef_id: i64,
-    status_id: i64,
-    benutzer_id: i64,
-) -> Result<bool, AppError> {
-    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
-    let jetzt = crate::zeit::jetzt();
-    let keine = crate::feld_cas::ExpectedValues::new();
-    let (vorher, nachher, beruehrt, etb_id) = crate::write_retry!(&state.pool, |conn| {
-        let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
-        let patch = FahrzeugPatch {
-            status_id: Some(status_id),
-            gesetzt_von: Some(benutzer_id),
-            bemerkung: None,
-            funkrufname: None,
-            fahrzeugtyp: None,
-            kennzeichen: None,
-            traegerorganisation: None,
-            opta: None,
-        };
-        disposition_repo::update_tx(conn, einsatz_id, ef_id, patch, &keine).await?;
-        let nachher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
-        let (beruehrt, etb_id) = status_wechsel_tx(
-            conn,
-            einsatz_id,
-            benutzer_id,
-            ef_id,
-            startwert,
-            &jetzt,
-            &vorher,
-            &nachher,
-        )
-        .await?;
-        Ok((vorher, nachher, beruehrt, etb_id))
-    })?;
-    if vorher.status_id == nachher.status_id {
-        return Ok(false);
-    }
-    if let Some(etb_id) = etb_id {
-        state.live.publiziere(einsatz_id, etb_id);
-    }
-    sse_fahrzeug(state, einsatz_id, ef_id);
-    if let Some(einheit_id) = nachher.einheit_id {
-        super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
-    }
-    for ep_id in &beruehrt.personen {
-        sse_personal(state, einsatz_id, *ep_id);
-    }
-    super::abloesung::publish_kopplung(state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
-    if StatusKategorie::wird_wieder_verfuegbar(vorher.status_kategorie, nachher.status_kategorie) {
-        wieder_verfuegbar_melden(
-            state,
-            einsatz_id,
-            Bezug::neu(BenachrichtigungBezugTyp::Fahrzeug, ef_id),
-            benutzer_id,
-        )
-        .await;
-    }
-    Ok(true)
-}
-
 /// PATCH /api/incidents/{id}/vehicles/{ef_id} — Status, Bemerkung und bei Ad-hoc-Fahrzeugen
 /// Funkrufname, Typ, Kennzeichen, Träger und OPTA (LLH-1073). Ein Statuswechsel schreibt einen
 /// ETB-Eintrag, geänderte Angaben zusammen einen weiteren; die Bemerkung keinen. Reihenfolge:
-/// 400 (Feld) → 404 (Zeile) → 409 (beendet) → 422 (Angaben an einem Stamm-Fahrzeug).
+/// 400 (Feld) → 422 (Altwert ohne Änderung desselben Felds) → 404 (Zeile) → 409 (beendet) → 422
+/// (Angaben an einem Stamm-Fahrzeug) → 409 `veraltet` (ein Altwert aus `erwartet` ist überholt).
 pub async fn update(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
@@ -483,6 +362,11 @@ pub async fn update(
     crate::feld_cas::pruefe_felder(
         &[
             (
+                "status_id",
+                erwartet.status_id.is_some(),
+                body.status_id.is_some(),
+            ),
+            (
                 "bemerkung",
                 erwartet.bemerkung.is_some(),
                 bemerkung.is_some(),
@@ -518,11 +402,12 @@ pub async fn update(
     let erwartet_traeger = trimme_tri(erwartet.traegerorganisation);
     let erwartet_opta = trimme_tri(erwartet.opta);
     let altwerte = {
-        use crate::feld_cas::ExpectedValue::Text;
+        use crate::feld_cas::ExpectedValue::{Integer, Text};
         fn text(v: &Option<Option<String>>) -> Option<crate::feld_cas::ExpectedValue<'_>> {
             v.as_ref().map(|v| Text(v.as_deref()))
         }
         let mut w = crate::feld_cas::ExpectedValues::new();
+        w.push("status_id", erwartet.status_id.map(Integer));
         w.push("bemerkung", text(&erwartet_bemerkung));
         w.push(
             "snap_funkrufname",
@@ -625,12 +510,18 @@ pub async fn update(
     // Der Fan-out hat die Zeitachse dieser Personen geschrieben; ihre Leser mit nur
     // Personalrecht erreicht weder `fahrzeug` noch `einheit` (LLH-1185).
     for ep_id in &beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Eintreffen oder Entlassung der Einheit hat ihre Schicht berührt (LLH-1128), Alarmierung
     // oder Eintreffen einer geplanten ablösenden Einheit ist ein Hinweis (LLH-1131).
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
     // Vor- und Nachzustand stammen aus der Transaktion: ein wiederholter Patch mit demselben
     // Status meldet nicht noch einmal.
     if StatusKategorie::wird_wieder_verfuegbar(vorher.status_kategorie, nachher.status_kategorie) {
@@ -704,10 +595,11 @@ pub async fn status_zuruecknehmen(
         super::einsatz_einheit::sse_einheit(&state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     super::abloesung::publish_kopplung(
-        &state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &ergebnis.beruehrt.abloesung,
         &ergebnis.beruehrt.hinweise,
@@ -927,7 +819,7 @@ pub(super) async fn melde_entlassen(
         super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.besatzung {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Die Beladung steht jetzt ohne Ort (LLH-1224 D13): Live je Posten.
     for em_id in &ergebnis.material {
@@ -958,7 +850,7 @@ pub(super) async fn melde_ruecknahme(
         super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.besatzung {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     for em_id in &ergebnis.beladung {
         super::einsatz_material::sse_material(state, einsatz_id, *em_id);
@@ -1104,7 +996,7 @@ pub async fn besatzung_zuordnen(
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
         sse_fahrzeug(&state, einsatz_id, ef_id);
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1114,6 +1006,10 @@ pub async fn besatzung_zuordnen(
 pub struct BesatzungBody {
     /// Personen des Einsatzes (`einsatz_personal.id`); höchstens `SAMMEL_MAX`, entdoppelt.
     pub ep_ids: Vec<i64>,
+    /// Wo jede von ihnen beim Auslösen stand; steht eine woanders, 409 `veraltet` für alle. Fehlt
+    /// es, wird ohne Vergleich geschrieben.
+    #[serde(default)]
+    pub expected: Option<super::einsatz_personal::PlatzierungErwartet>,
 }
 
 /// Die Personenliste beim Übernehmen: leer oder mehr als `SAMMEL_MAX` (gezählt vor dem
@@ -1134,7 +1030,8 @@ fn check_ep_ids(ids: &[i64]) -> Result<Vec<i64>, AppError> {
 /// POST /api/incidents/{id}/vehicles/{ef_id}/crew — mehrere Personen in einem Schritt als
 /// Besatzung zuordnen („Personal der Einheit übernehmen“, LLH-1073, design.md D12). Alles oder
 /// nichts: Fahrzeug beendet → 409, unbekannt → 404; Vorprüfung der Personen in einer Abfrage
-/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Additiv und
+/// (unbekannt oder fremd, beendet → 422 mit Grund je Person), dann ein UPDATE. Mit `expected` muss
+/// das Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`). Additiv und
 /// exklusiv wie der Einzelweg. Genau ein ETB-Eintrag für alle, die neu aufsitzen; wer schon auf
 /// dem Fahrzeug sitzt, ändert nichts. Ereignisse für das Ziel, jedes verlassene Fahrzeug und jede
 /// Person.
@@ -1146,11 +1043,24 @@ pub async fn besatzung_uebernehmen(
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let ep_ids = check_ep_ids(&body.ep_ids)?;
+    let erwartet = body.expected.map(|e| e.platzierung()).transpose()?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (neu, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let fahrzeug = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
         disposition_repo::require_aktiv_tx(conn, einsatz_id, ef_id).await?;
         let personen = besatzung_repo::check_besatzung_menge_tx(conn, einsatz_id, &ep_ids).await?;
+        if let Some(platz) = erwartet {
+            crate::einheit::mitglied_repo::require_platz_tx(conn, einsatz_id, &ep_ids, platz)
+                .await?;
+            // Umgesetzt wird innerhalb der gesehenen Einheit; ist das Fahrzeug inzwischen woanders,
+            // säßen die Personen sonst auf dem einer fremden.
+            if fahrzeug.einheit_id != platz.einheit_id {
+                return Err(AppError::UnprocessableEntity(format!(
+                    "Das Fahrzeug «{}» gehört nicht zur Einheit der Personen",
+                    fahrzeug.funkrufname
+                )));
+            }
+        }
         let neu: Vec<besatzung_repo::PersonDerMenge> = personen
             .into_iter()
             .filter(|p| p.vorher != Some(ef_id))
@@ -1182,7 +1092,7 @@ pub async fn besatzung_uebernehmen(
         sse_fahrzeug(&state, einsatz_id, alt);
     }
     for p in &neu {
-        sse_personal(&state, einsatz_id, p.ep_id);
+        sse_personal(&state.live, einsatz_id, p.ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1217,7 +1127,7 @@ pub async fn besatzung_freigeben(
     })?;
     state.live.publiziere(einsatz_id, etb_id);
     sse_fahrzeug(&state, einsatz_id, ef_id);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
 }
 

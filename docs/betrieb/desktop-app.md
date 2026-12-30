@@ -153,6 +153,28 @@ baut es neu, wenn es schon geschlossen war. Zeigen mehrere Fenster denselben Ein
 eine Benachrichtigung für sich; als Mitteilung des Systems erscheint dieselbe Meldung (gleicher
 Titel und Text) innerhalb von 3 Sekunden nur einmal.
 
+### Fenster und Schirme merken (LLH-2731)
+
+Die App merkt sich je Fenster Schirm, Lage, Größe, „maximiert“, Vollbild und die zuletzt offene
+Seite und stellt beim nächsten Start alle wieder her, jedes auf seinem Schirm und seiner Seite.
+Gemerkt wird nur der Pfad der Seite, nie der Suchteil (`?q=…`). Gespeichert alle 10 Sekunden,
+beim Schließen eines Fensters und beim Beenden in `fenster.json` neben `verbindung.json`.
+
+- **Ein Fenster schließen** heißt: beim nächsten Start nicht wieder. Das letzte Fenster, mit dem
+  die App endet, und alle Fenster beim Beenden über das Menü kommen wieder.
+- **Fehlt ein Schirm beim Start** (Laptop allein, Fernseher aus), öffnet das erste Fenster
+  trotzdem, die anderen und die Wand nicht. Das Menü nennt sie dann unter **„Fehlende Fenster
+  öffnen: …“** und öffnet sie auf Wunsch, auf ihrem Schirm, wenn er inzwischen da ist, sonst
+  versetzt zum vorderen Fenster. Einen Schirm erkennt die App an seinem Namen (bei zwei gleichen
+  Modellen zusätzlich an seiner Lage); ohne Namen nur an Lage und Auflösung.
+- **„Wand öffnen“** (Menü „Fenster“, Windows: „Lifeline Hub“) öffnet die Wand des Einsatzes, in
+  dem das vordere Fenster steht, oder holt die offene nach vorn. Eine neue Wand kommt auf einen
+  Schirm, auf dem noch kein Fenster der App steht (der Fernseher), dort maximiert; gibt es keinen,
+  versetzt wie jedes neue Fenster. Ebenso, wenn die Seite selbst „Wand öffnen“ anbietet. Es gibt
+  höchstens eine Wand.
+- Nach einem Serverwechsel beginnen die gemerkten Fenster auf der Startseite; eine Wand und
+  fehlende Fenster des alten Servers kommen nicht mit.
+
 ## Neue Fenster, fremde Links, Dateien (LFH-782)
 
 Ein Webview öffnet von sich aus weder Tabs noch fremde Seiten. Die App entscheidet deshalb
@@ -239,14 +261,17 @@ der installierten Version (LLH-1280, LLH-1545):
 - **Auf Wunsch prüfen:** Menü „Lifeline Hub“ → „Nach Updates suchen…“. Das meldet auch „Sie
   verwenden die aktuelle Version“.
 - Jedes Update ist signiert. Passt die Signatur nicht zum öffentlichen Schlüssel in der App
-  (`src-tauri/tauri.conf.json`, `plugins.updater.pubkey`), meldet sie das nach dem Laden,
+  (`src-tauri/updater-schluessel.pub`, solange die leer ist `src-tauri/tauri.conf.json`,
+  `plugins.updater.pubkey`), meldet sie das nach dem Laden,
   installiert nichts und läuft in der alten Version weiter.
 
 ## Signaturschlüssel des Updaters
 
 Die Update-Archive signiert der Release-Lauf (`.github/workflows/desktop.yml`,
-aus `artefakte.yml`) mit einem Ed25519-Schlüssel (minisign). Den öffentlichen Teil trägt jede
-installierte App. Die Signier-Secrets liegen seit LLH-2211 nur im
+aus `artefakte.yml`) mit minisign: bis zum Wechsel mit Ed25519, danach mit SLH-DSA-SHA2-128s
+(Minisign 2, quantensicher, LLH-2656, ADR-0191). Den öffentlichen Teil trägt jede installierte App.
+Einen SLH-DSA-Schlüssel kennt tauri-cli nicht; der Lauf erkennt ihn am Secret und signiert dann
+nach dem Bau mit `crates/updater-signatur` (die `.sig` ist rund 14 KB statt 0,4 KB). Die Signier-Secrets liegen seit LLH-2211 nur im
 Environment `signatur` (Deployment-Refs nur Tags `v*`), nie als Repository-Secret; signiert wird
 nur ein Tag der Release-App auf seinem Kanal
 ([ADR-0132](../architektur/entscheidungen/ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md),
@@ -273,10 +298,51 @@ op read --no-newline "op://Dev/jz5254ilixliaoxnlqji5iet7y/password" | gh secret 
 
 **Der 1Password-Eintrag ist die Sicherung.** Geht der private Schlüssel
 verloren, nimmt keine installierte App mehr ein Update an. Dann hilft nur ein neues
-Schlüsselpaar (`cargo tauri signer generate`), der neue öffentliche Schlüssel in
-`tauri.conf.json` und eine **einmalige Neuinstallation von Hand** auf jedem Gerät. Fehlt das
+Schlüsselpaar (`cargo run -p updater-signatur -- schluessel-erzeugen`), der neue öffentliche
+Schlüssel in `src-tauri/updater-schluessel.pub` und eine **einmalige Neuinstallation von Hand**
+auf jedem Gerät. Fehlt das
 Secret im Lauf, bricht der Desktop-Bau mit einer Meldung ab. Die Server-Artefakte entstehen
 trotzdem.
+
+### Wechsel auf SLH-DSA (LLH-2656)
+
+Eine installierte App prüft nur gegen den Schlüssel, den sie trägt. Deshalb geht der Wechsel über
+ein **Zwischen-Release**, das noch mit dem alten Schlüssel signiert ist und schon den neuen trägt:
+
+1. **Paar erzeugen**, auf dem eigenen Rechner, nicht in einer Cloud-Sitzung. Das Passwort kommt
+   aus der Umgebung, damit es nicht in der Shell-Geschichte steht:
+   ```bash
+   read -rs UPDATER_SIGNATUR_PASSWORT && export UPDATER_SIGNATUR_PASSWORT
+   cargo run -q -p updater-signatur -- schluessel-erzeugen
+   ```
+   Privaten Schlüssel und Passwort als neuen 1Password-Eintrag ablegen (den alten behalten).
+   **Erledigt am 29.12.2026 (LLH-2658):** Tresor „Dev“, Eintrag „Lifeline Hub –
+   Updater-Signaturschlüssel SLH-DSA“ (`5kzzth7x4zdhjcv3bftafkit6i`), Passwort im Feld
+   `password`, die Schlüssel als Dateien `privater-schluessel` und `oeffentlicher-schluessel`.
+   Öffentlicher Schlüssel `161B8E3E728C7A72`.
+2. **Öffentlichen Schlüssel einchecken:** die ausgegebene Zeile in
+   `src-tauri/updater-schluessel.pub`, PR gegen `alpha`. Der Test
+   `updater_schluessel_ist_leer_oder_slh_dsa` fängt einen Tippfehler.
+3. **Zwischen-Release:** das nächste Release mit dieser Zeile, auf allen Kanälen (Alpha, Beta,
+   stabil), wie gewohnt mit dem alten Ed25519-Secret signiert. Ab ihm nimmt die App nur noch
+   SLH-DSA-Updates an.
+4. **Secrets tauschen,** sobald das Zwischen-Release auf jedem Kanal veröffentlicht ist:
+   `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` im Environment
+   `signatur` auf den neuen Schlüssel setzen. Das Protokoll des Laufs zeigt dann
+   `Updater-Schlüssel: slh-dsa` und `signiert (SLH-DSA)`.
+   ```bash
+   op read "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/privater-schluessel" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env signatur
+   ```
+   ```bash
+   op read --no-newline "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
+   ```
+   Danach gilt der neue Eintrag als Ablage (Abschnitt oben nachziehen); den alten Ed25519-Eintrag
+   behalten, bis kein Gerät mehr vor dem Zwischen-Release steht.
+
+Eine App, die das Zwischen-Release überspringt (älter als es und erst nach dem Tausch geprüft),
+nimmt kein Update mehr an und braucht eine Neuinstallation von Hand. Passt das neue Secret nicht
+zu `updater-schluessel.pub`, bricht der Bau ab, statt ein Release zu signieren, das keine App
+annimmt.
 
 ## Signierung und Notarisierung (macOS)
 

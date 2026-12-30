@@ -27,7 +27,7 @@ export const BBOX_MIN_ZOOM = 10;
 
 /**
  * Größte Spanne eines Energie-Ausschnitts in Grad je Achse — wie `ENERGIE_MAX_SPANNE_GRAD` im
- * Backend (`src/karte/quellen.rs`). Der Zoom allein bremst nicht: bei Zoom 10 zeigt ein breiter
+ * Backend (`crates/lifeline-fachmodule/src/karte/quellen.rs`). Der Zoom allein bremst nicht: bei Zoom 10 zeigt ein breiter
  * Schirm mehr als ein Grad. Das Frontend prüft selbst, statt eine Anfrage zu schicken, die mit 400
  * abgelehnt wird und die Ebene auf „offline" setzt.
  */
@@ -43,7 +43,7 @@ export function fitsEnergieAusschnitt(bbox: string): boolean {
 
 /**
  * Größte Spanne eines Copernicus-Ausschnitts in Grad je Achse — wie `COPERNICUS_MAX_SPANNE_GRAD`
- * im Backend (`src/karte/copernicus.rs`, LLH-1200). Ein großes Hochwasser liefert je Gebiet
+ * im Backend (`crates/lifeline-fachmodule/src/karte/copernicus.rs`, LLH-1200). Ein großes Hochwasser liefert je Gebiet
  * mehrere MB; ganz Deutschland auf einmal wäre zu viel.
  */
 const COPERNICUS_MAX_SPANNE_GRAD = 3;
@@ -364,7 +364,7 @@ export const FACHEBENEN: Record<FachebeneQuelle, FachebeneDef> = {
     geometrieTyp: 'punkt',
     drohnenlage: true,
     // Kein Server-Cache: die Lage liegt im Arbeitsspeicher und erneuert sich im Takt des Adapters
-    // (`intervall_vorschlag_s` = 5 s, `src/drohne/art.rs`). Ein Poll ohne neuen Stand kostet ein
+    // (`intervall_vorschlag_s` = 5 s, `crates/lifeline-fachmodule/src/drohne/art.rs`). Ein Poll ohne neuen Stand kostet ein
     // 304. Wächter in `fachebenen.test.ts`.
     pollMs: 5_000,
     bboxAbhaengig: false,

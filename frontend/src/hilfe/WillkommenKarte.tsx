@@ -57,11 +57,11 @@ export default function WillkommenKarte() {
           <>
             <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
               <li>
-                Hier stehen die Einsätze. In einem Einsatz führen links die Module durch die Arbeit.
+                Hier stehen die Einsätze. In einem Einsatz führen die Module durch die Arbeit.
               </li>
               <li>
-                <Tastenkuerzel>?</Tastenkuerzel> oder der Knopf mit dem Fragezeichen öffnet die
-                Hilfe zur aktuellen Seite.
+                <Tastenkuerzel>?</Tastenkuerzel> oder „Hilfe zu dieser Seite“ öffnet das passende
+                Kapitel.
               </li>
               <li>
                 {istBeruehrung ? (

@@ -59,6 +59,12 @@ fn passkey() -> SoftwarePasskey {
 async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
     let hub = instanz(hub_an).await;
     let elw = instanz(elw_an).await;
+    koppeln(&hub, &elw).await;
+    (hub, elw)
+}
+
+/// Koppelt zwei schon laufende Instanzen (siehe [`gekoppelt_mit`]).
+async fn koppeln(hub: &Instanz, elw: &Instanz) {
     let p = passkey();
     let oeff = p.oeffentlich();
     {
@@ -97,7 +103,6 @@ async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    (hub, elw)
 }
 
 async fn gekoppelt() -> (Instanz, Instanz) {
@@ -3801,6 +3806,152 @@ async fn rueckuebergabe_bringt_keine_doppelten() {
     assert_eq!(etb_nummern(&hub, h).await, am_elw);
 }
 
+/// Alarmzeile einer Meldung: (quittiert_at, erledigt_at, gerufen_at).
+type AlarmZeile = (Option<String>, Option<String>, Option<String>);
+
+/// Als Einsatzleitung am ELW erfasste Sofortmeldung, noch in ihrer Bestätigungsfrist.
+async fn sofortmeldung(elw: &Instanz, einsatz: i64) -> i64 {
+    let (s, v) = post(
+        elw,
+        &format!("/api/incidents/{einsatz}/reports"),
+        json!({"absender": "Florian Nord 1", "meldeweg": "funk", "inhalt": "MANV am Deich",
+               "meldungsart": "sofortmeldung", "ereigniszeit": "2026-06-12 09:00:00",
+               "bestaetigung_frist_min": 60}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["id"].as_i64().unwrap()
+}
+
+async fn meldung_bestaetigen(i: &Instanz, einsatz: i64, meldung: i64) {
+    let (s, v) = post(
+        i,
+        &format!("/api/incidents/{einsatz}/reports/{meldung}/confirm"),
+        json!({}),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+}
+
+/// Die eine Alarmzeile zum Bezug an dieser Instanz.
+async fn alarmzeile(i: &Instanz, bezug_typ: &str, bezug: i64) -> AlarmZeile {
+    let zeilen: Vec<AlarmZeile> = sqlx::query_as(
+        "SELECT quittiert_at, erledigt_at, gerufen_at FROM benachrichtigung \
+         WHERE stufe = 'alarm' AND bezug_typ = ? AND bezug_id = ?",
+    )
+    .bind(bezug_typ)
+    .bind(bezug)
+    .fetch_all(&i.pool)
+    .await
+    .unwrap();
+    assert_eq!(zeilen.len(), 1, "{bezug_typ} {bezug}: {zeilen:?}");
+    zeilen[0].clone()
+}
+
+/// Am Spiegel führt kein Weg `erledigt_at` nach. Wer die Führung übernimmt, gleicht seine
+/// Alarmzeilen deshalb mit dem Stand der Sache ab, in beide Richtungen: Bestätigtes ist erledigt,
+/// Offenes bleibt offen; dabei ruft nichts, und „gesehen“ bleibt Sache jedes Empfängers.
+#[tokio::test]
+async fn mit_der_fuehrung_sind_alarme_ohne_ursache_erledigt() {
+    let (hub, elw) = gekoppelt().await;
+    let (erika_elw, _) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    elw_meldet(&elw).await;
+    let h = einsatz_der_akte(&hub, akte).await;
+    let am_elw = [
+        sofortmeldung(&elw, e).await,
+        sofortmeldung(&elw, e).await,
+        sofortmeldung(&elw, e).await,
+    ];
+    abgleichen(&elw).await;
+    let mut am_hub = Vec::new();
+    for m in am_elw {
+        let lokal: String = sqlx::query_scalar(
+            "SELECT lokaler_schluessel FROM spiegel_herkunft \
+             WHERE einsatz_id = ? AND art = 'meldung' AND fremder_schluessel = ?",
+        )
+        .bind(h)
+        .bind(m.to_string())
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+        am_hub.push(lokal.parse::<i64>().unwrap());
+    }
+    // Der gebündelte Alarm eines Wechsels, zu dem keine Schicht mehr läuft.
+    let wechsel = 29_000_000;
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+         erstellt_at) SELECT ?, id, 'abloesung_faellig', 'alarm', 'schichtplan_wechsel', ?, ? \
+         FROM benutzer WHERE benutzername = 'erika'",
+    )
+    .bind(h)
+    .bind(wechsel)
+    .bind(lifeline_hub::zeit::jetzt())
+    .execute(&hub.pool)
+    .await
+    .unwrap();
+
+    meldung_bestaetigen(&elw, e, am_elw[0]).await;
+    abgleichen(&elw).await;
+    let offen: AlarmZeile = (None, None, None);
+    assert!(alarmzeile(&elw, "meldung", am_elw[0]).await.1.is_some());
+    assert_eq!(
+        alarmzeile(&hub, "meldung", am_hub[0]).await,
+        offen,
+        "Vorbedingung: der Spiegel führt nichts nach"
+    );
+
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    assert!(!ist_spiegel(&hub, h).await, "der Hub führt");
+    for (typ, bezug) in [("meldung", am_hub[0]), ("schichtplan_wechsel", wechsel)] {
+        let (quittiert, erledigt, gerufen) = alarmzeile(&hub, typ, bezug).await;
+        assert!(erledigt.is_some(), "{typ}: am Hub erledigt");
+        assert_eq!(
+            (quittiert, gerufen),
+            (None, None),
+            "{typ}: nicht gesehen, kein Ruf"
+        );
+    }
+    for m in [am_hub[1], am_hub[2]] {
+        assert_eq!(
+            alarmzeile(&hub, "meldung", m).await,
+            offen,
+            "Ursache besteht"
+        );
+    }
+
+    // Rückweg: der Hub bestätigt die zweite, dann führt wieder der ELW.
+    mitglied_werden(&hub, h).await;
+    meldung_bestaetigen(&hub, h, am_hub[1]).await;
+    abgleichen(&elw).await;
+    assert_eq!(alarmzeile(&elw, "meldung", am_elw[1]).await, offen);
+    let (s, v) = post(
+        &hub,
+        &format!("/api/incidents/{h}/command/hand-over"),
+        json!({"an": elw.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    assert!(!ist_spiegel(&elw, e).await, "der ELW führt wieder");
+    let (quittiert, erledigt, gerufen) = alarmzeile(&elw, "meldung", am_elw[1]).await;
+    assert!(erledigt.is_some(), "am ELW erledigt");
+    assert_eq!((quittiert, gerufen), (None, None));
+    assert_eq!(
+        alarmzeile(&elw, "meldung", am_elw[2]).await,
+        offen,
+        "Ursache besteht"
+    );
+}
+
 #[tokio::test]
 async fn ein_offener_antrag_am_spiegel_wird_beim_wechsel_genau_einmal_ausgefuehrt() {
     let (hub, elw) = gekoppelt().await;
@@ -5081,6 +5232,7 @@ async fn hub_lehnt_ungueltige_akten_mit_hinweis_ab_und_quittiert_nur_plausible_s
         false,
         false,
         None,
+        false,
     )
     .await
     .unwrap();
@@ -7785,4 +7937,179 @@ async fn unbekannter_schalter_sperrt_nichts() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+// ── Alarme im Verbund (LLH-1679, ADR-0202) ───────────────────────────────────────────────────
+
+/// Eine Alarmmeldung über die signierte Route am Hub; liefert die ID des Vorschlags.
+async fn alarm_am_hub(hub: &Instanz, cred: &lifeline_machine_client::Credentials, nr: &str) -> i64 {
+    let body = serde_json::to_vec(&json!({
+        "external_id": nr,
+        "kind": "neu",
+        "stichwort": "TH 1",
+        "meldung": "ÜBUNG – Starkregen Musterstadt",
+        "ort": { "strasse": "Hauptstraße", "hausnummer": "1", "gemeinde": "Musterstadt" }
+    }))
+    .unwrap();
+    let jti = uuid::Uuid::new_v4().simple().to_string();
+    let (s, _, v) = common::maschine::signiert_mit_body(
+        &hub.app,
+        cred,
+        "POST",
+        "/api/v1/alarms",
+        body,
+        common::maschine::jetzt(),
+        &jti,
+        "198.51.100.41",
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["id"].as_i64().unwrap()
+}
+
+async fn vorschlaege(i: &Instanz) -> Value {
+    let (s, v) = common::anfrage(&i.app, "GET", "/api/incident-suggestions", &i.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+/// Durchstich: Der Hub nimmt den Alarm an und führt, der ELW erfährt nur die Zahl, übernimmt bei
+/// Ankunft und bekommt den Eintrag zur Herkunft. Ein zweiter Alarm wird am Hub mit dem
+/// ELW-geführten Einsatz verknüpft und kommt als Antrag an. Am ELW gibt es keinen Probealarm.
+#[tokio::test]
+async fn hub_nimmt_alarme_an_und_der_elw_uebernimmt_bei_ankunft() {
+    let hub = instanz(true).await;
+    let elw = instanz(true).await;
+    // Ein Einwurf-Zugang des ELW von vor der Kopplung.
+    let (s, z) = post(
+        &elw,
+        "/api/admin/intake-credentials",
+        json!({ "name": "Leitstelle", "scope": "alarmmeldungen:write" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{z}");
+    let zugang = z["zugang"]["id"].as_str().unwrap().to_string();
+    koppeln(&hub, &elw).await;
+    let cred = common::maschine::angebunden(
+        &hub.app,
+        &hub.admin,
+        json!(["alarmmeldungen:write"]),
+        &common::maschine::schluessel(41),
+        "198.51.100.41",
+    )
+    .await;
+
+    // Der ELW erfährt mit der Meldung nur die Zahl offener Vorschläge am Hub.
+    let erster = alarm_am_hub(&hub, &cred, "V-1").await;
+    elw_meldet(&elw).await;
+    let liste = vorschlaege(&elw).await;
+    assert!(liste["items"].as_array().unwrap().is_empty(), "{liste}");
+    assert_eq!(liste["am_hub"]["offen"], 1, "{liste}");
+    assert_eq!(liste["am_hub"]["adresse"], hub.adresse.as_str(), "{liste}");
+    assert!(!liste["am_hub"]["name"].as_str().unwrap().is_empty());
+    assert!(vorschlaege(&hub).await.get("am_hub").is_none());
+
+    // Annehmen am Hub: Der Hub führt, der Vorschlag zählt nicht mehr.
+    let (s, einsatz) = post(
+        &hub,
+        "/api/incidents",
+        json!({ "bezeichnung": "Starkregen", "stichwort": "TH 1", "einsatzvorschlag_id": erster }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{einsatz}");
+    let h = einsatz["id"].as_i64().unwrap();
+    assert_eq!(fuehrung(&hub, h).await["fuehrend"], true);
+    elw_meldet(&elw).await;
+    assert_eq!(vorschlaege(&elw).await["am_hub"]["offen"], 0);
+
+    // Bei Ankunft fragt der ELW die Führung an und übernimmt; die Herkunft steht im ETB.
+    let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
+    let (s, v) = post(
+        &elw,
+        &format!("/api/admin/instance/command/{akte}/request"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let e = einsatz_der_akte(&elw, akte).await;
+    let a = fuehrung(&elw, e).await;
+    assert_eq!(a["fuehrend"], true, "{a}");
+    assert_eq!(a["epoche"], 2);
+    assert!(
+        etb_inhalte(&elw, e)
+            .await
+            .iter()
+            .any(|t| t.starts_with("Einsatz aus Alarmmeldung angelegt")),
+        "{:?}",
+        etb_inhalte(&elw, e).await
+    );
+
+    // Ein zweiter Alarm, am Hub mit dem nun ELW-geführten Einsatz verknüpft: Antrag an den ELW,
+    // gestellt von einer Führungskraft, deren Konto der ELW mit den Stammdaten kennt.
+    let (s, v) = post(
+        &hub,
+        "/api/users",
+        json!({"anzeigename": "fkraft", "benutzername": "fkraft", "passwort": "fkraftpw12345",
+               "org_rolle": "fuehrungskraft"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sqlx::query("UPDATE benutzer SET passwort_wechsel_pflicht = 0 WHERE benutzername = 'fkraft'")
+        .execute(&hub.pool)
+        .await
+        .unwrap();
+    elw_meldet(&elw).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+         SELECT ?, id, 'fuehrungspersonal' FROM benutzer WHERE benutzername = 'fkraft'",
+    )
+    .bind(e)
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+    let fkraft = common::login_cookie(&hub.app, "fkraft", "fkraftpw12345").await;
+    let zweiter = alarm_am_hub(&hub, &cred, "V-2").await;
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incident-suggestions/{zweiter}/link"),
+        &fkraft,
+        Some(&json!({ "einsatz_id": h })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "verknuepft");
+    let antraege: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spiegel_antrag")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    assert_eq!(antraege, 1, "der Eintrag geht als Antrag an den ELW");
+    for _ in 0..2 {
+        lifeline_hub::instanz::spiegel::takt::durchlauf(&hub.pool, Some(&hub.app), true)
+            .await
+            .unwrap();
+        abgleichen(&elw).await;
+    }
+    let am_elw = etb_inhalte(&elw, e).await;
+    assert!(
+        am_elw
+            .iter()
+            .any(|t| t.starts_with("Alarmmeldung mit dem Einsatz verknüpft")),
+        "{am_elw:?}"
+    );
+    assert_eq!(
+        etb_inhalte(&hub, h).await,
+        am_elw,
+        "der Hub spiegelt den Eintrag"
+    );
+
+    // Am gekoppelten ELW kein Probealarm.
+    let (s, v) = post(
+        &elw,
+        &format!("/api/admin/intake-credentials/{zugang}/test-alarm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
 }

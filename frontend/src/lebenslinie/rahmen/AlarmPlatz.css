@@ -1,0 +1,78 @@
+/* Das Blatt „Alarme und Eingänge“. Die Alarme stehen als Text zwischen Haarlinien, nicht in Kästen. */
+.ll-alarme-teil {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+.ll-alarme-titel {
+  margin: 0;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+}
+
+.ll-alarme-neben {
+  margin: 0;
+  color: var(--ll-neben);
+}
+
+.ll-alarme-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+/* Das Wort steht über den Minuten: Neben ihm passten mit Handschuh nur zwei in die Reihe. */
+.ll-alarme-dran {
+  row-gap: 0;
+}
+
+.ll-alarme-dran > span[aria-hidden] {
+  flex-basis: 100%;
+}
+
+.ll-alarme-stoerung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ll-b) * 0.4) var(--ll-a);
+}
+
+.ll-alarme-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-alarme-liste > li {
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Wie zwischen den Punkten eines Blatts (`Blatt.css`), hier steht jeder in seinem `li`. */
+.ll:is([data-hand='hand'], [data-hand='handschuh']) .ll-alarme-liste > li + li > .ll-punkt {
+  margin-block-start: var(--ll-a);
+}
+
+/* Beginnt das Blatt mit der Liste, trennt sie schon die Linie unter seinem Kopf. */
+.ll-alarme-teil > .ll-alarme-liste:first-child > li:first-child {
+  border-block-start: 0;
+}
+
+.ll-alarm {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.4);
+  justify-items: start;
+  padding-block: calc(var(--ll-b) * 0.6);
+}
+
+.ll-alarm-satz {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-alarm-fehler {
+  margin: 0;
+  color: var(--ll-gelbtext);
+  font-weight: 600;
+}

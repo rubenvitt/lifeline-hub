@@ -1,7 +1,7 @@
 /**
  * Ablösung — reine Ableitungen: Einstufung, Modulzähler, Überblick-Marken.
  *
- * Die Einstufung rechnet das Backend beim Lesen (`src/abloesung/mod.rs::einstufung`); das
+ * Die Einstufung rechnet das Backend beim Lesen (`crates/lifeline-fuehrung/src/abloesung/mod.rs::einstufung`); das
  * Frontend rechnet sie NACH, weil die Uhr im Client weitertickt, ohne dass ein neuer Abruf
  * käme. Deshalb dieselbe Regel mit denselben Grenzfällen (genau fällig ⇒ überfällig, genau
  * die Vorwarnzeit ⇒ Vorwarnung), gepinnt wie in den Rust-Tests `einstufung_grenzfaelle` und
@@ -65,6 +65,8 @@ interface AbloesungsMarke {
   text: string;
   /** Anzahl der Einheiten der Gruppe. */
   einheiten: number;
+  /** Die Schichten der Gruppe. */
+  ids: number[];
 }
 
 /**
@@ -89,6 +91,12 @@ export function abloesungsMarken(abloesungen: readonly Abloesung[]): AbloesungsM
       liste.length === 1
         ? `Ablösung ${frueheste.einheit_name}`
         : `Ablösung ${frueheste.abschnitt_name ?? 'Abschnitt'}, ${liste.length} Einheiten`;
-    return { key, zeit: frueheste.faellig_at, text, einheiten: liste.length };
+    return {
+      key,
+      zeit: frueheste.faellig_at,
+      text,
+      einheiten: liste.length,
+      ids: liste.map((a) => a.id),
+    };
   });
 }

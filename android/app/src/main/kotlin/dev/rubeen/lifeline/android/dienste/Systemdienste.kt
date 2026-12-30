@@ -27,10 +27,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import dev.rubeen.lifeline.android.MainActivity
 import dev.rubeen.lifeline.android.R
+import dev.rubeen.lifeline.android.meldungen.Hintergrundempfang
 import dev.rubeen.lifeline.kern.Brueckenausfuehrung
+import dev.rubeen.lifeline.kern.HINTERGRUND_FEHLT
 import dev.rubeen.lifeline.kern.Haptik
+import dev.rubeen.lifeline.kern.Hintergrundstand
+import dev.rubeen.lifeline.kern.Hintergrundzugang
 import dev.rubeen.lifeline.kern.Huellendienste
 import dev.rubeen.lifeline.kern.Meldungsfreigabe
+import dev.rubeen.lifeline.kern.ServerEintrag
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
@@ -43,6 +48,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  *
  * @param webView der WebView des aktiven Servers (Drucken)
  * @param einstellungen `SharedPreferences("lifeline")` mit dem Schalter „Haptik“
+ * @param aktiverServer der Server, dessen Seite die Brücke gerade bedient
+ * @param hintergrund Meldungen bei geschlossener App (LLH-2633)
  */
 class Systemdienste(
     private val activity: ComponentActivity,
@@ -50,6 +57,8 @@ class Systemdienste(
     private val anmelder: Anmelder,
     private val downloads: Downloads,
     private val einstellungen: SharedPreferences,
+    private val aktiverServer: () -> ServerEintrag? = { null },
+    private val hintergrund: Hintergrundempfang? = null,
 ) : Huellendienste {
     private var freigabeWartet: CompletableDeferred<Boolean>? = null
     private val freigabeFrage = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { erlaubt ->
@@ -145,6 +154,39 @@ class Systemdienste(
     override fun startAnmeldung() = anmelder.start()
 
     override suspend fun saveDownload(name: String, bytes: ByteArray) = downloads.saveDownload(name, bytes)
+
+    private fun empfang(): Pair<Hintergrundempfang, ServerEintrag> {
+        val h = hintergrund ?: throw IllegalStateException(HINTERGRUND_FEHLT)
+        val server = aktiverServer() ?: throw IllegalStateException(HINTERGRUND_FEHLT)
+        return h to server
+    }
+
+    override suspend fun hintergrundZugang(): Hintergrundzugang {
+        val (h, server) = empfang()
+        return h.zugang(server.id, server.adresse.text)
+    }
+
+    override suspend fun hintergrundStarten() {
+        val (h, server) = empfang()
+        h.starten(server.id)
+    }
+
+    override suspend fun hintergrundAbmelden() {
+        val (h, server) = empfang()
+        h.abmelden(server.id)
+    }
+
+    override suspend fun hintergrundStand(freigabe: Meldungsfreigabe): Hintergrundstand {
+        val h = hintergrund
+        val server = aktiverServer()
+        if (h == null || server == null) return Hintergrundstand(freigabe, null, aktiv = false, akkuOptimiert = false)
+        val (kennung, aktiv) = h.stand(server.id)
+        return Hintergrundstand(freigabe, kennung, aktiv, h.akkuOptimiert)
+    }
+
+    override fun oeffneAkkuEinstellungen() {
+        hintergrund?.oeffneAkkuEinstellungen()
+    }
 
     companion object {
         /** Kanal der Meldungen der Oberfläche. */

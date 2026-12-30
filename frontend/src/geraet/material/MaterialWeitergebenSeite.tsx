@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { ladeBr } from '../../api/einsatzBereitstellungsraum';
 import { gibMaterialWeiter, listEinsatzMaterial } from '../../api/einsatzMaterial';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
@@ -120,7 +120,7 @@ export default function MaterialWeitergebenSeite() {
     return (
       <EinsatzSeite titel="Weitergeben" breadcrumb={ortspfad}>
         {/* Ohne Netz angehalten ist der Posten nicht geladen, nicht „nicht gefunden“ (LLH-2376). */}
-        {materialQuery.isError || angehaltenOhneStand(materialQuery) ? (
+        {isNichtGeladen(materialQuery) ? (
           <Alert type="error" showIcon title="Material konnte nicht geladen werden" />
         ) : (
           <SeitenLeer titel="Posten nicht im Raum" />
@@ -215,7 +215,7 @@ export default function MaterialWeitergebenSeite() {
   const zielSpalte = (
     <section aria-label="An" data-lfh="weitergeben-ziel">
       <Augenbraue>An</Augenbraue>
-      {brQuery.isError || angehaltenOhneStand(brQuery) ? (
+      {isNichtGeladen(brQuery) ? (
         <Alert type="error" showIcon title="Einheiten im Raum nicht geladen" />
       ) : brQuery.isLoading ? (
         <Spin />

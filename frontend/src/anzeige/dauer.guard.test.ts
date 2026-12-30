@@ -16,7 +16,7 @@
  * ── Was er NICHT sieht ──────────────────────────────────────────────────────────
  * Text ohne Interpolation („alle 6 h“ als Literal), ausgeschriebene Einheiten in festen Sätzen
  * („binnen ${N} Stunden“), Verkettung mit `+`, `${h}:${m}` ohne `padStart`, den Server
- * (`src/zeitdarstellung.rs`, gehalten über `dauer.faelle.json`). {@link AUSNAHMEN} nennt jede
+ * (`crates/lifeline-einsatz/src/zeitdarstellung.rs`, gehalten über `dauer.faelle.json`). {@link AUSNAHMEN} nennt jede
  * bewertete Stelle, an der der Treffer keine Dauer für Menschen ist.
  */
 import { describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ const EINHEIT_IN_JSX = /\{[^{}]+\}\s?(?:min|h)\s*</;
 
 /** Bewertete Treffer, die keine Dauer für Menschen sind: Pfad → Ausschnitt der Zeile. */
 const AUSNAHMEN: Record<string, string[]> = {
-  // Wechselzeit `HH:MM` an den Server (Maschinenformat, `src/schichtmodell/mod.rs`).
+  // Wechselzeit `HH:MM` an den Server (Maschinenformat, `crates/lifeline-fuehrung/src/schichtmodell/mod.rs`).
   '/src/abloesung/dauer.ts': [
     "return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`",
   ],

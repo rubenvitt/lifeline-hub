@@ -576,7 +576,7 @@ export function AusgabeDialog({
   onSchliessen,
 }: AusgabeDialogProps) {
   const [form] = Form.useForm<AusgabeWerte>();
-  // Am gekoppelten Gerät gibt es keine Ortssuche (seine Routenliste, `src/geraet/mod.rs`).
+  // Am gekoppelten Gerät gibt es keine Ortssuche (seine Routenliste, `crates/lifeline-fuehrung/src/geraet/mod.rs`).
   const geraet = useAuthOptional()?.geraet ?? null;
   const sucheIn = geraet == null ? (einsatzId ?? null) : null;
   // Die Bemerkung kann an ihrer Grenze scheitern: der Klappteil geht dann selbst auf, und sein

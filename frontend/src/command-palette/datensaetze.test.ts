@@ -1016,7 +1016,7 @@ describe('baueDatensatzTreffer — Präfixmodi (LFH-391 · C3)', () => {
  */
 describe('etbVolltextMoeglich', () => {
   /**
-   * Die Wahrheitstafel von `fts_query` (src/etb/repo.rs): Tokens ohne alphanumerisches Zeichen
+   * Die Wahrheitstafel von `fts_query` (crates/lifeline-einsatz/src/etb/repo.rs): Tokens ohne alphanumerisches Zeichen
    * fallen weg; bleibt nichts, lässt das Backend den MATCH-Filter ganz weg.
    */
   it.each(['??', '--', '...', '<>', '§$%', '🚒🚑', '  ', ''])('verneint %s', (e) => {
@@ -1313,8 +1313,8 @@ describe('baueDatensatzTreffer — Öffnungsart und Vorschau (LFH-645)', () => {
     for (const { befehl: b } of t) {
       expect(b.ziel, b.id).toBeDefined();
       navigate.mockClear();
-      b.ausfuehren('neuerTab');
-      expect(navigate, b.id).toHaveBeenCalledWith(b.ziel, 'neuerTab');
+      b.ausfuehren('anderesFenster');
+      expect(navigate, b.id).toHaveBeenCalledWith(b.ziel, 'anderesFenster');
     }
   });
 

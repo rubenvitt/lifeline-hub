@@ -63,7 +63,7 @@ describe('syncZustand — Rangfolge der SYNC-Anzeige', () => {
       wort: 'VERBINDE',
       farbe: farbenDunkel.achtung,
     });
-    expect(SYNC_DARSTELLUNG.wiederaufbau.satz(LEER)).toBe('Live-Verbindung wird wiederhergestellt');
+    expect(SYNC_DARSTELLUNG.wiederaufbau.satz(LEER)).toBe('Live-Verbindung wird aufgebaut');
     expect(syncZeigtWort('wiederaufbau', false)).toBe(true);
   });
 

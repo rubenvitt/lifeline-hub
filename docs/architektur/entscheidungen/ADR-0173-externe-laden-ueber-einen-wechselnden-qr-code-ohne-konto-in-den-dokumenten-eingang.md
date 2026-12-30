@@ -4,10 +4,10 @@ titel: Externe laden über einen wechselnden QR-Code ohne Konto in den Dokumente
 status: akzeptiert
 datum: 2026-12-07
 gilt_fuer:
-  - src/dokument/**
-  - src/transfer.rs
+  - crates/lifeline-fachmodule/src/dokument/**
+  - crates/lifeline-fachmodule/src/transfer.rs
   - src/app.rs
-  - src/auth/rate_limit.rs
+  - crates/lifeline-einsatz/src/auth/rate_limit.rs
 herleitung:
   - docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md
 ---
@@ -55,13 +55,13 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'CODE_PRAEFIX: &str = "llh_de_"' 'src/dokument/eingang/mod.rs'
+verlange 'CODE_PRAEFIX: &str = "llh_de_"' 'crates/lifeline-fachmodule/src/dokument/eingang/mod.rs'
 verlange 'transfer::upload_code' 'src/app.rs'
-verlange 'Weg::DokumentEingang' 'src/dokument/eingang/zugriff.rs'
-verlange 'is_tls_nachgewiesen' 'src/dokument/eingang/anzeige.rs'
-verlange 'qr_bereit\(parts\)' 'src/dokument/eingang/zugriff.rs'
-verlange 'ANZEIGE_NIMMT_AN' 'src/dokument/eingang/repo.rs'
-verbiete 'tracing::[a-z]+!\(.*(code|hash)' 'src/dokument/eingang/zugriff.rs' 'src/routes/dokument_eingang_extern.rs'
+verlange 'Weg::DokumentEingang' 'crates/lifeline-fachmodule/src/dokument/eingang/zugriff.rs'
+verlange 'is_tls_nachgewiesen' 'crates/lifeline-fachmodule/src/dokument/eingang/anzeige.rs'
+verlange 'qr_bereit\(parts\)' 'crates/lifeline-fachmodule/src/dokument/eingang/zugriff.rs'
+verlange 'ANZEIGE_NIMMT_AN' 'crates/lifeline-fachmodule/src/dokument/eingang/repo.rs'
+verbiete 'tracing::[a-z]+!\(.*(code|hash)' 'crates/lifeline-fachmodule/src/dokument/eingang/zugriff.rs' 'src/routes/dokument_eingang_extern.rs'
 ```
 
 ## Kontext

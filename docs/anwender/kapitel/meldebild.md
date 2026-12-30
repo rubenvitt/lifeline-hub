@@ -2,7 +2,7 @@
 titel: Kräfte und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/tafel/, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/arbeitsplatz/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/tafel/, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/arbeitsplatz/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, crates/lifeline-fuehrung/src/zeitachse/, src/routes/zeitachse.rs, crates/lifeline-fachmodule/src/meldung/mod.rs, crates/lifeline-einsatz/src/einsatz/effektiv.rs, crates/lifeline-einsatz/src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, crates/lifeline-fuehrung/src/personal/mod.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, crates/lifeline-einsatz/src/meldung/rueckmeldung.rs, crates/lifeline-fuehrung/src/abloesung/kopplung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs]
 ---
 
 ## Überblick
@@ -96,7 +96,7 @@ bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt 
 
 ### Die Tafel am Tablet bedienen
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+Mit der Hand „Finger“ oder „Handschuh“ (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)):
 
 1. Die Tafel mit dem Finger quer rollen. Sie rastet spaltenweise ein, etwa zweieinhalb Spalten
@@ -104,7 +104,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 2. Unter der Tafel steht je Spalte ein Strich; blau sind die Spalten im Bild. Ein Tipp auf einen
    Strich holt seine Spalte nach links.
 
-   ![Tafel in der Bediendichte „Handschuh“: Fragezeile mit „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“, darunter die eingerasteten Spalten und unter der Tafel je Spalte ein Strich](../bilder/meldebild/meldebild-tablet.png)
+   ![Tafel mit der Hand „Handschuh“: Fragezeile mit „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“, darunter die eingerasteten Spalten und unter der Tafel je Spalte ein Strich](../bilder/meldebild/meldebild-tablet.png)
 
 3. In der Fragezeile stehen nur „Wer ist frei“ und „Ohne Rückmeldung“ als eigene Felder. Das
    dritte Feld „Weitere Fragen“ nennt die übrigen vier mit ihrer Zahl und öffnet sie zur Wahl;
@@ -127,7 +127,7 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
    wählen; „Keiner Einheit unterstellen“ hebt die Unterstellung auf.
 4. Mit der Maus geht dasselbe per Ziehen: den Namen einer Person auf eine Karte, ein Fahrzeug oder
    „Nicht eingeteilt“ ziehen, den Kopf einer Karte in die Spalte eines Abschnitts. Gültige Ziele
-   sind während des Ziehens gestrichelt umrandet. In der Bediendichte „Komfortabel“ oder
+   sind während des Ziehens gestrichelt umrandet. Mit der Hand „Finger“ oder
    „Handschuh“ rollt der Finger die Tafel; umgegliedert wird dort über die Schritte 1 bis 3.
 5. Am Fuß der Tafel steht danach, was geschehen ist, etwa „Tim Exempel → Betreuungsgruppe“, mit
    „Rückgängig“. Die Zeile bleibt zehn Minuten stehen; „Rückgängig“ stellt den Stand davor wieder
@@ -152,10 +152,14 @@ da.
    „Aufgelöst“.
 4. Am Fuß der Tafel steht etwa „Betreuungsgruppe entlassen“ mit „Rückgängig“. Zehn Minuten
    lang holt „Rückgängig“ die Einheiten mit ihren Kräften, Fahrzeugen, Material, Führung und
-   Sprechgruppen zurück; das kann nur, wer entlassen hat.
+   Sprechgruppen zurück; das kann nur, wer entlassen hat. Eine Schicht, die mit dem Entlassen
+   endete, läuft dann weiter, und Rückmeldungen werden wieder erwartet. Ist ihre ablösende
+   Einheit inzwischen selbst entlassen, läuft die Schicht ohne sie weiter, und die Zeile nennt
+   sie. Holt man zuerst die ablösende Einheit zurück, bleibt sie an der Schicht.
 
-Nicht zurück kommen ein Platz im Bereitstellungsraum, eine laufende Schicht und gekoppelte Geräte;
-die Zeile nennt sie, ebenso Kräfte, die inzwischen anders gebunden sind. Fehlt das Schreibrecht für
+Nicht zurück kommen ein Platz im Bereitstellungsraum, der Eintrag als ablösende Einheit an einer
+anderen Schicht und gekoppelte Geräte; die Zeile nennt sie, ebenso Kräfte, die inzwischen anders
+gebunden sind. Fehlt das Schreibrecht für
 Personal, Fahrzeuge oder Material der Einheit, ist „Entlassen“ gesperrt und die Rückfrage nennt den
 Grund.
 
@@ -250,8 +254,8 @@ Ohne Recht ist „Rückmeldung erfassen“ gesperrt und nennt den Grund, etwa �
 
 ### Die Kräfte in den Lagebericht übernehmen oder drucken
 
-1. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und in der Bediendichte
-   „Komfortabel“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zu
+1. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und mit der Hand
+   „Finger“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zu
    den Kräften). Die App legt einen Lagebericht
    „Kräfteübersicht“ mit Datum-Zeit-Gruppe an und öffnet ihn. Er ist nach Abschnitten gegliedert,
    darin wie die Tafel: Einheit, Fahrzeuge mit Besatzung und „Beladung“, „Ohne Fahrzeug“,
@@ -520,7 +524,10 @@ Freigabe der Ablösung ist der Knopf gesperrt und nennt den Grund.
 ### Rechte
 
 Die Seite „Kräfte“ zeigt die Daten aus den Modulen Einheiten und Personal, soweit diese freigegeben
-sind. Ohne Personal ist die Stärke unbekannt und steht als „—“, ebenso die Besatzung; Namen stehen
+sind. Wer das Modul Einheiten öffnen darf, öffnet auch die Seite „Kräfte“, selbst wenn sie im Einsatz
+ausgeblendet oder für die eigene Rolle nicht freigegeben ist. Ist sie ausgeblendet, führt der Eintrag
+„Einheiten“ der Navigation zu ihr.
+Ohne Personal ist die Stärke unbekannt und steht als „—“, ebenso die Besatzung; Namen stehen
 dann nirgends. Fehlen Personal, Fahrzeuge, Material oder Einsatzabschnitte, nennt die Seite sie,
 etwa „Module Fahrzeuge und Material gesperrt“. Ohne Einheiten steht der Grund auf der Tafel, statt
 eines leeren Einsatzes. Eine Frage, deren Quelle fehlt, nennt den Grund statt einer Zahl. Fehlt

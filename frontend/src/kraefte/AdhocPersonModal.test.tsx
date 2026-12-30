@@ -9,6 +9,9 @@ import { renderMitProviders } from '../test/utils';
 import AdhocPersonModal from './AdhocPersonModal';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 describe('AdhocPersonModal', () => {
   it('meldet die angelegte Disposition zurück und schliesst', async () => {
     let body: unknown;
@@ -31,7 +34,10 @@ describe('AdhocPersonModal', () => {
       expect(onAngelegt).toHaveBeenCalledWith(expect.objectContaining({ id: 77 })),
     );
     expect(onSchliessen).toHaveBeenCalled();
-    expect(body).toEqual({ adhoc: expect.objectContaining({ name: 'Dr. Schmidt' }) });
+    expect(body).toEqual({
+      adhoc: expect.objectContaining({ name: 'Dr. Schmidt' }),
+      client_id: kennung,
+    });
   });
 
   it('nennt das Freitextfeld „Qualifikation“ und begrenzt die Texte (LLH-1067)', async () => {
@@ -56,7 +62,10 @@ describe('AdhocPersonModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Disponieren' }));
     // Auf dem Draht bleibt das Feld `funktion` (design.md D2).
     await waitFor(() =>
-      expect(body).toEqual({ adhoc: expect.objectContaining({ funktion: 'Notarzt' }) }),
+      expect(body).toEqual({
+        adhoc: expect.objectContaining({ funktion: 'Notarzt' }),
+        client_id: kennung,
+      }),
     );
   });
 

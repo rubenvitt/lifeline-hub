@@ -13,7 +13,7 @@ import type { Auftrag, Meldung, ModulFreigaben } from '../api/types';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { MELDUNGSART_LABEL, istAlarmiert } from '../meldungen/meldungKennzahlen';
-import { istOffen } from '../pages/fuehrung/ueberblickDaten';
+import { istOffen } from '../fuehrung/naechsteMarken';
 import { auftraegeNotiz } from '../pages/lage-dashboard/fuehrungsZahlen';
 import { funkplanLuecken, funkplanLueckenZeilen } from '../fernmeldewesen/funkplan';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';

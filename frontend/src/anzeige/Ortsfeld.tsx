@@ -12,6 +12,7 @@ import {
   type Ref,
 } from 'react';
 import type { OrtSucheAntwort, OrtTreffer } from '../api/karteOrtSuche';
+import { useOrtWahlNebenan } from '../arbeitsplatz/ortWahl';
 import { useAuthOptional } from '../auth/AuthContext';
 import { Stapel, useRollen } from '../components/instrument';
 import { useOnline } from '../offline/useOnline';
@@ -21,7 +22,7 @@ import { KarteWaehlen } from './KarteWaehlen';
 import type { LatLon } from './koordinaten';
 import { erkenneKoordinate } from './koordinatenErkennung';
 import { OrtZeile } from './OrtZeile';
-import { adressAussage, adressBegriff, OFFLINE_KARTE_ZUSATZ } from './ortssuche';
+import { adressAussage, adressBegriff, istFehlzustand, OFFLINE_KARTE_ZUSATZ } from './ortssuche';
 import { useOrtVorschau } from './useOrtVorschau';
 import {
   EIGENPOSITION_SPERRGRUND,
@@ -224,7 +225,7 @@ const TREFFER_FRISCH_MS = 10 * 60_000;
  * (Peilung nur im Einsatz) und „Auf Karte wählen“; mit `ohneSuche` ist das Feld reiner Text.
  *
  * Am gekoppelten Gerät fragt das Feld nie den Geocoder (LLH-1483): seine
- * Routenliste (`src/geraet/mod.rs`) kennt weder Ortssuche noch Ort-Vorschau. Dort fehlen „Ort
+ * Routenliste (`crates/lifeline-fuehrung/src/geraet/mod.rs`) kennt weder Ortssuche noch Ort-Vorschau. Dort fehlen „Ort
  * suchen“ und die Ort-Zeile; Text, getippte Koordinate und Karte bleiben. So erzeugt keine Maske
  * am Gerät eine 403, auch eine, die das Gerät nicht selbst abfängt.
  */
@@ -415,6 +416,12 @@ function OrtsfeldVorschau({
   useLayoutEffect(() => {
     aktuell.current = { value, onChange };
   });
+  // Karte nebenan (LLH-2729): Zeigt ein anderes Fenster die Lagekarte dieses Einsatzes, wählt ein
+  // Tipp dort den Punkt statt des Dialogs. Er kommt später, wie der Standort.
+  const nebenan = useOrtWahlNebenan(karte.einsatzId, (p) => {
+    const { value: jetzt, onChange: melden } = aktuell.current;
+    melden?.(nachKartenpunkt(jetzt, p, formatKoordinate));
+  });
   // Der zuletzt geholte Standort: solange der Punkt er ist, merkt die Ort-Vorschau sich nichts.
   const [eigenerPunkt, setEigenerPunkt] = useState<LatLon | null>(null);
   const istEigenerPunkt =
@@ -484,7 +491,16 @@ function OrtsfeldVorschau({
       )}
       <Stapel richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {!punkt && <span style={{ color: rollen.text2 }}>Nicht verortet</span>}
-        <Button onClick={() => setWaehlen(true)}>Auf Karte wählen</Button>
+        <Button
+          aria-pressed={nebenan.laeuft || undefined}
+          type={nebenan.laeuft ? 'primary' : 'default'}
+          onClick={() => {
+            if (!nebenan.starte()) setWaehlen(true);
+          }}
+        >
+          Auf Karte wählen
+        </Button>
+        {nebenan.laeuft && <Button onClick={nebenan.abbrechen}>Abbrechen</Button>}
         {karte.eigenePosition &&
           (sperrGrund == null ? (
             <Button
@@ -594,7 +610,8 @@ function OrtsfeldTreffer({
   const abfrage = useQuery({
     queryKey: suchSchluessel(anfrage.begriff),
     queryFn: () => suchen(anfrage.begriff),
-    staleTime: (q) => (q.state.data?.zustand === 'ok' ? TREFFER_FRISCH_MS : 0),
+    staleTime: (q) =>
+      q.state.data != null && !istFehlzustand(q.state.data) ? TREFFER_FRISCH_MS : 0,
     retry: false,
   });
   const { refetch, isError, data } = abfrage;
@@ -604,7 +621,7 @@ function OrtsfeldTreffer({
   useEffect(() => {
     if (gefragtFuerRef.current === anfrage.nr) return;
     gefragtFuerRef.current = anfrage.nr;
-    if (isError || (data != null && data.zustand !== 'ok')) void refetch();
+    if (isError || (data != null && istFehlzustand(data))) void refetch();
   }, [anfrage.nr, isError, data, refetch]);
 
   if (abfrage.isPending) {
@@ -617,7 +634,7 @@ function OrtsfeldTreffer({
 
   const aussage = adressAussage(anfrage.begriff, data, isError);
   if (aussage) {
-    const nochmal = isError || data?.zustand !== 'ok';
+    const nochmal = isError || (data != null && istFehlzustand(data));
     return (
       <Stapel role="status" richtung="zeile" umbruch ausrichten="mitte" abstand="xs">
         {aussage}

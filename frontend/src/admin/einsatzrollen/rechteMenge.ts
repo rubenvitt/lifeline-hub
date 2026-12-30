@@ -103,6 +103,7 @@ const VERWALTET: Record<EinsatzRecht, string | null> = {
   'incident:privacy': 'Datenschutz',
   'incident:leadership': null,
   'incident:command': 'Führungswechsel',
+  'incident:exercise': 'Übung',
 };
 
 function moduleText(n: number): string {

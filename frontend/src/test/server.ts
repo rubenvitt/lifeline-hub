@@ -67,6 +67,29 @@ export const server = setupServer(
   ),
   http.post('/api/incidents/:id/notifications/read', () => new HttpResponse(null, { status: 204 })),
   /**
+   * Offene Alarme und laufende Übernahmen (Lebenslinie) — keine als Default. Der neue Rahmen fragt
+   * sie beim Mount ab; Tests mit Alarmen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:id/alarms', () =>
+    HttpResponse.json({ entries: [], total: 0, unseen: 0 }),
+  ),
+  http.get('/api/incidents/:id/takeovers', () => HttpResponse.json([])),
+  /**
+   * Zeitlinie des neuen Rahmens: keine Einträge, keine Termine als Default. Sie fragt auf jeder Seite
+   * des Einsatzes; Tests mit Marken überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:id/tasks', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/reminders', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/reliefs', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/gauges', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/etb/timeline', ({ request }) =>
+    HttpResponse.json({
+      from: new URL(request.url).searchParams.get('from')!.slice(0, 19).replace('T', ' '),
+      step_minutes: 5,
+      counts: [],
+    }),
+  ),
+  /**
    * Eigene Führungsstelle (LFH-849/LFH-1181) — nicht erfasst als Default, der echte Zustand eines
    * neuen Einsatzes. Checkliste, Organigramm und Lagekarte lesen sie mit; Tests mit Angaben
    * überschreiben per `server.use()`.
@@ -181,6 +204,11 @@ export const server = setupServer(
    * Stichwort-Katalog fragen sie ab; Tests mit Vorlagen überschreiben per `server.use()`.
    */
   http.get('/api/incident-templates', () => HttpResponse.json([])),
+  /**
+   * Einsatzvorschläge aus Alarmmeldungen (LLH-1192) — keiner als Default. „Einsätze“ fragt sie für
+   * Anlegeberechtigte ab; Tests mit Vorschlägen überschreiben per `server.use()`.
+   */
+  http.get('/api/incident-suggestions', () => HttpResponse.json({ items: [] })),
   /**
    * Stand der Lagebesprechung (LLH-1111) — noch keine abgehalten als Default, der echte Zustand
    * eines neuen Einsatzes. ETB und Lagemeldungen fragen ihn für „Seit letzter Lagebesprechung“

@@ -503,12 +503,7 @@ test('Lagekarte: Messwerkzeug misst Strecke und Fläche und schließt mit Escape
   // Kartenwechsel mitten in einer Messung: „Hell" ergibt `setStyle` mit `diff: false`, das die
   // Sources des Adapters wegwirft. Erwartet: die Messung beginnt in derselben Form neu.
   await page.mouse.click(punkt(-120, 40).x, punkt(-120, 40).y);
-  await waehleAnzeige(
-    page,
-    page.getByRole('button', { name: 'Benutzermenü' }),
-    'Darstellung',
-    'Hell',
-  );
+  await waehleAnzeige(page, page.getByRole('button', { name: 'Benutzermenü' }), 'Licht', 'Tag');
   await expect(wert).toHaveText('—');
   await page.mouse.click(punkt(-120, -40).x, punkt(-120, -40).y);
   await page.mouse.move(punkt(60, -40).x, punkt(60, -40).y, { steps: 4 });

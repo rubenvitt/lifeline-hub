@@ -69,9 +69,9 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   Bezug in seiner Transaktion (`stelle_stornieren_tx`). Kein „Bedarf melden“ auf dem Gerät.
 - **Unterkunftsrechner** (LLH-1520, Spec `unterkunftsrechner`, `pages/UnterkunftPlanenPage.tsx`,
   `betreuung/unterkunft/`): die Oberfläche rechnet nur im Browser (`rechnerKern.ts`), für
-  Fremdsysteme rechnet der Server (`src/unterkunft/rechner.rs`, LLH-1524, s. u.). **Eine
+  Fremdsysteme rechnet der Server (`crates/lifeline-fachmodule/src/unterkunft/rechner.rs`, LLH-1524, s. u.). **Eine
   Fallsammlung** `tests/fixtures/unterkunft/faelle.json` prüft beide Kerne; wer eine Seite ändert,
-  ändert die andere und die Fallsammlung mit. **Eine Basis** `src/unterkunft/richtwerte_basis.json` (Wert, Grenzen,
+  ändert die andere und die Fallsammlung mit. **Eine Basis** `crates/lifeline-fachmodule/src/unterkunft/richtwerte_basis.json` (Wert, Grenzen,
   Herkunft `belegt`/`annahme`, Quelle), Rust per `include_str!`, die Oberfläche per Import;
   `richtwerte.guard.test.ts` hält Kern und Basis deckungsgleich. Wirksam ist Einsatz vor
   Organisation vor Basis (`org_unterkunft_richtwert`, `einsatz_unterkunft_richtwert`, `null`
@@ -81,16 +81,16 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   (je Posten eine, mit `betreuungsstelle_id`); Belegung und „in Betreuung“ bleiben unberührt.
   Quellenangaben nennen Vorschriften und Werke, nie Personen; ohne Quelle „Ausgangstabellen“.
 - **Rechner-API Unterkunft** (LLH-1524, Spec `rechner-api-unterkunft`, Herleitung
-  `openspec/changes/archive/2026-11-12-p4h3v7q9-rechner-api-unterkunft/design.md`; `src/public_api/rechner.rs`,
+  `openspec/changes/archive/2026-11-12-p4h3v7q9-rechner-api-unterkunft/design.md`; `crates/lifeline-fachmodule/src/public_api/rechner.rs`,
   Regeln der Routen in `src/AGENTS.md`, „Öffentliche API v1“): `POST /api/v1/calculators/accommodation`
   und `GET …/reference-values` mit Scope `rechner:use`. **Die Anfrage hat die Form der `eingabe` der
   Fallsammlung, die Antwort die von `erwartet`**; der Paritätstest
-  (`src/public_api/rechner/tests.rs`) schickt jeden Fall durch Einlesen, Prüfung, Rechnung und
+  (`crates/lifeline-fachmodule/src/public_api/rechner/tests.rs`) schickt jeden Fall durch Einlesen, Prüfung, Rechnung und
   Serialisierung. Ein neues Feld der Rechnung kommt also in beide Kerne, die Fallsammlung und die
   v1-Schemas (nur additiv, `docs/api/public-v1.json`). **Die API prüft streng, die Maske
   nachsichtig**: erst jedes Feld (400, der Text nennt es, auch bei falschem Typ; doppelte Schlüssel
   und Listen statt Objekten sind 400), dann der Zusammenhang (422; `maenner` und `frauen` kommen
-  als Paar, eine leere Gruppe heißt 0); Grenzen in `src/unterkunft/rechner.rs`, so gewählt, dass
+  als Paar, eine leere Gruppe heißt 0); Grenzen in `crates/lifeline-fachmodule/src/unterkunft/rechner.rs`, so gewählt, dass
   die größte übliche Anfrage in 64 KiB passt, Personen über `betreuung::MAX_PERSONEN`. Die Antwort
   trägt keine negative Null. Wirksam ist Anfrage vor Einsatz vor Organisation des Zugangs vor
   Basis; **den Einsatz nur über die Freigabe** (LLH-1856, Change
@@ -102,7 +102,7 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   nicht in `rechner.rs`. Jeder Schlüssel der Basis wird in beiden Kernen gelesen
   (`richtwerte.guard.test.ts`, `der_kern_liest_jeden_schluessel_der_basis`).
 - **Registrierstelle** (LLH-1612, Spec `betreuung-registrierung`, ADR-0017, Change
-  `hitr91ob-registrierstelle-betreuung`; Server `src/betreuung/registrierung.rs`,
+  `hitr91ob-registrierstelle-betreuung`; Server `crates/lifeline-fuehrung/src/betreuung/registrierung.rs`,
   `src/routes/betreuung_registrierung.rs`, Oberfläche `betreuung/registrierung/`): Registrierte
   sind Betroffene (`einsatz_person`, Status `betroffen`, Verbleib „Notunterkunft“ an der Stelle),
   kein eigenes Register. Ein Vorgang registriert einen Haushalt (`haushalt`, „H-n“, erste Person
@@ -154,7 +154,7 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   es. Live über `EINSATZ_STREAM_EVENTS.person → betreuung`. `betreuungsstelle` ist kein Leaf
   (Rebuild braucht den FK-Schalter).
 - **Meldeverlauf** (LFH-676, `openspec/changes/archive/2026-09-29-lfh-676-betreuung-meldeverlauf/design.md`):
-  Reihenfolge `juengste_meldung!`/`meldereihenfolge!` (`src/betreuung/repo.rs`); `aktuell` nur aus
+  Reihenfolge `juengste_meldung!`/`meldereihenfolge!` (`crates/lifeline-fuehrung/src/betreuung/repo.rs`); `aktuell` nur aus
   dem Zeiger am Objekt; fremdes Objekt 404 vor dem Lesen; nachgetragen ≥ 60 s
   (`istNachgetragen`); Rücknahme unumkehrbar mit Rückfrage (`betreuung/MeldeVerlauf.tsx`);
   Aufklappen über `Datensicht.aufklappen`, seit LFH-697 der einzige Aufklappweg.
@@ -175,7 +175,7 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   Seite; `ZeitfensterDialog` legt nur an. Der PATCH hat Zeilen-CAS (LLH-1414): `basis_geaendert_at`
   ist der Stand beim Öffnen (`geaendert_at`, ohne Änderung `angelegt_at`), veraltet → 409 und
   Rückfrage „Zwischenzeitlich geändert“; ohne Basis wird ohne Vergleich geschrieben.
-  **Verpflegungsstellen** (LLH-1040, `src/verpflegung/stelle.rs`): Status wie BR
+  **Verpflegungsstellen** (LLH-1040, `crates/lifeline-fuehrung/src/verpflegung/stelle.rs`): Status wie BR
   (`geplant → aktiv → aufgeloest`, Storno nur geplant ohne Ausgabe und ohne laufende
   Gerätekopplung, sonst 409 „Gerät gekoppelt“ und „Stornieren“ gesperrt mit Grund, LLH-1048), Zuordnung zum Zeitfenster
   n:m (`stelle_ids`), **Bedarf nur am Zeitfenster**, Ist je Stelle (`je_stelle`) nur vom Server
@@ -193,7 +193,7 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   Schlüssel `lfh:verpflegung:stelle:<einsatz>`, in `GERAETESPEICHER` und
   `offline/geraetRaeumung.ts`). Ein Stellen- oder Empfängerwechsel schließt das offene Bündel
   beim alten Ziel ab („senden“); das Bündel trägt Stelle und Empfänger seines ersten Tipps.
-  **Empfänger** (LLH-1055 D1–D4, `src/verpflegung/repo.rs`): Einheit (Abholung) oder Abschnitt
+  **Empfänger** (LLH-1055 D1–D4, `crates/lifeline-fuehrung/src/verpflegung/repo.rs`): Einheit (Abholung) oder Abschnitt
   (Zuführung), **höchstens einer** (beide 422), **nie Personen**; fremd oder unbekannt 404. Die
   Empfängerliste (`empfaenger`) kommt nur als Projektion mit `GET …/catering` (bewusste
   Ausnahme von LFH-634 D4): Name, Funkrufname, Gliederung, Abschnitt, Stärke aus
@@ -250,7 +250,7 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   eingeklappten Klappe. **Genau ein „Ausgabe öffnen“ je Karte**, ohne Stelle; schmal liegen die
   Nebenaktionen schon ab zwei im ⋮, breit ab drei.
   **Verpflegungsplan und Tag aus Vorlage** (LLH-1058, Spec `kraefte-verpflegung`,
-  `src/verpflegung/vorlage.rs`): der Plan ist ein Org-Katalog (`/admin/stammdaten/verpflegungsplan`,
+  `crates/lifeline-fuehrung/src/verpflegung/vorlage.rs`): der Plan ist ein Org-Katalog (`/admin/stammdaten/verpflegungsplan`,
   `stammdaten/VerpflegungsplanTab.tsx`, Prefix `verpflegung-vorlagen`, live über `stammdaten`, nicht
   im Lagebild), Uhrzeiten `HH:MM` ohne Datum, kein Löschen. Den Tag legt die eigene Seite
   `verpflegung/TagAusVorlage.tsx` (`verpflegung/aus-vorlage?tag=`, Nebenweg der Verpflegungsseite, nur

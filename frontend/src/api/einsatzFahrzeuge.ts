@@ -6,6 +6,8 @@ import type {
   EntlassungRuecknahmeAntwort,
 } from './types';
 import { apiGet, apiSend } from './client';
+import { mitKennung } from './kennungJeEingabe';
+import type { PlatzierungBody } from './einsatzPersonal';
 import { zuruecknahmeQuery, type PositionPatch, type ZuruecknahmeFilter } from './einheiten';
 
 export interface AdhocEingabe {
@@ -40,8 +42,11 @@ export function disponiereFahrzeugeSammel(
   });
 }
 
+/** Legt ein Fahrzeug im Einsatz an; ein zweiter Druck nach verlorener Antwort nicht noch einmal. */
 export function disponiereAdhoc(einsatzId: number, adhoc: AdhocEingabe): Promise<EinsatzFahrzeug> {
-  return apiSend<EinsatzFahrzeug>(`/api/incidents/${einsatzId}/vehicles`, 'POST', { adhoc });
+  return mitKennung(['vehicles', einsatzId, adhoc], (client_id) =>
+    apiSend<EinsatzFahrzeug>(`/api/incidents/${einsatzId}/vehicles`, 'POST', { adhoc, client_id }),
+  );
 }
 
 /**
@@ -60,17 +65,23 @@ export interface AngabenPatch {
 /** Der Zeilen-PATCH einer Disposition: Status, Bemerkung und die Ad-hoc-Angaben. */
 export type DispositionPatch = AngabenPatch & { status_id?: number; bemerkung?: string | null };
 
+/** Altwerte zum {@link DispositionPatch}; `status_id: null` heißt „kein Status gesehen“. */
+export type DispositionErwartet = AngabenPatch & {
+  status_id?: number | null;
+  bemerkung?: string | null;
+};
+
 /**
- * Ändert eine Disposition. `erwartet` trägt die Werte beim Öffnen (Feld-CAS, LLH-1945): hat ein
- * anderer eine dieser Angaben inzwischen geändert, antwortet der Server 409 `veraltet`. Die Antwort
- * ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich den Beleg
- * `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
+ * Ändert eine Disposition. `erwartet` trägt die Werte beim Öffnen (Feld-CAS, LLH-1945), auch den
+ * gesehenen Status: hat ein anderer eine dieser Angaben inzwischen geändert, antwortet der Server
+ * 409 `veraltet`. Die Antwort ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich
+ * den Beleg `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
  */
 export function updateDisposition(
   einsatzId: number,
   efId: number,
   felder: DispositionPatch,
-  erwartet?: Partial<Omit<DispositionPatch, 'status_id'>>,
+  erwartet?: DispositionErwartet,
 ): Promise<FahrzeugPatchAntwort> {
   return apiSend<FahrzeugPatchAntwort>(
     `/api/incidents/${einsatzId}/vehicles/${efId}`,
@@ -178,14 +189,17 @@ export function ordneBesatzungZu(
  * Mehrere Kräfte (`einsatz_personal.id`) in einem Schritt als Besatzung zuordnen („Personal der
  * Einheit übernehmen“, LLH-1073, design.md D12): alles oder nichts, ein ETB-Eintrag. Eine
  * unbekannte oder entlassene Kraft lehnt der Server mit Grund je Person in `ApiError.zeilen` ab.
+ * `erwartet` ist der Platz, an dem sie alle standen; steht eine woanders, 409 `veraltet`.
  */
 export function zuordnenBesatzungMenge(
   einsatzId: number,
   efId: number,
   epIds: number[],
+  erwartet?: PlatzierungBody,
 ): Promise<void> {
   return apiSend<void>(`/api/incidents/${einsatzId}/vehicles/${efId}/crew`, 'POST', {
     ep_ids: epIds,
+    ...(erwartet ? { expected: erwartet } : {}),
   });
 }
 

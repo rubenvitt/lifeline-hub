@@ -1,11 +1,13 @@
 # Maschinenzugang: Fremdsysteme an Lifeline Hub anbinden
 
-Stand: 02.12.2026 · LLH-1652, LLH-1638, LLH-1524, LLH-2112 · Regeln: [ADR-0096](../architektur/entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+Stand: 23.12.2026 · LLH-1652, LLH-1638, LLH-1524, LLH-2112, LLH-2654 · Regeln: [ADR-0193](../architektur/entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 Spec `maschinenzugang`, Vertrag der API: [`public-v1.json`](public-v1.json).
 
-Ein Fremdsystem (Alarm-Adapter, Lagemonitor, Einsatzbuch, Rechner) meldet sich mit einem eigenen
-Ed25519-Schlüsselpaar an. Es gibt kein Passwort und kein Token, das man stehlen und wiederverwenden
-könnte: Jede Anfrage ist einzeln signiert und an Methode, Pfad und Body gebunden.
+Ein Fremdsystem (Alarm-Adapter, Lagemonitor, Einsatzbuch, Rechner) meldet sich mit eigenen
+Schlüsseln an: Ed25519 und ML-DSA-65 (FIPS 204), jede Signatur trägt beide („hybrid“). Es gibt kein
+Passwort und kein Token, das man stehlen und wiederverwenden könnte: Jede Anfrage ist einzeln
+signiert und an Methode, Pfad und Body gebunden. Solange eines der beiden Verfahren hält, ist eine
+Signatur nicht zu fälschen; ML-DSA hält auch gegen einen künftigen Quantenrechner.
 
 ## Kurz
 
@@ -38,7 +40,7 @@ Ohne das Binary: die Referenz-Clients unten tun dasselbe.
 | `lage:read`            | Lage lesen (`GET /api/v1/situation`)               |
 | `einsaetze:read`       | Einsätze lesen (`GET /api/v1/incidents`)      |
 | `events:read`          | Ereignisse abrufen (`GET /api/v1/events`)     |
-| `alarmmeldungen:write` | Alarmmeldungen als Vorschlag einliefern       |
+| `alarmmeldungen:write` | Alarmmeldungen als Einsatzvorschlag einliefern (`POST /api/v1/alarms`) |
 | `positionen:write`     | Positionen einliefern                         |
 | `rechner:use`          | Rechner nutzen (`/api/v1/calculators/accommodation`) |
 | `meldungen:write`      | Meldungen einreichen (`POST /api/v1/report-suggestions`) |
@@ -67,11 +69,14 @@ Der Code selbst geht nie über die Leitung. Aus ihm werden drei Werte abgeleitet
    `aussteller` (Schlüssel `K_a`).
 3. **Transkripte:** eine Kennung, dann je Teil seine Länge als u32 Big Endian und seine
    UTF-8-Bytes.
-   - `T_e` = `machine-einloeser` ‖ `lookup` ‖ `public_key`
+   - `T_e` = `machine-einloeser` ‖ `lookup` ‖ `public_key` ‖ `public_key_pq`
    - `T_a` = `machine-aussteller` ‖ `lookup` ‖ `public_key` ‖ `instanz_id` ‖
-     `instanz_public_key` ‖ `zugang_id`
+     `instanz_public_key` ‖ `zugang_id` ‖ `public_key_pq` ‖ `instanz_public_key_pq`
 
-   `public_key` und `instanz_public_key` sind Base64url der 32 Schlüsselbytes.
+   `public_key` und `instanz_public_key` sind Base64url der 32 Ed25519-Schlüsselbytes,
+   `public_key_pq` und `instanz_public_key_pq` Base64url der 1952 Bytes des öffentlichen
+   ML-DSA-65-Schlüssels. Ein Client von vor LLH-2654 lässt beide `_pq`-Teile weg (siehe
+   „Übergang“).
 
 4. **Prüfwerte:** HMAC-SHA256, Base64url ohne Auffüllung.
 
@@ -81,6 +86,7 @@ Content-Type: application/json
 
 {"lookup": "<lookup>",
  "public_key": {"kty": "OKP", "crv": "Ed25519", "x": "<public_key>"},
+ "public_key_pq": {"kty": "AKP", "alg": "ML-DSA-65", "pub": "<public_key_pq>"},
  "proof": "<HMAC(K_e, T_e)>"}
 ```
 
@@ -98,12 +104,22 @@ Die Antwort:
     "use": "sig",
     "alg": "EdDSA"
   },
+  "instanz_public_key_pq": {
+    "kty": "AKP",
+    "alg": "ML-DSA-65",
+    "pub": "…",
+    "kid": "<instanz_id>",
+    "use": "sig"
+  },
   "proof": "<HMAC(K_a, T_a)>"
 }
 ```
 
 Der Client prüft `proof`. Stimmt er, hat genau die Instanz geantwortet, die den Code ausgestellt
-hat. Er legt `zugang_id`, `instanz_id`, seinen privaten Schlüssel und `instanz_public_key` ab.
+hat, und beide Instanzschlüssel sind ihre. Er legt `zugang_id`, `instanz_id`, seine privaten
+Schlüssel und beide Instanzschlüssel ab. Fehlt `instanz_public_key_pq`, ist die Instanz älter als
+LLH-2654; die Referenz-Clients brechen dann ab. Private ML-DSA-Schlüssel stehen in der
+Schlüsseldatei als 32-Byte-Seed (FIPS 204, ξ).
 
 Ein falscher Code, ein falscher Prüfwert oder ein zweites Einlösen ergeben `401`. Zehn
 Fehlschläge in fünf Minuten sperren die Quelle auf den Maschinenwegen (`429`); die Anmeldung von
@@ -121,9 +137,11 @@ Authorization: Machine <jws>
 ```
 
 `<jws>` ist ein kompaktes JWS: `B64(kopf) . B64(claims) . B64(signatur)`, Base64url ohne
-Auffüllung, die Signatur Ed25519 über `B64(kopf) . B64(claims)`.
+Auffüllung. Die Signatur ist Ed25519 (64 Byte) ‖ ML-DSA-65 (3309 Byte, leerer Kontext), beide über
+dieselbe Nachricht `lifeline-hub/hybrid/v1\n` ‖ `typ` ‖ `\n` ‖ `B64(kopf) . B64(claims)`.
+Die Kennung vorn trennt die Signatur von jeder anderen über dieselben Bytes.
 
-- **Kopf:** `{"alg":"EdDSA","typ":"lifeline-machine+jwt","kid":"<zugang_id>"}`
+- **Kopf:** `{"alg":"EdDSA+ML-DSA-65","typ":"lifeline-machine+jwt","kid":"<zugang_id>"}`
 - **Claims:**
 
   | Claim | Wert                                                                  |
@@ -149,9 +167,21 @@ ihre `jti` nicht und darf nach der Wartezeit mit demselben JWS wiederholt werden
 Jede erfolgreiche Antwort einer angemeldeten Anfrage trägt den Kopf `Lifeline-Signature`: ein JWS
 mit `typ` `lifeline-machine-response+jwt`, `kid` = `instanz_id` und den Claims `iss`
 (`instanz_id`), `aud` (`zugang_id`), `iat`, `exp`, `jti`, `req` (die `jti` der Anfrage),
-`status` und `bh` (SHA-256 des Antwort-Bodys, wie empfangen). Geprüft wird gegen
-`instanz_public_key` aus dem Einlösen; `GET /api/v1/instance/jwks.json` dient nur dem Wechsel des
-Instanzschlüssels. Die Prüfung ist freiwillig, aber empfohlen.
+`status` und `bh` (SHA-256 des Antwort-Bodys, wie empfangen). Sie ist hybrid wie die Anfrage.
+Geprüft wird gegen beide Instanzschlüssel aus dem Einlösen, und beide Teile müssen gelten; eine
+Antwort nur mit `EdDSA` nimmt ein hybrider Client nicht an. `GET /api/v1/instance/jwks.json`
+nennt beide Schlüssel und dient nur ihrem Wechsel. Die Prüfung ist freiwillig, aber empfohlen.
+
+## Übergang von Ed25519 auf hybrid
+
+Ein Zugang, der vor LLH-2654 eingelöst wurde, hat nur einen Ed25519-Schlüssel. Er arbeitet bis
+1.0.0 unverändert mit `alg` `EdDSA` weiter, Antworten und Webhooks bekommt er ebenso. Ein
+Zugang nimmt nur das Verfahren seines Schlüssels: ein hybrider kein `EdDSA`, ein reiner Ed25519
+kein hybrides Token.
+
+Umgestellt wird wie beim Schlüsselwechsel: Der Admin stellt am Zugang einen neuen Code aus, das
+Fremdsystem löst ihn mit einem aktuellen Client ein. Der alte Schlüssel gilt, bis der neue zum
+ersten Mal signiert hat; danach ist der Zugang hybrid. Mit 1.0.0 endet `EdDSA` (ADR-0193).
 
 ## Lage lesen
 
@@ -195,7 +225,7 @@ Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zug
     "uhs": [
       {
         "id": 5, "bezeichnung": "BHP Nord", "kind": "behandlungsplatz", "state": "aktiv",
-        "belegt": 3, "plaetze": 10, "kraefte": 4
+        "belegt": 3, "plaetze": 10, "wartend": 2, "kraefte": 4
       }
     ],
     "sofortmeldungen_offen": 0,
@@ -208,6 +238,9 @@ Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zug
 
 - `stand_at` ist der Zeitpunkt der Berechnung. `lagemeldung` ist die Zusammenfassung des jüngsten
   freigegebenen Lageberichts, ohne einen solchen `null`.
+- `einsatz.uhs[]`: `belegt` zählt die Personen auf einem Platz, `plaetze` die Plätze ohne
+  Wartebereich, `wartend` die Personen in der Stelle ohne Platz oder im Wartebereich. `belegt` und
+  `wartend` zusammen sind alle Personen der Stelle; für die Belegung zählt nur `belegt`.
 - `einsatz.sanitaetsdienst` (`kontakte`, `kontakte_letzte_stunde`, `in_versorgung`, `transporte`)
   kommt nur, wenn am Einsatz die Reihe „Sanitätsdienst“ gewählt ist.
 - `einsatz.spiegel` (`letzter_abgleich_at`, `abgleich_beendet`) kommt nur, wenn die Instanz den
@@ -222,7 +255,7 @@ jedes Features; unbekannte Arten überspringt ein Client.
 | `einsatzort` | keine; ein Punkt                                                                           |
 | `zone`       | `id`, `subkind`: `gefahrengebiet`, `absperrbereich`, `absperrgrenze` oder `sperrgebiet`    |
 | `abschnitt`  | `id`, `bezeichnung`, optional `kurzbezeichnung`                                            |
-| `uhs`        | `id` (wie in `einsatz.uhs`), `bezeichnung`, `subkind` (wie `uhs[].kind`), `belegt`, `plaetze` |
+| `uhs`        | `id` (wie in `einsatz.uhs`), `bezeichnung`, `subkind` (wie `uhs[].kind`), `belegt`, `plaetze`, `wartend` |
 | `zeichen`    | `id`, `zeichen_spec`: die Zeichenbeschreibung als JSON-Text, ohne Beschriftung             |
 
 Die Karte ändert sich selten und ist der größte Teil der Antwort. `karte_etag` nennt ihre
@@ -371,6 +404,55 @@ Offen bleibt ein Vorschlag höchstens 12 Stunden.
 **Freigabe** wie bei „Lage lesen“. Ein Zugang, der genau `meldungen:write` trägt und keinen
 weiteren Scope, gilt auch an einem ELW, der sich bei einem Hub meldet (siehe „Betrieb“).
 
+## Alarme einliefern
+
+Mit dem Scope `alarmmeldungen:write` liefert eine Leitstelle oder ein Alarmierungssystem
+Alarmmeldungen in der **Normalform**. Daraus wird ein Einsatzvorschlag; einen Einsatz legt erst ein
+Mensch an, der den Vorschlag annimmt, mit einem laufenden Einsatz verknüpft oder verwirft.
+Gesehen und entschieden werden Vorschläge von System-Admins und Führungskräften der Organisation.
+Kein Einsatz muss freigegeben sein.
+
+`POST /api/v1/alarms`:
+
+```json
+{
+  "external_id": "LS-2026-118833",
+  "message_id": "1",
+  "sequence": 1,
+  "kind": "neu",
+  "einsatznummer": "4711",
+  "stichwort": "TH 1",
+  "meldung": "ÜBUNG – Baum auf Straße",
+  "ort": { "strasse": "Hauptstraße", "hausnummer": "1", "plz": "12345", "gemeinde": "Musterstadt" },
+  "koordinate": { "system": "wgs84", "lat": 51.1657, "lon": 10.4515 },
+  "alarmiert_at": "2026-12-24T09:41:12Z",
+  "einsatzmittel": [{ "funkrufname": "Rotkreuz Musterstadt 83-1" }],
+  "zusatz": [{ "bezeichnung": "Objekt", "wert": "Schule" }]
+}
+```
+
+- Pflicht ist `stichwort` oder `meldung`; `kind` `abbruch` oder `abschluss` braucht nur
+  `external_id`. Ein ungültiges oder zu langes Feld ergibt `422 unprocessable` mit dem Feld im
+  Text.
+- Alle Meldungen mit derselben `external_id` am selben Zugang gehören zu einem Vorschlag. `neu`
+  und `nachtrag` schreiben ihn fort: Ein Nachtrag überschreibt nur die Felder, die er mitbringt,
+  den Ort als Ganzes und Listen ganz. `abbruch` und `abschluss` beenden ihn. Eine Meldung mit
+  kleinerer `sequence` als die zuletzt übernommene wird nicht übernommen.
+- `koordinate` als WGS 84 (`lat`, `lon`), UTM (`system: "utm"`, `zone` wie `32U`, `easting`,
+  `northing`) oder Gauß-Krüger (`system: "gk"`, Rechts- und Hochwert). Der Server rechnet nach
+  WGS 84 um; eine unbrauchbare Koordinate fällt weg, der Ort als Text bleibt.
+- `is_test: true` kennzeichnet einen Probealarm: Der Vorschlag trägt das Zeichen und löst keinen
+  Hinweis aus.
+- `201` heißt: neuer Vorschlag. `200` für alles andere: Nachtrag, Ende, Wiederholung oder eine
+  Meldung zu einem Vorschlag, über den schon entschieden ist. Die Antwort nennt `id` und `state`
+  des Vorschlags und `interpretation` (`vorschlag`, `beendet`, `ohne_vorschlag`, `veraltet`,
+  `frueher`, `nach_entscheidung`).
+- Wiederholungen erkennt der Server wie beim Einwurf (`message_id`, sonst `external_id` mit
+  gleichem Inhalt). `429 rate_limited` mit `Retry-After`: gedrosselt oder 5 000 neue Meldungen in
+  24 Stunden.
+- Offene Vorschläge laufen zwölf Stunden nach ihrer letzten Meldung ab; ein Nachtrag macht sie
+  wieder frisch.
+
 ## Ereignisse abrufen
 
 Mit dem Scope `events:read` erfährt ein Fremdsystem, dass sich an seinem freigegebenen Einsatz
@@ -501,11 +583,12 @@ Lifeline-Signature: eyJhbGciOiJFZERTQSIsInR5cCI6ImxpZmVsaW5lLWV2ZW50K2p3dCIsImtp
 
 **Prüfen, bevor der Body gilt.** `Lifeline-Signature` ist ein kompaktes JWS:
 
-- Kopf: `alg` `EdDSA`, `typ` `lifeline-event+jwt`, `kid` die Instanzkennung.
+- Kopf: `alg` `EdDSA+ML-DSA-65`, `typ` `lifeline-event+jwt`, `kid` die Instanzkennung; die
+  Signatur wie bei „Jede Anfrage signieren“. Ein Zugang von vor LLH-2654 bekommt `EdDSA`.
 - Claims: `iss` (Instanzkennung), `aud` (Kennung des Webhooks, steht in der Ansicht unter
   „Webhook-Kennung (aud)“), `iat`, `exp` (höchstens 300 s nach `iat`), `jti` (je Versuch neu),
   `bh` (SHA-256 der empfangenen Bytes, Base64url).
-- Geprüft wird gegen den **Instanzschlüssel aus dem Einlösen**; `GET /api/v1/instance/jwks.json`
+- Geprüft wird gegen **beide Instanzschlüssel aus dem Einlösen**; `GET /api/v1/instance/jwks.json`
   hilft nur beim Schlüsselwechsel. Ein HMAC-Geheimnis gibt es nicht.
 - Wegen `aud` taugt eine Zustellung nur für diesen Webhook: Wer sie an einen anderen Empfänger
   weiterreicht, fällt dort durch.
@@ -524,6 +607,7 @@ createServer(async (req, res) => {
   try {
     await verifyWebhook(
       cred.instanz_public_key,
+      cred.instanz_public_key_pq,
       cred.instanz_id,
       WEBHOOK_ID,
       String(req.headers['lifeline-signature']),
@@ -546,8 +630,8 @@ Dasselbe in Python:
 from machine_client import verify_webhook
 
 def empfange(kopf: str, body: bytes) -> dict:
-    verify_webhook(cred["instanz_public_key"], cred["instanz_id"], WEBHOOK_ID, kopf, body,
-                   int(time.time()))  # wirft ValueError mit dem Grund
+    verify_webhook(cred["instanz_public_key"], cred["instanz_public_key_pq"], cred["instanz_id"],
+                   WEBHOOK_ID, kopf, body, int(time.time()))  # wirft ValueError mit dem Grund
     return json.loads(body)
 ```
 
@@ -684,18 +768,22 @@ ist. Eine leere Raumliste ist gültig und ergibt 0 Plätze.
 - **Rust:** Crate [`crates/lifeline-machine-client`](../../crates/lifeline-machine-client),
   Feature `http` für Einlösen, `me` und `lage`. Das Kommando `lifeline-hub zugang` nutzt sie.
 - **TypeScript:** [`clients/typescript/machineClient.ts`](clients/typescript/machineClient.ts),
-  nur WebCrypto, für Node ab 22 (die API erlaubt kein CORS, also keine Browser-Clients fremder
-  Seiten).
+  nur WebCrypto, für Node ab 24.7 (ML-DSA in WebCrypto; Node nennt es noch experimentell). Die
+  API erlaubt kein CORS, also keine Browser-Clients fremder Seiten.
 - **Python:** [`clients/python/machine_client.py`](clients/python/machine_client.py), braucht
-  `cryptography`. `redeem URL CODE`, `me DATEI`, `--selftest`.
+  `cryptography` ab 47 (ML-DSA). `redeem URL CODE`, `me DATEI`, `--selftest`.
 - Alle drei prüfen auch Webhook-Zustellungen („Webhooks empfangen“).
 
 ## Testvektoren
 
 [`machine-auth-testvektoren.json`](machine-auth-testvektoren.json): fester Code, feste Schlüssel,
-feste Zeit und `jti`. Ed25519 ist deterministisch; wer die Vektoren trifft, signiert wie der Server
-erwartet. Der Abschnitt `webhooks` enthält eine gültige Zustellung und je ungültigem Fall den
-Grund, den die Prüfung melden muss (`Signatur`, `Body`, `Ziel`, `Zeit`, `Typ`). Server, Rust-, TypeScript- und Python-Client werden im Sammel-Gate gegen diese Datei
+feste Zeit und `jti`. Ed25519 ist deterministisch, die ML-DSA-Teile sind deterministisch signiert
+(FIPS 204, Algorithmus 2). Viele Bibliotheken (WebCrypto, `cryptography`, der Server) signieren
+ML-DSA randomisiert: Wer so signiert, vergleicht Kopf, Claims und die ersten 64 Byte der Signatur
+bytegleich und prüft den ML-DSA-Teil mit dem öffentlichen Schlüssel. Der Abschnitt `webhooks`
+enthält eine gültige Zustellung und je ungültigem Fall den Grund, den die Prüfung melden muss
+(`Signatur`, `Body`, `Ziel`, `Zeit`, `Typ`), darunter ein gültiges `EdDSA`-Token (`Typ`: kein
+Rückfall) und ein fremder ML-DSA-Teil (`Signatur`). Server, Rust-, TypeScript- und Python-Client werden im Sammel-Gate gegen diese Datei
 geprüft. Neu geschrieben wird sie mit
 
 ```sh

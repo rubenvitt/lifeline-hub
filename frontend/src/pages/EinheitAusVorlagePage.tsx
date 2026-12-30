@@ -1,8 +1,9 @@
+import { isNichtGeladen } from '../api/abrufZustand';
 import { App, Breadcrumb, Button, Checkbox, Form, Input, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ApiError } from '../api/client';
+import { ApiError, isVeraltet } from '../api/client';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { createEinheitAusVorlage, listeEinheiten, loadEinheitAusVorlage } from '../api/einheiten';
@@ -210,7 +211,9 @@ function EinheitAusVorlage({
       }
       // Nach einer Ablehnung gleicht die Seite die Vorschau ab (D14): der neue Zustand steht dann
       // neben dem Grund.
-      if (fehler instanceof ApiError && fehler.status === 422 && vorlageId != null) {
+      const isUeberholt =
+        isVeraltet(fehler) || (fehler instanceof ApiError && fehler.status === 422);
+      if (isUeberholt && vorlageId != null) {
         void qc.invalidateQueries({
           queryKey: einsatzKeys.einheitAusVorlage(einsatzId, vorlageId),
         });
@@ -235,7 +238,7 @@ function EinheitAusVorlage({
 
   if (einsatzQuery.isLoading || vorschauQuery.isLoading)
     return <ModulGerippeSeite modulKey="einheiten" />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -274,7 +277,7 @@ function EinheitAusVorlage({
       />
     );
   }
-  if (vorschauQuery.isError || !vorschau) {
+  if (isNichtGeladen(vorschauQuery) || !vorschau) {
     return (
       <EinsatzSeite breadcrumb={breadcrumb} titel={titel} breite="schmal">
         <SeitenFehler

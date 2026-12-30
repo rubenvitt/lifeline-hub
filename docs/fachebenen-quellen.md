@@ -10,9 +10,9 @@ Sitzung oder einen wirksamen Lagebild-Link (`KartenZugriff`), sonst **401**, bev
 Quelle gefragt werden; dasselbe gilt für `GET /api/map/overlays/copernicus/images` und
 `GET /api/map/config`. Abrufe je Ausschnitt (Energie-OSM, Copernicus, Copernicus-Bilderliste)
 laufen prozessweit höchstens zu **vier** gleichzeitig (`MAX_GLEICHZEITIGE_BBOX_ABRUFE` in
-`src/karte/mod.rs`); ist kein Platz frei, startet kein Abruf und die Ebene antwortet kalt sofort
+`crates/lifeline-fachmodule/src/karte/mod.rs`); ist kein Platz frei, startet kein Abruf und die Ebene antwortet kalt sofort
 `offline`, warm mit dem alten Stand. Der Cache hält höchstens **1 000** Ausschnitt-Einträge mit
-zusammen **256 MiB** (`MAX_AUSSCHNITT_*` in `src/karte/cache.rs`), die ältesten fallen zuerst;
+zusammen **256 MiB** (`MAX_AUSSCHNITT_*` in `crates/lifeline-fachmodule/src/karte/cache.rs`), die ältesten fallen zuerst;
 feste Schlüssel zählen nicht mit. Der Client der Fachebenen (auch Pegel, Wetter und
 Katalog-Manifest) folgt **keiner Weiterleitung**: ein 30x gilt wie jeder andere Fehlschlag.
 Eine neue Quelle, die umleitet, wird mit ihrer Ziel-URL eingetragen.
@@ -33,7 +33,7 @@ Ebene mit `status: "offline"` ausgegraut/als „offline" markiert; `status: "lee
 Daten".
 
 **Obergrenze der Warnebenen (LFH-662).** Für NINA und DWD endet das Stale-Serving nach **6 h**
-(`WARN_OBERGRENZE` in `src/karte/quellen.rs`, dieselbe Grenze wie
+(`WARN_OBERGRENZE` in `crates/lifeline-fachmodule/src/karte/quellen.rs`, dieselbe Grenze wie
 `wetter::abruf::OBERGRENZE_WARNUNGEN_S`). Ein älterer Stand gilt als fehlend: Der Server ruft die
 Quelle einmal blockierend ab und antwortet beim Scheitern `status: "offline"`, ohne `abgerufen`.
 Ein sechs Stunden alter Warnstand ist für die Lage keine Aussage mehr. Unter der Grenze bleibt
@@ -89,7 +89,7 @@ antwortet der Endpunkt bedingt, ein Poll ohne neuen Stand kostet ein 304 ohne Ru
 200 mit voller Nutzlast kommt, bestimmt die TTL, nicht der Poll. Jede Ebene mit
 Hintergrund-Takt pollt deshalb schneller als ihre TTL, begründet je Ebene am `pollMs` in
 `frontend/src/pages/lagekarte/fachebenen.ts`. Ein Wächter in `fachebenen.test.ts` liest die TTL aus
-`src/karte/quellen.rs` und wird rot, sobald ein Takt sie erreicht. KRITIS und Energie pollen
+`crates/lifeline-fachmodule/src/karte/quellen.rs` und wird rot, sobald ein Takt sie erreicht. KRITIS und Energie pollen
 nicht, sie laden je Ausschnitt.
 
 Messung am 03.10.2026 gegen die echten Quellen (Dev-Server, `curl` mit Cookie, `--compressed`):
@@ -135,7 +135,7 @@ Die Pflicht-Attribution aktiver, nicht-offline Fachebenen wird in der Karten-Att
 | **Luftqualität / UBA** (`luftqualitaet`) | `https://luftdaten.umweltbundesamt.de/api/air-data/v2/stations/json` + `…/airquality/json` (Acht-Stunden-Fenster, beide mit `lang=de&index=id`) | Zeilen-Arrays mit Spaltenliste in `indices` → GeoJSON-**Punkte** (~390 Messstationen mit Index) | **Lizenz-Vorbehalt, s. u.** — gängige Einordnung: Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0). Kein Schlüssel, keine Registrierung. Inoffizielle API (bund.dev), keine Stabilitätszusage. | `Umweltbundesamt` | 900 s (Stundenwerte mit ~2 h Verzug) | leer + ausgegraut |
 | **KRITIS / sensible Objekte** (`kritis`) | Deutschland-Extrakt `https://download.geofabrik.de/europe/germany-latest.osm.pbf` (Geofabrik, konfigurierbar), **kein Abruf je Anfrage** | OSM-PBF → eigener Bestand in `nachschlage-cache.db` (Nodes als Punkt, Ways/Relations als Bounding-Box-Mitte); Route liefert GeoJSON-Punkte je `bbox`, ab 5 000 Objekten Sammelpunkte | **ODbL** (OpenStreetMap), Attribution **zwingend**. | `© OpenStreetMap-Beitragende (ODbL)` | Import alle 168 h (`--kritis-extrakt-intervall-stunden`), Stand = `Last-Modified` des Extrakts | ohne Bestand leer + ausgegraut; ein vorhandener Bestand bleibt auch ohne Netz unbegrenzt gültig |
 | **Energieanlagen** (`energie`, LFH-81) | OSM: `https://overpass-api.de/api/interpreter` (Mirror `overpass.kumi.systems`), `nwr[power=plant](bbox);out center tags;` · MaStR: `https://www.marktstammdatenregister.de/MaStR/Einheit/EinheitJson/GetErweiterteOeffentlicheEinheitStromerzeugung` (Filter: Nettonennleistung > 10 000 kW, Koordinate vorhanden, Status 35/37, `pageSize=2000`) | OSM-JSON + MaStR-JSON → GeoJSON-**Punkte**, je Anfrage über einen erweiterten Rand zusammengeführt und auf die `bbox` beschränkt | **ODbL** (OSM) · **Datenlizenz Deutschland – Namensnennung – 2.0** ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)) für das [Marktstammdatenregister](https://www.marktstammdatenregister.de/MaStR) der Bundesnetzagentur | nur die beitragenden Teile, getrennt durch „ · “: `© OpenStreetMap-Beitragende (ODbL)` · `Marktstammdatenregister, Bundesnetzagentur – dl-de/by-2-0` | 24 h je Teil (OSM je gerundeter bbox, MaStR bundesweit ein Eintrag); kalter Abruf von der Anfrage gelöst, Wartefrist 10 s für beide Teile zusammen; `stand` = Zeitpunkt des MaStR-Abzugs | ein Teil fällt aus → der andere wird gezeigt; beide aus → leer + ausgegraut |
-| **Copernicus EMS Rapid Mapping** (`copernicus`, LLH-1200) | Liste `https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations-info/?limit=500` · Details `…/dashboard-api/public-activations/?code=EMSRnnn` · Ebenen als GeoJSON unter `https://rapidmapping-viewer.s3.eu-west-1.amazonaws.com/…` · Altbestand vor 2023 (LLH-2022): Katalog `src/karte/copernicus_altbestand.json`, Vector Packages (ZIP) unter `https://cems-mapping-website.s3.eu-west-1.amazonaws.com/static/activations/…` | WKT (Gebiete) + GeoJSON in CRS84 (Flächen, Linien, Punkte) → einheitliche Features mit `art`, `klasse`, Herkunft und Aufnahmezeit, je Ausschnitt | **Frei mit Quellenangabe** (Copernicus-Datenpolitik der EU). Kein Schlüssel. Die Detail-Schnittstelle ist ein Pfad des Dashboard-Backends ohne Stabilitätszusage; öffentlich erst ab EMSR656 (März 2023); davor nur, was der Katalog führt. | `© European Union, Copernicus Emergency Management Service` | Antwort, Liste und laufende Aktivierungen 1 800 s, abgeschlossene Aktivierungen und Ebenen-Dateien und Vector Packages 24 h; kalter Abruf von der Anfrage gelöst, Wartefrist 10 s (der Client bricht nach 15 s ab); eine unvollständige Antwort geht hinaus, wird aber nicht gespeichert; `stand` = jüngste Aufnahme, ersatzweise Lieferung | ohne Liste oder ohne jede Details leer + ausgegraut; einzelne fehlende Ebene oder fehlendes Vector Package → Gebiet „unvollständig“, in der Ebenenzeile genannt |
+| **Copernicus EMS Rapid Mapping** (`copernicus`, LLH-1200) | Liste `https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations-info/?limit=500` · Details `…/dashboard-api/public-activations/?code=EMSRnnn` · Ebenen als GeoJSON unter `https://rapidmapping-viewer.s3.eu-west-1.amazonaws.com/…` · Altbestand vor 2023 (LLH-2022): Katalog `crates/lifeline-fachmodule/src/karte/copernicus_altbestand.json`, Vector Packages (ZIP) unter `https://cems-mapping-website.s3.eu-west-1.amazonaws.com/static/activations/…` | WKT (Gebiete) + GeoJSON in CRS84 (Flächen, Linien, Punkte) → einheitliche Features mit `art`, `klasse`, Herkunft und Aufnahmezeit, je Ausschnitt | **Frei mit Quellenangabe** (Copernicus-Datenpolitik der EU). Kein Schlüssel. Die Detail-Schnittstelle ist ein Pfad des Dashboard-Backends ohne Stabilitätszusage; öffentlich erst ab EMSR656 (März 2023); davor nur, was der Katalog führt. | `© European Union, Copernicus Emergency Management Service` | Antwort, Liste und laufende Aktivierungen 1 800 s, abgeschlossene Aktivierungen und Ebenen-Dateien und Vector Packages 24 h; kalter Abruf von der Anfrage gelöst, Wartefrist 10 s (der Client bricht nach 15 s ab); eine unvollständige Antwort geht hinaus, wird aber nicht gespeichert; `stand` = jüngste Aufnahme, ersatzweise Lieferung | ohne Liste oder ohne jede Details leer + ausgegraut; einzelne fehlende Ebene oder fehlendes Vector Package → Gebiet „unvollständig“, in der Ebenenzeile genannt |
 
 ## Hinweise zur Anbindung
 
@@ -156,6 +156,12 @@ Die Pflicht-Attribution aktiver, nicht-offline Fachebenen wird in der Karten-Att
   Lagekarte zeigt die Ebene gar nicht (nicht als offline). Eine gespeicherte Sichtbarkeit bleibt
   stehen und gilt wieder, sobald die Ebene eingeschaltet ist. Belegt durch
   `abgeschaltete_nina_ist_404_ohne_abruf` in `tests/karte.rs` (Attrappe zählt 0 Anfragen).
+- **Ohne Internet (LLH-2680).** Mit `--internet false` bzw. `LIFELINE_INTERNET=false` gelten alle
+  Ebenen aus dem Netz als abgeschaltet wie NINA oben (`FACHEBENEN_AUS_DEM_NETZ` in
+  `karte/mod.rs`: DWD, PEGELONLINE, NINA, Hochwasser, Autobahn, Parken, Luftqualität, ODL,
+  Energie, Copernicus). KRITIS bleibt, weil sie aus dem eigenen Extrakt-Bestand kommt; nur der
+  Import ist dann aus. Belegt durch `ohne_internet_schaltet_die_fachebenen_aus_dem_netz_ab` in
+  `tests/karte.rs`. Betrieb: `docs/betrieb/ohne-internet.md`.
 - **NINA** ist die einzige Quelle mit einem zweistufigen Abruf (Übersichtsliste ohne
   Geometrie → Einzel-Geometrie je Warnung). Der Aggregator lädt die Geometrien parallel und
   toleriert einzelne fehlschlagende Geometrie-Abrufe (geloggt, übrige Warnungen bleiben).
@@ -634,7 +640,7 @@ Gebäude und Verkehrswege, eine erste Abschätzung (FEP). Die Ebene zeigt sie je
   er reist weder in gespeicherte Kartenansichten noch in den Browserspeicher.
 - **Altbestand vor 2023 (LLH-2022, ADR-0099):** Die Detail-Schnittstelle verlangt dort eine
   Anmeldung. Ausgewählte Aktivierungen stehen deshalb im Katalog
-  `src/karte/copernicus_altbestand.json`, heute EMSR517 (Hochwasser Westdeutschland 2021, 17
+  `crates/lifeline-fachmodule/src/karte/copernicus_altbestand.json`, heute EMSR517 (Hochwasser Westdeutschland 2021, 17
   Gebiete, 23 Produkte). Mit „Ältere Aktivierungen“ lädt der Server das Vector Package je
   gezeigtem Produkt (höchstens 6 je Antwort und 2 gleichzeitig, Download höchstens 48 MiB, nur
   vom Präfix `https://cems-mapping-website.s3.eu-west-1.amazonaws.com/static/activations/`;

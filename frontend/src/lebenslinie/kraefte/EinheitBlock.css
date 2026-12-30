@@ -1,0 +1,374 @@
+/* Einheiten auf der Tafel: kein Kasten, nur Abstand und eine Linie dazwischen. */
+.ll-einheiten {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-einheit {
+  min-width: 0;
+}
+
+.ll-einheit + .ll-einheit {
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Was unter einer Einheit steht, ist eingerückt und bekommt keine eigene Linie. */
+.ll-einheit .ll-einheiten {
+  padding-inline-start: calc(var(--ll-b) * 1.1);
+}
+
+.ll-einheit .ll-einheiten > .ll-einheit {
+  border: 0;
+}
+
+.ll-einheit .ll-klappe {
+  border: 0;
+}
+
+/* Bis zum Namen der nächsten Einheit bleibt der Abstand der Hand. */
+.ll-einheit-unter {
+  padding-block-end: calc(var(--ll-a) / 4);
+}
+
+.ll-einheit .ll-klappe-inhalt {
+  padding: 0;
+}
+
+.ll-einheit-zeilen {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.15);
+  min-width: 0;
+  padding: calc(var(--ll-b) * 0.2) calc(var(--ll-b) * 0.6) calc(var(--ll-b) * 0.6);
+  overflow-wrap: anywhere;
+}
+
+.ll-erwartet > .ll-einheit-zeilen {
+  padding: 0;
+}
+
+/* Das Ziel ist so hoch wie die Hand es braucht. Der Name steht unten darin: So gehört er sichtbar zu
+   seinen Zeilen, und der Abstand liegt zwischen den Einheiten. */
+.ll-einheit-kopf {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+}
+
+/* Passt zur Frage: die ruhige Fläche des Spaltenkopfs, ohne Rand, denn der gehört der Suche. */
+.ll-einheit-zeilen[data-treffer],
+.ll-einheit-unter[data-treffer] > .ll-klappe > .ll-klappe-kopf {
+  background: var(--ll-hoch);
+}
+
+.ll-einheit-zeilen:has([aria-current]) {
+  background: var(--ll-wahl);
+}
+
+.ll-einheit-name {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: calc(var(--ll-b) * 0.5);
+  min-width: 0;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-einheit-name[aria-disabled] {
+  cursor: not-allowed;
+}
+
+@media (pointer: fine) {
+  .ll-einheit-name[data-ziehbar] {
+    cursor: grab;
+  }
+}
+
+/* Solange jemand eine Einheit verschiebt, ist der ganze Block ein Ziel. */
+.ll-einheit-zeilen[data-ziel] {
+  position: relative;
+  outline: 1px solid var(--ll-bedien);
+  outline-offset: -1px;
+}
+
+.ll-einheit-zeilen[data-ziel] .ll-einheit-name {
+  color: var(--ll-bedien);
+}
+
+.ll-einheit-zeilen[data-ziel] .ll-einheit-name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ll-einheit-zeilen[data-ziel] .ll-einheit-name:focus-visible {
+  outline: 0;
+}
+
+.ll-einheit-zeilen[data-ziel] .ll-einheit-name:focus-visible::after {
+  outline: 2px solid var(--ll-text);
+  outline-offset: -4px;
+}
+
+.ll-einheit-name > :last-child {
+  min-width: 0;
+}
+
+.ll-einheit-name > :first-child {
+  flex: none;
+}
+
+.ll-einheit-zeilen:focus-visible,
+.ll-einheit-name:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ll-einheit-name:hover > :last-child {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.ll-einheit-staerke {
+  position: relative;
+  flex: none;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.ll-einheit-stand > span {
+  display: block;
+}
+
+/* Ein langer Auftrag nimmt der Tafel nicht die Übersicht; ganz steht er in der Akte. */
+.ll-einheit-stand > .ll-einheit-auftrag {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ll-einheit-auftrag,
+.ll-einheit-fahrzeuge,
+.ll-einheit-rueckmeldung {
+  color: var(--ll-neben);
+}
+
+.ll-einheit-fahrzeug {
+  color: var(--ll-text);
+}
+
+.ll-einheit-fahrzeuge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--ll-b) * 0.8);
+}
+
+.ll-einheit-zeilen .ll-stand {
+  flex: initial;
+  overflow-wrap: anywhere;
+}
+
+/* Passt nicht zur Frage: nur die Farbe tritt zurück, damit alles lesbar bleibt und keine Zeile anders
+   umbricht. */
+.ll-einheit-zeilen[data-gedaempft],
+.ll-einheit-zeilen[data-gedaempft] :is(.ll-einheit-name, .ll-einheit-fahrzeug),
+.ll-einheit-unter[data-gedaempft] > .ll-klappe > .ll-klappe-kopf {
+  color: var(--ll-neben);
+}
+
+/* Treffer der Suche: ein Rahmen, der keinen Platz nimmt. Der gezeigte ist stark. */
+.ll-einheit-zeilen[data-gefunden] {
+  outline: 1px solid var(--ll-rand);
+  outline-offset: -1px;
+}
+
+.ll-einheit-zeilen[data-gefunden='aktuell'] {
+  outline: 3px solid var(--ll-text);
+  outline-offset: -3px;
+}
+
+.ll-einheit-gefunden {
+  font-weight: 700;
+}
+
+/* Gestrichelt heißt „noch nicht da“. */
+.ll-erwartete {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+.ll-erwartet {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.4);
+  justify-items: start;
+  padding: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
+  border: 1px dashed var(--ll-rand);
+}
+
+.ll-einheit-gerippe {
+  height: calc(var(--ll-ziel) + var(--ll-b) * 4);
+  background: linear-gradient(var(--ll-hoch), var(--ll-hoch)) no-repeat calc(var(--ll-b) * 0.6)
+    center / 60% calc(var(--ll-b) * 0.8);
+}
+
+/* Mit Handschuh ist der ganze Block das Ziel: Um den Namen allein stünden sonst 50 px Luft. Der
+   Abstand der Hand liegt zwischen den Blöcken. Was nach einem Zurücknehmen offenblieb, hat eigene
+   Tasten: Dann bleibt der Name das Ziel. */
+.ll[data-hand='handschuh'] {
+  .ll-einheit > .ll-einheit-zeilen {
+    position: relative;
+    box-sizing: border-box;
+    min-height: var(--ll-ziel);
+  }
+
+  .ll-einheit + .ll-einheit {
+    margin-block-start: calc(var(--ll-a) / 2);
+    padding-block-start: calc(var(--ll-a) / 2);
+  }
+
+  .ll-einheit > .ll-einheiten,
+  .ll-einheit .ll-klappe-inhalt {
+    padding-block-start: var(--ll-a);
+  }
+
+  .ll-einheit-unter {
+    margin-block-start: calc(var(--ll-a) / 2);
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name {
+    min-height: 0;
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name:focus-visible {
+    outline: 0;
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name:focus-visible::after {
+    outline: 2px solid var(--ll-bedien);
+    outline-offset: 0;
+  }
+}
+
+/* Untereinander gelesen, am Handy: zwei Zeilen, Name und Stärke, darunter Stand und Fälligkeit. Mehr
+   steht nur da, wo etwas zu tun ist; der Rest steht in der Akte. Der ganze Block ist das Ziel, der
+   Abstand der Hand liegt zwischen den Blöcken. */
+@container (max-width: 559.98px) {
+  .ll-einheit-zeilen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 calc(var(--ll-b) * 0.8);
+  }
+
+  .ll-einheit > .ll-einheit-zeilen {
+    position: relative;
+    box-sizing: border-box;
+    align-content: center;
+    min-height: var(--ll-ziel);
+    padding-block: 0;
+  }
+
+  .ll-einheit-zeilen > * {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+
+  .ll-einheit + .ll-einheit {
+    margin-block-start: calc(var(--ll-a) / 2);
+    padding-block-start: calc(var(--ll-a) / 2);
+  }
+
+  .ll-einheit > .ll-einheiten {
+    padding-block-start: var(--ll-a);
+  }
+
+  /* Hier stehen Block und Klappe als Ziele direkt untereinander. */
+  .ll-einheit-unter {
+    margin-block-start: calc(var(--ll-a) / 2);
+  }
+
+  .ll-einheit .ll-klappe-inhalt {
+    padding-block-start: var(--ll-a);
+  }
+
+  .ll-unterabschnitt ~ .ll-einheiten {
+    margin-block-start: calc(var(--ll-a) / 2);
+  }
+
+  .ll-einheit-kopf,
+  .ll-einheit-name {
+    align-items: center;
+  }
+
+  /* Was nach einem Zurücknehmen offenblieb, hat eigene Tasten: Dann bleibt der Name das Ziel. */
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name {
+    min-height: 0;
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name:focus-visible {
+    outline: 0;
+  }
+
+  .ll-einheit-zeilen:not(:has(.ll-rueckweg)) .ll-einheit-name:focus-visible::after {
+    outline: 2px solid var(--ll-bedien);
+    outline-offset: 0;
+  }
+
+  .ll-einheit-zeilen > .ll-einheit-stand {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* Was abweicht, bricht um: Gekürzt fehlte gerade, wo das eine Fahrzeug ist. */
+  .ll-einheit-stand > span:first-child:not([data-abweichend]) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ll-einheit-zeilen > .ll-einheit-stand:has(> [data-faellig]) {
+    flex-basis: 100%;
+  }
+
+  .ll-einheit-zeilen > .ll-einheit-rueckmeldung {
+    flex: 0 1 auto;
+  }
+
+  /* Nur auf der Tafel: Dieselbe Angabe in der Akte bleibt ganz. */
+  .ll-einheit-zeilen .ll-einheit-weit,
+  .ll-einheit-zeilen > .ll-einheit-rueckmeldung[data-weit],
+  .ll-einheit-stand > .ll-einheit-auftrag:not([data-faellig]),
+  .ll-einheit-zeilen > .ll-einheit-fahrzeuge {
+    display: none;
+  }
+
+  .ll-einheit-gerippe {
+    height: var(--ll-ziel);
+  }
+}

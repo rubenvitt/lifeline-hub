@@ -1,0 +1,60 @@
+/* Zeitachse der Einheit: die Uhrzeit in derselben Spalte wie sonst der Name einer Angabe. */
+.ll-zeitachse {
+  display: grid;
+  gap: var(--ll-a);
+  justify-items: start;
+}
+
+.ll-zeitachse > :is(ul, .ll-angabe-offen) {
+  justify-self: stretch;
+}
+
+.ll-zeitachse > ul > li {
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-zeitachse-zeile {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--ll-a);
+  width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.15em 0;
+  border: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.ll-zeitachse-zeile {
+  cursor: pointer;
+}
+
+.ll-zeitachse-uhr {
+  font-variant-numeric: tabular-nums;
+}
+
+button > .ll-zeitachse-uhr {
+  color: var(--ll-bedien);
+  font-weight: 600;
+}
+
+/* Unter der Uhrzeit bündig mit dem Ereignis. */
+.ll-zeitachse-dazu {
+  margin: 0;
+  padding-inline-start: calc(35% + var(--ll-a));
+  padding-block-end: calc(var(--ll-a) / 2);
+  overflow-wrap: anywhere;
+}
+
+.ll-zeitachse-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  padding-block: var(--ll-a);
+}

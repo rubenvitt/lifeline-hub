@@ -4,7 +4,7 @@ titel: Eine Fassung der Fernmeldepläne friert ihre Quellen auf dem Server ein u
 status: akzeptiert
 datum: 2026-12-15
 gilt_fuer:
-  - src/fernmeldewesen/fassung.rs
+  - crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs
   - migrations/0470_fernmelde_fassung.sql
 herleitung:
   - Zunder LLH-2604 (Entwurf freigegeben 15.12.2026), Entwurf LLH-2309
@@ -32,8 +32,8 @@ herleitung:
 
 ```sh
 verbiete 'UPDATE fernmelde_fassung|DELETE FROM fernmelde_fassung' 'src/**/*.rs'
-verlange 'pub const SCHEMA_VERSION' 'src/fernmeldewesen/fassung.rs'
-verlange 'fernmelde_fassung' 'src/einsatz/schwaerzung_registry.rs'
+verlange 'pub const SCHEMA_VERSION' 'crates/lifeline-fachmodule/src/fernmeldewesen/fassung.rs'
+verlange 'fernmelde_fassung' 'crates/lifeline-einsatz/src/einsatz/schwaerzung_registry.rs'
 ```
 
 ## Kontext

@@ -63,6 +63,7 @@ describe('Alarmzeile und Frage „Ablösung fällig“ laufen gleich (LLH-2501, 
       hinweise,
       dienstZustand: 'daten',
       erwartet: { zustand: 'daten', zeilen: [] },
+      auftraegeZustand: 'daten',
       zeit: (utc) => utc,
     });
 

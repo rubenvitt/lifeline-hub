@@ -280,8 +280,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     alles andere die Rahmenhöhe (Guard). Innerhalb der Ebene `kopf` stapelt sich der Rahmen nach
     Rang (`RAHMEN_RANG`: Betriebszeile, Kopf, Übungsband, Alarmzone; `useRahmenObenStapel`): jede Quelle klebt unter denen mit kleinerem Rang.
   - **Wer oben klebt, hängt sich unter den Rahmen:** `top: var(--lfh-rahmen-oben)` bzw.
-    rc-tables `sticky={{ offsetHeader: useRahmenOben() }}` (`components/rahmenOben.ts`, gemessen,
-    nie gerechnet), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
+    rc-tables `sticky={{ offsetHeader: TABELLENKOPF_OBEN }}` (`components/rahmenOben.ts`, gemessen,
+    nie gerechnet; die Variable statt der Zahl, sonst zeichnet jede Änderung die Tabelle neu), also auch unter den klebenden Seitenkopf. Ausnahme nur mit Vermerk
     `rahmen-oben: frei` und Grund (Guard `components/rahmenOben.guard.test.ts`). Den Fokusabstand
     trägt `scroll-padding-block-start` am Dokument (`index.css`), ausgesetzt bei Fokus im Rahmen;
     bei Fokus im Seitenkopf gilt nur die Kopfhöhe.
@@ -333,7 +333,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
     ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
     Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
-    „Arbeitsmodus“.
+    „Arbeitsmodus“. Im neuen Rahmen (`lebenslinie/AGENTS.md`) gibt es ihn nicht.
+  - **Klebt etwas am unteren Rand**, ist sein `bottom` `RAHMEN_UNTEN` (`components/rahmenUnten.ts`),
+    nie `0`: Im neuen Rahmen stehen dort unter 1366 px die Bereiche.
   - **Sprunglink zum Inhalt** (WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder
     Rahmen markiert sein Ziel mit `sprungzielInhalt` (`data-lfh="sprungziel-inhalt"`,
@@ -344,7 +346,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     den Fokusabständen in `index.css` ausgenommen). Die Gerätehülle hat keinen. Nachweis
     `e2e/sprung-zum-inhalt.spec.ts`.
   - **Jede Rahmenebene hat eine Fehlergrenze** („Fehlergrenze je Rahmen“ und „Letztes Netz an der Wurzel“, Change `a12ms7g9-seitenzustaende`
-    D1/D2): unter `EinsatzLayout`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
+    D1/D2): unter `EinsatzRahmenWahl`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
     `GeraetEinsatzRahmen` genau eine pfadlose Kindroute mit
     `errorElement={<Fehlergrenze rahmen="…" />}` (`components/Fehlergrenze.tsx`), die alle Seiten
     des Rahmens umschließt; nie ein `errorElement` am Layout selbst, es ersetzte den Rahmen. Die
@@ -862,7 +864,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
   Druck). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
-  (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+  (`zeitstellen`, `detail_zeitstellen`; Server `crates/lifeline-einsatz/src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
   ebenso in der Schreibweise des Ausdrucks. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.

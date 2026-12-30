@@ -2,7 +2,7 @@ import { IconHochladen, IconMuelleimer } from '../../icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { App, Button, Popconfirm, Space } from 'antd';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { angehaltenOhneStand } from '../../api/abrufZustand';
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { UploadFortschritt } from '../../api/client';
 import {
@@ -209,7 +209,7 @@ export default function ErfassungsAnhaenge({
   const zustand: PaneelDatenzustand = query.isLoading
     ? 'laden'
     : // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht „Noch keine …“ (LLH-2376).
-      query.isError || angehaltenOhneStand(query)
+      isNichtGeladen(query)
       ? 'fehler'
       : liste.length === 0
         ? 'leer'

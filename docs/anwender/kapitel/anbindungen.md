@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs]
+quellen: [crates/lifeline-einsatz/src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, crates/lifeline-fachmodule/src/public_api/machine.rs, crates/lifeline-fachmodule/src/public_api/routen.rs, crates/lifeline-fachmodule/src/public_api/rechner.rs, crates/lifeline-fachmodule/src/public_api/zugang.rs, crates/lifeline-fachmodule/src/public_api/kommando.rs, crates/lifeline-fachmodule/src/public_api/freigabe.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, crates/lifeline-fachmodule/src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, crates/lifeline-fachmodule/src/alarmuebernahme/mod.rs, crates/lifeline-fachmodule/src/alarmuebernahme/profil.rs, crates/lifeline-fachmodule/src/alarmuebernahme/normalform.rs, crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, crates/lifeline-fachmodule/src/public_api/einwurf/mod.rs, crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs, crates/lifeline-fachmodule/src/public_api/einwurf/ablage.rs, crates/lifeline-fachmodule/src/public_api/drossel.rs, crates/lifeline-kern/src/extract.rs, crates/lifeline-fachmodule/src/public_api/einsaetze.rs, crates/lifeline-fachmodule/src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, crates/lifeline-fachmodule/src/public_api/webhook/mod.rs, crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs, crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs, crates/lifeline-fachmodule/src/public_api/webhook/zustand.rs, crates/lifeline-fachmodule/src/public_api/webhook/repo.rs, crates/lifeline-fuehrung/src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AdapterWebhook.tsx, crates/lifeline-fachmodule/src/adapter/ausloeser.rs, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, crates/lifeline-fachmodule/src/adapter/lauf.rs, crates/lifeline-fachmodule/src/adapter/zustand.rs, crates/lifeline-fachmodule/src/adapter/geheimnis.rs, crates/lifeline-fachmodule/src/adapter/repo.rs, crates/lifeline-fachmodule/src/adapter/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/vertrag.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/repo.rs, crates/lifeline-fachmodule/src/adapter/arten/stammdaten_abruf.rs, crates/lifeline-fachmodule/src/adapter/arten/hiorg_efs.rs, crates/lifeline-fachmodule/src/drohne/hls.rs, crates/lifeline-fachmodule/src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, crates/lifeline-einsatz/src/ortung/kopplung.rs, crates/lifeline-fuehrung/src/ortung/uebernahme.rs, src/routes/ortung.rs, crates/lifeline-fachmodule/src/adapter/smtp_art.rs, crates/lifeline-fachmodule/src/adapter/smtp.rs, crates/lifeline-fachmodule/src/adapter/matrix_art.rs, crates/lifeline-fachmodule/src/adapter/matrix.rs, crates/lifeline-fachmodule/src/drohne/art.rs, crates/lifeline-fachmodule/src/adapter/sipgate_fax_art.rs, crates/lifeline-fachmodule/src/adapter/sipgate.rs, src/routes/threema_callback.rs, crates/lifeline-fachmodule/src/adapter/threema/callback.rs, crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs, crates/lifeline-fachmodule/src/adapter/sprachmodell_art.rs, crates/lifeline-fachmodule/src/adapter/arten/divera.rs, crates/lifeline-fachmodule/src/adapter/arten/divera_fms.rs, crates/lifeline-fachmodule/src/fahrzeug/divera.rs, frontend/src/pages/einstellungen/AdapterDiveraFahrzeuge.tsx, crates/lifeline-fachmodule/src/alarmuebernahme/divera.rs, crates/lifeline-fachmodule/src/alarmuebernahme/adapter.rs]
 ---
 
 ## Überblick
@@ -12,7 +12,7 @@ der Leitstelle, ein Einsatzbuch oder eine Brücke für Positionen. Das Fremdsyst
 einem eigenen Schlüssel an und darf nur, was der Zugang an **Rechten** trägt.
 
 Manche Absender können sich nicht mit einem eigenen Schlüssel anmelden, sondern nur eine Adresse
-aufrufen: BOSWatch, FE2 mit „URL öffnen“, der Webhook von Divera oder OsmAnd. Für sie gibt es
+aufrufen: BOSWatch, FE2 mit „URL öffnen“ oder OsmAnd. Für sie gibt es
 den **Einwurf-Zugang**. Seine Adresse enthält einen geheimen Schlüssel. Über sie lässt sich nur
 einliefern, nichts lesen.
 
@@ -162,6 +162,27 @@ eingetragen ist, werden seine Einwürfe abgelehnt; gesperrt wird dadurch niemand
 Zugang bekommt keinen neuen Schlüssel: Sein Menü bietet nur „Widerrufen …“, danach wird er neu
 angelegt.
 
+### Alarmübernahme einrichten
+
+Für den System-Admin, an einem Einwurf-Zugang mit dem Zweck „Alarmmeldungen einliefern“. Erst
+mit der vermerkten Freigabe wird aus einer Alarmmeldung ein Einsatzvorschlag auf der
+Einsatzliste (Hintergrund: „Vom Alarm zum Einsatzvorschlag“).
+
+1. Im Menü der Zeile „Profil ändern …“ wählen, das Profil des Absenders wählen („Normalform“,
+   „BOSWatch“, „Fireboard“ oder „FE2“) und „Profil übernehmen“ wählen. Ein neuer Zugang steht auf
+   „Normalform“.
+2. Im Menü der Zeile „Freigabe vermerken …“ wählen. Unter „Stelle“ eintragen, wer die Übernahme
+   freigegeben hat, etwa „Leitstelle Musterkreis“, unter „Freigegeben am“ das Datum, und
+   „Freigabe vermerken“ wählen. Die Zeile zeigt danach „Freigabe“ mit Stelle und Datum statt
+   „ohne Freigabe“.
+3. „Probealarm auslösen“ wählen. Auf der Einsatzliste erscheint ein Einsatzvorschlag mit der Marke
+   „Probe“ (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+4. Einen echten Alarm des Absenders abwarten oder dort einen Testalarm auslösen. Die Zeile zeigt
+   „letzte Meldung“ mit der Uhrzeit und was aus ihr wurde, etwa „Vorschlag“.
+
+Eine vermerkte Freigabe lässt sich über „Freigabe ändern …“ berichtigen und über „Freigabe
+entfernen …“ mit Rückfrage zurücknehmen. Danach werden neue Alarmmeldungen nur noch abgelegt.
+
 ### Ortung für ein Fahrzeug einrichten
 
 Für den System-Admin; das Koppeln selbst übernehmen Einsatzverwaltung und Führungspersonal. Die Ortung zeigt die Position des Geräts in einem
@@ -259,7 +280,12 @@ Auftragsverarbeitung hat.
 4. „Verbindung prüfen“ wählen. Die Prüfung fragt nur die Liste der Modelle ab; es geht kein
    Inhalt hinaus.
 
-Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“.
+Dieselbe Anbindung formuliert in Übungen die Meldungen der gespielten Stellen (Kapitel
+[Übungsregie](uebungsregie.md)); dorthin gehen
+nur Vorlagen mit Platzhaltern, keine Namen.
+
+Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“, und die gespielten
+Stellen nutzen ihre Textbausteine.
 
 ### Matrix-Konto für den Versand einrichten
 
@@ -402,6 +428,123 @@ Für den System-Admin:
    und „Speichern“ wählen.
 5. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Veranstaltungen als Einträge.
 
+### Alarme aus Divera 24/7 abrufen
+
+Lifeline Hub kann die Alarme einer Einheit bei Divera 24/7 abrufen und daraus Einsatzvorschläge
+machen, wie aus einer Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum
+Einsatzvorschlag“). Für den System-Admin:
+
+1. Bei Divera 24/7 ein eigenes Benutzerkonto nur für Lifeline Hub anlegen, das alle Alarme der
+   Einheit empfängt. Der Abruf sieht genau die Alarme, die dieses Konto sieht.
+2. In den Einstellungen dieses Kontos bei Divera den persönlichen API-Accesskey kopieren.
+3. Hier „Adapter anlegen“ wählen, unter „Art“ „Divera 24/7“ wählen, einen „Name“ eintragen, etwa
+   „Divera Wache 1“, und „Anlegen“ wählen. Das „Intervall“ schlägt 60 Sekunden vor, kürzer als 30
+   geht nicht.
+4. Im Paneel „Geheimnisse“ an der Zeile „Accesskey“ „Setzen“ wählen, den Accesskey einfügen und
+   „Speichern“ wählen.
+5. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Alarme, die Divera gerade
+   führt, als Einträge; ein Vorschlag entsteht dabei nicht.
+6. Im Paneel „Freigabe“ „Freigabe vermerken …“ wählen, unter „Stelle“ eintragen, wer die
+   Übernahme freigegeben hat, etwa „Leitstelle Musterkreis“, unter „Freigegeben am“ das Datum,
+   und „Freigabe vermerken“ wählen. Das Paneel zeigt danach Stelle, Datum und wer sie vermerkt
+   hat statt „ohne Freigabe“.
+
+Ohne Freigabe legt der Adapter jeden neuen oder geänderten Alarm nur ab. „Freigabe ändern …“
+berichtigt sie, „Freigabe entfernen …“ nimmt sie mit Rückfrage zurück.
+
+Ist der Accesskey ungültig, zeigt der Adapter „Zugang abgelehnt“ und hält nach mehreren
+Versuchen mit „braucht Eingriff“ an (Abschnitt „Zustand eines Adapters“). Mit der kostenlosen Fassung von
+Divera 24/7 speichert Divera nur das Stichwort; dann kommt auch hier nur das Stichwort an.
+
+### Divera-Webhook einrichten
+
+Ohne Webhook holt der Adapter neue Alarme im eingestellten Intervall, also bis zu einer Minute
+später. Mit dem Webhook meldet Divera 24/7 jeden neuen oder geänderten Alarm sofort, und der
+Adapter ruft binnen Sekunden ab. Für den System-Admin:
+
+1. In der Ansicht des Divera-Adapters im Paneel „Webhook“ „Adresse erzeugen“ wählen.
+2. Die Adresse im Dialog kopieren und „Fertig“ wählen. Sie ist nur jetzt sichtbar.
+
+   ![Paneel „Webhook“ eines Divera-Adapters mit angelegter Adresse und letztem Aufruf](../bilder/anbindungen/adapter-webhook.png)
+
+3. Bei Divera 24/7 unter „Verwaltung“, „Schnittstellen“, „Datenübergabe“, „Webhooks“ einen
+   Webhook für die Ereignisse „Erstellung“ und „Aktualisierung“ anlegen und die Adresse
+   eintragen.
+4. Beim nächsten Alarm steht im Paneel „Webhook“ unter „Zuletzt aufgerufen“ die Uhrzeit, und
+   „Zuletzt erfolgreich“ im Paneel „Zustand“ folgt wenige Sekunden später.
+
+Der Webhook ändert nichts daran, was übernommen wird: Lifeline Hub liest seinen Inhalt nicht,
+sondern ruft wie sonst bei Divera ab, und ohne Freigabe wird nur abgelegt. Bleibt der Webhook
+aus, ruft der Adapter weiter im Intervall ab. „Neue Adresse …“ ersetzt die Adresse, die alte
+gilt dann sofort nicht mehr; „Adresse entfernen …“ nimmt sie mit Rückfrage zurück. Beides steht
+im Zugangsprotokoll.
+
+### Fahrzeugstatus aus Divera 24/7 übernehmen
+
+Lifeline Hub kann den FMS-Status der Fahrzeuge aus Divera 24/7 übernehmen. Wechselt ein Fahrzeug
+in Divera den Status, setzt der Hub ihn bei diesem Fahrzeug in jedem laufenden Einsatz, in dem es
+disponiert ist (Hintergrund: „Fahrzeugstatus aus Divera 24/7“). Für den System-Admin:
+
+1. Bei Divera 24/7 unter „Verwaltung“, „Schnittstellen“, „API“ den Accesskey der Einheit
+   (System-Accesskey) kopieren. Der persönliche Accesskey eines Benutzerkontos, wie ihn der
+   Alarm-Adapter nutzt, reicht dafür nicht.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „Divera 24/7 · Fahrzeugstatus“ wählen, einen
+   „Name“ eintragen, etwa „Divera Fahrzeugstatus“, und „Anlegen“ wählen. Das „Intervall“ schlägt
+   30 Sekunden vor, kürzer als 15 geht nicht.
+3. Im Paneel „Geheimnisse“ an der Zeile „System-Accesskey“ „Setzen“ wählen, den Accesskey
+   einfügen und „Speichern“ wählen.
+4. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Fahrzeuge in Divera als Einträge.
+5. Nach dem nächsten Abruf zeigt das Paneel „Fahrzeuge“ jedes Fahrzeug aus Divera mit
+   Funkrufname, Typ und letztem Status. An jeder Zeile unter „Stammfahrzeug“ das passende
+   Fahrzeug aus den Stammdaten wählen. Heißt ein Stammfahrzeug genauso wie das Fahrzeug in Divera
+   (Leerzeichen und Groß- und Kleinschreibung zählen nicht), ist es schon gewählt und trägt die
+   Marke „Vorschlag“.
+6. „Speichern“ wählen. Erst dann gilt die Zuordnung; „Verwerfen“ nimmt die Auswahl zurück.
+
+   ![Paneel „Fahrzeuge“ mit zugeordneten Fahrzeugen, einem Vorschlag, einem Status ohne Gegenstück im Katalog und einem Fahrzeug, das nicht mehr in Divera steht](../bilder/anbindungen/divera-fahrzeuge.png)
+
+Ein Stammfahrzeug lässt sich nur einem Fahrzeug aus Divera zuordnen. Eine Zuordnung lösen: an der
+Zeile die Auswahl leeren und „Speichern“ wählen. Ein Fahrzeug, das Divera nicht mehr liefert,
+bleibt mit der Marke „nicht mehr in Divera“ stehen; sein Status wird nicht mehr übernommen.
+
+### Alarmdepeschen aus einem Postfach abholen
+
+Viele Leitstellen schicken die Einsatzdepesche zusätzlich per E-Mail. Lifeline Hub kann solche
+Mails aus einem eigenen Postfach abholen und daraus Einsatzvorschläge machen, wie aus einer
+Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum Einsatzvorschlag“). Für den
+System-Admin:
+
+1. Ein eigenes Postfach nur für die Depeschen einrichten, das über IMAP mit TLS erreichbar ist
+   (Port 993), und die Leitstelle die Depesche dorthin schicken lassen.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „Postfach (IMAP)“ wählen und einen „Name“
+   eintragen, etwa „Depesche Leitstelle“.
+3. Unter „Server“ den IMAP-Server eintragen, unter „Benutzer“ die Anmeldung des Postfachs und
+   unter „Erlaubte Absender“ die Absender der Leitstelle, mehrere durch Komma getrennt: eine
+   ganze Adresse oder eine Domain mit `@` davor wie `@leitstelle.example`. „Port“ und „Ordner“
+   bleiben leer, dann gelten 993 und `INBOX`.
+4. Unter „Profil“ wählen, wie die Depesche aufgebaut ist: „Freitext“ für Zeilen wie
+   `Stichwort: TH Wasser`, sonst das Profil des Anhangs („Anhang Normalform (JSON)“, „Anhang
+   Fireboard (XML/JSON)“ oder „Anhang FE2 (JSON)“). „Anlegen“ wählen. Das „Intervall“ schlägt 30
+   Sekunden vor, kürzer als 15 geht nicht.
+5. Im Paneel „Geheimnisse“ an der Zeile „Passwort“ „Setzen“ wählen, das Passwort des Postfachs
+   einfügen und „Speichern“ wählen.
+6. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Mails im Ordner als Einträge;
+   gelesen oder verschoben wird dabei nichts.
+7. Im Paneel „Beispielmail“ eine echte Depesche prüfen: den Quelltext der Mail einfügen und
+   „Prüfen“ wählen, oder mit „Datei prüfen …“ eine gespeicherte Mail (`.eml`) wählen. Das Ergebnis
+   zeigt Absender mit „freigegeben“ oder „nicht freigegeben“, Betreff, Profil und die erkannten
+   Felder; ein Vorschlag entsteht dabei nicht.
+8. Im Paneel „Freigabe“ die Freigabe des Aufgabenträgers vermerken, wie bei Divera 24/7.
+
+Nennt die Leitstelle ein Feld im Freitext anders, steht die Bezeichnung unter „Einstellungen
+bearbeiten“ bei „Bezeichnung …“ des Felds, mehrere durch Semikolon getrennt, etwa
+`Stichwort;Alarmstichwort`. Leer gelten die üblichen Bezeichnungen. Die Felder erscheinen nur beim
+Profil „Freitext“.
+
+Mit einem „Ablageordner“ verschiebt der Adapter verarbeitete Mails dorthin; ohne ihn markiert er
+sie nur als gelesen. Mails von anderen Absendern und zu große Mails bleiben ungelesen liegen; das
+Paneel „Zustand“ zählt sie unter „Abgewiesen“ und nennt den letzten Absender.
+
 ### Stammdaten abrufen
 
 Der Adapter der Art „Stammdaten-Abruf“ holt Personal mit Qualifikationen aus einer
@@ -428,6 +571,29 @@ Steht nach „Übernehmen“ „Inzwischen gibt es einen neueren Stand“, hat e
 Stand ersetzt, und übernommen ist nichts. Nach „Schließen“ steht der Hinweis auf den neueren Stand
 da.
 
+### HiOrg-Server anbinden
+
+Der Adapter der Art „HiOrg-Server (EFS)“ holt aus dem HiOrg-Server der Organisation die Einsätze,
+die dort zum Abruf freigegeben sind. Jeder wird ein Einsatzvorschlag auf der Einsatzliste, die dort
+eingeteilten Helfer kommen als Personaldaten zum Prüfen. Für den System-Admin, zusammen mit einer
+Person, die den HiOrg-Server verwaltet:
+
+1. Im HiOrg-Server unter „System – Einstellungen – API-Keys verwalten“ einen neuen API-Key
+   erstellen, etwa mit der Bemerkung „Lifeline Hub“, und ihn kopieren.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „HiOrg-Server (EFS)“ wählen und einen „Name“
+   eintragen, etwa „HiOrg-Server“. Das „Intervall“ schlägt 30 Minuten vor, kürzer als 10 geht
+   nicht. „Anlegen“ wählen.
+3. In der Ansicht des Adapters im Paneel „Geheimnisse“ an „API-Key“ „Setzen“ wählen, den Key
+   einfügen und „Speichern“ wählen.
+4. „Verbindung prüfen“ wählen. Ein falscher Key zeigt „Zugang abgelehnt“.
+5. Im HiOrg-Server am jeweiligen Einsatz den Haken „zum Abruf durch verbundene EFS freigeben“
+   setzen. Ohne diesen Haken liefert der HiOrg-Server den Einsatz nicht.
+
+Mit dem nächsten Abruf steht der Einsatz unter „Abgerufene Veranstaltungen“ in der Ansicht des
+Adapters und als Vorschlag auf der Einsatzliste. Die eingeteilten Helfer prüft der System-Admin wie
+beim Stammdaten-Abruf über den Hinweis „Neue Personaldaten aus HiOrg-Server vom ‹Zeit› zum
+Prüfen“.
+
 ### Suchlage anbinden
 
 Suchlage führt die Drohnengruppe; angebunden zeigt Lifeline Hub deren Lage, Livebild und Fotos auf
@@ -450,7 +616,8 @@ zuschaltet. Ohne „Fotos für Lifeline Hub“ kommen Lage und Livebild, aber ke
 
 ### Erneut vorlegen
 
-1. In der Ansicht eines Adapters der Art „Stammdaten-Abruf“ „Erneut vorlegen“ wählen.
+1. In der Ansicht eines Adapters der Art „Stammdaten-Abruf“ oder „HiOrg-Server (EFS)“ „Erneut
+   vorlegen“ wählen.
 2. Beim nächsten Abruf steht der Hinweis „zum Prüfen“ wieder da, auch wenn sich an der Quelle
    nichts geändert hat.
 
@@ -470,6 +637,27 @@ Den Hinweis sieht und bedient nur der System-Admin. Eine Person, die Lifeline Hu
 Herkunft und Kennung schon kennt, wird ergänzt oder geändert, nicht doppelt angelegt. Vergibt die
 Helferverwaltung einer Person eine neue Kennung, etwa nach einem Wechsel ihrer eigenen Quelle,
 fragt die Vorschau einmal nach, zu wem sie gehört.
+
+### Einsätze aus dem HiOrg-Server
+
+Der HiOrg-Server liefert nur Einsätze, die dort zum Abruf freigegeben sind, und plant sie in
+Schichten oder Abschnitten. Lifeline Hub fasst die Schichten eines Einsatzes zu einem Vorschlag
+zusammen: Beginn ist der der ersten Schicht, Ende das der letzten. Die Bemerkung nennt die
+Dienstnummer, jede Schicht mit ihren Zeiten und die Bemerkung aus dem HiOrg-Server. Den
+Ansprechpartner vor Ort übernimmt Lifeline Hub nicht.
+
+Nimmt jemand im HiOrg-Server die Freigabe zurück, steht der Einsatz unter „Abgerufene
+Veranstaltungen“ als „entfernt“, und ein offener Vorschlag ist von der Quelle beendet. Ein schon
+angelegter, verknüpfter oder verworfener Vorschlag bleibt, wie er entschieden wurde.
+
+Von den eingeteilten Helfern liest Lifeline Hub Name, Mobilnummer und die Ausbildungen
+(feuerwehrtechnisch, sanitätsdienstlich, Führung, besondere) als Qualifikationen; die Kennung gilt
+für die Herkunft „HiOrg-Server“. Übernommen wird erst nach dem Prüfen, wie unter „Abgerufene
+Stammdaten“ beschrieben. Wer nicht mehr eingeteilt ist, bleibt in den Stammdaten.
+
+Sind mehr als 100 Schichten freigegeben, ruft der Adapter nichts ab und zeigt „Antwort zu groß“:
+ein Teil der Einsätze würde sonst als entfernt gelten. Abhilfe ist, ältere Freigaben im
+HiOrg-Server zurückzunehmen.
 
 ### Wer was darf
 
@@ -635,9 +823,9 @@ Fremdsystem selbst erfährt nur „Anmeldung fehlgeschlagen“. Die häufigsten 
 Ein Einwurf-Zugang hat genau einen Zweck. Wer seine Adresse kennt, kann einliefern, aber nichts
 lesen, keinen Einsatz anlegen und keinen ändern. Die Antwort an den Absender ist leer.
 
-- **Alarmmeldungen** legt der Server so ab, wie sie ankommen, ohne sie zu deuten. Die Oberfläche
-  zeigt sie noch nicht; sichtbar ist nur „zuletzt genutzt“ am Zugang. Sie werden sieben Tage nach
-  dem Empfang gelöscht.
+- **Alarmmeldungen** legt der Server so ab, wie sie ankommen, und deutet sie nach dem Profil des
+  Zugangs. Mit vermerkter Freigabe wird daraus ein Einsatzvorschlag (Abschnitt „Vom Alarm zum
+  Einsatzvorschlag“). Die abgelegte Meldung selbst wird sieben Tage nach dem Empfang gelöscht.
 - **Positionen** hängen an der Kennung, die der Absender mitschickt (bei OsmAnd die „Device ID“).
   Je Zugang und Kennung hält der Server genau eine Position, ohne Verlauf. Eine Position mit
   älterer Uhrzeit als die gespeicherte wird nicht übernommen. Kommt 24 Stunden lang keine neue,
@@ -652,6 +840,98 @@ Absenders gilt das zwei Minuten lang nach dem letzten Empfang; danach entsteht e
 Je Zugang nimmt der Server höchstens 30 Einwürfe am Stück an, danach einen alle zwei Sekunden,
 dazu höchstens 5 000 neue Alarmmeldungen am Tag und Positionen für 200 Kennungen. Ist die
 Tagesgrenze erreicht, lehnt er jeden weiteren Einwurf des Zugangs ab, bis wieder Platz ist.
+
+### Vom Alarm zum Einsatzvorschlag
+
+Lifeline Hub legt nie selbst einen Einsatz an. Aus einer Alarmmeldung wird ein
+**Einsatzvorschlag**, und ein Mensch, der Einsätze anlegen darf, legt daraus einen Einsatz an,
+verknüpft ihn mit einem laufenden oder verwirft ihn. Das geschieht auf der Einsatzliste (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+
+Das **Profil** sagt, in welcher Form der Absender schickt:
+
+- **Normalform**: die eigene Form von Lifeline Hub (Stichwort, Meldung, Einsatznummer, Ort,
+  Koordinate, Meldender, Einsatzmittel). Sie gilt auch für den signierten Maschinenzugang.
+- **BOSWatch**: Aufruf mit RIC, Subric und Text in der Adresse, etwa
+  `…?ric={RIC}&subric={SRIC}&text={MSG}` als URL-Vorlage im Http-Plugin. Der Text wird die
+  Meldung; ein Stichwort aus dem Katalog der Organisation am Anfang des Textes wird das Stichwort.
+- **Fireboard**: die Alarmdatenübernahme von Fireboard als XML oder JSON, mit Einsatznummer,
+  Stichwort, Ort samt Koordinate, Meldendem und Einsatzmitteln. Eine Testmeldung von Fireboard
+  wird ein Probealarm.
+- **FE2**: die externe Schnittstelle von FE2 in Version 2, etwa über „URL öffnen“. „ALARM“ legt
+  einen Vorschlag an oder schreibt ihn fort, „CLOSE“ beendet ihn.
+
+Ein **Adapter der Art „Divera 24/7“** braucht kein Profil: Er ruft die Alarme im eingestellten
+Intervall selbst ab, mit Webhook auch binnen Sekunden nach einem neuen oder geänderten Alarm
+(höchstens einmal je zehn Sekunden). Divera-Einsatznummer, Stichwort, Meldung, Ort samt Koordinate, Meldender,
+Einheiten sowie Objekt, Bemerkung und Zusatzfelder übernimmt er. Ein neuer Alarm wird ein
+Vorschlag, eine geänderte Fassung ein Nachtrag, ein geschlossener Alarm beendet den offenen
+Vorschlag. Alarme, die beim ersten Abruf schon älter als zwölf Stunden oder geschlossen sind,
+werden nur abgelegt. Rückmeldungen, Empfänger und den Patienten übernimmt er nicht.
+
+Ein **Adapter der Art „Postfach (IMAP)“** holt neue Mails im eingestellten Intervall ab, höchstens
+20 je Abruf. Beim ersten Abruf merkt er sich nur, welche Mails schon da sind; erst danach
+eintreffende werden Meldungen. Das Profil „Freitext“ liest Zeilen der Form „Bezeichnung: Wert“;
+nur Meldung und Meldebild dürfen über mehrere Zeilen gehen. Die Anhangprofile lesen den ersten
+XML- oder JSON-Anhang wie die gleichnamigen Profile des Einwurf-Zugangs. Steht „Einsatzende“,
+„Einsatzabschluss“ oder „Abschlussmeldung“ im Betreff, beendet die Mail den Vorschlag mit derselben Einsatznummer. Ohne
+Einsatznummer gilt die Kennung der Mail; eine zweimal abgeholte Mail wird nicht zweimal ein
+Vorschlag. Die Mail selbst speichert Lifeline Hub nicht, nur die Meldung wie bei jedem anderen
+Absender; Mails größer als 2 MiB bleiben liegen.
+
+Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 und Divera der Patient) übernimmt
+Lifeline Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
+Felder ein Absender genau schicken kann, steht in der Anleitung für Entwickler
+(`docs/api/einwurf.md`).
+
+Ohne vermerkte **Freigabe** des Aufgabenträgers wird eine Meldung nur abgelegt; die Zeile zeigt
+dann „letzte Meldung …: nur abgelegt, ohne Freigabe“. Ein Probealarm geht immer. Vermerken,
+berichtigen und entfernen darf nur der System-Admin; der Server hält fest, wer es wann getan hat.
+
+Was aus der letzten Meldung wurde, steht an der Zeile:
+
+- **Vorschlag**: ein neuer Einsatzvorschlag oder ein Nachtrag zu einem offenen.
+- **Vorschlag beendet**: der Absender hat den Alarm beendet, der offene Vorschlag ist zu.
+- **nur abgelegt, ohne Freigabe**: am Zugang ist keine Freigabe vermerkt.
+- **nicht gedeutet**: das Profil fand weder Stichwort noch Meldung, meist ein falsch gewähltes
+  Profil.
+- **Ende ohne Vorschlag**: ein Ende zu einem Alarm, zu dem es keinen Vorschlag gibt.
+- **veraltet**: eine ältere Fassung als die schon übernommene.
+- **wie eine frühere Meldung**: derselbe Inhalt kam schon einmal.
+- **nach der Entscheidung**: der Vorschlag ist schon angenommen, verknüpft, verworfen oder
+  beendet; die Meldung steht nur in seinem Verlauf.
+
+Ein offener Vorschlag gilt zwölf Stunden nach seiner letzten Meldung als abgelaufen und
+verschwindet aus der Liste; ein Nachtrag öffnet ihn wieder. Sieben Tage nach der Entscheidung
+oder der letzten Meldung wird der Vorschlag gelöscht.
+
+### Alarmübernahme im Verbund Hub und ELW
+
+Ist ein ELW an einen Hub gekoppelt, nimmt im Verbund nur der Hub Alarme an. Am ELW kommen weder
+Einwurf noch signierte Route noch Adapter an, und „Probealarm auslösen“ gibt es dort nicht; die
+Verwaltung unter „Anbindungen“ nennt den Grund. Einsatzvorschläge, die das ELW vor der Kopplung
+bekommen hat, bleiben stehen, bis sie entschieden oder abgelaufen sind.
+
+- **Am Hub entscheiden:** Ein Mensch am Hub nimmt den Vorschlag an. Der Einsatz entsteht am Hub,
+  der Hub führt ihn, und das ELW bekommt ihn mit dem nächsten Abgleich als Spiegel. Bei Ankunft
+  übernimmt das ELW über „Führung anfragen“ (Kapitel [Instanzkopplung](instanzkopplung.md)); der
+  Eintrag zur Herkunft steht dann auch im Einsatztagebuch des ELW.
+- **Verknüpfen mit einem Einsatz, den das ELW führt:** Am Hub steht der Einsatz als Spiegel zur
+  Wahl, solange sein Abgleich läuft. Der Eintrag zur Herkunft geht als Antrag an das ELW und
+  steht nach dem nächsten Abgleich im Einsatztagebuch. Die Einsatznummer setzt das Verknüpfen
+  dort nicht. Wie jeden Antrag nimmt das ELW ihn nur von einem Konto vom Hub an, das im Einsatz
+  mitarbeitet; sonst steht er am Hub als abgelehnt (Kapitel [Instanzkopplung](instanzkopplung.md),
+  „Anträge“).
+- **Am ELW nur die Zahl:** Der Hub nennt dem ELW bei jeder Meldung, etwa jede Minute, wie viele
+  Einsatzvorschläge am Hub offen sind, ohne Probealarme. Inhalt, Ort und Quelle bleiben am Hub.
+  Auf „Einsätze“ steht dann „2 Einsatzvorschläge am Hub ‹Name›“ mit „Am Hub öffnen“. Ohne
+  Verbindung zum Hub bleibt die zuletzt genannte Zahl stehen.
+- **Hinweise:** Den Hinweis auf einen neuen Einsatzvorschlag gibt der Hub, an Konten vom Hub.
+  Wer ihn bei geschlossener App bekommen will, schaltet am Hub unter „Benachrichtigungen“ „Auch
+  bei geschlossener App“ ein (Kapitel [Einsatz auswählen und
+  Oberfläche](einsatz-oberflaeche.md)); am ELW eingeschaltet bringt er diesen Hinweis nicht.
+
+Eine Kopplung vor Ort zweier ELW trägt keine Alarme; dort nimmt jedes ELW selbst an.
 
 ### Ortung von Fahrzeugen
 
@@ -714,6 +994,32 @@ die Organisation weiß. Die Stellen in eckigen Klammern sind auszufüllen.
 | Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. Bei einer Direktkopplung zweier ELW zusätzlich das führende ELW, an das das ELW mit dem Einwurf-Zugang die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
 | Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen, über eine Direktkopplung nur bei eingeschaltetem Schalter an beiden ELW und nur aus dem eigenen Einwurf; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
 | Risiken | Ortung von Kräften ohne Einwilligung oder Vereinbarung, wenn der Schalter ohne Grundlage eingeschaltet wird; Weitergabe der Adresse eines Zugangs. [Bewertung der Organisation] |
+
+### Fahrzeugstatus aus Divera 24/7
+
+Der Adapter „Divera 24/7 · Fahrzeugstatus“ liest bei jedem Abruf alle Fahrzeuge der Einheit mit
+ihrem FMS-Status. Für jedes zugeordnete Fahrzeug gilt:
+
+- **Wo:** in jedem laufenden Einsatz, in dem das Stammfahrzeug disponiert und nicht entlassen
+  ist. Ein Fahrzeug ohne Zuordnung, ein Ad-hoc-Fahrzeug und ein Einsatz am Hub, der einen ELW
+  spiegelt, bleiben unberührt.
+- **Welcher Status:** der erste aktive Eintrag des Fahrzeug-Statuskatalogs mit derselben
+  FMS-Ziffer. Gibt es keinen, ändert sich nichts, und die Zeile im Paneel „Fahrzeuge“ trägt die
+  Marke „Status ohne Gegenstück im Katalog“.
+- **Wann:** nur, wenn der Status in Divera jünger ist als „Status seit“ im Einsatz und sich vom
+  dortigen Status unterscheidet. Wer den Status von Hand setzt, behält ihn, bis Divera einen
+  neuen meldet. Auch ein frisch disponiertes Fahrzeug übernimmt erst den nächsten Wechsel aus
+  Divera.
+- **Wie:** wie ein Wechsel von Hand, mit Eintrag im ETB, auf der Zeitachse und als
+  „wieder verfügbar“, wo das gilt. Als Erfasser steht der Name des Adapters. Lifeline Hub
+  schreibt nichts zurück zu Divera.
+
+Gespeichert werden nur Kennung, Funkrufname und Typ aus Divera, der letzte Status mit Zeitpunkt
+und die Zuordnung. Besatzung, Notiz zum Status und Position liefert Divera mit; der Hub liest sie
+nicht und legt sie nicht ab. Der Fahrzeugstatus ist dieselbe Angabe, die sonst von Hand oder über
+die Helfer-App gesetzt wird; eine neue Art von Daten entsteht nicht. Der System-Accesskey liegt
+verschlüsselt wie jedes Geheimnis eines Adapters (Abschnitt „Geheimnisse eines Adapters“).
+Rückmeldungen zum Alarm und die Verfügbarkeit der Helfer aus Divera übernimmt der Hub nicht.
 
 ### Einwurf nur verschlüsselt
 
@@ -912,7 +1218,15 @@ jeder Veranstaltung, nach Beginn geordnet: Zeitraum, Name, Art, Status, Ort und 
 darunter die Bemerkung. Eine abgesagte oder entfernte Veranstaltung bleibt stehen, gedämpft und
 mit ihrem Status; „entfernt“ heißt, dass die liefernde Anwendung sie nicht mehr nennt, ohne sie
 abzusagen. Das Paneel sehen der System-Admin und die Führungskraft. Es dient zum Prüfen, ob der
-Abruf ankommt: Ein Einsatz entsteht aus einer Veranstaltung noch nicht.
+Abruf ankommt.
+
+Jede zugesagte Veranstaltung, deren Ende noch nicht vorbei ist, wird nach dem Abruf ein
+Einsatzvorschlag auf „Einsätze“ (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+Eine Änderung schreibt ihn fort; abgesagt, wieder angefragt oder entfernt beendet ihn, eine neue
+Zusage öffnet ihn wieder. Hat ein Mensch schon entschieden (angelegt, verknüpft oder verworfen),
+bleibt es dabei. Wird der Adapter gelöscht, enden seine offenen Vorschläge. Gelöscht wird ein
+solcher Vorschlag 7 Tage nach seinem Schließen, frühestens aber 7 Tage nach dem Ende der
+Veranstaltung.
 
 ### Am ELW
 
@@ -956,6 +1270,6 @@ dem Zweck und nie mit dem Schlüssel. „Zuletzt genutzt“ nennt den letzten an
 Der Server schreibt den Schlüssel in kein Protokoll.
 
 Bei einem Adapter stehen Anlegen, Ändern, Löschen, Setzen und Entfernen eines Geheimnisses,
-Anhalten, Fortsetzen und das Erlauben und Zurücknehmen eines Ziels im lokalen Netz im
-Zugangsprotokoll, mit Art, Platz und Server des Ziels, nie mit einem Wert. „Verbindung prüfen“
+Anhalten, Fortsetzen, das Erlauben und Zurücknehmen eines Ziels im lokalen Netz sowie das
+Vermerken und Entfernen der Freigabe des Aufgabenträgers im Zugangsprotokoll, mit Art, Platz und Server des Ziels, nie mit einem Wert. „Verbindung prüfen“
 steht nicht darin.

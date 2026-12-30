@@ -17,6 +17,7 @@ agenda-items	Programmpunkte
 alarm	Alarmmeldung
 alarms	-
 also-local	auch lokal
+android-push	-
 animals	Tiere
 annul	stornieren
 annul-takeover	Übernahme stornieren
@@ -52,8 +53,10 @@ calculators	Rechner
 callback	-
 cancel	abbrechen
 candidates	Kandidaten
+captured	erfasst
 care	Betreuung
 case-file	Einsatzakte
+cast	Besetzung
 catalog	Katalog
 catering	Verpflegung
 catering-templates	Verpflegungsvorlagen
@@ -125,8 +128,12 @@ enrollment	-
 etb	ETB
 etb-snippets	ETB-Bausteine
 evacuation	Evakuierung
+evaluation	Auswertung
 events	-
 execution	Vollzug
+exercise	Übung
+exercise-scripts	Drehbücher
+exercises	Übungen
 existing	vorhandene
 expected	erwartet
 export	-
@@ -169,9 +176,11 @@ images	Bilder
 import	-
 in-service	in Dienst
 incident-roles	Einsatzrollen
+incident-suggestions	Einsatzvorschläge
 incident-templates	Einsatzvorlagen
 incidents	Einsätze
 info-line	Infotelefon
+injects	Einlagen
 injuries	Verletzungen
 instance	Instanz
 intake	Einwurf
@@ -182,6 +191,7 @@ inventory	Bestand
 invitations	Einladungen
 ios-push	-
 join	-
+jump	springen
 jwks.json	-
 key	Schlüssel
 keyword-suggestions	Stichwortvorschläge
@@ -201,6 +211,7 @@ logins	Anmeldungen
 logo	-
 logout	-
 lost	verloren
+mail-test	Beispielmail prüfen
 map	Karte
 map-views	Kartenansichten
 marker	-
@@ -244,6 +255,7 @@ organization	Organisation
 origin	Herkunft
 out-of-service	außer Dienst
 outbound-check	Ausgangsprüfung
+output	Ausgabeweg
 overlays	Fachebenen
 pair	koppeln
 pairings	Kopplungen
@@ -266,6 +278,8 @@ plan	-
 plan-template	Planvorlage
 planned-events	Veranstaltungen
 plans	Planungen
+play	einspielen
+played	gespielt
 position	-
 positions	Stellen
 posts	Posten
@@ -284,6 +298,7 @@ qualifications	Qualifikationen
 raster	-
 rating	Bewertung
 reachability	Erreichbarkeit
+reactions	Reaktionen
 reactivate	reaktivieren
 read	gelesen
 read-marker	Lesemarke
@@ -322,16 +337,19 @@ retention	Aufbewahrung
 retention-categories	Aufbewahrungskategorien
 retention-period	Aufbewahrungsfrist
 retry	Wiederholen
+return	zurückgeben
 revise	fortschreiben
 revoke	widerrufen
 row	Zeile
 schedule	Termin
+scripts	-
 seats	Plätze
 secrets	Geheimnisse
 sections	Abschnitte
 sectors	Einsatzabschnitte
 seen	gesehen
 selection	Auswahl
+self-run	Selbstlauf
 sessions	Sitzungen
 set	festlegen
 settings	Einstellungen
@@ -350,6 +368,7 @@ situation-reports	Lageberichte
 situation-seen	Lage gesehen
 situation-snapshots	Lage-Snapshots
 sketches	Skizzen
+skip	überspringen
 snapshots	Schnappschüsse
 sources	Quellen
 split	aufteilen
@@ -368,6 +387,7 @@ subscription	Abo
 symbol-terms	Zeichenbegriffe
 system	-
 take-over	übernehmen
+takeovers	Übernahmen
 talk-groups	Sprechgruppen
 targets	Ziele
 task	Auftrag
@@ -389,6 +409,7 @@ transfer	Übernahme
 transport	-
 transport-means	Transportmittel
 triage	Sichtung
+trigger	Abruf anstoßen
 types	Arten
 uhs	UHS
 uhs-occupancy	UHS-Belegung

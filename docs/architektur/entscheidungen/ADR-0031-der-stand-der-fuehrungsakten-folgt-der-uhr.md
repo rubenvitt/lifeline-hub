@@ -4,9 +4,9 @@ titel: Der Stand der Führungsakten folgt der Uhr, ein Rückschritt zeigt sich a
 status: akzeptiert
 datum: 2026-11-12
 gilt_fuer:
-  - src/instanz/fuehrung/repo.rs
-  - src/instanz/fuehrung/austausch.rs
-  - src/instanz/melden.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs
+  - crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+  - crates/lifeline-fuehrung/src/instanz/melden.rs
 herleitung:
   - openspec/changes/archive/2026-11-12-xi5ugyt8-fuehrung-stand-nach-restore/design.md
 ---
@@ -31,12 +31,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'MAX\(fuehrung_stand \+ 1, \?\)' src/instanz/fuehrung/repo.rs
+verlange 'MAX\(fuehrung_stand \+ 1, \?\)' crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs
 verbiete 'fuehrung_stand = fuehrung_stand \+ 1' 'src/**/*.rs'
-verbiete 'raise_stand\(' 'src/**/*.rs' ':(exclude)src/instanz/fuehrung/repo.rs' ':(exclude)src/instanz/fuehrung/austausch.rs'
-verbiete 'reset_gesendet_bis\(' 'src/**/*.rs' ':(exclude)src/instanz/fuehrung/repo.rs' ':(exclude)src/instanz/melden.rs'
-verlange 'list_erreicht_aktiv' src/instanz/fuehrung/austausch.rs
-verlange 'pub fuehrung_gesendet_bis: i64' src/instanz/melden.rs
+verbiete 'raise_stand\(' 'src/**/*.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs'
+verbiete 'reset_gesendet_bis\(' 'src/**/*.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/fuehrung/repo.rs' ':(exclude)crates/lifeline-fuehrung/src/instanz/melden.rs'
+verlange 'list_erreicht_aktiv' crates/lifeline-fuehrung/src/instanz/fuehrung/austausch.rs
+verlange 'pub fuehrung_gesendet_bis: i64' crates/lifeline-fuehrung/src/instanz/melden.rs
 ```
 
 ## Kontext

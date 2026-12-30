@@ -9,6 +9,7 @@
  * Personal, damit die Live-Ereignisse sie auffrischen; die Uhr der Seite lässt die Balken laufen.
  * „Einheiten | Personen“ steht in der Adresse (`?dienstzeit=`), der Aufklappzustand lokal.
  */
+import { isNichtGeladen } from '../api/abrufZustand';
 import { Button } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -127,7 +128,7 @@ export default function DienstzeitPaneel({ einsatzId, einheitenFrei, personalFre
   }
   const zeilen =
     quellen && grenzwerte ? dienstzeitZeilen(quellen, grenzwerte, jetzt.valueOf()) : [];
-  const zustand: PaneelDatenzustand = abrufe.some((q) => q.isError)
+  const zustand: PaneelDatenzustand = abrufe.some((q) => isNichtGeladen(q))
     ? 'fehler'
     : !quellen || !grenzwerte
       ? 'laden'

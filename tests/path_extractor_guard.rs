@@ -16,8 +16,8 @@
 //! vorausgeht (`:` schon — damit auch die voll qualifizierte Form `axum::extract::Path<`
 //! auffliegt, `FsPath<` aber nicht).
 //!
-//! **Kein Allowlist-Bedarf:** Der Scan ist auf `src/routes/` begrenzt. `src/extract.rs`
-//! (der Wrapper selbst) und `src/einsatz/kontext.rs` (die keyed `Path<HashMap>`-Extraktion des
+//! **Kein Allowlist-Bedarf:** Der Scan ist auf `src/routes/` begrenzt. `crates/lifeline-kern/src/extract.rs`
+//! (der Wrapper selbst) und `crates/lifeline-einsatz/src/einsatz/kontext.rs` (die keyed `Path<HashMap>`-Extraktion des
 //! `EinsatzKontext`, schon via `AppError::NotFound` im Envelope) liegen außerhalb — durch
 //! Konstruktion ausgenommen, nicht durch eine pflegebedürftige Liste. Außerhalb von
 //! `src/routes/` gibt es keinen weiteren id-nehmenden Handler.

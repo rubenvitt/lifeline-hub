@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { legeBefehlAn, listeBefehle, type NeuerBefehl } from '../api/befehle';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { angehaltenOhneStand, isNichtGeladen } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BefehlKopf } from '../api/types';
 import { NEW_SELECTABLE } from '../befehle/vorlagen';
@@ -284,10 +284,13 @@ export default function BefehlListe({
         vorauswahl={deeplinkHinweis.unbekannt == null && segmentZiel === null}
         ladend={befehleQuery.isPending && !befehleAngehalten}
         fehler={
-          befehleQuery.isError || befehleAngehalten
+          // Auch mit altem Stand: Dann spricht der Hinweis über der Liste, nicht der Kopf.
+          befehleQuery.isError || isNichtGeladen(befehleQuery)
             ? {
+                nichtGeladen: isNichtGeladen(befehleQuery),
                 text: 'Befehle konnten nicht geladen werden',
                 ursache: befehleQuery.error,
+                deckt: [einsatzKeys.befehle(einsatzId)],
                 onWiederholen: () => void befehleQuery.refetch(),
               }
             : null

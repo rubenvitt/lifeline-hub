@@ -5,7 +5,7 @@
  * Notfallsanitäter → Rettungssanitäter → Sanitäter. Eine Person deckt eine geforderte
  * Qualifikation, wenn sie sie selbst hat oder eine, die sie einschließt.
  *
- * **Gleichlauf:** `src/personal/qualifikation_deckung.rs` rechnet dieselbe Regel. Beide Seiten
+ * **Gleichlauf:** `crates/lifeline-fuehrung/src/personal/qualifikation_deckung.rs` rechnet dieselbe Regel. Beide Seiten
  * lesen die Fälle aus `tests/fixtures/quali_deckung_faelle.json`.
  */
 

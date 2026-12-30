@@ -29,11 +29,12 @@ Frontend relativ zu `frontend/src/`, im Backend relativ zu `src/`.
 | `frontend/src/lagebesprechung/AGENTS.md` | Lagebesprechung: eigenes Modul, ein Termin mit einem Schreibweg, Vorbereitung, überfälliger Termin, Client und Server |
 | `frontend/src/fuehrung/AGENTS.md` | Führungsfunktionen (Katalog, Codespalte, Besetzung), Client und Server |
 | `frontend/src/kraefte/AGENTS.md` | Kräfte-Zeitachse (Ereignisse, Perioden, Einsatzdauer), Quittung und Rücknahme eines Statuswechsels, Ablösung (Rangfolge, Vorwarnung, Schichtmodelle), Client und Server |
+| `frontend/src/lebenslinie/AGENTS.md` | Neues Design System „Lebenslinie“ (ADR-0196): Wurzel `ll`, eine Quelle `grund.css`, Verhältnis zu den alten Regeln |
 | `frontend/src/geraet/AGENTS.md` | Gekoppelte Geräte: Hülle, Funktionsansichten, Stellenbindung, Lagemonitor, Client und Server |
 | `frontend/e2e/AGENTS.md` | e2e-Suite |
 | `docs/architektur/AGENTS.md` | Architekturdokumentation (arc42): Kapitel, Mitänderungsregel, Entscheidungen (ADRs), ihre Nummern und Prüfungen |
 | `docs/anwender/AGENTS.md` | Anwenderdokumentation: Kapitelform, Bilder und Bildlauf, Wächter, Mitänderungsregel, Kapitelpakete, Hilfe in der App |
-| `src/AGENTS.md` | Statuscodes, Lesefrist, Typ-Codegen, Property-Tests, öffentliche API v1, Adapter (Geheimnisse, Abrufe), Ausgang an Menschen, Anhänge, Schutzköpfe, Herkunftsprüfung, Helfergerät (ADR-0153), Review-Zugang der Helfer-App (ADR-0158), Helfer-Alarm (ADR-0176), Instanzkopplung, Admin-Schreibwege am Einsatz, Org-Ereignisse, ETB live verteilen, Präsenz, Benachrichtigungen, iOS-Push, Demo-Daten, Aufbewahrung, ClamAV |
+| `src/AGENTS.md` | Statuscodes, Lesefrist, Typ-Codegen, Property-Tests, öffentliche API v1, Adapter (Geheimnisse, Abrufe), Ausgang an Menschen, Anhänge, Schutzköpfe, Herkunftsprüfung, Helfergerät (ADR-0153), Review-Zugang der Helfer-App (ADR-0158), Helfer-Alarm (ADR-0176), Trainingsmodus (ADR-0205), Instanzkopplung, Admin-Schreibwege am Einsatz, Org-Ereignisse, ETB live verteilen, Präsenz, Benachrichtigungen, iOS-Push, Demo-Daten, Aufbewahrung, ClamAV |
 | `migrations/AGENTS.md` | Migrationsvergabe (Nummern, Autofix, Stau-Wächter), Tabellenumbau und `-- no-transaction` |
 | `src-tauri/AGENTS.md` | Desktop-Hülle |
 | `ios/AGENTS.md` | iOS-Hülle: keine Anwendungslogik, Logik im Kern, Brücke nur für den aktiven Server, gemeinsame Fälle, Push über APNs, Bauen nur auf macOS |
@@ -78,15 +79,14 @@ Frontend relativ zu `frontend/src/`, im Backend relativ zu `src/`.
 - **Grenzwerte bleiben:** Wire-Felder und -Werte, Tabellen und Spalten, Migrationen, generierte
   Typen, gespeicherte Schlüssel und Ereignisnamen nicht wegen dieser Regel umbenennen, auch nicht
   per `#[serde(rename)]`; dafür braucht es eine eigene Change mit Übergangsweg. Routen benennen
-  die Pakete von LLH-1979 um (ADR-0097; für `/api/v1/` mit ADR-0096).
+  die Pakete von LLH-1979 um (ADR-0097; für `/api/v1/` mit ADR-0193).
 - **Bestand beim Anfassen umstellen, nie in einem Zug:** Neue Bezeichner folgen der Regel sofort.
   Ein bestehender wird umgestellt, wenn der Task Code ändert, der ihn deklariert, und seine
   Verwendungen im Diff liegen oder sich mechanisch mitziehen lassen; eine Namensfamilie in
   derselben Datei (`lade_a`, `lade_b`) zusammen. Die Umbenennung kommt als eigener
   `refactor`-Commit in denselben Branch.
 - Die Vorgabe „Bezeichner auf Deutsch“ in älteren Plänen unter `docs/superpowers/plans/` ist
-  überholt. Herleitung:
-  `openspec/changes/archive/2026-10-11-lfh-1312-bezeichner-sprache/design.md`.
+  überholt (`openspec/changes/archive/2026-10-11-lfh-1312-bezeichner-sprache/design.md`).
 
 ## Zunder (Aufgabenverwaltung)
 
@@ -101,19 +101,18 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
 - **Werkzeuge:** Zunder-Connector des claude.ai-Kontos, kein `.mcp.json` im Repo. Skills nennen
   die Werkzeuge ohne Präfix (`update_task`); im lokalen CLI heißen sie
   `mcp__claude_ai_Zunder__…`.
-- **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In
-  Arbeit) · `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des
-  Menschen; strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) ·
-  `review` (PR offen) · `blocked` (wartet auf einen
-  anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
-  `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
-  Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
-  `in_progress`, letzter geschlossen → Parent `done`), aber nicht auf `review`. Ein gemergter PR
-  lässt keinen Task auf `review`: Folgen kommen als Geschwister, der Task geht auf `done`; nur ein
-  echtes Epic mit offenen Subtasks geht zurück auf `in_progress` (einzige Ausnahme von „nur
-  vorwärts“, LLH-2458). Wann welcher Status gilt, steht in
-  `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene
-  Aufgaben fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
+- **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In Arbeit) ·
+  `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des Menschen;
+  strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) · `review` (PR
+  offen) · `blocked` (wartet auf einen anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) ·
+  `dropped` (Verworfen). Spur: `open → in_progress → review → done`, nur vorwärts; `feedback`,
+  `blocked` und `dropped` sind Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster
+  Subtask in Arbeit → Parent `in_progress`, letzter geschlossen → Parent `done`), aber nicht auf
+  `review`. Ein gemergter PR lässt keinen Task auf `review`: Folgen kommen als Geschwister, der Task
+  geht auf `done`; nur ein echtes Epic mit offenen Subtasks geht zurück auf `in_progress` (einzige
+  Ausnahme von „nur vorwärts“, LLH-2458). Wann welcher Status gilt, steht in
+  `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene Aufgaben
+  fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
 - **Typen:** `aufgabe`, `bug`, `feature`. Keine Tags, Prioritäten, Zuständigen.
 - **Kennung einer Aufgabe:** die ID; `get_task` nimmt auch die Kennung `LLH-<n>`. Branch
   `<typ>/<kurz>-<slug>` und Change-Name `<kurz>-<slug>`, `<kurz>` = erste 8 Zeichen der ID

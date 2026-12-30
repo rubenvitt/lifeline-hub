@@ -15,7 +15,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { IconTelefon } from '../icons';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   ANRUF_CURSOR,
@@ -475,7 +475,7 @@ export default function InfotelefonPage() {
 
   if (freigabe.zustand !== 'frei') return modulFreigabeAnzeige(freigabe, MODUL, SEITE, einsatzId);
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey={MODUL} />;
-  if (einsatzQuery.isError || !einsatzQuery.data) {
+  if (!einsatzQuery.data) {
     return (
       <SeitenFehler
         text="Einsatz nicht gefunden oder kein Zugriff"
@@ -489,12 +489,11 @@ export default function InfotelefonPage() {
   const personenFrei = istKeyFreigegeben('personen', freigabe.freigaben);
   // Die Zahlen kommen allein aus der Zählung; ohne sie steht keine Zahl da (LLH-732).
   // Ohne Netz angehalten lädt nichts: „Stand unbekannt“ statt endlosem „····“ (LLH-2376).
-  const zustand: KennzahlZustand =
-    zaehlerQuery.isError || angehaltenOhneStand(zaehlerQuery)
-      ? 'fehler'
-      : zaehlerQuery.isPending
-        ? 'laden'
-        : 'daten';
+  const zustand: KennzahlZustand = isNichtGeladen(zaehlerQuery)
+    ? 'fehler'
+    : zaehlerQuery.isPending
+      ? 'laden'
+      : 'daten';
   const gesamt = zaehler?.gesamt ?? 0;
   const offen = zaehler?.offen ?? 0;
   const isListeLoaded = anrufeQuery.isSuccess;
@@ -680,7 +679,7 @@ export default function InfotelefonPage() {
           }))}
         />
         {/* Ohne Netz angehalten zeigt den Ladefehler statt einer leeren Liste (LLH-2376). */}
-        {anrufeQuery.isError || angehaltenOhneStand(anrufeQuery) ? (
+        {isNichtGeladen(anrufeQuery) ? (
           <SeitenFehler
             text="Anrufe konnten nicht geladen werden"
             ursache={anrufeQuery.error}
@@ -798,7 +797,7 @@ export default function InfotelefonPage() {
             <div
               style={{
                 position: 'sticky',
-                bottom: 'var(--lfh-etb-fokusabstand, 0px)',
+                bottom: 'calc(var(--lfh-etb-fokusabstand, 0px) + var(--lfh-rahmen-unten, 0px))',
                 height: 0,
                 zIndex: 5,
               }}

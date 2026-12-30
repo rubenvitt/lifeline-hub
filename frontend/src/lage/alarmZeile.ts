@@ -57,10 +57,12 @@ export const ALARM_ROLLE: Record<AlarmArt, 'alarm' | 'achtung'> = {
 /**
  * Stand einer Quelle. `gesperrt` ist ein Modul, das der Betrachter nicht lesen darf oder das nicht
  * freigegeben ist: es zählt nicht als unvollständig, die Zeile nennt es gedämpft als „ohne …“
- * (LLH-2277; am Lagemonitor nicht, dort ist es bewusst ausgeblendet).
+ * (LLH-2277; am Lagemonitor nicht, dort ist es bewusst ausgeblendet). `veraltet` ist ein
+ * vorgehaltener Stand, dessen Abruf nicht durchkam: Seine Einträge bleiben stehen, die Quelle fehlt
+ * trotzdem, damit die Zeile keine Ruhe aus altem Stand meldet.
  */
 export type QuellStand<T> =
-  { zustand: 'daten'; wert: T } | { zustand: 'laden' | 'fehler' | 'gesperrt' };
+  { zustand: 'daten'; wert: T; veraltet?: boolean } | { zustand: 'laden' | 'fehler' | 'gesperrt' };
 
 /** Eine benannte Einheit oder ein Abschnitt; `id` für Sprung und Schlüssel, am Monitor `null`. */
 export interface Benannt {
@@ -135,15 +137,16 @@ export interface AlarmEintrag {
 
 /**
  * `vollstaendig`: alle erlaubten Quellen geladen. `laedt`: mindestens eine lädt noch, keine ist
- * gescheitert. `unvollstaendig`: mindestens eine ist gescheitert. Nur `vollstaendig` ohne Eintrag
- * darf „Kein akuter Handlungsbedarf“ sagen.
+ * gescheitert. `unvollstaendig`: mindestens eine ist gescheitert oder veraltet, oder die
+ * Live-Verbindung ist unterbrochen. Nur `vollstaendig` ohne Eintrag darf „Kein akuter
+ * Handlungsbedarf“ sagen.
  */
 export type AlarmStand = 'vollstaendig' | 'laedt' | 'unvollstaendig';
 
 export interface AlarmZeilenInhalt {
   eintraege: AlarmEintrag[];
   stand: AlarmStand;
-  /** Gescheiterte Quellen, für „Stand unvollständig“. */
+  /** Unterbrochene Live-Verbindung, gescheiterte und veraltete Quellen, für „Stand unvollständig“. */
   fehlend: string[];
   /** Gesperrte Quellen, für die gedämpfte Marke „ohne …“ (LLH-2277). */
   gesperrt: string[];
@@ -169,7 +172,15 @@ function minutenSeit(wire: string | null | undefined, jetzt: Dayjs): number | nu
   return Math.max(0, Math.floor((jetzt.valueOf() - t.valueOf()) / 60_000));
 }
 
-export function buildAlarmZeile(q: AlarmQuellen, jetzt: Dayjs): AlarmZeilenInhalt {
+/**
+ * `liveUnterbrochen`: Ohne den Live-Strom erfährt die Seite nichts Neues, obwohl jede Quelle geladen
+ * ist; sie fehlt dann als „Live-Verbindung“. Der Lagemonitor lädt im eigenen Takt und lässt es weg.
+ */
+export function buildAlarmZeile(
+  q: AlarmQuellen,
+  jetzt: Dayjs,
+  { liveUnterbrochen = false }: { liveUnterbrochen?: boolean } = {},
+): AlarmZeilenInhalt {
   const je = new Map<AlarmArt, { text: string; voll: string; bezug: number[] }>();
   const setze = (art: AlarmArt, text: string, voll = text, benannt: readonly Benannt[] = []) =>
     je.set(art, {
@@ -263,13 +274,14 @@ export function buildAlarmZeile(q: AlarmQuellen, jetzt: Dayjs): AlarmZeilenInhal
   });
 
   let laedt = false;
-  const fehlend: string[] = [];
+  const fehlend: string[] = liveUnterbrochen ? ['Live-Verbindung'] : [];
   const gesperrt: string[] = [];
   for (const schluessel of Object.keys(QUELL_WORT) as (keyof AlarmQuellen)[]) {
     const s = q[schluessel];
     if (s == null) continue;
     if (s.zustand === 'laden') laedt = true;
-    if (s.zustand === 'fehler') fehlend.push(QUELL_WORT[schluessel]);
+    if (s.zustand === 'fehler' || (s.zustand === 'daten' && s.veraltet))
+      fehlend.push(QUELL_WORT[schluessel]);
     if (s.zustand === 'gesperrt') gesperrt.push(QUELL_WORT[schluessel]);
   }
   const stand: AlarmStand =

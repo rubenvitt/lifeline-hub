@@ -4,7 +4,7 @@ import { DATEINAME_ZU_LANG, istDateinameZuLang, UPLOAD_MAX_GROESSE } from '../ap
 import Feld from './instrument/Feld';
 import { pflicht } from './pflichtRegel';
 
-/** Wortgleich mit der Server-Absage (`src/anhang/mod.rs`, `pruefe_groesse`): eine Absage, ein
+/** Wortgleich mit der Server-Absage (`crates/lifeline-einsatz/src/anhang/mod.rs`, `pruefe_groesse`): eine Absage, ein
  *  Wortlaut — gleich, ob der Dialog sie vorab gibt oder der Server. */
 const ZU_GROSS = `Datei ist zu groß (${UPLOAD_MAX_GROESSE / 1024 / 1024} MiB erlaubt)`;
 

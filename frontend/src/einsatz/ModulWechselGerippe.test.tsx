@@ -6,6 +6,7 @@ import type { EinsatzAnzeige } from '../api/types';
 import { renderMitProviders } from '../test/utils';
 import { EinsatzRahmenProvider } from './EinsatzRahmenKontext';
 import { modulAusPfad } from './modulRegistry';
+import { NeuerRahmenContext, type NeuerRahmen } from './neuerRahmen';
 import ModulWechselGerippe, { ModulGerippeSeite } from './ModulWechselGerippe';
 
 /**
@@ -48,6 +49,7 @@ function Rahmen() {
         <Link to="/einsaetze/7/einheiten">zu Einheiten</Link>
         <Link to="/einsaetze/7/einheiten/3">zur Einheit</Link>
         <Link to="/einsaetze/7/einheiten?filter=frei">Einheiten gefiltert</Link>
+        <Link to="/einsaetze/7/kraefteuebersicht">zur Tafel</Link>
       </nav>
       <ModulWechselGerippe modul={modulAusPfad(pathname)}>
         <Outlet />
@@ -56,15 +58,18 @@ function Rahmen() {
   );
 }
 
-function mitRahmen(route: string) {
+function mitRahmen(route: string, neuerRahmen: NeuerRahmen | null = null) {
   return renderMitProviders(
-    <Routes>
-      <Route path="/einsaetze/:id" element={<Rahmen />}>
-        <Route path="ueberblick" element={<div>Überblick-Inhalt</div>} />
-        <Route path="einheiten" element={<div>Einheiten-Liste</div>} />
-        <Route path="einheiten/:einheitId" element={<div>Einheit-Seite</div>} />
-      </Route>
-    </Routes>,
+    <NeuerRahmenContext value={neuerRahmen}>
+      <Routes>
+        <Route path="/einsaetze/:id" element={<Rahmen />}>
+          <Route path="ueberblick" element={<div>Überblick-Inhalt</div>} />
+          <Route path="einheiten" element={<div>Einheiten-Liste</div>} />
+          <Route path="einheiten/:einheitId" element={<div>Einheit-Seite</div>} />
+          <Route path="kraefteuebersicht" element={<div>Tafel</div>} />
+        </Route>
+      </Routes>
+    </NeuerRahmenContext>,
     { route },
   );
 }
@@ -116,6 +121,35 @@ describe('ModulWechselGerippe', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Einheiten gefiltert' }));
     expect(await screen.findByText('Einheiten-Liste')).toBeInTheDocument();
 
+    expect(protokoll).toEqual([]);
+  });
+});
+
+describe('ModulWechselGerippe im neuen Rahmen', () => {
+  const neuerRahmen: NeuerRahmen = {
+    gerippe: ({ pathname }) =>
+      pathname.endsWith('/kraefteuebersicht') ? (
+        <div data-testid="modul-gerippe">
+          <h1>Neu</h1>
+        </div>
+      ) : null,
+  };
+
+  it('zeigt vor einer neuen Seite ihr eigenes Gerippe, vor einer alten das alte', async () => {
+    const { container } = mitRahmen('/einsaetze/7/ueberblick', neuerRahmen);
+    const protokoll = gerippeProtokoll(container);
+    await userEvent.click(await screen.findByRole('link', { name: 'zur Tafel' }));
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'zum Überblick' }));
+    expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
+    expect(protokoll).toEqual(['Neu', 'Überblick']);
+  });
+
+  it('führt Tafel und Einheit als eine Seite', async () => {
+    const { container } = mitRahmen('/einsaetze/7/kraefteuebersicht', neuerRahmen);
+    const protokoll = gerippeProtokoll(container);
+    await userEvent.click(await screen.findByRole('link', { name: 'zur Einheit' }));
+    expect(await screen.findByText('Einheit-Seite')).toBeInTheDocument();
     expect(protokoll).toEqual([]);
   });
 });

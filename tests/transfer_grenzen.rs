@@ -6,7 +6,7 @@
 //!   der fortlaufend Daten liefert, wird angenommen, auch wenn er länger dauert als das Budget.
 //!
 //! Mechanik (Leerlauf-Frist, Download-Platz im Body) belegen die Unit-Tests in
-//! `src/transfer.rs`; die Vollständigkeit der Ausnahmeliste `tests/zulassung_guard.rs`.
+//! `crates/lifeline-fachmodule/src/transfer.rs`; die Vollständigkeit der Ausnahmeliste `tests/zulassung_guard.rs`.
 
 use axum::body::{to_bytes, Body, Bytes};
 use axum::http::{header, Request, StatusCode};

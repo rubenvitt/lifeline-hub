@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { RAHMEN_UNTEN_VAR } from './rahmenUnten';
 
 /**
  * Bildlauf einer Liste in Funkprotokoll-Ordnung am DOKUMENT (LLH-1149, Spec
@@ -109,10 +110,9 @@ function restBisEnde(ende: Ende): number {
   if (!ende || !spalte) {
     return scroller().scrollHeight - (window.scrollY + window.innerHeight);
   }
-  const fuss =
-    Number.parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue(ende.fussVariable),
-    ) || 0;
+  const wurzel = getComputedStyle(document.documentElement);
+  const hoehe = (variable: string) => Number.parseFloat(wurzel.getPropertyValue(variable)) || 0;
+  const fuss = hoehe(ende.fussVariable) + hoehe(RAHMEN_UNTEN_VAR);
   return spalte.getBoundingClientRect().bottom - (window.innerHeight - fuss);
 }
 

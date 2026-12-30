@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/SitzungErneuernDialog.tsx, frontend/src/auth/AnmeldungEndetHinweis.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts, src/auth/passwort_pruefung.rs]
+quellen: [frontend/src/pages/LoginPage.tsx, crates/lifeline-einsatz/src/auth/oidc/provisioning.rs, src/routes/auth.rs, crates/lifeline-einsatz/src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, crates/lifeline-einsatz/src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/SitzungErneuernDialog.tsx, frontend/src/auth/AnmeldungEndetHinweis.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, crates/lifeline-fuehrung/src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts, crates/lifeline-einsatz/src/auth/passwort_pruefung.rs]
 ---
 
 ## Überblick
@@ -64,7 +64,7 @@ folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 1. Oben rechts das „Benutzermenü“ (Kachel mit den Initialen) öffnen. Auf dem Handy steht es im
    Einsatz unten in der Navigation („Navigation öffnen“ links oben).
 
-   ![Geöffnetes Benutzermenü mit „Profil“, der Gruppe „Anzeige“, „Benachrichtigungen“, „Neuigkeiten“, „Hilfe“ und zuletzt „Abmelden“](../bilder/anmelden-abmelden/benutzermenue.png)
+   ![Geöffnetes Benutzermenü mit „Profil“, der Gruppe „Umstände“, „Benachrichtigungen“, „Neuigkeiten“, „Hilfe“ und zuletzt „Abmelden“](../bilder/anmelden-abmelden/benutzermenue.png)
 
 2. „Abmelden“ wählen, den letzten Eintrag. Im Handschuh-Betrieb am Handy liegt er erst nach
    Rollen im Menü im Bild.
@@ -185,7 +185,7 @@ hinaus, wenn sie sich auf diesem Gerät wieder anmeldet. Wer abmeldet, während 
 noch „ausstehend“ zeigt, lässt diese Einträge also auf dem Gerät liegen. Besser: erst mit Netz
 warten, bis nichts mehr aussteht, dann abmelden.
 
-Ebenfalls bleiben die Einstellungen des Geräts: Darstellung, Bediendichte, Helligkeit.
+Ebenfalls bleiben die Umstände des Geräts: Licht, Hand, Helligkeit.
 
 ### Gemeinsam genutzte Geräte
 

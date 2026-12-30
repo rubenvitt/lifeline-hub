@@ -1,3 +1,4 @@
+import { isNichtGeladen } from '../../api/abrufZustand';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -185,7 +186,7 @@ export default function EinsatzrollenTab() {
           tun?.();
         }}
       />
-      {rollen.isError || katalog.isError ? (
+      {isNichtGeladen(rollen) || isNichtGeladen(katalog) ? (
         <Alert type="error" showIcon title="Einsatzrollen nicht ladbar" />
       ) : null}
       <div

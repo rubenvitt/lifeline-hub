@@ -192,7 +192,7 @@ class Serververbindung(
     override fun beitreten(einsatzId: Long, beitreten: Beitreten): Rueckmeldung =
         anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/join", Wire.beitreten(beitreten))
 
-    // An Hub senden (LLH-2447, src/helfer/sichtung.rs): der Body geht roh, wie der Kern ihn baut.
+    // An Hub senden (LLH-2447, crates/lifeline-fuehrung/src/helfer/sichtung.rs): der Body geht roh, wie der Kern ihn baut.
 
     override fun sendeziele(): Rueckmeldung = anfrage("GET", "api/helper-devices/me/triage/incidents")
 
@@ -201,7 +201,7 @@ class Serververbindung(
 
     override fun sichtungSendenKopplung(body: String): Rueckmeldung = anfrage("POST", "api/devices/me/triage", body)
 
-    // Rückkanal vom Hub (LLH-2451, src/helfer/sichtung_stand.rs).
+    // Rückkanal vom Hub (LLH-2451, crates/lifeline-fuehrung/src/helfer/sichtung_stand.rs).
 
     override fun sichtungsstand(einsatzId: Long, body: String): Rueckmeldung =
         anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/triage/state", body)
@@ -360,10 +360,10 @@ class Serververbindung(
     }
 
     companion object {
-        /** `SESSION_COOKIE` in src/auth/session.rs. */
+        /** `SESSION_COOKIE` in crates/lifeline-einsatz/src/auth/session.rs. */
         const val COOKIE_NAME = "lifeline_sid"
 
-        /** `SESSION_COOKIE_TLS` in src/auth/session.rs: der Name unter TLS (LLH-2397). */
+        /** `SESSION_COOKIE_TLS` in crates/lifeline-einsatz/src/auth/session.rs: der Name unter TLS (LLH-2397). */
         const val COOKIE_NAME_TLS = "__Host-lifeline_sid"
 
         /**
@@ -395,10 +395,10 @@ class Serververbindung(
 
         private const val TAG = "LifelineHelfer"
 
-        /** Routen mit Geräteschlüssel (`HELFERGERAET_ROUTEN` in src/helfer/geraet.rs). */
+        /** Routen mit Geräteschlüssel (`HELFERGERAET_ROUTEN` in crates/lifeline-fuehrung/src/helfer/geraet.rs). */
         private const val GERAET_PFAD = "api/helper-devices/me"
 
-        /** Längste Stille im Live-Strom, bevor die App neu verbindet (Lebenszeichen alle 15 s, src/live/strom.rs). */
+        /** Längste Stille im Live-Strom, bevor die App neu verbindet (Lebenszeichen alle 15 s, crates/lifeline-einsatz/src/live/strom.rs). */
         private const val LIVE_STILLE_MS = 45_000
     }
 }

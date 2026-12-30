@@ -12,6 +12,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { legeErinnerungAn } from '../api/erinnerungen';
+import { FRAME_QUERY } from '../api/frameQuery';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige, Erinnerung, ModulFreigaben, NeueErinnerung } from '../api/types';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -239,7 +240,7 @@ function ErinnerungAnlegenDialog({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [form] = Form.useForm<ErinnerungFormWerte>();
-  const funktionen = useFunktionsVorschlaege(einsatzId);
+  const funktionen = useFunktionsVorschlaege(einsatzId, FRAME_QUERY);
   const [bezug, setBezug] = useState<ErinnerungBezug | null>(null);
   useEffect(() => setBezug(auftrag?.bezug ?? null), [auftrag]);
 

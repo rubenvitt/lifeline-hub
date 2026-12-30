@@ -4,8 +4,8 @@ titel: Ein Befehl am Server vergibt die Admin-Rolle und hält sie gegen Lieferun
 status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
-  - src/auth/admin_rolle.rs
-  - src/instanz/stammdaten/uebernehmen.rs
+  - crates/lifeline-einsatz/src/auth/admin_rolle.rs
+  - crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs
   - src/routes/benutzer.rs
   - migrations/0413_benutzer_system_rolle_am_server.sql
 herleitung:
@@ -37,12 +37,12 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'system_rolle_am_server = 1' 'src/instanz/stammdaten/uebernehmen.rs'
-verlange 'rolle_am_server\.is_none\(\)' 'src/instanz/stammdaten/uebernehmen.rs'
+verlange 'system_rolle_am_server = 1' 'crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs'
+verlange 'rolle_am_server\.is_none\(\)' 'crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs'
 verlange 'system_rolle_am_server = CASE WHEN' 'src/routes/benutzer.rs'
-verlange 'pub const AKTEUR: &str = "Befehl am Server"' 'src/auth/admin_rolle.rs'
-test "$(git grep -l 'INTO stammdaten_uebernahme' -- 'src/**/*.rs' | tr '\n' ' ')" = \
-  'src/auth/admin_rolle.rs src/instanz/stammdaten/uebernehmen.rs '
+verlange 'pub const AKTEUR: &str = "Befehl am Server"' 'crates/lifeline-einsatz/src/auth/admin_rolle.rs'
+test "$(git grep -l 'INTO stammdaten_uebernahme' -- 'src/**/*.rs' 'crates/lifeline-einsatz/src/**/*.rs' 'crates/lifeline-fuehrung/src/**/*.rs' 'crates/lifeline-fachmodule/src/**/*.rs' | tr '\n' ' ')" = \
+  'crates/lifeline-einsatz/src/auth/admin_rolle.rs crates/lifeline-fuehrung/src/instanz/stammdaten/uebernehmen.rs '
 ```
 
 ## Kontext

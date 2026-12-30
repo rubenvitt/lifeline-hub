@@ -42,6 +42,18 @@ declare global {
         permission: 'granted' | 'denied' | 'undetermined';
         registration_id?: string;
       }>;
+      /** Die Android-Hülle hält Meldungen bei geschlossener App über ihren Dauerdienst (LLH-2633). */
+      readonly hintergrund?: boolean;
+      readonly hintergrundAnmelden?: () => Promise<{ registration_id: string; secret: string }>;
+      readonly hintergrundStarten?: () => Promise<unknown>;
+      readonly hintergrundAbmelden?: () => Promise<unknown>;
+      readonly hintergrundStand?: () => Promise<{
+        permission: 'granted' | 'denied' | 'undetermined';
+        registration_id?: string;
+        active: boolean;
+        battery_optimized: boolean;
+      }>;
+      readonly hintergrundAkku?: () => Promise<unknown>;
     };
   }
 }
@@ -192,5 +204,60 @@ export function huellePush(): HuellePush | null {
       await pushUnregister();
     },
     state: () => pushState(),
+  };
+}
+
+/**
+ * Meldungen bei geschlossener App in der Android-Hülle (LLH-2633, ADR-0197): ein Dauerdienst der
+ * App hält die Verbindung zum Server. `anmelden` fragt die Freigabe und liefert Kennung
+ * (`registration_id`) und Geheimnis für `PUT /api/android-push/registration`; erst `starten`
+ * schaltet den Dienst für diesen Server ein. Die Brücke lehnt mit `denied` oder `unavailable` ab.
+ * `stand` fragt nie nach der Freigabe. Das Geheimnis gehört in kein Log und keinen Speicher.
+ */
+export type HuelleHintergrund = {
+  anmelden(): Promise<{ registration_id: string; secret: string }>;
+  starten(): Promise<void>;
+  abmelden(): Promise<void>;
+  stand(): Promise<{
+    permission: 'granted' | 'denied' | 'undetermined';
+    registration_id?: string;
+    active: boolean;
+    battery_optimized: boolean;
+  }>;
+  akkuEinstellungen(): Promise<void>;
+};
+
+/** Der Dauerdienst der Hülle, wenn sie ihn kann (`hintergrund === true` und alle Funktionen). */
+export function huelleHintergrund(): HuelleHintergrund | null {
+  const h = window.__LIFELINE_HUELLE__;
+  if (h?.hintergrund !== true) return null;
+  const {
+    hintergrundAnmelden,
+    hintergrundStarten,
+    hintergrundAbmelden,
+    hintergrundStand,
+    hintergrundAkku,
+  } = h;
+  if (
+    typeof hintergrundAnmelden !== 'function' ||
+    typeof hintergrundStarten !== 'function' ||
+    typeof hintergrundAbmelden !== 'function' ||
+    typeof hintergrundStand !== 'function' ||
+    typeof hintergrundAkku !== 'function'
+  ) {
+    return null;
+  }
+  return {
+    anmelden: () => hintergrundAnmelden(),
+    starten: async () => {
+      await hintergrundStarten();
+    },
+    abmelden: async () => {
+      await hintergrundAbmelden();
+    },
+    stand: () => hintergrundStand(),
+    akkuEinstellungen: async () => {
+      await hintergrundAkku();
+    },
   };
 }

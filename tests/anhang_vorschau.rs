@@ -2,7 +2,7 @@
 //! Dokumentenablage, ETB, Schaden), mit den Gates der Route, ohne ETB-Vermerk, mit eigenem ETag
 //! und `inline`; dazu die Schutz-Header jeder Anhang-Antwort.
 //!
-//! Die Erzeugung je Format prüfen die Unit-Tests in `src/anhang/vorschau/`; hier steht, dass die
+//! Die Erzeugung je Format prüfen die Unit-Tests in `crates/lifeline-einsatz/src/anhang/vorschau/`; hier steht, dass die
 //! Routen sie anwenden. Abgelegt wird als die ablegende Person (`src/AGENTS.md`, „Anhänge“).
 
 use axum::body::{to_bytes, Body};

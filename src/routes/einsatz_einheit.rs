@@ -2,14 +2,14 @@ use super::einsatz_fahrzeug::sse_fahrzeug;
 use super::einsatz_material::sse_material;
 use super::einsatz_personal::sse_personal;
 use crate::app::AppState;
-use crate::benachrichtigung::{BenachrichtigungBezugTyp, Bezug};
 use crate::einheit::repo::{self as einheit_repo, EinheitDaten, EinheitPatch};
+pub(crate) use crate::einheit::status_setzen::{handstatus_setzen, sse_einheit};
 use crate::einheit::{
     aus_nachforderung, aus_vorlage, entlassung, mitglied_repo, EinheitAnzeige,
     EinheitStatusAntwort, BEMERKUNG_MAX, FUNKRUFNAME_MAX,
 };
 use crate::einsatz::einstellungen::etb_startwert;
-use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
+use crate::einsatz::kontext::{EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{
     Bereitstellungsraeume, Einheiten, Einsatzabschnitte, Fahrzeuge, Material, Nachforderungen,
     Personal, Unfallhilfsstellen,
@@ -18,6 +18,7 @@ use crate::einsatz::verbindungen::{self, VerbindungBody};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
+use crate::feld_cas::{ExpectedValue, ExpectedValues};
 use crate::live::LiveEvent;
 use crate::personal::quali_soll::{self, QualiSollEingabe};
 use crate::routes::support::{
@@ -32,11 +33,34 @@ use axum::Json;
 use serde::de::IgnoredAny;
 use serde::Deserialize;
 
-/// SSE-Notify (Lage-Karte): Einheit hat sich geändert. Frontend filtert per Event-Name.
-pub(crate) fn sse_einheit(state: &AppState, einsatz_id: i64, einheit_id: i64) {
-    state
-        .live
-        .publiziere_objekt(einsatz_id, LiveEvent::Einheit, "einheit_id", einheit_id);
+/// Namen der Besatzung nur mit Lesefreigabe Personal (LLH-2694, ADR-0206; `src/AGENTS.md`,
+/// „Namen aus dem Personal“): jede Antwort dieser Routen mit Einheiten geht hier durch. Anzahl,
+/// Funktion und Position bleiben, der Einheitsführer auch. Ein gekoppeltes Gerät bekommt nie
+/// Namen, weil keine Ansicht das Modul Personal führt.
+async fn fuer_leser(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    einheiten: &mut [EinheitAnzeige],
+) -> Result<(), AppError> {
+    // Leseweg: Namen der Besatzung in der Antwort.
+    if !ctx.darf_zielmodul::<Personal>(&state.pool).await? {
+        einheiten
+            .iter_mut()
+            .for_each(EinheitAnzeige::ohne_personennamen);
+    }
+    Ok(())
+}
+
+/// Eine Einheit wie [`einheit_repo::laden`], zugeschnitten auf den Leser wie [`fuer_leser`].
+async fn laden_fuer_leser(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    einsatz_id: i64,
+    eid: i64,
+) -> Result<EinheitAnzeige, AppError> {
+    let mut einheit = einheit_repo::laden(&state.pool, einsatz_id, eid).await?;
+    fuer_leser(state, ctx, std::slice::from_mut(&mut einheit)).await?;
+    Ok(einheit)
 }
 
 /// Lädt nur den Einheiten-Namen (für ETB-Texte) einer aktiven Einheit; `NotFound`, falls nicht
@@ -94,6 +118,7 @@ pub async fn liste(
             e.vermerke.clear();
         }
     }
+    fuer_leser(&state, &ctx, &mut liste).await?;
     Ok(Json(liste))
 }
 
@@ -263,13 +288,13 @@ pub async fn bilden(
         sse_fahrzeug(&state, einsatz_id, f.ef_id);
     }
     for (ep_id, _) in &besatzung {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     // Ein Fahrzeug ohne Einheit verlässt beim Bilden seinen Raum (LLH-1288).
     for br_id in raeume {
         super::einsatz_bereitstellungsraum::sse_br(&state, einsatz_id, br_id);
     }
-    let anzeige = einheit_repo::laden(&state.pool, einsatz_id, id).await?;
+    let anzeige = laden_fuer_leser(&state, &ctx, einsatz_id, id).await?;
     Ok((StatusCode::CREATED, Json(anzeige)))
 }
 
@@ -377,7 +402,7 @@ pub(crate) async fn notify_aus_nachforderung(
         super::einsatz_bereitstellungsraum::sse_br(state, einsatz_id, *br_id);
     }
     for ep_id in &ergebnis.personen {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     if !ergebnis.abschnitt_einheit_ids.is_empty() {
         super::einsatz_person::sse_versorgte_personen(
@@ -387,8 +412,14 @@ pub(crate) async fn notify_aus_nachforderung(
         )
         .await;
     }
-    super::abloesung::publish_kopplung(state, einsatz_id, &ergebnis.abloesung, &ergebnis.hinweise)
-        .await;
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &ergebnis.abloesung,
+        &ergebnis.hinweise,
+    )
+    .await;
 }
 
 /// POST /api/incidents/{id}/units/{eid}/annul-takeover — eine Fehlübernahme aus einer
@@ -482,6 +513,10 @@ pub struct AusVorlageFahrzeug {
     /// Ausdrücklich aus einer anderen Einheit umhängen (D3); ohne wird ein gebundenes abgelehnt.
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der es beim Wählen stand, `null` = bei keiner; steht es inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
 }
 
 /// Eine Person der Vorlage im Body des Bildens.
@@ -492,6 +527,13 @@ pub struct AusVorlagePerson {
     /// Ausdrücklich aus einer anderen Einheit oder von einem anderen Fahrzeug umhängen (D3).
     #[serde(default)]
     pub umhaengen: bool,
+    /// Die Einheit, bei der sie beim Wählen stand, `null` = bei keiner; steht sie inzwischen woanders,
+    /// 422 an der Zeile. Fehlt das Feld (alter Client), wird nicht verglichen.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_einheit_id: Option<Option<i64>>,
+    /// Ebenso das Fahrzeug (`einsatz_fahrzeug.id`), auf dem sie saß.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erwartet_ef_id: Option<Option<i64>>,
 }
 
 /// Eine Material-Position der Vorlage im Body des Bildens (LLH-1261).
@@ -505,6 +547,9 @@ pub struct AusVorlageMaterial {
 #[derive(Debug, Deserialize)]
 pub struct AusVorlageBody {
     pub vorlage_id: i64,
+    /// `stand` der Vorschau, nach der gewählt wurde. Hat jemand die Vorlage seither geändert, 409
+    /// mit `grund: "veraltet"`; fehlt er, wird nicht verglichen.
+    pub erwartet_stand: Option<String>,
     /// Name der obersten Einheit; fehlt er, gilt der Name der Vorlage.
     pub name: Option<String>,
     /// Abschnitt der obersten Einheit; Untereinheiten erben ihn.
@@ -553,6 +598,8 @@ pub async fn aus_vorlage_bilden(
             .map(|f| aus_vorlage::Wahl {
                 id: f.fahrzeug_id,
                 umhaengen: f.umhaengen,
+                erwartet_einheit_id: f.erwartet_einheit_id,
+                ..Default::default()
             })
             .collect(),
         "Fahrzeuge",
@@ -563,6 +610,8 @@ pub async fn aus_vorlage_bilden(
             .map(|p| aus_vorlage::Wahl {
                 id: p.personal_id,
                 umhaengen: p.umhaengen,
+                erwartet_einheit_id: p.erwartet_einheit_id,
+                erwartet_ef_id: p.erwartet_ef_id,
             })
             .collect(),
         "Personen",
@@ -573,7 +622,7 @@ pub async fn aus_vorlage_bilden(
             .iter()
             .map(|m| aus_vorlage::Wahl {
                 id: m.vorlage_material_id,
-                umhaengen: false,
+                ..Default::default()
             })
             .collect(),
         "Material-Positionen",
@@ -615,6 +664,7 @@ pub async fn aus_vorlage_bilden(
         fahrzeuge: &fahrzeuge,
         personal: &personal,
         material: &material,
+        erwartet_stand: body.erwartet_stand.as_deref(),
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (gebildet, etb_id) = crate::write_retry!(&state.pool, |conn| {
@@ -655,7 +705,7 @@ pub async fn aus_vorlage_bilden(
         sse_fahrzeug(&state, einsatz_id, *alt);
     }
     for p in &gebildet.personal {
-        sse_personal(&state, einsatz_id, p.id);
+        sse_personal(&state.live, einsatz_id, p.id);
     }
     for em in &gebildet.material {
         super::einsatz_material::sse_material(&state, einsatz_id, *em);
@@ -1067,6 +1117,8 @@ pub async fn update(
         super::einsatz_bereitstellungsraum::sse_br_der_einheit(&state, einsatz_id, eid).await;
     }
     rest?;
+    let mut final_anzeige = final_anzeige;
+    fuer_leser(&state, &ctx, std::slice::from_mut(&mut final_anzeige)).await?;
     Ok(Json(final_anzeige))
 }
 
@@ -1214,9 +1266,7 @@ pub async fn uebernehmen(
     if u.abschnitt_id.is_some() {
         super::einsatz_person::sse_versorgte_personen(&state, einsatz_id, &[eid]).await;
     }
-    Ok(Json(
-        einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
-    ))
+    Ok(Json(laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?))
 }
 
 /// POST /api/incidents/{id}/units/{eid}/reject — eine unangemeldete Einheit abweisen
@@ -1283,7 +1333,7 @@ pub async fn abweisen(
     for (ef_id, _, e) in &ergebnis.entlassen {
         sse_fahrzeug(&state, einsatz_id, *ef_id);
         for ep_id in &e.besatzung {
-            sse_personal(&state, einsatz_id, *ep_id);
+            sse_personal(&state.live, einsatz_id, *ep_id);
         }
         for em_id in &e.material {
             sse_material(&state, einsatz_id, *em_id);
@@ -1352,7 +1402,7 @@ async fn notify_aufgeloest(
         sse_einheit(state, einsatz_id, *kind);
     }
     for ep_id in &ergebnis.personal {
-        sse_personal(state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
     for ef_id in &ergebnis.fahrzeuge {
         sse_fahrzeug(state, einsatz_id, *ef_id);
@@ -1378,7 +1428,8 @@ async fn notify_aufgeloest(
         super::helfer::melde_helfer_ende(state, einsatz_id, g.kopplung_id).await;
     }
     super::abloesung::publish_kopplung(
-        state,
+        &state.pool,
+        &state.live,
         einsatz_id,
         &ergebnis.abloesung_wirkung.etb,
         &ergebnis.abloesung_wirkung.anlaesse,
@@ -1537,6 +1588,11 @@ pub async fn entlassung_zuruecknehmen(
     for id in &ergebnis.einheiten {
         sse_einheit(&state, einsatz_id, *id);
     }
+    if ergebnis.is_schicht_wieder_offen {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::Abloesung);
+    }
     for (ef_id, r) in &ergebnis.fahrzeuge {
         super::einsatz_fahrzeug::melde_ruecknahme(&state, einsatz_id, *ef_id, r).await;
     }
@@ -1647,7 +1703,7 @@ pub async fn personal_zuordnen(
         for e in einheiten {
             sse_einheit(&state, einsatz_id, e);
         }
-        sse_personal(&state, einsatz_id, ep_id);
+        sse_personal(&state.live, einsatz_id, ep_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1683,8 +1739,20 @@ pub async fn personal_freigeben(
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_einheit(&state, einsatz_id, eid);
-    sse_personal(&state, einsatz_id, ep_id);
+    sse_personal(&state.live, einsatz_id, ep_id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Abfrage beim Zuordnen eines Fahrzeugs: `nur_wenn_frei` wie [`ZuruecknahmeParams`];
+/// `expected_unit_id` nennt die Einheit, der es weggenommen wird, wie sie dastand,
+/// `expected_unassigned=1` sagt, dass es bei keiner stand. Steht es inzwischen woanders, 409
+/// `veraltet`, auch wenn es schon in dieser Einheit steht: Das war dann jemand anders. Ohne beide
+/// wird nicht verglichen.
+#[derive(Debug, Default, Deserialize)]
+pub struct FahrzeugZuordnenParams {
+    nur_wenn_frei: Option<String>,
+    expected_unit_id: Option<i64>,
+    expected_unassigned: Option<String>,
 }
 
 /// PUT .../units/{eid}/vehicles/{ef_id} — Fahrzeug zuordnen oder umhängen. ETB-Eintrag mit
@@ -1696,10 +1764,11 @@ pub async fn fahrzeug_zuordnen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid, ef_id)): PfadParam<(i64, i64, i64)>,
-    Query(params): Query<ZuruecknahmeParams>,
+    Query(params): Query<FahrzeugZuordnenParams>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let nur_wenn_frei = parse_flag(params.nur_wenn_frei.as_deref(), "nur_wenn_frei")?;
+    let is_ohne_gesehen = parse_flag(params.expected_unassigned.as_deref(), "expected_unassigned")?;
     let einheit = einheit_name(&state, einsatz_id, eid).await?;
     // F06/LFH-244 Tier-A: Zuordnung + System-ETB-Eintrag atomar. Das Rückgängig nach „Aus Einheit
     // lösen“ (LLH-1722) nimmt das Fahrzeug keiner anderen Einheit still weg.
@@ -1707,6 +1776,13 @@ pub async fn fahrzeug_zuordnen(
     let (zuordnung, etb_id) = crate::write_retry!(&state.pool, |conn| {
         if nur_wenn_frei {
             mitglied_repo::require_fahrzeug_frei_tx(conn, einsatz_id, eid, ef_id).await?;
+        }
+        if let Some(gesehen) = params.expected_unit_id {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, Some(gesehen), ef_id)
+                .await?;
+        }
+        if is_ohne_gesehen {
+            mitglied_repo::require_fahrzeug_in_einheit_tx(conn, einsatz_id, None, ef_id).await?;
         }
         let z = mitglied_repo::zuordnen_fahrzeug_tx(conn, einsatz_id, eid, ef_id, ctx.benutzer.id)
             .await?;
@@ -1736,7 +1812,7 @@ pub async fn fahrzeug_zuordnen(
         }
         sse_fahrzeug(&state, einsatz_id, ef_id);
         for (ep_id, _) in &zuordnung.besatzung {
-            sse_personal(&state, einsatz_id, *ep_id);
+            sse_personal(&state.live, einsatz_id, *ep_id);
         }
         // Das Detail eines Bereitstellungsraums zeigt die Fahrzeuge seiner Einheiten: der Raum
         // der neuen und der vorigen Einheit (LLH-1095, D7), dazu der Raum, aus dem das Fahrzeug
@@ -1832,6 +1908,8 @@ pub async fn position(
     )
     .await?;
     sse_einheit(&state, einsatz_id, einheit_id);
+    let mut nachher = nachher;
+    fuer_leser(&state, &ctx, std::slice::from_mut(&mut nachher)).await?;
     Ok(Json(nachher))
 }
 
@@ -1840,6 +1918,16 @@ pub async fn position(
 /// leerer Body stillschweigend „löschen“.
 #[derive(Debug, Deserialize)]
 pub struct StatusBody {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub status_id: Option<Option<i64>>,
+    /// Feld-CAS wie am Fahrzeug (`einsatz_fahrzeug::DispoErwartet`): der gesehene Status; fehlt =
+    /// kein Vergleich, `null` = kein Status gesehen.
+    pub erwartet: Option<StatusErwartet>,
+}
+
+/// Altwert zum [`StatusBody`]: hat den Status inzwischen jemand gewechselt, 409 `veraltet`.
+#[derive(Debug, Default, Deserialize)]
+pub struct StatusErwartet {
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub status_id: Option<Option<i64>>,
 }
@@ -1873,66 +1961,26 @@ pub async fn status_setzen(
             return Err(AppError::Validation("Unbekannter Status".into()));
         }
     }
-    let beleg = handstatus_setzen(&state, einsatz_id, eid, status_id, ctx.benutzer.id).await?;
+    let mut erwartet = ExpectedValues::new();
+    erwartet.push(
+        "status_id",
+        body.erwartet
+            .and_then(|e| e.status_id)
+            .map(ExpectedValue::Integer),
+    );
+    let beleg = handstatus_setzen(
+        &state,
+        einsatz_id,
+        eid,
+        status_id,
+        &erwartet,
+        ctx.benutzer.id,
+    )
+    .await?;
     Ok(Json(EinheitStatusAntwort {
-        einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
+        einheit: laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?,
         status_ruecknahme: beleg,
     }))
-}
-
-/// Setzt den Handstatus einer Einheit ohne Fahrzeug (Prüfungen von Einsatz, Einheit und Katalog
-/// beim Aufrufer): System-ETB, Zeitachse, Live-Meldungen und „wieder verfügbar“. Geteilt von
-/// [`status_setzen`] und der Statusfolge der Helfer-App (LLH-2154, `helfer::status_folgt`).
-/// Liefert den Beleg für „Rückgängig“ bei einem echten Wechsel.
-pub(crate) async fn handstatus_setzen(
-    state: &AppState,
-    einsatz_id: i64,
-    eid: i64,
-    status_id: Option<i64>,
-    benutzer_id: i64,
-) -> Result<Option<HandStatusRuecknahmeBeleg>, AppError> {
-    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
-    let jetzt = crate::zeit::jetzt();
-    let crate::einheit::handstatus::HandstatusGeschrieben {
-        beruehrt,
-        wieder_verfuegbar,
-        etb_id,
-        beleg,
-    } = crate::write_retry!(&state.pool, |conn| {
-        crate::einheit::handstatus::setzen_tx(
-            conn,
-            einsatz_id,
-            eid,
-            status_id,
-            benutzer_id,
-            startwert,
-            &jetzt,
-        )
-        .await
-    })?;
-    super::etb_verteilen(state, einsatz_id, etb_id);
-    sse_einheit(state, einsatz_id, eid);
-    // Der Fan-out hat die Zeitachse dieser Personen geschrieben; ihre Leser mit nur
-    // Personalrecht erreicht `einheit` nicht (LLH-1185).
-    for ep_id in &beruehrt.personen {
-        sse_personal(state, einsatz_id, *ep_id);
-    }
-    // Eintreffen oder Entlassung der Einheit hat ihre Schicht berührt (LLH-1128), Alarmierung
-    // oder Eintreffen einer geplanten ablösenden Einheit ist ein Hinweis (LLH-1131).
-    super::abloesung::publish_kopplung(state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
-    // Nur der Handstatus meldet für die Einheit (design.md D11): ihr aus Fahrzeugen abgeleiteter
-    // Status meldet nicht noch einmal, das tut schon das Fahrzeug.
-    if wieder_verfuegbar {
-        super::einsatz_fahrzeug::wieder_verfuegbar_melden(
-            state,
-            einsatz_id,
-            Bezug::neu(BenachrichtigungBezugTyp::Einheit, eid),
-            benutzer_id,
-        )
-        .await;
-    }
-    Ok(beleg)
 }
 
 /// POST /api/incidents/{id}/units/{eid}/status/undo — „Rückgängig“ nach einem
@@ -2001,11 +2049,15 @@ pub async fn status_zuruecknehmen(
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
     sse_einheit(&state, einsatz_id, eid);
     for ep_id in &beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(&state.live, einsatz_id, *ep_id);
     }
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
-        .await;
-    Ok(Json(
-        einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
-    ))
+    super::abloesung::publish_kopplung(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        &beruehrt.abloesung,
+        &beruehrt.hinweise,
+    )
+    .await;
+    Ok(Json(laden_fuer_leser(&state, &ctx, einsatz_id, eid).await?))
 }

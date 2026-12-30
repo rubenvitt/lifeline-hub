@@ -24,6 +24,7 @@ export const ANSICHT_LABEL: Record<Funktionsansicht, string> = {
   verpflegung: 'Verpflegung',
   einheit: 'Einheit',
   helfer: 'Helfer',
+  leitstelle: 'Leitstelle (gespielt)',
 };
 
 /** Was eine Ansicht kann, in wenigen Fachwörtern für die Auswahl (kein Satz, LFH-1078). */
@@ -38,6 +39,8 @@ export const ANSICHT_ZWECK: Record<Funktionsansicht, string> = {
   einheit: 'Aufträge, Status, Meldungen einer Einheit',
   // Nur über die Helfer-Einladung, nie in der Kopplungsmaske (Spec Helfer-App).
   helfer: 'Position der eigenen Einheit oder des Fahrzeugs',
+  // Nur im Trainingsmodus als gespielte Gegenstelle, nie in der Kopplungsmaske (LLH-2721).
+  leitstelle: 'Nachforderungen zusagen, ablehnen, Eintreffen melden',
 };
 
 /** Hinweis unter dem Zweck einer Ansicht, deren Gerät Patientendaten ohne Netz hält (LLH-2493,
@@ -201,7 +204,7 @@ export const STATUS_WORT: Record<KopplungStatus, string> = {
 
 /** Ob die Einsatzleitung an der Kopplung nichts mehr tun kann. Eine abgelaufene ist so zu Ende
  *  wie eine widerrufene: der Server lehnt Verlängern und neuen Code für beide ab
- *  (`fordere_offen` in `src/geraet/repo.rs`, LFH-1143); für das Gerät gibt es eine neue Kopplung. */
+ *  (`fordere_offen` in `crates/lifeline-einsatz/src/geraet/repo.rs`, LFH-1143); für das Gerät gibt es eine neue Kopplung. */
 export function istBeendet(k: Pick<KopplungAnzeige, 'status'>): boolean {
   return k.status === 'widerrufen' || k.status === 'abgelaufen';
 }

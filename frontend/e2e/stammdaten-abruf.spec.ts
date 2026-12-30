@@ -10,7 +10,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  * die Personen an, danach ist der Hinweis weg. Ablauf über zwei Seiten (Personal, Adapter).
  *
  * DIREKTER DATENBANKGRIFF: einen Schnappschuss legt nur der Lauf eines Adapters ab, und der ruft
- * nur über https und nie über Loopback ab (Zielschutz, `src/adapter/ziel.rs`). Den Adapter legt
+ * nur über https und nie über Loopback ab (Zielschutz, `crates/lifeline-fachmodule/src/adapter/ziel.rs`). Den Adapter legt
  * der Test über die API an und hält ihn an; den Schnappschuss setzt er per `node:sqlite` in die
  * Lauf-Datenbank (`LIFELINE_E2E_LAUF`), wie `e2e/aufbewahrung.spec.ts`. Vorschau und Übernehmen
  * laufen über die echten Routen.

@@ -27,8 +27,8 @@ Player.
 ## Ausgangslage
 
 - **Lifeline Hub** hat keinen Video-Code (kein hls.js, kein WebRTC, kein `<video>`) und liest kein
-  GPS aus EXIF/XMP; `src/anhang/metadaten/` entfernt Metadaten nur. Der Adapter-Rahmen
-  (`src/adapter/`, Regeln `src/AGENTS.md`, LLH-1632/LLH-2017) steht, hat aber noch keinen
+  GPS aus EXIF/XMP; `crates/lifeline-einsatz/src/anhang/metadaten/` entfernt Metadaten nur. Der Adapter-Rahmen
+  (`crates/lifeline-fachmodule/src/adapter/`, Regeln `src/AGENTS.md`, LLH-1632/LLH-2017) steht, hat aber noch keinen
   produktiven Adapter (`art::Verzeichnis::produktiv()` ist leer). LLH-1635 (EXIF der
   Kartenhintergründe) ist erledigt.
 - **Suchlage** (`suchlage.iuk-ue.de`) bietet nach außen:
@@ -182,7 +182,7 @@ der Lagekarte, ohne dass Suchlage etwas ändern muss.
 - Lifeline Hub: `docs/konzepte/2026-11-10-schnittstellen-ausbau.md` (E9, „Drohne (LLH-1202)“),
   `src/AGENTS.md` (Adapter-Rahmen, Anhänge, Schwärzung), `frontend/src/geraet/AGENTS.md`
   (Lagemonitor), `frontend/src/pages/lagekarte/AGENTS.md` (Fachebenen),
-  `src/karte/copernicus.rs` (nächstes Vorbild für eine Fachebene aus Fremddaten).
+  `crates/lifeline-fachmodule/src/karte/copernicus.rs` (nächstes Vorbild für eine Fachebene aus Fremddaten).
 - Suchlage: `docs/superpowers/specs/2026-10-16-suchlage-design.md`,
   `docs/adr/0003-broker-und-video-zugang.md`, `src/web/lagemonitor.rs`, `src/contract/photos.rs`,
   `docs/betrieb/runbook-deployment.md` (Großbild-Zugänge, Lagemonitor der IUK-Suite).

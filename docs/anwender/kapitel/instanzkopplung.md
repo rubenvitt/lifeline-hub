@@ -2,7 +2,7 @@
 titel: Instanzkopplung
 gruppen: [alle, administration]
 reihenfolge: 690
-quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/helfer/vermittlung/, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs, src/einsatz/abraeumen.rs]
+quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, crates/lifeline-fuehrung/src/instanz/mod.rs, crates/lifeline-fuehrung/src/instanz/melden.rs, crates/lifeline-fuehrung/src/helfer/vermittlung/, crates/lifeline-fuehrung/src/instanz/repo.rs, crates/lifeline-fuehrung/src/instanz/stammdaten/, crates/lifeline-fuehrung/src/instanz/spiegel/, crates/lifeline-einsatz/src/einsatz/nummer.rs, crates/lifeline-kern/src/error.rs, crates/lifeline-einsatz/src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, crates/lifeline-fuehrung/src/instanz/fuehrung/, src/routes/fuehrung.rs, crates/lifeline-fuehrung/src/instanz/entdeckung.rs, crates/lifeline-fuehrung/src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, crates/lifeline-einsatz/src/einsatz/kontext.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, crates/lifeline-fuehrung/src/geraet/mod.rs, src/routes/leitung_freigabe.rs, crates/lifeline-einsatz/src/einsatz/abraeumen.rs]
 ---
 
 ## Überblick
@@ -621,6 +621,13 @@ informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub fragt alle
 15 Minuten beim Relais nach und merkt das Entsperren so nach spätestens etwa einer Viertelstunde,
 auch ohne dass etwas zu senden ist. Danach verschwinden Band und Hinweis mit der nächsten Meldung
 des Einsatzleitwagens, auch in schon offenen Seiten.
+
+### Alarme im Verbund
+
+Ist ein ELW an den Hub gekoppelt, nimmt nur der Hub Alarme an; der ELW erfährt mit jeder Meldung
+nur, wie viele Einsatzvorschläge am Hub offen sind. Einen Einsatz aus einem Vorschlag führt
+zunächst der Hub, der ELW übernimmt ihn bei Ankunft über „Führung anfragen“. Einzelheiten im
+Kapitel [Anbindungen](anbindungen.md), Abschnitt „Alarmübernahme im Verbund Hub und ELW“.
 
 ### Helfer-App über den Hub
 

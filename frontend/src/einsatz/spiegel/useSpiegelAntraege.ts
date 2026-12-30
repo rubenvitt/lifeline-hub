@@ -1,6 +1,7 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useSyncExternalStore } from 'react';
 import { ANTRAG_EREIGNIS } from '../../api/antragEreignis';
+import type { FRAME_QUERY } from '../../api/frameQuery';
 import { einsatzKeys } from '../../api/queryKeys';
 import { subscribeQueryCache } from '../../lib/subscribeQueryCache';
 import { loadAntraege } from '../../api/spiegelAntraege';
@@ -12,7 +13,12 @@ import type { SpiegelAntragAnzeige } from '../../api/types';
  * Warteschlange) gleicht sie Antragsliste und Einsatzkopf ab; die Zähler im Hinweisband stehen im
  * Kopf. Übernahmen und Ablehnungen kommen mit dem Abgleich, der `lagged` meldet.
  */
-export function useSpiegelAntraege(einsatzId: number, aktiv: boolean) {
+export function useSpiegelAntraege(
+  einsatzId: number,
+  aktiv: boolean,
+  /** Im Rahmen `FRAME_QUERY`, auf einer Seite nichts. */
+  options?: typeof FRAME_QUERY,
+) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!aktiv) return;
@@ -25,6 +31,7 @@ export function useSpiegelAntraege(einsatzId: number, aktiv: boolean) {
     return () => window.removeEventListener(ANTRAG_EREIGNIS, listener);
   }, [qc, einsatzId, aktiv]);
   return useQuery({
+    ...options,
     queryKey: einsatzKeys.antraege(einsatzId),
     queryFn: () => loadAntraege(einsatzId),
     enabled: aktiv,

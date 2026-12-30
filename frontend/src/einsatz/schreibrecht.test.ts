@@ -62,6 +62,8 @@ describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
     expect(hatRecht(e, 'incident:members')).toBe(true);
     expect(hatRecht(e, 'incident:edit')).toBe(false);
     expect(hatRecht(mit('einsatzleitung'), 'incident:command')).toBe(true);
+    expect(hatRecht(mit('einsatzleitung'), 'incident:exercise')).toBe(true);
+    expect(hatRecht(mit('fuehrungspersonal'), 'incident:exercise')).toBe(false);
     expect(hatRecht(undefined, 'incident:edit')).toBe(false);
     expect(hatRecht(null, 'incident:edit')).toBe(false);
   });
@@ -157,9 +159,12 @@ describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
     expect(isEinsatzGesperrt(el)).toBe(true);
   });
 
-  it('spiegelt die Schlüssel des Backend-Katalogs (`src/einsatz/recht.rs`)', () => {
+  it('spiegelt die Schlüssel des Backend-Katalogs (`crates/lifeline-einsatz/src/einsatz/recht.rs`)', () => {
     const quelle = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../src/einsatz/recht.rs'),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../crates/lifeline-einsatz/src/einsatz/recht.rs',
+      ),
       'utf8',
     );
     const einsatzRechte = [...quelle.matchAll(/=> "(incident:[a-z_]+)",/g)].map((m) => m[1]);
@@ -737,7 +742,10 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
     // Gelesen wird die Quelle, damit eine dort geänderte Zahl hier rot wird statt still
     // auseinanderzulaufen; der Server bleibt die Wahrheit.
     const quelle = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../src/einsatz/berechtigung.rs'),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../crates/lifeline-einsatz/src/einsatz/berechtigung.rs',
+      ),
       'utf8',
     );
     const treffer = /pub const NACHLAUF_STUNDEN: i64 = (\d+);/.exec(quelle);

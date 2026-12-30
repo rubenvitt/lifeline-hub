@@ -117,7 +117,7 @@ eigenen CA**, und jedes Gerät braucht deren Root-CA als eingeschaltetes Profil.
 
 **Das selbst signierte Rückfall-Zertifikat taugt nicht.** Startet der Server mit `--tls` ohne
 eigenes Paar und ohne `mkcert`, erzeugt er ein selbst signiertes Zertifikat
-(`rcgen_pem` in `src/tls/mod.rs`, [betrieb-tls.md](../betrieb-tls.md#cert-beschaffung-präzedenz)).
+(`rcgen_pem` in `crates/lifeline-fuehrung/src/tls/mod.rs`, [betrieb-tls.md](../betrieb-tls.md#cert-beschaffung-präzedenz)).
 Der Browser bietet dafür eine Ausnahme an, die App nicht: sie zeigt „Zertifikat nicht
 vertrauenswürdig“. Vor dem Einsatz also auf dem Server-Rechner `mkcert` installieren (oder ein
 eigenes Paar mit `--tls-cert`/`--tls-key` setzen) und den Hostnamen eintragen, unter dem die
@@ -328,9 +328,14 @@ Markierung als Hinweis an das System, nicht als Garantie.
 
 Eigene native App neben der Hülle (ADR-0101, Regeln `ios/Helfer/AGENTS.md`): Helfer scannen den
 Einsatz-QR, melden sich mit Namen und Ziel an und senden danach ihre Position, auch bei gesperrtem
-Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
-`dev.rubeen.lifeline.helfer.aktivitaet` (Live-Aktivität), App Group
-`group.dev.rubeen.lifeline.helfer`, eigene App „Lifeline Helfer“ in App Store Connect.
+Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Erweiterungen
+`dev.rubeen.lifeline.helfer.aktivitaet` (Live-Aktivität), `dev.rubeen.lifeline.helfer.dienst`
+(Mitteilungsdienst, ADR-0105) und `dev.rubeen.lifeline.helfer.teilen` (Teilen, ADR-0187), App Group
+`group.dev.rubeen.lifeline.helfer`, eigene App „Lifeline Helfer“ in App Store Connect. Jede neue
+Kennung (App oder Erweiterung) muss vor dem ersten Lauf im Team `H95J852PKP` registriert sein
+(developer.apple.com → Certificates, Identifiers & Profiles → Identifiers, Fähigkeit App Groups
+mit `group.dev.rubeen.lifeline.helfer`): Der API-Schlüssel der CI legt keine Kennungen an, der Lauf
+scheitert sonst mit „No profiles for '…' were found“ (LLH-2643).
 
 - **Upload:** `.github/workflows/ios-helfer.yml` nach jedem freigegebenen Release (Job `helfer`
   in `artefakte.yml` startet ihn mit dem Tag), an einem PR mit dem Label `testflight-helfer`
