@@ -33,6 +33,8 @@ export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
 export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
   'kraefteuebersicht',
   'einheiten',
+  'meldungen',
+  'lagemeldungen',
 ]);
 
 /** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */

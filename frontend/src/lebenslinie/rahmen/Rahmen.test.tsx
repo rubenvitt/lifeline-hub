@@ -390,6 +390,16 @@ describe('Alte und neue Seite', () => {
     unmount();
   });
 
+  it.each([
+    ['meldungen', 'Meldungen'],
+    ['lagemeldungen', 'Lagemeldungen'],
+  ])('vor den neuen %s steht deren Gerippe mit eigenem Titel', async (route, titel) => {
+    server.use(http.get('/api/incidents/7/module-access', () => new Promise(() => {})));
+    renderNur(`/einsaetze/7/${route}`);
+    expect(await screen.findByText('Meldungen: lädt')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(titel);
+  });
+
   it('ohne Modulfreigaben steht eine Warnung mit „Erneut abrufen“, die Module bleiben', async () => {
     server.use(
       http.get('/api/incidents/7/module-access', () => new HttpResponse(null, { status: 500 }), {

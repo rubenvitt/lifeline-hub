@@ -22,7 +22,7 @@ import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion, hatRecht } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
-import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulAusPfad } from '../../einsatz/modulRegistry';
 import { BisherigContext, NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
@@ -42,6 +42,7 @@ import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../ba
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
 import { KraefteGerippe } from '../kraefte/KraefteGerippe';
+import { MeldungenGerippe } from '../meldungen/MeldungenGerippe';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
@@ -75,9 +76,14 @@ import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
 
-/** Bisher ist die Kräftetafel die einzige neue Seite. */
-const buildGerippe: NeuerRahmen['gerippe'] = (ort) =>
-  isNeueSeite(ort) ? <KraefteGerippe /> : null;
+/** Das Gerippe der neuen Seite an dieser Adresse; vor einer alten steht deren eigenes. */
+const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
+  if (!isNeueSeite(ort)) return null;
+  const modul = modulAusPfad(ort.pathname)?.key;
+  if (modul === 'meldungen') return <MeldungenGerippe sicht="meldungen" />;
+  if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
+  return <KraefteGerippe />;
+};
 
 /** Sagt der Seite, wer sie trägt. Ein Bauteil für sich, damit sein Wert erst mit seinen Teilen wechselt. */
 function SeitenRahmen({

@@ -100,6 +100,7 @@ import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
 import KraefteWeiche from './pages/KraefteWeiche';
+import MeldungenWeiche from './pages/MeldungenWeiche';
 import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -227,9 +228,9 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   chat: <ChatPage />,
   erinnerungen: <ErinnerungenPage />,
   auftraege: <AuftraegePage />,
-  meldungen: <MeldungenPage />,
+  meldungen: <MeldungenWeiche sicht="meldungen" alt={<MeldungenPage />} />,
   nachforderungen: <NachforderungenPage />,
-  lagemeldungen: <LagemeldungenPage />,
+  lagemeldungen: <MeldungenWeiche sicht="lage" alt={<LagemeldungenPage />} />,
   einsatzdaten: <EinsatzdatenPage />,
   'einsatz-einstellungen': <EinsatzEinstellungenPage />,
   fahrzeuge: <FahrzeugePage />,
