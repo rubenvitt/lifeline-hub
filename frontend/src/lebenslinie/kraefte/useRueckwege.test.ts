@@ -396,4 +396,25 @@ describe('useRueckwege', () => {
     expect(withdraw).toHaveBeenCalledTimes(1);
     expect(melde).toHaveBeenCalledTimes(1);
   });
+
+  it('jede Seite prüft nur die Rückwege ihres Bereichs', () => {
+    const { result } = renderHook(() => useRueckwege());
+    const nie = () => false;
+    act(() => {
+      result.current.add('einheit-1', { text: 'A', gilt: nie, zuruecknehmen: vi.fn() });
+      result.current.add('meldung-1', {
+        bereich: 'meldungen',
+        text: 'B',
+        gilt: ({ offene }) => offene(1) !== undefined,
+        zuruecknehmen: vi.fn(),
+      });
+    });
+    act(() => result.current.check(neu()));
+    expect(result.current.get('einheit-1')).toBeUndefined();
+    expect(result.current.get('meldung-1')?.text).toBe('B');
+    act(() =>
+      result.current.checkMeldungen({ geladenAt: Date.now() + 1, offene: () => undefined }),
+    );
+    expect(result.current.get('meldung-1')).toBeUndefined();
+  });
 });

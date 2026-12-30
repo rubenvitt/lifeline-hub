@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, isVeraltet } from '../../api/client';
-import type { Einheit, EinsatzFahrzeug, EinsatzMaterial, EinsatzPersonal } from '../../api/types';
+import type {
+  Einheit,
+  EinsatzFahrzeug,
+  EinsatzMaterial,
+  EinsatzPersonal,
+  Meldung,
+} from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import {
   isAbgelehnt,
@@ -38,6 +44,8 @@ export const postenWeg = (emId: number) => `posten-${emId}`;
 export const personWeg = (epId: number) => `person-${epId}`;
 /** Zu welcher Einheit ein Fahrzeug gehört, für Ablehnungen; sein Stand ist eine andere Sache. */
 export const fahrzeugPlatz = (efId: number) => `platz-fahrzeug-${efId}`;
+/** Eine Meldung: ihr Status und wer sie bearbeitet. */
+export const meldungWeg = (meldungId: number) => `meldung-${meldungId}`;
 
 export interface Rueckweg {
   /** Was geschah: „83-1: S2 → S3“. */
@@ -74,18 +82,30 @@ export interface GezeigterStand {
   material: ((id: number) => EinsatzMaterial | undefined) | null;
 }
 
-interface NeuerRueckweg {
+/** Derselbe Stand für die Meldungen: die offenen; `undefined` heißt erledigt. */
+export interface MeldungenStand {
+  geladenAt: number;
+  offene: (id: number) => Meldung | undefined;
+}
+
+/** Jede Seite prüft nur die Rückwege ihres Bereichs: Von den anderen weiß sie nichts. */
+interface Staende {
+  kraefte: GezeigterStand;
+  meldungen: MeldungenStand;
+}
+
+interface NeuerRueckwegIn<B extends keyof Staende> {
   text: string;
   /**
    * Steht noch alles, was der Schritt gesetzt hat und das Zurücknehmen mitbewegte? Sonst gibt es nichts
    * mehr zurückzunehmen.
    */
-  gilt: (stand: GezeigterStand) => boolean;
+  gilt: (stand: Staende[B]) => boolean;
   /**
    * Steht wieder da, was vor dem Schritt war? Danach fragt es, wenn nur die Antwort verloren ging. Fehlt
    * bei Mengen: Dieselbe Zahl kann auch jemand anders hergestellt haben.
    */
-  davor?: (stand: GezeigterStand) => boolean;
+  davor?: (stand: Staende[B]) => boolean;
   /** Was dann trotzdem offenbleibt, wenn der Server beim Zurücknehmen etwas auslassen kann. */
   ohneAntwort?: Vorbehalt;
   /**
@@ -98,14 +118,20 @@ interface NeuerRueckweg {
   betrifft?: readonly string[];
 }
 
+type NeuerRueckweg =
+  | ({ bereich?: 'kraefte' } & NeuerRueckwegIn<'kraefte'>)
+  | ({ bereich: 'meldungen' } & NeuerRueckwegIn<'meldungen'>);
+
 interface Eintrag extends Rueckweg {
   person: number | undefined;
   /** Stand der Schritt schon einmal da? Gleich nach der Antwort kann noch der Stand davor kommen. */
   isGesehen: boolean;
   /** Wann der Schritt fertig war. Was danach neu geladen ist, zeigt ihn, oder es gab ihn so nicht. */
   seit: number;
-  gilt: NeuerRueckweg['gilt'];
-  davor: NeuerRueckweg['davor'];
+  bereich: keyof Staende;
+  // Als Methoden: Welcher Stand dazugehört, sagt `bereich`.
+  gilt(stand: Staende[keyof Staende]): boolean;
+  davor?(stand: Staende[keyof Staende]): boolean;
   ohneAntwort: NeuerRueckweg['ohneAntwort'];
   /** Seit wann offen ist, ob ein Zurücknehmen ankam. Der erste Stand, der danach kommt, entscheidet. */
   ungewissSeit: number | null;
@@ -159,6 +185,8 @@ export interface Rueckwege {
    * in keinem mehr, geht der Rückweg samt seiner Quittung, ohne neue Meldung.
    */
   check: (...staende: GezeigterStand[]) => void;
+  /** Dasselbe für die Rückwege an Meldungen. */
+  checkMeldungen: (stand: MeldungenStand) => void;
 }
 
 const without = <T>(alle: ReadonlyMap<string, T>, key: string): ReadonlyMap<string, T> => {
@@ -223,7 +251,16 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
   const add = useCallback(
     (
       key: string,
-      { text, gilt, davor, ohneAntwort, zuruecknehmen, sachen = [], betrifft = [] }: NeuerRueckweg,
+      {
+        bereich = 'kraefte',
+        text,
+        gilt,
+        davor,
+        ohneAntwort,
+        zuruecknehmen,
+        sachen = [],
+        betrifft = [],
+      }: NeuerRueckweg,
     ) => {
       const gehalten = [...new Set([key, ...sachen])];
       const remove = () =>
@@ -271,6 +308,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
         betrifft,
         isGesehen: false,
         seit: Date.now(),
+        bereich,
         gilt,
         davor,
         ohneAntwort,
@@ -305,9 +343,10 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
     [hold],
   );
 
-  const check = useCallback(
-    (...staende: GezeigterStand[]) =>
+  const checkBereich = useCallback(
+    <B extends keyof Staende>(bereich: B, staende: readonly Staende[B][]) =>
       wege.forEach((eintrag, key) => {
+        if (eintrag.bereich !== bereich) return;
         // Auch das eigene Zurücknehmen ändert den Stand, bevor es fertig ist.
         if (isBelegt(key) || eintrag.person !== person) return;
         const { ungewissSeit } = eintrag;
@@ -316,13 +355,21 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
         if (ungewissSeit !== null && eintrag.davor?.(staende[0]))
           eintrag.finish(eintrag.ohneAntwort);
         else if (eintrag.isAbgelaufen) eintrag.remove();
-        else if (staende.some(eintrag.gilt)) eintrag.isGesehen = true;
+        else if (staende.some((stand) => eintrag.gilt(stand))) eintrag.isGesehen = true;
         else if (eintrag.isGesehen || staende[0].geladenAt > eintrag.seit) {
           eintrag.remove();
           withdraw(eintrag);
         }
       }),
     [wege, isBelegt, person, withdraw],
+  );
+  const check = useCallback(
+    (...staende: GezeigterStand[]) => checkBereich('kraefte', staende),
+    [checkBereich],
+  );
+  const checkMeldungen = useCallback(
+    (stand: MeldungenStand) => checkBereich('meldungen', [stand]),
+    [checkBereich],
   );
 
   return useMemo(
@@ -350,6 +397,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       isBelegt,
       zurueckgenommen: (key) => erfolge.get(key) ?? 0,
       check,
+      checkMeldungen,
     }),
     [
       wege,
@@ -366,6 +414,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       closeUngewiss,
       track,
       check,
+      checkMeldungen,
     ],
   );
 }
