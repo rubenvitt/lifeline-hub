@@ -906,8 +906,19 @@ describe('„Zurücknehmen“ gibt es nur, wo ein Aufruf den ganzen Stand davor 
     await sucheKraft(a, '41-1', RegExp(`^${FREMD}`));
     // Person 6 bleibt, wo sie war: Gerade macht sie jemand zum Führer der Betreuungsgruppe.
     setze({ fuehrer_id: 6 }, 2);
+    // Der neue Stand räumt die Quittung weg. Er wartet, bis sie gesehen ist.
+    let weiter = () => {};
+    const gesehen = new Promise<void>((r) => (weiter = r));
+    server.use(
+      http.get(`${API}/personnel`, async () => {
+        await gesehen;
+        return HttpResponse.json(stand.personal);
+      }),
+    );
     await druecke(`${FREMD} zuordnen`, a);
     await waitFor(() => expect(quittung()).toHaveTextContent(`${FREMD} → San-Zug`));
+    await screen.findAllByRole('button', { name: 'Zurücknehmen' });
+    weiter();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull());
     expect(personJetzt(6)).toEqual([2, 30]);
   });
