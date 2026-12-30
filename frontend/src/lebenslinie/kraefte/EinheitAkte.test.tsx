@@ -33,7 +33,7 @@ const teil = async (name: string) => within(await akte()).findByRole('region', {
 /** Die Überschriften der Akte von oben nach unten. */
 const folge = async () => {
   const a = await akte();
-  return [...a.querySelectorAll('.ll-akte-inhalt dt, .ll-akte-inhalt h4, .ll-klappe-kopf')].map(
+  return [...a.querySelectorAll('.ll-akte-inhalt dt, .ll-akte-inhalt h3, .ll-klappe-kopf')].map(
     (e) => e.textContent,
   );
 };

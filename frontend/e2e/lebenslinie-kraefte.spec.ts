@@ -271,7 +271,7 @@ const sichtbareKoepfe = (page: Page) =>
       const r = s.getBoundingClientRect();
       if (r.right <= platz.left + 1 || r.left >= platz.right - 1) return [];
       const isGanz = r.left >= platz.left - 1 && r.right <= platz.right + 1;
-      return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
+      return [s.querySelector('h2')!.textContent + (isGanz ? '' : '…')];
     });
   });
 /** Nimmt die Taste oben und unten den Druck an, oder liegt etwas auf ihr? */

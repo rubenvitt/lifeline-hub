@@ -162,3 +162,18 @@ for (const dichte of ['komfortabel', 'handschuh'] as const)
         test.info().annotations.push({ type: 'messwert', description: `${name}: ${bericht(m)}` });
       });
   });
+
+test('auch die Kräfte und eine geöffnete Einheit haben genau eine Überschrift der Seite', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ['Kräfte', 'Einheit'])
+    await test.step(name, async () => {
+      await ladeInDichte(page, seitenPfad(seite(name), lage), 'komfortabel');
+      await seiteSteht(page, seite(name), 'neu');
+      // Über die Rolle: Was die offene Akte verdeckt oder nur der Druck zeigt, zählt nicht.
+      const h1 = page.getByRole('heading', { level: 1 });
+      await expect(h1).toHaveCount(1);
+      await expect(h1).toContainText(name === 'Kräfte' ? 'Kräfte' : 'Betreuungszug Musterstadt');
+    });
+});
