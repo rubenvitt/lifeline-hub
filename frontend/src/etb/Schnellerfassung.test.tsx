@@ -1589,6 +1589,78 @@ describe('Nachtrag per /zeit und Zeit in der Zukunft (LLH-1088, LLH-2276)', () =
     expect(screen.getByRole('button', { name: 'Erfassen als 1417' })).toBeInTheDocument();
   });
 
+  // LLH-2710: Der Knopf nannte „Erfassen als 162000“; gestern und ein anderes Jahr sah man nicht.
+  it('eine spätere Uhrzeit von gestern nennt am Knopf „gestern“ (LLH-2710)', () => {
+    renderMitProviders(
+      <Schnellerfassung
+        {...props({
+          initialWerte: {
+            inhalt: 'Pumpe läuft',
+            typ: 'meldung',
+            // 20:00 Berlin am 16.10., es ist 14:31 am 17.10.
+            metadaten: { von: 'Florian 3', ereigniszeit: dayjs.utc('2026-10-16T18:00:00Z') },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Erfassen als gestern 2000' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Zeit liegt im Jahr/)).toBeNull();
+  });
+
+  it('ein Tag davor nennt am Knopf Tag, Monat und Jahr (LLH-2710)', () => {
+    renderMitProviders(
+      <Schnellerfassung
+        {...props({
+          initialWerte: {
+            inhalt: 'Pumpe läuft',
+            typ: 'meldung',
+            metadaten: { von: 'Florian 3', ereigniszeit: dayjs.utc('2026-10-14T18:00:00Z') },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Erfassen als 142000okt26' })).toBeInTheDocument();
+  });
+
+  it('„18.10. 0600“ liegt im Vorjahr: der Knopf nennt das Jahr, erst das zweite Erfassen sendet (LLH-2710)', async () => {
+    const p = props({
+      initialWerte: { inhalt: 'Pumpe läuft', typ: 'meldung', metadaten: { von: 'Florian 3' } },
+    });
+    renderMitProviders(<Schnellerfassung {...p} />);
+    const zeit = screen.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.type(zeit, '18.10. 0600{Enter}');
+    expect(await screen.findByText('Zeit liegt im Jahr 2025')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen als 180600okt25' }));
+    expect(p.erfassen).not.toHaveBeenCalled();
+    await waitFor(() => expect(zeit).toHaveFocus());
+    expect(zeit).not.toHaveAttribute('aria-invalid');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Trotzdem erfassen als 180600okt25' }),
+    );
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(p.erfassen).mock.calls[0][0]).toMatchObject({
+      ereigniszeit: '2025-10-18 04:00:00',
+    });
+  });
+
+  it('in der Neujahrsnacht fragt der Vortag nicht nach dem Jahr (LLH-2710)', () => {
+    // 00:20 am 01.01.2027 Berlin; 23:50 ist gestern, im Vorjahr.
+    vi.setSystemTime(Date.parse('2026-12-31T23:20:00Z'));
+    renderMitProviders(
+      <Schnellerfassung
+        {...props({
+          initialWerte: {
+            inhalt: 'Pumpe läuft',
+            typ: 'meldung',
+            metadaten: { von: 'Florian 3', ereigniszeit: dayjs.utc('2026-12-31T22:50:00Z') },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Erfassen als gestern 2350' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Zeit liegt im Jahr/)).toBeNull();
+  });
+
   it('ohne abweichende Zeit zeigt das Feld „jetzt“ mit der Uhrzeit, der Knopf heißt „Erfassen“', () => {
     renderMitProviders(<Schnellerfassung {...props()} />);
     expect(screen.getByRole('textbox', { name: 'Zeit' })).toHaveAttribute(

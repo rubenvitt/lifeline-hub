@@ -34,6 +34,9 @@ export const PERSON_AUF_DER_PLATTE = {
   notiz: 'auslassen',
   erfasst_at: 'behalten',
   erfasst_von: 'behalten',
+  // LLH-2718: die Marke „gespielt“ (Rolle der Übung) ist kein Personendatum; ohne Netz soll
+  // Gespieltes nicht wie Echtes aussehen.
+  played_by: 'behalten',
   geaendert_at: 'behalten',
   geaendert_von: 'behalten',
   storniert_at: 'behalten',

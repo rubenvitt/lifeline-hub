@@ -219,6 +219,10 @@ pub struct MeldungAnzeige {
     #[sqlx(json(nullable))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub maschinen_herkunft: Option<MaschinenHerkunft>,
+    /// Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Meldung erfasst hat.
+    /// Fehlt bei allem, was Menschen erfasst haben.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_by: Option<String>,
 }
 
 /// Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und

@@ -1,3 +1,146 @@
+## [1.0.0-alpha.275](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.274...v1.0.0-alpha.275) (2026-12-29)
+
+### Wichtige Änderungen
+
+- **Datenmodell:** Mit diesem Release kommt eine Datenbankmigration. Rollen im Trainingsmodus speichern jetzt, seit wann sie von der Simulation gespielt werden. Bestehende Installationen sollten vor dem Update gesichert werden.
+
+### Trainingsmodus
+
+- **Gespielte Unfallhilfsstelle (UHS):** Im Trainingsmodus kann eine UHS nun simuliert werden. Sie arbeitet wie der UHS-Laptop einer echten Stelle:
+  - Sie baut die Stelle mit ihren Plätzen auf und meldet sie „einsatzbereit“.
+  - Patienten laufen entsprechend einer einstellbaren Rate und einem Sichtungsmix zu.
+  - Die Stelle sichtet, belegt die Plätze nach Dringlichkeit, entnimmt Material und behandelt.
+  - Am Ende steht die Entlassung oder ein Transportbedarf.
+- **Realistische Übergabe:** Ein Patient wird erst übergeben, wenn das Rettungsmittel am Patienten eingetroffen ist. Bleibt es aus, laufen die Plätze voll und die Erinnerungen werden dringlicher. Ein wartender Patient der Sichtungskategorie SK II verschlechtert sich.
+- **Rückmeldungen und Regie:** Die gespielte UHS fordert Nachschub an und sendet Lagemeldungen. Für die Übungsleitung zeigt sie außerdem einen Zustandstext an.
+- **Übernahme durch ein echtes Gerät:** Koppelt jemand ein Gerät an der Stelle (im Rahmen von UHS und Einheit), schaltet die Simulation die Rolle automatisch auf „besetzt“. Die Simulation spielt sie dann nicht mehr.
+- **Kennzeichnung:** Gespielte Stellen tragen die Marke „gespielt“, an der Platzkarte und im Wartebereich des Grundrisses.
+- **Beispiel-Drehbuch:** Das Drehbuch „Stadtfest“ enthält jetzt Werte für die UHS. Die Funktionsweise ist in der Dokumentation zu den Einsatzdaten beschrieben.
+
+## [1.0.0-alpha.274](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.273...v1.0.0-alpha.274) (2026-12-29)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Beim Update wird die Datenbank durch drei Migrationen erweitert. Sie betreffen Übungsstellen (Konto, gespielt/besetzt, Spielstand), Einlagen und Übungsregie sowie die interne Gerätekopplung. Bestehende Datenbanken sollten vor dem Update gesichert werden.
+- **Schnittstelle:** Neu ist eine Schnittstelle, mit der eine Stelle der Übungsbesetzung auf „gespielt“ oder „besetzt“ gesetzt wird. Beim Umschalten entsteht ein Eintrag im Einsatztagebuch.
+
+### Übung und Training
+
+- **Neue Seite „Regie“** unter den Einsatzdaten. Sie enthält:
+  - die Übungsuhr mit „Zur nächsten Einlage“
+  - die Einlagen, gegliedert nach fällig, kommend und gelaufen
+  - die Wahl der Ausgabe je Einlage (Sprechzettel oder digital)
+  - den Selbstlauf
+  - die Stellen
+- **Automatische Einlagen:** Fällige digitale Einlagen spielt der Server etwa alle 2 Sekunden als Meldung ein. Als Erfasser steht dort „Übungsregie · gespielt“.
+- **Regieplan** als Druckansicht, die deutlich mit „ÜBUNG“ gekennzeichnet ist.
+- **Gespielte Stellen:** Im Trainingsmodus lassen sich Stellen der Übungsbesetzung vom System spielen. Sie sind intern wie gekoppelte Geräte angebunden und handeln nur mit den Rechten der Geräteansicht.
+  - Die Simulation läuft in festen Schritten von 10 Sekunden Übungszeit.
+  - Der Zufallsanteil wird über einen Startwert gesteuert.
+  - Namen sind erfunden, Texte stammen aus Textbausteinen.
+- **Umschalter gespielt/besetzt** je Stelle, im Paneel „Übung“ und in der Regie unter „Stellen“.
+- **Konten und Kopplungen** gespielter Stellen erscheinen nicht in den Personen- und Gerätelisten und enden mit der Übung.
+- **Schmale Bildschirme:** Das Paneel „Übung“ ist kompakter und hat den Knopf „Regie öffnen“. Im Übungsband führt ein Link „Regie“ zur neuen Seite. Auf dem Handy brechen die Uhr-Knöpfe unter die Uhr um, und die Stellen im Seitenrand sind lesbar.
+
+### Einsatztagebuch
+
+- Einträge gespielter Stellen tragen die Marke „gespielt“. Sie steht in der breiten Tabellenzeile vor den Vermerken, in der Handyansicht im Kopf der Zeile.
+- Einlagen der Regie sind mit „Übungsregie“ gekennzeichnet.
+
+### Meldungen
+
+- Meldungskarten zeigen die Marke „gespielt“, wenn eine gespielte Stelle sie verfasst hat.
+
+### Betroffene
+
+- Von gespielten Stellen angelegte Personen sind in der Personenzelle und im Personenkopf mit „gespielt“ markiert.
+
+### Dokumentation
+
+- Die Anwenderdokumentation zu den Einsatzdaten beschreibt Regie und gespielte Stellen.
+
+## [1.0.0-alpha.273](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.272...v1.0.0-alpha.273) (2026-12-29)
+
+### Wichtige Änderungen
+
+- **Neuer Aufrufparameter `--internet false`:** Ein Server, der bewusst ohne Internet läuft, ruft keine öffentlichen Dienste mehr ab und zeigt das als Zustand statt als Störung. Ausdrücklich eingeschaltete Internetdienste verhindern dann den Start. Das gilt für KRITIS-Extrakt, Web- und iOS-Push, Leckprüfung, `--nina true` und `--karten-auto-aktualisierung true`. Details unter „Betrieb und Installation“.
+- **Datenbankmigration für Zeichen:** Gespeicherte Zeichenbeschreibungen mit technischer Kopfmarke werden beim Start automatisch auf die neue Gliederung umgeschrieben. Das betrifft freie Zeichen, Planung, Skizzen und eigene Begriffe. Die Zeichnung bleibt gleich. Grundlage ist die Zeichenbibliothek in Version 8.0.
+- **Neue Datenbankmigration für den Trainingsmodus:** Übungsrollen werden als Abschrift in der Übung gespeichert und können UHS und Einheiten zugeordnet werden. Löscht man eine Einheit, wird nur diese Zuordnung geleert.
+- **Neues Recht „Übung leiten“:** Es gehört zur Gruppe „Übung“ und wird nur für die Einsatzverwaltung mitgeliefert, nie für Geräte. Der Rechtekatalog steht damit auf Stand 4. Neu ist außerdem der Organisationsschalter „Trainingsmodus“ (Vorgabe: an) unter den Einsatz-Vorgaben.
+- **Zeichenbeschreibung:** Der Server akzeptiert eine Bezeichnung jetzt, wenn sie genau einer Bezeichnung der benannten Zeichen der Bibliothek entspricht. Jede andere Bezeichnung wird weiterhin mit 400 abgewiesen.
+
+### Trainingsmodus
+
+- **Übung und Übungsuhr:** Eine Übung gehört zu genau einem Einsatz der Art „Übung“ und hat die Zustände vorbereitet, läuft, angehalten und beendet. Die Übungszeit (T+mm:ss) übersteht jeden Neustart. Sie lässt sich anhalten, fortsetzen und vorwärts springen. Ein Wechsel der Einsatzart oder der Abschluss des Einsatzes beendet die offene Übung.
+- **Übungsband:** Es zeigt die Uhr in der alten und neuen Oberfläche sowie am Lagemonitor. Auf den Einsatzdaten gibt es dafür vorerst das Paneel „Übung“.
+- **Drehbücher der Organisation:** Drehbücher sind als verteilte Stammdaten mit Editor verfügbar. Sie lassen sich als Datei exportieren und wieder einlesen, bytegleich zwischen Organisationen. Eine Übung kann mit einem Drehbuch vorbereitet werden, die Rollen werden UHS und Einheiten zugeordnet. Der Demo-Import enthält Beispiel-Drehbücher für Starkregen und Stadtfest.
+
+### Mehrere Bildschirme und Arbeitsplatz
+
+- **Wand für den Fernseher:** Ein eigenes Fenster zeigt den Inhalt des Lagemonitors ohne Rahmen und ohne Ton. Bedienbar sind nur „Vollbild“ und „Wand schließen“. Die Wand folgt Einsatz und Licht des Arbeitsplatzes und schließt beim Abmelden. Sie lässt sich über „Wand öffnen“ im Einsatzmenü starten. Wer Leserecht auf das Lagebild hat, sieht darin nur Module, für die er auch Leserecht hat.
+- **Zeigen und Öffnen im anderen Fenster:**
+  - Ist in einem zweiten Fenster derselben Anmeldung die Lagekarte offen, springt „Auf der Karte zeigen“ dort hin.
+  - „Auf Karte wählen“ übernimmt den Ort mit einem Tipp in der Karte nebenan.
+  - „Im anderen Fenster öffnen“ steht im Kontextmenü der Listen und in der Sprungpalette (Strg/⌘+↵). Ohne zweites Fenster entsteht eines.
+  - Die Wand ist dabei nie Ziel.
+- **Auf anderem Schirm öffnen (Chrome/Edge):** Mit zweitem Schirm und Freigabe der Fensterverwaltung öffnen „Wand öffnen“ und „Im anderen Fenster öffnen“ ihr Fenster direkt auf einem anderen Schirm. Ohne diese Voraussetzungen, mit nur einem Schirm und in der Desktop-App bleibt alles wie bisher.
+- **Desktop-App merkt Fenster und Schirme:** Je Fenster werden Schirm, Lage, Größe, maximiert, Vollbild und Seite gemerkt und beim Start wiederhergestellt. Fehlt ein Schirm, öffnet das Arbeitsfenster trotzdem. Nebenfenster und Wand lassen sich unter „Fehlende Fenster öffnen“ nachholen.
+- **Alarm einmal je Arbeitsplatz:** Bei mehreren Fenstern derselben Anmeldung klingt ein Alarm nur noch einmal. Die Alarmzeile steht nur im zuletzt bedienten Fenster, die anderen zeigen die Zahl im Kopf. Gesehen, Quittung und „Eingänge gelesen“ wirken sofort in allen Fenstern.
+- **Alarmton bei gesperrtem oder eingefrorenem Fenster:** Ein Fenster, das den Ton nicht spielen kann, blockiert die anderen nicht mehr. Bleibt ein Alarm stumm, spielt ihn ein anderes Fenster. Lieber doppelt als stumm.
+
+### Alarmierung und Ablösung
+
+- **Späte Alarminhalte:** Kommt der Inhalt eines Alarms (Meldung, Auftrag, Befehl …) erst nach der Wartezeit, erscheint er ohne Neuladen in Zeile, Blatt, Zone und Band. Auch ohne Netz steht der Inhalt offener Alarme im Blatt, sobald er einmal geholt wurde.
+- **Ablösung:** Wechselt eine bereits gemeldete Schicht zwischen „laut Plan“ und eigener Frist, folgt ihr Alarm der Schicht. Das Gesehen bleibt erhalten, und es ruft kein zweites Mal. Die Rücknahme eines Vollzugs löst eine bereits ausgelöste Fälligkeit nicht erneut aus.
+- **Unwetterwarnung im verdeckten Tab:** Nach einem Netzfehler fragt auch ein verdeckter Tab im Takt weiter nach, und ein neues Unwetter ruft. Nach einem veralteten Warnstand oder einem Ausfall wird nach 15 Sekunden einmal nachgefragt.
+
+### Einsatztagebuch
+
+- **Nach Enter sofort weiterschreiben:** Schreibzeile und Schnellerfassung öffnen beim Absenden gleich den nächsten Entwurf. Gesendet wird in Reihe und nie doppelt. Wird ein Eintrag abgelehnt, kommt er zurück oder steht daneben: in der Schreibzeile als „Vorheriger Eintrag nicht eingetragen“ mit „Zeigen“, auf der ETB-Seite als Reiter mit Warnzeichen. „Wird gespeichert“ erscheint erst nach 300 ms.
+- **Eintragen im flachen Fenster:** Unter 500 px Fensterhöhe (200 % Zoom auf 1280×720, Handy quer) ist das Blatt „Eintragen“ wieder benutzbar. Es deckt keine Bereiche mehr ab. „Eintragen“ steht im Kopf vor „Schließen“, Zeit, Art, Von und An teilen sich eine Reihe, und der Text füllt den Rest.
+
+### Lagekarte
+
+- **Rettungshundetrupps:** „Fläche“, „Trümmer“ und „Trailing“ lassen sich aus dem Zeichenkatalog setzen und sind in der Schnellwahl nicht mehr ausgespart.
+- **Ohne Internet:** Online-Grundkarten, Offline-Katalog und Ortssuche melden ruhig, was auf diesem Server nicht geht (siehe „Betrieb und Installation“).
+
+### Kräfte und Mittel
+
+- Die Seite „Kräfte“ öffnet jetzt auch mit dem Recht an „Einheiten“. Der Navigationseintrag „Einheiten“ führt nicht mehr in die Sperre, wenn „Kräfte“ ausgeblendet oder für die Rolle gesperrt ist.
+- Die Kräftetafel wirft beim Drehen am Handy keinen Konsolenfehler mehr.
+
+### Kommunikation
+
+- **Lagebericht und Befehl ohne Markdown-Zeichen:** In Matrix, Mail und Threema erscheinen Überschriften, Fettdruck, Listen und Tabellen sauber gesetzt statt als Quelltext mit `##`, `**` und `_(keine Angabe)_`.
+- **PDF im Ausgang (Mail-Anhang, Fax):** Das PDF setzt Lagebericht und Befehl mit Überschriften, Fettdruck, Listen, Tabellen und Trennlinien. Die Nachforderung bleibt Zeile für Zeile.
+
+### Oberfläche und Bedienung
+
+- **Licht und Hand an einer Stelle:** Im neuen Rahmen stehen Licht, Hand und Helligkeit nur noch unter „Umstände“. Das Benutzermenü zeigt dort keine Gruppe mehr, und die Einsatz-Einstellungen haben keinen eigenen Reiter dafür. Die alte Adresse führt auf „Allgemein“. Die alte Oberfläche und Seiten außerhalb eines Einsatzes nutzen denselben Wortschatz: Licht (Tag, Dämmerung, Gerät), Hand (Maus, Finger, Handschuh), Helligkeit. Gespeicherte Werte bleiben unverändert.
+- **Lange Tabellen:** Sie ruckeln beim Rollen nicht mehr. In einer Messung mit 1 000 Personen sanken die langen Aufgaben von 120 auf 6.
+- **Rückfragen und Bestätigungsblasen:** Brechen die Knöpfe um, behalten sie ihren Abstand und liegen nicht mehr übereinander.
+- **Wechsel zwischen Einsätzen:** Eine begonnene Eingabe wandert mit Zurück/Vor nicht mehr in einen anderen Einsatz. Im alten Kopf steht der Fokus nach einem Wechsel wieder am Einsatznamen.
+- **Pegel-Notiz im Überblick:** Der Kopf springt nicht mehr, wenn die Notiz eintrifft.
+
+### Offline und Verbindung
+
+- **Serverfehler:** Bei 500 oder Überlast bleibt der vorgehaltene Einsatz lesbar. Nur eine echte Ablehnung (401, 403, 404) nimmt den Inhalt weg. Der Kopf sagt dann „Server antwortet nicht richtig · Stand …“.
+- **Leere Listen ohne Netz:** Eine vorgehaltene leere Liste zeigt nach einem Verbindungsfehler weiter „keine“ mit Stand statt eines Ladefehlers. Das gilt für Betroffene, Material, Abschnitte, Schäden, Tiere, Dokumente, Meldungen, Erinnerungen, Bereitstellungsräume, Stammdaten und Einstellungen.
+- **Live-Strom:** Ein hängender Aufbau, etwa hinter einem puffernden Proxy, wird nach einer Frist von 20 bis 120 Sekunden neu versucht. Die Anzeige bleibt „wird aufgebaut“.
+- **Schwärzung:** Nach einer Schwärzung laden Personendetail und Druckansichten nicht mehr selbst neu. Sonst würde ein Zugriff auf den Namen der Person ins Zugriffsprotokoll geschrieben, die nur zusah. Die Ansicht wird geleert und zeigt „Stand nach einer Schwärzung geleert“ mit „Erneut abrufen“.
+
+### Betrieb und Installation
+
+- **Server ohne Internet (`--internet false`):**
+  - Wetter und Unwetter: kein Abruf und kein alter Cache. Der Zustand „abgeschaltet“ erscheint ohne Störungszeichen an der Alarmtaste. Das Alarmblatt sagt „Unwetterwarnungen: hier nicht verfügbar.“
+  - Pegel: kein Abruf. Die Seite „Wetter & Pegel“ zeigt „Auf diesem Server abgeschaltet“.
+  - Fachebenen aus dem Netz gelten als abgeschaltet.
+  - Online-Grundkarten: Die Kartenkonfiguration liefert keine Online-Quellen, der Kachel-Proxy antwortet mit 404, und Lagekarte, Kartenansicht und Verwaltung sagen „auf diesem Server abgeschaltet“.
+  - Offline-Katalog: Ohne eigene Katalogadresse gibt es keinen Abruf und keinen Download aus dem Vorgabe-Katalog (409). „Gebaute Region übernehmen“ und „Per URL herunterladen“ funktionieren weiter. Die automatische Kartenaktualisierung läuft nie, ihr Schalter ist gesperrt, und die gespeicherte Einstellung bleibt erhalten.
+  - Ortssuche: Neuer Zustand „abgeschaltet“ mit dem Text „Keine Adresse zu „…“ in den Offline-Karten“ und ohne „Erneut suchen“. Eine eigene Geocoder-URL wird weiter befragt.
+  - Die Vorgabe der automatischen Kartenaktualisierung ist aus.
+  - Die Betriebsdokumentation „Betrieb ohne Internet“ beschreibt das im Detail.
+
 ## [1.0.0-alpha.272](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.271...v1.0.0-alpha.272) (2026-12-28)
 
 ### Wichtige Änderungen

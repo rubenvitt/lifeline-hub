@@ -22,6 +22,9 @@ import {
 } from './akteUmgebung';
 import { person } from './kraefteFixture';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 // Das Druckblatt steht hier nicht zur Prüfung; es nennte jede Einheit ein zweites Mal.
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 beforeEach(() => {
@@ -188,7 +191,7 @@ checkSchreibweg('Eine Person anlegen, die es nirgends gibt', {
   taste: 'Zuordnen',
   sendeTaste: 'ohne Fahrzeug',
   tu: ordneZu(/als Person anlegen$/, 'Meier', 'ohne Fahrzeug'),
-  sendet: ['POST personnel', { adhoc: { name: 'Meier' } }],
+  sendet: ['POST personnel', { adhoc: { name: 'Meier' }, client_id: kennung }],
   gelungen: () => steht('Meier', 'ohne Fahrzeug'),
   imRahmen: 'Meier nicht zugeordnet',
 });
@@ -197,7 +200,7 @@ checkSchreibweg('Ein Fahrzeug anlegen, das es nirgends gibt', {
   taste: 'Zuordnen',
   sendeTaste: 'Florian 7 zuordnen',
   tu: ordneZu(/als Fahrzeug anlegen$/, 'Florian 7'),
-  sendet: ['POST vehicles', { adhoc: { funkrufname: 'Florian 7' } }],
+  sendet: ['POST vehicles', { adhoc: { funkrufname: 'Florian 7' }, client_id: kennung }],
   gelungen: async () => void (await gruppe('Florian 7')),
   imRahmen: 'Florian 7 nicht zugeordnet',
 });

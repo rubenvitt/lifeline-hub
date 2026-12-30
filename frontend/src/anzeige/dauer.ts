@@ -52,6 +52,20 @@ export function restMinSek(sekunden: number): string {
 }
 
 /**
+ * Kurze Dauer mit Sekunden, wo Sekunden zählen (Reaktionszeiten der Übungsauswertung, LLH-2724):
+ * „40 s“, „1 min 28 s“, ab einer Stunde wie {@link dauer} („1 h 05 min“). Bruchteile fallen weg.
+ */
+export function dauerSekunden(ms: number): string {
+  const ganz = Math.max(0, Math.floor(ms / 1000));
+  if (ganz < 60) return `${ganz} s`;
+  if (ganz >= 3600) return dauer(ganz / 60);
+  const rest = ganz % 60;
+  return rest === 0
+    ? `${Math.floor(ganz / 60)} min`
+    : `${Math.floor(ganz / 60)} min ${zwei(rest)} s`;
+}
+
+/**
  * Übungszeit des Trainingsmodus (LLH-2715): „T+0:00“, „T+12:34“, ab einer Stunde „T+1:02:03“,
  * auch über einen Tag hinaus in Stunden („T+25:00:00“). Bruchteile einer Sekunde fallen weg.
  */

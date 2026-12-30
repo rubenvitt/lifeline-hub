@@ -26,8 +26,18 @@ herleitung:
   offene Übung in derselben Transaktion.
 - MUST: Eine gespielte Stelle ist eine interne Gerätekopplung mit den Rechten eines Geräts. Sie
   schreibt nur über die Routen ihrer Funktionsansicht (`geraet::darf_route`); eine gespielte
-  Leitstelle nur den Stand einer Nachforderung (zusagen, ablehnen, unterwegs, eingetroffen).
-- MUST: Jeder Datensatz, den der Trainingsmodus erzeugt, trägt die Marke „gespielt“.
+  Leitstelle nur den Stand einer Nachforderung und Meldungen (Antworten auf Rückfragen,
+  LLH-2722), über die interne Ansicht `leitstelle`, die allein `uebung::spieler::konto` anlegt.
+- MUST: Eine gespielte Stelle schreibt nur durch den echten Router, als `SpielerAkteur` ihrer
+  internen Kopplung (`uebung::spieler::akteur`); eine abgewiesene Handlung bricht den Takt nicht
+  ab. Ein Ablaufmodell (`uebung::spieler::modell`) liest weder Datenbank noch Uhr.
+- MUST: Jeder Datensatz, den der Trainingsmodus erzeugt, trägt die Marke „gespielt“. Die Marke ist
+  das Verfasserkonto (Rolle oder Regie), gelesen über `gespielt_von_sql!`, außerhalb des Crates
+  über `gespielt_von` samt Gleichheitstest. Keine Markenspalte, keine Markentabelle.
+- MUST: Zufall nur aus `uebung::spieler::zufall` mit dem Startwert des Drehbuchs: gleiches
+  Drehbuch, gleicher Startwert und gleiche Eingaben ergeben denselben Ablauf.
+- MUST NOT: Konten und Kopplungen gespielter Stellen erscheinen in keiner Personen- oder
+  Geräteliste (`geraet::repo::OHNE_GERAETEKONTEN`).
 - MUST NOT: Ein Gerät steuert die Übung nicht; die Routen tragen das Recht „Übung leiten“
   (`incident:exercise`), das Geräten nie zukommt.
 
@@ -41,6 +51,11 @@ verbiete 'tokio::time::(interval|sleep)' 'crates/lifeline-einsatz/src/uebung/**/
 verbiete 'Uebungseinsatz \{ einsatz_id' 'src/**/*.rs'
 verlange 'ohne_einsatzrecht\(crate::einsatz::recht::EinsatzRecht::Exercise\)' 'crates/lifeline-einsatz/src/geraet/mod.rs'
 verlange 'EinsatzLeitungszugriff<UebungLeiten>' 'src/routes/uebung.rs'
+verlange '^macro_rules! gespielt_von_sql \{$' 'crates/lifeline-einsatz/src/uebung/spieler/mod.rs'
+verbiete '(rand|getrandom|fastrand)::|Utc::now|SystemTime|Instant::now' 'crates/lifeline-einsatz/src/uebung/spieler/**/*.rs'
+verbiete 'sqlx|chrono' 'crates/lifeline-einsatz/src/uebung/spieler/modell.rs'
+verlange 'uebung_rolle ur WHERE ur.konto_id = b.id' 'crates/lifeline-einsatz/src/geraet/repo.rs'
+verbiete 'Funktionsansicht::Leitstelle' 'src/**/*.rs'
 ```
 
 ## Kontext
@@ -57,9 +72,9 @@ Die Übung übersteht Neustart, Neuladen und Gerätewechsel, und jede Fläche, d
 liest, zeigt dieselbe Uhr. Die Sperre auf Übungen steht im Typ: ein neuer Schreibweg ohne
 Prüfpunkt kompiliert nicht. Dafür braucht jede spätere Regiefunktion eine Transaktion mit
 Prüfpunkt, und gespielte Stellen können nur, was die Funktionsansicht eines Geräts erlaubt.
+Die Marke am Verfasserkonto braucht keine Spalte je Tabelle; der Spiegel trägt sie wie jeden
+Kontoverweis an den Hub (LLH-2718).
 
-Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`), und die übernimmt einen Versatz der
-Geräteuhr erst ab 5 s (`offline/serveruhr.ts`, LFH-705). Zwei Geräte können die Übungszeit darum
-um einige Sekunden verschieden zeigen. Für eine Übungsuhr mit Minutenauflösung ist das
-hingenommen; braucht ein späterer Teil (Drehbuch mit Einspielungen auf die Sekunde) mehr, liefert
-der Kopf die Serverzeit mit.
+Die Uhr rechnet im Browser nach der Serveruhr (`useUhr`, Versatz erst ab 5 s, LFH-705): zwei
+Geräte zeigen die Übungszeit um Sekunden verschieden, für Minutenauflösung hingenommen. Braucht
+ein späterer Teil Sekunden, liefert der Kopf die Serverzeit mit.

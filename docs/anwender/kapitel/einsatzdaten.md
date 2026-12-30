@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/UebungPaneel.tsx, src/routes/uebung.rs, frontend/src/pages/einsatzdaten/regie/RegiePage.tsx, frontend/src/pages/einsatzdaten/regie/RegieEinlagen.tsx, frontend/src/pages/einsatzdaten/regie/RegieplanDruckPage.tsx, frontend/src/pages/einsatzdaten/regie/AuswertungPage.tsx, frontend/src/pages/einsatzdaten/regie/AuswertungDruckPage.tsx, crates/lifeline-einsatz/src/uebung/auswertung/regeln.rs, crates/lifeline-einsatz/src/uebung/einlage.rs, crates/lifeline-fachmodule/src/uebung/takt.rs, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, crates/lifeline-einsatz/src/uebung/spieler/uhs.rs, crates/lifeline-einsatz/src/uebung/spieler/rueckfrage.rs, crates/lifeline-einsatz/src/uebung/spieler/wortlaut.rs, crates/lifeline-fachmodule/src/uebung/sprachmodell.rs, frontend/src/pages/einsatzdaten/UebungDrehbuch.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-kern/src/feld_cas.rs, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, crates/lifeline-fachmodule/src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, crates/lifeline-einsatz/src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -133,22 +133,133 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 ### Eine Übung steuern
 
 In einem laufenden Einsatz mit der Einsatzart „Übung“ und mit dem Recht „Übung leiten“
-(mitgeliefert: die Einsatzverwaltung):
+(mitgeliefert: die Einsatzverwaltung) steuert die Seite „Regie“ die Übung. Sie öffnet sich im
+Paneel „Übung“ mit „Regie öffnen“ oder im Band „ÜBUNG“ mit „Regie“.
 
-1. Im Paneel „Übung“ nach Bedarf unter „Drehbuch“ ein Drehbuch wählen und jeder Rolle unter
-   „Zuordnung“ eine UHS oder Einheit des Einsatzes zuordnen; die Leitstelle spielt die Regie.
-   Gleicht der Name einer Stelle dem Vorschlag oder der Rolle, ist sie vorgewählt.
-   „Übung vorbereiten“ wählen (mit gewähltem Drehbuch geht auch „Ohne Drehbuch vorbereiten“).
-   Das Paneel zeigt „Vorbereitet“, dazu Drehbuch und Zuordnung; solange die Übung vorbereitet
-   ist, ändert „Zuordnung ändern“ sie.
+1. Unter „Drehbuch“ nach Bedarf ein Drehbuch wählen und jeder Rolle unter „Zuordnung“ eine UHS
+   oder Einheit des Einsatzes zuordnen; die Leitstelle spielt die Regie. Gleicht der Name einer
+   Stelle dem Vorschlag oder der Rolle, ist sie vorgewählt. „Übung vorbereiten“ wählen (mit
+   gewähltem Drehbuch geht auch „Ohne Drehbuch vorbereiten“). Unter „Stellen“ stehen danach die
+   Rollen mit ihren Stellen; solange die Übung vorbereitet ist, ändert „Zuordnung ändern“ sie.
 2. „Starten“ wählen. Die Übungszeit läuft ab T+0:00; das Band „ÜBUNG“ zeigt sie allen im Einsatz.
 3. „Anhalten“ hält die Übungszeit an, „Fortsetzen“ lässt sie weiterlaufen.
-4. Um vorzuspulen, unter „Springen auf“ Stunden und Minuten eintragen und „Springen“ wählen. Die
-   Übungszeit springt auf diesen Stand; zurück geht es nicht.
+4. „Zur nächsten Einlage · T+…“ springt auf die Zeit der nächsten offenen Einlage. Für eine andere
+   Zeit „Springen …“ wählen, unter „Springen auf“ Stunden und Minuten eintragen und „Springen“
+   wählen. Zurück geht es nicht.
 5. „Beenden…“ wählen und die Rückfrage „Übung beenden?“ mit „Beenden“ beantworten.
 
 Danach lässt sich eine neue Übung vorbereiten. Was die Übungszeit ist, steht in
 [Oberfläche im Einsatz](einsatz-oberflaeche.md) unter „Übung oder Realeinsatz“.
+
+### Einlagen einspielen
+
+Unter „Einlagen“ stehen die Einlagen des Drehbuchs in drei Gruppen: „Fällig“ (ihre Zeit ist
+erreicht), „Kommend“ und „Gelaufen“. Jede Einlage hat eine Ausgabe:
+
+- **Sprechzettel:** Die Regie liest den Wortlaut über den Weg der Einlage vor (Funk, Telefon,
+  Melder) und wählt danach „Vorgelesen“. Vorgabe für alle Wege außer „digital“.
+- **Digital:** Zur Zeit der Einlage legt die App eine Meldung an, Absender ist die zugeordnete
+  Stelle (sonst die Rolle oder der Name), Empfänger der Empfänger der Einlage oder
+  „Einsatzleitung“, Erfasser „Übungsregie · gespielt“. „Jetzt einspielen“ legt sie sofort an.
+
+So geht es:
+
+1. Unter „Ausgabe“ an der Einlage „Sprechzettel“ oder „Digital“ wählen, solange sie offen ist.
+2. Eine fällige Einlage mit Sprechzettel vorlesen und „Vorgelesen“ wählen.
+3. „Überspringen“ lässt eine Einlage aus; unter „Gelaufen“ holt „Wieder aufnehmen“ sie zurück.
+   Eine eingespielte Einlage bleibt eingespielt.
+4. „Selbstlauf“ einschalten, wenn niemand die Regie führt: dann geht jede Einlage zur Zeit
+   digital ein.
+
+Bei einer digital eingespielten Einlage steht unter „Gelaufen“ ein Link auf ihre Meldung. Hält die
+Übungsuhr an, geht nichts ein; nach „Fortsetzen“ oder einem Sprung kommen alle fälligen digitalen
+Einlagen in der Reihenfolge des Drehbuchs.
+
+### Den Regieplan drucken
+
+1. Auf der Seite „Regie“ im Seitenkopf „Regieplan – Druckansicht“ wählen (am Handy unter
+   „Weitere“).
+2. „Drucken / als PDF“ wählen. Der Regieplan listet alle Einlagen mit Kästchen zum Abhaken,
+   Übungszeit, Weg, Absender und Empfänger, Wortlaut, erwarteter Reaktion, Regie-Notiz und
+   Ausgabe; der Kopf trägt „ÜBUNG“.
+
+### Eine Stelle spielen lassen oder besetzen
+
+Jede Rolle eines Drehbuchs spielt von Haus aus die App: Sie handelt dort wie ein gekoppeltes
+Gerät dieser Stelle, mit genau dessen Rechten. Was eine gespielte Stelle erfasst (Meldungen,
+ETB-Einträge, Personen), trägt die Marke „GESPIELT“ mit der Rolle, etwa „GESPIELT · UHS 1“.
+
+1. Auf der Seite „Regie“ steht unter „Stellen“ bei jeder Rolle die Wahl „gespielt“ oder
+   „besetzt“, solange die Übung nicht beendet ist.
+2. „besetzt“ wählen, wenn Menschen an der Stelle arbeiten. Die App handelt dort nicht mehr; das
+   ETB hält „Übung: UHS 1 wird ab jetzt besetzt.“ fest.
+3. „gespielt“ wählen, um die Stelle wieder an die App zu geben. Sie macht bei der aktuellen
+   Übungszeit weiter, ohne die besetzte Zeit nachzuholen.
+
+Koppelt jemand an einer gespielten UHS ein UHS-Tablet oder einen UHS-Laptop (an einer gespielten
+Einheit ein Gerät der Einheit), übernimmt das Gerät die Stelle: Die App schaltet sie auf
+„besetzt“, das ETB hält etwa „Übung: UHS 1 wird ab jetzt besetzt (Gerät „Tablet 1“ gekoppelt).“
+fest. Wer danach wieder „gespielt“ wählt, gibt die Stelle zurück; das schon gekoppelte Gerät
+übernimmt dann nicht noch einmal, erst eine neue Kopplung.
+
+Eine gespielte Einheit quittiert die Aufträge an sie, bearbeitet sie nacheinander und meldet sie
+als vollzogen. Hat sie kein Fahrzeug, setzt sie dabei ihren Status (3, 4, wieder 1). Sie gibt in
+festem Abstand eine Rückmeldung und auf einen Auftrag mit „Lage“ oder „Sachstand“ eine
+Lagemeldung. Quittung, Vollzug und Status tragen die Marke ebenso.
+
+### Eine gespielte Stelle fragen
+
+Eine gespielte Stelle beantwortet Rückfragen der Übenden aus dem, was sie gerade weiß. Die
+Antwort ändert nie, was die Stelle tut.
+
+1. Eine Meldung erfassen, unter „Empfänger / Adressat“ die Rolle oder den Namen der Stelle
+   (etwa „UHS 1“, „UHS Festplatz“ oder „Leitstelle“), unter „Meldungsart“ „Anfrage“ wählen oder
+   die Frage mit „?“ schließen, etwa „Wie viele Behandlungsplätze sind frei?“.
+2. Nach 30 bis 90 Sekunden Übungszeit antwortet die Stelle mit einer eigenen Meldung an den
+   Absender, auf demselben Meldeweg und mit der Marke „GESPIELT“, etwa „UHS Festplatz: Zu Ihrer
+   Anfrage Nr. 12: 2 von 8 Behandlungsplätzen frei, 6 belegt.“
+
+Nennt die Frage ein Thema (Patienten, Plätze, Transport, Material, Status, Auftrag, Stärke,
+Nachforderungen), antwortet die Stelle nur dazu, sonst mit ihrer ganzen Lage. Eine besetzte Stelle
+antwortet nicht. Was die Stelle gerade weiß, steht auf der Seite „Regie“ unter „Stellen“ bei der
+Rolle unter „Faktenblatt“; so kann die Regie auch am echten Funk antworten.
+
+### Den Wortlaut vom Sprachmodell formulieren lassen
+
+Hat die Organisation eine Anbindung „Sprachmodell“ (Kapitel [Anbindungen](anbindungen.md)),
+formuliert das Modell Meldungen und Antworten der gespielten Stellen, damit sie nicht immer
+gleich klingen. Was eine Stelle tut und welche Zahlen sie meldet, bestimmt weiter die App.
+
+1. Auf der Seite „Regie“ steht über den Stellen der Schalter „Sprachmodell formuliert“. Er ist
+   eingeschaltet, solange niemand ihn ausschaltet.
+2. Ausschalten, wenn die Stellen nur ihre festen Textbausteine nutzen sollen.
+
+Bei jeder Rolle steht unter „Wortlaut“, wie oft das Sprachmodell formuliert hat und wie oft der
+Textbaustein galt, etwa „12 × Sprachmodell · 3 × Textbaustein“.
+
+### Die Übung auswerten
+
+Mit dem Recht „Übung leiten“ zeigt die Seite „Auswertung“, wie die Übenden auf jede Einlage
+reagiert haben, schon während der Übung (Stand jetzt), nach dem Ende und nach dem Abschluss des
+Einsatzes. Sie nennt nur Nummern, Stellen und Zeiten, nie wer etwas getan hat.
+
+1. Auf der Seite „Regie“ im Seitenkopf „Auswertung“ wählen (am Handy unter „Weitere“), nach dem
+   Ende einer Übung auch im Paneel „Übung“. Hatte der Einsatz mehrere Übungen, wählt „Übung“
+   oben die gewünschte.
+2. „Zusammenfassung“ zählt Einlagen, Ereignisse gespielter Stellen, erfüllte und offen gebliebene
+   Erwartungen und nennt den Median und die längsten Zeiten bis „gesichtet“ und „erledigt“.
+3. „Einlagen“ zeigt je Einlage Eingang, „Erfasst“, „Gesichtet“, „Bearb.“ und „Erledigt“ in
+   Übungszeit, darunter die erwarteten Reaktionen mit Nachweis, etwa „ETB erfüllt · ETB 34“.
+   Offenes steht in Blau.
+4. Bei einem Sprechzettel schlägt die App unter „Erfasst“ die erste passende Meldung oder den
+   ersten ETB-Eintrag der Übenden vor. Stimmt der Vorschlag nicht, dort eine andere Meldung oder
+   „nicht erfasst“ wählen.
+5. Eine erwartete Reaktion wählen, um sie von Hand auf „Erfüllt“ oder „Offen“ zu setzen, mit
+   Notiz; „Regel“ gibt sie an die App zurück. Die Marke zeigt dann „von der Regie“.
+6. „Druckansicht“ im Seitenkopf druckt Zusammenfassung, Einlagen und Ereignisse für die
+   Nachbesprechung; der Kopf trägt „ÜBUNG“.
+
+Nach dem Abschluss des Einsatzes und am Spiegel ist die Auswertung nur lesbar.
 
 ### Zum Zugriff wechseln
 
@@ -171,9 +282,10 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   „Zugriff verwalten“.
 - Was die Rollen im Einzelnen bedeuten, steht in [Rechte im Einsatz](rechte-im-einsatz.md),
   eigene Rollen in [Einsatzrollen](einsatzrollen.md).
-- **Übung** steuert nur, wer das Recht „Übung leiten“ hat; alle anderen sehen im Paneel Zustand
-  und Übungszeit mit dem Hinweis „ohne Recht „Übung leiten““. Hat die Organisation den
-  Trainingsmodus ausgeschaltet (siehe [Verwaltung](verwaltung.md)), steht dort
+- **Übung** steuert nur, wer das Recht „Übung leiten“ hat; nur wer es hat, sieht „Regie öffnen“ und die
+  Einlagen mit Wortlaut und Regie-Notiz. Alle anderen sehen im Paneel „Übung“ Zustand und
+  Übungszeit, auf der Seite „Regie“ dazu den Hinweis „ohne Recht „Übung leiten““. Hat die
+  Organisation den Trainingsmodus ausgeschaltet (siehe [Verwaltung](verwaltung.md)), steht dort
   „Trainingsmodus der Organisation aus“, und nur „Beenden…“ bleibt.
 - **Führung:** Gehört der Einsatz einer gekoppelten Organisation und ist die Führung je Einsatz
   eingeschaltet, steht vor „Einsatzabschluss“ das Paneel „Führung“. Führt eine andere
@@ -245,6 +357,47 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
   Führungsstelle genau ein Fahrzeug, steht dessen Funkrufname grau im leeren Feld; gespeichert
   wird er erst, wenn ihn jemand wählt.
 
+### Was eine gespielte UHS tut
+
+Eine gespielte UHS arbeitet, als wäre sie besetzt, und nutzt dafür nur, was auch ein UHS-Laptop
+kann:
+
+- **Aufbau:** Hat die UHS noch keine Plätze, legt sie Behandlungsplätze an und meldet nach dem
+  Aufbau „Aufbau abgeschlossen, einsatzbereit“. Steht die UHS noch auf „geplant“, bittet sie die
+  Einsatzleitung, die UHS in Betrieb zu nehmen, und erinnert alle 15 Minuten daran.
+- **Patienten:** Im Betrieb kommen Patienten nach der Rate und dem Sichtungsmix des Drehbuchs
+  (Vorgabe acht je Stunde, meist SK III). Sie erfasst sie im Eingang, sichtet sie, legt sie
+  nach Dringlichkeit auf freie Plätze und entnimmt dabei Material. Aufbereitete Plätze gibt sie
+  nach einigen Minuten wieder frei. Patienten, die die Einsatzleitung ihr zuweist oder die
+  Menschen an ihr erfassen, übernimmt sie genauso.
+- **Transport:** Nach der Behandlung entlässt sie den Patienten oder meldet Transportbedarf mit
+  Sichtung, Priorität und Art. Ein Rettungsmittel fordert sie nicht selbst an: Das tut die
+  Einsatzleitung mit „Rettungsmittel anfordern“ am Patienten. Erst wenn es dort „eingetroffen“
+  ist, übergibt sie den Patienten und erfasst den Verbleib.
+- **Wenn es stockt:** Bleibt der Transport aus, erinnert sie nach 15, 30 und 45 Minuten,
+  dringlicher von Mal zu Mal. Sind alle Plätze belegt, meldet sie, wie viele warten; ein
+  wartender Patient SK II verschlechtert sich nach 30 Minuten auf SK I. Geht ein
+  Verbrauchsmaterial zur Neige, meldet sie Nachschub wie „Nachschub melden“ am Gerät.
+- **Lage:** Alle 30 Minuten schickt sie eine Lagemeldung mit belegten Plätzen, Wartenden,
+  offenen Transporten und Versorgten. Ihren Stand zeigt die Seite „Regie“ unter „Stellen“, etwa
+  „4/6 Plätze · 2 wartend · 1 Transport offen“.
+
+Ihre Meldungen gehen an die „Einsatzleitung“, Absender ist die UHS. Ihre Patienten tragen die
+Marke „GESPIELT“ auch im Grundriss und im Wartebereich der UHS. Rate, Mix, Plätze und Dauer
+stehen im Drehbuch bei der Rolle; ohne Angabe gelten die Vorgaben. Mehr als 30 Patienten
+zugleich nimmt sie nicht auf und meldet „UHS voll, keine weitere Aufnahme möglich.“
+
+### Wann der Textbaustein gilt
+
+- Das Sprachmodell bekommt nur eine Vorlage: Namen, Kennungen und Arten stehen darin als
+  Platzhalter wie {A}. Es sieht weder Personen noch den Einsatz.
+- Seine Antwort gilt nur, wenn sie alle Platzhalter und dieselben Zahlen und Sichtungskategorien
+  in derselben Reihenfolge enthält, eine Zeile bleibt und nicht länger als 300 Zeichen ist. Sonst
+  geht der Textbaustein hinaus.
+- Die Übung wartet nie: Antwortet das Modell nicht binnen 4 Sekunden, gilt der Textbaustein, und
+  in diesem Takt fragt die App nicht mehr. Nach einem Fehler oder ohne Netz fragt sie zwei Minuten
+  lang gar nicht. Ohne Sprachmodell oder Netz läuft die Übung vollständig mit den Textbausteinen.
+
 ### Programmpunkte
 
 - Ein Programmpunkt ist eine Uhrzeit der Veranstaltung, keine Frist und keine Erinnerung: Er
@@ -302,6 +455,19 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
 Gespeichert wird nur der Text der meldenden Stelle, kein Verweis auf den Katalog. Wird eine
 externe Stelle später umbenannt oder deaktiviert, behält der Einsatz den Text von damals. Die
 meldende Stelle darf höchstens 200 Zeichen lang sein.
+
+### Die gespielte Leitstelle
+
+Spielt die App eine Rolle der Stellenart Leitstelle, bearbeitet sie die Nachforderungen des
+Übungseinsatzes wie eine Leitstelle: nach einer Bearbeitungszeit „Zugesagt“ mit Rufnamen wie
+„Muster RTW 1“ und voraussichtlichem Eintreffen, oder „Abgelehnt“ mit Grund. Nach der Ausrückzeit
+geht die Nachforderung auf „Unterwegs“, nach der Fahrzeit auf „Eingetroffen“. Sie ändert nur den
+Stand der Nachforderung; Einheiten daraus übernimmt die Einsatzleitung selbst. Unter „Stellen“
+steht bei ihr, wie viele Nachforderungen angefordert, zugesagt und unterwegs sind.
+
+Zeiten, Ablehnquote, Kontingent je Art (etwa höchstens zwei RTW) und die Adressaten, für die sie
+antwortet, stehen im Drehbuch bei der Rolle. Was die Übenden selbst ändern (zurückziehen, von
+Hand zusagen), übernimmt sie beim nächsten Blick auf die Liste.
 
 ### Ohne Netz
 

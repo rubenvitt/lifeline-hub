@@ -60,6 +60,11 @@ pub const KEINE_ZEITPUNKTE: &[(&str, &str, &str)] = &[
         "von_art",
         "Art des Elements am Anfang einer Verbindung",
     ),
+    (
+        "uebung",
+        "uhr_verlauf",
+        "JSON-Liste der Uhrwechsel (LLH-2724)",
+    ),
 ];
 
 /// Zahlen der Gegenstelle, die in eine Zeitrechnung gehen, mit dem Prüfer der API

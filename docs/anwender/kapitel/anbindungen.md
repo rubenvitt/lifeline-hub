@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [crates/lifeline-einsatz/src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, crates/lifeline-fachmodule/src/public_api/machine.rs, crates/lifeline-fachmodule/src/public_api/routen.rs, crates/lifeline-fachmodule/src/public_api/rechner.rs, crates/lifeline-fachmodule/src/public_api/zugang.rs, crates/lifeline-fachmodule/src/public_api/kommando.rs, crates/lifeline-fachmodule/src/public_api/freigabe.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, crates/lifeline-fachmodule/src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, crates/lifeline-fachmodule/src/alarmuebernahme/mod.rs, crates/lifeline-fachmodule/src/alarmuebernahme/profil.rs, crates/lifeline-fachmodule/src/alarmuebernahme/normalform.rs, crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, crates/lifeline-fachmodule/src/public_api/einwurf/mod.rs, crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs, crates/lifeline-fachmodule/src/public_api/einwurf/ablage.rs, crates/lifeline-fachmodule/src/public_api/drossel.rs, crates/lifeline-kern/src/extract.rs, crates/lifeline-fachmodule/src/public_api/einsaetze.rs, crates/lifeline-fachmodule/src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, crates/lifeline-fachmodule/src/public_api/webhook/mod.rs, crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs, crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs, crates/lifeline-fachmodule/src/public_api/webhook/zustand.rs, crates/lifeline-fachmodule/src/public_api/webhook/repo.rs, crates/lifeline-fuehrung/src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, crates/lifeline-fachmodule/src/adapter/lauf.rs, crates/lifeline-fachmodule/src/adapter/zustand.rs, crates/lifeline-fachmodule/src/adapter/geheimnis.rs, crates/lifeline-fachmodule/src/adapter/repo.rs, crates/lifeline-fachmodule/src/adapter/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/vertrag.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/repo.rs, crates/lifeline-fachmodule/src/adapter/arten/stammdaten_abruf.rs, crates/lifeline-fachmodule/src/adapter/arten/hiorg_efs.rs, crates/lifeline-fachmodule/src/drohne/hls.rs, crates/lifeline-fachmodule/src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, crates/lifeline-einsatz/src/ortung/kopplung.rs, crates/lifeline-fuehrung/src/ortung/uebernahme.rs, src/routes/ortung.rs, crates/lifeline-fachmodule/src/adapter/smtp_art.rs, crates/lifeline-fachmodule/src/adapter/smtp.rs, crates/lifeline-fachmodule/src/adapter/matrix_art.rs, crates/lifeline-fachmodule/src/adapter/matrix.rs, crates/lifeline-fachmodule/src/drohne/art.rs, crates/lifeline-fachmodule/src/adapter/sipgate_fax_art.rs, crates/lifeline-fachmodule/src/adapter/sipgate.rs, src/routes/threema_callback.rs, crates/lifeline-fachmodule/src/adapter/threema/callback.rs, crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs, crates/lifeline-fachmodule/src/adapter/sprachmodell_art.rs, crates/lifeline-fachmodule/src/adapter/arten/divera.rs, crates/lifeline-fachmodule/src/alarmuebernahme/divera.rs, crates/lifeline-fachmodule/src/alarmuebernahme/adapter.rs]
+quellen: [crates/lifeline-einsatz/src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, crates/lifeline-fachmodule/src/public_api/machine.rs, crates/lifeline-fachmodule/src/public_api/routen.rs, crates/lifeline-fachmodule/src/public_api/rechner.rs, crates/lifeline-fachmodule/src/public_api/zugang.rs, crates/lifeline-fachmodule/src/public_api/kommando.rs, crates/lifeline-fachmodule/src/public_api/freigabe.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, crates/lifeline-fachmodule/src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, crates/lifeline-fachmodule/src/alarmuebernahme/mod.rs, crates/lifeline-fachmodule/src/alarmuebernahme/profil.rs, crates/lifeline-fachmodule/src/alarmuebernahme/normalform.rs, crates/lifeline-fachmodule/src/alarmuebernahme/repo.rs, crates/lifeline-fachmodule/src/alarmuebernahme/veranstaltung.rs, crates/lifeline-fachmodule/src/public_api/einwurf/mod.rs, crates/lifeline-fachmodule/src/public_api/einwurf/routen.rs, crates/lifeline-fachmodule/src/public_api/einwurf/ablage.rs, crates/lifeline-fachmodule/src/public_api/drossel.rs, crates/lifeline-kern/src/extract.rs, crates/lifeline-fachmodule/src/public_api/einsaetze.rs, crates/lifeline-fachmodule/src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, crates/lifeline-fachmodule/src/public_api/webhook/mod.rs, crates/lifeline-fachmodule/src/public_api/webhook/lauf.rs, crates/lifeline-fachmodule/src/public_api/webhook/ziel.rs, crates/lifeline-fachmodule/src/public_api/webhook/zustand.rs, crates/lifeline-fachmodule/src/public_api/webhook/repo.rs, crates/lifeline-fuehrung/src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AdapterWebhook.tsx, crates/lifeline-fachmodule/src/adapter/ausloeser.rs, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, crates/lifeline-fachmodule/src/adapter/lauf.rs, crates/lifeline-fachmodule/src/adapter/zustand.rs, crates/lifeline-fachmodule/src/adapter/geheimnis.rs, crates/lifeline-fachmodule/src/adapter/repo.rs, crates/lifeline-fachmodule/src/adapter/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/art.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/vertrag.rs, crates/lifeline-fachmodule/src/veranstaltung_extern/repo.rs, crates/lifeline-fachmodule/src/adapter/arten/stammdaten_abruf.rs, crates/lifeline-fachmodule/src/adapter/arten/hiorg_efs.rs, crates/lifeline-fachmodule/src/drohne/hls.rs, crates/lifeline-fachmodule/src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, crates/lifeline-einsatz/src/ortung/kopplung.rs, crates/lifeline-fuehrung/src/ortung/uebernahme.rs, src/routes/ortung.rs, crates/lifeline-fachmodule/src/adapter/smtp_art.rs, crates/lifeline-fachmodule/src/adapter/smtp.rs, crates/lifeline-fachmodule/src/adapter/matrix_art.rs, crates/lifeline-fachmodule/src/adapter/matrix.rs, crates/lifeline-fachmodule/src/drohne/art.rs, crates/lifeline-fachmodule/src/adapter/sipgate_fax_art.rs, crates/lifeline-fachmodule/src/adapter/sipgate.rs, src/routes/threema_callback.rs, crates/lifeline-fachmodule/src/adapter/threema/callback.rs, crates/lifeline-fuehrung/src/ortung/fern.rs, crates/lifeline-fuehrung/src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, crates/lifeline-fachmodule/src/erinnerung/scheduler.rs, crates/lifeline-fachmodule/src/adapter/sprachmodell_art.rs, crates/lifeline-fachmodule/src/adapter/arten/divera.rs, crates/lifeline-fachmodule/src/adapter/arten/divera_fms.rs, crates/lifeline-fachmodule/src/fahrzeug/divera.rs, frontend/src/pages/einstellungen/AdapterDiveraFahrzeuge.tsx, crates/lifeline-fachmodule/src/alarmuebernahme/divera.rs, crates/lifeline-fachmodule/src/alarmuebernahme/adapter.rs]
 ---
 
 ## Überblick
@@ -12,7 +12,7 @@ der Leitstelle, ein Einsatzbuch oder eine Brücke für Positionen. Das Fremdsyst
 einem eigenen Schlüssel an und darf nur, was der Zugang an **Rechten** trägt.
 
 Manche Absender können sich nicht mit einem eigenen Schlüssel anmelden, sondern nur eine Adresse
-aufrufen: BOSWatch, FE2 mit „URL öffnen“, der Webhook von Divera oder OsmAnd. Für sie gibt es
+aufrufen: BOSWatch, FE2 mit „URL öffnen“ oder OsmAnd. Für sie gibt es
 den **Einwurf-Zugang**. Seine Adresse enthält einen geheimen Schlüssel. Über sie lässt sich nur
 einliefern, nichts lesen.
 
@@ -280,7 +280,12 @@ Auftragsverarbeitung hat.
 4. „Verbindung prüfen“ wählen. Die Prüfung fragt nur die Liste der Modelle ab; es geht kein
    Inhalt hinaus.
 
-Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“.
+Dieselbe Anbindung formuliert in Übungen die Meldungen der gespielten Stellen (Kapitel
+[Einsatzdaten](einsatzdaten.md)); dorthin gehen
+nur Vorlagen mit Platzhaltern, keine Namen.
+
+Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“, und die gespielten
+Stellen nutzen ihre Textbausteine.
 
 ### Matrix-Konto für den Versand einrichten
 
@@ -450,6 +455,57 @@ berichtigt sie, „Freigabe entfernen …“ nimmt sie mit Rückfrage zurück.
 Ist der Accesskey ungültig, zeigt der Adapter „Zugang abgelehnt“ und hält nach mehreren
 Versuchen mit „braucht Eingriff“ an (Abschnitt „Zustand eines Adapters“). Mit der kostenlosen Fassung von
 Divera 24/7 speichert Divera nur das Stichwort; dann kommt auch hier nur das Stichwort an.
+
+### Divera-Webhook einrichten
+
+Ohne Webhook holt der Adapter neue Alarme im eingestellten Intervall, also bis zu einer Minute
+später. Mit dem Webhook meldet Divera 24/7 jeden neuen oder geänderten Alarm sofort, und der
+Adapter ruft binnen Sekunden ab. Für den System-Admin:
+
+1. In der Ansicht des Divera-Adapters im Paneel „Webhook“ „Adresse erzeugen“ wählen.
+2. Die Adresse im Dialog kopieren und „Fertig“ wählen. Sie ist nur jetzt sichtbar.
+
+   ![Paneel „Webhook“ eines Divera-Adapters mit angelegter Adresse und letztem Aufruf](../bilder/anbindungen/adapter-webhook.png)
+
+3. Bei Divera 24/7 unter „Verwaltung“, „Schnittstellen“, „Datenübergabe“, „Webhooks“ einen
+   Webhook für die Ereignisse „Erstellung“ und „Aktualisierung“ anlegen und die Adresse
+   eintragen.
+4. Beim nächsten Alarm steht im Paneel „Webhook“ unter „Zuletzt aufgerufen“ die Uhrzeit, und
+   „Zuletzt erfolgreich“ im Paneel „Zustand“ folgt wenige Sekunden später.
+
+Der Webhook ändert nichts daran, was übernommen wird: Lifeline Hub liest seinen Inhalt nicht,
+sondern ruft wie sonst bei Divera ab, und ohne Freigabe wird nur abgelegt. Bleibt der Webhook
+aus, ruft der Adapter weiter im Intervall ab. „Neue Adresse …“ ersetzt die Adresse, die alte
+gilt dann sofort nicht mehr; „Adresse entfernen …“ nimmt sie mit Rückfrage zurück. Beides steht
+im Zugangsprotokoll.
+
+### Fahrzeugstatus aus Divera 24/7 übernehmen
+
+Lifeline Hub kann den FMS-Status der Fahrzeuge aus Divera 24/7 übernehmen. Wechselt ein Fahrzeug
+in Divera den Status, setzt der Hub ihn bei diesem Fahrzeug in jedem laufenden Einsatz, in dem es
+disponiert ist (Hintergrund: „Fahrzeugstatus aus Divera 24/7“). Für den System-Admin:
+
+1. Bei Divera 24/7 unter „Verwaltung“, „Schnittstellen“, „API“ den Accesskey der Einheit
+   (System-Accesskey) kopieren. Der persönliche Accesskey eines Benutzerkontos, wie ihn der
+   Alarm-Adapter nutzt, reicht dafür nicht.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „Divera 24/7 · Fahrzeugstatus“ wählen, einen
+   „Name“ eintragen, etwa „Divera Fahrzeugstatus“, und „Anlegen“ wählen. Das „Intervall“ schlägt
+   30 Sekunden vor, kürzer als 15 geht nicht.
+3. Im Paneel „Geheimnisse“ an der Zeile „System-Accesskey“ „Setzen“ wählen, den Accesskey
+   einfügen und „Speichern“ wählen.
+4. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Fahrzeuge in Divera als Einträge.
+5. Nach dem nächsten Abruf zeigt das Paneel „Fahrzeuge“ jedes Fahrzeug aus Divera mit
+   Funkrufname, Typ und letztem Status. An jeder Zeile unter „Stammfahrzeug“ das passende
+   Fahrzeug aus den Stammdaten wählen. Heißt ein Stammfahrzeug genauso wie das Fahrzeug in Divera
+   (Leerzeichen und Groß- und Kleinschreibung zählen nicht), ist es schon gewählt und trägt die
+   Marke „Vorschlag“.
+6. „Speichern“ wählen. Erst dann gilt die Zuordnung; „Verwerfen“ nimmt die Auswahl zurück.
+
+   ![Paneel „Fahrzeuge“ mit zugeordneten Fahrzeugen, einem Vorschlag, einem Status ohne Gegenstück im Katalog und einem Fahrzeug, das nicht mehr in Divera steht](../bilder/anbindungen/divera-fahrzeuge.png)
+
+Ein Stammfahrzeug lässt sich nur einem Fahrzeug aus Divera zuordnen. Eine Zuordnung lösen: an der
+Zeile die Auswahl leeren und „Speichern“ wählen. Ein Fahrzeug, das Divera nicht mehr liefert,
+bleibt mit der Marke „nicht mehr in Divera“ stehen; sein Status wird nicht mehr übernommen.
 
 ### Alarmdepeschen aus einem Postfach abholen
 
@@ -806,7 +862,8 @@ Das **Profil** sagt, in welcher Form der Absender schickt:
   einen Vorschlag an oder schreibt ihn fort, „CLOSE“ beendet ihn.
 
 Ein **Adapter der Art „Divera 24/7“** braucht kein Profil: Er ruft die Alarme im eingestellten
-Intervall selbst ab. Divera-Einsatznummer, Stichwort, Meldung, Ort samt Koordinate, Meldender,
+Intervall selbst ab, mit Webhook auch binnen Sekunden nach einem neuen oder geänderten Alarm
+(höchstens einmal je zehn Sekunden). Divera-Einsatznummer, Stichwort, Meldung, Ort samt Koordinate, Meldender,
 Einheiten sowie Objekt, Bemerkung und Zusatzfelder übernimmt er. Ein neuer Alarm wird ein
 Vorschlag, eine geänderte Fassung ein Nachtrag, ein geschlossener Alarm beendet den offenen
 Vorschlag. Alarme, die beim ersten Abruf schon älter als zwölf Stunden oder geschlossen sind,
@@ -937,6 +994,32 @@ die Organisation weiß. Die Stellen in eckigen Klammern sind auszufüllen.
 | Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. Bei einer Direktkopplung zweier ELW zusätzlich das führende ELW, an das das ELW mit dem Einwurf-Zugang die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
 | Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen, über eine Direktkopplung nur bei eingeschaltetem Schalter an beiden ELW und nur aus dem eigenen Einwurf; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
 | Risiken | Ortung von Kräften ohne Einwilligung oder Vereinbarung, wenn der Schalter ohne Grundlage eingeschaltet wird; Weitergabe der Adresse eines Zugangs. [Bewertung der Organisation] |
+
+### Fahrzeugstatus aus Divera 24/7
+
+Der Adapter „Divera 24/7 · Fahrzeugstatus“ liest bei jedem Abruf alle Fahrzeuge der Einheit mit
+ihrem FMS-Status. Für jedes zugeordnete Fahrzeug gilt:
+
+- **Wo:** in jedem laufenden Einsatz, in dem das Stammfahrzeug disponiert und nicht entlassen
+  ist. Ein Fahrzeug ohne Zuordnung, ein Ad-hoc-Fahrzeug und ein Einsatz am Hub, der einen ELW
+  spiegelt, bleiben unberührt.
+- **Welcher Status:** der erste aktive Eintrag des Fahrzeug-Statuskatalogs mit derselben
+  FMS-Ziffer. Gibt es keinen, ändert sich nichts, und die Zeile im Paneel „Fahrzeuge“ trägt die
+  Marke „Status ohne Gegenstück im Katalog“.
+- **Wann:** nur, wenn der Status in Divera jünger ist als „Status seit“ im Einsatz und sich vom
+  dortigen Status unterscheidet. Wer den Status von Hand setzt, behält ihn, bis Divera einen
+  neuen meldet. Auch ein frisch disponiertes Fahrzeug übernimmt erst den nächsten Wechsel aus
+  Divera.
+- **Wie:** wie ein Wechsel von Hand, mit Eintrag im ETB, auf der Zeitachse und als
+  „wieder verfügbar“, wo das gilt. Als Erfasser steht der Name des Adapters. Lifeline Hub
+  schreibt nichts zurück zu Divera.
+
+Gespeichert werden nur Kennung, Funkrufname und Typ aus Divera, der letzte Status mit Zeitpunkt
+und die Zuordnung. Besatzung, Notiz zum Status und Position liefert Divera mit; der Hub liest sie
+nicht und legt sie nicht ab. Der Fahrzeugstatus ist dieselbe Angabe, die sonst von Hand oder über
+die Helfer-App gesetzt wird; eine neue Art von Daten entsteht nicht. Der System-Accesskey liegt
+verschlüsselt wie jedes Geheimnis eines Adapters (Abschnitt „Geheimnisse eines Adapters“).
+Rückmeldungen zum Alarm und die Verfügbarkeit der Helfer aus Divera übernimmt der Hub nicht.
 
 ### Einwurf nur verschlüsselt
 

@@ -22,6 +22,9 @@ import {
   stand,
 } from './akteUmgebung';
 
+/** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
+const kennung = expect.any(String) as string;
+
 // Das Druckblatt steht hier nicht zur Prüfung; es nennte jede Einheit ein zweites Mal.
 vi.mock('./KraefteDruck', () => ({ KraefteDruck: () => null }));
 
@@ -121,7 +124,10 @@ checkSchreibweg('Ein Teil eines Postens', {
   taste: 'Material zuordnen',
   sendeTaste: 'San-Zug',
   tu: ordneZu('feld', /^Feldbett/, 'San-Zug', menge('5')),
-  sendet: ['POST material/44/split', { menge: 5, einheit_id: 1, expected: inEinheit(2) }],
+  sendet: [
+    'POST material/44/split',
+    { menge: 5, einheit_id: 1, expected: inEinheit(2), client_id: kennung },
+  ],
   gelungen: () => steht('Feldbett5, einsatzbereit'),
   imRahmen: 'Feldbett nicht zugeordnet',
 });
@@ -136,7 +142,13 @@ checkSchreibweg('Material anlegen', {
   }),
   sendet: [
     'POST material',
-    { adhoc: { bezeichnung: 'Spende' }, menge: 30, art: 'verbrauchsgut', einheit_id: 1 },
+    {
+      adhoc: { bezeichnung: 'Spende' },
+      menge: 30,
+      art: 'verbrauchsgut',
+      einheit_id: 1,
+      client_id: kennung,
+    },
   ],
   gelungen: () => steht('Spende30, einsatzbereit'),
   imRahmen: 'Spende nicht angelegt',

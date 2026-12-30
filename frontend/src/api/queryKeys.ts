@@ -855,9 +855,16 @@ export const einsatzKeys = {
   programmpunkte: (einsatzId: number) => [EINSATZ_KEYS.programmpunkte, einsatzId] as const,
   /** Drehbuch und Besetzung der offenen Übung (LLH-2716), live über `einsatz`. */
   uebungBesetzung: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'besetzung'] as const,
+  /** Einlagen und Selbstlauf der offenen Übung für die Regie (LLH-2717), live über `einsatz`. */
+  uebungEinlagen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'einlagen'] as const,
   /** Auswahlliste der Drehbücher beim Vorbereiten (LLH-2716). */
   uebungDrehbuecher: (einsatzId: number) =>
     [EINSATZ_KEYS.uebung, einsatzId, 'drehbuecher'] as const,
+  /** Übungen des Einsatzes, auch beendete (LLH-2724), live über `einsatz`. */
+  uebungen: (einsatzId: number) => [EINSATZ_KEYS.uebung, einsatzId, 'uebungen'] as const,
+  /** Auswertung einer Übung (LLH-2724), live über `einsatz`. */
+  uebungAuswertung: (einsatzId: number, uebungId: number) =>
+    [EINSATZ_KEYS.uebung, einsatzId, 'auswertung', uebungId] as const,
   einstellungen: (einsatzId: number) => [EINSATZ_KEYS.einstellungen, einsatzId] as const,
   /** Aufbewahrung je Datenkategorie (LFH-749) — Unter-Key der Einstellungen: dieselbe Seite,
    *  dieselbe Invalidierung, kein Live-Ereignis, kein Personenbezug. */
@@ -1368,6 +1375,8 @@ export const GLOBAL_KEYS = {
   adapterVersuche: 'adapter-versuche',
   // Abgerufene Veranstaltungen eines Adapters (LLH-2335).
   adapterVeranstaltungen: 'adapter-veranstaltungen',
+  // Fahrzeuge aus Divera und ihre Zuordnung (LLH-2670).
+  adapterDiveraFahrzeuge: 'adapter-divera-fahrzeuge',
   // Lagebild für Externe (LLH-1496): Abruf der Seite `/extern` mit dem Schlüssel aus dem Link.
   lagebildExtern: 'lagebild-extern',
   // Dokumenten-Eingang für Externe (LLH-2292): Prüfung des Codes auf der Seite `/eingang`.
@@ -1538,6 +1547,8 @@ export const globalKeys = {
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
   adapterVeranstaltungen: (adapterId: string) =>
     [GLOBAL_KEYS.adapterVeranstaltungen, adapterId] as const,
+  adapterDiveraFahrzeuge: (adapterId: string) =>
+    [GLOBAL_KEYS.adapterDiveraFahrzeuge, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
   /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
@@ -1811,6 +1822,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
  * - `adapterVeranstaltungen` (LLH-2335): abgerufene Veranstaltungen eines Adapters; der Lauf im
  *   Hintergrund schreibt sie, der nächste Abruf (30 s) zeigt sie, kein Ereignis je Abruf.
+ * - `adapterDiveraFahrzeuge` (LLH-2670): Fahrzeuge aus Divera mit Zuordnung; wie die
+ *   Veranstaltungen schreibt sie der Lauf, der nächste Abruf (30 s) zeigt sie.
  * - `lagebildExtern` (LLH-1496): Seite ohne Sitzung und ohne Live-Verbindung; sie fragt alle 30 s.
  * - `instanzkopplung` (LLH-1490): Verwaltung der Kopplungen; „zuletzt gesehen“ frischt ein Abruf
  *   alle 30 s auf, kein Org-Ereignis (die Meldungen einer anderen Instanz sind keine Fachdaten).
@@ -1862,6 +1875,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
   GLOBAL_KEYS.adapterVeranstaltungen,
+  GLOBAL_KEYS.adapterDiveraFahrzeuge,
   GLOBAL_KEYS.lagebildExtern,
   GLOBAL_KEYS.instanzkopplung,
   GLOBAL_KEYS.orgArchivSchluessel,
@@ -2162,6 +2176,8 @@ export const GERAET_OFFLINE = {
   // Unbeaufsichtigt und ohne Bildschirmsperre: kein Stand, auch kein Kopf.
   lagemonitor: [],
   helfer: [],
+  // Gespielte Leitstelle (LLH-2721): läuft im Server, kein Gerät, kein Stand.
+  leitstelle: [],
 } as const satisfies Record<Funktionsansicht, readonly EinsatzKey[]>;
 
 /** Detail-Keys einer Stelle (`[prefix, einsatzId, stelleId]`): nur die eigene. */

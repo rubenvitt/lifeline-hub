@@ -290,9 +290,9 @@ async fn vorbereiten_mit_drehbuch_legt_abschrift_rollen_und_einlagen_an() {
     assert_eq!(
         b["cast"],
         json!([
-            {"nr": 1, "role": "UHS 1", "kind": "uhs", "uhs_id": uhs},
-            {"nr": 2, "role": "Streife 1", "kind": "einheit", "unit_id": streife},
-            {"nr": 3, "role": "Leitstelle", "kind": "leitstelle"},
+            {"nr": 1, "role": "UHS 1", "kind": "uhs", "uhs_id": uhs, "played": true, "facts": []},
+            {"nr": 2, "role": "Streife 1", "kind": "einheit", "unit_id": streife, "played": true, "facts": []},
+            {"nr": 3, "role": "Leitstelle", "kind": "leitstelle", "played": true, "facts": []},
         ])
     );
     let einlagen: Vec<(i64, i64, String, Option<String>, Option<String>, String)> = sqlx::query_as(

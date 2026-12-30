@@ -542,6 +542,7 @@ export interface components {
             letzter_fehler?: components["schemas"]["AdapterLetzterFehler"] | null;
             naechster_abruf_at?: string | null;
             name: string;
+            webhook?: components["schemas"]["AdapterWebhookAnzeige"] | null;
             zustand: components["schemas"]["AdapterZustand"];
         };
         /** @description Eine Art, wie die Verwaltung sie zum Anlegen sieht. */
@@ -557,6 +558,8 @@ export interface components {
             intervall_vorschlag_s: number;
             /** @description Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193). */
             is_alarm: boolean;
+            /** @description Ein Webhook des Fremdsystems darf den Abruf anstoßen (LLH-2669). */
+            nimmt_ausloeser: boolean;
             plaetze: components["schemas"]["Platz"][];
             /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
             zweck: components["schemas"]["AdapterZweck"];
@@ -633,6 +636,19 @@ export interface components {
             /** Format: int64 */
             status?: number | null;
         };
+        /** @description Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel. */
+        AdapterWebhookAnzeige: {
+            angelegt_at: string;
+            angelegt_von_name?: string | null;
+            /** @description Letzter angenommener Aufruf. */
+            zuletzt_at?: string | null;
+        };
+        /** @description Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter. */
+        AdapterWebhookNeu: {
+            adapter: components["schemas"]["AdapterAnzeige"];
+            /** @description Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`. */
+            schluessel: string;
+        };
         /**
          * @description Zustand eines Adapters, wie die Verwaltung ihn zeigt; abgeleitet aus seiner Zeile.
          * @enum {string}
@@ -655,7 +671,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "adapter_freigabe_vermerkt" | "adapter_freigabe_entfernt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "adapter_freigabe_vermerkt" | "adapter_freigabe_entfernt" | "adapter_webhook_erzeugt" | "adapter_webhook_entfernt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -1364,6 +1380,11 @@ export interface components {
             ort_lat?: number | null;
             /** Format: double */
             ort_lon?: number | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet
+             *     hat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist.
+             */
+            played_by?: string | null;
             prioritaet: components["schemas"]["Prioritaet"];
             /**
              * Format: int64
@@ -1431,6 +1452,8 @@ export interface components {
             id: number;
             /** Format: int64 */
             person_id?: number | null;
+            /** @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die die Zeile quittiert hat. */
+            played_by?: string | null;
             quittiert_at?: string | null;
             /** @description Anzeigename der Helfer-Kopplung, deren Gerätekonto quittiert hat (ADR-0111). */
             quittiert_von_helfer?: string | null;
@@ -1566,6 +1589,177 @@ export interface components {
         AusgangFehler: "voruebergehend" | "abgelehnt" | "ungewiss" | "ueberholt" | "anbindung_fehlt" | "anbindung_angehalten" | "anbindung_fehler" | "zu_gross" | "spiegel" | "nicht_zugestellt" | "kein_zutritt" | "verschluesselung";
         /** @enum {string} */
         Ausmass: "gering" | "mittel" | "gross" | "katastrophal";
+        /** @description Eine Einlage in der Auswertung. */
+        AuswertungEinlage: {
+            /**
+             * Format: int64
+             * @description Geplante Übungszeit.
+             */
+            at_ms: number;
+            captured?: components["schemas"]["AuswertungErfasst"] | null;
+            channel: components["schemas"]["Einlageweg"];
+            done?: components["schemas"]["AuswertungSchritt"] | null;
+            expect_note?: string | null;
+            /** @description Absender: die zugeordnete Stelle, sonst die Rolle, sonst der freie Name. */
+            from: string;
+            in_progress?: components["schemas"]["AuswertungSchritt"] | null;
+            /** Format: int64 */
+            nr: number;
+            output?: components["schemas"]["EinlageAusgabe"] | null;
+            reactions: components["schemas"]["AuswertungReaktion"][];
+            received?: components["schemas"]["AuswertungSchritt"] | null;
+            report?: components["schemas"]["Nachweis"] | null;
+            seen?: components["schemas"]["AuswertungSchritt"] | null;
+            state: components["schemas"]["EinlageZustand"];
+            text: string;
+            to?: string | null;
+        };
+        /** @description Eine Meldung einer gespielten Stelle an die Übenden. */
+        AuswertungEreignis: {
+            done?: components["schemas"]["AuswertungSchritt"] | null;
+            in_progress?: components["schemas"]["AuswertungSchritt"] | null;
+            received: components["schemas"]["AuswertungSchritt"];
+            report: components["schemas"]["Nachweis"];
+            seen?: components["schemas"]["AuswertungSchritt"] | null;
+            /** @description Die Stelle (UHS oder Einheit des Einsatzes, sonst die Rolle). */
+            station: string;
+            /** @description Anfang des Wortlauts. */
+            text: string;
+        };
+        /** @description „Erfasst“ einer eingespielten Einlage. */
+        AuswertungErfasst: {
+            record?: components["schemas"]["Nachweis"] | null;
+            /**
+             * @description `digital`: die App legte die Meldung an; `regel`: Vorschlag des Servers; `regie`:
+             *     Entscheidung der Regie.
+             */
+            source: components["schemas"]["AuswertungHerkunft"];
+            step?: components["schemas"]["AuswertungSchritt"] | null;
+        };
+        /**
+         * @description Woher ein Stand kommt: aus der Regel oder von der Regie gesetzt.
+         * @enum {string}
+         */
+        AuswertungHerkunft: "regel" | "regie" | "digital";
+        /**
+         * @description Was die Regie als „erfasst“ zuordnen kann: Meldungen und ETB-Einträge der Übenden während der
+         *     Übung (ETB-Einträge, die zu einer Meldung gehören, über diese).
+         */
+        AuswertungKandidat: {
+            /** @description Absender, wie die Übenden ihn erfassten. */
+            from: string;
+            /**
+             * Format: int64
+             * @description Die Einlage, der sie zugeordnet oder vorgeschlagen ist.
+             */
+            inject_nr?: number | null;
+            record: components["schemas"]["Nachweis"];
+            step: components["schemas"]["AuswertungSchritt"];
+            /** @description Anfang des Wortlauts. */
+            text: string;
+        };
+        /** @description Median und längste Zeiten bis zu einem Schritt. */
+        AuswertungKennzahl: {
+            /**
+             * Format: int64
+             * @description Wie viele Vorgänge den Schritt erreichten.
+             */
+            count: number;
+            /** @description Die längsten, längste zuerst, höchstens fünf. */
+            longest: components["schemas"]["AuswertungLaengste"][];
+            /** Format: int64 */
+            median_ms?: number | null;
+        };
+        /** @description Eine der längsten Zeiten: Dauer und Vorgang (Einlage bzw. Stelle und Meldung). */
+        AuswertungLaengste: {
+            /** Format: int64 */
+            inject_nr?: number | null;
+            /** Format: int64 */
+            ms: number;
+            /** Format: int64 */
+            report_no?: number | null;
+            station?: string | null;
+        };
+        /** @description Eine erwartete Reaktion mit Stand, Herkunft und Nachweis. */
+        AuswertungReaktion: {
+            kind: components["schemas"]["Reaktion"];
+            /** @description Notiz der Regie zur Handsetzung. */
+            note?: string | null;
+            proof?: components["schemas"]["Nachweis"] | null;
+            source: components["schemas"]["AuswertungHerkunft"];
+            state: components["schemas"]["ReaktionStand"];
+        };
+        /** @description Ein Schritt eines Vorgangs: Serverzeit, Übungszeit und die Dauer seit dem Eingang. */
+        AuswertungSchritt: {
+            /**
+             * Format: int64
+             * @description Übungszeit seit dem Eingang (ohne Pausen); fehlt beim Eingang selbst.
+             */
+            after_ms?: number | null;
+            /** @description Serverzeitpunkt (UTC, RFC 3339). */
+            at: string;
+            /**
+             * Format: int64
+             * @description Übungszeit in diesem Moment; fehlt vor dem Start.
+             */
+            exercise_time_ms?: number | null;
+        };
+        /** @description Kopf der ausgewerteten Übung. */
+        AuswertungUebung: {
+            ended_at?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit jetzt bzw. beim Ende.
+             */
+            exercise_time_ms: number;
+            /** Format: int64 */
+            id: number;
+            started_at?: string | null;
+            state: components["schemas"]["UebungZustand"];
+            /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
+            title?: string | null;
+        };
+        /** @description Zusammenfassung der Übung. */
+        AuswertungZusammenfassung: {
+            /**
+             * Format: int64
+             * @description Digital eingespielt.
+             */
+            digital: number;
+            /**
+             * Format: int64
+             * @description Meldungen gespielter Stellen.
+             */
+            events: number;
+            /** Format: int64 */
+            injects: number;
+            /**
+             * Format: int64
+             * @description Noch nicht bzw. nie gelaufen.
+             */
+            not_run: number;
+            /**
+             * Format: int64
+             * @description Eingespielte Einlagen und Ereignisse, die nicht erledigt sind.
+             */
+            open_items: number;
+            /**
+             * Format: int64
+             * @description Erwartete Reaktionen eingespielter Einlagen (ohne „entfällt“).
+             */
+            reactions_expected: number;
+            /** Format: int64 */
+            reactions_met: number;
+            /**
+             * Format: int64
+             * @description Vorgelesen (Sprechzettel).
+             */
+            read_out: number;
+            /** Format: int64 */
+            skipped: number;
+            to_done: components["schemas"]["AuswertungKennzahl"];
+            to_seen: components["schemas"]["AuswertungKennzahl"];
+        };
         /** @description Öffentliche Darstellung eines Providers für die Login-UI (`GET /api/auth/providers`). */
         AuthProviderAnzeige: {
             aktiviert: boolean;
@@ -2815,6 +3009,52 @@ export interface components {
             /** Format: int64 */
             discarded: number;
         };
+        /** @description Ein Divera-Fahrzeug in der Verwaltung des Adapters. */
+        DiveraFahrzeugZeile: {
+            /**
+             * Format: int64
+             * @description Kennung in Divera.
+             */
+            divera_id: number;
+            /**
+             * Format: int64
+             * @description Letzter FMS-Status in Divera (0–9).
+             */
+            fms?: number | null;
+            /** @description Zeitpunkt dieses Status (UTC, Format der Datenbank). */
+            fms_at?: string | null;
+            /** @description Ob der Status ein Gegenstück im Fahrzeug-Statuskatalog der Org hat. */
+            has_catalog_status: boolean;
+            /** @description Ob das Fahrzeug in der letzten Antwort von Divera stand. */
+            in_divera: boolean;
+            /** @description Funkrufname in Divera. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Vorschlag ohne Zuordnung: das Stammfahrzeug mit gleichem Funkrufnamen (ohne Leerraum,
+             *     Groß/klein egal), wenn es genau eines gibt und es noch frei ist.
+             */
+            suggested_vehicle_id?: number | null;
+            /**
+             * Format: int64
+             * @description Zugeordnetes Stammfahrzeug.
+             */
+            vehicle_id?: number | null;
+            /** @description Fahrzeugtyp in Divera (Kurzform). */
+            vehicle_type?: string | null;
+        };
+        /** @description Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org. */
+        DiveraZuordnung: {
+            /** @description Die Fahrzeuge aus Divera, zuerst die der letzten Antwort. */
+            divera_vehicles: components["schemas"]["DiveraFahrzeugZeile"][];
+            /** @description Die Stammfahrzeuge der Org zur Auswahl. */
+            vehicles: components["schemas"]["StammfahrzeugWahl"][];
+        };
+        /** @description Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670). */
+        DiveraZuordnungAenderung: {
+            /** @description Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben. */
+            assignments: components["schemas"]["ZuordnungEintrag"][];
+        };
         /** @description Der Eingang eines Einsatzes für die Dokumente-Seite. */
         DocumentInbox: {
             items: components["schemas"]["DocumentInboxItem"][];
@@ -3064,6 +3304,11 @@ export interface components {
             /** @description Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus. */
             status: components["schemas"]["EinheitStatus"];
             /**
+             * @description Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Handstatus gesetzt
+             *     hat. Fehlt bei einem abgeleiteten Status und wenn ein Mensch ihn gesetzt hat.
+             */
+            status_played_by?: string | null;
+            /**
              * @description Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,
              *     wie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum
              *     gebucht, oder sie stammt aus dem Eintreffen am Raum. Dann braucht der Storno das
@@ -3165,7 +3410,11 @@ export interface components {
             funktion?: string | null;
             /** @description `true`, wenn diese Person als Führer der Einheit eingetragen ist. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag
+             *     bleibt, damit Anzahl, Funktion und Position stimmen.
+             */
+            name?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
         };
         /** @description Perioden einer Einheit — Zeile der Liste für das Meldebild. Nur Einheiten mit Ereignissen. */
@@ -3353,6 +3602,18 @@ export interface components {
             name?: string | null;
             role?: string | null;
         };
+        /**
+         * @description Ausgabeweg einer Einlage (LLH-2717): die App legt eine Meldung an, oder die Regie liest
+         *     vor.
+         * @enum {string}
+         */
+        EinlageAusgabe: "digital" | "sprechzettel";
+        /**
+         * @description Was mit einer Einlage geschah (LLH-2717). Übersprungen lässt sich zurücknehmen,
+         *     eingespielt nicht.
+         * @enum {string}
+         */
+        EinlageZustand: "offen" | "eingespielt" | "uebersprungen";
         /**
          * @description Weg einer Einlage (LLH-2716).
          * @enum {string}
@@ -4379,6 +4640,18 @@ export interface components {
          */
         Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet" | "zweitfaktor_aktiviert" | "zweitfaktor_einrichtung_abgewiesen" | "passkey_registriert" | "passkey_entfernt" | "bestaetigung_abgewiesen";
         /**
+         * @description Zuordnung „erfasst“ durch die Regie (`PUT …/injects/{nr}/captured`): genau eines der Felder
+         *     oder keines (zurück zum Vorschlag).
+         */
+        ErfasstZuordnung: {
+            /** Format: int64 */
+            etb_id?: number | null;
+            /** @description „Nicht erfasst“. */
+            none?: boolean;
+            /** Format: int64 */
+            report_id?: number | null;
+        };
+        /**
          * @description Erhebungsart einer Zahl (Plangröße oder Stand). Wire == `as_str()`.
          * @enum {string}
          */
@@ -4621,6 +4894,11 @@ export interface components {
              *     (LLH-1104 D1/D6). Fehlt ohne Kopplung.
              */
             nachforderung_id?: number | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, deren Konto den Eintrag
+             *     erfasst hat (auch der ETB-Eintrag ihrer Meldung). Fehlt bei allem anderen.
+             */
+            played_by?: string | null;
             received_at: string;
             typ: components["schemas"]["EtbTyp"];
             veranlassung?: string | null;
@@ -4767,10 +5045,25 @@ export interface components {
         ExerciseCast: {
             cast: components["schemas"]["RollenZuordnung"][];
         };
-        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts. */
+        /** @description Body von `POST …/exercise/jump`: die neue Übungszeit (nur vorwärts) oder ein Ziel, genau eins. */
         ExerciseJump: {
             /** Format: int64 */
-            exercise_time_ms: number;
+            exercise_time_ms?: number | null;
+            to?: components["schemas"]["SprungZiel"] | null;
+        };
+        /**
+         * @description Body von `PUT …/exercise/language-model` (LLH-2723): `true` = das Sprachmodell der Org
+         *     formuliert den Wortlaut der gespielten Stellen, `false` = Textbausteine.
+         */
+        ExerciseLanguageModel: {
+            enabled: boolean;
+        };
+        /**
+         * @description Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,
+         *     `false` = Menschen besetzen sie.
+         */
+        ExercisePlayed: {
+            played: boolean;
         };
         /**
          * @description Body von `POST …/exercise` (LLH-2716, optional): ein Drehbuch der Org und die Zuordnung seiner
@@ -4780,6 +5073,10 @@ export interface components {
             cast?: components["schemas"]["RollenZuordnung"][];
             /** Format: int64 */
             script_id: number;
+        };
+        /** @description Body von `PUT …/exercise/self-run`. */
+        ExerciseSelfRun: {
+            self_run: boolean;
         };
         /** @description Eine externe Stelle des Katalogs. */
         ExterneStelle: {
@@ -5364,10 +5661,10 @@ export interface components {
         FunktionsArt: "leitung" | "sachgebiet" | "fuehrungshilfspersonal" | "fachberater";
         /**
          * @description Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in
-         *     `migrations/0286_geraet_kopplung_einheit.sql`.
+         *     `migrations/0498_geraet_kopplung_leitstelle.sql`.
          * @enum {string}
          */
-        Funktionsansicht: "uhs-tablet" | "uhs-laptop" | "lagemonitor" | "betreuungsstelle" | "bereitstellungsraum" | "einsatzabschnitt" | "verpflegung" | "einheit" | "helfer";
+        Funktionsansicht: "uhs-tablet" | "uhs-laptop" | "lagemonitor" | "betreuungsstelle" | "bereitstellungsraum" | "einsatzabschnitt" | "verpflegung" | "einheit" | "helfer" | "leitstelle";
         /**
          * @description Aufgelöste Matrix-Zelle (gefahrengebiet-skopiert). Die Liste enthält jede bewertete Zelle,
          *     auch `warnstufe = 'keine'`; das Frontend rendert das 13×5-Raster aus den Katalogen und zeigt
@@ -6226,6 +6523,10 @@ export interface components {
              * @description Davon im Status `offen` (Rückruf steht aus).
              */
             offen: number;
+        };
+        /** @description Body von `PUT …/exercise/injects/{nr}/output`: der Ausgabeweg, `null` = Vorgabe. */
+        InjectOutput: {
+            output?: components["schemas"]["EinlageAusgabe"] | null;
         };
         /** @description Eine im lokalen Netz gefundene Instanz. */
         InstanzGefunden: {
@@ -7528,7 +7829,11 @@ export interface components {
             funktion?: string | null;
             /** @description Sie führte die Einheit. */
             ist_fuehrer: boolean;
-            name: string;
+            /**
+             * @description Name der Person; fehlt ohne Lesefreigabe Personal wie
+             *     [`EinheitMitgliedPerson::name`] (LLH-2694).
+             */
+            name?: string | null;
         };
         /**
          * @description Letzte Rückmeldung eines Absenders (Einheit oder direkt gebundener Abschnitt, LFH-610).
@@ -7918,6 +8223,11 @@ export interface components {
              *     (auch in älteren Lageständen).
              */
             patienten?: components["schemas"]["MeldungPatient"][] | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Meldung erfasst hat.
+             *     Fehlt bei allem, was Menschen erfasst haben.
+             */
+            played_by?: string | null;
             prioritaet: components["schemas"]["Prioritaet"];
             /** @description Richtung intern/extern (LFH-87). */
             richtung: components["schemas"]["Richtung"];
@@ -8277,6 +8587,22 @@ export interface components {
              */
             zugesagt: number;
         };
+        /** @description Ein Nachweis: Art, Kennung und laufende Nummer, sonst nichts. */
+        Nachweis: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["NachweisArt"];
+            /**
+             * Format: int64
+             * @description Laufende Nummer im Einsatz, wo es eine gibt (Meldung, ETB, Auftrag).
+             */
+            no?: number | null;
+        };
+        /**
+         * @description Art eines Nachweises; die Oberfläche zeigt ihn als „Meldung 12“, „ETB 34“ usw.
+         * @enum {string}
+         */
+        NachweisArt: "meldung" | "etb" | "auftrag" | "nachforderung" | "lage" | "gefahr" | "zone" | "zeichen";
         /** @description Ein neu eingetragener Empfänger mit seiner Probe. */
         NeuerArchivEmpfaenger: {
             empfaenger: components["schemas"]["ArchivEmpfaengerAnzeige"];
@@ -9050,6 +9376,11 @@ export interface components {
             notiz?: string | null;
             /** @description Nummer der Papier-Patientenanhängetasche (LLH-1326), zum Abgleich; nicht eindeutig. */
             pat_nummer?: string | null;
+            /**
+             * @description Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Person angelegt hat.
+             *     Fehlt bei allem, was Menschen angelegt haben.
+             */
+            played_by?: string | null;
             /** Format: int64 */
             registrier_nr: number;
             rettungsmittel?: components["schemas"]["RettungsmittelStand"] | null;
@@ -9984,6 +10315,16 @@ export interface components {
          * @enum {string}
          */
         Reaktion: "etb" | "meldung" | "auftrag" | "nachforderung" | "lagekarte";
+        /** @description Reaktion von Hand (`PUT …/injects/{nr}/reactions/{kind}`); `met` fehlt: zurück zur Regel. */
+        ReaktionSetzen: {
+            met?: boolean | null;
+            note?: string | null;
+        };
+        /**
+         * @description Stand einer erwarteten Reaktion.
+         * @enum {string}
+         */
+        ReaktionStand: "erfuellt" | "offen" | "entfaellt";
         /** @description Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse. */
         RecipientBody: {
             /** Format: int64 */
@@ -10769,6 +11110,11 @@ export interface components {
             sprechgruppe_id: number;
         };
         /**
+         * @description Sprungziel von `POST …/exercise/jump` statt einer Übungszeit (LLH-2717).
+         * @enum {string}
+         */
+        SprungZiel: "next_inject";
+        /**
          * @description Taktische Stärke (FwDV 3 / DV 100): Führer / Unterführer / Mannschaft.
          *     `gesamt` wird berechnet, nicht gespeichert. `u16`, damit auch ein Verband/Stab
          *     über 255 nicht anstößt. Wiederverwendbar für Personal/Einheiten (K&M‑2/3).
@@ -10879,6 +11225,13 @@ export interface components {
             wahl?: components["schemas"]["ZeilenWahl"] | null;
             /** Format: int32 */
             zeile: number;
+        };
+        /** @description Ein Stammfahrzeug zur Auswahl. */
+        StammfahrzeugWahl: {
+            fahrzeugtyp?: string | null;
+            funkrufname: string;
+            /** Format: int64 */
+            id: number;
         };
         /**
          * @description Eine Standmeldung im Verlauf eines Bezirks (LFH-676), zurückgenommene eingeschlossen.
@@ -11390,20 +11743,115 @@ export interface components {
             running_since?: string | null;
             state: components["schemas"]["UebungZustand"];
         };
+        /** @description Die Auswertung einer Übung (`GET …/exercises/{uid}/evaluation`). */
+        UebungAuswertung: {
+            candidates: components["schemas"]["AuswertungKandidat"][];
+            /** @description `false`: Die Übung lief vor dem Update; Übungszeiten sind Wanduhr-Näherungen. */
+            clock_exact: boolean;
+            /** @description Ob die Regie hier zuordnen und setzen kann (aktiver Übungseinsatz an dieser Instanz). */
+            editable: boolean;
+            /** @description Nach Eingang. */
+            events: components["schemas"]["AuswertungEreignis"][];
+            exercise: components["schemas"]["AuswertungUebung"];
+            /** @description Nach geplanter Übungszeit. Solange die Übung nicht beendet ist, ohne offene Einlagen. */
+            injects: components["schemas"]["AuswertungEinlage"][];
+            summary: components["schemas"]["AuswertungZusammenfassung"];
+        };
         /** @description Drehbuch und Besetzung der offenen Übung, für die, die sie leiten. */
         UebungBesetzung: {
             cast: components["schemas"]["UebungRolle"][];
             /** Format: int64 */
             inject_count: number;
+            /**
+             * @description Schalter der Regie (LLH-2723): das Sprachmodell der Org formuliert den Wortlaut der
+             *     gespielten Stellen, wenn sie eins hat.
+             */
+            language_model: boolean;
+            /**
+             * @description Ob die Org eine nutzbare Anbindung Sprachmodell hat; setzt die Route (`routes::uebung`),
+             *     sonst `false`.
+             */
+            language_model_available: boolean;
             /** @description Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch. */
             script_title?: string | null;
         };
+        /**
+         * @description Eine Einlage der offenen Übung, wie die Regie sie sieht: Wortlaut, Regie-Notiz und erwartete
+         *     Reaktion stehen nur hier, nie bei den Übenden.
+         */
+        UebungEinlage: {
+            /**
+             * Format: int64
+             * @description Übungszeit der Einlage in Millisekunden ab Start.
+             */
+            at_ms: number;
+            channel: components["schemas"]["Einlageweg"];
+            /** @description Serverzeitpunkt (UTC, RFC 3339) des Einspielens oder Überspringens. */
+            done_at?: string | null;
+            /**
+             * Format: int64
+             * @description Übungszeit in diesem Moment.
+             */
+            done_exercise_time_ms?: number | null;
+            expect: components["schemas"]["Reaktion"][];
+            expect_note?: string | null;
+            from: components["schemas"]["EinlageAbsender"];
+            note?: string | null;
+            /** Format: int64 */
+            nr: number;
+            /** @description Der Ausgabeweg, der gilt ([`wirksame_ausgabe`]). */
+            output: components["schemas"]["EinlageAusgabe"];
+            output_choice?: components["schemas"]["EinlageAusgabe"] | null;
+            /**
+             * Format: int64
+             * @description Die digital angelegte Meldung.
+             */
+            report_id?: number | null;
+            /**
+             * Format: int64
+             * @description Ihre laufende Nummer.
+             */
+            report_no?: number | null;
+            state: components["schemas"]["EinlageZustand"];
+            text: string;
+            to?: string | null;
+        };
+        /** @description Einlagen und Selbstlauf der offenen Übung (`GET …/exercise/injects`). */
+        UebungEinlagen: {
+            /** @description Nach Übungszeit, bei gleicher Zeit nach Nummer. */
+            injects: components["schemas"]["UebungEinlage"][];
+            /** @description Ohne Übungsleitung: alle Einlagen gehen digital zur Zeit ein. */
+            self_run: boolean;
+        };
+        /** @description Eine Übung des Einsatzes für die Auswahl (`GET …/exercises`). */
+        UebungEintrag: {
+            ended_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            injects: number;
+            started_at?: string | null;
+            state: components["schemas"]["UebungZustand"];
+            title?: string | null;
+        };
         /** @description Eine Rolle der Übung mit ihrer Stelle. */
         UebungRolle: {
+            /**
+             * @description Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil
+             *     („2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat.
+             */
+            facts: string[];
             kind: components["schemas"]["Rollenart"];
             /** Format: int64 */
             nr: number;
+            /** @description Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort. */
+            played: boolean;
             role: string;
+            /**
+             * @description Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die
+             *     Stelle nichts getan hat oder kein Modell sie spielt.
+             */
+            state?: string | null;
             /**
              * Format: int64
              * @description Zugeordnete UHS; fehlt bei UHS-Rollen, wenn die UHS inzwischen entfallen ist.
@@ -11411,6 +11859,7 @@ export interface components {
             uhs_id?: number | null;
             /** Format: int64 */
             unit_id?: number | null;
+            wording?: components["schemas"]["WortlautZaehler"] | null;
         };
         /**
          * @description Zustand einer Übung (LLH-2715). `beendet` ist endgültig; danach darf eine neue Übung
@@ -12851,6 +13300,16 @@ export interface components {
             /** @description Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck. */
             warnzelle_einsatzort?: string | null;
         };
+        /**
+         * @description Wie oft eine gespielte Stelle ihren Wortlaut vom Sprachmodell und wie oft vom Textbaustein
+         *     bekam (LLH-2723). Wire englisch.
+         */
+        WortlautZaehler: {
+            /** Format: int32 */
+            model: number;
+            /** Format: int32 */
+            template: number;
+        };
         Zaehlung: {
             fahrzeuge: components["schemas"]["ArtZaehlung"];
             personal: components["schemas"]["ArtZaehlung"];
@@ -13212,6 +13671,13 @@ export interface components {
          * @enum {string}
          */
         ZugriffFassung: "bereinigt" | "original";
+        /** @description Eine Zuordnung, wie die Verwaltung sie speichert. */
+        ZuordnungEintrag: {
+            /** Format: int64 */
+            divera_id: number;
+            /** Format: int64 */
+            vehicle_id?: number | null;
+        };
     };
     responses: never;
     parameters: never;

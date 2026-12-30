@@ -34,6 +34,27 @@ pub struct UebungRolle {
     pub uhs_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_id: Option<i64>,
+    /// Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort.
+    pub played: bool,
+    /// Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die
+    /// Stelle nichts getan hat oder kein Modell sie spielt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil
+    /// („2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat.
+    pub facts: Vec<String>,
+    /// Wie der Wortlaut der Stelle bisher entstand (LLH-2723): so oft vom Sprachmodell, so oft vom
+    /// Textbaustein. Fehlt, solange sie nichts gemeldet hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wording: Option<WortlautZaehler>,
+}
+
+/// Wie oft eine gespielte Stelle ihren Wortlaut vom Sprachmodell und wie oft vom Textbaustein
+/// bekam (LLH-2723). Wire englisch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+pub struct WortlautZaehler {
+    pub model: u32,
+    pub template: u32,
 }
 
 /// Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.
@@ -44,6 +65,12 @@ pub struct UebungBesetzung {
     pub script_title: Option<String>,
     pub inject_count: i64,
     pub cast: Vec<UebungRolle>,
+    /// Schalter der Regie (LLH-2723): das Sprachmodell der Org formuliert den Wortlaut der
+    /// gespielten Stellen, wenn sie eins hat.
+    pub language_model: bool,
+    /// Ob die Org eine nutzbare Anbindung Sprachmodell hat; setzt die Route (`routes::uebung`),
+    /// sonst `false`.
+    pub language_model_available: bool,
 }
 
 /// Geprüfte Stelle je Rolle in Reihenfolge der Besetzung: (uhs_id, einheit_id).
@@ -249,23 +276,61 @@ pub async fn zuordnung_aendern(
         .ok_or_else(|| AppError::Internal("Übung nach dem Zuordnen verschwunden".into()))
 }
 
+/// Schaltet „Sprachmodell formuliert“ der offenen Übung (LLH-2723), auch während sie läuft; keine
+/// offene Übung 422.
+pub async fn sprachmodell_setzen(
+    conn: &mut SqliteConnection,
+    uebungseinsatz: &super::Uebungseinsatz,
+    an: bool,
+) -> Result<UebungBesetzung, AppError> {
+    let einsatz_id = uebungseinsatz.einsatz_id();
+    let n = sqlx::query(
+        "UPDATE uebung SET sprachmodell = ?, geaendert_at = datetime('now') \
+         WHERE einsatz_id = ? AND zustand <> 'beendet'",
+    )
+    .bind(an)
+    .bind(einsatz_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if n == 0 {
+        return Err(fehler("Keine offene Übung".into()));
+    }
+    laden(conn, einsatz_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("Übung nach dem Umschalten verschwunden".into()))
+}
+
 /// Drehbuch und Besetzung der offenen Übung; `None` ohne offene Übung.
 pub async fn laden(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
 ) -> Result<Option<UebungBesetzung>, AppError> {
-    let zeile: Option<(i64, Option<String>)> = sqlx::query_as(
-        "SELECT id, json_extract(drehbuch, '$.title') FROM uebung \
+    let zeile: Option<(i64, Option<String>, bool)> = sqlx::query_as(
+        "SELECT id, json_extract(drehbuch, '$.title'), sprachmodell = 1 FROM uebung \
          WHERE einsatz_id = ? AND zustand <> 'beendet'",
     )
     .bind(einsatz_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((uebung_id, script_title)) = zeile else {
+    let Some((uebung_id, script_title, language_model)) = zeile else {
         return Ok(None);
     };
-    let rollen: Vec<(i64, String, String, Option<i64>, Option<i64>)> = sqlx::query_as(
-        "SELECT nr, rolle, art, uhs_id, einheit_id FROM uebung_rolle WHERE uebung_id = ? ORDER BY nr",
+    #[allow(clippy::type_complexity)]
+    let rollen: Vec<(
+        i64,
+        String,
+        String,
+        Option<i64>,
+        Option<i64>,
+        bool,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )> = sqlx::query_as(
+        "SELECT nr, rolle, art, uhs_id, einheit_id, gespielt = 1, json_extract(lauf, '$.lage'), \
+             json_extract(lauf, '$.fakten'), json_extract(lauf, '$.wortlaut') \
+             FROM uebung_rolle WHERE uebung_id = ? ORDER BY nr",
     )
     .bind(uebung_id)
     .fetch_all(&mut *conn)
@@ -277,20 +342,39 @@ pub async fn laden(
             .await?;
     let cast = rollen
         .into_iter()
-        .map(|(nr, role, art, uhs_id, unit_id)| {
-            Ok(UebungRolle {
-                nr,
-                role,
-                kind: Rollenart::parse(&art)
-                    .ok_or_else(|| AppError::Internal(format!("Ungültige Rollenart {art}")))?,
-                uhs_id,
-                unit_id,
-            })
-        })
+        .map(
+            |(nr, role, art, uhs_id, unit_id, played, state, fakten, wortlaut)| {
+                Ok(UebungRolle {
+                    nr,
+                    role,
+                    kind: Rollenart::parse(&art)
+                        .ok_or_else(|| AppError::Internal(format!("Ungültige Rollenart {art}")))?,
+                    uhs_id,
+                    unit_id,
+                    played,
+                    state,
+                    // Ein kaputter Lauf zeigt kein Faktenblatt, statt die Besetzung zu verweigern.
+                    facts: fakten
+                        .and_then(|f| serde_json::from_str(&f).ok())
+                        .unwrap_or_default(),
+                    wording: wortlaut
+                        .and_then(|w| {
+                            serde_json::from_str::<super::spieler::wortlaut::Zaehler>(&w).ok()
+                        })
+                        .filter(|z| !z.ist_leer())
+                        .map(|z| WortlautZaehler {
+                            model: z.modell,
+                            template: z.baustein,
+                        }),
+                })
+            },
+        )
         .collect::<Result<_, AppError>>()?;
     Ok(Some(UebungBesetzung {
         script_title,
         inject_count,
         cast,
+        language_model,
+        language_model_available: false,
     }))
 }

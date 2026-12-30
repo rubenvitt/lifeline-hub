@@ -24,6 +24,7 @@ export const ANSICHT_LABEL: Record<Funktionsansicht, string> = {
   verpflegung: 'Verpflegung',
   einheit: 'Einheit',
   helfer: 'Helfer',
+  leitstelle: 'Leitstelle (gespielt)',
 };
 
 /** Was eine Ansicht kann, in wenigen Fachwörtern für die Auswahl (kein Satz, LFH-1078). */
@@ -38,6 +39,8 @@ export const ANSICHT_ZWECK: Record<Funktionsansicht, string> = {
   einheit: 'Aufträge, Status, Meldungen einer Einheit',
   // Nur über die Helfer-Einladung, nie in der Kopplungsmaske (Spec Helfer-App).
   helfer: 'Position der eigenen Einheit oder des Fahrzeugs',
+  // Nur im Trainingsmodus als gespielte Gegenstelle, nie in der Kopplungsmaske (LLH-2721).
+  leitstelle: 'Nachforderungen zusagen, ablehnen, Eintreffen melden',
 };
 
 /** Hinweis unter dem Zweck einer Ansicht, deren Gerät Patientendaten ohne Netz hält (LLH-2493,

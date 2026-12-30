@@ -759,6 +759,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("tz_organisation", G_ENUM),
             retain("fahrzeug_id", G_FK),
             retain("uhs_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     // ---------- Karte / freie Zeichen / Anhänge ----------
@@ -1417,6 +1419,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("tz_fachaufgabe", G_ENUM),
             retain("tz_organisation", G_ENUM),
             retain("aktueller_br_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     TabellenRegel {
@@ -1459,6 +1463,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("br_id", G_FK),
             // Herkunft aus einer Nachforderung (LLH-1226), nur die Kennung.
             retain("nachforderung_id", G_FK),
+            // Zweiter Druck nach verlorener Antwort (LLH-2695): Idempotenzschlüssel der Anlage.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     // Entnahmen und Rücklagen eines Verbrauchsguts (LLH-2535): Mengen, Zeiten, Benutzer-FK; kein
@@ -2328,6 +2334,16 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("angelegt_at", G_ZEIT),
             retain("geaendert_at", G_ZEIT),
             retain("drehbuch", G_DREHBUCH),
+            // Regie (LLH-2717): Schalter und das Konto, unter dem sie Meldungen ablegt.
+            retain("selbstlauf", G_KONFIG),
+            retain("regie_konto_id", G_FK),
+            // Verlauf der Übungsuhr (LLH-2724, Mig 0503): Serverzeiten und Übungszeiten, keine Person.
+            retain(
+                "uhr_verlauf",
+                "Verlauf der Übungsuhr (Zeitpunkte und Übungszeiten, kein Personenbezug)",
+            ),
+            // Schalter „Sprachmodell formuliert“ (LLH-2723).
+            retain("sprachmodell", G_KONFIG),
         ],
     },
     // Rollen des Drehbuchs einer Übung (LLH-2716): Zuordnung zu UHS und Einheiten des Einsatzes.
@@ -2347,6 +2363,19 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("art", G_ENUM),
             retain("uhs_id", G_FK),
             retain("einheit_id", G_FK),
+            // Gespielte Stelle (LLH-2718, Mig 0495): Konto, Schalter und Lauf des Ablaufmodells.
+            // Der Lauf kann festhalten, was die Stelle über ihre Leserouten sah (auch Eingaben der
+            // Übenden), und fällt deshalb mit dem Einsatz.
+            retain("konto_id", G_FK),
+            retain("gespielt", G_KONFIG),
+            retain("lauf_ms", G_ZAEHLER),
+            retain(
+                "zufall",
+                "Stand des Zufallsgenerators der gespielten Stelle (Zahl, kein Personenbezug)",
+            ),
+            scrub("lauf", Strategie::NullSetzen, Z_EINSATZ),
+            // Übernahme durch ein echtes Gerät (LLH-2719, Mig 0496): seit wann wieder gespielt.
+            retain("gespielt_seit", G_ZEIT),
         ],
     },
     // Einlagen des Drehbuchs einer Übung (LLH-2716): erfundener Übungstext.
@@ -2371,6 +2400,19 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erwartet", G_ENUM),
             retain("erwartet_notiz", G_DREHBUCH),
             retain("notiz", G_DREHBUCH),
+            // Regie (LLH-2717): was mit der Einlage geschah, wann und die angelegte Meldung.
+            retain("zustand", G_ENUM),
+            retain("ausgabe", G_ENUM),
+            retain("erledigt_at", G_ZEIT),
+            retain("erledigt_uebungszeit_ms", G_ZAEHLER),
+            retain("erledigt_von", G_FK),
+            retain("meldung_id", G_FK),
+            // Auswertung (LLH-2724, Mig 0503): Zuordnung der Regie und von Hand gesetzte
+            // Reaktionen. Deren Notiz ist Freitext der Regie und fällt mit dem Einsatz.
+            retain("erfasst_meldung_id", G_FK),
+            retain("erfasst_etb_id", G_FK),
+            retain("erfasst_zuordnung", G_ENUM),
+            scrub("reaktion_regie", Strategie::NullSetzen, Z_EINSATZ),
         ],
     },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.
@@ -2774,6 +2816,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("eskaliert", G_KONFIG),
             retain("richtung", G_ENUM),
             retain("erledigt_at", G_ZEIT),
+            // Erster Wechsel weg von neu bzw. in Bearbeitung (LLH-2724, Mig 0503), nur Zeit.
+            retain("gesichtet_at", G_ZEIT),
+            retain("bearbeitung_at", G_ZEIT),
             retain("einheit_id", G_FK),
             retain("abschnitt_id", G_FK),
             // Lage-Angaben (LLH-1031, vorher Tabelle `lage_meldung`): der eigene Lage-Text ist
@@ -3689,6 +3734,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("vermittlung_meldung_bis", G_ZAEHLER),
             scrub("vermittlung_quittiert", Strategie::NullSetzen, Z_EINSATZ),
             retain("ende_grund", G_ENUM),
+            // Interne Kopplung einer gespielten Stelle (LLH-2718, Mig 0495).
+            retain("uebung_rolle_id", G_FK),
         ],
     },
     // Ausgang der Vermittlung am Hub (0417, LLH-2392): Meldungen an das ELW, bis es sie quittiert.

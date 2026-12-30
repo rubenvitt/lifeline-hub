@@ -4,10 +4,13 @@ import type {
   AdapterListe,
   AdapterPruefErgebnis,
   AdapterVersuchAnzeige,
+  AdapterWebhookNeu,
+  DiveraZuordnung,
   PostfachMailTest,
   VeranstaltungAnzeige,
   VeranstaltungsArt,
   VeranstaltungsStatus,
+  ZuordnungEintrag,
 } from './types';
 import { apiGet, apiSend } from './client';
 
@@ -99,6 +102,23 @@ export function resubmitAdapter(id: string): Promise<void> {
   return apiSend<void>(`${pfad(id)}/resubmit`, 'POST');
 }
 
+/**
+ * Erzeugt die Webhook-Adresse eines Adapters, der einen Webhook nimmt (LLH-2669), und ersetzt eine
+ * bisherige. Der Schlüssel steht nur in dieser Antwort.
+ */
+export function createAdapterWebhook(id: string): Promise<AdapterWebhookNeu> {
+  return apiSend<AdapterWebhookNeu>(`${pfad(id)}/webhook`, 'POST');
+}
+
+export function deleteAdapterWebhook(id: string): Promise<AdapterAnzeige> {
+  return apiSend<AdapterAnzeige>(`${pfad(id)}/webhook`, 'DELETE');
+}
+
+/** Die Webhook-Adresse aus dem Schlüssel; der Server baut sie nie selbst. */
+export function adapterWebhookAdresse(origin: string, schluessel: string): string {
+  return `${origin}/api/v1/intake/${schluessel}/trigger`;
+}
+
 /** Die Mail für „Beispielmail prüfen“: eingefügter Quelltext oder eine Datei als Base64. */
 export type PostfachMailEingabe = { text: string } | { base64: string };
 
@@ -120,6 +140,19 @@ export function loadAdapterVersuche(id: string): Promise<AdapterVersuchAnzeige[]
 /** Abgerufene Veranstaltungen eines Adapters im letzten Stand, nach Beginn (LLH-2335). */
 export function loadAdapterVeranstaltungen(id: string): Promise<VeranstaltungAnzeige[]> {
   return apiGet<VeranstaltungAnzeige[]>(`${pfad(id)}/planned-events`);
+}
+
+/** Fahrzeuge aus Divera mit Zuordnung und die Stammfahrzeuge zur Auswahl (LLH-2670, Art `divera_fms`). */
+export function loadDiveraZuordnung(id: string): Promise<DiveraZuordnung> {
+  return apiGet<DiveraZuordnung>(`${pfad(id)}/vehicles`);
+}
+
+/** Speichert die Zuordnung der genannten Divera-Fahrzeuge (LLH-2670); `null` löst sie. */
+export function saveDiveraZuordnung(
+  id: string,
+  assignments: ZuordnungEintrag[],
+): Promise<DiveraZuordnung> {
+  return apiSend<DiveraZuordnung>(`${pfad(id)}/vehicles`, 'PUT', { assignments });
 }
 
 /** Klartext der Art einer Veranstaltung. Exhaustiv: ein neuer Wert bricht hier den Typecheck. */

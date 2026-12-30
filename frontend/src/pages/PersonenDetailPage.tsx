@@ -74,6 +74,7 @@ import Knopfreihe from '../components/instrument/Knopfreihe';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { KennungsLink } from '../components/kennungsLink';
 import { VERSAL } from '../theme/randkante';
+import GespieltMarke from '../einsatz/GespieltMarke';
 
 /**
  * Erlaubte Folge-Status (Spiegel von darf_uebergehen im Backend). Ein fehlender oder unbekannter
@@ -942,6 +943,7 @@ export default function PersonenDetailPage() {
           )}
           <Status darstellung={personStatusDarstellung(p.status)} />
           {sk && <SichtungsTag kategorie={sk} />}
+          <GespieltMarke rolle={p.played_by} />
           {p.storniert_at && <Status ton="neutral" wort="storniert" groesse="klein" />}
         </Stapel>
       }

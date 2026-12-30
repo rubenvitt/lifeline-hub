@@ -49,6 +49,7 @@ struct Row {
     hand_status_farbe: Option<String>,
     hand_status_fms_anker: Option<i64>,
     hand_status_sortier: Option<i64>,
+    hand_status_played_by: Option<String>,
     aufgeloest_at: Option<String>,
     aufgeloest_von: Option<i64>,
     nicht_uebernommen_seit: Option<String>,
@@ -200,6 +201,9 @@ const SELECT_AUFGELOEST: &str = "\
            e.status_seit, hs.id AS hand_status_id, hs.label AS hand_status_label, \
            hs.kategorie AS hand_status_kategorie, hs.farbe AS hand_status_farbe, \
            hs.fms_anker AS hand_status_fms_anker, hs.sortier AS hand_status_sortier, \
+           COALESCE((SELECT ur.rolle FROM uebung_rolle ur WHERE ur.konto_id = e.status_gesetzt_von), \
+         (SELECT 'Übungsregie' FROM uebung ue WHERE ue.regie_konto_id = e.status_gesetzt_von)) \
+             AS hand_status_played_by, \
            e.aufgeloest_at, e.aufgeloest_von, \
            CASE WHEN e.uebernahme_offen_seit IS NOT NULL AND e.uebernommen_at IS NULL \
               AND e.aufgeloest_at IS NULL THEN e.uebernahme_offen_seit END \
@@ -288,6 +292,11 @@ async fn zu_anzeige_batch(
             row.hand_status(),
             row.status_seit.clone(),
         );
+        // Die Marke gilt nur, solange der Handstatus der Status der Einheit ist.
+        let status_played_by = row
+            .hand_status_played_by
+            .clone()
+            .filter(|_| status.quelle == EinheitStatusQuelle::Hand);
         let material_mitglieder = anreicherung.material.remove(&row.id).unwrap_or_default();
         let sprechgruppen = anreicherung
             .sprechgruppen
@@ -330,6 +339,7 @@ async fn zu_anzeige_batch(
             sprechgruppen,
             verbindungen,
             status,
+            status_played_by,
             aufgeloest_at: row.aufgeloest_at,
             aufgeloest_von: row.aufgeloest_von,
             nicht_uebernommen_seit: row.nicht_uebernommen_seit,
@@ -445,7 +455,7 @@ async fn load_letzte_besetzung_map(
         if let Some(b) = map.get_mut(&z.einheit_id) {
             b.personal.push(super::LetztePerson {
                 ep_id: z.ep_id,
-                name: z.name,
+                name: Some(z.name),
                 funktion: z.funktion,
                 einsatzfunktion: z.einsatzfunktion,
                 ist_fuehrer: z.ist_fuehrer,
@@ -1397,6 +1407,17 @@ mod tests {
                 "fehlt in SELECT_AUFGELOEST: {erwartet}"
             );
         }
+        // Marke „gespielt“ am Handstatus (LLH-2720), ausgeschrieben wie `gespielt_von_sql!`.
+        let erwartet = format!(
+            "{} AS hand_status_played_by",
+            flach(&crate::uebung::spieler::gespielt_von(
+                "e.status_gesetzt_von"
+            ))
+        );
+        assert!(
+            select.contains(&erwartet),
+            "fehlt in SELECT_AUFGELOEST: {erwartet}"
+        );
     }
 
     // ── Ableitung des Einheitenstatus ──────────────────────────────────────────────
@@ -2452,7 +2473,7 @@ mod tests {
             [
                 super::super::LetztePerson {
                     ep_id: anna,
-                    name: "Anna Beck".into(),
+                    name: Some("Anna Beck".into()),
                     funktion: None,
                     einsatzfunktion: None,
                     ist_fuehrer: true,
@@ -2460,7 +2481,7 @@ mod tests {
                 },
                 super::super::LetztePerson {
                     ep_id: ben,
-                    name: "Ben Kurz".into(),
+                    name: Some("Ben Kurz".into()),
                     funktion: None,
                     einsatzfunktion: None,
                     ist_fuehrer: false,

@@ -95,8 +95,16 @@ export type AdapterGeheimnisAnzeige = S['AdapterGeheimnisAnzeige'];
 export type AdapterLetzterFehler = S['AdapterLetzterFehler'];
 export type AdapterUebergabe = S['AdapterUebergabe'];
 export type AdapterVersuchAnzeige = S['AdapterVersuchAnzeige'];
+// Webhook-Adresse, die den Abruf anstößt (LLH-2669)
+export type AdapterWebhookAnzeige = S['AdapterWebhookAnzeige'];
+export type AdapterWebhookNeu = S['AdapterWebhookNeu'];
 // Abgerufene Veranstaltungen eines Adapters (LLH-2335)
 export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
+// LLH-2670: Zuordnung der Divera-Fahrzeuge (Art `divera_fms`).
+export type DiveraZuordnung = S['DiveraZuordnung'];
+export type DiveraFahrzeugZeile = S['DiveraFahrzeugZeile'];
+export type StammfahrzeugWahl = S['StammfahrzeugWahl'];
+export type ZuordnungEintrag = S['ZuordnungEintrag'];
 export type VeranstaltungsArt = S['VeranstaltungsArt'];
 export type VeranstaltungsStatus = S['VeranstaltungsStatus'];
 export type AdapterPruefErgebnis = S['AdapterPruefErgebnis'];
@@ -207,6 +215,30 @@ export type GespeichertesDrehbuch = S['GespeichertesDrehbuch'];
 export type UebungBesetzung = S['UebungBesetzung'];
 export type UebungRolle = S['UebungRolle'];
 export type Zuordnung = S['RollenZuordnung'];
+/** Regie der Übung (LLH-2717): Einlagen mit Zustand und Ausgabeweg. */
+export type UebungEinlagen = S['UebungEinlagen'];
+// Auswertung der Übung (LLH-2724, `GET /api/incidents/{id}/exercises/{uid}/evaluation`).
+export type UebungEintrag = S['UebungEintrag'];
+export type UebungAuswertung = S['UebungAuswertung'];
+export type AuswertungUebung = S['AuswertungUebung'];
+export type AuswertungZusammenfassung = S['AuswertungZusammenfassung'];
+export type AuswertungKennzahl = S['AuswertungKennzahl'];
+export type AuswertungLaengste = S['AuswertungLaengste'];
+export type AuswertungEinlage = S['AuswertungEinlage'];
+export type AuswertungEreignis = S['AuswertungEreignis'];
+export type AuswertungErfasst = S['AuswertungErfasst'];
+export type AuswertungReaktion = S['AuswertungReaktion'];
+export type AuswertungKandidat = S['AuswertungKandidat'];
+export type AuswertungSchritt = S['AuswertungSchritt'];
+export type AuswertungHerkunft = S['AuswertungHerkunft'];
+export type ReaktionStand = S['ReaktionStand'];
+export type Nachweis = S['Nachweis'];
+export type NachweisArt = S['NachweisArt'];
+export type ErfasstZuordnung = S['ErfasstZuordnung'];
+export type ReaktionSetzen = S['ReaktionSetzen'];
+export type UebungEinlage = S['UebungEinlage'];
+export type EinlageZustand = S['EinlageZustand'];
+export type EinlageAusgabe = S['EinlageAusgabe'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
 export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];

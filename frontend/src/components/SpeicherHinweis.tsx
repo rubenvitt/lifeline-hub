@@ -1,6 +1,6 @@
 import { Alert, Flex, theme, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import { fehlerText as apiFehlerText } from '../api/client';
+import { AusgangUnbekannt, fehlerText as apiFehlerText } from '../api/client';
 import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import Stapel from './instrument/Stapel';
 import { Status } from './instrument/Status';
@@ -19,8 +19,8 @@ import { Status } from './instrument/Status';
  * `fehlerText` ist rein und exportiert, damit die Fallunterscheidung ohne Render prüfbar ist.
  * „Ohne Fehler NICHTS" ist die Aussage, die ein Primitiv auffliegen lässt, das immer einen Text
  * liefert. Den Wortlaut nimmt sie aus `api/client.fehlerText`, damit Netzfehler („nicht
- * abgeschickt“) und unklarer Ausgang („erst die Liste prüfen“) am Ort so heißen wie vorher im
- * Toast (LFH-1077); nur ein fremder Fehler bekommt den Rückfalltext.
+ * abgeschickt“) und unklarer Ausgang („ist unklar“) am Ort so heißen wie vorher im Toast
+ * (LFH-1077); nur ein fremder Fehler bekommt den Rückfalltext.
  */
 export function fehlerText(fehler: unknown, fallback = 'Speichern fehlgeschlagen'): string | null {
   return fehler == null ? null : apiFehlerText(fehler, fallback);
@@ -29,7 +29,11 @@ export function fehlerText(fehler: unknown, fallback = 'Speichern fehlgeschlagen
 interface SpeicherFehlerProps {
   /** `mutation.error` — react-query hält ihn bis zum nächsten `mutate()`. */
   fehler: unknown;
-  /** Überschrift; Vorgabe „Nicht gespeichert". */
+  /**
+   * Überschrift; Vorgabe „Nicht gespeichert". Bei unklarem Ausgang ({@link AusgangUnbekannt})
+   * weicht das Ende („nicht angelegt“, „fehlgeschlagen“) {@link TITEL_UNKLAR}, siehe
+   * {@link speicherFehlerTitel} (LLH-2696).
+   */
   titel?: string;
   /**
    * Text für einen Fehler, der keine `ApiError` ist (Netz, Programmfehler); Vorgabe
@@ -39,10 +43,30 @@ interface SpeicherFehlerProps {
   fallback?: string;
 }
 
+/** Überschrift eines Speicherfehlers mit unklarem Ausgang (LLH-2696). */
+export const TITEL_UNKLAR = 'Ausgang unklar';
+
+/** Schluss einer Fehlerüberschrift, der behauptet, die Aktion sei nicht geschehen. */
+const ENDE_GESCHEITERT = /\s*(?:\bnicht\s+\S+|\bfehlgeschlagen|\bgescheitert)$/i;
+
+/**
+ * Die Überschrift zum Fehler. Bei unklarem Ausgang widerspräche „Erinnerung nicht angelegt“ dem
+ * Text „ob die Aktion angekommen ist, ist unklar“: Der Gegenstand bleibt, das Ende wird
+ * „Ausgang unklar“ („Erinnerung: Ausgang unklar“). Ein Titel, der „unklar“ selbst nennt, bleibt
+ * (LLH-2696).
+ */
+export function speicherFehlerTitel(fehler: unknown, titel = 'Nicht gespeichert'): string {
+  if (!(fehler instanceof AusgangUnbekannt) || /unklar$/i.test(titel)) return titel;
+  const gegenstand = titel.replace(ENDE_GESCHEITERT, '').trim();
+  return gegenstand && gegenstand !== titel ? `${gegenstand}: ${TITEL_UNKLAR}` : TITEL_UNKLAR;
+}
+
 export function SpeicherFehler({ fehler, titel, fallback }: SpeicherFehlerProps) {
   const text = fehlerText(fehler, fallback);
   if (text === null) return null;
-  return <Alert type="error" showIcon title={titel ?? 'Nicht gespeichert'} description={text} />;
+  return (
+    <Alert type="error" showIcon title={speicherFehlerTitel(fehler, titel)} description={text} />
+  );
 }
 
 interface RechteHinweisProps {

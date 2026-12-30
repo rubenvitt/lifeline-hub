@@ -1,0 +1,15 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-29T06:40:00Z"},"title":"Regie für den Trainingsmodus","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":1120,"title":"Regie: Übung läuft","expand":"fill"},
+"Handy.dc.html":{"x":1520,"y":0,"w":390,"h":1780,"title":"Regie am Handy"},
+"Vorbereitet.dc.html":{"x":0,"y":1720,"w":1440,"h":800,"title":"Regie: Übung vorbereitet","expand":"fill"},
+"Paneel.dc.html":{"x":1520,"y":1720,"w":720,"h":220,"title":"Paneel „Übung“ auf den Einsatzdaten"},
+"Regieplan.dc.html":{"x":0,"y":2940,"w":1123,"h":794,"title":"Regieplan – Druckansicht (A4 quer)","paper":"a4"}
+},
+"order":["Main.dc.html","Handy.dc.html","Vorbereitet.dc.html","Paneel.dc.html","Regieplan.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Seite Regie","kind":"title1","maxW":1910},
+"t2":{"x":0,"y":1420,"text":"Vorbereitet · Paneel auf den Einsatzdaten","kind":"title1","maxW":2240},
+"t3":{"x":0,"y":2640,"text":"Regieplan (Druck)","kind":"title1","maxW":1123}
+},
+"designSystems":[{"title":"Lifeline Hub","namespace":"lifeline-hub","artifact":"DKJZJmJyX8CkE4dBJAPyF5","version":null,"copiedAt":"2026-12-29T06:36:49Z"}]}

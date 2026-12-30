@@ -34,10 +34,17 @@ wire_enum! {
 /// SQL-Bedingung „Benutzer `b` ist kein Gerätekonto“, für jede Liste und Auswahl von Personen
 /// (design.md D1). Erwartet den Alias `b` für `benutzer`.
 ///
-/// Auch das Konto eines Helfergeräts (`helfer_geraet.konto_id`, LLH-2444) ist ein Gerätekonto.
+/// Auch das Konto eines Helfergeräts (`helfer_geraet.konto_id`, LLH-2444) ist ein Gerätekonto,
+/// ebenso das Konto einer gespielten Stelle des Trainingsmodus (`uebung_rolle.konto_id`,
+/// LLH-2718), auch wenn sie keine Kopplung hat (Leitstelle), und das der Übungsregie
+/// (`uebung.regie_konto_id`, LLH-2717), und das Anbindungskonto eines Adapters, das übernommene
+/// FMS-Status setzt (`adapter.konto_id`, LLH-2670).
 pub const OHNE_GERAETEKONTEN: &str =
     "NOT EXISTS (SELECT 1 FROM geraet_kopplung gk WHERE gk.benutzer_id = b.id) \
-     AND NOT EXISTS (SELECT 1 FROM helfer_geraet hg WHERE hg.konto_id = b.id)";
+     AND NOT EXISTS (SELECT 1 FROM helfer_geraet hg WHERE hg.konto_id = b.id) \
+     AND NOT EXISTS (SELECT 1 FROM uebung_rolle ur WHERE ur.konto_id = b.id) \
+     AND NOT EXISTS (SELECT 1 FROM uebung ue WHERE ue.regie_konto_id = b.id) \
+     AND NOT EXISTS (SELECT 1 FROM adapter ad WHERE ad.konto_id = b.id)";
 
 /// Zustand einer Kopplung, aus Sicht der Einsatzleitung.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -157,10 +164,12 @@ const ANZEIGE_SELECT: &str = concat!(
 );
 
 /// Alle Kopplungen eines Einsatzes, neueste zuerst, ohne Helfer: die stehen in der
-/// Helfer-Übersicht (`crate::helfer::liste`).
+/// Helfer-Übersicht (`crate::helfer::liste`). Ohne die internen Kopplungen gespielter Stellen
+/// (LLH-2718): die zeigt die Regie.
 pub async fn liste(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<KopplungAnzeige>, AppError> {
     let zeilen: Vec<KopplungZeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{ANZEIGE_SELECT} WHERE k.einsatz_id = ? AND k.ansicht <> 'helfer' ORDER BY k.id DESC"
+        "{ANZEIGE_SELECT} WHERE k.einsatz_id = ? AND k.ansicht <> 'helfer' \
+         AND k.uebung_rolle_id IS NULL ORDER BY k.id DESC"
     )))
     .bind(einsatz_id)
     .fetch_all(pool)
@@ -168,14 +177,16 @@ pub async fn liste(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<KopplungAnz
     zeilen.into_iter().map(KopplungZeile::anzeige).collect()
 }
 
-/// Eine Kopplung des Einsatzes; fremde oder unbekannte Kopplung → 404.
+/// Eine Kopplung des Einsatzes; fremde oder unbekannte Kopplung → 404, ebenso die interne
+/// Kopplung einer gespielten Stelle (LLH-2718): Verlängern, Code und Widerruf gibt es für sie
+/// nicht.
 pub async fn laden(
     pool: &SqlitePool,
     einsatz_id: i64,
     kopplung_id: i64,
 ) -> Result<KopplungAnzeige, AppError> {
     let zeile: Option<KopplungZeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{ANZEIGE_SELECT} WHERE k.einsatz_id = ? AND k.id = ?"
+        "{ANZEIGE_SELECT} WHERE k.einsatz_id = ? AND k.id = ? AND k.uebung_rolle_id IS NULL"
     )))
     .bind(einsatz_id)
     .bind(kopplung_id)

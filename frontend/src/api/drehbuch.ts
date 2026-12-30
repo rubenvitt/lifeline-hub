@@ -52,3 +52,21 @@ export function ladeBesetzung(einsatzId: number): Promise<UebungBesetzung> {
 export function aendereBesetzung(einsatzId: number, cast: Zuordnung[]): Promise<UebungBesetzung> {
   return apiSend<UebungBesetzung>(`/api/incidents/${einsatzId}/exercise/cast`, 'PUT', { cast });
 }
+
+/** „Sprachmodell formuliert“ der Übung an oder aus (LLH-2723); geht auch während der Übung. */
+export function setzeSprachmodell(einsatzId: number, enabled: boolean): Promise<UebungBesetzung> {
+  return apiSend<UebungBesetzung>(`/api/incidents/${einsatzId}/exercise/language-model`, 'PUT', {
+    enabled,
+  });
+}
+
+/** Rolle gespielt oder besetzt (LLH-2718); geht auch während der Übung. */
+export function setzeGespielt(
+  einsatzId: number,
+  nr: number,
+  played: boolean,
+): Promise<UebungBesetzung> {
+  return apiSend<UebungBesetzung>(`/api/incidents/${einsatzId}/exercise/cast/${nr}/played`, 'PUT', {
+    played,
+  });
+}

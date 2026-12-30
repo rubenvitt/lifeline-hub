@@ -20,7 +20,7 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   `druck-fluss`, `etb-druck`, `fernmeldeskizze-druck`, `meldebild-druck`, `funkplan-druck`,
   `fuehrungsorganisation-druck`, `dokument-anlage-druck`, `hilfe-druck`,
   `einsatzbericht-deckel-druck`, `koerperschema-druck`, `gefahren-druck`, `schichtplan-druck`,
-  `registrierliste-druck`, `einsatzakte-druck`, `kopfhinweis-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
+  `registrierliste-druck`, `einsatzakte-druck`, `kopfhinweis-druck`, `regieplan-druck`, `auswertung-druck`) in Chromium, Firefox und WebKit (LFH-729, LFH-915: Mechanik unter
   Druckmedium). Druck-Specs mit Lagekarte (`lagekarte-druck`) stehen in `KARTEN_DRUCK_SPECS`:
   Chromium und WebKit, denn der headless Firefox hat kein WebGL2 (LLH-1051).
   Seitenzählung und Logo belegt das Chromium-PDF (`e2e/pdf-kern.ts`). Den echten Umbruch in

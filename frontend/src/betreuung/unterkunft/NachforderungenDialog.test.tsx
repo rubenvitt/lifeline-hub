@@ -61,7 +61,7 @@ describe('legePostenAn', () => {
     ]);
   });
 
-  it('nennt bei einem Netzfehler den unbekannten Ausgang: die Nachforderung kann schon stehen', async () => {
+  it('trennt unbekannten Ausgang (die Nachforderung kann schon stehen) von „nicht abgeschickt“', async () => {
     const lauf = await legePostenAn(
       1,
       8,
@@ -71,10 +71,10 @@ describe('legePostenAn', () => {
         Promise.reject(body.art === 'Feldbetten' ? new AusgangUnbekannt() : new NetzFehler()),
     );
     expect(lauf.angelegt).toEqual([]);
-    // Auch der `NetzFehler` aus `apiSend` (Zeitlimit, Abbruch) ist mehrdeutig.
+    // Ein `NetzFehler` aus `apiSend` heißt seit LLH-2696: Gerät beim Absenden ohne Netz.
     expect(lauf.gescheitert).toEqual([
       { art: 'Feldbetten', fehler: AUSGANG_UNBEKANNT_TEXT },
-      { art: 'Decken', fehler: AUSGANG_UNBEKANNT_TEXT },
+      { art: 'Decken', fehler: new NetzFehler().message },
     ]);
   });
 });

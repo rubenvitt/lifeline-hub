@@ -245,6 +245,25 @@ impl Rechte {
         self
     }
 
+    /// Nur Schreiben (samt Erfassen und Lesen) im Modul `modul`, sonst nichts: die gespielte
+    /// Leitstelle des Trainingsmodus (LLH-2721). Ein Modul ohne Rechte ergibt die leere Menge.
+    pub fn nur_modul_schreiben(modul: &str) -> Rechte {
+        let mut menge = BTreeSet::new();
+        if let Some(m) = modul_schluessel(modul) {
+            menge.insert(Recht::ModulSchreiben(m));
+        }
+        Rechte(menge).vervollstaendigt()
+    }
+
+    /// Die Menge mit Erfassen (samt Lesen) im Modul `modul` dazu: die gespielte Leitstelle meldet
+    /// ihre Antworten auf Rückfragen (LLH-2722). Ein Modul ohne Erfassen bleibt außen vor.
+    pub fn mit_modul_erfassen(mut self, modul: &str) -> Rechte {
+        if let Some(m) = modul_schluessel(modul).filter(|m| ERFASSBARE_MODULE.contains(m)) {
+            self.0.insert(Recht::ModulErfassen(m));
+        }
+        self.vervollstaendigt()
+    }
+
     /// Die Menge ohne das Einsatzrecht `r` (gekoppelte Geräte tragen keine Führung).
     pub fn ohne_einsatzrecht(mut self, r: EinsatzRecht) -> Rechte {
         self.0.remove(&Recht::Einsatz(r));

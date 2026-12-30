@@ -180,7 +180,9 @@ const ANZEIGE_SELECT: &str = concat!(
      (SELECT b.anzeigename FROM benutzer b WHERE b.id = a.aufgehoben_von_id) AS aufgehoben_von_name, \
      a.aufhebungsgrund, ",
     ist_berichtigbar_sql!(),
-    " AS berichtigbar \
+    " AS berichtigbar, ",
+    crate::uebung::spieler::gespielt_von_sql!("ks.vollzogen_von_id"),
+    " AS played_by \
      FROM auftrag a",
     vollzug_join_sql!()
 );
@@ -280,13 +282,16 @@ pub async fn laden(pool: &SqlitePool, id: i64, jetzt: &str) -> Result<AuftragDet
 }
 
 /// Spalten einer Empfänger-Zeile, geteilt von [`empfaenger_von`] und [`empfaenger_von_allen`].
-const EMPFAENGER_SPALTEN: &str =
+const EMPFAENGER_SPALTEN: &str = concat!(
     "id, auftrag_id, empfaenger_typ, abschnitt_id, einheit_id, person_id, fahrzeug_id, \
      funktion_text, funktion, extern_kategorie, extern_bezeichnung, snap_anzeige, quittiert_at, \
      quittiert_von_id, helfer_gesendet, angenommen_at, abgelehnt_at, ablehnungsgrund, \
      erledigt_at, rueckmeldung, \
      (SELECT q.anzeigename FROM geraet_kopplung q WHERE q.ansicht = 'helfer' \
-        AND q.benutzer_id = auftrag_empfaenger.quittiert_von_id) AS quittiert_von_helfer";
+        AND q.benutzer_id = auftrag_empfaenger.quittiert_von_id) AS quittiert_von_helfer, ",
+    crate::uebung::spieler::gespielt_von_sql!("auftrag_empfaenger.quittiert_von_id"),
+    " AS played_by"
+);
 
 /// Lädt die Empfänger-Zeilen eines Auftrags (Quittung pro Empfänger).
 pub async fn empfaenger_von(

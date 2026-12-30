@@ -606,12 +606,46 @@ fn serde_wire_gleich_as_str() {
         Fax => "fax",
         Digital => "digital",
     });
+    // Regie (LLH-2717).
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageZustand {
+        Offen => "offen",
+        Eingespielt => "eingespielt",
+        Uebersprungen => "uebersprungen",
+    } in lifeline_hub::uebung::einlage::EinlageZustand::ALLE);
+    enum_wire!(lifeline_hub::uebung::einlage::EinlageAusgabe {
+        Digital => "digital",
+        Sprechzettel => "sprechzettel",
+    });
+    enum_wire!(lifeline_hub::routes::uebung::SprungZiel {
+        NaechsteEinlage => "next_inject",
+    });
     enum_wire!(lifeline_hub::uebung::drehbuch::format::Reaktion {
         Etb => "etb",
         Meldung => "meldung",
         Auftrag => "auftrag",
         Nachforderung => "nachforderung",
         Lagekarte => "lagekarte",
+    });
+    // Auswertung (LLH-2724).
+    enum_wire!(lifeline_hub::uebung::auswertung::ReaktionStand {
+        Erfuellt => "erfuellt",
+        Offen => "offen",
+        Entfaellt => "entfaellt",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::AuswertungHerkunft {
+        Regel => "regel",
+        Regie => "regie",
+        Digital => "digital",
+    });
+    enum_wire!(lifeline_hub::uebung::auswertung::NachweisArt {
+        Meldung => "meldung",
+        Etb => "etb",
+        Auftrag => "auftrag",
+        Nachforderung => "nachforderung",
+        Lage => "lage",
+        Gefahr => "gefahr",
+        Zone => "zone",
+        Zeichen => "zeichen",
     });
 
     // staerke
@@ -773,6 +807,8 @@ fn serde_wire_gleich_as_str() {
         AdapterFortgesetzt,
         AdapterFreigabeVermerkt,
         AdapterFreigabeEntfernt,
+        AdapterWebhookErzeugt,
+        AdapterWebhookEntfernt,
         FremdebenenLanErlaubt,
         FremdebenenLanEntzogen,
         OrtungEingeschaltet,
@@ -2448,8 +2484,8 @@ fn pfad_match_ist_token_genau() {
     assert!(!pfad_kommt_vor(text, "lifeline_hub::person::Geschlecht"));
 }
 
-/// LFH-892/LFH-1040/LLH-1048/LLH-1579: Gerätekopplung. Die Ansichten stehen als CHECK in
-/// `migrations/0286_geraet_kopplung_einheit.sql`; das Frontend wählt nach ihnen Hülle
+/// LFH-892/LFH-1040/LLH-1048/LLH-1579/LLH-2721: Gerätekopplung. Die Ansichten stehen als CHECK
+/// in `migrations/0498_geraet_kopplung_leitstelle.sql`; das Frontend wählt nach ihnen Hülle
 /// und Startseite, nach der Bindungsart die Stellenauswahl der Kopplungsmaske.
 #[test]
 fn geraet_kopplung_wire() {
@@ -2463,6 +2499,7 @@ fn geraet_kopplung_wire() {
         Verpflegung => "verpflegung",
         Einheit => "einheit",
         Helfer => "helfer",
+        Leitstelle => "leitstelle",
     } in lifeline_hub::geraet::Funktionsansicht::ALLE);
     enum_wire!(lifeline_hub::geraet::Bindungsart {
         Uhs => "uhs",

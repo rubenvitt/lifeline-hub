@@ -1269,6 +1269,17 @@
           "name": {
             "type": "string"
           },
+          "webhook": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdapterWebhookAnzeige",
+                "description": "Nur bei einer Art, die einen Webhook nimmt, und nur, wenn eine Adresse erzeugt ist\n(LLH-2669). Nie der Schlüssel."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "zustand": {
             "$ref": "#/components/schemas/AdapterZustand"
           }
@@ -1286,7 +1297,8 @@
           "intervall_vorschlag_s",
           "http_im_lan",
           "zweck",
-          "is_alarm"
+          "is_alarm",
+          "nimmt_ausloeser"
         ],
         "properties": {
           "bezeichnung": {
@@ -1316,6 +1328,10 @@
           "is_alarm": {
             "type": "boolean",
             "description": "Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193)."
+          },
+          "nimmt_ausloeser": {
+            "type": "boolean",
+            "description": "Ein Webhook des Fremdsystems darf den Abruf anstoßen (LLH-2669)."
           },
           "plaetze": {
             "type": "array",
@@ -1581,6 +1597,48 @@
           }
         }
       },
+      "AdapterWebhookAnzeige": {
+        "type": "object",
+        "description": "Die Webhook-Adresse eines Adapters, wie die Verwaltung sie sieht (LLH-2669). Nie der Schlüssel.",
+        "required": [
+          "angelegt_at"
+        ],
+        "properties": {
+          "angelegt_at": {
+            "type": "string"
+          },
+          "angelegt_von_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zuletzt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Letzter angenommener Aufruf."
+          }
+        }
+      },
+      "AdapterWebhookNeu": {
+        "type": "object",
+        "description": "Eine neu erzeugte Webhook-Adresse: der Schlüssel, nur in dieser Antwort, und der Adapter.",
+        "required": [
+          "schluessel",
+          "adapter"
+        ],
+        "properties": {
+          "adapter": {
+            "$ref": "#/components/schemas/AdapterAnzeige"
+          },
+          "schluessel": {
+            "type": "string",
+            "description": "Schlüssel (`llh_ew_…`); die Adresse ist `/api/v1/intake/{schluessel}/trigger`."
+          }
+        }
+      },
       "AdapterZustand": {
         "type": "string",
         "description": "Zustand eines Adapters, wie die Verwaltung ihn zeigt; abgeleitet aus seiner Zeile.",
@@ -1676,6 +1734,8 @@
           "adapter_fortgesetzt",
           "adapter_freigabe_vermerkt",
           "adapter_freigabe_entfernt",
+          "adapter_webhook_erzeugt",
+          "adapter_webhook_entfernt",
           "fremdebenen_lan_erlaubt",
           "fremdebenen_lan_entzogen",
           "ortung_eingeschaltet",
@@ -3620,6 +3680,13 @@
             ],
             "format": "double"
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet\nhat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist."
+          },
           "prioritaet": {
             "$ref": "#/components/schemas/Prioritaet"
           },
@@ -3848,6 +3915,13 @@
               "null"
             ],
             "format": "int64"
+          },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die die Zeile quittiert hat."
           },
           "quittiert_at": {
             "type": [
@@ -4127,6 +4201,505 @@
           "gross",
           "katastrophal"
         ]
+      },
+      "AuswertungEinlage": {
+        "type": "object",
+        "description": "Eine Einlage in der Auswertung.",
+        "required": [
+          "nr",
+          "at_ms",
+          "channel",
+          "from",
+          "text",
+          "state",
+          "reactions"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Geplante Übungszeit."
+          },
+          "captured": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungErfasst"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Einlageweg"
+          },
+          "done": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expect_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "Absender: die zugeordnete Stelle, sonst die Rolle, sonst der freie Name."
+          },
+          "in_progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "output": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinlageAusgabe",
+                "description": "Der Weg, auf dem sie einging (nur eingespielt)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungReaktion"
+            }
+          },
+          "received": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt",
+                "description": "Eingegangen (digital) bzw. vorgelesen (Sprechzettel)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Nachweis",
+                "description": "Die Meldung, an der die folgenden Schritte hängen."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/EinlageZustand"
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuswertungEreignis": {
+        "type": "object",
+        "description": "Eine Meldung einer gespielten Stelle an die Übenden.",
+        "required": [
+          "report",
+          "station",
+          "text",
+          "received"
+        ],
+        "properties": {
+          "done": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received": {
+            "$ref": "#/components/schemas/AuswertungSchritt"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Nachweis"
+          },
+          "seen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "station": {
+            "type": "string",
+            "description": "Die Stelle (UHS oder Einheit des Einsatzes, sonst die Rolle)."
+          },
+          "text": {
+            "type": "string",
+            "description": "Anfang des Wortlauts."
+          }
+        }
+      },
+      "AuswertungErfasst": {
+        "type": "object",
+        "description": "„Erfasst“ einer eingespielten Einlage.",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "record": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Nachweis",
+                "description": "Die erfasste Meldung bzw. der ETB-Eintrag; fehlt: nicht erfasst."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuswertungHerkunft",
+            "description": "`digital`: die App legte die Meldung an; `regel`: Vorschlag des Servers; `regie`:\nEntscheidung der Regie."
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungSchritt",
+                "description": "Wann sie angelegt wurde (beim Sprechzettel)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AuswertungHerkunft": {
+        "type": "string",
+        "description": "Woher ein Stand kommt: aus der Regel oder von der Regie gesetzt.",
+        "enum": [
+          "regel",
+          "regie",
+          "digital"
+        ]
+      },
+      "AuswertungKandidat": {
+        "type": "object",
+        "description": "Was die Regie als „erfasst“ zuordnen kann: Meldungen und ETB-Einträge der Übenden während der\nÜbung (ETB-Einträge, die zu einer Meldung gehören, über diese).",
+        "required": [
+          "record",
+          "from",
+          "text",
+          "step"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Absender, wie die Übenden ihn erfassten."
+          },
+          "inject_nr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Die Einlage, der sie zugeordnet oder vorgeschlagen ist."
+          },
+          "record": {
+            "$ref": "#/components/schemas/Nachweis"
+          },
+          "step": {
+            "$ref": "#/components/schemas/AuswertungSchritt"
+          },
+          "text": {
+            "type": "string",
+            "description": "Anfang des Wortlauts."
+          }
+        }
+      },
+      "AuswertungKennzahl": {
+        "type": "object",
+        "description": "Median und längste Zeiten bis zu einem Schritt.",
+        "required": [
+          "count",
+          "longest"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wie viele Vorgänge den Schritt erreichten."
+          },
+          "longest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungLaengste"
+            },
+            "description": "Die längsten, längste zuerst, höchstens fünf."
+          },
+          "median_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AuswertungLaengste": {
+        "type": "object",
+        "description": "Eine der längsten Zeiten: Dauer und Vorgang (Einlage bzw. Stelle und Meldung).",
+        "required": [
+          "ms"
+        ],
+        "properties": {
+          "inject_nr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "report_no": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuswertungReaktion": {
+        "type": "object",
+        "description": "Eine erwartete Reaktion mit Stand, Herkunft und Nachweis.",
+        "required": [
+          "kind",
+          "state",
+          "source"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Reaktion"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Notiz der Regie zur Handsetzung."
+          },
+          "proof": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Nachweis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/AuswertungHerkunft"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReaktionStand"
+          }
+        }
+      },
+      "AuswertungSchritt": {
+        "type": "object",
+        "description": "Ein Schritt eines Vorgangs: Serverzeit, Übungszeit und die Dauer seit dem Eingang.",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "after_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Übungszeit seit dem Eingang (ohne Pausen); fehlt beim Eingang selbst."
+          },
+          "at": {
+            "type": "string",
+            "description": "Serverzeitpunkt (UTC, RFC 3339)."
+          },
+          "exercise_time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Übungszeit in diesem Moment; fehlt vor dem Start."
+          }
+        }
+      },
+      "AuswertungUebung": {
+        "type": "object",
+        "description": "Kopf der ausgewerteten Übung.",
+        "required": [
+          "id",
+          "state",
+          "exercise_time_ms"
+        ],
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exercise_time_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit jetzt bzw. beim Ende."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/UebungZustand"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Titel des Drehbuchs; fehlt bei einer Übung ohne Drehbuch."
+          }
+        }
+      },
+      "AuswertungZusammenfassung": {
+        "type": "object",
+        "description": "Zusammenfassung der Übung.",
+        "required": [
+          "injects",
+          "digital",
+          "read_out",
+          "skipped",
+          "not_run",
+          "events",
+          "reactions_expected",
+          "reactions_met",
+          "open_items",
+          "to_seen",
+          "to_done"
+        ],
+        "properties": {
+          "digital": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Digital eingespielt."
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Meldungen gespielter Stellen."
+          },
+          "injects": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "not_run": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Noch nicht bzw. nie gelaufen."
+          },
+          "open_items": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Eingespielte Einlagen und Ereignisse, die nicht erledigt sind."
+          },
+          "reactions_expected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Erwartete Reaktionen eingespielter Einlagen (ohne „entfällt“)."
+          },
+          "reactions_met": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "read_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Vorgelesen (Sprechzettel)."
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "to_done": {
+            "$ref": "#/components/schemas/AuswertungKennzahl"
+          },
+          "to_seen": {
+            "$ref": "#/components/schemas/AuswertungKennzahl"
+          }
+        }
       },
       "AuthProviderAnzeige": {
         "type": "object",
@@ -6994,6 +7567,114 @@
           }
         }
       },
+      "DiveraFahrzeugZeile": {
+        "type": "object",
+        "description": "Ein Divera-Fahrzeug in der Verwaltung des Adapters.",
+        "required": [
+          "divera_id",
+          "name",
+          "in_divera",
+          "has_catalog_status"
+        ],
+        "properties": {
+          "divera_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Kennung in Divera."
+          },
+          "fms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Letzter FMS-Status in Divera (0–9)."
+          },
+          "fms_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt dieses Status (UTC, Format der Datenbank)."
+          },
+          "has_catalog_status": {
+            "type": "boolean",
+            "description": "Ob der Status ein Gegenstück im Fahrzeug-Statuskatalog der Org hat."
+          },
+          "in_divera": {
+            "type": "boolean",
+            "description": "Ob das Fahrzeug in der letzten Antwort von Divera stand."
+          },
+          "name": {
+            "type": "string",
+            "description": "Funkrufname in Divera."
+          },
+          "suggested_vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Vorschlag ohne Zuordnung: das Stammfahrzeug mit gleichem Funkrufnamen (ohne Leerraum,\nGroß/klein egal), wenn es genau eines gibt und es noch frei ist."
+          },
+          "vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Zugeordnetes Stammfahrzeug."
+          },
+          "vehicle_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Fahrzeugtyp in Divera (Kurzform)."
+          }
+        }
+      },
+      "DiveraZuordnung": {
+        "type": "object",
+        "description": "Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org.",
+        "required": [
+          "divera_vehicles",
+          "vehicles"
+        ],
+        "properties": {
+          "divera_vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiveraFahrzeugZeile"
+            },
+            "description": "Die Fahrzeuge aus Divera, zuerst die der letzten Antwort."
+          },
+          "vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StammfahrzeugWahl"
+            },
+            "description": "Die Stammfahrzeuge der Org zur Auswahl."
+          }
+        }
+      },
+      "DiveraZuordnungAenderung": {
+        "type": "object",
+        "description": "Die Zuordnung eines Adapters der Art `divera_fms`, die die Verwaltung speichert (LLH-2670).",
+        "required": [
+          "assignments"
+        ],
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZuordnungEintrag"
+            },
+            "description": "Je Divera-Fahrzeug das Stammfahrzeug oder `null` zum Lösen; nicht genannte bleiben."
+          }
+        },
+        "additionalProperties": false
+      },
       "DocumentInbox": {
         "type": "object",
         "description": "Der Eingang eines Einsatzes für die Dokumente-Seite.",
@@ -7709,6 +8390,13 @@
             "$ref": "#/components/schemas/EinheitStatus",
             "description": "Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus."
           },
+          "status_played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Handstatus gesetzt\nhat. Fehlt bei einem abgeleiteten Status und wenn ein Mensch ihn gesetzt hat."
+          },
           "storno_bucht_aus_raum": {
             "type": "boolean",
             "description": "Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,\nwie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum\ngebucht, oder sie stammt aus dem Eintreffen am Raum. Dann braucht der Storno das\nSchreibrecht der Bereitstellungsräume; die Oberfläche bietet ihn ohne dieses nicht an.\nFehlt, wenn nicht."
@@ -7941,7 +8629,6 @@
         "description": "Personal-Mitglied einer Einheit (leichtgewichtig für die Einheiten-Anzeige).",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -7969,7 +8656,11 @@
             "description": "`true`, wenn diese Person als Führer der Einheit eingetragen ist."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal (LLH-2694, ADR-0206). Der Eintrag\nbleibt, damit Anzahl, Funktion und Position stimmen."
           },
           "staerke_position": {
             "oneOf": [
@@ -8498,6 +9189,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "EinlageAusgabe": {
+        "type": "string",
+        "description": "Ausgabeweg einer Einlage (LLH-2717): die App legt eine Meldung an, oder die Regie liest\nvor.",
+        "enum": [
+          "digital",
+          "sprechzettel"
+        ]
+      },
+      "EinlageZustand": {
+        "type": "string",
+        "description": "Was mit einer Einlage geschah (LLH-2717). Übersprungen lässt sich zurücknehmen,\neingespielt nicht.",
+        "enum": [
+          "offen",
+          "eingespielt",
+          "uebersprungen"
+        ]
       },
       "Einlageweg": {
         "type": "string",
@@ -11078,6 +11786,31 @@
           "bestaetigung_abgewiesen"
         ]
       },
+      "ErfasstZuordnung": {
+        "type": "object",
+        "description": "Zuordnung „erfasst“ durch die Regie (`PUT …/injects/{nr}/captured`): genau eines der Felder\noder keines (zurück zum Vorschlag).",
+        "properties": {
+          "etb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "none": {
+            "type": "boolean",
+            "description": "„Nicht erfasst“."
+          },
+          "report_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
       "Erhebung": {
         "type": "string",
         "description": "Erhebungsart einer Zahl (Plangröße oder Stand). Wire == `as_str()`.",
@@ -11585,6 +12318,13 @@
             "format": "int64",
             "description": "Rückverweis auf die Nachforderung, deren Anlage oder Stufe dieser Eintrag protokolliert\n(LLH-1104 D1/D6). Fehlt ohne Kopplung."
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, deren Konto den Eintrag\nerfasst hat (auch der ETB-Eintrag ihrer Meldung). Fehlt bei allem anderen."
+          },
           "received_at": {
             "type": "string"
           },
@@ -11926,14 +12666,50 @@
       },
       "ExerciseJump": {
         "type": "object",
-        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit, nur vorwärts.",
-        "required": [
-          "exercise_time_ms"
-        ],
+        "description": "Body von `POST …/exercise/jump`: die neue Übungszeit (nur vorwärts) oder ein Ziel, genau eins.",
         "properties": {
           "exercise_time_ms": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SprungZiel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExerciseLanguageModel": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/language-model` (LLH-2723): `true` = das Sprachmodell der Org\nformuliert den Wortlaut der gespielten Stellen, `false` = Textbausteine.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExercisePlayed": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/cast/{nr}/played` (LLH-2718): `true` = die App spielt die Stelle,\n`false` = Menschen besetzen sie.",
+        "required": [
+          "played"
+        ],
+        "properties": {
+          "played": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -11954,6 +12730,19 @@
           "script_id": {
             "type": "integer",
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExerciseSelfRun": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/self-run`.",
+        "required": [
+          "self_run"
+        ],
+        "properties": {
+          "self_run": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -13449,7 +14238,7 @@
       },
       "Funktionsansicht": {
         "type": "string",
-        "description": "Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in\n`migrations/0286_geraet_kopplung_einheit.sql`.",
+        "description": "Funktionsansicht eines gekoppelten Geräts. Wire-Werte stehen als CHECK in\n`migrations/0498_geraet_kopplung_leitstelle.sql`.",
         "enum": [
           "uhs-tablet",
           "uhs-laptop",
@@ -13459,7 +14248,8 @@
           "einsatzabschnitt",
           "verpflegung",
           "einheit",
-          "helfer"
+          "helfer",
+          "leitstelle"
         ]
       },
       "GefahrBewertungAnzeige": {
@@ -15591,6 +16381,23 @@
             "description": "Davon im Status `offen` (Rückruf steht aus)."
           }
         }
+      },
+      "InjectOutput": {
+        "type": "object",
+        "description": "Body von `PUT …/exercise/injects/{nr}/output`: der Ausgabeweg, `null` = Vorgabe.",
+        "properties": {
+          "output": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinlageAusgabe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "InstanzGefunden": {
         "type": "object",
@@ -18677,7 +19484,6 @@
         "description": "Eine Person der letzten Besetzung.",
         "required": [
           "ep_id",
-          "name",
           "ist_fuehrer"
         ],
         "properties": {
@@ -18713,7 +19519,11 @@
             "description": "Sie führte die Einheit."
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der Person; fehlt ohne Lesefreigabe Personal wie\n[`EinheitMitgliedPerson::name`] (LLH-2694)."
           }
         }
       },
@@ -19610,6 +20420,13 @@
             },
             "description": "Abgeleitet (LLH-1567, design.md D6): die nicht stornierten Personen, die aus dieser\nMeldung angelegt wurden, nach Registriernummer. Pseudonym wie im ETB. Fehlt ohne Patienten\n(auch in älteren Lageständen)."
           },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Meldung erfasst hat.\nFehlt bei allem, was Menschen erfasst haben."
+          },
           "prioritaet": {
             "$ref": "#/components/schemas/Prioritaet"
           },
@@ -20344,6 +21161,45 @@
             "description": "Davon „zugesagt“."
           }
         }
+      },
+      "Nachweis": {
+        "type": "object",
+        "description": "Ein Nachweis: Art, Kennung und laufende Nummer, sonst nichts.",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NachweisArt"
+          },
+          "no": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Laufende Nummer im Einsatz, wo es eine gibt (Meldung, ETB, Auftrag)."
+          }
+        }
+      },
+      "NachweisArt": {
+        "type": "string",
+        "description": "Art eines Nachweises; die Oberfläche zeigt ihn als „Meldung 12“, „ETB 34“ usw.",
+        "enum": [
+          "meldung",
+          "etb",
+          "auftrag",
+          "nachforderung",
+          "lage",
+          "gefahr",
+          "zone",
+          "zeichen"
+        ]
       },
       "NeuerArchivEmpfaenger": {
         "type": "object",
@@ -22145,6 +23001,13 @@
               "null"
             ],
             "description": "Nummer der Papier-Patientenanhängetasche (LLH-1326), zum Abgleich; nicht eindeutig."
+          },
+          "played_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke „gespielt“ (LLH-2718): die Rolle der gespielten Stelle, die die Person angelegt hat.\nFehlt bei allem, was Menschen angelegt haben."
           },
           "registrier_nr": {
             "type": "integer",
@@ -24698,6 +25561,34 @@
           "lagekarte"
         ]
       },
+      "ReaktionSetzen": {
+        "type": "object",
+        "description": "Reaktion von Hand (`PUT …/injects/{nr}/reactions/{kind}`); `met` fehlt: zurück zur Regel.",
+        "properties": {
+          "met": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReaktionStand": {
+        "type": "string",
+        "description": "Stand einer erwarteten Reaktion.",
+        "enum": [
+          "erfuellt",
+          "offen",
+          "entfaellt"
+        ]
+      },
       "RecipientBody": {
         "type": "object",
         "description": "Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse.",
@@ -26808,6 +27699,13 @@
           }
         }
       },
+      "SprungZiel": {
+        "type": "string",
+        "description": "Sprungziel von `POST …/exercise/jump` statt einer Übungszeit (LLH-2717).",
+        "enum": [
+          "next_inject"
+        ]
+      },
       "Staerke": {
         "type": "object",
         "description": "Taktische Stärke (FwDV 3 / DV 100): Führer / Unterführer / Mannschaft.\n`gesamt` wird berechnet, nicht gespeichert. `u16`, damit auch ein Verband/Stab\nüber 255 nicht anstößt. Wiederverwendbar für Personal/Einheiten (K&M‑2/3).\n`FromRow` über die Spalten `fuehrer`, `unterfuehrer`, `mannschaft`, damit eine Abfrage\ndie gezählte Stärke flach mitliefern kann (UHS, LFH-1045).",
@@ -27139,6 +28037,29 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "StammfahrzeugWahl": {
+        "type": "object",
+        "description": "Ein Stammfahrzeug zur Auswahl.",
+        "required": [
+          "id",
+          "funkrufname"
+        ],
+        "properties": {
+          "fahrzeugtyp": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "funkrufname": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -28282,12 +29203,63 @@
           }
         }
       },
+      "UebungAuswertung": {
+        "type": "object",
+        "description": "Die Auswertung einer Übung (`GET …/exercises/{uid}/evaluation`).",
+        "required": [
+          "exercise",
+          "editable",
+          "clock_exact",
+          "summary",
+          "injects",
+          "events",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungKandidat"
+            }
+          },
+          "clock_exact": {
+            "type": "boolean",
+            "description": "`false`: Die Übung lief vor dem Update; Übungszeiten sind Wanduhr-Näherungen."
+          },
+          "editable": {
+            "type": "boolean",
+            "description": "Ob die Regie hier zuordnen und setzen kann (aktiver Übungseinsatz an dieser Instanz)."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungEreignis"
+            },
+            "description": "Nach Eingang."
+          },
+          "exercise": {
+            "$ref": "#/components/schemas/AuswertungUebung"
+          },
+          "injects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungEinlage"
+            },
+            "description": "Nach geplanter Übungszeit. Solange die Übung nicht beendet ist, ohne offene Einlagen."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AuswertungZusammenfassung"
+          }
+        }
+      },
       "UebungBesetzung": {
         "type": "object",
         "description": "Drehbuch und Besetzung der offenen Übung, für die, die sie leiten.",
         "required": [
           "inject_count",
-          "cast"
+          "cast",
+          "language_model",
+          "language_model_available"
         ],
         "properties": {
           "cast": {
@@ -28300,6 +29272,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "language_model": {
+            "type": "boolean",
+            "description": "Schalter der Regie (LLH-2723): das Sprachmodell der Org formuliert den Wortlaut der\ngespielten Stellen, wenn sie eins hat."
+          },
+          "language_model_available": {
+            "type": "boolean",
+            "description": "Ob die Org eine nutzbare Anbindung Sprachmodell hat; setzt die Route (`routes::uebung`),\nsonst `false`."
+          },
           "script_title": {
             "type": [
               "string",
@@ -28309,15 +29289,192 @@
           }
         }
       },
+      "UebungEinlage": {
+        "type": "object",
+        "description": "Eine Einlage der offenen Übung, wie die Regie sie sieht: Wortlaut, Regie-Notiz und erwartete\nReaktion stehen nur hier, nie bei den Übenden.",
+        "required": [
+          "nr",
+          "at_ms",
+          "channel",
+          "from",
+          "text",
+          "expect",
+          "state",
+          "output"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Übungszeit der Einlage in Millisekunden ab Start."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Einlageweg"
+          },
+          "done_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Serverzeitpunkt (UTC, RFC 3339) des Einspielens oder Überspringens."
+          },
+          "done_exercise_time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Übungszeit in diesem Moment."
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reaktion"
+            }
+          },
+          "expect_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/EinlageAbsender"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "output": {
+            "$ref": "#/components/schemas/EinlageAusgabe",
+            "description": "Der Ausgabeweg, der gilt ([`wirksame_ausgabe`])."
+          },
+          "output_choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinlageAusgabe",
+                "description": "Der von der Regie gewählte Ausgabeweg; fehlt er, gilt die Vorgabe."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Die digital angelegte Meldung."
+          },
+          "report_no": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ihre laufende Nummer."
+          },
+          "state": {
+            "$ref": "#/components/schemas/EinlageZustand"
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UebungEinlagen": {
+        "type": "object",
+        "description": "Einlagen und Selbstlauf der offenen Übung (`GET …/exercise/injects`).",
+        "required": [
+          "self_run",
+          "injects"
+        ],
+        "properties": {
+          "injects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UebungEinlage"
+            },
+            "description": "Nach Übungszeit, bei gleicher Zeit nach Nummer."
+          },
+          "self_run": {
+            "type": "boolean",
+            "description": "Ohne Übungsleitung: alle Einlagen gehen digital zur Zeit ein."
+          }
+        }
+      },
+      "UebungEintrag": {
+        "type": "object",
+        "description": "Eine Übung des Einsatzes für die Auswahl (`GET …/exercises`).",
+        "required": [
+          "id",
+          "state",
+          "injects"
+        ],
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "injects": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/UebungZustand"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "UebungRolle": {
         "type": "object",
         "description": "Eine Rolle der Übung mit ihrer Stelle.",
         "required": [
           "nr",
           "role",
-          "kind"
+          "kind",
+          "played",
+          "facts"
         ],
         "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Faktenblatt der Stelle (LLH-2722): woraus sie Rückfragen beantwortet, je Fakt ein Satzteil\n(„2 von 8 Behandlungsplätzen frei“); leer, solange die Stelle nichts getan hat."
+          },
           "kind": {
             "$ref": "#/components/schemas/Rollenart"
           },
@@ -28325,8 +29482,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "played": {
+            "type": "boolean",
+            "description": "Die App spielt die Stelle (LLH-2718); `false` heißt besetzt: Menschen arbeiten dort."
+          },
           "role": {
             "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kurzer Zustandstext des Ablaufmodells („4 von 10 Plätzen belegt“); fehlt, solange die\nStelle nichts getan hat oder kein Modell sie spielt."
           },
           "uhs_id": {
             "type": [
@@ -28342,6 +29510,17 @@
               "null"
             ],
             "format": "int64"
+          },
+          "wording": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WortlautZaehler",
+                "description": "Wie der Wortlaut der Stelle bisher entstand (LLH-2723): so oft vom Sprachmodell, so oft vom\nTextbaustein. Fehlt, solange sie nichts gemeldet hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -32105,6 +33284,26 @@
           }
         }
       },
+      "WortlautZaehler": {
+        "type": "object",
+        "description": "Wie oft eine gespielte Stelle ihren Wortlaut vom Sprachmodell und wie oft vom Textbaustein\nbekam (LLH-2723). Wire englisch.",
+        "required": [
+          "model",
+          "template"
+        ],
+        "properties": {
+          "model": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "template": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Zaehlung": {
         "type": "object",
         "required": [
@@ -32962,6 +34161,27 @@
           "bereinigt",
           "original"
         ]
+      },
+      "ZuordnungEintrag": {
+        "type": "object",
+        "description": "Eine Zuordnung, wie die Verwaltung sie speichert.",
+        "required": [
+          "divera_id"
+        ],
+        "properties": {
+          "divera_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vehicle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

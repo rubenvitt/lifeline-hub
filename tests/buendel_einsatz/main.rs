@@ -102,7 +102,23 @@ mod loeschersuchen;
 mod nachbereitung;
 #[path = "../uebung.rs"]
 mod uebung;
+#[path = "../uebung_auswertung.rs"]
+mod uebung_auswertung;
 #[path = "../uebung_drehbuch.rs"]
 mod uebung_drehbuch;
+#[path = "../uebung_leitstelle.rs"]
+mod uebung_leitstelle;
+#[path = "../uebung_regie.rs"]
+mod uebung_regie;
+#[path = "../uebung_rueckfrage.rs"]
+mod uebung_rueckfrage;
+#[path = "../uebung_spieler.rs"]
+mod uebung_spieler;
+#[path = "../uebung_spieler_einheit.rs"]
+mod uebung_spieler_einheit;
+#[path = "../uebung_spieler_uhs.rs"]
+mod uebung_spieler_uhs;
+#[path = "../uebung_wortlaut.rs"]
+mod uebung_wortlaut;
 #[path = "../uhs_modulrecht.rs"]
 mod uhs_modulrecht;

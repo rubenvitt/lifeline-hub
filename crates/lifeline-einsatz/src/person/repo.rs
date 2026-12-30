@@ -3,7 +3,8 @@ use crate::error::AppError;
 use crate::feld_cas::{ExpectedValue, ExpectedValues};
 use sqlx::{SqliteConnection, SqlitePool};
 
-const SELECT_ALLE: &str = "\
+const SELECT_ALLE: &str = concat!(
+    "\
     SELECT id, einsatz_id, registrier_nr, status, name, vorname, geschlecht, \
            geburtsdatum, alter_geschaetzt, herkunft_adresse, antreff_ort, \
            melder_kontakt, notiz, erfasst_at, erfasst_von, geaendert_at, \
@@ -42,8 +43,11 @@ const SELECT_ALLE: &str = "\
              AS haushalt_nummer, \
            EXISTS (SELECT 1 FROM haushalt h WHERE h.id = einsatz_person.haushalt_id \
                      AND h.bezugsperson_id = einsatz_person.id) AS haushalt_bezugsperson, \
-           kostform, unvertraeglichkeiten \
-    FROM einsatz_person";
+           kostform, unvertraeglichkeiten, ",
+    crate::uebung::spieler::gespielt_von_sql!("einsatz_person.erfasst_von"),
+    " AS played_by \
+    FROM einsatz_person"
+);
 
 /// Eingabedaten beim Anlegen. Strings bereits getrimmt (Handler-Aufgabe);
 /// leere Werte sollten als `None` ankommen. Status ist immer `erfasst`.

@@ -17011,3 +17011,896 @@ async fn migration_0492_zeichen_kopfmarke_zu_verband() {
         "umgeschriebene Zeile rückt vor"
     );
 }
+
+/// LLH-2723: Schalter „Sprachmodell formuliert“ je Übung, Vorgabe an.
+#[tokio::test]
+async fn migration_0505_uebung_sprachmodell() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 505;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let an: i64 = sqlx::query_scalar("SELECT sprachmodell FROM uebung WHERE id = ?")
+        .bind(u)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        an, 1,
+        "bestehende Übungen formulieren mit Sprachmodell, wenn eingerichtet"
+    );
+    sqlx::query("UPDATE uebung SET sprachmodell = 2")
+        .execute(&pool)
+        .await
+        .expect_err("Sprachmodell ist ein Schalter");
+    sqlx::query("UPDATE uebung SET sprachmodell = 0")
+        .execute(&pool)
+        .await
+        .expect("aus");
+}
+
+/// LLH-2717: Regie. Bestehende Einlagen werden offen, Übungen ohne Selbstlauf; erledigt trägt
+/// Zeitpunkt und Übungszeit, nur eingespielt eine Meldung, und die Meldung zu löschen lässt die
+/// Einlage stehen.
+#[tokio::test]
+async fn migration_0494_uebung_regie() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 494;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO uebung_einlage (uebung_id, nr, zeit_ms, weg, absender_name, wortlaut) \
+         VALUES (?, 1, 0, 'funk', 'Polizei', 'Brücke gesperrt'), \
+                (?, 2, 60000, 'digital', 'Polizei', 'Straße frei')",
+    )
+    .bind(u)
+    .bind(u)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let (zustand, selbstlauf): (String, i64) = sqlx::query_as(
+        "SELECT (SELECT zustand FROM uebung_einlage WHERE nr = 1), \
+                (SELECT selbstlauf FROM uebung WHERE id = ?)",
+    )
+    .bind(u)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((zustand.as_str(), selbstlauf), ("offen", 0));
+
+    let setze = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    setze("UPDATE uebung_einlage SET zustand = 'eingespielt' WHERE nr = 1")
+        .await
+        .expect_err("erledigt braucht Zeitpunkt und Übungszeit");
+    setze("UPDATE uebung_einlage SET erledigt_at = '2026-12-29 10:00:00.000' WHERE nr = 1")
+        .await
+        .expect_err("offen trägt keinen Zeitpunkt");
+    setze("UPDATE uebung_einlage SET ausgabe = 'brieftaube' WHERE nr = 1")
+        .await
+        .expect_err("Ausgabe nur digital oder Sprechzettel");
+    setze("UPDATE uebung SET selbstlauf = 2")
+        .await
+        .expect_err("Selbstlauf ist ein Schalter");
+    setze(
+        "UPDATE uebung_einlage SET zustand = 'uebersprungen', \
+         erledigt_at = '2026-12-29 10:00:00.000', erledigt_uebungszeit_ms = 5000 WHERE nr = 1",
+    )
+    .await
+    .expect("übersprungen");
+
+    let m: i64 = sqlx::query_scalar(
+        "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, meldungsart, \
+                ereigniszeit, eingang_at, erfasst_von_id) \
+         VALUES (?, 1, 'Polizei', 'sonstige', 'Straße frei', 'lagemeldung', \
+                 '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE uebung_einlage SET meldung_id = ? WHERE nr = 1")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .expect_err("nur eine eingespielte Einlage trägt eine Meldung");
+    sqlx::query(
+        "UPDATE uebung_einlage SET zustand = 'eingespielt', erledigt_at = '2026-12-29 10:00:00.000', \
+         erledigt_uebungszeit_ms = 60000, meldung_id = ? WHERE nr = 2",
+    )
+    .bind(m)
+    .execute(&pool)
+    .await
+    .expect("eingespielt mit Meldung");
+    sqlx::query("UPDATE uebung SET regie_konto_id = ? WHERE id = ?")
+        .bind(b)
+        .bind(u)
+        .execute(&pool)
+        .await
+        .expect("Konto der Regie");
+    sqlx::query("DELETE FROM meldung WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (zustand, meldung): (String, Option<i64>) =
+        sqlx::query_as("SELECT zustand, meldung_id FROM uebung_einlage WHERE nr = 2")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((zustand.as_str(), meldung), ("eingespielt", None));
+}
+
+/// LLH-2718: gespielte Stellen. Bestehende Rollen werden gespielt und haben noch keinen Lauf; das
+/// Konto gehört höchstens einer Rolle, der Lauf ist JSON mit Grenze; die interne Kopplung verliert
+/// ihre Rolle, wenn die Übung geht.
+#[tokio::test]
+async fn migration_0495_uebung_spieler() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 495;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    for (nr, name) in [(1, "Leitstelle"), (2, "Regie")] {
+        sqlx::query(
+            "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) VALUES (?, ?, ?, 'leitstelle')",
+        )
+        .bind(u)
+        .bind(nr)
+        .bind(name)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    migriere_bis(&pool, VERSION).await;
+
+    let alt: (i64, Option<i64>, Option<i64>, Option<String>, Option<i64>) = sqlx::query_as(
+        "SELECT gespielt, lauf_ms, zufall, lauf, konto_id FROM uebung_rolle WHERE nr = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        alt,
+        (1, None, None, None, None),
+        "bestehende Rollen: gespielt, ohne Lauf"
+    );
+
+    let setzen = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    setzen("UPDATE uebung_rolle SET gespielt = 2 WHERE nr = 1")
+        .await
+        .expect_err("gespielt ist 0 oder 1");
+    setzen("UPDATE uebung_rolle SET lauf_ms = -1 WHERE nr = 1")
+        .await
+        .expect_err("Übungszeit nicht negativ");
+    setzen("UPDATE uebung_rolle SET lauf = '{' WHERE nr = 1")
+        .await
+        .expect_err("Lauf ist JSON");
+    sqlx::query("UPDATE uebung_rolle SET lauf = ? WHERE nr = 1")
+        .bind(format!("\"{}\"", "x".repeat(16_400)))
+        .execute(&pool)
+        .await
+        .expect_err("Lauf höchstens 16 KiB");
+    setzen("UPDATE uebung_rolle SET lauf = '{\"lage\":\"ruhig\"}', lauf_ms = 0 WHERE nr = 1")
+        .await
+        .expect("gültiger Lauf");
+
+    sqlx::query("UPDATE uebung_rolle SET konto_id = ? WHERE nr = 1")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .expect("Konto der Rolle");
+    sqlx::query("UPDATE uebung_rolle SET konto_id = ? WHERE nr = 2")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .expect_err("ein Konto gehört nur einer Rolle");
+
+    let rolle: i64 = sqlx::query_scalar("SELECT id FROM uebung_rolle WHERE nr = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let k: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, erstellt_von, \
+         laeuft_ab_at, uebung_rolle_id) VALUES (?, ?, 'lagemonitor', 'Gespielte Stelle', ?, \
+         '9999-12-31 23:59:59', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .bind(b)
+    .bind(rolle)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM uebung WHERE id = ?")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let nach: Option<i64> =
+        sqlx::query_scalar("SELECT uebung_rolle_id FROM geraet_kopplung WHERE id = ?")
+            .bind(k)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(nach, None, "die Kopplung verliert ihre Rolle mit der Übung");
+}
+
+/// LLH-2719: Übernahme einer gespielten Stelle durch ein echtes Gerät. Bestehende Rollen gelten
+/// als gespielt seit Beginn (`gespielt_seit` NULL); die Spalte nimmt einen Zeitpunkt.
+#[tokio::test]
+async fn migration_0496_uebung_spieler_uebernahme() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 496;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) VALUES (?, 1, 'UHS 1', 'uhs')",
+    )
+    .bind(u)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let alt: (i64, Option<String>) =
+        sqlx::query_as("SELECT gespielt, gespielt_seit FROM uebung_rolle WHERE nr = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(alt, (1, None), "bestehende Rollen: gespielt seit Beginn");
+    sqlx::query("UPDATE uebung_rolle SET gespielt_seit = datetime('now') WHERE nr = 1")
+        .execute(&pool)
+        .await
+        .expect("Zeitpunkt des Zurückschaltens");
+}
+
+// ── LLH-2721: gespielte Leitstelle als interne Gerätekopplung (0498) ───────────────────
+
+/// Der Rebuild von `geraet_kopplung` hält Bestand, Codes, Ereignisse und Gerätesitzungen 1:1,
+/// lässt die Ansicht `leitstelle` zu und weist eine unbekannte ab. Die Rolle einer Kopplung
+/// bleibt `ON DELETE SET NULL` (kein CHECK auf `uebung_rolle_id`, siehe Migration).
+#[tokio::test]
+async fn migration_0498_geraet_kopplung_leitstelle() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 498;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let konto = |name: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+                     VALUES (1, ?, ?, 'h') RETURNING id",
+            )
+            .bind(name)
+            .bind(name)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let u: i64 = sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING id")
+        .bind(e)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let rolle: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung_rolle (uebung_id, nr, rolle, art) \
+             VALUES (?, 1, 'Leitstelle', 'leitstelle') RETURNING id",
+    )
+    .bind(u)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let monitor: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                erstellt_von, laeuft_ab_at, gekoppelt_at, letzter_zugriff_at) \
+             VALUES (?, ?, 'lagemonitor', 'Monitor', ?, '2099-01-01 00:00:00', \
+                '2026-12-29 08:00:00', '2026-12-29 09:00:00') RETURNING id",
+    )
+    .bind(e)
+    .bind(konto("geraet-1").await)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let einheit: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                erstellt_von, laeuft_ab_at, uebung_rolle_id) \
+             VALUES (?, ?, 'einheit', 'Gespielt', ?, '9999-12-31 23:59:59', ?) RETURNING id",
+    )
+    .bind(e)
+    .bind(konto("geraet-2").await)
+    .bind(b)
+    .bind(rolle)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO geraet_kopplungscode (kopplung_id, code_hash, laeuft_ab_at) \
+             VALUES (?, 'hash', '2099-01-01 00:00:00')",
+    )
+    .bind(monitor)
+    .execute(&pool)
+    .await
+    .unwrap();
+    for k in [monitor, einheit] {
+        sqlx::query(
+            "INSERT INTO geraet_kopplung_ereignis (kopplung_id, ereignis, von) \
+                 VALUES (?, 'angelegt', ?)",
+        )
+        .bind(k)
+        .bind(b)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO session (token_hash, benutzer_id, expires_at, kopplung_id) \
+             SELECT 's' || id, benutzer_id, '2099-01-01 00:00:00', id FROM geraet_kopplung",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let zaehle = |tabelle: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                "SELECT COUNT(*) FROM {tabelle}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    type Zeile = (
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+    );
+    let bestand = || {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, Zeile>(
+                "SELECT id, ansicht, laeuft_ab_at, gekoppelt_at, letzter_zugriff_at, \
+                        uebung_rolle_id FROM geraet_kopplung ORDER BY id",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let vorher = bestand().await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    for (t, n) in [
+        ("geraet_kopplung", 2),
+        ("geraet_kopplungscode", 1),
+        ("geraet_kopplung_ereignis", 2),
+        ("session", 2),
+    ] {
+        assert_eq!(zaehle(t).await, n, "{t} überlebt den Umbau");
+    }
+    assert_eq!(bestand().await, vorher, "Bestand 1:1, ids unverändert");
+    let fk_verletzungen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fk_verletzungen, 0, "foreign_key_check ist leer");
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'geraet_kopplung_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    let indizes: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'geraet_kopplung' \
+             AND sql IS NOT NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(indizes, 12, "alle benannten Indizes zurück");
+
+    let anlegen = |ansicht: &'static str, name: &'static str| {
+        let pool = pool.clone();
+        let konto = konto(name);
+        async move {
+            let k = konto.await;
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                        erstellt_von, laeuft_ab_at, uebung_rolle_id) \
+                     VALUES (?, ?, ?, 'Leitstelle', ?, '9999-12-31 23:59:59', ?) RETURNING id",
+            )
+            .bind(e)
+            .bind(k)
+            .bind(ansicht)
+            .bind(b)
+            .bind(rolle)
+            .fetch_one(&pool)
+            .await
+        }
+    };
+    let leitstelle = anlegen("leitstelle", "geraet-3")
+        .await
+        .expect("Ansicht leitstelle zulässig");
+    anlegen("leitstand", "geraet-4")
+        .await
+        .expect_err("unbekannte Ansicht abgewiesen");
+
+    sqlx::query("DELETE FROM uebung_rolle WHERE id = ?")
+        .bind(rolle)
+        .execute(&pool)
+        .await
+        .expect("Rolle löschbar trotz Leitstellen-Kopplung");
+    let nach: Option<i64> =
+        sqlx::query_scalar("SELECT uebung_rolle_id FROM geraet_kopplung WHERE id = ?")
+            .bind(leitstelle)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(nach, None, "die Kopplung verliert ihre Rolle");
+}
+
+// ── LLH-2669: Webhook stößt den Abruf eines Adapters an (0502) ─────────────────────────
+
+/// 0502 legt `adapter_ausloeser` (je Adapter eine Adresse, mit ihm gelöscht) und
+/// `adapter_ausloeser_abgeloest` (bleibt nach dem Löschen des Adapters, geht mit der Org) an und
+/// gibt `admin_audit` die zwei Aktionen. Jede Audit-Zeile übersteht den Neubau.
+#[tokio::test]
+async fn migration_0502_adapter_ausloeser() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 502;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (_, benutzer) = bild_grundlage(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO adapter (id, org_id, art, name, intervall_s) \
+             VALUES ('d1', 1, 'divera', 'Divera', 60); \
+         INSERT INTO admin_audit (zeitpunkt, aktion, akteur_id, ziel, org_id) \
+             VALUES ('2026-12-29 10:00:00', 'adapter_freigabe_vermerkt', NULL, 'Divera', 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let audit = "SELECT id, aktion, ziel FROM admin_audit ORDER BY id";
+    let audit_vorher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let audit_nachher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        audit_nachher, audit_vorher,
+        "jede Audit-Zeile übersteht den Neubau"
+    );
+    for aktion in ["adapter_webhook_erzeugt", "adapter_webhook_entfernt"] {
+        sqlx::query("INSERT INTO admin_audit (aktion, ziel) VALUES (?, 'Divera')")
+            .bind(aktion)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("der neue CHECK nimmt {aktion}: {e}"));
+    }
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO adapter_ausloeser (adapter_id, schluessel_hash, angelegt_at, angelegt_von) \
+             VALUES ('d1', 'h1', '2026-12-29 10:00:00', ?)",
+    )
+    .bind(benutzer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(
+        sqlx::query(
+            "INSERT INTO adapter_ausloeser (adapter_id, schluessel_hash, angelegt_at) \
+                 VALUES ('d1', 'h2', '2026-12-29 10:00:00')",
+        )
+        .execute(&pool)
+        .await
+        .is_err(),
+        "höchstens eine Adresse je Adapter"
+    );
+    sqlx::query(
+        "INSERT INTO adapter_ausloeser_abgeloest (schluessel_hash, org_id, adapter_id, \
+             abgeloest_at) VALUES ('h0', 1, 'd1', '2026-12-29 09:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM adapter WHERE id = 'd1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let zaehle = |tabelle: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                "SELECT COUNT(*) FROM {tabelle}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(zaehle("adapter_ausloeser").await, 0, "geht mit dem Adapter");
+    assert_eq!(
+        zaehle("adapter_ausloeser_abgeloest").await,
+        1,
+        "der abgelöste Hash bleibt bekannt"
+    );
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'admin_audit_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0);
+    let fk: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fk, 0);
+}
+
+// ── LLH-2724: Auswertung der Übung (0503) ────────────────────────────────────────────────
+
+/// Zeitstempel der Meldung (erster Wert gewinnt, still in der Spiegel-Übernahme), Verlauf der
+/// Übungsuhr (laufende Übungen ohne Verlauf = Näherung) und die Zuordnung der Regie.
+#[tokio::test]
+async fn migration_0503_uebung_auswertung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 503;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let alt: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung (einsatz_id, zustand, gestartet_at, laeuft_seit) \
+         VALUES (?, 'laeuft', '2026-12-29 10:00:00.000', '2026-12-29 10:00:00.000') RETURNING id",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let meldung = |status: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                        ereigniszeit, eingang_at, erfasst_von_id, status, erstellt_at) \
+                 VALUES (?, (SELECT COALESCE(MAX(lfd_nr), 0) + 1 FROM meldung), 'UHS 1', \
+                         'funk', 'Lage', '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?, ?, \
+                         '2026-12-29 10:00:00') RETURNING id",
+            )
+            .bind(e)
+            .bind(b)
+            .bind(status)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let vorher = meldung("gesichtet").await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    let zeiten = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (Option<String>, Option<String>)>(
+                "SELECT gesichtet_at, bearbeitung_at FROM meldung WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(zeiten(vorher).await, (None, None), "Bestand bleibt leer");
+    let verlauf: Option<String> = sqlx::query_scalar("SELECT uhr_verlauf FROM uebung WHERE id = ?")
+        .bind(alt)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(verlauf, None, "gestartete Übung ohne Verlauf: Näherung");
+    sqlx::query(
+        "UPDATE uebung SET zustand = 'beendet', laeuft_seit = NULL, beendet_at = datetime('now'), \
+         beendet_grund = 'manuell'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let neu: String =
+        sqlx::query_scalar("INSERT INTO uebung (einsatz_id) VALUES (?) RETURNING uhr_verlauf")
+            .bind(e)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(neu, "[]", "neue Übung beginnt mit leerem Verlauf");
+    sqlx::query("UPDATE uebung SET uhr_verlauf = '{}' WHERE id = ?")
+        .bind(alt)
+        .execute(&pool)
+        .await
+        .expect_err("Verlauf ist eine Liste");
+
+    // Neu angelegt: neu bleibt leer, gleich gesichtet bekommt die Anlagezeit.
+    let m = meldung("neu").await;
+    assert_eq!(zeiten(m).await, (None, None));
+    let gleich = meldung("gesichtet").await;
+    assert_eq!(
+        zeiten(gleich).await,
+        (Some("2026-12-29 10:00:00".into()), None)
+    );
+
+    // Wechsel: gesichtet, dann Bearbeiter; zurück auf neu und wieder weiter ändert nichts.
+    let setze = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(sql).bind(m).execute(&pool).await.unwrap();
+        }
+    };
+    setze("UPDATE meldung SET status = 'gesichtet' WHERE id = ?").await;
+    let (g1, bb) = zeiten(m).await;
+    assert!(g1.is_some() && bb.is_none(), "gesichtet gestempelt");
+    sqlx::query("UPDATE meldung SET gesichtet_at = '2026-12-29 10:05:00' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    setze("UPDATE meldung SET bearbeiter_id = (SELECT MIN(id) FROM benutzer) WHERE id = ?").await;
+    let (g2, b2) = zeiten(m).await;
+    assert_eq!(
+        g2.as_deref(),
+        Some("2026-12-29 10:05:00"),
+        "erster Wert gewinnt"
+    );
+    assert!(b2.is_some(), "erster Bearbeiter stempelt die Bearbeitung");
+    sqlx::query("UPDATE meldung SET bearbeitung_at = '2026-12-29 10:06:00' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    setze("UPDATE meldung SET status = 'neu', bearbeiter_id = NULL WHERE id = ?").await;
+    setze("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?").await;
+    assert_eq!(
+        zeiten(m).await,
+        (
+            Some("2026-12-29 10:05:00".into()),
+            Some("2026-12-29 10:06:00".into())
+        ),
+        "Zurücksetzen und erneutes Bearbeiten überschreibt nichts"
+    );
+
+    // In der Spiegel-Übernahme schweigen die Trigger.
+    let still = meldung("neu").await;
+    sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(still)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM spiegel_uebernahme")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        zeiten(still).await,
+        (None, None),
+        "Spiegel-Übernahme setzt nichts"
+    );
+
+    // Zuordnung der Regie: nie beide Verweise, nur bekannte Arten, Handsetzung ist ein Objekt.
+    let einlage: i64 = sqlx::query_scalar(
+        "INSERT INTO uebung_einlage (uebung_id, nr, zeit_ms, weg, absender_name, wortlaut) \
+         VALUES (?, 1, 0, 'funk', 'Polizei', 'Brücke gesperrt') RETURNING id",
+    )
+    .bind(alt)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let etb: i64 = sqlx::query_scalar(
+        "INSERT INTO etb_eintrag (einsatz_id, lfd_nr, typ, inhalt, erfasser_id, ereigniszeit) \
+         VALUES (?, 1, 'meldung', 'Brücke gesperrt', ?, '2026-12-29 10:00:00') RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let zuordnen = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(sql)
+                .bind(m)
+                .bind(etb)
+                .bind(einlage)
+                .execute(&pool)
+                .await
+        }
+    };
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = ?, \
+         erfasst_zuordnung = 'regie' WHERE id = ?",
+    )
+    .await
+    .expect_err("Meldung oder ETB-Eintrag, nicht beides");
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = NULL + ?, \
+         erfasst_zuordnung = 'vielleicht' WHERE id = ?",
+    )
+    .await
+    .expect_err("Zuordnung nur regie oder keine");
+    zuordnen(
+        "UPDATE uebung_einlage SET erfasst_meldung_id = ?, erfasst_etb_id = NULL + ?, \
+         erfasst_zuordnung = 'regie', reaktion_regie = '{\"etb\":{\"met\":true}}' WHERE id = ?",
+    )
+    .await
+    .expect("Zuordnung der Regie");
+    sqlx::query("UPDATE uebung_einlage SET reaktion_regie = '[]' WHERE id = ?")
+        .bind(einlage)
+        .execute(&pool)
+        .await
+        .expect_err("Handsetzung ist ein Objekt");
+    sqlx::query("DELETE FROM meldung WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .expect("Meldung löschbar trotz Zuordnung");
+    let nach: (Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT erfasst_meldung_id, erfasst_zuordnung FROM uebung_einlage WHERE id = ?",
+    )
+    .bind(einlage)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        nach,
+        (None, Some("regie".into())),
+        "Verweis fällt, Zuordnung bleibt"
+    );
+}
+
+// ── Nachzug LLH-2724: Statuszeiten der Meldung in Sekunden (0507) ─────────────────────────
+
+/// Der Trigger schreibt das kanonische Format, schon geschriebene Millisekunden werden gekürzt.
+#[tokio::test]
+async fn migration_0507_meldung_status_zeit_sekunden() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 507;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let meldung = |status: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                        ereigniszeit, eingang_at, erfasst_von_id, status, erstellt_at) \
+                 VALUES (?, (SELECT COALESCE(MAX(lfd_nr), 0) + 1 FROM meldung), 'UHS 1', \
+                         'funk', 'Lage', '2026-12-29 10:00:00', '2026-12-29 10:00:00', ?, ?, \
+                         '2026-12-29 10:00:00') RETURNING id",
+            )
+            .bind(e)
+            .bind(b)
+            .bind(status)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let alt = meldung("neu").await;
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(alt)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let zeiten = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (Option<String>, Option<String>)>(
+                "SELECT gesichtet_at, bearbeitung_at FROM meldung WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let (g, _) = zeiten(alt).await;
+    assert_eq!(
+        g.as_deref().map(str::len),
+        Some(23),
+        "vorher mit Millisekunden"
+    );
+
+    migriere_bis(&pool, VERSION).await;
+
+    let kanonisch =
+        |w: Option<String>| w.is_some_and(|s| crate::zeit::ist_gespeicherter_zeitpunkt(&s));
+    let (g, bz) = zeiten(alt).await;
+    assert!(kanonisch(g) && kanonisch(bz), "Bestand gekürzt");
+    let m = meldung("neu").await;
+    sqlx::query("UPDATE meldung SET status = 'gesichtet' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE meldung SET status = 'in_bearbeitung' WHERE id = ?")
+        .bind(m)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (g, bz) = zeiten(m).await;
+    assert!(kanonisch(g) && kanonisch(bz), "Trigger schreibt Sekunden");
+}

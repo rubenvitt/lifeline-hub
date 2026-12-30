@@ -668,6 +668,58 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/exercise/cast",
             get(routes::uebung::besetzung_lesen).put(routes::uebung::besetzung_aendern),
         )
+        // LLH-2718: eine Stelle gespielt oder besetzt, auch während der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/cast/{nr}/played",
+            put(routes::uebung::gespielt_setzen),
+        )
+        // LLH-2723: Schalter „Sprachmodell formuliert“ der Übung.
+        .route(
+            "/api/incidents/{id}/exercise/language-model",
+            put(routes::uebung::sprachmodell_setzen),
+        )
+        // LLH-2717: Regie, Einlagen einspielen, überspringen, Ausgabeweg und Selbstlauf.
+        .route(
+            "/api/incidents/{id}/exercise/injects",
+            get(routes::uebung::einlagen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/play",
+            post(routes::uebung::einspielen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/skip",
+            post(routes::uebung::ueberspringen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/reopen",
+            post(routes::uebung::wieder_aufnehmen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/injects/{nr}/output",
+            put(routes::uebung::ausgabe_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercise/self-run",
+            put(routes::uebung::selbstlauf),
+        )
+        // LLH-2724: Auswertung der Übung, auch nach dem Ende und dem Abschluss lesbar.
+        .route(
+            "/api/incidents/{id}/exercises",
+            get(routes::uebung::uebungen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation",
+            get(routes::uebung::auswertung),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/captured",
+            put(routes::uebung::erfasst_setzen),
+        )
+        .route(
+            "/api/incidents/{id}/exercises/{uid}/evaluation/injects/{nr}/reactions/{kind}",
+            put(routes::uebung::reaktion_setzen),
+        )
         // LLH-1814: binnen 24 Stunden wieder öffnen (Einsatzleitung oder Admin der Einsatz-Org).
         .route(
             "/api/incidents/{id}/reopen",
@@ -2663,6 +2715,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::adapter::check),
         )
         .route("/api/admin/adapter/{id}/pause", post(routes::adapter::halt))
+        // LLH-2669: Webhook-Adresse, die den Abruf anstößt.
+        .route(
+            "/api/admin/adapter/{id}/webhook",
+            post(routes::adapter::create_webhook).delete(routes::adapter::delete_webhook),
+        )
         // LLH-1195: „Beispielmail prüfen“ an einer Anbindung „Postfach“; speichert nichts.
         .route(
             "/api/admin/adapter/{id}/mail-test",
@@ -2697,6 +2754,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/admin/adapter/{id}/planned-events",
             get(routes::adapter::list_veranstaltungen),
+        )
+        // LLH-2670: Zuordnung der Divera-Fahrzeuge zu Stammfahrzeugen (Art `divera_fms`).
+        .route(
+            "/api/admin/adapter/{id}/vehicles",
+            get(routes::adapter::get_divera_zuordnung).put(routes::adapter::put_divera_zuordnung),
         )
         // LLH-1654: Einwurf-Zugänge (Absender ohne Signatur, ADR-0023) verwalten. Die Einwürfe
         // selbst nimmt `public_api::einwurf` an.

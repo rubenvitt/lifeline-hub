@@ -102,6 +102,8 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   adapter_fortgesetzt: 'Adapter fortgesetzt',
   adapter_freigabe_vermerkt: 'Freigabe des Aufgabenträgers an einer Anbindung vermerkt',
   adapter_freigabe_entfernt: 'Freigabe des Aufgabenträgers an einer Anbindung entfernt',
+  adapter_webhook_erzeugt: 'Webhook-Adresse einer Anbindung erzeugt',
+  adapter_webhook_entfernt: 'Webhook-Adresse einer Anbindung entfernt',
   fremdebenen_lan_erlaubt: 'Fremdebenen: Ziele im lokalen Netz erlaubt',
   fremdebenen_lan_entzogen: 'Fremdebenen: Ziele im lokalen Netz nicht mehr erlaubt',
   ortung_eingeschaltet: 'Ortung im Einsatz eingeschaltet',

@@ -53,6 +53,7 @@ calculators	Rechner
 callback	-
 cancel	abbrechen
 candidates	Kandidaten
+captured	erfasst
 care	Betreuung
 case-file	Einsatzakte
 cast	Besetzung
@@ -127,10 +128,12 @@ enrollment	-
 etb	ETB
 etb-snippets	ETB-Bausteine
 evacuation	Evakuierung
+evaluation	Auswertung
 events	-
 execution	Vollzug
 exercise	Übung
 exercise-scripts	Drehbücher
+exercises	Übungen
 existing	vorhandene
 expected	erwartet
 export	-
@@ -177,6 +180,7 @@ incident-suggestions	Einsatzvorschläge
 incident-templates	Einsatzvorlagen
 incidents	Einsätze
 info-line	Infotelefon
+injects	Einlagen
 injuries	Verletzungen
 instance	Instanz
 intake	Einwurf
@@ -251,6 +255,7 @@ organization	Organisation
 origin	Herkunft
 out-of-service	außer Dienst
 outbound-check	Ausgangsprüfung
+output	Ausgabeweg
 overlays	Fachebenen
 pair	koppeln
 pairings	Kopplungen
@@ -273,6 +278,8 @@ plan	-
 plan-template	Planvorlage
 planned-events	Veranstaltungen
 plans	Planungen
+play	einspielen
+played	gespielt
 position	-
 positions	Stellen
 posts	Posten
@@ -291,6 +298,7 @@ qualifications	Qualifikationen
 raster	-
 rating	Bewertung
 reachability	Erreichbarkeit
+reactions	Reaktionen
 reactivate	reaktivieren
 read	gelesen
 read-marker	Lesemarke
@@ -341,6 +349,7 @@ sections	Abschnitte
 sectors	Einsatzabschnitte
 seen	gesehen
 selection	Auswahl
+self-run	Selbstlauf
 sessions	Sitzungen
 set	festlegen
 settings	Einstellungen
@@ -359,6 +368,7 @@ situation-reports	Lageberichte
 situation-seen	Lage gesehen
 situation-snapshots	Lage-Snapshots
 sketches	Skizzen
+skip	überspringen
 snapshots	Schnappschüsse
 sources	Quellen
 split	aufteilen
@@ -399,6 +409,7 @@ transfer	Übernahme
 transport	-
 transport-means	Transportmittel
 triage	Sichtung
+trigger	Abruf anstoßen
 types	Arten
 uhs	UHS
 uhs-occupancy	UHS-Belegung

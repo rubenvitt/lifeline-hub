@@ -174,6 +174,11 @@ pub fn router() -> OpenApiRouter<crate::app_zustand::AppState> {
             einwurf::routen::position_get,
             einwurf::routen::position_post
         ))
+        // Webhook stößt den Abruf einer Anbindung an (LLH-2669); Schlüssel wie beim Einwurf.
+        .routes(routes!(
+            einwurf::routen::abruf_get,
+            einwurf::routen::abruf_post
+        ))
 }
 
 /// Das fertige Dokument, einmal aus [`router`] gebaut.

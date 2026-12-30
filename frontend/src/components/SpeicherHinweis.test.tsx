@@ -5,8 +5,10 @@ import {
   RechteHinweis,
   SeitenHinweise,
   SpeicherFehler,
+  TITEL_UNKLAR,
   ZeilenFehler,
   fehlerText,
+  speicherFehlerTitel,
 } from './SpeicherHinweis';
 
 describe('fehlerText', () => {
@@ -48,6 +50,37 @@ describe('SpeicherFehler', () => {
   it('nimmt einen eigenen Titel, wenn die Seite einen braucht', () => {
     render(<SpeicherFehler fehler={new ApiError(409, 'Konflikt')} titel="Nicht übernommen" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Nicht übernommen');
+  });
+
+  // LLH-2696: „nicht angelegt“ über „ob die Aktion angekommen ist, ist unklar“ widerspräche sich.
+  it('unklarer Ausgang: „Ausgang unklar“ statt „… nicht angelegt“, der Gegenstand bleibt', () => {
+    render(<SpeicherFehler fehler={new AusgangUnbekannt()} titel="Erinnerung nicht angelegt" />);
+    const alarm = screen.getByRole('alert');
+    expect(alarm).toHaveTextContent(`Erinnerung: ${TITEL_UNKLAR}`);
+    expect(alarm).not.toHaveTextContent('nicht angelegt');
+  });
+
+  it.each([
+    ['Import Starkregen fehlgeschlagen', `Import Starkregen: ${TITEL_UNKLAR}`],
+    ['Nicht gespeichert', TITEL_UNKLAR],
+    ['Schwebt', TITEL_UNKLAR],
+  ])('unklarer Ausgang: „%s“ wird „%s“', (titel, erwartet) => {
+    expect(speicherFehlerTitel(new AusgangUnbekannt(), titel)).toBe(erwartet);
+  });
+
+  it('unklarer Ausgang ohne Titel: „Ausgang unklar“', () => {
+    render(<SpeicherFehler fehler={new AusgangUnbekannt()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(TITEL_UNKLAR);
+  });
+
+  it('unklarer Ausgang: ein Titel, der „unklar“ selbst nennt, bleibt', () => {
+    render(<SpeicherFehler fehler={new AusgangUnbekannt()} titel="Ablage unklar" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Ablage unklar');
+  });
+
+  it('nicht abgeschickt: der Titel der Seite bleibt', () => {
+    render(<SpeicherFehler fehler={new NetzFehler()} titel="Erinnerung nicht angelegt" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Erinnerung nicht angelegt');
   });
 });
 

@@ -141,7 +141,8 @@ describe('Ohne Freigabe des Personals', () => {
     expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
-  it('steht am Einheitsführer weder ein Name noch eine Wahl', async () => {
+  it('nennt den Einheitsführer ohne Wahl, die Besatzung ohne Namen (LLH-2694)', async () => {
+    // Wie der Server ohne Freigabe Personal antwortet: Führer mit Namen, Besatzung ohne.
     stand.einheiten = stand.einheiten.map((e) =>
       e.id === 1
         ? ({
@@ -149,8 +150,8 @@ describe('Ohne Freigabe des Personals', () => {
             fuehrer_id: 1,
             fuehrer_name: 'Muster, Max',
             personal_mitglieder: [
-              { ep_id: 1, name: 'Muster, Max', ist_fuehrer: true },
-              { ep_id: 2, name: 'Platz, Nora', ist_fuehrer: false },
+              { ep_id: 1, ist_fuehrer: true },
+              { ep_id: 2, ist_fuehrer: false },
             ],
           } as unknown as Einheit)
         : e,
@@ -159,11 +160,8 @@ describe('Ohne Freigabe des Personals', () => {
     const a = await akte();
     await klappe('Angaben', a);
     expect(await knopf(/^Bemerkung/, a)).toBeVisible();
-    expect(a).toHaveTextContent('Einheitsführerkeine Freigabe');
+    expect(a).toHaveTextContent('EinheitsführerMuster, Max');
     expect(within(a).queryByRole('button', { name: /^Einheitsführer/ })).toBeNull();
-    for (const zu of [...a.querySelectorAll('details:not([open]) > summary')])
-      await userEvent.click(zu);
-    expect(a.textContent).not.toMatch(/Muster, Max|Platz, Nora/);
   });
 });
 

@@ -601,6 +601,46 @@ describe('Grundriss – vorgemerkter Verbleib am Ort (LLH-1138, `frontend/src/of
   });
 });
 
+describe('Grundriss – gespielte Patienten (LLH-2719)', () => {
+  it('zeigt die Marke „gespielt“ am Platz statt „belegt“ und an der Person im Wartebereich', async () => {
+    const aufPlatz = person({
+      id: 7,
+      registrier_nr: 7,
+      aktuelle_uhs_id: 1,
+      aktueller_platz_id: 10,
+      played_by: 'UHS 1',
+    });
+    const wartend = person({
+      id: 8,
+      registrier_nr: 8,
+      aktuelle_uhs_id: 1,
+      aktueller_platz_id: null,
+      played_by: 'UHS 1',
+    });
+    const echt = person({ id: 9, registrier_nr: 9, aktuelle_uhs_id: 1, aktueller_platz_id: 11 });
+    const uhs = uhsDetail({
+      plaetze: [platz({ id: 10, bezeichnung: 'Bett 1' }), platz({ id: 11, bezeichnung: 'Bett 2' })],
+    });
+    renderGrundriss(uhs, [aufPlatz, wartend, echt]);
+    const karte = (await screen.findByText('Bett 1')).closest(
+      '[data-testid="platz-karte"]',
+    ) as HTMLElement;
+    expect(await within(karte).findByText('gespielt · UHS 1')).toBeInTheDocument();
+    expect(within(karte).queryByText('belegt')).toBeNull();
+    expect(karte.querySelector('[data-lfh="personenkarte"]')).toHaveAttribute(
+      'title',
+      'R-007 · unbekannt · gespielt · UHS 1',
+    );
+    const zweite = screen.getByText('Bett 2').closest('[data-testid="platz-karte"]') as HTMLElement;
+    expect(within(zweite).getByText('belegt')).toBeInTheDocument();
+    expect(within(zweite).queryByText(/gespielt/)).toBeNull();
+    const zeile = screen
+      .getAllByTestId('personen-zeile')
+      .find((z) => z.textContent?.includes('R-008')) as HTMLElement;
+    expect(within(zeile).getByText('gespielt · UHS 1')).toBeInTheDocument();
+  });
+});
+
 describe('Grundriss – Plätze nach Typ anlegen (LFH-16)', () => {
   it('legt über Typ + Menge mehrere Plätze an (Bulk, ohne Namensvergabe)', async () => {
     const uhs = uhsDetail({ plaetze: [], status: 'geplant' });

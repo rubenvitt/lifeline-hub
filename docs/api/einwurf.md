@@ -1,7 +1,8 @@
 # Einwurf: einliefern ohne Signatur
 
 Ein Einwurf-Zugang ist für Absender gedacht, die nur eine URL aufrufen können: BOSWatch 3 (GET
-mit Platzhaltern), FE2 mit „URL öffnen“, der Divera-Webhook, OsmAnd und der Traccar-Client. Wer
+mit Platzhaltern), FE2 mit „URL öffnen“, OsmAnd und der Traccar-Client. Der Divera-Webhook
+geht an die Webhook-Adresse eines Adapters (Abschnitt „Abruf anstoßen“). Wer
 signieren kann, nimmt den [Maschinenzugang](maschinenzugang.md). Der Vertrag steht im
 OpenAPI-Dokument (`docs/api/public-v1.json`, `GET /api/v1/openapi.json`); Entscheidung:
 [ADR-0023](../architektur/entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md).
@@ -139,6 +140,27 @@ Sekunden in der Zukunft, gilt die Serverzeit. Ein Fix mit älterem Zeitpunkt als
 Fahrzeug (auch eine von Hand gesetzte) wird dort nicht übernommen. Je Fahrzeug schreibt die
 Ortung höchstens einen Fix je 15 Sekunden Messzeit; ein zu früher folgt als jüngste Position nach
 Ablauf.
+
+## Abruf anstoßen
+
+Ein Adapter, dessen Art einen Webhook nimmt (bisher Divera 24/7), bekommt in seiner Ansicht auf
+Wunsch eine Webhook-Adresse (LLH-2669, `crates/lifeline-fachmodule/src/adapter/ausloeser.rs`):
+
+```text
+https://hub.example/api/v1/intake/llh_ew_Q2x…/trigger
+```
+
+- GET oder POST; Abfrage und Body werden nicht gelesen, nichts wird abgelegt. Der Aufruf zieht nur
+  den nächsten Abruf des Adapters vor: Der Lauf ruft binnen fünf Sekunden ab, frühestens zehn
+  Sekunden nach dem letzten erfolgreichen Abruf. Mehrere Aufrufe darin werden ein Abruf. Kam ein
+  Aufruf, während gerade abgerufen wurde, folgt zehn Sekunden danach noch einer.
+- Angehalten oder in der Wartezeit nach einem Fehler zieht der Aufruf nichts vor; die Antwort ist
+  trotzdem `204`.
+- Schlüssel, TLS-Pflicht, Maskierung im Log und Sperre der Quelle wie beim Einwurf. Der Schlüssel
+  eines Einwurf-Zugangs ergibt hier `403 missing_scope`, umgekehrt ebenso. Eine gewechselte oder
+  entfernte Adresse bleibt bekannt, auch nach dem Löschen des Adapters, und zählt nicht als
+  Fehlversuch.
+- Drossel: 30 Aufrufe am Stück je Adapter, einer je zwei Sekunden nach.
 
 ## Antworten
 
