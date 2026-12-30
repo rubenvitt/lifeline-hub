@@ -20,7 +20,8 @@ import './FilterBereich.css';
 export interface GesetzteWahl {
   /** „Status: Im Einsatz“, je Merkmal einer; er ist zugleich der Schlüssel. */
   text: string;
-  onAufheben: () => void;
+  /** Fehlt nur der Vorgabe selbst (`buildVorgabeWahl`): Sie steht da, zählt aber nicht. */
+  onAufheben?: () => void;
   /**
    * Verbirgt sie Einträge? Vorgabe ja. „Filter (n)“ warnt vor Verborgenem: Sortierung, Ansicht und was
    * die Liste erweitert, geben `false` an, zählen nicht und bleiben bei „Alle aufheben“ stehen.
@@ -28,7 +29,15 @@ export interface GesetzteWahl {
   isEinschraenkung?: boolean;
 }
 
-const isEinschraenkend = ({ isEinschraenkung = true }: GesetzteWahl) => isEinschraenkung;
+const isEinschraenkend = ({ isEinschraenkung = true, onAufheben }: GesetzteWahl) =>
+  isEinschraenkung && onAufheben !== undefined;
+
+/**
+ * Die Vorgabe einer Liste, solange sie selbst Einträge verbirgt: Hinter „Filter“ sähe sonst niemand, dass
+ * neben den offenen noch vermisste Tiere erfasst sind.
+ */
+export const buildVorgabeWahl = (text: string, gezeigt: number, gesamt: number): GesetzteWahl[] =>
+  gezeigt < gesamt ? [{ text: `${text} (${gezeigt} von ${gesamt})` }] : [];
 
 /** Die Zahl in „Filter (n)“, auch für Seiten, die die Taste selbst tragen. */
 export const countEinschraenkungen = (gesetzt: readonly GesetzteWahl[]): number =>
@@ -223,12 +232,14 @@ export function GesetzteWahlen({
       {gesetzt.map(({ text, onAufheben }) => (
         <span key={text} className="lfh-filterbereich__wahl">
           {text}
-          <Button
-            type="text"
-            aria-label={`${text} aufheben`}
-            icon={<IconKreuz />}
-            onClick={() => hebeAuf(onAufheben)}
-          />
+          {onAufheben && (
+            <Button
+              type="text"
+              aria-label={`${text} aufheben`}
+              icon={<IconKreuz />}
+              onClick={() => hebeAuf(onAufheben)}
+            />
+          )}
         </span>
       ))}
       {onSucheLeeren && einschraenkungen.length === 0 && (
@@ -241,7 +252,7 @@ export function GesetzteWahlen({
           type="link"
           onClick={() =>
             hebeAuf(() => {
-              for (const { onAufheben } of einschraenkungen) onAufheben();
+              for (const { onAufheben } of einschraenkungen) onAufheben?.();
               onSucheLeeren?.();
             })
           }

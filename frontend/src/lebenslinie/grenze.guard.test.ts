@@ -80,6 +80,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
       'brauchen; ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'alarm/useEingangshinweis',
+    namen: ['istEingabefeld'],
+    grund: 'Eine Antwort, ob gerade jemand tippt, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/useMinutenTakt',
     namen: ['useMinutenTakt'],
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',

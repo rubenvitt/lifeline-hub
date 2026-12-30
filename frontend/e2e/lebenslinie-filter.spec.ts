@@ -240,3 +240,22 @@ test('ein anderer Status baut die Liste neu auf: „Filter“ bleibt offen, der 
   await page.getByRole('button', { name: 'Status: Abgeschlossen aufheben' }).click();
   await expect(gesetzt(page)).toHaveCount(0);
 });
+
+test('am Tablet quer behält das Feld Text und Fokus, wenn die Tastatur das Fenster niedrig macht', async ({
+  page,
+}) => {
+  const schaeden = seite('Schäden');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await ladeInDichte(page, seitenPfad(schaeden, lage), 'komfortabel');
+  await seiteSteht(page, schaeden, 'neu');
+  const status = page.getByRole('radio', { name: 'Abgeschlossen' });
+  await expect(status).toBeVisible();
+  await suche(page).fill('Markt');
+  await page.setViewportSize({ width: 1280, height: 400 });
+  // Der Rahmen folgt der Höhe, die Seite nicht: kein „Filter“, und die Wahl steht weiter offen da.
+  await expect(filter(page)).toHaveCount(0);
+  await expect(status).toBeVisible();
+  await expect(suche(page)).toBeFocused();
+  await page.keyboard.type(' 1');
+  await expect(suche(page)).toHaveValue('Markt 1');
+});

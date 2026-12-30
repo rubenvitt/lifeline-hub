@@ -651,7 +651,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     gesperrt ist: Dann steht sie beim Grund, und unten bleibt „Als Nächstes“.
   - **Filter, Sortierung und Ansicht** gehen in `components/FilterBereich.tsx`: Die Suche bleibt
     stehen, alles andere liegt hinter einer Taste (`FilterKnopf`), jede gesetzte Wahl steht als Text mit
-    „aufheben“ da. „Filter (n)“ zählt nur, was Einträge verbirgt (`isEinschraenkung`). Nie zwei
+    „aufheben“ da. „Filter (n)“ zählt nur, was Einträge verbirgt (`isEinschraenkung`). Verbirgt
+    schon die Vorgabe etwas, steht sie als Text ohne „aufheben“ da und zählt nicht („Status: Offen
+    (1 von 2)“, `buildVorgabeWahl`), außer der Kopf zählt es auf („1 Entwurf, 1 freigegeben“). Nie zwei
     „Filter“ auf einer Seite: Trägt der Kopf die Taste, bekommt der Bereich `isOffen`.
   - **Zahlen über einer Liste** sind eine Zeile (`.lfh-zahlenzeile`), die in sich rollt. `hasZiele`
     hält ihre Höhe, wo eine Zahl erst mit den Daten zum Ziel wird. Ein `KlappBand` gibt es hier nicht:

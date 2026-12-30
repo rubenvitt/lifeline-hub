@@ -17,7 +17,11 @@ import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fi
 import { server } from '../../test/server';
 import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
-import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
+import {
+  sendeBreitenAenderung,
+  setzeViewportBreite,
+  setzeViewportHoehe,
+} from '../../test/viewport';
 import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import Rahmen from './Rahmen';
@@ -93,6 +97,7 @@ function SeiteMitTaste() {
       }
     >
       <p data-testid="handy">{handy ? `Handy: ${handy.titel}` : 'breit'}</p>
+      <input aria-label="Suche" />
       <Link to="/einsaetze/7/etb">Zum ETB</Link>
     </EinsatzSeite>
   );
@@ -455,6 +460,28 @@ describe('Haupttaste einer alten Seite', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Zum ETB' }));
     await screen.findByTestId('seite');
     expect(unten().querySelector('.ll-rahmen-haupt')).toBeEmptyDOMElement();
+  });
+
+  it('am Tablet baut die Tastatur unter einem Feld die Seite nicht um, ein niedriges Fenster ohne sie schon', async () => {
+    setzeViewportBreite(1280);
+    setzeViewportHoehe(800);
+    await renderRahmen('/einsaetze/7/schaeden');
+    const setzeHoehe = (hoehe: number) =>
+      act(() => {
+        setzeViewportHoehe(hoehe);
+        // Sagt den Hörern Bescheid, auch wenn sich nur die Höhe ändert.
+        sendeBreitenAenderung(1280);
+      });
+    const feld = screen.getByRole('textbox', { name: 'Suche' });
+    act(() => feld.focus());
+    setzeHoehe(400);
+    expect(screen.getByTestId('handy')).toHaveTextContent('breit');
+    // Der Druck auf eine Taste nimmt dem Feld den Fokus, bevor die Tastatur weicht: Auch dann rückt nichts.
+    act(() => feld.blur());
+    expect(screen.getByTestId('handy')).toHaveTextContent('breit');
+    setzeHoehe(800);
+    setzeHoehe(400);
+    expect(screen.getByTestId('handy')).toHaveTextContent('Handy: Schäden');
   });
 
   it('gedreht zieht sie mit um', async () => {

@@ -231,6 +231,20 @@ export async function saeListen(page: Page, { einsatzId, einheit }: Lage) {
   });
   await sende('reliefs', { einheit_id: einheit, rhythmus_minuten: 360 });
   await sende('orders', { vorlage: 'befehl_lad', titel: 'Befehl an Abschnitt Unterstadt' });
+  // Was die Vorgabe der Liste verbirgt: Wo eine Zeile das sagt, steht sie über dem ersten Eintrag.
+  const befehl = await sende('orders', {
+    vorlage: 'befehl_lad',
+    titel: 'Befehl an Abschnitt Oberstadt',
+    abschnitte: [{ schluessel: 'auftrag', text: 'Deich sichern' }],
+  });
+  await sende(`orders/${befehl}/release`, {});
+  await sende('animals', { spezies: 'katze', rufname: 'Minka', status: 'vermisst' });
+  const uebergeben = await sende('damages', {
+    typ: 'sachschaden',
+    ausmass: 'gering',
+    ort: 'Hafen 3',
+  });
+  await sende(`damages/${uebergeben}/hand-over`, { uebergeben_an: 'Bauhof' });
   await sende('zones', {
     typ: 'gefahrengebiet',
     geometrie_typ: 'Polygon',

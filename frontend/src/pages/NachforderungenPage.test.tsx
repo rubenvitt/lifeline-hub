@@ -2464,7 +2464,7 @@ describe('NachforderungenPage am Handy im neuen Rahmen', () => {
     expect(screen.getByRole('heading', { name: /^Angefordert\s*1$/ })).toBeInTheDocument();
   });
 
-  it('nennt keine Stufe als gesetzt, wenn nur ihre letzte Karte weiterwandert', async () => {
+  it('zählt keine Stufe als gesetzt, wenn nur ihre letzte Karte weiterwandert', async () => {
     listeNachforderungen.mockResolvedValue([nf({ status: 'unterwegs' })]);
     renderPage(undefined, { isHandyRahmen: true });
     await screen.findByRole('heading', { name: /^Unterwegs\s*1$/ });
@@ -2473,7 +2473,10 @@ describe('NachforderungenPage am Handy im neuen Rahmen', () => {
     // Die Stufe bleibt stehen, sonst spränge das Brett unter dem Finger.
     expect(await screen.findByRole('heading', { name: /^Unterwegs\s*0$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: FILTER })).toHaveAccessibleName('Filter');
-    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+    // Leer nennt sie, dass in anderen Stufen etwas steht.
+    expect(screen.getByRole('group', { name: 'Gesetzte Filter' })).toHaveTextContent(
+      /^Stufe: Unterwegs \(0 von 1\)$/,
+    );
   });
 
   it('nennt „überfällig“ als Text des Bausteins statt im Filterband', async () => {

@@ -424,6 +424,12 @@ describe('UeberblickPage', () => {
     await koerperDa();
     expect(screen.getByTestId('haupt-platz')).toBeEmptyDOMElement();
     const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]')!;
+    // Warnstufe und Unbestätigtes sind der erste Teil: Er weicht als letzter, auch nach dem Datenstand.
+    await waitFor(() =>
+      expect(kopf.querySelector('.lfh-handykopf__teil')).toHaveTextContent(
+        /^Warnstufe hoch\s*1 unbestätigt$/,
+      ),
+    );
     expect(within(kopf).getByRole('button', { name: 'Eintrag' })).toBeInTheDocument();
     expect(within(kopf).queryByRole('button', { name: 'Lagebild' })).toBeNull();
     await userEvent.click(within(kopf).getByRole('button', { name: /^Weitere/ }));

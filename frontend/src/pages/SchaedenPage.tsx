@@ -43,7 +43,7 @@ import {
 } from './schaeden/schadenHelfer';
 import SchadenErfassenModal from './schaeden/SchadenErfassenModal';
 import { useFilterUeberNeuaufbau } from '../components/useFilterUeberNeuaufbau';
-import type { GesetzteWahl } from '../components/FilterBereich';
+import { buildVorgabeWahl, type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import Datensicht, {
   spaltenFuer,
@@ -437,7 +437,7 @@ export default function SchaedenPage() {
   );
   const gesetzt: GesetzteWahl[] =
     sicht === 'offen'
-      ? []
+      ? buildVorgabeWahl('Status: Offen', bestand?.offen ?? 0, bestand?.gesamt ?? 0)
       : [
           {
             text: `Status: ${SCHAEDEN_SICHTEN.find((s) => s.key === sicht)?.label}`,

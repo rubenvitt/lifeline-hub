@@ -120,7 +120,8 @@ export default function RegistrierlisteDruckSeite({
   return (
     <EinsatzSeite
       titel="Registrierliste – Druckansicht"
-      meta={stelleBezeichnung}
+      // Als Liste: Ein getippter Mittelpunkt im Namen der Stelle bleibt, wie er ist.
+      meta={stelleBezeichnung ? [stelleBezeichnung] : undefined}
       breadcrumb={breadcrumb?.(einsatz.bezeichnung)}
       aktionen={
         <>

@@ -702,7 +702,7 @@ export default function UeberblickPage() {
   // ist, sagt der Einsatz vorher; ohne Pegel bleibt keine Lücke.
   const pegelErwartet =
     pegelNotiz == null && pegelQ.isPending && einsatz?.lagekennzahlen.includes('pegel') === true;
-  const kopfLageTeile = [
+  const kopfWarnung = [
     warnTon && (
       <WarnstufenHinweis key="warnstufe" ton={warnTon}>
         Warnstufe {warnstufe.wort}
@@ -713,6 +713,25 @@ export default function UeberblickPage() {
         {nichtBeurteilt}
       </span>
     ),
+  ].filter(Boolean);
+  const kopfLageTeile = [
+    // Am Handy im neuen Rahmen ein Teil, der umbrechen darf: Der erste bleibt am längsten stehen, auch vor
+    // dem Datenstand, und zuletzt fällt aus ihm „unbestätigt“ weg, nie die Warnstufe.
+    ...(handy && kopfWarnung.length > 1
+      ? [
+          <span
+            key="warnung"
+            style={{
+              display: 'inline-flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: token.marginXS,
+            }}
+          >
+            {kopfWarnung}
+          </span>,
+        ]
+      : kopfWarnung),
     // Der Platz der Notiz ist so breit wie ihre breiteste Form, beim Laden und danach (LLH-2684): Je
     // nach Wortlaut kam sie schmaler oder breiter an als ein Platzhalter, und an der Umbruchkante
     // sprang der Kopf. Die Notiz ist ein eigener Knoten, der in der gehaltenen Zelle erscheint, statt

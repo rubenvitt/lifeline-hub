@@ -46,7 +46,7 @@ import {
 } from './tiere/tierHelfer';
 import type { Spezies, Tier, TierStatus } from '../api/types';
 import { useFilterUeberNeuaufbau } from '../components/useFilterUeberNeuaufbau';
-import type { GesetzteWahl } from '../components/FilterBereich';
+import { buildVorgabeWahl, type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useFrischAngelegt } from '../components/useFrischAngelegt';
 import { useCsvExport } from '../components/useCsvExport';
@@ -450,7 +450,7 @@ export default function TierePage() {
   );
   const gesetzt: GesetzteWahl[] =
     sicht === 'aktiv'
-      ? []
+      ? buildVorgabeWahl('Status: Offen', tiere.length, alle.length)
       : [
           {
             text: `Status: ${TIERE_SICHTEN.find((s) => s.key === sicht)?.label}`,

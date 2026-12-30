@@ -124,7 +124,7 @@ import {
   type NachforderungVorbelegung,
 } from '../routing/deeplinks';
 import { Filterhinweis, Paneel, Segmentleiste, useRollen } from '../components/instrument';
-import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import FilterBereich, { buildVorgabeWahl, type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import NachforderungVerlauf from '../nachforderungen/NachforderungVerlauf';
 import { Select } from '../components/Select';
@@ -1139,6 +1139,10 @@ export default function NachforderungenPage() {
       text: `Stufe: ${stufeWort(ansicht.stufe)}`,
       onAufheben: () => setGewaehlteStufe(vorgabe),
     });
+  else if (hasStufenWahl && gezeigt.length === 0)
+    gesetzt.push(
+      ...buildVorgabeWahl(`Stufe: ${stufeWort(ansicht.stufe)}`, 0, board.geordnet.length),
+    );
   if (nur != null) gesetzt.push({ text: 'Nur überfällig', onAufheben: () => setNur(undefined) });
   if (stelleFilter != null)
     gesetzt.push({

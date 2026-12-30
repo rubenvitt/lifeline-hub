@@ -1602,6 +1602,19 @@ describe('TierePage am Handy im neuen Rahmen', () => {
     expect(screen.getAllByRole('button', { name: /^Filter/ })).toHaveLength(1);
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(status()).toBeNull();
+    // Die Vorgabe verbirgt das vermisste Tier: Das steht da, zählt aber nicht und lässt sich nicht aufheben.
+    const gesetzt = screen.getByRole('group', { name: 'Gesetzte Filter' });
+    expect(gesetzt).toHaveTextContent(/^Status: Offen \(1 von 2\)$/);
+    expect(within(gesetzt).queryByRole('button')).toBeNull();
+    expect(filter()).toHaveAccessibleName('Filter');
+  });
+
+  it('nennt die Vorgabe auch über der leeren Liste, und nicht, wenn sie nichts verbirgt', async () => {
+    const { unmount } = render(einsatzAktiv, [tierVermisst], undefined, true);
+    expect(await screen.findByText('Status: Offen (0 von 1)')).toBeInTheDocument();
+    unmount();
+    render(einsatzAktiv, [tierBasis], undefined, true);
+    expect(await screen.findByText('T-001')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
   });
 
@@ -1635,7 +1648,9 @@ describe('TierePage am Handy im neuen Rahmen', () => {
     expect(filter()).toHaveAccessibleName('Filter (2)');
     await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
     await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull(),
+      expect(screen.getByRole('group', { name: 'Gesetzte Filter' })).toHaveTextContent(
+        /^Status: Offen \(1 von 2\)$/,
+      ),
     );
     expect(filter()).toHaveAccessibleName('Filter');
     expect(filter()).toHaveFocus();

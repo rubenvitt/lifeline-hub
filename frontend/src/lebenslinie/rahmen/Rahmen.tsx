@@ -37,6 +37,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import HelferAlarmDialog from '../../pages/einstellungen/HelferAlarmDialog';
 import { einsatzEinstellungenPfad, regiePfad } from '../../routing/deeplinks';
 import { RAHMEN_ATTRIBUT } from '../../theme/randkante';
+import { istEingabefeld } from '../../alarm/useEingangshinweis';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
@@ -97,10 +98,29 @@ function SeitenRahmen({
   const isImDruck = useDruckModus();
   return (
     <NeuerRahmenContext value={wert}>
-      {/* Auf Papier steht die Seite wie bisher, auch gedruckt aus dem neuen Rahmen. */}
+      {/* Auf Papier hat die Seite die bisherige Gestalt, auch gedruckt aus dem neuen Rahmen. Was am Handy
+          anders angeordnet ist, bleibt es. */}
       <BisherigContext value={isImDruck}>{children}</BisherigContext>
     </NeuerRahmenContext>
   );
+}
+
+/**
+ * Trägt die Seite sich am Handy? Eine Bildschirmtastatur kann das Fenster eines Tablets quer so niedrig machen
+ * wie ein Handy. Baute die Seite sich dafür um, verlöre das Feld, in das gerade jemand tippt, Text und Fokus.
+ * Darum zählt eine Höhe nicht, die bei offener Eingabe unterschritten wird, bis das Fenster wieder hoch ist.
+ */
+function useIsSeiteAmHandy({ istSchmal }: { istSchmal: boolean }, isHandy: boolean): boolean {
+  const [stand, setStand] = useState({ isHandy, isSeite: isHandy });
+  let jetzt = stand;
+  if (stand.isHandy !== isHandy || (istSchmal && !stand.isSeite)) {
+    jetzt = {
+      isHandy,
+      isSeite: isHandy && (istSchmal || !istEingabefeld(document.activeElement)),
+    };
+    setStand(jetzt);
+  }
+  return jetzt.isSeite;
 }
 
 /**
@@ -156,6 +176,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const { pathname } = useLocation();
   const viewport = useViewport();
   const { istSchmal, istRechner } = viewport;
+  const isHandy = isAmHandy(viewport);
+  const isSeiteAmHandy = useIsSeiteAmHandy(viewport, isHandy);
   const isOhneVerbindung = useOhneVerbindung();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -203,7 +225,6 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
-  const isHandy = isAmHandy(viewport);
   /** Am Handy steht eine Akte statt der Seite: Zeitlinie, „Eintragen“ und Bereiche weichen (`Rahmen.css`). */
   const isPlatzHandy = isPlatzStatt && isHandy;
   const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
@@ -396,7 +417,11 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                     {!isAlteSeite && (
                       <div className="ll ll-rahmen-grund" data-licht={licht} data-hand={hand} />
                     )}
-                    <SeitenRahmen isHandy={isHandy} hauptPlatz={hauptPlatz} titel={punkt?.text}>
+                    <SeitenRahmen
+                      isHandy={isSeiteAmHandy}
+                      hauptPlatz={hauptPlatz}
+                      titel={punkt?.text}
+                    >
                       <EinsatzInhalt
                         einsatzId={einsatzId}
                         kern={kern}

@@ -1355,6 +1355,18 @@ describe('SchaedenPage am Handy im neuen Rahmen', () => {
     expect(screen.getByRole('radio', { name: 'Offen' })).toBeChecked();
   });
 
+  it('nennt die Vorgabe, sobald sie Schäden verbirgt', async () => {
+    render(
+      einsatzAktiv,
+      [basisSchaden(), { ...basisSchaden(), id: 2, status: 'uebergeben' }],
+      [],
+      [],
+      { isHandyRahmen: true },
+    );
+    expect(await screen.findByText('Status: Offen (1 von 2)')).toBeInTheDocument();
+    expect(filter()).toHaveAccessibleName('Filter');
+  });
+
   it('hebt mit „Alle aufheben“ Status, Spaltenfilter und Suche in einem Zug auf', async () => {
     render(einsatzAktiv, [basisSchaden()], [], [], {
       route: '/einsaetze/1/schaeden?sicht=uebergeben&q=S-0&f.typ=sachschaden',

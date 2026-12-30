@@ -28,8 +28,8 @@ export const NeuerRahmenContext = createContext<NeuerRahmen | null>(null);
 export const useHandyRahmen = (): NeuerRahmen['handy'] => use(NeuerRahmenContext)?.handy ?? null;
 
 /**
- * Fläche, die auch im neuen Rahmen gebaut ist wie bisher: Großbild, Druckansicht und jede Seite,
- * solange sie gedruckt wird. Steht neben `BISHERIG` (`theme/randkante.ts`), das ihren Stil zurücknimmt.
+ * Fläche, die auch im neuen Rahmen die bisherige Gestalt hat: Großbild, Druckansicht und jede Seite,
+ * solange sie gedruckt wird. Was eine Seite am Handy anders anordnet, bleibt dabei. Steht neben `BISHERIG` (`theme/randkante.ts`), das ihren Stil zurücknimmt.
  */
 export const BisherigContext = createContext(false);
 
