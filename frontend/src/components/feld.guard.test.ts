@@ -115,6 +115,10 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
     grund: 'Spaltenbreiten der Personentabelle',
   },
   'pages/TierePage.tsx': { anzahl: 3, grund: 'Spaltenbreiten der Tiertabelle' },
+  'pages/einsatzdaten/HelferstundenPaneel.tsx': {
+    anzahl: 4,
+    grund: 'Spaltenbreiten der Helferstunden neben ihrer Fließspalte',
+  },
   'pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx': {
     anzahl: 1,
     grund: 'Seitenleiste neben dem Bereitstellungsraum ab md',

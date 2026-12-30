@@ -22,6 +22,7 @@ import {
  *   abschluss-dialog.png  frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx
  *                         (ListenAbschnitt aus components/instrument/ListenPaneel.tsx)
  *   wieder-oeffnen.png    frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx
+ *   helferstunden.png     frontend/src/pages/einsatzdaten/HelferstundenPaneel.tsx (LLH-2115)
  *
  * Der Demo-Einsatz wird nie abgeschlossen: der Abschlussdialog bleibt offen, andere Kapitel
  * brauchen ihn laufend. Das Wiederöffnen zeigt ein eigener, über die API angelegter und
@@ -128,5 +129,54 @@ test.describe(KAPITEL, () => {
     await page.mouse.move(0, 0);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await fotografiere(dialog, KAPITEL, 'wieder-oeffnen');
+  });
+
+  test('Paneel „Helferstunden“ nach dem Abschluss', async ({ page }) => {
+    await anmelden(page);
+    const einsatz = await fuelle<{ id: number }>(page, 'post', '/api/incidents', {
+      bezeichnung: 'Sanitätsdienst Stadtfest',
+    });
+    const jetzt = Date.now();
+    const draht = (minuten: number) =>
+      new Date(jetzt - minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+    // Zwei Stamm-Personen und eine Spontankraft, alle ohne Kennung aus einem Personalabruf. Die Disposition alarmiert jetzt; die Alarmierung
+    // rückt nach vorn, Eintreffen und Entlassung kommen aus dem Nachtrag (`null`: noch im Einsatz).
+    const person = async (
+      body: object,
+      [alarm, eintreffen, entlassung]: [number, number, number | null],
+    ) => {
+      const ep = await fuelle<{ id: number }>(
+        page,
+        'post',
+        `/api/incidents/${einsatz.id}/personnel`,
+        body,
+      );
+      const basis = `/api/incidents/${einsatz.id}/personnel/${ep.id}/timeline`;
+      const achse = await page.request.get(basis);
+      expect(achse.ok(), `Zeitachse: ${achse.status()}`).toBe(true);
+      const { ereignisse } = (await achse.json()) as { ereignisse: { id: number }[] };
+      await fuelle(page, 'post', `${basis}/${ereignisse[0].id}/correct`, {
+        zeitpunkt_at: draht(alarm),
+        grund: 'Nachtrag',
+      });
+      await fuelle(page, 'post', basis, { art: 'eintreffen', zeitpunkt_at: draht(eintreffen) });
+      if (entlassung != null) {
+        await fuelle(page, 'post', basis, { art: 'entlassung', zeitpunkt_at: draht(entlassung) });
+      }
+    };
+    const stamm = async (name: string) =>
+      (await fuelle<{ id: number }>(page, 'post', '/api/personnel', { name })).id;
+    await person({ personal_id: await stamm('Erika Muster') }, [420, 395, 150]);
+    await person({ personal_id: await stamm('Max Mustermann') }, [415, 400, null]);
+    await person({ adhoc: { name: 'Lena Beispiel' } }, [300, 290, 60]);
+    await fuelle(page, 'post', `/api/incidents/${einsatz.id}/close`);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${einsatz.id}/einsatzdaten`);
+    const paneel = page.getByRole('region', { name: 'Helferstunden' });
+    await expect(paneel.getByText('Lena Beispiel').first()).toBeVisible();
+    await paneel.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await fotografiere(paneel, KAPITEL, 'helferstunden');
   });
 });

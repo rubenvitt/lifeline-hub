@@ -131,6 +131,7 @@ import { EINSATZART_LABELS, EINSATZART_OPTIONEN } from '../einsatz/einsatzart';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import AblaufPaneel from '../programmpunkt/AblaufPaneel';
 import EinsatzAbschlussPaneel from './einsatzdaten/EinsatzAbschlussPaneel';
+import HelferstundenPaneel from './einsatzdaten/HelferstundenPaneel';
 import UebungPaneel from './einsatzdaten/UebungPaneel';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
@@ -1992,6 +1993,8 @@ export default function EinsatzdatenPage() {
       {/* `key`: ein Einsatzwechsel räumt offene Dialoge und ihre Gründe; eine spätere Antwort meldet
           nicht hier. */}
       <EinsatzAbschlussPaneel key={einsatzId} einsatz={einsatz} benutzer={benutzer} />
+      {/* Folgt dem Abschluss (LLH-2115): erst danach stehen die Helferstunden fest. */}
+      <HelferstundenPaneel key={`helferstunden-${einsatzId}`} einsatz={einsatz} />
     </EinsatzSeite>
   );
 }

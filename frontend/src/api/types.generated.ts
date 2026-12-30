@@ -6250,6 +6250,54 @@ export interface components {
              */
             tracking_requested: boolean;
         };
+        /** @description Die Helferstunden eines abgeschlossenen Einsatzes. */
+        Helferstunden: {
+            closed_at: string;
+            /**
+             * Format: int64
+             * @description Summe aller Perioden in Minuten.
+             */
+            minutes: number;
+            /** @description Personen mit mindestens einer Periode, nach Name. */
+            persons: components["schemas"]["HelferstundenPerson"][];
+            /**
+             * Format: int64
+             * @description Geführte Personen ohne Periode: sie zählen nicht, werden aber genannt.
+             */
+            without_timeline: number;
+        };
+        /** @description Eine Periode einer Person als Zeile der Helferstunden. */
+        HelferstundenPeriode: {
+            /** @description Ende der Periode; bei einer offenen Periode der Abschluss. */
+            end_at: string;
+            /**
+             * Format: int64
+             * @description Dauer in ganzen Minuten (abgerundet).
+             */
+            minutes: number;
+            /** @description Beginn der Periode: die Alarmierung, ohne sie das Eintreffen (UTC-Wirestring). */
+            start_at: string;
+            /** @description Die Periode war beim Abschluss noch offen und endet deshalb dort. */
+            until_closure: boolean;
+        };
+        /** @description Eine Person mit ihren Perioden. */
+        HelferstundenPerson: {
+            /**
+             * @description Die Person stammt aus den Stammdaten und trägt dort eine Kennung einer Quelle
+             *     (`stammdaten_kennung`). Ohne Kennung (Spontankraft, von Hand angelegt) lässt sie sich
+             *     keinem Personalsystem zuordnen.
+             */
+            has_source_id: boolean;
+            /** Format: int64 */
+            minutes: number;
+            name: string;
+            periods: components["schemas"]["HelferstundenPeriode"][];
+            /**
+             * Format: int64
+             * @description Die Dispositionszeile (`einsatz_personal.id`).
+             */
+            personnel_id: number;
+        };
         /** @description Ein Auftrag in der Helfer-App. */
         HelperTask: {
             cancelled_at?: string | null;
