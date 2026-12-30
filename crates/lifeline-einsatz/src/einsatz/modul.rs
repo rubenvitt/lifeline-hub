@@ -230,6 +230,11 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
         Some("unfallhilfsstellen"),
     ),
     ("/api/incidents/{id}/persons", Some("personen")),
+    // Status mehrerer Fahrzeuge einer Einheit (LLH-2693): Recht wie beim Status eines Fahrzeugs.
+    (
+        "/api/incidents/{id}/units/{eid}/vehicles/status",
+        Some("fahrzeuge"),
+    ),
     ("/api/incidents/{id}/units", Some("einheiten")),
     ("/api/incidents/{id}/chat", Some("chat")),
     ("/api/incidents/{id}/etb", Some("etb")),

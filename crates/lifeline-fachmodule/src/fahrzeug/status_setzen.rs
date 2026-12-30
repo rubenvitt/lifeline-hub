@@ -69,28 +69,11 @@ pub async fn status_wechsel_tx(
     vorher: &EinsatzFahrzeugAnzeige,
     nachher: &EinsatzFahrzeugAnzeige,
 ) -> Result<(crate::zeitachse::repo::Beruehrt, Option<i64>), AppError> {
-    let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
+    let beruehrt =
+        status_wechsel_ohne_etb_tx(conn, einsatz_id, benutzer_id, ef_id, jetzt, vorher, nachher)
+            .await?;
     let mut etb_id = None;
     if vorher.status_id != nachher.status_id {
-        // LFH-552: ein markierter Status wirkt über die Einheit des Fahrzeugs auf deren
-        // Zeitachse (erstes Fahrzeug bzw. alle für die Entlassung) und per Fan-out auf die
-        // ihrer Personen; deren Leser erreicht nach dem Commit `personal`.
-        if let Some(sid) = nachher.status_id {
-            if let Some((_, id, b)) = crate::zeitachse::repo::aus_fahrzeugstatus_tx(
-                conn,
-                einsatz_id,
-                benutzer_id,
-                ef_id,
-                sid,
-                jetzt,
-            )
-            .await?
-            {
-                beruehrt = b;
-                // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
-                disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id).await?;
-            }
-        }
         etb_id = Some(
             crate::etb::system_audit_tx(
                 conn,
@@ -107,6 +90,43 @@ pub async fn status_wechsel_tx(
         );
     }
     Ok((beruehrt, etb_id))
+}
+
+/// [`status_wechsel_tx`] ohne den System-ETB: für den Sammelweg einer Einheit (LLH-2693), der
+/// einen Eintrag für alle Fahrzeuge schreibt.
+pub async fn status_wechsel_ohne_etb_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    ef_id: i64,
+    jetzt: &str,
+    vorher: &EinsatzFahrzeugAnzeige,
+    nachher: &EinsatzFahrzeugAnzeige,
+) -> Result<crate::zeitachse::repo::Beruehrt, AppError> {
+    let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
+    if vorher.status_id == nachher.status_id {
+        return Ok(beruehrt);
+    }
+    // LFH-552: ein markierter Status wirkt über die Einheit des Fahrzeugs auf deren Zeitachse
+    // (erstes Fahrzeug bzw. alle für die Entlassung) und per Fan-out auf die ihrer Personen;
+    // deren Leser erreicht nach dem Commit `personal`.
+    if let Some(sid) = nachher.status_id {
+        if let Some((_, id, b)) = crate::zeitachse::repo::aus_fahrzeugstatus_tx(
+            conn,
+            einsatz_id,
+            benutzer_id,
+            ef_id,
+            sid,
+            jetzt,
+        )
+        .await?
+        {
+            beruehrt = b;
+            // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
+            disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id).await?;
+        }
+    }
+    Ok(beruehrt)
 }
 
 /// Setzt den Status eines Fahrzeugs ohne weitere Angaben, mit allem, was [`update`] bei einem

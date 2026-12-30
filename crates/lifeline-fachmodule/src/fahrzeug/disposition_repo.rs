@@ -100,6 +100,43 @@ pub async fn status_zuruecknehmen_tx(
     Ok(ergebnis)
 }
 
+/// Nur der Riegel von [`status_zuruecknehmen_tx`], ohne zu schreiben: für die Sammel-Rücknahme
+/// einer Einheit (LLH-2693), die vorab trennt, welche Fahrzeuge zurückkommen. `Veraltet`, wenn
+/// der Status inzwischen anders steht, [`crate::status_ruecknahme::conflict`] bei einer anderen
+/// Person oder nach der Frist; das Fahrzeug muss aktiv sein (sonst `NotFound`/`Conflict` wie
+/// [`require_aktiv_tx`]).
+pub async fn status_ruecknahme_pruefen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ef_id: i64,
+    benutzer_id: i64,
+    jetzt: &str,
+    beleg: &crate::fahrzeug::StatusRuecknahmeBeleg,
+) -> Result<(), AppError> {
+    require_aktiv_tx(conn, einsatz_id, ef_id).await?;
+    let (status_id, status_seit, gesetzt_von): (Option<i64>, Option<String>, Option<i64>) =
+        sqlx::query_as(
+            "SELECT status_id, status_seit, status_gesetzt_von \
+             FROM einsatz_fahrzeug WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(ef_id)
+        .bind(einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    crate::status_ruecknahme::pruefe(
+        &crate::status_ruecknahme::Gemerkt {
+            status: status_id,
+            kennung: status_seit,
+            gesetzt_von,
+        },
+        &Some(beleg.status_id),
+        &beleg.status_seit,
+        benutzer_id,
+        jetzt,
+    )
+}
+
 /// Entlässt ein Fahrzeug aus dem Einsatz (design.md D4): die Zeile bleibt mit Zeitpunkt und
 /// entlassender Person stehen. Gelöst werden Besatzung, Einheit, Bereitstellungsraum (mit
 /// Austritt) und die Zuordnung zur Führungsstelle; Auftragsempfänger bleiben. Keine Zeitachse

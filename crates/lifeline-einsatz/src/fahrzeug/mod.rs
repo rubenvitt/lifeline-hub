@@ -484,6 +484,44 @@ pub fn etb_text_statuswechsel_zurueckgenommen(
     )
 }
 
+/// System-ETB, wenn mehrere Fahrzeuge einer Einheit in einem Schritt denselben Status bekommen
+/// (LLH-2693): ein Eintrag statt einem je Fahrzeug, mit jedem Funkrufnamen und seinem Status
+/// davor, damit die Suche jedes Fahrzeug findet.
+pub fn etb_text_status_sammel(
+    einheit: &str,
+    neu: Option<&str>,
+    fahrzeuge: &[(&str, Option<&str>)],
+) -> String {
+    let liste = fahrzeuge
+        .iter()
+        .map(|(name, alt)| format!("«{name}» (vorher «{}»)", alt.unwrap_or("—")))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "Einheit «{einheit}»: Status «{}» für {liste}",
+        neu.unwrap_or("—")
+    )
+}
+
+/// System-ETB der Sammel-Rücknahme (LLH-2693): je Fahrzeug der zurückgenommene Wechsel.
+pub fn etb_text_status_sammel_zurueckgenommen(
+    einheit: &str,
+    fahrzeuge: &[(&str, Option<&str>, Option<&str>)],
+) -> String {
+    let liste = fahrzeuge
+        .iter()
+        .map(|(name, alt, neu)| {
+            format!(
+                "«{name}» («{}» → «{}»)",
+                alt.unwrap_or("—"),
+                neu.unwrap_or("—")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Einheit «{einheit}»: Statuswechsel zurückgenommen für {liste}")
+}
+
 /// System-ETB beim erneuten Disponieren eines entlassenen oder stornierten Fahrzeugs (LLH-1079,
 /// design.md D7).
 pub fn etb_text_erneut_disponiert(funkrufname: &str) -> String {
@@ -652,6 +690,26 @@ mod etb_text_tests {
         assert_eq!(
             etb_text_status_wechsel("F", Some("4"), None),
             "Fahrzeug «F»: Status «4» → «—»"
+        );
+    }
+
+    #[test]
+    fn status_sammel_nennt_jedes_fahrzeug() {
+        assert_eq!(
+            etb_text_status_sammel(
+                "Sanitätszug",
+                Some("3"),
+                &[("RTW 1", Some("2")), ("KTW 2", None)]
+            ),
+            "Einheit «Sanitätszug»: Status «3» für «RTW 1» (vorher «2»), «KTW 2» (vorher «—»)"
+        );
+        assert_eq!(
+            etb_text_status_sammel_zurueckgenommen(
+                "Sanitätszug",
+                &[("RTW 1", Some("3"), Some("2")), ("KTW 2", Some("3"), None)]
+            ),
+            "Einheit «Sanitätszug»: Statuswechsel zurückgenommen für «RTW 1» («3» → «2»), \
+             «KTW 2» («3» → «—»)"
         );
     }
 }
