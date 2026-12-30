@@ -1035,7 +1035,7 @@ describe('BetreuungPage am Handy im neuen Rahmen (nj8658vv)', () => {
     zeige();
     await screen.findByText('Turnhalle Ost');
     await userEvent.click(taste());
-    await waehle('Sortieren', 'frei, absteigend');
+    await waehle('Sortieren', 'Frei, absteigend');
     expect(namen()).toEqual(['Turnhalle Ost', 'Weserstadion', 'Halle Süd', 'Schule Nord']);
     expect(taste()).toBeInTheDocument();
     await waehle('Art', 'Anlaufstelle');
